@@ -1,0 +1,103 @@
+.calendar-year {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-content: start;
+  gap: 16px;
+  overflow: auto;
+  margin: -3px;
+  padding: 3px;
+}
+
+.calendar-year-month {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 8px;
+  text-align: start;
+}
+
+.calendar-year-month:hover { background: var(--hover); }
+.calendar-year-month-title { font-size: 1.02rem; font-weight: 600; }
+.calendar-year-month .calendar-mini-days > span { position: relative; min-height: 21px; font-size: .8rem; }
+.calendar-year-month .calendar-mini-days > span[data-marked]:not(:empty)::after {
+  content: "";
+  position: absolute;
+  inset-block-end: 0;
+  width: 7px;
+  height: 2px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.calendar-timeline {
+  --calendar-timegutter: 49px;
+  --calendar-hour: 46px;
+  --calendar-columns: 1;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.calendar-timeline[data-view="week"] { --calendar-columns: 7; }
+.calendar-timeline[data-view="week"] .calendar-timeline-inner { min-width: calc(var(--calendar-timegutter) + 7 * 64px); }
+.calendar-timeline-top { position: sticky; top: 0; z-index: 3; background: var(--panel); }
+.calendar-timeline-head, .calendar-timeline-grid {
+  display: grid;
+  grid-template-columns: var(--calendar-timegutter) repeat(var(--calendar-columns), minmax(0, 1fr));
+}
+
+.calendar-timeline-head { border-block-end: 1px solid var(--line); }
+.calendar-timeline-head button {
+  display: grid;
+  max-width: 100%;
+  place-content: center;
+  justify-items: center;
+  min-height: 52px;
+  padding: 4px;
+  font-size: .78rem;
+  color: var(--text-secondary);
+}
+
+.calendar-timeline-head button:hover { background: var(--hover); }
+.calendar-timeline-head button:focus-visible { outline-offset: -3px; }
+.calendar-timeline-head .calendar-date-number { font-size: 1rem; }
+.calendar-timeline-all-day { display: grid; grid-template-columns: var(--calendar-timegutter) 1fr; border-block-end: 1px solid var(--line); }
+.calendar-timeline-all-day > span { padding: 5px; font-size: .78rem; color: var(--muted); text-align: center; }
+.calendar-timeline-all-day-grid { display: grid; grid-template-columns: repeat(var(--calendar-columns), minmax(0, 1fr)); grid-auto-rows: 21px; }
+.calendar-timeline-overflow { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(var(--calendar-columns), minmax(0, 1fr)); }
+.calendar-timeline-overflow button { color: var(--muted); font-size: .76rem; }
+.calendar-timeline-overflow button:hover { background: var(--hover); }
+
+.calendar-hours { display: grid; grid-auto-rows: var(--calendar-hour); grid-template-columns: minmax(0, 1fr); }
+.calendar-hours > span { padding: 3px 4px; text-align: right; font-size: .75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.calendar-hour-column {
+  position: relative;
+  border-inline-start: 1px solid var(--line);
+  background: repeating-linear-gradient(to bottom, transparent 0 calc(var(--calendar-hour) - 1px), var(--line) calc(var(--calendar-hour) - 1px) var(--calendar-hour));
+}
+
+.calendar-time-tile {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  text-align: start;
+  padding: 2px 5px;
+  background: var(--calendar-task);
+  background-clip: padding-box;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  overflow: hidden;
+  font-size: .78rem;
+}
+
+.calendar-time-tile > strong, .calendar-time-tile > time { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.calendar-time-tile > strong { flex: none; font-weight: 550; }
+.calendar-time-tile > time { color: var(--text-secondary); font-size: .72rem; }
+.calendar-now-line { position: absolute; inset-inline: 0; height: 2px; background: var(--accent); pointer-events: none; }
+.calendar-now-line::before { content: ""; position: absolute; top: -2px; inset-inline-start: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }

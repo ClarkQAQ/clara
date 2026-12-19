@@ -1,0 +1,176 @@
+import { LibraryFileDetails } from './library-file-details'
+import type { useFileConversations, useLibraryViewer } from './use-library-viewer'
+import { DocumentWorkspace } from '../../documents/document-workspace'
+import { useEffect, useRef, useState } from 'react'
+import { ChevronDown, Download, Info, Share2, Star, X } from 'lucide-react'
+import { downloadResource } from '../../../shared/api/transfers'
+import { useErrorReporter } from '../../../shared/errors/error-provider'
+import { errorMessage } from '../../../shared/errors/errors'
+import { InlineFilePreview } from '../../documents/inline-file-preview'
+import { NodeIcon } from '../browser/library-node-icon'
+import { SidebarMenu } from '../../../shared/ui/sidebar-menu'
+import { LibraryShareDialog, libraryShareLabel } from '../library-share'
+import { MemoryEditor } from '../assets/memory-editor'
+import { SkillEditor } from '../assets/skill-editor'
+import { changeFavorite, libraryJSON, libraryNodeTitle, notifyLibraryChanged, type LibraryNode } from '../library-nodes'
+
+export function LibraryFileView({
+  viewer,
+  openChat,
+}: {
+  viewer: ReturnType<typeof useLibraryViewer> & ReturnType<typeof useFileConversations>
+  openChat: (id: string) => void
+}) {
+  const { id, node, setNode, setDirty, refs, refIssue, close } = viewer
+  const report = useErrorReporter()
+  const [issue, setIssue] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  const [saving, setSaving] = useState(false)
+  const [skillSize,setSkillSize]=useState<number>()
+  const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null)
+  const [editActions, setEditActions] = useState<HTMLSpanElement | null>(null)
+  const [zoomActions, setZoomActions] = useState<HTMLSpanElement | null>(null)
+  const [details, setDetails] = useState(false)
+  const [sharing, setSharing] = useState(false)
+  const [menu, setMenu] = useState<HTMLButtonElement>()
+  const titleButton = useRef<HTMLButtonElement>(null)
+  const memory = node?.kind === 'memory' && node.scope === 'index'
+  const title = node ? libraryNodeTitle(node) : '文件'
+  const detailsLabel = memory ? '记忆详情' : '文件详情'
+  const shareLabel = libraryShareLabel(node)
+  useEffect(() => {
+    const controller = new AbortController()
+    setIssue('')
+    void libraryJSON<LibraryNode>('entry', { id }, { signal: controller.signal })
+      .then((n) => {
+        if (!controller.signal.aborted) setNode(n)
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) setIssue(errorMessage(e))
+      })
+    return () => controller.abort()
+  }, [id, attempt, setNode])
+  function closeDetails() {
+    setDetails(false)
+    titleButton.current?.focus({preventScroll: true})
+  }
+  useEffect(() => {
+    function keys(e: KeyboardEvent) {
+      if (
+        e.key !== 'Escape' ||
+        e.defaultPrevented || saving || menu ||
+        document.querySelector('dialog[open], .sidebar-popup-panel[role="menu"]') ||
+        (e.target as Element)?.closest('.knowledge-chat-window[data-expanded="true"]')
+      )
+        return
+      if (details) closeDetails()
+      else close()
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', keys)
+    return () => window.removeEventListener('keydown', keys)
+  }, [close, menu, details, saving])
+  function download() {
+    if (!node) return
+    const memoryName = /\.md$/i.test(title) ? title : title + '.md'
+    void downloadResource(
+      node.kind === 'skill'
+        ? {
+            kind: 'pack_zip',
+            entryId: node.packId,
+            ids: [(node.relativePath || node.path).replace(/^\//, '')],
+            name: node.name + '.zip',
+          }
+        : { kind: 'library', entryId: id, name: memory ? memoryName : node.name }
+    ).catch(report)
+  }
+  return (
+    <section className="library-file-view" aria-label={memory ? '记忆编辑器' : '文件预览'} data-details={details || undefined}>
+      <DocumentWorkspace local busy={saving} toolbar={setToolbar} title={
+        <div className="node-title-menu">
+          <button ref={titleButton} className="wiki-title-menu" aria-haspopup="menu" aria-expanded={!!menu}
+            disabled={!node} onClick={(event) => setMenu(menu ? undefined : event.currentTarget)}>
+            <NodeIcon kind={node?.kind || ''} />
+            <span>{title}</span>
+            <ChevronDown aria-hidden="true" />
+          </button>
+          {menu && node && (
+            <SidebarMenu anchor={menu} label={title} close={() => setMenu(undefined)} items={[
+              {id: 'details', label: detailsLabel, icon: <Info />, action: () => {setDetails(true); setMenu(undefined)}},
+              ...(!node.hidden ? [{
+                id: 'favorite', label: node.favorite ? '取消收藏' : '收藏', icon: <Star />,
+                action: () => {
+                  setMenu(undefined)
+                  titleButton.current?.focus({preventScroll: true})
+                  void changeFavorite(node).then(() => {
+                    setNode({ ...node, favorite: !node.favorite })
+                    notifyLibraryChanged()
+                  }).catch(report)
+                },
+              }] : []),
+            ]} />
+          )}
+        </div>
+      } actions={<>
+          <span className="node-zoom-actions" ref={setZoomActions} />
+          <button
+            className="chip"
+            aria-label={memory ? '下载记忆' : node?.kind === 'skill' ? '下载技能' : '下载文件'}
+            disabled={!node || saving}
+            onClick={download}
+          >
+            <Download />
+            {node?.kind === 'skill' && <span className="node-action-label">下载技能</span>}
+          </button>
+          {shareLabel && (
+            <button className="chip" aria-label={shareLabel} onClick={() => setSharing(true)}>
+              <Share2 />
+              <span className="node-action-label">{shareLabel}</span>
+            </button>
+          )}
+          <span className="node-edit-actions" ref={setEditActions} />
+          <button className="icon" aria-label={memory ? '关闭记忆' : '关闭文件'} disabled={saving} onClick={close}>
+            <X />
+          </button>
+      </>}>
+      <div className="node-view-body">
+        <div className="node-view-main">
+          {node ? node.kind === 'skill' ? (
+            <SkillEditor toolbar={toolbar} savedSizeChanged={setSkillSize} busy={saving} setBusy={setSaving} actions={editActions}
+              zoomActions={zoomActions} node={node} dirtyChanged={setDirty} />
+          ) : memory ? (
+            <MemoryEditor toolbar={toolbar} actions={editActions} node={node} busy={saving} setBusy={setSaving} dirtyChanged={setDirty} updated={setNode} />
+          ) : (
+            <InlineFilePreview
+              toolbar={toolbar}
+              saving={saving}
+              actions={editActions}
+              zoomActions={zoomActions}
+              setSaving={setSaving}
+              node={node}
+              file={{ path: node.path, name: node.name, mime: node.mime, size: node.size }}
+              dirtyChanged={setDirty}
+              close={close}
+              report={report}
+              onSaved={() => {
+                notifyLibraryChanged()
+                setAttempt((n) => n + 1)
+              }}
+            />
+          ) : (
+            <div className="node-empty" role="status">
+              {issue || '正在打开文件…'}
+              {issue && <button className="chip" onClick={() => setAttempt((n) => n + 1)}>重试</button>}
+            </div>
+          )}
+        </div>
+        {details && node && (
+          <LibraryFileDetails node={node} title={title} detailsLabel={detailsLabel} skillSize={skillSize} refs={refs}
+            refIssue={refIssue} openChat={openChat} closeDetails={closeDetails} />
+        )}
+      </div>
+      </DocumentWorkspace>
+      {sharing && node && <LibraryShareDialog node={node} close={() => setSharing(false)} />}
+    </section>
+  )
+}

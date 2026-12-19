@@ -1,0 +1,63 @@
+import { useLayoutEffect, useRef } from 'react'
+import { LoaderCircle } from 'lucide-react'
+import { waveformRate } from './dictation-audio'
+import { ArrowUpIcon, CloseIcon, StopIcon } from '../../../../shared/ui/openai-icons'
+import { usePreferences } from '../../../../shared/preferences/preferences-context'
+import { TooltipButton } from '../../../../shared/ui/tooltip'
+import './composer-dictation.css'
+import { useDictation } from './use-dictation'
+
+type Dictation = ReturnType<typeof useDictation>
+function Waveform({waveform}: Pick<Dictation, 'waveform'>) {
+  const path = useRef<SVGPathElement>(null)
+  const {reducedMotion} = usePreferences()
+  useLayoutEffect(() => {
+    const line = path.current!
+    const svg = line.ownerSVGElement!
+    const levels: number[] = []
+    const spacing = 5
+    function draw() {
+      const width = svg.clientWidth
+      let bars = ''
+      for (let x = width - 3, i = levels.length - 1; x > -spacing; x -= spacing, i--) {
+        const height = levels[i] ?? 0
+        bars += `M${x} ${16 - height}v${height * 2 || .01}`
+      }
+      line.setAttribute('d', bars)
+    }
+    waveform.current = volume => {
+      const level = Math.round(Math.min(1, Math.sqrt(volume) * 1.7) * 14)
+      if (reducedMotion) levels[0] = level
+      else levels.push(level)
+      draw()
+      if (!reducedMotion) line.animate({transform: [`translateX(${spacing}px)`, 'translateX(0)']}, 1000 / waveformRate)
+    }
+    draw()
+    const observer = new ResizeObserver(draw)
+    observer.observe(svg)
+    return () => {
+      waveform.current = undefined
+      observer.disconnect()
+    }
+  }, [waveform, reducedMotion])
+  return <svg className="dictation-wave" aria-hidden="true">
+    <path ref={path} stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+  </svg>
+}
+
+export function DictationBar({dictation, canSend}: {dictation: Dictation; canSend: boolean}) {
+  const {phase, cancel, finish, waveform} = dictation
+  const recording = phase === 'recording'
+  const status = recording ? '正在听写' : phase === 'starting' ? '正在启动麦克风' : '正在识别语音'
+  return <div className="dictation-bar">
+    <span role="status" className="composer-stop-status">{status}</span>
+    <TooltipButton className="icon" label="取消听写" side="above" onClick={cancel}><CloseIcon /></TooltipButton>
+    <Waveform waveform={waveform} />
+    <TooltipButton className="icon" label={recording ? '停止听写' : status} shortcut={recording ? 'Esc' : undefined}
+      side="above" onClick={() => finish(false)} disabled={!recording}>
+      {recording ? <StopIcon /> : <LoaderCircle aria-hidden="true" />}
+    </TooltipButton>
+    <TooltipButton className="send" label="识别并发送" side="above" disabled={!recording || !canSend}
+      onClick={() => finish(true)}><ArrowUpIcon /></TooltipButton>
+  </div>
+}

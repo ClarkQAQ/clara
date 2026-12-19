@@ -1,0 +1,325 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Code, ConnectError } from '@connectrpc/connect'
+import { api } from '../../../shared/api/api'
+import { type Event, type Turn, type MessageQueue, MessageFeedback } from '../../../rpc/cloud/v1/conversations_pb'
+import { isActiveContextOperation } from './process/agent-execution'
+import { updatePendingQuestions } from './plan/question-events'
+import { retryAfter, type TimelineSubscriber } from './timeline-subscription'
+import { type TimelineTitle, type FeedbackState, type ClaraReactionState, type Timeline, type ExecutionSnapshot, type TimelineRefresh, mergeMessageFeedback, mergeTurnFiles, mergeEvents, mergeContextOperations, isDraftEvent } from './timeline-state'
+
+export function useTimeline(id: string, smooth: boolean, resident: boolean, subscribe: TimelineSubscriber,
+  onTitle?: (id: string, value: TimelineTitle) => void, onFace?: (event?: Event) => void) {
+  const [timeline, setTimeline] = useState<Timeline>({
+    messages: [], turns: [], events: [], pendingQuestions: [], contextOperations: [], hasOlder: false, playbackEpoch: 0, connectionEpoch: 0, liveTurns: new Set(), liveMessages: new Set(),
+    turnFiles: [], timelineRevision: 0n, retryTurnId: '', retryMessageId: '', feedbackUpdates: new Map(), recoveryPending: false, heartbeatRunning: false,
+  })
+  const [online, setOnline] = useState(true)
+  const [missing, setMissing] = useState(false)
+  const [paging, setPaging] = useState(false)
+  const [failedPage, setFailedPage] = useState<{before: bigint; revision: bigint}>()
+  const [reactions, setReactions] = useState<ReadonlyMap<string, ClaraReactionState>>(new Map())
+  const [requestedRefresh, setRequestedRefresh] = useState<TimelineRefresh>()
+  const pendingRefresh = useRef<TimelineRefresh>(undefined)
+  const committedOldestPagedSequence = useRef<bigint>(undefined)
+  const loading = useRef<AbortController>(undefined)
+  const timelineRevision = useRef(0n)
+  const updateTitle = useRef(onTitle)
+  updateTitle.current = onTitle
+  const faceEvents = useRef(onFace)
+  faceEvents.current = onFace
+
+  useLayoutEffect(() => {
+    committedOldestPagedSequence.current = timeline.oldestPagedSequence
+  }, [timeline.oldestPagedSequence])
+
+  function markRecoveryPending() {
+    if (!resident) setTimeline(previous => previous.recoveryPending ? previous : {...previous, recoveryPending: true})
+  }
+
+  function refreshTimeline() {
+    markRecoveryPending()
+    return new Promise<ExecutionSnapshot | undefined>(resolve => {
+      pendingRefresh.current?.resolve()
+      const request = {resolve}
+      pendingRefresh.current = request
+      setRequestedRefresh(request)
+    })
+  }
+
+  useEffect(() => () => {
+    pendingRefresh.current?.resolve()
+    pendingRefresh.current = undefined
+  }, [id])
+
+  function mergeReactions(updates: ClaraReactionState[]) {
+    if (!updates.length) return
+    setReactions(previous => {
+      let merged: Map<string, ClaraReactionState> | undefined
+      for (const update of updates) {
+        if (update.version <= timelineRevision.current) continue
+        const current = (merged ?? previous).get(update.messageId)
+        if (current && current.version >= update.version) continue
+        merged ??= new Map(previous)
+        merged.set(update.messageId, update)
+      }
+      return merged ?? previous
+    })
+  }
+
+  function setFeedback(id: string, update: FeedbackState) {
+    setTimeline(previous => {
+      const current = previous.feedbackUpdates.get(id)
+      if (current && current.feedbackRevision >= update.feedbackRevision) return previous
+      const feedbackUpdates = new Map(previous.feedbackUpdates).set(id, update)
+      const messages = previous.messages.map(message => message.id === id ? mergeMessageFeedback(message, update) : message)
+      return {...previous, messages, feedbackUpdates}
+    })
+  }
+
+  function historicalTurn(turn: Turn) {
+    return !resident && turn.continueSequence ? {...turn, continueSequence: 0n} : turn
+  }
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+    let cursor = 0n
+    let snapshotCursor = 0n
+    let subscribed = false
+    let queued: Event[] = []
+    let flushTimer: number | undefined
+    function finishRefresh(snapshot?: ExecutionSnapshot) {
+      if (!requestedRefresh || pendingRefresh.current !== requestedRefresh) return
+      pendingRefresh.current = undefined
+      requestedRefresh.resolve(snapshot)
+    }
+    function flush() {
+      window.clearTimeout(flushTimer)
+      flushTimer = undefined
+      if (!queued.length) return
+      const batch = queued
+      queued = []
+      if (!signal.aborted) setTimeline(previous => ({...previous, events: [...previous.events, ...batch]}))
+    }
+    async function snapshot(live: boolean, newSubscription = false, cursorExpired = false) {
+      const value = await (resident
+        ? api.getClaraTimeline({id, reactionsAfter: subscribed ? snapshotCursor : undefined}, {signal})
+        : api.getTimeline({id}, {signal}))
+      if (signal.aborted) return
+      if ('titlePending' in value) updateTitle.current?.(id, value)
+      const revision = value.timelineRevision
+      const invalidated = timelineRevision.current !== revision
+      if (invalidated) {
+        timelineRevision.current = revision
+        loading.current?.abort()
+      }
+      if ('reactions' in value) {
+        if (invalidated) setReactions(new Map())
+        mergeReactions(value.reactions)
+      }
+      const recoveredFeedback = new Map<string, FeedbackState>()
+      const first = value.messages[0]?.sequence
+      const oldest = committedOldestPagedSequence.current
+      if ((cursorExpired || (resident && !subscribed)) && !invalidated && oldest !== undefined && first !== undefined) {
+        loading.current?.abort()
+        let before = first
+        while (before > oldest) {
+          const page = await (resident ? api.getClaraTimeline : api.getTimeline)({id, before, after: oldest - 1n}, {signal})
+          if (signal.aborted) return
+          if (page.timelineRevision !== revision || !page.messages.length) break
+          for (const message of page.messages) recoveredFeedback.set(message.id, message)
+          before = page.messages[0].sequence
+        }
+      }
+      setTimeline(previous => {
+        const previousLast = previous.messages.at(-1)?.sequence
+        const gap = invalidated || (value.hasOlder && first !== undefined && previousLast !== undefined && first > previousLast)
+        const older = first !== undefined && !gap
+          ? previous.messages.filter(item => item.sequence < first).map(message => mergeMessageFeedback(message, recoveredFeedback.get(message.id)))
+          : []
+        const feedbackUpdates = resident && invalidated ? new Map<string, FeedbackState>() : previous.feedbackUpdates
+        const previousByID = new Map(previous.messages.map(message => [message.id, message]))
+        const messages = value.messages.map(message => mergeMessageFeedback(
+          mergeMessageFeedback(message, previousByID.get(message.id)), feedbackUpdates.get(message.id)))
+        const freshTurns = new Set(value.turns.map(turn => turn.id))
+        const olderTurnIDs = new Set(older.map(message => message.turnId))
+        const olderTurns = previous.turns.filter(turn => olderTurnIDs.has(turn.id) && !freshTurns.has(turn.id)).map(historicalTurn)
+        const oldEvents = previous.events.filter(event => olderTurnIDs.has(event.turnId) && !freshTurns.has(event.turnId) && !isDraftEvent(event))
+        const oldOperations = first !== undefined && !gap
+          ? previous.contextOperations.filter(operation => !isActiveContextOperation(operation) && operation.afterMessageSequence < first)
+          : []
+        const liveTurns = new Set<string>()
+        if (live && smooth) {
+          const known = new Set(previous.turns.map(turn => turn.id))
+          for (const turn of value.turns) {
+            if (!known.has(turn.id) || previous.liveTurns.has(turn.id)) liveTurns.add(turn.id)
+          }
+        }
+        const liveMessages = new Set<string>()
+        if (live && resident && !gap) {
+          const known = new Set(previous.messages.map(message => message.id))
+          for (const message of value.messages) {
+            if (!known.has(message.id) || previous.liveMessages.has(message.id)) liveMessages.add(message.id)
+          }
+        }
+        const queueAhead = !!(previous.queue && value.queue && previous.queue.version > value.queue.version)
+        return {messages: [...older, ...messages], turns: [...value.turns, ...olderTurns], feedbackUpdates,
+          events: mergeEvents(oldEvents, value.process), hasOlder: older.length ? previous.hasOlder : value.hasOlder,
+          oldestPagedSequence: gap ? undefined : previous.oldestPagedSequence,
+          pendingQuestions: 'pendingQuestions' in value ? value.pendingQuestions : [],
+          contextOperations: mergeContextOperations(oldOperations, value.contextOperations),
+          queue: queueAhead ? previous.queue : value.queue, planMode: value.planMode,
+          plan: 'plan' in value ? value.plan : undefined, pendingPlan: 'pendingPlan' in value ? value.pendingPlan : undefined,
+          playbackEpoch: previous.playbackEpoch + (live && !invalidated ? 0 : 1), connectionEpoch: previous.connectionEpoch + (newSubscription ? 1 : 0),
+          liveTurns, liveMessages, timelineRevision: revision,
+          branchAfterMessageSequence: 'branchAfterMessageSequence' in value ? value.branchAfterMessageSequence : undefined,
+          retryTurnId: 'retryTurnId' in value ? value.retryTurnId : '', retryMessageId: 'retryMessageId' in value ? value.retryMessageId : '',
+          editableInput: 'editableInput' in value ? value.editableInput : undefined, recoveryPending: !resident && queueAhead,
+          heartbeatRunning: 'heartbeatRunning' in value && value.heartbeatRunning,
+          turnFiles: 'turnFiles' in value ? mergeTurnFiles(gap ? [] : previous.turnFiles, value.turnFiles) : []}
+      })
+      snapshotCursor = value.cursor
+      if (!subscribed || cursorExpired || invalidated) cursor = snapshotCursor
+      return value
+    }
+    async function watch() {
+      let cursorExpired = false
+      while (!signal.aborted) {
+        let watching = false
+        try {
+          faceEvents.current?.()
+          const current = await snapshot(cursorExpired, true, cursorExpired)
+          if (signal.aborted) return
+          finishRefresh(current)
+          subscribed = true
+          cursorExpired = false
+          setOnline(true)
+          watching = true
+          let lastFaceSequence = snapshotCursor
+          for await (const event of subscribe(id, cursor, signal)) {
+            if (signal.aborted) continue
+            if (event.kind === 'face.expression') {
+              if (event.sequence <= lastFaceSequence) continue
+              lastFaceSequence = event.sequence
+              if (event.sequence > cursor) cursor = event.sequence
+              faceEvents.current?.(event)
+              continue
+            }
+            if (event.sequence <= cursor) continue
+            cursor = event.sequence
+            if (resident && event.kind === 'message.reaction') {
+              const update: Omit<ClaraReactionState, 'version'> = JSON.parse(event.text)
+              mergeReactions([{...update, version: event.sequence}])
+              continue
+            }
+            // Timeline snapshots cover the newest page, so feedback for older messages still needs to be replayed.
+            if (event.kind === 'feedback') {
+              const {id, feedback, disliked}: {id: string; feedback?: MessageFeedback; disliked?: boolean} = JSON.parse(event.text)
+              setFeedback(id, {
+                feedback: feedback ?? (disliked ? MessageFeedback.NEGATIVE : MessageFeedback.UNSPECIFIED), feedbackRevision: event.sequence,
+              })
+              continue
+            }
+            if (event.sequence <= snapshotCursor) continue
+            if (smooth && event.kind === 'text.delta') {
+              queued.push(event)
+              flushTimer ??= window.setTimeout(flush, 33)
+              continue
+            }
+            flush()
+            if ((!resident && event.kind === 'tool.boundary') ||
+              ['state', 'message', 'mode', 'queue', 'lock', 'plan.changed', 'context.operation', 'conversation.title', 'timeline.regenerated', 'timeline.cleared'].includes(event.kind)) {
+              if (event.kind !== 'conversation.title') markRecoveryPending()
+              if (!resident || event.kind !== 'lock') await snapshot(true)
+            } else {
+              setTimeline(previous => {
+                const clearsDraft = (event.kind === 'step' && event.text !== 'final') ||
+                  event.kind === 'progress' || event.kind === 'resume' || event.kind === 'model.start'
+                const clearsPreview = ['reasoning.preview', 'reasoning.summary', 'reasoning.text', 'model.start', 'model.end', 'resume'].includes(event.kind)
+                const events = clearsDraft || clearsPreview ? previous.events.filter(item => item.turnId !== event.turnId ||
+                  !((clearsDraft && item.kind === 'text.delta') || (clearsPreview && item.kind === 'reasoning.preview'))) : previous.events
+                return {...previous, events: [...events, event], pendingQuestions: updatePendingQuestions(previous.pendingQuestions, event)}
+              })
+            }
+          }
+          if (!signal.aborted) setOnline(false)
+        } catch (reason) {
+          if (signal.aborted) return
+          const code = ConnectError.from(reason).code
+          if (watching && code === Code.FailedPrecondition) {
+            flush()
+            cursorExpired = true
+            continue
+          }
+          setOnline(false)
+          if (code === Code.NotFound) {
+            setMissing(true)
+            finishRefresh()
+            return
+          }
+          if (code === Code.Unauthenticated || code === Code.PermissionDenied) {
+            finishRefresh()
+            return
+          }
+        } finally {
+          if (!signal.aborted) faceEvents.current?.()
+        }
+        flush()
+        await retryAfter(signal, 600)
+      }
+    }
+    void watch()
+    return () => {
+      controller.abort()
+      loading.current?.abort()
+      window.clearTimeout(flushTimer)
+    }
+  }, [id, smooth, resident, subscribe, requestedRefresh])
+
+  const oldestSequence = timeline.messages[0]?.sequence
+  const historyLoadFailed = failedPage?.before === oldestSequence && failedPage?.revision === timeline.timelineRevision
+  async function loadOlder(commitPage: (applyPage: () => void) => void) {
+    const before = oldestSequence
+    if (!timeline.hasOlder || before === undefined || loading.current) return
+    const controller = new AbortController()
+    loading.current = controller
+    setPaging(true)
+    setFailedPage(undefined)
+    try {
+      const value = await (resident ? api.getClaraTimeline : api.getTimeline)({id, before}, {signal: controller.signal})
+      if (controller.signal.aborted || value.timelineRevision !== timelineRevision.current) return
+      commitPage(() => {
+        if ('reactions' in value) mergeReactions(value.reactions)
+        setTimeline(previous => {
+          if (previous.messages[0]?.sequence !== before) return previous
+          const currentTurns = new Set(previous.turns.map(turn => turn.id))
+          const older = value.messages.filter(item => item.sequence < before)
+            .map(message => mergeMessageFeedback(message, previous.feedbackUpdates.get(message.id)))
+          return {...previous, messages: [...older, ...previous.messages],
+            oldestPagedSequence: older[0]?.sequence ?? previous.oldestPagedSequence,
+            turns: [...previous.turns, ...value.turns.filter(turn => !currentTurns.has(turn.id)).map(historicalTurn)],
+            events: mergeEvents(value.process.filter(event => !isDraftEvent(event)), previous.events),
+            contextOperations: mergeContextOperations(value.contextOperations, previous.contextOperations), hasOlder: older.length > 0 && value.hasOlder,
+            turnFiles: 'turnFiles' in value ? mergeTurnFiles(value.turnFiles, previous.turnFiles) : []}
+        })
+      })
+    } catch (reason) {
+      if (!controller.signal.aborted) {
+        setFailedPage({before, revision: timeline.timelineRevision})
+        throw reason
+      }
+    } finally {
+      loading.current = undefined
+      setPaging(false)
+    }
+  }
+  function setQueue(queue: MessageQueue) {
+    setTimeline(previous => {
+      if (previous.queue && previous.queue.version > queue.version) return previous
+      const recoveryPending = previous.recoveryPending || (!resident && queue.version > (previous.queue?.version ?? 0n))
+      return {...previous, queue, recoveryPending}
+    })
+    if (!resident && queue.version > (timeline.queue?.version ?? 0n)) void refreshTimeline()
+  }
+  return {...timeline, online, missing, paging, oldestSequence, historyLoadFailed, loadOlder, refreshTimeline, setFeedback, setQueue, reactions, mergeReactions}
+}

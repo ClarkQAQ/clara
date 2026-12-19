@@ -1,0 +1,28 @@
+.admin-content small,.panel-table small { color:var(--muted); }
+.admin-content > small { display:block; margin:10px 0; }
+.panel-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.panel-filters { display:flex; flex-wrap:wrap; align-items:end; gap:12px; margin:24px 0; }
+.panel-filters label,.panel-edit label { min-width:0; display:grid; gap:5px; font-size:0.9286rem; }
+.panel-filters label { flex:1 1 125px; }
+.panel-filters input,.panel-filters select,.panel-edit input:not([type="checkbox"],[type="radio"]),.panel-edit select {
+  min-width:0; width:100%; border:1px solid var(--edge); border-radius:8px; padding:8px 12px; background-color:var(--panel); color:var(--foreground);
+}
+.panel-edit .rounded-textarea { grid-template-rows:minmax(0,1fr); max-width:100%; overflow:hidden; resize:both; border-color:var(--line); border-radius:9px; }
+.panel-edit .rounded-textarea > textarea { align-self:stretch; min-height:0; resize:none; padding:8px; color:var(--foreground); }
+.panel-filters select,.panel-edit select { min-height:36px; }
+.panel-table { min-width:0; border-block:1px solid var(--line); margin:24px 0; }
+.panel-table-scroll { overflow-x:auto; }
+.panel-table table { width:100%; border-collapse:collapse; text-align:left; font-size:1rem; }
+.panel-table th,.panel-table td { padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:middle; overflow-wrap:anywhere; }
+.panel-table th { color:var(--muted); font-weight:500; white-space:nowrap; }
+.panel-table td small { display:block; margin-top:3px; }
+.panel-table td .panel-actions { min-width:max-content; }
+.panel-table-nowrap table { width:max-content; min-width:100%; }
+.panel-table-nowrap td { white-space:nowrap; }
+.panel-empty,.panel-error { padding:16px 0; margin:16px 0; }
+.panel-error { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.panel-edit fieldset { --panel-fieldset-gap:12px; display:grid; gap:var(--panel-fieldset-gap); border:0; min-width:0; padding:0; margin:0; }
+.panel-subform { display:grid; justify-items:start; gap:9px; border-top:1px solid var(--line); padding-top:10px; }
+.panel-subform h3 { margin:0; }
+.panel-repeat { display:grid; width:100%; gap:9px; grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr)); }
+.panel-repeat .panel-actions { grid-column:1/-1; }

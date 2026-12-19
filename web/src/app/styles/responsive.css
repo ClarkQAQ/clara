@@ -1,0 +1,28 @@
+@media (max-width: 760px) {
+  .shell { --side: 224px; }
+  .navigation { position: fixed; inset: 0 auto 0 0; display: none; }
+  .drawer-open .navigation { display: flex; }
+  .collapsed .sidebar { display:flex; }
+  .collapsed .sidebar-resize { display:block; }
+  .sidebar-resize { width:16px; }
+  .nav-open { display: inline-grid; }
+  .veil { position: fixed; display: block; inset: 0 0 0 var(--side); background: #0009; z-index: 9; }
+  .profile-menu { position: fixed; }
+  .topbar { padding-inline: 7px; }
+  .home { padding: 0 14px max(12px,env(safe-area-inset-bottom)); gap: 12px; }
+  .home-compose { flex:none; }
+  .chat-layout { --chat-gutter: 16px; }
+  .chat-content { padding-block: 12px 8px; }
+  .chat-input { padding-block: 4px max(8px, env(safe-area-inset-bottom)); }
+  .clara-chat .chat-content { padding-inline: 13px; }
+  .clara-chat .chat-input { padding-inline: 9px; }
+  .bubble { max-width: calc(100% - 39px); }
+  .message .icon { opacity: .72; }
+  .page-content { padding: 15px 14px 25px; }
+  .setting-row { align-items: flex-start; }
+  .setting-row select { max-width: 46%; }
+  .field-grid { grid-template-columns: 1fr; }
+}
+.full-field { grid-column: 1 / -1; }
+.chat-badge { display: inline-block; padding: 3px 9px; color: #b6dceb; font-size: 12px; background: #17303b; border-radius: 14px; margin: 0 5px 5px 0; }
+.composer-attachments { display: flex; flex-wrap: wrap; gap: 6px; }

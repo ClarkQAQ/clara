@@ -69,5 +69,5 @@ const encodedAliases = JSON.stringify(aliases, null, 2)
 const catalog = `{"emoji":${JSON.stringify([...preferred.values()], null, 2)},"aliases":${encodedAliases}}\n`
 const pickerCatalog = `{"groups":[\n${encodedGroups.join(',\n')}\n],"aliases":${encodedAliases}}\n`
 await writeFile(new URL('catalog.json', import.meta.url), catalog)
-await writeFile(new URL('../../web/src/emoji-catalog.zh-CN.json', import.meta.url), pickerCatalog)
+await writeFile(new URL('../../web/src/features/personal-agent/reactions/emoji-catalog.zh-CN.json', import.meta.url), pickerCatalog)
 await writeFile(new URL('LICENSE', import.meta.url), license)

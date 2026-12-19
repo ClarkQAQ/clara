@@ -1,0 +1,2 @@
+.login { min-height: 100dvh; display: grid; place-items: center; padding: 18px; }
+.login-card { display: grid; width: min(100%,365px); gap: 12px; justify-items: stretch; background: var(--panel); border: 1px solid var(--edge); border-radius: 18px; padding: 22px; }

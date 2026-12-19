@@ -1,0 +1,83 @@
+.sidebar-popup-panel {
+  position: fixed;
+  z-index: 50;
+  width: min(232px, calc(100vw - 16px));
+  max-height: min(var(--sidebar-popup-max-height, 100dvh), var(--sidebar-popup-available-height, 100dvh));
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  overflow: clip;
+  background: var(--panel);
+  color: var(--foreground);
+  border: 1px solid var(--edge);
+  border-radius: 15px;
+  box-shadow: 0 10px 32px #0004;
+}
+.sidebar-popup-panel[data-compact='true'],
+.sidebar-popup-submenu {
+  width: min(182px, calc(100vw - 16px));
+}
+.sidebar-popup-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+}
+.sidebar-popup-group {
+  border-block-start: 1px solid var(--line);
+  margin-block-start: 6px;
+  padding-block-start: 6px;
+}
+.sidebar-popup-group-label {
+  padding: 4px 11px;
+  color: var(--muted);
+  font-size: .93rem;
+  line-height: 1.4;
+}
+:is(.sidebar-popup-scroll, .sidebar-popup-group) > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 11px;
+  border-radius: 8px;
+  text-align: start;
+  font-size: 1rem;
+}
+:is(.sidebar-popup-scroll, .sidebar-popup-group) > button > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sidebar-menu-described {
+  display: grid;
+  gap: 2px;
+}
+.sidebar-menu-described small {
+  color: var(--text-secondary);
+  font-size: .875em;
+  line-height: 1.4;
+}
+:is(.sidebar-popup-scroll, .sidebar-popup-group) > button:is(:hover, :focus-visible, [aria-expanded='true']):enabled {
+  background: var(--hover);
+}
+:is(.sidebar-popup-scroll, .sidebar-popup-group) > button:focus-visible {
+  outline-offset: -2px;
+}
+.sidebar-popup-scroll > button[data-separated='true'] {
+  margin-block-start: 9px;
+  position: relative;
+}
+.sidebar-popup-scroll > button[data-separated='true']::before {
+  content: '';
+  position: absolute;
+  inset: -5px 8px auto;
+  height: 1px;
+  background: var(--edge);
+}
+.sidebar-popup-panel svg {
+  width: 16px;
+  height: 16px;
+}
+.sidebar-menu-trailing {
+  margin-inline-start: auto;
+}

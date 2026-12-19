@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { defineConfig, type Connect } from 'vite'
 import react from '@vitejs/plugin-react'
-import { isAppPage, settingsPages } from './src/app-routes.ts'
+import { isAppPage, settingsPages } from './src/app/routing/app-routes.ts'
 import { officePreviewAssets } from './file-format-office-assets.ts'
 import { pdfPreviewAssets } from './file-format-pdf-assets.ts'
 

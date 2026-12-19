@@ -1,0 +1,8 @@
+.field-switch,.panel-edit .field-switch { position:relative; display:inline-flex; align-items:center; justify-content:space-between; gap:9px; min-height:28px; cursor:pointer; }
+.field-switch input { position:absolute; inset-inline-end:0; width:36px; height:23px; margin:0; opacity:0; }
+.switch-track { display:inline-flex; align-items:center; flex:none; width:34px; height:20px; padding:3px; border-radius:20px; background:var(--control); border:1px solid var(--edge); pointer-events:none; }
+.switch-track::before { content:""; width:12px; height:12px; border-radius:50%; background:#fff; box-shadow:0 1px 4px #0004; transition:transform .15s; }
+.field-switch input:checked + .switch-track { background:var(--accent); border-color:transparent; }
+.field-switch input:checked + .switch-track::before { transform:translateX(14px); }
+.field-switch input:focus-visible + .switch-track { outline:2px solid var(--accent); outline-offset:2px; }
+.field-switch input:disabled + .switch-track { opacity:.45; }

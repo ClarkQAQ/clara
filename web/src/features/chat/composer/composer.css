@@ -1,0 +1,9 @@
+@import '../../personal-agent/clara-avatar.css';
+@import '../chat-home.css';
+@import './actions/composer-actions.css';
+@import './composer-field.css';
+@import './attachments/composer-attachment-card.css';
+@import './composer-tools.css';
+@import './queue/composer-queue.css';
+@import './compact-composer.css';
+@import '../sidebar/project-knowledge.css';

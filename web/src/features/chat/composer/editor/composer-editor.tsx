@@ -1,0 +1,60 @@
+import { useImperativeHandle, useLayoutEffect, useRef, useState, type ReactPortal, type Ref } from 'react'
+import { type InlinePart } from './composer-content'
+import { type ComposerRange, type ComposerSearch } from './composer-editor-state'
+import 'prosemirror-view/style/prosemirror.css'
+import './composer-editor.css'
+import { mountEditor } from './mount-editor'
+
+export type ComposerEditorHandle = {
+  dom: HTMLElement
+  focus: (options?: FocusOptions) => void
+  openMenu: () => void
+  closeMenu: (keepText: boolean) => void
+  insert: (parts: InlinePart[]) => void
+  append: (text: string) => void
+}
+
+export type ComposerEditorProps = {
+  ref?: Ref<ComposerEditorHandle>
+  parts: readonly InlinePart[]
+  onChange: (parts: InlinePart[]) => void
+  onSearch?: (search?: ComposerSearch) => void
+  onMenuKey?: (event: KeyboardEvent) => boolean
+  onSend?: (alt: boolean) => void
+  onFiles?: (files: File[], hasText: boolean) => void
+  onActivity?: () => void
+  onBlur?: () => void
+  onNavigate?: () => void
+  onComposing?: (active: boolean) => void
+  readOnly?: boolean
+  hidden?: boolean
+  invalid?: boolean
+  label: string
+  placeholder?: string
+  smartPunctuation?: boolean
+  knowledgeEnabled?: boolean
+  chatReferences?: boolean
+  selectionRef?: {current: ComposerRange | undefined}
+}
+
+export function ComposerEditor(props: ComposerEditorProps) {
+  const mount = useRef<HTMLDivElement>(null)
+  const editor = useRef<ReturnType<typeof mountEditor>>(undefined)
+  const latest = useRef(props)
+  const [portals, setPortals] = useState<ReactPortal[]>([])
+  useLayoutEffect(() => { latest.current = props })
+  useLayoutEffect(() => {
+    const instance = mountEditor(mount.current!, latest, setPortals)
+    editor.current = instance
+    return () => instance.destroy()
+  }, [props.selectionRef])
+  useLayoutEffect(() => editor.current?.sync(), [props.parts, props.readOnly])
+  useImperativeHandle(props.ref, () => editor.current!.handle, [props.selectionRef])
+
+  return <>
+    <div ref={mount} className="composer-field" role="textbox" aria-multiline="true" tabIndex={0}
+      aria-label={props.label} aria-readonly={props.readOnly || undefined} aria-invalid={props.invalid || undefined}
+      aria-placeholder={props.placeholder} data-placeholder={props.placeholder} hidden={props.hidden} />
+    {portals}
+  </>
+}

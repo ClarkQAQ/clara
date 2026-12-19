@@ -1,0 +1,28 @@
+import { sessionToken } from './browser-session'
+import { DisplayError } from '../errors/errors'
+import { uploadRequest, type UploadProgress } from './upload-request'
+
+export function apiURL(path: string) {
+  return new URL('/api' + path, location.origin)
+}
+
+function authorizedHeaders(initial?: HeadersInit) {
+  const headers = new Headers(initial)
+  const token = sessionToken()
+  if (token) headers.set('Authorization', 'Bearer ' + token)
+  return headers
+}
+
+export function authorizedRequest(url: URL, options: RequestInit) {
+  return fetch(url, {...options, headers: authorizedHeaders(options.headers)})
+}
+
+export async function authorizedUploadRequest(url: URL, options: RequestInit, onProgress: UploadProgress): Promise<Response> {
+  return uploadRequest(sameOriginURL(url.href), {...options, headers: authorizedHeaders(options.headers)}, onProgress)
+}
+
+export function sameOriginURL(value: string) {
+  const url = new URL(value, location.origin)
+  if (url.origin !== location.origin) throw new DisplayError('传输地址无效')
+  return url
+}

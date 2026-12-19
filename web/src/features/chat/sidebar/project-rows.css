@@ -1,0 +1,50 @@
+.sidebar-project + .sidebar-project {
+  margin-block-start: 1px;
+}
+.sidebar-project-toggle {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 1;
+  gap: 6px;
+  padding: 6px var(--sidebar-row-inset);
+  color: inherit;
+  text-align: start;
+}
+.sidebar-project-toggle > span:last-child {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sidebar-project-symbol {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.sidebar-project-symbol svg {
+  grid-area: 1 / 1;
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.65;
+}
+.sidebar-project-symbol svg:last-child {
+  width: 14px;
+  height: 14px;
+  opacity: 0;
+}
+.sidebar-project-toggle[aria-expanded='true'] .sidebar-project-symbol svg:last-child {
+  transform: rotate(90deg);
+}
+.sidebar-project-row:is(:hover, :has(:focus-visible)) .sidebar-project-symbol svg:first-child {
+  opacity: 0;
+}
+.sidebar-project-row:is(:hover, :has(:focus-visible)) .sidebar-project-symbol svg:last-child {
+  opacity: 1;
+}
+.conversation-navigation .sidebar-project-chats > .recent-row > .conversation-link,
+.sidebar-project-chats .sidebar-empty {
+  padding-inline-start: calc(var(--sidebar-row-inset) + 26px);
+}

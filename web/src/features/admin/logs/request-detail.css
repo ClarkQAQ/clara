@@ -1,0 +1,17 @@
+.entity-reference { padding:0; color:color-mix(in srgb,var(--accent) 68%,var(--foreground)); text-align:start; overflow-wrap:anywhere; }
+.entity-reference:hover,.entity-reference:focus-visible { text-decoration:underline; }
+.log-fields { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:8px 12px; margin:0; font-size:0.9286rem; }
+.log-fields dt { color:var(--muted); }
+.log-fields dd { margin:0; overflow-wrap:anywhere; }
+.work-dialog.request-detail { width:min(720px,calc(100% - 28px)); }
+.log-detail-section { display:grid; min-width:0; gap:8px; }
+.log-detail-section h3 { margin:0; font-size:1rem; }
+.log-detail-section .chip[aria-pressed="true"] { border-color:var(--accent); }
+.log-body { max-height:min(38dvh,360px); overflow:auto; }
+.log-attempts { display:grid; gap:8px; padding-inline-start:21px; margin:0; }
+.log-attempts li { overflow-wrap:anywhere; }
+.log-attempts small { display:block; }
+.log-attempts ul { padding-inline-start:18px; }
+.log-attempts p { margin:4px 0 0; }
+
+.message-channel { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: .4rem; font-size: .75rem; opacity: .75; }

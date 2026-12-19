@@ -1,0 +1,12 @@
+.chat-layout.clara-chat { gap:0; }
+.clara-identity { display:grid;justify-items:center;gap:4px;align-self:center;padding:0 8px 7px;margin-top:var(--clara-identity-offset,-39px);z-index:1; }
+.clara-identity h1 { font-size:14px;line-height:1.25;border:1px solid var(--line);border-radius:16px;padding:3px 9px; }
+.clara-identity .clara-mark { width:51px;height:51px; }
+.clara-mark { background:var(--clara-color,var(--cyan)); }
+.clara-mark::after { background:var(--base); }
+.clara-chat .chat-content { padding-top:38px; }
+.clara-chat .theirs .bubble { background:var(--panel);padding:8px 14px; }
+.clara-chat .mine .bubble,.clara-chat .send { background:var(--clara-color,#007eaa);color:#10202a; }
+.clara-chat .message { margin-bottom:8px; }
+.clara-chat .message.mine { margin-block:15px; }
+.customize-panel { margin:0 0 11px; }

@@ -1,0 +1,32 @@
+.bubble pre,
+.turn-progress pre,
+.tool-detail pre,
+.proposal-card pre,
+.proposal-full pre {
+  background: var(--panel);
+  color: var(--foreground);
+}
+.bubble blockquote {
+  color: var(--muted);
+  border-color: var(--edge);
+}
+.diff-line {
+  display: block;
+  min-height: 1.5em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.diff-header {
+  color: var(--muted);
+}
+[data-diff-style='color'] .diff-added {
+  background: color-mix(in srgb, #34a870 16%, transparent);
+}
+[data-diff-style='color'] .diff-removed {
+  background: color-mix(in srgb, #df6262 16%, transparent);
+}
+[data-diff-style='sign'] .diff-added,
+[data-diff-style='sign'] .diff-removed {
+  background: transparent;
+  font-weight: 600;
+}

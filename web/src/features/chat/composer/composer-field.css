@@ -1,0 +1,36 @@
+/* Home and ordinary chats use a two-row composer. */
+.composer,
+.home .composer {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  gap: 16px;
+  min-height: 112px;
+  padding: 16px 10px 9px;
+  border-radius: 28px;
+  box-shadow: none;
+}
+.composer .composer-field,
+.home .composer .composer-field {
+  width: 100%;
+  padding: 0 7px;
+  min-height: 30px;
+  max-height: 144px;
+  border: 0;
+  background: transparent;
+  outline: none;
+  line-height: 1.5;
+}
+.composer:focus-within { border-color: var(--edge); }
+.composer[data-file-drag='true'] { border-color: var(--accent); }
+.composer .composer-field[data-empty]::before { color: var(--muted); }
+.composer-device-error {
+  margin: 0 7px;
+  color: var(--foreground);
+  font-size: var(--interface-size);
+  overflow-wrap: anywhere;
+}

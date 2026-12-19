@@ -1,0 +1,70 @@
+.automation-workspace :is(.primary, .chip, .automation-disclosure-button),
+.automation-editor :is(input, select, .primary, .chip) {
+  min-block-size: var(--action-height);
+}
+
+.automation-detail-heading {
+  display: flex;
+  align-items: start;
+  gap: 12px;
+  padding-block-end: 16px;
+  border-block-end: 1px solid var(--line);
+}
+
+.automation-detail-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.automation-detail-heading .automation-detail-title h2 {
+  font-size: var(--page-title-size);
+  line-height: var(--page-title-line-height);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.automation-detail-heading p {
+  margin-block-start: 4px;
+  color: var(--text-secondary);
+}
+
+.automation-detail-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-block-start: 5px;
+  color: var(--muted);
+}
+
+.automation-detail-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.automation-metadata {
+  margin-block-start: 24px;
+  border-block-start: 1px solid var(--line);
+}
+
+.automation-meta-row {
+  display: grid;
+  grid-template-columns: minmax(96px, 16%) minmax(0, 1fr);
+  align-items: baseline;
+  align-content: center;
+  min-block-size: 56px;
+  gap: 8px 16px;
+  padding-block: 10px;
+  border-block-end: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.automation-meta-row > span:first-child {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.automation-meta-row p {
+  white-space: pre-wrap;
+}

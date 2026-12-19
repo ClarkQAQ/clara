@@ -6,7 +6,9 @@
 - The tray connector in `internal/deviceagent/` connects back to Cloud and serves native filesystem and shell requests for Cloud Agents. Build its standalone desktop packages with `sh scripts/build-device-agent.sh`. The device protocol and ACP extension types live in `pkg/appwire/`.
 - The shared Agent runtime, model protocols, reusable tools, and Code ACP extension types live in `pkg/core/`, `pkg/model/`, `pkg/tool/`, and `pkg/appwire/`. Keep product-specific policies and storage in the product's internal packages. `pkg/go-bash/` contains the Cloud shell implementation.
 - RPC contracts live in `proto/cloud/v1/`, with generated code in `internal/rpc/` and `web/src/rpc/`. Cloud's Ent schemas and generated code live under `internal/db/ent/`. Code's session Ent schemas and generated code live under `internal/session/internal/ent/`.
-- React and TypeScript sources and styles live in `web/src/`. Static assets live in `web/public/`. The Cloud binary embeds the Vite build output in `web/dist/`.
+- Keep only the React bootstrap and environment declarations at the top level of `web/src/`. Put application assembly, routing, the workspace shell, global styles, and PWA integration in `app/`. Static assets live in `web/public/`. The Cloud binary embeds the Vite build output in `web/dist/`.
+- Organize pages by feature in `web/src/features/`. Keep components, hooks, helpers, and styles beside the feature or section that owns them. Pages compose sections. Split independent UI, state, and data operations by responsibility. Keep state shared by several views at their common owner.
+- Keep reusable business components with their owning feature. Put general controls in `shared/ui/`, transport in `shared/api/`, and general utilities in `shared/lib/`. Import directly from the owning module. When moving an entry point or lazy import, update its build and PWA references in the same change.
 
 ## Build and local development
 
@@ -20,7 +22,7 @@ Use Go 1.27.4, Bun, and `protoc`. Run `sh scripts/verify-go-modules.sh` to downl
 
 ## Code style
 
-Before adding or changing the web UI, read [DESIGN.md](DESIGN.md) and follow its layout, component, motion, and interaction testing guidance.
+Before adding or changing the web UI, read [DESIGN.md](DESIGN.md) and follow its layout, component, motion, and interaction guidance.
 
 Use English for source comments, repository documentation, and server-owned messages. Keep Chinese interface text in the WebUI. Return stable error codes or reason identifiers for the WebUI to localize.
 
@@ -32,8 +34,12 @@ Go tests use the standard library's `testing` package. Place tests beside their 
 
 Run `sh scripts/check-code.sh` for the CLI and shared Go packages. For terminal changes, run the platform PTY or tmux tests. Use local deterministic model and HTTP fixtures for protocol and tool tests.
 
-For new or changed frontend features, run `(cd web && bun run build && bun test)` and verify the affected flows and regressions in a browser as directed by [DESIGN.md](DESIGN.md). Choose browsers and viewports relevant to the change. Use a separate temporary data directory if starting the backend. Start with `go run ./cmd/clara-cloud server --demo` when a model reply is needed.
+For Web changes, run `(cd web && bun run build)` for type checking and bundling. Use the following browser checks in place of automated Web tests.
+
+- Whoever changes a page must open it in a browser, capture the changed area, and personally inspect the screenshot. For interaction changes, operate the affected flow and inspect screenshots of its key states. For shared components, check the affected uses and viewport sizes as described in [DESIGN.md](DESIGN.md).
+- Screenshots are for immediate inspection only. Keep them out of the project, including ignored directories, commits, and pull requests. View them in memory when possible. If a file is needed, use a temporary directory outside the project and remove it after inspection.
+- Use a separate temporary data directory if starting the backend. Start with `go run ./cmd/clara-cloud server --demo` when a model reply is needed.
 
 ## Commits and pull requests
 
-Keep commit titles brief and start with a verb, as in `Fix status updates when resuming a conversation`. Explain the reason for the change and the verification in the pull request. Link any related issue and attach screenshots for UI changes. Exclude local artifacts such as `.env`, `data/`, and `test-results/` from commits.
+Keep commit titles brief and start with a verb, as in `Fix status updates when resuming a conversation`. Explain the reason for the change and the verification in the pull request. Link any related issue. Exclude local artifacts such as `.env`, `data/`, and `test-results/` from commits.

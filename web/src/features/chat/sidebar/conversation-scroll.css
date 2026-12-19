@@ -1,0 +1,56 @@
+.sidebar-chat-content .nav-shortcuts,
+.conversation-scroll-area > .conversation-navigation {
+  padding-inline: var(--sidebar-row-inset) 11px;
+  scrollbar-gutter: auto;
+}
+.sidebar-chat-content .nav-shortcuts { padding-block-end: 1px; }
+.conversation-navigation :is(.conversation-link, .sidebar-project-toggle, .sidebar-empty) {
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: var(--sidebar-row-line-height);
+}
+.conversation-navigation .recent-row:not(:hover, .selected, [data-open='true']) {
+  color: var(--sidebar-row-text);
+}
+.sidebar-clara-label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.conversation-scroll-area {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.conversation-scroll-area > .conversation-navigation {
+  height: 100%;
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+.conversation-navigation::-webkit-scrollbar {
+  display: none;
+}
+.conversation-navigation:focus-visible {
+  outline-offset: -2px;
+}
+.conversation-scrollbar {
+  position: absolute;
+  inset: 2px 1px 2px auto;
+  width: 8px;
+  touch-action: none;
+  opacity: 0;
+  transition: opacity 150ms ease-out;
+}
+.conversation-scrollbar:is(:hover, [data-scrolling], [data-dragging='true']) {
+  opacity: 1;
+}
+.conversation-scrollbar-thumb {
+  position: absolute;
+  inset: 0 1px auto;
+  border-radius: 8px;
+  background: var(--scrollbar-thumb);
+}
+.conversation-scrollbar:is(:hover, [data-dragging='true']) .conversation-scrollbar-thumb {
+  background: var(--scrollbar-hover);
+}

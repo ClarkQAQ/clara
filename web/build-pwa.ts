@@ -7,7 +7,7 @@ const files = [...new Bun.Glob('assets/**/*').scanSync({cwd: 'dist', onlyFiles: 
 const hash = createHash('sha256')
 hash.update(createHash('sha256').update(index).digest())
 for (const path of [...files.map(path => `dist/${path}`), 'dist/manifest.webmanifest', 'dist/wiki-codec.js',
-  'dist/.vite/manifest.json', 'build-pwa.ts', 'src/pwa-worker.ts', 'src/pwa-cache.ts', 'src/app-routes.ts', 'src/library-id.ts', 'app-routes.json']) {
+  'dist/.vite/manifest.json', 'build-pwa.ts', 'src/app/pwa/pwa-worker.ts', 'src/app/pwa/pwa-cache.ts', 'src/app/routing/app-routes.ts', 'src/features/library/library-id.ts', 'app-routes.json']) {
   const digest = createHash('sha256').update(await Bun.file(path).bytes()).digest()
   hash.update(path).update('\0').update(digest)
 }
@@ -17,12 +17,12 @@ const manifest: {icons: Array<{src: string}>} = await Bun.file('dist/manifest.we
 manifest.icons.forEach(({src}) => assets.add(src))
 const chunks: Manifest = await Bun.file('dist/.vite/manifest.json').json()
 const onDemand = new Set([
-  'src/file-format-content.tsx',
-  'src/markdown-editor.tsx',
-  'src/markdown-equation.ts',
-  'src/markdown-diagram.ts',
-  'src/markdown-highlight.ts',
-  'src/file-video-player.tsx',
+  'src/features/documents/formats/file-format-content.tsx',
+  'src/features/documents/editor/markdown-editor.tsx',
+  'src/features/documents/editor/markdown-equation.ts',
+  'src/features/documents/editor/markdown-diagram.ts',
+  'src/features/documents/editor/markdown-highlight.ts',
+  'src/features/documents/media/file-video-player.tsx',
   'node_modules/heic-to/dist/csp/heic-to.js',
 ])
 const visited = new Set<string>()
@@ -41,7 +41,7 @@ function precacheChunk(key: string) {
 precacheChunk('index.html')
 
 const build = await Bun.build({
-  entrypoints: ['src/pwa-worker.ts'],
+  entrypoints: ['src/app/pwa/pwa-worker.ts'],
   target: 'browser',
   format: 'iife',
   minify: true,

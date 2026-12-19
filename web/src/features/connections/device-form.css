@@ -1,0 +1,43 @@
+.connection-form fieldset {
+  display: grid;
+  gap: var(--settings-group-gap);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.connection-form-group {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.connection-address-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 88px;
+  gap: 12px;
+}
+
+.connection-form .connection-access {
+  margin-top: 0;
+}
+
+.connection-public-key {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  min-width: 0;
+  margin-top: 12px;
+}
+
+.connection-public-key > code {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--base);
+  font-size: var(--code-size);
+  overflow-wrap: anywhere;
+  user-select: all;
+}

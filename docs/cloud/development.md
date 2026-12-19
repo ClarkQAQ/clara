@@ -15,14 +15,14 @@ go test ./...
 go test -race ./...
 go vet ./...
 protoc --proto_path=proto --fatal_warnings --descriptor_set_out=/dev/null proto/cloud/v1/*.proto
-(cd web && bun run build && bun test)
+(cd web && bun run build)
 ```
 
 Go tests use local Telegram MTProto, SSH/SFTP, S3-compatible HTTP, and model relay fixtures. Production credentials are unnecessary.
 
-For added or changed frontend features, verify the affected flows in a browser with suitable browsers and viewports. Start the service with a temporary data directory. Use `go run ./cmd/clara-cloud server --demo` when testing model interactions. Follow the [interaction checks in DESIGN.md](../../DESIGN.md#narrow-screens-and-interaction-checks).
+The Web build checks types and bundles the application. Whoever changes a page must open the affected area in a browser and inspect a screenshot of it. For interaction changes, exercise the affected flow and inspect screenshots of its key states. Keep screenshots outside the project and discard them after viewing. Follow the [interaction checks in DESIGN.md](../../DESIGN.md#narrow-screens-and-interaction-checks) for relevant scenarios and viewports. Start the service with a temporary data directory. Use `go run ./cmd/clara-cloud server --demo` when checking model interactions.
 
-Run the avatar unit tests separately with `(cd web && bun test ./face-state.test.ts ./face-motion.test.ts)`. Open `/debug/clara-face` on the running Cloud or Vite server to verify the expression gallery, run states, typing responses, actual sizes, and reduced motion. The preview runs in the browser and is available without signing in.
+For avatar changes, open `/debug/clara-face` on the running Cloud or Vite server to check the affected expressions, run states, typing responses, sizes, or reduced motion. The preview is available without signing in.
 
 ### Verify interactive replies
 

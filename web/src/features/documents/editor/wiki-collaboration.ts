@@ -1,0 +1,445 @@
+import { Code, ConnectError } from '@connectrpc/connect'
+import { collab, getVersion, receiveTransaction, sendableSteps } from 'prosemirror-collab'
+import type { Node, Schema } from 'prosemirror-model'
+import { EditorState, type Plugin } from 'prosemirror-state'
+import { Step } from 'prosemirror-transform'
+import type { EditorView } from 'prosemirror-view'
+import { knowledgeApi, type PageKey } from '../../knowledge/knowledge-api'
+import { errorMessage } from '../../../shared/errors/errors'
+import type { KnowledgePage, KnowledgePagePresence, KnowledgeStepBatch } from '../../../rpc/cloud/v1/knowledge_spaces_pb'
+import { maxWikiMarkdownBytes, parseWikiMarkdown, serializeWikiMarkdown, updateWikiSource } from './wiki-document'
+
+export type WikiEditorMode = 'source' | 'render'
+
+export type MarkdownSnapshot = {revision: bigint; markdown: string}
+export type WikiEditorDocument = MarkdownSnapshot & {documentJson?: string}
+type SourceDraft = {base: MarkdownSnapshot; markdown: string; conflict?: MarkdownSnapshot}
+
+export type WikiSyncStatus = {
+  revision: bigint; dirty: boolean; connection: 'connecting' | 'live' | 'offline';
+  viewers: KnowledgePagePresence[]; draft?: string; error?: string; source?: SourceDraft
+  mode?: WikiEditorMode; previewOnly?: boolean; conflict?: MarkdownSnapshot
+}
+
+export type WikiEditorSession = Pick<WikiCollaboration, 'state' | 'connect' | 'close' | 'changed' |
+  'editSource' | 'switchMode' | 'markdown'> & Partial<Pick<WikiCollaboration,
+    'changeSource' | 'composeSource' | 'resolveConflict' | 'retry' | 'clearDraft'>>
+
+export class WikiCollaboration {
+  readonly clientId: string
+  private readonly sourceClientId: string
+  private readonly lifetime = new AbortController()
+  private watchRequest?: AbortController
+  private sendTimer?: ReturnType<typeof setTimeout>
+  private presenceTimer?: ReturnType<typeof setTimeout>
+  private view?: EditorView
+  private connection: WikiSyncStatus['connection'] = 'connecting'
+  private viewers: KnowledgePagePresence[] = []
+  private draft?: string
+  private failure?: string
+  private sending?: Promise<boolean>
+  private attempt?: {key: string; id: string}
+  private source?: SourceDraft
+  private sourceAttempt?: {markdown: string; baseRevision: bigint; id: string}
+  private sourceRefresh?: Promise<KnowledgePage>
+  private confirmed?: MarkdownSnapshot
+  private composing = false
+  private projection?: {stored:EditorState; rendered:Node}
+
+  constructor(accountId: string, private readonly page: PageKey, private readonly schema: Schema, private readonly plugins: readonly Plugin[],
+    private readonly publish: (status: WikiSyncStatus) => void, private readonly revoked: () => void) {
+    this.clientId = accountId + ':' + crypto.randomUUID()
+    this.sourceClientId = accountId + ':' + crypto.randomUUID()
+  }
+
+  state(page: WikiEditorDocument) {
+    const doc = page.documentJson ? this.schema.nodeFromJSON(JSON.parse(page.documentJson)) : parseWikiMarkdown(page.markdown, this.schema)
+    const state = EditorState.create({doc, plugins: [...this.plugins, collab({version:Number(page.revision),clientID:this.clientId})]})
+    return this.renderLegacy(state, page.markdown)
+  }
+
+  // Older snapshots store TeX and footnotes as text. Their positions still
+  // govern incoming steps until a user actually edits the projected document.
+  private renderLegacy(stored: EditorState, markdown: string) {
+    this.projection = undefined
+    if (!/\$|\[\^/.test(markdown)) return stored
+    const hasRichNodes = (doc:Node) => {
+      let found = false
+      doc.descendants(node => {
+        found ||= ['math_inline','math_block','footnote','footnote_ref'].includes(node.type.name)
+        return !found
+      })
+      return found
+    }
+    if (hasRichNodes(stored.doc)) return stored
+    try {
+      const parsed = parseWikiMarkdown(markdown, this.schema)
+      if (!hasRichNodes(parsed)) return stored
+      const tr = stored.tr.replaceWith(0,stored.doc.content.size,parsed.content).setMeta('addToHistory',false)
+      const state = stored.apply(tr)
+      this.projection = {stored, rendered:state.doc}
+      return state
+    } catch {
+      return stored
+    }
+  }
+
+  private pendingEdits() {
+    return this.view && !this.projection?.rendered.eq(this.view.state.doc) && sendableSteps(this.view.state)
+  }
+
+  connect(view: EditorView, page: WikiEditorDocument, mode: WikiEditorMode) {
+    this.view = view
+    this.confirmed = page
+    if (mode === 'source') this.source = {base: page, markdown: page.markdown}
+    this.notify()
+    void this.watch()
+    this.schedulePresence()
+  }
+
+  close() {
+    this.lifetime.abort()
+    this.watchRequest?.abort()
+    clearTimeout(this.sendTimer)
+    clearTimeout(this.presenceTimer)
+    this.view = undefined
+  }
+
+  changed() {
+    this.failure = undefined
+    this.notify()
+    this.scheduleSend()
+    this.schedulePresence()
+  }
+
+  clearDraft() {
+    this.draft = undefined
+    this.notify()
+  }
+
+  changeSource(markdown: string) {
+    if (!this.source) return
+    this.source = {...this.source, markdown}
+    if (this.source.conflict) this.acceptSource(this.source.conflict)
+    this.changed()
+  }
+
+  editSource(value: string) {
+    if (this.source) this.changeSource(updateWikiSource(this.source.markdown,value))
+  }
+
+  composeSource(composing: boolean) {
+    this.composing = composing
+    if (!composing) this.scheduleSend()
+  }
+
+  resolveConflict(useRemote: boolean) {
+    const source = this.source
+    if (!source?.conflict) return
+    this.source = {base: source.conflict, markdown: useRemote ? source.conflict.markdown : source.markdown}
+    this.sourceAttempt = undefined
+    this.changed()
+  }
+
+  retry() {
+    this.failure = undefined
+    this.notify()
+    void this.send()
+  }
+
+  async switchMode(mode: WikiEditorMode) {
+    if (!this.view || this.composing || this.view.composing) return false
+    while (this.dirty()) {
+      if (!(await this.send())) return false
+    }
+    if (mode === 'source') {
+      let snapshot = this.confirmed
+      if (snapshot?.revision !== this.version()) {
+        const page = await this.fetchPage()
+        if (!this.view || this.dirty()) return false
+        this.reset(page)
+        snapshot = page
+      }
+      if (!snapshot) return false
+      this.source = {base: snapshot, markdown: snapshot.markdown}
+      this.refreshSource()
+    } else {
+      // Apply the confirmed source revision before showing the visual editor.
+      const source = this.source
+      if (source && source.base.revision > this.version()) {
+        const page = await this.fetchPage()
+        this.reset(page)
+        if (!this.view || this.dirty() || source.base.revision > this.version()) return false
+      }
+      this.source = undefined
+    }
+    this.notify()
+    this.schedulePresence()
+    return true
+  }
+
+  async markdown() {
+    const local = () => this.source?.markdown ?? (this.view && this.pendingEdits()
+      ? serializeWikiMarkdown(this.view.state.doc) : undefined)
+    const pending = local()
+    if (pending !== undefined) return pending
+    if (this.confirmed?.revision === this.version()) return this.confirmed.markdown
+    const page = await this.fetchPage()
+    return local() ?? page.markdown
+  }
+
+  private version() {
+    return this.view ? BigInt(getVersion(this.view.state)) : -1n
+  }
+
+  private dirty() {
+    return !!(this.source && (this.source.markdown !== this.source.base.markdown || this.sourceAttempt)
+      || this.pendingEdits())
+  }
+
+  private async fetchPage() {
+    try {
+      return await knowledgeApi.getPage(this.page, {signal: this.lifetime.signal, timeoutMs: 10_000})
+    } catch (reason) {
+      if (!this.lifetime.signal.aborted) this.denied(reason)
+      throw reason
+    }
+  }
+
+  private acceptSource(snapshot: MarkdownSnapshot) {
+    if (!this.confirmed || snapshot.revision > this.confirmed.revision) this.confirmed = snapshot
+    const source = this.source
+    if (!source || snapshot.revision <= source.base.revision || snapshot.revision < (source.conflict?.revision ?? 0n)) return
+    if (source.markdown === source.base.markdown || source.markdown === snapshot.markdown) {
+      this.source = {base: snapshot, markdown: snapshot.markdown}
+    } else if (source.base.markdown === snapshot.markdown) {
+      this.source = {base: snapshot, markdown: source.markdown}
+    } else {
+      this.source = {...source, conflict: snapshot}
+    }
+  }
+
+  private refreshSource() {
+    const source = this.source
+    if (!source || this.sourceRefresh || (source.conflict?.revision ?? source.base.revision) >= this.version()) return
+    const request = this.fetchPage()
+    this.sourceRefresh = request
+    void request.then(page => {
+      if (!this.view) return
+      this.acceptSource(page)
+      this.notify()
+      this.scheduleSend()
+    }, () => {
+      // The watch will request a fresh snapshot on its next update.
+    }).finally(() => {this.sourceRefresh = undefined})
+  }
+
+  private notify() {
+    if (!this.view) return
+    this.publish({revision:this.version(), dirty:this.dirty() || this.draft !== undefined, connection:this.connection,
+      viewers:this.viewers, draft:this.draft, error:this.failure, source:this.source})
+  }
+
+  private receive(batch: KnowledgeStepBatch) {
+    const view = this.view
+    if (!view) return
+    const version = this.version()
+    if (batch.toRevision <= version) return
+    if (batch.fromRevision !== version || batch.toRevision - batch.fromRevision !== BigInt(batch.stepsJson.length)) {
+      this.watchRequest?.abort()
+      return
+    }
+    const steps = batch.stepsJson.map(step => Step.fromJSON(this.schema, JSON.parse(step)))
+    const remote = this.projection && batch.clientId !== this.clientId
+    if (remote && this.pendingEdits()) this.draft = serializeWikiMarkdown(view.state.doc)
+    const before = remote ? this.projection!.stored : view.state
+    this.projection = undefined
+    const after = before.apply(receiveTransaction(before, steps, steps.map(() => batch.clientId), {mapSelectionBackward:true}))
+    view.updateState(remote ? this.renderLegacy(after,serializeWikiMarkdown(after.doc)) : after)
+    if (batch.clientId === this.sourceClientId && this.sourceAttempt?.baseRevision === batch.fromRevision) {
+      this.confirmSource(batch.toRevision, this.sourceAttempt.markdown)
+    }
+    if (!this.source) this.failure = undefined
+    this.notify()
+    this.scheduleSend()
+    this.schedulePresence()
+  }
+
+  reset(page: KnowledgePage) {
+    const view = this.view
+    if (!view || page.revision <= this.version()) return
+    if (this.pendingEdits()) this.draft = serializeWikiMarkdown(view.state.doc)
+    view.updateState(this.state(page))
+    this.attempt = undefined
+    this.failure = undefined
+    this.acceptSource(page)
+    this.notify()
+  }
+
+  private denied(reason: unknown) {
+    if ([Code.PermissionDenied, Code.NotFound, Code.Unauthenticated].includes(ConnectError.from(reason).code)) {
+      this.close()
+      this.revoked()
+      return true
+    }
+    return false
+  }
+
+  private async watch() {
+    const signal = this.lifetime.signal
+    while (!signal.aborted && this.view) {
+      const controller = new AbortController()
+      this.watchRequest = controller
+      try {
+        const afterRevision = BigInt(getVersion(this.view.state))
+        for await (const {update} of knowledgeApi.watchPage({...this.page,afterRevision,clientId:this.clientId}, {signal:controller.signal})) {
+          if (signal.aborted || controller.signal.aborted) break
+          if (this.connection !== 'live') this.schedulePresence()
+          this.connection = 'live'
+          switch (update.case) {
+            case 'batch': this.receive(update.value); break
+            case 'page': this.reset(update.value); break
+            case 'presence': this.viewers = update.value.viewers.filter(item => item.clientId !== this.clientId); break
+          }
+          this.refreshSource()
+          this.notify()
+        }
+      } catch (reason) {
+        if (signal.aborted) return
+        if (!controller.signal.aborted && this.denied(reason)) return
+      }
+      if (signal.aborted) return
+      this.connection = 'offline'
+      this.viewers = []
+      this.notify()
+      await new Promise<void>(resolve => setTimeout(resolve, controller.signal.aborted ? 80 : 800))
+    }
+  }
+
+  private scheduleSend(delay = 130) {
+    if (this.sending || !this.view || !this.canSend()) return
+    clearTimeout(this.sendTimer)
+    this.sendTimer = setTimeout(() => void this.send(), delay)
+  }
+
+  private canSend() {
+    return this.dirty() && !this.failure && !this.composing && !this.source?.conflict
+  }
+
+  private send() {
+    if (this.sending) return this.sending
+    if (!this.view || !this.canSend()) return Promise.resolve(false)
+    clearTimeout(this.sendTimer)
+    const request = this.source ? this.sendSource() : this.sendSteps()
+    this.sending = request.finally(() => {
+      this.sending = undefined
+      this.scheduleSend(this.connection === 'offline' ? 800 : 130)
+    })
+    return this.sending
+  }
+
+  private async sendSteps() {
+    const view = this.view
+    const signal = this.lifetime.signal
+    if (!view || signal.aborted) return false
+    const pending = sendableSteps(view.state)
+    if (!pending) return false
+    const stepsJson = pending.steps.slice(0, 100).map(step => JSON.stringify(step.toJSON()))
+    const key = JSON.stringify([pending.version,stepsJson])
+    if (this.attempt?.key !== key) this.attempt = {key,id:crypto.randomUUID()}
+    try {
+      const result = await knowledgeApi.applyPageSteps({...this.page,baseRevision:BigInt(pending.version),stepsJson,
+        clientId:this.clientId,operationId:this.attempt.id}, {signal,timeoutMs:10_000})
+      if (result.batch) this.receive(result.batch)
+      if (result.page) this.acceptSource(result.page)
+      this.attempt = undefined
+      if (result.batch) return true
+      this.watchRequest?.abort()
+      return false
+    } catch (reason) {
+      if (signal.aborted || this.denied(reason)) return false
+      const code = ConnectError.from(reason).code
+      if (code === Code.Aborted) {
+        this.watchRequest?.abort()
+      } else if ([Code.Unavailable, Code.DeadlineExceeded, Code.Canceled].includes(code)) {
+        this.connection = 'offline'
+      } else {
+        this.failure = errorMessage(reason)
+      }
+      this.notify()
+      return false
+    }
+  }
+
+  private confirmSource(revision: bigint, markdown: string) {
+    this.sourceAttempt = undefined
+    if (!this.confirmed || revision > this.confirmed.revision) this.confirmed = {revision, markdown}
+    if (this.source && revision > this.source.base.revision) {
+      const conflict = this.source.conflict
+      this.source = {base: {revision, markdown}, markdown: this.source.markdown}
+      if (conflict) this.acceptSource(conflict)
+    }
+  }
+
+  private async sendSource() {
+    const source = this.source
+    const signal = this.lifetime.signal
+    if (!source || signal.aborted) return false
+    const attempt = this.sourceAttempt ?? {
+      markdown: source.markdown, baseRevision: source.base.revision, id: crypto.randomUUID(),
+    }
+    if (new TextEncoder().encode(attempt.markdown).length > maxWikiMarkdownBytes) {
+      this.failure = 'Markdown 正文大小超过 256 KiB，请缩减正文后重试。'
+      this.notify()
+      return false
+    }
+    this.sourceAttempt = attempt
+    try {
+      const result = await knowledgeApi.applyPageSteps({...this.page, baseRevision: attempt.baseRevision, markdown: attempt.markdown,
+        clientId: this.sourceClientId, operationId: attempt.id}, {signal, timeoutMs: 10_000})
+      if (result.batch) {
+        this.receive(result.batch)
+        this.confirmSource(result.batch.toRevision, attempt.markdown)
+      } else if (result.page) {
+        this.confirmSource(result.page.revision, attempt.markdown)
+      }
+      if (result.page) this.acceptSource(result.page)
+      this.refreshSource()
+      this.notify()
+      return true
+    } catch (reason) {
+      if (signal.aborted || this.denied(reason)) return false
+      const code = ConnectError.from(reason).code
+      if (code === Code.Aborted) {
+        this.sourceAttempt = undefined
+        try {
+          const page = await this.fetchPage()
+          this.acceptSource(page)
+        } catch (refreshError) {
+          this.failure = errorMessage(refreshError)
+        }
+      } else if ([Code.Unavailable, Code.DeadlineExceeded, Code.Canceled].includes(code)) {
+        this.connection = 'offline'
+      } else {
+        this.sourceAttempt = undefined
+        this.failure = code === Code.InvalidArgument ? '无法保存这段 Markdown，请检查正文格式。' : errorMessage(reason)
+      }
+      this.notify()
+      return false
+    }
+  }
+
+  private schedulePresence() {
+    if (this.presenceTimer) return
+    this.presenceTimer = setTimeout(() => {
+      this.presenceTimer = undefined
+      const view = this.view
+      if (!view || sendableSteps(view.state)) return
+      const {anchor,head} = this.source ? {anchor:0,head:0} : view.state.selection
+      void knowledgeApi.updatePagePresence({...this.page,clientId:this.clientId,revision:BigInt(getVersion(view.state)),anchor,head},
+        {signal:this.lifetime.signal,timeoutMs:4_000}).catch(reason => {
+          if (!this.lifetime.signal.aborted) this.denied(reason)
+        })
+    }, 200)
+  }
+}

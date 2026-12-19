@@ -1,0 +1,35 @@
+.channel-pairing .setting-row {
+  flex-wrap: wrap;
+}
+.channel-pairing .setting-row > span {
+  flex: 1 1 10rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.channel-pairing .setting-row > .chip {
+  margin-inline-start: auto;
+}
+.channel-pairing .channel-pairing-generate {
+  background: var(--accent);
+  border-color: transparent;
+  color: #fff;
+}
+.channel-pairing .channel-pairing-generate:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 90%, #000);
+}
+.channel-pairing p {
+  margin-block: 12px;
+  overflow-wrap: anywhere;
+}
+.channel-pairing p:empty {
+  margin: 0;
+}
+.channel-pairing-code {
+  font-size: 1.15rem;
+  letter-spacing: 0.12em;
+  user-select: all;
+}
+.channel-qr > svg {
+  width: 125px;
+  height: 125px;
+}

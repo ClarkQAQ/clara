@@ -1,0 +1,25 @@
+import type { CredentialDraft } from '../../../shared/ui/forms/credential-line'
+
+export function channelModels(models: string[], protocols: string[], overrides: Record<string, string> = {}) {
+  const selected = new Set(models)
+  const valid = protocols.length > 1
+    ? Object.entries(overrides).filter(([model, protocol]) => selected.has(model) && protocols.includes(protocol))
+    : []
+  return {models: [...selected], protocols, modelProtocols: {overrides: Object.fromEntries(valid)}}
+}
+
+export function channelCredentials(keys: (CredentialDraft & {id: string})[], headers: CredentialDraft[]) {
+  return {
+    keys: keys.map(key => ({id: key.id, name: key.name.trim(), enabled: !!key.enabled, secret: key.value})),
+    headers: headers.map(header => ({name: header.name.trim(), value: header.value ?? (header.stored ? undefined : '')})),
+  }
+}
+
+export function selectModels(selected: Set<string>, models: string[], checked: boolean) {
+  const next = new Set(selected)
+  for (const model of models) {
+    if (checked) next.add(model)
+    else next.delete(model)
+  }
+  return next
+}

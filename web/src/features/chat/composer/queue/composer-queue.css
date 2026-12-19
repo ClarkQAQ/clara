@@ -1,0 +1,126 @@
+.composer-queue {
+  position: relative;
+  margin: 0 13px -18px;
+  padding-bottom: 18px;
+  border: 1px solid var(--line);
+  border-radius: 22px 22px 0 0;
+  background: var(--raised);
+}
+.queue-items {
+  max-height: min(260px, 30vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.queue-item {
+  --queue-item-gap: 8px;
+  display: flex;
+  align-items: center;
+  gap: var(--queue-item-gap);
+  min-height: 48px;
+  padding: 6px 12px;
+}
+.queue-symbol,
+.queue-item .icon,
+.queue-steer,
+.queue-paused {
+  color: var(--muted);
+}
+.queue-item svg,
+.queue-paused svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.queue-text {
+  position: relative;
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+}
+.queue-text > button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+}
+.queue-text .inline-reference { position: relative; }
+.queue-text > span,
+.queue-text > small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.queue-text > small {
+  color: var(--muted);
+}
+.queue-text:has([aria-expanded='true']) > span,
+.queue-text:has([aria-expanded='true']) > small {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.queue-steer,
+.queue-paused button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  padding: 6px;
+}
+.queue-paused {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.queue-paused span {
+  flex: 1;
+}
+.queue-menu {
+  position: fixed;
+  inset: auto;
+  z-index: 30;
+  min-width: 190px;
+  transform: translateX(-100%);
+}
+.queue-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  width: 100%;
+  white-space: nowrap;
+}
+.send-confirmation {
+  width: min(520px, calc(100vw - 32px));
+  border-radius: 24px;
+}
+.send-confirmation p {
+  color: var(--muted);
+  margin-block: 20px;
+}
+.send-confirmation footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.send-confirmation footer button {
+  border-radius: 24px;
+  padding: 10px 22px;
+}
+@media (max-width: 760px) {
+  .composer-queue {
+    margin-inline: 7px;
+  }
+  .queue-item {
+    --queue-item-gap: 4px;
+    padding-inline: 8px;
+  }
+  .queue-paused {
+    font-size: .85rem;
+    padding-inline: 10px;
+  }
+  .composer-model-tools .model-trigger {
+    max-width: min(100%, 60vw, 330px);
+  }
+}

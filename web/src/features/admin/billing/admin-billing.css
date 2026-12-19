@@ -1,0 +1,42 @@
+@import './plan-list.css';
+@import './admin-plan-editor.css';
+@import './redemption-codes.css';
+
+@container tier-form (max-width: 828px) {
+  .billing-tier-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-tier-preview {
+    position: static;
+  }
+}
+
+@container tier-fields (max-width: 522px) {
+  .billing-line {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .billing-line > :not(.icon) {
+    grid-column: 1;
+  }
+  .billing-line > .icon {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+@container tier-form (max-width: 475px) {
+  .billing-tier-form > .settings-page-heading {
+    gap: 8px;
+  }
+  .billing-tier-form > .settings-page-heading > h1 {
+    font-size: 1.2rem;
+  }
+  .billing-tier-form .settings-page-actions > .chip,
+  .billing-tier-form .settings-page-actions > .primary {
+    padding-inline: 12px;
+  }
+  .billing-tier-form .settings-page-actions > .chip > svg {
+    display: none;
+  }
+}

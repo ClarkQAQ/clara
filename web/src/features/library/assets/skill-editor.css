@@ -1,0 +1,85 @@
+.skill-editor {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: clamp(180px, 19%, 290px) minmax(0, 1fr);
+  border-top: 1px solid var(--line);
+}
+.skill-editor > aside {
+  container-type: inline-size;
+  overflow: auto;
+  padding: 12px;
+  border-right: 1px solid var(--line);
+}
+.skill-tree-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding-inline: 8px;
+}
+@container (max-width: 165px) {
+  .skill-tree-action > span { display: none; }
+}
+.skill-editor > aside header {
+  margin-bottom: 12px;
+}
+.skill-editor > aside header > div {
+  gap: 4px;
+}
+.skill-editor > aside ul ul {
+  padding-inline-start: 12px;
+}
+.skill-editor > aside li + li,
+.skill-file-row + ul:not(:empty) {
+  margin-block-start: 4px;
+}
+.skill-file-row {
+  border-radius: 8px;
+}
+.skill-file-row[data-active='true'] {
+  background: var(--raised);
+}
+.skill-file-row > button:first-child {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  text-align: start;
+  gap: 5px;
+  overflow-wrap: anywhere;
+}
+.skill-file-row svg {
+  width: 16px;
+  height: 16px;
+}
+.skill-content {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 12px 20px 90px;
+}
+.skill-edit-status {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.skill-source {
+  width: 100%;
+  flex: 1;
+  min-height: 220px;
+  resize: none;
+  background: transparent;
+  padding: 12px;
+  border: 0;
+  font:
+    var(--code-size, 14px)/1.65 ui-monospace,
+    monospace;
+}
+.skill-content > img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}

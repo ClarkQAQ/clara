@@ -1,0 +1,11 @@
+.work-dialog { padding:0;background:var(--panel);color:var(--foreground);border:1px solid var(--edge);border-radius:20px;width:min(510px,calc(100% - 28px));max-height:calc(100dvh - 28px); }
+.work-dialog::backdrop { background:#0009; }
+.dialog-content { padding:24px; }
+.dialog-content>header { display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:24px; }
+.dialog-content>header h2 { margin:0; font-size:1.43rem; font-weight:500; }
+.work-form { display:grid;gap:13px; }
+.work-form label { display:grid;gap:5px; }
+.rounded-textarea { display:grid; min-width:0; overflow:clip; border:1px solid var(--edge); border-radius:8px; background:var(--raised); }
+.rounded-textarea > textarea { display:block; min-width:0; width:100%; border:0; border-radius:0; background:transparent; outline:none; }
+.work-form .rounded-textarea > textarea { resize:vertical; padding:9px; }
+.work-form .primary { justify-self:end; }

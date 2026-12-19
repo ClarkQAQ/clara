@@ -1,0 +1,23 @@
+@media (max-width:760px) {
+  .shell { height:var(--visible-height,100dvh); }
+  .navigation { max-height:var(--visible-height,100dvh); }
+  .work-dialog { max-height:calc(var(--visible-height,100dvh) - 28px); }
+  .shell:not([data-page="chat"],[data-page="spaces"]) .topbar { height:49px;padding-inline:7px; }
+  .home .model-popover { top:auto;bottom:calc(100% + 6px); }
+  .chat-layout.clara-chat .clara-identity { margin-top:0; }
+  .clara-identity .clara-mark { width:42px;height:42px; }
+  .clara-chat .model-trigger { max-width:36vw; }
+  .clara-chat .chat-content { padding-top:14px; }
+  .color-options { grid-template-columns:repeat(6,1fr);gap:3px; }
+  .color-options button { padding:3px; }
+  .color-options .large { width:32px;height:32px; }
+  .library-page { padding:12px; }
+  .library-heading { flex-wrap:wrap; }
+  .library-actions { flex:1;min-width:200px; }
+  .library-search { width:auto;flex:1;min-width:0; }
+}
+
+
+.chat-workspace { flex:1; min-height:0; min-width:0; display:flex; flex-direction:column; }
+.chat-workspace[hidden] { display:none; }
+.page-content h1[tabindex="-1"]:focus { outline:none; }

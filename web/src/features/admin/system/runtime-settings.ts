@@ -1,0 +1,46 @@
+import { NostrAdmission, type RuntimeSettings } from '../../../rpc/cloud/v1/runtime_settings_pb'
+import { api } from '../../../shared/api/api'
+import { DisplayError } from '../../../shared/errors/errors'
+import { field } from '../../../shared/ui/forms/form-data'
+import { byteSizeSetting, durationSetting, settingInteger } from './admin-settings-values'
+
+const millisecond = 1000000n
+
+export function completeSettings(settings?: RuntimeSettings) {
+  if (!settings?.account || !settings.agent?.tickInterval || settings.agent.tickEnabled === undefined || !settings.storage) {
+    throw new DisplayError('运行设置响应不完整')
+  }
+  return {
+    revision: settings.revision, account: settings.account,
+    agent: {...settings.agent, tickInterval: settings.agent.tickInterval},
+    storage: settings.storage,
+    nostrAuthzenConfigured: settings.nostrAuthzenConfigured,
+  }
+}
+
+export async function readSettings(signal?: AbortSignal) {
+  const response = await api.getRuntimeSettings({}, {signal})
+  return completeSettings(response.settings)
+}
+
+export type RuntimePatch = ReturnType<typeof runtimePatch>
+
+export function runtimePatch(form: FormData) {
+  return {
+    account: {
+      registration: form.has('registration'),
+      sshEnabled: form.has('sshEnabled'),
+      nostrAdmission: form.has('nostrAdmission') ? Number(field(form, 'nostrAdmission')) as NostrAdmission : undefined,
+    },
+    agent: {
+      maxConcurrentTurns: settingInteger(field(form, 'maxConcurrentTurns'), '部署并发轮数', 1n),
+      quotaConcurrentTurns: settingInteger(field(form, 'quotaConcurrentTurns'), '账号并发轮数', 0n),
+      tickEnabled: form.has('tickEnabled'),
+      tickInterval: durationSetting(form, 'tickInterval', '心跳间隔', millisecond),
+    },
+    storage: {
+      maxFileBytes: byteSizeSetting(form, 'maxFileBytes', '单文件上限', 1n),
+      trashRetention: durationSetting(form, 'trashRetention', '回收站保留时长', millisecond),
+    },
+  }
+}
