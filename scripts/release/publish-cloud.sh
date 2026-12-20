@@ -17,17 +17,20 @@ printf '%s' "$PUBLISH_TOKEN" | docker login "$registry" --username "$PUBLISH_USE
 cache_args=()
 if [[ "${DOCKER_BUILDKIT:-1}" != 0 ]] && docker buildx version >/dev/null 2>&1; then
   cache_args=(--build-arg BUILDKIT_INLINE_CACHE=1 --cache-from "type=registry,ref=$latest")
-elif docker image inspect "$latest" >/dev/null 2>&1 || docker pull --platform linux/amd64 "$latest"; then
-  # The legacy builder requires an image in the local Docker daemon.
-  cache_args=(--cache-from "$latest")
 fi
 
-docker build --pull --platform linux/amd64 \
-  --build-arg "BASE_IMAGE=${BASE_IMAGE:-debian:bookworm-slim}" \
-  "${cache_args[@]}" \
-  --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-  --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-  --label "org.opencontainers.image.version=$VERSION" --tag "$image" "$1"
+build_args=(
+  --pull --platform linux/amd64 --tag "$image"
+  --build-arg "BASE_IMAGE=${BASE_IMAGE:-debian:bookworm-slim}"
+  --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+  --label "org.opencontainers.image.revision=$GITHUB_SHA"
+  --label "org.opencontainers.image.version=$VERSION"
+)
+if ! docker build "${build_args[@]}" "${cache_args[@]}" "$1" 2>&1 | tee "$DOCKER_CONFIG/build.log"; then
+  grep -Fq 'failed to restore cached image' "$DOCKER_CONFIG/build.log" || exit 1
+  echo "Docker could not restore a cached layer. Rebuilding without cache."
+  docker build "${build_args[@]}" --no-cache "$1"
+fi
 test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image")" = linux/amd64
 image_id="$(docker image inspect --format '{{.Id}}' "$image")"
 
