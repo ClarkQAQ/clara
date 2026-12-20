@@ -5,6 +5,7 @@ import (
 	"slices"
 	"sync"
 
+	ent "clara/ent/cloud"
 	"clara/internal/cache"
 )
 
@@ -66,13 +67,17 @@ func (s *Service) cachedModel(ctx context.Context, id string) (Model, error) {
 }
 
 func (s *Service) cachedChannel(ctx context.Context, id string) (*channelSnapshot, error) {
-	if s.routing.channels == nil {
-		return loadChannel(ctx, s.DB.Client, id)
-	}
 	s.routing.mu.RLock()
 	defer s.routing.mu.RUnlock()
+	return s.cachedChannelLocked(ctx, s.DB.Client, id)
+}
+
+func (s *Service) cachedChannelLocked(ctx context.Context, client *ent.Client, id string) (*channelSnapshot, error) {
+	if s.routing.channels == nil {
+		return loadChannel(ctx, client, id)
+	}
 	return s.routing.channels.Get(ctx, id, func(ctx context.Context, id string) (*channelSnapshot, error) {
-		return loadChannel(ctx, s.DB.Client, id)
+		return loadChannel(ctx, client, id)
 	})
 }
 

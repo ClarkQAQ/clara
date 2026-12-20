@@ -34,7 +34,7 @@ export function Channels({heading}: {heading: AdminHeading}) {
     {edit && <ChannelEditor key={edit==='new'?'new':edit.id} value={edit==='new'?undefined:edit} close={()=>setEdit(undefined)} refresh={panel.refresh} />}
     {remove && <ConfirmAction close={() => setRemove(undefined)} action={{
       title: '删除模型渠道', label: '删除渠道', danger: true,
-      description: <p>删除 {remove.name}？请先从模型候选列表移除对该渠道的引用。</p>,
+      description: <p>删除「{remove.name}」并移除相关候选上游？没有其他候选的模型将停用。</p>,
       run: async () => {
         await api.deleteModelChannel({id: remove.id})
         await panel.refresh()

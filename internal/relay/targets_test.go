@@ -215,10 +215,26 @@ func testKeyScopedRouting(t *testing.T, dsn string) {
 	if err != nil || preexisting.Active != 1 {
 		t.Fatalf("existing Ent active target: %+v %v", preexisting, err)
 	}
-	channel.Keys = channel.Keys[1:]
-	if _, err := service.PutChannel(ctx, actor, channel); !errors.Is(err, ErrReferenced) {
-		t.Fatalf("removed a referenced key: %v", err)
+	sticky, err := service.PutModel(ctx, actor, Model{ID: "sticky", APIEnabled: true,
+		Candidates: value.Candidates[:1], ActiveKeyID: channel.Keys[0].ID})
+	if err != nil {
+		t.Fatal(err)
 	}
+	channel.Enabled = true
+	channel.Keys = channel.Keys[1:]
+	if _, err := service.PutChannel(ctx, actor, channel); err != nil {
+		t.Fatal(err)
+	}
+	current, err = service.cachedModel(ctx, value.ID)
+	if err != nil || !slices.Equal(current.Candidates, []Candidate{value.Candidates[0], value.Candidates[2]}) ||
+		current.Active != 1 || current.ActiveKeyID != third.ActiveKeyID || current.Revision != third.Revision+1 {
+		t.Fatalf("removing a pinned key changed the surviving target: %+v %v", current, err)
+	}
+	current, err = service.cachedModel(ctx, sticky.ID)
+	if err != nil || !slices.Equal(current.Candidates, sticky.Candidates) || current.ActiveKeyID != "" || current.Revision != sticky.Revision+1 {
+		t.Fatalf("all-keys candidate retained the removed active key: %+v %v", current, err)
+	}
+	send(200, rotated)
 }
 
 func TestSelectModelReadsItsTransaction(t *testing.T) {
