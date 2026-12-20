@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file cloud/v1/billing.proto.
  */
 export const file_cloud_v1_billing: GenFile = /*@__PURE__*/
-  fileDesc("ChZjbG91ZC92MS9iaWxsaW5nLnByb3RvEghjbG91ZC52MSJTChdTdWJzY3JpcHRpb25RdW90YVdpbmRvdxIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg4KBnBlcmlvZBgDIAEoCRIOCgZhbW91bnQYBCABKAki7gEKEFN1YnNjcmlwdGlvblBsYW4SCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIQCghoZWFkbGluZRgDIAEoCRITCgtkZXNjcmlwdGlvbhgEIAEoCRIMCgR0ZXJtGAUgASgJEikKBW5vdGVzGAYgAygLMhouY2xvdWQudjEuU3Vic2NyaXB0aW9uTm90ZRIQCghmZWF0dXJlZBgHIAEoCBIRCglwdWJsaXNoZWQYCCABKAgSEAoIYXJjaGl2ZWQYCSABKAgSKQoFdGllcnMYCiADKAsyGi5jbG91ZC52MS5TdWJzY3JpcHRpb25UaWVyIkAKEFN1YnNjcmlwdGlvbk5vdGUSDAoEdGV4dBgBIAEoCRIRCglsaW5rX3RleHQYAiABKAkSCwoDdXJsGAMgASgJIjEKE1N1YnNjcmlwdGlvbkJlbmVmaXQSDAoEaWNvbhgBIAEoCRIMCgR0ZXh0GAIgASgJIqYDChBTdWJzY3JpcHRpb25UaWVyEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSGAoQZGVmYXVsdF9kdXJhdGlvbhgDIAEoCRIRCgl1bmxpbWl0ZWQYBCABKAgSMgoHd2luZG93cxgFIAMoCzIhLmNsb3VkLnYxLlN1YnNjcmlwdGlvblF1b3RhV2luZG93EhMKC2Rlc2NyaXB0aW9uGAYgASgJEhAKCGZlYXR1cmVkGAcgASgIEhEKCXB1Ymxpc2hlZBgIIAEoCBIQCghhcmNoaXZlZBgJIAEoCBIUCgxiYWxhbmNlX29ubHkYCiABKAgSJgoGb2ZmZXJzGAsgAygLMhYuY2xvdWQudjEuQmlsbGluZ09mZmVyEicKBnJpZ2h0cxgMIAEoCzIXLmNsb3VkLnYxLkJpbGxpbmdSaWdodHMSDQoFbGFiZWwYDiABKAkSDQoFcHJpY2UYDyABKAkSLwoIYmVuZWZpdHMYECADKAsyHS5jbG91ZC52MS5TdWJzY3JpcHRpb25CZW5lZml0SgQIDRAOUg9pbmhlcml0X3N0b3JhZ2UiUAoSQmlsbGluZ1F1b3RhV2luZG93EgwKBG5hbWUYASABKAkSGQoRcmVtYWluaW5nX3BlcmNlbnQYAiABKAESEQoJcmVzZXRzX2F0GAMgASgDItEBChNCaWxsaW5nU3Vic2NyaXB0aW9uEgwKBG5hbWUYASABKAkSEQoJc3RhcnRzX2F0GAIgASgDEg8KB2VuZHNfYXQYAyABKAMSEQoJdW5saW1pdGVkGAQgASgIEi0KB3dpbmRvd3MYBSADKAsyHC5jbG91ZC52MS5CaWxsaW5nUXVvdGFXaW5kb3cSDgoGYWN0aXZlGAYgASgIEg8KB3RpZXJfaWQYByABKAkSFAoMYmFsYW5jZV9vbmx5GAggASgIEg8KB21vbnRobHkYCSABKAgixwEKD0JpbGxpbmdPdmVydmlldxIQCghjdXJyZW5jeRgBIAEoCRIPCgdiYWxhbmNlGAIgASgJEjMKDHN1YnNjcmlwdGlvbhgDIAEoCzIdLmNsb3VkLnYxLkJpbGxpbmdTdWJzY3JpcHRpb24SJwoGcmlnaHRzGAQgASgLMhcuY2xvdWQudjEuQmlsbGluZ1JpZ2h0cxIzCgxkZWZhdWx0X3BsYW4YBSABKAsyHS5jbG91ZC52MS5CaWxsaW5nU3Vic2NyaXB0aW9uIocBChVBZG1pblF1b3RhV2luZG93U3RhdGUSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIOCgZhbW91bnQYAyABKAkSDAoEdXNlZBgEIAEoCRIRCglyZW1haW5pbmcYBSABKAkSDgoGcGVyaW9kGAYgASgJEhMKC25leHRfcGVyaW9kGAcgASgJIrgBChRBZG1pbkJpbGxpbmdPdmVydmlldxIqCgdiaWxsaW5nGAEgASgLMhkuY2xvdWQudjEuQmlsbGluZ092ZXJ2aWV3EhcKD3N1YnNjcmlwdGlvbl9pZBgCIAEoAxIPCgd0aWVyX2lkGAMgASgJEjAKB3dpbmRvd3MYBCADKAsyHy5jbG91ZC52MS5BZG1pblF1b3RhV2luZG93U3RhdGUSGAoQZGVmYXVsdF9kdXJhdGlvbhgFIAEoCSIdChtHZXRNeUJpbGxpbmdPdmVydmlld1JlcXVlc3QiSwocR2V0TXlCaWxsaW5nT3ZlcnZpZXdSZXNwb25zZRIrCghvdmVydmlldxgBIAEoCzIZLmNsb3VkLnYxLkJpbGxpbmdPdmVydmlldyIuChhHZXRBY2NvdW50QmlsbGluZ1JlcXVlc3QSEgoKYWNjb3VudF9pZBgBIAEoCSJNChlHZXRBY2NvdW50QmlsbGluZ1Jlc3BvbnNlEjAKCG92ZXJ2aWV3GAEgASgLMh4uY2xvdWQudjEuQWRtaW5CaWxsaW5nT3ZlcnZpZXcilwEKG1VwZGF0ZUFjY291bnRCaWxsaW5nUmVxdWVzdBISCgphY2NvdW50X2lkGAEgASgJEhcKD2lkZW1wb3RlbmN5X2tleRgCIAEoCRIRCglvcGVyYXRpb24YAyABKAkSDwoHdGllcl9pZBgEIAEoCRIQCghkdXJhdGlvbhgFIAEoCRIVCg1iYWxhbmNlX2RlbHRhGAYgASgJIlAKHFVwZGF0ZUFjY291bnRCaWxsaW5nUmVzcG9uc2USMAoIb3ZlcnZpZXcYASABKAsyHi5jbG91ZC52MS5BZG1pbkJpbGxpbmdPdmVydmlldyJtChJNeVJlcXVlc3RMb2dGaWx0ZXISDAoEZnJvbRgBIAEoAxINCgV1bnRpbBgCIAEoAxINCgVtb2RlbBgDIAEoCRINCgVzdGF0ZRgEIAEoCRIOCgZzb3VyY2UYBSABKAkSDAoEa2luZBgGIAEoCSL9AgoMTXlSZXF1ZXN0TG9nEhAKCHNlcXVlbmNlGAEgASgDEg0KBWFsaWFzGAIgASgJEg4KBnNvdXJjZRgDIAEoCRINCgVzdGF0ZRgEIAEoCRISCgpzdGFydGVkX2F0GAUgASgDEhMKC2ZpbmlzaGVkX2F0GAYgASgDEhkKDGlucHV0X3Rva2VucxgHIAEoA0gAiAEBEhoKDW91dHB1dF90b2tlbnMYCCABKANIAYgBARIbCg5jYWNoZV9oaXRfcmF0ZRgJIAEoAUgCiAEBEhsKDmJhbGFuY2VfYW1vdW50GAogASgJSAOIAQESGAoQYmlsbGluZ19jdXJyZW5jeRgLIAEoCRIMCgRraW5kGAwgASgJEhUKCHF1YW50aXR5GA0gASgDSASIAQFCDwoNX2lucHV0X3Rva2Vuc0IQCg5fb3V0cHV0X3Rva2Vuc0IRCg9fY2FjaGVfaGl0X3JhdGVCEQoPX2JhbGFuY2VfYW1vdW50QgsKCV9xdWFudGl0eSKWAQoYTGlzdE15UmVxdWVzdExvZ3NSZXF1ZXN0EiwKBmZpbHRlchgBIAEoCzIcLmNsb3VkLnYxLk15UmVxdWVzdExvZ0ZpbHRlchIOCgZiZWZvcmUYAiABKAMSEAoIdGltZXpvbmUYAyABKAkSFAoMY2FsZW5kYXJfZW5kGAQgASgJEhQKDGhpc3Rvcnlfb25seRgFIAEoCCKpAQoZTGlzdE15UmVxdWVzdExvZ3NSZXNwb25zZRInCgdydW5uaW5nGAEgAygLMhYuY2xvdWQudjEuTXlSZXF1ZXN0TG9nEicKB2VudHJpZXMYAiADKAsyFi5jbG91ZC52MS5NeVJlcXVlc3RMb2cSEwoLbmV4dF9iZWZvcmUYAyABKAMSJQoFc3RhdHMYBCABKAsyFi5jbG91ZC52MS5SZXF1ZXN0U3RhdHMiPwoJVG9vbFJpZ2h0EhIKCmNoYW5uZWxfaWQYASABKAkSDwoHZW5hYmxlZBgDIAEoCEoECAIQA1IHaW5oZXJpdCL+AQoNQmlsbGluZ1JpZ2h0cxIWCg5wZXJzb25hbF9hZ2VudBgBIAEoCBIVCg1zdG9yYWdlX2J5dGVzGAIgASgDEhEKCW1vZGVsX2lkcxgDIAMoCRIjCgZzZWFyY2gYBCABKAsyEy5jbG91ZC52MS5Ub29sUmlnaHQSIwoGc3BlZWNoGAUgASgLMhMuY2xvdWQudjEuVG9vbFJpZ2h0EiUKCGRvY3VtZW50GAYgASgLMhMuY2xvdWQudjEuVG9vbFJpZ2h0EiAKA2FzchgHIAEoCzITLmNsb3VkLnYxLlRvb2xSaWdodBIYChBzdG9yYWdlX2Rpc2FibGVkGAggASgIIkkKDEJpbGxpbmdPZmZlchIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhAKCGR1cmF0aW9uGAMgASgJEg0KBXByaWNlGAQgASgJIjkKDEJpbGxpbmdUb3B1cBIKCgJpZBgBIAEoCRINCgVwcmljZRgCIAEoCRIOCgZhbW91bnQYAyABKAki1wEKDkJpbGxpbmdDYXRhbG9nEhAKCHJldmlzaW9uGAEgASgDEhAKCGN1cnJlbmN5GAIgASgJEikKBXRpZXJzGAQgAygLMhouY2xvdWQudjEuU3Vic2NyaXB0aW9uVGllchIXCg9kZWZhdWx0X3RpZXJfaWQYBSABKAkSJgoGdG9wdXBzGAYgAygLMhYuY2xvdWQudjEuQmlsbGluZ1RvcHVwEikKBXBsYW5zGAcgAygLMhouY2xvdWQudjEuU3Vic2NyaXB0aW9uUGxhbkoECAMQBFIEYmFzZSIpChhHZXRCaWxsaW5nQ2F0YWxvZ1JlcXVlc3QSDQoFYWRtaW4YASABKAgiRgoZR2V0QmlsbGluZ0NhdGFsb2dSZXNwb25zZRIpCgdjYXRhbG9nGAEgASgLMhguY2xvdWQudjEuQmlsbGluZ0NhdGFsb2ciSAobVXBkYXRlQmlsbGluZ0NhdGFsb2dSZXF1ZXN0EikKB2NhdGFsb2cYASABKAsyGC5jbG91ZC52MS5CaWxsaW5nQ2F0YWxvZyJJChxVcGRhdGVCaWxsaW5nQ2F0YWxvZ1Jlc3BvbnNlEikKB2NhdGFsb2cYASABKAsyGC5jbG91ZC52MS5CaWxsaW5nQ2F0YWxvZyLCAQoMQmFsYW5jZUVudHJ5EhIKCmNyZWF0ZWRfYXQYASABKAMSEgoKYWNjb3VudF9pZBgCIAEoCRIMCgRraW5kGAMgASgJEg0KBWRlbHRhGAQgASgJEhUKDWJhbGFuY2VfYWZ0ZXIYBSABKAkSEQoJcmVmZXJlbmNlGAYgASgJEhMKC21vZGVsX2FsaWFzGAcgASgJEhAKCGN1cnJlbmN5GAggASgJEhAKCHF1YW50aXR5GAkgASgDEgoKAmlkGAogASgJInkKGUxpc3RCYWxhbmNlRW50cmllc1JlcXVlc3QSDQoFYWRtaW4YASABKAgSEgoKYWNjb3VudF9pZBgCIAEoCRIMCgRraW5kGAMgASgJEgwKBGZyb20YBCABKAMSDQoFdW50aWwYBSABKAMSDgoGY3Vyc29yGAYgASgJIloKGkxpc3RCYWxhbmNlRW50cmllc1Jlc3BvbnNlEicKB2VudHJpZXMYASADKAsyFi5jbG91ZC52MS5CYWxhbmNlRW50cnkSEwoLbmV4dF9jdXJzb3IYAiABKAkiwAEKDlJlZGVtcHRpb25Db2RlEgwKBGNvZGUYASABKAkSDwoHdGllcl9pZBgCIAEoCRIQCghkdXJhdGlvbhgDIAEoCRIOCgZhbW91bnQYBCABKAkSEAoIbWF4X3VzZXMYBSABKAMSEwoLcGVyX2FjY291bnQYBiABKAMSEgoKZXhwaXJlc19hdBgHIAEoAxIQCghkaXNhYmxlZBgIIAEoCBIMCgR1c2VkGAkgASgDEhIKCmNyZWF0ZWRfYXQYCiABKAMiRQobQ3JlYXRlUmVkZW1wdGlvbkNvZGVSZXF1ZXN0EiYKBGNvZGUYASABKAsyGC5jbG91ZC52MS5SZWRlbXB0aW9uQ29kZSJGChxDcmVhdGVSZWRlbXB0aW9uQ29kZVJlc3BvbnNlEiYKBGNvZGUYASABKAsyGC5jbG91ZC52MS5SZWRlbXB0aW9uQ29kZSJACh5TZXRSZWRlbXB0aW9uQ29kZVN0YXR1c1JlcXVlc3QSDAoEY29kZRgBIAEoCRIQCghkaXNhYmxlZBgCIAEoCCJJCh9TZXRSZWRlbXB0aW9uQ29kZVN0YXR1c1Jlc3BvbnNlEiYKBGNvZGUYASABKAsyGC5jbG91ZC52MS5SZWRlbXB0aW9uQ29kZSI8ChpMaXN0UmVkZW1wdGlvbkNvZGVzUmVxdWVzdBIOCgZiZWZvcmUYASABKAMSDgoGc2VhcmNoGAIgASgJIlsKG0xpc3RSZWRlbXB0aW9uQ29kZXNSZXNwb25zZRInCgVjb2RlcxgBIAMoCzIYLmNsb3VkLnYxLlJlZGVtcHRpb25Db2RlEhMKC25leHRfYmVmb3JlGAIgASgDImQKD0JpbGxpbmdQdXJjaGFzZRIPCgd0aWVyX2lkGAEgASgJEhAKCG9mZmVyX2lkGAIgASgJEhAKCHRvcHVwX2lkGAMgASgJEg4KBmFtb3VudBgEIAEoCRIMCgRjb2RlGAUgASgJItUDCgxCaWxsaW5nT3JkZXISCgoCaWQYASABKAkSEgoKYWNjb3VudF9pZBgCIAEoCRIMCgRraW5kGAMgASgJEg0KBXN0YXRlGAQgASgJEhAKCGN1cnJlbmN5GAUgASgJEhAKCHByb3ZpZGVyGAYgASgJEg8KB3RpZXJfaWQYByABKAkSEQoJdGllcl9uYW1lGAggASgJEhAKCGR1cmF0aW9uGAkgASgJEg0KBXByaWNlGAogASgJEg4KBmFtb3VudBgLIAEoCRIOCgZjcmVkaXQYDCABKAkSCwoDZHVlGA0gASgJEg4KBnJlZnVuZBgOIAEoCRIUCgxyZWZ1bmRfc3RhdGUYDyABKAkSDAoEY29kZRgQIAEoCRISCgpjcmVhdGVkX2F0GBEgASgDEhIKCmV4cGlyZXNfYXQYEiABKAMSEQoJYXV0b21hdGljGBMgASgIEhEKCW9wZXJhdGlvbhgUIAEoCRIQCghvZmZlcl9pZBgVIAEoCRIRCglzdGFydHNfYXQYFiABKAMSDwoHZW5kc19hdBgXIAEoAxIoCgdyZWZ1bmRzGBggAygLMhcuY2xvdWQudjEuQmlsbGluZ1JlZnVuZBIQCgh0b3B1cF9pZBgZIAEoCSJCCg1CaWxsaW5nUmVmdW5kEhIKCnBheW1lbnRfaWQYASABKAkSDgoGYW1vdW50GAIgASgJEg0KBXN0YXRlGAMgASgJIqEBChhMaXN0QmlsbGluZ09yZGVyc1JlcXVlc3QSDQoFYWRtaW4YASABKAgSEgoKYWNjb3VudF9pZBgCIAEoCRIMCgRraW5kGAMgASgJEg0KBXN0YXRlGAQgASgJEgwKBGNvZGUYBSABKAkSDgoGYmVmb3JlGAYgASgDEgoKAmlkGAcgASgJEhsKE2V4Y2x1ZGVfcmVkZW1wdGlvbnMYCCABKAgiWAoZTGlzdEJpbGxpbmdPcmRlcnNSZXNwb25zZRImCgZvcmRlcnMYASADKAsyFi5jbG91ZC52MS5CaWxsaW5nT3JkZXISEwoLbmV4dF9iZWZvcmUYAiABKAMiSQoaUHJldmlld0JpbGxpbmdPcmRlclJlcXVlc3QSKwoIcHVyY2hhc2UYASABKAsyGS5jbG91ZC52MS5CaWxsaW5nUHVyY2hhc2UiUwobUHJldmlld0JpbGxpbmdPcmRlclJlc3BvbnNlEiUKBXF1b3RlGAEgASgLMhYuY2xvdWQudjEuQmlsbGluZ09yZGVyEg0KBXRva2VuGAIgASgJIoIBChlDcmVhdGVCaWxsaW5nT3JkZXJSZXF1ZXN0EisKCHB1cmNoYXNlGAEgASgLMhkuY2xvdWQudjEuQmlsbGluZ1B1cmNoYXNlEg0KBXRva2VuGAIgASgJEhcKD2lkZW1wb3RlbmN5X2tleRgDIAEoCRIQCghwcm92aWRlchgEIAEoCSJDChpDcmVhdGVCaWxsaW5nT3JkZXJSZXNwb25zZRIlCgVvcmRlchgBIAEoCzIWLmNsb3VkLnYxLkJpbGxpbmdPcmRlciI4ChpSZXNvbHZlRGVidWdQYXltZW50UmVxdWVzdBIKCgJpZBgBIAEoCRIOCgZyZXN1bHQYAiABKAkiRAobUmVzb2x2ZURlYnVnUGF5bWVudFJlc3BvbnNlEiUKBW9yZGVyGAEgASgLMhYuY2xvdWQudjEuQmlsbGluZ09yZGVyIvUBChJCaWxsaW5nUHJlZmVyZW5jZXMSEgoKYXV0b19yZW5ldxgBIAEoCBIQCghvZmZlcl9pZBgCIAEoCRISCgphdXRvX3RvcHVwGAMgASgIEhEKCXRocmVzaG9sZBgEIAEoCRIOCgZ0YXJnZXQYBSABKAkSFgoOcmVuZXdhbF9zdGF0dXMYBiABKAkSFAoMdG9wdXBfc3RhdHVzGAcgASgJEhUKDXJlbmV3YWxfcHJpY2UYCCABKAkSEQoJcHJvdmlkZXJzGAkgAygJEhQKDGRlYnVnX3Jlc3VsdBgKIAEoCRIUCgxkZWJ1Z19yZWZ1bmQYCyABKAkiHgocR2V0QmlsbGluZ1ByZWZlcmVuY2VzUmVxdWVzdCJSCh1HZXRCaWxsaW5nUHJlZmVyZW5jZXNSZXNwb25zZRIxCgtwcmVmZXJlbmNlcxgBIAEoCzIcLmNsb3VkLnYxLkJpbGxpbmdQcmVmZXJlbmNlcyJlCh9VcGRhdGVCaWxsaW5nUHJlZmVyZW5jZXNSZXF1ZXN0EjEKC3ByZWZlcmVuY2VzGAEgASgLMhwuY2xvdWQudjEuQmlsbGluZ1ByZWZlcmVuY2VzEg8KB3NlY3Rpb24YAiABKAkiVQogVXBkYXRlQmlsbGluZ1ByZWZlcmVuY2VzUmVzcG9uc2USMQoLcHJlZmVyZW5jZXMYASABKAsyHC5jbG91ZC52MS5CaWxsaW5nUHJlZmVyZW5jZXNCJVojY2xhcmEvaW50ZXJuYWwvcnBjL2Nsb3VkL3YxO2Nsb3VkdjFiBnByb3RvMw", [file_cloud_v1_observability]);
+  fileDesc("ChZjbG91ZC92MS9iaWxsaW5nLnByb3RvEghjbG91ZC52MSJTChdTdWJzY3JpcHRpb25RdW90YVdpbmRvdxIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg4KBnBlcmlvZBgDIAEoCRIOCgZhbW91bnQYBCABKAki7gEKEFN1YnNjcmlwdGlvblBsYW4SCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIQCghoZWFkbGluZRgDIAEoCRITCgtkZXNjcmlwdGlvbhgEIAEoCRIMCgR0ZXJtGAUgASgJEikKBW5vdGVzGAYgAygLMhouY2xvdWQudjEuU3Vic2NyaXB0aW9uTm90ZRIQCghmZWF0dXJlZBgHIAEoCBIRCglwdWJsaXNoZWQYCCABKAgSEAoIYXJjaGl2ZWQYCSABKAgSKQoFdGllcnMYCiADKAsyGi5jbG91ZC52MS5TdWJzY3JpcHRpb25UaWVyIkAKEFN1YnNjcmlwdGlvbk5vdGUSDAoEdGV4dBgBIAEoCRIRCglsaW5rX3RleHQYAiABKAkSCwoDdXJsGAMgASgJIjEKE1N1YnNjcmlwdGlvbkJlbmVmaXQSDAoEaWNvbhgBIAEoCRIMCgR0ZXh0GAIgASgJIqYDChBTdWJzY3JpcHRpb25UaWVyEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSGAoQZGVmYXVsdF9kdXJhdGlvbhgDIAEoCRIRCgl1bmxpbWl0ZWQYBCABKAgSMgoHd2luZG93cxgFIAMoCzIhLmNsb3VkLnYxLlN1YnNjcmlwdGlvblF1b3RhV2luZG93EhMKC2Rlc2NyaXB0aW9uGAYgASgJEhAKCGZlYXR1cmVkGAcgASgIEhEKCXB1Ymxpc2hlZBgIIAEoCBIQCghhcmNoaXZlZBgJIAEoCBIUCgxiYWxhbmNlX29ubHkYCiABKAgSJgoGb2ZmZXJzGAsgAygLMhYuY2xvdWQudjEuQmlsbGluZ09mZmVyEicKBnJpZ2h0cxgMIAEoCzIXLmNsb3VkLnYxLkJpbGxpbmdSaWdodHMSDQoFbGFiZWwYDiABKAkSDQoFcHJpY2UYDyABKAkSLwoIYmVuZWZpdHMYECADKAsyHS5jbG91ZC52MS5TdWJzY3JpcHRpb25CZW5lZml0SgQIDRAOUg9pbmhlcml0X3N0b3JhZ2UiUAoSQmlsbGluZ1F1b3RhV2luZG93EgwKBG5hbWUYASABKAkSGQoRcmVtYWluaW5nX3BlcmNlbnQYAiABKAESEQoJcmVzZXRzX2F0GAMgASgDItEBChNCaWxsaW5nU3Vic2NyaXB0aW9uEgwKBG5hbWUYASABKAkSEQoJc3RhcnRzX2F0GAIgASgDEg8KB2VuZHNfYXQYAyABKAMSEQoJdW5saW1pdGVkGAQgASgIEi0KB3dpbmRvd3MYBSADKAsyHC5jbG91ZC52MS5CaWxsaW5nUXVvdGFXaW5kb3cSDgoGYWN0aXZlGAYgASgIEg8KB3RpZXJfaWQYByABKAkSFAoMYmFsYW5jZV9vbmx5GAggASgIEg8KB21vbnRobHkYCSABKAgixwEKD0JpbGxpbmdPdmVydmlldxIQCghjdXJyZW5jeRgBIAEoCRIPCgdiYWxhbmNlGAIgASgJEjMKDHN1YnNjcmlwdGlvbhgDIAEoCzIdLmNsb3VkLnYxLkJpbGxpbmdTdWJzY3JpcHRpb24SJwoGcmlnaHRzGAQgASgLMhcuY2xvdWQudjEuQmlsbGluZ1JpZ2h0cxIzCgxkZWZhdWx0X3BsYW4YBSABKAsyHS5jbG91ZC52MS5CaWxsaW5nU3Vic2NyaXB0aW9uIocBChVBZG1pblF1b3RhV2luZG93U3RhdGUSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIOCgZhbW91bnQYAyABKAkSDAoEdXNlZBgEIAEoCRIRCglyZW1haW5pbmcYBSABKAkSDgoGcGVyaW9kGAYgASgJEhMKC25leHRfcGVyaW9kGAcgASgJIrgBChRBZG1pbkJpbGxpbmdPdmVydmlldxIqCgdiaWxsaW5nGAEgASgLMhkuY2xvdWQudjEuQmlsbGluZ092ZXJ2aWV3EhcKD3N1YnNjcmlwdGlvbl9pZBgCIAEoAxIPCgd0aWVyX2lkGAMgASgJEjAKB3dpbmRvd3MYBCADKAsyHy5jbG91ZC52MS5BZG1pblF1b3RhV2luZG93U3RhdGUSGAoQZGVmYXVsdF9kdXJhdGlvbhgFIAEoCSIdChtHZXRNeUJpbGxpbmdPdmVydmlld1JlcXVlc3QiSwocR2V0TXlCaWxsaW5nT3ZlcnZpZXdSZXNwb25zZRIrCghvdmVydmlldxgBIAEoCzIZLmNsb3VkLnYxLkJpbGxpbmdPdmVydmlldyIuChhHZXRBY2NvdW50QmlsbGluZ1JlcXVlc3QSEgoKYWNjb3VudF9pZBgBIAEoCSJNChlHZXRBY2NvdW50QmlsbGluZ1Jlc3BvbnNlEjAKCG92ZXJ2aWV3GAEgASgLMh4uY2xvdWQudjEuQWRtaW5CaWxsaW5nT3ZlcnZpZXcilwEKG1VwZGF0ZUFjY291bnRCaWxsaW5nUmVxdWVzdBISCgphY2NvdW50X2lkGAEgASgJEhcKD2lkZW1wb3RlbmN5X2tleRgCIAEoCRIRCglvcGVyYXRpb24YAyABKAkSDwoHdGllcl9pZBgEIAEoCRIQCghkdXJhdGlvbhgFIAEoCRIVCg1iYWxhbmNlX2RlbHRhGAYgASgJIlAKHFVwZGF0ZUFjY291bnRCaWxsaW5nUmVzcG9uc2USMAoIb3ZlcnZpZXcYASABKAsyHi5jbG91ZC52MS5BZG1pbkJpbGxpbmdPdmVydmlldyJtChJNeVJlcXVlc3RMb2dGaWx0ZXISDAoEZnJvbRgBIAEoAxINCgV1bnRpbBgCIAEoAxINCgVtb2RlbBgDIAEoCRINCgVzdGF0ZRgEIAEoCRIOCgZzb3VyY2UYBSABKAkSDAoEa2luZBgGIAEoCSL9AgoMTXlSZXF1ZXN0TG9nEhAKCHNlcXVlbmNlGAEgASgDEg0KBWFsaWFzGAIgASgJEg4KBnNvdXJjZRgDIAEoCRINCgVzdGF0ZRgEIAEoCRISCgpzdGFydGVkX2F0GAUgASgDEhMKC2ZpbmlzaGVkX2F0GAYgASgDEhkKDGlucHV0X3Rva2VucxgHIAEoA0gAiAEBEhoKDW91dHB1dF90b2tlbnMYCCABKANIAYgBARIbCg5jYWNoZV9oaXRfcmF0ZRgJIAEoAUgCiAEBEhsKDmJhbGFuY2VfYW1vdW50GAogASgJSAOIAQESGAoQYmlsbGluZ19jdXJyZW5jeRgLIAEoCRIMCgRraW5kGAwgASgJEhUKCHF1YW50aXR5GA0gASgDSASIAQFCDwoNX2lucHV0X3Rva2Vuc0IQCg5fb3V0cHV0X3Rva2Vuc0IRCg9fY2FjaGVfaGl0X3JhdGVCEQoPX2JhbGFuY2VfYW1vdW50QgsKCV9xdWFudGl0eSKWAQoYTGlzdE15UmVxdWVzdExvZ3NSZXF1ZXN0EiwKBmZpbHRlchgBIAEoCzIcLmNsb3VkLnYxLk15UmVxdWVzdExvZ0ZpbHRlchIOCgZiZWZvcmUYAiABKAMSEAoIdGltZXpvbmUYAyABKAkSFAoMY2FsZW5kYXJfZW5kGAQgASgJEhQKDGhpc3Rvcnlfb25seRgFIAEoCCKpAQoZTGlzdE15UmVxdWVzdExvZ3NSZXNwb25zZRInCgdydW5uaW5nGAEgAygLMhYuY2xvdWQudjEuTXlSZXF1ZXN0TG9nEicKB2VudHJpZXMYAiADKAsyFi5jbG91ZC52MS5NeVJlcXVlc3RMb2cSEwoLbmV4dF9iZWZvcmUYAyABKAMSJQoFc3RhdHMYBCABKAsyFi5jbG91ZC52MS5SZXF1ZXN0U3RhdHMiPwoJVG9vbFJpZ2h0EhIKCmNoYW5uZWxfaWQYASABKAkSDwoHZW5hYmxlZBgDIAEoCEoECAIQA1IHaW5oZXJpdCL+AQoNQmlsbGluZ1JpZ2h0cxIWCg5wZXJzb25hbF9hZ2VudBgBIAEoCBIVCg1zdG9yYWdlX2J5dGVzGAIgASgDEhEKCW1vZGVsX2lkcxgDIAMoCRIjCgZzZWFyY2gYBCABKAsyEy5jbG91ZC52MS5Ub29sUmlnaHQSIwoGc3BlZWNoGAUgASgLMhMuY2xvdWQudjEuVG9vbFJpZ2h0EiUKCGRvY3VtZW50GAYgASgLMhMuY2xvdWQudjEuVG9vbFJpZ2h0EiAKA2FzchgHIAEoCzITLmNsb3VkLnYxLlRvb2xSaWdodBIYChBzdG9yYWdlX2Rpc2FibGVkGAggASgIIkkKDEJpbGxpbmdPZmZlchIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhAKCGR1cmF0aW9uGAMgASgJEg0KBXByaWNlGAQgASgJIjkKDEJpbGxpbmdUb3B1cBIKCgJpZBgBIAEoCRINCgVwcmljZRgCIAEoCRIOCgZhbW91bnQYAyABKAki1wEKDkJpbGxpbmdDYXRhbG9nEhAKCHJldmlzaW9uGAEgASgDEhAKCGN1cnJlbmN5GAIgASgJEikKBXRpZXJzGAQgAygLMhouY2xvdWQudjEuU3Vic2NyaXB0aW9uVGllchIXCg9kZWZhdWx0X3RpZXJfaWQYBSABKAkSJgoGdG9wdXBzGAYgAygLMhYuY2xvdWQudjEuQmlsbGluZ1RvcHVwEikKBXBsYW5zGAcgAygLMhouY2xvdWQudjEuU3Vic2NyaXB0aW9uUGxhbkoECAMQBFIEYmFzZSIpChhHZXRCaWxsaW5nQ2F0YWxvZ1JlcXVlc3QSDQoFYWRtaW4YASABKAgiRgoZR2V0QmlsbGluZ0NhdGFsb2dSZXNwb25zZRIpCgdjYXRhbG9nGAEgASgLMhguY2xvdWQudjEuQmlsbGluZ0NhdGFsb2ciSAobVXBkYXRlQmlsbGluZ0NhdGFsb2dSZXF1ZXN0EikKB2NhdGFsb2cYASABKAsyGC5jbG91ZC52MS5CaWxsaW5nQ2F0YWxvZyJJChxVcGRhdGVCaWxsaW5nQ2F0YWxvZ1Jlc3BvbnNlEikKB2NhdGFsb2cYASABKAsyGC5jbG91ZC52MS5CaWxsaW5nQ2F0YWxvZyLCAQoMQmFsYW5jZUVudHJ5EhIKCmNyZWF0ZWRfYXQYASABKAMSEgoKYWNjb3VudF9pZBgCIAEoCRIMCgRraW5kGAMgASgJEg0KBWRlbHRhGAQgASgJEhUKDWJhbGFuY2VfYWZ0ZXIYBSABKAkSEQoJcmVmZXJlbmNlGAYgASgJEhMKC21vZGVsX2FsaWFzGAcgASgJEhAKCGN1cnJlbmN5GAggASgJEhAKCHF1YW50aXR5GAkgASgDEgoKAmlkGAogASgJInkKGUxpc3RCYWxhbmNlRW50cmllc1JlcXVlc3QSDQoFYWRtaW4YASABKAgSEgoKYWNjb3VudF9pZBgCIAEoCRIMCgRraW5kGAMgASgJEgwKBGZyb20YBCABKAMSDQoFdW50aWwYBSABKAMSDgoGY3Vyc29yGAYgASgJIloKGkxpc3RCYWxhbmNlRW50cmllc1Jlc3BvbnNlEicKB2VudHJpZXMYASADKAsyFi5jbG91ZC52MS5CYWxhbmNlRW50cnkSEwoLbmV4dF9jdXJzb3IYAiABKAkiwAEKDlJlZGVtcHRpb25Db2RlEgwKBGNvZGUYASABKAkSDwoHdGllcl9pZBgCIAEoCRIQCghkdXJhdGlvbhgDIAEoCRIOCgZhbW91bnQYBCABKAkSEAoIbWF4X3VzZXMYBSABKAMSEwoLcGVyX2FjY291bnQYBiABKAMSEgoKZXhwaXJlc19hdBgHIAEoAxIQCghkaXNhYmxlZBgIIAEoCBIMCgR1c2VkGAkgASgDEhIKCmNyZWF0ZWRfYXQYCiABKAMiRQobQ3JlYXRlUmVkZW1wdGlvbkNvZGVSZXF1ZXN0EiYKBGNvZGUYASABKAsyGC5jbG91ZC52MS5SZWRlbXB0aW9uQ29kZSJGChxDcmVhdGVSZWRlbXB0aW9uQ29kZVJlc3BvbnNlEiYKBGNvZGUYASABKAsyGC5jbG91ZC52MS5SZWRlbXB0aW9uQ29kZSJACh5TZXRSZWRlbXB0aW9uQ29kZVN0YXR1c1JlcXVlc3QSDAoEY29kZRgBIAEoCRIQCghkaXNhYmxlZBgCIAEoCCJJCh9TZXRSZWRlbXB0aW9uQ29kZVN0YXR1c1Jlc3BvbnNlEiYKBGNvZGUYASABKAsyGC5jbG91ZC52MS5SZWRlbXB0aW9uQ29kZSI8ChpMaXN0UmVkZW1wdGlvbkNvZGVzUmVxdWVzdBIOCgZiZWZvcmUYASABKAMSDgoGc2VhcmNoGAIgASgJIlsKG0xpc3RSZWRlbXB0aW9uQ29kZXNSZXNwb25zZRInCgVjb2RlcxgBIAMoCzIYLmNsb3VkLnYxLlJlZGVtcHRpb25Db2RlEhMKC25leHRfYmVmb3JlGAIgASgDImQKD0JpbGxpbmdQdXJjaGFzZRIPCgd0aWVyX2lkGAEgASgJEhAKCG9mZmVyX2lkGAIgASgJEhAKCHRvcHVwX2lkGAMgASgJEg4KBmFtb3VudBgEIAEoCRIMCgRjb2RlGAUgASgJIusECgxCaWxsaW5nT3JkZXISCgoCaWQYASABKAkSEgoKYWNjb3VudF9pZBgCIAEoCRIMCgRraW5kGAMgASgJEg0KBXN0YXRlGAQgASgJEhAKCGN1cnJlbmN5GAUgASgJEhAKCHByb3ZpZGVyGAYgASgJEg8KB3RpZXJfaWQYByABKAkSEQoJdGllcl9uYW1lGAggASgJEhAKCGR1cmF0aW9uGAkgASgJEg0KBXByaWNlGAogASgJEg4KBmFtb3VudBgLIAEoCRIOCgZjcmVkaXQYDCABKAkSCwoDZHVlGA0gASgJEg4KBnJlZnVuZBgOIAEoCRIUCgxyZWZ1bmRfc3RhdGUYDyABKAkSDAoEY29kZRgQIAEoCRISCgpjcmVhdGVkX2F0GBEgASgDEhIKCmV4cGlyZXNfYXQYEiABKAMSEQoJYXV0b21hdGljGBMgASgIEhEKCW9wZXJhdGlvbhgUIAEoCRIQCghvZmZlcl9pZBgVIAEoCRIRCglzdGFydHNfYXQYFiABKAMSDwoHZW5kc19hdBgXIAEoAxIoCgdyZWZ1bmRzGBggAygLMhcuY2xvdWQudjEuQmlsbGluZ1JlZnVuZBIQCgh0b3B1cF9pZBgZIAEoCRIPCgdzYW5kYm94GBogASgIEg8KB3BhaWRfYXQYGyABKAMSHgoWcGF5bWVudF9hcHBsaWNhdGlvbl9pZBgcIAEoCRIgChhwYXltZW50X2FwcGxpY2F0aW9uX25hbWUYHSABKAkSFgoOdHJhbnNhY3Rpb25faWQYHiABKAkSGAoQY2FuY2VsX3JlcXVlc3RlZBgfIAEoCCJzCg1CaWxsaW5nUmVmdW5kEhIKCnBheW1lbnRfaWQYASABKAkSDgoGYW1vdW50GAIgASgJEg0KBXN0YXRlGAMgASgJEhcKD29yaWdpbmFsX2Ftb3VudBgEIAEoCRIWCg5iYWxhbmNlX2Ftb3VudBgFIAEoCSKhAQoYTGlzdEJpbGxpbmdPcmRlcnNSZXF1ZXN0Eg0KBWFkbWluGAEgASgIEhIKCmFjY291bnRfaWQYAiABKAkSDAoEa2luZBgDIAEoCRINCgVzdGF0ZRgEIAEoCRIMCgRjb2RlGAUgASgJEg4KBmJlZm9yZRgGIAEoAxIKCgJpZBgHIAEoCRIbChNleGNsdWRlX3JlZGVtcHRpb25zGAggASgIIlgKGUxpc3RCaWxsaW5nT3JkZXJzUmVzcG9uc2USJgoGb3JkZXJzGAEgAygLMhYuY2xvdWQudjEuQmlsbGluZ09yZGVyEhMKC25leHRfYmVmb3JlGAIgASgDIkkKGlByZXZpZXdCaWxsaW5nT3JkZXJSZXF1ZXN0EisKCHB1cmNoYXNlGAEgASgLMhkuY2xvdWQudjEuQmlsbGluZ1B1cmNoYXNlIoQBChtQcmV2aWV3QmlsbGluZ09yZGVyUmVzcG9uc2USJQoFcXVvdGUYASABKAsyFi5jbG91ZC52MS5CaWxsaW5nT3JkZXISDQoFdG9rZW4YAiABKAkSLwoHbWV0aG9kcxgDIAMoCzIeLmNsb3VkLnYxLkJpbGxpbmdQYXltZW50TWV0aG9kIlUKFEJpbGxpbmdQYXltZW50TWV0aG9kEhAKCHByb3ZpZGVyGAEgASgJEg8KB3NhbmRib3gYAiABKAgSGgoSdW5hdmFpbGFibGVfcmVhc29uGAMgASgJIoIBChlDcmVhdGVCaWxsaW5nT3JkZXJSZXF1ZXN0EisKCHB1cmNoYXNlGAEgASgLMhkuY2xvdWQudjEuQmlsbGluZ1B1cmNoYXNlEg0KBXRva2VuGAIgASgJEhcKD2lkZW1wb3RlbmN5X2tleRgDIAEoCRIQCghwcm92aWRlchgEIAEoCSJZChpDcmVhdGVCaWxsaW5nT3JkZXJSZXNwb25zZRIlCgVvcmRlchgBIAEoCzIWLmNsb3VkLnYxLkJpbGxpbmdPcmRlchIUCgxyZWRpcmVjdF91cmwYAiABKAkiOQobTWFuYWdlQmlsbGluZ1BheW1lbnRSZXF1ZXN0EgoKAmlkGAEgASgJEg4KBmFjdGlvbhgCIAEoCSJbChxNYW5hZ2VCaWxsaW5nUGF5bWVudFJlc3BvbnNlEiUKBW9yZGVyGAEgASgLMhYuY2xvdWQudjEuQmlsbGluZ09yZGVyEhQKDHJlZGlyZWN0X3VybBgCIAEoCSK8AQoSUGF5bWVudEFwcGxpY2F0aW9uEgoKAmlkGAEgASgJEhAKCHByb3ZpZGVyGAIgASgJEgwKBG5hbWUYAyABKAkSDgoGYXBwX2lkGAQgASgJEhEKCXNlbGxlcl9pZBgFIAEoCRIPCgdzYW5kYm94GAYgASgIEg8KB2VuYWJsZWQYByABKAgSDwoHY3VycmVudBgIIAEoCBIQCghyZXZpc2lvbhgJIAEoAxISCgpjb25maWd1cmVkGAogASgIIiAKHkxpc3RQYXltZW50QXBwbGljYXRpb25zUmVxdWVzdCJpCh9MaXN0UGF5bWVudEFwcGxpY2F0aW9uc1Jlc3BvbnNlEjIKDGFwcGxpY2F0aW9ucxgBIAMoCzIcLmNsb3VkLnYxLlBheW1lbnRBcHBsaWNhdGlvbhISCgpub3RpZnlfdXJsGAIgASgJInoKHFB1dFBheW1lbnRBcHBsaWNhdGlvblJlcXVlc3QSMQoLYXBwbGljYXRpb24YASABKAsyHC5jbG91ZC52MS5QYXltZW50QXBwbGljYXRpb24SEwoLcHJpdmF0ZV9rZXkYAiABKAkSEgoKcHVibGljX2tleRgDIAEoCSJSCh1QdXRQYXltZW50QXBwbGljYXRpb25SZXNwb25zZRIxCgthcHBsaWNhdGlvbhgBIAEoCzIcLmNsb3VkLnYxLlBheW1lbnRBcHBsaWNhdGlvbiI4ChpSZXNvbHZlRGVidWdQYXltZW50UmVxdWVzdBIKCgJpZBgBIAEoCRIOCgZyZXN1bHQYAiABKAkiRAobUmVzb2x2ZURlYnVnUGF5bWVudFJlc3BvbnNlEiUKBW9yZGVyGAEgASgLMhYuY2xvdWQudjEuQmlsbGluZ09yZGVyIvUBChJCaWxsaW5nUHJlZmVyZW5jZXMSEgoKYXV0b19yZW5ldxgBIAEoCBIQCghvZmZlcl9pZBgCIAEoCRISCgphdXRvX3RvcHVwGAMgASgIEhEKCXRocmVzaG9sZBgEIAEoCRIOCgZ0YXJnZXQYBSABKAkSFgoOcmVuZXdhbF9zdGF0dXMYBiABKAkSFAoMdG9wdXBfc3RhdHVzGAcgASgJEhUKDXJlbmV3YWxfcHJpY2UYCCABKAkSEQoJcHJvdmlkZXJzGAkgAygJEhQKDGRlYnVnX3Jlc3VsdBgKIAEoCRIUCgxkZWJ1Z19yZWZ1bmQYCyABKAkiHgocR2V0QmlsbGluZ1ByZWZlcmVuY2VzUmVxdWVzdCJSCh1HZXRCaWxsaW5nUHJlZmVyZW5jZXNSZXNwb25zZRIxCgtwcmVmZXJlbmNlcxgBIAEoCzIcLmNsb3VkLnYxLkJpbGxpbmdQcmVmZXJlbmNlcyJlCh9VcGRhdGVCaWxsaW5nUHJlZmVyZW5jZXNSZXF1ZXN0EjEKC3ByZWZlcmVuY2VzGAEgASgLMhwuY2xvdWQudjEuQmlsbGluZ1ByZWZlcmVuY2VzEg8KB3NlY3Rpb24YAiABKAkiVQogVXBkYXRlQmlsbGluZ1ByZWZlcmVuY2VzUmVzcG9uc2USMQoLcHJlZmVyZW5jZXMYASABKAsyHC5jbG91ZC52MS5CaWxsaW5nUHJlZmVyZW5jZXNCJVojY2xhcmEvaW50ZXJuYWwvcnBjL2Nsb3VkL3YxO2Nsb3VkdjFiBnByb3RvMw", [file_cloud_v1_observability]);
 
 /**
  * SubscriptionQuotaWindow configures a recurring allowance for model and tool calls within a subscription.
@@ -1551,6 +1551,38 @@ export type BillingOrder = Message<"cloud.v1.BillingOrder"> & {
    * @generated from field: string topup_id = 25;
    */
   topupId: string;
+
+  /**
+   * @generated from field: bool sandbox = 26;
+   */
+  sandbox: boolean;
+
+  /**
+   * @generated from field: int64 paid_at = 27;
+   */
+  paidAt: bigint;
+
+  /**
+   * Only included in administrator views.
+   *
+   * @generated from field: string payment_application_id = 28;
+   */
+  paymentApplicationId: string;
+
+  /**
+   * @generated from field: string payment_application_name = 29;
+   */
+  paymentApplicationName: string;
+
+  /**
+   * @generated from field: string transaction_id = 30;
+   */
+  transactionId: string;
+
+  /**
+   * @generated from field: bool cancel_requested = 31;
+   */
+  cancelRequested: boolean;
 };
 
 /**
@@ -1578,6 +1610,16 @@ export type BillingRefund = Message<"cloud.v1.BillingRefund"> & {
    * @generated from field: string state = 3;
    */
   state: string;
+
+  /**
+   * @generated from field: string original_amount = 4;
+   */
+  originalAmount: string;
+
+  /**
+   * @generated from field: string balance_amount = 5;
+   */
+  balanceAmount: string;
 };
 
 /**
@@ -1693,6 +1735,11 @@ export type PreviewBillingOrderResponse = Message<"cloud.v1.PreviewBillingOrderR
    * @generated from field: string token = 2;
    */
   token: string;
+
+  /**
+   * @generated from field: repeated cloud.v1.BillingPaymentMethod methods = 3;
+   */
+  methods: BillingPaymentMethod[];
 };
 
 /**
@@ -1701,6 +1748,33 @@ export type PreviewBillingOrderResponse = Message<"cloud.v1.PreviewBillingOrderR
  */
 export const PreviewBillingOrderResponseSchema: GenMessage<PreviewBillingOrderResponse> = /*@__PURE__*/
   messageDesc(file_cloud_v1_billing, 45);
+
+/**
+ * @generated from message cloud.v1.BillingPaymentMethod
+ */
+export type BillingPaymentMethod = Message<"cloud.v1.BillingPaymentMethod"> & {
+  /**
+   * @generated from field: string provider = 1;
+   */
+  provider: string;
+
+  /**
+   * @generated from field: bool sandbox = 2;
+   */
+  sandbox: boolean;
+
+  /**
+   * @generated from field: string unavailable_reason = 3;
+   */
+  unavailableReason: string;
+};
+
+/**
+ * Describes the message cloud.v1.BillingPaymentMethod.
+ * Use `create(BillingPaymentMethodSchema)` to create a new message.
+ */
+export const BillingPaymentMethodSchema: GenMessage<BillingPaymentMethod> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 46);
 
 /**
  * @generated from message cloud.v1.CreateBillingOrderRequest
@@ -1732,7 +1806,7 @@ export type CreateBillingOrderRequest = Message<"cloud.v1.CreateBillingOrderRequ
  * Use `create(CreateBillingOrderRequestSchema)` to create a new message.
  */
 export const CreateBillingOrderRequestSchema: GenMessage<CreateBillingOrderRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_billing, 46);
+  messageDesc(file_cloud_v1_billing, 47);
 
 /**
  * @generated from message cloud.v1.CreateBillingOrderResponse
@@ -1742,6 +1816,11 @@ export type CreateBillingOrderResponse = Message<"cloud.v1.CreateBillingOrderRes
    * @generated from field: cloud.v1.BillingOrder order = 1;
    */
   order?: BillingOrder | undefined;
+
+  /**
+   * @generated from field: string redirect_url = 2;
+   */
+  redirectUrl: string;
 };
 
 /**
@@ -1749,7 +1828,196 @@ export type CreateBillingOrderResponse = Message<"cloud.v1.CreateBillingOrderRes
  * Use `create(CreateBillingOrderResponseSchema)` to create a new message.
  */
 export const CreateBillingOrderResponseSchema: GenMessage<CreateBillingOrderResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_billing, 47);
+  messageDesc(file_cloud_v1_billing, 48);
+
+/**
+ * @generated from message cloud.v1.ManageBillingPaymentRequest
+ */
+export type ManageBillingPaymentRequest = Message<"cloud.v1.ManageBillingPaymentRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * refresh, continue or cancel.
+   *
+   * @generated from field: string action = 2;
+   */
+  action: string;
+};
+
+/**
+ * Describes the message cloud.v1.ManageBillingPaymentRequest.
+ * Use `create(ManageBillingPaymentRequestSchema)` to create a new message.
+ */
+export const ManageBillingPaymentRequestSchema: GenMessage<ManageBillingPaymentRequest> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 49);
+
+/**
+ * @generated from message cloud.v1.ManageBillingPaymentResponse
+ */
+export type ManageBillingPaymentResponse = Message<"cloud.v1.ManageBillingPaymentResponse"> & {
+  /**
+   * @generated from field: cloud.v1.BillingOrder order = 1;
+   */
+  order?: BillingOrder | undefined;
+
+  /**
+   * @generated from field: string redirect_url = 2;
+   */
+  redirectUrl: string;
+};
+
+/**
+ * Describes the message cloud.v1.ManageBillingPaymentResponse.
+ * Use `create(ManageBillingPaymentResponseSchema)` to create a new message.
+ */
+export const ManageBillingPaymentResponseSchema: GenMessage<ManageBillingPaymentResponse> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 50);
+
+/**
+ * @generated from message cloud.v1.PaymentApplication
+ */
+export type PaymentApplication = Message<"cloud.v1.PaymentApplication"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string provider = 2;
+   */
+  provider: string;
+
+  /**
+   * @generated from field: string name = 3;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string app_id = 4;
+   */
+  appId: string;
+
+  /**
+   * @generated from field: string seller_id = 5;
+   */
+  sellerId: string;
+
+  /**
+   * @generated from field: bool sandbox = 6;
+   */
+  sandbox: boolean;
+
+  /**
+   * @generated from field: bool enabled = 7;
+   */
+  enabled: boolean;
+
+  /**
+   * @generated from field: bool current = 8;
+   */
+  current: boolean;
+
+  /**
+   * @generated from field: int64 revision = 9;
+   */
+  revision: bigint;
+
+  /**
+   * @generated from field: bool configured = 10;
+   */
+  configured: boolean;
+};
+
+/**
+ * Describes the message cloud.v1.PaymentApplication.
+ * Use `create(PaymentApplicationSchema)` to create a new message.
+ */
+export const PaymentApplicationSchema: GenMessage<PaymentApplication> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 51);
+
+/**
+ * @generated from message cloud.v1.ListPaymentApplicationsRequest
+ */
+export type ListPaymentApplicationsRequest = Message<"cloud.v1.ListPaymentApplicationsRequest"> & {
+};
+
+/**
+ * Describes the message cloud.v1.ListPaymentApplicationsRequest.
+ * Use `create(ListPaymentApplicationsRequestSchema)` to create a new message.
+ */
+export const ListPaymentApplicationsRequestSchema: GenMessage<ListPaymentApplicationsRequest> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 52);
+
+/**
+ * @generated from message cloud.v1.ListPaymentApplicationsResponse
+ */
+export type ListPaymentApplicationsResponse = Message<"cloud.v1.ListPaymentApplicationsResponse"> & {
+  /**
+   * @generated from field: repeated cloud.v1.PaymentApplication applications = 1;
+   */
+  applications: PaymentApplication[];
+
+  /**
+   * @generated from field: string notify_url = 2;
+   */
+  notifyUrl: string;
+};
+
+/**
+ * Describes the message cloud.v1.ListPaymentApplicationsResponse.
+ * Use `create(ListPaymentApplicationsResponseSchema)` to create a new message.
+ */
+export const ListPaymentApplicationsResponseSchema: GenMessage<ListPaymentApplicationsResponse> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 53);
+
+/**
+ * @generated from message cloud.v1.PutPaymentApplicationRequest
+ */
+export type PutPaymentApplicationRequest = Message<"cloud.v1.PutPaymentApplicationRequest"> & {
+  /**
+   * @generated from field: cloud.v1.PaymentApplication application = 1;
+   */
+  application?: PaymentApplication | undefined;
+
+  /**
+   * Omit unchanged credentials.
+   *
+   * @generated from field: string private_key = 2;
+   */
+  privateKey: string;
+
+  /**
+   * @generated from field: string public_key = 3;
+   */
+  publicKey: string;
+};
+
+/**
+ * Describes the message cloud.v1.PutPaymentApplicationRequest.
+ * Use `create(PutPaymentApplicationRequestSchema)` to create a new message.
+ */
+export const PutPaymentApplicationRequestSchema: GenMessage<PutPaymentApplicationRequest> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 54);
+
+/**
+ * @generated from message cloud.v1.PutPaymentApplicationResponse
+ */
+export type PutPaymentApplicationResponse = Message<"cloud.v1.PutPaymentApplicationResponse"> & {
+  /**
+   * @generated from field: cloud.v1.PaymentApplication application = 1;
+   */
+  application?: PaymentApplication | undefined;
+};
+
+/**
+ * Describes the message cloud.v1.PutPaymentApplicationResponse.
+ * Use `create(PutPaymentApplicationResponseSchema)` to create a new message.
+ */
+export const PutPaymentApplicationResponseSchema: GenMessage<PutPaymentApplicationResponse> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 55);
 
 /**
  * @generated from message cloud.v1.ResolveDebugPaymentRequest
@@ -1771,7 +2039,7 @@ export type ResolveDebugPaymentRequest = Message<"cloud.v1.ResolveDebugPaymentRe
  * Use `create(ResolveDebugPaymentRequestSchema)` to create a new message.
  */
 export const ResolveDebugPaymentRequestSchema: GenMessage<ResolveDebugPaymentRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_billing, 48);
+  messageDesc(file_cloud_v1_billing, 56);
 
 /**
  * @generated from message cloud.v1.ResolveDebugPaymentResponse
@@ -1788,7 +2056,7 @@ export type ResolveDebugPaymentResponse = Message<"cloud.v1.ResolveDebugPaymentR
  * Use `create(ResolveDebugPaymentResponseSchema)` to create a new message.
  */
 export const ResolveDebugPaymentResponseSchema: GenMessage<ResolveDebugPaymentResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_billing, 49);
+  messageDesc(file_cloud_v1_billing, 57);
 
 /**
  * @generated from message cloud.v1.BillingPreferences
@@ -1855,7 +2123,7 @@ export type BillingPreferences = Message<"cloud.v1.BillingPreferences"> & {
  * Use `create(BillingPreferencesSchema)` to create a new message.
  */
 export const BillingPreferencesSchema: GenMessage<BillingPreferences> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_billing, 50);
+  messageDesc(file_cloud_v1_billing, 58);
 
 /**
  * @generated from message cloud.v1.GetBillingPreferencesRequest
@@ -1868,7 +2136,7 @@ export type GetBillingPreferencesRequest = Message<"cloud.v1.GetBillingPreferenc
  * Use `create(GetBillingPreferencesRequestSchema)` to create a new message.
  */
 export const GetBillingPreferencesRequestSchema: GenMessage<GetBillingPreferencesRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_billing, 51);
+  messageDesc(file_cloud_v1_billing, 59);
 
 /**
  * @generated from message cloud.v1.GetBillingPreferencesResponse
@@ -1885,7 +2153,7 @@ export type GetBillingPreferencesResponse = Message<"cloud.v1.GetBillingPreferen
  * Use `create(GetBillingPreferencesResponseSchema)` to create a new message.
  */
 export const GetBillingPreferencesResponseSchema: GenMessage<GetBillingPreferencesResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_billing, 52);
+  messageDesc(file_cloud_v1_billing, 60);
 
 /**
  * @generated from message cloud.v1.UpdateBillingPreferencesRequest
@@ -1909,7 +2177,7 @@ export type UpdateBillingPreferencesRequest = Message<"cloud.v1.UpdateBillingPre
  * Use `create(UpdateBillingPreferencesRequestSchema)` to create a new message.
  */
 export const UpdateBillingPreferencesRequestSchema: GenMessage<UpdateBillingPreferencesRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_billing, 53);
+  messageDesc(file_cloud_v1_billing, 61);
 
 /**
  * @generated from message cloud.v1.UpdateBillingPreferencesResponse
@@ -1926,5 +2194,5 @@ export type UpdateBillingPreferencesResponse = Message<"cloud.v1.UpdateBillingPr
  * Use `create(UpdateBillingPreferencesResponseSchema)` to create a new message.
  */
 export const UpdateBillingPreferencesResponseSchema: GenMessage<UpdateBillingPreferencesResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_billing, 54);
+  messageDesc(file_cloud_v1_billing, 62);
 

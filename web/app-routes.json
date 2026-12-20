@@ -42,6 +42,7 @@
     "balances": "/admin/balances",
     "redemptionCodes": "/admin/redemption-codes",
     "orders": "/admin/orders",
+    "paymentProviders": "/admin/payment-providers",
     "requests": "/admin/requests",
     "feedback": "/admin/feedback",
     "audit": "/admin/audit",

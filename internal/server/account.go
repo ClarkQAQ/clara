@@ -365,7 +365,7 @@ func (s *Server) DeleteAccount(ctx context.Context, req *connect.Request[v1.Dele
 	if err != nil {
 		return nil, err
 	}
-	return response(&v1.DeleteAccountResponse{}, s.rpcError(ctx, s.Auth.Delete(ctx, actor, req.Msg.Id)))
+	return response(&v1.DeleteAccountResponse{}, s.rpcError(ctx, s.deletionService().Delete(ctx, actor, req.Msg.Id)))
 }
 
 func (s *Server) IssueLoginLink(ctx context.Context, req *connect.Request[v1.IssueLoginLinkRequest]) (*connect.Response[v1.IssueLoginLinkResponse], error) {

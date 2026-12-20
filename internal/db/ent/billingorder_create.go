@@ -81,6 +81,20 @@ func (_c *BillingOrderCreate) SetNillableRefundState(v *string) *BillingOrderCre
 	return _c
 }
 
+// SetPaymentOpen sets the "payment_open" field.
+func (_c *BillingOrderCreate) SetPaymentOpen(v bool) *BillingOrderCreate {
+	_c.mutation.SetPaymentOpen(v)
+	return _c
+}
+
+// SetNillablePaymentOpen sets the "payment_open" field if the given value is not nil.
+func (_c *BillingOrderCreate) SetNillablePaymentOpen(v *bool) *BillingOrderCreate {
+	if v != nil {
+		_c.SetPaymentOpen(*v)
+	}
+	return _c
+}
+
 // SetSubscriptionID sets the "subscription_id" field.
 func (_c *BillingOrderCreate) SetSubscriptionID(v int64) *BillingOrderCreate {
 	_c.mutation.SetSubscriptionID(v)
@@ -167,6 +181,10 @@ func (_c *BillingOrderCreate) defaults() {
 		v := billingorder.DefaultRefundState
 		_c.mutation.SetRefundState(v)
 	}
+	if _, ok := _c.mutation.PaymentOpen(); !ok {
+		v := billingorder.DefaultPaymentOpen
+		_c.mutation.SetPaymentOpen(v)
+	}
 	if _, ok := _c.mutation.SubscriptionID(); !ok {
 		v := billingorder.DefaultSubscriptionID
 		_c.mutation.SetSubscriptionID(v)
@@ -195,6 +213,9 @@ func (_c *BillingOrderCreate) check() error {
 	}
 	if _, ok := _c.mutation.RefundState(); !ok {
 		return &ValidationError{Name: "refund_state", err: errors.New(`ent: missing required field "BillingOrder.refund_state"`)}
+	}
+	if _, ok := _c.mutation.PaymentOpen(); !ok {
+		return &ValidationError{Name: "payment_open", err: errors.New(`ent: missing required field "BillingOrder.payment_open"`)}
 	}
 	if _, ok := _c.mutation.SubscriptionID(); !ok {
 		return &ValidationError{Name: "subscription_id", err: errors.New(`ent: missing required field "BillingOrder.subscription_id"`)}
@@ -267,6 +288,10 @@ func (_c *BillingOrderCreate) createSpec() (*BillingOrder, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.RefundState(); ok {
 		_spec.SetField(billingorder.FieldRefundState, field.TypeString, value)
 		_node.RefundState = value
+	}
+	if value, ok := _c.mutation.PaymentOpen(); ok {
+		_spec.SetField(billingorder.FieldPaymentOpen, field.TypeBool, value)
+		_node.PaymentOpen = value
 	}
 	if value, ok := _c.mutation.SubscriptionID(); ok {
 		_spec.SetField(billingorder.FieldSubscriptionID, field.TypeInt64, value)
@@ -434,6 +459,18 @@ func (u *BillingOrderUpsert) SetRefundState(v string) *BillingOrderUpsert {
 // UpdateRefundState sets the "refund_state" field to the value that was provided on create.
 func (u *BillingOrderUpsert) UpdateRefundState() *BillingOrderUpsert {
 	u.SetExcluded(billingorder.FieldRefundState)
+	return u
+}
+
+// SetPaymentOpen sets the "payment_open" field.
+func (u *BillingOrderUpsert) SetPaymentOpen(v bool) *BillingOrderUpsert {
+	u.Set(billingorder.FieldPaymentOpen, v)
+	return u
+}
+
+// UpdatePaymentOpen sets the "payment_open" field to the value that was provided on create.
+func (u *BillingOrderUpsert) UpdatePaymentOpen() *BillingOrderUpsert {
+	u.SetExcluded(billingorder.FieldPaymentOpen)
 	return u
 }
 
@@ -646,6 +683,20 @@ func (u *BillingOrderUpsertOne) SetRefundState(v string) *BillingOrderUpsertOne 
 func (u *BillingOrderUpsertOne) UpdateRefundState() *BillingOrderUpsertOne {
 	return u.Update(func(s *BillingOrderUpsert) {
 		s.UpdateRefundState()
+	})
+}
+
+// SetPaymentOpen sets the "payment_open" field.
+func (u *BillingOrderUpsertOne) SetPaymentOpen(v bool) *BillingOrderUpsertOne {
+	return u.Update(func(s *BillingOrderUpsert) {
+		s.SetPaymentOpen(v)
+	})
+}
+
+// UpdatePaymentOpen sets the "payment_open" field to the value that was provided on create.
+func (u *BillingOrderUpsertOne) UpdatePaymentOpen() *BillingOrderUpsertOne {
+	return u.Update(func(s *BillingOrderUpsert) {
+		s.UpdatePaymentOpen()
 	})
 }
 
@@ -1035,6 +1086,20 @@ func (u *BillingOrderUpsertBulk) SetRefundState(v string) *BillingOrderUpsertBul
 func (u *BillingOrderUpsertBulk) UpdateRefundState() *BillingOrderUpsertBulk {
 	return u.Update(func(s *BillingOrderUpsert) {
 		s.UpdateRefundState()
+	})
+}
+
+// SetPaymentOpen sets the "payment_open" field.
+func (u *BillingOrderUpsertBulk) SetPaymentOpen(v bool) *BillingOrderUpsertBulk {
+	return u.Update(func(s *BillingOrderUpsert) {
+		s.SetPaymentOpen(v)
+	})
+}
+
+// UpdatePaymentOpen sets the "payment_open" field to the value that was provided on create.
+func (u *BillingOrderUpsertBulk) UpdatePaymentOpen() *BillingOrderUpsertBulk {
+	return u.Update(func(s *BillingOrderUpsert) {
+		s.UpdatePaymentOpen()
 	})
 }
 

@@ -33,6 +33,8 @@ type BillingOrder struct {
 	State string `json:"state,omitempty"`
 	// RefundState holds the value of the "refund_state" field.
 	RefundState string `json:"refund_state,omitempty"`
+	// PaymentOpen holds the value of the "payment_open" field.
+	PaymentOpen bool `json:"payment_open,omitempty"`
 	// SubscriptionID holds the value of the "subscription_id" field.
 	SubscriptionID int64 `json:"subscription_id,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
@@ -74,6 +76,8 @@ func (*BillingOrder) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case billingorder.FieldSnapshot:
 			values[i] = new([]byte)
+		case billingorder.FieldPaymentOpen:
+			values[i] = new(sql.NullBool)
 		case billingorder.FieldID, billingorder.FieldSubscriptionID, billingorder.FieldCreatedAt, billingorder.FieldExpiresAt:
 			values[i] = new(sql.NullInt64)
 		case billingorder.FieldNumber, billingorder.FieldAccountID, billingorder.FieldIdempotencyKey, billingorder.FieldKind, billingorder.FieldCode, billingorder.FieldState, billingorder.FieldRefundState:
@@ -140,6 +144,12 @@ func (_m *BillingOrder) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field refund_state", values[i])
 			} else if value.Valid {
 				_m.RefundState = value.String
+			}
+		case billingorder.FieldPaymentOpen:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field payment_open", values[i])
+			} else if value.Valid {
+				_m.PaymentOpen = value.Bool
 			}
 		case billingorder.FieldSubscriptionID:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -228,6 +238,9 @@ func (_m *BillingOrder) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("refund_state=")
 	builder.WriteString(_m.RefundState)
+	builder.WriteString(", ")
+	builder.WriteString("payment_open=")
+	builder.WriteString(fmt.Sprintf("%v", _m.PaymentOpen))
 	builder.WriteString(", ")
 	builder.WriteString("subscription_id=")
 	builder.WriteString(fmt.Sprintf("%v", _m.SubscriptionID))

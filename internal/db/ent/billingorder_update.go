@@ -129,6 +129,20 @@ func (_u *BillingOrderUpdate) SetNillableRefundState(v *string) *BillingOrderUpd
 	return _u
 }
 
+// SetPaymentOpen sets the "payment_open" field.
+func (_u *BillingOrderUpdate) SetPaymentOpen(v bool) *BillingOrderUpdate {
+	_u.mutation.SetPaymentOpen(v)
+	return _u
+}
+
+// SetNillablePaymentOpen sets the "payment_open" field if the given value is not nil.
+func (_u *BillingOrderUpdate) SetNillablePaymentOpen(v *bool) *BillingOrderUpdate {
+	if v != nil {
+		_u.SetPaymentOpen(*v)
+	}
+	return _u
+}
+
 // SetSubscriptionID sets the "subscription_id" field.
 func (_u *BillingOrderUpdate) SetSubscriptionID(v int64) *BillingOrderUpdate {
 	_u.mutation.ResetSubscriptionID()
@@ -290,6 +304,9 @@ func (_u *BillingOrderUpdate) sqlSave(ctx context.Context) (_node int, err error
 	}
 	if value, ok := _u.mutation.RefundState(); ok {
 		_spec.SetField(billingorder.FieldRefundState, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.PaymentOpen(); ok {
+		_spec.SetField(billingorder.FieldPaymentOpen, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.SubscriptionID(); ok {
 		_spec.SetField(billingorder.FieldSubscriptionID, field.TypeInt64, value)
@@ -462,6 +479,20 @@ func (_u *BillingOrderUpdateOne) SetRefundState(v string) *BillingOrderUpdateOne
 func (_u *BillingOrderUpdateOne) SetNillableRefundState(v *string) *BillingOrderUpdateOne {
 	if v != nil {
 		_u.SetRefundState(*v)
+	}
+	return _u
+}
+
+// SetPaymentOpen sets the "payment_open" field.
+func (_u *BillingOrderUpdateOne) SetPaymentOpen(v bool) *BillingOrderUpdateOne {
+	_u.mutation.SetPaymentOpen(v)
+	return _u
+}
+
+// SetNillablePaymentOpen sets the "payment_open" field if the given value is not nil.
+func (_u *BillingOrderUpdateOne) SetNillablePaymentOpen(v *bool) *BillingOrderUpdateOne {
+	if v != nil {
+		_u.SetPaymentOpen(*v)
 	}
 	return _u
 }
@@ -657,6 +688,9 @@ func (_u *BillingOrderUpdateOne) sqlSave(ctx context.Context) (_node *BillingOrd
 	}
 	if value, ok := _u.mutation.RefundState(); ok {
 		_spec.SetField(billingorder.FieldRefundState, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.PaymentOpen(); ok {
+		_spec.SetField(billingorder.FieldPaymentOpen, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.SubscriptionID(); ok {
 		_spec.SetField(billingorder.FieldSubscriptionID, field.TypeInt64, value)

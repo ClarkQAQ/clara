@@ -24,11 +24,12 @@ import (
 )
 
 type Service struct {
-	DB       *entstore.Store
-	Blobs    *blob.Store
-	Config   config.Env
-	Settings *runtimesettings.Store
-	AuthZEN  *authzen.Client
+	SettlePayments func(context.Context, string) error
+	DB             *entstore.Store
+	Blobs          *blob.Store
+	Config         config.Env
+	Settings       *runtimesettings.Store
+	AuthZEN        *authzen.Client
 }
 
 func (s Service) write(ctx context.Context, apply func(*ent.Tx) error) error {

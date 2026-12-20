@@ -788,6 +788,18 @@ func (f PasskeyFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, err
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PasskeyMutation", m)
 }
 
+// The PaymentApplicationFunc type is an adapter to allow the use of ordinary
+// function as PaymentApplication mutator.
+type PaymentApplicationFunc func(context.Context, *ent.PaymentApplicationMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f PaymentApplicationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.PaymentApplicationMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PaymentApplicationMutation", m)
+}
+
 // The QuestionWaitFunc type is an adapter to allow the use of ordinary
 // function as QuestionWait mutator.
 type QuestionWaitFunc func(context.Context, *ent.QuestionWaitMutation) (ent.Value, error)

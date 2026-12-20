@@ -1434,6 +1434,62 @@ Authorization: Bearer {{token}}
   "provider": "<provider>"
 }
 
+### ListPaymentApplications
+# ListPaymentApplications lists merchant applications for administrators.
+# @name ListPaymentApplications
+POST {{host}}/cloud.v1.CloudService/ListPaymentApplications
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### PutPaymentApplication
+# PutPaymentApplication creates or updates a merchant application.
+# application (cloud.v1.PaymentApplication)
+# privateKey (string) — Omit unchanged credentials.
+# publicKey (string)
+# @name PutPaymentApplication
+POST {{host}}/cloud.v1.CloudService/PutPaymentApplication
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "application": {
+    "id": "<id>",
+    "provider": "<provider>",
+    "name": "<name>",
+    "appId": "<appId>",
+    "sellerId": "<sellerId>",
+    "sandbox": false,
+    "enabled": false,
+    "current": false,
+    "revision": "0",
+    "configured": false
+  },
+  "privateKey": "<privateKey>",
+  "publicKey": "<publicKey>"
+}
+
+### ManageBillingPayment
+# ManageBillingPayment checks, resumes or cancels the caller's order.
+# id (string)
+# action (string) — refresh, continue or cancel.
+# @name ManageBillingPayment
+POST {{host}}/cloud.v1.CloudService/ManageBillingPayment
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "action": "<action>"
+}
+
 ### ResolveDebugPayment
 # ResolveDebugPayment simulates a payment outcome.
 # id (string)

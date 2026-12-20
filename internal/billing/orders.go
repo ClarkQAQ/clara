@@ -69,7 +69,13 @@ func (s Service) Place(ctx context.Context, account string, p Purchase, token, k
 	}
 	p.Code = normalizeCode(p.Code)
 	var o Order
+	var processor payment.Provider
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+		if provider == payment.AlipayVibePay {
+			if err := s.DB.LockInstallation(ctx, tx); err != nil {
+				return err
+			}
+		}
 		settings, err := s.accountSettings(ctx, tx)
 		if err != nil {
 			return err
@@ -101,11 +107,32 @@ func (s Service) Place(ctx context.Context, account string, p Purchase, token, k
 		if err != nil {
 			return err
 		}
-		if token != o.token() || o.ExpiresAt <= now {
+		app, err := s.paymentMethods(ctx, tx, &o, now)
+		if err != nil {
+			return err
+		}
+		if provider == payment.AlipayVibePay && app == nil {
+			return ErrPayment
+		}
+		if token != o.token(app) || o.ExpiresAt <= now {
 			return ErrQuote
 		}
 		if o.Due != "0" {
-			if provider != payment.Debug || !s.Debug {
+			switch provider {
+			case payment.AlipayVibePay:
+				if err := o.vibePayError(now); err != nil {
+					return err
+				}
+				processor, err = s.processor(app)
+				if err != nil {
+					return ErrPayment
+				}
+				o.ApplicationID, o.ApplicationName, o.Sandbox = app.ID, app.Name, app.Sandbox
+			case payment.Debug:
+				if !s.Debug {
+					return ErrPayment
+				}
+			default:
 				return ErrPayment
 			}
 			o.Provider = provider
@@ -117,11 +144,15 @@ func (s Service) Place(ctx context.Context, account string, p Purchase, token, k
 	if err != nil {
 		return Order{}, err
 	}
-	if o.State == payment.Pending {
-		_, err = s.provider("", "").Create(ctx, o.request())
-		if err != nil {
-			return o, err
+	if o.Provider == payment.AlipayVibePay && o.unpaid() {
+		if processor == nil {
+			existing, err := s.ManagePayment(ctx, account, o.Number, "continue")
+			if err == ErrPaymentUnknown {
+				return o, nil
+			}
+			return existing, err
 		}
+		return s.checkoutLink(ctx, o, processor)
 	}
 	return s.finishRefunds(ctx, o)
 }
@@ -130,8 +161,12 @@ func (o Order) request() payment.Request {
 	return payment.Request{ID: o.Number, AccountID: o.AccountID, Currency: o.Currency, Amount: o.Due, Automatic: o.Automatic}
 }
 
-func (s Service) provider(outcome, refund string) payment.Provider {
-	return payment.Simulator{Outcome: outcome, RefundOutcome: refund}
+func (o Order) unpaid() bool {
+	return o.State == payment.Pending || o.State == payment.Processing
+}
+
+func (o Order) paymentOpen() bool {
+	return o.Provider == payment.AlipayVibePay && o.unpaid() || o.RefundState == payment.Pending
 }
 
 func (s Service) insertOrder(ctx context.Context, tx *ent.Tx, owner *ent.Account, settings Settings, o *Order, key string, at int64) error {
@@ -159,7 +194,7 @@ func (s Service) insertOrder(ctx context.Context, tx *ent.Tx, owner *ent.Account
 		state = scheduled
 	}
 	return tx.BillingOrder.Create().SetNumber(o.Number).SetAccountID(owner.ID).SetIdempotencyKey(key).
-		SetKind(o.Kind).SetCode(o.Purchase.Code).SetState(state).SetRefundState(o.RefundState).
+		SetKind(o.Kind).SetCode(o.Purchase.Code).SetState(state).SetRefundState(o.RefundState).SetPaymentOpen(o.paymentOpen()).
 		SetSubscriptionID(subID).SetCreatedAt(at).SetExpiresAt(o.ExpiresAt).SetSnapshot(data).Exec(ctx)
 }
 
@@ -215,7 +250,7 @@ func saveOrder(ctx context.Context, tx *ent.Tx, row *ent.BillingOrder, o Order, 
 	if err != nil {
 		return err
 	}
-	return tx.BillingOrder.UpdateOneID(row.ID).SetState(o.State).SetRefundState(o.RefundState).SetSubscriptionID(subID).SetSnapshot(data).Exec(ctx)
+	return tx.BillingOrder.UpdateOneID(row.ID).SetState(o.State).SetRefundState(o.RefundState).SetPaymentOpen(o.paymentOpen()).SetSubscriptionID(subID).SetSnapshot(data).Exec(ctx)
 }
 
 func (s Service) ResolveDebug(ctx context.Context, account, number, outcome string) (Order, error) {
@@ -227,7 +262,7 @@ func (s Service) ResolveDebug(ctx context.Context, account, number, outcome stri
 	default:
 		return Order{}, ErrInvalid
 	}
-	simulator := s.provider(outcome, "")
+	simulator := payment.Simulator{Outcome: outcome}
 	result, err := simulator.Query(ctx, number)
 	if outcome == payment.Canceled {
 		result, err = simulator.Cancel(ctx, number)
@@ -235,12 +270,12 @@ func (s Service) ResolveDebug(ctx context.Context, account, number, outcome stri
 	if err != nil {
 		return Order{}, err
 	}
-	return s.settlePayment(ctx, account, result)
+	return s.settlePayment(ctx, account, payment.Debug, result)
 }
 
 // The account lock serializes payment acknowledgement, entitlement grants,
 // competing checkouts and the corresponding balance entry.
-func (s Service) settlePayment(ctx context.Context, account string, result payment.Result) (Order, error) {
+func (s Service) settlePayment(ctx context.Context, account, provider string, result payment.Result) (Order, error) {
 	var o Order
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
 		settings, err := s.accountSettings(ctx, tx)
@@ -259,15 +294,36 @@ func (s Service) settlePayment(ctx context.Context, account string, result payme
 		if err != nil {
 			return err
 		}
-		if o.Provider != payment.Debug {
+		if o.Provider != provider {
 			return ErrPayment
 		}
-		if o.State != payment.Pending && o.State != payment.Processing {
+		if o.Transaction != "" && result.Transaction != "" && o.Transaction != result.Transaction {
+			return payment.ErrResponse
+		}
+		paid := provider == payment.AlipayVibePay && result.State == payment.Succeeded
+		// A signed receipt can arrive after an expired page returned no trade.
+		if !o.unpaid() && !(paid && o.State == payment.Expired && o.Transaction == "") {
 			return nil
 		}
 		now := s.timeNow()
+		at := now
+		if provider == payment.AlipayVibePay {
+			o.Transaction = result.Transaction
+			if paid {
+				o.PaidAt = result.PaidAt
+				if o.PaidAt != 0 {
+					at = o.PaidAt
+				}
+			}
+		}
 		o.State = result.State
-		if now >= o.ExpiresAt || settings.PaymentRevision() != o.Revision && !o.Automatic {
+		if result.Refunded && result.State == payment.Canceled {
+			o.PaidAt = result.PaidAt
+			o.Refund, o.RefundState = o.Due, payment.Succeeded
+			o.Refunds = []Allocation{{PaymentID: o.Number, Amount: o.Due, State: payment.Succeeded, OriginalAmount: o.Due, BalanceAmount: "0"}}
+			return saveOrder(ctx, tx, row, o, 0)
+		}
+		if at >= o.ExpiresAt || !o.Automatic && settings.PaymentRevision() != o.Revision {
 			o.State = payment.Expired
 		}
 		if o.Tier.ID != "" {
@@ -275,8 +331,12 @@ func (s Service) settlePayment(ctx context.Context, account string, result payme
 			if err != nil {
 				return err
 			}
+			if paid && o.PreviousID != 0 && o.PreviousEnd > 0 && now >= o.PreviousEnd && at < o.PreviousEnd {
+				// A timely renewal can be confirmed after the old term has ended.
+				now = max(at, o.CreatedAt)
+			}
 			if isSubscriptionActive(sub, now) {
-				if sub.ID != o.PreviousID || sub.EndsAt != o.PreviousEnd {
+				if sub.ID != o.PreviousID || sub.EndsAt != o.PreviousEnd || o.Operation == "renew" && sub.MonthlyTimezone != "" && o.Duration > 0 {
 					o.State = payment.Expired
 				}
 			} else if o.PreviousID != 0 {
@@ -298,6 +358,10 @@ func (s Service) settlePayment(ctx context.Context, account string, result payme
 			if err != nil {
 				return err
 			}
+		}
+		if paid && o.State != payment.Succeeded {
+			o.Refund, o.RefundState = o.Due, payment.Pending
+			o.Refunds = []Allocation{{PaymentID: o.Number, Amount: o.Due, State: payment.Pending}}
 		}
 		if o.Automatic {
 			if err := updateAutomatic(ctx, tx, o, subID); err != nil {

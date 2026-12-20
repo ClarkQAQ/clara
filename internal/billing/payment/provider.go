@@ -8,12 +8,14 @@ import (
 )
 
 const (
-	WeChat = "wechat"
-	Alipay = "alipay"
-	PayPal = "paypal"
-	Stripe = "stripe"
-	Debug  = "debug"
+	WeChat        = "wechat"
+	Alipay        = "alipay"
+	AlipayVibePay = "alipay_vibe_pay"
+	PayPal        = "paypal"
+	Stripe        = "stripe"
+	Debug         = "debug"
 
+	Missing    = "missing"
 	Pending    = "pending"
 	Processing = "processing"
 	Succeeded  = "succeeded"
@@ -25,10 +27,15 @@ const (
 type Request struct {
 	ID, AccountID, Currency, Amount string
 	Automatic                       bool
+	Subject, NotifyURL, ReturnURL   string
+	ExpiresAt                       int64
 }
 
 type Result struct {
 	ID, Transaction, State, RedirectURL, QRCode string
+	Amount                                      string
+	PaidAt                                      int64
+	Refunded                                    bool
 }
 
 type Refund struct {
@@ -44,6 +51,7 @@ type Provider interface {
 	Cancel(context.Context, string) (Result, error)
 	Notification(*http.Request) (Result, error)
 	Refund(context.Context, Refund) (Result, error)
+	QueryRefund(context.Context, Refund) (Result, error)
 }
 
 // Simulator receives its test outcomes from the persisted order or profile.
@@ -72,4 +80,8 @@ func (s Simulator) Refund(_ context.Context, r Refund) (Result, error) {
 		state = Succeeded
 	}
 	return Result{ID: r.ID, Transaction: r.PaymentID, State: state}, nil
+}
+
+func (s Simulator) QueryRefund(ctx context.Context, r Refund) (Result, error) {
+	return s.Refund(ctx, r)
 }

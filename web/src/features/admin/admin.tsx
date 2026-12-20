@@ -8,6 +8,7 @@ import { adminNav, type AdminSection } from './admin-route'
 import { AdminBalances } from './billing/admin-balances'
 import { AdminOrders } from './billing/admin-billing'
 import { AdminSubscriptions } from './billing/admin-billing-settings'
+import { AdminPaymentProviders } from './billing/admin-payment-providers'
 import { AdminRedemptionCodes } from './billing/admin-redemption-codes'
 import { Requests } from './logs/admin-logs'
 import { Audit } from './logs/audit'
@@ -22,7 +23,7 @@ import { Diagnostics } from './system/diagnostics'
 const panels = {
   accounts: Accounts, channels: Channels, toolChannels: ToolChannels, models: Models, requests: Requests, feedback: AdminFeedback,
   audit: Audit, blobs: AdminBlobs, backup: AdminBackup, diagnostics: Diagnostics, subscriptions: AdminSubscriptions,
-  balances: AdminBalances, redemptionCodes: AdminRedemptionCodes, orders: AdminOrders,
+  balances: AdminBalances, redemptionCodes: AdminRedemptionCodes, orders: AdminOrders, paymentProviders: AdminPaymentProviders,
 }
 
 export function AdminPage({section,currentAccount,onAccount}: {section:AdminSection;currentAccount:string;onAccount:(account:Account)=>void}) {

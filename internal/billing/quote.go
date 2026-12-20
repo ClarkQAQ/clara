@@ -26,7 +26,11 @@ var (
 )
 
 type Purchase struct{ TierID, OfferID, TopupID, Amount, Code string }
-type Allocation struct{ PaymentID, Amount, State string }
+type Allocation struct {
+	PaymentID, Amount, State      string
+	OriginalAmount, BalanceAmount string
+	AttemptedAt                   int64
+}
 
 type quoteMode int
 
@@ -37,6 +41,11 @@ const (
 )
 
 type Order struct {
+	ApplicationID, ApplicationName, Transaction        string
+	PaidAt, LastRefundAt                               int64
+	Sandbox, CancelRequested                           bool
+	RedirectURL                                        string          `json:"-"`
+	Methods                                            []PaymentMethod `json:"-"`
 	Number, AccountID, Kind, State, Currency, Provider string
 	Purchase                                           Purchase
 	Tier                                               Tier
@@ -62,7 +71,11 @@ func readOrder(row *ent.BillingOrder) (Order, error) {
 	return o, nil
 }
 
-func (o Order) token() string {
+func (o Order) token(app *ent.PaymentApplication) string {
+	// A sandbox preview must never silently become a production charge.
+	if app != nil {
+		o.ApplicationID = app.ID
+	}
 	// The payment revision covers the tier's terms independently of its presentation.
 	o.Tier = Tier{ID: o.Tier.ID}
 	data, _ := json.Marshal(o)
@@ -73,6 +86,7 @@ func (o Order) token() string {
 
 func (s Service) Preview(ctx context.Context, account string, p Purchase) (Order, string, error) {
 	var quote Order
+	var app *ent.PaymentApplication
 	err := s.DB.Read(ctx, func(tx *ent.Tx) error {
 		settings, err := loadCatalog(ctx, tx)
 		if err != nil {
@@ -80,12 +94,16 @@ func (s Service) Preview(ctx context.Context, account string, p Purchase) (Order
 		}
 		at := s.timeNow()
 		quote, err = s.quote(ctx, tx, settings, account, p, at, at, previewQuote)
+		if err != nil {
+			return err
+		}
+		app, err = s.paymentMethods(ctx, tx, &quote, at)
 		return err
 	})
 	if err != nil {
 		return Order{}, "", err
 	}
-	return quote, quote.token(), nil
+	return quote, quote.token(app), nil
 }
 
 func saleOffer(t Tier, id string) (Offer, bool) {

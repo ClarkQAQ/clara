@@ -26,6 +26,8 @@ const (
 	FieldState = "state"
 	// FieldRefundState holds the string denoting the refund_state field in the database.
 	FieldRefundState = "refund_state"
+	// FieldPaymentOpen holds the string denoting the payment_open field in the database.
+	FieldPaymentOpen = "payment_open"
 	// FieldSubscriptionID holds the string denoting the subscription_id field in the database.
 	FieldSubscriptionID = "subscription_id"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
@@ -57,6 +59,7 @@ var Columns = []string{
 	FieldCode,
 	FieldState,
 	FieldRefundState,
+	FieldPaymentOpen,
 	FieldSubscriptionID,
 	FieldCreatedAt,
 	FieldExpiresAt,
@@ -78,6 +81,8 @@ var (
 	DefaultCode string
 	// DefaultRefundState holds the default value on creation for the "refund_state" field.
 	DefaultRefundState string
+	// DefaultPaymentOpen holds the default value on creation for the "payment_open" field.
+	DefaultPaymentOpen bool
 	// DefaultSubscriptionID holds the default value on creation for the "subscription_id" field.
 	DefaultSubscriptionID int64
 )
@@ -123,6 +128,11 @@ func ByState(opts ...sql.OrderTermOption) OrderOption {
 // ByRefundState orders the results by the refund_state field.
 func ByRefundState(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldRefundState, opts...).ToFunc()
+}
+
+// ByPaymentOpen orders the results by the payment_open field.
+func ByPaymentOpen(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPaymentOpen, opts...).ToFunc()
 }
 
 // BySubscriptionID orders the results by the subscription_id field.

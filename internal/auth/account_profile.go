@@ -51,10 +51,11 @@ func (s Service) UpdateAccountName(ctx context.Context, authorization, displayNa
 }
 
 func (s Service) DeleteOwnAccount(ctx context.Context, authorization string) error {
-	if _, _, err := s.securitySession(ctx, nil, authorization, true); err != nil {
+	account, _, err := s.securitySession(ctx, nil, authorization, true)
+	if err != nil {
 		return err
 	}
-	return s.write(ctx, func(tx *ent.Tx) error {
+	return s.deleteWhenSettled(ctx, account.ID, func(tx *ent.Tx) error {
 		owner, _, err := s.securitySession(ctx, tx, authorization, true)
 		if err != nil {
 			return err

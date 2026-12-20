@@ -1,4 +1,4 @@
-.checkout-column > button.primary, .debug-actions .primary {
+.checkout-column > button, .payment-actions .primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -62,7 +62,7 @@
   padding:8px;
   gap:4px;
 }
-.topup-options button, .debug-method {
+.topup-options button, .payment-method {
   display:flex;
   align-items:center;
   gap:12px;
@@ -72,22 +72,26 @@
   border-radius:12px;
   padding:10px 12px;
 }
-.topup-options button:hover {background:var(--hover);}
-.topup-options button[aria-pressed=true], .debug-method {
+.payment-method:enabled:hover, .topup-options button:hover {background:var(--hover);}
+.topup-options button[aria-pressed=true], .payment-method[aria-pressed=true] {
   border-color:var(--accent);
   background:color-mix(in srgb,var(--accent) 8%,transparent);
 }
+.payment-method span {display:grid;gap:4px;}
+.payment-method small {color:var(--text-secondary);}
+.payment-method:disabled {opacity:1;color:var(--text-secondary);}
+.payment-method svg {flex:none;}
 .topup-options button span {color:var(--text-secondary);}
 .topup-options button {flex-wrap:wrap;gap:6px 10px;}
 .topup-options button small {padding:3px 7px;border-radius:6px;background:color-mix(in srgb,var(--accent) 20%,transparent);}
-.topup-options button svg, .debug-method svg:last-child {margin-left:auto;color:var(--accent);}
+.topup-options button svg, .payment-method svg:last-child {margin-left:auto;color:var(--accent);}
 .topup-options input:not([type=checkbox]) {width:100%;box-sizing:border-box;padding:12px;border-radius:12px;background:transparent;}
 .checkout-summary {display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px 0; margin:0; color:var(--text-secondary);}
 .checkout-summary dd {text-align:right; margin:0; padding-inline-start:16px;}
 .checkout-total {border-block-start:1px solid var(--line);padding-top:16px;font-weight:600;font-size:1.12rem;color:var(--foreground);}
-.redeem-form, .debug-actions {display:flex; gap:8px; flex-wrap:wrap;}
+.redeem-form, .payment-actions {display:flex; gap:8px; flex-wrap:wrap;}
 .redeem-form input {flex:1 1 120px;min-height:44px;}
-.debug-actions > .chip {flex:1;min-height:40px;}
+.payment-actions > .chip {flex:1;min-height:40px;}
 @media(max-width: 760px) {
   .checkout-screen .dialog-content {padding-inline:16px;}
   .checkout-column {margin-block:16px;gap:24px;}

@@ -569,14 +569,20 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 		}
 		if !rewriting && !stopping && !pendingEdit && (mode == "steer" || (turn == "" && pendingPlan == nil)) && (!c.QueuePaused || approval) && !c.Paused {
 			next := result.MessageID
+			var planID string
 			if mode == "queue" {
 				nextSubmission, err := nextQueuedSubmission(ctx, tx, conversation)
 				if err != nil {
 					return err
 				}
 				next = nextSubmission
+			} else if turn == "" && source == nil && answerTx == nil {
+				planID, err = planForDirectMessage(ctx, tx, c)
+				if err != nil {
+					return err
+				}
 			}
-			if err := s.attachSubmission(ctx, tx, c, next, turn); err != nil && !(source != nil && !approval && errors.Is(err, ErrBusy)) {
+			if err := s.attachSubmission(ctx, tx, c, next, turn, planID); err != nil && !(source != nil && !approval && errors.Is(err, ErrBusy)) {
 				return err
 			}
 		}
@@ -658,7 +664,7 @@ func steeringMessageKey(chat *ent.Conversation, activeTurn, key string) string {
 	return ""
 }
 
-func (s *Service) attachSubmission(ctx context.Context, tx *ent.Tx, chat *ent.Conversation, message, turn string) error {
+func (s *Service) attachSubmission(ctx context.Context, tx *ent.Tx, chat *ent.Conversation, message, turn, planID string) error {
 	if turn != "" && chat.Kind == conv.KindClara {
 		tick, err := isBackgroundTickRun(ctx, tx.Client(), turn)
 		if err != nil || tick {
@@ -681,7 +687,6 @@ func (s *Service) attachSubmission(ctx context.Context, tx *ent.Tx, chat *ent.Co
 			}
 		}
 		turn = id.New("turn")
-		var planID string
 		if isApprovalMessage(chat.ID, item.Key, item.ReplyTo) {
 			planID = item.ReplyTo
 		}
@@ -846,7 +851,7 @@ func (s *Service) promoteQueues(ctx context.Context, filter ...predicate.Convers
 			if err := s.canSubmit(ctx, tx, chat); err != nil {
 				return err
 			}
-			if err := s.attachSubmission(ctx, tx, chat, next, ""); err != nil {
+			if err := s.attachSubmission(ctx, tx, chat, next, "", ""); err != nil {
 				return err
 			}
 			return queueChanged(ctx, s.DB, tx, chat.ID)
@@ -986,7 +991,7 @@ func (s *Service) ChangeQueue(ctx context.Context, account, conversation, messag
 					return err
 				}
 				changed = updated > 0 || c.QueuePaused
-				if err := s.attachSubmission(ctx, tx, c, message, turn); err != nil {
+				if err := s.attachSubmission(ctx, tx, c, message, turn, ""); err != nil {
 					return err
 				}
 			} else {

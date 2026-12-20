@@ -100,7 +100,11 @@ During planning, the Agent can inspect files, run local go-bash or commands on S
 
 If the latest Plan mode reply contains a plan in plain text, open its **More** menu and choose **Convert to plan**. The full reply becomes a proposal for review. This keeps the original message and requires no additional model call.
 
-Approve a proposal to let the Agent carry it through execution and verification. The Agent executes the approved plan even if you keep Plan mode on for follow-ups. Stopping a run or manually turning off Plan mode pauses the approved plan. Use **Continue plan** to resume in either mode. Starting another planning round pauses the current plan. Approving the new proposal replaces it. Discarding the proposal lets you continue the previous plan.
+Approve a proposal to let the Agent carry it through execution and verification. The Agent executes the approved plan even if you keep Plan mode on for follow-ups. Stopping a run or manually turning off Plan mode pauses the approved plan.
+
+When a plan is paused or blocked and no new proposal awaits approval, sending any message directly with Plan mode off resumes the same plan with its existing checklist. This includes questions and messages with only attachments. To start a separate task, discard the plan first. You can also select **Continue plan** in either mode.
+
+With Plan mode on, sending a message starts another planning round. Approving the new proposal replaces the previous plan. Discarding the proposal lets you continue the previous plan.
 
 ## Files, memory, and connected devices
 

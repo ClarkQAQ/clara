@@ -439,8 +439,12 @@ func init() {
 	billingorderDescRefundState := billingorderFields[7].Descriptor()
 	// billingorder.DefaultRefundState holds the default value on creation for the refund_state field.
 	billingorder.DefaultRefundState = billingorderDescRefundState.Default.(string)
+	// billingorderDescPaymentOpen is the schema descriptor for payment_open field.
+	billingorderDescPaymentOpen := billingorderFields[8].Descriptor()
+	// billingorder.DefaultPaymentOpen holds the default value on creation for the payment_open field.
+	billingorder.DefaultPaymentOpen = billingorderDescPaymentOpen.Default.(bool)
 	// billingorderDescSubscriptionID is the schema descriptor for subscription_id field.
-	billingorderDescSubscriptionID := billingorderFields[8].Descriptor()
+	billingorderDescSubscriptionID := billingorderFields[9].Descriptor()
 	// billingorder.DefaultSubscriptionID holds the default value on creation for the subscription_id field.
 	billingorder.DefaultSubscriptionID = billingorderDescSubscriptionID.Default.(int64)
 	billingpreferenceFields := schema.BillingPreference{}.Fields()

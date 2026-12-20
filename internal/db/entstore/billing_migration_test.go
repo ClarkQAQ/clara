@@ -26,6 +26,14 @@ func checkBillingMigration(t *testing.T, dsn string) {
 		SetSpeechRequestTimeoutNs(123456789).SetSpeechMaxAudioBytes(100).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
+	if err := store.Account.Create().SetID("payer").SetEmail("payer@example.test").SetPasswordHash("").SetCreatedAt(1).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.BillingOrder.Create().SetNumber("legacy").SetAccountID("payer").SetIdempotencyKey("original").
+		SetKind("recharge").SetState("succeeded").SetCreatedAt(1).SetExpiresAt(2).
+		SetSnapshot(json.RawMessage(`{"Number":"legacy","Provider":"debug"}`)).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -35,6 +43,9 @@ func checkBillingMigration(t *testing.T, dsn string) {
 	}
 	defer legacy.Close()
 	for _, query := range []string{
+		"DROP TABLE payment_applications",
+		"DROP INDEX billingorder_payment_open_id",
+		"ALTER TABLE billing_orders DROP COLUMN payment_open",
 		"DROP TABLE billing_catalog",
 		"ALTER TABLE runtime_settings ADD COLUMN billing JSON",
 		"ALTER TABLE runtime_settings ADD COLUMN quota_tokens_per_month BIGINT NOT NULL DEFAULT 987",
@@ -52,6 +63,13 @@ func checkBillingMigration(t *testing.T, dsn string) {
 		upgraded, err := Initialize(ctx, cfg)
 		if err != nil {
 			t.Fatal(err)
+		}
+		order, err := upgraded.BillingOrder.Query().Only(ctx)
+		if err != nil || order.PaymentOpen || order.Number != "legacy" || order.State != "succeeded" {
+			t.Fatalf("legacy order %v %v", order, err)
+		}
+		if count, err := upgraded.PaymentApplication.Query().Count(ctx); err != nil || count != 0 {
+			t.Fatalf("payment applications %d %v", count, err)
 		}
 		row, err := upgraded.BillingCatalog.Get(ctx, 1)
 		if err != nil {

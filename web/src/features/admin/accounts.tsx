@@ -145,7 +145,7 @@ export function Accounts({currentAccount,onAccount,heading}: {currentAccount:str
     </EditDialog>}
     {remove && <ConfirmAction close={() => setRemove(undefined)} action={{
       title: '删除账号', label: '删除账号', danger: true,
-      description: <p>永久删除 {accountName(remove)} 及其会话、文件索引和设备配置？</p>,
+      description: <p>关闭待付订单，结清交易后永久删除 {accountName(remove)} 及其会话、文件索引和设备配置？</p>,
       run: async () => {
         await api.deleteAccount({id: remove.id})
         await panel.refresh()

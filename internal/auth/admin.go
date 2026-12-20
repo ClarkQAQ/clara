@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -9,6 +10,7 @@ import (
 	"clara/internal/audit"
 	"clara/internal/db/ent"
 	entaccount "clara/internal/db/ent/account"
+	bo "clara/internal/db/ent/billingorder"
 	"clara/internal/db/ent/billingreservation"
 	"clara/internal/db/ent/conversation"
 	"clara/internal/db/ent/logingrant"
@@ -112,8 +114,22 @@ func protectLastAdministrator(ctx context.Context, tx *ent.Tx, value *ent.Accoun
 	return nil
 }
 
+var ErrUnsettledPayments = apperror.New("billing_payments_pending", "Payments or refunds are still pending. Try again once they have settled.")
+
+func (s Service) deleteWhenSettled(ctx context.Context, id string, remove func(*ent.Tx) error) error {
+	err := s.write(ctx, remove)
+	if !errors.Is(err, ErrUnsettledPayments) || s.SettlePayments == nil {
+		return err
+	}
+	// Never wait on a payment network while holding account or installation locks.
+	if err := s.SettlePayments(ctx, id); err != nil {
+		return ErrUnsettledPayments
+	}
+	return s.write(ctx, remove)
+}
+
 func (s Service) Delete(ctx context.Context, actor audit.Actor, accountID string) error {
-	return s.write(ctx, func(tx *ent.Tx) error {
+	return s.deleteWhenSettled(ctx, accountID, func(tx *ent.Tx) error {
 		value, err := s.DB.LockAccount(ctx, tx, accountID)
 		if err != nil {
 			return err
@@ -148,6 +164,13 @@ func (s Service) deleteAccount(ctx context.Context, tx *ent.Tx, actor audit.Acto
 	}
 	if hasSpaces {
 		return ErrOwnsKnowledgeSpace
+	}
+	pending, err := tx.BillingOrder.Query().Where(bo.AccountIDEQ(accountID), bo.Or(bo.PaymentOpenEQ(true), bo.StateIn("pending", "processing", "scheduled"), bo.RefundStateEQ("pending"))).Exist(ctx)
+	if err != nil {
+		return err
+	}
+	if pending {
+		return ErrUnsettledPayments
 	}
 	if err := audit.Record(ctx, tx, actor, "account.delete", accountID, entSnapshot(value), nil, nil); err != nil {
 		return err

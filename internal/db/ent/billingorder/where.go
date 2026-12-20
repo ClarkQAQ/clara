@@ -89,6 +89,11 @@ func RefundState(v string) predicate.BillingOrder {
 	return predicate.BillingOrder(sql.FieldEQ(FieldRefundState, v))
 }
 
+// PaymentOpen applies equality check predicate on the "payment_open" field. It's identical to PaymentOpenEQ.
+func PaymentOpen(v bool) predicate.BillingOrder {
+	return predicate.BillingOrder(sql.FieldEQ(FieldPaymentOpen, v))
+}
+
 // SubscriptionID applies equality check predicate on the "subscription_id" field. It's identical to SubscriptionIDEQ.
 func SubscriptionID(v int64) predicate.BillingOrder {
 	return predicate.BillingOrder(sql.FieldEQ(FieldSubscriptionID, v))
@@ -557,6 +562,16 @@ func RefundStateEqualFold(v string) predicate.BillingOrder {
 // RefundStateContainsFold applies the ContainsFold predicate on the "refund_state" field.
 func RefundStateContainsFold(v string) predicate.BillingOrder {
 	return predicate.BillingOrder(sql.FieldContainsFold(FieldRefundState, v))
+}
+
+// PaymentOpenEQ applies the EQ predicate on the "payment_open" field.
+func PaymentOpenEQ(v bool) predicate.BillingOrder {
+	return predicate.BillingOrder(sql.FieldEQ(FieldPaymentOpen, v))
+}
+
+// PaymentOpenNEQ applies the NEQ predicate on the "payment_open" field.
+func PaymentOpenNEQ(v bool) predicate.BillingOrder {
+	return predicate.BillingOrder(sql.FieldNEQ(FieldPaymentOpen, v))
 }
 
 // SubscriptionIDEQ applies the EQ predicate on the "subscription_id" field.

@@ -70,6 +70,7 @@ import (
 	"clara/internal/db/ent/nostrchallenge"
 	"clara/internal/db/ent/oidcidentity"
 	"clara/internal/db/ent/passkey"
+	"clara/internal/db/ent/paymentapplication"
 	"clara/internal/db/ent/predicate"
 	"clara/internal/db/ent/questionwait"
 	"clara/internal/db/ent/queueoperation"
@@ -195,6 +196,7 @@ const (
 	TypeNostrChallenge              = "NostrChallenge"
 	TypeOIDCIdentity                = "OIDCIdentity"
 	TypePasskey                     = "Passkey"
+	TypePaymentApplication          = "PaymentApplication"
 	TypeQuestionWait                = "QuestionWait"
 	TypeQueueOperation              = "QueueOperation"
 	TypeRedemptionCode              = "RedemptionCode"
@@ -19717,6 +19719,7 @@ type BillingOrderMutation struct {
 	code               *string
 	state              *string
 	refund_state       *string
+	payment_open       *bool
 	subscription_id    *int64
 	addsubscription_id *int64
 	created_at         *int64
@@ -20089,6 +20092,42 @@ func (m *BillingOrderMutation) ResetRefundState() {
 	m.refund_state = nil
 }
 
+// SetPaymentOpen sets the "payment_open" field.
+func (m *BillingOrderMutation) SetPaymentOpen(b bool) {
+	m.payment_open = &b
+}
+
+// PaymentOpen returns the value of the "payment_open" field in the mutation.
+func (m *BillingOrderMutation) PaymentOpen() (r bool, exists bool) {
+	v := m.payment_open
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPaymentOpen returns the old "payment_open" field's value of the BillingOrder entity.
+// If the BillingOrder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingOrderMutation) OldPaymentOpen(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPaymentOpen is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPaymentOpen requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPaymentOpen: %w", err)
+	}
+	return oldValue.PaymentOpen, nil
+}
+
+// ResetPaymentOpen resets all changes to the "payment_open" field.
+func (m *BillingOrderMutation) ResetPaymentOpen() {
+	m.payment_open = nil
+}
+
 // SetSubscriptionID sets the "subscription_id" field.
 func (m *BillingOrderMutation) SetSubscriptionID(i int64) {
 	m.subscription_id = &i
@@ -20369,7 +20408,7 @@ func (m *BillingOrderMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *BillingOrderMutation) Fields() []string {
-	fields := make([]string, 0, 11)
+	fields := make([]string, 0, 12)
 	if m.number != nil {
 		fields = append(fields, billingorder.FieldNumber)
 	}
@@ -20390,6 +20429,9 @@ func (m *BillingOrderMutation) Fields() []string {
 	}
 	if m.refund_state != nil {
 		fields = append(fields, billingorder.FieldRefundState)
+	}
+	if m.payment_open != nil {
+		fields = append(fields, billingorder.FieldPaymentOpen)
 	}
 	if m.subscription_id != nil {
 		fields = append(fields, billingorder.FieldSubscriptionID)
@@ -20425,6 +20467,8 @@ func (m *BillingOrderMutation) Field(name string) (ent.Value, bool) {
 		return m.State()
 	case billingorder.FieldRefundState:
 		return m.RefundState()
+	case billingorder.FieldPaymentOpen:
+		return m.PaymentOpen()
 	case billingorder.FieldSubscriptionID:
 		return m.SubscriptionID()
 	case billingorder.FieldCreatedAt:
@@ -20456,6 +20500,8 @@ func (m *BillingOrderMutation) OldField(ctx context.Context, name string) (ent.V
 		return m.OldState(ctx)
 	case billingorder.FieldRefundState:
 		return m.OldRefundState(ctx)
+	case billingorder.FieldPaymentOpen:
+		return m.OldPaymentOpen(ctx)
 	case billingorder.FieldSubscriptionID:
 		return m.OldSubscriptionID(ctx)
 	case billingorder.FieldCreatedAt:
@@ -20521,6 +20567,13 @@ func (m *BillingOrderMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetRefundState(v)
+		return nil
+	case billingorder.FieldPaymentOpen:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPaymentOpen(v)
 		return nil
 	case billingorder.FieldSubscriptionID:
 		v, ok := value.(int64)
@@ -20658,6 +20711,9 @@ func (m *BillingOrderMutation) ResetField(name string) error {
 		return nil
 	case billingorder.FieldRefundState:
 		m.ResetRefundState()
+		return nil
+	case billingorder.FieldPaymentOpen:
+		m.ResetPaymentOpen()
 		return nil
 	case billingorder.FieldSubscriptionID:
 		m.ResetSubscriptionID()
@@ -60198,6 +60254,860 @@ func (m *PasskeyMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown Passkey edge %s", name)
+}
+
+// PaymentApplicationMutation represents an operation that mutates the PaymentApplication nodes in the graph.
+type PaymentApplicationMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *string
+	provider      *string
+	name          *string
+	app_id        *string
+	seller_id     *string
+	sandbox       *bool
+	enabled       *bool
+	current       *bool
+	revision      *int64
+	addrevision   *int64
+	private_key   *[]byte
+	public_key    *[]byte
+	clearedFields map[string]struct{}
+	done          bool
+	oldValue      func(context.Context) (*PaymentApplication, error)
+	predicates    []predicate.PaymentApplication
+}
+
+var _ ent.Mutation = (*PaymentApplicationMutation)(nil)
+
+// paymentapplicationOption allows management of the mutation configuration using functional options.
+type paymentapplicationOption func(*PaymentApplicationMutation)
+
+// newPaymentApplicationMutation creates new mutation for the PaymentApplication entity.
+func newPaymentApplicationMutation(c config, op Op, opts ...paymentapplicationOption) *PaymentApplicationMutation {
+	m := &PaymentApplicationMutation{
+		config:        c,
+		op:            op,
+		typ:           TypePaymentApplication,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withPaymentApplicationID sets the ID field of the mutation.
+func withPaymentApplicationID(id string) paymentapplicationOption {
+	return func(m *PaymentApplicationMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *PaymentApplication
+		)
+		m.oldValue = func(ctx context.Context) (*PaymentApplication, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().PaymentApplication.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withPaymentApplication sets the old PaymentApplication of the mutation.
+func withPaymentApplication(node *PaymentApplication) paymentapplicationOption {
+	return func(m *PaymentApplicationMutation) {
+		m.oldValue = func(context.Context) (*PaymentApplication, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m PaymentApplicationMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m PaymentApplicationMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of PaymentApplication entities.
+func (m *PaymentApplicationMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *PaymentApplicationMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *PaymentApplicationMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().PaymentApplication.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetProvider sets the "provider" field.
+func (m *PaymentApplicationMutation) SetProvider(s string) {
+	m.provider = &s
+}
+
+// Provider returns the value of the "provider" field in the mutation.
+func (m *PaymentApplicationMutation) Provider() (r string, exists bool) {
+	v := m.provider
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProvider returns the old "provider" field's value of the PaymentApplication entity.
+// If the PaymentApplication object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PaymentApplicationMutation) OldProvider(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProvider is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProvider requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProvider: %w", err)
+	}
+	return oldValue.Provider, nil
+}
+
+// ResetProvider resets all changes to the "provider" field.
+func (m *PaymentApplicationMutation) ResetProvider() {
+	m.provider = nil
+}
+
+// SetName sets the "name" field.
+func (m *PaymentApplicationMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *PaymentApplicationMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the PaymentApplication entity.
+// If the PaymentApplication object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PaymentApplicationMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *PaymentApplicationMutation) ResetName() {
+	m.name = nil
+}
+
+// SetAppID sets the "app_id" field.
+func (m *PaymentApplicationMutation) SetAppID(s string) {
+	m.app_id = &s
+}
+
+// AppID returns the value of the "app_id" field in the mutation.
+func (m *PaymentApplicationMutation) AppID() (r string, exists bool) {
+	v := m.app_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAppID returns the old "app_id" field's value of the PaymentApplication entity.
+// If the PaymentApplication object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PaymentApplicationMutation) OldAppID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAppID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAppID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAppID: %w", err)
+	}
+	return oldValue.AppID, nil
+}
+
+// ResetAppID resets all changes to the "app_id" field.
+func (m *PaymentApplicationMutation) ResetAppID() {
+	m.app_id = nil
+}
+
+// SetSellerID sets the "seller_id" field.
+func (m *PaymentApplicationMutation) SetSellerID(s string) {
+	m.seller_id = &s
+}
+
+// SellerID returns the value of the "seller_id" field in the mutation.
+func (m *PaymentApplicationMutation) SellerID() (r string, exists bool) {
+	v := m.seller_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSellerID returns the old "seller_id" field's value of the PaymentApplication entity.
+// If the PaymentApplication object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PaymentApplicationMutation) OldSellerID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSellerID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSellerID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSellerID: %w", err)
+	}
+	return oldValue.SellerID, nil
+}
+
+// ResetSellerID resets all changes to the "seller_id" field.
+func (m *PaymentApplicationMutation) ResetSellerID() {
+	m.seller_id = nil
+}
+
+// SetSandbox sets the "sandbox" field.
+func (m *PaymentApplicationMutation) SetSandbox(b bool) {
+	m.sandbox = &b
+}
+
+// Sandbox returns the value of the "sandbox" field in the mutation.
+func (m *PaymentApplicationMutation) Sandbox() (r bool, exists bool) {
+	v := m.sandbox
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSandbox returns the old "sandbox" field's value of the PaymentApplication entity.
+// If the PaymentApplication object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PaymentApplicationMutation) OldSandbox(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSandbox is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSandbox requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSandbox: %w", err)
+	}
+	return oldValue.Sandbox, nil
+}
+
+// ResetSandbox resets all changes to the "sandbox" field.
+func (m *PaymentApplicationMutation) ResetSandbox() {
+	m.sandbox = nil
+}
+
+// SetEnabled sets the "enabled" field.
+func (m *PaymentApplicationMutation) SetEnabled(b bool) {
+	m.enabled = &b
+}
+
+// Enabled returns the value of the "enabled" field in the mutation.
+func (m *PaymentApplicationMutation) Enabled() (r bool, exists bool) {
+	v := m.enabled
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEnabled returns the old "enabled" field's value of the PaymentApplication entity.
+// If the PaymentApplication object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PaymentApplicationMutation) OldEnabled(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEnabled is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEnabled requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEnabled: %w", err)
+	}
+	return oldValue.Enabled, nil
+}
+
+// ResetEnabled resets all changes to the "enabled" field.
+func (m *PaymentApplicationMutation) ResetEnabled() {
+	m.enabled = nil
+}
+
+// SetCurrent sets the "current" field.
+func (m *PaymentApplicationMutation) SetCurrent(b bool) {
+	m.current = &b
+}
+
+// Current returns the value of the "current" field in the mutation.
+func (m *PaymentApplicationMutation) Current() (r bool, exists bool) {
+	v := m.current
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCurrent returns the old "current" field's value of the PaymentApplication entity.
+// If the PaymentApplication object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PaymentApplicationMutation) OldCurrent(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCurrent is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCurrent requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCurrent: %w", err)
+	}
+	return oldValue.Current, nil
+}
+
+// ResetCurrent resets all changes to the "current" field.
+func (m *PaymentApplicationMutation) ResetCurrent() {
+	m.current = nil
+}
+
+// SetRevision sets the "revision" field.
+func (m *PaymentApplicationMutation) SetRevision(i int64) {
+	m.revision = &i
+	m.addrevision = nil
+}
+
+// Revision returns the value of the "revision" field in the mutation.
+func (m *PaymentApplicationMutation) Revision() (r int64, exists bool) {
+	v := m.revision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRevision returns the old "revision" field's value of the PaymentApplication entity.
+// If the PaymentApplication object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PaymentApplicationMutation) OldRevision(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRevision is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRevision requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRevision: %w", err)
+	}
+	return oldValue.Revision, nil
+}
+
+// AddRevision adds i to the "revision" field.
+func (m *PaymentApplicationMutation) AddRevision(i int64) {
+	if m.addrevision != nil {
+		*m.addrevision += i
+	} else {
+		m.addrevision = &i
+	}
+}
+
+// AddedRevision returns the value that was added to the "revision" field in this mutation.
+func (m *PaymentApplicationMutation) AddedRevision() (r int64, exists bool) {
+	v := m.addrevision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRevision resets all changes to the "revision" field.
+func (m *PaymentApplicationMutation) ResetRevision() {
+	m.revision = nil
+	m.addrevision = nil
+}
+
+// SetPrivateKey sets the "private_key" field.
+func (m *PaymentApplicationMutation) SetPrivateKey(b []byte) {
+	m.private_key = &b
+}
+
+// PrivateKey returns the value of the "private_key" field in the mutation.
+func (m *PaymentApplicationMutation) PrivateKey() (r []byte, exists bool) {
+	v := m.private_key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPrivateKey returns the old "private_key" field's value of the PaymentApplication entity.
+// If the PaymentApplication object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PaymentApplicationMutation) OldPrivateKey(ctx context.Context) (v []byte, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPrivateKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPrivateKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPrivateKey: %w", err)
+	}
+	return oldValue.PrivateKey, nil
+}
+
+// ResetPrivateKey resets all changes to the "private_key" field.
+func (m *PaymentApplicationMutation) ResetPrivateKey() {
+	m.private_key = nil
+}
+
+// SetPublicKey sets the "public_key" field.
+func (m *PaymentApplicationMutation) SetPublicKey(b []byte) {
+	m.public_key = &b
+}
+
+// PublicKey returns the value of the "public_key" field in the mutation.
+func (m *PaymentApplicationMutation) PublicKey() (r []byte, exists bool) {
+	v := m.public_key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPublicKey returns the old "public_key" field's value of the PaymentApplication entity.
+// If the PaymentApplication object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PaymentApplicationMutation) OldPublicKey(ctx context.Context) (v []byte, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPublicKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPublicKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPublicKey: %w", err)
+	}
+	return oldValue.PublicKey, nil
+}
+
+// ResetPublicKey resets all changes to the "public_key" field.
+func (m *PaymentApplicationMutation) ResetPublicKey() {
+	m.public_key = nil
+}
+
+// Where appends a list predicates to the PaymentApplicationMutation builder.
+func (m *PaymentApplicationMutation) Where(ps ...predicate.PaymentApplication) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the PaymentApplicationMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *PaymentApplicationMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.PaymentApplication, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *PaymentApplicationMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *PaymentApplicationMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (PaymentApplication).
+func (m *PaymentApplicationMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *PaymentApplicationMutation) Fields() []string {
+	fields := make([]string, 0, 10)
+	if m.provider != nil {
+		fields = append(fields, paymentapplication.FieldProvider)
+	}
+	if m.name != nil {
+		fields = append(fields, paymentapplication.FieldName)
+	}
+	if m.app_id != nil {
+		fields = append(fields, paymentapplication.FieldAppID)
+	}
+	if m.seller_id != nil {
+		fields = append(fields, paymentapplication.FieldSellerID)
+	}
+	if m.sandbox != nil {
+		fields = append(fields, paymentapplication.FieldSandbox)
+	}
+	if m.enabled != nil {
+		fields = append(fields, paymentapplication.FieldEnabled)
+	}
+	if m.current != nil {
+		fields = append(fields, paymentapplication.FieldCurrent)
+	}
+	if m.revision != nil {
+		fields = append(fields, paymentapplication.FieldRevision)
+	}
+	if m.private_key != nil {
+		fields = append(fields, paymentapplication.FieldPrivateKey)
+	}
+	if m.public_key != nil {
+		fields = append(fields, paymentapplication.FieldPublicKey)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *PaymentApplicationMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case paymentapplication.FieldProvider:
+		return m.Provider()
+	case paymentapplication.FieldName:
+		return m.Name()
+	case paymentapplication.FieldAppID:
+		return m.AppID()
+	case paymentapplication.FieldSellerID:
+		return m.SellerID()
+	case paymentapplication.FieldSandbox:
+		return m.Sandbox()
+	case paymentapplication.FieldEnabled:
+		return m.Enabled()
+	case paymentapplication.FieldCurrent:
+		return m.Current()
+	case paymentapplication.FieldRevision:
+		return m.Revision()
+	case paymentapplication.FieldPrivateKey:
+		return m.PrivateKey()
+	case paymentapplication.FieldPublicKey:
+		return m.PublicKey()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *PaymentApplicationMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case paymentapplication.FieldProvider:
+		return m.OldProvider(ctx)
+	case paymentapplication.FieldName:
+		return m.OldName(ctx)
+	case paymentapplication.FieldAppID:
+		return m.OldAppID(ctx)
+	case paymentapplication.FieldSellerID:
+		return m.OldSellerID(ctx)
+	case paymentapplication.FieldSandbox:
+		return m.OldSandbox(ctx)
+	case paymentapplication.FieldEnabled:
+		return m.OldEnabled(ctx)
+	case paymentapplication.FieldCurrent:
+		return m.OldCurrent(ctx)
+	case paymentapplication.FieldRevision:
+		return m.OldRevision(ctx)
+	case paymentapplication.FieldPrivateKey:
+		return m.OldPrivateKey(ctx)
+	case paymentapplication.FieldPublicKey:
+		return m.OldPublicKey(ctx)
+	}
+	return nil, fmt.Errorf("unknown PaymentApplication field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *PaymentApplicationMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case paymentapplication.FieldProvider:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProvider(v)
+		return nil
+	case paymentapplication.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case paymentapplication.FieldAppID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAppID(v)
+		return nil
+	case paymentapplication.FieldSellerID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSellerID(v)
+		return nil
+	case paymentapplication.FieldSandbox:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSandbox(v)
+		return nil
+	case paymentapplication.FieldEnabled:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEnabled(v)
+		return nil
+	case paymentapplication.FieldCurrent:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCurrent(v)
+		return nil
+	case paymentapplication.FieldRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRevision(v)
+		return nil
+	case paymentapplication.FieldPrivateKey:
+		v, ok := value.([]byte)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPrivateKey(v)
+		return nil
+	case paymentapplication.FieldPublicKey:
+		v, ok := value.([]byte)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPublicKey(v)
+		return nil
+	}
+	return fmt.Errorf("unknown PaymentApplication field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *PaymentApplicationMutation) AddedFields() []string {
+	var fields []string
+	if m.addrevision != nil {
+		fields = append(fields, paymentapplication.FieldRevision)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *PaymentApplicationMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case paymentapplication.FieldRevision:
+		return m.AddedRevision()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *PaymentApplicationMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case paymentapplication.FieldRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRevision(v)
+		return nil
+	}
+	return fmt.Errorf("unknown PaymentApplication numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *PaymentApplicationMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *PaymentApplicationMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *PaymentApplicationMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown PaymentApplication nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *PaymentApplicationMutation) ResetField(name string) error {
+	switch name {
+	case paymentapplication.FieldProvider:
+		m.ResetProvider()
+		return nil
+	case paymentapplication.FieldName:
+		m.ResetName()
+		return nil
+	case paymentapplication.FieldAppID:
+		m.ResetAppID()
+		return nil
+	case paymentapplication.FieldSellerID:
+		m.ResetSellerID()
+		return nil
+	case paymentapplication.FieldSandbox:
+		m.ResetSandbox()
+		return nil
+	case paymentapplication.FieldEnabled:
+		m.ResetEnabled()
+		return nil
+	case paymentapplication.FieldCurrent:
+		m.ResetCurrent()
+		return nil
+	case paymentapplication.FieldRevision:
+		m.ResetRevision()
+		return nil
+	case paymentapplication.FieldPrivateKey:
+		m.ResetPrivateKey()
+		return nil
+	case paymentapplication.FieldPublicKey:
+		m.ResetPublicKey()
+		return nil
+	}
+	return fmt.Errorf("unknown PaymentApplication field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *PaymentApplicationMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *PaymentApplicationMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *PaymentApplicationMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *PaymentApplicationMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *PaymentApplicationMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *PaymentApplicationMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *PaymentApplicationMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown PaymentApplication unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *PaymentApplicationMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown PaymentApplication edge %s", name)
 }
 
 // QuestionWaitMutation represents an operation that mutates the QuestionWait nodes in the graph.

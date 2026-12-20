@@ -40,6 +40,16 @@ func ReadConversationPlans(ctx context.Context, client *ent.Client, chat *ent.Co
 	return approved, pending, err
 }
 
+func planForDirectMessage(ctx context.Context, tx *ent.Tx, chat *ent.Conversation) (string, error) {
+	if chat.Kind != conv.KindOrdinary || chat.PlanMode {
+		return "", nil
+	}
+	key, err := tx.Conversation.Query().Where(conv.IDEQ(chat.ID),
+		conv.Not(conv.HasPlansWith(conversationplan.StateEQ(planPending)))).
+		QueryPlans().Where(conversationplan.StateIn(planPaused, planBlocked)).OnlyID(ctx)
+	return key, ent.MaskNotFound(err)
+}
+
 func pendingConversationPlan(ctx context.Context, client *ent.Client, chat *ent.Conversation) (*ent.ConversationPlan, error) {
 	if chat.Kind != conv.KindOrdinary {
 		return nil, nil

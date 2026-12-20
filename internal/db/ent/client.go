@@ -76,6 +76,7 @@ import (
 	"clara/internal/db/ent/nostrchallenge"
 	"clara/internal/db/ent/oidcidentity"
 	"clara/internal/db/ent/passkey"
+	"clara/internal/db/ent/paymentapplication"
 	"clara/internal/db/ent/questionwait"
 	"clara/internal/db/ent/queueoperation"
 	"clara/internal/db/ent/redemptioncode"
@@ -258,6 +259,8 @@ type Client struct {
 	OIDCIdentity *OIDCIdentityClient
 	// Passkey is the client for interacting with the Passkey builders.
 	Passkey *PasskeyClient
+	// PaymentApplication is the client for interacting with the PaymentApplication builders.
+	PaymentApplication *PaymentApplicationClient
 	// QuestionWait is the client for interacting with the QuestionWait builders.
 	QuestionWait *QuestionWaitClient
 	// QueueOperation is the client for interacting with the QueueOperation builders.
@@ -414,6 +417,7 @@ func (c *Client) init() {
 	c.NostrChallenge = NewNostrChallengeClient(c.config)
 	c.OIDCIdentity = NewOIDCIdentityClient(c.config)
 	c.Passkey = NewPasskeyClient(c.config)
+	c.PaymentApplication = NewPaymentApplicationClient(c.config)
 	c.QuestionWait = NewQuestionWaitClient(c.config)
 	c.QueueOperation = NewQueueOperationClient(c.config)
 	c.RedemptionCode = NewRedemptionCodeClient(c.config)
@@ -611,6 +615,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		NostrChallenge:              NewNostrChallengeClient(cfg),
 		OIDCIdentity:                NewOIDCIdentityClient(cfg),
 		Passkey:                     NewPasskeyClient(cfg),
+		PaymentApplication:          NewPaymentApplicationClient(cfg),
 		QuestionWait:                NewQuestionWaitClient(cfg),
 		QueueOperation:              NewQueueOperationClient(cfg),
 		RedemptionCode:              NewRedemptionCodeClient(cfg),
@@ -735,6 +740,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		NostrChallenge:              NewNostrChallengeClient(cfg),
 		OIDCIdentity:                NewOIDCIdentityClient(cfg),
 		Passkey:                     NewPasskeyClient(cfg),
+		PaymentApplication:          NewPaymentApplicationClient(cfg),
 		QuestionWait:                NewQuestionWaitClient(cfg),
 		QueueOperation:              NewQueueOperationClient(cfg),
 		RedemptionCode:              NewRedemptionCodeClient(cfg),
@@ -819,16 +825,17 @@ func (c *Client) Use(hooks ...Hook) {
 		c.EmailChangeNotice, c.Event, c.File, c.Goal, c.IndexDocument, c.Installation,
 		c.LibraryBookmark, c.LoginGrant, c.MFAChallenge, c.ManagedModel, c.Message,
 		c.MessageFeedback, c.MessageFeedbackSnapshotItem, c.ModelChannel, c.ModelPrice,
-		c.NostrAuthEvent, c.NostrChallenge, c.OIDCIdentity, c.Passkey, c.QuestionWait,
-		c.QueueOperation, c.RedemptionCode, c.RequestBody, c.RequestChange,
-		c.RequestLog, c.RequestSetting, c.ResidentAgent, c.ResidentEvent,
-		c.ResidentRetiredRun, c.Run, c.RuntimeSetting, c.SSHKey, c.Session,
-		c.ShareLink, c.ShareLinkClaim, c.ShareLinkRemoval, c.SidebarGroup,
-		c.SidebarVersion, c.SpecialFile, c.StorageChange, c.StorageGrant,
-		c.StorageTerm, c.Submission, c.ToolChannel, c.ToolOutput, c.TrashFile,
-		c.TrashItem, c.TrustedDevice, c.TurnInput, c.UsageMonth, c.WikiAttachment,
-		c.WikiComment, c.WikiMember, c.WikiOperation, c.WikiPage, c.WikiRevision,
-		c.WikiSearchDocument, c.WikiSearchTerm, c.WikiSpace,
+		c.NostrAuthEvent, c.NostrChallenge, c.OIDCIdentity, c.Passkey,
+		c.PaymentApplication, c.QuestionWait, c.QueueOperation, c.RedemptionCode,
+		c.RequestBody, c.RequestChange, c.RequestLog, c.RequestSetting,
+		c.ResidentAgent, c.ResidentEvent, c.ResidentRetiredRun, c.Run,
+		c.RuntimeSetting, c.SSHKey, c.Session, c.ShareLink, c.ShareLinkClaim,
+		c.ShareLinkRemoval, c.SidebarGroup, c.SidebarVersion, c.SpecialFile,
+		c.StorageChange, c.StorageGrant, c.StorageTerm, c.Submission, c.ToolChannel,
+		c.ToolOutput, c.TrashFile, c.TrashItem, c.TrustedDevice, c.TurnInput,
+		c.UsageMonth, c.WikiAttachment, c.WikiComment, c.WikiMember, c.WikiOperation,
+		c.WikiPage, c.WikiRevision, c.WikiSearchDocument, c.WikiSearchTerm,
+		c.WikiSpace,
 	} {
 		n.Use(hooks...)
 	}
@@ -853,16 +860,17 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.EmailChangeNotice, c.Event, c.File, c.Goal, c.IndexDocument, c.Installation,
 		c.LibraryBookmark, c.LoginGrant, c.MFAChallenge, c.ManagedModel, c.Message,
 		c.MessageFeedback, c.MessageFeedbackSnapshotItem, c.ModelChannel, c.ModelPrice,
-		c.NostrAuthEvent, c.NostrChallenge, c.OIDCIdentity, c.Passkey, c.QuestionWait,
-		c.QueueOperation, c.RedemptionCode, c.RequestBody, c.RequestChange,
-		c.RequestLog, c.RequestSetting, c.ResidentAgent, c.ResidentEvent,
-		c.ResidentRetiredRun, c.Run, c.RuntimeSetting, c.SSHKey, c.Session,
-		c.ShareLink, c.ShareLinkClaim, c.ShareLinkRemoval, c.SidebarGroup,
-		c.SidebarVersion, c.SpecialFile, c.StorageChange, c.StorageGrant,
-		c.StorageTerm, c.Submission, c.ToolChannel, c.ToolOutput, c.TrashFile,
-		c.TrashItem, c.TrustedDevice, c.TurnInput, c.UsageMonth, c.WikiAttachment,
-		c.WikiComment, c.WikiMember, c.WikiOperation, c.WikiPage, c.WikiRevision,
-		c.WikiSearchDocument, c.WikiSearchTerm, c.WikiSpace,
+		c.NostrAuthEvent, c.NostrChallenge, c.OIDCIdentity, c.Passkey,
+		c.PaymentApplication, c.QuestionWait, c.QueueOperation, c.RedemptionCode,
+		c.RequestBody, c.RequestChange, c.RequestLog, c.RequestSetting,
+		c.ResidentAgent, c.ResidentEvent, c.ResidentRetiredRun, c.Run,
+		c.RuntimeSetting, c.SSHKey, c.Session, c.ShareLink, c.ShareLinkClaim,
+		c.ShareLinkRemoval, c.SidebarGroup, c.SidebarVersion, c.SpecialFile,
+		c.StorageChange, c.StorageGrant, c.StorageTerm, c.Submission, c.ToolChannel,
+		c.ToolOutput, c.TrashFile, c.TrashItem, c.TrustedDevice, c.TurnInput,
+		c.UsageMonth, c.WikiAttachment, c.WikiComment, c.WikiMember, c.WikiOperation,
+		c.WikiPage, c.WikiRevision, c.WikiSearchDocument, c.WikiSearchTerm,
+		c.WikiSpace,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -1001,6 +1009,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.OIDCIdentity.mutate(ctx, m)
 	case *PasskeyMutation:
 		return c.Passkey.mutate(ctx, m)
+	case *PaymentApplicationMutation:
+		return c.PaymentApplication.mutate(ctx, m)
 	case *QuestionWaitMutation:
 		return c.QuestionWait.mutate(ctx, m)
 	case *QueueOperationMutation:
@@ -11749,6 +11759,139 @@ func (c *PasskeyClient) mutate(ctx context.Context, m *PasskeyMutation) (Value, 
 	}
 }
 
+// PaymentApplicationClient is a client for the PaymentApplication schema.
+type PaymentApplicationClient struct {
+	config
+}
+
+// NewPaymentApplicationClient returns a client for the PaymentApplication from the given config.
+func NewPaymentApplicationClient(c config) *PaymentApplicationClient {
+	return &PaymentApplicationClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `paymentapplication.Hooks(f(g(h())))`.
+func (c *PaymentApplicationClient) Use(hooks ...Hook) {
+	c.hooks.PaymentApplication = append(c.hooks.PaymentApplication, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `paymentapplication.Intercept(f(g(h())))`.
+func (c *PaymentApplicationClient) Intercept(interceptors ...Interceptor) {
+	c.inters.PaymentApplication = append(c.inters.PaymentApplication, interceptors...)
+}
+
+// Create returns a builder for creating a PaymentApplication entity.
+func (c *PaymentApplicationClient) Create() *PaymentApplicationCreate {
+	mutation := newPaymentApplicationMutation(c.config, OpCreate)
+	return &PaymentApplicationCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of PaymentApplication entities.
+func (c *PaymentApplicationClient) CreateBulk(builders ...*PaymentApplicationCreate) *PaymentApplicationCreateBulk {
+	return &PaymentApplicationCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *PaymentApplicationClient) MapCreateBulk(slice any, setFunc func(*PaymentApplicationCreate, int)) *PaymentApplicationCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &PaymentApplicationCreateBulk{err: fmt.Errorf("calling to PaymentApplicationClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*PaymentApplicationCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &PaymentApplicationCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for PaymentApplication.
+func (c *PaymentApplicationClient) Update() *PaymentApplicationUpdate {
+	mutation := newPaymentApplicationMutation(c.config, OpUpdate)
+	return &PaymentApplicationUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *PaymentApplicationClient) UpdateOne(_m *PaymentApplication) *PaymentApplicationUpdateOne {
+	mutation := newPaymentApplicationMutation(c.config, OpUpdateOne, withPaymentApplication(_m))
+	return &PaymentApplicationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *PaymentApplicationClient) UpdateOneID(id string) *PaymentApplicationUpdateOne {
+	mutation := newPaymentApplicationMutation(c.config, OpUpdateOne, withPaymentApplicationID(id))
+	return &PaymentApplicationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for PaymentApplication.
+func (c *PaymentApplicationClient) Delete() *PaymentApplicationDelete {
+	mutation := newPaymentApplicationMutation(c.config, OpDelete)
+	return &PaymentApplicationDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *PaymentApplicationClient) DeleteOne(_m *PaymentApplication) *PaymentApplicationDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *PaymentApplicationClient) DeleteOneID(id string) *PaymentApplicationDeleteOne {
+	builder := c.Delete().Where(paymentapplication.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &PaymentApplicationDeleteOne{builder}
+}
+
+// Query returns a query builder for PaymentApplication.
+func (c *PaymentApplicationClient) Query() *PaymentApplicationQuery {
+	return &PaymentApplicationQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypePaymentApplication},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a PaymentApplication entity by its id.
+func (c *PaymentApplicationClient) Get(ctx context.Context, id string) (*PaymentApplication, error) {
+	return c.Query().Where(paymentapplication.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *PaymentApplicationClient) GetX(ctx context.Context, id string) *PaymentApplication {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *PaymentApplicationClient) Hooks() []Hook {
+	return c.hooks.PaymentApplication
+}
+
+// Interceptors returns the client interceptors.
+func (c *PaymentApplicationClient) Interceptors() []Interceptor {
+	return c.inters.PaymentApplication
+}
+
+func (c *PaymentApplicationClient) mutate(ctx context.Context, m *PaymentApplicationMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&PaymentApplicationCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&PaymentApplicationUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&PaymentApplicationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&PaymentApplicationDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown PaymentApplication mutation op: %q", m.Op())
+	}
+}
+
 // QuestionWaitClient is a client for the QuestionWait schema.
 type QuestionWaitClient struct {
 	config
@@ -17968,15 +18111,15 @@ type (
 		EmailChange, EmailChangeNotice, Event, File, Goal, IndexDocument, Installation,
 		LibraryBookmark, LoginGrant, MFAChallenge, ManagedModel, Message,
 		MessageFeedback, MessageFeedbackSnapshotItem, ModelChannel, ModelPrice,
-		NostrAuthEvent, NostrChallenge, OIDCIdentity, Passkey, QuestionWait,
-		QueueOperation, RedemptionCode, RequestBody, RequestChange, RequestLog,
-		RequestSetting, ResidentAgent, ResidentEvent, ResidentRetiredRun, Run,
-		RuntimeSetting, SSHKey, Session, ShareLink, ShareLinkClaim, ShareLinkRemoval,
-		SidebarGroup, SidebarVersion, SpecialFile, StorageChange, StorageGrant,
-		StorageTerm, Submission, ToolChannel, ToolOutput, TrashFile, TrashItem,
-		TrustedDevice, TurnInput, UsageMonth, WikiAttachment, WikiComment, WikiMember,
-		WikiOperation, WikiPage, WikiRevision, WikiSearchDocument, WikiSearchTerm,
-		WikiSpace []ent.Hook
+		NostrAuthEvent, NostrChallenge, OIDCIdentity, Passkey, PaymentApplication,
+		QuestionWait, QueueOperation, RedemptionCode, RequestBody, RequestChange,
+		RequestLog, RequestSetting, ResidentAgent, ResidentEvent, ResidentRetiredRun,
+		Run, RuntimeSetting, SSHKey, Session, ShareLink, ShareLinkClaim,
+		ShareLinkRemoval, SidebarGroup, SidebarVersion, SpecialFile, StorageChange,
+		StorageGrant, StorageTerm, Submission, ToolChannel, ToolOutput, TrashFile,
+		TrashItem, TrustedDevice, TurnInput, UsageMonth, WikiAttachment, WikiComment,
+		WikiMember, WikiOperation, WikiPage, WikiRevision, WikiSearchDocument,
+		WikiSearchTerm, WikiSpace []ent.Hook
 	}
 	inters struct {
 		APIKey, Account, AccountMFA, AccountPreference, AgentContext,
@@ -17993,14 +18136,14 @@ type (
 		EmailChange, EmailChangeNotice, Event, File, Goal, IndexDocument, Installation,
 		LibraryBookmark, LoginGrant, MFAChallenge, ManagedModel, Message,
 		MessageFeedback, MessageFeedbackSnapshotItem, ModelChannel, ModelPrice,
-		NostrAuthEvent, NostrChallenge, OIDCIdentity, Passkey, QuestionWait,
-		QueueOperation, RedemptionCode, RequestBody, RequestChange, RequestLog,
-		RequestSetting, ResidentAgent, ResidentEvent, ResidentRetiredRun, Run,
-		RuntimeSetting, SSHKey, Session, ShareLink, ShareLinkClaim, ShareLinkRemoval,
-		SidebarGroup, SidebarVersion, SpecialFile, StorageChange, StorageGrant,
-		StorageTerm, Submission, ToolChannel, ToolOutput, TrashFile, TrashItem,
-		TrustedDevice, TurnInput, UsageMonth, WikiAttachment, WikiComment, WikiMember,
-		WikiOperation, WikiPage, WikiRevision, WikiSearchDocument, WikiSearchTerm,
-		WikiSpace []ent.Interceptor
+		NostrAuthEvent, NostrChallenge, OIDCIdentity, Passkey, PaymentApplication,
+		QuestionWait, QueueOperation, RedemptionCode, RequestBody, RequestChange,
+		RequestLog, RequestSetting, ResidentAgent, ResidentEvent, ResidentRetiredRun,
+		Run, RuntimeSetting, SSHKey, Session, ShareLink, ShareLinkClaim,
+		ShareLinkRemoval, SidebarGroup, SidebarVersion, SpecialFile, StorageChange,
+		StorageGrant, StorageTerm, Submission, ToolChannel, ToolOutput, TrashFile,
+		TrashItem, TrustedDevice, TurnInput, UsageMonth, WikiAttachment, WikiComment,
+		WikiMember, WikiOperation, WikiPage, WikiRevision, WikiSearchDocument,
+		WikiSearchTerm, WikiSpace []ent.Interceptor
 	}
 )

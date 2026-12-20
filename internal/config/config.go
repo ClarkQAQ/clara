@@ -27,6 +27,8 @@ type Env struct {
 	WebRoot string `env:"WEB_ROOT" envDefault:""`
 	// BillingCurrency is the required three-letter currency code for model and tool billing.
 	BillingCurrency string `env:"BILLING_CURRENCY" envDefault:"CNY"`
+	// PaymentHTTPTimeout is the per-request gateway timeout. Zero disables the timeout.
+	PaymentHTTPTimeout time.Duration `env:"PAYMENT_HTTP_TIMEOUT" envDefault:"30s"`
 	// PaymentDebugEnabled enables simulated payments and refunds for this deployment.
 	PaymentDebugEnabled bool `env:"PAYMENT_DEBUG_ENABLED" envDefault:"false"`
 	// Debug enables debug logs on the console and in the optional log file.
@@ -153,6 +155,9 @@ func Load() (Env, error) {
 	cfg.BillingCurrency = os.Getenv("BILLING_CURRENCY")
 	if cfg.BlobGrace <= 0 {
 		return Env{}, errors.New("BLOB_GRACE must be positive")
+	}
+	if cfg.PaymentHTTPTimeout < 0 {
+		return Env{}, errors.New("PAYMENT_HTTP_TIMEOUT must be zero or positive")
 	}
 	if cfg.NostrAuthZENTimeout <= 0 {
 		return Env{}, errors.New("NOSTR_AUTHZEN_TIMEOUT must be positive")

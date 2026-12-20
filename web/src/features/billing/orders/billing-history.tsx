@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { BalanceEntry, BillingOrder } from '../../../rpc/cloud/v1/billing_pb'
+import { errorMessage } from '../../../shared/errors/errors'
+import { useErrorReporter } from '../../../shared/errors/error-provider'
 import { api } from '../../../shared/api/api'
 import { accountIdentity, accountName } from '../../../shared/lib/account-identity'
 import { formatAccountTime, shortDateTime } from '../../../shared/lib/account-time'
@@ -57,6 +59,35 @@ export function BillingHistory({admin = false, accountId = '', code = '', versio
   const {timezone} = usePreferences()
   const [filter, setFilter] = useState({accountId: '', kind: '', state: '', from: 0n, until: 0n, id: '', code: ''})
   const [detail, setDetail] = useState<BalanceEntry | BillingOrder>()
+  const [returnError, setReturnError] = useState('')
+  const report = useErrorReporter()
+  useEffect(() => {
+    if (admin || view !== 'orders') return
+    const id = new URLSearchParams(window.location.search).get('out_trade_no')
+    if (!id) return
+    const controller = new AbortController()
+    const {signal} = controller
+    async function restoreOrder(number: string) {
+      try {
+        const {order} = await api.manageBillingPayment({id: number, action: 'refresh'}, {signal})
+        if (signal.aborted) return
+        setDetail(order)
+        window.dispatchEvent(new Event('billing-changed'))
+      } catch (error) {
+        if (signal.aborted) return
+        const {orders} = await api.listBillingOrders({id: number}, {signal})
+        if (signal.aborted) return
+        if (!orders[0]) throw error
+        setReturnError(errorMessage(error))
+        setDetail(orders[0])
+      }
+      window.history.replaceState(window.history.state, '', window.location.pathname)
+    }
+    void restoreOrder(id).catch(error => {
+      if (!signal.aborted) report(error)
+    })
+    return () => controller.abort()
+  }, [admin, view, report])
   const [revision, setRevision] = useState(0)
   const balance = view === 'balance'
   const redemptions = view === 'redemptions' || !!code
@@ -118,6 +149,10 @@ export function BillingHistory({admin = false, accountId = '', code = '', versio
     }
   }, [refresh])
 
+  function closeDetail() {
+    setDetail(undefined)
+    setReturnError('')
+  }
   const accountColumn = showAccount ? ['账号'] : []
   return <div className="billing-history" onKeyDown={event => {
     if ((code || accountId) && detail && event.key === 'Escape') {
@@ -174,7 +209,7 @@ export function BillingHistory({admin = false, accountId = '', code = '', versio
         ],
       }))} />}
     <ListContinuation {...panel} columns={columns} />
-    {detail && <Dialog title={'delta' in detail ? '流水详情' : '订单详情'} close={() => setDetail(undefined)} className="admin-detail">
+    {detail && <Dialog title={'delta' in detail ? '流水详情' : '订单详情'} close={closeDetail} className="admin-detail">
       {'delta' in detail ? <dl className="log-fields">
         <dt>类型</dt><dd>{balanceKindLabels[detail.kind]}</dd>
         {admin && <><dt>账号 ID</dt><dd>{detail.accountId}</dd></>}
@@ -184,7 +219,7 @@ export function BillingHistory({admin = false, accountId = '', code = '', versio
         {toolKindLabels[detail.kind] && <><dt>计费用量</dt><dd>{toolQuantityLabel(detail.kind, detail.quantity)}</dd></>}
         {detail.reference && <><dt>关联记录</dt><dd>{detail.reference}</dd></>}
         <dt>时间</dt><dd>{formatAccountTime(detail.createdAt, timezone)}</dd>
-      </dl> : <OrderDetail order={detail} admin={admin} close={() => setDetail(undefined)} />}
+      </dl> : <OrderDetail order={detail} admin={admin} close={closeDetail} initialError={returnError} />}
     </Dialog>}
   </div>
 }

@@ -3881,6 +3881,33 @@
         ]
       }
     },
+    "/cloud.v1.CloudService/ListPaymentApplications": {
+      "post": {
+        "summary": "ListPaymentApplications lists merchant applications for administrators.",
+        "operationId": "CloudService_ListPaymentApplications",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListPaymentApplicationsResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ListPaymentApplicationsRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/cloud.v1.CloudService/ListRedemptionCodes": {
       "post": {
         "summary": "ListRedemptionCodes lists codes and their usage.",
@@ -4227,6 +4254,33 @@
         ]
       }
     },
+    "/cloud.v1.CloudService/ManageBillingPayment": {
+      "post": {
+        "summary": "ManageBillingPayment checks, resumes or cancels the caller's order.",
+        "operationId": "CloudService_ManageBillingPayment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ManageBillingPaymentResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ManageBillingPaymentRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/cloud.v1.CloudService/MarkAutomationMessageRead": {
       "post": {
         "summary": "MarkAutomationMessageRead is deprecated. It only verifies access to the inbox message.",
@@ -4558,6 +4612,33 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1PutModelChannelRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/PutPaymentApplication": {
+      "post": {
+        "summary": "PutPaymentApplication creates or updates a merchant application.",
+        "operationId": "CloudService_PutPaymentApplication",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PutPaymentApplicationResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1PutPaymentApplicationRequest"
             }
           }
         ],
@@ -8774,6 +8855,26 @@
         },
         "topupId": {
           "type": "string"
+        },
+        "sandbox": {
+          "type": "boolean"
+        },
+        "paidAt": {
+          "type": "string",
+          "format": "int64"
+        },
+        "paymentApplicationId": {
+          "type": "string",
+          "description": "Only included in administrator views."
+        },
+        "paymentApplicationName": {
+          "type": "string"
+        },
+        "transactionId": {
+          "type": "string"
+        },
+        "cancelRequested": {
+          "type": "boolean"
         }
       }
     },
@@ -8800,6 +8901,20 @@
               "$ref": "#/definitions/v1BillingSubscription"
             }
           ]
+        }
+      }
+    },
+    "v1BillingPaymentMethod": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "string"
+        },
+        "sandbox": {
+          "type": "boolean"
+        },
+        "unavailableReason": {
+          "type": "string"
         }
       }
     },
@@ -8893,6 +9008,12 @@
           "type": "string"
         },
         "state": {
+          "type": "string"
+        },
+        "originalAmount": {
+          "type": "string"
+        },
+        "balanceAmount": {
           "type": "string"
         }
       }
@@ -10483,6 +10604,9 @@
       "properties": {
         "order": {
           "$ref": "#/definitions/v1BillingOrder"
+        },
+        "redirectUrl": {
+          "type": "string"
         }
       }
     },
@@ -13853,6 +13977,24 @@
         }
       }
     },
+    "v1ListPaymentApplicationsRequest": {
+      "type": "object"
+    },
+    "v1ListPaymentApplicationsResponse": {
+      "type": "object",
+      "properties": {
+        "applications": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PaymentApplication"
+          }
+        },
+        "notifyUrl": {
+          "type": "string"
+        }
+      }
+    },
     "v1ListRedemptionCodesRequest": {
       "type": "object",
       "properties": {
@@ -14330,6 +14472,29 @@
     "v1MakeDirectoryResponse": {
       "type": "object",
       "description": "MakeDirectoryResponse confirms that the directory was created."
+    },
+    "v1ManageBillingPaymentRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string",
+          "description": "refresh, continue or cancel."
+        }
+      }
+    },
+    "v1ManageBillingPaymentResponse": {
+      "type": "object",
+      "properties": {
+        "order": {
+          "$ref": "#/definitions/v1BillingOrder"
+        },
+        "redirectUrl": {
+          "type": "string"
+        }
+      }
     },
     "v1ManagedModel": {
       "type": "object",
@@ -15004,6 +15169,42 @@
         }
       }
     },
+    "v1PaymentApplication": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "appId": {
+          "type": "string"
+        },
+        "sellerId": {
+          "type": "string"
+        },
+        "sandbox": {
+          "type": "boolean"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "current": {
+          "type": "boolean"
+        },
+        "revision": {
+          "type": "string",
+          "format": "int64"
+        },
+        "configured": {
+          "type": "boolean"
+        }
+      }
+    },
     "v1Preferences": {
       "type": "object",
       "properties": {
@@ -15078,6 +15279,13 @@
         },
         "token": {
           "type": "string"
+        },
+        "methods": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1BillingPaymentMethod"
+          }
         }
       }
     },
@@ -15305,6 +15513,29 @@
         }
       },
       "description": "PutModelChannelResponse returns the result of saving the channel."
+    },
+    "v1PutPaymentApplicationRequest": {
+      "type": "object",
+      "properties": {
+        "application": {
+          "$ref": "#/definitions/v1PaymentApplication"
+        },
+        "privateKey": {
+          "type": "string",
+          "description": "Omit unchanged credentials."
+        },
+        "publicKey": {
+          "type": "string"
+        }
+      }
+    },
+    "v1PutPaymentApplicationResponse": {
+      "type": "object",
+      "properties": {
+        "application": {
+          "$ref": "#/definitions/v1PaymentApplication"
+        }
+      }
     },
     "v1PutSidebarGroupRequest": {
       "type": "object",

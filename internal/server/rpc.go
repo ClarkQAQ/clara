@@ -14,6 +14,7 @@ import (
 	"clara/internal/agent"
 	"clara/internal/auth"
 	"clara/internal/authzen"
+	"clara/internal/billing"
 	"clara/internal/blob"
 	"clara/internal/calendar"
 	"clara/internal/channel"
@@ -34,6 +35,7 @@ import (
 )
 
 type Server struct {
+	Billing        *billing.Service
 	requestExports exportTickets
 	wikiPresence   wikiPresenceHub
 	Relay          *relay.Service
@@ -92,7 +94,7 @@ func (s *Server) rpcError(ctx context.Context, err error) error {
 		errors.Is(err, device.ErrKeyInUse), errors.Is(err, device.ErrDeviceInUse), errors.Is(err, device.ErrSSHDisabled),
 		errors.Is(err, device.ErrKeyRequired), errors.Is(err, device.ErrJumpUnavailable),
 		errors.Is(err, agent.ErrAutomationRunRequiresCron), errors.Is(err, agent.ErrAutomationInboxTokenUnreadable),
-		errors.Is(err, auth.ErrOwnsKnowledgeSpace), errors.Is(err, channel.ErrBotNotConfigured),
+		errors.Is(err, auth.ErrUnsettledPayments), errors.Is(err, auth.ErrOwnsKnowledgeSpace), errors.Is(err, channel.ErrBotNotConfigured),
 		errors.Is(err, auth.ErrSecurityVerification), errors.Is(err, auth.ErrPasswordEmailRequired), errors.Is(err, auth.ErrLastLoginMethod), errors.Is(err, auth.ErrPasskeysUnavailable),
 		errors.Is(err, auth.ErrMFAChallenge), errors.Is(err, auth.ErrMFAReauthRequired), errors.Is(err, auth.ErrAuthenticatorEnabled), errors.Is(err, auth.ErrAuthenticatorMissing),
 		errors.Is(err, auth.ErrPasskeyChallenge), errors.Is(err, auth.ErrEmailChangeUnavailable), errors.Is(err, auth.ErrOIDCProvider):
