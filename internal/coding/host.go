@@ -33,7 +33,6 @@ type Conversation struct {
 	Workspace Workspace
 	Store     *session.Store
 	Session   *core.Session
-	Questions *Questions
 	sessionMu sync.RWMutex
 	startMu   sync.Mutex
 
@@ -57,12 +56,12 @@ type Conversation struct {
 	backgroundErr     error
 }
 
-func (h Host) Open(ctx context.Context, workspace Workspace, store *session.Store, ask *Questions, extra []mcp.ServerConfig) (*Conversation, error) {
-	return h.open(ctx, workspace, store, ask, extra, nil)
+func (h Host) Open(ctx context.Context, workspace Workspace, store *session.Store, extra []mcp.ServerConfig) (*Conversation, error) {
+	return h.open(ctx, workspace, store, extra, nil)
 }
 
-func (h Host) OpenWithMCPProgress(ctx context.Context, workspace Workspace, store *session.Store, ask *Questions, report func(mcp.StartupProgress)) (*Conversation, error) {
-	return h.open(ctx, workspace, store, ask, nil, report)
+func (h Host) OpenWithMCPProgress(ctx context.Context, workspace Workspace, store *session.Store, report func(mcp.StartupProgress)) (*Conversation, error) {
+	return h.open(ctx, workspace, store, nil, report)
 }
 
 func (h Host) toolLimits(store *session.Store) core.ToolLimits {
@@ -72,7 +71,7 @@ func (h Host) toolLimits(store *session.Store) core.ToolLimits {
 		OutputBytes: cfg.OutputBytes, Store: store, WebQueryRunes: cfg.WebSearch.QueryRunes, WebResults: cfg.WebSearch.Results}
 }
 
-func (h Host) open(ctx context.Context, workspace Workspace, store *session.Store, ask *Questions, extra []mcp.ServerConfig, report func(mcp.StartupProgress)) (*Conversation, error) {
+func (h Host) open(ctx context.Context, workspace Workspace, store *session.Store, extra []mcp.ServerConfig, report func(mcp.StartupProgress)) (*Conversation, error) {
 	meta := store.Meta()
 	reloaded, err := h.Config.Reload(ctx, workspace.Cwd, workspace.Root)
 	if err != nil {
@@ -103,7 +102,7 @@ func (h Host) open(ctx context.Context, workspace Workspace, store *session.Stor
 	}
 	ctx = core.WithToolLimits(ctx, h.toolLimits(store))
 	lifetime, cancel := context.WithCancel(context.WithoutCancel(ctx))
-	c := &Conversation{Host: h, Workspace: workspace, Store: store, Questions: ask,
+	c := &Conversation{Host: h, Workspace: workspace, Store: store,
 		plan: &toolapi.MemoryPlan{}, cancel: cancel}
 	cleanup := func(err error) (*Conversation, error) {
 		return nil, errors.Join(err, c.Close())
@@ -126,9 +125,7 @@ func (h Host) open(ctx context.Context, workspace Workspace, store *session.Stor
 		return cleanup(err)
 	}
 	c.items = append(c.items, toolapi.NewSearch(webSearch).Tools(h.Config.Tools.WebSearch.FetchEnabled)...)
-	if ask != nil {
-		c.items = append(c.items, ask.Tool())
-	}
+	c.items = append(c.items, toolapi.QuestionTools()...)
 	if len(h.Config.MCP)+len(extra) > 0 {
 		names := make([]string, 0, len(h.Config.MCP))
 		for name := range h.Config.MCP {
@@ -475,6 +472,7 @@ func (c *Conversation) call(mode prompt.Mode, review bool, tracked *planRun) cor
 		}
 		return nil
 	}
+	toolapi.BindQuestions(&call)
 	return call
 }
 

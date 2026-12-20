@@ -28,6 +28,8 @@ type QuestionWait struct {
 	CallID string `json:"call_id,omitempty"`
 	// DeadlineMs holds the value of the "deadline_ms" field.
 	DeadlineMs int64 `json:"deadline_ms,omitempty"`
+	// Asynchronous holds the value of the "asynchronous" field.
+	Asynchronous bool `json:"asynchronous,omitempty"`
 	// ResolvedAt holds the value of the "resolved_at" field.
 	ResolvedAt int64 `json:"resolved_at,omitempty"`
 	// Answers holds the value of the "answers" field.
@@ -76,6 +78,8 @@ func (*QuestionWait) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case questionwait.FieldAsynchronous:
+			values[i] = new(sql.NullBool)
 		case questionwait.FieldID, questionwait.FieldEventSequence, questionwait.FieldDeadlineMs, questionwait.FieldResolvedAt:
 			values[i] = new(sql.NullInt64)
 		case questionwait.FieldTurnID, questionwait.FieldConversationID, questionwait.FieldCallID, questionwait.FieldAnswers:
@@ -130,6 +134,12 @@ func (_m *QuestionWait) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field deadline_ms", values[i])
 			} else if value.Valid {
 				_m.DeadlineMs = value.Int64
+			}
+		case questionwait.FieldAsynchronous:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field asynchronous", values[i])
+			} else if value.Valid {
+				_m.Asynchronous = value.Bool
 			}
 		case questionwait.FieldResolvedAt:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -203,6 +213,9 @@ func (_m *QuestionWait) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("deadline_ms=")
 	builder.WriteString(fmt.Sprintf("%v", _m.DeadlineMs))
+	builder.WriteString(", ")
+	builder.WriteString("asynchronous=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Asynchronous))
 	builder.WriteString(", ")
 	builder.WriteString("resolved_at=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ResolvedAt))

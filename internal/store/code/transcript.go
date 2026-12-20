@@ -163,7 +163,7 @@ func (t *Turn) collect(events []core.Event) {
 			}
 		case "tool.result":
 			var result model.ToolResultContent
-			if json.Unmarshal(event.Data, &result) == nil && result.ToolName == "request_user_input" {
+			if json.Unmarshal(event.Data, &result) == nil && tool.IsQuestion(result.ToolName) {
 				cell := ToolOutput(result)
 				t.append(cell.Kind, cell.Text)
 			}
@@ -229,7 +229,7 @@ func (t *Turn) discardStreamedCells() {
 func ToolLabel(call model.ToolCallContent) string {
 	var args struct{ Command, Path, Query, Input string }
 	_ = json.Unmarshal([]byte(call.Input), &args)
-	if call.ToolName == "request_user_input" {
+	if tool.IsQuestion(call.ToolName) {
 		return ""
 	}
 	if call.ToolName == "edit" {
@@ -252,7 +252,7 @@ func ToolOutput(result model.ToolResultContent) Cell {
 		}
 		return Cell{Kind: "notice", Text: detail}
 	}
-	if result.ToolName == "request_user_input" {
+	if tool.IsQuestion(result.ToolName) {
 		if text, ok := model.AsToolResultOutputType[model.ToolResultOutputContentText](result.Result); ok {
 			var value struct {
 				Questions map[string]string
@@ -262,6 +262,9 @@ func ToolOutput(result model.ToolResultContent) Cell {
 				}
 			}
 			if json.Unmarshal([]byte(text.Text), &value) == nil {
+				if value.Answers == nil {
+					return Cell{}
+				}
 				keys := make([]string, 0, len(value.Answers))
 				for key := range value.Answers {
 					keys = append(keys, key)

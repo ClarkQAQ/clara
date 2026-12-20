@@ -585,7 +585,7 @@ func recoverDeliveries(ctx context.Context, reader *ent.Client, run string, stat
 			if !ok || call.ProviderExecuted {
 				continue
 			}
-			if call.ToolName == "request_user_input" {
+			if tool.IsQuestion(call.ToolName) {
 				// Questions have no uncertain external side effect when stopped.
 				delete(state.Effects, call.ToolCallID)
 				continue

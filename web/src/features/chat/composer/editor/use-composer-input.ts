@@ -7,8 +7,8 @@ import type { InlinePart } from './composer-content'
 import type { ComposerActionsHandle } from '../actions/composer-actions'
 import type { ComposerProps } from '../composer-props'
 
-export function useComposerInput(props: ComposerProps, hideComposer: boolean, projectReady: boolean) {
-  const {draft: composerDraft, pageActive = true, focusRequest, onActionsOpenChange, suspended, questionOpen} = props
+export function useComposerInput(props: ComposerProps, projectReady: boolean) {
+  const {draft: composerDraft, pageActive = true, focusRequest, onActionsOpenChange, suspended} = props
   const input = useRef<ComposerEditorHandle>(null)
   const composing = useRef(false)
   const uploader = useRef<HTMLInputElement>(null)
@@ -56,11 +56,11 @@ export function useComposerInput(props: ComposerProps, hideComposer: boolean, pr
     }
   }, [addMenu])
   useEffect(() => {
-    if (suspended || hideComposer || !pageActive) dismissFromEffect()
-  }, [suspended, hideComposer, pageActive])
+    if (suspended || !pageActive) dismissFromEffect()
+  }, [suspended, pageActive])
   useEffect(() => {
-    if (!projectReady || suspended || questionOpen) setFilePicker(false)
-  }, [projectReady, suspended, questionOpen])
+    if (!projectReady || suspended) setFilePicker(false)
+  }, [projectReady, suspended])
 
   function closeActions() {
     input.current?.closeMenu(false)

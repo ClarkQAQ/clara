@@ -79,11 +79,12 @@ type CompactionMarker struct {
 }
 
 type Cell struct {
-	Kind, Text  string
-	Attachments []Attachment    `json:",omitempty"`
-	Tool        *ToolActivity   `json:",omitempty"`
-	Compaction  *Compaction     `json:",omitempty"`
-	Checklist   *tool.PlanState `json:",omitempty"`
+	Kind, Text     string
+	QuestionItemID string          `json:",omitempty"`
+	Attachments    []Attachment    `json:",omitempty"`
+	Tool           *ToolActivity   `json:",omitempty"`
+	Compaction     *Compaction     `json:",omitempty"`
+	Checklist      *tool.PlanState `json:",omitempty"`
 }
 
 type Turn struct {
@@ -112,13 +113,15 @@ type Turn struct {
 }
 
 type checkpoint struct {
-	State       core.State
-	Active      *Turn
-	Commands    map[string]ToolActivity `json:",omitempty"`
-	Compactions []CompactionMarker      `json:",omitempty"`
-	Goal        tool.GoalState          `json:",omitzero"`
-	GoalMarkers []GoalMarker            `json:",omitempty"`
-	PlanSteps   tool.PlanState          `json:",omitzero"`
+	Questions        []PendingQuestion `json:",omitempty"`
+	SkippedQuestions map[string]bool   `json:",omitempty"`
+	State            core.State
+	Active           *Turn
+	Commands         map[string]ToolActivity `json:",omitempty"`
+	Compactions      []CompactionMarker      `json:",omitempty"`
+	Goal             tool.GoalState          `json:",omitzero"`
+	GoalMarkers      []GoalMarker            `json:",omitempty"`
+	PlanSteps        tool.PlanState          `json:",omitzero"`
 }
 
 type sessionData struct {
@@ -308,7 +311,19 @@ func (s *Store) Load(ctx context.Context, sessionID string) (core.State, error) 
 	if (!s.draft && s.db == nil) || sessionID == "" || sessionID != s.data.Meta.ID {
 		return core.State{}, errs.ErrNotFound
 	}
-	return cloneState(s.data.State), nil
+	state := cloneState(s.data.State)
+	if state.ActiveRun != "" {
+		for i, pending := range state.Pending {
+			if pending.Result == nil && !pending.Call.ProviderExecuted && tool.IsQuestion(pending.Call.ToolName) {
+				result, err := tool.RecoverQuestionReceipt(ctx, pending.Call)
+				if err != nil {
+					return core.State{}, err
+				}
+				state.Pending[i].Result = &result
+			}
+		}
+	}
+	return state, nil
 }
 
 func (s *Store) Save(ctx context.Context, state core.State) (err error) {
@@ -400,7 +415,11 @@ func (s *Store) Save(ctx context.Context, state core.State) (err error) {
 			}
 			next.Active.Attachments = attachments
 			if !next.Active.Internal {
-				next.Active.Prompt = excerpt(Text(input), 256<<10)
+				display, err := next.inputText(input)
+				if err != nil {
+					return err
+				}
+				next.Active.Prompt = excerpt(display, 256<<10)
 				if next.Active.Prompt == "" {
 					next.Active.Prompt = "[attachment]"
 				}
@@ -418,7 +437,11 @@ func (s *Store) Save(ctx context.Context, state core.State) (err error) {
 				if err != nil {
 					return err
 				}
-				turn.append("user", Text(queued.Message))
+				display, err := next.inputText(queued.Message)
+				if err != nil {
+					return err
+				}
+				turn.append("user", display)
 				if len(attachments) > 0 {
 					turn.Cells = append(turn.Cells, Cell{Kind: "attachments", Attachments: attachments})
 				}
@@ -441,6 +464,16 @@ func (s *Store) Save(ctx context.Context, state core.State) (err error) {
 				turn.append("assistant", full)
 			}
 			turn.Partial = ""
+		}
+		if turn.Staged && len(state.Staged) == 0 && len(state.Messages) > len(next.State.Messages) {
+			if batch := tool.CollectQuestions(state.Messages[len(next.State.Messages):]); batch != nil {
+				next.Questions = append(slices.Clone(next.Questions), PendingQuestion{QuestionBatch: *batch, PlanID: turn.PlanID})
+				for _, q := range batch.Questions {
+					if cell := turn.append("assistant", q.Display()); cell != nil {
+						cell.QuestionItemID = q.ItemID
+					}
+				}
+			}
 		}
 		turn.Staged = len(state.Staged) > 0
 		if next.Meta.FirstPrompt == "" {
@@ -793,6 +826,9 @@ func (s *Store) ReadTurn(index int) (Turn, error) {
 	}
 	s.data.Meta.applyConvertedPlan(&turn, index)
 	for i, cell := range turn.Cells {
+		if s.data.SkippedQuestions[cell.QuestionItemID] {
+			turn.Cells[i].Text = "Skipped · " + cell.Text
+		}
 		if cell.Tool == nil {
 			continue
 		}
@@ -903,6 +939,12 @@ func (s *Store) Fork(ctx context.Context, index int) (*Store, error) {
 			return nil, err
 		}
 		for _, cell := range turn.Cells {
+			if s.data.SkippedQuestions[cell.QuestionItemID] {
+				if child.data.SkippedQuestions == nil {
+					child.data.SkippedQuestions = make(map[string]bool)
+				}
+				child.data.SkippedQuestions[cell.QuestionItemID] = true
+			}
 			if cell.Tool != nil {
 				allowed[cell.Tool.Key()] = true
 			}

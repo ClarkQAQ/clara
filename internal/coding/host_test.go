@@ -36,7 +36,7 @@ func TestACPDiscoveryToolScope(t *testing.T) {
 	}
 	host.Config.ACP = map[string]setting.ACP{"helper": {Command: "unused-fixture"}}
 	store := session.New(host.Config.Home, session.Meta{Project: c.Workspace.Root, Cwd: c.Workspace.Cwd})
-	withACP, err := host.Open(t.Context(), c.Workspace, store, nil, nil)
+	withACP, err := host.Open(t.Context(), c.Workspace, store, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func testHost(t *testing.T, cwd string, model modelapi.LanguageModel) (*Conversa
 		Models: map[string]setting.Model{"fixture": {ID: "fixture"}, "second": {ID: "second"}}},
 		Models: func(context.Context, string) (modelapi.LanguageModel, error) { return model, nil }}
 	store := session.New(host.Config.Home, session.Meta{Project: workspace.Root, Cwd: workspace.Cwd, Model: "fixture"})
-	c, err := host.Open(t.Context(), workspace, store, NewQuestions(), nil)
+	c, err := host.Open(t.Context(), workspace, store, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -328,7 +328,7 @@ func TestResumeLockAndForkAfterCompaction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fork, err := host.Open(t.Context(), c.Workspace, child, nil, nil)
+	fork, err := host.Open(t.Context(), c.Workspace, child, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -353,7 +353,7 @@ func TestResumeLockAndForkAfterCompaction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resumed, err := host.Open(t.Context(), c.Workspace, store, nil, nil)
+	resumed, err := host.Open(t.Context(), c.Workspace, store, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

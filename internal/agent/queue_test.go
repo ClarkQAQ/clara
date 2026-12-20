@@ -427,7 +427,8 @@ func TestQuestionAnswerUsesOrdinaryQueueAndPreservesQuote(t *testing.T) {
 	const quote = "\u4f60\u9009\u4ec0\u4e48\u989c\u8272\uff1f"
 	const answer = "  \u84dd\u8272\n\u6d45\u4e00\u70b9  "
 	writeAnswer := func(tx *ent.Tx) error {
-		return s.submitQuestionAnswer(ctx, tx, "one", c.ID, answer, quote)
+		_, err := s.enqueue(ctx, "one", c.ID, SubmitInput{Text: answer, questionQuote: quote}, nil, tx)
+		return err
 	}
 	rollback := errors.New("test rollback")
 	if err := s.DB.Write(ctx, func(tx *ent.Tx) error {

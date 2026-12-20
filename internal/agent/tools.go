@@ -46,6 +46,7 @@ func resultJSON(value any) (tool.Result, error) {
 type SearchHit struct {
 	ID, ConversationID, Title, TurnID, Role, Body, ReplyTo string
 	ChannelID, ChannelLabel, DeliveryState                 string
+	QuestionReplies                                        tool.QuestionReplies
 	SourceAgentID, SourceName, QuestionQuote               string
 	SendKey                                                string
 	Attachment                                             *MessageAttachment
@@ -122,7 +123,7 @@ func messageSearchHit(row *ent.Message, title string) (SearchHit, error) {
 		ID: row.Key, ConversationID: row.ConversationID, Title: title,
 		TurnID: row.TurnID, Role: row.Role, Body: VisibleMessageText(row), ReplyTo: row.ReplyTo, ComposerContent: row.ComposerContent,
 		ChannelID: row.ChannelID, ChannelLabel: row.ChannelLabel, DeliveryState: row.DeliveryState,
-		SourceAgentID: row.SourceAgentID, SourceName: row.SourceName, QuestionQuote: row.QuestionQuote,
+		SourceAgentID: row.SourceAgentID, SourceName: row.SourceName, QuestionQuote: row.QuestionQuote, QuestionReplies: row.QuestionReplies,
 		SendKey: row.SendKey, Attachment: file,
 		Sequence: row.ID, CreatedAt: row.CreatedAt,
 	}, nil

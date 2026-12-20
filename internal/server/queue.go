@@ -3,6 +3,7 @@ package server
 import (
 	"clara/internal/agent"
 	v1 "clara/internal/rpc/cloud/v1"
+	"clara/pkg/tool"
 	"connectrpc.com/connect"
 	"context"
 )
@@ -11,7 +12,7 @@ func asQueuedMessage(item *agent.Submission) *v1.QueuedMessage {
 	if item == nil {
 		return nil
 	}
-	result := &v1.QueuedMessage{Id: item.ID, Text: item.Text, ReplyTo: item.ReplyTo, Draft: item.Draft, CreatedAt: item.CreatedAt, Role: item.Role, QuestionQuote: item.QuestionQuote}
+	result := &v1.QueuedMessage{Id: item.ID, Text: item.Text, ReplyTo: item.ReplyTo, Draft: item.Draft, CreatedAt: item.CreatedAt, Role: item.Role, QuestionQuote: item.QuestionQuote, QuestionReplies: asQuestionReplies(item.QuestionReplies)}
 	result.KnowledgeReferences = asKnowledgeReferences(item.KnowledgeReferences)
 	result.ComposerContent = asComposerContent(item.ComposerContent)
 	result.KnowledgeContext = asKnowledgeContext(item.KnowledgeContext)
@@ -49,4 +50,12 @@ func (s *Server) UpdateMessageQueue(ctx context.Context, req *connect.Request[v1
 	msg := req.Msg
 	result, err := s.Agents.ChangeQueue(ctx, account.ID, msg.Id, msg.MessageId, msg.Action, msg.Version, msg.RequestId)
 	return response(&v1.UpdateMessageQueueResponse{Queue: asQueue(result.Queue), Withdrawn: asQueuedMessage(result.Withdrawn)}, s.rpcError(ctx, err))
+}
+
+func asQuestionReplies(replies tool.QuestionReplies) []*v1.QuestionReply {
+	var result []*v1.QuestionReply
+	for _, r := range replies {
+		result = append(result, &v1.QuestionReply{QuestionItemId: r.QuestionItemID, Question: r.Question, Answer: r.Answer})
+	}
+	return result
 }

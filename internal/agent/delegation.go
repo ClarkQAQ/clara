@@ -147,7 +147,7 @@ func finishDelegations(ctx context.Context, db *store.Store, tx *ent.Tx, turn, s
 		return err
 	}
 	for _, row := range rows {
-		read, err := tx.TurnInput.Query().Where(turninput.TurnIDEQ(turn), turninput.DeliveredEQ(true),
+		read, err := tx.TurnInput.Query().Where(turninput.DeliveredEQ(true),
 			turninput.HasMessageWith(message.KeyEQ(row.MessageID))).Exist(ctx)
 		if err != nil {
 			return err

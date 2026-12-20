@@ -20,7 +20,6 @@ import (
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
-	"clara/pkg/tool"
 )
 
 type web struct {
@@ -32,7 +31,6 @@ type web struct {
 
 type room struct {
 	*host.Conversation
-	questions host.Questions
 }
 
 func main() {
@@ -116,10 +114,7 @@ func (app *web) open(w http.ResponseWriter, r *http.Request) {
 	}
 	config := app.config
 	item := &room{}
-	item.questions.Publish = func(ctx context.Context, questions []tool.Question) error {
-		return item.Session.Emit(ctx, "input.requested", questions)
-	}
-	config.Ask = item.questions.Ask
+	config.Questions = true
 	var err error
 	item.Conversation, err = host.Open(r.Context(), config, input.ID)
 	if err != nil {
@@ -165,7 +160,7 @@ func (app *web) action(w http.ResponseWriter, r *http.Request) {
 			active.Cancel()
 		}
 	case "answer":
-		err = item.questions.Answer(input.Answers)
+		_, err = item.Answer(app.ctx, mode, input.Answers)
 	case "goal", "resume":
 		if mode == prompt.Plan || item.Session.Active() != nil {
 			err = errors.New("start or resume a goal in Agent mode when the session is idle")
@@ -235,6 +230,13 @@ func (app *web) events(w http.ResponseWriter, r *http.Request) {
 				_ = control.Flush()
 			}
 			return
+		}
+		if event.Kind == "run.started" {
+			var input []model.Message
+			if json.Unmarshal(event.Data, &input) == nil && len(input) == 1 && input[0].Metadata != nil && input[0].Metadata.QuestionID != "" {
+				after = event.Sequence
+				continue
+			}
 		}
 		raw, err := json.Marshal(event)
 		if err != nil {

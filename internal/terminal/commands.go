@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"time"
 
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
@@ -53,12 +52,16 @@ func (a *app) handle(input key) bool {
 		return false
 	}
 	if a.question != nil {
-		interrupt := input.code == "ctrl-c" || (input.code == "escape" && !a.question.editingNotes())
-		if a.question.key(input) {
+		form := a.question
+		if (input.code == "escape" && !form.editingNotes()) || input.code == "ctrl-c" {
+			form.hidden = true
 			a.question = nil
-			a.activity.resume(time.Now())
-		} else if interrupt {
-			a.interrupt()
+			a.syncQuestions(false, false)
+		} else if form.key(input) {
+			a.question = nil
+			if form.pending.ID != "" {
+				a.submitQuestions(form)
+			}
 		}
 		return false
 	}
@@ -239,6 +242,11 @@ func (a *app) submit(line string) bool {
 			if !a.loadAttachments([]string{arg}, false, line) {
 				a.editor.replace(line)
 			}
+		}
+	case "/answer":
+		a.syncQuestions(true, false)
+		if a.question == nil {
+			a.view.message("notice", "No pending questions.")
 		}
 	case "/plan":
 		a.setPlanMode(true)

@@ -5,51 +5,70 @@ import (
 	"errors"
 	"sync"
 
+	"clara/pkg/core"
+	"clara/pkg/core/prompt"
+	"clara/pkg/model"
 	"clara/pkg/tool"
 )
 
-// Questions bridges a tool request to a UI. Each conversation has one active prompt.
-type Questions struct {
+type questionQueue struct {
 	mu      sync.Mutex
-	pending chan map[string]string
-	Publish func(context.Context, []tool.Question) error
+	pending []*tool.QuestionBatch
 }
 
-func (q *Questions) Ask(ctx context.Context, questions []tool.Question) (map[string]string, error) {
-	replies := make(chan map[string]string, 1)
-	q.mu.Lock()
-	if q.pending != nil {
-		q.mu.Unlock()
-		return nil, errors.New("an input request is already pending")
+func (h *Conversation) postQuestions(step core.StepResult) error {
+	batch := tool.CollectQuestions(step.Messages)
+	if batch == nil {
+		return nil
 	}
-	q.pending = replies
-	q.mu.Unlock()
-	defer func() {
-		q.mu.Lock()
-		q.pending = nil
-		q.mu.Unlock()
-	}()
-	if err := q.Publish(ctx, questions); err != nil {
-		return nil, err
-	}
-	select {
-	case answer := <-replies:
-		return answer, nil
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	}
+	h.questions.mu.Lock()
+	defer h.questions.mu.Unlock()
+	h.questions.pending = append(h.questions.pending, batch)
+	return h.Session.Emit(context.Background(), "input.requested", batch.Questions)
 }
 
-func (q *Questions) Answer(answers map[string]string) error {
+// Answer submits the oldest group as a single new user message.
+func (h *Conversation) Answer(ctx context.Context, mode prompt.Mode, answers map[string]string) (*core.Run, error) {
+	q := &h.questions
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	if q.pending == nil {
-		return errors.New("no input request is pending")
+	if len(q.pending) == 0 {
+		return nil, errors.New("no pending questions")
 	}
-	select {
-	case q.pending <- answers:
-		return nil
-	default:
-		return errors.New("input request already has an answer")
+	batch := q.pending[0]
+	replies := batch.Replies(answers)
+	if len(replies) != len(answers) {
+		return nil, errors.New("invalid question answers")
 	}
+	active := h.Session.Active()
+	if len(replies) > 0 {
+		if active != nil && batch.Sync {
+			q.mu.Unlock()
+			_, err := active.Wait(ctx)
+			q.mu.Lock()
+			if err != nil {
+				return nil, err
+			}
+			if len(q.pending) == 0 || q.pending[0] != batch {
+				return nil, errors.New("question group already answered")
+			}
+			active = nil
+		}
+		msg := batch.Answer(answers)
+		if active != nil {
+			if err := active.Steer(msg); err != nil {
+				return nil, err
+			}
+		} else {
+			call := h.Call(mode)
+			call.Messages = []model.Message{msg}
+			var err error
+			active, err = h.Session.Start(ctx, call)
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	q.pending = q.pending[1:]
+	return active, h.Session.Emit(ctx, "input.answered", replies)
 }

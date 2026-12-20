@@ -11,7 +11,10 @@ import (
 
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
+	"clara/pkg/tool"
 )
+
+const demoPlanQuestion = "What should the health check return?"
 
 type Demo struct{}
 
@@ -99,6 +102,14 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 		}
 	}
 	body, channel, _ := splitDemoInput(last)
+	if replies := tool.ParseQuestionReplies(body); len(replies) > 0 {
+		if replies[0].Question == demoPlanQuestion {
+			body = "PLAN_TEST"
+			toolResults["demo-plan-list"] = true
+		} else {
+			return demoText("Answers received."), nil
+		}
+	}
 	for _, info := range call.Tools {
 		if info.GetName() == reportTickToolName {
 			return demoHeartbeat(body, lastToolOutput, toolResults), nil
@@ -162,12 +173,13 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 			}, FinishReason: model.FinishReasonToolCalls}, nil
 		}
 		if strings.Contains(body, "ASK") && !toolResults["demo-plan-question"] {
-			input := `{"questions":[{"id":"check","text":"What should the health check return?","options":["Basic status","Service details"]}]}`
+			input := `{"questions":[{"id":"check","text":"` + demoPlanQuestion + `","options":["Basic status","Service details"]}]}`
+			name := tool.QuestionTool
 			if strings.Contains(body, "ASYNC") {
-				input = `{"timeout_ms":80,` + input[1:]
+				name = tool.AsyncQuestionTool
 			}
 			return &model.Response{Content: model.ResponseContent{
-				model.ToolCallContent{ToolCallID: "demo-plan-question", ToolName: "request_user_input",
+				model.ToolCallContent{ToolCallID: "demo-plan-question", ToolName: name,
 					Input: input},
 			}, FinishReason: model.FinishReasonToolCalls}, nil
 		}
@@ -401,23 +413,32 @@ func demoTurnFiles(results map[string]bool, output string, fileOnly bool) *model
 func demoQuestions(body string, results map[string]bool) *model.Response {
 	const color = `{"id":"color","text":"Which color would you like?","options":["Blue","Green","Orange"],"option_descriptions":["Keep the default color scheme","Use the green color scheme","Use the orange color scheme"],"recommended":"Blue"}`
 	const preference = `{"id":"preference","text":"Describe your preference."}`
+	name := tool.AsyncQuestionTool
+	if strings.Contains(body, "SYNC") && !strings.Contains(body, "ASYNC") {
+		name = tool.QuestionTool
+	}
 	ask := func(id, input string) *model.Response {
 		return &model.Response{
-			Content:      model.ResponseContent{model.ToolCallContent{ToolCallID: id, ToolName: "request_user_input", Input: input}},
+			Content:      model.ResponseContent{model.ToolCallContent{ToolCallID: id, ToolName: name, Input: input}},
 			FinishReason: model.FinishReasonToolCalls,
 		}
 	}
 	switch {
+	case strings.Contains(body, "QUESTION_UI_TEST MULTI") && !results["demo-one"]:
+		return &model.Response{Content: model.ResponseContent{
+			model.ToolCallContent{ToolCallID: "demo-one", ToolName: tool.QuestionTool, Input: `{"questions":[` + color + `,` + preference + `]}`},
+			model.ToolCallContent{ToolCallID: "demo-two", ToolName: tool.QuestionTool, Input: `{"questions":[{"id":"color","text":"Which editor do you use?","options":["VS Code","Neovim"]}]}`},
+		}, FinishReason: model.FinishReasonToolCalls}
 	case strings.Contains(body, "QUEUE_HOLD_TEST") && !results["demo-queue-hold"]:
-		return ask("demo-queue-hold", `{"timeout_ms":60000,"questions":[`+color+`]}`)
+		return ask("demo-queue-hold", `{"questions":[`+color+`]}`)
 	case strings.Contains(body, "QUESTION_UI_TEST SYNC") && !results["demo-question-group"]:
 		return ask("demo-question-group", `{"questions":[`+color+`,`+preference+`]}`)
 	case strings.Contains(body, "QUESTION_UI_TEST GROUP") && !results["demo-question-group"]:
-		return ask("demo-question-group", `{"timeout_ms":80,"questions":[`+color+`,`+preference+`]}`)
+		return ask("demo-question-group", `{"questions":[`+color+`,`+preference+`]}`)
 	case strings.Contains(body, "QUESTION_UI_TEST ASYNC") && !results["demo-question-color"]:
-		return ask("demo-question-color", `{"timeout_ms":80,"questions":[`+color+`]}`)
+		return ask("demo-question-color", `{"questions":[`+color+`]}`)
 	case strings.Contains(body, "QUESTION_UI_TEST ASYNC") && !results["demo-question-preference"]:
-		return ask("demo-question-preference", `{"timeout_ms":80,"questions":[`+preference+`]}`)
+		return ask("demo-question-preference", `{"questions":[`+preference+`]}`)
 	default:
 		return demoText("The demo questions are complete.")
 	}

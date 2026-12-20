@@ -62,8 +62,9 @@ type Message struct {
 
 // MessageMetadata describes transcript boundaries without changing provider wire formats.
 type MessageMetadata struct {
-	Kind   string `json:"kind,omitempty"`
-	TurnID string `json:"turn_id,omitempty"`
+	QuestionID string `json:"question_id,omitempty"`
+	Kind       string `json:"kind,omitempty"`
+	TurnID     string `json:"turn_id,omitempty"`
 	// PlanMode follows queued child-task input until delivery within the running session.
 	PlanMode *bool `json:"-"`
 }

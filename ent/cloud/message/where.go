@@ -1154,6 +1154,16 @@ func QuestionQuoteContainsFold(v string) predicate.Message {
 	return predicate.Message(sql.FieldContainsFold(FieldQuestionQuote, v))
 }
 
+// QuestionRepliesIsNil applies the IsNil predicate on the "question_replies" field.
+func QuestionRepliesIsNil() predicate.Message {
+	return predicate.Message(sql.FieldIsNull(FieldQuestionReplies))
+}
+
+// QuestionRepliesNotNil applies the NotNil predicate on the "question_replies" field.
+func QuestionRepliesNotNil() predicate.Message {
+	return predicate.Message(sql.FieldNotNull(FieldQuestionReplies))
+}
+
 // FeedbackEQ applies the EQ predicate on the "feedback" field.
 func FeedbackEQ(v int64) predicate.Message {
 	return predicate.Message(sql.FieldEQ(FieldFeedback, v))

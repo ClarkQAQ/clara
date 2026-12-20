@@ -42,9 +42,11 @@ export function ComposerQueue({queue, busy, schedulingBlocked, withdrawalBlocked
       <div className="queue-text">
         <button type="button" aria-label={item.draft || item.text || '附件'} aria-expanded={expanded.includes(item.id)} onClick={() => setExpanded(items => items.includes(item.id) ? items.filter(id => id !== item.id) : [...items,item.id])} />
         {item.role === 'clara' && <small className="manager-label">来自 {personalAgentName}</small>}
-        {item.questionQuote && <small>{item.questionQuote}</small>}
+        {item.questionReplies.length ? item.questionReplies.map(reply => <div className="question-pair" key={reply.questionItemId}>
+          <small>{reply.question}</small><span>{reply.answer}</span>
+        </div>) : <>{item.questionQuote && <small>{item.questionQuote}</small>}
         <span>{item.composerContent || item.skills.length || item.knowledgeReferences.length
-          ? <InlineContent parts={queueParts(item)} /> : item.draft || item.text || item.attachments.map(file => file.name).join('、')}</span>
+          ? <InlineContent parts={queueParts(item)} /> : item.draft || item.text || item.attachments.map(file => file.name).join('、')}</span></>}
         {!!item.attachments.length && !!(item.draft || item.text) && <small>{item.attachments.map(file => file.name).join(' · ')}</small>}
       </div>
       {receipt && <ClaraReceipt text={receipt(item.id)} placement="queue" />}

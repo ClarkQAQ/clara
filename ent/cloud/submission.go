@@ -6,6 +6,7 @@ import (
 	"clara/ent/cloud/conversation"
 	"clara/ent/cloud/submission"
 	"clara/internal/composer"
+	"clara/pkg/tool"
 	"encoding/json"
 	"encoding/json/jsontext"
 	"fmt"
@@ -70,6 +71,10 @@ type Submission struct {
 	SourceName string `json:"source_name,omitempty"`
 	// QuestionQuote holds the value of the "question_quote" field.
 	QuestionQuote string `json:"question_quote,omitempty"`
+	// QuestionReplies holds the value of the "question_replies" field.
+	QuestionReplies tool.QuestionReplies `json:"question_replies,omitempty"`
+	// QuestionTurnID holds the value of the "question_turn_id" field.
+	QuestionTurnID string `json:"question_turn_id,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the SubmissionQuery when eager-loading is set.
 	Edges        SubmissionEdges `json:"edges"`
@@ -101,13 +106,13 @@ func (*Submission) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case submission.FieldAttachments, submission.FieldComposerContent, submission.FieldSkills, submission.FieldKnowledgeReferences, submission.FieldKnowledgeContext:
+		case submission.FieldAttachments, submission.FieldComposerContent, submission.FieldSkills, submission.FieldKnowledgeReferences, submission.FieldKnowledgeContext, submission.FieldQuestionReplies:
 			values[i] = new([]byte)
 		case submission.FieldPlanMode:
 			values[i] = new(sql.NullBool)
 		case submission.FieldID, submission.FieldCreatedAt:
 			values[i] = new(sql.NullInt64)
-		case submission.FieldKey, submission.FieldConversationID, submission.FieldTurnID, submission.FieldRole, submission.FieldBody, submission.FieldReplyTo, submission.FieldDraft, submission.FieldMode, submission.FieldStatus, submission.FieldEditSourceTurnID, submission.FieldEditResultTurnID, submission.FieldFingerprint, submission.FieldModelAlias, submission.FieldReasoningEffort, submission.FieldRuntimeMode, submission.FieldSourceAgentID, submission.FieldSourceName, submission.FieldQuestionQuote:
+		case submission.FieldKey, submission.FieldConversationID, submission.FieldTurnID, submission.FieldRole, submission.FieldBody, submission.FieldReplyTo, submission.FieldDraft, submission.FieldMode, submission.FieldStatus, submission.FieldEditSourceTurnID, submission.FieldEditResultTurnID, submission.FieldFingerprint, submission.FieldModelAlias, submission.FieldReasoningEffort, submission.FieldRuntimeMode, submission.FieldSourceAgentID, submission.FieldSourceName, submission.FieldQuestionQuote, submission.FieldQuestionTurnID:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -290,6 +295,20 @@ func (_m *Submission) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.QuestionQuote = value.String
 			}
+		case submission.FieldQuestionReplies:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field question_replies", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.QuestionReplies); err != nil {
+					return fmt.Errorf("unmarshal field question_replies: %w", err)
+				}
+			}
+		case submission.FieldQuestionTurnID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field question_turn_id", values[i])
+			} else if value.Valid {
+				_m.QuestionTurnID = value.String
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -405,6 +424,12 @@ func (_m *Submission) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("question_quote=")
 	builder.WriteString(_m.QuestionQuote)
+	builder.WriteString(", ")
+	builder.WriteString("question_replies=")
+	builder.WriteString(fmt.Sprintf("%v", _m.QuestionReplies))
+	builder.WriteString(", ")
+	builder.WriteString("question_turn_id=")
+	builder.WriteString(_m.QuestionTurnID)
 	builder.WriteByte(')')
 	return builder.String()
 }

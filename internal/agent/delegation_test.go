@@ -455,9 +455,9 @@ func TestDelegatedQuestionYieldsSlotAndAnswerRace(t *testing.T) {
 	if _, err := s.receive(ctx, target, state); err != nil {
 		t.Fatal(err)
 	}
-	request, err := s.openQuestion(ctx, target, "question", questionInput{
-		Questions: []question{{ID: "choice", Text: "\u9009\u62e9", Options: []string{"\u4e00", "\u4e8c"}}},
-	}, model.Usage{})
+	request, err := s.legacyQuestion(ctx, target, "question", []question{
+		{ID: "choice", Text: "\u9009\u62e9", Options: []string{"\u4e00", "\u4e8c"}},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -565,7 +565,7 @@ func TestDelegationQuestionRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	input := `{"questions":[{"id":"q","text":"question"}]}`
-	request, err := s.openQuestion(ctx, j, "ask", questionInput{Questions: []question{{ID: "q", Text: "question"}}}, model.Usage{})
+	request, err := s.legacyQuestion(ctx, j, "ask", []question{{ID: "q", Text: "question"}})
 	if err != nil {
 		t.Fatal(err)
 	}

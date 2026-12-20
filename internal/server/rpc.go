@@ -180,7 +180,7 @@ func asKnowledgeContext(ref *agent.KnowledgeReference) *v1.KnowledgeReference {
 }
 
 func asMessage(value *ent.Message) *v1.ChatMessage {
-	message := &v1.ChatMessage{Id: value.Key, TurnId: value.TurnID, Role: value.Role, Text: agent.VisibleMessageText(value), ReplyTo: agent.VisibleReplyTo(value), CreatedAt: value.CreatedAt, Sequence: value.ID, ChannelId: value.ChannelID, ChannelLabel: value.ChannelLabel, DeliveryState: value.DeliveryState, QuestionQuote: value.QuestionQuote}
+	message := &v1.ChatMessage{Id: value.Key, TurnId: value.TurnID, Role: value.Role, Text: agent.VisibleMessageText(value), ReplyTo: agent.VisibleReplyTo(value), CreatedAt: value.CreatedAt, Sequence: value.ID, ChannelId: value.ChannelID, ChannelLabel: value.ChannelLabel, DeliveryState: value.DeliveryState, QuestionReplies: asQuestionReplies(value.QuestionReplies), QuestionQuote: value.QuestionQuote}
 	message.SendKey = sendMessageKey(value.Key, value.SendKey)
 	message.ComposerContent = asComposerContent(value.ComposerContent)
 	if file, err := agent.MessageFile(value); err == nil && file != nil {
@@ -524,7 +524,7 @@ func (s *Server) SearchMessages(ctx context.Context, req *connect.Request[v1.Sea
 			hit.Message = &v1.ChatMessage{
 				Id: value.ID, Sequence: value.Sequence, TurnId: value.TurnID, Role: value.Role, Text: value.Body, ReplyTo: value.ReplyTo,
 				CreatedAt: value.CreatedAt, ChannelId: value.ChannelID, ChannelLabel: value.ChannelLabel, DeliveryState: value.DeliveryState,
-				Source: &v1.MessageSource{AgentId: value.SourceAgentID, Name: value.SourceName}, QuestionQuote: value.QuestionQuote,
+				Source: &v1.MessageSource{AgentId: value.SourceAgentID, Name: value.SourceName}, QuestionReplies: asQuestionReplies(value.QuestionReplies), QuestionQuote: value.QuestionQuote,
 				Attachment: asFileAttachment(value.Attachment), SendKey: sendMessageKey(value.ID, value.SendKey), ComposerContent: asComposerContent(value.ComposerContent),
 			}
 		}

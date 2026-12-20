@@ -133,7 +133,7 @@ func TestImageAttachmentRecoveryForkAndTextModelProjection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	restored, err := h.Open(t.Context(), c.Workspace, store, NewQuestions(), nil)
+	restored, err := h.Open(t.Context(), c.Workspace, store, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -343,7 +343,7 @@ func TestSameModelAcrossProvidersAndRequestCapabilities(t *testing.T) {
 	}
 	h := Host{Config: cfg}
 	store := session.New(cfg.Home, session.Meta{Project: workspace.Root, Cwd: workspace.Cwd, Model: "same"})
-	c, err := h.Open(t.Context(), workspace, store, nil, nil)
+	c, err := h.Open(t.Context(), workspace, store, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -61,6 +61,20 @@ func (_c *QuestionWaitCreate) SetNillableDeadlineMs(v *int64) *QuestionWaitCreat
 	return _c
 }
 
+// SetAsynchronous sets the "asynchronous" field.
+func (_c *QuestionWaitCreate) SetAsynchronous(v bool) *QuestionWaitCreate {
+	_c.mutation.SetAsynchronous(v)
+	return _c
+}
+
+// SetNillableAsynchronous sets the "asynchronous" field if the given value is not nil.
+func (_c *QuestionWaitCreate) SetNillableAsynchronous(v *bool) *QuestionWaitCreate {
+	if v != nil {
+		_c.SetAsynchronous(*v)
+	}
+	return _c
+}
+
 // SetResolvedAt sets the "resolved_at" field.
 func (_c *QuestionWaitCreate) SetResolvedAt(v int64) *QuestionWaitCreate {
 	_c.mutation.SetResolvedAt(v)
@@ -150,6 +164,10 @@ func (_c *QuestionWaitCreate) defaults() {
 		v := questionwait.DefaultDeadlineMs
 		_c.mutation.SetDeadlineMs(v)
 	}
+	if _, ok := _c.mutation.Asynchronous(); !ok {
+		v := questionwait.DefaultAsynchronous
+		_c.mutation.SetAsynchronous(v)
+	}
 	if _, ok := _c.mutation.ResolvedAt(); !ok {
 		v := questionwait.DefaultResolvedAt
 		_c.mutation.SetResolvedAt(v)
@@ -176,6 +194,9 @@ func (_c *QuestionWaitCreate) check() error {
 	}
 	if _, ok := _c.mutation.DeadlineMs(); !ok {
 		return &ValidationError{Name: "deadline_ms", err: errors.New(`cloud: missing required field "QuestionWait.deadline_ms"`)}
+	}
+	if _, ok := _c.mutation.Asynchronous(); !ok {
+		return &ValidationError{Name: "asynchronous", err: errors.New(`cloud: missing required field "QuestionWait.asynchronous"`)}
 	}
 	if _, ok := _c.mutation.ResolvedAt(); !ok {
 		return &ValidationError{Name: "resolved_at", err: errors.New(`cloud: missing required field "QuestionWait.resolved_at"`)}
@@ -233,6 +254,10 @@ func (_c *QuestionWaitCreate) createSpec() (*QuestionWait, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.DeadlineMs(); ok {
 		_spec.SetField(questionwait.FieldDeadlineMs, field.TypeInt64, value)
 		_node.DeadlineMs = value
+	}
+	if value, ok := _c.mutation.Asynchronous(); ok {
+		_spec.SetField(questionwait.FieldAsynchronous, field.TypeBool, value)
+		_node.Asynchronous = value
 	}
 	if value, ok := _c.mutation.ResolvedAt(); ok {
 		_spec.SetField(questionwait.FieldResolvedAt, field.TypeInt64, value)
@@ -394,6 +419,18 @@ func (u *QuestionWaitUpsert) AddDeadlineMs(v int64) *QuestionWaitUpsert {
 	return u
 }
 
+// SetAsynchronous sets the "asynchronous" field.
+func (u *QuestionWaitUpsert) SetAsynchronous(v bool) *QuestionWaitUpsert {
+	u.Set(questionwait.FieldAsynchronous, v)
+	return u
+}
+
+// UpdateAsynchronous sets the "asynchronous" field to the value that was provided on create.
+func (u *QuestionWaitUpsert) UpdateAsynchronous() *QuestionWaitUpsert {
+	u.SetExcluded(questionwait.FieldAsynchronous)
+	return u
+}
+
 // SetResolvedAt sets the "resolved_at" field.
 func (u *QuestionWaitUpsert) SetResolvedAt(v int64) *QuestionWaitUpsert {
 	u.Set(questionwait.FieldResolvedAt, v)
@@ -546,6 +583,20 @@ func (u *QuestionWaitUpsertOne) AddDeadlineMs(v int64) *QuestionWaitUpsertOne {
 func (u *QuestionWaitUpsertOne) UpdateDeadlineMs() *QuestionWaitUpsertOne {
 	return u.Update(func(s *QuestionWaitUpsert) {
 		s.UpdateDeadlineMs()
+	})
+}
+
+// SetAsynchronous sets the "asynchronous" field.
+func (u *QuestionWaitUpsertOne) SetAsynchronous(v bool) *QuestionWaitUpsertOne {
+	return u.Update(func(s *QuestionWaitUpsert) {
+		s.SetAsynchronous(v)
+	})
+}
+
+// UpdateAsynchronous sets the "asynchronous" field to the value that was provided on create.
+func (u *QuestionWaitUpsertOne) UpdateAsynchronous() *QuestionWaitUpsertOne {
+	return u.Update(func(s *QuestionWaitUpsert) {
+		s.UpdateAsynchronous()
 	})
 }
 
@@ -872,6 +923,20 @@ func (u *QuestionWaitUpsertBulk) AddDeadlineMs(v int64) *QuestionWaitUpsertBulk 
 func (u *QuestionWaitUpsertBulk) UpdateDeadlineMs() *QuestionWaitUpsertBulk {
 	return u.Update(func(s *QuestionWaitUpsert) {
 		s.UpdateDeadlineMs()
+	})
+}
+
+// SetAsynchronous sets the "asynchronous" field.
+func (u *QuestionWaitUpsertBulk) SetAsynchronous(v bool) *QuestionWaitUpsertBulk {
+	return u.Update(func(s *QuestionWaitUpsert) {
+		s.SetAsynchronous(v)
+	})
+}
+
+// UpdateAsynchronous sets the "asynchronous" field to the value that was provided on create.
+func (u *QuestionWaitUpsertBulk) UpdateAsynchronous() *QuestionWaitUpsertBulk {
+	return u.Update(func(s *QuestionWaitUpsert) {
+		s.UpdateAsynchronous()
 	})
 }
 

@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"strconv"
 	"strings"
 	"testing"
@@ -10,98 +11,93 @@ import (
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/event"
 	"clara/ent/cloud/questionwait"
+	"clara/ent/cloud/run"
 	"clara/pkg/model"
+	"clara/pkg/tool"
 )
 
-func TestSynchronousQuestionSuspendsAndRestoresToolResult(t *testing.T) {
+func TestQuestionsMergeAndEndTurn(t *testing.T) {
 	s := testService(t)
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
-	chat := ordinaryTest(t, s)
-	if err := s.SetPlanMode(ctx, "one", chat.ID, true); err != nil {
+	ctx := t.Context()
+	chat, err := s.Create(ctx, "one", "", false)
+	if err != nil {
 		t.Fatal(err)
 	}
-	submitTest(t, s, chat.ID, "\u8be2\u95ee\u540e\u7ee7\u7eed", "steer")
+	submitTest(t, s, chat.ID, "ask", "steer")
 	j := nextJob(t, s, chat.ID)
 	language := &capturedPromptModel{reply: func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
 		if step == 1 {
 			return residentPartsStream(
-				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "sync-question", ToolCallName: questionToolName, ToolCallInput: "{\"questions\":[{\"id\":\"choice\",\"text\":\"\u9009\u62e9\",\"options\":[\"\u4e00\",\"\u4e8c\"]},{\"id\":\"text\",\"text\":\"\u4e3a\u4ec0\u4e48\uff1f\"}]}"},
-				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "not-dispatched", ToolCallName: questionToolName, ToolCallInput: "{\"questions\":[{\"id\":\"later\",\"text\":\"\u53e6\u4e00\u7ec4\u95ee\u9898\"}]}"},
+				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "a", ToolCallName: tool.QuestionTool, ToolCallInput: `{"questions":[{"id":"x","text":"Choose","options":["A","B"]},{"id":"y","text":"Why?"}]}`},
+				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "skip", ToolCallName: "list", ToolCallInput: `{"path":"/"}`},
+				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "b", ToolCallName: tool.QuestionTool, ToolCallInput: `{"questions":[{"id":"x","text":"Other?"}]}`},
+				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "c", ToolCallName: tool.AsyncQuestionTool, ToolCallInput: `{"questions":[{"id":"x","text":"Async?"}]}`},
 				model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls, Usage: model.Usage{TotalTokens: 5}},
 			), nil
 		}
 		results := questionTestResults(call)
-		if result, ok := results["sync-question"].(model.ToolResultOutputContentText); !ok || result.Text != "{\"choice\":\" \u81ea\u5b9a\u4e49\u7b54\u6848 \"}" {
-			t.Errorf("recovered synchronous result = %v", results["sync-question"])
+		for _, key := range []string{"a", "b", "c"} {
+			if r, ok := results[key].(model.ToolResultOutputContentText); !ok || !strings.Contains(r.Text, `"status":"posted"`) {
+				t.Errorf("missing receipt %v", results)
+			}
 		}
-		if _, ok := results["not-dispatched"].(model.ToolResultOutputContentError); !ok {
-			t.Errorf("undispatched tool result = %v", results["not-dispatched"])
+		if _, ok := results["skip"].(model.ToolResultOutputContentError); !ok {
+			t.Errorf("executed tool: %v", results)
 		}
-		if strings.Contains(promptLayerText(call, model.MessageRoleUser), "\u81ea\u5b9a\u4e49\u7b54\u6848") {
-			t.Error("synchronous answer was also sent as a user message")
+		user := promptLayerText(call, model.MessageRoleUser)
+		if strings.Count(user, "<send_user_message_question_reply>") != 1 || strings.Count(user, "custom") != 1 || !strings.Contains(user, `"question":"Choose","answer":"A"`) || strings.Contains(user, "Why?") {
+			t.Errorf("bad reply %s", user)
 		}
-		return residentTextStream("\u5df2\u6536\u5230"), nil
+		return residentTextStream("done"), nil
 	}}
 	s.Model = language
 	if err := s.run(ctx, j); err != nil {
 		t.Fatal(err)
 	}
 	if len(language.calls) != 1 {
-		t.Fatalf("suspended run made %d model calls", len(language.calls))
+		t.Fatalf("calls %d", len(language.calls))
 	}
+	countTest(t, 1, s.DB.Run.Query().Where(run.StateEQ(run.StateCompleted)))
 	restarted := New(s.DB, s.Blobs, s.Devices, language, s.MaxTurns, s.Log)
-	pending, err := pendingQuestionsForTest(ctx, restarted.DB.Client, chat.ID)
+	pending, err := pendingQuestionsForTest(ctx, s.DB.Client, chat.ID)
 	if err != nil || len(pending) != 1 || pending[0].Kind != "question" {
-		t.Fatalf("pending synchronous question = %v, %v", pending, err)
+		t.Fatalf("pending %v %v", pending, err)
 	}
-	if runnable, err := runnableOrdinaryForTest(ctx, restarted.DB.Client); err != nil || len(runnable) != 0 {
-		t.Fatalf("restarted service scheduled a waiting turn: %v, %v", runnable, err)
+	var qs []question
+	if err := json.Unmarshal([]byte(pending[0].Body), &qs); err != nil || len(qs) != 4 || qs[0].ItemID == qs[2].ItemID {
+		t.Fatalf("questions %v %v", qs, err)
 	}
-	if err := restarted.run(ctx, j); err != nil || len(language.calls) != 1 {
-		t.Fatalf("suspended run restarted without an answer: %v", err)
-	}
-	sequence := pending[0].ID
-	answers := map[string]string{"choice": " \u81ea\u5b9a\u4e49\u7b54\u6848 "}
-	options := QuestionAnswerOptions{SkippedIDs: []string{"text"}}
-	if err := restarted.Answer(ctx, "one", chat.ID, j.turn, sequence, answers, options); err != nil {
-		t.Fatal(err)
-	}
-	if err := restarted.run(ctx, j); err != nil {
-		t.Fatal(err)
-	}
-	if len(language.calls) != 2 {
-		t.Fatalf("answered run made %d model calls", len(language.calls))
-	}
-	if err := restarted.Answer(ctx, "one", chat.ID, j.turn, sequence, answers, options); err != nil {
-		t.Fatalf("identical retry after completion: %v", err)
-	}
-	if usage, err := monthUsage(ctx, s.DB.Client, "one"); err != nil || usage != 5 {
-		t.Fatalf("suspended step usage = %d, %v", usage, err)
-	}
-	if usage, err := readLatestContextUsage(ctx, s.DB.Client, chat.ID); err != nil || usage == nil ||
-		usage.RunID != j.turn || usage.Calls != 2 || usage.ReportedCalls != 1 || usage.TotalTokens != 5 {
-		t.Fatalf("suspended run observed usage = %+v, %v", usage, err)
-	}
-	countTest(t, 1, s.DB.Event.Query().Where(event.KindEQ("question.answered")))
-}
-
-func TestQuestionToolRequiresPlanForSynchronousWait(t *testing.T) {
-	s := testService(t)
-	ctx := t.Context()
-	j := job{kind: "ordinary"}
-	ask := s.questionTool(ctx, j, &model.Usage{})
-	for _, input := range []string{
-		"{\"questions\":[{\"id\":\"text\",\"text\":\"\u95ee\u9898\"}]}",
-		"{\"timeout_ms\":0,\"questions\":[{\"id\":\"text\",\"text\":\"\u95ee\u9898\"}]}",
-		"{\"timeout_ms\":-1,\"questions\":[{\"id\":\"text\",\"text\":\"\u95ee\u9898\"}]}",
-	} {
-		result, err := ask.Run(ctx, model.ToolCall{ID: "question", Name: questionToolName, Input: input})
-		if err != nil || !result.IsError {
-			t.Fatalf("execution accepted invalid question %s: %+v, %v", input, result, err)
+	for range 2 {
+		if err := restarted.Answer(ctx, "one", chat.ID, j.turn, pending[0].ID, map[string]string{qs[0].ID: "A", qs[2].ID: "custom"}, QuestionAnswerOptions{SkippedIDs: []string{qs[1].ID, qs[3].ID}}); err != nil {
+			t.Fatal(err)
 		}
 	}
-	countTest(t, 0, s.DB.QuestionWait.Query())
+	next := nextJob(t, restarted, chat.ID)
+	if next.turn == j.turn {
+		t.Fatal("reused completed turn")
+	}
+	if err := restarted.run(ctx, next); err != nil {
+		t.Fatal(err)
+	}
+	if title, err := restarted.nextConversationTitleJob(ctx); err != nil || title.UserBody != "ask" || title.AssistantReply != "done" {
+		t.Fatalf("title source %+v, %v", title, err)
+	}
+	countTest(t, 2, s.DB.Run.Query())
+	countTest(t, 1, s.DB.Event.Query().Where(event.KindEQ("question.answered")))
+	if usage, err := monthUsage(ctx, s.DB.Client, "one"); err != nil || usage != 5 {
+		t.Fatalf("usage %v %v", usage, err)
+	}
+}
+
+// Reproduce checkpoints from the old blocking implementation.
+func (s *Service) legacyQuestion(ctx context.Context, j job, call string, questions []question) (questionRequest, error) {
+	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+		return postQuestions(ctx, s.DB, tx, j, &tool.QuestionBatch{ID: call, Sync: true, Questions: questions})
+	})
+	if err != nil {
+		return questionRequest{}, err
+	}
+	return readQuestion(ctx, s.DB.Client, j.turn, call)
 }
 
 func pendingQuestionsForTest(ctx context.Context, client *ent.Client, conversation string) ([]*ent.Event, error) {
@@ -126,136 +122,37 @@ func questionTestResults(call model.Call) map[string]model.ToolResultOutputConte
 
 func TestAsyncQuestionContinuesWithUserMessageAfterEarlyAnswer(t *testing.T) {
 	s := testService(t)
-	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	chat := ordinaryTest(t, s)
-	submitTest(t, s, chat.ID, "\u53d1\u51fa\u5f02\u6b65\u95ee\u9898", "steer")
+	submitTest(t, s, chat.ID, "ask", "steer")
 	j := nextJob(t, s, chat.ID)
-	language := &capturedPromptModel{reply: func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
-		if step == 1 {
+	language := &capturedPromptModel{reply: func(ctx context.Context, call model.Call, step int) (model.StreamResponse, error) {
+		switch step {
+		case 1:
 			return residentPartsStream(
-				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "async-question", ToolCallName: questionToolName, ToolCallInput: "{\"timeout_ms\":60000,\"questions\":[{\"id\":\"text\",\"text\":\"\u4f60\u60f3\u505a\u4ec0\u4e48\uff1f\"}]}"},
-				model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
-			), nil
-		}
-		result, ok := questionTestResults(call)["async-question"].(model.ToolResultOutputContentText)
-		if !ok || !strings.Contains(result.Text, `"status":"posted"`) || strings.Contains(result.Text, "\u53bb\u6563\u6b65") {
-			t.Errorf("async tool receipt = %v", result)
-		}
-		if !strings.Contains(promptLayerText(call, model.MessageRoleUser), "\u4f60\u60f3\u505a\u4ec0\u4e48\uff1f\n\n\u53bb\u6563\u6b65") {
-			t.Error("early answer did not reach the model as quoted user text")
-		}
-		return residentTextStream("\u5df2\u6536\u5230\u5f02\u6b65\u7b54\u6848"), nil
-	}}
-	s.Model = language
-	done := make(chan error, 1)
-	go func() { done <- s.run(ctx, j) }()
-	poll := time.NewTicker(10 * time.Millisecond)
-	defer poll.Stop()
-	for {
-		pending, err := pendingQuestionsForTest(ctx, s.DB.Client, chat.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(pending) == 1 {
-			if pending[0].Kind != "question.async" {
-				t.Fatalf("unexpected pending question: %+v", pending)
+				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "ask", ToolCallName: tool.AsyncQuestionTool, ToolCallInput: `{"questions":[{"id":"text","text":"What?"}]}`},
+				model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls}), nil
+		case 2:
+			pending, err := pendingQuestionsForTest(ctx, s.DB.Client, chat.ID)
+			if err != nil || len(pending) != 1 || pending[0].Kind != "question.async" {
+				t.Fatalf("pending %v %v", pending, err)
 			}
-			if err := s.Answer(ctx, "one", chat.ID, j.turn, pending[0].ID, map[string]string{"text": "\u53bb\u6563\u6b65"}); err != nil {
+			if err := s.Answer(ctx, "one", chat.ID, j.turn, pending[0].ID, map[string]string{"text": "early"}); err != nil {
 				t.Fatal(err)
 			}
-			break
+			return residentPartsStream(model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "list", ToolCallName: "list", ToolCallInput: `{"path":"/"}`}, model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls}), nil
 		}
-		select {
-		case <-ctx.Done():
-			t.Fatal(ctx.Err())
-		case <-poll.C:
+		if !strings.Contains(promptLayerText(call, model.MessageRoleUser), `"question":"What?","answer":"early"`) {
+			t.Error("missing async reply")
 		}
-	}
-	select {
-	case <-ctx.Done():
-		t.Fatal(ctx.Err())
-	case err := <-done:
-		if err != nil || len(language.calls) != 2 {
-			t.Fatalf("early answer did not resume the existing run: %v", err)
-		}
-	}
-}
-
-func TestAsyncQuestionRecoveryUsesStoredDeadline(t *testing.T) {
-	s := testService(t)
-	chat := ordinaryTest(t, s)
-	submitTest(t, s, chat.ID, "\u6062\u590d\u5f02\u6b65\u95ee\u9898", "steer")
-	j := nextJob(t, s, chat.ID)
-
-	initial, cancelInitial := context.WithCancel(t.Context())
-	opened := make(chan struct{})
-	s.Model = &capturedPromptModel{reply: func(_ context.Context, _ model.Call, step int) (model.StreamResponse, error) {
-		if step != 1 {
-			t.Error("initial run made an unexpected model call")
-		}
-		return residentPartsStream(
-			model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "async-restart", ToolCallName: questionToolName, ToolCallInput: "{\"timeout_ms\":60000,\"questions\":[{\"id\":\"text\",\"text\":\"\u5f85\u56de\u7b54\u7684\u95ee\u9898\"}]}"},
-			model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
-		), nil
+		return residentTextStream("done"), nil
 	}}
-	go func() {
-		defer close(opened)
-		_ = s.run(initial, j)
-	}()
-	defer func() {
-		cancelInitial()
-		<-opened
-	}()
-
-	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
-	defer cancel()
-	var sequence int64
-	tick := time.NewTicker(10 * time.Millisecond)
-	defer tick.Stop()
-	for sequence == 0 {
-		pending, err := pendingQuestionsForTest(ctx, s.DB.Client, chat.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(pending) == 1 {
-			sequence = pending[0].ID
-			break
-		}
-		select {
-		case <-ctx.Done():
-			t.Fatal(ctx.Err())
-		case <-tick.C:
-		}
+	s.Model = language
+	if err := s.run(ctx, j); err != nil || len(language.calls) != 3 {
+		t.Fatalf("steps=%d err=%v", len(language.calls), err)
 	}
-	cancelInitial()
-	<-opened
-	deadline := now() + 75
-	if err := s.DB.QuestionWait.Update().Where(questionwait.EventSequenceEQ(sequence)).SetDeadlineMs(deadline).Exec(ctx); err != nil {
-		t.Fatal(err)
-	}
-
-	language := &capturedPromptModel{reply: func(_ context.Context, call model.Call, _ int) (model.StreamResponse, error) {
-		if now() < deadline {
-			t.Error("recovered run advanced before the stored deadline")
-		}
-		result, ok := questionTestResults(call)["async-restart"].(model.ToolResultOutputContentText)
-		if !ok || !strings.Contains(result.Text, `"status":"posted"`) {
-			t.Errorf("recovered async tool receipt = %v", result)
-		}
-		return residentTextStream("\u53ef\u4ee5\u7ee7\u7eed"), nil
-	}}
-	restarted := New(s.DB, s.Blobs, s.Devices, language, s.MaxTurns, s.Log)
-	if err := restarted.run(ctx, j); err != nil {
-		t.Fatal(err)
-	}
-	pending, err := pendingQuestionsForTest(ctx, s.DB.Client, chat.ID)
-	if err != nil || len(pending) != 1 || pending[0].ID != sequence || now() < deadline {
-		t.Fatalf("expired async question was not retained: %v, %v", pending, err)
-	}
-	if err := s.Answer(ctx, "one", chat.ID, j.turn, sequence, map[string]string{"text": "\u8fdf\u5230\u7684\u7b54\u6848"}); err != nil {
-		t.Fatal(err)
-	}
+	countTest(t, 1, s.DB.Run.Query())
 }
 
 func TestQuestionAnswerUTF8ByteLimits(t *testing.T) {
@@ -279,24 +176,67 @@ func TestQuestionAnswerUTF8ByteLimits(t *testing.T) {
 }
 
 func TestQuestionValidationAcceptsLargeGroupsAndChecksEveryChoice(t *testing.T) {
-	var in questionInput
-	if in.validate() == nil {
+	var questions []question
+	if tool.ValidateQuestions(questions) == nil {
 		t.Fatal("empty question group accepted")
 	}
 	for i := range 9 {
 		id := strconv.Itoa(i)
-		in.Questions = append(in.Questions, question{ID: id, Text: id})
+		questions = append(questions, question{ID: id, Text: id})
 	}
-	last := &in.Questions[8]
+	last := &questions[8]
 	for i := range 17 {
 		last.Options = append(last.Options, strconv.Itoa(i))
 	}
 	last.Recommended = last.Options[16]
-	if err := in.validate(); err != nil {
+	if err := tool.ValidateQuestions(questions); err != nil {
 		t.Fatal(err)
 	}
 	last.Options = append(last.Options, " ")
-	if in.validate() == nil {
+	if tool.ValidateQuestions(questions) == nil {
 		t.Fatal("empty trailing choice accepted")
+	}
+}
+
+func TestRecoverQuestionBatchAndSkipAll(t *testing.T) {
+	s := testService(t)
+	ctx := t.Context()
+	chat := ordinaryTest(t, s)
+	submitTest(t, s, chat.ID, "ask", "steer")
+	j := nextJob(t, s, chat.ID)
+	state := startedContinueFixture(t, s, j)
+	state.StagedQuestionUsage = &model.Usage{TotalTokens: 7}
+	state.Staged = []model.Message{{Role: model.MessageRoleAssistant, Content: []model.MessagePart{
+		model.ToolCallPart{ToolCallID: "first", ToolName: tool.AsyncQuestionTool, Input: `{"questions":[{"id":"a","text":"First"}]}`},
+		model.ToolCallPart{ToolCallID: "second", ToolName: tool.QuestionTool, Input: `{"questions":[{"id":"b","text":"Second"}]}`},
+	}}}
+	state.saveToolResult(model.ToolResultPart{ToolCallID: "first", Output: model.ToolResultOutputContentText{Text: `{"status":"posted","question_id":"msg_a"}`}})
+	if err := s.save(ctx, j, state); err != nil {
+		t.Fatal(err)
+	}
+	restarted := New(s.DB, s.Blobs, s.Devices, s.Model, s.MaxTurns, s.Log)
+	if err := restarted.run(ctx, j); err != nil {
+		t.Fatal(err)
+	}
+	pending, err := pendingQuestionsForTest(ctx, s.DB.Client, chat.ID)
+	if err != nil || len(pending) != 1 || pending[0].Kind != "question" {
+		t.Fatalf("pending %v %v", pending, err)
+	}
+	var qs []question
+	if err := json.Unmarshal([]byte(pending[0].Body), &qs); err != nil || len(qs) != 2 || qs[0].ItemID != tool.QuestionItemID(tool.AsyncQuestionTool, "msg_a", 0) || qs[1].Text != "Second" {
+		t.Fatalf("restored questions %v %v", qs, err)
+	}
+	for range 2 {
+		if err := restarted.Answer(ctx, "one", chat.ID, j.turn, pending[0].ID, nil, QuestionAnswerOptions{SkippedIDs: []string{qs[0].ID, qs[1].ID}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	countTest(t, 1, s.DB.Run.Query().Where(run.StateEQ(run.StateCompleted)))
+	countTest(t, 1, s.DB.Run.Query())
+	countTest(t, 1, s.DB.Message.Query())
+	countTest(t, 0, s.DB.QuestionWait.Query().Where(questionwait.ResolvedAtEQ(0)))
+	countTest(t, 1, s.DB.Event.Query().Where(event.KindEQ("question.answered")))
+	if usage, err := monthUsage(ctx, s.DB.Client, "one"); err != nil || usage != 7 {
+		t.Fatalf("usage %d %v", usage, err)
 	}
 }

@@ -51,7 +51,6 @@ export type ComposerProps = {
   knowledgeContext?: KnowledgeChatReference
   knowledgePending?: boolean
   suspended?: boolean
-  questionOpen?: boolean
   docked?: boolean
   planIconOnly?: boolean
   onInputActivity?: (active: boolean) => void

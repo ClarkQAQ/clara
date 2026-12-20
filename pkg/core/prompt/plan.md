@@ -14,7 +14,7 @@
 ## Hand over the plan
 
 - Answer standalone informational questions directly without a plan block.
-- For a plan or implementation request, deliver the plan as soon as all material decisions are settled. After the user answers a question, incorporate the answer and continue planning in the same turn.
+- For a plan or implementation request, deliver the plan as soon as all material decisions are settled. When the user answers a question, incorporate the answer and continue planning.
 - For revisions, provide a complete replacement. If the user only asks about an existing proposal, answer briefly and repeat the unchanged plan block.
 - Give the plan a descriptive title. Cover the outcome, main changes, verification and any assumptions that affect implementation. Include relevant interface changes, failure cases and compatibility decisions.
 

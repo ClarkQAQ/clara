@@ -56,7 +56,7 @@ func TestMCPToolsFromHTTP(t *testing.T) {
 	}
 	space := initial.Workspace
 	store := session.New(host.Config.Home, session.Meta{Project: space.Root, Cwd: space.Cwd, Model: "fixture"})
-	conversation, err := host.Open(t.Context(), space, store, nil, nil)
+	conversation, err := host.Open(t.Context(), space, store, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,6 +121,7 @@ func TestReviewChangesAreReadOnlyAndCoverWorktree(t *testing.T) {
 }
 
 func TestSteeringFollowupAndQuestion(t *testing.T) {
+	entered, release := make(chan struct{}), make(chan struct{})
 	model := fixtureModel{reply: func(call modelapi.Call) (*modelapi.Response, error) {
 		payload, _ := json.Marshal(call.Prompt)
 		data := string(payload)
@@ -140,13 +141,20 @@ func TestSteeringFollowupAndQuestion(t *testing.T) {
 		}
 		for _, message := range call.Prompt {
 			if message.Role == modelapi.MessageRoleTool {
-				if !strings.Contains(data, "option 1") {
-					return nil, fmt.Errorf("missing the question response")
+				if !strings.Contains(data, "steer answer") {
+					close(entered)
+					select {
+					case <-release:
+					case <-t.Context().Done():
+						return nil, t.Context().Err()
+					}
+				} else if !strings.Contains(data, "send_user_message_question_reply") {
+					return nil, fmt.Errorf("missing structured answer")
 				}
 				return demoText("Question answered."), nil
 			}
 		}
-		return toolReply("request_user_input", map[string]any{"questions": []map[string]any{
+		return toolReply("request_user_input_async", map[string]any{"questions": []map[string]any{
 			{"id": "first", "text": "Pick an option", "options": []string{"option 1", "option 2"}},
 		}}, 1), nil
 	}}
@@ -158,14 +166,21 @@ func TestSteeringFollowupAndQuestion(t *testing.T) {
 		t.Fatal(err)
 	}
 	select {
-	case question := <-c.Questions.Requests:
+	case <-entered:
+		pending := c.Store.PendingQuestions()
+		if len(pending) != 1 || pending[0].Sync {
+			t.Fatalf("pending: %v", pending)
+		}
+		if err := run.Steer(pending[0].Answer(map[string]string{"first": "option 1"})); err != nil {
+			t.Fatal(err)
+		}
 		if accepted, err := c.QueueFiles(ctx, run, "steer answer", false, []modelapi.FilePart{{Filename: "steer.png", MediaType: "image/png", Data: imageFixture(t)}}); err != nil || !accepted {
 			t.Fatal(err)
 		}
 		if accepted, err := c.QueueFiles(ctx, run, "follow-up answer", true, []modelapi.FilePart{{Filename: "follow.png", MediaType: "image/png", Data: imageFixture(t)}}); err != nil || !accepted {
 			t.Fatal(err)
 		}
-		question.Answer <- map[string]string{"first": "option 1"}
+		close(release)
 	case <-ctx.Done():
 		t.Fatal("expected a user question")
 	}

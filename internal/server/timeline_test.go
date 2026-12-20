@@ -438,6 +438,10 @@ func checkPendingQuestionSurvivesTimelinePagination(t *testing.T, database *stor
 	var matches int
 	for _, message := range latest.Messages {
 		if message.QuestionQuote == "\u9009\u4ec0\u4e48\u989c\u8272\uff1f" && message.Text == answer.Answers["color"] && message.Role == "user" {
+			if len(message.QuestionReplies) != 1 || message.QuestionReplies[0].Question != message.QuestionQuote ||
+				message.QuestionReplies[0].Answer != message.Text || message.QuestionReplies[0].QuestionItemId != `["request_user_input_async","tool-call",0]` {
+				t.Fatalf("unexpected structured reply %v", message.QuestionReplies)
+			}
 			matches++
 		}
 	}

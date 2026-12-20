@@ -11,7 +11,7 @@ Use `clara-ui` for native charts, comparisons, metrics, and follow-up choices. E
 - button: label string, prompt? string.
 - form: title? string, fields array, submit? string, prompt? string. Each field has a label and a type of "text", "number", "select", "multiselect", "range", or "date". Use options string[] for choices, min, max and step numbers for numeric controls, and required? boolean.
 
-Buttons and forms append a draft for the user to review and send. Use request_user_input when you need to wait for an answer.
+Buttons and forms append a draft for the user to review and send. Use request_user_input to end the turn for a required decision, or request_user_input_async to continue independent work.
 
 ```clara-ui
 {"type":"chart","kind":"bar","title":"Orders","labels":["April","May"],"values":[42,56]}

@@ -11,6 +11,7 @@ import (
 	"clara/internal/agent/prompts"
 	"clara/pkg/core"
 	"clara/pkg/model"
+	"clara/pkg/tool"
 )
 
 // ToolBoundaryEvent marks the first tool call durably recorded in an ordinary turn.
@@ -103,7 +104,7 @@ func (state *checkpoint) interruptedToolResult(call model.ToolCallPart) (model.T
 	detail := toolNotDispatched
 	unknown := false
 	switch {
-	case localTaskTool(call.ToolName), call.ToolName == "sleep", call.ToolName == questionToolName,
+	case localTaskTool(call.ToolName), call.ToolName == "sleep", tool.IsQuestion(call.ToolName),
 		call.ToolName == "compress_context", call.ToolName == "fold_context", call.ToolName == faceExpressionToolName,
 		call.ToolName == skipReplyToolName:
 		detail = toolResultLost
@@ -179,6 +180,7 @@ func (state *checkpoint) recoverPending() bool {
 
 func (state *checkpoint) clearStaged() {
 	state.Staged, state.Results, state.Effects, state.ReadCalls, state.StagedFinal = nil, nil, nil, nil, false
+	state.StagedQuestionUsage = nil
 	state.StagedReplyInputID = 0
 }
 

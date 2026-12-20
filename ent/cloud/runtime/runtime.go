@@ -1166,11 +1166,11 @@ func init() {
 	// message.DefaultQuestionQuote holds the default value on creation for the question_quote field.
 	message.DefaultQuestionQuote = messageDescQuestionQuote.Default.(string)
 	// messageDescFeedback is the schema descriptor for feedback field.
-	messageDescFeedback := messageFields[23].Descriptor()
+	messageDescFeedback := messageFields[24].Descriptor()
 	// message.DefaultFeedback holds the default value on creation for the feedback field.
 	message.DefaultFeedback = messageDescFeedback.Default.(int64)
 	// messageDescFeedbackRevision is the schema descriptor for feedback_revision field.
-	messageDescFeedbackRevision := messageFields[24].Descriptor()
+	messageDescFeedbackRevision := messageFields[25].Descriptor()
 	// message.DefaultFeedbackRevision holds the default value on creation for the feedback_revision field.
 	message.DefaultFeedbackRevision = messageDescFeedbackRevision.Default.(int64)
 	messagefeedbackFields := schema.MessageFeedback{}.Fields()
@@ -1213,12 +1213,16 @@ func init() {
 	questionwaitDescDeadlineMs := questionwaitFields[5].Descriptor()
 	// questionwait.DefaultDeadlineMs holds the default value on creation for the deadline_ms field.
 	questionwait.DefaultDeadlineMs = questionwaitDescDeadlineMs.Default.(int64)
+	// questionwaitDescAsynchronous is the schema descriptor for asynchronous field.
+	questionwaitDescAsynchronous := questionwaitFields[6].Descriptor()
+	// questionwait.DefaultAsynchronous holds the default value on creation for the asynchronous field.
+	questionwait.DefaultAsynchronous = questionwaitDescAsynchronous.Default.(bool)
 	// questionwaitDescResolvedAt is the schema descriptor for resolved_at field.
-	questionwaitDescResolvedAt := questionwaitFields[6].Descriptor()
+	questionwaitDescResolvedAt := questionwaitFields[7].Descriptor()
 	// questionwait.DefaultResolvedAt holds the default value on creation for the resolved_at field.
 	questionwait.DefaultResolvedAt = questionwaitDescResolvedAt.Default.(int64)
 	// questionwaitDescAnswers is the schema descriptor for answers field.
-	questionwaitDescAnswers := questionwaitFields[7].Descriptor()
+	questionwaitDescAnswers := questionwaitFields[8].Descriptor()
 	// questionwait.DefaultAnswers holds the default value on creation for the answers field.
 	questionwait.DefaultAnswers = questionwaitDescAnswers.Default.(string)
 	redemptioncodeFields := schema.RedemptionCode{}.Fields()
@@ -1685,6 +1689,10 @@ func init() {
 	submissionDescQuestionQuote := submissionFields[25].Descriptor()
 	// submission.DefaultQuestionQuote holds the default value on creation for the question_quote field.
 	submission.DefaultQuestionQuote = submissionDescQuestionQuote.Default.(string)
+	// submissionDescQuestionTurnID is the schema descriptor for question_turn_id field.
+	submissionDescQuestionTurnID := submissionFields[27].Descriptor()
+	// submission.DefaultQuestionTurnID holds the default value on creation for the question_turn_id field.
+	submission.DefaultQuestionTurnID = submissionDescQuestionTurnID.Default.(string)
 	toolchannelFields := schema.ToolChannel{}.Fields()
 	_ = toolchannelFields
 	// toolchannelDescRevision is the schema descriptor for revision field.

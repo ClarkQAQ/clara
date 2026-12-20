@@ -58,6 +58,8 @@ func (j job) privateFilesUsed(images *imageViewSession) bool {
 func (j job) inPlanMode() bool { return j.kind == "ordinary" && j.plan }
 
 type checkpoint struct {
+	Questions                *tool.QuestionBatch    `json:",omitempty"`
+	StagedQuestionUsage      *model.Usage           `json:",omitempty"`
 	Runtime                  *tool.RuntimeState     `json:",omitempty"`
 	PromptWindow             json.RawMessage        `json:"-"`
 	Temporary                bool                   `json:",omitempty"`
@@ -144,10 +146,34 @@ func (s *Service) execute(ctx context.Context, j job, stream func(context.Contex
 	if err := s.recoverToolEffects(ctx, s.DB.Client, j, state); err != nil {
 		return err
 	}
+	start, usage := len(state.History), state.StagedQuestionUsage
 	if state.recoverPending() {
 		return s.finish(ctx, j, state, "interrupted", storedStatus("execution_interrupted", "An operation started but its outcome is unknown. Check the device or channel before sending a new message."))
 	}
-	if err := s.save(ctx, j, state); err != nil {
+	if batch := tool.CollectQuestions(state.History[start:]); batch != nil {
+		if batch.Sync {
+			state.pauseForQuestions(batch)
+		}
+		if err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+			if _, err := s.DB.LockAccount(ctx, tx, j.account); err != nil {
+				return err
+			}
+			if err := writeCheckpoint(ctx, s.DB, tx, j, state); err != nil {
+				return err
+			}
+			if usage != nil {
+				if err := recordUsage(ctx, tx, j.account, *usage); err != nil {
+					return err
+				}
+			}
+			if !batch.Sync {
+				return postQuestions(ctx, s.DB, tx, j, batch)
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
+	} else if err := s.save(ctx, j, state); err != nil {
 		return err
 	}
 	trackTyping := s.ChannelTyping
@@ -170,7 +196,7 @@ func (s *Service) execute(ctx context.Context, j job, stream func(context.Contex
 					continue
 				}
 			}
-			if j.planID != "" && state.PlanOutcome == "" {
+			if j.planID != "" && state.PlanOutcome == "" && state.Questions == nil {
 				if err := s.continueTrackedPlan(ctx, j, state); err != nil {
 					return err
 				}
@@ -221,10 +247,6 @@ func (s *Service) execute(ctx context.Context, j job, stream func(context.Contex
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			if errors.Is(err, errQuestionPending) {
-				s.Log.DebugContext(ctx, "agent run waiting for user input")
-				return nil
-			}
 			if err := s.recoverToolEffects(ctx, s.DB.Client, j, state); err != nil {
 				return err
 			}
@@ -270,7 +292,7 @@ func (s *Service) begin(ctx context.Context, j job) (*checkpoint, error) {
 			return nil
 		}
 		waiting, err := tx.QuestionWait.Query().Where(questionwait.TurnIDEQ(j.turn),
-			questionwait.ResolvedAtEQ(0), questionwait.DeadlineMsEQ(0)).Exist(ctx)
+			questionwait.ResolvedAtEQ(0), questionwait.Asynchronous(false), questionwait.DeadlineMsEQ(0)).Exist(ctx)
 		if err != nil || waiting {
 			return err
 		}
@@ -555,7 +577,9 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 			}
 			bytes += size
 			quote := limitedReplyQuote(row.QuotedBody, row.QuoteRef, row.ChannelQuote, quoteChars)
-			if row.RevisedRequest {
+			if len(row.QuestionReplies) > 0 {
+				body = row.QuestionReplies.ModelText()
+			} else if row.RevisedRequest {
 				body = withRevisedRequest(withQuestionQuote(body, row.QuestionQuote), quote)
 			} else if row.QuestionQuote != "" {
 				body = withQuestionQuote(body, row.QuestionQuote)
@@ -611,6 +635,7 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 }
 
 type pendingRunInput struct {
+	QuestionReplies                                               tool.QuestionReplies
 	ID, Role, Body, ReplyTo, QuotedBody, ChannelID, QuestionQuote string
 	MessageKey, ChannelLabel, QuoteRef                            string
 	ChannelSource                                                 *wire.InboundSource
@@ -649,7 +674,7 @@ func pendingRunInputs(ctx context.Context, client *ent.Client, j job, root strin
 					row.MessageKey = source.Key
 					row.QuoteRef = messageReference(source)
 					row.ChannelID, row.ChannelLabel, row.ChannelSource = source.ChannelID, source.ChannelLabel, source.ChannelSource
-					row.CreatedAt, row.QuestionQuote = source.CreatedAt, source.QuestionQuote
+					row.CreatedAt, row.QuestionQuote, row.QuestionReplies = source.CreatedAt, source.QuestionQuote, source.QuestionReplies
 					sources = append(sources, source)
 				}
 			}
@@ -694,7 +719,7 @@ func pendingRunInputs(ctx context.Context, client *ent.Client, j job, root strin
 			}
 			inputs = append(inputs, pendingRunInput{ID: source.Key, Role: source.Role, Body: body, ReplyTo: source.ReplyTo,
 				Attachments: files[source.Key], ChannelID: source.ChannelID, ChannelLabel: source.ChannelLabel,
-				ChannelSource: source.ChannelSource, QuestionQuote: source.QuestionQuote,
+				ChannelSource: source.ChannelSource, QuestionQuote: source.QuestionQuote, QuestionReplies: source.QuestionReplies,
 				CreatedAt: source.CreatedAt, MessageID: source.ID, MessageKey: source.Key, QuoteRef: messageReference(source), RevisedRequest: revised[source.Key]})
 		}
 	}
@@ -841,9 +866,9 @@ func (s *Service) streamConversation(ctx context.Context, j job, state *checkpoi
 	return s.streamModel(ctx, j, state, language, tools, cwd, role)
 }
 
-func (s *Service) appendRunTools(ctx context.Context, j job, tools []tool.Tool, language model.LanguageModel, views *imageViewSession, editor *contextEditor, tasks *tool.TaskScope, stepUsage *model.Usage) []tool.Tool {
+func appendRunTools(j job, tools []tool.Tool, language model.LanguageModel, views *imageViewSession, editor *contextEditor, tasks *tool.TaskScope) []tool.Tool {
 	if j.kind == "ordinary" {
-		tools = append(tools, s.questionTool(ctx, j, stepUsage))
+		tools = append(tools, tool.QuestionTools()...)
 	}
 	if views.limits.supported {
 		tools = append(tools, views.pdfReadTool(tasks))
@@ -1115,7 +1140,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			_, _ = j.researchCleanup.run(cleanup, closeTaskScope)
 		}()
 	}
-	tools = s.appendRunTools(ctx, j, tools, language, imageViews, editor, tasks, &stepUsage)
+	tools = appendRunTools(j, tools, language, imageViews, editor, tasks)
 	runtime := s.turnRuntime(ctx, j, state, tasks)
 	if j.runtimeMode == core.Persistent && !runtime.Planning {
 		tools = append(tools, runtime.Sleep())
@@ -1382,6 +1407,9 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 					if !ok || call.ProviderExecuted {
 						continue
 					}
+					if tool.IsQuestion(call.ToolName) {
+						state.StagedQuestionUsage = new(stepUsage)
+					}
 					stepHasSkipReply = stepHasSkipReply || call.ToolName == skipReplyToolName
 					stepHasMessageSend = stepHasMessageSend || call.ToolName == "message_send"
 					lastLocalToolCall = call.ToolCallID
@@ -1442,7 +1470,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			if !details {
 				return s.emitRunning(ctx, j, "tool", call.ToolName)
 			}
-			if call.ToolName == questionToolName {
+			if tool.IsQuestion(call.ToolName) {
 				return nil
 			}
 			sequence, err := s.recordToolCall(ctx, j, call)
@@ -1491,7 +1519,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			if j.planID != "" && info.Name == "update_plan" {
 				return nil
 			}
-			if info.Effect == tool.EffectRead || localTaskTool(info.Name) || info.Name == questionToolName || info.Name == "compress_context" || info.Name == "fold_context" ||
+			if info.Effect == tool.EffectRead || localTaskTool(info.Name) || tool.IsQuestion(info.Name) || info.Name == "compress_context" || info.Name == "fold_context" ||
 				(info.Name == faceExpressionToolName && info.Effect == tool.EffectInteraction) {
 				return nil
 			}
@@ -1504,9 +1532,6 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 		OnToolResult: func(result model.ToolResultContent) error {
 			if result.ProviderExecuted {
 				return nil
-			}
-			if result.ToolName == questionToolName && result.ClientMetadata == pendingQuestionResult {
-				return errQuestionPending
 			}
 			if state.Results == nil {
 				return nil
@@ -1551,6 +1576,10 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				state.Final = text.String()
 			}
 			state.Complete = state.Complete || step.FinishReason == model.FinishReasonStop
+			batch := tool.CollectQuestions(messages)
+			if batch != nil && batch.Sync {
+				state.pauseForQuestions(batch)
+			}
 			if err := s.DB.Write(ctx, func(tx *ent.Tx) error {
 				if _, err := s.DB.LockAccount(ctx, tx, j.account); err != nil {
 					return err
@@ -1570,6 +1599,11 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				}
 				if err := writeCheckpoint(ctx, s.DB, tx, j, state); err != nil {
 					return err
+				}
+				if batch != nil && !batch.Sync {
+					if err := postQuestions(ctx, s.DB, tx, j, batch); err != nil {
+						return err
+					}
 				}
 				if err := recordUsage(ctx, tx, j.account, step.Usage); err != nil {
 					return err
@@ -1599,6 +1633,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 		},
 	}
 	runtime.Bind(&call)
+	tool.BindQuestions(&call)
 	_, err := engine.Stream(ctx, call)
 	if steeringErr != nil {
 		state.ModelReplayable = new(false)
@@ -1705,6 +1740,14 @@ func finishTurnForState(ctx context.Context, db *store.Store, tx *ent.Tx, j job,
 				if err != nil && !ent.IsNotFound(err) {
 					return err
 				}
+				if input != nil && len(input.QuestionReplies) > 0 {
+					// A question-only first turn leaves the title job for the first final reply.
+					input, err = tx.Message.Query().Where(message.ConversationIDEQ(j.conversation), message.RoleIn("user", "channel"),
+						message.HasTurnInputsWith(turninput.DeliveredEQ(true))).Order(message.ByID()).First(ctx)
+					if err != nil {
+						return err
+					}
+				}
 				if input != nil {
 					update := tx.ConversationTitleJob.UpdateOneID(pending.ID).SetTurnID(j.turn).SetMessageID(input.ID)
 					if state.PrivateImage {
@@ -1757,11 +1800,17 @@ func finishTurnForState(ctx context.Context, db *store.Store, tx *ent.Tx, j job,
 	if _, err := tx.Event.Delete().Where(event.TurnIDEQ(j.turn), event.KindIn("text.delta", "reasoning.preview", ModelRetryEvent, ModelRetryEndEvent)).Exec(ctx); err != nil {
 		return err
 	}
-	if err := finishDelegations(ctx, db, tx, j.turn, status, state.Final, detail, state.ContinuationSequence); err != nil {
-		return err
-	}
-	if err := cancelSynchronousQuestions(ctx, db, tx, j); err != nil {
-		return err
+	if status == "completed" && state.Questions != nil {
+		if err := postQuestions(ctx, db, tx, j, state.Questions); err != nil {
+			return err
+		}
+	} else {
+		if err := finishDelegations(ctx, db, tx, j.turn, status, state.Final, detail, state.ContinuationSequence); err != nil {
+			return err
+		}
+		if err := cancelSynchronousQuestions(ctx, db, tx, j); err != nil {
+			return err
+		}
 	}
 	if err := releaseInputs(ctx, db, tx, j); err != nil {
 		return err

@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"bytes"
+	wire "clara/pkg/appwire"
 	"strings"
 	"testing"
 	"time"
@@ -9,7 +10,6 @@ import (
 	"clara/pkg/core"
 	"clara/pkg/model"
 
-	"clara/internal/coding"
 	session "clara/internal/store/code"
 )
 
@@ -71,7 +71,7 @@ func TestLayoutOffsetsAndClippingPreserveCursor(t *testing.T) {
 }
 
 func TestQuestionCursorFollowsNotesAndFreeAnswer(t *testing.T) {
-	request := coding.QuestionRequest{Items: []coding.Question{{ID: "one", Question: "Choose an option", Options: []coding.QuestionOption{{Label: "Yes"}, {Label: "No"}}}}}
+	request := wire.QuestionSet{Items: []wire.Question{{ID: "one", Text: "Choose an option", Options: []wire.QuestionOption{{Label: "Yes"}, {Label: "No"}}}}}
 	q := newQuestionForm(request)
 	p := painter{width: 40, height: 20}
 	if q.layout(&p).cursor != nil {

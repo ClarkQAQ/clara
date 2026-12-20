@@ -1,8 +1,8 @@
 package terminal
 
 import (
-	"clara/internal/coding"
 	session "clara/internal/store/code"
+	wire "clara/pkg/appwire"
 	"context"
 	"encoding/json"
 	"strconv"
@@ -259,8 +259,8 @@ func TestTransientViewsShareOneBottomBlankLine(t *testing.T) {
 		}
 	}
 	assertBottom("Ready")
-	a.question = newQuestionForm(coding.QuestionRequest{Items: []coding.Question{
-		{Question: "Pick an option", Options: []coding.QuestionOption{{Label: "First"}}},
+	a.question = newQuestionForm(wire.QuestionSet{Items: []wire.Question{
+		{Text: "Pick an option", Options: []wire.QuestionOption{{Label: "First"}}},
 	}})
 	a.handle(key{code: "tab"})
 	assertBottom("enter to submit answer")

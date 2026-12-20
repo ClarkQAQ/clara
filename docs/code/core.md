@@ -28,6 +28,12 @@ The terminal example supports `/plan`, `/agent`, `/cancel`, `/follow TEXT`, `/an
 
 Use `-demo` to test interaction with a deterministic model. Run `go run ./examples/coding` to verify failure reproduction, search, Hashline editing, and a successful test rerun in a temporary Go project.
 
+## Question tools
+
+Register `tool.QuestionTools()` for both modes and call `tool.BindQuestions(&call)` after installing the host's callbacks. Each tool returns its own posting receipt. Use `tool.CollectQuestions(step.Messages)` once for each completed model step. Persist the returned batch with the step if the host supports session recovery. A synchronous group ends the turn. An asynchronous group allows further work.
+
+Use the group's question IDs as keys for answers. For example, `/answer {"color":"Blue","style":"Custom"}` submits the oldest pending group in the terminal example. Build one user message with `batch.Answer(answers)`. Use `batch.Replies(answers).Display()` for the visible quotes. End the group without model input if all items were skipped. The example hosts keep pending groups in memory. Clara Code and Cloud persist them with the session.
+
 ## Assembly in a Go Host
 
 ```go

@@ -3,18 +3,18 @@ package terminal
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"io"
 	"strings"
 	"testing"
 
-	"clara/pkg/core"
-	"clara/pkg/core/prompt"
-	"clara/pkg/model"
-
 	"clara/internal/coding"
 	"clara/internal/setting"
 	session "clara/internal/store/code"
+	wire "clara/pkg/appwire"
+	"clara/pkg/core"
+	"clara/pkg/core/prompt"
+	"clara/pkg/model"
+	"clara/pkg/tool"
 )
 
 func TestStructuredQuestionAndLegacyOptions(t *testing.T) {
@@ -22,21 +22,15 @@ func TestStructuredQuestionAndLegacyOptions(t *testing.T) {
 		`{"questions":[{"id":"choice","header":"Display","question":"Is this working?","options":[{"label":"Yes","description":"Works as expected."},{"label":"No","description":"Needs changes."}]}]}`,
 		`{"questions":[{"id":"choice","text":"Is this working?","options":["Yes","No"]}]}`,
 	} {
-		q := coding.NewQuestions()
-		done := make(chan model.ToolResponse, 1)
-		go func() {
-			response, err := q.Tool().Run(t.Context(), model.ToolCall{Input: input})
-			if err != nil {
-				response = model.NewTextErrorResponse(err.Error())
-			}
-			done <- response
-		}()
-		var request coding.QuestionRequest
-		select {
-		case request = <-q.Requests:
-		case response := <-done:
-			t.Fatalf("question rejected: %+v", response)
+		result, err := tool.QuestionTools()[0].Run(t.Context(), model.ToolCall{ID: "call", Input: input})
+		if err != nil || result.IsError || !result.StopTurn {
+			t.Fatalf("post: %+v %v", result, err)
 		}
+		batch := tool.CollectQuestions([]model.Message{
+			{Role: model.MessageRoleAssistant, Content: []model.MessagePart{model.ToolCallPart{ToolCallID: "call", ToolName: tool.QuestionTool, Input: input}}},
+			{Role: model.MessageRoleTool, Content: []model.MessagePart{model.ToolResultPart{ToolCallID: "call", Output: model.ToolResultOutputContentText{Text: result.Content}}}},
+		})
+		request := coding.FormQuestions(*batch)
 		form := newQuestionForm(request)
 		p := painter{width: 100, height: 24, color: true}
 		if rows := strings.Join(form.layout(&p).rows, "\n"); !strings.Contains(rows, "Question 1/1 (1 unanswered)") || !strings.Contains(rows, "1. Yes") || !strings.Contains(rows, "None of the above") {
@@ -56,19 +50,8 @@ func TestStructuredQuestionAndLegacyOptions(t *testing.T) {
 		if !form.key(key{code: "enter"}) {
 			t.Fatal("did not submit answer")
 		}
-		response := <-done
-		if response.IsError {
-			t.Fatal(response.Content)
-		}
-		var result struct {
-			Answers map[string]coding.QuestionAnswer
-		}
-		if err := json.Unmarshal([]byte(response.Content), &result); err != nil {
-			t.Fatal(err)
-		}
-		answer := result.Answers["choice"]
-		if len(answer.Answers) != 1 || answer.Answers[0] != "No" || answer.Notes != "Please adjust the layout." {
-			t.Fatalf("answer %+v", answer)
+		if form.answers["choice"] != "No\nPlease adjust the layout." {
+			t.Fatalf("answers %v", form.answers)
 		}
 	}
 }
@@ -78,9 +61,9 @@ func TestQuestionNoteCancellationReturnsToSelection(t *testing.T) {
 		t.Run(cancel, func(t *testing.T) {
 			a := testApp(t)
 			a.run = &core.Run{ID: "question"}
-			request := coding.QuestionRequest{Items: []coding.Question{
-				{ID: "pick", Question: "Pick a direction", Options: []coding.QuestionOption{{Label: "First"}, {Label: "Second"}}},
-			}, Answer: make(chan map[string]string, 1)}
+			request := wire.QuestionSet{Items: []wire.Question{
+				{ID: "pick", Text: "Pick a direction", Options: []wire.QuestionOption{{Label: "First"}, {Label: "Second"}}},
+			}}
 			form := newQuestionForm(request)
 			a.question = form
 			a.handle(key{code: "down"})
@@ -101,15 +84,8 @@ func TestQuestionNoteCancellationReturnsToSelection(t *testing.T) {
 				t.Fatalf("selection view was not restored: %+v", view)
 			}
 			a.handle(key{code: "enter"})
-			if a.question != nil || len(request.Answer) != 1 {
-				t.Fatal("did not submit selection")
-			}
-			var answer coding.QuestionAnswer
-			if err := json.Unmarshal([]byte((<-request.Answer)["pick"]), &answer); err != nil {
-				t.Fatal(err)
-			}
-			if len(answer.Answers) != 1 || answer.Answers[0] != "Second" || answer.Notes != "" {
-				t.Fatalf("submitted %+v", answer)
+			if a.question != nil || form.answers["pick"] != "Second" {
+				t.Fatalf("submitted %v", form.answers)
 			}
 		})
 	}
@@ -118,13 +94,13 @@ func TestQuestionNoteCancellationReturnsToSelection(t *testing.T) {
 func TestNoneOfTheAboveKeepsNotesOpenOnlyAfterEditing(t *testing.T) {
 	for _, label := range []string{noneOfTheAbove, "none of the above"} {
 		t.Run(label, func(t *testing.T) {
-			options := []coding.QuestionOption{{Label: "First"}}
+			options := []wire.QuestionOption{{Label: "First"}}
 			if label != noneOfTheAbove {
-				options = append(options, coding.QuestionOption{Label: label})
+				options = append(options, wire.QuestionOption{Label: label})
 			}
-			form := newQuestionForm(coding.QuestionRequest{Items: []coding.Question{
-				{Question: "First question", Options: options},
-				{Question: "Second question", Options: []coding.QuestionOption{{Label: "Next"}}},
+			form := newQuestionForm(wire.QuestionSet{Items: []wire.Question{
+				{Text: "First question", Options: options},
+				{Text: "Second question", Options: []wire.QuestionOption{{Label: "Next"}}},
 			}})
 			a := &app{question: form, run: &core.Run{ID: "question"}, view: painter{width: 100, height: 24}}
 			press := func(code string) { a.handle(key{code: code}) }
@@ -164,10 +140,10 @@ func TestNoneOfTheAboveKeepsNotesOpenOnlyAfterEditing(t *testing.T) {
 }
 
 func TestMultipleQuestionsRetainAnswersAndNotes(t *testing.T) {
-	request := coding.QuestionRequest{Items: []coding.Question{
-		{ID: "one", Question: "First", Options: []coding.QuestionOption{{Label: "A"}, {Label: "B"}}},
-		{ID: "two", Question: "Second"},
-	}, Answer: make(chan map[string]string, 1)}
+	request := wire.QuestionSet{Items: []wire.Question{
+		{ID: "one", Text: "First", Options: []wire.QuestionOption{{Label: "A"}, {Label: "B"}}},
+		{ID: "two", Text: "Second"},
+	}}
 	q := newQuestionForm(request)
 	q.key(key{code: "text", text: "2"})
 	q.key(key{code: "tab"})
@@ -187,7 +163,7 @@ func TestMultipleQuestionsRetainAnswersAndNotes(t *testing.T) {
 	if !q.key(key{code: "enter"}) {
 		t.Fatal("did not submit all questions")
 	}
-	result := <-request.Answer
+	result := q.answers
 	if !strings.Contains(result["one"], "first note") || !strings.Contains(result["two"], "free answer") {
 		t.Fatalf("answers %v", result)
 	}
@@ -199,7 +175,7 @@ func TestResizeRebuildUsesSourcesAndRetainsQuestionState(t *testing.T) {
 	a.view.welcome("test", "demo", "/workspace")
 	a.view.message("user", "Original prompt with a long line that must reflow when the terminal narrows.")
 	a.view.message("assistant", "## Result\nA **long reply** with `code` and [a link](https://example.test).")
-	a.question = newQuestionForm(coding.QuestionRequest{Items: []coding.Question{{ID: "pick", Question: "Resize question", Options: []coding.QuestionOption{{Label: "First", Description: "A long option description that wraps."}, {Label: "Second"}}}}})
+	a.question = newQuestionForm(wire.QuestionSet{Items: []wire.Question{{ID: "pick", Text: "Resize question", Options: []wire.QuestionOption{{Label: "First", Description: "A long option description that wraps."}, {Label: "Second"}}}}})
 	a.question.key(key{code: "down"})
 	for _, width := range []int{100, 44, 27, 80} {
 		output.Reset()
@@ -247,7 +223,7 @@ func testApp(t *testing.T) *app {
 	host := coding.Host{Config: setting.Config{Home: t.TempDir(), DefaultModel: "demo", Models: map[string]setting.Model{"demo": {ID: "demo", ContextWindow: 1_048_576}}},
 		Models: func(context.Context, string) (model.LanguageModel, error) { return coding.DemoModel{}, nil }}
 	store := session.NewDraft(host.Config.Home, session.Meta{Project: space.Root, Cwd: space.Cwd, Model: "demo"})
-	conversation, err := host.Open(t.Context(), space, store, nil, nil)
+	conversation, err := host.Open(t.Context(), space, store, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -79,6 +79,11 @@ func DeadlineMs(v int64) predicate.QuestionWait {
 	return predicate.QuestionWait(sql.FieldEQ(FieldDeadlineMs, v))
 }
 
+// Asynchronous applies equality check predicate on the "asynchronous" field. It's identical to AsynchronousEQ.
+func Asynchronous(v bool) predicate.QuestionWait {
+	return predicate.QuestionWait(sql.FieldEQ(FieldAsynchronous, v))
+}
+
 // ResolvedAt applies equality check predicate on the "resolved_at" field. It's identical to ResolvedAtEQ.
 func ResolvedAt(v int64) predicate.QuestionWait {
 	return predicate.QuestionWait(sql.FieldEQ(FieldResolvedAt, v))
@@ -342,6 +347,16 @@ func DeadlineMsLT(v int64) predicate.QuestionWait {
 // DeadlineMsLTE applies the LTE predicate on the "deadline_ms" field.
 func DeadlineMsLTE(v int64) predicate.QuestionWait {
 	return predicate.QuestionWait(sql.FieldLTE(FieldDeadlineMs, v))
+}
+
+// AsynchronousEQ applies the EQ predicate on the "asynchronous" field.
+func AsynchronousEQ(v bool) predicate.QuestionWait {
+	return predicate.QuestionWait(sql.FieldEQ(FieldAsynchronous, v))
+}
+
+// AsynchronousNEQ applies the NEQ predicate on the "asynchronous" field.
+func AsynchronousNEQ(v bool) predicate.QuestionWait {
+	return predicate.QuestionWait(sql.FieldNEQ(FieldAsynchronous, v))
 }
 
 // ResolvedAtEQ applies the EQ predicate on the "resolved_at" field.

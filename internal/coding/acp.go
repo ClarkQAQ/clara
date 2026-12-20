@@ -30,7 +30,7 @@ func (h Host) ServeACP(ctx context.Context, input io.Reader, output io.Writer, v
 	var err error
 	server, err = core.NewACPServer(core.ACPServerConfig{
 		Name: "clara-code", Version: version, LoadSession: true, Images: true, MCPHTTP: true,
-		Meta: map[string]any{wire.Capability: wire.Version, wire.PlanCapability: true, wire.RuntimeCapability: true},
+		Meta: map[string]any{wire.Capability: wire.Version, wire.PlanCapability: true, wire.RuntimeCapability: true, wire.QuestionCapability: true},
 		Extension: func(ctx context.Context, method string, params json.RawMessage) (any, error) {
 			return h.acpExtension(ctx, server, &live, method, params)
 		},
@@ -90,12 +90,8 @@ func (h Host) openACP(ctx context.Context, id, cwd string, servers []acpsdk.McpS
 	if err != nil {
 		return core.ACPBinding{}, errors.Join(err, store.Close())
 	}
-	var questions *Questions
 	client := server.ClientCapabilities()
-	if client.Elicitation != nil && client.Elicitation.Form != nil {
-		questions = NewQuestions()
-	}
-	conversation, err := h.Open(ctx, workspace, store, questions, extra)
+	conversation, err := h.Open(ctx, workspace, store, extra)
 	if err != nil {
 		return core.ACPBinding{}, errors.New(h.Config.Redact(err.Error()))
 	}
@@ -108,18 +104,14 @@ func (h Host) openACP(ctx context.Context, id, cwd string, servers []acpsdk.McpS
 	id = conversation.Session.ID()
 	entry := &acpConversation{chat: conversation, mode: "agent", planExtension: planExtension}
 	live.Store(id, entry)
-	lifetime, stop := context.WithCancel(context.WithoutCancel(ctx))
-	if questions != nil {
-		go serveACPQuestions(lifetime, server, conversation, id)
-	}
+	questions := acpQuestions{server: server, sid: acpsdk.SessionId(id), form: client.Elicitation != nil && client.Elicitation.Form != nil, rich: hasClaraExtension(client) && client.Meta[wire.QuestionCapability] == true, entry: entry}
 	return core.ACPBinding{
-		Session: conversation.Session,
+		Session: conversation.Session, Replay: questions.replay,
 		PreparePrompt: func(ctx context.Context, req acpsdk.PromptRequest, messages []model.Message) ([]model.Message, error) {
 			return entry.preparePrompt(ctx, req, messages, hasClaraExtension(client))
 		},
 		Close: func(context.Context) error {
 			live.CompareAndDelete(id, entry)
-			stop()
 			return conversation.Close()
 		},
 		ConfigOptions: entry.options,
@@ -168,7 +160,12 @@ func (h Host) openACP(ctx context.Context, id, cwd string, servers []acpsdk.McpS
 					return nil, err
 				}
 			}
-			return conversation.Session.Start(ctx, call)
+			run, err := conversation.Session.Start(ctx, call)
+			if err == nil && len(call.Messages) == 1 && call.Messages[0].Metadata != nil && call.Messages[0].Metadata.QuestionID != "" {
+				display := tool.ParseQuestionReplies(session.Text(call.Messages[0])).Display()
+				_ = server.SendUpdate(ctx, acpsdk.SessionId(id), acpsdk.UpdateUserMessageText(display))
+			}
+			return run, err
 		},
 		Plan: func(ctx context.Context) []acpsdk.PlanEntry {
 			var state tool.PlanState
@@ -189,7 +186,7 @@ func (h Host) openACP(ctx context.Context, id, cwd string, servers []acpsdk.McpS
 			return entries
 		},
 		ConfigurePrompt: func(ctx context.Context, req acpsdk.PromptRequest) (context.Context, core.AgentStreamCall, error) {
-			return entry.configurePrompt(ctx, req, planExtension)
+			return questions.configure(ctx, req, planExtension)
 		},
 		MatchCwd: func(path string) bool {
 			if !filepath.IsAbs(path) {

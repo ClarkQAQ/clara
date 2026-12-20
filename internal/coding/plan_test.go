@@ -12,6 +12,7 @@ import (
 	"clara/pkg/appwire"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
+	"clara/pkg/tool"
 	acp "github.com/coder/acp-go-sdk"
 )
 
@@ -141,12 +142,11 @@ func TestApprovedPlanWaitPauseAndRestore(t *testing.T) {
 				return nil, errors.New("approval omitted the execution mode change")
 			}
 			return toolReply("request_user_input", map[string]any{
-				"questions": []Question{{ID: "check", Question: "Has the result been verified?"}},
+				"questions": []tool.Question{{ID: "check", Text: "Has the result been verified?"}},
 			}, step), nil
 		case 3:
-			boundary := call.Prompt[prompt.ActiveTurn(call.Prompt)].Metadata
-			if boundary == nil || boundary.Kind != model.MessageKindInternalTurn {
-				return nil, errors.New("approved plan missing from resumed request")
+			if !strings.Contains(session.Text(call.Prompt[len(call.Prompt)-1]), "send_user_message_question_reply") {
+				return nil, errors.New("missing user answer")
 			}
 			return demoText("Still verifying."), nil
 		case 4:
@@ -175,25 +175,14 @@ func TestApprovedPlanWaitPauseAndRestore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	select {
-	case <-c.Questions.Requests:
-	case <-ctx.Done():
-		t.Fatal(ctx.Err())
+	if _, err := run.Wait(ctx); err != nil {
+		t.Fatal(err)
 	}
-	wait, endWait := context.WithDeadline(ctx, time.Now())
-	defer endWait()
-	if _, err := run.Wait(wait); !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("wait result: %v", err)
-	}
-	if active := c.Store.Meta(); active.PlanMode == nil || !*active.PlanMode ||
-		active.Plan == nil || active.Plan.Status != session.PlanActive || c.Session.Active() != run {
-		t.Fatalf("observation timeout changed the plan or run: %+v", active)
+	if active := c.Store.Meta(); active.Plan == nil || active.Plan.Status != session.PlanPaused || step != 2 || c.Session.Active() != nil {
+		t.Fatalf("plan did not stop: %+v", active)
 	}
 	if err := c.SetPlanMode(false); err != nil {
 		t.Fatal(err)
-	}
-	if _, err := run.Wait(ctx); !errors.Is(err, context.Canceled) {
-		t.Fatalf("interrupt result: %v", err)
 	}
 	sessionID, workspace := c.Session.ID(), c.Workspace
 	if err := c.Close(); err != nil {
@@ -203,7 +192,7 @@ func TestApprovedPlanWaitPauseAndRestore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resumed, err := host.Open(ctx, workspace, store, NewQuestions(), nil)
+	resumed, err := host.Open(ctx, workspace, store, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,7 +204,11 @@ func TestApprovedPlanWaitPauseAndRestore(t *testing.T) {
 	if err := resumed.SetPlanMode(true); err != nil {
 		t.Fatal(err)
 	}
-	run, err = resumed.ResumePlan(ctx, planning.ID)
+	pending := store.PendingQuestions()
+	if len(pending) != 1 || !pending[0].Sync {
+		t.Fatalf("restored questions %v", pending)
+	}
+	run, err = resumed.StartAnswer(ctx, prompt.Plan, pending[0], pending[0].Answer(map[string]string{"check": "yes"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +220,7 @@ func TestApprovedPlanWaitPauseAndRestore(t *testing.T) {
 		t.Fatalf("completed plan after %d requests: %+v", step, meta)
 	}
 	turn, err := store.ReadTurn(2)
-	if err != nil || !turn.Internal || turn.Planning || turn.PlanID != planning.ID {
+	if err != nil || turn.Internal || turn.Planning || turn.PlanID != planning.ID || !strings.Contains(turn.Prompt, "> Has the result been verified?\nyes") || len(store.PendingQuestions()) != 0 {
 		t.Fatalf("resumed worker turn %+v (%v)", turn, err)
 	}
 }

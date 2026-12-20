@@ -11,10 +11,10 @@ import type { ComposerProps } from '../composer-props'
 type QueueAction = 'resume' | 'steer' | 'remove' | 'withdraw'
 
 export function useComposerQueue(props: ComposerProps, input: React.RefObject<ComposerEditorHandle | null>,
-  hideComposer: boolean, content: ReturnType<ComposerDraft['getSnapshot']>,
+  content: ReturnType<ComposerDraft['getSnapshot']>,
   sendLock: React.RefObject<boolean>, uploadRequest: React.RefObject<ComposerUploadRequest | null>) {
   const {conversationId, queue, setQueue, draft: composerDraft, timelineRevision, report,
-    pageActive = true, suspended, questionOpen, forceQueue = false, stopping = false} = props
+    pageActive = true, suspended, forceQueue = false, stopping = false} = props
   const [acting, setActing] = useState(false)
   const actionLock = useRef(false)
   const queueRequest = useRef<{key:string;id:string;version:bigint} | undefined>(undefined)
@@ -27,11 +27,11 @@ export function useComposerQueue(props: ComposerProps, input: React.RefObject<Co
   useLayoutEffect(() => {
     if (pendingWithdrawal || acting || !focusAfterWithdrawal.current) return
     focusAfterWithdrawal.current = false
-    if (pageActive && !hideComposer && !suspended) input.current?.focus()
-  }, [pendingWithdrawal, acting, pageActive, hideComposer, suspended])
+    if (pageActive && !suspended) input.current?.focus()
+  }, [pendingWithdrawal, acting, pageActive, suspended])
   useEffect(() => {
-    if (suspended || questionOpen) setConfirmation(undefined)
-  }, [suspended, questionOpen])
+    if (suspended) setConfirmation(undefined)
+  }, [suspended])
   useLayoutEffect(() => {
     observedTimelineRevision.current = timelineRevision
     if (timelineRevision !== undefined) composerDraft.clearQuote(timelineRevision)
@@ -40,8 +40,8 @@ export function useComposerQueue(props: ComposerProps, input: React.RefObject<Co
     if (forceQueue || stopping) setConfirmation(undefined)
   }, [forceQueue, stopping])
   useEffect(() => {
-    if (!pageActive || suspended || hideComposer) setPendingWithdrawal(undefined)
-  }, [pageActive, suspended, hideComposer])
+    if (!pageActive || suspended) setPendingWithdrawal(undefined)
+  }, [pageActive, suspended])
 
   function queueAction(action: QueueAction, item?: QueuedMessage) {
     if (action === 'withdraw' && uploadRequest.current) return

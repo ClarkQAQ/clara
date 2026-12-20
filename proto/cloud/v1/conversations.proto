@@ -177,6 +177,15 @@ message ChatMessage {
   bool speech_eligible = 23;
   // Ordered text and references from the user's message.
   ComposerContent composer_content = 24;
+  // Submitted question and answer pairs in original order.
+  repeated QuestionReply question_replies = 25;
+}
+
+// One response in a submitted group.
+message QuestionReply {
+  string question_item_id = 1;
+  string question = 2;
+  string answer = 3;
 }
 
 // A plan extracted from a model reply, with its surrounding text.
@@ -767,6 +776,8 @@ message QueuedMessage {
   KnowledgeReference knowledge_context = 13;
   // Original inline references and text for queue display and withdrawal.
   ComposerContent composer_content = 14;
+  // Submitted question and answer pairs in original order.
+  repeated QuestionReply question_replies = 15;
 }
 
 // Current queue for a conversation.

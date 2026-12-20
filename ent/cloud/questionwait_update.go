@@ -107,6 +107,20 @@ func (_u *QuestionWaitUpdate) AddDeadlineMs(v int64) *QuestionWaitUpdate {
 	return _u
 }
 
+// SetAsynchronous sets the "asynchronous" field.
+func (_u *QuestionWaitUpdate) SetAsynchronous(v bool) *QuestionWaitUpdate {
+	_u.mutation.SetAsynchronous(v)
+	return _u
+}
+
+// SetNillableAsynchronous sets the "asynchronous" field if the given value is not nil.
+func (_u *QuestionWaitUpdate) SetNillableAsynchronous(v *bool) *QuestionWaitUpdate {
+	if v != nil {
+		_u.SetAsynchronous(*v)
+	}
+	return _u
+}
+
 // SetResolvedAt sets the "resolved_at" field.
 func (_u *QuestionWaitUpdate) SetResolvedAt(v int64) *QuestionWaitUpdate {
 	_u.mutation.ResetResolvedAt()
@@ -242,6 +256,9 @@ func (_u *QuestionWaitUpdate) sqlSave(ctx context.Context) (_node int, err error
 	}
 	if value, ok := _u.mutation.AddedDeadlineMs(); ok {
 		_spec.AddField(questionwait.FieldDeadlineMs, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Asynchronous(); ok {
+		_spec.SetField(questionwait.FieldAsynchronous, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.ResolvedAt(); ok {
 		_spec.SetField(questionwait.FieldResolvedAt, field.TypeInt64, value)
@@ -406,6 +423,20 @@ func (_u *QuestionWaitUpdateOne) SetNillableDeadlineMs(v *int64) *QuestionWaitUp
 // AddDeadlineMs adds value to the "deadline_ms" field.
 func (_u *QuestionWaitUpdateOne) AddDeadlineMs(v int64) *QuestionWaitUpdateOne {
 	_u.mutation.AddDeadlineMs(v)
+	return _u
+}
+
+// SetAsynchronous sets the "asynchronous" field.
+func (_u *QuestionWaitUpdateOne) SetAsynchronous(v bool) *QuestionWaitUpdateOne {
+	_u.mutation.SetAsynchronous(v)
+	return _u
+}
+
+// SetNillableAsynchronous sets the "asynchronous" field if the given value is not nil.
+func (_u *QuestionWaitUpdateOne) SetNillableAsynchronous(v *bool) *QuestionWaitUpdateOne {
+	if v != nil {
+		_u.SetAsynchronous(*v)
+	}
 	return _u
 }
 
@@ -574,6 +605,9 @@ func (_u *QuestionWaitUpdateOne) sqlSave(ctx context.Context) (_node *QuestionWa
 	}
 	if value, ok := _u.mutation.AddedDeadlineMs(); ok {
 		_spec.AddField(questionwait.FieldDeadlineMs, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Asynchronous(); ok {
+		_spec.SetField(questionwait.FieldAsynchronous, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.ResolvedAt(); ok {
 		_spec.SetField(questionwait.FieldResolvedAt, field.TypeInt64, value)

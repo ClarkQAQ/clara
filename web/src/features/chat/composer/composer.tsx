@@ -47,7 +47,7 @@ export function Composer(props: ComposerProps) {
     personal = false, onSend, busy, placeholder, stop, stopLabel = '停止回复', stopping = false, sleeping = false,
     allowFollowups = !!stop, forceQueue = false, catalog, choice, changeModel, refreshCatalog, report, plan,
     planPrompt, commands = [], openChatSearch, conversationId, queue, setQueue, queueReceipt, project, filePath,
-    knowledgeContext, knowledgePending = false, suspended = false, questionOpen = false, compact = false, docked = false,
+    knowledgeContext, knowledgePending = false, suspended = false, compact = false, docked = false,
     planIconOnly = false, onInputActivity, pageActive = true, visible = true, contextUsageRevision,
     draft: composerDraft, draftActions,
   } = props
@@ -67,13 +67,12 @@ export function Composer(props: ComposerProps) {
   const [altHeld, setAltHeld] = useState(false)
   const uploadRequest = useRef<ComposerUploadRequest | null>(null)
   const [draggingFiles, setDraggingFiles] = useState(false)
-  const hideComposer = !stopping && questionOpen
   const environment = React.useContext(ComposerEnvironment)
-  const dictationActive = environment.asr && environment.visible && pageActive && !hideComposer && !suspended
+  const dictationActive = environment.asr && environment.visible && pageActive && !suspended
   const previewedAttachment = attachmentPreviewPath && pageActive
     ? attachments.find(file => file.path === attachmentPreviewPath) : undefined
 
-  const controls = useComposerInput(props, hideComposer, projectReady)
+  const controls = useComposerInput(props, projectReady)
   const {
     input, composing, uploader, actionSearch, setActionSearch, addMenu, actions, modelPicker, composer,
     filePicker, setFilePicker, pickedParts, closeActions, dismissActions, pickKnowledge,
@@ -81,10 +80,10 @@ export function Composer(props: ComposerProps) {
   const {
     acting, actionLock, pendingWithdrawal, setPendingWithdrawal, confirmation, setConfirmation,
     queueAction, updateQueue, queueSchedulingBlocked,
-  } = useComposerQueue(props, input, hideComposer, content, sendLock, uploadRequest)
+  } = useComposerQueue(props, input, content, sendLock, uploadRequest)
   const {uploading, pendingUploads, addLibraryFiles, removeAttachment, addFiles, retryUpload} =
     useComposerUploads(props, controls, attachments, () => canEditAttachments, uploadRequest, sendLock, actionLock)
-  const editAllowed = pageActive && !suspended && !hideComposer && !sending && !acting && !confirmation && !pendingWithdrawal && projectReady
+  const editAllowed = pageActive && !suspended && !sending && !acting && !confirmation && !pendingWithdrawal && projectReady
   const {dictation, dictating, canDictate, startDictation} = useComposerSpeech(props, controls, dictationActive,
     editAllowed && !addMenu && !uploading && !busy && !stopping && !previewedAttachment, sendLock, actionLock, send)
   const draftLocked = sending || acting || dictating
@@ -95,8 +94,8 @@ export function Composer(props: ComposerProps) {
     },
   } : null, [canEditAttachments, composerDraft])
   const canAddAttachments = canEditAttachments && !uploading
-  const inputActivity = useInputActivity(onInputActivity, visible && !suspended && !hideComposer && !addMenu && !sending && !acting)
-  useComposerLayout(composer, input, compact && !dictating, suspended || hideComposer)
+  const inputActivity = useInputActivity(onInputActivity, visible && !suspended && !addMenu && !sending && !acting)
+  useComposerLayout(composer, input, compact && !dictating, suspended)
   useEffect(() => {
     if (attachmentPreviewPath && !previewedAttachment) setAttachmentPreviewPath(undefined)
   }, [attachmentPreviewPath, previewedAttachment])
@@ -121,7 +120,7 @@ export function Composer(props: ComposerProps) {
   const draftKey = JSON.stringify([choice, project?.id, filePath])
   const retryContextQueue = composerDraft.retry?.draftKey === draftKey && composerDraft.retry.contextQueue
   const queueOnly = forceQueue || retryContextQueue
-  const sendReady = !stopping && !suspended && !hideComposer && !busy && !knowledgePending && !uploading && projectReady && !blockedProjectInput &&
+  const sendReady = !stopping && !suspended && !busy && !knowledgePending && !uploading && projectReady && !blockedProjectInput &&
     !tooLong && !attachments.some(file => file.failure) && preferencesReady
   const canSend = sendReady && hasContent && !dictating
   function sendMode(invert: boolean) {
@@ -215,11 +214,11 @@ export function Composer(props: ComposerProps) {
   return <>
   {previewedAttachment && <OpenFilePreview key={previewedAttachment.path} file={previewedAttachment}
     close={() => setAttachmentPreviewPath(undefined)} report={report} />}
-  {!suspended && <>{!questionOpen && planPrompt}
-  {queue && !hideComposer && <ComposerQueue queue={queue} busy={draftLocked} withdrawalBlocked={uploading} schedulingBlocked={queueSchedulingBlocked} receipt={queueReceipt} action={queueAction} report={report} />}
+  {!suspended && <>{planPrompt}
+  {queue && <ComposerQueue queue={queue} busy={draftLocked} withdrawalBlocked={uploading} schedulingBlocked={queueSchedulingBlocked} receipt={queueReceipt} action={queueAction} report={report} />}
   {conversationId && <span className="composer-stop-status" role="status">{stopping ? buttonLabel : ''}</span>}
   <form ref={composer} className="composer" data-compact={compact && !dictating} data-dictating={dictating || undefined}
-    data-actions-open={addMenu} data-file-drag={draggingFiles && canAddAttachments} hidden={hideComposer}
+    data-actions-open={addMenu} data-file-drag={draggingFiles && canAddAttachments}
     onSubmit={event => {event.preventDefault(); void send()}}
     onDragOver={event => {
       if (!event.dataTransfer.types.includes('Files')) return
@@ -277,7 +276,7 @@ export function Composer(props: ComposerProps) {
       }} />
       <span className="composer-spacer" />
       <div className="composer-model-tools">
-        {preferencesReady && composerPreference.showContextUsage !== false && pageActive && visible && !hideComposer && !suspended &&
+        {preferencesReady && composerPreference.showContextUsage !== false && pageActive && visible && !suspended &&
           <ComposerContextUsage conversation={conversationId} choice={choice} revision={contextUsageRevision}
             homeLimit={conversationId ? undefined : catalog?.models.find(item => item.alias === (choice.alias || catalog.defaultAlias))?.contextWindow}
             onPin={() => {modelPicker.current?.close();dismissActions()}} />}
@@ -298,7 +297,7 @@ export function Composer(props: ComposerProps) {
         {stopping ? <LoaderCircle size={18} aria-hidden="true" /> : !hasContent && stop ? <StopIcon /> : !hasContent && queuePaused ? <Play size={20} fill="currentColor" /> : <ArrowUpIcon />}
       </TooltipButton>
     </div>}
-    {actionSearch && !hideComposer && pageActive && <ComposerActions ref={actions} docked={docked} priority={actionSearch.priority} commands={menuCommands} query={actionSearch.query}
+    {actionSearch && pageActive && <ComposerActions ref={actions} docked={docked} priority={actionSearch.priority} commands={menuCommands} query={actionSearch.query}
       input={input.current?.dom ?? null} close={closeActions} dismiss={() => dismissActions()} uploadsDisabled={!canAddAttachments}
       pickKnowledge={pickKnowledge}
       pickFile={file => addLibraryFiles([file])} projectFolder={projectFolder}
@@ -309,18 +308,18 @@ export function Composer(props: ComposerProps) {
       upload={()=>{closeActions();uploader.current?.click()}} files={()=>{closeActions();setFilePicker(true)}}
       pick={skill => input.current?.insert([skillPart(skill)])} />}
   </form>
-  {confirmation && !queueSchedulingBlocked && !questionOpen && <Dialog title="发送消息？" close={() => {if(!sending)setConfirmation(undefined)}} className="send-confirmation">
+  {confirmation && !queueSchedulingBlocked && <Dialog title="发送消息？" close={() => {if(!sending)setConfirmation(undefined)}} className="send-confirmation">
     <p>你即将发送一条消息。要清除之前已排队的 {confirmation.count} 条消息吗？</p>
     <footer><button type="button" className="chip danger" disabled={sending} onClick={() => void send(false,'clear')}>清空队列</button><button type="button" className="primary" disabled={sending} onClick={() => void send(false,'keep')}>发送消息</button></footer>
   </Dialog>}
-  {pageActive && !hideComposer && pendingWithdrawal && <ConfirmAction action={{
+  {pageActive && pendingWithdrawal && <ConfirmAction action={{
     title: '替换草稿',
     description: '取回这条排队消息进行编辑会覆盖输入框中的草稿。',
     label: '替换草稿',
     danger: true,
     run: () => updateQueue('withdraw', pendingWithdrawal),
   }} close={() => setPendingWithdrawal(undefined)} />}
-  {filePicker && projectReady && !questionOpen && (projectFolder
+  {filePicker && projectReady && (projectFolder
     ? <FilePicker key={projectFolder} root={projectFolder} includeFolders close={() => setFilePicker(false)} pick={addLibraryFiles} />
     : <LibraryFilePicker close={() => setFilePicker(false)} pick={selection => {
       addLibraryFiles(selection.attachments)

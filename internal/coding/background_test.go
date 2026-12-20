@@ -133,7 +133,7 @@ func TestBackgroundStopScopeAndRecoveryDoNotResumeProcesses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reopened, err := h.Open(t.Context(), c.Workspace, store, NewQuestions(), nil)
+	reopened, err := h.Open(t.Context(), c.Workspace, store, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

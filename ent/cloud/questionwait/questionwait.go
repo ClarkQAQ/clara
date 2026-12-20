@@ -22,6 +22,8 @@ const (
 	FieldCallID = "call_id"
 	// FieldDeadlineMs holds the string denoting the deadline_ms field in the database.
 	FieldDeadlineMs = "deadline_ms"
+	// FieldAsynchronous holds the string denoting the asynchronous field in the database.
+	FieldAsynchronous = "asynchronous"
 	// FieldResolvedAt holds the string denoting the resolved_at field in the database.
 	FieldResolvedAt = "resolved_at"
 	// FieldAnswers holds the string denoting the answers field in the database.
@@ -58,6 +60,7 @@ var Columns = []string{
 	FieldConversationID,
 	FieldCallID,
 	FieldDeadlineMs,
+	FieldAsynchronous,
 	FieldResolvedAt,
 	FieldAnswers,
 }
@@ -75,6 +78,8 @@ func ValidColumn(column string) bool {
 var (
 	// DefaultDeadlineMs holds the default value on creation for the "deadline_ms" field.
 	DefaultDeadlineMs int64
+	// DefaultAsynchronous holds the default value on creation for the "asynchronous" field.
+	DefaultAsynchronous bool
 	// DefaultResolvedAt holds the default value on creation for the "resolved_at" field.
 	DefaultResolvedAt int64
 	// DefaultAnswers holds the default value on creation for the "answers" field.
@@ -112,6 +117,11 @@ func ByCallID(opts ...sql.OrderTermOption) OrderOption {
 // ByDeadlineMs orders the results by the deadline_ms field.
 func ByDeadlineMs(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDeadlineMs, opts...).ToFunc()
+}
+
+// ByAsynchronous orders the results by the asynchronous field.
+func ByAsynchronous(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAsynchronous, opts...).ToFunc()
 }
 
 // ByResolvedAt orders the results by the resolved_at field.

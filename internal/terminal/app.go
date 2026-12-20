@@ -48,7 +48,6 @@ type app struct {
 	host                 coding.Host
 	space                coding.Workspace
 	conv                 *coding.Conversation
-	ask                  *coding.Questions
 	editor               editor
 	mode                 prompt.Mode
 	run                  *core.Run
@@ -61,6 +60,8 @@ type app struct {
 	picker               *picker
 	setup                *setupForm
 	question             *questionForm
+	questionForms        map[string]*questionForm
+	retryAnswer          *questionForm
 	backgroundEvents     <-chan struct{}
 	savedCommandStarts   map[string]time.Time
 	stopTerminalResults  chan error
@@ -134,7 +135,7 @@ func Run(ctx context.Context, options Options) (err error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	a := &app{ctx: ctx, options: options, host: options.Host, space: options.Workspace,
-		ask: coding.NewQuestions(), mode: prompt.Execute, dirty: true}
+		mode: prompt.Execute, dirty: true}
 	a.view = painter{output: out, color: true}
 	a.configureUI()
 	if _, set := os.LookupEnv("NO_COLOR"); set {
@@ -222,12 +223,6 @@ func Run(ctx context.Context, options Options) (err error) {
 			if err := a.resize(); err != nil {
 				return err
 			}
-		case request := <-a.ask.Requests:
-			a.question = newQuestionForm(request)
-			a.question.helpText = a.questionHints
-			a.activity.pause(time.Now())
-			a.picker = nil
-			a.dirty = true
 		case result := <-a.attachmentResults:
 			a.acceptAttachments(result)
 			a.dirty = true
@@ -390,7 +385,7 @@ func (a *app) open(ctx context.Context, id string, fork bool, at int, draft, lab
 		}
 		return operationResult{err: err}
 	}
-	next, err := a.host.OpenWithMCPProgress(ctx, space, store, a.ask, report)
+	next, err := a.host.OpenWithMCPProgress(ctx, space, store, report)
 	if err != nil {
 		return operationResult{err: err}
 	}
@@ -491,7 +486,9 @@ func (a *app) install(result operationResult) error {
 	a.syncBackground()
 	a.editor.insert(a.operationDraft.text)
 	a.operationDraft.replace("")
-	if result.planID == "" {
+	a.question, a.retryAnswer, a.questionForms = nil, nil, nil
+	a.syncQuestions(true, false)
+	if result.planID == "" && a.question == nil {
 		a.confirmPendingPlan()
 	}
 	return nil
@@ -677,7 +674,7 @@ func (a *app) onRunEvent(update runEvent) {
 		a.sawText = false
 		a.activity.retry = nil
 		a.stopRun()
-		a.events, a.stopRun, a.run, a.question = nil, nil, nil, nil
+		a.events, a.stopRun, a.run = nil, nil, nil
 		a.runHasPlan, a.runPlanning = false, false
 		var completion string
 		for ; a.loadedTurns < a.conv.Store.TurnCount(); a.loadedTurns++ {
@@ -719,6 +716,14 @@ func (a *app) onRunEvent(update runEvent) {
 		a.view.message(turnCompletedKind, completion)
 		a.syncGoalMarkers()
 		a.branch = a.space.Branch(a.ctx)
+		if form := a.retryAnswer; form != nil {
+			a.retryAnswer = nil
+			a.submitQuestions(form)
+			if a.run != nil {
+				return
+			}
+		}
+		a.syncQuestions(false, true)
 		if len(a.pendingInput) > 0 {
 			draft := a.editor
 			a.editor = editor{}
@@ -830,11 +835,14 @@ func (a *app) onRunEvent(update runEvent) {
 		}
 		a.flushStream()
 		a.sawText = false
+		a.syncQuestions(false, true)
 	case "tool.result":
 		var result model.ToolResultContent
-		if json.Unmarshal(event.Data, &result) == nil && result.ToolName == "request_user_input" {
+		if json.Unmarshal(event.Data, &result) == nil && toolapi.IsQuestion(result.ToolName) {
 			cell := session.ToolOutput(result)
-			a.view.message(cell.Kind, cell.Text)
+			if cell.Text != "" {
+				a.view.message(cell.Kind, cell.Text)
+			}
 		}
 	case session.ChecklistKind:
 		if plan := session.ParseChecklist(event.Data, a.checklist); plan != nil {
