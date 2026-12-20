@@ -143,7 +143,7 @@ func TestVisibleCatalogCache(t *testing.T) {
 	}
 
 	rollback := errors.New("leave the catalog unchanged")
-	err = service.writeRouting(ctx, &routingChange{model: agentEntry.ID}, func(tx *ent.Tx) error {
+	err = service.writeRouting(ctx, &routingChange{models: []string{agentEntry.ID}}, func(tx *ent.Tx) error {
 		if err := tx.ManagedModel.DeleteOneID(agentEntry.ID).Exec(ctx); err != nil {
 			return err
 		}

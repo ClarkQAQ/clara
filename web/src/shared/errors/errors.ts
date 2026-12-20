@@ -302,7 +302,6 @@ const reasonMessages: Record<string, string> = {
   model_route_invalid: '模型路由配置无效',
   model_price_invalid: '模型价格配置无效',
   model_unavailable: '请选择可用的模型和推理强度',
-  model_route_in_use: '仍有路由在使用此渠道、上游模型或密钥',
   model_upstream_unavailable: '上游渠道或密钥暂不可用',
   model_revision_changed: '模型配置已更新，请刷新后重试',
   model_gateway_header_managed: '此请求头由网关设置，无法手动修改',

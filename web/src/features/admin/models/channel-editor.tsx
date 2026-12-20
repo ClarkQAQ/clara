@@ -38,9 +38,13 @@ export function ChannelEditor({value, close, refresh}: {value?: ModelChannel; cl
   const [selection, setSelection] = useState(() => channelModels(
     value?.models ?? [], value?.protocols ?? ['responses'], value?.modelProtocols?.overrides))
   const {models, protocols: selectedProtocols, modelProtocols: {overrides}} = selection
+  const selectedModels = new Set(models)
+  const removedKey = value && keys.filter(key => key.stored).length < value.keys.length
+  const removedModel = value?.models.some(model => !selectedModels.has(model))
+  const removalNotice = <small role="status">保存后将一并移除相关候选上游。没有其他候选的模型将停用。</small>
   const [manual, setManual] = useState('')
   const modelId = manual.trim()
-  const duplicate = models.includes(modelId)
+  const duplicate = selectedModels.has(modelId)
   const full = models.length >= channelModelLimit
   const [catalog, setCatalog] = useState<DiscoverChannelModelsResponse>()
   const [catalogError, setCatalogError] = useState('')
@@ -136,6 +140,7 @@ export function ChannelEditor({value, close, refresh}: {value?: ModelChannel; cl
             invalidateDiscovery()
             setKeys(keys.filter(item => item !== key))
           }} />)}
+        {removedKey && !removedModel && removalNotice}
       </SettingsGroup>
       <SettingsDisclosure title="自定义请求头与参数" open={headers.length > 0 || !!value?.hasParameters || undefined}>
         <div className="config-advanced-fields">
@@ -163,6 +168,7 @@ export function ChannelEditor({value, close, refresh}: {value?: ModelChannel; cl
         </button>
       }>
         {catalogError && <p className="error" role="alert">{catalogError}</p>}
+        {removedModel && removalNotice}
         <div className="channel-model-add">
           <input aria-label="模型 ID" placeholder="输入模型 ID" spellCheck={false} autoComplete="off" maxLength={255}
             value={manual} onChange={event => setManual(event.target.value)} onKeyDown={event => {

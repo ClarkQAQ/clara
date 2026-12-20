@@ -93,7 +93,7 @@ func updateTarget(ctx context.Context, tx *ent.Tx, row *ent.ManagedModel, index 
 	return tx.ManagedModel.UpdateOneID(row.ID).SetActive(index != 0).SetConfig(string(raw)).AddRevision(1).Exec(ctx)
 }
 
-func (s *Service) advanceTarget(ctx context.Context, id string, index int, keyID string, revision int64) (bool, error) {
+func (s *Service) advanceTarget(ctx context.Context, id string, next routeTarget, revision int64) (bool, error) {
 	var changed routingChange
 	err := s.writeRouting(ctx, &changed, func(tx *ent.Tx) error {
 		row, err := tx.ManagedModel.Query().Where(managedmodel.IDEQ(id), managedmodel.RevisionEQ(revision)).Only(ctx)
@@ -103,13 +103,23 @@ func (s *Service) advanceTarget(ctx context.Context, id string, index int, keyID
 		if err != nil {
 			return err
 		}
-		if err := updateTarget(ctx, tx, row, index, keyID); err != nil {
+		// An all-keys candidate can lose a key without changing the model revision.
+		if next.KeyID != "" {
+			channel, err := s.cachedChannelLocked(ctx, tx.Client(), next.ChannelID)
+			if err != nil {
+				return err
+			}
+			if !hasKey(channel.config.Keys, next.KeyID) {
+				return nil
+			}
+		}
+		if err := updateTarget(ctx, tx, row, next.index, next.KeyID); err != nil {
 			return err
 		}
-		changed.model = id
+		changed.models = []string{id}
 		return nil
 	})
-	return changed.model != "", err
+	return len(changed.models) > 0, err
 }
 
 func (s *Service) SwitchTarget(ctx context.Context, actor audit.Actor, id string, index int, keyID string, revision int64) (Model, error) {
@@ -154,7 +164,7 @@ func (s *Service) SwitchTarget(ctx context.Context, actor audit.Actor, id string
 		}
 		value.Active, value.ActiveKeyID = index, keyID
 		value.Revision++
-		changed.model = id
+		changed.models = []string{id}
 		return audit.Record(ctx, tx, actor, "model.upstream.switch", id, before, map[string]any{"candidate": index, "key_id": keyID}, nil)
 	})
 	return value, err

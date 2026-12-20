@@ -13,7 +13,6 @@ import (
 	"strings"
 
 	ent "clara/ent/cloud"
-	"clara/ent/cloud/managedmodel"
 	"clara/ent/cloud/modelchannel"
 	"clara/internal/apperror"
 	"clara/internal/audit"
@@ -26,7 +25,6 @@ var (
 	ErrRoute               = apperror.New("model_route_invalid", "Invalid model route configuration")
 	ErrPrice               = apperror.New("model_price_invalid", "Invalid model price configuration")
 	ErrModel               = apperror.New("model_unavailable", "Select an available model and reasoning effort")
-	ErrReferenced          = apperror.New("model_route_in_use", "A route still uses the channel, upstream model, or key")
 	ErrUpstreamUnavailable = apperror.New("model_upstream_unavailable", "The upstream or key is currently unavailable")
 	ErrRevision            = apperror.New("model_revision_changed", "Model configuration changed. Refresh and try again.")
 )
@@ -152,8 +150,9 @@ func protectedParameter(name string) bool {
 }
 
 type routingChange struct {
-	model, channel string
-	all            bool
+	models  []string
+	channel string
+	all     bool
 }
 
 func (s *Service) writeRouting(ctx context.Context, changed *routingChange, apply func(*ent.Tx) error) error {
@@ -174,8 +173,10 @@ func (s *Service) writeRouting(ctx context.Context, changed *routingChange, appl
 			s.routing.catalog.InvalidateAll()
 			return nil
 		}
-		if changed.model != "" {
-			s.routing.models.Invalidate(changed.model)
+		for _, id := range changed.models {
+			s.routing.models.Invalidate(id)
+		}
+		if len(changed.models) > 0 {
 			s.routing.catalog.InvalidateAll()
 		}
 		if changed.channel != "" {
@@ -254,7 +255,8 @@ func (s *Service) PutChannel(ctx context.Context, actor audit.Actor, value Chann
 	if value.ID == "" {
 		value.ID = id.New("model_channel")
 	}
-	err := s.writeRouting(ctx, &routingChange{channel: value.ID}, func(tx *ent.Tx) error {
+	changed := routingChange{channel: value.ID}
+	err := s.writeRouting(ctx, &changed, func(tx *ent.Tx) error {
 		old, previous, err := s.channel(ctx, tx.Client(), value.ID)
 		if err != nil && !ent.IsNotFound(err) {
 			return err
@@ -263,9 +265,6 @@ func (s *Service) PutChannel(ctx context.Context, actor audit.Actor, value Chann
 		var before any
 		if found {
 			before = old
-			if err := checkReferences(ctx, tx.Client(), value.ID, value.Models, value.Keys); err != nil {
-				return err
-			}
 			// Clients predating per-model protocols omit the map. An empty map clears it.
 			if value.ModelProtocols == nil && len(value.Protocols) > 1 {
 				value.ModelProtocols = maps.Clone(old.ModelProtocols)
@@ -280,6 +279,13 @@ func (s *Service) PutChannel(ctx context.Context, actor audit.Actor, value Chann
 		}
 		if err := s.saveChannel(ctx, tx, value, next, found); err != nil {
 			return err
+		}
+		if slices.ContainsFunc(old.Models, func(model string) bool { return !slices.Contains(value.Models, model) }) ||
+			slices.ContainsFunc(old.Keys, func(key Key) bool { return !hasKey(value.Keys, key.ID) }) {
+			changed.models, err = pruneChannelReferences(ctx, tx, actor, value)
+			if err != nil {
+				return err
+			}
 		}
 		return audit.Record(ctx, tx, actor, "model_channel.put", value.ID, before, value, map[string]bool{
 			"keys_changed": !equalJSON(previous.Keys, next.Keys), "headers_changed": !equalJSON(previous.Headers, next.Headers),
@@ -480,23 +486,61 @@ func unique(values []string) []string {
 	return out
 }
 
-func checkReferences(ctx context.Context, client *ent.Client, id string, models []string, keys []Key) error {
-	rows, err := client.ManagedModel.Query().Select(managedmodel.FieldConfig).All(ctx)
-	if err != nil {
-		return err
-	}
-	for _, row := range rows {
-		var model Model
-		if err := json.Unmarshal([]byte(row.Config), &model); err != nil {
-			return err
+func (c Channel) supports(candidate Candidate) bool {
+	return slices.Contains(c.Models, candidate.Model) && (candidate.KeyID == "" || hasKey(c.Keys, candidate.KeyID))
+}
+
+func (m *Model) pruneChannel(channel Channel) bool {
+	active, previousKey := -1, m.ActiveKeyID
+	kept := make([]Candidate, 0, len(m.Candidates))
+	for index, candidate := range m.Candidates {
+		if candidate.ChannelID == channel.ID && !channel.supports(candidate) {
+			continue
 		}
-		for _, candidate := range model.Candidates {
-			if candidate.ChannelID == id && (!slices.Contains(models, candidate.Model) || (candidate.KeyID != "" && !hasKey(keys, candidate.KeyID))) {
-				return ErrReferenced
+		if index == m.Active {
+			active = len(kept)
+			if candidate.ChannelID == channel.ID {
+				m.setActiveKey(channel, candidate)
 			}
 		}
+		kept = append(kept, candidate)
 	}
-	return nil
+	if len(kept) == len(m.Candidates) {
+		return m.ActiveKeyID != previousKey
+	}
+	m.Candidates = kept
+	switch {
+	case len(kept) == 0:
+		m.Active, m.ActiveKeyID = 0, ""
+		m.APIEnabled, m.InternalEnabled = false, false
+	case active < 0:
+		m.Active, m.ActiveKeyID = 0, kept[0].KeyID
+	default:
+		m.Active = active
+	}
+	return true
+}
+
+func pruneChannelReferences(ctx context.Context, tx *ent.Tx, actor audit.Actor, channel Channel) ([]string, error) {
+	models, err := managedModels(ctx, tx.Client())
+	if err != nil {
+		return nil, err
+	}
+	var changed []string
+	for _, old := range models {
+		value := old
+		if !value.pruneChannel(channel) {
+			continue
+		}
+		if err := saveModel(ctx, tx, &value, old, true); err != nil {
+			return nil, err
+		}
+		if err := audit.Record(ctx, tx, actor, "model.put", value.ID, modelAudit(old), modelAudit(value), map[string]string{"channel_id": channel.ID}); err != nil {
+			return nil, err
+		}
+		changed = append(changed, value.ID)
+	}
+	return changed, nil
 }
 
 func hasKey(keys []Key, id string) bool {
@@ -560,12 +604,14 @@ func (s *Service) RevealChannelValues(ctx context.Context, actor audit.Actor, ch
 }
 
 func (s *Service) DeleteChannel(ctx context.Context, actor audit.Actor, id string) error {
-	return s.writeRouting(ctx, &routingChange{channel: id}, func(tx *ent.Tx) error {
+	changed := routingChange{channel: id}
+	return s.writeRouting(ctx, &changed, func(tx *ent.Tx) error {
 		value, err := channelConfig(ctx, tx.Client(), id)
 		if err != nil {
 			return err
 		}
-		if err := checkReferences(ctx, tx.Client(), id, nil, nil); err != nil {
+		changed.models, err = pruneChannelReferences(ctx, tx, actor, Channel{ID: id})
+		if err != nil {
 			return err
 		}
 		if err := tx.ModelChannel.DeleteOneID(id).Exec(ctx); err != nil {
@@ -624,7 +670,7 @@ func (s *Service) PutModel(ctx context.Context, actor audit.Actor, value Model) 
 	if err := s.normalizeModel(&value); err != nil {
 		return Model{}, err
 	}
-	err := s.writeRouting(ctx, &routingChange{model: value.ID}, func(tx *ent.Tx) error {
+	err := s.writeRouting(ctx, &routingChange{models: []string{value.ID}}, func(tx *ent.Tx) error {
 		old, err := modelConfig(ctx, tx.Client(), value.ID)
 		if err != nil && !ent.IsNotFound(err) {
 			return err
@@ -647,7 +693,7 @@ func (s *Service) PutModel(ctx context.Context, actor audit.Actor, value Model) 
 			if err != nil {
 				return err
 			}
-			if !slices.Contains(channel.Models, candidate.Model) || (candidate.KeyID != "" && !hasKey(channel.Keys, candidate.KeyID)) {
+			if !channel.supports(candidate) {
 				return ErrRoute
 			}
 			if index == value.Active {
@@ -764,7 +810,7 @@ func modelAudit(value Model) any {
 }
 
 func (s *Service) DeleteModel(ctx context.Context, actor audit.Actor, id string) error {
-	return s.writeRouting(ctx, &routingChange{model: id}, func(tx *ent.Tx) error {
+	return s.writeRouting(ctx, &routingChange{models: []string{id}}, func(tx *ent.Tx) error {
 		old, err := modelConfig(ctx, tx.Client(), id)
 		if err != nil {
 			return err

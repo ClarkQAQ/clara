@@ -48,7 +48,7 @@ func (s *Service) destination(ctx context.Context, candidate Candidate, family s
 		return out, err
 	}
 	out.channelName, out.keyName = channel.Name, KeyName(channel, candidate.KeyID)
-	if !channel.Enabled {
+	if !channel.Enabled || !slices.Contains(channel.Models, candidate.Model) {
 		return out, ErrRoute
 	}
 	protocol := channel.Protocols[0]
@@ -393,7 +393,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			return
 		}
 		next := order[(position+1)%len(order)]
-		updated, err := s.advanceTarget(ctx, alias, next.index, next.KeyID, expectedRevision)
+		updated, err := s.advanceTarget(ctx, alias, next, expectedRevision)
 		if err != nil {
 			logger.WarnContext(ctx, "model relay candidate update failed", "error_type", fmt.Sprintf("%T", err))
 			return

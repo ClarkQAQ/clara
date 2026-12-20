@@ -1,5 +1,9 @@
 # Repository Guidelines
 
+## Scope of changes
+
+Unless the user explicitly limits the scope, apply feature changes to every implementation in the project, even when the example shows only one client. Check Clara Cloud (server and WebUI), Clara Code (CLI, TUI, and ACP), the device agent, and shared packages. Keep behavior and contracts consistent while adapting the interface to each client. Verify each affected path and update the relevant tests and documentation in the same change.
+
 ## Project structure
 
 - The root Go module is `clara`. `cmd/clara-cloud/`, `cmd/clara-code/`, and `cmd/device-agent/` are independent process entry points. Application packages live directly under `internal/` by responsibility. Cloud uses packages such as `internal/agent/`, `internal/server/`, and `internal/store/cloud/`. Code uses packages such as `internal/cli/`, `internal/coding/`, and `internal/store/code/`.
