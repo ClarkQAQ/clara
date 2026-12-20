@@ -10,14 +10,14 @@ import (
 	"slices"
 	"strings"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/agentcontext"
+	"clara/ent/cloud/residentagent"
+	"clara/ent/cloud/residentevent"
+	"clara/ent/cloud/run"
+	"clara/ent/cloud/submission"
 	"clara/internal/blob"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/agentcontext"
-	"clara/internal/db/ent/residentagent"
-	"clara/internal/db/ent/residentevent"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/ent/submission"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 	_ "golang.org/x/image/webp"
 )
 
@@ -122,7 +122,7 @@ func (s *Service) SetPresentation(ctx context.Context, account, conversation str
 		}
 		if previous.Title != out.Title || previous.Color != out.Color || previous.Pinned != out.Pinned ||
 			previous.RuntimeMode != out.RuntimeMode || previous.ModelAlias != out.ModelAlias || previous.ReasoningEffort != out.ReasoningEffort || previous.AvatarPath != out.AvatarPath {
-			entstore.MarkChangeAfterCommit(ctx, tx)
+			store.MarkChangeAfterCommit(ctx, tx)
 		}
 		if !value.Temporary {
 			s.DB.NotifyAccountActivityAfterCommit(tx, account)

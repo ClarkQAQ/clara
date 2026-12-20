@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/message"
 	"clara/internal/apperror"
 	"clara/internal/composer"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/message"
 	"clara/internal/device"
 	"clara/internal/secret"
 	"clara/pkg/model"

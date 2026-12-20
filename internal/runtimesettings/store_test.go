@@ -11,14 +11,14 @@ import (
 	"testing"
 	"time"
 
+	ent "clara/ent/cloud"
 	"clara/internal/audit"
-	"clara/internal/db/ent"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 )
 
-func openDatabase(t *testing.T, cfg entstore.Config) *entstore.Store {
+func openDatabase(t *testing.T, cfg store.Config) *store.Store {
 	t.Helper()
-	db, err := entstore.Initialize(t.Context(), cfg)
+	db, err := store.Initialize(t.Context(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,7 +28,7 @@ func openDatabase(t *testing.T, cfg entstore.Config) *entstore.Store {
 
 func TestRetiredOfficePreviewLimit(t *testing.T) {
 	ctx := t.Context()
-	db := openDatabase(t, entstore.Config{DataRoot: t.TempDir()})
+	db := openDatabase(t, store.Config{DataRoot: t.TempDir()})
 	if _, err := Open(ctx, db); err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +75,7 @@ func TestRetiredOfficePreviewLimit(t *testing.T) {
 
 func TestSettingsImportUpdateAndReopen(t *testing.T) {
 	ctx := t.Context()
-	cfg := entstore.Config{DataRoot: t.TempDir()}
+	cfg := store.Config{DataRoot: t.TempDir()}
 	db := openDatabase(t, cfg)
 	initial := Defaults()
 	initial.Account.Registration = false
@@ -149,7 +149,7 @@ func TestSettingsImportUpdateAndReopen(t *testing.T) {
 func TestSettingsConflictAndVisibility(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	db := openDatabase(t, entstore.Config{DataRoot: t.TempDir()})
+	db := openDatabase(t, store.Config{DataRoot: t.TempDir()})
 	settings, err := Open(ctx, db)
 	if err != nil {
 		t.Fatal(err)
@@ -204,7 +204,7 @@ func TestSettingsConflictAndVisibility(t *testing.T) {
 
 func TestSettingsValidationAndRollback(t *testing.T) {
 	ctx := t.Context()
-	db := openDatabase(t, entstore.Config{DataRoot: t.TempDir()})
+	db := openDatabase(t, store.Config{DataRoot: t.TempDir()})
 	settings, err := Open(ctx, db)
 	if err != nil {
 		t.Fatal(err)
@@ -291,7 +291,7 @@ func TestSpeechNormalize(t *testing.T) {
 
 func TestExistingSchemaGetsSettingsAndRequestBodyLimit(t *testing.T) {
 	ctx := t.Context()
-	cfg := entstore.Config{DataRoot: t.TempDir()}
+	cfg := store.Config{DataRoot: t.TempDir()}
 	db := openDatabase(t, cfg)
 	if err := db.RequestSetting.UpdateOneID(1).SetDays(87).SetRecordBodies(false).Exec(ctx); err != nil {
 		t.Fatal(err)
@@ -299,7 +299,7 @@ func TestExistingSchemaGetsSettingsAndRequestBodyLimit(t *testing.T) {
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	legacy, err := sql.Open("sqlite", filepath.Join(cfg.DataRoot, entstore.SQLiteFilename))
+	legacy, err := sql.Open("sqlite", filepath.Join(cfg.DataRoot, store.SQLiteFilename))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -4,10 +4,10 @@ import (
 	"encoding/json"
 	"testing"
 
-	"clara/internal/db/ent/claramessagereaction"
-	"clara/internal/db/ent/event"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/entstore"
+	"clara/ent/cloud/claramessagereaction"
+	"clara/ent/cloud/event"
+	"clara/ent/cloud/message"
+	store "clara/internal/store/cloud"
 	"clara/pkg/model"
 )
 
@@ -24,7 +24,7 @@ func TestClaraReactionToolSetsOwnReactionAndRecoversItsReceipt(t *testing.T) {
 	reference := input.MessageID
 	call := func(id, value string, wantError, wantChanged bool) {
 		t.Helper()
-		ctx, changed := entstore.TrackCommittedChanges(ctx)
+		ctx, changed := store.TrackCommittedChanges(ctx)
 		params, err := json.Marshal(map[string]string{"message_id": reference, "emoji": value})
 		if err != nil {
 			t.Fatal(err)

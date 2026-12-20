@@ -16,8 +16,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	ent "clara/ent/cloud"
 	"clara/internal/billing"
-	"clara/internal/db/ent"
 	"clara/internal/requestlog"
 	corerelay "clara/pkg/model/relay"
 )

@@ -8,7 +8,7 @@ import (
 	"path"
 	"strings"
 
-	"clara/internal/db/ent"
+	ent "clara/ent/cloud"
 )
 
 func isSkillHeader(header string) bool {

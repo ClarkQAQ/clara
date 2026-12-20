@@ -9,13 +9,13 @@ import (
 	"strings"
 	"time"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/archiveobject"
-	storedblob "clara/internal/db/ent/blob"
-	"clara/internal/db/ent/file"
-	"clara/internal/db/ent/predicate"
-	"clara/internal/db/ent/trashfile"
-	"clara/internal/db/ent/trashitem"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/archiveobject"
+	storedblob "clara/ent/cloud/blob"
+	"clara/ent/cloud/file"
+	"clara/ent/cloud/predicate"
+	"clara/ent/cloud/trashfile"
+	"clara/ent/cloud/trashitem"
 
 	"entgo.io/ent/dialect/sql"
 )

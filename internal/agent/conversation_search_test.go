@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"clara/internal/db/ent/conversation"
-	"clara/internal/db/ent/submission"
+	"clara/ent/cloud/conversation"
+	"clara/ent/cloud/submission"
 	"clara/internal/testutil"
 	"clara/pkg/model"
 	"clara/pkg/tool"

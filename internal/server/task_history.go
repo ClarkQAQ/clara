@@ -3,9 +3,9 @@ package server
 import (
 	"context"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/event"
 	"clara/internal/agent"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/event"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/pkg/appwire"
 	"connectrpc.com/connect"

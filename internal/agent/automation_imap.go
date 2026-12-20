@@ -17,7 +17,7 @@ import (
 	"sync"
 	"time"
 
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
 	_ "github.com/emersion/go-message/charset"
@@ -44,7 +44,7 @@ type imapMailboxRead struct {
 func (s *Service) RunAutomationIMAP(ctx context.Context) {
 	ticker := time.NewTicker(automationIMAPScanInterval)
 	defer ticker.Stop()
-	pollCtx := entstore.WithoutDebugLogging(ctx)
+	pollCtx := store.WithoutDebugLogging(ctx)
 	for ctx.Err() == nil {
 		polls, err := s.DueAutomationIMAPPolls(pollCtx, now())
 		if err != nil && ctx.Err() == nil {

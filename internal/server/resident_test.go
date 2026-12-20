@@ -10,8 +10,8 @@ import (
 	"clara/internal/agent"
 	"clara/internal/auth"
 	"clara/internal/config"
-	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"clara/internal/testutil/billingfixture"
 	"clara/pkg/model"
@@ -33,7 +33,7 @@ func (m gatedHeartbeatModel) Stream(ctx context.Context, call model.Call) (model
 }
 
 func TestClaraTimelineHeartbeatActivity(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, database *store.Store) {
 		fixture, client := testConversationStreams(t, database)
 		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 		defer cancel()
@@ -106,7 +106,7 @@ func TestClaraTimelineHeartbeatActivity(t *testing.T) {
 }
 
 func TestClaraTimelinePaginatesMessages(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, database *store.Store) {
 		ctx := t.Context()
 		billingfixture.Enable(t, database, 0)
 		accounts := auth.Service{DB: database}
@@ -152,7 +152,7 @@ func TestClaraTimelinePaginatesMessages(t *testing.T) {
 }
 
 func TestControlClaraClearMessagesRevisesTimeline(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, database *store.Store) {
 		fixture, client := testConversationStreams(t, database)
 		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 		defer cancel()

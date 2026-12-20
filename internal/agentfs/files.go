@@ -11,8 +11,8 @@ import (
 	"strings"
 
 	"clara/internal/blob"
-	"clara/internal/db/entstore"
 	"clara/internal/device"
+	store "clara/internal/store/cloud"
 	"clara/pkg/tool"
 	corefs "clara/pkg/tool/fs"
 	"clara/pkg/util/errs"
@@ -379,7 +379,7 @@ func (f Files) WriteFile(ctx context.Context, value corefs.Path, body []byte, op
 }
 
 func writeRemoteFile(ctx context.Context, files corefs.FS, name corefs.Path, body []byte, options corefs.WriteOptions) (corefs.Entry, error) {
-	if !entstore.TrackingCommittedChanges(ctx) {
+	if !store.TrackingCommittedChanges(ctx) {
 		return files.WriteFile(ctx, name, body, options)
 	}
 	changed := !options.Overwrite
@@ -401,7 +401,7 @@ func writeRemoteFile(ctx context.Context, files corefs.FS, name corefs.Path, bod
 	}
 	item, err := files.WriteFile(ctx, name, body, options)
 	if err == nil && (changed || existed && (before.Mode != item.Mode || before.IsLink != item.IsLink)) {
-		entstore.MarkCommittedChange(ctx)
+		store.MarkCommittedChange(ctx)
 	}
 	return item, err
 }
@@ -412,13 +412,13 @@ func (f Files) MkdirAll(ctx context.Context, value corefs.Path, mode fs.FileMode
 	}, func(files corefs.FS, target Target) (struct{}, error) {
 		name := corefs.Path(target.Path)
 		var missing bool
-		if entstore.TrackingCommittedChanges(ctx) {
+		if store.TrackingCommittedChanges(ctx) {
 			_, err := files.Stat(ctx, name)
 			missing = errs.IsCode(err, errs.CodeNotFound)
 		}
 		err := files.MkdirAll(ctx, name, mode)
 		if err == nil && missing {
-			entstore.MarkCommittedChange(ctx)
+			store.MarkCommittedChange(ctx)
 		}
 		return struct{}{}, err
 	})
@@ -431,7 +431,7 @@ func (f Files) Remove(ctx context.Context, value corefs.Path, options corefs.Rem
 	}, func(files corefs.FS, target Target) (struct{}, error) {
 		err := files.Remove(ctx, corefs.Path(target.Path), options)
 		if err == nil {
-			entstore.MarkCommittedChange(ctx)
+			store.MarkCommittedChange(ctx)
 		}
 		return struct{}{}, err
 	})
@@ -454,9 +454,9 @@ func (f Files) Rename(ctx context.Context, from, to corefs.Path) error {
 		}
 		name := corefs.Path(source.Path)
 		err := files.Rename(ctx, name, corefs.Path(destination.Path))
-		if err == nil && entstore.TrackingCommittedChanges(ctx) && source.Path != destination.Path {
+		if err == nil && store.TrackingCommittedChanges(ctx) && source.Path != destination.Path {
 			if _, err := files.Stat(ctx, name); errs.IsCode(err, errs.CodeNotFound) {
-				entstore.MarkCommittedChange(ctx)
+				store.MarkCommittedChange(ctx)
 			}
 		}
 		return struct{}{}, err

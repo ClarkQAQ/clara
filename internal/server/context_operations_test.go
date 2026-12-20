@@ -5,10 +5,10 @@ import (
 	"slices"
 	"testing"
 
+	"clara/ent/cloud/contextoperation"
 	"clara/internal/agent"
 	"clara/internal/auth"
 	"clara/internal/config"
-	"clara/internal/db/ent/contextoperation"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/testutil"
 	"clara/internal/testutil/billingfixture"

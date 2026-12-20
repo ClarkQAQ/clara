@@ -11,21 +11,21 @@ import (
 	"testing"
 	"time"
 
+	"clara/ent/cloud/auditentry"
+	"clara/ent/cloud/session"
 	"clara/internal/auth"
 	"clara/internal/config"
-	"clara/internal/db/ent/auditentry"
-	"clara/internal/db/ent/session"
-	"clara/internal/db/entstore"
 	"clara/internal/device"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/secret"
+	store "clara/internal/store/cloud"
 	"clara/pkg/appwire"
 	"connectrpc.com/connect"
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 )
 
-func adminDeviceFixture(t *testing.T, db *entstore.Store) libraryFixture {
+func adminDeviceFixture(t *testing.T, db *store.Store) libraryFixture {
 	t.Helper()
 	f := newLibraryFixture(t, config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20}, db, 1<<20)
 	if err := db.Account.UpdateOneID("one").SetAdmin(true).Exec(t.Context()); err != nil {
@@ -43,7 +43,7 @@ func adminDeviceFixture(t *testing.T, db *entstore.Store) libraryFixture {
 }
 
 func TestAdminSSHConfiguration(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
 		f := adminDeviceFixture(t, db)
 		app, admin, member := f.app, f.token["one"], f.token["two"]
@@ -152,7 +152,7 @@ func TestAdminSSHConfiguration(t *testing.T) {
 }
 
 func TestAdminDesktopRevocation(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 		defer cancel()
 		f := adminDeviceFixture(t, db)

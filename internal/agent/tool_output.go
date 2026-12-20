@@ -6,20 +6,20 @@ import (
 	"errors"
 	"fmt"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/tooloutput"
-	"clara/internal/db/entstore"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/tooloutput"
+	store "clara/internal/store/cloud"
 	"clara/pkg/core"
 	"clara/pkg/util/id"
 )
 
 type conversationOutputs struct {
-	db           *entstore.Store
+	db           *store.Store
 	conversation string
 }
 
 func (o conversationOutputs) Put(ctx context.Context, text string) (string, error) {
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	ref := id.New("output")
 	err := o.db.Write(ctx, func(tx *ent.Tx) error {
 		return tx.ToolOutput.Create().SetID(ref).SetConversationID(o.conversation).SetContent([]byte(text)).Exec(ctx)
@@ -32,7 +32,7 @@ func (o conversationOutputs) Put(ctx context.Context, text string) (string, erro
 
 func (o conversationOutputs) Get(ctx context.Context, ref string) (string, error) {
 	row, err := o.db.ToolOutput.Query().Where(tooloutput.IDEQ(ref), tooloutput.ConversationIDEQ(o.conversation)).
-		Only(entstore.WithoutDebugLogging(ctx))
+		Only(store.WithoutDebugLogging(ctx))
 	if ent.IsNotFound(err) {
 		return "", errors.New("saved output not found in this conversation")
 	}
@@ -49,7 +49,7 @@ func (s *Service) attachmentDetails(ctx context.Context, tx *ent.Tx, conversatio
 	if len(text) <= min(s.Blobs.Limits().OutputBytes, core.MaxContextStateBytes/6) {
 		return text, nil
 	}
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	ref := fmt.Sprintf("output_%x", sha256.Sum256([]byte(conversation+"\x00"+text)))
 	save := func(tx *ent.Tx) error {
 		return tx.ToolOutput.Create().SetID(ref).SetConversationID(conversation).SetContent([]byte(text)).

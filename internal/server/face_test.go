@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
+	"clara/ent/cloud/run"
 	"clara/internal/agent"
 	"clara/internal/auth"
 	"clara/internal/config"
-	"clara/internal/db/ent/run"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/testutil"
 	"clara/internal/testutil/billingfixture"

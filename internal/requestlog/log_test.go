@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/db/ent"
+	ent "clara/ent/cloud"
 	"clara/internal/testutil"
 )
 

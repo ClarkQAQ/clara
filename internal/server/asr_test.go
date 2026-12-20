@@ -8,9 +8,9 @@ import (
 	"sync/atomic"
 	"testing"
 
+	logrow "clara/ent/cloud/requestlog"
 	"clara/internal/agent"
 	"clara/internal/apipath"
-	logrow "clara/internal/db/ent/requestlog"
 	"clara/internal/requestlog"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"

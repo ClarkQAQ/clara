@@ -5,19 +5,19 @@ import (
 	"encoding/json"
 	"errors"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/contextoperation"
+	"clara/ent/cloud/conversationplan"
+	"clara/ent/cloud/conversationtitlejob"
+	"clara/ent/cloud/event"
+	"clara/ent/cloud/message"
+	"clara/ent/cloud/predicate"
+	"clara/ent/cloud/run"
+	"clara/ent/cloud/submission"
+	"clara/ent/cloud/turninput"
 	"clara/internal/apperror"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/contextoperation"
-	"clara/internal/db/ent/conversationplan"
-	"clara/internal/db/ent/conversationtitlejob"
-	"clara/internal/db/ent/event"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/predicate"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/ent/submission"
-	"clara/internal/db/ent/turninput"
-	"clara/internal/db/entstore"
 	"clara/internal/relay"
+	store "clara/internal/store/cloud"
 	"clara/pkg/model"
 	"clara/pkg/util/id"
 	entsql "entgo.io/ent/dialect/sql"
@@ -463,7 +463,7 @@ func discardRetryOutput(ctx context.Context, tx *ent.Tx, conversation string, ta
 	if _, err := tx.ContextOperation.Delete().Where(contextoperation.ConversationIDEQ(conversation), operations).Exec(ctx); err != nil {
 		return err
 	}
-	if err := entstore.DeleteRunDeliveries(ctx, tx, turn); err != nil {
+	if err := store.DeleteRunDeliveries(ctx, tx, turn); err != nil {
 		return err
 	}
 	return tx.Run.DeleteOneID(turn).Exec(ctx)

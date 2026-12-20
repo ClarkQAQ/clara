@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/accountpreference"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/accountpreference"
 	v1 "clara/internal/rpc/cloud/v1"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"

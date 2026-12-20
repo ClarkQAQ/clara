@@ -13,10 +13,10 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"clara/ent/cloud/account"
+	"clara/ent/cloud/session"
 	"clara/internal/agent"
 	"clara/internal/apipath"
-	"clara/internal/db/ent/account"
-	"clara/internal/db/ent/session"
 	"clara/internal/requestlog"
 	v1 "clara/internal/rpc/cloud/v1"
 	"connectrpc.com/connect"

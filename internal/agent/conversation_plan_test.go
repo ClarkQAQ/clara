@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/accountpreference"
-	"clara/internal/db/ent/event"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/run"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/accountpreference"
+	"clara/ent/cloud/event"
+	"clara/ent/cloud/message"
+	"clara/ent/cloud/run"
 	"clara/pkg/model"
 	"clara/pkg/tool"
 )

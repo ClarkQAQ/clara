@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"clara/internal/db/ent"
+	ent "clara/ent/cloud"
 )
 
 type Proposal struct {

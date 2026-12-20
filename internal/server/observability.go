@@ -8,12 +8,12 @@ import (
 	"strings"
 	"time"
 
+	ent "clara/ent/cloud"
 	"clara/internal/agent"
 	"clara/internal/audit"
-	"clara/internal/db/ent"
-	"clara/internal/db/entstore"
 	"clara/internal/requestlog"
 	v1 "clara/internal/rpc/cloud/v1"
+	store "clara/internal/store/cloud"
 	"connectrpc.com/connect"
 )
 
@@ -138,7 +138,7 @@ func (s *Server) WatchRequestLogs(ctx context.Context, req *connect.Request[v1.W
 	if cursor < 0 {
 		return s.rpcError(ctx, agent.ErrInvalid)
 	}
-	store := requestlog.New(s.Auth.DB)
+	logs := requestlog.New(s.Auth.DB)
 	if err := stream.Send(&v1.WatchRequestLogsResponse{Cursor: cursor}); err != nil {
 		return err
 	}
@@ -148,9 +148,9 @@ func (s *Server) WatchRequestLogs(ctx context.Context, req *connect.Request[v1.W
 	defer speeds.Stop()
 	heartbeat := time.NewTicker(10 * time.Second)
 	defer heartbeat.Stop()
-	pollCtx := entstore.WithoutDebugLogging(ctx)
+	pollCtx := store.WithoutDebugLogging(ctx)
 	for {
-		changes, err := store.Updates(pollCtx, cursor)
+		changes, err := logs.Updates(pollCtx, cursor)
 		if err != nil {
 			return s.rpcError(ctx, err)
 		}

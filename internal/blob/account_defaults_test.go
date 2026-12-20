@@ -10,7 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"clara/internal/db/ent"
+	ent "clara/ent/cloud"
 )
 
 func TestWriteAccountWithDefaultsRollsBackFailedSecondUpload(t *testing.T) {

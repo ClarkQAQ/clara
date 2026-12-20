@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"clara/internal/db/ent/message"
+	"clara/ent/cloud/message"
 )
 
 func TestConversationMetadataMergeAndCreateRetry(t *testing.T) {

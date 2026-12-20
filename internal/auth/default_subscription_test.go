@@ -4,19 +4,19 @@ import (
 	"testing"
 	"time"
 
+	ent "clara/ent/cloud"
 	"clara/internal/audit"
 	"clara/internal/billing"
 	"clara/internal/config"
-	"clara/internal/db/ent"
-	"clara/internal/db/entstore"
 	"clara/internal/runtimesettings"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 )
 
 func TestNewAccountDefaultSubscription(t *testing.T) {
 	testOIDCBackends(t, func(t *testing.T, databaseURL string) {
 		ctx := t.Context()
-		db, err := entstore.Initialize(ctx, entstore.Config{DataRoot: t.TempDir(), DatabaseURL: databaseURL})
+		db, err := store.Initialize(ctx, store.Config{DataRoot: t.TempDir(), DatabaseURL: databaseURL})
 		if err != nil {
 			t.Fatal(err)
 		}

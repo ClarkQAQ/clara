@@ -1,8 +1,8 @@
 package blob
 
 import (
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/archivejob"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/archivejob"
 	"clara/pkg/util/id"
 	"context"
 	"encoding/json"

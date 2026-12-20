@@ -17,8 +17,8 @@ import (
 	"strconv"
 	"time"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/archivejob"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/archivejob"
 )
 
 type archiveUpload struct {

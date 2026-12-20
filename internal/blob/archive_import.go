@@ -2,9 +2,9 @@ package blob
 
 import (
 	"archive/zip"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/archivejob"
-	"clara/internal/db/ent/archiveobject"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/archivejob"
+	"clara/ent/cloud/archiveobject"
 	"clara/internal/zipstream"
 	"clara/pkg/util/id"
 	"context"

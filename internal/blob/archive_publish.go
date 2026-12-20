@@ -11,8 +11,8 @@ import (
 	"io/fs"
 	"time"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/archiveobject"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/archiveobject"
 )
 
 func (a archiveItem) sameKind() bool {

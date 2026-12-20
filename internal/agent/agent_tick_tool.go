@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"clara/internal/db/ent"
+	ent "clara/ent/cloud"
 	"clara/pkg/tool"
 )
 

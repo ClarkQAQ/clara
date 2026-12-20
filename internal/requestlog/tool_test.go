@@ -9,7 +9,7 @@ import (
 
 	"clara/internal/audit"
 	"clara/internal/billing"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil/postgresfixture"
 )
 
@@ -20,7 +20,7 @@ func TestToolBilling(t *testing.T) {
 
 func checkToolBilling(t *testing.T, dsn string) {
 	ctx := t.Context()
-	db, err := entstore.Initialize(ctx, entstore.Config{DataRoot: t.TempDir(), DatabaseURL: dsn})
+	db, err := store.Initialize(ctx, store.Config{DataRoot: t.TempDir(), DatabaseURL: dsn})
 	if err != nil {
 		t.Fatal(err)
 	}

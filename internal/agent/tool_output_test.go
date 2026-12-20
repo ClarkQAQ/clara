@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"clara/internal/db/ent"
+	ent "clara/ent/cloud"
 	"clara/pkg/core"
 )
 

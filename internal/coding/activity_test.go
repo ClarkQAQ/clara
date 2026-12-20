@@ -12,7 +12,7 @@ import (
 	modelapi "clara/pkg/model"
 	toolapi "clara/pkg/tool"
 
-	"clara/internal/session"
+	session "clara/internal/store/code"
 )
 
 func TestActualExitCodeDrivesActivity(t *testing.T) {

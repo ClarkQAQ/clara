@@ -8,15 +8,15 @@ import (
 	"strings"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/account"
+	"clara/ent/cloud/billingsubscription"
 	"clara/internal/agent"
 	"clara/internal/audit"
 	"clara/internal/auth"
 	"clara/internal/billing"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/account"
-	"clara/internal/db/ent/billingsubscription"
-	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
+	store "clara/internal/store/cloud"
 	"connectrpc.com/connect"
 	"fiatjaf.com/nostr"
 	"fiatjaf.com/nostr/nip19"
@@ -173,7 +173,7 @@ func (s *Server) ListSecurityHistory(ctx context.Context, req *connect.Request[v
 }
 
 func (s *Server) GetAPIKey(ctx context.Context, req *connect.Request[v1.GetAPIKeyRequest]) (*connect.Response[v1.GetAPIKeyResponse], error) {
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	account, err := s.liveAccount(ctx, req.Header())
 	if err != nil {
 		return nil, err
@@ -187,7 +187,7 @@ func (s *Server) GetAPIKey(ctx context.Context, req *connect.Request[v1.GetAPIKe
 }
 
 func (s *Server) RotateAPIKey(ctx context.Context, req *connect.Request[v1.RotateAPIKeyRequest]) (*connect.Response[v1.RotateAPIKeyResponse], error) {
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	account, err := s.liveAccount(ctx, req.Header())
 	if err != nil {
 		return nil, err

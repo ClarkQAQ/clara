@@ -9,13 +9,13 @@ import (
 	"time"
 
 	"clara/internal/blob"
-	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
+	store "clara/internal/store/cloud"
 )
 
 func TestResidentProjectsUpdateOpenWorkspace(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, store *entstore.Store) {
-		fixture, client := testConversationStreams(t, store)
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
+		fixture, client := testConversationStreams(t, db)
 		app := fixture.app
 		ctx, cancel := context.WithTimeout(t.Context(), 12*time.Second)
 		defer cancel()
@@ -94,7 +94,7 @@ func TestResidentProjectsUpdateOpenWorkspace(t *testing.T) {
 			return true
 		})
 
-		secondFolder := projectFolderFixture(t, store, "one", "/\u5f85\u529e")
+		secondFolder := projectFolderFixture(t, db, "one", "/\u5f85\u529e")
 		second, err := client.PutSidebarGroup(ctx, preferenceRequest(&v1.PutSidebarGroupRequest{
 			Version: version, Group: &v1.SidebarGroup{Title: "\u5f85\u529e", FolderEntryId: secondFolder},
 		}, token))

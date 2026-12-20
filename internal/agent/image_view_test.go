@@ -15,8 +15,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	logrow "clara/ent/cloud/requestlog"
 	"clara/internal/agentfs"
-	logrow "clara/internal/db/ent/requestlog"
 	"clara/internal/requestlog"
 	"clara/internal/secret"
 	"clara/pkg/model"

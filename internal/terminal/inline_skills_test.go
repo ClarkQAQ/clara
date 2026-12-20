@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"clara/internal/session"
+	session "clara/internal/store/code"
 )
 
 func TestSelectedSkillHighlightAndAtomicEditing(t *testing.T) {

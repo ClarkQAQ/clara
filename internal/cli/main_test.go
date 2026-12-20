@@ -16,7 +16,7 @@ import (
 	sdk "github.com/coder/acp-go-sdk"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"clara/internal/session"
+	session "clara/internal/store/code"
 )
 
 const childEnv = "CLARA_CODE_TEST_CHILD"

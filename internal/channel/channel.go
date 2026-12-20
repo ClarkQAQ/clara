@@ -16,18 +16,18 @@ import (
 	"sync"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/channelbinding"
+	"clara/ent/cloud/channelinput"
+	"clara/ent/cloud/predicate"
 	"clara/internal/agent"
 	"clara/internal/billing"
 	"clara/internal/blob"
 	"clara/internal/channel/wechat"
 	"clara/internal/channel/wire"
 	"clara/internal/config"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/channelbinding"
-	"clara/internal/db/ent/channelinput"
-	"clara/internal/db/ent/predicate"
-	"clara/internal/db/entstore"
 	"clara/internal/secret"
+	store "clara/internal/store/cloud"
 	"clara/pkg/util/id"
 	"entgo.io/ent/dialect"
 )
@@ -49,7 +49,7 @@ type InboundAgent interface {
 }
 
 type Service struct {
-	database     *entstore.Store
+	database     *store.Store
 	blobs        *blob.Store
 	inboundAgent InboundAgent
 	config       config.Env
@@ -60,7 +60,7 @@ type Service struct {
 	attempts     map[string]qrAttempt
 }
 
-func New(database *entstore.Store, blobs *blob.Store, incoming InboundAgent, cfg config.Env, log *slog.Logger) (*Service, error) {
+func New(database *store.Store, blobs *blob.Store, incoming InboundAgent, cfg config.Env, log *slog.Logger) (*Service, error) {
 	service := &Service{database: database, blobs: blobs, inboundAgent: incoming, config: cfg, log: log,
 		attempts: make(map[string]qrAttempt)}
 	var err error
@@ -325,7 +325,7 @@ func (s *Service) Run(ctx context.Context) {
 	}
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
-	pollCtx := entstore.WithoutDebugLogging(ctx)
+	pollCtx := store.WithoutDebugLogging(ctx)
 	for {
 		bindings, err := s.enabled(pollCtx)
 		if err == nil {

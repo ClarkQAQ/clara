@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/run"
 	"clara/internal/agent/prompts"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/run"
 	"clara/pkg/core"
 	"clara/pkg/model"
 )

@@ -5,12 +5,12 @@ import (
 	"math/big"
 	"strings"
 
+	ent "clara/ent/cloud"
+	pa "clara/ent/cloud/paymentapplication"
 	"clara/internal/apipath"
 	"clara/internal/apperror"
 	"clara/internal/audit"
 	"clara/internal/billing/payment"
-	"clara/internal/db/ent"
-	pa "clara/internal/db/ent/paymentapplication"
 	"clara/pkg/util/id"
 )
 

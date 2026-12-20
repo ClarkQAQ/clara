@@ -5,19 +5,19 @@ import (
 	"log/slog"
 	"testing"
 
+	"clara/ent/cloud/agentcontext"
+	"clara/ent/cloud/run"
+	"clara/ent/cloud/submission"
+	"clara/ent/cloud/turninput"
 	"clara/internal/agent"
 	"clara/internal/auth"
-	"clara/internal/db/ent/agentcontext"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/ent/submission"
-	"clara/internal/db/ent/turninput"
-	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
+	store "clara/internal/store/cloud"
 	"clara/pkg/model"
 )
 
 func TestTimelineOffersCorrectionWithContinuation(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, database *store.Store) {
 		ctx := t.Context()
 		owner := seedServerAccount(t, ctx, database, "timeline-correction@example.test", false)
 		accounts := auth.Service{DB: database}

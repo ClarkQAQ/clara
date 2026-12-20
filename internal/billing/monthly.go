@@ -4,8 +4,9 @@ import (
 	"context"
 	"time"
 
-	"clara/internal/accounttimezone"
-	"clara/internal/db/ent"
+	ent "clara/ent/cloud"
+	store "clara/internal/store/cloud"
+	"clara/pkg/util/localtime"
 )
 
 // The original start determines the local day and clock even after a short
@@ -45,10 +46,10 @@ func monthlyPeriod(ctx context.Context, tx *ent.Tx, account string, start int64,
 		if anchor == 0 {
 			anchor = renewal.StartsAt
 		}
-		zone, err = accounttimezone.Load(renewal.MonthlyTimezone)
+		zone, err = localtime.Load(renewal.MonthlyTimezone)
 	} else {
 		// A fixed-term subscription starts its first calendar month at its prior expiry.
-		zone, err = accounttimezone.Read(ctx, tx.Client(), account)
+		zone, err = store.AccountTimezone(ctx, tx.AccountPreference, account)
 	}
 	if err != nil {
 		return billingMonth{}, err

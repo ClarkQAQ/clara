@@ -4,13 +4,13 @@ import (
 	"context"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/account"
+	"clara/ent/cloud/nostrauthevent"
+	"clara/ent/cloud/nostrchallenge"
+	"clara/ent/cloud/session"
 	"clara/internal/apperror"
 	"clara/internal/audit"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/account"
-	"clara/internal/db/ent/nostrauthevent"
-	"clara/internal/db/ent/nostrchallenge"
-	"clara/internal/db/ent/session"
 	"clara/internal/weborigin"
 )
 

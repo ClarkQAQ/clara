@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"clara/internal/db/ent"
+	ent "clara/ent/cloud"
 	"clara/internal/device"
 	corefs "clara/pkg/tool/fs"
 )

@@ -9,19 +9,19 @@ import (
 	"strings"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/account"
+	"clara/ent/cloud/channelbinding"
+	"clara/ent/cloud/channeldelivery"
+	"clara/ent/cloud/channelpairing"
 	"clara/internal/agent"
 	"clara/internal/blob"
 	"clara/internal/channel/telegram"
 	"clara/internal/channel/wire"
 	"clara/internal/config"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/account"
-	"clara/internal/db/ent/channelbinding"
-	"clara/internal/db/ent/channeldelivery"
-	"clara/internal/db/ent/channelpairing"
-	"clara/internal/db/entstore"
 	"clara/internal/relay"
 	"clara/internal/secret"
+	store "clara/internal/store/cloud"
 )
 
 type telegramBot struct {
@@ -30,7 +30,7 @@ type telegramBot struct {
 	state   *telegram.State
 }
 
-func configureTelegram(cfg config.Env, database *entstore.Store, key *secret.Box, log *slog.Logger) telegramBot {
+func configureTelegram(cfg config.Env, database *store.Store, key *secret.Box, log *slog.Logger) telegramBot {
 	token := strings.TrimSpace(cfg.TelegramBotToken)
 	prefix, _, _ := strings.Cut(token, ":")
 	botID, _ := strconv.ParseInt(prefix, 10, 64)
@@ -57,7 +57,7 @@ func (s *Service) BotPlatforms() []BotPlatform {
 
 // Prepare reconciles Telegram credentials and routes before workers start.
 func (s *Service) Prepare(ctx context.Context) error {
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	return s.database.Write(ctx, func(tx *ent.Tx) error {
 		if err := s.database.LockInstallation(ctx, tx); err != nil {
 			return err

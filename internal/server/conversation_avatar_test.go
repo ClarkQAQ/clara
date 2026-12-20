@@ -3,14 +3,14 @@ package server
 import (
 	"testing"
 
-	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
+	store "clara/internal/store/cloud"
 	"connectrpc.com/connect"
 )
 
 func TestPersonalAgentAvatarPresetRPC(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, store *entstore.Store) {
-		fixture, client := testConversationStreams(t, store)
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
+		fixture, client := testConversationStreams(t, db)
 		ctx := t.Context()
 		token := fixture.token["one"]
 		request := preferenceRequest(&v1.GetClaraRequest{}, token)
@@ -27,7 +27,7 @@ func TestPersonalAgentAvatarPresetRPC(t *testing.T) {
 			{"/avatars/clara.png", "/avatars/clara.png"},
 			{"", ""},
 		} {
-			if err := store.Conversation.UpdateOneID(id).SetAvatarPath(test.stored).Exec(ctx); err != nil {
+			if err := db.Conversation.UpdateOneID(id).SetAvatarPath(test.stored).Exec(ctx); err != nil {
 				t.Fatal(err)
 			}
 			response, err := client.GetClara(ctx, request)

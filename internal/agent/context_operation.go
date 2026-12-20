@@ -4,12 +4,12 @@ import (
 	"context"
 	"time"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/contextoperation"
-	"clara/internal/db/ent/predicate"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/entstore"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/contextoperation"
+	"clara/ent/cloud/predicate"
+	"clara/ent/cloud/run"
 	"clara/internal/relay"
+	store "clara/internal/store/cloud"
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
@@ -32,7 +32,7 @@ func manualContextOperation(conversation string) []predicate.ContextOperation {
 		activeContextOperationState()}
 }
 
-func insertContextOperation(ctx context.Context, store *entstore.Store, tx *ent.Tx, conversation, turn, operation, action string) error {
+func insertContextOperation(ctx context.Context, db *store.Store, tx *ent.Tx, conversation, turn, operation, action string) error {
 	sequence, err := latestMessageSequence(ctx, tx.Client(), conversation)
 	if err != nil {
 		return err
@@ -42,7 +42,7 @@ func insertContextOperation(ctx context.Context, store *entstore.Store, tx *ent.
 		SetStartedAt(now()).Exec(ctx); err != nil {
 		return err
 	}
-	return insertEvent(ctx, store, tx, conversation, turn, contextOperationEvent, "")
+	return insertEvent(ctx, db, tx, conversation, turn, contextOperationEvent, "")
 }
 
 func (s *Service) startRunContextOperation(ctx context.Context, j job, action string) (string, error) {
@@ -66,8 +66,8 @@ func (s *Service) startRunContextOperation(ctx context.Context, j job, action st
 	return operation, nil
 }
 
-func finishContextOperation(ctx context.Context, store *entstore.Store, tx *ent.Tx, conversation, operation, state string) error {
-	if _, err := store.LockConversation(ctx, tx, conversation); err != nil {
+func finishContextOperation(ctx context.Context, db *store.Store, tx *ent.Tx, conversation, operation, state string) error {
+	if _, err := db.LockConversation(ctx, tx, conversation); err != nil {
 		return ent.MaskNotFound(err)
 	}
 	count, err := tx.ContextOperation.Update().Where(contextoperation.KeyEQ(operation), contextoperation.ConversationIDEQ(conversation),
@@ -75,17 +75,17 @@ func finishContextOperation(ctx context.Context, store *entstore.Store, tx *ent.
 	if err != nil || count == 0 {
 		return err
 	}
-	return insertEvent(ctx, store, tx, conversation, "", contextOperationEvent, "")
+	return insertEvent(ctx, db, tx, conversation, "", contextOperationEvent, "")
 }
 
-func finishRunContextOperations(ctx context.Context, store *entstore.Store, tx *ent.Tx, conversation, turn, except, state string) error {
+func finishRunContextOperations(ctx context.Context, db *store.Store, tx *ent.Tx, conversation, turn, except, state string) error {
 	count, err := tx.ContextOperation.Update().Where(contextoperation.ConversationIDEQ(conversation), contextoperation.TurnIDEQ(turn),
 		activeContextOperationState(), contextoperation.KeyNEQ(except)).
 		SetState(contextoperation.State(state)).SetFinishedAt(now()).Save(ctx)
 	if err != nil || count == 0 {
 		return err
 	}
-	return insertEvent(ctx, store, tx, conversation, turn, contextOperationEvent, "")
+	return insertEvent(ctx, db, tx, conversation, turn, contextOperationEvent, "")
 }
 
 func (s *Service) Compress(ctx context.Context, account, conversation string) error {
@@ -224,14 +224,14 @@ func (s *Service) compactWindow(ctx context.Context, selected *ent.Conversation,
 	return history, next, nil
 }
 
-func pauseAfterContextOperation(ctx context.Context, store *entstore.Store, tx *ent.Tx, conversation, operation, state string) error {
-	if err := finishContextOperation(ctx, store, tx, conversation, operation, state); err != nil {
+func pauseAfterContextOperation(ctx context.Context, db *store.Store, tx *ent.Tx, conversation, operation, state string) error {
+	if err := finishContextOperation(ctx, db, tx, conversation, operation, state); err != nil {
 		return err
 	}
 	if err := tx.Conversation.UpdateOneID(conversation).SetQueuePaused(true).Exec(ctx); err != nil {
 		return err
 	}
-	return queueChanged(ctx, store, tx, conversation)
+	return queueChanged(ctx, db, tx, conversation)
 }
 
 func (s *Service) StopContextOperation(ctx context.Context, account, conversation, operation string) error {

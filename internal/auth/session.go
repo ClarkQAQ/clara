@@ -6,9 +6,9 @@ import (
 	"time"
 	"uuid"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/session"
 	"clara/internal/audit"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/session"
 )
 
 // SessionClient identifies a browser profile or a Desktop installation.

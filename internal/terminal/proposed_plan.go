@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"clara/internal/session"
+	session "clara/internal/store/code"
 	"clara/pkg/appwire"
 	"clara/pkg/core"
 	"clara/pkg/model"

@@ -7,9 +7,9 @@ import (
 	"sync"
 	"testing"
 
+	"clara/ent/cloud/account"
+	"clara/ent/cloud/auditentry"
 	"clara/internal/config"
-	"clara/internal/db/ent/account"
-	"clara/internal/db/ent/auditentry"
 	"clara/internal/testutil"
 )
 

@@ -6,18 +6,16 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"clara/internal/accounttimezone"
 	"clara/internal/apperror"
+	"clara/pkg/util/localtime"
 )
-
-const defaultTimezone = accounttimezone.Default
 
 func invalid(reason, message string) error {
 	return apperror.Wrap(ErrInvalid, reason, message, nil)
 }
 
 func loadTimezone(name string) (*time.Location, error) {
-	location, err := accounttimezone.Load(name)
+	location, err := localtime.Load(name)
 	if err != nil {
 		return nil, invalid("calendar_timezone_invalid", "Select a valid calendar time zone")
 	}

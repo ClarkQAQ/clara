@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"time"
 
-	"clara/internal/session"
+	session "clara/internal/store/code"
 	"clara/pkg/model"
 	toolapi "clara/pkg/tool"
 )

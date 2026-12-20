@@ -8,32 +8,32 @@ import (
 	"testing"
 	"time"
 
+	"clara/ent/cloud/auditentry"
+	"clara/ent/cloud/emailchange"
 	"clara/internal/config"
-	"clara/internal/db/ent/auditentry"
-	"clara/internal/db/ent/emailchange"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"clara/internal/testutil/postgresfixture"
 )
 
 func TestEmailChange(t *testing.T) {
 	t.Run("SQLite", func(t *testing.T) {
-		verifyEmailChange(t, entstore.Config{DataRoot: t.TempDir()})
+		verifyEmailChange(t, store.Config{DataRoot: t.TempDir()})
 	})
 	t.Run("PostgreSQL", func(t *testing.T) {
-		verifyEmailChange(t, entstore.Config{DataRoot: t.TempDir(), DatabaseURL: postgresfixture.DSN(t)})
+		verifyEmailChange(t, store.Config{DataRoot: t.TempDir(), DatabaseURL: postgresfixture.DSN(t)})
 	})
 }
 
-func verifyEmailChange(t *testing.T, cfg entstore.Config) {
+func verifyEmailChange(t *testing.T, cfg store.Config) {
 	t.Helper()
 	ctx := t.Context()
-	store, err := entstore.Initialize(ctx, cfg)
+	db, err := store.Initialize(ctx, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = store.Close() })
-	service := Service{DB: store, Config: config.Env{Registration: true, SecretsConfigKey: testutil.SecretsConfigKey}}
+	t.Cleanup(func() { _ = db.Close() })
+	service := Service{DB: db, Config: config.Env{Registration: true, SecretsConfigKey: testutil.SecretsConfigKey}}
 	const (
 		oldEmail = "old@example.test"
 		newEmail = "new@example.test"
@@ -69,7 +69,7 @@ func verifyEmailChange(t *testing.T, cfg entstore.Config) {
 	if _, err := mailer.Begin(ctx, authorization, newEmail); err == nil || len(sent) != 0 {
 		t.Fatalf("starting without recent identity verification: %v", err)
 	}
-	if err := store.Session.UpdateOneID(ref).SetSecurityVerifiedAt(verifiedAt.UnixMilli()).Exec(ctx); err != nil {
+	if err := db.Session.UpdateOneID(ref).SetSecurityVerifiedAt(verifiedAt.UnixMilli()).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := mailer.Begin(ctx, authorization, oldEmail); !errors.Is(err, ErrEmailChangeAddress) {
@@ -136,7 +136,7 @@ func verifyEmailChange(t *testing.T, cfg entstore.Config) {
 	if _, err := mailer.Confirm(ctx, authorization, expiring.ID, code); !errors.Is(err, ErrEmailChangeCode) {
 		t.Fatalf("replaced request remained active: %v", err)
 	}
-	row, err := store.EmailChange.Get(ctx, pending.ID)
+	row, err := db.EmailChange.Get(ctx, pending.ID)
 	if err != nil || string(row.CodeDigest) == code {
 		t.Fatalf("code was not stored as a digest: %v", err)
 	}
@@ -192,7 +192,7 @@ func verifyEmailChange(t *testing.T, cfg entstore.Config) {
 	if value, err := service.Login(ctx, newEmail, password); err != nil || value.ID != owner.ID {
 		t.Fatalf("new email did not work for password login: %v", err)
 	}
-	if count, err := store.AuditEntry.Query().Where(auditentry.ActionEQ("account.email.change")).Count(ctx); err != nil || count != 1 {
+	if count, err := db.AuditEntry.Query().Where(auditentry.ActionEQ("account.email.change")).Count(ctx); err != nil || count != 1 {
 		t.Fatalf("audit entry count = %d, %v", count, err)
 	}
 
@@ -216,7 +216,7 @@ func verifyEmailChange(t *testing.T, cfg entstore.Config) {
 	if err := service.PruneCredentials(ctx, verifiedAt); err != nil {
 		t.Fatal(err)
 	}
-	if exists, err := store.EmailChange.Query().Where(emailchange.AccountIDEQ(owner.ID)).Exist(ctx); err != nil || exists {
+	if exists, err := db.EmailChange.Query().Where(emailchange.AccountIDEQ(owner.ID)).Exist(ctx); err != nil || exists {
 		t.Fatalf("consumed change was not pruned: %v", err)
 	}
 }

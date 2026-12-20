@@ -5,13 +5,13 @@ import (
 
 	"clara/internal/audit"
 	"clara/internal/billing"
-	"clara/internal/db/entstore"
 	"clara/internal/secret"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"clara/internal/toolchannel"
 )
 
-func Enable(t *testing.T, db *entstore.Store, ch toolchannel.Channel) *toolchannel.Service {
+func Enable(t *testing.T, db *store.Store, ch toolchannel.Channel) *toolchannel.Service {
 	t.Helper()
 	ctx := t.Context()
 	actor := audit.Actor{Identity: "fixture"}

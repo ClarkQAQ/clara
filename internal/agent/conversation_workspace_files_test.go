@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/message"
 	"clara/internal/agentfs"
 	"clara/internal/blob"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/message"
 	"clara/internal/testutil"
 	"clara/pkg/model"
 	"clara/pkg/util/id"

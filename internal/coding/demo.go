@@ -9,7 +9,7 @@ import (
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 
-	"clara/internal/session"
+	session "clara/internal/store/code"
 )
 
 type DemoModel struct{}

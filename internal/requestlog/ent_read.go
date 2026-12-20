@@ -7,10 +7,10 @@ import (
 	"slices"
 	"time"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/requestbody"
-	"clara/internal/db/ent/requestchange"
-	"clara/internal/db/ent/requestlog"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/requestbody"
+	"clara/ent/cloud/requestchange"
+	"clara/ent/cloud/requestlog"
 	entsql "entgo.io/ent/dialect/sql"
 )
 

@@ -13,8 +13,8 @@ import (
 	"clara/pkg/model"
 
 	"clara/internal/coding"
-	"clara/internal/session"
 	"clara/internal/setting"
+	session "clara/internal/store/code"
 )
 
 func TestStructuredQuestionAndLegacyOptions(t *testing.T) {

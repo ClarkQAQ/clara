@@ -6,8 +6,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	ent "clara/ent/cloud"
 	"clara/internal/blob"
-	"clara/internal/db/ent"
 )
 
 type Reference struct{ PageID string }

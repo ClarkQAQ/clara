@@ -4,9 +4,27 @@ import (
 	"encoding/json"
 	"os"
 	"os/exec"
+	"strings"
 	"testing"
 	"time"
 )
+
+func TestLoad(t *testing.T) {
+	for _, name := range []string{"UTC", "Asia/Kathmandu", "America/New_York"} {
+		location, err := Load(name)
+		if err != nil || location.String() != name {
+			t.Fatalf("Load(%q) = %v, %v", name, location, err)
+		}
+	}
+	for _, name := range []string{
+		"", "Local", " UTC", "UTC\n", "Asia/\u00a0Shanghai", "UTC\xff", "right/UTC",
+		"posix/UTC", "Unknown/Place", strings.Repeat("a", 257),
+	} {
+		if _, err := Load(name); err == nil {
+			t.Errorf("Load(%q) accepted an invalid time zone", name)
+		}
+	}
+}
 
 func TestLocalTimeRespectsTZ(t *testing.T) {
 	type fixture struct {

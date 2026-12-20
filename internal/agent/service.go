@@ -10,32 +10,32 @@ import (
 	"sync"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/accountpreference"
+	"clara/ent/cloud/channelbinding"
+	"clara/ent/cloud/contextoperation"
+	conv "clara/ent/cloud/conversation"
+	"clara/ent/cloud/conversationcreaterequest"
+	"clara/ent/cloud/conversationplan"
+	"clara/ent/cloud/conversationtitlejob"
+	"clara/ent/cloud/delegation"
+	"clara/ent/cloud/message"
+	"clara/ent/cloud/predicate"
+	"clara/ent/cloud/questionwait"
+	"clara/ent/cloud/run"
+	"clara/ent/cloud/submission"
 	"clara/internal/apperror"
 	"clara/internal/billing"
 	"clara/internal/blob"
 	"clara/internal/calendar"
 	"clara/internal/channel/wire"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/accountpreference"
-	"clara/internal/db/ent/channelbinding"
-	"clara/internal/db/ent/contextoperation"
-	conv "clara/internal/db/ent/conversation"
-	"clara/internal/db/ent/conversationcreaterequest"
-	"clara/internal/db/ent/conversationplan"
-	"clara/internal/db/ent/conversationtitlejob"
-	"clara/internal/db/ent/delegation"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/predicate"
-	"clara/internal/db/ent/questionwait"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/ent/submission"
-	"clara/internal/db/entstore"
 	"clara/internal/device"
 	"clara/internal/knowledge"
 	"clara/internal/logging"
 	"clara/internal/relay"
 	"clara/internal/runtimesettings"
 	"clara/internal/secret"
+	store "clara/internal/store/cloud"
 	"clara/internal/toolchannel"
 	"clara/pkg/model"
 	"clara/pkg/tool"
@@ -68,7 +68,7 @@ type Service struct {
 	QuotaConcurrentTurns  int
 	runningConversations  map[string]bool
 	ToolChannels          *toolchannel.Service
-	DB                    *entstore.Store
+	DB                    *store.Store
 	Blobs                 *blob.Store
 	Calendar              *calendar.Service
 	Knowledge             *knowledge.Service
@@ -92,7 +92,7 @@ type Service struct {
 	titleCancel           context.CancelFunc
 }
 
-func New(database *entstore.Store, blobs *blob.Store, devices *device.Service, language model.LanguageModel, limit int, logger *slog.Logger) *Service {
+func New(database *store.Store, blobs *blob.Store, devices *device.Service, language model.LanguageModel, limit int, logger *slog.Logger) *Service {
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -329,7 +329,7 @@ func createConversationRecord(ctx context.Context, tx *ent.Tx, key, account, tit
 			return nil, err
 		}
 	}
-	entstore.MarkChangeAfterCommit(ctx, tx)
+	store.MarkChangeAfterCommit(ctx, tx)
 	return value, nil
 }
 
@@ -427,7 +427,7 @@ func (s *Service) Update(ctx context.Context, account, conversation string, titl
 		}
 		if previous.Title != value.Title || previous.Archived != value.Archived || previous.HideDetails != value.HideDetails ||
 			(len(metaPatch) > 0 && !equalConversationMeta(previous.Meta, value.Meta)) {
-			entstore.MarkChangeAfterCommit(ctx, tx)
+			store.MarkChangeAfterCommit(ctx, tx)
 		}
 		if !value.Temporary {
 			s.DB.NotifyAccountActivityAfterCommit(tx, account)
@@ -514,13 +514,13 @@ func (s *Service) deleteConversation(ctx context.Context, account, conversation 
 		if err := cancelDelegations(ctx, s.DB, tx, conversation, "", storedStatus("delegation_target_deleted", "The target chat was deleted.")); err != nil {
 			return err
 		}
-		if err := entstore.DeleteConversationDeliveries(ctx, tx, conversation); err != nil {
+		if err := store.DeleteConversationDeliveries(ctx, tx, conversation); err != nil {
 			return err
 		}
 		if err := tx.Conversation.DeleteOneID(conversation).Exec(ctx); err != nil {
 			return err
 		}
-		entstore.MarkChangeAfterCommit(ctx, tx)
+		store.MarkChangeAfterCommit(ctx, tx)
 		if value.Temporary {
 			if err := tx.ConversationCreateRequest.Update().Where(conversationcreaterequest.AccountIDEQ(account),
 				conversationcreaterequest.ConversationIDEQ(conversation), conversationcreaterequest.TemporaryEQ(true)).
@@ -883,7 +883,7 @@ func (s *Service) Stop(ctx context.Context, account, conversation string, manage
 		}
 		j := job{turn: activeRun.ID, conversation: conversation, account: account, kind: string(c.Kind), planID: activeRun.PlanID}
 		if activeRun.State != run.StateStopping {
-			entstore.MarkChangeAfterCommit(ctx, tx)
+			store.MarkChangeAfterCommit(ctx, tx)
 			if !manager && c.Kind == conv.KindOrdinary {
 				if err := insertEvent(ctx, s.DB, tx, conversation, j.turn, UserStopEvent, ""); err != nil {
 					return err
@@ -1025,7 +1025,7 @@ func (s *Service) retryStoppingWork() {
 	}
 }
 
-func insertEvent(ctx context.Context, store *entstore.Store, tx *ent.Tx, conversation, turn, kind, body string) error {
+func insertEvent(ctx context.Context, db *store.Store, tx *ent.Tx, conversation, turn, kind, body string) error {
 	if kind == "team" {
 		var record tool.TaskEvent
 		if json.Unmarshal([]byte(body), &record) == nil && record.At != 0 {
@@ -1040,7 +1040,7 @@ func insertEvent(ctx context.Context, store *entstore.Store, tx *ent.Tx, convers
 			body = promptJSON(summary)
 		}
 	}
-	_, err := store.AppendTimeline(ctx, tx, entstore.TimelineEvent{
+	_, err := db.AppendTimeline(ctx, tx, store.TimelineEvent{
 		ConversationID: conversation, TurnID: turn, Kind: kind, Body: body, CreatedAt: now(),
 	})
 	return err
@@ -1213,7 +1213,7 @@ func (s *Service) dispatch(ctx context.Context) error {
 	}
 	rows, err := s.DB.Client.Run.Query().Where(run.KindEQ(run.KindOrdinary), dispatchableRunState(), run.WakeAtLTE(now()), withoutSynchronousQuestion(),
 		run.HasConversationWith(conv.PausedEQ(false), conv.Not(conv.HasRunsWith(unconfirmedRun())))).
-		WithConversation().Order(ent.Asc(run.FieldStartedAt, run.FieldID)).All(entstore.WithoutDebugLogging(ctx))
+		WithConversation().Order(ent.Asc(run.FieldStartedAt, run.FieldID)).All(store.WithoutDebugLogging(ctx))
 	if err != nil {
 		return errors.Join(pendingEditErr, err)
 	}

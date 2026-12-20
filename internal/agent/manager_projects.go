@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
+	ent "clara/ent/cloud"
 	"clara/internal/blob"
-	"clara/internal/db/ent"
 	"errors"
 	"io/fs"
 )

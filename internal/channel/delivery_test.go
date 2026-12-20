@@ -13,17 +13,17 @@ import (
 	"testing/synctest"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/channelbinding"
+	"clara/ent/cloud/channeldelivery"
+	"clara/ent/cloud/conversation"
+	"clara/ent/cloud/event"
+	"clara/ent/cloud/message"
+	"clara/ent/cloud/run"
 	"clara/internal/blob"
 	"clara/internal/channel/wire"
 	"clara/internal/config"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/channelbinding"
-	"clara/internal/db/ent/channeldelivery"
-	"clara/internal/db/ent/conversation"
-	"clara/internal/db/ent/event"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"clara/internal/testutil/billingfixture"
 	"clara/internal/testutil/postgresfixture"
@@ -328,7 +328,7 @@ func TestStandaloneChannelDeliveryRetriesAndDeletesWithConversation(t *testing.T
 	if err != nil || state != "delivered" {
 		t.Fatalf("notification delivery state: %q %v", state, err)
 	}
-	if err := database.Write(ctx, func(tx *ent.Tx) error { return entstore.DeleteConversationDeliveries(ctx, tx, chat.ID) }); err != nil {
+	if err := database.Write(ctx, func(tx *ent.Tx) error { return store.DeleteConversationDeliveries(ctx, tx, chat.ID) }); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := database.ChannelDelivery.Get(ctx, key); !ent.IsNotFound(err) {
@@ -349,7 +349,7 @@ func testMessageDelivery(t *testing.T, dsn string) {
 
 	ctx := t.Context()
 	cfg := config.Env{DataRoot: t.TempDir(), SecretsConfigKey: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}
-	database, err := entstore.Initialize(ctx, entstore.Config{DataRoot: cfg.DataRoot, DatabaseURL: dsn})
+	database, err := store.Initialize(ctx, store.Config{DataRoot: cfg.DataRoot, DatabaseURL: dsn})
 	if err != nil {
 		t.Fatal(err)
 	}

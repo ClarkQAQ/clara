@@ -16,11 +16,11 @@ import (
 	"testing"
 	"time"
 
+	ent "clara/ent/cloud"
 	"clara/internal/blob"
 	"clara/internal/config"
-	"clara/internal/db/ent"
-	"clara/internal/db/entstore"
 	"clara/internal/knowledge"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil/postgresfixture"
 	"clara/internal/testutil/sharefixture"
 )
@@ -33,7 +33,7 @@ func TestArchiveRoundTrip(t *testing.T) {
 func testArchiveRoundTrip(t *testing.T, dsn string) {
 	ctx := t.Context()
 	cfg := config.Env{DataRoot: t.TempDir(), DatabaseURL: dsn, BlobBackend: "localfs", MaxFileBytes: 1 << 20}
-	db, err := entstore.Initialize(ctx, entstore.Config{DataRoot: cfg.DataRoot, DatabaseURL: dsn})
+	db, err := store.Initialize(ctx, store.Config{DataRoot: cfg.DataRoot, DatabaseURL: dsn})
 	check := func(err error) {
 		t.Helper()
 		if err != nil {

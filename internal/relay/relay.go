@@ -12,15 +12,15 @@ import (
 	"sync/atomic"
 	"time"
 
+	ent "clara/ent/cloud"
 	"clara/internal/auth"
 	"clara/internal/billing"
 	"clara/internal/cache"
 	"clara/internal/config"
-	"clara/internal/db/ent"
-	"clara/internal/db/entstore"
 	"clara/internal/requestlog"
 	"clara/internal/runtimesettings"
 	"clara/internal/secret"
+	store "clara/internal/store/cloud"
 	"clara/pkg/model"
 	"clara/pkg/model/provider"
 	"github.com/coder/websocket"
@@ -30,7 +30,7 @@ type Service struct {
 	requestSpeeds sync.Map
 	discoveries   atomic.Pointer[cache.Cache[string, discoveredCatalog]]
 	routing       routingCache
-	DB            *entstore.Store
+	DB            *store.Store
 	Auth          auth.Service
 	Config        config.Env
 	Log           *slog.Logger
@@ -43,7 +43,7 @@ type Service struct {
 	chains        continuationStore
 }
 
-func New(database *entstore.Store, authentication auth.Service, cfg config.Env, logger *slog.Logger) (*Service, error) {
+func New(database *store.Store, authentication auth.Service, cfg config.Env, logger *slog.Logger) (*Service, error) {
 	cfg.BillingCurrency = strings.ToUpper(strings.TrimSpace(cfg.BillingCurrency))
 	if cfg.BillingCurrency != "" && !currencyCode.MatchString(cfg.BillingCurrency) {
 		return nil, errors.New("BILLING_CURRENCY must be a three-letter currency code")

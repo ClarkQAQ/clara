@@ -12,22 +12,22 @@ import (
 	"time"
 	"unicode/utf8"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/agentcontext"
+	"clara/ent/cloud/conversationtitlejob"
+	"clara/ent/cloud/event"
+	"clara/ent/cloud/message"
+	"clara/ent/cloud/questionwait"
+	"clara/ent/cloud/residentevent"
+	"clara/ent/cloud/run"
+	"clara/ent/cloud/submission"
+	"clara/ent/cloud/turninput"
 	"clara/internal/agentfs"
 	"clara/internal/blob"
 	"clara/internal/channel/wire"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/agentcontext"
-	"clara/internal/db/ent/conversationtitlejob"
-	"clara/internal/db/ent/event"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/questionwait"
-	"clara/internal/db/ent/residentevent"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/ent/submission"
-	"clara/internal/db/ent/turninput"
-	"clara/internal/db/entstore"
 	"clara/internal/logging"
 	"clara/internal/relay"
+	store "clara/internal/store/cloud"
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
@@ -378,11 +378,11 @@ func marshalCheckpoint(state *checkpoint) (checkpoint, []byte, error) {
 	return persisted, raw, nil
 }
 
-func writeCheckpoint(ctx context.Context, store *entstore.Store, tx *ent.Tx, j job, state *checkpoint) error {
-	return writeCheckpointForState(ctx, store, tx, j, state, run.StateRunning)
+func writeCheckpoint(ctx context.Context, db *store.Store, tx *ent.Tx, j job, state *checkpoint) error {
+	return writeCheckpointForState(ctx, db, tx, j, state, run.StateRunning)
 }
 
-func writeCheckpointForState(ctx context.Context, store *entstore.Store, tx *ent.Tx, j job, state *checkpoint, expected run.State) (err error) {
+func writeCheckpointForState(ctx context.Context, db *store.Store, tx *ent.Tx, j job, state *checkpoint, expected run.State) (err error) {
 	defer func() {
 		if err != nil && !errors.Is(err, context.Canceled) {
 			err = &checkpointError{cause: err}
@@ -403,7 +403,7 @@ func writeCheckpointForState(ctx context.Context, store *entstore.Store, tx *ent
 	if err != nil {
 		return err
 	}
-	if _, err := store.LockConversation(ctx, tx, j.conversation); err != nil {
+	if _, err := db.LockConversation(ctx, tx, j.conversation); err != nil {
 		return err
 	}
 	count, err := tx.Run.Update().Where(run.IDEQ(j.turn), run.ConversationIDEQ(j.conversation), run.StateEQ(expected)).
@@ -1651,19 +1651,19 @@ func (s *Service) finish(ctx context.Context, j job, state *checkpoint, status, 
 	return err
 }
 
-func finishTurn(ctx context.Context, store *entstore.Store, tx *ent.Tx, j job, state *checkpoint, status, detail string) error {
-	return finishTurnForState(ctx, store, tx, j, state, status, detail, run.StateRunning)
+func finishTurn(ctx context.Context, db *store.Store, tx *ent.Tx, j job, state *checkpoint, status, detail string) error {
+	return finishTurnForState(ctx, db, tx, j, state, status, detail, run.StateRunning)
 }
 
-func finishTurnForState(ctx context.Context, store *entstore.Store, tx *ent.Tx, j job, state *checkpoint, status, detail string, expected run.State) error {
-	if err := writeCheckpointForState(ctx, store, tx, j, state, expected); err != nil {
+func finishTurnForState(ctx context.Context, db *store.Store, tx *ent.Tx, j job, state *checkpoint, status, detail string, expected run.State) error {
+	if err := writeCheckpointForState(ctx, db, tx, j, state, expected); err != nil {
 		return err
 	}
 	operationStatus := status
 	if status == "completed" {
 		operationStatus = "interrupted"
 	}
-	if err := finishRunContextOperations(ctx, store, tx, j.conversation, j.turn, "", operationStatus); err != nil {
+	if err := finishRunContextOperations(ctx, db, tx, j.conversation, j.turn, "", operationStatus); err != nil {
 		return err
 	}
 	current, err := tx.Run.Get(ctx, j.turn)
@@ -1688,7 +1688,7 @@ func finishTurnForState(ctx context.Context, store *entstore.Store, tx *ent.Tx, 
 			if _, err := discardPendingPlans(ctx, tx, j.conversation); err != nil {
 				return err
 			}
-			if _, err := persistProposal(ctx, store, tx, reply, proposal.Markdown); err != nil {
+			if _, err := persistProposal(ctx, db, tx, reply, proposal.Markdown); err != nil {
 				return err
 			}
 		}
@@ -1725,7 +1725,7 @@ func finishTurnForState(ctx context.Context, store *entstore.Store, tx *ent.Tx, 
 	if err := finish.Exec(ctx); err != nil {
 		return err
 	}
-	if err := finishPlanRun(ctx, store, tx, current, state, status); err != nil {
+	if err := finishPlanRun(ctx, db, tx, current, state, status); err != nil {
 		return err
 	}
 	floor, err := tx.Event.Query().Where(event.TurnIDEQ(j.turn), event.KindEQ("text.delta")).Order(ent.Desc(event.FieldID)).FirstID(ctx)
@@ -1733,7 +1733,7 @@ func finishTurnForState(ctx context.Context, store *entstore.Store, tx *ent.Tx, 
 		return err
 	}
 	if status == "failed" && floor != 0 && !resident {
-		if err := saveFailedModelPreview(ctx, store, tx, j); err != nil {
+		if err := saveFailedModelPreview(ctx, db, tx, j); err != nil {
 			return err
 		}
 	}
@@ -1757,16 +1757,16 @@ func finishTurnForState(ctx context.Context, store *entstore.Store, tx *ent.Tx, 
 	if _, err := tx.Event.Delete().Where(event.TurnIDEQ(j.turn), event.KindIn("text.delta", "reasoning.preview", ModelRetryEvent, ModelRetryEndEvent)).Exec(ctx); err != nil {
 		return err
 	}
-	if err := finishDelegations(ctx, store, tx, j.turn, status, state.Final, detail, state.ContinuationSequence); err != nil {
+	if err := finishDelegations(ctx, db, tx, j.turn, status, state.Final, detail, state.ContinuationSequence); err != nil {
 		return err
 	}
-	if err := cancelSynchronousQuestions(ctx, store, tx, j); err != nil {
+	if err := cancelSynchronousQuestions(ctx, db, tx, j); err != nil {
 		return err
 	}
-	if err := releaseInputs(ctx, store, tx, j); err != nil {
+	if err := releaseInputs(ctx, db, tx, j); err != nil {
 		return err
 	}
-	change, err := store.AppendTimeline(ctx, tx, entstore.TimelineEvent{
+	change, err := db.AppendTimeline(ctx, tx, store.TimelineEvent{
 		ConversationID: j.conversation, TurnID: j.turn, Kind: "state", Body: status, CreatedAt: now(),
 	})
 	if err != nil {

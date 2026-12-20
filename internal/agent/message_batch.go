@@ -6,9 +6,9 @@ import (
 	"slices"
 	"strings"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/predicate"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/message"
+	"clara/ent/cloud/predicate"
 )
 
 // MessageFile returns the file owned by this message, if any.

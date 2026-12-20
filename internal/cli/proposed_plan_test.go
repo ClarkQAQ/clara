@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"clara/internal/coding"
-	"clara/internal/session"
+	session "clara/internal/store/code"
 	"github.com/creack/pty"
 )
 

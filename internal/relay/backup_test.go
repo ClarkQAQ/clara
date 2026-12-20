@@ -9,10 +9,10 @@ import (
 	"slices"
 	"testing"
 
+	ent "clara/ent/cloud"
 	"clara/internal/audit"
 	"clara/internal/auth"
 	"clara/internal/config"
-	"clara/internal/db/ent"
 	"clara/internal/testutil"
 )
 

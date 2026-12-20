@@ -10,9 +10,9 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	"clara/ent/cloud/event"
+	logrow "clara/ent/cloud/requestlog"
 	"clara/internal/audit"
-	"clara/internal/db/ent/event"
-	logrow "clara/internal/db/ent/requestlog"
 	"clara/internal/runtimesettings"
 	"clara/internal/testutil/toolfixture"
 	"clara/internal/toolchannel"

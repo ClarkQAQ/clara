@@ -4,8 +4,8 @@ import (
 	"context"
 	"io/fs"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/file"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/file"
 	"go.jetify.com/typeid"
 )
 

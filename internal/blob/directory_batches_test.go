@@ -6,8 +6,8 @@ import (
 	"io/fs"
 	"testing"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/conversation"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/conversation"
 )
 
 func TestDirectoryListingsPastTenThousandEntries(t *testing.T) {

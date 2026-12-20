@@ -7,7 +7,7 @@ import (
 	"slices"
 	"unicode/utf8"
 
-	"clara/internal/session"
+	session "clara/internal/store/code"
 	"clara/pkg/appwire"
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"

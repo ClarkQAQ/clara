@@ -9,11 +9,11 @@ import (
 	"errors"
 	"testing"
 
+	ent "clara/ent/cloud"
 	"clara/internal/audit"
 	"clara/internal/config"
-	"clara/internal/db/ent"
-	"clara/internal/db/entstore"
 	"clara/internal/secret"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil/postgresfixture"
 )
 
@@ -22,7 +22,7 @@ const backupTestOrigin = "https://clara.example.test"
 
 func backupAuthFixture(t *testing.T, databaseURL string, key byte) (Service, *secret.Box) {
 	t.Helper()
-	db, err := entstore.Initialize(t.Context(), entstore.Config{DataRoot: t.TempDir(), DatabaseURL: databaseURL})
+	db, err := store.Initialize(t.Context(), store.Config{DataRoot: t.TempDir(), DatabaseURL: databaseURL})
 	if err != nil {
 		t.Fatal(err)
 	}

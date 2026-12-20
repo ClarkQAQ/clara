@@ -6,7 +6,7 @@ import (
 	"context"
 	"encoding/json"
 
-	"clara/internal/db/ent"
+	ent "clara/ent/cloud"
 )
 
 const maxConversationMetaBytes = 64 << 10

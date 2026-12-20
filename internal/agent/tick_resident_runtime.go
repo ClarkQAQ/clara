@@ -8,13 +8,13 @@ import (
 	"strings"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/agenttickrun"
+	"clara/ent/cloud/run"
 	"clara/internal/agent/prompts"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/agenttickrun"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/entstore"
 	"clara/internal/logging"
 	"clara/internal/relay"
+	store "clara/internal/store/cloud"
 	"clara/pkg/model"
 	"clara/pkg/tool"
 )
@@ -95,7 +95,7 @@ func (s *Service) runTickResident(ctx context.Context, input tickResidentInput) 
 	if language == nil {
 		return result, relay.ErrModel
 	}
-	ctx, committed := entstore.TrackCommittedChanges(ctx)
+	ctx, committed := store.TrackCommittedChanges(ctx)
 	err = s.streamModel(ctx, j, state, language, tools, cwd, residentRole)
 	result.Acted = committed.Load()
 	if err != nil {

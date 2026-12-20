@@ -2,11 +2,11 @@ package blob
 
 import (
 	"archive/zip"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/archivejob"
-	"clara/internal/db/ent/file"
-	"clara/internal/db/entstore"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/archivejob"
+	"clara/ent/cloud/file"
 	"clara/internal/runtimesettings"
+	store "clara/internal/store/cloud"
 	"clara/internal/zipstream"
 	"context"
 	"database/sql"
@@ -63,7 +63,7 @@ type archiveItem struct {
 }
 
 func (t *archiveTask) execute(ctx context.Context) error {
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	idx, err := sql.Open("sqlite", filepath.Join(t.dir, "index.db"))
 	if err != nil {
 		return err

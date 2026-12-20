@@ -6,11 +6,11 @@ import (
 	"slices"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/conversation"
+	"clara/ent/cloud/run"
 	"clara/internal/agent/prompts"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/conversation"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 	"clara/pkg/tool"
 )
 
@@ -73,7 +73,7 @@ func (s *Service) faceExpressionTool(j job) tool.Tool {
 			if err != nil {
 				return err
 			}
-			_, err = s.DB.AppendTimeline(ctx, tx, entstore.TimelineEvent{
+			_, err = s.DB.AppendTimeline(ctx, tx, store.TimelineEvent{
 				ConversationID: j.conversation, TurnID: j.turn,
 				Kind: FaceExpressionEventKind, Body: string(body), CreatedAt: now(),
 			})

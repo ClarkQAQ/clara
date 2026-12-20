@@ -3,7 +3,7 @@ package coding
 import (
 	"testing"
 
-	"clara/internal/session"
+	session "clara/internal/store/code"
 	"clara/pkg/tool"
 )
 

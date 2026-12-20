@@ -7,12 +7,12 @@ import (
 	"slices"
 	"strings"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/conversation"
+	"clara/ent/cloud/submission"
 	"clara/internal/agentfs"
 	"clara/internal/apperror"
 	"clara/internal/composer"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/conversation"
-	"clara/internal/db/ent/submission"
 )
 
 type composedInput struct {

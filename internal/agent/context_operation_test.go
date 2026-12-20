@@ -14,10 +14,10 @@ import (
 	"testing"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/agentcontext"
+	"clara/ent/cloud/contextoperation"
 	"clara/internal/channel/wire"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/agentcontext"
-	"clara/internal/db/ent/contextoperation"
 	"clara/internal/relay"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"

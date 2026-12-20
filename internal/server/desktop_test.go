@@ -18,11 +18,11 @@ import (
 	"time"
 
 	"clara/internal/config"
-	"clara/internal/db/entstore"
 	"clara/internal/device"
 	"clara/internal/deviceagent"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/secret"
+	store "clara/internal/store/cloud"
 	"clara/pkg/appwire"
 	"clara/pkg/tool"
 	corefs "clara/pkg/tool/fs"
@@ -32,7 +32,7 @@ import (
 )
 
 func TestDesktopDeviceRename(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
 		f := adminDeviceFixture(t, db)
 		seed := func(account, id, host string) {
@@ -76,17 +76,17 @@ func TestDesktopReverseConnection(t *testing.T) {
 	if runtime.GOOS != "windows" {
 		t.Setenv("SHELL", "/bin/sh")
 	}
-	forEachServerDatabase(t, func(t *testing.T, store *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 		defer cancel()
 		cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 8 << 20}
-		fixture := newLibraryFixture(t, cfg, store, 10<<20)
+		fixture := newLibraryFixture(t, cfg, db, 10<<20)
 		app := fixture.app
 		box, err := secret.New(app.Auth.Config.SecretsConfigKey)
 		if err != nil {
 			t.Fatal(err)
 		}
-		app.Devices, err = device.New(store, box)
+		app.Devices, err = device.New(db, box)
 		if err != nil {
 			t.Fatal(err)
 		}

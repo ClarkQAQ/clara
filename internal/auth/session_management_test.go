@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"clara/internal/config"
-	"clara/internal/db/entstore"
 	"clara/internal/secret"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"clara/internal/testutil/postgresfixture"
 )
@@ -20,12 +20,12 @@ func TestDeviceTrustAndAllSignOut(t *testing.T) {
 func testDeviceTrustAndAllSignOut(t *testing.T, dsn string) {
 	t.Helper()
 	ctx := t.Context()
-	store, err := entstore.Initialize(ctx, entstore.Config{DataRoot: t.TempDir(), DatabaseURL: dsn})
+	db, err := store.Initialize(ctx, store.Config{DataRoot: t.TempDir(), DatabaseURL: dsn})
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = store.Close() })
-	service := Service{DB: store, Config: config.Env{Registration: true, SecretsConfigKey: testutil.SecretsConfigKey}}
+	t.Cleanup(func() { _ = db.Close() })
+	service := Service{DB: db, Config: config.Env{Registration: true, SecretsConfigKey: testutil.SecretsConfigKey}}
 	const password = "fixture account password"
 	owner, err := service.Register(ctx, "owner@example.test", password)
 	if err != nil {
@@ -64,7 +64,7 @@ func testDeviceTrustAndAllSignOut(t *testing.T, dsn string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.AccountMFA.Create().SetID(authenticatorID).SetAccountID(owner.ID).SetCiphertext(ciphertext).
+	if err := db.AccountMFA.Create().SetID(authenticatorID).SetAccountID(owner.ID).SetCiphertext(ciphertext).
 		SetRecoveryDigests(digests).SetLastStep(0).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}

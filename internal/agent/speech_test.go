@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
+	ent "clara/ent/cloud"
 	"clara/internal/audit"
-	"clara/internal/db/ent"
 	"clara/internal/runtimesettings"
 	"clara/internal/speech"
 	"clara/internal/testutil/toolfixture"

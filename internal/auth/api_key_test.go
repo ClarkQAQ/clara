@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/apikey"
 	"clara/internal/audit"
 	"clara/internal/config"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/apikey"
-	"clara/internal/db/entstore"
 	"clara/internal/secret"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 
 	"fiatjaf.com/nostr"
@@ -23,13 +23,13 @@ import (
 func TestAccountAPIKeyCreation(t *testing.T) {
 	testOIDCBackends(t, func(t *testing.T, databaseURL string) {
 		ctx := t.Context()
-		databaseConfig := entstore.Config{DataRoot: t.TempDir(), DatabaseURL: databaseURL}
-		store, err := entstore.Initialize(ctx, databaseConfig)
+		databaseConfig := store.Config{DataRoot: t.TempDir(), DatabaseURL: databaseURL}
+		db, err := store.Initialize(ctx, databaseConfig)
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { _ = store.Close() })
-		service := Service{DB: store, Config: config.Env{
+		t.Cleanup(func() { _ = db.Close() })
+		service := Service{DB: db, Config: config.Env{
 			Registration: true, Nostr: true, SecretsConfigKey: testutil.SecretsConfigKey,
 		}}
 		owner, err := service.Register(ctx, "signup@example.test", oidcFixturePassword)
@@ -50,7 +50,7 @@ func TestAccountAPIKeyCreation(t *testing.T) {
 		}
 		tokens := make(map[string]string)
 		for _, id := range []string{owner.ID, member.ID, oidcID, nostrAccount.ID} {
-			row, err := store.APIKey.Query().Where(apikey.AccountIDEQ(id)).Only(ctx)
+			row, err := db.APIKey.Query().Where(apikey.AccountIDEQ(id)).Only(ctx)
 			if err != nil {
 				t.Fatalf("account creation did not assign a key for %s: %v", id, err)
 			}
@@ -63,13 +63,13 @@ func TestAccountAPIKeyCreation(t *testing.T) {
 				t.Fatalf("expected one encrypted key with the token digest for %s", id)
 			}
 		}
-		if err := store.APIKey.Create().SetID("duplicate").SetAccountID(owner.ID).SetCreatedAt(1).SetLastFour("abcd").Exec(ctx); !ent.IsConstraintError(err) {
+		if err := db.APIKey.Create().SetID("duplicate").SetAccountID(owner.ID).SetCreatedAt(1).SetLastFour("abcd").Exec(ctx); !ent.IsConstraintError(err) {
 			t.Fatalf("a second key for the same account was accepted: %v", err)
 		}
-		if err := store.Close(); err != nil {
+		if err := db.Close(); err != nil {
 			t.Fatal(err)
 		}
-		reopened, err := entstore.Open(ctx, databaseConfig)
+		reopened, err := store.Open(ctx, databaseConfig)
 		if err != nil {
 			t.Fatal(err)
 		}

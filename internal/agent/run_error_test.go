@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"clara/ent/cloud/run"
 	"clara/internal/apperror"
-	"clara/internal/db/ent/run"
 	"clara/pkg/model"
 )
 

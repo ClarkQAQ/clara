@@ -16,12 +16,12 @@ import (
 	"strings"
 	"unicode"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/file"
-	"clara/internal/db/ent/predicate"
-	"clara/internal/db/ent/storageterm"
-	"clara/internal/db/entstore"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/file"
+	"clara/ent/cloud/predicate"
+	"clara/ent/cloud/storageterm"
 	"clara/internal/searchtext"
+	store "clara/internal/store/cloud"
 
 	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
@@ -71,7 +71,7 @@ func (p *headerPrefix) Write(data []byte) (int, error) {
 }
 
 func (s *ScopedStore) updateNodeIndex(ctx context.Context, tx *ent.Tx, item *ent.File, reindex bool) error {
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	previousName := item.LibraryName
 	if err := s.syncLibraryNode(ctx, tx.Client(), item); err != nil {
 		return err
@@ -224,7 +224,7 @@ func matchStorageTerms(column string, terms []string) *sql.Predicate {
 }
 
 func (s *Store) SearchNodes(ctx context.Context, actor string, roots []SearchRoot, query, cursor string, limit int) (SearchPage, error) {
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	var page SearchPage
 	literal := strings.TrimSpace(query)
 	literalSearch := literal != "" && !strings.ContainsRune(literal, 0) && !strings.ContainsFunc(literal, func(char rune) bool {

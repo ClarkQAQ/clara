@@ -21,7 +21,7 @@ import (
 	"clara/pkg/tool/mcp"
 	acpsdk "github.com/coder/acp-go-sdk"
 
-	"clara/internal/session"
+	session "clara/internal/store/code"
 )
 
 func (h Host) ServeACP(ctx context.Context, input io.Reader, output io.Writer, version string) error {

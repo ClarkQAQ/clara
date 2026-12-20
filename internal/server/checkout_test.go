@@ -8,9 +8,9 @@ import (
 
 	"clara/internal/auth"
 	"clara/internal/config"
-	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/runtimesettings"
+	store "clara/internal/store/cloud"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 )
@@ -21,7 +21,7 @@ type checkoutFixture struct {
 	catalog                  *v1.BillingCatalog
 }
 
-func setupCheckout(t *testing.T, db *entstore.Store) checkoutFixture {
+func setupCheckout(t *testing.T, db *store.Store) checkoutFixture {
 	t.Helper()
 	ctx := t.Context()
 	settings, err := runtimesettings.Open(ctx, db)
@@ -102,7 +102,7 @@ func (f checkoutFixture) overview(t *testing.T) *v1.BillingOverview {
 }
 
 func TestCheckoutRPCPaymentAndAccountIsolation(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
 		f := setupCheckout(t, db)
 		req := f.preview(t, &v1.BillingPurchase{TopupId: "bundle"}, "first")
@@ -178,7 +178,7 @@ func TestCheckoutRPCPaymentAndAccountIsolation(t *testing.T) {
 }
 
 func TestCheckoutRPCCatalogAndSubscriptionConsistency(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
 		f := setupCheckout(t, db)
 		public, err := f.GetBillingCatalog(ctx, preferenceRequest(&v1.GetBillingCatalogRequest{}, f.buyer))
@@ -220,7 +220,7 @@ func TestCheckoutRPCCatalogAndSubscriptionConsistency(t *testing.T) {
 }
 
 func TestPublishedTierWithoutOffers(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
 		f := setupCheckout(t, db)
 		product := &v1.BillingPurchase{TierId: "pro", OfferId: "pro"}
@@ -251,7 +251,7 @@ func TestPublishedTierWithoutOffers(t *testing.T) {
 }
 
 func TestBillingOrderTabs(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
 		f := setupCheckout(t, db)
 		first := f.place(t, f.preview(t, &v1.BillingPurchase{TierId: "pro", OfferId: "pro"}, "subscription"))
@@ -298,7 +298,7 @@ func TestBillingOrderTabs(t *testing.T) {
 }
 
 func TestCheckoutRPCRedemption(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
 		f := setupCheckout(t, db)
 		f.Auth.Config.PaymentDebugEnabled = false

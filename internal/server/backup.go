@@ -14,15 +14,15 @@ import (
 	"slices"
 	"time"
 
+	ent "clara/ent/cloud"
 	"clara/internal/apperror"
 	"clara/internal/audit"
 	"clara/internal/auth"
 	"clara/internal/billing"
-	"clara/internal/db/ent"
-	"clara/internal/db/entstore"
 	"clara/internal/relay"
 	"clara/internal/runtimesettings"
 	"clara/internal/secret"
+	store "clara/internal/store/cloud"
 	"clara/internal/toolchannel"
 	"connectrpc.com/connect"
 )
@@ -65,7 +65,7 @@ type backupPlan struct {
 
 func (s *Server) exportBackup(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
-	ctx := entstore.WithoutDebugLogging(r.Context())
+	ctx := store.WithoutDebugLogging(r.Context())
 	actor, err := s.adminActor(ctx, r.Header)
 	if err != nil {
 		s.writeBackupError(ctx, w, err)
@@ -197,7 +197,7 @@ func (s *Server) readBackupSections(ctx context.Context, tx *ent.Tx, sections []
 
 func (s *Server) uploadBackup(w http.ResponseWriter, r *http.Request, apply bool) {
 	w.Header().Set("Cache-Control", "private, no-store")
-	ctx := entstore.WithoutDebugLogging(r.Context())
+	ctx := store.WithoutDebugLogging(r.Context())
 	actor, err := s.adminActor(ctx, r.Header)
 	if err != nil {
 		s.writeBackupError(ctx, w, err)

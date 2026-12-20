@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"clara/internal/session"
+	session "clara/internal/store/code"
 )
 
 type imageSpan struct {

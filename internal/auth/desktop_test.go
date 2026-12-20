@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"clara/internal/testutil/postgresfixture"
 )
@@ -29,13 +29,13 @@ func TestDesktopAuthorization(t *testing.T) {
 func testDesktopAuthorization(t *testing.T, databaseURL string) {
 	t.Helper()
 	ctx := t.Context()
-	store, err := entstore.Initialize(ctx, entstore.Config{DataRoot: t.TempDir(), DatabaseURL: databaseURL})
+	db, err := store.Initialize(ctx, store.Config{DataRoot: t.TempDir(), DatabaseURL: databaseURL})
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = store.Close() })
-	service := Service{DB: store}
-	if err := testutil.Account(ctx, store, "desktop-user", "desktop@example.test"); err != nil {
+	t.Cleanup(func() { _ = db.Close() })
+	service := Service{DB: db}
+	if err := testutil.Account(ctx, db, "desktop-user", "desktop@example.test"); err != nil {
 		t.Fatal(err)
 	}
 	browser, err := service.Issue(ctx, "desktop-user")
@@ -56,7 +56,7 @@ func testDesktopAuthorization(t *testing.T, databaseURL string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Session.UpdateOneID(digest(delegated)).SetOriginID("delegated").Exec(ctx); err != nil {
+	if err := db.Session.UpdateOneID(digest(delegated)).SetOriginID("delegated").Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := service.AuthorizeDesktop(ctx, "Bearer "+delegated, testDesktopRedirect, testDesktopChallenge); !errors.Is(err, ErrCredentials) {
@@ -175,7 +175,7 @@ func testDesktopAuthorization(t *testing.T, databaseURL string) {
 	}
 
 	expired := authorize()
-	if err := store.DesktopLoginCode.UpdateOneID(digest(expired)).SetExpiresAt(time.Now().UnixMilli()).Exec(ctx); err != nil {
+	if err := db.DesktopLoginCode.UpdateOneID(digest(expired)).SetExpiresAt(time.Now().UnixMilli()).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := service.ExchangeDesktopCode(ctx, testDesktopRedirect, expired, testDesktopVerifier, device); !errors.Is(err, ErrCredentials) {

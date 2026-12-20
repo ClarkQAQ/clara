@@ -6,12 +6,12 @@ import (
 	"slices"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/billingsubscription"
+	"clara/ent/cloud/billingwindow"
+	"clara/ent/cloud/predicate"
 	"clara/internal/apperror"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/billingsubscription"
-	"clara/internal/db/ent/billingwindow"
-	"clara/internal/db/ent/predicate"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 )
 
 const noExpiration int64 = 0
@@ -262,7 +262,7 @@ func amountsRemaining(quota, used string) (amount, remaining *big.Int, err error
 	return amount, remaining, nil
 }
 
-func ApplySettings(ctx context.Context, db *entstore.Store, tx *ent.Tx, before, next Settings, now time.Time) error {
+func ApplySettings(ctx context.Context, db *store.Store, tx *ent.Tx, before, next Settings, now time.Time) error {
 	var changed []string
 	for _, tier := range next.Tiers {
 		old, _ := before.tier(tier.ID)

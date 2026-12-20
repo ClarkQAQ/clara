@@ -8,13 +8,13 @@ import (
 	"fmt"
 	"strings"
 
+	ent "clara/ent/cloud"
+	conv "clara/ent/cloud/conversation"
+	"clara/ent/cloud/run"
+	"clara/ent/cloud/submission"
 	"clara/internal/blob"
 	"clara/internal/composer"
-	"clara/internal/db/ent"
-	conv "clara/internal/db/ent/conversation"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/ent/submission"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 	"clara/pkg/util/id"
 )
 
@@ -264,7 +264,7 @@ func (s *Service) applyPendingTurnEdits(ctx context.Context) error {
 	rows, err := s.DB.Submission.Query().Where(submission.StatusEQ(submission.StatusPendingEdit),
 		submission.HasConversationWith(conv.ArchivedEQ(false), conv.LockedEQ(false), conv.PausedEQ(false),
 			conv.Not(conv.HasRunsWith(run.Or(activeRunState(), unconfirmedRun()))), conv.Not(conv.HasContextOperationsWith(activeContextOperationState())))).
-		WithConversation().Order(ent.Asc(submission.FieldID)).All(entstore.WithoutDebugLogging(ctx))
+		WithConversation().Order(ent.Asc(submission.FieldID)).All(store.WithoutDebugLogging(ctx))
 	if err != nil {
 		return err
 	}

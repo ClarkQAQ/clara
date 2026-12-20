@@ -6,11 +6,11 @@ import (
 	"strings"
 	"time"
 
+	ent "clara/ent/cloud"
+	bo "clara/ent/cloud/billingorder"
+	rc "clara/ent/cloud/redemptioncode"
 	"clara/internal/apperror"
 	"clara/internal/audit"
-	"clara/internal/db/ent"
-	bo "clara/internal/db/ent/billingorder"
-	rc "clara/internal/db/ent/redemptioncode"
 	"entgo.io/ent/dialect"
 )
 

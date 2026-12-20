@@ -18,8 +18,8 @@ import (
 	toolapi "clara/pkg/tool"
 	"clara/pkg/tool/mcp"
 
-	"clara/internal/session"
 	"clara/internal/setting"
+	session "clara/internal/store/code"
 )
 
 type Host struct {

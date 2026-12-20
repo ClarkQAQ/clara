@@ -13,24 +13,24 @@ import (
 	"testing"
 	"time"
 
+	ent "clara/ent/cloud"
 	"clara/internal/audit"
 	"clara/internal/auth"
 	"clara/internal/config"
-	"clara/internal/db/ent"
-	"clara/internal/db/entstore"
 	"clara/internal/requestlog"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 )
 
 func TestDiagnosticsCountsBlobBytes(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, store *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
-		admin := seedServerAccount(t, ctx, store, "admin@diagnostics.test", true)
-		app := &Server{Auth: auth.Service{DB: store}, Log: slog.Default()}
+		admin := seedServerAccount(t, ctx, db, "admin@diagnostics.test", true)
+		app := &Server{Auth: auth.Service{DB: db}, Log: slog.Default()}
 		token, err := app.Auth.Issue(ctx, admin.ID)
 		if err != nil {
 			t.Fatal(err)
@@ -39,9 +39,9 @@ func TestDiagnosticsCountsBlobBytes(t *testing.T) {
 		if result, err := app.GetDiagnostics(ctx, req); err != nil || result.Msg.Accounts != 1 || result.Msg.Blobs != 0 || result.Msg.BlobBytes != 0 {
 			t.Fatalf("diagnostics for empty blob storage: %v %v", result, err)
 		}
-		if err := store.Blob.CreateBulk(
-			store.Blob.Create().SetID("first").SetChecksum(1).SetSize(7).SetTouchedAt(0),
-			store.Blob.Create().SetID("second").SetChecksum(2).SetSize(12).SetTouchedAt(0),
+		if err := db.Blob.CreateBulk(
+			db.Blob.Create().SetID("first").SetChecksum(1).SetSize(7).SetTouchedAt(0),
+			db.Blob.Create().SetID("second").SetChecksum(2).SetSize(12).SetTouchedAt(0),
 		).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
@@ -52,15 +52,15 @@ func TestDiagnosticsCountsBlobBytes(t *testing.T) {
 }
 
 func TestLogRetentionPrunesAndAudits(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, store *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
-		admin := seedServerAccount(t, ctx, store, "admin@retention.test", true)
-		app := &Server{Auth: auth.Service{DB: store}, Log: slog.Default()}
+		admin := seedServerAccount(t, ctx, db, "admin@retention.test", true)
+		app := &Server{Auth: auth.Service{DB: db}, Log: slog.Default()}
 		token, err := app.Auth.Issue(ctx, admin.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
-		logs := requestlog.New(store)
+		logs := requestlog.New(db)
 		aged, err := logs.Start(ctx, admin.ID, "model", "responses", 0, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -70,15 +70,15 @@ func TestLogRetentionPrunesAndAudits(t *testing.T) {
 		}
 		created := time.Now()
 		cutoff := created.Add(-48 * 24 * time.Hour).UnixMilli()
-		if err := store.RequestLog.UpdateOneID(aged).SetCreatedAt(cutoff).Exec(ctx); err != nil {
+		if err := db.RequestLog.UpdateOneID(aged).SetCreatedAt(cutoff).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
-		if err := store.Write(ctx, func(tx *ent.Tx) error {
+		if err := db.Write(ctx, func(tx *ent.Tx) error {
 			return audit.Record(ctx, tx, audit.Actor{Identity: admin.ID}, "test.old", "test", nil, nil, nil)
 		}); err != nil {
 			t.Fatal(err)
 		}
-		if err := store.AuditEntry.Update().SetCreatedAt(cutoff).Exec(ctx); err != nil {
+		if err := db.AuditEntry.Update().SetCreatedAt(cutoff).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := app.SetLogRetention(ctx, preferenceRequest(&v1.SetLogRetentionRequest{
@@ -86,7 +86,7 @@ func TestLogRetentionPrunesAndAudits(t *testing.T) {
 		}, token)); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := store.RequestLog.Get(ctx, aged); err != nil {
+		if _, err := db.RequestLog.Get(ctx, aged); err != nil {
 			t.Fatalf("body-only adjustment pruned an existing request: %v", err)
 		}
 		_, captureLimit, err := logs.StartObserved(ctx, requestlog.Entry{}, requestlog.Body{State: "saved"}, true)
@@ -104,7 +104,7 @@ func TestLogRetentionPrunesAndAudits(t *testing.T) {
 			settings.Msg.AuditDays != 1 || !settings.Msg.RecordBodies || settings.Msg.BodyLimitBytes != 4 {
 			t.Fatalf("retention settings: %v %v", settings, err)
 		}
-		if _, err := store.RequestLog.Get(ctx, aged); !ent.IsNotFound(err) {
+		if _, err := db.RequestLog.Get(ctx, aged); !ent.IsNotFound(err) {
 			t.Fatalf("aged request was not pruned: %v", err)
 		}
 		if _, err := app.ClearRequestLogs(ctx, preferenceRequest(&v1.ClearRequestLogsRequest{

@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/conversationcreaterequest"
-	"clara/internal/db/ent/conversationtitlejob"
-	"clara/internal/db/ent/event"
-	"clara/internal/db/ent/message"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/conversationcreaterequest"
+	"clara/ent/cloud/conversationtitlejob"
+	"clara/ent/cloud/event"
+	"clara/ent/cloud/message"
 	"clara/pkg/model"
 )
 

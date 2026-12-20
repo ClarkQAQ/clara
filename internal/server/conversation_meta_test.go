@@ -5,15 +5,15 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
+	store "clara/internal/store/cloud"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
 func TestConversationMetadataRPCAndWorkspace(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, store *entstore.Store) {
-		fixture, client := testConversationStreams(t, store)
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
+		fixture, client := testConversationStreams(t, db)
 		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 		defer cancel()
 		token := fixture.token["one"]

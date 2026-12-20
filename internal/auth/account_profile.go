@@ -6,8 +6,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	ent "clara/ent/cloud"
 	"clara/internal/audit"
-	"clara/internal/db/ent"
 )
 
 func normalizeDisplayName(displayName string) (string, error) {

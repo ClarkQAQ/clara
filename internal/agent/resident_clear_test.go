@@ -4,15 +4,15 @@ import (
 	"errors"
 	"testing"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/agentcontext"
+	"clara/ent/cloud/contextoperation"
+	"clara/ent/cloud/event"
+	"clara/ent/cloud/residentevent"
+	"clara/ent/cloud/run"
+	"clara/ent/cloud/submission"
 	"clara/internal/blob"
 	"clara/internal/config"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/agentcontext"
-	"clara/internal/db/ent/contextoperation"
-	"clara/internal/db/ent/event"
-	"clara/internal/db/ent/residentevent"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/ent/submission"
 )
 
 func TestClearClaraMessages(t *testing.T) {

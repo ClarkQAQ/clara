@@ -7,9 +7,9 @@ import (
 	"io/fs"
 	"path"
 
+	ent "clara/ent/cloud"
 	"clara/internal/blob"
-	"clara/internal/db/ent"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 )
 
 type CreatePageInput struct {
@@ -27,7 +27,7 @@ type UpdatePageInput struct {
 }
 
 func (s *Service) CreatePage(ctx context.Context, actor string, input CreatePageInput) (Page, error) {
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	switch input.Kind {
 	case "":
 		input.Kind = "page"
@@ -191,7 +191,7 @@ func (s *Service) publish(ctx context.Context, ed *session, actor string, src so
 		return Page{}, err
 	}
 	var saved source
-	err = s.Blobs.WriteKnowledge(entstore.WithoutDebugLogging(ctx), src.node.OwnerID, func(tx *ent.Tx, writer *blob.KnowledgeWriter) error {
+	err = s.Blobs.WriteKnowledge(store.WithoutDebugLogging(ctx), src.node.OwnerID, func(tx *ent.Tx, writer *blob.KnowledgeWriter) error {
 		current, err := s.resolve(ctx, tx.Client(), actor, src.node.ID, true)
 		if err != nil {
 			return err

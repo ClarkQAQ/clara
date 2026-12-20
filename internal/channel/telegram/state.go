@@ -10,11 +10,11 @@ import (
 	"strconv"
 	"strings"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/channelbotstate"
-	"clara/internal/db/ent/predicate"
-	"clara/internal/db/entstore"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/channelbotstate"
+	"clara/ent/cloud/predicate"
 	"clara/internal/secret"
+	store "clara/internal/store/cloud"
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
 	"github.com/gotd/td/session"
@@ -39,13 +39,13 @@ var (
 
 // State stores the MTProto checkpoints independently of the login and peer cache.
 type State struct {
-	db          *entstore.Store
+	db          *store.Store
 	key         *secret.Box
 	fingerprint string
 	run         context.Context
 }
 
-func NewState(db *entstore.Store, key *secret.Box, options Options) *State {
+func NewState(db *store.Store, key *secret.Box, options Options) *State {
 	state := &State{db: db, key: key}
 	if token := strings.TrimSpace(options.BotToken); token != "" {
 		digest := sha256.Sum256(fmt.Appendf(nil, "%d\n%q\n%q", options.APIID, strings.TrimSpace(options.APIHash), token))
@@ -56,7 +56,7 @@ func NewState(db *entstore.Store, key *secret.Box, options Options) *State {
 
 // Prepare synchronizes the cache with the deployment config in the caller's startup transaction.
 func (s *State) Prepare(ctx context.Context, tx *ent.Tx) error {
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	if s.fingerprint != "" {
 		matches, err := s.matchesConfig(ctx, tx.ChannelBotState)
 		if err != nil || matches {
@@ -342,7 +342,7 @@ func storeValue(ctx context.Context, bots *ent.ChannelBotStateClient, id, value 
 }
 
 func (s *State) operation(ctx context.Context) (context.Context, func()) {
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	if s.run == nil {
 		return ctx, func() {}
 	}

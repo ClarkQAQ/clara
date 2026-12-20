@@ -11,13 +11,13 @@ import (
 	"testing"
 	"time"
 
+	"clara/ent/cloud/message"
 	"clara/internal/agent"
 	"clara/internal/agentfs"
 	"clara/internal/blob"
 	"clara/internal/channel/wire"
 	"clara/internal/config"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"clara/internal/testutil/billingfixture"
 	"clara/pkg/model"
@@ -56,7 +56,7 @@ func TestTelegramInboundQuoteReachesAgent(t *testing.T) {
 	cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1024,
 		SecretsConfigKey: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
 		TelegramBotToken: "123:" + strings.Repeat("a", 25), TelegramAPIID: 1, TelegramAPIHash: "test-api-hash"}
-	database, err := entstore.Initialize(ctx, entstore.Config{DataRoot: cfg.DataRoot})
+	database, err := store.Initialize(ctx, store.Config{DataRoot: cfg.DataRoot})
 	if err != nil {
 		t.Fatal(err)
 	}

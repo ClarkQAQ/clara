@@ -4,7 +4,7 @@ A library entry has one stable public ID. A page or a long-term memory occupies 
 
 ## Database layout
 
-The [Ent schema](../../internal/db/ent/schema) defines 93 application tables. The unified layout replaces the nine `wiki_*` tables, `asset_changes`, `index_documents`, and `special_files` with the file tree and its indexes. Two archive tables track background work. Cloud stores active plans in `conversation_plans` and heartbeat results in `agent_tick_runs`. The separate Clara Code session database has its own schema.
+The [Cloud Ent schema](../../ent/cloud/schema) defines 93 application tables. The unified layout replaces the nine `wiki_*` tables, `asset_changes`, `index_documents`, and `special_files` with the file tree and its indexes. Two archive tables track background work. Cloud stores active plans in `conversation_plans` and heartbeat results in `agent_tick_runs`. Clara Code uses a separate [session schema](../../ent/code/schema). The `sessions` table stores login sessions in Cloud and conversation checkpoints in Code.
 
 | Tables | Responsibility |
 | --- | --- |

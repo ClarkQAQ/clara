@@ -7,9 +7,9 @@ import (
 	"slices"
 	"time"
 
+	ent "clara/ent/cloud"
 	"clara/internal/agent/prompts"
 	"clara/internal/calendar"
-	"clara/internal/db/ent"
 	"clara/pkg/model"
 	"clara/pkg/tool"
 )

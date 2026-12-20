@@ -3,17 +3,17 @@ package server
 import (
 	"testing"
 
+	"clara/ent/cloud/message"
 	"clara/internal/agent"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/entstore"
 	"clara/internal/device"
 	v1 "clara/internal/rpc/cloud/v1"
+	store "clara/internal/store/cloud"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 )
 
 func TestDeviceReferenceLifecycle(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
 		f := adminDeviceFixture(t, db)
 		app := f.app

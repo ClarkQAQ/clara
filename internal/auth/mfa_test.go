@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/db/ent/accountmfa"
-	"clara/internal/db/ent/mfachallenge"
+	"clara/ent/cloud/accountmfa"
+	"clara/ent/cloud/mfachallenge"
 	"clara/internal/secret"
 	"fiatjaf.com/nostr"
 )

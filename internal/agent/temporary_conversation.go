@@ -4,15 +4,15 @@ import (
 	"context"
 	"encoding/json"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/contextoperation"
+	"clara/ent/cloud/conversation"
+	"clara/ent/cloud/conversationcreaterequest"
+	"clara/ent/cloud/event"
+	"clara/ent/cloud/message"
+	"clara/ent/cloud/run"
 	"clara/internal/apperror"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/contextoperation"
-	"clara/internal/db/ent/conversation"
-	"clara/internal/db/ent/conversationcreaterequest"
-	"clara/internal/db/ent/event"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 	entsql "entgo.io/ent/dialect/sql"
 )
 
@@ -124,7 +124,7 @@ func (s *Service) deleteTemporaryConversation(ctx context.Context, tx *ent.Tx, v
 	).SetTitle("").Exec(ctx); err != nil {
 		return err
 	}
-	if err := entstore.DeleteConversationDeliveries(ctx, tx, value.ID); err != nil {
+	if err := store.DeleteConversationDeliveries(ctx, tx, value.ID); err != nil {
 		return err
 	}
 	if err := s.Blobs.ReleaseChatFiles(ctx, tx, value.AccountID, value.ID, true); err != nil {

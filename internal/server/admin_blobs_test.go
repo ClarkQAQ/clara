@@ -7,18 +7,18 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/auditentry"
 	"clara/internal/blob"
 	"clara/internal/config"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/auditentry"
-	"clara/internal/db/entstore"
 	"clara/internal/knowledge"
 	v1 "clara/internal/rpc/cloud/v1"
+	store "clara/internal/store/cloud"
 
 	"connectrpc.com/connect"
 )
 
-func blobFixture(t *testing.T, db *entstore.Store) libraryFixture {
+func blobFixture(t *testing.T, db *store.Store) libraryFixture {
 	f := newLibraryFixture(t, config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20}, db, 0)
 	t.Cleanup(f.app.Blobs.Close)
 	f.app.Knowledge = knowledge.New(db, f.app.Blobs)
@@ -27,7 +27,7 @@ func blobFixture(t *testing.T, db *entstore.Store) libraryFixture {
 }
 
 func TestAdminBlobLifecycle(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
 		f := blobFixture(t, db)
 		s, admin, user := f.app, f.token["one"], f.token["two"]
@@ -151,7 +151,7 @@ func TestAdminBlobLifecycle(t *testing.T) {
 }
 
 func TestAdminBlobWikiAndSkills(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
 		f := blobFixture(t, db)
 		s, wiki, store := f.app, f.app.Knowledge, f.app.Blobs

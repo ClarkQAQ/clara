@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"clara/internal/db/ent/conversation"
-	"clara/internal/db/ent/file"
+	"clara/ent/cloud/conversation"
+	"clara/ent/cloud/file"
 )
 
 func TestLibrarySortPagination(t *testing.T) {

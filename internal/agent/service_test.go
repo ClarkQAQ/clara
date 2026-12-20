@@ -11,13 +11,13 @@ import (
 	"testing"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/accountpreference"
+	"clara/ent/cloud/residentagent"
+	"clara/ent/cloud/residentevent"
 	"clara/internal/blob"
 	"clara/internal/config"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/accountpreference"
-	"clara/internal/db/ent/residentagent"
-	"clara/internal/db/ent/residentevent"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"clara/internal/testutil/billingfixture"
 	"clara/pkg/model"
@@ -39,7 +39,7 @@ func testServiceAt(t *testing.T, root string) *Service {
 	return testServiceWithDatabase(t, database, cfg)
 }
 
-func testServiceWithDatabase(t *testing.T, database *entstore.Store, cfg config.Env) *Service {
+func testServiceWithDatabase(t *testing.T, database *store.Store, cfg config.Env) *Service {
 	t.Helper()
 	ctx := t.Context()
 	t.Cleanup(func() { database.Close() })

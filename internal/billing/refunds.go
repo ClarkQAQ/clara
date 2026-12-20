@@ -6,9 +6,9 @@ import (
 	"math/big"
 	"strconv"
 
+	ent "clara/ent/cloud"
+	bo "clara/ent/cloud/billingorder"
 	"clara/internal/billing/payment"
-	"clara/internal/db/ent"
-	bo "clara/internal/db/ent/billingorder"
 )
 
 var cent = new(big.Int).Exp(big.NewInt(10), big.NewInt(amountPrecision-2), nil)

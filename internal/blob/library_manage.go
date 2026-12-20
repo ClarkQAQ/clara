@@ -9,9 +9,9 @@ import (
 	"strconv"
 	"strings"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/accountpreference"
-	"clara/internal/db/ent/storagechange"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/accountpreference"
+	"clara/ent/cloud/storagechange"
 )
 
 // WriteLibraryContent binds authorization, the revision precondition and the mutation

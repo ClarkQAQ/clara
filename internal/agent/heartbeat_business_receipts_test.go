@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 	"clara/pkg/model"
 )
 
@@ -13,7 +13,7 @@ func TestHeartbeatFollowReceipts(t *testing.T) {
 	s := testService(t)
 	check := func(want bool, call func(context.Context) error) {
 		t.Helper()
-		ctx, changed := entstore.TrackCommittedChanges(t.Context())
+		ctx, changed := store.TrackCommittedChanges(t.Context())
 		if err := call(ctx); err != nil || changed.Load() != want {
 			t.Fatalf("follow operation: changed = %v, want %v, error = %v", changed.Load(), want, err)
 		}
@@ -49,7 +49,7 @@ func TestHeartbeatManagedConversationReceipts(t *testing.T) {
 	manage := s.manageTool(job{account: "one", conversation: resident.ID, turn: claim.input.ID})
 	check := func(id string, input manageInput, want bool) {
 		t.Helper()
-		ctx, changed := entstore.TrackCommittedChanges(t.Context())
+		ctx, changed := store.TrackCommittedChanges(t.Context())
 		encoded, err := json.Marshal(input)
 		if err != nil {
 			t.Fatal(err)
@@ -76,7 +76,7 @@ func TestHeartbeatProjectReceipts(t *testing.T) {
 	s := testService(t)
 	check := func(want bool, call func(context.Context) error) {
 		t.Helper()
-		ctx, changed := entstore.TrackCommittedChanges(t.Context())
+		ctx, changed := store.TrackCommittedChanges(t.Context())
 		if err := call(ctx); err != nil || changed.Load() != want {
 			t.Fatalf("project operation: changed = %v, want %v, error = %v", changed.Load(), want, err)
 		}

@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
+	ent "clara/ent/cloud"
+	bo "clara/ent/cloud/billingorder"
 	"clara/internal/apperror"
 	"clara/internal/billing/payment"
-	"clara/internal/db/ent"
-	bo "clara/internal/db/ent/billingorder"
 )
 
 var (

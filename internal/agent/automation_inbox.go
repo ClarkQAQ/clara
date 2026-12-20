@@ -12,10 +12,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/automation"
+	"clara/ent/cloud/automationmessage"
 	"clara/internal/apperror"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/automation"
-	"clara/internal/db/ent/automationmessage"
 	"clara/pkg/util/id"
 	entsql "entgo.io/ent/dialect/sql"
 )

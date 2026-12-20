@@ -3,12 +3,12 @@ package agent
 import (
 	"context"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/automationmessage"
-	"clara/internal/db/ent/automationrun"
-	"clara/internal/db/ent/residentagent"
-	"clara/internal/db/ent/residentevent"
-	"clara/internal/db/ent/run"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/automationmessage"
+	"clara/ent/cloud/automationrun"
+	"clara/ent/cloud/residentagent"
+	"clara/ent/cloud/residentevent"
+	"clara/ent/cloud/run"
 	"clara/pkg/util/id"
 )
 

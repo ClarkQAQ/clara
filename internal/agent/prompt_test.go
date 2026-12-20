@@ -14,12 +14,12 @@ import (
 	"testing"
 	"time"
 
+	"clara/ent/cloud/agentcontext"
+	"clara/ent/cloud/message"
 	"clara/internal/agent/prompts"
 	"clara/internal/agentfs"
 	"clara/internal/blob"
 	"clara/internal/calendar"
-	"clara/internal/db/ent/agentcontext"
-	"clara/internal/db/ent/message"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 )

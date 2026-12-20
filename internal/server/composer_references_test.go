@@ -7,9 +7,9 @@ import (
 
 	"clara/internal/blob"
 	"clara/internal/config"
-	"clara/internal/db/entstore"
 	"clara/internal/knowledge"
 	v1 "clara/internal/rpc/cloud/v1"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil/sharefixture"
 	"clara/pkg/util/id"
 
@@ -20,7 +20,7 @@ func TestComposerReferencesWithoutObjectReads(t *testing.T) {
 	forEachServerDatabase(t, checkComposerReferencesWithoutObjectReads)
 }
 
-func checkComposerReferencesWithoutObjectReads(t *testing.T, db *entstore.Store) {
+func checkComposerReferencesWithoutObjectReads(t *testing.T, db *store.Store) {
 	ctx := t.Context()
 	fixture := testLibraryWithStore(t, config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20}, db)
 	store := fixture.app.Blobs

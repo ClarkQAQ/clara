@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	"clara/internal/session"
 	"clara/internal/setting"
+	session "clara/internal/store/code"
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	modelapi "clara/pkg/model"

@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"clara/internal/coding"
-	"clara/internal/session"
+	session "clara/internal/store/code"
 	"clara/pkg/core"
 	"clara/pkg/model"
 )

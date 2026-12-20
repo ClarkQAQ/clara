@@ -11,12 +11,12 @@ import (
 	"strings"
 	"time"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/chatfileupload"
-	"clara/internal/db/ent/conversation"
-	ref "clara/internal/db/ent/conversationfilereference"
-	"clara/internal/db/ent/file"
-	"clara/internal/db/ent/predicate"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/chatfileupload"
+	"clara/ent/cloud/conversation"
+	ref "clara/ent/cloud/conversationfilereference"
+	"clara/ent/cloud/file"
+	"clara/ent/cloud/predicate"
 
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"

@@ -3,9 +3,9 @@ package server
 import (
 	"context"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/conversation"
 	"clara/internal/agent"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/conversation"
 	v1 "clara/internal/rpc/cloud/v1"
 
 	"connectrpc.com/connect"

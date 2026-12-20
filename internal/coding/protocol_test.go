@@ -15,8 +15,8 @@ import (
 	modelapi "clara/pkg/model"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"clara/internal/session"
 	"clara/internal/setting"
+	session "clara/internal/store/code"
 )
 
 func TestMCPToolsFromHTTP(t *testing.T) {

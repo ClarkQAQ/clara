@@ -6,12 +6,12 @@ import (
 	"errors"
 	"testing"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/event"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/ent/submission"
-	"clara/internal/db/ent/turninput"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/event"
+	"clara/ent/cloud/message"
+	"clara/ent/cloud/run"
+	"clara/ent/cloud/submission"
+	"clara/ent/cloud/turninput"
 	"clara/internal/relay"
 	"clara/pkg/model"
 )

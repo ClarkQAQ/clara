@@ -9,13 +9,13 @@ import (
 	"strings"
 	"unicode"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/contextoperation"
+	"clara/ent/cloud/conversation"
+	"clara/ent/cloud/file"
+	"clara/ent/cloud/run"
+	"clara/ent/cloud/sidebargroup"
 	"clara/internal/apperror"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/contextoperation"
-	"clara/internal/db/ent/conversation"
-	"clara/internal/db/ent/file"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/ent/sidebargroup"
 )
 
 var (

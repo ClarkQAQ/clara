@@ -9,24 +9,24 @@ import (
 	"testing"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/trashfile"
+	"clara/ent/cloud/trashitem"
 	"clara/internal/config"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/trashfile"
-	"clara/internal/db/ent/trashitem"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"clara/internal/testutil/billingfixture"
 	"clara/internal/testutil/postgresfixture"
 	"clara/pkg/util/id"
 )
 
-func openBlobTestDB(t *testing.T, root string) *entstore.Store {
+func openBlobTestDB(t *testing.T, root string) *store.Store {
 	t.Helper()
 	ctx := t.Context()
-	var database *entstore.Store
+	var database *store.Store
 	var err error
 	if os.Getenv("TEST_POSTGRES_DSN") != "" {
-		database, err = entstore.Initialize(ctx, entstore.Config{DataRoot: root, DatabaseURL: postgresfixture.DSN(t)})
+		database, err = store.Initialize(ctx, store.Config{DataRoot: root, DatabaseURL: postgresfixture.DSN(t)})
 	} else {
 		database, err = testutil.Open(ctx, root)
 	}
@@ -37,14 +37,14 @@ func openBlobTestDB(t *testing.T, root string) *entstore.Store {
 	return database
 }
 
-func testLibrary(t *testing.T, quota int64) (*Store, *entstore.Store) {
+func testLibrary(t *testing.T, quota int64) (*Store, *store.Store) {
 	t.Helper()
 	store, database := newTestLibrary(t)
 	billingfixture.Enable(t, database, quota)
 	return store, database
 }
 
-func newTestLibrary(t *testing.T) (*Store, *entstore.Store) {
+func newTestLibrary(t *testing.T) (*Store, *store.Store) {
 	t.Helper()
 	ctx := t.Context()
 	cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20, TrashRetention: 2 * time.Hour}

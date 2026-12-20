@@ -8,12 +8,12 @@ import (
 	"strings"
 	"testing"
 
+	"clara/ent/cloud/channelbinding"
+	"clara/ent/cloud/channeldelivery"
+	"clara/ent/cloud/message"
 	"clara/internal/agentfs"
 	"clara/internal/blob"
 	"clara/internal/channel/wire"
-	"clara/internal/db/ent/channelbinding"
-	"clara/internal/db/ent/channeldelivery"
-	"clara/internal/db/ent/message"
 	"clara/internal/testutil/sharefixture"
 	"clara/pkg/model"
 )

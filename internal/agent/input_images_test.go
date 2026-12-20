@@ -20,11 +20,11 @@ import (
 
 	"github.com/HugoSmits86/nativewebp"
 
+	"clara/ent/cloud/message"
+	logrow "clara/ent/cloud/requestlog"
+	"clara/ent/cloud/run"
 	"clara/internal/agentfs"
 	"clara/internal/channel/wire"
-	"clara/internal/db/ent/message"
-	logrow "clara/internal/db/ent/requestlog"
-	"clara/internal/db/ent/run"
 	"clara/internal/relay"
 	"clara/internal/requestlog"
 	"clara/internal/runtimesettings"

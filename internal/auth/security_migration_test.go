@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"clara/internal/config"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"clara/internal/testutil/postgresfixture"
 )
@@ -14,23 +14,23 @@ import (
 func TestAccountSecurityMigration(t *testing.T) {
 	t.Run("SQLite", func(t *testing.T) {
 		root := t.TempDir()
-		verifyAccountSecurityMigration(t, entstore.Config{DataRoot: root}, "sqlite", filepath.Join(root, entstore.SQLiteFilename))
+		verifyAccountSecurityMigration(t, store.Config{DataRoot: root}, "sqlite", filepath.Join(root, store.SQLiteFilename))
 	})
 	t.Run("PostgreSQL", func(t *testing.T) {
 		dsn := postgresfixture.DSN(t)
-		verifyAccountSecurityMigration(t, entstore.Config{DataRoot: t.TempDir(), DatabaseURL: dsn}, "pgx", dsn)
+		verifyAccountSecurityMigration(t, store.Config{DataRoot: t.TempDir(), DatabaseURL: dsn}, "pgx", dsn)
 	})
 }
 
-func verifyAccountSecurityMigration(t *testing.T, cfg entstore.Config, driver, dsn string) {
+func verifyAccountSecurityMigration(t *testing.T, cfg store.Config, driver, dsn string) {
 	t.Helper()
 	ctx := t.Context()
-	store, err := entstore.Initialize(ctx, cfg)
+	db, err := store.Initialize(ctx, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = store.Close() })
-	auth := Service{DB: store, Config: config.Env{Registration: true, SecretsConfigKey: testutil.SecretsConfigKey}}
+	t.Cleanup(func() { _ = db.Close() })
+	auth := Service{DB: db, Config: config.Env{Registration: true, SecretsConfigKey: testutil.SecretsConfigKey}}
 	const (
 		email    = "legacy@example.test"
 		password = "test account password"
@@ -40,14 +40,14 @@ func verifyAccountSecurityMigration(t *testing.T, cfg entstore.Config, driver, d
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.OIDCIdentity.Create().SetAccountID(owner.ID).SetIssuer(issuer).SetSubject("legacy-identity").Exec(ctx); err != nil {
+	if err := db.OIDCIdentity.Create().SetAccountID(owner.ID).SetIssuer(issuer).SetSubject("legacy-identity").Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	token, err := auth.Issue(ctx, owner.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Close(); err != nil {
+	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
 
@@ -70,7 +70,7 @@ func verifyAccountSecurityMigration(t *testing.T, cfg entstore.Config, driver, d
 		t.Fatal(err)
 	}
 
-	migrated, err := entstore.Initialize(ctx, cfg)
+	migrated, err := store.Initialize(ctx, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

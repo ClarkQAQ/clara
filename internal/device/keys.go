@@ -10,9 +10,9 @@ import (
 	"time"
 	"unicode"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/device"
-	"clara/internal/db/ent/sshkey"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/device"
+	"clara/ent/cloud/sshkey"
 	"clara/pkg/util/id"
 	"golang.org/x/crypto/ssh"
 )

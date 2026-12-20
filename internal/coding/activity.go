@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"clara/internal/session"
+	session "clara/internal/store/code"
 	"clara/pkg/model"
 	"clara/pkg/tool"
 )

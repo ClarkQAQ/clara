@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"math/big"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/billingreservation"
+	"clara/ent/cloud/billingsubscription"
+	"clara/ent/cloud/billingwindow"
 	"clara/internal/apperror"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/billingreservation"
-	"clara/internal/db/ent/billingsubscription"
-	"clara/internal/db/ent/billingwindow"
 )
 
 type Charge struct {

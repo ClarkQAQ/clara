@@ -6,11 +6,11 @@ import (
 	"encoding/json"
 	"fmt"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/account"
+	"clara/ent/cloud/automation"
+	"clara/ent/cloud/automationmessage"
 	"clara/internal/billing"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/account"
-	"clara/internal/db/ent/automation"
-	"clara/internal/db/ent/automationmessage"
 	"clara/pkg/util/id"
 )
 

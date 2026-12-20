@@ -6,12 +6,13 @@ import (
 	"regexp"
 	"slices"
 
-	"clara/internal/accounttimezone"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/accountpreference"
 	"clara/internal/agent"
 	"clara/internal/apperror"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/accountpreference"
 	v1 "clara/internal/rpc/cloud/v1"
+	store "clara/internal/store/cloud"
+	"clara/pkg/util/localtime"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
@@ -52,17 +53,17 @@ func validAppearance(a *v1.AppearanceSettings) bool {
 }
 
 func readPreferences(ctx context.Context, client *ent.Client, account string) (*v1.Preferences, error) {
-	result := &v1.Preferences{Timezone: accounttimezone.Default}
 	row, err := client.AccountPreference.Query().Where(accountpreference.AccountIDEQ(account)).Only(ctx)
-	if ent.IsNotFound(err) {
-		return result, nil
-	}
-	if err != nil {
+	if err != nil && !ent.IsNotFound(err) {
 		return nil, err
+	}
+	result := &v1.Preferences{Timezone: store.AccountTimezoneName(row)}
+	if row == nil {
+		return result, nil
 	}
 	result.AppearanceVersion, result.SidebarVersion, result.ComposerVersion = row.AppearanceVersion, row.SidebarVersion, row.ComposerVersion
 	result.DeleteConversationFiles = row.DeleteConversationFiles
-	result.Timezone, result.TimezoneVersion = accounttimezone.Name(row.CalendarTimezone), row.CalendarVersion
+	result.TimezoneVersion = row.CalendarVersion
 	if len(row.Appearance) > 0 && string(row.Appearance) != "null" {
 		result.Appearance = &v1.AppearanceSettings{}
 		if err = protojson.Unmarshal(row.Appearance, result.Appearance); err != nil {
@@ -116,7 +117,7 @@ func (s *Server) UpdateTimezone(ctx context.Context, req *connect.Request[v1.Upd
 	if err != nil {
 		return nil, err
 	}
-	if _, err := accounttimezone.Load(req.Msg.Timezone); err != nil {
+	if _, err := localtime.Load(req.Msg.Timezone); err != nil {
 		return nil, s.preferenceError(ctx, errPreferencesInvalid)
 	}
 	result, err := s.updatePreference(ctx, account.ID, func(_ *ent.Tx, update *ent.AccountPreferenceUpdate) error {

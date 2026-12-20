@@ -8,9 +8,9 @@ import (
 	"io/fs"
 	"time"
 
-	"clara/internal/db/ent"
-	storedblob "clara/internal/db/ent/blob"
-	"clara/internal/db/ent/file"
+	ent "clara/ent/cloud"
+	storedblob "clara/ent/cloud/blob"
+	"clara/ent/cloud/file"
 
 	"entgo.io/ent/dialect/sql"
 )

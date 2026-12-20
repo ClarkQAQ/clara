@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/db/ent/agentcontext"
-	"clara/internal/db/ent/contextoperation"
+	"clara/ent/cloud/agentcontext"
+	"clara/ent/cloud/contextoperation"
 	"clara/pkg/model"
 )
 

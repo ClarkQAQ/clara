@@ -4,17 +4,17 @@ import (
 	"context"
 	"strings"
 
-	"clara/internal/db/ent"
-	accountentity "clara/internal/db/ent/account"
-	"clara/internal/db/ent/calendarentry"
-	"clara/internal/db/entstore"
+	ent "clara/ent/cloud"
+	accountentity "clara/ent/cloud/account"
+	"clara/ent/cloud/calendarentry"
+	store "clara/internal/store/cloud"
 )
 
 func (s *Service) Get(ctx context.Context, account, id string) (Entry, error) {
 	if !validToken(id) {
 		return Entry{}, invalid("calendar_entry_id_invalid", "Invalid calendar entry ID")
 	}
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	row, err := s.db.CalendarEntry.Query().Where(calendarentry.AccountIDEQ(account), calendarentry.IDEQ(id), calendarentry.KindEQ(calendarentry.KindTask),
 		calendarentry.HasAccountWith(accountentity.DisabledEQ(false))).Only(ctx)
 	if ent.IsNotFound(err) {

@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
+	ent "clara/ent/cloud"
 	"clara/internal/blob"
-	"clara/internal/db/ent"
 	"clara/internal/testutil/postgresfixture"
 )
 

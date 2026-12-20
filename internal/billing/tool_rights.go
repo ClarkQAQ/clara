@@ -3,9 +3,9 @@ package billing
 import (
 	"context"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/toolchannel"
 	"clara/internal/apperror"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/toolchannel"
 )
 
 var ErrToolChannel = apperror.Wrap(ErrInvalid, "billing_tool_channel_invalid", "Select an existing channel of the correct tool type", nil)

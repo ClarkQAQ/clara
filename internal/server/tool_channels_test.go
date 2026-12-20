@@ -5,15 +5,15 @@ import (
 	"errors"
 	"testing"
 
-	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
+	store "clara/internal/store/cloud"
 	"clara/internal/toolchannel"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 )
 
 func TestToolChannelRouting(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
 		app, _ := setupBackupServer(t, db, 7)
 		owner, admin := registerBackupAccount(t, app, "tool-admin@example.test")
@@ -173,7 +173,7 @@ func TestToolChannelRouting(t *testing.T) {
 }
 
 func TestProcessingLimitEditors(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
 		app, _ := setupBackupServer(t, db, 1)
 		_, admin := registerBackupAccount(t, app, "limits-admin@example.test")

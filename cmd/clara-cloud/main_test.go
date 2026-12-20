@@ -14,11 +14,11 @@ import (
 	"testing"
 	"time"
 
+	"clara/ent/cloud/account"
 	"clara/internal/auth"
 	"clara/internal/config"
-	"clara/internal/db/ent/account"
-	"clara/internal/db/entstore"
 	"clara/internal/logging"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 )
 
@@ -196,7 +196,7 @@ func TestServeFlushesHTTPAndWorkerLogsOnShutdown(t *testing.T) {
 	if !requestLogged || !workerStopped || !serverStopped || !entLogged {
 		t.Fatalf("missing log records after shutdown: request=%t worker=%t server=%t ent=%t", requestLogged, workerStopped, serverStopped, entLogged)
 	}
-	db, err := entstore.Open(t.Context(), entstore.Config{DataRoot: root})
+	db, err := store.Open(t.Context(), store.Config{DataRoot: root})
 	if err != nil {
 		t.Fatalf("server did not create a WAL-enabled Ent database: %v", err)
 	}

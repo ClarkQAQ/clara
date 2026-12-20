@@ -6,17 +6,17 @@ import (
 	"fmt"
 	"slices"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/agentcontext"
+	"clara/ent/cloud/agentcontextrunusage"
+	"clara/ent/cloud/conversation"
+	"clara/ent/cloud/message"
+	"clara/ent/cloud/run"
+	"clara/ent/cloud/sidebargroup"
+	"clara/ent/cloud/submission"
 	"clara/internal/agentfs"
 	"clara/internal/blob"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/agentcontext"
-	"clara/internal/db/ent/agentcontextrunusage"
-	"clara/internal/db/ent/conversation"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/ent/sidebargroup"
-	"clara/internal/db/ent/submission"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 	"clara/pkg/model"
 	entsql "entgo.io/ent/dialect/sql"
 )
@@ -103,7 +103,7 @@ func (s *Service) RebaseProjectContext(ctx context.Context, tx *ent.Tx, id strin
 		run.CheckpointNotNil()).ClearCheckpoint().Exec(ctx); err != nil {
 		return err
 	}
-	_, err = s.DB.AppendTimeline(ctx, tx, entstore.TimelineEvent{
+	_, err = s.DB.AppendTimeline(ctx, tx, store.TimelineEvent{
 		ConversationID: id, Kind: "plan", Body: "{}", CreatedAt: now(),
 	})
 	return err

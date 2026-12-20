@@ -10,18 +10,18 @@ import (
 	"strings"
 	"time"
 
-	"clara/internal/accounttimezone"
+	"clara/ent/cloud/conversation"
 	"clara/internal/agent/prompts"
 	"clara/internal/agentfs"
 	"clara/internal/blob"
-	"clara/internal/db/ent/conversation"
-	"clara/internal/db/entstore"
 	"clara/internal/relay"
+	store "clara/internal/store/cloud"
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 	"clara/pkg/tool"
 	corefs "clara/pkg/tool/fs"
+	"clara/pkg/util/localtime"
 )
 
 type agentRole string
@@ -97,7 +97,7 @@ func inputFragment(f prompt.Fragment) bool {
 
 func (s *Service) captureInputContext(ctx context.Context, j job, cwd string, at int, withSkills bool) (prompt.InputSnapshot, *time.Location, error) {
 	var input prompt.InputSnapshot
-	zone, err := accounttimezone.Read(ctx, s.DB.Client, j.account)
+	zone, err := store.AccountTimezone(ctx, s.DB.AccountPreference, j.account)
 	if err != nil {
 		return input, nil, err
 	}
@@ -138,7 +138,7 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 			}
 			fragments = append(fragments, f)
 			if f.Kind == "environment" && f.Source == "timezone" {
-				zone, _ = accounttimezone.Load(f.Text)
+				zone, _ = localtime.Load(f.Text)
 			}
 		}
 	}
@@ -288,7 +288,7 @@ func (s *Service) promptIdentity(ctx context.Context, j job, role agentRole) (st
 		if err != nil {
 			return "", err
 		}
-		name := entstore.EffectiveDisplayName(profile.DisplayName, profile.Email)
+		name := store.EffectiveDisplayName(profile.DisplayName, profile.Email)
 		if name != "" || profile.Email != "" {
 			data.Account = promptJSON(struct {
 				Name  string `json:"name,omitempty"`

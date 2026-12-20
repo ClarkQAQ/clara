@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
+	"clara/ent/cloud/event"
+	"clara/ent/cloud/message"
 	"clara/internal/agentfs"
-	"clara/internal/db/ent/event"
-	"clara/internal/db/ent/message"
 	"clara/pkg/model"
 )
 

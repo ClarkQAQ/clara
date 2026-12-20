@@ -6,13 +6,13 @@ import (
 	"encoding/json"
 	"slices"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/conversation"
-	"clara/internal/db/ent/event"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/messagefeedback"
-	"clara/internal/db/ent/messagefeedbacksnapshotitem"
-	"clara/internal/db/entstore"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/conversation"
+	"clara/ent/cloud/event"
+	"clara/ent/cloud/message"
+	"clara/ent/cloud/messagefeedback"
+	"clara/ent/cloud/messagefeedbacksnapshotitem"
+	store "clara/internal/store/cloud"
 	entsql "entgo.io/ent/dialect/sql"
 )
 
@@ -62,7 +62,7 @@ func (s *Service) SetMessageFeedback(ctx context.Context, account, owner, key st
 			return nil
 		}
 		at := now()
-		change, err := s.DB.AppendTimeline(ctx, tx, entstore.TimelineEvent{
+		change, err := s.DB.AppendTimeline(ctx, tx, store.TimelineEvent{
 			ConversationID: owner, Kind: "feedback", Body: string(body), CreatedAt: at,
 		})
 		if err != nil {

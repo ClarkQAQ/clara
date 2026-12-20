@@ -6,18 +6,18 @@ import (
 	"strings"
 	"testing"
 
+	"clara/ent/cloud/apikey"
 	"clara/internal/auth"
 	"clara/internal/config"
-	"clara/internal/db/ent/apikey"
-	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"connectrpc.com/connect"
 )
 
 func TestAccountAPIKeyConnect(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
 		cfg := config.Env{Registration: true, SecretsConfigKey: testutil.SecretsConfigKey}
 		accounts := auth.Service{DB: db, Config: cfg}

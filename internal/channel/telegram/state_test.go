@@ -10,9 +10,9 @@ import (
 	"sync"
 	"testing"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/entstore"
+	ent "clara/ent/cloud"
 	"clara/internal/secret"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil/postgresfixture"
 	"github.com/gotd/td/session"
 	"github.com/gotd/td/telegram/updates"
@@ -263,9 +263,9 @@ func testStateResetAndCheckpointCancellation(t *testing.T, dsn string) {
 	}
 }
 
-func newStateTestStore(t *testing.T, dsn string) (*entstore.Store, *secret.Box, Options) {
+func newStateTestStore(t *testing.T, dsn string) (*store.Store, *secret.Box, Options) {
 	t.Helper()
-	db, err := entstore.Initialize(t.Context(), entstore.Config{DataRoot: t.TempDir(), DatabaseURL: dsn})
+	db, err := store.Initialize(t.Context(), store.Config{DataRoot: t.TempDir(), DatabaseURL: dsn})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -277,7 +277,7 @@ func newStateTestStore(t *testing.T, dsn string) (*entstore.Store, *secret.Box, 
 	return db, key, Options{APIID: 1000, APIHash: strings.Repeat("a", 32), BotID: 42, BotToken: "42:fixture-token"}
 }
 
-func startTestState(t *testing.T, db *entstore.Store, box *secret.Box, options Options) *State {
+func startTestState(t *testing.T, db *store.Store, box *secret.Box, options Options) *State {
 	t.Helper()
 	ctx := t.Context()
 	state := NewState(db, box, options)

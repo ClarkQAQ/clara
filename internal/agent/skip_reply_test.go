@@ -8,10 +8,10 @@ import (
 	"slices"
 	"testing"
 
+	"clara/ent/cloud/channeldelivery"
+	"clara/ent/cloud/message"
+	"clara/ent/cloud/run"
 	"clara/internal/channel/wire"
-	"clara/internal/db/ent/channeldelivery"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/run"
 	"clara/pkg/model"
 )
 

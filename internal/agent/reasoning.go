@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"time"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/event"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/entstore"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/event"
+	"clara/ent/cloud/run"
 	"clara/internal/relay"
+	store "clara/internal/store/cloud"
 )
 
 const reasoningPreviewInterval = 120 * time.Millisecond
@@ -80,7 +80,7 @@ func (s *Service) publishReasoningPreviews(ctx context.Context, j job, updates <
 			if err != nil {
 				return err
 			}
-			_, err = s.DB.AppendTimeline(ctx, tx, entstore.TimelineEvent{
+			_, err = s.DB.AppendTimeline(ctx, tx, store.TimelineEvent{
 				ConversationID: j.conversation, TurnID: j.turn,
 				Kind: "reasoning.preview", Body: string(body), CreatedAt: now(),
 			})

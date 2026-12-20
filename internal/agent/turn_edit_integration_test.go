@@ -7,12 +7,12 @@ import (
 	"strings"
 	"testing"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/message"
+	"clara/ent/cloud/run"
 	"clara/internal/blob"
 	"clara/internal/config"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 	"clara/pkg/model"
 )
 
@@ -142,16 +142,16 @@ func TestPendingOrdinaryEditSurvivesRestart(t *testing.T) {
 	if err != nil || before.Body != "Original request" || before.TurnID != first.TurnID {
 		t.Fatalf("pending edit modified input before settlement: %v, %v", before, err)
 	}
-	store, err := entstore.Open(ctx, entstore.Config{DataRoot: dataDir})
+	db, err := store.Open(ctx, store.Config{DataRoot: dataDir})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer store.Close()
-	files, err := blob.New(ctx, store, config.Env{DataRoot: dataDir, BlobBackend: "localfs", MaxFileBytes: 1 << 20})
+	defer db.Close()
+	files, err := blob.New(ctx, db, config.Env{DataRoot: dataDir, BlobBackend: "localfs", MaxFileBytes: 1 << 20})
 	if err != nil {
 		t.Fatal(err)
 	}
-	recovered := New(store, files, nil, Demo{}, 2, s.Log)
+	recovered := New(db, files, nil, Demo{}, 2, s.Log)
 	if err := recovered.RecoverStoppingTurns(ctx); err != nil {
 		t.Fatal(err)
 	}

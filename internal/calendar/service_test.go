@@ -10,26 +10,26 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/db/ent/accountpreference"
-	"clara/internal/db/ent/calendarentry"
-	"clara/internal/db/ent/calendaroperation"
-	"clara/internal/db/entstore"
+	"clara/ent/cloud/accountpreference"
+	"clara/ent/cloud/calendarentry"
+	"clara/ent/cloud/calendaroperation"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil/postgresfixture"
 )
 
 func TestCalendarPersistence(t *testing.T) {
 	for _, dialect := range []string{"SQLite", "PostgreSQL"} {
 		t.Run(dialect, func(t *testing.T) {
-			cfg := entstore.Config{DataRoot: t.TempDir()}
+			cfg := store.Config{DataRoot: t.TempDir()}
 			if dialect == "PostgreSQL" {
 				cfg.DatabaseURL = postgresfixture.DSN(t)
 			}
-			store, err := entstore.Initialize(t.Context(), cfg)
+			db, err := store.Initialize(t.Context(), cfg)
 			if err != nil {
 				t.Fatal(err)
 			}
-			t.Cleanup(func() { _ = store.Close() })
-			svc := New(store)
+			t.Cleanup(func() { _ = db.Close() })
+			svc := New(db)
 			svc.now = func() time.Time { return time.Date(2026, 3, 8, 1, 0, 0, 0, time.UTC) }
 			t.Run("persistence and isolation", func(t *testing.T) { exerciseMutations(t, svc) })
 			t.Run("civil dates and DST", func(t *testing.T) { exerciseDateRanges(t, svc) })
@@ -47,7 +47,7 @@ func exerciseCommittedChanges(t *testing.T, svc *Service) {
 	addAccount(t, svc, owner)
 	check := func(operation string, wantChanged bool, wantErr error, call func(context.Context) (Mutation, error)) Mutation {
 		t.Helper()
-		ctx, changed := entstore.TrackCommittedChanges(t.Context())
+		ctx, changed := store.TrackCommittedChanges(t.Context())
 		result, err := call(ctx)
 		if !errors.Is(err, wantErr) || changed.Load() != wantChanged {
 			t.Fatalf("%s: state changed = %v, want %v, result = %+v, error = %v, want %v", operation, changed.Load(), wantChanged, result, err, wantErr)

@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 	"slices"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/message"
+	"clara/ent/cloud/residentagent"
+	"clara/ent/cloud/residentevent"
 	"clara/internal/agent/prompts"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/residentagent"
-	"clara/internal/db/ent/residentevent"
 	"clara/pkg/model"
 	"clara/pkg/tool"
 )

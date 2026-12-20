@@ -5,12 +5,12 @@ import (
 	"strings"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/account"
+	"clara/ent/cloud/oidcidentity"
+	"clara/ent/cloud/passkey"
+	"clara/ent/cloud/session"
 	"clara/internal/apperror"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/account"
-	"clara/internal/db/ent/oidcidentity"
-	"clara/internal/db/ent/passkey"
-	"clara/internal/db/ent/session"
 )
 
 const securityVerificationTTL = 5 * time.Minute

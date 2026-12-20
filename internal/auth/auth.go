@@ -10,22 +10,22 @@ import (
 	"strings"
 	"time"
 
-	"clara/internal/accounttimezone"
+	ent "clara/ent/cloud"
+	entaccount "clara/ent/cloud/account"
 	"clara/internal/apperror"
 	"clara/internal/audit"
 	"clara/internal/authzen"
 	"clara/internal/blob"
 	"clara/internal/config"
-	"clara/internal/db/ent"
-	entaccount "clara/internal/db/ent/account"
-	"clara/internal/db/entstore"
 	"clara/internal/runtimesettings"
+	store "clara/internal/store/cloud"
 	"clara/pkg/util/id"
+	"clara/pkg/util/localtime"
 )
 
 type Service struct {
 	SettlePayments func(context.Context, string) error
-	DB             *entstore.Store
+	DB             *store.Store
 	Blobs          *blob.Store
 	Config         config.Env
 	Settings       *runtimesettings.Store
@@ -104,7 +104,7 @@ func (s Service) create(ctx context.Context, email, password, timezone string, a
 }
 
 func browserTimezone(value string) string {
-	if _, err := accounttimezone.Load(value); err != nil {
+	if _, err := localtime.Load(value); err != nil {
 		return ""
 	}
 	return value
@@ -242,37 +242,37 @@ func (s Service) Authenticate(ctx context.Context, header string) (*ent.Account,
 	return value, nil
 }
 
-func (s Service) AuthenticateSession(ctx context.Context, header string) (entstore.AccountProfile, error) {
+func (s Service) AuthenticateSession(ctx context.Context, header string) (store.AccountProfile, error) {
 	_, profile, err := s.sessionProfile(ctx, header)
 	return profile, err
 }
 
-func (s Service) sessionProfile(ctx context.Context, header string) (entstore.SessionIdentity, entstore.AccountProfile, error) {
+func (s Service) sessionProfile(ctx context.Context, header string) (store.SessionIdentity, store.AccountProfile, error) {
 	id := sessionDigest(header)
 	if id == "" {
-		return entstore.SessionIdentity{}, entstore.AccountProfile{}, ErrCredentials
+		return store.SessionIdentity{}, store.AccountProfile{}, ErrCredentials
 	}
 	identity, err := s.DB.SessionIdentity(ctx, id)
 	if ent.IsNotFound(err) {
 		err = ErrCredentials
 	}
 	if err != nil {
-		return entstore.SessionIdentity{}, entstore.AccountProfile{}, err
+		return store.SessionIdentity{}, store.AccountProfile{}, err
 	}
 	profile, err := s.accountProfile(ctx, identity.AccountID)
 	if err != nil {
-		return entstore.SessionIdentity{}, entstore.AccountProfile{}, err
+		return store.SessionIdentity{}, store.AccountProfile{}, err
 	}
 	if err := s.checkAdmissionSource(ctx, identity.NostrPubkey, identity.AccountID, identity.OriginID); err != nil {
-		return entstore.SessionIdentity{}, entstore.AccountProfile{}, err
+		return store.SessionIdentity{}, store.AccountProfile{}, err
 	}
 	return identity, profile, nil
 }
 
-func (s Service) accountProfile(ctx context.Context, id string) (entstore.AccountProfile, error) {
+func (s Service) accountProfile(ctx context.Context, id string) (store.AccountProfile, error) {
 	profile, err := s.DB.AccountProfile(ctx, id)
 	if ent.IsNotFound(err) || (err == nil && profile.Disabled) {
-		return entstore.AccountProfile{}, ErrCredentials
+		return store.AccountProfile{}, ErrCredentials
 	}
 	return profile, err
 }

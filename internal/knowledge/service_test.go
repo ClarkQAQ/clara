@@ -12,7 +12,7 @@ import (
 
 	"clara/internal/blob"
 	"clara/internal/config"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"clara/internal/testutil/billingfixture"
 	"clara/internal/testutil/postgresfixture"
@@ -22,7 +22,7 @@ import (
 func editorFixture(t *testing.T, databaseURL string, quota int64) *Service {
 	t.Helper()
 	root := t.TempDir()
-	database, err := entstore.Initialize(t.Context(), entstore.Config{DataRoot: root, DatabaseURL: databaseURL})
+	database, err := store.Initialize(t.Context(), store.Config{DataRoot: root, DatabaseURL: databaseURL})
 	if err != nil {
 		t.Fatal(err)
 	}

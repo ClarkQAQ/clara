@@ -7,11 +7,11 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/conversation"
-	"clara/internal/db/ent/event"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/entstore"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/conversation"
+	"clara/ent/cloud/event"
+	"clara/ent/cloud/run"
+	store "clara/internal/store/cloud"
 	"clara/pkg/model"
 	entsql "entgo.io/ent/dialect/sql"
 )
@@ -94,7 +94,7 @@ func (s *Service) recordToolCall(ctx context.Context, j job, call model.ToolCall
 			run.StateEQ(run.StateRunning)).OnlyID(ctx); err != nil {
 			return err
 		}
-		saved, err := s.DB.AppendTimeline(ctx, tx, entstore.TimelineEvent{
+		saved, err := s.DB.AppendTimeline(ctx, tx, store.TimelineEvent{
 			ConversationID: j.conversation, TurnID: j.turn, Kind: "tool.call", Body: string(body), CreatedAt: now(),
 		})
 		if err == nil {
@@ -105,7 +105,7 @@ func (s *Service) recordToolCall(ctx context.Context, j job, call model.ToolCall
 	return sequence, err
 }
 
-func recordToolResult(ctx context.Context, store *entstore.Store, tx *ent.Tx, j job, call int64, result model.ToolResultContent) error {
+func recordToolResult(ctx context.Context, db *store.Store, tx *ent.Tx, j job, call int64, result model.ToolResultContent) error {
 	activity := ToolActivity{Call: call, Status: "completed"}
 	var output string
 	switch value := result.Result.(type) {
@@ -125,7 +125,7 @@ func recordToolResult(ctx context.Context, store *entstore.Store, tx *ent.Tx, j 
 	if err != nil {
 		return err
 	}
-	_, err = store.AppendTimeline(ctx, tx, entstore.TimelineEvent{
+	_, err = db.AppendTimeline(ctx, tx, store.TimelineEvent{
 		ConversationID: j.conversation, TurnID: j.turn, Kind: "tool.result", Body: string(body), CreatedAt: now(),
 	})
 	return err

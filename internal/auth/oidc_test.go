@@ -18,12 +18,11 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/accounttimezone"
+	"clara/ent/cloud/oidcidentity"
 	"clara/internal/apperror"
 	"clara/internal/blob"
 	"clara/internal/config"
-	"clara/internal/db/ent/oidcidentity"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"clara/internal/testutil/postgresfixture"
 )
@@ -60,7 +59,7 @@ func TestOIDCFirstAccountIsAdministrator(t *testing.T) {
 	if len(cleared) != 1 || cleared[0].Name != stateCookie || cleared[0].Path != oidcPath || cleared[0].MaxAge != -1 {
 		t.Fatalf("OIDC state cookie was not cleared at its original path: %v", cleared)
 	}
-	zone, err := accounttimezone.Read(t.Context(), auth.DB.Client, account.ID)
+	zone, err := store.AccountTimezone(t.Context(), auth.DB.AccountPreference, account.ID)
 	if err != nil || zone.String() != "Asia/Kathmandu" {
 		t.Fatalf("initial account time zone = %v, %v", zone, err)
 	}
@@ -83,7 +82,7 @@ func TestOIDCFirstAccountIsAdministrator(t *testing.T) {
 	if _, err := auth.AuthenticateSession(t.Context(), "Bearer "+token); !errors.Is(err, ErrCredentials) {
 		t.Fatalf("browser session replaced by OIDC login = %v", err)
 	}
-	zone, err = accounttimezone.Read(t.Context(), auth.DB.Client, account.ID)
+	zone, err = store.AccountTimezone(t.Context(), auth.DB.AccountPreference, account.ID)
 	if err != nil || zone.String() != "Asia/Kathmandu" {
 		t.Fatalf("time zone after signing in again = %v, %v", zone, err)
 	}
@@ -391,13 +390,13 @@ func testOIDCBackends(t *testing.T, run func(*testing.T, string)) {
 func setupOIDCTest(t *testing.T, databaseURL string) (Service, *OIDC, *oidcFixture) {
 	t.Helper()
 	provider := newOIDCFixture(t)
-	store, err := entstore.Initialize(t.Context(), entstore.Config{DataRoot: t.TempDir(), DatabaseURL: databaseURL})
+	db, err := store.Initialize(t.Context(), store.Config{DataRoot: t.TempDir(), DatabaseURL: databaseURL})
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = store.Close() })
+	t.Cleanup(func() { _ = db.Close() })
 	cfg := config.Env{Registration: true, SecretsConfigKey: testutil.SecretsConfigKey, OIDCProviders: "fixture|" + provider.server.URL + "|fixture|secret"}
-	auth := Service{DB: store, Config: cfg}
+	auth := Service{DB: db, Config: cfg}
 	flow, err := NewOIDC(auth, cfg)
 	if err != nil {
 		t.Fatal(err)

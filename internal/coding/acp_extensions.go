@@ -10,8 +10,8 @@ import (
 	"strings"
 	"sync"
 
-	"clara/internal/session"
 	"clara/internal/setting"
+	session "clara/internal/store/code"
 	wire "clara/pkg/appwire"
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"

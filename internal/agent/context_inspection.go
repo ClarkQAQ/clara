@@ -8,9 +8,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/run"
 	"clara/internal/apperror"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/run"
 	"clara/internal/relay"
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"

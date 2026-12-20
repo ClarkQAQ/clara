@@ -8,13 +8,13 @@ import (
 	"testing"
 	"time"
 
+	"clara/ent/cloud/channeldelivery"
+	"clara/ent/cloud/message"
 	"clara/internal/agent"
 	"clara/internal/blob"
 	"clara/internal/channel/wire"
 	"clara/internal/config"
-	"clara/internal/db/ent/channeldelivery"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"clara/internal/testutil/billingfixture"
 	"clara/internal/testutil/postgresfixture"
@@ -85,7 +85,7 @@ func testTelegramRoundTrip(t *testing.T, dsn string) {
 	cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20,
 		SecretsConfigKey: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
 		TelegramBotToken: "123:" + strings.Repeat("a", 25), TelegramAPIID: 1, TelegramAPIHash: "test-api-hash"}
-	database, err := entstore.Initialize(ctx, entstore.Config{DataRoot: cfg.DataRoot, DatabaseURL: dsn})
+	database, err := store.Initialize(ctx, store.Config{DataRoot: cfg.DataRoot, DatabaseURL: dsn})
 	if err != nil {
 		t.Fatal(err)
 	}

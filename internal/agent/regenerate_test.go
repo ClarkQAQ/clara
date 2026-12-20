@@ -8,15 +8,15 @@ import (
 	"strings"
 	"testing"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/event"
+	"clara/ent/cloud/message"
+	"clara/ent/cloud/run"
+	"clara/ent/cloud/submission"
+	"clara/ent/cloud/turninput"
 	"clara/internal/config"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/event"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/ent/submission"
-	"clara/internal/db/ent/turninput"
-	"clara/internal/db/entstore"
 	"clara/internal/relay"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil/postgresfixture"
 	"clara/pkg/model"
 )
@@ -29,7 +29,7 @@ func TestRunOrdinalAcrossContextFloorAndRegeneration(t *testing.T) {
 			if backend == "postgres" {
 				dsn := postgresfixture.DSN(t)
 				cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20}
-				db, err := entstore.Initialize(ctx, entstore.Config{DataRoot: cfg.DataRoot, DatabaseURL: dsn})
+				db, err := store.Initialize(ctx, store.Config{DataRoot: cfg.DataRoot, DatabaseURL: dsn})
 				if err != nil {
 					t.Fatal(err)
 				}

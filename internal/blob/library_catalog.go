@@ -11,12 +11,12 @@ import (
 	"path"
 	"slices"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/account"
-	"clara/internal/db/ent/file"
-	"clara/internal/db/ent/librarybookmark"
-	"clara/internal/db/ent/predicate"
-	"clara/internal/db/ent/storageterm"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/account"
+	"clara/ent/cloud/file"
+	"clara/ent/cloud/librarybookmark"
+	"clara/ent/cloud/predicate"
+	"clara/ent/cloud/storageterm"
 	"clara/internal/searchtext"
 
 	"entgo.io/ent/dialect/sql"

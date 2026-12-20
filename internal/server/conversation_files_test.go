@@ -8,9 +8,9 @@ import (
 	"net/url"
 	"testing"
 
+	ent "clara/ent/cloud"
 	"clara/internal/agent"
 	"clara/internal/blob"
-	"clara/internal/db/ent"
 	v1 "clara/internal/rpc/cloud/v1"
 	"connectrpc.com/connect"
 )

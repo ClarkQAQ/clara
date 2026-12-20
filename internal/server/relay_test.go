@@ -5,15 +5,15 @@ import (
 
 	"clara/internal/auth"
 	"clara/internal/config"
-	"clara/internal/db/entstore"
 	"clara/internal/relay"
 	v1 "clara/internal/rpc/cloud/v1"
+	store "clara/internal/store/cloud"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 )
 
 func TestModelChannelEditor(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
 		app, _ := setupBackupServer(t, db, 1)
 		_, admin := registerBackupAccount(t, app, "admin@channels.test")
@@ -61,17 +61,17 @@ func TestModelChannelEditor(t *testing.T) {
 }
 
 func TestManagedModelPricingTimeRanges(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, store *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
 		cfg := config.Env{BillingCurrency: "CNY"}
-		authentication := auth.Service{DB: store, Config: cfg}
-		service, err := relay.New(store, authentication, cfg, nil)
+		authentication := auth.Service{DB: db, Config: cfg}
+		service, err := relay.New(db, authentication, cfg, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(service.Close)
 		app := &Server{Auth: authentication, Relay: service}
-		admin := seedServerAccount(t, ctx, store, "admin@pricing-rpc.test", true)
+		admin := seedServerAccount(t, ctx, db, "admin@pricing-rpc.test", true)
 		token, err := authentication.Issue(ctx, admin.ID)
 		if err != nil {
 			t.Fatal(err)

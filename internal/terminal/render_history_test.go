@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"clara/internal/session"
+	session "clara/internal/store/code"
 )
 
 func TestPaintHistoryTruncatesWrappedMessage(t *testing.T) {

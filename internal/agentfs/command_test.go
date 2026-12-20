@@ -13,7 +13,7 @@ import (
 
 	"clara/internal/blob"
 	"clara/internal/config"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"clara/internal/testutil/billingfixture"
 	"clara/internal/testutil/postgresfixture"
@@ -29,15 +29,15 @@ func workspaceStore(t *testing.T) (*blob.Store, string) {
 	return store, root
 }
 
-func workspaceStoreWithDB(t *testing.T) (*blob.Store, string, *entstore.Store) {
+func workspaceStoreWithDB(t *testing.T) (*blob.Store, string, *store.Store) {
 	t.Helper()
 	ctx := t.Context()
 	cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20}
-	dbConfig := entstore.Config{DataRoot: cfg.DataRoot}
+	dbConfig := store.Config{DataRoot: cfg.DataRoot}
 	if os.Getenv("TEST_POSTGRES_DSN") != "" {
 		dbConfig.DatabaseURL = postgresfixture.DSN(t)
 	}
-	database, err := entstore.Initialize(ctx, dbConfig)
+	database, err := store.Initialize(ctx, dbConfig)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,11 +127,11 @@ func TestBashPersistsToAccountFiles(t *testing.T) {
 
 func TestCommandRecordsCommittedWorkspaceChanges(t *testing.T) {
 	ctx := t.Context()
-	store, _ := workspaceStore(t)
-	if err := store.Write(ctx, "one", "/before.txt", []byte("original"), 0644, false, false); err != nil {
+	blobs, _ := workspaceStore(t)
+	if err := blobs.Write(ctx, "one", "/before.txt", []byte("original"), 0644, false, false); err != nil {
 		t.Fatal(err)
 	}
-	shell := CommandTool(store, nil, "one", func() string { return DefaultCwd }, false)
+	shell := CommandTool(blobs, nil, "one", func() string { return DefaultCwd }, false)
 	for _, test := range []struct {
 		name, script, exit string
 		changed            bool
@@ -146,7 +146,7 @@ func TestCommandRecordsCommittedWorkspaceChanges(t *testing.T) {
 		{name: "write before nonzero exit", script: "echo partial >after.txt; exit 1", exit: "1", changed: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			tracked, changed := entstore.TrackCommittedChanges(ctx)
+			tracked, changed := store.TrackCommittedChanges(ctx)
 			input, err := json.Marshal(Command{Script: test.script})
 			if err != nil {
 				t.Fatal(err)
@@ -178,7 +178,7 @@ func TestRemoteFileWriteRecordsContentOrModeChanges(t *testing.T) {
 		{name: "different mode", body: "omega", mode: 0600, overwrite: true, changed: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			tracked, changed := entstore.TrackCommittedChanges(ctx)
+			tracked, changed := store.TrackCommittedChanges(ctx)
 			_, err := writeRemoteFile(tracked, remote, name, []byte(test.body), corefs.WriteOptions{Mode: test.mode, Overwrite: test.overwrite})
 			if (err != nil) != test.wantErr || changed.Load() != test.changed {
 				t.Fatalf("write error = %v, committed change = %t, want error = %t, change = %t", err, changed.Load(), test.wantErr, test.changed)

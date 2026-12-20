@@ -11,13 +11,13 @@ import (
 	"strings"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/billingadjustment"
+	"clara/ent/cloud/billingsubscription"
 	"clara/internal/apperror"
 	"clara/internal/audit"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/billingadjustment"
-	"clara/internal/db/ent/billingsubscription"
-	"clara/internal/db/entstore"
 	"clara/internal/secret"
+	store "clara/internal/store/cloud"
 )
 
 const installationID = "clara"
@@ -27,7 +27,7 @@ type Service struct {
 	Origin     string
 	HTTPClient *http.Client
 	Debug      bool
-	DB         *entstore.Store
+	DB         *store.Store
 	Currency   string
 	Now        func() time.Time
 }

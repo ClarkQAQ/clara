@@ -9,15 +9,15 @@ import (
 	"strings"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/channelbinding"
+	"clara/ent/cloud/channelpairing"
+	"clara/ent/cloud/conversation"
 	"clara/internal/agent"
 	"clara/internal/apperror"
 	"clara/internal/billing"
 	"clara/internal/channel/wire"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/channelbinding"
-	"clara/internal/db/ent/channelpairing"
-	"clara/internal/db/ent/conversation"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 	"clara/pkg/util/id"
 )
 
@@ -43,7 +43,7 @@ func (s *Service) CreatePairing(ctx context.Context, account, name string) (Pair
 	if botID == "" || s.key == nil {
 		return Pairing{}, ErrBotNotConfigured
 	}
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	var pairing Pairing
 	err := s.database.Write(ctx, func(tx *ent.Tx) error {
 		if err := s.database.LockInstallation(ctx, tx); err != nil {
@@ -90,7 +90,7 @@ func (s *Service) CreatePairing(ctx context.Context, account, name string) (Pair
 }
 
 func (s *Service) CheckPairing(ctx context.Context, account, id string) (string, error) {
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	row, err := s.database.ChannelPairing.Query().Where(channelpairing.IDEQ(id), channelpairing.AccountIDEQ(account)).Only(ctx)
 	if err != nil {
 		return "", err
@@ -109,7 +109,7 @@ func (s *Service) CheckPairing(ctx context.Context, account, id string) (string,
 
 func (s *Service) claimPairing(ctx context.Context, botID, peer, code string, canPair bool) (recognized bool, personalAgentName string, err error) {
 	const platform = channelbinding.PlatformTelegram
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	row, err := s.database.ChannelPairing.Query().Where(channelpairing.CodeHashEQ(s.pairingHash(code))).Only(ctx)
 	if ent.IsNotFound(err) {
 		return false, "", nil

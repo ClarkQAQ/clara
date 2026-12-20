@@ -5,13 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/claramessagereaction"
+	"clara/ent/cloud/message"
+	"clara/ent/cloud/residentagent"
 	"clara/internal/agent/prompts"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/claramessagereaction"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/residentagent"
-	"clara/internal/db/entstore"
 	"clara/internal/emoji"
+	store "clara/internal/store/cloud"
 	"clara/pkg/model"
 	"clara/pkg/tool"
 )
@@ -101,7 +101,7 @@ func (r *ResidentRuntime) setMessageReaction(ctx context.Context, tx *ent.Tx, ac
 	if err != nil {
 		return state, err
 	}
-	event, err := r.service.DB.AppendTimeline(ctx, tx, entstore.TimelineEvent{
+	event, err := r.service.DB.AppendTimeline(ctx, tx, store.TimelineEvent{
 		ConversationID: conversation, TurnID: run, Kind: "message.reaction", Body: string(body), CreatedAt: now(),
 	})
 	if err != nil {
@@ -112,7 +112,7 @@ func (r *ResidentRuntime) setMessageReaction(ctx context.Context, tx *ent.Tx, ac
 		SetClaraEmoji(state.ClaraEmoji).SetVersion(state.Version).
 		OnConflictColumns(claramessagereaction.FieldMessageID).UpdateNewValues().Exec(ctx)
 	if err == nil {
-		entstore.MarkChangeAfterCommit(ctx, tx)
+		store.MarkChangeAfterCommit(ctx, tx)
 	}
 	return state, err
 }

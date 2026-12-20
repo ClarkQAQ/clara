@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/chatfileupload"
-	"clara/internal/db/ent/conversation"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/chatfileupload"
+	"clara/ent/cloud/conversation"
 )
 
 func TestConversationFilesKeepProvenanceAndRecycleIndependently(t *testing.T) {

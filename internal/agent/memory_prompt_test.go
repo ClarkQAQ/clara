@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"clara/ent/cloud/agentcontext"
 	"clara/internal/agentfs"
 	"clara/internal/blob"
-	"clara/internal/db/ent/agentcontext"
 	"clara/pkg/model"
 )
 

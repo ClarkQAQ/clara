@@ -7,10 +7,10 @@ import (
 	"strconv"
 	"strings"
 
-	"clara/internal/db/ent"
-	conversationrow "clara/internal/db/ent/conversation"
-	ref "clara/internal/db/ent/conversationfilereference"
-	"clara/internal/db/ent/file"
+	ent "clara/ent/cloud"
+	conversationrow "clara/ent/cloud/conversation"
+	ref "clara/ent/cloud/conversationfilereference"
+	"clara/ent/cloud/file"
 )
 
 // IsLibraryAttachmentPath includes paths inside a referenced folder.

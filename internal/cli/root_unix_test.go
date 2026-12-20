@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"clara/internal/coding"
-	"clara/internal/session"
+	session "clara/internal/store/code"
 )
 
 func testRootSignals(t *testing.T, binary string) {

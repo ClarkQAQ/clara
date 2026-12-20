@@ -4,8 +4,8 @@ import (
 	"context"
 	"net/http"
 
+	"clara/ent/cloud/account"
 	"clara/internal/auth"
-	"clara/internal/db/ent/account"
 	"clara/internal/device"
 	v1 "clara/internal/rpc/cloud/v1"
 	"connectrpc.com/connect"

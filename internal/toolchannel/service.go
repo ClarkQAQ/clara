@@ -8,11 +8,11 @@ import (
 	"strings"
 	"time"
 
+	ent "clara/ent/cloud"
+	row "clara/ent/cloud/toolchannel"
 	"clara/internal/apperror"
 	"clara/internal/audit"
 	"clara/internal/billing"
-	"clara/internal/db/ent"
-	row "clara/internal/db/ent/toolchannel"
 	"clara/internal/requestlog"
 	"clara/internal/runtimesettings"
 	"clara/internal/secret"

@@ -9,14 +9,14 @@ import (
 	"strings"
 	"time"
 
-	"clara/internal/db/ent"
-	storedblob "clara/internal/db/ent/blob"
-	"clara/internal/db/ent/conversation"
-	"clara/internal/db/ent/file"
-	"clara/internal/db/ent/predicate"
-	"clara/internal/db/ent/trashfile"
-	"clara/internal/db/ent/trashitem"
-	"clara/internal/db/entstore"
+	ent "clara/ent/cloud"
+	storedblob "clara/ent/cloud/blob"
+	"clara/ent/cloud/conversation"
+	"clara/ent/cloud/file"
+	"clara/ent/cloud/predicate"
+	"clara/ent/cloud/trashfile"
+	"clara/ent/cloud/trashitem"
+	store "clara/internal/store/cloud"
 
 	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
@@ -227,7 +227,7 @@ func visitFilesByPath(ctx context.Context, query *ent.FileQuery, visit func(file
 const fileBatchSize = 100
 
 func (s *ScopedStore) createFiles(ctx context.Context, tx *ent.Tx, account string, entries []fileEntry) error {
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	var chat *ent.Conversation
 	if s.conversation != "" && s.kind == Space {
 		var err error
@@ -293,7 +293,7 @@ func (s *ScopedStore) createFiles(ctx context.Context, tx *ent.Tx, account strin
 }
 
 func (s *ScopedStore) overwriteFile(ctx context.Context, tx *ent.Tx, entry fileEntry, previousHeader string, changed bool) error {
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	item, err := tx.File.UpdateOneID(entry.id).SetNillableDigest(entry.digest).SetOkfHeader(entry.header).
 		SetMode(int64(entry.Mode)).SetModifiedAt(entry.Modified.UnixMilli()).Save(ctx)
 	if err != nil {

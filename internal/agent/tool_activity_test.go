@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/event"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/event"
 	"clara/pkg/model"
 )
 

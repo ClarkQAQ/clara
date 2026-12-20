@@ -5,8 +5,8 @@ import (
 	"io/fs"
 	"path"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/file"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/file"
 )
 
 type DeleteFileTarget struct {

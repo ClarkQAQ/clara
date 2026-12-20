@@ -7,9 +7,9 @@ import (
 	"clara/internal/auth"
 	"clara/internal/calendar"
 	"clara/internal/config"
-	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	store "clara/internal/store/cloud"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 )
@@ -18,7 +18,7 @@ func TestCalendarConnect(t *testing.T) {
 	forEachServerDatabase(t, checkCalendarConnect)
 }
 
-func checkCalendarConnect(t *testing.T, db *entstore.Store) {
+func checkCalendarConnect(t *testing.T, db *store.Store) {
 	ctx := t.Context()
 	accounts := auth.Service{DB: db}
 	owner := seedServerAccount(t, ctx, db, "owner@calendar.test", false)

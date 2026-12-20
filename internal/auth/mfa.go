@@ -6,15 +6,15 @@ import (
 	"strings"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/accountmfa"
+	"clara/ent/cloud/desktoplogincode"
+	"clara/ent/cloud/mfachallenge"
+	"clara/ent/cloud/session"
 	"clara/internal/apperror"
 	"clara/internal/audit"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/accountmfa"
-	"clara/internal/db/ent/desktoplogincode"
-	"clara/internal/db/ent/mfachallenge"
-	"clara/internal/db/ent/session"
-	"clara/internal/db/entstore"
 	"clara/internal/secret"
+	store "clara/internal/store/cloud"
 )
 
 const (
@@ -57,7 +57,7 @@ func authenticatorScope(accountID, id string) string {
 }
 
 func (s Service) BeginAuthenticatorSetup(ctx context.Context, authorization string) (AuthenticatorSetup, error) {
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	if _, _, err := s.securitySession(ctx, nil, authorization, true); err != nil {
 		return AuthenticatorSetup{}, err
 	}
@@ -110,7 +110,7 @@ func (s Service) BeginAuthenticatorSetup(ctx context.Context, authorization stri
 }
 
 func (s Service) ConfirmAuthenticatorSetup(ctx context.Context, authorization, id, code string) ([]string, error) {
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	if len(id) != 64 {
 		return nil, ErrMFAChallenge
 	}
@@ -222,7 +222,7 @@ func (s Service) VerifySessionAuthenticator(ctx context.Context, authorization, 
 
 func (s Service) changeAuthenticator(ctx context.Context, authorization, code string, requireRecent bool,
 	apply func(context.Context, *ent.Tx, *ent.Account, *ent.Session, *ent.AccountMFA) error) error {
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	if _, _, err := s.securitySession(ctx, nil, authorization, requireRecent); err != nil {
 		return err
 	}
@@ -253,7 +253,7 @@ func (s Service) changeAuthenticator(ctx context.Context, authorization, code st
 
 // VerifyAuthenticatorCode consumes an app code for the account. Commit a denial so throttling persists.
 func (s Service) VerifyAuthenticatorCode(ctx context.Context, tx *ent.Tx, accountID, code string) (denied, err error) {
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	value, err := currentAuthenticator(ctx, tx.Client(), accountID)
 	if err != nil || value == nil {
 		return ErrAuthenticatorMissing, err

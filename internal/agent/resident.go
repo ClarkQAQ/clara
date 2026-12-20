@@ -9,19 +9,19 @@ import (
 	"sync"
 	"time"
 
+	ent "clara/ent/cloud"
+	conv "clara/ent/cloud/conversation"
+	"clara/ent/cloud/predicate"
+	"clara/ent/cloud/residentagent"
+	"clara/ent/cloud/residentevent"
+	"clara/ent/cloud/run"
+	"clara/ent/cloud/submission"
 	"clara/internal/agent/prompts"
 	"clara/internal/billing"
 	"clara/internal/channel/wire"
-	"clara/internal/db/ent"
-	conv "clara/internal/db/ent/conversation"
-	"clara/internal/db/ent/predicate"
-	"clara/internal/db/ent/residentagent"
-	"clara/internal/db/ent/residentevent"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/ent/submission"
-	"clara/internal/db/entstore"
 	"clara/internal/logging"
 	"clara/internal/relay"
+	store "clara/internal/store/cloud"
 	"clara/pkg/model"
 	"clara/pkg/tool"
 	"clara/pkg/util/id"
@@ -108,7 +108,7 @@ func (r *ResidentRuntime) Run(ctx context.Context) {
 
 func (r *ResidentRuntime) dispatch(ctx context.Context) error {
 	s := r.service
-	allowed, err := billing.PersonalAgentAccounts(entstore.WithoutDebugLogging(ctx), s.DB.Client, now())
+	allowed, err := billing.PersonalAgentAccounts(store.WithoutDebugLogging(ctx), s.DB.Client, now())
 	if err != nil {
 		return err
 	}
@@ -121,7 +121,7 @@ func (r *ResidentRuntime) dispatch(ctx context.Context) error {
 	rows, err := s.DB.Client.Run.Query().Where(run.KindEQ(run.KindClara), dispatchableRunState(), run.BackgroundTickEQ(false),
 		run.HasConversationWith(conv.Not(conv.HasRunsWith(unconfirmedRun())), conv.HasAccountWith(allowed),
 			conv.HasResidentAgentsWith(residentagent.PausedEQ(false)))).
-		WithConversation().Order(ent.Asc(run.FieldStartedAt, run.FieldID)).All(entstore.WithoutDebugLogging(ctx))
+		WithConversation().Order(ent.Asc(run.FieldStartedAt, run.FieldID)).All(store.WithoutDebugLogging(ctx))
 	if err != nil {
 		return err
 	}
@@ -391,7 +391,7 @@ func (r *ResidentRuntime) promoteEvents(ctx context.Context, filter ...predicate
 		residentagent.HasConversationWith(conv.PausedEQ(false), conv.QueuePausedEQ(false),
 			conv.Not(conv.HasRunsWith(run.StateEQ(run.StateStopping))),
 			conv.Not(conv.HasContextOperationsWith(activeContextOperationState())))).
-		All(entstore.WithoutDebugLogging(ctx))
+		All(store.WithoutDebugLogging(ctx))
 	if err != nil {
 		return err
 	}

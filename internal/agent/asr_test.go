@@ -14,10 +14,10 @@ import (
 	"testing"
 	"time"
 
+	logrow "clara/ent/cloud/requestlog"
 	"clara/internal/agentfs"
 	"clara/internal/asr"
 	"clara/internal/blob"
-	logrow "clara/internal/db/ent/requestlog"
 	"clara/internal/requestlog"
 	"clara/internal/runtimesettings"
 	"clara/internal/speech"

@@ -5,10 +5,10 @@ import (
 	"encoding/json"
 	"strings"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/automationmessage"
+	"clara/ent/cloud/automationrun"
 	"clara/internal/agent/prompts"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/automationmessage"
-	"clara/internal/db/ent/automationrun"
 	"clara/pkg/tool"
 )
 

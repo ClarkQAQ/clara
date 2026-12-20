@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"clara/internal/session"
+	session "clara/internal/store/code"
 )
 
 func (a *app) backgroundSummary() string {

@@ -8,10 +8,10 @@ import (
 	"path"
 	"strings"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/run"
+	"clara/ent/cloud/turninput"
 	"clara/internal/agentfs"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/ent/turninput"
 	"clara/internal/knowledge"
 )
 

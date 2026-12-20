@@ -11,11 +11,11 @@ import (
 	"sync/atomic"
 	"testing"
 
+	ent "clara/ent/cloud"
+	storedblob "clara/ent/cloud/blob"
+	"clara/ent/cloud/conversation"
+	"clara/ent/cloud/file"
 	"clara/internal/audit"
-	"clara/internal/db/ent"
-	storedblob "clara/internal/db/ent/blob"
-	"clara/internal/db/ent/conversation"
-	"clara/internal/db/ent/file"
 )
 
 func TestAdminBlobList(t *testing.T) {

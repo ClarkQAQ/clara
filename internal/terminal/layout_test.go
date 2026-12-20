@@ -10,7 +10,7 @@ import (
 	"clara/pkg/model"
 
 	"clara/internal/coding"
-	"clara/internal/session"
+	session "clara/internal/store/code"
 )
 
 func TestInputCursorUsesDisplayColumns(t *testing.T) {

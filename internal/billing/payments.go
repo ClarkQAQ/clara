@@ -4,9 +4,9 @@ import (
 	"context"
 	"net/http"
 
+	ent "clara/ent/cloud"
+	bo "clara/ent/cloud/billingorder"
 	"clara/internal/billing/payment"
-	"clara/internal/db/ent"
-	bo "clara/internal/db/ent/billingorder"
 )
 
 func matchingAmount(actual, expected string) bool {

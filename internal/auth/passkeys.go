@@ -14,13 +14,13 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/passkey"
 	"clara/internal/apperror"
 	"clara/internal/audit"
 	"clara/internal/config"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/passkey"
-	"clara/internal/db/entstore"
 	"clara/internal/secret"
+	store "clara/internal/store/cloud"
 	"clara/internal/weborigin"
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
@@ -549,11 +549,11 @@ func (u passkeyUser) WebAuthnID() []byte {
 }
 
 func (u passkeyUser) WebAuthnName() string {
-	return entstore.AccountLabel(u.account.ID, "", u.account.Email, u.account.NostrPubkey)
+	return store.AccountLabel(u.account.ID, "", u.account.Email, u.account.NostrPubkey)
 }
 
 func (u passkeyUser) WebAuthnDisplayName() string {
-	return entstore.AccountLabel(u.account.ID, u.account.DisplayName, u.account.Email, u.account.NostrPubkey)
+	return store.AccountLabel(u.account.ID, u.account.DisplayName, u.account.Email, u.account.NostrPubkey)
 }
 
 func (u passkeyUser) WebAuthnCredentials() []webauthn.Credential { return u.credentials }

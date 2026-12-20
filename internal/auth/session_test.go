@@ -8,7 +8,7 @@ import (
 
 	"clara/internal/audit"
 	"clara/internal/config"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"clara/internal/testutil/postgresfixture"
 )
@@ -45,12 +45,12 @@ func TestBrowserSessionReplacement(t *testing.T) {
 func testBrowserSessionReplacement(t *testing.T, databaseURL string) {
 	t.Helper()
 	ctx := t.Context()
-	store, err := entstore.Initialize(ctx, entstore.Config{DataRoot: t.TempDir(), DatabaseURL: databaseURL})
+	db, err := store.Initialize(ctx, store.Config{DataRoot: t.TempDir(), DatabaseURL: databaseURL})
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = store.Close() })
-	service := Service{DB: store, Config: config.Env{Registration: true, SecretsConfigKey: testutil.SecretsConfigKey}}
+	t.Cleanup(func() { _ = db.Close() })
+	service := Service{DB: db, Config: config.Env{Registration: true, SecretsConfigKey: testutil.SecretsConfigKey}}
 	const password = "a browser password"
 	first, err := service.Register(ctx, "browser@example.test", password)
 	if err != nil {
@@ -136,7 +136,7 @@ func testBrowserSessionReplacement(t *testing.T, databaseURL string) {
 		t.Fatalf("revoke replaced session = %v", err)
 	}
 	var queries atomic.Int32
-	store.Session.Intercept(countCacheQueries(&queries))
+	db.Session.Intercept(countCacheQueries(&queries))
 	for _, token := range []string{independent, otherAccount} {
 		if _, err := service.AuthenticateSession(ctx, "Bearer "+token); err != nil {
 			t.Fatalf("session on another client or account did not remain active: %v", err)

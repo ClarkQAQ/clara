@@ -7,12 +7,12 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/agenttickrun"
-	"clara/internal/db/ent/agentticksubscription"
-	"clara/internal/db/ent/predicate"
-	"clara/internal/db/ent/residentagent"
-	"clara/internal/db/entstore"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/agenttickrun"
+	"clara/ent/cloud/agentticksubscription"
+	"clara/ent/cloud/predicate"
+	"clara/ent/cloud/residentagent"
+	store "clara/internal/store/cloud"
 	"clara/internal/toolchannel"
 	"clara/pkg/util/id"
 )
@@ -262,7 +262,7 @@ func (s *Service) PutTickSubscription(ctx context.Context, account string, value
 		}
 		saved = tickSubscriptionValue(row)
 		scheduled = true
-		entstore.MarkChangeAfterCommit(ctx, tx)
+		store.MarkChangeAfterCommit(ctx, tx)
 		return tx.ResidentAgent.UpdateOneID(agent.ID).SetTickScheduleBase(at).SetTickNextAt(at).Exec(ctx)
 	})
 	if err == nil && scheduled {
@@ -287,7 +287,7 @@ func (s *Service) DeleteTickSubscription(ctx context.Context, account, subscript
 		if err := tx.AgentTickSubscription.DeleteOneID(row.ID).Exec(ctx); err != nil {
 			return err
 		}
-		entstore.MarkChangeAfterCommit(ctx, tx)
+		store.MarkChangeAfterCommit(ctx, tx)
 		return nil
 	})
 }

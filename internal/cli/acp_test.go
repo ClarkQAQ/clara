@@ -19,7 +19,7 @@ import (
 	sdk "github.com/coder/acp-go-sdk"
 
 	"clara/internal/coding"
-	"clara/internal/session"
+	session "clara/internal/store/code"
 	"clara/pkg/core"
 	toolapi "clara/pkg/tool"
 )

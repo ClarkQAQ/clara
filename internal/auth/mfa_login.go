@@ -7,11 +7,11 @@ import (
 	"strings"
 	"time"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/mfachallenge"
-	"clara/internal/db/ent/oidcidentity"
-	"clara/internal/db/ent/passkey"
-	"clara/internal/db/entstore"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/mfachallenge"
+	"clara/ent/cloud/oidcidentity"
+	"clara/ent/cloud/passkey"
+	store "clara/internal/store/cloud"
 )
 
 const mfaLoginPrefix = "mfa_"
@@ -41,7 +41,7 @@ func passwordProof(value *ent.Account) string {
 }
 
 func (s Service) signIn(ctx context.Context, tx *ent.Tx, accountID string, client SessionClient, factor signInFactor, proof string) (SignInResult, error) {
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	authenticator, err := currentAuthenticator(ctx, tx.Client(), accountID)
 	if err != nil {
 		return SignInResult{}, err
@@ -83,7 +83,7 @@ func readMFALoginChallenge(ctx context.Context, db *ent.Client, challenge string
 }
 
 func (s Service) CompleteMFALogin(ctx context.Context, challenge, code string) (*ent.Account, string, error) {
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	_, data, err := readMFALoginChallenge(ctx, s.DB.Client, challenge)
 	if err != nil {
 		return nil, "", err

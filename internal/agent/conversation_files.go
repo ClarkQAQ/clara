@@ -4,7 +4,7 @@ import (
 	"context"
 	"slices"
 
-	"clara/internal/db/ent"
+	ent "clara/ent/cloud"
 )
 
 func (s *Service) captureInputFiles(ctx context.Context, tx *ent.Tx, chat *ent.Conversation, root, submission string, files []MessageAttachment) ([]MessageAttachment, error) {

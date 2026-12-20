@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
+	"clara/ent/cloud/billingcharge"
 	"clara/internal/agent"
 	"clara/internal/apipath"
 	"clara/internal/audit"
-	"clara/internal/db/ent/billingcharge"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
 	"clara/internal/runtimesettings"

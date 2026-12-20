@@ -4,20 +4,20 @@ import (
 	"context"
 	"strconv"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/entstore"
+	ent "clara/ent/cloud"
+	store "clara/internal/store/cloud"
 )
 
-func lockOwnedConversation(ctx context.Context, store *entstore.Store, tx *ent.Tx, account, conversation string) (*ent.Conversation, error) {
-	value, err := store.LockConversation(ctx, tx, conversation)
+func lockOwnedConversation(ctx context.Context, db *store.Store, tx *ent.Tx, account, conversation string) (*ent.Conversation, error) {
+	value, err := db.LockConversation(ctx, tx, conversation)
 	if err == nil && value.AccountID != account {
 		return nil, &ent.NotFoundError{}
 	}
 	return value, err
 }
 
-func mutableConversation(ctx context.Context, store *entstore.Store, tx *ent.Tx, account, conversation string) (*ent.Conversation, error) {
-	value, err := lockOwnedConversation(ctx, store, tx, account, conversation)
+func mutableConversation(ctx context.Context, db *store.Store, tx *ent.Tx, account, conversation string) (*ent.Conversation, error) {
+	value, err := lockOwnedConversation(ctx, db, tx, account, conversation)
 	if err == nil && value.Locked {
 		return nil, ErrLocked
 	}
