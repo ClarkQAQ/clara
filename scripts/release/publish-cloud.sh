@@ -14,9 +14,17 @@ DOCKER_CONFIG="$(mktemp -d)"
 trap 'rm -r -- "$DOCKER_CONFIG"' EXIT
 printf '%s' "$PUBLISH_TOKEN" | docker login "$registry" --username "$PUBLISH_USER" --password-stdin
 
+cache_args=()
+if [[ "${DOCKER_BUILDKIT:-1}" != 0 ]] && docker buildx version >/dev/null 2>&1; then
+  cache_args=(--build-arg BUILDKIT_INLINE_CACHE=1 --cache-from "type=registry,ref=$latest")
+elif docker image inspect "$latest" >/dev/null 2>&1 || docker pull --platform linux/amd64 "$latest"; then
+  # The legacy builder requires an image in the local Docker daemon.
+  cache_args=(--cache-from "$latest")
+fi
+
 docker build --pull --platform linux/amd64 \
   --build-arg "BASE_IMAGE=${BASE_IMAGE:-debian:bookworm-slim}" \
-  --build-arg BUILDKIT_INLINE_CACHE=1 --cache-from "type=registry,ref=$latest" \
+  "${cache_args[@]}" \
   --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
   --label "org.opencontainers.image.revision=$GITHUB_SHA" \
   --label "org.opencontainers.image.version=$VERSION" --tag "$image" "$1"

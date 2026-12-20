@@ -13,7 +13,7 @@ Push to `master` or run [Publish Clara Code and Cloud](workflows/release.yml) ma
 | Variable | `PUBLISH_OWNER` | Package owner, e.g. `gulugulu` |
 | Variable | `PUBLISH_USER` | Forgejo login for the registry token |
 | Secret | `PUBLISH_TOKEN` | Token with package read and write access for the owner |
-| Variable | `RUNNER_LABEL` | Linux x86-64 runner with Docker and BuildKit |
+| Variable | `RUNNER_LABEL` | Linux x86-64 runner with Docker |
 | Variable | `CHECKOUT_ACTION` | Checkout action for the image runner, e.g. `actions/checkout@v4` |
 | Variable | `SETUP_GO_ACTION` | Go setup action, e.g. `actions/setup-go@v5` |
 | Variable | `SETUP_BUN_ACTION` | Bun setup action, e.g. `https://github.com/oven-sh/setup-bun@v2` |
@@ -24,4 +24,6 @@ Push to `master` or run [Publish Clara Code and Cloud](workflows/release.yml) ma
 
 The `default` runner resolves the version and cross-compiles Code. It needs Linux, Bash, Git, GNU coreutils, GNU tar, gzip, zip, unzip and curl. The Cloud runner also needs jq and access to the Docker daemon.
 
-Enable the runner cache to reuse Go modules and compiled packages. The Cloud job caches Bun downloads and the verified protoc archive separately from `web/dist`. Changes to the web or proto tree, the web build script, Bun version or protoc digest invalidate the compiled WebUI. Docker reuses layers from the last `latest` image.
+Enable the runner cache to reuse Go modules and compiled packages. The Cloud job caches Bun downloads and the verified protoc archive separately from `web/dist`. Changes to the web or proto tree, the web build script, Bun version or protoc digest invalidate the compiled WebUI.
+
+BuildKit imports the inline cache from `latest`. The legacy Docker builder uses the local `latest` image and pulls it when missing. The first release can build without a cached image.
