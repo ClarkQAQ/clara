@@ -18,8 +18,8 @@ Terminal regression tests cover inline image markers, atomic editing, asynchrono
 
 Clara Code uses `internal/store/code/` and the `ent/code/` client to store conversation checkpoints, turns, and task records in `sessions.sqlite3`. Edit the [Code schemas](../../ent/code/schema), run `go generate ./ent` to regenerate both independent clients, and include the generated code with schema changes. The module pins Ent and golangci-lint for use through `go tool`.
 
-## GitHub releases
+## Publishing
 
-Keep the full history on the default branch, `master`. Each push to that branch runs **Publish GitHub Release**. To publish the current tip manually, open **Actions → Publish GitHub Release → Run workflow** and select `master`. Use **Re-run jobs** on the original run to retry the same commit. The tag and binary version use the Forgejo format `r<commit count>.g<12-character commit hash>`.
+Each push to `master` runs **Publish Clara Code and Cloud**. To publish manually, run the workflow on `master`. Rerun the original jobs to retry a commit. The release tag, package version and CLI version use `r<commit count>.g<12-character commit hash>` from the full history.
 
-See the [GitHub release workflow](../../.github/workflows/release-code.yml) and the [Forgejo publishing guide](../../.forgejo/README.md) for the two pipelines.
+The [GitHub workflow](../../.github/workflows/release.yml) builds six targets in parallel and publishes the verified archives together in one release. [Forgejo](../../.forgejo/README.md) builds the same targets on one runner and publishes a generic package. Both use the [shared build script](../../scripts/release/build-code.sh) and publish one `SHA256SUMS` file.
