@@ -166,14 +166,16 @@ func TestTopLevelAgentSSHWorkspace(t *testing.T) {
 				}
 			}
 			check("exec_command", map[string]any{"cmd": "echo fixture"}, "fixture SSH exec")
-			check("exec_command", map[string]any{"workdir": "local:///mnt/space", "cmd": "cat workspace.txt"}, test.localText)
+			local := agentfs.ProjectPath(workspaceRoot(j.project))
+			locationURI := "local://" + local
+			check("exec_command", map[string]any{"workdir": locationURI, "cmd": "cat workspace.txt"}, test.localText)
 			if !test.resident && !test.plan {
-				destination := "local:///mnt/space/copied-" + test.name + ".txt"
+				destination := locationURI + "/copied-" + test.name + ".txt"
 				check("copy", map[string]any{"from": remote("fixture", name), "to": destination}, "Copied ")
 				check("read", map[string]any{"path": destination}, "remote agent fixture")
 			}
-			text := check("read", map[string]any{"path": "/mnt/space/workspace.txt", "anchored": true}, test.localText)
-			if !test.resident && !strings.HasPrefix(text, "[/mnt/space/workspace.txt#") {
+			text := check("read", map[string]any{"path": local + "/workspace.txt", "anchored": true}, test.localText)
+			if !test.resident && !strings.HasPrefix(text, "["+local+"/workspace.txt#") {
 				t.Fatalf("ordinary local read changed anchor format: %s", text)
 			}
 			s.Devices.SetSSHEnabled(false)
@@ -198,7 +200,7 @@ func TestTopLevelAgentSSHWorkspace(t *testing.T) {
 			if cwd() != location {
 				t.Fatalf("disabled workspace silently switched to %q", cwd())
 			}
-			check("pwd", map[string]any{"path": "local:///mnt/space"}, "local:///mnt/space")
+			check("pwd", map[string]any{"path": locationURI}, locationURI)
 			check("read", map[string]any{"path": "workspace.txt"}, test.localText)
 			check("exec_command", map[string]any{"cmd": "cat workspace.txt"}, test.localText)
 		})
@@ -231,7 +233,7 @@ func TestTopLevelAgentSSHWorkspace(t *testing.T) {
 			case 5:
 				return knowledgeFixtureCall(t, "exec_command", map[string]any{"cmd": "echo fixture"}), nil
 			case 6:
-				return knowledgeFixtureCall(t, "pwd", map[string]any{"path": "local:///mnt/space"}), nil
+				return knowledgeFixtureCall(t, "pwd", map[string]any{"path": "local:///mnt"}), nil
 			case 7:
 				return residentTextStream("Research finished."), nil
 			case 8:
@@ -257,7 +259,7 @@ func TestTopLevelAgentSSHWorkspace(t *testing.T) {
 		}
 		requirePromptText(t, memoryToolResult(t, capture.calls[4], "read"), "remote agent fixture")
 		requirePromptText(t, memoryToolResult(t, capture.calls[5], "exec_command"), "fixture SSH exec")
-		requirePromptText(t, memoryToolResult(t, capture.calls[6], "pwd"), "local:///mnt/space")
+		requirePromptText(t, memoryToolResult(t, capture.calls[6], "pwd"), "local:///mnt")
 		requirePromptText(t, memoryToolResult(t, capture.calls[7], "subagent_task"), "Research finished.")
 		requirePromptText(t, memoryToolResult(t, capture.calls[8], "exec_command"), "fixture SSH exec")
 		saved, err := s.Get(ctx, "one", chat.ID)

@@ -19,8 +19,11 @@ import (
 )
 
 type outboundFile struct {
-	Path, Name, Mime string
-	SendType         wire.AttachmentType `json:"send_type,omitempty"`
+	Path       string              `json:"path"`
+	Name       string              `json:"name"`
+	Mime       string              `json:"mime,omitempty"`
+	SourcePath string              `json:"source_path,omitempty"`
+	SendType   wire.AttachmentType `json:"send_type,omitempty"`
 }
 
 func (f outboundFile) needsPreparation() bool {
@@ -67,10 +70,11 @@ func (s *Service) sendOutput(ctx context.Context, binding Binding, adapter wire.
 			return err
 		}
 	}
+	var actual json.RawMessage
 	mark := func(position int) error {
 		persist, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 		defer cancel()
-		return s.markDeliveryProgress(persist, deliveryID, position)
+		return s.markDeliveryProgress(persist, deliveryID, position, actual)
 	}
 	if progress == 0 {
 		if body != "" {
@@ -114,6 +118,13 @@ func (s *Service) sendOutput(ctx context.Context, binding Binding, adapter wire.
 		if err != nil {
 			return err
 		}
+		if files[index].SendType == wire.AttachmentSticker && file.Type != wire.AttachmentSticker {
+			files[index].SendType = file.Type
+			actual, err = json.Marshal(files)
+			if err != nil {
+				return err
+			}
+		}
 		if err := mark(index + 2); err != nil {
 			return err
 		}
@@ -131,14 +142,26 @@ func (s *Service) prepareDeliveryFiles(ctx context.Context, account string, prep
 		prepare, cancel := context.WithTimeout(ctx, channelDeliveryTimeout)
 		file, err := s.readOutboundFile(prepare, account, item)
 		if err == nil {
+			original := file
+			if file.Type == wire.AttachmentSticker && blob.FileKind(file.Body) != "image" {
+				cancel()
+				return nil, fmt.Errorf("%w: sticker source must be an image", wire.ErrAttachmentUnavailable)
+			}
 			file, err = preparer.PrepareFile(prepare, file)
+			if err == nil && s.blobs.CheckFile(file.Body) != nil {
+				err = fmt.Errorf("%w: prepared media exceeds the file size limit", wire.ErrAttachmentUnavailable)
+			}
+			if original.Type == wire.AttachmentSticker && errors.Is(err, wire.ErrAttachmentUnavailable) && prepare.Err() == nil {
+				// Preserve the original bytes when native conversion would lose animation
+				// or cannot meet the channel's format or size requirements.
+				file = original
+				file.Type = wire.AttachmentFile
+				err = s.blobs.CheckFile(file.Body)
+			}
 		}
 		cancel()
 		if err != nil {
 			return nil, err
-		}
-		if err := s.blobs.CheckFile(file.Body); err != nil {
-			return nil, fmt.Errorf("%w: prepared media exceeds the file size limit", wire.ErrAttachmentUnavailable)
 		}
 		// Spill each payload so preparing a batch holds only one attachment in memory.
 		name := filepath.Join(directory, strconv.Itoa(index))

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { errorMessage } from '../../../shared/errors/errors'
-import { isChatReference } from '../../chat/composer/attachments/composer-library'
 import { useErrorReporter } from '../../../shared/errors/error-provider'
 import { useFileDeletion } from './library-file-selection'
 import { changeFavorite, libraryJSON, type LibraryNode } from '../library-nodes'
@@ -9,7 +8,7 @@ import { useScrollContinuation } from '../../../shared/lib/use-scroll-continuati
 export type NodeList = { entries: LibraryNode[]; nextCursor: string }
 
 export function selectable(node: LibraryNode) {
-  return !node.hidden && (isChatReference(node) || (node.role === 'owner' && !node.scope))
+  return !node.hidden
 }
 
 export function useLibraryEntries(query: URLSearchParams, restoringFolder: boolean, favorites: boolean) {
@@ -29,7 +28,7 @@ export function useLibraryEntries(query: URLSearchParams, restoringFolder: boole
   const sentinel = useScrollContinuation(!!list?.nextCursor && !more && !nextError, next)
   const targets = (list?.entries || []).filter(selectable).map((node) => ({
     id: node.id,
-    recursive: node.kind === 'folder',
+    recursive: ['folder', 'page', 'skill'].includes(node.kind),
   }))
   const selection = useFileDeletion(targets, refresh)
   const selecting = selection.selected.length > 0

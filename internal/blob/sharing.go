@@ -11,6 +11,8 @@ import (
 	"clara/internal/db/ent/account"
 	"clara/internal/db/ent/file"
 	"clara/internal/db/ent/storagegrant"
+
+	"entgo.io/ent/dialect/sql"
 )
 
 const (
@@ -19,9 +21,9 @@ const (
 )
 
 type ShareEntry struct {
-	ID, Name, OwnerID, OwnerName, Role string
-	Scope                              Scope
-	Directory                          bool
+	ID, Name, OwnerID, OwnerName, Role, Kind string
+	Scope                                    Scope
+	Directory                                bool
 }
 
 type ShareGrant struct {
@@ -42,44 +44,16 @@ func activeStorageAccount(ctx context.Context, client *ent.Client, actor string)
 	return err
 }
 
-var privateWorkspacePaths = [...]string{
-	"/.agents/projects",
-	"/.agents/outputs",
-	"/.agents/MEMORY.md",
+func shareableNode(node *ent.File) bool {
+	return Scope(node.Namespace) == Space && !node.LibraryHidden && (node.MediaClass != "" || node.LibraryName == "")
 }
 
-// FilePathShareable reports whether an entry in the personal files tree may be shared.
-func FilePathShareable(name string) bool {
-	for _, private := range privateWorkspacePaths {
-		if underPath(name, private) {
-			return false
-		}
-	}
-	return true
-}
-
-func shareableNode(node *ent.File, allowWiki bool) bool {
-	if node.LibraryHidden {
-		return false
-	}
-	switch Scope(node.Kind) {
-	case Space:
-		return FilePathShareable(string(node.Path))
-	case SkillPacks, StickerPacks:
-		return isPackNode(node)
-	case Knowledge:
-		return allowWiki && fs.FileMode(node.Mode).IsDir() && path.Dir(string(node.Path)) == "/"
-	default:
-		return false
-	}
-}
-
-func loadShareNode(ctx context.Context, client *ent.Client, id int64, allowWiki bool) (*ent.File, error) {
+func loadShareNode(ctx context.Context, client *ent.Client, id int64) (*ent.File, error) {
 	node, err := client.File.Get(ctx, id)
 	if err != nil {
 		return nil, fileError(err)
 	}
-	if !shareableNode(node, allowWiki) {
+	if !shareableNode(node) {
 		return nil, fs.ErrNotExist
 	}
 	if err := activeStorageAccount(ctx, client, node.AccountID); err != nil {
@@ -92,7 +66,7 @@ func resolveShare(ctx context.Context, client *ent.Client, actor string, id int6
 	if err := activeStorageAccount(ctx, client, actor); err != nil {
 		return shareAccess{}, err
 	}
-	node, err := loadShareNode(ctx, client, id, false)
+	node, err := loadShareNode(ctx, client, id)
 	if err != nil {
 		return shareAccess{}, err
 	}
@@ -102,7 +76,25 @@ func resolveShare(ctx context.Context, client *ent.Client, actor string, id int6
 		return shareAccess{}, fileError(err)
 	}
 	if edit && grant.Role != ShareEditor {
-		return shareAccess{}, fs.ErrPermission
+		var parents [][]byte
+		for dir := path.Dir(string(node.Path)); dir != "/"; dir = path.Dir(dir) {
+			parents = append(parents, []byte(dir))
+		}
+		if len(parents) == 0 {
+			return shareAccess{}, fs.ErrPermission
+		}
+		inherited, err := client.StorageGrant.Query().Where(storagegrant.OwnerIDEQ(node.AccountID), storagegrant.AccountIDEQ(actor), storagegrant.JoinedAtGT(0), storagegrant.RoleEQ(ShareEditor), func(q *sql.Selector) {
+			folder := sql.Dialect(q.Dialect()).Table(file.Table)
+			ids := sql.Dialect(q.Dialect()).Select(folder.C(file.FieldID)).From(folder).Where(sql.And(sql.EQ(folder.C(file.FieldAccountID), node.AccountID), sql.EQ(folder.C(file.FieldNamespace), node.Namespace), sql.EQ(folder.C(file.FieldMediaClass), "folder"), sql.EQ(folder.C(file.FieldLibraryHidden), false)))
+			file.PathIn(parents...)(ids)
+			q.Where(sql.In(q.C(storagegrant.FieldNodeID), ids))
+		}).Exist(ctx)
+		if err != nil {
+			return shareAccess{}, err
+		}
+		if !inherited {
+			return shareAccess{}, fs.ErrPermission
+		}
 	}
 	return shareAccess{node: node, grant: grant}, nil
 }
@@ -136,7 +128,7 @@ func ownedShareNode(ctx context.Context, client *ent.Client, actor, id string) (
 	if err != nil {
 		return nil, fileError(err)
 	}
-	if !shareableNode(node, false) {
+	if !shareableNode(node) {
 		return nil, fs.ErrPermission
 	}
 	return node, nil
@@ -250,16 +242,9 @@ func sharedFileOwnerName(owner *ent.Account) string {
 }
 
 func shareEntry(grant *ent.StorageGrant, node *ent.File) ShareEntry {
-	kind := Scope(node.Kind)
-	owner := grant.Edges.Owner
-	ownerName := owner.DisplayName
-	switch {
-	case kind == Space:
-		ownerName = sharedFileOwnerName(owner)
-	case kind.isPack():
-		ownerName = packOwnerName(owner)
-	}
-	return ShareEntry{ID: node.PublicID, Name: strings.ToValidUTF8(path.Base(string(node.Path)), "\uFFFD"), Scope: kind,
+	kind := Scope(node.Namespace)
+	ownerName := sharedFileOwnerName(grant.Edges.Owner)
+	return ShareEntry{Kind: node.MediaClass, ID: node.PublicID, Name: strings.ToValidUTF8(path.Base(string(node.Path)), "\uFFFD"), Scope: kind,
 		OwnerID: node.AccountID, OwnerName: ownerName, Directory: fs.FileMode(node.Mode).IsDir(),
 		Role: grant.Role}
 }
@@ -272,7 +257,7 @@ func (s *Store) ListShared(ctx context.Context, actor string) ([]ShareEntry, err
 			return err
 		}
 		for _, grant := range rows {
-			node, err := loadShareNode(ctx, tx.Client(), grant.NodeID, false)
+			node, err := loadShareNode(ctx, tx.Client(), grant.NodeID)
 			if errors.Is(err, fs.ErrNotExist) {
 				continue
 			}

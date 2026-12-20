@@ -23,9 +23,8 @@ service SharingService {
 message ShareLinkEmpty {}
 
 message ShareTarget {
-  // Set exactly one resource ID. A Wiki page uses its space ID.
+  // Set exactly one resource ID.
   string entry_id = 1;
-  string space_id = 2;
 }
 
 message ShareLinkOptions {
@@ -81,11 +80,10 @@ message ShareLinkPreview {
   // active, invalid, expired, revoked, exhausted, member_removed, owner, already_joined, or role_changed.
   string status = 1;
   string name = 2;
-  // file, folder, space, skill_pack, or sticker_pack.
+  // file, folder, page, skill, or sticker.
   string kind = 3;
   string owner_name = 4;
   string role = 5;
   // Destination IDs are returned only when the account already has access.
   string entry_id = 6;
-  string space_id = 7;
 }

@@ -7,6 +7,7 @@ import (
 	"clara/internal/agent"
 	"clara/internal/knowledge"
 	v1 "clara/internal/rpc/cloud/v1"
+
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
 )
@@ -23,15 +24,15 @@ func TestResidentMessagePreservesKnowledgeSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := resident.Msg.Presentation.Id
-	space, err := app.Knowledge.CreateSpace(ctx, "one", "Clara \u8d44\u6599", "")
+	space, err := app.Blobs.CreateLibraryNode(ctx, "one", "folder", "Clara \u8d44\u6599", "root")
 	if err != nil {
 		t.Fatal(err)
 	}
-	page, err := app.Knowledge.CreatePage(ctx, "one", space.ID, knowledge.CreatePageInput{Title: "\u8d44\u6599\u9875"})
+	page, err := app.Knowledge.CreatePage(ctx, "one", knowledge.CreatePageInput{ParentID: space.ID, Title: "\u8d44\u6599\u9875"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	ref := &v1.KnowledgeReference{SpaceId: space.ID, PageId: page.ID}
+	ref := &v1.KnowledgeReference{PageId: page.ID}
 	request := &v1.SendClaraMessageRequest{Id: id, Text: "\u8bfb\u4e00\u4e0b\u8fd9\u4efd\u8d44\u6599", RequestId: "resident-knowledge",
 		KnowledgeReferences: []*v1.KnowledgeReference{ref}, KnowledgeContext: ref}
 	first, err := app.SendClaraMessage(ctx, wikiRequest(fixture, "one", request))

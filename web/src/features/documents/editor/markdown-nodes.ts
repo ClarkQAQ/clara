@@ -3,7 +3,6 @@ import { Plugin } from 'prosemirror-state'
 import { Decoration, DecorationSet, type EditorView, type NodeViewConstructor } from 'prosemirror-view'
 import { prepareFilePreview } from '../../../shared/api/transfers'
 import type { MarkdownFile } from '../file-markdown-session'
-import { isKnowledgeAttachmentHref, readKnowledgeAttachment } from '../../knowledge/knowledge-api'
 import { safeWikiURL } from './wiki-schema'
 import { localMarkdownPath } from './markdown-path'
 import { taskNodeView } from './wiki-editor-commands'
@@ -14,7 +13,7 @@ export type MarkdownEmbed = {
   position?: () => number | undefined
 }
 
-function imageView(file?: MarkdownFile): NodeViewConstructor {
+function imageView(file?: Pick<MarkdownFile, 'image' | 'path'>): NodeViewConstructor {
   return node => {
     const dom = document.createElement('img')
     dom.alt = node.attrs.alt || ''
@@ -34,9 +33,8 @@ function imageView(file?: MarkdownFile): NodeViewConstructor {
       }
       const path = localMarkdownPath(href, file?.path)
       let blob: Blob
-      if (isKnowledgeAttachmentHref(href)) blob = await readKnowledgeAttachment(href, signal, true)
-      else if (path && file?.image && !href.startsWith('/')) blob = await file.image(path.slice(1), signal)
-      else if (path && (file?.path || path.startsWith('/mnt/files/'))) {
+      if (path && file?.image && !href.startsWith('/')) blob = await file.image(path.slice(1), signal)
+      else if (path && (file?.path || /^\/(?:files|conversation|mnt|shared)\//.test(path))) {
         const grant = await prepareFilePreview(path, signal)
         if (!signal.aborted) dom.src = grant.url
         return
@@ -167,7 +165,7 @@ function isDiagram(node: Node) {
   return /^mermaid(?:\s|$)/i.test(node.attrs.params)
 }
 
-export function markdownNodeViews(edit: Edit, report: (reason: unknown) => void, file?: MarkdownFile) {
+export function markdownNodeViews(edit: Edit, report: (reason: unknown) => void, file?: Pick<MarkdownFile, 'image' | 'path'>) {
   return {
     list_item:taskNodeView, image:imageView(file), code_block:codeView(edit, report),
     math_inline:embedView(edit), math_block:embedView(edit), footnote:footnoteView(false), footnote_ref:footnoteView(true),

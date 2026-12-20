@@ -292,43 +292,79 @@ var (
 			},
 		},
 	}
-	// AssetChangesColumns holds the columns for the "asset_changes" table.
-	AssetChangesColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeInt64, Increment: true},
-		{Name: "resource_id", Type: field.TypeInt64},
-		{Name: "public_id", Type: field.TypeString, Default: ""},
-		{Name: "kind", Type: field.TypeString},
-		{Name: "actor_id", Type: field.TypeString},
-		{Name: "actor_name", Type: field.TypeString},
+	// ArchiveJobsColumns holds the columns for the "archive_jobs" table.
+	ArchiveJobsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
 		{Name: "operation", Type: field.TypeString},
-		{Name: "paths", Type: field.TypeJSON},
-		{Name: "previous_paths", Type: field.TypeJSON},
+		{Name: "target", Type: field.TypeString, Default: ""},
+		{Name: "name", Type: field.TypeString},
+		{Name: "state", Type: field.TypeString},
+		{Name: "policy", Type: field.TypeString, Default: ""},
+		{Name: "processed", Type: field.TypeInt64, Default: 0},
+		{Name: "total", Type: field.TypeInt64, Default: 0},
+		{Name: "bytes", Type: field.TypeInt64, Default: 0},
+		{Name: "conflicts", Type: field.TypeInt64, Default: 0},
+		{Name: "reason", Type: field.TypeString, Default: ""},
 		{Name: "created_at", Type: field.TypeInt64},
-		{Name: "owner_id", Type: field.TypeString},
+		{Name: "updated_at", Type: field.TypeInt64},
+		{Name: "expires_at", Type: field.TypeInt64, Default: 0},
+		{Name: "account_id", Type: field.TypeString},
 	}
-	// AssetChangesTable holds the schema information for the "asset_changes" table.
-	AssetChangesTable = &schema.Table{
-		Name:       "asset_changes",
-		Columns:    AssetChangesColumns,
-		PrimaryKey: []*schema.Column{AssetChangesColumns[0]},
+	// ArchiveJobsTable holds the schema information for the "archive_jobs" table.
+	ArchiveJobsTable = &schema.Table{
+		Name:       "archive_jobs",
+		Columns:    ArchiveJobsColumns,
+		PrimaryKey: []*schema.Column{ArchiveJobsColumns[0]},
 		ForeignKeys: []*schema.ForeignKey{
 			{
-				Symbol:     "asset_changes_accounts_owner",
-				Columns:    []*schema.Column{AssetChangesColumns[10]},
+				Symbol:     "archive_jobs_accounts_account",
+				Columns:    []*schema.Column{ArchiveJobsColumns[14]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 		},
 		Indexes: []*schema.Index{
 			{
-				Name:    "assetchange_resource_id_id",
+				Name:    "archivejob_account_id_id",
 				Unique:  false,
-				Columns: []*schema.Column{AssetChangesColumns[1], AssetChangesColumns[0]},
+				Columns: []*schema.Column{ArchiveJobsColumns[14], ArchiveJobsColumns[0]},
 			},
 			{
-				Name:    "assetchange_public_id_id",
+				Name:    "archivejob_state_updated_at",
 				Unique:  false,
-				Columns: []*schema.Column{AssetChangesColumns[2], AssetChangesColumns[0]},
+				Columns: []*schema.Column{ArchiveJobsColumns[4], ArchiveJobsColumns[12]},
+			},
+		},
+	}
+	// ArchiveObjectsColumns holds the columns for the "archive_objects" table.
+	ArchiveObjectsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "digest", Type: field.TypeString},
+		{Name: "job_id", Type: field.TypeString},
+	}
+	// ArchiveObjectsTable holds the schema information for the "archive_objects" table.
+	ArchiveObjectsTable = &schema.Table{
+		Name:       "archive_objects",
+		Columns:    ArchiveObjectsColumns,
+		PrimaryKey: []*schema.Column{ArchiveObjectsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "archive_objects_archive_jobs_job",
+				Columns:    []*schema.Column{ArchiveObjectsColumns[2]},
+				RefColumns: []*schema.Column{ArchiveJobsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "archiveobject_job_id_digest",
+				Unique:  true,
+				Columns: []*schema.Column{ArchiveObjectsColumns[2], ArchiveObjectsColumns[1]},
+			},
+			{
+				Name:    "archiveobject_digest",
+				Unique:  false,
+				Columns: []*schema.Column{ArchiveObjectsColumns[1]},
 			},
 		},
 	}
@@ -851,6 +887,7 @@ var (
 	BlobsColumns = []*schema.Column{
 		{Name: "digest", Type: field.TypeString},
 		{Name: "checksum", Type: field.TypeInt64},
+		{Name: "image_meta", Type: field.TypeJSON, Nullable: true},
 		{Name: "size", Type: field.TypeInt64},
 		{Name: "created_at", Type: field.TypeInt64, Default: 0},
 		{Name: "touched_at", Type: field.TypeInt64},
@@ -864,17 +901,17 @@ var (
 			{
 				Name:    "blob_created_at_digest",
 				Unique:  false,
-				Columns: []*schema.Column{BlobsColumns[3], BlobsColumns[0]},
+				Columns: []*schema.Column{BlobsColumns[4], BlobsColumns[0]},
 			},
 			{
 				Name:    "blob_touched_at_digest",
 				Unique:  false,
-				Columns: []*schema.Column{BlobsColumns[4], BlobsColumns[0]},
+				Columns: []*schema.Column{BlobsColumns[5], BlobsColumns[0]},
 			},
 			{
 				Name:    "blob_size_digest",
 				Unique:  false,
-				Columns: []*schema.Column{BlobsColumns[2], BlobsColumns[0]},
+				Columns: []*schema.Column{BlobsColumns[3], BlobsColumns[0]},
 			},
 		},
 	}
@@ -1309,7 +1346,6 @@ var (
 		{Name: "branch_source_id", Type: field.TypeString, Default: ""},
 		{Name: "branch_source_title", Type: field.TypeString, Default: ""},
 		{Name: "branch_after_message_sequence", Type: field.TypeInt64, Default: 0},
-		{Name: "knowledge_space_id", Type: field.TypeString, Default: ""},
 		{Name: "knowledge_page_id", Type: field.TypeString, Default: ""},
 		{Name: "meta", Type: field.TypeJSON, Nullable: true},
 		{Name: "account_id", Type: field.TypeString},
@@ -1322,7 +1358,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "conversations_accounts_conversations",
-				Columns:    []*schema.Column{ConversationsColumns[32]},
+				Columns:    []*schema.Column{ConversationsColumns[31]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1331,7 +1367,7 @@ var (
 			{
 				Name:    "account_clara",
 				Unique:  true,
-				Columns: []*schema.Column{ConversationsColumns[32]},
+				Columns: []*schema.Column{ConversationsColumns[31]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "kind = 'clara'",
 				},
@@ -1347,12 +1383,12 @@ var (
 			{
 				Name:    "conversations_account_group",
 				Unique:  false,
-				Columns: []*schema.Column{ConversationsColumns[32], ConversationsColumns[17]},
+				Columns: []*schema.Column{ConversationsColumns[31], ConversationsColumns[17]},
 			},
 			{
 				Name:    "conversations_account",
 				Unique:  false,
-				Columns: []*schema.Column{ConversationsColumns[32], ConversationsColumns[9]},
+				Columns: []*schema.Column{ConversationsColumns[31], ConversationsColumns[9]},
 				Annotation: &entsql.IndexAnnotation{
 					DescColumns: map[string]bool{
 						ConversationsColumns[9].Name: true,
@@ -1362,7 +1398,7 @@ var (
 			{
 				Name:    "account_knowledge_conversation",
 				Unique:  true,
-				Columns: []*schema.Column{ConversationsColumns[32], ConversationsColumns[29], ConversationsColumns[30]},
+				Columns: []*schema.Column{ConversationsColumns[31], ConversationsColumns[29]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "knowledge_page_id <> ''",
 				},
@@ -1810,14 +1846,12 @@ var (
 	FilesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
 		{Name: "public_id", Type: field.TypeString, Unique: true, Nullable: true},
-		{Name: "kind", Type: field.TypeString, Default: ""},
-		{Name: "library_kind", Type: field.TypeString, Default: ""},
+		{Name: "namespace", Type: field.TypeString, Default: ""},
+		{Name: "media_class", Type: field.TypeString, Default: ""},
 		{Name: "library_source", Type: field.TypeString, Default: ""},
 		{Name: "library_name", Type: field.TypeString, Default: ""},
 		{Name: "library_sort_key", Type: field.TypeBytes, Nullable: true},
 		{Name: "library_parent_id", Type: field.TypeInt64, Default: 0},
-		{Name: "library_space_id", Type: field.TypeString, Default: ""},
-		{Name: "library_page_id", Type: field.TypeString, Default: ""},
 		{Name: "library_hidden", Type: field.TypeBool, Default: false},
 		{Name: "created_at", Type: field.TypeInt64, Default: 0},
 		{Name: "path", Type: field.TypeBytes, Size: 4096},
@@ -1826,8 +1860,7 @@ var (
 		{Name: "modified_at", Type: field.TypeInt64},
 		{Name: "meta", Type: field.TypeJSON, Nullable: true},
 		{Name: "meta_revision", Type: field.TypeInt64, Default: 0},
-		{Name: "search_text", Type: field.TypeString, Size: 2147483647, Default: ""},
-		{Name: "search_indexed", Type: field.TypeBool, Default: false},
+		{Name: "okf_header", Type: field.TypeString, Size: 2147483647, Default: ""},
 		{Name: "path_hash", Type: field.TypeBytes, Size: 32},
 		{Name: "origin_conversation_id", Type: field.TypeString, Default: ""},
 		{Name: "origin_conversation_title", Type: field.TypeString, Default: ""},
@@ -1843,52 +1876,62 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "files_accounts_files",
-				Columns:    []*schema.Column{FilesColumns[24]},
+				Columns:    []*schema.Column{FilesColumns[21]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "files_blobs_files",
-				Columns:    []*schema.Column{FilesColumns[25]},
+				Columns:    []*schema.Column{FilesColumns[22]},
 				RefColumns: []*schema.Column{BlobsColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
 		},
 		Indexes: []*schema.Index{
 			{
-				Name:    "file_account_id_kind_path_hash",
+				Name:    "file_account_id_namespace_path_hash",
 				Unique:  true,
-				Columns: []*schema.Column{FilesColumns[24], FilesColumns[2], FilesColumns[20]},
+				Columns: []*schema.Column{FilesColumns[21], FilesColumns[2], FilesColumns[17]},
+			},
+			{
+				Name:    "file_account_id_namespace_id",
+				Unique:  false,
+				Columns: []*schema.Column{FilesColumns[21], FilesColumns[2], FilesColumns[0]},
 			},
 			{
 				Name:    "file_account_id_library_parent_id_library_name",
 				Unique:  false,
-				Columns: []*schema.Column{FilesColumns[24], FilesColumns[7], FilesColumns[5]},
+				Columns: []*schema.Column{FilesColumns[21], FilesColumns[7], FilesColumns[5]},
 			},
 			{
-				Name:    "file_account_id_library_kind_library_source_modified_at_id",
+				Name:    "file_account_id_library_parent_id_modified_at_id",
 				Unique:  false,
-				Columns: []*schema.Column{FilesColumns[24], FilesColumns[3], FilesColumns[4], FilesColumns[15], FilesColumns[0]},
+				Columns: []*schema.Column{FilesColumns[21], FilesColumns[7], FilesColumns[13], FilesColumns[0]},
+			},
+			{
+				Name:    "file_account_id_media_class_id",
+				Unique:  false,
+				Columns: []*schema.Column{FilesColumns[21], FilesColumns[3], FilesColumns[0]},
+			},
+			{
+				Name:    "file_account_id_media_class_library_source_modified_at_id",
+				Unique:  false,
+				Columns: []*schema.Column{FilesColumns[21], FilesColumns[3], FilesColumns[4], FilesColumns[13], FilesColumns[0]},
 			},
 			{
 				Name:    "files_digest",
 				Unique:  false,
-				Columns: []*schema.Column{FilesColumns[25]},
+				Columns: []*schema.Column{FilesColumns[22]},
 			},
 			{
-				Name:    "file_search_indexed_id",
+				Name:    "file_account_id_namespace_modified_at_id",
 				Unique:  false,
-				Columns: []*schema.Column{FilesColumns[19], FilesColumns[0]},
+				Columns: []*schema.Column{FilesColumns[21], FilesColumns[2], FilesColumns[13], FilesColumns[0]},
 			},
 			{
-				Name:    "file_account_id_kind_modified_at_id",
+				Name:    "file_account_id_namespace_origin_conversation_id",
 				Unique:  false,
-				Columns: []*schema.Column{FilesColumns[24], FilesColumns[2], FilesColumns[15], FilesColumns[0]},
-			},
-			{
-				Name:    "file_account_id_kind_origin_conversation_id",
-				Unique:  false,
-				Columns: []*schema.Column{FilesColumns[24], FilesColumns[2], FilesColumns[21]},
+				Columns: []*schema.Column{FilesColumns[21], FilesColumns[2], FilesColumns[18]},
 			},
 		},
 	}
@@ -1919,37 +1962,9 @@ var (
 			},
 		},
 	}
-	// IndexDocumentsColumns holds the columns for the "index_documents" table.
-	IndexDocumentsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeInt64, Increment: true},
-		{Name: "name", Type: field.TypeString},
-		{Name: "description", Type: field.TypeString},
-		{Name: "tags", Type: field.TypeString},
-		{Name: "search_name", Type: field.TypeString},
-		{Name: "search_description", Type: field.TypeString},
-		{Name: "search_tags", Type: field.TypeString},
-		{Name: "digest", Type: field.TypeString, Unique: true},
-	}
-	// IndexDocumentsTable holds the schema information for the "index_documents" table.
-	IndexDocumentsTable = &schema.Table{
-		Name:       "index_documents",
-		Columns:    IndexDocumentsColumns,
-		PrimaryKey: []*schema.Column{IndexDocumentsColumns[0]},
-		ForeignKeys: []*schema.ForeignKey{
-			{
-				Symbol:     "index_documents_blobs_index_documents",
-				Columns:    []*schema.Column{IndexDocumentsColumns[7]},
-				RefColumns: []*schema.Column{BlobsColumns[0]},
-				OnDelete:   schema.Cascade,
-			},
-		},
-	}
 	// InstallationsColumns holds the columns for the "installations" table.
 	InstallationsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
-		{Name: "conversation_files_migrated", Type: field.TypeBool, Default: false},
-		{Name: "file_public_ids_migrated", Type: field.TypeBool, Default: false},
-		{Name: "metadata_search_migrated", Type: field.TypeBool, Default: false},
 		{Name: "billing_currency", Type: field.TypeString, Default: ""},
 	}
 	// InstallationsTable holds the schema information for the "installations" table.
@@ -2803,13 +2818,6 @@ var (
 		{Name: "max_file_bytes", Type: field.TypeInt64},
 		{Name: "limit_overrides", Type: field.TypeJSON, Nullable: true},
 		{Name: "trash_retention_ns", Type: field.TypeInt64},
-		{Name: "speech_voices", Type: field.TypeJSON},
-		{Name: "speech_default_voice", Type: field.TypeString},
-		{Name: "speech_instruction", Type: field.TypeString, Size: 2147483647},
-		{Name: "speech_cfg_scale", Type: field.TypeFloat64},
-		{Name: "speech_seed", Type: field.TypeInt},
-		{Name: "speech_request_timeout_ns", Type: field.TypeInt64},
-		{Name: "speech_max_audio_bytes", Type: field.TypeInt64},
 	}
 	// RuntimeSettingsTable holds the schema information for the "runtime_settings" table.
 	RuntimeSettingsTable = &schema.Table{
@@ -2990,9 +2998,7 @@ var (
 		{Name: "icon", Type: field.TypeString, Default: "folder"},
 		{Name: "color", Type: field.TypeString, Default: ""},
 		{Name: "pinned", Type: field.TypeBool, Default: false},
-		{Name: "workspace_access", Type: field.TypeBool, Default: true},
 		{Name: "workspace_folder_id", Type: field.TypeInt64, Default: 0},
-		{Name: "knowledge_references", Type: field.TypeJSON, Nullable: true},
 		{Name: "account_id", Type: field.TypeString},
 	}
 	// SidebarGroupsTable holds the schema information for the "sidebar_groups" table.
@@ -3003,7 +3009,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "sidebar_groups_accounts_sidebar_groups",
-				Columns:    []*schema.Column{SidebarGroupsColumns[10]},
+				Columns:    []*schema.Column{SidebarGroupsColumns[8]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -3012,12 +3018,12 @@ var (
 			{
 				Name:    "sidebar_groups_account",
 				Unique:  false,
-				Columns: []*schema.Column{SidebarGroupsColumns[10], SidebarGroupsColumns[3]},
+				Columns: []*schema.Column{SidebarGroupsColumns[8], SidebarGroupsColumns[3]},
 			},
 			{
 				Name:    "sidebar_groups_workspace_folder",
 				Unique:  false,
-				Columns: []*schema.Column{SidebarGroupsColumns[10], SidebarGroupsColumns[8]},
+				Columns: []*schema.Column{SidebarGroupsColumns[8], SidebarGroupsColumns[7]},
 			},
 		},
 	}
@@ -3038,50 +3044,6 @@ var (
 				Columns:    []*schema.Column{SidebarVersionsColumns[2]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
-			},
-		},
-	}
-	// SpecialFilesColumns holds the columns for the "special_files" table.
-	SpecialFilesColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeInt64, Increment: true},
-		{Name: "kind", Type: field.TypeString},
-		{Name: "path", Type: field.TypeBytes, Size: 4096},
-		{Name: "mode", Type: field.TypeInt64},
-		{Name: "modified_at", Type: field.TypeInt64},
-		{Name: "path_hash", Type: field.TypeBytes, Size: 32},
-		{Name: "search_path", Type: field.TypeString},
-		{Name: "account_id", Type: field.TypeString},
-		{Name: "digest", Type: field.TypeString, Nullable: true},
-	}
-	// SpecialFilesTable holds the schema information for the "special_files" table.
-	SpecialFilesTable = &schema.Table{
-		Name:       "special_files",
-		Columns:    SpecialFilesColumns,
-		PrimaryKey: []*schema.Column{SpecialFilesColumns[0]},
-		ForeignKeys: []*schema.ForeignKey{
-			{
-				Symbol:     "special_files_accounts_special_files",
-				Columns:    []*schema.Column{SpecialFilesColumns[7]},
-				RefColumns: []*schema.Column{AccountsColumns[0]},
-				OnDelete:   schema.Cascade,
-			},
-			{
-				Symbol:     "special_files_blobs_special_files",
-				Columns:    []*schema.Column{SpecialFilesColumns[8]},
-				RefColumns: []*schema.Column{BlobsColumns[0]},
-				OnDelete:   schema.SetNull,
-			},
-		},
-		Indexes: []*schema.Index{
-			{
-				Name:    "specialfile_account_id_kind_path_hash",
-				Unique:  true,
-				Columns: []*schema.Column{SpecialFilesColumns[7], SpecialFilesColumns[1], SpecialFilesColumns[5]},
-			},
-			{
-				Name:    "special_files_digest",
-				Unique:  false,
-				Columns: []*schema.Column{SpecialFilesColumns[8]},
 			},
 		},
 	}
@@ -3133,7 +3095,6 @@ var (
 		{Name: "created_at", Type: field.TypeInt64},
 		{Name: "joined_at", Type: field.TypeInt64, Default: 0},
 		{Name: "joined_sequence", Type: field.TypeInt64, Default: 0},
-		{Name: "skill_version", Type: field.TypeString, Default: ""},
 		{Name: "owner_id", Type: field.TypeString},
 		{Name: "account_id", Type: field.TypeString},
 	}
@@ -3145,13 +3106,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "storage_grants_accounts_owner",
-				Columns:    []*schema.Column{StorageGrantsColumns[7]},
+				Columns:    []*schema.Column{StorageGrantsColumns[6]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "storage_grants_accounts_recipient",
-				Columns:    []*schema.Column{StorageGrantsColumns[8]},
+				Columns:    []*schema.Column{StorageGrantsColumns[7]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -3160,12 +3121,12 @@ var (
 			{
 				Name:    "storagegrant_node_id_account_id",
 				Unique:  true,
-				Columns: []*schema.Column{StorageGrantsColumns[1], StorageGrantsColumns[8]},
+				Columns: []*schema.Column{StorageGrantsColumns[1], StorageGrantsColumns[7]},
 			},
 			{
 				Name:    "storagegrant_account_id_joined_at_node_id",
 				Unique:  false,
-				Columns: []*schema.Column{StorageGrantsColumns[8], StorageGrantsColumns[4], StorageGrantsColumns[1]},
+				Columns: []*schema.Column{StorageGrantsColumns[7], StorageGrantsColumns[4], StorageGrantsColumns[1]},
 			},
 		},
 	}
@@ -3308,7 +3269,8 @@ var (
 	TrashFilesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
 		{Name: "public_id", Type: field.TypeString, Default: ""},
-		{Name: "kind", Type: field.TypeString, Default: ""},
+		{Name: "namespace", Type: field.TypeString, Default: ""},
+		{Name: "media_class", Type: field.TypeString, Default: ""},
 		{Name: "library_parent_id", Type: field.TypeInt64, Default: 0},
 		{Name: "created_at", Type: field.TypeInt64, Default: 0},
 		{Name: "library_source", Type: field.TypeString, Default: ""},
@@ -3318,7 +3280,7 @@ var (
 		{Name: "node_id", Type: field.TypeInt64, Default: 0},
 		{Name: "meta", Type: field.TypeJSON, Nullable: true},
 		{Name: "meta_revision", Type: field.TypeInt64, Default: 0},
-		{Name: "search_text", Type: field.TypeString, Size: 2147483647, Default: ""},
+		{Name: "okf_header", Type: field.TypeString, Size: 2147483647, Default: ""},
 		{Name: "path_hash", Type: field.TypeBytes, Size: 32},
 		{Name: "origin_conversation_id", Type: field.TypeString, Default: ""},
 		{Name: "origin_conversation_title", Type: field.TypeString, Default: ""},
@@ -3333,34 +3295,34 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "trash_files_blobs_trash_files",
-				Columns:    []*schema.Column{TrashFilesColumns[16]},
+				Columns:    []*schema.Column{TrashFilesColumns[17]},
 				RefColumns: []*schema.Column{BlobsColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
 			{
 				Symbol:     "trash_files_trash_items_trash_files",
-				Columns:    []*schema.Column{TrashFilesColumns[17]},
+				Columns:    []*schema.Column{TrashFilesColumns[18]},
 				RefColumns: []*schema.Column{TrashItemsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 		},
 		Indexes: []*schema.Index{
 			{
-				Name:    "trashfile_item_id_kind_path_hash",
+				Name:    "trashfile_item_id_namespace_path_hash",
 				Unique:  true,
-				Columns: []*schema.Column{TrashFilesColumns[17], TrashFilesColumns[2], TrashFilesColumns[13]},
+				Columns: []*schema.Column{TrashFilesColumns[18], TrashFilesColumns[2], TrashFilesColumns[14]},
 			},
 			{
 				Name:    "trash_files_digest",
 				Unique:  false,
-				Columns: []*schema.Column{TrashFilesColumns[16]},
+				Columns: []*schema.Column{TrashFilesColumns[17]},
 			},
 		},
 	}
 	// TrashItemsColumns holds the columns for the "trash_items" table.
 	TrashItemsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
-		{Name: "kind", Type: field.TypeString},
+		{Name: "namespace", Type: field.TypeString},
 		{Name: "path", Type: field.TypeString},
 		{Name: "directory", Type: field.TypeBool},
 		{Name: "size", Type: field.TypeInt64},
@@ -3484,337 +3446,6 @@ var (
 			},
 		},
 	}
-	// WikiAttachmentsColumns holds the columns for the "wiki_attachments" table.
-	WikiAttachmentsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeString},
-		{Name: "name", Type: field.TypeString},
-		{Name: "media_type", Type: field.TypeString},
-		{Name: "size", Type: field.TypeInt64},
-		{Name: "created_at", Type: field.TypeInt64},
-		{Name: "page_id", Type: field.TypeString},
-	}
-	// WikiAttachmentsTable holds the schema information for the "wiki_attachments" table.
-	WikiAttachmentsTable = &schema.Table{
-		Name:       "wiki_attachments",
-		Columns:    WikiAttachmentsColumns,
-		PrimaryKey: []*schema.Column{WikiAttachmentsColumns[0]},
-		ForeignKeys: []*schema.ForeignKey{
-			{
-				Symbol:     "wiki_attachments_wiki_pages_page",
-				Columns:    []*schema.Column{WikiAttachmentsColumns[5]},
-				RefColumns: []*schema.Column{WikiPagesColumns[0]},
-				OnDelete:   schema.Cascade,
-			},
-		},
-		Indexes: []*schema.Index{
-			{
-				Name:    "wikiattachment_page_id_id",
-				Unique:  false,
-				Columns: []*schema.Column{WikiAttachmentsColumns[5], WikiAttachmentsColumns[0]},
-			},
-		},
-	}
-	// WikiCommentsColumns holds the columns for the "wiki_comments" table.
-	WikiCommentsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeString},
-		{Name: "parent_id", Type: field.TypeString, Default: ""},
-		{Name: "author_id", Type: field.TypeString},
-		{Name: "author_name", Type: field.TypeString},
-		{Name: "body", Type: field.TypeString, Size: 2147483647},
-		{Name: "resolved", Type: field.TypeBool, Default: false},
-		{Name: "created_at", Type: field.TypeInt64},
-		{Name: "page_id", Type: field.TypeString},
-	}
-	// WikiCommentsTable holds the schema information for the "wiki_comments" table.
-	WikiCommentsTable = &schema.Table{
-		Name:       "wiki_comments",
-		Columns:    WikiCommentsColumns,
-		PrimaryKey: []*schema.Column{WikiCommentsColumns[0]},
-		ForeignKeys: []*schema.ForeignKey{
-			{
-				Symbol:     "wiki_comments_wiki_pages_page",
-				Columns:    []*schema.Column{WikiCommentsColumns[7]},
-				RefColumns: []*schema.Column{WikiPagesColumns[0]},
-				OnDelete:   schema.Cascade,
-			},
-		},
-		Indexes: []*schema.Index{
-			{
-				Name:    "wikicomment_page_id_id",
-				Unique:  false,
-				Columns: []*schema.Column{WikiCommentsColumns[7], WikiCommentsColumns[0]},
-			},
-		},
-	}
-	// WikiMembersColumns holds the columns for the "wiki_members" table.
-	WikiMembersColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeString},
-		{Name: "role", Type: field.TypeString},
-		{Name: "created_at", Type: field.TypeInt64},
-		{Name: "joined_at", Type: field.TypeInt64, Default: 0},
-		{Name: "space_id", Type: field.TypeString},
-		{Name: "account_id", Type: field.TypeString},
-	}
-	// WikiMembersTable holds the schema information for the "wiki_members" table.
-	WikiMembersTable = &schema.Table{
-		Name:       "wiki_members",
-		Columns:    WikiMembersColumns,
-		PrimaryKey: []*schema.Column{WikiMembersColumns[0]},
-		ForeignKeys: []*schema.ForeignKey{
-			{
-				Symbol:     "wiki_members_wiki_spaces_space",
-				Columns:    []*schema.Column{WikiMembersColumns[4]},
-				RefColumns: []*schema.Column{WikiSpacesColumns[0]},
-				OnDelete:   schema.Cascade,
-			},
-			{
-				Symbol:     "wiki_members_accounts_account",
-				Columns:    []*schema.Column{WikiMembersColumns[5]},
-				RefColumns: []*schema.Column{AccountsColumns[0]},
-				OnDelete:   schema.Cascade,
-			},
-		},
-		Indexes: []*schema.Index{
-			{
-				Name:    "wikimember_space_id_account_id",
-				Unique:  true,
-				Columns: []*schema.Column{WikiMembersColumns[4], WikiMembersColumns[5]},
-			},
-			{
-				Name:    "wikimember_account_id_joined_at_id",
-				Unique:  false,
-				Columns: []*schema.Column{WikiMembersColumns[5], WikiMembersColumns[3], WikiMembersColumns[0]},
-			},
-		},
-	}
-	// WikiOperationsColumns holds the columns for the "wiki_operations" table.
-	WikiOperationsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeString},
-		{Name: "action", Type: field.TypeString},
-		{Name: "request_hash", Type: field.TypeString},
-		{Name: "result", Type: field.TypeJSON},
-		{Name: "created_at", Type: field.TypeInt64},
-		{Name: "account_id", Type: field.TypeString},
-	}
-	// WikiOperationsTable holds the schema information for the "wiki_operations" table.
-	WikiOperationsTable = &schema.Table{
-		Name:       "wiki_operations",
-		Columns:    WikiOperationsColumns,
-		PrimaryKey: []*schema.Column{WikiOperationsColumns[0]},
-		ForeignKeys: []*schema.ForeignKey{
-			{
-				Symbol:     "wiki_operations_accounts_account",
-				Columns:    []*schema.Column{WikiOperationsColumns[5]},
-				RefColumns: []*schema.Column{AccountsColumns[0]},
-				OnDelete:   schema.Cascade,
-			},
-		},
-		Indexes: []*schema.Index{
-			{
-				Name:    "wikioperation_account_id_id",
-				Unique:  false,
-				Columns: []*schema.Column{WikiOperationsColumns[5], WikiOperationsColumns[0]},
-			},
-		},
-	}
-	// WikiPagesColumns holds the columns for the "wiki_pages" table.
-	WikiPagesColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeString},
-		{Name: "parent_id", Type: field.TypeString, Default: ""},
-		{Name: "title", Type: field.TypeString},
-		{Name: "description", Type: field.TypeString},
-		{Name: "tags", Type: field.TypeJSON},
-		{Name: "document", Type: field.TypeJSON},
-		{Name: "revision", Type: field.TypeInt64, Default: 0},
-		{Name: "metadata_revision", Type: field.TypeInt64, Default: 0},
-		{Name: "created_at", Type: field.TypeInt64},
-		{Name: "updated_at", Type: field.TypeInt64},
-		{Name: "deleted_at", Type: field.TypeInt64, Default: 0},
-		{Name: "space_id", Type: field.TypeString},
-	}
-	// WikiPagesTable holds the schema information for the "wiki_pages" table.
-	WikiPagesTable = &schema.Table{
-		Name:       "wiki_pages",
-		Columns:    WikiPagesColumns,
-		PrimaryKey: []*schema.Column{WikiPagesColumns[0]},
-		ForeignKeys: []*schema.ForeignKey{
-			{
-				Symbol:     "wiki_pages_wiki_spaces_space",
-				Columns:    []*schema.Column{WikiPagesColumns[11]},
-				RefColumns: []*schema.Column{WikiSpacesColumns[0]},
-				OnDelete:   schema.Cascade,
-			},
-		},
-		Indexes: []*schema.Index{
-			{
-				Name:    "wikipage_space_id_deleted_at_parent_id_id",
-				Unique:  false,
-				Columns: []*schema.Column{WikiPagesColumns[11], WikiPagesColumns[10], WikiPagesColumns[1], WikiPagesColumns[0]},
-			},
-			{
-				Name:    "wikipage_space_id_deleted_at_id",
-				Unique:  false,
-				Columns: []*schema.Column{WikiPagesColumns[11], WikiPagesColumns[10], WikiPagesColumns[0]},
-			},
-			{
-				Name:    "wikipage_deleted_at",
-				Unique:  false,
-				Columns: []*schema.Column{WikiPagesColumns[10]},
-			},
-		},
-	}
-	// WikiRevisionsColumns holds the columns for the "wiki_revisions" table.
-	WikiRevisionsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeString},
-		{Name: "author_id", Type: field.TypeString},
-		{Name: "author_name", Type: field.TypeString, Default: ""},
-		{Name: "operation_id", Type: field.TypeString},
-		{Name: "request_hash", Type: field.TypeString},
-		{Name: "client_id", Type: field.TypeString},
-		{Name: "kind", Type: field.TypeString, Default: "edit"},
-		{Name: "listed", Type: field.TypeBool, Default: true},
-		{Name: "grouped_at", Type: field.TypeInt64, Default: 0},
-		{Name: "base_revision", Type: field.TypeInt64},
-		{Name: "revision", Type: field.TypeInt64},
-		{Name: "steps", Type: field.TypeJSON},
-		{Name: "created_at", Type: field.TypeInt64},
-		{Name: "page_id", Type: field.TypeString},
-	}
-	// WikiRevisionsTable holds the schema information for the "wiki_revisions" table.
-	WikiRevisionsTable = &schema.Table{
-		Name:       "wiki_revisions",
-		Columns:    WikiRevisionsColumns,
-		PrimaryKey: []*schema.Column{WikiRevisionsColumns[0]},
-		ForeignKeys: []*schema.ForeignKey{
-			{
-				Symbol:     "wiki_revisions_wiki_pages_page",
-				Columns:    []*schema.Column{WikiRevisionsColumns[13]},
-				RefColumns: []*schema.Column{WikiPagesColumns[0]},
-				OnDelete:   schema.Cascade,
-			},
-		},
-		Indexes: []*schema.Index{
-			{
-				Name:    "wikirevision_page_id_operation_id",
-				Unique:  true,
-				Columns: []*schema.Column{WikiRevisionsColumns[13], WikiRevisionsColumns[3]},
-			},
-			{
-				Name:    "wikirevision_page_id_revision",
-				Unique:  true,
-				Columns: []*schema.Column{WikiRevisionsColumns[13], WikiRevisionsColumns[10]},
-			},
-			{
-				Name:    "wikirevision_page_id_listed_revision",
-				Unique:  false,
-				Columns: []*schema.Column{WikiRevisionsColumns[13], WikiRevisionsColumns[7], WikiRevisionsColumns[10]},
-			},
-		},
-	}
-	// WikiSearchDocumentsColumns holds the columns for the "wiki_search_documents" table.
-	WikiSearchDocumentsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "title_key", Type: field.TypeString},
-		{Name: "page_id", Type: field.TypeString},
-	}
-	// WikiSearchDocumentsTable holds the schema information for the "wiki_search_documents" table.
-	WikiSearchDocumentsTable = &schema.Table{
-		Name:       "wiki_search_documents",
-		Columns:    WikiSearchDocumentsColumns,
-		PrimaryKey: []*schema.Column{WikiSearchDocumentsColumns[0]},
-		ForeignKeys: []*schema.ForeignKey{
-			{
-				Symbol:     "wiki_search_documents_wiki_pages_page",
-				Columns:    []*schema.Column{WikiSearchDocumentsColumns[2]},
-				RefColumns: []*schema.Column{WikiPagesColumns[0]},
-				OnDelete:   schema.Cascade,
-			},
-		},
-		Indexes: []*schema.Index{
-			{
-				Name:    "wikisearchdocument_page_id",
-				Unique:  true,
-				Columns: []*schema.Column{WikiSearchDocumentsColumns[2]},
-			},
-		},
-	}
-	// WikiSearchTermsColumns holds the columns for the "wiki_search_terms" table.
-	WikiSearchTermsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "space_id", Type: field.TypeString},
-		{Name: "term", Type: field.TypeString, Size: 128},
-		{Name: "weight", Type: field.TypeInt},
-		{Name: "page_id", Type: field.TypeString},
-	}
-	// WikiSearchTermsTable holds the schema information for the "wiki_search_terms" table.
-	WikiSearchTermsTable = &schema.Table{
-		Name:       "wiki_search_terms",
-		Columns:    WikiSearchTermsColumns,
-		PrimaryKey: []*schema.Column{WikiSearchTermsColumns[0]},
-		ForeignKeys: []*schema.ForeignKey{
-			{
-				Symbol:     "wiki_search_terms_wiki_pages_page",
-				Columns:    []*schema.Column{WikiSearchTermsColumns[4]},
-				RefColumns: []*schema.Column{WikiPagesColumns[0]},
-				OnDelete:   schema.Cascade,
-			},
-		},
-		Indexes: []*schema.Index{
-			{
-				Name:    "wikisearchterm_page_id_term",
-				Unique:  true,
-				Columns: []*schema.Column{WikiSearchTermsColumns[4], WikiSearchTermsColumns[2]},
-			},
-			{
-				Name:    "wikisearchterm_term_space_id_page_id",
-				Unique:  false,
-				Columns: []*schema.Column{WikiSearchTermsColumns[2], WikiSearchTermsColumns[1], WikiSearchTermsColumns[4]},
-			},
-		},
-	}
-	// WikiSpacesColumns holds the columns for the "wiki_spaces" table.
-	WikiSpacesColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeString},
-		{Name: "storage_node_id", Type: field.TypeInt64, Default: 0},
-		{Name: "name", Type: field.TypeString},
-		{Name: "description", Type: field.TypeString},
-		{Name: "metadata_revision", Type: field.TypeInt64, Default: 0},
-		{Name: "created_at", Type: field.TypeInt64},
-		{Name: "updated_at", Type: field.TypeInt64},
-		{Name: "deleted_at", Type: field.TypeInt64, Default: 0},
-		{Name: "owner_id", Type: field.TypeString},
-	}
-	// WikiSpacesTable holds the schema information for the "wiki_spaces" table.
-	WikiSpacesTable = &schema.Table{
-		Name:       "wiki_spaces",
-		Columns:    WikiSpacesColumns,
-		PrimaryKey: []*schema.Column{WikiSpacesColumns[0]},
-		ForeignKeys: []*schema.ForeignKey{
-			{
-				Symbol:     "wiki_spaces_accounts_owner",
-				Columns:    []*schema.Column{WikiSpacesColumns[8]},
-				RefColumns: []*schema.Column{AccountsColumns[0]},
-				OnDelete:   schema.Cascade,
-			},
-		},
-		Indexes: []*schema.Index{
-			{
-				Name:    "wikispace_owner_id_deleted_at_id",
-				Unique:  false,
-				Columns: []*schema.Column{WikiSpacesColumns[8], WikiSpacesColumns[7], WikiSpacesColumns[0]},
-			},
-			{
-				Name:    "wikispace_storage_node_id",
-				Unique:  false,
-				Columns: []*schema.Column{WikiSpacesColumns[1]},
-			},
-			{
-				Name:    "wikispace_deleted_at",
-				Unique:  false,
-				Columns: []*schema.Column{WikiSpacesColumns[7]},
-			},
-		},
-	}
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
 		APIKeysTable,
@@ -3826,7 +3457,8 @@ var (
 		AgentTickObservationsTable,
 		AgentTickRunsTable,
 		AgentTickSubscriptionsTable,
-		AssetChangesTable,
+		ArchiveJobsTable,
+		ArchiveObjectsTable,
 		AuditEntriesTable,
 		AuditSettingsTable,
 		AutomationsTable,
@@ -3867,7 +3499,6 @@ var (
 		EventsTable,
 		FilesTable,
 		GoalsTable,
-		IndexDocumentsTable,
 		InstallationsTable,
 		LibraryBookmarksTable,
 		LoginGrantsTable,
@@ -3902,7 +3533,6 @@ var (
 		ShareLinkRemovalsTable,
 		SidebarGroupsTable,
 		SidebarVersionsTable,
-		SpecialFilesTable,
 		StorageChangesTable,
 		StorageGrantsTable,
 		StorageTermsTable,
@@ -3914,15 +3544,6 @@ var (
 		TrustedDevicesTable,
 		TurnInputsTable,
 		UsageMonthsTable,
-		WikiAttachmentsTable,
-		WikiCommentsTable,
-		WikiMembersTable,
-		WikiOperationsTable,
-		WikiPagesTable,
-		WikiRevisionsTable,
-		WikiSearchDocumentsTable,
-		WikiSearchTermsTable,
-		WikiSpacesTable,
 	}
 )
 
@@ -3963,7 +3584,8 @@ func init() {
 	AgentTickSubscriptionsTable.Annotation = &entsql.Annotation{
 		Table: "agent_tick_subscriptions",
 	}
-	AssetChangesTable.ForeignKeys[0].RefTable = AccountsTable
+	ArchiveJobsTable.ForeignKeys[0].RefTable = AccountsTable
+	ArchiveObjectsTable.ForeignKeys[0].RefTable = ArchiveJobsTable
 	AuditEntriesTable.Annotation = &entsql.Annotation{
 		Table: "audit_entries",
 	}
@@ -4117,10 +3739,6 @@ func init() {
 	GoalsTable.Annotation = &entsql.Annotation{
 		Table: "goals",
 	}
-	IndexDocumentsTable.ForeignKeys[0].RefTable = BlobsTable
-	IndexDocumentsTable.Annotation = &entsql.Annotation{
-		Table: "index_documents",
-	}
 	LibraryBookmarksTable.ForeignKeys[0].RefTable = AccountsTable
 	LoginGrantsTable.ForeignKeys[0].RefTable = AccountsTable
 	LoginGrantsTable.ForeignKeys[1].RefTable = SessionsTable
@@ -4240,11 +3858,6 @@ func init() {
 	SidebarVersionsTable.Annotation = &entsql.Annotation{
 		Table: "sidebar_versions",
 	}
-	SpecialFilesTable.ForeignKeys[0].RefTable = AccountsTable
-	SpecialFilesTable.ForeignKeys[1].RefTable = BlobsTable
-	SpecialFilesTable.Annotation = &entsql.Annotation{
-		Table: "special_files",
-	}
 	StorageChangesTable.ForeignKeys[0].RefTable = AccountsTable
 	StorageGrantsTable.ForeignKeys[0].RefTable = AccountsTable
 	StorageGrantsTable.ForeignKeys[1].RefTable = AccountsTable
@@ -4276,14 +3889,4 @@ func init() {
 	UsageMonthsTable.Annotation = &entsql.Annotation{
 		Table: "usage_months",
 	}
-	WikiAttachmentsTable.ForeignKeys[0].RefTable = WikiPagesTable
-	WikiCommentsTable.ForeignKeys[0].RefTable = WikiPagesTable
-	WikiMembersTable.ForeignKeys[0].RefTable = WikiSpacesTable
-	WikiMembersTable.ForeignKeys[1].RefTable = AccountsTable
-	WikiOperationsTable.ForeignKeys[0].RefTable = AccountsTable
-	WikiPagesTable.ForeignKeys[0].RefTable = WikiSpacesTable
-	WikiRevisionsTable.ForeignKeys[0].RefTable = WikiPagesTable
-	WikiSearchDocumentsTable.ForeignKeys[0].RefTable = WikiPagesTable
-	WikiSearchTermsTable.ForeignKeys[0].RefTable = WikiPagesTable
-	WikiSpacesTable.ForeignKeys[0].RefTable = AccountsTable
 }

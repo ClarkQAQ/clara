@@ -73,7 +73,7 @@ export function Message({ message, draft, reveals, live, quote, onReply, report,
     {manager && <div className="message-label">来自 {personalAgentName}</div>}
     {mine || clara ? <span>{message.composerContent ? <InlineContent parts={readParts(message.composerContent)} />
       : message.knowledgeReferences.length ? <InlineContent parts={legacyParts(message.text, [],
-        message.knowledgeReferences.map(({spaceId, pageId}) => ({spaceId, pageId, title: ''})))} /> : message.text}</span> :
+        message.knowledgeReferences.map(({pageId}) => ({pageId, title: ''})))} /> : message.text}</span> :
       ordinary && message.proposal ? <Suspense fallback={<div className="proposal-card"><div className="proposal-preview" /></div>}>
         <ProposalCard proposal={message.proposal} report={report} files={turnFiles} feedback={feedback} />
       </Suspense> :

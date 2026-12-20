@@ -1,3 +1,4 @@
+import { useArchiveJobs } from './archives'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronDown, CircleAlert, CircleCheck, LoaderCircle, X } from 'lucide-react'
@@ -118,16 +119,18 @@ export function UploadPanel({tasks, retry, dismiss}: {
   const ref = useRef<HTMLElement>(null)
   const toggle = useRef<HTMLButtonElement>(null)
   const [expanded, setExpanded] = useState(true)
-  const visible = tasks.length > 0
+  const archives = useArchiveJobs()
+  const visible = !archives.review && (tasks.length > 0 || archives.visible)
+  const total = tasks.length + archives.count
   const succeeded = tasks.filter(task => task.status === 'succeeded').length
   const failed = tasks.filter(task => task.status === 'failed').length
   const active = tasks.length - succeeded - failed
-  const summary = active ? `正在上传 ${active} 个文件` : failed ? `${failed} 个文件上传失败` : `已上传 ${succeeded} 个文件`
-  const SummaryIcon = active ? LoaderCircle : failed ? CircleAlert : CircleCheck
+  const summary = archives.visible ? '文件传输' : active ? `正在上传 ${active} 个文件` : failed ? `${failed} 个文件上传失败` : `已上传 ${succeeded} 个文件`
+  const SummaryIcon = active || archives.active ? LoaderCircle : failed || archives.failed ? CircleAlert : CircleCheck
 
   useLayoutEffect(() => {
     const panel = ref.current
-    if (!panel) return
+    if (!panel?.isConnected) return
     if (dialog) panel.showPopover()
     const stopPositioning = positionPanel(panel, dialog)
     return () => {
@@ -140,23 +143,25 @@ export function UploadPanel({tasks, retry, dismiss}: {
     <span className="upload-panel-announcement" role="status">
       {visible ? summary + (active && failed ? `，${failed} 个失败` : '') : ''}
     </span>
-    {visible && <section ref={ref} className="upload-panel" aria-label="文件上传" popover={dialog ? 'manual' : undefined}>
+    {visible && <section ref={ref} className="upload-panel" aria-label="文件传输" popover={dialog ? 'manual' : undefined}>
       <header className="upload-panel-header">
         <button ref={toggle} type="button" className="upload-panel-toggle" aria-expanded={expanded} aria-controls={listId}
           onClick={() => setExpanded(!expanded)}>
           <span>{summary}</span>
-          <span className="upload-panel-count" title={`已上传 ${succeeded} 个，共 ${tasks.length} 个`}>
-            <SummaryIcon aria-hidden="true" data-spinning={active > 0 || undefined} />
-            <span>{succeeded}/{tasks.length}</span>
+          <span className="upload-panel-count" >
+            <SummaryIcon aria-hidden="true" data-spinning={active + archives.active > 0 || undefined} />
+            <span>{succeeded+archives.done}/{total}</span>
           </span>
           <ChevronDown className="upload-panel-chevron" aria-hidden="true" />
         </button>
-        {!active && <TooltipButton className="icon upload-panel-close" label="关闭上传提示" side="above" onClick={() => {
+        {!active && <TooltipButton className="icon upload-panel-close" label="关闭传输提示" side="above" onClick={() => {
+          archives.dismiss()
           dismiss()
           setExpanded(true)
         }}><X aria-hidden="true" /></TooltipButton>}
       </header>
       <ol id={listId} className="upload-panel-list" hidden={!expanded}>
+        {archives.content}
         {tasks.map(task => {
           const pending = task.status === 'uploading' || task.status === 'processing'
           const StatusIcon = pending ? LoaderCircle : task.status === 'failed' ? CircleAlert : CircleCheck
@@ -178,5 +183,5 @@ export function UploadPanel({tasks, retry, dismiss}: {
       </ol>
     </section>}
   </>
-  return dialog ? createPortal(content, dialog) : content
+  return <>{archives.review}{dialog && visible ? createPortal(content, dialog) : content}</>
 }

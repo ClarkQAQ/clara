@@ -4,7 +4,7 @@ import { api } from '../../../shared/api/api'
 import { inlineLabel, type DeviceReference, type InlinePart, type InlineReferencePart } from '../composer/editor/composer-content'
 import { knowledgePath, type KnowledgeRoute } from '../../knowledge/knowledge-route'
 import { libraryJSON, libraryNodeTitle, openLibraryFile, type LibraryNode } from '../../library/library-nodes'
-import { DesktopIcon, FileIcon, StackIcon, TerminalIcon } from '../../../shared/ui/openai-icons'
+import { DesktopIcon, FileIcon, TerminalIcon } from '../../../shared/ui/openai-icons'
 import type { Skill } from '../../../rpc/cloud/v1/workspace_pb'
 import { deviceSettingsPath } from '../../settings/settings-route'
 import { useControlTooltip } from '../../../shared/ui/tooltip'
@@ -48,8 +48,8 @@ async function legacySkill(path: string) {
 
 async function resolveLegacyReference(part: LegacyReference, signal: AbortSignal): Promise<LegacyReference | undefined> {
   if (part.case === 'wiki') {
-    const {spaceId, pageId} = part.value
-    const node = await libraryJSON<LibraryNode>('entry', {spaceId, pageId}, {signal})
+    const {pageId} = part.value
+    const node = await libraryJSON<LibraryNode>('entry', {id: pageId}, {signal})
     return {case: 'wiki', value: {...part.value, title: libraryNodeTitle(node)}}
   }
   const skill = await legacySkill(part.value.path)
@@ -60,7 +60,7 @@ export function InlineReference({part, onNavigate}: {part: InlineReferencePart; 
   const {openSpace, openChat, openDevice, newTab} = useContext(InlineNavigation)
   const [legacy, setLegacy] = useState<{key: string; part: LegacyReference}>()
   const key = part.case === 'skill' && !part.value.entryId ? part.value.path
-    : part.case === 'wiki' && !part.value.title ? part.value.spaceId + '/' + part.value.pageId : undefined
+    : part.case === 'wiki' && !part.value.title ? part.value.pageId : undefined
   useEffect(() => {
     if (!key || (part.case !== 'skill' && part.case !== 'wiki')) return
     const controller = new AbortController()
@@ -75,8 +75,8 @@ export function InlineReference({part, onNavigate}: {part: InlineReferencePart; 
   const chat = reference.case === 'chat' ? reference.value : undefined
   const device = reference.case === 'device' ? reference.value : undefined
   const appearance = device && deviceAppearance(device)
-  const Icon = appearance?.icon ?? (chat ? MessageCircle : skill ? Sparkles : wiki?.pageId ? FileIcon : StackIcon)
-  const description = appearance?.description || skill?.description || skill?.packName || wiki?.description || wiki?.spaceName
+  const Icon = appearance?.icon ?? (chat ? MessageCircle : skill ? Sparkles : FileIcon)
+  const description = appearance?.description || skill?.description || wiki?.description
   const tip = useControlTooltip({tooltip: description || '', side: 'above'})
   const href = device ? deviceSettingsPath(device) : chat ? '/' + conversationHash(chat.conversationId)
     : wiki ? knowledgePath(wiki) : skill?.entryId ? '/?file=' + encodeURIComponent(skill.entryId) : undefined

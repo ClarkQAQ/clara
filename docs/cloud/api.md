@@ -8,15 +8,32 @@ Connect errors carry standard status codes and can include a `cloud.v1.ErrorDeta
 
 RPC contracts and documentation live in `proto/cloud/v1/`. Run `go generate ./cmd/clara-cloud` to generate Go Protobuf and Connect code in `internal/rpc/cloud/v1/`, Swagger JSON, and `docs/api.http` with the plugins pinned in `go.mod`. Run `(cd web && bun run generate:rpc)` to generate TypeScript with the pinned frontend plugin. The frontend `dev` and `build` commands run this first. The `go generate ./...` command also builds the web assets embedded in the Go binary.
 
-## Messages, search and knowledge spaces
+## Messages, search and pages
 
 Use `GetClientLimits` for the current account-facing limits. `message_bytes` and `answer_bytes` count UTF-8 bytes after decoding. For plain text in `SendMessage` and `SendClaraMessage`, omit `draft` when it matches `text`. With inline references, send `composer_content` alone. Legacy clients can still include both fields. Message size checks exclude serialized field names, JSON escaping, attachment paths and generated skill instructions. Preserve the same `request_id` when retrying.
 
-For the sidebar, call `SearchMessages` with `group_by_conversation=true` and pass `next_cursor` as `cursor` until it is empty. Ungrouped calls return up to 50 messages per page in descending message order. Follow the same cursor pattern for these and for `ListFiles` searches, including the default 500-file search page. `search_bytes` applies to the query. Knowledge search counts each matching page once even when a whole space and specific pages overlap.
+For the sidebar, call `SearchMessages` with `group_by_conversation=true` and pass `next_cursor` as `cursor` until it is empty. Ungrouped calls return up to 50 messages per page in descending message order. Follow the same cursor pattern for these and for `ListFiles` searches, including the default 500-file search page. `search_bytes` applies to the query. Page search returns each matching ID once across direct and inherited grants.
 
-`wiki_bytes` applies to the Markdown body. The stored document, including its metadata, must also fit the applicable file size limit. `ApplyPageSteps` processes long step lists in order within a single revision transaction. Retry with the same operation ID and original input.
+Pages, memories and skill manifests use the text file limit for the complete document, including frontmatter. See [collaborative library documents](collaboration.md) for the editing protocol, retries, presence, permissions and file-level conflicts.
 
 For an HTTP automation inbox, `inbox_bytes` applies to the full JSON body. A larger request returns HTTP 413. For `AddAutomationMessage` it applies to the combined UTF-8 length of the subject, topic and body. `temporary_ttl` and `tick_retention` are durations in milliseconds.
+
+### Library transfers
+
+`PagesService` takes a parent folder ID on creation and a stable page ID for later operations. `WatchPage` streams changes and the caller's effective role in presence frames. Pages, memories and skill directories use the same grants as ordinary files and folders.
+
+Use `/api/library/archives` with an authenticated session. A job ID belongs to its requesting account.
+
+| Method | Query | Operation |
+| --- | --- | --- |
+| POST | None | Send `operation`, `name` and either `ids` for `export` or `target` and byte `size` for `import` or `skill`. Use `root` for the library root. |
+| POST | `id`, `action=part` | Request the next part size and any presigned PUT URL. |
+| PUT | `id`, `offset` | Stream a relay part at the confirmed byte offset. For a direct upload send `action=confirm` and `etag` after the storage service accepts the part. |
+| GET | `id` or `cursor` | Read one job or list recent jobs. The last displayed ID continues a list. |
+| GET | `id`, `action=conflicts`, `cursor` | Read conflicting paths. The last displayed path continues the list. |
+| POST | `id`, `action` | Apply `skip`, `overwrite` or `rename` to all conflicts, `cancel` an unfinished job, `retry` a failed job, or request `download` after export. |
+
+List requests return up to 50 rows and one lookahead row. A job moves through `uploading` for imports, `queued`, `running`, optionally `waiting` and finally `done`, `failed` or `cancelled`. Check the job after an interrupted response. Import publication and completion commit together. The final direct upload confirmation queues multipart completion. The worker checks the remote object before resuming an interrupted completion.
 
 ## Payments
 

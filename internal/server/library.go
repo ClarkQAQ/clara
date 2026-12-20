@@ -4,14 +4,12 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
-	"mime"
 	"net/http"
-	"path"
 	"strconv"
-	"strings"
 
 	"clara/internal/apperror"
 	"clara/internal/blob"
+
 	"github.com/labstack/echo/v5"
 )
 
@@ -20,8 +18,6 @@ func (s *Server) libraryRoutes(api *echo.Group) {
 	api.Any("/library/resident-instructions", echo.WrapHandler(s.libraryAuth(s.residentInstructions)))
 	api.Any("/library/memory", echo.WrapHandler(s.libraryAuth(s.importantMemory)))
 	api.Any("/library/project-instructions", echo.WrapHandler(s.libraryAuth(s.projectInstructionsFile)))
-	api.Any("/library/index", echo.WrapHandler(s.libraryAuth(s.manageIndex)))
-	api.Any("/library/index/file", echo.WrapHandler(s.libraryAuth(s.indexFile)))
 	for _, route := range []struct {
 		path    string
 		methods []string
@@ -31,6 +27,7 @@ func (s *Server) libraryRoutes(api *echo.Group) {
 		{"entry", []string{"GET", "POST", "PATCH", "DELETE"}, s.libraryEntry},
 		{"move", []string{"POST"}, s.libraryMove},
 		{"content", []string{"GET", "HEAD", "PUT"}, s.libraryBytes},
+		{"archives", []string{"GET", "POST", "PUT"}, s.libraryArchives},
 		{"skill/file", []string{"GET", "HEAD"}, s.libraryBytes},
 		{"skill", []string{"GET", "PUT", "POST"}, s.librarySkill},
 		{"memory/entry", []string{"GET", "PUT", "POST"}, s.libraryMemoryEntry},
@@ -39,7 +36,7 @@ func (s *Server) libraryRoutes(api *echo.Group) {
 	} {
 		api.Match(route.methods, "/library/"+route.path, echo.WrapHandler(s.libraryAuth(route.handler)))
 	}
-	s.packRoutes(api)
+
 }
 
 func (s *Server) libraryAuth(next func(http.ResponseWriter, *http.Request, string)) http.HandlerFunc {
@@ -59,6 +56,8 @@ func (s *Server) libraryAuth(next func(http.ResponseWriter, *http.Request, strin
 func (s *Server) libraryError(w http.ResponseWriter, r *http.Request, err error) {
 	var size *blob.FileSizeError
 	switch {
+	case errors.Is(err, blob.ErrZipSize):
+		apperror.WriteHTTP(w, http.StatusRequestEntityTooLarge, "zip_size_limit", "ZIP size limit exceeded")
 	case errors.As(err, &size):
 		w.Header().Set("Clara-File-Kind", size.Kind)
 		w.Header().Set("Clara-File-Limit", strconv.FormatInt(size.Limit, 10))
@@ -83,7 +82,7 @@ func (s *Server) libraryError(w http.ResponseWriter, r *http.Request, err error)
 		if s.Log != nil {
 			s.Log.ErrorContext(r.Context(), "library request failed", "error_type", errorType(err))
 		}
-		apperror.WriteHTTP(w, http.StatusInternalServerError, "knowledge_request_failed", "The knowledge space request could not be processed")
+		apperror.WriteHTTP(w, http.StatusInternalServerError, "knowledge_request_failed", "The page request could not be processed")
 	}
 }
 
@@ -99,43 +98,9 @@ func libraryMethod(w http.ResponseWriter, methods string) {
 }
 
 func (s *Server) instructions(w http.ResponseWriter, r *http.Request, account string) {
-	if r.URL.Query().Get("backup") != "1" {
-		s.editLibraryText(w, r, account, s.Blobs.Scope(blob.Instructions), blob.InstructionsPath)
-		return
-	}
-	switch r.Method {
-	case http.MethodGet, http.MethodHead:
-		content, err := s.Blobs.Scope(blob.LegacyInstructions).DownloadMetadata(r.Context(), account, blob.InstructionsPath)
-		if err != nil {
-			s.libraryError(w, r, err)
-			return
-		}
-		s.serveTransferContent(w, r, content, "text/plain; charset=utf-8", `attachment; filename="AGENTS.legacy.md"`)
-	default:
-		libraryMethod(w, "GET, HEAD")
-	}
+	s.editLibraryText(w, r, account, s.Blobs.Scope(blob.Instructions), blob.InstructionsPath)
 }
 
 func (s *Server) residentInstructions(w http.ResponseWriter, r *http.Request, account string) {
 	s.editLibraryText(w, r, account, s.Blobs.Scope(blob.ResidentInstructions), blob.InstructionsPath)
-}
-
-type stickerEntry struct {
-	Path       string `json:"path"`
-	Directory  bool   `json:"directory"`
-	Size       int64  `json:"size"`
-	ModifiedAt int64  `json:"modifiedAt"`
-	Mime       string `json:"mime"`
-}
-
-func stickerSummaries(entries []blob.Entry) []stickerEntry {
-	result := make([]stickerEntry, 0, len(entries))
-	for _, entry := range entries {
-		kind := ""
-		if !entry.Mode.IsDir() {
-			kind, _, _ = mime.ParseMediaType(mime.TypeByExtension(strings.ToLower(path.Ext(entry.Path))))
-		}
-		result = append(result, stickerEntry{entry.Path, entry.Mode.IsDir(), entry.Size, entry.Modified.UnixMilli(), kind})
-	}
-	return result
 }

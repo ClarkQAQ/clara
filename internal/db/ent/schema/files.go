@@ -26,14 +26,13 @@ func (File) Fields() []ent.Field {
 		field.Int64("id"),
 		field.String("public_id").Optional().Unique().DefaultFunc(func() string { return id.New("libfile") }),
 		field.String("account_id"),
-		field.String("kind").Default(""),
-		field.String("library_kind").Default(""),
+		field.String("namespace").Default(""),
+		field.String("media_class").Default(""),
 		field.String("library_source").Default(""),
 		field.String("library_name").Default(""),
 		field.Bytes("library_sort_key").Optional(),
 		field.Int64("library_parent_id").Default(0),
-		field.String("library_space_id").Default(""),
-		field.String("library_page_id").Default(""),
+
 		field.Bool("library_hidden").Default(false),
 		field.Int64("created_at").Default(0),
 		field.Bytes("path").NotEmpty().MaxLen(4096),
@@ -43,8 +42,7 @@ func (File) Fields() []ent.Field {
 		field.Int64("modified_at"),
 		field.JSON("meta", json.RawMessage{}).Optional(),
 		field.Int64("meta_revision").Default(0),
-		field.Text("search_text").Default(""),
-		field.Bool("search_indexed").Default(false),
+		field.Text("okf_header").Default(""),
 		field.Bytes("path_hash").MinLen(32).MaxLen(32),
 		field.String("origin_conversation_id").Default(""),
 		field.String("origin_conversation_title").Default(""),
@@ -65,12 +63,14 @@ func (File) Edges() []ent.Edge {
 
 func (File) Indexes() []ent.Index {
 	return []ent.Index{
-		index.Fields("account_id", "kind", "path_hash").Unique(),
+		index.Fields("account_id", "namespace", "path_hash").Unique(),
+		index.Fields("account_id", "namespace", "id"),
 		index.Fields("account_id", "library_parent_id", "library_name"),
-		index.Fields("account_id", "library_kind", "library_source", "modified_at", "id"),
+		index.Fields("account_id", "library_parent_id", "modified_at", "id"),
+		index.Fields("account_id", "media_class", "id"),
+		index.Fields("account_id", "media_class", "library_source", "modified_at", "id"),
 		index.Fields("digest").StorageKey("files_digest"),
-		index.Fields("search_indexed", "id"),
-		index.Fields("account_id", "kind", "modified_at", "id"),
-		index.Fields("account_id", "kind", "origin_conversation_id"),
+		index.Fields("account_id", "namespace", "modified_at", "id"),
+		index.Fields("account_id", "namespace", "origin_conversation_id"),
 	}
 }

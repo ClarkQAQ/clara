@@ -48,7 +48,7 @@ function MeasurementInput({name, label, initial, units, minimum = 0n, maximum, i
 }) {
   const [unit, setUnit] = useState(units.find(option => option.value === initial.unit) ?? units[units.length - 1])
   const factor = Number(unit.factor)
-  const placeholder = inherited === undefined ? undefined : String(Number(inherited) / factor)
+  const placeholder = inherited === undefined ? undefined : inherited === 0n ? '不限' : String(Number(inherited) / factor)
   return <div className="setting-measurement">
     <input type="number" inputMode="decimal" name={name} aria-label={label} defaultValue={initial.amount}
       placeholder={placeholder} required={inherited === undefined} min={Number(minimum) / factor}

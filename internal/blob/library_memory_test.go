@@ -90,7 +90,7 @@ func TestLibraryMemoryValidatesEditedFields(t *testing.T) {
 		t.Fatal(err)
 	}
 	concept, title, _, _ := documentMetadata(string(body))
-	if title != edit.Title || concept != "Memory" {
+	if title != edit.Title || concept != "memory" {
 		t.Fatalf("new memory metadata: title=%q, type=%q", title, concept)
 	}
 }
@@ -103,7 +103,7 @@ func TestLibraryMemorySaveUpdatesBothIndexes(t *testing.T) {
 		t.Fatal(err)
 	}
 	created, err := store.CreateLibraryMemory(ctx, "one", folder.ID, LibraryMemoryFields{
-		Title: "Title/first", Description: "Olddescription", Tags: []string{"oldtag"}, Markdown: "oldbody",
+		Title: "First", Description: "Olddescription", Tags: []string{"oldtag"}, Markdown: "oldbody",
 	})
 	if err != nil || created.Entry.ParentID != folder.ID || created.Entry.Kind != "memory" || created.Revision == "" {
 		t.Fatalf("create memory: %+v, %v", created, err)
@@ -111,8 +111,8 @@ func TestLibraryMemorySaveUpdatesBothIndexes(t *testing.T) {
 	if _, err := store.GetLibraryMemory(ctx, "two", created.Entry.ID); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("another account can read memory: %v", err)
 	}
-	index := store.Scope(Index)
-	if err := index.WriteIfMatch(ctx, "one", created.Entry.Path, []byte("agent edit"), 0600, false, created.Revision); err != nil {
+	index := store.Scope(Space)
+	if err := index.WriteIfMatch(ctx, "one", created.Entry.Path, []byte("---\ntype: memory\ntitle: First\n---\nagent edit"), 0600, false, created.Revision); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := store.SaveLibraryMemory(ctx, "one", created.Entry.ID, created.Revision, created.LibraryMemoryFields); !errors.Is(err, ErrVersionConflict) {
@@ -125,15 +125,15 @@ func TestLibraryMemorySaveUpdatesBothIndexes(t *testing.T) {
 	updated, err := store.SaveLibraryMemory(ctx, "one", created.Entry.ID, current.Revision, LibraryMemoryFields{
 		Title: "Newtitle", Description: "Newdescription", Tags: []string{"newtag"}, Markdown: "newbody",
 	})
-	if err != nil || updated.Entry.ID != created.Entry.ID || updated.Entry.Path != created.Entry.Path || updated.Revision == current.Revision {
+	if err != nil || updated.Entry.ID != created.Entry.ID || updated.Entry.Path != "/Projects/Newtitle.md" || updated.Revision == current.Revision {
 		t.Fatalf("update memory: %+v, %v", updated, err)
 	}
 	for term, want := range map[string]int{
 		"Newtitle": 1, "Newdescription": 1, "newtag": 1, "newbody": 0,
 		"Olddescription": 0, "oldtag": 0, "oldbody": 0,
 	} {
-		indexHits, err := index.SearchIndex(ctx, "one", "/", term, "")
-		if err != nil || len(indexHits.Files) != want {
+		indexHits, err := store.SearchNodes(ctx, "one", []SearchRoot{{Account: "one", Scope: Space, Path: "/", Virtual: "/mnt", Type: "memory"}}, term, "", 10)
+		if err != nil || len(indexHits.Hits) != want {
 			t.Fatalf("index search %q, want %d: %+v, %v", term, want, indexHits, err)
 		}
 		libraryHits, err := store.LibraryList(ctx, "one", LibraryFilter{Category: "memory", Query: term})

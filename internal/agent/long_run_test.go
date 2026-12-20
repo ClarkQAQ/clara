@@ -47,7 +47,7 @@ func (m *longRunFixture) Stream(ctx context.Context, call model.Call) (model.Str
 	if m.steps == 1 {
 		command = "printf once >> long-task-probe.txt"
 	}
-	input, err := json.Marshal(map[string]string{"cmd": command, "workdir": "local:///mnt/space"})
+	input, err := json.Marshal(map[string]string{"cmd": command, "workdir": "local:///mnt"})
 	if err != nil {
 		return nil, err
 	}

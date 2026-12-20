@@ -174,21 +174,15 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 	if role.subagent() && role != generalRole && mode != prompt.Plan {
 		access = "read_only"
 	}
-	roots := []string{"local://" + agentfs.SpaceRoot}
+	roots := []string{"local://" + agentfs.MountRoot}
 	if j.personalizationAllowed() {
 		roots = append(roots, "local://"+agentfs.InstructionsPath)
 	}
 	roots = append(roots,
-		"local://"+agentfs.SkillPacksRoot, "local://"+agentfs.StickerPacksRoot, "local://"+agentfs.SharedRoot,
+		"local://"+agentfs.SharedRoot,
 	)
-	if s.Knowledge != nil {
-		roots = append(roots, "local://"+agentfs.WikiRoot)
-	}
-	if j.project != nil && j.project.ID != "" {
-		roots = append(roots, "local://"+agentfs.ProjectInstructionsRoot)
-	}
 	if !j.temporary {
-		roots = append(roots, "local://"+agentfs.MemoryPath, "local://"+agentfs.IndexRoot)
+		roots = append(roots, "local://"+agentfs.MemoryPath)
 	}
 	remote := (!role.subagent() || role == generalRole || role == verifierRole || mode == prompt.Plan) && j.remoteWorkspaceAllowed()
 	ssh := remote && s.Devices.SSHEnabled()
@@ -323,6 +317,7 @@ func assemblePrompt(j job, role agentRole, mode prompt.Mode, command string, too
 		Remote, SSH       bool
 		ReadOnly, CanCopy bool
 		ProjectWorkspace  bool
+		WorkspacePath     string
 		Project           bool
 		Personalized      bool
 		MemoryFiles       bool
@@ -330,7 +325,7 @@ func assemblePrompt(j job, role agentRole, mode prompt.Mode, command string, too
 	}{
 		Resident: role == residentRole, Remote: remote, SSH: ssh,
 		ReadOnly: role.subagent() && role != generalRole && mode != prompt.Plan, CanCopy: promptToolDescription(tools, "copy") != "",
-		ProjectWorkspace: workspaceRoot(j.project) != "", Project: j.project != nil && j.project.ID != "",
+		ProjectWorkspace: workspaceRoot(j.project) != "", WorkspacePath: agentfs.ProjectPath(workspaceRoot(j.project)), Project: j.project != nil && j.project.ID != "",
 		Personalized: j.personalizationAllowed(), MemoryFiles: !j.temporary,
 		Command: command, Pwd: promptToolDescription(tools, "pwd"),
 	}
@@ -338,7 +333,7 @@ func assemblePrompt(j job, role agentRole, mode prompt.Mode, command string, too
 	if err != nil {
 		return requestPrompt{}, err
 	}
-	params := &prompt.Parameters{PlanInterface: "chat interface", OmitSSH: !ssh, Paths: paths, ExamplePath: "local:///mnt/space/main.go", ExampleHeader: "/mnt/space/main.go"}
+	params := &prompt.Parameters{PlanInterface: "chat interface", OmitSSH: !ssh, Paths: paths, ExamplePath: (agentfs.Target{Scheme: "local", Path: data.WorkspacePath + "/main.go"}).String(), ExampleHeader: data.WorkspacePath + "/main.go"}
 	if data.Resident {
 		files := agentfs.Files{RemoteAllowed: true}
 		header, _ := files.ResolvePath(params.ExamplePath)
@@ -432,48 +427,37 @@ func (s *Service) accountPromptContext(ctx context.Context, j job, cwd string) (
 	if len(body) != 0 {
 		fragments = append(fragments, requestContext("workspace_instructions", "local://"+agentfs.InstructionsPath, "local:///mnt", string(body)))
 	}
-	if j.project != nil && j.project.ID != "" {
-		body, err := s.Blobs.Scope(blob.ProjectInstructions).Read(ctx, j.account, blob.ProjectInstructionsFile(j.project.ID))
-		if err != nil {
-			return nil, err
-		}
-		if len(body) != 0 {
-			fragments = append(fragments, requestContext("workspace_instructions", "local://"+agentfs.ProjectInstructionsPath, j.project.Title, string(body)))
-		}
-	}
-	space := agentfs.SpaceRoot
+	base := agentfs.ProjectPath(root)
+	space := base
 	target, err := agentfs.ResolveWorkspace(cwd, "", root)
 	if err == nil && target.Scheme == "local" && strings.HasPrefix(target.Path, space+"/") {
 		space = target.Path
 	}
-	files := agentfs.Files{Store: s.Blobs, Account: j.account, LocalRoot: root, Cwd: "local:///mnt/space", WorkspaceOptions: j.workspaceOptions()}
-	rules, err := corefs.InstructionsFrom(ctx, files, corefs.Path(agentfs.SpaceRoot), corefs.Path(space))
+	files := agentfs.Files{Store: s.Blobs, Account: j.account, LocalRoot: root, Cwd: "local:///mnt", WorkspaceOptions: j.workspaceOptions()}
+	rules, err := corefs.InstructionsFrom(ctx, files, corefs.Path(base), corefs.Path(space))
 	if err != nil {
 		return nil, err
 	}
 	if rules != "" {
-		fragments = append(fragments, requestContext("workspace_instructions", "local://"+space, "local://"+agentfs.SpaceRoot, rules))
+		fragments = append(fragments, requestContext("workspace_instructions", "local://"+space, "local://"+base, rules))
 	}
 	return fragments, nil
 }
 
 func (s *Service) promptSkillCatalog(ctx context.Context, account string, shared bool) (prompt.Fragment, error) {
-	kind, root, discover := "skills", agentfs.SkillPacksRoot, agentfs.DiscoverOwnedSkills
+	kind, root := "skills", agentfs.MountRoot
 	if shared {
-		kind, root, discover = "shared_skills", agentfs.SharedRoot, agentfs.DiscoverSharedSkills
+		kind, root = "shared_skills", agentfs.SharedRoot
 	}
-	var catalog []agentfs.SkillManifest
-	err := discover(ctx, s.Blobs, account, func(skill agentfs.SkillManifest) error {
-		catalog = append(catalog, skill)
-		return nil
-	})
-	if err != nil {
+	space := agentfs.Namespace{Store: s.Blobs, Account: account}
+	catalog, err := space.SkillPreview(ctx, root)
+	if err != nil || len(catalog.Hits) == 0 {
 		return prompt.Fragment{}, err
 	}
-	if len(catalog) == 0 {
-		return prompt.Fragment{}, nil
-	}
-	text, err := prompts.Render("skill-catalog", catalog)
+	text, err := prompts.Render("skill-catalog", struct {
+		Root string
+		blob.SearchPage
+	}{root, catalog})
 	if err != nil {
 		return prompt.Fragment{}, err
 	}

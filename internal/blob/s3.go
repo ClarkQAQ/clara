@@ -402,9 +402,10 @@ func s3ObjectURL(endpoint url.URL, key string) url.URL {
 }
 
 type s3Payload struct {
-	body io.ReadSeeker
-	size int64
-	hash string
+	query url.Values
+	body  io.ReadSeeker
+	size  int64
+	hash  string
 }
 
 // The HTTP transport may close the body asynchronously. Closing this wrapper
@@ -435,6 +436,7 @@ func (s objectStore) request(ctx context.Context, endpoint url.URL, method, key 
 		return nil, err
 	}
 	objectURL := s3ObjectURL(endpoint, key)
+	objectURL.RawQuery = payload.query.Encode()
 	address := objectURL.String()
 	host := s3RequestHost(objectURL)
 	if payload.hash == "" {

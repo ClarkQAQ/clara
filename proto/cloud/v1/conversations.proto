@@ -5,7 +5,7 @@ package cloud.v1;
 option go_package = "clara/internal/rpc/cloud/v1;cloudv1";
 
 import "cloud/v1/preferences.proto";
-import "cloud/v1/knowledge_spaces.proto";
+import "cloud/v1/pages.proto";
 import "cloud/v1/workspace.proto";
 import "google/protobuf/struct.proto";
 import "cloud/v1/errors.proto";
@@ -52,7 +52,7 @@ message Conversation {
   string branch_source_title = 20;
   // Sequence number of the last inherited message in the branch.
   int64 branch_after_message_sequence = 21;
-  // Extensible conversation metadata. Unknown fields are preserved. The recognized context field describes the default knowledge space.
+  // Extensible conversation metadata. Unknown fields are preserved. The recognized context field identifies the default page.
   google.protobuf.Struct meta = 22;
   // The personalization choice for this temporary conversation. Absent for legacy and saved chats.
   optional bool temporary_personalization = 23;
@@ -72,6 +72,8 @@ message FileAttachment {
   bool directory = 4;
   // Stable libfile_ ID in the account library.
   string file_id = 5;
+  // Optional display intent. A sticker is rendered inline in the message.
+  string send_type = 6;
 }
 
 // The recorded identity of the Agent that sent a message on behalf of another party.
@@ -165,7 +167,7 @@ message ChatMessage {
   // Feedback version for identifying newer updates.
   int64 feedback_revision = 18;
   repeated KnowledgeReference knowledge_references = 19;
-  // Knowledge space and page context captured at submission.
+  // Page context captured at submission.
   KnowledgeReference knowledge_context = 20;
   // Contents of a standalone file message. Omitted for text messages.
   FileAttachment attachment = 21;
@@ -609,13 +611,11 @@ message ComposerChat {
   string title = 2;
 }
 
-// Display information captured when the user selected a Wiki page or space.
+// Display information captured when the user selected a page.
 message ComposerWiki {
-  string space_id = 1;
   string page_id = 2;
   string title = 3;
   string description = 4;
-  string space_name = 5;
 }
 
 message ResolveComposerReferencesRequest {
@@ -625,7 +625,7 @@ message ResolveComposerReferencesRequest {
   repeated string skill_paths = 2;
 }
 
-// Only available references are included. Match skills by ID or path and Wiki items by space and page ID.
+// Only available references are included. Match skills by ID or path and pages by their stable file ID.
 message ResolveComposerReferencesResponse {
   repeated Skill skills = 1;
   repeated ComposerWiki wiki = 2;
@@ -763,7 +763,7 @@ message QueuedMessage {
   repeated KnowledgeReference knowledge_references = 11;
   // Compatibility field for older clients. Account roles and work mode now determine write access to materials.
   bool knowledge_edit = 12 [deprecated = true];
-  // Knowledge space and page context captured at submission.
+  // Page context captured at submission.
   KnowledgeReference knowledge_context = 13;
   // Original inline references and text for queue display and withdrawal.
   ComposerContent composer_content = 14;

@@ -26,8 +26,6 @@ const (
 	FieldJoinedAt = "joined_at"
 	// FieldJoinedSequence holds the string denoting the joined_sequence field in the database.
 	FieldJoinedSequence = "joined_sequence"
-	// FieldSkillVersion holds the string denoting the skill_version field in the database.
-	FieldSkillVersion = "skill_version"
 	// EdgeOwner holds the string denoting the owner edge name in mutations.
 	EdgeOwner = "owner"
 	// EdgeRecipient holds the string denoting the recipient edge name in mutations.
@@ -60,7 +58,6 @@ var Columns = []string{
 	FieldCreatedAt,
 	FieldJoinedAt,
 	FieldJoinedSequence,
-	FieldSkillVersion,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -80,8 +77,6 @@ var (
 	DefaultJoinedAt int64
 	// DefaultJoinedSequence holds the default value on creation for the "joined_sequence" field.
 	DefaultJoinedSequence int64
-	// DefaultSkillVersion holds the default value on creation for the "skill_version" field.
-	DefaultSkillVersion string
 )
 
 // OrderOption defines the ordering options for the StorageGrant queries.
@@ -125,11 +120,6 @@ func ByJoinedAt(opts ...sql.OrderTermOption) OrderOption {
 // ByJoinedSequence orders the results by the joined_sequence field.
 func ByJoinedSequence(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldJoinedSequence, opts...).ToFunc()
-}
-
-// BySkillVersion orders the results by the skill_version field.
-func BySkillVersion(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldSkillVersion, opts...).ToFunc()
 }
 
 // ByOwnerField orders the results by owner field.

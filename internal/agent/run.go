@@ -467,7 +467,7 @@ func (s *Service) save(ctx context.Context, j job, state *checkpoint) error {
 func withAttachments(body string, files []MessageAttachment, root string) string {
 	var direct, quoted strings.Builder
 	direct.WriteString(body)
-	for _, file := range visibleAttachments(files, root) {
+	for _, file := range files {
 		label := "Attachment: "
 		if file.Directory {
 			label = "Folder attachment: "
@@ -489,7 +489,7 @@ func withAttachments(body string, files []MessageAttachment, root string) string
 func inputAttachmentURI(file MessageAttachment) string {
 	name := file.Path
 	if !blob.IsConversationFilePath(name) {
-		name = agentfs.SpaceRoot + name
+		name = agentfs.MountRoot + name
 	}
 	return (agentfs.Target{Scheme: "local", Path: name}).String()
 }
@@ -885,7 +885,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 	ctx = tool.WithPlanMode(ctx, j.inPlanMode())
 	details := role == codingRole
 	imageViews := newImageViewSession(s.runWorkspaceFiles(j, cwd), s.ImageReferenceSecrets, j.conversation, "", imageModelLimits(language))
-	tools = workspaceOperationTools(j, imageViews.appendTool(tools))
+	tools = imageViews.appendTool(tools)
 	var stepUsage model.Usage
 	var currentPrompt requestPrompt
 	var nextWindow json.RawMessage
@@ -982,7 +982,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			if childRole == generalRole && !j.inPlanMode() {
 				childJob := j
 				childJob.turn = j.turn + "/" + id.New("child")
-				taskTools = append(taskTools, workspaceOperationTools(childJob, childWorkspace.Tools().All())...)
+				taskTools = append(taskTools, childWorkspace.Tools().All()...)
 			} else if childRole != pdfRole || j.inPlanMode() {
 				files := childWorkspace.Tools()
 				taskTools = append(taskTools, files.Read(), files.List(), files.Stat(), files.Instructions(), files.Grep(), files.Glob(), files.Search())

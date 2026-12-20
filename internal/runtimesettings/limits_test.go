@@ -18,7 +18,17 @@ func TestLimitSettings(t *testing.T) {
 	if defaults["task_concurrency"] != 500 {
 		t.Fatalf("default task concurrency = %d, want 500", l.TaskConcurrency)
 	}
-	if len(defaults) != reflect.TypeOf(l).NumField() {
+	for _, key := range []string{"zip_bytes", "tree_bytes", "tree_entries"} {
+		if defaults[key] != 0 {
+			t.Fatal("archive default", key)
+		}
+		for _, n := range []int64{1, 0} {
+			if err := v.Overrides.Apply(map[string]int64{key: n}); err != nil || v.Limits().Entries()[key] != n {
+				t.Fatal(key, n, err)
+			}
+		}
+	}
+	if len(defaults) != reflect.TypeOf(l).NumField()-3 {
 		t.Fatal("missing a default")
 	}
 	for key, base := range defaults {

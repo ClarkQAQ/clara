@@ -4,8 +4,6 @@ import (
 	"context"
 	"slices"
 
-	"clara/internal/agentfs"
-	"clara/internal/blob"
 	"clara/internal/db/ent"
 )
 
@@ -15,11 +13,6 @@ func (s *Service) captureInputFiles(ctx context.Context, tx *ent.Tx, chat *ent.C
 	}
 	captured := make([]MessageAttachment, 0, len(files))
 	for _, item := range files {
-		if blob.ChatFileID(item.Path) == "" {
-			if _, allowed := agentfs.WorkspaceName(root, item.Path); !allowed {
-				return nil, ErrInvalid
-			}
-		}
 		ref, err := s.Blobs.ReferenceChatInput(ctx, tx, chat, item.Path, submission)
 		if err != nil {
 			return nil, err

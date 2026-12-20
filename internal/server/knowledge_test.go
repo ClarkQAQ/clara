@@ -3,6 +3,8 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -12,158 +14,27 @@ import (
 	"time"
 
 	"clara/internal/agent"
+	"clara/internal/blob"
 	"clara/internal/db/ent/run"
 	"clara/internal/knowledge"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
-	"clara/internal/runtimesettings"
+	"clara/internal/testutil/sharefixture"
+
 	"connectrpc.com/connect"
 )
 
-func TestKnowledgeRPCUsesFlatPages(t *testing.T) {
-	fixture := testLibrary(t, 0)
-	fixture.app.Knowledge = knowledge.New(fixture.app.Auth.DB, fixture.app.Blobs)
-	host := httptest.NewServer(fixture.app.Handler(fixture.app.Auth.Config))
-	defer host.Close()
-	client := cloudv1connect.NewKnowledgeSpacesServiceClient(host.Client(), host.URL+"/api/rpc", connect.WithProtoJSON())
-	ctx := t.Context()
-
-	space, err := client.CreateSpace(ctx, wikiRequest(fixture, "one", &v1.CreateKnowledgeSpaceRequest{Name: "Handbook"}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	spaceID := space.Msg.Id
-	page, err := client.CreatePage(ctx, wikiRequest(fixture, "one", &v1.CreateKnowledgePageRequest{SpaceId: spaceID, Title: "Overview"}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	pageID := page.Msg.Id
-	if _, err := client.ListPages(ctx, wikiRequest(fixture, "one", &v1.ListKnowledgePagesRequest{SpaceId: spaceID, ParentId: pageID})); connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Fatalf("list child pages: %v", err)
-	}
-	if _, err := client.CreatePage(ctx, wikiRequest(fixture, "one", &v1.CreateKnowledgePageRequest{SpaceId: spaceID, ParentId: pageID, Title: "Nested"})); connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Fatalf("create child page: %v", err)
-	}
-	if _, err := client.UpdatePage(ctx, wikiRequest(fixture, "one", &v1.UpdateKnowledgePageRequest{SpaceId: spaceID, PageId: pageID, ParentId: "parent", Title: "Nested"})); connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Fatalf("move page under a parent: %v", err)
-	}
-
-	if err := fixture.app.Auth.DB.WikiPage.UpdateOneID(pageID).SetParentID("former-parent").Exec(ctx); err != nil {
-		t.Fatal(err)
-	}
-	pages, err := client.ListPages(ctx, wikiRequest(fixture, "one", &v1.ListKnowledgePagesRequest{SpaceId: spaceID}))
-	if err != nil || len(pages.Msg.Pages) != 1 || pages.Msg.Pages[0].Id != pageID || pages.Msg.Pages[0].GetParentId() != "" {
-		t.Fatalf("flat page list: %v, %v", pages, err)
-	}
-}
-
-func TestKnowledgeRPCSpaceMarkdown(t *testing.T) {
-	fixture := testLibrary(t, 0)
-	service := knowledge.New(fixture.app.Auth.DB, fixture.app.Blobs)
-	fixture.app.Knowledge = service
-	host := httptest.NewServer(fixture.app.Handler(fixture.app.Auth.Config))
-	defer host.Close()
-	client := cloudv1connect.NewKnowledgeSpacesServiceClient(host.Client(), host.URL+"/api/rpc", connect.WithProtoJSON())
-	ctx := t.Context()
-	const description = "\u76ee\u5f55\u6458\u8981"
-	created, err := client.CreateSpace(ctx, wikiRequest(fixture, "one", &v1.CreateKnowledgeSpaceRequest{Name: "\u56e2\u961f\u624b\u518c", Description: description}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	key := &v1.KnowledgeSpaceKey{SpaceId: created.Msg.Id}
-	initial, err := client.GetSpace(ctx, wikiRequest(fixture, "one", key))
-	if err != nil || initial.Msg.Markdown == nil || initial.Msg.GetMarkdown() != "" {
-		t.Fatalf("initial space detail: %+v, %v", initial, err)
-	}
-
-	const agentSource = "~~~sh`legacy\nprintf hi\n~~~\n"
-	name := "/" + key.SpaceId + "/space.md"
-	_, digest, err := service.StorageRead(ctx, "one", name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw := []byte("---\ntype: Knowledge Space\ntitle: \u56e2\u961f\u624b\u518c\ndescription: " + description + "\ncustom: agent-metadata\n---\n" + agentSource)
-	if err := service.StorageWrite(ctx, "one", name, raw, false, true, digest, "agent-space-edit"); err != nil {
-		t.Fatal(err)
-	}
-	afterAgent, err := client.GetSpace(ctx, wikiRequest(fixture, "one", key))
-	if err != nil || afterAgent.Msg.GetMarkdown() != agentSource || afterAgent.Msg.MetadataRevision <= initial.Msg.MetadataRevision {
-		t.Fatalf("agent source and version: %+v, %v", afterAgent, err)
-	}
-	list, err := client.ListSpaces(ctx, wikiRequest(fixture, "one", &v1.ListKnowledgeSpacesRequest{}))
-	if err != nil || len(list.Msg.Spaces) != 1 || list.Msg.Spaces[0].Markdown != nil || list.Msg.Spaces[0].Description != description {
-		t.Fatalf("summary should return only space metadata: %+v, %v", list, err)
-	}
-
-	const newName = "\u53d1\u5e03\u624b\u518c"
-	update := func(actor string, base *int64, markdown *string) (*connect.Response[v1.KnowledgeSpace], error) {
-		return client.UpdateSpace(ctx, wikiRequest(fixture, actor, &v1.UpdateKnowledgeSpaceRequest{
-			SpaceId: key.SpaceId, Name: newName, Description: description, BaseMetadataRevision: base, Markdown: markdown,
-		}))
-	}
-	source := "\u53d1\u5e03\u6d41\u7a0b\r\n========\r\n\r\n* \u9a8c\u8bc1\r\n\r\n"
-	if _, err := update("one", nil, &source); connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Fatalf("source with missing base returned %v", err)
-	}
-	if _, err := update("one", &initial.Msg.MetadataRevision, &source); connect.CodeOf(err) != connect.CodeAborted {
-		t.Fatalf("source with stale base returned %v", err)
-	}
-	sharing := cloudv1connect.NewSharingServiceClient(host.Client(), host.URL+"/api/rpc")
-	invite := createTestShareLink(t, sharing, fixture, &v1.ShareTarget{SpaceId: key.SpaceId}, "editor")
-	acceptTestShareLink(t, sharing, fixture, invite, "two")
-	sharedSpace, err := client.GetSpace(ctx, wikiRequest(fixture, "two", key))
-	if err != nil || sharedSpace.Msg.GetMarkdown() != agentSource {
-		t.Fatalf("member should see source: %+v, %v", sharedSpace, err)
-	}
-	if _, err := update("two", &afterAgent.Msg.MetadataRevision, &source); connect.CodeOf(err) != connect.CodePermissionDenied {
-		t.Fatalf("editor source update returned %v", err)
-	}
-
-	renamed, err := update("one", &afterAgent.Msg.MetadataRevision, nil)
-	if err != nil || renamed.Msg.Name != newName || renamed.Msg.GetMarkdown() != agentSource {
-		t.Fatalf("metadata-only update should preserve legacy source: %+v, %v", renamed, err)
-	}
-	for _, invalid := range []string{"\x00", strings.Repeat("a", fixture.app.Blobs.Limits().WikiBytes+1), agentSource + "changed"} {
-		if _, err := update("one", &renamed.Msg.MetadataRevision, &invalid); connect.CodeOf(err) != connect.CodeInvalidArgument {
-			t.Fatalf("invalid Markdown was not rejected: %v", err)
-		}
-	}
-	saved, err := update("one", &renamed.Msg.MetadataRevision, &source)
-	if err != nil || saved.Msg.GetMarkdown() != source || saved.Msg.Description != description {
-		t.Fatalf("saved Markdown: %+v, %v", saved, err)
-	}
-	stored, _, err := service.StorageRead(ctx, "one", name)
-	if err != nil || !strings.HasSuffix(string(stored), "---\n"+source) || !strings.Contains(string(stored), "custom: agent-metadata\n") {
-		t.Fatalf("space.md lost content or metadata: %q, %v", stored, err)
-	}
-	empty := ""
-	cleared, err := update("one", &saved.Msg.MetadataRevision, &empty)
-	if err != nil || cleared.Msg.Markdown == nil || cleared.Msg.GetMarkdown() != "" || cleared.Msg.Description != description {
-		t.Fatalf("clear should keep only the metadata: %+v, %v", cleared, err)
-	}
-}
-
 func TestKnowledgeRPCMarkdownSource(t *testing.T) {
 	fixture := testLibrary(t, 0)
-	// The stored document includes the OKF header in addition to the Markdown.
-	settings, err := runtimesettings.Open(t.Context(), fixture.app.Auth.DB)
-	if err != nil {
-		t.Fatal(err)
-	}
-	fixture.app.Blobs.UseRuntimeSettings(settings)
 	fixture.app.Knowledge = knowledge.New(fixture.app.Auth.DB, fixture.app.Blobs)
 	host := httptest.NewServer(fixture.app.Handler(fixture.app.Auth.Config))
 	defer host.Close()
-	client := cloudv1connect.NewKnowledgeSpacesServiceClient(host.Client(), host.URL+"/api/rpc")
+	client := cloudv1connect.NewPagesServiceClient(host.Client(), host.URL+"/api/rpc")
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 
-	space, err := client.CreateSpace(ctx, wikiRequest(fixture, "one", &v1.CreateKnowledgeSpaceRequest{Name: "\u56e2\u961f\u624b\u518c"}))
-	if err != nil {
-		t.Fatal(err)
-	}
 	created, err := client.CreatePage(ctx, wikiRequest(fixture, "one", &v1.CreateKnowledgePageRequest{
-		SpaceId: space.Msg.Id, Title: "\u90e8\u7f72\u624b\u518c", Description: "\u53d1\u5e03\u8bf4\u660e", Tags: []string{"\u6d41\u7a0b"},
+		Title: "\u90e8\u7f72\u624b\u518c", Description: "\u53d1\u5e03\u8bf4\u660e", Tags: []string{"\u6d41\u7a0b"},
 		Markdown: "# \u53d1\u5e03\u8bf4\u660e\n\n- \u56de\u6eda\n\n[\u5165\u53e3](https://example.com)",
 	}))
 	if err != nil {
@@ -171,7 +42,7 @@ func TestKnowledgeRPCMarkdownSource(t *testing.T) {
 	}
 	page := created.Msg
 	stream, err := client.WatchPage(ctx, wikiRequest(fixture, "one", &v1.WatchKnowledgePageRequest{
-		SpaceId: page.SpaceId, PageId: page.Id, ClientId: "one:legacy-tab", AfterRevision: page.Revision,
+		PageId: page.Id, SessionId: page.SessionId, ClientId: "one:editor-tab", AfterRevision: page.Revision,
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -184,7 +55,7 @@ func TestKnowledgeRPCMarkdownSource(t *testing.T) {
 	source := "\u53d1\u5e03\u8bf4\u660e\n========\n\n* \u56de\u6eda\n\n[\u5165\u53e3][release]\n\n[release]: https://example.com\n\n"
 	apply := func(operation string, base int64, markdown *string, steps []string) (*connect.Response[v1.ApplyKnowledgePageStepsResponse], error) {
 		return client.ApplyPageSteps(ctx, wikiRequest(fixture, "one", &v1.ApplyKnowledgePageStepsRequest{
-			SpaceId: page.SpaceId, PageId: page.Id, BaseRevision: base, ClientId: "one:source-tab",
+			PageId: page.Id, SessionId: page.SessionId, BaseRevision: base, ClientId: "one:source-tab",
 			OperationId: operation, Markdown: markdown, StepsJson: steps,
 		}))
 	}
@@ -203,9 +74,9 @@ func TestKnowledgeRPCMarkdownSource(t *testing.T) {
 		t.Fatalf("source-only formatting should advance the revision of an equivalent document: %+v", saved)
 	}
 	if !stream.Receive() || stream.Msg().GetBatch().GetToRevision() != saved.Revision {
-		t.Fatalf("legacy stream did not receive the source edit: %+v, %v", stream.Msg(), stream.Err())
+		t.Fatalf("editor stream did not receive the source edit: %+v, %v", stream.Msg(), stream.Err())
 	}
-	key := &v1.KnowledgePageKey{SpaceId: page.SpaceId, PageId: page.Id}
+	key := &v1.KnowledgePageKey{PageId: page.Id}
 	reloaded, err := client.GetPage(ctx, wikiRequest(fixture, "one", key))
 	if err != nil || reloaded.Msg.Markdown != source || reloaded.Msg.Description != page.Description || !slices.Equal(reloaded.Msg.Tags, page.Tags) {
 		t.Fatalf("stored source or metadata changed: %+v, %v", reloaded, err)
@@ -225,13 +96,18 @@ func TestKnowledgeRPCMarkdownSource(t *testing.T) {
 	if err != nil || cleared.Msg.Page.Markdown != "" || cleared.Msg.Page.Revision != saved.Revision+1 {
 		t.Fatalf("explicit empty source did not clear the page: %+v, %v", cleared, err)
 	}
-	oversize := strings.Repeat("a", fixture.app.Blobs.Limits().WikiBytes+1)
+	header, err := fixture.app.Blobs.Stat(ctx, "one", "/"+page.Title+".md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	available := int(fixture.app.Blobs.FileLimit("text") - header.Size)
+	oversize := strings.Repeat("a", available+1)
 	if _, err := apply("large-edit", cleared.Msg.Page.Revision, &oversize, nil); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("oversize source returned %v", err)
 	}
 	const prefix = "a***\n\n```text\n"
 	const suffix = "\n```"
-	withinLimit := prefix + strings.Repeat("a", fixture.app.Blobs.Limits().WikiBytes-len(prefix)-len(suffix)) + suffix
+	withinLimit := prefix + strings.Repeat("a", available-len(prefix)-len(suffix)) + suffix
 	updated, err := apply("escaped-source", cleared.Msg.Page.Revision, &withinLimit, nil)
 	if err != nil || updated.Msg.Page.Markdown != withinLimit {
 		t.Fatalf("source is within the limit before serialization: %v", err)
@@ -243,44 +119,33 @@ func TestKnowledgeRPCSharingAndLiveRevocation(t *testing.T) {
 	fixture.app.Knowledge = knowledge.New(fixture.app.Auth.DB, fixture.app.Blobs)
 	host := httptest.NewServer(fixture.app.Handler(fixture.app.Auth.Config))
 	defer host.Close()
-	client := cloudv1connect.NewKnowledgeSpacesServiceClient(host.Client(), host.URL+"/api/rpc")
+	client := cloudv1connect.NewPagesServiceClient(host.Client(), host.URL+"/api/rpc")
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 
-	newSpace, err := client.CreateSpace(ctx, wikiRequest(fixture, "one", &v1.CreateKnowledgeSpaceRequest{Name: "\u56e2\u961f\u624b\u518c"}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	spaceID := newSpace.Msg.Id
 	created, err := client.CreatePage(ctx, wikiRequest(fixture, "one", &v1.CreateKnowledgePageRequest{
-		SpaceId: spaceID, Title: "\u90e8\u7f72\u624b\u518c", Markdown: "\u53d1\u5e03\u8bf4\u660e",
+		Title: "\u90e8\u7f72\u624b\u518c", Markdown: "\u53d1\u5e03\u8bf4\u660e",
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	pageID := created.Msg.Id
-	page := &v1.KnowledgePageKey{SpaceId: spaceID, PageId: pageID}
+	page := &v1.KnowledgePageKey{PageId: pageID}
 	if _, err := client.GetPage(ctx, wikiRequest(fixture, "two", page)); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("unshared page returned %v", err)
 	}
 	sharing := cloudv1connect.NewSharingServiceClient(host.Client(), host.URL+"/api/rpc")
-	invite := createTestShareLink(t, sharing, fixture, &v1.ShareTarget{SpaceId: spaceID}, "editor")
+	invite := createTestShareLink(t, sharing, fixture, &v1.ShareTarget{EntryId: pageID}, "editor")
 	previews, err := sharing.PreviewShareLink(ctx, connect.NewRequest(&v1.PreviewShareLinkRequest{Token: invite.Token}))
-	if err != nil || previews.Msg.Status != "active" || previews.Msg.Kind != "space" || previews.Msg.SpaceId != "" {
+	if err != nil || previews.Msg.Status != "active" || previews.Msg.Kind != "page" || previews.Msg.EntryId != "" {
 		t.Fatalf("public space preview: %v, %v", previews, err)
 	}
-	if accepted := acceptTestShareLink(t, sharing, fixture, invite, "two"); accepted.SpaceId != spaceID {
+	if accepted := acceptTestShareLink(t, sharing, fixture, invite, "two"); accepted.EntryId != pageID {
 		t.Fatalf("space destination: %v", accepted)
-	}
-	for _, actor := range []string{"one", "two"} {
-		list, err := client.ListSpaces(ctx, wikiRequest(fixture, actor, &v1.ListKnowledgeSpacesRequest{}))
-		if err != nil || len(list.Msg.Spaces) != 1 || !list.Msg.Spaces[0].Shared {
-			t.Fatalf("%s shared space: %+v, %v", actor, list, err)
-		}
 	}
 	const tabTwo = "two:session-tab-two"
 	stream, err := client.WatchPage(ctx, wikiRequest(fixture, "two", &v1.WatchKnowledgePageRequest{
-		SpaceId: spaceID, PageId: pageID, ClientId: tabTwo, AfterRevision: created.Msg.Revision,
+		PageId: pageID, SessionId: created.Msg.SessionId, ClientId: tabTwo, AfterRevision: created.Msg.Revision,
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -290,7 +155,7 @@ func TestKnowledgeRPCSharingAndLiveRevocation(t *testing.T) {
 		t.Fatalf("initial stream presence: %v", stream.Err())
 	}
 	steps := &v1.ApplyKnowledgePageStepsRequest{
-		SpaceId: spaceID, PageId: pageID, BaseRevision: created.Msg.Revision, ClientId: tabTwo, OperationId: "operation-one",
+		PageId: pageID, SessionId: created.Msg.SessionId, BaseRevision: created.Msg.Revision, ClientId: tabTwo, OperationId: "operation-one",
 		StepsJson: []string{"{\"stepType\":\"replace\",\"from\":5,\"to\":5,\"slice\":{\"content\":[{\"type\":\"text\",\"text\":\"\u4e0e\u56de\u6eda\"}]}}"},
 	}
 	if _, err := client.ApplyPageSteps(ctx, wikiRequest(fixture, "one", steps)); connect.CodeOf(err) != connect.CodeInvalidArgument {
@@ -306,31 +171,48 @@ func TestKnowledgeRPCSharingAndLiveRevocation(t *testing.T) {
 	}
 	search, err := client.SearchPages(ctx, wikiRequest(fixture, "two", &v1.SearchKnowledgePagesRequest{Query: "\u90e8\u7f72"}))
 	if err != nil || len(search.Msg.Hits) != 1 || search.Msg.Hits[0].Page.Id != pageID || search.Msg.Hits[0].Snippet != "" ||
-		search.Msg.Hits[0].Page.Revision != applied.Msg.Page.Revision {
+		search.Msg.Hits[0].Page.Markdown != "" {
 		t.Fatalf("title search after edit: %+v, %v", search, err)
 	}
 	bodyHits, err := client.SearchPages(ctx, wikiRequest(fixture, "two", &v1.SearchKnowledgePagesRequest{Query: "\u56de\u6eda"}))
 	if err != nil || len(bodyHits.Msg.Hits) != 0 {
 		t.Fatalf("body search after edit: %+v, %v", bodyHits, err)
 	}
-	base := "/api/knowledge/spaces/" + spaceID + "/pages/" + pageID + "/attachments"
-	raw := fixture.request(t, "two", http.MethodPost, base+"?name=file.txt", []byte("team attachment"), http.StatusCreated)
-	var file struct{ ID string }
-	if err := json.Unmarshal(raw.Body.Bytes(), &file); err != nil || file.ID == "" {
-		t.Fatalf("upload: %s, %v", raw.Body.String(), err)
+	draft := "pending"
+	cursor := &v1.UpdateKnowledgePagePresenceRequest{
+		PageId: pageID, SessionId: created.Msg.SessionId, ClientId: tabTwo, Revision: applied.Msg.Page.Revision, Field: "description", Draft: &draft,
 	}
-	attachmentPath := base + "/" + file.ID
-	fixture.request(t, "", http.MethodGet, attachmentPath, nil, http.StatusUnauthorized)
-	got := fixture.request(t, "one", http.MethodGet, attachmentPath, nil, http.StatusOK)
-	if got.Body.String() != "team attachment" || !strings.Contains(got.Header().Get("Content-Disposition"), "attachment;") || got.Header().Get("Cache-Control") != "private, no-store" {
-		t.Fatalf("download: %+v, %q", got.Header(), got.Body.String())
-	}
-	if _, err := client.RemoveMember(ctx, wikiRequest(fixture, "one", &v1.KnowledgeMemberKey{SpaceId: spaceID, AccountId: "two"})); err != nil {
+	if _, err := client.UpdatePagePresence(ctx, wikiRequest(fixture, "two", cursor)); err != nil {
 		t.Fatal(err)
 	}
-	list, err := client.ListSpaces(ctx, wikiRequest(fixture, "one", &v1.ListKnowledgeSpacesRequest{}))
-	if err != nil || len(list.Msg.Spaces) != 1 || list.Msg.Spaces[0].Shared {
-		t.Fatalf("sharing after removal: %+v, %v", list, err)
+	observer, err := client.WatchPage(ctx, wikiRequest(fixture, "one", &v1.WatchKnowledgePageRequest{
+		PageId: pageID, SessionId: created.Msg.SessionId, ClientId: steps.ClientId, AfterRevision: applied.Msg.Page.Revision,
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer observer.Close()
+	checkDraft := func(want string) {
+		t.Helper()
+		if !observer.Receive() {
+			t.Fatal(observer.Err())
+		}
+		peers := observer.Msg().GetPresence().GetViewers()
+		if len(peers) != 1 || peers[0].ClientId != tabTwo || peers[0].GetDraft() != want {
+			t.Fatalf("expected draft %q, got %v", want, peers)
+		}
+	}
+	checkDraft(draft)
+	if _, err := fixture.app.Blobs.UpdateMember(ctx, "one", pageID, "two", blob.ShareViewer); err != nil {
+		t.Fatal(err)
+	}
+	checkDraft("")
+	if _, err := client.UpdatePagePresence(ctx, wikiRequest(fixture, "two", cursor)); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("viewer draft: %v", err)
+	}
+	fixture.request(t, "two", http.MethodPost, "/api/pages/"+pageID+"/attachments?name=file.txt", []byte("retired"), http.StatusNotFound)
+	if err := fixture.app.Blobs.RemoveMember(ctx, "one", pageID, "two"); err != nil {
+		t.Fatal(err)
 	}
 	for stream.Receive() {
 		if stream.Msg().GetBatch() != nil {
@@ -339,52 +221,6 @@ func TestKnowledgeRPCSharingAndLiveRevocation(t *testing.T) {
 	}
 	if connect.CodeOf(stream.Err()) != connect.CodeNotFound {
 		t.Fatalf("revoked stream finished with %v", stream.Err())
-	}
-	fixture.request(t, "two", http.MethodGet, attachmentPath, nil, http.StatusNotFound)
-}
-
-func TestKnowledgeAttachmentUploadRetry(t *testing.T) {
-	fixture := testLibrary(t, 0)
-	service := knowledge.New(fixture.app.Auth.DB, fixture.app.Blobs)
-	fixture.app.Knowledge = service
-	ctx := t.Context()
-	space, err := service.CreateSpace(ctx, "one", "Manuals", "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	page, err := service.CreatePage(ctx, "one", space.ID, knowledge.CreatePageInput{Title: "Runbook"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	handler := fixture.app.Handler(fixture.app.Auth.Config)
-	route := "/api/knowledge/spaces/" + space.ID + "/pages/" + page.ID + "/attachments?name=file.txt"
-	upload := func(key string) knowledge.Attachment {
-		t.Helper()
-		request := httptest.NewRequest(http.MethodPost, route, strings.NewReader("attachment fixture")).WithContext(ctx)
-		request.Header.Set("Authorization", "Bearer "+fixture.token["one"])
-		if key != "" {
-			request.Header.Set("Idempotency-Key", key)
-		}
-		response := httptest.NewRecorder()
-		handler.ServeHTTP(response, request)
-		if response.Code != http.StatusCreated {
-			t.Fatalf("upload returned %d: %s", response.Code, response.Body.String())
-		}
-		var file knowledge.Attachment
-		if err := json.Unmarshal(response.Body.Bytes(), &file); err != nil || file.ID == "" {
-			t.Fatalf("upload response: %+v, %v", file, err)
-		}
-		return file
-	}
-	first := upload("attachment-request")
-	if retried := upload("attachment-request"); retried != first {
-		t.Fatalf("retry changed attachment %+v to %+v", first, retried)
-	}
-	if standalone := upload(""); standalone.ID == first.ID {
-		t.Fatal("a new upload reused an earlier attachment")
-	}
-	if files, err := service.ListAttachments(ctx, "one", space.ID, page.ID); err != nil || len(files) != 2 || !slices.Contains(files, first) {
-		t.Fatalf("attachments after two uploads and one retry: %+v, %v", files, err)
 	}
 }
 
@@ -399,15 +235,15 @@ func TestKnowledgePageChatEntersConversationWorkspace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	space, err := app.Knowledge.CreateSpace(ctx, "one", "\u56e2\u961f\u624b\u518c", "")
+	space, err := app.Blobs.CreateLibraryNode(ctx, "one", "folder", "\u56e2\u961f\u624b\u518c", "root")
 	if err != nil {
 		t.Fatal(err)
 	}
-	page, err := app.Knowledge.CreatePage(ctx, "one", space.ID, knowledge.CreatePageInput{Title: "\u90e8\u7f72\u6587\u6863"})
+	page, err := app.Knowledge.CreatePage(ctx, "one", knowledge.CreatePageInput{ParentID: space.ID, Title: "\u90e8\u7f72\u6587\u6863"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	chat, err := app.OpenPageChat(ctx, wikiRequest(fixture, "one", &v1.KnowledgePageKey{SpaceId: space.ID, PageId: page.ID}))
+	chat, err := app.OpenPageChat(ctx, wikiRequest(fixture, "one", &v1.KnowledgePageKey{PageId: page.ID}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -445,4 +281,207 @@ func wikiRequest[T any](fixture libraryFixture, actor string, body *T) *connect.
 	req := connect.NewRequest(body)
 	req.Header().Set("Authorization", "Bearer "+fixture.token[actor])
 	return req
+}
+
+func TestDocumentPresenceAndExternalUpdates(t *testing.T) {
+	f := testLibrary(t, 0)
+	s := knowledge.New(f.app.Auth.DB, f.app.Blobs)
+	f.app.Knowledge = s
+	host := httptest.NewServer(f.app.Handler(f.app.Auth.Config))
+	defer host.Close()
+	client := cloudv1connect.NewPagesServiceClient(host.Client(), host.URL+"/api/rpc")
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	page, err := client.CreatePage(ctx, wikiRequest(f, "one", &v1.CreateKnowledgePageRequest{
+		Kind: "memory", Title: "Checklist", Markdown: "Draft",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := page.Msg
+	if p.Kind != "memory" || p.SessionId == "" || !p.CanRename {
+		t.Fatalf("created document: %+v", p)
+	}
+	const a, b = "one:editor-window-a", "one:editor-window-b"
+	watch := func(clientID string) *connect.ServerStreamForClient[v1.WatchKnowledgePageResponse] {
+		stream, err := client.WatchPage(ctx, wikiRequest(f, "one", &v1.WatchKnowledgePageRequest{PageId: p.Id, ClientId: clientID, SessionId: p.SessionId}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !stream.Receive() || stream.Msg().GetPresence() == nil {
+			t.Fatalf("no initial presence: %v", stream.Err())
+		}
+		return stream
+	}
+	first := watch(a)
+	defer first.Close()
+	second := watch(b)
+	defer second.Close()
+	if !first.Receive() || len(first.Msg().GetPresence().GetViewers()) != 1 {
+		t.Fatalf("new peer: %v", first.Err())
+	}
+	for _, field := range []string{"title", "description", "tags", "frontmatter"} {
+		draft := "pending " + field
+		_, err = client.UpdatePagePresence(ctx, wikiRequest(f, "one", &v1.UpdateKnowledgePagePresenceRequest{
+			PageId: p.Id, SessionId: p.SessionId, ClientId: b, Mode: "source", Field: field, Draft: &draft, Anchor: 2, Head: 4,
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !first.Receive() {
+			t.Fatal(first.Err())
+		}
+		peers := first.Msg().GetPresence().GetViewers()
+		if len(peers) != 1 || peers[0].Name != "one" || peers[0].GetDraft() != draft || peers[0].Field != field || peers[0].Anchor != 2 || peers[0].Head != 4 {
+			t.Fatalf("selection and draft for %s: %+v", field, peers)
+		}
+	}
+	raw, err := f.app.Blobs.Read(ctx, "one", "/Checklist.md")
+	if err != nil || strings.Contains(string(raw), "pending") {
+		t.Fatalf("draft persisted: %v, %q", err, raw)
+	}
+	custom := `{"nested":{"priority":2}}`
+	meta := &v1.UpdateKnowledgePageRequest{
+		PageId: p.Id, SessionId: p.SessionId, Title: "Shared", Description: "Notes", Tags: []string{"test"}, BaseMetadataRevision: &p.MetadataRevision, FrontmatterJson: &custom,
+	}
+	if _, err = client.UpdatePage(ctx, wikiRequest(f, "one", meta)); err != nil {
+		t.Fatal(err)
+	}
+	if !first.Receive() {
+		t.Fatal(first.Err())
+	}
+	snapshot := first.Msg().GetPage()
+	if snapshot == nil || snapshot.Title != meta.Title || snapshot.Description != meta.Description || snapshot.FrontmatterJson != custom ||
+		!slices.Equal(snapshot.Tags, meta.Tags) || snapshot.SessionId != p.SessionId || snapshot.MetadataRevision != 1 || snapshot.Revision != 0 {
+		t.Fatalf("metadata snapshot: %v", snapshot)
+	}
+	if _, err = client.UpdatePage(ctx, wikiRequest(f, "one", meta)); connect.CodeOf(err) != connect.CodeAborted {
+		t.Fatalf("stale update: %v", err)
+	}
+	raw, err = f.app.Blobs.Read(ctx, "one", "/Shared.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := uint32(len(raw) - len(p.Markdown))
+	stop, err := s.BeginAgentEdit(ctx, "one", p.Id, "Tool", start, uint32(len(raw)))
+	if err != nil || stop == nil {
+		t.Fatalf("agent: %v", err)
+	}
+	err = f.app.Blobs.Write(ctx, "one", "/Shared.md", []byte("---\ntype: memory\ntitle: Shared\n---\nExternal"), 0600, false, true)
+	stop()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !first.Receive() {
+		t.Fatal(first.Err())
+	}
+	if !slices.ContainsFunc(first.Msg().GetPresence().GetViewers(), func(viewer *v1.KnowledgePagePresence) bool {
+		return viewer.Agent && viewer.Name == "Tool" && viewer.Anchor == 0 && viewer.Head == uint32(len(p.Markdown))
+	}) {
+		t.Fatalf("missing agent activity: %v", first.Msg())
+	}
+	if !first.Receive() {
+		t.Fatal(first.Err())
+	}
+	reset := first.Msg().GetPage()
+	if reset == nil || reset.SessionId == p.SessionId || reset.Markdown != "External" {
+		t.Fatalf("external write: %v", first.Msg())
+	}
+	if _, err := client.UpdatePagePresence(ctx, wikiRequest(f, "one", &v1.UpdateKnowledgePagePresenceRequest{PageId: p.Id, ClientId: b, SessionId: p.SessionId})); connect.CodeOf(err) != connect.CodeAborted {
+		t.Fatalf("expired presence: %v", err)
+	}
+}
+
+func TestKnowledgeRenameThroughLibrary(t *testing.T) {
+	f := testLibrary(t, 0)
+	ctx := t.Context()
+	s := knowledge.New(f.app.Auth.DB, f.app.Blobs)
+	f.app.Knowledge = s
+	change := func(actor, id, name string, status int) blob.LibraryEntry {
+		t.Helper()
+		data, err := json.Marshal(libraryNodeInput{Name: &name})
+		if err != nil {
+			t.Fatal(err)
+		}
+		reply := f.request(t, actor, http.MethodPatch, "/api/library/entry?id="+id, data, status)
+		var item blob.LibraryEntry
+		if status == http.StatusOK {
+			if err := json.Unmarshal(reply.Body.Bytes(), &item); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return item
+	}
+	for _, kind := range []string{"page", "memory", "skill"} {
+		t.Run(kind, func(t *testing.T) {
+			page, err := s.CreatePage(ctx, "one", knowledge.CreatePageInput{Kind: kind, Title: kind, Markdown: "Keep this body", Description: "Persistent", Tags: []string{"guide"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			folder, err := s.Blobs.CreateLibraryNode(ctx, "one", "folder", "Folder "+kind, "root")
+			if err != nil {
+				t.Fatal(err)
+			}
+			sharefixture.Join(t, ctx, s.Blobs, "one", "two", blob.ShareTarget{EntryID: page.ID}, blob.ShareEditor)
+			change("two", page.ID, "Blocked "+kind, http.StatusForbidden)
+			shared, err := s.GetPage(ctx, "two", page.ID)
+			if err != nil || shared.CanRename || shared.Role != blob.ShareEditor {
+				t.Fatalf("direct share: %+v, %v", shared, err)
+			}
+			_, err = s.UpdatePage(ctx, "two", page.ID, knowledge.UpdatePageInput{
+				SessionID: shared.SessionID, BaseMetadataRevision: &shared.MetadataRevision, Title: "Blocked " + kind,
+			})
+			if !errors.Is(err, fs.ErrPermission) {
+				t.Fatalf("direct editor renamed share: %v", err)
+			}
+			name := "New " + kind
+			file := name + ".md"
+			if kind == "skill" {
+				file = name
+			}
+			item := change("one", page.ID, name, http.StatusOK)
+			if item.ID != page.ID || item.Name != file || item.Kind != page.Kind {
+				t.Fatalf("renamed library entry: %+v", item)
+			}
+			reload, err := s.Changes(ctx, "two", page.ID, page.SessionID, page.Revision, page.MetadataRevision)
+			if err != nil || !reload.Reset || reload.Page.SessionID == page.SessionID || reload.Page.Title != name ||
+				reload.Page.Description != page.Description || reload.Page.Markdown != page.Markdown || !slices.Equal(reload.Page.Tags, page.Tags) {
+				t.Fatalf("editor after library rename: %+v, %v", reload, err)
+			}
+			update := "discard"
+			_, err = s.Apply(ctx, "one", page.ID, knowledge.ApplyInput{SessionID: page.SessionID, ClientID: "editor", OperationID: "before-rename", Markdown: &update})
+			if !errors.Is(err, knowledge.ErrConflict) {
+				t.Fatalf("stale editor wrote after rename: %v", err)
+			}
+			other, err := s.CreatePage(ctx, "one", knowledge.CreatePageInput{Title: "Occupied " + kind, Kind: kind})
+			if err != nil {
+				t.Fatal(err)
+			}
+			change("one", page.ID, other.Title, http.StatusConflict)
+			stable, err := s.GetPage(ctx, "one", page.ID)
+			if err != nil || stable.Title != name || stable.SessionID != reload.Page.SessionID {
+				t.Fatalf("failed rename changed document: %+v %v", stable, err)
+			}
+			if err := s.Blobs.RemoveMember(ctx, "one", page.ID, "two"); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.Blobs.MoveLibraryNodes(ctx, "one", []string{page.ID}, folder.ID); err != nil {
+				t.Fatal(err)
+			}
+			sharefixture.Join(t, ctx, s.Blobs, "one", "two", blob.ShareTarget{EntryID: folder.ID}, blob.ShareEditor)
+			renamed := change("two", page.ID, "Inherited "+kind, http.StatusOK)
+			p, err := s.GetPage(ctx, "two", renamed.ID)
+			if err != nil || !p.CanRename || p.Title != "Inherited "+kind || p.ParentID != folder.ID || p.Markdown != page.Markdown {
+				t.Fatalf("inherited rename: %+v %v", p, err)
+			}
+			if _, err := s.Blobs.UpdateMember(ctx, "one", folder.ID, "two", blob.ShareViewer); err != nil {
+				t.Fatal(err)
+			}
+			change("two", page.ID, "Forbidden "+kind, http.StatusForbidden)
+			_, err = s.Apply(ctx, "two", p.ID, knowledge.ApplyInput{SessionID: p.SessionID, ClientID: "editor", OperationID: "denied", Markdown: &update})
+			if !errors.Is(err, fs.ErrPermission) {
+				t.Fatalf("viewer applied an edit: %v", err)
+			}
+		})
+	}
 }

@@ -2,6 +2,7 @@ package blob
 
 import (
 	"context"
+	"errors"
 	"io/fs"
 	"path"
 	"regexp"
@@ -9,11 +10,10 @@ import (
 	"unicode/utf8"
 
 	"clara/internal/db/ent"
-	"clara/internal/db/ent/account"
 	storedblob "clara/internal/db/ent/blob"
 	"clara/internal/db/ent/file"
 	"clara/internal/db/ent/predicate"
-	"clara/internal/db/ent/storagegrant"
+
 	"entgo.io/ent/dialect/sql"
 )
 
@@ -21,49 +21,52 @@ import (
 var skillSearchFragment = regexp.MustCompile(`[[:alnum:]\p{Lo}]{1,128}`)
 
 type SkillCandidate struct {
-	ID                                    int64
-	EntryID, Directory, PackName, ShareID string
-	Name, Title, Description              string
-	Tags                                  []string
-	Size, ModifiedAt                      int64
+	ID                                                int64
+	EntryID, Directory, Location, ShareID, SharedName string
+	Name, Title, Description                          string
+	Tags                                              []string
+	Size, ModifiedAt                                  int64
 }
 
 type skillDirectory struct {
-	ID        int64
-	AccountID string `sql:"account_id"`
-	PublicID  string `sql:"public_id"`
-	PackID    string `sql:"pack_id"`
-	Path      []byte
+	ID                                                 int64
+	AccountID, PublicID, ShareID, Location, SharedName string
+	Path                                               []byte
 }
 
-func joinedSkillPack(grant *sql.SelectTable, node, owner, actor string) *sql.Predicate {
-	return sql.And(
-		sql.ColumnsEQ(grant.C(storagegrant.FieldNodeID), node),
-		sql.ColumnsEQ(grant.C(storagegrant.FieldOwnerID), owner),
-		sql.EQ(grant.C(storagegrant.FieldAccountID), actor),
-		sql.GT(grant.C(storagegrant.FieldJoinedAt), 0),
-	)
-}
-
-func visibleSkillDirectories(ctx context.Context, actor string, q *ent.FileQuery) ([]skillDirectory, error) {
+func (s *Store) visibleSkillDirectories(ctx context.Context, tx *ent.Tx, actor string, filter predicate.File, limit int) ([]skillDirectory, error) {
+	a, err := s.libraryAccess(ctx, tx.Client(), actor)
+	if err != nil {
+		return nil, err
+	}
+	q := a.base(tx.Client(), "", false).Where(filter, file.MediaClassEQ("skill")).Order(ent.Asc(file.FieldID))
+	if limit > 0 {
+		q.Limit(limit)
+	}
+	rows, err := q.All(ctx)
+	if err != nil {
+		return nil, err
+	}
 	var dirs []skillDirectory
-	err := q.Where(file.KindEQ(string(SkillPacks)), file.LibraryKindEQ("skill"),
-		file.LibraryHiddenEQ(false), file.HasAccountWith(account.DisabledEQ(false))).
-		Order(ent.Asc(file.FieldID)).
-		Select(file.FieldID, file.FieldAccountID, file.FieldPublicID, file.FieldPath).
-		Modify(func(sel *sql.Selector) {
-			b := sql.Dialect(sel.Dialect())
-			pack := b.Table(file.Table).As("pack")
-			grant := b.Table(storagegrant.Table)
-			owner := sel.C(file.FieldAccountID)
-			sel.Join(pack).On(pack.C(file.FieldID), sel.C(file.FieldLibraryParentID))
-			sel.LeftJoin(grant).OnP(joinedSkillPack(grant, pack.C(file.FieldID), owner, actor))
-			sel.Where(sql.And(sql.ColumnsEQ(pack.C(file.FieldAccountID), owner),
-				sql.EQ(pack.C(file.FieldLibraryKind), "skill_pack"), sql.EQ(pack.C(file.FieldLibraryHidden), false),
-				sql.Or(sql.EQ(owner, actor), sql.NotNull(grant.C(storagegrant.FieldID)))))
-			sel.AppendSelectAs(pack.C(file.FieldPublicID), "pack_id")
-		}).Scan(ctx, &dirs)
-	return dirs, err
+	for _, row := range rows {
+		dir := skillDirectory{ID: row.ID, AccountID: row.AccountID, PublicID: row.PublicID, Path: row.Path, Location: string(row.Path)}
+		if row.AccountID != actor {
+			var canEdit bool
+			for _, share := range a.shares {
+				if share.node.AccountID == row.AccountID && underPath(string(row.Path), string(share.node.Path)) && (dir.ShareID == "" || !canEdit && share.role == ShareEditor) {
+					canEdit = share.role == ShareEditor
+					dir.ShareID = share.node.PublicID
+					dir.SharedName = path.Base(string(share.node.Path))
+					dir.Location = viewPath("/", string(share.node.Path), string(row.Path))
+				}
+			}
+			if dir.ShareID == "" {
+				continue
+			}
+		}
+		dirs = append(dirs, dir)
+	}
+	return dirs, nil
 }
 
 // SkillCandidates reads one bounded window. The next ID advances even when
@@ -72,13 +75,13 @@ func (s *Store) SkillCandidates(ctx context.Context, actor, query string, after 
 	var candidates []SkillCandidate
 	var next int64
 	err := s.db.Read(ctx, func(tx *ent.Tx) error {
-		q := tx.File.Query().Where(file.IDGT(after))
+		filter := file.IDGT(after)
 		// Directory metadata mirrors the SKILL.md header. Escaped literals
 		// must be matched after decoding the header.
 		if word := skillSearchFragment.FindString(query); word != "" {
-			q.Where(file.Or(file.SearchPathContains(word), file.SearchTextContainsFold(word), file.SearchTextContains("\\")))
+			filter = file.And(filter, file.Or(file.SearchPathContains(word), file.OkfHeaderContainsFold(word), file.OkfHeaderContains("\\")))
 		}
-		dirs, err := visibleSkillDirectories(ctx, actor, q.Limit(limit))
+		dirs, err := s.visibleSkillDirectories(ctx, tx, actor, filter, limit)
 		if err != nil || len(dirs) == 0 {
 			return err
 		}
@@ -91,10 +94,7 @@ func (s *Store) SkillCandidates(ctx context.Context, actor, query string, after 
 	return candidates, next, err
 }
 
-// SkillPath identifies a manifest in an owned or joined skill pack.
-type SkillPath struct {
-	PackName, ShareID, Directory string
-}
+type SkillPath struct{ ShareID, Directory string }
 
 func (s *Store) ResolveSkills(ctx context.Context, actor string, ids []string, paths []SkillPath) ([]SkillCandidate, error) {
 	if len(ids)+len(paths) == 0 {
@@ -103,34 +103,20 @@ func (s *Store) ResolveSkills(ctx context.Context, actor string, ids []string, p
 	var result []SkillCandidate
 	err := s.db.Read(ctx, func(tx *ent.Tx) error {
 		var locations []predicate.File
-		shared := make(map[string][]string)
-		var packs []string
 		for _, item := range paths {
-			if item.ShareID == "" {
-				locations = append(locations, file.And(file.AccountIDEQ(actor), filePath("/"+item.PackName+"/"+item.Directory)))
-				continue
-			}
-			if _, ok := shared[item.ShareID]; !ok {
-				packs = append(packs, item.ShareID)
-			}
-			shared[item.ShareID] = append(shared[item.ShareID], item.Directory)
-		}
-		for batch := range slices.Chunk(packs, fileBatchSize) {
-			roots, err := tx.File.Query().Where(file.PublicIDIn(batch...), file.KindEQ(string(SkillPacks)),
-				file.LibraryKindEQ("skill_pack"), file.LibraryHiddenEQ(false), file.HasAccountWith(account.DisabledEQ(false)),
-				func(sel *sql.Selector) {
-					grant := sql.Dialect(sel.Dialect()).Table(storagegrant.Table)
-					sel.Join(grant).OnP(joinedSkillPack(grant, sel.C(file.FieldID), sel.C(file.FieldAccountID), actor))
-				}).
-				Select(file.FieldAccountID, file.FieldPublicID, file.FieldPath).All(ctx)
-			if err != nil {
-				return err
-			}
-			for _, root := range roots {
-				for _, dir := range shared[root.PublicID] {
-					locations = append(locations, file.And(file.AccountIDEQ(root.AccountID), filePath(string(root.Path)+"/"+dir)))
+			owner, target := actor, path.Join("/", item.Directory)
+			if item.ShareID != "" {
+				access, err := resolveShareFile(ctx, tx.Client(), actor, item.ShareID, false)
+				if errors.Is(err, fs.ErrNotExist) || errors.Is(err, fs.ErrPermission) {
+					continue
 				}
+				if err != nil {
+					return err
+				}
+				owner = access.node.AccountID
+				target = path.Join(string(access.node.Path), target)
 			}
+			locations = append(locations, file.And(file.AccountIDEQ(owner), filePath(target)))
 		}
 		// Keep public ID and path hash lookups on their respective indexes.
 		var filters []predicate.File
@@ -142,7 +128,7 @@ func (s *Store) ResolveSkills(ctx context.Context, actor string, ids []string, p
 		}
 		seen := make(map[int64]bool)
 		for _, filter := range filters {
-			dirs, err := visibleSkillDirectories(ctx, actor, tx.File.Query().Where(filter))
+			dirs, err := s.visibleSkillDirectories(ctx, tx, actor, filter, 0)
 			if err != nil {
 				return err
 			}
@@ -166,20 +152,20 @@ func (s *Store) ResolveSkills(ctx context.Context, actor string, ids []string, p
 }
 
 func loadSkillManifests(ctx context.Context, tx *ent.Tx, actor string, dirs []skillDirectory) ([]SkillCandidate, error) {
-	// Match exact, case-sensitive paths through the account/kind/hash index.
+	// Match exact, case-sensitive paths through the account/namespace/hash index.
 	paths := make([]predicate.File, 0, len(dirs))
 	for _, dir := range dirs {
 		paths = append(paths, file.And(file.AccountIDEQ(dir.AccountID), filePath(string(dir.Path)+"/SKILL.md")))
 	}
 	var manifests []struct {
 		AccountID  string `sql:"account_id"`
-		Header     string `sql:"search_text"`
+		Header     string `sql:"okf_header"`
 		ModifiedAt int64  `sql:"modified_at"`
 		Path       []byte
 		Mode, Size int64
 	}
-	err := tx.File.Query().Where(file.KindEQ(string(SkillPacks)), file.LibraryHiddenEQ(false), file.Or(paths...)).
-		Select(file.FieldAccountID, file.FieldPath, file.FieldMode, file.FieldSearchText, file.FieldModifiedAt).
+	err := tx.File.Query().Where(file.NamespaceEQ(string(Space)), file.LibraryHiddenEQ(false), file.Or(paths...)).
+		Select(file.FieldAccountID, file.FieldPath, file.FieldMode, file.FieldOkfHeader, file.FieldModifiedAt).
 		Modify(func(sel *sql.Selector) {
 			object := sql.Dialect(sel.Dialect()).Table(storedblob.Table)
 			sel.Join(object).On(object.C(storedblob.FieldID), sel.C(file.FieldDigest)).AppendSelect(object.C(storedblob.FieldSize))
@@ -204,13 +190,13 @@ func loadSkillManifests(ctx context.Context, tx *ent.Tx, actor string, dirs []sk
 		manifest := manifests[i]
 		header := readDocumentLabels(manifest.Header)
 		item := SkillCandidate{ID: dir.ID, EntryID: dir.PublicID, Directory: path.Base(name),
-			PackName: path.Base(path.Dir(name)), Size: manifest.Size, ModifiedAt: manifest.ModifiedAt,
+			Location: dir.Location, SharedName: dir.SharedName, Size: manifest.Size, ModifiedAt: manifest.ModifiedAt,
 			Name: header.Name, Title: header.Title, Description: header.Description, Tags: header.Tags}
 		if item.Name == "" || utf8.RuneCountInString(item.Name) > 120 {
 			item.Name = item.Directory
 		}
 		if dir.AccountID != actor {
-			item.ShareID = dir.PackID
+			item.ShareID = dir.ShareID
 		}
 		candidates = append(candidates, item)
 	}

@@ -2,6 +2,7 @@ package agentfs
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"path"
 	"slices"
@@ -11,30 +12,23 @@ import (
 	"clara/internal/testutil/sharefixture"
 )
 
-func TestSkillPackWorkspaceAndLiveSharing(t *testing.T) {
+func TestSkillWorkspaceAndLiveSharing(t *testing.T) {
 	store, _ := workspaceStore(t)
 	ctx := t.Context()
 	owner := Namespace{Store: store, Account: "one"}
 	recipient := Namespace{Store: store, Account: "two"}
-	packRoot := SkillPacksRoot + "/writing"
+	packRoot := MountRoot + "/writing"
 	manifest := packRoot + "/brief/SKILL.md"
-	if err := owner.Write(ctx, manifest, []byte("v1"), 0600, true, false); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("write to undeclared pack = %v", err)
-	}
-	if err := store.Scope(blob.SkillPacks).Mkdir(ctx, owner.Account, "/writing", 0755, false); err != nil {
+	folder, err := store.CreateLibraryNode(ctx, owner.Account, "folder", "writing", "root")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := owner.Write(ctx, manifest, []byte("v1"), 0600, true, false); err != nil {
+	const source = "---\ntype: skill\ntitle: brief\n---\nv1"
+	if _, err = store.CreateSkill(ctx, owner.Account, folder.ID, "brief", []byte(source)); err != nil {
 		t.Fatal(err)
 	}
-	if err := owner.Write(ctx, packRoot+"/nested/brief/SKILL.md", []byte("nested"), 0600, true, false); err != nil {
+	if err = owner.Write(ctx, packRoot+"/nested/brief/SKILL.md", []byte("ordinary"), 0600, true, false); err != nil {
 		t.Fatal(err)
-	}
-	if err := owner.Remove(ctx, packRoot, true); !errors.Is(err, fs.ErrPermission) {
-		t.Fatalf("owner removed pack root through workspace: %v", err)
-	}
-	if err := owner.Rename(ctx, packRoot, SkillPacksRoot+"/moved"); !errors.Is(err, fs.ErrPermission) {
-		t.Fatalf("owner moved pack root through workspace: %v", err)
 	}
 	pack, err := owner.Stat(ctx, packRoot)
 	if err != nil {
@@ -47,29 +41,30 @@ func TestSkillPackWorkspaceAndLiveSharing(t *testing.T) {
 	}
 	sharedManifest := path.Join(shared, "brief", "SKILL.md")
 	link := sharefixture.Create(t, ctx, store, "one", blob.ShareTarget{EntryID: pack.ID}, blob.ShareViewer)
-	discover := func(account string) []SkillManifest {
+	discover := func(account, root string) []string {
 		t.Helper()
-		var result []SkillManifest
-		if err := DiscoverSkills(ctx, store, account, func(skill SkillManifest) error {
-			result = append(result, skill)
-			return nil
-		}); err != nil {
+		space := Namespace{Store: store, Account: account}
+		catalog, err := space.SkillPreview(ctx, root)
+		if err != nil {
 			t.Fatal(err)
+		}
+		var result []string
+		for _, hit := range catalog.Hits {
+			if hit.ID != skillDir.ID || hit.Name != "brief" {
+				t.Fatalf("unexpected skill: %+v", hit)
+			}
+			result = append(result, path.Join(hit.Path, "SKILL.md"))
 		}
 		return result
 	}
-	if got := discover("one"); !slices.Equal(got, []SkillManifest{
-		{EntryID: skillDir.ID, Name: "brief", Path: manifest, PackName: "writing", Size: 2},
-	}) {
+	if got := discover("one", MountRoot); !slices.Equal(got, []string{manifest}) {
 		t.Fatalf("owned skill catalog = %+v", got)
 	}
-	if got := discover("two"); len(got) != 0 {
+	if got := discover("two", SharedRoot); len(got) != 0 {
 		t.Fatalf("pending share discovered: %+v", got)
 	}
 	sharefixture.Accept(t, ctx, store, "two", link)
-	if got := discover("two"); !slices.Equal(got, []SkillManifest{
-		{EntryID: skillDir.ID, Name: "brief", Path: sharedManifest, PackName: "writing", Size: 2, Shared: true},
-	}) {
+	if got := discover("two", SharedRoot); !slices.Equal(got, []string{sharedManifest}) {
 		t.Fatalf("shared skill catalog = %+v", got)
 	}
 	matches, err := recipient.search(ctx, SharedRoot, "brief", "", "", 12)
@@ -96,7 +91,7 @@ func TestSkillPackWorkspaceAndLiveSharing(t *testing.T) {
 	if err := store.RemoveMember(ctx, "one", pack.ID, "two"); err != nil {
 		t.Fatal(err)
 	}
-	if got := discover("two"); len(got) != 0 {
+	if got := discover("two", SharedRoot); len(got) != 0 {
 		t.Fatalf("revoked share discovered: %+v", got)
 	}
 	if _, err := recipient.Read(ctx, sharedManifest); !errors.Is(err, fs.ErrNotExist) {
@@ -104,5 +99,40 @@ func TestSkillPackWorkspaceAndLiveSharing(t *testing.T) {
 	}
 	if matches, err := recipient.search(ctx, SharedRoot, "brief", "", "", 12); err != nil || len(matches.Hits) != 0 {
 		t.Fatalf("revoked skill search = %+v, %v", matches, err)
+	}
+}
+
+func TestSkillPreviewContinuesFromProject(t *testing.T) {
+	ctx := t.Context()
+	store, _ := workspaceStore(t)
+	space := Namespace{Store: store, Account: "one"}
+	const source = "---\ntype: skill\n---\nBody"
+	for i := range 101 {
+		if i == 100 {
+			page, err := space.SkillPreview(ctx, MountRoot)
+			if err != nil || len(page.Hits) != i || page.NextCursor != "" {
+				t.Fatalf("exact page size has %d hits, cursor %q, err %v", len(page.Hits), page.NextCursor, err)
+			}
+		}
+		name := fmt.Sprintf("/mnt/outside/s%03d/SKILL.md", i)
+		if err := space.Write(ctx, name, []byte(source), 0600, true, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	page, err := space.SkillPreview(ctx, MountRoot)
+	if err != nil || len(page.Hits) != 100 || page.NextCursor == "" {
+		t.Fatalf("partial page has %d hits, cursor %q, err %v", len(page.Hits), page.NextCursor, err)
+	}
+	project := Files{Store: store, Account: "one", LocalRoot: "/project", WorkspaceOptions: WorkspaceOptions{ProjectID: "project"}}
+	hits, cursor := searchToolPage(t, project, searchInput{Path: "local:///mnt", Type: "skill", Cursor: page.NextCursor})
+	if len(hits) != 1 || hits[0].Path != "local:///mnt/outside/s100" || cursor != "" {
+		t.Fatalf("project continuation: %+v, %q", hits, cursor)
+	}
+	const outside = MountRoot + "/outside/s100/SKILL.md"
+	if _, err := project.namespace().Read(ctx, outside); err != nil {
+		t.Fatal(err)
+	}
+	if err := project.namespace().Write(ctx, outside, []byte("rewrite"), 0600, false, true); !errors.Is(err, fs.ErrPermission) {
+		t.Fatalf("project wrote outside folder: %v", err)
 	}
 }

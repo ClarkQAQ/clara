@@ -1,6 +1,5 @@
 .memory-form { min-width: 0; }
 .memory-editor.node-preview-content { padding-inline: var(--workspace-gutter); }
-.memory-form .memory-status { margin: 0; }
 .work-dialog.memory-create { width: min(calc(var(--page-width-override, 1260px) + 112px), calc(100% - 28px)); }
 .memory-create .dialog-header-actions { display: flex; gap: 4px; align-items: center; min-width: 0; }
 .memory-create .dialog-header-actions > div { min-width: 0; }

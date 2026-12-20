@@ -17,10 +17,10 @@ const (
 	FieldPublicID = "public_id"
 	// FieldAccountID holds the string denoting the account_id field in the database.
 	FieldAccountID = "account_id"
-	// FieldKind holds the string denoting the kind field in the database.
-	FieldKind = "kind"
-	// FieldLibraryKind holds the string denoting the library_kind field in the database.
-	FieldLibraryKind = "library_kind"
+	// FieldNamespace holds the string denoting the namespace field in the database.
+	FieldNamespace = "namespace"
+	// FieldMediaClass holds the string denoting the media_class field in the database.
+	FieldMediaClass = "media_class"
 	// FieldLibrarySource holds the string denoting the library_source field in the database.
 	FieldLibrarySource = "library_source"
 	// FieldLibraryName holds the string denoting the library_name field in the database.
@@ -29,10 +29,6 @@ const (
 	FieldLibrarySortKey = "library_sort_key"
 	// FieldLibraryParentID holds the string denoting the library_parent_id field in the database.
 	FieldLibraryParentID = "library_parent_id"
-	// FieldLibrarySpaceID holds the string denoting the library_space_id field in the database.
-	FieldLibrarySpaceID = "library_space_id"
-	// FieldLibraryPageID holds the string denoting the library_page_id field in the database.
-	FieldLibraryPageID = "library_page_id"
 	// FieldLibraryHidden holds the string denoting the library_hidden field in the database.
 	FieldLibraryHidden = "library_hidden"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
@@ -51,10 +47,8 @@ const (
 	FieldMeta = "meta"
 	// FieldMetaRevision holds the string denoting the meta_revision field in the database.
 	FieldMetaRevision = "meta_revision"
-	// FieldSearchText holds the string denoting the search_text field in the database.
-	FieldSearchText = "search_text"
-	// FieldSearchIndexed holds the string denoting the search_indexed field in the database.
-	FieldSearchIndexed = "search_indexed"
+	// FieldOkfHeader holds the string denoting the okf_header field in the database.
+	FieldOkfHeader = "okf_header"
 	// FieldPathHash holds the string denoting the path_hash field in the database.
 	FieldPathHash = "path_hash"
 	// FieldOriginConversationID holds the string denoting the origin_conversation_id field in the database.
@@ -92,14 +86,12 @@ var Columns = []string{
 	FieldID,
 	FieldPublicID,
 	FieldAccountID,
-	FieldKind,
-	FieldLibraryKind,
+	FieldNamespace,
+	FieldMediaClass,
 	FieldLibrarySource,
 	FieldLibraryName,
 	FieldLibrarySortKey,
 	FieldLibraryParentID,
-	FieldLibrarySpaceID,
-	FieldLibraryPageID,
 	FieldLibraryHidden,
 	FieldCreatedAt,
 	FieldPath,
@@ -109,8 +101,7 @@ var Columns = []string{
 	FieldModifiedAt,
 	FieldMeta,
 	FieldMetaRevision,
-	FieldSearchText,
-	FieldSearchIndexed,
+	FieldOkfHeader,
 	FieldPathHash,
 	FieldOriginConversationID,
 	FieldOriginConversationTitle,
@@ -136,20 +127,16 @@ var (
 	Hooks [1]ent.Hook
 	// DefaultPublicID holds the default value on creation for the "public_id" field.
 	DefaultPublicID func() string
-	// DefaultKind holds the default value on creation for the "kind" field.
-	DefaultKind string
-	// DefaultLibraryKind holds the default value on creation for the "library_kind" field.
-	DefaultLibraryKind string
+	// DefaultNamespace holds the default value on creation for the "namespace" field.
+	DefaultNamespace string
+	// DefaultMediaClass holds the default value on creation for the "media_class" field.
+	DefaultMediaClass string
 	// DefaultLibrarySource holds the default value on creation for the "library_source" field.
 	DefaultLibrarySource string
 	// DefaultLibraryName holds the default value on creation for the "library_name" field.
 	DefaultLibraryName string
 	// DefaultLibraryParentID holds the default value on creation for the "library_parent_id" field.
 	DefaultLibraryParentID int64
-	// DefaultLibrarySpaceID holds the default value on creation for the "library_space_id" field.
-	DefaultLibrarySpaceID string
-	// DefaultLibraryPageID holds the default value on creation for the "library_page_id" field.
-	DefaultLibraryPageID string
 	// DefaultLibraryHidden holds the default value on creation for the "library_hidden" field.
 	DefaultLibraryHidden bool
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
@@ -160,10 +147,8 @@ var (
 	DefaultSearchPath string
 	// DefaultMetaRevision holds the default value on creation for the "meta_revision" field.
 	DefaultMetaRevision int64
-	// DefaultSearchText holds the default value on creation for the "search_text" field.
-	DefaultSearchText string
-	// DefaultSearchIndexed holds the default value on creation for the "search_indexed" field.
-	DefaultSearchIndexed bool
+	// DefaultOkfHeader holds the default value on creation for the "okf_header" field.
+	DefaultOkfHeader string
 	// PathHashValidator is a validator for the "path_hash" field. It is called by the builders before save.
 	PathHashValidator func([]byte) error
 	// DefaultOriginConversationID holds the default value on creation for the "origin_conversation_id" field.
@@ -192,14 +177,14 @@ func ByAccountID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldAccountID, opts...).ToFunc()
 }
 
-// ByKind orders the results by the kind field.
-func ByKind(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldKind, opts...).ToFunc()
+// ByNamespace orders the results by the namespace field.
+func ByNamespace(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldNamespace, opts...).ToFunc()
 }
 
-// ByLibraryKind orders the results by the library_kind field.
-func ByLibraryKind(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldLibraryKind, opts...).ToFunc()
+// ByMediaClass orders the results by the media_class field.
+func ByMediaClass(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMediaClass, opts...).ToFunc()
 }
 
 // ByLibrarySource orders the results by the library_source field.
@@ -215,16 +200,6 @@ func ByLibraryName(opts ...sql.OrderTermOption) OrderOption {
 // ByLibraryParentID orders the results by the library_parent_id field.
 func ByLibraryParentID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldLibraryParentID, opts...).ToFunc()
-}
-
-// ByLibrarySpaceID orders the results by the library_space_id field.
-func ByLibrarySpaceID(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldLibrarySpaceID, opts...).ToFunc()
-}
-
-// ByLibraryPageID orders the results by the library_page_id field.
-func ByLibraryPageID(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldLibraryPageID, opts...).ToFunc()
 }
 
 // ByLibraryHidden orders the results by the library_hidden field.
@@ -262,14 +237,9 @@ func ByMetaRevision(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldMetaRevision, opts...).ToFunc()
 }
 
-// BySearchText orders the results by the search_text field.
-func BySearchText(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldSearchText, opts...).ToFunc()
-}
-
-// BySearchIndexed orders the results by the search_indexed field.
-func BySearchIndexed(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldSearchIndexed, opts...).ToFunc()
+// ByOkfHeader orders the results by the okf_header field.
+func ByOkfHeader(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldOkfHeader, opts...).ToFunc()
 }
 
 // ByOriginConversationID orders the results by the origin_conversation_id field.

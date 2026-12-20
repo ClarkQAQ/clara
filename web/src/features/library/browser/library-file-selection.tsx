@@ -107,9 +107,6 @@ export function FileSelectionActions({ selection, clear, startChat, starting, ch
   const busy = selection.busy || starting
   const [menu, setMenu] = useState<HTMLButtonElement>()
   const region = useRef<HTMLDivElement>(null)
-  const includesFolders = selected.some(file => file.recursive)
-  const folderHint = includesFolders ? '所选项目包含文件夹' : undefined
-
   useLayoutEffect(() => {
     const toolbar = region.current
     const scroller = toolbar?.parentElement
@@ -132,12 +129,10 @@ export function FileSelectionActions({ selection, clear, startChat, starting, ch
           <ComposeIcon aria-hidden="true" />
           开始聊天
         </button>
+        <button type="button" className="chip" disabled={busy || downloading} onClick={download}>
+          <Download aria-hidden="true" />导出 ZIP
+        </button>
         {!chatOnly && <>
-          <button type="button" className="chip" disabled={busy || downloading || includesFolders}
-            title={folderHint} onClick={download}>
-            <Download aria-hidden="true" />
-            {downloading ? '下载中…' : '下载'}
-          </button>
           <button type="button" className="chip danger" disabled={busy || downloading} onClick={() => selection.confirm(selected)}>
             <TrashIcon aria-hidden="true" />
             移到回收站

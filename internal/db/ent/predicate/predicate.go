@@ -33,8 +33,11 @@ type AgentTickRun func(*sql.Selector)
 // AgentTickSubscription is the predicate function for agentticksubscription builders.
 type AgentTickSubscription func(*sql.Selector)
 
-// AssetChange is the predicate function for assetchange builders.
-type AssetChange func(*sql.Selector)
+// ArchiveJob is the predicate function for archivejob builders.
+type ArchiveJob func(*sql.Selector)
+
+// ArchiveObject is the predicate function for archiveobject builders.
+type ArchiveObject func(*sql.Selector)
 
 // AuditEntry is the predicate function for auditentry builders.
 type AuditEntry func(*sql.Selector)
@@ -156,9 +159,6 @@ type File func(*sql.Selector)
 // Goal is the predicate function for goal builders.
 type Goal func(*sql.Selector)
 
-// IndexDocument is the predicate function for indexdocument builders.
-type IndexDocument func(*sql.Selector)
-
 // Installation is the predicate function for installation builders.
 type Installation func(*sql.Selector)
 
@@ -261,9 +261,6 @@ type SidebarGroup func(*sql.Selector)
 // SidebarVersion is the predicate function for sidebarversion builders.
 type SidebarVersion func(*sql.Selector)
 
-// SpecialFile is the predicate function for specialfile builders.
-type SpecialFile func(*sql.Selector)
-
 // StorageChange is the predicate function for storagechange builders.
 type StorageChange func(*sql.Selector)
 
@@ -296,30 +293,3 @@ type TurnInput func(*sql.Selector)
 
 // UsageMonth is the predicate function for usagemonth builders.
 type UsageMonth func(*sql.Selector)
-
-// WikiAttachment is the predicate function for wikiattachment builders.
-type WikiAttachment func(*sql.Selector)
-
-// WikiComment is the predicate function for wikicomment builders.
-type WikiComment func(*sql.Selector)
-
-// WikiMember is the predicate function for wikimember builders.
-type WikiMember func(*sql.Selector)
-
-// WikiOperation is the predicate function for wikioperation builders.
-type WikiOperation func(*sql.Selector)
-
-// WikiPage is the predicate function for wikipage builders.
-type WikiPage func(*sql.Selector)
-
-// WikiRevision is the predicate function for wikirevision builders.
-type WikiRevision func(*sql.Selector)
-
-// WikiSearchDocument is the predicate function for wikisearchdocument builders.
-type WikiSearchDocument func(*sql.Selector)
-
-// WikiSearchTerm is the predicate function for wikisearchterm builders.
-type WikiSearchTerm func(*sql.Selector)
-
-// WikiSpace is the predicate function for wikispace builders.
-type WikiSpace func(*sql.Selector)

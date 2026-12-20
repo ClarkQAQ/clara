@@ -22,12 +22,9 @@ import (
 )
 
 const (
-	ConversationFileRoot            = "/mnt/conversation"
+	ConversationFileRoot            = "/conversation"
 	ConversationBranchAttachmentKey = "@branch"
 )
-
-// LegacyConversationFileSource identifies recovered files without a verifiable chat.
-const LegacyConversationFileSource = "legacy:unknown"
 
 type ConversationFile struct {
 	Entry
@@ -145,14 +142,7 @@ func (s *Store) PublishedConversationFile(ctx context.Context, tx *ent.Tx, accou
 // AttachConversationFile claims a staged upload or snapshots the source content.
 // The caller holds the account lock and publishes its attachment in the same transaction.
 func (s *Store) AttachConversationFile(ctx context.Context, tx *ent.Tx, account, conversation, title, sourcePath, targetPath string, sourceScope Scope, submissionKey ...string) error {
-	return s.attachConversationFile(ctx, tx, account, conversation, title, sourcePath, targetPath, sourceScope, time.Now(), false, submissionKey...)
-}
-
-func (s *Store) BackfillConversationFile(ctx context.Context, tx *ent.Tx, account, conversation, title, sourcePath, targetPath string, sourceScope Scope, createdAt time.Time, submissionKey ...string) error {
-	return s.attachConversationFile(ctx, tx, account, conversation, title, sourcePath, targetPath, sourceScope, createdAt, true, submissionKey...)
-}
-
-func (s *Store) attachConversationFile(ctx context.Context, tx *ent.Tx, account, conversation, title, sourcePath, targetPath string, sourceScope Scope, createdAt time.Time, backfill bool, submissionKey ...string) error {
+	createdAt := time.Now()
 	if conversation == "" || !IsConversationFilePath(targetPath) || len(submissionKey) > 1 {
 		return fs.ErrInvalid
 	}
@@ -173,8 +163,7 @@ func (s *Store) attachConversationFile(ctx context.Context, tx *ent.Tx, account,
 	if len(submissionKey) != 0 {
 		key = submissionKey[0]
 	}
-	if sourceScope == ConversationFiles && entry.originConversationID != "" && entry.originConversationID != conversation &&
-		(!backfill || name == targetPath) {
+	if sourceScope == ConversationFiles && entry.originConversationID != "" && entry.originConversationID != conversation {
 		return fs.ErrNotExist
 	}
 	if sourceScope == ConversationFiles && name == targetPath {
@@ -197,7 +186,7 @@ func (s *Store) attachConversationFile(ctx context.Context, tx *ent.Tx, account,
 		return tx.File.UpdateOneID(entry.id).SetOriginConversationID(conversation).SetOriginConversationTitle(title).
 			SetAttachmentSubmissionKey(key).SetModifiedAt(createdAt.UnixMilli()).Exec(ctx)
 	}
-	return s.snapshotConversationFile(ctx, tx, account, conversation, title, targetPath, entry, createdAt, key, backfill)
+	return s.snapshotConversationFile(ctx, tx, account, conversation, title, targetPath, entry, createdAt, key)
 }
 
 // SnapshotConversationFile copies a published version resolved by ConversationWorkspaceFiles in this transaction.
@@ -213,19 +202,17 @@ func (s *Store) SnapshotConversationFile(ctx context.Context, tx *ent.Tx, accoun
 	if entry.digest == nil || entry.ID != source.ID || *entry.digest != source.Revision {
 		return ErrVersionConflict
 	}
-	return s.snapshotConversationFile(ctx, tx, account, conversation, title, targetPath, entry, time.Now(), "", false)
+	return s.snapshotConversationFile(ctx, tx, account, conversation, title, targetPath, entry, time.Now(), "")
 }
 
-func (s *Store) snapshotConversationFile(ctx context.Context, tx *ent.Tx, account, conversation, title, targetPath string, entry fileEntry, createdAt time.Time, submissionKey string, backfill bool) error {
+func (s *Store) snapshotConversationFile(ctx context.Context, tx *ent.Tx, account, conversation, title, targetPath string, entry fileEntry, createdAt time.Time, submissionKey string) error {
 	scope := s.Scope(ConversationFiles)
 	client := tx.Client()
 	if err := scope.checkMissing(ctx, client, account, targetPath); err != nil {
 		return err
 	}
-	if !backfill {
-		if err := s.checkQuota(ctx, client, account, entry.Size, time.Now().UnixMilli()); err != nil {
-			return err
-		}
+	if err := s.checkQuota(ctx, client, account, entry.Size, createdAt.UnixMilli()); err != nil {
+		return err
 	}
 	entry.Path = targetPath
 	entry.Modified = createdAt
@@ -317,7 +304,7 @@ func (s *Store) ListConversationFiles(ctx context.Context, account, term, cursor
 	var files []ConversationFile
 	next := ""
 	err = s.db.Read(ctx, func(tx *ent.Tx) error {
-		query := tx.File.Query().Where(file.AccountIDEQ(account), file.OriginConversationIDNEQ(""), file.Or(file.And(file.KindEQ(string(Space)), file.LibraryHiddenEQ(false)), file.And(file.KindEQ(string(ConversationFiles)), visibleConversationFile, temporaryConversationFile)))
+		query := tx.File.Query().Where(file.AccountIDEQ(account), file.OriginConversationIDNEQ(""), file.Or(file.And(file.NamespaceEQ(string(Space)), file.LibraryHiddenEQ(false)), file.And(file.NamespaceEQ(string(ConversationFiles)), visibleConversationFile, temporaryConversationFile)))
 		var err error
 		files, next, err = scanConversationFiles(ctx, tx, query, account, term, modified, after, limit)
 		return err
@@ -442,11 +429,8 @@ func scanConversationFiles(ctx context.Context, tx *ent.Tx, query *ent.FileQuery
 				return files, next, nil
 			}
 			origin := row.OriginConversationID
-			if origin == LegacyConversationFileSource {
-				origin = ""
-			}
 			entry := nodeEntry(row).Entry
-			if row.LibraryKind != "" {
+			if row.MediaClass != "" {
 				entry.Path = chatFile(row).Path
 			}
 			files = append(files, ConversationFile{Entry: entry, Name: name,
@@ -479,7 +463,7 @@ func (s *Store) DeleteConversationFiles(ctx context.Context, tx *ent.Tx, account
 		delivered[id] = true
 	}
 	if err := tx.TrashFile.Update().Where(trashfile.OriginConversationIDEQ(conversation),
-		trashfile.HasItemWith(trashitem.AccountIDEQ(account), trashitem.KindEQ(string(ConversationFiles)))).
+		trashfile.HasItemWith(trashitem.AccountIDEQ(account), trashitem.NamespaceEQ(string(ConversationFiles)))).
 		SetOriginConversationTitle(title).Exec(ctx); err != nil {
 		return err
 	}

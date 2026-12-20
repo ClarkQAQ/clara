@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"strings"
+	"sync"
 	"time"
 
 	"clara/internal/blob"
@@ -17,7 +18,8 @@ import (
 
 type BashFS struct {
 	Namespace
-	Context context.Context
+	Context  context.Context
+	versions *sync.Map
 }
 
 var _ bashfs.FileSystem = BashFS{}
@@ -61,11 +63,47 @@ func (f BashFS) ReadDir(name string) ([]fs.DirEntry, error) {
 }
 
 func (f BashFS) ReadFile(name string) ([]byte, error) {
-	return f.Namespace.Read(f.Context, absolute(name))
+	name, err := blob.Clean(absolute(name))
+	if err != nil {
+		return nil, err
+	}
+	data, _, err := f.readFile(name)
+	return data, err
+}
+
+func (f BashFS) readFile(name string) ([]byte, string, error) {
+	data, revision, err := f.Namespace.readVersion(f.Context, name)
+	if err == nil && f.versions != nil && revision != "" {
+		f.versions.Store(name, revision)
+	}
+	return data, revision, err
 }
 
 func (f BashFS) WriteFile(name string, body []byte, mode os.FileMode) error {
-	return f.Namespace.Write(f.Context, absolute(name), body, mode, false, true)
+	name, err := blob.Clean(absolute(name))
+	if err != nil {
+		return err
+	}
+	return f.writeVersion(name, body, mode, true, f.readRevision(name))
+}
+
+// Commands such as sed -i read and write through separate calls. Retain just
+// the digest for this script so a concurrent editor can invalidate the write.
+func (f BashFS) readRevision(name string) string {
+	if f.versions != nil {
+		if revision, ok := f.versions.Load(name); ok {
+			return revision.(string)
+		}
+	}
+	return ""
+}
+
+func (f BashFS) writeVersion(name string, body []byte, mode os.FileMode, overwrite bool, revision string) error {
+	err := f.Namespace.write(f.Context, name, body, mode, false, overwrite, revision)
+	if err == nil && f.versions != nil {
+		f.versions.Delete(name)
+	}
+	return err
 }
 
 func (f BashFS) AppendFile(name string, body []byte, mode os.FileMode) error {
@@ -107,10 +145,13 @@ func (f BashFS) OpenFile(name string, flags int, mode os.FileMode) (bashfs.File,
 	case flags&os.O_TRUNC != 0 && writable:
 		file.dirty = true
 		file.mode = stat.Mode()
-		file.revision, err = f.Namespace.revision(f.Context, name)
+		file.revision = f.readRevision(name)
+		if file.revision == "" {
+			file.revision, err = f.Namespace.revision(f.Context, name)
+		}
 	default:
 		file.mode = stat.Mode()
-		file.data, file.revision, err = f.Namespace.readVersion(f.Context, name)
+		file.data, file.revision, err = f.readFile(name)
 	}
 	if err != nil {
 		return nil, err
@@ -238,7 +279,7 @@ func (h *handle) Close() error {
 	}
 	h.closed = true
 	if h.dirty {
-		return h.fs.Namespace.write(h.fs.Context, h.name, h.data, h.mode, false, !h.created, h.revision)
+		return h.fs.writeVersion(h.name, h.data, h.mode, !h.created, h.revision)
 	}
 	return nil
 }
@@ -263,7 +304,11 @@ func (f BashFS) RemoveAll(name string) error {
 	return err
 }
 func (f BashFS) remove(name string, recursive bool) error {
-	return f.Namespace.Remove(f.Context, absolute(name), recursive)
+	err := f.Namespace.Remove(f.Context, absolute(name), recursive)
+	if err == nil && f.versions != nil {
+		f.versions.Delete(path.Clean(absolute(name)))
+	}
+	return err
 }
 func (f BashFS) Rename(from, to string) error {
 	return f.Namespace.Rename(f.Context, absolute(from), absolute(to))
@@ -275,7 +320,7 @@ func (f BashFS) Realpath(name string) (string, error) {
 		return "", err
 	}
 	_, err = f.Stat(name)
-	return virtualPath(f.Root, name), err
+	return name, err
 }
 func (f BashFS) Chmod(name string, mode os.FileMode) error {
 	return f.Namespace.SetMetadata(f.Context, absolute(name), &mode, nil)

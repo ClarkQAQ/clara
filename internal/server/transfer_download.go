@@ -18,12 +18,11 @@ import (
 )
 
 type transferDownloadResponse struct {
-	URL             string `json:"url"`
-	ExpiresAt       int64  `json:"expiresAt"`
-	Revision        string `json:"revision"`
-	ContentType     string `json:"contentType"`
-	Size            int64  `json:"size"`
-	BackupAvailable bool   `json:"backupAvailable,omitempty"`
+	URL         string `json:"url"`
+	ExpiresAt   int64  `json:"expiresAt"`
+	Revision    string `json:"revision"`
+	ContentType string `json:"contentType"`
+	Size        int64  `json:"size"`
 }
 
 func (s *Server) prepareTransferDownload(w http.ResponseWriter, r *http.Request, account string) {
@@ -51,20 +50,11 @@ func (s *Server) issueTransferDownload(ctx context.Context, account string, targ
 	if purpose != "download" && purpose != "read" && purpose != "preview" {
 		return transferDownloadResponse{}, fs.ErrInvalid
 	}
-	if purpose == "preview" && target.Kind != "file" && target.Kind != "conversation_file" && target.Kind != "shared" && target.Kind != "pack_sticker" && target.Kind != "library" {
+	if purpose == "preview" && target.Kind != "file" && target.Kind != "conversation_file" && target.Kind != "shared" && target.Kind != "library" {
 		return transferDownloadResponse{}, fs.ErrInvalid
 	}
 	result := transferDownloadResponse{ContentType: transferContentType(target)}
-	if target.Kind == "pack_zip" {
-		if purpose != "download" {
-			return transferDownloadResponse{}, fs.ErrInvalid
-		}
-		revision, err := s.packZipRevision(ctx, account, target)
-		if err != nil {
-			return transferDownloadResponse{}, err
-		}
-		result.Revision = revision
-	} else {
+	{
 		content, err := s.resolveDownloadContent(ctx, account, target)
 		if err != nil {
 			return transferDownloadResponse{}, err
@@ -77,13 +67,6 @@ func (s *Server) issueTransferDownload(ctx context.Context, account string, targ
 			}
 		}
 	}
-	if target.Kind == "instructions" && purpose == "read" {
-		_, err := s.resolveDownloadContent(ctx, account, transferTarget{Kind: "instructions_backup"})
-		result.BackupAvailable = err == nil
-		if err != nil && !errors.Is(err, fs.ErrNotExist) && s.Log != nil {
-			s.Log.WarnContext(ctx, "legacy instructions metadata lookup failed", "error_type", errorType(err))
-		}
-	}
 	target.Name = attachmentName(target.Name, "")
 	expiresAt := time.Now().Add(downloadLifetime).Unix()
 	result.ExpiresAt = expiresAt * 1000
@@ -94,15 +77,6 @@ func (s *Server) issueTransferDownload(ctx context.Context, account string, targ
 		ticket.ContentType = result.ContentType
 	}
 	url, err := s.signDownloadTicket(ticket)
-	// Keep the signed URL short even if the selected skill names span many pages.
-	if errors.Is(err, fs.ErrInvalid) && target.Kind == "pack_zip" && len(target.IDs) > 0 {
-		ticket.Selection, err = s.Blobs.SavePackSelection(ctx, account, target.EntryID, ticket.Hash, target.IDs, time.Unix(expiresAt, 0))
-		if err != nil {
-			return transferDownloadResponse{}, err
-		}
-		ticket.Target.IDs = nil
-		url, err = s.signDownloadTicket(ticket)
-	}
 	result.URL = url
 	return result, err
 }
@@ -120,37 +94,23 @@ func (s *Server) resolveDownloadContent(ctx context.Context, account string, tar
 	if target.Kind == "shared" {
 		return s.Blobs.SharedDownloadMetadata(ctx, account, target.EntryID, target.Path)
 	}
-	if target.Kind == "pack_sticker" {
-		pack, err := s.Blobs.GetPack(ctx, account, target.EntryID)
-		if err != nil {
-			return blob.DownloadContent{}, err
-		}
-		if pack.Kind != blob.StickerPacks {
-			return blob.DownloadContent{}, fs.ErrInvalid
-		}
-		return s.Blobs.PackDownloadMetadata(ctx, account, target.EntryID, target.Path)
-	}
 	resolved, err := s.resolveTransferTarget(ctx, account, target)
 	if err != nil {
 		return blob.DownloadContent{}, err
 	}
-	return resolved.store.DownloadMetadata(ctx, account, resolved.name)
+	content, err := resolved.store.DownloadMetadata(ctx, account, resolved.name)
+	if target.Kind == "project_instructions" && errors.Is(err, fs.ErrNotExist) {
+		return blob.EmptyDocument(resolved.name), nil
+	}
+	return content, err
 }
 
 func (s *Server) serveDownloadTicket(w http.ResponseWriter, r *http.Request, ticket downloadTicket) {
-	expiresAt := time.Unix(ticket.Expiry, 0)
-	if ticket.Target.Kind == "pack_zip" {
-		if ticket.Selection != "" {
-			ids, err := s.Blobs.PackSelection(r.Context(), ticket.Account, ticket.Target.EntryID, ticket.Hash, ticket.Selection)
-			if err != nil {
-				s.libraryError(w, r, err)
-				return
-			}
-			ticket.Target.IDs = ids
-		}
-		s.servePackZip(w, r, ticket.Account, ticket.Target, ticket.Hash)
+	if ticket.Target.Kind == "archive" {
+		s.serveArchive(w, r, ticket)
 		return
 	}
+	expiresAt := time.Unix(ticket.Expiry, 0)
 	// Only the administrator RPC issues digest-based tickets. The ordinary
 	// transfer target resolver continues to require account file references.
 	var content blob.DownloadContent
@@ -172,12 +132,9 @@ func (s *Server) serveDownloadTicket(w http.ResponseWriter, r *http.Request, tic
 	var disposition string
 	if ticket.Purpose == "download" {
 		name := path.Base(content.Path)
-		if ticket.Target.Kind == "instructions_backup" {
-			name = "AGENTS.legacy.md"
-		}
 		disposition = attachmentDisposition(ticket.Target.Name, name)
 	}
-	if ticket.Target.Kind != "admin_blob" && ticket.Target.Kind != "shared" && ticket.Target.Kind != "library" && ticket.Target.Kind != "pack_sticker" && canRedirectDownload(r) {
+	if ticket.Target.Kind != "admin_blob" && ticket.Target.Kind != "shared" && ticket.Target.Kind != "library" && canRedirectDownload(r) {
 		public := ticket.Purpose == "download" && ticket.Target.Kind == "file"
 		location, err := s.Blobs.DownloadRedirect(r.Context(), content, contentType, disposition, expiresAt, public)
 		if err != nil {
@@ -206,10 +163,9 @@ func canRedirectDownload(r *http.Request) bool {
 
 func transferContentType(target transferTarget) string {
 	switch target.Kind {
-	case "instructions", "resident_instructions", "instructions_backup", "project_instructions", "memory", "index":
+	case "instructions", "resident_instructions", "project_instructions", "memory":
 		return "text/plain; charset=utf-8"
-	case "pack_zip":
-		return "application/zip"
+
 	default:
 		return "application/octet-stream"
 	}

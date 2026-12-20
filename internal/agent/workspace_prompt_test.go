@@ -44,14 +44,17 @@ func TestLibraryCreationPrompt(t *testing.T) {
 				t.Fatal(err)
 			}
 			policy := requireDeveloperPrefix(t, model.Call{Prompt: messages})
-			for _, kind := range []string{"skill_pack", "sticker_pack", "space", "page", "skill", "sticker", "memory"} {
+			for _, kind := range []string{"page", "skill", "memory"} {
 				want := test.writable && (!test.temporary || kind != "memory")
-				if strings.Contains(policy, `kind="`+kind+`"`) != want {
+				if strings.Contains(policy, "type: "+kind) != want {
 					t.Errorf("creation guidance for %s, want present = %v", kind, want)
 				}
 			}
 			if test.writable {
-				requirePromptText(t, policy, "entry_kind", "/mnt/wiki/<space_id>/pages/<title>", "<pack>/<skill>/SKILL.md", "/mnt/shared/<entry-id>")
+				requirePromptText(t, policy, "<title>.md", "<skill>/SKILL.md", "/shared")
+				if strings.Contains(policy, "entry_kind") || strings.Contains(policy, `kind="`) {
+					t.Error("legacy resource kinds in policy")
+				}
 			}
 		})
 	}
@@ -142,7 +145,7 @@ func TestWorkspacePromptOnlyIncludesAuthorizedDeviceAliases(t *testing.T) {
 				if test.resident {
 					attachment = "message_send attachments"
 				}
-				requirePromptText(t, policy, "local:///mnt/space/output/result.txt in "+attachment)
+				requirePromptText(t, policy, "local:///mnt/output/result.txt in "+attachment)
 			}
 			if err := s.Devices.SetEnabled(ctx, "one", "enabled-fixture", false); err != nil {
 				t.Fatal(err)

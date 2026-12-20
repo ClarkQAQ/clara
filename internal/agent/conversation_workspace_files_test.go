@@ -97,7 +97,7 @@ func TestConversationWorkspaceListsAndReadsAuthorizedAttachments(t *testing.T) {
 			t.Fatalf("list %s = %+v, %v", item.directory, entries, err)
 		}
 	}
-	mounts, err := namespace.List(ctx, agentfs.MountRoot)
+	mounts, err := namespace.List(ctx, "/")
 	if err != nil || !slices.ContainsFunc(mounts, func(entry blob.Entry) bool { return entry.Path == root && entry.Mode.IsDir() }) {
 		t.Fatalf("mounts = %+v, %v", mounts, err)
 	}
@@ -474,7 +474,7 @@ func TestConversationWorkspaceSearchPaginatesAcrossConversations(t *testing.T) {
 		}
 		all = search(first.ID, agentfs.MountRoot, all.Next, false)
 	}
-	if !found["local://"+agentfs.SpaceRoot+"/"+term+".txt"] {
+	if !found["local://"+agentfs.MountRoot+"/"+term+".txt"] {
 		t.Fatal("physical workspace search missed the unrelated file")
 	}
 }

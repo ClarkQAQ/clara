@@ -36,7 +36,6 @@ import (
 	"clara/internal/db/ent/session"
 	"clara/internal/db/ent/sidebargroup"
 	"clara/internal/db/ent/sidebarversion"
-	"clara/internal/db/ent/specialfile"
 	"clara/internal/db/ent/sshkey"
 	"clara/internal/db/ent/trashitem"
 	"clara/internal/db/ent/trusteddevice"
@@ -723,21 +722,6 @@ func (_u *AccountUpdate) SetSidebarVersions(v *SidebarVersion) *AccountUpdate {
 	return _u.SetSidebarVersionsID(v.ID)
 }
 
-// AddSpecialFileIDs adds the "special_files" edge to the SpecialFile entity by IDs.
-func (_u *AccountUpdate) AddSpecialFileIDs(ids ...int64) *AccountUpdate {
-	_u.mutation.AddSpecialFileIDs(ids...)
-	return _u
-}
-
-// AddSpecialFiles adds the "special_files" edges to the SpecialFile entity.
-func (_u *AccountUpdate) AddSpecialFiles(v ...*SpecialFile) *AccountUpdate {
-	ids := make([]int64, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _u.AddSpecialFileIDs(ids...)
-}
-
 // AddSSHKeyIDs adds the "ssh_keys" edge to the SSHKey entity by IDs.
 func (_u *AccountUpdate) AddSSHKeyIDs(ids ...string) *AccountUpdate {
 	_u.mutation.AddSSHKeyIDs(ids...)
@@ -1383,27 +1367,6 @@ func (_u *AccountUpdate) RemoveSidebarGroups(v ...*SidebarGroup) *AccountUpdate 
 func (_u *AccountUpdate) ClearSidebarVersions() *AccountUpdate {
 	_u.mutation.ClearSidebarVersions()
 	return _u
-}
-
-// ClearSpecialFiles clears all "special_files" edges to the SpecialFile entity.
-func (_u *AccountUpdate) ClearSpecialFiles() *AccountUpdate {
-	_u.mutation.ClearSpecialFiles()
-	return _u
-}
-
-// RemoveSpecialFileIDs removes the "special_files" edge to SpecialFile entities by IDs.
-func (_u *AccountUpdate) RemoveSpecialFileIDs(ids ...int64) *AccountUpdate {
-	_u.mutation.RemoveSpecialFileIDs(ids...)
-	return _u
-}
-
-// RemoveSpecialFiles removes "special_files" edges to SpecialFile entities.
-func (_u *AccountUpdate) RemoveSpecialFiles(v ...*SpecialFile) *AccountUpdate {
-	ids := make([]int64, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _u.RemoveSpecialFileIDs(ids...)
 }
 
 // ClearSSHKeys clears all "ssh_keys" edges to the SSHKey entity.
@@ -2910,51 +2873,6 @@ func (_u *AccountUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
-	if _u.mutation.SpecialFilesCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   account.SpecialFilesTable,
-			Columns: []string{account.SpecialFilesColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(specialfile.FieldID, field.TypeInt64),
-			},
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.RemovedSpecialFilesIDs(); len(nodes) > 0 && !_u.mutation.SpecialFilesCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   account.SpecialFilesTable,
-			Columns: []string{account.SpecialFilesColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(specialfile.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.SpecialFilesIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   account.SpecialFilesTable,
-			Columns: []string{account.SpecialFilesColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(specialfile.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Add = append(_spec.Edges.Add, edge)
-	}
 	if _u.mutation.SSHKeysCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -3771,21 +3689,6 @@ func (_u *AccountUpdateOne) SetSidebarVersions(v *SidebarVersion) *AccountUpdate
 	return _u.SetSidebarVersionsID(v.ID)
 }
 
-// AddSpecialFileIDs adds the "special_files" edge to the SpecialFile entity by IDs.
-func (_u *AccountUpdateOne) AddSpecialFileIDs(ids ...int64) *AccountUpdateOne {
-	_u.mutation.AddSpecialFileIDs(ids...)
-	return _u
-}
-
-// AddSpecialFiles adds the "special_files" edges to the SpecialFile entity.
-func (_u *AccountUpdateOne) AddSpecialFiles(v ...*SpecialFile) *AccountUpdateOne {
-	ids := make([]int64, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _u.AddSpecialFileIDs(ids...)
-}
-
 // AddSSHKeyIDs adds the "ssh_keys" edge to the SSHKey entity by IDs.
 func (_u *AccountUpdateOne) AddSSHKeyIDs(ids ...string) *AccountUpdateOne {
 	_u.mutation.AddSSHKeyIDs(ids...)
@@ -4431,27 +4334,6 @@ func (_u *AccountUpdateOne) RemoveSidebarGroups(v ...*SidebarGroup) *AccountUpda
 func (_u *AccountUpdateOne) ClearSidebarVersions() *AccountUpdateOne {
 	_u.mutation.ClearSidebarVersions()
 	return _u
-}
-
-// ClearSpecialFiles clears all "special_files" edges to the SpecialFile entity.
-func (_u *AccountUpdateOne) ClearSpecialFiles() *AccountUpdateOne {
-	_u.mutation.ClearSpecialFiles()
-	return _u
-}
-
-// RemoveSpecialFileIDs removes the "special_files" edge to SpecialFile entities by IDs.
-func (_u *AccountUpdateOne) RemoveSpecialFileIDs(ids ...int64) *AccountUpdateOne {
-	_u.mutation.RemoveSpecialFileIDs(ids...)
-	return _u
-}
-
-// RemoveSpecialFiles removes "special_files" edges to SpecialFile entities.
-func (_u *AccountUpdateOne) RemoveSpecialFiles(v ...*SpecialFile) *AccountUpdateOne {
-	ids := make([]int64, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _u.RemoveSpecialFileIDs(ids...)
 }
 
 // ClearSSHKeys clears all "ssh_keys" edges to the SSHKey entity.
@@ -5981,51 +5863,6 @@ func (_u *AccountUpdateOne) sqlSave(ctx context.Context) (_node *Account, err er
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(sidebarversion.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Add = append(_spec.Edges.Add, edge)
-	}
-	if _u.mutation.SpecialFilesCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   account.SpecialFilesTable,
-			Columns: []string{account.SpecialFilesColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(specialfile.FieldID, field.TypeInt64),
-			},
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.RemovedSpecialFilesIDs(); len(nodes) > 0 && !_u.mutation.SpecialFilesCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   account.SpecialFilesTable,
-			Columns: []string{account.SpecialFilesColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(specialfile.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.SpecialFilesIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   account.SpecialFilesTable,
-			Columns: []string{account.SpecialFilesColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(specialfile.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {

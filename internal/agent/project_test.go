@@ -18,6 +18,7 @@ import (
 	"clara/internal/db/ent/submission"
 	"clara/internal/runtimesettings"
 	"clara/pkg/model"
+
 	entsql "entgo.io/ent/dialect/sql"
 )
 
@@ -41,7 +42,7 @@ func testProject(t *testing.T, s *Service, project string) *ent.SidebarGroup {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Blobs.Scope(blob.ProjectInstructions).Write(ctx, "one", blob.ProjectInstructionsFile(project), []byte("project-instruction-fixture"), 0600, false, true); err != nil {
+	if err := s.Blobs.Write(ctx, "one", root+"/AGENTS.md", []byte("project-instruction-fixture"), 0600, false, true); err != nil {
 		t.Fatal(err)
 	}
 	return result
@@ -121,31 +122,32 @@ func TestProjectWorkspaceInModelRequest(t *testing.T) {
 	}
 	root := "/project-" + project.ID
 	longInstructions := strings.Repeat("项目规则\n", 5200)
-	if err := s.Blobs.Scope(blob.ProjectInstructions).Write(ctx, "one", blob.ProjectInstructionsFile(project.ID), []byte(longInstructions+"project-instruction-fixture"), 0600, false, true); err != nil {
+	if err := s.Blobs.Write(ctx, "one", root+"/AGENTS.md", []byte(longInstructions+"project-rule-marker"), 0600, false, true); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Blobs.Scope(blob.Instructions).Write(ctx, "one", "/AGENTS.md", []byte("account-rule-marker"), 0600, false, true); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Blobs.CreatePack(ctx, "one", blob.SkillPacks, "testing"); err != nil {
+	if _, err := s.Blobs.CreateLibraryNode(ctx, "one", "folder", "testing", "root"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Blobs.Scope(blob.SkillPacks).Write(ctx, "one", "/testing/example/SKILL.md", []byte("account-skill-marker"), 0600, true, false); err != nil {
+	folder, err := s.Blobs.Stat(ctx, "one", "/testing")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Blobs.CreateSkill(ctx, "one", folder.ID, "example", []byte("---\ntype: skill\n---\naccount-skill-marker")); err != nil {
 		t.Fatal(err)
 	}
 	for name, body := range map[string]string{
-		"/uploads/private.txt":       "account-file-marker",
-		root + "/AGENTS.md":          longInstructions + "project-rule-marker",
+		"/uploads/private.txt": "account-file-marker",
+
 		root + "/uploads/public.txt": "project-file-marker",
 	} {
 		if err := s.Blobs.Write(ctx, "one", name, []byte(body), 0600, true, false); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "outside", Paths: []string{"/uploads/private.txt"}, RequestID: "outside"}); !errors.Is(err, ErrInvalid) {
-		t.Fatalf("restricted project accepted account attachment: %v", err)
-	}
-	submission, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "project request", Paths: []string{root + "/uploads/public.txt"}, RequestID: "inside"})
+	submission, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "project request", Paths: []string{root + "/uploads/public.txt", "/uploads/private.txt"}, RequestID: "inside"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +161,7 @@ func TestProjectWorkspaceInModelRequest(t *testing.T) {
 	}
 	request := capture.calls[0]
 	user := promptLayerText(request, model.MessageRoleUser)
-	requirePromptText(t, user, "project-rule-marker", "project-instruction-fixture", "account-rule-marker", "local:///mnt/files/", "public.txt")
+	requirePromptText(t, user, "project-rule-marker", "account-rule-marker", "private.txt", "local:///files/", "public.txt")
 	if strings.Contains(user, "account-file-marker") {
 		t.Fatalf("a file outside the selected folder entered the project: %s", user)
 	}
@@ -236,12 +238,12 @@ func TestProjectBoundaryRebuildsWorkingContext(t *testing.T) {
 		t.Fatalf("old prompt window was retained: %+v, %v", working, err)
 	}
 	history := string(working.History)
-	for _, forbidden := range []string{"old-tool-result", "pending-message", "secret.txt"} {
+	for _, forbidden := range []string{"old-tool-result", "pending-message"} {
 		if strings.Contains(history, forbidden) {
 			t.Fatalf("working context retained %q: %s", forbidden, history)
 		}
 	}
-	requirePromptText(t, history, "visible-user", "visible-answer")
+	requirePromptText(t, history, "visible-user", "visible-answer", "local:///mnt/secret.txt")
 	countTest(t, 2, s.DB.Run.Query().Where(run.ConversationIDEQ(chat.ID), run.CheckpointIsNil()))
 	countTest(t, 1, s.DB.Run.Query().Where(run.IDEQ("unknown-turn"), run.StateEQ(run.StateInterrupted), run.AcknowledgedEQ(false)))
 	stored, err := s.DB.Message.Query().Where(message.KeyEQ("visible-file")).Only(ctx)
@@ -262,7 +264,7 @@ func TestProjectBoundaryRebuildsWorkingContext(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if seed := string(branch.Seed); strings.Contains(seed, "old-tool-result") || strings.Contains(seed, "secret.txt") || !strings.Contains(seed, "visible-answer") {
+	if seed := string(branch.Seed); strings.Contains(seed, "old-tool-result") || !strings.Contains(seed, "secret.txt") || !strings.Contains(seed, "visible-answer") {
 		t.Fatalf("historical branch leaked old working data: %s", seed)
 	}
 	cloned, err := s.DB.Message.Query().Where(message.KeyEQ(branchMessageKey(branch.ID, "visible-channel")),
@@ -279,7 +281,7 @@ func TestProjectBoundaryRebuildsWorkingContext(t *testing.T) {
 			t.Fatalf("rebuilt history: %s: %v", rebuilt.history, err)
 		}
 		expectedModelInput{
-			channel: "web", id: rebuilt.key("visible-input"), event: "user", timestamp: "1970-01-01T00:00:00Z", body: "visible-user",
+			channel: "web", id: rebuilt.key("visible-input"), event: "user", timestamp: "1970-01-01T00:00:00Z", body: "visible-user\nAttachment: local:///mnt/secret.txt",
 		}.check(t, history[0])
 		expectedModelInput{
 			channel: "internal", id: rebuilt.key("visible-delegation"), event: "clara", timestamp: "1970-01-01T00:00:00.001Z", body: "visible-task",

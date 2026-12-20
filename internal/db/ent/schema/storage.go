@@ -19,7 +19,6 @@ func (StorageGrant) Fields() []ent.Field {
 		field.Int64("created_at").Immutable(),
 		field.Int64("joined_at").Default(0),
 		field.Int64("joined_sequence").Default(0),
-		field.String("skill_version").Default(""),
 	}
 }
 

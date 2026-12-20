@@ -17,7 +17,7 @@ export function MarkdownRecovery({status, editable, switching, chooseMode, sessi
   const conflict = status?.conflict ?? source?.conflict
   return <>
     {draft !== undefined && <div className="wiki-state wiki-editor-notice">
-      <p role="status">服务器恢复了页面版本，先前的本地编辑已保留。</p>
+      <p role="status">文档已更新，本地修改已保留为草稿。</p>
       <button type="button" className="chip" onClick={() => setRecovery(true)}>查看本地草稿</button>
     </div>}
     {status?.error && status.dirty && editable && !conflict && <div className="wiki-editor-notice">

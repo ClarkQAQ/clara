@@ -18,11 +18,9 @@ import (
 	"clara/internal/db/ent/installation"
 	"clara/internal/db/ent/requestsetting"
 	_ "clara/internal/db/ent/runtime"
-	"clara/internal/db/ent/storagegrant"
 
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
-	"entgo.io/ent/dialect/sql/schema"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
 	_ "modernc.org/sqlite"
@@ -111,6 +109,9 @@ func open(ctx context.Context, cfg Config, initialize, server bool) (*Store, err
 			return nil, err
 		}
 	}
+	if err := checkFileLayout(ctx, pool, backend); err != nil {
+		return nil, err
+	}
 	if backend == dialect.SQLite {
 		var mode string
 		query := "PRAGMA journal_mode"
@@ -125,110 +126,17 @@ func open(ctx context.Context, cfg Config, initialize, server bool) (*Store, err
 		}
 	}
 	if initialize {
-		var options []schema.MigrateOption
-		if backend == dialect.SQLite {
-			options = append(options, schema.WithApplyHook(preserveSQLiteFileSequences))
-		}
-		if err := store.Client.Schema.Create(ctx, options...); err != nil {
+		if err := store.Client.Schema.Create(ctx); err != nil {
 			return nil, fmt.Errorf("initialize Ent schema: %w", err)
-		}
-		if err := migrateLegacyColumns(ctx, pool, backend); err != nil {
-			return nil, fmt.Errorf("migrate legacy columns: %w", err)
-		}
-		if err := backfillAgentTickBaseline(ctx, pool); err != nil {
-			return nil, fmt.Errorf("initialize Agent heartbeat baseline: %w", err)
-		}
-		if _, err := store.StorageGrant.Delete().Where(storagegrant.JoinedAtEQ(0)).Exec(ctx); err != nil {
-			return nil, fmt.Errorf("remove pending email invitations: %w", err)
 		}
 		if err := store.seed(ctx); err != nil {
 			return nil, fmt.Errorf("initialize database defaults: %w", err)
-		}
-		if err := store.migrateFilePublicIDs(ctx); err != nil {
-			return nil, fmt.Errorf("migrate file public IDs: %w", err)
 		}
 	} else if initialized, err := store.Installation.Query().Where(installation.IDEQ(installationID)).Exist(ctx); err != nil || !initialized {
 		return nil, errors.New("database not initialized; start the workspace server with this database configuration first")
 	}
 	ready = true
 	return store, nil
-}
-
-func backfillAgentTickBaseline(ctx context.Context, pool *sql.DB) error {
-	_, err := pool.ExecContext(ctx, `UPDATE resident_agents
-		SET tick_last_finished_at = (
-			SELECT finished_at FROM agent_tick_runs
-			WHERE agent_id = resident_agents.id AND finished_at > 0
-			ORDER BY sequence DESC LIMIT 1
-		)
-		WHERE tick_last_finished_at = 0 AND EXISTS (
-			SELECT 1 FROM agent_tick_runs WHERE agent_id = resident_agents.id AND finished_at > 0
-		)`)
-	return err
-}
-
-func migrateLegacyColumns(ctx context.Context, pool *sql.DB, backend string) error {
-	tx, err := pool.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-
-	columnExists := "SELECT EXISTS (SELECT 1 FROM pragma_table_info(?) WHERE name = ?)"
-	dropColumn := " DROP COLUMN "
-	if backend == dialect.Postgres {
-		columnExists = "SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_attribute WHERE attrelid = pg_catalog.to_regclass($1) AND attname = $2 AND NOT attisdropped)"
-		dropColumn += "IF EXISTS "
-	}
-	if err := migrateBillingCatalog(ctx, tx, columnExists, backend); err != nil {
-		return err
-	}
-	for _, field := range []struct{ table, column string }{
-		{"sessions", "expires_at"},
-		{"library_bookmarks", "opened_at"},
-		{"runtime_settings", "session_ttl_ns"},
-		{"runtime_settings", "billing"},
-		{"runtime_settings", "quota_storage_bytes"},
-		{"runtime_settings", "quota_tokens_per_month"},
-		{"runtime_settings", "search_enabled"},
-		{"runtime_settings", "speech_enabled"},
-		{"runtime_settings", "document_enabled"},
-		{"resident_agents", "tick_memory"},
-		{"resident_agents", "tick_context_version"},
-		{"agent_tick_runs", "context_version"},
-		{"index_documents", "body"},
-		{"index_documents", "search_body"},
-		{"wiki_search_documents", "body"},
-	} {
-		var exists bool
-		if err := tx.QueryRowContext(ctx, columnExists, field.table, field.column).Scan(&exists); err != nil {
-			return err
-		}
-		if !exists {
-			continue
-		}
-		if field.table == "sessions" && field.column == "expires_at" {
-			// Do not reactivate credentials that expired before the upgrade.
-			if _, err := tx.ExecContext(ctx, "DELETE FROM sessions WHERE expires_at <= $1", time.Now().UnixMilli()); err != nil {
-				return err
-			}
-			if _, err := tx.ExecContext(ctx, "DROP INDEX IF EXISTS sessions_expiry"); err != nil {
-				return err
-			}
-		}
-		if field.table == "library_bookmarks" {
-			if _, err := tx.ExecContext(ctx, "DELETE FROM library_bookmarks WHERE NOT favorite"); err != nil {
-				return err
-			}
-			if _, err := tx.ExecContext(ctx, "DROP INDEX IF EXISTS librarybookmark_account_id_opened_at"); err != nil {
-				return err
-			}
-		}
-		if _, err := tx.ExecContext(ctx, "ALTER TABLE "+field.table+dropColumn+field.column); err != nil {
-			return err
-		}
-	}
-	return tx.Commit()
 }
 
 func (s *Store) lockPostgres(ctx context.Context, pool *sql.DB) error {
@@ -259,6 +167,23 @@ func (s *Store) Close() error {
 		s.closeErr = errors.Join(s.closeErr, s.Client.Close())
 	})
 	return s.closeErr
+}
+
+// Ent's additive initialization cannot translate an existing multi-store layout.
+func checkFileLayout(ctx context.Context, pool *sql.DB, backend string) error {
+	query := "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type='table' AND name='files')"
+	if backend == dialect.Postgres {
+		query = "SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = 'files')"
+	}
+	var exists bool
+	if err := pool.QueryRowContext(ctx, query).Scan(&exists); err != nil || !exists {
+		return err
+	}
+	rows, err := pool.QueryContext(ctx, "SELECT namespace, media_class, okf_header FROM files WHERE 1=0")
+	if err != nil {
+		return fmt.Errorf("incompatible files layout, initialize a fresh database and import the administration backup: %w", err)
+	}
+	return rows.Close()
 }
 
 func rejectLegacy(root string) error {

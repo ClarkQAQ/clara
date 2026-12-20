@@ -13,9 +13,9 @@ func composerContent(value *v1.ComposerContent) *composer.Content {
 	for _, part := range value.Parts {
 		var item composer.Part
 		if skill := part.GetSkill(); skill != nil {
-			item.Skill = &composer.Skill{Name: skill.Name, Path: skill.Path, EntryID: skill.EntryId, PackName: skill.PackName, Description: skill.Description}
+			item.Skill = &composer.Skill{Name: skill.Name, Path: skill.Path, EntryID: skill.EntryId, Description: skill.Description}
 		} else if wiki := part.GetWiki(); wiki != nil {
-			item.Wiki = &composer.Wiki{SpaceID: wiki.SpaceId, PageID: wiki.PageId, Title: wiki.Title, Description: wiki.Description, SpaceName: wiki.SpaceName}
+			item.Wiki = &composer.Wiki{PageID: wiki.PageId, Title: wiki.Title, Description: wiki.Description}
 		} else if chat := part.GetChat(); chat != nil {
 			item.Chat = &composer.Chat{ConversationID: chat.ConversationId, Title: chat.Title}
 		} else if device := part.GetDevice(); device != nil {
@@ -36,9 +36,9 @@ func asComposerContent(content *composer.Content) *v1.ComposerContent {
 	for _, item := range content.Parts {
 		part := &v1.ComposerPart{}
 		if skill := item.Skill; skill != nil {
-			part.Value = &v1.ComposerPart_Skill{Skill: &v1.Skill{Name: skill.Name, Path: skill.Path, EntryId: skill.EntryID, PackName: skill.PackName, Description: skill.Description}}
+			part.Value = &v1.ComposerPart_Skill{Skill: &v1.Skill{Name: skill.Name, Path: skill.Path, EntryId: skill.EntryID, Description: skill.Description}}
 		} else if wiki := item.Wiki; wiki != nil {
-			part.Value = &v1.ComposerPart_Wiki{Wiki: &v1.ComposerWiki{SpaceId: wiki.SpaceID, PageId: wiki.PageID, Title: wiki.Title, Description: wiki.Description, SpaceName: wiki.SpaceName}}
+			part.Value = &v1.ComposerPart_Wiki{Wiki: &v1.ComposerWiki{PageId: wiki.PageID, Title: wiki.Title, Description: wiki.Description}}
 		} else if chat := item.Chat; chat != nil {
 			part.Value = &v1.ComposerPart_Chat{Chat: &v1.ComposerChat{ConversationId: chat.ConversationID, Title: chat.Title}}
 		} else if item.Device != nil {

@@ -661,7 +661,6 @@ type AdminPreviewBlobDeletionResponse struct {
 	References      int64                  `protobuf:"varint,5,opt,name=references,proto3" json:"references,omitempty"`
 	AdditionalFiles int64                  `protobuf:"varint,6,opt,name=additional_files,json=additionalFiles,proto3" json:"additional_files,omitempty"`
 	Pages           int64                  `protobuf:"varint,7,opt,name=pages,proto3" json:"pages,omitempty"`
-	SpaceResets     int64                  `protobuf:"varint,8,opt,name=space_resets,json=spaceResets,proto3" json:"space_resets,omitempty"`
 	Skills          int64                  `protobuf:"varint,9,opt,name=skills,proto3" json:"skills,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
@@ -742,13 +741,6 @@ func (x *AdminPreviewBlobDeletionResponse) GetAdditionalFiles() int64 {
 func (x *AdminPreviewBlobDeletionResponse) GetPages() int64 {
 	if x != nil {
 		return x.Pages
-	}
-	return 0
-}
-
-func (x *AdminPreviewBlobDeletionResponse) GetSpaceResets() int64 {
-	if x != nil {
-		return x.SpaceResets
 	}
 	return 0
 }
@@ -931,7 +923,7 @@ const file_cloud_v1_admin_blobs_proto_rawDesc = "" +
 	"\x04size\x18\x04 \x01(\x03R\x04size\x12\x12\n" +
 	"\x04name\x18\x05 \x01(\tR\x04name\";\n" +
 	"\x1fAdminPreviewBlobDeletionRequest\x12\x18\n" +
-	"\adigests\x18\x01 \x03(\tR\adigests\"\xa6\x02\n" +
+	"\adigests\x18\x01 \x03(\tR\adigests\"\x83\x02\n" +
 	" AdminPreviewBlobDeletionResponse\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\tR\brevision\x12\x18\n" +
 	"\aobjects\x18\x02 \x01(\x03R\aobjects\x12\x14\n" +
@@ -941,8 +933,7 @@ const file_cloud_v1_admin_blobs_proto_rawDesc = "" +
 	"references\x18\x05 \x01(\x03R\n" +
 	"references\x12)\n" +
 	"\x10additional_files\x18\x06 \x01(\x03R\x0fadditionalFiles\x12\x14\n" +
-	"\x05pages\x18\a \x01(\x03R\x05pages\x12!\n" +
-	"\fspace_resets\x18\b \x01(\x03R\vspaceResets\x12\x16\n" +
+	"\x05pages\x18\a \x01(\x03R\x05pages\x12\x16\n" +
 	"\x06skills\x18\t \x01(\x03R\x06skills\"~\n" +
 	"\x17AdminDeleteBlobsRequest\x12\x18\n" +
 	"\adigests\x18\x01 \x03(\tR\adigests\x12\x1a\n" +

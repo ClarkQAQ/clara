@@ -8,7 +8,6 @@ import (
 	"clara/internal/apperror"
 	"clara/internal/audit"
 	"clara/internal/db/ent"
-	entaccount "clara/internal/db/ent/account"
 	"clara/internal/db/ent/apikey"
 	"clara/internal/db/ent/desktoplogincode"
 	"clara/internal/db/ent/emailchange"
@@ -97,30 +96,6 @@ func (s Service) createAPIKey(ctx context.Context, tx *ent.Tx, accountID string)
 		return KeyInfo{}, err
 	}
 	return info, nil
-}
-
-func (s Service) BackfillAPIKeys(ctx context.Context) error {
-	const batchSize = 128
-	for {
-		var count int
-		err := s.write(ctx, func(tx *ent.Tx) error {
-			ids, err := tx.Account.Query().Where(entaccount.Not(entaccount.HasAPIKeys())).
-				Order(entaccount.ByID()).Limit(batchSize).IDs(ctx)
-			if err != nil {
-				return err
-			}
-			count = len(ids)
-			for _, id := range ids {
-				if _, err := s.createAPIKey(ctx, tx, id); err != nil {
-					return err
-				}
-			}
-			return nil
-		})
-		if err != nil || count < batchSize {
-			return err
-		}
-	}
 }
 
 func (s Service) RotateKey(ctx context.Context, actor audit.Actor) (string, KeyInfo, error) {

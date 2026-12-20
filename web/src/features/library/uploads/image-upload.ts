@@ -2,7 +2,7 @@ import { DisplayError } from '../../../shared/errors/errors'
 
 export const imageUploadAccept = 'image/*,.avif,.heic,.heif,.heics,.heifs,.tif,.tiff,.jxl'
 
-type UploadDestination = 'wiki' | 'avatar' | 'sticker'
+type UploadDestination = 'avatar'
 type ImageLimits = {maxBytes?: number; maxDimension?: number; maxPixels?: number}
 
 const commonTypes = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp'])
@@ -16,9 +16,7 @@ const extensionByMime: Record<string, string> = {
   'image/bmp': 'bmp', 'image/tiff': 'tiff',
 }
 const limits: Record<UploadDestination, ImageLimits> = {
-  wiki: {},
   avatar: {maxBytes: 5 << 20, maxDimension: 4096},
-  sticker: {maxDimension: 8192, maxPixels: 32 << 20},
 }
 
 export async function prepareImageUpload(file: File, destination: UploadDestination, signal?: AbortSignal, requireImage = false): Promise<File> {

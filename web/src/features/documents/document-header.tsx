@@ -1,11 +1,14 @@
 import { useLayoutEffect, useRef, useState, type ComponentPropsWithRef, type KeyboardEvent, type Ref } from 'react'
 import { beginMetadataEdit, changeMetadataText, editedMetadata,
   type DocumentField, type DocumentInfo, type MetadataDraft } from './document-metadata'
+import type { KnowledgePagePresence } from '../../rpc/cloud/v1/pages_pb'
+import { textCursor, type TextCursor } from './editor/text-cursor'
+import { PresenceText } from './editor/presence-text'
 import type { MetadataEditor } from '../knowledge/page/knowledge-page-metadata'
 import { CloseIcon } from '../../shared/ui/openai-icons'
 import './document-header.css'
 
-const labels = {title:'标题',description:'描述',tags:'标签'}
+const labels = {title:'标题',description:'描述',tags:'标签',frontmatterJson:'其他属性'}
 
 export function WikiTagInput({tags, removeTag, tagListLabel = '待保存的页面标签', ...input}: ComponentPropsWithRef<'input'> & {
   tags: string[]; removeTag: (tag: string) => void; tagListLabel?: string
@@ -20,9 +23,12 @@ export function WikiTagInput({tags, removeTag, tagListLabel = '待保存的页�
 }
 
 export function DocumentHeader({value, editor, onChange, readOnly, disabled, titleInput, titleLabel = '标题',
-  descriptionLabel = '描述', tagLabel = '标签', showTags = true, tagError}: {
+  canRename = true, viewers = [], presence, descriptionLabel = '描述', tagLabel = '标签', showTags = true, tagError}: {
   value: DocumentInfo
   editor?: MetadataEditor
+  viewers?: KnowledgePagePresence[]
+  presence?: (cursor?: TextCursor) => void
+  canRename?: boolean
   onChange?: (next: DocumentInfo) => void
   readOnly?: boolean
   disabled?: boolean
@@ -77,6 +83,7 @@ export function DocumentHeader({value, editor, onChange, readOnly, disabled, tit
 
   function cancel() {
     restore.current = field
+    presence?.()
     if (editor) editor.cancel()
     else if (local) {
       onChange?.({...value,[local.field]:local.base[local.field]})
@@ -85,6 +92,7 @@ export function DocumentHeader({value, editor, onChange, readOnly, disabled, tit
   }
 
   function confirm(restoreFocus: boolean) {
+    presence?.()
     restore.current = restoreFocus ? field : undefined
     if (editor) void editor.save()
     else setLocal(undefined)
@@ -109,12 +117,25 @@ export function DocumentHeader({value, editor, onChange, readOnly, disabled, tit
     }
   }
 
+  function reportCursor(input:HTMLInputElement | HTMLTextAreaElement) {
+    if (field) presence?.(textCursor(field === 'frontmatterJson' ? 'frontmatter' : field,input))
+  }
+
+  function drafts(name:string) {
+    return viewers.filter(person => person.field === name && person.draft !== undefined && (name !== 'tags' || person.draft)).map(person =>
+      <div className="wiki-field-draft" key={person.clientId}><PresenceText text={person.draft ?? ''} cursors={[person]} /></div>)
+  }
+
   function editField() {
     if (!draft) return null
     const {field,text,tags} = draft
     const bindings = {
       value:text, disabled, readOnly:!!busy,
+      onFocus:(event: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => reportCursor(event.currentTarget),
+      onSelect:(event: React.SyntheticEvent<HTMLInputElement | HTMLTextAreaElement>) => reportCursor(event.currentTarget),
+      onBlur:() => presence?.(),
       onChange:(event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        reportCursor(event.currentTarget)
         if (editor) editor.change(event.target.value)
         else updateLocal(changeMetadataText(draft,event.target.value))
       },
@@ -136,6 +157,8 @@ export function DocumentHeader({value, editor, onChange, readOnly, disabled, tit
       })
     }}>
       {field === 'title' && <textarea {...bindings} ref={titleInput} rows={1} aria-label={titleLabel} placeholder={titleLabel} />}
+      {field === 'frontmatterJson' && <textarea {...bindings} className="wiki-metadata-value wiki-extra-json" rows={3}
+        aria-label="其他属性 JSON" spellCheck={false} />}
       {field === 'description' && <textarea {...bindings} className="wiki-metadata-value" rows={1}
         aria-label={descriptionLabel} placeholder="添加描述" />}
       {field === 'tags' && <WikiTagInput {...bindings} tags={tags} aria-label={tagLabel} aria-invalid={!!tagError}
@@ -175,13 +198,23 @@ export function DocumentHeader({value, editor, onChange, readOnly, disabled, tit
   }
 
   return <div className="wiki-page-header" ref={header}>
-    {field === 'title' ? editField() : <h1>{readOnly ? value.title :
+    {field === 'title' ? editField() : <h1>{readOnly || !canRename ? value.title :
       <button type="button" data-edit="title" className="wiki-metadata-title" disabled={disabled} title={'编辑' + titleLabel}
         onClick={event => start('title',event.currentTarget)}>{value.title || titleLabel}</button>}
     </h1>}
+    {drafts('title')}
     <div className="wiki-page-metadata">
       {field === 'description' ? editField() : displayDescription()}
+      {drafts('description')}
       {showTags && (field === 'tags' ? editField() : displayTags())}
+      {drafts('tags')}
+      {editor && (field === 'frontmatterJson' ? editField() : readOnly
+        ? value.frontmatterJson && value.frontmatterJson !== '{}' && <code className="wiki-extra-json">{value.frontmatterJson}</code>
+        : <button type="button" data-edit="frontmatterJson" className="wiki-metadata-value wiki-extra-json" disabled={disabled}
+          aria-label="编辑其他属性 JSON" onClick={event => start('frontmatterJson',event.currentTarget)}>
+          {value.frontmatterJson && value.frontmatterJson !== '{}' ? value.frontmatterJson : '其他属性'}
+        </button>)}
+      {drafts('frontmatter')}
       {tagError && <p role="alert" className="wiki-metadata-error">{tagError}</p>}
     </div>
   </div>

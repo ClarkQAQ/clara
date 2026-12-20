@@ -64,9 +64,14 @@ func ItemID(v string) predicate.TrashFile {
 	return predicate.TrashFile(sql.FieldEQ(FieldItemID, v))
 }
 
-// Kind applies equality check predicate on the "kind" field. It's identical to KindEQ.
-func Kind(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldEQ(FieldKind, v))
+// Namespace applies equality check predicate on the "namespace" field. It's identical to NamespaceEQ.
+func Namespace(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEQ(FieldNamespace, v))
+}
+
+// MediaClass applies equality check predicate on the "media_class" field. It's identical to MediaClassEQ.
+func MediaClass(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEQ(FieldMediaClass, v))
 }
 
 // LibraryParentID applies equality check predicate on the "library_parent_id" field. It's identical to LibraryParentIDEQ.
@@ -114,9 +119,9 @@ func MetaRevision(v int64) predicate.TrashFile {
 	return predicate.TrashFile(sql.FieldEQ(FieldMetaRevision, v))
 }
 
-// SearchText applies equality check predicate on the "search_text" field. It's identical to SearchTextEQ.
-func SearchText(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldEQ(FieldSearchText, v))
+// OkfHeader applies equality check predicate on the "okf_header" field. It's identical to OkfHeaderEQ.
+func OkfHeader(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEQ(FieldOkfHeader, v))
 }
 
 // PathHash applies equality check predicate on the "path_hash" field. It's identical to PathHashEQ.
@@ -264,69 +269,134 @@ func ItemIDContainsFold(v string) predicate.TrashFile {
 	return predicate.TrashFile(sql.FieldContainsFold(FieldItemID, v))
 }
 
-// KindEQ applies the EQ predicate on the "kind" field.
-func KindEQ(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldEQ(FieldKind, v))
+// NamespaceEQ applies the EQ predicate on the "namespace" field.
+func NamespaceEQ(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEQ(FieldNamespace, v))
 }
 
-// KindNEQ applies the NEQ predicate on the "kind" field.
-func KindNEQ(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldNEQ(FieldKind, v))
+// NamespaceNEQ applies the NEQ predicate on the "namespace" field.
+func NamespaceNEQ(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldNEQ(FieldNamespace, v))
 }
 
-// KindIn applies the In predicate on the "kind" field.
-func KindIn(vs ...string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldIn(FieldKind, vs...))
+// NamespaceIn applies the In predicate on the "namespace" field.
+func NamespaceIn(vs ...string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldIn(FieldNamespace, vs...))
 }
 
-// KindNotIn applies the NotIn predicate on the "kind" field.
-func KindNotIn(vs ...string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldNotIn(FieldKind, vs...))
+// NamespaceNotIn applies the NotIn predicate on the "namespace" field.
+func NamespaceNotIn(vs ...string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldNotIn(FieldNamespace, vs...))
 }
 
-// KindGT applies the GT predicate on the "kind" field.
-func KindGT(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldGT(FieldKind, v))
+// NamespaceGT applies the GT predicate on the "namespace" field.
+func NamespaceGT(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldGT(FieldNamespace, v))
 }
 
-// KindGTE applies the GTE predicate on the "kind" field.
-func KindGTE(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldGTE(FieldKind, v))
+// NamespaceGTE applies the GTE predicate on the "namespace" field.
+func NamespaceGTE(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldGTE(FieldNamespace, v))
 }
 
-// KindLT applies the LT predicate on the "kind" field.
-func KindLT(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldLT(FieldKind, v))
+// NamespaceLT applies the LT predicate on the "namespace" field.
+func NamespaceLT(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldLT(FieldNamespace, v))
 }
 
-// KindLTE applies the LTE predicate on the "kind" field.
-func KindLTE(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldLTE(FieldKind, v))
+// NamespaceLTE applies the LTE predicate on the "namespace" field.
+func NamespaceLTE(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldLTE(FieldNamespace, v))
 }
 
-// KindContains applies the Contains predicate on the "kind" field.
-func KindContains(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldContains(FieldKind, v))
+// NamespaceContains applies the Contains predicate on the "namespace" field.
+func NamespaceContains(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldContains(FieldNamespace, v))
 }
 
-// KindHasPrefix applies the HasPrefix predicate on the "kind" field.
-func KindHasPrefix(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldHasPrefix(FieldKind, v))
+// NamespaceHasPrefix applies the HasPrefix predicate on the "namespace" field.
+func NamespaceHasPrefix(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldHasPrefix(FieldNamespace, v))
 }
 
-// KindHasSuffix applies the HasSuffix predicate on the "kind" field.
-func KindHasSuffix(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldHasSuffix(FieldKind, v))
+// NamespaceHasSuffix applies the HasSuffix predicate on the "namespace" field.
+func NamespaceHasSuffix(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldHasSuffix(FieldNamespace, v))
 }
 
-// KindEqualFold applies the EqualFold predicate on the "kind" field.
-func KindEqualFold(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldEqualFold(FieldKind, v))
+// NamespaceEqualFold applies the EqualFold predicate on the "namespace" field.
+func NamespaceEqualFold(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEqualFold(FieldNamespace, v))
 }
 
-// KindContainsFold applies the ContainsFold predicate on the "kind" field.
-func KindContainsFold(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldContainsFold(FieldKind, v))
+// NamespaceContainsFold applies the ContainsFold predicate on the "namespace" field.
+func NamespaceContainsFold(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldContainsFold(FieldNamespace, v))
+}
+
+// MediaClassEQ applies the EQ predicate on the "media_class" field.
+func MediaClassEQ(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEQ(FieldMediaClass, v))
+}
+
+// MediaClassNEQ applies the NEQ predicate on the "media_class" field.
+func MediaClassNEQ(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldNEQ(FieldMediaClass, v))
+}
+
+// MediaClassIn applies the In predicate on the "media_class" field.
+func MediaClassIn(vs ...string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldIn(FieldMediaClass, vs...))
+}
+
+// MediaClassNotIn applies the NotIn predicate on the "media_class" field.
+func MediaClassNotIn(vs ...string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldNotIn(FieldMediaClass, vs...))
+}
+
+// MediaClassGT applies the GT predicate on the "media_class" field.
+func MediaClassGT(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldGT(FieldMediaClass, v))
+}
+
+// MediaClassGTE applies the GTE predicate on the "media_class" field.
+func MediaClassGTE(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldGTE(FieldMediaClass, v))
+}
+
+// MediaClassLT applies the LT predicate on the "media_class" field.
+func MediaClassLT(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldLT(FieldMediaClass, v))
+}
+
+// MediaClassLTE applies the LTE predicate on the "media_class" field.
+func MediaClassLTE(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldLTE(FieldMediaClass, v))
+}
+
+// MediaClassContains applies the Contains predicate on the "media_class" field.
+func MediaClassContains(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldContains(FieldMediaClass, v))
+}
+
+// MediaClassHasPrefix applies the HasPrefix predicate on the "media_class" field.
+func MediaClassHasPrefix(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldHasPrefix(FieldMediaClass, v))
+}
+
+// MediaClassHasSuffix applies the HasSuffix predicate on the "media_class" field.
+func MediaClassHasSuffix(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldHasSuffix(FieldMediaClass, v))
+}
+
+// MediaClassEqualFold applies the EqualFold predicate on the "media_class" field.
+func MediaClassEqualFold(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEqualFold(FieldMediaClass, v))
+}
+
+// MediaClassContainsFold applies the ContainsFold predicate on the "media_class" field.
+func MediaClassContainsFold(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldContainsFold(FieldMediaClass, v))
 }
 
 // LibraryParentIDEQ applies the EQ predicate on the "library_parent_id" field.
@@ -759,69 +829,69 @@ func MetaRevisionLTE(v int64) predicate.TrashFile {
 	return predicate.TrashFile(sql.FieldLTE(FieldMetaRevision, v))
 }
 
-// SearchTextEQ applies the EQ predicate on the "search_text" field.
-func SearchTextEQ(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldEQ(FieldSearchText, v))
+// OkfHeaderEQ applies the EQ predicate on the "okf_header" field.
+func OkfHeaderEQ(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEQ(FieldOkfHeader, v))
 }
 
-// SearchTextNEQ applies the NEQ predicate on the "search_text" field.
-func SearchTextNEQ(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldNEQ(FieldSearchText, v))
+// OkfHeaderNEQ applies the NEQ predicate on the "okf_header" field.
+func OkfHeaderNEQ(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldNEQ(FieldOkfHeader, v))
 }
 
-// SearchTextIn applies the In predicate on the "search_text" field.
-func SearchTextIn(vs ...string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldIn(FieldSearchText, vs...))
+// OkfHeaderIn applies the In predicate on the "okf_header" field.
+func OkfHeaderIn(vs ...string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldIn(FieldOkfHeader, vs...))
 }
 
-// SearchTextNotIn applies the NotIn predicate on the "search_text" field.
-func SearchTextNotIn(vs ...string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldNotIn(FieldSearchText, vs...))
+// OkfHeaderNotIn applies the NotIn predicate on the "okf_header" field.
+func OkfHeaderNotIn(vs ...string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldNotIn(FieldOkfHeader, vs...))
 }
 
-// SearchTextGT applies the GT predicate on the "search_text" field.
-func SearchTextGT(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldGT(FieldSearchText, v))
+// OkfHeaderGT applies the GT predicate on the "okf_header" field.
+func OkfHeaderGT(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldGT(FieldOkfHeader, v))
 }
 
-// SearchTextGTE applies the GTE predicate on the "search_text" field.
-func SearchTextGTE(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldGTE(FieldSearchText, v))
+// OkfHeaderGTE applies the GTE predicate on the "okf_header" field.
+func OkfHeaderGTE(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldGTE(FieldOkfHeader, v))
 }
 
-// SearchTextLT applies the LT predicate on the "search_text" field.
-func SearchTextLT(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldLT(FieldSearchText, v))
+// OkfHeaderLT applies the LT predicate on the "okf_header" field.
+func OkfHeaderLT(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldLT(FieldOkfHeader, v))
 }
 
-// SearchTextLTE applies the LTE predicate on the "search_text" field.
-func SearchTextLTE(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldLTE(FieldSearchText, v))
+// OkfHeaderLTE applies the LTE predicate on the "okf_header" field.
+func OkfHeaderLTE(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldLTE(FieldOkfHeader, v))
 }
 
-// SearchTextContains applies the Contains predicate on the "search_text" field.
-func SearchTextContains(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldContains(FieldSearchText, v))
+// OkfHeaderContains applies the Contains predicate on the "okf_header" field.
+func OkfHeaderContains(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldContains(FieldOkfHeader, v))
 }
 
-// SearchTextHasPrefix applies the HasPrefix predicate on the "search_text" field.
-func SearchTextHasPrefix(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldHasPrefix(FieldSearchText, v))
+// OkfHeaderHasPrefix applies the HasPrefix predicate on the "okf_header" field.
+func OkfHeaderHasPrefix(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldHasPrefix(FieldOkfHeader, v))
 }
 
-// SearchTextHasSuffix applies the HasSuffix predicate on the "search_text" field.
-func SearchTextHasSuffix(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldHasSuffix(FieldSearchText, v))
+// OkfHeaderHasSuffix applies the HasSuffix predicate on the "okf_header" field.
+func OkfHeaderHasSuffix(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldHasSuffix(FieldOkfHeader, v))
 }
 
-// SearchTextEqualFold applies the EqualFold predicate on the "search_text" field.
-func SearchTextEqualFold(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldEqualFold(FieldSearchText, v))
+// OkfHeaderEqualFold applies the EqualFold predicate on the "okf_header" field.
+func OkfHeaderEqualFold(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEqualFold(FieldOkfHeader, v))
 }
 
-// SearchTextContainsFold applies the ContainsFold predicate on the "search_text" field.
-func SearchTextContainsFold(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldContainsFold(FieldSearchText, v))
+// OkfHeaderContainsFold applies the ContainsFold predicate on the "okf_header" field.
+func OkfHeaderContainsFold(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldContainsFold(FieldOkfHeader, v))
 }
 
 // PathHashEQ applies the EQ predicate on the "path_hash" field.

@@ -13,6 +13,7 @@ import (
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
 	"clara/internal/testutil"
+
 	"connectrpc.com/connect"
 )
 
@@ -92,16 +93,6 @@ func TestAccountNameAndSelfDeletion(t *testing.T) {
 			t.Fatalf("deletion with active run: %v", err)
 		}
 		if err := store.Run.UpdateOneID("queued").SetState(run.StateCompleted).Exec(ctx); err != nil {
-			t.Fatal(err)
-		}
-		if err := store.WikiSpace.Create().SetID("space").SetOwnerID(member.Account.Id).SetName("Test space").
-			SetDescription("").SetCreatedAt(1).SetUpdatedAt(1).Exec(ctx); err != nil {
-			t.Fatal(err)
-		}
-		if err := remove(member.Token); connect.CodeOf(err) != connect.CodeFailedPrecondition {
-			t.Fatalf("deletion while owning a knowledge space: %v", err)
-		}
-		if err := store.WikiSpace.DeleteOneID("space").Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
 		if err := app.Auth.Promote(ctx, member.Account.Email); err != nil {

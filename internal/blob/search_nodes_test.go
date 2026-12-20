@@ -44,13 +44,13 @@ func TestFileMetadataSearchLifecycle(t *testing.T) {
 	check(err)
 	node, err := db.File.Query().Where(filePath(name)).Only(ctx)
 	check(err)
-	if len(node.SearchText) > documentFrontmatterLimit || strings.Contains(node.SearchText, "ignoredfield") || strings.Contains(node.SearchText, "bodyonly") {
-		t.Fatalf("unexpected file cache: %d bytes", len(node.SearchText))
+	if len(node.OkfHeader) > documentFrontmatterLimit || strings.Contains(node.OkfHeader, "ignoredfield") || strings.Contains(node.OkfHeader, "bodyonly") {
+		t.Fatalf("unexpected file cache: %d bytes", len(node.OkfHeader))
 	}
 	for _, query := range []string{"Manual", "Release", "Schedule", "rollout", "infra", "guide", "handbook guide"} {
 		expect(query, 1)
 	}
-	for _, query := range []string{"bodyonly", "privateheading", "ignoredfield"} {
+	for _, query := range []string{"bodyonly", "privateheading", "ignoredfield", "team", "labels"} {
 		expect(query, 0)
 	}
 	postings := func() []int {
@@ -77,7 +77,7 @@ func TestFileMetadataSearchLifecycle(t *testing.T) {
 	expect("malformed", 0)
 	expect("Another", 0)
 	expect("infra", 2)
-	if empty, err := db.File.Query().Where(file.IDEQ(node.ID), file.SearchTextEQ("")).Exist(ctx); err != nil || !empty {
+	if empty, err := db.File.Query().Where(file.IDEQ(node.ID), file.OkfHeaderEQ("")).Exist(ctx); err != nil || !empty {
 		t.Fatalf("retained invalid header: %v, %v", empty, err)
 	}
 }
@@ -85,11 +85,14 @@ func TestFileMetadataSearchLifecycle(t *testing.T) {
 func TestSkillDirectoryMetadataFollowsManifest(t *testing.T) {
 	store, _ := testLibrary(t, 0)
 	ctx := t.Context()
-	_, err := store.CreatePack(ctx, "one", SkillPacks, "Tools")
+	dir, err := store.CreateLibraryNode(ctx, "one", "folder", "Tools", "root")
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := store.Scope(SkillPacks)
+	if _, err = store.CreateLibrarySkill(ctx, "one", dir.ID, "brief"); err != nil {
+		t.Fatal(err)
+	}
+	s := store.Scope(Space)
 	const name = "/Tools/brief/SKILL.md"
 	const moved = "/Tools/brief/other.md"
 	check := func(err error, count int) {
@@ -102,7 +105,7 @@ func TestSkillDirectoryMetadataFollowsManifest(t *testing.T) {
 			t.Fatalf("directory results: %+v, %v", page, err)
 		}
 	}
-	check(s.Write(ctx, "one", name, []byte("---\ntags: [editorial]\n---\nDraft"), 0600, true, false), 1)
+	check(s.Write(ctx, "one", name, []byte("---\ntype: skill\ntags: [editorial]\n---\nDraft"), 0600, true, true), 1)
 	check(s.Rename(ctx, "one", name, moved), 0)
 	check(s.Rename(ctx, "one", moved, name), 1)
 	check(s.Remove(ctx, "one", name, false), 0)

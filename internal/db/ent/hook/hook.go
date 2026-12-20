@@ -116,16 +116,28 @@ func (f AgentTickSubscriptionFunc) Mutate(ctx context.Context, m ent.Mutation) (
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AgentTickSubscriptionMutation", m)
 }
 
-// The AssetChangeFunc type is an adapter to allow the use of ordinary
-// function as AssetChange mutator.
-type AssetChangeFunc func(context.Context, *ent.AssetChangeMutation) (ent.Value, error)
+// The ArchiveJobFunc type is an adapter to allow the use of ordinary
+// function as ArchiveJob mutator.
+type ArchiveJobFunc func(context.Context, *ent.ArchiveJobMutation) (ent.Value, error)
 
 // Mutate calls f(ctx, m).
-func (f AssetChangeFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
-	if mv, ok := m.(*ent.AssetChangeMutation); ok {
+func (f ArchiveJobFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ArchiveJobMutation); ok {
 		return f(ctx, mv)
 	}
-	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AssetChangeMutation", m)
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ArchiveJobMutation", m)
+}
+
+// The ArchiveObjectFunc type is an adapter to allow the use of ordinary
+// function as ArchiveObject mutator.
+type ArchiveObjectFunc func(context.Context, *ent.ArchiveObjectMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ArchiveObjectFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ArchiveObjectMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ArchiveObjectMutation", m)
 }
 
 // The AuditEntryFunc type is an adapter to allow the use of ordinary
@@ -608,18 +620,6 @@ func (f GoalFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error)
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.GoalMutation", m)
 }
 
-// The IndexDocumentFunc type is an adapter to allow the use of ordinary
-// function as IndexDocument mutator.
-type IndexDocumentFunc func(context.Context, *ent.IndexDocumentMutation) (ent.Value, error)
-
-// Mutate calls f(ctx, m).
-func (f IndexDocumentFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
-	if mv, ok := m.(*ent.IndexDocumentMutation); ok {
-		return f(ctx, mv)
-	}
-	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.IndexDocumentMutation", m)
-}
-
 // The InstallationFunc type is an adapter to allow the use of ordinary
 // function as Installation mutator.
 type InstallationFunc func(context.Context, *ent.InstallationMutation) (ent.Value, error)
@@ -1028,18 +1028,6 @@ func (f SidebarVersionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Val
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SidebarVersionMutation", m)
 }
 
-// The SpecialFileFunc type is an adapter to allow the use of ordinary
-// function as SpecialFile mutator.
-type SpecialFileFunc func(context.Context, *ent.SpecialFileMutation) (ent.Value, error)
-
-// Mutate calls f(ctx, m).
-func (f SpecialFileFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
-	if mv, ok := m.(*ent.SpecialFileMutation); ok {
-		return f(ctx, mv)
-	}
-	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SpecialFileMutation", m)
-}
-
 // The StorageChangeFunc type is an adapter to allow the use of ordinary
 // function as StorageChange mutator.
 type StorageChangeFunc func(context.Context, *ent.StorageChangeMutation) (ent.Value, error)
@@ -1170,114 +1158,6 @@ func (f UsageMonthFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, 
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.UsageMonthMutation", m)
-}
-
-// The WikiAttachmentFunc type is an adapter to allow the use of ordinary
-// function as WikiAttachment mutator.
-type WikiAttachmentFunc func(context.Context, *ent.WikiAttachmentMutation) (ent.Value, error)
-
-// Mutate calls f(ctx, m).
-func (f WikiAttachmentFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
-	if mv, ok := m.(*ent.WikiAttachmentMutation); ok {
-		return f(ctx, mv)
-	}
-	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WikiAttachmentMutation", m)
-}
-
-// The WikiCommentFunc type is an adapter to allow the use of ordinary
-// function as WikiComment mutator.
-type WikiCommentFunc func(context.Context, *ent.WikiCommentMutation) (ent.Value, error)
-
-// Mutate calls f(ctx, m).
-func (f WikiCommentFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
-	if mv, ok := m.(*ent.WikiCommentMutation); ok {
-		return f(ctx, mv)
-	}
-	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WikiCommentMutation", m)
-}
-
-// The WikiMemberFunc type is an adapter to allow the use of ordinary
-// function as WikiMember mutator.
-type WikiMemberFunc func(context.Context, *ent.WikiMemberMutation) (ent.Value, error)
-
-// Mutate calls f(ctx, m).
-func (f WikiMemberFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
-	if mv, ok := m.(*ent.WikiMemberMutation); ok {
-		return f(ctx, mv)
-	}
-	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WikiMemberMutation", m)
-}
-
-// The WikiOperationFunc type is an adapter to allow the use of ordinary
-// function as WikiOperation mutator.
-type WikiOperationFunc func(context.Context, *ent.WikiOperationMutation) (ent.Value, error)
-
-// Mutate calls f(ctx, m).
-func (f WikiOperationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
-	if mv, ok := m.(*ent.WikiOperationMutation); ok {
-		return f(ctx, mv)
-	}
-	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WikiOperationMutation", m)
-}
-
-// The WikiPageFunc type is an adapter to allow the use of ordinary
-// function as WikiPage mutator.
-type WikiPageFunc func(context.Context, *ent.WikiPageMutation) (ent.Value, error)
-
-// Mutate calls f(ctx, m).
-func (f WikiPageFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
-	if mv, ok := m.(*ent.WikiPageMutation); ok {
-		return f(ctx, mv)
-	}
-	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WikiPageMutation", m)
-}
-
-// The WikiRevisionFunc type is an adapter to allow the use of ordinary
-// function as WikiRevision mutator.
-type WikiRevisionFunc func(context.Context, *ent.WikiRevisionMutation) (ent.Value, error)
-
-// Mutate calls f(ctx, m).
-func (f WikiRevisionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
-	if mv, ok := m.(*ent.WikiRevisionMutation); ok {
-		return f(ctx, mv)
-	}
-	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WikiRevisionMutation", m)
-}
-
-// The WikiSearchDocumentFunc type is an adapter to allow the use of ordinary
-// function as WikiSearchDocument mutator.
-type WikiSearchDocumentFunc func(context.Context, *ent.WikiSearchDocumentMutation) (ent.Value, error)
-
-// Mutate calls f(ctx, m).
-func (f WikiSearchDocumentFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
-	if mv, ok := m.(*ent.WikiSearchDocumentMutation); ok {
-		return f(ctx, mv)
-	}
-	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WikiSearchDocumentMutation", m)
-}
-
-// The WikiSearchTermFunc type is an adapter to allow the use of ordinary
-// function as WikiSearchTerm mutator.
-type WikiSearchTermFunc func(context.Context, *ent.WikiSearchTermMutation) (ent.Value, error)
-
-// Mutate calls f(ctx, m).
-func (f WikiSearchTermFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
-	if mv, ok := m.(*ent.WikiSearchTermMutation); ok {
-		return f(ctx, mv)
-	}
-	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WikiSearchTermMutation", m)
-}
-
-// The WikiSpaceFunc type is an adapter to allow the use of ordinary
-// function as WikiSpace mutator.
-type WikiSpaceFunc func(context.Context, *ent.WikiSpaceMutation) (ent.Value, error)
-
-// Mutate calls f(ctx, m).
-func (f WikiSpaceFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
-	if mv, ok := m.(*ent.WikiSpaceMutation); ok {
-		return f(ctx, mv)
-	}
-	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WikiSpaceMutation", m)
 }
 
 // Condition is a hook condition function.

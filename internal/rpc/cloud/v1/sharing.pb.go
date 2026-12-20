@@ -59,9 +59,8 @@ func (*ShareLinkEmpty) Descriptor() ([]byte, []int) {
 
 type ShareTarget struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Set exactly one resource ID. A Wiki page uses its space ID.
+	// Set exactly one resource ID.
 	EntryId       string `protobuf:"bytes,1,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
-	SpaceId       string `protobuf:"bytes,2,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -99,13 +98,6 @@ func (*ShareTarget) Descriptor() ([]byte, []int) {
 func (x *ShareTarget) GetEntryId() string {
 	if x != nil {
 		return x.EntryId
-	}
-	return ""
-}
-
-func (x *ShareTarget) GetSpaceId() string {
-	if x != nil {
-		return x.SpaceId
 	}
 	return ""
 }
@@ -575,13 +567,12 @@ type ShareLinkPreview struct {
 	// active, invalid, expired, revoked, exhausted, member_removed, owner, already_joined, or role_changed.
 	Status string `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
 	Name   string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	// file, folder, space, skill_pack, or sticker_pack.
+	// file, folder, page, skill, or sticker.
 	Kind      string `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
 	OwnerName string `protobuf:"bytes,4,opt,name=owner_name,json=ownerName,proto3" json:"owner_name,omitempty"`
 	Role      string `protobuf:"bytes,5,opt,name=role,proto3" json:"role,omitempty"`
 	// Destination IDs are returned only when the account already has access.
 	EntryId       string `protobuf:"bytes,6,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
-	SpaceId       string `protobuf:"bytes,7,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -658,22 +649,14 @@ func (x *ShareLinkPreview) GetEntryId() string {
 	return ""
 }
 
-func (x *ShareLinkPreview) GetSpaceId() string {
-	if x != nil {
-		return x.SpaceId
-	}
-	return ""
-}
-
 var File_cloud_v1_sharing_proto protoreflect.FileDescriptor
 
 const file_cloud_v1_sharing_proto_rawDesc = "" +
 	"\n" +
 	"\x16cloud/v1/sharing.proto\x12\bcloud.v1\"\x10\n" +
-	"\x0eShareLinkEmpty\"C\n" +
+	"\x0eShareLinkEmpty\"(\n" +
 	"\vShareTarget\x12\x19\n" +
-	"\bentry_id\x18\x01 \x01(\tR\aentryId\x12\x19\n" +
-	"\bspace_id\x18\x02 \x01(\tR\aspaceId\"h\n" +
+	"\bentry_id\x18\x01 \x01(\tR\aentryId\"h\n" +
 	"\x10ShareLinkOptions\x12\x12\n" +
 	"\x04role\x18\x01 \x01(\tR\x04role\x12!\n" +
 	"\fmax_accounts\x18\x02 \x01(\x03R\vmaxAccounts\x12\x1d\n" +
@@ -704,7 +687,7 @@ const file_cloud_v1_sharing_proto_rawDesc = "" +
 	"\x05token\x18\x01 \x01(\tR\x05token\"U\n" +
 	"\x16AcceptShareLinkRequest\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12%\n" +
-	"\x0econfirmed_role\x18\x02 \x01(\tR\rconfirmedRole\"\xbb\x01\n" +
+	"\x0econfirmed_role\x18\x02 \x01(\tR\rconfirmedRole\"\xa0\x01\n" +
 	"\x10ShareLinkPreview\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\tR\x06status\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
@@ -712,8 +695,7 @@ const file_cloud_v1_sharing_proto_rawDesc = "" +
 	"\n" +
 	"owner_name\x18\x04 \x01(\tR\townerName\x12\x12\n" +
 	"\x04role\x18\x05 \x01(\tR\x04role\x12\x19\n" +
-	"\bentry_id\x18\x06 \x01(\tR\aentryId\x12\x19\n" +
-	"\bspace_id\x18\a \x01(\tR\aspaceId2\xd8\x03\n" +
+	"\bentry_id\x18\x06 \x01(\tR\aentryId2\xd8\x03\n" +
 	"\x0eSharingService\x12H\n" +
 	"\x0fCreateShareLink\x12 .cloud.v1.CreateShareLinkRequest\x1a\x13.cloud.v1.ShareLink\x12I\n" +
 	"\x0eListShareLinks\x12\x15.cloud.v1.ShareTarget\x1a .cloud.v1.ListShareLinksResponse\x12H\n" +

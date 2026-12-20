@@ -6,12 +6,12 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { libraryRequest } from '../../../shared/api/transfers'
 import { checkHttpResponse, DisplayError, errorMessage } from '../../../shared/errors/errors'
-import { DocumentHeader } from '../../documents/document-header'
+import { LibraryOKFEditor } from '../../knowledge/page/okf-document'
 import { localMarkdownPath } from '../../documents/editor/markdown-path'
 import { Dialog } from '../../../shared/ui/dialog'
 import { libraryJSON, mutation, notifyLibraryChanged, type LibraryNode } from '../library-nodes'
 
-type Skill = { revision: string; files: Member[]; name: string; description: string; body: string }
+type Skill = { revision: string; files: Member[] }
 type Change = { path: string; to?: string; remove?: boolean; directory?: boolean; text?: string; data?: string }
 const MarkdownEditor = lazy(() => import('../../documents/editor/markdown-editor'))
 
@@ -26,6 +26,8 @@ function base64(blob: Blob) {
 
 export function SkillEditor({
   toolbar,
+  accountId,
+  updated,
   node,
   dirtyChanged,
   actions,
@@ -34,6 +36,8 @@ export function SkillEditor({
   busy,
   setBusy,
 }: {
+  accountId: string
+  updated: (node: LibraryNode) => void
   toolbar: HTMLElement | null
   node: LibraryNode
   savedSizeChanged:(size:number)=>void
@@ -45,7 +49,7 @@ export function SkillEditor({
 }) {
   const [skill, setSkill] = useState<Skill>()
   const [files, setFiles] = useState<Member[]>([])
-  const [fields, setFields] = useState({ name: '', description: '', body: '' })
+  const [manifestDirty,setManifestDirty] = useState(false)
   const [selection, select] = useState(manifest)
   const [directory, setDirectory] = useState('')
   const [issue, setIssue] = useState('')
@@ -56,16 +60,14 @@ export function SkillEditor({
   const dirty =
     !!skill &&
     (operations.length > 0 ||
-      files.some((f) => f.text !== undefined || f.blob) ||
-      fields.name !== skill.name || fields.description !== skill.description || fields.body !== skill.body)
+      files.some((f) => f.text !== undefined || f.blob))
   useEffect(() => {
-    dirtyChanged(dirty)
+    dirtyChanged(dirty || manifestDirty)
     return () => dirtyChanged(false)
-  }, [dirty, dirtyChanged])
+  }, [dirty, manifestDirty, dirtyChanged])
   function acceptSkill(data: Skill) {
     setSkill(data)
     savedSizeChanged((data.files || []).reduce((sum,file)=>sum+(file.directory?0:file.size),0))
-    setFields({ name: data.name, description: data.description, body: data.body })
     setFiles((data.files || []).map((f) => ({ ...f, origin: f.path })))
     setOperations([])
     select((previous) => (data.files?.some((f) => f.path === previous) ? previous : manifest))
@@ -98,7 +100,7 @@ export function SkillEditor({
     if (!name.trim() || name === '.' || name === '..' || name.includes('/') || name.includes('\\'))
       throw new DisplayError('请输入有效的文件名')
     const path = [dir, name.trim()].filter(Boolean).join('/')
-    if (files.some((f) => f.path === path)) throw new DisplayError('该目录已有同名文件')
+    if (path === manifest || files.some((f) => f.path === path)) throw new DisplayError('该目录已有同名文件')
     return path
   }
 
@@ -162,7 +164,7 @@ export function SkillEditor({
       const response = await libraryRequest(
         'skill',
         { id: node.id },
-        mutation('PUT', { revision: skill.revision, changes, ...fields })
+        mutation('PUT', { revision: skill.revision, changes })
       )
       if (response.status === 409 || response.status === 412)
         throw new DisplayError('技能已在其他位置更新。请保留草稿后重新载入。')
@@ -174,13 +176,25 @@ export function SkillEditor({
       setBusy(false)
     }
   }
+  function followLink(href: string) {
+    const path = localMarkdownPath(href,selection)?.slice(1)
+    if (!path || (path !== manifest && !files.some(file => file.path === path && !file.directory))) return false
+    activate(path)
+    return true
+  }
+  async function image(path: string,signal: AbortSignal) {
+    const file = files.find(file => file.path === path)
+    if (file?.blob) return file.blob
+    if (!file?.origin) throw new DisplayError('找不到图片')
+    return checkHttpResponse(await libraryRequest('skill/file',{id:node.id,path:file.origin},{signal})).blob()
+  }
   return (
     <div className="skill-editor" inert={busy} aria-busy={busy}>
       <SkillFileTree files={files} directory={directory} selection={selection} writable={writable}
         activate={activate} setDirectory={setDirectory} setOp={setOp} addFiles={addFiles} />
       <section className="skill-content">
         {actions &&
-          writable &&
+          writable && dirty &&
           createPortal(
             <button className="primary" onClick={() => void save()} disabled={!dirty || busy}>
               {busy ? '正在保存…' : '保存更改'}
@@ -202,37 +216,17 @@ export function SkillEditor({
             </span>
           </div>
         )}
-        {!skill ? (
-          <p role="status">正在读取技能…</p>
-        ) : selection === manifest || (/\.(?:md|markdown)$/i.test(selection) && (selected?.text !== undefined || text?.path === selection)) ? (
+        {!skill ? !issue && <p role="status">正在读取技能…</p> :
+        <div className="md-document workspace-page" hidden={selection !== manifest}>
+          <LibraryOKFEditor accountId={accountId} node={node} updated={updated} actions={selection === manifest ? actions : null}
+            toolbar={selection === manifest ? toolbar : null} dirtyChanged={setManifestDirty} onLink={followLink} resources={{path:manifest,image}} />
+        </div>}
+        {selection === manifest ? null : /\.(?:md|markdown)$/i.test(selection) && (selected?.text !== undefined || text?.path === selection) ? (
           <div className="md-document workspace-page">
-            {selection === manifest && <DocumentHeader key={skill.revision} titleLabel="名称" readOnly={!writable} disabled={busy} showTags={false}
-              value={{title:fields.name,description:fields.description,tags:[]}}
-              onChange={({title,description}) => setFields(current => ({...current,name:title,description}))} />}
             <Suspense fallback={<p role="status">正在打开编辑器…</p>}>
-              <MarkdownEditor key={skill.revision + ':' + selection} editable={writable} toolbar={toolbar}
-                onLink={href => {
-                  const path = localMarkdownPath(href,selection)?.slice(1)
-                  if (!path || !files.some(file => file.path === path && !file.directory)) return false
-                  activate(path)
-                  return true
-                }}
-                file={{
-                  name:selection === manifest ? undefined : nameOf(selection),
-                  source:selection === manifest ? fields.body : selected?.text ?? text?.value ?? '',
-                  label:selection === manifest ? '技能正文' : selection, path:selection,
-                  image:async (path,signal) => {
-                    const file = files.find(file => file.path === path)
-                    if (file?.blob) return file.blob
-                    if (!file?.origin) throw new DisplayError('找不到图片')
-                    return checkHttpResponse(await libraryRequest('skill/file',{id:node.id,path:file.origin},{signal})).blob()
-                  },
-                  change:write => {
-                    const body = write()
-                    if (selection === manifest) setFields(current => ({...current,body}))
-                    else changeFile(selection,body)
-                  },
-                }} />
+              <MarkdownEditor key={skill?.revision + ':' + selection} editable={writable} toolbar={toolbar}
+                onLink={followLink} file={{name:nameOf(selection), path:selection, label:selection, image,
+                  source:selected?.text ?? text?.value ?? '', change:write => changeFile(selection,write())}} />
             </Suspense>
           </div>
         ) : selected?.text !== undefined || text?.path === selection ? (

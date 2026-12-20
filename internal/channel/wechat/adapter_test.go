@@ -205,7 +205,7 @@ func TestExplicitImageAndFileDelivery(t *testing.T) {
 	for _, send := range []struct {
 		typeID wire.AttachmentType
 		image  bool
-	}{{wire.AttachmentFile, false}, {wire.AttachmentImage, true}, {"", true}} {
+	}{{wire.AttachmentFile, false}, {wire.AttachmentImage, true}, {wire.AttachmentSticker, true}, {"", true}} {
 		f.Type = send.typeID
 		if err := adapter.SendFile(t.Context(), options, f); err != nil {
 			t.Fatal(err)

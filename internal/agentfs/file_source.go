@@ -67,15 +67,13 @@ func (n Namespace) localFileSource(ctx context.Context, name string, maxBytes in
 	if err != nil {
 		return FileSource{}, err
 	}
-	if entry.synthetic || entry.virtual == SpaceRoot {
+	if entry.synthetic || entry.virtual == MountRoot {
 		return FileSource{}, fs.ErrInvalid
 	}
 	var content blob.DownloadContent
 	switch {
 	case entry.scope == blob.ConversationFiles:
 		content, err = n.ConversationFile(ctx, entry.virtual)
-	case entry.wiki:
-		content, err = n.Wiki.StorageDownloadMetadata(ctx, n.Account, entry.physical)
 	case entry.share != "":
 		content, err = n.Store.SharedDownloadMetadata(ctx, n.Account, entry.share, entry.physical)
 	default:
@@ -87,11 +85,6 @@ func (n Namespace) localFileSource(ctx context.Context, name string, maxBytes in
 	source := FileSource{
 		Canonical: (Target{Scheme: "local", Path: entry.virtual}).String(), Name: path.Base(entry.virtual),
 		Revision: content.Revision, Sensitive: entry.sensitive() || content.Sensitive,
-	}
-	if entry.wiki {
-		if title, ok := content.Meta["title"].(string); ok && title != "" {
-			source.Name = title
-		}
 	}
 	if content.Size > maxBytes {
 		return FileSource{}, fileSourceSizeError(maxBytes)

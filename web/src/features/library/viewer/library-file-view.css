@@ -77,7 +77,7 @@
   margin-block: 0;
   overflow: hidden;
 }
-.node-preview-content:has(.md-document), .skill-content:has(> .md-document) {
+.node-preview-content:has(.md-document), .skill-content:has(> .md-document:not([hidden])) {
   padding-inline: 0;
   padding-block-start: 0;
 }

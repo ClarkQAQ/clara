@@ -3,8 +3,6 @@
 package sidebargroup
 
 import (
-	"encoding/json/jsontext"
-
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 )
@@ -28,12 +26,8 @@ const (
 	FieldColor = "color"
 	// FieldPinned holds the string denoting the pinned field in the database.
 	FieldPinned = "pinned"
-	// FieldWorkspaceAccess holds the string denoting the workspace_access field in the database.
-	FieldWorkspaceAccess = "workspace_access"
 	// FieldWorkspaceFolderID holds the string denoting the workspace_folder_id field in the database.
 	FieldWorkspaceFolderID = "workspace_folder_id"
-	// FieldKnowledgeReferences holds the string denoting the knowledge_references field in the database.
-	FieldKnowledgeReferences = "knowledge_references"
 	// EdgeAccount holds the string denoting the account edge name in mutations.
 	EdgeAccount = "account"
 	// Table holds the table name of the sidebargroup in the database.
@@ -57,9 +51,7 @@ var Columns = []string{
 	FieldIcon,
 	FieldColor,
 	FieldPinned,
-	FieldWorkspaceAccess,
 	FieldWorkspaceFolderID,
-	FieldKnowledgeReferences,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -81,12 +73,8 @@ var (
 	DefaultColor string
 	// DefaultPinned holds the default value on creation for the "pinned" field.
 	DefaultPinned bool
-	// DefaultWorkspaceAccess holds the default value on creation for the "workspace_access" field.
-	DefaultWorkspaceAccess bool
 	// DefaultWorkspaceFolderID holds the default value on creation for the "workspace_folder_id" field.
 	DefaultWorkspaceFolderID int64
-	// DefaultKnowledgeReferences holds the default value on creation for the "knowledge_references" field.
-	DefaultKnowledgeReferences jsontext.Value
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
 	IDValidator func(string) error
 )
@@ -132,11 +120,6 @@ func ByColor(opts ...sql.OrderTermOption) OrderOption {
 // ByPinned orders the results by the pinned field.
 func ByPinned(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldPinned, opts...).ToFunc()
-}
-
-// ByWorkspaceAccess orders the results by the workspace_access field.
-func ByWorkspaceAccess(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldWorkspaceAccess, opts...).ToFunc()
 }
 
 // ByWorkspaceFolderID orders the results by the workspace_folder_id field.

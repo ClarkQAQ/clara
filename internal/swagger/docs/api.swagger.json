@@ -11,8 +11,8 @@
       "description": "CloudService provides account, conversation, workspace, integration, and administration APIs."
     },
     {
-      "name": "KnowledgeSpacesService",
-      "description": "Manages team Wiki pages, membership and collaborative editing."
+      "name": "PagesService",
+      "description": "Edits file-backed library pages, memories and skill manifests."
     },
     {
       "name": "AccountStorageService",
@@ -4050,7 +4050,7 @@
     },
     "/cloud.v1.CloudService/ListSkills": {
       "post": {
-        "summary": "ListSkills streams skills from the account's owned and accepted shared skill packs.",
+        "summary": "ListSkills streams accessible skills.",
         "description": "Each data frame carries one ListSkillsResponse batch of skills. The stream ends normally after all batches.",
         "operationId": "CloudService_ListSkills",
         "responses": {
@@ -6559,10 +6559,10 @@
         ]
       }
     },
-    "/cloud.v1.KnowledgeSpacesService/ApplyPageSteps": {
+    "/cloud.v1.PagesService/ApplyPageSteps": {
       "post": {
         "summary": "ApplyPageSteps validates and commits idempotent editing steps or raw Markdown against a base version.",
-        "operationId": "KnowledgeSpacesService_ApplyPageSteps",
+        "operationId": "PagesService_ApplyPageSteps",
         "responses": {
           "200": {
             "description": "A successful response.",
@@ -6582,68 +6582,14 @@
           }
         ],
         "tags": [
-          "KnowledgeSpacesService"
+          "PagesService"
         ]
       }
     },
-    "/cloud.v1.KnowledgeSpacesService/ClearKnowledgeTrash": {
+    "/cloud.v1.PagesService/CreatePage": {
       "post": {
-        "summary": "ClearKnowledgeTrash permanently deletes eligible trashed spaces and pages owned by the current account.",
-        "operationId": "KnowledgeSpacesService_ClearKnowledgeTrash",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1KnowledgeEmpty"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/v1KnowledgeEmpty"
-            }
-          }
-        ],
-        "tags": [
-          "KnowledgeSpacesService"
-        ]
-      }
-    },
-    "/cloud.v1.KnowledgeSpacesService/CopyAttachment": {
-      "post": {
-        "summary": "CopyAttachment adds a file from the account library to a shared page.",
-        "operationId": "KnowledgeSpacesService_CopyAttachment",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1KnowledgeAttachment"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/v1CopyKnowledgeAttachmentRequest"
-            }
-          }
-        ],
-        "tags": [
-          "KnowledgeSpacesService"
-        ]
-      }
-    },
-    "/cloud.v1.KnowledgeSpacesService/CreatePage": {
-      "post": {
-        "summary": "CreatePage creates a collaborative Markdown page in the space.",
-        "operationId": "KnowledgeSpacesService_CreatePage",
+        "summary": "CreatePage creates a collaborative Markdown page in a library folder.",
+        "operationId": "PagesService_CreatePage",
         "responses": {
           "200": {
             "description": "A successful response.",
@@ -6663,95 +6609,14 @@
           }
         ],
         "tags": [
-          "KnowledgeSpacesService"
+          "PagesService"
         ]
       }
     },
-    "/cloud.v1.KnowledgeSpacesService/CreateSpace": {
+    "/cloud.v1.PagesService/GetPage": {
       "post": {
-        "summary": "CreateSpace creates a knowledge space owned by the current account.",
-        "operationId": "KnowledgeSpacesService_CreateSpace",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1KnowledgeSpace"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/v1CreateKnowledgeSpaceRequest"
-            }
-          }
-        ],
-        "tags": [
-          "KnowledgeSpacesService"
-        ]
-      }
-    },
-    "/cloud.v1.KnowledgeSpacesService/DeletePage": {
-      "post": {
-        "summary": "DeletePage moves a page to the trash.",
-        "operationId": "KnowledgeSpacesService_DeletePage",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1KnowledgeEmpty"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/v1KnowledgePageKey"
-            }
-          }
-        ],
-        "tags": [
-          "KnowledgeSpacesService"
-        ]
-      }
-    },
-    "/cloud.v1.KnowledgeSpacesService/DeleteSpace": {
-      "post": {
-        "summary": "DeleteSpace moves an owned space to the trash.",
-        "operationId": "KnowledgeSpacesService_DeleteSpace",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1KnowledgeEmpty"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/v1KnowledgeSpaceKey"
-            }
-          }
-        ],
-        "tags": [
-          "KnowledgeSpacesService"
-        ]
-      }
-    },
-    "/cloud.v1.KnowledgeSpacesService/GetPage": {
-      "post": {
-        "summary": "GetPage reads an accessible Markdown page and its editing state.",
-        "operationId": "KnowledgeSpacesService_GetPage",
+        "summary": "GetPage reads a page or memory by file ID, or SKILL.md by its directory ID.",
+        "operationId": "PagesService_GetPage",
         "responses": {
           "200": {
             "description": "A successful response.",
@@ -6771,176 +6636,14 @@
           }
         ],
         "tags": [
-          "KnowledgeSpacesService"
+          "PagesService"
         ]
       }
     },
-    "/cloud.v1.KnowledgeSpacesService/GetSpace": {
-      "post": {
-        "summary": "GetSpace reads an accessible knowledge space, its content, and the current member role.",
-        "operationId": "KnowledgeSpacesService_GetSpace",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1KnowledgeSpace"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/v1KnowledgeSpaceKey"
-            }
-          }
-        ],
-        "tags": [
-          "KnowledgeSpacesService"
-        ]
-      }
-    },
-    "/cloud.v1.KnowledgeSpacesService/ListAttachments": {
-      "post": {
-        "summary": "ListAttachments reads the page attachment list.",
-        "operationId": "KnowledgeSpacesService_ListAttachments",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1ListKnowledgeAttachmentsResponse"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/v1KnowledgePageKey"
-            }
-          }
-        ],
-        "tags": [
-          "KnowledgeSpacesService"
-        ]
-      }
-    },
-    "/cloud.v1.KnowledgeSpacesService/ListKnowledgeTrash": {
-      "post": {
-        "summary": "ListKnowledgeTrash paginates spaces and pages the account can restore, sorted by deletion time.",
-        "operationId": "KnowledgeSpacesService_ListKnowledgeTrash",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1ListKnowledgeTrashResponse"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/v1ListKnowledgeTrashRequest"
-            }
-          }
-        ],
-        "tags": [
-          "KnowledgeSpacesService"
-        ]
-      }
-    },
-    "/cloud.v1.KnowledgeSpacesService/ListMembers": {
-      "post": {
-        "summary": "ListMembers lists space members.",
-        "operationId": "KnowledgeSpacesService_ListMembers",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1ListKnowledgeMembersResponse"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/v1KnowledgeSpaceKey"
-            }
-          }
-        ],
-        "tags": [
-          "KnowledgeSpacesService"
-        ]
-      }
-    },
-    "/cloud.v1.KnowledgeSpacesService/ListPages": {
-      "post": {
-        "summary": "ListPages lists a space's pages with cursor pagination.",
-        "operationId": "KnowledgeSpacesService_ListPages",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1ListKnowledgePagesResponse"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/v1ListKnowledgePagesRequest"
-            }
-          }
-        ],
-        "tags": [
-          "KnowledgeSpacesService"
-        ]
-      }
-    },
-    "/cloud.v1.KnowledgeSpacesService/ListSpaces": {
-      "post": {
-        "summary": "ListSpaces lists knowledge spaces the account owns, has joined, or has moved to the trash.",
-        "operationId": "KnowledgeSpacesService_ListSpaces",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1ListKnowledgeSpacesResponse"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/v1ListKnowledgeSpacesRequest"
-            }
-          }
-        ],
-        "tags": [
-          "KnowledgeSpacesService"
-        ]
-      }
-    },
-    "/cloud.v1.KnowledgeSpacesService/OpenPageChat": {
+    "/cloud.v1.PagesService/OpenPageChat": {
       "post": {
         "summary": "OpenPageChat is a compatibility endpoint that resumes or creates a visible ordinary conversation using page context metadata.",
-        "operationId": "KnowledgeSpacesService_OpenPageChat",
+        "operationId": "PagesService_OpenPageChat",
         "responses": {
           "200": {
             "description": "A successful response.",
@@ -6960,123 +6663,15 @@
           }
         ],
         "tags": [
-          "KnowledgeSpacesService"
+          "PagesService"
         ],
         "deprecated": true
       }
     },
-    "/cloud.v1.KnowledgeSpacesService/PurgeKnowledgeTrash": {
-      "post": {
-        "summary": "PurgeKnowledgeTrash permanently deletes an owned trash entry. Omit the page ID to delete the entire space.",
-        "operationId": "KnowledgeSpacesService_PurgeKnowledgeTrash",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1KnowledgeEmpty"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/v1KnowledgePageKey"
-            }
-          }
-        ],
-        "tags": [
-          "KnowledgeSpacesService"
-        ]
-      }
-    },
-    "/cloud.v1.KnowledgeSpacesService/RemoveMember": {
-      "post": {
-        "summary": "RemoveMember removes a member and revokes space access.",
-        "operationId": "KnowledgeSpacesService_RemoveMember",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1KnowledgeEmpty"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/v1KnowledgeMemberKey"
-            }
-          }
-        ],
-        "tags": [
-          "KnowledgeSpacesService"
-        ]
-      }
-    },
-    "/cloud.v1.KnowledgeSpacesService/RestorePage": {
-      "post": {
-        "summary": "RestorePage restores a deleted page to its space.",
-        "operationId": "KnowledgeSpacesService_RestorePage",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1KnowledgeEmpty"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/v1KnowledgePageKey"
-            }
-          }
-        ],
-        "tags": [
-          "KnowledgeSpacesService"
-        ]
-      }
-    },
-    "/cloud.v1.KnowledgeSpacesService/RestoreSpace": {
-      "post": {
-        "summary": "RestoreSpace restores an owned space from the trash.",
-        "operationId": "KnowledgeSpacesService_RestoreSpace",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1KnowledgeEmpty"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/v1KnowledgeSpaceKey"
-            }
-          }
-        ],
-        "tags": [
-          "KnowledgeSpacesService"
-        ]
-      }
-    },
-    "/cloud.v1.KnowledgeSpacesService/SearchPages": {
+    "/cloud.v1.PagesService/SearchPages": {
       "post": {
         "summary": "SearchPages searches pages the account can access.",
-        "operationId": "KnowledgeSpacesService_SearchPages",
+        "operationId": "PagesService_SearchPages",
         "responses": {
           "200": {
             "description": "A successful response.",
@@ -7096,41 +6691,14 @@
           }
         ],
         "tags": [
-          "KnowledgeSpacesService"
+          "PagesService"
         ]
       }
     },
-    "/cloud.v1.KnowledgeSpacesService/UpdateMember": {
+    "/cloud.v1.PagesService/UpdatePage": {
       "post": {
-        "summary": "UpdateMember changes a member's edit or read access.",
-        "operationId": "KnowledgeSpacesService_UpdateMember",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1KnowledgeMember"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/v1UpdateKnowledgeMemberRequest"
-            }
-          }
-        ],
-        "tags": [
-          "KnowledgeSpacesService"
-        ]
-      }
-    },
-    "/cloud.v1.KnowledgeSpacesService/UpdatePage": {
-      "post": {
-        "summary": "UpdatePage changes a page's title and search metadata.",
-        "operationId": "KnowledgeSpacesService_UpdatePage",
+        "summary": "UpdatePage commits frontmatter and renames the file or skill directory when its title changes.",
+        "operationId": "PagesService_UpdatePage",
         "responses": {
           "200": {
             "description": "A successful response.",
@@ -7150,14 +6718,14 @@
           }
         ],
         "tags": [
-          "KnowledgeSpacesService"
+          "PagesService"
         ]
       }
     },
-    "/cloud.v1.KnowledgeSpacesService/UpdatePagePresence": {
+    "/cloud.v1.PagesService/UpdatePagePresence": {
       "post": {
         "summary": "UpdatePagePresence updates the collaboration cursor for an active browser tab.",
-        "operationId": "KnowledgeSpacesService_UpdatePagePresence",
+        "operationId": "PagesService_UpdatePagePresence",
         "responses": {
           "200": {
             "description": "A successful response.",
@@ -7177,42 +6745,15 @@
           }
         ],
         "tags": [
-          "KnowledgeSpacesService"
+          "PagesService"
         ]
       }
     },
-    "/cloud.v1.KnowledgeSpacesService/UpdateSpace": {
-      "post": {
-        "summary": "UpdateSpace changes a knowledge space's name, description, and Markdown content.",
-        "operationId": "KnowledgeSpacesService_UpdateSpace",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1KnowledgeSpace"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/v1UpdateKnowledgeSpaceRequest"
-            }
-          }
-        ],
-        "tags": [
-          "KnowledgeSpacesService"
-        ]
-      }
-    },
-    "/cloud.v1.KnowledgeSpacesService/WatchPage": {
+    "/cloud.v1.PagesService/WatchPage": {
       "post": {
         "summary": "WatchPage subscribes to page collaboration state.",
         "description": "Each WatchKnowledgePageResponse frame carries editing steps, a reset snapshot, or online cursor positions.",
-        "operationId": "KnowledgeSpacesService_WatchPage",
+        "operationId": "PagesService_WatchPage",
         "responses": {
           "200": {
             "description": "Connect streaming envelope. The documented request and response message types describe the payloads inside the envelopes.",
@@ -7233,7 +6774,7 @@
           }
         ],
         "tags": [
-          "KnowledgeSpacesService"
+          "PagesService"
         ],
         "consumes": [
           "application/connect+json",
@@ -7886,10 +7427,6 @@
           "type": "string",
           "format": "int64"
         },
-        "spaceResets": {
-          "type": "string",
-          "format": "int64"
-        },
         "skills": {
           "type": "string",
           "format": "int64"
@@ -8261,9 +7798,6 @@
     "v1ApplyKnowledgePageStepsRequest": {
       "type": "object",
       "properties": {
-        "spaceId": {
-          "type": "string"
-        },
         "pageId": {
           "type": "string"
         },
@@ -8286,6 +7820,9 @@
         "markdown": {
           "type": "string",
           "description": "Raw Markdown, mutually exclusive with steps_json. Provide an empty string to clear the body."
+        },
+        "sessionId": {
+          "type": "string"
         }
       }
     },
@@ -9424,7 +8961,7 @@
           }
         },
         "knowledgeContext": {
-          "description": "Knowledge space and page context captured at submission.",
+          "description": "Page context captured at submission.",
           "allOf": [
             {
               "$ref": "#/definitions/v1KnowledgeReference"
@@ -9693,9 +9230,6 @@
     "v1ComposerWiki": {
       "type": "object",
       "properties": {
-        "spaceId": {
-          "type": "string"
-        },
         "pageId": {
           "type": "string"
         },
@@ -9704,12 +9238,9 @@
         },
         "description": {
           "type": "string"
-        },
-        "spaceName": {
-          "type": "string"
         }
       },
-      "description": "Display information captured when the user selected a Wiki page or space."
+      "description": "Display information captured when the user selected a page."
     },
     "v1CompressConversationRequest": {
       "type": "object",
@@ -10001,7 +9532,7 @@
         },
         "meta": {
           "type": "object",
-          "description": "Extensible conversation metadata. Unknown fields are preserved. The recognized context field describes the default knowledge space."
+          "description": "Extensible conversation metadata. Unknown fields are preserved. The recognized context field identifies the default page."
         },
         "temporaryPersonalization": {
           "type": "boolean",
@@ -10540,20 +10071,6 @@
       "type": "object",
       "description": "CopyFileResponse confirms that the entry was copied."
     },
-    "v1CopyKnowledgeAttachmentRequest": {
-      "type": "object",
-      "properties": {
-        "spaceId": {
-          "type": "string"
-        },
-        "pageId": {
-          "type": "string"
-        },
-        "sourcePath": {
-          "type": "string"
-        }
-      }
-    },
     "v1CreateAccountRequest": {
       "type": "object",
       "properties": {
@@ -10735,12 +10252,8 @@
     "v1CreateKnowledgePageRequest": {
       "type": "object",
       "properties": {
-        "spaceId": {
-          "type": "string"
-        },
         "parentId": {
-          "type": "string",
-          "description": "Deprecated. Leave empty to create the page in the space."
+          "type": "string"
         },
         "title": {
           "type": "string"
@@ -10756,16 +10269,12 @@
         },
         "markdown": {
           "type": "string"
-        }
-      }
-    },
-    "v1CreateKnowledgeSpaceRequest": {
-      "type": "object",
-      "properties": {
-        "name": {
-          "type": "string"
         },
-        "description": {
+        "kind": {
+          "type": "string",
+          "description": "Defaults to page. Memory creates a Markdown file and skill creates a directory with SKILL.md."
+        },
+        "frontmatterJson": {
           "type": "string"
         }
       }
@@ -11653,6 +11162,10 @@
         "fileId": {
           "type": "string",
           "description": "Stable libfile_ ID in the account library."
+        },
+        "sendType": {
+          "type": "string",
+          "description": "Optional display intent. A sticker is rendered inline in the message."
         }
       },
       "description": "A workspace file or folder associated with a message."
@@ -12848,61 +12361,8 @@
       },
       "description": "Single-use sign-in authorization and expiration."
     },
-    "v1KnowledgeAttachment": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        },
-        "contentType": {
-          "type": "string"
-        },
-        "size": {
-          "type": "string",
-          "format": "int64"
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "int64"
-        }
-      }
-    },
     "v1KnowledgeEmpty": {
       "type": "object"
-    },
-    "v1KnowledgeMember": {
-      "type": "object",
-      "properties": {
-        "accountId": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        },
-        "email": {
-          "type": "string"
-        },
-        "role": {
-          "type": "string"
-        },
-        "invited": {
-          "type": "boolean"
-        }
-      }
-    },
-    "v1KnowledgeMemberKey": {
-      "type": "object",
-      "properties": {
-        "spaceId": {
-          "type": "string"
-        },
-        "accountId": {
-          "type": "string"
-        }
-      }
     },
     "v1KnowledgePage": {
       "type": "object",
@@ -12910,12 +12370,11 @@
         "id": {
           "type": "string"
         },
-        "spaceId": {
+        "parentId": {
           "type": "string"
         },
-        "parentId": {
-          "type": "string",
-          "description": "Deprecated. Pages belong directly to a space. This field is always empty."
+        "role": {
+          "type": "string"
         },
         "title": {
           "type": "string"
@@ -12941,10 +12400,6 @@
           "type": "string",
           "format": "int64"
         },
-        "deletedAt": {
-          "type": "string",
-          "format": "int64"
-        },
         "markdown": {
           "type": "string",
           "description": "List and search responses include only summary fields."
@@ -12955,15 +12410,28 @@
         "metadataRevision": {
           "type": "string",
           "format": "int64"
+        },
+        "kind": {
+          "type": "string",
+          "description": "Derived from the current file: page, memory or skill."
+        },
+        "sessionId": {
+          "type": "string",
+          "description": "Opaque in-memory collaboration session. A change requires a fresh editor snapshot."
+        },
+        "frontmatterJson": {
+          "type": "string",
+          "description": "Additional frontmatter fields as a JSON object, excluding type, title, name, description and tags."
+        },
+        "canRename": {
+          "type": "boolean",
+          "description": "The current share allows changing the file or directory name."
         }
       }
     },
     "v1KnowledgePageKey": {
       "type": "object",
       "properties": {
-        "spaceId": {
-          "type": "string"
-        },
         "pageId": {
           "type": "string"
         }
@@ -12989,6 +12457,20 @@
         "head": {
           "type": "integer",
           "format": "int64"
+        },
+        "mode": {
+          "type": "string",
+          "description": "Source offsets are UTF-16 units. Rich text uses ProseMirror positions."
+        },
+        "field": {
+          "type": "string"
+        },
+        "draft": {
+          "type": "string",
+          "description": "Ephemeral value while editing a metadata field."
+        },
+        "agent": {
+          "type": "boolean"
         }
       }
     },
@@ -13001,20 +12483,19 @@
             "type": "object",
             "$ref": "#/definitions/v1KnowledgePagePresence"
           }
+        },
+        "role": {
+          "type": "string"
         }
       }
     },
     "v1KnowledgeReference": {
       "type": "object",
       "properties": {
-        "spaceId": {
-          "type": "string"
-        },
         "pageId": {
           "type": "string"
         }
-      },
-      "description": "Omitting the page ID references the entire space."
+      }
     },
     "v1KnowledgeSearchHit": {
       "type": "object",
@@ -13023,62 +12504,6 @@
           "$ref": "#/definitions/v1KnowledgePage"
         },
         "snippet": {
-          "type": "string"
-        },
-        "spaceName": {
-          "type": "string"
-        }
-      }
-    },
-    "v1KnowledgeSpace": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        },
-        "description": {
-          "type": "string"
-        },
-        "role": {
-          "type": "string",
-          "description": "owner, editor, or viewer."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "int64"
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "int64"
-        },
-        "invited": {
-          "type": "boolean"
-        },
-        "deletedAt": {
-          "type": "string",
-          "format": "int64"
-        },
-        "shared": {
-          "type": "boolean",
-          "description": "At least one active collaborator has joined and can access this space."
-        },
-        "metadataRevision": {
-          "type": "string",
-          "format": "int64"
-        },
-        "markdown": {
-          "type": "string",
-          "description": "Detail and update responses include the body of space.md."
-        }
-      }
-    },
-    "v1KnowledgeSpaceKey": {
-      "type": "object",
-      "properties": {
-        "spaceId": {
           "type": "string"
         }
       }
@@ -13102,31 +12527,6 @@
           "items": {
             "type": "string"
           }
-        }
-      }
-    },
-    "v1KnowledgeTrashItem": {
-      "type": "object",
-      "properties": {
-        "spaceId": {
-          "type": "string"
-        },
-        "pageId": {
-          "type": "string",
-          "description": "An empty string identifies the entire knowledge space."
-        },
-        "name": {
-          "type": "string"
-        },
-        "spaceName": {
-          "type": "string"
-        },
-        "deletedAt": {
-          "type": "string",
-          "format": "int64"
-        },
-        "canPurge": {
-          "type": "boolean"
         }
       }
     },
@@ -13741,124 +13141,6 @@
       },
       "description": "ListFilesResponse returns matching workspace entries."
     },
-    "v1ListKnowledgeAttachmentsResponse": {
-      "type": "object",
-      "properties": {
-        "attachments": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/v1KnowledgeAttachment"
-          }
-        }
-      }
-    },
-    "v1ListKnowledgeMembersResponse": {
-      "type": "object",
-      "properties": {
-        "members": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/v1KnowledgeMember"
-          }
-        }
-      }
-    },
-    "v1ListKnowledgePagesRequest": {
-      "type": "object",
-      "properties": {
-        "spaceId": {
-          "type": "string"
-        },
-        "parentId": {
-          "type": "string",
-          "description": "Deprecated. Leave empty to list the space's pages."
-        },
-        "cursor": {
-          "type": "string"
-        },
-        "trash": {
-          "type": "boolean"
-        }
-      }
-    },
-    "v1ListKnowledgePagesResponse": {
-      "type": "object",
-      "properties": {
-        "pages": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/v1KnowledgePage"
-          }
-        },
-        "nextCursor": {
-          "type": "string"
-        }
-      }
-    },
-    "v1ListKnowledgeSpacesRequest": {
-      "type": "object",
-      "properties": {
-        "cursor": {
-          "type": "string"
-        },
-        "trash": {
-          "type": "boolean"
-        },
-        "query": {
-          "type": "string",
-          "description": "Match the space name or description."
-        },
-        "limit": {
-          "type": "integer",
-          "format": "int32"
-        }
-      }
-    },
-    "v1ListKnowledgeSpacesResponse": {
-      "type": "object",
-      "properties": {
-        "spaces": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/v1KnowledgeSpace"
-          }
-        },
-        "nextCursor": {
-          "type": "string"
-        }
-      }
-    },
-    "v1ListKnowledgeTrashRequest": {
-      "type": "object",
-      "properties": {
-        "cursor": {
-          "type": "string"
-        },
-        "query": {
-          "type": "string",
-          "description": "Case-insensitive substring of a deleted page or space name. Empty lists all entries."
-        }
-      }
-    },
-    "v1ListKnowledgeTrashResponse": {
-      "type": "object",
-      "properties": {
-        "items": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/v1KnowledgeTrashItem"
-          }
-        },
-        "nextCursor": {
-          "type": "string"
-        }
-      }
-    },
     "v1ListManagedModelsRequest": {
       "type": "object",
       "description": "ListManagedModelsRequest lists managed models as an administrator."
@@ -14250,7 +13532,7 @@
       "properties": {
         "query": {
           "type": "string",
-          "description": "Match the skill name, title, description, tags, directory or pack name."
+          "description": "Match the skill name, title, description, tags, or directory."
         },
         "limit": {
           "type": "integer",
@@ -15325,17 +14607,6 @@
       },
       "description": "ProbeDeviceResponse returns the result of an SFTP probe to the destination."
     },
-    "v1ProjectKnowledgeSources": {
-      "type": "object",
-      "properties": {
-        "spaceIds": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        }
-      }
-    },
     "v1ProposedPlan": {
       "type": "object",
       "properties": {
@@ -15674,7 +14945,7 @@
           "description": "Compatibility field for older clients. Account roles and work mode now determine write access to materials."
         },
         "knowledgeContext": {
-          "description": "Knowledge space and page context captured at submission.",
+          "description": "Page context captured at submission.",
           "allOf": [
             {
               "$ref": "#/definitions/v1KnowledgeReference"
@@ -16244,7 +15515,7 @@
           }
         }
       },
-      "description": "Only available references are included. Match skills by ID or path and Wiki items by space and page ID."
+      "description": "Only available references are included. Match skills by ID or path and pages by their stable file ID."
     },
     "v1ResolveDebugPaymentRequest": {
       "type": "object",
@@ -16772,12 +16043,6 @@
         "query": {
           "type": "string"
         },
-        "spaceIds": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
         "limit": {
           "type": "integer",
           "format": "int32"
@@ -16943,7 +16208,7 @@
           "description": "Knowledge sources explicitly selected for this message."
         },
         "knowledgeContext": {
-          "description": "Knowledge space and page context captured at submission. An empty message clears the default context.",
+          "description": "Page context captured at submission. An empty message clears the default context.",
           "allOf": [
             {
               "$ref": "#/definitions/v1KnowledgeReference"
@@ -17554,7 +16819,7 @@
         },
         "kind": {
           "type": "string",
-          "description": "file, folder, space, skill_pack, or sticker_pack."
+          "description": "file, folder, page, skill, or sticker."
         },
         "ownerName": {
           "type": "string"
@@ -17565,9 +16830,6 @@
         "entryId": {
           "type": "string",
           "description": "Destination IDs are returned only when the account already has access."
-        },
-        "spaceId": {
-          "type": "string"
         }
       }
     },
@@ -17576,10 +16838,7 @@
       "properties": {
         "entryId": {
           "type": "string",
-          "description": "Set exactly one resource ID. A Wiki page uses its space ID."
-        },
-        "spaceId": {
-          "type": "string"
+          "description": "Set exactly one resource ID."
         }
       }
     },
@@ -17651,14 +16910,6 @@
         "pinned": {
           "type": "boolean",
           "description": "Whether the group is pinned. Omit on update to preserve the current value."
-        },
-        "knowledgeSources": {
-          "description": "Omit on update to keep the project's associated spaces, or send an empty list to clear them.",
-          "allOf": [
-            {
-              "$ref": "#/definitions/v1ProjectKnowledgeSources"
-            }
-          ]
         },
         "folderEntryId": {
           "type": "string",
@@ -17753,16 +17004,12 @@
           "type": "string",
           "description": "Path of the SKILL.md manifest in the workspace virtual file system."
         },
-        "packName": {
-          "type": "string",
-          "description": "Display name of the skill pack."
-        },
         "entryId": {
           "type": "string",
           "description": "Stable entry ID of the directory containing SKILL.md."
         }
       },
-      "description": "Skill describes a member of an available skill pack."
+      "description": "Skill describes an available skill."
     },
     "v1StartWeChatRequest": {
       "type": "object",
@@ -17937,7 +17184,7 @@
         },
         "kind": {
           "type": "string",
-          "description": "file, folder, space, skill_pack, or sticker_pack."
+          "description": "file, folder, page, skill, or sticker."
         }
       }
     },
@@ -18797,26 +18044,9 @@
       },
       "description": "Conversation after updating the specified fields."
     },
-    "v1UpdateKnowledgeMemberRequest": {
-      "type": "object",
-      "properties": {
-        "spaceId": {
-          "type": "string"
-        },
-        "accountId": {
-          "type": "string"
-        },
-        "role": {
-          "type": "string"
-        }
-      }
-    },
     "v1UpdateKnowledgePagePresenceRequest": {
       "type": "object",
       "properties": {
-        "spaceId": {
-          "type": "string"
-        },
         "pageId": {
           "type": "string"
         },
@@ -18834,21 +18064,26 @@
         "head": {
           "type": "integer",
           "format": "int64"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "field": {
+          "type": "string"
+        },
+        "draft": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
         }
       }
     },
     "v1UpdateKnowledgePageRequest": {
       "type": "object",
       "properties": {
-        "spaceId": {
-          "type": "string"
-        },
         "pageId": {
           "type": "string"
-        },
-        "parentId": {
-          "type": "string",
-          "description": "Deprecated. Leave empty. A page belongs directly to its space."
         },
         "title": {
           "type": "string"
@@ -18869,28 +18104,13 @@
         "baseMetadataRevision": {
           "type": "string",
           "format": "int64"
-        }
-      }
-    },
-    "v1UpdateKnowledgeSpaceRequest": {
-      "type": "object",
-      "properties": {
-        "spaceId": {
+        },
+        "sessionId": {
           "type": "string"
         },
-        "name": {
-          "type": "string"
-        },
-        "description": {
-          "type": "string"
-        },
-        "baseMetadataRevision": {
+        "frontmatterJson": {
           "type": "string",
-          "format": "int64"
-        },
-        "markdown": {
-          "type": "string",
-          "description": "Supply the base version when updating the body. Omit the body to keep the existing content or provide an empty string to clear it."
+          "description": "Omit to keep additional frontmatter unchanged."
         }
       }
     },
@@ -19235,9 +18455,6 @@
     "v1WatchKnowledgePageRequest": {
       "type": "object",
       "properties": {
-        "spaceId": {
-          "type": "string"
-        },
         "pageId": {
           "type": "string"
         },
@@ -19247,6 +18464,13 @@
         },
         "clientId": {
           "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "afterMetadataRevision": {
+          "type": "string",
+          "format": "int64"
         }
       }
     },

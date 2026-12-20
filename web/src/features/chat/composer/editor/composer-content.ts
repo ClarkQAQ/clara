@@ -2,7 +2,7 @@ import type { KnowledgeSelection } from '../../../knowledge/knowledge-api'
 import type { ComposerChat, ComposerContent, QueuedMessage } from '../../../../rpc/cloud/v1/conversations_pb'
 import type { ComposerDevice, Skill } from '../../../../rpc/cloud/v1/workspace_pb'
 
-export type SkillReference = Pick<Skill, 'name' | 'path'> & Partial<Pick<Skill, 'entryId' | 'description' | 'packName'>>
+export type SkillReference = Pick<Skill, 'name' | 'path'> & Partial<Pick<Skill, 'entryId' | 'description'>>
 export type ChatReference = Pick<ComposerChat, 'conversationId' | 'title'>
 export type DeviceReference = Pick<ComposerDevice, 'kind' | 'id' | 'name'>
 export type InlineReferencePart =
@@ -23,18 +23,15 @@ export function isInlinePart(part: unknown): part is InlinePart {
     'id' in value && typeof value.id === 'string' && 'name' in value && typeof value.name === 'string'
   if ('description' in value && typeof value.description !== 'string') return false
   if (part.case === 'skill') return 'path' in value && typeof value.path === 'string' &&
-    'name' in value && typeof value.name === 'string' && (!('entryId' in value) || typeof value.entryId === 'string') &&
-    (!('packName' in value) || typeof value.packName === 'string')
-  return part.case === 'wiki' && 'spaceId' in value && typeof value.spaceId === 'string' &&
-    'pageId' in value && typeof value.pageId === 'string' && 'title' in value && typeof value.title === 'string' &&
-    (!('spaceName' in value) || typeof value.spaceName === 'string')
+    'name' in value && typeof value.name === 'string' && (!('entryId' in value) || typeof value.entryId === 'string')
+  return part.case === 'wiki' && 'pageId' in value && typeof value.pageId === 'string' && 'title' in value && typeof value.title === 'string'
 }
 
 export function inlineLabel(part: InlinePart): string {
   if (part.case === 'text') return part.value
   if (part.case === 'skill' || part.case === 'device') return part.value.name
   if (part.case === 'chat') return part.value.title
-  return part.value.title || (part.value.pageId ? 'Wiki 页面' : 'Wiki 空间')
+  return part.value.title || '页面'
 }
 
 export function inlineText(parts: readonly InlinePart[]) {
@@ -53,8 +50,8 @@ export function legacyParts(text: string, skills: SkillReference[], knowledge: K
   ]
 }
 
-export function skillPart({name, path, entryId, description, packName}: SkillReference): InlineReferencePart {
-  return {case: 'skill', value: {name, path, entryId, description, packName}}
+export function skillPart({name, path, entryId, description}: SkillReference): InlineReferencePart {
+  return {case: 'skill', value: {name, path, entryId, description}}
 }
 
 export function readParts(content: ComposerContent): InlinePart[] {
@@ -68,8 +65,8 @@ export function readParts(content: ComposerContent): InlinePart[] {
       const {kind, id, name} = value.value
       result.push({case: 'device', value: {kind, id, name}})
     } else if (value.case === 'wiki') {
-      const {spaceId, pageId, title, spaceName, description} = value.value
-      result.push({case: 'wiki', value: {spaceId, pageId, title, spaceName, description}})
+      const {pageId, title, description} = value.value
+      result.push({case: 'wiki', value: {pageId, title, description}})
     } else if (value.case === 'text') result.push(value)
   }
   return result
@@ -77,7 +74,7 @@ export function readParts(content: ComposerContent): InlinePart[] {
 
 export function queueParts(item: QueuedMessage) {
   if (item.composerContent) return readParts(item.composerContent)
-  return legacyParts(item.draft, item.skills, item.knowledgeReferences.map(({spaceId, pageId}) => ({spaceId, pageId, title: ''})))
+  return legacyParts(item.draft, item.skills, item.knowledgeReferences.map(({pageId}) => ({pageId, title: ''})))
 }
 
 export function composerContent(parts: readonly InlinePart[]) {

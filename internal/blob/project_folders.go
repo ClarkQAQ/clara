@@ -35,7 +35,7 @@ func ProjectFolder(ctx context.Context, client *ent.Client, account string, id i
 	if id == 0 {
 		return "", ErrProjectFolderRequired
 	}
-	node, err := client.File.Query().Where(file.IDEQ(id), file.AccountIDEQ(account), file.KindEQ(string(Space))).Only(ctx)
+	node, err := client.File.Query().Where(file.IDEQ(id), file.AccountIDEQ(account), file.NamespaceEQ(string(Space))).Only(ctx)
 	if ent.IsNotFound(err) {
 		return "", ErrProjectFolderRequired
 	}
@@ -43,7 +43,7 @@ func ProjectFolder(ctx context.Context, client *ent.Client, account string, id i
 		return "", err
 	}
 	name := string(node.Path)
-	if !fs.FileMode(node.Mode).IsDir() || name == "/" || underPath(name, "/.agents") {
+	if !fs.FileMode(node.Mode).IsDir() || name == "/" {
 		return "", ErrProjectFolderRequired
 	}
 	return name, nil
@@ -59,7 +59,7 @@ func (s *Store) CreateProjectFolder(ctx context.Context, tx *ent.Tx, account, ti
 	}, title)
 	label = strings.TrimSpace(label)
 	switch label {
-	case "", ".", "..", ".agents":
+	case "", ".", "..":
 		label = "Project"
 	}
 	client := tx.Client()

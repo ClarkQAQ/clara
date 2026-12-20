@@ -31,8 +31,6 @@ type StorageGrant struct {
 	JoinedAt int64 `json:"joined_at,omitempty"`
 	// JoinedSequence holds the value of the "joined_sequence" field.
 	JoinedSequence int64 `json:"joined_sequence,omitempty"`
-	// SkillVersion holds the value of the "skill_version" field.
-	SkillVersion string `json:"skill_version,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the StorageGrantQuery when eager-loading is set.
 	Edges        StorageGrantEdges `json:"edges"`
@@ -79,7 +77,7 @@ func (*StorageGrant) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case storagegrant.FieldID, storagegrant.FieldNodeID, storagegrant.FieldCreatedAt, storagegrant.FieldJoinedAt, storagegrant.FieldJoinedSequence:
 			values[i] = new(sql.NullInt64)
-		case storagegrant.FieldOwnerID, storagegrant.FieldAccountID, storagegrant.FieldRole, storagegrant.FieldSkillVersion:
+		case storagegrant.FieldOwnerID, storagegrant.FieldAccountID, storagegrant.FieldRole:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -143,12 +141,6 @@ func (_m *StorageGrant) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field joined_sequence", values[i])
 			} else if value.Valid {
 				_m.JoinedSequence = value.Int64
-			}
-		case storagegrant.FieldSkillVersion:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field skill_version", values[i])
-			} else if value.Valid {
-				_m.SkillVersion = value.String
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -216,9 +208,6 @@ func (_m *StorageGrant) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("joined_sequence=")
 	builder.WriteString(fmt.Sprintf("%v", _m.JoinedSequence))
-	builder.WriteString(", ")
-	builder.WriteString("skill_version=")
-	builder.WriteString(_m.SkillVersion)
 	builder.WriteByte(')')
 	return builder.String()
 }

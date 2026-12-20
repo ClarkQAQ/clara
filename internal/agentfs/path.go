@@ -21,45 +21,27 @@ type Target struct {
 }
 
 const (
-	MountRoot               = "/mnt"
-	SpaceRoot               = MountRoot + "/space"
-	AccountLibraryRoot      = MountRoot + "/account"
-	InstructionsPath        = MountRoot + "/AGENTS.md"
-	MemoryPath              = MountRoot + "/MEMORY.md"
-	HomeGreetingsPath       = MountRoot + blob.HomeGreetingsPath
-	IndexRoot               = MountRoot + "/index"
-	SkillPacksRoot          = MountRoot + "/skill-packs"
-	StickerPacksRoot        = MountRoot + "/sticker-packs"
-	ProjectInstructionsRoot = MountRoot + "/project"
-	ProjectInstructionsPath = ProjectInstructionsRoot + "/AGENTS.md"
-	WikiRoot                = MountRoot + "/wiki"
-	SharedRoot              = MountRoot + "/shared"
-	DefaultCwd              = "local://" + SpaceRoot
+	MountRoot         = "/mnt"
+	InstructionsPath  = blob.InstructionsPath
+	MemoryPath        = blob.MemoryPath
+	HomeGreetingsPath = blob.HomeGreetingsPath
+	SharedRoot        = "/shared"
+	DefaultCwd        = "local://" + MountRoot
 )
 
 type accountMount struct {
-	path, legacy, file string
-	scope              blob.Scope
+	path  string
+	scope blob.Scope
 }
 
 var accountMounts = [...]accountMount{
-	{path: InstructionsPath, legacy: "/AGENTS.md", file: blob.InstructionsPath, scope: blob.Instructions},
-	{path: MemoryPath, file: blob.MemoryPath, scope: blob.Memory},
-	{path: HomeGreetingsPath, file: blob.HomeGreetingsPath, scope: blob.HomeGreetings},
-	{path: IndexRoot, scope: blob.Index},
-	{path: SkillPacksRoot, scope: blob.SkillPacks},
-	{path: StickerPacksRoot, scope: blob.StickerPacks},
+	{InstructionsPath, blob.Instructions},
+	{MemoryPath, blob.Memory},
+	{HomeGreetingsPath, blob.HomeGreetings},
 }
 
-func WorkspacePath(root, name string) string {
-	if root == "" {
-		return name
-	}
-	name = path.Clean("/" + name)
-	if _, ok := WorkspaceName(root, name); ok {
-		return name
-	}
-	return path.Join(root, name)
+func ProjectPath(root string) string {
+	return path.Join(MountRoot, root)
 }
 
 func WorkspaceName(root, name string) (string, bool) {
@@ -82,7 +64,7 @@ func SpacePath(root, physical string) (string, bool) {
 	if !ok {
 		return "", false
 	}
-	return path.Join(SpaceRoot, name), true
+	return path.Join(MountRoot, name), true
 }
 
 func StoragePath(root, virtual string) (string, bool) {
@@ -90,13 +72,13 @@ func StoragePath(root, virtual string) (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	if name == SpaceRoot {
+	if name == MountRoot {
 		if root == "" {
 			return "/", true
 		}
 		return root, true
 	}
-	if tail, ok := strings.CutPrefix(name, SpaceRoot+"/"); ok {
+	if tail, ok := strings.CutPrefix(name, MountRoot+"/"); ok {
 		return path.Join("/", root, tail), true
 	}
 	return "", false
@@ -120,59 +102,25 @@ func SharedPath(name string) (id string, relative string, ok bool) {
 	return id, "/" + relative, true
 }
 
-// Legacy paths resolve to the same entries without adding a second directory tree.
-func virtualPath(root, name string) string {
-	if name == "/" || pathIn(name, MountRoot) {
-		return name
-	}
-	if root != "" {
-		if virtual, ok := SpacePath(root, name); ok {
-			return virtual
-		}
-	} else {
-		if name == "/AGENTS.override.md" {
-			return InstructionsPath
-		}
-		for _, mount := range accountMounts {
-			if mount.legacy != "" && (name == mount.legacy || (mount.file == "" && pathIn(name, mount.legacy))) {
-				return mount.path + strings.TrimPrefix(name, mount.legacy)
-			}
-		}
-	}
-	return path.Join(SpaceRoot, name)
-}
-
 func WorkspaceCwd(cwd, root string) string {
-	if cwd == "" {
-		return DefaultCwd
+	if cwd == "" || (root != "" && cwd == DefaultCwd) {
+		return (Target{Scheme: "local", Path: ProjectPath(root)}).String()
 	}
-	target, err := Resolve(cwd, "")
-	if err != nil || target.Scheme != "local" {
-		return cwd
-	}
-	target.Path = virtualPath(root, target.Path)
-	return target.String()
+	return cwd
 }
 
 func ResolveWorkspace(raw, cwd, root string) (Target, error) {
-	target, err := resolveMount(raw, cwd, root)
-	if err == nil && target.Scheme == "local" {
-		target.Path = virtualPath(root, target.Path)
-	}
-	return target, err
-}
-
-// Resolve before mapping legacy absolute paths into the ordinary file library.
-func resolveMount(raw, cwd, root string) (Target, error) {
-	cwd = WorkspaceCwd(cwd, root)
-	if !strings.Contains(raw, "://") && strings.HasPrefix(raw, "/") {
+	if strings.HasPrefix(raw, "/") && !strings.Contains(raw, "://") {
 		name, err := blob.Clean(raw)
 		if err != nil {
 			return Target{}, err
 		}
-		if pathIn(name, MountRoot) {
+		if pathIn(name, MountRoot) || pathIn(name, SharedRoot) || pathIn(name, blob.LibraryFileRoot) || name == InstructionsPath || name == MemoryPath || name == HomeGreetingsPath {
 			return Target{Scheme: "local", Path: name}, nil
 		}
+	}
+	if cwd == "" {
+		cwd = WorkspaceCwd(cwd, root)
 	}
 	return Resolve(raw, cwd)
 }

@@ -5,5 +5,5 @@ export function libraryFileID(value: string | null | undefined) {
 }
 
 export function libraryFilePathID(path: string) {
-  return libraryFileID(/^\/mnt\/files\/([^/]+)(?:\/|$)/.exec(path)?.[1])
+  return libraryFileID(/^\/files\/([^/]+)(?:\/|$)/.exec(path)?.[1])
 }

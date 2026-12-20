@@ -24,10 +24,10 @@ type File struct {
 	PublicID string `json:"public_id,omitempty"`
 	// AccountID holds the value of the "account_id" field.
 	AccountID string `json:"account_id,omitempty"`
-	// Kind holds the value of the "kind" field.
-	Kind string `json:"kind,omitempty"`
-	// LibraryKind holds the value of the "library_kind" field.
-	LibraryKind string `json:"library_kind,omitempty"`
+	// Namespace holds the value of the "namespace" field.
+	Namespace string `json:"namespace,omitempty"`
+	// MediaClass holds the value of the "media_class" field.
+	MediaClass string `json:"media_class,omitempty"`
 	// LibrarySource holds the value of the "library_source" field.
 	LibrarySource string `json:"library_source,omitempty"`
 	// LibraryName holds the value of the "library_name" field.
@@ -36,10 +36,6 @@ type File struct {
 	LibrarySortKey []byte `json:"library_sort_key,omitempty"`
 	// LibraryParentID holds the value of the "library_parent_id" field.
 	LibraryParentID int64 `json:"library_parent_id,omitempty"`
-	// LibrarySpaceID holds the value of the "library_space_id" field.
-	LibrarySpaceID string `json:"library_space_id,omitempty"`
-	// LibraryPageID holds the value of the "library_page_id" field.
-	LibraryPageID string `json:"library_page_id,omitempty"`
 	// LibraryHidden holds the value of the "library_hidden" field.
 	LibraryHidden bool `json:"library_hidden,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
@@ -58,10 +54,8 @@ type File struct {
 	Meta jsontext.Value `json:"meta,omitempty"`
 	// MetaRevision holds the value of the "meta_revision" field.
 	MetaRevision int64 `json:"meta_revision,omitempty"`
-	// SearchText holds the value of the "search_text" field.
-	SearchText string `json:"search_text,omitempty"`
-	// SearchIndexed holds the value of the "search_indexed" field.
-	SearchIndexed bool `json:"search_indexed,omitempty"`
+	// OkfHeader holds the value of the "okf_header" field.
+	OkfHeader string `json:"okf_header,omitempty"`
 	// PathHash holds the value of the "path_hash" field.
 	PathHash []byte `json:"path_hash,omitempty"`
 	// OriginConversationID holds the value of the "origin_conversation_id" field.
@@ -116,11 +110,11 @@ func (*File) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case file.FieldLibrarySortKey, file.FieldPath, file.FieldMeta, file.FieldPathHash:
 			values[i] = new([]byte)
-		case file.FieldLibraryHidden, file.FieldSearchIndexed:
+		case file.FieldLibraryHidden:
 			values[i] = new(sql.NullBool)
 		case file.FieldID, file.FieldLibraryParentID, file.FieldCreatedAt, file.FieldMode, file.FieldModifiedAt, file.FieldMetaRevision:
 			values[i] = new(sql.NullInt64)
-		case file.FieldPublicID, file.FieldAccountID, file.FieldKind, file.FieldLibraryKind, file.FieldLibrarySource, file.FieldLibraryName, file.FieldLibrarySpaceID, file.FieldLibraryPageID, file.FieldSearchPath, file.FieldDigest, file.FieldSearchText, file.FieldOriginConversationID, file.FieldOriginConversationTitle, file.FieldAttachmentSubmissionKey:
+		case file.FieldPublicID, file.FieldAccountID, file.FieldNamespace, file.FieldMediaClass, file.FieldLibrarySource, file.FieldLibraryName, file.FieldSearchPath, file.FieldDigest, file.FieldOkfHeader, file.FieldOriginConversationID, file.FieldOriginConversationTitle, file.FieldAttachmentSubmissionKey:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -155,17 +149,17 @@ func (_m *File) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.AccountID = value.String
 			}
-		case file.FieldKind:
+		case file.FieldNamespace:
 			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field kind", values[i])
+				return fmt.Errorf("unexpected type %T for field namespace", values[i])
 			} else if value.Valid {
-				_m.Kind = value.String
+				_m.Namespace = value.String
 			}
-		case file.FieldLibraryKind:
+		case file.FieldMediaClass:
 			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field library_kind", values[i])
+				return fmt.Errorf("unexpected type %T for field media_class", values[i])
 			} else if value.Valid {
-				_m.LibraryKind = value.String
+				_m.MediaClass = value.String
 			}
 		case file.FieldLibrarySource:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -190,18 +184,6 @@ func (_m *File) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field library_parent_id", values[i])
 			} else if value.Valid {
 				_m.LibraryParentID = value.Int64
-			}
-		case file.FieldLibrarySpaceID:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field library_space_id", values[i])
-			} else if value.Valid {
-				_m.LibrarySpaceID = value.String
-			}
-		case file.FieldLibraryPageID:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field library_page_id", values[i])
-			} else if value.Valid {
-				_m.LibraryPageID = value.String
 			}
 		case file.FieldLibraryHidden:
 			if value, ok := values[i].(*sql.NullBool); !ok {
@@ -260,17 +242,11 @@ func (_m *File) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.MetaRevision = value.Int64
 			}
-		case file.FieldSearchText:
+		case file.FieldOkfHeader:
 			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field search_text", values[i])
+				return fmt.Errorf("unexpected type %T for field okf_header", values[i])
 			} else if value.Valid {
-				_m.SearchText = value.String
-			}
-		case file.FieldSearchIndexed:
-			if value, ok := values[i].(*sql.NullBool); !ok {
-				return fmt.Errorf("unexpected type %T for field search_indexed", values[i])
-			} else if value.Valid {
-				_m.SearchIndexed = value.Bool
+				_m.OkfHeader = value.String
 			}
 		case file.FieldPathHash:
 			if value, ok := values[i].(*[]byte); !ok {
@@ -348,11 +324,11 @@ func (_m *File) String() string {
 	builder.WriteString("account_id=")
 	builder.WriteString(_m.AccountID)
 	builder.WriteString(", ")
-	builder.WriteString("kind=")
-	builder.WriteString(_m.Kind)
+	builder.WriteString("namespace=")
+	builder.WriteString(_m.Namespace)
 	builder.WriteString(", ")
-	builder.WriteString("library_kind=")
-	builder.WriteString(_m.LibraryKind)
+	builder.WriteString("media_class=")
+	builder.WriteString(_m.MediaClass)
 	builder.WriteString(", ")
 	builder.WriteString("library_source=")
 	builder.WriteString(_m.LibrarySource)
@@ -365,12 +341,6 @@ func (_m *File) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("library_parent_id=")
 	builder.WriteString(fmt.Sprintf("%v", _m.LibraryParentID))
-	builder.WriteString(", ")
-	builder.WriteString("library_space_id=")
-	builder.WriteString(_m.LibrarySpaceID)
-	builder.WriteString(", ")
-	builder.WriteString("library_page_id=")
-	builder.WriteString(_m.LibraryPageID)
 	builder.WriteString(", ")
 	builder.WriteString("library_hidden=")
 	builder.WriteString(fmt.Sprintf("%v", _m.LibraryHidden))
@@ -401,11 +371,8 @@ func (_m *File) String() string {
 	builder.WriteString("meta_revision=")
 	builder.WriteString(fmt.Sprintf("%v", _m.MetaRevision))
 	builder.WriteString(", ")
-	builder.WriteString("search_text=")
-	builder.WriteString(_m.SearchText)
-	builder.WriteString(", ")
-	builder.WriteString("search_indexed=")
-	builder.WriteString(fmt.Sprintf("%v", _m.SearchIndexed))
+	builder.WriteString("okf_header=")
+	builder.WriteString(_m.OkfHeader)
 	builder.WriteString(", ")
 	builder.WriteString("path_hash=")
 	builder.WriteString(fmt.Sprintf("%v", _m.PathHash))

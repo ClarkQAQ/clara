@@ -2,6 +2,7 @@ package schema
 
 import (
 	"encoding/json"
+
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
@@ -23,7 +24,8 @@ func (TrashFile) Fields() []ent.Field {
 		field.Int64("id"),
 		field.String("public_id").Default(""),
 		field.String("item_id"),
-		field.String("kind").Default(""),
+		field.String("namespace").Default(""),
+		field.String("media_class").Default(""),
 		field.Int64("library_parent_id").Default(0),
 		field.Int64("created_at").Default(0),
 		field.String("library_source").Default(""),
@@ -34,7 +36,7 @@ func (TrashFile) Fields() []ent.Field {
 		field.Int64("node_id").Default(0),
 		field.JSON("meta", json.RawMessage{}).Optional(),
 		field.Int64("meta_revision").Default(0),
-		field.Text("search_text").Default(""),
+		field.Text("okf_header").Default(""),
 		field.Bytes("path_hash").MinLen(32).MaxLen(32),
 		field.String("origin_conversation_id").Default(""),
 		field.String("origin_conversation_title").Default(""),
@@ -54,7 +56,7 @@ func (TrashFile) Edges() []ent.Edge {
 
 func (TrashFile) Indexes() []ent.Index {
 	return []ent.Index{
-		index.Fields("item_id", "kind", "path_hash").Unique(),
+		index.Fields("item_id", "namespace", "path_hash").Unique(),
 		index.Fields("digest").StorageKey("trash_files_digest"),
 	}
 }

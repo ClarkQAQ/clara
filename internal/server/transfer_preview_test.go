@@ -126,7 +126,7 @@ func TestTransferPreviewStagedText(t *testing.T) {
 		{"empty.json", ""},
 	} {
 		t.Run(item.name, func(t *testing.T) {
-			name := "/mnt/files/" + uuid.NewString() + "/" + item.name
+			name := "/files/" + uuid.NewString() + "/" + item.name
 			intent := fmt.Sprintf(`{"target":{"kind":"conversation_upload","path":%q},"size":%d}`, name, len(item.body))
 			prepared := fixture.request(t, "one", http.MethodPost, "/api/transfers/uploads", []byte(intent), http.StatusOK)
 			var plan transferUploadPlan

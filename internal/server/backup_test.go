@@ -32,6 +32,7 @@ import (
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/runtimesettings"
 	"clara/internal/testutil/postgresfixture"
+
 	"entgo.io/ent/dialect"
 	"google.golang.org/protobuf/proto"
 )
@@ -159,6 +160,9 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 			value.Agent.MaxConcurrentTurns = 13
 			value.Overrides.PDFBytes = 64 << 20
 			value.Overrides.CommandTimeout = 13 * time.Minute
+			value.Overrides.ZipBytes = 12 << 30
+			value.Overrides.TreeBytes = 20 << 30
+			value.Overrides.TreeEntries = 120000
 			value.Agent.TickEnabled = false
 			value.Agent.TickInterval = 45 * time.Minute
 			return nil
@@ -317,6 +321,9 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 		}
 		readBackupTestPreview(t, backupUploadRequest(t, to, "import", targetToken, data, catalogOnly, false, catalogPreview.Fingerprint), http.StatusConflict, "backup_changed")
 
+		if l := target.Blobs.Limits(); l.ZipBytes != 12<<30 || l.TreeBytes != 20<<30 || l.TreeEntries != 120000 {
+			t.Fatalf("archive limits: %+v", l)
+		}
 		if target.Blobs.FileLimit("pdf") != 64<<20 || target.Auth.Settings.Limits().SSHCommandTimeout != 13*time.Minute || target.Auth.Settings.Current().Overrides.SSHCommandTimeout != 0 {
 			t.Fatal("import did not apply inherited and explicit limits")
 		}
@@ -350,6 +357,33 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 				len(entry.BeforeJSON)+len(entry.AfterJSON) != 0 {
 				t.Fatalf("backup audit includes unexpected data: %v", err)
 			}
+		}
+		if err := targetDB.Close(); err != nil {
+			t.Fatal(err)
+		}
+		reopened, err := entstore.Initialize(ctx, targetCfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer reopened.Close()
+		settings, err := runtimesettings.Open(ctx, reopened)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if settings.Agent() != source.Auth.Settings.Agent() || settings.Limits().PDFBytes != 64<<20 {
+			t.Fatal("restart changed imported settings")
+		}
+		files, err := blob.New(ctx, reopened, target.Auth.Config)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files.UseRuntimeSettings(settings)
+		authAfterRestart := auth.Service{DB: reopened, Settings: settings, Config: target.Auth.Config, Blobs: files}
+		if restored, err := authAfterRestart.Login(ctx, member.Email, "backup-test-password"); err != nil || restored.ID != member.ID {
+			t.Fatalf("imported account after restart: %v", err)
+		}
+		if _, err := files.Scope(blob.Instructions).Read(ctx, member.ID, blob.InstructionsPath); err != nil {
+			t.Fatalf("restored instructions after restart: %v", err)
 		}
 	})
 }
@@ -598,7 +632,7 @@ func TestLegacyCatalogBackup(t *testing.T) {
 
 func TestLegacyScopedLimitsBackup(t *testing.T) {
 	raw := []byte(`{"format":"clara-cloud-backup","version":1,"exported_at":"2026-12-06T00:00:00Z",
- "runtime_settings":{"limit_overrides":{"ocr_timeout":2000000000,"speech_bytes":1024,"input_images":40,"question_count":8,"question_options":16}},
+ "runtime_settings":{"limit_overrides":{"ocr_timeout":2000000000,"speech_bytes":1024,"input_images":40,"question_count":8,"question_options":16,"wiki_bytes":789}},
  "tool_channels":[{"channel":{"kind":"document"}},{"channel":{"kind":"speech"}}],
  "models":[{"id":"custom","limit_overrides":{"input_images":8}},{"id":"other"}]}`)
 	for range 2 {
@@ -611,7 +645,7 @@ func TestLegacyScopedLimitsBackup(t *testing.T) {
 			t.Fatalf("migrated file: %+v", file)
 		}
 		raw, err = encodeBackupFile(file)
-		if err != nil || bytes.Contains(raw, []byte("question_")) {
+		if err != nil || bytes.Contains(raw, []byte("question_")) || bytes.Contains(raw, []byte("wiki_bytes")) {
 			t.Fatalf("export: %s, %v", raw, err)
 		}
 	}

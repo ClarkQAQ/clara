@@ -4,7 +4,7 @@ package cloud.v1;
 
 option go_package = "clara/internal/rpc/cloud/v1;cloudv1";
 
-import "cloud/v1/knowledge_spaces.proto";
+
 
 // Theme colors, font sizes, and contrast settings.
 message AppearanceProfile {
@@ -180,8 +180,6 @@ message SidebarGroup {
   optional string instructions = 7 [deprecated = true];
   // Whether the group is pinned. Omit on update to preserve the current value.
   optional bool pinned = 8;
-  // Omit on update to keep the project's associated spaces, or send an empty list to clear them.
-  ProjectKnowledgeSources knowledge_sources = 10;
   // File entry ID of the project working directory. Omit on update to keep the current value.
   optional string folder_entry_id = 11;
   // Path of the project working directory in Files, supplied by the server.

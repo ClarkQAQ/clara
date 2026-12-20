@@ -1,27 +1,23 @@
 import { appPages, canonicalPagePath, matchPageRoute } from '../../app/routing/app-routes'
 
 type KnowledgeDirectory = 'search' | 'trash'
-export type KnowledgeRoute = {spaceId?: string; pageId?: string; view?: KnowledgeDirectory}
+export type KnowledgeRoute = {pageId?: string; view?: KnowledgeDirectory}
 export type NavigateKnowledge = (route: KnowledgeRoute) => void
-export type LibrarySection = 'files' | 'conversations' | 'skills' | 'stickers' | 'memory' | 'shared'
-
-const directoryPaths = {search:'search', trash:'trash'} as const
-const knowledgeId = /^\w[\w.-]*$/
+export type LibrarySection = 'files' | 'conversations' | 'skills' | 'memory' | 'shared'
 
 export function knowledgeRoute(path: string): KnowledgeRoute | undefined {
-  if (canonicalPagePath(path) === appPages.spaces) return {}
-  const route = matchPageRoute(path, appPages.spacePage) ?? matchPageRoute(path, appPages.space)
-  const {spaceId, pageId} = route ?? {}
-  if (!spaceId || !knowledgeId.test(spaceId) || (pageId && !knowledgeId.test(pageId))) return undefined
-  const view = (Object.keys(directoryPaths) as KnowledgeDirectory[]).find(view => directoryPaths[view] === spaceId)
-  return view && !pageId ? {view} : {spaceId, pageId}
+  const key = canonicalPagePath(path)
+  if (key === appPages.spaces) return {}
+  if (key === appPages.spaceSearch) return {view: 'search'}
+  if (key === appPages.spaceTrash) return {view: 'trash'}
+  const pageId = matchPageRoute(path, appPages.spacePage)?.pageId
+  if (pageId && /^\w[\w.-]*$/.test(pageId)) return {pageId}
 }
 
-export function knowledgePath({spaceId, pageId, view}: KnowledgeRoute = {}) {
-  if (view) return appPages.space.replace(':spaceId', directoryPaths[view])
-  if (!spaceId) return appPages.spaces
-  const path = pageId ? appPages.spacePage.replace(':pageId', encodeURIComponent(pageId)) : appPages.space
-  return path.replace(':spaceId', encodeURIComponent(spaceId))
+export function knowledgePath({pageId, view}: KnowledgeRoute = {}) {
+  if (view === 'trash') return appPages.spaceTrash
+  if (view === 'search') return appPages.spaceSearch
+  return pageId ? appPages.spacePage.replace(':pageId', encodeURIComponent(pageId)) : appPages.spaces
 }
 
 let pendingEditor = false

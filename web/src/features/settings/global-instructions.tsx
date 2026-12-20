@@ -1,10 +1,9 @@
 import { useEffect, useId, useState } from 'react'
-import { downloadResource, readResource, uploadResource } from '../../shared/api/transfers'
+import { readResource, uploadResource } from '../../shared/api/transfers'
 import { checkLibraryResponse } from '../library/library-api'
 import { useErrorReporter } from '../../shared/errors/error-provider'
 import { RoundedTextarea } from '../../shared/ui/form-controls'
 import { Dialog } from '../../shared/ui/dialog'
-import { DownloadIcon } from '../../shared/ui/openai-icons'
 import { usePersonalAgentName } from '../personal-agent/personal-agent-name'
 import { usePwaUpdateGuard } from '../../app/pwa/pwa-context'
 import { SettingRow, SettingsGroup } from '../../shared/ui/forms/settings-components'
@@ -95,11 +94,6 @@ export function MarkdownSettingsEditor({ resource, project, title, placeholder, 
             <button type="submit" className="primary" disabled={busy || disabled || draft === saved.text}>{busy ? '保存中…' : saveLabel}</button>}
         </div>
       </form>}
-    {resource === 'instructions' && saved?.backupAvailable &&
-      <button type="button" className="chip"
-        onClick={() => void downloadResource({kind:'instructions_backup', name:'AGENTS.legacy.md'}).catch(report)}>
-        <DownloadIcon />下载迁移备份
-      </button>}
   </>
 
   if (dialog) return <>

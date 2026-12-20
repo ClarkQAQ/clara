@@ -1,0 +1,49 @@
+# Cloud file storage
+
+A library entry has one stable public ID. A page or a long-term memory occupies one Markdown file. A skill occupies one directory and its manifest. The same storage operations create, share, move, copy, trash, and restore these entries and ordinary files.
+
+## Database layout
+
+The [Ent schema](../../internal/db/ent/schema) defines 96 application tables. The unified layout removes the nine `wiki_*` tables, `asset_changes`, `index_documents`, and `special_files`. Two archive tables track background work. The separate Clara Code session database has its own schema.
+
+| Tables | Responsibility |
+| --- | --- |
+| `files` | One row per live file or directory. Internal integer ID, public `libfile_` ID, owner, namespace, byte path and path hash, parent ID, mode, timestamps, optional digest, source, user metadata, metadata revision, derived labels and sorting fields. |
+| `blobs` | Content digest, byte length, CRC, lifecycle timestamps and decoded image metadata. Bytes live in local storage or S3. Multiple files can share one immutable object. |
+| `storage_terms` | Weighted, deduplicated tokens for file names, paths, metadata values and document labels. |
+| `storage_changes` | Ordered file changes, revisions and paths for incremental refresh. |
+| `storage_grants`, `share_links`, `share_link_claims`, `share_link_removals` | Accepted grants, invitations and their lifecycle. A descendant inherits the highest applicable role. |
+| `library_bookmarks` | Account favorites tied to file identity. |
+| `trash_items`, `trash_files` | Recyclable subtrees and their original identities, metadata and object references. |
+| `chat_file_uploads`, `conversation_file_references` | Idempotent attachment uploads and conversation access to live entries. |
+| `blob_transfers`, `archive_jobs`, `archive_objects` | File transfers, archive jobs and pending object reservations that protect an import until publication or cleanup. |
+
+The ordinary library uses the empty namespace. The other namespaces isolate account instructions, resident instructions, private memory, home greetings and conversation-only data. A unique index on owner, namespace and path hash supports exact lookup. The query also checks the byte path. Directory listings use parent IDs. Ordered subtree scans can resume by file ID.
+
+## Recognition and editing
+
+| Library path | Recognition | Title |
+| --- | --- | --- |
+| `/Research/Notes.md` | `type: page` | `Notes` |
+| `/Research/Preferences.md` | `type: memory` | `Preferences` |
+| `/Research/Review/SKILL.md` | `type: skill`, or an untyped manifest with a name or title | `Review` |
+
+The file header can use YAML or TOML. Recognition reads the first 32 KiB including delimiters. This bounds the metadata read on the upload, search and archive paths. The remaining bytes are the document body. A plain Markdown file, an unrecognized header or a root-level skill manifest remains an ordinary file. The editor checks the complete file against the text file size setting.
+
+The path determines the title on raw writes. A skill's existing `name` follows its directory as well. Renaming in the editor moves the entry. Copies and conflict renames get a matching title at their destination. The server refreshes the derived `media_class` and `okf_header` fields from the actual file. Skill discovery uses the directory's copy of the manifest labels. Agent tools access the real manifest and companion files.
+
+For long-term memory, use any library folder. The Agent opens the library at `/mnt`. The virtual `/MEMORY.md` and `/AGENTS.md` resolve to account settings. Project instructions resolve to the real `AGENTS.md` in the project folder. See [workspace behavior](usage.md) for project and shared paths.
+
+[Live editing](collaboration.md) keeps cursors, selections and step history in memory. A committed edit updates the file and its metadata in one transaction. A page has no separate attachment tree, comments or version history.
+
+## Search and image metadata
+
+Catalog search uses names, paths, decoded user metadata values and selected frontmatter fields. The cached labels are type, title, name, description and tags. Body-only changes leave the term index intact. Full-text tools such as `grep` read the file bytes, including the header, through the caller's authorized view. Batches release the database transaction before object reads. A result cursor allows the caller to continue.
+
+Image ingestion decodes dimensions without loading the complete raster. Supported containers can also supply EXIF fields such as orientation, camera model and exposure. An unreadable EXIF block leaves the decoded dimensions available. Image metadata belongs to the content digest and stays out of the term index. Sticker delivery uses an ordinary image and the selected channel's send mode.
+
+## ZIP jobs
+
+The [archive API](api.md#library-transfers) streams the file tree through a disk-backed index. ZIP comments carry optional versioned user metadata. File types are identified from the extracted paths and headers, including archives created by other programs. An explicit skill import can wrap a root manifest in a folder named after the archive.
+
+One conflict decision applies to the batch. The worker verifies the destination and existing revisions again before publication. A matching overwrite retains the file ID. The server either commits the complete import or rolls it back. Staged objects remain subject to cleanup. S3 export uploads the completed archive before making it downloadable. See [disk use and expiry](configuration.md#zip-storage) and [processing limits](limits.md#zip-processing).

@@ -16,6 +16,7 @@ import (
 	"clara/internal/db/entstore"
 	"clara/internal/testutil"
 	"clara/internal/testutil/billingfixture"
+	"clara/internal/testutil/postgresfixture"
 	"clara/pkg/model"
 	"clara/pkg/tool"
 	corefs "clara/pkg/tool/fs"
@@ -32,7 +33,11 @@ func workspaceStoreWithDB(t *testing.T) (*blob.Store, string, *entstore.Store) {
 	t.Helper()
 	ctx := t.Context()
 	cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20}
-	database, err := testutil.Open(ctx, cfg.DataRoot)
+	dbConfig := entstore.Config{DataRoot: cfg.DataRoot}
+	if os.Getenv("TEST_POSTGRES_DSN") != "" {
+		dbConfig.DatabaseURL = postgresfixture.DSN(t)
+	}
+	database, err := entstore.Initialize(ctx, dbConfig)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,10 +71,10 @@ func invoke(t *testing.T, command tool.Tool, input any) tool.Result {
 func TestBashPersistsToAccountFiles(t *testing.T) {
 	ctx := t.Context()
 	store, _ := workspaceStore(t)
-	if _, err := store.CreatePack(ctx, "one", blob.SkillPacks, "writing"); err != nil {
+	if _, err := store.CreateLibraryNode(ctx, "one", "folder", "writing", "root"); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Scope(blob.SkillPacks).Write(ctx, "one", "/writing/demo/SKILL.md", []byte("hello"), 0600, true, false); err != nil {
+	if err := store.Scope(blob.Space).Write(ctx, "one", "/writing/demo/SKILL.md", []byte("hello"), 0600, true, false); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.Write(ctx, "one", "/tmp/persistent.txt", []byte("account storage"), 0600, true, false); err != nil {
@@ -78,27 +83,27 @@ func TestBashPersistsToAccountFiles(t *testing.T) {
 	shell := CommandTool(store, nil, "one", func() string { return DefaultCwd }, false)
 	files := (Files{Store: store, Account: "one"}).Tools()
 	result := invoke(t, shell, Command{Script: `which cat >/dev/null &&
-		test "$PWD" = /mnt/space &&
+		test "$PWD" = /mnt &&
 		mkdir -p output &&
-		cat /mnt/skill-packs/writing/demo/SKILL.md > output/response.txt &&
+		cat /mnt/writing/demo/SKILL.md > output/response.txt &&
 		echo " world" >> output/response.txt &&
 		cat output/response.txt &&
 		test ! -e /tmp/persistent.txt &&
-		test -e /mnt/space/tmp/persistent.txt &&
+		test -e /mnt/tmp/persistent.txt &&
 		echo ephemeral > /tmp/shell-only.txt &&
 		cat /tmp/shell-only.txt`})
 	if result.IsError || result.Content != "Exit 0\nhello world\nephemeral\n" {
 		t.Fatalf("command: %+v", result)
 	}
-	read := invoke(t, files.Read(), map[string]any{"path": "local:///mnt/space/output/response.txt"})
+	read := invoke(t, files.Read(), map[string]any{"path": "local:///mnt/output/response.txt"})
 	if read.IsError || read.Content != "hello world" {
 		t.Fatalf("file tool: %+v", read)
 	}
-	if write := invoke(t, files.Write(), map[string]any{"path": "/root-note.txt", "content": "from file tool"}); write.IsError {
+	if write := invoke(t, files.Write(), map[string]any{"path": "/mnt/root-note.txt", "content": "from file tool"}); write.IsError {
 		t.Fatal(write.Content)
 	}
 	result = invoke(t, shell, Command{Script: `test ! -e /tmp/shell-only.txt &&
-		cat /root-note.txt && printf '\n' && ls -1 /`})
+		cat /mnt/root-note.txt && printf '\n' && ls -1 /`})
 	lines := strings.Split(result.Content, "\n")
 	tmpEntries := 0
 	for _, line := range lines {
@@ -110,7 +115,7 @@ func TestBashPersistsToAccountFiles(t *testing.T) {
 		slices.Contains(lines, "root-note.txt") || slices.Contains(lines, "output") || !slices.Contains(lines, "mnt") || tmpEntries != 1 {
 		t.Fatalf("root listing: %q", result.Content)
 	}
-	long := invoke(t, shell, Command{Script: "ls -la /mnt/space"})
+	long := invoke(t, shell, Command{Script: "ls -la /mnt"})
 	if long.IsError || !strings.HasPrefix(long.Content, "Exit 0\n") ||
 		!strings.Contains(long.Content, " output\n") || !strings.Contains(long.Content, " root-note.txt\n") {
 		t.Fatalf("long root listing: %q", long.Content)
@@ -188,18 +193,18 @@ func TestBashChangesWorkspaceDirectoryForOneCall(t *testing.T) {
 		t.Fatal(err)
 	}
 	shell := CommandTool(store, nil, "one", func() string { return DefaultCwd }, false)
-	result := invoke(t, shell, Command{Script: `cd /mnt/space && cd /mnt/space/demo && pwd && cat input.txt`})
-	if result.IsError || result.Content != "Exit 0\n/mnt/space/demo\nfrom demo\n" {
+	result := invoke(t, shell, Command{Script: `cd /mnt && cd /mnt/demo && pwd && cat input.txt`})
+	if result.IsError || result.Content != "Exit 0\n/mnt/demo\nfrom demo\n" {
 		t.Fatalf("changing directory in shell: %+v", result)
 	}
 
 	result = invoke(t, shell, Command{Script: "pwd"})
-	if result.IsError || result.Content != "Exit 0\n/mnt/space\n" {
+	if result.IsError || result.Content != "Exit 0\n/mnt\n" {
 		t.Fatalf("starting directory of later call: %+v", result)
 	}
 
-	result = invoke(t, shell, Command{Workdir: "local:///mnt/space/demo", Script: "pwd && cat input.txt"})
-	if result.IsError || result.Content != "Exit 0\n/mnt/space/demo\nfrom demo\n" {
+	result = invoke(t, shell, Command{Workdir: "local:///mnt/demo", Script: "pwd && cat input.txt"})
+	if result.IsError || result.Content != "Exit 0\n/mnt/demo\nfrom demo\n" {
 		t.Fatalf("starting directory with explicit workdir: %+v", result)
 	}
 }
@@ -246,7 +251,7 @@ func TestProjectWorkspaceScopeForFileAndShellTools(t *testing.T) {
 		}
 	}
 	files := Files{Store: store, Account: "one", LocalRoot: root, Cwd: "local:///"}.Tools()
-	read := invoke(t, files.Read(), map[string]any{"path": "local:///uploads/input.txt"})
+	read := invoke(t, files.Read(), map[string]any{"path": "local:///mnt/uploads/input.txt"})
 	if read.IsError || read.Content != "project attachment" {
 		t.Fatalf("project attachment unreadable: %+v", read)
 	}
@@ -258,8 +263,8 @@ func TestProjectWorkspaceScopeForFileAndShellTools(t *testing.T) {
 	shell := CommandToolInWorkspace(store, nil, "one", root, func() string { return "local:///" }, false)
 	result := invoke(t, shell, Command{Script: `test ! -e /secret.txt &&
 		test ! -e /other-project/x.txt &&
-		cat /uploads/input.txt > /saved.txt &&
-		cat /saved.txt`})
+		cat /mnt/uploads/input.txt > /mnt/saved.txt &&
+		cat /mnt/saved.txt`})
 	if result.IsError || result.Content != "Exit 0\nproject attachment" {
 		t.Fatalf("project shell: %+v", result)
 	}
@@ -276,7 +281,7 @@ func TestLocalFileToolsWithAndWithoutRules(t *testing.T) {
 		t.Run(fmt.Sprintf("rules=%t", withRules), func(t *testing.T) {
 			store, root := workspaceStore(t)
 			ctx := t.Context()
-			files := (Files{Store: store, Account: "one", Cwd: "local:///project"}).Tools()
+			files := (Files{Store: store, Account: "one", Cwd: "local:///mnt/project"}).Tools()
 			path := map[string]any{"path": "notes/message.txt"}
 			write := map[string]any{"path": "notes/message.txt", "content": "original\n"}
 			if withRules {
@@ -304,7 +309,7 @@ func TestLocalFileToolsWithAndWithoutRules(t *testing.T) {
 			}
 			read := invoke(t, files.Read(), map[string]any{"path": "notes/message.txt", "anchored": true})
 			header, _, _ := strings.Cut(read.Content, "\n")
-			if read.IsError || !strings.HasPrefix(header, "[/mnt/space/project/notes/message.txt#") {
+			if read.IsError || !strings.HasPrefix(header, "[/mnt/project/notes/message.txt#") {
 				t.Fatalf("anchored read: %+v", read)
 			}
 			edit := invoke(t, files.Edit(), map[string]any{"input": header + "\nPUT 1.=1:\n+edited"})
@@ -336,40 +341,32 @@ func TestProtectedMountsAndAccountIsolation(t *testing.T) {
 	store, _ := workspaceStore(t)
 	ctx := t.Context()
 	space := Namespace{Store: store, Account: "one"}
-	if _, err := store.CreatePack(ctx, "one", blob.SkillPacks, "writing"); err != nil {
+	if _, err := store.CreateLibraryNode(ctx, "one", "folder", "writing", "root"); err != nil {
 		t.Fatal(err)
 	}
 	for name, body := range map[string]string{
-		InstructionsPath: "global rules",
-		SkillPacksRoot + "/writing/example/SKILL.md": "skill",
-		SpaceRoot + "/skills/example/SKILL.md":       "ordinary skill-shaped file",
-		SpaceRoot + "/kept.txt":                      "keep me",
+		InstructionsPath:                        "global rules",
+		MountRoot + "/writing/example/SKILL.md": "skill",
+		MountRoot + "/skills/example/SKILL.md":  "ordinary skill-shaped file",
+		MountRoot + "/kept.txt":                 "keep me",
 	} {
 		if err := space.Write(ctx, name, []byte(body), 0600, true, true); err != nil {
 			t.Fatalf("write %s: %v", name, err)
 		}
 	}
-	for _, retired := range []string{"/mnt/skills", "/mnt/stickers"} {
-		if _, err := space.Stat(ctx, retired); !errors.Is(err, fs.ErrNotExist) {
-			t.Fatalf("retired mount %s: %v", retired, err)
-		}
-		if err := space.Write(ctx, retired+"/item", []byte("retired"), 0600, true, false); !errors.Is(err, fs.ErrNotExist) {
-			t.Fatalf("write under retired mount %s: %v", retired, err)
-		}
-	}
 	fileSystem := Files{Store: store, Account: "one", RemoteAllowed: true, Cwd: "sftp://box/device"}
-	for _, name := range []string{"/", MountRoot, SpaceRoot, SkillPacksRoot, StickerPacksRoot, InstructionsPath, "local:///AGENTS.md"} {
+	for _, name := range []string{"/", MountRoot, InstructionsPath, "local:///AGENTS.md"} {
 		if name == "/" {
 			name = "local:///"
 		}
 		if err := fileSystem.Remove(ctx, corefs.Path(name), corefs.RemoveOptions{Recursive: true}); !errors.Is(err, fs.ErrPermission) {
 			t.Errorf("remove %s: %v", name, err)
 		}
-		if err := fileSystem.Rename(ctx, corefs.Path(name), corefs.Path(SpaceRoot+"/moved")); !errors.Is(err, fs.ErrPermission) {
+		if err := fileSystem.Rename(ctx, corefs.Path(name), corefs.Path(MountRoot+"/moved")); !errors.Is(err, fs.ErrPermission) {
 			t.Errorf("rename %s: %v", name, err)
 		}
 	}
-	if err := fileSystem.Rename(ctx, corefs.Path(SpaceRoot+"/kept.txt"), corefs.Path(InstructionsPath)); !errors.Is(err, fs.ErrPermission) {
+	if err := fileSystem.Rename(ctx, corefs.Path(MountRoot+"/kept.txt"), corefs.Path(InstructionsPath)); !errors.Is(err, fs.ErrPermission) {
 		t.Errorf("rename over instructions: %v", err)
 	}
 	items := fileSystem.Tools()
@@ -378,53 +375,53 @@ func TestProtectedMountsAndAccountIsolation(t *testing.T) {
 	if read.IsError || !strings.HasPrefix(header, "["+localNamespace+InstructionsPath+"#") {
 		t.Fatalf("read instructions for edit: %+v", read)
 	}
-	if edit := invoke(t, items.Edit(), map[string]string{"input": header + "\nPUT 1.=1:\n+changed\n" + header + "\nMV /mnt/space/copied.md"}); !edit.IsError || !strings.Contains(edit.Content, "permission denied") {
+	if edit := invoke(t, items.Edit(), map[string]string{"input": header + "\nPUT 1.=1:\n+changed\n" + header + "\nMV /mnt/copied.md"}); !edit.IsError || !strings.Contains(edit.Content, "permission denied") {
 		t.Fatalf("protected edit and move: %+v", edit)
 	}
-	if _, err := space.Stat(ctx, SpaceRoot+"/copied.md"); !errors.Is(err, fs.ErrNotExist) {
+	if _, err := space.Stat(ctx, MountRoot+"/copied.md"); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("protected edit and move wrote a copy: %v", err)
 	}
 	if edit := invoke(t, items.Edit(), map[string]string{"input": header + "\nPUT 1.=1:\n+edited by file tool"}); edit.IsError {
 		t.Fatalf("normal instructions edit: %+v", edit)
 	}
-	if body, err := fileSystem.ReadFile(ctx, corefs.Path(SkillPacksRoot+"/writing/example/SKILL.md"), 32); err != nil || string(body) != "skill" {
+	if body, err := fileSystem.ReadFile(ctx, corefs.Path(MountRoot+"/writing/example/SKILL.md"), 32); err != nil || string(body) != "skill" {
 		t.Fatalf("local mount with remote cwd: %q, %v", body, err)
 	}
-	if err := fileSystem.Remove(ctx, corefs.Path(SkillPacksRoot+"/writing/example"), corefs.RemoveOptions{Recursive: true}); err != nil {
+	if err := fileSystem.Remove(ctx, corefs.Path(MountRoot+"/writing/example"), corefs.RemoveOptions{Recursive: true}); err != nil {
 		t.Fatal(err)
 	}
-	if body, err := space.Read(ctx, SpaceRoot+"/skills/example/SKILL.md"); err != nil || string(body) != "ordinary skill-shaped file" {
+	if body, err := space.Read(ctx, MountRoot+"/skills/example/SKILL.md"); err != nil || string(body) != "ordinary skill-shaped file" {
 		t.Fatalf("special delete changed ordinary file: %q, %v", body, err)
 	}
 	if body, err := (Namespace{Store: store, Account: "two"}).Read(ctx, InstructionsPath); err != nil || len(body) != 0 {
 		t.Fatalf("cross-account instructions: %q, %v", body, err)
 	}
 	isolated := Namespace{Store: store, Account: "one", Root: "/private-project"}
-	for _, name := range []string{InstructionsPath, SkillPacksRoot, StickerPacksRoot, SpaceRoot + "/kept.txt"} {
+	for _, name := range []string{InstructionsPath, MountRoot + "/kept.txt"} {
 		if _, err := isolated.Stat(ctx, name); !errors.Is(err, fs.ErrNotExist) {
 			t.Errorf("private project saw %s: %v", name, err)
 		}
 	}
-	if err := isolated.Write(ctx, "/AGENTS.md", []byte("private"), 0600, false, false); err != nil {
+	if err := isolated.Write(ctx, "/mnt/AGENTS.md", []byte("private"), 0600, false, false); err != nil {
 		t.Fatal(err)
 	}
-	if body, err := isolated.Read(ctx, SpaceRoot+"/AGENTS.md"); err != nil || string(body) != "private" {
+	if body, err := isolated.Read(ctx, MountRoot+"/AGENTS.md"); err != nil || string(body) != "private" {
 		t.Fatalf("private rules path: %q, %v", body, err)
 	}
 
 	shell := CommandTool(store, nil, "one", func() string { return "ssh://box/device" }, false)
-	result := invoke(t, shell, Command{Workdir: SpaceRoot, Script: `
-		rm -rf /mnt /mnt/space /mnt/skill-packs /mnt/sticker-packs /mnt/AGENTS.md 2>/dev/null && exit 10
-		mv -f /mnt/AGENTS.md /mnt/space/kept.txt 2>/dev/null && exit 11
-		mv -f /mnt/AGENTS.md /tmp/renamed 2>/dev/null && exit 12
+	result := invoke(t, shell, Command{Workdir: MountRoot, Script: `
+		rm -rf /mnt /AGENTS.md 2>/dev/null && exit 10
+		mv -f /AGENTS.md /mnt/kept.txt 2>/dev/null && exit 11
+		mv -f /AGENTS.md /tmp/renamed 2>/dev/null && exit 12
 		test ! -e /tmp/renamed || exit 13
 		echo runtime > /tmp/source
-		mv -f /tmp/source /mnt/AGENTS.md 2>/dev/null && exit 14
-		ln -f /tmp/source /mnt/AGENTS.md 2>/dev/null && exit 15
-		ln -f /mnt/AGENTS.md kept.txt 2>/dev/null && exit 18
-		test "$(cat /mnt/AGENTS.md)" = 'edited by file tool' || exit 16
+		mv -f /tmp/source /AGENTS.md 2>/dev/null && exit 14
+		ln -f /tmp/source /AGENTS.md 2>/dev/null && exit 15
+		ln -f /AGENTS.md kept.txt 2>/dev/null && exit 18
+		test "$(cat /AGENTS.md)" = 'edited by file tool' || exit 16
 		test "$(cat kept.txt)" = 'keep me' || exit 17
-		echo edited > /mnt/AGENTS.md && cat /mnt/AGENTS.md
+		echo edited > /AGENTS.md && cat /AGENTS.md
 	`})
 	if result.IsError || result.Content != "Exit 0\nedited\n" {
 		t.Fatalf("protected Bash mounts: %+v", result)
@@ -437,7 +434,7 @@ func TestProtectedMountsAndAccountIsolation(t *testing.T) {
 func TestBashMoveOverwritePreservesReplacedFile(t *testing.T) {
 	store, _ := workspaceStore(t)
 	ctx := t.Context()
-	if _, err := store.CreatePack(ctx, "one", blob.SkillPacks, "writing"); err != nil {
+	if _, err := store.CreateLibraryNode(ctx, "one", "folder", "writing", "root"); err != nil {
 		t.Fatal(err)
 	}
 	shell := CommandTool(store, nil, "one", func() string { return DefaultCwd }, false)
@@ -447,10 +444,6 @@ func TestBashMoveOverwritePreservesReplacedFile(t *testing.T) {
 		test "$(cat source.txt)" = source && test "$(cat target.txt)" = original || exit 10
 		mv -f missing.txt target.txt 2>/dev/null && exit 11
 		test "$(cat target.txt)" = original || exit 12
-		mkdir /mnt/skill-packs/writing/demo || exit 13
-		echo skill > /mnt/skill-packs/writing/demo/SKILL.md || exit 13
-		mv -f source.txt /mnt/skill-packs/writing/demo/SKILL.md 2>/dev/null && exit 14
-		test "$(cat source.txt)" = source && test "$(cat /mnt/skill-packs/writing/demo/SKILL.md)" = skill || exit 15
 		mv -f source.txt target.txt &&
 		test ! -e source.txt && test "$(cat target.txt)" = source
 	`})
@@ -503,12 +496,12 @@ func TestAccountInstructionMountUsesAgentScope(t *testing.T) {
 		if read.IsError || read.Content != tc.own {
 			t.Fatalf("file tool read the wrong instructions: %+v", read)
 		}
-		hits, err := tc.workspace.search(ctx, MountRoot, "AGENTS", "", "", 12)
+		hits, err := tc.workspace.search(ctx, "/", "AGENTS", "", "", 12)
 		if err != nil || len(hits.Hits) != 1 || hits.Hits[0].Path != InstructionsPath {
 			t.Fatalf("search for own rules returned %+v: %v", hits, err)
 		}
 		for _, body := range []string{tc.own, tc.other} {
-			hits, err = tc.workspace.search(ctx, MountRoot, body, "", "", 12)
+			hits, err = tc.workspace.search(ctx, "/", body, "", "", 12)
 			if err != nil || len(hits.Hits) != 0 {
 				t.Fatalf("search for instruction body returned %+v: %v", hits, err)
 			}
@@ -537,13 +530,13 @@ func TestWorkspaceURIs(t *testing.T) {
 
 func TestMountedWorkspacePaths(t *testing.T) {
 	for _, test := range []struct{ raw, cwd, root, want string }{
-		{"note.md", "", "", "local:///mnt/space/note.md"},
-		{"note.md", "local:///old", "", "local:///mnt/space/old/note.md"},
-		{"../skill-packs/writing/demo/SKILL.md", DefaultCwd, "", "local:///mnt/skill-packs/writing/demo/SKILL.md"},
-		{"/mnt/skill-packs/writing/demo/SKILL.md", "sftp://box/", "", "local:///mnt/skill-packs/writing/demo/SKILL.md"},
-		{"sftp://box/mnt/skill-packs/writing/demo/SKILL.md", DefaultCwd, "", "sftp://box/mnt/skill-packs/writing/demo/SKILL.md"},
-		{"local:///AGENTS.md", DefaultCwd, "/private-project", "local:///mnt/space/AGENTS.md"},
-		{"/.agents/skills/demo/SKILL.md", DefaultCwd, "", "local:///mnt/space/.agents/skills/demo/SKILL.md"},
+		{"note.md", "", "", "local:///mnt/note.md"},
+		{"note.md", "local:///mnt/old", "", "local:///mnt/old/note.md"},
+		{"../mnt/writing/demo/SKILL.md", DefaultCwd, "", "local:///mnt/writing/demo/SKILL.md"},
+		{"/mnt/writing/demo/SKILL.md", "sftp://box/", "", "local:///mnt/writing/demo/SKILL.md"},
+		{"sftp://box/mnt/writing/demo/SKILL.md", DefaultCwd, "", "sftp://box/mnt/writing/demo/SKILL.md"},
+		{"local:///AGENTS.md", DefaultCwd, "/private-project", "local:///AGENTS.md"},
+		{"/mnt/.agents/skills/demo/SKILL.md", DefaultCwd, "", "local:///mnt/.agents/skills/demo/SKILL.md"},
 		{"/", DefaultCwd, "", "local:///"},
 	} {
 		value, err := ResolveWorkspace(test.raw, test.cwd, test.root)
@@ -555,7 +548,7 @@ func TestMountedWorkspacePaths(t *testing.T) {
 	for _, root := range []string{"", project} {
 		physical := root + "/input.txt"
 		virtual, ok := SpacePath(root, physical)
-		if !ok || virtual != SpaceRoot+"/input.txt" {
+		if !ok || virtual != MountRoot+"/input.txt" {
 			t.Fatalf("virtual attachment path: %q, %t", virtual, ok)
 		}
 		if restored, ok := StoragePath(root, virtual); !ok || restored != physical {
@@ -565,13 +558,13 @@ func TestMountedWorkspacePaths(t *testing.T) {
 	if _, ok := SpacePath(project, "/outside.txt"); ok {
 		t.Error("ordinary attachment escaped project scope")
 	}
-	if _, ok := StoragePath("", StickerPacksRoot+"/cats/cat.png"); ok {
-		t.Error("sticker mapped to ordinary storage")
+	if _, ok := StoragePath("", MountRoot+"/cats/cat.png"); !ok {
+		t.Error("sticker not mapped to ordinary storage")
 	}
-	if kind, physical, ok := (Namespace{}).AccountPath(StickerPacksRoot + "/cats/cat.png"); !ok || kind != blob.StickerPacks || physical != "/cats/cat.png" {
+	if kind, physical, ok := (Namespace{}).AccountPath(MountRoot + "/cats/cat.png"); !ok || kind != blob.Space || physical != "/cats/cat.png" {
 		t.Errorf("account sticker path: %q, %q, %t", kind, physical, ok)
 	}
-	if _, _, ok := (Namespace{}).AccountPath(MountRoot); ok {
+	if _, _, ok := (Namespace{}).AccountPath("/"); ok {
 		t.Error("synthetic mount root mapped to storage")
 	}
 }

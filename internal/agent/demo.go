@@ -272,7 +272,7 @@ var demoHTML = "拖动滑块可以改变波浪的高度。\n\n```clara-html 潮�
 
 func demoHTMLFile(turn, sendTool string, results map[string]bool, output string) *model.Response {
 	const writeID, sendID = "demo-html-write", "demo-html-send"
-	path := "local:///mnt/space/demo-tide-" + turn[max(0, len(turn)-8):] + ".html"
+	path := "local:///mnt/demo-tide-" + turn[max(0, len(turn)-8):] + ".html"
 	invoke := func(id, name string, input any) *model.Response {
 		raw, _ := json.Marshal(input)
 		call := model.ToolCallContent{ToolCallID: id, ToolName: name, Input: string(raw)}

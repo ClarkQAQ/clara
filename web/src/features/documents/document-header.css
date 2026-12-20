@@ -128,3 +128,18 @@ button:is(.wiki-metadata-title,.wiki-metadata-value):hover { text-decoration:und
   .wiki-page-header { margin-block-end:28px; }
   .wiki-metadata-value,.wiki-tag-entry input { font-size:max(16px,var(--content-size)); }
 }
+.wiki-field-draft {
+  min-height:1.5em;
+  padding-block-start:1em;
+  font-size:var(--content-size);
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  color:var(--text-secondary);
+}
+.wiki-page-header .wiki-extra-json {
+  max-width:100%;
+  overflow-wrap:anywhere;
+  font-size:.9286rem;
+  color:var(--muted);
+}
+.wiki-page-header textarea.wiki-extra-json { font-family:ui-monospace,monospace; }

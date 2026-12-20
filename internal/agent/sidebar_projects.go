@@ -19,6 +19,7 @@ import (
 	"clara/internal/db/ent/sidebarversion"
 	"clara/internal/db/entstore"
 	"clara/internal/id"
+
 	"entgo.io/ent/dialect"
 )
 
@@ -41,21 +42,19 @@ type ProjectSidebar struct {
 }
 
 type ProjectView struct {
-	ID                string   `json:"id"`
-	Title             string   `json:"title"`
-	Icon              string   `json:"icon"`
-	Color             string   `json:"color"`
-	FolderEntryID     string   `json:"folder_entry_id,omitempty"`
-	FolderPath        string   `json:"folder_path,omitempty"`
-	Pinned            bool     `json:"pinned"`
-	Collapsed         bool     `json:"collapsed"`
-	KnowledgeSpaceIDs []string `json:"knowledge_space_ids"`
+	ID            string `json:"id"`
+	Title         string `json:"title"`
+	Icon          string `json:"icon"`
+	Color         string `json:"color"`
+	FolderEntryID string `json:"folder_entry_id,omitempty"`
+	FolderPath    string `json:"folder_path,omitempty"`
+	Pinned        bool   `json:"pinned"`
+	Collapsed     bool   `json:"collapsed"`
 }
 
 type ProjectPatch struct {
 	Title, Icon, Color, FolderEntryID *string
 	Pinned, Collapsed                 *bool
-	KnowledgeSpaceIDs                 []string
 	AutoFolder                        bool
 	CreateKey                         string
 }
@@ -89,14 +88,6 @@ func ReadProjectSidebar(ctx context.Context, client *ent.Client, account string)
 				}
 				project.FolderPath = folder
 			}
-		}
-		refs, err := ProjectKnowledgeReferences(row)
-		if err != nil {
-			return ProjectSidebar{}, err
-		}
-		project.KnowledgeSpaceIDs = make([]string, 0, len(refs))
-		for _, ref := range refs {
-			project.KnowledgeSpaceIDs = append(project.KnowledgeSpaceIDs, ref.SpaceID)
 		}
 		result.Projects = append(result.Projects, project)
 	}
@@ -192,17 +183,15 @@ func (s *Service) PutProject(ctx context.Context, account, projectID string, ver
 			}
 		}
 		if entstore.TrackingCommittedChanges(ctx) {
-			before, beforeErr := ProjectKnowledgeReferences(&previous)
-			after, afterErr := ProjectKnowledgeReferences(project)
 			if previous.Title != project.Title || previous.Icon != project.Icon || previous.Color != project.Color ||
 				previous.Pinned != project.Pinned || previous.Collapsed != project.Collapsed ||
-				previous.WorkspaceFolderID != project.WorkspaceFolderID || beforeErr != nil || afterErr != nil || !slices.Equal(before, after) {
+				previous.WorkspaceFolderID != project.WorkspaceFolderID {
 				entstore.MarkChangeAfterCommit(ctx, tx)
 			}
 		}
 		return tx.SidebarGroup.UpdateOneID(projectID).SetTitle(project.Title).SetCollapsed(project.Collapsed).
 			SetIcon(project.Icon).SetColor(project.Color).SetPinned(project.Pinned).SetWorkspaceFolderID(project.WorkspaceFolderID).
-			SetKnowledgeReferences(project.KnowledgeReferences).Exec(ctx)
+			Exec(ctx)
 	})
 	if err != nil {
 		return ProjectSidebar{}, ProjectView{}, err
@@ -239,16 +228,6 @@ func (s *Service) applyProjectPatch(ctx context.Context, tx *ent.Tx, project *en
 	if !slices.Contains(projectIcons, project.Icon) || (project.Color != "" && !projectColorPattern.MatchString(project.Color)) {
 		return ErrProjectSettingsInvalid
 	}
-	if patch.KnowledgeSpaceIDs != nil {
-		refs := make([]KnowledgeReference, 0, len(patch.KnowledgeSpaceIDs))
-		for _, space := range patch.KnowledgeSpaceIDs {
-			refs = append(refs, KnowledgeReference{SpaceID: space})
-		}
-		if err := s.ValidateKnowledgeReferences(ctx, tx.Client(), project.AccountID, refs); err != nil {
-			return err
-		}
-		project.KnowledgeReferences = encodeKnowledgeReferences(refs)
-	}
 	if patch.FolderEntryID != nil {
 		folderID, err := blob.ParseProjectFolderID(ctx, tx.Client(), *patch.FolderEntryID)
 		if err != nil {
@@ -284,7 +263,7 @@ func insertProject(ctx context.Context, tx *ent.Tx, project *ent.SidebarGroup) e
 	}
 	return tx.SidebarGroup.Create().SetID(project.ID).SetAccountID(project.AccountID).SetTitle(project.Title).
 		SetCollapsed(project.Collapsed).SetIcon(project.Icon).SetColor(project.Color).SetPinned(project.Pinned).
-		SetWorkspaceFolderID(project.WorkspaceFolderID).SetKnowledgeReferences(project.KnowledgeReferences).SetPosition(position).Exec(ctx)
+		SetWorkspaceFolderID(project.WorkspaceFolderID).SetPosition(position).Exec(ctx)
 }
 
 func (s *Service) DeleteProject(ctx context.Context, account, projectID string, version *int64) (ProjectSidebar, error) {
@@ -296,9 +275,6 @@ func (s *Service) DeleteProject(ctx context.Context, account, projectID string, 
 			return err
 		}
 		if err := s.rebaseProjectConversations(ctx, tx, account, projectID, &ent.SidebarGroup{}); err != nil {
-			return err
-		}
-		if err := blob.DeleteProjectInstructions(ctx, tx, account, projectID); err != nil {
 			return err
 		}
 		entstore.MarkChangeAfterCommit(ctx, tx)

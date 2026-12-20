@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"clara/internal/agent/prompts"
@@ -159,7 +160,7 @@ func commandResult(output string, code int, timedOut bool, err error) (tool.Resu
 }
 
 func runBash(ctx context.Context, namespace Namespace, cwd, script string, env map[string]string, commands []command.Name, commandLimit int) (tool.Result, error) {
-	base := BashFS{Context: ctx, Namespace: namespace}
+	base := BashFS{Context: ctx, Namespace: namespace, versions: new(sync.Map)}
 	workspace, err := mountfs.New(mountfs.Options{Base: base})
 	if err != nil {
 		return tool.Result{}, err
@@ -180,7 +181,7 @@ func runBash(ctx context.Context, namespace Namespace, cwd, script string, env m
 	if err := workspace.Mount("/home", memfs.New()); err != nil {
 		return tool.Result{}, err
 	}
-	shellEnv := map[string]string{"HOME": SpaceRoot, "PATH": "/bin:/usr/bin"}
+	shellEnv := map[string]string{"HOME": namespace.workspacePath(), "PATH": "/bin:/usr/bin"}
 	for name, value := range env {
 		shellEnv[name] = value
 	}

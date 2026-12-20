@@ -71,7 +71,7 @@
   min-width:0;
   max-width:100%;
   min-height:60dvh;
-  padding:12px;
+  padding:16px 12px 12px;
   border:0;
   border-radius:0;
   outline:none;
@@ -202,4 +202,17 @@
 
 @media (hover:none), (pointer:coarse) {
   .md-block-handle { display:none; }
+}
+.wiki-source-editor { position:relative; }
+.wiki-source-editor .wiki-source-overlay {
+  position:absolute;
+  inset:0;
+  min-height:0;
+  height:100%;
+  margin:0;
+  overflow:hidden;
+  pointer-events:none;
+  white-space:pre-wrap;
+  overflow-wrap:break-word;
+  color:transparent;
 }

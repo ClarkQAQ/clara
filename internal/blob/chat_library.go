@@ -17,12 +17,13 @@ import (
 	ref "clara/internal/db/ent/conversationfilereference"
 	"clara/internal/db/ent/file"
 	"clara/internal/db/ent/predicate"
+
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
 )
 
 // LibraryFileRoot exposes stable file handles to conversations and the Agent filesystem.
-const LibraryFileRoot = "/mnt/files"
+const LibraryFileRoot = "/files"
 
 type ChatFile struct {
 	ID        string `json:"id"`
@@ -37,7 +38,7 @@ func chatFile(row *ent.File) ChatFile {
 	if name == "" || strings.ContainsRune(name, '/') {
 		name = path.Base(string(row.Path))
 	}
-	return ChatFile{ID: id, Name: name, Path: LibraryFileRoot + "/" + id + "/" + name, Directory: row.LibraryKind == "folder"}
+	return ChatFile{ID: id, Name: name, Path: LibraryFileRoot + "/" + id + "/" + name, Directory: row.MediaClass == "folder"}
 }
 
 func ChatFileID(name string) string {
@@ -62,7 +63,7 @@ func uniqueChatName(ctx context.Context, tx *ent.Tx, account, folder string, par
 		if _, err := Clean(candidate); err != nil {
 			return "", err
 		}
-		used, err := tx.File.Query().Where(file.AccountIDEQ(account), file.IDNEQ(exclude), file.Or(file.And(file.KindEQ(string(Space)), filePath(candidate)), file.And(file.LibraryParentIDEQ(parentID), file.LibraryKindNEQ(""), file.LibraryNameEQ(path.Base(candidate))))).Exist(ctx)
+		used, err := tx.File.Query().Where(file.AccountIDEQ(account), file.IDNEQ(exclude), file.Or(file.And(file.NamespaceEQ(string(Space)), filePath(candidate)), file.And(file.LibraryParentIDEQ(parentID), file.MediaClassNEQ(""), file.LibraryNameEQ(path.Base(candidate))))).Exist(ctx)
 		if err != nil || !used {
 			return candidate, err
 		}
@@ -95,37 +96,53 @@ func (s *Store) CreateChatUpload(ctx context.Context, account, key, name string,
 	if err := s.checkSize(staged.kind, staged.Size); err != nil {
 		return result, "", err
 	}
-	text, err := contentHeader(staged.source(), nil)
-	if err != nil {
-		return result, "", err
-	}
 	var revision string
 	err = s.writeUploads(ctx, account, func(tx *ent.Tx, uploads *[]string) error {
 		existing, err := tx.ChatFileUpload.Query().Where(chatfileupload.AccountIDEQ(account), chatfileupload.UploadKeyEQ(key)).Only(ctx)
-		if err == nil {
-			row, err := tx.File.Get(ctx, existing.NodeID)
+		if err != nil && !ent.IsNotFound(err) {
+			return err
+		}
+		var row *ent.File
+		var location string
+		if existing != nil {
+			row, err = tx.File.Get(ctx, existing.NodeID)
 			if err != nil {
 				return fileError(err)
 			}
-			if row.Digest == nil || (row.OriginConversationID == "" && *row.Digest != staged.SHA512 && *row.Digest != staged.SHA256) {
+			location = string(row.Path)
+		} else {
+			location, err = uniqueChatName(ctx, tx, account, "/", 0, name, 0)
+			if err != nil {
+				return err
+			}
+		}
+		source, normalized, err := s.normalizeSource(ctx, location, staged.source())
+		if err != nil {
+			return err
+		}
+		if normalized != nil {
+			defer normalized.Close()
+			if err := s.checkSize(source.kind, source.Size); err != nil {
+				return err
+			}
+		}
+		if row != nil {
+			if row.Digest == nil || row.OriginConversationID == "" && *row.Digest != source.SHA512 {
 				return ErrVersionConflict
 			}
 			result, revision = chatFile(row), *row.Digest
 			setUploadRevision(ctx, revision)
 			return nil
 		}
-		if !ent.IsNotFound(err) {
-			return err
-		}
-		location, err := uniqueChatName(ctx, tx, account, "/", 0, name, 0)
+		text, err := contentHeader(source, nil)
 		if err != nil {
 			return err
 		}
 		now := time.Now()
-		if err := s.checkQuota(ctx, tx.Client(), account, staged.Size, now.UnixMilli()); err != nil {
+		if err := s.checkQuota(ctx, tx.Client(), account, source.Size, now.UnixMilli()); err != nil {
 			return err
 		}
-		revision, err = s.putBlobSource(ctx, tx, staged.source(), now.UnixMilli(), uploads)
+		revision, err = s.putBlobSource(ctx, tx, source, now.UnixMilli(), uploads)
 		if err != nil {
 			return err
 		}
@@ -134,7 +151,7 @@ func (s *Store) CreateChatUpload(ctx context.Context, account, key, name string,
 		if err := s.Scope(Space).createFiles(ctx, tx, account, []fileEntry{entry}); err != nil {
 			return err
 		}
-		row, err := tx.File.Query().Where(file.AccountIDEQ(account), file.KindEQ(string(Space)), filePath(location)).Only(ctx)
+		row, err = tx.File.Query().Where(file.AccountIDEQ(account), file.NamespaceEQ(string(Space)), filePath(location)).Only(ctx)
 		if err != nil {
 			return err
 		}
@@ -145,9 +162,9 @@ func (s *Store) CreateChatUpload(ctx context.Context, account, key, name string,
 }
 
 func (s *Store) chatAttachmentNode(ctx context.Context, tx *ent.Tx, actor, chat string, match predicate.File, writing, allowFolder bool) (*ent.File, error) {
-	readable := file.Or(file.DigestNotNil(), file.LibraryKindEQ("skill"))
+	readable := file.Or(file.DigestNotNil(), file.MediaClassEQ("skill"))
 	if allowFolder {
-		readable = file.Or(readable, file.And(file.KindEQ(string(Space)), file.LibraryKindEQ("folder"), file.LibraryHiddenEQ(false)))
+		readable = file.Or(readable, file.And(file.NamespaceEQ(string(Space)), file.MediaClassEQ("folder"), file.LibraryHiddenEQ(false)))
 	}
 	query := tx.File.Query().Where(match, readable).WithBlob()
 	if writing && s.db.Dialect() == dialect.Postgres {
@@ -157,7 +174,7 @@ func (s *Store) chatAttachmentNode(ctx context.Context, tx *ent.Tx, actor, chat 
 	if err != nil {
 		return nil, fileError(err)
 	}
-	if Scope(row.Kind) == Memory {
+	if Scope(row.Namespace) == Memory {
 		// Older chats reference the virtual file directly. New sends use a snapshot.
 		if writing || row.AccountID != actor {
 			return nil, fs.ErrNotExist
@@ -210,12 +227,14 @@ func (s *Store) referenceChatFile(ctx context.Context, tx *ent.Tx, chat *ent.Con
 			return ChatFile{}, err
 		}
 		id := node.id
-		if scope == SkillPacks && path.Base(source) == "SKILL.md" {
+		if scope == Space && path.Dir(source) != "/" && path.Base(source) == "SKILL.md" {
 			parent, err := s.Scope(scope).findFile(ctx, tx.Client(), chat.AccountID, path.Dir(source))
 			if err != nil {
 				return ChatFile{}, err
 			}
-			id = parent.id
+			if parent.libraryKind == "skill" {
+				id = parent.id
+			}
 		} else if scope.virtualTextFile() {
 			// These settings are outside the library. Publish the selected content as a generated file.
 			if node.digest == nil {
@@ -233,7 +252,7 @@ func (s *Store) referenceChatFile(ctx context.Context, tx *ent.Tx, chat *ent.Con
 			if err = s.Scope(Space).createFiles(ctx, tx, chat.AccountID, []fileEntry{node}); err != nil {
 				return ChatFile{}, err
 			}
-			id, err = tx.File.Query().Where(file.AccountIDEQ(chat.AccountID), file.KindEQ(string(Space)), filePath(location)).OnlyID(ctx)
+			id, err = tx.File.Query().Where(file.AccountIDEQ(chat.AccountID), file.NamespaceEQ(string(Space)), filePath(location)).OnlyID(ctx)
 			if err != nil {
 				return ChatFile{}, err
 			}
@@ -273,8 +292,8 @@ func (s *Store) ChatFileContentTx(ctx context.Context, tx *ent.Tx, account, conv
 
 func chatFileContent(ctx context.Context, tx *ent.Tx, row *ent.File) (DownloadContent, error) {
 	item := chatFile(row)
-	if row.LibraryKind == "skill" {
-		skill, err := tx.File.Query().Where(file.AccountIDEQ(row.AccountID), file.KindEQ(row.Kind), filePath(path.Join(string(row.Path), "SKILL.md")), file.DigestNotNil()).WithBlob().Only(ctx)
+	if row.MediaClass == "skill" {
+		skill, err := tx.File.Query().Where(file.AccountIDEQ(row.AccountID), file.NamespaceEQ(row.Namespace), filePath(path.Join(string(row.Path), "SKILL.md")), file.DigestNotNil()).WithBlob().Only(ctx)
 		if err != nil {
 			return DownloadContent{}, fileError(err)
 		}
@@ -301,7 +320,7 @@ func (s *Store) ChatFileConversations(ctx context.Context, account, id string) (
 	}
 	var result []*ent.Conversation
 	err := s.db.Read(ctx, func(tx *ent.Tx) error {
-		node, err := s.chatAttachmentNode(ctx, tx, account, "", file.And(file.PublicIDEQ(id), file.KindNEQ(string(Memory))), false, false)
+		node, err := s.chatAttachmentNode(ctx, tx, account, "", file.And(file.PublicIDEQ(id), file.NamespaceNEQ(string(Memory))), false, false)
 		if err != nil {
 			return err
 		}
@@ -404,10 +423,6 @@ func (s *Store) CreateChatOutput(ctx context.Context, account, conversation, nam
 	if err := s.checkSize(source.kind, source.Size); err != nil {
 		return result, err
 	}
-	text, err := contentHeader(source, nil)
-	if err != nil {
-		return result, err
-	}
 	err = s.writeUploads(ctx, account, func(tx *ent.Tx, uploads *[]string) error {
 		chat, err := tx.Conversation.Get(ctx, conversation)
 		if err != nil {
@@ -417,6 +432,20 @@ func (s *Store) CreateChatOutput(ctx context.Context, account, conversation, nam
 			return fs.ErrNotExist
 		}
 		location, err := uniqueChatName(ctx, tx, account, "/", 0, name, 0)
+		if err != nil {
+			return err
+		}
+		source, staged, err := s.normalizeSource(ctx, location, source)
+		if err != nil {
+			return err
+		}
+		if staged != nil {
+			defer staged.Close()
+			if err := s.checkSize(source.kind, source.Size); err != nil {
+				return err
+			}
+		}
+		text, err := contentHeader(source, nil)
 		if err != nil {
 			return err
 		}
@@ -432,7 +461,7 @@ func (s *Store) CreateChatOutput(ctx context.Context, account, conversation, nam
 		if err := s.Scope(Space).createFiles(ctx, tx, account, []fileEntry{entry}); err != nil {
 			return err
 		}
-		row, err := tx.File.Query().Where(file.AccountIDEQ(account), file.KindEQ(string(Space)), filePath(location)).Only(ctx)
+		row, err := tx.File.Query().Where(file.AccountIDEQ(account), file.NamespaceEQ(string(Space)), filePath(location)).Only(ctx)
 		if err != nil {
 			return err
 		}
@@ -461,10 +490,16 @@ func (s *Store) SharedChatPath(ctx context.Context, tx *ent.Tx, actor, rawID, re
 	if err != nil {
 		return "", err
 	}
-	if Scope(access.node.Kind) == SkillPacks && path.Base(physical) == "SKILL.md" {
-		physical = path.Dir(physical)
+	if Scope(access.node.Namespace) == Space && path.Base(physical) == "SKILL.md" {
+		isSkill, err := tx.File.Query().Where(file.AccountIDEQ(access.node.AccountID), file.NamespaceEQ(access.node.Namespace), filePath(path.Dir(physical)), file.MediaClassEQ("skill")).Exist(ctx)
+		if err != nil {
+			return "", err
+		}
+		if isSkill {
+			physical = path.Dir(physical)
+		}
 	}
-	node, err := tx.File.Query().Where(file.KindEQ(access.node.Kind), file.AccountIDEQ(access.node.AccountID), filePath(physical)).Only(ctx)
+	node, err := tx.File.Query().Where(file.NamespaceEQ(access.node.Namespace), file.AccountIDEQ(access.node.AccountID), filePath(physical)).Only(ctx)
 	if err != nil {
 		return "", fileError(err)
 	}
@@ -492,7 +527,7 @@ func (s *Store) chatWorkspaceNodes(ctx context.Context, tx *ent.Tx, actor, conve
 	}
 	files := make([]DownloadContent, 0, len(rows))
 	for _, row := range rows {
-		if row.AccountID != actor || Scope(row.Kind) == Knowledge {
+		if row.AccountID != actor {
 			_, err := s.LibraryEntryTx(ctx, tx, actor, row.PublicID)
 			if errors.Is(err, fs.ErrNotExist) || errors.Is(err, fs.ErrPermission) {
 				continue
@@ -504,7 +539,7 @@ func (s *Store) chatWorkspaceNodes(ctx context.Context, tx *ent.Tx, actor, conve
 		item := chatFile(row)
 		entry := nodeEntry(row)
 		entry.Path = item.Path
-		if row.LibraryKind == "skill" {
+		if row.MediaClass == "skill" {
 			entry.Mode = 0444
 		}
 		if item.Directory {
@@ -522,12 +557,12 @@ func (s *Store) chatWorkspaceNodes(ctx context.Context, tx *ent.Tx, actor, conve
 
 func (s *Store) workspaceChatQuery(client *ent.Client, actor, chat string) *ent.FileQuery {
 	// The direct read rechecks shared grants. Build the listing from the actor's own nodes and accepted grants.
-	return client.File.Query().Where(file.Or(file.DigestNotNil(), file.LibraryKindIn("skill", "folder")), file.Or(file.LibraryHiddenEQ(false), file.And(file.AccountIDEQ(actor), file.OriginConversationIDEQ(chat))), func(sel *entsql.Selector) {
+	return client.File.Query().Where(file.Or(file.DigestNotNil(), file.MediaClassIn("skill", "folder")), file.Or(file.LibraryHiddenEQ(false), file.And(file.AccountIDEQ(actor), file.OriginConversationIDEQ(chat))), func(sel *entsql.Selector) {
 		d := entsql.Dialect(sel.Dialect())
 		r, c := d.Table(ref.Table), d.Table(conversation.Table)
 		used := d.Select(r.C(ref.FieldNodeID)).From(r).Join(c).On(c.C(conversation.FieldID), r.C(ref.FieldConversationID)).Where(entsql.And(entsql.EQ(c.C(conversation.FieldAccountID), actor), entsql.Or(entsql.EQ(c.C(conversation.FieldTemporary), false), entsql.EQ(c.C(conversation.FieldID), chat))))
 		current := d.Select(r.C(ref.FieldNodeID)).From(r).Where(entsql.EQ(r.C(ref.FieldConversationID), chat))
-		kind, scope := sel.C(file.FieldLibraryKind), sel.C(file.FieldKind)
+		kind, scope := sel.C(file.FieldMediaClass), sel.C(file.FieldNamespace)
 		catalogFile := entsql.And(entsql.NEQ(kind, ""), entsql.NEQ(kind, "folder"), entsql.NEQ(scope, string(Memory)))
 		requiresCurrentReference := entsql.Or(entsql.EQ(kind, "folder"), entsql.And(entsql.EQ(scope, string(Memory)), entsql.EQ(sel.C(file.FieldAccountID), actor)))
 		sel.Where(entsql.Or(catalogFile, entsql.And(requiresCurrentReference, entsql.In(sel.C(file.FieldID), current))))

@@ -44,16 +44,16 @@ func (_u *TrashItemUpdate) SetNillableAccountID(v *string) *TrashItemUpdate {
 	return _u
 }
 
-// SetKind sets the "kind" field.
-func (_u *TrashItemUpdate) SetKind(v string) *TrashItemUpdate {
-	_u.mutation.SetKind(v)
+// SetNamespace sets the "namespace" field.
+func (_u *TrashItemUpdate) SetNamespace(v string) *TrashItemUpdate {
+	_u.mutation.SetNamespace(v)
 	return _u
 }
 
-// SetNillableKind sets the "kind" field if the given value is not nil.
-func (_u *TrashItemUpdate) SetNillableKind(v *string) *TrashItemUpdate {
+// SetNillableNamespace sets the "namespace" field if the given value is not nil.
+func (_u *TrashItemUpdate) SetNillableNamespace(v *string) *TrashItemUpdate {
 	if v != nil {
-		_u.SetKind(*v)
+		_u.SetNamespace(*v)
 	}
 	return _u
 }
@@ -254,8 +254,8 @@ func (_u *TrashItemUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			}
 		}
 	}
-	if value, ok := _u.mutation.Kind(); ok {
-		_spec.SetField(trashitem.FieldKind, field.TypeString, value)
+	if value, ok := _u.mutation.Namespace(); ok {
+		_spec.SetField(trashitem.FieldNamespace, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Path(); ok {
 		_spec.SetField(trashitem.FieldPath, field.TypeString, value)
@@ -391,16 +391,16 @@ func (_u *TrashItemUpdateOne) SetNillableAccountID(v *string) *TrashItemUpdateOn
 	return _u
 }
 
-// SetKind sets the "kind" field.
-func (_u *TrashItemUpdateOne) SetKind(v string) *TrashItemUpdateOne {
-	_u.mutation.SetKind(v)
+// SetNamespace sets the "namespace" field.
+func (_u *TrashItemUpdateOne) SetNamespace(v string) *TrashItemUpdateOne {
+	_u.mutation.SetNamespace(v)
 	return _u
 }
 
-// SetNillableKind sets the "kind" field if the given value is not nil.
-func (_u *TrashItemUpdateOne) SetNillableKind(v *string) *TrashItemUpdateOne {
+// SetNillableNamespace sets the "namespace" field if the given value is not nil.
+func (_u *TrashItemUpdateOne) SetNillableNamespace(v *string) *TrashItemUpdateOne {
 	if v != nil {
-		_u.SetKind(*v)
+		_u.SetNamespace(*v)
 	}
 	return _u
 }
@@ -631,8 +631,8 @@ func (_u *TrashItemUpdateOne) sqlSave(ctx context.Context) (_node *TrashItem, er
 			}
 		}
 	}
-	if value, ok := _u.mutation.Kind(); ok {
-		_spec.SetField(trashitem.FieldKind, field.TypeString, value)
+	if value, ok := _u.mutation.Namespace(); ok {
+		_spec.SetField(trashitem.FieldNamespace, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Path(); ok {
 		_spec.SetField(trashitem.FieldPath, field.TypeString, value)

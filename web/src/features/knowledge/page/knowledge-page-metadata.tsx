@@ -1,19 +1,24 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { beginMetadataEdit, changeMetadataText, editedMetadata, wikiTagsWithInput,
   type DocumentInfo, type DocumentField, type MetadataDraft } from '../../documents/document-metadata'
-import { errorMessage } from '../../../shared/errors/errors'
+import { errorMessage, isNetworkError } from '../../../shared/errors/errors'
 import { knowledgeApi } from '../knowledge-api'
 import { refreshKnowledgeDirectory } from '../knowledge-data'
-import type { KnowledgePage, KnowledgeSpace } from '../../../rpc/cloud/v1/knowledge_spaces_pb'
+import type { KnowledgePage } from '../../../rpc/cloud/v1/pages_pb'
 
 type EditTarget = {field: DocumentField; trigger: HTMLButtonElement}
-type SaveError = {message: string; retry?: boolean}
+type SaveError = {message: string; retry?: boolean; offline?: boolean}
 
 const encoder = new TextEncoder()
 
 function equalTags(left: string[], right: string[]) {
   return left.length === right.length && left.every((tag, index) => tag === right[index])
+}
+
+function mergeTags(base:string[], wanted:string[], latest:string[]) {
+  return [...latest.filter(tag => !base.includes(tag) || wanted.includes(tag)),
+    ...wanted.filter(tag => !base.includes(tag) && !latest.includes(tag))]
 }
 
 function fieldChanged(field: DocumentField, first: DocumentInfo, second: DocumentInfo) {
@@ -32,6 +37,16 @@ export function validateWikiTags(tags: string[]) {
 
 function validate(draft: MetadataDraft, value: DocumentInfo, titleLabel: string) {
   if (draft.field === 'tags') return validateWikiTags(value.tags)
+  if (draft.field === 'frontmatterJson') {
+    try {
+      const fields = JSON.parse(value.frontmatterJson || 'null')
+      if (fields && typeof fields === 'object' && !Array.isArray(fields)) {
+        const key = Object.keys(fields).find(name => ['title','type','description','tags','name'].includes(name))
+        return key ? '请移除保留字段 ' + key : ''
+      }
+    } catch {}
+    return '请输入 JSON 对象'
+  }
   if (draft.field === 'title') {
     if (!value.title) return '请输入' + titleLabel
     if (encoder.encode(value.title).length > 600 || /\p{Cc}/u.test(value.title)) return titleLabel + '过长或包含无效字符'
@@ -49,30 +64,13 @@ export function usePageMetadata({page, writable, revision, update, accessError}:
   accessError: (reason: unknown) => void
 }) {
   return useDocumentMetadata({
-    page, writable, update, accessError, titleLabel:'页面标题',
+    page, writable, update, accessError, titleLabel:'标题',
     persist:(snapshot, value, signal) => knowledgeApi.updatePage({
-      spaceId:snapshot.spaceId, pageId:snapshot.id, ...value, baseMetadataRevision:snapshot.metadataRevision,
+      pageId:snapshot.id, sessionId:snapshot.sessionId, ...value, baseMetadataRevision:snapshot.metadataRevision,
       baseRevision:snapshot === page && revision !== undefined ? revision : snapshot.revision,
     }, {signal}),
-    reload:(snapshot, signal) => knowledgeApi.getPage({spaceId:snapshot.spaceId, pageId:snapshot.id}, {signal}),
+    reload:(snapshot, signal) => knowledgeApi.getPage({pageId:snapshot.id}, {signal}),
   })
-}
-
-function spaceDocument(space: KnowledgeSpace) {
-  return {space, title:space.name, description:space.description, tags:[] as string[]}
-}
-
-export function useSpaceMetadata(space: KnowledgeSpace, update: (space: KnowledgeSpace) => void) {
-  const page = spaceDocument(space)
-  const editor = useDocumentMetadata({
-    page, writable:space.role === 'owner', titleLabel:'空间名称',
-    update:next => update(next.space),
-    persist:async ({space}, {title, description}, signal) => spaceDocument(await knowledgeApi.updateSpace({
-      spaceId:space.id, name:title, description, baseMetadataRevision:space.metadataRevision,
-    }, {signal})),
-    reload:async ({space}, signal) => spaceDocument(await knowledgeApi.getSpace({spaceId:space.id}, {signal})),
-  })
-  return {value:page, editor}
 }
 
 function useDocumentMetadata<T extends DocumentInfo>({page, writable, titleLabel, update, accessError, persist, reload}: {
@@ -96,7 +94,23 @@ function useDocumentMetadata<T extends DocumentInfo>({page, writable, titleLabel
   const commitAfterComposition = useRef(false)
   const dirty = !!draft && fieldChanged(draft.field, draft.base, changes(draft))
 
-  useEffect(() => () => request.current?.abort(), [])
+  const resume = useEffectEvent(() => {
+    if (error?.offline && !request.current) void save()
+  })
+  useEffect(() => {
+    const reconnected = () => resume()
+    window.addEventListener('online',reconnected)
+    return () => {
+      request.current?.abort()
+      window.removeEventListener('online',reconnected)
+    }
+  }, [])
+
+  useEffect(() => {
+    const current = activeDraft.current
+    if (!page || busy || current?.field !== 'tags' || equalTags(current.base.tags,page.tags)) return
+    writeDraft({...current, base:page, tags:mergeTags(current.base.tags,current.tags,page.tags)})
+  }, [page,busy])
 
   function writeDraft(next?: MetadataDraft) {
     activeDraft.current = next
@@ -156,14 +170,14 @@ function useDocumentMetadata<T extends DocumentInfo>({page, writable, titleLabel
       return
     }
     writeDraft({...current, tags, text:''})
-    setError(undefined)
+    void save(false,true)
   }
 
   function removeTag(tag: string) {
     const current = activeDraft.current
     if (current?.field !== 'tags' || request.current) return
     writeDraft({...current, tags:current.tags.filter(item => item !== tag)})
-    setError(undefined)
+    void save(false,true)
   }
 
   function compose(active: boolean, text?: string) {
@@ -182,7 +196,7 @@ function useDocumentMetadata<T extends DocumentInfo>({page, writable, titleLabel
     input.current?.focus({preventScroll:true})
   }
 
-  async function save(acceptConflict = false) {
+  async function save(acceptConflict = false, keepTags = false) {
     const current = activeDraft.current
     if (!current || !page || !writable || request.current) return
     if (composing.current) {
@@ -198,9 +212,13 @@ function useDocumentMetadata<T extends DocumentInfo>({page, writable, titleLabel
       writeDraft(submitted)
       setConflict(undefined)
     }
+    function complete(snapshot:DocumentInfo) {
+      if (keepTags && input.current === document.activeElement && !queuedTarget.current) open(snapshot,'tags')
+      else finish(snapshot)
+    }
     const value = changes(submitted)
     if (!fieldChanged(submitted.field, submitted.base, value)) {
-      finish(page)
+      complete(page)
       return
     }
     const validation = validate(submitted, value, titleLabel)
@@ -217,12 +235,15 @@ function useDocumentMetadata<T extends DocumentInfo>({page, writable, titleLabel
     let snapshot = page
     try {
       for (let attempt = 0; attempt < 2; attempt++) {
+        if (submitted.field === 'tags') {
+          value.tags = mergeTags(submitted.base.tags,changes(submitted).tags,snapshot.tags)
+        }
         if (!fieldChanged(submitted.field, value, snapshot)) {
-          finish(snapshot)
+          complete(snapshot)
           refreshKnowledgeDirectory()
           return
         }
-        if (fieldChanged(submitted.field, submitted.base, snapshot)) {
+        if (submitted.field !== 'tags' && fieldChanged(submitted.field, submitted.base, snapshot)) {
           setConflict(snapshot)
           stopTransfer()
           return
@@ -232,7 +253,7 @@ function useDocumentMetadata<T extends DocumentInfo>({page, writable, titleLabel
           const updated = await persist(snapshot, {title, description, tags, [submitted.field]:value[submitted.field]}, signal)
           if (signal.aborted) return
           update(updated)
-          finish(updated)
+          complete(updated)
           refreshKnowledgeDirectory()
           return
         } catch (reason) {
@@ -247,7 +268,8 @@ function useDocumentMetadata<T extends DocumentInfo>({page, writable, titleLabel
       if (signal.aborted) return
       const code = ConnectError.from(reason).code
       if ([Code.NotFound, Code.PermissionDenied, Code.Unauthenticated].includes(code)) accessError?.(reason)
-      setError({message:code === Code.Aborted ? '内容仍在更新，请再次保存' : errorMessage(reason) || '保存失败，请重试', retry:true})
+      const offline = isNetworkError(ConnectError.from(reason).cause)
+      setError({message:code === Code.Aborted ? '内容仍在更新，请再次保存' : errorMessage(reason) || '保存失败，请重试', retry:true, offline})
       stopTransfer()
     } finally {
       if (!signal.aborted) setBusy(false)

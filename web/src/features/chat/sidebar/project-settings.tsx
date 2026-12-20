@@ -4,11 +4,9 @@ import {
   Gift, Globe, GraduationCap, Heart, Languages, Medal, Music, Notebook, Palette, PawPrint,
   Pencil, PenTool, Plane, Popcorn, Puzzle, Scale, Scissors, Search, Stethoscope, Terminal, Wrench,
 } from 'lucide-react'
-import { Checkbox } from '../../../shared/ui/checkbox'
 import { DisplayError } from '../../../shared/errors/errors'
 import { FloatingOptions } from '../../../shared/ui/dropdown'
 import { MarkdownSettingsEditor } from '../../settings/global-instructions'
-import { useKnowledgeSpaces } from '../../knowledge/knowledge-data'
 import { Dialog } from '../../../shared/ui/dialog'
 import { FolderIcon, FolderOpenIcon } from '../../../shared/ui/openai-icons'
 import { api } from '../../../shared/api/api'
@@ -63,9 +61,7 @@ export function ProjectIcon({ project, className, expanded = false }: {
   return <Icon className={className} style={project.color ? { color: project.color } : undefined} aria-hidden="true" />
 }
 
-export type ProjectSettings = Pick<SidebarGroup, 'title' | 'icon' | 'color' | 'folderEntryId'> & {
-  knowledgeSources: {spaceIds:string[]}
-}
+export type ProjectSettings = Pick<SidebarGroup, 'title' | 'icon' | 'color' | 'folderEntryId'>
 
 export function ProjectSettingsDialog({ project, close, save, remove, report, busy }: {
   project?: SidebarGroup
@@ -80,7 +76,6 @@ export function ProjectSettingsDialog({ project, close, save, remove, report, bu
     icon: project?.icon || 'folder',
     color: project?.color ?? '',
     folderEntryId: project?.folderEntryId,
-    knowledgeSources: {spaceIds:project?.knowledgeSources?.spaceIds ?? []},
   }))
   const [showIcons, setShowIcons] = useState(false)
   const [folderPath, setFolderPath] = useState(project?.folderPath ?? '')
@@ -149,8 +144,6 @@ export function ProjectSettingsDialog({ project, close, save, remove, report, bu
         <button type="button" className="chip" aria-describedby={pickerId + '-folder'} disabled={busy}
           onClick={() => setShowFolders(true)}><FolderIcon aria-hidden="true" />{folderPath || '选择文件夹'}</button>
       </div>
-      {project && <ProjectKnowledgeSources value={value.knowledgeSources.spaceIds} disabled={busy}
-        change={spaceIds => setValue({...value,knowledgeSources:{spaceIds}})} />}
       <div className="project-settings-actions">
         {project && <button type="button" className="chip danger" disabled={busy} onClick={event => {
           event.currentTarget.focus({preventScroll: true})
@@ -235,27 +228,4 @@ function ProjectFolderPicker({close, pick, report}: {
         onClick={() => { if (current) pick(current) }}>选择此文件夹</button>
     </div>}
   </Dialog>
-}
-
-function ProjectKnowledgeSources({value,change,disabled}: {value:string[];change:(value:string[]) => void;disabled:boolean}) {
-  const spaces = useKnowledgeSpaces()
-  const visible = spaces.items.filter(space => !space.deletedAt && !space.invited)
-  function toggle(id: string) {
-    if (value.includes(id)) change(value.filter(item => item !== id))
-    else change([...value,id])
-  }
-  return <fieldset className="project-knowledge-sources" disabled={disabled}>
-    <legend>优先参考的资料空间</legend>
-    <div className="project-knowledge-options">
-      {visible.map(space => <label key={space.id}><Checkbox checked={value.includes(space.id)}
-        onChange={() => toggle(space.id)} />{space.name}</label>)}
-      {value.filter(id => !visible.some(space => space.id === id)).map(id => <label key={id}>
-        <Checkbox checked onChange={() => toggle(id)} />待加载或已无法访问的空间
-      </label>)}
-    </div>
-    {!spaces.busy && !spaces.error && !visible.length && <p className="subtle">暂无可选资料空间</p>}
-    {spaces.busy && <p role="status" className="subtle">正在读取资料空间…</p>}
-    {spaces.error && <button type="button" className="chip" onClick={() => void spaces.refresh()}>重试</button>}
-    {spaces.cursor && <button type="button" className="chip" disabled={spaces.busy} onClick={spaces.more}>加载更多</button>}
-  </fieldset>
 }

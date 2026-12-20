@@ -7,6 +7,7 @@ import (
 
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/storagechange"
+
 	"entgo.io/ent/dialect/sql"
 )
 
@@ -132,7 +133,7 @@ func (s *Store) readNodeChanges(ctx context.Context, actor string, id, after int
 		if err := activeStorageAccount(ctx, client, actor); err != nil {
 			return err
 		}
-		node, err := loadShareNode(ctx, client, id, false)
+		node, err := loadShareNode(ctx, client, id)
 		if err != nil {
 			return err
 		}
@@ -145,18 +146,13 @@ func (s *Store) readNodeChanges(ctx context.Context, actor string, id, after int
 			joinedAt, joinedSequence = access.grant.JoinedAt, access.grant.JoinedSequence
 		}
 		root := string(node.Path)
-		filterPrivate := Scope(node.Kind) == Space && node.AccountID != actor
 		pathVisible := func(name string) bool {
-			return underPath(name, root) && (!filterPrivate || FilePathShareable(name))
+			return underPath(name, root)
 		}
-		query := tx.StorageChange.Query().Where(storagechange.AccountIDEQ(node.AccountID), storagechange.ScopeEQ(node.Kind),
+		query := tx.StorageChange.Query().Where(storagechange.AccountIDEQ(node.AccountID), storagechange.ScopeEQ(node.Namespace),
 			storagechange.CreatedAtGTE(joinedAt), storagechange.IDGT(joinedSequence), func(selector *sql.Selector) {
 				visible := func(column string) *sql.Predicate {
-					within := sql.Or(sql.EQ(column, node.Path), pathRange(column, root+"/"))
-					if filterPrivate {
-						return sql.And(within, shareableFilePathCondition(column))
-					}
-					return within
+					return sql.Or(sql.EQ(column, node.Path), pathRange(column, root+"/"))
 				}
 				selector.Where(sql.Or(visible(selector.C(storagechange.FieldPath)), visible(selector.C(storagechange.FieldPreviousPath)),
 					sql.EQ(selector.C(storagechange.FieldNodeID), id)))
@@ -185,7 +181,7 @@ func (s *Store) readNodeChanges(ctx context.Context, actor string, id, after int
 		}
 		for _, row := range rows {
 			change := StorageChange{Sequence: row.ID, Operation: row.Operation, NodeID: row.PublicID}
-			if !filterPrivate || pathVisible(string(row.Path)) {
+			if node.AccountID == actor || pathVisible(string(row.Path)) {
 				change.MetaRevision, change.Revision = row.MetaRevision, row.Revision
 			}
 			if pathVisible(string(row.Path)) {

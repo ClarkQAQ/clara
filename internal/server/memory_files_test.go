@@ -3,9 +3,7 @@ package server
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"io"
-	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -70,6 +68,10 @@ func TestMemoryAndProjectRulesEditors(t *testing.T) {
 		t.Fatal(err)
 	}
 	project := created.Msg.Sidebar.Groups[0].Id
+	rules, err := blob.ProjectInstructionsFile(ctx, fixture.app.Auth.DB.Client, "one", project)
+	if err != nil {
+		t.Fatal(err)
+	}
 	projectRoute := "/api/library/project-instructions?project=" + project
 	fixture.request(t, "two", http.MethodGet, projectRoute, nil, http.StatusNotFound)
 	fixture.request(t, "two", http.MethodPut, projectRoute, []byte("foreign"), http.StatusNotFound)
@@ -135,7 +137,7 @@ func TestMemoryAndProjectRulesEditors(t *testing.T) {
 		t.Fatalf("concurrent upload returned %d, want not found: %s", result.Code, result.Body)
 	}
 	fixture.request(t, "one", http.MethodGet, projectRoute, nil, http.StatusNotFound)
-	if _, err := fixture.app.Blobs.Scope(blob.ProjectInstructions).Read(ctx, "one", blob.ProjectInstructionsFile(project)); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("deleted project rules returned %v, want not found", err)
+	if body, err := fixture.app.Blobs.Read(ctx, "one", rules); err != nil || string(body) != "# \u8bbe\u7f6e\n" {
+		t.Fatalf("project deletion modified physical rules: %q %v", body, err)
 	}
 }

@@ -23,7 +23,7 @@ function readContent(key: string): ComposerContent {
     if (!raw) return emptyContent()
     const {parts, text, attachments, skills, knowledge, quote, knowledgeContext} = JSON.parse(raw)
     const namedPath = (item: ComposerAttachment) => typeof item?.path === 'string' && typeof item.name === 'string'
-    const reference = (item: KnowledgeChatReference) => typeof item?.spaceId === 'string' && typeof item.pageId === 'string'
+    const reference = (item: KnowledgeChatReference) => typeof item?.pageId === 'string'
     return {
       parts: Array.isArray(parts) ? parts.filter(isInlinePart) : legacyParts(
         typeof text === 'string' ? text : '',
@@ -111,7 +111,7 @@ export function createComposerDrafts(account: string) {
     home(source?: ChatSource) {
       if (!source) return get('home')
       if ('fileId' in source) return get('file:' + source.fileId)
-      return get('space:' + source.spaceId + ':page:' + source.pageId)
+      return get('page:' + source.pageId)
     },
     conversation: (id: string) => get('chat:' + id),
   }

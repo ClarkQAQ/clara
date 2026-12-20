@@ -25,7 +25,7 @@ export function libraryRequest(resource: string, query?: URLSearchParams | Recor
 }
 
 export type TransferTarget = {
-  kind: 'library' | 'file' | 'conversation_upload' | 'conversation_file' | 'instructions' | 'resident_instructions' | 'instructions_backup' | 'memory' | 'project_instructions' | 'index' | 'shared' | 'pack_zip' | 'pack_sticker'
+  kind: 'library' | 'file' | 'conversation_upload' | 'conversation_file' | 'instructions' | 'resident_instructions' | 'memory' | 'project_instructions' | 'shared'
   path?: string
   project?: string
   name?: string
@@ -85,7 +85,7 @@ export async function uploadResource(target: TransferTarget, body: Blob | string
 }
 
 export async function uploadChatFile(file: File, signal?: AbortSignal) {
-  const path = '/mnt/files/' + crypto.randomUUID() + '/' + file.name
+  const path = '/files/' + crypto.randomUUID() + '/' + file.name
   const response = await uploadResource({kind: 'conversation_upload', path}, file, {signal})
   checkHttpResponse(response, '无法上传文件')
   return await response.json() as {id: string; path: string; name: string}
@@ -104,7 +104,6 @@ type DownloadGrant = {
   revision: string
   contentType: string
   size: number
-  backupAvailable?: boolean
 }
 
 export async function prepareDownload(target: TransferTarget, purpose: 'download' | 'read' | 'preview', signal?: AbortSignal) {
@@ -132,7 +131,6 @@ export async function readResource(target: TransferTarget, signal?: AbortSignal)
   return {
     text: await response.text(),
     revision: grant.revision ? '"' + grant.revision + '"' : null,
-    backupAvailable: grant.backupAvailable === true,
   }
 }
 
@@ -153,5 +151,5 @@ export async function download(path: string, name?: string) {
 }
 
 export function isConversationFile(path: string) {
-  return path.startsWith('/mnt/files/')
+  return path.startsWith('/files/')
 }

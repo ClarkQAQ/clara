@@ -128,7 +128,7 @@ func TestComposerDeviceModelInputs(t *testing.T) {
 
 func TestComposerChatModelInputs(t *testing.T) {
 	ctx := t.Context()
-	s, space, page := testKnowledge(t, "manual")
+	s, _, page := testKnowledge(t, "manual")
 	source := ordinaryTest(t, s)
 	if err := s.DB.Message.Create().SetKey("original").SetConversationID(source.ID).SetRole("user").SetTurnID("").
 		SetBody("read-on-demand-only").SetCreatedAt(1).Exec(ctx); err != nil {
@@ -147,7 +147,7 @@ func TestComposerChatModelInputs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sidebar, err := s.GetOrCreatePageConversation(ctx, "one", space.ID, page.ID)
+	sidebar, err := s.GetOrCreatePageConversation(ctx, "one", page.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -225,11 +225,11 @@ func TestComposerChatModelInputs(t *testing.T) {
 }
 
 func TestComposerReferenceDeduplicatesWithoutCountLimit(t *testing.T) {
-	s, space, page := testKnowledge(t, "instructions")
+	s, _, page := testKnowledge(t, "instructions")
 	ctx := t.Context()
 	chat := ordinaryTest(t, s)
-	skill := composer.Part{Skill: &composer.Skill{Name: "Review", Path: "/mnt/skill-packs/one/review/SKILL.md"}}
-	wiki := composer.Part{Wiki: &composer.Wiki{Title: page.Title, SpaceID: space.ID, PageID: page.ID}}
+	skill := composer.Part{Skill: &composer.Skill{Name: "Review", Path: "/mnt/one/review/SKILL.md"}}
+	wiki := composer.Part{Wiki: &composer.Wiki{Title: page.Title, PageID: page.ID}}
 	var content composer.Content
 	for range 101 {
 		content.Parts = append(content.Parts, skill, wiki)
@@ -266,7 +266,7 @@ func TestComposerReferenceDeduplicatesWithoutCountLimit(t *testing.T) {
 	if err := s.Stop(ctx, "one", chat.ID, false, first.TurnID); err != nil {
 		t.Fatal(err)
 	}
-	unauthorized := &composer.Content{Parts: []composer.Part{{Wiki: &composer.Wiki{SpaceID: "unknown", Title: "Page"}}}}
+	unauthorized := &composer.Content{Parts: []composer.Part{{Wiki: &composer.Wiki{PageID: "unknown", Title: "Page"}}}}
 	if _, err := s.Regenerate(ctx, "one", chat.ID, first.TurnID, "", nil, &TurnInputEdit{MessageID: first.MessageID, ComposerContent: unauthorized}); err == nil {
 		t.Fatal("accepted an inaccessible Wiki source on edit")
 	}
@@ -276,8 +276,8 @@ func TestInlineComposerModelAndBranch(t *testing.T) {
 	s := testService(t)
 	ctx := t.Context()
 	chat := ordinaryTest(t, s)
-	one := composer.Part{Skill: &composer.Skill{Name: "Review", Path: "/mnt/skill-packs/one/review/SKILL.md", Description: "First"}}
-	two := composer.Part{Skill: &composer.Skill{Name: "Review", Path: "/mnt/shared/other/review/SKILL.md", EntryID: "other"}}
+	one := composer.Part{Skill: &composer.Skill{Name: "Review", Path: "/mnt/one/review/SKILL.md", Description: "First"}}
+	two := composer.Part{Skill: &composer.Skill{Name: "Review", Path: "/shared/other/review/SKILL.md", EntryID: "other"}}
 	content := &composer.Content{Parts: []composer.Part{{Text: "Before "}, two, {Text: " and "}, one, two, {Text: " after"}}}
 	first, err := s.Submit(ctx, "one", chat.ID, SubmitInput{ComposerContent: content})
 	if err != nil {

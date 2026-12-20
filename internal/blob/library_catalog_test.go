@@ -28,7 +28,7 @@ func TestLibrarySortPagination(t *testing.T) {
 			item.number = 50
 			name = "FILE-50.txt"
 		}
-		row, err := db.File.Create().SetID(i).SetAccountID("one").SetLibraryKind("text").SetLibraryName(name).
+		row, err := db.File.Create().SetID(i).SetAccountID("one").SetMediaClass("text").SetLibraryName(name).
 			SetLibrarySortKey(librarySortKey(name)).SetPath([]byte("/" + name)).SetMode(0644).SetModifiedAt(item.modified).Save(ctx)
 		if err != nil {
 			t.Fatal(err)
@@ -115,7 +115,7 @@ func TestLibraryTreeFiltersAndHiddenUpload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pack, err := s.CreateLibraryNode(ctx, "one", "skill_pack", "Writing", folder.ID)
+	resource, err := s.CreateLibraryNode(ctx, "one", "skill", "Writing", folder.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +142,7 @@ func TestLibraryTreeFiltersAndHiddenUpload(t *testing.T) {
 		t.Fatal(actual)
 	}
 	got := list("one", LibraryFilter{ParentID: folder.ID})
-	if !slices.Contains(got, pack.ID) || !slices.Contains(got, note.ID) {
+	if !slices.Contains(got, resource.ID) || !slices.Contains(got, note.ID) {
 		t.Fatal(got)
 	}
 	if got := list("one", LibraryFilter{Query: "meeting"}); len(got) != 0 {
@@ -151,7 +151,7 @@ func TestLibraryTreeFiltersAndHiddenUpload(t *testing.T) {
 	if got := list("one", LibraryFilter{Query: "notes"}); !slices.Equal(got, []string{note.ID}) {
 		t.Fatal(got)
 	}
-	if got := list("one", LibraryFilter{Kind: "skill_pack"}); !slices.Equal(got, []string{pack.ID}) {
+	if got := list("one", LibraryFilter{Kind: "skill"}); !slices.Equal(got, []string{resource.ID}) {
 		t.Fatal(got)
 	}
 	if err := s.SetLibraryFavorite(ctx, "one", note.ID, true); err != nil {
@@ -198,25 +198,24 @@ func TestLibraryTreeFiltersAndHiddenUpload(t *testing.T) {
 func TestLibrarySkillAtomicEditingAndSharing(t *testing.T) {
 	s, db := testLibrary(t, 0)
 	ctx := t.Context()
-	pack, err := s.CreatePack(ctx, "one", SkillPacks, "Writing")
+	resource, err := s.CreateLibraryNode(ctx, "one", "folder", "Writing", "root")
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = s.ReplacePackTrees(ctx, "one", pack.ID, []TreeUpdate{{Root: "/working", Files: []TreeFile{{Path: "/SKILL.md", Mode: 0644, Body: []byte("+++\nname='Writer'\ndescription='Draft'\nlicense='MIT'\n+++\nInitial")}, {Path: "/snippets/demo", Mode: 0644, Body: []byte("x")}}}})
+	entry, err := s.CreateSkill(ctx, "one", resource.ID, "working", []byte("+++\nname='Writer'\ndescription='Draft'\nlicense='MIT'\n+++\nInitial"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	entry, err := s.LocateLibraryEntry(ctx, "one", LibraryLocator{PackID: pack.ID, RelativePath: "/working"})
-	if err != nil {
+	if err = s.Write(ctx, "one", "/Writing/working/snippets/demo", []byte("x"), 0644, true, false); err != nil {
 		t.Fatal(err)
 	}
 	read, err := s.GetLibrarySkill(ctx, "one", entry.ID)
-	if err != nil || read.Name != "Writer" || read.Description != "Draft" || read.Body != "Initial" {
+	if err != nil || read.Name != "working" || read.Description != "Draft" || read.Body != "Initial" {
 		t.Fatalf("%+v %v", read, err)
 	}
 	member := func(p string) int64 {
 		t.Helper()
-		id, err := db.File.Query().Where(filePath("/Writing/working/"+p), file.KindEQ(string(SkillPacks))).OnlyID(ctx)
+		id, err := db.File.Query().Where(filePath("/Writing/working/"+p), file.NamespaceEQ(string(Space))).OnlyID(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -233,7 +232,7 @@ func TestLibrarySkillAtomicEditingAndSharing(t *testing.T) {
 	if now.Revision == read.Revision || now.Description != desc || now.Body != body || member("examples/demo") != old {
 		t.Fatal(now)
 	}
-	raw, _, err := s.PackReadVersion(ctx, "one", pack.ID, "/working/SKILL.md")
+	raw, err := s.Read(ctx, "one", "/Writing/working/SKILL.md")
 	if err != nil || !strings.Contains(string(raw), "MIT") {
 		t.Fatalf("%s %v", raw, err)
 	}
@@ -244,9 +243,9 @@ func TestLibrarySkillAtomicEditingAndSharing(t *testing.T) {
 	if _, err = s.SaveLibrarySkill(ctx, "one", entry.ID, ed); !errors.Is(err, fs.ErrInvalid) || member("examples/demo") != old {
 		t.Fatal(err)
 	}
-	acceptTestShareLink(t, ctx, s, createTestShareLink(t, ctx, s, pack.ID, ShareViewer))
+	acceptTestShareLink(t, ctx, s, createTestShareLink(t, ctx, s, resource.ID, ShareViewer))
 	shared, err := s.LibraryEntry(ctx, "two", entry.ID)
-	if err != nil || shared.ShareID != pack.ID || shared.Role != ShareViewer {
+	if err != nil || shared.ShareID != resource.ID || shared.Role != ShareViewer {
 		t.Fatalf("%+v %v", shared, err)
 	}
 	if _, err = s.SaveLibrarySkill(ctx, "two", entry.ID, SkillEdit{Revision: now.Revision}); !errors.Is(err, fs.ErrPermission) {
@@ -263,18 +262,18 @@ func TestLibrarySkillAtomicEditingAndSharing(t *testing.T) {
 	}
 }
 
-func TestLibraryRecycleFolderWithPackageAndMemory(t *testing.T) {
+func TestLibraryRecycleFolderWithSkillAndMemory(t *testing.T) {
 	s, _ := testLibrary(t, 0)
 	ctx := t.Context()
 	folder, err := s.CreateLibraryNode(ctx, "one", "folder", "box", "root")
 	if err != nil {
 		t.Fatal(err)
 	}
-	pack, err := s.CreateLibraryNode(ctx, "one", "skill_pack", "package", folder.ID)
+	resource, err := s.CreateLibraryNode(ctx, "one", "folder", "section", folder.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	skill, err := s.CreateLibrarySkill(ctx, "one", pack.ID, "helper")
+	skill, err := s.CreateLibrarySkill(ctx, "one", resource.ID, "helper")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -296,7 +295,7 @@ func TestLibraryRecycleFolderWithPackageAndMemory(t *testing.T) {
 	if err = s.RemoveLibraryNode(ctx, "one", folder.ID); err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range []string{folder.ID, mem.ID, pack.ID, skill.ID} {
+	for _, id := range []string{folder.ID, mem.ID, resource.ID, skill.ID} {
 		if _, err := s.LibraryEntry(ctx, "one", id); !errors.Is(err, fs.ErrNotExist) {
 			t.Fatalf("deleted %s: %v", id, err)
 		}
@@ -308,11 +307,24 @@ func TestLibraryRecycleFolderWithPackageAndMemory(t *testing.T) {
 	if err = s.RestoreTrash(ctx, "one", entries[0].ID); err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range []string{mem.ID, pack.ID} {
+	for _, id := range []string{mem.ID, resource.ID} {
 		current, err := s.LibraryEntry(ctx, "one", id)
 		if err != nil || current.ParentID != folder.ID {
 			t.Fatalf("%+v %v", current, err)
 		}
+	}
+	if _, err = s.GetLibrarySkill(ctx, "one", skill.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.RemoveLibraryNode(ctx, "one", skill.ID); err != nil {
+		t.Fatal(err)
+	}
+	entries, err = s.ListTrash(ctx, "one", "", 10)
+	if err != nil || len(entries) != 1 || entries[0].LibraryKind() != "skill" {
+		t.Fatal(entries, err)
+	}
+	if err = s.RestoreTrash(ctx, "one", entries[0].ID); err != nil {
+		t.Fatal(err)
 	}
 	if _, err = s.GetLibrarySkill(ctx, "one", skill.ID); err != nil {
 		t.Fatal(err)
@@ -366,13 +378,13 @@ func TestLibraryFileActionsAndStableBatchRecycle(t *testing.T) {
 	if err != nil || copiedFile.ParentID != copied.ID || copiedFile.ID == file.ID {
 		t.Fatalf("copy child: %+v, %v", copiedFile, err)
 	}
-	if _, err := s.CreateLibraryNode(ctx, "one", "skill_pack", "Tools", dir.ID); err != nil {
+	if _, err := s.CreateLibraryNode(ctx, "one", "skill", "Tools", dir.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.LibraryActions(ctx, "one", &dir); err != nil || dir.CanCopy || !dir.CanMove {
+	if err := s.LibraryActions(ctx, "one", &dir); err != nil || !dir.CanCopy || !dir.CanMove {
 		t.Fatalf("mixed folder: %+v, %v", dir, err)
 	}
-	if _, err := s.CopyLibraryNode(ctx, "one", dir.ID, "root", "partial"); !errors.Is(err, fs.ErrInvalid) {
+	if _, err := s.CopyLibraryNode(ctx, "one", dir.ID, "root", "partial"); err != nil {
 		t.Fatalf("mixed copy: %v", err)
 	}
 	if err := s.Rename(ctx, "one", copiedFile.Path, "/archive/renamed"); err != nil {

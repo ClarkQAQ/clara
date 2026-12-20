@@ -15,6 +15,7 @@ import (
 	"clara/internal/db/ent"
 	storedblob "clara/internal/db/ent/blob"
 	"clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/file"
 )
 
 func TestAdminBlobList(t *testing.T) {
@@ -36,14 +37,14 @@ func TestAdminBlobList(t *testing.T) {
 	if err := store.Remove(ctx, "two", "/y.txt", false); err != nil {
 		t.Fatal(err)
 	}
-	db.SpecialFile.Create().SetKind("instructions").SetAccountID("one").SetPath([]byte("/AGENTS.md")).SetDigest(key).SetMode(0600).SetModifiedAt(1).ExecX(ctx)
+	db.File.Create().SetNamespace("instructions").SetAccountID("one").SetPath([]byte("/AGENTS.md")).SetDigest(key).SetMode(0600).SetModifiedAt(1).ExecX(ctx)
 	used := true
 	rows, next, err := store.AdminList(ctx, AdminFilter{Sort: storedblob.FieldTouchedAt, Referenced: &used, Prefix: strings.ToUpper(key[:8])})
 	if err != nil || next != "" || len(rows) != 1 || rows[0].Accounts != 2 || rows[0].References != 3 || rows[0].CreatedAt != initial || rows[0].TouchedAt < initial || rows[0].Name != "x.txt" {
 		t.Fatalf("list: %+v %q %v", rows, next, err)
 	}
 	refs, next, err := store.AdminReferences(ctx, key, "")
-	if err != nil || len(refs) != 3 || refs[0].Total != 2 || refs[1].Source != 1 || refs[2].Source != 2 || refs[2].AccountID != "two" || next != "" {
+	if err != nil || len(refs) != 3 || refs[0].Total != 2 || refs[1].Source != 0 || refs[2].Source != 2 || refs[2].AccountID != "two" || next != "" {
 		t.Fatalf("refs: %+v %v", refs, err)
 	}
 	content, err := store.AdminContent(ctx, key, "")
@@ -64,7 +65,7 @@ func TestAdminBlobList(t *testing.T) {
 		t.Fatalf("first reference page: %d %q %v", len(refs), next, err)
 	}
 	tail, next, err := store.AdminReferences(ctx, key, next)
-	if err != nil || len(tail) != 3 || tail[0].ID <= refs[len(refs)-1].ID || tail[0].Total != adminPageSize+2 || tail[1].Source != 1 || tail[2].AccountID != "two" || next != "" {
+	if err != nil || len(tail) != 3 || tail[0].ID <= refs[len(refs)-1].ID || tail[0].Total != adminPageSize+2 || tail[1].Source != 0 || tail[2].AccountID != "two" || next != "" {
 		t.Fatalf("last reference page: %+v %q %v", tail, next, err)
 	}
 }
@@ -130,7 +131,7 @@ func TestAdminBlobRollbackAndReuse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	db.SpecialFile.Create().SetKind("instructions").SetAccountID("one").SetPath([]byte("/AGENTS.md")).SetDigest(key).SetMode(0600).SetModifiedAt(1).ExecX(ctx)
+	db.File.Create().SetNamespace("instructions").SetAccountID("one").SetPath([]byte("/AGENTS.md")).SetDigest(key).SetMode(0600).SetModifiedAt(1).ExecX(ctx)
 	keys := []string{key}
 	entry, err := store.Stat(ctx, "one", "/original")
 	if err != nil {
@@ -165,12 +166,12 @@ func TestAdminBlobRollbackAndReuse(t *testing.T) {
 		})
 	})
 	remove := func() (DeletionResult, error) {
-		return store.DeleteObjects(ctx, audit.Actor{Identity: "one"}, keys, plan.Revision, true, nil)
+		return store.DeleteObjects(ctx, audit.Actor{Identity: "one"}, keys, plan.Revision, true)
 	}
 	if _, err := remove(); !errors.Is(err, abort) {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if data, err := store.Read(ctx, "one", "/original"); err != nil || string(data) != "shared" || db.SpecialFile.Query().CountX(ctx) != 1 {
+	if data, err := store.Read(ctx, "one", "/original"); err != nil || string(data) != "shared" || db.File.Query().Where(file.NamespaceEQ("instructions")).CountX(ctx) != 1 {
 		t.Fatalf("rollback lost a reference: %q %v", data, err)
 	}
 	// Hold collection until a second account has reused the object after commit.
@@ -191,7 +192,7 @@ func TestAdminBlobRollbackAndReuse(t *testing.T) {
 	writeErr := store.Write(ctx, "two", "/new", body, 0600, false, false)
 	store.mu.Unlock()
 	<-done
-	if err != nil || writeErr != nil || !slices.Equal(result.Reused, keys) || len(result.Failed) != 0 || db.SpecialFile.Query().ExistX(ctx) {
+	if err != nil || writeErr != nil || !slices.Equal(result.Reused, keys) || len(result.Failed) != 0 || db.File.Query().Where(file.NamespaceEQ("instructions")).ExistX(ctx) {
 		t.Fatalf("reuse: %+v %v %v", result, err, writeErr)
 	}
 	if data, err := store.Read(ctx, "two", "/new"); err != nil || string(data) != "shared" {
@@ -230,7 +231,7 @@ func TestAdminBlobS3Retry(t *testing.T) {
 		if err != nil || plan.References != refs {
 			t.Fatalf("impact: %+v %v", plan, err)
 		}
-		result, err := store.DeleteObjects(ctx, audit.Actor{Identity: "one"}, keys, plan.Revision, refs > 0, nil)
+		result, err := store.DeleteObjects(ctx, audit.Actor{Identity: "one"}, keys, plan.Revision, refs > 0)
 		if err != nil || len(result.Reused) != 0 {
 			t.Fatalf("delete: %+v %v", result, err)
 		}

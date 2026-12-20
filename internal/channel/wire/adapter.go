@@ -22,9 +22,9 @@ func AttachmentTypes(platform string) []AttachmentType {
 	case "telegram":
 		return []AttachmentType{AttachmentFile, AttachmentImage, AttachmentSticker, AttachmentVoice, AttachmentAudio, AttachmentVideo}
 	case "wechat":
-		return []AttachmentType{AttachmentFile, AttachmentImage}
+		return []AttachmentType{AttachmentFile, AttachmentImage, AttachmentSticker}
 	case "web":
-		return []AttachmentType{AttachmentFile}
+		return []AttachmentType{AttachmentFile, AttachmentSticker}
 	default:
 		return nil
 	}

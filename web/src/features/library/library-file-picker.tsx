@@ -3,7 +3,6 @@ import { useRef, useState } from 'react'
 import { Dialog } from '../../shared/ui/dialog'
 import { isComposerFile, listComposerFiles, useComposerLibrary, type ComposerLibrarySelection } from '../chat/composer/attachments/composer-library'
 import { useCursor } from '../../shared/lib/use-cursor'
-import { isPackKind } from './library-api'
 import { NodeIcon } from './browser/library-node-icon'
 import { libraryNodeTitle, nodeLabels, type LibraryNode } from './library-nodes'
 import { TooltipButton } from '../../shared/ui/tooltip'
@@ -55,7 +54,7 @@ export function LibraryFilePicker({ close, pick }: { close: () => void; pick: (s
     </div>
     <div className="file-picker-list" aria-busy={busy} inert={busy}>
       {list.items.map(node => {
-        const directory = node.kind === 'folder' || isPackKind(node.kind)
+        const directory = node.kind === 'folder'
         const selectableFolder = node.kind === 'folder' && !node.scope
         const browse = directory && !(selectableFolder && selected)
         const checked = !browse && selected?.has(node.id)

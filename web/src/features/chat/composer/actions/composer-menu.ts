@@ -6,7 +6,6 @@ export const sourceLabels = {
   files: '文件',
   chats: '聊天',
   pages: '页面',
-  spaces: '资料空间',
   devices: '设备',
   skills: '技能',
 }
@@ -29,7 +28,7 @@ const sectionLabels = {
 }
 type Section = keyof typeof sectionLabels
 const sectionOrder: Record<ComposerSearchPriority, Section[]> = {
-  default: ['attachments', 'resources', 'files', 'chats', 'pages', 'spaces', 'devices', 'commands', 'skills'],
+  default: ['attachments', 'resources', 'files', 'chats', 'pages', 'devices', 'commands', 'skills'],
   skills: ['skills'],
   commands: ['commands', 'attachments', 'skills'],
 }

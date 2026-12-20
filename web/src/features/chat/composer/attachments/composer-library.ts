@@ -4,7 +4,6 @@ import { skillPart, type InlineReferencePart } from '../editor/composer-content'
 import { useErrorReporter } from '../../../../shared/errors/error-provider'
 import { DisplayError } from '../../../../shared/errors/errors'
 import type { ComposerAttachment } from '../home-composer-draft'
-import { isPackKind } from '../../../library/library-api'
 import { libraryAttachment, libraryJSON, libraryNodeTitle, librarySearchDescription, projectAttachment, type LibraryNode } from '../../../library/library-nodes'
 
 export type ComposerLibrarySelection = {
@@ -13,7 +12,7 @@ export type ComposerLibrarySelection = {
 }
 
 export function isChatReference(node: LibraryNode) {
-  return node.kind === 'skill' || node.kind === 'space' || node.kind === 'page'
+  return node.kind === 'skill' || node.kind === 'page'
 }
 
 type FileResult = {title: string; description: string; kind: string; attachment: ComposerAttachment}
@@ -26,7 +25,7 @@ export function listComposerFiles(term: string, cursor: string, signal: AbortSig
 }
 
 export function isComposerFile(node: LibraryNode) {
-  return !node.hidden && !isChatReference(node) && !isPackKind(node.kind) && !(node.kind === 'folder' && node.scope)
+  return !node.hidden && !isChatReference(node) && !(node.kind === 'folder' && node.scope)
 }
 
 export function composerFileResults(nodes: LibraryNode[]): FileResult[] {
@@ -59,14 +58,14 @@ export async function resolveSelection(nodes: LibraryNode[], signal: AbortSignal
   const entryIds = [...new Set(references.map(node => node.id))]
   const result = await api.resolveComposerReferences({entryIds}, {signal})
   const skills = new Map(result.skills.map(skill => [skill.entryId, skillPart(skill)]))
-  const wiki = new Map(result.wiki.map(({spaceId, pageId, title, description, spaceName}) =>
-    [spaceId + '/' + pageId, {spaceId, pageId, title, description, spaceName}]))
+  const wiki = new Map(result.wiki.map(({pageId, title, description}) =>
+    [pageId, {pageId, title, description}]))
   const parts = references.map((node): InlineReferencePart => {
     if (node.kind === 'skill') {
       const skill = skills.get(node.id)
       if (skill) return skill
     } else {
-      const value = wiki.get(node.spaceId + '/' + (node.pageId ?? ''))
+      const value = wiki.get(node.id)
       if (value) return {case: 'wiki', value}
     }
     throw new DisplayError('无法引用「' + libraryNodeTitle(node) + '」')

@@ -1,0 +1,177 @@
+syntax = "proto3";
+
+package cloud.v1;
+
+option go_package = "clara/internal/rpc/cloud/v1;cloudv1";
+
+// Edits file-backed library pages, memories and skill manifests.
+service PagesService {
+  // SearchPages searches pages the account can access.
+  rpc SearchPages(SearchKnowledgePagesRequest) returns (SearchKnowledgePagesResponse);
+  // CreatePage creates a collaborative Markdown page in a library folder.
+  rpc CreatePage(CreateKnowledgePageRequest) returns (KnowledgePage);
+  // GetPage reads a page or memory by file ID, or SKILL.md by its directory ID.
+  rpc GetPage(KnowledgePageKey) returns (KnowledgePage);
+  // UpdatePage commits frontmatter and renames the file or skill directory when its title changes.
+  rpc UpdatePage(UpdateKnowledgePageRequest) returns (KnowledgePage);
+  // ApplyPageSteps validates and commits idempotent editing steps or raw Markdown against a base version.
+  rpc ApplyPageSteps(ApplyKnowledgePageStepsRequest) returns (ApplyKnowledgePageStepsResponse);
+  // WatchPage subscribes to page collaboration state.
+  //
+  // Each WatchKnowledgePageResponse frame carries editing steps, a reset snapshot, or online cursor positions.
+  rpc WatchPage(WatchKnowledgePageRequest) returns (stream WatchKnowledgePageResponse);
+  // UpdatePagePresence updates the collaboration cursor for an active browser tab.
+  rpc UpdatePagePresence(UpdateKnowledgePagePresenceRequest) returns (KnowledgeEmpty);
+  // OpenPageChat is a compatibility endpoint that resumes or creates a visible ordinary conversation using page context metadata.
+  rpc OpenPageChat(KnowledgePageKey) returns (OpenKnowledgePageChatResponse) {
+    option deprecated = true;
+  }
+}
+
+message KnowledgeEmpty {}
+
+message KnowledgePageKey {
+  string page_id = 2;
+}
+
+message KnowledgeReference {
+  string page_id = 2;
+}
+
+message KnowledgePage {
+  string id = 1;
+  string parent_id = 3;
+  string role = 14;
+  string title = 4;
+  string description = 5;
+  repeated string tags = 6;
+  int64 revision = 7;
+  int64 created_at = 8;
+  int64 updated_at = 9;
+  reserved 10;
+  // List and search responses include only summary fields.
+  string markdown = 11;
+  string document_json = 12;
+  int64 metadata_revision = 13;
+  // Derived from the current file: page, memory or skill.
+  string kind = 15;
+  // Opaque in-memory collaboration session. A change requires a fresh editor snapshot.
+  string session_id = 16;
+  // Additional frontmatter fields as a JSON object, excluding type, title, name, description and tags.
+  string frontmatter_json = 17;
+  // The current share allows changing the file or directory name.
+  bool can_rename = 18;
+}
+
+message SearchKnowledgePagesRequest {
+  string query = 1;
+  int32 limit = 3;
+  string cursor = 4;
+}
+
+message KnowledgeSearchHit {
+  KnowledgePage page = 1;
+  string snippet = 2;
+}
+
+message SearchKnowledgePagesResponse {
+  repeated KnowledgeSearchHit hits = 1;
+  string next_cursor = 2;
+}
+
+message CreateKnowledgePageRequest {
+  string parent_id = 2;
+  string title = 3;
+  string description = 4;
+  repeated string tags = 5;
+  string markdown = 6;
+  // Defaults to page. Memory creates a Markdown file and skill creates a directory with SKILL.md.
+  string kind = 7;
+  optional string frontmatter_json = 8;
+}
+
+message UpdateKnowledgePageRequest {
+  string page_id = 2;
+  string title = 4;
+  string description = 5;
+  repeated string tags = 6;
+  int64 base_revision = 7;
+  optional int64 base_metadata_revision = 8;
+  string session_id = 9;
+  // Omit to keep additional frontmatter unchanged.
+  optional string frontmatter_json = 10;
+}
+
+message KnowledgeStepBatch {
+  int64 from_revision = 1;
+  int64 to_revision = 2;
+  string client_id = 3;
+  repeated string steps_json = 4;
+}
+
+message ApplyKnowledgePageStepsRequest {
+  string page_id = 2;
+  int64 base_revision = 3;
+  string client_id = 4;
+  string operation_id = 5;
+  repeated string steps_json = 6;
+  // Raw Markdown, mutually exclusive with steps_json. Provide an empty string to clear the body.
+  optional string markdown = 7;
+  string session_id = 8;
+}
+
+message ApplyKnowledgePageStepsResponse {
+  KnowledgeStepBatch batch = 1;
+  KnowledgePage page = 2;
+}
+
+message WatchKnowledgePageRequest {
+  string page_id = 2;
+  int64 after_revision = 3;
+  string client_id = 4;
+  string session_id = 5;
+  int64 after_metadata_revision = 6;
+}
+
+message KnowledgePagePresence {
+  string client_id = 1;
+  string name = 2;
+  int64 revision = 3;
+  uint32 anchor = 4;
+  uint32 head = 5;
+  // Source offsets are UTF-16 units. Rich text uses ProseMirror positions.
+  string mode = 6;
+  string field = 7;
+  // Ephemeral value while editing a metadata field.
+  optional string draft = 8;
+  bool agent = 9;
+}
+
+message KnowledgePagePresenceList {
+  repeated KnowledgePagePresence viewers = 1;
+  string role = 2;
+}
+
+message WatchKnowledgePageResponse {
+  oneof update {
+    KnowledgeStepBatch batch = 1;
+    KnowledgePage page = 2;
+    KnowledgePagePresenceList presence = 3;
+  }
+}
+
+message UpdateKnowledgePagePresenceRequest {
+  string page_id = 2;
+  string client_id = 3;
+  int64 revision = 4;
+  uint32 anchor = 5;
+  uint32 head = 6;
+  string mode = 7;
+  string field = 8;
+  optional string draft = 9;
+  string session_id = 10;
+}
+
+message OpenKnowledgePageChatResponse {
+  string conversation_id = 1;
+}

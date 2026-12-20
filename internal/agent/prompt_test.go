@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"path"
 	"reflect"
 	"slices"
 	"strings"
@@ -229,7 +230,7 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := service.Blobs.CreatePack(ctx, "one", blob.SkillPacks, "testing"); err != nil {
+			if _, err := service.Blobs.CreateLibraryNode(ctx, "one", "folder", "testing", "root"); err != nil {
 				t.Fatal(err)
 			}
 			files := []struct {
@@ -239,11 +240,21 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 				{blob.Instructions, "one", "/AGENTS.md", longInstructions + accountRules},
 				{blob.ResidentInstructions, "one", "/AGENTS.md", longInstructions + claraRules},
 				{blob.Memory, "one", blob.MemoryPath, memory},
-				{blob.SkillPacks, "one", "/testing/local-test/SKILL.md", "lazy-skill-body"},
-				{blob.SkillPacks, "one", "/testing/second-test/SKILL.md", "second-lazy-skill-body"},
+				{blob.Space, "one", "/testing/local-test/SKILL.md", "lazy-skill-body"},
+				{blob.Space, "one", "/testing/second-test/SKILL.md", "second-lazy-skill-body"},
 				{blob.Instructions, "two", "/AGENTS.md", "other-account-rule"},
 			}
 			for _, file := range files {
+				if strings.HasSuffix(file.path, "/SKILL.md") {
+					folder, err := service.Blobs.Stat(ctx, "one", "/testing")
+					if err != nil {
+						t.Fatal(err)
+					}
+					if _, err = service.Blobs.CreateSkill(ctx, file.account, folder.ID, path.Base(path.Dir(file.path)), []byte("---\ntype: skill\n---\n"+file.text)); err != nil {
+						t.Fatal(err)
+					}
+					continue
+				}
 				if err := service.Blobs.Scope(file.scope).Write(ctx, file.account, file.path, []byte(file.text), 0600, true, true); err != nil {
 					t.Fatal(err)
 				}
@@ -295,9 +306,9 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 			if test.resident {
 				ownRules, otherRules = claraRules, accountRules
 			}
-			requirePromptText(t, context, ownRules, "<cwd>local:///mnt/space</cwd>", "<current_date>", "<timezone>",
-				`- "local-test" from "testing" (source: local:///mnt/skill-packs/testing/local-test/SKILL.md)`,
-				`- "second-test" from "testing" (source: local:///mnt/skill-packs/testing/second-test/SKILL.md)`,
+			requirePromptText(t, context, ownRules, "<cwd>local:///mnt</cwd>", "<current_date>", "<timezone>",
+				`- "local-test" (source: local:///mnt/testing/local-test/SKILL.md)`,
+				`- "second-test" (source: local:///mnt/testing/second-test/SKILL.md)`,
 				"user-input-marker")
 			for _, unwanted := range []string{"other-account-rule", "lazy-skill-body", otherRules, "/mnt/skills", "/mnt/stickers"} {
 				if strings.Contains(context, unwanted) || strings.Contains(policy, unwanted) {
@@ -325,9 +336,9 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 				t.Fatal("account-controlled content was promoted to developer policy")
 			}
 			requirePromptText(t, context, "# MEMORY.md", memory)
-			requirePromptText(t, policy, "flat collection of .md documents stored directly in local:///mnt/index",
-				"Use search", "up to 12 matches per page", "Use list", "50 documents per page", "limit can request a smaller page",
-				"next_cursor as cursor with the same path", "the same query")
+			requirePromptText(t, policy, "Long-term memory consists of Markdown documents in ordinary folders",
+				"Use search", "up to 12 matches per page", "Omit query to browse",
+				"next_cursor as cursor with the same path", "type and query")
 			if !promptTool(call, "search") || !promptTool(call, "stat") || promptTool(call, "memory_index") || promptTool(call, "memory_search") || promptTool(call, "read_skill") {
 				t.Fatal("agent did not switch to common file tools")
 			}
@@ -345,11 +356,11 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 					}
 				}
 			} else {
-				requirePromptText(t, policy, "# Anchored file edits", "# Execution checklist", "# Delegation", "go-bash", "{\"cmd\":", "local:///mnt/space/main.go")
+				requirePromptText(t, policy, "# Anchored file edits", "# Execution checklist", "# Delegation", "go-bash", "{\"cmd\":", "local:///mnt/main.go")
 				requirePromptText(t, policy, memoryReviewInstruction, "Keep one-off details in chat history",
-					"apply the change to the relevant memory file before confirming it", "Save project rules, decisions, and reusable knowledge in topical Markdown files directly in /mnt/index",
-					"first call search with path local:///mnt/index", "Use read with anchored=true", "then edit it in place", "If no existing document fits, use write with an absolute memory path",
-					"local:///mnt/index/project-name.md", "read the latest version and merge your change")
+					"apply the change to the relevant memory file before confirming it", "Save project rules, decisions, and reusable knowledge in topical Markdown files in the appropriate working folder",
+					"first call search with type=", "Use read with anchored=true", "then edit it in place", "If no existing document fits, use write with a descriptive filename",
+					"project-name.md", "read the latest version and merge your change")
 				if strings.Contains(policy, "write_stdin") || !promptTool(call, "exec_command") {
 					t.Fatal("Clara Cloud command guidance does not match its tools")
 				}
@@ -764,7 +775,7 @@ func TestResearcherReceivesFrameworkWithReadOnlyTools(t *testing.T) {
 	policy := requireDeveloperPrefix(t, child)
 	requirePromptText(t, policy, prompt.Default("base"), "temporary read-only researcher")
 	requirePromptText(t, policy, "# File search", "# Directory instructions", "read-only filesystem access",
-		"flat collection of .md documents stored directly in local:///mnt/index", "Use search", "next_cursor as cursor")
+		"Long-term memory consists of Markdown documents in ordinary folders", "Use search", "next_cursor as cursor")
 	requirePromptText(t, promptLayerText(child, model.MessageRoleUser), "child-assignment-marker")
 	if strings.Contains(policy, memoryReviewInstruction) || !promptTool(child, "search") || !promptTool(child, "list") {
 		t.Fatal("researcher lacks read-only memory access or received maintenance instructions")

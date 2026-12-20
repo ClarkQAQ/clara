@@ -24,6 +24,7 @@ import (
 	"clara/internal/testutil"
 	"clara/internal/testutil/billingfixture"
 	"clara/pkg/model"
+
 	"connectrpc.com/connect"
 )
 
@@ -31,7 +32,7 @@ const wikiRPCEdit = "Agent \u589e\u52a0\u4e86\u53d1\u5e03\u56de\u6eda\u8bf4\u660
 
 type wikiRPCModel struct {
 	agent.Demo
-	space, page string
+	page string
 }
 
 func (m wikiRPCModel) Stream(_ context.Context, call model.Call) (model.StreamResponse, error) {
@@ -65,14 +66,15 @@ func (m wikiRPCModel) Stream(_ context.Context, call model.Call) (model.StreamRe
 			}
 		}
 	}
+	location := "local:///mnt/发布手册.md"
 	if header == "" {
-		return toolStream(readID, "read", fmt.Sprintf(`{"path":%q,"anchored":true}`, "local:///mnt/wiki/"+m.space+"/pages/"+m.page+"/page.md")), nil
+		return toolStream(readID, "read", fmt.Sprintf(`{"path":%q,"anchored":true}`, location)), nil
 	}
 	if editAllowed && editRequested && !edited {
 		return toolStream(editID, "edit", fmt.Sprintf(`{"input":%q}`, header+"\nPUT >$:\n+\n+"+wikiRPCEdit)), nil
 	}
 	return func(yield func(model.StreamPart) bool) {
-		citation := fmt.Sprintf("[\u53d1\u5e03\u624b\u518c](/spaces/%s/pages/%s)", m.space, m.page)
+		citation := fmt.Sprintf("[\u53d1\u5e03\u624b\u518c](/pages/%s)", m.page)
 		for _, part := range []model.StreamPart{
 			{Type: model.StreamPartTypeTextStart, ID: "citation"},
 			{Type: model.StreamPartTypeTextDelta, ID: "citation", Delta: citation},
@@ -117,18 +119,14 @@ func TestKnowledgeAgentRPCPageEditAndProjectCitation(t *testing.T) {
 	}
 	host := httptest.NewServer(app.Handler(cfg))
 	defer host.Close()
-	pages := cloudv1connect.NewKnowledgeSpacesServiceClient(host.Client(), host.URL+"/api/rpc")
+	pages := cloudv1connect.NewPagesServiceClient(host.Client(), host.URL+"/api/rpc")
 	cloud := cloudv1connect.NewCloudServiceClient(host.Client(), host.URL+"/api/rpc")
-	space, err := pages.CreateSpace(ctx, wikiRPCRequest(token, &v1.CreateKnowledgeSpaceRequest{Name: "\u53d1\u5e03\u8d44\u6599"}))
+	page, err := pages.CreatePage(ctx, wikiRPCRequest(token, &v1.CreateKnowledgePageRequest{Title: "\u53d1\u5e03\u624b\u518c", Markdown: "\u539f\u6709\u53d1\u5e03\u8bf4\u660e"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	page, err := pages.CreatePage(ctx, wikiRPCRequest(token, &v1.CreateKnowledgePageRequest{SpaceId: space.Msg.Id, Title: "\u53d1\u5e03\u624b\u518c", Markdown: "\u539f\u6709\u53d1\u5e03\u8bf4\u660e"}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	key := &v1.KnowledgePageKey{SpaceId: space.Msg.Id, PageId: page.Msg.Id}
-	agents.Model = wikiRPCModel{space: key.SpaceId, page: key.PageId}
+	key := &v1.KnowledgePageKey{PageId: page.Msg.Id}
+	agents.Model = wikiRPCModel{page: key.PageId}
 	worker, stopWorker := context.WithCancel(ctx)
 	done := make(chan struct{})
 	go func() { defer close(done); agents.Run(worker) }()
@@ -144,8 +142,8 @@ func TestKnowledgeAgentRPCPageEditAndProjectCitation(t *testing.T) {
 	if _, err := cloud.SetPlanMode(ctx, wikiRPCRequest(token, &v1.SetPlanModeRequest{Id: opened.Msg.ConversationId, Enabled: false})); err != nil {
 		t.Fatal(err)
 	}
-	watch, err := pages.WatchPage(ctx, wikiRPCRequest(token, &v1.WatchKnowledgePageRequest{SpaceId: key.SpaceId, PageId: key.PageId,
-		ClientId: "one:wiki-rpc-test", AfterRevision: page.Msg.Revision}))
+	watch, err := pages.WatchPage(ctx, wikiRPCRequest(token, &v1.WatchKnowledgePageRequest{PageId: key.PageId,
+		ClientId: "one:wiki-rpc-test", SessionId: page.Msg.SessionId, AfterRevision: page.Msg.Revision}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +157,7 @@ func TestKnowledgeAgentRPCPageEditAndProjectCitation(t *testing.T) {
 			received = true
 			break
 		}
-		if current := watch.Msg().GetPage(); current != nil && current.Revision > page.Msg.Revision {
+		if current := watch.Msg().GetPage(); current != nil && current.SessionId != page.Msg.SessionId && strings.Contains(current.Markdown, wikiRPCEdit) {
 			received = true
 			break
 		}
@@ -187,7 +185,7 @@ func TestKnowledgeAgentRPCPageEditAndProjectCitation(t *testing.T) {
 	}
 	folder := files.Msg.Files[0].EntryId
 	project, err := cloud.PutSidebarGroup(ctx, wikiRPCRequest(token, &v1.PutSidebarGroupRequest{Version: sidebar.Msg.Sidebar.Version,
-		Group: &v1.SidebarGroup{Title: "\u53d1\u5e03\u9879\u76ee", FolderEntryId: &folder, KnowledgeSources: &v1.ProjectKnowledgeSources{SpaceIds: []string{space.Msg.Id}}}}))
+		Group: &v1.SidebarGroup{Title: "\u53d1\u5e03\u9879\u76ee", FolderEntryId: &folder}}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +196,7 @@ func TestKnowledgeAgentRPCPageEditAndProjectCitation(t *testing.T) {
 	if _, err := cloud.SendMessage(ctx, wikiRPCRequest(token, &v1.SendMessageRequest{Id: chat.Msg.Conversation.Id, Text: "\u5f15\u7528\u9879\u76ee\u53d1\u5e03\u624b\u518c"})); err != nil {
 		t.Fatal(err)
 	}
-	citation := "/spaces/" + key.SpaceId + "/pages/" + key.PageId
+	citation := "/pages/" + key.PageId
 	awaitKnowledgeCitation(t, ctx, cloud, token, chat.Msg.Conversation.Id, citation)
 	activity, err := cloud.ListConversationActivity(ctx, wikiRPCRequest(token, &v1.ListConversationActivityRequest{}))
 	if err != nil || len(activity.Msg.Activities) != 2 {

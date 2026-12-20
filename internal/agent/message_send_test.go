@@ -50,8 +50,8 @@ func TestMessageSendTypedAttachmentsAndLegacyReplay(t *testing.T) {
 		t.Fatalf("discovery = %+v, %v", channels, err)
 	}
 	want := map[string][]wire.AttachmentType{
-		"web":                           {wire.AttachmentFile},
-		modelChannelReference(wechat):   {wire.AttachmentFile, wire.AttachmentImage},
+		"web":                           {wire.AttachmentFile, wire.AttachmentSticker},
+		modelChannelReference(wechat):   {wire.AttachmentFile, wire.AttachmentImage, wire.AttachmentSticker},
 		modelChannelReference(telegram): {wire.AttachmentFile, wire.AttachmentImage, wire.AttachmentSticker, wire.AttachmentVoice, wire.AttachmentAudio, wire.AttachmentVideo},
 	}
 	for _, channel := range discovered {
@@ -59,7 +59,7 @@ func TestMessageSendTypedAttachmentsAndLegacyReplay(t *testing.T) {
 			t.Fatalf("channel %q advertised %+v", channel.Channel, channel.AttachmentTypes)
 		}
 	}
-	sender := s.Clara.sendTool(j, func() string { return "/mnt/space" })
+	sender := s.Clara.sendTool(j, func() string { return "/mnt" })
 	send := func(id, input string) tool.Result {
 		t.Helper()
 		result, err := sender.Run(ctx, model.ToolCall{ID: id, Input: input})
@@ -77,11 +77,13 @@ func TestMessageSendTypedAttachmentsAndLegacyReplay(t *testing.T) {
 		return receipt
 	}
 	base := `{"channel":"` + modelChannelReference(telegram) + `","attachments":[`
-	const file = "local:///mnt/space/attachment.dat"
+	const file = "local:///mnt/attachment.dat"
 	const image = `{"path":"` + file + `","type":"image"}`
 	const document = `{"path":"` + file + `","type":"file"}`
 	for _, invalid := range []string{
-		`{"channel":"web","attachments":[{"path":"local:///mnt/space/missing","type":"video"}]}`,
+		`{"channel":"web","attachments":[{"path":"local:///mnt/attachment.dat","type":"sticker"}]}`,
+		base + `{"path":"` + file + `","type":"sticker"}]}`,
+		`{"channel":"web","attachments":[{"path":"local:///mnt/missing","type":"video"}]}`,
 		`{"channel":"` + modelChannelReference(wechat) + `","attachments":[{"path":"` + file + `","type":"voice"}]}`,
 		base + `{"path":"` + file + `"}]}`,
 		base + `{"path":"` + file + `","type":"image","extra":true}]}`,

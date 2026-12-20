@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"clara/internal/blob"
 	"clara/internal/db/ent"
 	"clara/internal/testutil/postgresfixture"
 )
@@ -16,49 +17,30 @@ func TestWikiCatalogScale(t *testing.T) {
 	if os.Getenv("CLARA_WIKI_SCALE_TEST") != "1" {
 		t.Skip("set CLARA_WIKI_SCALE_TEST=1 to run the 10,000-page acceptance test")
 	}
-	t.Run("SQLite", func(t *testing.T) { measureWikiCatalog(t, "") })
-	t.Run("PostgreSQL", func(t *testing.T) { measureWikiCatalog(t, postgresfixture.DSN(t)) })
+	t.Run("SQLite", func(t *testing.T) { measurePageCatalog(t, "") })
+	t.Run("PostgreSQL", func(t *testing.T) { measurePageCatalog(t, postgresfixture.DSN(t)) })
 }
 
-func measureWikiCatalog(t *testing.T, dsn string) {
+func measurePageCatalog(t *testing.T, dsn string) {
 	t.Helper()
 	ctx := t.Context()
-	service := wikiFixture(t, dsn, 0)
-	space, err := service.CreateSpace(ctx, "owner", "\u7814\u53d1\u8d44\u6599", "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	private, err := service.CreateSpace(ctx, "other", "\u5176\u4ed6\u56e2\u961f", "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	service := editorFixture(t, dsn, 0)
 	const count = 10_020
-	// Seed the same index and metadata used by Search and ListPages. Blob content
-	// and re-indexing on edits are covered through the write workflow tests.
-	notes := strings.Repeat("## \u8fd0\u7ef4\u7ef4\u62a4\n\n\u5148\u6838\u9a8c\u7ebf\u4e0a\u670d\u52a1\u3001\u7248\u672c\u6807\u8bb0\u548c\u6570\u636e\u5e93\u8fde\u63a5\uff0c\u518d\u66f4\u65b0\u76d1\u63a7\u89c4\u5219\u3002 "+
-		"Check deployment status, feature flags, audit logs, database pool, request latency and current alerts.\n\n", 75)
-	document, err := ParseEditorMarkdown(ctx, notes)
-	if err != nil {
-		t.Fatal(err)
-	}
+	// Seed ordinary Markdown files using the same indexing path as uploads.
 	for first := 0; first < count; first += 100 {
-		if err := service.DB.Write(ctx, func(tx *ent.Tx) error {
+		owner := "owner"
+		if first >= 10_000 {
+			owner = "other"
+		}
+		if err := service.Blobs.WriteKnowledge(ctx, owner, func(tx *ent.Tx, w *blob.KnowledgeWriter) error {
 			for i := first; i < min(first+100, count); i++ {
-				parent := space.ID
-				if i >= 10_000 {
-					parent = private.ID
-				}
-				tags := []string{"\u8fd0\u7ef4", "\u751f\u4ea7", "Status"}
+				tags := "Status"
 				if i == 9876 || i >= 10_000 {
-					tags = append(tags, "\u91ca\u538b\u66f2\u7ebf", "Cernunnos")
+					tags += ", 压测曲线, Cernunnos"
 				}
-				page, err := tx.WikiPage.Create().SetID(fmt.Sprintf("scale_page_%05d", i)).SetSpaceID(parent).
-					SetTitle(fmt.Sprintf("\u8fd0\u884c\u624b\u518c %05d", i)).SetDescription("\u5e94\u7528\u7ef4\u62a4").
-					SetTags(tags).SetDocument(document).SetCreatedAt(int64(i)).SetUpdatedAt(int64(i)).Save(ctx)
-				if err != nil {
-					return err
-				}
-				if err := indexPage(ctx, tx, page); err != nil {
+				name := fmt.Sprintf("运行手册 %05d", i)
+				body := fmt.Sprintf("---\ntype: page\ntitle: %s\ndescription: 应用维护\ntags: [%s]\n---\nCheck deployment status.\n", name, tags)
+				if err := w.Write("/"+name+".md", []byte(body)); err != nil {
 					return err
 				}
 			}
@@ -68,18 +50,18 @@ func measureWikiCatalog(t *testing.T, dsn string) {
 		}
 	}
 
-	first, err := service.ListPages(ctx, "owner", space.ID, ListPagesInput{})
-	if err != nil || len(first.Pages) != pageSize || first.NextCursor == "" {
+	first, err := service.Blobs.LibraryListPage(ctx, "owner", blob.LibraryFilter{Category: "pages"}, 50)
+	if err != nil || len(first.Entries) != 50 || first.NextCursor == "" {
 		t.Fatalf("initial page: %v", err)
 	}
-	next, err := service.ListPages(ctx, "owner", space.ID, ListPagesInput{Cursor: first.NextCursor})
-	if err != nil || len(next.Pages) != pageSize || next.Pages[0].ID <= first.Pages[len(first.Pages)-1].ID {
+	next, err := service.Blobs.LibraryListPage(ctx, "owner", blob.LibraryFilter{Category: "pages", Cursor: first.NextCursor}, 50)
+	if err != nil || len(next.Entries) != 50 || next.Entries[0].ID == first.Entries[len(first.Entries)-1].ID {
 		t.Fatalf("catalog cursor: %v", err)
 	}
 	queries := []struct {
 		query string
 		n     int
-	}{{"\u7ef4\u62a4", 20}, {"Status", 20}, {"\u91ca\u538b\u66f2\u7ebf", 1}, {"Cernunnos", 1}, {"deployment", 0}, {"\u7f3a\u5931\u6761\u76ee", 0}}
+	}{{"\u7ef4\u62a4", 20}, {"Status", 20}, {"压测曲线", 1}, {"Cernunnos", 1}, {"deployment", 0}, {"\u7f3a\u5931\u6761\u76ee", 0}}
 	for _, check := range queries {
 		var elapsed []time.Duration
 		var cursor string
@@ -87,14 +69,14 @@ func measureWikiCatalog(t *testing.T, dsn string) {
 			start := time.Now()
 			result, err := service.Search(ctx, "owner", nil, check.query, "", 20)
 			elapsed = append(elapsed, time.Since(start))
-			if err != nil || len(result.Hits) != check.n || slices.ContainsFunc(result.Hits, func(hit SearchHit) bool { return hit.Page.SpaceID != space.ID }) {
+			if err != nil || len(result.Hits) != check.n || slices.ContainsFunc(result.Hits, func(hit SearchHit) bool { return strings.HasSuffix(hit.Page.Title, "10000") }) {
 				t.Fatalf("query %q: got %d hits, err=%v", check.query, len(result.Hits), err)
 			}
 			cursor = result.NextCursor
 		}
 		if check.n == 20 {
 			result, err := service.Search(ctx, "owner", nil, check.query, cursor, 20)
-			if cursor == "" || err != nil || len(result.Hits) != 20 || result.Hits[0].Page.ID == "scale_page_00000" {
+			if cursor == "" || err != nil || len(result.Hits) != 20 || result.Hits[0].Page.ID == "" {
 				t.Fatalf("search cursor %q: count=%d, err=%v", check.query, len(result.Hits), err)
 			}
 		}
@@ -108,7 +90,7 @@ func measureWikiCatalog(t *testing.T, dsn string) {
 	var listLatency []time.Duration
 	for range 20 {
 		start := time.Now()
-		if _, err := service.ListPages(ctx, "owner", space.ID, ListPagesInput{}); err != nil {
+		if _, err := service.Blobs.LibraryListPage(ctx, "owner", blob.LibraryFilter{Category: "pages"}, 50); err != nil {
 			t.Fatal(err)
 		}
 		listLatency = append(listLatency, time.Since(start))

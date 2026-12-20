@@ -31,15 +31,12 @@ type Skill struct {
 	Path        string `json:"path"`
 	EntryID     string `json:"entryId,omitempty"`
 	Description string `json:"description,omitempty"`
-	PackName    string `json:"packName,omitempty"`
 }
 
 type Wiki struct {
-	SpaceID     string `json:"spaceId"`
 	PageID      string `json:"pageId,omitempty"`
 	Title       string `json:"title"`
 	Description string `json:"description,omitempty"`
-	SpaceName   string `json:"spaceName,omitempty"`
 }
 
 func (c *Content) Text() string {

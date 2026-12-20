@@ -66,56 +66,16 @@ func (s *Server) createLibraryEntry(ctx context.Context, actor string, input lib
 	if input.ParentID != nil {
 		parent = *input.ParentID
 	}
-	if input.Kind != "space" {
-		return s.Blobs.CreateLibraryNode(ctx, actor, input.Kind, name, parent)
+	if input.Kind == "page" {
+		page, err := s.Knowledge.CreatePage(ctx, actor, knowledge.CreatePageInput{ParentID: parent, Title: name})
+		if err != nil {
+			return blob.LibraryEntry{}, err
+		}
+		return s.Blobs.LibraryEntry(ctx, actor, page.ID)
 	}
-	ctx, err := s.Blobs.LibraryLocation(ctx, actor, parent)
-	if err != nil {
-		return blob.LibraryEntry{}, err
-	}
-	space, err := s.Knowledge.CreateSpace(ctx, actor, name, "")
-	if err != nil {
-		return blob.LibraryEntry{}, err
-	}
-	return s.Blobs.LocateLibraryEntry(ctx, actor, blob.LibraryLocator{SpaceID: space.ID})
+	return s.Blobs.CreateLibraryNode(ctx, actor, input.Kind, name, parent)
 }
-func (s *Server) changeLibraryEntry(ctx context.Context, actor, id string, input libraryNodeInput) (blob.LibraryEntry, error) {
-	item, err := s.Blobs.LibraryEntry(ctx, actor, id)
-	if err != nil {
-		return item, err
-	}
-	if item.Kind == "space" && input.Name != nil {
-		space, err := s.Knowledge.GetSpace(ctx, actor, item.SpaceID)
-		if err != nil {
-			return item, err
-		}
-		if _, err = s.Knowledge.UpdateSpaceVersion(ctx, actor, item.SpaceID, *input.Name, space.Description, &space.MetadataRevision); err != nil {
-			return item, err
-		}
-		input.Name = nil
-	}
-	if item.Kind == "page" {
-		if input.ParentID != nil && *input.ParentID != item.ParentID {
-			return item, fs.ErrInvalid
-		}
-		pg, err := s.Knowledge.GetPage(ctx, actor, item.SpaceID, item.PageID)
-		if err != nil {
-			return item, err
-		}
-		title := pg.Title
-		if input.Name != nil {
-			title = *input.Name
-		}
-		_, err = s.Knowledge.UpdatePage(ctx, actor, item.SpaceID, item.PageID, knowledge.UpdatePageInput{
-			Title: title, Description: pg.Description, Tags: pg.Tags, BaseRevision: pg.Revision, BaseMetadataRevision: &pg.MetadataRevision,
-		})
-		if err != nil {
-			return item, err
-		}
-		return s.Blobs.LibraryEntry(ctx, actor, id)
-	}
-	return s.Blobs.UpdateLibraryNode(ctx, actor, id, input.Name, input.ParentID)
-}
+
 func (s *Server) libraryEntry(w http.ResponseWriter, r *http.Request, actor string) {
 	q := r.URL.Query()
 	ctx := r.Context()
@@ -125,7 +85,7 @@ func (s *Server) libraryEntry(w http.ResponseWriter, r *http.Request, actor stri
 	status := http.StatusOK
 	switch r.Method {
 	case http.MethodGet:
-		result, err = s.Blobs.LocateLibraryEntry(ctx, actor, blob.LibraryLocator{ID: id, Path: q.Get("path"), PackID: q.Get("packId"), ShareID: q.Get("shareId"), RelativePath: q.Get("relativePath"), SpaceID: q.Get("spaceId"), PageID: q.Get("pageId"), AttachmentID: q.Get("attachmentId")})
+		result, err = s.Blobs.LocateLibraryEntry(ctx, actor, blob.LibraryLocator{ID: id, Path: q.Get("path"), ShareID: q.Get("shareId"), RelativePath: q.Get("relativePath"), PageID: q.Get("pageId")})
 		if err == nil && q.Get("actions") == "1" {
 			err = s.Blobs.LibraryActions(ctx, actor, &result)
 		}
@@ -145,21 +105,10 @@ func (s *Server) libraryEntry(w http.ResponseWriter, r *http.Request, actor stri
 			}
 			status = http.StatusCreated
 		} else {
-			result, err = s.changeLibraryEntry(ctx, actor, id, input)
+			result, err = s.Blobs.UpdateLibraryNode(ctx, actor, id, input.Name, input.ParentID)
 		}
 	case http.MethodDelete:
-		var item blob.LibraryEntry
-		item, err = s.Blobs.LibraryEntry(ctx, actor, id)
-		if err == nil {
-			switch item.Kind {
-			case "space":
-				err = s.Knowledge.DeleteSpace(ctx, actor, item.SpaceID)
-			case "page":
-				err = s.Knowledge.DeletePage(ctx, actor, item.SpaceID, item.PageID)
-			default:
-				err = s.Blobs.RemoveLibraryNode(ctx, actor, id)
-			}
-		}
+		err = s.Blobs.RemoveLibraryNode(ctx, actor, id)
 		status = http.StatusNoContent
 	default:
 		libraryMethod(w, "GET, POST, PATCH, DELETE")
@@ -266,7 +215,7 @@ func (s *Server) librarySkill(w http.ResponseWriter, r *http.Request, actor stri
 			s.transferUploadError(w, r, err)
 			return
 		}
-		res, err = s.Blobs.CreateLibrarySkill(ctx, actor, q.Get("packId"), input.Name)
+		res, err = s.Blobs.CreateLibrarySkill(ctx, actor, q.Get("parentId"), input.Name)
 		status = 201
 	default:
 		libraryMethod(w, "GET, POST, PUT")

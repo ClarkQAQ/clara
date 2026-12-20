@@ -120,7 +120,7 @@ function RuntimeEditor({section, title, initial}: RuntimePage & {initial: Return
 
     {confirmation && <ConfirmAction close={() => setConfirmation(undefined)} action={{
       title: '缩短回收站保留时长',
-      description: '回收站内超过新时限的知识空间和 Wiki 页面将提前过期并被清理。此后移入回收站的文件将按新时限保留。',
+      description: '此后移入回收站的条目将按新时限保留。',
       label: '确认保存', danger: true, run: () => save(confirmation),
     }} />}
   </form>

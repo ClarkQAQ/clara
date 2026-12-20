@@ -108,7 +108,7 @@ export function Composer(props: ComposerProps) {
     autoBlocked: addMenu || draggingFiles,
   })
   const blockedProjectInput = !!projectFolder && attachments.some(file =>
-    !file.path.startsWith(projectFolder + '/') && !file.path.startsWith('/mnt/files/'))
+    !file.path.startsWith(projectFolder + '/') && !file.path.startsWith('/files/'))
   const queuePaused = !!queue?.paused && !!queue.messages.length
   const followup = allowFollowups || queuePaused
   const draft = useMemo(() => ({
@@ -116,7 +116,7 @@ export function Composer(props: ComposerProps) {
     replyTo: quote?.question ? undefined : quote?.id,
     withdrawnMessageId: quote?.question ? quote.id : undefined,
     knowledgeContext: restoredKnowledgeContext ?? knowledgeContext,
-  }), [value, parts, quote, restoredKnowledgeContext, knowledgeContext?.spaceId, knowledgeContext?.pageId])
+  }), [value, parts, quote, restoredKnowledgeContext, knowledgeContext?.pageId])
   const paths = useMemo(() => attachments.map(file => file.path), [attachments])
   const draftKey = JSON.stringify([choice, project?.id, filePath])
   const retryContextQueue = composerDraft.retry?.draftKey === draftKey && composerDraft.retry.contextQueue

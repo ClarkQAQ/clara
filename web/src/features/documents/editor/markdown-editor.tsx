@@ -1,8 +1,11 @@
 import { useMarkdownSession, type EditorProps } from './use-markdown-session'
+import { textCursor, type TextCursor } from './text-cursor'
+import { PresenceText } from './presence-text'
+import { mapOffset } from './merge-source'
 import { MarkdownRecovery } from './markdown-recovery'
-import { useImperativeHandle, useRef, useState, type Ref } from 'react'
+import { useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
 import { createPortal } from 'react-dom'
-import { Copy, Image, Link2, Paperclip, Plus, Table2, Type, type LucideIcon } from 'lucide-react'
+import { Copy, Image, Link2, Plus, Table2, Type, type LucideIcon } from 'lucide-react'
 import { DocumentHeader } from '../document-header'
 import { fileMarkdownHeader } from '../file-markdown-source'
 import { execute } from './markdown-blocks'
@@ -11,10 +14,8 @@ import { TooltipButton } from '../../../shared/ui/tooltip'
 import { DisplayError } from '../../../shared/errors/errors'
 import { Dialog } from '../../../shared/ui/dialog'
 import { useErrorReporter } from '../../../shared/errors/error-provider'
-import { knowledgeAttachmentHref } from '../../knowledge/knowledge-api'
 import { KnowledgePicker } from '../../knowledge/knowledge-picker'
-import { knowledgePath, type KnowledgeRoute } from '../../knowledge/knowledge-route'
-import type { KnowledgeAttachment } from '../../../rpc/cloud/v1/knowledge_spaces_pb'
+import { knowledgePath } from '../../knowledge/knowledge-route'
 import { SidebarMenu } from '../../../shared/ui/sidebar-menu'
 import type { WikiEditorMode } from './wiki-collaboration'
 import { safeWikiURL, wikiSchema } from './wiki-schema'
@@ -28,9 +29,7 @@ import 'prosemirror-tables/style/tables.css'
 import './markdown-editor.css'
 
 export type MarkdownEditorHandle = {
-  markdown: () => Promise<string>;
-  insertAttachment: (file: KnowledgeAttachment) => void;
-  insertLink: (route: KnowledgeRoute, title: string) => void
+  presence: (cursor?:TextCursor) => void
 }
 
 type ToolGroup = 'text' | 'table' | 'insert'
@@ -40,9 +39,9 @@ const menuLabels: Record<ToolGroup,string> = {text:'文字样式',table:'表格'
 export default function MarkdownEditor(props: EditorProps & {
   ref?: Ref<MarkdownEditorHandle>
 }) {
-  const { ref, file, editable, onAttachment, toolbar } = props
+  const { ref, file, editable, toolbar } = props
   const {
-    editor, session, view, instance, markdown, spaceId, pageId, status, visualEditing,
+    editor, session, view, instance, markdown, status, visualEditing,
     link, setLink, embed, setEmbed, reference, setReference, referencePicked, mode, setMode, insert,
   } = useMarkdownSession(props)
   const [header,setHeader] = useState(() => file?.name ? fileMarkdownHeader(file.source) : undefined)
@@ -54,21 +53,7 @@ export default function MarkdownEditor(props: EditorProps & {
   const renderEditable = visualEditing && rendered && !switching
 
   useImperativeHandle(ref, () => ({
-    markdown: () => session.current?.markdown() ?? Promise.resolve(markdown),
-    insertAttachment(file) {
-      if (!editable || !pageId) return
-      const href = knowledgeAttachmentHref({spaceId,pageId},file.id)
-      const image = /^image\/(png|jpeg|webp|gif|avif)$/.test(file.contentType)
-      const current = view.current
-      if (!rendered) insertSourceLink(href,file.name,image)
-      else if (current && image) {
-        current.dispatch(current.state.tr.replaceSelectionWith(current.state.schema.nodes.image.create({src:href,alt:file.name})).scrollIntoView())
-        current.focus()
-      } else if (current) insertLink(current,href,file.name)
-    },
-    insertLink(route,title) {
-      if (editable) addLink(knowledgePath(route),title)
-    },
+    presence: cursor => session.current?.setCursor?.(cursor),
   }))
 
   function insertSourceLink(href: string, title: string, image = false) {
@@ -136,10 +121,8 @@ export default function MarkdownEditor(props: EditorProps & {
   }
 
   const insertionItems = [
-    ...(!file ? [{id:'reference',label:'引用页面或空间',icon:<Link2 aria-hidden="true" />,action:openReference}] : []),
-    ...(onAttachment ? [{id:'image',label:'图片链接',icon:<Image aria-hidden="true" />,action:() => insert('image')}] : []),
+    ...(!file ? [{id:'reference',label:'引用页面',icon:<Link2 aria-hidden="true" />,action:openReference}] : []),
     {id:'link',label:'插入链接',icon:<Link2 aria-hidden="true" />,action:() => setLink('link')},
-    ...(onAttachment ? [{id:'upload',label:'上传附件',icon:<Paperclip aria-hidden="true" />,action:() => onAttachment(false)}] : []),
   ]
   function menuItems(group: ToolGroup) {
     const {textCommands,tableCommands,blockCommands} = markdownCommands(view.current?.state.schema ?? wikiSchema)
@@ -181,11 +164,30 @@ export default function MarkdownEditor(props: EditorProps & {
   }
 
   const source = status?.source
+  const overlay = useRef<HTMLDivElement>(null)
+  const lastSelection = useRef<{text:string; start:number; end:number; direction:'forward'|'backward'|'none'}>(undefined)
+  function trackSource(input:HTMLTextAreaElement) {
+    if (!props.page) return
+    lastSelection.current = {text:input.value,start:input.selectionStart,end:input.selectionEnd,direction:input.selectionDirection}
+    session.current?.setCursor?.(textCursor('markdown',input))
+  }
+  function scrollSource(input:HTMLTextAreaElement) {
+    overlay.current?.scrollTo(input.scrollLeft,input.scrollTop)
+  }
+  useLayoutEffect(() => {
+    const input = sourceInput.current
+    if (!input) return
+    scrollSource(input)
+    const previous = lastSelection.current
+    if (input !== document.activeElement || !previous || input.value === previous.text) return
+    input.setSelectionRange(mapOffset(previous.text,input.value,previous.start),mapOffset(previous.text,input.value,previous.end),previous.direction)
+    trackSource(input)
+  }, [source?.markdown])
   return <>
     {file?.name && <DocumentHeader readOnly value={{
       title:header?.title || file.name, description:header?.description ?? '', tags:header?.tags ?? [],
     }} />}
-    {instance && renderEditable && <MarkdownTools {...instance} wiki={!file} uploads={!!onAttachment} insert={insert} />}
+    {instance && renderEditable && <MarkdownTools {...instance} wiki={!file} insert={insert} />}
     {instance && embed && renderEditable && <EmbedDialog editor={instance.editor} embed={embed} close={() => setEmbed(undefined)} />}
     {toolbar && createPortal(<div className="wiki-editor-toolbar">
       <div className="wiki-editor-modes" role="group" aria-label="正文模式" aria-busy={switching}>
@@ -196,7 +198,7 @@ export default function MarkdownEditor(props: EditorProps & {
         {editable && (!rendered || !status?.previewOnly) ? <>
           {menuButton('text',Type)}
           <TooltipButton label="插入图片" disabled={switching} onMouseDown={event => event.preventDefault()}
-            onClick={() => insert(onAttachment ? 'upload' : 'image')}><Image aria-hidden="true" /></TooltipButton>
+            onClick={() => insert('image')}><Image aria-hidden="true" /></TooltipButton>
           {menuButton('table',Table2)}
           {menuButton('insert',Plus)}
         </> : <TooltipButton label="复制 Markdown" onClick={copyMarkdown}><Copy aria-hidden="true" /></TooltipButton>}
@@ -212,7 +214,10 @@ export default function MarkdownEditor(props: EditorProps & {
       <textarea ref={sourceInput} className="wiki-prose wiki-source-input" aria-label="Markdown 正文"
         value={source?.markdown ?? markdown} readOnly={!editable || switching} spellCheck={false} autoCapitalize="off"
         placeholder={editable ? '输入 Markdown…' : undefined}
-        onChange={event => editSource(event.target.value)}
+        onChange={event => {editSource(event.target.value);trackSource(event.target)}}
+        onSelect={event => trackSource(event.currentTarget)}
+        onFocus={event => trackSource(event.currentTarget)}
+        onScroll={event => scrollSource(event.currentTarget)}
         onCompositionStart={() => session.current?.composeSource?.(true)}
         onCompositionEnd={() => session.current?.composeSource?.(false)}
         onKeyDown={event => {
@@ -223,8 +228,11 @@ export default function MarkdownEditor(props: EditorProps & {
             setLink('link')
           }
         }} />
+      {props.page && <div ref={overlay} className="wiki-prose wiki-source-input wiki-source-overlay" aria-hidden="true">
+        {!!status?.cursors?.length && <PresenceText text={(source?.markdown ?? markdown).replace(/\r\n?/g,'\n')} cursors={status.cursors} />}
+      </div>}
     </div>}
-    {editable && reference && <KnowledgePicker title="引用页面或空间" pick={item => {
+    {editable && reference && <KnowledgePicker title="引用页面" pick={item => {
       referencePicked.current = true
       addLink(knowledgePath(item),item.title)
     }} close={closeReference} />}

@@ -42,7 +42,7 @@ func TestStorageShareLinkTrashAndExpiration(t *testing.T) {
 	preview := func(want string) {
 		t.Helper()
 		value, err := store.PreviewShareLink(ctx, "", link.Token)
-		if err != nil || value.Status != want || value.EntryID != "" || value.SpaceID != "" {
+		if err != nil || value.Status != want || value.EntryID != "" {
 			t.Fatalf("anonymous preview = %+v, %v, want %s", value, err, want)
 		}
 		if want == ShareLinkActive && value.Name != label {

@@ -16,7 +16,7 @@ func TestHomeGreetingsMount(t *testing.T) {
 	resident := Namespace{Store: store, Account: "one", WorkspaceOptions: WorkspaceOptions{ShowHomeGreetings: true}}
 	containsGreetings := func(namespace Namespace) bool {
 		t.Helper()
-		entries, err := namespace.List(ctx, MountRoot)
+		entries, err := namespace.List(ctx, "/")
 		if err != nil {
 			t.Fatal(err)
 		}

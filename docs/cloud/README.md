@@ -25,7 +25,7 @@ After building the WebUI, run `go build -o clara-cloud ./cmd/clara-cloud` to pro
 
 To connect an upstream model, sign in as an administrator, create a channel in **Administration → Channel management**, then create a model in **Administration → Model management** and add the channel as a candidate. For local tests with the deterministic model, start with `go run ./cmd/clara-cloud server --demo`.
 
-When `DATABASE_URL` is empty, the service uses `DATA_ROOT/db.sqlite3` with WAL enabled. Supply a PostgreSQL URL to use a dedicated database. The database user needs permission to initialize the tables, and only one service process should use a database. Ent initializes the schema and applies compatible incremental changes at startup. The `admin` command connects to an initialized database. Older split databases and automatic legacy data migration are unsupported. Switching backends leaves the existing data and blobs in place.
+When `DATABASE_URL` is empty, the service uses `DATA_ROOT/db.sqlite3` with WAL enabled. Supply a PostgreSQL URL to use a dedicated database. The database user needs permission to initialize the tables, and only one service process should use a database. Ent creates the [file storage schema](storage.md) on startup. This release requires a fresh database. Follow the [upgrade instructions](upgrades.md) to import selected administration data. The `admin` command connects to an initialized database. Older split databases and automatic legacy data migration are unsupported. Switching backends leaves the existing data and blobs in place.
 
 ## Runtime modes
 
@@ -42,7 +42,9 @@ Select a subagent name or an activity entry to open its read-only conversation i
 ## Guides
 
 - [Configuration](configuration.md) covers models, storage, integrations, and runtime settings.
-- [Conversation and workspace behavior](usage.md) covers both Agents, chat channels, knowledge spaces, and automations.
+- [Conversation and workspace behavior](usage.md) covers both Agents, chat channels, library sharing and pages, and automations.
 - [HTTP and Connect APIs](api.md) covers clients and reverse proxies.
+- [File storage](storage.md) covers tables, document recognition, image metadata and archives.
+- [Collaboration](collaboration.md) covers editing, presence and concurrent updates.
 - [Development](development.md) covers code generation and verification.
 - [Upgrades](upgrades.md) covers backup, deployment, and client compatibility.

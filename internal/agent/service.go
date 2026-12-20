@@ -306,7 +306,7 @@ func createConversationRecord(ctx context.Context, tx *ent.Tx, key, account, tit
 		return nil, err
 	}
 	create := tx.Conversation.Create().SetID(key).SetAccountID(account).SetTitle(title).SetKind(kind).
-		SetGroupID(project).SetUpdatedAt(now()).SetCwd("local:///mnt/space").SetManualOrder(order - 1)
+		SetGroupID(project).SetUpdatedAt(now()).SetCwd("local:///mnt").SetManualOrder(order - 1)
 	if kind == conv.KindOrdinary {
 		settings, err := readPlanModeSettings(ctx, tx.Client(), account)
 		if err != nil {

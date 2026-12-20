@@ -11,6 +11,7 @@ import (
 	"clara/internal/blob"
 	storedblob "clara/internal/db/ent/blob"
 	v1 "clara/internal/rpc/cloud/v1"
+
 	"connectrpc.com/connect"
 )
 
@@ -108,7 +109,7 @@ func (s *Server) AdminPreviewBlobDeletion(ctx context.Context, req *connect.Requ
 		return nil, err
 	}
 	p, err := s.Blobs.PreviewDeletion(ctx, req.Msg.Digests)
-	return response(&v1.AdminPreviewBlobDeletionResponse{Revision: p.Revision, Objects: p.Objects, Bytes: p.Bytes, Accounts: p.Accounts, References: p.References, AdditionalFiles: p.AdditionalFiles, Pages: p.Pages, SpaceResets: p.SpaceResets, Skills: p.Skills}, s.rpcError(ctx, err))
+	return response(&v1.AdminPreviewBlobDeletionResponse{Revision: p.Revision, Objects: p.Objects, Bytes: p.Bytes, Accounts: p.Accounts, References: p.References, AdditionalFiles: p.AdditionalFiles, Pages: p.Pages, Skills: p.Skills}, s.rpcError(ctx, err))
 }
 
 func (s *Server) AdminDeleteBlobs(ctx context.Context, req *connect.Request[v1.AdminDeleteBlobsRequest]) (*connect.Response[v1.AdminDeleteBlobsResponse], error) {
@@ -116,7 +117,7 @@ func (s *Server) AdminDeleteBlobs(ctx context.Context, req *connect.Request[v1.A
 	if err != nil {
 		return nil, err
 	}
-	result, err := s.Blobs.DeleteObjects(ctx, actor, req.Msg.Digests, req.Msg.Revision, req.Msg.ConfirmReferences, s.Knowledge.ResetSpaceDocument)
+	result, err := s.Blobs.DeleteObjects(ctx, actor, req.Msg.Digests, req.Msg.Revision, req.Msg.ConfirmReferences)
 	if errors.Is(err, blob.ErrDeletionChanged) {
 		return nil, publicConnectError(connect.CodeAborted, "blob_deletion_changed", err.Error())
 	}

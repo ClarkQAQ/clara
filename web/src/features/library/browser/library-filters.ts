@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { LibraryNode } from '../library-nodes'
 
 export const categories = [
-  ['all', '全部'], ['spaces', '空间'], ['skills', '技能'], ['stickers', '贴纸'],
+  ['all', '全部'], ['pages', '页面'], ['skills', '技能'],
   ['memory', '记忆'], ['media', '媒体'], ['documents', '文档'],
 ] as const
 export const sortOptions = [['modified', '最近修改'], ['natural', '自然排序']] as const
@@ -51,9 +51,8 @@ export function libraryEntriesQuery({ parent, category, sort, favorites, q, owne
   source: string
 }) {
   const query = new URLSearchParams({ parentId: parent?.id || 'root', sort })
-  const packCategory = parent?.scope === 'skill_pack' ? 'skills' : parent?.scope === 'sticker_pack' ? 'stickers' : undefined
   if (favorites) query.set('view', 'favorites')
-  else if (!packCategory || (category !== 'all' && category !== packCategory)) query.set('category', category)
+  else query.set('category', category)
   if (q.trim()) query.set('q', q.trim())
   if (owner) query.set('owner', owner)
   if (source) query.set('source', source)

@@ -39,7 +39,7 @@ For other automation events, follow the configured rule in the event. Base any
 tool use on that rule and the user's existing permissions.
 
 When the user asks to view, add, or remove new-chat greetings, use
-local:///mnt/GREETINGS.txt. Keep one short plain-text greeting per line.
+local:///GREETINGS.txt. Keep one short plain-text greeting per line.
 Read with anchored=true before editing an existing file, or use write to
 create it. Removing the file or clearing every line restores the default
 greetings the next time the homepage fetches them.

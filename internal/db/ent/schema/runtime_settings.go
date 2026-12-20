@@ -31,12 +31,5 @@ func (RuntimeSetting) Fields() []ent.Field {
 		field.Int64("max_file_bytes"),
 		field.JSON("limit_overrides", json.RawMessage{}).Optional(),
 		field.Int64("trash_retention_ns"),
-		field.JSON("speech_voices", json.RawMessage{}),
-		field.String("speech_default_voice"),
-		field.Text("speech_instruction"),
-		field.Float("speech_cfg_scale"),
-		field.Int("speech_seed"),
-		field.Int64("speech_request_timeout_ns"),
-		field.Int64("speech_max_audio_bytes"),
 	}
 }

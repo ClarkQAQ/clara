@@ -5,7 +5,7 @@ package cloud.v1;
 option go_package = "clara/internal/rpc/cloud/v1;cloudv1";
 
 import "cloud/v1/conversations.proto";
-import "cloud/v1/knowledge_spaces.proto";
+import "cloud/v1/pages.proto";
 
 // Gets the current account's personal Agent, initializing its resident conversation on first access.
 message GetClaraRequest {}
@@ -66,7 +66,7 @@ message SendClaraMessageRequest {
   repeated ComposerSkill skills = 11;
   // Knowledge sources explicitly selected for this message.
   repeated KnowledgeReference knowledge_references = 12;
-  // Knowledge space and page context captured at submission. An empty message clears the default context.
+  // Page context captured at submission. An empty message clears the default context.
   KnowledgeReference knowledge_context = 13;
   // When present, determines text, draft, skills and explicit knowledge references.
   ComposerContent composer_content = 14;

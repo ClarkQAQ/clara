@@ -10,7 +10,7 @@ import (
 	"clara/internal/db/ent/agenttickrun"
 	"clara/internal/db/ent/agentticksubscription"
 	"clara/internal/db/ent/apikey"
-	"clara/internal/db/ent/assetchange"
+	"clara/internal/db/ent/archivejob"
 	"clara/internal/db/ent/auditentry"
 	"clara/internal/db/ent/auditsetting"
 	"clara/internal/db/ent/automation"
@@ -46,7 +46,6 @@ import (
 	"clara/internal/db/ent/emailchangenotice"
 	"clara/internal/db/ent/file"
 	"clara/internal/db/ent/goal"
-	"clara/internal/db/ent/indexdocument"
 	"clara/internal/db/ent/installation"
 	"clara/internal/db/ent/librarybookmark"
 	"clara/internal/db/ent/logingrant"
@@ -73,7 +72,6 @@ import (
 	"clara/internal/db/ent/sharelinkremoval"
 	"clara/internal/db/ent/sidebargroup"
 	"clara/internal/db/ent/sidebarversion"
-	"clara/internal/db/ent/specialfile"
 	"clara/internal/db/ent/sshkey"
 	"clara/internal/db/ent/storagechange"
 	"clara/internal/db/ent/storagegrant"
@@ -85,15 +83,6 @@ import (
 	"clara/internal/db/ent/trusteddevice"
 	"clara/internal/db/ent/turninput"
 	"clara/internal/db/ent/usagemonth"
-	"clara/internal/db/ent/wikiattachment"
-	"clara/internal/db/ent/wikicomment"
-	"clara/internal/db/ent/wikimember"
-	"clara/internal/db/ent/wikioperation"
-	"clara/internal/db/ent/wikipage"
-	"clara/internal/db/ent/wikirevision"
-	"clara/internal/db/ent/wikisearchdocument"
-	"clara/internal/db/ent/wikisearchterm"
-	"clara/internal/db/ent/wikispace"
 	"encoding/json/jsontext"
 )
 
@@ -255,16 +244,44 @@ func init() {
 	agentticksubscriptionDescID := agentticksubscriptionFields[0].Descriptor()
 	// agentticksubscription.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	agentticksubscription.IDValidator = agentticksubscriptionDescID.Validators[0].(func(string) error)
-	assetchangeFields := schema.AssetChange{}.Fields()
-	_ = assetchangeFields
-	// assetchangeDescResourceID is the schema descriptor for resource_id field.
-	assetchangeDescResourceID := assetchangeFields[2].Descriptor()
-	// assetchange.ResourceIDValidator is a validator for the "resource_id" field. It is called by the builders before save.
-	assetchange.ResourceIDValidator = assetchangeDescResourceID.Validators[0].(func(int64) error)
-	// assetchangeDescPublicID is the schema descriptor for public_id field.
-	assetchangeDescPublicID := assetchangeFields[3].Descriptor()
-	// assetchange.DefaultPublicID holds the default value on creation for the public_id field.
-	assetchange.DefaultPublicID = assetchangeDescPublicID.Default.(string)
+	archivejobFields := schema.ArchiveJob{}.Fields()
+	_ = archivejobFields
+	// archivejobDescTarget is the schema descriptor for target field.
+	archivejobDescTarget := archivejobFields[3].Descriptor()
+	// archivejob.DefaultTarget holds the default value on creation for the target field.
+	archivejob.DefaultTarget = archivejobDescTarget.Default.(string)
+	// archivejobDescPolicy is the schema descriptor for policy field.
+	archivejobDescPolicy := archivejobFields[6].Descriptor()
+	// archivejob.DefaultPolicy holds the default value on creation for the policy field.
+	archivejob.DefaultPolicy = archivejobDescPolicy.Default.(string)
+	// archivejobDescProcessed is the schema descriptor for processed field.
+	archivejobDescProcessed := archivejobFields[7].Descriptor()
+	// archivejob.DefaultProcessed holds the default value on creation for the processed field.
+	archivejob.DefaultProcessed = archivejobDescProcessed.Default.(int64)
+	// archivejobDescTotal is the schema descriptor for total field.
+	archivejobDescTotal := archivejobFields[8].Descriptor()
+	// archivejob.DefaultTotal holds the default value on creation for the total field.
+	archivejob.DefaultTotal = archivejobDescTotal.Default.(int64)
+	// archivejobDescBytes is the schema descriptor for bytes field.
+	archivejobDescBytes := archivejobFields[9].Descriptor()
+	// archivejob.DefaultBytes holds the default value on creation for the bytes field.
+	archivejob.DefaultBytes = archivejobDescBytes.Default.(int64)
+	// archivejobDescConflicts is the schema descriptor for conflicts field.
+	archivejobDescConflicts := archivejobFields[10].Descriptor()
+	// archivejob.DefaultConflicts holds the default value on creation for the conflicts field.
+	archivejob.DefaultConflicts = archivejobDescConflicts.Default.(int64)
+	// archivejobDescReason is the schema descriptor for reason field.
+	archivejobDescReason := archivejobFields[11].Descriptor()
+	// archivejob.DefaultReason holds the default value on creation for the reason field.
+	archivejob.DefaultReason = archivejobDescReason.Default.(string)
+	// archivejobDescExpiresAt is the schema descriptor for expires_at field.
+	archivejobDescExpiresAt := archivejobFields[14].Descriptor()
+	// archivejob.DefaultExpiresAt holds the default value on creation for the expires_at field.
+	archivejob.DefaultExpiresAt = archivejobDescExpiresAt.Default.(int64)
+	// archivejobDescID is the schema descriptor for id field.
+	archivejobDescID := archivejobFields[0].Descriptor()
+	// archivejob.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	archivejob.IDValidator = archivejobDescID.Validators[0].(func(string) error)
 	auditentryFields := schema.AuditEntry{}.Fields()
 	_ = auditentryFields
 	// auditentryDescActorName is the schema descriptor for actor_name field.
@@ -528,7 +545,7 @@ func init() {
 	blobFields := schema.Blob{}.Fields()
 	_ = blobFields
 	// blobDescCreatedAt is the schema descriptor for created_at field.
-	blobDescCreatedAt := blobFields[3].Descriptor()
+	blobDescCreatedAt := blobFields[4].Descriptor()
 	// blob.DefaultCreatedAt holds the default value on creation for the created_at field.
 	blob.DefaultCreatedAt = blobDescCreatedAt.Default.(int64)
 	// blobDescID is the schema descriptor for id field.
@@ -805,16 +822,12 @@ func init() {
 	conversationDescBranchAfterMessageSequence := conversationFields[29].Descriptor()
 	// conversation.DefaultBranchAfterMessageSequence holds the default value on creation for the branch_after_message_sequence field.
 	conversation.DefaultBranchAfterMessageSequence = conversationDescBranchAfterMessageSequence.Default.(int64)
-	// conversationDescKnowledgeSpaceID is the schema descriptor for knowledge_space_id field.
-	conversationDescKnowledgeSpaceID := conversationFields[30].Descriptor()
-	// conversation.DefaultKnowledgeSpaceID holds the default value on creation for the knowledge_space_id field.
-	conversation.DefaultKnowledgeSpaceID = conversationDescKnowledgeSpaceID.Default.(string)
 	// conversationDescKnowledgePageID is the schema descriptor for knowledge_page_id field.
-	conversationDescKnowledgePageID := conversationFields[31].Descriptor()
+	conversationDescKnowledgePageID := conversationFields[30].Descriptor()
 	// conversation.DefaultKnowledgePageID holds the default value on creation for the knowledge_page_id field.
 	conversation.DefaultKnowledgePageID = conversationDescKnowledgePageID.Default.(string)
 	// conversationDescMeta is the schema descriptor for meta field.
-	conversationDescMeta := conversationFields[32].Descriptor()
+	conversationDescMeta := conversationFields[31].Descriptor()
 	// conversation.DefaultMeta holds the default value on creation for the meta field.
 	conversation.DefaultMeta = conversationDescMeta.Default.(jsontext.Value)
 	// conversationDescID is the schema descriptor for id field.
@@ -973,14 +986,14 @@ func init() {
 	fileDescPublicID := fileFields[1].Descriptor()
 	// file.DefaultPublicID holds the default value on creation for the public_id field.
 	file.DefaultPublicID = fileDescPublicID.Default.(func() string)
-	// fileDescKind is the schema descriptor for kind field.
-	fileDescKind := fileFields[3].Descriptor()
-	// file.DefaultKind holds the default value on creation for the kind field.
-	file.DefaultKind = fileDescKind.Default.(string)
-	// fileDescLibraryKind is the schema descriptor for library_kind field.
-	fileDescLibraryKind := fileFields[4].Descriptor()
-	// file.DefaultLibraryKind holds the default value on creation for the library_kind field.
-	file.DefaultLibraryKind = fileDescLibraryKind.Default.(string)
+	// fileDescNamespace is the schema descriptor for namespace field.
+	fileDescNamespace := fileFields[3].Descriptor()
+	// file.DefaultNamespace holds the default value on creation for the namespace field.
+	file.DefaultNamespace = fileDescNamespace.Default.(string)
+	// fileDescMediaClass is the schema descriptor for media_class field.
+	fileDescMediaClass := fileFields[4].Descriptor()
+	// file.DefaultMediaClass holds the default value on creation for the media_class field.
+	file.DefaultMediaClass = fileDescMediaClass.Default.(string)
 	// fileDescLibrarySource is the schema descriptor for library_source field.
 	fileDescLibrarySource := fileFields[5].Descriptor()
 	// file.DefaultLibrarySource holds the default value on creation for the library_source field.
@@ -993,24 +1006,16 @@ func init() {
 	fileDescLibraryParentID := fileFields[8].Descriptor()
 	// file.DefaultLibraryParentID holds the default value on creation for the library_parent_id field.
 	file.DefaultLibraryParentID = fileDescLibraryParentID.Default.(int64)
-	// fileDescLibrarySpaceID is the schema descriptor for library_space_id field.
-	fileDescLibrarySpaceID := fileFields[9].Descriptor()
-	// file.DefaultLibrarySpaceID holds the default value on creation for the library_space_id field.
-	file.DefaultLibrarySpaceID = fileDescLibrarySpaceID.Default.(string)
-	// fileDescLibraryPageID is the schema descriptor for library_page_id field.
-	fileDescLibraryPageID := fileFields[10].Descriptor()
-	// file.DefaultLibraryPageID holds the default value on creation for the library_page_id field.
-	file.DefaultLibraryPageID = fileDescLibraryPageID.Default.(string)
 	// fileDescLibraryHidden is the schema descriptor for library_hidden field.
-	fileDescLibraryHidden := fileFields[11].Descriptor()
+	fileDescLibraryHidden := fileFields[9].Descriptor()
 	// file.DefaultLibraryHidden holds the default value on creation for the library_hidden field.
 	file.DefaultLibraryHidden = fileDescLibraryHidden.Default.(bool)
 	// fileDescCreatedAt is the schema descriptor for created_at field.
-	fileDescCreatedAt := fileFields[12].Descriptor()
+	fileDescCreatedAt := fileFields[10].Descriptor()
 	// file.DefaultCreatedAt holds the default value on creation for the created_at field.
 	file.DefaultCreatedAt = fileDescCreatedAt.Default.(int64)
 	// fileDescPath is the schema descriptor for path field.
-	fileDescPath := fileFields[13].Descriptor()
+	fileDescPath := fileFields[11].Descriptor()
 	// file.PathValidator is a validator for the "path" field. It is called by the builders before save.
 	file.PathValidator = func() func([]byte) error {
 		validators := fileDescPath.Validators
@@ -1028,23 +1033,19 @@ func init() {
 		}
 	}()
 	// fileDescSearchPath is the schema descriptor for search_path field.
-	fileDescSearchPath := fileFields[14].Descriptor()
+	fileDescSearchPath := fileFields[12].Descriptor()
 	// file.DefaultSearchPath holds the default value on creation for the search_path field.
 	file.DefaultSearchPath = fileDescSearchPath.Default.(string)
 	// fileDescMetaRevision is the schema descriptor for meta_revision field.
-	fileDescMetaRevision := fileFields[19].Descriptor()
+	fileDescMetaRevision := fileFields[17].Descriptor()
 	// file.DefaultMetaRevision holds the default value on creation for the meta_revision field.
 	file.DefaultMetaRevision = fileDescMetaRevision.Default.(int64)
-	// fileDescSearchText is the schema descriptor for search_text field.
-	fileDescSearchText := fileFields[20].Descriptor()
-	// file.DefaultSearchText holds the default value on creation for the search_text field.
-	file.DefaultSearchText = fileDescSearchText.Default.(string)
-	// fileDescSearchIndexed is the schema descriptor for search_indexed field.
-	fileDescSearchIndexed := fileFields[21].Descriptor()
-	// file.DefaultSearchIndexed holds the default value on creation for the search_indexed field.
-	file.DefaultSearchIndexed = fileDescSearchIndexed.Default.(bool)
+	// fileDescOkfHeader is the schema descriptor for okf_header field.
+	fileDescOkfHeader := fileFields[18].Descriptor()
+	// file.DefaultOkfHeader holds the default value on creation for the okf_header field.
+	file.DefaultOkfHeader = fileDescOkfHeader.Default.(string)
 	// fileDescPathHash is the schema descriptor for path_hash field.
-	fileDescPathHash := fileFields[22].Descriptor()
+	fileDescPathHash := fileFields[19].Descriptor()
 	// file.PathHashValidator is a validator for the "path_hash" field. It is called by the builders before save.
 	file.PathHashValidator = func() func([]byte) error {
 		validators := fileDescPathHash.Validators
@@ -1062,15 +1063,15 @@ func init() {
 		}
 	}()
 	// fileDescOriginConversationID is the schema descriptor for origin_conversation_id field.
-	fileDescOriginConversationID := fileFields[23].Descriptor()
+	fileDescOriginConversationID := fileFields[20].Descriptor()
 	// file.DefaultOriginConversationID holds the default value on creation for the origin_conversation_id field.
 	file.DefaultOriginConversationID = fileDescOriginConversationID.Default.(string)
 	// fileDescOriginConversationTitle is the schema descriptor for origin_conversation_title field.
-	fileDescOriginConversationTitle := fileFields[24].Descriptor()
+	fileDescOriginConversationTitle := fileFields[21].Descriptor()
 	// file.DefaultOriginConversationTitle holds the default value on creation for the origin_conversation_title field.
 	file.DefaultOriginConversationTitle = fileDescOriginConversationTitle.Default.(string)
 	// fileDescAttachmentSubmissionKey is the schema descriptor for attachment_submission_key field.
-	fileDescAttachmentSubmissionKey := fileFields[25].Descriptor()
+	fileDescAttachmentSubmissionKey := fileFields[22].Descriptor()
 	// file.DefaultAttachmentSubmissionKey holds the default value on creation for the attachment_submission_key field.
 	file.DefaultAttachmentSubmissionKey = fileDescAttachmentSubmissionKey.Default.(string)
 	goalFields := schema.Goal{}.Fields()
@@ -1095,24 +1096,10 @@ func init() {
 	goalDescID := goalFields[0].Descriptor()
 	// goal.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	goal.IDValidator = goalDescID.Validators[0].(func(string) error)
-	indexdocumentHooks := schema.IndexDocument{}.Hooks()
-	indexdocument.Hooks[0] = indexdocumentHooks[0]
 	installationFields := schema.Installation{}.Fields()
 	_ = installationFields
-	// installationDescConversationFilesMigrated is the schema descriptor for conversation_files_migrated field.
-	installationDescConversationFilesMigrated := installationFields[1].Descriptor()
-	// installation.DefaultConversationFilesMigrated holds the default value on creation for the conversation_files_migrated field.
-	installation.DefaultConversationFilesMigrated = installationDescConversationFilesMigrated.Default.(bool)
-	// installationDescFilePublicIdsMigrated is the schema descriptor for file_public_ids_migrated field.
-	installationDescFilePublicIdsMigrated := installationFields[2].Descriptor()
-	// installation.DefaultFilePublicIdsMigrated holds the default value on creation for the file_public_ids_migrated field.
-	installation.DefaultFilePublicIdsMigrated = installationDescFilePublicIdsMigrated.Default.(bool)
-	// installationDescMetadataSearchMigrated is the schema descriptor for metadata_search_migrated field.
-	installationDescMetadataSearchMigrated := installationFields[3].Descriptor()
-	// installation.DefaultMetadataSearchMigrated holds the default value on creation for the metadata_search_migrated field.
-	installation.DefaultMetadataSearchMigrated = installationDescMetadataSearchMigrated.Default.(bool)
 	// installationDescBillingCurrency is the schema descriptor for billing_currency field.
-	installationDescBillingCurrency := installationFields[4].Descriptor()
+	installationDescBillingCurrency := installationFields[1].Descriptor()
 	// installation.DefaultBillingCurrency holds the default value on creation for the billing_currency field.
 	installation.DefaultBillingCurrency = installationDescBillingCurrency.Default.(string)
 	// installationDescID is the schema descriptor for id field.
@@ -1605,18 +1592,10 @@ func init() {
 	sidebargroupDescPinned := sidebargroupFields[7].Descriptor()
 	// sidebargroup.DefaultPinned holds the default value on creation for the pinned field.
 	sidebargroup.DefaultPinned = sidebargroupDescPinned.Default.(bool)
-	// sidebargroupDescWorkspaceAccess is the schema descriptor for workspace_access field.
-	sidebargroupDescWorkspaceAccess := sidebargroupFields[8].Descriptor()
-	// sidebargroup.DefaultWorkspaceAccess holds the default value on creation for the workspace_access field.
-	sidebargroup.DefaultWorkspaceAccess = sidebargroupDescWorkspaceAccess.Default.(bool)
 	// sidebargroupDescWorkspaceFolderID is the schema descriptor for workspace_folder_id field.
-	sidebargroupDescWorkspaceFolderID := sidebargroupFields[9].Descriptor()
+	sidebargroupDescWorkspaceFolderID := sidebargroupFields[8].Descriptor()
 	// sidebargroup.DefaultWorkspaceFolderID holds the default value on creation for the workspace_folder_id field.
 	sidebargroup.DefaultWorkspaceFolderID = sidebargroupDescWorkspaceFolderID.Default.(int64)
-	// sidebargroupDescKnowledgeReferences is the schema descriptor for knowledge_references field.
-	sidebargroupDescKnowledgeReferences := sidebargroupFields[10].Descriptor()
-	// sidebargroup.DefaultKnowledgeReferences holds the default value on creation for the knowledge_references field.
-	sidebargroup.DefaultKnowledgeReferences = sidebargroupDescKnowledgeReferences.Default.(jsontext.Value)
 	// sidebargroupDescID is the schema descriptor for id field.
 	sidebargroupDescID := sidebargroupFields[0].Descriptor()
 	// sidebargroup.IDValidator is a validator for the "id" field. It is called by the builders before save.
@@ -1627,46 +1606,6 @@ func init() {
 	sidebarversionDescVersion := sidebarversionFields[2].Descriptor()
 	// sidebarversion.DefaultVersion holds the default value on creation for the version field.
 	sidebarversion.DefaultVersion = sidebarversionDescVersion.Default.(int64)
-	specialfileHooks := schema.SpecialFile{}.Hooks()
-	specialfile.Hooks[0] = specialfileHooks[0]
-	specialfileFields := schema.SpecialFile{}.Fields()
-	_ = specialfileFields
-	// specialfileDescPath is the schema descriptor for path field.
-	specialfileDescPath := specialfileFields[3].Descriptor()
-	// specialfile.PathValidator is a validator for the "path" field. It is called by the builders before save.
-	specialfile.PathValidator = func() func([]byte) error {
-		validators := specialfileDescPath.Validators
-		fns := [...]func([]byte) error{
-			validators[0].(func([]byte) error),
-			validators[1].(func([]byte) error),
-		}
-		return func(_path []byte) error {
-			for _, fn := range fns {
-				if err := fn(_path); err != nil {
-					return err
-				}
-			}
-			return nil
-		}
-	}()
-	// specialfileDescPathHash is the schema descriptor for path_hash field.
-	specialfileDescPathHash := specialfileFields[7].Descriptor()
-	// specialfile.PathHashValidator is a validator for the "path_hash" field. It is called by the builders before save.
-	specialfile.PathHashValidator = func() func([]byte) error {
-		validators := specialfileDescPathHash.Validators
-		fns := [...]func([]byte) error{
-			validators[0].(func([]byte) error),
-			validators[1].(func([]byte) error),
-		}
-		return func(path_hash []byte) error {
-			for _, fn := range fns {
-				if err := fn(path_hash); err != nil {
-					return err
-				}
-			}
-			return nil
-		}
-	}()
 	storagechangeFields := schema.StorageChange{}.Fields()
 	_ = storagechangeFields
 	// storagechangeDescPublicID is the schema descriptor for public_id field.
@@ -1695,10 +1634,6 @@ func init() {
 	storagegrantDescJoinedSequence := storagegrantFields[6].Descriptor()
 	// storagegrant.DefaultJoinedSequence holds the default value on creation for the joined_sequence field.
 	storagegrant.DefaultJoinedSequence = storagegrantDescJoinedSequence.Default.(int64)
-	// storagegrantDescSkillVersion is the schema descriptor for skill_version field.
-	storagegrantDescSkillVersion := storagegrantFields[7].Descriptor()
-	// storagegrant.DefaultSkillVersion holds the default value on creation for the skill_version field.
-	storagegrant.DefaultSkillVersion = storagegrantDescSkillVersion.Default.(string)
 	storagetermFields := schema.StorageTerm{}.Fields()
 	_ = storagetermFields
 	// storagetermDescNodeID is the schema descriptor for node_id field.
@@ -1823,24 +1758,28 @@ func init() {
 	trashfileDescPublicID := trashfileFields[1].Descriptor()
 	// trashfile.DefaultPublicID holds the default value on creation for the public_id field.
 	trashfile.DefaultPublicID = trashfileDescPublicID.Default.(string)
-	// trashfileDescKind is the schema descriptor for kind field.
-	trashfileDescKind := trashfileFields[3].Descriptor()
-	// trashfile.DefaultKind holds the default value on creation for the kind field.
-	trashfile.DefaultKind = trashfileDescKind.Default.(string)
+	// trashfileDescNamespace is the schema descriptor for namespace field.
+	trashfileDescNamespace := trashfileFields[3].Descriptor()
+	// trashfile.DefaultNamespace holds the default value on creation for the namespace field.
+	trashfile.DefaultNamespace = trashfileDescNamespace.Default.(string)
+	// trashfileDescMediaClass is the schema descriptor for media_class field.
+	trashfileDescMediaClass := trashfileFields[4].Descriptor()
+	// trashfile.DefaultMediaClass holds the default value on creation for the media_class field.
+	trashfile.DefaultMediaClass = trashfileDescMediaClass.Default.(string)
 	// trashfileDescLibraryParentID is the schema descriptor for library_parent_id field.
-	trashfileDescLibraryParentID := trashfileFields[4].Descriptor()
+	trashfileDescLibraryParentID := trashfileFields[5].Descriptor()
 	// trashfile.DefaultLibraryParentID holds the default value on creation for the library_parent_id field.
 	trashfile.DefaultLibraryParentID = trashfileDescLibraryParentID.Default.(int64)
 	// trashfileDescCreatedAt is the schema descriptor for created_at field.
-	trashfileDescCreatedAt := trashfileFields[5].Descriptor()
+	trashfileDescCreatedAt := trashfileFields[6].Descriptor()
 	// trashfile.DefaultCreatedAt holds the default value on creation for the created_at field.
 	trashfile.DefaultCreatedAt = trashfileDescCreatedAt.Default.(int64)
 	// trashfileDescLibrarySource is the schema descriptor for library_source field.
-	trashfileDescLibrarySource := trashfileFields[6].Descriptor()
+	trashfileDescLibrarySource := trashfileFields[7].Descriptor()
 	// trashfile.DefaultLibrarySource holds the default value on creation for the library_source field.
 	trashfile.DefaultLibrarySource = trashfileDescLibrarySource.Default.(string)
 	// trashfileDescPath is the schema descriptor for path field.
-	trashfileDescPath := trashfileFields[7].Descriptor()
+	trashfileDescPath := trashfileFields[8].Descriptor()
 	// trashfile.PathValidator is a validator for the "path" field. It is called by the builders before save.
 	trashfile.PathValidator = func() func([]byte) error {
 		validators := trashfileDescPath.Validators
@@ -1858,19 +1797,19 @@ func init() {
 		}
 	}()
 	// trashfileDescNodeID is the schema descriptor for node_id field.
-	trashfileDescNodeID := trashfileFields[11].Descriptor()
+	trashfileDescNodeID := trashfileFields[12].Descriptor()
 	// trashfile.DefaultNodeID holds the default value on creation for the node_id field.
 	trashfile.DefaultNodeID = trashfileDescNodeID.Default.(int64)
 	// trashfileDescMetaRevision is the schema descriptor for meta_revision field.
-	trashfileDescMetaRevision := trashfileFields[13].Descriptor()
+	trashfileDescMetaRevision := trashfileFields[14].Descriptor()
 	// trashfile.DefaultMetaRevision holds the default value on creation for the meta_revision field.
 	trashfile.DefaultMetaRevision = trashfileDescMetaRevision.Default.(int64)
-	// trashfileDescSearchText is the schema descriptor for search_text field.
-	trashfileDescSearchText := trashfileFields[14].Descriptor()
-	// trashfile.DefaultSearchText holds the default value on creation for the search_text field.
-	trashfile.DefaultSearchText = trashfileDescSearchText.Default.(string)
+	// trashfileDescOkfHeader is the schema descriptor for okf_header field.
+	trashfileDescOkfHeader := trashfileFields[15].Descriptor()
+	// trashfile.DefaultOkfHeader holds the default value on creation for the okf_header field.
+	trashfile.DefaultOkfHeader = trashfileDescOkfHeader.Default.(string)
 	// trashfileDescPathHash is the schema descriptor for path_hash field.
-	trashfileDescPathHash := trashfileFields[15].Descriptor()
+	trashfileDescPathHash := trashfileFields[16].Descriptor()
 	// trashfile.PathHashValidator is a validator for the "path_hash" field. It is called by the builders before save.
 	trashfile.PathHashValidator = func() func([]byte) error {
 		validators := trashfileDescPathHash.Validators
@@ -1888,11 +1827,11 @@ func init() {
 		}
 	}()
 	// trashfileDescOriginConversationID is the schema descriptor for origin_conversation_id field.
-	trashfileDescOriginConversationID := trashfileFields[16].Descriptor()
+	trashfileDescOriginConversationID := trashfileFields[17].Descriptor()
 	// trashfile.DefaultOriginConversationID holds the default value on creation for the origin_conversation_id field.
 	trashfile.DefaultOriginConversationID = trashfileDescOriginConversationID.Default.(string)
 	// trashfileDescOriginConversationTitle is the schema descriptor for origin_conversation_title field.
-	trashfileDescOriginConversationTitle := trashfileFields[17].Descriptor()
+	trashfileDescOriginConversationTitle := trashfileFields[18].Descriptor()
 	// trashfile.DefaultOriginConversationTitle holds the default value on creation for the origin_conversation_title field.
 	trashfile.DefaultOriginConversationTitle = trashfileDescOriginConversationTitle.Default.(string)
 	trashitemFields := schema.TrashItem{}.Fields()
@@ -1927,134 +1866,6 @@ func init() {
 	usagemonthDescTokens := usagemonthFields[3].Descriptor()
 	// usagemonth.DefaultTokens holds the default value on creation for the tokens field.
 	usagemonth.DefaultTokens = usagemonthDescTokens.Default.(int64)
-	wikiattachmentFields := schema.WikiAttachment{}.Fields()
-	_ = wikiattachmentFields
-	// wikiattachmentDescID is the schema descriptor for id field.
-	wikiattachmentDescID := wikiattachmentFields[0].Descriptor()
-	// wikiattachment.IDValidator is a validator for the "id" field. It is called by the builders before save.
-	wikiattachment.IDValidator = wikiattachmentDescID.Validators[0].(func(string) error)
-	wikicommentFields := schema.WikiComment{}.Fields()
-	_ = wikicommentFields
-	// wikicommentDescParentID is the schema descriptor for parent_id field.
-	wikicommentDescParentID := wikicommentFields[2].Descriptor()
-	// wikicomment.DefaultParentID holds the default value on creation for the parent_id field.
-	wikicomment.DefaultParentID = wikicommentDescParentID.Default.(string)
-	// wikicommentDescResolved is the schema descriptor for resolved field.
-	wikicommentDescResolved := wikicommentFields[6].Descriptor()
-	// wikicomment.DefaultResolved holds the default value on creation for the resolved field.
-	wikicomment.DefaultResolved = wikicommentDescResolved.Default.(bool)
-	// wikicommentDescID is the schema descriptor for id field.
-	wikicommentDescID := wikicommentFields[0].Descriptor()
-	// wikicomment.IDValidator is a validator for the "id" field. It is called by the builders before save.
-	wikicomment.IDValidator = wikicommentDescID.Validators[0].(func(string) error)
-	wikimemberFields := schema.WikiMember{}.Fields()
-	_ = wikimemberFields
-	// wikimemberDescJoinedAt is the schema descriptor for joined_at field.
-	wikimemberDescJoinedAt := wikimemberFields[5].Descriptor()
-	// wikimember.DefaultJoinedAt holds the default value on creation for the joined_at field.
-	wikimember.DefaultJoinedAt = wikimemberDescJoinedAt.Default.(int64)
-	// wikimemberDescID is the schema descriptor for id field.
-	wikimemberDescID := wikimemberFields[0].Descriptor()
-	// wikimember.IDValidator is a validator for the "id" field. It is called by the builders before save.
-	wikimember.IDValidator = wikimemberDescID.Validators[0].(func(string) error)
-	wikioperationFields := schema.WikiOperation{}.Fields()
-	_ = wikioperationFields
-	// wikioperationDescID is the schema descriptor for id field.
-	wikioperationDescID := wikioperationFields[0].Descriptor()
-	// wikioperation.IDValidator is a validator for the "id" field. It is called by the builders before save.
-	wikioperation.IDValidator = wikioperationDescID.Validators[0].(func(string) error)
-	wikipageFields := schema.WikiPage{}.Fields()
-	_ = wikipageFields
-	// wikipageDescParentID is the schema descriptor for parent_id field.
-	wikipageDescParentID := wikipageFields[2].Descriptor()
-	// wikipage.DefaultParentID holds the default value on creation for the parent_id field.
-	wikipage.DefaultParentID = wikipageDescParentID.Default.(string)
-	// wikipageDescRevision is the schema descriptor for revision field.
-	wikipageDescRevision := wikipageFields[7].Descriptor()
-	// wikipage.DefaultRevision holds the default value on creation for the revision field.
-	wikipage.DefaultRevision = wikipageDescRevision.Default.(int64)
-	// wikipageDescMetadataRevision is the schema descriptor for metadata_revision field.
-	wikipageDescMetadataRevision := wikipageFields[8].Descriptor()
-	// wikipage.DefaultMetadataRevision holds the default value on creation for the metadata_revision field.
-	wikipage.DefaultMetadataRevision = wikipageDescMetadataRevision.Default.(int64)
-	// wikipageDescDeletedAt is the schema descriptor for deleted_at field.
-	wikipageDescDeletedAt := wikipageFields[11].Descriptor()
-	// wikipage.DefaultDeletedAt holds the default value on creation for the deleted_at field.
-	wikipage.DefaultDeletedAt = wikipageDescDeletedAt.Default.(int64)
-	// wikipageDescID is the schema descriptor for id field.
-	wikipageDescID := wikipageFields[0].Descriptor()
-	// wikipage.IDValidator is a validator for the "id" field. It is called by the builders before save.
-	wikipage.IDValidator = wikipageDescID.Validators[0].(func(string) error)
-	wikirevisionFields := schema.WikiRevision{}.Fields()
-	_ = wikirevisionFields
-	// wikirevisionDescAuthorName is the schema descriptor for author_name field.
-	wikirevisionDescAuthorName := wikirevisionFields[3].Descriptor()
-	// wikirevision.DefaultAuthorName holds the default value on creation for the author_name field.
-	wikirevision.DefaultAuthorName = wikirevisionDescAuthorName.Default.(string)
-	// wikirevisionDescKind is the schema descriptor for kind field.
-	wikirevisionDescKind := wikirevisionFields[7].Descriptor()
-	// wikirevision.DefaultKind holds the default value on creation for the kind field.
-	wikirevision.DefaultKind = wikirevisionDescKind.Default.(string)
-	// wikirevisionDescListed is the schema descriptor for listed field.
-	wikirevisionDescListed := wikirevisionFields[8].Descriptor()
-	// wikirevision.DefaultListed holds the default value on creation for the listed field.
-	wikirevision.DefaultListed = wikirevisionDescListed.Default.(bool)
-	// wikirevisionDescGroupedAt is the schema descriptor for grouped_at field.
-	wikirevisionDescGroupedAt := wikirevisionFields[9].Descriptor()
-	// wikirevision.DefaultGroupedAt holds the default value on creation for the grouped_at field.
-	wikirevision.DefaultGroupedAt = wikirevisionDescGroupedAt.Default.(int64)
-	// wikirevisionDescID is the schema descriptor for id field.
-	wikirevisionDescID := wikirevisionFields[0].Descriptor()
-	// wikirevision.IDValidator is a validator for the "id" field. It is called by the builders before save.
-	wikirevision.IDValidator = wikirevisionDescID.Validators[0].(func(string) error)
-	wikisearchdocumentFields := schema.WikiSearchDocument{}.Fields()
-	_ = wikisearchdocumentFields
-	// wikisearchdocumentDescPageID is the schema descriptor for page_id field.
-	wikisearchdocumentDescPageID := wikisearchdocumentFields[0].Descriptor()
-	// wikisearchdocument.PageIDValidator is a validator for the "page_id" field. It is called by the builders before save.
-	wikisearchdocument.PageIDValidator = wikisearchdocumentDescPageID.Validators[0].(func(string) error)
-	wikisearchtermFields := schema.WikiSearchTerm{}.Fields()
-	_ = wikisearchtermFields
-	// wikisearchtermDescTerm is the schema descriptor for term field.
-	wikisearchtermDescTerm := wikisearchtermFields[2].Descriptor()
-	// wikisearchterm.TermValidator is a validator for the "term" field. It is called by the builders before save.
-	wikisearchterm.TermValidator = func() func(string) error {
-		validators := wikisearchtermDescTerm.Validators
-		fns := [...]func(string) error{
-			validators[0].(func(string) error),
-			validators[1].(func(string) error),
-		}
-		return func(term string) error {
-			for _, fn := range fns {
-				if err := fn(term); err != nil {
-					return err
-				}
-			}
-			return nil
-		}
-	}()
-	// wikisearchtermDescWeight is the schema descriptor for weight field.
-	wikisearchtermDescWeight := wikisearchtermFields[3].Descriptor()
-	// wikisearchterm.WeightValidator is a validator for the "weight" field. It is called by the builders before save.
-	wikisearchterm.WeightValidator = wikisearchtermDescWeight.Validators[0].(func(int) error)
-	wikispaceFields := schema.WikiSpace{}.Fields()
-	_ = wikispaceFields
-	// wikispaceDescStorageNodeID is the schema descriptor for storage_node_id field.
-	wikispaceDescStorageNodeID := wikispaceFields[2].Descriptor()
-	// wikispace.DefaultStorageNodeID holds the default value on creation for the storage_node_id field.
-	wikispace.DefaultStorageNodeID = wikispaceDescStorageNodeID.Default.(int64)
-	// wikispaceDescMetadataRevision is the schema descriptor for metadata_revision field.
-	wikispaceDescMetadataRevision := wikispaceFields[5].Descriptor()
-	// wikispace.DefaultMetadataRevision holds the default value on creation for the metadata_revision field.
-	wikispace.DefaultMetadataRevision = wikispaceDescMetadataRevision.Default.(int64)
-	// wikispaceDescDeletedAt is the schema descriptor for deleted_at field.
-	wikispaceDescDeletedAt := wikispaceFields[8].Descriptor()
-	// wikispace.DefaultDeletedAt holds the default value on creation for the deleted_at field.
-	wikispace.DefaultDeletedAt = wikispaceDescDeletedAt.Default.(int64)
-	// wikispaceDescID is the schema descriptor for id field.
-	wikispaceDescID := wikispaceFields[0].Descriptor()
-	// wikispace.IDValidator is a validator for the "id" field. It is called by the builders before save.
-	wikispace.IDValidator = wikispaceDescID.Validators[0].(func(string) error)
 }
 
 const (

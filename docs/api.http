@@ -285,7 +285,7 @@ Authorization: Bearer {{token}}
 # draft (optional string) — Draft text to restore when the message is withdrawn to the composer. Omit to use the message body.
 # skills (repeated cloud.v1.ComposerSkill) — Skills selected for this message.
 # knowledgeReferences (repeated cloud.v1.KnowledgeReference) — Knowledge sources explicitly selected for this message.
-# knowledgeContext (cloud.v1.KnowledgeReference) — Knowledge space and page context captured at submission. An empty message clears the default context.
+# knowledgeContext (cloud.v1.KnowledgeReference) — Page context captured at submission. An empty message clears the default context.
 # composerContent (cloud.v1.ComposerContent) — When present, determines text, draft, skills and explicit knowledge references.
 # @name SendClaraMessage
 POST {{host}}/cloud.v1.CloudService/SendClaraMessage
@@ -311,7 +311,6 @@ Authorization: Bearer {{token}}
   "skills": [],
   "knowledgeReferences": [],
   "knowledgeContext": {
-    "spaceId": "<spaceId>",
     "pageId": "<pageId>"
   },
   "composerContent": {
@@ -606,9 +605,6 @@ Authorization: Bearer {{token}}
     "id": "<id>",
     "title": "<title>",
     "collapsed": false,
-    "knowledgeSources": {
-      "spaceIds": []
-    },
     "folderPath": "<folderPath>"
   },
   "version": "0"
@@ -2170,7 +2166,6 @@ Authorization: Bearer {{token}}
   "knowledgeReferences": [],
   "knowledgeEdit": false,
   "knowledgeContext": {
-    "spaceId": "<spaceId>",
     "pageId": "<pageId>"
   },
   "composerContent": {
@@ -2536,7 +2531,7 @@ Authorization: Bearer {{token}}
 }
 
 ### ListSkills (streaming)
-# ListSkills streams skills from the account's owned and accepted shared skill packs.
+# ListSkills streams accessible skills.
 # Each data frame carries one ListSkillsResponse batch of skills. The stream ends normally after all batches.
 # /api/rpc/cloud.v1.CloudService/ListSkills
 # The request type is cloud.v1.ListSkillsRequest and the response type is cloud.v1.ListSkillsResponse.
@@ -3984,225 +3979,15 @@ Authorization: Bearer {{token}}
   "summaryOnly": false
 }
 
-# Manages team Wiki pages, membership and collaborative editing.
-
-### ListSpaces
-# ListSpaces lists knowledge spaces the account owns, has joined, or has moved to the trash.
-# cursor (string)
-# trash (bool)
-# query (string) — Match the space name or description.
-# limit (int32)
-# @name ListSpaces
-POST {{host}}/cloud.v1.KnowledgeSpacesService/ListSpaces
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "cursor": "<cursor>",
-  "trash": false,
-  "query": "<query>",
-  "limit": 0
-}
-
-### CreateSpace
-# CreateSpace creates a knowledge space owned by the current account.
-# name (string)
-# description (string)
-# @name CreateSpace
-POST {{host}}/cloud.v1.KnowledgeSpacesService/CreateSpace
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "name": "<name>",
-  "description": "<description>"
-}
-
-### GetSpace
-# GetSpace reads an accessible knowledge space, its content, and the current member role.
-# spaceId (string)
-# @name GetSpace
-POST {{host}}/cloud.v1.KnowledgeSpacesService/GetSpace
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "spaceId": "<spaceId>"
-}
-
-### UpdateSpace
-# UpdateSpace changes a knowledge space's name, description, and Markdown content.
-# spaceId (string)
-# name (string)
-# description (string)
-# baseMetadataRevision (optional int64)
-# markdown (optional string) — Supply the base version when updating the body. Omit the body to keep the existing content or provide an empty string to clear it.
-# @name UpdateSpace
-POST {{host}}/cloud.v1.KnowledgeSpacesService/UpdateSpace
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "spaceId": "<spaceId>",
-  "name": "<name>",
-  "description": "<description>"
-}
-
-### DeleteSpace
-# DeleteSpace moves an owned space to the trash.
-# spaceId (string)
-# @name DeleteSpace
-POST {{host}}/cloud.v1.KnowledgeSpacesService/DeleteSpace
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "spaceId": "<spaceId>"
-}
-
-### RestoreSpace
-# RestoreSpace restores an owned space from the trash.
-# spaceId (string)
-# @name RestoreSpace
-POST {{host}}/cloud.v1.KnowledgeSpacesService/RestoreSpace
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "spaceId": "<spaceId>"
-}
-
-### ListKnowledgeTrash
-# ListKnowledgeTrash paginates spaces and pages the account can restore, sorted by deletion time.
-# cursor (string)
-# query (string) — Case-insensitive substring of a deleted page or space name. Empty lists all entries.
-# @name ListKnowledgeTrash
-POST {{host}}/cloud.v1.KnowledgeSpacesService/ListKnowledgeTrash
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "cursor": "<cursor>",
-  "query": "<query>"
-}
-
-### PurgeKnowledgeTrash
-# PurgeKnowledgeTrash permanently deletes an owned trash entry. Omit the page ID to delete the entire space.
-# spaceId (string)
-# pageId (string)
-# @name PurgeKnowledgeTrash
-POST {{host}}/cloud.v1.KnowledgeSpacesService/PurgeKnowledgeTrash
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "spaceId": "<spaceId>",
-  "pageId": "<pageId>"
-}
-
-### ClearKnowledgeTrash
-# ClearKnowledgeTrash permanently deletes eligible trashed spaces and pages owned by the current account.
-# @name ClearKnowledgeTrash
-POST {{host}}/cloud.v1.KnowledgeSpacesService/ClearKnowledgeTrash
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{}
-
-### ListMembers
-# ListMembers lists space members.
-# spaceId (string)
-# @name ListMembers
-POST {{host}}/cloud.v1.KnowledgeSpacesService/ListMembers
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "spaceId": "<spaceId>"
-}
-
-### RemoveMember
-# RemoveMember removes a member and revokes space access.
-# spaceId (string)
-# accountId (string)
-# @name RemoveMember
-POST {{host}}/cloud.v1.KnowledgeSpacesService/RemoveMember
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "spaceId": "<spaceId>",
-  "accountId": "<accountId>"
-}
-
-### UpdateMember
-# UpdateMember changes a member's edit or read access.
-# spaceId (string)
-# accountId (string)
-# role (string)
-# @name UpdateMember
-POST {{host}}/cloud.v1.KnowledgeSpacesService/UpdateMember
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "spaceId": "<spaceId>",
-  "accountId": "<accountId>",
-  "role": "<role>"
-}
-
-### ListPages
-# ListPages lists a space's pages with cursor pagination.
-# spaceId (string)
-# parentId (string) — Deprecated. Leave empty to list the space's pages.
-# cursor (string)
-# trash (bool)
-# @name ListPages
-POST {{host}}/cloud.v1.KnowledgeSpacesService/ListPages
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "spaceId": "<spaceId>",
-  "parentId": "<parentId>",
-  "cursor": "<cursor>",
-  "trash": false
-}
+# Edits file-backed library pages, memories and skill manifests.
 
 ### SearchPages
 # SearchPages searches pages the account can access.
 # query (string)
-# spaceIds (repeated string)
 # limit (int32)
 # cursor (string)
 # @name SearchPages
-POST {{host}}/cloud.v1.KnowledgeSpacesService/SearchPages
+POST {{host}}/cloud.v1.PagesService/SearchPages
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -4210,213 +3995,147 @@ Authorization: Bearer {{token}}
 
 {
   "query": "<query>",
-  "spaceIds": [],
   "limit": 0,
   "cursor": "<cursor>"
 }
 
 ### CreatePage
-# CreatePage creates a collaborative Markdown page in the space.
-# spaceId (string)
-# parentId (string) — Deprecated. Leave empty to create the page in the space.
+# CreatePage creates a collaborative Markdown page in a library folder.
+# parentId (string)
 # title (string)
 # description (string)
 # tags (repeated string)
 # markdown (string)
+# kind (string) — Defaults to page. Memory creates a Markdown file and skill creates a directory with SKILL.md.
+# frontmatterJson (optional string)
 # @name CreatePage
-POST {{host}}/cloud.v1.KnowledgeSpacesService/CreatePage
+POST {{host}}/cloud.v1.PagesService/CreatePage
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
 Authorization: Bearer {{token}}
 
 {
-  "spaceId": "<spaceId>",
   "parentId": "<parentId>",
   "title": "<title>",
   "description": "<description>",
   "tags": [],
-  "markdown": "<markdown>"
+  "markdown": "<markdown>",
+  "kind": "<kind>"
 }
 
 ### GetPage
-# GetPage reads an accessible Markdown page and its editing state.
-# spaceId (string)
+# GetPage reads a page or memory by file ID, or SKILL.md by its directory ID.
 # pageId (string)
 # @name GetPage
-POST {{host}}/cloud.v1.KnowledgeSpacesService/GetPage
+POST {{host}}/cloud.v1.PagesService/GetPage
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
 Authorization: Bearer {{token}}
 
 {
-  "spaceId": "<spaceId>",
   "pageId": "<pageId>"
 }
 
 ### UpdatePage
-# UpdatePage changes a page's title and search metadata.
-# spaceId (string)
+# UpdatePage commits frontmatter and renames the file or skill directory when its title changes.
 # pageId (string)
-# parentId (string) — Deprecated. Leave empty. A page belongs directly to its space.
 # title (string)
 # description (string)
 # tags (repeated string)
 # baseRevision (int64)
 # baseMetadataRevision (optional int64)
+# sessionId (string)
+# frontmatterJson (optional string) — Omit to keep additional frontmatter unchanged.
 # @name UpdatePage
-POST {{host}}/cloud.v1.KnowledgeSpacesService/UpdatePage
+POST {{host}}/cloud.v1.PagesService/UpdatePage
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
 Authorization: Bearer {{token}}
 
 {
-  "spaceId": "<spaceId>",
   "pageId": "<pageId>",
-  "parentId": "<parentId>",
   "title": "<title>",
   "description": "<description>",
   "tags": [],
-  "baseRevision": "0"
-}
-
-### DeletePage
-# DeletePage moves a page to the trash.
-# spaceId (string)
-# pageId (string)
-# @name DeletePage
-POST {{host}}/cloud.v1.KnowledgeSpacesService/DeletePage
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "spaceId": "<spaceId>",
-  "pageId": "<pageId>"
-}
-
-### RestorePage
-# RestorePage restores a deleted page to its space.
-# spaceId (string)
-# pageId (string)
-# @name RestorePage
-POST {{host}}/cloud.v1.KnowledgeSpacesService/RestorePage
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "spaceId": "<spaceId>",
-  "pageId": "<pageId>"
-}
-
-### ListAttachments
-# ListAttachments reads the page attachment list.
-# spaceId (string)
-# pageId (string)
-# @name ListAttachments
-POST {{host}}/cloud.v1.KnowledgeSpacesService/ListAttachments
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "spaceId": "<spaceId>",
-  "pageId": "<pageId>"
-}
-
-### CopyAttachment
-# CopyAttachment adds a file from the account library to a shared page.
-# spaceId (string)
-# pageId (string)
-# sourcePath (string)
-# @name CopyAttachment
-POST {{host}}/cloud.v1.KnowledgeSpacesService/CopyAttachment
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "spaceId": "<spaceId>",
-  "pageId": "<pageId>",
-  "sourcePath": "<sourcePath>"
+  "baseRevision": "0",
+  "sessionId": "<sessionId>"
 }
 
 ### ApplyPageSteps
 # ApplyPageSteps validates and commits idempotent editing steps or raw Markdown against a base version.
-# spaceId (string)
 # pageId (string)
 # baseRevision (int64)
 # clientId (string)
 # operationId (string)
 # stepsJson (repeated string)
 # markdown (optional string) — Raw Markdown, mutually exclusive with steps_json. Provide an empty string to clear the body.
+# sessionId (string)
 # @name ApplyPageSteps
-POST {{host}}/cloud.v1.KnowledgeSpacesService/ApplyPageSteps
+POST {{host}}/cloud.v1.PagesService/ApplyPageSteps
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
 Authorization: Bearer {{token}}
 
 {
-  "spaceId": "<spaceId>",
   "pageId": "<pageId>",
   "baseRevision": "0",
   "clientId": "<clientId>",
   "operationId": "<operationId>",
-  "stepsJson": []
+  "stepsJson": [],
+  "sessionId": "<sessionId>"
 }
 
 ### WatchPage (streaming)
 # WatchPage subscribes to page collaboration state.
 # Each WatchKnowledgePageResponse frame carries editing steps, a reset snapshot, or online cursor positions.
-# /api/rpc/cloud.v1.KnowledgeSpacesService/WatchPage
+# /api/rpc/cloud.v1.PagesService/WatchPage
 # The request type is cloud.v1.WatchKnowledgePageRequest and the response type is cloud.v1.WatchKnowledgePageResponse.
 # Call with a Connect client. See https://connectrpc.com/docs/protocol/ for the protocol.
 
 ### UpdatePagePresence
 # UpdatePagePresence updates the collaboration cursor for an active browser tab.
-# spaceId (string)
 # pageId (string)
 # clientId (string)
 # revision (int64)
 # anchor (uint32)
 # head (uint32)
+# mode (string)
+# field (string)
+# draft (optional string)
+# sessionId (string)
 # @name UpdatePagePresence
-POST {{host}}/cloud.v1.KnowledgeSpacesService/UpdatePagePresence
+POST {{host}}/cloud.v1.PagesService/UpdatePagePresence
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
 Authorization: Bearer {{token}}
 
 {
-  "spaceId": "<spaceId>",
   "pageId": "<pageId>",
   "clientId": "<clientId>",
   "revision": "0",
   "anchor": 0,
-  "head": 0
+  "head": 0,
+  "mode": "<mode>",
+  "field": "<field>",
+  "sessionId": "<sessionId>"
 }
 
 ### OpenPageChat
 # OpenPageChat is a compatibility endpoint that resumes or creates a visible ordinary conversation using page context metadata.
-# spaceId (string)
 # pageId (string)
 # @name OpenPageChat
-POST {{host}}/cloud.v1.KnowledgeSpacesService/OpenPageChat
+POST {{host}}/cloud.v1.PagesService/OpenPageChat
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
 Authorization: Bearer {{token}}
 
 {
-  "spaceId": "<spaceId>",
   "pageId": "<pageId>"
 }
 
@@ -4435,8 +4154,7 @@ Authorization: Bearer {{token}}
 
 {
   "target": {
-    "entryId": "<entryId>",
-    "spaceId": "<spaceId>"
+    "entryId": "<entryId>"
   },
   "options": {
     "role": "<role>",
@@ -4447,8 +4165,7 @@ Authorization: Bearer {{token}}
 
 ### ListShareLinks
 # ListShareLinks lists the invitation links for a resource owned by the caller.
-# entryId (string) — Set exactly one resource ID. A Wiki page uses its space ID.
-# spaceId (string)
+# entryId (string) — Set exactly one resource ID.
 # @name ListShareLinks
 POST {{host}}/cloud.v1.SharingService/ListShareLinks
 Content-Type: application/json
@@ -4457,8 +4174,7 @@ Connect-Protocol-Version: 1
 Authorization: Bearer {{token}}
 
 {
-  "entryId": "<entryId>",
-  "spaceId": "<spaceId>"
+  "entryId": "<entryId>"
 }
 
 ### UpdateShareLink
@@ -4475,8 +4191,7 @@ Authorization: Bearer {{token}}
 
 {
   "target": {
-    "entryId": "<entryId>",
-    "spaceId": "<spaceId>"
+    "entryId": "<entryId>"
   },
   "linkId": "<linkId>",
   "options": {
@@ -4499,8 +4214,7 @@ Authorization: Bearer {{token}}
 
 {
   "target": {
-    "entryId": "<entryId>",
-    "spaceId": "<spaceId>"
+    "entryId": "<entryId>"
   },
   "linkId": "<linkId>"
 }

@@ -4,7 +4,7 @@ Startup environment variables are listed in [`.env.example`](../../.env.example)
 
 ## Runtime settings
 
-In **Administration → Runtime settings**, configure account registration, Agent concurrency, the per-file size limit, and trash retention. The database stores the settings, and the audit log records changes. Shortening trash retention can expire Wiki pages and knowledge spaces that already exceed the new retention period. Ordinary files follow the expiration recorded at deletion. Environment variables configure the database connection and startup keys.
+In **Administration → Runtime settings**, configure account registration, Agent concurrency, the per-file size limit, and trash retention. The database stores the settings, and the audit log records changes. Entries in the trash follow the expiration recorded at deletion. Environment variables configure the database connection and startup keys.
 
 Open **Administration → System → Processing limits** (`/admin/limits`) to configure file-type overrides and per-feature limits. See [runtime limits and complete results](limits.md) for defaults and continuation behavior.
 
@@ -20,9 +20,9 @@ Disabling heartbeats stops new scheduled checks and checks triggered by follows.
 
 - Open **Administration → File management** (`/admin/blobs`) to find objects by digest prefix or reference status, check MIME types, preview or download content, and inspect the accounts and paths that reference each object. The account list includes files in trash. Sharing access alone does not count as a reference.
 
-  Sort by size, creation time, or last use in either direction. Last use tracks writes, reuse, and reference releases. Reading a file leaves this time unchanged. Objects created before creation tracking show an unknown creation time and sort last by creation time.
+  Sort by size, creation time, or last use in either direction. Last use tracks writes, reuse, and reference releases. Reading a file leaves this time unchanged.
 
-  Permanent deletion applies across all accounts. Review the impact and confirm a second time for referenced objects. Deleting a Wiki page document also removes its attachments, comments, and revisions. Deleting `space.md` clears only the home page body. Deleting `SKILL.md` removes that skill's directory and preserves the rest of the pack. If storage cleanup fails, the reference changes have already committed. Retry the failed objects from the result dialog.
+  Permanent deletion applies across all accounts. Review the impact and confirm a second time for referenced objects. Deleting a skill manifest removes the skill directory. If storage cleanup fails, the reference changes have already committed. Retry the failed objects from the result dialog.
 
 - `BLOB_BACKEND=localfs` stores objects under `DATA_ROOT/blobs`. Blob storage is independent of the database. Migrate existing objects before switching blob backends.
 
@@ -122,3 +122,9 @@ Cloud enables `ffmpeg` and `ffprobe` by default. Set `FFMPEG_ENABLED=false` and 
 
 - Runtime logs go to stderr and are colored by level in interactive terminals. `STD_LOG_LEVEL` defaults to `info`, and `DEBUG=true` enables local debug logging. Set `LOG_FILE` to also write JSON logs. The deployment handles log rotation.
 - Set `GLUGLOG_ENDPOINT` to batch runtime logs to Gluglog. `GLUGLOG_TENANT_ID` defaults to `default`. `GLUGLOG_LEVEL` controls the upload level independently and defaults to `info`.
+
+### ZIP storage
+
+The worker uses `DATA_ROOT/archives/<job-id>` for uploaded parts, expanded data, ZIP output, central records and a SQLite index. Allow disk space for compressed and expanded data at the same time. S3 deployments also cache the completed archive in `.transfers/archives/`. Select the existing S3 relay or presigned upload mode and relay or redirect download mode. Direct browser part uploads require a CORS policy exposing the `ETag` response header.
+
+The worker requeues interrupted jobs at startup. Completed results, failed jobs, and inactive uploads expire after `BLOB_GRACE` (24 hours by default). Cancelled jobs are eligible immediately. Cleanup runs at minute intervals between jobs and retries later on failure. An open download, an active worker, or a pending conflict decision keeps the relevant data available. Reissue a download ticket from the job while the result is cached.

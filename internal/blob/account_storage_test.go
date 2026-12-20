@@ -32,7 +32,7 @@ func TestAccountNodeMetaSearchAndRestore(t *testing.T) {
 		t.Fatalf("stale meta write = %v", err)
 	}
 	link := createTestShareLink(t, ctx, store, entry.ID, ShareViewer)
-	roots := []SearchRoot{{Account: "one", Scope: Space, Path: root, Virtual: "/mnt/shared/" + entry.ID}}
+	roots := []SearchRoot{{Account: "one", Scope: Space, Path: root, Virtual: "/shared/" + entry.ID}}
 	search := func(cursor string) SearchPage {
 		t.Helper()
 		result, err := store.SearchNodes(ctx, "two", roots, "\u6062\u590d\u624b\u518c", cursor, 1)
@@ -127,7 +127,7 @@ func TestStorageWatchReplaysCommittedChangesAndRechecksGrant(t *testing.T) {
 	}
 }
 
-func TestSharedAgentsFolderExcludesPrivateWorkspacePaths(t *testing.T) {
+func TestSharedAgentsFolderUsesRealPaths(t *testing.T) {
 	store, db := testLibrary(t, 0)
 	ctx := t.Context()
 	const root = "/.agents"
@@ -144,34 +144,28 @@ func TestSharedAgentsFolderExcludesPrivateWorkspacePaths(t *testing.T) {
 	link := createTestShareLink(t, ctx, store, node.ID, ShareEditor)
 	acceptTestShareLink(t, ctx, store, link)
 	entries, err := store.SharedList(ctx, "two", node.ID, "/")
-	if err != nil || len(entries) != 2 || entries[0].Path != "/notes.txt" || entries[1].Path != "/projects-notes.txt" {
+	if err != nil || len(entries) != 5 {
 		t.Fatalf("shared list = %+v, %v", entries, err)
 	}
 	for _, name := range paths[2:] {
-		if _, _, err := store.SharedReadVersion(ctx, "two", node.ID, name); !errors.Is(err, fs.ErrNotExist) {
+		if data, _, err := store.SharedReadVersion(ctx, "two", node.ID, name); err != nil || string(data) != "fixture text" {
 			t.Fatalf("shared read of %s = %v", name, err)
 		}
-		if err := store.SharedWrite(ctx, "two", node.ID, name, []byte("change"), 0600, false, true, ""); !errors.Is(err, fs.ErrNotExist) {
-			t.Fatalf("shared write of %s = %v", name, err)
+		if err := store.SharedWrite(ctx, "two", node.ID, name, []byte("change"), 0600, false, true, ""); err != nil {
+			t.Fatal(err)
 		}
-	}
-	if err := store.SharedRename(ctx, "two", node.ID, "/notes.txt", "/projects/team/copied.txt", false); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("shared move into private directory = %v", err)
 	}
 	if err := store.SharedRemove(ctx, "two", node.ID, "/", true); !errors.Is(err, fs.ErrPermission) {
 		t.Fatalf("recursive removal of shared root = %v", err)
 	}
-	roots := []SearchRoot{{Account: "one", Scope: Space, Path: root, Virtual: "/mnt/shared/" + node.ID}}
+	roots := []SearchRoot{{Account: "one", Scope: Space, Path: root, Virtual: "/shared/" + node.ID}}
 	next := ""
-	for _, name := range paths[:2] {
+	for i := range 4 {
 		result, err := store.SearchNodes(ctx, "two", roots, "txt", next, 1)
-		if err != nil || len(result.Hits) != 1 || result.Hits[0].Path != roots[0].Virtual+name {
-			t.Fatalf("search page for %s = %+v, %v", name, result, err)
+		if err != nil || len(result.Hits) != 1 || (result.NextCursor != "") != (i < 3) {
+			t.Fatalf("search page %d = %+v, %v", i, result, err)
 		}
 		next = result.NextCursor
-	}
-	if next != "" {
-		t.Fatalf("search cursor includes inaccessible results: %s", next)
 	}
 	id, err := ResolveFileID(ctx, db.Client, node.ID)
 	if err != nil {
@@ -184,28 +178,21 @@ func TestSharedAgentsFolderExcludesPrivateWorkspacePaths(t *testing.T) {
 	if err != nil || !head.Reset || head.Sequence == 0 {
 		t.Fatalf("initial shared watch = %+v, %v", head, err)
 	}
-	if err := store.Write(ctx, "one", root+"/outputs/new.txt", []byte("private"), 0600, false, false); err != nil {
+	if err := store.SharedRename(ctx, "two", node.ID, "/watch.txt", "/outputs/moved.txt", false); err != nil {
 		t.Fatal(err)
 	}
 	changes, err := store.readNodeChanges(ctx, "two", id, head.Sequence, false)
-	if err != nil || len(changes.Changes) > 0 || changes.Sequence != head.Sequence {
-		t.Fatalf("watch exposed private write = %+v, %v", changes, err)
+	if err != nil || len(changes.Changes) != 1 || changes.Changes[0].Path != "/outputs/moved.txt" ||
+		changes.Changes[0].PreviousPath != "/watch.txt" || changes.Changes[0].Revision == "" {
+		t.Fatalf("shared move = %+v, %v", changes, err)
 	}
-	if err := store.Rename(ctx, "one", root+"/watch.txt", root+"/outputs/moved.txt"); err != nil {
-		t.Fatal(err)
-	}
-	changes, err = store.readNodeChanges(ctx, "two", id, head.Sequence, false)
-	if err != nil || len(changes.Changes) != 1 || changes.Changes[0].Path != "" ||
-		changes.Changes[0].PreviousPath != "/watch.txt" || changes.Changes[0].Revision != "" {
-		t.Fatalf("watch move into private path = %+v, %v", changes, err)
-	}
-	if err := store.Rename(ctx, "one", root+"/outputs/moved.txt", root+"/returned.txt"); err != nil {
+	if err := store.Rename(ctx, "one", root+"/outputs/moved.txt", "/outside.txt"); err != nil {
 		t.Fatal(err)
 	}
 	changes, err = store.readNodeChanges(ctx, "two", id, changes.Sequence, false)
-	if err != nil || len(changes.Changes) != 1 || changes.Changes[0].Path != "/returned.txt" ||
-		changes.Changes[0].PreviousPath != "" || changes.Changes[0].Revision == "" {
-		t.Fatalf("watch move out of private path = %+v, %v", changes, err)
+	if err != nil || len(changes.Changes) != 1 || changes.Changes[0].Path != "" ||
+		changes.Changes[0].PreviousPath != "/outputs/moved.txt" || changes.Changes[0].Revision != "" {
+		t.Fatalf("move outside shared folder = %+v, %v", changes, err)
 	}
 }
 
@@ -215,7 +202,7 @@ func TestAccountStorageSearchScale(t *testing.T) {
 	}
 	store, db := testLibrary(t, 0)
 	ctx := t.Context()
-	kinds := []Scope{Space, Index, SkillPacks}
+
 	for start := 0; start < 10_020; start += 100 {
 		if err := db.Write(ctx, func(tx *ent.Tx) error {
 			var nodes []*ent.FileCreate
@@ -224,20 +211,20 @@ func TestAccountStorageSearchScale(t *testing.T) {
 				if i >= 10_000 {
 					owner, description = "two", "\u4e0a\u7ebf\u6b65\u9aa4 \u53d1\u5e03\u624b\u518c Deployment \u9ed1\u66dc\u77f3 private."
 				}
-				kind := kinds[i%len(kinds)]
+				kind := Space
 				name := fmt.Sprintf("/handbook_%05d.md", i)
-				if kind == SkillPacks {
+				if kind == Space && i%4 == 0 {
 					name = "/guides/reference" + name
 				}
-				nodes = append(nodes, tx.File.Create().SetAccountID(owner).SetKind(string(kind)).SetMode(0600).
-					SetPath([]byte(name)).SetModifiedAt(1).SetMeta([]byte(fmt.Sprintf(`{"description":%q}`, description))).SetSearchIndexed(true))
+				nodes = append(nodes, tx.File.Create().SetAccountID(owner).SetNamespace(string(kind)).SetMode(0600).
+					SetPath([]byte(name)).SetModifiedAt(1).SetMeta([]byte(fmt.Sprintf(`{"description":%q}`, description))))
 			}
 			rows, err := tx.File.CreateBulk(nodes...).Save(ctx)
 			if err != nil {
 				return err
 			}
 			for _, row := range rows {
-				if err := store.Scope(Scope(row.Kind)).updateNodeIndex(ctx, tx, row, true); err != nil {
+				if err := store.Scope(Scope(row.Namespace)).updateNodeIndex(ctx, tx, row, true); err != nil {
 					return err
 				}
 			}
@@ -246,8 +233,7 @@ func TestAccountStorageSearchScale(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	roots := []SearchRoot{{Account: "one", Scope: Space, Path: "/", Virtual: "/mnt/space"},
-		{Account: "one", Scope: Index, Path: "/", Virtual: "/mnt/index"}, {Account: "one", Scope: SkillPacks, Path: "/", Virtual: "/mnt/skill-packs"}}
+	roots := []SearchRoot{{Account: "one", Scope: Space, Path: "/", Virtual: "/mnt"}}
 	private, err := store.SearchNodes(ctx, "one", roots, "\u9ed1\u66dc\u77f3", "", 20)
 	if err != nil || len(private.Hits) > 0 {
 		t.Fatalf("private result = %+v, %v", private, err)

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -47,9 +48,12 @@ func cancelDeliveries(ctx context.Context, tx *ent.Tx, bindingID string) error {
 	return nil
 }
 
-func (s *Service) markDeliveryProgress(ctx context.Context, id string, progress int) error {
-	_, err := s.database.ChannelDelivery.Update().Where(channeldelivery.IDEQ(id), channeldelivery.StateEQ("sending")).SetProgress(int64(progress)).Save(ctx)
-	return err
+func (s *Service) markDeliveryProgress(ctx context.Context, id string, progress int, actual json.RawMessage) error {
+	update := s.database.ChannelDelivery.Update().Where(channeldelivery.IDEQ(id), channeldelivery.StateEQ("sending")).SetProgress(int64(progress))
+	if actual != nil {
+		update.SetFiles(actual)
+	}
+	return update.Exec(ctx)
 }
 
 // AwaitDelivery waits briefly for the delivery of a reply to a channel input in this turn.

@@ -10,6 +10,7 @@ import (
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/runtimesettings"
 	"clara/internal/toolchannel"
+
 	"connectrpc.com/connect"
 )
 
@@ -145,7 +146,7 @@ func (s *Server) asRuntimeSettings(value runtimesettings.Values) *v1.RuntimeSett
 	base := value
 	base.Overrides = runtimesettings.Limits{}
 	result := &v1.RuntimeSettings{
-		LimitOverrides: value.Overrides.Entries(), EffectiveLimits: value.Limits().Entries(), DefaultLimits: base.Limits().Entries(),
+		LimitOverrides: value.Overrides.Entries(), EffectiveLimits: processingLimits(value.Limits()), DefaultLimits: processingLimits(base.Limits()),
 		Revision: value.Revision,
 		Account: &v1.RuntimeAccountSettings{
 			Registration:   value.Account.Registration,
@@ -166,4 +167,12 @@ func (s *Server) asRuntimeSettings(value runtimesettings.Values) *v1.RuntimeSett
 }
 func runtimeSettingsUnavailable() error {
 	return publicConnectError(connect.CodeUnavailable, "runtime_settings_unavailable", "Runtime settings are unavailable")
+}
+
+func processingLimits(l runtimesettings.Limits) map[string]int64 {
+	result := l.Entries()
+	result["zip_bytes"] = l.ZipBytes
+	result["tree_entries"] = int64(l.TreeEntries)
+	result["tree_bytes"] = int64(l.TreeBytes)
+	return result
 }

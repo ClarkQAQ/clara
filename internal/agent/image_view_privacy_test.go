@@ -21,19 +21,12 @@ import (
 func imageViewWikiFixture(t *testing.T) (*Service, string, func() error) {
 	t.Helper()
 	ctx := t.Context()
-	s, space, page := testKnowledge(t, "Image source fixture")
+	s, space, _ := testKnowledge(t, "Image source fixture")
 	const filename = "private-wiki-image.png"
-	writeInputImage(t, s, "/"+filename, image.Pt(13, 9))
-	if _, err := s.Knowledge.CopyAttachment(ctx, "one", space.ID, page.ID, "/"+filename); err != nil {
-		t.Fatal(err)
-	}
-	sharefixture.Join(t, ctx, s.Blobs, "one", "two", blob.ShareTarget{SpaceID: space.ID}, knowledge.RoleViewer)
-	pagePath, err := s.Knowledge.StoragePath(ctx, "two", space.ID, page.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return s, path.Join(agentfs.WikiRoot, pagePath, "attachments", filename), func() error {
-		return s.Knowledge.RemoveMember(ctx, "one", space.ID, "two")
+	writeInputImage(t, s, path.Join(space.Path, filename), image.Pt(13, 9))
+	sharefixture.Join(t, ctx, s.Blobs, "one", "two", blob.ShareTarget{EntryID: space.ID}, knowledge.RoleViewer)
+	return s, path.Join(agentfs.SharedRoot, space.ID, filename), func() error {
+		return s.Blobs.RemoveMember(ctx, "one", space.ID, "two")
 	}
 }
 
@@ -153,7 +146,7 @@ func TestImageViewStopsReplayingAfterAccessOrContentChanges(t *testing.T) {
 					if err := change(); err != nil {
 						t.Fatal(err)
 					}
-					return knowledgeFixtureCall(t, "stat", map[string]any{"path": "local:///mnt/space"}), nil
+					return knowledgeFixtureCall(t, "stat", map[string]any{"path": "local:///mnt"}), nil
 				case 3:
 					if parts := imageParts(call.Prompt); len(parts) != 0 {
 						t.Fatalf("model received %d stale image parts", len(parts))

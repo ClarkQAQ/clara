@@ -10,6 +10,7 @@ import (
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
 	"clara/internal/testutil"
+
 	"connectrpc.com/connect"
 )
 
@@ -80,7 +81,7 @@ func TestShareLinkLifecycle(t *testing.T) {
 			return result.Msg
 		}
 		if guest := preview("", invite.Token); guest.Status != "active" || guest.Name != "notes.txt" || guest.Kind != "file" ||
-			guest.OwnerName != "Share owner" || guest.Role != "viewer" || guest.EntryId != "" || guest.SpaceId != "" {
+			guest.OwnerName != "Share owner" || guest.Role != "viewer" || guest.EntryId != "" {
 			t.Fatalf("guest preview: %v", guest)
 		}
 		if _, err := sharing.AcceptShareLink(ctx, connect.NewRequest(&v1.AcceptShareLinkRequest{Token: invite.Token, ConfirmedRole: "viewer"})); connect.CodeOf(err) != connect.CodeUnauthenticated {

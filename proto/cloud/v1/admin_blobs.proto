@@ -81,7 +81,6 @@ message AdminPreviewBlobDeletionResponse {
   int64 references = 5;
   int64 additional_files = 6;
   int64 pages = 7;
-  int64 space_resets = 8;
   int64 skills = 9;
 }
 

@@ -24,10 +24,10 @@ func TestFileSourcePinsPathAndChecksRevision(t *testing.T) {
 	if err := store.Write(ctx, "one", other, []byte("second"), 0600, true, false); err != nil {
 		t.Fatal(err)
 	}
-	cwd := "local:///mnt/space/first"
+	cwd := "local:///mnt/first"
 	files := Files{Store: store, Account: "one", CwdSource: func() string { return cwd }}
 	source, err := files.ReadFileSource(ctx, "\u56fe\u7247.png", 5)
-	canonical := (Target{Scheme: "local", Path: SpaceRoot + name}).String()
+	canonical := (Target{Scheme: "local", Path: MountRoot + name}).String()
 	if err != nil || source.Canonical != canonical || source.Name != "\u56fe\u7247.png" || string(source.Data) != "first" || source.Revision == "" || source.Sensitive {
 		t.Fatalf("initial source: %+v, %v", source, err)
 	}
@@ -35,7 +35,7 @@ func TestFileSourcePinsPathAndChecksRevision(t *testing.T) {
 		t.Fatalf("oversize source: %v", err)
 	}
 	source.Data = nil
-	cwd = "local:///mnt/space/second"
+	cwd = "local:///mnt/second"
 	if err := files.ValidateFileSource(ctx, source, 5); err != nil {
 		t.Fatalf("source lost after working directory changed: %v", err)
 	}

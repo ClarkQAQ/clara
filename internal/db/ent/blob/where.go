@@ -124,6 +124,16 @@ func ChecksumLTE(v int64) predicate.Blob {
 	return predicate.Blob(sql.FieldLTE(FieldChecksum, v))
 }
 
+// ImageMetaIsNil applies the IsNil predicate on the "image_meta" field.
+func ImageMetaIsNil() predicate.Blob {
+	return predicate.Blob(sql.FieldIsNull(FieldImageMeta))
+}
+
+// ImageMetaNotNil applies the NotNil predicate on the "image_meta" field.
+func ImageMetaNotNil() predicate.Blob {
+	return predicate.Blob(sql.FieldNotNull(FieldImageMeta))
+}
+
 // SizeEQ applies the EQ predicate on the "size" field.
 func SizeEQ(v int64) predicate.Blob {
 	return predicate.Blob(sql.FieldEQ(FieldSize, v))
@@ -259,52 +269,6 @@ func HasFiles() predicate.Blob {
 func HasFilesWith(preds ...predicate.File) predicate.Blob {
 	return predicate.Blob(func(s *sql.Selector) {
 		step := newFilesStep()
-		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
-			for _, p := range preds {
-				p(s)
-			}
-		})
-	})
-}
-
-// HasIndexDocuments applies the HasEdge predicate on the "index_documents" edge.
-func HasIndexDocuments() predicate.Blob {
-	return predicate.Blob(func(s *sql.Selector) {
-		step := sqlgraph.NewStep(
-			sqlgraph.From(Table, FieldID),
-			sqlgraph.Edge(sqlgraph.O2O, false, IndexDocumentsTable, IndexDocumentsColumn),
-		)
-		sqlgraph.HasNeighbors(s, step)
-	})
-}
-
-// HasIndexDocumentsWith applies the HasEdge predicate on the "index_documents" edge with a given conditions (other predicates).
-func HasIndexDocumentsWith(preds ...predicate.IndexDocument) predicate.Blob {
-	return predicate.Blob(func(s *sql.Selector) {
-		step := newIndexDocumentsStep()
-		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
-			for _, p := range preds {
-				p(s)
-			}
-		})
-	})
-}
-
-// HasSpecialFiles applies the HasEdge predicate on the "special_files" edge.
-func HasSpecialFiles() predicate.Blob {
-	return predicate.Blob(func(s *sql.Selector) {
-		step := sqlgraph.NewStep(
-			sqlgraph.From(Table, FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, SpecialFilesTable, SpecialFilesColumn),
-		)
-		sqlgraph.HasNeighbors(s, step)
-	})
-}
-
-// HasSpecialFilesWith applies the HasEdge predicate on the "special_files" edge with a given conditions (other predicates).
-func HasSpecialFilesWith(preds ...predicate.SpecialFile) predicate.Blob {
-	return predicate.Blob(func(s *sql.Selector) {
-		step := newSpecialFilesStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

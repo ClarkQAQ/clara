@@ -3,11 +3,11 @@ package agent
 import (
 	"bytes"
 	"context"
-
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"path"
 	"slices"
 	"strings"
@@ -28,6 +28,7 @@ import (
 	"clara/internal/db/entstore"
 	"clara/pkg/model"
 	"clara/pkg/tool"
+
 	entsql "entgo.io/ent/dialect/sql"
 )
 
@@ -77,6 +78,33 @@ type SentMessage struct {
 	reference string
 }
 
+// Read confirmed formats from the outbox. The original request stays on
+// the message so a retried tool call still compares against the user's intent.
+func deliveryReceipt(ctx context.Context, client *ent.Client, id string, result SentMessage) any {
+	if result.Status != "delivered" {
+		return result
+	}
+	delivery, err := client.ChannelDelivery.Query().Where(channeldelivery.IDEQ(id)).Select(channeldelivery.FieldFiles).Only(ctx)
+	if err != nil {
+		return result
+	}
+	var files []MessageAttachment
+	if json.Unmarshal(delivery.Files, &files) != nil || len(files) == 0 {
+		return result
+	}
+	types := make([]wire.AttachmentType, len(files))
+	for i, item := range files {
+		types[i] = item.SendType
+		if types[i] == "" {
+			types[i] = wire.AttachmentFile
+		}
+	}
+	return struct {
+		SentMessage
+		Types []wire.AttachmentType `json:"delivered_types"`
+	}{result, types}
+}
+
 type callTool struct {
 	tool.Tool
 	invoke func(context.Context, model.ToolCall) (tool.Result, error)
@@ -118,21 +146,52 @@ func (r *ResidentRuntime) sendTool(j job, cwd func() string) tool.Tool {
 				result.Status = status
 			}
 		}
+		id := result.ID
 		result.ID = result.reference
-		return resultJSON(result)
+		return resultJSON(deliveryReceipt(ctx, r.service.DB.Client, id, result))
 	}}
 }
 
 type outputAttachment struct {
-	scope blob.Scope
-	path  string
-	share string
+	scope    blob.Scope
+	path     string
+	share    string
+	revision string
 }
 
-const (
-	retiredSkillSource   blob.Scope = "skills"
-	retiredStickerSource blob.Scope = "stickers"
-)
+// Inspect the image before acquiring the account write locks. The transaction
+// rechecks the digest after resolving the live reference and its permissions.
+func (s *Service) inspectSticker(ctx context.Context, account, owner string, source *outputAttachment, file *MessageAttachment) error {
+	var content blob.DownloadContent
+	var err error
+	switch {
+	case source.share != "":
+		content, err = s.Blobs.SharedDownloadMetadata(ctx, account, source.share, source.path)
+	case blob.ChatFileID(source.path) != "":
+		err = s.DB.Read(ctx, func(tx *ent.Tx) error {
+			var err error
+			content, err = s.Blobs.ChatFileContentTx(ctx, tx, account, owner, source.path)
+			return err
+		})
+	case source.scope == blob.Space:
+		content, err = s.Blobs.ChatWorkspace(owner).DownloadMetadata(ctx, account, source.path)
+	default:
+		return ErrInvalid
+	}
+	if err != nil {
+		return err
+	}
+	prefix, err := s.attachmentPrefix(ctx, content)
+	if err != nil {
+		return err
+	}
+	if blob.FileKind(prefix) != "image" {
+		return fmt.Errorf("%w: sticker source must be an image", ErrInvalid)
+	}
+	file.MIME = http.DetectContentType(prefix)
+	source.revision = content.Revision
+	return nil
+}
 
 func outputSource(name string) (outputAttachment, error) {
 	target, err := agentfs.ResolveWorkspace(name, agentfs.DefaultCwd, "")
@@ -142,15 +201,8 @@ func outputSource(name string) (outputAttachment, error) {
 	if blob.ChatFileID(target.Path) != "" {
 		return outputAttachment{scope: blob.Space, path: target.Path}, nil
 	}
-	if share, relative, ok := agentfs.SharedPath(target.Path); ok && relative != "/" {
-		return outputAttachment{scope: blob.StickerPacks, path: relative, share: share}, nil
-	}
-	// Retain the source identity for matching a send saved before these mounts were removed.
-	if relative, ok := strings.CutPrefix(target.Path, "/mnt/skills/"); ok {
-		return outputAttachment{scope: retiredSkillSource, path: "/" + relative}, nil
-	}
-	if relative, ok := strings.CutPrefix(target.Path, "/mnt/stickers/"); ok {
-		return outputAttachment{scope: retiredStickerSource, path: "/" + relative}, nil
+	if share, relative, ok := agentfs.SharedPath(target.Path); ok {
+		return outputAttachment{scope: blob.Space, path: relative, share: share}, nil
 	}
 	workspace := agentfs.Namespace{WorkspaceOptions: agentfs.WorkspaceOptions{ResidentInstructions: true}}
 	scope, location, ok := workspace.AccountPath(target.Path)
@@ -162,7 +214,7 @@ func outputSource(name string) (outputAttachment, error) {
 
 func (source outputAttachment) key() string {
 	if source.share != "" {
-		return "shared_sticker:" + source.share + ":" + source.path
+		return "shared:" + source.share + ":" + source.path
 	}
 	return string(source.scope) + ":" + source.path
 }
@@ -170,7 +222,7 @@ func (source outputAttachment) key() string {
 func (s *Service) lockAttachmentAccounts(ctx context.Context, tx *ent.Tx, account string, shares []string) error {
 	accounts := []string{account}
 	if len(shares) != 0 {
-		owners, err := s.Blobs.SharedStickerOwners(ctx, tx, shares)
+		owners, err := s.Blobs.SharedFileOwners(ctx, tx, shares)
 		if err != nil {
 			return err
 		}
@@ -224,6 +276,14 @@ func (r *ResidentRuntime) sendOutput(ctx context.Context, account, owner, run, c
 			shares = append(shares, source.share)
 		}
 	}
+	var inspectErr error
+	for i := range files {
+		if files[i].SendType == wire.AttachmentSticker {
+			if inspectErr = s.inspectSticker(ctx, account, owner, &sources[i], &files[i]); inspectErr != nil {
+				break
+			}
+		}
+	}
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
 		if err := s.lockAttachmentAccounts(ctx, tx, account, shares); err != nil {
 			return err
@@ -260,10 +320,9 @@ func (r *ResidentRuntime) sendOutput(ctx context.Context, account, owner, run, c
 			}
 			return nil
 		}
-		for _, source := range sources {
-			if source.scope == retiredSkillSource || source.scope == retiredStickerSource {
-				return ErrInvalid
-			}
+		// A previously published message remains replayable after source deletion.
+		if inspectErr != nil {
+			return inspectErr
 		}
 		platform := "web"
 		var binding *ent.ChannelBinding
@@ -315,6 +374,19 @@ func (r *ResidentRuntime) sendOutput(ctx context.Context, account, owner, run, c
 				return err
 			}
 			files[i].Path = ref.Path
+			if files[i].SendType == wire.AttachmentSticker {
+				if ref.Directory {
+					return fmt.Errorf("%w: sticker source must be an image", ErrInvalid)
+				}
+				content, err := s.Blobs.ChatFileContentTx(ctx, tx, account, owner, ref.Path)
+				if err != nil {
+					return err
+				}
+				if content.Revision != source.revision {
+					return blob.ErrVersionConflict
+				}
+				files[i].Name = ref.Name
+			}
 		}
 		create := tx.Message.Create().SetKey(result.ID).SetConversationID(owner).SetTurnID(run).
 			SetRole("assistant").SetReplyTo(in.ReplyTo).
@@ -529,7 +601,7 @@ func recoverDeliveries(ctx context.Context, reader *ent.Client, run string, stat
 				saved, lookupErr := reader.Message.Query().Where(message.KeyIn(short, legacy), message.TurnIDEQ(run)).Only(ctx)
 				err = lookupErr
 				if err == nil {
-					receipt = SentMessage{ID: messageReference(saved), Status: saved.DeliveryState}
+					receipt = deliveryReceipt(ctx, reader, saved.Key, SentMessage{ID: messageReference(saved), Status: saved.DeliveryState})
 				}
 			case messageReactionTool:
 				callResult, lookupErr := readMessageReactionCall(ctx, reader, run, call.ToolCallID)

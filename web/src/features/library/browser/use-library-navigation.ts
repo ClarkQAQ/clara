@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { useErrorReporter } from '../../../shared/errors/error-provider'
-import { isPackKind } from '../library-api'
 import { libraryEntriesQuery, useLibraryPreferences, type LibraryCategory } from './library-filters'
 import { libraryFileID } from '../library-id'
 import { libraryTrail, openLibraryFile, type LibraryNode } from '../library-nodes'
@@ -67,7 +66,7 @@ export function useLibraryNavigation({
     setRestoringFolder(Boolean(id))
     try {
       const chain = await libraryTrail(id, controller.signal, known)
-      if (!chain.every((node) => node.kind === 'folder' || isPackKind(node.kind))) return
+      if (!chain.every((node) => node.kind === 'folder')) return
       if (!controller.signal.aborted) {
         setTrail(chain)
         folderURL(chain, replace)
@@ -100,9 +99,9 @@ export function useLibraryNavigation({
   }
 
   function open(node: LibraryNode) {
-    if (node.kind === 'space' || node.kind === 'page') {
-      openSpace({ spaceId: node.spaceId || node.id, pageId: node.pageId })
-    } else if (node.kind === 'folder' || isPackKind(node.kind)) {
+    if (node.kind === 'page') {
+      openSpace({ pageId: node.id })
+    } else if (node.kind === 'folder') {
       if (node.parentId === (parent?.id || 'root') || node.shareId === node.id) enterFolder([...trail, node])
       else void restoreFolder(node.id, false, node)
       clearFilters()

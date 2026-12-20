@@ -99,11 +99,6 @@ func Pinned(v bool) predicate.SidebarGroup {
 	return predicate.SidebarGroup(sql.FieldEQ(FieldPinned, v))
 }
 
-// WorkspaceAccess applies equality check predicate on the "workspace_access" field. It's identical to WorkspaceAccessEQ.
-func WorkspaceAccess(v bool) predicate.SidebarGroup {
-	return predicate.SidebarGroup(sql.FieldEQ(FieldWorkspaceAccess, v))
-}
-
 // WorkspaceFolderID applies equality check predicate on the "workspace_folder_id" field. It's identical to WorkspaceFolderIDEQ.
 func WorkspaceFolderID(v int64) predicate.SidebarGroup {
 	return predicate.SidebarGroup(sql.FieldEQ(FieldWorkspaceFolderID, v))
@@ -429,16 +424,6 @@ func PinnedNEQ(v bool) predicate.SidebarGroup {
 	return predicate.SidebarGroup(sql.FieldNEQ(FieldPinned, v))
 }
 
-// WorkspaceAccessEQ applies the EQ predicate on the "workspace_access" field.
-func WorkspaceAccessEQ(v bool) predicate.SidebarGroup {
-	return predicate.SidebarGroup(sql.FieldEQ(FieldWorkspaceAccess, v))
-}
-
-// WorkspaceAccessNEQ applies the NEQ predicate on the "workspace_access" field.
-func WorkspaceAccessNEQ(v bool) predicate.SidebarGroup {
-	return predicate.SidebarGroup(sql.FieldNEQ(FieldWorkspaceAccess, v))
-}
-
 // WorkspaceFolderIDEQ applies the EQ predicate on the "workspace_folder_id" field.
 func WorkspaceFolderIDEQ(v int64) predicate.SidebarGroup {
 	return predicate.SidebarGroup(sql.FieldEQ(FieldWorkspaceFolderID, v))
@@ -477,16 +462,6 @@ func WorkspaceFolderIDLT(v int64) predicate.SidebarGroup {
 // WorkspaceFolderIDLTE applies the LTE predicate on the "workspace_folder_id" field.
 func WorkspaceFolderIDLTE(v int64) predicate.SidebarGroup {
 	return predicate.SidebarGroup(sql.FieldLTE(FieldWorkspaceFolderID, v))
-}
-
-// KnowledgeReferencesIsNil applies the IsNil predicate on the "knowledge_references" field.
-func KnowledgeReferencesIsNil() predicate.SidebarGroup {
-	return predicate.SidebarGroup(sql.FieldIsNull(FieldKnowledgeReferences))
-}
-
-// KnowledgeReferencesNotNil applies the NotNil predicate on the "knowledge_references" field.
-func KnowledgeReferencesNotNil() predicate.SidebarGroup {
-	return predicate.SidebarGroup(sql.FieldNotNull(FieldKnowledgeReferences))
 }
 
 // HasAccount applies the HasEdge predicate on the "account" edge.

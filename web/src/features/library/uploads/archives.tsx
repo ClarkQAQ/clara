@@ -1,0 +1,248 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { FileArchive } from 'lucide-react'
+import { downloadURL } from '../../../shared/api/transfers'
+import { useErrorReporter } from '../../../shared/errors/error-provider'
+import { DisplayError, checkHttpResponse } from '../../../shared/errors/errors'
+import { Dialog } from '../../../shared/ui/dialog'
+import { libraryJSON, mutation, notifyLibraryChanged, type LibraryNode } from '../library-nodes'
+
+type Job = {
+  id: string
+  name: string
+  state: 'uploading' | 'queued' | 'running' | 'waiting' | 'done' | 'failed' | 'cancelled'
+  operation: 'export' | 'import' | 'skill'
+  conflicts?: number
+  reason?: string
+  processed?: number
+  total?: number
+  bytes?: number
+  updated_at: number
+}
+
+const errors: Record<string, string> = {
+  zip_size_limit: '压缩包超过大小限制',
+  zip_expanded_limit: '展开大小超过限制',
+  zip_entry_limit: '条目数超过限制',
+  zip_target_changed: '目标已变更，请重新检查冲突',
+  permission_denied: '无权访问此位置',
+  file_size_limit: '文件超过大小限制',
+  zip_invalid: '无法识别压缩包内容',
+  quota_exceeded: '存储空间不足',
+}
+const transfers = new Map<string, AbortController>()
+const changed = 'clara:archive-jobs'
+function refresh() { window.dispatchEvent(new Event(changed)) }
+export function showArchives() { window.dispatchEvent(new CustomEvent(changed, {detail: true})) }
+
+export async function exportArchive(nodes: LibraryNode[]) {
+  const name = (nodes.length === 1 ? nodes[0].name : '资料空间') + '.zip'
+  await libraryJSON('archives', {}, mutation('POST', {operation:'export', name, ids:nodes.map(n => n.id)}))
+  showArchives()
+}
+
+async function upload(job: Job, file: File) {
+  if (file.size !== (job.bytes || 0) || file.name !== job.name) throw new DisplayError('请选择原始 ZIP 文件')
+  const {id} = job
+  const controller = new AbortController()
+  const {signal} = controller
+  transfers.set(id, controller)
+  refresh()
+  try {
+    while (job.state === 'uploading') {
+      const offset = job.processed || 0
+      const {url, size} = await libraryJSON<{url: string; size: number}>('archives', {id,action:'part'}, {method:'POST',signal})
+      const data = file.slice(offset, offset + size)
+      const query = {id, offset:String(offset)}
+      if (url) {
+        const response = checkHttpResponse(await fetch(url, {method:'PUT',body:data,signal}))
+        const etag = response.headers.get('ETag')
+        if (!etag) throw new DisplayError('存储服务未返回分段标识')
+        job = await libraryJSON<Job>('archives', {...query, action:'confirm', etag}, {method:'PUT',signal})
+      } else {
+        job = await libraryJSON<Job>('archives',query,{method:'PUT',body:data,signal})
+      }
+    }
+  } catch (e) {
+    if (!signal.aborted) throw e
+  } finally {
+    transfers.delete(id)
+    refresh()
+  }
+}
+
+export async function importFiles(files: File[], target: string, operation: 'import' | 'skill') {
+  for (const file of files) {
+    const job = await libraryJSON<Job>('archives', {}, mutation('POST', {operation, target, name:file.name, size:file.size}))
+    showArchives()
+    await upload(job,file)
+  }
+}
+
+async function change(job: Job, action: string) {
+  if (action === 'cancel') transfers.get(job.id)?.abort()
+  const result = await libraryJSON<{url?: string}>('archives', {id:job.id,action}, {method:'POST'})
+  if (result.url) downloadURL(result.url,job.name)
+  refresh()
+}
+
+function describe(job: Job) {
+  const count = job.processed || 0
+  switch (job.state) {
+    case 'cancelled': return '已取消'
+    case 'done': return job.operation === 'export' ? '已打包' : '已解压'
+    case 'failed': return errors[job.reason || ''] || '处理失败'
+    case 'uploading': return transfers.has(job.id) ? '正在上传 ' + Math.floor(count * 100 / (job.bytes || 1)) + '%' : '上传中断'
+    case 'queued': return '等待处理'
+    case 'waiting': return job.conflicts + ' 项重名'
+    case 'running': return '正在处理 ' + count + (job.total ? ' / ' + job.total : '')
+  }
+}
+
+function ArchiveRow({job, review}: {job: Job; review: (job: Job) => void}) {
+  const report = useErrorReporter()
+  const [busy,setBusy] = useState(false)
+  const picker = useRef<HTMLInputElement>(null)
+  function run(action:string) {
+    setBusy(true)
+    void change(job,action).catch(report).finally(() => setBusy(false))
+  }
+  return <li className="upload-panel-item" data-status={job.state}>
+    <span className="upload-panel-icon"><FileArchive /></span>
+    <div className="upload-panel-details">
+      <span className="upload-panel-name" title={job.name}>{job.name}</span>
+      <span className="upload-panel-status">{describe(job)}</span>
+    </div>
+    {job.state === 'waiting' && <button className="chip" disabled={busy} onClick={() => review(job)}>处理</button>}
+    {job.state === 'failed' && <button className="chip" disabled={busy} onClick={() => run('retry')}>重试</button>}
+    {job.state === 'done' && job.operation === 'export' && <button className="chip" disabled={busy} onClick={() => run('download')}>下载</button>}
+    {job.state === 'uploading' && !transfers.has(job.id) && <>
+      <input type="file" hidden accept=".zip" ref={picker} onChange={event => {
+        const file = event.target.files?.[0]
+        if (file) void upload(job,file).catch(report)
+        event.target.value = ''
+      }} />
+      <button className="chip" onClick={() => picker.current?.click()}>续传</button>
+    </>}
+    {['running','waiting','uploading','queued'].includes(job.state) &&
+      <button className="chip" disabled={busy} onClick={() => run('cancel')}>取消</button>}
+  </li>
+}
+
+function ArchiveConflicts({job, close}: {job: Job; close: () => void}) {
+  const report = useErrorReporter()
+  const [conflicts,setConflicts] = useState<string[]>([])
+  const [more,setMore] = useState(false)
+  const [busy,setBusy] = useState(true)
+  function run(action:string) {
+    setBusy(true)
+    void change(job,action).then(close).catch(report).finally(() => setBusy(false))
+  }
+  useEffect(() => {
+    const controller = new AbortController()
+    const {signal} = controller
+    void libraryJSON<string[]>('archives',{id:job.id, action:'conflicts'},{signal}).then(rows => {
+      setMore(rows.length > 50)
+      setConflicts(rows.slice(0,50))
+    }).catch(e => {
+      if (!signal.aborted) {
+        close()
+        report(e)
+      }
+    }).finally(() => {if (!signal.aborted) setBusy(false)})
+    return () => controller.abort()
+  },[job.id, report, close])
+  async function list() {
+    setBusy(true)
+    try {
+      const rows = await libraryJSON<string[]>('archives',{id:job.id, action:'conflicts', cursor:conflicts?.at(-1) || ''})
+      setMore(rows.length > 50)
+      setConflicts([...(conflicts || []),...rows.slice(0,50)])
+    } finally { setBusy(false) }
+  }
+  return <Dialog title={job.conflicts + ' 项重名'} close={close} closeDisabled={busy}>
+      <div className="work-form">
+        <p>覆盖会替换重名条目及其内容。所选操作应用于全部冲突。</p>
+        <div className="archive-conflicts">
+          {conflicts.map(name => <div key={name}>{name}</div>)}
+          {more && <button className="chip" disabled={busy} onClick={() => void list().catch(report)}>加载更多</button>}
+        </div>
+        <div className="archive-choices">
+          <button className="chip danger" disabled={busy} onClick={() => run('overwrite')}>覆盖</button>
+          <button className="chip" disabled={busy} onClick={() => run('skip')}>跳过</button>
+          <button className="primary" disabled={busy} onClick={() => run('rename')}>自动重命名</button>
+        </div>
+      </div>
+    </Dialog>
+}
+
+export function useArchiveJobs() {
+  const [review,setReview] = useState<Job>()
+  const closeReview = useCallback(() => setReview(undefined),[])
+  const [jobs,setJobs] = useState<Job[]>([])
+  const [history,setHistory] = useState(false)
+  const [version,setVersion] = useState(0)
+  const [cursor,setCursor] = useState('')
+  const [pages,setPages] = useState(1)
+  const [dismissed,setDismissed] = useState(() => Number(sessionStorage.getItem('clara:archives-dismissed')) || 0)
+  const report = useErrorReporter()
+  const previous = useRef(new Map<string,string>())
+  useEffect(() => {
+    function update(event:Event) {
+      if (event instanceof CustomEvent && event.detail) setHistory(true)
+      setVersion(v => v+1)
+    }
+    window.addEventListener(changed,update)
+    return () => window.removeEventListener(changed,update)
+  },[])
+  useEffect(() => {
+    const controller = new AbortController()
+    const {signal} = controller
+    let timer: number
+    async function load() {
+      let active = true
+      try {
+        let after = ''
+        const rows: Job[] = []
+        for (let i = 0; i < pages; i++) {
+          const result = await libraryJSON<Job[]>('archives',{cursor:after},{signal})
+          rows.push(...result.slice(0,50))
+          after = result.length > 50 ? rows.at(-1)!.id : ''
+          if (!after) break
+        }
+        if (signal.aborted) return
+        if (rows.some(job => job.operation !== 'export' && job.state === 'done' &&
+          previous.current.has(job.id) && previous.current.get(job.id) !== 'done')) notifyLibraryChanged()
+        previous.current = new Map(rows.map(job => [job.id,job.state]))
+        active = rows.some(job => ['uploading','queued','running'].includes(job.state))
+        setCursor(after)
+        setJobs(rows)
+      } catch(e) {
+        if (history && !signal.aborted) report(e)
+      }
+      if (active && !signal.aborted) timer = window.setTimeout(load,1500)
+    }
+    void load()
+    return () => {controller.abort();window.clearTimeout(timer)}
+  },[version,pages,history,report])
+  const rows = jobs.filter(j => history || j.updated_at > dismissed && j.state !== 'cancelled')
+  return {
+    count: rows.length,
+    done: rows.filter(j => j.state === 'done').length,
+    active: rows.filter(j => j.state === 'running' || j.state === 'queued' || transfers.has(j.id)).length,
+    dismiss() {
+      const latest = rows.reduce((last, job) => Math.max(last,job.updated_at), dismissed)
+      sessionStorage.setItem('clara:archives-dismissed', String(latest))
+      setDismissed(latest)
+      setHistory(false)
+    },
+    review: review && <ArchiveConflicts job={review} close={closeReview} />,
+    failed: rows.some(job => job.state === 'failed' || job.state === 'waiting'),
+    content: <>
+      {rows.map(job => <ArchiveRow key={job.id} job={job} review={setReview} />)}
+      {rows.length > 0 && cursor && <li><button className="chip" onClick={() => setPages(n => n+1)}>加载更多</button></li>}
+      {history && !rows.length && <li className="upload-panel-item">暂无 ZIP 任务</li>}
+    </>,
+    visible: history || !!rows.length,
+  }
+}
+

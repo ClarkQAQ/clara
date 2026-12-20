@@ -41,6 +41,6 @@ Device Agent reconnects after network interruptions. Only one instance uses the 
 
 Cloud lists each available device by name, platform, shell, home directory and stable ID. File tools and `exec_command` accept `device://ID/absolute/path` or `device://ID/C:/Users/name` on Windows. The device home is a useful starting directory. Paths follow the current OS user's filesystem permissions. There is no folder registration step.
 
-Use `pwd` with a device URI to switch the working directory for later tools. An explicit `local:///mnt/space` switches back to Cloud. Use `copy` to transfer files between workspaces. When a device goes offline, pending requests end and Cloud does not replay them on reconnect.
+Use `pwd` with a device URI to switch the working directory for later tools. An explicit `local:///mnt` switches back to Cloud. Use `copy` to transfer files between workspaces. When a device goes offline, pending requests end and Cloud does not replay them on reconnect.
 
 See the [Cloud protocol and proxy notes](../cloud/api.md#desktop-connections) for deployment details.

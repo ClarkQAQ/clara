@@ -7,13 +7,14 @@ import (
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
 	"clara/internal/secret"
+
 	"connectrpc.com/connect"
 )
 
 var _ cloudv1connect.SharingServiceHandler = (*Server)(nil)
 
 func shareTarget(value *v1.ShareTarget) blob.ShareTarget {
-	return blob.ShareTarget{EntryID: value.GetEntryId(), SpaceID: value.GetSpaceId()}
+	return blob.ShareTarget{EntryID: value.GetEntryId()}
 }
 
 func shareOptions(value *v1.ShareLinkOptions) blob.ShareLinkOptions {
@@ -30,7 +31,7 @@ func shareLink(value blob.ShareLink) *v1.ShareLink {
 func sharePreview(value blob.ShareLinkPreview) *v1.ShareLinkPreview {
 	return &v1.ShareLinkPreview{
 		Status: value.Status, Name: value.Name, Kind: value.Kind, OwnerName: value.OwnerName, Role: value.Role,
-		EntryId: value.EntryID, SpaceId: value.SpaceID,
+		EntryId: value.EntryID,
 	}
 }
 

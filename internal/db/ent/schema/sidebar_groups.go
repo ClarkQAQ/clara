@@ -1,8 +1,6 @@
 package schema
 
 import (
-	"encoding/json"
-
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
@@ -29,10 +27,7 @@ func (SidebarGroup) Fields() []ent.Field {
 		field.String("icon").Default("folder"),
 		field.String("color").Default(""),
 		field.Bool("pinned").Default(false),
-		// Retained for migrating old projects that used an isolated workspace.
-		field.Bool("workspace_access").Default(true),
 		field.Int64("workspace_folder_id").Default(0),
-		field.JSON("knowledge_references", json.RawMessage{}).Optional().Default(json.RawMessage("[]")),
 	}
 }
 

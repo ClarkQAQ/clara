@@ -73,8 +73,6 @@ const (
 	FieldBranchSourceTitle = "branch_source_title"
 	// FieldBranchAfterMessageSequence holds the string denoting the branch_after_message_sequence field in the database.
 	FieldBranchAfterMessageSequence = "branch_after_message_sequence"
-	// FieldKnowledgeSpaceID holds the string denoting the knowledge_space_id field in the database.
-	FieldKnowledgeSpaceID = "knowledge_space_id"
 	// FieldKnowledgePageID holds the string denoting the knowledge_page_id field in the database.
 	FieldKnowledgePageID = "knowledge_page_id"
 	// FieldMeta holds the string denoting the meta field in the database.
@@ -267,7 +265,6 @@ var Columns = []string{
 	FieldBranchSourceID,
 	FieldBranchSourceTitle,
 	FieldBranchAfterMessageSequence,
-	FieldKnowledgeSpaceID,
 	FieldKnowledgePageID,
 	FieldMeta,
 }
@@ -329,8 +326,6 @@ var (
 	DefaultBranchSourceTitle string
 	// DefaultBranchAfterMessageSequence holds the default value on creation for the "branch_after_message_sequence" field.
 	DefaultBranchAfterMessageSequence int64
-	// DefaultKnowledgeSpaceID holds the default value on creation for the "knowledge_space_id" field.
-	DefaultKnowledgeSpaceID string
 	// DefaultKnowledgePageID holds the default value on creation for the "knowledge_page_id" field.
 	DefaultKnowledgePageID string
 	// DefaultMeta holds the default value on creation for the "meta" field.
@@ -508,11 +503,6 @@ func ByBranchSourceTitle(opts ...sql.OrderTermOption) OrderOption {
 // ByBranchAfterMessageSequence orders the results by the branch_after_message_sequence field.
 func ByBranchAfterMessageSequence(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldBranchAfterMessageSequence, opts...).ToFunc()
-}
-
-// ByKnowledgeSpaceID orders the results by the knowledge_space_id field.
-func ByKnowledgeSpaceID(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldKnowledgeSpaceID, opts...).ToFunc()
 }
 
 // ByKnowledgePageID orders the results by the knowledge_page_id field.

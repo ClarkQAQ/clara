@@ -13,10 +13,10 @@ import (
 func TestAgentLongTermMemoryUsesAccountFileTools(t *testing.T) {
 	s := testService(t)
 	ctx := t.Context()
-	index := s.Blobs.Scope(blob.Index)
+	index := s.Blobs.Scope(blob.Space)
 	for i := range 25 {
 		name := fmt.Sprintf("/note-%02d.md", i)
-		body := "---\ntype: Memory\ntitle: \u5ba2\u6237\u7b14\u8bb0\n---\n\u5173\u952e\u8bcd\u6ee1\u5802\u5f69"
+		body := "---\ntype: memory\ntags: [\u5ba2\u6237\u7b14\u8bb0]\n---\n\u5173\u952e\u8bcd\u6ee1\u5802\u5f69"
 		if err := index.Write(ctx, "one", name, []byte(body), 0600, false, false); err != nil {
 			t.Fatal(err)
 		}
@@ -37,10 +37,10 @@ func TestAgentLongTermMemoryUsesAccountFileTools(t *testing.T) {
 		}
 		return result.Content, result.IsError
 	}
-	const directory = "local:///mnt/index"
+	const directory = "local:///mnt"
 	const document = directory + "/note-00.md"
 	body, failed := call("list", map[string]any{"path": directory})
-	if failed || !strings.Contains(body, document+"\tfile\t") {
+	if failed || !strings.Contains(body, "/mnt/note-00.md\tfile\t") {
 		t.Fatalf("memory directory listing: %s", body)
 	}
 	stat, failed := call("stat", map[string]any{"path": document})

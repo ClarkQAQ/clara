@@ -165,7 +165,7 @@ func composeInput(content *composer.Content) composedInput {
 			input.skills = append(input.skills, ComposerSkill{Name: skill.Name, Path: skill.Path})
 			fmt.Fprintf(&instructions, "Use skill %q (%s).\n\n", skill.Name, skill.Path)
 		case part.Wiki != nil:
-			ref := KnowledgeReference{SpaceID: part.Wiki.SpaceID, PageID: part.Wiki.PageID}
+			ref := KnowledgeReference{PageID: part.Wiki.PageID}
 			if !sources[ref] {
 				sources[ref] = true
 				input.references = append(input.references, ref)
@@ -206,7 +206,7 @@ func legacyComposerContent(draft string, skills []ComposerSkill, refs []Knowledg
 		content.Parts = append(content.Parts, composer.Part{Skill: &composer.Skill{Name: skill.Name, Path: skill.Path}})
 	}
 	for _, ref := range refs {
-		content.Parts = append(content.Parts, composer.Part{Wiki: &composer.Wiki{SpaceID: ref.SpaceID, PageID: ref.PageID}})
+		content.Parts = append(content.Parts, composer.Part{Wiki: &composer.Wiki{PageID: ref.PageID}})
 	}
 	if draft != "" {
 		content.Parts = append(content.Parts, composer.Part{Text: draft})

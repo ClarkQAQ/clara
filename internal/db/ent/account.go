@@ -113,8 +113,6 @@ type AccountEdges struct {
 	SidebarGroups []*SidebarGroup `json:"sidebar_groups,omitempty"`
 	// SidebarVersions holds the value of the sidebar_versions edge.
 	SidebarVersions *SidebarVersion `json:"sidebar_versions,omitempty"`
-	// SpecialFiles holds the value of the special_files edge.
-	SpecialFiles []*SpecialFile `json:"special_files,omitempty"`
 	// SSHKeys holds the value of the ssh_keys edge.
 	SSHKeys []*SSHKey `json:"ssh_keys,omitempty"`
 	// TrashItems holds the value of the trash_items edge.
@@ -123,7 +121,7 @@ type AccountEdges struct {
 	UsageMonths []*UsageMonth `json:"usage_months,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [36]bool
+	loadedTypes [35]bool
 }
 
 // AccountPreferencesOrErr returns the AccountPreferences value or an error if the edge
@@ -424,19 +422,10 @@ func (e AccountEdges) SidebarVersionsOrErr() (*SidebarVersion, error) {
 	return nil, &NotLoadedError{edge: "sidebar_versions"}
 }
 
-// SpecialFilesOrErr returns the SpecialFiles value or an error if the edge
-// was not loaded in eager-loading.
-func (e AccountEdges) SpecialFilesOrErr() ([]*SpecialFile, error) {
-	if e.loadedTypes[32] {
-		return e.SpecialFiles, nil
-	}
-	return nil, &NotLoadedError{edge: "special_files"}
-}
-
 // SSHKeysOrErr returns the SSHKeys value or an error if the edge
 // was not loaded in eager-loading.
 func (e AccountEdges) SSHKeysOrErr() ([]*SSHKey, error) {
-	if e.loadedTypes[33] {
+	if e.loadedTypes[32] {
 		return e.SSHKeys, nil
 	}
 	return nil, &NotLoadedError{edge: "ssh_keys"}
@@ -445,7 +434,7 @@ func (e AccountEdges) SSHKeysOrErr() ([]*SSHKey, error) {
 // TrashItemsOrErr returns the TrashItems value or an error if the edge
 // was not loaded in eager-loading.
 func (e AccountEdges) TrashItemsOrErr() ([]*TrashItem, error) {
-	if e.loadedTypes[34] {
+	if e.loadedTypes[33] {
 		return e.TrashItems, nil
 	}
 	return nil, &NotLoadedError{edge: "trash_items"}
@@ -454,7 +443,7 @@ func (e AccountEdges) TrashItemsOrErr() ([]*TrashItem, error) {
 // UsageMonthsOrErr returns the UsageMonths value or an error if the edge
 // was not loaded in eager-loading.
 func (e AccountEdges) UsageMonthsOrErr() ([]*UsageMonth, error) {
-	if e.loadedTypes[35] {
+	if e.loadedTypes[34] {
 		return e.UsageMonths, nil
 	}
 	return nil, &NotLoadedError{edge: "usage_months"}
@@ -723,11 +712,6 @@ func (_m *Account) QuerySidebarGroups() *SidebarGroupQuery {
 // QuerySidebarVersions queries the "sidebar_versions" edge of the Account entity.
 func (_m *Account) QuerySidebarVersions() *SidebarVersionQuery {
 	return NewAccountClient(_m.config).QuerySidebarVersions(_m)
-}
-
-// QuerySpecialFiles queries the "special_files" edge of the Account entity.
-func (_m *Account) QuerySpecialFiles() *SpecialFileQuery {
-	return NewAccountClient(_m.config).QuerySpecialFiles(_m)
 }
 
 // QuerySSHKeys queries the "ssh_keys" edge of the Account entity.

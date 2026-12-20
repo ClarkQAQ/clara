@@ -67,7 +67,6 @@ func (Account) Edges() []ent.Edge {
 		edge.To("trusted_devices", TrustedDevice.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("sidebar_groups", SidebarGroup.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("sidebar_versions", SidebarVersion.Type).Unique().Annotations(entsql.OnDelete(entsql.Cascade)),
-		edge.To("special_files", SpecialFile.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("ssh_keys", SSHKey.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("trash_items", TrashItem.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("usage_months", UsageMonth.Type).Annotations(entsql.OnDelete(entsql.Cascade)),

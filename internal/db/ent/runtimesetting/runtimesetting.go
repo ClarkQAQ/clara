@@ -33,20 +33,6 @@ const (
 	FieldLimitOverrides = "limit_overrides"
 	// FieldTrashRetentionNs holds the string denoting the trash_retention_ns field in the database.
 	FieldTrashRetentionNs = "trash_retention_ns"
-	// FieldSpeechVoices holds the string denoting the speech_voices field in the database.
-	FieldSpeechVoices = "speech_voices"
-	// FieldSpeechDefaultVoice holds the string denoting the speech_default_voice field in the database.
-	FieldSpeechDefaultVoice = "speech_default_voice"
-	// FieldSpeechInstruction holds the string denoting the speech_instruction field in the database.
-	FieldSpeechInstruction = "speech_instruction"
-	// FieldSpeechCfgScale holds the string denoting the speech_cfg_scale field in the database.
-	FieldSpeechCfgScale = "speech_cfg_scale"
-	// FieldSpeechSeed holds the string denoting the speech_seed field in the database.
-	FieldSpeechSeed = "speech_seed"
-	// FieldSpeechRequestTimeoutNs holds the string denoting the speech_request_timeout_ns field in the database.
-	FieldSpeechRequestTimeoutNs = "speech_request_timeout_ns"
-	// FieldSpeechMaxAudioBytes holds the string denoting the speech_max_audio_bytes field in the database.
-	FieldSpeechMaxAudioBytes = "speech_max_audio_bytes"
 	// Table holds the table name of the runtimesetting in the database.
 	Table = "runtime_settings"
 )
@@ -65,13 +51,6 @@ var Columns = []string{
 	FieldMaxFileBytes,
 	FieldLimitOverrides,
 	FieldTrashRetentionNs,
-	FieldSpeechVoices,
-	FieldSpeechDefaultVoice,
-	FieldSpeechInstruction,
-	FieldSpeechCfgScale,
-	FieldSpeechSeed,
-	FieldSpeechRequestTimeoutNs,
-	FieldSpeechMaxAudioBytes,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -153,34 +132,4 @@ func ByMaxFileBytes(opts ...sql.OrderTermOption) OrderOption {
 // ByTrashRetentionNs orders the results by the trash_retention_ns field.
 func ByTrashRetentionNs(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldTrashRetentionNs, opts...).ToFunc()
-}
-
-// BySpeechDefaultVoice orders the results by the speech_default_voice field.
-func BySpeechDefaultVoice(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldSpeechDefaultVoice, opts...).ToFunc()
-}
-
-// BySpeechInstruction orders the results by the speech_instruction field.
-func BySpeechInstruction(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldSpeechInstruction, opts...).ToFunc()
-}
-
-// BySpeechCfgScale orders the results by the speech_cfg_scale field.
-func BySpeechCfgScale(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldSpeechCfgScale, opts...).ToFunc()
-}
-
-// BySpeechSeed orders the results by the speech_seed field.
-func BySpeechSeed(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldSpeechSeed, opts...).ToFunc()
-}
-
-// BySpeechRequestTimeoutNs orders the results by the speech_request_timeout_ns field.
-func BySpeechRequestTimeoutNs(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldSpeechRequestTimeoutNs, opts...).ToFunc()
-}
-
-// BySpeechMaxAudioBytes orders the results by the speech_max_audio_bytes field.
-func BySpeechMaxAudioBytes(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldSpeechMaxAudioBytes, opts...).ToFunc()
 }

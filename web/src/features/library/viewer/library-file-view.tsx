@@ -1,3 +1,4 @@
+import { exportArchive } from '../uploads/archives'
 import { LibraryFileDetails } from './library-file-details'
 import type { useFileConversations, useLibraryViewer } from './use-library-viewer'
 import { DocumentWorkspace } from '../../documents/document-workspace'
@@ -10,14 +11,16 @@ import { InlineFilePreview } from '../../documents/inline-file-preview'
 import { NodeIcon } from '../browser/library-node-icon'
 import { SidebarMenu } from '../../../shared/ui/sidebar-menu'
 import { LibraryShareDialog, libraryShareLabel } from '../library-share'
-import { MemoryEditor } from '../assets/memory-editor'
+import { LibraryOKFEditor } from '../../knowledge/page/okf-document'
 import { SkillEditor } from '../assets/skill-editor'
 import { changeFavorite, libraryJSON, libraryNodeTitle, notifyLibraryChanged, type LibraryNode } from '../library-nodes'
 
 export function LibraryFileView({
   viewer,
+  accountId,
   openChat,
 }: {
+  accountId: string
   viewer: ReturnType<typeof useLibraryViewer> & ReturnType<typeof useFileConversations>
   openChat: (id: string) => void
 }) {
@@ -34,7 +37,7 @@ export function LibraryFileView({
   const [sharing, setSharing] = useState(false)
   const [menu, setMenu] = useState<HTMLButtonElement>()
   const titleButton = useRef<HTMLButtonElement>(null)
-  const memory = node?.kind === 'memory' && node.scope === 'index'
+  const memory = node?.kind === 'memory'
   const title = node ? libraryNodeTitle(node) : '文件'
   const detailsLabel = memory ? '记忆详情' : '文件详情'
   const shareLabel = libraryShareLabel(node)
@@ -73,15 +76,12 @@ export function LibraryFileView({
   function download() {
     if (!node) return
     const memoryName = /\.md$/i.test(title) ? title : title + '.md'
+    if (node.kind === 'skill') {
+      void exportArchive([node]).catch(report)
+      return
+    }
     void downloadResource(
-      node.kind === 'skill'
-        ? {
-            kind: 'pack_zip',
-            entryId: node.packId,
-            ids: [(node.relativePath || node.path).replace(/^\//, '')],
-            name: node.name + '.zip',
-          }
-        : { kind: 'library', entryId: id, name: memory ? memoryName : node.name }
+      { kind: 'library', entryId: id, name: memory ? memoryName : node.name }
     ).catch(report)
   }
   return (
@@ -136,10 +136,13 @@ export function LibraryFileView({
       <div className="node-view-body">
         <div className="node-view-main">
           {node ? node.kind === 'skill' ? (
-            <SkillEditor toolbar={toolbar} savedSizeChanged={setSkillSize} busy={saving} setBusy={setSaving} actions={editActions}
+            <SkillEditor accountId={accountId} updated={setNode} toolbar={toolbar} savedSizeChanged={setSkillSize} busy={saving} setBusy={setSaving} actions={editActions}
               zoomActions={zoomActions} node={node} dirtyChanged={setDirty} />
-          ) : memory ? (
-            <MemoryEditor toolbar={toolbar} actions={editActions} node={node} busy={saving} setBusy={setSaving} dirtyChanged={setDirty} updated={setNode} />
+          ) : memory || node.kind === 'page' ? (
+            <div className="node-preview-content memory-editor workspace-page">
+              <LibraryOKFEditor toolbar={toolbar} accountId={accountId} node={node} actions={editActions} updated={setNode}
+                dirtyChanged={setDirty} resources={{path:node.path}} />
+            </div>
           ) : (
             <InlineFilePreview
               toolbar={toolbar}

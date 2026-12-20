@@ -15,7 +15,7 @@ func TestCloudInputSnapshotsSurviveRestart(t *testing.T) {
 	s := testService(t)
 	ctx := t.Context()
 	chat := ordinaryTest(t, s)
-	skills := s.Blobs.Scope(blob.SkillPacks)
+	skills := s.Blobs.Scope(blob.Space)
 	if err := skills.Mkdir(ctx, "one", "/writing", 0755, false); err != nil {
 		t.Fatal(err)
 	}
@@ -25,7 +25,11 @@ func TestCloudInputSnapshotsSurviveRestart(t *testing.T) {
 		if err := s.Blobs.Scope(blob.Instructions).Write(ctx, "one", blob.InstructionsPath, []byte("rules-"+revision), 0600, true, true); err != nil {
 			t.Fatal(err)
 		}
-		if err := skills.Write(ctx, "one", "/writing/skill-"+revision+"/SKILL.md", []byte("pack"), 0600, true, false); err != nil {
+		folder, err := skills.Stat(ctx, "one", "/writing")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Blobs.CreateSkill(ctx, "one", folder.ID, "skill-"+revision, []byte("---\ntype: skill\n---\ndraft")); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -77,11 +81,15 @@ func TestCloudSharedCatalogReusesPositionUntilRevoked(t *testing.T) {
 	s := testService(t)
 	ctx := t.Context()
 	chat := ordinaryTest(t, s)
-	skills := s.Blobs.Scope(blob.SkillPacks)
+	skills := s.Blobs.Scope(blob.Space)
 	if err := skills.Mkdir(ctx, "two", "/writing", 0755, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := skills.Write(ctx, "two", "/writing/shared-marker/SKILL.md", []byte("text"), 0600, true, false); err != nil {
+	folder, err := skills.Stat(ctx, "two", "/writing")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Blobs.CreateSkill(ctx, "two", folder.ID, "shared-marker", []byte("---\ntype: skill\n---\ntext")); err != nil {
 		t.Fatal(err)
 	}
 	pack, err := skills.Stat(ctx, "two", "/writing")

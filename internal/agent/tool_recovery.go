@@ -185,9 +185,6 @@ func (state *checkpoint) clearStaged() {
 }
 
 func (s *Service) recoverToolEffects(ctx context.Context, client *ent.Client, j job, state *checkpoint) error {
-	if err := s.recoverKnowledgeEditsWithClient(ctx, client, j, state); err != nil {
-		return err
-	}
 	return s.recoverCalendarMutations(ctx, client, j, state)
 }
 

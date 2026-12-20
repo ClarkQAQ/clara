@@ -9,7 +9,7 @@ import { wikiSchema } from './wiki-schema'
 import { markdownCommands, markdownEditorPlugins } from './wiki-editor-commands'
 import { highlightPlugin, type MarkdownEmbed } from './markdown-nodes'
 
-export type InsertAction = MarkdownEmbed['type'] | 'link' | 'image' | 'attachment' | 'upload' | 'reference'
+export type InsertAction = MarkdownEmbed['type'] | 'link' | 'image' | 'reference'
 type BlockItem = {label: string; keywords: string; run: () => void}
 
 export function execute(view: EditorView, command: Command) {
@@ -18,7 +18,7 @@ export function execute(view: EditorView, command: Command) {
   view.focus()
 }
 
-export function blockItems(view: EditorView, insert: (action: InsertAction) => void, wiki: boolean, uploads: boolean) {
+export function blockItems(view: EditorView, insert: (action: InsertAction) => void, wiki: boolean) {
   const {textCommands, tableCommands, blockCommands} = markdownCommands(view.state.schema)
   const blocks: BlockItem[] = []
   for (const {label,keywords,command} of [...textCommands, ...tableCommands, ...blockCommands]) {
@@ -33,11 +33,7 @@ export function blockItems(view: EditorView, insert: (action: InsertAction) => v
   add('脚注','footnote','footnote')
   add('插入链接','link','link')
   add('图片链接','image','image')
-  if (wiki) add('引用页面或空间','reference wiki','reference')
-  if (uploads) {
-    add('上传图片','upload image','upload')
-    add('上传附件','upload file','attachment')
-  }
+  if (wiki) add('引用页面','reference wiki','reference')
   return blocks
 }
 

@@ -5,7 +5,6 @@ import (
 	"io/fs"
 
 	"clara/internal/blob"
-	"clara/internal/db/ent"
 )
 
 type transferTarget struct {
@@ -28,6 +27,10 @@ func (s *Server) resolveTransferTarget(ctx context.Context, account string, targ
 	limit := s.Blobs.MaxUploadBytes()
 	switch target.Kind {
 	case "file":
+	case "shared":
+		if _, err := s.Blobs.SharedStat(ctx, account, target.EntryID, "/"); err != nil {
+			return resolvedTransfer{}, err
+		}
 	case "conversation_upload":
 		if !blob.IsConversationUploadPath(name) {
 			return resolvedTransfer{}, fs.ErrInvalid
@@ -37,39 +40,26 @@ func (s *Server) resolveTransferTarget(ctx context.Context, account string, targ
 			return resolvedTransfer{}, fs.ErrInvalid
 		}
 		scope = blob.ConversationFiles
-	case "index":
-		scope = blob.Index
-		limit = s.Blobs.Scope(scope).MaxIndexDocumentBytes()
 	case "instructions":
 		scope, name = blob.Instructions, blob.InstructionsPath
 	case "resident_instructions":
 		scope, name = blob.ResidentInstructions, blob.InstructionsPath
-	case "instructions_backup":
-		scope, name = blob.LegacyInstructions, blob.InstructionsPath
 	case "memory":
 		scope, name = blob.Memory, blob.MemoryPath
 	case "project_instructions":
-		if _, err := ownedSidebarGroup(ctx, s.Auth.DB.Client, account, target.Project); err != nil {
-			if ent.IsNotFound(err) {
-				return resolvedTransfer{}, fs.ErrNotExist
-			}
+		var err error
+		name, err = blob.ProjectInstructionsFile(ctx, s.Auth.DB.Client, account, target.Project)
+		if err != nil {
 			return resolvedTransfer{}, err
 		}
-		scope, name = blob.ProjectInstructions, blob.ProjectInstructionsFile(target.Project)
-	case "pack_zip", "pack_sticker":
-		return s.resolvePackUpload(ctx, account, target)
 	default:
 		return resolvedTransfer{}, fs.ErrInvalid
 	}
-	clean := blob.Clean
-	if scope == blob.Index {
-		clean = blob.CleanIndexDocumentPath
-	}
-	name, err := clean(name)
+	name, err := blob.Clean(name)
 	if err != nil {
 		return resolvedTransfer{}, err
 	}
-	if name == "/" {
+	if name == "/" && target.Kind != "shared" {
 		return resolvedTransfer{}, fs.ErrInvalid
 	}
 	return resolvedTransfer{store: s.Blobs.Scope(scope), name: name, limit: limit}, nil

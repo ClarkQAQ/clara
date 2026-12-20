@@ -1,13 +1,16 @@
+import { changedRange, mergeSource } from './merge-source'
+import { bodyCursors } from './wiki-presence'
+import { sourcePosition, type TextCursor } from './text-cursor'
 import { wikiMarkdownLimitError } from './wiki-markdown-limit'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { collab, getVersion, receiveTransaction, sendableSteps } from 'prosemirror-collab'
-import type { Node, Schema } from 'prosemirror-model'
+import type { Schema } from 'prosemirror-model'
 import { EditorState, type Plugin } from 'prosemirror-state'
 import { Step } from 'prosemirror-transform'
 import type { EditorView } from 'prosemirror-view'
 import { knowledgeApi, type PageKey } from '../../knowledge/knowledge-api'
-import { errorMessage } from '../../../shared/errors/errors'
-import type { KnowledgePage, KnowledgePagePresence, KnowledgeStepBatch } from '../../../rpc/cloud/v1/knowledge_spaces_pb'
+import { errorMessage, isNetworkError } from '../../../shared/errors/errors'
+import type { KnowledgePage, KnowledgePagePresence, KnowledgeStepBatch } from '../../../rpc/cloud/v1/pages_pb'
 import { parseWikiMarkdown, serializeWikiMarkdown, updateWikiSource } from './wiki-document'
 
 export type WikiEditorMode = 'source' | 'render'
@@ -18,13 +21,13 @@ type SourceDraft = {base: MarkdownSnapshot; markdown: string; conflict?: Markdow
 
 export type WikiSyncStatus = {
   revision: bigint; dirty: boolean; connection: 'connecting' | 'live' | 'offline';
-  viewers: KnowledgePagePresence[]; draft?: string; error?: string; source?: SourceDraft
+  viewers: KnowledgePagePresence[]; cursors?: KnowledgePagePresence[]; draft?: string; error?: string; source?: SourceDraft
   mode?: WikiEditorMode; previewOnly?: boolean; conflict?: MarkdownSnapshot
 }
 
 export type WikiEditorSession = Pick<WikiCollaboration, 'state' | 'connect' | 'close' | 'changed' |
   'editSource' | 'switchMode' | 'markdown'> & Partial<Pick<WikiCollaboration,
-    'changeSource' | 'composeSource' | 'resolveConflict' | 'retry' | 'clearDraft'>>
+    'setCursor' | 'changeSource' | 'composeSource' | 'resolveConflict' | 'retry' | 'clearDraft'>>
 
 export class WikiCollaboration {
   readonly clientId: string
@@ -36,6 +39,8 @@ export class WikiCollaboration {
   private view?: EditorView
   private connection: WikiSyncStatus['connection'] = 'connecting'
   private viewers: KnowledgePagePresence[] = []
+  private highlight?: KnowledgePagePresence
+  private highlightTimer?: ReturnType<typeof setTimeout>
   private draft?: string
   private failure?: string
   private sending?: Promise<boolean>
@@ -45,48 +50,34 @@ export class WikiCollaboration {
   private sourceRefresh?: Promise<KnowledgePage>
   private confirmed?: MarkdownSnapshot
   private composing = false
-  private projection?: {stored:EditorState; rendered:Node}
+  private queuedUpdates: (KnowledgeStepBatch | KnowledgePage)[] = []
+  private readonly page: PageKey & {sessionId:string}
+  private readonly role: string
+  private metadataRevision: bigint
+  private cursor?: TextCursor
 
-  constructor(accountId: string, private readonly page: PageKey, private readonly schema: Schema, private readonly plugins: readonly Plugin[],
-    private readonly publish: (status: WikiSyncStatus) => void, private readonly revoked: () => void) {
+  constructor(accountId: string, page: KnowledgePage, private readonly schema: Schema, private readonly plugins: readonly Plugin[],
+    private readonly publish: (status: WikiSyncStatus) => void, private readonly revoked: () => void,
+    private readonly snapshot: (page:KnowledgePage) => void) {
+    this.page = {pageId:page.id, sessionId:page.sessionId}
+    this.metadataRevision = page.metadataRevision
+    this.role = page.role
     this.clientId = accountId + ':' + crypto.randomUUID()
     this.sourceClientId = accountId + ':' + crypto.randomUUID()
   }
 
   state(page: WikiEditorDocument) {
     const doc = page.documentJson ? this.schema.nodeFromJSON(JSON.parse(page.documentJson)) : parseWikiMarkdown(page.markdown, this.schema)
-    const state = EditorState.create({doc, plugins: [...this.plugins, collab({version:Number(page.revision),clientID:this.clientId})]})
-    return this.renderLegacy(state, page.markdown)
-  }
-
-  // Older snapshots store TeX and footnotes as text. Their positions still
-  // govern incoming steps until a user actually edits the projected document.
-  private renderLegacy(stored: EditorState, markdown: string) {
-    this.projection = undefined
-    if (!/\$|\[\^/.test(markdown)) return stored
-    const hasRichNodes = (doc:Node) => {
-      let found = false
-      doc.descendants(node => {
-        found ||= ['math_inline','math_block','footnote','footnote_ref'].includes(node.type.name)
-        return !found
-      })
-      return found
-    }
-    if (hasRichNodes(stored.doc)) return stored
-    try {
-      const parsed = parseWikiMarkdown(markdown, this.schema)
-      if (!hasRichNodes(parsed)) return stored
-      const tr = stored.tr.replaceWith(0,stored.doc.content.size,parsed.content).setMeta('addToHistory',false)
-      const state = stored.apply(tr)
-      this.projection = {stored, rendered:state.doc}
-      return state
-    } catch {
-      return stored
-    }
+    return EditorState.create({doc, plugins: [...this.plugins, collab({version:Number(page.revision),clientID:this.clientId})]})
   }
 
   private pendingEdits() {
-    return this.view && !this.projection?.rendered.eq(this.view.state.doc) && sendableSteps(this.view.state)
+    return this.view && sendableSteps(this.view.state)
+  }
+
+  setCursor(cursor?:TextCursor) {
+    this.cursor = cursor
+    this.schedulePresence()
   }
 
   connect(view: EditorView, page: WikiEditorDocument, mode: WikiEditorMode) {
@@ -95,6 +86,11 @@ export class WikiCollaboration {
     if (mode === 'source') this.source = {base: page, markdown: page.markdown}
     this.notify()
     void this.watch()
+    window.addEventListener('online',() => {
+      if (this.connection !== 'offline') return
+      this.watchRequest?.abort()
+      this.scheduleSend(0)
+    },{signal:this.lifetime.signal})
     this.schedulePresence()
   }
 
@@ -103,6 +99,7 @@ export class WikiCollaboration {
     this.watchRequest?.abort()
     clearTimeout(this.sendTimer)
     clearTimeout(this.presenceTimer)
+    clearTimeout(this.highlightTimer)
     this.view = undefined
   }
 
@@ -131,7 +128,15 @@ export class WikiCollaboration {
 
   composeSource(composing: boolean) {
     this.composing = composing
-    if (!composing) this.scheduleSend()
+    if (composing) return
+    const queued = this.queuedUpdates
+    this.queuedUpdates = []
+    for (const update of queued) {
+      if ('stepsJson' in update) this.receive(update)
+      else this.reset(update)
+    }
+    this.refreshSource()
+    this.scheduleSend()
   }
 
   resolveConflict(useRemote: boolean) {
@@ -153,6 +158,7 @@ export class WikiCollaboration {
     while (this.dirty()) {
       if (!(await this.send())) return false
     }
+    this.cursor = undefined
     if (mode === 'source') {
       let snapshot = this.confirmed
       if (snapshot?.revision !== this.version()) {
@@ -200,7 +206,7 @@ export class WikiCollaboration {
 
   private async fetchPage() {
     try {
-      return await knowledgeApi.getPage(this.page, {signal: this.lifetime.signal, timeoutMs: 10_000})
+      return await knowledgeApi.getPage({pageId:this.page.pageId}, {signal: this.lifetime.signal, timeoutMs: 10_000})
     } catch (reason) {
       if (!this.lifetime.signal.aborted) this.denied(reason)
       throw reason
@@ -211,37 +217,48 @@ export class WikiCollaboration {
     if (!this.confirmed || snapshot.revision > this.confirmed.revision) this.confirmed = snapshot
     const source = this.source
     if (!source || snapshot.revision <= source.base.revision || snapshot.revision < (source.conflict?.revision ?? 0n)) return
-    if (source.markdown === source.base.markdown || source.markdown === snapshot.markdown) {
-      this.source = {base: snapshot, markdown: snapshot.markdown}
-    } else if (source.base.markdown === snapshot.markdown) {
-      this.source = {base: snapshot, markdown: source.markdown}
-    } else {
-      this.source = {...source, conflict: snapshot}
-    }
+    const markdown = mergeSource(source.base.markdown,source.markdown,snapshot.markdown)
+    this.source = markdown === undefined ? {...source,conflict:snapshot} : {base:snapshot,markdown}
   }
 
   private refreshSource() {
     const source = this.source
-    if (!source || this.sourceRefresh || (source.conflict?.revision ?? source.base.revision) >= this.version()) return
+    const revision = this.version()
+    const needsSource = source ? (source.conflict?.revision ?? source.base.revision) < revision :
+      this.confirmed?.revision !== revision && this.viewers.some(person =>
+        person.mode === 'source' && person.field === 'markdown' && person.revision === revision)
+    if (!needsSource || this.sourceRefresh || this.composing) return
+    const sessionId = this.page.sessionId
     const request = this.fetchPage()
     this.sourceRefresh = request
     void request.then(page => {
-      if (!this.view) return
-      this.acceptSource(page)
-      this.notify()
+      if (!this.view || sessionId !== this.page.sessionId) return
+      this.reset(page)
       this.scheduleSend()
     }, () => {
       // The watch will request a fresh snapshot on its next update.
-    }).finally(() => {this.sourceRefresh = undefined})
+    }).finally(() => {
+      this.sourceRefresh = undefined
+      if (this.view && revision !== this.version()) this.refreshSource()
+    })
   }
 
   private notify() {
     if (!this.view) return
-    this.publish({revision:this.version(), dirty:this.dirty() || this.draft !== undefined, connection:this.connection,
-      viewers:this.viewers, draft:this.draft, error:this.failure, source:this.source})
+    const revision = this.version()
+    const markdown = this.confirmed?.revision === revision ? this.confirmed.markdown : undefined
+    const viewers = this.highlight ? [...this.viewers,this.highlight] : this.viewers
+    const cursors = this.dirty() || this.source?.conflict ? undefined :
+      bodyCursors(viewers,revision,this.view.state.doc,markdown,!!this.source)
+    this.publish({revision, dirty:this.dirty() || this.draft !== undefined, connection:this.connection,
+      viewers:this.viewers, cursors, draft:this.draft, error:this.failure, source:this.source})
   }
 
   private receive(batch: KnowledgeStepBatch) {
+    if (this.composing) {
+      this.queuedUpdates.push(batch)
+      return
+    }
     const view = this.view
     if (!view) return
     const version = this.version()
@@ -251,12 +268,13 @@ export class WikiCollaboration {
       return
     }
     const steps = batch.stepsJson.map(step => Step.fromJSON(this.schema, JSON.parse(step)))
-    const remote = this.projection && batch.clientId !== this.clientId
-    if (remote && this.pendingEdits()) this.draft = serializeWikiMarkdown(view.state.doc)
-    const before = remote ? this.projection!.stored : view.state
-    this.projection = undefined
+    const before = view.state
+    const pending = sendableSteps(before)
     const after = before.apply(receiveTransaction(before, steps, steps.map(() => batch.clientId), {mapSelectionBackward:true}))
-    view.updateState(remote ? this.renderLegacy(after,serializeWikiMarkdown(after.doc)) : after)
+    if (batch.clientId !== this.clientId && pending && (sendableSteps(after)?.steps.length ?? 0) < pending.steps.length) {
+      this.draft = serializeWikiMarkdown(before.doc)
+    }
+    view.updateState(after)
     if (batch.clientId === this.sourceClientId && this.sourceAttempt?.baseRevision === batch.fromRevision) {
       this.confirmSource(batch.toRevision, this.sourceAttempt.markdown)
     }
@@ -266,15 +284,71 @@ export class WikiCollaboration {
     this.schedulePresence()
   }
 
-  reset(page: KnowledgePage) {
+  private highlightAgentChange(page:KnowledgePage) {
+    clearTimeout(this.highlightTimer)
+    this.highlight = undefined
+    const before = this.confirmed
+    if (!before || before.revision !== this.version() || page.markdown === before.markdown) return
+    const agents = this.viewers.filter(person =>
+      person.agent && person.revision === before.revision && (person.head || person.anchor))
+    if (!agents.length) return
+    const {start,end,text} = changedRange(before.markdown,page.markdown)
+    const matches = agents.filter(person => person.anchor === start && person.head === end)
+    if (matches.length !== 1) return
+    this.highlight = {...matches[0],revision:page.revision,head:start+text.length}
+    this.highlightTimer = setTimeout(() => {
+      this.highlight = undefined
+      this.notify()
+    },1600)
+  }
+
+  private reset(page: KnowledgePage) {
+    if (this.composing) {
+      this.queuedUpdates.push(page)
+      return
+    }
     const view = this.view
-    if (!view || page.revision <= this.version()) return
-    if (this.pendingEdits()) this.draft = serializeWikiMarkdown(view.state.doc)
+    if (!view) return
+    const restarted = page.sessionId !== this.page.sessionId
+    if (restarted || page.metadataRevision >= this.metadataRevision) {
+      this.metadataRevision = page.metadataRevision
+      this.snapshot(page)
+    }
+    if (!restarted && page.revision <= this.version()) {
+      this.acceptSource(page)
+      this.notify()
+      return
+    }
+    if (this.pendingEdits()) {
+      const draft = serializeWikiMarkdown(view.state.doc)
+      if (draft !== page.markdown) this.draft = draft
+    }
+    if (restarted) {
+      this.highlightAgentChange(page)
+      this.page.sessionId = page.sessionId
+      this.viewers = []
+      this.sourceAttempt = undefined
+      this.confirmed = page
+      if (this.source) {
+        const {base,markdown} = this.source
+        this.source = markdown !== base.markdown && markdown !== page.markdown
+          ? {base:page,markdown,conflict:page} : {base:page,markdown:page.markdown}
+      }
+    } else this.acceptSource(page)
     view.updateState(this.state(page))
     this.attempt = undefined
     this.failure = undefined
-    this.acceptSource(page)
     this.notify()
+    this.schedulePresence()
+    this.scheduleSend()
+  }
+
+  private disconnected(reason:unknown) {
+    const {code,cause} = ConnectError.from(reason)
+    if (![Code.Unavailable, Code.DeadlineExceeded, Code.Canceled].includes(code) && !isNetworkError(cause)) return false
+    this.connection = 'offline'
+    this.watchRequest?.abort()
+    return true
   }
 
   private denied(reason: unknown) {
@@ -293,14 +367,21 @@ export class WikiCollaboration {
       this.watchRequest = controller
       try {
         const afterRevision = BigInt(getVersion(this.view.state))
-        for await (const {update} of knowledgeApi.watchPage({...this.page,afterRevision,clientId:this.clientId}, {signal:controller.signal})) {
+        for await (const {update} of knowledgeApi.watchPage({...this.page,afterRevision,afterMetadataRevision:this.metadataRevision,clientId:this.clientId}, {signal:controller.signal})) {
           if (signal.aborted || controller.signal.aborted) break
           if (this.connection !== 'live') this.schedulePresence()
           this.connection = 'live'
           switch (update.case) {
             case 'batch': this.receive(update.value); break
             case 'page': this.reset(update.value); break
-            case 'presence': this.viewers = update.value.viewers.filter(item => item.clientId !== this.clientId); break
+            case 'presence':
+              if (update.value.role && this.role !== update.value.role) {
+                this.revoked()
+                return
+              }
+              this.viewers = update.value.viewers.filter(item => item.clientId !== this.clientId)
+                .map(person => person.name ? person : {...person,name:person.agent ? 'Agent' : '协作者'})
+              break
           }
           this.refreshSource()
           this.notify()
@@ -348,23 +429,23 @@ export class WikiCollaboration {
     const stepsJson = pending.steps.slice(0, 100).map(step => JSON.stringify(step.toJSON()))
     const key = JSON.stringify([pending.version,stepsJson])
     if (this.attempt?.key !== key) this.attempt = {key,id:crypto.randomUUID()}
+    const sessionId = this.page.sessionId
     try {
       const result = await knowledgeApi.applyPageSteps({...this.page,baseRevision:BigInt(pending.version),stepsJson,
         clientId:this.clientId,operationId:this.attempt.id}, {signal,timeoutMs:10_000})
+      if (sessionId !== this.page.sessionId) return false
       if (result.batch) this.receive(result.batch)
-      if (result.page) this.acceptSource(result.page)
+      if (result.page) this.reset(result.page)
       this.attempt = undefined
       if (result.batch) return true
       this.watchRequest?.abort()
       return false
     } catch (reason) {
-      if (signal.aborted || this.denied(reason)) return false
+      if (sessionId !== this.page.sessionId || signal.aborted || this.denied(reason)) return false
       const code = ConnectError.from(reason).code
       if (code === Code.Aborted) {
         this.watchRequest?.abort()
-      } else if ([Code.Unavailable, Code.DeadlineExceeded, Code.Canceled].includes(code)) {
-        this.connection = 'offline'
-      } else {
+      } else if (!this.disconnected(reason)) {
         this.failure = errorMessage(reason)
       }
       this.notify()
@@ -396,33 +477,33 @@ export class WikiCollaboration {
       return false
     }
     this.sourceAttempt = attempt
+    const sessionId = this.page.sessionId
     try {
       const result = await knowledgeApi.applyPageSteps({...this.page, baseRevision: attempt.baseRevision, markdown: attempt.markdown,
         clientId: this.sourceClientId, operationId: attempt.id}, {signal, timeoutMs: 10_000})
+      if (sessionId !== this.page.sessionId) return false
       if (result.batch) {
         this.receive(result.batch)
         this.confirmSource(result.batch.toRevision, attempt.markdown)
       } else if (result.page) {
         this.confirmSource(result.page.revision, attempt.markdown)
       }
-      if (result.page) this.acceptSource(result.page)
+      if (result.page) this.reset(result.page)
       this.refreshSource()
       this.notify()
       return true
     } catch (reason) {
-      if (signal.aborted || this.denied(reason)) return false
+      if (sessionId !== this.page.sessionId || signal.aborted || this.denied(reason)) return false
       const code = ConnectError.from(reason).code
       if (code === Code.Aborted) {
         this.sourceAttempt = undefined
         try {
           const page = await this.fetchPage()
-          this.acceptSource(page)
+          if (sessionId === this.page.sessionId) this.reset(page)
         } catch (refreshError) {
-          this.failure = errorMessage(refreshError)
+          if (!this.disconnected(refreshError)) this.failure = errorMessage(refreshError)
         }
-      } else if ([Code.Unavailable, Code.DeadlineExceeded, Code.Canceled].includes(code)) {
-        this.connection = 'offline'
-      } else {
+      } else if (!this.disconnected(reason)) {
         this.sourceAttempt = undefined
         this.failure = code === Code.InvalidArgument ? '无法保存这段 Markdown，请检查正文格式。' : errorMessage(reason)
       }
@@ -432,16 +513,23 @@ export class WikiCollaboration {
   }
 
   private schedulePresence() {
-    if (this.presenceTimer) return
+    if (this.presenceTimer || !this.view) return
     this.presenceTimer = setTimeout(() => {
       this.presenceTimer = undefined
       const view = this.view
-      if (!view || sendableSteps(view.state)) return
-      const {anchor,head} = this.source ? {anchor:0,head:0} : view.state.selection
-      void knowledgeApi.updatePagePresence({...this.page,clientId:this.clientId,revision:BigInt(getVersion(view.state)),anchor,head},
+      if (!view) return
+      const {anchor,head} = view.state.selection
+      let position = this.cursor ?? (this.source ? {field:'markdown',anchor:0,head:0} : {field:'markdown',anchor,head})
+      if (position.field === 'markdown' && (this.dirty() || this.source?.conflict)) return
+      if (position.field === 'markdown' && this.source) {
+        const {markdown} = this.source
+        position = {...position,anchor:sourcePosition(markdown,position.anchor,true),head:sourcePosition(markdown,position.head,true)}
+      }
+      const mode = this.cursor || this.source ? 'source' : 'rich'
+      void knowledgeApi.updatePagePresence({...this.page,clientId:this.clientId,revision:this.version(),mode,...position},
         {signal:this.lifetime.signal,timeoutMs:4_000}).catch(reason => {
           if (!this.lifetime.signal.aborted) this.denied(reason)
         })
-    }, 200)
+    }, 100)
   }
 }

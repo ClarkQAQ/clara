@@ -20,14 +20,8 @@ func (f *fileTools) All() []tool.Tool {
 	items := f.Files.All()
 	for i, item := range items {
 		switch item.Info().Name {
-		case "list":
-			items[i] = f.list(item)
 		case "stat":
 			items[i] = f.stat()
-		case "write":
-			items[i] = f.write(item)
-		case "copy":
-			items[i] = f.copy(item)
 		case "edit":
 			items[i] = f.scopeEdit(item)
 		case "glob", "grep":
@@ -38,8 +32,10 @@ func (f *fileTools) All() []tool.Tool {
 	return append(items, f.Mkdir(), f.SetMeta(), f.Search())
 }
 
+func (f *fileTools) Write() tool.Tool        { return f.describePaths(f.Files.Write()) }
+func (f *fileTools) Copy() tool.Tool         { return f.describePaths(f.Files.Copy()) }
 func (f *fileTools) Read() tool.Tool         { return f.describePaths(f.Files.Read()) }
-func (f *fileTools) List() tool.Tool         { return f.describePaths(f.list(f.Files.List())) }
+func (f *fileTools) List() tool.Tool         { return f.describePaths(f.Files.List()) }
 func (f *fileTools) Stat() tool.Tool         { return f.describePaths(f.stat()) }
 func (f *fileTools) Instructions() tool.Tool { return f.describePaths(f.Files.Instructions()) }
 func (f *fileTools) Glob() tool.Tool         { return f.describePaths(f.scopeSearch(f.Files.Glob())) }
@@ -52,11 +48,11 @@ type workspacePaths struct {
 
 func (f *fileTools) describePaths(item tool.Tool) tool.Tool {
 	var paths []string
-	if f.storage.LocalRoot == "" && !f.storage.HideMemory {
-		paths = append(paths, "local://"+MemoryPath, "local://"+IndexRoot)
+	if f.storage.namespace().hasAccountMounts() && !f.storage.HideMemory {
+		paths = append(paths, "local://"+MemoryPath)
 	}
 	if f.storage.ProjectID != "" {
-		paths = append(paths, "local://"+ProjectInstructionsPath)
+		paths = append(paths, (Target{Scheme: "local", Path: ProjectPath(f.storage.LocalRoot) + InstructionsPath}).String())
 	}
 	if len(paths) == 0 {
 		return item
@@ -142,7 +138,7 @@ func (s workspaceSearch) Run(ctx context.Context, call model.ToolCall) (tool.Res
 			continue
 		}
 		if root == "/" || root.String() == localNamespace {
-			patterns[i] = s.storage.accountPath(virtualPath(s.storage.LocalRoot, pattern)).String()
+			patterns[i] = s.storage.accountPath(pattern).String()
 		} else {
 			patterns[i] = prefix + pattern
 		}

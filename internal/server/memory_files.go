@@ -30,7 +30,7 @@ func (s *Server) libraryMemoryEntry(w http.ResponseWriter, r *http.Request, acco
 			ParentID string `json:"parentId"`
 			blob.LibraryMemoryFields
 		}
-		limit := 6*s.Blobs.Scope(blob.Index).MaxIndexDocumentBytes() + 4096
+		limit := 6*s.Blobs.FileLimit("text") + 4096
 		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 		decoder.DisallowUnknownFields()
 		if err := decoder.Decode(&input); err != nil {
@@ -73,7 +73,7 @@ func (s *Server) libraryMemoryEntry(w http.ResponseWriter, r *http.Request, acco
 
 func (s *Server) projectInstructionsFile(w http.ResponseWriter, r *http.Request, account string) {
 	project := r.URL.Query().Get("project")
-	_, err := ownedSidebarGroup(r.Context(), s.Auth.DB.Client, account, project)
+	name, err := blob.ProjectInstructionsFile(r.Context(), s.Auth.DB.Client, account, project)
 	if err != nil {
 		if ent.IsNotFound(err) {
 			http.NotFound(w, r)
@@ -82,7 +82,7 @@ func (s *Server) projectInstructionsFile(w http.ResponseWriter, r *http.Request,
 		}
 		return
 	}
-	s.editLibraryText(w, r, account, s.Blobs.Scope(blob.ProjectInstructions), blob.ProjectInstructionsFile(project))
+	s.editLibraryText(w, r.WithContext(blob.WithProjectInstructions(r.Context(), project, name)), account, s.Blobs.Scope(blob.Space), name)
 }
 
 func (s *Server) editLibraryText(w http.ResponseWriter, r *http.Request, account string, store *blob.ScopedStore, name string) {
@@ -90,6 +90,13 @@ func (s *Server) editLibraryText(w http.ResponseWriter, r *http.Request, account
 	switch r.Method {
 	case http.MethodGet, http.MethodHead:
 		content, err := store.DownloadMetadata(ctx, account, name)
+		if errors.Is(err, fs.ErrNotExist) {
+			w.Header().Set("ETag", `"`+blob.EmptyRevision+`"`)
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			w.Header().Set("Cache-Control", "private, no-store")
+			w.WriteHeader(http.StatusOK)
+			return
+		}
 		if err != nil {
 			s.libraryError(w, r, err)
 			return

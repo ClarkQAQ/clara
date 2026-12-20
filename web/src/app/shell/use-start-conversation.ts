@@ -42,7 +42,7 @@ export function useStartConversation({navigationVersion, dockState, temporarySes
       if (!submission.conversation) {
         const result = await api.createConversation({ projectId, requestId: submission.requestId, temporary: !!session, fallbackTitle: '新聊天', planMode: submission.planMode,
           temporaryPersonalization: submission.temporaryPersonalization,
-          meta: options.knowledgeContext?.spaceId ? knowledgeChatMeta(options.knowledgeContext) : undefined })
+          meta: options.knowledgeContext?.pageId ? knowledgeChatMeta(options.knowledgeContext) : undefined })
         if (!result.conversation) throw new DisplayError('无法创建聊天')
         submission.conversation = result.conversation
         if (session) {

@@ -661,7 +661,7 @@ func (x *ListConversationFilesResponse) GetNextPageToken() string {
 	return ""
 }
 
-// Skill describes a member of an available skill pack.
+// Skill describes an available skill.
 type Skill struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Skill display name, falling back to the directory name when no valid manifest name is available.
@@ -670,8 +670,6 @@ type Skill struct {
 	Description string `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
 	// Path of the SKILL.md manifest in the workspace virtual file system.
 	Path string `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
-	// Display name of the skill pack.
-	PackName string `protobuf:"bytes,4,opt,name=pack_name,json=packName,proto3" json:"pack_name,omitempty"`
 	// Stable entry ID of the directory containing SKILL.md.
 	EntryId       string `protobuf:"bytes,5,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -729,13 +727,6 @@ func (x *Skill) GetPath() string {
 	return ""
 }
 
-func (x *Skill) GetPackName() string {
-	if x != nil {
-		return x.PackName
-	}
-	return ""
-}
-
 func (x *Skill) GetEntryId() string {
 	if x != nil {
 		return x.EntryId
@@ -746,7 +737,7 @@ func (x *Skill) GetEntryId() string {
 // ListSkillsRequest enumerates skills available to the current account.
 type ListSkillsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Match the skill name, title, description, tags, directory or pack name.
+	// Match the skill name, title, description, tags, or directory.
 	Query string `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
 	// Number of skills across all batches in this page. An empty request streams all skills.
 	Limit         int32  `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
@@ -4164,12 +4155,11 @@ const file_cloud_v1_workspace_proto_rawDesc = "" +
 	"page_token\x18\x02 \x01(\tR\tpageToken\"y\n" +
 	"\x1dListConversationFilesResponse\x120\n" +
 	"\x05files\x18\x01 \x03(\v2\x1a.cloud.v1.ConversationFileR\x05files\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x89\x01\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"l\n" +
 	"\x05Skill\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x12\n" +
-	"\x04path\x18\x03 \x01(\tR\x04path\x12\x1b\n" +
-	"\tpack_name\x18\x04 \x01(\tR\bpackName\x12\x19\n" +
+	"\x04path\x18\x03 \x01(\tR\x04path\x12\x19\n" +
 	"\bentry_id\x18\x05 \x01(\tR\aentryId\"W\n" +
 	"\x11ListSkillsRequest\x12\x14\n" +
 	"\x05query\x18\x01 \x01(\tR\x05query\x12\x14\n" +
