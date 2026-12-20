@@ -18,7 +18,7 @@ import (
 func TestStoppedToolResultsReachNextModelCall(t *testing.T) {
 	s, _, page := testKnowledge(t, "original wiki text\n")
 	ctx := t.Context()
-	chat, err := s.GetOrCreatePageConversation(ctx, "one", page.ID)
+	chat, err := s.CreateInProject(ctx, "one", "Page", false, "", "", testPageChatMeta(page.ID))
 	if err != nil {
 		t.Fatal(err)
 	}

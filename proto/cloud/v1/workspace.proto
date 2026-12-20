@@ -445,7 +445,8 @@ message TrashItem {
   // End of the recovery period in Unix milliseconds.
   int64 expires_at = 6;
   // Whether this item is an attachment from a conversation.
-  bool conversation_file = 7;
+  reserved 7;
+  reserved "conversation_file";
   // Renderable library type, such as image, folder, or document.
   string library_kind = 8;
 }

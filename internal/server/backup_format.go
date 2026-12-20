@@ -64,9 +64,18 @@ type backupRuntimeSettings struct {
 	Billing   *billing.Settings       `json:"billing,omitzero"`
 }
 
+type backupLegacyLimits struct {
+	runtimesettings.ToolLimits
+	runtimesettings.ModelLimits
+	WikiBytes           int64 `json:"wiki_bytes,omitzero"`
+	QuestionCount       int64 `json:"question_count,omitzero"`
+	QuestionOptions     int64 `json:"question_options,omitzero"`
+	OfficeExpandedBytes int64 `json:"office_expanded_bytes,omitzero"`
+}
+
 type backupLimitOverrides struct {
 	runtimesettings.Limits
-	runtimesettings.LegacyLimits
+	backupLegacyLimits
 }
 
 type backupAccountSettings struct {
@@ -158,12 +167,12 @@ func decodeBackupFile(data []byte) (backupFile, error) {
 		return backupFile{}, errBackupVersion
 	}
 	var file backupFile
-	if err := json.Unmarshal(data, &file, json.RejectUnknownMembers(true), jsonv1.FormatDurationAsNano(true)); err != nil || file.ExportedAt.IsZero() || len(file.available()) == 0 {
+	if err := json.Unmarshal(data, &file, json.WithUnmarshalers(json.UnmarshalFromFunc(decodeBackupCatalog)), json.RejectUnknownMembers(true), jsonv1.FormatDurationAsNano(true)); err != nil || file.ExportedAt.IsZero() || len(file.available()) == 0 {
 		return backupFile{}, errBackupFile
 	}
 	if file.Runtime != nil {
 		if file.Runtime.Overrides != nil {
-			legacy := file.Runtime.Overrides.LegacyLimits
+			legacy := file.Runtime.Overrides.backupLegacyLimits
 			for i := range file.Tools {
 				ch := &file.Tools[i].Channel
 				if ch.Limits == (runtimesettings.ToolLimits{}) {
@@ -175,7 +184,7 @@ func decodeBackupFile(data []byte) (backupFile, error) {
 					file.Models[i].Limits = legacy.ModelLimits
 				}
 			}
-			file.Runtime.Overrides.LegacyLimits = runtimesettings.LegacyLimits{}
+			file.Runtime.Overrides.backupLegacyLimits = backupLegacyLimits{}
 		}
 		file.Runtime.Account.LegacySessionTTL = 0
 		file.Runtime.Tools = nil
@@ -197,9 +206,6 @@ func decodeBackupFile(data []byte) (backupFile, error) {
 		v.Billing = nil
 		v.Storage.Quota = nil
 		v.Agent.MonthlyQuota = 0
-	}
-	if file.Catalog != nil {
-		file.Catalog.UpgradeLegacy()
 	}
 	return file, nil
 }

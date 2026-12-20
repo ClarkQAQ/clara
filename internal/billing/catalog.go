@@ -28,29 +28,6 @@ func ensureCatalog(ctx context.Context, tx *ent.Tx) error {
 		OnConflictColumns(billingcatalog.FieldID).Ignore().Exec(ctx)
 }
 
-func upgradeCatalog(ctx context.Context, tx *ent.Tx) error {
-	row, err := tx.BillingCatalog.Get(ctx, catalogID)
-	if err != nil {
-		return err
-	}
-	var settings Settings
-	if err := json.Unmarshal(row.Settings, &settings); err != nil {
-		return err
-	}
-	if !settings.UpgradeLegacy() {
-		return nil
-	}
-	if err := settings.Normalize(); err != nil {
-		return err
-	}
-	raw, err := json.Marshal(settings)
-	if err != nil {
-		return err
-	}
-	// Keep the revision used by pending orders. Prices and offers are unchanged.
-	return tx.BillingCatalog.UpdateOneID(catalogID).SetSettings(raw).Exec(ctx)
-}
-
 func loadCatalog(ctx context.Context, tx *ent.Tx) (Settings, error) {
 	return readCatalog(ctx, tx.Client(), false)
 }

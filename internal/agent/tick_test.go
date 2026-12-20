@@ -103,7 +103,7 @@ func TestAgentTickConditionalCommit(t *testing.T) {
 		t.Fatal(err)
 	}
 	status = requireTickStatus(t, s, finish+quiet.NextAfter.Milliseconds(), "discarded", "no_update")
-	if status.Runs[0].OrganizationSummary != quiet.Summary || status.Runs[0].WebReason != "" {
+	if status.Runs[0].OrganizationSummary != quiet.Summary {
 		t.Fatalf("quiet Tick missed its summary: %+v", status)
 	}
 
@@ -559,7 +559,7 @@ func TestAgentTickSchedulerProcessesRequestedSubscription(t *testing.T) {
 			setTickSettings(t, s, true, time.Hour)
 		} else if len(status.Runs) == 2 && !status.Running {
 			run := status.Runs[0]
-			if run.Trigger != "subscription" || run.State != "discarded" || run.Reason != "no_update" || run.WebReason != "" || run.OrganizationState != "unchanged" {
+			if run.Trigger != "subscription" || run.State != "discarded" || run.Reason != "no_update" || run.OrganizationState != "unchanged" {
 				t.Fatalf("unexpected completed Tick: %+v", run)
 			}
 			return
@@ -606,7 +606,7 @@ func TestAgentTickOrganizationWithoutWeb(t *testing.T) {
 	}
 	result := status.Runs[0]
 	if result.State != "discarded" || result.OrganizationState != "completed" ||
-		result.OrganizationSummary != "Reviewed recent conversations and reply feedback." || result.WebReason != "" ||
+		result.OrganizationSummary != "Reviewed recent conversations and reply feedback." ||
 		status.NextAt != result.FinishedAt+status.Interval.Milliseconds() {
 		t.Fatalf("offline Tick: %+v", result)
 	}

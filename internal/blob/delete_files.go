@@ -19,14 +19,9 @@ func (s *Store) DeleteFiles(ctx context.Context, account string, targets []Delet
 	if len(targets) == 0 {
 		return fs.ErrInvalid
 	}
-	type selection struct {
-		entry Entry
-		scope *ScopedStore
-	}
 	return s.writeAccount(ctx, account, false, func(tx *ent.Tx) error {
 		client := tx.Client()
-		conversation := s.Scope(ConversationFiles)
-		selected := make([]selection, 0, len(targets))
+		selected := make([]Entry, 0, len(targets))
 		seen := make(map[string]DeleteFileTarget, len(targets))
 		recursiveDirectories := make(map[string]bool)
 		for _, target := range targets {
@@ -40,58 +35,36 @@ func (s *Store) DeleteFiles(ctx context.Context, account string, targets []Delet
 				continue
 			}
 			seen[target.ID] = target
-			scope := s.ScopedStore
-			physical := target.Path
+			query := s.nodes(client, account).Where(file.PublicIDEQ(target.ID)).WithBlob()
 			if target.ConversationFile {
-				if node := ChatFileID(target.Path); node != "" {
-					if node != target.ID {
-						return fs.ErrInvalid
-					}
-					row, err := scope.nodes(client, account).Where(file.PublicIDEQ(target.ID), file.OriginConversationIDNEQ("")).Only(ctx)
-					if err != nil {
-						return fileError(err)
-					}
-					physical = string(row.Path)
-				} else {
-					scope = conversation
-				}
-			}
-			if !target.ConversationFile && physical == "" {
-				row, err := scope.nodes(client, account).Where(file.PublicIDEQ(target.ID)).Only(ctx)
-				if err != nil {
-					return fileError(err)
-				}
-				physical = string(row.Path)
-			}
-			name, err := scope.mutableTree(physical)
-			if err != nil || name != physical {
-				return fs.ErrInvalid
-			}
-			query := scope.nodes(client, account).Where(file.PublicIDEQ(target.ID), filePath(name)).WithBlob()
-			if target.ConversationFile {
-				if target.Recursive {
+				if target.Recursive || ChatFileID(target.Path) != target.ID {
 					return fs.ErrInvalid
 				}
-				query.Where(file.OriginConversationIDNEQ(""), visibleConversationFile, temporaryConversationFile)
+				query.Where(file.OriginConversationIDNEQ(""))
+			} else if target.Path != "" {
+				query.Where(filePath(target.Path))
 			}
 			row, err := query.Only(ctx)
 			if err != nil {
 				return fileError(err)
 			}
 			entry := nodeEntry(row).Entry
-			if err := scope.checkRecursiveRemove(ctx, client, account, entry, target.Recursive); err != nil {
+			if name, err := s.mutableTree(entry.Path); err != nil || name != entry.Path {
+				return fs.ErrInvalid
+			}
+			if err := s.checkRecursiveRemove(ctx, client, account, entry, target.Recursive); err != nil {
 				return err
 			}
-			if scope.kind == Space && entry.Mode.IsDir() && target.Recursive {
+			if entry.Mode.IsDir() && target.Recursive {
 				recursiveDirectories[entry.Path] = true
 			}
-			selected = append(selected, selection{entry: entry, scope: scope})
+			selected = append(selected, entry)
 		}
 		for _, item := range selected {
-			if item.scope.kind == Space && selectedAncestor(item.entry.Path, recursiveDirectories) {
+			if selectedAncestor(item.Path, recursiveDirectories) {
 				continue
 			}
-			if err := item.scope.removeTree(ctx, tx, account, item.entry); err != nil {
+			if err := s.removeTree(ctx, tx, account, item); err != nil {
 				return err
 			}
 		}

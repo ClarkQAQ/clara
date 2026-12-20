@@ -3,7 +3,7 @@ package blob
 import (
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/archivejob"
-	"clara/internal/id"
+	"clara/pkg/util/id"
 	"context"
 	"encoding/json"
 	"errors"

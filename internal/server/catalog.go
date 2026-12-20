@@ -2,8 +2,6 @@ package server
 
 import (
 	"context"
-	"strings"
-	"time"
 
 	"clara/internal/billing"
 	v1 "clara/internal/rpc/cloud/v1"
@@ -25,10 +23,7 @@ func (s *Server) GetBillingCatalog(ctx context.Context, req *connect.Request[v1.
 	}
 	catalog := asBillingCatalog(settings, svc.Currency, req.Msg.Admin)
 	if !req.Msg.Admin {
-		rights := make([]*v1.BillingRights, 0, len(catalog.Tiers))
-		for _, t := range catalog.Tiers {
-			rights = append(rights, t.Rights)
-		}
+		var rights []*v1.BillingRights
 		for _, plan := range catalog.Plans {
 			for _, tier := range plan.Tiers {
 				rights = append(rights, tier.Rights)
@@ -117,8 +112,7 @@ func asBillingCatalog(settings billing.Settings, currency string, admin bool) *v
 		if plan := plans[t.PlanID]; plan != nil {
 			plan.Tiers = append(plan.Tiers, asCatalogTier(t, admin))
 		} else if t.PlanID == "" && (admin || t.Published && !t.Archived) {
-			result.Tiers = append(result.Tiers, asCatalogTier(t, admin))
-			result.Plans = append(result.Plans, legacyPlan(t, admin))
+			result.Plans = append(result.Plans, restoredTierPlan(t, admin))
 		}
 	}
 	for _, t := range settings.Topups {
@@ -147,8 +141,8 @@ func asCatalogTier(t billing.Tier, admin bool) *v1.SubscriptionTier {
 	return wire
 }
 
-// A fixed number of hours is never a calendar month.
-func legacyPlan(t billing.Tier, admin bool) *v1.SubscriptionPlan {
+// Imported flat catalogs retain their payment terms. A fixed number of hours is never a calendar month.
+func restoredTierPlan(t billing.Tier, admin bool) *v1.SubscriptionPlan {
 	offers := t.Offers
 	t.Monthly, t.DefaultDuration = !t.NoExpiration, 0
 	t.Price, t.Offers = "", nil
@@ -166,54 +160,23 @@ func legacyPlan(t billing.Tier, admin bool) *v1.SubscriptionPlan {
 		Published: t.Published, Archived: t.Archived, Term: subscriptionTerm(0, t.Monthly), Tiers: []*v1.SubscriptionTier{asCatalogTier(t, admin)}}
 }
 
-func parseCatalogDuration(raw string) (time.Duration, error) {
-	if strings.TrimSpace(raw) == unlimitedSubscriptionDuration {
-		return 0, nil
-	}
-	return parseRuntimeDuration(raw, "subscription_duration")
-}
-
 func parseBillingCatalog(input *v1.BillingCatalog) (billing.Settings, error) {
 	settings := billing.Settings{DefaultTierID: input.DefaultTierId}
-	// Legacy clients edit the flat tiers. Plan editors submit only plans.
-	if len(input.Tiers) == 0 {
-		for _, p := range input.Plans {
-			plan := billing.Plan{ID: p.GetId(), Name: p.GetName(), Headline: p.GetHeadline(), Description: p.GetDescription(),
-				Term: p.GetTerm(), Featured: p.GetFeatured(), Published: p.GetPublished(), Archived: p.GetArchived()}
-			for _, note := range p.GetNotes() {
-				plan.Notes = append(plan.Notes, billing.Note{Text: note.GetText(), LinkText: note.GetLinkText(), URL: note.GetUrl()})
-			}
-			settings.Plans = append(settings.Plans, plan)
-			for _, t := range p.GetTiers() {
-				tier, err := parseCatalogTier(t)
-				if err != nil {
-					return billing.Settings{}, err
-				}
-				tier.PlanID, tier.Label, tier.Price = plan.ID, t.GetLabel(), t.GetPrice()
-				for _, item := range t.GetBenefits() {
-					tier.Benefits = append(tier.Benefits, billing.Benefit{Icon: item.GetIcon(), Text: item.GetText()})
-				}
-				settings.Tiers = append(settings.Tiers, tier)
-			}
+	for _, p := range input.Plans {
+		plan := billing.Plan{ID: p.GetId(), Name: p.GetName(), Headline: p.GetHeadline(), Description: p.GetDescription(),
+			Term: p.GetTerm(), Featured: p.GetFeatured(), Published: p.GetPublished(), Archived: p.GetArchived()}
+		for _, note := range p.GetNotes() {
+			plan.Notes = append(plan.Notes, billing.Note{Text: note.GetText(), LinkText: note.GetLinkText(), URL: note.GetUrl()})
 		}
-	} else {
-		for _, t := range input.Tiers {
+		settings.Plans = append(settings.Plans, plan)
+		for _, t := range p.GetTiers() {
 			tier, err := parseCatalogTier(t)
 			if err != nil {
 				return billing.Settings{}, err
 			}
-			d, err := parseCatalogDuration(t.GetDefaultDuration())
-			if err != nil {
-				return billing.Settings{}, err
-			}
-			tier.Name, tier.DefaultDuration, tier.NoExpiration = t.GetName(), d, d == 0
-			tier.Description, tier.Featured, tier.Published, tier.Archived = t.Description, t.Featured, t.Published, t.Archived
-			for _, offer := range t.Offers {
-				duration, err := parseCatalogDuration(offer.GetDuration())
-				if err != nil {
-					return billing.Settings{}, err
-				}
-				tier.Offers = append(tier.Offers, billing.Offer{ID: offer.Id, Name: offer.Name, Duration: duration, NoExpiration: duration == 0, Price: offer.Price})
+			tier.PlanID, tier.Label, tier.Price = plan.ID, t.GetLabel(), t.GetPrice()
+			for _, item := range t.GetBenefits() {
+				tier.Benefits = append(tier.Benefits, billing.Benefit{Icon: item.GetIcon(), Text: item.GetText()})
 			}
 			settings.Tiers = append(settings.Tiers, tier)
 		}

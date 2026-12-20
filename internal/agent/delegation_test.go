@@ -324,13 +324,8 @@ func TestManagerScopeInspectAndApproval(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	source := dispatchSource{Run: j.turn, Call: "approve-call"}
-	legacy := legacyApprovalDispatchHash(c.ID, SubmitInput{ReplyTo: view.PlanMessageID, RequestID: source.legacyID(), Mode: "steer", Paths: []string{}})
-	if err := s.DB.Delegation.UpdateOneID(approved.ID).SetRequestHash(legacy).Exec(ctx); err != nil {
-		t.Fatal(err)
-	}
 	if retry, err := s.dispatchMessage(ctx, j, "approve-call", approval); err != nil || retry != approved {
-		t.Fatalf("legacy approval dispatch retry: %+v, %v", retry, err)
+		t.Fatalf("approval dispatch retry: %+v, %v", retry, err)
 	}
 	countTest(t, 1, s.DB.Message.Query().Where(message.KeyEQ(approved.MessageID), message.RoleEQ("clara"), message.SourceAgentIDEQ(j.conversation)))
 	if err := s.run(ctx, nextJob(t, s, c.ID)); err != nil {

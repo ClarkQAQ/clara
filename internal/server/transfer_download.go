@@ -85,7 +85,10 @@ func (s *Server) resolveDownloadContent(ctx context.Context, account string, tar
 	if target.Kind == "library" {
 		return s.Blobs.LibraryContent(ctx, account, target.EntryID)
 	}
-	if target.Kind == "conversation_file" && blob.ChatFileID(target.Path) != "" {
+	if target.Kind == "conversation_file" {
+		if !blob.IsConversationFilePath(target.Path) {
+			return blob.DownloadContent{}, fs.ErrInvalid
+		}
 		return s.Blobs.ChatFileContent(ctx, account, target.Path)
 	}
 	if target.Kind == "conversation_upload" {

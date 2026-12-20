@@ -39,7 +39,6 @@ const (
 	ResidentInstructions Scope = "resident_instructions"
 	Memory               Scope = "memory"
 	HomeGreetings        Scope = "home_greetings"
-	ConversationFiles    Scope = "conversation_files"
 
 	InstructionsPath = "/AGENTS.md"
 	MemoryPath       = "/MEMORY.md"
@@ -197,10 +196,6 @@ func (s *ScopedStore) clean(name string) (string, error) {
 	switch s.kind {
 	case Space:
 		return name, nil
-	case ConversationFiles:
-		if IsConversationFilePath(name) {
-			return name, nil
-		}
 	case Instructions, ResidentInstructions:
 		if name == "/" || name == InstructionsPath {
 			return name, nil
@@ -460,7 +455,7 @@ func (s *ScopedStore) write(ctx context.Context, account, name string, body []by
 }
 
 func (s *ScopedStore) WriteStream(ctx context.Context, account, name string, reader io.Reader, mode fs.FileMode, parents, overwrite bool, revision string) (string, error) {
-	if staged, ok := reader.(*uploadBody); ok && !strings.EqualFold(path.Ext(name), ".md") && (s.kind == Space || s.kind == ConversationFiles) && s.values().Overrides.OfficeBytes == 0 {
+	if staged, ok := reader.(*uploadBody); ok && !strings.EqualFold(path.Ext(name), ".md") && s.kind == Space && s.values().Overrides.OfficeBytes == 0 {
 		stream := bufio.NewReader(staged)
 		signature, _ := stream.Peek(512)
 		if prefixKind(signature) == "image" {
@@ -529,24 +524,19 @@ func (s *ScopedStore) writeSource(ctx context.Context, account, name string, sou
 			return "", err
 		}
 	}
-	var header string
-	if s.kind != ConversationFiles {
-		header, err = contentHeader(source, nil)
-		if err != nil {
-			return "", err
-		}
+	header, err := contentHeader(source, nil)
+	if err != nil {
+		return "", err
 	}
 	var written string
 	err = s.writeUploads(ctx, account, func(tx *ent.Tx, uploads *[]string) error {
 		client := tx.Client()
-		if s.kind != ConversationFiles {
-			if parents {
-				if err := s.makeDirs(ctx, tx, account, path.Dir(name), 0755); err != nil {
-					return err
-				}
-			} else if err := s.isDirectory(ctx, client, account, path.Dir(name)); err != nil {
+		if parents {
+			if err := s.makeDirs(ctx, tx, account, path.Dir(name), 0755); err != nil {
 				return err
 			}
+		} else if err := s.isDirectory(ctx, client, account, path.Dir(name)); err != nil {
+			return err
 		}
 		previous, err := s.findFile(ctx, client, account, name)
 		if err != nil && err != fs.ErrNotExist {

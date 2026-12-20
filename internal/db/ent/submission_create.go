@@ -128,20 +128,6 @@ func (_c *SubmissionCreate) SetKnowledgeContext(v jsontext.Value) *SubmissionCre
 	return _c
 }
 
-// SetKnowledgeEdit sets the "knowledge_edit" field.
-func (_c *SubmissionCreate) SetKnowledgeEdit(v bool) *SubmissionCreate {
-	_c.mutation.SetKnowledgeEdit(v)
-	return _c
-}
-
-// SetNillableKnowledgeEdit sets the "knowledge_edit" field if the given value is not nil.
-func (_c *SubmissionCreate) SetNillableKnowledgeEdit(v *bool) *SubmissionCreate {
-	if v != nil {
-		_c.SetKnowledgeEdit(*v)
-	}
-	return _c
-}
-
 // SetMode sets the "mode" field.
 func (_c *SubmissionCreate) SetMode(v submission.Mode) *SubmissionCreate {
 	_c.mutation.SetMode(v)
@@ -378,10 +364,6 @@ func (_c *SubmissionCreate) defaults() {
 		v := submission.DefaultKnowledgeContext
 		_c.mutation.SetKnowledgeContext(v)
 	}
-	if _, ok := _c.mutation.KnowledgeEdit(); !ok {
-		v := submission.DefaultKnowledgeEdit
-		_c.mutation.SetKnowledgeEdit(v)
-	}
 	if _, ok := _c.mutation.EditSourceTurnID(); !ok {
 		v := submission.DefaultEditSourceTurnID
 		_c.mutation.SetEditSourceTurnID(v)
@@ -452,9 +434,6 @@ func (_c *SubmissionCreate) check() error {
 	}
 	if _, ok := _c.mutation.Skills(); !ok {
 		return &ValidationError{Name: "skills", err: errors.New(`ent: missing required field "Submission.skills"`)}
-	}
-	if _, ok := _c.mutation.KnowledgeEdit(); !ok {
-		return &ValidationError{Name: "knowledge_edit", err: errors.New(`ent: missing required field "Submission.knowledge_edit"`)}
 	}
 	if _, ok := _c.mutation.Mode(); !ok {
 		return &ValidationError{Name: "mode", err: errors.New(`ent: missing required field "Submission.mode"`)}
@@ -584,10 +563,6 @@ func (_c *SubmissionCreate) createSpec() (*Submission, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.KnowledgeContext(); ok {
 		_spec.SetField(submission.FieldKnowledgeContext, field.TypeJSON, value)
 		_node.KnowledgeContext = value
-	}
-	if value, ok := _c.mutation.KnowledgeEdit(); ok {
-		_spec.SetField(submission.FieldKnowledgeEdit, field.TypeBool, value)
-		_node.KnowledgeEdit = value
 	}
 	if value, ok := _c.mutation.Mode(); ok {
 		_spec.SetField(submission.FieldMode, field.TypeEnum, value)
@@ -869,18 +844,6 @@ func (u *SubmissionUpsert) UpdateKnowledgeContext() *SubmissionUpsert {
 // ClearKnowledgeContext clears the value of the "knowledge_context" field.
 func (u *SubmissionUpsert) ClearKnowledgeContext() *SubmissionUpsert {
 	u.SetNull(submission.FieldKnowledgeContext)
-	return u
-}
-
-// SetKnowledgeEdit sets the "knowledge_edit" field.
-func (u *SubmissionUpsert) SetKnowledgeEdit(v bool) *SubmissionUpsert {
-	u.Set(submission.FieldKnowledgeEdit, v)
-	return u
-}
-
-// UpdateKnowledgeEdit sets the "knowledge_edit" field to the value that was provided on create.
-func (u *SubmissionUpsert) UpdateKnowledgeEdit() *SubmissionUpsert {
-	u.SetExcluded(submission.FieldKnowledgeEdit)
 	return u
 }
 
@@ -1280,20 +1243,6 @@ func (u *SubmissionUpsertOne) UpdateKnowledgeContext() *SubmissionUpsertOne {
 func (u *SubmissionUpsertOne) ClearKnowledgeContext() *SubmissionUpsertOne {
 	return u.Update(func(s *SubmissionUpsert) {
 		s.ClearKnowledgeContext()
-	})
-}
-
-// SetKnowledgeEdit sets the "knowledge_edit" field.
-func (u *SubmissionUpsertOne) SetKnowledgeEdit(v bool) *SubmissionUpsertOne {
-	return u.Update(func(s *SubmissionUpsert) {
-		s.SetKnowledgeEdit(v)
-	})
-}
-
-// UpdateKnowledgeEdit sets the "knowledge_edit" field to the value that was provided on create.
-func (u *SubmissionUpsertOne) UpdateKnowledgeEdit() *SubmissionUpsertOne {
-	return u.Update(func(s *SubmissionUpsert) {
-		s.UpdateKnowledgeEdit()
 	})
 }
 
@@ -1886,20 +1835,6 @@ func (u *SubmissionUpsertBulk) UpdateKnowledgeContext() *SubmissionUpsertBulk {
 func (u *SubmissionUpsertBulk) ClearKnowledgeContext() *SubmissionUpsertBulk {
 	return u.Update(func(s *SubmissionUpsert) {
 		s.ClearKnowledgeContext()
-	})
-}
-
-// SetKnowledgeEdit sets the "knowledge_edit" field.
-func (u *SubmissionUpsertBulk) SetKnowledgeEdit(v bool) *SubmissionUpsertBulk {
-	return u.Update(func(s *SubmissionUpsert) {
-		s.SetKnowledgeEdit(v)
-	})
-}
-
-// UpdateKnowledgeEdit sets the "knowledge_edit" field to the value that was provided on create.
-func (u *SubmissionUpsertBulk) UpdateKnowledgeEdit() *SubmissionUpsertBulk {
-	return u.Update(func(s *SubmissionUpsert) {
-		s.UpdateKnowledgeEdit()
 	})
 }
 

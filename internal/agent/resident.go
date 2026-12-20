@@ -20,11 +20,11 @@ import (
 	"clara/internal/db/ent/run"
 	"clara/internal/db/ent/submission"
 	"clara/internal/db/entstore"
-	"clara/internal/id"
 	"clara/internal/logging"
 	"clara/internal/relay"
 	"clara/pkg/model"
 	"clara/pkg/tool"
+	"clara/pkg/util/id"
 	entsql "entgo.io/ent/dialect/sql"
 )
 
@@ -119,9 +119,9 @@ func (r *ResidentRuntime) dispatch(ctx context.Context) error {
 		return err
 	}
 	rows, err := s.DB.Client.Run.Query().Where(run.KindEQ(run.KindClara), dispatchableRunState(), run.BackgroundTickEQ(false),
-		run.HasConversationWith(conv.Not(conv.HasRunsWith(unconfirmedRun())), conv.HasResidentAgents()),
-		run.Or(run.HasResidentRetiredRuns(), run.HasConversationWith(conv.HasAccountWith(allowed), conv.HasResidentAgentsWith(residentagent.PausedEQ(false))))).
-		WithConversation().WithResidentRetiredRuns().Order(ent.Asc(run.FieldStartedAt, run.FieldID)).All(entstore.WithoutDebugLogging(ctx))
+		run.HasConversationWith(conv.Not(conv.HasRunsWith(unconfirmedRun())), conv.HasAccountWith(allowed),
+			conv.HasResidentAgentsWith(residentagent.PausedEQ(false)))).
+		WithConversation().Order(ent.Asc(run.FieldStartedAt, run.FieldID)).All(entstore.WithoutDebugLogging(ctx))
 	if err != nil {
 		return err
 	}
@@ -134,9 +134,6 @@ func (r *ResidentRuntime) dispatch(ctx context.Context) error {
 			turn: row.ID, conversation: chat.ID, account: chat.AccountID,
 			title: chat.Title, cwd: chat.Cwd, kind: "clara",
 			modelAlias: row.ModelAlias, effort: row.ReasoningEffort,
-		}
-		if row.Edges.ResidentRetiredRuns != nil {
-			j.retiredMode = string(row.Edges.ResidentRetiredRuns.Reason)
 		}
 		run, cancel, ok := s.acquire(ctx, j)
 		if !ok {
@@ -281,9 +278,8 @@ func (r *ResidentRuntime) enqueue(ctx context.Context, tx *ent.Tx, account, owne
 	if c.Kind != "clara" {
 		return "", ErrInvalid
 	}
-	legacyID := owner + ":" + kind + ":" + key
-	eventID := id.Derive("event", "resident", legacyID)
-	existing, err := tx.ResidentEvent.Query().Where(residentevent.KeyIn(eventID, legacyID)).Only(ctx)
+	eventID := id.Derive("event", "resident", owner+":"+kind+":"+key)
+	existing, err := tx.ResidentEvent.Query().Where(residentevent.KeyEQ(eventID)).Only(ctx)
 	if err == nil {
 		if existing.Body != body {
 			return "", ErrInvalid
@@ -357,8 +353,8 @@ func residentIdentity(ctx context.Context, client *ent.Client, conversation stri
 	return client.ResidentAgent.Query().Where(residentagent.ConversationIDEQ(conversation)).OnlyID(ctx)
 }
 
-func addRunInput(ctx context.Context, tx *ent.Tx, input *ent.Message, turn string, knowledgeEdit bool) error {
-	if err := tx.TurnInput.Create().SetTurnID(turn).SetMessageID(input.ID).SetKnowledgeEdit(knowledgeEdit).Exec(ctx); err != nil {
+func addRunInput(ctx context.Context, tx *ent.Tx, input *ent.Message, turn string) error {
+	if err := tx.TurnInput.Create().SetTurnID(turn).SetMessageID(input.ID).Exec(ctx); err != nil {
 		return err
 	}
 	current, err := tx.Run.Get(ctx, turn)
@@ -389,7 +385,7 @@ func upsertResidentInput(ctx context.Context, tx *ent.Tx, conversation, key, kin
 
 func (r *ResidentRuntime) promoteEvents(ctx context.Context, filter ...predicate.ResidentAgent) error {
 	s := r.service
-	eligible := []predicate.ResidentEvent{residentevent.RunIDEQ(""), residentevent.DeliveredEQ(false), residentevent.KindNEQ("goal"),
+	eligible := []predicate.ResidentEvent{residentevent.RunIDEQ(""), residentevent.DeliveredEQ(false),
 		residentevent.Or(residentevent.MessageIDEQ(""), residentevent.And(residentevent.KindEQ("channel"), withoutResidentSubmission()))}
 	rows, err := s.DB.ResidentAgent.Query().Where(filter...).Where(residentagent.PausedEQ(false), residentagent.HasResidentEventsWith(eligible...),
 		residentagent.HasConversationWith(conv.PausedEQ(false), conv.QueuePausedEQ(false),
@@ -445,7 +441,7 @@ func (r *ResidentRuntime) promoteEvents(ctx context.Context, filter ...predicate
 				if err := tx.Message.Update().Where(messageBatchRows(incoming.Key)).SetTurnID(turn).Exec(ctx); err != nil {
 					return err
 				}
-				if err := addRunInput(ctx, tx, incoming, turn, false); err != nil {
+				if err := addRunInput(ctx, tx, incoming, turn); err != nil {
 					return err
 				}
 				channelInputs = true

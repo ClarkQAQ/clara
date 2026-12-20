@@ -12,9 +12,9 @@ import (
 	"clara/internal/db/ent/message"
 	"clara/internal/db/ent/run"
 	"clara/internal/db/entstore"
-	"clara/internal/id"
 	"clara/pkg/model"
 	"clara/pkg/tool"
+	"clara/pkg/util/id"
 )
 
 const (
@@ -56,38 +56,7 @@ func pendingConversationPlan(ctx context.Context, client *ent.Client, chat *ent.
 	}
 	pending, err := client.ConversationPlan.Query().Where(conversationplan.ConversationIDEQ(chat.ID),
 		conversationplan.StateEQ(planPending)).Only(ctx)
-	if ent.IsNotFound(err) {
-		return legacyPendingPlan(ctx, client, chat)
-	}
-	return pending, err
-}
-
-func legacyPendingPlan(ctx context.Context, client *ent.Client, chat *ent.Conversation) (*ent.ConversationPlan, error) {
-	if !chat.PlanMode {
-		return nil, nil
-	}
-	latest, err := client.Message.Query().Where(message.ConversationIDEQ(chat.ID)).
-		Order(ent.Desc(message.FieldID)).First(ctx)
-	if err != nil {
-		return nil, ent.MaskNotFound(err)
-	}
-	if latest.Role != "assistant" {
-		return nil, nil
-	}
-	proposal, ok := ParseProposal(latest.Body)
-	if !ok {
-		return nil, nil
-	}
-	valid, err := client.Run.Query().Where(run.IDEQ(latest.TurnID), run.ConversationIDEQ(chat.ID),
-		run.KindEQ(run.KindOrdinary), run.StateEQ(run.StateCompleted), run.PlanModeEQ(true)).Exist(ctx)
-	if err != nil || !valid {
-		return nil, err
-	}
-	known, err := client.ConversationPlan.Query().Where(conversationplan.IDEQ(latest.Key)).Exist(ctx)
-	if err != nil || known {
-		return nil, err
-	}
-	return &ent.ConversationPlan{ID: latest.Key, ConversationID: chat.ID, Markdown: proposal.Markdown, State: planPending, CreatedAt: latest.CreatedAt}, nil
+	return pending, ent.MaskNotFound(err)
 }
 
 func planChanged(ctx context.Context, store *entstore.Store, tx *ent.Tx, conversation, turn string) error {
@@ -244,21 +213,10 @@ func (s *Service) ControlPlan(ctx context.Context, account, conversation, key, a
 			result, err = s.proposeReply(ctx, tx, chat, key)
 			return err
 		}
-		if ent.IsNotFound(err) && action == "discard" {
-			row, err = legacyPendingPlan(ctx, tx.Client(), chat)
-			if err == nil && row != nil && row.ID == key {
-				result, err = tx.ConversationPlan.Create().SetID(key).SetConversationID(conversation).SetMarkdown(row.Markdown).
-					SetState(planDiscarded).SetCreatedAt(row.CreatedAt).Save(ctx)
-				if err != nil {
-					return err
-				}
-				return planChanged(ctx, s.DB, tx, conversation, "")
-			}
+		if ent.IsNotFound(err) {
+			return ErrStalePlan
 		}
-		if err != nil || row == nil {
-			if ent.IsNotFound(err) || err == nil {
-				return ErrStalePlan
-			}
+		if err != nil {
 			return err
 		}
 		if action == "propose" {

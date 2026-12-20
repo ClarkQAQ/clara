@@ -8,6 +8,7 @@ import (
 
 	"clara/pkg/model/relay/internal/models"
 	wire "clara/pkg/model/relay/internal/models/protocol/responses"
+	"clara/pkg/util/id"
 )
 
 type responseWriter struct {
@@ -25,9 +26,9 @@ type responseSlot struct {
 }
 
 func streamResponses(ctx context.Context, model models.Model, request models.Request, body wire.CreateRequest, emit func(map[string]any) error) (*models.Response, error) {
-	id := "resp_" + newID()
+	responseID := id.New("resp")
 	writer := &responseWriter{emit: emit, byKey: map[string]*responseSlot{}}
-	created := responseResource(&models.Response{ID: id, Model: model.Info().ID}, body)
+	created := responseResource(&models.Response{ID: responseID, Model: model.Info().ID}, body)
 	created["status"], created["output"], created["completed_at"], created["usage"] = "in_progress", []any{}, nil, nil
 	if err := writer.send("response.created", map[string]any{"response": created}); err != nil {
 		return nil, err
@@ -42,7 +43,7 @@ func streamResponses(ctx context.Context, model models.Model, request models.Req
 	if err != nil {
 		return nil, writer.fail(created, err)
 	}
-	response.ID = id
+	response.ID = responseID
 	resource := responseResource(response, body)
 	resource["created_at"] = created["created_at"]
 	if err := writer.complete(resource); err != nil {
@@ -92,9 +93,9 @@ func (w *responseWriter) observe(event models.StreamEvent) error {
 		case "text", "refusal":
 			item = assistantItem("", map[string]any{})
 		case "reasoning":
-			item = map[string]any{"type": "reasoning", "id": "rs_" + newID(), "summary": []any{}}
+			item = map[string]any{"type": "reasoning", "id": id.New("rs"), "summary": []any{}}
 		default:
-			item = map[string]any{"type": "function_call", "id": "fc_" + newID(), "name": event.ToolName, "call_id": event.CallID, "arguments": "", "status": "in_progress"}
+			item = map[string]any{"type": "function_call", "id": id.New("fc"), "name": event.ToolName, "call_id": event.CallID, "arguments": "", "status": "in_progress"}
 		}
 		var err error
 		slot, err = w.open(key, item)

@@ -14,11 +14,17 @@ Use `GetClientLimits` for the current account-facing limits. `message_bytes` and
 
 For the sidebar, call `SearchMessages` with `group_by_conversation=true` and pass `next_cursor` as `cursor` until it is empty. Ungrouped calls return up to 50 messages per page in descending message order. Follow the same cursor pattern for these and for `ListFiles` searches, including the default 500-file search page. `search_bytes` applies to the query. Page search returns each matching ID once across direct and inherited grants.
 
+Use `CreateConversation` with `meta.context.kind` set to `knowledge` and `meta.context.pageId` set to the page ID for a page chat. Multiple conversations may reference the same page. A conversation plan is created by a plan proposal. Reading a chat never reconstructs a plan from message text.
+
+Use `SetMessageFeedback.feedback` to select positive or negative feedback, or send `MESSAGE_FEEDBACK_UNSPECIFIED` to clear the rating. For personal Agent activity, `ListAgentTicks` returns the run summary and a list of deliveries linked by turn ID.
+
 Pages, memories and skill manifests use the text file limit for the complete document, including frontmatter. See [collaborative library documents](collaboration.md) for the editing protocol, retries, presence, permissions and file-level conflicts.
 
 For an HTTP automation inbox, `inbox_bytes` applies to the full JSON body. A larger request returns HTTP 413. For `AddAutomationMessage` it applies to the combined UTF-8 length of the subject, topic and body. `temporary_ttl` and `tick_retention` are durations in milliseconds.
 
 ### Library transfers
+
+Pass the opaque `next_page_token` from `ListTrash` back as `page_token` to continue even if the previous page’s last entry was restored or purged.
 
 `PagesService` takes a parent folder ID on creation and a stable page ID for later operations. `WatchPage` streams changes and the caller's effective role in presence frames. Pages, memories and skill directories use the same grants as ordinary files and folders.
 
@@ -47,7 +53,7 @@ Alipay sends a form POST to `/api/payments/alipay_vibe_pay/notify`. Forward it w
 
 Use `ListToolChannels`, `PutToolChannel`, and `DeleteToolChannel` with an administrator session. Omit the ID on create. For updates and deletion, supply the ID and current revision. Omit `secret` on update to retain the saved key. The response reports only `hasSecret`. Each instance has its own `enabled` flag.
 
-Use `UpdateBillingCatalog` to select a channel by ID or disable each tool. Tier entitlements also accept `inherit`. The public catalog and account overviews report effective availability. Tool requests have a separate `kind` and `quantity` in usage records. See [tool pricing](configuration.md#tool-channels) for the units.
+Send the full catalog through `UpdateBillingCatalog` with tiers nested under `plans[].tiers`. Select each tool channel by ID or disable it on that tier. The public catalog and account overviews report effective availability. Tool requests have a separate `kind` and `quantity` in usage records. See [tool pricing](configuration.md#tool-channels) for the units.
 
 `RecognizeSpeech` accepts one complete recording in `audio` and returns `text` and `durationMs`. The account needs an active `asr` channel. Use binary Connect for the WebUI or base64 for the JSON representation of the bytes. Use `GetClientLimits` to size each recording by `asr_bytes` and `asr_seconds` (32 MiB and 600 seconds by default). Include encoding overhead when configuring a reverse proxy. The server splits each recording as required by the channel and combines the transcript and duration in order. The RPC creates no conversation or attachment.
 

@@ -12,12 +12,9 @@ const states: Record<string, string> = {
 }
 
 const reasons: Record<string, string> = {
-  no_clues: '没有待查验的线索', no_sources: '未找到可核验的来源', no_changes: '原文没有变化', ignored: '已忽略',
-  retained: '已留作参考', notified: '已生成通知', partial_source_failure: '部分来源未能读取',
   model_unavailable: '个人 Agent 的模型不可用', organization_failed: '个人 Agent 执行失败', execution_interrupted: '执行中断',
-  personal_agent_unavailable: '当前套餐不含个人 Agent', research_failed: '查验失败',
-  decision_failed: '无法生成处理决定', timeout: '执行超时', agent_paused: '个人 Agent 已暂停', paused: '个人 Agent 已暂停',
-  subscription_changed: '关注已变更', notification_failed: '无法发送通知', server_restarted: '服务重启',
+  personal_agent_unavailable: '当前套餐不含个人 Agent',
+  timeout: '执行超时', paused: '个人 Agent 已暂停', server_restarted: '服务重启',
 }
 
 const deliveryStates: Record<string, string> = {
@@ -40,9 +37,8 @@ function activityTime(run: AgentTickRun) {
 function TickRun({run}: {run: AgentTickRun}) {
   const {timezone} = usePreferences()
   const duration = run.finishedAt - run.startedAt
-  const summary = run.organizationSummary || reasons[run.organizationReason] || reasons[run.reason] || reasons[run.webReason]
-  const deliveries = run.deliveries.length ? run.deliveries : run.notificationState
-    ? [{messageId: run.id, channel: run.notificationChannel, state: run.notificationState}] : []
+  const summary = run.organizationSummary || reasons[run.organizationReason] || reasons[run.reason]
+  const {deliveries} = run
   return <li className="tick-run">
     <div className="tick-row">
       <div className="tick-run-time">
@@ -54,12 +50,6 @@ function TickRun({run}: {run: AgentTickRun}) {
       <span className={run.state === 'failed' ? 'danger' : 'tick-run-status'}>{states[run.state] ?? run.state}</span>
     </div>
     {summary && <p className="tick-run-summary">{summary}</p>}
-    {!!run.findings.length && <ul className="tick-findings">
-      {run.findings.map((finding, index) => <li key={`${finding.url}:${index}`}>
-        {finding.url ? <a href={finding.url} target="_blank" rel="noreferrer">{finding.title || finding.url}</a> : <strong>{finding.title}</strong>}
-        {finding.summary && <p>{finding.summary}</p>}
-      </li>)}
-    </ul>}
     {!!deliveries.length && <ul className="tick-deliveries" aria-label="消息投递">
       {deliveries.map(({messageId, channel, state}) => <li key={messageId}>
         {[channel === 'Web' ? '网页聊天' : channel, deliveryStates[state] ?? '状态未知'].filter(Boolean).join(' · ')}

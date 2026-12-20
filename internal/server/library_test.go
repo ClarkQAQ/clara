@@ -1,11 +1,9 @@
 package server
 
 import (
-	"archive/zip"
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
-	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -25,32 +23,6 @@ import (
 
 	"connectrpc.com/connect"
 )
-
-type archiveFile struct {
-	name, body string
-	mode       fs.FileMode
-}
-
-func fixtureZip(t *testing.T, files ...archiveFile) []byte {
-	t.Helper()
-	var body bytes.Buffer
-	writer := zip.NewWriter(&body)
-	for _, file := range files {
-		header := zip.FileHeader{Name: file.name}
-		header.SetMode(file.mode | 0644)
-		entry, err := writer.CreateHeader(&header)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := entry.Write([]byte(file.body)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := writer.Close(); err != nil {
-		t.Fatal(err)
-	}
-	return body.Bytes()
-}
 
 type libraryFixture struct {
 	app   *Server

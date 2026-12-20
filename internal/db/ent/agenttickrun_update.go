@@ -7,13 +7,11 @@ import (
 	"clara/internal/db/ent/predicate"
 	"clara/internal/db/ent/residentagent"
 	"context"
-	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
-	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
 )
 
@@ -143,20 +141,6 @@ func (_u *AgentTickRunUpdate) SetNillableOrganizationReason(v *string) *AgentTic
 	return _u
 }
 
-// SetWebReason sets the "web_reason" field.
-func (_u *AgentTickRunUpdate) SetWebReason(v string) *AgentTickRunUpdate {
-	_u.mutation.SetWebReason(v)
-	return _u
-}
-
-// SetNillableWebReason sets the "web_reason" field if the given value is not nil.
-func (_u *AgentTickRunUpdate) SetNillableWebReason(v *string) *AgentTickRunUpdate {
-	if v != nil {
-		_u.SetWebReason(*v)
-	}
-	return _u
-}
-
 // SetScheduledAt sets the "scheduled_at" field.
 func (_u *AgentTickRunUpdate) SetScheduledAt(v int64) *AgentTickRunUpdate {
 	_u.mutation.ResetScheduledAt()
@@ -238,38 +222,6 @@ func (_u *AgentTickRunUpdate) SetNillableChecked(v *int) *AgentTickRunUpdate {
 // AddChecked adds value to the "checked" field.
 func (_u *AgentTickRunUpdate) AddChecked(v int) *AgentTickRunUpdate {
 	_u.mutation.AddChecked(v)
-	return _u
-}
-
-// SetFindings sets the "findings" field.
-func (_u *AgentTickRunUpdate) SetFindings(v jsontext.Value) *AgentTickRunUpdate {
-	_u.mutation.SetFindings(v)
-	return _u
-}
-
-// AppendFindings appends value to the "findings" field.
-func (_u *AgentTickRunUpdate) AppendFindings(v jsontext.Value) *AgentTickRunUpdate {
-	_u.mutation.AppendFindings(v)
-	return _u
-}
-
-// ClearFindings clears the value of the "findings" field.
-func (_u *AgentTickRunUpdate) ClearFindings() *AgentTickRunUpdate {
-	_u.mutation.ClearFindings()
-	return _u
-}
-
-// SetMessageID sets the "message_id" field.
-func (_u *AgentTickRunUpdate) SetMessageID(v string) *AgentTickRunUpdate {
-	_u.mutation.SetMessageID(v)
-	return _u
-}
-
-// SetNillableMessageID sets the "message_id" field if the given value is not nil.
-func (_u *AgentTickRunUpdate) SetNillableMessageID(v *string) *AgentTickRunUpdate {
-	if v != nil {
-		_u.SetMessageID(*v)
-	}
 	return _u
 }
 
@@ -373,9 +325,6 @@ func (_u *AgentTickRunUpdate) sqlSave(ctx context.Context) (_node int, err error
 	if value, ok := _u.mutation.OrganizationReason(); ok {
 		_spec.SetField(agenttickrun.FieldOrganizationReason, field.TypeString, value)
 	}
-	if value, ok := _u.mutation.WebReason(); ok {
-		_spec.SetField(agenttickrun.FieldWebReason, field.TypeString, value)
-	}
 	if value, ok := _u.mutation.ScheduledAt(); ok {
 		_spec.SetField(agenttickrun.FieldScheduledAt, field.TypeInt64, value)
 	}
@@ -399,20 +348,6 @@ func (_u *AgentTickRunUpdate) sqlSave(ctx context.Context) (_node int, err error
 	}
 	if value, ok := _u.mutation.AddedChecked(); ok {
 		_spec.AddField(agenttickrun.FieldChecked, field.TypeInt, value)
-	}
-	if value, ok := _u.mutation.Findings(); ok {
-		_spec.SetField(agenttickrun.FieldFindings, field.TypeJSON, value)
-	}
-	if value, ok := _u.mutation.AppendedFindings(); ok {
-		_spec.AddModifier(func(u *sql.UpdateBuilder) {
-			sqljson.Append(u, agenttickrun.FieldFindings, value)
-		})
-	}
-	if _u.mutation.FindingsCleared() {
-		_spec.ClearField(agenttickrun.FieldFindings, field.TypeJSON)
-	}
-	if value, ok := _u.mutation.MessageID(); ok {
-		_spec.SetField(agenttickrun.FieldMessageID, field.TypeString, value)
 	}
 	if _u.mutation.AgentCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -577,20 +512,6 @@ func (_u *AgentTickRunUpdateOne) SetNillableOrganizationReason(v *string) *Agent
 	return _u
 }
 
-// SetWebReason sets the "web_reason" field.
-func (_u *AgentTickRunUpdateOne) SetWebReason(v string) *AgentTickRunUpdateOne {
-	_u.mutation.SetWebReason(v)
-	return _u
-}
-
-// SetNillableWebReason sets the "web_reason" field if the given value is not nil.
-func (_u *AgentTickRunUpdateOne) SetNillableWebReason(v *string) *AgentTickRunUpdateOne {
-	if v != nil {
-		_u.SetWebReason(*v)
-	}
-	return _u
-}
-
 // SetScheduledAt sets the "scheduled_at" field.
 func (_u *AgentTickRunUpdateOne) SetScheduledAt(v int64) *AgentTickRunUpdateOne {
 	_u.mutation.ResetScheduledAt()
@@ -672,38 +593,6 @@ func (_u *AgentTickRunUpdateOne) SetNillableChecked(v *int) *AgentTickRunUpdateO
 // AddChecked adds value to the "checked" field.
 func (_u *AgentTickRunUpdateOne) AddChecked(v int) *AgentTickRunUpdateOne {
 	_u.mutation.AddChecked(v)
-	return _u
-}
-
-// SetFindings sets the "findings" field.
-func (_u *AgentTickRunUpdateOne) SetFindings(v jsontext.Value) *AgentTickRunUpdateOne {
-	_u.mutation.SetFindings(v)
-	return _u
-}
-
-// AppendFindings appends value to the "findings" field.
-func (_u *AgentTickRunUpdateOne) AppendFindings(v jsontext.Value) *AgentTickRunUpdateOne {
-	_u.mutation.AppendFindings(v)
-	return _u
-}
-
-// ClearFindings clears the value of the "findings" field.
-func (_u *AgentTickRunUpdateOne) ClearFindings() *AgentTickRunUpdateOne {
-	_u.mutation.ClearFindings()
-	return _u
-}
-
-// SetMessageID sets the "message_id" field.
-func (_u *AgentTickRunUpdateOne) SetMessageID(v string) *AgentTickRunUpdateOne {
-	_u.mutation.SetMessageID(v)
-	return _u
-}
-
-// SetNillableMessageID sets the "message_id" field if the given value is not nil.
-func (_u *AgentTickRunUpdateOne) SetNillableMessageID(v *string) *AgentTickRunUpdateOne {
-	if v != nil {
-		_u.SetMessageID(*v)
-	}
 	return _u
 }
 
@@ -837,9 +726,6 @@ func (_u *AgentTickRunUpdateOne) sqlSave(ctx context.Context) (_node *AgentTickR
 	if value, ok := _u.mutation.OrganizationReason(); ok {
 		_spec.SetField(agenttickrun.FieldOrganizationReason, field.TypeString, value)
 	}
-	if value, ok := _u.mutation.WebReason(); ok {
-		_spec.SetField(agenttickrun.FieldWebReason, field.TypeString, value)
-	}
 	if value, ok := _u.mutation.ScheduledAt(); ok {
 		_spec.SetField(agenttickrun.FieldScheduledAt, field.TypeInt64, value)
 	}
@@ -863,20 +749,6 @@ func (_u *AgentTickRunUpdateOne) sqlSave(ctx context.Context) (_node *AgentTickR
 	}
 	if value, ok := _u.mutation.AddedChecked(); ok {
 		_spec.AddField(agenttickrun.FieldChecked, field.TypeInt, value)
-	}
-	if value, ok := _u.mutation.Findings(); ok {
-		_spec.SetField(agenttickrun.FieldFindings, field.TypeJSON, value)
-	}
-	if value, ok := _u.mutation.AppendedFindings(); ok {
-		_spec.AddModifier(func(u *sql.UpdateBuilder) {
-			sqljson.Append(u, agenttickrun.FieldFindings, value)
-		})
-	}
-	if _u.mutation.FindingsCleared() {
-		_spec.ClearField(agenttickrun.FieldFindings, field.TypeJSON)
-	}
-	if value, ok := _u.mutation.MessageID(); ok {
-		_spec.SetField(agenttickrun.FieldMessageID, field.TypeString, value)
 	}
 	if _u.mutation.AgentCleared() {
 		edge := &sqlgraph.EdgeSpec{

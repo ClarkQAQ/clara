@@ -11,7 +11,7 @@ import (
 	"clara/internal/billing/payment"
 	"clara/internal/db/ent"
 	pa "clara/internal/db/ent/paymentapplication"
-	"clara/internal/id"
+	"clara/pkg/util/id"
 )
 
 const NotifyPath = "/payments/" + payment.AlipayVibePay + "/notify"

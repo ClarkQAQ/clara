@@ -27,8 +27,8 @@ import (
 	"clara/internal/db/ent/channelinput"
 	"clara/internal/db/ent/predicate"
 	"clara/internal/db/entstore"
-	"clara/internal/id"
 	"clara/internal/secret"
+	"clara/pkg/util/id"
 	"entgo.io/ent/dialect"
 )
 
@@ -181,8 +181,7 @@ func (s *Service) Delete(ctx context.Context, account, key string) error {
 		if err != nil {
 			return err
 		}
-		_, err = s.bindingForUpdate(tx).Where(channelbinding.IDEQ(key), channelbinding.AccountIDEQ(account),
-			channelbinding.PlatformNEQ(channelbinding.PlatformWecom)).OnlyID(ctx)
+		_, err = s.bindingForUpdate(tx).Where(channelbinding.IDEQ(key), channelbinding.AccountIDEQ(account)).OnlyID(ctx)
 		if ent.IsNotFound(err) {
 			return nil
 		}

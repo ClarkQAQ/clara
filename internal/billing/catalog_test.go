@@ -1,8 +1,6 @@
 package billing_test
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -16,38 +14,12 @@ import (
 	"clara/internal/testutil/postgresfixture"
 )
 
-func TestLegacyCatalogUpgrade(t *testing.T) {
-	raw := []byte(`{"default_tier_id":"pro","base":{"personal_agent":true,"storage_bytes":500,"asr":{"channel_id":"asr"},"search":{"channel_id":"web"},"speech":{"channel_id":"voice"},"document":{"channel_id":"ocr"}},"tiers":[
-		{"id":"pro","name":"Pro","no_expiration":true,"unlimited":true,"inherit_storage":true,"rights":{"search":{"inherit":true},"speech":{"inherit":true},"document":{"inherit":true}}},
-		{"id":"lite","name":"Lite","no_expiration":true,"balance_only":true,"rights":{"storage_bytes":123,"asr":{}}}
-	]}`)
-	catalog, err := billing.DecodeSettings(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	pro, lite := catalog.Tiers[0].Rights, catalog.Tiers[1].Rights
-	if catalog.DefaultTierID != "" || pro.StorageBytes != 500 || pro.PersonalAgent || pro.ASR == nil || pro.ASR.ChannelID != "asr" ||
-		pro.Search.ChannelID != "web" || pro.Speech.ChannelID != "voice" || pro.Document.ChannelID != "ocr" ||
-		lite.StorageBytes != 123 || lite.ASR != nil || lite.Search.ChannelID != "" {
-		t.Fatalf("legacy catalog = %+v", catalog)
-	}
-	copy := catalog.Clone()
-	copy.Tiers[0].Rights.ASR.ChannelID = "other"
-	if pro.ASR.ChannelID != "asr" {
-		t.Fatal("clone shares ASR rights with its source")
-	}
-	encoded, err := json.Marshal(catalog)
-	if err != nil || bytes.Contains(encoded, []byte("inherit")) || bytes.Contains(encoded, []byte("default_tier_id")) || bytes.Contains(encoded, []byte(`"base"`)) {
-		t.Fatalf("legacy fields survived upgrade: %s, %v", encoded, err)
-	}
+func TestDefaultTierRestart(t *testing.T) {
+	t.Run("SQLite", func(t *testing.T) { checkDefaultTierRestart(t, "") })
+	t.Run("PostgreSQL", func(t *testing.T) { checkDefaultTierRestart(t, postgresfixture.DSN(t)) })
 }
 
-func TestUpgradeDefaultTier(t *testing.T) {
-	t.Run("SQLite", func(t *testing.T) { checkUpgradeDefaultTier(t, "") })
-	t.Run("PostgreSQL", func(t *testing.T) { checkUpgradeDefaultTier(t, postgresfixture.DSN(t)) })
-}
-
-func checkUpgradeDefaultTier(t *testing.T, dsn string) {
+func checkDefaultTierRestart(t *testing.T, dsn string) {
 	ctx := t.Context()
 	svc, catalog, now := newBillingFixture(t, dsn)
 	initial := update(t, svc, billing.AccountUpdate{Operation: "open", TierID: "pro", IdempotencyKey: "open"})
@@ -56,31 +28,20 @@ func checkUpgradeDefaultTier(t *testing.T, dsn string) {
 		t.Fatal(err)
 	}
 	finish(t, svc, id, "2")
-	catalog.LegacyDefaultTierID = "pro"
-	catalog.LegacyBase = &billing.Rights{PersonalAgent: true, StorageBytes: 128}
-	catalog.Tiers[0].LegacyInheritStorage = true
-	raw, err := json.Marshal(catalog)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := svc.DB.BillingCatalog.UpdateOneID(1).SetSettings(raw).Exec(ctx); err != nil {
+	catalog.Tiers[0].Rights.StorageBytes = 128
+	if _, err := svc.SaveCatalog(ctx, audit.Actor{}, catalog.Revision, catalog); err != nil {
 		t.Fatal(err)
 	}
 	if err := svc.EnsureCurrency(ctx); err != nil {
 		t.Fatal(err)
 	}
-	row, err := svc.DB.BillingCatalog.Get(ctx, 1)
-	if err != nil || row.Revision != catalog.Revision || bytes.Contains(row.Settings, []byte("default_tier_id")) ||
-		bytes.Contains(row.Settings, []byte("inherit_storage")) || bytes.Contains(row.Settings, []byte(`"base"`)) {
-		t.Fatalf("stored catalog after upgrade = %v, %v", row, err)
-	}
 	if value := overview(t, svc); value.Subscription.ID != initial.Subscription.ID || value.Subscription.EndsAt != initial.Subscription.EndsAt ||
 		value.Rights.StorageBytes != 128 || value.Windows[0].Used != "2" {
-		t.Fatalf("upgrade changed active subscription: %+v", value)
+		t.Fatalf("restart changed active subscription: %+v", value)
 	}
 	*now = time.UnixMilli(initial.Subscription.EndsAt)
 	if value := overview(t, svc); value.DefaultPlan != nil || !value.Rights.StorageDisabled || value.Rights.PersonalAgent {
-		t.Fatalf("legacy signup grant became a fallback: %+v", value)
+		t.Fatalf("expired subscription granted a fallback: %+v", value)
 	}
 	current, err := svc.Catalog(ctx)
 	if err != nil {

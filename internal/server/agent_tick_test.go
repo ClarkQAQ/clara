@@ -115,13 +115,13 @@ func TestAgentTickDeliveriesRPC(t *testing.T) {
 	}
 	started := time.Now().Add(-time.Minute).UnixMilli()
 	finished := started + 100
-	addTick := func(chat, key, legacy string, state agenttickrun.State) int64 {
+	addTick := func(chat, key string, state agenttickrun.State) int64 {
 		t.Helper()
 		agentID, err := db.ResidentAgent.Query().Where(residentagent.ConversationIDEQ(chat)).OnlyID(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
-		entry := db.AgentTickRun.Create().SetAgentID(agentID).SetKey(key).SetMessageID(legacy).
+		entry := db.AgentTickRun.Create().SetAgentID(agentID).SetKey(key).
 			SetTrigger(agenttickrun.TriggerScheduled).SetState(state).SetScheduledAt(started).SetStartedAt(started)
 		if state != agenttickrun.StateRunning {
 			entry.SetFinishedAt(finished)
@@ -142,21 +142,20 @@ func TestAgentTickDeliveriesRPC(t *testing.T) {
 		return row.ID
 	}
 
-	addTick(owner.ID, "legacy-tick", "legacy-notice", agenttickrun.StateCommitted)
-	addTick(owner.ID, "foreign-notice-tick", "foreign-notice", agenttickrun.StateCommitted)
-	running := addTick(owner.ID, "running-tick", "", agenttickrun.StateRunning)
-	addTick(other.ID, "other-tick", "", agenttickrun.StateInterrupted)
+	addTick(owner.ID, "completed-tick", agenttickrun.StateCommitted)
+	addTick(owner.ID, "foreign-notice-tick", agenttickrun.StateCommitted)
+	running := addTick(owner.ID, "running-tick", agenttickrun.StateRunning)
+	addTick(other.ID, "other-tick", agenttickrun.StateInterrupted)
 
 	addMessage(owner.ID, "running-tick", "web-root", "", "assistant", "Web", "delivered")
 	addMessage(owner.ID, "running-tick", "web-child", "web-root", "assistant", "Web", "delivered")
 	pending := addMessage(owner.ID, "running-tick", "telegram-root", "", "assistant", "telegram · Peer", "pending")
 	addMessage(owner.ID, "running-tick", "user-message", "", "user", "Web", "delivered")
 	addMessage(owner.ID, "unrelated-turn", "unrelated-output", "", "assistant", "Web", "delivered")
-	addMessage(owner.ID, "legacy-tick", "legacy-agent-send", "", "assistant", "Web", "delivered")
-	addMessage(owner.ID, "", "legacy-notice", "", "assistant", "Web", "delivered")
+	addMessage(owner.ID, "completed-tick", "completed-agent-send", "", "assistant", "Web", "delivered")
 	addMessage(ordinary.ID, "running-tick", "ordinary-output", "", "assistant", "Web", "delivered")
 	addMessage(other.ID, "running-tick", "foreign-output", "", "assistant", "Web", "delivered")
-	addMessage(other.ID, "", "foreign-notice", "", "assistant", "Web", "delivered")
+	addMessage(other.ID, "foreign-notice-tick", "foreign-notice", "", "assistant", "Web", "delivered")
 	addMessage(other.ID, "other-tick", "other-own-output", "", "assistant", "Web", "delivered")
 
 	server := httptest.NewServer(app.Handler(app.Auth.Config))
@@ -183,15 +182,14 @@ func TestAgentTickDeliveriesRPC(t *testing.T) {
 	}
 	checkDelivery(status.Runs[0].Deliveries[0], "web-root", "Web", "delivered")
 	checkDelivery(status.Runs[0].Deliveries[1], "telegram-root", "telegram · Peer", "pending")
-	if foreign := status.Runs[1]; foreign.Id != "foreign-notice-tick" || len(foreign.Deliveries) != 0 || foreign.NotificationState != "" {
-		t.Fatalf("foreign legacy notice was returned: %v", foreign)
+	if foreign := status.Runs[1]; foreign.Id != "foreign-notice-tick" || len(foreign.Deliveries) != 0 {
+		t.Fatalf("foreign completed notice was returned: %v", foreign)
 	}
-	legacy := status.Runs[2]
-	if legacy.Id != "legacy-tick" || len(legacy.Deliveries) != 2 || legacy.NotificationChannel != "Web" || legacy.NotificationState != "delivered" {
-		t.Fatalf("legacy Tick delivery: %v", legacy)
+	completed := status.Runs[2]
+	if completed.Id != "completed-tick" || len(completed.Deliveries) != 1 {
+		t.Fatalf("completed Tick delivery: %v", completed)
 	}
-	checkDelivery(legacy.Deliveries[0], "legacy-agent-send", "Web", "delivered")
-	checkDelivery(legacy.Deliveries[1], "legacy-notice", "Web", "delivered")
+	checkDelivery(completed.Deliveries[0], "completed-agent-send", "Web", "delivered")
 
 	if err := db.AgentTickRun.UpdateOneID(running).SetState(agenttickrun.StateInterrupted).SetFinishedAt(finished).Exec(ctx); err != nil {
 		t.Fatal(err)

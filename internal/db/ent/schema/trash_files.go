@@ -24,7 +24,6 @@ func (TrashFile) Fields() []ent.Field {
 		field.Int64("id"),
 		field.String("public_id").Default(""),
 		field.String("item_id"),
-		field.String("namespace").Default(""),
 		field.String("media_class").Default(""),
 		field.Int64("library_parent_id").Default(0),
 		field.Int64("created_at").Default(0),
@@ -56,7 +55,7 @@ func (TrashFile) Edges() []ent.Edge {
 
 func (TrashFile) Indexes() []ent.Index {
 	return []ent.Index{
-		index.Fields("item_id", "namespace", "path_hash").Unique(),
+		index.Fields("item_id", "path_hash").Unique(),
 		index.Fields("digest").StorageKey("trash_files_digest"),
 	}
 }

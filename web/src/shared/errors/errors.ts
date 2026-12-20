@@ -331,8 +331,6 @@ const reasonMessages: Record<string, string> = {
   model_setup_failed: '服务无法初始化当前模型。',
   execution_interrupted: '有操作结果未知，请核对设备或渠道状态后继续。',
   operation_outcome_unknown: '有操作结果未知，请核对状态后继续。',
-  goal_disabled: '持续目标已停用。',
-  plan_mode_disabled: '计划模式已停用。',
   resident_reply_not_sent: '回复未通过 message_send 发出，请重试或检查模型是否支持工具调用。',
   channel_delivery_unknown: '渠道发送结果未知，请核对后再重新发送。',
   imap_credentials_unavailable: '无法读取 IMAP 登录凭据',

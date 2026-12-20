@@ -54,11 +54,6 @@ func IDLTE(id int64) predicate.Message {
 	return predicate.Message(sql.FieldLTE(FieldID, id))
 }
 
-// ReferenceSequence applies equality check predicate on the "reference_sequence" field. It's identical to ReferenceSequenceEQ.
-func ReferenceSequence(v int64) predicate.Message {
-	return predicate.Message(sql.FieldEQ(FieldReferenceSequence, v))
-}
-
 // Key applies equality check predicate on the "key" field. It's identical to KeyEQ.
 func Key(v string) predicate.Message {
 	return predicate.Message(sql.FieldEQ(FieldKey, v))
@@ -97,11 +92,6 @@ func SendKey(v string) predicate.Message {
 // CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
 func CreatedAt(v int64) predicate.Message {
 	return predicate.Message(sql.FieldEQ(FieldCreatedAt, v))
-}
-
-// Disliked applies equality check predicate on the "disliked" field. It's identical to DislikedEQ.
-func Disliked(v bool) predicate.Message {
-	return predicate.Message(sql.FieldEQ(FieldDisliked, v))
 }
 
 // PlanProposal applies equality check predicate on the "plan_proposal" field. It's identical to PlanProposalEQ.
@@ -152,46 +142,6 @@ func Feedback(v int64) predicate.Message {
 // FeedbackRevision applies equality check predicate on the "feedback_revision" field. It's identical to FeedbackRevisionEQ.
 func FeedbackRevision(v int64) predicate.Message {
 	return predicate.Message(sql.FieldEQ(FieldFeedbackRevision, v))
-}
-
-// ReferenceSequenceEQ applies the EQ predicate on the "reference_sequence" field.
-func ReferenceSequenceEQ(v int64) predicate.Message {
-	return predicate.Message(sql.FieldEQ(FieldReferenceSequence, v))
-}
-
-// ReferenceSequenceNEQ applies the NEQ predicate on the "reference_sequence" field.
-func ReferenceSequenceNEQ(v int64) predicate.Message {
-	return predicate.Message(sql.FieldNEQ(FieldReferenceSequence, v))
-}
-
-// ReferenceSequenceIn applies the In predicate on the "reference_sequence" field.
-func ReferenceSequenceIn(vs ...int64) predicate.Message {
-	return predicate.Message(sql.FieldIn(FieldReferenceSequence, vs...))
-}
-
-// ReferenceSequenceNotIn applies the NotIn predicate on the "reference_sequence" field.
-func ReferenceSequenceNotIn(vs ...int64) predicate.Message {
-	return predicate.Message(sql.FieldNotIn(FieldReferenceSequence, vs...))
-}
-
-// ReferenceSequenceGT applies the GT predicate on the "reference_sequence" field.
-func ReferenceSequenceGT(v int64) predicate.Message {
-	return predicate.Message(sql.FieldGT(FieldReferenceSequence, v))
-}
-
-// ReferenceSequenceGTE applies the GTE predicate on the "reference_sequence" field.
-func ReferenceSequenceGTE(v int64) predicate.Message {
-	return predicate.Message(sql.FieldGTE(FieldReferenceSequence, v))
-}
-
-// ReferenceSequenceLT applies the LT predicate on the "reference_sequence" field.
-func ReferenceSequenceLT(v int64) predicate.Message {
-	return predicate.Message(sql.FieldLT(FieldReferenceSequence, v))
-}
-
-// ReferenceSequenceLTE applies the LTE predicate on the "reference_sequence" field.
-func ReferenceSequenceLTE(v int64) predicate.Message {
-	return predicate.Message(sql.FieldLTE(FieldReferenceSequence, v))
 }
 
 // KeyEQ applies the EQ predicate on the "key" field.
@@ -727,16 +677,6 @@ func CreatedAtLT(v int64) predicate.Message {
 // CreatedAtLTE applies the LTE predicate on the "created_at" field.
 func CreatedAtLTE(v int64) predicate.Message {
 	return predicate.Message(sql.FieldLTE(FieldCreatedAt, v))
-}
-
-// DislikedEQ applies the EQ predicate on the "disliked" field.
-func DislikedEQ(v bool) predicate.Message {
-	return predicate.Message(sql.FieldEQ(FieldDisliked, v))
-}
-
-// DislikedNEQ applies the NEQ predicate on the "disliked" field.
-func DislikedNEQ(v bool) predicate.Message {
-	return predicate.Message(sql.FieldNEQ(FieldDisliked, v))
 }
 
 // PlanProposalEQ applies the EQ predicate on the "plan_proposal" field.

@@ -2,7 +2,6 @@ package runtimesettings
 
 import (
 	"cmp"
-	"maps"
 	"reflect"
 	"strings"
 	"time"
@@ -168,16 +167,6 @@ func entries[T limitSet](l T) map[string]int64 {
 }
 
 func (l *Limits) Apply(changes map[string]int64) error {
-	// Older administration pages send retired and relocated keys on every save.
-	changes = maps.Clone(changes)
-	for key := range changes {
-		switch key {
-		case "office_expanded_bytes", "question_count", "question_options",
-			"web_query_runes", "web_results", "ocr_pages", "ocr_timeout", "speech_bytes", "asr_bytes", "asr_seconds",
-			"input_images", "image_output_pixels", "image_edge":
-			delete(changes, key)
-		}
-	}
 	return applyLimits(l, changes)
 }
 

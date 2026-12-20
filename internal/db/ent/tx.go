@@ -24,8 +24,6 @@ type Tx struct {
 	AgentContext *AgentContextClient
 	// AgentContextRunUsage is the client for interacting with the AgentContextRunUsage builders.
 	AgentContextRunUsage *AgentContextRunUsageClient
-	// AgentTickObservation is the client for interacting with the AgentTickObservation builders.
-	AgentTickObservation *AgentTickObservationClient
 	// AgentTickRun is the client for interacting with the AgentTickRun builders.
 	AgentTickRun *AgentTickRunClient
 	// AgentTickSubscription is the client for interacting with the AgentTickSubscription builders.
@@ -112,8 +110,6 @@ type Tx struct {
 	Event *EventClient
 	// File is the client for interacting with the File builders.
 	File *FileClient
-	// Goal is the client for interacting with the Goal builders.
-	Goal *GoalClient
 	// Installation is the client for interacting with the Installation builders.
 	Installation *InstallationClient
 	// LibraryBookmark is the client for interacting with the LibraryBookmark builders.
@@ -162,8 +158,6 @@ type Tx struct {
 	ResidentAgent *ResidentAgentClient
 	// ResidentEvent is the client for interacting with the ResidentEvent builders.
 	ResidentEvent *ResidentEventClient
-	// ResidentRetiredRun is the client for interacting with the ResidentRetiredRun builders.
-	ResidentRetiredRun *ResidentRetiredRunClient
 	// Run is the client for interacting with the Run builders.
 	Run *RunClient
 	// RuntimeSetting is the client for interacting with the RuntimeSetting builders.
@@ -341,7 +335,6 @@ func (tx *Tx) init() {
 	tx.AccountPreference = NewAccountPreferenceClient(tx.config)
 	tx.AgentContext = NewAgentContextClient(tx.config)
 	tx.AgentContextRunUsage = NewAgentContextRunUsageClient(tx.config)
-	tx.AgentTickObservation = NewAgentTickObservationClient(tx.config)
 	tx.AgentTickRun = NewAgentTickRunClient(tx.config)
 	tx.AgentTickSubscription = NewAgentTickSubscriptionClient(tx.config)
 	tx.ArchiveJob = NewArchiveJobClient(tx.config)
@@ -385,7 +378,6 @@ func (tx *Tx) init() {
 	tx.EmailChangeNotice = NewEmailChangeNoticeClient(tx.config)
 	tx.Event = NewEventClient(tx.config)
 	tx.File = NewFileClient(tx.config)
-	tx.Goal = NewGoalClient(tx.config)
 	tx.Installation = NewInstallationClient(tx.config)
 	tx.LibraryBookmark = NewLibraryBookmarkClient(tx.config)
 	tx.LoginGrant = NewLoginGrantClient(tx.config)
@@ -410,7 +402,6 @@ func (tx *Tx) init() {
 	tx.RequestSetting = NewRequestSettingClient(tx.config)
 	tx.ResidentAgent = NewResidentAgentClient(tx.config)
 	tx.ResidentEvent = NewResidentEventClient(tx.config)
-	tx.ResidentRetiredRun = NewResidentRetiredRunClient(tx.config)
 	tx.Run = NewRunClient(tx.config)
 	tx.RuntimeSetting = NewRuntimeSettingClient(tx.config)
 	tx.SSHKey = NewSSHKeyClient(tx.config)

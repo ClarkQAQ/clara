@@ -99,27 +99,6 @@ func (_u *AgentTickSubscriptionUpdate) AddUpdatedAt(v int64) *AgentTickSubscript
 	return _u
 }
 
-// SetLastAttemptAt sets the "last_attempt_at" field.
-func (_u *AgentTickSubscriptionUpdate) SetLastAttemptAt(v int64) *AgentTickSubscriptionUpdate {
-	_u.mutation.ResetLastAttemptAt()
-	_u.mutation.SetLastAttemptAt(v)
-	return _u
-}
-
-// SetNillableLastAttemptAt sets the "last_attempt_at" field if the given value is not nil.
-func (_u *AgentTickSubscriptionUpdate) SetNillableLastAttemptAt(v *int64) *AgentTickSubscriptionUpdate {
-	if v != nil {
-		_u.SetLastAttemptAt(*v)
-	}
-	return _u
-}
-
-// AddLastAttemptAt adds value to the "last_attempt_at" field.
-func (_u *AgentTickSubscriptionUpdate) AddLastAttemptAt(v int64) *AgentTickSubscriptionUpdate {
-	_u.mutation.AddLastAttemptAt(v)
-	return _u
-}
-
 // SetLastCheckedAt sets the "last_checked_at" field.
 func (_u *AgentTickSubscriptionUpdate) SetLastCheckedAt(v int64) *AgentTickSubscriptionUpdate {
 	_u.mutation.ResetLastCheckedAt()
@@ -243,12 +222,6 @@ func (_u *AgentTickSubscriptionUpdate) sqlSave(ctx context.Context) (_node int, 
 	}
 	if value, ok := _u.mutation.AddedUpdatedAt(); ok {
 		_spec.AddField(agentticksubscription.FieldUpdatedAt, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.LastAttemptAt(); ok {
-		_spec.SetField(agentticksubscription.FieldLastAttemptAt, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.AddedLastAttemptAt(); ok {
-		_spec.AddField(agentticksubscription.FieldLastAttemptAt, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.LastCheckedAt(); ok {
 		_spec.SetField(agentticksubscription.FieldLastCheckedAt, field.TypeInt64, value)
@@ -377,27 +350,6 @@ func (_u *AgentTickSubscriptionUpdateOne) SetNillableUpdatedAt(v *int64) *AgentT
 // AddUpdatedAt adds value to the "updated_at" field.
 func (_u *AgentTickSubscriptionUpdateOne) AddUpdatedAt(v int64) *AgentTickSubscriptionUpdateOne {
 	_u.mutation.AddUpdatedAt(v)
-	return _u
-}
-
-// SetLastAttemptAt sets the "last_attempt_at" field.
-func (_u *AgentTickSubscriptionUpdateOne) SetLastAttemptAt(v int64) *AgentTickSubscriptionUpdateOne {
-	_u.mutation.ResetLastAttemptAt()
-	_u.mutation.SetLastAttemptAt(v)
-	return _u
-}
-
-// SetNillableLastAttemptAt sets the "last_attempt_at" field if the given value is not nil.
-func (_u *AgentTickSubscriptionUpdateOne) SetNillableLastAttemptAt(v *int64) *AgentTickSubscriptionUpdateOne {
-	if v != nil {
-		_u.SetLastAttemptAt(*v)
-	}
-	return _u
-}
-
-// AddLastAttemptAt adds value to the "last_attempt_at" field.
-func (_u *AgentTickSubscriptionUpdateOne) AddLastAttemptAt(v int64) *AgentTickSubscriptionUpdateOne {
-	_u.mutation.AddLastAttemptAt(v)
 	return _u
 }
 
@@ -554,12 +506,6 @@ func (_u *AgentTickSubscriptionUpdateOne) sqlSave(ctx context.Context) (_node *A
 	}
 	if value, ok := _u.mutation.AddedUpdatedAt(); ok {
 		_spec.AddField(agentticksubscription.FieldUpdatedAt, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.LastAttemptAt(); ok {
-		_spec.SetField(agentticksubscription.FieldLastAttemptAt, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.AddedLastAttemptAt(); ok {
-		_spec.AddField(agentticksubscription.FieldLastAttemptAt, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.LastCheckedAt(); ok {
 		_spec.SetField(agentticksubscription.FieldLastCheckedAt, field.TypeInt64, value)

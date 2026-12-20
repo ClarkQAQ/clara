@@ -15,7 +15,7 @@ import (
 	"clara/internal/db/ent/run"
 	"clara/internal/db/ent/submission"
 	"clara/internal/db/entstore"
-	"clara/internal/id"
+	"clara/pkg/util/id"
 )
 
 type EditableTurnInput struct {

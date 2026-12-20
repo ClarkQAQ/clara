@@ -9,11 +9,11 @@ import (
 	"clara/internal/db/ent/predicate"
 	"clara/internal/db/ent/run"
 	"clara/internal/db/entstore"
-	"clara/internal/id"
 	"clara/internal/relay"
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
+	"clara/pkg/util/id"
 )
 
 const contextOperationEvent = "context.operation"
@@ -206,10 +206,7 @@ func (s *Service) compactWindow(ctx context.Context, selected *ent.Conversation,
 		s.emitCompactionRetry(ctx, selected.ID, operation, attempt, cause, delay)
 	}
 	compactor.Transcript = func(history []model.Message) ([]model.Message, error) {
-		return prompt.DescribeMedia(withoutLegacyFinishCalls(history)), nil
-	}
-	compactor.Assemble = func(history []model.Message) ([]model.Message, error) {
-		return withoutLegacyFinishCalls(history), nil
+		return prompt.DescribeMedia(history), nil
 	}
 	if window.Version != 0 {
 		compactor.AssembleCompacted = func(candidate []model.Message, anchors []int) ([]model.Message, error) {
@@ -217,8 +214,7 @@ func (s *Service) compactWindow(ctx context.Context, selected *ent.Conversation,
 			if err != nil {
 				return nil, err
 			}
-			messages, err := next.Prefix(candidate)
-			return withoutLegacyFinishCalls(messages), err
+			return next.Prefix(candidate)
 		}
 	}
 	history, err := compactor.Fit(relay.WithModelCall(ctx), language, "", source, nil)

@@ -4,28 +4,22 @@ import (
 	"fmt"
 
 	"clara/internal/db/ent"
-	"clara/internal/id"
+	"clara/pkg/util/id"
 )
 
-func inputMessageKeys(conversation, role, request, reply string, approve bool) (short, legacy string) {
+func inputMessageKey(conversation, role, request, reply string, approve bool) string {
 	if approve {
-		return approvalMessageKeys(conversation, reply)
+		return approvalMessageKey(conversation, reply)
 	}
-	legacy = conversation + ":" + role + ":" + request
-	return id.Derive("msg", "input", legacy), legacy
+	return id.Derive("msg", "input", conversation+":"+role+":"+request)
 }
 
-func approvalMessageKeys(conversation, reply string) (short, legacy string) {
-	legacy = legacyApprovalMessageID(conversation, reply)
-	return id.Derive("msg", "approval", legacy), legacy
+func approvalMessageKey(conversation, reply string) string {
+	return id.Derive("msg", "approval", conversation+"\x00"+reply)
 }
 
 func isApprovalMessage(conversation, key, reply string) bool {
-	if reply == "" {
-		return false
-	}
-	short, legacy := approvalMessageKeys(conversation, reply)
-	return key == short || key == legacy
+	return reply != "" && key == approvalMessageKey(conversation, reply)
 }
 
 // VisibleReplyTo excludes the link used internally to identify a plan approval.
@@ -36,9 +30,8 @@ func VisibleReplyTo(row *ent.Message) string {
 	return row.ReplyTo
 }
 
-func outputMessageKeys(run, call string) (short, legacy string) {
-	legacy = run + ":send:" + call
-	return id.Derive("msg", "send", legacy), legacy
+func outputMessageKey(run, call string) string {
+	return id.Derive("msg", "send", run+":send:"+call)
 }
 
 func messageAttachmentKey(anchor string, index int) string {

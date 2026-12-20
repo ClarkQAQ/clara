@@ -10,6 +10,7 @@ import (
 	"clara/pkg/model/relay/internal/models"
 	compwire "clara/pkg/model/relay/internal/models/protocol/completions"
 	respwire "clara/pkg/model/relay/internal/models/protocol/responses"
+	"clara/pkg/util/id"
 )
 
 func requestFromResponses(body respwire.CreateRequest) (models.Request, error) {
@@ -368,12 +369,12 @@ func responseItems(msg message.Message) []any {
 			}
 		case message.PartToolCall:
 			if call := part.ToolCall; call != nil {
-				output = append(output, map[string]any{"type": "function_call", "id": "fc_" + newID(), "call_id": call.ID, "name": call.Name, "arguments": call.Arguments, "status": "completed"})
+				output = append(output, map[string]any{"type": "function_call", "id": id.New("fc"), "call_id": call.ID, "name": call.Name, "arguments": call.Arguments, "status": "completed"})
 			}
 		}
 	}
 	if reasoning.Len() > 0 || encrypted != "" {
-		item := map[string]any{"type": "reasoning", "id": "rs_" + newID(), "summary": []any{}}
+		item := map[string]any{"type": "reasoning", "id": id.New("rs"), "summary": []any{}}
 		if reasoning.Len() > 0 {
 			item["summary"] = []any{map[string]any{"type": "summary_text", "text": reasoning.String()}}
 		}
@@ -395,7 +396,7 @@ func assistantItem(phase string, part map[string]any) map[string]any {
 	if phase == "" {
 		phase = "final_answer"
 	}
-	return map[string]any{"type": "message", "id": "msg_" + newID(), "status": "completed", "role": "assistant", "phase": phase, "content": []any{part}}
+	return map[string]any{"type": "message", "id": id.New("msg"), "status": "completed", "role": "assistant", "phase": phase, "content": []any{part}}
 }
 
 func responseResource(response *models.Response, requested respwire.CreateRequest) map[string]any {

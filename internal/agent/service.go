@@ -31,7 +31,6 @@ import (
 	"clara/internal/db/ent/submission"
 	"clara/internal/db/entstore"
 	"clara/internal/device"
-	"clara/internal/id"
 	"clara/internal/knowledge"
 	"clara/internal/logging"
 	"clara/internal/relay"
@@ -40,6 +39,7 @@ import (
 	"clara/internal/toolchannel"
 	"clara/pkg/model"
 	"clara/pkg/tool"
+	"clara/pkg/util/id"
 	entsql "entgo.io/ent/dialect/sql"
 )
 
@@ -52,7 +52,6 @@ var (
 	ErrBusy          = errors.New("conversation has an active turn")
 	ErrNotOrdinary   = errors.New("operation requires an ordinary conversation")
 	ErrStalePlan     = apperror.New("plan_stale", "This plan is stale. Approve the latest plan in this chat.")
-	ErrGoalDisabled  = apperror.New("goal_disabled", "Independent goals are retired. Approve a conversation plan to continue its execution.")
 )
 
 type Service struct {
@@ -225,8 +224,7 @@ func (s *Service) createConversation(ctx context.Context, account, title, fallba
 			record, err := tx.ConversationCreateRequest.Query().Where(conversationcreaterequest.AccountIDEQ(account),
 				conversationcreaterequest.RequestIDEQ(request)).Only(ctx)
 			if err == nil {
-				const legacyDefaultConversationTitle = "\u65b0\u804a\u5929"
-				titleMatches := record.Title == "" || record.Title == title || (automaticTitle && record.Title == legacyDefaultConversationTitle)
+				titleMatches := record.Title == "" || record.Title == title
 				if record.Temporary != temporary || record.ProjectID != project || !titleMatches ||
 					!sameOptionalBool(record.PlanMode, options.PlanMode) ||
 					!sameOptionalBool(record.TemporaryPersonalization, options.TemporaryPersonalization) || !equalConversationMeta(record.Meta, meta) {
@@ -555,9 +553,6 @@ func (s *Service) deleteConversation(ctx context.Context, account, conversation 
 }
 
 func (s *Service) Send(ctx context.Context, account, conversation, text, reply, request, role string) (string, error) {
-	if role == "goal" {
-		return "", ErrGoalDisabled
-	}
 	if role == "automation" {
 		c, err := s.Get(ctx, account, conversation)
 		if err != nil {
@@ -581,7 +576,6 @@ type MessageAttachment struct {
 	Name       string              `json:"name"`
 	SourcePath string              `json:"source_path,omitempty"`
 	MIME       string              `json:"mime,omitempty"`
-	LegacyPath string              `json:"legacy_path,omitempty"`
 	Directory  bool                `json:"directory,omitempty"`
 	Quoted     bool                `json:"quoted,omitempty"`
 	SendType   wire.AttachmentType `json:"send_type,omitempty"`
@@ -603,7 +597,7 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		request = id.New("msg")
 	}
 	// A client idempotency key is scoped to this conversation and sender.
-	messageID, legacyID := inputMessageKeys(conversation, role, request, reply, approve)
+	messageID := inputMessageKey(conversation, role, request, reply, approve)
 	var turn string
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
 		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
@@ -623,7 +617,7 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 			if approve {
 				return ErrNotOrdinary
 			}
-			cleared, err := clearedClaraInput(ctx, tx, conversation, messageID, legacyID)
+			cleared, err := clearedClaraInput(ctx, tx, conversation, messageID)
 			if err != nil || cleared != "" {
 				return err
 			}
@@ -632,7 +626,7 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		if value.Archived && !approve {
 			return ErrArchived
 		}
-		existing, err := tx.Message.Query().Where(message.ConversationIDEQ(conversation), message.KeyIn(messageID, legacyID)).Only(ctx)
+		existing, err := tx.Message.Query().Where(message.ConversationIDEQ(conversation), message.KeyEQ(messageID)).Only(ctx)
 		if err == nil {
 			previous, err := messageBatchFiles(ctx, tx.Client(), conversation, existing)
 			if err != nil {
@@ -816,7 +810,7 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		} else if deferredInput {
 			err = addResidentInput(ctx, tx, incoming, "")
 		} else {
-			err = addRunInput(ctx, tx, incoming, turn, false)
+			err = addRunInput(ctx, tx, incoming, turn)
 		}
 		if err != nil {
 			return err

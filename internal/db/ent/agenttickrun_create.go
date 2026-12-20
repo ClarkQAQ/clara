@@ -6,7 +6,6 @@ import (
 	"clara/internal/db/ent/agenttickrun"
 	"clara/internal/db/ent/residentagent"
 	"context"
-	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 
@@ -103,20 +102,6 @@ func (_c *AgentTickRunCreate) SetNillableOrganizationReason(v *string) *AgentTic
 	return _c
 }
 
-// SetWebReason sets the "web_reason" field.
-func (_c *AgentTickRunCreate) SetWebReason(v string) *AgentTickRunCreate {
-	_c.mutation.SetWebReason(v)
-	return _c
-}
-
-// SetNillableWebReason sets the "web_reason" field if the given value is not nil.
-func (_c *AgentTickRunCreate) SetNillableWebReason(v *string) *AgentTickRunCreate {
-	if v != nil {
-		_c.SetWebReason(*v)
-	}
-	return _c
-}
-
 // SetScheduledAt sets the "scheduled_at" field.
 func (_c *AgentTickRunCreate) SetScheduledAt(v int64) *AgentTickRunCreate {
 	_c.mutation.SetScheduledAt(v)
@@ -153,26 +138,6 @@ func (_c *AgentTickRunCreate) SetChecked(v int) *AgentTickRunCreate {
 func (_c *AgentTickRunCreate) SetNillableChecked(v *int) *AgentTickRunCreate {
 	if v != nil {
 		_c.SetChecked(*v)
-	}
-	return _c
-}
-
-// SetFindings sets the "findings" field.
-func (_c *AgentTickRunCreate) SetFindings(v jsontext.Value) *AgentTickRunCreate {
-	_c.mutation.SetFindings(v)
-	return _c
-}
-
-// SetMessageID sets the "message_id" field.
-func (_c *AgentTickRunCreate) SetMessageID(v string) *AgentTickRunCreate {
-	_c.mutation.SetMessageID(v)
-	return _c
-}
-
-// SetNillableMessageID sets the "message_id" field if the given value is not nil.
-func (_c *AgentTickRunCreate) SetNillableMessageID(v *string) *AgentTickRunCreate {
-	if v != nil {
-		_c.SetMessageID(*v)
 	}
 	return _c
 }
@@ -239,10 +204,6 @@ func (_c *AgentTickRunCreate) defaults() {
 		v := agenttickrun.DefaultOrganizationReason
 		_c.mutation.SetOrganizationReason(v)
 	}
-	if _, ok := _c.mutation.WebReason(); !ok {
-		v := agenttickrun.DefaultWebReason
-		_c.mutation.SetWebReason(v)
-	}
 	if _, ok := _c.mutation.FinishedAt(); !ok {
 		v := agenttickrun.DefaultFinishedAt
 		_c.mutation.SetFinishedAt(v)
@@ -250,10 +211,6 @@ func (_c *AgentTickRunCreate) defaults() {
 	if _, ok := _c.mutation.Checked(); !ok {
 		v := agenttickrun.DefaultChecked
 		_c.mutation.SetChecked(v)
-	}
-	if _, ok := _c.mutation.MessageID(); !ok {
-		v := agenttickrun.DefaultMessageID
-		_c.mutation.SetMessageID(v)
 	}
 }
 
@@ -293,9 +250,6 @@ func (_c *AgentTickRunCreate) check() error {
 	if _, ok := _c.mutation.OrganizationReason(); !ok {
 		return &ValidationError{Name: "organization_reason", err: errors.New(`ent: missing required field "AgentTickRun.organization_reason"`)}
 	}
-	if _, ok := _c.mutation.WebReason(); !ok {
-		return &ValidationError{Name: "web_reason", err: errors.New(`ent: missing required field "AgentTickRun.web_reason"`)}
-	}
 	if _, ok := _c.mutation.ScheduledAt(); !ok {
 		return &ValidationError{Name: "scheduled_at", err: errors.New(`ent: missing required field "AgentTickRun.scheduled_at"`)}
 	}
@@ -307,9 +261,6 @@ func (_c *AgentTickRunCreate) check() error {
 	}
 	if _, ok := _c.mutation.Checked(); !ok {
 		return &ValidationError{Name: "checked", err: errors.New(`ent: missing required field "AgentTickRun.checked"`)}
-	}
-	if _, ok := _c.mutation.MessageID(); !ok {
-		return &ValidationError{Name: "message_id", err: errors.New(`ent: missing required field "AgentTickRun.message_id"`)}
 	}
 	if len(_c.mutation.AgentIDs()) == 0 {
 		return &ValidationError{Name: "agent", err: errors.New(`ent: missing required edge "AgentTickRun.agent"`)}
@@ -375,10 +326,6 @@ func (_c *AgentTickRunCreate) createSpec() (*AgentTickRun, *sqlgraph.CreateSpec)
 		_spec.SetField(agenttickrun.FieldOrganizationReason, field.TypeString, value)
 		_node.OrganizationReason = value
 	}
-	if value, ok := _c.mutation.WebReason(); ok {
-		_spec.SetField(agenttickrun.FieldWebReason, field.TypeString, value)
-		_node.WebReason = value
-	}
 	if value, ok := _c.mutation.ScheduledAt(); ok {
 		_spec.SetField(agenttickrun.FieldScheduledAt, field.TypeInt64, value)
 		_node.ScheduledAt = value
@@ -394,14 +341,6 @@ func (_c *AgentTickRunCreate) createSpec() (*AgentTickRun, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.Checked(); ok {
 		_spec.SetField(agenttickrun.FieldChecked, field.TypeInt, value)
 		_node.Checked = value
-	}
-	if value, ok := _c.mutation.Findings(); ok {
-		_spec.SetField(agenttickrun.FieldFindings, field.TypeJSON, value)
-		_node.Findings = value
-	}
-	if value, ok := _c.mutation.MessageID(); ok {
-		_spec.SetField(agenttickrun.FieldMessageID, field.TypeString, value)
-		_node.MessageID = value
 	}
 	if nodes := _c.mutation.AgentIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -568,18 +507,6 @@ func (u *AgentTickRunUpsert) UpdateOrganizationReason() *AgentTickRunUpsert {
 	return u
 }
 
-// SetWebReason sets the "web_reason" field.
-func (u *AgentTickRunUpsert) SetWebReason(v string) *AgentTickRunUpsert {
-	u.Set(agenttickrun.FieldWebReason, v)
-	return u
-}
-
-// UpdateWebReason sets the "web_reason" field to the value that was provided on create.
-func (u *AgentTickRunUpsert) UpdateWebReason() *AgentTickRunUpsert {
-	u.SetExcluded(agenttickrun.FieldWebReason)
-	return u
-}
-
 // SetScheduledAt sets the "scheduled_at" field.
 func (u *AgentTickRunUpsert) SetScheduledAt(v int64) *AgentTickRunUpsert {
 	u.Set(agenttickrun.FieldScheduledAt, v)
@@ -649,36 +576,6 @@ func (u *AgentTickRunUpsert) UpdateChecked() *AgentTickRunUpsert {
 // AddChecked adds v to the "checked" field.
 func (u *AgentTickRunUpsert) AddChecked(v int) *AgentTickRunUpsert {
 	u.Add(agenttickrun.FieldChecked, v)
-	return u
-}
-
-// SetFindings sets the "findings" field.
-func (u *AgentTickRunUpsert) SetFindings(v jsontext.Value) *AgentTickRunUpsert {
-	u.Set(agenttickrun.FieldFindings, v)
-	return u
-}
-
-// UpdateFindings sets the "findings" field to the value that was provided on create.
-func (u *AgentTickRunUpsert) UpdateFindings() *AgentTickRunUpsert {
-	u.SetExcluded(agenttickrun.FieldFindings)
-	return u
-}
-
-// ClearFindings clears the value of the "findings" field.
-func (u *AgentTickRunUpsert) ClearFindings() *AgentTickRunUpsert {
-	u.SetNull(agenttickrun.FieldFindings)
-	return u
-}
-
-// SetMessageID sets the "message_id" field.
-func (u *AgentTickRunUpsert) SetMessageID(v string) *AgentTickRunUpsert {
-	u.Set(agenttickrun.FieldMessageID, v)
-	return u
-}
-
-// UpdateMessageID sets the "message_id" field to the value that was provided on create.
-func (u *AgentTickRunUpsert) UpdateMessageID() *AgentTickRunUpsert {
-	u.SetExcluded(agenttickrun.FieldMessageID)
 	return u
 }
 
@@ -842,20 +739,6 @@ func (u *AgentTickRunUpsertOne) UpdateOrganizationReason() *AgentTickRunUpsertOn
 	})
 }
 
-// SetWebReason sets the "web_reason" field.
-func (u *AgentTickRunUpsertOne) SetWebReason(v string) *AgentTickRunUpsertOne {
-	return u.Update(func(s *AgentTickRunUpsert) {
-		s.SetWebReason(v)
-	})
-}
-
-// UpdateWebReason sets the "web_reason" field to the value that was provided on create.
-func (u *AgentTickRunUpsertOne) UpdateWebReason() *AgentTickRunUpsertOne {
-	return u.Update(func(s *AgentTickRunUpsert) {
-		s.UpdateWebReason()
-	})
-}
-
 // SetScheduledAt sets the "scheduled_at" field.
 func (u *AgentTickRunUpsertOne) SetScheduledAt(v int64) *AgentTickRunUpsertOne {
 	return u.Update(func(s *AgentTickRunUpsert) {
@@ -937,41 +820,6 @@ func (u *AgentTickRunUpsertOne) AddChecked(v int) *AgentTickRunUpsertOne {
 func (u *AgentTickRunUpsertOne) UpdateChecked() *AgentTickRunUpsertOne {
 	return u.Update(func(s *AgentTickRunUpsert) {
 		s.UpdateChecked()
-	})
-}
-
-// SetFindings sets the "findings" field.
-func (u *AgentTickRunUpsertOne) SetFindings(v jsontext.Value) *AgentTickRunUpsertOne {
-	return u.Update(func(s *AgentTickRunUpsert) {
-		s.SetFindings(v)
-	})
-}
-
-// UpdateFindings sets the "findings" field to the value that was provided on create.
-func (u *AgentTickRunUpsertOne) UpdateFindings() *AgentTickRunUpsertOne {
-	return u.Update(func(s *AgentTickRunUpsert) {
-		s.UpdateFindings()
-	})
-}
-
-// ClearFindings clears the value of the "findings" field.
-func (u *AgentTickRunUpsertOne) ClearFindings() *AgentTickRunUpsertOne {
-	return u.Update(func(s *AgentTickRunUpsert) {
-		s.ClearFindings()
-	})
-}
-
-// SetMessageID sets the "message_id" field.
-func (u *AgentTickRunUpsertOne) SetMessageID(v string) *AgentTickRunUpsertOne {
-	return u.Update(func(s *AgentTickRunUpsert) {
-		s.SetMessageID(v)
-	})
-}
-
-// UpdateMessageID sets the "message_id" field to the value that was provided on create.
-func (u *AgentTickRunUpsertOne) UpdateMessageID() *AgentTickRunUpsertOne {
-	return u.Update(func(s *AgentTickRunUpsert) {
-		s.UpdateMessageID()
 	})
 }
 
@@ -1301,20 +1149,6 @@ func (u *AgentTickRunUpsertBulk) UpdateOrganizationReason() *AgentTickRunUpsertB
 	})
 }
 
-// SetWebReason sets the "web_reason" field.
-func (u *AgentTickRunUpsertBulk) SetWebReason(v string) *AgentTickRunUpsertBulk {
-	return u.Update(func(s *AgentTickRunUpsert) {
-		s.SetWebReason(v)
-	})
-}
-
-// UpdateWebReason sets the "web_reason" field to the value that was provided on create.
-func (u *AgentTickRunUpsertBulk) UpdateWebReason() *AgentTickRunUpsertBulk {
-	return u.Update(func(s *AgentTickRunUpsert) {
-		s.UpdateWebReason()
-	})
-}
-
 // SetScheduledAt sets the "scheduled_at" field.
 func (u *AgentTickRunUpsertBulk) SetScheduledAt(v int64) *AgentTickRunUpsertBulk {
 	return u.Update(func(s *AgentTickRunUpsert) {
@@ -1396,41 +1230,6 @@ func (u *AgentTickRunUpsertBulk) AddChecked(v int) *AgentTickRunUpsertBulk {
 func (u *AgentTickRunUpsertBulk) UpdateChecked() *AgentTickRunUpsertBulk {
 	return u.Update(func(s *AgentTickRunUpsert) {
 		s.UpdateChecked()
-	})
-}
-
-// SetFindings sets the "findings" field.
-func (u *AgentTickRunUpsertBulk) SetFindings(v jsontext.Value) *AgentTickRunUpsertBulk {
-	return u.Update(func(s *AgentTickRunUpsert) {
-		s.SetFindings(v)
-	})
-}
-
-// UpdateFindings sets the "findings" field to the value that was provided on create.
-func (u *AgentTickRunUpsertBulk) UpdateFindings() *AgentTickRunUpsertBulk {
-	return u.Update(func(s *AgentTickRunUpsert) {
-		s.UpdateFindings()
-	})
-}
-
-// ClearFindings clears the value of the "findings" field.
-func (u *AgentTickRunUpsertBulk) ClearFindings() *AgentTickRunUpsertBulk {
-	return u.Update(func(s *AgentTickRunUpsert) {
-		s.ClearFindings()
-	})
-}
-
-// SetMessageID sets the "message_id" field.
-func (u *AgentTickRunUpsertBulk) SetMessageID(v string) *AgentTickRunUpsertBulk {
-	return u.Update(func(s *AgentTickRunUpsert) {
-		s.SetMessageID(v)
-	})
-}
-
-// UpdateMessageID sets the "message_id" field to the value that was provided on create.
-func (u *AgentTickRunUpsertBulk) UpdateMessageID() *AgentTickRunUpsertBulk {
-	return u.Update(func(s *AgentTickRunUpsert) {
-		s.UpdateMessageID()
 	})
 }
 

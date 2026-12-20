@@ -963,14 +963,6 @@ type SidebarGroup struct {
 	Icon *string `protobuf:"bytes,4,opt,name=icon,proto3,oneof" json:"icon,omitempty"`
 	// Group color as hexadecimal RGB. Omit to keep the current value, or supply an empty string to clear it.
 	Color *string `protobuf:"bytes,5,opt,name=color,proto3,oneof" json:"color,omitempty"`
-	// Deprecated project memory mode.
-	//
-	// Deprecated: Marked as deprecated in cloud/v1/preferences.proto.
-	MemoryMode *string `protobuf:"bytes,6,opt,name=memory_mode,json=memoryMode,proto3,oneof" json:"memory_mode,omitempty"`
-	// Deprecated inline project instructions. Project instructions are stored in a workspace file.
-	//
-	// Deprecated: Marked as deprecated in cloud/v1/preferences.proto.
-	Instructions *string `protobuf:"bytes,7,opt,name=instructions,proto3,oneof" json:"instructions,omitempty"`
 	// Whether the group is pinned. Omit on update to preserve the current value.
 	Pinned *bool `protobuf:"varint,8,opt,name=pinned,proto3,oneof" json:"pinned,omitempty"`
 	// File entry ID of the project working directory. Omit on update to keep the current value.
@@ -1042,22 +1034,6 @@ func (x *SidebarGroup) GetIcon() string {
 func (x *SidebarGroup) GetColor() string {
 	if x != nil && x.Color != nil {
 		return *x.Color
-	}
-	return ""
-}
-
-// Deprecated: Marked as deprecated in cloud/v1/preferences.proto.
-func (x *SidebarGroup) GetMemoryMode() string {
-	if x != nil && x.MemoryMode != nil {
-		return *x.MemoryMode
-	}
-	return ""
-}
-
-// Deprecated: Marked as deprecated in cloud/v1/preferences.proto.
-func (x *SidebarGroup) GetInstructions() string {
-	if x != nil && x.Instructions != nil {
-		return *x.Instructions
 	}
 	return ""
 }
@@ -1875,27 +1851,22 @@ const file_cloud_v1_preferences_proto_rawDesc = "" +
 	"\aversion\x18\x02 \x01(\x03R\aversion\"m\n" +
 	"\x1cUpdateSidebarSettingsRequest\x123\n" +
 	"\asidebar\x18\x01 \x01(\v2\x19.cloud.v1.SidebarSettingsR\asidebar\x12\x18\n" +
-	"\aversion\x18\x02 \x01(\x03R\aversion\"\xb3\x03\n" +
+	"\aversion\x18\x02 \x01(\x03R\aversion\"\xe2\x02\n" +
 	"\fSidebarGroup\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x1c\n" +
 	"\tcollapsed\x18\x03 \x01(\bR\tcollapsed\x12\x17\n" +
 	"\x04icon\x18\x04 \x01(\tH\x00R\x04icon\x88\x01\x01\x12\x19\n" +
-	"\x05color\x18\x05 \x01(\tH\x01R\x05color\x88\x01\x01\x12(\n" +
-	"\vmemory_mode\x18\x06 \x01(\tB\x02\x18\x01H\x02R\n" +
-	"memoryMode\x88\x01\x01\x12+\n" +
-	"\finstructions\x18\a \x01(\tB\x02\x18\x01H\x03R\finstructions\x88\x01\x01\x12\x1b\n" +
-	"\x06pinned\x18\b \x01(\bH\x04R\x06pinned\x88\x01\x01\x12+\n" +
-	"\x0ffolder_entry_id\x18\v \x01(\tH\x05R\rfolderEntryId\x88\x01\x01\x12\x1f\n" +
+	"\x05color\x18\x05 \x01(\tH\x01R\x05color\x88\x01\x01\x12\x1b\n" +
+	"\x06pinned\x18\b \x01(\bH\x02R\x06pinned\x88\x01\x01\x12+\n" +
+	"\x0ffolder_entry_id\x18\v \x01(\tH\x03R\rfolderEntryId\x88\x01\x01\x12\x1f\n" +
 	"\vfolder_path\x18\f \x01(\tR\n" +
 	"folderPathB\a\n" +
 	"\x05_iconB\b\n" +
-	"\x06_colorB\x0e\n" +
-	"\f_memory_modeB\x0f\n" +
-	"\r_instructionsB\t\n" +
+	"\x06_colorB\t\n" +
 	"\a_pinnedB\x12\n" +
 	"\x10_folder_entry_idJ\x04\b\t\x10\n" +
-	"R\x10workspace_access\"\x13\n" +
+	"J\x04\b\x06\x10\aJ\x04\b\a\x10\bR\x10workspace_accessR\vmemory_modeR\finstructions\"\x13\n" +
 	"\x11GetSidebarRequest\"X\n" +
 	"\fSidebarState\x12.\n" +
 	"\x06groups\x18\x01 \x03(\v2\x16.cloud.v1.SidebarGroupR\x06groups\x12\x18\n" +

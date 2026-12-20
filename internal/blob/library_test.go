@@ -14,10 +14,10 @@ import (
 	"clara/internal/db/ent/trashfile"
 	"clara/internal/db/ent/trashitem"
 	"clara/internal/db/entstore"
-	"clara/internal/id"
 	"clara/internal/testutil"
 	"clara/internal/testutil/billingfixture"
 	"clara/internal/testutil/postgresfixture"
+	"clara/pkg/util/id"
 )
 
 func openBlobTestDB(t *testing.T, root string) *entstore.Store {
@@ -62,27 +62,27 @@ func newTestLibrary(t *testing.T) (*Store, *entstore.Store) {
 	return store, database
 }
 
-func TestTrashPaginationAcrossIDFormats(t *testing.T) {
+func TestTrashCursorSurvivesDeletedBoundaryAndTies(t *testing.T) {
 	store, database := testLibrary(t, 1<<20)
 	ctx := t.Context()
 	latest := time.Now().UTC().Truncate(time.Millisecond)
 	boundary := latest.Add(-time.Minute)
 	oldest := boundary.Add(-time.Minute)
-	legacy := func(stamp time.Time) string {
-		return "trash_" + stamp.Format("20060102T150405.000000000") + "_1234567890abcdef1234"
+	currentID, oldestID := id.New("trash"), id.New("trash")
+	firstID, tiedID := id.New("trash"), id.New("trash")
+	if firstID < tiedID {
+		firstID, tiedID = tiedID, firstID
 	}
-	currentID, tiedID := id.New("trash"), id.New("trash")
-	legacyBoundary, legacyOldest := legacy(boundary), legacy(oldest)
 	for _, item := range []struct {
 		key     string
 		deleted time.Time
 	}{
 		{currentID, latest},
-		{legacyBoundary, boundary},
+		{firstID, boundary},
 		{tiedID, boundary},
-		{legacyOldest, oldest},
+		{oldestID, oldest},
 	} {
-		if err := database.TrashItem.Create().SetID(item.key).SetAccountID("one").SetNamespace(string(Space)).
+		if err := database.TrashItem.Create().SetID(item.key).SetAccountID("one").
 			SetPath("/" + item.key).SetDirectory(false).SetSize(0).
 			SetDeletedAt(item.deleted.UnixMilli()).SetExpiresAt(latest.Add(time.Hour).UnixMilli()).Exec(ctx); err != nil {
 			t.Fatal(err)
@@ -103,13 +103,15 @@ func TestTrashPaginationAcrossIDFormats(t *testing.T) {
 		}
 		return rows
 	}
-	first := list("", currentID, legacyBoundary)
-	list(legacyBoundary, tiedID, legacyOldest)
-	if err := database.TrashItem.DeleteOneID(legacyBoundary).Exec(ctx); err != nil {
+	first := list("", currentID, firstID)
+	list(first[1].Cursor(), tiedID, oldestID)
+	if err := database.TrashItem.DeleteOneID(firstID).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	list(first[1].Cursor(), tiedID, legacyOldest)
-	list(legacyBoundary, tiedID, legacyOldest)
+	list(first[1].Cursor(), tiedID, oldestID)
+	if _, err := store.ListTrash(ctx, "one", firstID, 2); !errors.Is(err, fs.ErrInvalid) {
+		t.Fatalf("raw ID is not a cursor: %v", err)
+	}
 }
 
 func TestTrashSearchBeforePagination(t *testing.T) {
@@ -131,7 +133,7 @@ func TestTrashSearchBeforePagination(t *testing.T) {
 		if item.expired {
 			expiresAt = now.Add(-time.Second)
 		}
-		if err := database.TrashItem.Create().SetID(id.New("trash")).SetAccountID(item.account).SetNamespace(string(Space)).
+		if err := database.TrashItem.Create().SetID(id.New("trash")).SetAccountID(item.account).
 			SetPath(item.path).SetDirectory(false).SetSize(0).SetDeletedAt(deletedAt.UnixMilli()).SetExpiresAt(expiresAt.UnixMilli()).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
@@ -177,7 +179,7 @@ func TestTrashKeepsQuotaUntilExpiryAndRestoresWholeTree(t *testing.T) {
 	if err != nil || len(items) != 1 || items[0].Path != "/parent" {
 		t.Fatalf("first page: %+v %v", items, err)
 	}
-	items, err = store.ListTrash(ctx, "one", items[0].ID, 1)
+	items, err = store.ListTrash(ctx, "one", items[0].Cursor(), 1)
 	if err != nil || len(items) != 1 || !items[0].Directory || items[0].Path != "/parent/reports" || items[0].Size != 6 ||
 		items[0].ExpiresAt.Sub(items[0].DeletedAt) != store.TrashRetention() {
 		t.Fatalf("second page: %+v %v", items, err)
@@ -245,7 +247,7 @@ func TestTrashKeepsQuotaUntilExpiryAndRestoresWholeTree(t *testing.T) {
 	}
 }
 
-func TestSpecialFilesProtectionAndAtomicTreeReplacement(t *testing.T) {
+func TestSpecialFilesProtectionAndSkillTrash(t *testing.T) {
 	store, _ := testLibrary(t, 10)
 	ctx := t.Context()
 	rules := store.Scope(Instructions)
@@ -274,45 +276,9 @@ func TestSpecialFilesProtectionAndAtomicTreeReplacement(t *testing.T) {
 	if _, err := store.Read(ctx, "one", InstructionsPath); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("global instructions leaked into ordinary scope: %v", err)
 	}
-	file := func(name, body string) []TreeFile {
-		return []TreeFile{{Path: name, Body: []byte(body), Mode: 0600}}
-	}
 	const firstRoot = "/Writing/first"
-	const secondRoot = "/Writing/second"
-	first, err := skills.ReplaceTree(ctx, "one", firstRoot, file("/old/SKILL.md", "123"), "")
-	if err != nil || first == "" {
-		t.Fatalf("initial replacement: %q %v", first, err)
-	}
-	mode := fs.FileMode(0644)
-	if err := skills.SetMetadata(ctx, "one", firstRoot+"/old/SKILL.md", &mode, nil); err != nil {
+	if err := skills.Write(ctx, "one", firstRoot+"/SKILL.md", []byte("manifest"), 0600, true, false); err != nil {
 		t.Fatal(err)
-	}
-	updates := []TreeUpdate{
-		{Root: firstRoot, Files: file("/SKILL.md", "first"), Expected: first},
-		{Root: secondRoot, Files: file("/SKILL.md", "second")},
-	}
-	if err := skills.ReplaceTrees(ctx, "one", updates); !errors.Is(err, ErrVersionConflict) {
-		t.Fatalf("stale replacement: %v", err)
-	}
-	versions, err := skills.TreeVersions(ctx, "one", []string{firstRoot, secondRoot})
-	if err != nil || versions[firstRoot] == first || versions[secondRoot] != "" {
-		t.Fatalf("partial or unchanged metadata version: %+v %v", versions, err)
-	}
-	updates[0].Expected = versions[firstRoot]
-	if err := skills.ReplaceTrees(ctx, "one", updates); !errors.Is(err, ErrQuota) {
-		t.Fatalf("quota violation: %v", err)
-	}
-	updates[1].Files = file("/SKILL.md", "two")
-	if err := skills.ReplaceTrees(ctx, "one", updates); err != nil {
-		t.Fatal(err)
-	}
-	trees, err := skills.ReadTrees(ctx, "one", []string{firstRoot, secondRoot})
-	if err != nil || len(trees) != 2 || len(trees[firstRoot].Files) != 2 ||
-		string(trees[firstRoot].Files[1].Body) != "first" || string(trees[secondRoot].Files[1].Body) != "two" {
-		t.Fatalf("replacement snapshot: %+v %v", trees, err)
-	}
-	if _, err := skills.Read(ctx, "one", firstRoot+"/old/SKILL.md"); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("overwrite retained an old resource: %v", err)
 	}
 	if err := skills.Remove(ctx, "one", firstRoot, true); err != nil {
 		t.Fatal(err)
@@ -323,48 +289,6 @@ func TestSpecialFilesProtectionAndAtomicTreeReplacement(t *testing.T) {
 	}
 	if used, err := store.Usage(ctx, "one"); err != nil || used != 9 {
 		t.Fatalf("trash should retain quota: %d %v", used, err)
-	}
-}
-
-func TestSnapshotSpecialHonorsTheOuterTransactionAndQuota(t *testing.T) {
-	store, database := testLibrary(t, 8)
-	ctx := t.Context()
-	if _, err := store.CreateLibraryNode(ctx, "one", "folder", "Writing", "root"); err != nil {
-		t.Fatal(err)
-	}
-	const source = MemoryPath
-	if err := store.Scope(Memory).Write(ctx, "one", source, []byte("cat"), 0600, true, true); err != nil {
-		t.Fatal(err)
-	}
-	destination := "/.agents/outputs/example/cat.png"
-	snapshot := func(ctx context.Context, tx *ent.Tx, account, to string) error {
-		return store.SnapshotSpecial(ctx, tx, account, Memory, source, to)
-	}
-	aborted := errors.New("abort")
-	if err := database.Write(ctx, func(tx *ent.Tx) error {
-		if err := snapshot(ctx, tx, "one", destination); err != nil {
-			return err
-		}
-		return aborted
-	}); !errors.Is(err, aborted) {
-		t.Fatalf("snapshot did not run: %v", err)
-	}
-	if _, err := store.Stat(ctx, "one", "/.agents"); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("outer rollback left a partial snapshot: %v", err)
-	}
-	if err := database.Write(ctx, func(tx *ent.Tx) error {
-		return snapshot(ctx, tx, "one", destination)
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if err := database.Write(ctx, func(tx *ent.Tx) error {
-		return snapshot(ctx, tx, "one", "/another.png")
-	}); !errors.Is(err, ErrQuota) {
-		t.Fatalf("snapshot not included in quota: %v", err)
-	}
-	body, err := store.Read(ctx, "one", destination)
-	if err != nil || string(body) != "cat" {
-		t.Fatalf("snapshot unreadable: %q %v", body, err)
 	}
 }
 

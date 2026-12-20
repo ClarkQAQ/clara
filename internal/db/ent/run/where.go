@@ -883,29 +883,6 @@ func HasConversationTitleJobsWith(preds ...predicate.ConversationTitleJob) predi
 	})
 }
 
-// HasResidentRetiredRuns applies the HasEdge predicate on the "resident_retired_runs" edge.
-func HasResidentRetiredRuns() predicate.Run {
-	return predicate.Run(func(s *sql.Selector) {
-		step := sqlgraph.NewStep(
-			sqlgraph.From(Table, FieldID),
-			sqlgraph.Edge(sqlgraph.O2O, false, ResidentRetiredRunsTable, ResidentRetiredRunsColumn),
-		)
-		sqlgraph.HasNeighbors(s, step)
-	})
-}
-
-// HasResidentRetiredRunsWith applies the HasEdge predicate on the "resident_retired_runs" edge with a given conditions (other predicates).
-func HasResidentRetiredRunsWith(preds ...predicate.ResidentRetiredRun) predicate.Run {
-	return predicate.Run(func(s *sql.Selector) {
-		step := newResidentRetiredRunsStep()
-		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
-			for _, p := range preds {
-				p(s)
-			}
-		})
-	})
-}
-
 // HasTurnInputs applies the HasEdge predicate on the "turn_inputs" edge.
 func HasTurnInputs() predicate.Run {
 	return predicate.Run(func(s *sql.Selector) {

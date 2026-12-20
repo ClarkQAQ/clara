@@ -19,8 +19,6 @@ type TrashItem struct {
 	ID string `json:"id,omitempty"`
 	// AccountID holds the value of the "account_id" field.
 	AccountID string `json:"account_id,omitempty"`
-	// Namespace holds the value of the "namespace" field.
-	Namespace string `json:"namespace,omitempty"`
 	// Path holds the value of the "path" field.
 	Path string `json:"path,omitempty"`
 	// Directory holds the value of the "directory" field.
@@ -77,7 +75,7 @@ func (*TrashItem) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case trashitem.FieldSize, trashitem.FieldDeletedAt, trashitem.FieldExpiresAt:
 			values[i] = new(sql.NullInt64)
-		case trashitem.FieldID, trashitem.FieldAccountID, trashitem.FieldNamespace, trashitem.FieldPath:
+		case trashitem.FieldID, trashitem.FieldAccountID, trashitem.FieldPath:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -105,12 +103,6 @@ func (_m *TrashItem) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field account_id", values[i])
 			} else if value.Valid {
 				_m.AccountID = value.String
-			}
-		case trashitem.FieldNamespace:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field namespace", values[i])
-			} else if value.Valid {
-				_m.Namespace = value.String
 			}
 		case trashitem.FieldPath:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -190,9 +182,6 @@ func (_m *TrashItem) String() string {
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
 	builder.WriteString("account_id=")
 	builder.WriteString(_m.AccountID)
-	builder.WriteString(", ")
-	builder.WriteString("namespace=")
-	builder.WriteString(_m.Namespace)
 	builder.WriteString(", ")
 	builder.WriteString("path=")
 	builder.WriteString(_m.Path)

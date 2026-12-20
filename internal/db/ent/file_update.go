@@ -359,20 +359,6 @@ func (_u *FileUpdate) SetNillableOriginConversationTitle(v *string) *FileUpdate 
 	return _u
 }
 
-// SetAttachmentSubmissionKey sets the "attachment_submission_key" field.
-func (_u *FileUpdate) SetAttachmentSubmissionKey(v string) *FileUpdate {
-	_u.mutation.SetAttachmentSubmissionKey(v)
-	return _u
-}
-
-// SetNillableAttachmentSubmissionKey sets the "attachment_submission_key" field if the given value is not nil.
-func (_u *FileUpdate) SetNillableAttachmentSubmissionKey(v *string) *FileUpdate {
-	if v != nil {
-		_u.SetAttachmentSubmissionKey(*v)
-	}
-	return _u
-}
-
 // SetBlobID sets the "blob" edge to the Blob entity by ID.
 func (_u *FileUpdate) SetBlobID(id string) *FileUpdate {
 	_u.mutation.SetBlobID(id)
@@ -562,9 +548,6 @@ func (_u *FileUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.OriginConversationTitle(); ok {
 		_spec.SetField(file.FieldOriginConversationTitle, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.AttachmentSubmissionKey(); ok {
-		_spec.SetField(file.FieldAttachmentSubmissionKey, field.TypeString, value)
 	}
 	if _u.mutation.BlobCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -973,20 +956,6 @@ func (_u *FileUpdateOne) SetNillableOriginConversationTitle(v *string) *FileUpda
 	return _u
 }
 
-// SetAttachmentSubmissionKey sets the "attachment_submission_key" field.
-func (_u *FileUpdateOne) SetAttachmentSubmissionKey(v string) *FileUpdateOne {
-	_u.mutation.SetAttachmentSubmissionKey(v)
-	return _u
-}
-
-// SetNillableAttachmentSubmissionKey sets the "attachment_submission_key" field if the given value is not nil.
-func (_u *FileUpdateOne) SetNillableAttachmentSubmissionKey(v *string) *FileUpdateOne {
-	if v != nil {
-		_u.SetAttachmentSubmissionKey(*v)
-	}
-	return _u
-}
-
 // SetBlobID sets the "blob" edge to the Blob entity by ID.
 func (_u *FileUpdateOne) SetBlobID(id string) *FileUpdateOne {
 	_u.mutation.SetBlobID(id)
@@ -1206,9 +1175,6 @@ func (_u *FileUpdateOne) sqlSave(ctx context.Context) (_node *File, err error) {
 	}
 	if value, ok := _u.mutation.OriginConversationTitle(); ok {
 		_spec.SetField(file.FieldOriginConversationTitle, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.AttachmentSubmissionKey(); ok {
-		_spec.SetField(file.FieldAttachmentSubmissionKey, field.TypeString, value)
 	}
 	if _u.mutation.BlobCleared() {
 		edge := &sqlgraph.EdgeSpec{

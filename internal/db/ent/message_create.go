@@ -29,20 +29,6 @@ type MessageCreate struct {
 	conflict []sql.ConflictOption
 }
 
-// SetReferenceSequence sets the "reference_sequence" field.
-func (_c *MessageCreate) SetReferenceSequence(v int64) *MessageCreate {
-	_c.mutation.SetReferenceSequence(v)
-	return _c
-}
-
-// SetNillableReferenceSequence sets the "reference_sequence" field if the given value is not nil.
-func (_c *MessageCreate) SetNillableReferenceSequence(v *int64) *MessageCreate {
-	if v != nil {
-		_c.SetReferenceSequence(*v)
-	}
-	return _c
-}
-
 // SetKey sets the "key" field.
 func (_c *MessageCreate) SetKey(v string) *MessageCreate {
 	_c.mutation.SetKey(v)
@@ -134,20 +120,6 @@ func (_c *MessageCreate) SetKnowledgeContext(v jsontext.Value) *MessageCreate {
 // SetCreatedAt sets the "created_at" field.
 func (_c *MessageCreate) SetCreatedAt(v int64) *MessageCreate {
 	_c.mutation.SetCreatedAt(v)
-	return _c
-}
-
-// SetDisliked sets the "disliked" field.
-func (_c *MessageCreate) SetDisliked(v bool) *MessageCreate {
-	_c.mutation.SetDisliked(v)
-	return _c
-}
-
-// SetNillableDisliked sets the "disliked" field if the given value is not nil.
-func (_c *MessageCreate) SetNillableDisliked(v *bool) *MessageCreate {
-	if v != nil {
-		_c.SetDisliked(*v)
-	}
 	return _c
 }
 
@@ -411,10 +383,6 @@ func (_c *MessageCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *MessageCreate) defaults() {
-	if _, ok := _c.mutation.ReferenceSequence(); !ok {
-		v := message.DefaultReferenceSequence
-		_c.mutation.SetReferenceSequence(v)
-	}
 	if _, ok := _c.mutation.ReplyTo(); !ok {
 		v := message.DefaultReplyTo
 		_c.mutation.SetReplyTo(v)
@@ -434,10 +402,6 @@ func (_c *MessageCreate) defaults() {
 	if _, ok := _c.mutation.KnowledgeContext(); !ok {
 		v := message.DefaultKnowledgeContext
 		_c.mutation.SetKnowledgeContext(v)
-	}
-	if _, ok := _c.mutation.Disliked(); !ok {
-		v := message.DefaultDisliked
-		_c.mutation.SetDisliked(v)
 	}
 	if _, ok := _c.mutation.PlanProposal(); !ok {
 		v := message.DefaultPlanProposal
@@ -483,9 +447,6 @@ func (_c *MessageCreate) defaults() {
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *MessageCreate) check() error {
-	if _, ok := _c.mutation.ReferenceSequence(); !ok {
-		return &ValidationError{Name: "reference_sequence", err: errors.New(`ent: missing required field "Message.reference_sequence"`)}
-	}
 	if _, ok := _c.mutation.Key(); !ok {
 		return &ValidationError{Name: "key", err: errors.New(`ent: missing required field "Message.key"`)}
 	}
@@ -512,9 +473,6 @@ func (_c *MessageCreate) check() error {
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "Message.created_at"`)}
-	}
-	if _, ok := _c.mutation.Disliked(); !ok {
-		return &ValidationError{Name: "disliked", err: errors.New(`ent: missing required field "Message.disliked"`)}
 	}
 	if _, ok := _c.mutation.PlanProposal(); !ok {
 		return &ValidationError{Name: "plan_proposal", err: errors.New(`ent: missing required field "Message.plan_proposal"`)}
@@ -582,10 +540,6 @@ func (_c *MessageCreate) createSpec() (*Message, *sqlgraph.CreateSpec) {
 		_node.ID = id
 		_spec.ID.Value = id
 	}
-	if value, ok := _c.mutation.ReferenceSequence(); ok {
-		_spec.SetField(message.FieldReferenceSequence, field.TypeInt64, value)
-		_node.ReferenceSequence = value
-	}
 	if value, ok := _c.mutation.Key(); ok {
 		_spec.SetField(message.FieldKey, field.TypeString, value)
 		_node.Key = value
@@ -633,10 +587,6 @@ func (_c *MessageCreate) createSpec() (*Message, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(message.FieldCreatedAt, field.TypeInt64, value)
 		_node.CreatedAt = value
-	}
-	if value, ok := _c.mutation.Disliked(); ok {
-		_spec.SetField(message.FieldDisliked, field.TypeBool, value)
-		_node.Disliked = value
 	}
 	if value, ok := _c.mutation.PlanProposal(); ok {
 		_spec.SetField(message.FieldPlanProposal, field.TypeBool, value)
@@ -770,7 +720,7 @@ func (_c *MessageCreate) createSpec() (*Message, *sqlgraph.CreateSpec) {
 // of the `INSERT` statement. For example:
 //
 //	client.Message.Create().
-//		SetReferenceSequence(v).
+//		SetKey(v).
 //		OnConflict(
 //			// Update the row with the new values
 //			// the was proposed for insertion.
@@ -779,7 +729,7 @@ func (_c *MessageCreate) createSpec() (*Message, *sqlgraph.CreateSpec) {
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.MessageUpsert) {
-//			SetReferenceSequence(v+v).
+//			SetKey(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *MessageCreate) OnConflict(opts ...sql.ConflictOption) *MessageUpsertOne {
@@ -814,24 +764,6 @@ type (
 		*sql.UpdateSet
 	}
 )
-
-// SetReferenceSequence sets the "reference_sequence" field.
-func (u *MessageUpsert) SetReferenceSequence(v int64) *MessageUpsert {
-	u.Set(message.FieldReferenceSequence, v)
-	return u
-}
-
-// UpdateReferenceSequence sets the "reference_sequence" field to the value that was provided on create.
-func (u *MessageUpsert) UpdateReferenceSequence() *MessageUpsert {
-	u.SetExcluded(message.FieldReferenceSequence)
-	return u
-}
-
-// AddReferenceSequence adds v to the "reference_sequence" field.
-func (u *MessageUpsert) AddReferenceSequence(v int64) *MessageUpsert {
-	u.Add(message.FieldReferenceSequence, v)
-	return u
-}
 
 // SetKey sets the "key" field.
 func (u *MessageUpsert) SetKey(v string) *MessageUpsert {
@@ -1016,18 +948,6 @@ func (u *MessageUpsert) UpdateCreatedAt() *MessageUpsert {
 // AddCreatedAt adds v to the "created_at" field.
 func (u *MessageUpsert) AddCreatedAt(v int64) *MessageUpsert {
 	u.Add(message.FieldCreatedAt, v)
-	return u
-}
-
-// SetDisliked sets the "disliked" field.
-func (u *MessageUpsert) SetDisliked(v bool) *MessageUpsert {
-	u.Set(message.FieldDisliked, v)
-	return u
-}
-
-// UpdateDisliked sets the "disliked" field to the value that was provided on create.
-func (u *MessageUpsert) UpdateDisliked() *MessageUpsert {
-	u.SetExcluded(message.FieldDisliked)
 	return u
 }
 
@@ -1227,27 +1147,6 @@ func (u *MessageUpsertOne) Update(set func(*MessageUpsert)) *MessageUpsertOne {
 		set(&MessageUpsert{UpdateSet: update})
 	}))
 	return u
-}
-
-// SetReferenceSequence sets the "reference_sequence" field.
-func (u *MessageUpsertOne) SetReferenceSequence(v int64) *MessageUpsertOne {
-	return u.Update(func(s *MessageUpsert) {
-		s.SetReferenceSequence(v)
-	})
-}
-
-// AddReferenceSequence adds v to the "reference_sequence" field.
-func (u *MessageUpsertOne) AddReferenceSequence(v int64) *MessageUpsertOne {
-	return u.Update(func(s *MessageUpsert) {
-		s.AddReferenceSequence(v)
-	})
-}
-
-// UpdateReferenceSequence sets the "reference_sequence" field to the value that was provided on create.
-func (u *MessageUpsertOne) UpdateReferenceSequence() *MessageUpsertOne {
-	return u.Update(func(s *MessageUpsert) {
-		s.UpdateReferenceSequence()
-	})
 }
 
 // SetKey sets the "key" field.
@@ -1464,20 +1363,6 @@ func (u *MessageUpsertOne) AddCreatedAt(v int64) *MessageUpsertOne {
 func (u *MessageUpsertOne) UpdateCreatedAt() *MessageUpsertOne {
 	return u.Update(func(s *MessageUpsert) {
 		s.UpdateCreatedAt()
-	})
-}
-
-// SetDisliked sets the "disliked" field.
-func (u *MessageUpsertOne) SetDisliked(v bool) *MessageUpsertOne {
-	return u.Update(func(s *MessageUpsert) {
-		s.SetDisliked(v)
-	})
-}
-
-// UpdateDisliked sets the "disliked" field to the value that was provided on create.
-func (u *MessageUpsertOne) UpdateDisliked() *MessageUpsertOne {
-	return u.Update(func(s *MessageUpsert) {
-		s.UpdateDisliked()
 	})
 }
 
@@ -1791,7 +1676,7 @@ func (_c *MessageCreateBulk) ExecX(ctx context.Context) {
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.MessageUpsert) {
-//			SetReferenceSequence(v+v).
+//			SetKey(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *MessageCreateBulk) OnConflict(opts ...sql.ConflictOption) *MessageUpsertBulk {
@@ -1868,27 +1753,6 @@ func (u *MessageUpsertBulk) Update(set func(*MessageUpsert)) *MessageUpsertBulk 
 		set(&MessageUpsert{UpdateSet: update})
 	}))
 	return u
-}
-
-// SetReferenceSequence sets the "reference_sequence" field.
-func (u *MessageUpsertBulk) SetReferenceSequence(v int64) *MessageUpsertBulk {
-	return u.Update(func(s *MessageUpsert) {
-		s.SetReferenceSequence(v)
-	})
-}
-
-// AddReferenceSequence adds v to the "reference_sequence" field.
-func (u *MessageUpsertBulk) AddReferenceSequence(v int64) *MessageUpsertBulk {
-	return u.Update(func(s *MessageUpsert) {
-		s.AddReferenceSequence(v)
-	})
-}
-
-// UpdateReferenceSequence sets the "reference_sequence" field to the value that was provided on create.
-func (u *MessageUpsertBulk) UpdateReferenceSequence() *MessageUpsertBulk {
-	return u.Update(func(s *MessageUpsert) {
-		s.UpdateReferenceSequence()
-	})
 }
 
 // SetKey sets the "key" field.
@@ -2105,20 +1969,6 @@ func (u *MessageUpsertBulk) AddCreatedAt(v int64) *MessageUpsertBulk {
 func (u *MessageUpsertBulk) UpdateCreatedAt() *MessageUpsertBulk {
 	return u.Update(func(s *MessageUpsert) {
 		s.UpdateCreatedAt()
-	})
-}
-
-// SetDisliked sets the "disliked" field.
-func (u *MessageUpsertBulk) SetDisliked(v bool) *MessageUpsertBulk {
-	return u.Update(func(s *MessageUpsert) {
-		s.SetDisliked(v)
-	})
-}
-
-// UpdateDisliked sets the "disliked" field to the value that was provided on create.
-func (u *MessageUpsertBulk) UpdateDisliked() *MessageUpsertBulk {
-	return u.Update(func(s *MessageUpsert) {
-		s.UpdateDisliked()
 	})
 }
 

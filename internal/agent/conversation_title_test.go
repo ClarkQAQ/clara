@@ -70,15 +70,11 @@ func TestConversationFallbackTitleKeepsAutomaticNamingAndIdempotency(t *testing.
 		t.Fatalf("explicit chat: %+v, %v", chat, err)
 	}
 	countTest(t, 0, s.DB.ConversationTitleJob.Query().Where(conversationtitlejob.ConversationIDEQ(chat.ID)))
-	legacy, err := s.CreateConversationWithFallback(ctx, "one", "", fallback, false, "", "legacy", false, nil)
-	if err != nil {
-		t.Fatal(err)
+	requests := s.DB.ConversationCreateRequest.Query().Where(conversationcreaterequest.RequestIDEQ("explicit"))
+	if _, err := s.CreateInProject(ctx, "one", "Changed", false, "", "explicit"); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("request reused with a different title: %v", err)
 	}
-	legacyRequests := s.DB.ConversationCreateRequest.Query().Where(conversationcreaterequest.RequestIDEQ("legacy"))
-	countTest(t, 1, legacyRequests)
-	if retry, err := s.CreateInProject(ctx, "one", "", false, "", "legacy"); err != nil || retry.ID != legacy.ID {
-		t.Fatalf("legacy chat retry: %+v, %v", retry, err)
-	}
+	countTest(t, 1, requests)
 }
 
 func TestGenerateConversationTitleRequiresValidToolInput(t *testing.T) {

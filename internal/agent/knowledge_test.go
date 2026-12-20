@@ -68,6 +68,11 @@ func wikiPageFixturePath(t *testing.T, s *Service, actor, space, pageID string) 
 	return (agentfs.Target{Scheme: "local", Path: location}).String()
 }
 
+func testPageChatMeta(pageID string) json.RawMessage {
+	meta, _ := json.Marshal(map[string]any{"context": map[string]string{"kind": "knowledge", "pageId": pageID}})
+	return meta
+}
+
 func TestKnowledgePageChatEditAndHistory(t *testing.T) {
 	t.Run("SQLite", func(t *testing.T) { exerciseKnowledgePageChatEdit(t, testService(t)) })
 	t.Run("PostgreSQL", func(t *testing.T) {
@@ -89,19 +94,15 @@ func exerciseKnowledgePageChatEdit(t *testing.T, s *Service) {
 	space, page := createTestKnowledge(t, s, "\u6b64\u9875\u542b\u6709 "+rawSource+"\u3002\n")
 	file := wikiPageFixturePath(t, s, "one", space.ID, page.ID)
 	ctx := t.Context()
-	chat, err := s.GetOrCreatePageConversation(ctx, "one", page.ID)
+	chat, err := s.CreateInProject(ctx, "one", "Page", false, "", "", testPageChatMeta(page.ID))
 	if err != nil {
 		t.Fatal(err)
 	}
-	opened, err := s.GetOrCreatePageConversation(ctx, "one", page.ID)
-	if err != nil || opened.ID != chat.ID {
-		t.Fatalf("page conversation was not reused: %+v, %v", opened, err)
-	}
-	if _, err := s.GetOrCreatePageConversation(ctx, "two", page.ID); !errors.Is(err, fs.ErrNotExist) {
+	if _, err := s.CreateInProject(ctx, "two", "Page", false, "", "", testPageChatMeta(page.ID)); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("foreign account opened a page chat: %v", err)
 	}
 	ordinary := ordinaryTest(t, s)
-	if _, err := s.Submit(ctx, "one", ordinary.ID, SubmitInput{Text: "\u6539\u4e00\u6539", KnowledgeEdit: true}); err != nil {
+	if _, err := s.Submit(ctx, "one", ordinary.ID, SubmitInput{Text: "\u6539\u4e00\u6539"}); err != nil {
 		t.Fatalf("ordinary chat rejected account-level knowledge access: %v", err)
 	}
 	s.Model = &capturedPromptModel{reply: func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
@@ -137,7 +138,7 @@ func exerciseKnowledgePageChatEdit(t *testing.T, s *Service) {
 			return residentTextStream("\u5df2\u66f4\u65b0\u76f8\u5173\u6ce8\u91ca\u3002"), nil
 		}
 	}}
-	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "\u4fee\u6539\u6b64\u9875\u7684\u6ce8\u91ca", KnowledgeEdit: true}); err != nil {
+	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "\u4fee\u6539\u6b64\u9875\u7684\u6ce8\u91ca"}); err != nil {
 		t.Fatal(err)
 	}
 	j := nextJob(t, s, chat.ID)
@@ -249,11 +250,11 @@ func TestKnowledgeReferencesPreferSourcesAndRespectRevocation(t *testing.T) {
 func TestFileEditPreservesArgumentsAndRequiresVerificationAfterInterruption(t *testing.T) {
 	s, _, page := testKnowledge(t, "\u9996\u6bb5\n")
 	ctx := t.Context()
-	chat, err := s.GetOrCreatePageConversation(ctx, "one", page.ID)
+	chat, err := s.CreateInProject(ctx, "one", "Page", false, "", "", testPageChatMeta(page.ID))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "\u66f4\u65b0\u9996\u6bb5", KnowledgeEdit: true}); err != nil {
+	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "\u66f4\u65b0\u9996\u6bb5"}); err != nil {
 		t.Fatal(err)
 	}
 	j := nextJob(t, s, chat.ID)

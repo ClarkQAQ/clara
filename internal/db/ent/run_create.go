@@ -7,7 +7,6 @@ import (
 	"clara/internal/db/ent/claramessagereactioncall"
 	"clara/internal/db/ent/conversation"
 	"clara/internal/db/ent/conversationtitlejob"
-	"clara/internal/db/ent/residentretiredrun"
 	"clara/internal/db/ent/run"
 	"clara/internal/db/ent/turninput"
 	"context"
@@ -243,25 +242,6 @@ func (_c *RunCreate) AddConversationTitleJobs(v ...*ConversationTitleJob) *RunCr
 		ids[i] = v[i].ID
 	}
 	return _c.AddConversationTitleJobIDs(ids...)
-}
-
-// SetResidentRetiredRunsID sets the "resident_retired_runs" edge to the ResidentRetiredRun entity by ID.
-func (_c *RunCreate) SetResidentRetiredRunsID(id int64) *RunCreate {
-	_c.mutation.SetResidentRetiredRunsID(id)
-	return _c
-}
-
-// SetNillableResidentRetiredRunsID sets the "resident_retired_runs" edge to the ResidentRetiredRun entity by ID if the given value is not nil.
-func (_c *RunCreate) SetNillableResidentRetiredRunsID(id *int64) *RunCreate {
-	if id != nil {
-		_c = _c.SetResidentRetiredRunsID(*id)
-	}
-	return _c
-}
-
-// SetResidentRetiredRuns sets the "resident_retired_runs" edge to the ResidentRetiredRun entity.
-func (_c *RunCreate) SetResidentRetiredRuns(v *ResidentRetiredRun) *RunCreate {
-	return _c.SetResidentRetiredRunsID(v.ID)
 }
 
 // AddTurnInputIDs adds the "turn_inputs" edge to the TurnInput entity by IDs.
@@ -572,22 +552,6 @@ func (_c *RunCreate) createSpec() (*Run, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(conversationtitlejob.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges = append(_spec.Edges, edge)
-	}
-	if nodes := _c.mutation.ResidentRetiredRunsIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2O,
-			Inverse: false,
-			Table:   run.ResidentRetiredRunsTable,
-			Columns: []string{run.ResidentRetiredRunsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(residentretiredrun.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {

@@ -17,10 +17,10 @@ import (
 	"clara/internal/db/ent/residentevent"
 	runrow "clara/internal/db/ent/run"
 	"clara/internal/db/entstore"
-	"clara/internal/id"
 	"clara/internal/logging"
 	"clara/internal/relay"
 	"clara/internal/runtimesettings"
+	"clara/pkg/util/id"
 	entsql "entgo.io/ent/dialect/sql"
 )
 
@@ -271,7 +271,7 @@ func tickConversationReady(ctx context.Context, tx *ent.Tx, agentID int64, conve
 		return false, err
 	}
 	pending, err := tx.ResidentEvent.Query().Where(residentevent.AgentIDEQ(agentID), residentevent.RunIDEQ(""),
-		residentevent.DeliveredEQ(false), residentevent.KindNEQ("goal"),
+		residentevent.DeliveredEQ(false),
 		residentevent.Or(residentevent.MessageIDEQ(""), residentevent.And(residentevent.KindEQ("channel"), withoutResidentSubmission()))).Exist(ctx)
 	return !pending, err
 }
@@ -403,7 +403,7 @@ func settleTickFollows(ctx context.Context, tx *ent.Tx, agentID int64, selected 
 			update.SetRequested(false)
 		}
 		if reviewed {
-			update.SetLastAttemptAt(at).SetLastCheckedAt(at)
+			update.SetLastCheckedAt(at)
 		}
 		count, err := update.Save(ctx)
 		if err != nil {

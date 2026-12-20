@@ -22,10 +22,7 @@ service PagesService {
   rpc WatchPage(WatchKnowledgePageRequest) returns (stream WatchKnowledgePageResponse);
   // UpdatePagePresence updates the collaboration cursor for an active browser tab.
   rpc UpdatePagePresence(UpdateKnowledgePagePresenceRequest) returns (KnowledgeEmpty);
-  // OpenPageChat is a compatibility endpoint that resumes or creates a visible ordinary conversation using page context metadata.
-  rpc OpenPageChat(KnowledgePageKey) returns (OpenKnowledgePageChatResponse) {
-    option deprecated = true;
-  }
+
 }
 
 message KnowledgeEmpty {}
@@ -170,8 +167,4 @@ message UpdateKnowledgePagePresenceRequest {
   string field = 8;
   optional string draft = 9;
   string session_id = 10;
-}
-
-message OpenKnowledgePageChatResponse {
-  string conversation_id = 1;
 }

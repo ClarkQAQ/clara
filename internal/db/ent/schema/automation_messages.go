@@ -29,8 +29,7 @@ func (AutomationMessage) Fields() []ent.Field {
 		field.String("body_status"),
 		field.String("raw_json"),
 		field.String("topic").Default(""),
-		field.Int64("read_at").Default(0),
-		field.Bool("read_by_clara").Optional().Nillable(),
+		field.Bool("read_by_clara").Default(false),
 		field.Int64("deleted_at").Default(0),
 		field.Bytes("payload_digest").Default([]byte{}),
 	}

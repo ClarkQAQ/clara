@@ -23,8 +23,6 @@ type Message struct {
 	config `json:"-"`
 	// ID of the ent.
 	ID int64 `json:"id,omitempty"`
-	// ReferenceSequence holds the value of the "reference_sequence" field.
-	ReferenceSequence int64 `json:"reference_sequence,omitempty"`
 	// Key holds the value of the "key" field.
 	Key string `json:"key,omitempty"`
 	// ConversationID holds the value of the "conversation_id" field.
@@ -51,8 +49,6 @@ type Message struct {
 	KnowledgeContext jsontext.Value `json:"knowledge_context,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt int64 `json:"created_at,omitempty"`
-	// Disliked holds the value of the "disliked" field.
-	Disliked bool `json:"disliked,omitempty"`
 	// PlanProposal holds the value of the "plan_proposal" field.
 	PlanProposal bool `json:"plan_proposal,omitempty"`
 	// ChannelID holds the value of the "channel_id" field.
@@ -156,9 +152,9 @@ func (*Message) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case message.FieldComposerContent, message.FieldAttachments, message.FieldAttachment, message.FieldKnowledgeReferences, message.FieldKnowledgeContext, message.FieldChannelSource:
 			values[i] = new([]byte)
-		case message.FieldDisliked, message.FieldPlanProposal:
+		case message.FieldPlanProposal:
 			values[i] = new(sql.NullBool)
-		case message.FieldID, message.FieldReferenceSequence, message.FieldCreatedAt, message.FieldFeedback, message.FieldFeedbackRevision:
+		case message.FieldID, message.FieldCreatedAt, message.FieldFeedback, message.FieldFeedbackRevision:
 			values[i] = new(sql.NullInt64)
 		case message.FieldKey, message.FieldConversationID, message.FieldTurnID, message.FieldRole, message.FieldBody, message.FieldReplyTo, message.FieldSendKey, message.FieldChannelID, message.FieldChannelLabel, message.FieldDeliveryState, message.FieldSourceAgentID, message.FieldSourceName, message.FieldCallback, message.FieldQuestionQuote:
 			values[i] = new(sql.NullString)
@@ -183,12 +179,6 @@ func (_m *Message) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field id", value)
 			}
 			_m.ID = int64(value.Int64)
-		case message.FieldReferenceSequence:
-			if value, ok := values[i].(*sql.NullInt64); !ok {
-				return fmt.Errorf("unexpected type %T for field reference_sequence", values[i])
-			} else if value.Valid {
-				_m.ReferenceSequence = value.Int64
-			}
 		case message.FieldKey:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field key", values[i])
@@ -276,12 +266,6 @@ func (_m *Message) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field created_at", values[i])
 			} else if value.Valid {
 				_m.CreatedAt = value.Int64
-			}
-		case message.FieldDisliked:
-			if value, ok := values[i].(*sql.NullBool); !ok {
-				return fmt.Errorf("unexpected type %T for field disliked", values[i])
-			} else if value.Valid {
-				_m.Disliked = value.Bool
 			}
 		case message.FieldPlanProposal:
 			if value, ok := values[i].(*sql.NullBool); !ok {
@@ -412,9 +396,6 @@ func (_m *Message) String() string {
 	var builder strings.Builder
 	builder.WriteString("Message(")
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
-	builder.WriteString("reference_sequence=")
-	builder.WriteString(fmt.Sprintf("%v", _m.ReferenceSequence))
-	builder.WriteString(", ")
 	builder.WriteString("key=")
 	builder.WriteString(_m.Key)
 	builder.WriteString(", ")
@@ -453,9 +434,6 @@ func (_m *Message) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("created_at=")
 	builder.WriteString(fmt.Sprintf("%v", _m.CreatedAt))
-	builder.WriteString(", ")
-	builder.WriteString("disliked=")
-	builder.WriteString(fmt.Sprintf("%v", _m.Disliked))
 	builder.WriteString(", ")
 	builder.WriteString("plan_proposal=")
 	builder.WriteString(fmt.Sprintf("%v", _m.PlanProposal))

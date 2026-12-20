@@ -154,11 +154,6 @@ func OriginConversationTitle(v string) predicate.File {
 	return predicate.File(sql.FieldEQ(FieldOriginConversationTitle, v))
 }
 
-// AttachmentSubmissionKey applies equality check predicate on the "attachment_submission_key" field. It's identical to AttachmentSubmissionKeyEQ.
-func AttachmentSubmissionKey(v string) predicate.File {
-	return predicate.File(sql.FieldEQ(FieldAttachmentSubmissionKey, v))
-}
-
 // PublicIDEQ applies the EQ predicate on the "public_id" field.
 func PublicIDEQ(v string) predicate.File {
 	return predicate.File(sql.FieldEQ(FieldPublicID, v))
@@ -1242,71 +1237,6 @@ func OriginConversationTitleEqualFold(v string) predicate.File {
 // OriginConversationTitleContainsFold applies the ContainsFold predicate on the "origin_conversation_title" field.
 func OriginConversationTitleContainsFold(v string) predicate.File {
 	return predicate.File(sql.FieldContainsFold(FieldOriginConversationTitle, v))
-}
-
-// AttachmentSubmissionKeyEQ applies the EQ predicate on the "attachment_submission_key" field.
-func AttachmentSubmissionKeyEQ(v string) predicate.File {
-	return predicate.File(sql.FieldEQ(FieldAttachmentSubmissionKey, v))
-}
-
-// AttachmentSubmissionKeyNEQ applies the NEQ predicate on the "attachment_submission_key" field.
-func AttachmentSubmissionKeyNEQ(v string) predicate.File {
-	return predicate.File(sql.FieldNEQ(FieldAttachmentSubmissionKey, v))
-}
-
-// AttachmentSubmissionKeyIn applies the In predicate on the "attachment_submission_key" field.
-func AttachmentSubmissionKeyIn(vs ...string) predicate.File {
-	return predicate.File(sql.FieldIn(FieldAttachmentSubmissionKey, vs...))
-}
-
-// AttachmentSubmissionKeyNotIn applies the NotIn predicate on the "attachment_submission_key" field.
-func AttachmentSubmissionKeyNotIn(vs ...string) predicate.File {
-	return predicate.File(sql.FieldNotIn(FieldAttachmentSubmissionKey, vs...))
-}
-
-// AttachmentSubmissionKeyGT applies the GT predicate on the "attachment_submission_key" field.
-func AttachmentSubmissionKeyGT(v string) predicate.File {
-	return predicate.File(sql.FieldGT(FieldAttachmentSubmissionKey, v))
-}
-
-// AttachmentSubmissionKeyGTE applies the GTE predicate on the "attachment_submission_key" field.
-func AttachmentSubmissionKeyGTE(v string) predicate.File {
-	return predicate.File(sql.FieldGTE(FieldAttachmentSubmissionKey, v))
-}
-
-// AttachmentSubmissionKeyLT applies the LT predicate on the "attachment_submission_key" field.
-func AttachmentSubmissionKeyLT(v string) predicate.File {
-	return predicate.File(sql.FieldLT(FieldAttachmentSubmissionKey, v))
-}
-
-// AttachmentSubmissionKeyLTE applies the LTE predicate on the "attachment_submission_key" field.
-func AttachmentSubmissionKeyLTE(v string) predicate.File {
-	return predicate.File(sql.FieldLTE(FieldAttachmentSubmissionKey, v))
-}
-
-// AttachmentSubmissionKeyContains applies the Contains predicate on the "attachment_submission_key" field.
-func AttachmentSubmissionKeyContains(v string) predicate.File {
-	return predicate.File(sql.FieldContains(FieldAttachmentSubmissionKey, v))
-}
-
-// AttachmentSubmissionKeyHasPrefix applies the HasPrefix predicate on the "attachment_submission_key" field.
-func AttachmentSubmissionKeyHasPrefix(v string) predicate.File {
-	return predicate.File(sql.FieldHasPrefix(FieldAttachmentSubmissionKey, v))
-}
-
-// AttachmentSubmissionKeyHasSuffix applies the HasSuffix predicate on the "attachment_submission_key" field.
-func AttachmentSubmissionKeyHasSuffix(v string) predicate.File {
-	return predicate.File(sql.FieldHasSuffix(FieldAttachmentSubmissionKey, v))
-}
-
-// AttachmentSubmissionKeyEqualFold applies the EqualFold predicate on the "attachment_submission_key" field.
-func AttachmentSubmissionKeyEqualFold(v string) predicate.File {
-	return predicate.File(sql.FieldEqualFold(FieldAttachmentSubmissionKey, v))
-}
-
-// AttachmentSubmissionKeyContainsFold applies the ContainsFold predicate on the "attachment_submission_key" field.
-func AttachmentSubmissionKeyContainsFold(v string) predicate.File {
-	return predicate.File(sql.FieldContainsFold(FieldAttachmentSubmissionKey, v))
 }
 
 // HasBlob applies the HasEdge predicate on the "blob" edge.

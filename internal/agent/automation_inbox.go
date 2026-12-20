@@ -16,9 +16,7 @@ import (
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/automation"
 	"clara/internal/db/ent/automationmessage"
-	"clara/internal/db/ent/residentagent"
-	"clara/internal/db/ent/residentevent"
-	"clara/internal/id"
+	"clara/pkg/util/id"
 	entsql "entgo.io/ent/dialect/sql"
 )
 
@@ -35,7 +33,7 @@ var (
 
 type AutomationMessage struct {
 	ID, From, Subject, Topic, Body, BodyStatus, RawJSON string
-	Cursor, ReceivedAt, ReadAt                          int64
+	Cursor, ReceivedAt                                  int64
 	Delivered, ReadByClara                              bool
 }
 
@@ -268,7 +266,7 @@ func insertAutomationMessage(ctx context.Context, tx *ent.Tx, rule *ent.Automati
 	}
 	return tx.AutomationMessage.Create().SetRunID(message.ID).SetAutomationID(rule.ID).SetSourceKey(sourceKey).
 		SetSender(message.From).SetSubject(message.Subject).SetTopic(message.Topic).SetBody(message.Body).
-		SetBodyStatus(message.BodyStatus).SetRawJSON(message.RawJSON).SetReadByClara(false).
+		SetBodyStatus(message.BodyStatus).SetRawJSON(message.RawJSON).
 		SetPayloadDigest(automationPayloadDigest(nil, message.RawJSON)).Exec(ctx)
 }
 
@@ -298,9 +296,6 @@ func (s *Service) ListAutomationMessages(ctx context.Context, account, automatio
 		if err != nil {
 			return err
 		}
-		if err := loadLegacyInboxReceipts(ctx, tx, account, rows); err != nil {
-			return err
-		}
 		messages = make([]AutomationMessage, 0, len(rows))
 		for _, row := range rows {
 			run := row.Edges.Run
@@ -310,54 +305,13 @@ func (s *Service) ListAutomationMessages(ctx context.Context, account, automatio
 			}
 			messages = append(messages, AutomationMessage{
 				ID: row.RunID, From: row.Sender, Subject: row.Subject, Topic: row.Topic, Body: row.Body, BodyStatus: row.BodyStatus,
-				RawJSON: raw, Cursor: row.ID, ReceivedAt: run.ScheduledAt, ReadAt: row.ReadAt,
-				Delivered: run.Delivered, ReadByClara: row.ReadByClara != nil && *row.ReadByClara,
+				RawJSON: raw, Cursor: row.ID, ReceivedAt: run.ScheduledAt,
+				Delivered: run.Delivered, ReadByClara: row.ReadByClara,
 			})
 		}
 		return nil
 	})
 	return messages, err
-}
-
-// Older messages carried their content in the event and have no tool receipt.
-func loadLegacyInboxReceipts(ctx context.Context, tx *ent.Tx, account string, rows []*ent.AutomationMessage) error {
-	var legacy []*ent.AutomationMessage
-	for _, row := range rows {
-		if row.ReadByClara == nil {
-			legacy = append(legacy, row)
-		}
-	}
-	if len(legacy) == 0 {
-		return nil
-	}
-	resident, err := tx.ResidentAgent.Query().Where(residentagent.AccountIDEQ(account)).Only(ctx)
-	if err != nil {
-		return ent.MaskNotFound(err)
-	}
-	keys := make([]string, 0, 2*len(legacy))
-	byKey := make(map[string]*ent.AutomationMessage, 2*len(legacy))
-	for _, row := range legacy {
-		key := resident.ConversationID + ":automation:" + row.RunID
-		current := id.Derive("event", "resident", key)
-		keys = append(keys, key, current)
-		byKey[key], byKey[current] = row, row
-	}
-	events, err := tx.ResidentEvent.Query().Where(residentevent.AgentIDEQ(resident.ID), residentevent.KindEQ("automation"),
-		residentevent.DeliveredEQ(true), residentevent.KeyIn(keys...)).Select(residentevent.FieldKey).Strings(ctx)
-	if err != nil {
-		return err
-	}
-	for _, key := range events {
-		byKey[key].ReadByClara = new(true)
-	}
-	return nil
-}
-
-func (s *Service) CheckAutomationMessageAccess(ctx context.Context, account, automationID, messageID string) error {
-	_, err := s.DB.AutomationMessage.Query().Where(automationmessage.RunIDEQ(messageID),
-		automationmessage.AutomationIDEQ(automationID), automationmessage.DeletedAtEQ(0),
-		automationmessage.HasAutomationWith(automation.AccountIDEQ(account))).OnlyID(ctx)
-	return err
 }
 
 func (s *Service) DeleteAutomationMessage(ctx context.Context, account, automationID, messageID string) (bool, error) {

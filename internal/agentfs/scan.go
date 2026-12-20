@@ -19,7 +19,7 @@ func (f Files) ReadDirPage(ctx context.Context, root corefs.Path, offset, limit 
 	if err != nil {
 		return nil, 0, true, localFileError(err)
 	}
-	if entry.synthetic || entry.scope != blob.Space {
+	if entry.synthetic || entry.attachment || entry.scope != blob.Space {
 		return nil, 0, false, nil
 	}
 	var chat string
@@ -50,7 +50,7 @@ func (f Files) ScanFiles(ctx context.Context, root corefs.Path, visit func([]cor
 	if err != nil {
 		return true, localFileError(err)
 	}
-	if entry.synthetic || entry.scope != blob.Space {
+	if entry.synthetic || entry.attachment || entry.scope != blob.Space {
 		return false, nil
 	}
 	if _, err := namespace.Stat(ctx, target.Path); err != nil {

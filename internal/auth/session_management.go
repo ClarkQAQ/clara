@@ -12,7 +12,7 @@ import (
 	"clara/internal/db/ent/predicate"
 	"clara/internal/db/ent/session"
 	"clara/internal/db/ent/trusteddevice"
-	"clara/internal/id"
+	"clara/pkg/util/id"
 	entsql "entgo.io/ent/dialect/sql"
 )
 

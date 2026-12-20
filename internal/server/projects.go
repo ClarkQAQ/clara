@@ -6,17 +6,12 @@ import (
 	"clara/internal/agent"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/conversation"
-	"clara/internal/db/ent/sidebargroup"
 	v1 "clara/internal/rpc/cloud/v1"
 
 	"connectrpc.com/connect"
 	"entgo.io/ent/dialect"
 	"google.golang.org/protobuf/proto"
 )
-
-func ownedSidebarGroup(ctx context.Context, client *ent.Client, account, id string) (*ent.SidebarGroup, error) {
-	return client.SidebarGroup.Query().Where(sidebargroup.AccountIDEQ(account), sidebargroup.IDEQ(id)).Only(ctx)
-}
 
 func (s *Server) lockOwnedConversation(ctx context.Context, tx *ent.Tx, account, id string) (*ent.Conversation, error) {
 	owned := tx.Conversation.Query().Where(conversation.IDEQ(id), conversation.AccountIDEQ(account))

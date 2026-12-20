@@ -15,7 +15,7 @@ const promptLabels: Record<string, string> = {
   display_name: '名称', identity: '身份信息', agent_identity: '身份信息', search: '搜索规则', coding: '编程规则',
   hashline: '文本编辑规则', commands: '命令运行规则', checklist: '执行清单规则', review: '审查规则',
   plan_questions: '计划提问规则', exploration: '探索规则', plan_child: '子任务规划规则',
-  task_assignment: '任务分配', background_terminals: '后台终端', tick_findings: '定时检查结果',
+  task_assignment: '任务分配', background_terminals: '后台终端',
 }
 
 const environmentLabels: Record<string, string> = {
@@ -28,7 +28,6 @@ export function promptLabel(prompt: ConversationContextPrompt) {
     case 'environment': return environmentLabels[prompt.source] ?? '运行环境'
     case 'skills': return prompt.source === 'prompt' ? '技能使用规则' : '技能清单'
     case 'plan': return prompt.source === 'prompt' ? '计划模式规则' : '执行清单'
-    case 'goal': return prompt.source === 'prompt' ? '持续目标规则' : '当前持续目标'
     case 'tasks': return prompt.source === 'prompt' ? '子任务规则' : '当前子任务'
     case 'approved_plan': return prompt.source === 'prompt' ? '方案执行规则' : '已批准的方案'
     default: return promptLabels[kind] ?? (kind || '提示词')

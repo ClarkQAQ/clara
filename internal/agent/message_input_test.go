@@ -10,8 +10,8 @@ import (
 	"clara/internal/db/ent/message"
 	"clara/internal/db/ent/residentevent"
 	"clara/internal/db/ent/submission"
-	"clara/internal/id"
 	"clara/pkg/model"
+	"clara/pkg/util/id"
 )
 
 type expectedModelInput struct {
@@ -157,7 +157,7 @@ func TestResidentAgentModelInput(t *testing.T) {
 		t.Fatalf("receive resident inputs: %+v, %v", input, err)
 	}
 	webInput := expectedModelInput{channel: "web", id: web.MessageID, event: "user", timestamp: "2026-11-12T16:00:00.123+08:00", body: "Web message"}
-	externalID, _ := inputMessageKeys(resident.ID, "channel", "incoming", "", false)
+	externalID := inputMessageKey(resident.ID, "channel", "incoming", "", false)
 	externalInput := expectedModelInput{
 		channel: "telegram-binding", id: externalID, event: "channel", timestamp: "2026-11-12T16:00:00.123+08:00", body: "Telegram message",
 	}

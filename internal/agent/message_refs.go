@@ -16,19 +16,12 @@ import (
 	"clara/internal/db/ent/conversation"
 	"clara/internal/db/ent/message"
 	"clara/internal/db/ent/predicate"
-	"clara/internal/id"
 	"clara/pkg/model"
+	"clara/pkg/util/id"
 )
 
-func messageSequence(row *ent.Message) int64 {
-	if row.ReferenceSequence > 0 {
-		return row.ReferenceSequence
-	}
-	return row.ID
-}
-
 func messageReference(row *ent.Message) string {
-	return "#" + strconv.FormatInt(messageSequence(row), 10)
+	return "#" + strconv.FormatInt(row.ID, 10)
 }
 
 func messageReferenceFilter(reference string) predicate.Message {
@@ -36,8 +29,7 @@ func messageReferenceFilter(reference string) predicate.Message {
 	if ok {
 		sequence, err := strconv.ParseInt(number, 10, 64)
 		if err == nil && sequence > 0 && strconv.FormatInt(sequence, 10) == number {
-			return message.Or(message.ReferenceSequenceEQ(sequence),
-				message.And(message.ReferenceSequenceEQ(0), message.IDEQ(sequence)))
+			return message.IDEQ(sequence)
 		}
 	}
 	return message.KeyEQ(reference)
@@ -112,7 +104,7 @@ func loadModelMessageReferences(ctx context.Context, messages *ent.MessageQuery,
 	refs := make(modelMessageReferences)
 	for batch := range slices.Chunk(keys, 200) {
 		rows, err := messages.Clone().Where(message.KeyIn(batch...)).
-			Select(message.FieldKey, message.FieldReferenceSequence, message.FieldChannelLabel, message.FieldChannelSource).All(ctx)
+			Select(message.FieldKey, message.FieldChannelLabel, message.FieldChannelSource).All(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -209,7 +201,7 @@ func (header messageHeader) forModel(reference string) messageHeader {
 	if header.source == nil && header.event == "channel" {
 		platform, _, _ := strings.Cut(header.channelLabel, "·")
 		switch platform = strings.ToLower(strings.TrimSpace(platform)); platform {
-		case "telegram", "wechat", "wecom":
+		case "telegram", "wechat":
 			header.source = &wire.InboundSource{Platform: platform}
 		}
 	}

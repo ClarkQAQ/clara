@@ -26,18 +26,18 @@ import (
 	"clara/internal/db/ent/submission"
 	"clara/internal/db/ent/turninput"
 	"clara/internal/db/entstore"
-	"clara/internal/id"
 	"clara/internal/logging"
 	"clara/internal/relay"
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 	"clara/pkg/tool"
+	"clara/pkg/util/id"
 )
 
 type job struct {
 	turn, conversation, account, title, kind, cwd string
-	modelAlias, effort, runtimeMode, retiredMode  string
+	modelAlias, effort, runtimeMode               string
 	planID                                        string
 	plan, temporary                               bool
 	temporaryPersonalization                      *bool
@@ -131,14 +131,12 @@ func (s *Service) execute(ctx context.Context, j job, stream func(context.Contex
 		ctx = relay.WithoutRequestBodyLogging(ctx)
 	}
 	state.discardLegacyPrompt()
-	if j.retiredMode == "" {
-		if err := s.recoverQuestions(ctx, j, state); err != nil {
-			if errors.Is(err, errQuestionPending) {
-				s.Log.DebugContext(ctx, "agent run waiting for user input")
-				return nil
-			}
-			return err
+	if err := s.recoverQuestions(ctx, j, state); err != nil {
+		if errors.Is(err, errQuestionPending) {
+			s.Log.DebugContext(ctx, "agent run waiting for user input")
+			return nil
 		}
+		return err
 	}
 	if err := recoverDeliveries(ctx, s.DB.Client, j.turn, state); err != nil {
 		return err
@@ -148,13 +146,6 @@ func (s *Service) execute(ctx context.Context, j job, stream func(context.Contex
 	}
 	if state.recoverPending() {
 		return s.finish(ctx, j, state, "interrupted", storedStatus("execution_interrupted", "An operation started but its outcome is unknown. Check the device or channel before sending a new message."))
-	}
-	if j.retiredMode != "" {
-		detail := storedStatus("goal_disabled", "The goal is disabled.")
-		if j.retiredMode == "plan" {
-			detail = storedStatus("plan_mode_disabled", "Plan mode is disabled.")
-		}
-		return s.finish(ctx, j, state, "stopped", detail)
 	}
 	if err := s.save(ctx, j, state); err != nil {
 		return err
@@ -264,8 +255,7 @@ func (s *Service) begin(ctx context.Context, j job) (*checkpoint, error) {
 		if err != nil {
 			return err
 		}
-		current, err := tx.Run.Query().Where(run.IDEQ(j.turn), run.ConversationIDEQ(j.conversation), dispatchableRunState()).
-			WithResidentRetiredRuns().Only(ctx)
+		current, err := tx.Run.Query().Where(run.IDEQ(j.turn), run.ConversationIDEQ(j.conversation), dispatchableRunState()).Only(ctx)
 		if ent.IsNotFound(err) {
 			return nil
 		}
@@ -276,19 +266,13 @@ func (s *Service) begin(ctx context.Context, j job) (*checkpoint, error) {
 		if err != nil || blocked {
 			return err
 		}
-		retired := ""
-		if current.Edges.ResidentRetiredRuns != nil {
-			retired = string(current.Edges.ResidentRetiredRuns.Reason)
-		}
-		if current.WakeAt > now() || retired != j.retiredMode || (chat.Paused && retired == "") {
+		if current.WakeAt > now() || chat.Paused {
 			return nil
 		}
-		if retired == "" {
-			waiting, err := tx.QuestionWait.Query().Where(questionwait.TurnIDEQ(j.turn),
-				questionwait.ResolvedAtEQ(0), questionwait.DeadlineMsEQ(0)).Exist(ctx)
-			if err != nil || waiting {
-				return err
-			}
+		waiting, err := tx.QuestionWait.Query().Where(questionwait.TurnIDEQ(j.turn),
+			questionwait.ResolvedAtEQ(0), questionwait.DeadlineMsEQ(0)).Exist(ctx)
+		if err != nil || waiting {
+			return err
 		}
 		state, err = readRunCheckpoint(ctx, tx.Client(), j.conversation, current.Checkpoint)
 		if err != nil {
@@ -325,9 +309,9 @@ func (s *Service) begin(ctx context.Context, j job) (*checkpoint, error) {
 		}
 		resumePlan := false
 		if current.PlanID != "" {
-			short, legacy := approvalMessageKeys(current.ConversationID, current.PlanID)
+			key := approvalMessageKey(current.ConversationID, current.PlanID)
 			hasApproval, err := tx.TurnInput.Query().Where(turninput.TurnIDEQ(current.ID),
-				turninput.HasMessageWith(message.KeyIn(short, legacy))).Exist(ctx)
+				turninput.HasMessageWith(message.KeyEQ(key))).Exist(ctx)
 			if err != nil {
 				return err
 			}
@@ -646,8 +630,7 @@ func withRevisedRequest(body, original string) string {
 func pendingRunInputs(ctx context.Context, client *ent.Client, j job, root string) ([]pendingRunInput, error) {
 	var inputs []pendingRunInput
 	if j.kind == "clara" {
-		events, err := client.ResidentEvent.Query().Where(residentevent.RunIDEQ(j.turn), residentevent.DeliveredEQ(false),
-			residentevent.KindNEQ("goal")).Order(ent.Asc(residentevent.FieldID)).Limit(32).All(ctx)
+		events, err := client.ResidentEvent.Query().Where(residentevent.RunIDEQ(j.turn), residentevent.DeliveredEQ(false)).Order(ent.Asc(residentevent.FieldID)).Limit(32).All(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -751,8 +734,7 @@ func hasDeliveredInput(ctx context.Context, tx *ent.Tx, j job) (bool, error) {
 	if err != nil || delivered || j.kind != "clara" {
 		return delivered, err
 	}
-	return tx.ResidentEvent.Query().Where(residentevent.RunIDEQ(j.turn), residentevent.DeliveredEQ(true),
-		residentevent.KindNEQ("goal")).Exist(ctx)
+	return tx.ResidentEvent.Query().Where(residentevent.RunIDEQ(j.turn), residentevent.DeliveredEQ(true)).Exist(ctx)
 }
 
 func (s *Service) deliverRunInput(ctx context.Context, tx *ent.Tx, j job, row pendingRunInput) error {
@@ -1259,12 +1241,8 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				p.inputs[i].At = max(0, p.inputs[i].At-len(step.Messages)+len(history))
 			}
 			if j.importantMemoryAllowed() {
-				pending, err := s.restorePromptMemory(ctx, j, &window, state.PendingMemory)
-				if err != nil {
-					return ctx, core.PrepareStepResult{}, err
-				}
 				prior := memoryFromWindow(window)
-				p.memory = translateMemoryChanges(pending, len(step.Messages)-len(history))
+				p.memory = translateMemoryChanges(state.PendingMemory, len(step.Messages)-len(history))
 				memory := prior
 				if len(p.memory) > 0 {
 					memory = p.memory[len(p.memory)-1]
@@ -1764,7 +1742,7 @@ func finishTurnForState(ctx context.Context, store *entstore.Store, tx *ent.Tx, 
 		return err
 	}
 	update := tx.Conversation.UpdateOneID(j.conversation).SetStreamFloor(max(chat.StreamFloor, floor))
-	if !chat.QueuePaused && status != "completed" && (status != "stopped" || j.retiredMode != "goal") {
+	if !chat.QueuePaused && status != "completed" {
 		pendingEdit, err := pendingTurnEditExists(ctx, tx.Client(), j.conversation)
 		if err != nil {
 			return err

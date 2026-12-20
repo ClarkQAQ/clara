@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"net/http"
 	"testing"
+	"time"
 
+	"clara/internal/billing"
 	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
 	"google.golang.org/protobuf/proto"
@@ -36,12 +38,12 @@ func saveGroupedCatalog(t *testing.T, app *Server, token string, catalog *v1.Bil
 func TestGroupedCatalog(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
 		f := setupCheckout(t, db)
-		legacy := f.catalog.Plans[0]
+		legacy := restoredTierPlan(billing.Tier{ID: "fixed", Offers: []billing.Offer{{ID: "old", Price: "28", Duration: 720 * time.Hour}}}, true)
 		if legacy.Term != "monthly" || legacy.Tiers[0].Price != "" || len(legacy.Tiers[0].Offers) != 0 {
 			t.Fatalf("mapped a fixed 720-hour offer to a calendar month: %v", legacy)
 		}
 		catalog := saveGroupedCatalog(t, f.Server, f.adminToken, groupedCatalog(f.catalog.Revision))
-		if len(catalog.Tiers) != 0 || len(catalog.Plans) != 2 || len(catalog.Plans[0].Tiers) != 2 || catalog.DefaultTierId != "small" {
+		if len(catalog.Plans) != 2 || len(catalog.Plans[0].Tiers) != 2 || catalog.DefaultTierId != "small" {
 			t.Fatalf("incomplete grouped catalog: %v", catalog)
 		}
 		large, small, life := catalog.Plans[0].Tiers[0], catalog.Plans[0].Tiers[1], catalog.Plans[1].Tiers[0]
@@ -58,7 +60,7 @@ func TestGroupedCatalog(t *testing.T) {
 			t.Fatal(err)
 		}
 		view := public.Msg.Catalog
-		if len(view.Plans) != 1 || view.DefaultTierId != "" || len(view.Tiers) != 0 || view.Plans[0].Notes[0].LinkText != "terms" ||
+		if len(view.Plans) != 1 || view.DefaultTierId != "" || view.Plans[0].Notes[0].LinkText != "terms" ||
 			view.Plans[0].Tiers[0].Benefits[0].Icon != "bot" || view.Plans[0].Tiers[0].Windows[0].Amount != "" || view.Plans[0].Tiers[0].Windows[0].Id != "" {
 			t.Fatalf("unexpected public catalog: %v", view)
 		}
@@ -130,7 +132,7 @@ func TestDefaultTierChangesPreservePayments(t *testing.T) {
 	})
 }
 
-func TestCatalogModelAccessUpgrade(t *testing.T) {
+func TestCatalogModelAccessRestart(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
 		ctx := t.Context()
 		f := setupCheckout(t, db)
@@ -144,10 +146,6 @@ func TestCatalogModelAccessUpgrade(t *testing.T) {
 		}
 		if bytes.Count(row.Settings, []byte(`"available_model_ids"`)) != 2 {
 			t.Fatal("missing model lists in stored catalog")
-		}
-		legacy := bytes.ReplaceAll(row.Settings, []byte(`"available_model_ids"`), []byte(`"model_ids"`))
-		if err := db.BillingCatalog.UpdateOneID(row.ID).SetSettings(legacy).Exec(ctx); err != nil {
-			t.Fatal(err)
 		}
 		restart := func(want *v1.BillingCatalog) {
 			t.Helper()
@@ -163,8 +161,6 @@ func TestCatalogModelAccessUpgrade(t *testing.T) {
 				t.Fatalf("legacy model IDs stayed in storage: %v", err)
 			}
 		}
-		catalog.Plans[0].Tiers[0].Rights.ModelIds = nil
-		catalog.Plans[1].Tiers[0].Rights.ModelIds = nil
 		restart(catalog)
 		catalog.Plans[0].Tiers[0].Rights.ModelIds = []string{"standard"}
 		catalog.Plans[1].Tiers[0].Rights.ModelIds = []string{"private"}

@@ -44,20 +44,6 @@ func (_u *TrashItemUpdate) SetNillableAccountID(v *string) *TrashItemUpdate {
 	return _u
 }
 
-// SetNamespace sets the "namespace" field.
-func (_u *TrashItemUpdate) SetNamespace(v string) *TrashItemUpdate {
-	_u.mutation.SetNamespace(v)
-	return _u
-}
-
-// SetNillableNamespace sets the "namespace" field if the given value is not nil.
-func (_u *TrashItemUpdate) SetNillableNamespace(v *string) *TrashItemUpdate {
-	if v != nil {
-		_u.SetNamespace(*v)
-	}
-	return _u
-}
-
 // SetPath sets the "path" field.
 func (_u *TrashItemUpdate) SetPath(v string) *TrashItemUpdate {
 	_u.mutation.SetPath(v)
@@ -254,9 +240,6 @@ func (_u *TrashItemUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			}
 		}
 	}
-	if value, ok := _u.mutation.Namespace(); ok {
-		_spec.SetField(trashitem.FieldNamespace, field.TypeString, value)
-	}
 	if value, ok := _u.mutation.Path(); ok {
 		_spec.SetField(trashitem.FieldPath, field.TypeString, value)
 	}
@@ -387,20 +370,6 @@ func (_u *TrashItemUpdateOne) SetAccountID(v string) *TrashItemUpdateOne {
 func (_u *TrashItemUpdateOne) SetNillableAccountID(v *string) *TrashItemUpdateOne {
 	if v != nil {
 		_u.SetAccountID(*v)
-	}
-	return _u
-}
-
-// SetNamespace sets the "namespace" field.
-func (_u *TrashItemUpdateOne) SetNamespace(v string) *TrashItemUpdateOne {
-	_u.mutation.SetNamespace(v)
-	return _u
-}
-
-// SetNillableNamespace sets the "namespace" field if the given value is not nil.
-func (_u *TrashItemUpdateOne) SetNillableNamespace(v *string) *TrashItemUpdateOne {
-	if v != nil {
-		_u.SetNamespace(*v)
 	}
 	return _u
 }
@@ -630,9 +599,6 @@ func (_u *TrashItemUpdateOne) sqlSave(ctx context.Context) (_node *TrashItem, er
 				ps[i](selector)
 			}
 		}
-	}
-	if value, ok := _u.mutation.Namespace(); ok {
-		_spec.SetField(trashitem.FieldNamespace, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Path(); ok {
 		_spec.SetField(trashitem.FieldPath, field.TypeString, value)

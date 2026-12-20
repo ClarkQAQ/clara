@@ -168,40 +168,6 @@ func TestDemoReadsInboxAlongsideChat(t *testing.T) {
 	}
 }
 
-func TestLegacyInboxDeliveryAndReceipt(t *testing.T) {
-	s := testAutomationService(t)
-	ctx := t.Context()
-	rule, err := s.PutAutomation(ctx, "one", Automation{Kind: AutomationInbox, Title: "Legacy", Prompt: "Legacy task", Enabled: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	id, err := s.AddAutomationMessage(ctx, "one", rule.ID, "old", "", "", "previously queued")
-	if err != nil {
-		t.Fatal(err)
-	}
-	const original = "Legacy task\n\nPreviously queued message"
-	s.DB.AutomationMessage.Update().Where(automationmessage.RunIDEQ(id)).ClearReadByClara().ExecX(ctx)
-	s.DB.AutomationRun.UpdateOneID(id).SetPrompt(original).ExecX(ctx)
-	if err := s.deliverAutomationRuns(ctx); err != nil {
-		t.Fatal(err)
-	}
-	chat, err := s.Clara.Ensure(ctx, "one")
-	if err != nil {
-		t.Fatal(err)
-	}
-	event := s.DB.ResidentEvent.Query().Where(residentevent.KeyEQ(automationEventKey(t, s, "automation", id))).OnlyX(ctx)
-	if event.Body != original {
-		t.Fatalf("legacy body: %q", event.Body)
-	}
-	for _, key := range []string{event.Key, chat.ID + ":automation:" + id} {
-		s.DB.ResidentEvent.UpdateOneID(event.ID).SetKey(key).SetDelivered(true).ExecX(ctx)
-		rows, err := s.ListAutomationMessages(ctx, "one", rule.ID, 0)
-		if err != nil || len(rows) != 1 || !rows[0].ReadByClara {
-			t.Fatalf("legacy receipt: %+v, %v", rows, err)
-		}
-	}
-}
-
 func TestInboxReadModelRequests(t *testing.T) {
 	for _, protocol := range []string{"responses", "completions"} {
 		t.Run(protocol, func(t *testing.T) {

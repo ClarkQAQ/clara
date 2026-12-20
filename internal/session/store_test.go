@@ -319,12 +319,12 @@ func TestSaveRollsBackCheckpointAndTurnTogether(t *testing.T) {
 func TestNewRunAfterIncompleteFinalCheckpoint(t *testing.T) {
 	store := New(t.TempDir(), Meta{Project: "/project"})
 	defer store.Close()
-	sessionID := id.New("session")
+	const sessionID = "session_20261130T120000.123456789_0123456789abcdef0123"
+	const firstRun = "run_20261130T120001.123456789_0123456789abcdef0123"
 	state := core.State{ID: sessionID, Revision: 1}
 	if err := store.Save(t.Context(), state); err != nil {
 		t.Fatal(err)
 	}
-	firstRun := id.New("run")
 	state.Revision++
 	state.ActiveRun = firstRun
 	state.Messages = []model.Message{model.NewUserMessage("first prompt")}
@@ -344,7 +344,8 @@ func TestNewRunAfterIncompleteFinalCheckpoint(t *testing.T) {
 		t.Fatal(err)
 	}
 	turns, err := store.Turns()
-	if err != nil || len(turns) != 2 || turns[0].Prompt != "first prompt" || turns[1].Prompt != "second prompt" {
+	if err != nil || len(turns) != 2 || turns[0].ID != firstRun || turns[1].ID != secondRun ||
+		turns[0].Prompt != "first prompt" || turns[1].Prompt != "second prompt" {
 		t.Fatalf("turns %+v %v", turns, err)
 	}
 	fork, err := store.Fork(t.Context(), 1)

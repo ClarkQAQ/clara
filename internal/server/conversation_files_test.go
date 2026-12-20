@@ -94,7 +94,7 @@ func TestConversationFileTransferAndDeletePreference(t *testing.T) {
 		t.Fatalf("delete preference = %v, %v", prefs, err)
 	}
 	trash, err := app.ListTrash(ctx, wikiRequest(fixture, "one", &v1.ListTrashRequest{}))
-	if err != nil || len(trash.Msg.Items) != 1 || trash.Msg.Items[0].Path != "/test.txt" || trash.Msg.Items[0].ConversationFile {
+	if err != nil || len(trash.Msg.Items) != 1 || trash.Msg.Items[0].Path != "/test.txt" {
 		t.Fatalf("conversation recycle bin = %v, %v", trash, err)
 	}
 	if _, err := app.RestoreTrash(ctx, wikiRequest(fixture, "one", &v1.RestoreTrashRequest{Id: trash.Msg.Items[0].Id})); err != nil {

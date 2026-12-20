@@ -425,7 +425,7 @@ func TestTemporaryConversationPlanIsDiscardedWithConversation(t *testing.T) {
 	}
 }
 
-func TestLegacyProposalStillWaitsForApproval(t *testing.T) {
+func TestMissingPlanCannotBeRevivedFromMessageBody(t *testing.T) {
 	s := testService(t)
 	ctx := t.Context()
 	chat := ordinaryTest(t, s)
@@ -433,23 +433,13 @@ func TestLegacyProposalStillWaitsForApproval(t *testing.T) {
 	if err := s.DB.ConversationPlan.DeleteOneID(key).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.DB.Message.Update().Where(message.KeyEQ(key)).SetPlanProposal(false).Exec(ctx); err != nil {
-		t.Fatal(err)
+	if _, err := s.ApprovePlan(ctx, "one", chat.ID, key, nil); !errors.Is(err, ErrStalePlan) {
+		t.Fatalf("approved missing plan: %v", err)
 	}
-	result := submitTest(t, s, chat.ID, "Next task", "queue")
-	if result.TurnID != "" {
-		t.Fatalf("queued work skipped approval: %+v", result)
+	if _, _, err := s.ControlPlan(ctx, "one", chat.ID, key, "discard"); !errors.Is(err, ErrStalePlan) {
+		t.Fatalf("discarded missing plan: %v", err)
 	}
-	if err := s.promoteQueues(ctx); err != nil {
-		t.Fatal(err)
-	}
-	countTest(t, 0, s.DB.Run.Query().Where(run.ConversationIDEQ(chat.ID), activeRunState()))
-	turn, err := s.ApprovePlan(ctx, "one", chat.ID, key, nil)
-	if err != nil || turn == "" {
-		t.Fatalf("legacy proposal approval = %q, %v", turn, err)
-	}
-	plan, err := s.DB.ConversationPlan.Get(ctx, key)
-	if err != nil || plan.State != planRunning || plan.TurnID != turn {
-		t.Fatalf("legacy proposal did not join the new run: %+v, %v", plan, err)
+	if result := submitTest(t, s, chat.ID, "Next task", "queue"); result.TurnID == "" {
+		t.Fatal("missing plan blocked the queue")
 	}
 }

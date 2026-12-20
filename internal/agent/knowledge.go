@@ -10,10 +10,8 @@ import (
 
 	"clara/internal/agentfs"
 	"clara/internal/db/ent"
-	"clara/internal/db/ent/conversation"
 	"clara/internal/db/ent/run"
 	"clara/internal/db/ent/turninput"
-	"clara/internal/id"
 	"clara/internal/knowledge"
 )
 
@@ -68,60 +66,14 @@ func (s *Service) ValidateKnowledgeReferences(ctx context.Context, client *ent.C
 	return nil
 }
 
-func knowledgeAllowed(chat *ent.Conversation, project *ent.SidebarGroup) bool {
-	return chat != nil
-}
-
-func (s *Service) validateSubmissionKnowledge(ctx context.Context, client *ent.Client, chat *ent.Conversation, project *ent.SidebarGroup, in SubmitInput) error {
+func (s *Service) validateSubmissionKnowledge(ctx context.Context, client *ent.Client, chat *ent.Conversation, in SubmitInput) error {
 	if err := s.ValidateKnowledgeReferences(ctx, client, chat.AccountID, in.KnowledgeReferences); err != nil {
 		return err
 	}
-	if in.KnowledgeContext != nil && (in.KnowledgeContext.PageID != "") && !knowledgeReferenceWellFormed(*in.KnowledgeContext) {
+	if in.KnowledgeContext != nil && in.KnowledgeContext.PageID != "" && !knowledgeReferenceWellFormed(*in.KnowledgeContext) {
 		return ErrInvalid
 	}
 	return nil
-}
-
-// GetOrCreatePageConversation keeps the legacy RPC on ordinary metadata-backed chats.
-func (s *Service) GetOrCreatePageConversation(ctx context.Context, account, pageID string) (*ent.Conversation, error) {
-	ref := KnowledgeReference{PageID: pageID}
-	if s.Knowledge == nil || pageID == "" || !knowledgeReferenceWellFormed(ref) {
-		return nil, ErrInvalid
-	}
-	var chat *ent.Conversation
-	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
-		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
-			return err
-		}
-		if err := s.Knowledge.AuthorizeReference(ctx, tx.Client(), account, pageID, false); err != nil {
-			return err
-		}
-		var err error
-		candidates, err := tx.Conversation.Query().Where(conversation.AccountIDEQ(account), conversation.KindEQ(conversation.KindOrdinary),
-			conversation.TemporaryEQ(false), conversation.ArchivedEQ(false)).Order(ent.Desc(conversation.FieldUpdatedAt)).All(ctx)
-		if err != nil {
-			return err
-		}
-		for _, candidate := range candidates {
-			context, err := ConversationKnowledgeContext(candidate)
-			if err != nil {
-				return err
-			}
-			if context != nil && *context == ref {
-				chat = candidate
-				return nil
-			}
-		}
-		meta, _ := json.Marshal(map[string]any{"context": map[string]string{"kind": "knowledge", "pageId": pageID}})
-		chat, err = createConversationRecord(ctx, tx, id.New("chat"), account, "Page chat", conversation.KindOrdinary, "", func(create *ent.ConversationCreate) {
-			create.SetMeta(meta)
-		})
-		if err == nil {
-			s.DB.NotifyAccountActivityAfterCommit(tx, account)
-		}
-		return err
-	})
-	return chat, err
 }
 
 type knowledgeAccess struct {

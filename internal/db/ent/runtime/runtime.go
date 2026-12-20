@@ -45,7 +45,6 @@ import (
 	"clara/internal/db/ent/emailchange"
 	"clara/internal/db/ent/emailchangenotice"
 	"clara/internal/db/ent/file"
-	"clara/internal/db/ent/goal"
 	"clara/internal/db/ent/installation"
 	"clara/internal/db/ent/librarybookmark"
 	"clara/internal/db/ent/logingrant"
@@ -202,22 +201,14 @@ func init() {
 	agenttickrunDescOrganizationReason := agenttickrunFields[8].Descriptor()
 	// agenttickrun.DefaultOrganizationReason holds the default value on creation for the organization_reason field.
 	agenttickrun.DefaultOrganizationReason = agenttickrunDescOrganizationReason.Default.(string)
-	// agenttickrunDescWebReason is the schema descriptor for web_reason field.
-	agenttickrunDescWebReason := agenttickrunFields[9].Descriptor()
-	// agenttickrun.DefaultWebReason holds the default value on creation for the web_reason field.
-	agenttickrun.DefaultWebReason = agenttickrunDescWebReason.Default.(string)
 	// agenttickrunDescFinishedAt is the schema descriptor for finished_at field.
-	agenttickrunDescFinishedAt := agenttickrunFields[12].Descriptor()
+	agenttickrunDescFinishedAt := agenttickrunFields[11].Descriptor()
 	// agenttickrun.DefaultFinishedAt holds the default value on creation for the finished_at field.
 	agenttickrun.DefaultFinishedAt = agenttickrunDescFinishedAt.Default.(int64)
 	// agenttickrunDescChecked is the schema descriptor for checked field.
-	agenttickrunDescChecked := agenttickrunFields[13].Descriptor()
+	agenttickrunDescChecked := agenttickrunFields[12].Descriptor()
 	// agenttickrun.DefaultChecked holds the default value on creation for the checked field.
 	agenttickrun.DefaultChecked = agenttickrunDescChecked.Default.(int)
-	// agenttickrunDescMessageID is the schema descriptor for message_id field.
-	agenttickrunDescMessageID := agenttickrunFields[15].Descriptor()
-	// agenttickrun.DefaultMessageID holds the default value on creation for the message_id field.
-	agenttickrun.DefaultMessageID = agenttickrunDescMessageID.Default.(string)
 	agentticksubscriptionFields := schema.AgentTickSubscription{}.Fields()
 	_ = agentticksubscriptionFields
 	// agentticksubscriptionDescTarget is the schema descriptor for target field.
@@ -228,16 +219,12 @@ func init() {
 	agentticksubscriptionDescRevision := agentticksubscriptionFields[3].Descriptor()
 	// agentticksubscription.DefaultRevision holds the default value on creation for the revision field.
 	agentticksubscription.DefaultRevision = agentticksubscriptionDescRevision.Default.(int64)
-	// agentticksubscriptionDescLastAttemptAt is the schema descriptor for last_attempt_at field.
-	agentticksubscriptionDescLastAttemptAt := agentticksubscriptionFields[5].Descriptor()
-	// agentticksubscription.DefaultLastAttemptAt holds the default value on creation for the last_attempt_at field.
-	agentticksubscription.DefaultLastAttemptAt = agentticksubscriptionDescLastAttemptAt.Default.(int64)
 	// agentticksubscriptionDescLastCheckedAt is the schema descriptor for last_checked_at field.
-	agentticksubscriptionDescLastCheckedAt := agentticksubscriptionFields[6].Descriptor()
+	agentticksubscriptionDescLastCheckedAt := agentticksubscriptionFields[5].Descriptor()
 	// agentticksubscription.DefaultLastCheckedAt holds the default value on creation for the last_checked_at field.
 	agentticksubscription.DefaultLastCheckedAt = agentticksubscriptionDescLastCheckedAt.Default.(int64)
 	// agentticksubscriptionDescRequested is the schema descriptor for requested field.
-	agentticksubscriptionDescRequested := agentticksubscriptionFields[7].Descriptor()
+	agentticksubscriptionDescRequested := agentticksubscriptionFields[6].Descriptor()
 	// agentticksubscription.DefaultRequested holds the default value on creation for the requested field.
 	agentticksubscription.DefaultRequested = agentticksubscriptionDescRequested.Default.(bool)
 	// agentticksubscriptionDescID is the schema descriptor for id field.
@@ -382,16 +369,16 @@ func init() {
 	automationmessageDescTopic := automationmessageFields[9].Descriptor()
 	// automationmessage.DefaultTopic holds the default value on creation for the topic field.
 	automationmessage.DefaultTopic = automationmessageDescTopic.Default.(string)
-	// automationmessageDescReadAt is the schema descriptor for read_at field.
-	automationmessageDescReadAt := automationmessageFields[10].Descriptor()
-	// automationmessage.DefaultReadAt holds the default value on creation for the read_at field.
-	automationmessage.DefaultReadAt = automationmessageDescReadAt.Default.(int64)
+	// automationmessageDescReadByClara is the schema descriptor for read_by_clara field.
+	automationmessageDescReadByClara := automationmessageFields[10].Descriptor()
+	// automationmessage.DefaultReadByClara holds the default value on creation for the read_by_clara field.
+	automationmessage.DefaultReadByClara = automationmessageDescReadByClara.Default.(bool)
 	// automationmessageDescDeletedAt is the schema descriptor for deleted_at field.
-	automationmessageDescDeletedAt := automationmessageFields[12].Descriptor()
+	automationmessageDescDeletedAt := automationmessageFields[11].Descriptor()
 	// automationmessage.DefaultDeletedAt holds the default value on creation for the deleted_at field.
 	automationmessage.DefaultDeletedAt = automationmessageDescDeletedAt.Default.(int64)
 	// automationmessageDescPayloadDigest is the schema descriptor for payload_digest field.
-	automationmessageDescPayloadDigest := automationmessageFields[13].Descriptor()
+	automationmessageDescPayloadDigest := automationmessageFields[12].Descriptor()
 	// automationmessage.DefaultPayloadDigest holds the default value on creation for the payload_digest field.
 	automationmessage.DefaultPayloadDigest = automationmessageDescPayloadDigest.Default.([]byte)
 	automationrunFields := schema.AutomationRun{}.Fields()
@@ -822,12 +809,8 @@ func init() {
 	conversationDescBranchAfterMessageSequence := conversationFields[29].Descriptor()
 	// conversation.DefaultBranchAfterMessageSequence holds the default value on creation for the branch_after_message_sequence field.
 	conversation.DefaultBranchAfterMessageSequence = conversationDescBranchAfterMessageSequence.Default.(int64)
-	// conversationDescKnowledgePageID is the schema descriptor for knowledge_page_id field.
-	conversationDescKnowledgePageID := conversationFields[30].Descriptor()
-	// conversation.DefaultKnowledgePageID holds the default value on creation for the knowledge_page_id field.
-	conversation.DefaultKnowledgePageID = conversationDescKnowledgePageID.Default.(string)
 	// conversationDescMeta is the schema descriptor for meta field.
-	conversationDescMeta := conversationFields[31].Descriptor()
+	conversationDescMeta := conversationFields[30].Descriptor()
 	// conversation.DefaultMeta holds the default value on creation for the meta field.
 	conversation.DefaultMeta = conversationDescMeta.Default.(jsontext.Value)
 	// conversationDescID is the schema descriptor for id field.
@@ -1070,32 +1053,6 @@ func init() {
 	fileDescOriginConversationTitle := fileFields[21].Descriptor()
 	// file.DefaultOriginConversationTitle holds the default value on creation for the origin_conversation_title field.
 	file.DefaultOriginConversationTitle = fileDescOriginConversationTitle.Default.(string)
-	// fileDescAttachmentSubmissionKey is the schema descriptor for attachment_submission_key field.
-	fileDescAttachmentSubmissionKey := fileFields[22].Descriptor()
-	// file.DefaultAttachmentSubmissionKey holds the default value on creation for the attachment_submission_key field.
-	file.DefaultAttachmentSubmissionKey = fileDescAttachmentSubmissionKey.Default.(string)
-	goalFields := schema.Goal{}.Fields()
-	_ = goalFields
-	// goalDescSummary is the schema descriptor for summary field.
-	goalDescSummary := goalFields[4].Descriptor()
-	// goal.DefaultSummary holds the default value on creation for the summary field.
-	goal.DefaultSummary = goalDescSummary.Default.(string)
-	// goalDescTurnsUsed is the schema descriptor for turns_used field.
-	goalDescTurnsUsed := goalFields[6].Descriptor()
-	// goal.DefaultTurnsUsed holds the default value on creation for the turns_used field.
-	goal.DefaultTurnsUsed = goalDescTurnsUsed.Default.(int64)
-	// goalDescTokensUsed is the schema descriptor for tokens_used field.
-	goalDescTokensUsed := goalFields[8].Descriptor()
-	// goal.DefaultTokensUsed holds the default value on creation for the tokens_used field.
-	goal.DefaultTokensUsed = goalDescTokensUsed.Default.(int64)
-	// goalDescLastTurn is the schema descriptor for last_turn field.
-	goalDescLastTurn := goalFields[9].Descriptor()
-	// goal.DefaultLastTurn holds the default value on creation for the last_turn field.
-	goal.DefaultLastTurn = goalDescLastTurn.Default.(string)
-	// goalDescID is the schema descriptor for id field.
-	goalDescID := goalFields[0].Descriptor()
-	// goal.IDValidator is a validator for the "id" field. It is called by the builders before save.
-	goal.IDValidator = goalDescID.Validators[0].(func(string) error)
 	installationFields := schema.Installation{}.Fields()
 	_ = installationFields
 	// installationDescBillingCurrency is the schema descriptor for billing_currency field.
@@ -1156,72 +1113,64 @@ func init() {
 	managedmodel.IDValidator = managedmodelDescID.Validators[0].(func(string) error)
 	messageFields := schema.Message{}.Fields()
 	_ = messageFields
-	// messageDescReferenceSequence is the schema descriptor for reference_sequence field.
-	messageDescReferenceSequence := messageFields[1].Descriptor()
-	// message.DefaultReferenceSequence holds the default value on creation for the reference_sequence field.
-	message.DefaultReferenceSequence = messageDescReferenceSequence.Default.(int64)
 	// messageDescReplyTo is the schema descriptor for reply_to field.
-	messageDescReplyTo := messageFields[8].Descriptor()
+	messageDescReplyTo := messageFields[7].Descriptor()
 	// message.DefaultReplyTo holds the default value on creation for the reply_to field.
 	message.DefaultReplyTo = messageDescReplyTo.Default.(string)
 	// messageDescAttachments is the schema descriptor for attachments field.
-	messageDescAttachments := messageFields[9].Descriptor()
+	messageDescAttachments := messageFields[8].Descriptor()
 	// message.DefaultAttachments holds the default value on creation for the attachments field.
 	message.DefaultAttachments = messageDescAttachments.Default.(jsontext.Value)
 	// messageDescSendKey is the schema descriptor for send_key field.
-	messageDescSendKey := messageFields[11].Descriptor()
+	messageDescSendKey := messageFields[10].Descriptor()
 	// message.DefaultSendKey holds the default value on creation for the send_key field.
 	message.DefaultSendKey = messageDescSendKey.Default.(string)
 	// messageDescKnowledgeReferences is the schema descriptor for knowledge_references field.
-	messageDescKnowledgeReferences := messageFields[12].Descriptor()
+	messageDescKnowledgeReferences := messageFields[11].Descriptor()
 	// message.DefaultKnowledgeReferences holds the default value on creation for the knowledge_references field.
 	message.DefaultKnowledgeReferences = messageDescKnowledgeReferences.Default.(jsontext.Value)
 	// messageDescKnowledgeContext is the schema descriptor for knowledge_context field.
-	messageDescKnowledgeContext := messageFields[13].Descriptor()
+	messageDescKnowledgeContext := messageFields[12].Descriptor()
 	// message.DefaultKnowledgeContext holds the default value on creation for the knowledge_context field.
 	message.DefaultKnowledgeContext = messageDescKnowledgeContext.Default.(jsontext.Value)
-	// messageDescDisliked is the schema descriptor for disliked field.
-	messageDescDisliked := messageFields[15].Descriptor()
-	// message.DefaultDisliked holds the default value on creation for the disliked field.
-	message.DefaultDisliked = messageDescDisliked.Default.(bool)
 	// messageDescPlanProposal is the schema descriptor for plan_proposal field.
-	messageDescPlanProposal := messageFields[16].Descriptor()
+	messageDescPlanProposal := messageFields[14].Descriptor()
 	// message.DefaultPlanProposal holds the default value on creation for the plan_proposal field.
 	message.DefaultPlanProposal = messageDescPlanProposal.Default.(bool)
 	// messageDescChannelID is the schema descriptor for channel_id field.
-	messageDescChannelID := messageFields[17].Descriptor()
+	messageDescChannelID := messageFields[15].Descriptor()
 	// message.DefaultChannelID holds the default value on creation for the channel_id field.
 	message.DefaultChannelID = messageDescChannelID.Default.(string)
 	// messageDescChannelLabel is the schema descriptor for channel_label field.
-	messageDescChannelLabel := messageFields[18].Descriptor()
+	messageDescChannelLabel := messageFields[16].Descriptor()
 	// message.DefaultChannelLabel holds the default value on creation for the channel_label field.
 	message.DefaultChannelLabel = messageDescChannelLabel.Default.(string)
 	// messageDescDeliveryState is the schema descriptor for delivery_state field.
-	messageDescDeliveryState := messageFields[20].Descriptor()
+	messageDescDeliveryState := messageFields[18].Descriptor()
 	// message.DefaultDeliveryState holds the default value on creation for the delivery_state field.
 	message.DefaultDeliveryState = messageDescDeliveryState.Default.(string)
 	// messageDescSourceAgentID is the schema descriptor for source_agent_id field.
-	messageDescSourceAgentID := messageFields[21].Descriptor()
+	messageDescSourceAgentID := messageFields[19].Descriptor()
 	// message.DefaultSourceAgentID holds the default value on creation for the source_agent_id field.
 	message.DefaultSourceAgentID = messageDescSourceAgentID.Default.(string)
 	// messageDescSourceName is the schema descriptor for source_name field.
-	messageDescSourceName := messageFields[22].Descriptor()
+	messageDescSourceName := messageFields[20].Descriptor()
 	// message.DefaultSourceName holds the default value on creation for the source_name field.
 	message.DefaultSourceName = messageDescSourceName.Default.(string)
 	// messageDescCallback is the schema descriptor for callback field.
-	messageDescCallback := messageFields[23].Descriptor()
+	messageDescCallback := messageFields[21].Descriptor()
 	// message.DefaultCallback holds the default value on creation for the callback field.
 	message.DefaultCallback = messageDescCallback.Default.(string)
 	// messageDescQuestionQuote is the schema descriptor for question_quote field.
-	messageDescQuestionQuote := messageFields[24].Descriptor()
+	messageDescQuestionQuote := messageFields[22].Descriptor()
 	// message.DefaultQuestionQuote holds the default value on creation for the question_quote field.
 	message.DefaultQuestionQuote = messageDescQuestionQuote.Default.(string)
 	// messageDescFeedback is the schema descriptor for feedback field.
-	messageDescFeedback := messageFields[25].Descriptor()
+	messageDescFeedback := messageFields[23].Descriptor()
 	// message.DefaultFeedback holds the default value on creation for the feedback field.
 	message.DefaultFeedback = messageDescFeedback.Default.(int64)
 	// messageDescFeedbackRevision is the schema descriptor for feedback_revision field.
-	messageDescFeedbackRevision := messageFields[26].Descriptor()
+	messageDescFeedbackRevision := messageFields[24].Descriptor()
 	// message.DefaultFeedbackRevision holds the default value on creation for the feedback_revision field.
 	message.DefaultFeedbackRevision = messageDescFeedbackRevision.Default.(int64)
 	messagefeedbackFields := schema.MessageFeedback{}.Fields()
@@ -1696,48 +1645,44 @@ func init() {
 	submissionDescKnowledgeContext := submissionFields[12].Descriptor()
 	// submission.DefaultKnowledgeContext holds the default value on creation for the knowledge_context field.
 	submission.DefaultKnowledgeContext = submissionDescKnowledgeContext.Default.(jsontext.Value)
-	// submissionDescKnowledgeEdit is the schema descriptor for knowledge_edit field.
-	submissionDescKnowledgeEdit := submissionFields[13].Descriptor()
-	// submission.DefaultKnowledgeEdit holds the default value on creation for the knowledge_edit field.
-	submission.DefaultKnowledgeEdit = submissionDescKnowledgeEdit.Default.(bool)
 	// submissionDescEditSourceTurnID is the schema descriptor for edit_source_turn_id field.
-	submissionDescEditSourceTurnID := submissionFields[16].Descriptor()
+	submissionDescEditSourceTurnID := submissionFields[15].Descriptor()
 	// submission.DefaultEditSourceTurnID holds the default value on creation for the edit_source_turn_id field.
 	submission.DefaultEditSourceTurnID = submissionDescEditSourceTurnID.Default.(string)
 	// submissionDescEditResultTurnID is the schema descriptor for edit_result_turn_id field.
-	submissionDescEditResultTurnID := submissionFields[17].Descriptor()
+	submissionDescEditResultTurnID := submissionFields[16].Descriptor()
 	// submission.DefaultEditResultTurnID holds the default value on creation for the edit_result_turn_id field.
 	submission.DefaultEditResultTurnID = submissionDescEditResultTurnID.Default.(string)
 	// submissionDescFingerprint is the schema descriptor for fingerprint field.
-	submissionDescFingerprint := submissionFields[18].Descriptor()
+	submissionDescFingerprint := submissionFields[17].Descriptor()
 	// submission.DefaultFingerprint holds the default value on creation for the fingerprint field.
 	submission.DefaultFingerprint = submissionDescFingerprint.Default.(string)
 	// submissionDescModelAlias is the schema descriptor for model_alias field.
-	submissionDescModelAlias := submissionFields[19].Descriptor()
+	submissionDescModelAlias := submissionFields[18].Descriptor()
 	// submission.DefaultModelAlias holds the default value on creation for the model_alias field.
 	submission.DefaultModelAlias = submissionDescModelAlias.Default.(string)
 	// submissionDescReasoningEffort is the schema descriptor for reasoning_effort field.
-	submissionDescReasoningEffort := submissionFields[20].Descriptor()
+	submissionDescReasoningEffort := submissionFields[19].Descriptor()
 	// submission.DefaultReasoningEffort holds the default value on creation for the reasoning_effort field.
 	submission.DefaultReasoningEffort = submissionDescReasoningEffort.Default.(string)
 	// submissionDescRuntimeMode is the schema descriptor for runtime_mode field.
-	submissionDescRuntimeMode := submissionFields[21].Descriptor()
+	submissionDescRuntimeMode := submissionFields[20].Descriptor()
 	// submission.DefaultRuntimeMode holds the default value on creation for the runtime_mode field.
 	submission.DefaultRuntimeMode = submissionDescRuntimeMode.Default.(string)
 	// submissionDescPlanMode is the schema descriptor for plan_mode field.
-	submissionDescPlanMode := submissionFields[22].Descriptor()
+	submissionDescPlanMode := submissionFields[21].Descriptor()
 	// submission.DefaultPlanMode holds the default value on creation for the plan_mode field.
 	submission.DefaultPlanMode = submissionDescPlanMode.Default.(bool)
 	// submissionDescSourceAgentID is the schema descriptor for source_agent_id field.
-	submissionDescSourceAgentID := submissionFields[24].Descriptor()
+	submissionDescSourceAgentID := submissionFields[23].Descriptor()
 	// submission.DefaultSourceAgentID holds the default value on creation for the source_agent_id field.
 	submission.DefaultSourceAgentID = submissionDescSourceAgentID.Default.(string)
 	// submissionDescSourceName is the schema descriptor for source_name field.
-	submissionDescSourceName := submissionFields[25].Descriptor()
+	submissionDescSourceName := submissionFields[24].Descriptor()
 	// submission.DefaultSourceName holds the default value on creation for the source_name field.
 	submission.DefaultSourceName = submissionDescSourceName.Default.(string)
 	// submissionDescQuestionQuote is the schema descriptor for question_quote field.
-	submissionDescQuestionQuote := submissionFields[26].Descriptor()
+	submissionDescQuestionQuote := submissionFields[25].Descriptor()
 	// submission.DefaultQuestionQuote holds the default value on creation for the question_quote field.
 	submission.DefaultQuestionQuote = submissionDescQuestionQuote.Default.(string)
 	toolchannelFields := schema.ToolChannel{}.Fields()
@@ -1758,28 +1703,24 @@ func init() {
 	trashfileDescPublicID := trashfileFields[1].Descriptor()
 	// trashfile.DefaultPublicID holds the default value on creation for the public_id field.
 	trashfile.DefaultPublicID = trashfileDescPublicID.Default.(string)
-	// trashfileDescNamespace is the schema descriptor for namespace field.
-	trashfileDescNamespace := trashfileFields[3].Descriptor()
-	// trashfile.DefaultNamespace holds the default value on creation for the namespace field.
-	trashfile.DefaultNamespace = trashfileDescNamespace.Default.(string)
 	// trashfileDescMediaClass is the schema descriptor for media_class field.
-	trashfileDescMediaClass := trashfileFields[4].Descriptor()
+	trashfileDescMediaClass := trashfileFields[3].Descriptor()
 	// trashfile.DefaultMediaClass holds the default value on creation for the media_class field.
 	trashfile.DefaultMediaClass = trashfileDescMediaClass.Default.(string)
 	// trashfileDescLibraryParentID is the schema descriptor for library_parent_id field.
-	trashfileDescLibraryParentID := trashfileFields[5].Descriptor()
+	trashfileDescLibraryParentID := trashfileFields[4].Descriptor()
 	// trashfile.DefaultLibraryParentID holds the default value on creation for the library_parent_id field.
 	trashfile.DefaultLibraryParentID = trashfileDescLibraryParentID.Default.(int64)
 	// trashfileDescCreatedAt is the schema descriptor for created_at field.
-	trashfileDescCreatedAt := trashfileFields[6].Descriptor()
+	trashfileDescCreatedAt := trashfileFields[5].Descriptor()
 	// trashfile.DefaultCreatedAt holds the default value on creation for the created_at field.
 	trashfile.DefaultCreatedAt = trashfileDescCreatedAt.Default.(int64)
 	// trashfileDescLibrarySource is the schema descriptor for library_source field.
-	trashfileDescLibrarySource := trashfileFields[7].Descriptor()
+	trashfileDescLibrarySource := trashfileFields[6].Descriptor()
 	// trashfile.DefaultLibrarySource holds the default value on creation for the library_source field.
 	trashfile.DefaultLibrarySource = trashfileDescLibrarySource.Default.(string)
 	// trashfileDescPath is the schema descriptor for path field.
-	trashfileDescPath := trashfileFields[8].Descriptor()
+	trashfileDescPath := trashfileFields[7].Descriptor()
 	// trashfile.PathValidator is a validator for the "path" field. It is called by the builders before save.
 	trashfile.PathValidator = func() func([]byte) error {
 		validators := trashfileDescPath.Validators
@@ -1797,19 +1738,19 @@ func init() {
 		}
 	}()
 	// trashfileDescNodeID is the schema descriptor for node_id field.
-	trashfileDescNodeID := trashfileFields[12].Descriptor()
+	trashfileDescNodeID := trashfileFields[11].Descriptor()
 	// trashfile.DefaultNodeID holds the default value on creation for the node_id field.
 	trashfile.DefaultNodeID = trashfileDescNodeID.Default.(int64)
 	// trashfileDescMetaRevision is the schema descriptor for meta_revision field.
-	trashfileDescMetaRevision := trashfileFields[14].Descriptor()
+	trashfileDescMetaRevision := trashfileFields[13].Descriptor()
 	// trashfile.DefaultMetaRevision holds the default value on creation for the meta_revision field.
 	trashfile.DefaultMetaRevision = trashfileDescMetaRevision.Default.(int64)
 	// trashfileDescOkfHeader is the schema descriptor for okf_header field.
-	trashfileDescOkfHeader := trashfileFields[15].Descriptor()
+	trashfileDescOkfHeader := trashfileFields[14].Descriptor()
 	// trashfile.DefaultOkfHeader holds the default value on creation for the okf_header field.
 	trashfile.DefaultOkfHeader = trashfileDescOkfHeader.Default.(string)
 	// trashfileDescPathHash is the schema descriptor for path_hash field.
-	trashfileDescPathHash := trashfileFields[16].Descriptor()
+	trashfileDescPathHash := trashfileFields[15].Descriptor()
 	// trashfile.PathHashValidator is a validator for the "path_hash" field. It is called by the builders before save.
 	trashfile.PathHashValidator = func() func([]byte) error {
 		validators := trashfileDescPathHash.Validators
@@ -1827,11 +1768,11 @@ func init() {
 		}
 	}()
 	// trashfileDescOriginConversationID is the schema descriptor for origin_conversation_id field.
-	trashfileDescOriginConversationID := trashfileFields[17].Descriptor()
+	trashfileDescOriginConversationID := trashfileFields[16].Descriptor()
 	// trashfile.DefaultOriginConversationID holds the default value on creation for the origin_conversation_id field.
 	trashfile.DefaultOriginConversationID = trashfileDescOriginConversationID.Default.(string)
 	// trashfileDescOriginConversationTitle is the schema descriptor for origin_conversation_title field.
-	trashfileDescOriginConversationTitle := trashfileFields[18].Descriptor()
+	trashfileDescOriginConversationTitle := trashfileFields[17].Descriptor()
 	// trashfile.DefaultOriginConversationTitle holds the default value on creation for the origin_conversation_title field.
 	trashfile.DefaultOriginConversationTitle = trashfileDescOriginConversationTitle.Default.(string)
 	trashitemFields := schema.TrashItem{}.Fields()
@@ -1856,10 +1797,6 @@ func init() {
 	turninputDescDelivered := turninputFields[3].Descriptor()
 	// turninput.DefaultDelivered holds the default value on creation for the delivered field.
 	turninput.DefaultDelivered = turninputDescDelivered.Default.(bool)
-	// turninputDescKnowledgeEdit is the schema descriptor for knowledge_edit field.
-	turninputDescKnowledgeEdit := turninputFields[4].Descriptor()
-	// turninput.DefaultKnowledgeEdit holds the default value on creation for the knowledge_edit field.
-	turninput.DefaultKnowledgeEdit = turninputDescKnowledgeEdit.Default.(bool)
 	usagemonthFields := schema.UsageMonth{}.Fields()
 	_ = usagemonthFields
 	// usagemonthDescTokens is the schema descriptor for tokens field.

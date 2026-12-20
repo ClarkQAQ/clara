@@ -30,8 +30,6 @@ const (
 	FieldOrganizationSummary = "organization_summary"
 	// FieldOrganizationReason holds the string denoting the organization_reason field in the database.
 	FieldOrganizationReason = "organization_reason"
-	// FieldWebReason holds the string denoting the web_reason field in the database.
-	FieldWebReason = "web_reason"
 	// FieldScheduledAt holds the string denoting the scheduled_at field in the database.
 	FieldScheduledAt = "scheduled_at"
 	// FieldStartedAt holds the string denoting the started_at field in the database.
@@ -40,10 +38,6 @@ const (
 	FieldFinishedAt = "finished_at"
 	// FieldChecked holds the string denoting the checked field in the database.
 	FieldChecked = "checked"
-	// FieldFindings holds the string denoting the findings field in the database.
-	FieldFindings = "findings"
-	// FieldMessageID holds the string denoting the message_id field in the database.
-	FieldMessageID = "message_id"
 	// EdgeAgent holds the string denoting the agent edge name in mutations.
 	EdgeAgent = "agent"
 	// ResidentAgentFieldID holds the string denoting the ID field of the ResidentAgent.
@@ -70,13 +64,10 @@ var Columns = []string{
 	FieldOrganizationState,
 	FieldOrganizationSummary,
 	FieldOrganizationReason,
-	FieldWebReason,
 	FieldScheduledAt,
 	FieldStartedAt,
 	FieldFinishedAt,
 	FieldChecked,
-	FieldFindings,
-	FieldMessageID,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -98,14 +89,10 @@ var (
 	DefaultOrganizationSummary string
 	// DefaultOrganizationReason holds the default value on creation for the "organization_reason" field.
 	DefaultOrganizationReason string
-	// DefaultWebReason holds the default value on creation for the "web_reason" field.
-	DefaultWebReason string
 	// DefaultFinishedAt holds the default value on creation for the "finished_at" field.
 	DefaultFinishedAt int64
 	// DefaultChecked holds the default value on creation for the "checked" field.
 	DefaultChecked int
-	// DefaultMessageID holds the default value on creation for the "message_id" field.
-	DefaultMessageID string
 )
 
 // Trigger defines the type for the "trigger" enum field.
@@ -205,11 +192,6 @@ func ByOrganizationReason(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldOrganizationReason, opts...).ToFunc()
 }
 
-// ByWebReason orders the results by the web_reason field.
-func ByWebReason(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldWebReason, opts...).ToFunc()
-}
-
 // ByScheduledAt orders the results by the scheduled_at field.
 func ByScheduledAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldScheduledAt, opts...).ToFunc()
@@ -228,11 +210,6 @@ func ByFinishedAt(opts ...sql.OrderTermOption) OrderOption {
 // ByChecked orders the results by the checked field.
 func ByChecked(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldChecked, opts...).ToFunc()
-}
-
-// ByMessageID orders the results by the message_id field.
-func ByMessageID(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldMessageID, opts...).ToFunc()
 }
 
 // ByAgentField orders the results by agent field.

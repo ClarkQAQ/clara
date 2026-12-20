@@ -26,15 +26,13 @@ const (
 type feedbackEvent struct {
 	ID       string `json:"id"`
 	Feedback int64  `json:"feedback"`
-	Disliked bool   `json:"disliked"`
 }
 
 func (s *Service) SetMessageFeedback(ctx context.Context, account, owner, key string, feedback int64) (int64, error) {
 	if feedback < feedbackNone || feedback > feedbackNegative {
 		return 0, ErrInvalid
 	}
-	disliked := feedback == feedbackNegative
-	body, err := json.Marshal(feedbackEvent{ID: key, Feedback: feedback, Disliked: disliked})
+	body, err := json.Marshal(feedbackEvent{ID: key, Feedback: feedback})
 	if err != nil {
 		return 0, err
 	}
@@ -71,8 +69,7 @@ func (s *Service) SetMessageFeedback(ctx context.Context, account, owner, key st
 			return err
 		}
 		revision = change.ID
-		if err := tx.Message.UpdateOneID(target.ID).SetFeedback(feedback).SetFeedbackRevision(revision).
-			SetDisliked(disliked).Exec(ctx); err != nil {
+		if err := tx.Message.UpdateOneID(target.ID).SetFeedback(feedback).SetFeedbackRevision(revision).Exec(ctx); err != nil {
 			return err
 		}
 		if chat.Kind == conversation.KindClara {

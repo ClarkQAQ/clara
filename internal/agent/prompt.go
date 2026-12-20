@@ -347,7 +347,6 @@ func assemblePrompt(j job, role agentRole, mode prompt.Mode, command string, too
 		}
 		mode = ""
 		overrides["coding"] = ""
-		overrides["goal"] = ""
 	}
 	if !role.subagent() {
 		overrides["tasks"], err = prompts.Render("framework-child-tasks", struct {
@@ -479,19 +478,6 @@ func (s *Service) appendRunContext(ctx context.Context, j job, role agentRole, t
 		}
 		fragments = append(fragments, requestContext("approved_plan", "agent runtime", "", approved.Markdown))
 	}
-	if role == residentRole {
-		findings, err := s.agentTickFindings(ctx, j.account)
-		if err != nil {
-			return nil, err
-		}
-		if len(findings) != 0 {
-			text, err := prompts.Render("tick-committed-findings", promptJSON(boundedTickFindings(findings)))
-			if err != nil {
-				return nil, err
-			}
-			fragments = append(fragments, requestContext("tick_findings", "agent tick", "", text))
-		}
-	}
 	if tasks != nil {
 		items, err := tasks.List(ctx)
 		if err != nil {
@@ -523,7 +509,7 @@ func (p requestPrompt) project(messages []model.Message, refs modelMessageRefere
 	if p.privateImage {
 		messages = redactImageReasoning(messages, prompt.ActiveTurn(messages))
 	}
-	return refs.project(withoutLegacyFinishCalls(messages))
+	return refs.project(messages)
 }
 
 func (p requestPrompt) prepare(ctx context.Context, language model.LanguageModel, history []model.Message, window prompt.Window, forceCompact bool) (core.PrepareStepResult, error) {
@@ -593,60 +579,6 @@ func (p requestPrompt) prepare(ctx context.Context, language model.LanguageModel
 	next.Observe(projected, core.ToolDefinitions(p.tools), promptRoute(language))
 	state, err := next.Marshal()
 	return core.PrepareStepResult{Messages: request, Tools: p.tools, History: compacted, ContextState: state}, err
-}
-
-// withoutLegacyFinishCalls projects history for model requests without changing
-// the transcript or the window positions used for checkpoints and inspection.
-func withoutLegacyFinishCalls(messages []model.Message) []model.Message {
-	var projected []model.Message
-	var pending map[string]struct{}
-	for index, message := range messages {
-		if message.Role == model.MessageRoleAssistant || message.Role == model.MessageRoleUser {
-			clear(pending)
-		}
-		var content []model.MessagePart
-		for position, part := range message.Content {
-			remove := false
-			if call, ok := model.AsMessagePart[model.ToolCallPart](part); ok && !call.ProviderExecuted {
-				remove = call.ToolName == finishSilentlyToolName
-				if remove && call.ToolCallID != "" {
-					if pending == nil {
-						pending = make(map[string]struct{})
-					}
-					pending[call.ToolCallID] = struct{}{}
-				} else {
-					delete(pending, call.ToolCallID)
-				}
-			} else if result, ok := model.AsMessagePart[model.ToolResultPart](part); ok && !result.ProviderExecuted {
-				_, remove = pending[result.ToolCallID]
-				delete(pending, result.ToolCallID)
-			}
-			if remove && content == nil {
-				content = make([]model.MessagePart, 0, len(message.Content)-1)
-				content = append(content, message.Content[:position]...)
-			}
-			if !remove && content != nil {
-				content = append(content, part)
-			}
-		}
-		if content != nil {
-			if projected == nil {
-				projected = make([]model.Message, 0, len(messages))
-				projected = append(projected, messages[:index]...)
-			}
-			if len(content) == 0 {
-				continue
-			}
-			message.Content = content
-		}
-		if projected != nil {
-			projected = append(projected, message)
-		}
-	}
-	if projected == nil {
-		return messages
-	}
-	return projected
 }
 
 func (p requestPrompt) withBase(request []model.Message) []model.Message {

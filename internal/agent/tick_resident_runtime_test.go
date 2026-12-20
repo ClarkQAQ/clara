@@ -215,7 +215,7 @@ func TestTickResidentHeartbeatToolHints(t *testing.T) {
 				t.Fatalf("the heartbeat did not allow the Agent to choose its actions: %q", prompt)
 			}
 			status, err := s.ListAgentTicks(ctx, "one", 0)
-			if err != nil || status.Running || len(status.Runs) != 1 || status.Runs[0].State != "discarded" || status.Runs[0].WebReason != "" {
+			if err != nil || status.Running || len(status.Runs) != 1 || status.Runs[0].State != "discarded" {
 				t.Fatalf("a silent heartbeat scheduled a separate check: %+v, %v", status, err)
 			}
 		})

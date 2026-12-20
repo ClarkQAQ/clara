@@ -12,7 +12,7 @@ import (
 
 // ConversationFile resolves authorized content for one active attachment.
 func (n Namespace) ConversationFile(ctx context.Context, name string) (blob.DownloadContent, error) {
-	if n.ConversationFiles == nil || (!blob.IsConversationFilePath(name) && !blob.IsLibraryAttachmentPath(name)) {
+	if n.ConversationFiles == nil || !blob.IsLibraryAttachmentPath(name) {
 		return blob.DownloadContent{}, fs.ErrNotExist
 	}
 	content, err := n.conversationEntry(ctx, name)
@@ -42,7 +42,7 @@ func (n Namespace) statConversationFile(ctx context.Context, entry mountEntry) (
 		content, err := n.conversationEntry(ctx, entry.virtual)
 		return content.Entry, err
 	}
-	if entry.virtual != blob.LibraryFileRoot && entry.virtual != blob.ConversationFileRoot {
+	if entry.virtual != blob.LibraryFileRoot {
 		files, err := n.ConversationFiles.Resolve(ctx, entry.virtual)
 		if err != nil {
 			return blob.Entry{}, err
@@ -68,7 +68,7 @@ func (n Namespace) listConversationFiles(ctx context.Context, entry mountEntry) 
 	if err != nil {
 		return nil, err
 	}
-	root := entry.virtual == blob.LibraryFileRoot || entry.virtual == blob.ConversationFileRoot
+	root := entry.virtual == blob.LibraryFileRoot
 	if !root && len(files) == 0 {
 		return nil, fs.ErrNotExist
 	}

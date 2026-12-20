@@ -4,7 +4,6 @@ package ent
 
 import (
 	"clara/internal/db/ent/account"
-	"clara/internal/db/ent/agenttickobservation"
 	"clara/internal/db/ent/agenttickrun"
 	"clara/internal/db/ent/agentticksubscription"
 	"clara/internal/db/ent/conversation"
@@ -35,7 +34,6 @@ type ResidentAgentQuery struct {
 	withResidentEvents    *ResidentEventQuery
 	withTickRuns          *AgentTickRunQuery
 	withTickSubscriptions *AgentTickSubscriptionQuery
-	withTickObservations  *AgentTickObservationQuery
 	modifiers             []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -176,28 +174,6 @@ func (_q *ResidentAgentQuery) QueryTickSubscriptions() *AgentTickSubscriptionQue
 			sqlgraph.From(residentagent.Table, residentagent.FieldID, selector),
 			sqlgraph.To(agentticksubscription.Table, agentticksubscription.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, residentagent.TickSubscriptionsTable, residentagent.TickSubscriptionsColumn),
-		)
-		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
-		return fromU, nil
-	}
-	return query
-}
-
-// QueryTickObservations chains the current query on the "tick_observations" edge.
-func (_q *ResidentAgentQuery) QueryTickObservations() *AgentTickObservationQuery {
-	query := (&AgentTickObservationClient{config: _q.config}).Query()
-	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
-		if err := _q.prepareQuery(ctx); err != nil {
-			return nil, err
-		}
-		selector := _q.sqlQuery(ctx)
-		if err := selector.Err(); err != nil {
-			return nil, err
-		}
-		step := sqlgraph.NewStep(
-			sqlgraph.From(residentagent.Table, residentagent.FieldID, selector),
-			sqlgraph.To(agenttickobservation.Table, agenttickobservation.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, residentagent.TickObservationsTable, residentagent.TickObservationsColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -402,7 +378,6 @@ func (_q *ResidentAgentQuery) Clone() *ResidentAgentQuery {
 		withResidentEvents:    _q.withResidentEvents.Clone(),
 		withTickRuns:          _q.withTickRuns.Clone(),
 		withTickSubscriptions: _q.withTickSubscriptions.Clone(),
-		withTickObservations:  _q.withTickObservations.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
@@ -462,17 +437,6 @@ func (_q *ResidentAgentQuery) WithTickSubscriptions(opts ...func(*AgentTickSubsc
 		opt(query)
 	}
 	_q.withTickSubscriptions = query
-	return _q
-}
-
-// WithTickObservations tells the query-builder to eager-load the nodes that are connected to
-// the "tick_observations" edge. The optional arguments are used to configure the query builder of the edge.
-func (_q *ResidentAgentQuery) WithTickObservations(opts ...func(*AgentTickObservationQuery)) *ResidentAgentQuery {
-	query := (&AgentTickObservationClient{config: _q.config}).Query()
-	for _, opt := range opts {
-		opt(query)
-	}
-	_q.withTickObservations = query
 	return _q
 }
 
@@ -554,13 +518,12 @@ func (_q *ResidentAgentQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([
 	var (
 		nodes       = []*ResidentAgent{}
 		_spec       = _q.querySpec()
-		loadedTypes = [6]bool{
+		loadedTypes = [5]bool{
 			_q.withAccount != nil,
 			_q.withConversation != nil,
 			_q.withResidentEvents != nil,
 			_q.withTickRuns != nil,
 			_q.withTickSubscriptions != nil,
-			_q.withTickObservations != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -615,15 +578,6 @@ func (_q *ResidentAgentQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([
 			func(n *ResidentAgent) { n.Edges.TickSubscriptions = []*AgentTickSubscription{} },
 			func(n *ResidentAgent, e *AgentTickSubscription) {
 				n.Edges.TickSubscriptions = append(n.Edges.TickSubscriptions, e)
-			}); err != nil {
-			return nil, err
-		}
-	}
-	if query := _q.withTickObservations; query != nil {
-		if err := _q.loadTickObservations(ctx, query, nodes,
-			func(n *ResidentAgent) { n.Edges.TickObservations = []*AgentTickObservation{} },
-			func(n *ResidentAgent, e *AgentTickObservation) {
-				n.Edges.TickObservations = append(n.Edges.TickObservations, e)
 			}); err != nil {
 			return nil, err
 		}
@@ -764,36 +718,6 @@ func (_q *ResidentAgentQuery) loadTickSubscriptions(ctx context.Context, query *
 	}
 	query.Where(predicate.AgentTickSubscription(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(residentagent.TickSubscriptionsColumn), fks...))
-	}))
-	neighbors, err := query.All(ctx)
-	if err != nil {
-		return err
-	}
-	for _, n := range neighbors {
-		fk := n.AgentID
-		node, ok := nodeids[fk]
-		if !ok {
-			return fmt.Errorf(`unexpected referenced foreign-key "agent_id" returned %v for node %v`, fk, n.ID)
-		}
-		assign(node, n)
-	}
-	return nil
-}
-func (_q *ResidentAgentQuery) loadTickObservations(ctx context.Context, query *AgentTickObservationQuery, nodes []*ResidentAgent, init func(*ResidentAgent), assign func(*ResidentAgent, *AgentTickObservation)) error {
-	fks := make([]driver.Value, 0, len(nodes))
-	nodeids := make(map[int64]*ResidentAgent)
-	for i := range nodes {
-		fks = append(fks, nodes[i].ID)
-		nodeids[nodes[i].ID] = nodes[i]
-		if init != nil {
-			init(nodes[i])
-		}
-	}
-	if len(query.ctx.Fields) > 0 {
-		query.ctx.AppendFieldOnce(agenttickobservation.FieldAgentID)
-	}
-	query.Where(predicate.AgentTickObservation(func(s *sql.Selector) {
-		s.Where(sql.InValues(s.C(residentagent.TickObservationsColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

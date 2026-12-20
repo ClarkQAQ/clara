@@ -235,9 +235,8 @@ message BillingTopup {
 message BillingCatalog {
   int64 revision = 1;
   string currency = 2;
-  reserved 3;
-  reserved "base";
-  repeated SubscriptionTier tiers = 4;
+  reserved 3, 4;
+  reserved "base", "tiers";
   // Administrator-only fallback tier for accounts without an active subscription.
   string default_tier_id = 5;
   repeated BillingTopup topups = 6;

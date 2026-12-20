@@ -184,7 +184,7 @@ func checkConversationActivityAndLock(t *testing.T, database *entstore.Store) {
 	if result, err := app.SetConversationPresentation(ctx, preferenceRequest(&v1.SetConversationPresentationRequest{Id: id, Pinned: proto.Bool(true)}, token)); err != nil || !result.Msg.Conversation.Pinned {
 		t.Fatalf("could not pin locked conversation: %v %v", result, err)
 	}
-	if _, err := app.SetMessageFeedback(ctx, preferenceRequest(&v1.SetMessageFeedbackRequest{Id: id, MessageId: "second", Disliked: true}, token)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := app.SetMessageFeedback(ctx, preferenceRequest(&v1.SetMessageFeedbackRequest{Id: id, MessageId: "second", Feedback: v1.MessageFeedback_MESSAGE_FEEDBACK_NEGATIVE.Enum()}, token)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("modified message feedback in locked conversation: %v", err)
 	}
 	if _, err := app.DeleteConversation(ctx, preferenceRequest(&v1.DeleteConversationRequest{Id: id}, token)); connect.CodeOf(err) != connect.CodeFailedPrecondition {

@@ -6,7 +6,7 @@ import (
 	"io/fs"
 	"slices"
 
-	"clara/internal/id"
+	"clara/pkg/util/id"
 )
 
 type AgentEdit struct {

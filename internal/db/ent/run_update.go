@@ -8,7 +8,6 @@ import (
 	"clara/internal/db/ent/conversation"
 	"clara/internal/db/ent/conversationtitlejob"
 	"clara/internal/db/ent/predicate"
-	"clara/internal/db/ent/residentretiredrun"
 	"clara/internal/db/ent/run"
 	"clara/internal/db/ent/turninput"
 	"context"
@@ -304,25 +303,6 @@ func (_u *RunUpdate) AddConversationTitleJobs(v ...*ConversationTitleJob) *RunUp
 	return _u.AddConversationTitleJobIDs(ids...)
 }
 
-// SetResidentRetiredRunsID sets the "resident_retired_runs" edge to the ResidentRetiredRun entity by ID.
-func (_u *RunUpdate) SetResidentRetiredRunsID(id int64) *RunUpdate {
-	_u.mutation.SetResidentRetiredRunsID(id)
-	return _u
-}
-
-// SetNillableResidentRetiredRunsID sets the "resident_retired_runs" edge to the ResidentRetiredRun entity by ID if the given value is not nil.
-func (_u *RunUpdate) SetNillableResidentRetiredRunsID(id *int64) *RunUpdate {
-	if id != nil {
-		_u = _u.SetResidentRetiredRunsID(*id)
-	}
-	return _u
-}
-
-// SetResidentRetiredRuns sets the "resident_retired_runs" edge to the ResidentRetiredRun entity.
-func (_u *RunUpdate) SetResidentRetiredRuns(v *ResidentRetiredRun) *RunUpdate {
-	return _u.SetResidentRetiredRunsID(v.ID)
-}
-
 // AddTurnInputIDs adds the "turn_inputs" edge to the TurnInput entity by IDs.
 func (_u *RunUpdate) AddTurnInputIDs(ids ...int64) *RunUpdate {
 	_u.mutation.AddTurnInputIDs(ids...)
@@ -404,12 +384,6 @@ func (_u *RunUpdate) RemoveConversationTitleJobs(v ...*ConversationTitleJob) *Ru
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveConversationTitleJobIDs(ids...)
-}
-
-// ClearResidentRetiredRuns clears the "resident_retired_runs" edge to the ResidentRetiredRun entity.
-func (_u *RunUpdate) ClearResidentRetiredRuns() *RunUpdate {
-	_u.mutation.ClearResidentRetiredRuns()
-	return _u
 }
 
 // ClearTurnInputs clears all "turn_inputs" edges to the TurnInput entity.
@@ -686,35 +660,6 @@ func (_u *RunUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(conversationtitlejob.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Add = append(_spec.Edges.Add, edge)
-	}
-	if _u.mutation.ResidentRetiredRunsCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2O,
-			Inverse: false,
-			Table:   run.ResidentRetiredRunsTable,
-			Columns: []string{run.ResidentRetiredRunsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(residentretiredrun.FieldID, field.TypeInt64),
-			},
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.ResidentRetiredRunsIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2O,
-			Inverse: false,
-			Table:   run.ResidentRetiredRunsTable,
-			Columns: []string{run.ResidentRetiredRunsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(residentretiredrun.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {
@@ -1104,25 +1049,6 @@ func (_u *RunUpdateOne) AddConversationTitleJobs(v ...*ConversationTitleJob) *Ru
 	return _u.AddConversationTitleJobIDs(ids...)
 }
 
-// SetResidentRetiredRunsID sets the "resident_retired_runs" edge to the ResidentRetiredRun entity by ID.
-func (_u *RunUpdateOne) SetResidentRetiredRunsID(id int64) *RunUpdateOne {
-	_u.mutation.SetResidentRetiredRunsID(id)
-	return _u
-}
-
-// SetNillableResidentRetiredRunsID sets the "resident_retired_runs" edge to the ResidentRetiredRun entity by ID if the given value is not nil.
-func (_u *RunUpdateOne) SetNillableResidentRetiredRunsID(id *int64) *RunUpdateOne {
-	if id != nil {
-		_u = _u.SetResidentRetiredRunsID(*id)
-	}
-	return _u
-}
-
-// SetResidentRetiredRuns sets the "resident_retired_runs" edge to the ResidentRetiredRun entity.
-func (_u *RunUpdateOne) SetResidentRetiredRuns(v *ResidentRetiredRun) *RunUpdateOne {
-	return _u.SetResidentRetiredRunsID(v.ID)
-}
-
 // AddTurnInputIDs adds the "turn_inputs" edge to the TurnInput entity by IDs.
 func (_u *RunUpdateOne) AddTurnInputIDs(ids ...int64) *RunUpdateOne {
 	_u.mutation.AddTurnInputIDs(ids...)
@@ -1204,12 +1130,6 @@ func (_u *RunUpdateOne) RemoveConversationTitleJobs(v ...*ConversationTitleJob) 
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveConversationTitleJobIDs(ids...)
-}
-
-// ClearResidentRetiredRuns clears the "resident_retired_runs" edge to the ResidentRetiredRun entity.
-func (_u *RunUpdateOne) ClearResidentRetiredRuns() *RunUpdateOne {
-	_u.mutation.ClearResidentRetiredRuns()
-	return _u
 }
 
 // ClearTurnInputs clears all "turn_inputs" edges to the TurnInput entity.
@@ -1516,35 +1436,6 @@ func (_u *RunUpdateOne) sqlSave(ctx context.Context) (_node *Run, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(conversationtitlejob.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Add = append(_spec.Edges.Add, edge)
-	}
-	if _u.mutation.ResidentRetiredRunsCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2O,
-			Inverse: false,
-			Table:   run.ResidentRetiredRunsTable,
-			Columns: []string{run.ResidentRetiredRunsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(residentretiredrun.FieldID, field.TypeInt64),
-			},
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.ResidentRetiredRunsIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2O,
-			Inverse: false,
-			Table:   run.ResidentRetiredRunsTable,
-			Columns: []string{run.ResidentRetiredRunsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(residentretiredrun.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {

@@ -44,8 +44,6 @@ type Submission struct {
 	KnowledgeReferences jsontext.Value `json:"knowledge_references,omitempty"`
 	// KnowledgeContext holds the value of the "knowledge_context" field.
 	KnowledgeContext jsontext.Value `json:"knowledge_context,omitempty"`
-	// KnowledgeEdit holds the value of the "knowledge_edit" field.
-	KnowledgeEdit bool `json:"knowledge_edit,omitempty"`
 	// Mode holds the value of the "mode" field.
 	Mode submission.Mode `json:"mode,omitempty"`
 	// Status holds the value of the "status" field.
@@ -105,7 +103,7 @@ func (*Submission) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case submission.FieldAttachments, submission.FieldComposerContent, submission.FieldSkills, submission.FieldKnowledgeReferences, submission.FieldKnowledgeContext:
 			values[i] = new([]byte)
-		case submission.FieldKnowledgeEdit, submission.FieldPlanMode:
+		case submission.FieldPlanMode:
 			values[i] = new(sql.NullBool)
 		case submission.FieldID, submission.FieldCreatedAt:
 			values[i] = new(sql.NullInt64)
@@ -213,12 +211,6 @@ func (_m *Submission) assignValues(columns []string, values []any) error {
 				if err := json.Unmarshal(*value, &_m.KnowledgeContext); err != nil {
 					return fmt.Errorf("unmarshal field knowledge_context: %w", err)
 				}
-			}
-		case submission.FieldKnowledgeEdit:
-			if value, ok := values[i].(*sql.NullBool); !ok {
-				return fmt.Errorf("unexpected type %T for field knowledge_edit", values[i])
-			} else if value.Valid {
-				_m.KnowledgeEdit = value.Bool
 			}
 		case submission.FieldMode:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -374,9 +366,6 @@ func (_m *Submission) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("knowledge_context=")
 	builder.WriteString(fmt.Sprintf("%v", _m.KnowledgeContext))
-	builder.WriteString(", ")
-	builder.WriteString("knowledge_edit=")
-	builder.WriteString(fmt.Sprintf("%v", _m.KnowledgeEdit))
 	builder.WriteString(", ")
 	builder.WriteString("mode=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Mode))

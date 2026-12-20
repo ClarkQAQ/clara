@@ -26,9 +26,9 @@ import (
 	sub "clara/internal/db/ent/submission"
 	"clara/internal/db/ent/turninput"
 	"clara/internal/db/entstore"
-	"clara/internal/id"
 	"clara/internal/logging"
 	"clara/internal/relay"
+	"clara/pkg/util/id"
 )
 
 var ErrQueueChanged = apperror.New("queue_changed", "The queue changed. Confirm it again.")
@@ -53,7 +53,6 @@ type Submission struct {
 	Skills              []ComposerSkill      `json:"skills"`
 	KnowledgeReferences []KnowledgeReference `json:"knowledgeReferences,omitempty"`
 	KnowledgeContext    *KnowledgeReference  `json:"knowledgeContext,omitempty"`
-	KnowledgeEdit       bool                 `json:"knowledgeEdit,omitempty"`
 	CreatedAt           int64                `json:"createdAt"`
 }
 
@@ -72,7 +71,6 @@ type SubmitInput struct {
 	Skills                                      []ComposerSkill
 	KnowledgeReferences                         []KnowledgeReference `json:",omitempty"`
 	KnowledgeContext                            *KnowledgeReference  `json:",omitempty"`
-	KnowledgeEdit                               bool                 `json:",omitempty"`
 	Selection                                   *ModelSelection
 	WithdrawnMessageID                          string `json:",omitempty"`
 	questionQuote                               string
@@ -117,7 +115,6 @@ func ReadQueue(ctx context.Context, tx *ent.Tx, conversation string) (Queue, err
 		if item.ComposerContent == nil {
 			item.ComposerContent = legacyComposerContent(item.Draft, item.Skills, item.KnowledgeReferences)
 		}
-		item.KnowledgeEdit = row.KnowledgeEdit
 		item.KnowledgeContext, err = DecodeKnowledgeContext(row.KnowledgeContext)
 		if err != nil {
 			return result, err
@@ -198,7 +195,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 	if in.WithdrawnMessageID != "" && in.ReplyTo != "" {
 		return result, ErrInvalid
 	}
-	if (len(in.KnowledgeReferences) > 0 || in.KnowledgeEdit || in.KnowledgeContext != nil) && source != nil {
+	if (len(in.KnowledgeReferences) > 0 || in.KnowledgeContext != nil) && source != nil {
 		return result, ErrInvalid
 	}
 	if in.KnowledgeContext != nil && (in.KnowledgeContext.PageID != "") &&
@@ -230,7 +227,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 	if source != nil {
 		role, owner = "clara", source.Agent
 	}
-	messageID, legacyID := inputMessageKeys(conversation, role, in.RequestID, in.ReplyTo, source != nil && source.Approve)
+	messageID := inputMessageKey(conversation, role, in.RequestID, in.ReplyTo, source != nil && source.Approve)
 	result.MessageID = messageID
 	raw, err := json.Marshal(in)
 	if err != nil {
@@ -266,11 +263,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 			name = delegator.Edges.Conversation.Title
 			existing, err := tx.Delegation.Query().Where(delegation.SourceRunIDEQ(source.Run), delegation.CallIDEQ(source.Call)).Only(ctx)
 			if err == nil {
-				matches := existing.RequestHash == dispatchHash(conversation, raw, source.Approve)
-				if !matches && source.Approve && in.Text == defaultApprovalText {
-					matches = existing.RequestHash == legacyApprovalDispatchHash(conversation, in)
-				}
-				if !matches {
+				if existing.RequestHash != dispatchHash(conversation, raw, source.Approve) {
 					return apperror.Wrap(ErrInvalid, "delegation_arguments_changed", "A delegation cannot reuse a call ID with different arguments", nil)
 				}
 				result.dispatchID = existing.ID
@@ -306,7 +299,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 			}
 		}
 		if c.Kind == "clara" {
-			cleared, err := clearedClaraInput(ctx, tx, conversation, messageID, legacyID)
+			cleared, err := clearedClaraInput(ctx, tx, conversation, messageID)
 			if err != nil {
 				return err
 			}
@@ -317,9 +310,9 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 			c.PlanMode = false
 		}
 		if source != nil && source.Approve {
-			exists, err := tx.Message.Query().Where(msg.ConversationIDEQ(conversation), msg.KeyIn(messageID, legacyID)).Exist(ctx)
+			exists, err := tx.Message.Query().Where(msg.ConversationIDEQ(conversation), msg.KeyEQ(messageID)).Exist(ctx)
 			if err == nil && !exists {
-				exists, err = tx.Submission.Query().Where(sub.ConversationIDEQ(conversation), sub.KeyIn(messageID, legacyID)).Exist(ctx)
+				exists, err = tx.Submission.Query().Where(sub.ConversationIDEQ(conversation), sub.KeyEQ(messageID)).Exist(ctx)
 			}
 			if err != nil {
 				return err
@@ -328,7 +321,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 				return ErrStalePlan
 			}
 		}
-		existing, err := tx.Submission.Query().Where(sub.ConversationIDEQ(conversation), sub.KeyIn(messageID, legacyID)).Only(ctx)
+		existing, err := tx.Submission.Query().Where(sub.ConversationIDEQ(conversation), sub.KeyEQ(messageID)).Only(ctx)
 		if err != nil && !ent.IsNotFound(err) {
 			return err
 		}
@@ -337,11 +330,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 			result.MessageID = existing.Key
 		}
 		if existing == nil || existing.Fingerprint == "" {
-			keys := []string{messageID, legacyID}
-			if existing != nil {
-				keys = []string{existing.Key}
-			}
-			prior, err = tx.Message.Query().Where(msg.ConversationIDEQ(conversation), msg.KeyIn(keys...)).Only(ctx)
+			prior, err = tx.Message.Query().Where(msg.ConversationIDEQ(conversation), msg.KeyEQ(messageID)).Only(ctx)
 			if err != nil && !ent.IsNotFound(err) {
 				return err
 			}
@@ -447,7 +436,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 		if err := s.validateComposerReferences(ctx, tx.Client(), c, in.ComposerContent); err != nil {
 			return err
 		}
-		if err := s.validateSubmissionKnowledge(ctx, tx.Client(), c, project.SidebarGroup, in); err != nil {
+		if err := s.validateSubmissionKnowledge(ctx, tx.Client(), c, in); err != nil {
 			return err
 		}
 		if in.ReplyTo != "" {
@@ -536,7 +525,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 			SetSourceAgentID(owner).SetSourceName(name).SetBody(in.Text).SetReplyTo(in.ReplyTo).SetQuestionQuote(quote).
 			SetAttachments(attachments).SetDraft(draft).SetComposerContent(in.ComposerContent).SetSkills(skills).SetKnowledgeReferences(encodeKnowledgeReferences(in.KnowledgeReferences)).
 			SetKnowledgeContext(encodeKnowledgeContext(in.KnowledgeContext)).
-			SetKnowledgeEdit(in.KnowledgeEdit).SetMode(sub.Mode(mode)).SetStatus(sub.StatusQueued).
+			SetMode(sub.Mode(mode)).SetStatus(sub.StatusQueued).
 			SetFingerprint(fingerprint).SetModelAlias(alias).SetReasoningEffort(effort).SetRuntimeMode(runtimeMode).SetPlanMode(c.PlanMode && !approval).SetCreatedAt(created).Save(ctx)
 		if err != nil {
 			return err
@@ -606,7 +595,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 	return result, err
 }
 
-// Older clients may retry a submission whose receipt predates the queue schema.
+// A direct send can be retried through the queue with the same request ID.
 func checkExistingSubmission(ctx context.Context, tx *ent.Tx, existing *ent.Message, in SubmitInput, files []MessageAttachment) error {
 	if existing == nil {
 		return nil
@@ -619,7 +608,7 @@ func checkExistingSubmission(ctx context.Context, tx *ent.Tx, existing *ent.Mess
 	if err != nil {
 		return err
 	}
-	if existing.Body != in.Text || existing.ReplyTo != in.ReplyTo || !sameInputFiles(attachments[existing.Key], files) || in.Mode != "steer" || in.QueueAction != "" || len(in.KnowledgeReferences) != 0 || in.KnowledgeEdit ||
+	if existing.Body != in.Text || existing.ReplyTo != in.ReplyTo || !sameInputFiles(attachments[existing.Key], files) || in.Mode != "steer" || in.QueueAction != "" || len(in.KnowledgeReferences) != 0 ||
 		!bytes.Equal(encodeKnowledgeContext(knowledgeContext), encodeKnowledgeContext(in.KnowledgeContext)) {
 		return ErrInvalid
 	}
@@ -718,7 +707,7 @@ func (s *Service) attachSubmission(ctx context.Context, tx *ent.Tx, chat *ent.Co
 	if err != nil {
 		return err
 	}
-	if err := addRunInput(ctx, tx, incoming, turn, item.KnowledgeEdit); err != nil {
+	if err := addRunInput(ctx, tx, incoming, turn); err != nil {
 		return err
 	}
 	if err := tx.Submission.UpdateOneID(item.ID).SetTurnID(turn).SetStatus(sub.StatusSteering).Exec(ctx); err != nil {
@@ -788,7 +777,7 @@ func releaseInputs(ctx context.Context, store *entstore.Store, tx *ent.Tx, j job
 		}
 		create := tx.Submission.Create().SetKey(message.Key).SetConversationID(message.ConversationID).SetRole(message.Role).
 			SetBody(message.Body).SetReplyTo(message.ReplyTo).SetQuestionQuote(message.QuestionQuote).SetAttachments(files).
-			SetKnowledgeReferences(message.KnowledgeReferences).SetKnowledgeEdit(input.KnowledgeEdit).
+			SetKnowledgeReferences(message.KnowledgeReferences).
 			SetKnowledgeContext(message.KnowledgeContext).
 			SetDraft(message.Body).SetMode(sub.ModeSteer).SetStatus(sub.StatusQueued).SetModelAlias(current.ModelAlias).
 			SetReasoningEffort(current.ReasoningEffort).SetRuntimeMode(current.RuntimeMode).SetPlanMode(current.PlanMode != nil && *current.PlanMode).SetCreatedAt(message.CreatedAt)
@@ -832,9 +821,6 @@ func (s *Service) promoteQueues(ctx context.Context, filter ...predicate.Convers
 			chat, err := tx.Conversation.Query().Where(eligible...).Where(conv.IDEQ(c.ID)).Only(ctx)
 			if err != nil {
 				return ent.MaskNotFound(err)
-			}
-			if pending, err := legacyPendingPlan(ctx, tx.Client(), chat); err != nil || pending != nil {
-				return err
 			}
 			if chat.GroupID != "" {
 				if _, err := readProject(ctx, tx.Client(), chat.AccountID, chat.GroupID); err != nil {

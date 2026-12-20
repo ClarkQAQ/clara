@@ -85,20 +85,6 @@ func (_c *AutomationMessageCreate) SetNillableTopic(v *string) *AutomationMessag
 	return _c
 }
 
-// SetReadAt sets the "read_at" field.
-func (_c *AutomationMessageCreate) SetReadAt(v int64) *AutomationMessageCreate {
-	_c.mutation.SetReadAt(v)
-	return _c
-}
-
-// SetNillableReadAt sets the "read_at" field if the given value is not nil.
-func (_c *AutomationMessageCreate) SetNillableReadAt(v *int64) *AutomationMessageCreate {
-	if v != nil {
-		_c.SetReadAt(*v)
-	}
-	return _c
-}
-
 // SetReadByClara sets the "read_by_clara" field.
 func (_c *AutomationMessageCreate) SetReadByClara(v bool) *AutomationMessageCreate {
 	_c.mutation.SetReadByClara(v)
@@ -188,9 +174,9 @@ func (_c *AutomationMessageCreate) defaults() {
 		v := automationmessage.DefaultTopic
 		_c.mutation.SetTopic(v)
 	}
-	if _, ok := _c.mutation.ReadAt(); !ok {
-		v := automationmessage.DefaultReadAt
-		_c.mutation.SetReadAt(v)
+	if _, ok := _c.mutation.ReadByClara(); !ok {
+		v := automationmessage.DefaultReadByClara
+		_c.mutation.SetReadByClara(v)
 	}
 	if _, ok := _c.mutation.DeletedAt(); !ok {
 		v := automationmessage.DefaultDeletedAt
@@ -231,8 +217,8 @@ func (_c *AutomationMessageCreate) check() error {
 	if _, ok := _c.mutation.Topic(); !ok {
 		return &ValidationError{Name: "topic", err: errors.New(`ent: missing required field "AutomationMessage.topic"`)}
 	}
-	if _, ok := _c.mutation.ReadAt(); !ok {
-		return &ValidationError{Name: "read_at", err: errors.New(`ent: missing required field "AutomationMessage.read_at"`)}
+	if _, ok := _c.mutation.ReadByClara(); !ok {
+		return &ValidationError{Name: "read_by_clara", err: errors.New(`ent: missing required field "AutomationMessage.read_by_clara"`)}
 	}
 	if _, ok := _c.mutation.DeletedAt(); !ok {
 		return &ValidationError{Name: "deleted_at", err: errors.New(`ent: missing required field "AutomationMessage.deleted_at"`)}
@@ -307,13 +293,9 @@ func (_c *AutomationMessageCreate) createSpec() (*AutomationMessage, *sqlgraph.C
 		_spec.SetField(automationmessage.FieldTopic, field.TypeString, value)
 		_node.Topic = value
 	}
-	if value, ok := _c.mutation.ReadAt(); ok {
-		_spec.SetField(automationmessage.FieldReadAt, field.TypeInt64, value)
-		_node.ReadAt = value
-	}
 	if value, ok := _c.mutation.ReadByClara(); ok {
 		_spec.SetField(automationmessage.FieldReadByClara, field.TypeBool, value)
-		_node.ReadByClara = &value
+		_node.ReadByClara = value
 	}
 	if value, ok := _c.mutation.DeletedAt(); ok {
 		_spec.SetField(automationmessage.FieldDeletedAt, field.TypeInt64, value)
@@ -517,24 +499,6 @@ func (u *AutomationMessageUpsert) UpdateTopic() *AutomationMessageUpsert {
 	return u
 }
 
-// SetReadAt sets the "read_at" field.
-func (u *AutomationMessageUpsert) SetReadAt(v int64) *AutomationMessageUpsert {
-	u.Set(automationmessage.FieldReadAt, v)
-	return u
-}
-
-// UpdateReadAt sets the "read_at" field to the value that was provided on create.
-func (u *AutomationMessageUpsert) UpdateReadAt() *AutomationMessageUpsert {
-	u.SetExcluded(automationmessage.FieldReadAt)
-	return u
-}
-
-// AddReadAt adds v to the "read_at" field.
-func (u *AutomationMessageUpsert) AddReadAt(v int64) *AutomationMessageUpsert {
-	u.Add(automationmessage.FieldReadAt, v)
-	return u
-}
-
 // SetReadByClara sets the "read_by_clara" field.
 func (u *AutomationMessageUpsert) SetReadByClara(v bool) *AutomationMessageUpsert {
 	u.Set(automationmessage.FieldReadByClara, v)
@@ -544,12 +508,6 @@ func (u *AutomationMessageUpsert) SetReadByClara(v bool) *AutomationMessageUpser
 // UpdateReadByClara sets the "read_by_clara" field to the value that was provided on create.
 func (u *AutomationMessageUpsert) UpdateReadByClara() *AutomationMessageUpsert {
 	u.SetExcluded(automationmessage.FieldReadByClara)
-	return u
-}
-
-// ClearReadByClara clears the value of the "read_by_clara" field.
-func (u *AutomationMessageUpsert) ClearReadByClara() *AutomationMessageUpsert {
-	u.SetNull(automationmessage.FieldReadByClara)
 	return u
 }
 
@@ -757,27 +715,6 @@ func (u *AutomationMessageUpsertOne) UpdateTopic() *AutomationMessageUpsertOne {
 	})
 }
 
-// SetReadAt sets the "read_at" field.
-func (u *AutomationMessageUpsertOne) SetReadAt(v int64) *AutomationMessageUpsertOne {
-	return u.Update(func(s *AutomationMessageUpsert) {
-		s.SetReadAt(v)
-	})
-}
-
-// AddReadAt adds v to the "read_at" field.
-func (u *AutomationMessageUpsertOne) AddReadAt(v int64) *AutomationMessageUpsertOne {
-	return u.Update(func(s *AutomationMessageUpsert) {
-		s.AddReadAt(v)
-	})
-}
-
-// UpdateReadAt sets the "read_at" field to the value that was provided on create.
-func (u *AutomationMessageUpsertOne) UpdateReadAt() *AutomationMessageUpsertOne {
-	return u.Update(func(s *AutomationMessageUpsert) {
-		s.UpdateReadAt()
-	})
-}
-
 // SetReadByClara sets the "read_by_clara" field.
 func (u *AutomationMessageUpsertOne) SetReadByClara(v bool) *AutomationMessageUpsertOne {
 	return u.Update(func(s *AutomationMessageUpsert) {
@@ -789,13 +726,6 @@ func (u *AutomationMessageUpsertOne) SetReadByClara(v bool) *AutomationMessageUp
 func (u *AutomationMessageUpsertOne) UpdateReadByClara() *AutomationMessageUpsertOne {
 	return u.Update(func(s *AutomationMessageUpsert) {
 		s.UpdateReadByClara()
-	})
-}
-
-// ClearReadByClara clears the value of the "read_by_clara" field.
-func (u *AutomationMessageUpsertOne) ClearReadByClara() *AutomationMessageUpsertOne {
-	return u.Update(func(s *AutomationMessageUpsert) {
-		s.ClearReadByClara()
 	})
 }
 
@@ -1174,27 +1104,6 @@ func (u *AutomationMessageUpsertBulk) UpdateTopic() *AutomationMessageUpsertBulk
 	})
 }
 
-// SetReadAt sets the "read_at" field.
-func (u *AutomationMessageUpsertBulk) SetReadAt(v int64) *AutomationMessageUpsertBulk {
-	return u.Update(func(s *AutomationMessageUpsert) {
-		s.SetReadAt(v)
-	})
-}
-
-// AddReadAt adds v to the "read_at" field.
-func (u *AutomationMessageUpsertBulk) AddReadAt(v int64) *AutomationMessageUpsertBulk {
-	return u.Update(func(s *AutomationMessageUpsert) {
-		s.AddReadAt(v)
-	})
-}
-
-// UpdateReadAt sets the "read_at" field to the value that was provided on create.
-func (u *AutomationMessageUpsertBulk) UpdateReadAt() *AutomationMessageUpsertBulk {
-	return u.Update(func(s *AutomationMessageUpsert) {
-		s.UpdateReadAt()
-	})
-}
-
 // SetReadByClara sets the "read_by_clara" field.
 func (u *AutomationMessageUpsertBulk) SetReadByClara(v bool) *AutomationMessageUpsertBulk {
 	return u.Update(func(s *AutomationMessageUpsert) {
@@ -1206,13 +1115,6 @@ func (u *AutomationMessageUpsertBulk) SetReadByClara(v bool) *AutomationMessageU
 func (u *AutomationMessageUpsertBulk) UpdateReadByClara() *AutomationMessageUpsertBulk {
 	return u.Update(func(s *AutomationMessageUpsert) {
 		s.UpdateReadByClara()
-	})
-}
-
-// ClearReadByClara clears the value of the "read_by_clara" field.
-func (u *AutomationMessageUpsertBulk) ClearReadByClara() *AutomationMessageUpsertBulk {
-	return u.Update(func(s *AutomationMessageUpsert) {
-		s.ClearReadByClara()
 	})
 }
 

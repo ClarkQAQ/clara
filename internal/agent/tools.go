@@ -20,13 +20,12 @@ import (
 	"clara/internal/db/ent"
 	conv "clara/internal/db/ent/conversation"
 	"clara/internal/db/ent/message"
-	"clara/internal/id"
 	"clara/pkg/tool"
 	corefs "clara/pkg/tool/fs"
+	"clara/pkg/util/id"
 )
 
 type workspaceToolPromptData struct{ Remote, SSH bool }
-type toolRolePromptData struct{ Resident bool }
 
 var (
 	localWorkspaceDescription  = prompts.MustRender("tool-pwd", workspaceToolPromptData{})

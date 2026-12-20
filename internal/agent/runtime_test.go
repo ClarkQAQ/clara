@@ -18,8 +18,6 @@ import (
 	"clara/internal/db/ent/contextoperation"
 	"clara/internal/db/ent/event"
 	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/residentagent"
-	"clara/internal/db/ent/residentretiredrun"
 	"clara/internal/db/ent/run"
 	"clara/internal/db/ent/submission"
 	"clara/pkg/core/prompt"
@@ -201,7 +199,7 @@ func (m *residentReplyModel) Stream(_ context.Context, call model.Call) (model.S
 	}
 	found := false
 	for _, info := range call.Tools {
-		if info.GetName() == finishSilentlyToolName {
+		if info.GetName() == "finish_silently" {
 			m.t.Fatal("retired finish tool was exposed to the model")
 		}
 		found = found || info.GetName() == "message_send"
@@ -436,63 +434,41 @@ func TestResidentReplyCorrectionSurvivesRestart(t *testing.T) {
 }
 
 func TestResidentExplicitSilenceSurvivesRestart(t *testing.T) {
-	for _, test := range []struct {
-		name   string
-		legacy bool
-	}{
-		{name: "legacy finish tool", legacy: true},
-		{name: "empty provider stop"},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			s := testService(t)
-			ctx := t.Context()
-			c, err := s.Clara.Ensure(ctx, "one")
-			if err != nil {
-				t.Fatal(err)
-			}
-			submitTest(t, s, c.ID, "hello", "steer")
-			j := nextJob(t, s, c.ID)
-			state, err := s.begin(ctx, j)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err := s.receive(ctx, j, state); err != nil {
-				t.Fatal(err)
-			}
-			if test.legacy {
-				const call = "finish-before-crash"
-				state.Staged = []model.Message{{Role: model.MessageRoleAssistant, Content: []model.MessagePart{
-					model.TextPart{Text: "private text"},
-					model.ToolCallPart{ToolCallID: call, ToolName: finishSilentlyToolName, Input: `{}`},
-				}}}
-				state.Results = map[string]model.Message{call: {Role: model.MessageRoleTool, Content: []model.MessagePart{
-					model.ToolResultPart{ToolCallID: call, Output: model.ToolResultOutputContentText{Text: "Finished silently."}},
-				}}}
-				state.Complete = true
-			} else {
-				state.Final = "private prose from a prior step"
-				state.StagedFinal = true
-			}
-			if err := s.save(ctx, j, state); err != nil {
-				t.Fatal(err)
-			}
-			language := &capturedPromptModel{}
-			s.Model = language
-			if err := s.execute(ctx, j, s.Clara.stream, s.Clara.checkReply); err != nil {
-				t.Fatal(err)
-			}
-			current, err := s.DB.Client.Run.Get(ctx, j.turn)
-			if err != nil {
-				t.Fatal(err)
-			}
-			status, detail := string(current.State), current.Error
-			if status != "completed" || detail != "" || len(language.calls) != 0 {
-				t.Fatalf("after restart: status=%q error=%q model calls=%d", status, detail, len(language.calls))
-			}
-			if messages := transcript(t, s, c.ID); len(messages) != 1 || messages[0] != "user:hello" {
-				t.Fatalf("restart added a message: %v", messages)
-			}
-		})
+	s := testService(t)
+	ctx := t.Context()
+	c, err := s.Clara.Ensure(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	submitTest(t, s, c.ID, "hello", "steer")
+	j := nextJob(t, s, c.ID)
+	state, err := s.begin(ctx, j)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.receive(ctx, j, state); err != nil {
+		t.Fatal(err)
+	}
+	state.Final = "private prose from a prior step"
+	state.StagedFinal = true
+	if err := s.save(ctx, j, state); err != nil {
+		t.Fatal(err)
+	}
+	language := &capturedPromptModel{}
+	s.Model = language
+	if err := s.execute(ctx, j, s.Clara.stream, s.Clara.checkReply); err != nil {
+		t.Fatal(err)
+	}
+	current, err := s.DB.Run.Get(ctx, j.turn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, detail := string(current.State), current.Error
+	if status != "completed" || detail != "" || len(language.calls) != 0 {
+		t.Fatalf("after restart: status=%q error=%q model calls=%d", status, detail, len(language.calls))
+	}
+	if messages := transcript(t, s, c.ID); len(messages) != 1 || messages[0] != "user:hello" {
+		t.Fatalf("restart added a message: %v", messages)
 	}
 }
 
@@ -743,109 +719,6 @@ func TestContextRewritePreservesCurrentToolsAndNewInput(t *testing.T) {
 	}
 }
 
-func TestRetiredResidentModesRecoverWithoutModelAndRetainUnreadInput(t *testing.T) {
-	for _, tc := range []struct {
-		name, reason, wantState string
-		paused, uncertain       bool
-		wantQueuePaused         bool
-	}{
-		{name: "queued plan while paused", reason: "plan", wantState: "stopped", paused: true, wantQueuePaused: true},
-		{name: "running mixed goal", reason: "goal", wantState: "stopped"},
-		{name: "paused goal with unknown side effect", reason: "goal", wantState: "interrupted", paused: true, uncertain: true, wantQueuePaused: true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			s := testService(t)
-			s.Model = nil
-			ctx := context.Background()
-			c, err := s.Clara.Ensure(ctx, "one")
-			if err != nil {
-				t.Fatal(err)
-			}
-			input := submitTest(t, s, c.ID, "retained user input", "steer")
-			j := nextJob(t, s, c.ID)
-			if tc.reason == "goal" {
-				state, err := s.begin(ctx, j)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if tc.uncertain {
-					state.Staged = []model.Message{{Role: model.MessageRoleAssistant, Content: []model.MessagePart{
-						model.ToolCallPart{ToolCallID: "unknown", ToolName: "exec_command", Input: `{"cmd":"echo unknown"}`},
-					}}}
-					state.Effects = map[string]bool{"unknown": true}
-					if err := s.save(ctx, j, state); err != nil {
-						t.Fatal(err)
-					}
-				}
-				if err := seedRetiredGoal(t, s, c.ID, j.turn, "legacy-goal"); err != nil {
-					t.Fatal(err)
-				}
-			}
-			if tc.paused {
-				if err := s.DB.Write(ctx, func(tx *ent.Tx) error {
-					if err := tx.Conversation.UpdateOneID(c.ID).SetPaused(true).Exec(ctx); err != nil {
-						return err
-					}
-					return tx.ResidentAgent.Update().Where(residentagent.ConversationIDEQ(c.ID)).SetPaused(true).Exec(ctx)
-				}); err != nil {
-					t.Fatal(err)
-				}
-			}
-			if err := s.DB.ResidentRetiredRun.Create().SetRunID(j.turn).SetReason(residentretiredrun.Reason(tc.reason)).Exec(ctx); err != nil {
-				t.Fatal(err)
-			}
-			if err := s.Clara.dispatch(ctx); err != nil {
-				t.Fatal(err)
-			}
-			s.Clara.workers.Wait()
-			current, err := s.DB.Client.Run.Get(ctx, j.turn)
-			if err != nil || string(current.State) != tc.wantState || current.Acknowledged {
-				t.Fatalf("retired run: %v %v", current, err)
-			}
-			queue := queueTest(t, s, c.ID)
-			if queue.Paused != tc.wantQueuePaused || len(queue.Messages) != 1 || queue.Messages[0].ID != input.MessageID {
-				t.Fatalf("unread input or queue state was lost: %+v", queue)
-			}
-			if got := transcript(t, s, c.ID); len(got) != 1 || got[0] != "user:retained user input" {
-				t.Fatalf("permanent transcript changed: %v", got)
-			}
-		})
-	}
-}
-
-func seedRetiredGoal(t *testing.T, s *Service, conversation, turn, key string) error {
-	t.Helper()
-	ctx := t.Context()
-	owner, err := residentIdentity(ctx, s.DB.Client, conversation)
-	if err != nil {
-		return err
-	}
-	return s.DB.ResidentEvent.Create().SetKey(key).SetAgentID(owner).SetRunID(turn).SetKind("goal").
-		SetBody("retired objective").SetDelivered(true).SetCreatedAt(1).Exec(ctx)
-}
-
-func TestResidentGoalRetirementDoesNotTurnNewInputIntoSteering(t *testing.T) {
-	s := testService(t)
-	ctx := context.Background()
-	c, err := s.Clara.Ensure(ctx, "one")
-	if err != nil {
-		t.Fatal(err)
-	}
-	submitTest(t, s, c.ID, "fresh user input", "steer")
-	j := nextJob(t, s, c.ID)
-	if err := seedRetiredGoal(t, s, c.ID, j.turn, "retired"); err != nil {
-		t.Fatal(err)
-	}
-	state, err := s.begin(ctx, j)
-	if err != nil {
-		t.Fatal(err)
-	}
-	inputs, err := s.receive(ctx, j, state)
-	if err != nil || len(inputs) != 1 || inputs[0].Metadata.Kind != "user" {
-		t.Fatalf("retired goal affected fresh user input: %+v %v", inputs, err)
-	}
-}
-
 func TestResidentNewRunsDoNotSnapshotLegacyPlanFlags(t *testing.T) {
 	for _, kind := range []string{"direct", "queued", "internal"} {
 		t.Run(kind, func(t *testing.T) {
@@ -922,7 +795,7 @@ func TestResidentSendReceiptRecoveredWithoutDuplicate(t *testing.T) {
 		t.Fatal(err)
 	}
 	countTest(t, 1, s.DB.Message.Query().Where(message.BodyEQ("sent before crash")))
-	key, _ := outputMessageKeys(j.turn, callID)
+	key := outputMessageKey(j.turn, callID)
 	countTest(t, 1, s.DB.Message.Query().Where(message.SendKeyEQ(key), message.AttachmentNotNil()))
 	current, err := s.DB.Client.Run.Get(ctx, j.turn)
 	if err != nil || current.State != "completed" {

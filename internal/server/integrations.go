@@ -104,7 +104,7 @@ func (s *Server) ListAutomationMessages(ctx context.Context, req *connect.Reques
 		result.Messages = append(result.Messages, &v1.AutomationMessage{
 			Id: value.ID, From: value.From, Subject: value.Subject, Body: value.Body, RawJson: value.RawJSON,
 			ReceivedAt: value.ReceivedAt, Delivered: value.Delivered, BodyStatus: value.BodyStatus,
-			Topic: value.Topic, ReadAt: value.ReadAt, ReadByClara: value.ReadByClara,
+			Topic: value.Topic, ReadByClara: value.ReadByClara,
 		})
 	}
 	return connect.NewResponse(result), nil
@@ -118,15 +118,6 @@ func (s *Server) AddAutomationMessage(ctx context.Context, req *connect.Request[
 	input := req.Msg
 	id, err := s.Agents.AddAutomationMessage(ctx, account.ID, input.AutomationId, input.RequestId, input.Subject, input.Topic, input.Body)
 	return response(&v1.AddAutomationMessageResponse{MessageId: id}, s.rpcError(ctx, err))
-}
-
-func (s *Server) MarkAutomationMessageRead(ctx context.Context, req *connect.Request[v1.MarkAutomationMessageReadRequest]) (*connect.Response[v1.MarkAutomationMessageReadResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	err = s.Agents.CheckAutomationMessageAccess(ctx, account.ID, req.Msg.AutomationId, req.Msg.MessageId)
-	return response(&v1.MarkAutomationMessageReadResponse{}, s.rpcError(ctx, err))
 }
 
 func (s *Server) DeleteAutomationMessage(ctx context.Context, req *connect.Request[v1.DeleteAutomationMessageRequest]) (*connect.Response[v1.DeleteAutomationMessageResponse], error) {

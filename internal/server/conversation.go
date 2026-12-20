@@ -111,9 +111,6 @@ func (s *Server) SetMessageFeedback(ctx context.Context, req *connect.Request[v1
 	}
 	msg := req.Msg
 	feedback := msg.GetFeedback()
-	if msg.Feedback == nil && msg.Disliked {
-		feedback = v1.MessageFeedback_MESSAGE_FEEDBACK_NEGATIVE
-	}
 	if !validMessageFeedback(feedback) {
 		return nil, s.rpcError(ctx, agent.ErrInvalid)
 	}
@@ -131,37 +128,6 @@ func (s *Server) GetToolCallDetails(ctx context.Context, req *connect.Request[v1
 		Input: input.Detail, Output: output.Detail, Status: output.Status,
 		InputTruncated: input.Clipped, OutputTruncated: output.Clipped,
 	}, s.rpcError(ctx, err))
-}
-
-func asGoal(value agent.Goal) *v1.Goal {
-	return &v1.Goal{Id: value.ID, Objective: value.Objective, State: value.State, Summary: value.Summary, TurnBudget: value.TurnBudget,
-		TurnsUsed: value.TurnsUsed, TokenBudget: value.TokenBudget, TokensUsed: value.TokensUsed}
-}
-
-func (s *Server) GetGoal(ctx context.Context, req *connect.Request[v1.GetGoalRequest]) (*connect.Response[v1.GetGoalResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	value, err := s.Agents.Goal(ctx, account.ID, req.Msg.Id)
-	if ent.IsNotFound(err) {
-		conversation, lookupErr := s.Agents.Get(ctx, account.ID, req.Msg.Id)
-		if lookupErr != nil && !ent.IsNotFound(lookupErr) {
-			return nil, s.rpcError(ctx, lookupErr)
-		}
-		if conversation != nil && conversation.Kind == "clara" {
-			return nil, s.rpcError(ctx, agent.ErrNotOrdinary)
-		}
-		return connect.NewResponse(&v1.GetGoalResponse{}), nil
-	}
-	return response(&v1.GetGoalResponse{Goal: asGoal(value)}, s.rpcError(ctx, err))
-}
-
-func (s *Server) SetGoal(ctx context.Context, req *connect.Request[v1.SetGoalRequest]) (*connect.Response[v1.SetGoalResponse], error) {
-	if _, err := s.account(ctx, req.Header()); err != nil {
-		return nil, err
-	}
-	return nil, connectError(connect.CodeFailedPrecondition, agent.ErrGoalDisabled)
 }
 
 func (s *Server) ConfirmInterruptedTurn(ctx context.Context, req *connect.Request[v1.ConfirmInterruptedTurnRequest]) (*connect.Response[v1.ConfirmInterruptedTurnResponse], error) {

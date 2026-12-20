@@ -18,7 +18,6 @@ import (
 	"clara/pkg/model/relay/internal/models"
 	"clara/pkg/model/relay/internal/models/completions"
 	"clara/pkg/model/relay/internal/models/responses"
-	"clara/pkg/util/id"
 )
 
 // Protocol is an upstream wire protocol.
@@ -283,9 +282,5 @@ func (e previousResponseError) Error() string { return "previous response not fo
 func previousNotFound(id string) error { return previousResponseError{id: id} }
 
 const previousNotFoundCode = "previous_response_not_found"
-
-func newID() string {
-	return id.New("")
-}
 
 func timeNowUnix() int64 { return time.Now().Unix() }

@@ -211,8 +211,7 @@ func TestProjectBoundaryRebuildsWorkingContext(t *testing.T) {
 			SetStatus(submission.StatusQueued).SetCreatedAt(0).Exec(ctx); err != nil {
 			return err
 		}
-		return tx.Goal.Create().SetID("old-goal").SetConversationID(chat.ID).SetObjective("visible-goal").
-			SetState("paused").SetSummary("old-goal-summary").SetTurnBudget(5).SetTokenBudget(0).Exec(ctx)
+		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -255,10 +254,6 @@ func TestProjectBoundaryRebuildsWorkingContext(t *testing.T) {
 		Order(event.ByID(entsql.OrderDesc())).First(ctx)
 	if err != nil || plan.Body != "{}" {
 		t.Fatalf("old plan was retained: %+v, %v", plan, err)
-	}
-	goal, err := s.Goal(ctx, "one", chat.ID)
-	if err != nil || goal.Objective != "visible-goal" || goal.Summary != "old-goal-summary" || goal.State != "paused" {
-		t.Fatalf("legacy goal history changed: %+v, %v", goal, err)
 	}
 	branch, err := s.Branch(ctx, "one", chat.ID, "", "visible-answer")
 	if err != nil {

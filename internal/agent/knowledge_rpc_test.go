@@ -26,6 +26,7 @@ import (
 	"clara/pkg/model"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/structpb"
 )
 
 const wikiRPCEdit = "Agent \u589e\u52a0\u4e86\u53d1\u5e03\u56de\u6eda\u8bf4\u660e\u3002"
@@ -131,15 +132,16 @@ func TestKnowledgeAgentRPCPageEditAndProjectCitation(t *testing.T) {
 	done := make(chan struct{})
 	go func() { defer close(done); agents.Run(worker) }()
 	defer func() { stopWorker(); <-done }()
-	opened, err := pages.OpenPageChat(ctx, wikiRPCRequest(token, key))
+	meta, _ := structpb.NewStruct(map[string]any{"context": map[string]any{"kind": "knowledge", "pageId": key.PageId}})
+	opened, err := cloud.CreateConversation(ctx, wikiRPCRequest(token, &v1.CreateConversationRequest{Meta: meta}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	timeline, err := cloud.GetTimeline(ctx, wikiRPCRequest(token, &v1.GetTimelineRequest{Id: opened.Msg.ConversationId}))
+	timeline, err := cloud.GetTimeline(ctx, wikiRPCRequest(token, &v1.GetTimelineRequest{Id: opened.Msg.Conversation.Id}))
 	if err != nil || !timeline.Msg.GetPlanMode() {
 		t.Fatalf("knowledge conversation did not default to plan mode: %v", err)
 	}
-	if _, err := cloud.SetPlanMode(ctx, wikiRPCRequest(token, &v1.SetPlanModeRequest{Id: opened.Msg.ConversationId, Enabled: false})); err != nil {
+	if _, err := cloud.SetPlanMode(ctx, wikiRPCRequest(token, &v1.SetPlanModeRequest{Id: opened.Msg.Conversation.Id, Enabled: false})); err != nil {
 		t.Fatal(err)
 	}
 	watch, err := pages.WatchPage(ctx, wikiRPCRequest(token, &v1.WatchKnowledgePageRequest{PageId: key.PageId,
@@ -148,7 +150,7 @@ func TestKnowledgeAgentRPCPageEditAndProjectCitation(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer watch.Close()
-	if _, err := cloud.SendMessage(ctx, wikiRPCRequest(token, &v1.SendMessageRequest{Id: opened.Msg.ConversationId, Text: "\u4e3a\u6b64\u9875\u8865\u4e0a\u56de\u6eda\u8bf4\u660e", KnowledgeEdit: true})); err != nil {
+	if _, err := cloud.SendMessage(ctx, wikiRPCRequest(token, &v1.SendMessageRequest{Id: opened.Msg.Conversation.Id, Text: "\u4e3a\u6b64\u9875\u8865\u4e0a\u56de\u6eda\u8bf4\u660e"})); err != nil {
 		t.Fatal(err)
 	}
 	var received bool
@@ -206,7 +208,7 @@ func TestKnowledgeAgentRPCPageEditAndProjectCitation(t *testing.T) {
 	for _, item := range activity.Msg.Activities {
 		ids[item.Id] = true
 	}
-	if !ids[chat.Msg.Conversation.Id] || !ids[opened.Msg.ConversationId] {
+	if !ids[chat.Msg.Conversation.Id] || !ids[opened.Msg.Conversation.Id] {
 		t.Fatalf("shortcut and full chat do not share workspace history: %+v", activity.Msg.Activities)
 	}
 	response, err := host.Client().Get(host.URL + citation)

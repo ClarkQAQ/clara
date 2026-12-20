@@ -6,8 +6,6 @@ import (
 	"clara/internal/db/ent/account"
 	"clara/internal/db/ent/conversation"
 	"clara/internal/db/ent/residentagent"
-	"encoding/json"
-	"encoding/json/jsontext"
 	"fmt"
 	"strings"
 
@@ -32,8 +30,6 @@ type ResidentAgent struct {
 	TickScheduleBase int64 `json:"tick_schedule_base,omitempty"`
 	// TickLastFinishedAt holds the value of the "tick_last_finished_at" field.
 	TickLastFinishedAt int64 `json:"tick_last_finished_at,omitempty"`
-	// TickFindings holds the value of the "tick_findings" field.
-	TickFindings jsontext.Value `json:"tick_findings,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the ResidentAgentQuery when eager-loading is set.
 	Edges        ResidentAgentEdges `json:"edges"`
@@ -52,11 +48,9 @@ type ResidentAgentEdges struct {
 	TickRuns []*AgentTickRun `json:"tick_runs,omitempty"`
 	// TickSubscriptions holds the value of the tick_subscriptions edge.
 	TickSubscriptions []*AgentTickSubscription `json:"tick_subscriptions,omitempty"`
-	// TickObservations holds the value of the tick_observations edge.
-	TickObservations []*AgentTickObservation `json:"tick_observations,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [6]bool
+	loadedTypes [5]bool
 }
 
 // AccountOrErr returns the Account value or an error if the edge
@@ -108,22 +102,11 @@ func (e ResidentAgentEdges) TickSubscriptionsOrErr() ([]*AgentTickSubscription, 
 	return nil, &NotLoadedError{edge: "tick_subscriptions"}
 }
 
-// TickObservationsOrErr returns the TickObservations value or an error if the edge
-// was not loaded in eager-loading.
-func (e ResidentAgentEdges) TickObservationsOrErr() ([]*AgentTickObservation, error) {
-	if e.loadedTypes[5] {
-		return e.TickObservations, nil
-	}
-	return nil, &NotLoadedError{edge: "tick_observations"}
-}
-
 // scanValues returns the types for scanning values from sql.Rows.
 func (*ResidentAgent) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case residentagent.FieldTickFindings:
-			values[i] = new([]byte)
 		case residentagent.FieldPaused:
 			values[i] = new(sql.NullBool)
 		case residentagent.FieldID, residentagent.FieldTickNextAt, residentagent.FieldTickScheduleBase, residentagent.FieldTickLastFinishedAt:
@@ -187,14 +170,6 @@ func (_m *ResidentAgent) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.TickLastFinishedAt = value.Int64
 			}
-		case residentagent.FieldTickFindings:
-			if value, ok := values[i].(*[]byte); !ok {
-				return fmt.Errorf("unexpected type %T for field tick_findings", values[i])
-			} else if value != nil && len(*value) > 0 {
-				if err := json.Unmarshal(*value, &_m.TickFindings); err != nil {
-					return fmt.Errorf("unmarshal field tick_findings: %w", err)
-				}
-			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -231,11 +206,6 @@ func (_m *ResidentAgent) QueryTickRuns() *AgentTickRunQuery {
 // QueryTickSubscriptions queries the "tick_subscriptions" edge of the ResidentAgent entity.
 func (_m *ResidentAgent) QueryTickSubscriptions() *AgentTickSubscriptionQuery {
 	return NewResidentAgentClient(_m.config).QueryTickSubscriptions(_m)
-}
-
-// QueryTickObservations queries the "tick_observations" edge of the ResidentAgent entity.
-func (_m *ResidentAgent) QueryTickObservations() *AgentTickObservationQuery {
-	return NewResidentAgentClient(_m.config).QueryTickObservations(_m)
 }
 
 // Update returns a builder for updating this ResidentAgent.
@@ -278,9 +248,6 @@ func (_m *ResidentAgent) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("tick_last_finished_at=")
 	builder.WriteString(fmt.Sprintf("%v", _m.TickLastFinishedAt))
-	builder.WriteString(", ")
-	builder.WriteString("tick_findings=")
-	builder.WriteString(fmt.Sprintf("%v", _m.TickFindings))
 	builder.WriteByte(')')
 	return builder.String()
 }

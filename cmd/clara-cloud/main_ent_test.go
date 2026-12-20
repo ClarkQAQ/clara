@@ -81,10 +81,10 @@ func exerciseEntServerFlow(t *testing.T, dsn string) {
 	if usage, err := client.GetUsage(ctx, testEntRequest(owner, &v1.GetUsageRequest{})); err != nil || !usage.Msg.StorageDisabled {
 		t.Fatalf("new installation granted storage: %v, %v", usage, err)
 	}
-	tier := &v1.SubscriptionTier{Id: "standard", Name: "Standard", DefaultDuration: "unlimited", BalanceOnly: true,
+	tier := &v1.SubscriptionTier{Id: "standard", BalanceOnly: true,
 		Rights: &v1.BillingRights{StorageBytes: 1 << 20}}
 	if _, err := client.UpdateBillingCatalog(ctx, testEntRequest(owner, &v1.UpdateBillingCatalogRequest{
-		Catalog: &v1.BillingCatalog{DefaultTierId: tier.Id, Tiers: []*v1.SubscriptionTier{tier}},
+		Catalog: &v1.BillingCatalog{DefaultTierId: tier.Id, Plans: []*v1.SubscriptionPlan{{Id: "standard", Name: "Standard", Term: "unlimited", Tiers: []*v1.SubscriptionTier{tier}}}},
 	})); err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func exerciseEntServerFlow(t *testing.T, dsn string) {
 	}
 	cursor, reply := waitForEntReply(t, ctx, client, owner, chat)
 	if _, err := client.SetMessageFeedback(ctx, testEntRequest(owner, &v1.SetMessageFeedbackRequest{
-		Id: chat, MessageId: reply, Disliked: true,
+		Id: chat, MessageId: reply, Feedback: v1.MessageFeedback_MESSAGE_FEEDBACK_NEGATIVE.Enum(),
 	})); err != nil {
 		t.Fatalf("append durable feedback event: %v", err)
 	}

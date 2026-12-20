@@ -20,8 +20,6 @@ const (
 	FieldRevision = "revision"
 	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
 	FieldUpdatedAt = "updated_at"
-	// FieldLastAttemptAt holds the string denoting the last_attempt_at field in the database.
-	FieldLastAttemptAt = "last_attempt_at"
 	// FieldLastCheckedAt holds the string denoting the last_checked_at field in the database.
 	FieldLastCheckedAt = "last_checked_at"
 	// FieldRequested holds the string denoting the requested field in the database.
@@ -46,7 +44,6 @@ var Columns = []string{
 	FieldTarget,
 	FieldRevision,
 	FieldUpdatedAt,
-	FieldLastAttemptAt,
 	FieldLastCheckedAt,
 	FieldRequested,
 }
@@ -66,8 +63,6 @@ var (
 	TargetValidator func(string) error
 	// DefaultRevision holds the default value on creation for the "revision" field.
 	DefaultRevision int64
-	// DefaultLastAttemptAt holds the default value on creation for the "last_attempt_at" field.
-	DefaultLastAttemptAt int64
 	// DefaultLastCheckedAt holds the default value on creation for the "last_checked_at" field.
 	DefaultLastCheckedAt int64
 	// DefaultRequested holds the default value on creation for the "requested" field.
@@ -102,11 +97,6 @@ func ByRevision(opts ...sql.OrderTermOption) OrderOption {
 // ByUpdatedAt orders the results by the updated_at field.
 func ByUpdatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldUpdatedAt, opts...).ToFunc()
-}
-
-// ByLastAttemptAt orders the results by the last_attempt_at field.
-func ByLastAttemptAt(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldLastAttemptAt, opts...).ToFunc()
 }
 
 // ByLastCheckedAt orders the results by the last_checked_at field.

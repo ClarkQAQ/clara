@@ -36,7 +36,6 @@ type fileEntry struct {
 	oldPath                 string
 	originConversationID    string
 	originConversationTitle string
-	attachmentSubmissionKey string
 }
 
 func activeEntry(id int64, path []byte, mode, modified int64, digest *string, object *ent.Blob) fileEntry {
@@ -63,7 +62,6 @@ func nodeEntry(item *ent.File) fileEntry {
 	entry.header = item.OkfHeader
 	entry.originConversationID = item.OriginConversationID
 	entry.originConversationTitle = item.OriginConversationTitle
-	entry.attachmentSubmissionKey = item.AttachmentSubmissionKey
 	_ = json.Unmarshal(item.Meta, &entry.Meta)
 	return entry
 }
@@ -256,7 +254,7 @@ func (s *ScopedStore) createFiles(ctx context.Context, tx *ent.Tx, account strin
 				SetMode(int64(entry.Mode)).SetModifiedAt(entry.Modified.UnixMilli()).SetNillableDigest(entry.digest).
 				SetMeta(meta).SetMetaRevision(entry.MetaRevision).SetOkfHeader(entry.header).
 				SetOriginConversationID(entry.originConversationID).SetOriginConversationTitle(entry.originConversationTitle).
-				SetAttachmentSubmissionKey(entry.attachmentSubmissionKey).SetLibraryHidden(entry.hidden).
+				SetLibraryHidden(entry.hidden).
 				SetLibraryParentID(entry.libraryParentID).SetCreatedAt(entry.createdAt).SetLibrarySource(entry.librarySource).SetMediaClass(entry.libraryKind)
 			if entry.restore && entry.ID != "" {
 				builder.SetPublicID(entry.ID)

@@ -17,8 +17,8 @@ import (
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/managedmodel"
 	"clara/internal/db/ent/modelchannel"
-	"clara/internal/id"
 	"clara/internal/runtimesettings"
+	"clara/pkg/util/id"
 	"golang.org/x/net/http/httpguts"
 )
 

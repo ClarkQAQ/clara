@@ -22,8 +22,8 @@ const TimelineClearedEvent = "timeline.cleared"
 
 const clearedClaraInputEvent = "cleared_input"
 
-func clearedClaraInput(ctx context.Context, tx *ent.Tx, conversation string, keys ...string) (string, error) {
-	key, err := tx.ResidentEvent.Query().Where(residentevent.KeyIn(keys...), residentevent.KindEQ(clearedClaraInputEvent),
+func clearedClaraInput(ctx context.Context, tx *ent.Tx, conversation, inputKey string) (string, error) {
+	key, err := tx.ResidentEvent.Query().Where(residentevent.KeyEQ(inputKey), residentevent.KindEQ(clearedClaraInputEvent),
 		residentevent.HasAgentWith(residentagent.ConversationIDEQ(conversation))).Select(residentevent.FieldKey).String(ctx)
 	return key, ent.MaskNotFound(err)
 }
@@ -73,7 +73,7 @@ func clearClaraSubmissions(ctx context.Context, tx *ent.Tx, chat *ent.Conversati
 	withWithdrawnFiles := submission.StatusEQ(submission.StatusRemoved)
 	if err := tx.Submission.Update().Where(submission.ConversationIDEQ(chat.ID), withWithdrawnFiles).
 		SetBody("").SetDraft("").SetReplyTo("").SetQuestionQuote("").SetTurnID("").SetFingerprint("").
-		SetAttachments([]byte("[]")).SetSkills([]byte("[]")).ClearComposerContent().ClearKnowledgeReferences().ClearKnowledgeContext().SetKnowledgeEdit(false).
+		SetAttachments([]byte("[]")).SetSkills([]byte("[]")).ClearComposerContent().ClearKnowledgeReferences().ClearKnowledgeContext().
 		SetSourceAgentID("").SetSourceName("").SetModelAlias("").SetReasoningEffort("").SetPlanMode(false).Exec(ctx); err != nil {
 		return err
 	}

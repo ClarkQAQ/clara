@@ -24,8 +24,6 @@ const (
 	FieldTickScheduleBase = "tick_schedule_base"
 	// FieldTickLastFinishedAt holds the string denoting the tick_last_finished_at field in the database.
 	FieldTickLastFinishedAt = "tick_last_finished_at"
-	// FieldTickFindings holds the string denoting the tick_findings field in the database.
-	FieldTickFindings = "tick_findings"
 	// EdgeAccount holds the string denoting the account edge name in mutations.
 	EdgeAccount = "account"
 	// EdgeConversation holds the string denoting the conversation edge name in mutations.
@@ -36,8 +34,6 @@ const (
 	EdgeTickRuns = "tick_runs"
 	// EdgeTickSubscriptions holds the string denoting the tick_subscriptions edge name in mutations.
 	EdgeTickSubscriptions = "tick_subscriptions"
-	// EdgeTickObservations holds the string denoting the tick_observations edge name in mutations.
-	EdgeTickObservations = "tick_observations"
 	// ResidentEventFieldID holds the string denoting the ID field of the ResidentEvent.
 	ResidentEventFieldID = "sequence"
 	// AgentTickRunFieldID holds the string denoting the ID field of the AgentTickRun.
@@ -79,13 +75,6 @@ const (
 	TickSubscriptionsInverseTable = "agent_tick_subscriptions"
 	// TickSubscriptionsColumn is the table column denoting the tick_subscriptions relation/edge.
 	TickSubscriptionsColumn = "agent_id"
-	// TickObservationsTable is the table that holds the tick_observations relation/edge.
-	TickObservationsTable = "agent_tick_observations"
-	// TickObservationsInverseTable is the table name for the AgentTickObservation entity.
-	// It exists in this package in order to avoid circular dependency with the "agenttickobservation" package.
-	TickObservationsInverseTable = "agent_tick_observations"
-	// TickObservationsColumn is the table column denoting the tick_observations relation/edge.
-	TickObservationsColumn = "agent_id"
 )
 
 // Columns holds all SQL columns for residentagent fields.
@@ -97,7 +86,6 @@ var Columns = []string{
 	FieldTickNextAt,
 	FieldTickScheduleBase,
 	FieldTickLastFinishedAt,
-	FieldTickFindings,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -214,20 +202,6 @@ func ByTickSubscriptions(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption
 		sqlgraph.OrderByNeighborTerms(s, newTickSubscriptionsStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
-
-// ByTickObservationsCount orders the results by tick_observations count.
-func ByTickObservationsCount(opts ...sql.OrderTermOption) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborsCount(s, newTickObservationsStep(), opts...)
-	}
-}
-
-// ByTickObservations orders the results by tick_observations terms.
-func ByTickObservations(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newTickObservationsStep(), append([]sql.OrderTerm{term}, terms...)...)
-	}
-}
 func newAccountStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -261,12 +235,5 @@ func newTickSubscriptionsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(TickSubscriptionsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, TickSubscriptionsTable, TickSubscriptionsColumn),
-	)
-}
-func newTickObservationsStep() *sqlgraph.Step {
-	return sqlgraph.NewStep(
-		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(TickObservationsInverseTable, FieldID),
-		sqlgraph.Edge(sqlgraph.O2M, false, TickObservationsTable, TickObservationsColumn),
 	)
 }

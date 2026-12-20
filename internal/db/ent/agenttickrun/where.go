@@ -84,11 +84,6 @@ func OrganizationReason(v string) predicate.AgentTickRun {
 	return predicate.AgentTickRun(sql.FieldEQ(FieldOrganizationReason, v))
 }
 
-// WebReason applies equality check predicate on the "web_reason" field. It's identical to WebReasonEQ.
-func WebReason(v string) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldEQ(FieldWebReason, v))
-}
-
 // ScheduledAt applies equality check predicate on the "scheduled_at" field. It's identical to ScheduledAtEQ.
 func ScheduledAt(v int64) predicate.AgentTickRun {
 	return predicate.AgentTickRun(sql.FieldEQ(FieldScheduledAt, v))
@@ -107,11 +102,6 @@ func FinishedAt(v int64) predicate.AgentTickRun {
 // Checked applies equality check predicate on the "checked" field. It's identical to CheckedEQ.
 func Checked(v int) predicate.AgentTickRun {
 	return predicate.AgentTickRun(sql.FieldEQ(FieldChecked, v))
-}
-
-// MessageID applies equality check predicate on the "message_id" field. It's identical to MessageIDEQ.
-func MessageID(v string) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldEQ(FieldMessageID, v))
 }
 
 // KeyEQ applies the EQ predicate on the "key" field.
@@ -499,71 +489,6 @@ func OrganizationReasonContainsFold(v string) predicate.AgentTickRun {
 	return predicate.AgentTickRun(sql.FieldContainsFold(FieldOrganizationReason, v))
 }
 
-// WebReasonEQ applies the EQ predicate on the "web_reason" field.
-func WebReasonEQ(v string) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldEQ(FieldWebReason, v))
-}
-
-// WebReasonNEQ applies the NEQ predicate on the "web_reason" field.
-func WebReasonNEQ(v string) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldNEQ(FieldWebReason, v))
-}
-
-// WebReasonIn applies the In predicate on the "web_reason" field.
-func WebReasonIn(vs ...string) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldIn(FieldWebReason, vs...))
-}
-
-// WebReasonNotIn applies the NotIn predicate on the "web_reason" field.
-func WebReasonNotIn(vs ...string) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldNotIn(FieldWebReason, vs...))
-}
-
-// WebReasonGT applies the GT predicate on the "web_reason" field.
-func WebReasonGT(v string) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldGT(FieldWebReason, v))
-}
-
-// WebReasonGTE applies the GTE predicate on the "web_reason" field.
-func WebReasonGTE(v string) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldGTE(FieldWebReason, v))
-}
-
-// WebReasonLT applies the LT predicate on the "web_reason" field.
-func WebReasonLT(v string) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldLT(FieldWebReason, v))
-}
-
-// WebReasonLTE applies the LTE predicate on the "web_reason" field.
-func WebReasonLTE(v string) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldLTE(FieldWebReason, v))
-}
-
-// WebReasonContains applies the Contains predicate on the "web_reason" field.
-func WebReasonContains(v string) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldContains(FieldWebReason, v))
-}
-
-// WebReasonHasPrefix applies the HasPrefix predicate on the "web_reason" field.
-func WebReasonHasPrefix(v string) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldHasPrefix(FieldWebReason, v))
-}
-
-// WebReasonHasSuffix applies the HasSuffix predicate on the "web_reason" field.
-func WebReasonHasSuffix(v string) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldHasSuffix(FieldWebReason, v))
-}
-
-// WebReasonEqualFold applies the EqualFold predicate on the "web_reason" field.
-func WebReasonEqualFold(v string) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldEqualFold(FieldWebReason, v))
-}
-
-// WebReasonContainsFold applies the ContainsFold predicate on the "web_reason" field.
-func WebReasonContainsFold(v string) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldContainsFold(FieldWebReason, v))
-}
-
 // ScheduledAtEQ applies the EQ predicate on the "scheduled_at" field.
 func ScheduledAtEQ(v int64) predicate.AgentTickRun {
 	return predicate.AgentTickRun(sql.FieldEQ(FieldScheduledAt, v))
@@ -722,81 +647,6 @@ func CheckedLT(v int) predicate.AgentTickRun {
 // CheckedLTE applies the LTE predicate on the "checked" field.
 func CheckedLTE(v int) predicate.AgentTickRun {
 	return predicate.AgentTickRun(sql.FieldLTE(FieldChecked, v))
-}
-
-// FindingsIsNil applies the IsNil predicate on the "findings" field.
-func FindingsIsNil() predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldIsNull(FieldFindings))
-}
-
-// FindingsNotNil applies the NotNil predicate on the "findings" field.
-func FindingsNotNil() predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldNotNull(FieldFindings))
-}
-
-// MessageIDEQ applies the EQ predicate on the "message_id" field.
-func MessageIDEQ(v string) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldEQ(FieldMessageID, v))
-}
-
-// MessageIDNEQ applies the NEQ predicate on the "message_id" field.
-func MessageIDNEQ(v string) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldNEQ(FieldMessageID, v))
-}
-
-// MessageIDIn applies the In predicate on the "message_id" field.
-func MessageIDIn(vs ...string) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldIn(FieldMessageID, vs...))
-}
-
-// MessageIDNotIn applies the NotIn predicate on the "message_id" field.
-func MessageIDNotIn(vs ...string) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldNotIn(FieldMessageID, vs...))
-}
-
-// MessageIDGT applies the GT predicate on the "message_id" field.
-func MessageIDGT(v string) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldGT(FieldMessageID, v))
-}
-
-// MessageIDGTE applies the GTE predicate on the "message_id" field.
-func MessageIDGTE(v string) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldGTE(FieldMessageID, v))
-}
-
-// MessageIDLT applies the LT predicate on the "message_id" field.
-func MessageIDLT(v string) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldLT(FieldMessageID, v))
-}
-
-// MessageIDLTE applies the LTE predicate on the "message_id" field.
-func MessageIDLTE(v string) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldLTE(FieldMessageID, v))
-}
-
-// MessageIDContains applies the Contains predicate on the "message_id" field.
-func MessageIDContains(v string) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldContains(FieldMessageID, v))
-}
-
-// MessageIDHasPrefix applies the HasPrefix predicate on the "message_id" field.
-func MessageIDHasPrefix(v string) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldHasPrefix(FieldMessageID, v))
-}
-
-// MessageIDHasSuffix applies the HasSuffix predicate on the "message_id" field.
-func MessageIDHasSuffix(v string) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldHasSuffix(FieldMessageID, v))
-}
-
-// MessageIDEqualFold applies the EqualFold predicate on the "message_id" field.
-func MessageIDEqualFold(v string) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldEqualFold(FieldMessageID, v))
-}
-
-// MessageIDContainsFold applies the ContainsFold predicate on the "message_id" field.
-func MessageIDContainsFold(v string) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldContainsFold(FieldMessageID, v))
 }
 
 // HasAgent applies the HasEdge predicate on the "agent" edge.

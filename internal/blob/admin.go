@@ -151,7 +151,7 @@ func referenceRows(dialect string, keys []string) *sql.Selector {
 	d := sql.Dialect(dialect)
 	active := d.SelectExpr(sql.Raw("0 AS source, id, digest, account_id, namespace AS kind, path, library_name")).From(d.Table(file.Table))
 	t, item := d.Table(trashfile.Table).As("t"), d.Table(trashitem.Table).As("i")
-	trash := d.SelectExpr(sql.Raw("2 AS source, t.id, t.digest, i.account_id, t.namespace AS kind, t.path, '' AS library_name")).From(t).Join(item).On(t.C(trashfile.FieldItemID), item.C(trashitem.FieldID))
+	trash := d.SelectExpr(sql.Raw("2 AS source, t.id, t.digest, i.account_id, '' AS kind, t.path, '' AS library_name")).From(t).Join(item).On(t.C(trashfile.FieldItemID), item.C(trashitem.FieldID))
 	for _, query := range []*sql.Selector{active, trash} {
 		sql.FieldIn(storedblob.FieldID, keys...)(query)
 	}

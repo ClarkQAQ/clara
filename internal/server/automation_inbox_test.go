@@ -173,20 +173,8 @@ func TestAutomationInboxHTTPAndRPC(t *testing.T) {
 	}
 	item := second.Msg.Messages[0]
 	if item.Id != receipt || item.From != "\u76d1\u63a7" || item.Topic != "payments" || item.Subject != "\u544a\u8b66" ||
-		item.Body != "\u9700\u8981\u5904\u7406" || item.RawJson != message || item.Delivered || item.ReadAt != 0 || item.ReadByClara {
+		item.Body != "\u9700\u8981\u5904\u7406" || item.RawJson != message || item.Delivered || item.ReadByClara {
 		t.Fatalf("message: %v", item)
-	}
-
-	mark := &v1.MarkAutomationMessageReadRequest{AutomationId: inbox.Automation.Id, MessageId: receipt}
-	if _, err := client.MarkAutomationMessageRead(ctx, preferenceRequest(mark, other)); connect.CodeOf(err) != connect.CodeNotFound {
-		t.Fatalf("cross-account read update: %v", err)
-	}
-	if _, err := client.MarkAutomationMessageRead(ctx, preferenceRequest(mark, owner)); err != nil {
-		t.Fatal(err)
-	}
-	marked, err := list(owner, first.Msg.NextBefore)
-	if err != nil || len(marked.Msg.Messages) != 1 || marked.Msg.Messages[0].ReadAt != 0 || marked.Msg.Messages[0].ReadByClara || marked.Msg.Messages[0].Delivered {
-		t.Fatalf("legacy mark RPC changed the receipt: %v %v", marked, err)
 	}
 
 	manual := &v1.AddAutomationMessageRequest{

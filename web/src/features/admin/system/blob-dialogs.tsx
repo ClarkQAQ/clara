@@ -17,7 +17,7 @@ import { AccountInfo, AccountLink } from '../admin-account-ref'
 const kinds: Record<string, string> = {
   '': '文件', instructions: '自定义指令', resident_instructions: '个人 Agent 指令',
   memory: '重要记忆',
-  home_greetings: '首页问候语', conversation_files: '会话文件',
+  home_greetings: '首页问候语',
 }
 
 export async function downloadBlob(digest: string) {

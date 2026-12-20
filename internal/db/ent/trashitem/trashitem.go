@@ -14,8 +14,6 @@ const (
 	FieldID = "id"
 	// FieldAccountID holds the string denoting the account_id field in the database.
 	FieldAccountID = "account_id"
-	// FieldNamespace holds the string denoting the namespace field in the database.
-	FieldNamespace = "namespace"
 	// FieldPath holds the string denoting the path field in the database.
 	FieldPath = "path"
 	// FieldDirectory holds the string denoting the directory field in the database.
@@ -52,7 +50,6 @@ const (
 var Columns = []string{
 	FieldID,
 	FieldAccountID,
-	FieldNamespace,
 	FieldPath,
 	FieldDirectory,
 	FieldSize,
@@ -86,11 +83,6 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 // ByAccountID orders the results by the account_id field.
 func ByAccountID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldAccountID, opts...).ToFunc()
-}
-
-// ByNamespace orders the results by the namespace field.
-func ByNamespace(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldNamespace, opts...).ToFunc()
 }
 
 // ByPath orders the results by the path field.

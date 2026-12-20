@@ -9,6 +9,7 @@ import (
 
 	"clara/pkg/model/relay/internal/models"
 	respwire "clara/pkg/model/relay/internal/models/protocol/responses"
+	"clara/pkg/util/id"
 )
 
 func (h *Handler) handleResponses(w http.ResponseWriter, r *http.Request) {
@@ -75,7 +76,7 @@ func (h *Handler) handleResponses(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusBadGateway, "upstream_error", err.Error())
 		return
 	}
-	response.ID = "resp_" + newID()
+	response.ID = id.New("resp")
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(responseResource(response, body)); err != nil {
 		return

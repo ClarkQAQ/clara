@@ -203,7 +203,7 @@ func TestApprovalQueuedBeforePlanTracking(t *testing.T) {
 	}
 }
 
-func TestRegeneratingLegacyReplyDiscardsManualProposal(t *testing.T) {
+func TestRegeneratingReplyDiscardsManualProposal(t *testing.T) {
 	ctx := t.Context()
 	s := testService(t)
 	chat := ordinaryTest(t, s)
@@ -214,10 +214,7 @@ func TestRegeneratingLegacyReplyDiscardsManualProposal(t *testing.T) {
 	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
 		t.Fatal(err)
 	}
-	key := turn + ":answer"
-	if err := s.DB.Message.Update().Where(message.KeyEQ(answerMessageKey(turn))).SetKey(key).Exec(ctx); err != nil {
-		t.Fatal(err)
-	}
+	key := answerMessageKey(turn)
 	if _, _, err := s.ControlPlan(ctx, "one", chat.ID, key, "propose"); err != nil {
 		t.Fatal(err)
 	}

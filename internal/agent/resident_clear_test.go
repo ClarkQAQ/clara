@@ -99,9 +99,9 @@ func checkClearClaraMessages(t *testing.T, s *Service) {
 		t.Fatal(err)
 	}
 	countTest(t, 1, s.DB.ChannelDelivery.Query())
-	_, legacy := inputMessageKeys(chat.ID, "channel", "legacy-channel-input", "", false)
-	if err := s.DB.Message.Create().SetKey(legacy).SetConversationID(chat.ID).SetTurnID(j.turn).
-		SetRole("channel").SetBody("legacy channel input").SetCreatedAt(now()).Exec(ctx); err != nil {
+	secondKey := inputMessageKey(chat.ID, "channel", "second-channel-input", "", false)
+	if err := s.DB.Message.Create().SetKey(secondKey).SetConversationID(chat.ID).SetTurnID(j.turn).
+		SetRole("channel").SetBody("second channel input").SetCreatedAt(now()).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.DB.ContextOperation.Create().SetKey("old-operation").SetConversationID(chat.ID).SetTurnID(j.turn).
@@ -167,7 +167,7 @@ func checkClearClaraMessages(t *testing.T, s *Service) {
 	if result, err := s.Submit(ctx, "one", chat.ID, input); err != nil || result.MessageID != web.MessageID || result.Status != string(submission.StatusRemoved) {
 		t.Fatalf("old web request = %v, %v", result, err)
 	}
-	for _, request := range []string{"channel-input", "legacy-channel-input"} {
+	for _, request := range []string{"channel-input", "second-channel-input"} {
 		if turn, err := sendChannel(request); err != nil || turn != "" {
 			t.Fatalf("old channel request = %q, %v", turn, err)
 		}

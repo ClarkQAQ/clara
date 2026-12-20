@@ -72,7 +72,7 @@ func (n Namespace) localFileSource(ctx context.Context, name string, maxBytes in
 	}
 	var content blob.DownloadContent
 	switch {
-	case entry.scope == blob.ConversationFiles:
+	case entry.attachment:
 		content, err = n.ConversationFile(ctx, entry.virtual)
 	case entry.share != "":
 		content, err = n.Store.SharedDownloadMetadata(ctx, n.Account, entry.share, entry.physical)

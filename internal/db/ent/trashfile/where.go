@@ -64,11 +64,6 @@ func ItemID(v string) predicate.TrashFile {
 	return predicate.TrashFile(sql.FieldEQ(FieldItemID, v))
 }
 
-// Namespace applies equality check predicate on the "namespace" field. It's identical to NamespaceEQ.
-func Namespace(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldEQ(FieldNamespace, v))
-}
-
 // MediaClass applies equality check predicate on the "media_class" field. It's identical to MediaClassEQ.
 func MediaClass(v string) predicate.TrashFile {
 	return predicate.TrashFile(sql.FieldEQ(FieldMediaClass, v))
@@ -267,71 +262,6 @@ func ItemIDEqualFold(v string) predicate.TrashFile {
 // ItemIDContainsFold applies the ContainsFold predicate on the "item_id" field.
 func ItemIDContainsFold(v string) predicate.TrashFile {
 	return predicate.TrashFile(sql.FieldContainsFold(FieldItemID, v))
-}
-
-// NamespaceEQ applies the EQ predicate on the "namespace" field.
-func NamespaceEQ(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldEQ(FieldNamespace, v))
-}
-
-// NamespaceNEQ applies the NEQ predicate on the "namespace" field.
-func NamespaceNEQ(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldNEQ(FieldNamespace, v))
-}
-
-// NamespaceIn applies the In predicate on the "namespace" field.
-func NamespaceIn(vs ...string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldIn(FieldNamespace, vs...))
-}
-
-// NamespaceNotIn applies the NotIn predicate on the "namespace" field.
-func NamespaceNotIn(vs ...string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldNotIn(FieldNamespace, vs...))
-}
-
-// NamespaceGT applies the GT predicate on the "namespace" field.
-func NamespaceGT(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldGT(FieldNamespace, v))
-}
-
-// NamespaceGTE applies the GTE predicate on the "namespace" field.
-func NamespaceGTE(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldGTE(FieldNamespace, v))
-}
-
-// NamespaceLT applies the LT predicate on the "namespace" field.
-func NamespaceLT(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldLT(FieldNamespace, v))
-}
-
-// NamespaceLTE applies the LTE predicate on the "namespace" field.
-func NamespaceLTE(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldLTE(FieldNamespace, v))
-}
-
-// NamespaceContains applies the Contains predicate on the "namespace" field.
-func NamespaceContains(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldContains(FieldNamespace, v))
-}
-
-// NamespaceHasPrefix applies the HasPrefix predicate on the "namespace" field.
-func NamespaceHasPrefix(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldHasPrefix(FieldNamespace, v))
-}
-
-// NamespaceHasSuffix applies the HasSuffix predicate on the "namespace" field.
-func NamespaceHasSuffix(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldHasSuffix(FieldNamespace, v))
-}
-
-// NamespaceEqualFold applies the EqualFold predicate on the "namespace" field.
-func NamespaceEqualFold(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldEqualFold(FieldNamespace, v))
-}
-
-// NamespaceContainsFold applies the ContainsFold predicate on the "namespace" field.
-func NamespaceContainsFold(v string) predicate.TrashFile {
-	return predicate.TrashFile(sql.FieldContainsFold(FieldNamespace, v))
 }
 
 // MediaClassEQ applies the EQ predicate on the "media_class" field.

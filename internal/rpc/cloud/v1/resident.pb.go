@@ -610,8 +610,6 @@ type GetClaraTimelineResponse struct {
 	Process []*Event `protobuf:"bytes,4,rep,name=process,proto3" json:"process,omitempty"`
 	// Whether older messages precede the earliest message on the current page.
 	HasOlder bool `protobuf:"varint,5,opt,name=has_older,json=hasOlder,proto3" json:"has_older,omitempty"`
-	// Legacy plan mode flag. Always false for the personal Agent.
-	PlanMode bool `protobuf:"varint,6,opt,name=plan_mode,json=planMode,proto3" json:"plan_mode,omitempty"`
 	// Current message queue state.
 	Queue *MessageQueue `protobuf:"bytes,7,opt,name=queue,proto3" json:"queue,omitempty"`
 	// Context operations associated with the current timeline range.
@@ -687,13 +685,6 @@ func (x *GetClaraTimelineResponse) GetProcess() []*Event {
 func (x *GetClaraTimelineResponse) GetHasOlder() bool {
 	if x != nil {
 		return x.HasOlder
-	}
-	return false
-}
-
-func (x *GetClaraTimelineResponse) GetPlanMode() bool {
-	if x != nil {
-		return x.PlanMode
 	}
 	return false
 }
@@ -1163,20 +1154,19 @@ const file_cloud_v1_resident_proto_rawDesc = "" +
 	"\x05after\x18\x02 \x01(\x03R\x05after\x12\x16\n" +
 	"\x06before\x18\x03 \x01(\x03R\x06before\x12,\n" +
 	"\x0freactions_after\x18\x04 \x01(\x03H\x00R\x0ereactionsAfter\x88\x01\x01B\x12\n" +
-	"\x10_reactions_after\"\x86\x04\n" +
+	"\x10_reactions_after\"\xfa\x03\n" +
 	"\x18GetClaraTimelineResponse\x121\n" +
 	"\bmessages\x18\x01 \x03(\v2\x15.cloud.v1.ChatMessageR\bmessages\x12$\n" +
 	"\x05turns\x18\x02 \x03(\v2\x0e.cloud.v1.TurnR\x05turns\x12\x16\n" +
 	"\x06cursor\x18\x03 \x01(\x03R\x06cursor\x12)\n" +
 	"\aprocess\x18\x04 \x03(\v2\x0f.cloud.v1.EventR\aprocess\x12\x1b\n" +
-	"\thas_older\x18\x05 \x01(\bR\bhasOlder\x12\x1b\n" +
-	"\tplan_mode\x18\x06 \x01(\bR\bplanMode\x12,\n" +
+	"\thas_older\x18\x05 \x01(\bR\bhasOlder\x12,\n" +
 	"\x05queue\x18\a \x01(\v2\x16.cloud.v1.MessageQueueR\x05queue\x12I\n" +
 	"\x12context_operations\x18\b \x03(\v2\x1a.cloud.v1.ContextOperationR\x11contextOperations\x12A\n" +
 	"\treactions\x18\t \x03(\v2#.cloud.v1.ClaraMessageReactionStateR\treactions\x12+\n" +
 	"\x11timeline_revision\x18\n" +
 	" \x01(\x03R\x10timelineRevision\x12+\n" +
-	"\x11heartbeat_running\x18\v \x01(\bR\x10heartbeatRunning\"\x94\x01\n" +
+	"\x11heartbeat_running\x18\v \x01(\bR\x10heartbeatRunningJ\x04\b\x06\x10\aR\tplan_mode\"\x94\x01\n" +
 	"\x19ClaraMessageReactionState\x12\x1d\n" +
 	"\n" +
 	"message_id\x18\x01 \x01(\tR\tmessageId\x12\x1d\n" +

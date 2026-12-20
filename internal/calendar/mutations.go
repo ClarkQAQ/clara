@@ -12,7 +12,7 @@ import (
 	"clara/internal/db/ent/calendarentry"
 	"clara/internal/db/ent/calendaroperation"
 	"clara/internal/db/entstore"
-	"clara/internal/id"
+	"clara/pkg/util/id"
 )
 
 type action string

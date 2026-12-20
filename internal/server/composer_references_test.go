@@ -8,10 +8,10 @@ import (
 	"clara/internal/blob"
 	"clara/internal/config"
 	"clara/internal/db/entstore"
-	"clara/internal/id"
 	"clara/internal/knowledge"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/testutil/sharefixture"
+	"clara/pkg/util/id"
 
 	"connectrpc.com/connect"
 )

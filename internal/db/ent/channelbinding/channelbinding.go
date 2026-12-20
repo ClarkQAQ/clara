@@ -90,7 +90,6 @@ type Platform string
 // Platform values.
 const (
 	PlatformTelegram Platform = "telegram"
-	PlatformWecom    Platform = "wecom"
 	PlatformWechat   Platform = "wechat"
 )
 
@@ -101,7 +100,7 @@ func (pl Platform) String() string {
 // PlatformValidator is a validator for the "platform" field enum values. It is called by the builders before save.
 func PlatformValidator(pl Platform) error {
 	switch pl {
-	case PlatformTelegram, PlatformWecom, PlatformWechat:
+	case PlatformTelegram, PlatformWechat:
 		return nil
 	default:
 		return fmt.Errorf("channelbinding: invalid enum value for platform field: %q", pl)

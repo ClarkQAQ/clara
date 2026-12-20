@@ -391,10 +391,6 @@ type AutomationMessage struct {
 	BodyStatus string `protobuf:"bytes,8,opt,name=body_status,json=bodyStatus,proto3" json:"body_status,omitempty"`
 	// Subject tag supplied by the sender.
 	Topic string `protobuf:"bytes,9,opt,name=topic,proto3" json:"topic,omitempty"`
-	// Deprecated account-owner read time in Unix milliseconds. Only historical values are preserved.
-	//
-	// Deprecated: Marked as deprecated in cloud/v1/integrations.proto.
-	ReadAt int64 `protobuf:"varint,10,opt,name=read_at,json=readAt,proto3" json:"read_at,omitempty"`
 	// Whether the personal Agent has successfully read the message content.
 	ReadByClara   bool `protobuf:"varint,11,opt,name=read_by_clara,json=readByClara,proto3" json:"read_by_clara,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -492,14 +488,6 @@ func (x *AutomationMessage) GetTopic() string {
 		return x.Topic
 	}
 	return ""
-}
-
-// Deprecated: Marked as deprecated in cloud/v1/integrations.proto.
-func (x *AutomationMessage) GetReadAt() int64 {
-	if x != nil {
-		return x.ReadAt
-	}
-	return 0
 }
 
 func (x *AutomationMessage) GetReadByClara() bool {
@@ -1151,98 +1139,6 @@ func (x *AddAutomationMessageResponse) GetMessageId() string {
 	return ""
 }
 
-// MarkAutomationMessageReadRequest is a deprecated compatibility request that only checks message access.
-type MarkAutomationMessageReadRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// ID of the automation rule that owns the message.
-	AutomationId string `protobuf:"bytes,1,opt,name=automation_id,json=automationId,proto3" json:"automation_id,omitempty"`
-	// Message ID to check for access.
-	MessageId     string `protobuf:"bytes,2,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *MarkAutomationMessageReadRequest) Reset() {
-	*x = MarkAutomationMessageReadRequest{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[17]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *MarkAutomationMessageReadRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*MarkAutomationMessageReadRequest) ProtoMessage() {}
-
-func (x *MarkAutomationMessageReadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[17]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use MarkAutomationMessageReadRequest.ProtoReflect.Descriptor instead.
-func (*MarkAutomationMessageReadRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{17}
-}
-
-func (x *MarkAutomationMessageReadRequest) GetAutomationId() string {
-	if x != nil {
-		return x.AutomationId
-	}
-	return ""
-}
-
-func (x *MarkAutomationMessageReadRequest) GetMessageId() string {
-	if x != nil {
-		return x.MessageId
-	}
-	return ""
-}
-
-// MarkAutomationMessageReadResponse confirms the caller can access the message.
-type MarkAutomationMessageReadResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *MarkAutomationMessageReadResponse) Reset() {
-	*x = MarkAutomationMessageReadResponse{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[18]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *MarkAutomationMessageReadResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*MarkAutomationMessageReadResponse) ProtoMessage() {}
-
-func (x *MarkAutomationMessageReadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[18]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use MarkAutomationMessageReadResponse.ProtoReflect.Descriptor instead.
-func (*MarkAutomationMessageReadResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{18}
-}
-
 // DeleteAutomationMessageRequest removes a message from the specified rule's inbox.
 type DeleteAutomationMessageRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1256,7 +1152,7 @@ type DeleteAutomationMessageRequest struct {
 
 func (x *DeleteAutomationMessageRequest) Reset() {
 	*x = DeleteAutomationMessageRequest{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[19]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1268,7 +1164,7 @@ func (x *DeleteAutomationMessageRequest) String() string {
 func (*DeleteAutomationMessageRequest) ProtoMessage() {}
 
 func (x *DeleteAutomationMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[19]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1281,7 +1177,7 @@ func (x *DeleteAutomationMessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteAutomationMessageRequest.ProtoReflect.Descriptor instead.
 func (*DeleteAutomationMessageRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{19}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *DeleteAutomationMessageRequest) GetAutomationId() string {
@@ -1309,7 +1205,7 @@ type DeleteAutomationMessageResponse struct {
 
 func (x *DeleteAutomationMessageResponse) Reset() {
 	*x = DeleteAutomationMessageResponse{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[20]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1321,7 +1217,7 @@ func (x *DeleteAutomationMessageResponse) String() string {
 func (*DeleteAutomationMessageResponse) ProtoMessage() {}
 
 func (x *DeleteAutomationMessageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[20]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1334,7 +1230,7 @@ func (x *DeleteAutomationMessageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteAutomationMessageResponse.ProtoReflect.Descriptor instead.
 func (*DeleteAutomationMessageResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{20}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *DeleteAutomationMessageResponse) GetDeliveryCancelled() bool {
@@ -1357,7 +1253,7 @@ type RunAutomationNowRequest struct {
 
 func (x *RunAutomationNowRequest) Reset() {
 	*x = RunAutomationNowRequest{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[21]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1369,7 +1265,7 @@ func (x *RunAutomationNowRequest) String() string {
 func (*RunAutomationNowRequest) ProtoMessage() {}
 
 func (x *RunAutomationNowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[21]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1382,7 +1278,7 @@ func (x *RunAutomationNowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunAutomationNowRequest.ProtoReflect.Descriptor instead.
 func (*RunAutomationNowRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{21}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *RunAutomationNowRequest) GetAutomationId() string {
@@ -1410,7 +1306,7 @@ type RunAutomationNowResponse struct {
 
 func (x *RunAutomationNowResponse) Reset() {
 	*x = RunAutomationNowResponse{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[22]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1422,7 +1318,7 @@ func (x *RunAutomationNowResponse) String() string {
 func (*RunAutomationNowResponse) ProtoMessage() {}
 
 func (x *RunAutomationNowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[22]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1435,7 +1331,7 @@ func (x *RunAutomationNowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunAutomationNowResponse.ProtoReflect.Descriptor instead.
 func (*RunAutomationNowResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{22}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *RunAutomationNowResponse) GetId() string {
@@ -1456,7 +1352,7 @@ type GetAutomationInboxTokenRequest struct {
 
 func (x *GetAutomationInboxTokenRequest) Reset() {
 	*x = GetAutomationInboxTokenRequest{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[23]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1468,7 +1364,7 @@ func (x *GetAutomationInboxTokenRequest) String() string {
 func (*GetAutomationInboxTokenRequest) ProtoMessage() {}
 
 func (x *GetAutomationInboxTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[23]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1481,7 +1377,7 @@ func (x *GetAutomationInboxTokenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAutomationInboxTokenRequest.ProtoReflect.Descriptor instead.
 func (*GetAutomationInboxTokenRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{23}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *GetAutomationInboxTokenRequest) GetAutomationId() string {
@@ -1502,7 +1398,7 @@ type GetAutomationInboxTokenResponse struct {
 
 func (x *GetAutomationInboxTokenResponse) Reset() {
 	*x = GetAutomationInboxTokenResponse{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[24]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1514,7 +1410,7 @@ func (x *GetAutomationInboxTokenResponse) String() string {
 func (*GetAutomationInboxTokenResponse) ProtoMessage() {}
 
 func (x *GetAutomationInboxTokenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[24]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1527,7 +1423,7 @@ func (x *GetAutomationInboxTokenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAutomationInboxTokenResponse.ProtoReflect.Descriptor instead.
 func (*GetAutomationInboxTokenResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{24}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GetAutomationInboxTokenResponse) GetToken() string {
@@ -1548,7 +1444,7 @@ type RotateAutomationInboxTokenRequest struct {
 
 func (x *RotateAutomationInboxTokenRequest) Reset() {
 	*x = RotateAutomationInboxTokenRequest{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[25]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1560,7 +1456,7 @@ func (x *RotateAutomationInboxTokenRequest) String() string {
 func (*RotateAutomationInboxTokenRequest) ProtoMessage() {}
 
 func (x *RotateAutomationInboxTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[25]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1573,7 +1469,7 @@ func (x *RotateAutomationInboxTokenRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use RotateAutomationInboxTokenRequest.ProtoReflect.Descriptor instead.
 func (*RotateAutomationInboxTokenRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{25}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *RotateAutomationInboxTokenRequest) GetAutomationId() string {
@@ -1594,7 +1490,7 @@ type RotateAutomationInboxTokenResponse struct {
 
 func (x *RotateAutomationInboxTokenResponse) Reset() {
 	*x = RotateAutomationInboxTokenResponse{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[26]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1606,7 +1502,7 @@ func (x *RotateAutomationInboxTokenResponse) String() string {
 func (*RotateAutomationInboxTokenResponse) ProtoMessage() {}
 
 func (x *RotateAutomationInboxTokenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[26]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1619,7 +1515,7 @@ func (x *RotateAutomationInboxTokenResponse) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use RotateAutomationInboxTokenResponse.ProtoReflect.Descriptor instead.
 func (*RotateAutomationInboxTokenResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{26}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *RotateAutomationInboxTokenResponse) GetToken() string {
@@ -1644,7 +1540,7 @@ type TickSubscription struct {
 
 func (x *TickSubscription) Reset() {
 	*x = TickSubscription{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[27]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1656,7 +1552,7 @@ func (x *TickSubscription) String() string {
 func (*TickSubscription) ProtoMessage() {}
 
 func (x *TickSubscription) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[27]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1669,7 +1565,7 @@ func (x *TickSubscription) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TickSubscription.ProtoReflect.Descriptor instead.
 func (*TickSubscription) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{27}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *TickSubscription) GetId() string {
@@ -1693,67 +1589,6 @@ func (x *TickSubscription) GetLastCheckedAt() int64 {
 	return 0
 }
 
-// AgentTickFinding is a finding retained by a legacy web check.
-type AgentTickFinding struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Title         string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
-	Summary       string                 `protobuf:"bytes,2,opt,name=summary,proto3" json:"summary,omitempty"`
-	Url           string                 `protobuf:"bytes,3,opt,name=url,proto3" json:"url,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *AgentTickFinding) Reset() {
-	*x = AgentTickFinding{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[28]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AgentTickFinding) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AgentTickFinding) ProtoMessage() {}
-
-func (x *AgentTickFinding) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[28]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AgentTickFinding.ProtoReflect.Descriptor instead.
-func (*AgentTickFinding) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{28}
-}
-
-func (x *AgentTickFinding) GetTitle() string {
-	if x != nil {
-		return x.Title
-	}
-	return ""
-}
-
-func (x *AgentTickFinding) GetSummary() string {
-	if x != nil {
-		return x.Summary
-	}
-	return ""
-}
-
-func (x *AgentTickFinding) GetUrl() string {
-	if x != nil {
-		return x.Url
-	}
-	return ""
-}
-
 // AgentTickDelivery is an outgoing message batch accepted during a heartbeat.
 type AgentTickDelivery struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1769,7 +1604,7 @@ type AgentTickDelivery struct {
 
 func (x *AgentTickDelivery) Reset() {
 	*x = AgentTickDelivery{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[29]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1781,7 +1616,7 @@ func (x *AgentTickDelivery) String() string {
 func (*AgentTickDelivery) ProtoMessage() {}
 
 func (x *AgentTickDelivery) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[29]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1794,7 +1629,7 @@ func (x *AgentTickDelivery) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentTickDelivery.ProtoReflect.Descriptor instead.
 func (*AgentTickDelivery) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{29}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *AgentTickDelivery) GetMessageId() string {
@@ -1832,20 +1667,14 @@ type AgentTickRun struct {
 	ScheduledAt int64 `protobuf:"varint,5,opt,name=scheduled_at,json=scheduledAt,proto3" json:"scheduled_at,omitempty"`
 	StartedAt   int64 `protobuf:"varint,6,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
 	FinishedAt  int64 `protobuf:"varint,7,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
-	// Number of reported checks. Older runs counted web clues.
-	Checked  uint32              `protobuf:"varint,8,opt,name=checked,proto3" json:"checked,omitempty"`
-	Findings []*AgentTickFinding `protobuf:"bytes,9,rep,name=findings,proto3" json:"findings,omitempty"`
-	// Delivery state and destination of the legacy notification, when present.
-	NotificationState   string `protobuf:"bytes,10,opt,name=notification_state,json=notificationState,proto3" json:"notification_state,omitempty"`
-	NotificationChannel string `protobuf:"bytes,11,opt,name=notification_channel,json=notificationChannel,proto3" json:"notification_channel,omitempty"`
+	// Number of checks reported by the Agent.
+	Checked uint32 `protobuf:"varint,8,opt,name=checked,proto3" json:"checked,omitempty"`
 	// Result of the Agent loop: completed, unchanged, or failed.
 	OrganizationState string `protobuf:"bytes,12,opt,name=organization_state,json=organizationState,proto3" json:"organization_state,omitempty"`
 	// Optional summary reported by the Agent.
 	OrganizationSummary string `protobuf:"bytes,13,opt,name=organization_summary,json=organizationSummary,proto3" json:"organization_summary,omitempty"`
 	OrganizationReason  string `protobuf:"bytes,14,opt,name=organization_reason,json=organizationReason,proto3" json:"organization_reason,omitempty"`
-	// Stable identifier for the result of a legacy web check.
-	WebReason string `protobuf:"bytes,15,opt,name=web_reason,json=webReason,proto3" json:"web_reason,omitempty"`
-	// Outgoing message batches in send order, including the legacy notification if present.
+	// Outgoing message batches in send order.
 	Deliveries    []*AgentTickDelivery `protobuf:"bytes,16,rep,name=deliveries,proto3" json:"deliveries,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1853,7 +1682,7 @@ type AgentTickRun struct {
 
 func (x *AgentTickRun) Reset() {
 	*x = AgentTickRun{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[30]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1865,7 +1694,7 @@ func (x *AgentTickRun) String() string {
 func (*AgentTickRun) ProtoMessage() {}
 
 func (x *AgentTickRun) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[30]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1878,7 +1707,7 @@ func (x *AgentTickRun) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentTickRun.ProtoReflect.Descriptor instead.
 func (*AgentTickRun) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{30}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *AgentTickRun) GetId() string {
@@ -1937,27 +1766,6 @@ func (x *AgentTickRun) GetChecked() uint32 {
 	return 0
 }
 
-func (x *AgentTickRun) GetFindings() []*AgentTickFinding {
-	if x != nil {
-		return x.Findings
-	}
-	return nil
-}
-
-func (x *AgentTickRun) GetNotificationState() string {
-	if x != nil {
-		return x.NotificationState
-	}
-	return ""
-}
-
-func (x *AgentTickRun) GetNotificationChannel() string {
-	if x != nil {
-		return x.NotificationChannel
-	}
-	return ""
-}
-
 func (x *AgentTickRun) GetOrganizationState() string {
 	if x != nil {
 		return x.OrganizationState
@@ -1975,13 +1783,6 @@ func (x *AgentTickRun) GetOrganizationSummary() string {
 func (x *AgentTickRun) GetOrganizationReason() string {
 	if x != nil {
 		return x.OrganizationReason
-	}
-	return ""
-}
-
-func (x *AgentTickRun) GetWebReason() string {
-	if x != nil {
-		return x.WebReason
 	}
 	return ""
 }
@@ -2006,7 +1807,7 @@ type ListAgentTicksRequest struct {
 
 func (x *ListAgentTicksRequest) Reset() {
 	*x = ListAgentTicksRequest{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[31]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2018,7 +1819,7 @@ func (x *ListAgentTicksRequest) String() string {
 func (*ListAgentTicksRequest) ProtoMessage() {}
 
 func (x *ListAgentTicksRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[31]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2031,7 +1832,7 @@ func (x *ListAgentTicksRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAgentTicksRequest.ProtoReflect.Descriptor instead.
 func (*ListAgentTicksRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{31}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ListAgentTicksRequest) GetStatus() string {
@@ -2073,7 +1874,7 @@ type ListAgentTicksResponse struct {
 
 func (x *ListAgentTicksResponse) Reset() {
 	*x = ListAgentTicksResponse{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[32]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2085,7 +1886,7 @@ func (x *ListAgentTicksResponse) String() string {
 func (*ListAgentTicksResponse) ProtoMessage() {}
 
 func (x *ListAgentTicksResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[32]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2098,7 +1899,7 @@ func (x *ListAgentTicksResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAgentTicksResponse.ProtoReflect.Descriptor instead.
 func (*ListAgentTicksResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{32}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ListAgentTicksResponse) GetIntervalMs() int64 {
@@ -2158,7 +1959,7 @@ type ListTickSubscriptionsRequest struct {
 
 func (x *ListTickSubscriptionsRequest) Reset() {
 	*x = ListTickSubscriptionsRequest{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[33]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2170,7 +1971,7 @@ func (x *ListTickSubscriptionsRequest) String() string {
 func (*ListTickSubscriptionsRequest) ProtoMessage() {}
 
 func (x *ListTickSubscriptionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[33]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2183,7 +1984,7 @@ func (x *ListTickSubscriptionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTickSubscriptionsRequest.ProtoReflect.Descriptor instead.
 func (*ListTickSubscriptionsRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{33}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{30}
 }
 
 type ListTickSubscriptionsResponse struct {
@@ -2195,7 +1996,7 @@ type ListTickSubscriptionsResponse struct {
 
 func (x *ListTickSubscriptionsResponse) Reset() {
 	*x = ListTickSubscriptionsResponse{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[34]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2207,7 +2008,7 @@ func (x *ListTickSubscriptionsResponse) String() string {
 func (*ListTickSubscriptionsResponse) ProtoMessage() {}
 
 func (x *ListTickSubscriptionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[34]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2220,7 +2021,7 @@ func (x *ListTickSubscriptionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTickSubscriptionsResponse.ProtoReflect.Descriptor instead.
 func (*ListTickSubscriptionsResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{34}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ListTickSubscriptionsResponse) GetSubscriptions() []*TickSubscription {
@@ -2241,7 +2042,7 @@ type PutTickSubscriptionRequest struct {
 
 func (x *PutTickSubscriptionRequest) Reset() {
 	*x = PutTickSubscriptionRequest{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[35]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2253,7 +2054,7 @@ func (x *PutTickSubscriptionRequest) String() string {
 func (*PutTickSubscriptionRequest) ProtoMessage() {}
 
 func (x *PutTickSubscriptionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[35]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2266,7 +2067,7 @@ func (x *PutTickSubscriptionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutTickSubscriptionRequest.ProtoReflect.Descriptor instead.
 func (*PutTickSubscriptionRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{35}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *PutTickSubscriptionRequest) GetId() string {
@@ -2292,7 +2093,7 @@ type PutTickSubscriptionResponse struct {
 
 func (x *PutTickSubscriptionResponse) Reset() {
 	*x = PutTickSubscriptionResponse{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[36]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2304,7 +2105,7 @@ func (x *PutTickSubscriptionResponse) String() string {
 func (*PutTickSubscriptionResponse) ProtoMessage() {}
 
 func (x *PutTickSubscriptionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[36]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2317,7 +2118,7 @@ func (x *PutTickSubscriptionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutTickSubscriptionResponse.ProtoReflect.Descriptor instead.
 func (*PutTickSubscriptionResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{36}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *PutTickSubscriptionResponse) GetSubscription() *TickSubscription {
@@ -2336,7 +2137,7 @@ type DeleteTickSubscriptionRequest struct {
 
 func (x *DeleteTickSubscriptionRequest) Reset() {
 	*x = DeleteTickSubscriptionRequest{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[37]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2348,7 +2149,7 @@ func (x *DeleteTickSubscriptionRequest) String() string {
 func (*DeleteTickSubscriptionRequest) ProtoMessage() {}
 
 func (x *DeleteTickSubscriptionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[37]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2361,7 +2162,7 @@ func (x *DeleteTickSubscriptionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteTickSubscriptionRequest.ProtoReflect.Descriptor instead.
 func (*DeleteTickSubscriptionRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{37}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *DeleteTickSubscriptionRequest) GetId() string {
@@ -2379,7 +2180,7 @@ type DeleteTickSubscriptionResponse struct {
 
 func (x *DeleteTickSubscriptionResponse) Reset() {
 	*x = DeleteTickSubscriptionResponse{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[38]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2391,7 +2192,7 @@ func (x *DeleteTickSubscriptionResponse) String() string {
 func (*DeleteTickSubscriptionResponse) ProtoMessage() {}
 
 func (x *DeleteTickSubscriptionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[38]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2404,7 +2205,7 @@ func (x *DeleteTickSubscriptionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteTickSubscriptionResponse.ProtoReflect.Descriptor instead.
 func (*DeleteTickSubscriptionResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{38}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{35}
 }
 
 // ListChannelsRequest lists messaging channel bindings on the current account.
@@ -2416,7 +2217,7 @@ type ListChannelsRequest struct {
 
 func (x *ListChannelsRequest) Reset() {
 	*x = ListChannelsRequest{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[39]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2428,7 +2229,7 @@ func (x *ListChannelsRequest) String() string {
 func (*ListChannelsRequest) ProtoMessage() {}
 
 func (x *ListChannelsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[39]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2441,7 +2242,7 @@ func (x *ListChannelsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChannelsRequest.ProtoReflect.Descriptor instead.
 func (*ListChannelsRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{39}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{36}
 }
 
 // ListChannelsResponse returns the current account's channel bindings.
@@ -2457,7 +2258,7 @@ type ListChannelsResponse struct {
 
 func (x *ListChannelsResponse) Reset() {
 	*x = ListChannelsResponse{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[40]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2469,7 +2270,7 @@ func (x *ListChannelsResponse) String() string {
 func (*ListChannelsResponse) ProtoMessage() {}
 
 func (x *ListChannelsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[40]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2482,7 +2283,7 @@ func (x *ListChannelsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChannelsResponse.ProtoReflect.Descriptor instead.
 func (*ListChannelsResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{40}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ListChannelsResponse) GetChannels() []*Channel {
@@ -2512,7 +2313,7 @@ type PutChannelRequest struct {
 
 func (x *PutChannelRequest) Reset() {
 	*x = PutChannelRequest{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[41]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2524,7 +2325,7 @@ func (x *PutChannelRequest) String() string {
 func (*PutChannelRequest) ProtoMessage() {}
 
 func (x *PutChannelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[41]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2537,7 +2338,7 @@ func (x *PutChannelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutChannelRequest.ProtoReflect.Descriptor instead.
 func (*PutChannelRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{41}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *PutChannelRequest) GetChannel() *Channel {
@@ -2565,7 +2366,7 @@ type PutChannelResponse struct {
 
 func (x *PutChannelResponse) Reset() {
 	*x = PutChannelResponse{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[42]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2577,7 +2378,7 @@ func (x *PutChannelResponse) String() string {
 func (*PutChannelResponse) ProtoMessage() {}
 
 func (x *PutChannelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[42]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2590,7 +2391,7 @@ func (x *PutChannelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutChannelResponse.ProtoReflect.Descriptor instead.
 func (*PutChannelResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{42}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *PutChannelResponse) GetChannel() *Channel {
@@ -2611,7 +2412,7 @@ type DeleteChannelRequest struct {
 
 func (x *DeleteChannelRequest) Reset() {
 	*x = DeleteChannelRequest{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[43]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2623,7 +2424,7 @@ func (x *DeleteChannelRequest) String() string {
 func (*DeleteChannelRequest) ProtoMessage() {}
 
 func (x *DeleteChannelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[43]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2636,7 +2437,7 @@ func (x *DeleteChannelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteChannelRequest.ProtoReflect.Descriptor instead.
 func (*DeleteChannelRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{43}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *DeleteChannelRequest) GetId() string {
@@ -2655,7 +2456,7 @@ type DeleteChannelResponse struct {
 
 func (x *DeleteChannelResponse) Reset() {
 	*x = DeleteChannelResponse{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[44]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2667,7 +2468,7 @@ func (x *DeleteChannelResponse) String() string {
 func (*DeleteChannelResponse) ProtoMessage() {}
 
 func (x *DeleteChannelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[44]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2680,7 +2481,7 @@ func (x *DeleteChannelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteChannelResponse.ProtoReflect.Descriptor instead.
 func (*DeleteChannelResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{44}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{41}
 }
 
 // CreateChannelPairingRequest issues a new shared chat bot pairing code for the current account.
@@ -2694,7 +2495,7 @@ type CreateChannelPairingRequest struct {
 
 func (x *CreateChannelPairingRequest) Reset() {
 	*x = CreateChannelPairingRequest{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[45]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2706,7 +2507,7 @@ func (x *CreateChannelPairingRequest) String() string {
 func (*CreateChannelPairingRequest) ProtoMessage() {}
 
 func (x *CreateChannelPairingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[45]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2719,7 +2520,7 @@ func (x *CreateChannelPairingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateChannelPairingRequest.ProtoReflect.Descriptor instead.
 func (*CreateChannelPairingRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{45}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *CreateChannelPairingRequest) GetPlatform() string {
@@ -2744,7 +2545,7 @@ type CreateChannelPairingResponse struct {
 
 func (x *CreateChannelPairingResponse) Reset() {
 	*x = CreateChannelPairingResponse{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[46]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2756,7 +2557,7 @@ func (x *CreateChannelPairingResponse) String() string {
 func (*CreateChannelPairingResponse) ProtoMessage() {}
 
 func (x *CreateChannelPairingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[46]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2769,7 +2570,7 @@ func (x *CreateChannelPairingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateChannelPairingResponse.ProtoReflect.Descriptor instead.
 func (*CreateChannelPairingResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{46}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *CreateChannelPairingResponse) GetId() string {
@@ -2804,7 +2605,7 @@ type CheckChannelPairingRequest struct {
 
 func (x *CheckChannelPairingRequest) Reset() {
 	*x = CheckChannelPairingRequest{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[47]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2816,7 +2617,7 @@ func (x *CheckChannelPairingRequest) String() string {
 func (*CheckChannelPairingRequest) ProtoMessage() {}
 
 func (x *CheckChannelPairingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[47]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2829,7 +2630,7 @@ func (x *CheckChannelPairingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckChannelPairingRequest.ProtoReflect.Descriptor instead.
 func (*CheckChannelPairingRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{47}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *CheckChannelPairingRequest) GetId() string {
@@ -2850,7 +2651,7 @@ type CheckChannelPairingResponse struct {
 
 func (x *CheckChannelPairingResponse) Reset() {
 	*x = CheckChannelPairingResponse{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[48]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2862,7 +2663,7 @@ func (x *CheckChannelPairingResponse) String() string {
 func (*CheckChannelPairingResponse) ProtoMessage() {}
 
 func (x *CheckChannelPairingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[48]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2875,7 +2676,7 @@ func (x *CheckChannelPairingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckChannelPairingResponse.ProtoReflect.Descriptor instead.
 func (*CheckChannelPairingResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{48}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *CheckChannelPairingResponse) GetStatus() string {
@@ -2894,7 +2695,7 @@ type StartWeChatRequest struct {
 
 func (x *StartWeChatRequest) Reset() {
 	*x = StartWeChatRequest{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[49]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2906,7 +2707,7 @@ func (x *StartWeChatRequest) String() string {
 func (*StartWeChatRequest) ProtoMessage() {}
 
 func (x *StartWeChatRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[49]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2919,7 +2720,7 @@ func (x *StartWeChatRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartWeChatRequest.ProtoReflect.Descriptor instead.
 func (*StartWeChatRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{49}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{46}
 }
 
 // StartWeChatResponse returns what to scan and the ID for polling progress.
@@ -2935,7 +2736,7 @@ type StartWeChatResponse struct {
 
 func (x *StartWeChatResponse) Reset() {
 	*x = StartWeChatResponse{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[50]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2947,7 +2748,7 @@ func (x *StartWeChatResponse) String() string {
 func (*StartWeChatResponse) ProtoMessage() {}
 
 func (x *StartWeChatResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[50]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2960,7 +2761,7 @@ func (x *StartWeChatResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartWeChatResponse.ProtoReflect.Descriptor instead.
 func (*StartWeChatResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{50}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *StartWeChatResponse) GetId() string {
@@ -2990,7 +2791,7 @@ type CheckWeChatRequest struct {
 
 func (x *CheckWeChatRequest) Reset() {
 	*x = CheckWeChatRequest{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[51]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3002,7 +2803,7 @@ func (x *CheckWeChatRequest) String() string {
 func (*CheckWeChatRequest) ProtoMessage() {}
 
 func (x *CheckWeChatRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[51]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3015,7 +2816,7 @@ func (x *CheckWeChatRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckWeChatRequest.ProtoReflect.Descriptor instead.
 func (*CheckWeChatRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{51}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *CheckWeChatRequest) GetId() string {
@@ -3043,7 +2844,7 @@ type CheckWeChatResponse struct {
 
 func (x *CheckWeChatResponse) Reset() {
 	*x = CheckWeChatResponse{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[52]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3055,7 +2856,7 @@ func (x *CheckWeChatResponse) String() string {
 func (*CheckWeChatResponse) ProtoMessage() {}
 
 func (x *CheckWeChatResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[52]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3068,7 +2869,7 @@ func (x *CheckWeChatResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckWeChatResponse.ProtoReflect.Descriptor instead.
 func (*CheckWeChatResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{52}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *CheckWeChatResponse) GetStatus() string {
@@ -3091,7 +2892,7 @@ type AutomationRunSummary struct {
 
 func (x *AutomationRunSummary) Reset() {
 	*x = AutomationRunSummary{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[53]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3103,7 +2904,7 @@ func (x *AutomationRunSummary) String() string {
 func (*AutomationRunSummary) ProtoMessage() {}
 
 func (x *AutomationRunSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[53]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3116,7 +2917,7 @@ func (x *AutomationRunSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AutomationRunSummary.ProtoReflect.Descriptor instead.
 func (*AutomationRunSummary) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{53}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *AutomationRunSummary) GetId() string {
@@ -3158,7 +2959,7 @@ type ListAutomationRunsRequest struct {
 
 func (x *ListAutomationRunsRequest) Reset() {
 	*x = ListAutomationRunsRequest{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[54]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3170,7 +2971,7 @@ func (x *ListAutomationRunsRequest) String() string {
 func (*ListAutomationRunsRequest) ProtoMessage() {}
 
 func (x *ListAutomationRunsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[54]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3183,7 +2984,7 @@ func (x *ListAutomationRunsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAutomationRunsRequest.ProtoReflect.Descriptor instead.
 func (*ListAutomationRunsRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{54}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *ListAutomationRunsRequest) GetAutomationId() string {
@@ -3210,7 +3011,7 @@ type ListAutomationRunsResponse struct {
 
 func (x *ListAutomationRunsResponse) Reset() {
 	*x = ListAutomationRunsResponse{}
-	mi := &file_cloud_v1_integrations_proto_msgTypes[55]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3222,7 +3023,7 @@ func (x *ListAutomationRunsResponse) String() string {
 func (*ListAutomationRunsResponse) ProtoMessage() {}
 
 func (x *ListAutomationRunsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_integrations_proto_msgTypes[55]
+	mi := &file_cloud_v1_integrations_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3235,7 +3036,7 @@ func (x *ListAutomationRunsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAutomationRunsResponse.ProtoReflect.Descriptor instead.
 func (*ListAutomationRunsResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{55}
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *ListAutomationRunsResponse) GetRuns() []*AutomationRunSummary {
@@ -3284,7 +3085,7 @@ const file_cloud_v1_integrations_proto_rawDesc = "" +
 	"\fhas_password\x18\x05 \x01(\bR\vhasPassword\x12&\n" +
 	"\x0flast_checked_at\x18\x06 \x01(\x03R\rlastCheckedAt\x12\x14\n" +
 	"\x05error\x18\a \x01(\tR\x05error\x128\n" +
-	"\ferror_detail\x18\b \x01(\v2\x15.cloud.v1.ErrorDetailR\verrorDetail\"\xb7\x02\n" +
+	"\ferror_detail\x18\b \x01(\v2\x15.cloud.v1.ErrorDetailR\verrorDetail\"\xa9\x02\n" +
 	"\x11AutomationMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04from\x18\x02 \x01(\tR\x04from\x12\x18\n" +
@@ -3296,10 +3097,9 @@ const file_cloud_v1_integrations_proto_rawDesc = "" +
 	"\tdelivered\x18\a \x01(\bR\tdelivered\x12\x1f\n" +
 	"\vbody_status\x18\b \x01(\tR\n" +
 	"bodyStatus\x12\x14\n" +
-	"\x05topic\x18\t \x01(\tR\x05topic\x12\x1b\n" +
-	"\aread_at\x18\n" +
-	" \x01(\x03B\x02\x18\x01R\x06readAt\x12\"\n" +
-	"\rread_by_clara\x18\v \x01(\bR\vreadByClara\"c\n" +
+	"\x05topic\x18\t \x01(\tR\x05topic\x12\"\n" +
+	"\rread_by_clara\x18\v \x01(\bR\vreadByClaraJ\x04\b\n" +
+	"\x10\vR\aread_at\"c\n" +
 	"\aChannel\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\bplatform\x18\x02 \x01(\tR\bplatform\x12\x12\n" +
@@ -3342,12 +3142,7 @@ const file_cloud_v1_integrations_proto_rawDesc = "" +
 	"\x04body\x18\x05 \x01(\tR\x04body\"=\n" +
 	"\x1cAddAutomationMessageResponse\x12\x1d\n" +
 	"\n" +
-	"message_id\x18\x01 \x01(\tR\tmessageId\"f\n" +
-	" MarkAutomationMessageReadRequest\x12#\n" +
-	"\rautomation_id\x18\x01 \x01(\tR\fautomationId\x12\x1d\n" +
-	"\n" +
-	"message_id\x18\x02 \x01(\tR\tmessageId\"#\n" +
-	"!MarkAutomationMessageReadResponse\"d\n" +
+	"message_id\x18\x01 \x01(\tR\tmessageId\"d\n" +
 	"\x1eDeleteAutomationMessageRequest\x12#\n" +
 	"\rautomation_id\x18\x01 \x01(\tR\fautomationId\x12\x1d\n" +
 	"\n" +
@@ -3371,16 +3166,12 @@ const file_cloud_v1_integrations_proto_rawDesc = "" +
 	"\x10TickSubscription\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06target\x18\x02 \x01(\tR\x06target\x12&\n" +
-	"\x0flast_checked_at\x18\x03 \x01(\x03R\rlastCheckedAt\"T\n" +
-	"\x10AgentTickFinding\x12\x14\n" +
-	"\x05title\x18\x01 \x01(\tR\x05title\x12\x18\n" +
-	"\asummary\x18\x02 \x01(\tR\asummary\x12\x10\n" +
-	"\x03url\x18\x03 \x01(\tR\x03url\"b\n" +
+	"\x0flast_checked_at\x18\x03 \x01(\x03R\rlastCheckedAt\"b\n" +
 	"\x11AgentTickDelivery\x12\x1d\n" +
 	"\n" +
 	"message_id\x18\x01 \x01(\tR\tmessageId\x12\x18\n" +
 	"\achannel\x18\x02 \x01(\tR\achannel\x12\x14\n" +
-	"\x05state\x18\x03 \x01(\tR\x05state\"\xec\x04\n" +
+	"\x05state\x18\x03 \x01(\tR\x05state\"\x8b\x04\n" +
 	"\fAgentTickRun\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\atrigger\x18\x02 \x01(\tR\atrigger\x12\x14\n" +
@@ -3391,19 +3182,16 @@ const file_cloud_v1_integrations_proto_rawDesc = "" +
 	"started_at\x18\x06 \x01(\x03R\tstartedAt\x12\x1f\n" +
 	"\vfinished_at\x18\a \x01(\x03R\n" +
 	"finishedAt\x12\x18\n" +
-	"\achecked\x18\b \x01(\rR\achecked\x126\n" +
-	"\bfindings\x18\t \x03(\v2\x1a.cloud.v1.AgentTickFindingR\bfindings\x12-\n" +
-	"\x12notification_state\x18\n" +
-	" \x01(\tR\x11notificationState\x121\n" +
-	"\x14notification_channel\x18\v \x01(\tR\x13notificationChannel\x12-\n" +
+	"\achecked\x18\b \x01(\rR\achecked\x12-\n" +
 	"\x12organization_state\x18\f \x01(\tR\x11organizationState\x121\n" +
 	"\x14organization_summary\x18\r \x01(\tR\x13organizationSummary\x12/\n" +
-	"\x13organization_reason\x18\x0e \x01(\tR\x12organizationReason\x12\x1d\n" +
-	"\n" +
-	"web_reason\x18\x0f \x01(\tR\twebReason\x12;\n" +
+	"\x13organization_reason\x18\x0e \x01(\tR\x12organizationReason\x12;\n" +
 	"\n" +
 	"deliveries\x18\x10 \x03(\v2\x1b.cloud.v1.AgentTickDeliveryR\n" +
-	"deliveries\"n\n" +
+	"deliveriesJ\x04\b\t\x10\n" +
+	"J\x04\b\n" +
+	"\x10\vJ\x04\b\v\x10\fJ\x04\b\x0f\x10\x10R\bfindingsR\x12notification_stateR\x14notification_channelR\n" +
+	"web_reason\"n\n" +
 	"\x15ListAgentTicksRequest\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12%\n" +
 	"\x0ehide_scheduled\x18\x03 \x01(\bR\rhideScheduled\x12\x16\n" +
@@ -3489,7 +3277,7 @@ func file_cloud_v1_integrations_proto_rawDescGZIP() []byte {
 	return file_cloud_v1_integrations_proto_rawDescData
 }
 
-var file_cloud_v1_integrations_proto_msgTypes = make([]protoimpl.MessageInfo, 56)
+var file_cloud_v1_integrations_proto_msgTypes = make([]protoimpl.MessageInfo, 53)
 var file_cloud_v1_integrations_proto_goTypes = []any{
 	(*Automation)(nil),                         // 0: cloud.v1.Automation
 	(*AutomationCronTrigger)(nil),              // 1: cloud.v1.AutomationCronTrigger
@@ -3508,71 +3296,67 @@ var file_cloud_v1_integrations_proto_goTypes = []any{
 	(*ListAutomationMessagesResponse)(nil),     // 14: cloud.v1.ListAutomationMessagesResponse
 	(*AddAutomationMessageRequest)(nil),        // 15: cloud.v1.AddAutomationMessageRequest
 	(*AddAutomationMessageResponse)(nil),       // 16: cloud.v1.AddAutomationMessageResponse
-	(*MarkAutomationMessageReadRequest)(nil),   // 17: cloud.v1.MarkAutomationMessageReadRequest
-	(*MarkAutomationMessageReadResponse)(nil),  // 18: cloud.v1.MarkAutomationMessageReadResponse
-	(*DeleteAutomationMessageRequest)(nil),     // 19: cloud.v1.DeleteAutomationMessageRequest
-	(*DeleteAutomationMessageResponse)(nil),    // 20: cloud.v1.DeleteAutomationMessageResponse
-	(*RunAutomationNowRequest)(nil),            // 21: cloud.v1.RunAutomationNowRequest
-	(*RunAutomationNowResponse)(nil),           // 22: cloud.v1.RunAutomationNowResponse
-	(*GetAutomationInboxTokenRequest)(nil),     // 23: cloud.v1.GetAutomationInboxTokenRequest
-	(*GetAutomationInboxTokenResponse)(nil),    // 24: cloud.v1.GetAutomationInboxTokenResponse
-	(*RotateAutomationInboxTokenRequest)(nil),  // 25: cloud.v1.RotateAutomationInboxTokenRequest
-	(*RotateAutomationInboxTokenResponse)(nil), // 26: cloud.v1.RotateAutomationInboxTokenResponse
-	(*TickSubscription)(nil),                   // 27: cloud.v1.TickSubscription
-	(*AgentTickFinding)(nil),                   // 28: cloud.v1.AgentTickFinding
-	(*AgentTickDelivery)(nil),                  // 29: cloud.v1.AgentTickDelivery
-	(*AgentTickRun)(nil),                       // 30: cloud.v1.AgentTickRun
-	(*ListAgentTicksRequest)(nil),              // 31: cloud.v1.ListAgentTicksRequest
-	(*ListAgentTicksResponse)(nil),             // 32: cloud.v1.ListAgentTicksResponse
-	(*ListTickSubscriptionsRequest)(nil),       // 33: cloud.v1.ListTickSubscriptionsRequest
-	(*ListTickSubscriptionsResponse)(nil),      // 34: cloud.v1.ListTickSubscriptionsResponse
-	(*PutTickSubscriptionRequest)(nil),         // 35: cloud.v1.PutTickSubscriptionRequest
-	(*PutTickSubscriptionResponse)(nil),        // 36: cloud.v1.PutTickSubscriptionResponse
-	(*DeleteTickSubscriptionRequest)(nil),      // 37: cloud.v1.DeleteTickSubscriptionRequest
-	(*DeleteTickSubscriptionResponse)(nil),     // 38: cloud.v1.DeleteTickSubscriptionResponse
-	(*ListChannelsRequest)(nil),                // 39: cloud.v1.ListChannelsRequest
-	(*ListChannelsResponse)(nil),               // 40: cloud.v1.ListChannelsResponse
-	(*PutChannelRequest)(nil),                  // 41: cloud.v1.PutChannelRequest
-	(*PutChannelResponse)(nil),                 // 42: cloud.v1.PutChannelResponse
-	(*DeleteChannelRequest)(nil),               // 43: cloud.v1.DeleteChannelRequest
-	(*DeleteChannelResponse)(nil),              // 44: cloud.v1.DeleteChannelResponse
-	(*CreateChannelPairingRequest)(nil),        // 45: cloud.v1.CreateChannelPairingRequest
-	(*CreateChannelPairingResponse)(nil),       // 46: cloud.v1.CreateChannelPairingResponse
-	(*CheckChannelPairingRequest)(nil),         // 47: cloud.v1.CheckChannelPairingRequest
-	(*CheckChannelPairingResponse)(nil),        // 48: cloud.v1.CheckChannelPairingResponse
-	(*StartWeChatRequest)(nil),                 // 49: cloud.v1.StartWeChatRequest
-	(*StartWeChatResponse)(nil),                // 50: cloud.v1.StartWeChatResponse
-	(*CheckWeChatRequest)(nil),                 // 51: cloud.v1.CheckWeChatRequest
-	(*CheckWeChatResponse)(nil),                // 52: cloud.v1.CheckWeChatResponse
-	(*AutomationRunSummary)(nil),               // 53: cloud.v1.AutomationRunSummary
-	(*ListAutomationRunsRequest)(nil),          // 54: cloud.v1.ListAutomationRunsRequest
-	(*ListAutomationRunsResponse)(nil),         // 55: cloud.v1.ListAutomationRunsResponse
-	(*ErrorDetail)(nil),                        // 56: cloud.v1.ErrorDetail
+	(*DeleteAutomationMessageRequest)(nil),     // 17: cloud.v1.DeleteAutomationMessageRequest
+	(*DeleteAutomationMessageResponse)(nil),    // 18: cloud.v1.DeleteAutomationMessageResponse
+	(*RunAutomationNowRequest)(nil),            // 19: cloud.v1.RunAutomationNowRequest
+	(*RunAutomationNowResponse)(nil),           // 20: cloud.v1.RunAutomationNowResponse
+	(*GetAutomationInboxTokenRequest)(nil),     // 21: cloud.v1.GetAutomationInboxTokenRequest
+	(*GetAutomationInboxTokenResponse)(nil),    // 22: cloud.v1.GetAutomationInboxTokenResponse
+	(*RotateAutomationInboxTokenRequest)(nil),  // 23: cloud.v1.RotateAutomationInboxTokenRequest
+	(*RotateAutomationInboxTokenResponse)(nil), // 24: cloud.v1.RotateAutomationInboxTokenResponse
+	(*TickSubscription)(nil),                   // 25: cloud.v1.TickSubscription
+	(*AgentTickDelivery)(nil),                  // 26: cloud.v1.AgentTickDelivery
+	(*AgentTickRun)(nil),                       // 27: cloud.v1.AgentTickRun
+	(*ListAgentTicksRequest)(nil),              // 28: cloud.v1.ListAgentTicksRequest
+	(*ListAgentTicksResponse)(nil),             // 29: cloud.v1.ListAgentTicksResponse
+	(*ListTickSubscriptionsRequest)(nil),       // 30: cloud.v1.ListTickSubscriptionsRequest
+	(*ListTickSubscriptionsResponse)(nil),      // 31: cloud.v1.ListTickSubscriptionsResponse
+	(*PutTickSubscriptionRequest)(nil),         // 32: cloud.v1.PutTickSubscriptionRequest
+	(*PutTickSubscriptionResponse)(nil),        // 33: cloud.v1.PutTickSubscriptionResponse
+	(*DeleteTickSubscriptionRequest)(nil),      // 34: cloud.v1.DeleteTickSubscriptionRequest
+	(*DeleteTickSubscriptionResponse)(nil),     // 35: cloud.v1.DeleteTickSubscriptionResponse
+	(*ListChannelsRequest)(nil),                // 36: cloud.v1.ListChannelsRequest
+	(*ListChannelsResponse)(nil),               // 37: cloud.v1.ListChannelsResponse
+	(*PutChannelRequest)(nil),                  // 38: cloud.v1.PutChannelRequest
+	(*PutChannelResponse)(nil),                 // 39: cloud.v1.PutChannelResponse
+	(*DeleteChannelRequest)(nil),               // 40: cloud.v1.DeleteChannelRequest
+	(*DeleteChannelResponse)(nil),              // 41: cloud.v1.DeleteChannelResponse
+	(*CreateChannelPairingRequest)(nil),        // 42: cloud.v1.CreateChannelPairingRequest
+	(*CreateChannelPairingResponse)(nil),       // 43: cloud.v1.CreateChannelPairingResponse
+	(*CheckChannelPairingRequest)(nil),         // 44: cloud.v1.CheckChannelPairingRequest
+	(*CheckChannelPairingResponse)(nil),        // 45: cloud.v1.CheckChannelPairingResponse
+	(*StartWeChatRequest)(nil),                 // 46: cloud.v1.StartWeChatRequest
+	(*StartWeChatResponse)(nil),                // 47: cloud.v1.StartWeChatResponse
+	(*CheckWeChatRequest)(nil),                 // 48: cloud.v1.CheckWeChatRequest
+	(*CheckWeChatResponse)(nil),                // 49: cloud.v1.CheckWeChatResponse
+	(*AutomationRunSummary)(nil),               // 50: cloud.v1.AutomationRunSummary
+	(*ListAutomationRunsRequest)(nil),          // 51: cloud.v1.ListAutomationRunsRequest
+	(*ListAutomationRunsResponse)(nil),         // 52: cloud.v1.ListAutomationRunsResponse
+	(*ErrorDetail)(nil),                        // 53: cloud.v1.ErrorDetail
 }
 var file_cloud_v1_integrations_proto_depIdxs = []int32{
 	1,  // 0: cloud.v1.Automation.cron:type_name -> cloud.v1.AutomationCronTrigger
 	2,  // 1: cloud.v1.Automation.inbox:type_name -> cloud.v1.AutomationInboxTrigger
 	3,  // 2: cloud.v1.Automation.imap:type_name -> cloud.v1.AutomationImapTrigger
-	56, // 3: cloud.v1.AutomationImapTrigger.error_detail:type_name -> cloud.v1.ErrorDetail
+	53, // 3: cloud.v1.AutomationImapTrigger.error_detail:type_name -> cloud.v1.ErrorDetail
 	0,  // 4: cloud.v1.ListAutomationsResponse.automations:type_name -> cloud.v1.Automation
 	0,  // 5: cloud.v1.PutAutomationRequest.automation:type_name -> cloud.v1.Automation
 	0,  // 6: cloud.v1.PutAutomationResponse.automation:type_name -> cloud.v1.Automation
 	4,  // 7: cloud.v1.ListAutomationMessagesResponse.messages:type_name -> cloud.v1.AutomationMessage
-	28, // 8: cloud.v1.AgentTickRun.findings:type_name -> cloud.v1.AgentTickFinding
-	29, // 9: cloud.v1.AgentTickRun.deliveries:type_name -> cloud.v1.AgentTickDelivery
-	30, // 10: cloud.v1.ListAgentTicksResponse.runs:type_name -> cloud.v1.AgentTickRun
-	27, // 11: cloud.v1.ListTickSubscriptionsResponse.subscriptions:type_name -> cloud.v1.TickSubscription
-	27, // 12: cloud.v1.PutTickSubscriptionResponse.subscription:type_name -> cloud.v1.TickSubscription
-	5,  // 13: cloud.v1.ListChannelsResponse.channels:type_name -> cloud.v1.Channel
-	6,  // 14: cloud.v1.ListChannelsResponse.bots:type_name -> cloud.v1.ChannelBot
-	5,  // 15: cloud.v1.PutChannelRequest.channel:type_name -> cloud.v1.Channel
-	5,  // 16: cloud.v1.PutChannelResponse.channel:type_name -> cloud.v1.Channel
-	53, // 17: cloud.v1.ListAutomationRunsResponse.runs:type_name -> cloud.v1.AutomationRunSummary
-	18, // [18:18] is the sub-list for method output_type
-	18, // [18:18] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	26, // 8: cloud.v1.AgentTickRun.deliveries:type_name -> cloud.v1.AgentTickDelivery
+	27, // 9: cloud.v1.ListAgentTicksResponse.runs:type_name -> cloud.v1.AgentTickRun
+	25, // 10: cloud.v1.ListTickSubscriptionsResponse.subscriptions:type_name -> cloud.v1.TickSubscription
+	25, // 11: cloud.v1.PutTickSubscriptionResponse.subscription:type_name -> cloud.v1.TickSubscription
+	5,  // 12: cloud.v1.ListChannelsResponse.channels:type_name -> cloud.v1.Channel
+	6,  // 13: cloud.v1.ListChannelsResponse.bots:type_name -> cloud.v1.ChannelBot
+	5,  // 14: cloud.v1.PutChannelRequest.channel:type_name -> cloud.v1.Channel
+	5,  // 15: cloud.v1.PutChannelResponse.channel:type_name -> cloud.v1.Channel
+	50, // 16: cloud.v1.ListAutomationRunsResponse.runs:type_name -> cloud.v1.AutomationRunSummary
+	17, // [17:17] is the sub-list for method output_type
+	17, // [17:17] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_cloud_v1_integrations_proto_init() }
@@ -3592,7 +3376,7 @@ func file_cloud_v1_integrations_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cloud_v1_integrations_proto_rawDesc), len(file_cloud_v1_integrations_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   56,
+			NumMessages:   53,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -12,7 +12,6 @@ import (
 	"clara/internal/db/ent/conversationtitlejob"
 	"clara/internal/db/ent/delegation"
 	"clara/internal/db/ent/event"
-	"clara/internal/db/ent/goal"
 	"clara/internal/db/ent/message"
 	"clara/internal/db/ent/questionwait"
 	"clara/internal/db/ent/queueoperation"
@@ -405,20 +404,6 @@ func (_c *ConversationCreate) SetNillableBranchAfterMessageSequence(v *int64) *C
 	return _c
 }
 
-// SetKnowledgePageID sets the "knowledge_page_id" field.
-func (_c *ConversationCreate) SetKnowledgePageID(v string) *ConversationCreate {
-	_c.mutation.SetKnowledgePageID(v)
-	return _c
-}
-
-// SetNillableKnowledgePageID sets the "knowledge_page_id" field if the given value is not nil.
-func (_c *ConversationCreate) SetNillableKnowledgePageID(v *string) *ConversationCreate {
-	if v != nil {
-		_c.SetKnowledgePageID(*v)
-	}
-	return _c
-}
-
 // SetMeta sets the "meta" field.
 func (_c *ConversationCreate) SetMeta(v jsontext.Value) *ConversationCreate {
 	_c.mutation.SetMeta(v)
@@ -547,25 +532,6 @@ func (_c *ConversationCreate) AddEvents(v ...*Event) *ConversationCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddEventIDs(ids...)
-}
-
-// SetGoalsID sets the "goals" edge to the Goal entity by ID.
-func (_c *ConversationCreate) SetGoalsID(id string) *ConversationCreate {
-	_c.mutation.SetGoalsID(id)
-	return _c
-}
-
-// SetNillableGoalsID sets the "goals" edge to the Goal entity by ID if the given value is not nil.
-func (_c *ConversationCreate) SetNillableGoalsID(id *string) *ConversationCreate {
-	if id != nil {
-		_c = _c.SetGoalsID(*id)
-	}
-	return _c
-}
-
-// SetGoals sets the "goals" edge to the Goal entity.
-func (_c *ConversationCreate) SetGoals(v *Goal) *ConversationCreate {
-	return _c.SetGoalsID(v.ID)
 }
 
 // AddMessageIDs adds the "messages" edge to the Message entity by IDs.
@@ -804,10 +770,6 @@ func (_c *ConversationCreate) defaults() {
 		v := conversation.DefaultBranchAfterMessageSequence
 		_c.mutation.SetBranchAfterMessageSequence(v)
 	}
-	if _, ok := _c.mutation.KnowledgePageID(); !ok {
-		v := conversation.DefaultKnowledgePageID
-		_c.mutation.SetKnowledgePageID(v)
-	}
 	if _, ok := _c.mutation.Meta(); !ok {
 		v := conversation.DefaultMeta
 		_c.mutation.SetMeta(v)
@@ -901,9 +863,6 @@ func (_c *ConversationCreate) check() error {
 	}
 	if _, ok := _c.mutation.BranchAfterMessageSequence(); !ok {
 		return &ValidationError{Name: "branch_after_message_sequence", err: errors.New(`ent: missing required field "Conversation.branch_after_message_sequence"`)}
-	}
-	if _, ok := _c.mutation.KnowledgePageID(); !ok {
-		return &ValidationError{Name: "knowledge_page_id", err: errors.New(`ent: missing required field "Conversation.knowledge_page_id"`)}
 	}
 	if v, ok := _c.mutation.ID(); ok {
 		if err := conversation.IDValidator(v); err != nil {
@@ -1061,10 +1020,6 @@ func (_c *ConversationCreate) createSpec() (*Conversation, *sqlgraph.CreateSpec)
 		_spec.SetField(conversation.FieldBranchAfterMessageSequence, field.TypeInt64, value)
 		_node.BranchAfterMessageSequence = value
 	}
-	if value, ok := _c.mutation.KnowledgePageID(); ok {
-		_spec.SetField(conversation.FieldKnowledgePageID, field.TypeString, value)
-		_node.KnowledgePageID = value
-	}
 	if value, ok := _c.mutation.Meta(); ok {
 		_spec.SetField(conversation.FieldMeta, field.TypeJSON, value)
 		_node.Meta = value
@@ -1191,22 +1146,6 @@ func (_c *ConversationCreate) createSpec() (*Conversation, *sqlgraph.CreateSpec)
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(event.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges = append(_spec.Edges, edge)
-	}
-	if nodes := _c.mutation.GoalsIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2O,
-			Inverse: false,
-			Table:   conversation.GoalsTable,
-			Columns: []string{conversation.GoalsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(goal.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {
@@ -1762,18 +1701,6 @@ func (u *ConversationUpsert) AddBranchAfterMessageSequence(v int64) *Conversatio
 	return u
 }
 
-// SetKnowledgePageID sets the "knowledge_page_id" field.
-func (u *ConversationUpsert) SetKnowledgePageID(v string) *ConversationUpsert {
-	u.Set(conversation.FieldKnowledgePageID, v)
-	return u
-}
-
-// UpdateKnowledgePageID sets the "knowledge_page_id" field to the value that was provided on create.
-func (u *ConversationUpsert) UpdateKnowledgePageID() *ConversationUpsert {
-	u.SetExcluded(conversation.FieldKnowledgePageID)
-	return u
-}
-
 // SetMeta sets the "meta" field.
 func (u *ConversationUpsert) SetMeta(v jsontext.Value) *ConversationUpsert {
 	u.Set(conversation.FieldMeta, v)
@@ -2288,20 +2215,6 @@ func (u *ConversationUpsertOne) AddBranchAfterMessageSequence(v int64) *Conversa
 func (u *ConversationUpsertOne) UpdateBranchAfterMessageSequence() *ConversationUpsertOne {
 	return u.Update(func(s *ConversationUpsert) {
 		s.UpdateBranchAfterMessageSequence()
-	})
-}
-
-// SetKnowledgePageID sets the "knowledge_page_id" field.
-func (u *ConversationUpsertOne) SetKnowledgePageID(v string) *ConversationUpsertOne {
-	return u.Update(func(s *ConversationUpsert) {
-		s.SetKnowledgePageID(v)
-	})
-}
-
-// UpdateKnowledgePageID sets the "knowledge_page_id" field to the value that was provided on create.
-func (u *ConversationUpsertOne) UpdateKnowledgePageID() *ConversationUpsertOne {
-	return u.Update(func(s *ConversationUpsert) {
-		s.UpdateKnowledgePageID()
 	})
 }
 
@@ -2989,20 +2902,6 @@ func (u *ConversationUpsertBulk) AddBranchAfterMessageSequence(v int64) *Convers
 func (u *ConversationUpsertBulk) UpdateBranchAfterMessageSequence() *ConversationUpsertBulk {
 	return u.Update(func(s *ConversationUpsert) {
 		s.UpdateBranchAfterMessageSequence()
-	})
-}
-
-// SetKnowledgePageID sets the "knowledge_page_id" field.
-func (u *ConversationUpsertBulk) SetKnowledgePageID(v string) *ConversationUpsertBulk {
-	return u.Update(func(s *ConversationUpsert) {
-		s.SetKnowledgePageID(v)
-	})
-}
-
-// UpdateKnowledgePageID sets the "knowledge_page_id" field to the value that was provided on create.
-func (u *ConversationUpsertBulk) UpdateKnowledgePageID() *ConversationUpsertBulk {
-	return u.Update(func(s *ConversationUpsert) {
-		s.UpdateKnowledgePageID()
 	})
 }
 

@@ -44,21 +44,15 @@ func TestDirectoryListingsPastTenThousandEntries(t *testing.T) {
 			return err
 		}
 		for offset := 0; offset < count; offset += fileBatchSize {
-			for _, scope := range []Scope{Space, ConversationFiles} {
-				rows := make([]*ent.FileCreate, 0, fileBatchSize)
-				for i := offset; i < min(count, offset+fileBatchSize); i++ {
-					name := fmt.Sprintf("/%05d", count-1-i)
-					entry := tx.File.Create().SetAccountID("one").SetNamespace(string(scope)).SetMode(0644).SetModifiedAt(1).SetDigest(digest)
-					if scope == Space {
-						entry.SetPath([]byte("/shared" + name)).SetLibraryParentID(folderID)
-					} else {
-						entry.SetPath([]byte(ConversationFileRoot + "/group" + name)).SetOriginConversationID(chat.ID)
-					}
-					rows = append(rows, entry)
-				}
-				if err := tx.File.CreateBulk(rows...).Exec(ctx); err != nil {
-					return err
-				}
+			rows := make([]*ent.FileCreate, 0, fileBatchSize)
+			for i := offset; i < min(count, offset+fileBatchSize); i++ {
+				name := fmt.Sprintf("/%05d", count-1-i)
+				entry := tx.File.Create().SetAccountID("one").SetNamespace(string(Space)).SetMode(0644).SetModifiedAt(1).SetDigest(digest)
+				entry.SetPath([]byte("/shared" + name)).SetLibraryParentID(folderID).SetMediaClass("text").SetOriginConversationID(chat.ID)
+				rows = append(rows, entry)
+			}
+			if err := tx.File.CreateBulk(rows...).Exec(ctx); err != nil {
+				return err
 			}
 		}
 		return nil
@@ -74,13 +68,17 @@ func TestDirectoryListingsPastTenThousandEntries(t *testing.T) {
 		if err != nil || len(folder) != count {
 			return fmt.Errorf("folder contains %d files: %v", len(folder), err)
 		}
-		files, err := store.ConversationWorkspaceFiles(ctx, tx, "one", chat.ID, ConversationFileRoot)
-		if err != nil || len(files) != count {
+		files, err := store.ConversationWorkspaceFiles(ctx, tx, "one", chat.ID, LibraryFileRoot)
+		if err != nil || len(files) != count+1 {
 			return fmt.Errorf("conversation contains %d files: %v", len(files), err)
+		}
+		byID := make(map[string]DownloadContent, len(files))
+		for _, file := range files {
+			byID[ChatFileID(file.Path)] = file
 		}
 		for i := range count {
 			name := fmt.Sprintf("/%05d", i)
-			if workspace[i].Path != "/shared"+name || folder[i].Path != attachment.Path+name || folder[i].Mode&0222 != 0 || files[i].Path != ConversationFileRoot+"/group"+name || files[i].Revision != digest {
+			if workspace[i].Path != "/shared"+name || folder[i].Path != attachment.Path+name || folder[i].Mode&0222 != 0 || byID[workspace[i].ID].Revision != digest {
 				return fmt.Errorf("inconsistent directory entry at %d", i)
 			}
 		}

@@ -4,7 +4,6 @@ package ent
 
 import (
 	"clara/internal/db/ent/conversation"
-	"clara/internal/db/ent/residentretiredrun"
 	"clara/internal/db/ent/run"
 	"fmt"
 	"strings"
@@ -64,15 +63,13 @@ type RunEdges struct {
 	ClaraMessageReactionCalls []*ClaraMessageReactionCall `json:"clara_message_reaction_calls,omitempty"`
 	// ConversationTitleJobs holds the value of the conversation_title_jobs edge.
 	ConversationTitleJobs []*ConversationTitleJob `json:"conversation_title_jobs,omitempty"`
-	// ResidentRetiredRuns holds the value of the resident_retired_runs edge.
-	ResidentRetiredRuns *ResidentRetiredRun `json:"resident_retired_runs,omitempty"`
 	// TurnInputs holds the value of the turn_inputs edge.
 	TurnInputs []*TurnInput `json:"turn_inputs,omitempty"`
 	// ContextUsage holds the value of the context_usage edge.
 	ContextUsage []*AgentContextRunUsage `json:"context_usage,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [6]bool
+	loadedTypes [5]bool
 }
 
 // ConversationOrErr returns the Conversation value or an error if the edge
@@ -104,21 +101,10 @@ func (e RunEdges) ConversationTitleJobsOrErr() ([]*ConversationTitleJob, error) 
 	return nil, &NotLoadedError{edge: "conversation_title_jobs"}
 }
 
-// ResidentRetiredRunsOrErr returns the ResidentRetiredRuns value or an error if the edge
-// was not loaded in eager-loading, or loaded but was not found.
-func (e RunEdges) ResidentRetiredRunsOrErr() (*ResidentRetiredRun, error) {
-	if e.ResidentRetiredRuns != nil {
-		return e.ResidentRetiredRuns, nil
-	} else if e.loadedTypes[3] {
-		return nil, &NotFoundError{label: residentretiredrun.Label}
-	}
-	return nil, &NotLoadedError{edge: "resident_retired_runs"}
-}
-
 // TurnInputsOrErr returns the TurnInputs value or an error if the edge
 // was not loaded in eager-loading.
 func (e RunEdges) TurnInputsOrErr() ([]*TurnInput, error) {
-	if e.loadedTypes[4] {
+	if e.loadedTypes[3] {
 		return e.TurnInputs, nil
 	}
 	return nil, &NotLoadedError{edge: "turn_inputs"}
@@ -127,7 +113,7 @@ func (e RunEdges) TurnInputsOrErr() ([]*TurnInput, error) {
 // ContextUsageOrErr returns the ContextUsage value or an error if the edge
 // was not loaded in eager-loading.
 func (e RunEdges) ContextUsageOrErr() ([]*AgentContextRunUsage, error) {
-	if e.loadedTypes[5] {
+	if e.loadedTypes[4] {
 		return e.ContextUsage, nil
 	}
 	return nil, &NotLoadedError{edge: "context_usage"}
@@ -290,11 +276,6 @@ func (_m *Run) QueryClaraMessageReactionCalls() *ClaraMessageReactionCallQuery {
 // QueryConversationTitleJobs queries the "conversation_title_jobs" edge of the Run entity.
 func (_m *Run) QueryConversationTitleJobs() *ConversationTitleJobQuery {
 	return NewRunClient(_m.config).QueryConversationTitleJobs(_m)
-}
-
-// QueryResidentRetiredRuns queries the "resident_retired_runs" edge of the Run entity.
-func (_m *Run) QueryResidentRetiredRuns() *ResidentRetiredRunQuery {
-	return NewRunClient(_m.config).QueryResidentRetiredRuns(_m)
 }
 
 // QueryTurnInputs queries the "turn_inputs" edge of the Run entity.

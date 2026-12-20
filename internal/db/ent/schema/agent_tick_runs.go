@@ -1,8 +1,6 @@
 package schema
 
 import (
-	"encoding/json"
-
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
@@ -30,13 +28,10 @@ func (AgentTickRun) Fields() []ent.Field {
 		field.String("organization_state").Default(""),
 		field.Text("organization_summary").Default(""),
 		field.String("organization_reason").Default(""),
-		field.String("web_reason").Default(""),
 		field.Int64("scheduled_at"),
 		field.Int64("started_at"),
 		field.Int64("finished_at").Default(0),
 		field.Int("checked").Default(0),
-		field.JSON("findings", json.RawMessage{}).Optional(),
-		field.String("message_id").Default(""),
 	}
 }
 

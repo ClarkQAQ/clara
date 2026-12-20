@@ -30,12 +30,6 @@ func (_c *TrashItemCreate) SetAccountID(v string) *TrashItemCreate {
 	return _c
 }
 
-// SetNamespace sets the "namespace" field.
-func (_c *TrashItemCreate) SetNamespace(v string) *TrashItemCreate {
-	_c.mutation.SetNamespace(v)
-	return _c
-}
-
 // SetPath sets the "path" field.
 func (_c *TrashItemCreate) SetPath(v string) *TrashItemCreate {
 	_c.mutation.SetPath(v)
@@ -129,9 +123,6 @@ func (_c *TrashItemCreate) check() error {
 	if _, ok := _c.mutation.AccountID(); !ok {
 		return &ValidationError{Name: "account_id", err: errors.New(`ent: missing required field "TrashItem.account_id"`)}
 	}
-	if _, ok := _c.mutation.Namespace(); !ok {
-		return &ValidationError{Name: "namespace", err: errors.New(`ent: missing required field "TrashItem.namespace"`)}
-	}
 	if _, ok := _c.mutation.Path(); !ok {
 		return &ValidationError{Name: "path", err: errors.New(`ent: missing required field "TrashItem.path"`)}
 	}
@@ -190,10 +181,6 @@ func (_c *TrashItemCreate) createSpec() (*TrashItem, *sqlgraph.CreateSpec) {
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
-	}
-	if value, ok := _c.mutation.Namespace(); ok {
-		_spec.SetField(trashitem.FieldNamespace, field.TypeString, value)
-		_node.Namespace = value
 	}
 	if value, ok := _c.mutation.Path(); ok {
 		_spec.SetField(trashitem.FieldPath, field.TypeString, value)
@@ -309,18 +296,6 @@ func (u *TrashItemUpsert) SetAccountID(v string) *TrashItemUpsert {
 // UpdateAccountID sets the "account_id" field to the value that was provided on create.
 func (u *TrashItemUpsert) UpdateAccountID() *TrashItemUpsert {
 	u.SetExcluded(trashitem.FieldAccountID)
-	return u
-}
-
-// SetNamespace sets the "namespace" field.
-func (u *TrashItemUpsert) SetNamespace(v string) *TrashItemUpsert {
-	u.Set(trashitem.FieldNamespace, v)
-	return u
-}
-
-// UpdateNamespace sets the "namespace" field to the value that was provided on create.
-func (u *TrashItemUpsert) UpdateNamespace() *TrashItemUpsert {
-	u.SetExcluded(trashitem.FieldNamespace)
 	return u
 }
 
@@ -461,20 +436,6 @@ func (u *TrashItemUpsertOne) SetAccountID(v string) *TrashItemUpsertOne {
 func (u *TrashItemUpsertOne) UpdateAccountID() *TrashItemUpsertOne {
 	return u.Update(func(s *TrashItemUpsert) {
 		s.UpdateAccountID()
-	})
-}
-
-// SetNamespace sets the "namespace" field.
-func (u *TrashItemUpsertOne) SetNamespace(v string) *TrashItemUpsertOne {
-	return u.Update(func(s *TrashItemUpsert) {
-		s.SetNamespace(v)
-	})
-}
-
-// UpdateNamespace sets the "namespace" field to the value that was provided on create.
-func (u *TrashItemUpsertOne) UpdateNamespace() *TrashItemUpsertOne {
-	return u.Update(func(s *TrashItemUpsert) {
-		s.UpdateNamespace()
 	})
 }
 
@@ -794,20 +755,6 @@ func (u *TrashItemUpsertBulk) SetAccountID(v string) *TrashItemUpsertBulk {
 func (u *TrashItemUpsertBulk) UpdateAccountID() *TrashItemUpsertBulk {
 	return u.Update(func(s *TrashItemUpsert) {
 		s.UpdateAccountID()
-	})
-}
-
-// SetNamespace sets the "namespace" field.
-func (u *TrashItemUpsertBulk) SetNamespace(v string) *TrashItemUpsertBulk {
-	return u.Update(func(s *TrashItemUpsert) {
-		s.SetNamespace(v)
-	})
-}
-
-// UpdateNamespace sets the "namespace" field to the value that was provided on create.
-func (u *TrashItemUpsertBulk) UpdateNamespace() *TrashItemUpsertBulk {
-	return u.Update(func(s *TrashItemUpsert) {
-		s.UpdateNamespace()
 	})
 }
 

@@ -1268,7 +1268,6 @@ Authorization: Bearer {{token}}
   "catalog": {
     "revision": "0",
     "currency": "<currency>",
-    "tiers": [],
     "defaultTierId": "<defaultTierId>",
     "topups": [],
     "plans": []
@@ -1963,8 +1962,7 @@ Authorization: Bearer {{token}}
 # SetMessageFeedback sets or clears current-account feedback on an assistant reply.
 # id (string) — ID of the conversation that contains the message.
 # messageId (string) — ID of the message to rate.
-# disliked (bool) — Negative feedback flag for older clients. Used only when feedback is omitted.
-# feedback (optional cloud.v1.MessageFeedback) — New feedback. Explicitly specifying no feedback clears it. When omitted, uses disliked.
+# feedback (optional cloud.v1.MessageFeedback) — The selected feedback. An unspecified value clears it.
 # @name SetMessageFeedback
 POST {{host}}/cloud.v1.CloudService/SetMessageFeedback
 Content-Type: application/json
@@ -1974,8 +1972,7 @@ Authorization: Bearer {{token}}
 
 {
   "id": "<id>",
-  "messageId": "<messageId>",
-  "disliked": false
+  "messageId": "<messageId>"
 }
 
 ### ListAdminMessageFeedback
@@ -2053,42 +2050,6 @@ Authorization: Bearer {{token}}
   "callSequence": "0"
 }
 
-### GetGoal
-# GetGoal reads an ordinary conversation's current goal and budget usage.
-# id (string) — Ordinary conversation ID.
-# @name GetGoal
-POST {{host}}/cloud.v1.CloudService/GetGoal
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "id": "<id>"
-}
-
-### SetGoal
-# SetGoal is retained for older clients. Independent goal writes are retired.
-# id (string) — Ordinary conversation ID.
-# action (string) — Goal action, one of start, pause, resume, or stop.
-# objective (string) — Goal text for start, up to 8192 bytes.
-# turnBudget (int64) — Turn budget for start. Zero is unlimited.
-# tokenBudget (int64) — Model token budget for start. Zero is unlimited.
-# @name SetGoal
-POST {{host}}/cloud.v1.CloudService/SetGoal
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "id": "<id>",
-  "action": "<action>",
-  "objective": "<objective>",
-  "turnBudget": "0",
-  "tokenBudget": "0"
-}
-
 ### DeleteConversation
 # DeleteConversation deletes the specified ordinary conversation.
 # id (string) — ID of the ordinary conversation to delete.
@@ -2137,7 +2098,6 @@ Authorization: Bearer {{token}}
 # skills (repeated cloud.v1.ComposerSkill) — Skills selected to load with this message.
 # withdrawnMessageId (string) — Original queued message ID when resending a withdrawn draft. Mutually exclusive with reply_to.
 # knowledgeReferences (repeated cloud.v1.KnowledgeReference) — Team knowledge sources explicitly selected for this turn.
-# knowledgeEdit (bool) — Compatibility field for older clients. Account roles and work mode now determine write access to materials.
 # knowledgeContext (cloud.v1.KnowledgeReference) — Explicit knowledge context. Omit to capture the conversation default, or pass an empty message to skip the default for this submission.
 # composerContent (cloud.v1.ComposerContent) — When present, determines text, draft, skills and explicit knowledge references.
 # @name SendMessage
@@ -2164,7 +2124,6 @@ Authorization: Bearer {{token}}
   "skills": [],
   "withdrawnMessageId": "<withdrawnMessageId>",
   "knowledgeReferences": [],
-  "knowledgeEdit": false,
   "knowledgeContext": {
     "pageId": "<pageId>"
   },
@@ -2866,23 +2825,6 @@ Authorization: Bearer {{token}}
   "subject": "<subject>",
   "topic": "<topic>",
   "body": "<body>"
-}
-
-### MarkAutomationMessageRead
-# MarkAutomationMessageRead is deprecated. It only verifies access to the inbox message.
-# The personal Agent advances processing state when it reads a message. Read that state with ListAutomationMessages.
-# automationId (string) — ID of the automation rule that owns the message.
-# messageId (string) — Message ID to check for access.
-# @name MarkAutomationMessageRead
-POST {{host}}/cloud.v1.CloudService/MarkAutomationMessageRead
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "automationId": "<automationId>",
-  "messageId": "<messageId>"
 }
 
 ### DeleteAutomationMessage
@@ -4123,20 +4065,6 @@ Authorization: Bearer {{token}}
   "mode": "<mode>",
   "field": "<field>",
   "sessionId": "<sessionId>"
-}
-
-### OpenPageChat
-# OpenPageChat is a compatibility endpoint that resumes or creates a visible ordinary conversation using page context metadata.
-# pageId (string)
-# @name OpenPageChat
-POST {{host}}/cloud.v1.PagesService/OpenPageChat
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "pageId": "<pageId>"
 }
 
 # SharingService manages and redeems invitations to account resources.

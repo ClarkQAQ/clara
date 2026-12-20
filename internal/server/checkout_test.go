@@ -41,14 +41,15 @@ func setupCheckout(t *testing.T, db *entstore.Store) checkoutFixture {
 		return value
 	}
 	f := checkoutFixture{Server: app, adminToken: token("admin", true), buyer: token("buyer", false), other: token("other", false)}
-	offer := &v1.BillingOffer{Id: "monthly", Name: "Monthly", Price: "28", Duration: "720h"}
 	input := &v1.BillingCatalog{
-		Tiers: []*v1.SubscriptionTier{
-			{Id: "pro", Name: "Pro", DefaultDuration: "720h", Published: true, Offers: []*v1.BillingOffer{offer},
+		Plans: []*v1.SubscriptionPlan{
+			{Id: "pro", Name: "Pro", Published: true, Term: "monthly", Tiers: []*v1.SubscriptionTier{{
+				Id: "pro", Price: "28",
 				Rights:  &v1.BillingRights{PersonalAgent: true, StorageBytes: 1024, ModelIds: []string{"pro-model"}},
-				Windows: []*v1.SubscriptionQuotaWindow{{Id: "internal", Name: "Daily", Period: "24h", Amount: "987.65"}}},
-			{Id: "draft", Name: "Private tier", DefaultDuration: "24h", Unlimited: true, Offers: []*v1.BillingOffer{offer}},
-			{Id: "retired", Name: "Retired", DefaultDuration: "24h", Unlimited: true, Archived: true, Offers: []*v1.BillingOffer{offer}},
+				Windows: []*v1.SubscriptionQuotaWindow{{Id: "internal", Name: "Daily", Period: "24h", Amount: "987.65"}},
+			}}},
+			{Id: "draft", Name: "Private tier", Term: "monthly", Tiers: []*v1.SubscriptionTier{{Id: "draft", Price: "28", Unlimited: true}}},
+			{Id: "retired", Name: "Retired", Term: "monthly", Archived: true, Tiers: []*v1.SubscriptionTier{{Id: "retired", Price: "28", Unlimited: true}}},
 		},
 		Topups: []*v1.BillingTopup{{Id: "bundle", Amount: "100", Price: "90"}},
 	}
@@ -181,20 +182,20 @@ func TestCheckoutRPCCatalogAndSubscriptionConsistency(t *testing.T) {
 		ctx := t.Context()
 		f := setupCheckout(t, db)
 		public, err := f.GetBillingCatalog(ctx, preferenceRequest(&v1.GetBillingCatalogRequest{}, f.buyer))
-		if err != nil || len(public.Msg.Catalog.Tiers) != 1 || public.Msg.Catalog.Tiers[0].Id != "pro" ||
+		if err != nil || len(public.Msg.Catalog.Plans) != 1 || len(public.Msg.Catalog.Plans[0].Tiers) != 1 || public.Msg.Catalog.Plans[0].Tiers[0].Id != "pro" ||
 			strings.Contains(public.Msg.String(), "internal") || strings.Contains(public.Msg.String(), "987.65") {
 			t.Fatalf("unexpected public catalog: %v %v", public, err)
 		}
 		for _, id := range []string{"draft", "retired"} {
-			req := &v1.PreviewBillingOrderRequest{Purchase: &v1.BillingPurchase{TierId: id, OfferId: "monthly"}}
+			req := &v1.PreviewBillingOrderRequest{Purchase: &v1.BillingPurchase{TierId: id, OfferId: id}}
 			if _, err := f.PreviewBillingOrder(ctx, preferenceRequest(req, f.buyer)); connect.CodeOf(err) != connect.CodeInvalidArgument {
 				t.Fatalf("previewed hidden tier %q: %v", id, err)
 			}
 		}
-		product := &v1.BillingPurchase{TierId: "pro", OfferId: "monthly"}
+		product := &v1.BillingPurchase{TierId: "pro", OfferId: "pro"}
 		req := f.preview(t, product, "old")
 		old := f.place(t, req)
-		f.catalog.Tiers[0].Offers[0].Price = "30"
+		f.catalog.Plans[0].Tiers[0].Price = "30"
 		if _, err := f.UpdateBillingCatalog(ctx, preferenceRequest(&v1.UpdateBillingCatalogRequest{Catalog: f.catalog}, f.adminToken)); err != nil {
 			t.Fatal(err)
 		}
@@ -222,7 +223,7 @@ func TestPublishedTierWithoutOffers(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
 		ctx := t.Context()
 		f := setupCheckout(t, db)
-		product := &v1.BillingPurchase{TierId: "pro", OfferId: "monthly"}
+		product := &v1.BillingPurchase{TierId: "pro", OfferId: "pro"}
 		order := f.place(t, f.preview(t, product, "first"))
 		f.resolve(t, order.Id, "succeeded", "succeeded")
 
@@ -230,14 +231,14 @@ func TestPublishedTierWithoutOffers(t *testing.T) {
 			_, err := f.UpdateBillingCatalog(ctx, preferenceRequest(&v1.UpdateBillingCatalogRequest{Catalog: f.catalog}, f.adminToken))
 			return err
 		}
-		f.catalog.Tiers[0].Offers[0].Price = "0"
+		f.catalog.Plans[0].Tiers[0].Price = "0"
 		requireErrorDetail(t, save(), "billing_offer_invalid")
-		f.catalog.Tiers[0].Offers = nil
+		f.catalog.Plans[0].Tiers[0].Price = ""
 		if err := save(); err != nil {
 			t.Fatal(err)
 		}
 		public, err := f.GetBillingCatalog(ctx, preferenceRequest(&v1.GetBillingCatalogRequest{}, f.buyer))
-		if err != nil || len(public.Msg.Catalog.Tiers) != 1 || public.Msg.Catalog.Tiers[0].Id != "pro" || len(public.Msg.Catalog.Tiers[0].Offers) != 0 {
+		if err != nil || len(public.Msg.Catalog.Plans) != 1 || len(public.Msg.Catalog.Plans[0].Tiers) != 1 || public.Msg.Catalog.Plans[0].Tiers[0].Id != "pro" || len(public.Msg.Catalog.Plans[0].Tiers[0].Offers) != 0 {
 			t.Fatalf("catalog without offers: %v %v", public, err)
 		}
 		_, err = f.PreviewBillingOrder(ctx, preferenceRequest(&v1.PreviewBillingOrderRequest{Purchase: product}, f.buyer))
@@ -253,7 +254,7 @@ func TestBillingOrderTabs(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
 		ctx := t.Context()
 		f := setupCheckout(t, db)
-		first := f.place(t, f.preview(t, &v1.BillingPurchase{TierId: "pro", OfferId: "monthly"}, "subscription"))
+		first := f.place(t, f.preview(t, &v1.BillingPurchase{TierId: "pro", OfferId: "pro"}, "subscription"))
 		for i := range 50 {
 			f.place(t, f.preview(t, &v1.BillingPurchase{TopupId: "bundle"}, "topup-"+strconv.Itoa(i)))
 		}
@@ -334,6 +335,8 @@ func TestCheckoutRPCRedemption(t *testing.T) {
 		if err != nil || len(codes.Msg.Codes) != 1 || codes.Msg.Codes[0].Used != 1 {
 			t.Fatalf("redemption count: %v %v", codes, err)
 		}
+		f.catalog.Plans[0].Term = "unlimited"
+		saveGroupedCatalog(t, f.Server, f.adminToken, f.catalog)
 		create.Code = &v1.RedemptionCode{TierId: "pro", Duration: "unlimited"}
 		result, err := f.CreateRedemptionCode(ctx, preferenceRequest(create, f.adminToken))
 		if err != nil || result.Msg.Code.Code == "" || result.Msg.Code.Duration != "unlimited" {

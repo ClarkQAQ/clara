@@ -10,6 +10,7 @@ import (
 	"clara/pkg/model/relay/internal/message"
 	"clara/pkg/model/relay/internal/models"
 	compwire "clara/pkg/model/relay/internal/models/protocol/completions"
+	"clara/pkg/util/id"
 )
 
 func (h *Handler) handleCompletions(w http.ResponseWriter, r *http.Request) {
@@ -33,10 +34,10 @@ func (h *Handler) handleCompletions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	request.Model = model.Info().ID
-	id := "chatcmpl_" + newID()
+	completionID := id.New("chatcmpl")
 	if body.Stream {
 		includeUsage := body.StreamOptions != nil && body.StreamOptions.IncludeUsage
-		streamChat(r.Context(), w, model, request, id, includeUsage)
+		streamChat(r.Context(), w, model, request, completionID, includeUsage)
 		return
 	}
 	response, err := models.Generate(r.Context(), model, request)
@@ -45,7 +46,7 @@ func (h *Handler) handleCompletions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(chatCompletion(id, response)); err != nil {
+	if err := json.NewEncoder(w).Encode(chatCompletion(completionID, response)); err != nil {
 		return
 	}
 }

@@ -10,7 +10,6 @@ import (
 	"io"
 	"io/fs"
 	"strings"
-	"time"
 
 	"clara/internal/db/ent"
 )
@@ -148,38 +147,4 @@ func (r *verifiedRead) Read(p []byte) (int, error) {
 		return 0, fmt.Errorf("blob integrity check failed")
 	}
 	return n, io.EOF
-}
-
-func (s *ScopedStore) visitTreeSnapshot(ctx context.Context, roots []string, expected string, snapshot map[string][]treeEntry, visit func(string, Entry, io.Reader) error) error {
-	if expected != "" {
-		versions := make(map[string]string, len(snapshot))
-		for root, entries := range snapshot {
-			versions[root] = versionFor(entries)
-		}
-		if TreeContentRevision(versions) != expected {
-			return ErrVersionConflict
-		}
-	}
-	for _, root := range roots {
-		for _, item := range snapshot[root] {
-			if err := ctx.Err(); err != nil {
-				return err
-			}
-			entry := Entry{Path: item.Path, Mode: item.Mode, Size: item.size, Modified: time.UnixMilli(item.modified)}
-			if item.digest == nil {
-				if err := visit(root, entry, nil); err != nil {
-					return err
-				}
-				continue
-			}
-			body, err := s.openVerified(ctx, *item.digest, item.size, item.checksum)
-			if err != nil {
-				return err
-			}
-			if err := errors.Join(visit(root, entry, body), body.Close()); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
 }

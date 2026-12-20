@@ -24,7 +24,6 @@ func (AgentTickSubscription) Fields() []ent.Field {
 		field.String("target").NotEmpty(),
 		field.Int64("revision").Default(1),
 		field.Int64("updated_at"),
-		field.Int64("last_attempt_at").Default(0),
 		field.Int64("last_checked_at").Default(0),
 		field.Bool("requested").Default(true),
 	}
@@ -38,6 +37,6 @@ func (AgentTickSubscription) Edges() []ent.Edge {
 
 func (AgentTickSubscription) Indexes() []ent.Index {
 	return []ent.Index{
-		index.Fields("agent_id", "requested", "last_attempt_at", "id").StorageKey("agent_tick_subscription_order"),
+		index.Fields("agent_id", "requested").StorageKey("agent_tick_subscription_order"),
 	}
 }

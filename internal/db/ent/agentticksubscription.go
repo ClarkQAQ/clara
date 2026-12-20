@@ -25,8 +25,6 @@ type AgentTickSubscription struct {
 	Revision int64 `json:"revision,omitempty"`
 	// UpdatedAt holds the value of the "updated_at" field.
 	UpdatedAt int64 `json:"updated_at,omitempty"`
-	// LastAttemptAt holds the value of the "last_attempt_at" field.
-	LastAttemptAt int64 `json:"last_attempt_at,omitempty"`
 	// LastCheckedAt holds the value of the "last_checked_at" field.
 	LastCheckedAt int64 `json:"last_checked_at,omitempty"`
 	// Requested holds the value of the "requested" field.
@@ -64,7 +62,7 @@ func (*AgentTickSubscription) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case agentticksubscription.FieldRequested:
 			values[i] = new(sql.NullBool)
-		case agentticksubscription.FieldAgentID, agentticksubscription.FieldRevision, agentticksubscription.FieldUpdatedAt, agentticksubscription.FieldLastAttemptAt, agentticksubscription.FieldLastCheckedAt:
+		case agentticksubscription.FieldAgentID, agentticksubscription.FieldRevision, agentticksubscription.FieldUpdatedAt, agentticksubscription.FieldLastCheckedAt:
 			values[i] = new(sql.NullInt64)
 		case agentticksubscription.FieldID, agentticksubscription.FieldTarget:
 			values[i] = new(sql.NullString)
@@ -112,12 +110,6 @@ func (_m *AgentTickSubscription) assignValues(columns []string, values []any) er
 				return fmt.Errorf("unexpected type %T for field updated_at", values[i])
 			} else if value.Valid {
 				_m.UpdatedAt = value.Int64
-			}
-		case agentticksubscription.FieldLastAttemptAt:
-			if value, ok := values[i].(*sql.NullInt64); !ok {
-				return fmt.Errorf("unexpected type %T for field last_attempt_at", values[i])
-			} else if value.Valid {
-				_m.LastAttemptAt = value.Int64
 			}
 		case agentticksubscription.FieldLastCheckedAt:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -183,9 +175,6 @@ func (_m *AgentTickSubscription) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("updated_at=")
 	builder.WriteString(fmt.Sprintf("%v", _m.UpdatedAt))
-	builder.WriteString(", ")
-	builder.WriteString("last_attempt_at=")
-	builder.WriteString(fmt.Sprintf("%v", _m.LastAttemptAt))
 	builder.WriteString(", ")
 	builder.WriteString("last_checked_at=")
 	builder.WriteString(fmt.Sprintf("%v", _m.LastCheckedAt))

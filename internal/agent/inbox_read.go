@@ -49,7 +49,7 @@ func (s *Service) inboxReadTool(account string) tool.Tool {
 			}
 			row, err := tx.AutomationMessage.Query().Where(
 				automationmessage.RunIDEQ(in.MessageID), automationmessage.DeletedAtEQ(0),
-				automationmessage.ReadByClaraNotNil(), automationmessage.HasRunWith(automationrun.AccountIDEQ(account)),
+				automationmessage.HasRunWith(automationrun.AccountIDEQ(account)),
 			).WithRun().Only(ctx)
 			if err != nil {
 				return err
@@ -57,7 +57,7 @@ func (s *Service) inboxReadTool(account string) tool.Tool {
 			result, err = resultJSON(inboxReadResult{
 				Task: row.Edges.Run.Prompt, Source: inboxSource(row.SourceKey), Message: json.RawMessage(row.RawJSON),
 			})
-			if err != nil || *row.ReadByClara {
+			if err != nil || row.ReadByClara {
 				return err
 			}
 			return tx.AutomationMessage.UpdateOneID(row.ID).SetReadByClara(true).Exec(ctx)

@@ -2,12 +2,9 @@ package agent
 
 import (
 	"context"
-	"crypto/sha256"
-	"fmt"
 	"strings"
 
 	"clara/internal/db/ent"
-	"clara/internal/db/ent/conversationplan"
 )
 
 type Proposal struct {
@@ -19,7 +16,6 @@ type Proposal struct {
 const (
 	approvalCommand         = "Please implement the plan."
 	defaultApprovalText     = "Yes, implement this plan"
-	legacyApprovalText      = "\u662f\u7684\uff0c\u5b9e\u65bd\u6b64\u8ba1\u5212"
 	approvedPlanInstruction = "Implement the following approved plan:\n\n"
 )
 
@@ -94,10 +90,6 @@ func ParseProposal(text string) (Proposal, bool) {
 		Before: strings.TrimSpace(text[:start]), After: strings.TrimSpace(text[end:])}, true
 }
 
-func legacyApprovalMessageID(conversation, message string) string {
-	return fmt.Sprintf("%s:approval:%x", conversation, sha256.Sum256([]byte(message)))
-}
-
 func (s *Service) ApprovePlan(ctx context.Context, account, conversation, message string, selection *ModelSelection) (string, error) {
 	return s.ApprovePlanWithDisplayText(ctx, account, conversation, message, "", selection)
 }
@@ -126,15 +118,7 @@ func approveLatestPlan(ctx context.Context, tx *ent.Tx, conversation *ent.Conver
 	if err := ensureIdle(ctx, tx, conversation.ID); err != nil {
 		return err
 	}
-	pending, err := tx.ConversationPlan.Query().Where(conversationplan.ConversationIDEQ(conversation.ID),
-		conversationplan.StateEQ(planPending)).Only(ctx)
-	if ent.IsNotFound(err) {
-		pending, err = legacyPendingPlan(ctx, tx.Client(), conversation)
-		if err == nil && pending != nil && pending.ID == key {
-			return tx.ConversationPlan.Create().SetID(key).SetConversationID(conversation.ID).SetMarkdown(pending.Markdown).
-				SetState(planPending).SetCreatedAt(pending.CreatedAt).Exec(ctx)
-		}
-	}
+	pending, err := pendingConversationPlan(ctx, tx.Client(), conversation)
 	if err != nil {
 		return err
 	}

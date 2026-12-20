@@ -21,7 +21,7 @@ func TestBackgroundTerminalsInTmux(t *testing.T) {
 	var requests atomic.Int32
 	ids := map[string]string{}
 	ready := make(chan map[string]string, 1)
-	terminalID := regexp.MustCompile(`exec_[0-9]{8}T[0-9]{6}\.[0-9]{9}_[0-9a-f]{20}`)
+	terminalID := regexp.MustCompile(`\bexec_[a-z0-9]{26}\b`)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Messages []struct {

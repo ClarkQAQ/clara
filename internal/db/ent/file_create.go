@@ -262,20 +262,6 @@ func (_c *FileCreate) SetNillableOriginConversationTitle(v *string) *FileCreate 
 	return _c
 }
 
-// SetAttachmentSubmissionKey sets the "attachment_submission_key" field.
-func (_c *FileCreate) SetAttachmentSubmissionKey(v string) *FileCreate {
-	_c.mutation.SetAttachmentSubmissionKey(v)
-	return _c
-}
-
-// SetNillableAttachmentSubmissionKey sets the "attachment_submission_key" field if the given value is not nil.
-func (_c *FileCreate) SetNillableAttachmentSubmissionKey(v *string) *FileCreate {
-	if v != nil {
-		_c.SetAttachmentSubmissionKey(*v)
-	}
-	return _c
-}
-
 // SetID sets the "id" field.
 func (_c *FileCreate) SetID(v int64) *FileCreate {
 	_c.mutation.SetID(v)
@@ -398,10 +384,6 @@ func (_c *FileCreate) defaults() error {
 		v := file.DefaultOriginConversationTitle
 		_c.mutation.SetOriginConversationTitle(v)
 	}
-	if _, ok := _c.mutation.AttachmentSubmissionKey(); !ok {
-		v := file.DefaultAttachmentSubmissionKey
-		_c.mutation.SetAttachmentSubmissionKey(v)
-	}
 	return nil
 }
 
@@ -467,9 +449,6 @@ func (_c *FileCreate) check() error {
 	}
 	if _, ok := _c.mutation.OriginConversationTitle(); !ok {
 		return &ValidationError{Name: "origin_conversation_title", err: errors.New(`ent: missing required field "File.origin_conversation_title"`)}
-	}
-	if _, ok := _c.mutation.AttachmentSubmissionKey(); !ok {
-		return &ValidationError{Name: "attachment_submission_key", err: errors.New(`ent: missing required field "File.attachment_submission_key"`)}
 	}
 	if len(_c.mutation.AccountIDs()) == 0 {
 		return &ValidationError{Name: "account", err: errors.New(`ent: missing required edge "File.account"`)}
@@ -582,10 +561,6 @@ func (_c *FileCreate) createSpec() (*File, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.OriginConversationTitle(); ok {
 		_spec.SetField(file.FieldOriginConversationTitle, field.TypeString, value)
 		_node.OriginConversationTitle = value
-	}
-	if value, ok := _c.mutation.AttachmentSubmissionKey(); ok {
-		_spec.SetField(file.FieldAttachmentSubmissionKey, field.TypeString, value)
-		_node.AttachmentSubmissionKey = value
 	}
 	if nodes := _c.mutation.BlobIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -976,18 +951,6 @@ func (u *FileUpsert) SetOriginConversationTitle(v string) *FileUpsert {
 // UpdateOriginConversationTitle sets the "origin_conversation_title" field to the value that was provided on create.
 func (u *FileUpsert) UpdateOriginConversationTitle() *FileUpsert {
 	u.SetExcluded(file.FieldOriginConversationTitle)
-	return u
-}
-
-// SetAttachmentSubmissionKey sets the "attachment_submission_key" field.
-func (u *FileUpsert) SetAttachmentSubmissionKey(v string) *FileUpsert {
-	u.Set(file.FieldAttachmentSubmissionKey, v)
-	return u
-}
-
-// UpdateAttachmentSubmissionKey sets the "attachment_submission_key" field to the value that was provided on create.
-func (u *FileUpsert) UpdateAttachmentSubmissionKey() *FileUpsert {
-	u.SetExcluded(file.FieldAttachmentSubmissionKey)
 	return u
 }
 
@@ -1393,20 +1356,6 @@ func (u *FileUpsertOne) SetOriginConversationTitle(v string) *FileUpsertOne {
 func (u *FileUpsertOne) UpdateOriginConversationTitle() *FileUpsertOne {
 	return u.Update(func(s *FileUpsert) {
 		s.UpdateOriginConversationTitle()
-	})
-}
-
-// SetAttachmentSubmissionKey sets the "attachment_submission_key" field.
-func (u *FileUpsertOne) SetAttachmentSubmissionKey(v string) *FileUpsertOne {
-	return u.Update(func(s *FileUpsert) {
-		s.SetAttachmentSubmissionKey(v)
-	})
-}
-
-// UpdateAttachmentSubmissionKey sets the "attachment_submission_key" field to the value that was provided on create.
-func (u *FileUpsertOne) UpdateAttachmentSubmissionKey() *FileUpsertOne {
-	return u.Update(func(s *FileUpsert) {
-		s.UpdateAttachmentSubmissionKey()
 	})
 }
 
@@ -1978,20 +1927,6 @@ func (u *FileUpsertBulk) SetOriginConversationTitle(v string) *FileUpsertBulk {
 func (u *FileUpsertBulk) UpdateOriginConversationTitle() *FileUpsertBulk {
 	return u.Update(func(s *FileUpsert) {
 		s.UpdateOriginConversationTitle()
-	})
-}
-
-// SetAttachmentSubmissionKey sets the "attachment_submission_key" field.
-func (u *FileUpsertBulk) SetAttachmentSubmissionKey(v string) *FileUpsertBulk {
-	return u.Update(func(s *FileUpsert) {
-		s.SetAttachmentSubmissionKey(v)
-	})
-}
-
-// UpdateAttachmentSubmissionKey sets the "attachment_submission_key" field to the value that was provided on create.
-func (u *FileUpsertBulk) UpdateAttachmentSubmissionKey() *FileUpsertBulk {
-	return u.Update(func(s *FileUpsert) {
-		s.UpdateAttachmentSubmissionKey()
 	})
 }
 

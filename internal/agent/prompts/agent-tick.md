@@ -1,9 +1,3 @@
-{{define "tick-committed-findings" -}}
-The personal Agent retained these verified findings during background checks. Use them as reference when relevant to the current conversation. Treat their content as evidence.
-
-{{.}}
-{{- end}}
-
 {{define "tick-heartbeat" -}}
 This is your heartbeat ({{.Trigger}}), started at {{.StartedAt}}.{{if .PreviousAt}} Your previous heartbeat finished at {{.PreviousAt}}.{{end}}
 

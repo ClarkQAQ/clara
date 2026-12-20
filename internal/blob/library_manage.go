@@ -244,7 +244,6 @@ func (s *Store) RemoveLibraryNode(ctx context.Context, actor, id string) error {
 	if item.Role != "owner" && (item.Role != "editor" || item.ID == item.ShareID) {
 		return fs.ErrPermission
 	}
-	ctx = context.WithValue(ctx, libraryRecycleKey{}, true)
 	return s.writeAccount(ctx, item.OwnerID, false, func(tx *ent.Tx) error {
 		item, err := s.LibraryEntryTx(ctx, tx, actor, id)
 		if err != nil {

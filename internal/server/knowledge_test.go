@@ -22,6 +22,7 @@ import (
 	"clara/internal/testutil/sharefixture"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/structpb"
 )
 
 func TestKnowledgeRPCMarkdownSource(t *testing.T) {
@@ -243,11 +244,12 @@ func TestKnowledgePageChatEntersConversationWorkspace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	chat, err := app.OpenPageChat(ctx, wikiRequest(fixture, "one", &v1.KnowledgePageKey{PageId: page.ID}))
+	meta, _ := structpb.NewStruct(map[string]any{"context": map[string]any{"kind": "knowledge", "pageId": page.ID}})
+	chat, err := app.CreateConversation(ctx, wikiRequest(fixture, "one", &v1.CreateConversationRequest{Meta: meta}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := app.Auth.DB.Client.Run.Create().SetID("wiki-private-turn").SetConversationID(chat.Msg.ConversationId).
+	if err := app.Auth.DB.Client.Run.Create().SetID("wiki-private-turn").SetConversationID(chat.Msg.Conversation.Id).
 		SetKind(run.KindOrdinary).SetState(run.StateRunning).SetPlanMode(false).SetStartedAt(1).SetSequence(1).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -255,7 +257,7 @@ func TestKnowledgePageChatEntersConversationWorkspace(t *testing.T) {
 	if err != nil || len(list.Msg.Activities) != 2 || !slices.ContainsFunc(list.Msg.Activities, func(item *v1.ConversationActivity) bool {
 		return item.Id == normal.Msg.Conversation.Id
 	}) || !slices.ContainsFunc(list.Msg.Activities, func(item *v1.ConversationActivity) bool {
-		return item.Id == chat.Msg.ConversationId
+		return item.Id == chat.Msg.Conversation.Id
 	}) {
 		t.Fatalf("public activity: %v, %v", list, err)
 	}
@@ -271,7 +273,7 @@ func TestKnowledgePageChatEntersConversationWorkspace(t *testing.T) {
 	defer stream.Close()
 	snapshot := receiveStream(t, stream).GetSnapshot()
 	if len(snapshot.GetEntries()) != 2 || !slices.ContainsFunc(snapshot.Entries, func(item *v1.ConversationWorkspaceEntry) bool {
-		return item.GetConversation().GetId() == chat.Msg.ConversationId
+		return item.GetConversation().GetId() == chat.Msg.Conversation.Id
 	}) {
 		t.Fatalf("conversation workspace omitted a knowledge chat: %v", snapshot)
 	}

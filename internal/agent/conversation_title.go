@@ -135,7 +135,7 @@ func (s *Service) nextConversationTitleJob(ctx context.Context) (conversationTit
 			return err
 		}
 		chat, turn, input := pending.Edges.Conversation, pending.Edges.Turn, pending.Edges.Message
-		answer, err := tx.Message.Query().Where(message.KeyIn(answerMessageKey(turn.ID), turn.ID+":answer"),
+		answer, err := tx.Message.Query().Where(message.KeyEQ(answerMessageKey(turn.ID)),
 			message.ConversationIDEQ(chat.ID)).Only(ctx)
 		if err != nil {
 			return err

@@ -147,7 +147,7 @@ func TestSteeringMessageEvents(t *testing.T) {
 			if _, err := s.Send(ctx, "one", chat.ID, "legacy", "", "legacy", "user"); err != nil {
 				t.Fatal(err)
 			}
-			legacy, _ := inputMessageKeys(chat.ID, "user", "legacy", "", false)
+			legacy := inputMessageKey(chat.ID, "user", "legacy", "", false)
 			want := []string{"", direct.MessageID, queued.MessageID, legacy}
 			if kind == "clara" {
 				want = []string{"", "", "", ""}
