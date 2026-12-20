@@ -1,5 +1,4 @@
 .tick-list,
-.tick-findings,
 .tick-deliveries {
   margin: 0;
   padding: 0;
@@ -53,20 +52,4 @@
   display: grid;
   gap: 4px;
   color: var(--text-secondary);
-}
-
-.tick-findings {
-  display: grid;
-  gap: 10px;
-  margin-block: 10px;
-}
-
-.tick-findings a {
-  color: var(--foreground);
-  text-decoration: underline;
-}
-
-.tick-findings p {
-  margin-block: 4px 0;
-  white-space: pre-wrap;
 }

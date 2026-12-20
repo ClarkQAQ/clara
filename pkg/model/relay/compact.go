@@ -7,6 +7,7 @@ import (
 
 	"clara/pkg/model/relay/internal/message"
 	"clara/pkg/model/relay/internal/models"
+	"clara/pkg/util/id"
 )
 
 func (h *Handler) handleCompact(w http.ResponseWriter, r *http.Request) {
@@ -71,16 +72,16 @@ func (h *Handler) handleCompact(w http.ResponseWriter, r *http.Request) {
 	}
 	summary := response.Message.Text()
 	result := map[string]any{
-		"id": "cmp_" + newID(), "object": "response.compaction",
+		"id": id.New("cmp"), "object": "response.compaction",
 		"created_at": timeNowUnix(),
 		"output": []any{
 			map[string]any{
-				"type": "message", "id": "msg_" + newID(), "status": "completed",
+				"type": "message", "id": id.New("msg"), "status": "completed",
 				"role": "assistant", "phase": "final_answer",
 				"content": []any{map[string]any{"type": "output_text", "text": summary, "annotations": []any{}}},
 			},
 			map[string]any{
-				"type": "compaction", "id": "cmp_item_" + newID(),
+				"type": "compaction", "id": id.New("cmp_item"),
 				"encrypted_content": base64.StdEncoding.EncodeToString([]byte(summary)),
 			},
 		},

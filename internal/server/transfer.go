@@ -35,11 +35,6 @@ func (s *Server) resolveTransferTarget(ctx context.Context, account string, targ
 		if !blob.IsConversationUploadPath(name) {
 			return resolvedTransfer{}, fs.ErrInvalid
 		}
-	case "conversation_file":
-		if !blob.IsConversationFilePath(name) {
-			return resolvedTransfer{}, fs.ErrInvalid
-		}
-		scope = blob.ConversationFiles
 	case "instructions":
 		scope, name = blob.Instructions, blob.InstructionsPath
 	case "resident_instructions":

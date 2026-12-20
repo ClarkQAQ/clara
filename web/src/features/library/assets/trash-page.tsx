@@ -60,7 +60,7 @@ export function TrashPage({returnToLibrary}: {returnToLibrary: () => void}) {
         key: 'file:' + item.id,
         name: nameOf(item.path),
         kind: item.libraryKind || (item.directory ? 'folder' : 'file'),
-        detail: (item.conversationFile ? '/对话/' + nameOf(item.path) : item.path) + ' · ' + formatBytes(item.size),
+        detail: item.path + ' · ' + formatBytes(item.size),
         deletedAt: item.deletedAt,
         expiresAt: item.expiresAt,
         restore: () => api.restoreTrash({id: item.id}),

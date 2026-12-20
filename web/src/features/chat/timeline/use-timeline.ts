@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api } from '../../../shared/api/api'
-import { type Event, type Turn, type MessageQueue, MessageFeedback } from '../../../rpc/cloud/v1/conversations_pb'
+import { type Event, type Turn, type MessageQueue, type MessageFeedback } from '../../../rpc/cloud/v1/conversations_pb'
 import { isActiveContextOperation } from './process/agent-execution'
 import { updatePendingQuestions } from './plan/question-events'
 import { retryAfter, type TimelineSubscriber } from './timeline-subscription'
@@ -168,7 +168,7 @@ export function useTimeline(id: string, smooth: boolean, resident: boolean, subs
           oldestPagedSequence: gap ? undefined : previous.oldestPagedSequence,
           pendingQuestions: 'pendingQuestions' in value ? value.pendingQuestions : [],
           contextOperations: mergeContextOperations(oldOperations, value.contextOperations),
-          queue: queueAhead ? previous.queue : value.queue, planMode: value.planMode,
+          queue: queueAhead ? previous.queue : value.queue, planMode: 'planMode' in value && value.planMode,
           plan: 'plan' in value ? value.plan : undefined, pendingPlan: 'pendingPlan' in value ? value.pendingPlan : undefined,
           playbackEpoch: previous.playbackEpoch + (live && !invalidated ? 0 : 1), connectionEpoch: previous.connectionEpoch + (newSubscription ? 1 : 0),
           liveTurns, liveMessages, timelineRevision: revision,
@@ -214,10 +214,8 @@ export function useTimeline(id: string, smooth: boolean, resident: boolean, subs
             }
             // Timeline snapshots cover the newest page, so feedback for older messages still needs to be replayed.
             if (event.kind === 'feedback') {
-              const {id, feedback, disliked}: {id: string; feedback?: MessageFeedback; disliked?: boolean} = JSON.parse(event.text)
-              setFeedback(id, {
-                feedback: feedback ?? (disliked ? MessageFeedback.NEGATIVE : MessageFeedback.UNSPECIFIED), feedbackRevision: event.sequence,
-              })
+              const {id, feedback}: {id: string; feedback: MessageFeedback} = JSON.parse(event.text)
+              setFeedback(id, {feedback, feedbackRevision: event.sequence})
               continue
             }
             if (event.sequence <= snapshotCursor) continue

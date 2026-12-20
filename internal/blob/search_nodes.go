@@ -76,9 +76,6 @@ func (s *ScopedStore) updateNodeIndex(ctx context.Context, tx *ent.Tx, item *ent
 	if err := s.syncLibraryNode(ctx, tx.Client(), item); err != nil {
 		return err
 	}
-	if s.kind == ConversationFiles {
-		return nil
-	}
 	if s.kind == Space && skillManifestPath(string(item.Path)) {
 		if err := s.syncSkillHeader(ctx, tx, item.AccountID, string(item.Path), item.OkfHeader, item.ModifiedAt); err != nil {
 			return err

@@ -174,10 +174,8 @@ message SidebarGroup {
   optional string icon = 4;
   // Group color as hexadecimal RGB. Omit to keep the current value, or supply an empty string to clear it.
   optional string color = 5;
-  // Deprecated project memory mode.
-  optional string memory_mode = 6 [deprecated = true];
-  // Deprecated inline project instructions. Project instructions are stored in a workspace file.
-  optional string instructions = 7 [deprecated = true];
+  reserved 6, 7;
+  reserved "memory_mode", "instructions";
   // Whether the group is pinned. Omit on update to preserve the current value.
   optional bool pinned = 8;
   // File entry ID of the project working directory. Omit on update to keep the current value.

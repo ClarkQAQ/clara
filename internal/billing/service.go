@@ -94,9 +94,6 @@ func (s Service) EnsureCurrency(ctx context.Context) error {
 		if err := ensureCatalog(ctx, tx); err != nil {
 			return err
 		}
-		if err := upgradeCatalog(ctx, tx); err != nil {
-			return err
-		}
 		installation, err := tx.Installation.Get(ctx, installationID)
 		if err != nil {
 			return err

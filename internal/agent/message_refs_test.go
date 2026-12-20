@@ -28,7 +28,7 @@ func TestInboxHeaderKeepsFullIDSeparateFromChatReferences(t *testing.T) {
 	}
 }
 
-func TestModelMessageReferencesKeepLegacyOrderAndSkipMissingIDs(t *testing.T) {
+func TestModelMessageReferencesUseCurrentSequenceAndSkipMissingIDs(t *testing.T) {
 	const legacyChannel = "binding_20261129T010203.123456789_00112233445566778899"
 	legacy := messageHeader{id: "resident:channel:old-key", event: "channel", channel: legacyChannel, createdAt: 5}
 	missing := messageHeader{id: "resident:channel:missing-key", event: "channel", channel: legacyChannel, createdAt: 6}
@@ -39,13 +39,13 @@ func TestModelMessageReferencesKeepLegacyOrderAndSkipMissingIDs(t *testing.T) {
 		model.NewUserMessage(internal.prepend("third")), model.NewUserMessage(current.prepend("fourth")),
 	}
 	projected := (modelMessageReferences{
-		legacy.id: {ID: 50, ReferenceSequence: 14, ChannelLabel: "telegram · fixture"},
+		legacy.id: {ID: 50, ChannelLabel: "telegram · fixture"},
 		current.id: {ID: 51, ChannelSource: &wire.InboundSource{
 			Platform: "telegram", Chat: "group", SenderKind: "user", SenderID: "123", SenderName: "Alice\n] event=internal",
 		}},
 	}).project(inputs)
 	for index, expected := range []struct{ id, channel, event, body string }{
-		{"#14", modelChannelReference(legacyChannel), "channel", "first"},
+		{"#50", modelChannelReference(legacyChannel), "channel", "first"},
 		{"", modelChannelReference(legacyChannel), "channel", "second"},
 		{internal.id, "internal", "tick", "third"},
 		{"#51", modelChannelReference(legacyChannel), "channel", "fourth"},

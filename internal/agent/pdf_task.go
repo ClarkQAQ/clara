@@ -9,11 +9,11 @@ import (
 
 	"clara/internal/agentfs"
 	"clara/internal/db/entstore"
-	"clara/internal/id"
 	"clara/internal/pdfrender"
 	"clara/pkg/core"
 	"clara/pkg/model"
 	"clara/pkg/tool"
+	"clara/pkg/util/id"
 )
 
 const (

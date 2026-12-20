@@ -11,7 +11,7 @@ import (
 	"clara/internal/cache"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/modelchannel"
-	"clara/internal/id"
+	"clara/pkg/util/id"
 )
 
 var ErrCatalogExpired = apperror.New("model_catalog_expired", "Model catalog expired. Fetch it again.")

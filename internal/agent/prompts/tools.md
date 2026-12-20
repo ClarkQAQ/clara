@@ -163,11 +163,3 @@ Pass the local path in a message_send attachment with type voice when the destin
 Use file_send to attach it to the chat.
 {{end}}
 {{end}}
-
-{{define "tool-get_goal"}}
-Read the persistent objective for this conversation.
-{{end}}
-
-{{define "tool-update_goal"}}
-Mark the current goal completed or blocked with a concrete summary.
-{{end}}

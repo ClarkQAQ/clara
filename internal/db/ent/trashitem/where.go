@@ -69,11 +69,6 @@ func AccountID(v string) predicate.TrashItem {
 	return predicate.TrashItem(sql.FieldEQ(FieldAccountID, v))
 }
 
-// Namespace applies equality check predicate on the "namespace" field. It's identical to NamespaceEQ.
-func Namespace(v string) predicate.TrashItem {
-	return predicate.TrashItem(sql.FieldEQ(FieldNamespace, v))
-}
-
 // Path applies equality check predicate on the "path" field. It's identical to PathEQ.
 func Path(v string) predicate.TrashItem {
 	return predicate.TrashItem(sql.FieldEQ(FieldPath, v))
@@ -162,71 +157,6 @@ func AccountIDEqualFold(v string) predicate.TrashItem {
 // AccountIDContainsFold applies the ContainsFold predicate on the "account_id" field.
 func AccountIDContainsFold(v string) predicate.TrashItem {
 	return predicate.TrashItem(sql.FieldContainsFold(FieldAccountID, v))
-}
-
-// NamespaceEQ applies the EQ predicate on the "namespace" field.
-func NamespaceEQ(v string) predicate.TrashItem {
-	return predicate.TrashItem(sql.FieldEQ(FieldNamespace, v))
-}
-
-// NamespaceNEQ applies the NEQ predicate on the "namespace" field.
-func NamespaceNEQ(v string) predicate.TrashItem {
-	return predicate.TrashItem(sql.FieldNEQ(FieldNamespace, v))
-}
-
-// NamespaceIn applies the In predicate on the "namespace" field.
-func NamespaceIn(vs ...string) predicate.TrashItem {
-	return predicate.TrashItem(sql.FieldIn(FieldNamespace, vs...))
-}
-
-// NamespaceNotIn applies the NotIn predicate on the "namespace" field.
-func NamespaceNotIn(vs ...string) predicate.TrashItem {
-	return predicate.TrashItem(sql.FieldNotIn(FieldNamespace, vs...))
-}
-
-// NamespaceGT applies the GT predicate on the "namespace" field.
-func NamespaceGT(v string) predicate.TrashItem {
-	return predicate.TrashItem(sql.FieldGT(FieldNamespace, v))
-}
-
-// NamespaceGTE applies the GTE predicate on the "namespace" field.
-func NamespaceGTE(v string) predicate.TrashItem {
-	return predicate.TrashItem(sql.FieldGTE(FieldNamespace, v))
-}
-
-// NamespaceLT applies the LT predicate on the "namespace" field.
-func NamespaceLT(v string) predicate.TrashItem {
-	return predicate.TrashItem(sql.FieldLT(FieldNamespace, v))
-}
-
-// NamespaceLTE applies the LTE predicate on the "namespace" field.
-func NamespaceLTE(v string) predicate.TrashItem {
-	return predicate.TrashItem(sql.FieldLTE(FieldNamespace, v))
-}
-
-// NamespaceContains applies the Contains predicate on the "namespace" field.
-func NamespaceContains(v string) predicate.TrashItem {
-	return predicate.TrashItem(sql.FieldContains(FieldNamespace, v))
-}
-
-// NamespaceHasPrefix applies the HasPrefix predicate on the "namespace" field.
-func NamespaceHasPrefix(v string) predicate.TrashItem {
-	return predicate.TrashItem(sql.FieldHasPrefix(FieldNamespace, v))
-}
-
-// NamespaceHasSuffix applies the HasSuffix predicate on the "namespace" field.
-func NamespaceHasSuffix(v string) predicate.TrashItem {
-	return predicate.TrashItem(sql.FieldHasSuffix(FieldNamespace, v))
-}
-
-// NamespaceEqualFold applies the EqualFold predicate on the "namespace" field.
-func NamespaceEqualFold(v string) predicate.TrashItem {
-	return predicate.TrashItem(sql.FieldEqualFold(FieldNamespace, v))
-}
-
-// NamespaceContainsFold applies the ContainsFold predicate on the "namespace" field.
-func NamespaceContainsFold(v string) predicate.TrashItem {
-	return predicate.TrashItem(sql.FieldContainsFold(FieldNamespace, v))
 }
 
 // PathEQ applies the EQ predicate on the "path" field.

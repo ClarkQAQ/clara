@@ -146,8 +146,8 @@ message ChatMessage {
   int64 created_at = 6;
   // Sequence number for ordering and paginating messages.
   int64 sequence = 7;
-  // Negative feedback flag for compatibility with older clients.
-  bool disliked = 9;
+  reserved 9;
+  reserved "disliked";
   // Plan proposal included in this message. Omitted for ordinary messages.
   ProposedPlan proposal = 10;
   // ID of the associated external channel or web UI.
@@ -667,8 +667,8 @@ message SendMessageRequest {
   string withdrawn_message_id = 12;
   // Team knowledge sources explicitly selected for this turn.
   repeated KnowledgeReference knowledge_references = 13;
-  // Compatibility field for older clients. Account roles and work mode now determine write access to materials.
-  bool knowledge_edit = 14 [deprecated = true];
+  reserved 14;
+  reserved "knowledge_edit";
   // Explicit knowledge context. Omit to capture the conversation default, or pass an empty message to skip the default for this submission.
   KnowledgeReference knowledge_context = 15;
   // When present, determines text, draft, skills and explicit knowledge references.
@@ -761,8 +761,8 @@ message QueuedMessage {
   // Original text of the associated question.
   string question_quote = 10;
   repeated KnowledgeReference knowledge_references = 11;
-  // Compatibility field for older clients. Account roles and work mode now determine write access to materials.
-  bool knowledge_edit = 12 [deprecated = true];
+  reserved 12;
+  reserved "knowledge_edit";
   // Page context captured at submission.
   KnowledgeReference knowledge_context = 13;
   // Original inline references and text for queue display and withdrawal.
@@ -969,9 +969,9 @@ message SetMessageFeedbackRequest {
   string id = 1;
   // ID of the message to rate.
   string message_id = 2;
-  // Negative feedback flag for older clients. Used only when feedback is omitted.
-  bool disliked = 3;
-  // New feedback. Explicitly specifying no feedback clears it. When omitted, uses disliked.
+  reserved 3;
+  reserved "disliked";
+  // The selected feedback. An unspecified value clears it.
   optional MessageFeedback feedback = 4;
 }
 
@@ -1003,58 +1003,6 @@ message GetToolCallDetailsResponse {
   bool input_truncated = 4;
   // Whether the full output was truncated.
   bool output_truncated = 5;
-}
-
-// An ordinary conversation's ongoing goal and its execution budget.
-message Goal {
-  // Goal ID.
-  string id = 1;
-  // Goal description.
-  string objective = 2;
-  // Current status, such as active, paused, blocked, stopped, or budget_exhausted.
-  string state = 3;
-  // Current saved summary of goal progress.
-  string summary = 4;
-  // Maximum number of turns available to this goal. Zero is unlimited.
-  int64 turn_budget = 5;
-  // Number of turns used by this goal.
-  int64 turns_used = 6;
-  // Maximum model tokens available to this goal. Zero is unlimited.
-  int64 token_budget = 7;
-  // Number of model tokens used by this goal.
-  int64 tokens_used = 8;
-}
-
-// Gets the current goal of the specified ordinary conversation.
-message GetGoalRequest {
-  // Ordinary conversation ID.
-  string id = 1;
-}
-
-// Current goal state and budget.
-message GetGoalResponse {
-  // Current conversation goal. Omitted if there is no goal.
-  Goal goal = 1;
-}
-
-// Starts, pauses, resumes, or stops an ongoing goal in an ordinary conversation.
-message SetGoalRequest {
-  // Ordinary conversation ID.
-  string id = 1;
-  // Goal action, one of start, pause, resume, or stop.
-  string action = 2;
-  // Goal text for start, up to 8192 bytes.
-  string objective = 3;
-  // Turn budget for start. Zero is unlimited.
-  int64 turn_budget = 4;
-  // Model token budget for start. Zero is unlimited.
-  int64 token_budget = 5;
-}
-
-// Goal state and usage after the change.
-message SetGoalResponse {
-  // Created or updated goal.
-  Goal goal = 1;
 }
 
 // Confirms review of an interrupted turn's indeterminate external operation.

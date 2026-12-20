@@ -8,7 +8,6 @@ import (
 	"clara/internal/db/ent/accountpreference"
 	"clara/internal/db/ent/agentcontext"
 	"clara/internal/db/ent/agentcontextrunusage"
-	"clara/internal/db/ent/agenttickobservation"
 	"clara/internal/db/ent/agenttickrun"
 	"clara/internal/db/ent/agentticksubscription"
 	"clara/internal/db/ent/apikey"
@@ -53,7 +52,6 @@ import (
 	"clara/internal/db/ent/emailchangenotice"
 	"clara/internal/db/ent/event"
 	"clara/internal/db/ent/file"
-	"clara/internal/db/ent/goal"
 	"clara/internal/db/ent/installation"
 	"clara/internal/db/ent/librarybookmark"
 	"clara/internal/db/ent/logingrant"
@@ -78,7 +76,6 @@ import (
 	"clara/internal/db/ent/requestsetting"
 	"clara/internal/db/ent/residentagent"
 	"clara/internal/db/ent/residentevent"
-	"clara/internal/db/ent/residentretiredrun"
 	"clara/internal/db/ent/run"
 	"clara/internal/db/ent/runtimesetting"
 	"clara/internal/db/ent/session"
@@ -174,7 +171,6 @@ func checkColumn(t, c string) error {
 			accountpreference.Table:           accountpreference.ValidColumn,
 			agentcontext.Table:                agentcontext.ValidColumn,
 			agentcontextrunusage.Table:        agentcontextrunusage.ValidColumn,
-			agenttickobservation.Table:        agenttickobservation.ValidColumn,
 			agenttickrun.Table:                agenttickrun.ValidColumn,
 			agentticksubscription.Table:       agentticksubscription.ValidColumn,
 			archivejob.Table:                  archivejob.ValidColumn,
@@ -218,7 +214,6 @@ func checkColumn(t, c string) error {
 			emailchangenotice.Table:           emailchangenotice.ValidColumn,
 			event.Table:                       event.ValidColumn,
 			file.Table:                        file.ValidColumn,
-			goal.Table:                        goal.ValidColumn,
 			installation.Table:                installation.ValidColumn,
 			librarybookmark.Table:             librarybookmark.ValidColumn,
 			logingrant.Table:                  logingrant.ValidColumn,
@@ -243,7 +238,6 @@ func checkColumn(t, c string) error {
 			requestsetting.Table:              requestsetting.ValidColumn,
 			residentagent.Table:               residentagent.ValidColumn,
 			residentevent.Table:               residentevent.ValidColumn,
-			residentretiredrun.Table:          residentretiredrun.ValidColumn,
 			run.Table:                         run.ValidColumn,
 			runtimesetting.Table:              runtimesetting.ValidColumn,
 			sshkey.Table:                      sshkey.ValidColumn,

@@ -506,7 +506,8 @@ func (s *Store) SharedChatPath(ctx context.Context, tx *ent.Tx, actor, rawID, re
 	return chatFile(node).Path, nil
 }
 
-func (s *Store) chatWorkspaceNodes(ctx context.Context, tx *ent.Tx, actor, conversation, name string) ([]DownloadContent, error) {
+// ConversationWorkspaceFiles resolves readable attachments for a file or virtual directory.
+func (s *Store) ConversationWorkspaceFiles(ctx context.Context, tx *ent.Tx, actor, conversation, name string) ([]DownloadContent, error) {
 	if IsLibraryAttachmentPath(name) {
 		content, err := s.chatAttachmentContent(ctx, tx, actor, conversation, name)
 		if err != nil {

@@ -163,10 +163,6 @@ func (s *Service) inspectContext(ctx context.Context, account, conversation stri
 			p.memory = append(p.memory, *change)
 		}
 	}
-	p.memory, err = s.restorePromptMemory(ctx, j, &window, p.memory)
-	if err != nil {
-		return ContextInspection{}, err
-	}
 	request, next, err := p.prepareWindow(state.History, window)
 	if err != nil {
 		return ContextInspection{}, err

@@ -11,7 +11,7 @@ import (
 	"clara/internal/db/ent/account"
 	"clara/internal/db/ent/automation"
 	"clara/internal/db/ent/automationmessage"
-	"clara/internal/id"
+	"clara/pkg/util/id"
 )
 
 type AutomationIMAPPoll struct {

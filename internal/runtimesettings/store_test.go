@@ -50,11 +50,19 @@ func TestRetiredOfficePreviewLimit(t *testing.T) {
 			t.Fatalf("retired limit published: %v", limits)
 		}
 	}
+	for _, key := range []string{retired, "question_count", "ocr_pages", "input_images"} {
+		_, err := settings.Update(ctx, audit.Actor{Identity: "admin"}, current.Revision, func(v *Values) error {
+			return v.Overrides.Apply(map[string]int64{key: 1, "office_bytes": 64 << 20})
+		})
+		if !errors.Is(err, ErrInvalid) || settings.Current().Overrides != current.Overrides {
+			t.Fatalf("retired setting %s: %v", key, err)
+		}
+	}
 	updated, err := settings.Update(ctx, audit.Actor{Identity: "admin"}, current.Revision, func(v *Values) error {
-		return v.Overrides.Apply(map[string]int64{retired: 1, "office_bytes": 64 << 20})
+		return v.Overrides.Apply(map[string]int64{"office_bytes": 64 << 20})
 	})
 	if err != nil || updated.Overrides != (Limits{OfficeBytes: 64 << 20}) {
-		t.Fatalf("legacy update: %+v, %v", updated.Overrides, err)
+		t.Fatalf("current update: %+v, %v", updated.Overrides, err)
 	}
 	row, err := db.RuntimeSetting.Get(ctx, singletonID)
 	if err != nil {

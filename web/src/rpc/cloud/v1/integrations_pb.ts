@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file cloud/v1/integrations.proto.
  */
 export const file_cloud_v1_integrations: GenFile = /*@__PURE__*/
-  fileDesc("ChtjbG91ZC92MS9pbnRlZ3JhdGlvbnMucHJvdG8SCGNsb3VkLnYxIo0CCgpBdXRvbWF0aW9uEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEhIKCmV4cHJlc3Npb24YAyABKAkSDgoGcHJvbXB0GAQgASgJEg8KB25leHRfYXQYBSABKAMSDwoHZW5hYmxlZBgGIAEoCBIvCgRjcm9uGAcgASgLMh8uY2xvdWQudjEuQXV0b21hdGlvbkNyb25UcmlnZ2VySAASMQoFaW5ib3gYCCABKAsyIC5jbG91ZC52MS5BdXRvbWF0aW9uSW5ib3hUcmlnZ2VySAASLwoEaW1hcBgJIAEoCzIfLmNsb3VkLnYxLkF1dG9tYXRpb25JbWFwVHJpZ2dlckgAQgkKB3RyaWdnZXIiKwoVQXV0b21hdGlvbkNyb25UcmlnZ2VyEhIKCmV4cHJlc3Npb24YASABKAkiGAoWQXV0b21hdGlvbkluYm94VHJpZ2dlciLBAQoVQXV0b21hdGlvbkltYXBUcmlnZ2VyEgwKBGhvc3QYASABKAkSDAoEcG9ydBgCIAEoDRIQCgh1c2VybmFtZRgDIAEoCRIPCgdtYWlsYm94GAQgASgJEhQKDGhhc19wYXNzd29yZBgFIAEoCBIXCg9sYXN0X2NoZWNrZWRfYXQYBiABKAMSDQoFZXJyb3IYByABKAkSKwoMZXJyb3JfZGV0YWlsGAggASgLMhUuY2xvdWQudjEuRXJyb3JEZXRhaWwi1gEKEUF1dG9tYXRpb25NZXNzYWdlEgoKAmlkGAEgASgJEgwKBGZyb20YAiABKAkSDwoHc3ViamVjdBgDIAEoCRIMCgRib2R5GAQgASgJEhAKCHJhd19qc29uGAUgASgJEhMKC3JlY2VpdmVkX2F0GAYgASgDEhEKCWRlbGl2ZXJlZBgHIAEoCBITCgtib2R5X3N0YXR1cxgIIAEoCRINCgV0b3BpYxgJIAEoCRITCgdyZWFkX2F0GAogASgDQgIYARIVCg1yZWFkX2J5X2NsYXJhGAsgASgIIkYKB0NoYW5uZWwSCgoCaWQYASABKAkSEAoIcGxhdGZvcm0YAiABKAkSDAoEcGVlchgDIAEoCRIPCgdlbmFibGVkGAQgASgIIjAKCkNoYW5uZWxCb3QSEAoIcGxhdGZvcm0YASABKAkSEAoIdXNlcm5hbWUYAiABKAkiGAoWTGlzdEF1dG9tYXRpb25zUmVxdWVzdCJEChdMaXN0QXV0b21hdGlvbnNSZXNwb25zZRIpCgthdXRvbWF0aW9ucxgBIAMoCzIULmNsb3VkLnYxLkF1dG9tYXRpb24iVwoUUHV0QXV0b21hdGlvblJlcXVlc3QSKAoKYXV0b21hdGlvbhgBIAEoCzIULmNsb3VkLnYxLkF1dG9tYXRpb24SFQoNaW1hcF9wYXNzd29yZBgCIAEoCSJWChVQdXRBdXRvbWF0aW9uUmVzcG9uc2USKAoKYXV0b21hdGlvbhgBIAEoCzIULmNsb3VkLnYxLkF1dG9tYXRpb24SEwoLaW5ib3hfdG9rZW4YAiABKAkiJQoXRGVsZXRlQXV0b21hdGlvblJlcXVlc3QSCgoCaWQYASABKAkiGgoYRGVsZXRlQXV0b21hdGlvblJlc3BvbnNlIkYKHUxpc3RBdXRvbWF0aW9uTWVzc2FnZXNSZXF1ZXN0EhUKDWF1dG9tYXRpb25faWQYASABKAkSDgoGYmVmb3JlGAIgASgDImQKHkxpc3RBdXRvbWF0aW9uTWVzc2FnZXNSZXNwb25zZRItCghtZXNzYWdlcxgBIAMoCzIbLmNsb3VkLnYxLkF1dG9tYXRpb25NZXNzYWdlEhMKC25leHRfYmVmb3JlGAIgASgDInYKG0FkZEF1dG9tYXRpb25NZXNzYWdlUmVxdWVzdBIVCg1hdXRvbWF0aW9uX2lkGAEgASgJEhIKCnJlcXVlc3RfaWQYAiABKAkSDwoHc3ViamVjdBgDIAEoCRINCgV0b3BpYxgEIAEoCRIMCgRib2R5GAUgASgJIjIKHEFkZEF1dG9tYXRpb25NZXNzYWdlUmVzcG9uc2USEgoKbWVzc2FnZV9pZBgBIAEoCSJNCiBNYXJrQXV0b21hdGlvbk1lc3NhZ2VSZWFkUmVxdWVzdBIVCg1hdXRvbWF0aW9uX2lkGAEgASgJEhIKCm1lc3NhZ2VfaWQYAiABKAkiIwohTWFya0F1dG9tYXRpb25NZXNzYWdlUmVhZFJlc3BvbnNlIksKHkRlbGV0ZUF1dG9tYXRpb25NZXNzYWdlUmVxdWVzdBIVCg1hdXRvbWF0aW9uX2lkGAEgASgJEhIKCm1lc3NhZ2VfaWQYAiABKAkiPQofRGVsZXRlQXV0b21hdGlvbk1lc3NhZ2VSZXNwb25zZRIaChJkZWxpdmVyeV9jYW5jZWxsZWQYASABKAgiRAoXUnVuQXV0b21hdGlvbk5vd1JlcXVlc3QSFQoNYXV0b21hdGlvbl9pZBgBIAEoCRISCgpyZXF1ZXN0X2lkGAIgASgJIiYKGFJ1bkF1dG9tYXRpb25Ob3dSZXNwb25zZRIKCgJpZBgBIAEoCSI3Ch5HZXRBdXRvbWF0aW9uSW5ib3hUb2tlblJlcXVlc3QSFQoNYXV0b21hdGlvbl9pZBgBIAEoCSIwCh9HZXRBdXRvbWF0aW9uSW5ib3hUb2tlblJlc3BvbnNlEg0KBXRva2VuGAEgASgJIjoKIVJvdGF0ZUF1dG9tYXRpb25JbmJveFRva2VuUmVxdWVzdBIVCg1hdXRvbWF0aW9uX2lkGAEgASgJIjMKIlJvdGF0ZUF1dG9tYXRpb25JbmJveFRva2VuUmVzcG9uc2USDQoFdG9rZW4YASABKAkiRwoQVGlja1N1YnNjcmlwdGlvbhIKCgJpZBgBIAEoCRIOCgZ0YXJnZXQYAiABKAkSFwoPbGFzdF9jaGVja2VkX2F0GAMgASgDIj8KEEFnZW50VGlja0ZpbmRpbmcSDQoFdGl0bGUYASABKAkSDwoHc3VtbWFyeRgCIAEoCRILCgN1cmwYAyABKAkiRwoRQWdlbnRUaWNrRGVsaXZlcnkSEgoKbWVzc2FnZV9pZBgBIAEoCRIPCgdjaGFubmVsGAIgASgJEg0KBXN0YXRlGAMgASgJIp4DCgxBZ2VudFRpY2tSdW4SCgoCaWQYASABKAkSDwoHdHJpZ2dlchgCIAEoCRINCgVzdGF0ZRgDIAEoCRIOCgZyZWFzb24YBCABKAkSFAoMc2NoZWR1bGVkX2F0GAUgASgDEhIKCnN0YXJ0ZWRfYXQYBiABKAMSEwoLZmluaXNoZWRfYXQYByABKAMSDwoHY2hlY2tlZBgIIAEoDRIsCghmaW5kaW5ncxgJIAMoCzIaLmNsb3VkLnYxLkFnZW50VGlja0ZpbmRpbmcSGgoSbm90aWZpY2F0aW9uX3N0YXRlGAogASgJEhwKFG5vdGlmaWNhdGlvbl9jaGFubmVsGAsgASgJEhoKEm9yZ2FuaXphdGlvbl9zdGF0ZRgMIAEoCRIcChRvcmdhbml6YXRpb25fc3VtbWFyeRgNIAEoCRIbChNvcmdhbml6YXRpb25fcmVhc29uGA4gASgJEhIKCndlYl9yZWFzb24YDyABKAkSLwoKZGVsaXZlcmllcxgQIAMoCzIbLmNsb3VkLnYxLkFnZW50VGlja0RlbGl2ZXJ5Ik8KFUxpc3RBZ2VudFRpY2tzUmVxdWVzdBIOCgZzdGF0dXMYAiABKAkSFgoOaGlkZV9zY2hlZHVsZWQYAyABKAgSDgoGYmVmb3JlGAEgASgDIroBChZMaXN0QWdlbnRUaWNrc1Jlc3BvbnNlEhMKC2ludGVydmFsX21zGAEgASgDEg8KB25leHRfYXQYAiABKAMSDgoGcGF1c2VkGAMgASgIEg8KB3J1bm5pbmcYBCABKAgSJAoEcnVucxgFIAMoCzIWLmNsb3VkLnYxLkFnZW50VGlja1J1bhITCgtuZXh0X2JlZm9yZRgGIAEoAxIQCghkaXNhYmxlZBgIIAEoCEoECAcQCFIGbWVtb3J5Ih4KHExpc3RUaWNrU3Vic2NyaXB0aW9uc1JlcXVlc3QiUgodTGlzdFRpY2tTdWJzY3JpcHRpb25zUmVzcG9uc2USMQoNc3Vic2NyaXB0aW9ucxgBIAMoCzIaLmNsb3VkLnYxLlRpY2tTdWJzY3JpcHRpb24iOAoaUHV0VGlja1N1YnNjcmlwdGlvblJlcXVlc3QSCgoCaWQYASABKAkSDgoGdGFyZ2V0GAIgASgJIk8KG1B1dFRpY2tTdWJzY3JpcHRpb25SZXNwb25zZRIwCgxzdWJzY3JpcHRpb24YASABKAsyGi5jbG91ZC52MS5UaWNrU3Vic2NyaXB0aW9uIisKHURlbGV0ZVRpY2tTdWJzY3JpcHRpb25SZXF1ZXN0EgoKAmlkGAEgASgJIiAKHkRlbGV0ZVRpY2tTdWJzY3JpcHRpb25SZXNwb25zZSIVChNMaXN0Q2hhbm5lbHNSZXF1ZXN0Il8KFExpc3RDaGFubmVsc1Jlc3BvbnNlEiMKCGNoYW5uZWxzGAEgAygLMhEuY2xvdWQudjEuQ2hhbm5lbBIiCgRib3RzGAIgAygLMhQuY2xvdWQudjEuQ2hhbm5lbEJvdCJLChFQdXRDaGFubmVsUmVxdWVzdBIiCgdjaGFubmVsGAEgASgLMhEuY2xvdWQudjEuQ2hhbm5lbBISCgpjcmVkZW50aWFsGAIgASgJIjgKElB1dENoYW5uZWxSZXNwb25zZRIiCgdjaGFubmVsGAEgASgLMhEuY2xvdWQudjEuQ2hhbm5lbCIiChREZWxldGVDaGFubmVsUmVxdWVzdBIKCgJpZBgBIAEoCSIXChVEZWxldGVDaGFubmVsUmVzcG9uc2UiLwobQ3JlYXRlQ2hhbm5lbFBhaXJpbmdSZXF1ZXN0EhAKCHBsYXRmb3JtGAEgASgJIkwKHENyZWF0ZUNoYW5uZWxQYWlyaW5nUmVzcG9uc2USCgoCaWQYASABKAkSDAoEY29kZRgCIAEoCRISCgpleHBpcmVzX2F0GAMgASgDIigKGkNoZWNrQ2hhbm5lbFBhaXJpbmdSZXF1ZXN0EgoKAmlkGAEgASgJIi0KG0NoZWNrQ2hhbm5lbFBhaXJpbmdSZXNwb25zZRIOCgZzdGF0dXMYASABKAkiFAoSU3RhcnRXZUNoYXRSZXF1ZXN0Ii4KE1N0YXJ0V2VDaGF0UmVzcG9uc2USCgoCaWQYASABKAkSCwoDdXJsGAIgASgJIjYKEkNoZWNrV2VDaGF0UmVxdWVzdBIKCgJpZBgBIAEoCRIUCgx2ZXJpZmljYXRpb24YAiABKAkiJQoTQ2hlY2tXZUNoYXRSZXNwb25zZRIOCgZzdGF0dXMYASABKAkiXAoUQXV0b21hdGlvblJ1blN1bW1hcnkSCgoCaWQYASABKAkSFAoMc2NoZWR1bGVkX2F0GAIgASgDEg0KBXN0YXRlGAMgASgJEhMKC2ZpbmlzaGVkX2F0GAQgASgDIkIKGUxpc3RBdXRvbWF0aW9uUnVuc1JlcXVlc3QSFQoNYXV0b21hdGlvbl9pZBgBIAEoCRIOCgZiZWZvcmUYAiABKAkiXwoaTGlzdEF1dG9tYXRpb25SdW5zUmVzcG9uc2USLAoEcnVucxgBIAMoCzIeLmNsb3VkLnYxLkF1dG9tYXRpb25SdW5TdW1tYXJ5EhMKC25leHRfYmVmb3JlGAIgASgJQiVaI2NsYXJhL2ludGVybmFsL3JwYy9jbG91ZC92MTtjbG91ZHYxYgZwcm90bzM", [file_cloud_v1_errors]);
+  fileDesc("ChtjbG91ZC92MS9pbnRlZ3JhdGlvbnMucHJvdG8SCGNsb3VkLnYxIo0CCgpBdXRvbWF0aW9uEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEhIKCmV4cHJlc3Npb24YAyABKAkSDgoGcHJvbXB0GAQgASgJEg8KB25leHRfYXQYBSABKAMSDwoHZW5hYmxlZBgGIAEoCBIvCgRjcm9uGAcgASgLMh8uY2xvdWQudjEuQXV0b21hdGlvbkNyb25UcmlnZ2VySAASMQoFaW5ib3gYCCABKAsyIC5jbG91ZC52MS5BdXRvbWF0aW9uSW5ib3hUcmlnZ2VySAASLwoEaW1hcBgJIAEoCzIfLmNsb3VkLnYxLkF1dG9tYXRpb25JbWFwVHJpZ2dlckgAQgkKB3RyaWdnZXIiKwoVQXV0b21hdGlvbkNyb25UcmlnZ2VyEhIKCmV4cHJlc3Npb24YASABKAkiGAoWQXV0b21hdGlvbkluYm94VHJpZ2dlciLBAQoVQXV0b21hdGlvbkltYXBUcmlnZ2VyEgwKBGhvc3QYASABKAkSDAoEcG9ydBgCIAEoDRIQCgh1c2VybmFtZRgDIAEoCRIPCgdtYWlsYm94GAQgASgJEhQKDGhhc19wYXNzd29yZBgFIAEoCBIXCg9sYXN0X2NoZWNrZWRfYXQYBiABKAMSDQoFZXJyb3IYByABKAkSKwoMZXJyb3JfZGV0YWlsGAggASgLMhUuY2xvdWQudjEuRXJyb3JEZXRhaWwi0AEKEUF1dG9tYXRpb25NZXNzYWdlEgoKAmlkGAEgASgJEgwKBGZyb20YAiABKAkSDwoHc3ViamVjdBgDIAEoCRIMCgRib2R5GAQgASgJEhAKCHJhd19qc29uGAUgASgJEhMKC3JlY2VpdmVkX2F0GAYgASgDEhEKCWRlbGl2ZXJlZBgHIAEoCBITCgtib2R5X3N0YXR1cxgIIAEoCRINCgV0b3BpYxgJIAEoCRIVCg1yZWFkX2J5X2NsYXJhGAsgASgISgQIChALUgdyZWFkX2F0IkYKB0NoYW5uZWwSCgoCaWQYASABKAkSEAoIcGxhdGZvcm0YAiABKAkSDAoEcGVlchgDIAEoCRIPCgdlbmFibGVkGAQgASgIIjAKCkNoYW5uZWxCb3QSEAoIcGxhdGZvcm0YASABKAkSEAoIdXNlcm5hbWUYAiABKAkiGAoWTGlzdEF1dG9tYXRpb25zUmVxdWVzdCJEChdMaXN0QXV0b21hdGlvbnNSZXNwb25zZRIpCgthdXRvbWF0aW9ucxgBIAMoCzIULmNsb3VkLnYxLkF1dG9tYXRpb24iVwoUUHV0QXV0b21hdGlvblJlcXVlc3QSKAoKYXV0b21hdGlvbhgBIAEoCzIULmNsb3VkLnYxLkF1dG9tYXRpb24SFQoNaW1hcF9wYXNzd29yZBgCIAEoCSJWChVQdXRBdXRvbWF0aW9uUmVzcG9uc2USKAoKYXV0b21hdGlvbhgBIAEoCzIULmNsb3VkLnYxLkF1dG9tYXRpb24SEwoLaW5ib3hfdG9rZW4YAiABKAkiJQoXRGVsZXRlQXV0b21hdGlvblJlcXVlc3QSCgoCaWQYASABKAkiGgoYRGVsZXRlQXV0b21hdGlvblJlc3BvbnNlIkYKHUxpc3RBdXRvbWF0aW9uTWVzc2FnZXNSZXF1ZXN0EhUKDWF1dG9tYXRpb25faWQYASABKAkSDgoGYmVmb3JlGAIgASgDImQKHkxpc3RBdXRvbWF0aW9uTWVzc2FnZXNSZXNwb25zZRItCghtZXNzYWdlcxgBIAMoCzIbLmNsb3VkLnYxLkF1dG9tYXRpb25NZXNzYWdlEhMKC25leHRfYmVmb3JlGAIgASgDInYKG0FkZEF1dG9tYXRpb25NZXNzYWdlUmVxdWVzdBIVCg1hdXRvbWF0aW9uX2lkGAEgASgJEhIKCnJlcXVlc3RfaWQYAiABKAkSDwoHc3ViamVjdBgDIAEoCRINCgV0b3BpYxgEIAEoCRIMCgRib2R5GAUgASgJIjIKHEFkZEF1dG9tYXRpb25NZXNzYWdlUmVzcG9uc2USEgoKbWVzc2FnZV9pZBgBIAEoCSJLCh5EZWxldGVBdXRvbWF0aW9uTWVzc2FnZVJlcXVlc3QSFQoNYXV0b21hdGlvbl9pZBgBIAEoCRISCgptZXNzYWdlX2lkGAIgASgJIj0KH0RlbGV0ZUF1dG9tYXRpb25NZXNzYWdlUmVzcG9uc2USGgoSZGVsaXZlcnlfY2FuY2VsbGVkGAEgASgIIkQKF1J1bkF1dG9tYXRpb25Ob3dSZXF1ZXN0EhUKDWF1dG9tYXRpb25faWQYASABKAkSEgoKcmVxdWVzdF9pZBgCIAEoCSImChhSdW5BdXRvbWF0aW9uTm93UmVzcG9uc2USCgoCaWQYASABKAkiNwoeR2V0QXV0b21hdGlvbkluYm94VG9rZW5SZXF1ZXN0EhUKDWF1dG9tYXRpb25faWQYASABKAkiMAofR2V0QXV0b21hdGlvbkluYm94VG9rZW5SZXNwb25zZRINCgV0b2tlbhgBIAEoCSI6CiFSb3RhdGVBdXRvbWF0aW9uSW5ib3hUb2tlblJlcXVlc3QSFQoNYXV0b21hdGlvbl9pZBgBIAEoCSIzCiJSb3RhdGVBdXRvbWF0aW9uSW5ib3hUb2tlblJlc3BvbnNlEg0KBXRva2VuGAEgASgJIkcKEFRpY2tTdWJzY3JpcHRpb24SCgoCaWQYASABKAkSDgoGdGFyZ2V0GAIgASgJEhcKD2xhc3RfY2hlY2tlZF9hdBgDIAEoAyJHChFBZ2VudFRpY2tEZWxpdmVyeRISCgptZXNzYWdlX2lkGAEgASgJEg8KB2NoYW5uZWwYAiABKAkSDQoFc3RhdGUYAyABKAki+gIKDEFnZW50VGlja1J1bhIKCgJpZBgBIAEoCRIPCgd0cmlnZ2VyGAIgASgJEg0KBXN0YXRlGAMgASgJEg4KBnJlYXNvbhgEIAEoCRIUCgxzY2hlZHVsZWRfYXQYBSABKAMSEgoKc3RhcnRlZF9hdBgGIAEoAxITCgtmaW5pc2hlZF9hdBgHIAEoAxIPCgdjaGVja2VkGAggASgNEhoKEm9yZ2FuaXphdGlvbl9zdGF0ZRgMIAEoCRIcChRvcmdhbml6YXRpb25fc3VtbWFyeRgNIAEoCRIbChNvcmdhbml6YXRpb25fcmVhc29uGA4gASgJEi8KCmRlbGl2ZXJpZXMYECADKAsyGy5jbG91ZC52MS5BZ2VudFRpY2tEZWxpdmVyeUoECAkQCkoECAoQC0oECAsQDEoECA8QEFIIZmluZGluZ3NSEm5vdGlmaWNhdGlvbl9zdGF0ZVIUbm90aWZpY2F0aW9uX2NoYW5uZWxSCndlYl9yZWFzb24iTwoVTGlzdEFnZW50VGlja3NSZXF1ZXN0Eg4KBnN0YXR1cxgCIAEoCRIWCg5oaWRlX3NjaGVkdWxlZBgDIAEoCBIOCgZiZWZvcmUYASABKAMiugEKFkxpc3RBZ2VudFRpY2tzUmVzcG9uc2USEwoLaW50ZXJ2YWxfbXMYASABKAMSDwoHbmV4dF9hdBgCIAEoAxIOCgZwYXVzZWQYAyABKAgSDwoHcnVubmluZxgEIAEoCBIkCgRydW5zGAUgAygLMhYuY2xvdWQudjEuQWdlbnRUaWNrUnVuEhMKC25leHRfYmVmb3JlGAYgASgDEhAKCGRpc2FibGVkGAggASgISgQIBxAIUgZtZW1vcnkiHgocTGlzdFRpY2tTdWJzY3JpcHRpb25zUmVxdWVzdCJSCh1MaXN0VGlja1N1YnNjcmlwdGlvbnNSZXNwb25zZRIxCg1zdWJzY3JpcHRpb25zGAEgAygLMhouY2xvdWQudjEuVGlja1N1YnNjcmlwdGlvbiI4ChpQdXRUaWNrU3Vic2NyaXB0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCRIOCgZ0YXJnZXQYAiABKAkiTwobUHV0VGlja1N1YnNjcmlwdGlvblJlc3BvbnNlEjAKDHN1YnNjcmlwdGlvbhgBIAEoCzIaLmNsb3VkLnYxLlRpY2tTdWJzY3JpcHRpb24iKwodRGVsZXRlVGlja1N1YnNjcmlwdGlvblJlcXVlc3QSCgoCaWQYASABKAkiIAoeRGVsZXRlVGlja1N1YnNjcmlwdGlvblJlc3BvbnNlIhUKE0xpc3RDaGFubmVsc1JlcXVlc3QiXwoUTGlzdENoYW5uZWxzUmVzcG9uc2USIwoIY2hhbm5lbHMYASADKAsyES5jbG91ZC52MS5DaGFubmVsEiIKBGJvdHMYAiADKAsyFC5jbG91ZC52MS5DaGFubmVsQm90IksKEVB1dENoYW5uZWxSZXF1ZXN0EiIKB2NoYW5uZWwYASABKAsyES5jbG91ZC52MS5DaGFubmVsEhIKCmNyZWRlbnRpYWwYAiABKAkiOAoSUHV0Q2hhbm5lbFJlc3BvbnNlEiIKB2NoYW5uZWwYASABKAsyES5jbG91ZC52MS5DaGFubmVsIiIKFERlbGV0ZUNoYW5uZWxSZXF1ZXN0EgoKAmlkGAEgASgJIhcKFURlbGV0ZUNoYW5uZWxSZXNwb25zZSIvChtDcmVhdGVDaGFubmVsUGFpcmluZ1JlcXVlc3QSEAoIcGxhdGZvcm0YASABKAkiTAocQ3JlYXRlQ2hhbm5lbFBhaXJpbmdSZXNwb25zZRIKCgJpZBgBIAEoCRIMCgRjb2RlGAIgASgJEhIKCmV4cGlyZXNfYXQYAyABKAMiKAoaQ2hlY2tDaGFubmVsUGFpcmluZ1JlcXVlc3QSCgoCaWQYASABKAkiLQobQ2hlY2tDaGFubmVsUGFpcmluZ1Jlc3BvbnNlEg4KBnN0YXR1cxgBIAEoCSIUChJTdGFydFdlQ2hhdFJlcXVlc3QiLgoTU3RhcnRXZUNoYXRSZXNwb25zZRIKCgJpZBgBIAEoCRILCgN1cmwYAiABKAkiNgoSQ2hlY2tXZUNoYXRSZXF1ZXN0EgoKAmlkGAEgASgJEhQKDHZlcmlmaWNhdGlvbhgCIAEoCSIlChNDaGVja1dlQ2hhdFJlc3BvbnNlEg4KBnN0YXR1cxgBIAEoCSJcChRBdXRvbWF0aW9uUnVuU3VtbWFyeRIKCgJpZBgBIAEoCRIUCgxzY2hlZHVsZWRfYXQYAiABKAMSDQoFc3RhdGUYAyABKAkSEwoLZmluaXNoZWRfYXQYBCABKAMiQgoZTGlzdEF1dG9tYXRpb25SdW5zUmVxdWVzdBIVCg1hdXRvbWF0aW9uX2lkGAEgASgJEg4KBmJlZm9yZRgCIAEoCSJfChpMaXN0QXV0b21hdGlvblJ1bnNSZXNwb25zZRIsCgRydW5zGAEgAygLMh4uY2xvdWQudjEuQXV0b21hdGlvblJ1blN1bW1hcnkSEwoLbmV4dF9iZWZvcmUYAiABKAlCJVojY2xhcmEvaW50ZXJuYWwvcnBjL2Nsb3VkL3YxO2Nsb3VkdjFiBnByb3RvMw", [file_cloud_v1_errors]);
 
 /**
  * Automation defines a rule that delivers tasks or messages to the personal Agent.
@@ -273,14 +273,6 @@ export type AutomationMessage = Message<"cloud.v1.AutomationMessage"> & {
    * @generated from field: string topic = 9;
    */
   topic: string;
-
-  /**
-   * Deprecated account-owner read time in Unix milliseconds. Only historical values are preserved.
-   *
-   * @generated from field: int64 read_at = 10 [deprecated = true];
-   * @deprecated
-   */
-  readAt: bigint;
 
   /**
    * Whether the personal Agent has successfully read the message content.
@@ -622,49 +614,6 @@ export const AddAutomationMessageResponseSchema: GenMessage<AddAutomationMessage
   messageDesc(file_cloud_v1_integrations, 16);
 
 /**
- * MarkAutomationMessageReadRequest is a deprecated compatibility request that only checks message access.
- *
- * @generated from message cloud.v1.MarkAutomationMessageReadRequest
- */
-export type MarkAutomationMessageReadRequest = Message<"cloud.v1.MarkAutomationMessageReadRequest"> & {
-  /**
-   * ID of the automation rule that owns the message.
-   *
-   * @generated from field: string automation_id = 1;
-   */
-  automationId: string;
-
-  /**
-   * Message ID to check for access.
-   *
-   * @generated from field: string message_id = 2;
-   */
-  messageId: string;
-};
-
-/**
- * Describes the message cloud.v1.MarkAutomationMessageReadRequest.
- * Use `create(MarkAutomationMessageReadRequestSchema)` to create a new message.
- */
-export const MarkAutomationMessageReadRequestSchema: GenMessage<MarkAutomationMessageReadRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 17);
-
-/**
- * MarkAutomationMessageReadResponse confirms the caller can access the message.
- *
- * @generated from message cloud.v1.MarkAutomationMessageReadResponse
- */
-export type MarkAutomationMessageReadResponse = Message<"cloud.v1.MarkAutomationMessageReadResponse"> & {
-};
-
-/**
- * Describes the message cloud.v1.MarkAutomationMessageReadResponse.
- * Use `create(MarkAutomationMessageReadResponseSchema)` to create a new message.
- */
-export const MarkAutomationMessageReadResponseSchema: GenMessage<MarkAutomationMessageReadResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 18);
-
-/**
  * DeleteAutomationMessageRequest removes a message from the specified rule's inbox.
  *
  * @generated from message cloud.v1.DeleteAutomationMessageRequest
@@ -690,7 +639,7 @@ export type DeleteAutomationMessageRequest = Message<"cloud.v1.DeleteAutomationM
  * Use `create(DeleteAutomationMessageRequestSchema)` to create a new message.
  */
 export const DeleteAutomationMessageRequestSchema: GenMessage<DeleteAutomationMessageRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 19);
+  messageDesc(file_cloud_v1_integrations, 17);
 
 /**
  * DeleteAutomationMessageResponse reports whether delivery was canceled on deletion.
@@ -711,7 +660,7 @@ export type DeleteAutomationMessageResponse = Message<"cloud.v1.DeleteAutomation
  * Use `create(DeleteAutomationMessageResponseSchema)` to create a new message.
  */
 export const DeleteAutomationMessageResponseSchema: GenMessage<DeleteAutomationMessageResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 20);
+  messageDesc(file_cloud_v1_integrations, 18);
 
 /**
  * RunAutomationNowRequest schedules an immediate execution of a cron rule, including a paused rule.
@@ -739,7 +688,7 @@ export type RunAutomationNowRequest = Message<"cloud.v1.RunAutomationNowRequest"
  * Use `create(RunAutomationNowRequestSchema)` to create a new message.
  */
 export const RunAutomationNowRequestSchema: GenMessage<RunAutomationNowRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 21);
+  messageDesc(file_cloud_v1_integrations, 19);
 
 /**
  * RunAutomationNowResponse returns the ID of the scheduled automation run.
@@ -760,7 +709,7 @@ export type RunAutomationNowResponse = Message<"cloud.v1.RunAutomationNowRespons
  * Use `create(RunAutomationNowResponseSchema)` to create a new message.
  */
 export const RunAutomationNowResponseSchema: GenMessage<RunAutomationNowResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 22);
+  messageDesc(file_cloud_v1_integrations, 20);
 
 /**
  * GetAutomationInboxTokenRequest retrieves the delivery token for an HTTP inbox on the current account.
@@ -781,7 +730,7 @@ export type GetAutomationInboxTokenRequest = Message<"cloud.v1.GetAutomationInbo
  * Use `create(GetAutomationInboxTokenRequestSchema)` to create a new message.
  */
 export const GetAutomationInboxTokenRequestSchema: GenMessage<GetAutomationInboxTokenRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 23);
+  messageDesc(file_cloud_v1_integrations, 21);
 
 /**
  * GetAutomationInboxTokenResponse returns the token for HTTP delivery.
@@ -802,7 +751,7 @@ export type GetAutomationInboxTokenResponse = Message<"cloud.v1.GetAutomationInb
  * Use `create(GetAutomationInboxTokenResponseSchema)` to create a new message.
  */
 export const GetAutomationInboxTokenResponseSchema: GenMessage<GetAutomationInboxTokenResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 24);
+  messageDesc(file_cloud_v1_integrations, 22);
 
 /**
  * RotateAutomationInboxTokenRequest rotates the delivery token for an HTTP inbox.
@@ -823,7 +772,7 @@ export type RotateAutomationInboxTokenRequest = Message<"cloud.v1.RotateAutomati
  * Use `create(RotateAutomationInboxTokenRequestSchema)` to create a new message.
  */
 export const RotateAutomationInboxTokenRequestSchema: GenMessage<RotateAutomationInboxTokenRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 25);
+  messageDesc(file_cloud_v1_integrations, 23);
 
 /**
  * RotateAutomationInboxTokenResponse returns the new delivery token.
@@ -844,7 +793,7 @@ export type RotateAutomationInboxTokenResponse = Message<"cloud.v1.RotateAutomat
  * Use `create(RotateAutomationInboxTokenResponseSchema)` to create a new message.
  */
 export const RotateAutomationInboxTokenResponseSchema: GenMessage<RotateAutomationInboxTokenResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 26);
+  messageDesc(file_cloud_v1_integrations, 24);
 
 /**
  * TickSubscription is a topic or URL followed by the personal Agent.
@@ -879,36 +828,7 @@ export type TickSubscription = Message<"cloud.v1.TickSubscription"> & {
  * Use `create(TickSubscriptionSchema)` to create a new message.
  */
 export const TickSubscriptionSchema: GenMessage<TickSubscription> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 27);
-
-/**
- * AgentTickFinding is a finding retained by a legacy web check.
- *
- * @generated from message cloud.v1.AgentTickFinding
- */
-export type AgentTickFinding = Message<"cloud.v1.AgentTickFinding"> & {
-  /**
-   * @generated from field: string title = 1;
-   */
-  title: string;
-
-  /**
-   * @generated from field: string summary = 2;
-   */
-  summary: string;
-
-  /**
-   * @generated from field: string url = 3;
-   */
-  url: string;
-};
-
-/**
- * Describes the message cloud.v1.AgentTickFinding.
- * Use `create(AgentTickFindingSchema)` to create a new message.
- */
-export const AgentTickFindingSchema: GenMessage<AgentTickFinding> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 28);
+  messageDesc(file_cloud_v1_integrations, 25);
 
 /**
  * AgentTickDelivery is an outgoing message batch accepted during a heartbeat.
@@ -943,7 +863,7 @@ export type AgentTickDelivery = Message<"cloud.v1.AgentTickDelivery"> & {
  * Use `create(AgentTickDeliverySchema)` to create a new message.
  */
 export const AgentTickDeliverySchema: GenMessage<AgentTickDelivery> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 29);
+  messageDesc(file_cloud_v1_integrations, 26);
 
 /**
  * AgentTickRun reports an execution of the personal Agent's heartbeat.
@@ -995,28 +915,11 @@ export type AgentTickRun = Message<"cloud.v1.AgentTickRun"> & {
   finishedAt: bigint;
 
   /**
-   * Number of reported checks. Older runs counted web clues.
+   * Number of checks reported by the Agent.
    *
    * @generated from field: uint32 checked = 8;
    */
   checked: number;
-
-  /**
-   * @generated from field: repeated cloud.v1.AgentTickFinding findings = 9;
-   */
-  findings: AgentTickFinding[];
-
-  /**
-   * Delivery state and destination of the legacy notification, when present.
-   *
-   * @generated from field: string notification_state = 10;
-   */
-  notificationState: string;
-
-  /**
-   * @generated from field: string notification_channel = 11;
-   */
-  notificationChannel: string;
 
   /**
    * Result of the Agent loop: completed, unchanged, or failed.
@@ -1038,14 +941,7 @@ export type AgentTickRun = Message<"cloud.v1.AgentTickRun"> & {
   organizationReason: string;
 
   /**
-   * Stable identifier for the result of a legacy web check.
-   *
-   * @generated from field: string web_reason = 15;
-   */
-  webReason: string;
-
-  /**
-   * Outgoing message batches in send order, including the legacy notification if present.
+   * Outgoing message batches in send order.
    *
    * @generated from field: repeated cloud.v1.AgentTickDelivery deliveries = 16;
    */
@@ -1057,7 +953,7 @@ export type AgentTickRun = Message<"cloud.v1.AgentTickRun"> & {
  * Use `create(AgentTickRunSchema)` to create a new message.
  */
 export const AgentTickRunSchema: GenMessage<AgentTickRun> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 30);
+  messageDesc(file_cloud_v1_integrations, 27);
 
 /**
  * @generated from message cloud.v1.ListAgentTicksRequest
@@ -1088,7 +984,7 @@ export type ListAgentTicksRequest = Message<"cloud.v1.ListAgentTicksRequest"> & 
  * Use `create(ListAgentTicksRequestSchema)` to create a new message.
  */
 export const ListAgentTicksRequestSchema: GenMessage<ListAgentTicksRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 31);
+  messageDesc(file_cloud_v1_integrations, 28);
 
 /**
  * @generated from message cloud.v1.ListAgentTicksResponse
@@ -1141,7 +1037,7 @@ export type ListAgentTicksResponse = Message<"cloud.v1.ListAgentTicksResponse"> 
  * Use `create(ListAgentTicksResponseSchema)` to create a new message.
  */
 export const ListAgentTicksResponseSchema: GenMessage<ListAgentTicksResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 32);
+  messageDesc(file_cloud_v1_integrations, 29);
 
 /**
  * @generated from message cloud.v1.ListTickSubscriptionsRequest
@@ -1154,7 +1050,7 @@ export type ListTickSubscriptionsRequest = Message<"cloud.v1.ListTickSubscriptio
  * Use `create(ListTickSubscriptionsRequestSchema)` to create a new message.
  */
 export const ListTickSubscriptionsRequestSchema: GenMessage<ListTickSubscriptionsRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 33);
+  messageDesc(file_cloud_v1_integrations, 30);
 
 /**
  * @generated from message cloud.v1.ListTickSubscriptionsResponse
@@ -1171,7 +1067,7 @@ export type ListTickSubscriptionsResponse = Message<"cloud.v1.ListTickSubscripti
  * Use `create(ListTickSubscriptionsResponseSchema)` to create a new message.
  */
 export const ListTickSubscriptionsResponseSchema: GenMessage<ListTickSubscriptionsResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 34);
+  messageDesc(file_cloud_v1_integrations, 31);
 
 /**
  * @generated from message cloud.v1.PutTickSubscriptionRequest
@@ -1195,7 +1091,7 @@ export type PutTickSubscriptionRequest = Message<"cloud.v1.PutTickSubscriptionRe
  * Use `create(PutTickSubscriptionRequestSchema)` to create a new message.
  */
 export const PutTickSubscriptionRequestSchema: GenMessage<PutTickSubscriptionRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 35);
+  messageDesc(file_cloud_v1_integrations, 32);
 
 /**
  * @generated from message cloud.v1.PutTickSubscriptionResponse
@@ -1212,7 +1108,7 @@ export type PutTickSubscriptionResponse = Message<"cloud.v1.PutTickSubscriptionR
  * Use `create(PutTickSubscriptionResponseSchema)` to create a new message.
  */
 export const PutTickSubscriptionResponseSchema: GenMessage<PutTickSubscriptionResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 36);
+  messageDesc(file_cloud_v1_integrations, 33);
 
 /**
  * @generated from message cloud.v1.DeleteTickSubscriptionRequest
@@ -1229,7 +1125,7 @@ export type DeleteTickSubscriptionRequest = Message<"cloud.v1.DeleteTickSubscrip
  * Use `create(DeleteTickSubscriptionRequestSchema)` to create a new message.
  */
 export const DeleteTickSubscriptionRequestSchema: GenMessage<DeleteTickSubscriptionRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 37);
+  messageDesc(file_cloud_v1_integrations, 34);
 
 /**
  * @generated from message cloud.v1.DeleteTickSubscriptionResponse
@@ -1242,7 +1138,7 @@ export type DeleteTickSubscriptionResponse = Message<"cloud.v1.DeleteTickSubscri
  * Use `create(DeleteTickSubscriptionResponseSchema)` to create a new message.
  */
 export const DeleteTickSubscriptionResponseSchema: GenMessage<DeleteTickSubscriptionResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 38);
+  messageDesc(file_cloud_v1_integrations, 35);
 
 /**
  * ListChannelsRequest lists messaging channel bindings on the current account.
@@ -1257,7 +1153,7 @@ export type ListChannelsRequest = Message<"cloud.v1.ListChannelsRequest"> & {
  * Use `create(ListChannelsRequestSchema)` to create a new message.
  */
 export const ListChannelsRequestSchema: GenMessage<ListChannelsRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 39);
+  messageDesc(file_cloud_v1_integrations, 36);
 
 /**
  * ListChannelsResponse returns the current account's channel bindings.
@@ -1285,7 +1181,7 @@ export type ListChannelsResponse = Message<"cloud.v1.ListChannelsResponse"> & {
  * Use `create(ListChannelsResponseSchema)` to create a new message.
  */
 export const ListChannelsResponseSchema: GenMessage<ListChannelsResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 40);
+  messageDesc(file_cloud_v1_integrations, 37);
 
 /**
  * PutChannelRequest saves a WeChat channel or changes whether an existing binding is enabled.
@@ -1313,7 +1209,7 @@ export type PutChannelRequest = Message<"cloud.v1.PutChannelRequest"> & {
  * Use `create(PutChannelRequestSchema)` to create a new message.
  */
 export const PutChannelRequestSchema: GenMessage<PutChannelRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 41);
+  messageDesc(file_cloud_v1_integrations, 38);
 
 /**
  * PutChannelResponse returns the result of saving the channel.
@@ -1334,7 +1230,7 @@ export type PutChannelResponse = Message<"cloud.v1.PutChannelResponse"> & {
  * Use `create(PutChannelResponseSchema)` to create a new message.
  */
 export const PutChannelResponseSchema: GenMessage<PutChannelResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 42);
+  messageDesc(file_cloud_v1_integrations, 39);
 
 /**
  * DeleteChannelRequest identifies the messaging channel binding to remove.
@@ -1355,7 +1251,7 @@ export type DeleteChannelRequest = Message<"cloud.v1.DeleteChannelRequest"> & {
  * Use `create(DeleteChannelRequestSchema)` to create a new message.
  */
 export const DeleteChannelRequestSchema: GenMessage<DeleteChannelRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 43);
+  messageDesc(file_cloud_v1_integrations, 40);
 
 /**
  * DeleteChannelResponse confirms that the binding deletion completed.
@@ -1370,7 +1266,7 @@ export type DeleteChannelResponse = Message<"cloud.v1.DeleteChannelResponse"> & 
  * Use `create(DeleteChannelResponseSchema)` to create a new message.
  */
 export const DeleteChannelResponseSchema: GenMessage<DeleteChannelResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 44);
+  messageDesc(file_cloud_v1_integrations, 41);
 
 /**
  * CreateChannelPairingRequest issues a new shared chat bot pairing code for the current account.
@@ -1391,7 +1287,7 @@ export type CreateChannelPairingRequest = Message<"cloud.v1.CreateChannelPairing
  * Use `create(CreateChannelPairingRequestSchema)` to create a new message.
  */
 export const CreateChannelPairingRequestSchema: GenMessage<CreateChannelPairingRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 45);
+  messageDesc(file_cloud_v1_integrations, 42);
 
 /**
  * CreateChannelPairingResponse returns the code to send to the bot and the ID for polling pairing status.
@@ -1426,7 +1322,7 @@ export type CreateChannelPairingResponse = Message<"cloud.v1.CreateChannelPairin
  * Use `create(CreateChannelPairingResponseSchema)` to create a new message.
  */
 export const CreateChannelPairingResponseSchema: GenMessage<CreateChannelPairingResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 46);
+  messageDesc(file_cloud_v1_integrations, 43);
 
 /**
  * CheckChannelPairingRequest checks the status of a pairing code issued for the current account.
@@ -1447,7 +1343,7 @@ export type CheckChannelPairingRequest = Message<"cloud.v1.CheckChannelPairingRe
  * Use `create(CheckChannelPairingRequestSchema)` to create a new message.
  */
 export const CheckChannelPairingRequestSchema: GenMessage<CheckChannelPairingRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 47);
+  messageDesc(file_cloud_v1_integrations, 44);
 
 /**
  * CheckChannelPairingResponse returns the pairing status.
@@ -1468,7 +1364,7 @@ export type CheckChannelPairingResponse = Message<"cloud.v1.CheckChannelPairingR
  * Use `create(CheckChannelPairingResponseSchema)` to create a new message.
  */
 export const CheckChannelPairingResponseSchema: GenMessage<CheckChannelPairingResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 48);
+  messageDesc(file_cloud_v1_integrations, 45);
 
 /**
  * StartWeChatRequest starts a WeChat QR pairing for the current account.
@@ -1483,7 +1379,7 @@ export type StartWeChatRequest = Message<"cloud.v1.StartWeChatRequest"> & {
  * Use `create(StartWeChatRequestSchema)` to create a new message.
  */
 export const StartWeChatRequestSchema: GenMessage<StartWeChatRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 49);
+  messageDesc(file_cloud_v1_integrations, 46);
 
 /**
  * StartWeChatResponse returns what to scan and the ID for polling progress.
@@ -1511,7 +1407,7 @@ export type StartWeChatResponse = Message<"cloud.v1.StartWeChatResponse"> & {
  * Use `create(StartWeChatResponseSchema)` to create a new message.
  */
 export const StartWeChatResponseSchema: GenMessage<StartWeChatResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 50);
+  messageDesc(file_cloud_v1_integrations, 47);
 
 /**
  * CheckWeChatRequest checks QR pairing progress and submits a verification code if needed.
@@ -1539,7 +1435,7 @@ export type CheckWeChatRequest = Message<"cloud.v1.CheckWeChatRequest"> & {
  * Use `create(CheckWeChatRequestSchema)` to create a new message.
  */
 export const CheckWeChatRequestSchema: GenMessage<CheckWeChatRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 51);
+  messageDesc(file_cloud_v1_integrations, 48);
 
 /**
  * CheckWeChatResponse returns WeChat QR pairing progress.
@@ -1560,7 +1456,7 @@ export type CheckWeChatResponse = Message<"cloud.v1.CheckWeChatResponse"> & {
  * Use `create(CheckWeChatResponseSchema)` to create a new message.
  */
 export const CheckWeChatResponseSchema: GenMessage<CheckWeChatResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 52);
+  messageDesc(file_cloud_v1_integrations, 49);
 
 /**
  * A single trigger of a rule and the corresponding Agent execution status.
@@ -1594,7 +1490,7 @@ export type AutomationRunSummary = Message<"cloud.v1.AutomationRunSummary"> & {
  * Use `create(AutomationRunSummarySchema)` to create a new message.
  */
 export const AutomationRunSummarySchema: GenMessage<AutomationRunSummary> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 53);
+  messageDesc(file_cloud_v1_integrations, 50);
 
 /**
  * @generated from message cloud.v1.ListAutomationRunsRequest
@@ -1618,7 +1514,7 @@ export type ListAutomationRunsRequest = Message<"cloud.v1.ListAutomationRunsRequ
  * Use `create(ListAutomationRunsRequestSchema)` to create a new message.
  */
 export const ListAutomationRunsRequestSchema: GenMessage<ListAutomationRunsRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 54);
+  messageDesc(file_cloud_v1_integrations, 51);
 
 /**
  * @generated from message cloud.v1.ListAutomationRunsResponse
@@ -1640,5 +1536,5 @@ export type ListAutomationRunsResponse = Message<"cloud.v1.ListAutomationRunsRes
  * Use `create(ListAutomationRunsResponseSchema)` to create a new message.
  */
 export const ListAutomationRunsResponseSchema: GenMessage<ListAutomationRunsResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_integrations, 55);
+  messageDesc(file_cloud_v1_integrations, 52);
 

@@ -79,7 +79,7 @@ func planDeletion(ctx context.Context, tx *ent.Tx, digests []string) (*deletionP
 	binned := tx.TrashFile.Query().WithItem(func(q *ent.TrashItemQuery) {
 		q.Select(trashitem.FieldID, trashitem.FieldAccountID)
 	}).Select(trashfile.FieldID, trashfile.FieldPublicID, trashfile.FieldNodeID, trashfile.FieldItemID,
-		trashfile.FieldNamespace, trashfile.FieldMediaClass, trashfile.FieldPath, trashfile.FieldDigest)
+		trashfile.FieldMediaClass, trashfile.FieldPath, trashfile.FieldDigest)
 	hash := sha256.New()
 	for batch := range slices.Chunk(keys, fileBatchSize) {
 		objects, err := tx.Blob.Query().Where(storedblob.IDIn(batch...)).Order(ent.Asc(storedblob.FieldID)).All(ctx)
@@ -131,7 +131,7 @@ func planDeletion(ctx context.Context, tx *ent.Tx, digests []string) (*deletionP
 			if f.MediaClass == "page" {
 				p.Pages++
 			}
-			if Scope(f.Namespace) == Space && (path.Base(string(f.Path)) == "SKILL.md") {
+			if path.Base(string(f.Path)) == "SKILL.md" {
 				parent, err := tx.TrashFile.Query().Where(trashfile.ItemIDEQ(f.ItemID), trashfile.PathEQ([]byte(path.Dir(string(f.Path)))), trashfile.MediaClassEQ("skill")).Only(ctx)
 				if ent.IsNotFound(err) {
 					continue
@@ -142,7 +142,7 @@ func planDeletion(ctx context.Context, tx *ent.Tx, digests []string) (*deletionP
 				if parent.MediaClass == "skill" {
 					p.Skills++
 				}
-				recycled = append(recycled, trashfile.And(trashfile.ItemIDEQ(f.ItemID), trashfile.NamespaceEQ(f.Namespace), pathTree(path.Dir(string(f.Path)))))
+				recycled = append(recycled, trashfile.And(trashfile.ItemIDEQ(f.ItemID), pathTree(path.Dir(string(f.Path)))))
 			}
 		}
 	}
@@ -179,7 +179,7 @@ func planDeletion(ctx context.Context, tx *ent.Tx, digests []string) (*deletionP
 	}
 	for _, id := range slices.Sorted(maps.Keys(p.trash)) {
 		f := p.trash[id]
-		fmt.Fprintf(hash, "trash %d %q %q %q %q %s\n", id, f.Edges.Item.AccountID, f.ItemID, f.Namespace, f.Path, objectKey(f.Digest))
+		fmt.Fprintf(hash, "trash %d %q %q %q %s\n", id, f.Edges.Item.AccountID, f.ItemID, f.Path, objectKey(f.Digest))
 	}
 	p.Revision = hex.EncodeToString(hash.Sum(nil))
 	return p, nil

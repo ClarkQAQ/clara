@@ -9,7 +9,7 @@ import (
 	"clara/internal/db/ent/residentagent"
 	"clara/internal/db/ent/residentevent"
 	"clara/internal/db/ent/run"
-	"clara/internal/id"
+	"clara/pkg/util/id"
 )
 
 type AutomationRunSummary struct {
@@ -56,14 +56,13 @@ func (s *Service) ListAutomationRuns(ctx context.Context, account, rule, before 
 		if err != nil {
 			return err
 		}
-		keys := make([]string, 0, 3*len(rows))
-		index := make(map[string]int, 3*len(rows))
+		keys := make([]string, 0, 2*len(rows))
+		index := make(map[string]int, 2*len(rows))
 		for i, item := range rows {
-			legacy := agent.ConversationID + ":automation:" + item.ID
-			key := id.Derive("event", "resident", legacy)
+			key := id.Derive("event", "resident", agent.ConversationID+":automation:"+item.ID)
 			inbox := id.Derive("event", "resident", agent.ConversationID+":"+AutomationInbox+":"+item.ID)
-			keys = append(keys, key, legacy, inbox)
-			index[key], index[legacy], index[inbox] = i, i, i
+			keys = append(keys, key, inbox)
+			index[key], index[inbox] = i, i
 		}
 		events, err := tx.ResidentEvent.Query().Where(residentevent.AgentIDEQ(agent.ID), residentevent.KindIn("automation", AutomationInbox), residentevent.KeyIn(keys...)).
 			Select(residentevent.FieldKey, residentevent.FieldRunID, residentevent.FieldDelivered).All(ctx)

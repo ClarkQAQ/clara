@@ -50,9 +50,6 @@ const (
 	// PagesServiceUpdatePagePresenceProcedure is the fully-qualified name of the PagesService's
 	// UpdatePagePresence RPC.
 	PagesServiceUpdatePagePresenceProcedure = "/cloud.v1.PagesService/UpdatePagePresence"
-	// PagesServiceOpenPageChatProcedure is the fully-qualified name of the PagesService's OpenPageChat
-	// RPC.
-	PagesServiceOpenPageChatProcedure = "/cloud.v1.PagesService/OpenPageChat"
 )
 
 // PagesServiceClient is a client for the cloud.v1.PagesService service.
@@ -73,10 +70,6 @@ type PagesServiceClient interface {
 	WatchPage(context.Context, *connect.Request[v1.WatchKnowledgePageRequest]) (*connect.ServerStreamForClient[v1.WatchKnowledgePageResponse], error)
 	// UpdatePagePresence updates the collaboration cursor for an active browser tab.
 	UpdatePagePresence(context.Context, *connect.Request[v1.UpdateKnowledgePagePresenceRequest]) (*connect.Response[v1.KnowledgeEmpty], error)
-	// OpenPageChat is a compatibility endpoint that resumes or creates a visible ordinary conversation using page context metadata.
-	//
-	// Deprecated: do not use.
-	OpenPageChat(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.OpenKnowledgePageChatResponse], error)
 }
 
 // NewPagesServiceClient constructs a client for the cloud.v1.PagesService service. By default, it
@@ -132,12 +125,6 @@ func NewPagesServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(pagesServiceMethods.ByName("UpdatePagePresence")),
 			connect.WithClientOptions(opts...),
 		),
-		openPageChat: connect.NewClient[v1.KnowledgePageKey, v1.OpenKnowledgePageChatResponse](
-			httpClient,
-			baseURL+PagesServiceOpenPageChatProcedure,
-			connect.WithSchema(pagesServiceMethods.ByName("OpenPageChat")),
-			connect.WithClientOptions(opts...),
-		),
 	}
 }
 
@@ -150,7 +137,6 @@ type pagesServiceClient struct {
 	applyPageSteps     *connect.Client[v1.ApplyKnowledgePageStepsRequest, v1.ApplyKnowledgePageStepsResponse]
 	watchPage          *connect.Client[v1.WatchKnowledgePageRequest, v1.WatchKnowledgePageResponse]
 	updatePagePresence *connect.Client[v1.UpdateKnowledgePagePresenceRequest, v1.KnowledgeEmpty]
-	openPageChat       *connect.Client[v1.KnowledgePageKey, v1.OpenKnowledgePageChatResponse]
 }
 
 // SearchPages calls cloud.v1.PagesService.SearchPages.
@@ -188,13 +174,6 @@ func (c *pagesServiceClient) UpdatePagePresence(ctx context.Context, req *connec
 	return c.updatePagePresence.CallUnary(ctx, req)
 }
 
-// OpenPageChat calls cloud.v1.PagesService.OpenPageChat.
-//
-// Deprecated: do not use.
-func (c *pagesServiceClient) OpenPageChat(ctx context.Context, req *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.OpenKnowledgePageChatResponse], error) {
-	return c.openPageChat.CallUnary(ctx, req)
-}
-
 // PagesServiceHandler is an implementation of the cloud.v1.PagesService service.
 type PagesServiceHandler interface {
 	// SearchPages searches pages the account can access.
@@ -213,10 +192,6 @@ type PagesServiceHandler interface {
 	WatchPage(context.Context, *connect.Request[v1.WatchKnowledgePageRequest], *connect.ServerStream[v1.WatchKnowledgePageResponse]) error
 	// UpdatePagePresence updates the collaboration cursor for an active browser tab.
 	UpdatePagePresence(context.Context, *connect.Request[v1.UpdateKnowledgePagePresenceRequest]) (*connect.Response[v1.KnowledgeEmpty], error)
-	// OpenPageChat is a compatibility endpoint that resumes or creates a visible ordinary conversation using page context metadata.
-	//
-	// Deprecated: do not use.
-	OpenPageChat(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.OpenKnowledgePageChatResponse], error)
 }
 
 // NewPagesServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -268,12 +243,6 @@ func NewPagesServiceHandler(svc PagesServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(pagesServiceMethods.ByName("UpdatePagePresence")),
 		connect.WithHandlerOptions(opts...),
 	)
-	pagesServiceOpenPageChatHandler := connect.NewUnaryHandler(
-		PagesServiceOpenPageChatProcedure,
-		svc.OpenPageChat,
-		connect.WithSchema(pagesServiceMethods.ByName("OpenPageChat")),
-		connect.WithHandlerOptions(opts...),
-	)
 	return "/cloud.v1.PagesService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case PagesServiceSearchPagesProcedure:
@@ -290,8 +259,6 @@ func NewPagesServiceHandler(svc PagesServiceHandler, opts ...connect.HandlerOpti
 			pagesServiceWatchPageHandler.ServeHTTP(w, r)
 		case PagesServiceUpdatePagePresenceProcedure:
 			pagesServiceUpdatePagePresenceHandler.ServeHTTP(w, r)
-		case PagesServiceOpenPageChatProcedure:
-			pagesServiceOpenPageChatHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -327,8 +294,4 @@ func (UnimplementedPagesServiceHandler) WatchPage(context.Context, *connect.Requ
 
 func (UnimplementedPagesServiceHandler) UpdatePagePresence(context.Context, *connect.Request[v1.UpdateKnowledgePagePresenceRequest]) (*connect.Response[v1.KnowledgeEmpty], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.PagesService.UpdatePagePresence is not implemented"))
-}
-
-func (UnimplementedPagesServiceHandler) OpenPageChat(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.OpenKnowledgePageChatResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.PagesService.OpenPageChat is not implemented"))
 }

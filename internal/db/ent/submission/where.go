@@ -89,11 +89,6 @@ func Draft(v string) predicate.Submission {
 	return predicate.Submission(sql.FieldEQ(FieldDraft, v))
 }
 
-// KnowledgeEdit applies equality check predicate on the "knowledge_edit" field. It's identical to KnowledgeEditEQ.
-func KnowledgeEdit(v bool) predicate.Submission {
-	return predicate.Submission(sql.FieldEQ(FieldKnowledgeEdit, v))
-}
-
 // EditSourceTurnID applies equality check predicate on the "edit_source_turn_id" field. It's identical to EditSourceTurnIDEQ.
 func EditSourceTurnID(v string) predicate.Submission {
 	return predicate.Submission(sql.FieldEQ(FieldEditSourceTurnID, v))
@@ -632,16 +627,6 @@ func KnowledgeContextIsNil() predicate.Submission {
 // KnowledgeContextNotNil applies the NotNil predicate on the "knowledge_context" field.
 func KnowledgeContextNotNil() predicate.Submission {
 	return predicate.Submission(sql.FieldNotNull(FieldKnowledgeContext))
-}
-
-// KnowledgeEditEQ applies the EQ predicate on the "knowledge_edit" field.
-func KnowledgeEditEQ(v bool) predicate.Submission {
-	return predicate.Submission(sql.FieldEQ(FieldKnowledgeEdit, v))
-}
-
-// KnowledgeEditNEQ applies the NEQ predicate on the "knowledge_edit" field.
-func KnowledgeEditNEQ(v bool) predicate.Submission {
-	return predicate.Submission(sql.FieldNEQ(FieldKnowledgeEdit, v))
 }
 
 // ModeEQ applies the EQ predicate on the "mode" field.

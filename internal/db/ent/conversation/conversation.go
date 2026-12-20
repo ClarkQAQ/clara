@@ -73,8 +73,6 @@ const (
 	FieldBranchSourceTitle = "branch_source_title"
 	// FieldBranchAfterMessageSequence holds the string denoting the branch_after_message_sequence field in the database.
 	FieldBranchAfterMessageSequence = "branch_after_message_sequence"
-	// FieldKnowledgePageID holds the string denoting the knowledge_page_id field in the database.
-	FieldKnowledgePageID = "knowledge_page_id"
 	// FieldMeta holds the string denoting the meta field in the database.
 	FieldMeta = "meta"
 	// EdgeAccount holds the string denoting the account edge name in mutations.
@@ -93,8 +91,6 @@ const (
 	EdgeDelegations = "delegations"
 	// EdgeEvents holds the string denoting the events edge name in mutations.
 	EdgeEvents = "events"
-	// EdgeGoals holds the string denoting the goals edge name in mutations.
-	EdgeGoals = "goals"
 	// EdgeMessages holds the string denoting the messages edge name in mutations.
 	EdgeMessages = "messages"
 	// EdgePlans holds the string denoting the plans edge name in mutations.
@@ -175,13 +171,6 @@ const (
 	EventsInverseTable = "events"
 	// EventsColumn is the table column denoting the events relation/edge.
 	EventsColumn = "conversation_id"
-	// GoalsTable is the table that holds the goals relation/edge.
-	GoalsTable = "goals"
-	// GoalsInverseTable is the table name for the Goal entity.
-	// It exists in this package in order to avoid circular dependency with the "goal" package.
-	GoalsInverseTable = "goals"
-	// GoalsColumn is the table column denoting the goals relation/edge.
-	GoalsColumn = "conversation_id"
 	// MessagesTable is the table that holds the messages relation/edge.
 	MessagesTable = "messages"
 	// MessagesInverseTable is the table name for the Message entity.
@@ -265,7 +254,6 @@ var Columns = []string{
 	FieldBranchSourceID,
 	FieldBranchSourceTitle,
 	FieldBranchAfterMessageSequence,
-	FieldKnowledgePageID,
 	FieldMeta,
 }
 
@@ -326,8 +314,6 @@ var (
 	DefaultBranchSourceTitle string
 	// DefaultBranchAfterMessageSequence holds the default value on creation for the "branch_after_message_sequence" field.
 	DefaultBranchAfterMessageSequence int64
-	// DefaultKnowledgePageID holds the default value on creation for the "knowledge_page_id" field.
-	DefaultKnowledgePageID string
 	// DefaultMeta holds the default value on creation for the "meta" field.
 	DefaultMeta jsontext.Value
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
@@ -505,11 +491,6 @@ func ByBranchAfterMessageSequence(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldBranchAfterMessageSequence, opts...).ToFunc()
 }
 
-// ByKnowledgePageID orders the results by the knowledge_page_id field.
-func ByKnowledgePageID(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldKnowledgePageID, opts...).ToFunc()
-}
-
 // ByAccountField orders the results by account field.
 func ByAccountField(field string, opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -598,13 +579,6 @@ func ByEventsCount(opts ...sql.OrderTermOption) OrderOption {
 func ByEvents(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	return func(s *sql.Selector) {
 		sqlgraph.OrderByNeighborTerms(s, newEventsStep(), append([]sql.OrderTerm{term}, terms...)...)
-	}
-}
-
-// ByGoalsField orders the results by goals field.
-func ByGoalsField(field string, opts ...sql.OrderTermOption) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newGoalsStep(), sql.OrderByField(field, opts...))
 	}
 }
 
@@ -752,13 +726,6 @@ func newEventsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(EventsInverseTable, EventFieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, EventsTable, EventsColumn),
-	)
-}
-func newGoalsStep() *sqlgraph.Step {
-	return sqlgraph.NewStep(
-		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(GoalsInverseTable, FieldID),
-		sqlgraph.Edge(sqlgraph.O2O, false, GoalsTable, GoalsColumn),
 	)
 }
 func newMessagesStep() *sqlgraph.Step {

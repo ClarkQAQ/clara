@@ -24,8 +24,6 @@ type TrashFile struct {
 	PublicID string `json:"public_id,omitempty"`
 	// ItemID holds the value of the "item_id" field.
 	ItemID string `json:"item_id,omitempty"`
-	// Namespace holds the value of the "namespace" field.
-	Namespace string `json:"namespace,omitempty"`
 	// MediaClass holds the value of the "media_class" field.
 	MediaClass string `json:"media_class,omitempty"`
 	// LibraryParentID holds the value of the "library_parent_id" field.
@@ -104,7 +102,7 @@ func (*TrashFile) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case trashfile.FieldID, trashfile.FieldLibraryParentID, trashfile.FieldCreatedAt, trashfile.FieldMode, trashfile.FieldModifiedAt, trashfile.FieldNodeID, trashfile.FieldMetaRevision:
 			values[i] = new(sql.NullInt64)
-		case trashfile.FieldPublicID, trashfile.FieldItemID, trashfile.FieldNamespace, trashfile.FieldMediaClass, trashfile.FieldLibrarySource, trashfile.FieldDigest, trashfile.FieldOkfHeader, trashfile.FieldOriginConversationID, trashfile.FieldOriginConversationTitle:
+		case trashfile.FieldPublicID, trashfile.FieldItemID, trashfile.FieldMediaClass, trashfile.FieldLibrarySource, trashfile.FieldDigest, trashfile.FieldOkfHeader, trashfile.FieldOriginConversationID, trashfile.FieldOriginConversationTitle:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -138,12 +136,6 @@ func (_m *TrashFile) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field item_id", values[i])
 			} else if value.Valid {
 				_m.ItemID = value.String
-			}
-		case trashfile.FieldNamespace:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field namespace", values[i])
-			} else if value.Valid {
-				_m.Namespace = value.String
 			}
 		case trashfile.FieldMediaClass:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -289,9 +281,6 @@ func (_m *TrashFile) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("item_id=")
 	builder.WriteString(_m.ItemID)
-	builder.WriteString(", ")
-	builder.WriteString("namespace=")
-	builder.WriteString(_m.Namespace)
 	builder.WriteString(", ")
 	builder.WriteString("media_class=")
 	builder.WriteString(_m.MediaClass)

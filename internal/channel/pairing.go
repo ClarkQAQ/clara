@@ -18,7 +18,7 @@ import (
 	"clara/internal/db/ent/channelpairing"
 	"clara/internal/db/ent/conversation"
 	"clara/internal/db/entstore"
-	"clara/internal/id"
+	"clara/pkg/util/id"
 )
 
 const (

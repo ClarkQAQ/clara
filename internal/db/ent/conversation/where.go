@@ -204,11 +204,6 @@ func BranchAfterMessageSequence(v int64) predicate.Conversation {
 	return predicate.Conversation(sql.FieldEQ(FieldBranchAfterMessageSequence, v))
 }
 
-// KnowledgePageID applies equality check predicate on the "knowledge_page_id" field. It's identical to KnowledgePageIDEQ.
-func KnowledgePageID(v string) predicate.Conversation {
-	return predicate.Conversation(sql.FieldEQ(FieldKnowledgePageID, v))
-}
-
 // AccountIDEQ applies the EQ predicate on the "account_id" field.
 func AccountIDEQ(v string) predicate.Conversation {
 	return predicate.Conversation(sql.FieldEQ(FieldAccountID, v))
@@ -1374,71 +1369,6 @@ func BranchAfterMessageSequenceLTE(v int64) predicate.Conversation {
 	return predicate.Conversation(sql.FieldLTE(FieldBranchAfterMessageSequence, v))
 }
 
-// KnowledgePageIDEQ applies the EQ predicate on the "knowledge_page_id" field.
-func KnowledgePageIDEQ(v string) predicate.Conversation {
-	return predicate.Conversation(sql.FieldEQ(FieldKnowledgePageID, v))
-}
-
-// KnowledgePageIDNEQ applies the NEQ predicate on the "knowledge_page_id" field.
-func KnowledgePageIDNEQ(v string) predicate.Conversation {
-	return predicate.Conversation(sql.FieldNEQ(FieldKnowledgePageID, v))
-}
-
-// KnowledgePageIDIn applies the In predicate on the "knowledge_page_id" field.
-func KnowledgePageIDIn(vs ...string) predicate.Conversation {
-	return predicate.Conversation(sql.FieldIn(FieldKnowledgePageID, vs...))
-}
-
-// KnowledgePageIDNotIn applies the NotIn predicate on the "knowledge_page_id" field.
-func KnowledgePageIDNotIn(vs ...string) predicate.Conversation {
-	return predicate.Conversation(sql.FieldNotIn(FieldKnowledgePageID, vs...))
-}
-
-// KnowledgePageIDGT applies the GT predicate on the "knowledge_page_id" field.
-func KnowledgePageIDGT(v string) predicate.Conversation {
-	return predicate.Conversation(sql.FieldGT(FieldKnowledgePageID, v))
-}
-
-// KnowledgePageIDGTE applies the GTE predicate on the "knowledge_page_id" field.
-func KnowledgePageIDGTE(v string) predicate.Conversation {
-	return predicate.Conversation(sql.FieldGTE(FieldKnowledgePageID, v))
-}
-
-// KnowledgePageIDLT applies the LT predicate on the "knowledge_page_id" field.
-func KnowledgePageIDLT(v string) predicate.Conversation {
-	return predicate.Conversation(sql.FieldLT(FieldKnowledgePageID, v))
-}
-
-// KnowledgePageIDLTE applies the LTE predicate on the "knowledge_page_id" field.
-func KnowledgePageIDLTE(v string) predicate.Conversation {
-	return predicate.Conversation(sql.FieldLTE(FieldKnowledgePageID, v))
-}
-
-// KnowledgePageIDContains applies the Contains predicate on the "knowledge_page_id" field.
-func KnowledgePageIDContains(v string) predicate.Conversation {
-	return predicate.Conversation(sql.FieldContains(FieldKnowledgePageID, v))
-}
-
-// KnowledgePageIDHasPrefix applies the HasPrefix predicate on the "knowledge_page_id" field.
-func KnowledgePageIDHasPrefix(v string) predicate.Conversation {
-	return predicate.Conversation(sql.FieldHasPrefix(FieldKnowledgePageID, v))
-}
-
-// KnowledgePageIDHasSuffix applies the HasSuffix predicate on the "knowledge_page_id" field.
-func KnowledgePageIDHasSuffix(v string) predicate.Conversation {
-	return predicate.Conversation(sql.FieldHasSuffix(FieldKnowledgePageID, v))
-}
-
-// KnowledgePageIDEqualFold applies the EqualFold predicate on the "knowledge_page_id" field.
-func KnowledgePageIDEqualFold(v string) predicate.Conversation {
-	return predicate.Conversation(sql.FieldEqualFold(FieldKnowledgePageID, v))
-}
-
-// KnowledgePageIDContainsFold applies the ContainsFold predicate on the "knowledge_page_id" field.
-func KnowledgePageIDContainsFold(v string) predicate.Conversation {
-	return predicate.Conversation(sql.FieldContainsFold(FieldKnowledgePageID, v))
-}
-
 // MetaIsNil applies the IsNil predicate on the "meta" field.
 func MetaIsNil() predicate.Conversation {
 	return predicate.Conversation(sql.FieldIsNull(FieldMeta))
@@ -1625,29 +1555,6 @@ func HasEvents() predicate.Conversation {
 func HasEventsWith(preds ...predicate.Event) predicate.Conversation {
 	return predicate.Conversation(func(s *sql.Selector) {
 		step := newEventsStep()
-		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
-			for _, p := range preds {
-				p(s)
-			}
-		})
-	})
-}
-
-// HasGoals applies the HasEdge predicate on the "goals" edge.
-func HasGoals() predicate.Conversation {
-	return predicate.Conversation(func(s *sql.Selector) {
-		step := sqlgraph.NewStep(
-			sqlgraph.From(Table, FieldID),
-			sqlgraph.Edge(sqlgraph.O2O, false, GoalsTable, GoalsColumn),
-		)
-		sqlgraph.HasNeighbors(s, step)
-	})
-}
-
-// HasGoalsWith applies the HasEdge predicate on the "goals" edge with a given conditions (other predicates).
-func HasGoalsWith(preds ...predicate.Goal) predicate.Conversation {
-	return predicate.Conversation(func(s *sql.Selector) {
-		step := newGoalsStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

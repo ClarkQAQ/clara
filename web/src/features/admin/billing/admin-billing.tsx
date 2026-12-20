@@ -9,9 +9,6 @@ import { termLabel, tierName } from '../../billing/subscription-card'
 import './admin-billing.css'
 
 export function catalogTiers(catalog?: BillingCatalog) {
-  if (catalog?.tiers.length) return catalog.tiers.map(tier => ({
-    id: tier.id, name: tier.name, term: termLabel(tier.defaultDuration), archived: tier.archived,
-  }))
   return catalog?.plans.flatMap(plan => plan.tiers.map(tier => ({
     id: tier.id, name: tierName(plan, tier), term: termLabel(plan.term), archived: plan.archived,
   }))) ?? []

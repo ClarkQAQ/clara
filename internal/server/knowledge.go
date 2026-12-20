@@ -100,13 +100,3 @@ func (s *Server) ApplyPageSteps(ctx context.Context, req *connect.Request[v1.App
 		return reply, err
 	})
 }
-
-func (s *Server) OpenPageChat(ctx context.Context, req *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.OpenKnowledgePageChatResponse], error) {
-	return knowledgeCall(s, ctx, req, func(actor string, msg *v1.KnowledgePageKey) (*v1.OpenKnowledgePageChatResponse, error) {
-		chat, err := s.Agents.GetOrCreatePageConversation(ctx, actor, msg.PageId)
-		if err != nil {
-			return nil, err
-		}
-		return &v1.OpenKnowledgePageChatResponse{ConversationId: chat.ID}, nil
-	})
-}

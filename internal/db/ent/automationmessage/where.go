@@ -99,11 +99,6 @@ func Topic(v string) predicate.AutomationMessage {
 	return predicate.AutomationMessage(sql.FieldEQ(FieldTopic, v))
 }
 
-// ReadAt applies equality check predicate on the "read_at" field. It's identical to ReadAtEQ.
-func ReadAt(v int64) predicate.AutomationMessage {
-	return predicate.AutomationMessage(sql.FieldEQ(FieldReadAt, v))
-}
-
 // ReadByClara applies equality check predicate on the "read_by_clara" field. It's identical to ReadByClaraEQ.
 func ReadByClara(v bool) predicate.AutomationMessage {
 	return predicate.AutomationMessage(sql.FieldEQ(FieldReadByClara, v))
@@ -704,46 +699,6 @@ func TopicContainsFold(v string) predicate.AutomationMessage {
 	return predicate.AutomationMessage(sql.FieldContainsFold(FieldTopic, v))
 }
 
-// ReadAtEQ applies the EQ predicate on the "read_at" field.
-func ReadAtEQ(v int64) predicate.AutomationMessage {
-	return predicate.AutomationMessage(sql.FieldEQ(FieldReadAt, v))
-}
-
-// ReadAtNEQ applies the NEQ predicate on the "read_at" field.
-func ReadAtNEQ(v int64) predicate.AutomationMessage {
-	return predicate.AutomationMessage(sql.FieldNEQ(FieldReadAt, v))
-}
-
-// ReadAtIn applies the In predicate on the "read_at" field.
-func ReadAtIn(vs ...int64) predicate.AutomationMessage {
-	return predicate.AutomationMessage(sql.FieldIn(FieldReadAt, vs...))
-}
-
-// ReadAtNotIn applies the NotIn predicate on the "read_at" field.
-func ReadAtNotIn(vs ...int64) predicate.AutomationMessage {
-	return predicate.AutomationMessage(sql.FieldNotIn(FieldReadAt, vs...))
-}
-
-// ReadAtGT applies the GT predicate on the "read_at" field.
-func ReadAtGT(v int64) predicate.AutomationMessage {
-	return predicate.AutomationMessage(sql.FieldGT(FieldReadAt, v))
-}
-
-// ReadAtGTE applies the GTE predicate on the "read_at" field.
-func ReadAtGTE(v int64) predicate.AutomationMessage {
-	return predicate.AutomationMessage(sql.FieldGTE(FieldReadAt, v))
-}
-
-// ReadAtLT applies the LT predicate on the "read_at" field.
-func ReadAtLT(v int64) predicate.AutomationMessage {
-	return predicate.AutomationMessage(sql.FieldLT(FieldReadAt, v))
-}
-
-// ReadAtLTE applies the LTE predicate on the "read_at" field.
-func ReadAtLTE(v int64) predicate.AutomationMessage {
-	return predicate.AutomationMessage(sql.FieldLTE(FieldReadAt, v))
-}
-
 // ReadByClaraEQ applies the EQ predicate on the "read_by_clara" field.
 func ReadByClaraEQ(v bool) predicate.AutomationMessage {
 	return predicate.AutomationMessage(sql.FieldEQ(FieldReadByClara, v))
@@ -752,16 +707,6 @@ func ReadByClaraEQ(v bool) predicate.AutomationMessage {
 // ReadByClaraNEQ applies the NEQ predicate on the "read_by_clara" field.
 func ReadByClaraNEQ(v bool) predicate.AutomationMessage {
 	return predicate.AutomationMessage(sql.FieldNEQ(FieldReadByClara, v))
-}
-
-// ReadByClaraIsNil applies the IsNil predicate on the "read_by_clara" field.
-func ReadByClaraIsNil() predicate.AutomationMessage {
-	return predicate.AutomationMessage(sql.FieldIsNull(FieldReadByClara))
-}
-
-// ReadByClaraNotNil applies the NotNil predicate on the "read_by_clara" field.
-func ReadByClaraNotNil() predicate.AutomationMessage {
-	return predicate.AutomationMessage(sql.FieldNotNull(FieldReadByClara))
 }
 
 // DeletedAtEQ applies the EQ predicate on the "deleted_at" field.

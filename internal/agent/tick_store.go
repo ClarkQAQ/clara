@@ -2,21 +2,19 @@ package agent
 
 import (
 	"context"
-	"encoding/json"
 	"net/url"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"clara/internal/db/ent"
-	"clara/internal/db/ent/agenttickobservation"
 	"clara/internal/db/ent/agenttickrun"
 	"clara/internal/db/ent/agentticksubscription"
 	"clara/internal/db/ent/predicate"
 	"clara/internal/db/ent/residentagent"
 	"clara/internal/db/entstore"
-	"clara/internal/id"
 	"clara/internal/toolchannel"
+	"clara/pkg/util/id"
 )
 
 const (
@@ -32,12 +30,10 @@ type TickStatus struct {
 }
 
 type TickRun struct {
-	ID, State, Trigger, Reason, MessageID                      string
+	ID, State, Trigger, Reason                                 string
 	Cursor, ScheduledAt, StartedAt, FinishedAt                 int64
 	Checked                                                    int
-	Findings                                                   []TickFinding
 	OrganizationState, OrganizationSummary, OrganizationReason string
-	WebReason                                                  string
 }
 
 type TickSubscription struct {
@@ -45,15 +41,6 @@ type TickSubscription struct {
 	Target        string `json:"target"`
 	UpdatedAt     int64  `json:"updated_at"`
 	LastCheckedAt int64  `json:"last_checked_at"`
-}
-
-// TickFinding is the saved result of the previous web research worker.
-type TickFinding struct {
-	Key         string `json:"key"`
-	Title       string `json:"title"`
-	Summary     string `json:"summary"`
-	URL         string `json:"url"`
-	Fingerprint string `json:"fingerprint"`
 }
 
 func (s *Service) ListAgentTicks(ctx context.Context, account string, before int64) (TickStatus, error) {
@@ -112,15 +99,10 @@ func (s *Service) ListFilteredAgentTicks(ctx context.Context, account string, be
 		for _, row := range rows {
 			value := TickRun{
 				ID: row.Key, State: string(row.State), Trigger: string(row.Trigger), Reason: row.Reason,
-				MessageID: row.MessageID, Cursor: row.ID, ScheduledAt: row.ScheduledAt, StartedAt: row.StartedAt,
+				Cursor: row.ID, ScheduledAt: row.ScheduledAt, StartedAt: row.StartedAt,
 				FinishedAt: row.FinishedAt, Checked: row.Checked,
 				OrganizationState: row.OrganizationState, OrganizationSummary: row.OrganizationSummary,
-				OrganizationReason: row.OrganizationReason, WebReason: row.WebReason,
-			}
-			if len(row.Findings) != 0 {
-				if err := json.Unmarshal(row.Findings, &value.Findings); err != nil {
-					return err
-				}
+				OrganizationReason: row.OrganizationReason,
 			}
 			result.Runs = append(result.Runs, value)
 		}
@@ -273,9 +255,7 @@ func (s *Service) PutTickSubscription(ctx context.Context, account string, value
 			}
 			row, err = tx.AgentTickSubscription.UpdateOneID(row.ID).SetTarget(target).AddRevision(1).
 				SetUpdatedAt(at).SetLastCheckedAt(0).SetRequested(true).Save(ctx)
-			if err == nil {
-				err = deleteTickObservation(ctx, tx, agent.ID, tickSubscriptionClueKey(row.ID))
-			}
+
 		}
 		if err != nil {
 			return err
@@ -308,39 +288,6 @@ func (s *Service) DeleteTickSubscription(ctx context.Context, account, subscript
 			return err
 		}
 		entstore.MarkChangeAfterCommit(ctx, tx)
-		return deleteTickObservation(ctx, tx, row.AgentID, tickSubscriptionClueKey(row.ID))
+		return nil
 	})
-}
-
-func tickSubscriptionClueKey(subscriptionID string) string { return "subscription:" + subscriptionID }
-
-func deleteTickObservation(ctx context.Context, tx *ent.Tx, agentID int64, key string) error {
-	_, err := tx.AgentTickObservation.Delete().Where(agenttickobservation.AgentIDEQ(agentID),
-		agenttickobservation.ClueKeyEQ(key)).Exec(ctx)
-	return err
-}
-
-func readTickFindings(raw json.RawMessage) ([]TickFinding, error) {
-	var findings []TickFinding
-	if len(raw) == 0 {
-		return findings, nil
-	}
-	err := json.Unmarshal(raw, &findings)
-	return findings, err
-}
-
-func (s *Service) agentTickFindings(ctx context.Context, account string) ([]TickFinding, error) {
-	row, err := s.DB.ResidentAgent.Query().Where(residentagent.AccountIDEQ(account)).
-		Select(residentagent.FieldTickFindings).Only(ctx)
-	if ent.IsNotFound(err) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return readTickFindings(row.TickFindings)
-}
-
-func boundedTickFindings(findings []TickFinding) []TickFinding {
-	return findings[:min(len(findings), 8)]
 }

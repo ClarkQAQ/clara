@@ -24,9 +24,6 @@ type AgentContext func(*sql.Selector)
 // AgentContextRunUsage is the predicate function for agentcontextrunusage builders.
 type AgentContextRunUsage func(*sql.Selector)
 
-// AgentTickObservation is the predicate function for agenttickobservation builders.
-type AgentTickObservation func(*sql.Selector)
-
 // AgentTickRun is the predicate function for agenttickrun builders.
 type AgentTickRun func(*sql.Selector)
 
@@ -156,9 +153,6 @@ type Event func(*sql.Selector)
 // File is the predicate function for file builders.
 type File func(*sql.Selector)
 
-// Goal is the predicate function for goal builders.
-type Goal func(*sql.Selector)
-
 // Installation is the predicate function for installation builders.
 type Installation func(*sql.Selector)
 
@@ -230,9 +224,6 @@ type ResidentAgent func(*sql.Selector)
 
 // ResidentEvent is the predicate function for residentevent builders.
 type ResidentEvent func(*sql.Selector)
-
-// ResidentRetiredRun is the predicate function for residentretiredrun builders.
-type ResidentRetiredRun func(*sql.Selector)
 
 // Run is the predicate function for run builders.
 type Run func(*sql.Selector)

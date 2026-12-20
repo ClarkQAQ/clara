@@ -1,4 +1,4 @@
-import { type ChatMessage, type ContextOperation, type Event, type GetTimelineResponse, MessageFeedback } from '../../../rpc/cloud/v1/conversations_pb'
+import { type ChatMessage, type ContextOperation, type Event, type GetTimelineResponse } from '../../../rpc/cloud/v1/conversations_pb'
 import type { ClaraMessageReactionState } from '../../../rpc/cloud/v1/resident_pb'
 
 export type TimelineTitle = Pick<GetTimelineResponse, 'title' | 'titlePending'>
@@ -18,7 +18,7 @@ export type TimelineRefresh = {resolve: (snapshot?: ExecutionSnapshot) => void}
 
 export function mergeMessageFeedback(message: ChatMessage, update?: FeedbackState): ChatMessage {
   if (!update || update.feedbackRevision <= message.feedbackRevision) return message
-  return {...message, feedback: update.feedback, feedbackRevision: update.feedbackRevision, disliked: update.feedback === MessageFeedback.NEGATIVE}
+  return {...message, feedback: update.feedback, feedbackRevision: update.feedbackRevision}
 }
 
 export function mergeTurnFiles(first: Timeline['turnFiles'], second: Timeline['turnFiles']) {

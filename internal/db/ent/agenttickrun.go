@@ -5,8 +5,6 @@ package ent
 import (
 	"clara/internal/db/ent/agenttickrun"
 	"clara/internal/db/ent/residentagent"
-	"encoding/json"
-	"encoding/json/jsontext"
 	"fmt"
 	"strings"
 
@@ -35,8 +33,6 @@ type AgentTickRun struct {
 	OrganizationSummary string `json:"organization_summary,omitempty"`
 	// OrganizationReason holds the value of the "organization_reason" field.
 	OrganizationReason string `json:"organization_reason,omitempty"`
-	// WebReason holds the value of the "web_reason" field.
-	WebReason string `json:"web_reason,omitempty"`
 	// ScheduledAt holds the value of the "scheduled_at" field.
 	ScheduledAt int64 `json:"scheduled_at,omitempty"`
 	// StartedAt holds the value of the "started_at" field.
@@ -45,10 +41,6 @@ type AgentTickRun struct {
 	FinishedAt int64 `json:"finished_at,omitempty"`
 	// Checked holds the value of the "checked" field.
 	Checked int `json:"checked,omitempty"`
-	// Findings holds the value of the "findings" field.
-	Findings jsontext.Value `json:"findings,omitempty"`
-	// MessageID holds the value of the "message_id" field.
-	MessageID string `json:"message_id,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the AgentTickRunQuery when eager-loading is set.
 	Edges        AgentTickRunEdges `json:"edges"`
@@ -80,11 +72,9 @@ func (*AgentTickRun) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case agenttickrun.FieldFindings:
-			values[i] = new([]byte)
 		case agenttickrun.FieldID, agenttickrun.FieldAgentID, agenttickrun.FieldScheduledAt, agenttickrun.FieldStartedAt, agenttickrun.FieldFinishedAt, agenttickrun.FieldChecked:
 			values[i] = new(sql.NullInt64)
-		case agenttickrun.FieldKey, agenttickrun.FieldTrigger, agenttickrun.FieldState, agenttickrun.FieldReason, agenttickrun.FieldOrganizationState, agenttickrun.FieldOrganizationSummary, agenttickrun.FieldOrganizationReason, agenttickrun.FieldWebReason, agenttickrun.FieldMessageID:
+		case agenttickrun.FieldKey, agenttickrun.FieldTrigger, agenttickrun.FieldState, agenttickrun.FieldReason, agenttickrun.FieldOrganizationState, agenttickrun.FieldOrganizationSummary, agenttickrun.FieldOrganizationReason:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -155,12 +145,6 @@ func (_m *AgentTickRun) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.OrganizationReason = value.String
 			}
-		case agenttickrun.FieldWebReason:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field web_reason", values[i])
-			} else if value.Valid {
-				_m.WebReason = value.String
-			}
 		case agenttickrun.FieldScheduledAt:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
 				return fmt.Errorf("unexpected type %T for field scheduled_at", values[i])
@@ -184,20 +168,6 @@ func (_m *AgentTickRun) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field checked", values[i])
 			} else if value.Valid {
 				_m.Checked = int(value.Int64)
-			}
-		case agenttickrun.FieldFindings:
-			if value, ok := values[i].(*[]byte); !ok {
-				return fmt.Errorf("unexpected type %T for field findings", values[i])
-			} else if value != nil && len(*value) > 0 {
-				if err := json.Unmarshal(*value, &_m.Findings); err != nil {
-					return fmt.Errorf("unmarshal field findings: %w", err)
-				}
-			}
-		case agenttickrun.FieldMessageID:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field message_id", values[i])
-			} else if value.Valid {
-				_m.MessageID = value.String
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -264,9 +234,6 @@ func (_m *AgentTickRun) String() string {
 	builder.WriteString("organization_reason=")
 	builder.WriteString(_m.OrganizationReason)
 	builder.WriteString(", ")
-	builder.WriteString("web_reason=")
-	builder.WriteString(_m.WebReason)
-	builder.WriteString(", ")
 	builder.WriteString("scheduled_at=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ScheduledAt))
 	builder.WriteString(", ")
@@ -278,12 +245,6 @@ func (_m *AgentTickRun) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("checked=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Checked))
-	builder.WriteString(", ")
-	builder.WriteString("findings=")
-	builder.WriteString(fmt.Sprintf("%v", _m.Findings))
-	builder.WriteString(", ")
-	builder.WriteString("message_id=")
-	builder.WriteString(_m.MessageID)
 	builder.WriteByte(')')
 	return builder.String()
 }

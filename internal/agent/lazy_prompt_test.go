@@ -189,7 +189,7 @@ func TestCloudTruncatedApprovalRestoresFullPlan(t *testing.T) {
 		conversation: "chat", approvedID: "proposal",
 		fragments: []prompt.Fragment{requestContext("approved_plan", "agent runtime", "", plan)},
 	}
-	key, _ := approvalMessageKeys(p.conversation, p.approvedID)
+	key := approvalMessageKey(p.conversation, p.approvedID)
 	header := messageHeader{id: key, channel: "web", event: "user"}
 	history := func(text string) []model.Message {
 		return []model.Message{model.NewUserMessage(header.prepend(approvedPlanInstruction + text))}

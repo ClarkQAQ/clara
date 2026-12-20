@@ -156,10 +156,10 @@ func TestAccountBillingProjectionAndAuthorization(t *testing.T) {
 		}
 		patch := &v1.UpdateBillingCatalogRequest{Catalog: &v1.BillingCatalog{
 			DefaultTierId: "standard",
-			Tiers: []*v1.SubscriptionTier{{Id: "standard", Name: "\u6807\u51c6", DefaultDuration: "720h", Published: true, Rights: &v1.BillingRights{StorageBytes: 256, ModelIds: []string{"private-model"}},
-				Offers: []*v1.BillingOffer{{Id: "month", Name: "Month", Duration: "720h", Price: "10"}}, Windows: []*v1.SubscriptionQuotaWindow{
-					{Id: "weekly", Name: "\u6bcf\u5468", Period: "168h", Amount: "12.345"},
-				}}},
+			Plans: []*v1.SubscriptionPlan{{Id: "standard", Name: "Standard", Term: "monthly", Published: true, Tiers: []*v1.SubscriptionTier{{
+				Id: "standard", Price: "10", Rights: &v1.BillingRights{StorageBytes: 256, ModelIds: []string{"private-model"}},
+				Windows: []*v1.SubscriptionQuotaWindow{{Id: "weekly", Name: "Weekly", Period: "168h", Amount: "12.345"}},
+			}}}},
 		}}
 		result, err := app.UpdateBillingCatalog(ctx, preferenceRequest(patch, adminToken))
 		if err != nil || result.Msg.Catalog.Currency != "CNY" {
@@ -172,10 +172,10 @@ func TestAccountBillingProjectionAndAuthorization(t *testing.T) {
 			t.Fatalf("member accessed admin catalog: %v", err)
 		}
 		public, err := app.GetBillingCatalog(ctx, preferenceRequest(&v1.GetBillingCatalogRequest{}, memberToken))
-		if err != nil || len(public.Msg.Catalog.Tiers) != 1 || public.Msg.Catalog.DefaultTierId != "" {
+		if err != nil || len(public.Msg.Catalog.Plans) != 1 || len(public.Msg.Catalog.Plans[0].Tiers) != 1 || public.Msg.Catalog.DefaultTierId != "" {
 			t.Fatalf("public catalog: %v %v", public, err)
 		}
-		item := public.Msg.Catalog.Tiers[0]
+		item := public.Msg.Catalog.Plans[0].Tiers[0]
 		if item.Windows[0].Amount != "" || item.Windows[0].Id != "" || item.Rights.StorageBytes != 256 || item.Rights.PersonalAgent {
 			t.Fatalf("public rights or quota projection: %v", item)
 		}
@@ -233,14 +233,15 @@ func TestDefaultSubscriptionCatalog(t *testing.T) {
 		} else {
 			requireErrorDetail(t, err, "billing_default_tier_not_found")
 		}
-		tier := &v1.SubscriptionTier{Id: "standard", Name: "Standard", DefaultDuration: "0s", Windows: []*v1.SubscriptionQuotaWindow{
+		tier := &v1.SubscriptionTier{Id: "standard", Windows: []*v1.SubscriptionQuotaWindow{
 			{Id: "weekly", Name: "Weekly", Period: "168h", Amount: "12.345"},
 		}}
-		billing := &v1.BillingCatalog{DefaultTierId: tier.Id, Tiers: []*v1.SubscriptionTier{tier}}
+		plan := &v1.SubscriptionPlan{Id: "standard", Name: "Standard", Term: "0s", Tiers: []*v1.SubscriptionTier{tier}}
+		billing := &v1.BillingCatalog{DefaultTierId: tier.Id, Plans: []*v1.SubscriptionPlan{plan}}
 		if _, err := save(billing); connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("invalid finite duration: %v", err)
 		}
-		tier.DefaultDuration = "unlimited"
+		plan.Term = "unlimited"
 		saved, err := save(billing)
 		if err != nil {
 			t.Fatal(err)
@@ -255,8 +256,8 @@ func TestDefaultSubscriptionCatalog(t *testing.T) {
 			t.Fatal(err)
 		}
 		configured := read.Msg.Catalog
-		if configured.DefaultTierId != tier.Id || configured.Tiers[0].DefaultDuration != "unlimited" || configured.Tiers[0].Unlimited ||
-			!configured.Tiers[0].Rights.StorageDisabled {
+		if configured.DefaultTierId != tier.Id || configured.Plans[0].Tiers[0].DefaultDuration != "unlimited" || configured.Plans[0].Tiers[0].Unlimited ||
+			!configured.Plans[0].Tiers[0].Rights.StorageDisabled {
 			t.Fatalf("unexpected settings: %v", configured)
 		}
 		owner := admin.Msg.Account.Id
@@ -294,7 +295,7 @@ func TestDefaultSubscriptionCatalog(t *testing.T) {
 		if !sub.GetActive() || sub.EndsAt != 0 || sub.Unlimited || len(sub.Windows) != 1 || sub.Windows[0].ResetsAt <= sub.StartsAt {
 			t.Fatalf("unexpected default plan: %v", sub)
 		}
-		if _, err := save(&v1.BillingCatalog{Tiers: []*v1.SubscriptionTier{tier}}); err != nil {
+		if _, err := save(&v1.BillingCatalog{Plans: []*v1.SubscriptionPlan{plan}}); err != nil {
 			t.Fatal(err)
 		}
 		if _, sub := register("after-clear"); sub != nil {

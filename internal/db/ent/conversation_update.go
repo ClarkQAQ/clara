@@ -12,7 +12,6 @@ import (
 	"clara/internal/db/ent/conversationtitlejob"
 	"clara/internal/db/ent/delegation"
 	"clara/internal/db/ent/event"
-	"clara/internal/db/ent/goal"
 	"clara/internal/db/ent/message"
 	"clara/internal/db/ent/predicate"
 	"clara/internal/db/ent/questionwait"
@@ -485,20 +484,6 @@ func (_u *ConversationUpdate) AddBranchAfterMessageSequence(v int64) *Conversati
 	return _u
 }
 
-// SetKnowledgePageID sets the "knowledge_page_id" field.
-func (_u *ConversationUpdate) SetKnowledgePageID(v string) *ConversationUpdate {
-	_u.mutation.SetKnowledgePageID(v)
-	return _u
-}
-
-// SetNillableKnowledgePageID sets the "knowledge_page_id" field if the given value is not nil.
-func (_u *ConversationUpdate) SetNillableKnowledgePageID(v *string) *ConversationUpdate {
-	if v != nil {
-		_u.SetKnowledgePageID(*v)
-	}
-	return _u
-}
-
 // SetMeta sets the "meta" field.
 func (_u *ConversationUpdate) SetMeta(v jsontext.Value) *ConversationUpdate {
 	_u.mutation.SetMeta(v)
@@ -633,25 +618,6 @@ func (_u *ConversationUpdate) AddEvents(v ...*Event) *ConversationUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.AddEventIDs(ids...)
-}
-
-// SetGoalsID sets the "goals" edge to the Goal entity by ID.
-func (_u *ConversationUpdate) SetGoalsID(id string) *ConversationUpdate {
-	_u.mutation.SetGoalsID(id)
-	return _u
-}
-
-// SetNillableGoalsID sets the "goals" edge to the Goal entity by ID if the given value is not nil.
-func (_u *ConversationUpdate) SetNillableGoalsID(id *string) *ConversationUpdate {
-	if id != nil {
-		_u = _u.SetGoalsID(*id)
-	}
-	return _u
-}
-
-// SetGoals sets the "goals" edge to the Goal entity.
-func (_u *ConversationUpdate) SetGoals(v *Goal) *ConversationUpdate {
-	return _u.SetGoalsID(v.ID)
 }
 
 // AddMessageIDs adds the "messages" edge to the Message entity by IDs.
@@ -889,12 +855,6 @@ func (_u *ConversationUpdate) RemoveEvents(v ...*Event) *ConversationUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveEventIDs(ids...)
-}
-
-// ClearGoals clears the "goals" edge to the Goal entity.
-func (_u *ConversationUpdate) ClearGoals() *ConversationUpdate {
-	_u.mutation.ClearGoals()
-	return _u
 }
 
 // ClearMessages clears all "messages" edges to the Message entity.
@@ -1194,9 +1154,6 @@ func (_u *ConversationUpdate) sqlSave(ctx context.Context) (_node int, err error
 	}
 	if value, ok := _u.mutation.AddedBranchAfterMessageSequence(); ok {
 		_spec.AddField(conversation.FieldBranchAfterMessageSequence, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.KnowledgePageID(); ok {
-		_spec.SetField(conversation.FieldKnowledgePageID, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Meta(); ok {
 		_spec.SetField(conversation.FieldMeta, field.TypeJSON, value)
@@ -1514,35 +1471,6 @@ func (_u *ConversationUpdate) sqlSave(ctx context.Context) (_node int, err error
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(event.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Add = append(_spec.Edges.Add, edge)
-	}
-	if _u.mutation.GoalsCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2O,
-			Inverse: false,
-			Table:   conversation.GoalsTable,
-			Columns: []string{conversation.GoalsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(goal.FieldID, field.TypeString),
-			},
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.GoalsIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2O,
-			Inverse: false,
-			Table:   conversation.GoalsTable,
-			Columns: []string{conversation.GoalsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(goal.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {
@@ -2310,20 +2238,6 @@ func (_u *ConversationUpdateOne) AddBranchAfterMessageSequence(v int64) *Convers
 	return _u
 }
 
-// SetKnowledgePageID sets the "knowledge_page_id" field.
-func (_u *ConversationUpdateOne) SetKnowledgePageID(v string) *ConversationUpdateOne {
-	_u.mutation.SetKnowledgePageID(v)
-	return _u
-}
-
-// SetNillableKnowledgePageID sets the "knowledge_page_id" field if the given value is not nil.
-func (_u *ConversationUpdateOne) SetNillableKnowledgePageID(v *string) *ConversationUpdateOne {
-	if v != nil {
-		_u.SetKnowledgePageID(*v)
-	}
-	return _u
-}
-
 // SetMeta sets the "meta" field.
 func (_u *ConversationUpdateOne) SetMeta(v jsontext.Value) *ConversationUpdateOne {
 	_u.mutation.SetMeta(v)
@@ -2458,25 +2372,6 @@ func (_u *ConversationUpdateOne) AddEvents(v ...*Event) *ConversationUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.AddEventIDs(ids...)
-}
-
-// SetGoalsID sets the "goals" edge to the Goal entity by ID.
-func (_u *ConversationUpdateOne) SetGoalsID(id string) *ConversationUpdateOne {
-	_u.mutation.SetGoalsID(id)
-	return _u
-}
-
-// SetNillableGoalsID sets the "goals" edge to the Goal entity by ID if the given value is not nil.
-func (_u *ConversationUpdateOne) SetNillableGoalsID(id *string) *ConversationUpdateOne {
-	if id != nil {
-		_u = _u.SetGoalsID(*id)
-	}
-	return _u
-}
-
-// SetGoals sets the "goals" edge to the Goal entity.
-func (_u *ConversationUpdateOne) SetGoals(v *Goal) *ConversationUpdateOne {
-	return _u.SetGoalsID(v.ID)
 }
 
 // AddMessageIDs adds the "messages" edge to the Message entity by IDs.
@@ -2714,12 +2609,6 @@ func (_u *ConversationUpdateOne) RemoveEvents(v ...*Event) *ConversationUpdateOn
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveEventIDs(ids...)
-}
-
-// ClearGoals clears the "goals" edge to the Goal entity.
-func (_u *ConversationUpdateOne) ClearGoals() *ConversationUpdateOne {
-	_u.mutation.ClearGoals()
-	return _u
 }
 
 // ClearMessages clears all "messages" edges to the Message entity.
@@ -3050,9 +2939,6 @@ func (_u *ConversationUpdateOne) sqlSave(ctx context.Context) (_node *Conversati
 	if value, ok := _u.mutation.AddedBranchAfterMessageSequence(); ok {
 		_spec.AddField(conversation.FieldBranchAfterMessageSequence, field.TypeInt64, value)
 	}
-	if value, ok := _u.mutation.KnowledgePageID(); ok {
-		_spec.SetField(conversation.FieldKnowledgePageID, field.TypeString, value)
-	}
 	if value, ok := _u.mutation.Meta(); ok {
 		_spec.SetField(conversation.FieldMeta, field.TypeJSON, value)
 	}
@@ -3369,35 +3255,6 @@ func (_u *ConversationUpdateOne) sqlSave(ctx context.Context) (_node *Conversati
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(event.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Add = append(_spec.Edges.Add, edge)
-	}
-	if _u.mutation.GoalsCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2O,
-			Inverse: false,
-			Table:   conversation.GoalsTable,
-			Columns: []string{conversation.GoalsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(goal.FieldID, field.TypeString),
-			},
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.GoalsIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2O,
-			Inverse: false,
-			Table:   conversation.GoalsTable,
-			Columns: []string{conversation.GoalsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(goal.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {

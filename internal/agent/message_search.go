@@ -219,7 +219,7 @@ func (s *Service) recall(ctx context.Context, account, current string, in Messag
 			if !blob.IsConversationFilePath(file.Path) {
 				file.Path = agentfs.MountRoot + file.Path
 			}
-			file.SourcePath, file.LegacyPath = "", ""
+			file.SourcePath = ""
 			item.Attachment = file
 		} else if row.Role == "attachment" {
 			var file attachment

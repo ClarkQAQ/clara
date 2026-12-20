@@ -139,7 +139,7 @@ func checkMessageFeedbackKeepsFirstSnapshot(t *testing.T, s *Service) {
 			t.Fatalf("duplicate feedback %d = %d, %v", state, again, err)
 		}
 		current, err := s.DB.Message.Query().Where(message.KeyEQ("reply")).Only(ctx)
-		if err != nil || current.Feedback != state || current.FeedbackRevision != revision || current.Disliked != (state == feedbackNegative) {
+		if err != nil || current.Feedback != state || current.FeedbackRevision != revision {
 			t.Fatalf("message feedback = %+v, %v", current, err)
 		}
 		change, err := s.DB.Event.Query().Where(event.IDEQ(revision), event.KindEQ("feedback")).Only(ctx)
@@ -147,7 +147,7 @@ func checkMessageFeedbackKeepsFirstSnapshot(t *testing.T, s *Service) {
 			t.Fatal(err)
 		}
 		var event feedbackEvent
-		if err := json.Unmarshal([]byte(change.Body), &event); err != nil || event != (feedbackEvent{ID: "reply", Feedback: state, Disliked: state == feedbackNegative}) {
+		if err := json.Unmarshal([]byte(change.Body), &event); err != nil || event != (feedbackEvent{ID: "reply", Feedback: state}) {
 			t.Fatalf("feedback event = %+v, %v", event, err)
 		}
 		entries, err := s.DB.MessageFeedback.Query().Where(messagefeedback.FeedbackEQ(state), messagefeedback.AccountIDEQ("one"),
@@ -499,7 +499,7 @@ func checkMessageFeedbackAuthorizationAndRollback(t *testing.T, s *Service) {
 		t.Fatalf("failed snapshot = %d, %v", revision, err)
 	}
 	countTest(t, 1, s.DB.Message.Query().Where(message.KeyEQ("reply"), message.FeedbackEQ(0),
-		message.FeedbackRevisionEQ(0), message.DislikedEQ(false)))
+		message.FeedbackRevisionEQ(0)))
 	countTest(t, 0, s.DB.MessageFeedback.Query())
 	countTest(t, 0, s.DB.Event.Query().Where(event.KindEQ("feedback")))
 }

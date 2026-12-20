@@ -79,8 +79,8 @@ message AutomationMessage {
   string body_status = 8;
   // Subject tag supplied by the sender.
   string topic = 9;
-  // Deprecated account-owner read time in Unix milliseconds. Only historical values are preserved.
-  int64 read_at = 10 [deprecated = true];
+  reserved 10;
+  reserved "read_at";
   // Whether the personal Agent has successfully read the message content.
   bool read_by_clara = 11;
 }
@@ -175,17 +175,6 @@ message AddAutomationMessageResponse {
   string message_id = 1;
 }
 
-// MarkAutomationMessageReadRequest is a deprecated compatibility request that only checks message access.
-message MarkAutomationMessageReadRequest {
-  // ID of the automation rule that owns the message.
-  string automation_id = 1;
-  // Message ID to check for access.
-  string message_id = 2;
-}
-
-// MarkAutomationMessageReadResponse confirms the caller can access the message.
-message MarkAutomationMessageReadResponse {}
-
 // DeleteAutomationMessageRequest removes a message from the specified rule's inbox.
 message DeleteAutomationMessageRequest {
   // ID of the automation rule that owns the message.
@@ -248,13 +237,6 @@ message TickSubscription {
   int64 last_checked_at = 3;
 }
 
-// AgentTickFinding is a finding retained by a legacy web check.
-message AgentTickFinding {
-  string title = 1;
-  string summary = 2;
-  string url = 3;
-}
-
 // AgentTickDelivery is an outgoing message batch accepted during a heartbeat.
 message AgentTickDelivery {
   // Message ID of the batch root in the personal Agent's chat.
@@ -278,20 +260,16 @@ message AgentTickRun {
   int64 scheduled_at = 5;
   int64 started_at = 6;
   int64 finished_at = 7;
-  // Number of reported checks. Older runs counted web clues.
+  // Number of checks reported by the Agent.
   uint32 checked = 8;
-  repeated AgentTickFinding findings = 9;
-  // Delivery state and destination of the legacy notification, when present.
-  string notification_state = 10;
-  string notification_channel = 11;
+  reserved 9, 10, 11, 15;
+  reserved "findings", "notification_state", "notification_channel", "web_reason";
   // Result of the Agent loop: completed, unchanged, or failed.
   string organization_state = 12;
   // Optional summary reported by the Agent.
   string organization_summary = 13;
   string organization_reason = 14;
-  // Stable identifier for the result of a legacy web check.
-  string web_reason = 15;
-  // Outgoing message batches in send order, including the legacy notification if present.
+  // Outgoing message batches in send order.
   repeated AgentTickDelivery deliveries = 16;
 }
 

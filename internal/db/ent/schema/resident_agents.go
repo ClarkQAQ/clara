@@ -1,8 +1,6 @@
 package schema
 
 import (
-	"encoding/json"
-
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
@@ -28,7 +26,6 @@ func (ResidentAgent) Fields() []ent.Field {
 		field.Int64("tick_next_at").Default(0),
 		field.Int64("tick_schedule_base").Default(0),
 		field.Int64("tick_last_finished_at").Default(0),
-		field.JSON("tick_findings", json.RawMessage{}).Optional(),
 	}
 }
 
@@ -39,7 +36,6 @@ func (ResidentAgent) Edges() []ent.Edge {
 		edge.To("resident_events", ResidentEvent.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("tick_runs", AgentTickRun.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("tick_subscriptions", AgentTickSubscription.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
-		edge.To("tick_observations", AgentTickObservation.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }
 

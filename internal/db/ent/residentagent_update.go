@@ -4,7 +4,6 @@ package ent
 
 import (
 	"clara/internal/db/ent/account"
-	"clara/internal/db/ent/agenttickobservation"
 	"clara/internal/db/ent/agenttickrun"
 	"clara/internal/db/ent/agentticksubscription"
 	"clara/internal/db/ent/conversation"
@@ -12,13 +11,11 @@ import (
 	"clara/internal/db/ent/residentagent"
 	"clara/internal/db/ent/residentevent"
 	"context"
-	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
-	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
 )
 
@@ -141,24 +138,6 @@ func (_u *ResidentAgentUpdate) AddTickLastFinishedAt(v int64) *ResidentAgentUpda
 	return _u
 }
 
-// SetTickFindings sets the "tick_findings" field.
-func (_u *ResidentAgentUpdate) SetTickFindings(v jsontext.Value) *ResidentAgentUpdate {
-	_u.mutation.SetTickFindings(v)
-	return _u
-}
-
-// AppendTickFindings appends value to the "tick_findings" field.
-func (_u *ResidentAgentUpdate) AppendTickFindings(v jsontext.Value) *ResidentAgentUpdate {
-	_u.mutation.AppendTickFindings(v)
-	return _u
-}
-
-// ClearTickFindings clears the value of the "tick_findings" field.
-func (_u *ResidentAgentUpdate) ClearTickFindings() *ResidentAgentUpdate {
-	_u.mutation.ClearTickFindings()
-	return _u
-}
-
 // SetAccount sets the "account" edge to the Account entity.
 func (_u *ResidentAgentUpdate) SetAccount(v *Account) *ResidentAgentUpdate {
 	return _u.SetAccountID(v.ID)
@@ -212,21 +191,6 @@ func (_u *ResidentAgentUpdate) AddTickSubscriptions(v ...*AgentTickSubscription)
 		ids[i] = v[i].ID
 	}
 	return _u.AddTickSubscriptionIDs(ids...)
-}
-
-// AddTickObservationIDs adds the "tick_observations" edge to the AgentTickObservation entity by IDs.
-func (_u *ResidentAgentUpdate) AddTickObservationIDs(ids ...int64) *ResidentAgentUpdate {
-	_u.mutation.AddTickObservationIDs(ids...)
-	return _u
-}
-
-// AddTickObservations adds the "tick_observations" edges to the AgentTickObservation entity.
-func (_u *ResidentAgentUpdate) AddTickObservations(v ...*AgentTickObservation) *ResidentAgentUpdate {
-	ids := make([]int64, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _u.AddTickObservationIDs(ids...)
 }
 
 // Mutation returns the ResidentAgentMutation object of the builder.
@@ -309,27 +273,6 @@ func (_u *ResidentAgentUpdate) RemoveTickSubscriptions(v ...*AgentTickSubscripti
 	return _u.RemoveTickSubscriptionIDs(ids...)
 }
 
-// ClearTickObservations clears all "tick_observations" edges to the AgentTickObservation entity.
-func (_u *ResidentAgentUpdate) ClearTickObservations() *ResidentAgentUpdate {
-	_u.mutation.ClearTickObservations()
-	return _u
-}
-
-// RemoveTickObservationIDs removes the "tick_observations" edge to AgentTickObservation entities by IDs.
-func (_u *ResidentAgentUpdate) RemoveTickObservationIDs(ids ...int64) *ResidentAgentUpdate {
-	_u.mutation.RemoveTickObservationIDs(ids...)
-	return _u
-}
-
-// RemoveTickObservations removes "tick_observations" edges to AgentTickObservation entities.
-func (_u *ResidentAgentUpdate) RemoveTickObservations(v ...*AgentTickObservation) *ResidentAgentUpdate {
-	ids := make([]int64, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _u.RemoveTickObservationIDs(ids...)
-}
-
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *ResidentAgentUpdate) Save(ctx context.Context) (int, error) {
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
@@ -406,17 +349,6 @@ func (_u *ResidentAgentUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	}
 	if value, ok := _u.mutation.AddedTickLastFinishedAt(); ok {
 		_spec.AddField(residentagent.FieldTickLastFinishedAt, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.TickFindings(); ok {
-		_spec.SetField(residentagent.FieldTickFindings, field.TypeJSON, value)
-	}
-	if value, ok := _u.mutation.AppendedTickFindings(); ok {
-		_spec.AddModifier(func(u *sql.UpdateBuilder) {
-			sqljson.Append(u, residentagent.FieldTickFindings, value)
-		})
-	}
-	if _u.mutation.TickFindingsCleared() {
-		_spec.ClearField(residentagent.FieldTickFindings, field.TypeJSON)
 	}
 	if _u.mutation.AccountCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -604,51 +536,6 @@ func (_u *ResidentAgentUpdate) sqlSave(ctx context.Context) (_node int, err erro
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(agentticksubscription.FieldID, field.TypeString),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Add = append(_spec.Edges.Add, edge)
-	}
-	if _u.mutation.TickObservationsCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   residentagent.TickObservationsTable,
-			Columns: []string{residentagent.TickObservationsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(agenttickobservation.FieldID, field.TypeInt64),
-			},
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.RemovedTickObservationsIDs(); len(nodes) > 0 && !_u.mutation.TickObservationsCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   residentagent.TickObservationsTable,
-			Columns: []string{residentagent.TickObservationsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(agenttickobservation.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.TickObservationsIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   residentagent.TickObservationsTable,
-			Columns: []string{residentagent.TickObservationsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(agenttickobservation.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {
@@ -783,24 +670,6 @@ func (_u *ResidentAgentUpdateOne) AddTickLastFinishedAt(v int64) *ResidentAgentU
 	return _u
 }
 
-// SetTickFindings sets the "tick_findings" field.
-func (_u *ResidentAgentUpdateOne) SetTickFindings(v jsontext.Value) *ResidentAgentUpdateOne {
-	_u.mutation.SetTickFindings(v)
-	return _u
-}
-
-// AppendTickFindings appends value to the "tick_findings" field.
-func (_u *ResidentAgentUpdateOne) AppendTickFindings(v jsontext.Value) *ResidentAgentUpdateOne {
-	_u.mutation.AppendTickFindings(v)
-	return _u
-}
-
-// ClearTickFindings clears the value of the "tick_findings" field.
-func (_u *ResidentAgentUpdateOne) ClearTickFindings() *ResidentAgentUpdateOne {
-	_u.mutation.ClearTickFindings()
-	return _u
-}
-
 // SetAccount sets the "account" edge to the Account entity.
 func (_u *ResidentAgentUpdateOne) SetAccount(v *Account) *ResidentAgentUpdateOne {
 	return _u.SetAccountID(v.ID)
@@ -854,21 +723,6 @@ func (_u *ResidentAgentUpdateOne) AddTickSubscriptions(v ...*AgentTickSubscripti
 		ids[i] = v[i].ID
 	}
 	return _u.AddTickSubscriptionIDs(ids...)
-}
-
-// AddTickObservationIDs adds the "tick_observations" edge to the AgentTickObservation entity by IDs.
-func (_u *ResidentAgentUpdateOne) AddTickObservationIDs(ids ...int64) *ResidentAgentUpdateOne {
-	_u.mutation.AddTickObservationIDs(ids...)
-	return _u
-}
-
-// AddTickObservations adds the "tick_observations" edges to the AgentTickObservation entity.
-func (_u *ResidentAgentUpdateOne) AddTickObservations(v ...*AgentTickObservation) *ResidentAgentUpdateOne {
-	ids := make([]int64, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _u.AddTickObservationIDs(ids...)
 }
 
 // Mutation returns the ResidentAgentMutation object of the builder.
@@ -949,27 +803,6 @@ func (_u *ResidentAgentUpdateOne) RemoveTickSubscriptions(v ...*AgentTickSubscri
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveTickSubscriptionIDs(ids...)
-}
-
-// ClearTickObservations clears all "tick_observations" edges to the AgentTickObservation entity.
-func (_u *ResidentAgentUpdateOne) ClearTickObservations() *ResidentAgentUpdateOne {
-	_u.mutation.ClearTickObservations()
-	return _u
-}
-
-// RemoveTickObservationIDs removes the "tick_observations" edge to AgentTickObservation entities by IDs.
-func (_u *ResidentAgentUpdateOne) RemoveTickObservationIDs(ids ...int64) *ResidentAgentUpdateOne {
-	_u.mutation.RemoveTickObservationIDs(ids...)
-	return _u
-}
-
-// RemoveTickObservations removes "tick_observations" edges to AgentTickObservation entities.
-func (_u *ResidentAgentUpdateOne) RemoveTickObservations(v ...*AgentTickObservation) *ResidentAgentUpdateOne {
-	ids := make([]int64, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _u.RemoveTickObservationIDs(ids...)
 }
 
 // Where appends a list predicates to the ResidentAgentUpdate builder.
@@ -1078,17 +911,6 @@ func (_u *ResidentAgentUpdateOne) sqlSave(ctx context.Context) (_node *ResidentA
 	}
 	if value, ok := _u.mutation.AddedTickLastFinishedAt(); ok {
 		_spec.AddField(residentagent.FieldTickLastFinishedAt, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.TickFindings(); ok {
-		_spec.SetField(residentagent.FieldTickFindings, field.TypeJSON, value)
-	}
-	if value, ok := _u.mutation.AppendedTickFindings(); ok {
-		_spec.AddModifier(func(u *sql.UpdateBuilder) {
-			sqljson.Append(u, residentagent.FieldTickFindings, value)
-		})
-	}
-	if _u.mutation.TickFindingsCleared() {
-		_spec.ClearField(residentagent.FieldTickFindings, field.TypeJSON)
 	}
 	if _u.mutation.AccountCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -1276,51 +1098,6 @@ func (_u *ResidentAgentUpdateOne) sqlSave(ctx context.Context) (_node *ResidentA
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(agentticksubscription.FieldID, field.TypeString),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Add = append(_spec.Edges.Add, edge)
-	}
-	if _u.mutation.TickObservationsCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   residentagent.TickObservationsTable,
-			Columns: []string{residentagent.TickObservationsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(agenttickobservation.FieldID, field.TypeInt64),
-			},
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.RemovedTickObservationsIDs(); len(nodes) > 0 && !_u.mutation.TickObservationsCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   residentagent.TickObservationsTable,
-			Columns: []string{residentagent.TickObservationsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(agenttickobservation.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.TickObservationsIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   residentagent.TickObservationsTable,
-			Columns: []string{residentagent.TickObservationsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(agenttickobservation.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {

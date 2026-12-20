@@ -80,18 +80,6 @@ func (f AgentContextRunUsageFunc) Mutate(ctx context.Context, m ent.Mutation) (e
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AgentContextRunUsageMutation", m)
 }
 
-// The AgentTickObservationFunc type is an adapter to allow the use of ordinary
-// function as AgentTickObservation mutator.
-type AgentTickObservationFunc func(context.Context, *ent.AgentTickObservationMutation) (ent.Value, error)
-
-// Mutate calls f(ctx, m).
-func (f AgentTickObservationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
-	if mv, ok := m.(*ent.AgentTickObservationMutation); ok {
-		return f(ctx, mv)
-	}
-	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AgentTickObservationMutation", m)
-}
-
 // The AgentTickRunFunc type is an adapter to allow the use of ordinary
 // function as AgentTickRun mutator.
 type AgentTickRunFunc func(context.Context, *ent.AgentTickRunMutation) (ent.Value, error)
@@ -608,18 +596,6 @@ func (f FileFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error)
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.FileMutation", m)
 }
 
-// The GoalFunc type is an adapter to allow the use of ordinary
-// function as Goal mutator.
-type GoalFunc func(context.Context, *ent.GoalMutation) (ent.Value, error)
-
-// Mutate calls f(ctx, m).
-func (f GoalFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
-	if mv, ok := m.(*ent.GoalMutation); ok {
-		return f(ctx, mv)
-	}
-	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.GoalMutation", m)
-}
-
 // The InstallationFunc type is an adapter to allow the use of ordinary
 // function as Installation mutator.
 type InstallationFunc func(context.Context, *ent.InstallationMutation) (ent.Value, error)
@@ -906,18 +882,6 @@ func (f ResidentEventFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Valu
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ResidentEventMutation", m)
-}
-
-// The ResidentRetiredRunFunc type is an adapter to allow the use of ordinary
-// function as ResidentRetiredRun mutator.
-type ResidentRetiredRunFunc func(context.Context, *ent.ResidentRetiredRunMutation) (ent.Value, error)
-
-// Mutate calls f(ctx, m).
-func (f ResidentRetiredRunFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
-	if mv, ok := m.(*ent.ResidentRetiredRunMutation); ok {
-		return f(ctx, mv)
-	}
-	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ResidentRetiredRunMutation", m)
 }
 
 // The RunFunc type is an adapter to allow the use of ordinary

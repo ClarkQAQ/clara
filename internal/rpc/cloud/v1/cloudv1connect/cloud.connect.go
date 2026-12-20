@@ -337,10 +337,6 @@ const (
 	// CloudServiceGetToolCallDetailsProcedure is the fully-qualified name of the CloudService's
 	// GetToolCallDetails RPC.
 	CloudServiceGetToolCallDetailsProcedure = "/cloud.v1.CloudService/GetToolCallDetails"
-	// CloudServiceGetGoalProcedure is the fully-qualified name of the CloudService's GetGoal RPC.
-	CloudServiceGetGoalProcedure = "/cloud.v1.CloudService/GetGoal"
-	// CloudServiceSetGoalProcedure is the fully-qualified name of the CloudService's SetGoal RPC.
-	CloudServiceSetGoalProcedure = "/cloud.v1.CloudService/SetGoal"
 	// CloudServiceDeleteConversationProcedure is the fully-qualified name of the CloudService's
 	// DeleteConversation RPC.
 	CloudServiceDeleteConversationProcedure = "/cloud.v1.CloudService/DeleteConversation"
@@ -467,9 +463,6 @@ const (
 	// CloudServiceAddAutomationMessageProcedure is the fully-qualified name of the CloudService's
 	// AddAutomationMessage RPC.
 	CloudServiceAddAutomationMessageProcedure = "/cloud.v1.CloudService/AddAutomationMessage"
-	// CloudServiceMarkAutomationMessageReadProcedure is the fully-qualified name of the CloudService's
-	// MarkAutomationMessageRead RPC.
-	CloudServiceMarkAutomationMessageReadProcedure = "/cloud.v1.CloudService/MarkAutomationMessageRead"
 	// CloudServiceDeleteAutomationMessageProcedure is the fully-qualified name of the CloudService's
 	// DeleteAutomationMessage RPC.
 	CloudServiceDeleteAutomationMessageProcedure = "/cloud.v1.CloudService/DeleteAutomationMessage"
@@ -897,12 +890,6 @@ type CloudServiceClient interface {
 	GetTaskHistory(context.Context, *connect.Request[v1.GetTaskHistoryRequest]) (*connect.Response[v1.GetTaskHistoryResponse], error)
 	// GetToolCallDetails reads tool call arguments, results, and truncation information in the current conversation.
 	GetToolCallDetails(context.Context, *connect.Request[v1.GetToolCallDetailsRequest]) (*connect.Response[v1.GetToolCallDetailsResponse], error)
-	// GetGoal reads an ordinary conversation's current goal and budget usage.
-	GetGoal(context.Context, *connect.Request[v1.GetGoalRequest]) (*connect.Response[v1.GetGoalResponse], error)
-	// SetGoal is retained for older clients. Independent goal writes are retired.
-	//
-	// Deprecated: do not use.
-	SetGoal(context.Context, *connect.Request[v1.SetGoalRequest]) (*connect.Response[v1.SetGoalResponse], error)
 	// DeleteConversation deletes the specified ordinary conversation.
 	DeleteConversation(context.Context, *connect.Request[v1.DeleteConversationRequest]) (*connect.Response[v1.DeleteConversationResponse], error)
 	// GetTimeline paginates conversation messages, turns, execution events, and queue state.
@@ -1004,12 +991,6 @@ type CloudServiceClient interface {
 	ListAutomationMessages(context.Context, *connect.Request[v1.ListAutomationMessagesRequest]) (*connect.Response[v1.ListAutomationMessagesResponse], error)
 	// AddAutomationMessage adds a message to the automation inbox and triggers personal Agent processing.
 	AddAutomationMessage(context.Context, *connect.Request[v1.AddAutomationMessageRequest]) (*connect.Response[v1.AddAutomationMessageResponse], error)
-	// MarkAutomationMessageRead is deprecated. It only verifies access to the inbox message.
-	//
-	// The personal Agent advances processing state when it reads a message. Read that state with ListAutomationMessages.
-	//
-	// Deprecated: do not use.
-	MarkAutomationMessageRead(context.Context, *connect.Request[v1.MarkAutomationMessageReadRequest]) (*connect.Response[v1.MarkAutomationMessageReadResponse], error)
 	// DeleteAutomationMessage deletes the specified automation inbox message.
 	DeleteAutomationMessage(context.Context, *connect.Request[v1.DeleteAutomationMessageRequest]) (*connect.Response[v1.DeleteAutomationMessageResponse], error)
 	// RunAutomationNow immediately triggers a cron rule that supports manual execution.
@@ -1854,18 +1835,6 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(cloudServiceMethods.ByName("GetToolCallDetails")),
 			connect.WithClientOptions(opts...),
 		),
-		getGoal: connect.NewClient[v1.GetGoalRequest, v1.GetGoalResponse](
-			httpClient,
-			baseURL+CloudServiceGetGoalProcedure,
-			connect.WithSchema(cloudServiceMethods.ByName("GetGoal")),
-			connect.WithClientOptions(opts...),
-		),
-		setGoal: connect.NewClient[v1.SetGoalRequest, v1.SetGoalResponse](
-			httpClient,
-			baseURL+CloudServiceSetGoalProcedure,
-			connect.WithSchema(cloudServiceMethods.ByName("SetGoal")),
-			connect.WithClientOptions(opts...),
-		),
 		deleteConversation: connect.NewClient[v1.DeleteConversationRequest, v1.DeleteConversationResponse](
 			httpClient,
 			baseURL+CloudServiceDeleteConversationProcedure,
@@ -2140,12 +2109,6 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+CloudServiceAddAutomationMessageProcedure,
 			connect.WithSchema(cloudServiceMethods.ByName("AddAutomationMessage")),
-			connect.WithClientOptions(opts...),
-		),
-		markAutomationMessageRead: connect.NewClient[v1.MarkAutomationMessageReadRequest, v1.MarkAutomationMessageReadResponse](
-			httpClient,
-			baseURL+CloudServiceMarkAutomationMessageReadProcedure,
-			connect.WithSchema(cloudServiceMethods.ByName("MarkAutomationMessageRead")),
 			connect.WithClientOptions(opts...),
 		),
 		deleteAutomationMessage: connect.NewClient[v1.DeleteAutomationMessageRequest, v1.DeleteAutomationMessageResponse](
@@ -2630,8 +2593,6 @@ type cloudServiceClient struct {
 	getAdminMessageFeedback              *connect.Client[v1.GetAdminMessageFeedbackRequest, v1.GetAdminMessageFeedbackResponse]
 	getTaskHistory                       *connect.Client[v1.GetTaskHistoryRequest, v1.GetTaskHistoryResponse]
 	getToolCallDetails                   *connect.Client[v1.GetToolCallDetailsRequest, v1.GetToolCallDetailsResponse]
-	getGoal                              *connect.Client[v1.GetGoalRequest, v1.GetGoalResponse]
-	setGoal                              *connect.Client[v1.SetGoalRequest, v1.SetGoalResponse]
 	deleteConversation                   *connect.Client[v1.DeleteConversationRequest, v1.DeleteConversationResponse]
 	getTimeline                          *connect.Client[v1.GetTimelineRequest, v1.GetTimelineResponse]
 	sendMessage                          *connect.Client[v1.SendMessageRequest, v1.SendMessageResponse]
@@ -2678,7 +2639,6 @@ type cloudServiceClient struct {
 	listAutomationRuns                   *connect.Client[v1.ListAutomationRunsRequest, v1.ListAutomationRunsResponse]
 	listAutomationMessages               *connect.Client[v1.ListAutomationMessagesRequest, v1.ListAutomationMessagesResponse]
 	addAutomationMessage                 *connect.Client[v1.AddAutomationMessageRequest, v1.AddAutomationMessageResponse]
-	markAutomationMessageRead            *connect.Client[v1.MarkAutomationMessageReadRequest, v1.MarkAutomationMessageReadResponse]
 	deleteAutomationMessage              *connect.Client[v1.DeleteAutomationMessageRequest, v1.DeleteAutomationMessageResponse]
 	runAutomationNow                     *connect.Client[v1.RunAutomationNowRequest, v1.RunAutomationNowResponse]
 	getAutomationInboxToken              *connect.Client[v1.GetAutomationInboxTokenRequest, v1.GetAutomationInboxTokenResponse]
@@ -3269,18 +3229,6 @@ func (c *cloudServiceClient) GetToolCallDetails(ctx context.Context, req *connec
 	return c.getToolCallDetails.CallUnary(ctx, req)
 }
 
-// GetGoal calls cloud.v1.CloudService.GetGoal.
-func (c *cloudServiceClient) GetGoal(ctx context.Context, req *connect.Request[v1.GetGoalRequest]) (*connect.Response[v1.GetGoalResponse], error) {
-	return c.getGoal.CallUnary(ctx, req)
-}
-
-// SetGoal calls cloud.v1.CloudService.SetGoal.
-//
-// Deprecated: do not use.
-func (c *cloudServiceClient) SetGoal(ctx context.Context, req *connect.Request[v1.SetGoalRequest]) (*connect.Response[v1.SetGoalResponse], error) {
-	return c.setGoal.CallUnary(ctx, req)
-}
-
 // DeleteConversation calls cloud.v1.CloudService.DeleteConversation.
 func (c *cloudServiceClient) DeleteConversation(ctx context.Context, req *connect.Request[v1.DeleteConversationRequest]) (*connect.Response[v1.DeleteConversationResponse], error) {
 	return c.deleteConversation.CallUnary(ctx, req)
@@ -3509,13 +3457,6 @@ func (c *cloudServiceClient) ListAutomationMessages(ctx context.Context, req *co
 // AddAutomationMessage calls cloud.v1.CloudService.AddAutomationMessage.
 func (c *cloudServiceClient) AddAutomationMessage(ctx context.Context, req *connect.Request[v1.AddAutomationMessageRequest]) (*connect.Response[v1.AddAutomationMessageResponse], error) {
 	return c.addAutomationMessage.CallUnary(ctx, req)
-}
-
-// MarkAutomationMessageRead calls cloud.v1.CloudService.MarkAutomationMessageRead.
-//
-// Deprecated: do not use.
-func (c *cloudServiceClient) MarkAutomationMessageRead(ctx context.Context, req *connect.Request[v1.MarkAutomationMessageReadRequest]) (*connect.Response[v1.MarkAutomationMessageReadResponse], error) {
-	return c.markAutomationMessageRead.CallUnary(ctx, req)
 }
 
 // DeleteAutomationMessage calls cloud.v1.CloudService.DeleteAutomationMessage.
@@ -4068,12 +4009,6 @@ type CloudServiceHandler interface {
 	GetTaskHistory(context.Context, *connect.Request[v1.GetTaskHistoryRequest]) (*connect.Response[v1.GetTaskHistoryResponse], error)
 	// GetToolCallDetails reads tool call arguments, results, and truncation information in the current conversation.
 	GetToolCallDetails(context.Context, *connect.Request[v1.GetToolCallDetailsRequest]) (*connect.Response[v1.GetToolCallDetailsResponse], error)
-	// GetGoal reads an ordinary conversation's current goal and budget usage.
-	GetGoal(context.Context, *connect.Request[v1.GetGoalRequest]) (*connect.Response[v1.GetGoalResponse], error)
-	// SetGoal is retained for older clients. Independent goal writes are retired.
-	//
-	// Deprecated: do not use.
-	SetGoal(context.Context, *connect.Request[v1.SetGoalRequest]) (*connect.Response[v1.SetGoalResponse], error)
 	// DeleteConversation deletes the specified ordinary conversation.
 	DeleteConversation(context.Context, *connect.Request[v1.DeleteConversationRequest]) (*connect.Response[v1.DeleteConversationResponse], error)
 	// GetTimeline paginates conversation messages, turns, execution events, and queue state.
@@ -4175,12 +4110,6 @@ type CloudServiceHandler interface {
 	ListAutomationMessages(context.Context, *connect.Request[v1.ListAutomationMessagesRequest]) (*connect.Response[v1.ListAutomationMessagesResponse], error)
 	// AddAutomationMessage adds a message to the automation inbox and triggers personal Agent processing.
 	AddAutomationMessage(context.Context, *connect.Request[v1.AddAutomationMessageRequest]) (*connect.Response[v1.AddAutomationMessageResponse], error)
-	// MarkAutomationMessageRead is deprecated. It only verifies access to the inbox message.
-	//
-	// The personal Agent advances processing state when it reads a message. Read that state with ListAutomationMessages.
-	//
-	// Deprecated: do not use.
-	MarkAutomationMessageRead(context.Context, *connect.Request[v1.MarkAutomationMessageReadRequest]) (*connect.Response[v1.MarkAutomationMessageReadResponse], error)
 	// DeleteAutomationMessage deletes the specified automation inbox message.
 	DeleteAutomationMessage(context.Context, *connect.Request[v1.DeleteAutomationMessageRequest]) (*connect.Response[v1.DeleteAutomationMessageResponse], error)
 	// RunAutomationNow immediately triggers a cron rule that supports manual execution.
@@ -5021,18 +4950,6 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(cloudServiceMethods.ByName("GetToolCallDetails")),
 		connect.WithHandlerOptions(opts...),
 	)
-	cloudServiceGetGoalHandler := connect.NewUnaryHandler(
-		CloudServiceGetGoalProcedure,
-		svc.GetGoal,
-		connect.WithSchema(cloudServiceMethods.ByName("GetGoal")),
-		connect.WithHandlerOptions(opts...),
-	)
-	cloudServiceSetGoalHandler := connect.NewUnaryHandler(
-		CloudServiceSetGoalProcedure,
-		svc.SetGoal,
-		connect.WithSchema(cloudServiceMethods.ByName("SetGoal")),
-		connect.WithHandlerOptions(opts...),
-	)
 	cloudServiceDeleteConversationHandler := connect.NewUnaryHandler(
 		CloudServiceDeleteConversationProcedure,
 		svc.DeleteConversation,
@@ -5307,12 +5224,6 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		CloudServiceAddAutomationMessageProcedure,
 		svc.AddAutomationMessage,
 		connect.WithSchema(cloudServiceMethods.ByName("AddAutomationMessage")),
-		connect.WithHandlerOptions(opts...),
-	)
-	cloudServiceMarkAutomationMessageReadHandler := connect.NewUnaryHandler(
-		CloudServiceMarkAutomationMessageReadProcedure,
-		svc.MarkAutomationMessageRead,
-		connect.WithSchema(cloudServiceMethods.ByName("MarkAutomationMessageRead")),
 		connect.WithHandlerOptions(opts...),
 	)
 	cloudServiceDeleteAutomationMessageHandler := connect.NewUnaryHandler(
@@ -5899,10 +5810,6 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceGetTaskHistoryHandler.ServeHTTP(w, r)
 		case CloudServiceGetToolCallDetailsProcedure:
 			cloudServiceGetToolCallDetailsHandler.ServeHTTP(w, r)
-		case CloudServiceGetGoalProcedure:
-			cloudServiceGetGoalHandler.ServeHTTP(w, r)
-		case CloudServiceSetGoalProcedure:
-			cloudServiceSetGoalHandler.ServeHTTP(w, r)
 		case CloudServiceDeleteConversationProcedure:
 			cloudServiceDeleteConversationHandler.ServeHTTP(w, r)
 		case CloudServiceGetTimelineProcedure:
@@ -5995,8 +5902,6 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceListAutomationMessagesHandler.ServeHTTP(w, r)
 		case CloudServiceAddAutomationMessageProcedure:
 			cloudServiceAddAutomationMessageHandler.ServeHTTP(w, r)
-		case CloudServiceMarkAutomationMessageReadProcedure:
-			cloudServiceMarkAutomationMessageReadHandler.ServeHTTP(w, r)
 		case CloudServiceDeleteAutomationMessageProcedure:
 			cloudServiceDeleteAutomationMessageHandler.ServeHTTP(w, r)
 		case CloudServiceRunAutomationNowProcedure:
@@ -6550,14 +6455,6 @@ func (UnimplementedCloudServiceHandler) GetToolCallDetails(context.Context, *con
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.GetToolCallDetails is not implemented"))
 }
 
-func (UnimplementedCloudServiceHandler) GetGoal(context.Context, *connect.Request[v1.GetGoalRequest]) (*connect.Response[v1.GetGoalResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.GetGoal is not implemented"))
-}
-
-func (UnimplementedCloudServiceHandler) SetGoal(context.Context, *connect.Request[v1.SetGoalRequest]) (*connect.Response[v1.SetGoalResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.SetGoal is not implemented"))
-}
-
 func (UnimplementedCloudServiceHandler) DeleteConversation(context.Context, *connect.Request[v1.DeleteConversationRequest]) (*connect.Response[v1.DeleteConversationResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.DeleteConversation is not implemented"))
 }
@@ -6740,10 +6637,6 @@ func (UnimplementedCloudServiceHandler) ListAutomationMessages(context.Context, 
 
 func (UnimplementedCloudServiceHandler) AddAutomationMessage(context.Context, *connect.Request[v1.AddAutomationMessageRequest]) (*connect.Response[v1.AddAutomationMessageResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.AddAutomationMessage is not implemented"))
-}
-
-func (UnimplementedCloudServiceHandler) MarkAutomationMessageRead(context.Context, *connect.Request[v1.MarkAutomationMessageReadRequest]) (*connect.Response[v1.MarkAutomationMessageReadResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.MarkAutomationMessageRead is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) DeleteAutomationMessage(context.Context, *connect.Request[v1.DeleteAutomationMessageRequest]) (*connect.Response[v1.DeleteAutomationMessageResponse], error) {

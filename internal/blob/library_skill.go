@@ -77,7 +77,7 @@ func (s *Store) skillSnapshot(ctx context.Context, tx *ent.Tx, actor, id string)
 	if item.Kind != "skill" {
 		return item, out, "", fs.ErrInvalid
 	}
-	rows, err := s.Scope(Space).readTreeEntries(ctx, tx.Client(), item.OwnerID, item.Path, -1)
+	rows, err := s.subtreeFiles(ctx, tx.Client(), item.OwnerID, item.Path)
 	if err != nil {
 		return item, out, "", err
 	}
@@ -85,12 +85,13 @@ func (s *Store) skillSnapshot(ctx context.Context, tx *ent.Tx, actor, id string)
 	members := rows[:0]
 	var manifest, manifestRevision string
 	for _, r := range rows {
-		if r.Path == "/" {
+		r.Path = strings.TrimPrefix(r.Path, item.Path)
+		if r.Path == "" {
 			continue
 		}
-		out.Files = append(out.Files, SkillMember{strings.TrimPrefix(r.Path, "/"), r.size, r.Mode.IsDir()})
+		out.Files = append(out.Files, SkillMember{strings.TrimPrefix(r.Path, "/"), r.Size, r.Mode.IsDir()})
 		if r.Path == "/SKILL.md" && r.digest != nil {
-			body, err := s.readVerified(ctx, *r.digest, r.size, r.checksum)
+			body, err := s.readVerified(ctx, *r.digest, r.Size, r.checksum)
 			if err != nil {
 				return item, out, "", err
 			}

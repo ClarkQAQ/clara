@@ -8,7 +8,6 @@ import (
 	"clara/internal/db/ent/conversation"
 	"clara/internal/db/ent/conversationtitlejob"
 	"clara/internal/db/ent/predicate"
-	"clara/internal/db/ent/residentretiredrun"
 	"clara/internal/db/ent/run"
 	"clara/internal/db/ent/turninput"
 	"context"
@@ -33,7 +32,6 @@ type RunQuery struct {
 	withConversation              *ConversationQuery
 	withClaraMessageReactionCalls *ClaraMessageReactionCallQuery
 	withConversationTitleJobs     *ConversationTitleJobQuery
-	withResidentRetiredRuns       *ResidentRetiredRunQuery
 	withTurnInputs                *TurnInputQuery
 	withContextUsage              *AgentContextRunUsageQuery
 	modifiers                     []func(*sql.Selector)
@@ -132,28 +130,6 @@ func (_q *RunQuery) QueryConversationTitleJobs() *ConversationTitleJobQuery {
 			sqlgraph.From(run.Table, run.FieldID, selector),
 			sqlgraph.To(conversationtitlejob.Table, conversationtitlejob.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, run.ConversationTitleJobsTable, run.ConversationTitleJobsColumn),
-		)
-		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
-		return fromU, nil
-	}
-	return query
-}
-
-// QueryResidentRetiredRuns chains the current query on the "resident_retired_runs" edge.
-func (_q *RunQuery) QueryResidentRetiredRuns() *ResidentRetiredRunQuery {
-	query := (&ResidentRetiredRunClient{config: _q.config}).Query()
-	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
-		if err := _q.prepareQuery(ctx); err != nil {
-			return nil, err
-		}
-		selector := _q.sqlQuery(ctx)
-		if err := selector.Err(); err != nil {
-			return nil, err
-		}
-		step := sqlgraph.NewStep(
-			sqlgraph.From(run.Table, run.FieldID, selector),
-			sqlgraph.To(residentretiredrun.Table, residentretiredrun.FieldID),
-			sqlgraph.Edge(sqlgraph.O2O, false, run.ResidentRetiredRunsTable, run.ResidentRetiredRunsColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -400,7 +376,6 @@ func (_q *RunQuery) Clone() *RunQuery {
 		withConversation:              _q.withConversation.Clone(),
 		withClaraMessageReactionCalls: _q.withClaraMessageReactionCalls.Clone(),
 		withConversationTitleJobs:     _q.withConversationTitleJobs.Clone(),
-		withResidentRetiredRuns:       _q.withResidentRetiredRuns.Clone(),
 		withTurnInputs:                _q.withTurnInputs.Clone(),
 		withContextUsage:              _q.withContextUsage.Clone(),
 		// clone intermediate query.
@@ -440,17 +415,6 @@ func (_q *RunQuery) WithConversationTitleJobs(opts ...func(*ConversationTitleJob
 		opt(query)
 	}
 	_q.withConversationTitleJobs = query
-	return _q
-}
-
-// WithResidentRetiredRuns tells the query-builder to eager-load the nodes that are connected to
-// the "resident_retired_runs" edge. The optional arguments are used to configure the query builder of the edge.
-func (_q *RunQuery) WithResidentRetiredRuns(opts ...func(*ResidentRetiredRunQuery)) *RunQuery {
-	query := (&ResidentRetiredRunClient{config: _q.config}).Query()
-	for _, opt := range opts {
-		opt(query)
-	}
-	_q.withResidentRetiredRuns = query
 	return _q
 }
 
@@ -554,11 +518,10 @@ func (_q *RunQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Run, err
 	var (
 		nodes       = []*Run{}
 		_spec       = _q.querySpec()
-		loadedTypes = [6]bool{
+		loadedTypes = [5]bool{
 			_q.withConversation != nil,
 			_q.withClaraMessageReactionCalls != nil,
 			_q.withConversationTitleJobs != nil,
-			_q.withResidentRetiredRuns != nil,
 			_q.withTurnInputs != nil,
 			_q.withContextUsage != nil,
 		}
@@ -605,12 +568,6 @@ func (_q *RunQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Run, err
 			func(n *Run, e *ConversationTitleJob) {
 				n.Edges.ConversationTitleJobs = append(n.Edges.ConversationTitleJobs, e)
 			}); err != nil {
-			return nil, err
-		}
-	}
-	if query := _q.withResidentRetiredRuns; query != nil {
-		if err := _q.loadResidentRetiredRuns(ctx, query, nodes, nil,
-			func(n *Run, e *ResidentRetiredRun) { n.Edges.ResidentRetiredRuns = e }); err != nil {
 			return nil, err
 		}
 	}
@@ -718,33 +675,6 @@ func (_q *RunQuery) loadConversationTitleJobs(ctx context.Context, query *Conver
 		node, ok := nodeids[*fk]
 		if !ok {
 			return fmt.Errorf(`unexpected referenced foreign-key "turn_id" returned %v for node %v`, *fk, n.ID)
-		}
-		assign(node, n)
-	}
-	return nil
-}
-func (_q *RunQuery) loadResidentRetiredRuns(ctx context.Context, query *ResidentRetiredRunQuery, nodes []*Run, init func(*Run), assign func(*Run, *ResidentRetiredRun)) error {
-	fks := make([]driver.Value, 0, len(nodes))
-	nodeids := make(map[string]*Run)
-	for i := range nodes {
-		fks = append(fks, nodes[i].ID)
-		nodeids[nodes[i].ID] = nodes[i]
-	}
-	if len(query.ctx.Fields) > 0 {
-		query.ctx.AppendFieldOnce(residentretiredrun.FieldRunID)
-	}
-	query.Where(predicate.ResidentRetiredRun(func(s *sql.Selector) {
-		s.Where(sql.InValues(s.C(run.ResidentRetiredRunsColumn), fks...))
-	}))
-	neighbors, err := query.All(ctx)
-	if err != nil {
-		return err
-	}
-	for _, n := range neighbors {
-		fk := n.RunID
-		node, ok := nodeids[fk]
-		if !ok {
-			return fmt.Errorf(`unexpected referenced foreign-key "run_id" returned %v for node %v`, fk, n.ID)
 		}
 		assign(node, n)
 	}

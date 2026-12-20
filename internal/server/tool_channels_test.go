@@ -68,14 +68,15 @@ func TestToolChannelRouting(t *testing.T) {
 			}
 			return r.Msg.Catalog, nil
 		}
-		free := &v1.SubscriptionTier{Id: "free", Name: "Free", DefaultDuration: "unlimited", BalanceOnly: true, Rights: &v1.BillingRights{Document: &v1.ToolRight{ChannelId: a.Id}}}
-		catalog := &v1.BillingCatalog{DefaultTierId: free.Id, Tiers: []*v1.SubscriptionTier{free}}
+		free := &v1.SubscriptionTier{Id: "free", BalanceOnly: true, Rights: &v1.BillingRights{Document: &v1.ToolRight{ChannelId: a.Id}}}
+		freePlan := &v1.SubscriptionPlan{Id: "free", Name: "Free", Term: "unlimited", Tiers: []*v1.SubscriptionTier{free}}
+		catalog := &v1.BillingCatalog{DefaultTierId: free.Id, Plans: []*v1.SubscriptionPlan{freePlan}}
 		if _, err := change(catalog); connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("wrong feature: %v", err)
 		}
 		free.Rights = &v1.BillingRights{Search: &v1.ToolRight{ChannelId: a.Id}, Asr: &v1.ToolRight{ChannelId: asr.Id}}
-		tier := &v1.SubscriptionTier{Id: "paid", Name: "Paid", DefaultDuration: "24h", Unlimited: true, Rights: &v1.BillingRights{Search: &v1.ToolRight{ChannelId: b.Id}, Asr: &v1.ToolRight{ChannelId: asr.Id}}}
-		catalog.Tiers = []*v1.SubscriptionTier{tier, free}
+		tier := &v1.SubscriptionTier{Id: "paid", Unlimited: true, Rights: &v1.BillingRights{Search: &v1.ToolRight{ChannelId: b.Id}, Asr: &v1.ToolRight{ChannelId: asr.Id}}}
+		catalog.Plans = []*v1.SubscriptionPlan{{Id: "paid", Name: "Paid", Term: "monthly", Tiers: []*v1.SubscriptionTier{tier}}, freePlan}
 		catalog, err = change(catalog)
 		if err != nil {
 			t.Fatal(err)
@@ -141,8 +142,8 @@ func TestToolChannelRouting(t *testing.T) {
 		if _, err := app.PutToolChannel(ctx, preferenceRequest(&v1.PutToolChannelRequest{Channel: b}, admin)); connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("enable channel without key: %v", err)
 		}
-		catalog.Tiers[0].Rights.Search = &v1.ToolRight{ChannelId: a.Id}
-		catalog.Tiers[0].Rights.Asr = &v1.ToolRight{}
+		catalog.Plans[0].Tiers[0].Rights.Search = &v1.ToolRight{ChannelId: a.Id}
+		catalog.Plans[0].Tiers[0].Rights.Asr = &v1.ToolRight{}
 		catalog, err = change(catalog)
 		if err != nil {
 			t.Fatal(err)
@@ -152,13 +153,13 @@ func TestToolChannelRouting(t *testing.T) {
 			t.Fatalf("explicitly disabled ASR: %v", err)
 		}
 		reloaded, err := app.GetBillingCatalog(ctx, preferenceRequest(&v1.GetBillingCatalogRequest{Admin: true}, admin))
-		if err != nil || !proto.Equal(reloaded.Msg.Catalog.Tiers[0].Rights.Asr, &v1.ToolRight{}) {
+		if err != nil || !proto.Equal(reloaded.Msg.Catalog.Plans[0].Tiers[0].Rights.Asr, &v1.ToolRight{}) {
 			t.Fatalf("disabled ASR did not persist: %v, %v", reloaded, err)
 		}
 		if err := remove(b); err != nil {
 			t.Fatal(err)
 		}
-		catalog.Tiers[0].Rights.Search = nil
+		catalog.Plans[0].Tiers[0].Rights.Search = nil
 		if _, err := change(catalog); err != nil {
 			t.Fatal(err)
 		}

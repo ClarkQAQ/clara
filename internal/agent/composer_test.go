@@ -147,7 +147,7 @@ func TestComposerChatModelInputs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sidebar, err := s.GetOrCreatePageConversation(ctx, "one", page.ID)
+	sidebar, err := s.CreateInProject(ctx, "one", "Page", false, "", "", testPageChatMeta(page.ID))
 	if err != nil {
 		t.Fatal(err)
 	}

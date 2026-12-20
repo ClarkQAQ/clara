@@ -200,7 +200,7 @@ func checkPreferencesIsolationVersionsAndSidebar(t *testing.T, database *entstor
 	}
 	group := created.Msg.Sidebar.Groups[0]
 	if group.Title != "\u5de5\u4f5c" || created.Msg.Sidebar.Version != 1 || group.GetIcon() != "folder" ||
-		group.MemoryMode != nil || group.Instructions != nil || group.GetFolderEntryId() != *folder || group.GetFolderPath() != "/project" {
+		group.GetFolderEntryId() != *folder || group.GetFolderPath() != "/project" {
 		t.Fatal("invalid group")
 	}
 	_, err = app.MoveSidebarConversation(ctx, preferenceRequest(&v1.MoveSidebarConversationRequest{Id: foreign.ID, GroupId: group.Id, Version: 1}, token))
@@ -241,7 +241,7 @@ func checkPreferencesIsolationVersionsAndSidebar(t *testing.T, database *entstor
 	edited, err := app.PutSidebarGroup(ctx, preferenceRequest(&v1.PutSidebarGroupRequest{
 		Version: state.Msg.Sidebar.Version, Group: &v1.SidebarGroup{
 			Id: group.Id, Title: group.Title, Icon: proto.String("code"), Color: proto.String("#a47cf1"),
-			Instructions: proto.String("\u65e7\u5ba2\u6237\u7aef\u7684\u9879\u76ee\u8bf4\u660e"), MemoryMode: proto.String("project"), Pinned: proto.Bool(true),
+			Pinned: proto.Bool(true),
 		},
 	}, token))
 	if err != nil {
@@ -249,7 +249,7 @@ func checkPreferencesIsolationVersionsAndSidebar(t *testing.T, database *entstor
 	}
 	group = edited.Msg.Sidebar.Groups[0]
 	if group.GetIcon() != "code" || group.GetColor() != "#a47cf1" ||
-		group.Instructions != nil || group.MemoryMode != nil || !group.GetPinned() || group.GetFolderEntryId() != *folder {
+		!group.GetPinned() || group.GetFolderEntryId() != *folder {
 		t.Fatalf("project metadata did not persist: %v", group)
 	}
 	list, err := app.ListConversations(ctx, preferenceRequest(&v1.ListConversationsRequest{}, token))

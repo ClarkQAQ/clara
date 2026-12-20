@@ -26,29 +26,16 @@ func (s *Server) ListAgentTicks(ctx context.Context, req *connect.Request[v1.Lis
 	}
 	runIDs := make([]string, 0, len(status.Runs))
 	runs := make(map[string]*v1.AgentTickRun, len(status.Runs))
-	var legacyIDs []string
-	legacyRuns := make(map[string]*v1.AgentTickRun)
 	for _, run := range status.Runs {
 		item := &v1.AgentTickRun{Id: run.ID, Trigger: run.Trigger, State: run.State, Reason: run.Reason, Checked: uint32(run.Checked),
 			ScheduledAt: run.ScheduledAt, StartedAt: run.StartedAt, FinishedAt: run.FinishedAt,
 			OrganizationState: run.OrganizationState, OrganizationSummary: run.OrganizationSummary,
-			OrganizationReason: run.OrganizationReason, WebReason: run.WebReason}
-		for _, value := range run.Findings {
-			item.Findings = append(item.Findings, &v1.AgentTickFinding{Title: value.Title, Summary: value.Summary, Url: value.URL})
-		}
+			OrganizationReason: run.OrganizationReason}
 		runIDs = append(runIDs, run.ID)
 		runs[run.ID] = item
-		if run.MessageID != "" {
-			legacyIDs = append(legacyIDs, run.MessageID)
-			legacyRuns[run.MessageID] = item
-		}
 		result.Runs = append(result.Runs, item)
 	}
-	posted := message.And(message.TurnIDNEQ(""), message.TurnIDIn(runIDs...))
-	if len(legacyIDs) > 0 {
-		posted = message.Or(posted, message.And(message.TurnIDEQ(""), message.KeyIn(legacyIDs...)))
-	}
-	rows, err := s.Auth.DB.Message.Query().Where(posted, message.SendKeyEQ(""), message.RoleEQ("assistant"),
+	rows, err := s.Auth.DB.Message.Query().Where(message.TurnIDIn(runIDs...), message.SendKeyEQ(""), message.RoleEQ("assistant"),
 		message.HasConversationWith(conversation.AccountIDEQ(account.ID), conversation.KindEQ(conversation.KindClara))).
 		Select(message.FieldTurnID, message.FieldKey, message.FieldChannelLabel, message.FieldDeliveryState).Order(message.ByID()).All(ctx)
 	if err != nil {
@@ -56,10 +43,6 @@ func (s *Server) ListAgentTicks(ctx context.Context, req *connect.Request[v1.Lis
 	}
 	for _, row := range rows {
 		item := runs[row.TurnID]
-		if row.TurnID == "" {
-			item = legacyRuns[row.Key]
-			item.NotificationChannel, item.NotificationState = row.ChannelLabel, row.DeliveryState
-		}
 		item.Deliveries = append(item.Deliveries, &v1.AgentTickDelivery{MessageId: row.Key, Channel: row.ChannelLabel, State: row.DeliveryState})
 	}
 	return connect.NewResponse(result), nil

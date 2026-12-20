@@ -13,8 +13,6 @@ import (
 	"clara/pkg/model"
 )
 
-const finishSilentlyToolName = "finish_silently" // Retired tool recorded in older histories and checkpoints.
-
 // ToolBoundaryEvent marks the first tool call durably recorded in an ordinary turn.
 const ToolBoundaryEvent = "tool.boundary"
 
@@ -107,7 +105,7 @@ func (state *checkpoint) interruptedToolResult(call model.ToolCallPart) (model.T
 	switch {
 	case localTaskTool(call.ToolName), call.ToolName == "sleep", call.ToolName == questionToolName,
 		call.ToolName == "compress_context", call.ToolName == "fold_context", call.ToolName == faceExpressionToolName,
-		call.ToolName == finishSilentlyToolName, call.ToolName == skipReplyToolName:
+		call.ToolName == skipReplyToolName:
 		detail = toolResultLost
 	case state.Effects[call.ToolCallID]:
 		detail, unknown = toolOutcomeUnknown, true

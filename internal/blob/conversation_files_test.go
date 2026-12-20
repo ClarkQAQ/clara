@@ -4,13 +4,13 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
 	"clara/internal/db/ent"
+	"clara/internal/db/ent/chatfileupload"
 	"clara/internal/db/ent/conversation"
-	"clara/internal/db/ent/file"
-	"clara/internal/db/ent/submission"
 )
 
 func TestConversationFilesKeepProvenanceAndRecycleIndependently(t *testing.T) {
@@ -29,9 +29,10 @@ func TestConversationFilesKeepProvenanceAndRecycleIndependently(t *testing.T) {
 func checkConversationFileProvenance(t *testing.T) {
 	store, db := testLibrary(t, 0)
 	ctx := t.Context()
-	const staged = "/conversation/50ad1e32-c7d3-4ed8-a7cb-16788b3f75fd/note.txt"
-	const generated = "/conversation/generated/note.txt"
-	const temp = "/conversation/temporary/note.txt"
+	const key = "50ad1e32-c7d3-4ed8-a7cb-16788b3f75fd"
+	if !IsConversationUploadPath("/files/"+key+"/note.txt") || IsConversationUploadPath("/conversation/"+key+"/note.txt") || IsConversationUploadPath("/files/"+key+"/dir/note.txt") {
+		t.Fatal("unexpected upload path validation")
+	}
 	writeSpace := func(name string) {
 		t.Helper()
 		if err := store.Write(ctx, "one", name, []byte("original"), 0600, true, false); err != nil {
@@ -46,28 +47,15 @@ func checkConversationFileProvenance(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := store.Scope(ConversationFiles).Write(ctx, "one", staged, []byte("uploaded"), 0600, false, false); err != nil {
+	if _, err := store.CreateChatOutput(ctx, "one", "temporary", "temp-note.txt", []byte("temporary"), nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.WriteConversationFile(ctx, "one", "temporary", "\u4e34\u65f6\u5bf9\u8bdd", temp, []byte("temporary"), nil); err != nil {
+	generated, err := store.CreateChatOutput(ctx, "one", "chat", "first-note.txt", []byte("original"), nil)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Write(ctx, func(tx *ent.Tx) error {
-		if _, err := db.LockAccount(ctx, tx, "one"); err != nil {
-			return err
-		}
-		if err := tx.Submission.Create().SetConversationID("chat").SetKey("pending").SetBody("send this").
-			SetMode(submission.ModeQueue).SetStatus(submission.StatusQueued).SetCreatedAt(1).Exec(ctx); err != nil {
-			return err
-		}
-		if err := store.AttachConversationFile(ctx, tx, "one", "chat", "old title", "/note.txt", generated, Space); err != nil {
-			return err
-		}
-		if err := tx.File.Update().Where(filePath(generated), file.AccountIDEQ("one")).SetModifiedAt(1).Exec(ctx); err != nil {
-			return err
-		}
-		return store.AttachConversationFile(ctx, tx, "one", "chat", "old title", staged, staged, ConversationFiles, "pending")
-	}); err != nil {
+	staged, _, err := store.CreateChatUpload(ctx, "one", key, "new-note.txt", strings.NewReader("uploaded"))
+	if err != nil {
 		t.Fatal(err)
 	}
 	list := func(account, term, cursor string, limit int) ([]ConversationFile, string) {
@@ -78,21 +66,28 @@ func checkConversationFileProvenance(t *testing.T) {
 		}
 		return files, next
 	}
-	if files, next := list("one", "\u6765\u6e90", "", 1); len(files) != 1 || files[0].Path != generated || next != "" {
+	if files, next := list("one", "\u6765\u6e90", "", 1); len(files) != 1 || files[0].Path != generated.Path || next != "" {
 		t.Fatalf("visible files = %+v, %q", files, next)
 	}
 	if files, _ := list("two", "", "", 1); len(files) != 0 {
 		t.Fatalf("other account can see %+v", files)
 	}
-	if err := db.Submission.Update().Where(submission.KeyEQ("pending")).SetStatus(submission.StatusDelivered).Exec(ctx); err != nil {
+	if err := db.Write(ctx, func(tx *ent.Tx) error {
+		chat, err := tx.Conversation.Get(ctx, "chat")
+		if err != nil {
+			return err
+		}
+		_, err = store.ReferenceChatInput(ctx, tx, chat, staged.Path, "")
+		return err
+	}); err != nil {
 		t.Fatal(err)
 	}
 	files, next := list("one", "note.txt", "", 1)
-	if len(files) != 1 || files[0].Path != staged || next == "" {
+	if len(files) != 1 || files[0].Path != staged.Path || next == "" {
 		t.Fatalf("first page = %+v, %q", files, next)
 	}
 	second, next := list("one", "note.txt", next, 1)
-	if len(second) != 1 || second[0].Path != generated || next != "" || files[0].ID == second[0].ID {
+	if len(second) != 1 || second[0].Path != generated.Path || next != "" || files[0].ID == second[0].ID {
 		t.Fatalf("second page = %+v, %q", second, next)
 	}
 	folder, err := store.Stat(ctx, "one", "/folder")
@@ -119,15 +114,15 @@ func checkConversationFileProvenance(t *testing.T) {
 		if _, err := db.LockAccount(ctx, tx, "one"); err != nil {
 			return err
 		}
-		if err := store.DeleteConversationFiles(ctx, tx, "one", "chat", "\u6700\u7ec8\u6807\u9898", false); err != nil {
+		if err := store.ReleaseChatFiles(ctx, tx, "one", "chat", false); err != nil {
 			return err
 		}
 		return tx.Conversation.DeleteOneID("chat").Exec(ctx)
 	}); err != nil {
 		t.Fatal(err)
 	}
-	remaining, _ := list("one", "\u6700\u7ec8\u6807\u9898", "", 10)
-	if len(remaining) != 1 || remaining[0].Path != generated || !remaining[0].ConversationDeleted {
+	remaining, _ := list("one", "note.txt", "", 10)
+	if len(remaining) != 1 || remaining[0].Path != generated.Path || !remaining[0].ConversationDeleted {
 		t.Fatalf("retained files = %+v", remaining)
 	}
 	trash, err := store.ListTrash(ctx, "one", "", 10)
@@ -139,27 +134,30 @@ func checkConversationFileProvenance(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	remaining, _ = list("one", "\u6700\u7ec8\u6807\u9898", "", 10)
+	remaining, _ = list("one", "note.txt", "", 10)
 	if len(remaining) != 2 || remaining[0].ID != files[0].ID || !remaining[0].ConversationDeleted {
 		t.Fatalf("restored files = %+v", remaining)
 	}
 	if body, err := store.Read(ctx, "one", "/note.txt"); err != nil || string(body) != "original" {
 		t.Fatalf("original library bytes = %q, %v", body, err)
 	}
-	if body, err := store.Scope(ConversationFiles).Read(ctx, "one", staged); err != nil || string(body) != "uploaded" {
+	content, err := store.ChatFileContent(ctx, "one", staged.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if body, err := store.ReadDownload(ctx, content); err != nil || string(body) != "uploaded" {
 		t.Fatalf("restored attachment bytes = %q, %v", body, err)
 	}
-	const unused = "/conversation/unused/note.txt"
-	if err := store.Scope(ConversationFiles).Write(ctx, "one", unused, []byte("draft"), 0600, false, false); err != nil {
+	if _, _, err := store.CreateChatUpload(ctx, "one", "unused", "unused.txt", strings.NewReader("draft")); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.PurgeExpiredTrash(ctx, time.Now().Add(2*store.TrashRetention())); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Scope(ConversationFiles).Read(ctx, "one", unused); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("expired unfinished upload was not removed: %v", err)
+	if n, err := db.ChatFileUpload.Query().Where(chatfileupload.UploadKeyEQ("unused")).Count(ctx); err != nil || n != 0 {
+		t.Fatalf("expired unfinished upload retained: %d, %v", n, err)
 	}
-	if _, err := store.Scope(ConversationFiles).Read(ctx, "one", generated); err != nil {
-		t.Fatalf("cleanup removed attached files: %v", err)
+	if _, err := store.ChatFileContent(ctx, "one", generated.Path); err != nil {
+		t.Fatal(err)
 	}
 }

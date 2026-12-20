@@ -13,10 +13,10 @@ import (
 	"clara/internal/billing"
 	"clara/internal/db/ent"
 	row "clara/internal/db/ent/toolchannel"
-	"clara/internal/id"
 	"clara/internal/requestlog"
 	"clara/internal/runtimesettings"
 	"clara/internal/secret"
+	"clara/pkg/util/id"
 )
 
 const (

@@ -4,7 +4,7 @@ A library entry has one stable public ID. A page or a long-term memory occupies 
 
 ## Database layout
 
-The [Ent schema](../../internal/db/ent/schema) defines 96 application tables. The unified layout removes the nine `wiki_*` tables, `asset_changes`, `index_documents`, and `special_files`. Two archive tables track background work. The separate Clara Code session database has its own schema.
+The [Ent schema](../../internal/db/ent/schema) defines 93 application tables. The unified layout replaces the nine `wiki_*` tables, `asset_changes`, `index_documents`, and `special_files` with the file tree and its indexes. Two archive tables track background work. Cloud stores active plans in `conversation_plans` and heartbeat results in `agent_tick_runs`. The separate Clara Code session database has its own schema.
 
 | Tables | Responsibility |
 | --- | --- |
@@ -18,7 +18,9 @@ The [Ent schema](../../internal/db/ent/schema) defines 96 application tables. Th
 | `chat_file_uploads`, `conversation_file_references` | Idempotent attachment uploads and conversation access to live entries. |
 | `blob_transfers`, `archive_jobs`, `archive_objects` | File transfers, archive jobs and pending object reservations that protect an import until publication or cleanup. |
 
-The ordinary library uses the empty namespace. The other namespaces isolate account instructions, resident instructions, private memory, home greetings and conversation-only data. A unique index on owner, namespace and path hash supports exact lookup. The query also checks the byte path. Directory listings use parent IDs. Ordered subtree scans can resume by file ID.
+The ordinary library uses the empty namespace. The other namespaces isolate account instructions, resident instructions, the account memory file and home greetings. A unique index on owner, namespace and path hash supports exact lookup. The query also checks the byte path. Directory listings use parent IDs. Ordered subtree scans can resume by file ID.
+
+Chat uploads and generated files use the ordinary library namespace. `library_hidden` hides unfinished uploads and temporary conversation files from ordinary listings. The Agent resolves `/files/<public-id>/<name>` against the live entry and its grants. A reference records the conversation and submission that use the file. Removing a visible attachment moves the original entry to the library trash. A trash row identifies its subtree by item ID and path hash.
 
 ## Recognition and editing
 

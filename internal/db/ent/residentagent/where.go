@@ -344,16 +344,6 @@ func TickLastFinishedAtLTE(v int64) predicate.ResidentAgent {
 	return predicate.ResidentAgent(sql.FieldLTE(FieldTickLastFinishedAt, v))
 }
 
-// TickFindingsIsNil applies the IsNil predicate on the "tick_findings" field.
-func TickFindingsIsNil() predicate.ResidentAgent {
-	return predicate.ResidentAgent(sql.FieldIsNull(FieldTickFindings))
-}
-
-// TickFindingsNotNil applies the NotNil predicate on the "tick_findings" field.
-func TickFindingsNotNil() predicate.ResidentAgent {
-	return predicate.ResidentAgent(sql.FieldNotNull(FieldTickFindings))
-}
-
 // HasAccount applies the HasEdge predicate on the "account" edge.
 func HasAccount() predicate.ResidentAgent {
 	return predicate.ResidentAgent(func(s *sql.Selector) {
@@ -461,29 +451,6 @@ func HasTickSubscriptions() predicate.ResidentAgent {
 func HasTickSubscriptionsWith(preds ...predicate.AgentTickSubscription) predicate.ResidentAgent {
 	return predicate.ResidentAgent(func(s *sql.Selector) {
 		step := newTickSubscriptionsStep()
-		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
-			for _, p := range preds {
-				p(s)
-			}
-		})
-	})
-}
-
-// HasTickObservations applies the HasEdge predicate on the "tick_observations" edge.
-func HasTickObservations() predicate.ResidentAgent {
-	return predicate.ResidentAgent(func(s *sql.Selector) {
-		step := sqlgraph.NewStep(
-			sqlgraph.From(Table, FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, TickObservationsTable, TickObservationsColumn),
-		)
-		sqlgraph.HasNeighbors(s, step)
-	})
-}
-
-// HasTickObservationsWith applies the HasEdge predicate on the "tick_observations" edge with a given conditions (other predicates).
-func HasTickObservationsWith(preds ...predicate.AgentTickObservation) predicate.ResidentAgent {
-	return predicate.ResidentAgent(func(s *sql.Selector) {
-		step := newTickObservationsStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

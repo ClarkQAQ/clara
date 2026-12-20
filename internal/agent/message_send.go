@@ -249,7 +249,7 @@ func (r *ResidentRuntime) SendOutput(ctx context.Context, account, owner, run, c
 }
 
 func (r *ResidentRuntime) sendOutput(ctx context.Context, account, owner, run, call string, in SendOutput, modelRefs bool) (SentMessage, error) {
-	messageID, legacyID := outputMessageKeys(run, call)
+	messageID := outputMessageKey(run, call)
 	result := SentMessage{ID: messageID}
 	if err := checkInputBytes(len(in.Text), r.service.Blobs.Limits().MessageBytes, "message"); err != nil {
 		return result, err
@@ -296,7 +296,7 @@ func (r *ResidentRuntime) sendOutput(ctx context.Context, account, owner, run, c
 				return err
 			}
 		}
-		saved, err := tx.Message.Query().Where(message.KeyIn(messageID, legacyID), message.ConversationIDEQ(owner),
+		saved, err := tx.Message.Query().Where(message.KeyEQ(messageID), message.ConversationIDEQ(owner),
 			message.TurnIDEQ(run)).Only(ctx)
 		if err != nil && !ent.IsNotFound(err) {
 			return err
@@ -597,8 +597,8 @@ func recoverDeliveries(ctx context.Context, reader *ent.Client, run string, stat
 			var err error
 			switch call.ToolName {
 			case "message_send":
-				short, legacy := outputMessageKeys(run, call.ToolCallID)
-				saved, lookupErr := reader.Message.Query().Where(message.KeyIn(short, legacy), message.TurnIDEQ(run)).Only(ctx)
+				key := outputMessageKey(run, call.ToolCallID)
+				saved, lookupErr := reader.Message.Query().Where(message.KeyEQ(key), message.TurnIDEQ(run)).Only(ctx)
 				err = lookupErr
 				if err == nil {
 					receipt = deliveryReceipt(ctx, reader, saved.Key, SentMessage{ID: messageReference(saved), Status: saved.DeliveryState})

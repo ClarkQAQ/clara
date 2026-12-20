@@ -16,7 +16,6 @@ import (
 	"clara/internal/db/ent/accountpreference"
 	"clara/internal/db/ent/agentcontext"
 	"clara/internal/db/ent/agentcontextrunusage"
-	"clara/internal/db/ent/agenttickobservation"
 	"clara/internal/db/ent/agenttickrun"
 	"clara/internal/db/ent/agentticksubscription"
 	"clara/internal/db/ent/apikey"
@@ -61,7 +60,6 @@ import (
 	"clara/internal/db/ent/emailchangenotice"
 	"clara/internal/db/ent/event"
 	"clara/internal/db/ent/file"
-	"clara/internal/db/ent/goal"
 	"clara/internal/db/ent/installation"
 	"clara/internal/db/ent/librarybookmark"
 	"clara/internal/db/ent/logingrant"
@@ -86,7 +84,6 @@ import (
 	"clara/internal/db/ent/requestsetting"
 	"clara/internal/db/ent/residentagent"
 	"clara/internal/db/ent/residentevent"
-	"clara/internal/db/ent/residentretiredrun"
 	"clara/internal/db/ent/run"
 	"clara/internal/db/ent/runtimesetting"
 	"clara/internal/db/ent/session"
@@ -131,8 +128,6 @@ type Client struct {
 	AgentContext *AgentContextClient
 	// AgentContextRunUsage is the client for interacting with the AgentContextRunUsage builders.
 	AgentContextRunUsage *AgentContextRunUsageClient
-	// AgentTickObservation is the client for interacting with the AgentTickObservation builders.
-	AgentTickObservation *AgentTickObservationClient
 	// AgentTickRun is the client for interacting with the AgentTickRun builders.
 	AgentTickRun *AgentTickRunClient
 	// AgentTickSubscription is the client for interacting with the AgentTickSubscription builders.
@@ -219,8 +214,6 @@ type Client struct {
 	Event *EventClient
 	// File is the client for interacting with the File builders.
 	File *FileClient
-	// Goal is the client for interacting with the Goal builders.
-	Goal *GoalClient
 	// Installation is the client for interacting with the Installation builders.
 	Installation *InstallationClient
 	// LibraryBookmark is the client for interacting with the LibraryBookmark builders.
@@ -269,8 +262,6 @@ type Client struct {
 	ResidentAgent *ResidentAgentClient
 	// ResidentEvent is the client for interacting with the ResidentEvent builders.
 	ResidentEvent *ResidentEventClient
-	// ResidentRetiredRun is the client for interacting with the ResidentRetiredRun builders.
-	ResidentRetiredRun *ResidentRetiredRunClient
 	// Run is the client for interacting with the Run builders.
 	Run *RunClient
 	// RuntimeSetting is the client for interacting with the RuntimeSetting builders.
@@ -328,7 +319,6 @@ func (c *Client) init() {
 	c.AccountPreference = NewAccountPreferenceClient(c.config)
 	c.AgentContext = NewAgentContextClient(c.config)
 	c.AgentContextRunUsage = NewAgentContextRunUsageClient(c.config)
-	c.AgentTickObservation = NewAgentTickObservationClient(c.config)
 	c.AgentTickRun = NewAgentTickRunClient(c.config)
 	c.AgentTickSubscription = NewAgentTickSubscriptionClient(c.config)
 	c.ArchiveJob = NewArchiveJobClient(c.config)
@@ -372,7 +362,6 @@ func (c *Client) init() {
 	c.EmailChangeNotice = NewEmailChangeNoticeClient(c.config)
 	c.Event = NewEventClient(c.config)
 	c.File = NewFileClient(c.config)
-	c.Goal = NewGoalClient(c.config)
 	c.Installation = NewInstallationClient(c.config)
 	c.LibraryBookmark = NewLibraryBookmarkClient(c.config)
 	c.LoginGrant = NewLoginGrantClient(c.config)
@@ -397,7 +386,6 @@ func (c *Client) init() {
 	c.RequestSetting = NewRequestSettingClient(c.config)
 	c.ResidentAgent = NewResidentAgentClient(c.config)
 	c.ResidentEvent = NewResidentEventClient(c.config)
-	c.ResidentRetiredRun = NewResidentRetiredRunClient(c.config)
 	c.Run = NewRunClient(c.config)
 	c.RuntimeSetting = NewRuntimeSettingClient(c.config)
 	c.SSHKey = NewSSHKeyClient(c.config)
@@ -516,7 +504,6 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		AccountPreference:           NewAccountPreferenceClient(cfg),
 		AgentContext:                NewAgentContextClient(cfg),
 		AgentContextRunUsage:        NewAgentContextRunUsageClient(cfg),
-		AgentTickObservation:        NewAgentTickObservationClient(cfg),
 		AgentTickRun:                NewAgentTickRunClient(cfg),
 		AgentTickSubscription:       NewAgentTickSubscriptionClient(cfg),
 		ArchiveJob:                  NewArchiveJobClient(cfg),
@@ -560,7 +547,6 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		EmailChangeNotice:           NewEmailChangeNoticeClient(cfg),
 		Event:                       NewEventClient(cfg),
 		File:                        NewFileClient(cfg),
-		Goal:                        NewGoalClient(cfg),
 		Installation:                NewInstallationClient(cfg),
 		LibraryBookmark:             NewLibraryBookmarkClient(cfg),
 		LoginGrant:                  NewLoginGrantClient(cfg),
@@ -585,7 +571,6 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		RequestSetting:              NewRequestSettingClient(cfg),
 		ResidentAgent:               NewResidentAgentClient(cfg),
 		ResidentEvent:               NewResidentEventClient(cfg),
-		ResidentRetiredRun:          NewResidentRetiredRunClient(cfg),
 		Run:                         NewRunClient(cfg),
 		RuntimeSetting:              NewRuntimeSettingClient(cfg),
 		SSHKey:                      NewSSHKeyClient(cfg),
@@ -631,7 +616,6 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		AccountPreference:           NewAccountPreferenceClient(cfg),
 		AgentContext:                NewAgentContextClient(cfg),
 		AgentContextRunUsage:        NewAgentContextRunUsageClient(cfg),
-		AgentTickObservation:        NewAgentTickObservationClient(cfg),
 		AgentTickRun:                NewAgentTickRunClient(cfg),
 		AgentTickSubscription:       NewAgentTickSubscriptionClient(cfg),
 		ArchiveJob:                  NewArchiveJobClient(cfg),
@@ -675,7 +659,6 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		EmailChangeNotice:           NewEmailChangeNoticeClient(cfg),
 		Event:                       NewEventClient(cfg),
 		File:                        NewFileClient(cfg),
-		Goal:                        NewGoalClient(cfg),
 		Installation:                NewInstallationClient(cfg),
 		LibraryBookmark:             NewLibraryBookmarkClient(cfg),
 		LoginGrant:                  NewLoginGrantClient(cfg),
@@ -700,7 +683,6 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		RequestSetting:              NewRequestSettingClient(cfg),
 		ResidentAgent:               NewResidentAgentClient(cfg),
 		ResidentEvent:               NewResidentEventClient(cfg),
-		ResidentRetiredRun:          NewResidentRetiredRunClient(cfg),
 		Run:                         NewRunClient(cfg),
 		RuntimeSetting:              NewRuntimeSettingClient(cfg),
 		SSHKey:                      NewSSHKeyClient(cfg),
@@ -751,29 +733,27 @@ func (c *Client) Close() error {
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.APIKey, c.Account, c.AccountMFA, c.AccountPreference, c.AgentContext,
-		c.AgentContextRunUsage, c.AgentTickObservation, c.AgentTickRun,
-		c.AgentTickSubscription, c.ArchiveJob, c.ArchiveObject, c.AuditEntry,
-		c.AuditSetting, c.Automation, c.AutomationMessage, c.AutomationRun,
-		c.BillingAdjustment, c.BillingCatalog, c.BillingCharge, c.BillingOrder,
-		c.BillingPreference, c.BillingReservation, c.BillingSubscription,
-		c.BillingWindow, c.Blob, c.BlobTransfer, c.CalendarEntry, c.CalendarOperation,
-		c.ChannelBinding, c.ChannelBotState, c.ChannelDelivery, c.ChannelInput,
-		c.ChannelPairing, c.ChatFileUpload, c.ClaraMessageReaction,
-		c.ClaraMessageReactionCall, c.ContextOperation, c.Conversation,
-		c.ConversationCreateRequest, c.ConversationFileReference, c.ConversationPlan,
-		c.ConversationTitleJob, c.Delegation, c.DesktopDevice, c.DesktopLoginCode,
-		c.Device, c.EmailChange, c.EmailChangeNotice, c.Event, c.File, c.Goal,
-		c.Installation, c.LibraryBookmark, c.LoginGrant, c.MFAChallenge,
+		c.AgentContextRunUsage, c.AgentTickRun, c.AgentTickSubscription, c.ArchiveJob,
+		c.ArchiveObject, c.AuditEntry, c.AuditSetting, c.Automation,
+		c.AutomationMessage, c.AutomationRun, c.BillingAdjustment, c.BillingCatalog,
+		c.BillingCharge, c.BillingOrder, c.BillingPreference, c.BillingReservation,
+		c.BillingSubscription, c.BillingWindow, c.Blob, c.BlobTransfer,
+		c.CalendarEntry, c.CalendarOperation, c.ChannelBinding, c.ChannelBotState,
+		c.ChannelDelivery, c.ChannelInput, c.ChannelPairing, c.ChatFileUpload,
+		c.ClaraMessageReaction, c.ClaraMessageReactionCall, c.ContextOperation,
+		c.Conversation, c.ConversationCreateRequest, c.ConversationFileReference,
+		c.ConversationPlan, c.ConversationTitleJob, c.Delegation, c.DesktopDevice,
+		c.DesktopLoginCode, c.Device, c.EmailChange, c.EmailChangeNotice, c.Event,
+		c.File, c.Installation, c.LibraryBookmark, c.LoginGrant, c.MFAChallenge,
 		c.ManagedModel, c.Message, c.MessageFeedback, c.MessageFeedbackSnapshotItem,
 		c.ModelChannel, c.ModelPrice, c.NostrAuthEvent, c.NostrChallenge,
 		c.OIDCIdentity, c.Passkey, c.PaymentApplication, c.QuestionWait,
 		c.QueueOperation, c.RedemptionCode, c.RequestBody, c.RequestChange,
-		c.RequestLog, c.RequestSetting, c.ResidentAgent, c.ResidentEvent,
-		c.ResidentRetiredRun, c.Run, c.RuntimeSetting, c.SSHKey, c.Session,
-		c.ShareLink, c.ShareLinkClaim, c.ShareLinkRemoval, c.SidebarGroup,
-		c.SidebarVersion, c.StorageChange, c.StorageGrant, c.StorageTerm, c.Submission,
-		c.ToolChannel, c.ToolOutput, c.TrashFile, c.TrashItem, c.TrustedDevice,
-		c.TurnInput, c.UsageMonth,
+		c.RequestLog, c.RequestSetting, c.ResidentAgent, c.ResidentEvent, c.Run,
+		c.RuntimeSetting, c.SSHKey, c.Session, c.ShareLink, c.ShareLinkClaim,
+		c.ShareLinkRemoval, c.SidebarGroup, c.SidebarVersion, c.StorageChange,
+		c.StorageGrant, c.StorageTerm, c.Submission, c.ToolChannel, c.ToolOutput,
+		c.TrashFile, c.TrashItem, c.TrustedDevice, c.TurnInput, c.UsageMonth,
 	} {
 		n.Use(hooks...)
 	}
@@ -784,29 +764,27 @@ func (c *Client) Use(hooks ...Hook) {
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.APIKey, c.Account, c.AccountMFA, c.AccountPreference, c.AgentContext,
-		c.AgentContextRunUsage, c.AgentTickObservation, c.AgentTickRun,
-		c.AgentTickSubscription, c.ArchiveJob, c.ArchiveObject, c.AuditEntry,
-		c.AuditSetting, c.Automation, c.AutomationMessage, c.AutomationRun,
-		c.BillingAdjustment, c.BillingCatalog, c.BillingCharge, c.BillingOrder,
-		c.BillingPreference, c.BillingReservation, c.BillingSubscription,
-		c.BillingWindow, c.Blob, c.BlobTransfer, c.CalendarEntry, c.CalendarOperation,
-		c.ChannelBinding, c.ChannelBotState, c.ChannelDelivery, c.ChannelInput,
-		c.ChannelPairing, c.ChatFileUpload, c.ClaraMessageReaction,
-		c.ClaraMessageReactionCall, c.ContextOperation, c.Conversation,
-		c.ConversationCreateRequest, c.ConversationFileReference, c.ConversationPlan,
-		c.ConversationTitleJob, c.Delegation, c.DesktopDevice, c.DesktopLoginCode,
-		c.Device, c.EmailChange, c.EmailChangeNotice, c.Event, c.File, c.Goal,
-		c.Installation, c.LibraryBookmark, c.LoginGrant, c.MFAChallenge,
+		c.AgentContextRunUsage, c.AgentTickRun, c.AgentTickSubscription, c.ArchiveJob,
+		c.ArchiveObject, c.AuditEntry, c.AuditSetting, c.Automation,
+		c.AutomationMessage, c.AutomationRun, c.BillingAdjustment, c.BillingCatalog,
+		c.BillingCharge, c.BillingOrder, c.BillingPreference, c.BillingReservation,
+		c.BillingSubscription, c.BillingWindow, c.Blob, c.BlobTransfer,
+		c.CalendarEntry, c.CalendarOperation, c.ChannelBinding, c.ChannelBotState,
+		c.ChannelDelivery, c.ChannelInput, c.ChannelPairing, c.ChatFileUpload,
+		c.ClaraMessageReaction, c.ClaraMessageReactionCall, c.ContextOperation,
+		c.Conversation, c.ConversationCreateRequest, c.ConversationFileReference,
+		c.ConversationPlan, c.ConversationTitleJob, c.Delegation, c.DesktopDevice,
+		c.DesktopLoginCode, c.Device, c.EmailChange, c.EmailChangeNotice, c.Event,
+		c.File, c.Installation, c.LibraryBookmark, c.LoginGrant, c.MFAChallenge,
 		c.ManagedModel, c.Message, c.MessageFeedback, c.MessageFeedbackSnapshotItem,
 		c.ModelChannel, c.ModelPrice, c.NostrAuthEvent, c.NostrChallenge,
 		c.OIDCIdentity, c.Passkey, c.PaymentApplication, c.QuestionWait,
 		c.QueueOperation, c.RedemptionCode, c.RequestBody, c.RequestChange,
-		c.RequestLog, c.RequestSetting, c.ResidentAgent, c.ResidentEvent,
-		c.ResidentRetiredRun, c.Run, c.RuntimeSetting, c.SSHKey, c.Session,
-		c.ShareLink, c.ShareLinkClaim, c.ShareLinkRemoval, c.SidebarGroup,
-		c.SidebarVersion, c.StorageChange, c.StorageGrant, c.StorageTerm, c.Submission,
-		c.ToolChannel, c.ToolOutput, c.TrashFile, c.TrashItem, c.TrustedDevice,
-		c.TurnInput, c.UsageMonth,
+		c.RequestLog, c.RequestSetting, c.ResidentAgent, c.ResidentEvent, c.Run,
+		c.RuntimeSetting, c.SSHKey, c.Session, c.ShareLink, c.ShareLinkClaim,
+		c.ShareLinkRemoval, c.SidebarGroup, c.SidebarVersion, c.StorageChange,
+		c.StorageGrant, c.StorageTerm, c.Submission, c.ToolChannel, c.ToolOutput,
+		c.TrashFile, c.TrashItem, c.TrustedDevice, c.TurnInput, c.UsageMonth,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -827,8 +805,6 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.AgentContext.mutate(ctx, m)
 	case *AgentContextRunUsageMutation:
 		return c.AgentContextRunUsage.mutate(ctx, m)
-	case *AgentTickObservationMutation:
-		return c.AgentTickObservation.mutate(ctx, m)
 	case *AgentTickRunMutation:
 		return c.AgentTickRun.mutate(ctx, m)
 	case *AgentTickSubscriptionMutation:
@@ -915,8 +891,6 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Event.mutate(ctx, m)
 	case *FileMutation:
 		return c.File.mutate(ctx, m)
-	case *GoalMutation:
-		return c.Goal.mutate(ctx, m)
 	case *InstallationMutation:
 		return c.Installation.mutate(ctx, m)
 	case *LibraryBookmarkMutation:
@@ -965,8 +939,6 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.ResidentAgent.mutate(ctx, m)
 	case *ResidentEventMutation:
 		return c.ResidentEvent.mutate(ctx, m)
-	case *ResidentRetiredRunMutation:
-		return c.ResidentRetiredRun.mutate(ctx, m)
 	case *RunMutation:
 		return c.Run.mutate(ctx, m)
 	case *RuntimeSettingMutation:
@@ -2463,155 +2435,6 @@ func (c *AgentContextRunUsageClient) mutate(ctx context.Context, m *AgentContext
 		return (&AgentContextRunUsageDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown AgentContextRunUsage mutation op: %q", m.Op())
-	}
-}
-
-// AgentTickObservationClient is a client for the AgentTickObservation schema.
-type AgentTickObservationClient struct {
-	config
-}
-
-// NewAgentTickObservationClient returns a client for the AgentTickObservation from the given config.
-func NewAgentTickObservationClient(c config) *AgentTickObservationClient {
-	return &AgentTickObservationClient{config: c}
-}
-
-// Use adds a list of mutation hooks to the hooks stack.
-// A call to `Use(f, g, h)` equals to `agenttickobservation.Hooks(f(g(h())))`.
-func (c *AgentTickObservationClient) Use(hooks ...Hook) {
-	c.hooks.AgentTickObservation = append(c.hooks.AgentTickObservation, hooks...)
-}
-
-// Intercept adds a list of query interceptors to the interceptors stack.
-// A call to `Intercept(f, g, h)` equals to `agenttickobservation.Intercept(f(g(h())))`.
-func (c *AgentTickObservationClient) Intercept(interceptors ...Interceptor) {
-	c.inters.AgentTickObservation = append(c.inters.AgentTickObservation, interceptors...)
-}
-
-// Create returns a builder for creating a AgentTickObservation entity.
-func (c *AgentTickObservationClient) Create() *AgentTickObservationCreate {
-	mutation := newAgentTickObservationMutation(c.config, OpCreate)
-	return &AgentTickObservationCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// CreateBulk returns a builder for creating a bulk of AgentTickObservation entities.
-func (c *AgentTickObservationClient) CreateBulk(builders ...*AgentTickObservationCreate) *AgentTickObservationCreateBulk {
-	return &AgentTickObservationCreateBulk{config: c.config, builders: builders}
-}
-
-// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
-// a builder and applies setFunc on it.
-func (c *AgentTickObservationClient) MapCreateBulk(slice any, setFunc func(*AgentTickObservationCreate, int)) *AgentTickObservationCreateBulk {
-	rv := reflect.ValueOf(slice)
-	if rv.Kind() != reflect.Slice {
-		return &AgentTickObservationCreateBulk{err: fmt.Errorf("calling to AgentTickObservationClient.MapCreateBulk with wrong type %T, need slice", slice)}
-	}
-	builders := make([]*AgentTickObservationCreate, rv.Len())
-	for i := 0; i < rv.Len(); i++ {
-		builders[i] = c.Create()
-		setFunc(builders[i], i)
-	}
-	return &AgentTickObservationCreateBulk{config: c.config, builders: builders}
-}
-
-// Update returns an update builder for AgentTickObservation.
-func (c *AgentTickObservationClient) Update() *AgentTickObservationUpdate {
-	mutation := newAgentTickObservationMutation(c.config, OpUpdate)
-	return &AgentTickObservationUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOne returns an update builder for the given entity.
-func (c *AgentTickObservationClient) UpdateOne(_m *AgentTickObservation) *AgentTickObservationUpdateOne {
-	mutation := newAgentTickObservationMutation(c.config, OpUpdateOne, withAgentTickObservation(_m))
-	return &AgentTickObservationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOneID returns an update builder for the given id.
-func (c *AgentTickObservationClient) UpdateOneID(id int64) *AgentTickObservationUpdateOne {
-	mutation := newAgentTickObservationMutation(c.config, OpUpdateOne, withAgentTickObservationID(id))
-	return &AgentTickObservationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// Delete returns a delete builder for AgentTickObservation.
-func (c *AgentTickObservationClient) Delete() *AgentTickObservationDelete {
-	mutation := newAgentTickObservationMutation(c.config, OpDelete)
-	return &AgentTickObservationDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// DeleteOne returns a builder for deleting the given entity.
-func (c *AgentTickObservationClient) DeleteOne(_m *AgentTickObservation) *AgentTickObservationDeleteOne {
-	return c.DeleteOneID(_m.ID)
-}
-
-// DeleteOneID returns a builder for deleting the given entity by its id.
-func (c *AgentTickObservationClient) DeleteOneID(id int64) *AgentTickObservationDeleteOne {
-	builder := c.Delete().Where(agenttickobservation.ID(id))
-	builder.mutation.id = &id
-	builder.mutation.op = OpDeleteOne
-	return &AgentTickObservationDeleteOne{builder}
-}
-
-// Query returns a query builder for AgentTickObservation.
-func (c *AgentTickObservationClient) Query() *AgentTickObservationQuery {
-	return &AgentTickObservationQuery{
-		config: c.config,
-		ctx:    &QueryContext{Type: TypeAgentTickObservation},
-		inters: c.Interceptors(),
-	}
-}
-
-// Get returns a AgentTickObservation entity by its id.
-func (c *AgentTickObservationClient) Get(ctx context.Context, id int64) (*AgentTickObservation, error) {
-	return c.Query().Where(agenttickobservation.ID(id)).Only(ctx)
-}
-
-// GetX is like Get, but panics if an error occurs.
-func (c *AgentTickObservationClient) GetX(ctx context.Context, id int64) *AgentTickObservation {
-	obj, err := c.Get(ctx, id)
-	if err != nil {
-		panic(err)
-	}
-	return obj
-}
-
-// QueryAgent queries the agent edge of a AgentTickObservation.
-func (c *AgentTickObservationClient) QueryAgent(_m *AgentTickObservation) *ResidentAgentQuery {
-	query := (&ResidentAgentClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(agenttickobservation.Table, agenttickobservation.FieldID, id),
-			sqlgraph.To(residentagent.Table, residentagent.FieldID),
-			sqlgraph.Edge(sqlgraph.M2O, true, agenttickobservation.AgentTable, agenttickobservation.AgentColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// Hooks returns the client hooks.
-func (c *AgentTickObservationClient) Hooks() []Hook {
-	return c.hooks.AgentTickObservation
-}
-
-// Interceptors returns the client interceptors.
-func (c *AgentTickObservationClient) Interceptors() []Interceptor {
-	return c.inters.AgentTickObservation
-}
-
-func (c *AgentTickObservationClient) mutate(ctx context.Context, m *AgentTickObservationMutation) (Value, error) {
-	switch m.Op() {
-	case OpCreate:
-		return (&AgentTickObservationCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdate:
-		return (&AgentTickObservationUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdateOne:
-		return (&AgentTickObservationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpDelete, OpDeleteOne:
-		return (&AgentTickObservationDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
-	default:
-		return nil, fmt.Errorf("ent: unknown AgentTickObservation mutation op: %q", m.Op())
 	}
 }
 
@@ -7369,22 +7192,6 @@ func (c *ConversationClient) QueryEvents(_m *Conversation) *EventQuery {
 	return query
 }
 
-// QueryGoals queries the goals edge of a Conversation.
-func (c *ConversationClient) QueryGoals(_m *Conversation) *GoalQuery {
-	query := (&GoalClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(conversation.Table, conversation.FieldID, id),
-			sqlgraph.To(goal.Table, goal.FieldID),
-			sqlgraph.Edge(sqlgraph.O2O, false, conversation.GoalsTable, conversation.GoalsColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
 // QueryMessages queries the messages edge of a Conversation.
 func (c *ConversationClient) QueryMessages(_m *Conversation) *MessageQuery {
 	query := (&MessageClient{config: c.config}).Query()
@@ -9372,155 +9179,6 @@ func (c *FileClient) mutate(ctx context.Context, m *FileMutation) (Value, error)
 		return (&FileDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown File mutation op: %q", m.Op())
-	}
-}
-
-// GoalClient is a client for the Goal schema.
-type GoalClient struct {
-	config
-}
-
-// NewGoalClient returns a client for the Goal from the given config.
-func NewGoalClient(c config) *GoalClient {
-	return &GoalClient{config: c}
-}
-
-// Use adds a list of mutation hooks to the hooks stack.
-// A call to `Use(f, g, h)` equals to `goal.Hooks(f(g(h())))`.
-func (c *GoalClient) Use(hooks ...Hook) {
-	c.hooks.Goal = append(c.hooks.Goal, hooks...)
-}
-
-// Intercept adds a list of query interceptors to the interceptors stack.
-// A call to `Intercept(f, g, h)` equals to `goal.Intercept(f(g(h())))`.
-func (c *GoalClient) Intercept(interceptors ...Interceptor) {
-	c.inters.Goal = append(c.inters.Goal, interceptors...)
-}
-
-// Create returns a builder for creating a Goal entity.
-func (c *GoalClient) Create() *GoalCreate {
-	mutation := newGoalMutation(c.config, OpCreate)
-	return &GoalCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// CreateBulk returns a builder for creating a bulk of Goal entities.
-func (c *GoalClient) CreateBulk(builders ...*GoalCreate) *GoalCreateBulk {
-	return &GoalCreateBulk{config: c.config, builders: builders}
-}
-
-// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
-// a builder and applies setFunc on it.
-func (c *GoalClient) MapCreateBulk(slice any, setFunc func(*GoalCreate, int)) *GoalCreateBulk {
-	rv := reflect.ValueOf(slice)
-	if rv.Kind() != reflect.Slice {
-		return &GoalCreateBulk{err: fmt.Errorf("calling to GoalClient.MapCreateBulk with wrong type %T, need slice", slice)}
-	}
-	builders := make([]*GoalCreate, rv.Len())
-	for i := 0; i < rv.Len(); i++ {
-		builders[i] = c.Create()
-		setFunc(builders[i], i)
-	}
-	return &GoalCreateBulk{config: c.config, builders: builders}
-}
-
-// Update returns an update builder for Goal.
-func (c *GoalClient) Update() *GoalUpdate {
-	mutation := newGoalMutation(c.config, OpUpdate)
-	return &GoalUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOne returns an update builder for the given entity.
-func (c *GoalClient) UpdateOne(_m *Goal) *GoalUpdateOne {
-	mutation := newGoalMutation(c.config, OpUpdateOne, withGoal(_m))
-	return &GoalUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOneID returns an update builder for the given id.
-func (c *GoalClient) UpdateOneID(id string) *GoalUpdateOne {
-	mutation := newGoalMutation(c.config, OpUpdateOne, withGoalID(id))
-	return &GoalUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// Delete returns a delete builder for Goal.
-func (c *GoalClient) Delete() *GoalDelete {
-	mutation := newGoalMutation(c.config, OpDelete)
-	return &GoalDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// DeleteOne returns a builder for deleting the given entity.
-func (c *GoalClient) DeleteOne(_m *Goal) *GoalDeleteOne {
-	return c.DeleteOneID(_m.ID)
-}
-
-// DeleteOneID returns a builder for deleting the given entity by its id.
-func (c *GoalClient) DeleteOneID(id string) *GoalDeleteOne {
-	builder := c.Delete().Where(goal.ID(id))
-	builder.mutation.id = &id
-	builder.mutation.op = OpDeleteOne
-	return &GoalDeleteOne{builder}
-}
-
-// Query returns a query builder for Goal.
-func (c *GoalClient) Query() *GoalQuery {
-	return &GoalQuery{
-		config: c.config,
-		ctx:    &QueryContext{Type: TypeGoal},
-		inters: c.Interceptors(),
-	}
-}
-
-// Get returns a Goal entity by its id.
-func (c *GoalClient) Get(ctx context.Context, id string) (*Goal, error) {
-	return c.Query().Where(goal.ID(id)).Only(ctx)
-}
-
-// GetX is like Get, but panics if an error occurs.
-func (c *GoalClient) GetX(ctx context.Context, id string) *Goal {
-	obj, err := c.Get(ctx, id)
-	if err != nil {
-		panic(err)
-	}
-	return obj
-}
-
-// QueryConversation queries the conversation edge of a Goal.
-func (c *GoalClient) QueryConversation(_m *Goal) *ConversationQuery {
-	query := (&ConversationClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(goal.Table, goal.FieldID, id),
-			sqlgraph.To(conversation.Table, conversation.FieldID),
-			sqlgraph.Edge(sqlgraph.O2O, true, goal.ConversationTable, goal.ConversationColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// Hooks returns the client hooks.
-func (c *GoalClient) Hooks() []Hook {
-	return c.hooks.Goal
-}
-
-// Interceptors returns the client interceptors.
-func (c *GoalClient) Interceptors() []Interceptor {
-	return c.inters.Goal
-}
-
-func (c *GoalClient) mutate(ctx context.Context, m *GoalMutation) (Value, error) {
-	switch m.Op() {
-	case OpCreate:
-		return (&GoalCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdate:
-		return (&GoalUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdateOne:
-		return (&GoalUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpDelete, OpDeleteOne:
-		return (&GoalDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
-	default:
-		return nil, fmt.Errorf("ent: unknown Goal mutation op: %q", m.Op())
 	}
 }
 
@@ -12958,22 +12616,6 @@ func (c *ResidentAgentClient) QueryTickSubscriptions(_m *ResidentAgent) *AgentTi
 	return query
 }
 
-// QueryTickObservations queries the tick_observations edge of a ResidentAgent.
-func (c *ResidentAgentClient) QueryTickObservations(_m *ResidentAgent) *AgentTickObservationQuery {
-	query := (&AgentTickObservationClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(residentagent.Table, residentagent.FieldID, id),
-			sqlgraph.To(agenttickobservation.Table, agenttickobservation.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, residentagent.TickObservationsTable, residentagent.TickObservationsColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
 // Hooks returns the client hooks.
 func (c *ResidentAgentClient) Hooks() []Hook {
 	return c.hooks.ResidentAgent
@@ -13148,155 +12790,6 @@ func (c *ResidentEventClient) mutate(ctx context.Context, m *ResidentEventMutati
 	}
 }
 
-// ResidentRetiredRunClient is a client for the ResidentRetiredRun schema.
-type ResidentRetiredRunClient struct {
-	config
-}
-
-// NewResidentRetiredRunClient returns a client for the ResidentRetiredRun from the given config.
-func NewResidentRetiredRunClient(c config) *ResidentRetiredRunClient {
-	return &ResidentRetiredRunClient{config: c}
-}
-
-// Use adds a list of mutation hooks to the hooks stack.
-// A call to `Use(f, g, h)` equals to `residentretiredrun.Hooks(f(g(h())))`.
-func (c *ResidentRetiredRunClient) Use(hooks ...Hook) {
-	c.hooks.ResidentRetiredRun = append(c.hooks.ResidentRetiredRun, hooks...)
-}
-
-// Intercept adds a list of query interceptors to the interceptors stack.
-// A call to `Intercept(f, g, h)` equals to `residentretiredrun.Intercept(f(g(h())))`.
-func (c *ResidentRetiredRunClient) Intercept(interceptors ...Interceptor) {
-	c.inters.ResidentRetiredRun = append(c.inters.ResidentRetiredRun, interceptors...)
-}
-
-// Create returns a builder for creating a ResidentRetiredRun entity.
-func (c *ResidentRetiredRunClient) Create() *ResidentRetiredRunCreate {
-	mutation := newResidentRetiredRunMutation(c.config, OpCreate)
-	return &ResidentRetiredRunCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// CreateBulk returns a builder for creating a bulk of ResidentRetiredRun entities.
-func (c *ResidentRetiredRunClient) CreateBulk(builders ...*ResidentRetiredRunCreate) *ResidentRetiredRunCreateBulk {
-	return &ResidentRetiredRunCreateBulk{config: c.config, builders: builders}
-}
-
-// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
-// a builder and applies setFunc on it.
-func (c *ResidentRetiredRunClient) MapCreateBulk(slice any, setFunc func(*ResidentRetiredRunCreate, int)) *ResidentRetiredRunCreateBulk {
-	rv := reflect.ValueOf(slice)
-	if rv.Kind() != reflect.Slice {
-		return &ResidentRetiredRunCreateBulk{err: fmt.Errorf("calling to ResidentRetiredRunClient.MapCreateBulk with wrong type %T, need slice", slice)}
-	}
-	builders := make([]*ResidentRetiredRunCreate, rv.Len())
-	for i := 0; i < rv.Len(); i++ {
-		builders[i] = c.Create()
-		setFunc(builders[i], i)
-	}
-	return &ResidentRetiredRunCreateBulk{config: c.config, builders: builders}
-}
-
-// Update returns an update builder for ResidentRetiredRun.
-func (c *ResidentRetiredRunClient) Update() *ResidentRetiredRunUpdate {
-	mutation := newResidentRetiredRunMutation(c.config, OpUpdate)
-	return &ResidentRetiredRunUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOne returns an update builder for the given entity.
-func (c *ResidentRetiredRunClient) UpdateOne(_m *ResidentRetiredRun) *ResidentRetiredRunUpdateOne {
-	mutation := newResidentRetiredRunMutation(c.config, OpUpdateOne, withResidentRetiredRun(_m))
-	return &ResidentRetiredRunUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOneID returns an update builder for the given id.
-func (c *ResidentRetiredRunClient) UpdateOneID(id int64) *ResidentRetiredRunUpdateOne {
-	mutation := newResidentRetiredRunMutation(c.config, OpUpdateOne, withResidentRetiredRunID(id))
-	return &ResidentRetiredRunUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// Delete returns a delete builder for ResidentRetiredRun.
-func (c *ResidentRetiredRunClient) Delete() *ResidentRetiredRunDelete {
-	mutation := newResidentRetiredRunMutation(c.config, OpDelete)
-	return &ResidentRetiredRunDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// DeleteOne returns a builder for deleting the given entity.
-func (c *ResidentRetiredRunClient) DeleteOne(_m *ResidentRetiredRun) *ResidentRetiredRunDeleteOne {
-	return c.DeleteOneID(_m.ID)
-}
-
-// DeleteOneID returns a builder for deleting the given entity by its id.
-func (c *ResidentRetiredRunClient) DeleteOneID(id int64) *ResidentRetiredRunDeleteOne {
-	builder := c.Delete().Where(residentretiredrun.ID(id))
-	builder.mutation.id = &id
-	builder.mutation.op = OpDeleteOne
-	return &ResidentRetiredRunDeleteOne{builder}
-}
-
-// Query returns a query builder for ResidentRetiredRun.
-func (c *ResidentRetiredRunClient) Query() *ResidentRetiredRunQuery {
-	return &ResidentRetiredRunQuery{
-		config: c.config,
-		ctx:    &QueryContext{Type: TypeResidentRetiredRun},
-		inters: c.Interceptors(),
-	}
-}
-
-// Get returns a ResidentRetiredRun entity by its id.
-func (c *ResidentRetiredRunClient) Get(ctx context.Context, id int64) (*ResidentRetiredRun, error) {
-	return c.Query().Where(residentretiredrun.ID(id)).Only(ctx)
-}
-
-// GetX is like Get, but panics if an error occurs.
-func (c *ResidentRetiredRunClient) GetX(ctx context.Context, id int64) *ResidentRetiredRun {
-	obj, err := c.Get(ctx, id)
-	if err != nil {
-		panic(err)
-	}
-	return obj
-}
-
-// QueryRun queries the run edge of a ResidentRetiredRun.
-func (c *ResidentRetiredRunClient) QueryRun(_m *ResidentRetiredRun) *RunQuery {
-	query := (&RunClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(residentretiredrun.Table, residentretiredrun.FieldID, id),
-			sqlgraph.To(run.Table, run.FieldID),
-			sqlgraph.Edge(sqlgraph.O2O, true, residentretiredrun.RunTable, residentretiredrun.RunColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// Hooks returns the client hooks.
-func (c *ResidentRetiredRunClient) Hooks() []Hook {
-	return c.hooks.ResidentRetiredRun
-}
-
-// Interceptors returns the client interceptors.
-func (c *ResidentRetiredRunClient) Interceptors() []Interceptor {
-	return c.inters.ResidentRetiredRun
-}
-
-func (c *ResidentRetiredRunClient) mutate(ctx context.Context, m *ResidentRetiredRunMutation) (Value, error) {
-	switch m.Op() {
-	case OpCreate:
-		return (&ResidentRetiredRunCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdate:
-		return (&ResidentRetiredRunUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdateOne:
-		return (&ResidentRetiredRunUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpDelete, OpDeleteOne:
-		return (&ResidentRetiredRunDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
-	default:
-		return nil, fmt.Errorf("ent: unknown ResidentRetiredRun mutation op: %q", m.Op())
-	}
-}
-
 // RunClient is a client for the Run schema.
 type RunClient struct {
 	config
@@ -13446,22 +12939,6 @@ func (c *RunClient) QueryConversationTitleJobs(_m *Run) *ConversationTitleJobQue
 			sqlgraph.From(run.Table, run.FieldID, id),
 			sqlgraph.To(conversationtitlejob.Table, conversationtitlejob.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, run.ConversationTitleJobsTable, run.ConversationTitleJobsColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// QueryResidentRetiredRuns queries the resident_retired_runs edge of a Run.
-func (c *RunClient) QueryResidentRetiredRuns(_m *Run) *ResidentRetiredRunQuery {
-	query := (&ResidentRetiredRunClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(run.Table, run.FieldID, id),
-			sqlgraph.To(residentretiredrun.Table, residentretiredrun.FieldID),
-			sqlgraph.Edge(sqlgraph.O2O, false, run.ResidentRetiredRunsTable, run.ResidentRetiredRunsColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -16442,48 +15919,46 @@ func (c *UsageMonthClient) mutate(ctx context.Context, m *UsageMonthMutation) (V
 type (
 	hooks struct {
 		APIKey, Account, AccountMFA, AccountPreference, AgentContext,
-		AgentContextRunUsage, AgentTickObservation, AgentTickRun,
-		AgentTickSubscription, ArchiveJob, ArchiveObject, AuditEntry, AuditSetting,
-		Automation, AutomationMessage, AutomationRun, BillingAdjustment,
-		BillingCatalog, BillingCharge, BillingOrder, BillingPreference,
-		BillingReservation, BillingSubscription, BillingWindow, Blob, BlobTransfer,
-		CalendarEntry, CalendarOperation, ChannelBinding, ChannelBotState,
-		ChannelDelivery, ChannelInput, ChannelPairing, ChatFileUpload,
+		AgentContextRunUsage, AgentTickRun, AgentTickSubscription, ArchiveJob,
+		ArchiveObject, AuditEntry, AuditSetting, Automation, AutomationMessage,
+		AutomationRun, BillingAdjustment, BillingCatalog, BillingCharge, BillingOrder,
+		BillingPreference, BillingReservation, BillingSubscription, BillingWindow,
+		Blob, BlobTransfer, CalendarEntry, CalendarOperation, ChannelBinding,
+		ChannelBotState, ChannelDelivery, ChannelInput, ChannelPairing, ChatFileUpload,
 		ClaraMessageReaction, ClaraMessageReactionCall, ContextOperation, Conversation,
 		ConversationCreateRequest, ConversationFileReference, ConversationPlan,
 		ConversationTitleJob, Delegation, DesktopDevice, DesktopLoginCode, Device,
-		EmailChange, EmailChangeNotice, Event, File, Goal, Installation,
-		LibraryBookmark, LoginGrant, MFAChallenge, ManagedModel, Message,
-		MessageFeedback, MessageFeedbackSnapshotItem, ModelChannel, ModelPrice,
-		NostrAuthEvent, NostrChallenge, OIDCIdentity, Passkey, PaymentApplication,
-		QuestionWait, QueueOperation, RedemptionCode, RequestBody, RequestChange,
-		RequestLog, RequestSetting, ResidentAgent, ResidentEvent, ResidentRetiredRun,
-		Run, RuntimeSetting, SSHKey, Session, ShareLink, ShareLinkClaim,
-		ShareLinkRemoval, SidebarGroup, SidebarVersion, StorageChange, StorageGrant,
-		StorageTerm, Submission, ToolChannel, ToolOutput, TrashFile, TrashItem,
-		TrustedDevice, TurnInput, UsageMonth []ent.Hook
+		EmailChange, EmailChangeNotice, Event, File, Installation, LibraryBookmark,
+		LoginGrant, MFAChallenge, ManagedModel, Message, MessageFeedback,
+		MessageFeedbackSnapshotItem, ModelChannel, ModelPrice, NostrAuthEvent,
+		NostrChallenge, OIDCIdentity, Passkey, PaymentApplication, QuestionWait,
+		QueueOperation, RedemptionCode, RequestBody, RequestChange, RequestLog,
+		RequestSetting, ResidentAgent, ResidentEvent, Run, RuntimeSetting, SSHKey,
+		Session, ShareLink, ShareLinkClaim, ShareLinkRemoval, SidebarGroup,
+		SidebarVersion, StorageChange, StorageGrant, StorageTerm, Submission,
+		ToolChannel, ToolOutput, TrashFile, TrashItem, TrustedDevice, TurnInput,
+		UsageMonth []ent.Hook
 	}
 	inters struct {
 		APIKey, Account, AccountMFA, AccountPreference, AgentContext,
-		AgentContextRunUsage, AgentTickObservation, AgentTickRun,
-		AgentTickSubscription, ArchiveJob, ArchiveObject, AuditEntry, AuditSetting,
-		Automation, AutomationMessage, AutomationRun, BillingAdjustment,
-		BillingCatalog, BillingCharge, BillingOrder, BillingPreference,
-		BillingReservation, BillingSubscription, BillingWindow, Blob, BlobTransfer,
-		CalendarEntry, CalendarOperation, ChannelBinding, ChannelBotState,
-		ChannelDelivery, ChannelInput, ChannelPairing, ChatFileUpload,
+		AgentContextRunUsage, AgentTickRun, AgentTickSubscription, ArchiveJob,
+		ArchiveObject, AuditEntry, AuditSetting, Automation, AutomationMessage,
+		AutomationRun, BillingAdjustment, BillingCatalog, BillingCharge, BillingOrder,
+		BillingPreference, BillingReservation, BillingSubscription, BillingWindow,
+		Blob, BlobTransfer, CalendarEntry, CalendarOperation, ChannelBinding,
+		ChannelBotState, ChannelDelivery, ChannelInput, ChannelPairing, ChatFileUpload,
 		ClaraMessageReaction, ClaraMessageReactionCall, ContextOperation, Conversation,
 		ConversationCreateRequest, ConversationFileReference, ConversationPlan,
 		ConversationTitleJob, Delegation, DesktopDevice, DesktopLoginCode, Device,
-		EmailChange, EmailChangeNotice, Event, File, Goal, Installation,
-		LibraryBookmark, LoginGrant, MFAChallenge, ManagedModel, Message,
-		MessageFeedback, MessageFeedbackSnapshotItem, ModelChannel, ModelPrice,
-		NostrAuthEvent, NostrChallenge, OIDCIdentity, Passkey, PaymentApplication,
-		QuestionWait, QueueOperation, RedemptionCode, RequestBody, RequestChange,
-		RequestLog, RequestSetting, ResidentAgent, ResidentEvent, ResidentRetiredRun,
-		Run, RuntimeSetting, SSHKey, Session, ShareLink, ShareLinkClaim,
-		ShareLinkRemoval, SidebarGroup, SidebarVersion, StorageChange, StorageGrant,
-		StorageTerm, Submission, ToolChannel, ToolOutput, TrashFile, TrashItem,
-		TrustedDevice, TurnInput, UsageMonth []ent.Interceptor
+		EmailChange, EmailChangeNotice, Event, File, Installation, LibraryBookmark,
+		LoginGrant, MFAChallenge, ManagedModel, Message, MessageFeedback,
+		MessageFeedbackSnapshotItem, ModelChannel, ModelPrice, NostrAuthEvent,
+		NostrChallenge, OIDCIdentity, Passkey, PaymentApplication, QuestionWait,
+		QueueOperation, RedemptionCode, RequestBody, RequestChange, RequestLog,
+		RequestSetting, ResidentAgent, ResidentEvent, Run, RuntimeSetting, SSHKey,
+		Session, ShareLink, ShareLinkClaim, ShareLinkRemoval, SidebarGroup,
+		SidebarVersion, StorageChange, StorageGrant, StorageTerm, Submission,
+		ToolChannel, ToolOutput, TrashFile, TrashItem, TrustedDevice, TurnInput,
+		UsageMonth []ent.Interceptor
 	}
 )

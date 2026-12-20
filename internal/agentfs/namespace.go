@@ -41,6 +41,7 @@ type mountEntry struct {
 	virtual, physical string
 	scope             blob.Scope
 	share             string
+	attachment        bool
 	synthetic         bool
 	protected         bool
 	editable          bool
@@ -66,7 +67,7 @@ func (n Namespace) outsideProject(name string) bool {
 // Synthetic ancestors have no backing entry.
 func (n Namespace) AccountPath(virtual string) (blob.Scope, string, bool) {
 	entry, err := n.lookup(virtual)
-	return entry.scope, entry.physical, err == nil && !entry.synthetic && entry.share == ""
+	return entry.scope, entry.physical, err == nil && !entry.synthetic && !entry.attachment && entry.share == ""
 }
 
 func (n Namespace) lookup(name string) (mountEntry, error) {
@@ -78,8 +79,8 @@ func (n Namespace) lookup(name string) (mountEntry, error) {
 	entry := mountEntry{virtual: name}
 	if n.ConversationFiles != nil {
 		directory := blob.IsConversationFileDirectory(name)
-		if directory || blob.IsConversationFilePath(name) || blob.IsLibraryAttachmentPath(name) {
-			entry.scope, entry.physical, entry.protected, entry.synthetic = blob.ConversationFiles, name, true, directory
+		if directory || blob.IsLibraryAttachmentPath(name) {
+			entry.attachment, entry.protected, entry.synthetic = true, true, directory
 			return entry, nil
 		}
 		if pathIn(name, blob.LibraryFileRoot) {
@@ -163,7 +164,7 @@ func (n Namespace) Stat(ctx context.Context, name string) (blob.Entry, error) {
 	if err != nil {
 		return blob.Entry{}, err
 	}
-	if entry.scope == blob.ConversationFiles {
+	if entry.attachment {
 		return n.statConversationFile(ctx, entry)
 	}
 	if entry.synthetic || entry.virtual == MountRoot {
@@ -188,7 +189,7 @@ func (n Namespace) List(ctx context.Context, name string) ([]blob.Entry, error) 
 	if err != nil {
 		return nil, err
 	}
-	if entry.scope == blob.ConversationFiles {
+	if entry.attachment {
 		return n.listConversationFiles(ctx, entry)
 	}
 	if entry.synthetic {
@@ -269,7 +270,7 @@ func (n Namespace) readContent(ctx context.Context, name string) ([]byte, string
 	if err != nil {
 		return nil, "", err
 	}
-	if entry.scope == blob.ConversationFiles && !entry.synthetic {
+	if entry.attachment && !entry.synthetic {
 		content, err := n.ConversationFile(ctx, entry.virtual)
 		if err != nil {
 			return nil, "", err
@@ -278,27 +279,17 @@ func (n Namespace) readContent(ctx context.Context, name string) ([]byte, string
 		return body, "", err
 	}
 	if entry.synthetic {
-		if entry.scope == blob.ConversationFiles {
+		if entry.attachment {
 			if _, err := n.statConversationFile(ctx, entry); err != nil {
 				return nil, "", err
 			}
 		}
 		return nil, "", fs.ErrInvalid
 	}
-	switch {
-	case entry.share != "":
+	if entry.share != "" {
 		return n.Store.SharedReadVersion(ctx, n.Account, entry.share, entry.physical)
 	}
-	body, revision, err := n.storage(entry).ReadVersion(ctx, n.Account, entry.physical)
-	if !entry.tracksRevision() {
-		revision = ""
-	}
-	return body, revision, err
-}
-
-func (m mountEntry) tracksRevision() bool {
-	return m.scope == blob.Memory || m.scope == blob.Instructions || m.scope == blob.ResidentInstructions ||
-		m.scope == blob.HomeGreetings || m.scope == blob.Space
+	return n.storage(entry).ReadVersion(ctx, n.Account, entry.physical)
 }
 
 func (m mountEntry) sensitive() bool {
@@ -313,7 +304,7 @@ func (n Namespace) revision(ctx context.Context, name string) (string, error) {
 	if entry.share != "" {
 		return n.Store.SharedRevision(ctx, n.Account, entry.share, entry.physical)
 	}
-	if !entry.tracksRevision() {
+	if entry.attachment || entry.synthetic {
 		return "", nil
 	}
 	return n.storage(entry).Revision(ctx, n.Account, entry.physical)
@@ -331,7 +322,7 @@ func (n Namespace) write(ctx context.Context, name string, body []byte, mode fs.
 	if entry.protected && !entry.editable {
 		return fs.ErrPermission
 	}
-	if overwrite && revision == "" && entry.tracksRevision() {
+	if overwrite && revision == "" {
 		revision, err = n.revision(ctx, name)
 		if errors.Is(err, fs.ErrNotExist) {
 			overwrite = false
@@ -375,7 +366,7 @@ func (n Namespace) Mkdir(ctx context.Context, name string, mode fs.FileMode, par
 	if err != nil {
 		return err
 	}
-	if entry.scope == blob.ConversationFiles {
+	if entry.attachment {
 		if parents && entry.synthetic {
 			if _, err := n.statConversationFile(ctx, entry); !errors.Is(err, fs.ErrNotExist) {
 				return err

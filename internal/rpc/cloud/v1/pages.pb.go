@@ -1329,50 +1329,6 @@ func (x *UpdateKnowledgePagePresenceRequest) GetSessionId() string {
 	return ""
 }
 
-type OpenKnowledgePageChatResponse struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	ConversationId string                 `protobuf:"bytes,1,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
-}
-
-func (x *OpenKnowledgePageChatResponse) Reset() {
-	*x = OpenKnowledgePageChatResponse{}
-	mi := &file_cloud_v1_pages_proto_msgTypes[17]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *OpenKnowledgePageChatResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*OpenKnowledgePageChatResponse) ProtoMessage() {}
-
-func (x *OpenKnowledgePageChatResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_pages_proto_msgTypes[17]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use OpenKnowledgePageChatResponse.ProtoReflect.Descriptor instead.
-func (*OpenKnowledgePageChatResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_pages_proto_rawDescGZIP(), []int{17}
-}
-
-func (x *OpenKnowledgePageChatResponse) GetConversationId() string {
-	if x != nil {
-		return x.ConversationId
-	}
-	return ""
-}
-
 var File_cloud_v1_pages_proto protoreflect.FileDescriptor
 
 const file_cloud_v1_pages_proto_rawDesc = "" +
@@ -1497,9 +1453,7 @@ const file_cloud_v1_pages_proto_rawDesc = "" +
 	"\n" +
 	"session_id\x18\n" +
 	" \x01(\tR\tsessionIdB\b\n" +
-	"\x06_draft\"H\n" +
-	"\x1dOpenKnowledgePageChatResponse\x12'\n" +
-	"\x0fconversation_id\x18\x01 \x01(\tR\x0econversationId2\xbf\x05\n" +
+	"\x06_draft2\xe5\x04\n" +
 	"\fPagesService\x12\\\n" +
 	"\vSearchPages\x12%.cloud.v1.SearchKnowledgePagesRequest\x1a&.cloud.v1.SearchKnowledgePagesResponse\x12K\n" +
 	"\n" +
@@ -1509,8 +1463,7 @@ const file_cloud_v1_pages_proto_rawDesc = "" +
 	"UpdatePage\x12$.cloud.v1.UpdateKnowledgePageRequest\x1a\x17.cloud.v1.KnowledgePage\x12e\n" +
 	"\x0eApplyPageSteps\x12(.cloud.v1.ApplyKnowledgePageStepsRequest\x1a).cloud.v1.ApplyKnowledgePageStepsResponse\x12X\n" +
 	"\tWatchPage\x12#.cloud.v1.WatchKnowledgePageRequest\x1a$.cloud.v1.WatchKnowledgePageResponse0\x01\x12\\\n" +
-	"\x12UpdatePagePresence\x12,.cloud.v1.UpdateKnowledgePagePresenceRequest\x1a\x18.cloud.v1.KnowledgeEmpty\x12X\n" +
-	"\fOpenPageChat\x12\x1a.cloud.v1.KnowledgePageKey\x1a'.cloud.v1.OpenKnowledgePageChatResponse\"\x03\x88\x02\x01B%Z#clara/internal/rpc/cloud/v1;cloudv1b\x06proto3"
+	"\x12UpdatePagePresence\x12,.cloud.v1.UpdateKnowledgePagePresenceRequest\x1a\x18.cloud.v1.KnowledgeEmptyB%Z#clara/internal/rpc/cloud/v1;cloudv1b\x06proto3"
 
 var (
 	file_cloud_v1_pages_proto_rawDescOnce sync.Once
@@ -1524,7 +1477,7 @@ func file_cloud_v1_pages_proto_rawDescGZIP() []byte {
 	return file_cloud_v1_pages_proto_rawDescData
 }
 
-var file_cloud_v1_pages_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_cloud_v1_pages_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_cloud_v1_pages_proto_goTypes = []any{
 	(*KnowledgeEmpty)(nil),                     // 0: cloud.v1.KnowledgeEmpty
 	(*KnowledgePageKey)(nil),                   // 1: cloud.v1.KnowledgePageKey
@@ -1543,7 +1496,6 @@ var file_cloud_v1_pages_proto_goTypes = []any{
 	(*KnowledgePagePresenceList)(nil),          // 14: cloud.v1.KnowledgePagePresenceList
 	(*WatchKnowledgePageResponse)(nil),         // 15: cloud.v1.WatchKnowledgePageResponse
 	(*UpdateKnowledgePagePresenceRequest)(nil), // 16: cloud.v1.UpdateKnowledgePagePresenceRequest
-	(*OpenKnowledgePageChatResponse)(nil),      // 17: cloud.v1.OpenKnowledgePageChatResponse
 }
 var file_cloud_v1_pages_proto_depIdxs = []int32{
 	3,  // 0: cloud.v1.KnowledgeSearchHit.page:type_name -> cloud.v1.KnowledgePage
@@ -1561,17 +1513,15 @@ var file_cloud_v1_pages_proto_depIdxs = []int32{
 	10, // 12: cloud.v1.PagesService.ApplyPageSteps:input_type -> cloud.v1.ApplyKnowledgePageStepsRequest
 	12, // 13: cloud.v1.PagesService.WatchPage:input_type -> cloud.v1.WatchKnowledgePageRequest
 	16, // 14: cloud.v1.PagesService.UpdatePagePresence:input_type -> cloud.v1.UpdateKnowledgePagePresenceRequest
-	1,  // 15: cloud.v1.PagesService.OpenPageChat:input_type -> cloud.v1.KnowledgePageKey
-	6,  // 16: cloud.v1.PagesService.SearchPages:output_type -> cloud.v1.SearchKnowledgePagesResponse
-	3,  // 17: cloud.v1.PagesService.CreatePage:output_type -> cloud.v1.KnowledgePage
-	3,  // 18: cloud.v1.PagesService.GetPage:output_type -> cloud.v1.KnowledgePage
-	3,  // 19: cloud.v1.PagesService.UpdatePage:output_type -> cloud.v1.KnowledgePage
-	11, // 20: cloud.v1.PagesService.ApplyPageSteps:output_type -> cloud.v1.ApplyKnowledgePageStepsResponse
-	15, // 21: cloud.v1.PagesService.WatchPage:output_type -> cloud.v1.WatchKnowledgePageResponse
-	0,  // 22: cloud.v1.PagesService.UpdatePagePresence:output_type -> cloud.v1.KnowledgeEmpty
-	17, // 23: cloud.v1.PagesService.OpenPageChat:output_type -> cloud.v1.OpenKnowledgePageChatResponse
-	16, // [16:24] is the sub-list for method output_type
-	8,  // [8:16] is the sub-list for method input_type
+	6,  // 15: cloud.v1.PagesService.SearchPages:output_type -> cloud.v1.SearchKnowledgePagesResponse
+	3,  // 16: cloud.v1.PagesService.CreatePage:output_type -> cloud.v1.KnowledgePage
+	3,  // 17: cloud.v1.PagesService.GetPage:output_type -> cloud.v1.KnowledgePage
+	3,  // 18: cloud.v1.PagesService.UpdatePage:output_type -> cloud.v1.KnowledgePage
+	11, // 19: cloud.v1.PagesService.ApplyPageSteps:output_type -> cloud.v1.ApplyKnowledgePageStepsResponse
+	15, // 20: cloud.v1.PagesService.WatchPage:output_type -> cloud.v1.WatchKnowledgePageResponse
+	0,  // 21: cloud.v1.PagesService.UpdatePagePresence:output_type -> cloud.v1.KnowledgeEmpty
+	15, // [15:22] is the sub-list for method output_type
+	8,  // [8:15] is the sub-list for method input_type
 	8,  // [8:8] is the sub-list for extension type_name
 	8,  // [8:8] is the sub-list for extension extendee
 	0,  // [0:8] is the sub-list for field type_name
@@ -1598,7 +1548,7 @@ func file_cloud_v1_pages_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cloud_v1_pages_proto_rawDesc), len(file_cloud_v1_pages_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   18,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

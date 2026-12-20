@@ -13,9 +13,6 @@ var ErrToolChannel = apperror.Wrap(ErrInvalid, "billing_tool_channel_invalid", "
 func (s Settings) ToolReferences() (map[string]string, error) {
 	refs := make(map[string]string)
 	add := func(kind string, r ToolRight) error {
-		if r.LegacyInherit {
-			return ErrToolChannel
-		}
 		if r.ChannelID != "" {
 			if old, exists := refs[r.ChannelID]; exists && old != kind {
 				return ErrToolChannel

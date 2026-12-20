@@ -52,8 +52,6 @@ const (
 	EdgeClaraMessageReactionCalls = "clara_message_reaction_calls"
 	// EdgeConversationTitleJobs holds the string denoting the conversation_title_jobs edge name in mutations.
 	EdgeConversationTitleJobs = "conversation_title_jobs"
-	// EdgeResidentRetiredRuns holds the string denoting the resident_retired_runs edge name in mutations.
-	EdgeResidentRetiredRuns = "resident_retired_runs"
 	// EdgeTurnInputs holds the string denoting the turn_inputs edge name in mutations.
 	EdgeTurnInputs = "turn_inputs"
 	// EdgeContextUsage holds the string denoting the context_usage edge name in mutations.
@@ -81,13 +79,6 @@ const (
 	ConversationTitleJobsInverseTable = "conversation_title_jobs"
 	// ConversationTitleJobsColumn is the table column denoting the conversation_title_jobs relation/edge.
 	ConversationTitleJobsColumn = "turn_id"
-	// ResidentRetiredRunsTable is the table that holds the resident_retired_runs relation/edge.
-	ResidentRetiredRunsTable = "resident_retired_runs"
-	// ResidentRetiredRunsInverseTable is the table name for the ResidentRetiredRun entity.
-	// It exists in this package in order to avoid circular dependency with the "residentretiredrun" package.
-	ResidentRetiredRunsInverseTable = "resident_retired_runs"
-	// ResidentRetiredRunsColumn is the table column denoting the resident_retired_runs relation/edge.
-	ResidentRetiredRunsColumn = "run_id"
 	// TurnInputsTable is the table that holds the turn_inputs relation/edge.
 	TurnInputsTable = "turn_inputs"
 	// TurnInputsInverseTable is the table name for the TurnInput entity.
@@ -329,13 +320,6 @@ func ByConversationTitleJobs(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOp
 	}
 }
 
-// ByResidentRetiredRunsField orders the results by resident_retired_runs field.
-func ByResidentRetiredRunsField(field string, opts ...sql.OrderTermOption) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newResidentRetiredRunsStep(), sql.OrderByField(field, opts...))
-	}
-}
-
 // ByTurnInputsCount orders the results by turn_inputs count.
 func ByTurnInputsCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -382,13 +366,6 @@ func newConversationTitleJobsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(ConversationTitleJobsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, ConversationTitleJobsTable, ConversationTitleJobsColumn),
-	)
-}
-func newResidentRetiredRunsStep() *sqlgraph.Step {
-	return sqlgraph.NewStep(
-		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(ResidentRetiredRunsInverseTable, FieldID),
-		sqlgraph.Edge(sqlgraph.O2O, false, ResidentRetiredRunsTable, ResidentRetiredRunsColumn),
 	)
 }
 func newTurnInputsStep() *sqlgraph.Step {

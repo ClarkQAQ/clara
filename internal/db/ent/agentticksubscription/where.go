@@ -84,11 +84,6 @@ func UpdatedAt(v int64) predicate.AgentTickSubscription {
 	return predicate.AgentTickSubscription(sql.FieldEQ(FieldUpdatedAt, v))
 }
 
-// LastAttemptAt applies equality check predicate on the "last_attempt_at" field. It's identical to LastAttemptAtEQ.
-func LastAttemptAt(v int64) predicate.AgentTickSubscription {
-	return predicate.AgentTickSubscription(sql.FieldEQ(FieldLastAttemptAt, v))
-}
-
 // LastCheckedAt applies equality check predicate on the "last_checked_at" field. It's identical to LastCheckedAtEQ.
 func LastCheckedAt(v int64) predicate.AgentTickSubscription {
 	return predicate.AgentTickSubscription(sql.FieldEQ(FieldLastCheckedAt, v))
@@ -262,46 +257,6 @@ func UpdatedAtLT(v int64) predicate.AgentTickSubscription {
 // UpdatedAtLTE applies the LTE predicate on the "updated_at" field.
 func UpdatedAtLTE(v int64) predicate.AgentTickSubscription {
 	return predicate.AgentTickSubscription(sql.FieldLTE(FieldUpdatedAt, v))
-}
-
-// LastAttemptAtEQ applies the EQ predicate on the "last_attempt_at" field.
-func LastAttemptAtEQ(v int64) predicate.AgentTickSubscription {
-	return predicate.AgentTickSubscription(sql.FieldEQ(FieldLastAttemptAt, v))
-}
-
-// LastAttemptAtNEQ applies the NEQ predicate on the "last_attempt_at" field.
-func LastAttemptAtNEQ(v int64) predicate.AgentTickSubscription {
-	return predicate.AgentTickSubscription(sql.FieldNEQ(FieldLastAttemptAt, v))
-}
-
-// LastAttemptAtIn applies the In predicate on the "last_attempt_at" field.
-func LastAttemptAtIn(vs ...int64) predicate.AgentTickSubscription {
-	return predicate.AgentTickSubscription(sql.FieldIn(FieldLastAttemptAt, vs...))
-}
-
-// LastAttemptAtNotIn applies the NotIn predicate on the "last_attempt_at" field.
-func LastAttemptAtNotIn(vs ...int64) predicate.AgentTickSubscription {
-	return predicate.AgentTickSubscription(sql.FieldNotIn(FieldLastAttemptAt, vs...))
-}
-
-// LastAttemptAtGT applies the GT predicate on the "last_attempt_at" field.
-func LastAttemptAtGT(v int64) predicate.AgentTickSubscription {
-	return predicate.AgentTickSubscription(sql.FieldGT(FieldLastAttemptAt, v))
-}
-
-// LastAttemptAtGTE applies the GTE predicate on the "last_attempt_at" field.
-func LastAttemptAtGTE(v int64) predicate.AgentTickSubscription {
-	return predicate.AgentTickSubscription(sql.FieldGTE(FieldLastAttemptAt, v))
-}
-
-// LastAttemptAtLT applies the LT predicate on the "last_attempt_at" field.
-func LastAttemptAtLT(v int64) predicate.AgentTickSubscription {
-	return predicate.AgentTickSubscription(sql.FieldLT(FieldLastAttemptAt, v))
-}
-
-// LastAttemptAtLTE applies the LTE predicate on the "last_attempt_at" field.
-func LastAttemptAtLTE(v int64) predicate.AgentTickSubscription {
-	return predicate.AgentTickSubscription(sql.FieldLTE(FieldLastAttemptAt, v))
 }
 
 // LastCheckedAtEQ applies the EQ predicate on the "last_checked_at" field.

@@ -17,8 +17,6 @@ const (
 	FieldPublicID = "public_id"
 	// FieldItemID holds the string denoting the item_id field in the database.
 	FieldItemID = "item_id"
-	// FieldNamespace holds the string denoting the namespace field in the database.
-	FieldNamespace = "namespace"
 	// FieldMediaClass holds the string denoting the media_class field in the database.
 	FieldMediaClass = "media_class"
 	// FieldLibraryParentID holds the string denoting the library_parent_id field in the database.
@@ -78,7 +76,6 @@ var Columns = []string{
 	FieldID,
 	FieldPublicID,
 	FieldItemID,
-	FieldNamespace,
 	FieldMediaClass,
 	FieldLibraryParentID,
 	FieldCreatedAt,
@@ -115,8 +112,6 @@ var (
 	Hooks [1]ent.Hook
 	// DefaultPublicID holds the default value on creation for the "public_id" field.
 	DefaultPublicID string
-	// DefaultNamespace holds the default value on creation for the "namespace" field.
-	DefaultNamespace string
 	// DefaultMediaClass holds the default value on creation for the "media_class" field.
 	DefaultMediaClass string
 	// DefaultLibraryParentID holds the default value on creation for the "library_parent_id" field.
@@ -157,11 +152,6 @@ func ByPublicID(opts ...sql.OrderTermOption) OrderOption {
 // ByItemID orders the results by the item_id field.
 func ByItemID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldItemID, opts...).ToFunc()
-}
-
-// ByNamespace orders the results by the namespace field.
-func ByNamespace(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldNamespace, opts...).ToFunc()
 }
 
 // ByMediaClass orders the results by the media_class field.

@@ -44,7 +44,6 @@ func (Run) Edges() []ent.Edge {
 		edge.From("conversation", Conversation.Type).Ref("runs").Field("conversation_id").Unique().Required(),
 		edge.To("clara_message_reaction_calls", ClaraMessageReactionCall.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("conversation_title_jobs", ConversationTitleJob.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
-		edge.To("resident_retired_runs", ResidentRetiredRun.Type).Unique().Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("turn_inputs", TurnInput.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("context_usage", AgentContextRunUsage.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 	}

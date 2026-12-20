@@ -257,7 +257,7 @@ type managedMessage struct {
 	Attachment                                      *MessageAttachment
 	DeliveryState, SourceAgentID, SourceName        string
 	Callback, QuestionQuote                         string
-	Disliked, PlanProposal                          bool
+	PlanProposal                                    bool
 }
 
 type managedConversation struct {
@@ -311,7 +311,7 @@ func (s *Service) inspectConversation(ctx context.Context, c *ent.Conversation, 
 			result.Messages = append(result.Messages, managedMessage{
 				Sequence: row.ID, ID: row.Key, ConversationID: row.ConversationID, TurnID: row.TurnID,
 				Role: row.Role, Body: row.Body, ReplyTo: row.ReplyTo, Attachment: file, SendKey: row.SendKey, CreatedAt: row.CreatedAt,
-				Disliked: row.Disliked, PlanProposal: row.PlanProposal, ChannelID: row.ChannelID, ChannelLabel: row.ChannelLabel,
+				PlanProposal: row.PlanProposal, ChannelID: row.ChannelID, ChannelLabel: row.ChannelLabel,
 				DeliveryState: row.DeliveryState, SourceAgentID: row.SourceAgentID, SourceName: row.SourceName,
 				Callback: row.Callback, QuestionQuote: row.QuestionQuote, Feedback: row.Feedback, FeedbackRevision: row.FeedbackRevision,
 			})

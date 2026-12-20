@@ -134,7 +134,7 @@ func (n Namespace) search(ctx context.Context, name, query, docType, cursor stri
 	var sources []searchSource
 	var roots []blob.SearchRoot
 	var conversationPath, conversationID string
-	if entry.scope == blob.ConversationFiles {
+	if entry.attachment {
 		conversationPath = entry.virtual
 	} else {
 		roots, err = n.searchRoots(ctx, entry)

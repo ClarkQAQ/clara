@@ -16,10 +16,10 @@ import (
 	"clara/internal/db/ent/run"
 	"clara/internal/db/ent/submission"
 	"clara/internal/db/entstore"
-	"clara/internal/id"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 	"clara/pkg/tool"
+	"clara/pkg/util/id"
 	entsql "entgo.io/ent/dialect/sql"
 )
 

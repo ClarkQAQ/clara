@@ -13,6 +13,7 @@ import (
 	relayconnector "clara/pkg/model/relay"
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
+	"go.jetify.com/typeid"
 )
 
 func TestRelayResponsesAndCompletions(t *testing.T) {
@@ -26,26 +27,26 @@ func TestRelayResponsesAndCompletions(t *testing.T) {
 	server := httptest.NewServer(handler)
 	defer server.Close()
 
+	checkResource := func(data []byte, object, prefix string) {
+		t.Helper()
+		var resource struct{ ID, Object string }
+		if err := json.Unmarshal(data, &resource); err != nil {
+			t.Fatal(err)
+		}
+		parsed, err := typeid.FromString(resource.ID)
+		if err != nil || parsed.Prefix() != prefix || resource.Object != object || !bytes.Contains(data, []byte("hello from upstream")) {
+			t.Fatalf("unexpected %s resource: %s", object, data)
+		}
+	}
 	response := postJSON(t, server.URL+"/v1/responses", map[string]any{
 		"model": "test", "input": "hi",
 	})
-	var resource map[string]any
-	if err := json.Unmarshal(response, &resource); err != nil {
-		t.Fatal(err)
-	}
-	if resource["object"] != "response" {
-		t.Fatalf("resource = %s", response)
-	}
-	if !strings.Contains(string(response), "hello from upstream") {
-		t.Fatalf("response = %s", response)
-	}
+	checkResource(response, "response", "resp")
 
 	chat := postJSON(t, server.URL+"/v1/chat/completions", map[string]any{
 		"model": "test", "messages": []any{map[string]any{"role": "user", "content": "hi"}},
 	})
-	if !strings.Contains(string(chat), "hello from upstream") {
-		t.Fatalf("chat = %s", chat)
-	}
+	checkResource(chat, "chat.completion", "chatcmpl")
 
 	streamRequest := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/v1/responses", bytes.NewBufferString(
 		`{"model":"test","input":"hi","stream":true}`,

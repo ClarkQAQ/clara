@@ -77,7 +77,7 @@ export function savePlan(catalog: BillingCatalog, plan: SubscriptionPlan, defaul
     }
   }
   if (!plans.some(item => !item.archived && item.tiers.some(tier => tier.id === defaultTierId))) defaultTierId = ''
-  return {...catalog, defaultTierId, plans, tiers: []}
+  return {...catalog, defaultTierId, plans}
 }
 
 function defaultName(catalog: BillingCatalog) {
@@ -86,7 +86,7 @@ function defaultName(catalog: BillingCatalog) {
     const tier = plan.tiers.find(item => item.id === catalog.defaultTierId)
     if (tier) return tierName(plan, tier)
   }
-  return catalog.tiers.find(tier => tier.id === catalog.defaultTierId)?.name || catalog.defaultTierId
+  return catalog.defaultTierId
 }
 
 export function defaultTierChange(before: BillingCatalog, after: BillingCatalog) {
@@ -123,5 +123,5 @@ export function movePlan(catalog: BillingCatalog, from: number, to: number) {
   const ordered = moveItem(active, from, to)
   if (active === ordered) return catalog
   let next = 0
-  return {...catalog, tiers: [], plans: catalog.plans.map(plan => plan.archived ? plan : ordered[next++])}
+  return {...catalog, plans: catalog.plans.map(plan => plan.archived ? plan : ordered[next++])}
 }

@@ -14,9 +14,9 @@ import (
 	"clara/internal/blob"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/message"
-	"clara/internal/id"
 	"clara/internal/testutil"
 	"clara/pkg/model"
+	"clara/pkg/util/id"
 )
 
 func TestConversationWorkspaceListsAndReadsAuthorizedAttachments(t *testing.T) {
@@ -102,6 +102,9 @@ func TestConversationWorkspaceListsAndReadsAuthorizedAttachments(t *testing.T) {
 		t.Fatalf("mounts = %+v, %v", mounts, err)
 	}
 	for _, name := range []string{root, group, good} {
+		if _, _, ok := namespace.AccountPath(name); ok {
+			t.Errorf("attachment mount exposed an account path: %s", name)
+		}
 		if err := namespace.Remove(ctx, name, true); !errors.Is(err, fs.ErrPermission) {
 			t.Errorf("remove %s = %v", name, err)
 		}
@@ -288,42 +291,6 @@ func TestConversationWorkspaceRechecksSharedLibraryFolderAccess(t *testing.T) {
 	}
 	if err := files.ValidateFileSource(ctx, source, 1024); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("validate revoked shared file source = %v", err)
-	}
-}
-
-func TestConversationWorkspaceListsPublishedLegacyBranchAttachments(t *testing.T) {
-	s := testService(t)
-	ctx := t.Context()
-	chat, branch := ordinaryTest(t, s), ordinaryTest(t, s)
-	group := blob.ConversationFileRoot + "/legacy"
-	inherited, sibling := group+"/inherited.txt", group+"/sibling.txt"
-	for _, name := range []string{inherited, sibling} {
-		if err := s.Blobs.WriteConversationFile(ctx, "one", chat.ID, chat.Title, name, []byte(name), nil); err != nil {
-			t.Fatal(err)
-		}
-	}
-	attachment, err := json.Marshal(MessageAttachment{Path: inherited, Name: "inherited.txt"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	row, err := s.DB.Message.Create().SetKey("old-branch-attachment").SetConversationID(branch.ID).SetTurnID("").
-		SetRole("user").SetBody("").SetCreatedAt(now()).SetAttachment(attachment).Save(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := s.DB.Conversation.UpdateOneID(branch.ID).SetBranchAfterMessageSequence(row.ID).Exec(ctx); err != nil {
-		t.Fatal(err)
-	}
-	namespace := s.workspaceNamespace(job{account: "one", conversation: branch.ID})
-	entries, err := namespace.List(ctx, group)
-	if err != nil || len(entries) != 2 || entries[0].Path != inherited || entries[1].Path != sibling {
-		t.Fatalf("legacy branch entries = %+v, %v", entries, err)
-	}
-	if body, err := namespace.Read(ctx, inherited); err != nil || string(body) != inherited {
-		t.Fatalf("legacy branch attachment = %q, %v", body, err)
-	}
-	if body, err := namespace.Read(ctx, sibling); err != nil || string(body) != sibling {
-		t.Fatalf("same-account sibling = %q, %v", body, err)
 	}
 }
 

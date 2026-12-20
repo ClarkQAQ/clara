@@ -60,20 +60,6 @@ func (_u *TrashFileUpdate) SetNillableItemID(v *string) *TrashFileUpdate {
 	return _u
 }
 
-// SetNamespace sets the "namespace" field.
-func (_u *TrashFileUpdate) SetNamespace(v string) *TrashFileUpdate {
-	_u.mutation.SetNamespace(v)
-	return _u
-}
-
-// SetNillableNamespace sets the "namespace" field if the given value is not nil.
-func (_u *TrashFileUpdate) SetNillableNamespace(v *string) *TrashFileUpdate {
-	if v != nil {
-		_u.SetNamespace(*v)
-	}
-	return _u
-}
-
 // SetMediaClass sets the "media_class" field.
 func (_u *TrashFileUpdate) SetMediaClass(v string) *TrashFileUpdate {
 	_u.mutation.SetMediaClass(v)
@@ -427,9 +413,6 @@ func (_u *TrashFileUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.PublicID(); ok {
 		_spec.SetField(trashfile.FieldPublicID, field.TypeString, value)
 	}
-	if value, ok := _u.mutation.Namespace(); ok {
-		_spec.SetField(trashfile.FieldNamespace, field.TypeString, value)
-	}
 	if value, ok := _u.mutation.MediaClass(); ok {
 		_spec.SetField(trashfile.FieldMediaClass, field.TypeString, value)
 	}
@@ -602,20 +585,6 @@ func (_u *TrashFileUpdateOne) SetItemID(v string) *TrashFileUpdateOne {
 func (_u *TrashFileUpdateOne) SetNillableItemID(v *string) *TrashFileUpdateOne {
 	if v != nil {
 		_u.SetItemID(*v)
-	}
-	return _u
-}
-
-// SetNamespace sets the "namespace" field.
-func (_u *TrashFileUpdateOne) SetNamespace(v string) *TrashFileUpdateOne {
-	_u.mutation.SetNamespace(v)
-	return _u
-}
-
-// SetNillableNamespace sets the "namespace" field if the given value is not nil.
-func (_u *TrashFileUpdateOne) SetNillableNamespace(v *string) *TrashFileUpdateOne {
-	if v != nil {
-		_u.SetNamespace(*v)
 	}
 	return _u
 }
@@ -1002,9 +971,6 @@ func (_u *TrashFileUpdateOne) sqlSave(ctx context.Context) (_node *TrashFile, er
 	}
 	if value, ok := _u.mutation.PublicID(); ok {
 		_spec.SetField(trashfile.FieldPublicID, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.Namespace(); ok {
-		_spec.SetField(trashfile.FieldNamespace, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.MediaClass(); ok {
 		_spec.SetField(trashfile.FieldMediaClass, field.TypeString, value)

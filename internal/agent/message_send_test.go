@@ -120,7 +120,7 @@ func TestMessageSendTypedAttachmentsAndLegacyReplay(t *testing.T) {
 	if receipt := readReceipt(send("legacy", legacy)); receipt.Status != "pending" || readReceipt(send("legacy", legacy)) != receipt || awaited != 1 {
 		t.Fatalf("legacy attachment did not replay: %+v, waits=%d", receipt, awaited)
 	}
-	key, _ := outputMessageKeys(j.turn, "legacy")
+	key := outputMessageKey(j.turn, "legacy")
 	delivery, err := s.DB.ChannelDelivery.Get(ctx, key)
 	if err != nil || strings.Contains(string(delivery.Files), "send_type") {
 		t.Fatalf("legacy record changed format: %+v, %v", delivery, err)

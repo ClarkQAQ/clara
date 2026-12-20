@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"clara/internal/config"
-	"clara/internal/id"
+	"clara/pkg/util/id"
 )
 
 func TestAppPageRouting(t *testing.T) {

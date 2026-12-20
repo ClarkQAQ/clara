@@ -55,8 +55,6 @@ const (
 	FieldOriginConversationID = "origin_conversation_id"
 	// FieldOriginConversationTitle holds the string denoting the origin_conversation_title field in the database.
 	FieldOriginConversationTitle = "origin_conversation_title"
-	// FieldAttachmentSubmissionKey holds the string denoting the attachment_submission_key field in the database.
-	FieldAttachmentSubmissionKey = "attachment_submission_key"
 	// EdgeBlob holds the string denoting the blob edge name in mutations.
 	EdgeBlob = "blob"
 	// EdgeAccount holds the string denoting the account edge name in mutations.
@@ -105,7 +103,6 @@ var Columns = []string{
 	FieldPathHash,
 	FieldOriginConversationID,
 	FieldOriginConversationTitle,
-	FieldAttachmentSubmissionKey,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -155,8 +152,6 @@ var (
 	DefaultOriginConversationID string
 	// DefaultOriginConversationTitle holds the default value on creation for the "origin_conversation_title" field.
 	DefaultOriginConversationTitle string
-	// DefaultAttachmentSubmissionKey holds the default value on creation for the "attachment_submission_key" field.
-	DefaultAttachmentSubmissionKey string
 )
 
 // OrderOption defines the ordering options for the File queries.
@@ -250,11 +245,6 @@ func ByOriginConversationID(opts ...sql.OrderTermOption) OrderOption {
 // ByOriginConversationTitle orders the results by the origin_conversation_title field.
 func ByOriginConversationTitle(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldOriginConversationTitle, opts...).ToFunc()
-}
-
-// ByAttachmentSubmissionKey orders the results by the attachment_submission_key field.
-func ByAttachmentSubmissionKey(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldAttachmentSubmissionKey, opts...).ToFunc()
 }
 
 // ByBlobField orders the results by blob field.

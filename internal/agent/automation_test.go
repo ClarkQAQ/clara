@@ -17,8 +17,8 @@ import (
 	"clara/internal/db/ent/residentagent"
 	"clara/internal/db/ent/residentevent"
 	"clara/internal/db/ent/run"
-	"clara/internal/id"
 	"clara/internal/secret"
+	"clara/pkg/util/id"
 )
 
 func testAutomationService(t *testing.T) *Service {
@@ -112,7 +112,7 @@ func TestAutomationInboxPaginationAndClaraDispatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	older, err = s.ListAutomationMessages(ctx, "one", rule.ID, page[AutomationMessagePageSize-1].Cursor)
-	if err != nil || len(older) != 2 || older[1].ID != firstID || older[1].ReadByClara || older[1].ReadAt != 0 {
+	if err != nil || len(older) != 2 || older[1].ID != firstID || older[1].ReadByClara {
 		t.Fatalf("notification changed read status: %+v, %v", older, err)
 	}
 	for range 2 {
@@ -122,7 +122,7 @@ func TestAutomationInboxPaginationAndClaraDispatch(t *testing.T) {
 		}
 	}
 	older, err = s.ListAutomationMessages(ctx, "one", rule.ID, page[AutomationMessagePageSize-1].Cursor)
-	if err != nil || len(older) != 2 || older[1].ID != firstID || !older[1].ReadByClara || older[0].ReadByClara || older[1].ReadAt != 0 {
+	if err != nil || len(older) != 2 || older[1].ID != firstID || !older[1].ReadByClara || older[0].ReadByClara {
 		t.Fatalf("Clara receipt after tool read: %+v, %v", older, err)
 	}
 
@@ -268,24 +268,10 @@ func TestAutomationInboxReadAndDeletePreserveReceipt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const legacyReadAt = 321
-	if err := s.DB.AutomationMessage.Update().Where(automationmessage.RunIDEQ(beforeDelivery)).
-		SetPayloadDigest([]byte{}).SetReadAt(legacyReadAt).Exec(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.CheckAutomationMessageAccess(ctx, "two", rule.ID, beforeDelivery); !ent.IsNotFound(err) {
-		t.Fatalf("cross-account access: %v", err)
-	}
-	if err := s.CheckAutomationMessageAccess(ctx, "one", "different-rule", beforeDelivery); !ent.IsNotFound(err) {
-		t.Fatalf("cross-rule access: %v", err)
-	}
-	if err := s.CheckAutomationMessageAccess(ctx, "one", rule.ID, beforeDelivery); err != nil {
-		t.Fatal(err)
-	}
 	messages, err := s.ListAutomationMessages(ctx, "one", rule.ID, 0)
-	if err != nil || len(messages) != 1 || messages[0].ReadAt != legacyReadAt || messages[0].ReadByClara || messages[0].Delivered ||
+	if err != nil || len(messages) != 1 || messages[0].ReadByClara || messages[0].Delivered ||
 		messages[0].Topic != "\u6784\u5efa" || messages[0].From != "CI" {
-		t.Fatalf("message previously read by a viewer: %+v, %v", messages, err)
+		t.Fatalf("unexpected inbox state before delivery: %+v, %v", messages, err)
 	}
 	selected, err := s.readyAutomationRuns(ctx, now())
 	if err != nil || len(selected) != 1 || selected[0].ID != beforeDelivery {
@@ -306,10 +292,6 @@ func TestAutomationInboxReadAndDeletePreserveReceipt(t *testing.T) {
 		t.Fatalf("canceled candidates: %+v, %v", rows, err)
 	}
 	countTest(t, 0, s.DB.ResidentEvent.Query().Where(residentevent.KindEQ("inbox")))
-	if err := s.CheckAutomationMessageAccess(ctx, "one", rule.ID, beforeDelivery); !ent.IsNotFound(err) {
-		t.Fatalf("access deleted message: %v", err)
-	}
-
 	afterDelivery, err := s.ReceiveAutomationInbox(ctx, rule.ID, token, "after-delivery", raw)
 	if err != nil {
 		t.Fatal(err)
@@ -521,7 +503,7 @@ func TestAutomationManualAddAndCronRunNow(t *testing.T) {
 					t.Fatalf("modified repeat: %v", err)
 				}
 				rows, err := s.ListAutomationMessages(ctx, "one", rule.ID, 0)
-				if err != nil || len(rows) != 1 || rows[0].Topic != "topic" || rows[0].ReadAt != 0 || rows[0].Delivered {
+				if err != nil || len(rows) != 1 || rows[0].Topic != "topic" || rows[0].Delivered {
 					t.Fatalf("manual message state: %+v %v", rows, err)
 				}
 			}

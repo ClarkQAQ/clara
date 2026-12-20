@@ -446,12 +446,12 @@ func (_q *MessageQuery) WithTurnInputs(opts ...func(*TurnInputQuery)) *MessageQu
 // Example:
 //
 //	var v []struct {
-//		ReferenceSequence int64 `json:"reference_sequence,omitempty"`
+//		Key string `json:"key,omitempty"`
 //		Count int `json:"count,omitempty"`
 //	}
 //
 //	client.Message.Query().
-//		GroupBy(message.FieldReferenceSequence).
+//		GroupBy(message.FieldKey).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *MessageQuery) GroupBy(field string, fields ...string) *MessageGroupBy {
@@ -469,11 +469,11 @@ func (_q *MessageQuery) GroupBy(field string, fields ...string) *MessageGroupBy 
 // Example:
 //
 //	var v []struct {
-//		ReferenceSequence int64 `json:"reference_sequence,omitempty"`
+//		Key string `json:"key,omitempty"`
 //	}
 //
 //	client.Message.Query().
-//		Select(message.FieldReferenceSequence).
+//		Select(message.FieldKey).
 //		Scan(ctx, &v)
 func (_q *MessageQuery) Select(fields ...string) *MessageSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)

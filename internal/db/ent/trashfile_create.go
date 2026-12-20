@@ -44,20 +44,6 @@ func (_c *TrashFileCreate) SetItemID(v string) *TrashFileCreate {
 	return _c
 }
 
-// SetNamespace sets the "namespace" field.
-func (_c *TrashFileCreate) SetNamespace(v string) *TrashFileCreate {
-	_c.mutation.SetNamespace(v)
-	return _c
-}
-
-// SetNillableNamespace sets the "namespace" field if the given value is not nil.
-func (_c *TrashFileCreate) SetNillableNamespace(v *string) *TrashFileCreate {
-	if v != nil {
-		_c.SetNamespace(*v)
-	}
-	return _c
-}
-
 // SetMediaClass sets the "media_class" field.
 func (_c *TrashFileCreate) SetMediaClass(v string) *TrashFileCreate {
 	_c.mutation.SetMediaClass(v)
@@ -299,10 +285,6 @@ func (_c *TrashFileCreate) defaults() error {
 		v := trashfile.DefaultPublicID
 		_c.mutation.SetPublicID(v)
 	}
-	if _, ok := _c.mutation.Namespace(); !ok {
-		v := trashfile.DefaultNamespace
-		_c.mutation.SetNamespace(v)
-	}
 	if _, ok := _c.mutation.MediaClass(); !ok {
 		v := trashfile.DefaultMediaClass
 		_c.mutation.SetMediaClass(v)
@@ -349,9 +331,6 @@ func (_c *TrashFileCreate) check() error {
 	}
 	if _, ok := _c.mutation.ItemID(); !ok {
 		return &ValidationError{Name: "item_id", err: errors.New(`ent: missing required field "TrashFile.item_id"`)}
-	}
-	if _, ok := _c.mutation.Namespace(); !ok {
-		return &ValidationError{Name: "namespace", err: errors.New(`ent: missing required field "TrashFile.namespace"`)}
 	}
 	if _, ok := _c.mutation.MediaClass(); !ok {
 		return &ValidationError{Name: "media_class", err: errors.New(`ent: missing required field "TrashFile.media_class"`)}
@@ -441,10 +420,6 @@ func (_c *TrashFileCreate) createSpec() (*TrashFile, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.PublicID(); ok {
 		_spec.SetField(trashfile.FieldPublicID, field.TypeString, value)
 		_node.PublicID = value
-	}
-	if value, ok := _c.mutation.Namespace(); ok {
-		_spec.SetField(trashfile.FieldNamespace, field.TypeString, value)
-		_node.Namespace = value
 	}
 	if value, ok := _c.mutation.MediaClass(); ok {
 		_spec.SetField(trashfile.FieldMediaClass, field.TypeString, value)
@@ -609,18 +584,6 @@ func (u *TrashFileUpsert) SetItemID(v string) *TrashFileUpsert {
 // UpdateItemID sets the "item_id" field to the value that was provided on create.
 func (u *TrashFileUpsert) UpdateItemID() *TrashFileUpsert {
 	u.SetExcluded(trashfile.FieldItemID)
-	return u
-}
-
-// SetNamespace sets the "namespace" field.
-func (u *TrashFileUpsert) SetNamespace(v string) *TrashFileUpsert {
-	u.Set(trashfile.FieldNamespace, v)
-	return u
-}
-
-// UpdateNamespace sets the "namespace" field to the value that was provided on create.
-func (u *TrashFileUpsert) UpdateNamespace() *TrashFileUpsert {
-	u.SetExcluded(trashfile.FieldNamespace)
 	return u
 }
 
@@ -925,20 +888,6 @@ func (u *TrashFileUpsertOne) SetItemID(v string) *TrashFileUpsertOne {
 func (u *TrashFileUpsertOne) UpdateItemID() *TrashFileUpsertOne {
 	return u.Update(func(s *TrashFileUpsert) {
 		s.UpdateItemID()
-	})
-}
-
-// SetNamespace sets the "namespace" field.
-func (u *TrashFileUpsertOne) SetNamespace(v string) *TrashFileUpsertOne {
-	return u.Update(func(s *TrashFileUpsert) {
-		s.SetNamespace(v)
-	})
-}
-
-// UpdateNamespace sets the "namespace" field to the value that was provided on create.
-func (u *TrashFileUpsertOne) UpdateNamespace() *TrashFileUpsertOne {
-	return u.Update(func(s *TrashFileUpsert) {
-		s.UpdateNamespace()
 	})
 }
 
@@ -1447,20 +1396,6 @@ func (u *TrashFileUpsertBulk) SetItemID(v string) *TrashFileUpsertBulk {
 func (u *TrashFileUpsertBulk) UpdateItemID() *TrashFileUpsertBulk {
 	return u.Update(func(s *TrashFileUpsert) {
 		s.UpdateItemID()
-	})
-}
-
-// SetNamespace sets the "namespace" field.
-func (u *TrashFileUpsertBulk) SetNamespace(v string) *TrashFileUpsertBulk {
-	return u.Update(func(s *TrashFileUpsert) {
-		s.SetNamespace(v)
-	})
-}
-
-// UpdateNamespace sets the "namespace" field to the value that was provided on create.
-func (u *TrashFileUpsertBulk) UpdateNamespace() *TrashFileUpsertBulk {
-	return u.Update(func(s *TrashFileUpsert) {
-		s.UpdateNamespace()
 	})
 }
 

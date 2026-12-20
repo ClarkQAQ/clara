@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"clara/internal/config"
+	"clara/internal/db/ent"
 	"clara/internal/testutil"
 	"clara/internal/testutil/billingfixture"
 )
@@ -89,15 +90,16 @@ func TestS3CompatibleRoundTrip(t *testing.T) {
 	if err != nil || string(body) != "fixture" {
 		t.Fatalf("read %q, %v", body, err)
 	}
-	_, err = store.ReplaceTree(ctx, "one", "/failed/tree", []TreeFile{
-		{Path: "/a", Mode: 0600, Body: []byte("uploaded before failure")},
-		{Path: "/b", Mode: 0600, Body: []byte("blocked")},
-	}, "")
+	err = store.writeUploads(ctx, "one", func(tx *ent.Tx, uploads *[]string) error {
+		for _, value := range []string{"uploaded before failure", "blocked"} {
+			if _, err := store.putBlob(ctx, tx, []byte(value), time.Now().UnixMilli(), uploads); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 	if err == nil {
-		t.Fatal("failed upload published a tree")
-	}
-	if _, err := store.Stat(ctx, "one", "/failed"); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("partially written tree: %v", err)
+		t.Fatal("failed upload committed a batch")
 	}
 	if count, err := database.Blob.Query().Count(ctx); err != nil || count != 1 {
 		t.Fatalf("failed upload published blob metadata: %d %v", count, err)
@@ -106,7 +108,7 @@ func TestS3CompatibleRoundTrip(t *testing.T) {
 	_, orphan := values[fmt.Sprintf("/fixture/prefix/%x", sha512.Sum512([]byte("uploaded before failure")))]
 	mu.Unlock()
 	if orphan {
-		t.Fatal("failed tree retained an unregistered object")
+		t.Fatal("failed batch retained an unregistered object")
 	}
 	if err := store.Remove(ctx, "one", "/file", false); err != nil {
 		t.Fatal(err)

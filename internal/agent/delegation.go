@@ -18,8 +18,8 @@ import (
 	"clara/internal/db/ent/submission"
 	"clara/internal/db/ent/turninput"
 	"clara/internal/db/entstore"
-	"clara/internal/id"
 	"clara/pkg/model"
+	"clara/pkg/util/id"
 )
 
 type dispatchSource struct {
@@ -28,11 +28,7 @@ type dispatchSource struct {
 }
 
 func (d dispatchSource) ID() string {
-	return id.Derive("dispatch", "agent_call", d.legacyID())
-}
-
-func (d dispatchSource) legacyID() string {
-	return fmt.Sprintf("dispatch_%x", sha256.Sum256([]byte(d.Run+"\x00"+d.Call)))
+	return id.Derive("dispatch", "agent_call", d.Run+"\x00"+d.Call)
 }
 
 type DispatchReceipt struct {
@@ -86,7 +82,7 @@ func (s *Service) dispatchMessage(ctx context.Context, j job, call string, in ma
 			return result, ErrInvalid
 		}
 	}
-	value, err := s.submit(ctx, j.account, in.ID, SubmitInput{Text: text, ReplyTo: reply, RequestID: source.legacyID(), Mode: mode, Paths: paths, QueueAction: in.QueueAction, QueueVersion: in.QueueVersion}, source)
+	value, err := s.submit(ctx, j.account, in.ID, SubmitInput{Text: text, ReplyTo: reply, RequestID: source.ID(), Mode: mode, Paths: paths, QueueAction: in.QueueAction, QueueVersion: in.QueueVersion}, source)
 	if value.dispatchID != "" {
 		result.ID = value.dispatchID
 	}
@@ -96,15 +92,6 @@ func (s *Service) dispatchMessage(ctx context.Context, j job, call string, in ma
 
 func dispatchHash(conversation string, raw []byte, approve bool) string {
 	return fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%s\x00%t\x00%s", conversation, approve, raw))))
-}
-
-func legacyApprovalDispatchHash(conversation string, input SubmitInput) string {
-	input.Text = legacyApprovalText
-	raw, err := json.Marshal(input)
-	if err != nil {
-		return ""
-	}
-	return dispatchHash(conversation, raw, true)
 }
 
 func delegationEvent(ctx context.Context, store *entstore.Store, tx *ent.Tx, eventID, owner string, event DelegationEvent) error {
@@ -125,13 +112,7 @@ func delegationEvent(ctx context.Context, store *entstore.Store, tx *ent.Tx, eve
 	if err != nil {
 		return err
 	}
-	legacy, err := tx.ResidentEvent.Query().Where(residentevent.KeyEQ(eventID)).Exist(ctx)
-	if err != nil {
-		return err
-	}
-	if !legacy {
-		eventID = id.Derive("msg", "delegation_event", eventID)
-	}
+	eventID = id.Derive("msg", "delegation_event", eventID)
 	at := now()
 	if err := tx.ResidentEvent.Create().SetKey(eventID).SetAgentID(residentID).SetRunID("").
 		SetKind("delegation").SetBody(string(modelEvent)).SetCreatedAt(at).

@@ -20,7 +20,7 @@ import (
 	"strings"
 
 	"clara/internal/channel/wire"
-	"clara/internal/id"
+	"clara/pkg/util/id"
 	_ "golang.org/x/image/webp"
 )
 

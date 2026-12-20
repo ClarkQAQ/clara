@@ -1866,7 +1866,6 @@ type BillingCatalog struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Revision int64                  `protobuf:"varint,1,opt,name=revision,proto3" json:"revision,omitempty"`
 	Currency string                 `protobuf:"bytes,2,opt,name=currency,proto3" json:"currency,omitempty"`
-	Tiers    []*SubscriptionTier    `protobuf:"bytes,4,rep,name=tiers,proto3" json:"tiers,omitempty"`
 	// Administrator-only fallback tier for accounts without an active subscription.
 	DefaultTierId string              `protobuf:"bytes,5,opt,name=default_tier_id,json=defaultTierId,proto3" json:"default_tier_id,omitempty"`
 	Topups        []*BillingTopup     `protobuf:"bytes,6,rep,name=topups,proto3" json:"topups,omitempty"`
@@ -1917,13 +1916,6 @@ func (x *BillingCatalog) GetCurrency() string {
 		return x.Currency
 	}
 	return ""
-}
-
-func (x *BillingCatalog) GetTiers() []*SubscriptionTier {
-	if x != nil {
-		return x.Tiers
-	}
-	return nil
 }
 
 func (x *BillingCatalog) GetDefaultTierId() string {
@@ -4630,14 +4622,13 @@ const file_cloud_v1_billing_proto_rawDesc = "" +
 	"\fBillingTopup\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05price\x18\x02 \x01(\tR\x05price\x12\x16\n" +
-	"\x06amount\x18\x03 \x01(\tR\x06amount\"\x90\x02\n" +
+	"\x06amount\x18\x03 \x01(\tR\x06amount\"\xeb\x01\n" +
 	"\x0eBillingCatalog\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\x03R\brevision\x12\x1a\n" +
-	"\bcurrency\x18\x02 \x01(\tR\bcurrency\x120\n" +
-	"\x05tiers\x18\x04 \x03(\v2\x1a.cloud.v1.SubscriptionTierR\x05tiers\x12&\n" +
+	"\bcurrency\x18\x02 \x01(\tR\bcurrency\x12&\n" +
 	"\x0fdefault_tier_id\x18\x05 \x01(\tR\rdefaultTierId\x12.\n" +
 	"\x06topups\x18\x06 \x03(\v2\x16.cloud.v1.BillingTopupR\x06topups\x120\n" +
-	"\x05plans\x18\a \x03(\v2\x1a.cloud.v1.SubscriptionPlanR\x05plansJ\x04\b\x03\x10\x04R\x04base\"0\n" +
+	"\x05plans\x18\a \x03(\v2\x1a.cloud.v1.SubscriptionPlanR\x05plansJ\x04\b\x03\x10\x04J\x04\b\x04\x10\x05R\x04baseR\x05tiers\"0\n" +
 	"\x18GetBillingCatalogRequest\x12\x14\n" +
 	"\x05admin\x18\x01 \x01(\bR\x05admin\"O\n" +
 	"\x19GetBillingCatalogResponse\x122\n" +
@@ -4950,37 +4941,36 @@ var file_cloud_v1_billing_proto_depIdxs = []int32{
 	20, // 20: cloud.v1.BillingRights.speech:type_name -> cloud.v1.ToolRight
 	20, // 21: cloud.v1.BillingRights.document:type_name -> cloud.v1.ToolRight
 	20, // 22: cloud.v1.BillingRights.asr:type_name -> cloud.v1.ToolRight
-	4,  // 23: cloud.v1.BillingCatalog.tiers:type_name -> cloud.v1.SubscriptionTier
-	23, // 24: cloud.v1.BillingCatalog.topups:type_name -> cloud.v1.BillingTopup
-	1,  // 25: cloud.v1.BillingCatalog.plans:type_name -> cloud.v1.SubscriptionPlan
-	24, // 26: cloud.v1.GetBillingCatalogResponse.catalog:type_name -> cloud.v1.BillingCatalog
-	24, // 27: cloud.v1.UpdateBillingCatalogRequest.catalog:type_name -> cloud.v1.BillingCatalog
-	24, // 28: cloud.v1.UpdateBillingCatalogResponse.catalog:type_name -> cloud.v1.BillingCatalog
-	29, // 29: cloud.v1.ListBalanceEntriesResponse.entries:type_name -> cloud.v1.BalanceEntry
-	32, // 30: cloud.v1.CreateRedemptionCodeRequest.code:type_name -> cloud.v1.RedemptionCode
-	32, // 31: cloud.v1.CreateRedemptionCodeResponse.code:type_name -> cloud.v1.RedemptionCode
-	32, // 32: cloud.v1.SetRedemptionCodeStatusResponse.code:type_name -> cloud.v1.RedemptionCode
-	32, // 33: cloud.v1.ListRedemptionCodesResponse.codes:type_name -> cloud.v1.RedemptionCode
-	41, // 34: cloud.v1.BillingOrder.refunds:type_name -> cloud.v1.BillingRefund
-	40, // 35: cloud.v1.ListBillingOrdersResponse.orders:type_name -> cloud.v1.BillingOrder
-	39, // 36: cloud.v1.PreviewBillingOrderRequest.purchase:type_name -> cloud.v1.BillingPurchase
-	40, // 37: cloud.v1.PreviewBillingOrderResponse.quote:type_name -> cloud.v1.BillingOrder
-	46, // 38: cloud.v1.PreviewBillingOrderResponse.methods:type_name -> cloud.v1.BillingPaymentMethod
-	39, // 39: cloud.v1.CreateBillingOrderRequest.purchase:type_name -> cloud.v1.BillingPurchase
-	40, // 40: cloud.v1.CreateBillingOrderResponse.order:type_name -> cloud.v1.BillingOrder
-	40, // 41: cloud.v1.ManageBillingPaymentResponse.order:type_name -> cloud.v1.BillingOrder
-	51, // 42: cloud.v1.ListPaymentApplicationsResponse.applications:type_name -> cloud.v1.PaymentApplication
-	51, // 43: cloud.v1.PutPaymentApplicationRequest.application:type_name -> cloud.v1.PaymentApplication
-	51, // 44: cloud.v1.PutPaymentApplicationResponse.application:type_name -> cloud.v1.PaymentApplication
-	40, // 45: cloud.v1.ResolveDebugPaymentResponse.order:type_name -> cloud.v1.BillingOrder
-	58, // 46: cloud.v1.GetBillingPreferencesResponse.preferences:type_name -> cloud.v1.BillingPreferences
-	58, // 47: cloud.v1.UpdateBillingPreferencesRequest.preferences:type_name -> cloud.v1.BillingPreferences
-	58, // 48: cloud.v1.UpdateBillingPreferencesResponse.preferences:type_name -> cloud.v1.BillingPreferences
-	49, // [49:49] is the sub-list for method output_type
-	49, // [49:49] is the sub-list for method input_type
-	49, // [49:49] is the sub-list for extension type_name
-	49, // [49:49] is the sub-list for extension extendee
-	0,  // [0:49] is the sub-list for field type_name
+	23, // 23: cloud.v1.BillingCatalog.topups:type_name -> cloud.v1.BillingTopup
+	1,  // 24: cloud.v1.BillingCatalog.plans:type_name -> cloud.v1.SubscriptionPlan
+	24, // 25: cloud.v1.GetBillingCatalogResponse.catalog:type_name -> cloud.v1.BillingCatalog
+	24, // 26: cloud.v1.UpdateBillingCatalogRequest.catalog:type_name -> cloud.v1.BillingCatalog
+	24, // 27: cloud.v1.UpdateBillingCatalogResponse.catalog:type_name -> cloud.v1.BillingCatalog
+	29, // 28: cloud.v1.ListBalanceEntriesResponse.entries:type_name -> cloud.v1.BalanceEntry
+	32, // 29: cloud.v1.CreateRedemptionCodeRequest.code:type_name -> cloud.v1.RedemptionCode
+	32, // 30: cloud.v1.CreateRedemptionCodeResponse.code:type_name -> cloud.v1.RedemptionCode
+	32, // 31: cloud.v1.SetRedemptionCodeStatusResponse.code:type_name -> cloud.v1.RedemptionCode
+	32, // 32: cloud.v1.ListRedemptionCodesResponse.codes:type_name -> cloud.v1.RedemptionCode
+	41, // 33: cloud.v1.BillingOrder.refunds:type_name -> cloud.v1.BillingRefund
+	40, // 34: cloud.v1.ListBillingOrdersResponse.orders:type_name -> cloud.v1.BillingOrder
+	39, // 35: cloud.v1.PreviewBillingOrderRequest.purchase:type_name -> cloud.v1.BillingPurchase
+	40, // 36: cloud.v1.PreviewBillingOrderResponse.quote:type_name -> cloud.v1.BillingOrder
+	46, // 37: cloud.v1.PreviewBillingOrderResponse.methods:type_name -> cloud.v1.BillingPaymentMethod
+	39, // 38: cloud.v1.CreateBillingOrderRequest.purchase:type_name -> cloud.v1.BillingPurchase
+	40, // 39: cloud.v1.CreateBillingOrderResponse.order:type_name -> cloud.v1.BillingOrder
+	40, // 40: cloud.v1.ManageBillingPaymentResponse.order:type_name -> cloud.v1.BillingOrder
+	51, // 41: cloud.v1.ListPaymentApplicationsResponse.applications:type_name -> cloud.v1.PaymentApplication
+	51, // 42: cloud.v1.PutPaymentApplicationRequest.application:type_name -> cloud.v1.PaymentApplication
+	51, // 43: cloud.v1.PutPaymentApplicationResponse.application:type_name -> cloud.v1.PaymentApplication
+	40, // 44: cloud.v1.ResolveDebugPaymentResponse.order:type_name -> cloud.v1.BillingOrder
+	58, // 45: cloud.v1.GetBillingPreferencesResponse.preferences:type_name -> cloud.v1.BillingPreferences
+	58, // 46: cloud.v1.UpdateBillingPreferencesRequest.preferences:type_name -> cloud.v1.BillingPreferences
+	58, // 47: cloud.v1.UpdateBillingPreferencesResponse.preferences:type_name -> cloud.v1.BillingPreferences
+	48, // [48:48] is the sub-list for method output_type
+	48, // [48:48] is the sub-list for method input_type
+	48, // [48:48] is the sub-list for extension type_name
+	48, // [48:48] is the sub-list for extension extendee
+	0,  // [0:48] is the sub-list for field type_name
 }
 
 func init() { file_cloud_v1_billing_proto_init() }

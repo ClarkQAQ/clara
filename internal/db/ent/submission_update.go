@@ -202,20 +202,6 @@ func (_u *SubmissionUpdate) ClearKnowledgeContext() *SubmissionUpdate {
 	return _u
 }
 
-// SetKnowledgeEdit sets the "knowledge_edit" field.
-func (_u *SubmissionUpdate) SetKnowledgeEdit(v bool) *SubmissionUpdate {
-	_u.mutation.SetKnowledgeEdit(v)
-	return _u
-}
-
-// SetNillableKnowledgeEdit sets the "knowledge_edit" field if the given value is not nil.
-func (_u *SubmissionUpdate) SetNillableKnowledgeEdit(v *bool) *SubmissionUpdate {
-	if v != nil {
-		_u.SetKnowledgeEdit(*v)
-	}
-	return _u
-}
-
 // SetMode sets the "mode" field.
 func (_u *SubmissionUpdate) SetMode(v submission.Mode) *SubmissionUpdate {
 	_u.mutation.SetMode(v)
@@ -546,9 +532,6 @@ func (_u *SubmissionUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 	if _u.mutation.KnowledgeContextCleared() {
 		_spec.ClearField(submission.FieldKnowledgeContext, field.TypeJSON)
 	}
-	if value, ok := _u.mutation.KnowledgeEdit(); ok {
-		_spec.SetField(submission.FieldKnowledgeEdit, field.TypeBool, value)
-	}
 	if value, ok := _u.mutation.Mode(); ok {
 		_spec.SetField(submission.FieldMode, field.TypeEnum, value)
 	}
@@ -809,20 +792,6 @@ func (_u *SubmissionUpdateOne) AppendKnowledgeContext(v jsontext.Value) *Submiss
 // ClearKnowledgeContext clears the value of the "knowledge_context" field.
 func (_u *SubmissionUpdateOne) ClearKnowledgeContext() *SubmissionUpdateOne {
 	_u.mutation.ClearKnowledgeContext()
-	return _u
-}
-
-// SetKnowledgeEdit sets the "knowledge_edit" field.
-func (_u *SubmissionUpdateOne) SetKnowledgeEdit(v bool) *SubmissionUpdateOne {
-	_u.mutation.SetKnowledgeEdit(v)
-	return _u
-}
-
-// SetNillableKnowledgeEdit sets the "knowledge_edit" field if the given value is not nil.
-func (_u *SubmissionUpdateOne) SetNillableKnowledgeEdit(v *bool) *SubmissionUpdateOne {
-	if v != nil {
-		_u.SetKnowledgeEdit(*v)
-	}
 	return _u
 }
 
@@ -1185,9 +1154,6 @@ func (_u *SubmissionUpdateOne) sqlSave(ctx context.Context) (_node *Submission, 
 	}
 	if _u.mutation.KnowledgeContextCleared() {
 		_spec.ClearField(submission.FieldKnowledgeContext, field.TypeJSON)
-	}
-	if value, ok := _u.mutation.KnowledgeEdit(); ok {
-		_spec.SetField(submission.FieldKnowledgeEdit, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.Mode(); ok {
 		_spec.SetField(submission.FieldMode, field.TypeEnum, value)

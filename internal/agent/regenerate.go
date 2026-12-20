@@ -17,9 +17,9 @@ import (
 	"clara/internal/db/ent/submission"
 	"clara/internal/db/ent/turninput"
 	"clara/internal/db/entstore"
-	"clara/internal/id"
 	"clara/internal/relay"
 	"clara/pkg/model"
+	"clara/pkg/util/id"
 	entsql "entgo.io/ent/dialect/sql"
 )
 
@@ -341,10 +341,10 @@ func (s *Service) replaceReply(ctx context.Context, tx *ent.Tx, chat *ent.Conver
 			SetTurnID(replacement).Exec(ctx); err != nil {
 			return "", err
 		}
-		if err := addRunInput(ctx, tx, input, replacement, false); err != nil {
+		if err := addRunInput(ctx, tx, input, replacement); err != nil {
 			return "", err
 		}
-		if err := tx.Submission.Update().Where(submission.KeyEQ(input.Key)).SetTurnID(replacement).SetKnowledgeEdit(false).
+		if err := tx.Submission.Update().Where(submission.KeyEQ(input.Key)).SetTurnID(replacement).
 			SetStatus(submission.StatusSteering).Exec(ctx); err != nil {
 			return "", err
 		}
@@ -419,7 +419,7 @@ func earlierRunMessage(sequence int64) predicate.Message {
 
 func discardRetryOutput(ctx context.Context, tx *ent.Tx, conversation string, target retryTarget) error {
 	if target.run != nil {
-		if err := tx.ConversationPlan.Update().Where(conversationplan.IDIn(answerMessageKey(target.run.ID), target.run.ID+":answer"),
+		if err := tx.ConversationPlan.Update().Where(conversationplan.IDEQ(answerMessageKey(target.run.ID)),
 			conversationplan.ConversationIDEQ(conversation), conversationplan.StateEQ(planPending)).SetState(planDiscarded).Exec(ctx); err != nil {
 			return err
 		}

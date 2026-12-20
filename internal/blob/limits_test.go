@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"clara/internal/audit"
 	"clara/internal/runtimesettings"
 )
 
@@ -77,40 +76,6 @@ func TestOfficeAndIndexContentLimits(t *testing.T) {
 	}
 	if page, err := store.SearchNodes(ctx, "one", []SearchRoot{{Account: "one", Scope: Space, Path: "/", Virtual: "/mnt"}}, "large", "", 10); err != nil || len(page.Hits) != 1 || page.Hits[0].Meta["title"] != "Large document" {
 		t.Fatalf("metadata = %+v, %v", page.Hits, err)
-	}
-}
-
-func TestTreeExportIgnoresImportBatchSize(t *testing.T) {
-	store, database := testLibrary(t, 0)
-	ctx := t.Context()
-	settings, err := runtimesettings.Open(ctx, database)
-	if err != nil {
-		t.Fatal(err)
-	}
-	store.UseRuntimeSettings(settings)
-	_, err = store.CreateLibraryNode(ctx, "one", "folder", "Writing", "root")
-	if err != nil {
-		t.Fatal(err)
-	}
-	skills := store.Scope(Space)
-	const root = "/Writing/sample"
-	version, err := skills.ReplaceTree(ctx, "one", root, []TreeFile{{Path: "/SKILL.md", Body: []byte("hello"), Mode: 0600}, {Path: "/file", Body: []byte("world"), Mode: 0600}}, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := settings.Update(ctx, audit.Actor{Identity: "admin"}, 0, func(next *runtimesettings.Values) error {
-		next.Overrides.TreeEntries = 2
-		next.Overrides.TreeBytes = 5
-		return nil
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := skills.ReplaceTree(ctx, "one", root, []TreeFile{{Path: "/SKILL.md", Body: []byte("larger"), Mode: 0600}}, version); !errors.Is(err, ErrTreeLimit) {
-		t.Fatalf("overflow: %v", err)
-	}
-	versions, err := skills.TreeVersions(ctx, "one", []string{root})
-	if err != nil || versions[root] != version {
-		t.Fatalf("changed tree: %v, %v", versions, err)
 	}
 }
 

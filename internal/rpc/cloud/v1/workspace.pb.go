@@ -3530,8 +3530,6 @@ type TrashItem struct {
 	DeletedAt int64 `protobuf:"varint,5,opt,name=deleted_at,json=deletedAt,proto3" json:"deleted_at,omitempty"`
 	// End of the recovery period in Unix milliseconds.
 	ExpiresAt int64 `protobuf:"varint,6,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
-	// Whether this item is an attachment from a conversation.
-	ConversationFile bool `protobuf:"varint,7,opt,name=conversation_file,json=conversationFile,proto3" json:"conversation_file,omitempty"`
 	// Renderable library type, such as image, folder, or document.
 	LibraryKind   string `protobuf:"bytes,8,opt,name=library_kind,json=libraryKind,proto3" json:"library_kind,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -3608,13 +3606,6 @@ func (x *TrashItem) GetExpiresAt() int64 {
 		return x.ExpiresAt
 	}
 	return 0
-}
-
-func (x *TrashItem) GetConversationFile() bool {
-	if x != nil {
-		return x.ConversationFile
-	}
-	return false
 }
 
 func (x *TrashItem) GetLibraryKind() string {
@@ -4329,7 +4320,7 @@ const file_cloud_v1_workspace_proto_rawDesc = "" +
 	"\x11conversation_file\x18\x04 \x01(\bR\x10conversationFile\"F\n" +
 	"\x12DeleteFilesRequest\x120\n" +
 	"\x05files\x18\x01 \x03(\v2\x1a.cloud.v1.DeleteFileTargetR\x05files\"\x15\n" +
-	"\x13DeleteFilesResponse\"\xef\x01\n" +
+	"\x13DeleteFilesResponse\"\xdb\x01\n" +
 	"\tTrashItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x1c\n" +
@@ -4338,9 +4329,8 @@ const file_cloud_v1_workspace_proto_rawDesc = "" +
 	"\n" +
 	"deleted_at\x18\x05 \x01(\x03R\tdeletedAt\x12\x1d\n" +
 	"\n" +
-	"expires_at\x18\x06 \x01(\x03R\texpiresAt\x12+\n" +
-	"\x11conversation_file\x18\a \x01(\bR\x10conversationFile\x12!\n" +
-	"\flibrary_kind\x18\b \x01(\tR\vlibraryKind\"G\n" +
+	"expires_at\x18\x06 \x01(\x03R\texpiresAt\x12!\n" +
+	"\flibrary_kind\x18\b \x01(\tR\vlibraryKindJ\x04\b\a\x10\bR\x11conversation_file\"G\n" +
 	"\x10ListTrashRequest\x12\x1d\n" +
 	"\n" +
 	"page_token\x18\x01 \x01(\tR\tpageToken\x12\x14\n" +

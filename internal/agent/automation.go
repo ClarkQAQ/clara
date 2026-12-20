@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"net/netip"
@@ -17,8 +16,8 @@ import (
 	"clara/internal/db/ent/automationmessage"
 	"clara/internal/db/ent/automationrun"
 	"clara/internal/db/entstore"
-	"clara/internal/id"
 	"clara/internal/logging"
+	"clara/pkg/util/id"
 	"github.com/robfig/cron/v3"
 )
 
@@ -217,9 +216,7 @@ func (s *Service) RunAutomationNow(ctx context.Context, account, automationID, r
 	if !validAutomationRequestID(requestID) {
 		return "", ErrInvalid
 	}
-	digest := sha256.Sum256([]byte(automationID + "\x00" + requestID))
-	legacyID := fmt.Sprintf("manual_run_%x", digest)
-	runID := id.Derive("manual_run", "automation.manual_run", legacyID)
+	runID := id.Derive("manual_run", "automation.manual_run", automationID+"\x00"+requestID)
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
 		owner, err := s.DB.LockAccount(ctx, tx, account)
 		if err != nil {
@@ -237,15 +234,6 @@ func (s *Service) RunAutomationNow(ctx context.Context, account, automationID, r
 		}
 		if rule.Kind != automation.KindCron {
 			return ErrAutomationRunRequiresCron
-		}
-		legacy, err := tx.AutomationRun.Query().Where(automationrun.IDEQ(legacyID), automationrun.AccountIDEQ(account),
-			automationrun.AutomationIDEQ(rule.ID)).Exist(ctx)
-		if err != nil {
-			return err
-		}
-		if legacy {
-			runID = legacyID
-			return nil
 		}
 		return tx.AutomationRun.Create().SetID(runID).SetAutomationID(rule.ID).SetAccountID(rule.AccountID).
 			SetPrompt(rule.Prompt).SetScheduledAt(now()).OnConflictColumns(automationrun.FieldID).Ignore().Exec(ctx)
@@ -391,7 +379,7 @@ func (s *Service) deliverAutomationRun(ctx context.Context, account, key string)
 		}
 		item, err := pendingAutomationRuns(tx.Client()).Where(automationrun.IDEQ(key), automationrun.AccountIDEQ(account)).
 			WithAutomationMessages(func(q *ent.AutomationMessageQuery) {
-				q.Where(automationmessage.ReadByClaraNotNil()).Select(automationmessage.FieldRunID)
+				q.Select(automationmessage.FieldRunID)
 			}).Only(ctx)
 		if err != nil {
 			return ent.MaskNotFound(err)

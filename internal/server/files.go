@@ -112,7 +112,7 @@ func (s *Server) ListTrash(ctx context.Context, req *connect.Request[v1.ListTras
 	for _, item := range items {
 		msg.Items = append(msg.Items, &v1.TrashItem{
 			Id: item.ID, Path: item.Path, Directory: item.Directory, Size: item.Size,
-			DeletedAt: item.DeletedAt.UnixMilli(), ExpiresAt: item.ExpiresAt.UnixMilli(), ConversationFile: item.Scope == blob.ConversationFiles,
+			DeletedAt: item.DeletedAt.UnixMilli(), ExpiresAt: item.ExpiresAt.UnixMilli(),
 			LibraryKind: item.LibraryKind(),
 		})
 	}

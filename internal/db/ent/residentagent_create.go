@@ -4,14 +4,12 @@ package ent
 
 import (
 	"clara/internal/db/ent/account"
-	"clara/internal/db/ent/agenttickobservation"
 	"clara/internal/db/ent/agenttickrun"
 	"clara/internal/db/ent/agentticksubscription"
 	"clara/internal/db/ent/conversation"
 	"clara/internal/db/ent/residentagent"
 	"clara/internal/db/ent/residentevent"
 	"context"
-	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 
@@ -96,12 +94,6 @@ func (_c *ResidentAgentCreate) SetNillableTickLastFinishedAt(v *int64) *Resident
 	return _c
 }
 
-// SetTickFindings sets the "tick_findings" field.
-func (_c *ResidentAgentCreate) SetTickFindings(v jsontext.Value) *ResidentAgentCreate {
-	_c.mutation.SetTickFindings(v)
-	return _c
-}
-
 // SetID sets the "id" field.
 func (_c *ResidentAgentCreate) SetID(v int64) *ResidentAgentCreate {
 	_c.mutation.SetID(v)
@@ -161,21 +153,6 @@ func (_c *ResidentAgentCreate) AddTickSubscriptions(v ...*AgentTickSubscription)
 		ids[i] = v[i].ID
 	}
 	return _c.AddTickSubscriptionIDs(ids...)
-}
-
-// AddTickObservationIDs adds the "tick_observations" edge to the AgentTickObservation entity by IDs.
-func (_c *ResidentAgentCreate) AddTickObservationIDs(ids ...int64) *ResidentAgentCreate {
-	_c.mutation.AddTickObservationIDs(ids...)
-	return _c
-}
-
-// AddTickObservations adds the "tick_observations" edges to the AgentTickObservation entity.
-func (_c *ResidentAgentCreate) AddTickObservations(v ...*AgentTickObservation) *ResidentAgentCreate {
-	ids := make([]int64, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _c.AddTickObservationIDs(ids...)
 }
 
 // Mutation returns the ResidentAgentMutation object of the builder.
@@ -306,10 +283,6 @@ func (_c *ResidentAgentCreate) createSpec() (*ResidentAgent, *sqlgraph.CreateSpe
 		_spec.SetField(residentagent.FieldTickLastFinishedAt, field.TypeInt64, value)
 		_node.TickLastFinishedAt = value
 	}
-	if value, ok := _c.mutation.TickFindings(); ok {
-		_spec.SetField(residentagent.FieldTickFindings, field.TypeJSON, value)
-		_node.TickFindings = value
-	}
 	if nodes := _c.mutation.AccountIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2O,
@@ -385,22 +358,6 @@ func (_c *ResidentAgentCreate) createSpec() (*ResidentAgent, *sqlgraph.CreateSpe
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(agentticksubscription.FieldID, field.TypeString),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges = append(_spec.Edges, edge)
-	}
-	if nodes := _c.mutation.TickObservationsIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   residentagent.TickObservationsTable,
-			Columns: []string{residentagent.TickObservationsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(agenttickobservation.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {
@@ -547,24 +504,6 @@ func (u *ResidentAgentUpsert) UpdateTickLastFinishedAt() *ResidentAgentUpsert {
 // AddTickLastFinishedAt adds v to the "tick_last_finished_at" field.
 func (u *ResidentAgentUpsert) AddTickLastFinishedAt(v int64) *ResidentAgentUpsert {
 	u.Add(residentagent.FieldTickLastFinishedAt, v)
-	return u
-}
-
-// SetTickFindings sets the "tick_findings" field.
-func (u *ResidentAgentUpsert) SetTickFindings(v jsontext.Value) *ResidentAgentUpsert {
-	u.Set(residentagent.FieldTickFindings, v)
-	return u
-}
-
-// UpdateTickFindings sets the "tick_findings" field to the value that was provided on create.
-func (u *ResidentAgentUpsert) UpdateTickFindings() *ResidentAgentUpsert {
-	u.SetExcluded(residentagent.FieldTickFindings)
-	return u
-}
-
-// ClearTickFindings clears the value of the "tick_findings" field.
-func (u *ResidentAgentUpsert) ClearTickFindings() *ResidentAgentUpsert {
-	u.SetNull(residentagent.FieldTickFindings)
 	return u
 }
 
@@ -718,27 +657,6 @@ func (u *ResidentAgentUpsertOne) AddTickLastFinishedAt(v int64) *ResidentAgentUp
 func (u *ResidentAgentUpsertOne) UpdateTickLastFinishedAt() *ResidentAgentUpsertOne {
 	return u.Update(func(s *ResidentAgentUpsert) {
 		s.UpdateTickLastFinishedAt()
-	})
-}
-
-// SetTickFindings sets the "tick_findings" field.
-func (u *ResidentAgentUpsertOne) SetTickFindings(v jsontext.Value) *ResidentAgentUpsertOne {
-	return u.Update(func(s *ResidentAgentUpsert) {
-		s.SetTickFindings(v)
-	})
-}
-
-// UpdateTickFindings sets the "tick_findings" field to the value that was provided on create.
-func (u *ResidentAgentUpsertOne) UpdateTickFindings() *ResidentAgentUpsertOne {
-	return u.Update(func(s *ResidentAgentUpsert) {
-		s.UpdateTickFindings()
-	})
-}
-
-// ClearTickFindings clears the value of the "tick_findings" field.
-func (u *ResidentAgentUpsertOne) ClearTickFindings() *ResidentAgentUpsertOne {
-	return u.Update(func(s *ResidentAgentUpsert) {
-		s.ClearTickFindings()
 	})
 }
 
@@ -1058,27 +976,6 @@ func (u *ResidentAgentUpsertBulk) AddTickLastFinishedAt(v int64) *ResidentAgentU
 func (u *ResidentAgentUpsertBulk) UpdateTickLastFinishedAt() *ResidentAgentUpsertBulk {
 	return u.Update(func(s *ResidentAgentUpsert) {
 		s.UpdateTickLastFinishedAt()
-	})
-}
-
-// SetTickFindings sets the "tick_findings" field.
-func (u *ResidentAgentUpsertBulk) SetTickFindings(v jsontext.Value) *ResidentAgentUpsertBulk {
-	return u.Update(func(s *ResidentAgentUpsert) {
-		s.SetTickFindings(v)
-	})
-}
-
-// UpdateTickFindings sets the "tick_findings" field to the value that was provided on create.
-func (u *ResidentAgentUpsertBulk) UpdateTickFindings() *ResidentAgentUpsertBulk {
-	return u.Update(func(s *ResidentAgentUpsert) {
-		s.UpdateTickFindings()
-	})
-}
-
-// ClearTickFindings clears the value of the "tick_findings" field.
-func (u *ResidentAgentUpsertBulk) ClearTickFindings() *ResidentAgentUpsertBulk {
-	return u.Update(func(s *ResidentAgentUpsert) {
-		s.ClearTickFindings()
 	})
 }
 

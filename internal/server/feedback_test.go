@@ -54,28 +54,28 @@ func TestMessageFeedbackRPC(t *testing.T) {
 	positive := v1.MessageFeedback_MESSAGE_FEEDBACK_POSITIVE
 	unset := v1.MessageFeedback_MESSAGE_FEEDBACK_UNSPECIFIED
 	executionError := v1.MessageFeedback_MESSAGE_FEEDBACK_EXECUTION_ERROR
-	set := func(token string, disliked bool, feedback *v1.MessageFeedback) (*connect.Response[v1.SetMessageFeedbackResponse], error) {
+	set := func(token string, feedback *v1.MessageFeedback) (*connect.Response[v1.SetMessageFeedbackResponse], error) {
 		t.Helper()
 		return client.SetMessageFeedback(ctx, preferenceRequest(&v1.SetMessageFeedbackRequest{
-			Id: chat.ID, MessageId: "target", Disliked: disliked, Feedback: feedback,
+			Id: chat.ID, MessageId: "target", Feedback: feedback,
 		}, token))
 	}
-	if _, err := set(adminToken, true, nil); connect.CodeOf(err) != connect.CodeNotFound {
+	if _, err := set(adminToken, &negative); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("another account rated the reply: %v", err)
 	}
 	unknown := v1.MessageFeedback(11)
-	if _, err := set(ownerToken, false, &unknown); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if _, err := set(ownerToken, &unknown); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("accepted unknown feedback: %v", err)
 	}
-	if _, err := set(ownerToken, false, &executionError); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if _, err := set(ownerToken, &executionError); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("accepted system-only feedback: %v", err)
 	}
-	legacy, err := set(ownerToken, true, nil)
-	if err != nil || legacy.Msg.Feedback != negative || legacy.Msg.FeedbackRevision == 0 {
-		t.Fatalf("legacy feedback: %v %v", legacy, err)
+	initial, err := set(ownerToken, &negative)
+	if err != nil || initial.Msg.Feedback != negative || initial.Msg.FeedbackRevision == 0 {
+		t.Fatalf("initial feedback: %v %v", initial, err)
 	}
-	changed, err := set(ownerToken, true, &positive)
-	if err != nil || changed.Msg.Feedback != positive || changed.Msg.FeedbackRevision <= legacy.Msg.FeedbackRevision {
+	changed, err := set(ownerToken, &positive)
+	if err != nil || changed.Msg.Feedback != positive || changed.Msg.FeedbackRevision <= initial.Msg.FeedbackRevision {
 		t.Fatalf("changed feedback: %v %v", changed, err)
 	}
 	timeline, err := client.GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: chat.ID}, ownerToken))
@@ -83,10 +83,10 @@ func TestMessageFeedbackRPC(t *testing.T) {
 		t.Fatal(err)
 	}
 	last := timeline.Msg.Messages[len(timeline.Msg.Messages)-1]
-	if last.Id != "target" || last.Disliked || last.Feedback != positive || last.FeedbackRevision != changed.Msg.FeedbackRevision {
+	if last.Id != "target" || last.Feedback != positive || last.FeedbackRevision != changed.Msg.FeedbackRevision {
 		t.Fatalf("timeline metadata: %v", last)
 	}
-	withdrawn, err := set(ownerToken, true, &unset)
+	withdrawn, err := set(ownerToken, &unset)
 	if err != nil || withdrawn.Msg.Feedback != unset || withdrawn.Msg.FeedbackRevision <= changed.Msg.FeedbackRevision {
 		t.Fatalf("withdrawal: %v %v", withdrawn, err)
 	}

@@ -7,7 +7,6 @@ import (
 	"clara/internal/db/ent/agentcontext"
 	"clara/internal/db/ent/conversation"
 	"clara/internal/db/ent/conversationtitlejob"
-	"clara/internal/db/ent/goal"
 	"clara/internal/db/ent/residentagent"
 	"encoding/json"
 	"encoding/json/jsontext"
@@ -81,8 +80,6 @@ type Conversation struct {
 	BranchSourceTitle string `json:"branch_source_title,omitempty"`
 	// BranchAfterMessageSequence holds the value of the "branch_after_message_sequence" field.
 	BranchAfterMessageSequence int64 `json:"branch_after_message_sequence,omitempty"`
-	// KnowledgePageID holds the value of the "knowledge_page_id" field.
-	KnowledgePageID string `json:"knowledge_page_id,omitempty"`
 	// Meta holds the value of the "meta" field.
 	Meta jsontext.Value `json:"meta,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -109,8 +106,6 @@ type ConversationEdges struct {
 	Delegations []*Delegation `json:"delegations,omitempty"`
 	// Events holds the value of the events edge.
 	Events []*Event `json:"events,omitempty"`
-	// Goals holds the value of the goals edge.
-	Goals *Goal `json:"goals,omitempty"`
 	// Messages holds the value of the messages edge.
 	Messages []*Message `json:"messages,omitempty"`
 	// Plans holds the value of the plans edge.
@@ -127,7 +122,7 @@ type ConversationEdges struct {
 	Runs []*Run `json:"runs,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [16]bool
+	loadedTypes [15]bool
 }
 
 // AccountOrErr returns the Account value or an error if the edge
@@ -208,21 +203,10 @@ func (e ConversationEdges) EventsOrErr() ([]*Event, error) {
 	return nil, &NotLoadedError{edge: "events"}
 }
 
-// GoalsOrErr returns the Goals value or an error if the edge
-// was not loaded in eager-loading, or loaded but was not found.
-func (e ConversationEdges) GoalsOrErr() (*Goal, error) {
-	if e.Goals != nil {
-		return e.Goals, nil
-	} else if e.loadedTypes[8] {
-		return nil, &NotFoundError{label: goal.Label}
-	}
-	return nil, &NotLoadedError{edge: "goals"}
-}
-
 // MessagesOrErr returns the Messages value or an error if the edge
 // was not loaded in eager-loading.
 func (e ConversationEdges) MessagesOrErr() ([]*Message, error) {
-	if e.loadedTypes[9] {
+	if e.loadedTypes[8] {
 		return e.Messages, nil
 	}
 	return nil, &NotLoadedError{edge: "messages"}
@@ -231,7 +215,7 @@ func (e ConversationEdges) MessagesOrErr() ([]*Message, error) {
 // PlansOrErr returns the Plans value or an error if the edge
 // was not loaded in eager-loading.
 func (e ConversationEdges) PlansOrErr() ([]*ConversationPlan, error) {
-	if e.loadedTypes[10] {
+	if e.loadedTypes[9] {
 		return e.Plans, nil
 	}
 	return nil, &NotLoadedError{edge: "plans"}
@@ -240,7 +224,7 @@ func (e ConversationEdges) PlansOrErr() ([]*ConversationPlan, error) {
 // QuestionWaitsOrErr returns the QuestionWaits value or an error if the edge
 // was not loaded in eager-loading.
 func (e ConversationEdges) QuestionWaitsOrErr() ([]*QuestionWait, error) {
-	if e.loadedTypes[11] {
+	if e.loadedTypes[10] {
 		return e.QuestionWaits, nil
 	}
 	return nil, &NotLoadedError{edge: "question_waits"}
@@ -249,7 +233,7 @@ func (e ConversationEdges) QuestionWaitsOrErr() ([]*QuestionWait, error) {
 // QueueOperationsOrErr returns the QueueOperations value or an error if the edge
 // was not loaded in eager-loading.
 func (e ConversationEdges) QueueOperationsOrErr() ([]*QueueOperation, error) {
-	if e.loadedTypes[12] {
+	if e.loadedTypes[11] {
 		return e.QueueOperations, nil
 	}
 	return nil, &NotLoadedError{edge: "queue_operations"}
@@ -260,7 +244,7 @@ func (e ConversationEdges) QueueOperationsOrErr() ([]*QueueOperation, error) {
 func (e ConversationEdges) ResidentAgentsOrErr() (*ResidentAgent, error) {
 	if e.ResidentAgents != nil {
 		return e.ResidentAgents, nil
-	} else if e.loadedTypes[13] {
+	} else if e.loadedTypes[12] {
 		return nil, &NotFoundError{label: residentagent.Label}
 	}
 	return nil, &NotLoadedError{edge: "resident_agents"}
@@ -269,7 +253,7 @@ func (e ConversationEdges) ResidentAgentsOrErr() (*ResidentAgent, error) {
 // SubmissionsOrErr returns the Submissions value or an error if the edge
 // was not loaded in eager-loading.
 func (e ConversationEdges) SubmissionsOrErr() ([]*Submission, error) {
-	if e.loadedTypes[14] {
+	if e.loadedTypes[13] {
 		return e.Submissions, nil
 	}
 	return nil, &NotLoadedError{edge: "submissions"}
@@ -278,7 +262,7 @@ func (e ConversationEdges) SubmissionsOrErr() ([]*Submission, error) {
 // RunsOrErr returns the Runs value or an error if the edge
 // was not loaded in eager-loading.
 func (e ConversationEdges) RunsOrErr() ([]*Run, error) {
-	if e.loadedTypes[15] {
+	if e.loadedTypes[14] {
 		return e.Runs, nil
 	}
 	return nil, &NotLoadedError{edge: "runs"}
@@ -295,7 +279,7 @@ func (*Conversation) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case conversation.FieldStreamFloor, conversation.FieldUpdatedAt, conversation.FieldContextFloor, conversation.FieldManualOrder, conversation.FieldQueueVersion, conversation.FieldReadSequence, conversation.FieldBranchAfterMessageSequence:
 			values[i] = new(sql.NullInt64)
-		case conversation.FieldID, conversation.FieldAccountID, conversation.FieldTitle, conversation.FieldKind, conversation.FieldCwd, conversation.FieldColor, conversation.FieldModelAlias, conversation.FieldReasoningEffort, conversation.FieldRuntimeMode, conversation.FieldGroupID, conversation.FieldAvatarPath, conversation.FieldBranchSourceID, conversation.FieldBranchSourceTitle, conversation.FieldKnowledgePageID:
+		case conversation.FieldID, conversation.FieldAccountID, conversation.FieldTitle, conversation.FieldKind, conversation.FieldCwd, conversation.FieldColor, conversation.FieldModelAlias, conversation.FieldReasoningEffort, conversation.FieldRuntimeMode, conversation.FieldGroupID, conversation.FieldAvatarPath, conversation.FieldBranchSourceID, conversation.FieldBranchSourceTitle:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -493,12 +477,6 @@ func (_m *Conversation) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.BranchAfterMessageSequence = value.Int64
 			}
-		case conversation.FieldKnowledgePageID:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field knowledge_page_id", values[i])
-			} else if value.Valid {
-				_m.KnowledgePageID = value.String
-			}
 		case conversation.FieldMeta:
 			if value, ok := values[i].(*[]byte); !ok {
 				return fmt.Errorf("unexpected type %T for field meta", values[i])
@@ -558,11 +536,6 @@ func (_m *Conversation) QueryDelegations() *DelegationQuery {
 // QueryEvents queries the "events" edge of the Conversation entity.
 func (_m *Conversation) QueryEvents() *EventQuery {
 	return NewConversationClient(_m.config).QueryEvents(_m)
-}
-
-// QueryGoals queries the "goals" edge of the Conversation entity.
-func (_m *Conversation) QueryGoals() *GoalQuery {
-	return NewConversationClient(_m.config).QueryGoals(_m)
 }
 
 // QueryMessages queries the "messages" edge of the Conversation entity.
@@ -711,9 +684,6 @@ func (_m *Conversation) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("branch_after_message_sequence=")
 	builder.WriteString(fmt.Sprintf("%v", _m.BranchAfterMessageSequence))
-	builder.WriteString(", ")
-	builder.WriteString("knowledge_page_id=")
-	builder.WriteString(_m.KnowledgePageID)
 	builder.WriteString(", ")
 	builder.WriteString("meta=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Meta))

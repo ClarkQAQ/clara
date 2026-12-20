@@ -42,7 +42,7 @@ func (s *Service) deliveredImageInputs(ctx context.Context, j job) ([]imageInput
 	err := s.DB.Read(ctx, func(tx *ent.Tx) error {
 		rows, err := tx.Message.Query().Where(message.ConversationIDEQ(j.conversation), message.SendKeyEQ(""),
 			message.HasTurnInputsWith(turninput.TurnIDEQ(j.turn), turninput.DeliveredEQ(true))).
-			Select(message.FieldKey, message.FieldReferenceSequence, message.FieldRole, message.FieldAttachment, message.FieldChannelID, message.FieldChannelLabel, message.FieldChannelSource, message.FieldCreatedAt).
+			Select(message.FieldKey, message.FieldRole, message.FieldAttachment, message.FieldChannelID, message.FieldChannelLabel, message.FieldChannelSource, message.FieldCreatedAt).
 			Order(message.ByID()).All(ctx)
 		if err != nil {
 			return err

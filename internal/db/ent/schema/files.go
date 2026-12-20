@@ -3,7 +3,7 @@ package schema
 import (
 	"encoding/json"
 
-	"clara/internal/id"
+	"clara/pkg/util/id"
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
@@ -46,7 +46,6 @@ func (File) Fields() []ent.Field {
 		field.Bytes("path_hash").MinLen(32).MaxLen(32),
 		field.String("origin_conversation_id").Default(""),
 		field.String("origin_conversation_title").Default(""),
-		field.String("attachment_submission_key").Default(""),
 	}
 }
 

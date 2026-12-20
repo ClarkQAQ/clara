@@ -60,8 +60,7 @@ type BalanceEntry struct {
 func (e BalanceEntry) ID() string {
 	source := "adjustment"
 	if isCharge(e.Kind) {
-		// Legacy cursors call the charge table "model".
-		source = "model"
+		source = "charge"
 	}
 	return strconv.FormatInt(e.CreatedAt, 10) + ":" + strconv.FormatInt(e.id, 10) + ":" + source
 }
@@ -84,10 +83,10 @@ func parseBalanceCursor(cursor string) (int64, int64, bool, error) {
 		return 0, 0, false, ErrInvalid
 	}
 	sequence, err := strconv.ParseInt(id, 10, 64)
-	if err != nil || sequence <= 0 || source != "model" && source != "adjustment" {
+	if err != nil || sequence <= 0 || source != "charge" && source != "adjustment" {
 		return 0, 0, false, ErrInvalid
 	}
-	return timestamp, sequence, source == "model", nil
+	return timestamp, sequence, source == "charge", nil
 }
 
 func isCharge(kind string) bool {

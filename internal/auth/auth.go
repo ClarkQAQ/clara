@@ -19,8 +19,8 @@ import (
 	"clara/internal/db/ent"
 	entaccount "clara/internal/db/ent/account"
 	"clara/internal/db/entstore"
-	"clara/internal/id"
 	"clara/internal/runtimesettings"
+	"clara/pkg/util/id"
 )
 
 type Service struct {

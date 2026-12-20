@@ -32,8 +32,6 @@ type transferUploadPlan struct {
 	ExpiresAt int64             `json:"expiresAt,omitempty"`
 }
 
-var errUploadRevisionRequired = errors.New("upload requires the current revision")
-
 func (s *Server) prepareTransferUpload(w http.ResponseWriter, r *http.Request, account string) {
 	var req struct {
 		transferUploadIntent

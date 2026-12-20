@@ -20,6 +20,8 @@ go run ./examples/web -root /path/to/workspace -store .clara-core/sessions
 
 The terminal example resumes sessions with `-resume SESSION_ID`; the Web example accepts a pasted session ID. When creating the directory specified by `-store`, the host creates missing parents. Point `-store` at the original directory to continue existing sessions.
 
+Clara Cloud and Clara Code share `clara/pkg/util/id`. New session, run, and task IDs use TypeID with a UUIDv7 suffix of 26 characters. Treat IDs as opaque strings. Existing sessions retain their original IDs.
+
 In these examples, file tools and `exec_command.workdir` use workspace paths. Starting with `-root examples/web` makes `/` refer to `examples/web` and `/main.go` refer to its `main.go`. Shell output can still contain host paths.
 
 The terminal example supports `/plan`, `/agent`, `/cancel`, `/follow TEXT`, `/answer JSON`, `/goal TEXT`, `/pause`, `/resume`, and `/wait`. Ordinary messages submitted during a turn become steering input. Web uses the same session interface and displays model and tool events over SSE. The Web example is intended for local, single-user use and listens on loopback by default. Shell commands run with the host user's permissions. Hosts that need isolation can inject a restricted Runner or an authorization callback.

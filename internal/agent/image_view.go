@@ -16,11 +16,11 @@ import (
 	"clara/internal/agentfs"
 	"clara/internal/blob"
 	"clara/internal/db/entstore"
-	"clara/internal/id"
 	"clara/internal/relay"
 	"clara/internal/secret"
 	"clara/pkg/model"
 	"clara/pkg/tool"
+	"clara/pkg/util/id"
 )
 
 const (

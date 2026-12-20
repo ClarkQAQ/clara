@@ -9,8 +9,8 @@ import (
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/tooloutput"
 	"clara/internal/db/entstore"
-	"clara/internal/id"
 	"clara/pkg/core"
+	"clara/pkg/util/id"
 )
 
 type conversationOutputs struct {

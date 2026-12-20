@@ -416,11 +416,12 @@ func TestVibePayMultipleSources(t *testing.T) {
 		ctx := t.Context()
 		f.changeCatalog(t, func(c *billing.Settings) {
 			for i, price := range []string{"17.995", "17.99", "7.985"} {
-				c.Tiers = append(c.Tiers, billing.Tier{ID: fmt.Sprintf("basic%d", i), Name: fmt.Sprintf("basic%d", i), DefaultDuration: 720 * time.Hour, Published: true, Unlimited: true,
-					Offers: []billing.Offer{{ID: "monthly", Name: "Term", Price: price, Duration: 720 * time.Hour}}})
+				id := fmt.Sprintf("basic%d", i)
+				c.Plans = append(c.Plans, billing.Plan{ID: id, Name: id, Term: "monthly", Published: true})
+				c.Tiers = append(c.Tiers, billing.Tier{ID: id, PlanID: id, Price: price, Unlimited: true})
 			}
 		})
-		sub := func(id string) *v1.BillingPurchase { return &v1.BillingPurchase{TierId: id, OfferId: "monthly"} }
+		sub := func(id string) *v1.BillingPurchase { return &v1.BillingPurchase{TierId: id, OfferId: id} }
 		first := f.create(t, sub("pro"), "open").Order
 		if _, err := f.Billing.NotifyPayment(f.notify(t, first, nil)); err != nil {
 			t.Fatal(err)
@@ -683,14 +684,14 @@ func TestVibePayUpgradeAndRedeem(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
 		f := setupVibe(t, db)
 		f.changeCatalog(t, func(c *billing.Settings) {
-			c.Tiers = append(c.Tiers, billing.Tier{ID: "plus", Name: "Plus", Published: true, Unlimited: true, DefaultDuration: 720 * time.Hour,
-				Offers: []billing.Offer{{ID: "period", Name: "Term", Price: "48", Duration: 720 * time.Hour}}})
+			c.Plans = append(c.Plans, billing.Plan{ID: "plus", Name: "Plus", Term: "monthly", Published: true})
+			c.Tiers = append(c.Tiers, billing.Tier{ID: "plus", PlanID: "plus", Price: "48", Unlimited: true})
 		})
-		first := f.create(t, &v1.BillingPurchase{TierId: "pro", OfferId: "monthly"}, "start").Order
+		first := f.create(t, &v1.BillingPurchase{TierId: "pro", OfferId: "pro"}, "start").Order
 		if _, err := f.Billing.NotifyPayment(f.notify(t, first, nil)); err != nil {
 			t.Fatal(err)
 		}
-		upgrade := f.create(t, &v1.BillingPurchase{TierId: "plus", OfferId: "period"}, "upgrade")
+		upgrade := f.create(t, &v1.BillingPurchase{TierId: "plus", OfferId: "plus"}, "upgrade")
 		if upgrade.Order.Due != "20" || upgrade.Order.Credit != "28" || upgrade.RedirectUrl == "" {
 			t.Fatal(upgrade.Order)
 		}
@@ -700,7 +701,7 @@ func TestVibePayUpgradeAndRedeem(t *testing.T) {
 				t.Fatalf("upgrade %v %v", updated, err)
 			}
 		}
-		code, err := f.Billing.CreateCode(t.Context(), audit.Actor{}, billing.Code{TierID: "pro", Duration: time.Hour})
+		code, err := f.Billing.CreateCode(t.Context(), audit.Actor{}, billing.Code{TierID: "pro"})
 		if err != nil {
 			t.Fatal(err)
 		}

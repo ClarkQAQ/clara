@@ -52,7 +52,6 @@ func (Conversation) Fields() []ent.Field {
 		field.String("branch_source_title").Default(""),
 		field.Int64("branch_after_message_sequence").Default(0),
 
-		field.String("knowledge_page_id").Default(""),
 		field.JSON("meta", json.RawMessage{}).Optional().Default(json.RawMessage("{}")),
 	}
 }
@@ -67,7 +66,6 @@ func (Conversation) Edges() []ent.Edge {
 		edge.To("conversation_title_jobs", ConversationTitleJob.Type).Unique().Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("delegations", Delegation.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("events", Event.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
-		edge.To("goals", Goal.Type).Unique().Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("messages", Message.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("plans", ConversationPlan.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("question_waits", QuestionWait.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
@@ -84,6 +82,5 @@ func (Conversation) Indexes() []ent.Index {
 		index.Fields("updated_at").StorageKey("temporary_conversations_by_activity").Annotations(entsql.IndexWhere("temporary=TRUE")),
 		index.Fields("account_id", "group_id").StorageKey("conversations_account_group"),
 		index.Fields("account_id", "updated_at").StorageKey("conversations_account").Annotations(entsql.DescColumns("updated_at")),
-		index.Fields("account_id", "knowledge_page_id").Unique().StorageKey("account_knowledge_conversation").Annotations(entsql.IndexWhere("knowledge_page_id <> ''")),
 	}
 }

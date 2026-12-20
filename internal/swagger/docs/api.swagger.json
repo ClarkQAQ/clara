@@ -2928,34 +2928,6 @@
         ]
       }
     },
-    "/cloud.v1.CloudService/GetGoal": {
-      "post": {
-        "summary": "GetGoal reads an ordinary conversation's current goal and budget usage.",
-        "operationId": "CloudService_GetGoal",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1GetGoalResponse"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "description": "Gets the current goal of the specified ordinary conversation.",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/v1GetGoalRequest"
-            }
-          }
-        ],
-        "tags": [
-          "CloudService"
-        ]
-      }
-    },
     "/cloud.v1.CloudService/GetHomeGreetings": {
       "post": {
         "summary": "GetHomeGreetings reads the signed-in account's home greetings and restores defaults when the list is missing or empty.",
@@ -4279,36 +4251,6 @@
         "tags": [
           "CloudService"
         ]
-      }
-    },
-    "/cloud.v1.CloudService/MarkAutomationMessageRead": {
-      "post": {
-        "summary": "MarkAutomationMessageRead is deprecated. It only verifies access to the inbox message.",
-        "description": "The personal Agent advances processing state when it reads a message. Read that state with ListAutomationMessages.",
-        "operationId": "CloudService_MarkAutomationMessageRead",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1MarkAutomationMessageReadResponse"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "description": "MarkAutomationMessageReadRequest is a deprecated compatibility request that only checks message access.",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/v1MarkAutomationMessageReadRequest"
-            }
-          }
-        ],
-        "tags": [
-          "CloudService"
-        ],
-        "deprecated": true
       }
     },
     "/cloud.v1.CloudService/MarkConversationRead": {
@@ -5645,35 +5587,6 @@
         ]
       }
     },
-    "/cloud.v1.CloudService/SetGoal": {
-      "post": {
-        "summary": "SetGoal is retained for older clients. Independent goal writes are retired.",
-        "operationId": "CloudService_SetGoal",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1SetGoalResponse"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "description": "Starts, pauses, resumes, or stops an ongoing goal in an ordinary conversation.",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/v1SetGoalRequest"
-            }
-          }
-        ],
-        "tags": [
-          "CloudService"
-        ],
-        "deprecated": true
-      }
-    },
     "/cloud.v1.CloudService/SetLogRetention": {
       "post": {
         "summary": "SetLogRetention updates retention policies for request and audit logs.",
@@ -6640,34 +6553,6 @@
         ]
       }
     },
-    "/cloud.v1.PagesService/OpenPageChat": {
-      "post": {
-        "summary": "OpenPageChat is a compatibility endpoint that resumes or creates a visible ordinary conversation using page context metadata.",
-        "operationId": "PagesService_OpenPageChat",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1OpenKnowledgePageChatResponse"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/v1KnowledgePageKey"
-            }
-          }
-        ],
-        "tags": [
-          "PagesService"
-        ],
-        "deprecated": true
-      }
-    },
     "/cloud.v1.PagesService/SearchPages": {
       "post": {
         "summary": "SearchPages searches pages the account can access.",
@@ -7555,21 +7440,6 @@
       },
       "description": "AgentTickDelivery is an outgoing message batch accepted during a heartbeat."
     },
-    "v1AgentTickFinding": {
-      "type": "object",
-      "properties": {
-        "title": {
-          "type": "string"
-        },
-        "summary": {
-          "type": "string"
-        },
-        "url": {
-          "type": "string"
-        }
-      },
-      "description": "AgentTickFinding is a finding retained by a legacy web check."
-    },
     "v1AgentTickRun": {
       "type": "object",
       "properties": {
@@ -7604,21 +7474,7 @@
         "checked": {
           "type": "integer",
           "format": "int64",
-          "description": "Number of reported checks. Older runs counted web clues."
-        },
-        "findings": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/v1AgentTickFinding"
-          }
-        },
-        "notificationState": {
-          "type": "string",
-          "description": "Delivery state and destination of the legacy notification, when present."
-        },
-        "notificationChannel": {
-          "type": "string"
+          "description": "Number of checks reported by the Agent."
         },
         "organizationState": {
           "type": "string",
@@ -7631,17 +7487,13 @@
         "organizationReason": {
           "type": "string"
         },
-        "webReason": {
-          "type": "string",
-          "description": "Stable identifier for the result of a legacy web check."
-        },
         "deliveries": {
           "type": "array",
           "items": {
             "type": "object",
             "$ref": "#/definitions/v1AgentTickDelivery"
           },
-          "description": "Outgoing message batches in send order, including the legacy notification if present."
+          "description": "Outgoing message batches in send order."
         }
       },
       "description": "AgentTickRun reports an execution of the personal Agent's heartbeat."
@@ -8105,11 +7957,6 @@
           "type": "string",
           "description": "Subject tag supplied by the sender."
         },
-        "readAt": {
-          "type": "string",
-          "format": "int64",
-          "description": "Deprecated account-owner read time in Unix milliseconds. Only historical values are preserved."
-        },
         "readByClara": {
           "type": "boolean",
           "description": "Whether the personal Agent has successfully read the message content."
@@ -8260,13 +8107,6 @@
         },
         "currency": {
           "type": "string"
-        },
-        "tiers": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/v1SubscriptionTier"
-          }
         },
         "defaultTierId": {
           "type": "string",
@@ -8895,10 +8735,6 @@
           "type": "string",
           "format": "int64",
           "description": "Sequence number for ordering and paginating messages."
-        },
-        "disliked": {
-          "type": "boolean",
-          "description": "Negative feedback flag for compatibility with older clients."
         },
         "proposal": {
           "description": "Plan proposal included in this message. Omitted for ordinary messages.",
@@ -11610,10 +11446,6 @@
           "type": "boolean",
           "description": "Whether older messages precede the earliest message on the current page."
         },
-        "planMode": {
-          "type": "boolean",
-          "description": "Legacy plan mode flag. Always false for the personal Agent."
-        },
         "queue": {
           "description": "Current message queue state.",
           "allOf": [
@@ -11822,30 +11654,6 @@
         }
       },
       "description": "GetDiagnosticsResponse returns a deployment-wide diagnostics snapshot."
-    },
-    "v1GetGoalRequest": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Ordinary conversation ID."
-        }
-      },
-      "description": "Gets the current goal of the specified ordinary conversation."
-    },
-    "v1GetGoalResponse": {
-      "type": "object",
-      "properties": {
-        "goal": {
-          "description": "Current conversation goal. Omitted if there is no goal.",
-          "allOf": [
-            {
-              "$ref": "#/definitions/v1Goal"
-            }
-          ]
-        }
-      },
-      "description": "Current goal state and budget."
     },
     "v1GetHomeGreetingsRequest": {
       "type": "object",
@@ -12293,48 +12101,6 @@
         }
       },
       "description": "Current account token and storage usage and quotas."
-    },
-    "v1Goal": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Goal ID."
-        },
-        "objective": {
-          "type": "string",
-          "description": "Goal description."
-        },
-        "state": {
-          "type": "string",
-          "description": "Current status, such as active, paused, blocked, stopped, or budget_exhausted."
-        },
-        "summary": {
-          "type": "string",
-          "description": "Current saved summary of goal progress."
-        },
-        "turnBudget": {
-          "type": "string",
-          "format": "int64",
-          "description": "Maximum number of turns available to this goal. Zero is unlimited."
-        },
-        "turnsUsed": {
-          "type": "string",
-          "format": "int64",
-          "description": "Number of turns used by this goal."
-        },
-        "tokenBudget": {
-          "type": "string",
-          "format": "int64",
-          "description": "Maximum model tokens available to this goal. Zero is unlimited."
-        },
-        "tokensUsed": {
-          "type": "string",
-          "format": "int64",
-          "description": "Number of model tokens used by this goal."
-        }
-      },
-      "description": "An ordinary conversation's ongoing goal and its execution budget."
     },
     "v1IssueLoginLinkRequest": {
       "type": "object",
@@ -13886,24 +13652,6 @@
       },
       "description": "ManagedModel describes an administrator-configured model, routing candidates, and pricing."
     },
-    "v1MarkAutomationMessageReadRequest": {
-      "type": "object",
-      "properties": {
-        "automationId": {
-          "type": "string",
-          "description": "ID of the automation rule that owns the message."
-        },
-        "messageId": {
-          "type": "string",
-          "description": "Message ID to check for access."
-        }
-      },
-      "description": "MarkAutomationMessageReadRequest is a deprecated compatibility request that only checks message access."
-    },
-    "v1MarkAutomationMessageReadResponse": {
-      "type": "object",
-      "description": "MarkAutomationMessageReadResponse confirms the caller can access the message."
-    },
     "v1MarkConversationReadRequest": {
       "type": "object",
       "properties": {
@@ -14405,14 +14153,6 @@
           "type": "string"
         },
         "issuer": {
-          "type": "string"
-        }
-      }
-    },
-    "v1OpenKnowledgePageChatResponse": {
-      "type": "object",
-      "properties": {
-        "conversationId": {
           "type": "string"
         }
       }
@@ -14939,10 +14679,6 @@
             "type": "object",
             "$ref": "#/definitions/v1KnowledgeReference"
           }
-        },
-        "knowledgeEdit": {
-          "type": "boolean",
-          "description": "Compatibility field for older clients. Account roles and work mode now determine write access to materials."
         },
         "knowledgeContext": {
           "description": "Page context captured at submission.",
@@ -16315,10 +16051,6 @@
           },
           "description": "Team knowledge sources explicitly selected for this turn."
         },
-        "knowledgeEdit": {
-          "type": "boolean",
-          "description": "Compatibility field for older clients. Account roles and work mode now determine write access to materials."
-        },
         "knowledgeContext": {
           "description": "Explicit knowledge context. Omit to capture the conversation default, or pass an empty message to skip the default for this submission.",
           "allOf": [
@@ -16572,48 +16304,6 @@
     "v1SetDeviceEnabledResponse": {
       "type": "object"
     },
-    "v1SetGoalRequest": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Ordinary conversation ID."
-        },
-        "action": {
-          "type": "string",
-          "description": "Goal action, one of start, pause, resume, or stop."
-        },
-        "objective": {
-          "type": "string",
-          "description": "Goal text for start, up to 8192 bytes."
-        },
-        "turnBudget": {
-          "type": "string",
-          "format": "int64",
-          "description": "Turn budget for start. Zero is unlimited."
-        },
-        "tokenBudget": {
-          "type": "string",
-          "format": "int64",
-          "description": "Model token budget for start. Zero is unlimited."
-        }
-      },
-      "description": "Starts, pauses, resumes, or stops an ongoing goal in an ordinary conversation."
-    },
-    "v1SetGoalResponse": {
-      "type": "object",
-      "properties": {
-        "goal": {
-          "description": "Created or updated goal.",
-          "allOf": [
-            {
-              "$ref": "#/definitions/v1Goal"
-            }
-          ]
-        }
-      },
-      "description": "Goal state and usage after the change."
-    },
     "v1SetLogRetentionRequest": {
       "type": "object",
       "properties": {
@@ -16659,12 +16349,8 @@
           "type": "string",
           "description": "ID of the message to rate."
         },
-        "disliked": {
-          "type": "boolean",
-          "description": "Negative feedback flag for older clients. Used only when feedback is omitted."
-        },
         "feedback": {
-          "description": "New feedback. Explicitly specifying no feedback clears it. When omitted, uses disliked.",
+          "description": "The selected feedback. An unspecified value clears it.",
           "allOf": [
             {
               "$ref": "#/definitions/v1MessageFeedback"
@@ -16898,14 +16584,6 @@
         "color": {
           "type": "string",
           "description": "Group color as hexadecimal RGB. Omit to keep the current value, or supply an empty string to clear it."
-        },
-        "memoryMode": {
-          "type": "string",
-          "description": "Deprecated project memory mode."
-        },
-        "instructions": {
-          "type": "string",
-          "description": "Deprecated inline project instructions. Project instructions are stored in a workspace file."
         },
         "pinned": {
           "type": "boolean",
@@ -17630,10 +17308,6 @@
           "type": "string",
           "format": "int64",
           "description": "End of the recovery period in Unix milliseconds."
-        },
-        "conversationFile": {
-          "type": "boolean",
-          "description": "Whether this item is an attachment from a conversation."
         },
         "libraryKind": {
           "type": "string",

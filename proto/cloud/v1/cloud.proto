@@ -259,12 +259,6 @@ service CloudService {
   rpc GetTaskHistory(GetTaskHistoryRequest) returns (GetTaskHistoryResponse);
   // GetToolCallDetails reads tool call arguments, results, and truncation information in the current conversation.
   rpc GetToolCallDetails(GetToolCallDetailsRequest) returns (GetToolCallDetailsResponse);
-  // GetGoal reads an ordinary conversation's current goal and budget usage.
-  rpc GetGoal(GetGoalRequest) returns (GetGoalResponse);
-  // SetGoal is retained for older clients. Independent goal writes are retired.
-  rpc SetGoal(SetGoalRequest) returns (SetGoalResponse) {
-    option deprecated = true;
-  }
   // DeleteConversation deletes the specified ordinary conversation.
   rpc DeleteConversation(DeleteConversationRequest) returns (DeleteConversationResponse);
   // GetTimeline paginates conversation messages, turns, execution events, and queue state.
@@ -366,12 +360,6 @@ service CloudService {
   rpc ListAutomationMessages(ListAutomationMessagesRequest) returns (ListAutomationMessagesResponse);
   // AddAutomationMessage adds a message to the automation inbox and triggers personal Agent processing.
   rpc AddAutomationMessage(AddAutomationMessageRequest) returns (AddAutomationMessageResponse);
-  // MarkAutomationMessageRead is deprecated. It only verifies access to the inbox message.
-  //
-  // The personal Agent advances processing state when it reads a message. Read that state with ListAutomationMessages.
-  rpc MarkAutomationMessageRead(MarkAutomationMessageReadRequest) returns (MarkAutomationMessageReadResponse) {
-    option deprecated = true;
-  }
   // DeleteAutomationMessage deletes the specified automation inbox message.
   rpc DeleteAutomationMessage(DeleteAutomationMessageRequest) returns (DeleteAutomationMessageResponse);
   // RunAutomationNow immediately triggers a cron rule that supports manual execution.

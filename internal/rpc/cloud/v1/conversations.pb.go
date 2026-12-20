@@ -806,8 +806,6 @@ type ChatMessage struct {
 	CreatedAt int64 `protobuf:"varint,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// Sequence number for ordering and paginating messages.
 	Sequence int64 `protobuf:"varint,7,opt,name=sequence,proto3" json:"sequence,omitempty"`
-	// Negative feedback flag for compatibility with older clients.
-	Disliked bool `protobuf:"varint,9,opt,name=disliked,proto3" json:"disliked,omitempty"`
 	// Plan proposal included in this message. Omitted for ordinary messages.
 	Proposal *ProposedPlan `protobuf:"bytes,10,opt,name=proposal,proto3" json:"proposal,omitempty"`
 	// ID of the associated external channel or web UI.
@@ -918,13 +916,6 @@ func (x *ChatMessage) GetSequence() int64 {
 		return x.Sequence
 	}
 	return 0
-}
-
-func (x *ChatMessage) GetDisliked() bool {
-	if x != nil {
-		return x.Disliked
-	}
-	return false
 }
 
 func (x *ChatMessage) GetProposal() *ProposedPlan {
@@ -4043,10 +4034,6 @@ type SendMessageRequest struct {
 	WithdrawnMessageId string `protobuf:"bytes,12,opt,name=withdrawn_message_id,json=withdrawnMessageId,proto3" json:"withdrawn_message_id,omitempty"`
 	// Team knowledge sources explicitly selected for this turn.
 	KnowledgeReferences []*KnowledgeReference `protobuf:"bytes,13,rep,name=knowledge_references,json=knowledgeReferences,proto3" json:"knowledge_references,omitempty"`
-	// Compatibility field for older clients. Account roles and work mode now determine write access to materials.
-	//
-	// Deprecated: Marked as deprecated in cloud/v1/conversations.proto.
-	KnowledgeEdit bool `protobuf:"varint,14,opt,name=knowledge_edit,json=knowledgeEdit,proto3" json:"knowledge_edit,omitempty"`
 	// Explicit knowledge context. Omit to capture the conversation default, or pass an empty message to skip the default for this submission.
 	KnowledgeContext *KnowledgeReference `protobuf:"bytes,15,opt,name=knowledge_context,json=knowledgeContext,proto3" json:"knowledge_context,omitempty"`
 	// When present, determines text, draft, skills and explicit knowledge references.
@@ -4174,14 +4161,6 @@ func (x *SendMessageRequest) GetKnowledgeReferences() []*KnowledgeReference {
 		return x.KnowledgeReferences
 	}
 	return nil
-}
-
-// Deprecated: Marked as deprecated in cloud/v1/conversations.proto.
-func (x *SendMessageRequest) GetKnowledgeEdit() bool {
-	if x != nil {
-		return x.KnowledgeEdit
-	}
-	return false
 }
 
 func (x *SendMessageRequest) GetKnowledgeContext() *KnowledgeReference {
@@ -4645,10 +4624,6 @@ type QueuedMessage struct {
 	// Original text of the associated question.
 	QuestionQuote       string                `protobuf:"bytes,10,opt,name=question_quote,json=questionQuote,proto3" json:"question_quote,omitempty"`
 	KnowledgeReferences []*KnowledgeReference `protobuf:"bytes,11,rep,name=knowledge_references,json=knowledgeReferences,proto3" json:"knowledge_references,omitempty"`
-	// Compatibility field for older clients. Account roles and work mode now determine write access to materials.
-	//
-	// Deprecated: Marked as deprecated in cloud/v1/conversations.proto.
-	KnowledgeEdit bool `protobuf:"varint,12,opt,name=knowledge_edit,json=knowledgeEdit,proto3" json:"knowledge_edit,omitempty"`
 	// Page context captured at submission.
 	KnowledgeContext *KnowledgeReference `protobuf:"bytes,13,opt,name=knowledge_context,json=knowledgeContext,proto3" json:"knowledge_context,omitempty"`
 	// Original inline references and text for queue display and withdrawal.
@@ -4762,14 +4737,6 @@ func (x *QueuedMessage) GetKnowledgeReferences() []*KnowledgeReference {
 		return x.KnowledgeReferences
 	}
 	return nil
-}
-
-// Deprecated: Marked as deprecated in cloud/v1/conversations.proto.
-func (x *QueuedMessage) GetKnowledgeEdit() bool {
-	if x != nil {
-		return x.KnowledgeEdit
-	}
-	return false
 }
 
 func (x *QueuedMessage) GetKnowledgeContext() *KnowledgeReference {
@@ -6154,9 +6121,7 @@ type SetMessageFeedbackRequest struct {
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// ID of the message to rate.
 	MessageId string `protobuf:"bytes,2,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
-	// Negative feedback flag for older clients. Used only when feedback is omitted.
-	Disliked bool `protobuf:"varint,3,opt,name=disliked,proto3" json:"disliked,omitempty"`
-	// New feedback. Explicitly specifying no feedback clears it. When omitted, uses disliked.
+	// The selected feedback. An unspecified value clears it.
 	Feedback      *MessageFeedback `protobuf:"varint,4,opt,name=feedback,proto3,enum=cloud.v1.MessageFeedback,oneof" json:"feedback,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -6204,13 +6169,6 @@ func (x *SetMessageFeedbackRequest) GetMessageId() string {
 		return x.MessageId
 	}
 	return ""
-}
-
-func (x *SetMessageFeedbackRequest) GetDisliked() bool {
-	if x != nil {
-		return x.Disliked
-	}
-	return false
 }
 
 func (x *SetMessageFeedbackRequest) GetFeedback() MessageFeedback {
@@ -6412,335 +6370,6 @@ func (x *GetToolCallDetailsResponse) GetOutputTruncated() bool {
 	return false
 }
 
-// An ordinary conversation's ongoing goal and its execution budget.
-type Goal struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Goal ID.
-	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// Goal description.
-	Objective string `protobuf:"bytes,2,opt,name=objective,proto3" json:"objective,omitempty"`
-	// Current status, such as active, paused, blocked, stopped, or budget_exhausted.
-	State string `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
-	// Current saved summary of goal progress.
-	Summary string `protobuf:"bytes,4,opt,name=summary,proto3" json:"summary,omitempty"`
-	// Maximum number of turns available to this goal. Zero is unlimited.
-	TurnBudget int64 `protobuf:"varint,5,opt,name=turn_budget,json=turnBudget,proto3" json:"turn_budget,omitempty"`
-	// Number of turns used by this goal.
-	TurnsUsed int64 `protobuf:"varint,6,opt,name=turns_used,json=turnsUsed,proto3" json:"turns_used,omitempty"`
-	// Maximum model tokens available to this goal. Zero is unlimited.
-	TokenBudget int64 `protobuf:"varint,7,opt,name=token_budget,json=tokenBudget,proto3" json:"token_budget,omitempty"`
-	// Number of model tokens used by this goal.
-	TokensUsed    int64 `protobuf:"varint,8,opt,name=tokens_used,json=tokensUsed,proto3" json:"tokens_used,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *Goal) Reset() {
-	*x = Goal{}
-	mi := &file_cloud_v1_conversations_proto_msgTypes[85]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *Goal) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*Goal) ProtoMessage() {}
-
-func (x *Goal) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_conversations_proto_msgTypes[85]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use Goal.ProtoReflect.Descriptor instead.
-func (*Goal) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{85}
-}
-
-func (x *Goal) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *Goal) GetObjective() string {
-	if x != nil {
-		return x.Objective
-	}
-	return ""
-}
-
-func (x *Goal) GetState() string {
-	if x != nil {
-		return x.State
-	}
-	return ""
-}
-
-func (x *Goal) GetSummary() string {
-	if x != nil {
-		return x.Summary
-	}
-	return ""
-}
-
-func (x *Goal) GetTurnBudget() int64 {
-	if x != nil {
-		return x.TurnBudget
-	}
-	return 0
-}
-
-func (x *Goal) GetTurnsUsed() int64 {
-	if x != nil {
-		return x.TurnsUsed
-	}
-	return 0
-}
-
-func (x *Goal) GetTokenBudget() int64 {
-	if x != nil {
-		return x.TokenBudget
-	}
-	return 0
-}
-
-func (x *Goal) GetTokensUsed() int64 {
-	if x != nil {
-		return x.TokensUsed
-	}
-	return 0
-}
-
-// Gets the current goal of the specified ordinary conversation.
-type GetGoalRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Ordinary conversation ID.
-	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetGoalRequest) Reset() {
-	*x = GetGoalRequest{}
-	mi := &file_cloud_v1_conversations_proto_msgTypes[86]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetGoalRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetGoalRequest) ProtoMessage() {}
-
-func (x *GetGoalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_conversations_proto_msgTypes[86]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetGoalRequest.ProtoReflect.Descriptor instead.
-func (*GetGoalRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{86}
-}
-
-func (x *GetGoalRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-// Current goal state and budget.
-type GetGoalResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Current conversation goal. Omitted if there is no goal.
-	Goal          *Goal `protobuf:"bytes,1,opt,name=goal,proto3" json:"goal,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetGoalResponse) Reset() {
-	*x = GetGoalResponse{}
-	mi := &file_cloud_v1_conversations_proto_msgTypes[87]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetGoalResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetGoalResponse) ProtoMessage() {}
-
-func (x *GetGoalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_conversations_proto_msgTypes[87]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetGoalResponse.ProtoReflect.Descriptor instead.
-func (*GetGoalResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{87}
-}
-
-func (x *GetGoalResponse) GetGoal() *Goal {
-	if x != nil {
-		return x.Goal
-	}
-	return nil
-}
-
-// Starts, pauses, resumes, or stops an ongoing goal in an ordinary conversation.
-type SetGoalRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Ordinary conversation ID.
-	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// Goal action, one of start, pause, resume, or stop.
-	Action string `protobuf:"bytes,2,opt,name=action,proto3" json:"action,omitempty"`
-	// Goal text for start, up to 8192 bytes.
-	Objective string `protobuf:"bytes,3,opt,name=objective,proto3" json:"objective,omitempty"`
-	// Turn budget for start. Zero is unlimited.
-	TurnBudget int64 `protobuf:"varint,4,opt,name=turn_budget,json=turnBudget,proto3" json:"turn_budget,omitempty"`
-	// Model token budget for start. Zero is unlimited.
-	TokenBudget   int64 `protobuf:"varint,5,opt,name=token_budget,json=tokenBudget,proto3" json:"token_budget,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SetGoalRequest) Reset() {
-	*x = SetGoalRequest{}
-	mi := &file_cloud_v1_conversations_proto_msgTypes[88]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SetGoalRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SetGoalRequest) ProtoMessage() {}
-
-func (x *SetGoalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_conversations_proto_msgTypes[88]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SetGoalRequest.ProtoReflect.Descriptor instead.
-func (*SetGoalRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{88}
-}
-
-func (x *SetGoalRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *SetGoalRequest) GetAction() string {
-	if x != nil {
-		return x.Action
-	}
-	return ""
-}
-
-func (x *SetGoalRequest) GetObjective() string {
-	if x != nil {
-		return x.Objective
-	}
-	return ""
-}
-
-func (x *SetGoalRequest) GetTurnBudget() int64 {
-	if x != nil {
-		return x.TurnBudget
-	}
-	return 0
-}
-
-func (x *SetGoalRequest) GetTokenBudget() int64 {
-	if x != nil {
-		return x.TokenBudget
-	}
-	return 0
-}
-
-// Goal state and usage after the change.
-type SetGoalResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Created or updated goal.
-	Goal          *Goal `protobuf:"bytes,1,opt,name=goal,proto3" json:"goal,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SetGoalResponse) Reset() {
-	*x = SetGoalResponse{}
-	mi := &file_cloud_v1_conversations_proto_msgTypes[89]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SetGoalResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SetGoalResponse) ProtoMessage() {}
-
-func (x *SetGoalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_conversations_proto_msgTypes[89]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SetGoalResponse.ProtoReflect.Descriptor instead.
-func (*SetGoalResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{89}
-}
-
-func (x *SetGoalResponse) GetGoal() *Goal {
-	if x != nil {
-		return x.Goal
-	}
-	return nil
-}
-
 // Confirms review of an interrupted turn's indeterminate external operation.
 type ConfirmInterruptedTurnRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -6754,7 +6383,7 @@ type ConfirmInterruptedTurnRequest struct {
 
 func (x *ConfirmInterruptedTurnRequest) Reset() {
 	*x = ConfirmInterruptedTurnRequest{}
-	mi := &file_cloud_v1_conversations_proto_msgTypes[90]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6766,7 +6395,7 @@ func (x *ConfirmInterruptedTurnRequest) String() string {
 func (*ConfirmInterruptedTurnRequest) ProtoMessage() {}
 
 func (x *ConfirmInterruptedTurnRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_conversations_proto_msgTypes[90]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6779,7 +6408,7 @@ func (x *ConfirmInterruptedTurnRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmInterruptedTurnRequest.ProtoReflect.Descriptor instead.
 func (*ConfirmInterruptedTurnRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{90}
+	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *ConfirmInterruptedTurnRequest) GetId() string {
@@ -6805,7 +6434,7 @@ type ConfirmInterruptedTurnResponse struct {
 
 func (x *ConfirmInterruptedTurnResponse) Reset() {
 	*x = ConfirmInterruptedTurnResponse{}
-	mi := &file_cloud_v1_conversations_proto_msgTypes[91]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6817,7 +6446,7 @@ func (x *ConfirmInterruptedTurnResponse) String() string {
 func (*ConfirmInterruptedTurnResponse) ProtoMessage() {}
 
 func (x *ConfirmInterruptedTurnResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_conversations_proto_msgTypes[91]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6830,7 +6459,7 @@ func (x *ConfirmInterruptedTurnResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmInterruptedTurnResponse.ProtoReflect.Descriptor instead.
 func (*ConfirmInterruptedTurnResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{91}
+	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{86}
 }
 
 // Retries delivery of a reply to an external channel.
@@ -6848,7 +6477,7 @@ type RetryChannelDeliveryRequest struct {
 
 func (x *RetryChannelDeliveryRequest) Reset() {
 	*x = RetryChannelDeliveryRequest{}
-	mi := &file_cloud_v1_conversations_proto_msgTypes[92]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6860,7 +6489,7 @@ func (x *RetryChannelDeliveryRequest) String() string {
 func (*RetryChannelDeliveryRequest) ProtoMessage() {}
 
 func (x *RetryChannelDeliveryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_conversations_proto_msgTypes[92]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6873,7 +6502,7 @@ func (x *RetryChannelDeliveryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RetryChannelDeliveryRequest.ProtoReflect.Descriptor instead.
 func (*RetryChannelDeliveryRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{92}
+	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *RetryChannelDeliveryRequest) GetId() string {
@@ -6906,7 +6535,7 @@ type RetryChannelDeliveryResponse struct {
 
 func (x *RetryChannelDeliveryResponse) Reset() {
 	*x = RetryChannelDeliveryResponse{}
-	mi := &file_cloud_v1_conversations_proto_msgTypes[93]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6918,7 +6547,7 @@ func (x *RetryChannelDeliveryResponse) String() string {
 func (*RetryChannelDeliveryResponse) ProtoMessage() {}
 
 func (x *RetryChannelDeliveryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_conversations_proto_msgTypes[93]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6931,7 +6560,7 @@ func (x *RetryChannelDeliveryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RetryChannelDeliveryResponse.ProtoReflect.Descriptor instead.
 func (*RetryChannelDeliveryResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{93}
+	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{88}
 }
 
 // Updates conversation appearance or model preferences. Only supplied fields are updated.
@@ -6959,7 +6588,7 @@ type SetConversationPresentationRequest struct {
 
 func (x *SetConversationPresentationRequest) Reset() {
 	*x = SetConversationPresentationRequest{}
-	mi := &file_cloud_v1_conversations_proto_msgTypes[94]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6971,7 +6600,7 @@ func (x *SetConversationPresentationRequest) String() string {
 func (*SetConversationPresentationRequest) ProtoMessage() {}
 
 func (x *SetConversationPresentationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_conversations_proto_msgTypes[94]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6984,7 +6613,7 @@ func (x *SetConversationPresentationRequest) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use SetConversationPresentationRequest.ProtoReflect.Descriptor instead.
 func (*SetConversationPresentationRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{94}
+	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *SetConversationPresentationRequest) GetId() string {
@@ -7054,7 +6683,7 @@ type SetConversationPresentationResponse struct {
 
 func (x *SetConversationPresentationResponse) Reset() {
 	*x = SetConversationPresentationResponse{}
-	mi := &file_cloud_v1_conversations_proto_msgTypes[95]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7066,7 +6695,7 @@ func (x *SetConversationPresentationResponse) String() string {
 func (*SetConversationPresentationResponse) ProtoMessage() {}
 
 func (x *SetConversationPresentationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_conversations_proto_msgTypes[95]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7079,7 +6708,7 @@ func (x *SetConversationPresentationResponse) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use SetConversationPresentationResponse.ProtoReflect.Descriptor instead.
 func (*SetConversationPresentationResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{95}
+	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *SetConversationPresentationResponse) GetConversation() *Conversation {
@@ -7102,7 +6731,7 @@ type ControlClaraRequest struct {
 
 func (x *ControlClaraRequest) Reset() {
 	*x = ControlClaraRequest{}
-	mi := &file_cloud_v1_conversations_proto_msgTypes[96]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7114,7 +6743,7 @@ func (x *ControlClaraRequest) String() string {
 func (*ControlClaraRequest) ProtoMessage() {}
 
 func (x *ControlClaraRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_conversations_proto_msgTypes[96]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7127,7 +6756,7 @@ func (x *ControlClaraRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ControlClaraRequest.ProtoReflect.Descriptor instead.
 func (*ControlClaraRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{96}
+	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *ControlClaraRequest) GetId() string {
@@ -7155,7 +6784,7 @@ type ControlClaraResponse struct {
 
 func (x *ControlClaraResponse) Reset() {
 	*x = ControlClaraResponse{}
-	mi := &file_cloud_v1_conversations_proto_msgTypes[97]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7167,7 +6796,7 @@ func (x *ControlClaraResponse) String() string {
 func (*ControlClaraResponse) ProtoMessage() {}
 
 func (x *ControlClaraResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_conversations_proto_msgTypes[97]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7180,7 +6809,7 @@ func (x *ControlClaraResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ControlClaraResponse.ProtoReflect.Descriptor instead.
 func (*ControlClaraResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{97}
+	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{92}
 }
 
 func (x *ControlClaraResponse) GetConversation() *Conversation {
@@ -7209,7 +6838,7 @@ type GetConversationContextRequest struct {
 
 func (x *GetConversationContextRequest) Reset() {
 	*x = GetConversationContextRequest{}
-	mi := &file_cloud_v1_conversations_proto_msgTypes[98]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7221,7 +6850,7 @@ func (x *GetConversationContextRequest) String() string {
 func (*GetConversationContextRequest) ProtoMessage() {}
 
 func (x *GetConversationContextRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_conversations_proto_msgTypes[98]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7234,7 +6863,7 @@ func (x *GetConversationContextRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetConversationContextRequest.ProtoReflect.Descriptor instead.
 func (*GetConversationContextRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{98}
+	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{93}
 }
 
 func (x *GetConversationContextRequest) GetId() string {
@@ -7307,7 +6936,7 @@ type GetConversationContextResponse struct {
 
 func (x *GetConversationContextResponse) Reset() {
 	*x = GetConversationContextResponse{}
-	mi := &file_cloud_v1_conversations_proto_msgTypes[99]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7319,7 +6948,7 @@ func (x *GetConversationContextResponse) String() string {
 func (*GetConversationContextResponse) ProtoMessage() {}
 
 func (x *GetConversationContextResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_conversations_proto_msgTypes[99]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7332,7 +6961,7 @@ func (x *GetConversationContextResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetConversationContextResponse.ProtoReflect.Descriptor instead.
 func (*GetConversationContextResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{99}
+	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{94}
 }
 
 func (x *GetConversationContextResponse) GetCapturedAt() int64 {
@@ -7449,7 +7078,7 @@ type ConversationContextPrefix struct {
 
 func (x *ConversationContextPrefix) Reset() {
 	*x = ConversationContextPrefix{}
-	mi := &file_cloud_v1_conversations_proto_msgTypes[100]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7461,7 +7090,7 @@ func (x *ConversationContextPrefix) String() string {
 func (*ConversationContextPrefix) ProtoMessage() {}
 
 func (x *ConversationContextPrefix) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_conversations_proto_msgTypes[100]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7474,7 +7103,7 @@ func (x *ConversationContextPrefix) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConversationContextPrefix.ProtoReflect.Descriptor instead.
 func (*ConversationContextPrefix) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{100}
+	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{95}
 }
 
 func (x *ConversationContextPrefix) GetReason() string {
@@ -7563,7 +7192,7 @@ type ConversationContextRuntime struct {
 
 func (x *ConversationContextRuntime) Reset() {
 	*x = ConversationContextRuntime{}
-	mi := &file_cloud_v1_conversations_proto_msgTypes[101]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7575,7 +7204,7 @@ func (x *ConversationContextRuntime) String() string {
 func (*ConversationContextRuntime) ProtoMessage() {}
 
 func (x *ConversationContextRuntime) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_conversations_proto_msgTypes[101]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7588,7 +7217,7 @@ func (x *ConversationContextRuntime) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConversationContextRuntime.ProtoReflect.Descriptor instead.
 func (*ConversationContextRuntime) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{101}
+	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{96}
 }
 
 func (x *ConversationContextRuntime) GetModel() string {
@@ -7718,7 +7347,7 @@ type ConversationContextUsage struct {
 
 func (x *ConversationContextUsage) Reset() {
 	*x = ConversationContextUsage{}
-	mi := &file_cloud_v1_conversations_proto_msgTypes[102]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7730,7 +7359,7 @@ func (x *ConversationContextUsage) String() string {
 func (*ConversationContextUsage) ProtoMessage() {}
 
 func (x *ConversationContextUsage) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_conversations_proto_msgTypes[102]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7743,7 +7372,7 @@ func (x *ConversationContextUsage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConversationContextUsage.ProtoReflect.Descriptor instead.
 func (*ConversationContextUsage) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{102}
+	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{97}
 }
 
 func (x *ConversationContextUsage) GetRunId() string {
@@ -7845,7 +7474,7 @@ type ConversationContextPrompt struct {
 
 func (x *ConversationContextPrompt) Reset() {
 	*x = ConversationContextPrompt{}
-	mi := &file_cloud_v1_conversations_proto_msgTypes[103]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7857,7 +7486,7 @@ func (x *ConversationContextPrompt) String() string {
 func (*ConversationContextPrompt) ProtoMessage() {}
 
 func (x *ConversationContextPrompt) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_conversations_proto_msgTypes[103]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7870,7 +7499,7 @@ func (x *ConversationContextPrompt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConversationContextPrompt.ProtoReflect.Descriptor instead.
 func (*ConversationContextPrompt) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{103}
+	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{98}
 }
 
 func (x *ConversationContextPrompt) GetKind() string {
@@ -7962,7 +7591,7 @@ type ConversationContextMessage struct {
 
 func (x *ConversationContextMessage) Reset() {
 	*x = ConversationContextMessage{}
-	mi := &file_cloud_v1_conversations_proto_msgTypes[104]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7974,7 +7603,7 @@ func (x *ConversationContextMessage) String() string {
 func (*ConversationContextMessage) ProtoMessage() {}
 
 func (x *ConversationContextMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_conversations_proto_msgTypes[104]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7987,7 +7616,7 @@ func (x *ConversationContextMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConversationContextMessage.ProtoReflect.Descriptor instead.
 func (*ConversationContextMessage) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{104}
+	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{99}
 }
 
 func (x *ConversationContextMessage) GetIndex() int64 {
@@ -8050,7 +7679,7 @@ type ConversationContextPart struct {
 
 func (x *ConversationContextPart) Reset() {
 	*x = ConversationContextPart{}
-	mi := &file_cloud_v1_conversations_proto_msgTypes[105]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8062,7 +7691,7 @@ func (x *ConversationContextPart) String() string {
 func (*ConversationContextPart) ProtoMessage() {}
 
 func (x *ConversationContextPart) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_conversations_proto_msgTypes[105]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8075,7 +7704,7 @@ func (x *ConversationContextPart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConversationContextPart.ProtoReflect.Descriptor instead.
 func (*ConversationContextPart) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{105}
+	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{100}
 }
 
 func (x *ConversationContextPart) GetKind() string {
@@ -8151,7 +7780,7 @@ type ConversationContextTool struct {
 
 func (x *ConversationContextTool) Reset() {
 	*x = ConversationContextTool{}
-	mi := &file_cloud_v1_conversations_proto_msgTypes[106]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8163,7 +7792,7 @@ func (x *ConversationContextTool) String() string {
 func (*ConversationContextTool) ProtoMessage() {}
 
 func (x *ConversationContextTool) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_conversations_proto_msgTypes[106]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8176,7 +7805,7 @@ func (x *ConversationContextTool) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConversationContextTool.ProtoReflect.Descriptor instead.
 func (*ConversationContextTool) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{106}
+	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{101}
 }
 
 func (x *ConversationContextTool) GetName() string {
@@ -8224,7 +7853,7 @@ type GetTaskHistoryRequest struct {
 
 func (x *GetTaskHistoryRequest) Reset() {
 	*x = GetTaskHistoryRequest{}
-	mi := &file_cloud_v1_conversations_proto_msgTypes[107]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[102]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8236,7 +7865,7 @@ func (x *GetTaskHistoryRequest) String() string {
 func (*GetTaskHistoryRequest) ProtoMessage() {}
 
 func (x *GetTaskHistoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_conversations_proto_msgTypes[107]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[102]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8249,7 +7878,7 @@ func (x *GetTaskHistoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTaskHistoryRequest.ProtoReflect.Descriptor instead.
 func (*GetTaskHistoryRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{107}
+	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{102}
 }
 
 func (x *GetTaskHistoryRequest) GetId() string {
@@ -8293,7 +7922,7 @@ type GetTaskHistoryResponse struct {
 
 func (x *GetTaskHistoryResponse) Reset() {
 	*x = GetTaskHistoryResponse{}
-	mi := &file_cloud_v1_conversations_proto_msgTypes[108]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[103]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8305,7 +7934,7 @@ func (x *GetTaskHistoryResponse) String() string {
 func (*GetTaskHistoryResponse) ProtoMessage() {}
 
 func (x *GetTaskHistoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_conversations_proto_msgTypes[108]
+	mi := &file_cloud_v1_conversations_proto_msgTypes[103]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8318,7 +7947,7 @@ func (x *GetTaskHistoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTaskHistoryResponse.ProtoReflect.Descriptor instead.
 func (*GetTaskHistoryResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{108}
+	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{103}
 }
 
 func (x *GetTaskHistoryResponse) GetEvents() []*Event {
@@ -8395,7 +8024,7 @@ const file_cloud_v1_conversations_proto_rawDesc = "" +
 	"\x11question_sequence\x18\v \x01(\x03R\x10questionSequence\x12%\n" +
 	"\x0equestions_json\x18\f \x01(\tR\rquestionsJson\x12%\n" +
 	"\x0etarget_deleted\x18\r \x01(\bR\rtargetDeleted\x128\n" +
-	"\ferror_detail\x18\x0e \x01(\v2\x15.cloud.v1.ErrorDetailR\verrorDetail\"\xd8\a\n" +
+	"\ferror_detail\x18\x0e \x01(\v2\x15.cloud.v1.ErrorDetailR\verrorDetail\"\xcc\a\n" +
 	"\vChatMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\aturn_id\x18\x02 \x01(\tR\x06turnId\x12\x12\n" +
@@ -8404,8 +8033,7 @@ const file_cloud_v1_conversations_proto_rawDesc = "" +
 	"\breply_to\x18\x05 \x01(\tR\areplyTo\x12\x1d\n" +
 	"\n" +
 	"created_at\x18\x06 \x01(\x03R\tcreatedAt\x12\x1a\n" +
-	"\bsequence\x18\a \x01(\x03R\bsequence\x12\x1a\n" +
-	"\bdisliked\x18\t \x01(\bR\bdisliked\x122\n" +
+	"\bsequence\x18\a \x01(\x03R\bsequence\x122\n" +
 	"\bproposal\x18\n" +
 	" \x01(\v2\x16.cloud.v1.ProposedPlanR\bproposal\x12\x1d\n" +
 	"\n" +
@@ -8424,7 +8052,8 @@ const file_cloud_v1_conversations_proto_rawDesc = "" +
 	"attachment\x12\x19\n" +
 	"\bsend_key\x18\x16 \x01(\tR\asendKey\x12'\n" +
 	"\x0fspeech_eligible\x18\x17 \x01(\bR\x0espeechEligible\x12D\n" +
-	"\x10composer_content\x18\x18 \x01(\v2\x19.cloud.v1.ComposerContentR\x0fcomposerContentJ\x04\b\b\x10\tR\vattachments\"X\n" +
+	"\x10composer_content\x18\x18 \x01(\v2\x19.cloud.v1.ComposerContentR\x0fcomposerContentJ\x04\b\b\x10\tJ\x04\b\t\x10\n" +
+	"R\vattachmentsR\bdisliked\"X\n" +
 	"\fProposedPlan\x12\x1a\n" +
 	"\bmarkdown\x18\x01 \x01(\tR\bmarkdown\x12\x16\n" +
 	"\x06before\x18\x02 \x01(\tR\x06before\x12\x14\n" +
@@ -8636,7 +8265,7 @@ const file_cloud_v1_conversations_proto_rawDesc = "" +
 	"\x04wiki\x18\x02 \x03(\v2\x16.cloud.v1.ComposerWikiR\x04wiki\"7\n" +
 	"\rComposerSkill\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
-	"\x04path\x18\x02 \x01(\tR\x04path\"\xd1\x05\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\"\xbc\x05\n" +
 	"\x12SendMessageRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12\x19\n" +
@@ -8652,11 +8281,10 @@ const file_cloud_v1_conversations_proto_rawDesc = "" +
 	" \x01(\tH\x00R\x05draft\x88\x01\x01\x12/\n" +
 	"\x06skills\x18\v \x03(\v2\x17.cloud.v1.ComposerSkillR\x06skills\x120\n" +
 	"\x14withdrawn_message_id\x18\f \x01(\tR\x12withdrawnMessageId\x12O\n" +
-	"\x14knowledge_references\x18\r \x03(\v2\x1c.cloud.v1.KnowledgeReferenceR\x13knowledgeReferences\x12)\n" +
-	"\x0eknowledge_edit\x18\x0e \x01(\bB\x02\x18\x01R\rknowledgeEdit\x12I\n" +
+	"\x14knowledge_references\x18\r \x03(\v2\x1c.cloud.v1.KnowledgeReferenceR\x13knowledgeReferences\x12I\n" +
 	"\x11knowledge_context\x18\x0f \x01(\v2\x1c.cloud.v1.KnowledgeReferenceR\x10knowledgeContext\x12D\n" +
 	"\x10composer_content\x18\x10 \x01(\v2\x19.cloud.v1.ComposerContentR\x0fcomposerContentB\b\n" +
-	"\x06_draft\"e\n" +
+	"\x06_draftJ\x04\b\x0e\x10\x0fR\x0eknowledge_edit\"e\n" +
 	"\x13SendMessageResponse\x12\x17\n" +
 	"\aturn_id\x18\x01 \x01(\tR\x06turnId\x12\x1d\n" +
 	"\n" +
@@ -8686,7 +8314,7 @@ const file_cloud_v1_conversations_proto_rawDesc = "" +
 	"\x10failure_sequence\x18\x03 \x01(\x03R\x0ffailureSequence\x12A\n" +
 	"\x0fmodel_selection\x18\x04 \x01(\v2\x18.cloud.v1.ModelSelectionR\x0emodelSelection\"/\n" +
 	"\x14ContinueTurnResponse\x12\x17\n" +
-	"\aturn_id\x18\x01 \x01(\tR\x06turnId\"\xe9\x04\n" +
+	"\aturn_id\x18\x01 \x01(\tR\x06turnId\"\xd4\x04\n" +
 	"\rQueuedMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12\x19\n" +
@@ -8700,10 +8328,9 @@ const file_cloud_v1_conversations_proto_rawDesc = "" +
 	"\x06source\x18\t \x01(\v2\x17.cloud.v1.MessageSourceR\x06source\x12%\n" +
 	"\x0equestion_quote\x18\n" +
 	" \x01(\tR\rquestionQuote\x12O\n" +
-	"\x14knowledge_references\x18\v \x03(\v2\x1c.cloud.v1.KnowledgeReferenceR\x13knowledgeReferences\x12)\n" +
-	"\x0eknowledge_edit\x18\f \x01(\bB\x02\x18\x01R\rknowledgeEdit\x12I\n" +
+	"\x14knowledge_references\x18\v \x03(\v2\x1c.cloud.v1.KnowledgeReferenceR\x13knowledgeReferences\x12I\n" +
 	"\x11knowledge_context\x18\r \x01(\v2\x1c.cloud.v1.KnowledgeReferenceR\x10knowledgeContext\x12D\n" +
-	"\x10composer_content\x18\x0e \x01(\v2\x19.cloud.v1.ComposerContentR\x0fcomposerContent\"u\n" +
+	"\x10composer_content\x18\x0e \x01(\v2\x19.cloud.v1.ComposerContentR\x0fcomposerContentJ\x04\b\f\x10\rR\x0eknowledge_edit\"u\n" +
 	"\fMessageQueue\x123\n" +
 	"\bmessages\x18\x01 \x03(\v2\x17.cloud.v1.QueuedMessageR\bmessages\x12\x16\n" +
 	"\x06paused\x18\x02 \x01(\bR\x06paused\x12\x18\n" +
@@ -8788,14 +8415,13 @@ const file_cloud_v1_conversations_proto_rawDesc = "" +
 	"\x06action\x18\x03 \x01(\tR\x06action\"^\n" +
 	"\x13ControlPlanResponse\x12.\n" +
 	"\x04plan\x18\x01 \x01(\v2\x1a.cloud.v1.ConversationPlanR\x04plan\x12\x17\n" +
-	"\aturn_id\x18\x02 \x01(\tR\x06turnId\"\xaf\x01\n" +
+	"\aturn_id\x18\x02 \x01(\tR\x06turnId\"\xa3\x01\n" +
 	"\x19SetMessageFeedbackRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
-	"message_id\x18\x02 \x01(\tR\tmessageId\x12\x1a\n" +
-	"\bdisliked\x18\x03 \x01(\bR\bdisliked\x12:\n" +
+	"message_id\x18\x02 \x01(\tR\tmessageId\x12:\n" +
 	"\bfeedback\x18\x04 \x01(\x0e2\x19.cloud.v1.MessageFeedbackH\x00R\bfeedback\x88\x01\x01B\v\n" +
-	"\t_feedback\"\x80\x01\n" +
+	"\t_feedbackJ\x04\b\x03\x10\x04R\bdisliked\"\x80\x01\n" +
 	"\x1aSetMessageFeedbackResponse\x125\n" +
 	"\bfeedback\x18\x01 \x01(\x0e2\x19.cloud.v1.MessageFeedbackR\bfeedback\x12+\n" +
 	"\x11feedback_revision\x18\x02 \x01(\x03R\x10feedbackRevision\"P\n" +
@@ -8807,32 +8433,7 @@ const file_cloud_v1_conversations_proto_rawDesc = "" +
 	"\x06output\x18\x02 \x01(\tR\x06output\x12\x16\n" +
 	"\x06status\x18\x03 \x01(\tR\x06status\x12'\n" +
 	"\x0finput_truncated\x18\x04 \x01(\bR\x0einputTruncated\x12)\n" +
-	"\x10output_truncated\x18\x05 \x01(\bR\x0foutputTruncated\"\xe8\x01\n" +
-	"\x04Goal\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1c\n" +
-	"\tobjective\x18\x02 \x01(\tR\tobjective\x12\x14\n" +
-	"\x05state\x18\x03 \x01(\tR\x05state\x12\x18\n" +
-	"\asummary\x18\x04 \x01(\tR\asummary\x12\x1f\n" +
-	"\vturn_budget\x18\x05 \x01(\x03R\n" +
-	"turnBudget\x12\x1d\n" +
-	"\n" +
-	"turns_used\x18\x06 \x01(\x03R\tturnsUsed\x12!\n" +
-	"\ftoken_budget\x18\a \x01(\x03R\vtokenBudget\x12\x1f\n" +
-	"\vtokens_used\x18\b \x01(\x03R\n" +
-	"tokensUsed\" \n" +
-	"\x0eGetGoalRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"5\n" +
-	"\x0fGetGoalResponse\x12\"\n" +
-	"\x04goal\x18\x01 \x01(\v2\x0e.cloud.v1.GoalR\x04goal\"\x9a\x01\n" +
-	"\x0eSetGoalRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
-	"\x06action\x18\x02 \x01(\tR\x06action\x12\x1c\n" +
-	"\tobjective\x18\x03 \x01(\tR\tobjective\x12\x1f\n" +
-	"\vturn_budget\x18\x04 \x01(\x03R\n" +
-	"turnBudget\x12!\n" +
-	"\ftoken_budget\x18\x05 \x01(\x03R\vtokenBudget\"5\n" +
-	"\x0fSetGoalResponse\x12\"\n" +
-	"\x04goal\x18\x01 \x01(\v2\x0e.cloud.v1.GoalR\x04goal\"H\n" +
+	"\x10output_truncated\x18\x05 \x01(\bR\x0foutputTruncated\"H\n" +
 	"\x1dConfirmInterruptedTurnRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\aturn_id\x18\x02 \x01(\tR\x06turnId\" \n" +
@@ -9021,7 +8622,7 @@ func file_cloud_v1_conversations_proto_rawDescGZIP() []byte {
 }
 
 var file_cloud_v1_conversations_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_cloud_v1_conversations_proto_msgTypes = make([]protoimpl.MessageInfo, 110)
+var file_cloud_v1_conversations_proto_msgTypes = make([]protoimpl.MessageInfo, 105)
 var file_cloud_v1_conversations_proto_goTypes = []any{
 	(MessageFeedback)(0),                         // 0: cloud.v1.MessageFeedback
 	(TurnMode)(0),                                // 1: cloud.v1.TurnMode
@@ -9112,65 +8713,60 @@ var file_cloud_v1_conversations_proto_goTypes = []any{
 	(*SetMessageFeedbackResponse)(nil),           // 86: cloud.v1.SetMessageFeedbackResponse
 	(*GetToolCallDetailsRequest)(nil),            // 87: cloud.v1.GetToolCallDetailsRequest
 	(*GetToolCallDetailsResponse)(nil),           // 88: cloud.v1.GetToolCallDetailsResponse
-	(*Goal)(nil),                                 // 89: cloud.v1.Goal
-	(*GetGoalRequest)(nil),                       // 90: cloud.v1.GetGoalRequest
-	(*GetGoalResponse)(nil),                      // 91: cloud.v1.GetGoalResponse
-	(*SetGoalRequest)(nil),                       // 92: cloud.v1.SetGoalRequest
-	(*SetGoalResponse)(nil),                      // 93: cloud.v1.SetGoalResponse
-	(*ConfirmInterruptedTurnRequest)(nil),        // 94: cloud.v1.ConfirmInterruptedTurnRequest
-	(*ConfirmInterruptedTurnResponse)(nil),       // 95: cloud.v1.ConfirmInterruptedTurnResponse
-	(*RetryChannelDeliveryRequest)(nil),          // 96: cloud.v1.RetryChannelDeliveryRequest
-	(*RetryChannelDeliveryResponse)(nil),         // 97: cloud.v1.RetryChannelDeliveryResponse
-	(*SetConversationPresentationRequest)(nil),   // 98: cloud.v1.SetConversationPresentationRequest
-	(*SetConversationPresentationResponse)(nil),  // 99: cloud.v1.SetConversationPresentationResponse
-	(*ControlClaraRequest)(nil),                  // 100: cloud.v1.ControlClaraRequest
-	(*ControlClaraResponse)(nil),                 // 101: cloud.v1.ControlClaraResponse
-	(*GetConversationContextRequest)(nil),        // 102: cloud.v1.GetConversationContextRequest
-	(*GetConversationContextResponse)(nil),       // 103: cloud.v1.GetConversationContextResponse
-	(*ConversationContextPrefix)(nil),            // 104: cloud.v1.ConversationContextPrefix
-	(*ConversationContextRuntime)(nil),           // 105: cloud.v1.ConversationContextRuntime
-	(*ConversationContextUsage)(nil),             // 106: cloud.v1.ConversationContextUsage
-	(*ConversationContextPrompt)(nil),            // 107: cloud.v1.ConversationContextPrompt
-	(*ConversationContextMessage)(nil),           // 108: cloud.v1.ConversationContextMessage
-	(*ConversationContextPart)(nil),              // 109: cloud.v1.ConversationContextPart
-	(*ConversationContextTool)(nil),              // 110: cloud.v1.ConversationContextTool
-	(*GetTaskHistoryRequest)(nil),                // 111: cloud.v1.GetTaskHistoryRequest
-	(*GetTaskHistoryResponse)(nil),               // 112: cloud.v1.GetTaskHistoryResponse
-	nil,                                          // 113: cloud.v1.AnswerQuestionRequest.AnswersEntry
-	(*structpb.Struct)(nil),                      // 114: google.protobuf.Struct
-	(*ErrorDetail)(nil),                          // 115: cloud.v1.ErrorDetail
-	(*KnowledgeReference)(nil),                   // 116: cloud.v1.KnowledgeReference
-	(*SidebarSettings)(nil),                      // 117: cloud.v1.SidebarSettings
-	(*SidebarState)(nil),                         // 118: cloud.v1.SidebarState
-	(*Skill)(nil),                                // 119: cloud.v1.Skill
-	(*ComposerDevice)(nil),                       // 120: cloud.v1.ComposerDevice
+	(*ConfirmInterruptedTurnRequest)(nil),        // 89: cloud.v1.ConfirmInterruptedTurnRequest
+	(*ConfirmInterruptedTurnResponse)(nil),       // 90: cloud.v1.ConfirmInterruptedTurnResponse
+	(*RetryChannelDeliveryRequest)(nil),          // 91: cloud.v1.RetryChannelDeliveryRequest
+	(*RetryChannelDeliveryResponse)(nil),         // 92: cloud.v1.RetryChannelDeliveryResponse
+	(*SetConversationPresentationRequest)(nil),   // 93: cloud.v1.SetConversationPresentationRequest
+	(*SetConversationPresentationResponse)(nil),  // 94: cloud.v1.SetConversationPresentationResponse
+	(*ControlClaraRequest)(nil),                  // 95: cloud.v1.ControlClaraRequest
+	(*ControlClaraResponse)(nil),                 // 96: cloud.v1.ControlClaraResponse
+	(*GetConversationContextRequest)(nil),        // 97: cloud.v1.GetConversationContextRequest
+	(*GetConversationContextResponse)(nil),       // 98: cloud.v1.GetConversationContextResponse
+	(*ConversationContextPrefix)(nil),            // 99: cloud.v1.ConversationContextPrefix
+	(*ConversationContextRuntime)(nil),           // 100: cloud.v1.ConversationContextRuntime
+	(*ConversationContextUsage)(nil),             // 101: cloud.v1.ConversationContextUsage
+	(*ConversationContextPrompt)(nil),            // 102: cloud.v1.ConversationContextPrompt
+	(*ConversationContextMessage)(nil),           // 103: cloud.v1.ConversationContextMessage
+	(*ConversationContextPart)(nil),              // 104: cloud.v1.ConversationContextPart
+	(*ConversationContextTool)(nil),              // 105: cloud.v1.ConversationContextTool
+	(*GetTaskHistoryRequest)(nil),                // 106: cloud.v1.GetTaskHistoryRequest
+	(*GetTaskHistoryResponse)(nil),               // 107: cloud.v1.GetTaskHistoryResponse
+	nil,                                          // 108: cloud.v1.AnswerQuestionRequest.AnswersEntry
+	(*structpb.Struct)(nil),                      // 109: google.protobuf.Struct
+	(*ErrorDetail)(nil),                          // 110: cloud.v1.ErrorDetail
+	(*KnowledgeReference)(nil),                   // 111: cloud.v1.KnowledgeReference
+	(*SidebarSettings)(nil),                      // 112: cloud.v1.SidebarSettings
+	(*SidebarState)(nil),                         // 113: cloud.v1.SidebarState
+	(*Skill)(nil),                                // 114: cloud.v1.Skill
+	(*ComposerDevice)(nil),                       // 115: cloud.v1.ComposerDevice
 }
 var file_cloud_v1_conversations_proto_depIdxs = []int32{
-	114, // 0: cloud.v1.Conversation.meta:type_name -> google.protobuf.Struct
+	109, // 0: cloud.v1.Conversation.meta:type_name -> google.protobuf.Struct
 	5,   // 1: cloud.v1.DelegationCallback.attachments:type_name -> cloud.v1.FileAttachment
-	115, // 2: cloud.v1.DelegationCallback.error_detail:type_name -> cloud.v1.ErrorDetail
+	110, // 2: cloud.v1.DelegationCallback.error_detail:type_name -> cloud.v1.ErrorDetail
 	9,   // 3: cloud.v1.ChatMessage.proposal:type_name -> cloud.v1.ProposedPlan
 	6,   // 4: cloud.v1.ChatMessage.source:type_name -> cloud.v1.MessageSource
 	7,   // 5: cloud.v1.ChatMessage.callback:type_name -> cloud.v1.DelegationCallback
 	0,   // 6: cloud.v1.ChatMessage.feedback:type_name -> cloud.v1.MessageFeedback
-	116, // 7: cloud.v1.ChatMessage.knowledge_references:type_name -> cloud.v1.KnowledgeReference
-	116, // 8: cloud.v1.ChatMessage.knowledge_context:type_name -> cloud.v1.KnowledgeReference
+	111, // 7: cloud.v1.ChatMessage.knowledge_references:type_name -> cloud.v1.KnowledgeReference
+	111, // 8: cloud.v1.ChatMessage.knowledge_context:type_name -> cloud.v1.KnowledgeReference
 	5,   // 9: cloud.v1.ChatMessage.attachment:type_name -> cloud.v1.FileAttachment
 	46,  // 10: cloud.v1.ChatMessage.composer_content:type_name -> cloud.v1.ComposerContent
 	1,   // 11: cloud.v1.Turn.mode:type_name -> cloud.v1.TurnMode
-	115, // 12: cloud.v1.Turn.error_detail:type_name -> cloud.v1.ErrorDetail
+	110, // 12: cloud.v1.Turn.error_detail:type_name -> cloud.v1.ErrorDetail
 	11,  // 13: cloud.v1.Event.tool:type_name -> cloud.v1.ToolActivity
 	8,   // 14: cloud.v1.SearchHit.message:type_name -> cloud.v1.ChatMessage
 	4,   // 15: cloud.v1.ListConversationsResponse.conversations:type_name -> cloud.v1.Conversation
 	16,  // 16: cloud.v1.ListConversationActivityResponse.activities:type_name -> cloud.v1.ConversationActivity
 	4,   // 17: cloud.v1.ConversationWorkspaceEntry.conversation:type_name -> cloud.v1.Conversation
 	16,  // 18: cloud.v1.ConversationWorkspaceEntry.activity:type_name -> cloud.v1.ConversationActivity
-	117, // 19: cloud.v1.ConversationWorkspaceSidebarSettings.settings:type_name -> cloud.v1.SidebarSettings
+	112, // 19: cloud.v1.ConversationWorkspaceSidebarSettings.settings:type_name -> cloud.v1.SidebarSettings
 	20,  // 20: cloud.v1.ConversationWorkspaceSnapshot.entries:type_name -> cloud.v1.ConversationWorkspaceEntry
-	118, // 21: cloud.v1.ConversationWorkspaceSnapshot.sidebar:type_name -> cloud.v1.SidebarState
+	113, // 21: cloud.v1.ConversationWorkspaceSnapshot.sidebar:type_name -> cloud.v1.SidebarState
 	21,  // 22: cloud.v1.ConversationWorkspaceSnapshot.sidebar_settings:type_name -> cloud.v1.ConversationWorkspaceSidebarSettings
 	20,  // 23: cloud.v1.ConversationWorkspaceChanges.upserts:type_name -> cloud.v1.ConversationWorkspaceEntry
-	118, // 24: cloud.v1.ConversationWorkspaceChanges.sidebar:type_name -> cloud.v1.SidebarState
+	113, // 24: cloud.v1.ConversationWorkspaceChanges.sidebar:type_name -> cloud.v1.SidebarState
 	21,  // 25: cloud.v1.ConversationWorkspaceChanges.sidebar_settings:type_name -> cloud.v1.ConversationWorkspaceSidebarSettings
 	2,   // 26: cloud.v1.TimelineSubscriptionError.code:type_name -> cloud.v1.TimelineSubscriptionCode
 	22,  // 27: cloud.v1.WatchConversationWorkspaceResponse.snapshot:type_name -> cloud.v1.ConversationWorkspaceSnapshot
@@ -9178,10 +8774,10 @@ var file_cloud_v1_conversations_proto_depIdxs = []int32{
 	12,  // 29: cloud.v1.WatchConversationWorkspaceResponse.timeline_event:type_name -> cloud.v1.Event
 	24,  // 30: cloud.v1.WatchConversationWorkspaceResponse.timeline_error:type_name -> cloud.v1.TimelineSubscriptionError
 	4,   // 31: cloud.v1.SetConversationLockedResponse.conversation:type_name -> cloud.v1.Conversation
-	114, // 32: cloud.v1.CreateConversationRequest.meta:type_name -> google.protobuf.Struct
+	109, // 32: cloud.v1.CreateConversationRequest.meta:type_name -> google.protobuf.Struct
 	4,   // 33: cloud.v1.CreateConversationResponse.conversation:type_name -> cloud.v1.Conversation
 	4,   // 34: cloud.v1.SaveTemporaryConversationResponse.conversation:type_name -> cloud.v1.Conversation
-	114, // 35: cloud.v1.UpdateConversationRequest.meta_patch:type_name -> google.protobuf.Struct
+	109, // 35: cloud.v1.UpdateConversationRequest.meta_patch:type_name -> google.protobuf.Struct
 	4,   // 36: cloud.v1.UpdateConversationResponse.conversation:type_name -> cloud.v1.Conversation
 	8,   // 37: cloud.v1.GetTimelineResponse.messages:type_name -> cloud.v1.ChatMessage
 	10,  // 38: cloud.v1.GetTimelineResponse.turns:type_name -> cloud.v1.Turn
@@ -9196,16 +8792,16 @@ var file_cloud_v1_conversations_proto_depIdxs = []int32{
 	46,  // 47: cloud.v1.EditableTurnInput.composer_content:type_name -> cloud.v1.ComposerContent
 	8,   // 48: cloud.v1.TurnFiles.messages:type_name -> cloud.v1.ChatMessage
 	47,  // 49: cloud.v1.ComposerContent.parts:type_name -> cloud.v1.ComposerPart
-	119, // 50: cloud.v1.ComposerPart.skill:type_name -> cloud.v1.Skill
+	114, // 50: cloud.v1.ComposerPart.skill:type_name -> cloud.v1.Skill
 	49,  // 51: cloud.v1.ComposerPart.wiki:type_name -> cloud.v1.ComposerWiki
 	48,  // 52: cloud.v1.ComposerPart.chat:type_name -> cloud.v1.ComposerChat
-	120, // 53: cloud.v1.ComposerPart.device:type_name -> cloud.v1.ComposerDevice
-	119, // 54: cloud.v1.ResolveComposerReferencesResponse.skills:type_name -> cloud.v1.Skill
+	115, // 53: cloud.v1.ComposerPart.device:type_name -> cloud.v1.ComposerDevice
+	114, // 54: cloud.v1.ResolveComposerReferencesResponse.skills:type_name -> cloud.v1.Skill
 	49,  // 55: cloud.v1.ResolveComposerReferencesResponse.wiki:type_name -> cloud.v1.ComposerWiki
 	45,  // 56: cloud.v1.SendMessageRequest.model_selection:type_name -> cloud.v1.ModelSelection
 	52,  // 57: cloud.v1.SendMessageRequest.skills:type_name -> cloud.v1.ComposerSkill
-	116, // 58: cloud.v1.SendMessageRequest.knowledge_references:type_name -> cloud.v1.KnowledgeReference
-	116, // 59: cloud.v1.SendMessageRequest.knowledge_context:type_name -> cloud.v1.KnowledgeReference
+	111, // 58: cloud.v1.SendMessageRequest.knowledge_references:type_name -> cloud.v1.KnowledgeReference
+	111, // 59: cloud.v1.SendMessageRequest.knowledge_context:type_name -> cloud.v1.KnowledgeReference
 	46,  // 60: cloud.v1.SendMessageRequest.composer_content:type_name -> cloud.v1.ComposerContent
 	45,  // 61: cloud.v1.RegenerateReplyRequest.model_selection:type_name -> cloud.v1.ModelSelection
 	56,  // 62: cloud.v1.RegenerateReplyRequest.edit:type_name -> cloud.v1.TurnInputEdit
@@ -9214,8 +8810,8 @@ var file_cloud_v1_conversations_proto_depIdxs = []int32{
 	5,   // 65: cloud.v1.QueuedMessage.attachments:type_name -> cloud.v1.FileAttachment
 	52,  // 66: cloud.v1.QueuedMessage.skills:type_name -> cloud.v1.ComposerSkill
 	6,   // 67: cloud.v1.QueuedMessage.source:type_name -> cloud.v1.MessageSource
-	116, // 68: cloud.v1.QueuedMessage.knowledge_references:type_name -> cloud.v1.KnowledgeReference
-	116, // 69: cloud.v1.QueuedMessage.knowledge_context:type_name -> cloud.v1.KnowledgeReference
+	111, // 68: cloud.v1.QueuedMessage.knowledge_references:type_name -> cloud.v1.KnowledgeReference
+	111, // 69: cloud.v1.QueuedMessage.knowledge_context:type_name -> cloud.v1.KnowledgeReference
 	46,  // 70: cloud.v1.QueuedMessage.composer_content:type_name -> cloud.v1.ComposerContent
 	60,  // 71: cloud.v1.MessageQueue.messages:type_name -> cloud.v1.QueuedMessage
 	61,  // 72: cloud.v1.GetMessageQueueResponse.queue:type_name -> cloud.v1.MessageQueue
@@ -9223,32 +8819,30 @@ var file_cloud_v1_conversations_proto_depIdxs = []int32{
 	60,  // 74: cloud.v1.UpdateMessageQueueResponse.withdrawn:type_name -> cloud.v1.QueuedMessage
 	12,  // 75: cloud.v1.WatchConversationResponse.event:type_name -> cloud.v1.Event
 	13,  // 76: cloud.v1.SearchMessagesResponse.hits:type_name -> cloud.v1.SearchHit
-	113, // 77: cloud.v1.AnswerQuestionRequest.answers:type_name -> cloud.v1.AnswerQuestionRequest.AnswersEntry
+	108, // 77: cloud.v1.AnswerQuestionRequest.answers:type_name -> cloud.v1.AnswerQuestionRequest.AnswersEntry
 	4,   // 78: cloud.v1.BranchConversationResponse.conversation:type_name -> cloud.v1.Conversation
 	45,  // 79: cloud.v1.ApprovePlanRequest.model_selection:type_name -> cloud.v1.ModelSelection
 	82,  // 80: cloud.v1.ControlPlanResponse.plan:type_name -> cloud.v1.ConversationPlan
 	0,   // 81: cloud.v1.SetMessageFeedbackRequest.feedback:type_name -> cloud.v1.MessageFeedback
 	0,   // 82: cloud.v1.SetMessageFeedbackResponse.feedback:type_name -> cloud.v1.MessageFeedback
-	89,  // 83: cloud.v1.GetGoalResponse.goal:type_name -> cloud.v1.Goal
-	89,  // 84: cloud.v1.SetGoalResponse.goal:type_name -> cloud.v1.Goal
-	4,   // 85: cloud.v1.SetConversationPresentationResponse.conversation:type_name -> cloud.v1.Conversation
-	3,   // 86: cloud.v1.ControlClaraRequest.action:type_name -> cloud.v1.ClaraAction
-	4,   // 87: cloud.v1.ControlClaraResponse.conversation:type_name -> cloud.v1.Conversation
-	45,  // 88: cloud.v1.GetConversationContextRequest.model_selection:type_name -> cloud.v1.ModelSelection
-	105, // 89: cloud.v1.GetConversationContextResponse.runtime:type_name -> cloud.v1.ConversationContextRuntime
-	106, // 90: cloud.v1.GetConversationContextResponse.recent_usage:type_name -> cloud.v1.ConversationContextUsage
-	107, // 91: cloud.v1.GetConversationContextResponse.prompts:type_name -> cloud.v1.ConversationContextPrompt
-	108, // 92: cloud.v1.GetConversationContextResponse.messages:type_name -> cloud.v1.ConversationContextMessage
-	110, // 93: cloud.v1.GetConversationContextResponse.tools:type_name -> cloud.v1.ConversationContextTool
-	107, // 94: cloud.v1.GetConversationContextResponse.injections:type_name -> cloud.v1.ConversationContextPrompt
-	104, // 95: cloud.v1.GetConversationContextResponse.last_prefix:type_name -> cloud.v1.ConversationContextPrefix
-	109, // 96: cloud.v1.ConversationContextMessage.parts:type_name -> cloud.v1.ConversationContextPart
-	12,  // 97: cloud.v1.GetTaskHistoryResponse.events:type_name -> cloud.v1.Event
-	98,  // [98:98] is the sub-list for method output_type
-	98,  // [98:98] is the sub-list for method input_type
-	98,  // [98:98] is the sub-list for extension type_name
-	98,  // [98:98] is the sub-list for extension extendee
-	0,   // [0:98] is the sub-list for field type_name
+	4,   // 83: cloud.v1.SetConversationPresentationResponse.conversation:type_name -> cloud.v1.Conversation
+	3,   // 84: cloud.v1.ControlClaraRequest.action:type_name -> cloud.v1.ClaraAction
+	4,   // 85: cloud.v1.ControlClaraResponse.conversation:type_name -> cloud.v1.Conversation
+	45,  // 86: cloud.v1.GetConversationContextRequest.model_selection:type_name -> cloud.v1.ModelSelection
+	100, // 87: cloud.v1.GetConversationContextResponse.runtime:type_name -> cloud.v1.ConversationContextRuntime
+	101, // 88: cloud.v1.GetConversationContextResponse.recent_usage:type_name -> cloud.v1.ConversationContextUsage
+	102, // 89: cloud.v1.GetConversationContextResponse.prompts:type_name -> cloud.v1.ConversationContextPrompt
+	103, // 90: cloud.v1.GetConversationContextResponse.messages:type_name -> cloud.v1.ConversationContextMessage
+	105, // 91: cloud.v1.GetConversationContextResponse.tools:type_name -> cloud.v1.ConversationContextTool
+	102, // 92: cloud.v1.GetConversationContextResponse.injections:type_name -> cloud.v1.ConversationContextPrompt
+	99,  // 93: cloud.v1.GetConversationContextResponse.last_prefix:type_name -> cloud.v1.ConversationContextPrefix
+	104, // 94: cloud.v1.ConversationContextMessage.parts:type_name -> cloud.v1.ConversationContextPart
+	12,  // 95: cloud.v1.GetTaskHistoryResponse.events:type_name -> cloud.v1.Event
+	96,  // [96:96] is the sub-list for method output_type
+	96,  // [96:96] is the sub-list for method input_type
+	96,  // [96:96] is the sub-list for extension type_name
+	96,  // [96:96] is the sub-list for extension extendee
+	0,   // [0:96] is the sub-list for field type_name
 }
 
 func init() { file_cloud_v1_conversations_proto_init() }
@@ -9283,18 +8877,18 @@ func file_cloud_v1_conversations_proto_init() {
 		(*RegenerateReplyRequest_MessageId)(nil),
 	}
 	file_cloud_v1_conversations_proto_msgTypes[81].OneofWrappers = []any{}
+	file_cloud_v1_conversations_proto_msgTypes[89].OneofWrappers = []any{}
+	file_cloud_v1_conversations_proto_msgTypes[93].OneofWrappers = []any{}
 	file_cloud_v1_conversations_proto_msgTypes[94].OneofWrappers = []any{}
+	file_cloud_v1_conversations_proto_msgTypes[96].OneofWrappers = []any{}
 	file_cloud_v1_conversations_proto_msgTypes[98].OneofWrappers = []any{}
-	file_cloud_v1_conversations_proto_msgTypes[99].OneofWrappers = []any{}
-	file_cloud_v1_conversations_proto_msgTypes[101].OneofWrappers = []any{}
-	file_cloud_v1_conversations_proto_msgTypes[103].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cloud_v1_conversations_proto_rawDesc), len(file_cloud_v1_conversations_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   110,
+			NumMessages:   105,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

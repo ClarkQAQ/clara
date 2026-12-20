@@ -55,20 +55,6 @@ func (_c *AgentTickSubscriptionCreate) SetUpdatedAt(v int64) *AgentTickSubscript
 	return _c
 }
 
-// SetLastAttemptAt sets the "last_attempt_at" field.
-func (_c *AgentTickSubscriptionCreate) SetLastAttemptAt(v int64) *AgentTickSubscriptionCreate {
-	_c.mutation.SetLastAttemptAt(v)
-	return _c
-}
-
-// SetNillableLastAttemptAt sets the "last_attempt_at" field if the given value is not nil.
-func (_c *AgentTickSubscriptionCreate) SetNillableLastAttemptAt(v *int64) *AgentTickSubscriptionCreate {
-	if v != nil {
-		_c.SetLastAttemptAt(*v)
-	}
-	return _c
-}
-
 // SetLastCheckedAt sets the "last_checked_at" field.
 func (_c *AgentTickSubscriptionCreate) SetLastCheckedAt(v int64) *AgentTickSubscriptionCreate {
 	_c.mutation.SetLastCheckedAt(v)
@@ -147,10 +133,6 @@ func (_c *AgentTickSubscriptionCreate) defaults() {
 		v := agentticksubscription.DefaultRevision
 		_c.mutation.SetRevision(v)
 	}
-	if _, ok := _c.mutation.LastAttemptAt(); !ok {
-		v := agentticksubscription.DefaultLastAttemptAt
-		_c.mutation.SetLastAttemptAt(v)
-	}
 	if _, ok := _c.mutation.LastCheckedAt(); !ok {
 		v := agentticksubscription.DefaultLastCheckedAt
 		_c.mutation.SetLastCheckedAt(v)
@@ -179,9 +161,6 @@ func (_c *AgentTickSubscriptionCreate) check() error {
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
 		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "AgentTickSubscription.updated_at"`)}
-	}
-	if _, ok := _c.mutation.LastAttemptAt(); !ok {
-		return &ValidationError{Name: "last_attempt_at", err: errors.New(`ent: missing required field "AgentTickSubscription.last_attempt_at"`)}
 	}
 	if _, ok := _c.mutation.LastCheckedAt(); !ok {
 		return &ValidationError{Name: "last_checked_at", err: errors.New(`ent: missing required field "AgentTickSubscription.last_checked_at"`)}
@@ -244,10 +223,6 @@ func (_c *AgentTickSubscriptionCreate) createSpec() (*AgentTickSubscription, *sq
 	if value, ok := _c.mutation.UpdatedAt(); ok {
 		_spec.SetField(agentticksubscription.FieldUpdatedAt, field.TypeInt64, value)
 		_node.UpdatedAt = value
-	}
-	if value, ok := _c.mutation.LastAttemptAt(); ok {
-		_spec.SetField(agentticksubscription.FieldLastAttemptAt, field.TypeInt64, value)
-		_node.LastAttemptAt = value
 	}
 	if value, ok := _c.mutation.LastCheckedAt(); ok {
 		_spec.SetField(agentticksubscription.FieldLastCheckedAt, field.TypeInt64, value)
@@ -383,24 +358,6 @@ func (u *AgentTickSubscriptionUpsert) UpdateUpdatedAt() *AgentTickSubscriptionUp
 // AddUpdatedAt adds v to the "updated_at" field.
 func (u *AgentTickSubscriptionUpsert) AddUpdatedAt(v int64) *AgentTickSubscriptionUpsert {
 	u.Add(agentticksubscription.FieldUpdatedAt, v)
-	return u
-}
-
-// SetLastAttemptAt sets the "last_attempt_at" field.
-func (u *AgentTickSubscriptionUpsert) SetLastAttemptAt(v int64) *AgentTickSubscriptionUpsert {
-	u.Set(agentticksubscription.FieldLastAttemptAt, v)
-	return u
-}
-
-// UpdateLastAttemptAt sets the "last_attempt_at" field to the value that was provided on create.
-func (u *AgentTickSubscriptionUpsert) UpdateLastAttemptAt() *AgentTickSubscriptionUpsert {
-	u.SetExcluded(agentticksubscription.FieldLastAttemptAt)
-	return u
-}
-
-// AddLastAttemptAt adds v to the "last_attempt_at" field.
-func (u *AgentTickSubscriptionUpsert) AddLastAttemptAt(v int64) *AgentTickSubscriptionUpsert {
-	u.Add(agentticksubscription.FieldLastAttemptAt, v)
 	return u
 }
 
@@ -549,27 +506,6 @@ func (u *AgentTickSubscriptionUpsertOne) AddUpdatedAt(v int64) *AgentTickSubscri
 func (u *AgentTickSubscriptionUpsertOne) UpdateUpdatedAt() *AgentTickSubscriptionUpsertOne {
 	return u.Update(func(s *AgentTickSubscriptionUpsert) {
 		s.UpdateUpdatedAt()
-	})
-}
-
-// SetLastAttemptAt sets the "last_attempt_at" field.
-func (u *AgentTickSubscriptionUpsertOne) SetLastAttemptAt(v int64) *AgentTickSubscriptionUpsertOne {
-	return u.Update(func(s *AgentTickSubscriptionUpsert) {
-		s.SetLastAttemptAt(v)
-	})
-}
-
-// AddLastAttemptAt adds v to the "last_attempt_at" field.
-func (u *AgentTickSubscriptionUpsertOne) AddLastAttemptAt(v int64) *AgentTickSubscriptionUpsertOne {
-	return u.Update(func(s *AgentTickSubscriptionUpsert) {
-		s.AddLastAttemptAt(v)
-	})
-}
-
-// UpdateLastAttemptAt sets the "last_attempt_at" field to the value that was provided on create.
-func (u *AgentTickSubscriptionUpsertOne) UpdateLastAttemptAt() *AgentTickSubscriptionUpsertOne {
-	return u.Update(func(s *AgentTickSubscriptionUpsert) {
-		s.UpdateLastAttemptAt()
 	})
 }
 
@@ -890,27 +826,6 @@ func (u *AgentTickSubscriptionUpsertBulk) AddUpdatedAt(v int64) *AgentTickSubscr
 func (u *AgentTickSubscriptionUpsertBulk) UpdateUpdatedAt() *AgentTickSubscriptionUpsertBulk {
 	return u.Update(func(s *AgentTickSubscriptionUpsert) {
 		s.UpdateUpdatedAt()
-	})
-}
-
-// SetLastAttemptAt sets the "last_attempt_at" field.
-func (u *AgentTickSubscriptionUpsertBulk) SetLastAttemptAt(v int64) *AgentTickSubscriptionUpsertBulk {
-	return u.Update(func(s *AgentTickSubscriptionUpsert) {
-		s.SetLastAttemptAt(v)
-	})
-}
-
-// AddLastAttemptAt adds v to the "last_attempt_at" field.
-func (u *AgentTickSubscriptionUpsertBulk) AddLastAttemptAt(v int64) *AgentTickSubscriptionUpsertBulk {
-	return u.Update(func(s *AgentTickSubscriptionUpsert) {
-		s.AddLastAttemptAt(v)
-	})
-}
-
-// UpdateLastAttemptAt sets the "last_attempt_at" field to the value that was provided on create.
-func (u *AgentTickSubscriptionUpsertBulk) UpdateLastAttemptAt() *AgentTickSubscriptionUpsertBulk {
-	return u.Update(func(s *AgentTickSubscriptionUpsert) {
-		s.UpdateLastAttemptAt()
 	})
 }
 

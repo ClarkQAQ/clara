@@ -37,27 +37,6 @@ func (_u *MessageUpdate) Where(ps ...predicate.Message) *MessageUpdate {
 	return _u
 }
 
-// SetReferenceSequence sets the "reference_sequence" field.
-func (_u *MessageUpdate) SetReferenceSequence(v int64) *MessageUpdate {
-	_u.mutation.ResetReferenceSequence()
-	_u.mutation.SetReferenceSequence(v)
-	return _u
-}
-
-// SetNillableReferenceSequence sets the "reference_sequence" field if the given value is not nil.
-func (_u *MessageUpdate) SetNillableReferenceSequence(v *int64) *MessageUpdate {
-	if v != nil {
-		_u.SetReferenceSequence(*v)
-	}
-	return _u
-}
-
-// AddReferenceSequence adds value to the "reference_sequence" field.
-func (_u *MessageUpdate) AddReferenceSequence(v int64) *MessageUpdate {
-	_u.mutation.AddReferenceSequence(v)
-	return _u
-}
-
 // SetKey sets the "key" field.
 func (_u *MessageUpdate) SetKey(v string) *MessageUpdate {
 	_u.mutation.SetKey(v)
@@ -252,20 +231,6 @@ func (_u *MessageUpdate) SetNillableCreatedAt(v *int64) *MessageUpdate {
 // AddCreatedAt adds value to the "created_at" field.
 func (_u *MessageUpdate) AddCreatedAt(v int64) *MessageUpdate {
 	_u.mutation.AddCreatedAt(v)
-	return _u
-}
-
-// SetDisliked sets the "disliked" field.
-func (_u *MessageUpdate) SetDisliked(v bool) *MessageUpdate {
-	_u.mutation.SetDisliked(v)
-	return _u
-}
-
-// SetNillableDisliked sets the "disliked" field if the given value is not nil.
-func (_u *MessageUpdate) SetNillableDisliked(v *bool) *MessageUpdate {
-	if v != nil {
-		_u.SetDisliked(*v)
-	}
 	return _u
 }
 
@@ -626,12 +591,6 @@ func (_u *MessageUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			}
 		}
 	}
-	if value, ok := _u.mutation.ReferenceSequence(); ok {
-		_spec.SetField(message.FieldReferenceSequence, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.AddedReferenceSequence(); ok {
-		_spec.AddField(message.FieldReferenceSequence, field.TypeInt64, value)
-	}
 	if value, ok := _u.mutation.Key(); ok {
 		_spec.SetField(message.FieldKey, field.TypeString, value)
 	}
@@ -702,9 +661,6 @@ func (_u *MessageUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedCreatedAt(); ok {
 		_spec.AddField(message.FieldCreatedAt, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.Disliked(); ok {
-		_spec.SetField(message.FieldDisliked, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.PlanProposal(); ok {
 		_spec.SetField(message.FieldPlanProposal, field.TypeBool, value)
@@ -947,27 +903,6 @@ type MessageUpdateOne struct {
 	modifiers []func(*sql.UpdateBuilder)
 }
 
-// SetReferenceSequence sets the "reference_sequence" field.
-func (_u *MessageUpdateOne) SetReferenceSequence(v int64) *MessageUpdateOne {
-	_u.mutation.ResetReferenceSequence()
-	_u.mutation.SetReferenceSequence(v)
-	return _u
-}
-
-// SetNillableReferenceSequence sets the "reference_sequence" field if the given value is not nil.
-func (_u *MessageUpdateOne) SetNillableReferenceSequence(v *int64) *MessageUpdateOne {
-	if v != nil {
-		_u.SetReferenceSequence(*v)
-	}
-	return _u
-}
-
-// AddReferenceSequence adds value to the "reference_sequence" field.
-func (_u *MessageUpdateOne) AddReferenceSequence(v int64) *MessageUpdateOne {
-	_u.mutation.AddReferenceSequence(v)
-	return _u
-}
-
 // SetKey sets the "key" field.
 func (_u *MessageUpdateOne) SetKey(v string) *MessageUpdateOne {
 	_u.mutation.SetKey(v)
@@ -1162,20 +1097,6 @@ func (_u *MessageUpdateOne) SetNillableCreatedAt(v *int64) *MessageUpdateOne {
 // AddCreatedAt adds value to the "created_at" field.
 func (_u *MessageUpdateOne) AddCreatedAt(v int64) *MessageUpdateOne {
 	_u.mutation.AddCreatedAt(v)
-	return _u
-}
-
-// SetDisliked sets the "disliked" field.
-func (_u *MessageUpdateOne) SetDisliked(v bool) *MessageUpdateOne {
-	_u.mutation.SetDisliked(v)
-	return _u
-}
-
-// SetNillableDisliked sets the "disliked" field if the given value is not nil.
-func (_u *MessageUpdateOne) SetNillableDisliked(v *bool) *MessageUpdateOne {
-	if v != nil {
-		_u.SetDisliked(*v)
-	}
 	return _u
 }
 
@@ -1566,12 +1487,6 @@ func (_u *MessageUpdateOne) sqlSave(ctx context.Context) (_node *Message, err er
 			}
 		}
 	}
-	if value, ok := _u.mutation.ReferenceSequence(); ok {
-		_spec.SetField(message.FieldReferenceSequence, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.AddedReferenceSequence(); ok {
-		_spec.AddField(message.FieldReferenceSequence, field.TypeInt64, value)
-	}
 	if value, ok := _u.mutation.Key(); ok {
 		_spec.SetField(message.FieldKey, field.TypeString, value)
 	}
@@ -1642,9 +1557,6 @@ func (_u *MessageUpdateOne) sqlSave(ctx context.Context) (_node *Message, err er
 	}
 	if value, ok := _u.mutation.AddedCreatedAt(); ok {
 		_spec.AddField(message.FieldCreatedAt, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.Disliked(); ok {
-		_spec.SetField(message.FieldDisliked, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.PlanProposal(); ok {
 		_spec.SetField(message.FieldPlanProposal, field.TypeBool, value)

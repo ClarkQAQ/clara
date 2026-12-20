@@ -106,8 +106,8 @@ message GetClaraTimelineResponse {
   repeated Event process = 4;
   // Whether older messages precede the earliest message on the current page.
   bool has_older = 5;
-  // Legacy plan mode flag. Always false for the personal Agent.
-  bool plan_mode = 6;
+  reserved 6;
+  reserved "plan_mode";
   // Current message queue state.
   MessageQueue queue = 7;
   // Context operations associated with the current timeline range.

@@ -12,7 +12,7 @@ import (
 	"clara/internal/db/ent/account"
 	bo "clara/internal/db/ent/billingorder"
 	bp "clara/internal/db/ent/billingpreference"
-	"clara/internal/id"
+	"clara/pkg/util/id"
 )
 
 // Scheduled orders have been committed but have not reached the provider.

@@ -14,8 +14,6 @@ const (
 	Label = "message"
 	// FieldID holds the string denoting the id field in the database.
 	FieldID = "sequence"
-	// FieldReferenceSequence holds the string denoting the reference_sequence field in the database.
-	FieldReferenceSequence = "reference_sequence"
 	// FieldKey holds the string denoting the key field in the database.
 	FieldKey = "key"
 	// FieldConversationID holds the string denoting the conversation_id field in the database.
@@ -42,8 +40,6 @@ const (
 	FieldKnowledgeContext = "knowledge_context"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
-	// FieldDisliked holds the string denoting the disliked field in the database.
-	FieldDisliked = "disliked"
 	// FieldPlanProposal holds the string denoting the plan_proposal field in the database.
 	FieldPlanProposal = "plan_proposal"
 	// FieldChannelID holds the string denoting the channel_id field in the database.
@@ -128,7 +124,6 @@ const (
 // Columns holds all SQL columns for message fields.
 var Columns = []string{
 	FieldID,
-	FieldReferenceSequence,
 	FieldKey,
 	FieldConversationID,
 	FieldTurnID,
@@ -142,7 +137,6 @@ var Columns = []string{
 	FieldKnowledgeReferences,
 	FieldKnowledgeContext,
 	FieldCreatedAt,
-	FieldDisliked,
 	FieldPlanProposal,
 	FieldChannelID,
 	FieldChannelLabel,
@@ -167,8 +161,6 @@ func ValidColumn(column string) bool {
 }
 
 var (
-	// DefaultReferenceSequence holds the default value on creation for the "reference_sequence" field.
-	DefaultReferenceSequence int64
 	// DefaultReplyTo holds the default value on creation for the "reply_to" field.
 	DefaultReplyTo string
 	// DefaultAttachments holds the default value on creation for the "attachments" field.
@@ -179,8 +171,6 @@ var (
 	DefaultKnowledgeReferences jsontext.Value
 	// DefaultKnowledgeContext holds the default value on creation for the "knowledge_context" field.
 	DefaultKnowledgeContext jsontext.Value
-	// DefaultDisliked holds the default value on creation for the "disliked" field.
-	DefaultDisliked bool
 	// DefaultPlanProposal holds the default value on creation for the "plan_proposal" field.
 	DefaultPlanProposal bool
 	// DefaultChannelID holds the default value on creation for the "channel_id" field.
@@ -209,11 +199,6 @@ type OrderOption func(*sql.Selector)
 // ByID orders the results by the id field.
 func ByID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldID, opts...).ToFunc()
-}
-
-// ByReferenceSequence orders the results by the reference_sequence field.
-func ByReferenceSequence(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldReferenceSequence, opts...).ToFunc()
 }
 
 // ByKey orders the results by the key field.
@@ -254,11 +239,6 @@ func BySendKey(opts ...sql.OrderTermOption) OrderOption {
 // ByCreatedAt orders the results by the created_at field.
 func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
-}
-
-// ByDisliked orders the results by the disliked field.
-func ByDisliked(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldDisliked, opts...).ToFunc()
 }
 
 // ByPlanProposal orders the results by the plan_proposal field.
