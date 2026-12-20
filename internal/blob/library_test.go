@@ -82,7 +82,7 @@ func TestTrashPaginationAcrossIDFormats(t *testing.T) {
 		{tiedID, boundary},
 		{legacyOldest, oldest},
 	} {
-		if err := database.TrashItem.Create().SetID(item.key).SetAccountID("one").SetKind(string(Space)).
+		if err := database.TrashItem.Create().SetID(item.key).SetAccountID("one").SetNamespace(string(Space)).
 			SetPath("/" + item.key).SetDirectory(false).SetSize(0).
 			SetDeletedAt(item.deleted.UnixMilli()).SetExpiresAt(latest.Add(time.Hour).UnixMilli()).Exec(ctx); err != nil {
 			t.Fatal(err)
@@ -131,7 +131,7 @@ func TestTrashSearchBeforePagination(t *testing.T) {
 		if item.expired {
 			expiresAt = now.Add(-time.Second)
 		}
-		if err := database.TrashItem.Create().SetID(id.New("trash")).SetAccountID(item.account).SetKind(string(Space)).
+		if err := database.TrashItem.Create().SetID(id.New("trash")).SetAccountID(item.account).SetNamespace(string(Space)).
 			SetPath(item.path).SetDirectory(false).SetSize(0).SetDeletedAt(deletedAt.UnixMilli()).SetExpiresAt(expiresAt.UnixMilli()).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
@@ -152,10 +152,10 @@ func TestTrashKeepsQuotaUntilExpiryAndRestoresWholeTree(t *testing.T) {
 	if err := store.Write(ctx, "one", "/parent/reports/note", []byte("report"), 0600, true, false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.CreatePack(ctx, "one", SkillPacks, "Writing"); err != nil {
+	if _, err := store.CreateLibraryNode(ctx, "one", "folder", "Writing", "root"); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Scope(SkillPacks).Write(ctx, "one", "/Writing/memo/context.txt", []byte("1234"), 0600, true, false); err != nil {
+	if err := store.Scope(Space).Write(ctx, "one", "/Writing/memo/context.txt", []byte("1234"), 0600, true, false); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.Remove(ctx, "one", "/parent/reports", false); !errors.Is(err, ErrDirectoryNotEmpty) {
@@ -249,8 +249,8 @@ func TestSpecialFilesProtectionAndAtomicTreeReplacement(t *testing.T) {
 	store, _ := testLibrary(t, 10)
 	ctx := t.Context()
 	rules := store.Scope(Instructions)
-	skills := store.Scope(SkillPacks)
-	if _, err := store.CreatePack(ctx, "one", SkillPacks, "Writing"); err != nil {
+	skills := store.Scope(Space)
+	if _, err := store.CreateLibraryNode(ctx, "one", "folder", "Writing", "root"); err != nil {
 		t.Fatal(err)
 	}
 	for _, protected := range []func() error{
@@ -318,27 +318,27 @@ func TestSpecialFilesProtectionAndAtomicTreeReplacement(t *testing.T) {
 		t.Fatal(err)
 	}
 	trash, err := store.ListTrash(ctx, "one", "", 50)
-	if err != nil || len(trash) != 0 {
-		t.Fatalf("special deletion entered ordinary trash: %+v %v", trash, err)
+	if err != nil || len(trash) != 1 || trash[0].Path != firstRoot {
+		t.Fatalf("skill deletion missing from trash: %+v %v", trash, err)
 	}
-	if used, err := store.Usage(ctx, "one"); err != nil || used != 4 {
-		t.Fatalf("special deletion did not release quota: %d %v", used, err)
+	if used, err := store.Usage(ctx, "one"); err != nil || used != 9 {
+		t.Fatalf("trash should retain quota: %d %v", used, err)
 	}
 }
 
 func TestSnapshotSpecialHonorsTheOuterTransactionAndQuota(t *testing.T) {
 	store, database := testLibrary(t, 8)
 	ctx := t.Context()
-	if _, err := store.CreatePack(ctx, "one", SkillPacks, "Writing"); err != nil {
+	if _, err := store.CreateLibraryNode(ctx, "one", "folder", "Writing", "root"); err != nil {
 		t.Fatal(err)
 	}
-	const source = "/Writing/memo/cat.png"
-	if err := store.Scope(SkillPacks).Write(ctx, "one", source, []byte("cat"), 0600, true, false); err != nil {
+	const source = MemoryPath
+	if err := store.Scope(Memory).Write(ctx, "one", source, []byte("cat"), 0600, true, true); err != nil {
 		t.Fatal(err)
 	}
 	destination := "/.agents/outputs/example/cat.png"
 	snapshot := func(ctx context.Context, tx *ent.Tx, account, to string) error {
-		return store.SnapshotSpecial(ctx, tx, account, SkillPacks, source, to)
+		return store.SnapshotSpecial(ctx, tx, account, Memory, source, to)
 	}
 	aborted := errors.New("abort")
 	if err := database.Write(ctx, func(tx *ent.Tx) error {
@@ -436,10 +436,10 @@ func TestRenameReplacingKeepsOriginalsOnFailureAndTrashesTarget(t *testing.T) {
 	read(space, "/source/new", "new")
 	read(space, "/target/old", "old")
 
-	if _, err := store.CreatePack(ctx, "one", SkillPacks, "Writing"); err != nil {
+	if _, err := store.CreateLibraryNode(ctx, "one", "folder", "Writing", "root"); err != nil {
 		t.Fatal(err)
 	}
-	skills := store.Scope(SkillPacks)
+	skills := store.Scope(Space)
 	write(skills, "/Writing/old/SKILL.md", "old")
 	write(skills, "/Writing/new/SKILL.md", "new")
 	if err := skills.RenameReplacing(ctx, "one", "/Writing/new", "/Writing/old"); err != nil {
@@ -447,10 +447,10 @@ func TestRenameReplacingKeepsOriginalsOnFailureAndTrashesTarget(t *testing.T) {
 	}
 	read(skills, "/Writing/old/SKILL.md", "new")
 	items, err = store.ListTrash(ctx, "one", "", 20)
-	if err != nil || len(items) != 0 {
-		t.Fatalf("special replacement entered ordinary trash: %+v %v", items, err)
+	if err != nil || len(items) != 1 || items[0].Path != "/Writing/old" {
+		t.Fatalf("replacement missing from trash: %+v %v", items, err)
 	}
-	if used, err := store.Usage(ctx, "one"); err != nil || used != 9 {
-		t.Fatalf("special replacement did not release quota: %d %v", used, err)
+	if used, err := store.Usage(ctx, "one"); err != nil || used != 12 {
+		t.Fatalf("trash should retain quota: %d %v", used, err)
 	}
 }

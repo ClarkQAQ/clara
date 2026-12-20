@@ -25,7 +25,7 @@ func TestAppPageRouting(t *testing.T) {
 	for _, path := range []string{"/", "/reminders/calendar?view=month", "/reminders/calendar/", "/reminders", "/reminders/",
 		"/admin/tool-channels", "/admin/settings", "/admin/limits", "/admin/diagnostics", "/admin/backup",
 		"/settings", "/settings/account/", "/settings/security", "/settings/security/password", "/settings/security/api-key", "/settings/redemptions",
-		"/share", "/share/", "/spaces/shared", "/spaces/shared/" + entryID + "/", "/spaces?file=" + entryID, "/spaces?folder=" + entryID, "/spaces/team_01/pages/notes.2/"} {
+		"/share", "/share/", "/spaces/shared", "/spaces/shared/" + entryID + "/", "/spaces?file=" + entryID, "/spaces?folder=" + entryID, "/spaces/trash", "/spaces/search", "/pages/notes.2/"} {
 		t.Run(path, func(t *testing.T) {
 			for _, method := range []string{http.MethodGet, http.MethodHead} {
 				response := httptest.NewRecorder()

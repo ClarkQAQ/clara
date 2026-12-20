@@ -289,7 +289,7 @@ type Conversation struct {
 	BranchSourceTitle string `protobuf:"bytes,20,opt,name=branch_source_title,json=branchSourceTitle,proto3" json:"branch_source_title,omitempty"`
 	// Sequence number of the last inherited message in the branch.
 	BranchAfterMessageSequence int64 `protobuf:"varint,21,opt,name=branch_after_message_sequence,json=branchAfterMessageSequence,proto3" json:"branch_after_message_sequence,omitempty"`
-	// Extensible conversation metadata. Unknown fields are preserved. The recognized context field describes the default knowledge space.
+	// Extensible conversation metadata. Unknown fields are preserved. The recognized context field identifies the default page.
 	Meta *structpb.Struct `protobuf:"bytes,22,opt,name=meta,proto3" json:"meta,omitempty"`
 	// The personalization choice for this temporary conversation. Absent for legacy and saved chats.
 	TemporaryPersonalization *bool `protobuf:"varint,23,opt,name=temporary_personalization,json=temporaryPersonalization,proto3,oneof" json:"temporary_personalization,omitempty"`
@@ -500,7 +500,9 @@ type FileAttachment struct {
 	// True for a live folder reference.
 	Directory bool `protobuf:"varint,4,opt,name=directory,proto3" json:"directory,omitempty"`
 	// Stable libfile_ ID in the account library.
-	FileId        string `protobuf:"bytes,5,opt,name=file_id,json=fileId,proto3" json:"file_id,omitempty"`
+	FileId string `protobuf:"bytes,5,opt,name=file_id,json=fileId,proto3" json:"file_id,omitempty"`
+	// Optional display intent. A sticker is rendered inline in the message.
+	SendType      string `protobuf:"bytes,6,opt,name=send_type,json=sendType,proto3" json:"send_type,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -559,6 +561,13 @@ func (x *FileAttachment) GetDirectory() bool {
 func (x *FileAttachment) GetFileId() string {
 	if x != nil {
 		return x.FileId
+	}
+	return ""
+}
+
+func (x *FileAttachment) GetSendType() string {
+	if x != nil {
+		return x.SendType
 	}
 	return ""
 }
@@ -818,7 +827,7 @@ type ChatMessage struct {
 	// Feedback version for identifying newer updates.
 	FeedbackRevision    int64                 `protobuf:"varint,18,opt,name=feedback_revision,json=feedbackRevision,proto3" json:"feedback_revision,omitempty"`
 	KnowledgeReferences []*KnowledgeReference `protobuf:"bytes,19,rep,name=knowledge_references,json=knowledgeReferences,proto3" json:"knowledge_references,omitempty"`
-	// Knowledge space and page context captured at submission.
+	// Page context captured at submission.
 	KnowledgeContext *KnowledgeReference `protobuf:"bytes,20,opt,name=knowledge_context,json=knowledgeContext,proto3" json:"knowledge_context,omitempty"`
 	// Contents of a standalone file message. Omitted for text messages.
 	Attachment *FileAttachment `protobuf:"bytes,21,opt,name=attachment,proto3" json:"attachment,omitempty"`
@@ -3782,14 +3791,12 @@ func (x *ComposerChat) GetTitle() string {
 	return ""
 }
 
-// Display information captured when the user selected a Wiki page or space.
+// Display information captured when the user selected a page.
 type ComposerWiki struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
 	PageId        string                 `protobuf:"bytes,2,opt,name=page_id,json=pageId,proto3" json:"page_id,omitempty"`
 	Title         string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
 	Description   string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
-	SpaceName     string                 `protobuf:"bytes,5,opt,name=space_name,json=spaceName,proto3" json:"space_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3824,13 +3831,6 @@ func (*ComposerWiki) Descriptor() ([]byte, []int) {
 	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{45}
 }
 
-func (x *ComposerWiki) GetSpaceId() string {
-	if x != nil {
-		return x.SpaceId
-	}
-	return ""
-}
-
 func (x *ComposerWiki) GetPageId() string {
 	if x != nil {
 		return x.PageId
@@ -3848,13 +3848,6 @@ func (x *ComposerWiki) GetTitle() string {
 func (x *ComposerWiki) GetDescription() string {
 	if x != nil {
 		return x.Description
-	}
-	return ""
-}
-
-func (x *ComposerWiki) GetSpaceName() string {
-	if x != nil {
-		return x.SpaceName
 	}
 	return ""
 }
@@ -3913,7 +3906,7 @@ func (x *ResolveComposerReferencesRequest) GetSkillPaths() []string {
 	return nil
 }
 
-// Only available references are included. Match skills by ID or path and Wiki items by space and page ID.
+// Only available references are included. Match skills by ID or path and pages by their stable file ID.
 type ResolveComposerReferencesResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Skills        []*Skill               `protobuf:"bytes,1,rep,name=skills,proto3" json:"skills,omitempty"`
@@ -4656,7 +4649,7 @@ type QueuedMessage struct {
 	//
 	// Deprecated: Marked as deprecated in cloud/v1/conversations.proto.
 	KnowledgeEdit bool `protobuf:"varint,12,opt,name=knowledge_edit,json=knowledgeEdit,proto3" json:"knowledge_edit,omitempty"`
-	// Knowledge space and page context captured at submission.
+	// Page context captured at submission.
 	KnowledgeContext *KnowledgeReference `protobuf:"bytes,13,opt,name=knowledge_context,json=knowledgeContext,proto3" json:"knowledge_context,omitempty"`
 	// Original inline references and text for queue display and withdrawal.
 	ComposerContent *ComposerContent `protobuf:"bytes,14,opt,name=composer_content,json=composerContent,proto3" json:"composer_content,omitempty"`
@@ -8346,7 +8339,7 @@ var File_cloud_v1_conversations_proto protoreflect.FileDescriptor
 
 const file_cloud_v1_conversations_proto_rawDesc = "" +
 	"\n" +
-	"\x1ccloud/v1/conversations.proto\x12\bcloud.v1\x1a\x1acloud/v1/preferences.proto\x1a\x1fcloud/v1/knowledge_spaces.proto\x1a\x18cloud/v1/workspace.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x15cloud/v1/errors.proto\"\xb9\x06\n" +
+	"\x1ccloud/v1/conversations.proto\x12\bcloud.v1\x1a\x1acloud/v1/preferences.proto\x1a\x14cloud/v1/pages.proto\x1a\x18cloud/v1/workspace.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x15cloud/v1/errors.proto\"\xb9\x06\n" +
 	"\fConversation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x14\n" +
@@ -8375,12 +8368,13 @@ const file_cloud_v1_conversations_proto_rawDesc = "" +
 	"\x04meta\x18\x16 \x01(\v2\x17.google.protobuf.StructR\x04meta\x12@\n" +
 	"\x19temporary_personalization\x18\x17 \x01(\bH\x00R\x18temporaryPersonalization\x88\x01\x01\x12!\n" +
 	"\fruntime_mode\x18\x18 \x01(\tR\vruntimeModeB\x1c\n" +
-	"\x1a_temporary_personalization\"u\n" +
+	"\x1a_temporary_personalization\"\x92\x01\n" +
 	"\x0eFileAttachment\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1c\n" +
 	"\tdirectory\x18\x04 \x01(\bR\tdirectory\x12\x17\n" +
-	"\afile_id\x18\x05 \x01(\tR\x06fileIdJ\x04\b\x03\x10\x04\">\n" +
+	"\afile_id\x18\x05 \x01(\tR\x06fileId\x12\x1b\n" +
+	"\tsend_type\x18\x06 \x01(\tR\bsendTypeJ\x04\b\x03\x10\x04\">\n" +
 	"\rMessageSource\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\"\xf7\x03\n" +
@@ -8628,14 +8622,11 @@ const file_cloud_v1_conversations_proto_rawDesc = "" +
 	"\x05value\"M\n" +
 	"\fComposerChat\x12'\n" +
 	"\x0fconversation_id\x18\x01 \x01(\tR\x0econversationId\x12\x14\n" +
-	"\x05title\x18\x02 \x01(\tR\x05title\"\x99\x01\n" +
-	"\fComposerWiki\x12\x19\n" +
-	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x17\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\"_\n" +
+	"\fComposerWiki\x12\x17\n" +
 	"\apage_id\x18\x02 \x01(\tR\x06pageId\x12\x14\n" +
 	"\x05title\x18\x03 \x01(\tR\x05title\x12 \n" +
-	"\vdescription\x18\x04 \x01(\tR\vdescription\x12\x1d\n" +
-	"\n" +
-	"space_name\x18\x05 \x01(\tR\tspaceName\"`\n" +
+	"\vdescription\x18\x04 \x01(\tR\vdescription\"`\n" +
 	" ResolveComposerReferencesRequest\x12\x1b\n" +
 	"\tentry_ids\x18\x01 \x03(\tR\bentryIds\x12\x1f\n" +
 	"\vskill_paths\x18\x02 \x03(\tR\n" +
@@ -9266,7 +9257,7 @@ func file_cloud_v1_conversations_proto_init() {
 		return
 	}
 	file_cloud_v1_preferences_proto_init()
-	file_cloud_v1_knowledge_spaces_proto_init()
+	file_cloud_v1_pages_proto_init()
 	file_cloud_v1_workspace_proto_init()
 	file_cloud_v1_errors_proto_init()
 	file_cloud_v1_conversations_proto_msgTypes[0].OneofWrappers = []any{}

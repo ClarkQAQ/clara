@@ -66,30 +66,30 @@ func (_u *FileUpdate) SetNillableAccountID(v *string) *FileUpdate {
 	return _u
 }
 
-// SetKind sets the "kind" field.
-func (_u *FileUpdate) SetKind(v string) *FileUpdate {
-	_u.mutation.SetKind(v)
+// SetNamespace sets the "namespace" field.
+func (_u *FileUpdate) SetNamespace(v string) *FileUpdate {
+	_u.mutation.SetNamespace(v)
 	return _u
 }
 
-// SetNillableKind sets the "kind" field if the given value is not nil.
-func (_u *FileUpdate) SetNillableKind(v *string) *FileUpdate {
+// SetNillableNamespace sets the "namespace" field if the given value is not nil.
+func (_u *FileUpdate) SetNillableNamespace(v *string) *FileUpdate {
 	if v != nil {
-		_u.SetKind(*v)
+		_u.SetNamespace(*v)
 	}
 	return _u
 }
 
-// SetLibraryKind sets the "library_kind" field.
-func (_u *FileUpdate) SetLibraryKind(v string) *FileUpdate {
-	_u.mutation.SetLibraryKind(v)
+// SetMediaClass sets the "media_class" field.
+func (_u *FileUpdate) SetMediaClass(v string) *FileUpdate {
+	_u.mutation.SetMediaClass(v)
 	return _u
 }
 
-// SetNillableLibraryKind sets the "library_kind" field if the given value is not nil.
-func (_u *FileUpdate) SetNillableLibraryKind(v *string) *FileUpdate {
+// SetNillableMediaClass sets the "media_class" field if the given value is not nil.
+func (_u *FileUpdate) SetNillableMediaClass(v *string) *FileUpdate {
 	if v != nil {
-		_u.SetLibraryKind(*v)
+		_u.SetMediaClass(*v)
 	}
 	return _u
 }
@@ -152,34 +152,6 @@ func (_u *FileUpdate) SetNillableLibraryParentID(v *int64) *FileUpdate {
 // AddLibraryParentID adds value to the "library_parent_id" field.
 func (_u *FileUpdate) AddLibraryParentID(v int64) *FileUpdate {
 	_u.mutation.AddLibraryParentID(v)
-	return _u
-}
-
-// SetLibrarySpaceID sets the "library_space_id" field.
-func (_u *FileUpdate) SetLibrarySpaceID(v string) *FileUpdate {
-	_u.mutation.SetLibrarySpaceID(v)
-	return _u
-}
-
-// SetNillableLibrarySpaceID sets the "library_space_id" field if the given value is not nil.
-func (_u *FileUpdate) SetNillableLibrarySpaceID(v *string) *FileUpdate {
-	if v != nil {
-		_u.SetLibrarySpaceID(*v)
-	}
-	return _u
-}
-
-// SetLibraryPageID sets the "library_page_id" field.
-func (_u *FileUpdate) SetLibraryPageID(v string) *FileUpdate {
-	_u.mutation.SetLibraryPageID(v)
-	return _u
-}
-
-// SetNillableLibraryPageID sets the "library_page_id" field if the given value is not nil.
-func (_u *FileUpdate) SetNillableLibraryPageID(v *string) *FileUpdate {
-	if v != nil {
-		_u.SetLibraryPageID(*v)
-	}
 	return _u
 }
 
@@ -339,30 +311,16 @@ func (_u *FileUpdate) AddMetaRevision(v int64) *FileUpdate {
 	return _u
 }
 
-// SetSearchText sets the "search_text" field.
-func (_u *FileUpdate) SetSearchText(v string) *FileUpdate {
-	_u.mutation.SetSearchText(v)
+// SetOkfHeader sets the "okf_header" field.
+func (_u *FileUpdate) SetOkfHeader(v string) *FileUpdate {
+	_u.mutation.SetOkfHeader(v)
 	return _u
 }
 
-// SetNillableSearchText sets the "search_text" field if the given value is not nil.
-func (_u *FileUpdate) SetNillableSearchText(v *string) *FileUpdate {
+// SetNillableOkfHeader sets the "okf_header" field if the given value is not nil.
+func (_u *FileUpdate) SetNillableOkfHeader(v *string) *FileUpdate {
 	if v != nil {
-		_u.SetSearchText(*v)
-	}
-	return _u
-}
-
-// SetSearchIndexed sets the "search_indexed" field.
-func (_u *FileUpdate) SetSearchIndexed(v bool) *FileUpdate {
-	_u.mutation.SetSearchIndexed(v)
-	return _u
-}
-
-// SetNillableSearchIndexed sets the "search_indexed" field if the given value is not nil.
-func (_u *FileUpdate) SetNillableSearchIndexed(v *bool) *FileUpdate {
-	if v != nil {
-		_u.SetSearchIndexed(*v)
+		_u.SetOkfHeader(*v)
 	}
 	return _u
 }
@@ -525,11 +483,11 @@ func (_u *FileUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.PublicIDCleared() {
 		_spec.ClearField(file.FieldPublicID, field.TypeString)
 	}
-	if value, ok := _u.mutation.Kind(); ok {
-		_spec.SetField(file.FieldKind, field.TypeString, value)
+	if value, ok := _u.mutation.Namespace(); ok {
+		_spec.SetField(file.FieldNamespace, field.TypeString, value)
 	}
-	if value, ok := _u.mutation.LibraryKind(); ok {
-		_spec.SetField(file.FieldLibraryKind, field.TypeString, value)
+	if value, ok := _u.mutation.MediaClass(); ok {
+		_spec.SetField(file.FieldMediaClass, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.LibrarySource(); ok {
 		_spec.SetField(file.FieldLibrarySource, field.TypeString, value)
@@ -548,12 +506,6 @@ func (_u *FileUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedLibraryParentID(); ok {
 		_spec.AddField(file.FieldLibraryParentID, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.LibrarySpaceID(); ok {
-		_spec.SetField(file.FieldLibrarySpaceID, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.LibraryPageID(); ok {
-		_spec.SetField(file.FieldLibraryPageID, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.LibraryHidden(); ok {
 		_spec.SetField(file.FieldLibraryHidden, field.TypeBool, value)
@@ -599,11 +551,8 @@ func (_u *FileUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.AddedMetaRevision(); ok {
 		_spec.AddField(file.FieldMetaRevision, field.TypeInt64, value)
 	}
-	if value, ok := _u.mutation.SearchText(); ok {
-		_spec.SetField(file.FieldSearchText, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.SearchIndexed(); ok {
-		_spec.SetField(file.FieldSearchIndexed, field.TypeBool, value)
+	if value, ok := _u.mutation.OkfHeader(); ok {
+		_spec.SetField(file.FieldOkfHeader, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.PathHash(); ok {
 		_spec.SetField(file.FieldPathHash, field.TypeBytes, value)
@@ -731,30 +680,30 @@ func (_u *FileUpdateOne) SetNillableAccountID(v *string) *FileUpdateOne {
 	return _u
 }
 
-// SetKind sets the "kind" field.
-func (_u *FileUpdateOne) SetKind(v string) *FileUpdateOne {
-	_u.mutation.SetKind(v)
+// SetNamespace sets the "namespace" field.
+func (_u *FileUpdateOne) SetNamespace(v string) *FileUpdateOne {
+	_u.mutation.SetNamespace(v)
 	return _u
 }
 
-// SetNillableKind sets the "kind" field if the given value is not nil.
-func (_u *FileUpdateOne) SetNillableKind(v *string) *FileUpdateOne {
+// SetNillableNamespace sets the "namespace" field if the given value is not nil.
+func (_u *FileUpdateOne) SetNillableNamespace(v *string) *FileUpdateOne {
 	if v != nil {
-		_u.SetKind(*v)
+		_u.SetNamespace(*v)
 	}
 	return _u
 }
 
-// SetLibraryKind sets the "library_kind" field.
-func (_u *FileUpdateOne) SetLibraryKind(v string) *FileUpdateOne {
-	_u.mutation.SetLibraryKind(v)
+// SetMediaClass sets the "media_class" field.
+func (_u *FileUpdateOne) SetMediaClass(v string) *FileUpdateOne {
+	_u.mutation.SetMediaClass(v)
 	return _u
 }
 
-// SetNillableLibraryKind sets the "library_kind" field if the given value is not nil.
-func (_u *FileUpdateOne) SetNillableLibraryKind(v *string) *FileUpdateOne {
+// SetNillableMediaClass sets the "media_class" field if the given value is not nil.
+func (_u *FileUpdateOne) SetNillableMediaClass(v *string) *FileUpdateOne {
 	if v != nil {
-		_u.SetLibraryKind(*v)
+		_u.SetMediaClass(*v)
 	}
 	return _u
 }
@@ -817,34 +766,6 @@ func (_u *FileUpdateOne) SetNillableLibraryParentID(v *int64) *FileUpdateOne {
 // AddLibraryParentID adds value to the "library_parent_id" field.
 func (_u *FileUpdateOne) AddLibraryParentID(v int64) *FileUpdateOne {
 	_u.mutation.AddLibraryParentID(v)
-	return _u
-}
-
-// SetLibrarySpaceID sets the "library_space_id" field.
-func (_u *FileUpdateOne) SetLibrarySpaceID(v string) *FileUpdateOne {
-	_u.mutation.SetLibrarySpaceID(v)
-	return _u
-}
-
-// SetNillableLibrarySpaceID sets the "library_space_id" field if the given value is not nil.
-func (_u *FileUpdateOne) SetNillableLibrarySpaceID(v *string) *FileUpdateOne {
-	if v != nil {
-		_u.SetLibrarySpaceID(*v)
-	}
-	return _u
-}
-
-// SetLibraryPageID sets the "library_page_id" field.
-func (_u *FileUpdateOne) SetLibraryPageID(v string) *FileUpdateOne {
-	_u.mutation.SetLibraryPageID(v)
-	return _u
-}
-
-// SetNillableLibraryPageID sets the "library_page_id" field if the given value is not nil.
-func (_u *FileUpdateOne) SetNillableLibraryPageID(v *string) *FileUpdateOne {
-	if v != nil {
-		_u.SetLibraryPageID(*v)
-	}
 	return _u
 }
 
@@ -1004,30 +925,16 @@ func (_u *FileUpdateOne) AddMetaRevision(v int64) *FileUpdateOne {
 	return _u
 }
 
-// SetSearchText sets the "search_text" field.
-func (_u *FileUpdateOne) SetSearchText(v string) *FileUpdateOne {
-	_u.mutation.SetSearchText(v)
+// SetOkfHeader sets the "okf_header" field.
+func (_u *FileUpdateOne) SetOkfHeader(v string) *FileUpdateOne {
+	_u.mutation.SetOkfHeader(v)
 	return _u
 }
 
-// SetNillableSearchText sets the "search_text" field if the given value is not nil.
-func (_u *FileUpdateOne) SetNillableSearchText(v *string) *FileUpdateOne {
+// SetNillableOkfHeader sets the "okf_header" field if the given value is not nil.
+func (_u *FileUpdateOne) SetNillableOkfHeader(v *string) *FileUpdateOne {
 	if v != nil {
-		_u.SetSearchText(*v)
-	}
-	return _u
-}
-
-// SetSearchIndexed sets the "search_indexed" field.
-func (_u *FileUpdateOne) SetSearchIndexed(v bool) *FileUpdateOne {
-	_u.mutation.SetSearchIndexed(v)
-	return _u
-}
-
-// SetNillableSearchIndexed sets the "search_indexed" field if the given value is not nil.
-func (_u *FileUpdateOne) SetNillableSearchIndexed(v *bool) *FileUpdateOne {
-	if v != nil {
-		_u.SetSearchIndexed(*v)
+		_u.SetOkfHeader(*v)
 	}
 	return _u
 }
@@ -1220,11 +1127,11 @@ func (_u *FileUpdateOne) sqlSave(ctx context.Context) (_node *File, err error) {
 	if _u.mutation.PublicIDCleared() {
 		_spec.ClearField(file.FieldPublicID, field.TypeString)
 	}
-	if value, ok := _u.mutation.Kind(); ok {
-		_spec.SetField(file.FieldKind, field.TypeString, value)
+	if value, ok := _u.mutation.Namespace(); ok {
+		_spec.SetField(file.FieldNamespace, field.TypeString, value)
 	}
-	if value, ok := _u.mutation.LibraryKind(); ok {
-		_spec.SetField(file.FieldLibraryKind, field.TypeString, value)
+	if value, ok := _u.mutation.MediaClass(); ok {
+		_spec.SetField(file.FieldMediaClass, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.LibrarySource(); ok {
 		_spec.SetField(file.FieldLibrarySource, field.TypeString, value)
@@ -1243,12 +1150,6 @@ func (_u *FileUpdateOne) sqlSave(ctx context.Context) (_node *File, err error) {
 	}
 	if value, ok := _u.mutation.AddedLibraryParentID(); ok {
 		_spec.AddField(file.FieldLibraryParentID, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.LibrarySpaceID(); ok {
-		_spec.SetField(file.FieldLibrarySpaceID, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.LibraryPageID(); ok {
-		_spec.SetField(file.FieldLibraryPageID, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.LibraryHidden(); ok {
 		_spec.SetField(file.FieldLibraryHidden, field.TypeBool, value)
@@ -1294,11 +1195,8 @@ func (_u *FileUpdateOne) sqlSave(ctx context.Context) (_node *File, err error) {
 	if value, ok := _u.mutation.AddedMetaRevision(); ok {
 		_spec.AddField(file.FieldMetaRevision, field.TypeInt64, value)
 	}
-	if value, ok := _u.mutation.SearchText(); ok {
-		_spec.SetField(file.FieldSearchText, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.SearchIndexed(); ok {
-		_spec.SetField(file.FieldSearchIndexed, field.TypeBool, value)
+	if value, ok := _u.mutation.OkfHeader(); ok {
+		_spec.SetField(file.FieldOkfHeader, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.PathHash(); ok {
 		_spec.SetField(file.FieldPathHash, field.TypeBytes, value)

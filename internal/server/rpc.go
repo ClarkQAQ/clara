@@ -31,13 +31,14 @@ import (
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
 	"clara/internal/secret"
 	"clara/internal/speech"
+
 	"connectrpc.com/connect"
 )
 
 type Server struct {
 	Billing        *billing.Service
 	requestExports exportTickets
-	wikiPresence   wikiPresenceHub
+	pagePresence   pagePresenceHub
 	Relay          *relay.Service
 	OIDC           *auth.OIDC
 	Passkeys       *auth.Passkeys
@@ -94,7 +95,7 @@ func (s *Server) rpcError(ctx context.Context, err error) error {
 		errors.Is(err, device.ErrKeyInUse), errors.Is(err, device.ErrDeviceInUse), errors.Is(err, device.ErrSSHDisabled),
 		errors.Is(err, device.ErrKeyRequired), errors.Is(err, device.ErrJumpUnavailable),
 		errors.Is(err, agent.ErrAutomationRunRequiresCron), errors.Is(err, agent.ErrAutomationInboxTokenUnreadable),
-		errors.Is(err, auth.ErrUnsettledPayments), errors.Is(err, auth.ErrOwnsKnowledgeSpace), errors.Is(err, channel.ErrBotNotConfigured),
+		errors.Is(err, auth.ErrUnsettledPayments), errors.Is(err, channel.ErrBotNotConfigured),
 		errors.Is(err, auth.ErrSecurityVerification), errors.Is(err, auth.ErrPasswordEmailRequired), errors.Is(err, auth.ErrLastLoginMethod), errors.Is(err, auth.ErrPasskeysUnavailable),
 		errors.Is(err, auth.ErrMFAChallenge), errors.Is(err, auth.ErrMFAReauthRequired), errors.Is(err, auth.ErrAuthenticatorEnabled), errors.Is(err, auth.ErrAuthenticatorMissing),
 		errors.Is(err, auth.ErrPasskeyChallenge), errors.Is(err, auth.ErrEmailChangeUnavailable), errors.Is(err, auth.ErrOIDCProvider):
@@ -175,7 +176,7 @@ func asKnowledgeContext(ref *agent.KnowledgeReference) *v1.KnowledgeReference {
 	if ref == nil {
 		return nil
 	}
-	return &v1.KnowledgeReference{SpaceId: ref.SpaceID, PageId: ref.PageID}
+	return &v1.KnowledgeReference{PageId: ref.PageID}
 }
 
 func asMessage(value *ent.Message) *v1.ChatMessage {
@@ -225,7 +226,7 @@ func asFileAttachment(file *agent.MessageAttachment) *v1.FileAttachment {
 	if file == nil {
 		return nil
 	}
-	return &v1.FileAttachment{Path: file.Path, Name: file.Name, FileId: blob.ChatFileID(file.Path), Directory: file.Directory}
+	return &v1.FileAttachment{Path: file.Path, Name: file.Name, FileId: blob.ChatFileID(file.Path), Directory: file.Directory, SendType: string(file.SendType)}
 }
 
 func sendMessageKey(key, sendKey string) string {
@@ -238,7 +239,7 @@ func sendMessageKey(key, sendKey string) string {
 func asKnowledgeReferences(references []agent.KnowledgeReference) []*v1.KnowledgeReference {
 	var result []*v1.KnowledgeReference
 	for _, ref := range references {
-		result = append(result, &v1.KnowledgeReference{SpaceId: ref.SpaceID, PageId: ref.PageID})
+		result = append(result, &v1.KnowledgeReference{PageId: ref.PageID})
 	}
 	return result
 }
@@ -383,11 +384,11 @@ func (s *Server) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 	}
 	refs := make([]agent.KnowledgeReference, 0, len(msg.KnowledgeReferences))
 	for _, ref := range msg.KnowledgeReferences {
-		refs = append(refs, agent.KnowledgeReference{SpaceID: ref.GetSpaceId(), PageID: ref.GetPageId()})
+		refs = append(refs, agent.KnowledgeReference{PageID: ref.GetPageId()})
 	}
 	var knowledgeContext *agent.KnowledgeReference
 	if msg.KnowledgeContext != nil {
-		knowledgeContext = &agent.KnowledgeReference{SpaceID: msg.KnowledgeContext.SpaceId, PageID: msg.KnowledgeContext.PageId}
+		knowledgeContext = &agent.KnowledgeReference{PageID: msg.KnowledgeContext.PageId}
 	}
 	result, err := s.Agents.Submit(ctx, account.ID, msg.Id, agent.SubmitInput{
 		Text: msg.Text, ReplyTo: msg.ReplyTo, RequestID: msg.RequestId, Paths: msg.AttachmentPaths,
@@ -545,9 +546,7 @@ func (s *Server) ListFiles(ctx context.Context, req *connect.Request[v1.ListFile
 	msg := &v1.ListFilesResponse{NextCursor: next}
 	for _, value := range list {
 		item := &v1.File{Id: value.ID, Path: value.Path, Directory: value.Mode.IsDir(), Size: value.Size, ModifiedAt: value.Modified.UnixMilli()}
-		if blob.FilePathShareable(value.Path) {
-			item.EntryId = value.ID
-		}
+		item.EntryId = value.ID
 		msg.Files = append(msg.Files, item)
 	}
 	return response(msg, s.rpcError(ctx, err))

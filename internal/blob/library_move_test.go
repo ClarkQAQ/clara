@@ -91,7 +91,7 @@ func TestMoveLibraryNodesRejectsConflictsAndUnownedItems(t *testing.T) {
 	if result, err := s.AcceptShareLink(ctx, "one", link.Token, link.Role); err != nil || result.Status != ShareLinkAlreadyJoined {
 		t.Fatalf("accept share link: %+v, %v", result, err)
 	}
-	pack, err := s.CreateLibraryNode(ctx, "one", "skill_pack", "Pack", "root")
+	skill, err := s.CreateLibraryNode(ctx, "one", "skill", "Tool", "root")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +106,7 @@ func TestMoveLibraryNodesRejectsConflictsAndUnownedItems(t *testing.T) {
 		{"shared source", []string{first.ID, sharedFile.ID}, target.ID, fs.ErrPermission},
 		{"shared destination", []string{first.ID}, shared.ID, fs.ErrPermission},
 		{"file destination", []string{first.ID}, kept.ID, fs.ErrPermission},
-		{"special scope source", []string{first.ID, pack.ID}, target.ID, fs.ErrPermission},
+		{"skill destination", []string{first.ID}, skill.ID, fs.ErrPermission},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if err := s.MoveLibraryNodes(ctx, "one", tc.ids, tc.to); !errors.Is(err, tc.err) {

@@ -80,20 +80,6 @@ func (_c *StorageGrantCreate) SetNillableJoinedSequence(v *int64) *StorageGrantC
 	return _c
 }
 
-// SetSkillVersion sets the "skill_version" field.
-func (_c *StorageGrantCreate) SetSkillVersion(v string) *StorageGrantCreate {
-	_c.mutation.SetSkillVersion(v)
-	return _c
-}
-
-// SetNillableSkillVersion sets the "skill_version" field if the given value is not nil.
-func (_c *StorageGrantCreate) SetNillableSkillVersion(v *string) *StorageGrantCreate {
-	if v != nil {
-		_c.SetSkillVersion(*v)
-	}
-	return _c
-}
-
 // SetOwner sets the "owner" edge to the Account entity.
 func (_c *StorageGrantCreate) SetOwner(v *Account) *StorageGrantCreate {
 	return _c.SetOwnerID(v.ID)
@@ -153,10 +139,6 @@ func (_c *StorageGrantCreate) defaults() {
 		v := storagegrant.DefaultJoinedSequence
 		_c.mutation.SetJoinedSequence(v)
 	}
-	if _, ok := _c.mutation.SkillVersion(); !ok {
-		v := storagegrant.DefaultSkillVersion
-		_c.mutation.SetSkillVersion(v)
-	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -186,9 +168,6 @@ func (_c *StorageGrantCreate) check() error {
 	}
 	if _, ok := _c.mutation.JoinedSequence(); !ok {
 		return &ValidationError{Name: "joined_sequence", err: errors.New(`ent: missing required field "StorageGrant.joined_sequence"`)}
-	}
-	if _, ok := _c.mutation.SkillVersion(); !ok {
-		return &ValidationError{Name: "skill_version", err: errors.New(`ent: missing required field "StorageGrant.skill_version"`)}
 	}
 	if len(_c.mutation.OwnerIDs()) == 0 {
 		return &ValidationError{Name: "owner", err: errors.New(`ent: missing required edge "StorageGrant.owner"`)}
@@ -242,10 +221,6 @@ func (_c *StorageGrantCreate) createSpec() (*StorageGrant, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.JoinedSequence(); ok {
 		_spec.SetField(storagegrant.FieldJoinedSequence, field.TypeInt64, value)
 		_node.JoinedSequence = value
-	}
-	if value, ok := _c.mutation.SkillVersion(); ok {
-		_spec.SetField(storagegrant.FieldSkillVersion, field.TypeString, value)
-		_node.SkillVersion = value
 	}
 	if nodes := _c.mutation.OwnerIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -381,18 +356,6 @@ func (u *StorageGrantUpsert) AddJoinedSequence(v int64) *StorageGrantUpsert {
 	return u
 }
 
-// SetSkillVersion sets the "skill_version" field.
-func (u *StorageGrantUpsert) SetSkillVersion(v string) *StorageGrantUpsert {
-	u.Set(storagegrant.FieldSkillVersion, v)
-	return u
-}
-
-// UpdateSkillVersion sets the "skill_version" field to the value that was provided on create.
-func (u *StorageGrantUpsert) UpdateSkillVersion() *StorageGrantUpsert {
-	u.SetExcluded(storagegrant.FieldSkillVersion)
-	return u
-}
-
 // UpdateNewValues updates the mutable fields using the new values that were set on create.
 // Using this option is equivalent to using:
 //
@@ -500,20 +463,6 @@ func (u *StorageGrantUpsertOne) AddJoinedSequence(v int64) *StorageGrantUpsertOn
 func (u *StorageGrantUpsertOne) UpdateJoinedSequence() *StorageGrantUpsertOne {
 	return u.Update(func(s *StorageGrantUpsert) {
 		s.UpdateJoinedSequence()
-	})
-}
-
-// SetSkillVersion sets the "skill_version" field.
-func (u *StorageGrantUpsertOne) SetSkillVersion(v string) *StorageGrantUpsertOne {
-	return u.Update(func(s *StorageGrantUpsert) {
-		s.SetSkillVersion(v)
-	})
-}
-
-// UpdateSkillVersion sets the "skill_version" field to the value that was provided on create.
-func (u *StorageGrantUpsertOne) UpdateSkillVersion() *StorageGrantUpsertOne {
-	return u.Update(func(s *StorageGrantUpsert) {
-		s.UpdateSkillVersion()
 	})
 }
 
@@ -790,20 +739,6 @@ func (u *StorageGrantUpsertBulk) AddJoinedSequence(v int64) *StorageGrantUpsertB
 func (u *StorageGrantUpsertBulk) UpdateJoinedSequence() *StorageGrantUpsertBulk {
 	return u.Update(func(s *StorageGrantUpsert) {
 		s.UpdateJoinedSequence()
-	})
-}
-
-// SetSkillVersion sets the "skill_version" field.
-func (u *StorageGrantUpsertBulk) SetSkillVersion(v string) *StorageGrantUpsertBulk {
-	return u.Update(func(s *StorageGrantUpsert) {
-		s.SetSkillVersion(v)
-	})
-}
-
-// UpdateSkillVersion sets the "skill_version" field to the value that was provided on create.
-func (u *StorageGrantUpsertBulk) UpdateSkillVersion() *StorageGrantUpsertBulk {
-	return u.Update(func(s *StorageGrantUpsert) {
-		s.UpdateSkillVersion()
 	})
 }
 

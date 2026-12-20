@@ -22,10 +22,10 @@ func TestLibraryCategoryFilters(t *testing.T) {
 		return node
 	}
 	docs := create("folder", "Research", "root")
-	skills := create("skill_pack", "Writing", docs.ID)
-	stickers := create("sticker_pack", "Faces", "root")
+	skills := create("folder", "Writing", docs.ID)
+	images := create("folder", "Faces", "root")
 	memory := create("memory", "Meetings", "root")
-	if err := s.Scope(Index).Write(ctx, "one", memory.Path, []byte("---\ntitle: Planning review\ndescription: Quarterly briefing\ntags: [workflow]\n---\nSchedule notes"), 0600, false, true); err != nil {
+	if err := s.Write(ctx, "one", memory.Path, []byte("---\ntype: memory\ntitle: Meetings\ndescription: Quarterly briefing\ntags: [workflow]\n---\nSchedule notes"), 0600, false, true); err != nil {
 		t.Fatal(err)
 	}
 	skill, err := s.CreateLibrarySkill(ctx, "one", skills.ID, "Proofreading")
@@ -44,7 +44,8 @@ func TestLibraryCategoryFilters(t *testing.T) {
 	if err := png.Encode(&icon, image.NewRGBA(image.Rect(0, 0, 1, 1))); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Scope(StickerPacks).Write(ctx, "one", "/Faces/outline/wave.png", icon.Bytes(), 0600, true, false); err != nil {
+	outline := create("folder", "outline", images.ID)
+	if err := s.Write(ctx, "one", outline.Path+"/wave.png", icon.Bytes(), 0600, false, false); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"/Research/index.txt", "/index.txt", "/readme.pdf", "/photo.png", "/clip.mp4", "/voice.mp3", "/archive.zip"} {
@@ -52,27 +53,27 @@ func TestLibraryCategoryFilters(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	acceptTestShareLink(t, ctx, s, createTestShareLink(t, ctx, s, stickers.ID, ShareViewer))
+	acceptTestShareLink(t, ctx, s, createTestShareLink(t, ctx, s, images.ID, ShareViewer))
 	for _, tc := range []struct {
 		name, account string
 		filter        LibraryFilter
 		want          []string
 	}{
 		{"top-level", "one", LibraryFilter{Category: "all", ParentID: "root"}, []string{"Research", "Faces", memory.Name, "index.txt", "readme.pdf", "photo.png", "clip.mp4", "voice.mp3", "archive.zip"}},
-		{"skills", "one", LibraryFilter{Category: "skills", ParentID: "root"}, []string{"Writing"}},
-		{"stickers", "two", LibraryFilter{Category: "stickers", Owner: "shared"}, []string{"Faces"}},
+		{"skills", "one", LibraryFilter{Category: "skills", ParentID: "root"}, []string{"Proofreading"}},
+		{"images", "two", LibraryFilter{Kind: "image", Owner: "shared"}, []string{"wave.png"}},
 		{"memory", "one", LibraryFilter{Category: "memory"}, []string{memory.Name}},
 		{"memory metadata", "one", LibraryFilter{Category: "memory", Query: "workflow"}, []string{memory.Name}},
-		{"media", "one", LibraryFilter{Category: "media"}, []string{"photo.png", "clip.mp4", "voice.mp3"}},
+		{"media", "one", LibraryFilter{Category: "media"}, []string{"photo.png", "clip.mp4", "voice.mp3", "wave.png"}},
 		{"documents", "one", LibraryFilter{Category: "documents"}, []string{"index.txt", "index.txt", "readme.pdf"}},
-		{"attachments", "one", LibraryFilter{AttachmentsOnly: true, Owner: "mine"}, []string{"Research", "index.txt", "index.txt", "readme.pdf", "photo.png", "clip.mp4", "voice.mp3", "archive.zip", memory.Name, "wave.png"}},
-		{"shared sticker attachment", "two", LibraryFilter{AttachmentsOnly: true, Query: "wave", Owner: "shared"}, []string{"wave.png"}},
+		{"attachments", "one", LibraryFilter{AttachmentsOnly: true, Owner: "mine"}, []string{"Faces", "Writing", "outline", "Research", "index.txt", "index.txt", "readme.pdf", "photo.png", "clip.mp4", "voice.mp3", "archive.zip", memory.Name, "wave.png"}},
+		{"shared image attachment", "two", LibraryFilter{AttachmentsOnly: true, Query: "wave", Owner: "shared"}, []string{"wave.png"}},
 		{"filtered folder", "one", LibraryFilter{Category: "documents", ParentID: docs.ID, Query: "index", Sort: "natural"}, []string{"index.txt"}},
-		{"pack members", "one", LibraryFilter{ParentID: stickers.ID}, []string{"outline"}},
+		{"folder members", "one", LibraryFilter{ParentID: images.ID}, []string{"outline"}},
 		{"legacy image filter", "one", LibraryFilter{Kind: "image"}, []string{"photo.png", "wave.png"}},
-		{"all search includes pack members", "one", LibraryFilter{Category: "all", Query: "wave"}, []string{"wave.png"}},
+		{"all search includes folder members", "one", LibraryFilter{Category: "all", Query: "wave"}, []string{"wave.png"}},
 		{"skill search includes manifest metadata", "one", LibraryFilter{Category: "skills", Query: "manuscript"}, []string{skill.Name}},
-		{"sticker search includes shared members", "two", LibraryFilter{Category: "stickers", Owner: "shared", Query: "wave"}, []string{"wave.png"}},
+		{"image search includes shared members", "two", LibraryFilter{Kind: "image", Owner: "shared", Query: "wave"}, []string{"wave.png"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			page, err := s.LibraryList(t.Context(), tc.account, tc.filter)
@@ -81,7 +82,7 @@ func TestLibraryCategoryFilters(t *testing.T) {
 			}
 			var names []string
 			for _, entry := range page.Entries {
-				if entry.ID == memory.ID && (entry.Title != "Planning review" || entry.Path != memory.Path) {
+				if entry.ID == memory.ID && (entry.Title != "Meetings" || entry.Path != memory.Path) {
 					t.Fatalf("memory display and path: %+v", entry)
 				}
 				names = append(names, entry.Name)
@@ -99,7 +100,7 @@ func TestLibraryCategoryFilters(t *testing.T) {
 }
 
 func TestLibraryAttachmentSearchBeforePagination(t *testing.T) {
-	s, db := testLibrary(t, 0)
+	s, _ := testLibrary(t, 0)
 	ctx := t.Context()
 	check := func(err error) {
 		t.Helper()
@@ -111,14 +112,10 @@ func TestLibraryAttachmentSearchBeforePagination(t *testing.T) {
 	shared, err := s.Stat(ctx, "one", "/report.txt")
 	check(err)
 	acceptTestShareLink(t, ctx, s, createTestShareLink(t, ctx, s, shared.ID, ShareViewer))
-	check(db.WikiSpace.Create().SetID("space").SetOwnerID("two").SetName("Report space").
-		SetDescription("").SetCreatedAt(1).SetUpdatedAt(1).Exec(ctx))
-	check(db.WikiPage.Create().SetID("page").SetSpaceID("space").SetTitle("Report page").
-		SetDescription("").SetTags([]string{}).SetDocument([]byte("{}")).SetCreatedAt(1).SetUpdatedAt(1).Exec(ctx))
-	wiki := s.Scope(Knowledge)
-	check(wiki.Write(ctx, "two", "/space/pages/page/page.md", []byte("report"), 0600, true, false))
-	check(wiki.Write(ctx, "two", "/space/pages/page/attachments/report.pdf", []byte("file"), 0600, true, false))
-	_, err = s.CreateLibraryNode(ctx, "two", "skill_pack", "Report tools", "root")
+	check(s.Write(ctx, "two", "/report.pdf", []byte("file"), 0600, false, false))
+	_, err = s.CreateLibrarySkill(ctx, "two", "root", "Report tools")
+	check(err)
+	_, err = s.CreateLibrarySkill(ctx, "two", "root", "Report tools 2")
 	check(err)
 
 	filter := LibraryFilter{Query: "report", AttachmentsOnly: true}
@@ -137,7 +134,7 @@ func TestLibraryAttachmentSearchBeforePagination(t *testing.T) {
 	}
 	general, err := s.LibraryList(ctx, "two", LibraryFilter{Query: "report"})
 	check(err)
-	if len(general.Entries) != 5 {
+	if len(general.Entries) != 4 {
 		t.Fatalf("ordinary search lost entries: %+v", general.Entries)
 	}
 	checkSharedOnly := func(deleted string) {
@@ -148,9 +145,7 @@ func TestLibraryAttachmentSearchBeforePagination(t *testing.T) {
 			t.Fatalf("attachment search after deleting %s: %+v", deleted, page.Entries)
 		}
 	}
-	check(db.WikiPage.UpdateOneID("page").SetDeletedAt(2).Exec(ctx))
-	checkSharedOnly("page")
-	check(db.WikiPage.UpdateOneID("page").SetDeletedAt(0).Exec(ctx))
-	check(db.WikiSpace.UpdateOneID("space").SetDeletedAt(2).Exec(ctx))
-	checkSharedOnly("space")
+	check(s.Remove(ctx, "two", "/report.pdf", false))
+	filter.Cursor = ""
+	checkSharedOnly("file")
 }

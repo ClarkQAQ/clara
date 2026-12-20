@@ -11,12 +11,6 @@ const (
 	Label = "installation"
 	// FieldID holds the string denoting the id field in the database.
 	FieldID = "id"
-	// FieldConversationFilesMigrated holds the string denoting the conversation_files_migrated field in the database.
-	FieldConversationFilesMigrated = "conversation_files_migrated"
-	// FieldFilePublicIdsMigrated holds the string denoting the file_public_ids_migrated field in the database.
-	FieldFilePublicIdsMigrated = "file_public_ids_migrated"
-	// FieldMetadataSearchMigrated holds the string denoting the metadata_search_migrated field in the database.
-	FieldMetadataSearchMigrated = "metadata_search_migrated"
 	// FieldBillingCurrency holds the string denoting the billing_currency field in the database.
 	FieldBillingCurrency = "billing_currency"
 	// Table holds the table name of the installation in the database.
@@ -26,9 +20,6 @@ const (
 // Columns holds all SQL columns for installation fields.
 var Columns = []string{
 	FieldID,
-	FieldConversationFilesMigrated,
-	FieldFilePublicIdsMigrated,
-	FieldMetadataSearchMigrated,
 	FieldBillingCurrency,
 }
 
@@ -43,12 +34,6 @@ func ValidColumn(column string) bool {
 }
 
 var (
-	// DefaultConversationFilesMigrated holds the default value on creation for the "conversation_files_migrated" field.
-	DefaultConversationFilesMigrated bool
-	// DefaultFilePublicIdsMigrated holds the default value on creation for the "file_public_ids_migrated" field.
-	DefaultFilePublicIdsMigrated bool
-	// DefaultMetadataSearchMigrated holds the default value on creation for the "metadata_search_migrated" field.
-	DefaultMetadataSearchMigrated bool
 	// DefaultBillingCurrency holds the default value on creation for the "billing_currency" field.
 	DefaultBillingCurrency string
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
@@ -61,21 +46,6 @@ type OrderOption func(*sql.Selector)
 // ByID orders the results by the id field.
 func ByID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldID, opts...).ToFunc()
-}
-
-// ByConversationFilesMigrated orders the results by the conversation_files_migrated field.
-func ByConversationFilesMigrated(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldConversationFilesMigrated, opts...).ToFunc()
-}
-
-// ByFilePublicIdsMigrated orders the results by the file_public_ids_migrated field.
-func ByFilePublicIdsMigrated(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldFilePublicIdsMigrated, opts...).ToFunc()
-}
-
-// ByMetadataSearchMigrated orders the results by the metadata_search_migrated field.
-func ByMetadataSearchMigrated(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldMetadataSearchMigrated, opts...).ToFunc()
 }
 
 // ByBillingCurrency orders the results by the billing_currency field.

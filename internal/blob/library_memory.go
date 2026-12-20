@@ -6,11 +6,10 @@ import (
 	"path"
 	"slices"
 	"strings"
-	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"clara/internal/db/ent"
-	"clara/internal/id"
 )
 
 type LibraryMemoryFields struct {
@@ -64,7 +63,7 @@ func editLibraryMemory(raw, name string, edit LibraryMemoryFields, creating bool
 		return nil, fs.ErrInvalid
 	}
 	if creating {
-		fields["type"] = "Memory"
+		fields["type"] = "memory"
 	}
 	if titleChanged {
 		fields["title"] = edit.Title
@@ -127,10 +126,10 @@ func (s *Store) libraryMemoryNode(ctx context.Context, tx *ent.Tx, actor, id str
 	if err != nil {
 		return item, fileEntry{}, err
 	}
-	if item.Scope != Index || item.Kind != "memory" {
+	if item.Scope != Space || item.Kind != "memory" {
 		return item, fileEntry{}, fs.ErrNotExist
 	}
-	node, err := s.Scope(Index).findFile(ctx, tx.Client(), item.OwnerID, item.Path)
+	node, err := s.Scope(Space).findFile(ctx, tx.Client(), item.OwnerID, item.Path)
 	if err == nil && node.digest == nil {
 		err = fs.ErrNotExist
 	}
@@ -157,42 +156,37 @@ func (s *Store) GetLibraryMemory(ctx context.Context, actor, id string) (Library
 
 func (s *Store) CreateLibraryMemory(ctx context.Context, actor, parentID string, fields LibraryMemoryFields) (LibraryMemoryDocument, error) {
 	var result LibraryMemoryDocument
-	ctx, err := s.LibraryLocation(ctx, actor, parentID)
+	parent, err := s.LibraryFolder(ctx, actor, parentID)
 	if err != nil {
 		return result, err
 	}
-	name := "/" + id.New("memory") + ".md"
-	body, err := editLibraryMemory("", name, fields, true)
+	base, err := memoryFileName(fields.Title)
 	if err != nil {
 		return result, err
 	}
-	store := s.Scope(Index)
-	if err := store.validateIndexDocument(body); err != nil {
+	body, err := editLibraryMemory("", base, fields, true)
+	if err != nil {
 		return result, err
 	}
-	err = s.writeUploads(ctx, actor, func(tx *ent.Tx, uploads *[]string) error {
-		now := time.Now()
-		if err := store.checkQuota(ctx, tx.Client(), actor, int64(len(body)), now.UnixMilli()); err != nil {
-			return err
-		}
-		digest, err := s.putBlob(ctx, tx, body, now.UnixMilli(), uploads)
+	err = s.WriteKnowledge(ctx, parent.OwnerID, func(tx *ent.Tx, w *KnowledgeWriter) error {
+		folder, err := s.FolderTx(ctx, tx, actor, parentID)
 		if err != nil {
 			return err
 		}
-		if err := putIndexDocument(ctx, tx, digest, body); err != nil {
+		if folder.OwnerID != parent.OwnerID {
+			return ErrVersionConflict
+		}
+		target := path.Join(folder.Path, base)
+		if err = w.Write(target, body); err != nil {
 			return err
 		}
-		node := fileEntry{Entry: Entry{Path: name, Mode: 0600, Modified: now}, digest: &digest, header: documentHeader(body)}
-		if err := store.createFiles(ctx, tx, actor, []fileEntry{node}); err != nil {
-			return err
-		}
-		node, err = store.findFile(ctx, tx.Client(), actor, name)
+		node, err := s.findFile(ctx, tx.Client(), parent.OwnerID, target)
 		if err != nil {
 			return err
 		}
-		item, err := s.LibraryEntryTx(ctx, tx, actor, node.ID)
+		entry, err := s.LibraryEntryTx(ctx, tx, actor, node.ID)
 		if err == nil {
-			result = libraryMemoryView(item, body, digest)
+			result = libraryMemoryView(entry, body, *node.digest)
 		}
 		return err
 	})
@@ -201,44 +195,59 @@ func (s *Store) CreateLibraryMemory(ctx context.Context, actor, parentID string,
 
 func (s *Store) SaveLibraryMemory(ctx context.Context, actor, id, revision string, fields LibraryMemoryFields) (LibraryMemoryDocument, error) {
 	var result LibraryMemoryDocument
-	if revision == "" {
-		return result, ErrVersionConflict
+	previous, err := s.LibraryEntry(ctx, actor, id)
+	if err != nil {
+		return result, err
 	}
-	store := s.Scope(Index)
-	err := s.writeUploads(ctx, actor, func(tx *ent.Tx, uploads *[]string) error {
+	err = s.WriteKnowledge(ctx, previous.OwnerID, func(tx *ent.Tx, w *KnowledgeWriter) error {
 		item, node, err := s.libraryMemoryNode(ctx, tx, actor, id)
 		if err != nil {
 			return err
 		}
-		if !item.CanEditContent {
+		if !item.CanEditContent || item.OwnerID != previous.OwnerID {
 			return fs.ErrPermission
 		}
 		if *node.digest != revision {
 			return ErrVersionConflict
 		}
-		original, err := s.readFileBlob(ctx, node.Path, *node.digest, node.Size, node.checksum)
+		raw, err := w.Read(node.Path)
 		if err != nil {
 			return err
 		}
-		body, err := editLibraryMemory(string(original), node.Path, fields, false)
+		body, err := editLibraryMemory(string(raw), node.Path, fields, false)
 		if err != nil {
 			return err
 		}
-		if err := store.validateIndexDocument(body); err != nil {
-			return err
-		}
-		digest, err := store.replaceFileBytes(ctx, tx, actor, node, body, uploads)
+		base, err := memoryFileName(fields.Title)
 		if err != nil {
 			return err
 		}
-		if err := putIndexDocument(ctx, tx, digest, body); err != nil {
+		target := path.Join(path.Dir(node.Path), base)
+		if target != node.Path {
+			if item.Role != "owner" && item.ID == item.ShareID {
+				return fs.ErrPermission
+			}
+			if err = w.Move(node.Path, target); err != nil {
+				return err
+			}
+		}
+		if err = w.Replace(target, body); err != nil {
 			return err
 		}
-		item, err = s.LibraryEntryTx(ctx, tx, actor, id)
-		if err == nil {
-			result = libraryMemoryView(item, body, digest)
+		current, n, err := s.libraryMemoryNode(ctx, tx, actor, id)
+		if err != nil {
+			return err
 		}
-		return err
+		result = libraryMemoryView(current, body, *n.digest)
+		return nil
 	})
 	return result, err
+}
+
+func memoryFileName(title string) (string, error) {
+	name := strings.TrimSpace(title) + ".md"
+	if strings.ContainsAny(name, "/\\:") || !utf8.ValidString(name) || strings.ContainsFunc(name, unicode.IsControl) {
+		return "", fs.ErrInvalid
+	}
+	return name, nil
 }

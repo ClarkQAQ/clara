@@ -1,3 +1,6 @@
+import { Download } from 'lucide-react'
+import { exportArchive } from './uploads/archives'
+import { PageForm } from '../knowledge/page/page-form'
 import { LibraryDestination, type Relocation } from './browser/library-destination'
 import { LibraryResults } from './browser/library-results'
 import { LibraryToolbar } from './browser/library-toolbar'
@@ -78,9 +81,10 @@ export function LibraryBrowser({
     setBusy(true)
     try {
       if (rename) await libraryJSON('entry', { id: rename.id }, mutation('PATCH', { name }))
-      else if (create === 'skill' && parent)
-        open(await libraryJSON('skill', { packId: parent.id }, mutation('POST', { name })))
-      else await libraryJSON('entry', {}, mutation('POST', { kind: create, name, parentId: parent?.id || 'root' }))
+      else {
+        const result = await libraryJSON<LibraryNode>('entry', {}, mutation('POST', { kind: create, name, parentId: parent?.id || 'root' }))
+        if (create === 'skill') open(result)
+      }
       setCreate('')
       setRename(undefined)
       refresh()
@@ -97,11 +101,12 @@ export function LibraryBrowser({
       run()
     }
     const items: SidebarMenuItem[] = [{ id: 'open', label: '打开', action: action(() => open(node)) }]
-    if (node.canRename && !(node.kind === 'memory' && node.scope === 'index')) {
+    if (node.canRename) {
       items.push({ id: 'rename', label: '重命名', action: action(() => setRename(node)) })
     }
     if (node.canCopy) items.push({ id: 'copy', label: '复制', icon: <Copy />, action: action(() => setRelocate({ mode: 'copy', node })) })
     if (node.canMove) items.push({ id: 'move', label: '移动到', icon: <FolderInput />, action: action(() => setRelocate({ mode: 'move', node })) })
+    items.push({ id: 'zip', label: '导出 ZIP', icon: <Download />, action: action(() => void exportArchive([node]).catch(report)) })
     const shareLabel = libraryShareLabel(node)
     if (shareLabel) items.push({ id: 'share', label: shareLabel, icon: <Share2 />, action: action(() => setSharing(node)) })
     if (node.canDelete) items.push({
@@ -137,7 +142,12 @@ export function LibraryBrowser({
         setCreate('')
         open(node)
       }} />}
-      {((create && create !== 'memory') || rename) && (
+      {create === 'page' && <PageForm parentId={parent?.id || 'root'} close={() => setCreate('')} saved={page => {
+        setCreate('')
+        refresh()
+        navigate({pageId: page.id})
+      }} />}
+      {((create && create !== 'memory' && create !== 'page') || rename) && (
         <Dialog title={rename ? '重命名' : '新建' + nodeLabels[create]} close={() => { setCreate(''); setRename(undefined) }}>
           <form className="work-form" onSubmit={(e) => { e.preventDefault(); void submit(e.currentTarget) }}>
             <label>名称<input autoFocus name="name" required defaultValue={rename?.name || ''} /></label>

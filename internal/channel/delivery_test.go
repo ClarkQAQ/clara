@@ -69,7 +69,7 @@ func (a attachmentDeliveryAdapter) SendFile(ctx context.Context, _ wire.SendOpti
 
 func (a *mediaDeliveryAdapter) PrepareFile(_ context.Context, f wire.File) (wire.File, error) {
 	a.prepared = append(a.prepared, f.Name)
-	if string(f.Body) == "invalid" {
+	if string(f.Body) == "invalid" || f.Type == wire.AttachmentSticker {
 		return wire.File{}, wire.ErrAttachmentUnavailable
 	}
 	f.Body = append(f.Body, []byte(" prepared")...)
@@ -716,5 +716,24 @@ func testMessageDelivery(t *testing.T, dsn string) {
 		media.files[0].Type != wire.AttachmentImage || media.files[0].Media == nil || string(media.files[0].Body) != "valid prepared" ||
 		media.files[1].Type != "" || media.files[1].Mime != "image/png" || string(media.files[1].Body) != "legacy" {
 		t.Fatalf("resumed media changed order, bytes, or types: %+v", media)
+	}
+
+	const animated = "GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff" + "\x2c\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02\x44\x01\x00" + "\x2c\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02\x4c\x01\x00\x3b"
+	if err := storage.Write(ctx, newBinding.Account, "/reaction.gif", []byte(animated), 0600, false, false); err != nil {
+		t.Fatal(err)
+	}
+	media.files = nil
+	gif := queueFiles(120, "sticker-gif", "", []outboundFile{{Path: "/reaction.gif", Name: "reaction.gif", SendType: wire.AttachmentSticker}}, 0)
+	if advanced, err := service.deliver(ctx, newBinding, media); err != nil || !advanced {
+		t.Fatalf("animation fallback: %v", err)
+	}
+	assertState(gif, "delivered")
+	if len(media.files) != 1 || media.files[0].Type != wire.AttachmentFile || string(media.files[0].Body) != animated {
+		t.Fatalf("animation lost: %+v", media.files)
+	}
+	actual, err := database.ChannelDelivery.Get(ctx, gif)
+	var delivered []outboundFile
+	if err != nil || json.Unmarshal(actual.Files, &delivered) != nil || len(delivered) != 1 || delivered[0].SendType != wire.AttachmentFile {
+		t.Fatalf("delivery format: %+v, %v", delivered, err)
 	}
 }

@@ -5,7 +5,6 @@ import { libraryRequest } from '../../../shared/api/transfers'
 import { accountDate, formatAccountTime } from '../../../shared/lib/account-time'
 import { compareResults, titleRank, useChatResults, type ChatResult, type SearchResult } from './chat-results'
 import { useErrorDialogTarget } from '../../../shared/errors/error-provider'
-import { isPackKind } from '../../library/library-api'
 import { NodeIcon } from '../../library/browser/library-node-icon'
 import { useCursor } from '../../../shared/lib/use-cursor'
 import type { KnowledgeRoute } from '../../knowledge/knowledge-route'
@@ -139,7 +138,7 @@ export function ChatSearch({ conversations, projects, close, openConversation, o
       })
     }
     for (const node of files.items) {
-      const image = node.kind === 'image' || node.kind === 'sticker' || node.mime.startsWith('image/')
+      const image = node.kind === 'image' || node.mime.startsWith('image/')
       const title = libraryNodeTitle(node)
       results.push({
         id: 'file:' + node.id, kind: image ? 'image' : 'file', node, title,
@@ -157,9 +156,9 @@ export function ChatSearch({ conversations, projects, close, openConversation, o
   function activate(item: Result) {
     if (item.kind === 'chat') openConversation(item.conversationId)
     else if (item.kind === 'project') openProject(item.project)
-    else if (item.node.kind === 'space' || item.node.kind === 'page') {
-      openSpace({spaceId: item.node.spaceId, pageId: item.node.pageId})
-    } else if (item.node.kind === 'folder' || isPackKind(item.node.kind)) {
+    else if (item.node.kind === 'page') {
+      openSpace({pageId: item.node.pageId})
+    } else if (item.node.kind === 'folder') {
       openFolder(item.node.id)
     } else {
       close()

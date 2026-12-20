@@ -14,7 +14,6 @@ import (
 	"clara/internal/audit"
 	"clara/internal/db/ent"
 	"clara/internal/db/entstore"
-	"clara/internal/testutil/postgresfixture"
 )
 
 func openDatabase(t *testing.T, cfg entstore.Config) *entstore.Store {
@@ -25,79 +24,6 @@ func openDatabase(t *testing.T, cfg entstore.Config) *entstore.Store {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	return db
-}
-
-func TestTickIntervalMigration(t *testing.T) {
-	t.Run("SQLite", func(t *testing.T) { checkTickIntervalMigration(t, "") })
-	t.Run("PostgreSQL", func(t *testing.T) { checkTickIntervalMigration(t, postgresfixture.DSN(t)) })
-}
-
-func checkTickIntervalMigration(t *testing.T, dsn string) {
-	ctx := t.Context()
-	cfg := entstore.Config{DataRoot: t.TempDir(), DatabaseURL: dsn}
-	db := openDatabase(t, cfg)
-	initial, err := OpenWithLegacyTickInterval(ctx, db, "45m")
-	if err != nil || !initial.Agent().TickEnabled || initial.Agent().TickInterval != 45*time.Minute {
-		t.Fatalf("first launch: %v, %v", initial, err)
-	}
-	if err := db.RuntimeSetting.UpdateOneID(singletonID).SetRegistration(false).SetMaxFileBytes(32 << 20).SetRevision(7).Exec(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if err := db.Close(); err != nil {
-		t.Fatal(err)
-	}
-	driver := "pgx"
-	if dsn == "" {
-		driver, dsn = "sqlite", filepath.Join(cfg.DataRoot, entstore.SQLiteFilename)
-	}
-	legacy, err := sql.Open(driver, dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer legacy.Close()
-	for _, field := range []string{"tick_enabled", "tick_interval_ns", "ssh_enabled", "limit_overrides"} {
-		if _, err := legacy.ExecContext(ctx, "ALTER TABLE runtime_settings DROP COLUMN "+field); err != nil {
-			t.Fatal(err)
-		}
-	}
-	db = openDatabase(t, cfg)
-	for _, invalid := range []string{"bad", "0s", "999us"} {
-		if _, err := OpenWithLegacyTickInterval(ctx, db, invalid); err == nil {
-			t.Fatalf("accepted invalid legacy interval %q", invalid)
-		}
-	}
-	upgraded, err := OpenWithLegacyTickInterval(ctx, db, "10m")
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := Defaults()
-	want.Revision = 7
-	want.Storage.MaxFileBytes = 32 << 20
-	want.Account.Registration = false
-	want.Agent.TickInterval = 10 * time.Minute
-	if upgraded.Current() != want {
-		t.Fatalf("unexpected migrated settings: %+v", upgraded.Current())
-	}
-	saved, err := upgraded.Update(ctx, audit.Actor{Identity: "admin"}, 7, func(next *Values) error {
-		next.Overrides.PDFBytes = 64 << 20
-		next.Account.SSHEnabled = true
-		next.Agent.TickEnabled = false
-		next.Agent.TickInterval = time.Millisecond
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := db.Close(); err != nil {
-		t.Fatal(err)
-	}
-	db = openDatabase(t, cfg)
-	for _, stale := range []string{"10m", "invalid", ""} {
-		reopened, err := OpenWithLegacyTickInterval(ctx, db, stale)
-		if err != nil || reopened.Current() != saved {
-			t.Fatalf("restart with %q: %v, %v", stale, reopened, err)
-		}
-	}
 }
 
 func TestRetiredOfficePreviewLimit(t *testing.T) {
@@ -355,33 +281,6 @@ func TestSpeechNormalize(t *testing.T) {
 	}
 }
 
-func TestLegacySpeechColumnsAreIgnored(t *testing.T) {
-	ctx := t.Context()
-	db := openDatabase(t, entstore.Config{DataRoot: t.TempDir()})
-	if _, err := Open(ctx, db); err != nil {
-		t.Fatal(err)
-	}
-	const legacy = `{"legacy":true}`
-	if err := db.RuntimeSetting.UpdateOneID(singletonID).SetSpeechVoices([]byte(legacy)).
-		SetSpeechDefaultVoice("old").SetSpeechRequestTimeoutNs(10).Exec(ctx); err != nil {
-		t.Fatal(err)
-	}
-	settings, err := Open(ctx, db)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := settings.Update(ctx, audit.Actor{Identity: "admin"}, 0, func(v *Values) error {
-		v.Account.Registration = false
-		return nil
-	}); err != nil {
-		t.Fatal(err)
-	}
-	row, err := db.RuntimeSetting.Get(ctx, singletonID)
-	if err != nil || row.Registration || string(row.SpeechVoices) != legacy || row.SpeechDefaultVoice != "old" || row.SpeechRequestTimeoutNs != 10 {
-		t.Fatalf("unexpected runtime settings = %+v, error = %v", row, err)
-	}
-}
-
 func TestExistingSchemaGetsSettingsAndRequestBodyLimit(t *testing.T) {
 	ctx := t.Context()
 	cfg := entstore.Config{DataRoot: t.TempDir()}
@@ -413,56 +312,5 @@ func TestExistingSchemaGetsSettingsAndRequestBodyLimit(t *testing.T) {
 	logs, err := db.RequestSetting.Get(ctx, 1)
 	if err != nil || logs.Days != 87 || logs.RecordBodies || logs.BodyLimitBytes != 2<<20 {
 		t.Fatalf("unexpected request log settings after migration: %+v, %v", logs, err)
-	}
-}
-
-func TestMigrateScopedLimits(t *testing.T) {
-	ctx := t.Context()
-	db := openDatabase(t, entstore.Config{DataRoot: t.TempDir()})
-	if _, err := Open(ctx, db); err != nil {
-		t.Fatal(err)
-	}
-	raw := []byte(`{"pdf_bytes":123,"speech_bytes":6000,"web_results":18,"input_images":12,"question_options":3,"question_count":1}`)
-	if err := db.RuntimeSetting.UpdateOneID(singletonID).SetLimitOverrides(raw).Exec(ctx); err != nil {
-		t.Fatal(err)
-	}
-	for _, kind := range []string{"speech", "search", "document"} {
-		if err := db.ToolChannel.Create().SetID(kind).SetKind(kind).SetConfig([]byte(`{"name":"preserve"}`)).SetCredentials([]byte("key")).Exec(ctx); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for id, config := range map[string]string{"custom": `{"limit_overrides":{"input_images":2}}`, "old": `{"DisplayName":"preserve"}`} {
-		if err := db.ManagedModel.Create().SetID(id).SetConfig(config).Exec(ctx); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for range 2 {
-		s, err := Open(ctx, db)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if s.Current().Revision != 1 || s.Current().Overrides != (Limits{PDFBytes: 123}) {
-			t.Fatalf("after migration: %+v", s.Current())
-		}
-		for kind, want := range map[string]ToolLimits{"speech": {SpeechBytes: 6000}, "search": {WebResults: 18}, "document": {}} {
-			ch, err := db.ToolChannel.Get(ctx, kind)
-			var saved struct {
-				Name   string
-				Limits ToolLimits `json:"limit_overrides"`
-			}
-			if err != nil || json.Unmarshal(ch.Config, &saved) != nil || saved.Limits != want || saved.Name != "preserve" || string(ch.Credentials) != "key" {
-				t.Fatalf("channel %s: %+v %v", kind, saved, err)
-			}
-		}
-		for id, want := range map[string]int{"custom": 2, "old": 12} {
-			model, err := db.ManagedModel.Get(ctx, id)
-			var saved struct {
-				DisplayName string
-				Limits      ModelLimits `json:"limit_overrides"`
-			}
-			if err != nil || json.Unmarshal([]byte(model.Config), &saved) != nil || saved.Limits.InputImages != want || id == "old" && saved.DisplayName != "preserve" {
-				t.Fatalf("model %s: %+v %v", id, saved, err)
-			}
-		}
 	}
 }

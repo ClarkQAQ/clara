@@ -22,10 +22,10 @@ export function useWorkspaceDock({accountId, page, spaceRoute, managementOpen, w
   const drafts = useComposerDrafts()
   const [knowledgeTarget, setKnowledgeTarget] = useState<KnowledgeChatTarget>()
   const viewer = useLibraryViewer()
-  const dockSpace = page === 'spaces' && spaceRoute?.view !== 'trash' ? spaceRoute?.spaceId : undefined
-  const dockTarget = dockSpace && knowledgeTarget?.spaceId === dockSpace && knowledgeTarget.pageId === spaceRoute?.pageId
+  const dockPage = page === 'spaces' && spaceRoute?.view !== 'trash' ? spaceRoute?.pageId : undefined
+  const dockTarget = dockPage && knowledgeTarget?.pageId === dockPage
     ? knowledgeTarget : undefined
-  const dockKey = !managementOpen && viewer.id ? 'file:' + viewer.id : dockSpace ? 'space:' + dockSpace : ''
+  const dockKey = !managementOpen && viewer.id ? 'file:' + viewer.id : dockPage ? 'page:' + dockPage : ''
   const dock = !managementOpen && (!!viewer.id || !!dockTarget)
   const {chat: dockChat, update: updateDock, expand: expandDock, select: selectDock} = useKnowledgeDockChat(dockKey, viewer.id ? undefined : spaceRoute?.pageId)
   const dockBubble = useKnowledgeDockBubble(accountId, dock)
@@ -36,15 +36,15 @@ export function useWorkspaceDock({accountId, page, spaceRoute, managementOpen, w
   const dockConversation = dockCandidate && isKnowledgeChatCandidate(dockCandidate) ? dockCandidate : undefined
   const dockSource: ChatSource | undefined = viewer.id
     ? {fileId: viewer.id, path: fileReference(viewer.node ?? {id: viewer.id, name: viewer.id, path: ''})}
-    : dockTarget && {spaceId: dockTarget.spaceId, pageId: dockTarget.pageId ?? ''}
+    : dockTarget && {pageId: dockTarget.pageId ?? ''}
   const source = dock ? dockSource : fullSource
   const filePath = source && 'fileId' in source ? source.path : undefined
-  const knowledgeContext = source && 'fileId' in source ? {spaceId: '', pageId: ''} : source
+  const knowledgeContext = source && 'fileId' in source ? {pageId: ''} : source
   const dockPlaceholder = viewer.id ? '询问此文件…' : dockTarget?.pageId ? '处理此页面…' : '询问此空间…'
   const home = temporaryDraft && !dock ? temporaryDraft : drafts.home(source)
   const fileReferences = useFileConversations(viewer.id, dockConversation?.updatedAt)
   const dockChats = useMemo(() => viewer.id ? fileChatChoices(conversations, fileReferences.refs)
-    : knowledgeChatChoices(conversations, dockSpace ?? ''), [conversations, dockSpace, viewer.id, fileReferences.refs])
+    : knowledgeChatChoices(conversations, dockPage ?? ''), [conversations, dockPage, viewer.id, fileReferences.refs])
   const dockChoicesReady = workspaceReady && (!viewer.id || !!fileReferences.refs || !!fileReferences.refIssue)
   const defaultDockId = home.empty ? dockChats.related[0]?.id ?? '' : ''
   useLayoutEffect(() => {

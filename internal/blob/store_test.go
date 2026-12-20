@@ -2,10 +2,8 @@ package blob
 
 import (
 	"context"
-	"crypto/sha256"
 	"crypto/sha512"
 	"fmt"
-	"hash/crc32"
 	"io/fs"
 	"sync"
 	"testing"
@@ -17,39 +15,19 @@ import (
 	"clara/internal/testutil/billingfixture"
 )
 
-func TestLegacyBlobReusedBySHA512Writer(t *testing.T) {
-	store, database := testLibrary(t, 0)
+func TestFileRevisionMatchesContent(t *testing.T) {
+	store, _ := testLibrary(t, 0)
 	ctx := t.Context()
-	legacyBody := []byte("legacy content")
-	legacy := fmt.Sprintf("%x", sha256.Sum256(legacyBody))
-	if err := store.backend.put(ctx, legacy, legacyBody); err != nil {
+	payload := []byte("first version")
+	if err := store.Write(ctx, "one", "/file.txt", payload, 0600, false, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := database.Blob.Create().SetID(legacy).SetChecksum(int64(crc32.ChecksumIEEE(legacyBody))).
-		SetSize(int64(len(legacyBody))).SetTouchedAt(time.Now().UnixMilli()).Exec(ctx); err != nil {
+	revision := fmt.Sprintf("%x", sha512.Sum512(payload))
+	if err := store.WriteIfMatch(ctx, "one", "/file.txt", []byte("second version"), 0600, false, revision); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Write(ctx, "one", "/legacy.txt", legacyBody, 0600, false, false); err != nil {
-		t.Fatal(err)
-	}
-	if revision, err := store.Revision(ctx, "one", "/legacy.txt"); err != nil || revision != legacy {
-		t.Fatalf("legacy revision = %q, error = %v", revision, err)
-	}
-	if body, err := store.Read(ctx, "one", "/legacy.txt"); err != nil || string(body) != string(legacyBody) {
-		t.Fatalf("legacy content = %q, error = %v", body, err)
-	}
-	if row := database.Blob.GetX(ctx, legacy); row.CreatedAt != 0 {
-		t.Fatalf("reuse changed unknown creation time to %d", row.CreatedAt)
-	}
-	if content, err := store.AdminContent(ctx, legacy, ""); err != nil || content.Path != "legacy.txt" || content.Revision != legacy {
-		t.Fatalf("legacy download = %+v, error = %v", content, err)
-	}
-	newBody := []byte("new content")
-	if err := store.WriteIfMatch(ctx, "one", "/legacy.txt", newBody, 0600, false, legacy); err != nil {
-		t.Fatal(err)
-	}
-	if revision, err := store.Revision(ctx, "one", "/legacy.txt"); err != nil || revision != fmt.Sprintf("%x", sha512.Sum512(newBody)) {
-		t.Fatalf("new revision = %q, error = %v", revision, err)
+	if got, err := store.Revision(ctx, "one", "/file.txt"); err != nil || got != fmt.Sprintf("%x", sha512.Sum512([]byte("second version"))) {
+		t.Fatalf("revision = %q, error = %v", got, err)
 	}
 }
 

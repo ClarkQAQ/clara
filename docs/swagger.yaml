@@ -58,7 +58,7 @@ openapi_options:
       option: *server_stream
     - method: cloud.v1.CloudService.WatchConversation
       option: *server_stream
-    - method: cloud.v1.KnowledgeSpacesService.WatchPage
+    - method: cloud.v1.PagesService.WatchPage
       option: *server_stream
     - method: cloud.v1.AccountStorageService.WatchStorageShares
       option: *server_stream

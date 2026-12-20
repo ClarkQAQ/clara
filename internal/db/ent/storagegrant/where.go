@@ -89,11 +89,6 @@ func JoinedSequence(v int64) predicate.StorageGrant {
 	return predicate.StorageGrant(sql.FieldEQ(FieldJoinedSequence, v))
 }
 
-// SkillVersion applies equality check predicate on the "skill_version" field. It's identical to SkillVersionEQ.
-func SkillVersion(v string) predicate.StorageGrant {
-	return predicate.StorageGrant(sql.FieldEQ(FieldSkillVersion, v))
-}
-
 // NodeIDEQ applies the EQ predicate on the "node_id" field.
 func NodeIDEQ(v int64) predicate.StorageGrant {
 	return predicate.StorageGrant(sql.FieldEQ(FieldNodeID, v))
@@ -447,71 +442,6 @@ func JoinedSequenceLT(v int64) predicate.StorageGrant {
 // JoinedSequenceLTE applies the LTE predicate on the "joined_sequence" field.
 func JoinedSequenceLTE(v int64) predicate.StorageGrant {
 	return predicate.StorageGrant(sql.FieldLTE(FieldJoinedSequence, v))
-}
-
-// SkillVersionEQ applies the EQ predicate on the "skill_version" field.
-func SkillVersionEQ(v string) predicate.StorageGrant {
-	return predicate.StorageGrant(sql.FieldEQ(FieldSkillVersion, v))
-}
-
-// SkillVersionNEQ applies the NEQ predicate on the "skill_version" field.
-func SkillVersionNEQ(v string) predicate.StorageGrant {
-	return predicate.StorageGrant(sql.FieldNEQ(FieldSkillVersion, v))
-}
-
-// SkillVersionIn applies the In predicate on the "skill_version" field.
-func SkillVersionIn(vs ...string) predicate.StorageGrant {
-	return predicate.StorageGrant(sql.FieldIn(FieldSkillVersion, vs...))
-}
-
-// SkillVersionNotIn applies the NotIn predicate on the "skill_version" field.
-func SkillVersionNotIn(vs ...string) predicate.StorageGrant {
-	return predicate.StorageGrant(sql.FieldNotIn(FieldSkillVersion, vs...))
-}
-
-// SkillVersionGT applies the GT predicate on the "skill_version" field.
-func SkillVersionGT(v string) predicate.StorageGrant {
-	return predicate.StorageGrant(sql.FieldGT(FieldSkillVersion, v))
-}
-
-// SkillVersionGTE applies the GTE predicate on the "skill_version" field.
-func SkillVersionGTE(v string) predicate.StorageGrant {
-	return predicate.StorageGrant(sql.FieldGTE(FieldSkillVersion, v))
-}
-
-// SkillVersionLT applies the LT predicate on the "skill_version" field.
-func SkillVersionLT(v string) predicate.StorageGrant {
-	return predicate.StorageGrant(sql.FieldLT(FieldSkillVersion, v))
-}
-
-// SkillVersionLTE applies the LTE predicate on the "skill_version" field.
-func SkillVersionLTE(v string) predicate.StorageGrant {
-	return predicate.StorageGrant(sql.FieldLTE(FieldSkillVersion, v))
-}
-
-// SkillVersionContains applies the Contains predicate on the "skill_version" field.
-func SkillVersionContains(v string) predicate.StorageGrant {
-	return predicate.StorageGrant(sql.FieldContains(FieldSkillVersion, v))
-}
-
-// SkillVersionHasPrefix applies the HasPrefix predicate on the "skill_version" field.
-func SkillVersionHasPrefix(v string) predicate.StorageGrant {
-	return predicate.StorageGrant(sql.FieldHasPrefix(FieldSkillVersion, v))
-}
-
-// SkillVersionHasSuffix applies the HasSuffix predicate on the "skill_version" field.
-func SkillVersionHasSuffix(v string) predicate.StorageGrant {
-	return predicate.StorageGrant(sql.FieldHasSuffix(FieldSkillVersion, v))
-}
-
-// SkillVersionEqualFold applies the EqualFold predicate on the "skill_version" field.
-func SkillVersionEqualFold(v string) predicate.StorageGrant {
-	return predicate.StorageGrant(sql.FieldEqualFold(FieldSkillVersion, v))
-}
-
-// SkillVersionContainsFold applies the ContainsFold predicate on the "skill_version" field.
-func SkillVersionContainsFold(v string) predicate.StorageGrant {
-	return predicate.StorageGrant(sql.FieldContainsFold(FieldSkillVersion, v))
 }
 
 // HasOwner applies the HasEdge predicate on the "owner" edge.

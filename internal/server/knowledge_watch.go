@@ -1,8 +1,8 @@
 package server
 
 import (
+	"cmp"
 	"context"
-	"errors"
 	"io/fs"
 	"regexp"
 	"slices"
@@ -10,137 +10,124 @@ import (
 	"sync"
 	"time"
 
-	"clara/internal/db/ent"
+	"clara/internal/db/entstore"
 	"clara/internal/knowledge"
 	v1 "clara/internal/rpc/cloud/v1"
+
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 )
 
-type wikiPageKey struct {
-	spaceID string
-	pageID  string
+type presencePeer struct {
+	session string
+	cursor  *v1.KnowledgePagePresence
 }
 
-type wikiPresencePeer struct {
-	actor  string
-	name   string
-	cursor *v1.KnowledgePagePresence
-}
-
-type wikiPresencePage struct {
+type presencePage struct {
 	changed chan struct{}
-	version uint64
-	peers   map[string]*wikiPresencePeer
+	peers   map[string]*presencePeer
 }
 
-type wikiPresenceHub struct {
+type pagePresenceHub struct {
 	mu    sync.Mutex
-	pages map[wikiPageKey]*wikiPresencePage
+	pages map[string]*presencePage
 }
 
-var wikiTabPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{10,64}$`)
+var tabPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{10,64}$`)
 
-func wikiClientID(actor, id string) bool {
-	suffix, ok := strings.CutPrefix(id, actor+":")
-	return ok && wikiTabPattern.MatchString(suffix)
+func pageClientID(actor, value string) bool {
+	suffix, ok := strings.CutPrefix(value, actor+":")
+	return ok && tabPattern.MatchString(suffix)
 }
 
-func (page *wikiPresencePage) notify() {
-	page.version++
-	close(page.changed)
-	page.changed = make(chan struct{})
+func (p *presencePage) notify() {
+	close(p.changed)
+	p.changed = make(chan struct{})
 }
 
-func (h *wikiPresenceHub) join(key wikiPageKey, clientID, actor, name string) (*wikiPresencePeer, func()) {
+func (h *pagePresenceHub) join(key, clientID, name string) (*presencePeer, func()) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.pages == nil {
-		h.pages = make(map[wikiPageKey]*wikiPresencePage)
+		h.pages = make(map[string]*presencePage)
 	}
-	page := h.pages[key]
-	if page == nil {
-		page = &wikiPresencePage{changed: make(chan struct{}), peers: make(map[string]*wikiPresencePeer)}
-		h.pages[key] = page
+	p := h.pages[key]
+	if p == nil {
+		p = &presencePage{changed: make(chan struct{}), peers: make(map[string]*presencePeer)}
+		h.pages[key] = p
 	}
-	peer := &wikiPresencePeer{actor: actor, name: name, cursor: &v1.KnowledgePagePresence{
-		ClientId: clientID, Name: name, Revision: -1,
-	}}
-	page.peers[clientID] = peer
-	page.notify()
+	peer := &presencePeer{cursor: &v1.KnowledgePagePresence{ClientId: clientID, Name: name, Revision: -1}}
+	p.peers[clientID] = peer
+	p.notify()
 	return peer, func() {
 		h.mu.Lock()
 		defer h.mu.Unlock()
-		page := h.pages[key]
-		if page != nil && page.peers[clientID] == peer {
-			delete(page.peers, clientID)
-			page.notify()
-			if len(page.peers) == 0 {
+		if p.peers[clientID] == peer {
+			delete(p.peers, clientID)
+			p.notify()
+			if len(p.peers) == 0 {
 				delete(h.pages, key)
 			}
 		}
 	}
 }
 
-func (h *wikiPresenceHub) read(key wikiPageKey, ownID string, peer *wikiPresencePeer) ([]*v1.KnowledgePagePresence, uint64, <-chan struct{}, bool) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	page := h.pages[key]
-	if page == nil || page.peers[ownID] != peer {
-		return nil, 0, nil, false
-	}
-	viewers := make([]*v1.KnowledgePagePresence, 0, len(page.peers)-1)
-	for clientID, peer := range page.peers {
-		if clientID != ownID && peer.cursor != nil {
-			viewers = append(viewers, peer.cursor)
-		}
-	}
-	slices.SortFunc(viewers, func(a, b *v1.KnowledgePagePresence) int { return strings.Compare(a.ClientId, b.ClientId) })
-	return viewers, page.version, page.changed, true
+func canShareDraft(page knowledge.Page, field string) bool {
+	return page.Role != knowledge.RoleViewer && (field != "title" || page.CanRename)
 }
 
-func (h *wikiPresenceHub) update(key wikiPageKey, clientID, actor string, revision int64, anchor, head uint32) {
+func (h *pagePresenceHub) read(page knowledge.Page, ownID string, peer *presencePeer) ([]*v1.KnowledgePagePresence, <-chan struct{}, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	page := h.pages[key]
-	if page == nil {
-		return
+	p := h.pages[page.ID]
+	if p == nil || p.peers[ownID] != peer {
+		return nil, nil, false
 	}
-	peer := page.peers[clientID]
-	if peer == nil || peer.actor != actor {
-		return
+	if peer.cursor.Draft != nil && !canShareDraft(page, peer.cursor.Field) {
+		peer.cursor = &v1.KnowledgePagePresence{ClientId: ownID, Name: peer.cursor.Name, Revision: -1}
+		p.notify()
 	}
-	if cursor := peer.cursor; cursor != nil && cursor.Revision == revision && cursor.Anchor == anchor && cursor.Head == head {
-		return
-	}
-	peer.cursor = &v1.KnowledgePagePresence{ClientId: clientID, Name: peer.name, Revision: revision, Anchor: anchor, Head: head}
-	page.notify()
-}
-
-func (h *wikiPresenceHub) wake(key wikiPageKey) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if page := h.pages[key]; page != nil {
-		page.notify()
-	}
-}
-
-func (h *wikiPresenceHub) invalidate(spaceID, actor string) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	for key, page := range h.pages {
-		if key.spaceID != spaceID {
+	viewers := make([]*v1.KnowledgePagePresence, 0, len(p.peers)-1)
+	for clientID, item := range p.peers {
+		if clientID == ownID {
 			continue
 		}
-		for id, peer := range page.peers {
-			if actor == "" || peer.actor == actor {
-				delete(page.peers, id)
-			}
+		cursor := item.cursor
+		if item.session != page.SessionID {
+			cursor = &v1.KnowledgePagePresence{ClientId: clientID, Name: cursor.Name, Revision: -1}
 		}
-		page.notify()
-		if len(page.peers) == 0 {
-			delete(h.pages, key)
-		}
+		viewers = append(viewers, cursor)
 	}
+	slices.SortFunc(viewers, func(a, b *v1.KnowledgePagePresence) int { return strings.Compare(a.ClientId, b.ClientId) })
+	return viewers, p.changed, true
+}
+
+func agentPresence(edit knowledge.AgentEdit) *v1.KnowledgePagePresence {
+	return &v1.KnowledgePagePresence{
+		ClientId: edit.ID, Name: edit.Name, Agent: true, Revision: edit.Revision, Field: "markdown", Mode: "source", Anchor: edit.Anchor, Head: edit.Head,
+	}
+}
+
+func (h *pagePresenceHub) update(msg *v1.UpdateKnowledgePagePresenceRequest) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	p := h.pages[msg.PageId]
+	if p == nil {
+		return
+	}
+	peer := p.peers[msg.ClientId]
+	if peer == nil {
+		return
+	}
+	cursor := &v1.KnowledgePagePresence{
+		ClientId: msg.ClientId, Name: peer.cursor.Name, Revision: msg.Revision, Anchor: msg.Anchor, Head: msg.Head,
+		Mode: msg.Mode, Field: msg.Field, Draft: msg.Draft,
+	}
+	if msg.SessionId == peer.session && proto.Equal(peer.cursor, cursor) {
+		return
+	}
+	peer.session, peer.cursor = msg.SessionId, cursor
+	p.notify()
 }
 
 func (s *Server) WatchPage(ctx context.Context, req *connect.Request[v1.WatchKnowledgePageRequest], stream *connect.ServerStream[v1.WatchKnowledgePageResponse]) error {
@@ -149,72 +136,78 @@ func (s *Server) WatchPage(ctx context.Context, req *connect.Request[v1.WatchKno
 		return err
 	}
 	if s.Knowledge == nil {
-		return publicConnectError(connect.CodeUnavailable, "knowledge_unavailable", "The knowledge space service is temporarily unavailable")
+		return publicConnectError(connect.CodeUnavailable, "knowledge_unavailable", "The page service is temporarily unavailable")
 	}
 	msg := req.Msg
-	if !wikiClientID(account.ID, msg.ClientId) || msg.AfterRevision < 0 {
+	if !pageClientID(account.ID, msg.ClientId) || msg.AfterRevision < 0 || msg.AfterMetadataRevision < 0 {
 		return s.rpcError(ctx, fs.ErrInvalid)
 	}
-	key := wikiPageKey{msg.SpaceId, msg.PageId}
-	if err := s.authorizeWikiPresence(ctx, account.ID, key); err != nil {
+	if err := s.Knowledge.AuthorizeReference(ctx, s.Knowledge.DB.Client, account.ID, msg.PageId, false); err != nil {
 		return s.rpcError(ctx, err)
 	}
-	peer, stop := s.wikiPresence.join(key, msg.ClientId, account.ID, account.DisplayName)
-	defer stop()
+	name := cmp.Or(entstore.EffectiveDisplayName(account.DisplayName, account.Email), account.ID)
+	peer, leave := s.pagePresence.join(msg.PageId, msg.ClientId, name)
+	defer leave()
+	// Agent and Web saves wake the stream directly. Poll for other file
+	// clients and permission changes, including moves and revocations.
 	ticker := time.NewTicker(500 * time.Millisecond)
 	defer ticker.Stop()
 	heartbeat := time.NewTicker(15 * time.Second)
 	defer heartbeat.Stop()
-	revision := msg.AfterRevision
-	var presenceVersion uint64
+	session, revision, metadata := msg.SessionId, msg.AfterRevision, msg.AfterMetadataRevision
+	var previous *v1.KnowledgePagePresenceList
+	var observedAgent string
+	var canRename bool
 	for ctx.Err() == nil {
 		if _, err := s.account(ctx, req.Header()); err != nil {
 			return err
 		}
-		viewers, version, changed, active := s.wikiPresence.read(key, msg.ClientId, peer)
-		if !active {
-			if err := s.authorizeWikiPresence(ctx, account.ID, key); err != nil {
-				return s.rpcError(ctx, err)
-			}
-			return nil
-		}
-		batches, err := s.Knowledge.Changes(ctx, account.ID, key.spaceID, key.pageID, revision)
-		if errors.Is(err, knowledge.ErrConflict) {
-			page, err := s.Knowledge.GetPage(ctx, account.ID, key.spaceID, key.pageID)
-			if err != nil {
-				return s.rpcError(ctx, err)
-			}
-			if err := stream.Send(&v1.WatchKnowledgePageResponse{Update: &v1.WatchKnowledgePageResponse_Page{Page: asKnowledgePage(page)}}); err != nil {
-				return err
-			}
-			revision = page.Revision
-		} else if err != nil {
+		changes, err := s.Knowledge.Changes(ctx, account.ID, msg.PageId, session, revision, metadata)
+		if err != nil {
 			return s.rpcError(ctx, err)
 		}
-		for _, batch := range batches {
+		page := changes.Page
+		viewers, changed, active := s.pagePresence.read(page, msg.ClientId, peer)
+		if !active {
+			return nil
+		}
+		// A fast file write can finish between two reads. Send its original
+		// selection to existing watchers before replacing their document.
+		edit := changes.LastAgent
+		if previous != nil && page.SessionID != session && edit.SessionID == session && edit.Revision == revision && edit.ID != observedAgent {
+			previous = &v1.KnowledgePagePresenceList{Viewers: append(slices.Clone(previous.Viewers), agentPresence(edit)), Role: page.Role}
+			if err := stream.Send(&v1.WatchKnowledgePageResponse{Update: &v1.WatchKnowledgePageResponse_Presence{Presence: previous}}); err != nil {
+				return err
+			}
+		}
+		observedAgent = edit.ID
+		for _, batch := range changes.Batches {
 			if err := stream.Send(&v1.WatchKnowledgePageResponse{Update: &v1.WatchKnowledgePageResponse_Batch{Batch: asKnowledgeBatch(batch)}}); err != nil {
 				return err
 			}
-			revision = batch.ToRevision
 		}
-		if presenceVersion != version {
-			if err := stream.Send(&v1.WatchKnowledgePageResponse{Update: &v1.WatchKnowledgePageResponse_Presence{
-				Presence: &v1.KnowledgePagePresenceList{Viewers: viewers},
-			}}); err != nil {
+		if changes.Reset || previous != nil && canRename != page.CanRename {
+			if err := stream.Send(&v1.WatchKnowledgePageResponse{Update: &v1.WatchKnowledgePageResponse_Page{Page: asKnowledgePage(page)}}); err != nil {
 				return err
 			}
-			presenceVersion = version
 		}
-		if len(batches) == 50 {
-			continue
+		session, revision, metadata = page.SessionID, page.Revision, page.MetadataRevision
+		canRename = page.CanRename
+		for _, edit := range changes.Agents {
+			viewers = append(viewers, agentPresence(edit))
+		}
+		presence := &v1.KnowledgePagePresenceList{Viewers: viewers, Role: page.Role}
+		if !proto.Equal(previous, presence) {
+			if err := stream.Send(&v1.WatchKnowledgePageResponse{Update: &v1.WatchKnowledgePageResponse_Presence{Presence: presence}}); err != nil {
+				return err
+			}
+			previous = presence
 		}
 		select {
 		case <-changed:
+		case <-changes.Changed:
 		case <-ticker.C:
 		case <-heartbeat.C:
-			if _, err := s.account(ctx, req.Header()); err != nil {
-				return err
-			}
 			if err := stream.Send(&v1.WatchKnowledgePageResponse{}); err != nil {
 				return err
 			}
@@ -224,25 +217,22 @@ func (s *Server) WatchPage(ctx context.Context, req *connect.Request[v1.WatchKno
 	return ctx.Err()
 }
 
-func (s *Server) authorizeWikiPresence(ctx context.Context, actor string, key wikiPageKey) error {
-	if key.spaceID == "" || key.pageID == "" {
-		return fs.ErrInvalid
-	}
-	return s.Knowledge.DB.Read(ctx, func(tx *ent.Tx) error {
-		return s.Knowledge.AuthorizeReference(ctx, tx.Client(), actor, key.spaceID, key.pageID, false)
-	})
-}
-
 func (s *Server) UpdatePagePresence(ctx context.Context, req *connect.Request[v1.UpdateKnowledgePagePresenceRequest]) (*connect.Response[v1.KnowledgeEmpty], error) {
 	return knowledgeCall(s, ctx, req, func(actor string, msg *v1.UpdateKnowledgePagePresenceRequest) (*v1.KnowledgeEmpty, error) {
-		if !wikiClientID(actor, msg.ClientId) || msg.Revision < 0 || msg.Anchor > 1<<20 || msg.Head > 1<<20 {
+		if !pageClientID(actor, msg.ClientId) || msg.Revision < 0 {
 			return nil, fs.ErrInvalid
 		}
-		key := wikiPageKey{msg.SpaceId, msg.PageId}
-		if err := s.authorizeWikiPresence(ctx, actor, key); err != nil {
+		page, err := s.Knowledge.GetPage(ctx, actor, msg.PageId)
+		if err != nil {
 			return nil, err
 		}
-		s.wikiPresence.update(key, msg.ClientId, actor, msg.Revision, msg.Anchor, msg.Head)
+		if msg.SessionId != page.SessionID || msg.Revision > page.Revision {
+			return nil, knowledge.ErrConflict
+		}
+		if msg.Draft != nil && !canShareDraft(page, msg.Field) {
+			return nil, fs.ErrPermission
+		}
+		s.pagePresence.update(msg)
 		return &v1.KnowledgeEmpty{}, nil
 	})
 }

@@ -23,22 +23,16 @@ export type LibraryNode = {
   canRemoveShare?: boolean
   shareTargetId?: string
   hidden?: boolean
-  packId?: string
   relativePath?: string
-  spaceId?: string
   pageId?: string
   shareId?: string
 }
 export const unknownLibraryOwner = '未知账户'
 export const nodeLabels: Record<string, string> = {
   folder: '文件夹',
-  space: '空间',
   page: '页面',
   file: '文件',
-  skill_pack: '技能包',
   skill: '技能',
-  sticker_pack: '贴纸包',
-  sticker: '贴纸',
   memory: '记忆',
   image: '图片',
   video: '视频',
@@ -53,7 +47,7 @@ export function libraryNodeTitle(node: Pick<LibraryNode, 'name' | 'title'>) {
 }
 export function librarySearchDescription(node: LibraryNode) {
   const path = node.role === 'owner' ? node.path : node.relativePath
-  const folder = node.scope !== 'knowledge' && path?.includes('/') && path.slice(0, path.lastIndexOf('/'))
+  const folder = path?.includes('/') && path.slice(0, path.lastIndexOf('/'))
   return [nodeLabels[node.kind] || '文件', node.role !== 'owner' && node.ownerName, folder].filter(Boolean).join(' · ')
 }
 export async function libraryJSON<T>(
@@ -74,7 +68,7 @@ export function changeFavorite(node: LibraryNode) {
 }
 export function fileReference(node: Pick<LibraryNode, 'id' | 'name' | 'path'>) {
   const name = node.name && !node.name.includes('/') ? node.name : node.path.split('/').at(-1)
-  return '/mnt/files/' + node.id + '/' + name
+  return '/files/' + node.id + '/' + name
 }
 type LibraryAttachment = { path: string; name: string; directory?: boolean }
 

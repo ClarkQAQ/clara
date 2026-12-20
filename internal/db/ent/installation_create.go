@@ -22,48 +22,6 @@ type InstallationCreate struct {
 	conflict []sql.ConflictOption
 }
 
-// SetConversationFilesMigrated sets the "conversation_files_migrated" field.
-func (_c *InstallationCreate) SetConversationFilesMigrated(v bool) *InstallationCreate {
-	_c.mutation.SetConversationFilesMigrated(v)
-	return _c
-}
-
-// SetNillableConversationFilesMigrated sets the "conversation_files_migrated" field if the given value is not nil.
-func (_c *InstallationCreate) SetNillableConversationFilesMigrated(v *bool) *InstallationCreate {
-	if v != nil {
-		_c.SetConversationFilesMigrated(*v)
-	}
-	return _c
-}
-
-// SetFilePublicIdsMigrated sets the "file_public_ids_migrated" field.
-func (_c *InstallationCreate) SetFilePublicIdsMigrated(v bool) *InstallationCreate {
-	_c.mutation.SetFilePublicIdsMigrated(v)
-	return _c
-}
-
-// SetNillableFilePublicIdsMigrated sets the "file_public_ids_migrated" field if the given value is not nil.
-func (_c *InstallationCreate) SetNillableFilePublicIdsMigrated(v *bool) *InstallationCreate {
-	if v != nil {
-		_c.SetFilePublicIdsMigrated(*v)
-	}
-	return _c
-}
-
-// SetMetadataSearchMigrated sets the "metadata_search_migrated" field.
-func (_c *InstallationCreate) SetMetadataSearchMigrated(v bool) *InstallationCreate {
-	_c.mutation.SetMetadataSearchMigrated(v)
-	return _c
-}
-
-// SetNillableMetadataSearchMigrated sets the "metadata_search_migrated" field if the given value is not nil.
-func (_c *InstallationCreate) SetNillableMetadataSearchMigrated(v *bool) *InstallationCreate {
-	if v != nil {
-		_c.SetMetadataSearchMigrated(*v)
-	}
-	return _c
-}
-
 // SetBillingCurrency sets the "billing_currency" field.
 func (_c *InstallationCreate) SetBillingCurrency(v string) *InstallationCreate {
 	_c.mutation.SetBillingCurrency(v)
@@ -119,18 +77,6 @@ func (_c *InstallationCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *InstallationCreate) defaults() {
-	if _, ok := _c.mutation.ConversationFilesMigrated(); !ok {
-		v := installation.DefaultConversationFilesMigrated
-		_c.mutation.SetConversationFilesMigrated(v)
-	}
-	if _, ok := _c.mutation.FilePublicIdsMigrated(); !ok {
-		v := installation.DefaultFilePublicIdsMigrated
-		_c.mutation.SetFilePublicIdsMigrated(v)
-	}
-	if _, ok := _c.mutation.MetadataSearchMigrated(); !ok {
-		v := installation.DefaultMetadataSearchMigrated
-		_c.mutation.SetMetadataSearchMigrated(v)
-	}
 	if _, ok := _c.mutation.BillingCurrency(); !ok {
 		v := installation.DefaultBillingCurrency
 		_c.mutation.SetBillingCurrency(v)
@@ -139,15 +85,6 @@ func (_c *InstallationCreate) defaults() {
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *InstallationCreate) check() error {
-	if _, ok := _c.mutation.ConversationFilesMigrated(); !ok {
-		return &ValidationError{Name: "conversation_files_migrated", err: errors.New(`ent: missing required field "Installation.conversation_files_migrated"`)}
-	}
-	if _, ok := _c.mutation.FilePublicIdsMigrated(); !ok {
-		return &ValidationError{Name: "file_public_ids_migrated", err: errors.New(`ent: missing required field "Installation.file_public_ids_migrated"`)}
-	}
-	if _, ok := _c.mutation.MetadataSearchMigrated(); !ok {
-		return &ValidationError{Name: "metadata_search_migrated", err: errors.New(`ent: missing required field "Installation.metadata_search_migrated"`)}
-	}
 	if _, ok := _c.mutation.BillingCurrency(); !ok {
 		return &ValidationError{Name: "billing_currency", err: errors.New(`ent: missing required field "Installation.billing_currency"`)}
 	}
@@ -192,18 +129,6 @@ func (_c *InstallationCreate) createSpec() (*Installation, *sqlgraph.CreateSpec)
 		_node.ID = id
 		_spec.ID.Value = id
 	}
-	if value, ok := _c.mutation.ConversationFilesMigrated(); ok {
-		_spec.SetField(installation.FieldConversationFilesMigrated, field.TypeBool, value)
-		_node.ConversationFilesMigrated = value
-	}
-	if value, ok := _c.mutation.FilePublicIdsMigrated(); ok {
-		_spec.SetField(installation.FieldFilePublicIdsMigrated, field.TypeBool, value)
-		_node.FilePublicIdsMigrated = value
-	}
-	if value, ok := _c.mutation.MetadataSearchMigrated(); ok {
-		_spec.SetField(installation.FieldMetadataSearchMigrated, field.TypeBool, value)
-		_node.MetadataSearchMigrated = value
-	}
 	if value, ok := _c.mutation.BillingCurrency(); ok {
 		_spec.SetField(installation.FieldBillingCurrency, field.TypeString, value)
 		_node.BillingCurrency = value
@@ -215,7 +140,7 @@ func (_c *InstallationCreate) createSpec() (*Installation, *sqlgraph.CreateSpec)
 // of the `INSERT` statement. For example:
 //
 //	client.Installation.Create().
-//		SetConversationFilesMigrated(v).
+//		SetBillingCurrency(v).
 //		OnConflict(
 //			// Update the row with the new values
 //			// the was proposed for insertion.
@@ -224,7 +149,7 @@ func (_c *InstallationCreate) createSpec() (*Installation, *sqlgraph.CreateSpec)
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.InstallationUpsert) {
-//			SetConversationFilesMigrated(v+v).
+//			SetBillingCurrency(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *InstallationCreate) OnConflict(opts ...sql.ConflictOption) *InstallationUpsertOne {
@@ -259,42 +184,6 @@ type (
 		*sql.UpdateSet
 	}
 )
-
-// SetConversationFilesMigrated sets the "conversation_files_migrated" field.
-func (u *InstallationUpsert) SetConversationFilesMigrated(v bool) *InstallationUpsert {
-	u.Set(installation.FieldConversationFilesMigrated, v)
-	return u
-}
-
-// UpdateConversationFilesMigrated sets the "conversation_files_migrated" field to the value that was provided on create.
-func (u *InstallationUpsert) UpdateConversationFilesMigrated() *InstallationUpsert {
-	u.SetExcluded(installation.FieldConversationFilesMigrated)
-	return u
-}
-
-// SetFilePublicIdsMigrated sets the "file_public_ids_migrated" field.
-func (u *InstallationUpsert) SetFilePublicIdsMigrated(v bool) *InstallationUpsert {
-	u.Set(installation.FieldFilePublicIdsMigrated, v)
-	return u
-}
-
-// UpdateFilePublicIdsMigrated sets the "file_public_ids_migrated" field to the value that was provided on create.
-func (u *InstallationUpsert) UpdateFilePublicIdsMigrated() *InstallationUpsert {
-	u.SetExcluded(installation.FieldFilePublicIdsMigrated)
-	return u
-}
-
-// SetMetadataSearchMigrated sets the "metadata_search_migrated" field.
-func (u *InstallationUpsert) SetMetadataSearchMigrated(v bool) *InstallationUpsert {
-	u.Set(installation.FieldMetadataSearchMigrated, v)
-	return u
-}
-
-// UpdateMetadataSearchMigrated sets the "metadata_search_migrated" field to the value that was provided on create.
-func (u *InstallationUpsert) UpdateMetadataSearchMigrated() *InstallationUpsert {
-	u.SetExcluded(installation.FieldMetadataSearchMigrated)
-	return u
-}
 
 // SetBillingCurrency sets the "billing_currency" field.
 func (u *InstallationUpsert) SetBillingCurrency(v string) *InstallationUpsert {
@@ -354,48 +243,6 @@ func (u *InstallationUpsertOne) Update(set func(*InstallationUpsert)) *Installat
 		set(&InstallationUpsert{UpdateSet: update})
 	}))
 	return u
-}
-
-// SetConversationFilesMigrated sets the "conversation_files_migrated" field.
-func (u *InstallationUpsertOne) SetConversationFilesMigrated(v bool) *InstallationUpsertOne {
-	return u.Update(func(s *InstallationUpsert) {
-		s.SetConversationFilesMigrated(v)
-	})
-}
-
-// UpdateConversationFilesMigrated sets the "conversation_files_migrated" field to the value that was provided on create.
-func (u *InstallationUpsertOne) UpdateConversationFilesMigrated() *InstallationUpsertOne {
-	return u.Update(func(s *InstallationUpsert) {
-		s.UpdateConversationFilesMigrated()
-	})
-}
-
-// SetFilePublicIdsMigrated sets the "file_public_ids_migrated" field.
-func (u *InstallationUpsertOne) SetFilePublicIdsMigrated(v bool) *InstallationUpsertOne {
-	return u.Update(func(s *InstallationUpsert) {
-		s.SetFilePublicIdsMigrated(v)
-	})
-}
-
-// UpdateFilePublicIdsMigrated sets the "file_public_ids_migrated" field to the value that was provided on create.
-func (u *InstallationUpsertOne) UpdateFilePublicIdsMigrated() *InstallationUpsertOne {
-	return u.Update(func(s *InstallationUpsert) {
-		s.UpdateFilePublicIdsMigrated()
-	})
-}
-
-// SetMetadataSearchMigrated sets the "metadata_search_migrated" field.
-func (u *InstallationUpsertOne) SetMetadataSearchMigrated(v bool) *InstallationUpsertOne {
-	return u.Update(func(s *InstallationUpsert) {
-		s.SetMetadataSearchMigrated(v)
-	})
-}
-
-// UpdateMetadataSearchMigrated sets the "metadata_search_migrated" field to the value that was provided on create.
-func (u *InstallationUpsertOne) UpdateMetadataSearchMigrated() *InstallationUpsertOne {
-	return u.Update(func(s *InstallationUpsert) {
-		s.UpdateMetadataSearchMigrated()
-	})
 }
 
 // SetBillingCurrency sets the "billing_currency" field.
@@ -548,7 +395,7 @@ func (_c *InstallationCreateBulk) ExecX(ctx context.Context) {
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.InstallationUpsert) {
-//			SetConversationFilesMigrated(v+v).
+//			SetBillingCurrency(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *InstallationCreateBulk) OnConflict(opts ...sql.ConflictOption) *InstallationUpsertBulk {
@@ -625,48 +472,6 @@ func (u *InstallationUpsertBulk) Update(set func(*InstallationUpsert)) *Installa
 		set(&InstallationUpsert{UpdateSet: update})
 	}))
 	return u
-}
-
-// SetConversationFilesMigrated sets the "conversation_files_migrated" field.
-func (u *InstallationUpsertBulk) SetConversationFilesMigrated(v bool) *InstallationUpsertBulk {
-	return u.Update(func(s *InstallationUpsert) {
-		s.SetConversationFilesMigrated(v)
-	})
-}
-
-// UpdateConversationFilesMigrated sets the "conversation_files_migrated" field to the value that was provided on create.
-func (u *InstallationUpsertBulk) UpdateConversationFilesMigrated() *InstallationUpsertBulk {
-	return u.Update(func(s *InstallationUpsert) {
-		s.UpdateConversationFilesMigrated()
-	})
-}
-
-// SetFilePublicIdsMigrated sets the "file_public_ids_migrated" field.
-func (u *InstallationUpsertBulk) SetFilePublicIdsMigrated(v bool) *InstallationUpsertBulk {
-	return u.Update(func(s *InstallationUpsert) {
-		s.SetFilePublicIdsMigrated(v)
-	})
-}
-
-// UpdateFilePublicIdsMigrated sets the "file_public_ids_migrated" field to the value that was provided on create.
-func (u *InstallationUpsertBulk) UpdateFilePublicIdsMigrated() *InstallationUpsertBulk {
-	return u.Update(func(s *InstallationUpsert) {
-		s.UpdateFilePublicIdsMigrated()
-	})
-}
-
-// SetMetadataSearchMigrated sets the "metadata_search_migrated" field.
-func (u *InstallationUpsertBulk) SetMetadataSearchMigrated(v bool) *InstallationUpsertBulk {
-	return u.Update(func(s *InstallationUpsert) {
-		s.SetMetadataSearchMigrated(v)
-	})
-}
-
-// UpdateMetadataSearchMigrated sets the "metadata_search_migrated" field to the value that was provided on create.
-func (u *InstallationUpsertBulk) UpdateMetadataSearchMigrated() *InstallationUpsertBulk {
-	return u.Update(func(s *InstallationUpsert) {
-		s.UpdateMetadataSearchMigrated()
-	})
 }
 
 // SetBillingCurrency sets the "billing_currency" field.

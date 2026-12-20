@@ -10,7 +10,6 @@ import (
 	"maps"
 	"path"
 	"slices"
-	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -21,20 +20,18 @@ import (
 	"clara/internal/db/ent/file"
 	"clara/internal/db/ent/librarybookmark"
 	"clara/internal/db/ent/predicate"
-	"clara/internal/db/ent/specialfile"
 	"clara/internal/db/ent/storagegrant"
 	"clara/internal/db/ent/trashfile"
 	"clara/internal/db/ent/trashitem"
-	"clara/internal/db/ent/wikiattachment"
-	"clara/internal/db/ent/wikipage"
+
 	"entgo.io/ent/dialect/sql"
 )
 
 var ErrDeletionChanged = errors.New("blob deletion impact changed")
 
 type DeletionImpact struct {
-	Revision                                                                          string
-	Objects, Bytes, Accounts, References, AdditionalFiles, Pages, SpaceResets, Skills int64
+	Revision                                                             string
+	Objects, Bytes, Accounts, References, AdditionalFiles, Pages, Skills int64
 }
 
 type DeletionResult struct {
@@ -60,19 +57,6 @@ func (s *Store) PreviewDeletion(ctx context.Context, digests []string) (Deletion
 	return impact, err
 }
 
-func wikiDocument(name string) (space, page, attachment string) {
-	parts := strings.Split(strings.TrimPrefix(name, "/"), "/")
-	switch {
-	case len(parts) == 2 && parts[1] == "space.md":
-		return parts[0], "", ""
-	case len(parts) == 4 && parts[1] == "pages" && parts[3] == "page.md":
-		return parts[0], parts[2], ""
-	case len(parts) == 5 && parts[1] == "pages" && parts[3] == "attachments":
-		return parts[0], parts[2], parts[4]
-	}
-	return "", "", ""
-}
-
 func planDeletion(ctx context.Context, tx *ent.Tx, digests []string) (*deletionPlan, error) {
 	if len(digests) == 0 {
 		return nil, fs.ErrInvalid
@@ -90,12 +74,12 @@ func planDeletion(ctx context.Context, tx *ent.Tx, digests []string) (*deletionP
 	owners := map[string]bool{}
 	var trees []predicate.File
 	var recycled []predicate.TrashFile
-	live := tx.File.Query().Select(file.FieldID, file.FieldPublicID, file.FieldAccountID, file.FieldKind,
-		file.FieldPath, file.FieldDigest, file.FieldLibraryHidden, file.FieldMetaRevision)
+	live := tx.File.Query().Select(file.FieldID, file.FieldPublicID, file.FieldAccountID, file.FieldNamespace,
+		file.FieldMediaClass, file.FieldPath, file.FieldDigest, file.FieldLibraryHidden, file.FieldMetaRevision)
 	binned := tx.TrashFile.Query().WithItem(func(q *ent.TrashItemQuery) {
 		q.Select(trashitem.FieldID, trashitem.FieldAccountID)
 	}).Select(trashfile.FieldID, trashfile.FieldPublicID, trashfile.FieldNodeID, trashfile.FieldItemID,
-		trashfile.FieldKind, trashfile.FieldPath, trashfile.FieldDigest)
+		trashfile.FieldNamespace, trashfile.FieldMediaClass, trashfile.FieldPath, trashfile.FieldDigest)
 	hash := sha256.New()
 	for batch := range slices.Chunk(keys, fileBatchSize) {
 		objects, err := tx.Blob.Query().Where(storedblob.IDIn(batch...)).Order(ent.Asc(storedblob.FieldID)).All(ctx)
@@ -116,37 +100,27 @@ func planDeletion(ctx context.Context, tx *ent.Tx, digests []string) (*deletionP
 		for _, f := range files {
 			owners[f.AccountID] = true
 			p.files[f.ID] = f
-			name := string(f.Path)
-			switch Scope(f.Kind) {
-			case SkillPacks:
-				if !packSkillManifest(name) {
-					continue
-				}
-				p.Skills++
-			case Knowledge:
-				space, page, asset := wikiDocument(name)
-				if space == "" || asset != "" {
-					continue
-				}
-				if page == "" {
-					p.SpaceResets++
-					continue
-				}
+			if f.MediaClass == "page" {
 				p.Pages++
-			default:
+			}
+			name := string(f.Path)
+			if Scope(f.Namespace) != Space || (path.Base(name) != "SKILL.md") {
 				continue
 			}
-			trees = append(trees, file.And(file.AccountIDEQ(f.AccountID), file.KindEQ(f.Kind), pathTree(path.Dir(name))))
+			parent, err := tx.File.Query().Where(file.AccountIDEQ(f.AccountID), file.NamespaceEQ(f.Namespace), filePath(path.Dir(name))).Only(ctx)
+			if ent.IsNotFound(err) {
+				continue
+			}
+			if err != nil {
+				return nil, err
+			}
+			if parent.MediaClass == "skill" && path.Base(name) == "SKILL.md" {
+				p.Skills++
+			} else {
+				continue
+			}
+			trees = append(trees, file.And(file.AccountIDEQ(f.AccountID), file.NamespaceEQ(f.Namespace), pathTree(path.Dir(name))))
 		}
-		special, err := tx.SpecialFile.Query().Where(specialfile.DigestIn(batch...)).Order(ent.Asc(specialfile.FieldID)).All(ctx)
-		if err != nil {
-			return nil, err
-		}
-		for _, f := range special {
-			owners[f.AccountID] = true
-			fmt.Fprintf(hash, "special %d %q %q %q %s\n", f.ID, f.AccountID, f.Kind, f.Path, *f.Digest)
-		}
-		p.References += int64(len(special))
 		trash, err := binned.Clone().Where(trashfile.DigestIn(batch...)).All(ctx)
 		if err != nil {
 			return nil, err
@@ -154,9 +128,21 @@ func planDeletion(ctx context.Context, tx *ent.Tx, digests []string) (*deletionP
 		for _, f := range trash {
 			owners[f.Edges.Item.AccountID] = true
 			p.trash[f.ID] = f
-			if Scope(f.Kind) == SkillPacks && packSkillManifest(string(f.Path)) {
-				p.Skills++
-				recycled = append(recycled, trashfile.And(trashfile.ItemIDEQ(f.ItemID), trashfile.KindEQ(f.Kind), pathTree(path.Dir(string(f.Path)))))
+			if f.MediaClass == "page" {
+				p.Pages++
+			}
+			if Scope(f.Namespace) == Space && (path.Base(string(f.Path)) == "SKILL.md") {
+				parent, err := tx.TrashFile.Query().Where(trashfile.ItemIDEQ(f.ItemID), trashfile.PathEQ([]byte(path.Dir(string(f.Path)))), trashfile.MediaClassEQ("skill")).Only(ctx)
+				if ent.IsNotFound(err) {
+					continue
+				}
+				if err != nil {
+					return nil, err
+				}
+				if parent.MediaClass == "skill" {
+					p.Skills++
+				}
+				recycled = append(recycled, trashfile.And(trashfile.ItemIDEQ(f.ItemID), trashfile.NamespaceEQ(f.Namespace), pathTree(path.Dir(string(f.Path)))))
 			}
 		}
 	}
@@ -189,11 +175,11 @@ func planDeletion(ctx context.Context, tx *ent.Tx, digests []string) (*deletionP
 	}
 	for _, id := range slices.Sorted(maps.Keys(p.files)) {
 		f := p.files[id]
-		fmt.Fprintf(hash, "file %d %q %q %q %s\n", id, f.AccountID, f.Kind, f.Path, objectKey(f.Digest))
+		fmt.Fprintf(hash, "file %d %q %q %q %s\n", id, f.AccountID, f.Namespace, f.Path, objectKey(f.Digest))
 	}
 	for _, id := range slices.Sorted(maps.Keys(p.trash)) {
 		f := p.trash[id]
-		fmt.Fprintf(hash, "trash %d %q %q %q %q %s\n", id, f.Edges.Item.AccountID, f.ItemID, f.Kind, f.Path, objectKey(f.Digest))
+		fmt.Fprintf(hash, "trash %d %q %q %q %q %s\n", id, f.Edges.Item.AccountID, f.ItemID, f.Namespace, f.Path, objectKey(f.Digest))
 	}
 	p.Revision = hex.EncodeToString(hash.Sum(nil))
 	return p, nil
@@ -230,10 +216,8 @@ func (s *Store) lockHolders(ctx context.Context, tx *ent.Tx, keys []string) erro
 	return nil
 }
 
-type ResetSpaceDocument func(context.Context, *ent.Tx, *KnowledgeWriter, string, []string) error
+func (s *Store) DeleteObjects(ctx context.Context, actor audit.Actor, keys []string, revision string, confirmed bool) (DeletionResult, error) {
 
-func (s *Store) DeleteObjects(ctx context.Context, actor audit.Actor, keys []string, revision string, confirmed bool, reset ResetSpaceDocument) (DeletionResult, error) {
-	var uploads []string
 	var result DeletionResult
 	err := s.db.Write(ctx, func(tx *ent.Tx) error {
 		if err := s.db.LockInstallation(ctx, tx); err != nil {
@@ -250,7 +234,7 @@ func (s *Store) DeleteObjects(ctx context.Context, actor audit.Actor, keys []str
 			return ErrDeletionChanged
 		}
 		keys = p.keys
-		if err := s.removeReferences(ctx, tx, p, actor, &uploads, reset); err != nil {
+		if err := s.removeReferences(ctx, tx, p); err != nil {
 			return err
 		}
 		return audit.Record(ctx, tx, actor, "blob.delete", "blobs", nil, nil, struct {
@@ -259,7 +243,7 @@ func (s *Store) DeleteObjects(ctx context.Context, actor audit.Actor, keys []str
 		}{keys, p.DeletionImpact})
 	})
 	if err != nil {
-		return result, s.cleanupFailedUploads(ctx, err, uploads)
+		return result, err
 	}
 	// Never remove backing data until the reference changes have committed.
 	for _, key := range keys {
@@ -280,34 +264,13 @@ func (s *Store) DeleteObjects(ctx context.Context, actor audit.Actor, keys []str
 	return result, nil
 }
 
-func (s *Store) removeReferences(ctx context.Context, tx *ent.Tx, p *deletionPlan, actor audit.Actor, uploads *[]string, reset ResetSpaceDocument) error {
+func (s *Store) removeReferences(ctx context.Context, tx *ent.Tx, p *deletionPlan) error {
 	nodes := map[int64]string{}
 	released := map[string]bool{}
 	var ids []int64
-	// Pack history attributes administrative changes to the acting administrator.
-	ctx = context.WithValue(ctx, shareWriteKey{}, shareWriteCheck{actor: actor.Identity})
 	for _, id := range slices.Sorted(maps.Keys(p.files)) {
 		f := p.files[id]
-		kind := Scope(f.Kind)
-		if kind == Knowledge {
-			spaceID, pageID, assetID := wikiDocument(string(f.Path))
-			switch {
-			case assetID != "":
-				if _, err := tx.WikiAttachment.Delete().Where(wikiattachment.IDEQ(assetID), wikiattachment.PageIDEQ(pageID)).Exec(ctx); err != nil {
-					return err
-				}
-			case pageID != "":
-				if _, err := tx.WikiPage.Delete().Where(wikipage.IDEQ(pageID), wikipage.SpaceIDEQ(spaceID)).Exec(ctx); err != nil {
-					return err
-				}
-			case spaceID != "":
-				writer := &KnowledgeWriter{store: s.Scope(Knowledge), ctx: ctx, tx: tx, account: f.AccountID, uploads: uploads}
-				if err := reset(ctx, tx, writer, spaceID, p.keys); err != nil {
-					return err
-				}
-				continue
-			}
-		}
+		kind := Scope(f.Namespace)
 		if err := s.Scope(kind).recordChange(ctx, tx, f.AccountID, "remove", f, "", true); err != nil {
 			return err
 		}
@@ -324,11 +287,6 @@ func (s *Store) removeReferences(ctx context.Context, tx *ent.Tx, p *deletionPla
 	}
 	for batch := range slices.Chunk(ids, fileBatchSize) {
 		if _, err := tx.File.Delete().Where(file.IDIn(batch...)).Exec(ctx); err != nil {
-			return err
-		}
-	}
-	for batch := range slices.Chunk(p.keys, fileBatchSize) {
-		if _, err := tx.SpecialFile.Delete().Where(specialfile.DigestIn(batch...)).Exec(ctx); err != nil {
 			return err
 		}
 	}
@@ -385,7 +343,7 @@ func (s *Store) removeReferences(ctx context.Context, tx *ent.Tx, p *deletionPla
 	if err := purgeNodeLinks(ctx, tx, nodeIDs); err != nil {
 		return err
 	}
-	if err := s.Scope(Index).releaseBlobs(ctx, tx, slices.Sorted(maps.Keys(released)), time.Now().UnixMilli()); err != nil {
+	if err := s.releaseBlobs(ctx, tx, slices.Sorted(maps.Keys(released)), time.Now().UnixMilli()); err != nil {
 		return err
 	}
 	for batch := range slices.Chunk(p.keys, fileBatchSize) {

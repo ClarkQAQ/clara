@@ -38,7 +38,7 @@ type imageInput struct {
 
 func (s *Service) deliveredImageInputs(ctx context.Context, j job) ([]imageInput, error) {
 	var inputs []imageInput
-	root := workspaceRoot(j.project)
+
 	err := s.DB.Read(ctx, func(tx *ent.Tx) error {
 		rows, err := tx.Message.Query().Where(message.ConversationIDEQ(j.conversation), message.SendKeyEQ(""),
 			message.HasTurnInputsWith(turninput.TurnIDEQ(j.turn), turninput.DeliveredEQ(true))).
@@ -52,7 +52,7 @@ func (s *Service) deliveredImageInputs(ctx context.Context, j job) ([]imageInput
 			return err
 		}
 		for _, row := range rows {
-			attachments := visibleAttachments(files[row.Key], root)
+			attachments := files[row.Key]
 			if len(attachments) == 0 {
 				continue
 			}

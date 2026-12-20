@@ -153,7 +153,7 @@ export function FileAttachment({file, canvasId, report}: {file: PreviewFile; can
       aria-describedby={facts} title={file.name} onClick={view}>{fileDetails}</button>
   </div>
 
-  return <div className="message-file" ref={container}>
+  return <div className="message-file" data-sticker={image && file.sendType === 'sticker' || undefined} ref={container}>
     {image ? (
       <button type="button" className="file-image-open" aria-label={'预览 ' + file.name} onClick={view}>
         {grant && !mediaFailed ? <FileMedia file={file} kind="image" grant={grant} onError={() => setMediaFailed(true)} /> :

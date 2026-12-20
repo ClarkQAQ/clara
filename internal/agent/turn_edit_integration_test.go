@@ -34,7 +34,7 @@ func TestEditCompletedOrdinaryTurn(t *testing.T) {
 				if tc.tool && step == 1 {
 					return residentPartsStream(
 						model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "edit-original-action", ToolCallName: "exec_command",
-							ToolCallInput: `{"cmd":"printf once >> edited-once.txt","workdir":"local:///mnt/space"}`},
+							ToolCallInput: `{"cmd":"printf once >> edited-once.txt","workdir":"local:///mnt"}`},
 						model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
 					), nil
 				}

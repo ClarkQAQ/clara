@@ -5,7 +5,6 @@ import (
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 
 	"clara/internal/blob"
@@ -15,6 +14,7 @@ import (
 	"clara/internal/db/entstore"
 	"clara/internal/knowledge"
 	v1 "clara/internal/rpc/cloud/v1"
+
 	"connectrpc.com/connect"
 )
 
@@ -155,44 +155,34 @@ func TestAdminBlobWikiAndSkills(t *testing.T) {
 		ctx := t.Context()
 		f := blobFixture(t, db)
 		s, wiki, store := f.app, f.app.Knowledge, f.app.Blobs
-		space, err := wiki.CreateSpace(ctx, "two", "Test", "Overview")
+		space, err := store.CreateLibraryNode(ctx, "two", "folder", "Test", "root")
 		if err != nil {
 			t.Fatal(err)
 		}
-		root := "/" + space.ID
-		header := "---\ntype: Knowledge Space\ntitle: Test\ndescription: Overview\nx-custom: retained\n---\n"
-		if err := wiki.StorageWrite(ctx, "two", root+"/space.md", []byte(header+"body"), false, true, "", "write-home"); err != nil {
-			t.Fatal(err)
-		}
-		page, err := wiki.CreatePage(ctx, "two", space.ID, knowledge.CreatePageInput{Title: "Delete", Markdown: "removed"})
+		page, err := wiki.CreatePage(ctx, "two", knowledge.CreatePageInput{ParentID: space.ID, Title: "Delete", Markdown: "removed"})
 		if err != nil {
 			t.Fatal(err)
 		}
-		survivor, err := wiki.CreatePage(ctx, "two", space.ID, knowledge.CreatePageInput{Title: "Keep", Markdown: "retained"})
+		survivor, err := wiki.CreatePage(ctx, "two", knowledge.CreatePageInput{ParentID: space.ID, Title: "Keep", Markdown: "retained"})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err = wiki.UploadAttachment(ctx, "two", space.ID, page.ID, "one.txt", "", strings.NewReader("extra")); err != nil {
+		if err = store.Write(ctx, "two", "/Test/two.txt", []byte("remove me"), 0600, false, false); err != nil {
 			t.Fatal(err)
 		}
-		attachment, err := wiki.UploadAttachment(ctx, "two", space.ID, survivor.ID, "two.txt", "", strings.NewReader("remove me"))
+		pack := space
+		recycled, err := store.CreateLibraryNode(ctx, "two", "folder", "Archived", "root")
 		if err != nil {
 			t.Fatal(err)
 		}
-		pack, err := store.CreatePack(ctx, "two", blob.SkillPacks, "Test")
-		if err != nil {
-			t.Fatal(err)
-		}
-		recycled, err := store.CreatePack(ctx, "two", blob.SkillPacks, "Archived")
-		if err != nil {
-			t.Fatal(err)
-		}
-		trees := []blob.TreeUpdate{
-			{Root: "/example", Files: []blob.TreeFile{{Path: "/SKILL.md", Mode: 0644, Body: []byte("skill")}, {Path: "/helper", Mode: 0644, Body: []byte("extra")}}},
-			{Root: "/other", Files: []blob.TreeFile{{Path: "/SKILL.md", Mode: 0644, Body: []byte("sibling")}}},
-		}
-		for _, id := range []string{pack.ID, recycled.ID} {
-			if err := store.ReplacePackTrees(ctx, "two", id, trees); err != nil {
+		for _, dir := range []blob.LibraryEntry{pack, recycled} {
+			if _, err = store.CreateSkill(ctx, "two", dir.ID, "example", []byte("---\ntype: skill\ntitle: example\n---\nskill")); err != nil {
+				t.Fatal(err)
+			}
+			if err = store.Write(ctx, "two", dir.Path+"/example/helper", []byte("extra"), 0644, true, false); err != nil {
+				t.Fatal(err)
+			}
+			if _, err = store.CreateSkill(ctx, "two", dir.ID, "other", []byte("---\ntype: skill\ntitle: other\n---\nsibling")); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -207,66 +197,40 @@ func TestAdminBlobWikiAndSkills(t *testing.T) {
 			}
 			return digest
 		}
-		keys := []string{key(blob.Knowledge, root+"/space.md"), key(blob.Knowledge, root+"/pages/"+page.ID+"/page.md"),
-			key(blob.Knowledge, root+"/pages/"+survivor.ID+"/attachments/"+attachment.ID), key(blob.SkillPacks, "/Test/example/SKILL.md")}
-		if err := wiki.DeletePage(ctx, "two", space.ID, page.ID); err != nil {
+		keys := []string{key(blob.Space, "/Test/Delete.md"),
+			key(blob.Space, "/Test/two.txt"), key(blob.Space, "/Test/example/SKILL.md")}
+		if err := store.RemoveLibraryNode(ctx, "two", page.ID); err != nil {
 			t.Fatal(err)
 		}
-		for i, digest := range keys[:3] {
+		for i, digest := range keys[:2] {
 			refs, _, err := store.AdminReferences(ctx, digest, "")
-			if err != nil || len(refs) != 1 || refs[0].Trashed != (i == 1) {
+			if err != nil || len(refs) != 1 || refs[0].Trashed != (i == 0) {
 				t.Fatalf("wiki references: %+v %v", refs, err)
 			}
 		}
 		impact, err := store.PreviewDeletion(ctx, keys)
-		if err != nil || impact.Skills != 2 || impact.Pages != 1 || impact.SpaceResets != 1 || impact.AdditionalFiles != 3 {
+		if err != nil || impact.Skills != 2 || impact.Pages != 1 || impact.AdditionalFiles != 2 {
 			t.Fatalf("impact %+v %v", impact, err)
 		}
 		out, err := s.AdminDeleteBlobs(ctx, preferenceRequest(&v1.AdminDeleteBlobsRequest{Digests: keys, Revision: impact.Revision, ConfirmReferences: true}, f.token["one"]))
 		if err != nil || len(out.Msg.FailedDigests)+len(out.Msg.ReusedDigests) != 0 {
 			t.Fatalf("delete %v %v", out, err)
 		}
-		kept, err := wiki.GetSpace(ctx, "two", space.ID)
-		if err != nil || kept.Markdown == nil || *kept.Markdown != "" || key(blob.Knowledge, root+"/space.md") == keys[0] {
-			t.Fatalf("space %+v %v", kept, err)
-		}
-		raw, empty, err := wiki.StorageRead(ctx, "two", root+"/space.md")
-		if err != nil || string(raw) != header {
-			t.Fatalf("home metadata %q %v", raw, err)
-		}
-		impact, err = store.PreviewDeletion(ctx, []string{empty})
-		if err != nil {
-			t.Fatal(err)
-		}
-		out, err = s.AdminDeleteBlobs(ctx, preferenceRequest(&v1.AdminDeleteBlobsRequest{Digests: []string{empty}, Revision: impact.Revision, ConfirmReferences: true}, f.token["one"]))
-		if err != nil || len(out.Msg.FailedDigests)+len(out.Msg.ReusedDigests) != 0 {
-			t.Fatalf("delete empty home %v %v", out, err)
-		}
-		kept, err = wiki.GetSpace(ctx, "two", space.ID)
-		if err != nil || kept.Markdown == nil || *kept.Markdown != "" || key(blob.Knowledge, root+"/space.md") == empty {
-			t.Fatalf("empty space %+v %v", kept, err)
-		}
-		if _, err := db.WikiPage.Get(ctx, page.ID); !ent.IsNotFound(err) {
-			t.Fatal("page remains")
-		}
-		if db.WikiAttachment.Query().CountX(ctx) != 0 {
-			t.Fatal("attachments remain")
-		}
-		if _, err := wiki.GetPage(ctx, "two", space.ID, survivor.ID); err != nil {
+		if _, err := wiki.GetPage(ctx, "two", survivor.ID); err != nil {
 			t.Fatal(err)
 		}
 		item := db.TrashItem.Query().OnlyX(ctx)
-		if item.Size != int64(len("sibling")) {
+		if item.Size != int64(len("---\ntype: skill\ntitle: other\n---\nsibling")) {
 			t.Fatalf("recycled pack size: %d", item.Size)
 		}
 		if err := store.RestoreTrash(ctx, "two", item.ID); err != nil {
 			t.Fatal(err)
 		}
-		for _, current := range []blob.Pack{pack, recycled} {
-			if _, err := store.Scope(blob.SkillPacks).Stat(ctx, "two", "/"+current.Name+"/example"); !errors.Is(err, fs.ErrNotExist) {
+		for _, current := range []blob.LibraryEntry{pack, recycled} {
+			if _, err := store.Scope(blob.Space).Stat(ctx, "two", "/"+current.Name+"/example"); !errors.Is(err, fs.ErrNotExist) {
 				t.Fatal("skill remains")
 			}
-			if body, _, err := store.PackReadVersion(ctx, "two", current.ID, "/other/SKILL.md"); err != nil || string(body) != "sibling" {
+			if body, err := store.Read(ctx, "two", current.Path+"/other/SKILL.md"); err != nil || string(body) != "---\ntype: skill\ntitle: other\n---\nsibling" {
 				t.Fatalf("sibling %q %v", body, err)
 			}
 		}

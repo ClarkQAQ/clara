@@ -37,7 +37,7 @@ export function LimitRow({item, inherited, override}: {item: Limit; inherited: b
   const text = kind === 'file' ? `${description}可高于或低于「单文件上限」。` : description
   return <SettingRow label={<LimitLabel label={label} description={text} />} className="runtime-setting-field">
     {kind === 'int' ? <input type="number" name={name} aria-label={label} inputMode="numeric" min="1" step="1"
-      defaultValue={override?.toString()} placeholder={String(inherited)} />
+      defaultValue={override?.toString()} placeholder={inherited === 0n ? '不限' : String(inherited)} />
       : <LimitMeasurement name={name} label={label} duration={kind === 'time' || kind === 'command'}
         override={override} inherited={inherited} />}
   </SettingRow>

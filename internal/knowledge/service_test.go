@@ -3,10 +3,8 @@ package knowledge
 import (
 	"encoding/json"
 	"errors"
-	"io"
 	"io/fs"
-	"path"
-	"strconv"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -14,18 +12,14 @@ import (
 
 	"clara/internal/blob"
 	"clara/internal/config"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/wikirevision"
 	"clara/internal/db/entstore"
 	"clara/internal/testutil"
 	"clara/internal/testutil/billingfixture"
 	"clara/internal/testutil/postgresfixture"
 	"clara/internal/testutil/sharefixture"
-
-	"clara/pkg/util/id"
 )
 
-func wikiFixture(t *testing.T, databaseURL string, quota int64) *Service {
+func editorFixture(t *testing.T, databaseURL string, quota int64) *Service {
 	t.Helper()
 	root := t.TempDir()
 	database, err := entstore.Initialize(t.Context(), entstore.Config{DataRoot: root, DatabaseURL: databaseURL})
@@ -44,452 +38,215 @@ func wikiFixture(t *testing.T, databaseURL string, quota int64) *Service {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(storage.Close)
 	return New(database, storage)
 }
 
-func TestWikiStorageAndMembership(t *testing.T) {
-	t.Run("SQLite", func(t *testing.T) { exerciseWiki(t, "") })
-	t.Run("PostgreSQL", func(t *testing.T) { exerciseWiki(t, postgresfixture.DSN(t)) })
+func TestFileEditors(t *testing.T) {
+	t.Run("SQLite", func(t *testing.T) { testFileEditors(t, "") })
+	t.Run("PostgreSQL", func(t *testing.T) { testFileEditors(t, postgresfixture.DSN(t)) })
 }
 
-func TestSpaceSharingStatus(t *testing.T) {
-	t.Run("SQLite", func(t *testing.T) { verifySpaceSharingStatus(t, "") })
-	t.Run("PostgreSQL", func(t *testing.T) { verifySpaceSharingStatus(t, postgresfixture.DSN(t)) })
-}
-
-func verifySpaceSharingStatus(t *testing.T, databaseURL string) {
-	t.Helper()
+func testFileEditors(t *testing.T, dsn string) {
+	s := editorFixture(t, dsn, 0)
 	ctx := t.Context()
-	s := wikiFixture(t, databaseURL, 4096)
-	space, err := s.CreateSpace(ctx, "owner", "\u56e2\u961f\u7a7a\u95f4", "")
-	if err != nil || space.Shared {
-		t.Fatalf("new space = %+v, %v", space, err)
-	}
-	other, err := s.CreateSpace(ctx, "owner", "\u4e2a\u4eba\u7a7a\u95f4", "")
+	folder, err := s.Blobs.CreateLibraryNode(ctx, "owner", "folder", "Team", "root")
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertSharing := func(actor, wantRole string, wantShared bool) {
-		t.Helper()
-		list, err := s.ListSpaces(ctx, actor, "")
-		if err != nil {
-			t.Fatal(err)
-		}
-		found := false
-		for _, item := range list.Spaces {
-			if item.ID == space.ID {
-				found = true
-				if item.Role != wantRole || item.Shared != wantShared {
-					t.Fatalf("%s list sharing = %+v", actor, item)
-				}
-			} else if item.ID != other.ID || item.Shared || actor != "owner" {
-				t.Fatalf("%s unexpected space = %+v", actor, item)
+	for _, actor := range []string{"editor", "viewer"} {
+		sharefixture.Join(t, ctx, s.Blobs, "owner", actor, blob.ShareTarget{EntryID: folder.ID}, actor)
+	}
+	for _, kind := range []string{"page", "memory", "skill"} {
+		t.Run(kind, func(t *testing.T) {
+			extra := `{"custom":{"enabled":true}}`
+			create := CreatePageInput{ParentID: folder.ID, Kind: kind, Title: kind, Description: "Guide", Tags: []string{"plan"}, Markdown: "Original", FrontmatterJSON: &extra}
+			if _, err := s.CreatePage(ctx, "viewer", create); !errors.Is(err, fs.ErrPermission) {
+				t.Fatalf("viewer created %s: %v", kind, err)
 			}
-		}
-		item, err := s.GetSpace(ctx, actor, space.ID)
-		if wantRole == "" {
-			if found || !errors.Is(err, fs.ErrNotExist) {
-				t.Fatalf("%s unauthorized sharing = %+v, %v", actor, item, err)
+			p, err := s.CreatePage(ctx, "editor", create)
+			if err != nil {
+				t.Fatal(err)
 			}
-		} else if !found || err != nil || item.Role != wantRole || item.Shared != wantShared {
-			t.Fatalf("%s sharing = %+v, %v", actor, item, err)
-		}
-	}
-	assertSharing("owner", RoleOwner, false)
-	assertSharing("editor", "", false)
-	link := sharefixture.Create(t, ctx, s.Blobs, "owner", blob.ShareTarget{SpaceID: space.ID}, RoleEditor)
-	assertSharing("owner", RoleOwner, false)
-	assertSharing("editor", "", false)
-	sharefixture.Accept(t, ctx, s.Blobs, "editor", link)
-	assertSharing("owner", RoleOwner, true)
-	assertSharing("editor", RoleEditor, true)
-	if err := s.DB.Account.UpdateOneID("editor").SetDisabled(true).Exec(ctx); err != nil {
-		t.Fatal(err)
-	}
-	assertSharing("owner", RoleOwner, false)
-	if err := s.DB.Account.UpdateOneID("editor").SetDisabled(false).Exec(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.RemoveMember(ctx, "owner", space.ID, "editor"); err != nil {
-		t.Fatal(err)
-	}
-	assertSharing("owner", RoleOwner, false)
-	assertSharing("editor", "", false)
-	if preview, err := s.Blobs.PreviewShareLink(ctx, "editor", link.Token); err != nil || preview.Status != blob.ShareLinkMemberRemoved {
-		t.Fatalf("removed member invitation = %+v, %v", preview, err)
-	}
-	if err := s.DeleteSpace(ctx, "owner", space.ID); err != nil {
-		t.Fatal(err)
-	}
-	if preview, err := s.Blobs.PreviewShareLink(ctx, "", link.Token); err != nil || preview.Status != blob.ShareLinkInvalid {
-		t.Fatalf("trashed space invitation = %+v, %v", preview, err)
-	}
-	if err := s.RestoreSpace(ctx, "owner", space.ID); err != nil {
-		t.Fatal(err)
-	}
-	if preview, err := s.Blobs.PreviewShareLink(ctx, "", link.Token); err != nil || preview.Status != blob.ShareLinkActive {
-		t.Fatalf("restored space invitation = %+v, %v", preview, err)
+			if p.Kind != kind || p.Role != RoleEditor || !p.CanRename || p.SessionID == "" || p.FrontmatterJSON != extra || p.ParentID != folder.ID {
+				t.Fatalf("initial editor: %+v", p)
+			}
+			name := "/Team/" + kind + ".md"
+			if kind == "skill" {
+				name = "/Team/" + kind
+			}
+			node, err := s.Blobs.Stat(ctx, "owner", name)
+			if err != nil || node.ID != p.ID {
+				t.Fatalf("file identity: %+v %v", node, err)
+			}
+			if _, err = s.GetPage(ctx, "other", p.ID); !errors.Is(err, fs.ErrNotExist) {
+				t.Fatalf("outsider read: %v", err)
+			}
+			if _, err = s.CreatePage(ctx, "owner", create); !errors.Is(err, fs.ErrExist) {
+				t.Fatalf("create collision: %v", err)
+			}
+			input := UpdatePageInput{Title: "Revised " + kind, Description: "Terms", Tags: []string{"v1"}, BaseRevision: p.Revision, BaseMetadataRevision: &p.MetadataRevision, SessionID: p.SessionID}
+			if _, err = s.UpdatePage(ctx, "viewer", p.ID, input); !errors.Is(err, fs.ErrPermission) {
+				t.Fatalf("viewer write: %v", err)
+			}
+			updated, err := s.UpdatePage(ctx, "editor", p.ID, input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if updated.ID != p.ID || updated.SessionID != p.SessionID || updated.MetadataRevision != 1 || updated.Revision != 0 || updated.FrontmatterJSON != extra {
+				t.Fatalf("metadata edit: %+v", updated)
+			}
+			if _, err = s.UpdatePage(ctx, "editor", p.ID, input); !errors.Is(err, ErrConflict) {
+				t.Fatalf("stale metadata: %v", err)
+			}
+			ch, err := s.Changes(ctx, "viewer", p.ID, p.SessionID, 0, 0)
+			if err != nil || !ch.Reset || ch.Page.Title != input.Title || ch.Page.Role != RoleViewer || ch.Page.CanRename {
+				t.Fatalf("metadata snapshot: %+v, %v", ch, err)
+			}
+			newName := strings.Replace(name, "/Team/", "/Team/Revised ", 1)
+			raw, err := s.Blobs.Read(ctx, "owner", documentPath(kind, newName))
+			if err != nil || !strings.HasSuffix(string(raw), "\nOriginal") {
+				t.Fatalf("renamed file: %q, %v", raw, err)
+			}
+			markdown := "Changed\n"
+			edit := ApplyInput{SessionID: p.SessionID, ClientID: "one", OperationID: "source", Markdown: &markdown}
+			if _, err = s.Apply(ctx, "viewer", p.ID, edit); !errors.Is(err, fs.ErrPermission) {
+				t.Fatalf("viewer edit: %v", err)
+			}
+			result, err := s.Apply(ctx, "editor", p.ID, edit)
+			if err != nil || result.Page.Markdown != markdown || result.Page.Revision != 1 || result.Page.MetadataRevision != 1 || !slices.Equal(result.Page.Tags, input.Tags) {
+				t.Fatalf("apply: %+v, %v", result, err)
+			}
+			retry, err := s.Apply(ctx, "editor", p.ID, edit)
+			if err != nil || retry.Batch.ToRevision != 1 {
+				t.Fatalf("retry: %+v, %v", retry, err)
+			}
+			changes, err := s.Changes(ctx, "viewer", p.ID, p.SessionID, 0, 1)
+			if err != nil || changes.Reset || len(changes.Batches) != 1 || changes.Batches[0].ToRevision != 1 {
+				t.Fatalf("changes: %+v, %v", changes, err)
+			}
+			other := "another edit"
+			edit.Markdown = &other
+			if _, err = s.Apply(ctx, "editor", p.ID, edit); !errors.Is(err, ErrConflict) {
+				t.Fatalf("reused operation: %v", err)
+			}
+			fresh := New(s.DB, s.Blobs)
+			reloaded, err := fresh.GetPage(ctx, "owner", p.ID)
+			if err != nil || reloaded.Markdown != markdown || reloaded.SessionID == p.SessionID || reloaded.Revision != 0 || reloaded.Title != input.Title || reloaded.FrontmatterJSON != extra {
+				t.Fatalf("restarted editor: %+v, %v", reloaded, err)
+			}
+			if _, err = fresh.Apply(ctx, "owner", p.ID, edit); !errors.Is(err, ErrConflict) {
+				t.Fatalf("lost session reused revision 0: %v", err)
+			}
+			if err := s.Blobs.MoveLibraryNodes(ctx, "owner", []string{p.ID}, "root"); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.Changes(ctx, "viewer", p.ID, p.SessionID, 1, 1); !errors.Is(err, fs.ErrNotExist) {
+				t.Fatalf("moved file still visible: %v", err)
+			}
+			if err := s.Blobs.RemoveLibraryNode(ctx, "owner", p.ID); err != nil {
+				t.Fatal(err)
+			}
+			if _, err = s.GetPage(ctx, "owner", p.ID); !errors.Is(err, fs.ErrNotExist) {
+				t.Fatalf("deleted file visible: %v", err)
+			}
+		})
 	}
 }
 
-func exerciseWiki(t *testing.T, databaseURL string) {
+func TestExternalWritesResetFileEditor(t *testing.T) {
+	s := editorFixture(t, "", 0)
 	ctx := t.Context()
-	service := wikiFixture(t, databaseURL, 4096)
-	space, err := service.CreateSpace(ctx, "owner", "\u90e8\u7f72\u624b\u518c", "\u7ed9\u56e2\u961f\u8bbf\u95ee\u7684\u77e5\u8bc6")
+	const header = "---\ntitle: Translate\nname: Translate\n# Keep header formatting\ncustom: [a, b]\n---\n"
+	const target = "/Translate/SKILL.md"
+	if err := s.Blobs.Write(ctx, "owner", target, []byte(header+"hello"), 0600, true, false); err != nil {
+		t.Fatal(err)
+	}
+	dir, err := s.Blobs.Stat(ctx, "owner", "/Translate")
 	if err != nil {
 		t.Fatal(err)
 	}
-	created, err := service.CreatePage(ctx, "owner", space.ID, CreatePageInput{
-		Title: "\u56de\u6eda\u6b65\u9aa4", Description: "\u56de\u6eda\u5b88\u5219", Markdown: "# \u53d1\u5e03\n\n\u53ca\u65f6\u590d\u6838\u90e8\u7f72\u3002\n", Tags: []string{"\u5b89\u5168", "\u6d41\u7a0b"},
-	})
+	p, err := s.GetPage(ctx, "owner", dir.ID)
+	if err != nil || p.Kind != "skill" || p.Title != "Translate" {
+		t.Fatalf("skill: %+v, %v", p, err)
+	}
+	manifest, err := s.Blobs.Stat(ctx, "owner", target)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if editorSpaces, err := service.ListSpaces(ctx, "editor", ""); err != nil || len(editorSpaces.Spaces) != 0 {
-		t.Fatalf("editor sees private spaces: %+v, %v", editorSpaces, err)
+	start := uint32(len(header))
+	stop, err := s.BeginAgentEdit(ctx, "owner", manifest.ID, "Agent", start+1, start+4)
+	if err != nil || stop == nil {
+		t.Fatalf("agent activity: %v", err)
 	}
-	if _, err := service.GetPage(ctx, "other", space.ID, created.ID); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("outsider read: %v", err)
+	changes, err := s.Changes(ctx, "owner", dir.ID, p.SessionID, 0, 0)
+	if err != nil || len(changes.Agents) != 1 || changes.Agents[0].Anchor != 1 || changes.Agents[0].Head != 4 {
+		t.Fatalf("activity: %+v, %v", changes, err)
 	}
-
-	for _, incoming := range []struct{ account, role string }{{"editor", RoleEditor}, {"viewer", RoleViewer}} {
-		link := sharefixture.Create(t, ctx, service.Blobs, "owner", blob.ShareTarget{SpaceID: space.ID}, incoming.role)
-		if _, err := service.GetPage(ctx, incoming.account, space.ID, created.ID); !errors.Is(err, fs.ErrNotExist) {
-			t.Fatalf("pending invite can read: %v", err)
-		}
-		preview, err := service.Blobs.PreviewShareLink(ctx, incoming.account, link.Token)
-		if err != nil || preview.Status != blob.ShareLinkActive || preview.Name != space.Name || preview.Kind != "space" ||
-			preview.Role != incoming.role || preview.SpaceID != "" {
-			t.Fatalf("invitation preview = %+v, %v", preview, err)
-		}
-		sharefixture.Accept(t, ctx, service.Blobs, incoming.account, link)
-		spaces, err := service.ListSpaces(ctx, incoming.account, "")
-		if err != nil || len(spaces.Spaces) != 1 || spaces.Spaces[0].Role != incoming.role {
-			t.Fatalf("shared space list = %+v, %v", spaces, err)
-		}
-	}
-	if _, err := service.CreatePage(ctx, "viewer", space.ID, CreatePageInput{Title: "unable to write"}); !errors.Is(err, fs.ErrPermission) {
-		t.Fatalf("viewer create = %v", err)
-	}
-	if _, err := service.GetPage(ctx, "viewer", space.ID, created.ID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := service.Blobs.CreateShareLink(ctx, "editor", blob.ShareTarget{SpaceID: space.ID}, blob.ShareLinkOptions{Role: RoleViewer}, testutil.ShareLinkBox(t)); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("editor invite = %v", err)
-	}
-
-	const sourceName = "/draft.txt"
-	const sourceBody = "attachment from collaborator"
-	if err := service.Blobs.Write(ctx, "editor", sourceName, []byte(sourceBody), 0600, false, false); err != nil {
-		t.Fatal(err)
-	}
-	snapshot, err := service.CopyAttachment(ctx, "editor", space.ID, created.ID, sourceName)
-	if err != nil || snapshot.Size != int64(len(sourceBody)) {
-		t.Fatalf("attachment snapshot = %+v, %v", snapshot, err)
-	}
-	// The reference outlives deletion of the editor's original ordinary file.
-	if err := service.Blobs.Remove(ctx, "editor", sourceName, false); err != nil {
-		t.Fatal(err)
-	}
-	_, content, err := service.GetAttachment(ctx, "viewer", space.ID, created.ID, snapshot.ID)
+	oldVersion, err := s.Blobs.Revision(ctx, "owner", target)
 	if err != nil {
 		t.Fatal(err)
 	}
-	reader, err := service.Blobs.OpenDownload(ctx, content)
-	if err != nil {
+	step := json.RawMessage(`{"stepType":"replace","from":1,"to":1,"slice":{"content":[{"type":"text","text":"A"}]}}`)
+	input := ApplyInput{SessionID: p.SessionID, ClientID: "owner", OperationID: "edit", Steps: []json.RawMessage{step}}
+	applied, err := s.Apply(ctx, "owner", p.ID, input)
+	if err != nil || applied.Page.Markdown != "Ahello" {
+		t.Fatalf("rich edit: %+v, %v", applied, err)
+	}
+	if err = s.Blobs.WriteIfMatch(ctx, "owner", target, []byte(header+"agent"), 0600, false, oldVersion); !errors.Is(err, blob.ErrVersionConflict) {
+		t.Fatalf("stale agent write: %v", err)
+	}
+	stop()
+	raw, err := s.Blobs.Read(ctx, "owner", target)
+	if err != nil || string(raw) != header+"Ahello" {
+		t.Fatalf("body edit rewrote header: %q, %v", raw, err)
+	}
+	stop, err = s.BeginAgentEdit(ctx, "owner", manifest.ID, "Quick", start, start+6)
+	if err != nil || stop == nil {
+		t.Fatalf("second agent activity: %v", err)
+	}
+	if err = s.Blobs.Write(ctx, "owner", target, []byte(header+"external"), 0600, false, true); err != nil {
 		t.Fatal(err)
 	}
-	body, err := io.ReadAll(reader)
-	if closeErr := reader.Close(); err != nil || closeErr != nil || string(body) != sourceBody {
-		t.Fatalf("download = %q, %v, close %v", body, err, closeErr)
+	stop()
+	input.OperationID = "stale"
+	input.BaseRevision = applied.Page.Revision
+	if _, err = s.Apply(ctx, "owner", p.ID, input); !errors.Is(err, ErrConflict) {
+		t.Fatalf("overwrote external edit: %v", err)
 	}
-	spaceBytes := storageSize(t, service, spaceDocumentPath(space.ID))
-	pageBytes := storageSize(t, service, pageDocumentPath(space.ID, created.ID))
-	if usage, err := service.Blobs.Usage(ctx, "owner"); err != nil || usage != spaceBytes+pageBytes+int64(len(sourceBody)) {
-		t.Fatalf("owner logical usage = %d, %v", usage, err)
+	reset, err := s.Changes(ctx, "owner", p.ID, p.SessionID, 1, 0)
+	if err != nil || !reset.Reset || reset.Page.SessionID == p.SessionID || reset.Page.Markdown != "external" || len(reset.Agents) != 0 {
+		t.Fatalf("reset: %+v, %v", reset, err)
 	}
-	if _, err := service.UploadAttachment(ctx, "editor", space.ID, created.ID, "quota.bin", "", strings.NewReader(strings.Repeat("x", 4500))); !errors.Is(err, blob.ErrQuota) {
-		t.Fatalf("shared upload should use owner quota: %v", err)
-	}
-	assets, err := service.ListAttachments(ctx, "viewer", space.ID, created.ID)
-	if err != nil || len(assets) != 1 {
-		t.Fatalf("attachments after failed transaction = %+v, %v", assets, err)
-	}
-	if err := service.RemoveMember(ctx, "owner", space.ID, "viewer"); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := service.GetAttachment(ctx, "viewer", space.ID, created.ID, snapshot.ID); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("revoked viewer attachment = %v", err)
-	}
-	search, err := service.Search(ctx, "viewer", []Reference{{SpaceID: space.ID}}, "\u56de\u6eda", "", 20)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) || len(search.Hits) != 0 {
-		t.Fatalf("revoked viewer search = %+v, %v", search, err)
-	}
-	if err := service.DeleteSpace(ctx, "owner", space.ID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := service.GetPage(ctx, "editor", space.ID, created.ID); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("space deleted then editor reads: %v", err)
-	}
-	if err := service.RestoreSpace(ctx, "owner", space.ID); err != nil {
-		t.Fatal(err)
-	}
-	if err := service.DeletePage(ctx, "editor", space.ID, created.ID); err != nil {
-		t.Fatal(err)
-	}
-	if err := service.PurgeExpired(ctx, time.Now().Add(2*time.Hour)); err != nil {
-		t.Fatal(err)
-	}
-	if usage, err := service.Blobs.Usage(ctx, "owner"); err != nil || usage != spaceBytes {
-		t.Fatalf("purged owner usage = %d, %v", usage, err)
-	}
-	if _, err := service.GetPage(ctx, "owner", space.ID, created.ID); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("purged page = %v", err)
+	if last := reset.LastAgent; last.Name != "Quick" || last.SessionID != p.SessionID || last.Revision != 1 || last.Head != 6 {
+		t.Fatalf("missed selection before reset: %+v", last)
 	}
 }
 
-func storageSize(t *testing.T, service *Service, name string) int64 {
-	t.Helper()
-	entry, err := service.Blobs.Scope(blob.Knowledge).Stat(t.Context(), "owner", name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return entry.Size
-}
-
-func TestWikiCollaborativeRevisions(t *testing.T) {
-	t.Run("SQLite", func(t *testing.T) { exerciseWikiRevisions(t, "") })
-	t.Run("PostgreSQL", func(t *testing.T) { exerciseWikiRevisions(t, postgresfixture.DSN(t)) })
-}
-
-func exerciseWikiRevisions(t *testing.T, databaseURL string) {
+func TestConcurrentFileEditorWrites(t *testing.T) {
+	s := editorFixture(t, "", 0)
 	ctx := t.Context()
-	service := wikiFixture(t, databaseURL, 0)
-	space, err := service.CreateSpace(ctx, "owner", "Engineering", "")
+	p, err := s.CreatePage(ctx, "owner", CreatePageInput{Title: "Notes.md", Markdown: "Original"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	page, err := service.CreatePage(ctx, "owner", space.ID, CreatePageInput{Title: "Runbook", Markdown: "Original\n"})
-	if err != nil {
-		t.Fatal(err)
+	if p.Title != "Notes" {
+		t.Fatalf("title %q", p.Title)
 	}
-	steps, err := ReplaceEditorMarkdown(ctx, page.Document, "Edited wiki\n")
-	if err != nil {
-		t.Fatal(err)
-	}
-	input := ApplyInput{BaseRevision: 0, ClientID: "editor1", OperationID: "step1", Steps: steps}
-	result, err := service.Apply(ctx, "owner", space.ID, page.ID, input)
-	if err != nil || result.Page.Revision != int64(len(steps)) || !strings.Contains(result.Page.Markdown, "Edited wiki") {
-		t.Fatalf("apply = %+v, %v", result, err)
-	}
-	replay, err := service.Apply(ctx, "owner", space.ID, page.ID, input)
-	if err != nil || replay.Batch.ToRevision != result.Batch.ToRevision {
-		t.Fatalf("duplicate operation = %+v, %v", replay, err)
-	}
-	batches, err := service.Changes(ctx, "owner", space.ID, page.ID, 0)
-	if err != nil || len(batches) != 1 || batches[0].FromRevision != 0 || batches[0].ClientID != input.ClientID {
-		t.Fatalf("replayed batches = %+v, %v", batches, err)
-	}
-	steps, err = ReplaceEditorMarkdown(ctx, result.Page.Document, "Second edit\n")
-	if err != nil {
-		t.Fatal(err)
-	}
-	rolledUp, err := service.Apply(ctx, "owner", space.ID, page.ID, ApplyInput{
-		BaseRevision: result.Page.Revision, ClientID: "editor1", OperationID: "step2", Steps: steps,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	usage, err := service.Blobs.Usage(ctx, "owner")
-	if err != nil || usage != storageSize(t, service, spaceDocumentPath(space.ID))+storageSize(t, service, pageDocumentPath(space.ID, page.ID)) {
-		t.Fatalf("current wiki files use %d bytes, %v", usage, err)
-	}
-	historical := path.Join("/", space.ID, page.ID, strconv.FormatInt(result.Page.Revision, 10)+".md")
-	if _, err := service.Blobs.Scope(blob.Knowledge).Stat(ctx, "owner", historical); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("historical snapshot still available: %v", err)
-	}
-	if batches, err := service.Changes(ctx, "owner", space.ID, page.ID, 0); err != nil || len(batches) != 2 {
-		t.Fatalf("grouped snapshot lost collaboration batches: %+v, %v", batches, err)
-	}
-
 	var edits sync.WaitGroup
-	outcomes := make(chan error, 2)
-	for _, key := range []string{"agent1", "agent2"} {
+	results := make(chan error, 2)
+	for _, value := range []string{"one", "two"} {
 		edits.Go(func() {
-			_, err := service.SavePage(ctx, "owner", space.ID, page.ID, SavePageInput{
-				BaseRevision: rolledUp.Page.Revision, OperationID: key, ClientID: key, Markdown: "Parallel " + key,
-			})
-			outcomes <- err
+			_, err := s.Apply(ctx, "owner", p.ID, ApplyInput{SessionID: p.SessionID, OperationID: value, ClientID: value, Markdown: &value})
+			results <- err
 		})
 	}
 	edits.Wait()
-	close(outcomes)
-	wins, conflicts := 0, 0
-	for err := range outcomes {
-		switch {
-		case err == nil:
-			wins++
-		case errors.Is(err, ErrConflict):
-			conflicts++
-		default:
-			t.Fatal(err)
-		}
+	a, b := <-results, <-results
+	if !(a == nil && errors.Is(b, ErrConflict) || b == nil && errors.Is(a, ErrConflict)) {
+		t.Fatalf("write race: %v %v", a, b)
 	}
-	if wins != 1 || conflicts != 1 {
-		t.Fatalf("concurrent page saves: %d successful, %d conflicts", wins, conflicts)
-	}
-	revision, found, err := service.PageSaveReceipt(ctx, "owner", space.ID, page.ID, "step1")
-	if err != nil || !found || revision != result.Page.Revision {
-		t.Fatalf("receipt = %d, %v, %v", revision, found, err)
-	}
-}
-
-func TestWikiFlatPageListAndCursor(t *testing.T) {
-	t.Run("SQLite", func(t *testing.T) { verifyWikiFlatPageList(t, "") })
-	t.Run("PostgreSQL", func(t *testing.T) { verifyWikiFlatPageList(t, postgresfixture.DSN(t)) })
-}
-
-func verifyWikiFlatPageList(t *testing.T, databaseURL string) {
-	t.Helper()
-	ctx := t.Context()
-	service := wikiFixture(t, databaseURL, 0)
-	space, err := service.CreateSpace(ctx, "owner", "Page list", "")
-	if err != nil {
+	if _, err := s.Blobs.Stat(ctx, "owner", "/Notes.md"); err != nil {
 		t.Fatal(err)
-	}
-	root, err := service.CreatePage(ctx, "owner", space.ID, CreatePageInput{Title: "Parent"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	wanted := map[string]bool{root.ID: true}
-	rows := make([]*ent.WikiPageCreate, 0, 51)
-	for range 51 {
-		childID := id.New("wiki_page")
-		rows = append(rows, service.DB.WikiPage.Create().SetID(childID).SetSpaceID(space.ID).SetParentID(root.ID).
-			SetTitle("Former child").SetDescription("").SetTags([]string{}).SetDocument(root.Document).SetCreatedAt(0).SetUpdatedAt(0))
-		wanted[childID] = true
-	}
-	if err := service.DB.WikiPage.CreateBulk(rows...).Exec(ctx); err != nil {
-		t.Fatal(err)
-	}
-	first, err := service.ListPages(ctx, "owner", space.ID, ListPagesInput{})
-	if err != nil || len(first.Pages) != 50 || first.NextCursor == "" {
-		t.Fatalf("first page = %+v, %v", first, err)
-	}
-	legacyCursor := encodeCursor(cursorKey("pages", "owner", space.ID, "", "false"), first.Pages[len(first.Pages)-1].ID)
-	second, err := service.ListPages(ctx, "owner", space.ID, ListPagesInput{Cursor: legacyCursor})
-	if err != nil || len(second.Pages) != 2 || second.NextCursor != "" {
-		t.Fatalf("second page = %+v, %v", second, err)
-	}
-	for _, page := range append(first.Pages, second.Pages...) {
-		if page.ParentID != "" || !wanted[page.ID] || page.Document != nil {
-			t.Fatalf("invalid page summary = %+v", page)
-		}
-		delete(wanted, page.ID)
-	}
-	if len(wanted) != 0 {
-		t.Fatalf("missing pages: %+v", wanted)
-	}
-	if _, err := service.ListPages(ctx, "owner", space.ID, ListPagesInput{ParentID: root.ID}); !errors.Is(err, fs.ErrInvalid) {
-		t.Fatalf("filtered by parent: %v", err)
-	}
-	if _, err := service.CreatePage(ctx, "owner", space.ID, CreatePageInput{ParentID: root.ID, Title: "Nested"}); !errors.Is(err, fs.ErrInvalid) {
-		t.Fatalf("created a nested page: %v", err)
-	}
-	if _, err := service.UpdatePage(ctx, "owner", space.ID, root.ID, UpdatePageInput{ParentID: second.Pages[0].ID, Title: "Parent"}); !errors.Is(err, fs.ErrInvalid) {
-		t.Fatalf("moved to a nested page: %v", err)
-	}
-}
-
-func TestWikiCollaborationRetainsReceiptWithoutExpiredSteps(t *testing.T) {
-	ctx := t.Context()
-	service := wikiFixture(t, "", 0)
-	space, err := service.CreateSpace(ctx, "owner", "Replay retention", "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	page, err := service.CreatePage(ctx, "owner", space.ID, CreatePageInput{Title: "Page", Markdown: "Body"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	steps := make([]json.RawMessage, maxSteps)
-	for i := range steps {
-		steps[i] = json.RawMessage(`{"stepType":"addMark","from":1,"to":5,"mark":{"type":"strong"}}`)
-	}
-	first := ApplyInput{ClientID: "client", OperationID: "first", Steps: steps}
-	latest, err := service.Apply(ctx, "owner", space.ID, page.ID, first)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for latest.Page.Revision < maxCollaborationLookback+maxSteps {
-		latest, err = service.Apply(ctx, "owner", space.ID, page.ID, ApplyInput{
-			BaseRevision: latest.Page.Revision, ClientID: "client", OperationID: id.New("edit"), Steps: steps,
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	stored, err := service.DB.WikiRevision.Query().Where(wikirevision.PageIDEQ(page.ID), wikirevision.OperationIDEQ(first.OperationID)).Only(ctx)
-	if err != nil || len(stored.Steps) != 0 || stored.Revision != maxSteps {
-		t.Fatalf("expired batch retained payload or lost metadata: %+v, %v", stored, err)
-	}
-	replay, err := service.Apply(ctx, "owner", space.ID, page.ID, first)
-	if err != nil || replay.Page.Revision != latest.Page.Revision || replay.Batch.ToRevision != stored.Revision || len(replay.Batch.Steps) != 0 {
-		t.Fatalf("replay of expired steps changed receipt: %+v, %v", replay, err)
-	}
-	if _, err := service.Changes(ctx, "owner", space.ID, page.ID, 0); !errors.Is(err, ErrConflict) {
-		t.Fatalf("stale client did not require a full snapshot: %v", err)
-	}
-	batches, err := service.Changes(ctx, "owner", space.ID, page.ID, maxSteps)
-	if err != nil || len(batches) != maxCollaborationLookback/maxSteps || len(batches[0].Steps) != maxSteps {
-		t.Fatalf("valid client could not replay retained steps: %d, %v", len(batches), err)
-	}
-}
-
-func TestWikiLargeSearchAndEdit(t *testing.T) {
-	t.Run("SQLite", func(t *testing.T) { verifyWikiLargeSearchAndEdit(t, "") })
-	t.Run("PostgreSQL", func(t *testing.T) { verifyWikiLargeSearchAndEdit(t, postgresfixture.DSN(t)) })
-}
-
-func verifyWikiLargeSearchAndEdit(t *testing.T, dsn string) {
-	ctx := t.Context()
-	service := wikiFixture(t, dsn, 0)
-	const query = "甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未"
-	var scope []Reference
-	for i := range 2 {
-		space, err := service.CreateSpace(ctx, "owner", "Search "+strconv.Itoa(i), "")
-		if err != nil {
-			t.Fatal(err)
-		}
-		page, err := service.CreatePage(ctx, "owner", space.ID, CreatePageInput{Title: query, Markdown: "Body"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		for range 26 {
-			scope = append(scope, Reference{SpaceID: space.ID, PageID: page.ID})
-		}
-		if i == 0 {
-			scope = append(scope, Reference{SpaceID: space.ID})
-		}
-	}
-	first, err := service.Search(ctx, "owner", scope, query, "", 1)
-	if err != nil || len(first.Hits) != 1 || first.NextCursor == "" {
-		t.Fatalf("first page: %+v, %v", first, err)
-	}
-	second, err := service.Search(ctx, "owner", scope, query, first.NextCursor, 1)
-	if err != nil || len(second.Hits) != 1 || second.NextCursor != "" || second.Hits[0].Page.ID == first.Hits[0].Page.ID {
-		t.Fatalf("second page: %+v, %v", second, err)
-	}
-	page := first.Hits[0].Page
-	steps := make([]json.RawMessage, 101)
-	for i := range steps {
-		steps[i] = json.RawMessage(`{"stepType":"replace","from":1,"to":1,"slice":{"content":[{"type":"text","text":"x"}]}}`)
-	}
-	input := ApplyInput{ClientID: "test", OperationID: "101-steps", Steps: steps}
-	for range 2 {
-		out, err := service.Apply(ctx, "owner", page.SpaceID, page.ID, input)
-		if err != nil || out.Page.Revision != 101 || out.Page.Markdown != strings.Repeat("x", 101)+"Body" || len(out.Batch.Steps) != 101 {
-			t.Fatalf("101 steps: %+v, %v", out.Page, err)
-		}
 	}
 }

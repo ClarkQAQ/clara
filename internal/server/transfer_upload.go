@@ -57,7 +57,7 @@ func (s *Server) prepareTransferUpload(w http.ResponseWriter, r *http.Request, a
 	if *req.Size > resolved.limit {
 		// Hints only refine diagnostics after a rejection. Actual bytes determine admission.
 		var reason error = blob.ErrTreeLimit
-		if req.Target.Kind != "pack_zip" {
+		{
 			kind, limit := "file", resolved.limit
 			if n := s.Blobs.Limits().FileLimit(req.KindHint); n > 0 && n <= limit {
 				kind, limit = req.KindHint, n
@@ -103,6 +103,9 @@ func (i transferUploadIntent) relayPlan(name string) (transferUploadPlan, error)
 	case "file":
 		route = "/files"
 		params.Set("path", name)
+	case "shared":
+		route = "/storage/shared/" + i.Target.EntryID
+		params.Set("path", name)
 	case "conversation_upload":
 		if i.Overwrite || i.Revision != "" {
 			return transferUploadPlan{}, fs.ErrInvalid
@@ -118,23 +121,10 @@ func (i transferUploadIntent) relayPlan(name string) (transferUploadPlan, error)
 		params.Set("project", i.Target.Project)
 	case "memory":
 		route = "/library/memory"
-	case "index":
-		route = "/library/index/file"
-		params.Set("path", name)
-	case "pack_zip":
-		route = "/library/packs/" + i.Target.EntryID + "/zip"
-		plan.Method = http.MethodPost
-		params.Set("name", i.Target.Name)
-		if i.Revision != "" {
-			params.Set("revision", i.Revision)
-		}
-	case "pack_sticker":
-		route = "/library/packs/" + i.Target.EntryID + "/file"
-		params.Set("path", name)
 	default:
 		return transferUploadPlan{}, fs.ErrPermission
 	}
-	if i.Overwrite && (i.Target.Kind == "file" || i.Target.Kind == "index" || i.Target.Kind == "pack_sticker") {
+	if i.Overwrite && (i.Target.Kind == "file" || i.Target.Kind == "shared") {
 		params.Set("overwrite", "1")
 	}
 	revision, err := i.expectedRevision()
@@ -150,24 +140,13 @@ func (i transferUploadIntent) relayPlan(name string) (transferUploadPlan, error)
 
 func (i transferUploadIntent) expectedRevision() (string, error) {
 	switch i.Target.Kind {
-	case "file":
+	case "file", "shared":
 		if i.Revision != "" {
 			if !i.Overwrite {
 				return "", fs.ErrInvalid
 			}
 			return parseLibraryRevision(i.Revision)
 		}
-	case "index", "pack_sticker":
-		if !i.Overwrite {
-			if i.Target.Kind == "pack_sticker" && i.Revision != "" {
-				return "", fs.ErrInvalid
-			}
-			return "", nil
-		}
-		if i.Revision == "" {
-			return "", errUploadRevisionRequired
-		}
-		return parseLibraryRevision(i.Revision)
 	case "instructions", "resident_instructions", "memory", "project_instructions":
 		if i.Revision != "" {
 			return parseLibraryRevision(i.Revision)
@@ -199,15 +178,15 @@ func (s *Server) completeTransferUpload(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	if session.Completed {
-		if intent.Target.Kind == "sticker" || intent.Target.Kind == "skills_zip" {
-			s.transferUploadError(w, r, fs.ErrNotExist)
+		if _, err := s.resolveTransferTarget(ctx, account, intent.Target); err != nil {
+			http.NotFound(w, r)
 			return
 		}
 		s.transferCompleted(w, r, account, intent.Target, session.Revision)
 		return
 	}
 	if req.Revision != nil {
-		if intent.Target.Kind != "pack_zip" && *req.Revision != intent.Revision {
+		if *req.Revision != intent.Revision {
 			s.transferUploadError(w, r, fs.ErrInvalid)
 			return
 		}
@@ -218,7 +197,7 @@ func (s *Server) completeTransferUpload(w http.ResponseWriter, r *http.Request, 
 		s.transferUploadError(w, r, err)
 		return
 	}
-	if session.Size < 0 || session.Size > resolved.limit && (intent.Target.Kind == "pack_zip" || intent.Target.Kind == "pack_sticker") {
+	if session.Size < 0 {
 		s.transferUploadError(w, r, blob.ErrTreeLimit)
 		return
 	}
@@ -244,6 +223,8 @@ func (s *Server) applyTransferUpload(ctx context.Context, account string, intent
 	switch intent.Target.Kind {
 	case "file":
 		parents = true
+	case "shared":
+		return s.Blobs.SharedWriteStream(ctx, account, intent.Target.EntryID, resolved.name, reader, 0600, false, intent.Overwrite, revision)
 	case "conversation_upload":
 		if intent.Overwrite || intent.Revision != "" {
 			return "", fs.ErrInvalid
@@ -252,18 +233,11 @@ func (s *Server) applyTransferUpload(ctx context.Context, account string, intent
 		return revision, err
 	case "instructions", "resident_instructions", "project_instructions", "memory":
 		overwrite = true
-	case "pack_zip", "pack_sticker":
-		staged, err := blob.StageContent(ctx, reader, size)
-		if err != nil {
-			return "", err
-		}
-		defer staged.Close()
-		if staged.Size != size {
-			return "", fs.ErrInvalid
-		}
-		return s.applyPackUpload(ctx, account, intent, staged)
 	default:
 		return "", fs.ErrPermission
+	}
+	if intent.Target.Kind == "project_instructions" {
+		ctx = blob.WithProjectInstructions(ctx, intent.Target.Project, resolved.name)
 	}
 	return resolved.store.WriteStream(ctx, account, resolved.name, reader, 0600, parents, overwrite, revision)
 }
@@ -313,17 +287,11 @@ func writeTransferUploadComplete(w http.ResponseWriter, revision string) {
 }
 
 func (s *Server) transferUploadError(w http.ResponseWriter, r *http.Request, err error) {
-	var conflicts skillConflicts
+
 	var tooLarge *http.MaxBytesError
 	switch {
-	case errors.As(err, &conflicts):
-		libraryJSON(w, http.StatusConflict, conflicts)
 	case errors.As(err, &tooLarge):
 		apperror.WriteHTTP(w, http.StatusRequestEntityTooLarge, "payload_too_large", "The request exceeds the size limit")
-	case errors.Is(err, blob.ErrInvalidSticker):
-		apperror.WriteHTTP(w, http.StatusUnsupportedMediaType, "invalid_image", "Upload a valid PNG, JPEG, GIF, or WebP image")
-	case errors.Is(err, errUploadRevisionRequired):
-		apperror.WriteHTTP(w, http.StatusPreconditionRequired, "document_revision_required", "Reload the document before saving")
 	case errors.Is(err, blob.ErrVersionConflict):
 		apperror.WriteHTTP(w, http.StatusPreconditionFailed, "document_conflict", "The document has changed. Reload it before saving")
 	default:

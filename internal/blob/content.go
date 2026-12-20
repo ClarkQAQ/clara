@@ -159,21 +159,6 @@ func validateText(ctx context.Context, source contentSource) error {
 func (s *storage) putBlobSource(ctx context.Context, tx *ent.Tx, source contentSource, now int64, uploads *[]string) (string, error) {
 	key := source.SHA512
 	existing, err := s.scanStoredContent(ctx, key, source.Size, source.crc)
-	if errors.Is(err, fs.ErrNotExist) {
-		legacy, lookupErr := tx.Blob.Get(ctx, source.SHA256)
-		if lookupErr != nil && !ent.IsNotFound(lookupErr) {
-			return "", lookupErr
-		}
-		if legacy != nil && legacy.Size == source.Size && uint32(legacy.Checksum) == source.crc {
-			old, oldErr := s.scanStoredContent(ctx, source.SHA256, source.Size, source.crc)
-			if oldErr != nil && !errors.Is(oldErr, fs.ErrNotExist) {
-				return "", oldErr
-			}
-			if oldErr == nil && old.SHA512 == source.SHA512 {
-				key, existing, err = source.SHA256, old, nil
-			}
-		}
-	}
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		*uploads = append(*uploads, key)
@@ -200,7 +185,11 @@ func (s *storage) putBlobSource(ctx context.Context, tx *ent.Tx, source contentS
 	case existing.SHA512 != source.SHA512:
 		return "", fmt.Errorf("blob content differs from its digest")
 	}
-	err = tx.Blob.Create().SetID(key).SetChecksum(int64(source.crc)).SetSize(source.Size).SetCreatedAt(now).SetTouchedAt(now).
+	create := tx.Blob.Create()
+	if existing.SHA512 == "" {
+		addImageInfo(create, source)
+	}
+	err = create.SetID(key).SetChecksum(int64(source.crc)).SetSize(source.Size).SetCreatedAt(now).SetTouchedAt(now).
 		OnConflictColumns("digest").UpdateTouchedAt().Exec(ctx)
 	return key, err
 }
@@ -215,7 +204,7 @@ func (s *storage) scanStoredContent(ctx context.Context, key string, size int64,
 	if err != nil {
 		return contentMeta{}, err
 	}
-	if meta.Size != size || meta.crc != checksum || (meta.SHA256 != key && meta.SHA512 != key) {
+	if meta.Size != size || meta.crc != checksum || meta.SHA512 != key {
 		return contentMeta{}, fmt.Errorf("blob integrity check failed")
 	}
 	return meta, nil
@@ -228,8 +217,6 @@ func contentDigest(key string) (hash.Hash, error) {
 		}
 	}
 	switch len(key) {
-	case sha256.Size * 2:
-		return sha256.New(), nil
 	case sha512.Size * 2:
 		return sha512.New(), nil
 	default:

@@ -94,7 +94,7 @@ func TestAccountStorageSharingAndDownloadRevocation(t *testing.T) {
 	}
 }
 
-func TestAccountStorageSharesAgentsFolderWithPrivateChildren(t *testing.T) {
+func TestAccountStorageSharesRealAgentsFolder(t *testing.T) {
 	fixture := testLibrary(t, 0)
 	host := httptest.NewServer(fixture.app.Handler(fixture.app.Auth.Config))
 	defer host.Close()
@@ -104,9 +104,9 @@ func TestAccountStorageSharesAgentsFolderWithPrivateChildren(t *testing.T) {
 	ctx := t.Context()
 	const root = "/.agents"
 	const regular = "/.agents-notes"
-	privateFiles := []string{"/projects/project.txt", "/outputs/output.txt", "/MEMORY.md"}
-	for _, name := range privateFiles {
-		fixture.request(t, "one", http.MethodPut, "/api/files?path="+root+name, []byte("private"), http.StatusNoContent)
+	ordinaryFiles := []string{"/projects/project.txt", "/outputs/output.txt", "/MEMORY.md"}
+	for _, name := range ordinaryFiles {
+		fixture.request(t, "one", http.MethodPut, "/api/files?path="+root+name, []byte("ordinary"), http.StatusNoContent)
 	}
 	fixture.request(t, "one", http.MethodPut, "/api/files?path="+root+"/notes.txt", []byte("shareable notes"), http.StatusNoContent)
 	fixture.request(t, "one", http.MethodPut, "/api/files?path="+regular+"/file.txt", []byte("shareable"), http.StatusNoContent)
@@ -127,8 +127,8 @@ func TestAccountStorageSharesAgentsFolderWithPrivateChildren(t *testing.T) {
 					t.Error("agents folder has no sharing ID")
 				}
 			case root + "/projects", root + "/projects/project.txt", root + "/outputs", root + "/outputs/output.txt", root + "/MEMORY.md":
-				if entry.EntryId != "" {
-					t.Errorf("private entry %q has a sharing ID", entry.Path)
+				if entry.EntryId == "" {
+					t.Errorf("ordinary entry %q has no sharing ID", entry.Path)
 				}
 			case regular:
 				regularListed = true
@@ -147,7 +147,7 @@ func TestAccountStorageSharesAgentsFolderWithPrivateChildren(t *testing.T) {
 	invite := createTestShareLink(t, sharing, fixture, &v1.ShareTarget{EntryId: rootID}, "editor")
 	acceptTestShareLink(t, sharing, fixture, invite, "two")
 	children, err := storage.ListSharedStorageChildren(ctx, wikiRequest(fixture, "two", &v1.SharedStoragePath{EntryId: rootID, Path: "/"}))
-	if err != nil || len(children.Msg.Entries) != 1 || children.Msg.Entries[0].Path != "/notes.txt" {
+	if err != nil || len(children.Msg.Entries) != 4 {
 		t.Fatalf("shared agents folder children: %v, %v", children, err)
 	}
 	resource := "/api/storage/shared/" + rootID + "?path="
@@ -155,19 +155,19 @@ func TestAccountStorageSharesAgentsFolderWithPrivateChildren(t *testing.T) {
 		t.Fatalf("shared file contents: %q", got)
 	}
 	fixture.request(t, "two", http.MethodPut, resource+"/new.txt", []byte("new notes"), http.StatusNoContent)
-	for _, name := range privateFiles {
-		fixture.request(t, "two", http.MethodGet, resource+url.QueryEscape(name), nil, http.StatusNotFound)
+	for _, name := range ordinaryFiles {
+		fixture.request(t, "two", http.MethodGet, resource+url.QueryEscape(name), nil, http.StatusOK)
 	}
-	fixture.request(t, "two", http.MethodPut, resource+"/projects/new.txt", []byte("invalid edit"), http.StatusNotFound)
+	fixture.request(t, "two", http.MethodPut, resource+"/projects/new.txt", []byte("valid edit"), http.StatusNoContent)
 	project, err := fixture.app.Blobs.Stat(ctx, "one", root+"/projects")
 	if err != nil {
 		t.Fatal(err)
 	}
 	projectKey := &v1.StorageEntryKey{EntryId: project.ID}
-	if _, err := storage.ListStorageMembers(ctx, wikiRequest(fixture, "one", projectKey)); connect.CodeOf(err) != connect.CodePermissionDenied {
-		t.Fatalf("owner can manage private project sharing: %v", err)
+	if _, err := storage.ListStorageMembers(ctx, wikiRequest(fixture, "one", projectKey)); err != nil {
+		t.Fatalf("owner cannot manage project sharing: %v", err)
 	}
 	if _, err := storage.ListStorageMembers(ctx, wikiRequest(fixture, "two", projectKey)); connect.CodeOf(err) != connect.CodeNotFound {
-		t.Fatalf("recipient can detect private project directory: %v", err)
+		t.Fatalf("recipient can manage owner grants: %v", err)
 	}
 }

@@ -101,7 +101,7 @@ func TestModelChannelReferenceAfterUnbind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tool := s.Clara.sendTool(j, func() string { return "local:///mnt/space" })
+	tool := s.Clara.sendTool(j, func() string { return "local:///mnt" })
 	result, err := tool.Run(ctx, model.ToolCall{ID: "deleted-channel", Input: string(payload)})
 	if err != nil || !result.IsError {
 		t.Fatalf("send after unbind: %+v, %v", result, err)

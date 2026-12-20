@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http/httptest"
+	"path"
 	"strings"
 	"testing"
 
@@ -18,6 +19,7 @@ import (
 	"clara/internal/testutil"
 	"clara/internal/testutil/billingfixture"
 	"clara/internal/testutil/sharefixture"
+
 	"connectrpc.com/connect"
 )
 
@@ -39,15 +41,15 @@ func TestSkillsStreamIsolationAndCancellation(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	pack, err := store.CreatePack(ctx, "one", blob.SkillPacks, "Writing")
+	pack, err := store.CreateLibraryNode(ctx, "one", "folder", "Writing", "root")
 	if err != nil {
 		t.Fatal(err)
 	}
-	skillsStore := store.Scope(blob.SkillPacks)
+	skillsStore := store.Scope(blob.Space)
 	for i := range 73 {
 		name := fmt.Sprintf("/Writing/skill-%03d/SKILL.md", i)
 		body := fmt.Sprintf("---\nname: \u6280\u80fd %d\ndescription: >-\n  \u7b2c\u4e00\u884c\n  \u7b2c\u4e8c\u884c\n---\n\u5185\u5bb9", i)
-		if err := skillsStore.Write(ctx, "one", name, []byte(body), 0600, true, false); err != nil {
+		if _, err := store.CreateSkill(ctx, "one", pack.ID, path.Base(path.Dir(name)), []byte(body)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -88,11 +90,11 @@ func TestSkillsStreamIsolationAndCancellation(t *testing.T) {
 		if account == "two" && len(skills) != 0 {
 			t.Fatal("cross-account skill leak")
 		}
-		if account == "one" && (len(skills) != 73 || batches != 3 || skills[0].Description != "\u7b2c\u4e00\u884c \u7b2c\u4e8c\u884c" || skills[72].Name != "\u6280\u80fd 72") {
+		if account == "one" && (len(skills) != 73 || batches != 3 || skills[0].Description != "\u7b2c\u4e00\u884c \u7b2c\u4e8c\u884c" || skills[72].Name != "skill-072") {
 			t.Fatalf("incomplete stream: %d skills, %d batches", len(skills), batches)
 		}
 		for i, skill := range skills {
-			if skill.PackName != pack.Name || skill.Path != fmt.Sprintf("/mnt/skill-packs/Writing/skill-%03d/SKILL.md", i) {
+			if skill.Path != fmt.Sprintf("/mnt/Writing/skill-%03d/SKILL.md", i) {
 				t.Fatalf("skill source = %+v", skill)
 			}
 		}
@@ -168,7 +170,7 @@ func testSkillPages(t *testing.T, app *Server, client cloudv1connect.CloudServic
 		t.Fatalf("incomplete pages: %d, %q", len(items), cursor)
 	}
 	for i, skill := range items {
-		if skill.EntryId == "" || skill.Name != fmt.Sprintf("技能 %d", i) {
+		if skill.EntryId == "" || skill.Name != fmt.Sprintf("skill-%03d", i) {
 			t.Fatalf("skill %d = %v", i, skill)
 		}
 	}
@@ -192,19 +194,29 @@ func TestSkillPageSparseMatches(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
 		ctx := t.Context()
 		app := testLibraryWithStore(t, config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20}, db).app
-		if _, err := app.Blobs.CreatePack(ctx, "one", blob.SkillPacks, "Tools"); err != nil {
+		if _, err := app.Blobs.CreateLibraryNode(ctx, "one", "folder", "Tools", "root"); err != nil {
 			t.Fatal(err)
 		}
-		store := app.Blobs.Scope(blob.SkillPacks)
+		store := app.Blobs.Scope(blob.Space)
 		for _, item := range []struct{ file, body string }{
-			{"one/SKILL.md", "---\nname: Find One\n---"},
-			{"two/SKILL.md", "---\nname: Find Two\n---"},
-			{"three/SKILL.md", "---\nname: Find Three\n---"},
+			{"one/SKILL.md", "---\nname: stale\ndescription: Find One\n---"},
+			{"two/SKILL.md", "---\nname: stale\ndescription: Find Two\n---"},
+			{"three/SKILL.md", "---\nname: stale\ndescription: Find Three\n---"},
 			{"extra/SKILL.md", "Find in body only"},
 			{"find-missing/notes", "Missing manifest"},
-			{"Four/SKILL.md", "---\nname: \"\\u0046ind Four\"\n---"},
+			{"Four/SKILL.md", "---\nname: stale\ndescription: \"\\u0046ind Four\"\n---"},
 			{"four/SKILL.md", "plain markdown"},
 		} {
+			if strings.HasPrefix(item.body, "---") {
+				folder, err := store.Stat(ctx, "one", "/Tools")
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err = app.Blobs.CreateSkill(ctx, "one", folder.ID, path.Dir(item.file), []byte(item.body)); err != nil {
+					t.Fatal(err)
+				}
+				continue
+			}
 			if err := store.Write(ctx, "one", "/Tools/"+item.file, []byte(item.body), 0600, true, false); err != nil {
 				t.Fatal(err)
 			}
@@ -218,17 +230,20 @@ func TestSkillPageSparseMatches(t *testing.T) {
 		if err := app.streamSkillPage(ctx, "one", req, send); err != nil {
 			t.Fatal(err)
 		}
-		if len(frames) != 2 || len(frames[0].Skills) != 3 || frames[0].NextCursor != "" ||
-			len(frames[1].Skills) != 0 || frames[1].NextCursor == "" {
-			t.Fatalf("expected a data frame and a continuation frame: %v", frames)
+		var first []*v1.Skill
+		for _, frame := range frames {
+			first = append(first, frame.Skills...)
 		}
-		req.Cursor = frames[1].NextCursor
+		if len(first) != 3 || frames[len(frames)-1].NextCursor == "" {
+			t.Fatalf("missing matches or continuation: %v", frames)
+		}
+		req.Cursor = frames[len(frames)-1].NextCursor
 		frames = nil
 		if err := app.streamSkillPage(ctx, "one", req, send); err != nil {
 			t.Fatal(err)
 		}
 		if len(frames) != 1 || frames[0].NextCursor != "" || len(frames[0].Skills) != 1 ||
-			frames[0].Skills[0].Name != "Find Four" || frames[0].Skills[0].Path != "/mnt/skill-packs/Tools/Four/SKILL.md" {
+			frames[0].Skills[0].Name != "Four" || frames[0].Skills[0].Path != "/mnt/Tools/Four/SKILL.md" {
 			t.Fatalf("escaped name after filtered rows: %v", frames)
 		}
 	})
@@ -238,10 +253,10 @@ func TestSkillPageMetadataAndSharing(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
 		ctx := t.Context()
 		app := testLibraryWithStore(t, config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20}, db).app
-		store := app.Blobs.Scope(blob.SkillPacks)
+		store := app.Blobs.Scope(blob.Space)
 		var sharedID string
 		for _, actor := range []string{"one", "two"} {
-			pack, err := app.Blobs.CreatePack(ctx, actor, blob.SkillPacks, "Writing")
+			pack, err := app.Blobs.CreateLibraryNode(ctx, actor, "folder", "Writing", "root")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -249,7 +264,7 @@ func TestSkillPageMetadataAndSharing(t *testing.T) {
 				sharedID = pack.ID
 			}
 			body := "---\nname: Review\ntitle: Proofreader\ntags: [稿件, Quality]\ndescription: >-\n  中文\n  校对 " + actor + "\n---\nbody-only"
-			if err := store.Write(ctx, actor, "/Writing/draft/SKILL.md", []byte(body), 0600, true, false); err != nil {
+			if _, err := app.Blobs.CreateSkill(ctx, actor, pack.ID, "draft", []byte(body)); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -271,18 +286,18 @@ func TestSkillPageMetadataAndSharing(t *testing.T) {
 			return items
 		}
 		invite := sharefixture.Create(t, ctx, app.Blobs, "one", blob.ShareTarget{EntryID: sharedID}, blob.ShareViewer)
-		if items := find(""); len(items) != 1 || items[0].Path != "/mnt/skill-packs/Writing/draft/SKILL.md" {
+		if items := find(""); len(items) != 1 || items[0].Path != "/mnt/Writing/draft/SKILL.md" {
 			t.Fatalf("pending share: %v", items)
 		}
 		sharefixture.Accept(t, ctx, app.Blobs, "two", invite)
-		for _, term := range []string{"", " EvIe ", "中文 校", "RITIN", "draft", "proof", "稿件", "QUAl"} {
+		for _, term := range []string{"", "中文 校", "RITIN", "draft", "稿件", "QUAl"} {
 			items := find(term)
-			if len(items) != 2 || items[0].EntryId == items[1].EntryId || items[0].Name != "Review" || items[1].Name != "Review" ||
-				items[0].Path != "/mnt/shared/"+sharedID+"/draft/SKILL.md" || items[1].Path != "/mnt/skill-packs/Writing/draft/SKILL.md" {
+			if len(items) != 2 || items[0].EntryId == items[1].EntryId || items[0].Name != "draft" || items[1].Name != "draft" ||
+				items[0].Path != "/shared/"+sharedID+"/draft/SKILL.md" || items[1].Path != "/mnt/Writing/draft/SKILL.md" {
 				t.Fatalf("same-named skills for %q: %v", term, items)
 			}
 		}
-		for _, term := range []string{"body-only", "tags", "description"} {
+		for _, term := range []string{"body-only", "Review", "Proofreader", "tags", "description"} {
 			if items := find(term); len(items) != 0 {
 				t.Fatalf("non-display match for %q: %v", term, items)
 			}
@@ -299,23 +314,35 @@ func TestSkillPageMetadataAndSharing(t *testing.T) {
 func TestSkillHeaders(t *testing.T) {
 	ctx := t.Context()
 	app := testLibrary(t, 0).app
-	if _, err := app.Blobs.CreatePack(ctx, "one", blob.SkillPacks, "Tools"); err != nil {
+	if _, err := app.Blobs.CreateLibraryNode(ctx, "one", "folder", "Tools", "root"); err != nil {
 		t.Fatal(err)
 	}
-	store := app.Blobs.Scope(blob.SkillPacks)
+	store := app.Blobs.Scope(blob.Space)
 	for _, tt := range []struct{ body, name, description string }{
-		{"+++\nname = 'TOML'\ndescription = 'description'\n+++\n", "TOML", "description"},
-		{"---\nname: Review\ndescription: Edit\ntags: invalid\n---\nText", "Review", "Edit"},
-		{"\ufeff---\r\nname: YAML\r\ndescription: \u4e2d\u6587\r\n---\r\n", "YAML", "\u4e2d\u6587"},
-		{"---\nname: Large\n---\n" + strings.Repeat("a", 512<<10), "Large", ""},
-		{"plain markdown", "fallback", ""},
-		{"---\nname: [invalid\n---", "fallback", ""},
+		{"+++\nname = 'TOML'\ndescription = 'description'\n+++\n", "fallback", "description"},
+		{"---\nname: Review\ndescription: Edit\ntags: invalid\n---\nText", "fallback", "Edit"},
+		{"\ufeff---\r\nname: YAML\r\ndescription: \u4e2d\u6587\r\n---\r\n", "fallback", "\u4e2d\u6587"},
+		{"---\nname: Large\n---\n" + strings.Repeat("a", 512<<10), "fallback", ""},
+		{"plain markdown", "", ""},
+		{"---\nname: [invalid\n---", "", ""},
 		{"---\nname: " + strings.Repeat("x", 9000) + "\n---", "fallback", ""},
 	} {
+		if _, err := store.Stat(ctx, "one", "/Tools/fallback"); err != nil {
+			folder, err := store.Stat(ctx, "one", "/Tools")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err = app.Blobs.CreateLibrarySkill(ctx, "one", folder.ID, "fallback"); err != nil {
+				t.Fatal(err)
+			}
+		}
 		if err := store.Write(ctx, "one", "/Tools/fallback/SKILL.md", []byte(tt.body), 0600, true, true); err != nil {
 			t.Fatal(err)
 		}
 		items, _, err := app.Blobs.SkillCandidates(ctx, "one", "", 0, 1)
+		if tt.name == "" && err == nil && len(items) == 0 {
+			continue
+		}
 		if err != nil || len(items) != 1 || items[0].Name != tt.name || items[0].Description != tt.description {
 			t.Fatalf("header: %+v, %v", items, err)
 		}

@@ -44,30 +44,30 @@ func (_c *FileCreate) SetAccountID(v string) *FileCreate {
 	return _c
 }
 
-// SetKind sets the "kind" field.
-func (_c *FileCreate) SetKind(v string) *FileCreate {
-	_c.mutation.SetKind(v)
+// SetNamespace sets the "namespace" field.
+func (_c *FileCreate) SetNamespace(v string) *FileCreate {
+	_c.mutation.SetNamespace(v)
 	return _c
 }
 
-// SetNillableKind sets the "kind" field if the given value is not nil.
-func (_c *FileCreate) SetNillableKind(v *string) *FileCreate {
+// SetNillableNamespace sets the "namespace" field if the given value is not nil.
+func (_c *FileCreate) SetNillableNamespace(v *string) *FileCreate {
 	if v != nil {
-		_c.SetKind(*v)
+		_c.SetNamespace(*v)
 	}
 	return _c
 }
 
-// SetLibraryKind sets the "library_kind" field.
-func (_c *FileCreate) SetLibraryKind(v string) *FileCreate {
-	_c.mutation.SetLibraryKind(v)
+// SetMediaClass sets the "media_class" field.
+func (_c *FileCreate) SetMediaClass(v string) *FileCreate {
+	_c.mutation.SetMediaClass(v)
 	return _c
 }
 
-// SetNillableLibraryKind sets the "library_kind" field if the given value is not nil.
-func (_c *FileCreate) SetNillableLibraryKind(v *string) *FileCreate {
+// SetNillableMediaClass sets the "media_class" field if the given value is not nil.
+func (_c *FileCreate) SetNillableMediaClass(v *string) *FileCreate {
 	if v != nil {
-		_c.SetLibraryKind(*v)
+		_c.SetMediaClass(*v)
 	}
 	return _c
 }
@@ -116,34 +116,6 @@ func (_c *FileCreate) SetLibraryParentID(v int64) *FileCreate {
 func (_c *FileCreate) SetNillableLibraryParentID(v *int64) *FileCreate {
 	if v != nil {
 		_c.SetLibraryParentID(*v)
-	}
-	return _c
-}
-
-// SetLibrarySpaceID sets the "library_space_id" field.
-func (_c *FileCreate) SetLibrarySpaceID(v string) *FileCreate {
-	_c.mutation.SetLibrarySpaceID(v)
-	return _c
-}
-
-// SetNillableLibrarySpaceID sets the "library_space_id" field if the given value is not nil.
-func (_c *FileCreate) SetNillableLibrarySpaceID(v *string) *FileCreate {
-	if v != nil {
-		_c.SetLibrarySpaceID(*v)
-	}
-	return _c
-}
-
-// SetLibraryPageID sets the "library_page_id" field.
-func (_c *FileCreate) SetLibraryPageID(v string) *FileCreate {
-	_c.mutation.SetLibraryPageID(v)
-	return _c
-}
-
-// SetNillableLibraryPageID sets the "library_page_id" field if the given value is not nil.
-func (_c *FileCreate) SetNillableLibraryPageID(v *string) *FileCreate {
-	if v != nil {
-		_c.SetLibraryPageID(*v)
 	}
 	return _c
 }
@@ -242,30 +214,16 @@ func (_c *FileCreate) SetNillableMetaRevision(v *int64) *FileCreate {
 	return _c
 }
 
-// SetSearchText sets the "search_text" field.
-func (_c *FileCreate) SetSearchText(v string) *FileCreate {
-	_c.mutation.SetSearchText(v)
+// SetOkfHeader sets the "okf_header" field.
+func (_c *FileCreate) SetOkfHeader(v string) *FileCreate {
+	_c.mutation.SetOkfHeader(v)
 	return _c
 }
 
-// SetNillableSearchText sets the "search_text" field if the given value is not nil.
-func (_c *FileCreate) SetNillableSearchText(v *string) *FileCreate {
+// SetNillableOkfHeader sets the "okf_header" field if the given value is not nil.
+func (_c *FileCreate) SetNillableOkfHeader(v *string) *FileCreate {
 	if v != nil {
-		_c.SetSearchText(*v)
-	}
-	return _c
-}
-
-// SetSearchIndexed sets the "search_indexed" field.
-func (_c *FileCreate) SetSearchIndexed(v bool) *FileCreate {
-	_c.mutation.SetSearchIndexed(v)
-	return _c
-}
-
-// SetNillableSearchIndexed sets the "search_indexed" field if the given value is not nil.
-func (_c *FileCreate) SetNillableSearchIndexed(v *bool) *FileCreate {
-	if v != nil {
-		_c.SetSearchIndexed(*v)
+		_c.SetOkfHeader(*v)
 	}
 	return _c
 }
@@ -392,13 +350,13 @@ func (_c *FileCreate) defaults() error {
 		v := file.DefaultPublicID()
 		_c.mutation.SetPublicID(v)
 	}
-	if _, ok := _c.mutation.Kind(); !ok {
-		v := file.DefaultKind
-		_c.mutation.SetKind(v)
+	if _, ok := _c.mutation.Namespace(); !ok {
+		v := file.DefaultNamespace
+		_c.mutation.SetNamespace(v)
 	}
-	if _, ok := _c.mutation.LibraryKind(); !ok {
-		v := file.DefaultLibraryKind
-		_c.mutation.SetLibraryKind(v)
+	if _, ok := _c.mutation.MediaClass(); !ok {
+		v := file.DefaultMediaClass
+		_c.mutation.SetMediaClass(v)
 	}
 	if _, ok := _c.mutation.LibrarySource(); !ok {
 		v := file.DefaultLibrarySource
@@ -411,14 +369,6 @@ func (_c *FileCreate) defaults() error {
 	if _, ok := _c.mutation.LibraryParentID(); !ok {
 		v := file.DefaultLibraryParentID
 		_c.mutation.SetLibraryParentID(v)
-	}
-	if _, ok := _c.mutation.LibrarySpaceID(); !ok {
-		v := file.DefaultLibrarySpaceID
-		_c.mutation.SetLibrarySpaceID(v)
-	}
-	if _, ok := _c.mutation.LibraryPageID(); !ok {
-		v := file.DefaultLibraryPageID
-		_c.mutation.SetLibraryPageID(v)
 	}
 	if _, ok := _c.mutation.LibraryHidden(); !ok {
 		v := file.DefaultLibraryHidden
@@ -436,13 +386,9 @@ func (_c *FileCreate) defaults() error {
 		v := file.DefaultMetaRevision
 		_c.mutation.SetMetaRevision(v)
 	}
-	if _, ok := _c.mutation.SearchText(); !ok {
-		v := file.DefaultSearchText
-		_c.mutation.SetSearchText(v)
-	}
-	if _, ok := _c.mutation.SearchIndexed(); !ok {
-		v := file.DefaultSearchIndexed
-		_c.mutation.SetSearchIndexed(v)
+	if _, ok := _c.mutation.OkfHeader(); !ok {
+		v := file.DefaultOkfHeader
+		_c.mutation.SetOkfHeader(v)
 	}
 	if _, ok := _c.mutation.OriginConversationID(); !ok {
 		v := file.DefaultOriginConversationID
@@ -464,11 +410,11 @@ func (_c *FileCreate) check() error {
 	if _, ok := _c.mutation.AccountID(); !ok {
 		return &ValidationError{Name: "account_id", err: errors.New(`ent: missing required field "File.account_id"`)}
 	}
-	if _, ok := _c.mutation.Kind(); !ok {
-		return &ValidationError{Name: "kind", err: errors.New(`ent: missing required field "File.kind"`)}
+	if _, ok := _c.mutation.Namespace(); !ok {
+		return &ValidationError{Name: "namespace", err: errors.New(`ent: missing required field "File.namespace"`)}
 	}
-	if _, ok := _c.mutation.LibraryKind(); !ok {
-		return &ValidationError{Name: "library_kind", err: errors.New(`ent: missing required field "File.library_kind"`)}
+	if _, ok := _c.mutation.MediaClass(); !ok {
+		return &ValidationError{Name: "media_class", err: errors.New(`ent: missing required field "File.media_class"`)}
 	}
 	if _, ok := _c.mutation.LibrarySource(); !ok {
 		return &ValidationError{Name: "library_source", err: errors.New(`ent: missing required field "File.library_source"`)}
@@ -478,12 +424,6 @@ func (_c *FileCreate) check() error {
 	}
 	if _, ok := _c.mutation.LibraryParentID(); !ok {
 		return &ValidationError{Name: "library_parent_id", err: errors.New(`ent: missing required field "File.library_parent_id"`)}
-	}
-	if _, ok := _c.mutation.LibrarySpaceID(); !ok {
-		return &ValidationError{Name: "library_space_id", err: errors.New(`ent: missing required field "File.library_space_id"`)}
-	}
-	if _, ok := _c.mutation.LibraryPageID(); !ok {
-		return &ValidationError{Name: "library_page_id", err: errors.New(`ent: missing required field "File.library_page_id"`)}
 	}
 	if _, ok := _c.mutation.LibraryHidden(); !ok {
 		return &ValidationError{Name: "library_hidden", err: errors.New(`ent: missing required field "File.library_hidden"`)}
@@ -511,11 +451,8 @@ func (_c *FileCreate) check() error {
 	if _, ok := _c.mutation.MetaRevision(); !ok {
 		return &ValidationError{Name: "meta_revision", err: errors.New(`ent: missing required field "File.meta_revision"`)}
 	}
-	if _, ok := _c.mutation.SearchText(); !ok {
-		return &ValidationError{Name: "search_text", err: errors.New(`ent: missing required field "File.search_text"`)}
-	}
-	if _, ok := _c.mutation.SearchIndexed(); !ok {
-		return &ValidationError{Name: "search_indexed", err: errors.New(`ent: missing required field "File.search_indexed"`)}
+	if _, ok := _c.mutation.OkfHeader(); !ok {
+		return &ValidationError{Name: "okf_header", err: errors.New(`ent: missing required field "File.okf_header"`)}
 	}
 	if _, ok := _c.mutation.PathHash(); !ok {
 		return &ValidationError{Name: "path_hash", err: errors.New(`ent: missing required field "File.path_hash"`)}
@@ -574,13 +511,13 @@ func (_c *FileCreate) createSpec() (*File, *sqlgraph.CreateSpec) {
 		_spec.SetField(file.FieldPublicID, field.TypeString, value)
 		_node.PublicID = value
 	}
-	if value, ok := _c.mutation.Kind(); ok {
-		_spec.SetField(file.FieldKind, field.TypeString, value)
-		_node.Kind = value
+	if value, ok := _c.mutation.Namespace(); ok {
+		_spec.SetField(file.FieldNamespace, field.TypeString, value)
+		_node.Namespace = value
 	}
-	if value, ok := _c.mutation.LibraryKind(); ok {
-		_spec.SetField(file.FieldLibraryKind, field.TypeString, value)
-		_node.LibraryKind = value
+	if value, ok := _c.mutation.MediaClass(); ok {
+		_spec.SetField(file.FieldMediaClass, field.TypeString, value)
+		_node.MediaClass = value
 	}
 	if value, ok := _c.mutation.LibrarySource(); ok {
 		_spec.SetField(file.FieldLibrarySource, field.TypeString, value)
@@ -597,14 +534,6 @@ func (_c *FileCreate) createSpec() (*File, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.LibraryParentID(); ok {
 		_spec.SetField(file.FieldLibraryParentID, field.TypeInt64, value)
 		_node.LibraryParentID = value
-	}
-	if value, ok := _c.mutation.LibrarySpaceID(); ok {
-		_spec.SetField(file.FieldLibrarySpaceID, field.TypeString, value)
-		_node.LibrarySpaceID = value
-	}
-	if value, ok := _c.mutation.LibraryPageID(); ok {
-		_spec.SetField(file.FieldLibraryPageID, field.TypeString, value)
-		_node.LibraryPageID = value
 	}
 	if value, ok := _c.mutation.LibraryHidden(); ok {
 		_spec.SetField(file.FieldLibraryHidden, field.TypeBool, value)
@@ -638,13 +567,9 @@ func (_c *FileCreate) createSpec() (*File, *sqlgraph.CreateSpec) {
 		_spec.SetField(file.FieldMetaRevision, field.TypeInt64, value)
 		_node.MetaRevision = value
 	}
-	if value, ok := _c.mutation.SearchText(); ok {
-		_spec.SetField(file.FieldSearchText, field.TypeString, value)
-		_node.SearchText = value
-	}
-	if value, ok := _c.mutation.SearchIndexed(); ok {
-		_spec.SetField(file.FieldSearchIndexed, field.TypeBool, value)
-		_node.SearchIndexed = value
+	if value, ok := _c.mutation.OkfHeader(); ok {
+		_spec.SetField(file.FieldOkfHeader, field.TypeString, value)
+		_node.OkfHeader = value
 	}
 	if value, ok := _c.mutation.PathHash(); ok {
 		_spec.SetField(file.FieldPathHash, field.TypeBytes, value)
@@ -778,27 +703,27 @@ func (u *FileUpsert) UpdateAccountID() *FileUpsert {
 	return u
 }
 
-// SetKind sets the "kind" field.
-func (u *FileUpsert) SetKind(v string) *FileUpsert {
-	u.Set(file.FieldKind, v)
+// SetNamespace sets the "namespace" field.
+func (u *FileUpsert) SetNamespace(v string) *FileUpsert {
+	u.Set(file.FieldNamespace, v)
 	return u
 }
 
-// UpdateKind sets the "kind" field to the value that was provided on create.
-func (u *FileUpsert) UpdateKind() *FileUpsert {
-	u.SetExcluded(file.FieldKind)
+// UpdateNamespace sets the "namespace" field to the value that was provided on create.
+func (u *FileUpsert) UpdateNamespace() *FileUpsert {
+	u.SetExcluded(file.FieldNamespace)
 	return u
 }
 
-// SetLibraryKind sets the "library_kind" field.
-func (u *FileUpsert) SetLibraryKind(v string) *FileUpsert {
-	u.Set(file.FieldLibraryKind, v)
+// SetMediaClass sets the "media_class" field.
+func (u *FileUpsert) SetMediaClass(v string) *FileUpsert {
+	u.Set(file.FieldMediaClass, v)
 	return u
 }
 
-// UpdateLibraryKind sets the "library_kind" field to the value that was provided on create.
-func (u *FileUpsert) UpdateLibraryKind() *FileUpsert {
-	u.SetExcluded(file.FieldLibraryKind)
+// UpdateMediaClass sets the "media_class" field to the value that was provided on create.
+func (u *FileUpsert) UpdateMediaClass() *FileUpsert {
+	u.SetExcluded(file.FieldMediaClass)
 	return u
 }
 
@@ -859,30 +784,6 @@ func (u *FileUpsert) UpdateLibraryParentID() *FileUpsert {
 // AddLibraryParentID adds v to the "library_parent_id" field.
 func (u *FileUpsert) AddLibraryParentID(v int64) *FileUpsert {
 	u.Add(file.FieldLibraryParentID, v)
-	return u
-}
-
-// SetLibrarySpaceID sets the "library_space_id" field.
-func (u *FileUpsert) SetLibrarySpaceID(v string) *FileUpsert {
-	u.Set(file.FieldLibrarySpaceID, v)
-	return u
-}
-
-// UpdateLibrarySpaceID sets the "library_space_id" field to the value that was provided on create.
-func (u *FileUpsert) UpdateLibrarySpaceID() *FileUpsert {
-	u.SetExcluded(file.FieldLibrarySpaceID)
-	return u
-}
-
-// SetLibraryPageID sets the "library_page_id" field.
-func (u *FileUpsert) SetLibraryPageID(v string) *FileUpsert {
-	u.Set(file.FieldLibraryPageID, v)
-	return u
-}
-
-// UpdateLibraryPageID sets the "library_page_id" field to the value that was provided on create.
-func (u *FileUpsert) UpdateLibraryPageID() *FileUpsert {
-	u.SetExcluded(file.FieldLibraryPageID)
 	return u
 }
 
@@ -1030,27 +931,15 @@ func (u *FileUpsert) AddMetaRevision(v int64) *FileUpsert {
 	return u
 }
 
-// SetSearchText sets the "search_text" field.
-func (u *FileUpsert) SetSearchText(v string) *FileUpsert {
-	u.Set(file.FieldSearchText, v)
+// SetOkfHeader sets the "okf_header" field.
+func (u *FileUpsert) SetOkfHeader(v string) *FileUpsert {
+	u.Set(file.FieldOkfHeader, v)
 	return u
 }
 
-// UpdateSearchText sets the "search_text" field to the value that was provided on create.
-func (u *FileUpsert) UpdateSearchText() *FileUpsert {
-	u.SetExcluded(file.FieldSearchText)
-	return u
-}
-
-// SetSearchIndexed sets the "search_indexed" field.
-func (u *FileUpsert) SetSearchIndexed(v bool) *FileUpsert {
-	u.Set(file.FieldSearchIndexed, v)
-	return u
-}
-
-// UpdateSearchIndexed sets the "search_indexed" field to the value that was provided on create.
-func (u *FileUpsert) UpdateSearchIndexed() *FileUpsert {
-	u.SetExcluded(file.FieldSearchIndexed)
+// UpdateOkfHeader sets the "okf_header" field to the value that was provided on create.
+func (u *FileUpsert) UpdateOkfHeader() *FileUpsert {
+	u.SetExcluded(file.FieldOkfHeader)
 	return u
 }
 
@@ -1185,31 +1074,31 @@ func (u *FileUpsertOne) UpdateAccountID() *FileUpsertOne {
 	})
 }
 
-// SetKind sets the "kind" field.
-func (u *FileUpsertOne) SetKind(v string) *FileUpsertOne {
+// SetNamespace sets the "namespace" field.
+func (u *FileUpsertOne) SetNamespace(v string) *FileUpsertOne {
 	return u.Update(func(s *FileUpsert) {
-		s.SetKind(v)
+		s.SetNamespace(v)
 	})
 }
 
-// UpdateKind sets the "kind" field to the value that was provided on create.
-func (u *FileUpsertOne) UpdateKind() *FileUpsertOne {
+// UpdateNamespace sets the "namespace" field to the value that was provided on create.
+func (u *FileUpsertOne) UpdateNamespace() *FileUpsertOne {
 	return u.Update(func(s *FileUpsert) {
-		s.UpdateKind()
+		s.UpdateNamespace()
 	})
 }
 
-// SetLibraryKind sets the "library_kind" field.
-func (u *FileUpsertOne) SetLibraryKind(v string) *FileUpsertOne {
+// SetMediaClass sets the "media_class" field.
+func (u *FileUpsertOne) SetMediaClass(v string) *FileUpsertOne {
 	return u.Update(func(s *FileUpsert) {
-		s.SetLibraryKind(v)
+		s.SetMediaClass(v)
 	})
 }
 
-// UpdateLibraryKind sets the "library_kind" field to the value that was provided on create.
-func (u *FileUpsertOne) UpdateLibraryKind() *FileUpsertOne {
+// UpdateMediaClass sets the "media_class" field to the value that was provided on create.
+func (u *FileUpsertOne) UpdateMediaClass() *FileUpsertOne {
 	return u.Update(func(s *FileUpsert) {
-		s.UpdateLibraryKind()
+		s.UpdateMediaClass()
 	})
 }
 
@@ -1280,34 +1169,6 @@ func (u *FileUpsertOne) AddLibraryParentID(v int64) *FileUpsertOne {
 func (u *FileUpsertOne) UpdateLibraryParentID() *FileUpsertOne {
 	return u.Update(func(s *FileUpsert) {
 		s.UpdateLibraryParentID()
-	})
-}
-
-// SetLibrarySpaceID sets the "library_space_id" field.
-func (u *FileUpsertOne) SetLibrarySpaceID(v string) *FileUpsertOne {
-	return u.Update(func(s *FileUpsert) {
-		s.SetLibrarySpaceID(v)
-	})
-}
-
-// UpdateLibrarySpaceID sets the "library_space_id" field to the value that was provided on create.
-func (u *FileUpsertOne) UpdateLibrarySpaceID() *FileUpsertOne {
-	return u.Update(func(s *FileUpsert) {
-		s.UpdateLibrarySpaceID()
-	})
-}
-
-// SetLibraryPageID sets the "library_page_id" field.
-func (u *FileUpsertOne) SetLibraryPageID(v string) *FileUpsertOne {
-	return u.Update(func(s *FileUpsert) {
-		s.SetLibraryPageID(v)
-	})
-}
-
-// UpdateLibraryPageID sets the "library_page_id" field to the value that was provided on create.
-func (u *FileUpsertOne) UpdateLibraryPageID() *FileUpsertOne {
-	return u.Update(func(s *FileUpsert) {
-		s.UpdateLibraryPageID()
 	})
 }
 
@@ -1479,31 +1340,17 @@ func (u *FileUpsertOne) UpdateMetaRevision() *FileUpsertOne {
 	})
 }
 
-// SetSearchText sets the "search_text" field.
-func (u *FileUpsertOne) SetSearchText(v string) *FileUpsertOne {
+// SetOkfHeader sets the "okf_header" field.
+func (u *FileUpsertOne) SetOkfHeader(v string) *FileUpsertOne {
 	return u.Update(func(s *FileUpsert) {
-		s.SetSearchText(v)
+		s.SetOkfHeader(v)
 	})
 }
 
-// UpdateSearchText sets the "search_text" field to the value that was provided on create.
-func (u *FileUpsertOne) UpdateSearchText() *FileUpsertOne {
+// UpdateOkfHeader sets the "okf_header" field to the value that was provided on create.
+func (u *FileUpsertOne) UpdateOkfHeader() *FileUpsertOne {
 	return u.Update(func(s *FileUpsert) {
-		s.UpdateSearchText()
-	})
-}
-
-// SetSearchIndexed sets the "search_indexed" field.
-func (u *FileUpsertOne) SetSearchIndexed(v bool) *FileUpsertOne {
-	return u.Update(func(s *FileUpsert) {
-		s.SetSearchIndexed(v)
-	})
-}
-
-// UpdateSearchIndexed sets the "search_indexed" field to the value that was provided on create.
-func (u *FileUpsertOne) UpdateSearchIndexed() *FileUpsertOne {
-	return u.Update(func(s *FileUpsert) {
-		s.UpdateSearchIndexed()
+		s.UpdateOkfHeader()
 	})
 }
 
@@ -1812,31 +1659,31 @@ func (u *FileUpsertBulk) UpdateAccountID() *FileUpsertBulk {
 	})
 }
 
-// SetKind sets the "kind" field.
-func (u *FileUpsertBulk) SetKind(v string) *FileUpsertBulk {
+// SetNamespace sets the "namespace" field.
+func (u *FileUpsertBulk) SetNamespace(v string) *FileUpsertBulk {
 	return u.Update(func(s *FileUpsert) {
-		s.SetKind(v)
+		s.SetNamespace(v)
 	})
 }
 
-// UpdateKind sets the "kind" field to the value that was provided on create.
-func (u *FileUpsertBulk) UpdateKind() *FileUpsertBulk {
+// UpdateNamespace sets the "namespace" field to the value that was provided on create.
+func (u *FileUpsertBulk) UpdateNamespace() *FileUpsertBulk {
 	return u.Update(func(s *FileUpsert) {
-		s.UpdateKind()
+		s.UpdateNamespace()
 	})
 }
 
-// SetLibraryKind sets the "library_kind" field.
-func (u *FileUpsertBulk) SetLibraryKind(v string) *FileUpsertBulk {
+// SetMediaClass sets the "media_class" field.
+func (u *FileUpsertBulk) SetMediaClass(v string) *FileUpsertBulk {
 	return u.Update(func(s *FileUpsert) {
-		s.SetLibraryKind(v)
+		s.SetMediaClass(v)
 	})
 }
 
-// UpdateLibraryKind sets the "library_kind" field to the value that was provided on create.
-func (u *FileUpsertBulk) UpdateLibraryKind() *FileUpsertBulk {
+// UpdateMediaClass sets the "media_class" field to the value that was provided on create.
+func (u *FileUpsertBulk) UpdateMediaClass() *FileUpsertBulk {
 	return u.Update(func(s *FileUpsert) {
-		s.UpdateLibraryKind()
+		s.UpdateMediaClass()
 	})
 }
 
@@ -1907,34 +1754,6 @@ func (u *FileUpsertBulk) AddLibraryParentID(v int64) *FileUpsertBulk {
 func (u *FileUpsertBulk) UpdateLibraryParentID() *FileUpsertBulk {
 	return u.Update(func(s *FileUpsert) {
 		s.UpdateLibraryParentID()
-	})
-}
-
-// SetLibrarySpaceID sets the "library_space_id" field.
-func (u *FileUpsertBulk) SetLibrarySpaceID(v string) *FileUpsertBulk {
-	return u.Update(func(s *FileUpsert) {
-		s.SetLibrarySpaceID(v)
-	})
-}
-
-// UpdateLibrarySpaceID sets the "library_space_id" field to the value that was provided on create.
-func (u *FileUpsertBulk) UpdateLibrarySpaceID() *FileUpsertBulk {
-	return u.Update(func(s *FileUpsert) {
-		s.UpdateLibrarySpaceID()
-	})
-}
-
-// SetLibraryPageID sets the "library_page_id" field.
-func (u *FileUpsertBulk) SetLibraryPageID(v string) *FileUpsertBulk {
-	return u.Update(func(s *FileUpsert) {
-		s.SetLibraryPageID(v)
-	})
-}
-
-// UpdateLibraryPageID sets the "library_page_id" field to the value that was provided on create.
-func (u *FileUpsertBulk) UpdateLibraryPageID() *FileUpsertBulk {
-	return u.Update(func(s *FileUpsert) {
-		s.UpdateLibraryPageID()
 	})
 }
 
@@ -2106,31 +1925,17 @@ func (u *FileUpsertBulk) UpdateMetaRevision() *FileUpsertBulk {
 	})
 }
 
-// SetSearchText sets the "search_text" field.
-func (u *FileUpsertBulk) SetSearchText(v string) *FileUpsertBulk {
+// SetOkfHeader sets the "okf_header" field.
+func (u *FileUpsertBulk) SetOkfHeader(v string) *FileUpsertBulk {
 	return u.Update(func(s *FileUpsert) {
-		s.SetSearchText(v)
+		s.SetOkfHeader(v)
 	})
 }
 
-// UpdateSearchText sets the "search_text" field to the value that was provided on create.
-func (u *FileUpsertBulk) UpdateSearchText() *FileUpsertBulk {
+// UpdateOkfHeader sets the "okf_header" field to the value that was provided on create.
+func (u *FileUpsertBulk) UpdateOkfHeader() *FileUpsertBulk {
 	return u.Update(func(s *FileUpsert) {
-		s.UpdateSearchText()
-	})
-}
-
-// SetSearchIndexed sets the "search_indexed" field.
-func (u *FileUpsertBulk) SetSearchIndexed(v bool) *FileUpsertBulk {
-	return u.Update(func(s *FileUpsert) {
-		s.SetSearchIndexed(v)
-	})
-}
-
-// UpdateSearchIndexed sets the "search_indexed" field to the value that was provided on create.
-func (u *FileUpsertBulk) UpdateSearchIndexed() *FileUpsertBulk {
-	return u.Update(func(s *FileUpsert) {
-		s.UpdateSearchIndexed()
+		s.UpdateOkfHeader()
 	})
 }
 

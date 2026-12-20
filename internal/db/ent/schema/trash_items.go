@@ -21,7 +21,7 @@ func (TrashItem) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("account_id"),
 		field.String("id").NotEmpty(),
-		field.String("kind"),
+		field.String("namespace"),
 		field.String("path"),
 		field.Bool("directory"),
 		field.Int64("size"),

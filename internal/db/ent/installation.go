@@ -16,12 +16,6 @@ type Installation struct {
 	config `json:"-"`
 	// ID of the ent.
 	ID string `json:"id,omitempty"`
-	// ConversationFilesMigrated holds the value of the "conversation_files_migrated" field.
-	ConversationFilesMigrated bool `json:"conversation_files_migrated,omitempty"`
-	// FilePublicIdsMigrated holds the value of the "file_public_ids_migrated" field.
-	FilePublicIdsMigrated bool `json:"file_public_ids_migrated,omitempty"`
-	// MetadataSearchMigrated holds the value of the "metadata_search_migrated" field.
-	MetadataSearchMigrated bool `json:"metadata_search_migrated,omitempty"`
 	// BillingCurrency holds the value of the "billing_currency" field.
 	BillingCurrency string `json:"billing_currency,omitempty"`
 	selectValues    sql.SelectValues
@@ -32,8 +26,6 @@ func (*Installation) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case installation.FieldConversationFilesMigrated, installation.FieldFilePublicIdsMigrated, installation.FieldMetadataSearchMigrated:
-			values[i] = new(sql.NullBool)
 		case installation.FieldID, installation.FieldBillingCurrency:
 			values[i] = new(sql.NullString)
 		default:
@@ -56,24 +48,6 @@ func (_m *Installation) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field id", values[i])
 			} else if value.Valid {
 				_m.ID = value.String
-			}
-		case installation.FieldConversationFilesMigrated:
-			if value, ok := values[i].(*sql.NullBool); !ok {
-				return fmt.Errorf("unexpected type %T for field conversation_files_migrated", values[i])
-			} else if value.Valid {
-				_m.ConversationFilesMigrated = value.Bool
-			}
-		case installation.FieldFilePublicIdsMigrated:
-			if value, ok := values[i].(*sql.NullBool); !ok {
-				return fmt.Errorf("unexpected type %T for field file_public_ids_migrated", values[i])
-			} else if value.Valid {
-				_m.FilePublicIdsMigrated = value.Bool
-			}
-		case installation.FieldMetadataSearchMigrated:
-			if value, ok := values[i].(*sql.NullBool); !ok {
-				return fmt.Errorf("unexpected type %T for field metadata_search_migrated", values[i])
-			} else if value.Valid {
-				_m.MetadataSearchMigrated = value.Bool
 			}
 		case installation.FieldBillingCurrency:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -117,15 +91,6 @@ func (_m *Installation) String() string {
 	var builder strings.Builder
 	builder.WriteString("Installation(")
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
-	builder.WriteString("conversation_files_migrated=")
-	builder.WriteString(fmt.Sprintf("%v", _m.ConversationFilesMigrated))
-	builder.WriteString(", ")
-	builder.WriteString("file_public_ids_migrated=")
-	builder.WriteString(fmt.Sprintf("%v", _m.FilePublicIdsMigrated))
-	builder.WriteString(", ")
-	builder.WriteString("metadata_search_migrated=")
-	builder.WriteString(fmt.Sprintf("%v", _m.MetadataSearchMigrated))
-	builder.WriteString(", ")
 	builder.WriteString("billing_currency=")
 	builder.WriteString(_m.BillingCurrency)
 	builder.WriteByte(')')

@@ -81,8 +81,6 @@ type Conversation struct {
 	BranchSourceTitle string `json:"branch_source_title,omitempty"`
 	// BranchAfterMessageSequence holds the value of the "branch_after_message_sequence" field.
 	BranchAfterMessageSequence int64 `json:"branch_after_message_sequence,omitempty"`
-	// KnowledgeSpaceID holds the value of the "knowledge_space_id" field.
-	KnowledgeSpaceID string `json:"knowledge_space_id,omitempty"`
 	// KnowledgePageID holds the value of the "knowledge_page_id" field.
 	KnowledgePageID string `json:"knowledge_page_id,omitempty"`
 	// Meta holds the value of the "meta" field.
@@ -297,7 +295,7 @@ func (*Conversation) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case conversation.FieldStreamFloor, conversation.FieldUpdatedAt, conversation.FieldContextFloor, conversation.FieldManualOrder, conversation.FieldQueueVersion, conversation.FieldReadSequence, conversation.FieldBranchAfterMessageSequence:
 			values[i] = new(sql.NullInt64)
-		case conversation.FieldID, conversation.FieldAccountID, conversation.FieldTitle, conversation.FieldKind, conversation.FieldCwd, conversation.FieldColor, conversation.FieldModelAlias, conversation.FieldReasoningEffort, conversation.FieldRuntimeMode, conversation.FieldGroupID, conversation.FieldAvatarPath, conversation.FieldBranchSourceID, conversation.FieldBranchSourceTitle, conversation.FieldKnowledgeSpaceID, conversation.FieldKnowledgePageID:
+		case conversation.FieldID, conversation.FieldAccountID, conversation.FieldTitle, conversation.FieldKind, conversation.FieldCwd, conversation.FieldColor, conversation.FieldModelAlias, conversation.FieldReasoningEffort, conversation.FieldRuntimeMode, conversation.FieldGroupID, conversation.FieldAvatarPath, conversation.FieldBranchSourceID, conversation.FieldBranchSourceTitle, conversation.FieldKnowledgePageID:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -494,12 +492,6 @@ func (_m *Conversation) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field branch_after_message_sequence", values[i])
 			} else if value.Valid {
 				_m.BranchAfterMessageSequence = value.Int64
-			}
-		case conversation.FieldKnowledgeSpaceID:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field knowledge_space_id", values[i])
-			} else if value.Valid {
-				_m.KnowledgeSpaceID = value.String
 			}
 		case conversation.FieldKnowledgePageID:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -719,9 +711,6 @@ func (_m *Conversation) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("branch_after_message_sequence=")
 	builder.WriteString(fmt.Sprintf("%v", _m.BranchAfterMessageSequence))
-	builder.WriteString(", ")
-	builder.WriteString("knowledge_space_id=")
-	builder.WriteString(_m.KnowledgeSpaceID)
 	builder.WriteString(", ")
 	builder.WriteString("knowledge_page_id=")
 	builder.WriteString(_m.KnowledgePageID)

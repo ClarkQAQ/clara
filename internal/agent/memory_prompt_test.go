@@ -305,15 +305,21 @@ func TestTemporaryChatPersonalizationSurvivesSavingAndRecovery(t *testing.T) {
 			}
 			write(blob.Instructions, blob.InstructionsPath, "account-personalization-rule")
 			write(blob.Space, "/AGENTS.md", "workspace-local-rule")
-			if _, err := s.Blobs.CreatePack(ctx, "one", blob.SkillPacks, "testing"); err != nil {
+			if _, err := s.Blobs.CreateLibraryNode(ctx, "one", "folder", "testing", "root"); err != nil {
 				t.Fatal(err)
 			}
-			write(blob.SkillPacks, "/testing/catalog-skill/SKILL.md", "---\nname: catalog-skill\ndescription: A test skill\n---\nExplicit skill content")
+			folder, err := s.Blobs.Stat(ctx, "one", "/testing")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.Blobs.CreateSkill(ctx, "one", folder.ID, "catalog-skill", []byte("---\nname: catalog-skill\ndescription: A test skill\n---\nExplicit skill content")); err != nil {
+				t.Fatal(err)
+			}
 
 			const input = "temporary message with Explicit skill content"
 			draft := "temporary message"
 			if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: input, Draft: &draft,
-				Skills: []ComposerSkill{{Name: "catalog-skill", Path: "local:///mnt/skill-packs/testing/catalog-skill/SKILL.md"}}}); err != nil {
+				Skills: []ComposerSkill{{Name: "catalog-skill", Path: "local:///mnt/testing/catalog-skill/SKILL.md"}}}); err != nil {
 				t.Fatal(err)
 			}
 			j := nextJob(t, s, chat.ID)
@@ -329,7 +335,7 @@ func TestTemporaryChatPersonalizationSurvivesSavingAndRecovery(t *testing.T) {
 				t.Fatalf("context inspection lost temporary settings: %+v, %v", inspected, err)
 			}
 			namespace := s.workspaceNamespace(inspected)
-			for _, path := range []string{agentfs.MemoryPath, agentfs.IndexRoot} {
+			for _, path := range []string{agentfs.MemoryPath} {
 				if _, err := namespace.Stat(ctx, path); !errors.Is(err, fs.ErrNotExist) {
 					t.Fatalf("temporary memory path %s is visible: %v", path, err)
 				}
@@ -360,7 +366,7 @@ func TestTemporaryChatPersonalizationSurvivesSavingAndRecovery(t *testing.T) {
 			}{
 				{"account-personalization-memory", user, scenario.includeMemory},
 				{"account-personalization-rule", user, scenario.includeAccount},
-				{`"catalog-skill" from "testing" (source: local:///mnt/skill-packs/testing/catalog-skill/SKILL.md)`, user, scenario.includeAccount},
+				{`"catalog-skill" (source: local:///mnt/testing/catalog-skill/SKILL.md)`, user, scenario.includeAccount},
 				{"workspace-local-rule", user, true},
 				{input, user, true},
 				{"local:///mnt/index", developer, false},
@@ -433,8 +439,8 @@ func TestSavingTemporaryChatKeepsActiveRunIsolatedOnRecovery(t *testing.T) {
 func TestMemoryMaintenanceThroughFileTools(t *testing.T) {
 	s := testService(t)
 	ctx := t.Context()
-	index := s.Blobs.Scope(blob.Index)
-	if err := index.Write(ctx, "one", "/orion.md", []byte("Orion \u6bcf\u5468\u4e00\u5907\u4efd\n"), 0600, false, false); err != nil {
+	index := s.Blobs.Scope(blob.Space)
+	if err := index.Write(ctx, "one", "/orion.md", []byte("---\ntype: memory\ntitle: orion\n---\nOrion \u6bcf\u5468\u4e00\u5907\u4efd\n"), 0600, false, false); err != nil {
 		t.Fatal(err)
 	}
 	writeTestMemory(t, s, "\u504f\u597d\u7b80\u77ed\u56de\u7b54")
@@ -461,10 +467,11 @@ func TestMemoryMaintenanceThroughFileTools(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	roots := []blob.SearchRoot{{Account: "one", Scope: blob.Space, Path: "/", Virtual: "/", Type: "memory"}}
 	assertSearch := func(query, path, content string) {
 		t.Helper()
-		page, err := index.SearchIndex(ctx, "one", "/", query, "")
-		if err != nil || len(page.Files) != 1 || page.Files[0].Path != path || page.Files[0].Snippet != "" {
+		page, err := s.Blobs.SearchNodes(ctx, "one", roots, query, "", 12)
+		if err != nil || len(page.Hits) != 1 || page.Hits[0].Path != path || page.Hits[0].Snippet != "" {
 			t.Fatalf("search for %q: %+v, %v", query, page, err)
 		}
 		if body, err := index.Read(ctx, "one", path); err != nil || !strings.Contains(string(body), content) {
@@ -475,54 +482,53 @@ func TestMemoryMaintenanceThroughFileTools(t *testing.T) {
 	run("\u66f4\u6b63 Orion \u5907\u4efd\u65e5\u4e3a\u5468\u56db\uff0c\u5e76\u8bb0\u5728\u539f\u4e3b\u9898\u4e0b", func(call model.Call, step int) model.StreamResponse {
 		switch step {
 		case 1:
-			return toolCall("search", map[string]any{"query": "Orion", "path": "local:///mnt/index"})
+			return toolCall("search", map[string]any{"query": "Orion", "type": "memory"})
 		case 2:
-			requirePromptText(t, memoryToolResult(t, call, "search"), "local:///mnt/index/orion.md")
-			return toolCall("read", map[string]any{"path": "local:///mnt/index/orion.md", "anchored": true})
+			requirePromptText(t, memoryToolResult(t, call, "search"), "local:///mnt/orion.md")
+			return toolCall("read", map[string]any{"path": "local:///mnt/orion.md", "anchored": true})
 		case 3:
 			result := memoryToolResult(t, call, "read")
-			requirePromptText(t, result, "1:Orion \u6bcf\u5468\u4e00\u5907\u4efd")
+			requirePromptText(t, result, "5:Orion \u6bcf\u5468\u4e00\u5907\u4efd")
 			header, _, _ := strings.Cut(result, "\n")
-			return toolCall("edit", map[string]any{"input": header + "\nPUT 1.=1:\n+Orion \u6bcf\u5468\u56db\u5907\u4efd"})
+			return toolCall("edit", map[string]any{"input": header + "\nPUT 5.=5:\n+Orion \u6bcf\u5468\u56db\u5907\u4efd"})
 		default:
 			return residentTextStream("\u5df2\u66f4\u6b63\u5907\u4efd\u65e5\u3002")
 		}
 	})
 	assertSearch("Orion", "/orion.md", "\u6bcf\u5468\u56db\u5907\u4efd")
-	page, err := index.SearchIndex(ctx, "one", "/", "\u6bcf\u5468\u4e00\u5907\u4efd", "")
-	if err != nil || len(page.Files) != 0 {
-		t.Fatalf("obsolete backup schedule remains indexed: %+v, %v", page, err)
+	if page, err := s.Blobs.SearchNodes(ctx, "one", roots, "Orion weekly", "", 12); err != nil || len(page.Hits) != 0 {
+		t.Fatalf("unexpected hit: %+v %v", page, err)
 	}
 
 	run("\u8bf7\u8bb0\u4f4f Atlas \u5f52\u6863\u4fdd\u7559 14 \u5929", func(call model.Call, step int) model.StreamResponse {
 		switch step {
 		case 1:
-			return toolCall("search", map[string]any{"query": "Atlas", "path": "local:///mnt/index"})
+			return toolCall("search", map[string]any{"query": "Atlas", "type": "memory"})
 		case 2:
 			var result struct{ Hits []any }
 			if err := json.Unmarshal([]byte(memoryToolResult(t, call, "search")), &result); err != nil || len(result.Hits) != 0 {
 				t.Fatalf("new topic search: %+v, %v", result, err)
 			}
-			return toolCall("write", map[string]any{"path": "/mnt/index/atlas.md", "content": "Atlas \u5f52\u6863\u4fdd\u7559 14 \u5929\n"})
+			return toolCall("write", map[string]any{"path": "/mnt/atlas.md", "content": "---\ntype: memory\ntitle: atlas\n---\nAtlas \u5f52\u6863\u4fdd\u7559 14 \u5929\n"})
 		default:
 			return residentTextStream("\u5df2\u4fdd\u5b58\u5f52\u6863\u4fdd\u7559\u65f6\u95f4\u3002")
 		}
 	})
 	assertSearch("Atlas", "/atlas.md", "\u4fdd\u7559 14 \u5929")
 
-	before, err := index.ListIndex(ctx, "one", "/", "")
-	if err != nil || len(before.Files) != 2 {
+	before, err := s.Blobs.SearchNodes(ctx, "one", roots, "", "", 12)
+	if err != nil || len(before.Hits) != 2 {
 		t.Fatalf("expected two topic documents: %+v, %v", before, err)
 	}
 	run("\u53ea\u56de\u7b54\u8fd9\u4e00\u6b21\uff0c2 \u52a0 3 \u7b49\u4e8e\u591a\u5c11\uff1f", func(_ model.Call, _ int) model.StreamResponse {
 		return residentTextStream("5")
 	})
-	after, err := index.ListIndex(ctx, "one", "/", "")
-	if err != nil || len(after.Files) != len(before.Files) {
+	after, err := s.Blobs.SearchNodes(ctx, "one", roots, "", "", 12)
+	if err != nil || len(after.Hits) != len(before.Hits) {
 		t.Fatalf("one-off reply changed the topic listing: %+v, %v", after, err)
 	}
-	for i, file := range before.Files {
-		if after.Files[i].Path != file.Path || after.Files[i].Revision != file.Revision {
+	for i, file := range before.Hits {
+		if after.Hits[i].Path != file.Path || after.Hits[i].Modified != file.Modified {
 			t.Fatalf("one-off reply changed %s", file.Path)
 		}
 	}

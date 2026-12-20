@@ -51,7 +51,7 @@ export function KnowledgeChatWindow({accountId, dock, bubble, visible, target, f
 
   useEffect(() => {
     setMenu(undefined)
-  }, [dock, target?.spaceId, target?.pageId,fileId])
+  }, [dock, target?.pageId,fileId])
 
   useEffect(() => {
     if (dragging) setMenu(undefined)
@@ -104,7 +104,7 @@ export function KnowledgeChatWindow({accountId, dock, bubble, visible, target, f
       <header className="knowledge-chat-header" hidden={!dock || minimized}>
         <TooltipButton ref={toggle} className="icon" label={expanded ? '折叠聊天' : '展开聊天'} aria-expanded={expanded}
           onClick={() => expand(!expanded)}>{expanded ? <Minus aria-hidden="true" /> : <PlusIcon />}</TooltipButton>
-        <button type="button" className="knowledge-chat-title" aria-label={fileId?'切换文件聊天':'切换空间聊天'} aria-haspopup="menu" title={conversation?.title}
+        <button type="button" className="knowledge-chat-title" aria-label={fileId?'切换文件聊天':'切换页面聊天'} aria-haspopup="menu" title={conversation?.title}
           aria-expanded={menu?.kind === 'chats'} onClick={event => setMenu(menu?.kind === 'chats' ? undefined : {kind: 'chats', anchor: event.currentTarget})}>
           <span>{conversation?.title ?? '新聊天'}</span><ChevronDownIcon />
         </button>
@@ -126,7 +126,7 @@ export function KnowledgeChatWindow({accountId, dock, bubble, visible, target, f
           selectPosition(event.key === 'ArrowLeft' ? 'bottom-left' : 'bottom-right')
         }}><MessageCircle aria-hidden="true" /></TooltipButton>}
     </section>
-    {dock && menu?.kind === 'chats' && <SidebarMenu anchor={menu.anchor} label={fileId?'切换文件聊天':'切换空间聊天'} close={closeMenu}
+    {dock && menu?.kind === 'chats' && <SidebarMenu anchor={menu.anchor} label={fileId?'切换文件聊天':'切换页面聊天'} close={closeMenu}
       preferAbove className="knowledge-chat-switcher"
       items={[{id: 'new', label: '新聊天', icon: <ComposeIcon />, action: () => {closeMenu();create()}}]}
       groups={[

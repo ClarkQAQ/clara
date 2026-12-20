@@ -76,7 +76,7 @@ func (s *Service) dispatchMessage(ctx context.Context, j job, call string, in ma
 	}
 	paths := make([]string, len(in.Attachments))
 	for i, p := range in.Attachments {
-		target, err := agentfs.ResolveWorkspace(p, "local:///mnt/space", "")
+		target, err := agentfs.ResolveWorkspace(p, "local:///mnt", "")
 		if err != nil || target.Scheme != "local" {
 			return result, ErrInvalid
 		}

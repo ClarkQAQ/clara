@@ -16,10 +16,7 @@ export function LibraryDestination({
   close: () => void
   saved: () => void
 }) {
-  const node = action.mode === 'move-selection' ? undefined : action.node
   const copy = action.mode === 'copy'
-  const wiki = node?.kind === 'page'
-  const spaceId = node?.spaceId
   const excluded = new Set(action.mode === 'move-selection' ? action.nodes.map(item => item.id) : [action.node.id])
   const [trail, setTrail] = useState<LibraryNode[]>([])
   const folder = trail.at(-1)
@@ -39,34 +36,19 @@ export function LibraryDestination({
     const ext = kind === 'folder' ? -1 : name.lastIndexOf('.')
     return ext > 0 ? name.slice(0, ext) + ' 副本' + name.slice(ext) : name + ' 副本'
   })
-  const invalidDestination = pending || (wiki && !folder) ||
+  const invalidDestination = pending ||
     (action.mode === 'move' && parentId === action.node.parentId) || (copy && !name.trim())
-  useEffect(() => {
-    const controller = new AbortController()
-    if (wiki && spaceId)
-      void libraryJSON<LibraryNode>('entry', { spaceId }, { signal: controller.signal })
-        .then((space) => {
-          if (!controller.signal.aborted) setTrail([space])
-        })
-        .catch((e) => {
-          if (!controller.signal.aborted) {
-            setLoadIssue(errorMessage(e))
-            setPending(false)
-          }
-        })
-    return () => controller.abort()
-  }, [wiki, spaceId, retry])
   async function load(after: string, signal: AbortSignal) {
     setPending(true)
     setLoadIssue('')
     try {
       const params: Record<string, string> = { parentId }
-      if (!wiki) params.onlyFolders = '1'
+      params.onlyFolders = '1'
       if (action.mode === 'move-selection') params.owner = 'mine'
       if (after) params.cursor = after
       const page = await libraryJSON<NodeList>('entries', params, { signal })
       if (signal.aborted) return
-      const options = page.entries.filter(n => !excluded.has(n.id) && (!wiki || n.kind === 'page'))
+      const options = page.entries.filter(n => !excluded.has(n.id))
       setRows((before) => (after ? [...before, ...options] : options))
       setCursor(page.nextCursor || '')
     } catch (e) {
@@ -80,9 +62,9 @@ export function LibraryDestination({
     request.current = controller
     setRows([])
     setCursor('')
-    if (!wiki || folder) void load('', controller.signal)
+    void load('', controller.signal)
     return () => controller.abort()
-  }, [wiki, folder?.id, retry])
+  }, [folder?.id, retry])
   function chooseFolder(nextTrail: LibraryNode[]) {
     setSubmitIssue('')
     setTrail(nextTrail)
@@ -120,14 +102,14 @@ export function LibraryDestination({
         }}
       >
         <nav aria-label="目标位置" className="node-crumbs">
-          {!wiki && (
+          {(
             <button type="button" disabled={busy} onClick={() => chooseFolder([])}>
               资料空间
             </button>
           )}
           {trail.map((part, i) => (
             <span key={part.id}>
-              {(!wiki || i > 0) && <ChevronRight />}
+              <ChevronRight />
               <button type="button" disabled={busy} onClick={() => chooseFolder(trail.slice(0, i + 1))}>
                 {part.name}
               </button>

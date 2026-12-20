@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"path"
 	"slices"
 	"strings"
 	"testing"
@@ -17,9 +16,9 @@ import (
 )
 
 func TestStoppedToolResultsReachNextModelCall(t *testing.T) {
-	s, space, page := testKnowledge(t, "original wiki text\n")
+	s, _, page := testKnowledge(t, "original wiki text\n")
 	ctx := t.Context()
-	chat, err := s.GetOrCreatePageConversation(ctx, "one", space.ID, page.ID)
+	chat, err := s.GetOrCreatePageConversation(ctx, "one", page.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,19 +52,17 @@ func TestStoppedToolResultsReachNextModelCall(t *testing.T) {
 	if err := s.save(ctx, j, state); err != nil {
 		t.Fatal(err)
 	}
-	location, err := s.Knowledge.StoragePath(ctx, "one", space.ID, page.ID)
+	node, err := s.Blobs.LibraryEntry(ctx, "one", page.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if path.Base(location) != "page.md" {
-		location = path.Join(location, "page.md")
-	}
-	doc, digest, err := s.Knowledge.StorageRead(ctx, "one", location)
+	location := node.Path
+	doc, digest, err := s.Blobs.ReadVersion(ctx, "one", location)
 	if err != nil {
 		t.Fatal(err)
 	}
 	doc = bytes.Replace(doc, []byte("original wiki text"), []byte("committed wiki text"), 1)
-	if err := s.Knowledge.StorageWrite(ctx, "one", location, doc, false, true, digest, knowledgeEditID(j.turn, "wiki")); err != nil {
+	if err := s.Blobs.WriteIfMatch(ctx, "one", location, doc, 0600, false, digest); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Stop(ctx, "one", chat.ID, false, j.turn); err != nil {
@@ -105,7 +102,7 @@ func TestStoppedToolResultsReachNextModelCall(t *testing.T) {
 	if !slices.Equal(calls, want) || !slices.Equal(ids, want) {
 		t.Fatalf("local calls %v and results %v do not match %v", calls, ids, want)
 	}
-	if !strings.Contains(results["wiki"], `"action":"write_document"`) || results["saved"] != "durable stdout" ||
+	if !strings.Contains(results["wiki"], "Continue without repeating this tool call") || results["saved"] != "durable stdout" ||
 		results["lost"] != toolResultLost || results["not-started"] != toolNotDispatched ||
 		!strings.Contains(results["unknown"], "Continue without repeating this tool call") {
 		t.Fatalf("incorrect recovered results: %v", results)

@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"io"
 	"strings"
 	"testing"
 
@@ -68,7 +67,7 @@ func TestOfficeAndIndexContentLimits(t *testing.T) {
 			t.Fatalf("%s: %v", part, err)
 		}
 	}
-	index := store.Scope(Index)
+	index := store.Scope(Space)
 	text := "---\nname: Large document\n---\n" + strings.Repeat("x", 1<<20) + " end"
 	if _, err := index.WriteStream(ctx, "one", "/large.md", strings.NewReader(text), 0600, false, false, ""); err != nil {
 		t.Fatal(err)
@@ -76,8 +75,8 @@ func TestOfficeAndIndexContentLimits(t *testing.T) {
 	if data, err := index.Read(ctx, "one", "/large.md"); err != nil || string(data) != text {
 		t.Fatalf("stored %d bytes, %v", len(data), err)
 	}
-	if page, err := index.SearchIndex(ctx, "one", "/", "large", ""); err != nil || len(page.Files) != 1 || page.Files[0].Name != "Large document" {
-		t.Fatalf("metadata = %+v, %v", page.Files, err)
+	if page, err := store.SearchNodes(ctx, "one", []SearchRoot{{Account: "one", Scope: Space, Path: "/", Virtual: "/mnt"}}, "large", "", 10); err != nil || len(page.Hits) != 1 || page.Hits[0].Meta["title"] != "Large document" {
+		t.Fatalf("metadata = %+v, %v", page.Hits, err)
 	}
 }
 
@@ -89,11 +88,11 @@ func TestTreeExportIgnoresImportBatchSize(t *testing.T) {
 		t.Fatal(err)
 	}
 	store.UseRuntimeSettings(settings)
-	pack, err := store.CreatePack(ctx, "one", SkillPacks, "Writing")
+	_, err = store.CreateLibraryNode(ctx, "one", "folder", "Writing", "root")
 	if err != nil {
 		t.Fatal(err)
 	}
-	skills := store.Scope(SkillPacks)
+	skills := store.Scope(Space)
 	const root = "/Writing/sample"
 	version, err := skills.ReplaceTree(ctx, "one", root, []TreeFile{{Path: "/SKILL.md", Body: []byte("hello"), Mode: 0600}, {Path: "/file", Body: []byte("world"), Mode: 0600}}, "")
 	if err != nil {
@@ -109,20 +108,9 @@ func TestTreeExportIgnoresImportBatchSize(t *testing.T) {
 	if _, err := skills.ReplaceTree(ctx, "one", root, []TreeFile{{Path: "/SKILL.md", Body: []byte("larger"), Mode: 0600}}, version); !errors.Is(err, ErrTreeLimit) {
 		t.Fatalf("overflow: %v", err)
 	}
-	versions, err := store.PackTreeVersions(ctx, "one", pack.ID, []string{"/sample"})
-	if err != nil || versions["/sample"] != version {
+	versions, err := skills.TreeVersions(ctx, "one", []string{root})
+	if err != nil || versions[root] != version {
 		t.Fatalf("changed tree: %v, %v", versions, err)
-	}
-	var result bytes.Buffer
-	err = store.VisitPackTreeContentVersion(ctx, "one", pack.ID, []string{"/sample"}, TreeContentRevision(versions), func(_ string, entry Entry, body io.Reader) error {
-		if body == nil {
-			return nil
-		}
-		_, err := io.Copy(&result, body)
-		return err
-	})
-	if err != nil || result.String() != "helloworld" {
-		t.Fatalf("export %q: %v", result.String(), err)
 	}
 }
 

@@ -973,8 +973,6 @@ type SidebarGroup struct {
 	Instructions *string `protobuf:"bytes,7,opt,name=instructions,proto3,oneof" json:"instructions,omitempty"`
 	// Whether the group is pinned. Omit on update to preserve the current value.
 	Pinned *bool `protobuf:"varint,8,opt,name=pinned,proto3,oneof" json:"pinned,omitempty"`
-	// Omit on update to keep the project's associated spaces, or send an empty list to clear them.
-	KnowledgeSources *ProjectKnowledgeSources `protobuf:"bytes,10,opt,name=knowledge_sources,json=knowledgeSources,proto3" json:"knowledge_sources,omitempty"`
 	// File entry ID of the project working directory. Omit on update to keep the current value.
 	FolderEntryId *string `protobuf:"bytes,11,opt,name=folder_entry_id,json=folderEntryId,proto3,oneof" json:"folder_entry_id,omitempty"`
 	// Path of the project working directory in Files, supplied by the server.
@@ -1069,13 +1067,6 @@ func (x *SidebarGroup) GetPinned() bool {
 		return *x.Pinned
 	}
 	return false
-}
-
-func (x *SidebarGroup) GetKnowledgeSources() *ProjectKnowledgeSources {
-	if x != nil {
-		return x.KnowledgeSources
-	}
-	return nil
 }
 
 func (x *SidebarGroup) GetFolderEntryId() string {
@@ -1803,7 +1794,7 @@ var File_cloud_v1_preferences_proto protoreflect.FileDescriptor
 
 const file_cloud_v1_preferences_proto_rawDesc = "" +
 	"\n" +
-	"\x1acloud/v1/preferences.proto\x12\bcloud.v1\x1a\x1fcloud/v1/knowledge_spaces.proto\"\xee\x02\n" +
+	"\x1acloud/v1/preferences.proto\x12\bcloud.v1\"\xee\x02\n" +
 	"\x11AppearanceProfile\x12\x16\n" +
 	"\x06preset\x18\x01 \x01(\tR\x06preset\x12\x16\n" +
 	"\x06accent\x18\x02 \x01(\tR\x06accent\x12)\n" +
@@ -1884,7 +1875,7 @@ const file_cloud_v1_preferences_proto_rawDesc = "" +
 	"\aversion\x18\x02 \x01(\x03R\aversion\"m\n" +
 	"\x1cUpdateSidebarSettingsRequest\x123\n" +
 	"\asidebar\x18\x01 \x01(\v2\x19.cloud.v1.SidebarSettingsR\asidebar\x12\x18\n" +
-	"\aversion\x18\x02 \x01(\x03R\aversion\"\x83\x04\n" +
+	"\aversion\x18\x02 \x01(\x03R\aversion\"\xb3\x03\n" +
 	"\fSidebarGroup\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x1c\n" +
@@ -1894,9 +1885,7 @@ const file_cloud_v1_preferences_proto_rawDesc = "" +
 	"\vmemory_mode\x18\x06 \x01(\tB\x02\x18\x01H\x02R\n" +
 	"memoryMode\x88\x01\x01\x12+\n" +
 	"\finstructions\x18\a \x01(\tB\x02\x18\x01H\x03R\finstructions\x88\x01\x01\x12\x1b\n" +
-	"\x06pinned\x18\b \x01(\bH\x04R\x06pinned\x88\x01\x01\x12N\n" +
-	"\x11knowledge_sources\x18\n" +
-	" \x01(\v2!.cloud.v1.ProjectKnowledgeSourcesR\x10knowledgeSources\x12+\n" +
+	"\x06pinned\x18\b \x01(\bH\x04R\x06pinned\x88\x01\x01\x12+\n" +
 	"\x0ffolder_entry_id\x18\v \x01(\tH\x05R\rfolderEntryId\x88\x01\x01\x12\x1f\n" +
 	"\vfolder_path\x18\f \x01(\tR\n" +
 	"folderPathB\a\n" +
@@ -1984,7 +1973,6 @@ var file_cloud_v1_preferences_proto_goTypes = []any{
 	(*DeleteSidebarGroupResponse)(nil),      // 24: cloud.v1.DeleteSidebarGroupResponse
 	(*ReorderSidebarResponse)(nil),          // 25: cloud.v1.ReorderSidebarResponse
 	(*MoveSidebarConversationResponse)(nil), // 26: cloud.v1.MoveSidebarConversationResponse
-	(*ProjectKnowledgeSources)(nil),         // 27: cloud.v1.ProjectKnowledgeSources
 }
 var file_cloud_v1_preferences_proto_depIdxs = []int32{
 	0,  // 0: cloud.v1.AppearanceSettings.shared:type_name -> cloud.v1.AppearanceProfile
@@ -1998,22 +1986,21 @@ var file_cloud_v1_preferences_proto_depIdxs = []int32{
 	7,  // 8: cloud.v1.UpdateTimezoneResponse.preferences:type_name -> cloud.v1.Preferences
 	1,  // 9: cloud.v1.UpdateAppearanceRequest.appearance:type_name -> cloud.v1.AppearanceSettings
 	2,  // 10: cloud.v1.UpdateSidebarSettingsRequest.sidebar:type_name -> cloud.v1.SidebarSettings
-	27, // 11: cloud.v1.SidebarGroup.knowledge_sources:type_name -> cloud.v1.ProjectKnowledgeSources
-	12, // 12: cloud.v1.SidebarState.groups:type_name -> cloud.v1.SidebarGroup
-	12, // 13: cloud.v1.PutSidebarGroupRequest.group:type_name -> cloud.v1.SidebarGroup
-	7,  // 14: cloud.v1.GetPreferencesResponse.preferences:type_name -> cloud.v1.Preferences
-	7,  // 15: cloud.v1.UpdateAppearanceResponse.preferences:type_name -> cloud.v1.Preferences
-	7,  // 16: cloud.v1.UpdateSidebarSettingsResponse.preferences:type_name -> cloud.v1.Preferences
-	14, // 17: cloud.v1.GetSidebarResponse.sidebar:type_name -> cloud.v1.SidebarState
-	14, // 18: cloud.v1.PutSidebarGroupResponse.sidebar:type_name -> cloud.v1.SidebarState
-	14, // 19: cloud.v1.DeleteSidebarGroupResponse.sidebar:type_name -> cloud.v1.SidebarState
-	14, // 20: cloud.v1.ReorderSidebarResponse.sidebar:type_name -> cloud.v1.SidebarState
-	14, // 21: cloud.v1.MoveSidebarConversationResponse.sidebar:type_name -> cloud.v1.SidebarState
-	22, // [22:22] is the sub-list for method output_type
-	22, // [22:22] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	12, // 11: cloud.v1.SidebarState.groups:type_name -> cloud.v1.SidebarGroup
+	12, // 12: cloud.v1.PutSidebarGroupRequest.group:type_name -> cloud.v1.SidebarGroup
+	7,  // 13: cloud.v1.GetPreferencesResponse.preferences:type_name -> cloud.v1.Preferences
+	7,  // 14: cloud.v1.UpdateAppearanceResponse.preferences:type_name -> cloud.v1.Preferences
+	7,  // 15: cloud.v1.UpdateSidebarSettingsResponse.preferences:type_name -> cloud.v1.Preferences
+	14, // 16: cloud.v1.GetSidebarResponse.sidebar:type_name -> cloud.v1.SidebarState
+	14, // 17: cloud.v1.PutSidebarGroupResponse.sidebar:type_name -> cloud.v1.SidebarState
+	14, // 18: cloud.v1.DeleteSidebarGroupResponse.sidebar:type_name -> cloud.v1.SidebarState
+	14, // 19: cloud.v1.ReorderSidebarResponse.sidebar:type_name -> cloud.v1.SidebarState
+	14, // 20: cloud.v1.MoveSidebarConversationResponse.sidebar:type_name -> cloud.v1.SidebarState
+	21, // [21:21] is the sub-list for method output_type
+	21, // [21:21] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_cloud_v1_preferences_proto_init() }
@@ -2021,7 +2008,6 @@ func file_cloud_v1_preferences_proto_init() {
 	if File_cloud_v1_preferences_proto != nil {
 		return
 	}
-	file_cloud_v1_knowledge_spaces_proto_init()
 	file_cloud_v1_preferences_proto_msgTypes[3].OneofWrappers = []any{}
 	file_cloud_v1_preferences_proto_msgTypes[12].OneofWrappers = []any{}
 	type x struct{}

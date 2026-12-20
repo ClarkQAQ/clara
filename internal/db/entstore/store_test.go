@@ -22,6 +22,7 @@ import (
 	"clara/internal/db/ent/conversation"
 	"clara/internal/db/ent/run"
 	"clara/internal/testutil/postgresfixture"
+
 	"entgo.io/ent/dialect"
 )
 
@@ -215,7 +216,7 @@ func exerciseStore(t *testing.T, cfg Config, wantDialect string) {
 	if err := store.Account.Create().SetID("owner").SetEmail("test@example.test").SetPasswordHash("demo").SetCreatedAt(1).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	exerciseIndexSearch(t, store)
+
 	for _, id := range []string{"ordinary-1", "ordinary-2", "resident"} {
 		kind := conversation.KindOrdinary
 		if id == "resident" {
@@ -412,153 +413,6 @@ func exerciseCommitOrder(t *testing.T, store *Store) {
 	}
 }
 
-func exerciseIndexSearch(t *testing.T, store *Store) {
-	t.Helper()
-	ctx := t.Context()
-	if err := store.Account.Create().SetID("other").SetEmail("other@example.test").SetPasswordHash("demo").SetCreatedAt(1).Exec(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.Blob.Create().SetID("document").SetChecksum(1).SetSize(1).SetTouchedAt(1).Exec(ctx); err != nil {
-		t.Fatal(err)
-	}
-	const description = "\u6587\u4ef6\uff0c\u542b 100% \u548c %_! \u6807\u8bb0"
-	if err := store.IndexDocument.Create().SetDigest("document").SetName("CAFÉ").SetDescription(description).SetTags("[]").Exec(ctx); err != nil {
-		t.Fatal(err)
-	}
-	add := func(owner, path string, digest bool) {
-		t.Helper()
-		builder := store.File.Create().SetAccountID(owner).SetKind("index").SetPath([]byte(path)).SetMode(0).SetModifiedAt(1)
-		if digest {
-			builder.SetDigest("document")
-		}
-		if err := builder.Exec(ctx); err != nil {
-			t.Fatal(err)
-		}
-	}
-	add("owner", "/\u76ee\u5f55.md", false)
-	add("owner", "/\u76ee\u5f55/\u5b50\u76ee\u5f55/\u8349\u7a3f.md", true)
-	add("owner", "/\u6807\u8bb0_\u8bf4\u660e.MD", true)
-	add("owner", "/\u6587\u4ef6.md", true)
-	add("owner", "/\u9519\u8bef.txt", true)
-	add("other", "/\u79c1\u6709.md", true)
-	longPath := "/" + strings.Repeat("a", 4096-len("/.md")) + ".md"
-	add("owner", longPath, true)
-	for term, want := range map[string]int{"café": 3, "\u6587\u4ef6": 3, "100%": 3, "!": 3, "%_!": 3, "%_!!": 0, "\u6807\u8bb0_": 1} {
-		page, err := store.SearchIndex(ctx, "owner", "/", "", term)
-		if err != nil || len(page.Files) != want {
-			t.Fatalf("search for %q = %d results, want %d (%v)", term, len(page.Files), want, err)
-		}
-		page, err = store.SearchRankedIndex(ctx, "owner", "/", "", term, 0)
-		if err != nil || len(page.Files) != want {
-			t.Fatalf("ranked search for %q = %d results, want %d (%v)", term, len(page.Files), want, err)
-		}
-	}
-	page, err := store.ListIndexPage(ctx, "owner", "", 2)
-	if err != nil || len(page.Files) != 2 || page.NextPath != "/\u6587\u4ef6.md" {
-		t.Fatalf("first index page = %d results with next path %q, %v", len(page.Files), page.NextPath, err)
-	}
-	for _, node := range page.Files {
-		document := node.Edges.Blob.Edges.IndexDocuments
-		if document == nil || document.Name != "CAFÉ" || document.Description != description {
-			t.Fatalf("metadata-only listing returned %+v", document)
-		}
-	}
-	page, err = store.ListIndexPage(ctx, "owner", page.NextPath, 2)
-	if err != nil || len(page.Files) != 1 || string(page.Files[0].Path) != "/\u6807\u8bb0_\u8bf4\u660e.MD" || page.NextPath != "" {
-		t.Fatalf("second index page = %d results with next path %q, %v", len(page.Files), page.NextPath, err)
-	}
-	exerciseRankedIndexSearch(t, store)
-}
-
-func exerciseRankedIndexSearch(t *testing.T, store *Store) {
-	t.Helper()
-	ctx := t.Context()
-	add := func(owner, path, title, description, tags string) {
-		t.Helper()
-		digest := owner + path
-		if err := store.Blob.Create().SetID(digest).SetChecksum(1).SetSize(1).SetTouchedAt(1).Exec(ctx); err != nil {
-			t.Fatal(err)
-		}
-		if title != "" || description != "" || tags != "" {
-			if err := store.IndexDocument.Create().SetDigest(digest).SetName(title).SetDescription(description).
-				SetTags(tags).Exec(ctx); err != nil {
-				t.Fatal(err)
-			}
-		}
-		if err := store.File.Create().SetAccountID(owner).SetKind("index").SetPath([]byte(path)).SetDigest(digest).
-			SetMode(0).SetModifiedAt(1).Exec(ctx); err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	const prefix = "/"
-	const term = "  CAF\u00c9\u8bb0\u5fc6  "
-	const match = "caf\u00e9\u8bb0\u5fc6"
-	const exact = prefix + "z-\u5b8c\u6574\u6807\u9898.md"
-	const partial = prefix + "y-\u90e8\u5206\u6807\u9898.md"
-	const pathMatch = prefix + "x-" + match + ".md"
-	const description = prefix + "w-\u63cf\u8ff0.md"
-	const tags = prefix + "v-\u6807\u7b7e.md"
-	add("owner", exact, "CAF\u00c9\u8bb0\u5fc6", match, `["`+match+`"]`)
-	add("owner", partial, "\u5173\u4e8e"+match, "", "[]")
-	add("owner", pathMatch, "", "", "")
-	add("owner", description, "", match, "[]")
-	add("owner", tags, "", "", `["`+match+`"]`)
-	add("other", prefix+"private.md", match, "", "[]")
-	add("owner", "/\u6392\u5e8f\u5916/other.md", match, "", "[]")
-	add("owner", prefix+"absent.md", "\u4e0e\u641c\u7d22\u65e0\u5173", "", "[]")
-	if err := store.File.Create().SetAccountID("owner").SetKind("index").SetPath([]byte(prefix + match)).
-		SetMode(0).SetModifiedAt(1).Exec(ctx); err != nil {
-		t.Fatal(err)
-	}
-
-	want := []string{exact, partial, pathMatch}
-	for i := range 2*MaxIndexPageSize - 4 {
-		path := fmt.Sprintf("%su-\u63cf\u8ff0-%02d.md", prefix, i)
-		add("owner", path, "", match, "[]")
-		want = append(want, path)
-	}
-	want = append(want, tags, description)
-
-	var after string
-	var afterRank int
-	for i, nextRank := range []int{2, 2, 0} {
-		page, err := store.SearchRankedIndex(ctx, "owner", prefix, after, term, afterRank)
-		if err != nil {
-			t.Fatal(err)
-		}
-		end := min((i+1)*MaxIndexPageSize, len(want))
-		expected := want[i*MaxIndexPageSize : end]
-		if len(page.Files) != len(expected) || page.NextRank != nextRank {
-			t.Fatalf("ranked page %d has %d results and next rank %d, want %d and %d", i, len(page.Files), page.NextRank, len(expected), nextRank)
-		}
-		for j, file := range page.Files {
-			if string(file.Path) != expected[j] {
-				t.Fatalf("ranked page %d result %d = %q, want %q", i, j, file.Path, expected[j])
-			}
-			if file.Edges.Blob == nil || (expected[j] != pathMatch && file.Edges.Blob.Edges.IndexDocuments == nil) {
-				t.Fatalf("ranked result %q was not loaded with its document", file.Path)
-			}
-		}
-		var nextPath string
-		if nextRank != 0 {
-			nextPath = want[end-1]
-		}
-		if page.NextPath != nextPath {
-			t.Fatalf("ranked page %d next path = %q, want %q", i, page.NextPath, nextPath)
-		}
-		after, afterRank = page.NextPath, page.NextRank
-	}
-	for _, cursor := range []struct {
-		path string
-		rank int
-	}{{"", 1}, {exact, 0}, {exact, MaxIndexRank + 1}, {"/other/path.md", 1}, {prefix, 1}} {
-		if _, err := store.SearchRankedIndex(ctx, "owner", prefix, cursor.path, term, cursor.rank); err == nil {
-			t.Errorf("accepted invalid ranked cursor %+v", cursor)
-		}
-	}
-}
-
 func TestInitializeDoesNotTouchLegacyFiles(t *testing.T) {
 	root := t.TempDir()
 	old := filepath.Join(root, "conversations.sqlite3")
@@ -586,5 +440,44 @@ func TestInvalidPostgresURLDoesNotFallback(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(root, SQLiteFilename)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("unexpected SQLite fallback: %v", err)
+	}
+}
+
+func TestPreviousFileLayoutIsNeverAltered(t *testing.T) {
+	for _, backend := range []string{dialect.SQLite, dialect.Postgres} {
+		t.Run(backend, func(t *testing.T) {
+			cfg := Config{DataRoot: t.TempDir()}
+			if backend == dialect.Postgres {
+				cfg.DatabaseURL = postgresfixture.DSN(t)
+			}
+			_, pool, err := connect(cfg.DataRoot, cfg.DatabaseURL, true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer pool.Close()
+			ctx := t.Context()
+			if _, err := pool.ExecContext(ctx, "CREATE TABLE files (kind TEXT)"); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := pool.ExecContext(ctx, "INSERT INTO files(kind) VALUES ('legacy')"); err != nil {
+				t.Fatal(err)
+			}
+			store, err := Initialize(ctx, cfg)
+			if err == nil {
+				store.Close()
+				t.Fatal("initialized over a previous file layout")
+			}
+			if !strings.Contains(err.Error(), "incompatible files layout") {
+				t.Fatal(err)
+			}
+			var kind string
+			if err := pool.QueryRowContext(ctx, "SELECT kind FROM files").Scan(&kind); err != nil || kind != "legacy" {
+				t.Fatalf("previous data changed %s, %v", kind, err)
+			}
+			if rows, err := pool.QueryContext(ctx, "SELECT namespace FROM files"); err == nil {
+				rows.Close()
+				t.Fatal("partially upgraded files table")
+			}
+		})
 	}
 }

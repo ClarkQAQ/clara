@@ -2,14 +2,11 @@ package agent
 
 import (
 	"context"
-	"slices"
 	"strings"
 
 	"clara/internal/agentfs"
 	"clara/internal/blob"
 	"clara/internal/db/ent"
-	"clara/pkg/model"
-	"clara/pkg/tool"
 )
 
 func (j job) remoteWorkspaceAllowed() bool {
@@ -45,7 +42,11 @@ func (s *Service) workspaceOptions(j job) agentfs.WorkspaceOptions {
 		}
 	}
 	if s.Knowledge != nil {
-		options.Wiki = s.Knowledge
+		options.Collaboration = s.Knowledge
+		options.AgentName = "Agent"
+		if j.kind == "clara" {
+			options.AgentName = "Clara"
+		}
 	}
 	return options
 }
@@ -59,31 +60,10 @@ func (s *Service) workspaceNamespace(j job) agentfs.Namespace {
 }
 
 func sensitiveWorkspacePath(name string) bool {
-	for _, root := range [...]string{agentfs.WikiRoot, agentfs.SharedRoot} {
+	for _, root := range [...]string{agentfs.SharedRoot} {
 		if name == root || strings.HasPrefix(name, root+"/") {
 			return true
 		}
 	}
 	return false
-}
-
-func workspaceOperationTool(name string) bool {
-	switch name {
-	case "mkdir", "edit", "write", "restore_trash":
-		return true
-	}
-	return false
-}
-
-func workspaceOperationTools(j job, tools []tool.Tool) []tool.Tool {
-	tools = slices.Clone(tools)
-	for i, item := range tools {
-		if workspaceOperationTool(item.Info().Name) {
-			tools[i] = callTool{Tool: item, invoke: func(ctx context.Context, call model.ToolCall) (tool.Result, error) {
-				ctx = agentfs.WithOperationID(ctx, knowledgeEditID(j.turn, call.ID))
-				return item.Run(ctx, call)
-			}}
-		}
-	}
-	return tools
 }

@@ -1,6 +1,7 @@
 package blob
 
 import (
+	"bufio"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
@@ -20,10 +21,12 @@ import (
 	"clara/internal/cache"
 	"clara/internal/config"
 	"clara/internal/db/ent"
+	"clara/internal/db/ent/archiveobject"
 	storedblob "clara/internal/db/ent/blob"
 	"clara/internal/db/ent/file"
 	"clara/internal/db/entstore"
 	"clara/internal/runtimesettings"
+
 	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 )
@@ -34,13 +37,7 @@ const (
 	Space                Scope = ""
 	Instructions         Scope = "instructions"
 	ResidentInstructions Scope = "resident_instructions"
-	LegacyInstructions   Scope = "legacy_instructions"
-	SkillPacks           Scope = "skill_pack"
-	StickerPacks         Scope = "sticker_pack"
-	Index                Scope = "index"
-	Knowledge            Scope = "knowledge"
 	Memory               Scope = "memory"
-	ProjectInstructions  Scope = "project_instructions"
 	HomeGreetings        Scope = "home_greetings"
 	ConversationFiles    Scope = "conversation_files"
 
@@ -57,8 +54,9 @@ type Store struct {
 
 type ScopedStore struct {
 	*storage
-	kind         Scope
-	conversation string
+	kind                  Scope
+	conversation          string
+	batchChanges, changed bool
 }
 
 type storage struct {
@@ -66,6 +64,7 @@ type storage struct {
 	backend       backend
 	contents      *cache.Cache[string, cachedBlob]
 	mu            sync.RWMutex
+	archives      archiveRuntime
 	initialLimits runtimesettings.Storage
 	settings      *runtimesettings.Store
 	config        config.Env
@@ -196,18 +195,13 @@ func (s *ScopedStore) clean(name string) (string, error) {
 		return "", fs.ErrInvalid
 	}
 	switch s.kind {
-	case Space, SkillPacks, StickerPacks, Knowledge:
+	case Space:
 		return name, nil
 	case ConversationFiles:
 		if IsConversationFilePath(name) {
 			return name, nil
 		}
-	case Index:
-		if name != "/" && !entstore.IsIndexDocumentPath(name) {
-			return "", fs.ErrInvalid
-		}
-		return name, nil
-	case Instructions, ResidentInstructions, LegacyInstructions:
+	case Instructions, ResidentInstructions:
 		if name == "/" || name == InstructionsPath {
 			return name, nil
 		}
@@ -219,10 +213,6 @@ func (s *ScopedStore) clean(name string) (string, error) {
 		if name == "/" || name == HomeGreetingsPath {
 			return name, nil
 		}
-	case ProjectInstructions:
-		if name == "/" || validProjectInstructionsFile(name) {
-			return name, nil
-		}
 	}
 	return "", fs.ErrPermission
 }
@@ -232,7 +222,7 @@ func (s *ScopedStore) mutableTree(name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if name == "/" || s.kind.virtualTextFile() || s.kind == LegacyInstructions {
+	if name == "/" || s.kind.virtualTextFile() {
 		return "", fs.ErrPermission
 	}
 	return name, nil
@@ -270,11 +260,12 @@ func (s *ScopedStore) List(ctx context.Context, account, name string) ([]Entry, 
 	var entries []Entry
 	err = s.db.Read(ctx, func(tx *ent.Tx) error {
 		client := tx.Client()
-		if err := s.isDirectory(ctx, client, account, name); err != nil {
+		children, err := s.directoryChildren(ctx, client, account, name)
+		if err != nil {
 			return err
 		}
 		switch s.kind {
-		case Instructions, ResidentInstructions, LegacyInstructions, Memory:
+		case Instructions, ResidentInstructions, Memory:
 			single := InstructionsPath
 			if s.kind == Memory {
 				single = MemoryPath
@@ -289,8 +280,7 @@ func (s *ScopedStore) List(ctx context.Context, account, name string) ([]Entry, 
 			entries = []Entry{entry}
 			return nil
 		}
-		prefix := strings.TrimSuffix(name, "/") + "/"
-		return visitFilesByPath(ctx, s.nodes(client, account).Where(s.children(prefix)), func(entry fileEntry) {
+		return visitFilesByPath(ctx, s.nodes(client, account).Where(children), func(entry fileEntry) {
 			entries = append(entries, s.entryView(entry))
 		})
 	})
@@ -407,6 +397,11 @@ func (s *storage) discardUploads(ctx context.Context, uploads []string) error {
 			if err != nil {
 				return errors.Join(failures, err)
 			}
+			pending, err := tx.ArchiveObject.Query().Where(archiveobject.DigestIn(batch...)).Select(archiveobject.FieldDigest).Strings(ctx)
+			if err != nil {
+				return err
+			}
+			keys = append(keys, pending...)
 			slices.Sort(keys)
 			for _, key := range batch {
 				if _, exists := slices.BinarySearch(keys, key); !exists {
@@ -434,11 +429,11 @@ func (s *storage) writeAccount(ctx context.Context, account string, objects bool
 				return err
 			}
 		}
-		if err := run(tx); err != nil {
+		if err := checkProjectInstructions(ctx, tx.Client(), account); err != nil {
 			return err
 		}
-		if history, ok := ctx.Value(packHistoryKey{}).(*packHistory); ok {
-			return history.save(ctx, tx, account)
+		if err := run(tx); err != nil {
+			return err
 		}
 		return nil
 	})
@@ -465,9 +460,22 @@ func (s *ScopedStore) write(ctx context.Context, account, name string, body []by
 }
 
 func (s *ScopedStore) WriteStream(ctx context.Context, account, name string, reader io.Reader, mode fs.FileMode, parents, overwrite bool, revision string) (string, error) {
-	if staged, ok := reader.(*uploadBody); ok && (s.kind == Space || s.kind == ConversationFiles) && s.values().Overrides.OfficeBytes == 0 {
+	if staged, ok := reader.(*uploadBody); ok && !strings.EqualFold(path.Ext(name), ".md") && (s.kind == Space || s.kind == ConversationFiles) && s.values().Overrides.OfficeBytes == 0 {
+		stream := bufio.NewReader(staged)
+		signature, _ := stream.Peek(512)
+		if prefixKind(signature) == "image" {
+			content, err := stageContent(ctx, stream, staged.size, s.storage)
+			if err != nil {
+				return "", err
+			}
+			defer content.Close()
+			if content.Size != staged.size {
+				return "", io.ErrUnexpectedEOF
+			}
+			return s.WriteStaged(ctx, account, name, content, mode, parents, overwrite, revision)
+		}
 		var prefix headerPrefix
-		meta, err := scanContent(ctx, staged, staged.size, &prefix)
+		meta, err := scanContent(ctx, stream, staged.size, &prefix)
 		if err != nil {
 			return "", err
 		}
@@ -477,9 +485,6 @@ func (s *ScopedStore) WriteStream(ctx context.Context, account, name string, rea
 		return s.writeSource(ctx, account, name, contentSource{contentMeta: meta, stage: staged, header: documentHeader(prefix.Bytes())}, mode, parents, overwrite, revision)
 	}
 	limit := s.MaxUploadBytes()
-	if s.kind == Index {
-		limit = s.MaxIndexDocumentBytes()
-	}
 	staged, err := stageContent(ctx, reader, limit, s.storage)
 	if err != nil {
 		return "", err
@@ -497,24 +502,21 @@ func (s *ScopedStore) writeSource(ctx context.Context, account, name string, sou
 	if err != nil {
 		return "", err
 	}
-	if name == "/" || s.kind == LegacyInstructions {
+	if name == "/" {
 		return "", fs.ErrPermission
 	}
-	if err := s.kind.validatePackPath(name, false); err != nil {
-		return "", err
+	if s.kind == Space {
+		var staged *StagedContent
+		source, staged, err = s.normalizeSource(ctx, name, source)
+		if err != nil {
+			return "", err
+		}
+		if staged != nil {
+			defer staged.Close()
+		}
 	}
 	if err := s.checkSize(source.kind, source.Size); err != nil {
 		return "", err
-	}
-	if s.kind == StickerPacks {
-		if err := validateStickerSource(source); err != nil {
-			return "", err
-		}
-	}
-	if s.kind == SkillPacks && packSkillManifest(name) {
-		if err := validateSkillSource(ctx, source); err != nil {
-			return "", err
-		}
 	}
 	if s.kind.virtualTextFile() {
 		if !overwrite {
@@ -522,41 +524,22 @@ func (s *ScopedStore) writeSource(ctx context.Context, account, name string, sou
 		}
 		mode = 0600
 	}
-	if s.kind.virtualTextFile() || s.kind == HomeGreetings {
+	if s.kind.virtualTextFile() || s.kind == HomeGreetings || ctx.Value(projectInstructionsKey{}) != nil {
 		if err := validateText(ctx, source); err != nil {
-			return "", err
-		}
-	}
-	var indexBody []byte
-	if s.kind == Index {
-		reader, err := source.open()
-		if err != nil {
-			return "", err
-		}
-		indexBody, err = io.ReadAll(io.LimitReader(reader, s.MaxIndexDocumentBytes()+1))
-		err = errors.Join(err, reader.Close())
-		if err != nil {
-			return "", err
-		}
-		if err := s.validateIndexDocument(indexBody); err != nil {
 			return "", err
 		}
 	}
 	var header string
 	if s.kind != ConversationFiles {
-		header, err = contentHeader(source, indexBody)
+		header, err = contentHeader(source, nil)
 		if err != nil {
 			return "", err
 		}
 	}
 	var written string
-	ctx = capturePackHistory(ctx, s.kind, "write")
 	err = s.writeUploads(ctx, account, func(tx *ent.Tx, uploads *[]string) error {
 		client := tx.Client()
-		if err := s.requirePackRoot(ctx, client, account, name); err != nil {
-			return err
-		}
-		if s.kind != ProjectInstructions && s.kind != ConversationFiles {
+		if s.kind != ConversationFiles {
 			if parents {
 				if err := s.makeDirs(ctx, tx, account, path.Dir(name), 0755); err != nil {
 					return err
@@ -574,7 +557,7 @@ func (s *ScopedStore) writeSource(ctx context.Context, account, name string, sou
 		switch {
 		case previous.digest != nil:
 			digest = *previous.digest
-		case !existing && s.kind.virtualTextFile():
+		case !existing && (s.kind.virtualTextFile() || s.kind == Space):
 			digest = emptyDigest
 		}
 		if revision != "" && revision != digest {
@@ -593,11 +576,6 @@ func (s *ScopedStore) writeSource(ctx context.Context, account, name string, sou
 		}
 		written = key
 		setUploadRevision(ctx, key)
-		if s.kind == Index {
-			if err := putIndexDocument(ctx, tx, key, indexBody); err != nil {
-				return err
-			}
-		}
 		mode = mode.Perm()
 		if existing && (s.kind.virtualTextFile() || s.kind == Space && revision != "") {
 			mode = previous.Mode
@@ -606,7 +584,7 @@ func (s *ScopedStore) writeSource(ctx context.Context, account, name string, sou
 		if !existing {
 			return s.createFiles(ctx, tx, account, []fileEntry{entry})
 		}
-		changed := digest != source.SHA256 && digest != source.SHA512 || previous.Mode != mode
+		changed := digest != source.SHA512 || previous.Mode != mode
 		if err := s.overwriteFile(ctx, tx, entry, previous.header, changed); err != nil {
 			return err
 		}
@@ -650,26 +628,17 @@ func (s *ScopedStore) createDirectory(ctx context.Context, tx *ent.Tx, account, 
 }
 
 func (s *ScopedStore) Mkdir(ctx context.Context, account, name string, mode fs.FileMode, parents bool) error {
-	if s.kind == Index || s.kind == HomeGreetings {
+	if s.kind == HomeGreetings {
 		return fs.ErrPermission
 	}
 	name, err := s.clean(name)
 	if err != nil {
 		return err
 	}
-	if s.kind.virtualTextFile() || s.kind == LegacyInstructions || name == "/" && s.kind != Space {
+	if s.kind.virtualTextFile() || name == "/" && s.kind != Space {
 		return fs.ErrPermission
 	}
-	if err := s.kind.validatePackPath(name, true); err != nil {
-		return err
-	}
-	ctx = capturePackHistory(ctx, s.kind, "mkdir")
 	return s.writeAccount(ctx, account, false, func(tx *ent.Tx) error {
-		if path.Dir(name) != "/" {
-			if err := s.requirePackRoot(ctx, tx.Client(), account, name); err != nil {
-				return err
-			}
-		}
 		if parents {
 			return s.makeDirs(ctx, tx, account, name, mode)
 		}
@@ -695,15 +664,11 @@ func (s *ScopedStore) Rename(ctx context.Context, account, oldName, newName stri
 	if strings.HasPrefix(newName, oldName+"/") {
 		return fs.ErrInvalid
 	}
-	if s.kind.isPack() && (path.Dir(oldName) == "/") != (path.Dir(newName) == "/") {
-		return fs.ErrPermission
-	}
 	if oldName == newName {
 		_, err := s.Stat(ctx, account, oldName)
 		return err
 	}
-	ctx = capturePackHistory(ctx, s.kind, "rename")
-	return s.writeAccount(ctx, account, false, func(tx *ent.Tx) error {
+	return s.writeUploads(ctx, account, func(tx *ent.Tx, uploads *[]string) error {
 		client := tx.Client()
 		if err := s.isDirectory(ctx, client, account, path.Dir(newName)); err != nil {
 			return err
@@ -711,7 +676,7 @@ func (s *ScopedStore) Rename(ctx context.Context, account, oldName, newName stri
 		if err := s.checkMissing(ctx, client, account, newName); err != nil {
 			return err
 		}
-		return s.renameTree(ctx, tx, account, oldName, newName)
+		return s.renameTree(ctx, tx, account, oldName, newName, uploads)
 	})
 }
 
@@ -729,11 +694,7 @@ func (s *ScopedStore) RenameReplacing(ctx context.Context, account, from, to str
 	if strings.HasPrefix(to, from+"/") || strings.HasPrefix(from, to+"/") {
 		return fs.ErrInvalid
 	}
-	if s.kind.isPack() && (path.Dir(from) == "/" || path.Dir(to) == "/") {
-		return fs.ErrPermission
-	}
-	ctx = capturePackHistory(ctx, s.kind, "rename")
-	return s.writeAccount(ctx, account, s.kind != Space, func(tx *ent.Tx) error {
+	return s.writeUploads(ctx, account, func(tx *ent.Tx, uploads *[]string) error {
 		client := tx.Client()
 		source, err := s.stat(ctx, client, account, from)
 		if err != nil || from == to {
@@ -754,11 +715,11 @@ func (s *ScopedStore) RenameReplacing(ctx context.Context, account, from, to str
 		case !errors.Is(err, fs.ErrNotExist):
 			return err
 		}
-		return s.renameTree(ctx, tx, account, from, to)
+		return s.renameTree(ctx, tx, account, from, to, uploads)
 	})
 }
 
-func (s *ScopedStore) renameTree(ctx context.Context, tx *ent.Tx, account, from, to string) error {
+func (s *ScopedStore) renameTree(ctx context.Context, tx *ent.Tx, account, from, to string, uploads *[]string) error {
 	if err := s.checkProjectFolders(ctx, tx, account, from); err != nil {
 		return err
 	}
@@ -771,7 +732,7 @@ func (s *ScopedStore) renameTree(ctx context.Context, tx *ent.Tx, account, from,
 			return err
 		}
 	}
-	return nil
+	return s.syncMovedTitles(ctx, tx, account, entries, uploads)
 }
 
 func (s *ScopedStore) checkMissing(ctx context.Context, client *ent.Client, account, name string) error {
@@ -791,7 +752,6 @@ func (s *ScopedStore) SetMetadata(ctx context.Context, account, name string, mod
 	if err != nil {
 		return err
 	}
-	ctx = capturePackHistory(ctx, s.kind, "meta")
 	return s.writeAccount(ctx, account, false, func(tx *ent.Tx) error {
 		entry, err := s.findFile(ctx, tx.Client(), account, name)
 		if err != nil {
@@ -821,13 +781,10 @@ func (s *ScopedStore) Copy(ctx context.Context, account, from, to string) error 
 	if from == to || strings.HasPrefix(to, from+"/") {
 		return fs.ErrInvalid
 	}
-	if s.kind.isPack() && (path.Dir(from) == "/") != (path.Dir(to) == "/") {
-		return fs.ErrPermission
-	}
-	ctx = capturePackHistory(ctx, s.kind, "copy")
-	return s.writeAccount(ctx, account, false, func(tx *ent.Tx) error { return s.copyTree(ctx, tx, account, from, to) })
+	return s.writeUploads(ctx, account, func(tx *ent.Tx, uploads *[]string) error { return s.copyTree(ctx, tx, account, from, to, uploads) })
 }
-func (s *ScopedStore) copyTree(ctx context.Context, tx *ent.Tx, account, from, to string) error {
+
+func (s *ScopedStore) copyTree(ctx context.Context, tx *ent.Tx, account, from, to string, uploads *[]string) error {
 	client := tx.Client()
 	if err := s.isDirectory(ctx, client, account, path.Dir(to)); err != nil {
 		return err
@@ -852,7 +809,10 @@ func (s *ScopedStore) copyTree(ctx context.Context, tx *ent.Tx, account, from, t
 	if err := s.checkQuota(ctx, client, account, size, now.UnixMilli()); err != nil {
 		return err
 	}
-	return s.createFiles(ctx, tx, account, entries)
+	if err := s.createFiles(ctx, tx, account, entries); err != nil {
+		return err
+	}
+	return s.syncMovedTitles(ctx, tx, account, entries, uploads)
 }
 
 func (s *ScopedStore) moveEntries(ctx context.Context, client *ent.Client, account, from, to string) ([]fileEntry, error) {
@@ -869,9 +829,6 @@ func (s *ScopedStore) moveEntries(ctx context.Context, client *ent.Client, accou
 		entry.Path = to + strings.TrimPrefix(entry.Path, from)
 		if len(entry.Path) > 4096 {
 			return nil, fs.ErrInvalid
-		}
-		if err := s.validateMovedPackEntry(ctx, *entry); err != nil {
-			return nil, err
 		}
 	}
 	return entries, nil
@@ -935,13 +892,13 @@ func (s *ScopedStore) SearchFiles(ctx context.Context, account, root, term, curs
 	var entries []Entry
 	err = s.db.Read(ctx, func(tx *ent.Tx) error {
 		client := tx.Client()
-		if s.kind == ProjectInstructions && root != "/" {
-			return requireProjectInstructions(ctx, client, account, root)
-		}
 		order := []file.OrderOption{ent.Desc(file.FieldModifiedAt), ent.Asc(file.FieldPath)}
 		batch := target
+		var children func(*sql.Selector)
 		if term == "" {
-			if err := s.isDirectory(ctx, client, account, root); err != nil {
+			var err error
+			children, err = s.directoryChildren(ctx, client, account, root)
+			if err != nil {
 				return err
 			}
 			order = order[1:]
@@ -950,7 +907,7 @@ func (s *ScopedStore) SearchFiles(ctx context.Context, account, root, term, curs
 			filter := func(selector *sql.Selector) {
 				column := selector.C(file.FieldPath)
 				if term == "" {
-					s.children(prefix)(selector)
+					children(selector)
 					if len(after.Path) != 0 {
 						selector.Where(sql.GT(column, after.Path))
 					}
@@ -976,7 +933,7 @@ func (s *ScopedStore) SearchFiles(ctx context.Context, account, root, term, curs
 			}
 			files, err := s.nodes(client, account).Where(filter).Order(order...).Limit(batch).WithBlob().
 				Select(file.FieldPublicID, file.FieldPath, file.FieldMode, file.FieldModifiedAt,
-					file.FieldDigest, file.FieldMeta, file.FieldMetaRevision).All(ctx)
+					file.FieldDigest, file.FieldMeta, file.FieldMetaRevision, file.FieldOkfHeader, file.FieldMediaClass).All(ctx)
 			if err != nil {
 				return err
 			}
@@ -986,16 +943,7 @@ func (s *ScopedStore) SearchFiles(ctx context.Context, account, root, term, curs
 				if term != "" && !strings.Contains(asciiLower(strings.TrimPrefix(name, prefix)), term) {
 					continue
 				}
-				if s.kind == ProjectInstructions {
-					err := requireProjectInstructions(ctx, client, account, name)
-					if errors.Is(err, fs.ErrNotExist) {
-						continue
-					}
-					if err != nil {
-						return err
-					}
-				}
-				entries = append(entries, nodeEntry(item).Entry)
+				entries = append(entries, s.entryView(nodeEntry(item)))
 				if len(entries) == target {
 					return nil
 				}

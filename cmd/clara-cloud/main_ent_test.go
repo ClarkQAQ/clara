@@ -18,6 +18,7 @@ import (
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
 	"clara/internal/testutil/postgresfixture"
+
 	"connectrpc.com/connect"
 )
 
@@ -89,7 +90,7 @@ func exerciseEntServerFlow(t *testing.T, dsn string) {
 	}
 	proof := "native Ent \u4fbf\u643a\u5168\u6587\u6d4b\u8bd5"
 	path := url.QueryEscape("/portable.md")
-	indexFile := address + "/api/library/index/file?path=" + path
+	indexFile := address + "/api/files?path=" + path
 	verifyEntIndex(t, ctx, httpClient, address, indexFile, proof, owner, visitor)
 
 	created, err := client.CreateConversation(ctx, testEntRequest(owner, &v1.CreateConversationRequest{Title: "Ent \u5de1\u68c0"}))
@@ -225,7 +226,7 @@ func requestEntInstructions(t *testing.T, ctx context.Context, client *http.Clie
 
 func verifyEntIndex(t *testing.T, ctx context.Context, client *http.Client, base, file, proof, owner, visitor string) {
 	t.Helper()
-	request, err := http.NewRequestWithContext(ctx, http.MethodPut, file, strings.NewReader("---\ntitle: "+proof+"\n---\n# Portable\nbodyonly"))
+	request, err := http.NewRequestWithContext(ctx, http.MethodPut, file, strings.NewReader("---\ntype: memory\ntitle: portable\ndescription: "+proof+"\n---\n# Portable\nbodyonly"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -244,7 +245,7 @@ func verifyEntIndex(t *testing.T, ctx context.Context, client *http.Client, base
 		token, term string
 		want        int
 	}{{owner, proof, 1}, {visitor, proof, 0}, {owner, "bodyonly", 0}} {
-		request, err = http.NewRequestWithContext(ctx, http.MethodGet, base+"/api/library/index?term="+url.QueryEscape(account.term), nil)
+		request, err = http.NewRequestWithContext(ctx, http.MethodGet, base+"/api/library/entries?q="+url.QueryEscape(account.term), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -254,15 +255,15 @@ func verifyEntIndex(t *testing.T, ctx context.Context, client *http.Client, base
 			t.Fatal(err)
 		}
 		var page struct {
-			Files []struct {
+			Entries []struct {
 				Path string
 			}
 		}
 		err = json.NewDecoder(response.Body).Decode(&page)
 		response.Body.Close()
-		if err != nil || response.StatusCode != http.StatusOK || len(page.Files) != account.want ||
-			(account.want > 0 && page.Files[0].Path != "/portable.md") {
-			t.Fatalf("index search: HTTP %d, %d hits (want %d), %v", response.StatusCode, len(page.Files), account.want, err)
+		if err != nil || response.StatusCode != http.StatusOK || len(page.Entries) != account.want ||
+			(account.want > 0 && page.Entries[0].Path != "/portable.md") {
+			t.Fatalf("index search: HTTP %d, %d hits (want %d), %v", response.StatusCode, len(page.Entries), account.want, err)
 		}
 	}
 }

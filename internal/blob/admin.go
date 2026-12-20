@@ -6,19 +6,17 @@ import (
 	"encoding/json"
 	"io/fs"
 	"path"
-	"slices"
 	"strings"
 	"time"
 
 	"clara/internal/db/ent"
+	"clara/internal/db/ent/archiveobject"
 	storedblob "clara/internal/db/ent/blob"
 	"clara/internal/db/ent/file"
 	"clara/internal/db/ent/predicate"
-	"clara/internal/db/ent/specialfile"
 	"clara/internal/db/ent/trashfile"
 	"clara/internal/db/ent/trashitem"
-	"clara/internal/db/ent/wikipage"
-	"clara/internal/db/ent/wikispace"
+
 	"entgo.io/ent/dialect/sql"
 )
 
@@ -54,7 +52,10 @@ func decodeAdminCursor(cursor string, v any) error {
 }
 
 func unreferencedObject() predicate.Blob {
-	return storedblob.And(storedblob.Not(storedblob.HasFiles()), storedblob.Not(storedblob.HasSpecialFiles()), storedblob.Not(storedblob.HasTrashFiles()))
+	return storedblob.And(func(q *sql.Selector) {
+		a := sql.Dialect(q.Dialect()).Table(archiveobject.Table)
+		q.Where(sql.NotIn(q.C(storedblob.FieldID), sql.Dialect(q.Dialect()).Select(a.C(archiveobject.FieldDigest)).From(a)))
+	}, storedblob.Not(storedblob.HasFiles()), storedblob.Not(storedblob.HasTrashFiles()))
 }
 
 func (s *Store) AdminList(ctx context.Context, filter AdminFilter) ([]AdminObject, string, error) {
@@ -148,14 +149,13 @@ func (s *Store) AdminList(ctx context.Context, filter AdminFilter) ([]AdminObjec
 // Keep the union limited to the requested digests before applying window functions.
 func referenceRows(dialect string, keys []string) *sql.Selector {
 	d := sql.Dialect(dialect)
-	active := d.SelectExpr(sql.Raw("0 AS source, id, digest, account_id, kind, path, library_name")).From(d.Table(file.Table))
-	special := d.SelectExpr(sql.Raw("1 AS source, id, digest, account_id, kind, path, '' AS library_name")).From(d.Table(specialfile.Table))
+	active := d.SelectExpr(sql.Raw("0 AS source, id, digest, account_id, namespace AS kind, path, library_name")).From(d.Table(file.Table))
 	t, item := d.Table(trashfile.Table).As("t"), d.Table(trashitem.Table).As("i")
-	trash := d.SelectExpr(sql.Raw("2 AS source, t.id, t.digest, i.account_id, t.kind, t.path, '' AS library_name")).From(t).Join(item).On(t.C(trashfile.FieldItemID), item.C(trashitem.FieldID))
-	for _, query := range []*sql.Selector{active, special, trash} {
+	trash := d.SelectExpr(sql.Raw("2 AS source, t.id, t.digest, i.account_id, t.namespace AS kind, t.path, '' AS library_name")).From(t).Join(item).On(t.C(trashfile.FieldItemID), item.C(trashitem.FieldID))
+	for _, query := range []*sql.Selector{active, trash} {
 		sql.FieldIn(storedblob.FieldID, keys...)(query)
 	}
-	return active.UnionAll(special).UnionAll(trash).As("refs")
+	return active.UnionAll(trash).As("refs")
 }
 
 type referenceInfo struct {
@@ -249,7 +249,7 @@ func (s *Store) AdminReferences(ctx context.Context, digest, cursor string) ([]A
 		if err != nil {
 			return err
 		}
-		return markWikiTrash(ctx, tx, rows)
+		return nil
 	})
 	var next string
 	if len(rows) > adminPageSize {
@@ -259,38 +259,6 @@ func (s *Store) AdminReferences(ctx context.Context, digest, cursor string) ([]A
 		next = encodeAdminCursor(after)
 	}
 	return rows, next, err
-}
-
-// Trashed spaces and pages still own their files in the live namespace.
-func markWikiTrash(ctx context.Context, tx *ent.Tx, rows []AdminReference) error {
-	var spaces, pages []string
-	for _, r := range rows {
-		if Scope(r.Kind) == Knowledge {
-			space, page, _ := wikiDocument(string(r.Path))
-			spaces = append(spaces, space)
-			if page != "" {
-				pages = append(pages, page)
-			}
-		}
-	}
-	if len(spaces) == 0 {
-		return nil
-	}
-	deletedSpaces, err := tx.WikiSpace.Query().Where(wikispace.IDIn(spaces...), wikispace.DeletedAtGT(0)).IDs(ctx)
-	if err != nil {
-		return err
-	}
-	deletedPages, err := tx.WikiPage.Query().Where(wikipage.IDIn(pages...), wikipage.DeletedAtGT(0)).IDs(ctx)
-	if err != nil {
-		return err
-	}
-	for i, r := range rows {
-		if Scope(r.Kind) == Knowledge {
-			space, page, _ := wikiDocument(string(r.Path))
-			rows[i].Trashed = r.Trashed || slices.Contains(deletedSpaces, space) || slices.Contains(deletedPages, page)
-		}
-	}
-	return nil
 }
 
 func (s *Store) AdminContent(ctx context.Context, digest, name string) (DownloadContent, error) {

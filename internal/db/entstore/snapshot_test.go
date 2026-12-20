@@ -7,7 +7,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"hash"
 	"hash/crc32"
 	"io"
 	"maps"
@@ -19,10 +18,10 @@ import (
 	"clara/internal/db/ent/migrate"
 )
 
-func TestMigratedSnapshot(t *testing.T) {
-	source := os.Getenv("CLARA_MIGRATED_SNAPSHOT")
+func TestInstallationSnapshot(t *testing.T) {
+	source := os.Getenv("CLARA_INSTALLATION_SNAPSHOT")
 	if source == "" {
-		t.Skip("CLARA_MIGRATED_SNAPSHOT is not configured")
+		t.Skip("CLARA_INSTALLATION_SNAPSHOT is not configured")
 	}
 	info, err := os.Stat(source)
 	if err != nil || !info.IsDir() {
@@ -61,7 +60,7 @@ func TestMigratedSnapshot(t *testing.T) {
 	if !maps.Equal(before, after) {
 		for name, original := range before {
 			if after[name] != original {
-				t.Errorf("table %s changed after initialization of the migrated snapshot", name)
+				t.Errorf("table %s changed after initialization of the installation snapshot", name)
 			}
 		}
 	}
@@ -154,28 +153,25 @@ func verifySnapshotBlobs(ctx context.Context, root string, store *Store) error {
 		return err
 	}
 	for _, blob := range blobs {
-		if (len(blob.ID) != 2*sha256.Size && len(blob.ID) != 2*sha512.Size) || strings.ToLower(blob.ID) != blob.ID {
-			return errors.New("unexpected migrated blob ID")
+		if len(blob.ID) != 2*sha512.Size || strings.ToLower(blob.ID) != blob.ID {
+			return errors.New("unexpected stored blob ID")
 		}
 		if _, err := hex.DecodeString(blob.ID); err != nil {
-			return errors.New("invalid migrated blob ID")
+			return errors.New("invalid stored blob ID")
 		}
 		path := filepath.Join(root, "blobs", blob.ID[:2], blob.ID[2:])
 		file, err := os.Open(path)
 		if err != nil {
 			return err
 		}
-		var hash hash.Hash = sha256.New()
-		if len(blob.ID) == 2*sha512.Size {
-			hash = sha512.New()
-		}
+		hash := sha512.New()
 		crc := crc32.NewIEEE()
 		size, err := io.Copy(io.MultiWriter(hash, crc), file)
 		if err := errors.Join(err, file.Close()); err != nil {
 			return err
 		}
 		if size != blob.Size || int64(crc.Sum32()) != blob.Checksum || hex.EncodeToString(hash.Sum(nil)) != blob.ID {
-			return errors.New("migrated blob failed size or integrity verification")
+			return errors.New("stored blob failed size or integrity verification")
 		}
 	}
 	return nil

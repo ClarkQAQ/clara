@@ -31,6 +31,10 @@ func TestDirectoryListingsPastTenThousandEntries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	folderID, err := ResolveFileID(ctx, db.Client, folder.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
 	const count = 10001
 	var attachment ChatFile
 	if err := db.Write(ctx, func(tx *ent.Tx) error {
@@ -44,9 +48,9 @@ func TestDirectoryListingsPastTenThousandEntries(t *testing.T) {
 				rows := make([]*ent.FileCreate, 0, fileBatchSize)
 				for i := offset; i < min(count, offset+fileBatchSize); i++ {
 					name := fmt.Sprintf("/%05d", count-1-i)
-					entry := tx.File.Create().SetAccountID("one").SetKind(string(scope)).SetMode(0644).SetModifiedAt(1).SetDigest(digest)
+					entry := tx.File.Create().SetAccountID("one").SetNamespace(string(scope)).SetMode(0644).SetModifiedAt(1).SetDigest(digest)
 					if scope == Space {
-						entry.SetPath([]byte("/shared" + name))
+						entry.SetPath([]byte("/shared" + name)).SetLibraryParentID(folderID)
 					} else {
 						entry.SetPath([]byte(ConversationFileRoot + "/group" + name)).SetOriginConversationID(chat.ID)
 					}

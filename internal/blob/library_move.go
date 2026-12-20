@@ -27,7 +27,7 @@ func (s *Store) MoveLibraryNodes(ctx context.Context, actor string, ids []string
 			nodeIDs = append(nodeIDs, id)
 		}
 	}
-	return s.writeAccount(ctx, actor, false, func(tx *ent.Tx) error {
+	return s.writeUploads(ctx, actor, func(tx *ent.Tx, uploads *[]string) error {
 		parent := "/"
 		if parentID != "root" {
 			folder, err := s.LibraryEntryTx(ctx, tx, actor, parentID)
@@ -50,7 +50,7 @@ func (s *Store) MoveLibraryNodes(ctx context.Context, actor string, ids []string
 		folders := make(map[string]bool)
 		for batch := range slices.Chunk(nodeIDs, fileBatchSize) {
 			rows, err := access.base(client, "", false).Where(file.PublicIDIn(batch...)).
-				Select(file.FieldAccountID, file.FieldKind, file.FieldLibraryKind, file.FieldPath).All(ctx)
+				Select(file.FieldAccountID, file.FieldNamespace, file.FieldMediaClass, file.FieldPath).All(ctx)
 			if err != nil {
 				return err
 			}
@@ -58,7 +58,7 @@ func (s *Store) MoveLibraryNodes(ctx context.Context, actor string, ids []string
 				return fs.ErrNotExist
 			}
 			for _, row := range rows {
-				if row.AccountID != actor || Scope(row.Kind) != Space {
+				if row.AccountID != actor || Scope(row.Namespace) != Space {
 					return fs.ErrPermission
 				}
 				from, err := store.mutableTree(string(row.Path))
@@ -66,7 +66,7 @@ func (s *Store) MoveLibraryNodes(ctx context.Context, actor string, ids []string
 					return err
 				}
 				sources = append(sources, from)
-				if row.LibraryKind == "folder" {
+				if row.MediaClass == "folder" {
 					folders[from] = true
 				}
 			}
@@ -89,7 +89,7 @@ func (s *Store) MoveLibraryNodes(ctx context.Context, actor string, ids []string
 			if err := store.checkMissing(ctx, client, actor, to); err != nil {
 				return err
 			}
-			if err := store.renameTree(ctx, tx, actor, from, to); err != nil {
+			if err := store.renameTree(ctx, tx, actor, from, to, uploads); err != nil {
 				return err
 			}
 		}

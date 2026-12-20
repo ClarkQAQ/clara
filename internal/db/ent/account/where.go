@@ -1330,29 +1330,6 @@ func HasSidebarVersionsWith(preds ...predicate.SidebarVersion) predicate.Account
 	})
 }
 
-// HasSpecialFiles applies the HasEdge predicate on the "special_files" edge.
-func HasSpecialFiles() predicate.Account {
-	return predicate.Account(func(s *sql.Selector) {
-		step := sqlgraph.NewStep(
-			sqlgraph.From(Table, FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, SpecialFilesTable, SpecialFilesColumn),
-		)
-		sqlgraph.HasNeighbors(s, step)
-	})
-}
-
-// HasSpecialFilesWith applies the HasEdge predicate on the "special_files" edge with a given conditions (other predicates).
-func HasSpecialFilesWith(preds ...predicate.SpecialFile) predicate.Account {
-	return predicate.Account(func(s *sql.Selector) {
-		step := newSpecialFilesStep()
-		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
-			for _, p := range preds {
-				p(s)
-			}
-		})
-	})
-}
-
 // HasSSHKeys applies the HasEdge predicate on the "ssh_keys" edge.
 func HasSSHKeys() predicate.Account {
 	return predicate.Account(func(s *sql.Selector) {

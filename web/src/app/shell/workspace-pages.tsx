@@ -54,15 +54,15 @@ export function WorkspacePages({shell, routes, dockState, page, showPlans, setSh
       subscriptionName={planName}
       account={account} openSetting={openSettings} updateAccount={setAccount} revokeCurrent={logout}
       securityReturn={securityReturn} consumeSecurityReturn={consumeSecurityReturn} />}
-    {page === 'spaces' && spaceRoute && !spaceRoute.spaceId && !spaceRoute.view && <section className="library-workspace">
-      {sharedRoute ? <SharedStoragePage accountId={account.id} entryId={sharedRoute.entryId} openEntry={updateSharedStorage} returnToLibrary={() => openSpace()} /> :
+    {page === 'spaces' && spaceRoute && !spaceRoute.pageId && !spaceRoute.view && <section className="library-workspace">
+      {sharedRoute ? <SharedStoragePage navigate={openSpace} startChat={startLibraryChat} accountId={account.id} entryId={sharedRoute.entryId} openEntry={updateSharedStorage} returnToLibrary={() => openSpace()} /> :
         <LibraryBrowser accountId={account.id} key={searchFolderVersion}
           navigate={openSpace} trash={()=>openSpace({view:'trash'})}
           openShared={() => openLibrary('shared')} startChat={startLibraryChat} />}
 
     </section>}
     {page === 'spaces' && spaceRoute?.view === 'trash' && <TrashPage returnToLibrary={() => openSpace()} />}
-    {page === 'spaces' && spaceRoute && (spaceRoute.spaceId || spaceRoute.view === 'search') && <Suspense fallback={<section className="workspace-page" role="status">正在读取资料空间…</section>}>
+    {page === 'spaces' && spaceRoute && (spaceRoute.pageId || spaceRoute.view === 'search') && <Suspense fallback={<section className="workspace-page" role="status">正在读取资料空间…</section>}>
       <KnowledgeChatTargetContext value={setKnowledgeTarget}><KnowledgeSpaceView route={spaceRoute} navigate={openSpace} accountId={account.id} /></KnowledgeChatTargetContext>
     </Suspense>}
     {page==='schedule' && (
@@ -73,6 +73,6 @@ export function WorkspacePages({shell, routes, dockState, page, showPlans, setSh
         setView={setCalendarView} section={calendarSection} choose={openCalendar} />
     </Suspense>}
     {settings === 'archive' && <ArchivedChats conversations={conversations} open={id => choose('chat', id)} report={report} />}
-    {viewer.id && <LibraryFileView key={viewer.id} viewer={{...viewer,...fileReferences}} openChat={id=>choose('chat',id)}/>}
+    {viewer.id && <LibraryFileView key={viewer.id} accountId={account.id} viewer={{...viewer,...fileReferences}} openChat={id=>choose('chat',id)}/>}
   </>
 }

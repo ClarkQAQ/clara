@@ -16,7 +16,6 @@ import (
 	"clara/internal/db/ent/logingrant"
 	"clara/internal/db/ent/run"
 	"clara/internal/db/ent/session"
-	"clara/internal/db/ent/wikispace"
 	"clara/internal/db/entstore"
 )
 
@@ -158,13 +157,6 @@ func (s Service) deleteAccount(ctx context.Context, tx *ent.Tx, actor audit.Acto
 	if pendingBilling {
 		return ErrBusy
 	}
-	hasSpaces, err := tx.WikiSpace.Query().Where(wikispace.OwnerIDEQ(accountID), wikispace.DeletedAtEQ(0)).Exist(ctx)
-	if err != nil {
-		return err
-	}
-	if hasSpaces {
-		return ErrOwnsKnowledgeSpace
-	}
 	pending, err := tx.BillingOrder.Query().Where(bo.AccountIDEQ(accountID), bo.Or(bo.PaymentOpenEQ(true), bo.StateIn("pending", "processing", "scheduled"), bo.RefundStateEQ("pending"))).Exist(ctx)
 	if err != nil {
 		return err
@@ -302,7 +294,6 @@ func entAdminSession(ctx context.Context, tx *ent.Tx, tokenDigest string) (audit
 }
 
 var ErrProtected = apperror.New("account_protected", "The current account or last active administrator cannot be changed")
-var ErrOwnsKnowledgeSpace = apperror.New("account_owns_knowledge_space", "Transfer or remove the knowledge spaces owned by this account first")
 var ErrInactive = apperror.New("account_inactive", "The target account is disabled")
 var ErrDisplayName = apperror.New("display_name_invalid", "The display name must contain at most 80 characters and no control characters")
 var ErrBusy = apperror.New("account_busy", "The account has queued or active tasks or model requests")

@@ -64,7 +64,8 @@ func TestCreateProjectFolderUsesUniqueRootAndRollsBack(t *testing.T) {
 	if body, err := store.Read(ctx, "one", "/A-B-C-D"); err != nil || string(body) != "keep" {
 		t.Fatalf("existing file changed: %q, %v", body, err)
 	}
-	create(".agents", "/Project", nil)
+	create(".agents", "/.agents", nil)
+	create("", "/Project", nil)
 	create(".", "/Project-2", nil)
 	create("..", "/Project-3", nil)
 	create("  ", "/Project-4", nil)

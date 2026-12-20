@@ -35,7 +35,6 @@ import (
 	"clara/internal/db/ent/session"
 	"clara/internal/db/ent/sidebargroup"
 	"clara/internal/db/ent/sidebarversion"
-	"clara/internal/db/ent/specialfile"
 	"clara/internal/db/ent/sshkey"
 	"clara/internal/db/ent/trashitem"
 	"clara/internal/db/ent/trusteddevice"
@@ -686,21 +685,6 @@ func (_c *AccountCreate) SetNillableSidebarVersionsID(id *int64) *AccountCreate 
 // SetSidebarVersions sets the "sidebar_versions" edge to the SidebarVersion entity.
 func (_c *AccountCreate) SetSidebarVersions(v *SidebarVersion) *AccountCreate {
 	return _c.SetSidebarVersionsID(v.ID)
-}
-
-// AddSpecialFileIDs adds the "special_files" edge to the SpecialFile entity by IDs.
-func (_c *AccountCreate) AddSpecialFileIDs(ids ...int64) *AccountCreate {
-	_c.mutation.AddSpecialFileIDs(ids...)
-	return _c
-}
-
-// AddSpecialFiles adds the "special_files" edges to the SpecialFile entity.
-func (_c *AccountCreate) AddSpecialFiles(v ...*SpecialFile) *AccountCreate {
-	ids := make([]int64, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _c.AddSpecialFileIDs(ids...)
 }
 
 // AddSSHKeyIDs adds the "ssh_keys" edge to the SSHKey entity by IDs.
@@ -1421,22 +1405,6 @@ func (_c *AccountCreate) createSpec() (*Account, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(sidebarversion.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges = append(_spec.Edges, edge)
-	}
-	if nodes := _c.mutation.SpecialFilesIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   account.SpecialFilesTable,
-			Columns: []string{account.SpecialFilesColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(specialfile.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {

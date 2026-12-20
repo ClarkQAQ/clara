@@ -101,7 +101,7 @@ func (f *fileTools) Mkdir() tool.Tool {
 			})
 			return statToolResult(ctx, entry, err)
 		})
-	return f.describePaths(f.mkdir(base))
+	return f.describePaths(base)
 }
 
 func (f Files) localEntry(ctx context.Context, raw string, run func(context.Context, string) (blob.Entry, error)) (blob.Entry, error) {

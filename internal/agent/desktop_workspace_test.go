@@ -76,7 +76,7 @@ func TestTopLevelAgentDesktopWorkspace(t *testing.T) {
 				case 4:
 					return knowledgeFixtureCall(t, "exec_command", map[string]any{"cmd": command}), nil
 				case 5:
-					return knowledgeFixtureCall(t, "copy", map[string]any{"from": location + "/sample.txt", "to": "local:///mnt/space" + destination}), nil
+					return knowledgeFixtureCall(t, "copy", map[string]any{"from": location + "/sample.txt", "to": "local:///mnt" + destination}), nil
 				default:
 					return capture.Demo.Stream(ctx, call)
 				}

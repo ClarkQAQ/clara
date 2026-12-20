@@ -5,16 +5,16 @@ package ent
 import (
 	"clara/internal/db/ent/blob"
 	"clara/internal/db/ent/file"
-	"clara/internal/db/ent/indexdocument"
 	"clara/internal/db/ent/predicate"
-	"clara/internal/db/ent/specialfile"
 	"clara/internal/db/ent/trashfile"
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
 )
 
@@ -50,6 +50,24 @@ func (_u *BlobUpdate) SetNillableChecksum(v *int64) *BlobUpdate {
 // AddChecksum adds value to the "checksum" field.
 func (_u *BlobUpdate) AddChecksum(v int64) *BlobUpdate {
 	_u.mutation.AddChecksum(v)
+	return _u
+}
+
+// SetImageMeta sets the "image_meta" field.
+func (_u *BlobUpdate) SetImageMeta(v jsontext.Value) *BlobUpdate {
+	_u.mutation.SetImageMeta(v)
+	return _u
+}
+
+// AppendImageMeta appends value to the "image_meta" field.
+func (_u *BlobUpdate) AppendImageMeta(v jsontext.Value) *BlobUpdate {
+	_u.mutation.AppendImageMeta(v)
+	return _u
+}
+
+// ClearImageMeta clears the value of the "image_meta" field.
+func (_u *BlobUpdate) ClearImageMeta() *BlobUpdate {
+	_u.mutation.ClearImageMeta()
 	return _u
 }
 
@@ -110,40 +128,6 @@ func (_u *BlobUpdate) AddFiles(v ...*File) *BlobUpdate {
 	return _u.AddFileIDs(ids...)
 }
 
-// SetIndexDocumentsID sets the "index_documents" edge to the IndexDocument entity by ID.
-func (_u *BlobUpdate) SetIndexDocumentsID(id int64) *BlobUpdate {
-	_u.mutation.SetIndexDocumentsID(id)
-	return _u
-}
-
-// SetNillableIndexDocumentsID sets the "index_documents" edge to the IndexDocument entity by ID if the given value is not nil.
-func (_u *BlobUpdate) SetNillableIndexDocumentsID(id *int64) *BlobUpdate {
-	if id != nil {
-		_u = _u.SetIndexDocumentsID(*id)
-	}
-	return _u
-}
-
-// SetIndexDocuments sets the "index_documents" edge to the IndexDocument entity.
-func (_u *BlobUpdate) SetIndexDocuments(v *IndexDocument) *BlobUpdate {
-	return _u.SetIndexDocumentsID(v.ID)
-}
-
-// AddSpecialFileIDs adds the "special_files" edge to the SpecialFile entity by IDs.
-func (_u *BlobUpdate) AddSpecialFileIDs(ids ...int64) *BlobUpdate {
-	_u.mutation.AddSpecialFileIDs(ids...)
-	return _u
-}
-
-// AddSpecialFiles adds the "special_files" edges to the SpecialFile entity.
-func (_u *BlobUpdate) AddSpecialFiles(v ...*SpecialFile) *BlobUpdate {
-	ids := make([]int64, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _u.AddSpecialFileIDs(ids...)
-}
-
 // AddTrashFileIDs adds the "trash_files" edge to the TrashFile entity by IDs.
 func (_u *BlobUpdate) AddTrashFileIDs(ids ...int64) *BlobUpdate {
 	_u.mutation.AddTrashFileIDs(ids...)
@@ -183,33 +167,6 @@ func (_u *BlobUpdate) RemoveFiles(v ...*File) *BlobUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveFileIDs(ids...)
-}
-
-// ClearIndexDocuments clears the "index_documents" edge to the IndexDocument entity.
-func (_u *BlobUpdate) ClearIndexDocuments() *BlobUpdate {
-	_u.mutation.ClearIndexDocuments()
-	return _u
-}
-
-// ClearSpecialFiles clears all "special_files" edges to the SpecialFile entity.
-func (_u *BlobUpdate) ClearSpecialFiles() *BlobUpdate {
-	_u.mutation.ClearSpecialFiles()
-	return _u
-}
-
-// RemoveSpecialFileIDs removes the "special_files" edge to SpecialFile entities by IDs.
-func (_u *BlobUpdate) RemoveSpecialFileIDs(ids ...int64) *BlobUpdate {
-	_u.mutation.RemoveSpecialFileIDs(ids...)
-	return _u
-}
-
-// RemoveSpecialFiles removes "special_files" edges to SpecialFile entities.
-func (_u *BlobUpdate) RemoveSpecialFiles(v ...*SpecialFile) *BlobUpdate {
-	ids := make([]int64, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _u.RemoveSpecialFileIDs(ids...)
 }
 
 // ClearTrashFiles clears all "trash_files" edges to the TrashFile entity.
@@ -281,6 +238,17 @@ func (_u *BlobUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.AddedChecksum(); ok {
 		_spec.AddField(blob.FieldChecksum, field.TypeInt64, value)
 	}
+	if value, ok := _u.mutation.ImageMeta(); ok {
+		_spec.SetField(blob.FieldImageMeta, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedImageMeta(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, blob.FieldImageMeta, value)
+		})
+	}
+	if _u.mutation.ImageMetaCleared() {
+		_spec.ClearField(blob.FieldImageMeta, field.TypeJSON)
+	}
 	if value, ok := _u.mutation.Size(); ok {
 		_spec.SetField(blob.FieldSize, field.TypeInt64, value)
 	}
@@ -331,80 +299,6 @@ func (_u *BlobUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(file.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Add = append(_spec.Edges.Add, edge)
-	}
-	if _u.mutation.IndexDocumentsCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2O,
-			Inverse: false,
-			Table:   blob.IndexDocumentsTable,
-			Columns: []string{blob.IndexDocumentsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(indexdocument.FieldID, field.TypeInt64),
-			},
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.IndexDocumentsIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2O,
-			Inverse: false,
-			Table:   blob.IndexDocumentsTable,
-			Columns: []string{blob.IndexDocumentsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(indexdocument.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Add = append(_spec.Edges.Add, edge)
-	}
-	if _u.mutation.SpecialFilesCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   blob.SpecialFilesTable,
-			Columns: []string{blob.SpecialFilesColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(specialfile.FieldID, field.TypeInt64),
-			},
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.RemovedSpecialFilesIDs(); len(nodes) > 0 && !_u.mutation.SpecialFilesCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   blob.SpecialFilesTable,
-			Columns: []string{blob.SpecialFilesColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(specialfile.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.SpecialFilesIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   blob.SpecialFilesTable,
-			Columns: []string{blob.SpecialFilesColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(specialfile.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {
@@ -500,6 +394,24 @@ func (_u *BlobUpdateOne) AddChecksum(v int64) *BlobUpdateOne {
 	return _u
 }
 
+// SetImageMeta sets the "image_meta" field.
+func (_u *BlobUpdateOne) SetImageMeta(v jsontext.Value) *BlobUpdateOne {
+	_u.mutation.SetImageMeta(v)
+	return _u
+}
+
+// AppendImageMeta appends value to the "image_meta" field.
+func (_u *BlobUpdateOne) AppendImageMeta(v jsontext.Value) *BlobUpdateOne {
+	_u.mutation.AppendImageMeta(v)
+	return _u
+}
+
+// ClearImageMeta clears the value of the "image_meta" field.
+func (_u *BlobUpdateOne) ClearImageMeta() *BlobUpdateOne {
+	_u.mutation.ClearImageMeta()
+	return _u
+}
+
 // SetSize sets the "size" field.
 func (_u *BlobUpdateOne) SetSize(v int64) *BlobUpdateOne {
 	_u.mutation.ResetSize()
@@ -557,40 +469,6 @@ func (_u *BlobUpdateOne) AddFiles(v ...*File) *BlobUpdateOne {
 	return _u.AddFileIDs(ids...)
 }
 
-// SetIndexDocumentsID sets the "index_documents" edge to the IndexDocument entity by ID.
-func (_u *BlobUpdateOne) SetIndexDocumentsID(id int64) *BlobUpdateOne {
-	_u.mutation.SetIndexDocumentsID(id)
-	return _u
-}
-
-// SetNillableIndexDocumentsID sets the "index_documents" edge to the IndexDocument entity by ID if the given value is not nil.
-func (_u *BlobUpdateOne) SetNillableIndexDocumentsID(id *int64) *BlobUpdateOne {
-	if id != nil {
-		_u = _u.SetIndexDocumentsID(*id)
-	}
-	return _u
-}
-
-// SetIndexDocuments sets the "index_documents" edge to the IndexDocument entity.
-func (_u *BlobUpdateOne) SetIndexDocuments(v *IndexDocument) *BlobUpdateOne {
-	return _u.SetIndexDocumentsID(v.ID)
-}
-
-// AddSpecialFileIDs adds the "special_files" edge to the SpecialFile entity by IDs.
-func (_u *BlobUpdateOne) AddSpecialFileIDs(ids ...int64) *BlobUpdateOne {
-	_u.mutation.AddSpecialFileIDs(ids...)
-	return _u
-}
-
-// AddSpecialFiles adds the "special_files" edges to the SpecialFile entity.
-func (_u *BlobUpdateOne) AddSpecialFiles(v ...*SpecialFile) *BlobUpdateOne {
-	ids := make([]int64, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _u.AddSpecialFileIDs(ids...)
-}
-
 // AddTrashFileIDs adds the "trash_files" edge to the TrashFile entity by IDs.
 func (_u *BlobUpdateOne) AddTrashFileIDs(ids ...int64) *BlobUpdateOne {
 	_u.mutation.AddTrashFileIDs(ids...)
@@ -630,33 +508,6 @@ func (_u *BlobUpdateOne) RemoveFiles(v ...*File) *BlobUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveFileIDs(ids...)
-}
-
-// ClearIndexDocuments clears the "index_documents" edge to the IndexDocument entity.
-func (_u *BlobUpdateOne) ClearIndexDocuments() *BlobUpdateOne {
-	_u.mutation.ClearIndexDocuments()
-	return _u
-}
-
-// ClearSpecialFiles clears all "special_files" edges to the SpecialFile entity.
-func (_u *BlobUpdateOne) ClearSpecialFiles() *BlobUpdateOne {
-	_u.mutation.ClearSpecialFiles()
-	return _u
-}
-
-// RemoveSpecialFileIDs removes the "special_files" edge to SpecialFile entities by IDs.
-func (_u *BlobUpdateOne) RemoveSpecialFileIDs(ids ...int64) *BlobUpdateOne {
-	_u.mutation.RemoveSpecialFileIDs(ids...)
-	return _u
-}
-
-// RemoveSpecialFiles removes "special_files" edges to SpecialFile entities.
-func (_u *BlobUpdateOne) RemoveSpecialFiles(v ...*SpecialFile) *BlobUpdateOne {
-	ids := make([]int64, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _u.RemoveSpecialFileIDs(ids...)
 }
 
 // ClearTrashFiles clears all "trash_files" edges to the TrashFile entity.
@@ -758,6 +609,17 @@ func (_u *BlobUpdateOne) sqlSave(ctx context.Context) (_node *Blob, err error) {
 	if value, ok := _u.mutation.AddedChecksum(); ok {
 		_spec.AddField(blob.FieldChecksum, field.TypeInt64, value)
 	}
+	if value, ok := _u.mutation.ImageMeta(); ok {
+		_spec.SetField(blob.FieldImageMeta, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedImageMeta(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, blob.FieldImageMeta, value)
+		})
+	}
+	if _u.mutation.ImageMetaCleared() {
+		_spec.ClearField(blob.FieldImageMeta, field.TypeJSON)
+	}
 	if value, ok := _u.mutation.Size(); ok {
 		_spec.SetField(blob.FieldSize, field.TypeInt64, value)
 	}
@@ -808,80 +670,6 @@ func (_u *BlobUpdateOne) sqlSave(ctx context.Context) (_node *Blob, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(file.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Add = append(_spec.Edges.Add, edge)
-	}
-	if _u.mutation.IndexDocumentsCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2O,
-			Inverse: false,
-			Table:   blob.IndexDocumentsTable,
-			Columns: []string{blob.IndexDocumentsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(indexdocument.FieldID, field.TypeInt64),
-			},
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.IndexDocumentsIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2O,
-			Inverse: false,
-			Table:   blob.IndexDocumentsTable,
-			Columns: []string{blob.IndexDocumentsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(indexdocument.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Add = append(_spec.Edges.Add, edge)
-	}
-	if _u.mutation.SpecialFilesCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   blob.SpecialFilesTable,
-			Columns: []string{blob.SpecialFilesColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(specialfile.FieldID, field.TypeInt64),
-			},
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.RemovedSpecialFilesIDs(); len(nodes) > 0 && !_u.mutation.SpecialFilesCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   blob.SpecialFilesTable,
-			Columns: []string{blob.SpecialFilesColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(specialfile.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.SpecialFilesIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   blob.SpecialFilesTable,
-			Columns: []string{blob.SpecialFilesColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(specialfile.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {

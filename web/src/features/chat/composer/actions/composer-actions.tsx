@@ -7,7 +7,7 @@ import { deviceAppearance } from '../../messages/inline-reference'
 import { type KnowledgeSelection } from '../../../knowledge/knowledge-api'
 import { composerMenu, previewSize, sourceLabels, type ComposerSearchPriority, type ComposerSource } from './composer-menu'
 import { nodeIcon } from '../../../library/browser/library-node-icon'
-import { ArrowLeftIcon, ChevronDownIcon, FileIcon, FoldersIcon, PaperclipIcon, StackIcon } from '../../../../shared/ui/openai-icons'
+import { ArrowLeftIcon, ChevronDownIcon, FileIcon, FoldersIcon, PaperclipIcon } from '../../../../shared/ui/openai-icons'
 import type { Skill } from '../../../../rpc/cloud/v1/workspace_pb'
 import { useActionPlacement } from './use-action-placement'
 
@@ -31,7 +31,7 @@ function actionAppearance(item: Action) {
     case 'chat': return {icon: MessageCircle, description}
     case 'device': return deviceAppearance(item.reference)
     case 'file': return {icon: nodeIcon(item.fileKind), description}
-    case 'wiki': return {icon: item.reference.pageId ? FileIcon : StackIcon, description}
+    case 'wiki': return {icon: FileIcon, description}
   }
 }
 
@@ -116,7 +116,7 @@ export function ComposerActions({ ref, query, priority, upload, files, pick, clo
     attachments: attachments.filter(item => matches(item, needle)),
     commands: (commands ?? []).filter(item => matches(item, needle)).map(item => ({...item, closeOnPick: true})),
     files: suggestions('files'), chats: suggestions('chats'), pages: suggestions('pages'),
-    spaces: suggestions('spaces'), devices: suggestions('devices'), skills: suggestions('skills'),
+    devices: suggestions('devices'), skills: suggestions('skills'),
   }, hint, expanded?.source)
   const activeIndex = activeId === undefined ? -1 : options.findIndex(({item}) => item.id === activeId && !item.disabled)
   const active = activeIndex === -1 ? options.findIndex(({item}) => !item.disabled) : activeIndex

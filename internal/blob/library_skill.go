@@ -17,6 +17,7 @@ type SkillMember struct {
 	Size      int64  `json:"size"`
 	Directory bool   `json:"directory"`
 }
+
 type LibrarySkill struct {
 	Revision    string        `json:"revision"`
 	Files       []SkillMember `json:"files"`
@@ -24,6 +25,7 @@ type LibrarySkill struct {
 	Description string        `json:"description"`
 	Body        string        `json:"body"`
 }
+
 type SkillFileChange struct {
 	Path      string  `json:"path"`
 	To        string  `json:"to"`
@@ -32,6 +34,7 @@ type SkillFileChange struct {
 	Text      *string `json:"text"`
 	Data      *[]byte `json:"data"`
 }
+
 type SkillEdit struct {
 	Revision    string            `json:"revision"`
 	Changes     []SkillFileChange `json:"changes"`
@@ -42,6 +45,9 @@ type SkillEdit struct {
 
 func skillManifest(raw string, edit SkillEdit) ([]byte, error) {
 	document, fields := mapFrontmatter(raw, len(raw))
+	if raw == "" {
+		fields["type"] = "skill"
+	}
 	changed := false
 	for key, value := range map[string]*string{"name": edit.Name, "description": edit.Description} {
 		if value != nil && fields[key] != *value {
@@ -71,12 +77,13 @@ func (s *Store) skillSnapshot(ctx context.Context, tx *ent.Tx, actor, id string)
 	if item.Kind != "skill" {
 		return item, out, "", fs.ErrInvalid
 	}
-	rows, err := s.Scope(SkillPacks).readTreeEntries(ctx, tx.Client(), item.OwnerID, item.Path, -1)
+	rows, err := s.Scope(Space).readTreeEntries(ctx, tx.Client(), item.OwnerID, item.Path, -1)
 	if err != nil {
 		return item, out, "", err
 	}
-	out.Revision = versionFor(rows)
-	var manifest string
+	// Companion edits can commit independently while the manifest is being coedited.
+	members := rows[:0]
+	var manifest, manifestRevision string
 	for _, r := range rows {
 		if r.Path == "/" {
 			continue
@@ -88,14 +95,19 @@ func (s *Store) skillSnapshot(ctx context.Context, tx *ent.Tx, actor, id string)
 				return item, out, "", err
 			}
 			manifest = string(body)
+			manifestRevision = *r.digest
+		} else {
+			members = append(members, r)
 		}
 	}
+	out.Revision = versionFor(members) + ":" + manifestRevision
 	document, fields := mapFrontmatter(manifest, len(manifest))
 	out.Body = document.body
-	out.Name, _ = fields["name"].(string)
+	out.Name = item.Name
 	out.Description, _ = fields["description"].(string)
 	return item, out, manifest, nil
 }
+
 func (s *Store) GetLibrarySkill(ctx context.Context, actor, id string) (LibrarySkill, error) {
 	var res LibrarySkill
 	s.mu.RLock()
@@ -107,41 +119,69 @@ func (s *Store) GetLibrarySkill(ctx context.Context, actor, id string) (LibraryS
 	})
 	return res, err
 }
+
 func skillMemberPath(root, name string) (string, error) {
 	if !fs.ValidPath(name) || name == "." || strings.Contains(name, "\\") {
 		return "", fs.ErrInvalid
 	}
 	return Clean(path.Join(root, name))
 }
+
 func (s *Store) SkillMemberContent(ctx context.Context, actor, id, name string) (DownloadContent, error) {
-	item, err := s.LibraryEntry(ctx, actor, id)
-	if err != nil {
-		return DownloadContent{}, err
-	}
-	if item.Kind != "skill" {
-		return DownloadContent{}, fs.ErrInvalid
-	}
-	rel, err := skillMemberPath(item.RelativePath, name)
-	if err != nil {
-		return DownloadContent{}, err
-	}
-	return s.PackDownloadMetadata(ctx, actor, item.PackID, rel)
+	var result DownloadContent
+	err := s.db.Read(ctx, func(tx *ent.Tx) error {
+		item, err := s.LibraryEntryTx(ctx, tx, actor, id)
+		if err != nil {
+			return err
+		}
+		if item.Kind != "skill" {
+			return fs.ErrInvalid
+		}
+		target, err := skillMemberPath(item.Path, name)
+		if err != nil {
+			return err
+		}
+		result, err = s.KnowledgeContent(ctx, tx.Client(), item.OwnerID, target)
+		return err
+	})
+	return result, err
 }
-func (s *Store) CreateLibrarySkill(ctx context.Context, actor, id, name string) (LibraryEntry, error) {
-	root, err := packName(name)
-	if err != nil {
-		return LibraryEntry{}, err
-	}
+
+func (s *Store) CreateLibrarySkill(ctx context.Context, actor, parentID, name string) (LibraryEntry, error) {
 	manifest, err := skillManifest("", SkillEdit{Name: &name})
 	if err != nil {
 		return LibraryEntry{}, err
 	}
-	err = s.ReplacePackTrees(ctx, actor, id, []TreeUpdate{{Root: root, Files: []TreeFile{{Path: "/SKILL.md", Mode: 0644, Body: manifest}}}})
-	if err != nil {
+	return s.CreateSkill(ctx, actor, parentID, name, manifest)
+}
+
+func (s *Store) CreateSkill(ctx context.Context, actor, parentID, name string, manifest []byte) (LibraryEntry, error) {
+	if !isSkillHeader(string(manifest)) {
+		return LibraryEntry{}, fs.ErrInvalid
+	}
+	if err := ValidateSkillManifest(ctx, bytes.NewReader(manifest)); err != nil {
 		return LibraryEntry{}, err
 	}
-	return s.LocateLibraryEntry(ctx, actor, LibraryLocator{PackID: id, RelativePath: root})
+	return s.createLibraryFolder(ctx, actor, parentID, name, manifest)
 }
+
+func (edit SkillEdit) matches(current string) bool {
+	if edit.Revision == current {
+		return true
+	}
+	if edit.Name != nil || edit.Description != nil || edit.Body != nil || len(edit.Changes) == 0 {
+		return false
+	}
+	for _, change := range edit.Changes {
+		if change.Path == "SKILL.md" || change.To == "SKILL.md" {
+			return false
+		}
+	}
+	oldFiles, _, valid := strings.Cut(edit.Revision, ":")
+	files, _, _ := strings.Cut(current, ":")
+	return valid && oldFiles == files
+}
+
 func (s *Store) SaveLibrarySkill(ctx context.Context, actor, id string, edit SkillEdit) (LibrarySkill, error) {
 	item, err := s.LibraryEntry(ctx, actor, id)
 	if err != nil {
@@ -150,8 +190,7 @@ func (s *Store) SaveLibrarySkill(ctx context.Context, actor, id string, edit Ski
 	if edit.Revision == "" {
 		return LibrarySkill{}, ErrVersionConflict
 	}
-	store := s.Scope(SkillPacks)
-	ctx = capturePackHistory(ctx, SkillPacks, "edit")
+	store := s.Scope(Space)
 	err = s.writeUploads(ctx, item.OwnerID, func(tx *ent.Tx, uploads *[]string) error {
 		item, current, manifest, err := s.skillSnapshot(ctx, tx, actor, id)
 		if err != nil {
@@ -160,7 +199,7 @@ func (s *Store) SaveLibrarySkill(ctx context.Context, actor, id string, edit Ski
 		if item.Role != "owner" && item.Role != "editor" {
 			return fs.ErrPermission
 		}
-		if current.Revision != edit.Revision {
+		if !edit.matches(current.Revision) {
 			return ErrVersionConflict
 		}
 		for _, change := range edit.Changes {
@@ -189,7 +228,7 @@ func (s *Store) SaveLibrarySkill(ctx context.Context, actor, id string, edit Ski
 				if _, err := store.stat(ctx, tx.Client(), item.OwnerID, target); err != nil {
 					return err
 				}
-				if err := store.renameTree(ctx, tx, item.OwnerID, target, to); err != nil {
+				if err := store.renameTree(ctx, tx, item.OwnerID, target, to, uploads); err != nil {
 					return err
 				}
 			case change.Remove:
@@ -201,9 +240,6 @@ func (s *Store) SaveLibrarySkill(ctx context.Context, actor, id string, edit Ski
 					return err
 				}
 			case change.Directory:
-				if err := store.kind.validatePackPath(target, true); err != nil {
-					return err
-				}
 				if err := store.makeDirs(ctx, tx, item.OwnerID, target, 0755); err != nil {
 					return err
 				}
@@ -218,6 +254,9 @@ func (s *Store) SaveLibrarySkill(ctx context.Context, actor, id string, edit Ski
 					return fs.ErrInvalid
 				}
 				if change.Path == "SKILL.md" {
+					if !isSkillHeader(string(data)) {
+						return fs.ErrInvalid
+					}
 					manifest = string(data)
 				}
 				if err := store.writeSkillMember(ctx, tx, uploads, item.OwnerID, target, data); err != nil {
@@ -234,29 +273,23 @@ func (s *Store) SaveLibrarySkill(ctx context.Context, actor, id string, edit Ski
 				return err
 			}
 		}
-		rows, err := store.readTreeEntries(ctx, tx.Client(), item.OwnerID, item.Path, s.values().Limits().TreeEntries)
-		var size int64
-		for _, r := range rows {
-			size += r.size
-		}
-		if size > int64(s.values().Limits().TreeBytes) {
-			return ErrTreeLimit
-		}
-		return err
+		return nil
 	})
 	if err != nil {
 		return LibrarySkill{}, err
 	}
 	return s.GetLibrarySkill(ctx, actor, id)
 }
+
 func (s *ScopedStore) writeSkillMember(ctx context.Context, tx *ent.Tx, uploads *[]string, owner, target string, data []byte) error {
-	if err := s.kind.validatePackPath(target, false); err != nil {
-		return err
-	}
-	if packSkillManifest(target) {
+	if skillManifestPath(target) {
 		if err := ValidateSkillManifest(ctx, bytes.NewReader(data)); err != nil {
 			return err
 		}
+	}
+	data, _, err := normalizedPrefix(target, data)
+	if err != nil {
+		return err
 	}
 	if err := s.checkSize(FileKind(data), int64(len(data))); err != nil {
 		return err

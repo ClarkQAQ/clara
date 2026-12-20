@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"io/fs"
+	"unicode/utf16"
+	"unicode/utf8"
 
 	"clara/pkg/model"
 	"clara/pkg/tool"
@@ -23,6 +25,42 @@ type workspaceEdit struct {
 }
 
 type editRevisionsKey struct{}
+type editSource struct {
+	revision string
+	body     []byte
+}
+type editRevisions map[string]editSource
+
+// The collaboration editor addresses the previous Markdown in UTF-16 units.
+func editRange(ctx context.Context, name string, updated []byte) (uint32, uint32) {
+	revisions, _ := ctx.Value(editRevisionsKey{}).(editRevisions)
+	before := revisions[name].body
+	var start, end uint32
+	for len(before) > 0 && len(updated) > 0 {
+		r, n := utf8.DecodeRune(before)
+		next, m := utf8.DecodeRune(updated)
+		if r != next {
+			break
+		}
+		start += uint32(utf16.RuneLen(r))
+		before, updated = before[n:], updated[m:]
+	}
+	for len(before) > 0 && len(updated) > 0 {
+		r, n := utf8.DecodeLastRune(before)
+		next, m := utf8.DecodeLastRune(updated)
+		if r != next {
+			break
+		}
+		before, updated = before[:len(before)-n], updated[:len(updated)-m]
+	}
+	end = start
+	for len(before) > 0 {
+		r, n := utf8.DecodeRune(before)
+		end += uint32(utf16.RuneLen(r))
+		before = before[n:]
+	}
+	return start, end
+}
 
 func (e workspaceEdit) Run(ctx context.Context, call model.ToolCall) (tool.Result, error) {
 	var input struct {
@@ -31,19 +69,13 @@ func (e workspaceEdit) Run(ctx context.Context, call model.ToolCall) (tool.Resul
 	if json.Unmarshal([]byte(call.Input), &input) == nil {
 		if patch, err := hashline.Parse(input.Input); err == nil {
 			for _, section := range patch.Sections {
-				if len(patch.Sections) > 1 && OperationID(ctx) != "" {
-					target, err := e.storage.target(corefs.Path(section.Path))
-					if err == nil && target.Scheme == "local" && pathIn(target.Path, WikiRoot) {
-						return tool.ErrorResult("Edit one knowledge page at a time."), nil
-					}
-				}
 				if err := e.validate(section); err != nil {
 					return tool.ErrorResult(err.Error()), nil
 				}
 			}
 		}
 	}
-	return e.Tool.Run(context.WithValue(ctx, editRevisionsKey{}, make(map[string]string)), call)
+	return e.Tool.Run(context.WithValue(ctx, editRevisionsKey{}, make(editRevisions)), call)
 }
 
 // A combined edit and move creates a new file before removing the source.

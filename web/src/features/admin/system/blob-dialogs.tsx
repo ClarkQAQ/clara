@@ -15,9 +15,9 @@ import { ReadOnlyFilePreview } from '../../documents/file-preview'
 import { AccountInfo, AccountLink } from '../admin-account-ref'
 
 const kinds: Record<string, string> = {
-  '': '文件', instructions: '自定义指令', resident_instructions: '个人 Agent 指令', legacy_instructions: '旧版指令',
-  skill_pack: '技能包', sticker_pack: '表情包', index: '记忆文档', knowledge: '知识空间', memory: '重要记忆',
-  project_instructions: '项目指令', home_greetings: '首页问候语', conversation_files: '会话文件',
+  '': '文件', instructions: '自定义指令', resident_instructions: '个人 Agent 指令',
+  memory: '重要记忆',
+  home_greetings: '首页问候语', conversation_files: '会话文件',
 }
 
 export async function downloadBlob(digest: string) {
@@ -140,9 +140,8 @@ export function BlobDeletion({digests, close, refresh}: {digests: string[]; clos
         {changed && !second && <span role="alert">引用已变化，请重新确认。</span>}
         {second ? <div role="alert" className="admin-blob-impact">
           <strong>将清理 {String(impact.accounts)} 个账号的 {String(impact.references)} 处引用，永久删除对应文件。</strong>
-          {!!impact.pages && <span>删除 {String(impact.pages)} 个 Wiki 页面及其附件、评论和修订。</span>}
+          {!!impact.pages && <span>删除 {String(impact.pages)} 个页面。</span>}
           {!!impact.skills && <span>删除 {String(impact.skills)} 个技能及其目录。</span>}
-          {!!impact.spaceResets && <span>清空 {String(impact.spaceResets)} 个知识空间的首页正文。</span>}
           {!!impact.additionalFiles && <span>额外删除 {String(impact.additionalFiles)} 个关联文件。</span>}
           <span>此操作无法撤销。</span>
         </div> : <>

@@ -13,6 +13,7 @@ import (
 	"clara/internal/db/entstore"
 	"clara/internal/knowledge"
 	v1 "clara/internal/rpc/cloud/v1"
+
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 )
@@ -24,11 +25,11 @@ func TestInlineComposerLifecycle(t *testing.T) {
 	app.Knowledge = knowledge.New(app.Auth.DB, app.Blobs)
 	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, agent.Demo{}, 1, slog.Default())
 	app.Agents.Knowledge = app.Knowledge
-	space, err := app.Knowledge.CreateSpace(ctx, "one", "Manuals", "")
+	space, err := app.Blobs.CreateLibraryNode(ctx, "one", "folder", "Manuals", "root")
 	if err != nil {
 		t.Fatal(err)
 	}
-	page, err := app.Knowledge.CreatePage(ctx, "one", space.ID, knowledge.CreatePageInput{Title: "Checklist"})
+	page, err := app.Knowledge.CreatePage(ctx, "one", knowledge.CreatePageInput{ParentID: space.ID, Title: "Checklist"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,10 +37,10 @@ func TestInlineComposerLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	skill := &v1.Skill{Name: "Review", Path: "/mnt/skill-packs/Writing/review/SKILL.md", EntryId: "entry", PackName: "Writing", Description: "Review a draft"}
+	skill := &v1.Skill{Name: "Review", Path: "/mnt/Writing/review/SKILL.md", EntryId: "entry", Description: "Review a draft"}
 	mention := &v1.ComposerPart{Value: &v1.ComposerPart_Skill{Skill: skill}}
 	wiki := &v1.ComposerPart{Value: &v1.ComposerPart_Wiki{Wiki: &v1.ComposerWiki{
-		SpaceId: space.ID, PageId: page.ID, Title: page.Title, Description: "Release steps", SpaceName: space.Name,
+		PageId: page.ID, Title: page.Title, Description: "Release steps",
 	}}}
 	text := func(value string) *v1.ComposerPart {
 		return &v1.ComposerPart{Value: &v1.ComposerPart_Text{Text: value}}
@@ -47,7 +48,7 @@ func TestInlineComposerLifecycle(t *testing.T) {
 	content := &v1.ComposerContent{Parts: []*v1.ComposerPart{text("📝 请"), mention, wiki, text("\n"), wiki, mention, text("。")}}
 	const draft = "📝 请ReviewChecklist\nChecklistReview。"
 	input := &v1.SendMessageRequest{Id: chat.ID, Text: "ignored", RequestId: "compose", ComposerContent: content,
-		Skills: []*v1.ComposerSkill{{Name: "stale"}}, KnowledgeReferences: []*v1.KnowledgeReference{{SpaceId: "stale"}}}
+		Skills: []*v1.ComposerSkill{{Name: "stale"}}, KnowledgeReferences: []*v1.KnowledgeReference{{PageId: "stale"}}}
 	first, err := app.SendMessage(ctx, wikiRequest(fixture, "one", input))
 	if err != nil {
 		t.Fatal(err)

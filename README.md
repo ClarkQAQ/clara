@@ -6,7 +6,7 @@ Clara Cloud provides a self-hosted workspace for conversations and personal Agen
 
 ## Clara Cloud
 
-Run conversation and personal Agents in a web workspace with files, knowledge spaces, and automations. Clara Cloud runs as a single Go service and uses SQLite by default.
+Run conversation and personal Agents in a web workspace with files, collaborative pages, and automations. Clara Cloud runs as a single Go service and uses SQLite by default.
 
 [Set up Cloud](docs/cloud/README.md) · [Configure a deployment](docs/cloud/configuration.md) · [Use Cloud](docs/cloud/usage.md) · [API](docs/cloud/api.md)
 

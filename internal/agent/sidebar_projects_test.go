@@ -27,7 +27,7 @@ func TestProjectSidebarCreateRetryAndDelete(t *testing.T) {
 	if err != nil || replayed.Version != created.Version || len(replayed.Projects) != 1 || same.ID != project.ID || same.FolderEntryID != project.FolderEntryID {
 		t.Fatalf("replayed creation = %+v, %+v, %v", replayed, same, err)
 	}
-	countTest(t, 1, s.DB.File.Query().Where(file.AccountIDEQ("one"), file.KindEQ(string(blob.Space))))
+	countTest(t, 1, s.DB.File.Query().Where(file.AccountIDEQ("one"), file.NamespaceEQ(string(blob.Space))))
 	if _, _, err := s.PutProject(ctx, "two", project.ID, nil, ProjectPatch{Title: &title}); !ent.IsNotFound(err) {
 		t.Fatalf("foreign project edit: %v", err)
 	}
@@ -45,8 +45,11 @@ func TestProjectSidebarCreateRetryAndDelete(t *testing.T) {
 	if _, err := s.Update(ctx, "one", chat.ID, nil, &archived, nil, true); err != nil {
 		t.Fatal(err)
 	}
-	name := blob.ProjectInstructionsFile(project.ID)
-	if err := s.Blobs.Scope(blob.ProjectInstructions).Write(ctx, "one", name, []byte("\u9879\u76ee\u89c4\u5219"), 0600, false, true); err != nil {
+	name, err := blob.ProjectInstructionsFile(ctx, s.DB.Client, "one", project.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Blobs.Write(ctx, "one", name, []byte("\u9879\u76ee\u89c4\u5219"), 0600, false, true); err != nil {
 		t.Fatal(err)
 	}
 	deleted, err := s.DeleteProject(ctx, "one", project.ID, &created.Version)
@@ -61,7 +64,7 @@ func TestProjectSidebarCreateRetryAndDelete(t *testing.T) {
 	if err != nil || folder.ID != project.FolderEntryID {
 		t.Fatalf("retained folder = %+v, %v", folder, err)
 	}
-	countTest(t, 0, s.DB.File.Query().Where(file.AccountIDEQ("one"), file.KindEQ(string(blob.ProjectInstructions))))
+	countTest(t, 1, s.DB.File.Query().Where(file.AccountIDEQ("one"), file.NamespaceEQ(string(blob.Space)), file.PathEQ([]byte(name))))
 }
 
 func TestAgentProjectSidebarReorderSynchronizesSort(t *testing.T) {

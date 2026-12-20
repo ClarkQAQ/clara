@@ -24,7 +24,7 @@ func TestConversationFileTransferAndDeletePreference(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const requestPath = "/mnt/files/fc3c6394-59f6-46b9-9f6e-053f156cbe8e/test.txt"
+	const requestPath = "/files/fc3c6394-59f6-46b9-9f6e-053f156cbe8e/test.txt"
 
 	prepare := fixture.request(t, "one", http.MethodPost, "/api/transfers/uploads",
 		[]byte(`{"target":{"kind":"conversation_upload","path":"`+requestPath+`"},"size":5}`), http.StatusOK)
@@ -41,7 +41,7 @@ func TestConversationFileTransferAndDeletePreference(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	oldPath := fmt.Sprintf("/mnt/files/%d/%s", oldID, node.Name)
+	oldPath := fmt.Sprintf("/files/%d/%s", oldID, node.Name)
 	fixture.request(t, "one", http.MethodGet, fmt.Sprintf("/api/library/references?id=%d", oldID), nil, http.StatusBadRequest)
 	fixture.request(t, "one", http.MethodGet, fmt.Sprintf("/api/library/entry?id=%d", oldID), nil, http.StatusBadRequest)
 	fixture.request(t, "one", http.MethodPost, "/api/transfers/downloads",

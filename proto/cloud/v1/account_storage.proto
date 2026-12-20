@@ -64,7 +64,7 @@ message StorageShare {
   // editor or viewer.
   string role = 4;
   bool directory = 5;
-  // file, folder, space, skill_pack, or sticker_pack.
+  // file, folder, page, skill, or sticker.
   string kind = 6;
   reserved 7 to 9;
   reserved "skill_version", "skill_enabled", "skill_update_available";

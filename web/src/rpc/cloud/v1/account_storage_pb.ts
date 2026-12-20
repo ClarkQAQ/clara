@@ -181,7 +181,7 @@ export type StorageShare = Message<"cloud.v1.StorageShare"> & {
   directory: boolean;
 
   /**
-   * file, folder, space, skill_pack, or sticker_pack.
+   * file, folder, page, skill, or sticker.
    *
    * @generated from field: string kind = 6;
    */

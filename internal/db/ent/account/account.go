@@ -96,8 +96,6 @@ const (
 	EdgeSidebarGroups = "sidebar_groups"
 	// EdgeSidebarVersions holds the string denoting the sidebar_versions edge name in mutations.
 	EdgeSidebarVersions = "sidebar_versions"
-	// EdgeSpecialFiles holds the string denoting the special_files edge name in mutations.
-	EdgeSpecialFiles = "special_files"
 	// EdgeSSHKeys holds the string denoting the ssh_keys edge name in mutations.
 	EdgeSSHKeys = "ssh_keys"
 	// EdgeTrashItems holds the string denoting the trash_items edge name in mutations.
@@ -340,13 +338,6 @@ const (
 	SidebarVersionsInverseTable = "sidebar_versions"
 	// SidebarVersionsColumn is the table column denoting the sidebar_versions relation/edge.
 	SidebarVersionsColumn = "account_id"
-	// SpecialFilesTable is the table that holds the special_files relation/edge.
-	SpecialFilesTable = "special_files"
-	// SpecialFilesInverseTable is the table name for the SpecialFile entity.
-	// It exists in this package in order to avoid circular dependency with the "specialfile" package.
-	SpecialFilesInverseTable = "special_files"
-	// SpecialFilesColumn is the table column denoting the special_files relation/edge.
-	SpecialFilesColumn = "account_id"
 	// SSHKeysTable is the table that holds the ssh_keys relation/edge.
 	SSHKeysTable = "ssh_keys"
 	// SSHKeysInverseTable is the table name for the SSHKey entity.
@@ -883,20 +874,6 @@ func BySidebarVersionsField(field string, opts ...sql.OrderTermOption) OrderOpti
 	}
 }
 
-// BySpecialFilesCount orders the results by special_files count.
-func BySpecialFilesCount(opts ...sql.OrderTermOption) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborsCount(s, newSpecialFilesStep(), opts...)
-	}
-}
-
-// BySpecialFiles orders the results by special_files terms.
-func BySpecialFiles(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newSpecialFilesStep(), append([]sql.OrderTerm{term}, terms...)...)
-	}
-}
-
 // BySSHKeysCount orders the results by ssh_keys count.
 func BySSHKeysCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -1160,13 +1137,6 @@ func newSidebarVersionsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(SidebarVersionsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2O, false, SidebarVersionsTable, SidebarVersionsColumn),
-	)
-}
-func newSpecialFilesStep() *sqlgraph.Step {
-	return sqlgraph.NewStep(
-		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(SpecialFilesInverseTable, FieldID),
-		sqlgraph.Edge(sqlgraph.O2M, false, SpecialFilesTable, SpecialFilesColumn),
 	)
 }
 func newSSHKeysStep() *sqlgraph.Step {

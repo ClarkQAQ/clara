@@ -168,7 +168,7 @@ func TestPinnedDeviceAndSFTP(t *testing.T) {
 			t.Fatalf("read %q in active SFTP workspace %+v: %v", filePath, output, err)
 		}
 	}
-	if output, err := runTool(fileTools.Copy(), map[string]string{"from": remoteFile, "to": "local:///output/fixture.txt"}); err != nil || output.IsError {
+	if output, err := runTool(fileTools.Copy(), map[string]string{"from": remoteFile, "to": "local:///mnt/output/fixture.txt"}); err != nil || output.IsError {
 		t.Fatalf("copy remote artifact %+v: %v", output, err)
 	}
 	if output, err := store.Read(ctx, "one", "/output/fixture.txt"); err != nil || string(output) != "data" {
@@ -182,17 +182,17 @@ func TestPinnedDeviceAndSFTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	remoteTreeURI := (&url.URL{Scheme: "sftp", Host: "fixture", Path: remoteTree}).String()
-	if output, err := runTool(fileTools.Copy(), map[string]string{"from": remoteTreeURI, "to": "local:///output/tree"}); err != nil || output.IsError {
+	if output, err := runTool(fileTools.Copy(), map[string]string{"from": remoteTreeURI, "to": "local:///mnt/output/tree"}); err != nil || output.IsError {
 		t.Fatalf("copy remote directory %+v: %v", output, err)
 	}
 	if output, err := store.Read(ctx, "one", "/output/tree/nested.txt"); err != nil || string(output) != "nested" {
 		t.Fatalf("copied local tree entry %q: %v", output, err)
 	}
-	glob, err := runTool(fileTools.Glob(), map[string]string{"path": "local:///output", "pattern": "/output/tree/nested.txt"})
+	glob, err := runTool(fileTools.Glob(), map[string]string{"path": "local:///mnt/output", "pattern": "/mnt/output/tree/nested.txt"})
 	if err != nil || glob.IsError || !strings.HasSuffix(glob.Content, "/output/tree/nested.txt") {
 		t.Fatalf("account-root glob from remote workspace %+v: %v", glob, err)
 	}
-	if output, err := runTool(fileTools.Glob(), map[string]string{"path": "local:///output", "pattern": glob.Content}); err != nil || output.IsError || output.Content != glob.Content {
+	if output, err := runTool(fileTools.Glob(), map[string]string{"path": "local:///mnt/output", "pattern": glob.Content}); err != nil || output.IsError || output.Content != glob.Content {
 		t.Fatalf("glob with returned canonical path %+v: %v", output, err)
 	}
 	if output, err := runTool(fileTools.Grep(), map[string]any{"path": ".", "query": "data", "include": []string{name}}); err != nil || output.IsError || !strings.Contains(output.Content, "fixture.txt:1:data") {
@@ -207,7 +207,7 @@ func TestPinnedDeviceAndSFTP(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "AGENTS.md"), []byte(remoteRules), 0600); err != nil {
 		t.Fatal(err)
 	}
-	read, err := runTool(fileTools.Read(), map[string]any{"path": "local:///output/fixture.txt", "anchored": true})
+	read, err := runTool(fileTools.Read(), map[string]any{"path": "local:///mnt/output/fixture.txt", "anchored": true})
 	if err != nil || read.IsError || !strings.Contains(read.Content, "account workspace rules") || strings.Contains(read.Content, "device workspace rules") {
 		t.Fatalf("local read through a remote working directory %+v: %v", read, err)
 	}

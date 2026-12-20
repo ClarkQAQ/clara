@@ -2,33 +2,32 @@ import { createContext, useContext, useLayoutEffect, type Dispatch, type RefObje
 import type { Conversation } from '../../../rpc/cloud/v1/conversations_pb'
 
 export type KnowledgeChatTarget = {
-  spaceId: string
-  pageId?: string
+  pageId: string
   dirty?: boolean
   editorRoot?: RefObject<HTMLDivElement | null>
 }
 
-export type KnowledgeChatReference = {spaceId: string; pageId: string}
+export type KnowledgeChatReference = {pageId: string}
 
 export const KnowledgeChatTargetContext = createContext<Dispatch<SetStateAction<KnowledgeChatTarget | undefined>> | undefined>(undefined)
 
 export function useKnowledgeChatTarget(target?: KnowledgeChatTarget) {
   const setTarget = useContext(KnowledgeChatTargetContext)
-  const {spaceId, pageId, dirty, editorRoot} = target ?? {}
+  const {pageId, dirty, editorRoot} = target ?? {}
   useLayoutEffect(() => {
-    setTarget?.(spaceId ? {spaceId, pageId, dirty, editorRoot} : undefined)
+    setTarget?.(pageId ? {pageId, dirty, editorRoot} : undefined)
     return () => setTarget?.(undefined)
-  }, [setTarget, spaceId, pageId, dirty, editorRoot])
+  }, [setTarget, pageId, dirty, editorRoot])
 }
 
 export function conversationKnowledgeContext(conversation?: Conversation): KnowledgeChatReference | undefined {
   const context = conversation?.meta?.context
-  if (!context || typeof context !== 'object' || Array.isArray(context) || context.kind !== 'knowledge' || typeof context.spaceId !== 'string' || !context.spaceId) return
-  return {spaceId: context.spaceId, pageId: typeof context.pageId === 'string' ? context.pageId : ''}
+  if (!context || typeof context !== 'object' || Array.isArray(context) || context.kind !== 'knowledge' || typeof context.pageId !== 'string' || !context.pageId) return
+  return {pageId: context.pageId}
 }
 
 export function knowledgeChatMeta(target: KnowledgeChatReference) {
-  return {context: {kind: 'knowledge', spaceId: target.spaceId, ...(target.pageId ? {pageId: target.pageId} : {})}}
+  return {context: {kind: 'knowledge', ...(target.pageId ? {pageId: target.pageId} : {})}}
 }
 
 export function isKnowledgeChatCandidate(conversation: Conversation) {
@@ -47,9 +46,9 @@ function groupChatChoices(conversations: readonly Conversation[], isRelated: (co
   return {related, recent}
 }
 
-export function knowledgeChatChoices(conversations: readonly Conversation[], spaceId: string) {
-  if (!spaceId) return {related: [], recent: []}
-  return groupChatChoices(conversations, item => conversationKnowledgeContext(item)?.spaceId === spaceId)
+export function knowledgeChatChoices(conversations: readonly Conversation[], pageId: string) {
+  if (!pageId) return {related: [], recent: []}
+  return groupChatChoices(conversations, item => conversationKnowledgeContext(item)?.pageId === pageId)
 }
 
 export function fileChatChoices(conversations: readonly Conversation[], refs?: readonly {id: string}[]) {

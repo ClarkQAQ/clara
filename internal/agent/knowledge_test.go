@@ -22,21 +22,21 @@ import (
 	"clara/pkg/model"
 )
 
-func testKnowledge(t *testing.T, body string) (*Service, knowledge.Space, knowledge.Page) {
+func testKnowledge(t *testing.T, body string) (*Service, blob.LibraryEntry, knowledge.Page) {
 	t.Helper()
 	s := testService(t)
 	space, page := createTestKnowledge(t, s, body)
 	return s, space, page
 }
 
-func createTestKnowledge(t *testing.T, s *Service, body string) (knowledge.Space, knowledge.Page) {
+func createTestKnowledge(t *testing.T, s *Service, body string) (blob.LibraryEntry, knowledge.Page) {
 	t.Helper()
 	s.Knowledge = knowledge.New(s.DB, s.Blobs)
-	space, err := s.Knowledge.CreateSpace(t.Context(), "one", "\u56e2\u961f\u624b\u518c", "")
+	space, err := s.Blobs.CreateLibraryNode(t.Context(), "one", "folder", "\u56e2\u961f\u624b\u518c", "root")
 	if err != nil {
 		t.Fatal(err)
 	}
-	page, err := s.Knowledge.CreatePage(t.Context(), "one", space.ID, knowledge.CreatePageInput{Title: "Atlas \u53d1\u5e03\u6d41\u7a0b", Markdown: body})
+	page, err := s.Knowledge.CreatePage(t.Context(), "one", knowledge.CreatePageInput{ParentID: space.ID, Title: "Atlas \u53d1\u5e03\u6d41\u7a0b", Markdown: body})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,14 +57,15 @@ func knowledgeFixtureCall(t *testing.T, name string, input map[string]any, prefi
 
 func wikiPageFixturePath(t *testing.T, s *Service, actor, space, pageID string) string {
 	t.Helper()
-	location, err := s.Knowledge.StoragePath(t.Context(), actor, space, pageID)
+	node, err := s.Blobs.LibraryEntry(t.Context(), actor, pageID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if path.Base(location) != "page.md" {
-		location = path.Join(location, "page.md")
+	location := path.Join(agentfs.MountRoot, node.Path)
+	if node.ShareID != "" {
+		location = path.Join(agentfs.SharedRoot, node.ShareID, node.RelativePath)
 	}
-	return (agentfs.Target{Scheme: "local", Path: path.Join(agentfs.WikiRoot, location)}).String()
+	return (agentfs.Target{Scheme: "local", Path: location}).String()
 }
 
 func TestKnowledgePageChatEditAndHistory(t *testing.T) {
@@ -88,15 +89,15 @@ func exerciseKnowledgePageChatEdit(t *testing.T, s *Service) {
 	space, page := createTestKnowledge(t, s, "\u6b64\u9875\u542b\u6709 "+rawSource+"\u3002\n")
 	file := wikiPageFixturePath(t, s, "one", space.ID, page.ID)
 	ctx := t.Context()
-	chat, err := s.GetOrCreatePageConversation(ctx, "one", space.ID, page.ID)
+	chat, err := s.GetOrCreatePageConversation(ctx, "one", page.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	opened, err := s.GetOrCreatePageConversation(ctx, "one", space.ID, page.ID)
+	opened, err := s.GetOrCreatePageConversation(ctx, "one", page.ID)
 	if err != nil || opened.ID != chat.ID {
 		t.Fatalf("page conversation was not reused: %+v, %v", opened, err)
 	}
-	if _, err := s.GetOrCreatePageConversation(ctx, "two", space.ID, page.ID); !errors.Is(err, fs.ErrNotExist) {
+	if _, err := s.GetOrCreatePageConversation(ctx, "two", page.ID); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("foreign account opened a page chat: %v", err)
 	}
 	ordinary := ordinaryTest(t, s)
@@ -104,7 +105,7 @@ func exerciseKnowledgePageChatEdit(t *testing.T, s *Service) {
 		t.Fatalf("ordinary chat rejected account-level knowledge access: %v", err)
 	}
 	s.Model = &capturedPromptModel{reply: func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
-		if !promptTool(call, "read") || !promptTool(call, "edit") || promptTool(call, knowledgeReadPageTool) || promptTool(call, knowledgeEditPageTool) {
+		if !promptTool(call, "read") || !promptTool(call, "edit") || promptTool(call, "knowledge_read_page") || promptTool(call, "knowledge_edit_page") {
 			t.Fatalf("missing tools on authorized edit step %d: %+v", step, call.Tools)
 		}
 		switch step {
@@ -113,7 +114,7 @@ func exerciseKnowledgePageChatEdit(t *testing.T, s *Service) {
 		case 2:
 			read := memoryToolResult(t, call, "read")
 			requirePromptText(t, read, rawSource)
-			requirePromptText(t, promptLayerText(call, model.MessageRoleUser), knowledgePageURL(space.ID, page.ID))
+			requirePromptText(t, promptLayerText(call, model.MessageRoleUser), knowledgePageURL(page.ID))
 			header, rest, _ := strings.Cut(read, "\n")
 			var line string
 			for row := range strings.SplitSeq(rest, "\n") {
@@ -143,8 +144,8 @@ func exerciseKnowledgePageChatEdit(t *testing.T, s *Service) {
 	if err := s.run(ctx, j); err != nil {
 		t.Fatal(err)
 	}
-	updated, err := s.Knowledge.GetPage(ctx, "one", space.ID, page.ID)
-	if err != nil || updated.Revision != page.Revision+1 || !strings.Contains(updated.Markdown, newText) || strings.Contains(updated.Markdown, rawSource) {
+	updated, err := s.Knowledge.GetPage(ctx, "one", page.ID)
+	if err != nil || updated.SessionID == page.SessionID || !strings.Contains(updated.Markdown, newText) || strings.Contains(updated.Markdown, rawSource) {
 		t.Fatalf("edit was not saved: %+v, %v", updated, err)
 	}
 	finished, err := s.DB.Run.Get(ctx, j.turn)
@@ -192,20 +193,20 @@ func exerciseKnowledgePageChatEdit(t *testing.T, s *Service) {
 func TestKnowledgeReferencesPreferSourcesAndRespectRevocation(t *testing.T) {
 	s, space, page := testKnowledge(t, "Atlas \u72ec\u6709\u6295\u4ea7\u65f6\u95f4 21:00\n")
 	ctx := t.Context()
-	other, err := s.Knowledge.CreatePage(ctx, "one", space.ID, knowledge.CreatePageInput{Title: "Atlas \u8d22\u52a1", Markdown: "\u53e6\u4e00\u4e2a\u9875\u9762"})
+	other, err := s.Knowledge.CreatePage(ctx, "one", knowledge.CreatePageInput{ParentID: space.ID, Title: "Atlas \u8d22\u52a1", Markdown: "\u53e6\u4e00\u4e2a\u9875\u9762"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	sharefixture.Join(t, ctx, s.Blobs, "one", "two", blob.ShareTarget{SpaceID: space.ID}, knowledge.RoleViewer)
+	sharefixture.Join(t, ctx, s.Blobs, "one", "two", blob.ShareTarget{EntryID: space.ID}, knowledge.RoleViewer)
 	file := wikiPageFixturePath(t, s, "two", space.ID, page.ID)
 	chat, err := s.Create(ctx, "two", "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Submit(ctx, "two", chat.ID, SubmitInput{Text: "\u9879\u76ee\u8d44\u6599", KnowledgeReferences: []KnowledgeReference{{SpaceID: "forged"}}}); !errors.Is(err, fs.ErrNotExist) {
+	if _, err := s.Submit(ctx, "two", chat.ID, SubmitInput{Text: "\u9879\u76ee\u8d44\u6599", KnowledgeReferences: []KnowledgeReference{{PageID: "libfile_01ma9r4969enwsxkzwr8g3adhn"}}}); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("forged reference accepted: %v", err)
 	}
-	if _, err := s.Submit(ctx, "two", chat.ID, SubmitInput{Text: "\u9879\u76ee\u8d44\u6599", KnowledgeReferences: []KnowledgeReference{{SpaceID: space.ID, PageID: page.ID}}}); err != nil {
+	if _, err := s.Submit(ctx, "two", chat.ID, SubmitInput{Text: "\u9879\u76ee\u8d44\u6599", KnowledgeReferences: []KnowledgeReference{{PageID: page.ID}}}); err != nil {
 		t.Fatal(err)
 	}
 	s.Model = &capturedPromptModel{reply: func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
@@ -214,14 +215,14 @@ func TestKnowledgeReferencesPreferSourcesAndRespectRevocation(t *testing.T) {
 		}
 		switch step {
 		case 1:
-			return knowledgeFixtureCall(t, "search", map[string]any{"query": "Atlas", "path": "local:///mnt/wiki"}), nil
+			return knowledgeFixtureCall(t, "search", map[string]any{"query": "Atlas", "path": "local:///shared", "type": "page"}), nil
 		case 2:
 			result := memoryToolResult(t, call, "search")
 			requirePromptText(t, result, page.ID)
 			if !strings.Contains(result, other.ID) {
 				t.Fatal("selected references incorrectly restricted account-wide search")
 			}
-			if err := s.Knowledge.RemoveMember(ctx, "one", space.ID, "two"); err != nil {
+			if err := s.Blobs.RemoveMember(ctx, "one", space.ID, "two"); err != nil {
 				t.Fatal(err)
 			}
 			return knowledgeFixtureCall(t, "read", map[string]any{"path": file}), nil
@@ -245,10 +246,10 @@ func TestKnowledgeReferencesPreferSourcesAndRespectRevocation(t *testing.T) {
 	}
 }
 
-func TestKnowledgeEditPreservesArgumentsAndRecoversReceipt(t *testing.T) {
-	s, space, page := testKnowledge(t, "\u9996\u6bb5\n")
+func TestFileEditPreservesArgumentsAndRequiresVerificationAfterInterruption(t *testing.T) {
+	s, _, page := testKnowledge(t, "\u9996\u6bb5\n")
 	ctx := t.Context()
-	chat, err := s.GetOrCreatePageConversation(ctx, "one", space.ID, page.ID)
+	chat, err := s.GetOrCreatePageConversation(ctx, "one", page.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -265,15 +266,10 @@ func TestKnowledgeEditPreservesArgumentsAndRecoversReceipt(t *testing.T) {
 	}
 	const callID = "pending-knowledge-edit"
 	state.Staged = []model.Message{{Role: model.MessageRoleAssistant, Content: []model.MessagePart{
-		model.ToolCallPart{ToolName: knowledgeEditPageTool, ToolCallID: callID, Input: `{"markdown":"opaque-edit-fixture"}`},
+		model.ToolCallPart{ToolName: "edit", ToolCallID: callID, Input: `{"markdown":"opaque-edit-fixture"}`},
 	}}}
 	state.Effects = map[string]bool{callID: true}
 	if err := s.save(ctx, j, state); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.Knowledge.SavePage(ctx, "one", space.ID, page.ID, knowledge.SavePageInput{
-		BaseRevision: page.Revision, OperationID: knowledgeEditID(j.turn, callID), ClientID: j.turn, Markdown: "\u5df2\u4fdd\u5b58\n",
-	}); err != nil {
 		t.Fatal(err)
 	}
 	recovered, err := s.begin(ctx, j)
@@ -284,25 +280,15 @@ func TestKnowledgeEditPreservesArgumentsAndRecoversReceipt(t *testing.T) {
 	if part.Input != `{"markdown":"opaque-edit-fixture"}` {
 		t.Fatalf("checkpoint lost edit arguments: %q", part.Input)
 	}
-	if err := s.recoverKnowledgeEdits(ctx, j, recovered); err != nil {
-		t.Fatal(err)
-	}
-	result, _ := model.AsMessagePart[model.ToolResultPart](recovered.Results[callID].Content[0])
-	text, ok := model.AsToolResultOutputType[model.ToolResultOutputContentText](result.Output)
-	if !ok || !strings.Contains(text.Text, `"revision":1`) || recovered.recoverPending() {
-		t.Fatalf("edit receipt was not recognized: %+v", result)
+	if !recovered.recoverPending() {
+		t.Fatal("uncertain file mutation was treated as a success")
 	}
 }
 
-func TestKnowledgeProjectDefaultsAndQueuedReferences(t *testing.T) {
-	s, space, page := testKnowledge(t, "\u9879\u76ee\u7684\u53d1\u5e03\u5386\u53f2\n")
+func TestProjectOnlyIncludesExplicitPageReferences(t *testing.T) {
+	s, _, page := testKnowledge(t, "\u9879\u76ee\u7684\u53d1\u5e03\u5386\u53f2\n")
 	ctx := t.Context()
 	project := testProject(t, s, "wiki-project")
-	err := s.DB.SidebarGroup.UpdateOneID(project.ID).
-		SetKnowledgeReferences(encodeKnowledgeReferences([]KnowledgeReference{{SpaceID: space.ID}})).Exec(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
 	chat, err := s.CreateInProject(ctx, "one", "\u9879\u76ee\u804a\u5929", false, project.ID, "")
 	if err != nil {
 		t.Fatal(err)
@@ -310,7 +296,7 @@ func TestKnowledgeProjectDefaultsAndQueuedReferences(t *testing.T) {
 	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "\u4f7f\u7528\u9879\u76ee\u8d44\u6599"}); err != nil {
 		t.Fatal(err)
 	}
-	refs := []KnowledgeReference{{SpaceID: space.ID, PageID: page.ID}}
+	refs := []KnowledgeReference{{PageID: page.ID}}
 	item, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "\u6539\u95ee\u53e6\u4e00\u9879", Mode: "queue", KnowledgeReferences: refs})
 	if err != nil {
 		t.Fatal(err)
@@ -332,7 +318,7 @@ func TestKnowledgeProjectDefaultsAndQueuedReferences(t *testing.T) {
 		t.Fatal(err)
 	}
 	access, err := s.activeKnowledgeAccess(ctx, j)
-	if err != nil || !slices.Equal(access.sources, []knowledge.Reference{{SpaceID: space.ID}}) || !access.writable {
+	if err != nil || len(access.sources) != 0 || !access.writable {
 		t.Fatalf("project defaults not applied as read-only: %+v, %v", access, err)
 	}
 	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "\u672c\u8f6e\u4ec5\u7528\u8fd9\u4e00\u9875", KnowledgeReferences: refs, WithdrawnMessageID: item.MessageID}); err != nil {
@@ -345,7 +331,7 @@ func TestKnowledgeProjectDefaultsAndQueuedReferences(t *testing.T) {
 		t.Fatal(err)
 	}
 	access, err = s.activeKnowledgeAccess(ctx, j)
-	if err != nil || !slices.Equal(access.sources, []knowledge.Reference{{SpaceID: space.ID, PageID: page.ID}}) {
+	if err != nil || !slices.Equal(access.sources, []knowledge.Reference{{PageID: page.ID}}) {
 		t.Fatalf("explicit page reference did not override project defaults: %+v, %v", access, err)
 	}
 	access, err = s.activeKnowledgeAccess(ctx, j)

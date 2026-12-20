@@ -55,6 +55,13 @@ func (f Files) cwd() string {
 	return f.Cwd
 }
 
+func (f Files) projectRoot() string {
+	if f.ProjectID == "" {
+		return ""
+	}
+	return f.LocalRoot
+}
+
 func (f Files) ResolvePath(value string) (corefs.Path, error) {
 	if name, ok := localWorkspaceName(value); ok {
 		if !f.RemoteAllowed {
@@ -69,7 +76,7 @@ func (f Files) ResolvePath(value string) (corefs.Path, error) {
 	if strings.HasPrefix(cwd, "ssh://") {
 		cwd = "sftp://" + strings.TrimPrefix(cwd, "ssh://")
 	}
-	target, err := ResolveWorkspace(value, cwd, f.LocalRoot)
+	target, err := ResolveWorkspace(value, cwd, f.projectRoot())
 	if err != nil {
 		return "", err
 	}
@@ -88,7 +95,7 @@ func (f Files) ResolvePath(value string) (corefs.Path, error) {
 
 // Keep an account path explicit when Core resolves it again, even after cwd changes.
 func (f Files) accountPath(name string) corefs.Path {
-	if !f.RemoteAllowed || f.PlainMountPaths && pathIn(name, MountRoot) {
+	if !f.RemoteAllowed || f.PlainMountPaths && name != "/" {
 		return corefs.Path(name)
 	}
 	return corefs.Path(strings.TrimSuffix(localNamespace+name, "/"))
@@ -171,35 +178,18 @@ func (f Files) instructionRules(ctx context.Context, name corefs.Path) (string, 
 	if target.Scheme != "local" {
 		return corefs.InstructionsFrom(ctx, f, target.instructionRoot(), name)
 	}
-	if pathIn(target.Path, blob.LibraryFileRoot) || pathIn(target.Path, blob.ConversationFileRoot) || pathIn(target.Path, AccountLibraryRoot) ||
-		pathIn(target.Path, WikiRoot) || pathIn(target.Path, SharedRoot) {
+	root := f.namespace().workspacePath()
+	if !pathIn(target.Path, root) {
 		return "", nil
 	}
-	if target.Path == "/" || target.Path == InstructionsPath || target.Path == MemoryPath || target.Path == ProjectInstructionsPath || pathIn(target.Path, IndexRoot) {
-		return "", nil
+	return corefs.InstructionsFrom(ctx, f, f.accountPath(root), name)
+}
+
+func (n Namespace) workspacePath() string {
+	if n.ProjectID != "" {
+		return ProjectPath(n.Root)
 	}
-	root := MountRoot
-	if pathIn(target.Path, SpaceRoot) {
-		root = SpaceRoot
-	} else if pathIn(target.Path, ProjectInstructionsRoot) {
-		root = ProjectInstructionsRoot
-	} else {
-		for _, mount := range accountMounts {
-			if mount.file == "" && pathIn(target.Path, mount.path) {
-				root = mount.path
-				break
-			}
-		}
-	}
-	rules, err := corefs.InstructionsFrom(ctx, f, f.accountPath(root), name)
-	if err != nil || f.ProjectID == "" || root != SpaceRoot {
-		return rules, err
-	}
-	projectRules, err := f.namespace().Read(ctx, ProjectInstructionsPath)
-	if err != nil || len(projectRules) == 0 {
-		return rules, err
-	}
-	return strings.TrimSpace(ProjectInstructionsPath + "\n" + string(projectRules) + "\n\n" + rules), nil
+	return MountRoot
 }
 
 func (f Files) workspaceRoot(name corefs.Path) (corefs.Path, error) {
@@ -324,8 +314,8 @@ func (r remoteFileReader) Close() error {
 
 func (f Files) readLocalFile(ctx context.Context, name string) ([]byte, error) {
 	body, revision, err := f.namespace().readVersion(ctx, name)
-	if revisions, _ := ctx.Value(editRevisionsKey{}).(map[string]string); revisions != nil && err == nil && revision != "" {
-		revisions[name] = revision
+	if revisions, _ := ctx.Value(editRevisionsKey{}).(editRevisions); revisions != nil && err == nil && revision != "" {
+		revisions[name] = editSource{revision: revision, body: body}
 	}
 	return body, err
 }
@@ -372,8 +362,8 @@ func (f Files) WriteFile(ctx context.Context, value corefs.Path, body []byte, op
 			options.Mode = 0644
 		}
 		var revision string
-		if revisions, _ := ctx.Value(editRevisionsKey{}).(map[string]string); options.Overwrite {
-			revision = revisions[name]
+		if revisions, _ := ctx.Value(editRevisionsKey{}).(editRevisions); options.Overwrite {
+			revision = revisions[name].revision
 		}
 		err := f.namespace().write(ctx, name, body, options.Mode, options.CreateDirs, options.Overwrite, revision)
 		if err != nil {

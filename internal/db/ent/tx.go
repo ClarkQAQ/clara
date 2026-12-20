@@ -30,8 +30,10 @@ type Tx struct {
 	AgentTickRun *AgentTickRunClient
 	// AgentTickSubscription is the client for interacting with the AgentTickSubscription builders.
 	AgentTickSubscription *AgentTickSubscriptionClient
-	// AssetChange is the client for interacting with the AssetChange builders.
-	AssetChange *AssetChangeClient
+	// ArchiveJob is the client for interacting with the ArchiveJob builders.
+	ArchiveJob *ArchiveJobClient
+	// ArchiveObject is the client for interacting with the ArchiveObject builders.
+	ArchiveObject *ArchiveObjectClient
 	// AuditEntry is the client for interacting with the AuditEntry builders.
 	AuditEntry *AuditEntryClient
 	// AuditSetting is the client for interacting with the AuditSetting builders.
@@ -112,8 +114,6 @@ type Tx struct {
 	File *FileClient
 	// Goal is the client for interacting with the Goal builders.
 	Goal *GoalClient
-	// IndexDocument is the client for interacting with the IndexDocument builders.
-	IndexDocument *IndexDocumentClient
 	// Installation is the client for interacting with the Installation builders.
 	Installation *InstallationClient
 	// LibraryBookmark is the client for interacting with the LibraryBookmark builders.
@@ -182,8 +182,6 @@ type Tx struct {
 	SidebarGroup *SidebarGroupClient
 	// SidebarVersion is the client for interacting with the SidebarVersion builders.
 	SidebarVersion *SidebarVersionClient
-	// SpecialFile is the client for interacting with the SpecialFile builders.
-	SpecialFile *SpecialFileClient
 	// StorageChange is the client for interacting with the StorageChange builders.
 	StorageChange *StorageChangeClient
 	// StorageGrant is the client for interacting with the StorageGrant builders.
@@ -206,24 +204,6 @@ type Tx struct {
 	TurnInput *TurnInputClient
 	// UsageMonth is the client for interacting with the UsageMonth builders.
 	UsageMonth *UsageMonthClient
-	// WikiAttachment is the client for interacting with the WikiAttachment builders.
-	WikiAttachment *WikiAttachmentClient
-	// WikiComment is the client for interacting with the WikiComment builders.
-	WikiComment *WikiCommentClient
-	// WikiMember is the client for interacting with the WikiMember builders.
-	WikiMember *WikiMemberClient
-	// WikiOperation is the client for interacting with the WikiOperation builders.
-	WikiOperation *WikiOperationClient
-	// WikiPage is the client for interacting with the WikiPage builders.
-	WikiPage *WikiPageClient
-	// WikiRevision is the client for interacting with the WikiRevision builders.
-	WikiRevision *WikiRevisionClient
-	// WikiSearchDocument is the client for interacting with the WikiSearchDocument builders.
-	WikiSearchDocument *WikiSearchDocumentClient
-	// WikiSearchTerm is the client for interacting with the WikiSearchTerm builders.
-	WikiSearchTerm *WikiSearchTermClient
-	// WikiSpace is the client for interacting with the WikiSpace builders.
-	WikiSpace *WikiSpaceClient
 
 	// lazily loaded.
 	client     *Client
@@ -364,7 +344,8 @@ func (tx *Tx) init() {
 	tx.AgentTickObservation = NewAgentTickObservationClient(tx.config)
 	tx.AgentTickRun = NewAgentTickRunClient(tx.config)
 	tx.AgentTickSubscription = NewAgentTickSubscriptionClient(tx.config)
-	tx.AssetChange = NewAssetChangeClient(tx.config)
+	tx.ArchiveJob = NewArchiveJobClient(tx.config)
+	tx.ArchiveObject = NewArchiveObjectClient(tx.config)
 	tx.AuditEntry = NewAuditEntryClient(tx.config)
 	tx.AuditSetting = NewAuditSettingClient(tx.config)
 	tx.Automation = NewAutomationClient(tx.config)
@@ -405,7 +386,6 @@ func (tx *Tx) init() {
 	tx.Event = NewEventClient(tx.config)
 	tx.File = NewFileClient(tx.config)
 	tx.Goal = NewGoalClient(tx.config)
-	tx.IndexDocument = NewIndexDocumentClient(tx.config)
 	tx.Installation = NewInstallationClient(tx.config)
 	tx.LibraryBookmark = NewLibraryBookmarkClient(tx.config)
 	tx.LoginGrant = NewLoginGrantClient(tx.config)
@@ -440,7 +420,6 @@ func (tx *Tx) init() {
 	tx.ShareLinkRemoval = NewShareLinkRemovalClient(tx.config)
 	tx.SidebarGroup = NewSidebarGroupClient(tx.config)
 	tx.SidebarVersion = NewSidebarVersionClient(tx.config)
-	tx.SpecialFile = NewSpecialFileClient(tx.config)
 	tx.StorageChange = NewStorageChangeClient(tx.config)
 	tx.StorageGrant = NewStorageGrantClient(tx.config)
 	tx.StorageTerm = NewStorageTermClient(tx.config)
@@ -452,15 +431,6 @@ func (tx *Tx) init() {
 	tx.TrustedDevice = NewTrustedDeviceClient(tx.config)
 	tx.TurnInput = NewTurnInputClient(tx.config)
 	tx.UsageMonth = NewUsageMonthClient(tx.config)
-	tx.WikiAttachment = NewWikiAttachmentClient(tx.config)
-	tx.WikiComment = NewWikiCommentClient(tx.config)
-	tx.WikiMember = NewWikiMemberClient(tx.config)
-	tx.WikiOperation = NewWikiOperationClient(tx.config)
-	tx.WikiPage = NewWikiPageClient(tx.config)
-	tx.WikiRevision = NewWikiRevisionClient(tx.config)
-	tx.WikiSearchDocument = NewWikiSearchDocumentClient(tx.config)
-	tx.WikiSearchTerm = NewWikiSearchTermClient(tx.config)
-	tx.WikiSpace = NewWikiSpaceClient(tx.config)
 }
 
 // txDriver wraps the given dialect.Tx with a nop dialect.Driver implementation.

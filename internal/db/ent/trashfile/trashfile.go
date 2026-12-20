@@ -17,8 +17,10 @@ const (
 	FieldPublicID = "public_id"
 	// FieldItemID holds the string denoting the item_id field in the database.
 	FieldItemID = "item_id"
-	// FieldKind holds the string denoting the kind field in the database.
-	FieldKind = "kind"
+	// FieldNamespace holds the string denoting the namespace field in the database.
+	FieldNamespace = "namespace"
+	// FieldMediaClass holds the string denoting the media_class field in the database.
+	FieldMediaClass = "media_class"
 	// FieldLibraryParentID holds the string denoting the library_parent_id field in the database.
 	FieldLibraryParentID = "library_parent_id"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
@@ -39,8 +41,8 @@ const (
 	FieldMeta = "meta"
 	// FieldMetaRevision holds the string denoting the meta_revision field in the database.
 	FieldMetaRevision = "meta_revision"
-	// FieldSearchText holds the string denoting the search_text field in the database.
-	FieldSearchText = "search_text"
+	// FieldOkfHeader holds the string denoting the okf_header field in the database.
+	FieldOkfHeader = "okf_header"
 	// FieldPathHash holds the string denoting the path_hash field in the database.
 	FieldPathHash = "path_hash"
 	// FieldOriginConversationID holds the string denoting the origin_conversation_id field in the database.
@@ -76,7 +78,8 @@ var Columns = []string{
 	FieldID,
 	FieldPublicID,
 	FieldItemID,
-	FieldKind,
+	FieldNamespace,
+	FieldMediaClass,
 	FieldLibraryParentID,
 	FieldCreatedAt,
 	FieldLibrarySource,
@@ -87,7 +90,7 @@ var Columns = []string{
 	FieldNodeID,
 	FieldMeta,
 	FieldMetaRevision,
-	FieldSearchText,
+	FieldOkfHeader,
 	FieldPathHash,
 	FieldOriginConversationID,
 	FieldOriginConversationTitle,
@@ -112,8 +115,10 @@ var (
 	Hooks [1]ent.Hook
 	// DefaultPublicID holds the default value on creation for the "public_id" field.
 	DefaultPublicID string
-	// DefaultKind holds the default value on creation for the "kind" field.
-	DefaultKind string
+	// DefaultNamespace holds the default value on creation for the "namespace" field.
+	DefaultNamespace string
+	// DefaultMediaClass holds the default value on creation for the "media_class" field.
+	DefaultMediaClass string
 	// DefaultLibraryParentID holds the default value on creation for the "library_parent_id" field.
 	DefaultLibraryParentID int64
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
@@ -126,8 +131,8 @@ var (
 	DefaultNodeID int64
 	// DefaultMetaRevision holds the default value on creation for the "meta_revision" field.
 	DefaultMetaRevision int64
-	// DefaultSearchText holds the default value on creation for the "search_text" field.
-	DefaultSearchText string
+	// DefaultOkfHeader holds the default value on creation for the "okf_header" field.
+	DefaultOkfHeader string
 	// PathHashValidator is a validator for the "path_hash" field. It is called by the builders before save.
 	PathHashValidator func([]byte) error
 	// DefaultOriginConversationID holds the default value on creation for the "origin_conversation_id" field.
@@ -154,9 +159,14 @@ func ByItemID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldItemID, opts...).ToFunc()
 }
 
-// ByKind orders the results by the kind field.
-func ByKind(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldKind, opts...).ToFunc()
+// ByNamespace orders the results by the namespace field.
+func ByNamespace(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldNamespace, opts...).ToFunc()
+}
+
+// ByMediaClass orders the results by the media_class field.
+func ByMediaClass(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMediaClass, opts...).ToFunc()
 }
 
 // ByLibraryParentID orders the results by the library_parent_id field.
@@ -199,9 +209,9 @@ func ByMetaRevision(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldMetaRevision, opts...).ToFunc()
 }
 
-// BySearchText orders the results by the search_text field.
-func BySearchText(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldSearchText, opts...).ToFunc()
+// ByOkfHeader orders the results by the okf_header field.
+func ByOkfHeader(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldOkfHeader, opts...).ToFunc()
 }
 
 // ByOriginConversationID orders the results by the origin_conversation_id field.

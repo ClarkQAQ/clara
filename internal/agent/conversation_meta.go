@@ -90,7 +90,7 @@ func DecodeKnowledgeContext(raw json.RawMessage) (*KnowledgeReference, error) {
 	if err := json.Unmarshal(raw, &ref); err != nil {
 		return nil, err
 	}
-	if ref.SpaceID == "" && ref.PageID == "" {
+	if ref.PageID == "" {
 		return nil, nil
 	}
 	if !knowledgeReferenceWellFormed(ref) {
@@ -100,7 +100,7 @@ func DecodeKnowledgeContext(raw json.RawMessage) (*KnowledgeReference, error) {
 }
 
 func encodeKnowledgeContext(ref *KnowledgeReference) json.RawMessage {
-	if ref == nil || ref.SpaceID == "" && ref.PageID == "" {
+	if ref == nil || ref.PageID == "" {
 		return json.RawMessage("{}")
 	}
 	raw, _ := json.Marshal(ref)
@@ -131,7 +131,7 @@ func ConversationKnowledgeContext(chat *ent.Conversation) (*KnowledgeReference, 
 	}
 	var ref KnowledgeReference
 	if err := json.Unmarshal(object.Context, &ref); err != nil {
-		return nil, apperror.Wrap(ErrInvalid, "conversation_knowledge_context_invalid", "Invalid knowledge space context", nil)
+		return nil, apperror.Wrap(ErrInvalid, "conversation_knowledge_context_invalid", "Invalid page context", nil)
 	}
 	if !knowledgeReferenceWellFormed(ref) {
 		return nil, ErrInvalid

@@ -1,3 +1,4 @@
+import { importFiles, showArchives } from '../uploads/archives'
 import type { useLibraryNavigation } from './use-library-navigation'
 import { useLibraryUpload } from './use-library-upload'
 import { useRef, useState, type ReactNode } from 'react'
@@ -10,7 +11,6 @@ import { libraryRequest } from '../../../shared/api/transfers'
 import { checkHttpResponse } from '../../../shared/errors/errors'
 import { useErrorReporter } from '../../../shared/errors/error-provider'
 import { Dialog } from '../../../shared/ui/dialog'
-import { downloadPack, isPackKind } from '../library-api'
 import { categories, sortOptions } from './library-filters'
 import { SidebarMenu, type SidebarMenuItem } from '../../../shared/ui/sidebar-menu'
 import { TooltipButton } from '../../../shared/ui/tooltip'
@@ -60,9 +60,16 @@ export function LibraryToolbar({navigation, revision, busy, setBusy, refresh, se
       checkHttpResponse(await libraryRequest('notifications', {}, mutation('POST', {})))
   }
   const writable = !parent || ['owner', 'editor'].includes(parent.role)
-  const createTypes = !parent || (!parent.scope && parent.role === 'owner')
-    ? ['folder', 'space', 'skill_pack', 'sticker_pack', 'memory']
-    : parent.kind === 'skill_pack' ? ['skill'] : []
+  const createTypes = ['folder', 'page', 'skill', 'memory']
+  const special = useRef<HTMLInputElement>(null)
+  const uploadType = useRef<'skill' | 'import'>('import')
+  function chooseFile(type: typeof uploadType.current) {
+    setToolbarMenu(undefined)
+    const input = special.current!
+    uploadType.current = type
+    input.accept = '.zip'
+    input.click()
+  }
   const createItems: SidebarMenuItem[] = [
     ...createTypes.map((id) => ({
       id,
@@ -75,7 +82,7 @@ export function LibraryToolbar({navigation, revision, busy, setBusy, refresh, se
     })),
     {
       id: 'upload',
-      label: parent?.kind === 'skill_pack' ? '上传技能 ZIP' : parent?.scope === 'sticker_pack' ? '上传贴纸' : '上传文件',
+      label: '上传文件',
       icon: <Upload />,
       separated: createTypes.length > 0,
       disabled: busy,
@@ -84,6 +91,8 @@ export function LibraryToolbar({navigation, revision, busy, setBusy, refresh, se
         upload.current?.click()
       },
     },
+    {id:'skill-import',label:'导入技能 ZIP',icon:<NodeIcon kind="skill" />,action:() => chooseFile('skill')},
+    {id:'extract',label:'解压到此处',icon:<NodeIcon kind="archive" />,action:() => chooseFile('import')},
   ]
   const filterGroup = <T extends string>(options: readonly (readonly [T, string, ReactNode?])[], value: T, select: (id: T) => void): SidebarMenuItem[] =>
     options.map(([id, label, icon]) => ({
@@ -132,32 +141,22 @@ export function LibraryToolbar({navigation, revision, busy, setBusy, refresh, se
           创建
         </WorkspaceCreateButton>
       )}
-      {parent && isPackKind(parent.kind) && (
-        <TooltipButton
-          className="icon"
-          label="下载资源包"
-          onClick={() =>
-            void downloadPack({
-              ...parent,
-              entryId: parent.id,
-              kind: parent.kind as 'skill_pack' | 'sticker_pack',
-            }).catch(report)
-          }
-        >
-          <Download />
-        </TooltipButton>
-      )}
+      <TooltipButton className="icon" label="ZIP 任务" onClick={showArchives}><Download /></TooltipButton>
       <TooltipButton className="icon" label="共享通知" onClick={() => void notifications().catch(report)}>
         <Bell />
       </TooltipButton>
     </>} />
+    <input ref={special} type="file" hidden onChange={e => {
+      const files = Array.from(e.target.files || [])
+      e.target.value = ''
+      void importFiles(files, parent?.id || 'root', uploadType.current).then(refresh).catch(report)
+    }} />
     <input
       ref={upload}
       aria-label="上传文件"
       type="file"
       hidden
       multiple
-      accept={parent?.kind === 'skill_pack' ? '.zip' : undefined}
       onChange={(e) => {
         void uploadFiles(Array.from(e.target.files || []))
         e.target.value = ''

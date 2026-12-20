@@ -7,13 +7,11 @@ import (
 	"clara/internal/db/ent/predicate"
 	"clara/internal/db/ent/sidebargroup"
 	"context"
-	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
-	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
 )
 
@@ -136,20 +134,6 @@ func (_u *SidebarGroupUpdate) SetNillablePinned(v *bool) *SidebarGroupUpdate {
 	return _u
 }
 
-// SetWorkspaceAccess sets the "workspace_access" field.
-func (_u *SidebarGroupUpdate) SetWorkspaceAccess(v bool) *SidebarGroupUpdate {
-	_u.mutation.SetWorkspaceAccess(v)
-	return _u
-}
-
-// SetNillableWorkspaceAccess sets the "workspace_access" field if the given value is not nil.
-func (_u *SidebarGroupUpdate) SetNillableWorkspaceAccess(v *bool) *SidebarGroupUpdate {
-	if v != nil {
-		_u.SetWorkspaceAccess(*v)
-	}
-	return _u
-}
-
 // SetWorkspaceFolderID sets the "workspace_folder_id" field.
 func (_u *SidebarGroupUpdate) SetWorkspaceFolderID(v int64) *SidebarGroupUpdate {
 	_u.mutation.ResetWorkspaceFolderID()
@@ -168,24 +152,6 @@ func (_u *SidebarGroupUpdate) SetNillableWorkspaceFolderID(v *int64) *SidebarGro
 // AddWorkspaceFolderID adds value to the "workspace_folder_id" field.
 func (_u *SidebarGroupUpdate) AddWorkspaceFolderID(v int64) *SidebarGroupUpdate {
 	_u.mutation.AddWorkspaceFolderID(v)
-	return _u
-}
-
-// SetKnowledgeReferences sets the "knowledge_references" field.
-func (_u *SidebarGroupUpdate) SetKnowledgeReferences(v jsontext.Value) *SidebarGroupUpdate {
-	_u.mutation.SetKnowledgeReferences(v)
-	return _u
-}
-
-// AppendKnowledgeReferences appends value to the "knowledge_references" field.
-func (_u *SidebarGroupUpdate) AppendKnowledgeReferences(v jsontext.Value) *SidebarGroupUpdate {
-	_u.mutation.AppendKnowledgeReferences(v)
-	return _u
-}
-
-// ClearKnowledgeReferences clears the value of the "knowledge_references" field.
-func (_u *SidebarGroupUpdate) ClearKnowledgeReferences() *SidebarGroupUpdate {
-	_u.mutation.ClearKnowledgeReferences()
 	return _u
 }
 
@@ -279,25 +245,11 @@ func (_u *SidebarGroupUpdate) sqlSave(ctx context.Context) (_node int, err error
 	if value, ok := _u.mutation.Pinned(); ok {
 		_spec.SetField(sidebargroup.FieldPinned, field.TypeBool, value)
 	}
-	if value, ok := _u.mutation.WorkspaceAccess(); ok {
-		_spec.SetField(sidebargroup.FieldWorkspaceAccess, field.TypeBool, value)
-	}
 	if value, ok := _u.mutation.WorkspaceFolderID(); ok {
 		_spec.SetField(sidebargroup.FieldWorkspaceFolderID, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.AddedWorkspaceFolderID(); ok {
 		_spec.AddField(sidebargroup.FieldWorkspaceFolderID, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.KnowledgeReferences(); ok {
-		_spec.SetField(sidebargroup.FieldKnowledgeReferences, field.TypeJSON, value)
-	}
-	if value, ok := _u.mutation.AppendedKnowledgeReferences(); ok {
-		_spec.AddModifier(func(u *sql.UpdateBuilder) {
-			sqljson.Append(u, sidebargroup.FieldKnowledgeReferences, value)
-		})
-	}
-	if _u.mutation.KnowledgeReferencesCleared() {
-		_spec.ClearField(sidebargroup.FieldKnowledgeReferences, field.TypeJSON)
 	}
 	if _u.mutation.AccountCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -455,20 +407,6 @@ func (_u *SidebarGroupUpdateOne) SetNillablePinned(v *bool) *SidebarGroupUpdateO
 	return _u
 }
 
-// SetWorkspaceAccess sets the "workspace_access" field.
-func (_u *SidebarGroupUpdateOne) SetWorkspaceAccess(v bool) *SidebarGroupUpdateOne {
-	_u.mutation.SetWorkspaceAccess(v)
-	return _u
-}
-
-// SetNillableWorkspaceAccess sets the "workspace_access" field if the given value is not nil.
-func (_u *SidebarGroupUpdateOne) SetNillableWorkspaceAccess(v *bool) *SidebarGroupUpdateOne {
-	if v != nil {
-		_u.SetWorkspaceAccess(*v)
-	}
-	return _u
-}
-
 // SetWorkspaceFolderID sets the "workspace_folder_id" field.
 func (_u *SidebarGroupUpdateOne) SetWorkspaceFolderID(v int64) *SidebarGroupUpdateOne {
 	_u.mutation.ResetWorkspaceFolderID()
@@ -487,24 +425,6 @@ func (_u *SidebarGroupUpdateOne) SetNillableWorkspaceFolderID(v *int64) *Sidebar
 // AddWorkspaceFolderID adds value to the "workspace_folder_id" field.
 func (_u *SidebarGroupUpdateOne) AddWorkspaceFolderID(v int64) *SidebarGroupUpdateOne {
 	_u.mutation.AddWorkspaceFolderID(v)
-	return _u
-}
-
-// SetKnowledgeReferences sets the "knowledge_references" field.
-func (_u *SidebarGroupUpdateOne) SetKnowledgeReferences(v jsontext.Value) *SidebarGroupUpdateOne {
-	_u.mutation.SetKnowledgeReferences(v)
-	return _u
-}
-
-// AppendKnowledgeReferences appends value to the "knowledge_references" field.
-func (_u *SidebarGroupUpdateOne) AppendKnowledgeReferences(v jsontext.Value) *SidebarGroupUpdateOne {
-	_u.mutation.AppendKnowledgeReferences(v)
-	return _u
-}
-
-// ClearKnowledgeReferences clears the value of the "knowledge_references" field.
-func (_u *SidebarGroupUpdateOne) ClearKnowledgeReferences() *SidebarGroupUpdateOne {
-	_u.mutation.ClearKnowledgeReferences()
 	return _u
 }
 
@@ -628,25 +548,11 @@ func (_u *SidebarGroupUpdateOne) sqlSave(ctx context.Context) (_node *SidebarGro
 	if value, ok := _u.mutation.Pinned(); ok {
 		_spec.SetField(sidebargroup.FieldPinned, field.TypeBool, value)
 	}
-	if value, ok := _u.mutation.WorkspaceAccess(); ok {
-		_spec.SetField(sidebargroup.FieldWorkspaceAccess, field.TypeBool, value)
-	}
 	if value, ok := _u.mutation.WorkspaceFolderID(); ok {
 		_spec.SetField(sidebargroup.FieldWorkspaceFolderID, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.AddedWorkspaceFolderID(); ok {
 		_spec.AddField(sidebargroup.FieldWorkspaceFolderID, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.KnowledgeReferences(); ok {
-		_spec.SetField(sidebargroup.FieldKnowledgeReferences, field.TypeJSON, value)
-	}
-	if value, ok := _u.mutation.AppendedKnowledgeReferences(); ok {
-		_spec.AddModifier(func(u *sql.UpdateBuilder) {
-			sqljson.Append(u, sidebargroup.FieldKnowledgeReferences, value)
-		})
-	}
-	if _u.mutation.KnowledgeReferencesCleared() {
-		_spec.ClearField(sidebargroup.FieldKnowledgeReferences, field.TypeJSON)
 	}
 	if _u.mutation.AccountCleared() {
 		edge := &sqlgraph.EdgeSpec{

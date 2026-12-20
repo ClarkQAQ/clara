@@ -166,7 +166,7 @@ func TestResidentAgentModelInput(t *testing.T) {
 		t.Fatal(err)
 	}
 	projected := refs.project(input)
-	tool := s.Clara.sendTool(j, func() string { return "local:///mnt/space" })
+	tool := s.Clara.sendTool(j, func() string { return "local:///mnt" })
 	for i, want := range []expectedModelInput{webInput, externalInput} {
 		want.check(t, input[i])
 		if refs[want.id] == nil {

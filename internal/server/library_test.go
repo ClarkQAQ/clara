@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -20,10 +19,10 @@ import (
 	"clara/internal/blob"
 	"clara/internal/config"
 	"clara/internal/db/entstore"
-	"clara/internal/knowledge"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/testutil"
 	"clara/internal/testutil/billingfixture"
+
 	"connectrpc.com/connect"
 )
 
@@ -195,7 +194,6 @@ func TestLibrarySortAndFavorites(t *testing.T) {
 func TestLibraryRejectsRetiredStandaloneResources(t *testing.T) {
 	fixture := testLibrary(t, 0)
 	fixture.app.Auth.Config.WebSessionKey = base64.StdEncoding.EncodeToString(make([]byte, 32))
-	pack := createLibraryPack(t, fixture, "one", blob.SkillPacks, "Writing")
 	for _, request := range []struct{ method, route string }{
 		{http.MethodGet, "/api/library/skills"},
 		{http.MethodPost, "/api/library/skills?name=writing.zip"},
@@ -204,7 +202,7 @@ func TestLibraryRejectsRetiredStandaloneResources(t *testing.T) {
 		{http.MethodGet, "/api/library/stickers"},
 		{http.MethodPut, "/api/library/stickers/file?path=/hello.gif"},
 		{http.MethodGet, "/api/library/stickers/file?path=/hello.gif&preview=1"},
-		{http.MethodPost, "/api/library/packs/" + pack.EntryID + "/transfer"},
+		{http.MethodPost, "/api/library/packs/removed/transfer"},
 	} {
 		fixture.request(t, "one", request.method, request.route, nil, http.StatusNotFound)
 	}
@@ -232,80 +230,7 @@ func TestLibraryRejectsRetiredStandaloneResources(t *testing.T) {
 	}
 }
 
-func TestLibrarySkillPackZipBatchAndStaleReplacement(t *testing.T) {
-	fixture := testLibrary(t, 192)
-	pack := createLibraryPack(t, fixture, "one", blob.SkillPacks, "Writing")
-	base := "/api/library/packs/" + pack.EntryID
-	route := base + "/zip?name=writing.zip"
-	initial := fixtureZip(t, archiveFile{"SKILL.md", "initial rules", 0}, archiveFile{"obsolete.txt", "old", 0})
-	fixture.request(t, "one", http.MethodPost, route, initial, 204)
-	batch := fixtureZip(t, archiveFile{"writing/SKILL.md", "new rules", 0}, archiveFile{"layout/SKILL.md", "layout rules", 0}, archiveFile{"layout/assets/example.txt", "example", 0})
-	conflict := func(endpoint string, archive []byte) skillConflicts {
-		t.Helper()
-		var result skillConflicts
-		response := fixture.request(t, "one", http.MethodPost, endpoint, archive, 409)
-		if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil || len(result.Conflicts) != 1 || result.Conflicts[0] != "writing" || result.Revision == "" {
-			t.Fatalf("invalid conflicts: %+v %v", result, err)
-		}
-		return result
-	}
-	first := conflict(route, batch)
-	store := fixture.app.Blobs
-	if err := store.Scope(blob.SkillPacks).Write(t.Context(), "one", "/Writing/writing/obsolete.txt", []byte("edited meanwhile"), 0600, false, true); err != nil {
-		t.Fatal(err)
-	}
-	second := conflict(route+"&revision="+first.Revision, batch)
-	if first.Revision == second.Revision {
-		t.Fatal("changed tree did not invalidate confirmation")
-	}
-	if _, err := store.PackStat(t.Context(), "one", pack.EntryID, "/layout"); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("stale request installed a new package: %v", err)
-	}
-	fixture.request(t, "one", http.MethodPost, route+"&revision="+second.Revision, batch, 204)
-	if _, err := store.PackStat(t.Context(), "one", pack.EntryID, "/writing/obsolete.txt"); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("overwrite left a stale file: %v", err)
-	}
-	export := fixture.request(t, "one", http.MethodGet, base+"/zip?id=writing&id=layout", nil, 200)
-	fixture.request(t, "two", http.MethodGet, base+"/zip?id=writing", nil, 404)
-	imported := createLibraryPack(t, fixture, "two", blob.SkillPacks, "Writing")
-	fixture.request(t, "two", http.MethodPost, "/api/library/packs/"+imported.EntryID+"/zip?name=writing.zip", export.Body.Bytes(), 204)
-	body, _, err := store.PackReadVersion(t.Context(), "two", imported.EntryID, "/layout/assets/example.txt")
-	if err != nil || string(body) != "example" {
-		t.Fatalf("ZIP round trip: %q %v", body, err)
-	}
-	overQuota := fixtureZip(t, archiveFile{"writing/SKILL.md", "replacement", 0}, archiveFile{"large/SKILL.md", strings.Repeat("x", 200), 0})
-	confirmation := conflict(route, overQuota)
-	fixture.request(t, "one", http.MethodPost, route+"&revision="+confirmation.Revision, overQuota, 507)
-	body, _, err = store.PackReadVersion(t.Context(), "one", pack.EntryID, "/writing/SKILL.md")
-	if err != nil || string(body) != "new rules" {
-		t.Fatalf("failed import replaced original: %q %v", body, err)
-	}
-	if _, err := store.PackStat(t.Context(), "one", pack.EntryID, "/large"); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("failed import created another package: %v", err)
-	}
-	fixture.request(t, "one", http.MethodDelete, base+"/items?path=/writing&recursive=1", nil, 204)
-	if trash, err := fixture.app.Blobs.ListTrash(t.Context(), "one", "", 10); err != nil || len(trash) != 0 {
-		t.Fatalf("special deletion was recycled: %+v %v", trash, err)
-	}
-}
-
-func TestLibraryRejectsUnsafeSkillArchives(t *testing.T) {
-	fixture := testLibrary(t, 0)
-	pack := createLibraryPack(t, fixture, "one", blob.SkillPacks, "Safety")
-	route := "/api/library/packs/" + pack.EntryID + "/zip?name=sample.zip"
-	manifest := archiveFile{"sample/SKILL.md", "valid body", 0}
-	for _, file := range []archiveFile{
-		{"../escape.txt", "escape", 0}, {"/absolute", "escape", 0}, {`sample\escape`, "escape", 0},
-		{"sample/link", "../../outside", fs.ModeSymlink}, manifest, {"unrelated.txt", "wrong layout", 0},
-	} {
-		t.Run(file.name, func(t *testing.T) {
-			fixture.request(t, "one", http.MethodPost, route, fixtureZip(t, manifest, file), 400)
-		})
-	}
-	fixture.request(t, "one", http.MethodPost, route, fixtureZip(t, manifest, archiveFile{"sample/large", strings.Repeat("x", (1<<20)+1), 0}), 413)
-}
-
-func TestLibrarySpecialVisibilityAndStickerPreview(t *testing.T) {
+func TestLibrarySpecialVisibilityAndImagePreview(t *testing.T) {
 	fixture := testLibrary(t, 0)
 	fixture.request(t, "", http.MethodGet, "/api/library/instructions", nil, 401)
 	fixture.request(t, "one", http.MethodPut, "/api/library/instructions", []byte("private rule"), 204)
@@ -318,22 +243,21 @@ func TestLibrarySpecialVisibilityAndStickerPreview(t *testing.T) {
 		t.Fatalf("ordinary file overwrote instructions: %q", got)
 	}
 	fixture.request(t, "one", http.MethodDelete, "/api/library/instructions", nil, 405)
-	pack := createLibraryPack(t, fixture, "one", blob.StickerPacks, "Reactions")
-	base := "/api/library/packs/" + pack.EntryID
-	sticker := base + "/file?path=/fun.gif"
-	fixture.request(t, "one", http.MethodPut, sticker, []byte("<svg onload='alert(1)'/>"), 415)
+	imagePath := "/api/files?path=/fun.gif"
 	image, err := base64.StdEncoding.DecodeString("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
 	if err != nil {
 		t.Fatal(err)
 	}
-	fixture.request(t, "one", http.MethodPut, sticker, image, 204)
-	fixture.request(t, "one", http.MethodPut, sticker, image, 409)
-	if got := fixture.request(t, "one", http.MethodGet, sticker+"&preview=1", nil, 200).Header().Get("Content-Type"); got != "image/gif" {
-		t.Fatalf("preview format: %q", got)
+	fixture.request(t, "one", http.MethodPut, imagePath, image, 204)
+	fixture.request(t, "one", http.MethodPut, imagePath, image, 409)
+	file, err := fixture.app.Blobs.Stat(t.Context(), "one", "/fun.gif")
+	if err != nil {
+		t.Fatal(err)
 	}
-	fixture.request(t, "two", http.MethodGet, sticker, nil, 404)
-	fixture.request(t, "one", http.MethodGet, "/api/files?path=/fun.gif", nil, 404)
-	fixture.request(t, "one", http.MethodDelete, base+"/items?path=/fun.gif", nil, 204)
+	if n, err := fixture.app.Blobs.LibraryEntry(t.Context(), "one", file.ID); err != nil || n.Kind != "image" {
+		t.Fatalf("sticker: %+v %v", n, err)
+	}
+	fixture.request(t, "two", http.MethodGet, "/api/library/entry?id="+file.ID, nil, 404)
 	fixture.request(t, "one", http.MethodDelete, "/api/files?path=/AGENTS.md", nil, 204)
 	trash, err := fixture.app.ListTrash(t.Context(), preferenceRequest(&v1.ListTrashRequest{}, fixture.token["one"]))
 	if err != nil || len(trash.Msg.Items) != 1 || trash.Msg.Items[0].Path != "/AGENTS.md" || trash.Msg.RetentionMillis != (168*time.Hour).Milliseconds() {
@@ -348,84 +272,6 @@ func TestLibrarySpecialVisibilityAndStickerPreview(t *testing.T) {
 	}
 	if got := fixture.request(t, "one", http.MethodGet, "/api/files?path=/AGENTS.md", nil, 200).Body.String(); got != "ordinary file" {
 		t.Fatalf("ordinary restore: %q", got)
-	}
-}
-
-func TestLibraryEntryHTTPWikiPagesStayInTheirSpace(t *testing.T) {
-	f := testLibrary(t, 0)
-	service := knowledge.New(f.app.Auth.DB, f.app.Blobs)
-	f.app.Knowledge = service
-	ctx := t.Context()
-	space, err := service.CreateSpace(ctx, "one", "Engineering", "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	other, err := service.CreateSpace(ctx, "one", "Operations", "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	page, err := service.CreatePage(ctx, "one", space.ID, knowledge.CreatePageInput{
-		Title: "Report", Description: "Overview", Tags: []string{"weekly"}, Markdown: "# Report\n",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	sibling, err := service.CreatePage(ctx, "one", space.ID, knowledge.CreatePageInput{Title: "Outline"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	locate := func(spaceID, pageID string) blob.LibraryEntry {
-		t.Helper()
-		entry, err := f.app.Blobs.LocateLibraryEntry(ctx, "one", blob.LibraryLocator{SpaceID: spaceID, PageID: pageID})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return entry
-	}
-	item := locate(space.ID, page.ID)
-	spaceEntry := locate(space.ID, "")
-	route := "/api/library/entry?id=" + item.ID
-	response := f.request(t, "one", http.MethodGet, route+"&actions=1", nil, http.StatusOK)
-	var actions blob.LibraryEntry
-	if err := json.Unmarshal(response.Body.Bytes(), &actions); err != nil || !actions.CanRename || !actions.CanDelete || actions.CanMove {
-		t.Fatalf("page actions: %+v, %v", actions, err)
-	}
-	patchEntry := func(id string, input libraryNodeInput, status int) {
-		t.Helper()
-		body, err := json.Marshal(input)
-		if err != nil {
-			t.Fatal(err)
-		}
-		f.request(t, "one", http.MethodPatch, "/api/library/entry?id="+id, body, status)
-	}
-	for _, parent := range []string{locate(space.ID, sibling.ID).ID, locate(other.ID, "").ID, "root"} {
-		name := "Should not be saved"
-		patchEntry(item.ID, libraryNodeInput{Name: &name, ParentID: &parent}, http.StatusBadRequest)
-	}
-	unchanged, err := service.GetPage(ctx, "one", space.ID, page.ID)
-	if err != nil || unchanged.Title != page.Title || unchanged.MetadataRevision != page.MetadataRevision {
-		t.Fatalf("rejected move changed the page: %+v, %v", unchanged, err)
-	}
-	name := "Weekly report"
-	patchEntry(item.ID, libraryNodeInput{Name: &name, ParentID: &spaceEntry.ID}, http.StatusOK)
-	renamed, err := service.GetPage(ctx, "one", space.ID, page.ID)
-	if err != nil || renamed.Title != name || renamed.Markdown != page.Markdown || renamed.Description != page.Description ||
-		len(renamed.Tags) != 1 || renamed.Tags[0] != "weekly" || locate(space.ID, page.ID).ParentID != spaceEntry.ID {
-		t.Fatalf("renamed page: %+v, %v", renamed, err)
-	}
-	folder, err := f.app.Blobs.CreateLibraryNode(ctx, "one", "folder", "Project", "root")
-	if err != nil {
-		t.Fatal(err)
-	}
-	archive, err := f.app.Blobs.CreateLibraryNode(ctx, "one", "folder", "Archive", "root")
-	if err != nil {
-		t.Fatal(err)
-	}
-	patchEntry(spaceEntry.ID, libraryNodeInput{ParentID: &folder.ID}, http.StatusOK)
-	patchEntry(folder.ID, libraryNodeInput{ParentID: &archive.ID}, http.StatusOK)
-	movedFolder, err := f.app.Blobs.LibraryEntry(ctx, "one", folder.ID)
-	if err != nil || movedFolder.ParentID != archive.ID || locate(space.ID, "").ParentID != folder.ID {
-		t.Fatalf("moved folder and its space: %+v, %v", movedFolder, err)
 	}
 }
 

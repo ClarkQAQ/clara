@@ -84,20 +84,6 @@ func (_u *StorageGrantUpdate) AddJoinedSequence(v int64) *StorageGrantUpdate {
 	return _u
 }
 
-// SetSkillVersion sets the "skill_version" field.
-func (_u *StorageGrantUpdate) SetSkillVersion(v string) *StorageGrantUpdate {
-	_u.mutation.SetSkillVersion(v)
-	return _u
-}
-
-// SetNillableSkillVersion sets the "skill_version" field if the given value is not nil.
-func (_u *StorageGrantUpdate) SetNillableSkillVersion(v *string) *StorageGrantUpdate {
-	if v != nil {
-		_u.SetSkillVersion(*v)
-	}
-	return _u
-}
-
 // Mutation returns the StorageGrantMutation object of the builder.
 func (_u *StorageGrantUpdate) Mutation() *StorageGrantMutation {
 	return _u.mutation
@@ -174,9 +160,6 @@ func (_u *StorageGrantUpdate) sqlSave(ctx context.Context) (_node int, err error
 	if value, ok := _u.mutation.AddedJoinedSequence(); ok {
 		_spec.AddField(storagegrant.FieldJoinedSequence, field.TypeInt64, value)
 	}
-	if value, ok := _u.mutation.SkillVersion(); ok {
-		_spec.SetField(storagegrant.FieldSkillVersion, field.TypeString, value)
-	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -252,20 +235,6 @@ func (_u *StorageGrantUpdateOne) SetNillableJoinedSequence(v *int64) *StorageGra
 // AddJoinedSequence adds value to the "joined_sequence" field.
 func (_u *StorageGrantUpdateOne) AddJoinedSequence(v int64) *StorageGrantUpdateOne {
 	_u.mutation.AddJoinedSequence(v)
-	return _u
-}
-
-// SetSkillVersion sets the "skill_version" field.
-func (_u *StorageGrantUpdateOne) SetSkillVersion(v string) *StorageGrantUpdateOne {
-	_u.mutation.SetSkillVersion(v)
-	return _u
-}
-
-// SetNillableSkillVersion sets the "skill_version" field if the given value is not nil.
-func (_u *StorageGrantUpdateOne) SetNillableSkillVersion(v *string) *StorageGrantUpdateOne {
-	if v != nil {
-		_u.SetSkillVersion(*v)
-	}
 	return _u
 }
 
@@ -374,9 +343,6 @@ func (_u *StorageGrantUpdateOne) sqlSave(ctx context.Context) (_node *StorageGra
 	}
 	if value, ok := _u.mutation.AddedJoinedSequence(); ok {
 		_spec.AddField(storagegrant.FieldJoinedSequence, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.SkillVersion(); ok {
-		_spec.SetField(storagegrant.FieldSkillVersion, field.TypeString, value)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &StorageGrant{config: _u.config}

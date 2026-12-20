@@ -132,7 +132,7 @@ func TestProjectAccountLibraryIsReadableAndReadOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	const path = "/library-note.txt"
-	alias := agentfs.AccountLibraryRoot + path
+	alias := agentfs.MountRoot + path
 	if err := s.Blobs.Write(ctx, "one", path, []byte("library document"), 0600, false, false); err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +147,7 @@ func TestProjectAccountLibraryIsReadableAndReadOnly(t *testing.T) {
 	if err := namespace.Write(ctx, alias, []byte("overwritten"), 0600, false, true); !errors.Is(err, fs.ErrPermission) {
 		t.Fatalf("account library write = %v", err)
 	}
-	if err := namespace.Rename(ctx, alias, agentfs.SpaceRoot+"/copied.txt"); !errors.Is(err, fs.ErrPermission) {
+	if err := namespace.Rename(ctx, alias, agentfs.MountRoot+"/copied.txt"); !errors.Is(err, fs.ErrPermission) {
 		t.Fatalf("account library move = %v", err)
 	}
 	files := agentfs.Files{Store: s.Blobs, Account: "one", LocalRoot: preset.root, WorkspaceOptions: s.workspaceOptions(j)}

@@ -20,11 +20,11 @@ const unavailable: Record<string, string> = {
 }
 
 const kindLabel: Record<string, string> = {
-  file: '文件', folder: '文件夹', skill_pack: '技能包', sticker_pack: '贴纸包', space: '资料空间',
+  file: '文件', folder: '文件夹', skill: '技能', memory: '记忆', page: '页面',
 }
 
 function shareDestination(preview: Preview) {
-  if (preview.spaceId) return knowledgePath({spaceId: preview.spaceId})
+  if (preview.kind === 'page') return knowledgePath({pageId: preview.entryId})
   if (preview.entryId && preview.status !== 'owner') return sharedStoragePath(preview.entryId)
 }
 
@@ -90,7 +90,7 @@ export function ShareLanding({token, identity, login, open, onUnauthenticated}: 
   const canAccept = status === 'active' || status === 'role_changed'
   const hasAccess = status === 'already_joined' || status === 'owner'
   const confirmed = hasAccess && preview ? shareDestination(preview) : undefined
-  const Icon = preview?.kind === 'space' ? StackIcon : preview?.name ? storageKindIcon(preview.kind) : LinkIcon
+  const Icon = preview?.kind === 'page' ? StackIcon : preview?.name ? storageKindIcon(preview.kind) : LinkIcon
   const kind = preview ? kindLabel[preview.kind] : undefined
   const role = preview ? roleLabel[preview.role] : undefined
   const message = status ? unavailable[status] : undefined

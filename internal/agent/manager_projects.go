@@ -7,17 +7,17 @@ import (
 
 	"clara/internal/blob"
 	"clara/internal/db/ent"
-	"clara/internal/db/ent/sidebargroup"
+	"errors"
+	"io/fs"
 )
 
 type manageProject struct {
-	Title             *string  `json:"title,omitempty"`
-	Icon              *string  `json:"icon,omitempty"`
-	Color             *string  `json:"color,omitempty" jsonschema:"Six-digit hex color; use an empty string to clear it."`
-	FolderEntryID     *string  `json:"folder_entry_id,omitempty" jsonschema:"ID of a directory in the account workspace returned by stat or mkdir."`
-	Pinned            *bool    `json:"pinned,omitempty"`
-	Collapsed         *bool    `json:"collapsed,omitempty"`
-	KnowledgeSpaceIDs []string `json:"knowledge_space_ids,omitempty" jsonschema:"Reference spaces. Use an empty array to clear them."`
+	Title         *string `json:"title,omitempty"`
+	Icon          *string `json:"icon,omitempty"`
+	Color         *string `json:"color,omitempty" jsonschema:"Six-digit hex color; use an empty string to clear it."`
+	FolderEntryID *string `json:"folder_entry_id,omitempty" jsonschema:"ID of a directory in the account workspace returned by stat or mkdir."`
+	Pinned        *bool   `json:"pinned,omitempty"`
+	Collapsed     *bool   `json:"collapsed,omitempty"`
 }
 
 type managedProjectChange struct {
@@ -52,7 +52,7 @@ func (s *Service) manageProjectSidebar(ctx context.Context, j job, call string, 
 		edit := in.Project
 		patch := ProjectPatch{
 			Title: edit.Title, Icon: edit.Icon, Color: edit.Color, FolderEntryID: edit.FolderEntryID,
-			Pinned: edit.Pinned, Collapsed: edit.Collapsed, KnowledgeSpaceIDs: edit.KnowledgeSpaceIDs,
+			Pinned: edit.Pinned, Collapsed: edit.Collapsed,
 		}
 		if creating {
 			patch.AutoFolder = edit.FolderEntryID == nil
@@ -94,18 +94,21 @@ func (s *Service) manageProjectInstructions(ctx context.Context, account, projec
 	if projectID == "" {
 		return result, ErrInvalid
 	}
-	if _, err := s.DB.SidebarGroup.Query().Where(sidebargroup.AccountIDEQ(account), sidebargroup.IDEQ(projectID)).OnlyID(ctx); err != nil {
+	name, err := blob.ProjectInstructionsFile(ctx, s.DB.Client, account, projectID)
+	if err != nil {
 		return result, err
 	}
-	store := s.Blobs.Scope(blob.ProjectInstructions)
-	name := blob.ProjectInstructionsFile(projectID)
+	store := s.Blobs.Scope(blob.Space)
 	if in.Action == "get_project_instructions" {
 		body, revision, err := store.ReadVersion(ctx, account, name)
+		if errors.Is(err, fs.ErrNotExist) {
+			return managedProjectInstructions{Revision: blob.EmptyRevision}, nil
+		}
 		return managedProjectInstructions{Instructions: string(body), Revision: revision}, err
 	}
 	if in.Instructions == nil || in.Revision == "" {
 		return result, fmt.Errorf("%w: Provide instructions and the current revision", ErrInvalid)
 	}
-	revision, err := store.WriteStream(ctx, account, name, strings.NewReader(*in.Instructions), 0600, false, true, in.Revision)
+	revision, err := store.WriteStream(blob.WithProjectInstructions(ctx, projectID, name), account, name, strings.NewReader(*in.Instructions), 0600, false, true, in.Revision)
 	return managedProjectInstructions{Instructions: *in.Instructions, Revision: revision}, err
 }

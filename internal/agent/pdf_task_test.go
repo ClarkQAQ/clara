@@ -184,7 +184,7 @@ func TestPDFTaskRechecksPageSource(t *testing.T) {
 	for _, revoke := range []bool{false, true} {
 		name := "replaced_workspace_file"
 		if revoke {
-			name = "revoked_wiki_attachment"
+			name = "revoked_shared_pdf"
 		}
 		t.Run(name, func(t *testing.T) {
 			ctx := t.Context()
@@ -195,24 +195,20 @@ func TestPDFTaskRechecksPageSource(t *testing.T) {
 			if err := s.Blobs.Write(ctx, "one", "/"+filename, fixture, 0600, false, false); err != nil {
 				t.Fatal(err)
 			}
-			source := path.Join(agentfs.SpaceRoot, filename)
+			source := path.Join(agentfs.MountRoot, filename)
 			change := func() error {
 				return s.Blobs.Write(ctx, "one", "/"+filename, []byte("unavailable page"), 0600, false, true)
 			}
 			if revoke {
-				space, page := createTestKnowledge(t, s, "Report appendix")
-				asset, err := s.Knowledge.CopyAttachment(ctx, "one", space.ID, page.ID, "/"+filename)
+				space, _ := createTestKnowledge(t, s, "Report appendix")
+				err := s.Blobs.Write(ctx, "one", path.Join(space.Path, filename), fixture, 0600, false, false)
 				if err != nil {
 					t.Fatal(err)
 				}
 				account = "two"
-				sharefixture.Join(t, ctx, s.Blobs, "one", account, blob.ShareTarget{SpaceID: space.ID}, knowledge.RoleViewer)
-				location, err := s.Knowledge.StoragePath(ctx, account, space.ID, page.ID)
-				if err != nil {
-					t.Fatal(err)
-				}
-				source = path.Join(agentfs.WikiRoot, location, "attachments", asset.ID)
-				change = func() error { return s.Knowledge.RemoveMember(ctx, "one", space.ID, account) }
+				sharefixture.Join(t, ctx, s.Blobs, "one", account, blob.ShareTarget{EntryID: space.ID}, knowledge.RoleViewer)
+				source = path.Join(agentfs.SharedRoot, space.ID, filename)
+				change = func() error { return s.Blobs.RemoveMember(ctx, "one", space.ID, account) }
 			}
 			uri := (agentfs.Target{Scheme: "local", Path: source}).String()
 			chat, err := s.Create(ctx, account, "Inspect PDF", false)

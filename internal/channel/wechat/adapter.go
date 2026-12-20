@@ -185,7 +185,8 @@ func (a *Adapter) PrepareFile(ctx context.Context, file wire.File) (wire.File, e
 	switch file.Type {
 	case "", wire.AttachmentFile:
 		return file, nil
-	case wire.AttachmentImage:
+	case wire.AttachmentSticker, wire.AttachmentImage:
+		file.Type = wire.AttachmentImage
 		const maxPixels = 16_000_000
 		config, format, err := image.DecodeConfig(bytes.NewReader(file.Body))
 		if err != nil || config.Width <= 0 || config.Height <= 0 || config.Width > maxPixels/config.Height ||

@@ -343,7 +343,7 @@ type StorageShare struct {
 	// editor or viewer.
 	Role      string `protobuf:"bytes,4,opt,name=role,proto3" json:"role,omitempty"`
 	Directory bool   `protobuf:"varint,5,opt,name=directory,proto3" json:"directory,omitempty"`
-	// file, folder, space, skill_pack, or sticker_pack.
+	// file, folder, page, skill, or sticker.
 	Kind          string `protobuf:"bytes,6,opt,name=kind,proto3" json:"kind,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

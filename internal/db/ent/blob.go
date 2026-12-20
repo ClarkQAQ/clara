@@ -4,7 +4,8 @@ package ent
 
 import (
 	"clara/internal/db/ent/blob"
-	"clara/internal/db/ent/indexdocument"
+	"encoding/json"
+	"encoding/json/jsontext"
 	"fmt"
 	"strings"
 
@@ -19,6 +20,8 @@ type Blob struct {
 	ID string `json:"id,omitempty"`
 	// Checksum holds the value of the "checksum" field.
 	Checksum int64 `json:"checksum,omitempty"`
+	// ImageMeta holds the value of the "image_meta" field.
+	ImageMeta jsontext.Value `json:"image_meta,omitempty"`
 	// Size holds the value of the "size" field.
 	Size int64 `json:"size,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
@@ -35,15 +38,11 @@ type Blob struct {
 type BlobEdges struct {
 	// Files holds the value of the files edge.
 	Files []*File `json:"files,omitempty"`
-	// IndexDocuments holds the value of the index_documents edge.
-	IndexDocuments *IndexDocument `json:"index_documents,omitempty"`
-	// SpecialFiles holds the value of the special_files edge.
-	SpecialFiles []*SpecialFile `json:"special_files,omitempty"`
 	// TrashFiles holds the value of the trash_files edge.
 	TrashFiles []*TrashFile `json:"trash_files,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [4]bool
+	loadedTypes [2]bool
 }
 
 // FilesOrErr returns the Files value or an error if the edge
@@ -55,30 +54,10 @@ func (e BlobEdges) FilesOrErr() ([]*File, error) {
 	return nil, &NotLoadedError{edge: "files"}
 }
 
-// IndexDocumentsOrErr returns the IndexDocuments value or an error if the edge
-// was not loaded in eager-loading, or loaded but was not found.
-func (e BlobEdges) IndexDocumentsOrErr() (*IndexDocument, error) {
-	if e.IndexDocuments != nil {
-		return e.IndexDocuments, nil
-	} else if e.loadedTypes[1] {
-		return nil, &NotFoundError{label: indexdocument.Label}
-	}
-	return nil, &NotLoadedError{edge: "index_documents"}
-}
-
-// SpecialFilesOrErr returns the SpecialFiles value or an error if the edge
-// was not loaded in eager-loading.
-func (e BlobEdges) SpecialFilesOrErr() ([]*SpecialFile, error) {
-	if e.loadedTypes[2] {
-		return e.SpecialFiles, nil
-	}
-	return nil, &NotLoadedError{edge: "special_files"}
-}
-
 // TrashFilesOrErr returns the TrashFiles value or an error if the edge
 // was not loaded in eager-loading.
 func (e BlobEdges) TrashFilesOrErr() ([]*TrashFile, error) {
-	if e.loadedTypes[3] {
+	if e.loadedTypes[1] {
 		return e.TrashFiles, nil
 	}
 	return nil, &NotLoadedError{edge: "trash_files"}
@@ -89,6 +68,8 @@ func (*Blob) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case blob.FieldImageMeta:
+			values[i] = new([]byte)
 		case blob.FieldChecksum, blob.FieldSize, blob.FieldCreatedAt, blob.FieldTouchedAt:
 			values[i] = new(sql.NullInt64)
 		case blob.FieldID:
@@ -119,6 +100,14 @@ func (_m *Blob) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field checksum", values[i])
 			} else if value.Valid {
 				_m.Checksum = value.Int64
+			}
+		case blob.FieldImageMeta:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field image_meta", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.ImageMeta); err != nil {
+					return fmt.Errorf("unmarshal field image_meta: %w", err)
+				}
 			}
 		case blob.FieldSize:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -156,16 +145,6 @@ func (_m *Blob) QueryFiles() *FileQuery {
 	return NewBlobClient(_m.config).QueryFiles(_m)
 }
 
-// QueryIndexDocuments queries the "index_documents" edge of the Blob entity.
-func (_m *Blob) QueryIndexDocuments() *IndexDocumentQuery {
-	return NewBlobClient(_m.config).QueryIndexDocuments(_m)
-}
-
-// QuerySpecialFiles queries the "special_files" edge of the Blob entity.
-func (_m *Blob) QuerySpecialFiles() *SpecialFileQuery {
-	return NewBlobClient(_m.config).QuerySpecialFiles(_m)
-}
-
 // QueryTrashFiles queries the "trash_files" edge of the Blob entity.
 func (_m *Blob) QueryTrashFiles() *TrashFileQuery {
 	return NewBlobClient(_m.config).QueryTrashFiles(_m)
@@ -196,6 +175,9 @@ func (_m *Blob) String() string {
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
 	builder.WriteString("checksum=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Checksum))
+	builder.WriteString(", ")
+	builder.WriteString("image_meta=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ImageMeta))
 	builder.WriteString(", ")
 	builder.WriteString("size=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Size))

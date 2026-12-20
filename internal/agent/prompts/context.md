@@ -8,8 +8,8 @@ Use message_search to retrieve earlier visible messages after context was folded
 {{end}}
 
 {{define "skill-catalog"}}
-Available skills. Use read on the SKILL.md path to load a skill relevant to the current task.
-{{- range . }}
-- {{printf "%q" .Name}} from {{printf "%q" .PackName}} (source: local://{{.Path}})
+Available skills under {{.Root}}. {{if .NextCursor}}Showing the first {{len .Hits}}. More are available. Continue with search({"path":"local://{{.Root}}","type":"skill","cursor":"{{.NextCursor}}"}) and follow next_cursor. For a new keyword search omit the cursor.{{else}}All {{len .Hits}} listed.{{end}} Use read on the SKILL.md path to load a skill relevant to the current task.
+{{- range .Hits }}
+- {{printf "%q" .Name}} (source: local://{{.Path}}/SKILL.md)
 {{- end }}
 {{end}}

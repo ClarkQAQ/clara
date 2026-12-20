@@ -113,8 +113,8 @@ function SelectionTools({editor, link, block, blockOpen}: {
   </div>,container)
 }
 
-export function MarkdownTools({editor, handle, insert, wiki, uploads}: {
-  editor:Editor; handle:HTMLElement; insert:(action:InsertAction) => void; wiki:boolean; uploads:boolean
+export function MarkdownTools({editor, handle, insert, wiki}: {
+  editor:Editor; handle:HTMLElement; insert:(action:InsertAction) => void; wiki:boolean
 }) {
   const [menu, setMenu] = useState<{anchor:HTMLButtonElement; pos:number; add?:boolean}>()
   const {view} = editor
@@ -147,7 +147,7 @@ export function MarkdownTools({editor, handle, insert, wiki, uploads}: {
     if (pos >= doc.content.size) return []
     const node = doc.nodeAt(pos)
     if (!node) return []
-    const additions = blockItems(view,insert,wiki,uploads).map(({label,run}) => ({
+    const additions = blockItems(view,insert,wiki).map(({label,run}) => ({
       id:label,label,action:() => {
         close()
         if (node.isTextblock && !node.content.size && !node.type.spec.code) selectBlock(view,pos)

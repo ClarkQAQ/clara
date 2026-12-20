@@ -10,6 +10,7 @@ import (
 	"clara/internal/blob"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
+
 	"connectrpc.com/connect"
 	"github.com/labstack/echo/v5"
 )
@@ -35,10 +36,8 @@ func storageMember(value blob.ShareGrant) *v1.StorageMember {
 func storageShare(value blob.ShareEntry) *v1.StorageShare {
 	kind := "file"
 	switch {
-	case value.Scope == blob.SkillPacks, value.Scope == blob.StickerPacks:
-		kind = string(value.Scope)
-	case value.Scope == blob.Knowledge:
-		kind = "space"
+	case value.Kind == "page" || value.Kind == "skill" || value.Kind == "sticker":
+		kind = value.Kind
 	case value.Directory:
 		kind = "folder"
 	}
@@ -196,7 +195,7 @@ func (s *Server) sharedStorageFile(c *echo.Context) error {
 					return
 				}
 			}
-			revision, err = s.Blobs.SharedWriteStream(ctx, actor, id, name, r.Body, 0600, false, revision != "", revision)
+			revision, err = s.Blobs.SharedWriteStream(ctx, actor, id, name, r.Body, 0600, false, revision != "" || args.Get("overwrite") == "1", revision)
 			if err == nil {
 				w.Header().Set("ETag", `"`+revision+`"`)
 			}

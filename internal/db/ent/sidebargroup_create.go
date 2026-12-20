@@ -6,7 +6,6 @@ import (
 	"clara/internal/db/ent/account"
 	"clara/internal/db/ent/sidebargroup"
 	"context"
-	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 
@@ -98,20 +97,6 @@ func (_c *SidebarGroupCreate) SetNillablePinned(v *bool) *SidebarGroupCreate {
 	return _c
 }
 
-// SetWorkspaceAccess sets the "workspace_access" field.
-func (_c *SidebarGroupCreate) SetWorkspaceAccess(v bool) *SidebarGroupCreate {
-	_c.mutation.SetWorkspaceAccess(v)
-	return _c
-}
-
-// SetNillableWorkspaceAccess sets the "workspace_access" field if the given value is not nil.
-func (_c *SidebarGroupCreate) SetNillableWorkspaceAccess(v *bool) *SidebarGroupCreate {
-	if v != nil {
-		_c.SetWorkspaceAccess(*v)
-	}
-	return _c
-}
-
 // SetWorkspaceFolderID sets the "workspace_folder_id" field.
 func (_c *SidebarGroupCreate) SetWorkspaceFolderID(v int64) *SidebarGroupCreate {
 	_c.mutation.SetWorkspaceFolderID(v)
@@ -123,12 +108,6 @@ func (_c *SidebarGroupCreate) SetNillableWorkspaceFolderID(v *int64) *SidebarGro
 	if v != nil {
 		_c.SetWorkspaceFolderID(*v)
 	}
-	return _c
-}
-
-// SetKnowledgeReferences sets the "knowledge_references" field.
-func (_c *SidebarGroupCreate) SetKnowledgeReferences(v jsontext.Value) *SidebarGroupCreate {
-	_c.mutation.SetKnowledgeReferences(v)
 	return _c
 }
 
@@ -194,17 +173,9 @@ func (_c *SidebarGroupCreate) defaults() {
 		v := sidebargroup.DefaultPinned
 		_c.mutation.SetPinned(v)
 	}
-	if _, ok := _c.mutation.WorkspaceAccess(); !ok {
-		v := sidebargroup.DefaultWorkspaceAccess
-		_c.mutation.SetWorkspaceAccess(v)
-	}
 	if _, ok := _c.mutation.WorkspaceFolderID(); !ok {
 		v := sidebargroup.DefaultWorkspaceFolderID
 		_c.mutation.SetWorkspaceFolderID(v)
-	}
-	if _, ok := _c.mutation.KnowledgeReferences(); !ok {
-		v := sidebargroup.DefaultKnowledgeReferences
-		_c.mutation.SetKnowledgeReferences(v)
 	}
 }
 
@@ -230,9 +201,6 @@ func (_c *SidebarGroupCreate) check() error {
 	}
 	if _, ok := _c.mutation.Pinned(); !ok {
 		return &ValidationError{Name: "pinned", err: errors.New(`ent: missing required field "SidebarGroup.pinned"`)}
-	}
-	if _, ok := _c.mutation.WorkspaceAccess(); !ok {
-		return &ValidationError{Name: "workspace_access", err: errors.New(`ent: missing required field "SidebarGroup.workspace_access"`)}
 	}
 	if _, ok := _c.mutation.WorkspaceFolderID(); !ok {
 		return &ValidationError{Name: "workspace_folder_id", err: errors.New(`ent: missing required field "SidebarGroup.workspace_folder_id"`)}
@@ -305,17 +273,9 @@ func (_c *SidebarGroupCreate) createSpec() (*SidebarGroup, *sqlgraph.CreateSpec)
 		_spec.SetField(sidebargroup.FieldPinned, field.TypeBool, value)
 		_node.Pinned = value
 	}
-	if value, ok := _c.mutation.WorkspaceAccess(); ok {
-		_spec.SetField(sidebargroup.FieldWorkspaceAccess, field.TypeBool, value)
-		_node.WorkspaceAccess = value
-	}
 	if value, ok := _c.mutation.WorkspaceFolderID(); ok {
 		_spec.SetField(sidebargroup.FieldWorkspaceFolderID, field.TypeInt64, value)
 		_node.WorkspaceFolderID = value
-	}
-	if value, ok := _c.mutation.KnowledgeReferences(); ok {
-		_spec.SetField(sidebargroup.FieldKnowledgeReferences, field.TypeJSON, value)
-		_node.KnowledgeReferences = value
 	}
 	if nodes := _c.mutation.AccountIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -476,18 +436,6 @@ func (u *SidebarGroupUpsert) UpdatePinned() *SidebarGroupUpsert {
 	return u
 }
 
-// SetWorkspaceAccess sets the "workspace_access" field.
-func (u *SidebarGroupUpsert) SetWorkspaceAccess(v bool) *SidebarGroupUpsert {
-	u.Set(sidebargroup.FieldWorkspaceAccess, v)
-	return u
-}
-
-// UpdateWorkspaceAccess sets the "workspace_access" field to the value that was provided on create.
-func (u *SidebarGroupUpsert) UpdateWorkspaceAccess() *SidebarGroupUpsert {
-	u.SetExcluded(sidebargroup.FieldWorkspaceAccess)
-	return u
-}
-
 // SetWorkspaceFolderID sets the "workspace_folder_id" field.
 func (u *SidebarGroupUpsert) SetWorkspaceFolderID(v int64) *SidebarGroupUpsert {
 	u.Set(sidebargroup.FieldWorkspaceFolderID, v)
@@ -503,24 +451,6 @@ func (u *SidebarGroupUpsert) UpdateWorkspaceFolderID() *SidebarGroupUpsert {
 // AddWorkspaceFolderID adds v to the "workspace_folder_id" field.
 func (u *SidebarGroupUpsert) AddWorkspaceFolderID(v int64) *SidebarGroupUpsert {
 	u.Add(sidebargroup.FieldWorkspaceFolderID, v)
-	return u
-}
-
-// SetKnowledgeReferences sets the "knowledge_references" field.
-func (u *SidebarGroupUpsert) SetKnowledgeReferences(v jsontext.Value) *SidebarGroupUpsert {
-	u.Set(sidebargroup.FieldKnowledgeReferences, v)
-	return u
-}
-
-// UpdateKnowledgeReferences sets the "knowledge_references" field to the value that was provided on create.
-func (u *SidebarGroupUpsert) UpdateKnowledgeReferences() *SidebarGroupUpsert {
-	u.SetExcluded(sidebargroup.FieldKnowledgeReferences)
-	return u
-}
-
-// ClearKnowledgeReferences clears the value of the "knowledge_references" field.
-func (u *SidebarGroupUpsert) ClearKnowledgeReferences() *SidebarGroupUpsert {
-	u.SetNull(sidebargroup.FieldKnowledgeReferences)
 	return u
 }
 
@@ -677,20 +607,6 @@ func (u *SidebarGroupUpsertOne) UpdatePinned() *SidebarGroupUpsertOne {
 	})
 }
 
-// SetWorkspaceAccess sets the "workspace_access" field.
-func (u *SidebarGroupUpsertOne) SetWorkspaceAccess(v bool) *SidebarGroupUpsertOne {
-	return u.Update(func(s *SidebarGroupUpsert) {
-		s.SetWorkspaceAccess(v)
-	})
-}
-
-// UpdateWorkspaceAccess sets the "workspace_access" field to the value that was provided on create.
-func (u *SidebarGroupUpsertOne) UpdateWorkspaceAccess() *SidebarGroupUpsertOne {
-	return u.Update(func(s *SidebarGroupUpsert) {
-		s.UpdateWorkspaceAccess()
-	})
-}
-
 // SetWorkspaceFolderID sets the "workspace_folder_id" field.
 func (u *SidebarGroupUpsertOne) SetWorkspaceFolderID(v int64) *SidebarGroupUpsertOne {
 	return u.Update(func(s *SidebarGroupUpsert) {
@@ -709,27 +625,6 @@ func (u *SidebarGroupUpsertOne) AddWorkspaceFolderID(v int64) *SidebarGroupUpser
 func (u *SidebarGroupUpsertOne) UpdateWorkspaceFolderID() *SidebarGroupUpsertOne {
 	return u.Update(func(s *SidebarGroupUpsert) {
 		s.UpdateWorkspaceFolderID()
-	})
-}
-
-// SetKnowledgeReferences sets the "knowledge_references" field.
-func (u *SidebarGroupUpsertOne) SetKnowledgeReferences(v jsontext.Value) *SidebarGroupUpsertOne {
-	return u.Update(func(s *SidebarGroupUpsert) {
-		s.SetKnowledgeReferences(v)
-	})
-}
-
-// UpdateKnowledgeReferences sets the "knowledge_references" field to the value that was provided on create.
-func (u *SidebarGroupUpsertOne) UpdateKnowledgeReferences() *SidebarGroupUpsertOne {
-	return u.Update(func(s *SidebarGroupUpsert) {
-		s.UpdateKnowledgeReferences()
-	})
-}
-
-// ClearKnowledgeReferences clears the value of the "knowledge_references" field.
-func (u *SidebarGroupUpsertOne) ClearKnowledgeReferences() *SidebarGroupUpsertOne {
-	return u.Update(func(s *SidebarGroupUpsert) {
-		s.ClearKnowledgeReferences()
 	})
 }
 
@@ -1053,20 +948,6 @@ func (u *SidebarGroupUpsertBulk) UpdatePinned() *SidebarGroupUpsertBulk {
 	})
 }
 
-// SetWorkspaceAccess sets the "workspace_access" field.
-func (u *SidebarGroupUpsertBulk) SetWorkspaceAccess(v bool) *SidebarGroupUpsertBulk {
-	return u.Update(func(s *SidebarGroupUpsert) {
-		s.SetWorkspaceAccess(v)
-	})
-}
-
-// UpdateWorkspaceAccess sets the "workspace_access" field to the value that was provided on create.
-func (u *SidebarGroupUpsertBulk) UpdateWorkspaceAccess() *SidebarGroupUpsertBulk {
-	return u.Update(func(s *SidebarGroupUpsert) {
-		s.UpdateWorkspaceAccess()
-	})
-}
-
 // SetWorkspaceFolderID sets the "workspace_folder_id" field.
 func (u *SidebarGroupUpsertBulk) SetWorkspaceFolderID(v int64) *SidebarGroupUpsertBulk {
 	return u.Update(func(s *SidebarGroupUpsert) {
@@ -1085,27 +966,6 @@ func (u *SidebarGroupUpsertBulk) AddWorkspaceFolderID(v int64) *SidebarGroupUpse
 func (u *SidebarGroupUpsertBulk) UpdateWorkspaceFolderID() *SidebarGroupUpsertBulk {
 	return u.Update(func(s *SidebarGroupUpsert) {
 		s.UpdateWorkspaceFolderID()
-	})
-}
-
-// SetKnowledgeReferences sets the "knowledge_references" field.
-func (u *SidebarGroupUpsertBulk) SetKnowledgeReferences(v jsontext.Value) *SidebarGroupUpsertBulk {
-	return u.Update(func(s *SidebarGroupUpsert) {
-		s.SetKnowledgeReferences(v)
-	})
-}
-
-// UpdateKnowledgeReferences sets the "knowledge_references" field to the value that was provided on create.
-func (u *SidebarGroupUpsertBulk) UpdateKnowledgeReferences() *SidebarGroupUpsertBulk {
-	return u.Update(func(s *SidebarGroupUpsert) {
-		s.UpdateKnowledgeReferences()
-	})
-}
-
-// ClearKnowledgeReferences clears the value of the "knowledge_references" field.
-func (u *SidebarGroupUpsertBulk) ClearKnowledgeReferences() *SidebarGroupUpsertBulk {
-	return u.Update(func(s *SidebarGroupUpsert) {
-		s.ClearKnowledgeReferences()
 	})
 }
 

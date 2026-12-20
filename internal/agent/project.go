@@ -243,21 +243,3 @@ func withHistoryQuote(body string, row *ent.Message, maxRunes int) string {
 	}
 	return body
 }
-
-func visibleAttachments(files []MessageAttachment, root string) []MessageAttachment {
-	if root == "" {
-		return files
-	}
-	visible := make([]MessageAttachment, 0, len(files))
-	for _, file := range files {
-		if blob.IsConversationFilePath(file.Path) {
-			visible = append(visible, file)
-			continue
-		}
-		if name, allowed := agentfs.WorkspaceName(root, file.Path); allowed {
-			file.Path = name
-			visible = append(visible, file)
-		}
-	}
-	return visible
-}

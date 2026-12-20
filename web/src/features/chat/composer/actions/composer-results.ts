@@ -94,18 +94,10 @@ export function useComposerResults(priority: ComposerSearchPriority, expanded: C
   })
   const pages = useSource(term, mode('pages', knowledge), delay, async (cursor, limit, signal, append) => {
     const result = await knowledgeApi.searchPages({query: term, cursor, limit}, {signal})
-    append(result.hits.flatMap(({page, spaceName}) => page ? [{
-      kind: 'wiki' as const, id: 'page:' + page.id, name: page.title, description: spaceName,
-      reference: {spaceId: page.spaceId, pageId: page.id, title: page.title, description: page.description, spaceName},
+    append(result.hits.flatMap(({page}) => page ? [{
+      kind: 'wiki' as const, id: 'page:' + page.id, name: page.title, description: page.description,
+      reference: {pageId: page.id, title: page.title, description: page.description},
     }] : []))
-    return result.nextCursor
-  })
-  const spaces = useSource(term, mode('spaces', knowledge), delay, async (cursor, limit, signal, append) => {
-    const result = await knowledgeApi.listSpaces({query: term, cursor, limit}, {signal})
-    append(result.spaces.filter(space => !space.deletedAt && !space.invited).map(space => ({
-      kind: 'wiki', id: 'space:' + space.id, name: space.name, description: space.description,
-      reference: {spaceId: space.id, pageId: '', title: space.name, description: space.description},
-    })))
     return result.nextCursor
   })
   const devices = useSource(term, mode('devices'), delay, async (cursor, limit, signal, append) => {
@@ -122,11 +114,22 @@ export function useComposerResults(priority: ComposerSearchPriority, expanded: C
       if (signal.aborted) break
       append(batch.skills.map(skill => ({
         kind: 'skill', id: 'skill:' + (skill.entryId || skill.path), name: skill.name, skill,
-        description: [skill.packName, skill.description].filter(Boolean).join(' · '),
+        description: skill.description,
       })))
       if (batch.nextCursor) next = batch.nextCursor
     }
     return next
   })
-  return {files: fileResults, chats: chatResults, pages, spaces, devices, skills}
+  return {files: fileResults, chats: chatResults, pages, devices, skills: {...skills, items: distinguishSkills(skills.items)}}
+}
+
+function distinguishSkills(items: Suggestion[]) {
+  const names = new Map<string, number>()
+  for (const {name} of items) names.set(name, (names.get(name) ?? 0) + 1)
+  return items.map(item => {
+    if (item.kind !== 'skill' || names.get(item.name) === 1) return item
+    const directory = item.skill.path.replace(/\/SKILL\.md$/, '')
+    if (directory === '/' + item.name) return item
+    return {...item, description: [directory, item.description].filter(Boolean).join(' · ')}
+  })
 }

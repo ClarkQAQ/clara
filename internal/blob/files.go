@@ -6,30 +6,32 @@ import (
 	"encoding/json"
 	"io/fs"
 	"slices"
+	"strings"
 	"time"
 
 	"clara/internal/db/ent"
 	storedblob "clara/internal/db/ent/blob"
 	"clara/internal/db/ent/conversation"
 	"clara/internal/db/ent/file"
-	"clara/internal/db/ent/indexdocument"
 	"clara/internal/db/ent/predicate"
 	"clara/internal/db/ent/trashfile"
 	"clara/internal/db/ent/trashitem"
 	"clara/internal/db/entstore"
+
 	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 )
 
 type fileEntry struct {
 	libraryParentID, createdAt int64
-	librarySource              string
+	librarySource, libraryKind string
 	hidden                     bool
 	Entry
 	id                      int64
 	digest                  *string
 	checksum                uint32
 	header                  string
+	imageMeta               json.RawMessage
 	restore                 bool
 	oldPath                 string
 	originConversationID    string
@@ -46,6 +48,7 @@ func activeEntry(id int64, path []byte, mode, modified int64, digest *string, ob
 	if object != nil {
 		entry.Size = object.Size
 		entry.checksum = uint32(object.Checksum)
+		entry.imageMeta = object.ImageMeta
 	}
 	return entry
 }
@@ -53,10 +56,11 @@ func activeEntry(id int64, path []byte, mode, modified int64, digest *string, ob
 func nodeEntry(item *ent.File) fileEntry {
 	entry := activeEntry(item.ID, item.Path, item.Mode, item.ModifiedAt, item.Digest, item.Edges.Blob)
 	entry.libraryParentID, entry.createdAt, entry.librarySource = item.LibraryParentID, item.CreatedAt, item.LibrarySource
+	entry.libraryKind = item.MediaClass
 	entry.hidden = item.LibraryHidden
 	entry.ID = item.PublicID
 	entry.MetaRevision = item.MetaRevision
-	entry.header = item.SearchText
+	entry.header = item.OkfHeader
 	entry.originConversationID = item.OriginConversationID
 	entry.originConversationTitle = item.OriginConversationTitle
 	entry.attachmentSubmissionKey = item.AttachmentSubmissionKey
@@ -93,6 +97,26 @@ func descendantPaths(prefix string) func(*sql.Selector) {
 	}
 }
 
+func (s *ScopedStore) directoryChildren(ctx context.Context, client *ent.Client, account, name string) (predicate.File, error) {
+	if s.kind != Space {
+		if err := s.isDirectory(ctx, client, account, name); err != nil {
+			return nil, err
+		}
+		return s.children(strings.TrimSuffix(name, "/") + "/"), nil
+	}
+	if name == "/" {
+		return file.LibraryParentIDEQ(0), nil
+	}
+	dir, err := s.nodes(client, account).Where(filePath(name)).Select(file.FieldID, file.FieldMode).Only(ctx)
+	if err != nil {
+		return nil, fileError(err)
+	}
+	if !fs.FileMode(dir.Mode).IsDir() {
+		return nil, fs.ErrInvalid
+	}
+	return file.And(file.LibraryParentIDEQ(dir.ID), descendantPaths(name+"/")), nil
+}
+
 func (s *ScopedStore) children(prefix string) func(*sql.Selector) {
 	postgres := s.db.Dialect() == dialect.Postgres
 	return func(selector *sql.Selector) {
@@ -121,12 +145,9 @@ func filePath(name string) func(*sql.Selector) {
 }
 
 func (s *ScopedStore) nodes(client *ent.Client, account string) *ent.FileQuery {
-	query := client.File.Query().Where(file.AccountIDEQ(account), file.KindEQ(string(s.kind)))
+	query := client.File.Query().Where(file.AccountIDEQ(account), file.NamespaceEQ(string(s.kind)))
 	if s.kind == Space {
 		query.Where(s.visibleWorkspaceNode())
-	}
-	if s.kind == Index {
-		query.Where(entstore.IndexDocumentFile)
 	}
 	return query
 }
@@ -139,11 +160,6 @@ func (s *ScopedStore) visibleWorkspaceNode() predicate.File {
 }
 
 func (s *ScopedStore) findFile(ctx context.Context, client *ent.Client, account, name string) (fileEntry, error) {
-	if s.kind == ProjectInstructions && name != "/" {
-		if err := requireProjectInstructions(ctx, client, account, name); err != nil {
-			return fileEntry{}, err
-		}
-	}
 	entries, err := s.listFiles(ctx, client, account, filePath(name), 1)
 	if err != nil {
 		return fileEntry{}, err
@@ -233,17 +249,20 @@ func (s *ScopedStore) createFiles(ctx context.Context, tx *ent.Tx, account strin
 			if err != nil {
 				return err
 			}
-			builder := tx.File.Create().SetAccountID(account).SetKind(string(s.kind)).SetPath([]byte(entry.Path)).
+			if s.kind != Space {
+				entry.libraryKind = ""
+			}
+			builder := tx.File.Create().SetAccountID(account).SetNamespace(string(s.kind)).SetPath([]byte(entry.Path)).
 				SetMode(int64(entry.Mode)).SetModifiedAt(entry.Modified.UnixMilli()).SetNillableDigest(entry.digest).
-				SetMeta(meta).SetMetaRevision(entry.MetaRevision).SetSearchText(entry.header).SetSearchIndexed(true).
+				SetMeta(meta).SetMetaRevision(entry.MetaRevision).SetOkfHeader(entry.header).
 				SetOriginConversationID(entry.originConversationID).SetOriginConversationTitle(entry.originConversationTitle).
 				SetAttachmentSubmissionKey(entry.attachmentSubmissionKey).SetLibraryHidden(entry.hidden).
-				SetLibraryParentID(entry.libraryParentID).SetCreatedAt(entry.createdAt).SetLibrarySource(entry.librarySource)
+				SetLibraryParentID(entry.libraryParentID).SetCreatedAt(entry.createdAt).SetLibrarySource(entry.librarySource).SetMediaClass(entry.libraryKind)
+			if entry.restore && entry.ID != "" {
+				builder.SetPublicID(entry.ID)
+			}
 			if entry.restore && entry.id > 0 {
 				builder.SetID(entry.id)
-				if entry.ID != "" {
-					builder.SetPublicID(entry.ID)
-				}
 				restoredNodes = append(restoredNodes, builder)
 			} else {
 				newNodes = append(newNodes, builder)
@@ -277,7 +296,7 @@ func (s *ScopedStore) createFiles(ctx context.Context, tx *ent.Tx, account strin
 
 func (s *ScopedStore) overwriteFile(ctx context.Context, tx *ent.Tx, entry fileEntry, previousHeader string, changed bool) error {
 	ctx = entstore.WithoutDebugLogging(ctx)
-	item, err := tx.File.UpdateOneID(entry.id).SetNillableDigest(entry.digest).SetSearchText(entry.header).
+	item, err := tx.File.UpdateOneID(entry.id).SetNillableDigest(entry.digest).SetOkfHeader(entry.header).
 		SetMode(int64(entry.Mode)).SetModifiedAt(entry.Modified.UnixMilli()).Save(ctx)
 	if err != nil {
 		return fileError(err)
@@ -293,7 +312,7 @@ func (s *ScopedStore) renameFile(ctx context.Context, tx *ent.Tx, entry fileEntr
 	if err != nil {
 		return fileError(err)
 	}
-	if s.kind == SkillPacks && packSkillManifest(entry.oldPath) {
+	if s.kind == Space && skillManifestPath(entry.oldPath) {
 		if err := s.syncSkillHeader(ctx, tx, item.AccountID, entry.oldPath, "", time.Now().UnixMilli()); err != nil {
 			return err
 		}
@@ -318,15 +337,12 @@ func (s *ScopedStore) deleteTree(ctx context.Context, tx *ent.Tx, account, name 
 		}
 	}
 	matching := pathTree(name)
-	if s.kind == Index {
-		matching = filePath(name)
-	}
-	remove := tx.File.Delete().Where(file.AccountIDEQ(account), file.KindEQ(string(s.kind)), matching)
+	remove := tx.File.Delete().Where(file.AccountIDEQ(account), file.NamespaceEQ(string(s.kind)), matching)
 	if s.kind == Space {
 		remove.Where(s.visibleWorkspaceNode())
 	}
 	_, err = remove.Exec(ctx)
-	if err == nil && s.kind == SkillPacks && packSkillManifest(name) {
+	if err == nil && s.kind == Space && skillManifestPath(name) {
 		return s.syncSkillHeader(ctx, tx, account, name, "", time.Now().UnixMilli())
 	}
 	return err
@@ -347,13 +363,6 @@ func (s *ScopedStore) releaseBlobs(ctx context.Context, tx *ent.Tx, keys []strin
 	for batch := range slices.Chunk(keys, fileBatchSize) {
 		if _, err := tx.Blob.Update().Where(storedblob.IDIn(batch...)).SetTouchedAt(now).Save(ctx); err != nil {
 			return err
-		}
-		if s.kind == Index {
-			if _, err := tx.IndexDocument.Delete().Where(indexdocument.DigestIn(batch...),
-				indexdocument.HasBlobWith(storedblob.Not(storedblob.HasFilesWith(file.KindEQ(string(Index)))))).
-				Exec(ctx); err != nil {
-				return err
-			}
 		}
 	}
 	return nil

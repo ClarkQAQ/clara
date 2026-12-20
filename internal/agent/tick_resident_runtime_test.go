@@ -49,7 +49,7 @@ func TestTickResidentKeepsInteractiveQueueAndContextSeparate(t *testing.T) {
 		}
 		return residentPartsStream(
 			model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "create-memory", ToolCallName: "write",
-				ToolCallInput: `{"path":"local:///mnt/index/tick-test.md","content":"---\ntype: Memory\n---\n\nAn authorized memory."}`},
+				ToolCallInput: `{"path":"local:///mnt/tick-test.md","content":"---\ntype: memory\n---\n\nAn authorized memory."}`},
 			model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
 		), nil
 	}}
@@ -100,7 +100,7 @@ func TestTickResidentKeepsInteractiveQueueAndContextSeparate(t *testing.T) {
 			t.Fatalf("Tick request mixed with the interactive queue: %s", prompt)
 		}
 	}
-	body, err := s.Blobs.Scope(blob.Index).Read(ctx, "one", "/tick-test.md")
+	body, err := s.Blobs.Scope(blob.Space).Read(ctx, "one", "/tick-test.md")
 	if err != nil || !strings.Contains(string(body), "An authorized memory.") {
 		t.Fatalf("expected normal memory tool to persist output: %q, %v", body, err)
 	}
@@ -295,17 +295,17 @@ func TestTickResidentUsesCommittedChangesForRunStatus(t *testing.T) {
 	for _, test := range []struct {
 		name, tool, input, output, state, reason, contents string
 	}{
-		{name: "read shell", tool: "exec_command", input: `{"cmd":"cat /mnt/space/heartbeat.txt"}`, output: "original",
+		{name: "read shell", tool: "exec_command", input: `{"cmd":"cat /mnt/heartbeat.txt"}`, output: "original",
 			state: "discarded", reason: "no_update", contents: "original"},
 		{name: "temporary shell file", tool: "exec_command", input: `{"cmd":"printf scratch > /tmp/heartbeat.txt"}`, output: "Exit 0",
 			state: "discarded", reason: "no_update", contents: "original"},
-		{name: "unchanged durable file", tool: "exec_command", input: `{"cmd":"printf original > /mnt/space/heartbeat.txt"}`, output: "Exit 0",
+		{name: "unchanged durable file", tool: "exec_command", input: `{"cmd":"printf original > /mnt/heartbeat.txt"}`, output: "Exit 0",
 			state: "discarded", reason: "no_update", contents: "original"},
 		{name: "failed shell", tool: "exec_command", input: `{"cmd":"exit 1"}`, output: "Exit 1",
 			state: "discarded", reason: "no_update", contents: "original"},
 		{name: "brief expression", tool: faceExpressionToolName, input: `{"expression":"gentle"}`, output: `"emitted"`,
 			state: "discarded", reason: "no_update", contents: "original"},
-		{name: "durable shell write", tool: "exec_command", input: `{"cmd":"printf updated > /mnt/space/heartbeat.txt"}`, output: "Exit 0",
+		{name: "durable shell write", tool: "exec_command", input: `{"cmd":"printf updated > /mnt/heartbeat.txt"}`, output: "Exit 0",
 			state: "committed", reason: "organization_completed", contents: "updated"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -359,7 +359,7 @@ func TestTickResidentUpdatesAccountMemory(t *testing.T) {
 		switch step {
 		case 1:
 			requireMemoryImmediatelyBefore(t, call, previous, "This is your heartbeat")
-			return webFixtureCall("read", `{"path":"local:///mnt/MEMORY.md","anchored":true}`), nil
+			return webFixtureCall("read", `{"path":"local:///MEMORY.md","anchored":true}`), nil
 		case 2:
 			result := memoryToolResult(t, call, "read")
 			requirePromptText(t, result, previous)

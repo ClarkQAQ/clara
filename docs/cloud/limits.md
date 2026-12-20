@@ -2,7 +2,7 @@
 
 Set the common file size in **Administration → System → Runtime settings → Files and storage**. Open **System → Processing limits** (`/admin/limits`) to configure file types and other processing limits. An empty field shows the inherited value as a placeholder. Enter a value to override it or clear the field to resume inheritance. Each page saves its own changes. Both pages share a revision, so a conflicting save leaves the current revision intact.
 
-New installations start at 128 MiB per file. Upgrades retain the stored size, including an existing 32 MiB value. An inherited setting follows its parent on the next save. An explicit setting equal to the parent remains independent. Running tools retain their original deadlines. Reload the page or return focus to refresh the Web client after another administrator changes settings.
+New installations start at 128 MiB per file. Importing runtime settings restores the exported file size. Pages, memories and skill manifests use the text limit for the complete file. An inherited setting follows its parent on the next save. An explicit setting equal to the parent remains independent. Running tools retain their original deadlines. Reload the page or return focus to refresh the Web client after another administrator changes settings.
 
 ## Defaults and scope
 
@@ -11,10 +11,12 @@ The first table lists settings shared across the deployment. Sizes count bytes, 
 | Keys | Initial value | Scope |
 | --- | --- | --- |
 | `pdf_bytes`, `image_bytes`, `office_bytes`, `text_bytes`, `audio_bytes`, `video_bytes` | Inherit `storage.max_file_bytes` | Each file, including uploads, Agent sources and previews |
-| `tree_bytes`, `tree_entries` | 512 MiB, 100,000 entries | Resource package import or atomic tree update |
+| `zip_bytes` | Unlimited | Compressed bytes per ZIP import or export |
+| `tree_bytes` | Unlimited | Sum of uncompressed file bytes per ZIP |
+| `tree_entries` | Unlimited | Files and directories per ZIP, including implicit parent folders |
 | `message_bytes`, `answer_bytes` | 512 KiB, 32 KiB | Message body and draft individually, or one answer |
 | `quote_chars`, `history_bytes` | 8,192 characters, 4 MiB | Quote summary and recent history supplied to the model |
-| `search_bytes`, `wiki_bytes` | 8 KiB, 1 MiB | Search text and Wiki page body |
+| `search_bytes` | 8 KiB | Search query text |
 | `tool_timeout`, `task_wait` | 10 min each | Ordinary tool deadline and one wait for a delegated task |
 | `task_concurrency`, `parallel_tools` | 500, 5 | Concurrent child tasks per turn and parallel read-only tools |
 | `output_bytes`, `command_count` | 512 KiB, 10,000 | Output page budget and local script command or loop budget |
@@ -52,3 +54,9 @@ On upgrade, existing channels and models receive relevant explicit overrides fro
 - Routine paging and successful recovery need no user alert. If a failure changes the result, identify the affected file, page or range, the cause and how to continue. A successful exit code alone does not establish that every output byte arrived.
 
 Independent Clara Code sessions use [local settings](../code/configuration.md). Cloud runtime settings apply to the Cloud deployment.
+
+### ZIP processing
+
+Set independent limits under **System → Processing limits → ZIP import and export** to budget transfer size, temporary disk use and directory processing. Clear an override to restore unlimited processing. The server checks actual bytes and entry counts. An overrun fails the job without making partial results available. File-type limits and destination account storage quotas still apply.
+
+ZIP64 covers large offsets and entry counts. A standard ZIP central record uses a 16-bit length for its comment, which holds versioned user metadata for that entry. The writer reports an error if it cannot encode a record. Local uploads use chunks of up to 8 MiB. S3 multipart uploads use the larger of 8 MiB and the archive length divided by 10,000, rounded up, to fit the S3 part count. A batch or part boundary never truncates the input.

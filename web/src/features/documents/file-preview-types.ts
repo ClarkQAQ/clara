@@ -1,4 +1,4 @@
-export type PreviewFile = {path: string; name: string; directory?: boolean; mime?: string; size?: bigint | number}
+export type PreviewFile = {sendType?: string; path: string; name: string; directory?: boolean; mime?: string; size?: bigint | number}
 
 export type MediaPreviewKind = 'image' | 'audio' | 'video'
 export type DocumentPreviewKind = 'text' | 'markdown' | 'csv' | 'tsv' | 'docx' | 'xlsx' | 'pptx' | 'pdf'

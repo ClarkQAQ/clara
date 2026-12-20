@@ -137,7 +137,6 @@ const reasonMessages: Record<string, string> = {
   oidc_account_in_use: '此第三方账号已关联其他账号',
   oidc_already_linked: '此登录方式已关联',
   account_protected: '无法修改此受保护账号',
-  account_owns_knowledge_space: '请先移交或删除此账号拥有的资料空间',
   account_inactive: '账号已停用',
   display_name_invalid: '显示名称无效',
   account_busy: '账号正在更新，请稍后重试',
@@ -404,7 +403,7 @@ export function isCanceled(error: unknown) {
     (error instanceof ConnectError && error.code === Code.Canceled)
 }
 
-function isNetworkError(error: unknown) {
+export function isNetworkError(error: unknown) {
   return error instanceof TypeError && /fetch|network|load failed/i.test(error.message)
 }
 

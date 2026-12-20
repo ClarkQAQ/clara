@@ -44,16 +44,30 @@ func (_c *TrashFileCreate) SetItemID(v string) *TrashFileCreate {
 	return _c
 }
 
-// SetKind sets the "kind" field.
-func (_c *TrashFileCreate) SetKind(v string) *TrashFileCreate {
-	_c.mutation.SetKind(v)
+// SetNamespace sets the "namespace" field.
+func (_c *TrashFileCreate) SetNamespace(v string) *TrashFileCreate {
+	_c.mutation.SetNamespace(v)
 	return _c
 }
 
-// SetNillableKind sets the "kind" field if the given value is not nil.
-func (_c *TrashFileCreate) SetNillableKind(v *string) *TrashFileCreate {
+// SetNillableNamespace sets the "namespace" field if the given value is not nil.
+func (_c *TrashFileCreate) SetNillableNamespace(v *string) *TrashFileCreate {
 	if v != nil {
-		_c.SetKind(*v)
+		_c.SetNamespace(*v)
+	}
+	return _c
+}
+
+// SetMediaClass sets the "media_class" field.
+func (_c *TrashFileCreate) SetMediaClass(v string) *TrashFileCreate {
+	_c.mutation.SetMediaClass(v)
+	return _c
+}
+
+// SetNillableMediaClass sets the "media_class" field if the given value is not nil.
+func (_c *TrashFileCreate) SetNillableMediaClass(v *string) *TrashFileCreate {
+	if v != nil {
+		_c.SetMediaClass(*v)
 	}
 	return _c
 }
@@ -166,16 +180,16 @@ func (_c *TrashFileCreate) SetNillableMetaRevision(v *int64) *TrashFileCreate {
 	return _c
 }
 
-// SetSearchText sets the "search_text" field.
-func (_c *TrashFileCreate) SetSearchText(v string) *TrashFileCreate {
-	_c.mutation.SetSearchText(v)
+// SetOkfHeader sets the "okf_header" field.
+func (_c *TrashFileCreate) SetOkfHeader(v string) *TrashFileCreate {
+	_c.mutation.SetOkfHeader(v)
 	return _c
 }
 
-// SetNillableSearchText sets the "search_text" field if the given value is not nil.
-func (_c *TrashFileCreate) SetNillableSearchText(v *string) *TrashFileCreate {
+// SetNillableOkfHeader sets the "okf_header" field if the given value is not nil.
+func (_c *TrashFileCreate) SetNillableOkfHeader(v *string) *TrashFileCreate {
 	if v != nil {
-		_c.SetSearchText(*v)
+		_c.SetOkfHeader(*v)
 	}
 	return _c
 }
@@ -285,9 +299,13 @@ func (_c *TrashFileCreate) defaults() error {
 		v := trashfile.DefaultPublicID
 		_c.mutation.SetPublicID(v)
 	}
-	if _, ok := _c.mutation.Kind(); !ok {
-		v := trashfile.DefaultKind
-		_c.mutation.SetKind(v)
+	if _, ok := _c.mutation.Namespace(); !ok {
+		v := trashfile.DefaultNamespace
+		_c.mutation.SetNamespace(v)
+	}
+	if _, ok := _c.mutation.MediaClass(); !ok {
+		v := trashfile.DefaultMediaClass
+		_c.mutation.SetMediaClass(v)
 	}
 	if _, ok := _c.mutation.LibraryParentID(); !ok {
 		v := trashfile.DefaultLibraryParentID
@@ -309,9 +327,9 @@ func (_c *TrashFileCreate) defaults() error {
 		v := trashfile.DefaultMetaRevision
 		_c.mutation.SetMetaRevision(v)
 	}
-	if _, ok := _c.mutation.SearchText(); !ok {
-		v := trashfile.DefaultSearchText
-		_c.mutation.SetSearchText(v)
+	if _, ok := _c.mutation.OkfHeader(); !ok {
+		v := trashfile.DefaultOkfHeader
+		_c.mutation.SetOkfHeader(v)
 	}
 	if _, ok := _c.mutation.OriginConversationID(); !ok {
 		v := trashfile.DefaultOriginConversationID
@@ -332,8 +350,11 @@ func (_c *TrashFileCreate) check() error {
 	if _, ok := _c.mutation.ItemID(); !ok {
 		return &ValidationError{Name: "item_id", err: errors.New(`ent: missing required field "TrashFile.item_id"`)}
 	}
-	if _, ok := _c.mutation.Kind(); !ok {
-		return &ValidationError{Name: "kind", err: errors.New(`ent: missing required field "TrashFile.kind"`)}
+	if _, ok := _c.mutation.Namespace(); !ok {
+		return &ValidationError{Name: "namespace", err: errors.New(`ent: missing required field "TrashFile.namespace"`)}
+	}
+	if _, ok := _c.mutation.MediaClass(); !ok {
+		return &ValidationError{Name: "media_class", err: errors.New(`ent: missing required field "TrashFile.media_class"`)}
 	}
 	if _, ok := _c.mutation.LibraryParentID(); !ok {
 		return &ValidationError{Name: "library_parent_id", err: errors.New(`ent: missing required field "TrashFile.library_parent_id"`)}
@@ -364,8 +385,8 @@ func (_c *TrashFileCreate) check() error {
 	if _, ok := _c.mutation.MetaRevision(); !ok {
 		return &ValidationError{Name: "meta_revision", err: errors.New(`ent: missing required field "TrashFile.meta_revision"`)}
 	}
-	if _, ok := _c.mutation.SearchText(); !ok {
-		return &ValidationError{Name: "search_text", err: errors.New(`ent: missing required field "TrashFile.search_text"`)}
+	if _, ok := _c.mutation.OkfHeader(); !ok {
+		return &ValidationError{Name: "okf_header", err: errors.New(`ent: missing required field "TrashFile.okf_header"`)}
 	}
 	if _, ok := _c.mutation.PathHash(); !ok {
 		return &ValidationError{Name: "path_hash", err: errors.New(`ent: missing required field "TrashFile.path_hash"`)}
@@ -421,9 +442,13 @@ func (_c *TrashFileCreate) createSpec() (*TrashFile, *sqlgraph.CreateSpec) {
 		_spec.SetField(trashfile.FieldPublicID, field.TypeString, value)
 		_node.PublicID = value
 	}
-	if value, ok := _c.mutation.Kind(); ok {
-		_spec.SetField(trashfile.FieldKind, field.TypeString, value)
-		_node.Kind = value
+	if value, ok := _c.mutation.Namespace(); ok {
+		_spec.SetField(trashfile.FieldNamespace, field.TypeString, value)
+		_node.Namespace = value
+	}
+	if value, ok := _c.mutation.MediaClass(); ok {
+		_spec.SetField(trashfile.FieldMediaClass, field.TypeString, value)
+		_node.MediaClass = value
 	}
 	if value, ok := _c.mutation.LibraryParentID(); ok {
 		_spec.SetField(trashfile.FieldLibraryParentID, field.TypeInt64, value)
@@ -461,9 +486,9 @@ func (_c *TrashFileCreate) createSpec() (*TrashFile, *sqlgraph.CreateSpec) {
 		_spec.SetField(trashfile.FieldMetaRevision, field.TypeInt64, value)
 		_node.MetaRevision = value
 	}
-	if value, ok := _c.mutation.SearchText(); ok {
-		_spec.SetField(trashfile.FieldSearchText, field.TypeString, value)
-		_node.SearchText = value
+	if value, ok := _c.mutation.OkfHeader(); ok {
+		_spec.SetField(trashfile.FieldOkfHeader, field.TypeString, value)
+		_node.OkfHeader = value
 	}
 	if value, ok := _c.mutation.PathHash(); ok {
 		_spec.SetField(trashfile.FieldPathHash, field.TypeBytes, value)
@@ -587,15 +612,27 @@ func (u *TrashFileUpsert) UpdateItemID() *TrashFileUpsert {
 	return u
 }
 
-// SetKind sets the "kind" field.
-func (u *TrashFileUpsert) SetKind(v string) *TrashFileUpsert {
-	u.Set(trashfile.FieldKind, v)
+// SetNamespace sets the "namespace" field.
+func (u *TrashFileUpsert) SetNamespace(v string) *TrashFileUpsert {
+	u.Set(trashfile.FieldNamespace, v)
 	return u
 }
 
-// UpdateKind sets the "kind" field to the value that was provided on create.
-func (u *TrashFileUpsert) UpdateKind() *TrashFileUpsert {
-	u.SetExcluded(trashfile.FieldKind)
+// UpdateNamespace sets the "namespace" field to the value that was provided on create.
+func (u *TrashFileUpsert) UpdateNamespace() *TrashFileUpsert {
+	u.SetExcluded(trashfile.FieldNamespace)
+	return u
+}
+
+// SetMediaClass sets the "media_class" field.
+func (u *TrashFileUpsert) SetMediaClass(v string) *TrashFileUpsert {
+	u.Set(trashfile.FieldMediaClass, v)
+	return u
+}
+
+// UpdateMediaClass sets the "media_class" field to the value that was provided on create.
+func (u *TrashFileUpsert) UpdateMediaClass() *TrashFileUpsert {
+	u.SetExcluded(trashfile.FieldMediaClass)
 	return u
 }
 
@@ -767,15 +804,15 @@ func (u *TrashFileUpsert) AddMetaRevision(v int64) *TrashFileUpsert {
 	return u
 }
 
-// SetSearchText sets the "search_text" field.
-func (u *TrashFileUpsert) SetSearchText(v string) *TrashFileUpsert {
-	u.Set(trashfile.FieldSearchText, v)
+// SetOkfHeader sets the "okf_header" field.
+func (u *TrashFileUpsert) SetOkfHeader(v string) *TrashFileUpsert {
+	u.Set(trashfile.FieldOkfHeader, v)
 	return u
 }
 
-// UpdateSearchText sets the "search_text" field to the value that was provided on create.
-func (u *TrashFileUpsert) UpdateSearchText() *TrashFileUpsert {
-	u.SetExcluded(trashfile.FieldSearchText)
+// UpdateOkfHeader sets the "okf_header" field to the value that was provided on create.
+func (u *TrashFileUpsert) UpdateOkfHeader() *TrashFileUpsert {
+	u.SetExcluded(trashfile.FieldOkfHeader)
 	return u
 }
 
@@ -891,17 +928,31 @@ func (u *TrashFileUpsertOne) UpdateItemID() *TrashFileUpsertOne {
 	})
 }
 
-// SetKind sets the "kind" field.
-func (u *TrashFileUpsertOne) SetKind(v string) *TrashFileUpsertOne {
+// SetNamespace sets the "namespace" field.
+func (u *TrashFileUpsertOne) SetNamespace(v string) *TrashFileUpsertOne {
 	return u.Update(func(s *TrashFileUpsert) {
-		s.SetKind(v)
+		s.SetNamespace(v)
 	})
 }
 
-// UpdateKind sets the "kind" field to the value that was provided on create.
-func (u *TrashFileUpsertOne) UpdateKind() *TrashFileUpsertOne {
+// UpdateNamespace sets the "namespace" field to the value that was provided on create.
+func (u *TrashFileUpsertOne) UpdateNamespace() *TrashFileUpsertOne {
 	return u.Update(func(s *TrashFileUpsert) {
-		s.UpdateKind()
+		s.UpdateNamespace()
+	})
+}
+
+// SetMediaClass sets the "media_class" field.
+func (u *TrashFileUpsertOne) SetMediaClass(v string) *TrashFileUpsertOne {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.SetMediaClass(v)
+	})
+}
+
+// UpdateMediaClass sets the "media_class" field to the value that was provided on create.
+func (u *TrashFileUpsertOne) UpdateMediaClass() *TrashFileUpsertOne {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.UpdateMediaClass()
 	})
 }
 
@@ -1101,17 +1152,17 @@ func (u *TrashFileUpsertOne) UpdateMetaRevision() *TrashFileUpsertOne {
 	})
 }
 
-// SetSearchText sets the "search_text" field.
-func (u *TrashFileUpsertOne) SetSearchText(v string) *TrashFileUpsertOne {
+// SetOkfHeader sets the "okf_header" field.
+func (u *TrashFileUpsertOne) SetOkfHeader(v string) *TrashFileUpsertOne {
 	return u.Update(func(s *TrashFileUpsert) {
-		s.SetSearchText(v)
+		s.SetOkfHeader(v)
 	})
 }
 
-// UpdateSearchText sets the "search_text" field to the value that was provided on create.
-func (u *TrashFileUpsertOne) UpdateSearchText() *TrashFileUpsertOne {
+// UpdateOkfHeader sets the "okf_header" field to the value that was provided on create.
+func (u *TrashFileUpsertOne) UpdateOkfHeader() *TrashFileUpsertOne {
 	return u.Update(func(s *TrashFileUpsert) {
-		s.UpdateSearchText()
+		s.UpdateOkfHeader()
 	})
 }
 
@@ -1399,17 +1450,31 @@ func (u *TrashFileUpsertBulk) UpdateItemID() *TrashFileUpsertBulk {
 	})
 }
 
-// SetKind sets the "kind" field.
-func (u *TrashFileUpsertBulk) SetKind(v string) *TrashFileUpsertBulk {
+// SetNamespace sets the "namespace" field.
+func (u *TrashFileUpsertBulk) SetNamespace(v string) *TrashFileUpsertBulk {
 	return u.Update(func(s *TrashFileUpsert) {
-		s.SetKind(v)
+		s.SetNamespace(v)
 	})
 }
 
-// UpdateKind sets the "kind" field to the value that was provided on create.
-func (u *TrashFileUpsertBulk) UpdateKind() *TrashFileUpsertBulk {
+// UpdateNamespace sets the "namespace" field to the value that was provided on create.
+func (u *TrashFileUpsertBulk) UpdateNamespace() *TrashFileUpsertBulk {
 	return u.Update(func(s *TrashFileUpsert) {
-		s.UpdateKind()
+		s.UpdateNamespace()
+	})
+}
+
+// SetMediaClass sets the "media_class" field.
+func (u *TrashFileUpsertBulk) SetMediaClass(v string) *TrashFileUpsertBulk {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.SetMediaClass(v)
+	})
+}
+
+// UpdateMediaClass sets the "media_class" field to the value that was provided on create.
+func (u *TrashFileUpsertBulk) UpdateMediaClass() *TrashFileUpsertBulk {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.UpdateMediaClass()
 	})
 }
 
@@ -1609,17 +1674,17 @@ func (u *TrashFileUpsertBulk) UpdateMetaRevision() *TrashFileUpsertBulk {
 	})
 }
 
-// SetSearchText sets the "search_text" field.
-func (u *TrashFileUpsertBulk) SetSearchText(v string) *TrashFileUpsertBulk {
+// SetOkfHeader sets the "okf_header" field.
+func (u *TrashFileUpsertBulk) SetOkfHeader(v string) *TrashFileUpsertBulk {
 	return u.Update(func(s *TrashFileUpsert) {
-		s.SetSearchText(v)
+		s.SetOkfHeader(v)
 	})
 }
 
-// UpdateSearchText sets the "search_text" field to the value that was provided on create.
-func (u *TrashFileUpsertBulk) UpdateSearchText() *TrashFileUpsertBulk {
+// UpdateOkfHeader sets the "okf_header" field to the value that was provided on create.
+func (u *TrashFileUpsertBulk) UpdateOkfHeader() *TrashFileUpsertBulk {
 	return u.Update(func(s *TrashFileUpsert) {
-		s.UpdateSearchText()
+		s.UpdateOkfHeader()
 	})
 }
 

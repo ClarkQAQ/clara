@@ -9,6 +9,7 @@ import (
 
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/file"
 	"clara/internal/db/ent/submission"
 )
 
@@ -28,9 +29,9 @@ func TestConversationFilesKeepProvenanceAndRecycleIndependently(t *testing.T) {
 func checkConversationFileProvenance(t *testing.T) {
 	store, db := testLibrary(t, 0)
 	ctx := t.Context()
-	const staged = "/mnt/conversation/50ad1e32-c7d3-4ed8-a7cb-16788b3f75fd/note.txt"
-	const generated = "/mnt/conversation/generated/note.txt"
-	const temp = "/mnt/conversation/temporary/note.txt"
+	const staged = "/conversation/50ad1e32-c7d3-4ed8-a7cb-16788b3f75fd/note.txt"
+	const generated = "/conversation/generated/note.txt"
+	const temp = "/conversation/temporary/note.txt"
 	writeSpace := func(name string) {
 		t.Helper()
 		if err := store.Write(ctx, "one", name, []byte("original"), 0600, true, false); err != nil {
@@ -59,10 +60,13 @@ func checkConversationFileProvenance(t *testing.T) {
 			SetMode(submission.ModeQueue).SetStatus(submission.StatusQueued).SetCreatedAt(1).Exec(ctx); err != nil {
 			return err
 		}
-		if err := store.AttachConversationFile(ctx, tx, "one", "chat", "old title", staged, staged, ConversationFiles, "pending"); err != nil {
+		if err := store.AttachConversationFile(ctx, tx, "one", "chat", "old title", "/note.txt", generated, Space); err != nil {
 			return err
 		}
-		return store.BackfillConversationFile(ctx, tx, "one", "chat", "old title", "/note.txt", generated, Space, time.UnixMilli(1))
+		if err := tx.File.Update().Where(filePath(generated), file.AccountIDEQ("one")).SetModifiedAt(1).Exec(ctx); err != nil {
+			return err
+		}
+		return store.AttachConversationFile(ctx, tx, "one", "chat", "old title", staged, staged, ConversationFiles, "pending")
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +149,7 @@ func checkConversationFileProvenance(t *testing.T) {
 	if body, err := store.Scope(ConversationFiles).Read(ctx, "one", staged); err != nil || string(body) != "uploaded" {
 		t.Fatalf("restored attachment bytes = %q, %v", body, err)
 	}
-	const unused = "/mnt/conversation/unused/note.txt"
+	const unused = "/conversation/unused/note.txt"
 	if err := store.Scope(ConversationFiles).Write(ctx, "one", unused, []byte("draft"), 0600, false, false); err != nil {
 		t.Fatal(err)
 	}

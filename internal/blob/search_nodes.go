@@ -22,6 +22,7 @@ import (
 	"clara/internal/db/ent/storageterm"
 	"clara/internal/db/entstore"
 	"clara/internal/searchtext"
+
 	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 )
@@ -32,14 +33,14 @@ type SearchRoot struct {
 	Path    string
 	Virtual string
 	Name    string
-	Kind    string `json:",omitempty"`
+	Type    string `json:",omitempty"`
 }
 
 type SearchHit struct {
 	Entry
-	EntryKind string
-	Name      string
-	Snippet   string
+
+	Name    string
+	Snippet string
 }
 
 type SearchPage struct {
@@ -78,11 +79,8 @@ func (s *ScopedStore) updateNodeIndex(ctx context.Context, tx *ent.Tx, item *ent
 	if s.kind == ConversationFiles {
 		return nil
 	}
-	if s.kind == Index && (item.Digest == nil || !fs.FileMode(item.Mode).IsRegular() || !entstore.IsIndexDocumentPath(string(item.Path))) {
-		return nil
-	}
-	if s.kind == SkillPacks && packSkillManifest(string(item.Path)) {
-		if err := s.syncSkillHeader(ctx, tx, item.AccountID, string(item.Path), item.SearchText, item.ModifiedAt); err != nil {
+	if s.kind == Space && skillManifestPath(string(item.Path)) {
+		if err := s.syncSkillHeader(ctx, tx, item.AccountID, string(item.Path), item.OkfHeader, item.ModifiedAt); err != nil {
 			return err
 		}
 	}
@@ -93,6 +91,9 @@ func (s *ScopedStore) updateNodeIndex(ctx context.Context, tx *ent.Tx, item *ent
 }
 
 func (s *ScopedStore) syncSkillHeader(ctx context.Context, tx *ent.Tx, account, manifest, header string, modified int64) error {
+	if path.Dir(manifest) == "/" {
+		return nil
+	}
 	skill, err := s.nodes(tx.Client(), account).Where(filePath(path.Dir(manifest))).Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil
@@ -100,11 +101,16 @@ func (s *ScopedStore) syncSkillHeader(ctx context.Context, tx *ent.Tx, account, 
 	if err != nil {
 		return err
 	}
-	change := tx.File.UpdateOneID(skill.ID).SetModifiedAt(modified)
-	if skill.SearchText == header {
-		return change.Exec(ctx)
+	class := "folder"
+	if isSkillHeader(header) {
+		class = "skill"
+	} else {
+		header = ""
 	}
-	skill, err = change.SetSearchText(header).Save(ctx)
+	if skill.OkfHeader == header && skill.MediaClass == class {
+		return nil
+	}
+	skill, err = tx.File.UpdateOneID(skill.ID).SetModifiedAt(modified).SetMediaClass(class).SetOkfHeader(header).Save(ctx)
 	if err != nil {
 		return err
 	}
@@ -119,7 +125,7 @@ func (s *ScopedStore) indexNodeTerms(ctx context.Context, tx *ent.Tx, item *ent.
 	for _, field := range []struct {
 		text   string
 		weight int
-	}{{item.LibraryName, 9}, {item.SearchPath, 8}, {string(item.Meta), 5}, {searchHeader(item.LibraryKind, item.SearchPath, item.SearchText), 5}} {
+	}{{item.LibraryName, 9}, {item.SearchPath, 8}, {metadataText(item.Meta), 5}, {searchHeader(item.MediaClass, item.SearchPath, item.OkfHeader), 5}} {
 		searchtext.Visit(searchtext.Normalize(field.text), searchtext.CJKAll, func(term string) {
 			terms[term] = max(terms[term], field.weight)
 		})
@@ -136,14 +142,45 @@ func (s *ScopedStore) indexNodeTerms(ctx context.Context, tx *ent.Tx, item *ent.
 	return nil
 }
 
+// Index decoded values once, including nested user labels, without JSON field names.
+func metadataText(raw json.RawMessage) string {
+	if len(raw) == 0 || string(raw) == "{}" {
+		return ""
+	}
+	var value any
+	if json.Unmarshal(raw, &value) != nil {
+		return ""
+	}
+	var fields []string
+	var collect func(any)
+	collect = func(v any) {
+		switch data := v.(type) {
+		case map[string]any:
+			for _, item := range data {
+				collect(item)
+			}
+		case []any:
+			for _, item := range data {
+				collect(item)
+			}
+		case string:
+			fields = append(fields, data)
+		case float64, bool:
+			fields = append(fields, fmt.Sprint(data))
+		}
+	}
+	collect(value)
+	return strings.Join(fields, " ")
+}
+
 type nodeSearchCursor struct {
 	Key   string `json:"k"`
 	Score int    `json:"s"`
 	ID    int64  `json:"i"`
 }
 
-func stickerLiteralMatch(query string) predicate.File {
-	return file.Or(file.LibraryNameContains(query), file.SearchPathContains(query), func(sel *sql.Selector) {
+func literalMatch(query string) predicate.File {
+	return file.Or(file.LibraryNameContains(query), file.SearchPathContains(query), file.OkfHeaderContains(query), func(sel *sql.Selector) {
 		sel.Where(sql.P(func(b *sql.Builder) {
 			column := sel.C(file.FieldMeta)
 			if b.Dialect() == dialect.Postgres {
@@ -195,8 +232,6 @@ func (s *Store) SearchNodes(ctx context.Context, actor string, roots []SearchRoo
 	literal := strings.TrimSpace(query)
 	literalSearch := literal != "" && !strings.ContainsRune(literal, 0) && !strings.ContainsFunc(literal, func(char rune) bool {
 		return unicode.IsLetter(char) || unicode.IsNumber(char)
-	}) && !slices.ContainsFunc(roots, func(root SearchRoot) bool {
-		return root.Scope != StickerPacks || root.Kind != "sticker" && root.Kind != "sticker_pack"
 	})
 	if !literalSearch {
 		query = searchtext.Normalize(query)
@@ -210,13 +245,8 @@ func (s *Store) SearchNodes(ctx context.Context, actor string, roots []SearchRoo
 	if !literalSearch {
 		terms = storageSearchTerms(query)
 	}
-	if len(roots) == 0 || len(terms) == 0 && !literalSearch {
+	if len(roots) == 0 || query != "" && len(terms) == 0 && !literalSearch {
 		return page, nil
-	}
-	for _, root := range roots {
-		if root.Scope == Index && root.Path != "/" && !entstore.IsIndexDocumentPath(root.Path) {
-			return page, fs.ErrInvalid
-		}
 	}
 	scope, err := json.Marshal(roots)
 	if err != nil {
@@ -242,30 +272,24 @@ func (s *Store) SearchNodes(ctx context.Context, actor string, roots []SearchRoo
 		var hits []rankedHit
 		filters := make([]predicate.File, len(permitted))
 		for i, root := range permitted {
-			filters[i] = file.And(file.AccountIDEQ(root.Account), file.KindEQ(string(root.Scope)))
-			if root.Scope == ProjectInstructions {
-				filters[i] = file.And(filters[i], filePath(root.Path))
-			} else if root.Path != "/" {
+			filters[i] = file.And(file.AccountIDEQ(root.Account), file.NamespaceEQ(string(root.Scope)))
+			if root.Path != "/" {
 				filters[i] = file.And(filters[i], pathTree(root.Path))
 			}
-			if root.Scope == Index {
-				filters[i] = file.And(filters[i], entstore.IndexDocumentFile)
+			if root.Type != "" {
+				filters[i] = file.And(filters[i], file.MediaClassEQ(root.Type))
 			}
-			if root.Kind != "" {
-				filters[i] = file.And(filters[i], file.LibraryKindEQ(root.Kind))
-			}
-			if root.Scope == Space && root.Account != actor {
-				filters[i] = file.And(filters[i], func(selector *sql.Selector) {
-					selector.Where(shareableFilePathCondition(selector.C(file.FieldPath)))
-				})
-			}
+
 		}
 		// Each root batch shares the cursor. Merge in global rank order before paging.
 		const rootBatchSize = 128
 		for batch := range slices.Chunk(filters, rootBatchSize) {
 			var part []rankedHit
-			if literalSearch {
-				query := tx.File.Query().Where(file.LibraryHiddenEQ(false), file.Or(batch...), file.IDGT(position.ID), stickerLiteralMatch(literal))
+			if literalSearch || query == "" {
+				query := tx.File.Query().Where(file.LibraryHiddenEQ(false), file.Or(batch...), file.IDGT(position.ID))
+				if literalSearch {
+					query.Where(literalMatch(literal))
+				}
 				if err := query.Order(ent.Asc(file.FieldID)).Limit(limit+1).Select(file.FieldID).Modify(func(sel *sql.Selector) {
 					sel.AppendSelectExprAs(sql.Expr("1"), "score")
 				}).Scan(ctx, &part); err != nil {
@@ -320,22 +344,19 @@ func (s *Store) SearchNodes(ctx context.Context, actor string, roots []SearchRoo
 		}
 		for _, hit := range hits {
 			node := byID[hit.ID]
-			entry := s.Scope(Scope(node.Kind)).entryView(nodeEntry(node))
-			kind, name := node.LibraryKind, node.LibraryName
-			if kind == "skill" {
-				entry = documentEntryMeta(entry, node.SearchText)
-			}
-			if Scope(node.Kind) == Memory {
-				kind, name = "", path.Base(entry.Path)
+			entry := s.Scope(Scope(node.Namespace)).entryView(nodeEntry(node))
+			name := node.LibraryName
+			if name == "" {
+				name = path.Base(entry.Path)
 			}
 			for _, root := range permitted {
-				if node.AccountID == root.Account && Scope(node.Kind) == root.Scope && underPath(entry.Path, root.Path) {
+				if node.AccountID == root.Account && Scope(node.Namespace) == root.Scope && underPath(entry.Path, root.Path) {
 					entry.Path = viewPath(root.Virtual, root.Path, entry.Path)
 					break
 				}
 			}
 			page.Hits = append(page.Hits, SearchHit{
-				Entry: entry, EntryKind: kind, Name: name,
+				Entry: entry, Name: name,
 			})
 		}
 		return nil

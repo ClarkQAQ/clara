@@ -324,7 +324,7 @@ type SendClaraMessageRequest struct {
 	Skills []*ComposerSkill `protobuf:"bytes,11,rep,name=skills,proto3" json:"skills,omitempty"`
 	// Knowledge sources explicitly selected for this message.
 	KnowledgeReferences []*KnowledgeReference `protobuf:"bytes,12,rep,name=knowledge_references,json=knowledgeReferences,proto3" json:"knowledge_references,omitempty"`
-	// Knowledge space and page context captured at submission. An empty message clears the default context.
+	// Page context captured at submission. An empty message clears the default context.
 	KnowledgeContext *KnowledgeReference `protobuf:"bytes,13,opt,name=knowledge_context,json=knowledgeContext,proto3" json:"knowledge_context,omitempty"`
 	// When present, determines text, draft, skills and explicit knowledge references.
 	ComposerContent *ComposerContent `protobuf:"bytes,14,opt,name=composer_content,json=composerContent,proto3" json:"composer_content,omitempty"`
@@ -1122,7 +1122,7 @@ var File_cloud_v1_resident_proto protoreflect.FileDescriptor
 
 const file_cloud_v1_resident_proto_rawDesc = "" +
 	"\n" +
-	"\x17cloud/v1/resident.proto\x12\bcloud.v1\x1a\x1ccloud/v1/conversations.proto\x1a\x1fcloud/v1/knowledge_spaces.proto\"\x11\n" +
+	"\x17cloud/v1/resident.proto\x12\bcloud.v1\x1a\x1ccloud/v1/conversations.proto\x1a\x14cloud/v1/pages.proto\"\x11\n" +
 	"\x0fGetClaraRequest\"\x8d\x01\n" +
 	"\x10GetClaraResponse\x12:\n" +
 	"\fpresentation\x18\x01 \x01(\v2\x16.cloud.v1.ConversationR\fpresentation\x12\x14\n" +
@@ -1273,7 +1273,7 @@ func file_cloud_v1_resident_proto_init() {
 		return
 	}
 	file_cloud_v1_conversations_proto_init()
-	file_cloud_v1_knowledge_spaces_proto_init()
+	file_cloud_v1_pages_proto_init()
 	file_cloud_v1_resident_proto_msgTypes[6].OneofWrappers = []any{}
 	file_cloud_v1_resident_proto_msgTypes[8].OneofWrappers = []any{}
 	type x struct{}

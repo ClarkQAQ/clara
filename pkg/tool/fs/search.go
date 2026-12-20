@@ -2,13 +2,16 @@ package fs
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"fmt"
 	"io"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"unicode/utf8"
 
 	"clara/pkg/util/errs"
@@ -86,7 +89,8 @@ func (p filePattern) matches(root Path, entry Entry) bool {
 	}
 	value = strings.TrimPrefix(value, "/")
 	if p.basename {
-		value = entry.Name
+		matched, _ := path.Match(p.parts[0], entry.Name)
+		return matched
 	} else if !p.absolute && root != "/" {
 		value = strings.TrimPrefix(entry.Path.String(), strings.TrimRight(root.String(), "/")+"/")
 		if entry.Path == root {
@@ -115,18 +119,37 @@ func (p filePattern) matches(root Path, entry Entry) bool {
 	return previous[len(names)]
 }
 
-func (s *Service) searchFiles(ctx context.Context, root Path, options WalkOptions) ([]Entry, SearchDiagnostics, error) {
-	var diagnostic SearchDiagnostics
+// ScanFile lets a batched filesystem open the exact revision it enumerated.
+// Open may be nil when ordinary path lookup is needed.
+type ScanFile struct {
+	Entry
+	Open func(context.Context) (io.ReadCloser, error)
+}
+
+type BatchScanner interface {
+	// ScanFiles returns handled=false for roots requiring the ordinary walk.
+	// Stop when visit returns false. Files must be in stable order.
+	ScanFiles(ctx context.Context, root Path, visit func([]ScanFile) bool) (handled bool, err error)
+}
+
+func (s *Service) searchFiles(ctx context.Context, root Path, options WalkOptions, diagnostic *SearchDiagnostics, visit func([]ScanFile) bool) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	scanner, _ := s.FS.(BatchScanner)
+	if options.MaxEntries > 0 || options.MaxDepth > 0 {
+		scanner = nil
+	}
 	entry, err := s.FS.Stat(ctx, root)
 	if err != nil {
-		return nil, diagnostic, err
+		return err
 	}
 	queue := []WalkEntry{{Entry: entry}}
-	var files []Entry
+
 	visited := 0
 	for len(queue) > 0 {
 		if err := ctx.Err(); err != nil {
-			return nil, diagnostic, err
+			return err
 		}
 		item := queue[0]
 		queue = queue[1:]
@@ -135,8 +158,34 @@ func (s *Service) searchFiles(ctx context.Context, root Path, options WalkOption
 			diagnostic.Skipped++
 			continue
 		}
+		// A synthetic root may contain mounts that can each stream in batches.
+		if scanner != nil && (item.IsDir || item.Depth == 0) {
+			stopped := false
+			handled, err := scanner.ScanFiles(ctx, item.Path, func(batch []ScanFile) bool {
+				stopped = !visit(batch)
+				return !stopped
+			})
+			if err != nil {
+				if ctx.Err() != nil {
+					return ctx.Err()
+				}
+				if item.Depth == 0 {
+					return err
+				}
+				diagnostic.warn(item.Path.String() + ": " + err.Error())
+				continue
+			}
+			if stopped {
+				return ctx.Err()
+			}
+			if handled {
+				continue
+			}
+		}
 		if !item.IsDir {
-			files = append(files, item.Entry)
+			if !visit([]ScanFile{{Entry: item.Entry}}) {
+				return ctx.Err()
+			}
 			continue
 		}
 		if options.MaxDepth > 0 && item.Depth >= options.MaxDepth {
@@ -146,10 +195,10 @@ func (s *Service) searchFiles(ctx context.Context, root Path, options WalkOption
 		children, err := s.FS.ReadDir(ctx, item.Path)
 		if err != nil {
 			if ctx.Err() != nil {
-				return nil, diagnostic, ctx.Err()
+				return ctx.Err()
 			}
 			if item.Path == root {
-				return nil, diagnostic, err
+				return err
 			}
 			diagnostic.warn(item.Path.String() + ": " + err.Error())
 			continue
@@ -163,7 +212,7 @@ func (s *Service) searchFiles(ctx context.Context, root Path, options WalkOption
 			queue = append(queue, WalkEntry{Entry: child, Depth: item.Depth + 1})
 		}
 	}
-	return files, diagnostic, nil
+	return ctx.Err()
 }
 
 // GlobDetailed finds ordinary files and reports incomplete traversal.
@@ -182,28 +231,27 @@ func (s *Service) GlobDetailed(ctx context.Context, root Path, options GlobOptio
 		limit = 500
 	}
 	skip := options.Offset
-	files, diagnostic, err := s.searchFiles(ctx, root, options.Walk)
-	result.SearchDiagnostics = diagnostic
-	if err != nil {
-		return result, err
-	}
-	for _, file := range files {
-		if err := ctx.Err(); err != nil {
-			return result, err
-		}
-		if pattern.matches(root, file) {
+	err = s.searchFiles(ctx, root, options.Walk, &result.SearchDiagnostics, func(batch []ScanFile) bool {
+		for _, file := range batch {
+			if ctx.Err() != nil {
+				return false
+			}
+			if !pattern.matches(root, file.Entry) {
+				continue
+			}
 			if skip > 0 {
 				skip--
 				continue
 			}
 			if len(result.Entries) == limit {
 				result.warn(fmt.Sprintf("match limit reached. Continue with offset=%d", options.Offset+len(result.Entries)))
-				break
+				return false
 			}
-			result.Entries = append(result.Entries, file)
+			result.Entries = append(result.Entries, file.Entry)
 		}
-	}
-	return result, nil
+		return true
+	})
+	return result, err
 }
 
 // GrepDetailed searches literal text and reports skipped or incomplete reads.
@@ -228,56 +276,99 @@ func (s *Service) GrepDetailed(ctx context.Context, root Path, options SearchOpt
 		options.MaxResults = 200
 	}
 	skip := options.Offset
-	files, diagnostic, err := s.searchFiles(ctx, root, options.Walk)
-	result.SearchDiagnostics = diagnostic
-	if err != nil {
-		return result, err
-	}
 	needle := options.Query
 	if !options.MatchCase {
 		needle = strings.ToLower(needle)
 	}
-	for _, file := range files {
-		if err := ctx.Err(); err != nil {
-			return result, err
+	err = s.searchFiles(ctx, root, options.Walk, &result.SearchDiagnostics, func(batch []ScanFile) bool {
+		matches := batch[:0]
+		for _, file := range batch {
+			if ctx.Err() != nil {
+				return false
+			}
+			if len(patterns) > 0 && !slices.ContainsFunc(patterns, func(p filePattern) bool { return p.matches(root, file.Entry) }) {
+				continue
+			}
+			if options.MaxFileSize > 0 && file.Size > options.MaxFileSize {
+				result.Skipped++
+				result.warn(file.Path.String() + ": file size limit reached")
+				continue
+			}
+			matches = append(matches, file)
 		}
-		included := len(patterns) == 0
-		for _, pattern := range patterns {
-			included = included || pattern.matches(root, file)
+		// Open up to eight objects per batch in parallel to overlap remote latency.
+		// Consume them in enumeration order to preserve stable offset pagination.
+		for group := range slices.Chunk(matches, 8) {
+			if ctx.Err() != nil {
+				return false
+			}
+			if !s.grepGroup(ctx, group, needle, options, &skip, &result) {
+				return false
+			}
 		}
-		if !included {
-			continue
+		return true
+	})
+	return result, err
+}
+
+func (s *Service) grepGroup(ctx context.Context, files []ScanFile, needle string, options SearchOptions, skip *int, result *SearchResult) bool {
+	type opened struct {
+		reader io.ReadCloser
+		err    error
+	}
+	sources := make([]opened, len(files))
+	var workers sync.WaitGroup
+	for i, file := range files {
+		if file.Open == nil {
+			sources[i].reader, sources[i].err = s.FS.Open(ctx, file.Path)
+		} else if len(files) == 1 {
+			sources[i].reader, sources[i].err = file.Open(ctx)
+		} else {
+			workers.Go(func() { sources[i].reader, sources[i].err = file.Open(ctx) })
 		}
-		if options.MaxFileSize > 0 && file.Size > options.MaxFileSize {
-			result.Skipped++
-			result.warn(file.Path.String() + ": file size limit reached")
-			continue
+	}
+	workers.Wait()
+	defer func() {
+		for _, src := range sources {
+			if src.reader != nil {
+				_ = src.reader.Close()
+			}
 		}
-		reader, err := s.FS.Open(ctx, file.Path)
+	}()
+	for i, src := range sources {
+		if ctx.Err() != nil {
+			return false
+		}
+		name := files[i].Path
+		err := src.err
 		if err == nil {
 			var more bool
-			more, err = searchLines(ctx, reader, file.Path, needle, options, &skip, &result)
-			_ = reader.Close()
+			more, err = searchLines(ctx, src.reader, name, needle, options, skip, result)
 			if more {
 				result.warn(fmt.Sprintf("hit limit reached. Continue with offset=%d", options.Offset+len(result.Hits)))
-				return result, nil
+				return false
 			}
 		}
 		if err != nil {
 			if ctx.Err() != nil {
-				return result, ctx.Err()
+				return false
 			}
 			result.Skipped++
-			result.warn(file.Path.String() + ": " + err.Error())
+			result.warn(name.String() + ": " + err.Error())
 		}
 	}
-	return result, nil
+	return true
 }
 
 // searchLines reads across buffer boundaries, including a match in a line
 // longer than a scanner token. The host pages the original matching line.
 func searchLines(ctx context.Context, source io.Reader, path Path, needle string, options SearchOptions, skip *int, result *SearchResult) (bool, error) {
 	reader := bufio.NewReader(source)
+	// Avoid buffering an entire binary object with no line breaks.
+	if prefix, _ := reader.Peek(512); bytes.IndexByte(prefix, 0) >= 0 {
+		result.Skipped++
+		return false, nil
+	}
 	var size int64
 	for line := 1; ; line++ {
 		if err := ctx.Err(); err != nil {

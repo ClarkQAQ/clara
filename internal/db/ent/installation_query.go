@@ -265,12 +265,12 @@ func (_q *InstallationQuery) Clone() *InstallationQuery {
 // Example:
 //
 //	var v []struct {
-//		ConversationFilesMigrated bool `json:"conversation_files_migrated,omitempty"`
+//		BillingCurrency string `json:"billing_currency,omitempty"`
 //		Count int `json:"count,omitempty"`
 //	}
 //
 //	client.Installation.Query().
-//		GroupBy(installation.FieldConversationFilesMigrated).
+//		GroupBy(installation.FieldBillingCurrency).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *InstallationQuery) GroupBy(field string, fields ...string) *InstallationGroupBy {
@@ -288,11 +288,11 @@ func (_q *InstallationQuery) GroupBy(field string, fields ...string) *Installati
 // Example:
 //
 //	var v []struct {
-//		ConversationFilesMigrated bool `json:"conversation_files_migrated,omitempty"`
+//		BillingCurrency string `json:"billing_currency,omitempty"`
 //	}
 //
 //	client.Installation.Query().
-//		Select(installation.FieldConversationFilesMigrated).
+//		Select(installation.FieldBillingCurrency).
 //		Scan(ctx, &v)
 func (_q *InstallationQuery) Select(fields ...string) *InstallationSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)

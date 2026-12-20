@@ -331,7 +331,7 @@ func TestImageViewLifetimes(t *testing.T) {
 					if !ok || reference == "" || strings.Contains(value.Text, path) {
 						t.Fatal("image_view did not return an opaque reference")
 					}
-					return knowledgeFixtureCall(t, "stat", map[string]any{"path": "local:///mnt/space"}), nil
+					return knowledgeFixtureCall(t, "stat", map[string]any{"path": "local:///mnt"}), nil
 				case 3:
 					if lifetime != imageTurn {
 						requireStableRequestPrefix(t, capture.calls[1], call)

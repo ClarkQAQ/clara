@@ -55,10 +55,10 @@ func TestConversationMetadataMergeAndCreateRetry(t *testing.T) {
 }
 
 func TestKnowledgeContextFreezesAcrossQueueAndRetry(t *testing.T) {
-	s, space, page := testKnowledge(t, "\u4e0a\u4e0b\u6587\u6d4b\u8bd5")
+	s, _, page := testKnowledge(t, "\u4e0a\u4e0b\u6587\u6d4b\u8bd5")
 	ctx := t.Context()
 	meta := func(page string) json.RawMessage {
-		raw, _ := json.Marshal(map[string]any{"context": map[string]string{"kind": "knowledge", "spaceId": space.ID, "pageId": page}})
+		raw, _ := json.Marshal(map[string]any{"context": map[string]string{"kind": "knowledge", "pageId": page}})
 		return raw
 	}
 	chat, err := s.CreateInProject(ctx, "one", "", false, "", "context-draft", meta(page.ID))
@@ -74,7 +74,7 @@ func TestKnowledgeContextFreezesAcrossQueueAndRetry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Update(ctx, "one", chat.ID, nil, nil, nil, false, json.RawMessage(`{"context":{"pageId":null}}`)); err != nil {
+	if _, err := s.Update(ctx, "one", chat.ID, nil, nil, nil, false, json.RawMessage(`{"context":null}`)); err != nil {
 		t.Fatal(err)
 	}
 	retry, err := s.Submit(ctx, "one", chat.ID, first)
@@ -82,7 +82,7 @@ func TestKnowledgeContextFreezesAcrossQueueAndRetry(t *testing.T) {
 		t.Fatalf("retry drifted to updated defaults: %+v, %v", retry, err)
 	}
 	conflict := first
-	conflict.KnowledgeContext = &KnowledgeReference{SpaceID: space.ID}
+	conflict.KnowledgeContext = &KnowledgeReference{PageID: "different"}
 	if _, err := s.Submit(ctx, "one", chat.ID, conflict); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("same request accepted a different context: %v", err)
 	}
@@ -91,7 +91,7 @@ func TestKnowledgeContextFreezesAcrossQueueAndRetry(t *testing.T) {
 		t.Fatal(err)
 	}
 	frozen, err := DecodeKnowledgeContext(stored.KnowledgeContext)
-	if err != nil || frozen == nil || frozen.SpaceID != space.ID || frozen.PageID != page.ID {
+	if err != nil || frozen == nil || frozen.PageID != page.ID {
 		t.Fatalf("delivered context was not frozen: %+v, %v", frozen, err)
 	}
 	queue, err := s.MessageQueue(ctx, "one", chat.ID)
@@ -121,15 +121,15 @@ func TestKnowledgeContextFreezesAcrossQueueAndRetry(t *testing.T) {
 		t.Fatal(err)
 	}
 	frozen, err = DecodeKnowledgeContext(direct.KnowledgeContext)
-	if err != nil || frozen == nil || frozen.SpaceID != space.ID || frozen.PageID != "" {
+	if err != nil || frozen != nil {
 		t.Fatalf("legacy input path lost its default context: %+v, %v", frozen, err)
 	}
 }
 
 func TestKnowledgeDefaultsAreIndependentOfFileWorkspace(t *testing.T) {
-	s, space, page := testKnowledge(t, "\u5de5\u4f5c\u533a\u8d44\u6599")
+	s, _, page := testKnowledge(t, "\u5de5\u4f5c\u533a\u8d44\u6599")
 	ctx := t.Context()
-	meta, _ := json.Marshal(map[string]any{"context": map[string]string{"kind": "knowledge", "spaceId": space.ID, "pageId": page.ID}})
+	meta, _ := json.Marshal(map[string]any{"context": map[string]string{"kind": "knowledge", "pageId": page.ID}})
 	if _, err := s.CreateTemporaryConversation(ctx, "one", "", "temporary-knowledge-default", meta); err != nil {
 		t.Fatalf("temporary chat rejected a knowledge default: %v", err)
 	}
@@ -147,9 +147,9 @@ func TestKnowledgeDefaultsAreIndependentOfFileWorkspace(t *testing.T) {
 }
 
 func TestLegacySubmissionRetryPreservesKnowledgeContext(t *testing.T) {
-	s, space, page := testKnowledge(t, "\u65e7\u6d88\u606f\u91cd\u8bd5")
+	s, _, page := testKnowledge(t, "\u65e7\u6d88\u606f\u91cd\u8bd5")
 	ctx := t.Context()
-	meta, _ := json.Marshal(map[string]any{"context": map[string]string{"kind": "knowledge", "spaceId": space.ID, "pageId": page.ID}})
+	meta, _ := json.Marshal(map[string]any{"context": map[string]string{"kind": "knowledge", "pageId": page.ID}})
 	chat, err := s.CreateInProject(ctx, "one", "", false, "", "legacy-context-draft", meta)
 	if err != nil {
 		t.Fatal(err)
@@ -158,14 +158,14 @@ func TestLegacySubmissionRetryPreservesKnowledgeContext(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Update(ctx, "one", chat.ID, nil, nil, nil, false, json.RawMessage(`{"context":{"pageId":null}}`)); err != nil {
+	if _, err := s.Update(ctx, "one", chat.ID, nil, nil, nil, false, json.RawMessage(`{"context":null}`)); err != nil {
 		t.Fatal(err)
 	}
 	retry, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "\u6cbf\u7528\u8fd9\u4e00\u9875", RequestID: "legacy-context-retry"})
 	if err != nil || retry.TurnID != turn {
 		t.Fatalf("legacy retry used the changed conversation default: %+v, %v", retry, err)
 	}
-	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "\u6cbf\u7528\u8fd9\u4e00\u9875", RequestID: "legacy-context-retry", KnowledgeContext: &KnowledgeReference{SpaceID: space.ID}}); !errors.Is(err, ErrInvalid) {
+	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "\u6cbf\u7528\u8fd9\u4e00\u9875", RequestID: "legacy-context-retry", KnowledgeContext: &KnowledgeReference{PageID: "different"}}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("legacy retry accepted an explicitly different context: %v", err)
 	}
 	stored, err := s.DB.Message.Query().Where(message.KeyEQ(retry.MessageID)).Only(ctx)
@@ -173,16 +173,16 @@ func TestLegacySubmissionRetryPreservesKnowledgeContext(t *testing.T) {
 		t.Fatal(err)
 	}
 	frozen, err := DecodeKnowledgeContext(stored.KnowledgeContext)
-	if err != nil || frozen == nil || frozen.SpaceID != space.ID || frozen.PageID != page.ID {
+	if err != nil || frozen == nil || frozen.PageID != page.ID {
 		t.Fatalf("legacy retry overwrote its original context: %+v, %v", frozen, err)
 	}
 }
 
 func TestDelegationFreezesTargetKnowledgeDefault(t *testing.T) {
-	s, space, page := testKnowledge(t, "\u59d4\u6d3e\u76ee\u6807\u8d44\u6599")
+	s, _, page := testKnowledge(t, "\u59d4\u6d3e\u76ee\u6807\u8d44\u6599")
 	ctx := t.Context()
 	supervisor, _ := supervisorTest(t, s)
-	meta, _ := json.Marshal(map[string]any{"context": map[string]string{"kind": "knowledge", "spaceId": space.ID, "pageId": page.ID}})
+	meta, _ := json.Marshal(map[string]any{"context": map[string]string{"kind": "knowledge", "pageId": page.ID}})
 	chat, err := s.CreateInProject(ctx, "one", "", false, "", "delegated-context-draft", meta)
 	if err != nil {
 		t.Fatal(err)
@@ -192,7 +192,7 @@ func TestDelegationFreezesTargetKnowledgeDefault(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Update(ctx, "one", chat.ID, nil, nil, nil, false, json.RawMessage(`{"context":{"pageId":null}}`)); err != nil {
+	if _, err := s.Update(ctx, "one", chat.ID, nil, nil, nil, false, json.RawMessage(`{"context":null}`)); err != nil {
 		t.Fatal(err)
 	}
 	retry, err := s.dispatchMessage(ctx, supervisor, "default-context-dispatch", input)
@@ -204,10 +204,10 @@ func TestDelegationFreezesTargetKnowledgeDefault(t *testing.T) {
 		t.Fatal(err)
 	}
 	frozen, err := DecodeKnowledgeContext(stored.KnowledgeContext)
-	if err != nil || stored.Role != "clara" || frozen == nil || frozen.SpaceID != space.ID || frozen.PageID != page.ID {
+	if err != nil || stored.Role != "clara" || frozen == nil || frozen.PageID != page.ID {
 		t.Fatalf("delegation lost the target's frozen default: %+v, %+v, %v", stored, frozen, err)
 	}
-	if _, err := s.submit(ctx, "one", chat.ID, SubmitInput{Text: "\u4f2a\u9020\u76ee\u6807", KnowledgeContext: &KnowledgeReference{SpaceID: space.ID}},
+	if _, err := s.submit(ctx, "one", chat.ID, SubmitInput{Text: "\u4f2a\u9020\u76ee\u6807", KnowledgeContext: &KnowledgeReference{PageID: "different"}},
 		&dispatchSource{Agent: supervisor.conversation, Run: supervisor.turn, Call: "explicit-context-dispatch"}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("delegation source supplied its own knowledge context: %v", err)
 	}

@@ -5,9 +5,7 @@ package ent
 import (
 	"clara/internal/db/ent/blob"
 	"clara/internal/db/ent/file"
-	"clara/internal/db/ent/indexdocument"
 	"clara/internal/db/ent/predicate"
-	"clara/internal/db/ent/specialfile"
 	"clara/internal/db/ent/trashfile"
 	"context"
 	"database/sql/driver"
@@ -24,15 +22,13 @@ import (
 // BlobQuery is the builder for querying Blob entities.
 type BlobQuery struct {
 	config
-	ctx                *QueryContext
-	order              []blob.OrderOption
-	inters             []Interceptor
-	predicates         []predicate.Blob
-	withFiles          *FileQuery
-	withIndexDocuments *IndexDocumentQuery
-	withSpecialFiles   *SpecialFileQuery
-	withTrashFiles     *TrashFileQuery
-	modifiers          []func(*sql.Selector)
+	ctx            *QueryContext
+	order          []blob.OrderOption
+	inters         []Interceptor
+	predicates     []predicate.Blob
+	withFiles      *FileQuery
+	withTrashFiles *TrashFileQuery
+	modifiers      []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -84,50 +80,6 @@ func (_q *BlobQuery) QueryFiles() *FileQuery {
 			sqlgraph.From(blob.Table, blob.FieldID, selector),
 			sqlgraph.To(file.Table, file.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, blob.FilesTable, blob.FilesColumn),
-		)
-		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
-		return fromU, nil
-	}
-	return query
-}
-
-// QueryIndexDocuments chains the current query on the "index_documents" edge.
-func (_q *BlobQuery) QueryIndexDocuments() *IndexDocumentQuery {
-	query := (&IndexDocumentClient{config: _q.config}).Query()
-	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
-		if err := _q.prepareQuery(ctx); err != nil {
-			return nil, err
-		}
-		selector := _q.sqlQuery(ctx)
-		if err := selector.Err(); err != nil {
-			return nil, err
-		}
-		step := sqlgraph.NewStep(
-			sqlgraph.From(blob.Table, blob.FieldID, selector),
-			sqlgraph.To(indexdocument.Table, indexdocument.FieldID),
-			sqlgraph.Edge(sqlgraph.O2O, false, blob.IndexDocumentsTable, blob.IndexDocumentsColumn),
-		)
-		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
-		return fromU, nil
-	}
-	return query
-}
-
-// QuerySpecialFiles chains the current query on the "special_files" edge.
-func (_q *BlobQuery) QuerySpecialFiles() *SpecialFileQuery {
-	query := (&SpecialFileClient{config: _q.config}).Query()
-	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
-		if err := _q.prepareQuery(ctx); err != nil {
-			return nil, err
-		}
-		selector := _q.sqlQuery(ctx)
-		if err := selector.Err(); err != nil {
-			return nil, err
-		}
-		step := sqlgraph.NewStep(
-			sqlgraph.From(blob.Table, blob.FieldID, selector),
-			sqlgraph.To(specialfile.Table, specialfile.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, blob.SpecialFilesTable, blob.SpecialFilesColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -344,15 +296,13 @@ func (_q *BlobQuery) Clone() *BlobQuery {
 		return nil
 	}
 	return &BlobQuery{
-		config:             _q.config,
-		ctx:                _q.ctx.Clone(),
-		order:              append([]blob.OrderOption{}, _q.order...),
-		inters:             append([]Interceptor{}, _q.inters...),
-		predicates:         append([]predicate.Blob{}, _q.predicates...),
-		withFiles:          _q.withFiles.Clone(),
-		withIndexDocuments: _q.withIndexDocuments.Clone(),
-		withSpecialFiles:   _q.withSpecialFiles.Clone(),
-		withTrashFiles:     _q.withTrashFiles.Clone(),
+		config:         _q.config,
+		ctx:            _q.ctx.Clone(),
+		order:          append([]blob.OrderOption{}, _q.order...),
+		inters:         append([]Interceptor{}, _q.inters...),
+		predicates:     append([]predicate.Blob{}, _q.predicates...),
+		withFiles:      _q.withFiles.Clone(),
+		withTrashFiles: _q.withTrashFiles.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
@@ -368,28 +318,6 @@ func (_q *BlobQuery) WithFiles(opts ...func(*FileQuery)) *BlobQuery {
 		opt(query)
 	}
 	_q.withFiles = query
-	return _q
-}
-
-// WithIndexDocuments tells the query-builder to eager-load the nodes that are connected to
-// the "index_documents" edge. The optional arguments are used to configure the query builder of the edge.
-func (_q *BlobQuery) WithIndexDocuments(opts ...func(*IndexDocumentQuery)) *BlobQuery {
-	query := (&IndexDocumentClient{config: _q.config}).Query()
-	for _, opt := range opts {
-		opt(query)
-	}
-	_q.withIndexDocuments = query
-	return _q
-}
-
-// WithSpecialFiles tells the query-builder to eager-load the nodes that are connected to
-// the "special_files" edge. The optional arguments are used to configure the query builder of the edge.
-func (_q *BlobQuery) WithSpecialFiles(opts ...func(*SpecialFileQuery)) *BlobQuery {
-	query := (&SpecialFileClient{config: _q.config}).Query()
-	for _, opt := range opts {
-		opt(query)
-	}
-	_q.withSpecialFiles = query
 	return _q
 }
 
@@ -482,10 +410,8 @@ func (_q *BlobQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Blob, e
 	var (
 		nodes       = []*Blob{}
 		_spec       = _q.querySpec()
-		loadedTypes = [4]bool{
+		loadedTypes = [2]bool{
 			_q.withFiles != nil,
-			_q.withIndexDocuments != nil,
-			_q.withSpecialFiles != nil,
 			_q.withTrashFiles != nil,
 		}
 	)
@@ -517,19 +443,6 @@ func (_q *BlobQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Blob, e
 			return nil, err
 		}
 	}
-	if query := _q.withIndexDocuments; query != nil {
-		if err := _q.loadIndexDocuments(ctx, query, nodes, nil,
-			func(n *Blob, e *IndexDocument) { n.Edges.IndexDocuments = e }); err != nil {
-			return nil, err
-		}
-	}
-	if query := _q.withSpecialFiles; query != nil {
-		if err := _q.loadSpecialFiles(ctx, query, nodes,
-			func(n *Blob) { n.Edges.SpecialFiles = []*SpecialFile{} },
-			func(n *Blob, e *SpecialFile) { n.Edges.SpecialFiles = append(n.Edges.SpecialFiles, e) }); err != nil {
-			return nil, err
-		}
-	}
 	if query := _q.withTrashFiles; query != nil {
 		if err := _q.loadTrashFiles(ctx, query, nodes,
 			func(n *Blob) { n.Edges.TrashFiles = []*TrashFile{} },
@@ -555,66 +468,6 @@ func (_q *BlobQuery) loadFiles(ctx context.Context, query *FileQuery, nodes []*B
 	}
 	query.Where(predicate.File(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(blob.FilesColumn), fks...))
-	}))
-	neighbors, err := query.All(ctx)
-	if err != nil {
-		return err
-	}
-	for _, n := range neighbors {
-		fk := n.Digest
-		if fk == nil {
-			return fmt.Errorf(`foreign-key "digest" is nil for node %v`, n.ID)
-		}
-		node, ok := nodeids[*fk]
-		if !ok {
-			return fmt.Errorf(`unexpected referenced foreign-key "digest" returned %v for node %v`, *fk, n.ID)
-		}
-		assign(node, n)
-	}
-	return nil
-}
-func (_q *BlobQuery) loadIndexDocuments(ctx context.Context, query *IndexDocumentQuery, nodes []*Blob, init func(*Blob), assign func(*Blob, *IndexDocument)) error {
-	fks := make([]driver.Value, 0, len(nodes))
-	nodeids := make(map[string]*Blob)
-	for i := range nodes {
-		fks = append(fks, nodes[i].ID)
-		nodeids[nodes[i].ID] = nodes[i]
-	}
-	if len(query.ctx.Fields) > 0 {
-		query.ctx.AppendFieldOnce(indexdocument.FieldDigest)
-	}
-	query.Where(predicate.IndexDocument(func(s *sql.Selector) {
-		s.Where(sql.InValues(s.C(blob.IndexDocumentsColumn), fks...))
-	}))
-	neighbors, err := query.All(ctx)
-	if err != nil {
-		return err
-	}
-	for _, n := range neighbors {
-		fk := n.Digest
-		node, ok := nodeids[fk]
-		if !ok {
-			return fmt.Errorf(`unexpected referenced foreign-key "digest" returned %v for node %v`, fk, n.ID)
-		}
-		assign(node, n)
-	}
-	return nil
-}
-func (_q *BlobQuery) loadSpecialFiles(ctx context.Context, query *SpecialFileQuery, nodes []*Blob, init func(*Blob), assign func(*Blob, *SpecialFile)) error {
-	fks := make([]driver.Value, 0, len(nodes))
-	nodeids := make(map[string]*Blob)
-	for i := range nodes {
-		fks = append(fks, nodes[i].ID)
-		nodeids[nodes[i].ID] = nodes[i]
-		if init != nil {
-			init(nodes[i])
-		}
-	}
-	if len(query.ctx.Fields) > 0 {
-		query.ctx.AppendFieldOnce(specialfile.FieldDigest)
-	}
-	query.Where(predicate.SpecialFile(func(s *sql.Selector) {
-		s.Where(sql.InValues(s.C(blob.SpecialFilesColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

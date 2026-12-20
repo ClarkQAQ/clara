@@ -19,6 +19,7 @@ type Limits struct {
 	TextBytes             int64         `json:"text_bytes,omitzero"`
 	AudioBytes            int64         `json:"audio_bytes,omitzero"`
 	VideoBytes            int64         `json:"video_bytes,omitzero"`
+	ZipBytes              int64         `json:"zip_bytes,omitzero"`
 	TreeBytes             int           `json:"tree_bytes,omitzero"`
 	TreeEntries           int           `json:"tree_entries,omitzero"`
 	MessageBytes          int           `json:"message_bytes,omitzero"`
@@ -26,7 +27,6 @@ type Limits struct {
 	QuoteChars            int           `json:"quote_chars,omitzero"`
 	HistoryBytes          int           `json:"history_bytes,omitzero"`
 	SearchBytes           int           `json:"search_bytes,omitzero"`
-	WikiBytes             int           `json:"wiki_bytes,omitzero"`
 	ToolTimeout           time.Duration `json:"tool_timeout,omitzero"`
 	TaskWait              time.Duration `json:"task_wait,omitzero"`
 	TaskConcurrency       int           `json:"task_concurrency,omitzero"`
@@ -120,14 +120,14 @@ func (v Values) Limits() Limits {
 		TextBytes:             cmp.Or(l.TextBytes, v.Storage.MaxFileBytes),
 		AudioBytes:            cmp.Or(l.AudioBytes, v.Storage.MaxFileBytes),
 		VideoBytes:            cmp.Or(l.VideoBytes, v.Storage.MaxFileBytes),
-		TreeBytes:             cmp.Or(l.TreeBytes, 512<<20),
-		TreeEntries:           cmp.Or(l.TreeEntries, 100000),
+		ZipBytes:              l.ZipBytes,
+		TreeBytes:             l.TreeBytes,
+		TreeEntries:           l.TreeEntries,
 		MessageBytes:          cmp.Or(l.MessageBytes, 512<<10),
 		AnswerBytes:           cmp.Or(l.AnswerBytes, 32<<10),
 		QuoteChars:            cmp.Or(l.QuoteChars, 8192),
 		HistoryBytes:          cmp.Or(l.HistoryBytes, 4<<20),
 		SearchBytes:           cmp.Or(l.SearchBytes, 8192),
-		WikiBytes:             cmp.Or(l.WikiBytes, 1<<20),
 		ToolTimeout:           cmp.Or(l.ToolTimeout, 10*time.Minute),
 		TaskWait:              cmp.Or(l.TaskWait, 10*time.Minute),
 		TaskConcurrency:       cmp.Or(l.TaskConcurrency, 500),
@@ -217,7 +217,6 @@ func (l Limits) ClientValues() map[string]int64 {
 		"inbox_bytes":    int64(l.InboxBytes),
 		"answer_bytes":   int64(l.AnswerBytes),
 		"search_bytes":   int64(l.SearchBytes),
-		"wiki_bytes":     int64(l.WikiBytes),
 		"image_pixels":   int64(l.ImagePixels),
 		"temporary_ttl":  l.TemporaryTTL.Milliseconds(),
 		"tick_retention": l.TickRetention.Milliseconds(),

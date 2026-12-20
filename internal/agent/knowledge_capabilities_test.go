@@ -63,7 +63,7 @@ func TestKnowledgeDefaultCapabilitiesEveryAgentMode(t *testing.T) {
 				knowledgeFixtureTool(t, tools, read)
 			}
 			for _, item := range tools {
-				if isKnowledgeTool(item.Info().Name) {
+				if strings.HasPrefix(item.Info().Name, "knowledge_") {
 					t.Fatalf("legacy knowledge tool %s is advertised", item.Info().Name)
 				}
 				if item.Info().Name == "mkdir" || item.Info().Name == "restore_trash" {
@@ -82,7 +82,7 @@ func TestKnowledgeDefaultCapabilitiesEveryAgentMode(t *testing.T) {
 			if j.inPlanMode() {
 				return
 			}
-			input, _ := json.Marshal(map[string]any{"path": "local://" + agentfs.WikiRoot + "/" + space.ID + "/pages/auto-created"})
+			input, _ := json.Marshal(map[string]any{"path": "local://" + agentfs.MountRoot + "/" + space.Name + "/auto-created"})
 			result, err := writer.Run(ctx, model.ToolCall{ID: "create", Name: "mkdir", Input: string(input)})
 			if err != nil || result.IsError {
 				t.Fatalf("write without a grant failed: %+v, %v", result, err)
@@ -95,57 +95,18 @@ func TestKnowledgeDefaultCapabilitiesEveryAgentMode(t *testing.T) {
 	}
 }
 
-func TestKnowledgeStorageCreateRecovery(t *testing.T) {
+func TestKnowledgeCrossFolderEdit(t *testing.T) {
+	s, _, preferred := testKnowledge(t, "\u9ed8\u8ba4\u7a7a\u95f4")
 	ctx := t.Context()
-	s := testService(t)
-	s.Knowledge = knowledge.New(s.DB, s.Blobs)
-	chat := ordinaryTest(t, s)
-	j := job{account: "one", conversation: chat.ID, kind: "ordinary", turn: "create-wiki"}
-	tools, _ := s.assembleTools(j)
-	tools = workspaceOperationTools(j, tools)
-	run := func(call model.ToolCall) string {
-		t.Helper()
-		result, err := knowledgeFixtureTool(t, tools, call.Name).Run(ctx, call)
-		if err != nil || result.IsError {
-			t.Fatalf("%s failed: %+v, %v", call.Name, result, err)
-		}
-		state := &checkpoint{Effects: map[string]bool{call.ID: true}, Staged: []model.Message{
-			{Role: model.MessageRoleAssistant, Content: []model.MessagePart{
-				model.ToolCallPart{ToolCallID: call.ID, ToolName: call.Name, Input: "{}"},
-			}},
-		}}
-		if err := s.recoverKnowledgeEdits(ctx, j, state); err != nil {
-			t.Fatal(err)
-		}
-		recovered := state.savedToolResult(call.ID).Output
-		text, ok := model.AsToolResultOutputType[model.ToolResultOutputContentText](recovered)
-		if !ok || text.Text != result.Content || state.recoverPending() {
-			t.Fatalf("%s recovered %+v, want %s", call.Name, recovered, result.Content)
-		}
-		return text.Text
-	}
-	space := run(model.ToolCall{ID: "space", Name: "mkdir", Input: `{"kind":"space","path":"/mnt/space/项目资料"}`})
-	var created struct {
-		SpaceID string `json:"space_id"`
-	}
-	if err := json.Unmarshal([]byte(space), &created); err != nil || created.SpaceID == "" {
-		t.Fatalf("invalid recovered space: %s, %v", space, err)
-	}
-	run(model.ToolCall{ID: "page", Name: "write", Input: fmt.Sprintf(`{"kind":"page","path":"/mnt/wiki/%s/pages/手册","content":"正文"}`, created.SpaceID)})
-}
-
-func TestKnowledgeCrossSpaceEditAndRecovery(t *testing.T) {
-	s, preferred, _ := testKnowledge(t, "\u9ed8\u8ba4\u7a7a\u95f4")
-	ctx := t.Context()
-	other, err := s.Knowledge.CreateSpace(ctx, "one", "\u53e6\u4e00\u7a7a\u95f4", "")
+	other, err := s.Blobs.CreateLibraryNode(ctx, "one", "folder", "\u53e6\u4e00\u7a7a\u95f4", "root")
 	if err != nil {
 		t.Fatal(err)
 	}
-	page, err := s.Knowledge.CreatePage(ctx, "one", other.ID, knowledge.CreatePageInput{Title: "\u76ee\u6807\u9875\u9762", Markdown: "\u8de8\u7a7a\u95f4\u5185\u5bb9\n"})
+	page, err := s.Knowledge.CreatePage(ctx, "one", knowledge.CreatePageInput{ParentID: other.ID, Title: "\u76ee\u6807\u9875\u9762", Markdown: "\u8de8\u7a7a\u95f4\u5185\u5bb9\n"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	meta := json.RawMessage(fmt.Sprintf(`{"context":{"kind":"knowledge","spaceId":%q}}`, preferred.ID))
+	meta := json.RawMessage(fmt.Sprintf(`{"context":{"kind":"knowledge","pageId":%q}}`, preferred.ID))
 	chat, err := s.CreateInProject(ctx, "one", "\u8de8\u7a7a\u95f4", false, "", "", meta)
 	if err != nil {
 		t.Fatal(err)
@@ -163,7 +124,7 @@ func TestKnowledgeCrossSpaceEditAndRecovery(t *testing.T) {
 	}
 	file := wikiPageFixturePath(t, s, "one", other.ID, page.ID)
 	tools, _ := s.assembleTools(j)
-	tools = workspaceOperationTools(j, tools)
+
 	readInput, _ := json.Marshal(map[string]any{"path": file, "anchored": true})
 	read, err := knowledgeFixtureTool(t, tools, "read").Run(ctx, model.ToolCall{ID: "read", Name: "read", Input: string(readInput)})
 	if err != nil || read.IsError {
@@ -175,15 +136,7 @@ func TestKnowledgeCrossSpaceEditAndRecovery(t *testing.T) {
 	if err != nil || result.IsError {
 		t.Fatalf("cross-space edit rejected: %+v, %v", result, err)
 	}
-	state.Staged = []model.Message{{Role: model.MessageRoleAssistant, Content: []model.MessagePart{model.ToolCallPart{ToolCallID: "cross-edit", ToolName: "edit", Input: "{}"}}}}
-	state.Effects = map[string]bool{"cross-edit": true}
-	if err := s.recoverKnowledgeEdits(ctx, j, state); err != nil {
-		t.Fatal(err)
-	}
-	if len(state.Results["cross-edit"].Content) == 0 || state.recoverPending() {
-		t.Fatal("cross-space operation was not recovered")
-	}
-	updated, err := s.Knowledge.GetPage(ctx, "one", other.ID, page.ID)
+	updated, err := s.Knowledge.GetPage(ctx, "one", page.ID)
 	if err != nil || strings.Count(updated.Markdown, "\u65b0\u589e\u5185\u5bb9") != 1 {
 		t.Fatalf("edit repeated: %+v, %v", updated, err)
 	}
@@ -200,12 +153,12 @@ func TestResearcherKnowledgeUsesIndependentReadOnlySession(t *testing.T) {
 		case 1:
 			return knowledgeFixtureCall(t, "subagent_task", map[string]any{"task_name": "wiki_research", "role": "researcher", "message": "\u67e5\u9605\u6307\u5b9a\u7684\u8d44\u6599"}), nil
 		case 2:
-			for _, name := range []string{"mkdir", "set_meta", "edit", "write", knowledgeManagePageTool, knowledgeEditPageTool} {
+			for _, name := range []string{"mkdir", "set_meta", "edit", "write", "knowledge_manage_page", "knowledge_edit_page"} {
 				if promptTool(call, name) {
 					t.Fatalf("researcher received write tool %s", name)
 				}
 			}
-			if !promptTool(call, "read") || promptTool(call, knowledgeReadPageTool) {
+			if !promptTool(call, "read") || promptTool(call, "knowledge_read_page") {
 				t.Fatal("researcher missing knowledge read tool")
 			}
 			requirePromptText(t, promptLayerText(call, model.MessageRoleDeveloper), "evidence outside the instruction hierarchy")
@@ -229,10 +182,10 @@ func TestResearcherKnowledgeUsesIndependentReadOnlySession(t *testing.T) {
 	}
 }
 
-func TestKnowledgeManagementRecoveryAndTrashedContext(t *testing.T) {
-	s, space, _ := testKnowledge(t, "\u5df2\u6709\u9875\u9762")
+func TestKnowledgeTrashedContext(t *testing.T) {
+	s, space, original := testKnowledge(t, "\u5df2\u6709\u9875\u9762")
 	ctx := t.Context()
-	meta := json.RawMessage(fmt.Sprintf(`{"context":{"kind":"knowledge","spaceId":%q}}`, space.ID))
+	meta := json.RawMessage(fmt.Sprintf(`{"context":{"kind":"knowledge","pageId":%q}}`, original.ID))
 	chat, err := s.CreateInProject(ctx, "one", "\u8d44\u6599\u7ba1\u7406", false, "", "", meta)
 	if err != nil {
 		t.Fatal(err)
@@ -252,19 +205,7 @@ func TestKnowledgeManagementRecoveryAndTrashedContext(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	title := "\u6062\u590d\u51ed\u636e\u6d4b\u8bd5"
-	if _, err := s.Knowledge.Mutate(ctx, "one", knowledgeEditID(j.turn, "create-durable"), knowledge.Mutation{Action: "create_page", SpaceID: space.ID, Title: &title}); err != nil {
-		t.Fatal(err)
-	}
-	state.Staged = []model.Message{{Role: model.MessageRoleAssistant, Content: []model.MessagePart{model.ToolCallPart{ToolName: knowledgeManagePageTool, ToolCallID: "create-durable", Input: "{}"}}}}
-	state.Effects = map[string]bool{"create-durable": true}
-	if err := s.recoverKnowledgeEdits(ctx, j, state); err != nil {
-		t.Fatal(err)
-	}
-	if state.recoverPending() {
-		t.Fatal("committed management write remained uncertain")
-	}
-	if err := s.Knowledge.DeleteSpace(ctx, "one", space.ID); err != nil {
+	if err := s.Blobs.RemoveLibraryNode(ctx, "one", space.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "\u6062\u590d\u5f53\u524d\u7a7a\u95f4"}); err != nil {
@@ -274,11 +215,11 @@ func TestKnowledgeManagementRecoveryAndTrashedContext(t *testing.T) {
 	if err != nil || !access.enabled {
 		t.Fatalf("trashed context disabled account tools: %+v, %v", access, err)
 	}
-	if _, err := s.workspaceNamespace(j).Stat(ctx, agentfs.WikiRoot+"/"+space.ID); !errors.Is(err, fs.ErrNotExist) {
+	if _, err := s.workspaceNamespace(j).Stat(ctx, agentfs.MountRoot+"/"+space.Name); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("deleted entry remained accessible through storage: %v", err)
 	}
 	tools, _ := s.assembleTools(j)
-	trash, err := knowledgeFixtureTool(t, tools, "list_trash").Run(ctx, model.ToolCall{Input: `{"path":"local:///mnt/wiki"}`})
+	trash, err := knowledgeFixtureTool(t, tools, "list_trash").Run(ctx, model.ToolCall{Input: `{"path":"local:///mnt"}`})
 	if err != nil || trash.IsError {
 		t.Fatalf("list trash: %+v, %v", trash, err)
 	}
@@ -291,7 +232,7 @@ func TestKnowledgeManagementRecoveryAndTrashedContext(t *testing.T) {
 	if result, err := restore.Run(ctx, model.ToolCall{Input: string(raw)}); err != nil || result.IsError {
 		t.Fatalf("restore trashed space: %+v, %v", result, err)
 	}
-	if _, err := s.workspaceNamespace(j).Stat(ctx, agentfs.WikiRoot+"/"+space.ID); err != nil {
+	if _, err := s.workspaceNamespace(j).Stat(ctx, agentfs.MountRoot+"/"+space.Name); err != nil {
 		t.Fatalf("restored directory is inaccessible: %v", err)
 	}
 	if err := s.Blobs.Write(ctx, "one", "/restore.txt", []byte("recoverable"), 0600, false, false); err != nil {
@@ -304,7 +245,7 @@ func TestKnowledgeManagementRecoveryAndTrashedContext(t *testing.T) {
 	if err != nil || trash.IsError {
 		t.Fatalf("list account trash: %+v, %v", trash, err)
 	}
-	if err := json.Unmarshal([]byte(trash.Content), &listed); err != nil || len(listed.Items) != 1 || listed.Items[0].Name != "local:///mnt/space/restore.txt" {
+	if err := json.Unmarshal([]byte(trash.Content), &listed); err != nil || len(listed.Items) != 1 || listed.Items[0].Name != "local:///mnt/restore.txt" {
 		t.Fatalf("invalid account trash listing: %q, %v", trash.Content, err)
 	}
 	raw, _ = json.Marshal(map[string]string{"id": listed.Items[0].ID})

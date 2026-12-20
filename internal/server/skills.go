@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"io/fs"
-	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -13,6 +12,7 @@ import (
 	"clara/internal/agentfs"
 	"clara/internal/blob"
 	v1 "clara/internal/rpc/cloud/v1"
+
 	"connectrpc.com/connect"
 )
 
@@ -96,60 +96,11 @@ func matchingSkill(item blob.SkillCandidate, query string) *v1.Skill {
 	if query != "" {
 		match := func(value string) bool { return strings.Contains(strings.ToLower(value), query) }
 		if !match(item.Name) && !match(item.Title) && !match(item.Description) &&
-			!match(item.Directory) && !match(item.PackName) && !slices.ContainsFunc(item.Tags, match) {
+			!match(item.Directory) && !match(item.SharedName) && !match(item.Location) && !slices.ContainsFunc(item.Tags, match) {
 			return nil
 		}
 	}
-	root := path.Join(agentfs.SkillPacksRoot, item.PackName)
-	if item.ShareID != "" {
-		root = path.Join(agentfs.SharedRoot, item.ShareID)
-	}
-	return &v1.Skill{EntryId: item.EntryID, Name: item.Name, Description: item.Description,
-		PackName: item.PackName, Path: path.Join(root, item.Directory, "SKILL.md")}
-}
-
-type managedSkill struct {
-	Name        string   `json:"name"`
-	Title       string   `json:"title,omitempty"`
-	Description string   `json:"description"`
-	Tags        []string `json:"tags,omitempty"`
-	ID          string   `json:"id"`
-	EntryID     string   `json:"entryId"`
-	Path        string   `json:"path"`
-	Size        int64    `json:"size"`
-	ModifiedAt  int64    `json:"modifiedAt"`
-	Valid       bool     `json:"valid"`
-}
-
-func (s *Server) managedSkills(ctx context.Context, actor, root string, entries []blob.Entry) ([]managedSkill, error) {
-	ids := make([]string, len(entries))
-	for i, entry := range entries {
-		ids[i] = entry.ID
-	}
-	items, err := s.Blobs.ResolveSkills(ctx, actor, ids, nil)
-	if err != nil {
-		return nil, err
-	}
-	byID := make(map[string]blob.SkillCandidate, len(items))
-	for _, item := range items {
-		byID[item.EntryID] = item
-	}
-	skills := make([]managedSkill, len(entries))
-	for i, entry := range entries {
-		id := path.Base(entry.Path)
-		item, valid := byID[entry.ID]
-		skill := managedSkill{ID: id, EntryID: entry.ID, Path: root + entry.Path, Valid: valid,
-			Size: entry.Size, ModifiedAt: entry.Modified.UnixMilli(), Name: id}
-		if valid {
-			skill.Name, skill.Title = item.Name, item.Title
-			skill.Description, skill.Tags = item.Description, item.Tags
-			skill.Path += "/SKILL.md"
-			skill.Size = item.Size
-			skill.ModifiedAt = max(skill.ModifiedAt, item.ModifiedAt)
-		}
-		skills[i] = skill
-	}
-	return skills, nil
+	return &v1.Skill{EntryId: item.EntryID, Name: item.Name, Description: item.Description, Path: agentfs.SkillPath(item)}
 }
 
 func (s *Server) streamSkills(ctx context.Context, account string, emit func([]*v1.Skill) error) error {

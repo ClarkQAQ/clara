@@ -38,6 +38,7 @@ import (
 	"clara/internal/secret"
 	"clara/internal/server"
 	"clara/internal/toolchannel"
+
 	"github.com/gofrs/flock"
 	"github.com/samber/do/v2"
 )
@@ -172,7 +173,7 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	if err := accountBilling.EnsureCurrency(ctx); err != nil {
 		return err
 	}
-	settings, err := runtimesettings.OpenWithLegacyTickInterval(ctx, database, os.Getenv("AGENT_TICK_INTERVAL"))
+	settings, err := runtimesettings.Open(ctx, database)
 	if err != nil {
 		return err
 	}
@@ -182,12 +183,6 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	}
 	defer objects.Close()
 	objects.UseRuntimeSettings(settings)
-	if err := objects.PurgeRetiredStandaloneAssets(ctx); err != nil {
-		return fmt.Errorf("purge retired standalone assets: %w", err)
-	}
-	if err := objects.BackfillLibraryCatalog(ctx); err != nil {
-		return fmt.Errorf("backfill library catalog: %w", err)
-	}
 	devices, err := do.Invoke[*device.Service](injector)
 	if err != nil {
 		return err
@@ -200,8 +195,8 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	agents.ToolChannels = &toolchannel.Service{Wallet: accountBilling, Secrets: credentials}
 	personalCalendar := calendar.New(database)
 	agents.Calendar = personalCalendar
-	spaces := knowledge.New(database, objects)
-	agents.Knowledge = spaces
+	pages := knowledge.New(database, objects)
+	agents.Knowledge = pages
 	agents.AutomationSecrets = credentials
 	agents.ImageReferenceSecrets = credentials
 	agents.FFmpegEnabled = cfg.FFmpegEnabled
@@ -220,9 +215,6 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	}
 	defer admission.Close()
 	authentication := auth.Service{DB: database, Blobs: objects, Config: cfg, Settings: settings, AuthZEN: admission}
-	if err := authentication.BackfillAPIKeys(ctx); err != nil {
-		return fmt.Errorf("initialize account API keys: %w", err)
-	}
 	oidc, err := auth.NewOIDC(authentication, cfg)
 	if err != nil {
 		return err
@@ -267,7 +259,7 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 		Billing: &accountBilling,
 		Relay:   relays, OIDC: oidc, Passkeys: passkeys, EmailChanges: emailChanges,
 		Channels: channels, Agents: agents, Auth: authentication, Blobs: objects, Calendar: personalCalendar,
-		Devices: devices, Knowledge: spaces, Log: logger,
+		Devices: devices, Knowledge: pages, Log: logger,
 	}
 	handler := app.Handler(cfg)
 	listener, err := net.Listen("tcp", cfg.Listen)
@@ -291,25 +283,7 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	startWorker("automation_imap", agents.RunAutomationIMAP)
 	startWorker("agent_tick", agents.RunAgentTicks)
 	startWorker("channel", channels.Run)
-	startWorker("knowledge_search", func(runCtx context.Context) {
-		const batchSize = 50
-		ticker := time.NewTicker(time.Minute)
-		defer ticker.Stop()
-		for runCtx.Err() == nil {
-			repaired, err := spaces.RepairSearchIndex(runCtx, batchSize)
-			if err != nil && runCtx.Err() == nil {
-				logger.Warn("knowledge search repair failed", "error_type", fmt.Sprintf("%T", err))
-			}
-			if err == nil && repaired == batchSize {
-				continue
-			}
-			select {
-			case <-ticker.C:
-			case <-runCtx.Done():
-				return
-			}
-		}
-	})
+	startWorker("archives", func(ctx context.Context) { objects.RunArchives(ctx, logger) })
 	startWorker("transfers", func(runCtx context.Context) {
 		ticker := time.NewTicker(time.Minute)
 		defer ticker.Stop()
@@ -347,9 +321,6 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 			started := time.Now()
 			if err := objects.PurgeExpiredTrash(runCtx, started); err != nil && runCtx.Err() == nil {
 				logger.Warn("trash cleanup failed", "error_type", fmt.Sprintf("%T", err))
-			}
-			if err := spaces.PurgeExpired(runCtx, started); err != nil && runCtx.Err() == nil {
-				logger.Warn("knowledge trash cleanup failed", "error_type", fmt.Sprintf("%T", err))
 			}
 			if err := agents.PruneAgentTickRuns(runCtx, started); err != nil && runCtx.Err() == nil {
 				logger.Warn("Agent heartbeat history cleanup failed", "error_type", fmt.Sprintf("%T", err))

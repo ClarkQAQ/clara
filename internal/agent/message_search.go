@@ -216,13 +216,8 @@ func (s *Service) recall(ctx context.Context, account, current string, in Messag
 			return page, err
 		}
 		if file != nil {
-			visible := visibleAttachments([]MessageAttachment{*file}, root)
-			if len(visible) == 0 {
-				continue
-			}
-			file.Path = visible[0].Path
 			if !blob.IsConversationFilePath(file.Path) {
-				file.Path = agentfs.SpaceRoot + file.Path
+				file.Path = agentfs.MountRoot + file.Path
 			}
 			file.SourcePath, file.LegacyPath = "", ""
 			item.Attachment = file
@@ -231,7 +226,7 @@ func (s *Service) recall(ctx context.Context, account, current string, in Messag
 			if err := json.Unmarshal([]byte(row.Body), &file); err != nil {
 				continue
 			}
-			name, allowed := agentfs.SpacePath(root, file.Path)
+			name, allowed := agentfs.SpacePath("", file.Path)
 			if !allowed {
 				continue
 			}

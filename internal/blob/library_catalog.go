@@ -1,7 +1,6 @@
 package blob
 
 import (
-	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
@@ -11,7 +10,6 @@ import (
 	"io/fs"
 	"path"
 	"slices"
-	"strings"
 
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/account"
@@ -19,9 +17,8 @@ import (
 	"clara/internal/db/ent/librarybookmark"
 	"clara/internal/db/ent/predicate"
 	"clara/internal/db/ent/storageterm"
-	"clara/internal/db/ent/wikipage"
-	"clara/internal/db/ent/wikispace"
 	"clara/internal/searchtext"
+
 	"entgo.io/ent/dialect/sql"
 )
 
@@ -50,16 +47,16 @@ type LibraryEntry struct {
 	CanRemoveShare bool   `json:"canRemoveShare,omitempty"`
 	CanEditContent bool   `json:"canEditContent"`
 	ShareTargetID  string `json:"shareTargetId,omitempty"`
-	PackID         string `json:"packId,omitempty"`
 	ShareID        string `json:"shareId,omitempty"`
 	RelativePath   string `json:"relativePath,omitempty"`
-	SpaceID        string `json:"spaceId,omitempty"`
 	PageID         string `json:"pageId,omitempty"`
 }
+
 type LibraryFilter struct {
 	ParentID, Kind, Category, Query, Owner, Source, View, Sort, Cursor string
 	FoldersOnly, AttachmentsOnly                                       bool
 }
+
 type LibraryPage struct {
 	Entries    []LibraryEntry `json:"entries"`
 	NextCursor string         `json:"nextCursor"`
@@ -69,6 +66,7 @@ type libraryShare struct {
 	node *ent.File
 	role string
 }
+
 type libraryAccess struct {
 	actor  string
 	shares []libraryShare
@@ -92,14 +90,19 @@ func (s *Store) libraryAccess(ctx context.Context, c *ent.Client, actor string) 
 			return a, err
 		}
 		for _, n := range rows {
-			if shareableNode(n, true) {
+			if shareableNode(n) {
 				a.shares = append(a.shares, libraryShare{n, roles[n.ID]})
 			}
 		}
 	}
+	// Prefer an ancestor when equal grants also cover the entry directly.
+	slices.SortFunc(a.shares, func(x, y libraryShare) int {
+		return len(x.node.Path) - len(y.node.Path)
+	})
 	return a, nil
 }
-func (a libraryAccess) base(c *ent.Client, owner string, root bool) *ent.FileQuery {
+
+func (a libraryAccess) filter(owner string, root bool) predicate.File {
 	var scopes []predicate.File
 	if owner != "shared" {
 		mine := file.AccountIDEQ(a.actor)
@@ -112,35 +115,30 @@ func (a libraryAccess) base(c *ent.Client, owner string, root bool) *ent.FileQue
 		for _, s := range a.shares {
 			match := file.IDEQ(s.node.ID)
 			if !root {
-				match = file.And(file.AccountIDEQ(s.node.AccountID), file.KindEQ(s.node.Kind), pathTree(string(s.node.Path)))
-				if Scope(s.node.Kind) == Space {
-					match = file.And(match, func(sel *sql.Selector) { sel.Where(shareableFilePathCondition(sel.C(file.FieldPath))) })
-				}
+				match = file.And(file.AccountIDEQ(s.node.AccountID), file.NamespaceEQ(s.node.Namespace), pathTree(string(s.node.Path)))
+
 			}
 			scopes = append(scopes, match)
 		}
 	}
-	q := c.File.Query().Where(file.LibraryKindNEQ(""), file.LibraryHiddenEQ(false))
 	if len(scopes) == 0 {
-		return q.Where(file.IDEQ(0))
+		return file.IDEQ(0)
 	}
-	q.Where(file.Or(scopes...))
-	q.Where(func(sel *sql.Selector) {
-		b := sql.Dialect(sel.Dialect())
-		sp := b.Table(wikispace.Table)
-		pg := b.Table(wikipage.Table)
-		spaceID, pageID := sel.C(file.FieldLibrarySpaceID), sel.C(file.FieldLibraryPageID)
-		activeSpace := b.Select(sp.C(wikispace.FieldID)).From(sp).Where(sql.And(
-			sql.ColumnsEQ(sp.C(wikispace.FieldID), spaceID), sql.EQ(sp.C(wikispace.FieldDeletedAt), 0),
-		))
-		activePage := b.Select(pg.C(wikipage.FieldID)).From(pg).Where(sql.And(
-			sql.ColumnsEQ(pg.C(wikipage.FieldID), pageID), sql.EQ(pg.C(wikipage.FieldDeletedAt), 0),
-		))
-		sel.Where(sql.Or(sql.EQ(spaceID, ""), sql.Exists(activeSpace)))
-		sel.Where(sql.Or(sql.EQ(pageID, ""), sql.Exists(activePage)))
-	})
-	return q
+	return file.And(file.MediaClassNEQ(""), file.LibraryHiddenEQ(false), file.Or(scopes...))
 }
+
+func (a libraryAccess) base(c *ent.Client, owner string, root bool) *ent.FileQuery {
+	return c.File.Query().Where(a.filter(owner, root))
+}
+
+func (s *Store) VisiblePages(ctx context.Context, c *ent.Client, actor string) (predicate.File, error) {
+	a, err := s.libraryAccess(ctx, c, actor)
+	if err != nil {
+		return nil, err
+	}
+	return file.And(a.filter("", false), file.MediaClassEQ("page")), nil
+}
+
 func (a libraryAccess) describe(ctx context.Context, c *ent.Client, rows []*ent.File) ([]LibraryEntry, error) {
 	ids := make([]int64, 0, len(rows))
 	parents := make(map[int64]string, len(rows))
@@ -173,16 +171,19 @@ func (a libraryAccess) describe(ctx context.Context, c *ent.Client, rows []*ent.
 	for _, id := range favorites {
 		fav[id] = true
 	}
-	packs := make(map[string]string)
+
 	result := make([]LibraryEntry, 0, len(rows))
 	for _, r := range rows {
-		item := LibraryEntry{Hidden: r.LibraryHidden, ID: r.PublicID, ParentID: "root", Kind: r.LibraryKind, Name: r.LibraryName, Path: string(r.Path), Scope: Scope(r.Kind), Source: r.LibrarySource, OwnerID: r.AccountID, Role: "owner", CreatedAt: r.CreatedAt, ModifiedAt: r.ModifiedAt, Favorite: fav[r.ID], SpaceID: r.LibrarySpaceID, PageID: r.LibraryPageID}
+		item := LibraryEntry{Hidden: r.LibraryHidden, ID: r.PublicID, ParentID: "root", Kind: r.MediaClass, Name: r.LibraryName, Path: string(r.Path), Scope: Scope(r.Namespace), Source: r.LibrarySource, OwnerID: r.AccountID, Role: "owner", CreatedAt: r.CreatedAt, ModifiedAt: r.ModifiedAt, Favorite: fav[r.ID]}
+		if item.Kind == "page" {
+			item.PageID = item.ID
+		}
 		item.Title = libraryTitle(r)
 		if r.Edges.Account != nil {
 			if item.Scope == Space && r.AccountID != a.actor {
 				item.OwnerName = sharedFileOwnerName(r.Edges.Account)
 			} else {
-				item.OwnerName = packOwnerName(r.Edges.Account)
+				item.OwnerName = libraryOwnerName(r.Edges.Account)
 			}
 		}
 		if parent := parents[r.LibraryParentID]; parent != "" {
@@ -194,74 +195,58 @@ func (a libraryAccess) describe(ctx context.Context, c *ent.Client, rows []*ent.
 		}
 		if r.AccountID != a.actor {
 			for _, share := range a.shares {
-				if share.node.AccountID != r.AccountID || share.node.Kind != r.Kind || !underPath(item.Path, string(share.node.Path)) {
+				if share.node.AccountID != r.AccountID || share.node.Namespace != r.Namespace || !underPath(item.Path, string(share.node.Path)) {
 					continue
 				}
 				if item.Scope == Space && share.node.ID == r.ID {
 					item.CanRemoveShare = true
 				}
-				if item.ShareID == "" || share.role == "editor" {
+				if item.ShareID == "" || item.Role != ShareEditor && share.role == ShareEditor {
 					item.Role = share.role
 					item.ShareID = share.node.PublicID
 					item.RelativePath = viewPath("/", string(share.node.Path), item.Path)
 				}
 			}
 		}
-		if item.Scope.isPack() {
-			root := packRoot(item.Path)
-			key := item.OwnerID + "\x00" + string(item.Scope) + root
-			if root == item.Path {
-				packs[key] = item.ID
-			}
-			if packs[key] == "" {
-				id, err := c.File.Query().Where(file.AccountIDEQ(item.OwnerID), file.KindEQ(r.Kind), filePath(root)).Select(file.FieldPublicID).String(ctx)
-				if err != nil {
-					return nil, fileError(err)
-				}
-				packs[key] = id
-			}
-			item.PackID = packs[key]
-			item.RelativePath = viewPath("/", root, item.Path)
-		}
 		if !item.Hidden {
-			item.CanEditContent = r.Digest != nil && item.Role != "viewer" && (item.Scope == Space || item.Scope == Index || item.Scope == Knowledge && item.Kind != "page")
-			if item.Role == "owner" {
-				switch {
-				case item.Scope == Knowledge:
-					item.ShareTargetID = item.SpaceID
-				case item.Scope.isPack():
-					item.ShareTargetID = item.PackID
-				case shareableNode(r, false):
-					item.ShareTargetID = item.ID
-				}
+			item.CanEditContent = r.Digest != nil && item.Role != "viewer" && item.Scope == Space
+			if item.Role == "owner" && shareableNode(r) {
+				item.ShareTargetID = item.ID
 			}
 		}
 		result = append(result, item)
 	}
 	return result, nil
 }
+
 func libraryNodeQuery(q *ent.FileQuery) *ent.FileQuery {
 	return q.WithAccount(func(q *ent.AccountQuery) { q.Select(account.FieldID, account.FieldDisplayName, account.FieldEmail) }).WithBlob()
 }
+
 func (s *Store) LibraryEntryTx(ctx context.Context, tx *ent.Tx, actor, id string) (LibraryEntry, error) {
+	return s.LibraryEntryClient(ctx, tx.Client(), actor, id)
+}
+
+func (s *Store) LibraryEntryClient(ctx context.Context, c *ent.Client, actor, id string) (LibraryEntry, error) {
 	var result LibraryEntry
 	if !ValidFileID(id) {
 		return result, fs.ErrInvalid
 	}
-	a, err := s.libraryAccess(ctx, tx.Client(), actor)
+	a, err := s.libraryAccess(ctx, c, actor)
 	if err != nil {
 		return result, err
 	}
-	row, err := libraryNodeQuery(a.base(tx.Client(), "", false).Where(file.PublicIDEQ(id))).Only(ctx)
+	row, err := libraryNodeQuery(a.base(c, "", false).Where(file.PublicIDEQ(id))).Only(ctx)
 	if err != nil {
 		return result, fileError(err)
 	}
-	items, err := a.describe(ctx, tx.Client(), []*ent.File{row})
+	items, err := a.describe(ctx, c, []*ent.File{row})
 	if err == nil {
 		result = items[0]
 	}
 	return result, err
 }
+
 func (s *Store) LibraryEntry(ctx context.Context, actor, id string) (LibraryEntry, error) {
 	var result LibraryEntry
 	err := s.db.Read(ctx, func(tx *ent.Tx) error { var err error; result, err = s.LibraryEntryTx(ctx, tx, actor, id); return err })
@@ -278,7 +263,7 @@ func applyLibrarySearch(q *ent.FileQuery, query string) {
 	terms := storageSearchTerms(searchtext.Normalize(query))
 	title := file.LibraryNameContainsFold(query)
 	if len(terms) == 0 {
-		q.Where(title)
+		q.Where(literalMatch(query))
 		return
 	}
 	q.Where(file.Or(title, func(sel *sql.Selector) {
@@ -289,6 +274,7 @@ func applyLibrarySearch(q *ent.FileQuery, query string) {
 		sel.Where(sql.In(sel.C(file.FieldID), hits))
 	}))
 }
+
 func (s *Store) LibraryList(ctx context.Context, actor string, f LibraryFilter) (LibraryPage, error) {
 	return s.LibraryListPage(ctx, actor, f, 0)
 }
@@ -297,17 +283,10 @@ func (s *Store) LibraryListPage(ctx context.Context, actor string, f LibraryFilt
 	if limit == 0 {
 		limit = 50
 	}
-	return s.libraryList(ctx, actor, f, "", limit)
+	return s.libraryList(ctx, actor, f, limit)
 }
 
-func (s *Store) SearchLibrarySpaces(ctx context.Context, actor, spaceID, query, cursor string, limit int) (LibraryPage, error) {
-	if strings.TrimSpace(query) == "" {
-		return LibraryPage{}, fs.ErrInvalid
-	}
-	return s.libraryList(ctx, actor, LibraryFilter{Kind: "space", Query: query, Cursor: cursor}, spaceID, limit)
-}
-
-func (s *Store) libraryList(ctx context.Context, actor string, f LibraryFilter, spaceID string, size int) (LibraryPage, error) {
+func (s *Store) libraryList(ctx context.Context, actor string, f LibraryFilter, size int) (LibraryPage, error) {
 	res := LibraryPage{Entries: []LibraryEntry{}}
 	if f.Sort == "" {
 		f.Sort = "modified"
@@ -319,18 +298,10 @@ func (s *Store) libraryList(ctx context.Context, actor string, f LibraryFilter, 
 	var categoryKinds []string
 	switch f.Category {
 	case "", "all":
-	case "spaces":
-		categoryKinds = []string{"space"}
+	case "pages":
+		categoryKinds = []string{"page"}
 	case "skills":
-		categoryKinds = []string{"skill_pack"}
-		if f.Query != "" {
-			categoryKinds = append(categoryKinds, "skill")
-		}
-	case "stickers":
-		categoryKinds = []string{"sticker_pack"}
-		if f.Query != "" {
-			categoryKinds = append(categoryKinds, "sticker")
-		}
+		categoryKinds = []string{"skill"}
 	case "memory":
 		categoryKinds = []string{"memory"}
 	case "media":
@@ -343,7 +314,7 @@ func (s *Store) libraryList(ctx context.Context, actor string, f LibraryFilter, 
 	position := libraryCursor{}
 	cursor := f.Cursor
 	f.Cursor = ""
-	key := fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprint(actor, f, spaceID))))
+	key := fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprint(actor, f))))
 	if cursor != "" {
 		maxLength := 512
 		if f.Sort == "natural" {
@@ -368,16 +339,13 @@ func (s *Store) libraryList(ctx context.Context, actor string, f LibraryFilter, 
 		inFolder := f.ParentID != "" && f.ParentID != "root"
 		root := !filtered && !inFolder
 		q := a.base(c, f.Owner, root)
-		if spaceID != "" {
-			q.Where(file.LibrarySpaceIDEQ(spaceID))
-		}
 		if f.FoldersOnly {
-			q.Where(file.AccountIDEQ(actor), file.KindEQ(string(Space)), file.LibraryKindEQ("folder"))
+			q.Where(file.AccountIDEQ(actor), file.NamespaceEQ(string(Space)), file.MediaClassEQ("folder"))
 		}
 		if f.AttachmentsOnly {
 			q.Where(
-				file.LibraryKindNotIn("space", "page", "skill", "skill_pack", "sticker_pack"),
-				file.Or(file.LibraryKindNEQ("folder"), file.KindEQ(string(Space))),
+				file.MediaClassNotIn("page", "skill"),
+				file.Or(file.MediaClassNEQ("folder"), file.NamespaceEQ(string(Space))),
 			)
 		}
 		if inFolder {
@@ -392,20 +360,10 @@ func (s *Store) libraryList(ctx context.Context, actor string, f LibraryFilter, 
 			})
 		}
 		if len(categoryKinds) != 0 {
-			q.Where(file.LibraryKindIn(categoryKinds...))
-		} else if f.Category == "all" {
-			kinds := []string{"skill_pack", "sticker_pack"}
-			if f.Query != "" {
-				kinds = append(kinds, "skill", "sticker")
-			}
-			q.Where(file.Or(file.KindNotIn(string(SkillPacks), string(StickerPacks)), file.LibraryKindIn(kinds...)))
+			q.Where(file.MediaClassIn(categoryKinds...))
 		}
 		if f.Kind != "" {
-			if f.Kind == "image" {
-				q.Where(file.LibraryKindIn("image", "sticker"))
-			} else {
-				q.Where(file.LibraryKindEQ(f.Kind))
-			}
+			q.Where(file.MediaClassEQ(f.Kind))
 		}
 		if f.Source != "" {
 			q.Where(file.LibrarySourceEQ(f.Source))
@@ -441,7 +399,7 @@ func (s *Store) libraryList(ctx context.Context, actor string, f LibraryFilter, 
 			last := rows[size-1]
 			next := libraryCursor{Key: key, Time: last.ModifiedAt, ID: last.ID}
 			if f.Sort == "natural" {
-				next.Name = cmp.Or(libraryTitle(last), last.LibraryName)
+				next.Name = last.LibraryName
 			}
 			data, _ := json.Marshal(next)
 			res.NextCursor = base64.RawURLEncoding.EncodeToString(data)
@@ -451,6 +409,7 @@ func (s *Store) libraryList(ctx context.Context, actor string, f LibraryFilter, 
 	})
 	return res, err
 }
+
 func (s *Store) SetLibraryFavorite(ctx context.Context, actor, id string, favorite bool) error {
 	return s.writeAccount(ctx, actor, false, func(tx *ent.Tx) error {
 		_, err := s.LibraryEntryTx(ctx, tx, actor, id)
@@ -469,6 +428,7 @@ func (s *Store) SetLibraryFavorite(ctx context.Context, actor, id string, favori
 			OnConflictColumns(librarybookmark.FieldAccountID, librarybookmark.FieldNodeID).UpdateFavorite().Exec(ctx)
 	})
 }
+
 func (s *Store) libraryViewTx(ctx context.Context, tx *ent.Tx, actor, id string) (LibraryEntry, error) {
 	item, err := s.LibraryEntryTx(ctx, tx, actor, id)
 	if !errors.Is(err, fs.ErrNotExist) {
@@ -484,6 +444,7 @@ func (s *Store) libraryViewTx(ctx context.Context, tx *ent.Tx, actor, id string)
 	}
 	return items[0], nil
 }
+
 func (s *Store) LibraryContent(ctx context.Context, actor, id string) (DownloadContent, error) {
 	var content DownloadContent
 	err := s.db.Read(ctx, func(tx *ent.Tx) error {
@@ -503,10 +464,13 @@ func (s *Store) LibraryContent(ctx context.Context, actor, id string) (DownloadC
 	return content, err
 }
 
-type LibraryLocator struct{ ID, Path, ShareID, PackID, RelativePath, SpaceID, PageID, AttachmentID string }
+type LibraryLocator struct{ ID, Path, ShareID, RelativePath, PageID string }
 
 func (s *Store) LocateLibraryEntry(ctx context.Context, actor string, loc LibraryLocator) (LibraryEntry, error) {
 	var result LibraryEntry
+	if loc.PageID != "" {
+		loc.ID = loc.PageID
+	}
 	if loc.ID != "" {
 		err := s.db.Read(ctx, func(tx *ent.Tx) error {
 			var err error
@@ -520,11 +484,8 @@ func (s *Store) LocateLibraryEntry(ctx context.Context, actor string, loc Librar
 		var node *ent.File
 		var err error
 		switch {
-		case loc.PackID != "" || loc.ShareID != "":
-			id := loc.PackID
-			if id == "" {
-				id = loc.ShareID
-			}
+		case loc.ShareID != "":
+			id := loc.ShareID
 			parent, err := s.LibraryEntryTx(ctx, tx, actor, id)
 			if err != nil {
 				return err
@@ -537,32 +498,17 @@ func (s *Store) LocateLibraryEntry(ctx context.Context, actor string, loc Librar
 			if err != nil || clean != relative {
 				return fs.ErrInvalid
 			}
-			node, err = c.File.Query().Where(file.KindEQ(string(parent.Scope)), file.AccountIDEQ(parent.OwnerID), filePath(path.Join(parent.Path, clean))).Only(ctx)
+			node, err = c.File.Query().Where(file.NamespaceEQ(string(parent.Scope)), file.AccountIDEQ(parent.OwnerID), filePath(path.Join(parent.Path, clean))).Only(ctx)
 			if err != nil {
 				return fileError(err)
 			}
-		case loc.SpaceID != "":
-			name := path.Join("/", loc.SpaceID)
-			for _, part := range []string{loc.SpaceID, loc.PageID, loc.AttachmentID} {
-				if part != "" && (path.Base(part) != part || part == ".." || part == ".") {
-					return fs.ErrInvalid
-				}
-			}
-			if loc.PageID != "" {
-				name = path.Join(name, "pages", loc.PageID)
-				if loc.AttachmentID != "" {
-					name = path.Join(name, "attachments", loc.AttachmentID)
-				} else {
-					name = path.Join(name, "page.md")
-				}
-			}
-			node, err = c.File.Query().Where(file.KindEQ(string(Knowledge)), filePath(name)).Only(ctx)
+
 		default:
 			name, err := Clean(loc.Path)
 			if err != nil {
 				return err
 			}
-			node, err = c.File.Query().Where(file.KindEQ(string(Space)), file.AccountIDEQ(actor), filePath(name)).Only(ctx)
+			node, err = c.File.Query().Where(file.NamespaceEQ(string(Space)), file.AccountIDEQ(actor), filePath(name)).Only(ctx)
 			if err != nil {
 				return fileError(err)
 			}

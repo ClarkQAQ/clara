@@ -20,7 +20,8 @@ import (
 	"clara/internal/db/ent/agenttickrun"
 	"clara/internal/db/ent/agentticksubscription"
 	"clara/internal/db/ent/apikey"
-	"clara/internal/db/ent/assetchange"
+	"clara/internal/db/ent/archivejob"
+	"clara/internal/db/ent/archiveobject"
 	"clara/internal/db/ent/auditentry"
 	"clara/internal/db/ent/auditsetting"
 	"clara/internal/db/ent/automation"
@@ -61,7 +62,6 @@ import (
 	"clara/internal/db/ent/event"
 	"clara/internal/db/ent/file"
 	"clara/internal/db/ent/goal"
-	"clara/internal/db/ent/indexdocument"
 	"clara/internal/db/ent/installation"
 	"clara/internal/db/ent/librarybookmark"
 	"clara/internal/db/ent/logingrant"
@@ -95,7 +95,6 @@ import (
 	"clara/internal/db/ent/sharelinkremoval"
 	"clara/internal/db/ent/sidebargroup"
 	"clara/internal/db/ent/sidebarversion"
-	"clara/internal/db/ent/specialfile"
 	"clara/internal/db/ent/sshkey"
 	"clara/internal/db/ent/storagechange"
 	"clara/internal/db/ent/storagegrant"
@@ -108,15 +107,6 @@ import (
 	"clara/internal/db/ent/trusteddevice"
 	"clara/internal/db/ent/turninput"
 	"clara/internal/db/ent/usagemonth"
-	"clara/internal/db/ent/wikiattachment"
-	"clara/internal/db/ent/wikicomment"
-	"clara/internal/db/ent/wikimember"
-	"clara/internal/db/ent/wikioperation"
-	"clara/internal/db/ent/wikipage"
-	"clara/internal/db/ent/wikirevision"
-	"clara/internal/db/ent/wikisearchdocument"
-	"clara/internal/db/ent/wikisearchterm"
-	"clara/internal/db/ent/wikispace"
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect"
@@ -147,8 +137,10 @@ type Client struct {
 	AgentTickRun *AgentTickRunClient
 	// AgentTickSubscription is the client for interacting with the AgentTickSubscription builders.
 	AgentTickSubscription *AgentTickSubscriptionClient
-	// AssetChange is the client for interacting with the AssetChange builders.
-	AssetChange *AssetChangeClient
+	// ArchiveJob is the client for interacting with the ArchiveJob builders.
+	ArchiveJob *ArchiveJobClient
+	// ArchiveObject is the client for interacting with the ArchiveObject builders.
+	ArchiveObject *ArchiveObjectClient
 	// AuditEntry is the client for interacting with the AuditEntry builders.
 	AuditEntry *AuditEntryClient
 	// AuditSetting is the client for interacting with the AuditSetting builders.
@@ -229,8 +221,6 @@ type Client struct {
 	File *FileClient
 	// Goal is the client for interacting with the Goal builders.
 	Goal *GoalClient
-	// IndexDocument is the client for interacting with the IndexDocument builders.
-	IndexDocument *IndexDocumentClient
 	// Installation is the client for interacting with the Installation builders.
 	Installation *InstallationClient
 	// LibraryBookmark is the client for interacting with the LibraryBookmark builders.
@@ -299,8 +289,6 @@ type Client struct {
 	SidebarGroup *SidebarGroupClient
 	// SidebarVersion is the client for interacting with the SidebarVersion builders.
 	SidebarVersion *SidebarVersionClient
-	// SpecialFile is the client for interacting with the SpecialFile builders.
-	SpecialFile *SpecialFileClient
 	// StorageChange is the client for interacting with the StorageChange builders.
 	StorageChange *StorageChangeClient
 	// StorageGrant is the client for interacting with the StorageGrant builders.
@@ -323,24 +311,6 @@ type Client struct {
 	TurnInput *TurnInputClient
 	// UsageMonth is the client for interacting with the UsageMonth builders.
 	UsageMonth *UsageMonthClient
-	// WikiAttachment is the client for interacting with the WikiAttachment builders.
-	WikiAttachment *WikiAttachmentClient
-	// WikiComment is the client for interacting with the WikiComment builders.
-	WikiComment *WikiCommentClient
-	// WikiMember is the client for interacting with the WikiMember builders.
-	WikiMember *WikiMemberClient
-	// WikiOperation is the client for interacting with the WikiOperation builders.
-	WikiOperation *WikiOperationClient
-	// WikiPage is the client for interacting with the WikiPage builders.
-	WikiPage *WikiPageClient
-	// WikiRevision is the client for interacting with the WikiRevision builders.
-	WikiRevision *WikiRevisionClient
-	// WikiSearchDocument is the client for interacting with the WikiSearchDocument builders.
-	WikiSearchDocument *WikiSearchDocumentClient
-	// WikiSearchTerm is the client for interacting with the WikiSearchTerm builders.
-	WikiSearchTerm *WikiSearchTermClient
-	// WikiSpace is the client for interacting with the WikiSpace builders.
-	WikiSpace *WikiSpaceClient
 }
 
 // NewClient creates a new client configured with the given options.
@@ -361,7 +331,8 @@ func (c *Client) init() {
 	c.AgentTickObservation = NewAgentTickObservationClient(c.config)
 	c.AgentTickRun = NewAgentTickRunClient(c.config)
 	c.AgentTickSubscription = NewAgentTickSubscriptionClient(c.config)
-	c.AssetChange = NewAssetChangeClient(c.config)
+	c.ArchiveJob = NewArchiveJobClient(c.config)
+	c.ArchiveObject = NewArchiveObjectClient(c.config)
 	c.AuditEntry = NewAuditEntryClient(c.config)
 	c.AuditSetting = NewAuditSettingClient(c.config)
 	c.Automation = NewAutomationClient(c.config)
@@ -402,7 +373,6 @@ func (c *Client) init() {
 	c.Event = NewEventClient(c.config)
 	c.File = NewFileClient(c.config)
 	c.Goal = NewGoalClient(c.config)
-	c.IndexDocument = NewIndexDocumentClient(c.config)
 	c.Installation = NewInstallationClient(c.config)
 	c.LibraryBookmark = NewLibraryBookmarkClient(c.config)
 	c.LoginGrant = NewLoginGrantClient(c.config)
@@ -437,7 +407,6 @@ func (c *Client) init() {
 	c.ShareLinkRemoval = NewShareLinkRemovalClient(c.config)
 	c.SidebarGroup = NewSidebarGroupClient(c.config)
 	c.SidebarVersion = NewSidebarVersionClient(c.config)
-	c.SpecialFile = NewSpecialFileClient(c.config)
 	c.StorageChange = NewStorageChangeClient(c.config)
 	c.StorageGrant = NewStorageGrantClient(c.config)
 	c.StorageTerm = NewStorageTermClient(c.config)
@@ -449,15 +418,6 @@ func (c *Client) init() {
 	c.TrustedDevice = NewTrustedDeviceClient(c.config)
 	c.TurnInput = NewTurnInputClient(c.config)
 	c.UsageMonth = NewUsageMonthClient(c.config)
-	c.WikiAttachment = NewWikiAttachmentClient(c.config)
-	c.WikiComment = NewWikiCommentClient(c.config)
-	c.WikiMember = NewWikiMemberClient(c.config)
-	c.WikiOperation = NewWikiOperationClient(c.config)
-	c.WikiPage = NewWikiPageClient(c.config)
-	c.WikiRevision = NewWikiRevisionClient(c.config)
-	c.WikiSearchDocument = NewWikiSearchDocumentClient(c.config)
-	c.WikiSearchTerm = NewWikiSearchTermClient(c.config)
-	c.WikiSpace = NewWikiSpaceClient(c.config)
 }
 
 type (
@@ -559,7 +519,8 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		AgentTickObservation:        NewAgentTickObservationClient(cfg),
 		AgentTickRun:                NewAgentTickRunClient(cfg),
 		AgentTickSubscription:       NewAgentTickSubscriptionClient(cfg),
-		AssetChange:                 NewAssetChangeClient(cfg),
+		ArchiveJob:                  NewArchiveJobClient(cfg),
+		ArchiveObject:               NewArchiveObjectClient(cfg),
 		AuditEntry:                  NewAuditEntryClient(cfg),
 		AuditSetting:                NewAuditSettingClient(cfg),
 		Automation:                  NewAutomationClient(cfg),
@@ -600,7 +561,6 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Event:                       NewEventClient(cfg),
 		File:                        NewFileClient(cfg),
 		Goal:                        NewGoalClient(cfg),
-		IndexDocument:               NewIndexDocumentClient(cfg),
 		Installation:                NewInstallationClient(cfg),
 		LibraryBookmark:             NewLibraryBookmarkClient(cfg),
 		LoginGrant:                  NewLoginGrantClient(cfg),
@@ -635,7 +595,6 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		ShareLinkRemoval:            NewShareLinkRemovalClient(cfg),
 		SidebarGroup:                NewSidebarGroupClient(cfg),
 		SidebarVersion:              NewSidebarVersionClient(cfg),
-		SpecialFile:                 NewSpecialFileClient(cfg),
 		StorageChange:               NewStorageChangeClient(cfg),
 		StorageGrant:                NewStorageGrantClient(cfg),
 		StorageTerm:                 NewStorageTermClient(cfg),
@@ -647,15 +606,6 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		TrustedDevice:               NewTrustedDeviceClient(cfg),
 		TurnInput:                   NewTurnInputClient(cfg),
 		UsageMonth:                  NewUsageMonthClient(cfg),
-		WikiAttachment:              NewWikiAttachmentClient(cfg),
-		WikiComment:                 NewWikiCommentClient(cfg),
-		WikiMember:                  NewWikiMemberClient(cfg),
-		WikiOperation:               NewWikiOperationClient(cfg),
-		WikiPage:                    NewWikiPageClient(cfg),
-		WikiRevision:                NewWikiRevisionClient(cfg),
-		WikiSearchDocument:          NewWikiSearchDocumentClient(cfg),
-		WikiSearchTerm:              NewWikiSearchTermClient(cfg),
-		WikiSpace:                   NewWikiSpaceClient(cfg),
 	}, nil
 }
 
@@ -684,7 +634,8 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		AgentTickObservation:        NewAgentTickObservationClient(cfg),
 		AgentTickRun:                NewAgentTickRunClient(cfg),
 		AgentTickSubscription:       NewAgentTickSubscriptionClient(cfg),
-		AssetChange:                 NewAssetChangeClient(cfg),
+		ArchiveJob:                  NewArchiveJobClient(cfg),
+		ArchiveObject:               NewArchiveObjectClient(cfg),
 		AuditEntry:                  NewAuditEntryClient(cfg),
 		AuditSetting:                NewAuditSettingClient(cfg),
 		Automation:                  NewAutomationClient(cfg),
@@ -725,7 +676,6 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Event:                       NewEventClient(cfg),
 		File:                        NewFileClient(cfg),
 		Goal:                        NewGoalClient(cfg),
-		IndexDocument:               NewIndexDocumentClient(cfg),
 		Installation:                NewInstallationClient(cfg),
 		LibraryBookmark:             NewLibraryBookmarkClient(cfg),
 		LoginGrant:                  NewLoginGrantClient(cfg),
@@ -760,7 +710,6 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		ShareLinkRemoval:            NewShareLinkRemovalClient(cfg),
 		SidebarGroup:                NewSidebarGroupClient(cfg),
 		SidebarVersion:              NewSidebarVersionClient(cfg),
-		SpecialFile:                 NewSpecialFileClient(cfg),
 		StorageChange:               NewStorageChangeClient(cfg),
 		StorageGrant:                NewStorageGrantClient(cfg),
 		StorageTerm:                 NewStorageTermClient(cfg),
@@ -772,15 +721,6 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		TrustedDevice:               NewTrustedDeviceClient(cfg),
 		TurnInput:                   NewTurnInputClient(cfg),
 		UsageMonth:                  NewUsageMonthClient(cfg),
-		WikiAttachment:              NewWikiAttachmentClient(cfg),
-		WikiComment:                 NewWikiCommentClient(cfg),
-		WikiMember:                  NewWikiMemberClient(cfg),
-		WikiOperation:               NewWikiOperationClient(cfg),
-		WikiPage:                    NewWikiPageClient(cfg),
-		WikiRevision:                NewWikiRevisionClient(cfg),
-		WikiSearchDocument:          NewWikiSearchDocumentClient(cfg),
-		WikiSearchTerm:              NewWikiSearchTermClient(cfg),
-		WikiSpace:                   NewWikiSpaceClient(cfg),
 	}, nil
 }
 
@@ -812,30 +752,28 @@ func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.APIKey, c.Account, c.AccountMFA, c.AccountPreference, c.AgentContext,
 		c.AgentContextRunUsage, c.AgentTickObservation, c.AgentTickRun,
-		c.AgentTickSubscription, c.AssetChange, c.AuditEntry, c.AuditSetting,
-		c.Automation, c.AutomationMessage, c.AutomationRun, c.BillingAdjustment,
-		c.BillingCatalog, c.BillingCharge, c.BillingOrder, c.BillingPreference,
-		c.BillingReservation, c.BillingSubscription, c.BillingWindow, c.Blob,
-		c.BlobTransfer, c.CalendarEntry, c.CalendarOperation, c.ChannelBinding,
-		c.ChannelBotState, c.ChannelDelivery, c.ChannelInput, c.ChannelPairing,
-		c.ChatFileUpload, c.ClaraMessageReaction, c.ClaraMessageReactionCall,
-		c.ContextOperation, c.Conversation, c.ConversationCreateRequest,
-		c.ConversationFileReference, c.ConversationPlan, c.ConversationTitleJob,
-		c.Delegation, c.DesktopDevice, c.DesktopLoginCode, c.Device, c.EmailChange,
-		c.EmailChangeNotice, c.Event, c.File, c.Goal, c.IndexDocument, c.Installation,
-		c.LibraryBookmark, c.LoginGrant, c.MFAChallenge, c.ManagedModel, c.Message,
-		c.MessageFeedback, c.MessageFeedbackSnapshotItem, c.ModelChannel, c.ModelPrice,
-		c.NostrAuthEvent, c.NostrChallenge, c.OIDCIdentity, c.Passkey,
-		c.PaymentApplication, c.QuestionWait, c.QueueOperation, c.RedemptionCode,
-		c.RequestBody, c.RequestChange, c.RequestLog, c.RequestSetting,
-		c.ResidentAgent, c.ResidentEvent, c.ResidentRetiredRun, c.Run,
-		c.RuntimeSetting, c.SSHKey, c.Session, c.ShareLink, c.ShareLinkClaim,
-		c.ShareLinkRemoval, c.SidebarGroup, c.SidebarVersion, c.SpecialFile,
-		c.StorageChange, c.StorageGrant, c.StorageTerm, c.Submission, c.ToolChannel,
-		c.ToolOutput, c.TrashFile, c.TrashItem, c.TrustedDevice, c.TurnInput,
-		c.UsageMonth, c.WikiAttachment, c.WikiComment, c.WikiMember, c.WikiOperation,
-		c.WikiPage, c.WikiRevision, c.WikiSearchDocument, c.WikiSearchTerm,
-		c.WikiSpace,
+		c.AgentTickSubscription, c.ArchiveJob, c.ArchiveObject, c.AuditEntry,
+		c.AuditSetting, c.Automation, c.AutomationMessage, c.AutomationRun,
+		c.BillingAdjustment, c.BillingCatalog, c.BillingCharge, c.BillingOrder,
+		c.BillingPreference, c.BillingReservation, c.BillingSubscription,
+		c.BillingWindow, c.Blob, c.BlobTransfer, c.CalendarEntry, c.CalendarOperation,
+		c.ChannelBinding, c.ChannelBotState, c.ChannelDelivery, c.ChannelInput,
+		c.ChannelPairing, c.ChatFileUpload, c.ClaraMessageReaction,
+		c.ClaraMessageReactionCall, c.ContextOperation, c.Conversation,
+		c.ConversationCreateRequest, c.ConversationFileReference, c.ConversationPlan,
+		c.ConversationTitleJob, c.Delegation, c.DesktopDevice, c.DesktopLoginCode,
+		c.Device, c.EmailChange, c.EmailChangeNotice, c.Event, c.File, c.Goal,
+		c.Installation, c.LibraryBookmark, c.LoginGrant, c.MFAChallenge,
+		c.ManagedModel, c.Message, c.MessageFeedback, c.MessageFeedbackSnapshotItem,
+		c.ModelChannel, c.ModelPrice, c.NostrAuthEvent, c.NostrChallenge,
+		c.OIDCIdentity, c.Passkey, c.PaymentApplication, c.QuestionWait,
+		c.QueueOperation, c.RedemptionCode, c.RequestBody, c.RequestChange,
+		c.RequestLog, c.RequestSetting, c.ResidentAgent, c.ResidentEvent,
+		c.ResidentRetiredRun, c.Run, c.RuntimeSetting, c.SSHKey, c.Session,
+		c.ShareLink, c.ShareLinkClaim, c.ShareLinkRemoval, c.SidebarGroup,
+		c.SidebarVersion, c.StorageChange, c.StorageGrant, c.StorageTerm, c.Submission,
+		c.ToolChannel, c.ToolOutput, c.TrashFile, c.TrashItem, c.TrustedDevice,
+		c.TurnInput, c.UsageMonth,
 	} {
 		n.Use(hooks...)
 	}
@@ -847,30 +785,28 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.APIKey, c.Account, c.AccountMFA, c.AccountPreference, c.AgentContext,
 		c.AgentContextRunUsage, c.AgentTickObservation, c.AgentTickRun,
-		c.AgentTickSubscription, c.AssetChange, c.AuditEntry, c.AuditSetting,
-		c.Automation, c.AutomationMessage, c.AutomationRun, c.BillingAdjustment,
-		c.BillingCatalog, c.BillingCharge, c.BillingOrder, c.BillingPreference,
-		c.BillingReservation, c.BillingSubscription, c.BillingWindow, c.Blob,
-		c.BlobTransfer, c.CalendarEntry, c.CalendarOperation, c.ChannelBinding,
-		c.ChannelBotState, c.ChannelDelivery, c.ChannelInput, c.ChannelPairing,
-		c.ChatFileUpload, c.ClaraMessageReaction, c.ClaraMessageReactionCall,
-		c.ContextOperation, c.Conversation, c.ConversationCreateRequest,
-		c.ConversationFileReference, c.ConversationPlan, c.ConversationTitleJob,
-		c.Delegation, c.DesktopDevice, c.DesktopLoginCode, c.Device, c.EmailChange,
-		c.EmailChangeNotice, c.Event, c.File, c.Goal, c.IndexDocument, c.Installation,
-		c.LibraryBookmark, c.LoginGrant, c.MFAChallenge, c.ManagedModel, c.Message,
-		c.MessageFeedback, c.MessageFeedbackSnapshotItem, c.ModelChannel, c.ModelPrice,
-		c.NostrAuthEvent, c.NostrChallenge, c.OIDCIdentity, c.Passkey,
-		c.PaymentApplication, c.QuestionWait, c.QueueOperation, c.RedemptionCode,
-		c.RequestBody, c.RequestChange, c.RequestLog, c.RequestSetting,
-		c.ResidentAgent, c.ResidentEvent, c.ResidentRetiredRun, c.Run,
-		c.RuntimeSetting, c.SSHKey, c.Session, c.ShareLink, c.ShareLinkClaim,
-		c.ShareLinkRemoval, c.SidebarGroup, c.SidebarVersion, c.SpecialFile,
-		c.StorageChange, c.StorageGrant, c.StorageTerm, c.Submission, c.ToolChannel,
-		c.ToolOutput, c.TrashFile, c.TrashItem, c.TrustedDevice, c.TurnInput,
-		c.UsageMonth, c.WikiAttachment, c.WikiComment, c.WikiMember, c.WikiOperation,
-		c.WikiPage, c.WikiRevision, c.WikiSearchDocument, c.WikiSearchTerm,
-		c.WikiSpace,
+		c.AgentTickSubscription, c.ArchiveJob, c.ArchiveObject, c.AuditEntry,
+		c.AuditSetting, c.Automation, c.AutomationMessage, c.AutomationRun,
+		c.BillingAdjustment, c.BillingCatalog, c.BillingCharge, c.BillingOrder,
+		c.BillingPreference, c.BillingReservation, c.BillingSubscription,
+		c.BillingWindow, c.Blob, c.BlobTransfer, c.CalendarEntry, c.CalendarOperation,
+		c.ChannelBinding, c.ChannelBotState, c.ChannelDelivery, c.ChannelInput,
+		c.ChannelPairing, c.ChatFileUpload, c.ClaraMessageReaction,
+		c.ClaraMessageReactionCall, c.ContextOperation, c.Conversation,
+		c.ConversationCreateRequest, c.ConversationFileReference, c.ConversationPlan,
+		c.ConversationTitleJob, c.Delegation, c.DesktopDevice, c.DesktopLoginCode,
+		c.Device, c.EmailChange, c.EmailChangeNotice, c.Event, c.File, c.Goal,
+		c.Installation, c.LibraryBookmark, c.LoginGrant, c.MFAChallenge,
+		c.ManagedModel, c.Message, c.MessageFeedback, c.MessageFeedbackSnapshotItem,
+		c.ModelChannel, c.ModelPrice, c.NostrAuthEvent, c.NostrChallenge,
+		c.OIDCIdentity, c.Passkey, c.PaymentApplication, c.QuestionWait,
+		c.QueueOperation, c.RedemptionCode, c.RequestBody, c.RequestChange,
+		c.RequestLog, c.RequestSetting, c.ResidentAgent, c.ResidentEvent,
+		c.ResidentRetiredRun, c.Run, c.RuntimeSetting, c.SSHKey, c.Session,
+		c.ShareLink, c.ShareLinkClaim, c.ShareLinkRemoval, c.SidebarGroup,
+		c.SidebarVersion, c.StorageChange, c.StorageGrant, c.StorageTerm, c.Submission,
+		c.ToolChannel, c.ToolOutput, c.TrashFile, c.TrashItem, c.TrustedDevice,
+		c.TurnInput, c.UsageMonth,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -897,8 +833,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.AgentTickRun.mutate(ctx, m)
 	case *AgentTickSubscriptionMutation:
 		return c.AgentTickSubscription.mutate(ctx, m)
-	case *AssetChangeMutation:
-		return c.AssetChange.mutate(ctx, m)
+	case *ArchiveJobMutation:
+		return c.ArchiveJob.mutate(ctx, m)
+	case *ArchiveObjectMutation:
+		return c.ArchiveObject.mutate(ctx, m)
 	case *AuditEntryMutation:
 		return c.AuditEntry.mutate(ctx, m)
 	case *AuditSettingMutation:
@@ -979,8 +917,6 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.File.mutate(ctx, m)
 	case *GoalMutation:
 		return c.Goal.mutate(ctx, m)
-	case *IndexDocumentMutation:
-		return c.IndexDocument.mutate(ctx, m)
 	case *InstallationMutation:
 		return c.Installation.mutate(ctx, m)
 	case *LibraryBookmarkMutation:
@@ -1049,8 +985,6 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.SidebarGroup.mutate(ctx, m)
 	case *SidebarVersionMutation:
 		return c.SidebarVersion.mutate(ctx, m)
-	case *SpecialFileMutation:
-		return c.SpecialFile.mutate(ctx, m)
 	case *StorageChangeMutation:
 		return c.StorageChange.mutate(ctx, m)
 	case *StorageGrantMutation:
@@ -1073,24 +1007,6 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.TurnInput.mutate(ctx, m)
 	case *UsageMonthMutation:
 		return c.UsageMonth.mutate(ctx, m)
-	case *WikiAttachmentMutation:
-		return c.WikiAttachment.mutate(ctx, m)
-	case *WikiCommentMutation:
-		return c.WikiComment.mutate(ctx, m)
-	case *WikiMemberMutation:
-		return c.WikiMember.mutate(ctx, m)
-	case *WikiOperationMutation:
-		return c.WikiOperation.mutate(ctx, m)
-	case *WikiPageMutation:
-		return c.WikiPage.mutate(ctx, m)
-	case *WikiRevisionMutation:
-		return c.WikiRevision.mutate(ctx, m)
-	case *WikiSearchDocumentMutation:
-		return c.WikiSearchDocument.mutate(ctx, m)
-	case *WikiSearchTermMutation:
-		return c.WikiSearchTerm.mutate(ctx, m)
-	case *WikiSpaceMutation:
-		return c.WikiSpace.mutate(ctx, m)
 	default:
 		return nil, fmt.Errorf("ent: unknown mutation type %T", m)
 	}
@@ -1858,22 +1774,6 @@ func (c *AccountClient) QuerySidebarVersions(_m *Account) *SidebarVersionQuery {
 			sqlgraph.From(account.Table, account.FieldID, id),
 			sqlgraph.To(sidebarversion.Table, sidebarversion.FieldID),
 			sqlgraph.Edge(sqlgraph.O2O, false, account.SidebarVersionsTable, account.SidebarVersionsColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// QuerySpecialFiles queries the special_files edge of a Account.
-func (c *AccountClient) QuerySpecialFiles(_m *Account) *SpecialFileQuery {
-	query := (&SpecialFileClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(account.Table, account.FieldID, id),
-			sqlgraph.To(specialfile.Table, specialfile.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, account.SpecialFilesTable, account.SpecialFilesColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -3013,107 +2913,107 @@ func (c *AgentTickSubscriptionClient) mutate(ctx context.Context, m *AgentTickSu
 	}
 }
 
-// AssetChangeClient is a client for the AssetChange schema.
-type AssetChangeClient struct {
+// ArchiveJobClient is a client for the ArchiveJob schema.
+type ArchiveJobClient struct {
 	config
 }
 
-// NewAssetChangeClient returns a client for the AssetChange from the given config.
-func NewAssetChangeClient(c config) *AssetChangeClient {
-	return &AssetChangeClient{config: c}
+// NewArchiveJobClient returns a client for the ArchiveJob from the given config.
+func NewArchiveJobClient(c config) *ArchiveJobClient {
+	return &ArchiveJobClient{config: c}
 }
 
 // Use adds a list of mutation hooks to the hooks stack.
-// A call to `Use(f, g, h)` equals to `assetchange.Hooks(f(g(h())))`.
-func (c *AssetChangeClient) Use(hooks ...Hook) {
-	c.hooks.AssetChange = append(c.hooks.AssetChange, hooks...)
+// A call to `Use(f, g, h)` equals to `archivejob.Hooks(f(g(h())))`.
+func (c *ArchiveJobClient) Use(hooks ...Hook) {
+	c.hooks.ArchiveJob = append(c.hooks.ArchiveJob, hooks...)
 }
 
 // Intercept adds a list of query interceptors to the interceptors stack.
-// A call to `Intercept(f, g, h)` equals to `assetchange.Intercept(f(g(h())))`.
-func (c *AssetChangeClient) Intercept(interceptors ...Interceptor) {
-	c.inters.AssetChange = append(c.inters.AssetChange, interceptors...)
+// A call to `Intercept(f, g, h)` equals to `archivejob.Intercept(f(g(h())))`.
+func (c *ArchiveJobClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ArchiveJob = append(c.inters.ArchiveJob, interceptors...)
 }
 
-// Create returns a builder for creating a AssetChange entity.
-func (c *AssetChangeClient) Create() *AssetChangeCreate {
-	mutation := newAssetChangeMutation(c.config, OpCreate)
-	return &AssetChangeCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+// Create returns a builder for creating a ArchiveJob entity.
+func (c *ArchiveJobClient) Create() *ArchiveJobCreate {
+	mutation := newArchiveJobMutation(c.config, OpCreate)
+	return &ArchiveJobCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
 }
 
-// CreateBulk returns a builder for creating a bulk of AssetChange entities.
-func (c *AssetChangeClient) CreateBulk(builders ...*AssetChangeCreate) *AssetChangeCreateBulk {
-	return &AssetChangeCreateBulk{config: c.config, builders: builders}
+// CreateBulk returns a builder for creating a bulk of ArchiveJob entities.
+func (c *ArchiveJobClient) CreateBulk(builders ...*ArchiveJobCreate) *ArchiveJobCreateBulk {
+	return &ArchiveJobCreateBulk{config: c.config, builders: builders}
 }
 
 // MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
 // a builder and applies setFunc on it.
-func (c *AssetChangeClient) MapCreateBulk(slice any, setFunc func(*AssetChangeCreate, int)) *AssetChangeCreateBulk {
+func (c *ArchiveJobClient) MapCreateBulk(slice any, setFunc func(*ArchiveJobCreate, int)) *ArchiveJobCreateBulk {
 	rv := reflect.ValueOf(slice)
 	if rv.Kind() != reflect.Slice {
-		return &AssetChangeCreateBulk{err: fmt.Errorf("calling to AssetChangeClient.MapCreateBulk with wrong type %T, need slice", slice)}
+		return &ArchiveJobCreateBulk{err: fmt.Errorf("calling to ArchiveJobClient.MapCreateBulk with wrong type %T, need slice", slice)}
 	}
-	builders := make([]*AssetChangeCreate, rv.Len())
+	builders := make([]*ArchiveJobCreate, rv.Len())
 	for i := 0; i < rv.Len(); i++ {
 		builders[i] = c.Create()
 		setFunc(builders[i], i)
 	}
-	return &AssetChangeCreateBulk{config: c.config, builders: builders}
+	return &ArchiveJobCreateBulk{config: c.config, builders: builders}
 }
 
-// Update returns an update builder for AssetChange.
-func (c *AssetChangeClient) Update() *AssetChangeUpdate {
-	mutation := newAssetChangeMutation(c.config, OpUpdate)
-	return &AssetChangeUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+// Update returns an update builder for ArchiveJob.
+func (c *ArchiveJobClient) Update() *ArchiveJobUpdate {
+	mutation := newArchiveJobMutation(c.config, OpUpdate)
+	return &ArchiveJobUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
 }
 
 // UpdateOne returns an update builder for the given entity.
-func (c *AssetChangeClient) UpdateOne(_m *AssetChange) *AssetChangeUpdateOne {
-	mutation := newAssetChangeMutation(c.config, OpUpdateOne, withAssetChange(_m))
-	return &AssetChangeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+func (c *ArchiveJobClient) UpdateOne(_m *ArchiveJob) *ArchiveJobUpdateOne {
+	mutation := newArchiveJobMutation(c.config, OpUpdateOne, withArchiveJob(_m))
+	return &ArchiveJobUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
 }
 
 // UpdateOneID returns an update builder for the given id.
-func (c *AssetChangeClient) UpdateOneID(id int64) *AssetChangeUpdateOne {
-	mutation := newAssetChangeMutation(c.config, OpUpdateOne, withAssetChangeID(id))
-	return &AssetChangeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+func (c *ArchiveJobClient) UpdateOneID(id string) *ArchiveJobUpdateOne {
+	mutation := newArchiveJobMutation(c.config, OpUpdateOne, withArchiveJobID(id))
+	return &ArchiveJobUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
 }
 
-// Delete returns a delete builder for AssetChange.
-func (c *AssetChangeClient) Delete() *AssetChangeDelete {
-	mutation := newAssetChangeMutation(c.config, OpDelete)
-	return &AssetChangeDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+// Delete returns a delete builder for ArchiveJob.
+func (c *ArchiveJobClient) Delete() *ArchiveJobDelete {
+	mutation := newArchiveJobMutation(c.config, OpDelete)
+	return &ArchiveJobDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
 }
 
 // DeleteOne returns a builder for deleting the given entity.
-func (c *AssetChangeClient) DeleteOne(_m *AssetChange) *AssetChangeDeleteOne {
+func (c *ArchiveJobClient) DeleteOne(_m *ArchiveJob) *ArchiveJobDeleteOne {
 	return c.DeleteOneID(_m.ID)
 }
 
 // DeleteOneID returns a builder for deleting the given entity by its id.
-func (c *AssetChangeClient) DeleteOneID(id int64) *AssetChangeDeleteOne {
-	builder := c.Delete().Where(assetchange.ID(id))
+func (c *ArchiveJobClient) DeleteOneID(id string) *ArchiveJobDeleteOne {
+	builder := c.Delete().Where(archivejob.ID(id))
 	builder.mutation.id = &id
 	builder.mutation.op = OpDeleteOne
-	return &AssetChangeDeleteOne{builder}
+	return &ArchiveJobDeleteOne{builder}
 }
 
-// Query returns a query builder for AssetChange.
-func (c *AssetChangeClient) Query() *AssetChangeQuery {
-	return &AssetChangeQuery{
+// Query returns a query builder for ArchiveJob.
+func (c *ArchiveJobClient) Query() *ArchiveJobQuery {
+	return &ArchiveJobQuery{
 		config: c.config,
-		ctx:    &QueryContext{Type: TypeAssetChange},
+		ctx:    &QueryContext{Type: TypeArchiveJob},
 		inters: c.Interceptors(),
 	}
 }
 
-// Get returns a AssetChange entity by its id.
-func (c *AssetChangeClient) Get(ctx context.Context, id int64) (*AssetChange, error) {
-	return c.Query().Where(assetchange.ID(id)).Only(ctx)
+// Get returns a ArchiveJob entity by its id.
+func (c *ArchiveJobClient) Get(ctx context.Context, id string) (*ArchiveJob, error) {
+	return c.Query().Where(archivejob.ID(id)).Only(ctx)
 }
 
 // GetX is like Get, but panics if an error occurs.
-func (c *AssetChangeClient) GetX(ctx context.Context, id int64) *AssetChange {
+func (c *ArchiveJobClient) GetX(ctx context.Context, id string) *ArchiveJob {
 	obj, err := c.Get(ctx, id)
 	if err != nil {
 		panic(err)
@@ -3121,15 +3021,15 @@ func (c *AssetChangeClient) GetX(ctx context.Context, id int64) *AssetChange {
 	return obj
 }
 
-// QueryOwner queries the owner edge of a AssetChange.
-func (c *AssetChangeClient) QueryOwner(_m *AssetChange) *AccountQuery {
+// QueryAccount queries the account edge of a ArchiveJob.
+func (c *ArchiveJobClient) QueryAccount(_m *ArchiveJob) *AccountQuery {
 	query := (&AccountClient{config: c.config}).Query()
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.ID
 		step := sqlgraph.NewStep(
-			sqlgraph.From(assetchange.Table, assetchange.FieldID, id),
+			sqlgraph.From(archivejob.Table, archivejob.FieldID, id),
 			sqlgraph.To(account.Table, account.FieldID),
-			sqlgraph.Edge(sqlgraph.M2O, false, assetchange.OwnerTable, assetchange.OwnerColumn),
+			sqlgraph.Edge(sqlgraph.M2O, false, archivejob.AccountTable, archivejob.AccountColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -3138,27 +3038,176 @@ func (c *AssetChangeClient) QueryOwner(_m *AssetChange) *AccountQuery {
 }
 
 // Hooks returns the client hooks.
-func (c *AssetChangeClient) Hooks() []Hook {
-	return c.hooks.AssetChange
+func (c *ArchiveJobClient) Hooks() []Hook {
+	return c.hooks.ArchiveJob
 }
 
 // Interceptors returns the client interceptors.
-func (c *AssetChangeClient) Interceptors() []Interceptor {
-	return c.inters.AssetChange
+func (c *ArchiveJobClient) Interceptors() []Interceptor {
+	return c.inters.ArchiveJob
 }
 
-func (c *AssetChangeClient) mutate(ctx context.Context, m *AssetChangeMutation) (Value, error) {
+func (c *ArchiveJobClient) mutate(ctx context.Context, m *ArchiveJobMutation) (Value, error) {
 	switch m.Op() {
 	case OpCreate:
-		return (&AssetChangeCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+		return (&ArchiveJobCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
 	case OpUpdate:
-		return (&AssetChangeUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+		return (&ArchiveJobUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
 	case OpUpdateOne:
-		return (&AssetChangeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+		return (&ArchiveJobUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
 	case OpDelete, OpDeleteOne:
-		return (&AssetChangeDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+		return (&ArchiveJobDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
-		return nil, fmt.Errorf("ent: unknown AssetChange mutation op: %q", m.Op())
+		return nil, fmt.Errorf("ent: unknown ArchiveJob mutation op: %q", m.Op())
+	}
+}
+
+// ArchiveObjectClient is a client for the ArchiveObject schema.
+type ArchiveObjectClient struct {
+	config
+}
+
+// NewArchiveObjectClient returns a client for the ArchiveObject from the given config.
+func NewArchiveObjectClient(c config) *ArchiveObjectClient {
+	return &ArchiveObjectClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `archiveobject.Hooks(f(g(h())))`.
+func (c *ArchiveObjectClient) Use(hooks ...Hook) {
+	c.hooks.ArchiveObject = append(c.hooks.ArchiveObject, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `archiveobject.Intercept(f(g(h())))`.
+func (c *ArchiveObjectClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ArchiveObject = append(c.inters.ArchiveObject, interceptors...)
+}
+
+// Create returns a builder for creating a ArchiveObject entity.
+func (c *ArchiveObjectClient) Create() *ArchiveObjectCreate {
+	mutation := newArchiveObjectMutation(c.config, OpCreate)
+	return &ArchiveObjectCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ArchiveObject entities.
+func (c *ArchiveObjectClient) CreateBulk(builders ...*ArchiveObjectCreate) *ArchiveObjectCreateBulk {
+	return &ArchiveObjectCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ArchiveObjectClient) MapCreateBulk(slice any, setFunc func(*ArchiveObjectCreate, int)) *ArchiveObjectCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ArchiveObjectCreateBulk{err: fmt.Errorf("calling to ArchiveObjectClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ArchiveObjectCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ArchiveObjectCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ArchiveObject.
+func (c *ArchiveObjectClient) Update() *ArchiveObjectUpdate {
+	mutation := newArchiveObjectMutation(c.config, OpUpdate)
+	return &ArchiveObjectUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ArchiveObjectClient) UpdateOne(_m *ArchiveObject) *ArchiveObjectUpdateOne {
+	mutation := newArchiveObjectMutation(c.config, OpUpdateOne, withArchiveObject(_m))
+	return &ArchiveObjectUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ArchiveObjectClient) UpdateOneID(id int) *ArchiveObjectUpdateOne {
+	mutation := newArchiveObjectMutation(c.config, OpUpdateOne, withArchiveObjectID(id))
+	return &ArchiveObjectUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ArchiveObject.
+func (c *ArchiveObjectClient) Delete() *ArchiveObjectDelete {
+	mutation := newArchiveObjectMutation(c.config, OpDelete)
+	return &ArchiveObjectDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ArchiveObjectClient) DeleteOne(_m *ArchiveObject) *ArchiveObjectDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ArchiveObjectClient) DeleteOneID(id int) *ArchiveObjectDeleteOne {
+	builder := c.Delete().Where(archiveobject.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ArchiveObjectDeleteOne{builder}
+}
+
+// Query returns a query builder for ArchiveObject.
+func (c *ArchiveObjectClient) Query() *ArchiveObjectQuery {
+	return &ArchiveObjectQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeArchiveObject},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ArchiveObject entity by its id.
+func (c *ArchiveObjectClient) Get(ctx context.Context, id int) (*ArchiveObject, error) {
+	return c.Query().Where(archiveobject.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ArchiveObjectClient) GetX(ctx context.Context, id int) *ArchiveObject {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryJob queries the job edge of a ArchiveObject.
+func (c *ArchiveObjectClient) QueryJob(_m *ArchiveObject) *ArchiveJobQuery {
+	query := (&ArchiveJobClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(archiveobject.Table, archiveobject.FieldID, id),
+			sqlgraph.To(archivejob.Table, archivejob.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, archiveobject.JobTable, archiveobject.JobColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *ArchiveObjectClient) Hooks() []Hook {
+	return c.hooks.ArchiveObject
+}
+
+// Interceptors returns the client interceptors.
+func (c *ArchiveObjectClient) Interceptors() []Interceptor {
+	return c.inters.ArchiveObject
+}
+
+func (c *ArchiveObjectClient) mutate(ctx context.Context, m *ArchiveObjectMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ArchiveObjectCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ArchiveObjectUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ArchiveObjectUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ArchiveObjectDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ArchiveObject mutation op: %q", m.Op())
 	}
 }
 
@@ -5264,38 +5313,6 @@ func (c *BlobClient) QueryFiles(_m *Blob) *FileQuery {
 			sqlgraph.From(blob.Table, blob.FieldID, id),
 			sqlgraph.To(file.Table, file.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, blob.FilesTable, blob.FilesColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// QueryIndexDocuments queries the index_documents edge of a Blob.
-func (c *BlobClient) QueryIndexDocuments(_m *Blob) *IndexDocumentQuery {
-	query := (&IndexDocumentClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(blob.Table, blob.FieldID, id),
-			sqlgraph.To(indexdocument.Table, indexdocument.FieldID),
-			sqlgraph.Edge(sqlgraph.O2O, false, blob.IndexDocumentsTable, blob.IndexDocumentsColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// QuerySpecialFiles queries the special_files edge of a Blob.
-func (c *BlobClient) QuerySpecialFiles(_m *Blob) *SpecialFileQuery {
-	query := (&SpecialFileClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(blob.Table, blob.FieldID, id),
-			sqlgraph.To(specialfile.Table, specialfile.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, blob.SpecialFilesTable, blob.SpecialFilesColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -9504,156 +9521,6 @@ func (c *GoalClient) mutate(ctx context.Context, m *GoalMutation) (Value, error)
 		return (&GoalDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Goal mutation op: %q", m.Op())
-	}
-}
-
-// IndexDocumentClient is a client for the IndexDocument schema.
-type IndexDocumentClient struct {
-	config
-}
-
-// NewIndexDocumentClient returns a client for the IndexDocument from the given config.
-func NewIndexDocumentClient(c config) *IndexDocumentClient {
-	return &IndexDocumentClient{config: c}
-}
-
-// Use adds a list of mutation hooks to the hooks stack.
-// A call to `Use(f, g, h)` equals to `indexdocument.Hooks(f(g(h())))`.
-func (c *IndexDocumentClient) Use(hooks ...Hook) {
-	c.hooks.IndexDocument = append(c.hooks.IndexDocument, hooks...)
-}
-
-// Intercept adds a list of query interceptors to the interceptors stack.
-// A call to `Intercept(f, g, h)` equals to `indexdocument.Intercept(f(g(h())))`.
-func (c *IndexDocumentClient) Intercept(interceptors ...Interceptor) {
-	c.inters.IndexDocument = append(c.inters.IndexDocument, interceptors...)
-}
-
-// Create returns a builder for creating a IndexDocument entity.
-func (c *IndexDocumentClient) Create() *IndexDocumentCreate {
-	mutation := newIndexDocumentMutation(c.config, OpCreate)
-	return &IndexDocumentCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// CreateBulk returns a builder for creating a bulk of IndexDocument entities.
-func (c *IndexDocumentClient) CreateBulk(builders ...*IndexDocumentCreate) *IndexDocumentCreateBulk {
-	return &IndexDocumentCreateBulk{config: c.config, builders: builders}
-}
-
-// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
-// a builder and applies setFunc on it.
-func (c *IndexDocumentClient) MapCreateBulk(slice any, setFunc func(*IndexDocumentCreate, int)) *IndexDocumentCreateBulk {
-	rv := reflect.ValueOf(slice)
-	if rv.Kind() != reflect.Slice {
-		return &IndexDocumentCreateBulk{err: fmt.Errorf("calling to IndexDocumentClient.MapCreateBulk with wrong type %T, need slice", slice)}
-	}
-	builders := make([]*IndexDocumentCreate, rv.Len())
-	for i := 0; i < rv.Len(); i++ {
-		builders[i] = c.Create()
-		setFunc(builders[i], i)
-	}
-	return &IndexDocumentCreateBulk{config: c.config, builders: builders}
-}
-
-// Update returns an update builder for IndexDocument.
-func (c *IndexDocumentClient) Update() *IndexDocumentUpdate {
-	mutation := newIndexDocumentMutation(c.config, OpUpdate)
-	return &IndexDocumentUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOne returns an update builder for the given entity.
-func (c *IndexDocumentClient) UpdateOne(_m *IndexDocument) *IndexDocumentUpdateOne {
-	mutation := newIndexDocumentMutation(c.config, OpUpdateOne, withIndexDocument(_m))
-	return &IndexDocumentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOneID returns an update builder for the given id.
-func (c *IndexDocumentClient) UpdateOneID(id int64) *IndexDocumentUpdateOne {
-	mutation := newIndexDocumentMutation(c.config, OpUpdateOne, withIndexDocumentID(id))
-	return &IndexDocumentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// Delete returns a delete builder for IndexDocument.
-func (c *IndexDocumentClient) Delete() *IndexDocumentDelete {
-	mutation := newIndexDocumentMutation(c.config, OpDelete)
-	return &IndexDocumentDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// DeleteOne returns a builder for deleting the given entity.
-func (c *IndexDocumentClient) DeleteOne(_m *IndexDocument) *IndexDocumentDeleteOne {
-	return c.DeleteOneID(_m.ID)
-}
-
-// DeleteOneID returns a builder for deleting the given entity by its id.
-func (c *IndexDocumentClient) DeleteOneID(id int64) *IndexDocumentDeleteOne {
-	builder := c.Delete().Where(indexdocument.ID(id))
-	builder.mutation.id = &id
-	builder.mutation.op = OpDeleteOne
-	return &IndexDocumentDeleteOne{builder}
-}
-
-// Query returns a query builder for IndexDocument.
-func (c *IndexDocumentClient) Query() *IndexDocumentQuery {
-	return &IndexDocumentQuery{
-		config: c.config,
-		ctx:    &QueryContext{Type: TypeIndexDocument},
-		inters: c.Interceptors(),
-	}
-}
-
-// Get returns a IndexDocument entity by its id.
-func (c *IndexDocumentClient) Get(ctx context.Context, id int64) (*IndexDocument, error) {
-	return c.Query().Where(indexdocument.ID(id)).Only(ctx)
-}
-
-// GetX is like Get, but panics if an error occurs.
-func (c *IndexDocumentClient) GetX(ctx context.Context, id int64) *IndexDocument {
-	obj, err := c.Get(ctx, id)
-	if err != nil {
-		panic(err)
-	}
-	return obj
-}
-
-// QueryBlob queries the blob edge of a IndexDocument.
-func (c *IndexDocumentClient) QueryBlob(_m *IndexDocument) *BlobQuery {
-	query := (&BlobClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(indexdocument.Table, indexdocument.FieldID, id),
-			sqlgraph.To(blob.Table, blob.FieldID),
-			sqlgraph.Edge(sqlgraph.O2O, true, indexdocument.BlobTable, indexdocument.BlobColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// Hooks returns the client hooks.
-func (c *IndexDocumentClient) Hooks() []Hook {
-	hooks := c.hooks.IndexDocument
-	return append(hooks[:len(hooks):len(hooks)], indexdocument.Hooks[:]...)
-}
-
-// Interceptors returns the client interceptors.
-func (c *IndexDocumentClient) Interceptors() []Interceptor {
-	return c.inters.IndexDocument
-}
-
-func (c *IndexDocumentClient) mutate(ctx context.Context, m *IndexDocumentMutation) (Value, error) {
-	switch m.Op() {
-	case OpCreate:
-		return (&IndexDocumentCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdate:
-		return (&IndexDocumentUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdateOne:
-		return (&IndexDocumentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpDelete, OpDeleteOne:
-		return (&IndexDocumentDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
-	default:
-		return nil, fmt.Errorf("ent: unknown IndexDocument mutation op: %q", m.Op())
 	}
 }
 
@@ -14883,172 +14750,6 @@ func (c *SidebarVersionClient) mutate(ctx context.Context, m *SidebarVersionMuta
 	}
 }
 
-// SpecialFileClient is a client for the SpecialFile schema.
-type SpecialFileClient struct {
-	config
-}
-
-// NewSpecialFileClient returns a client for the SpecialFile from the given config.
-func NewSpecialFileClient(c config) *SpecialFileClient {
-	return &SpecialFileClient{config: c}
-}
-
-// Use adds a list of mutation hooks to the hooks stack.
-// A call to `Use(f, g, h)` equals to `specialfile.Hooks(f(g(h())))`.
-func (c *SpecialFileClient) Use(hooks ...Hook) {
-	c.hooks.SpecialFile = append(c.hooks.SpecialFile, hooks...)
-}
-
-// Intercept adds a list of query interceptors to the interceptors stack.
-// A call to `Intercept(f, g, h)` equals to `specialfile.Intercept(f(g(h())))`.
-func (c *SpecialFileClient) Intercept(interceptors ...Interceptor) {
-	c.inters.SpecialFile = append(c.inters.SpecialFile, interceptors...)
-}
-
-// Create returns a builder for creating a SpecialFile entity.
-func (c *SpecialFileClient) Create() *SpecialFileCreate {
-	mutation := newSpecialFileMutation(c.config, OpCreate)
-	return &SpecialFileCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// CreateBulk returns a builder for creating a bulk of SpecialFile entities.
-func (c *SpecialFileClient) CreateBulk(builders ...*SpecialFileCreate) *SpecialFileCreateBulk {
-	return &SpecialFileCreateBulk{config: c.config, builders: builders}
-}
-
-// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
-// a builder and applies setFunc on it.
-func (c *SpecialFileClient) MapCreateBulk(slice any, setFunc func(*SpecialFileCreate, int)) *SpecialFileCreateBulk {
-	rv := reflect.ValueOf(slice)
-	if rv.Kind() != reflect.Slice {
-		return &SpecialFileCreateBulk{err: fmt.Errorf("calling to SpecialFileClient.MapCreateBulk with wrong type %T, need slice", slice)}
-	}
-	builders := make([]*SpecialFileCreate, rv.Len())
-	for i := 0; i < rv.Len(); i++ {
-		builders[i] = c.Create()
-		setFunc(builders[i], i)
-	}
-	return &SpecialFileCreateBulk{config: c.config, builders: builders}
-}
-
-// Update returns an update builder for SpecialFile.
-func (c *SpecialFileClient) Update() *SpecialFileUpdate {
-	mutation := newSpecialFileMutation(c.config, OpUpdate)
-	return &SpecialFileUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOne returns an update builder for the given entity.
-func (c *SpecialFileClient) UpdateOne(_m *SpecialFile) *SpecialFileUpdateOne {
-	mutation := newSpecialFileMutation(c.config, OpUpdateOne, withSpecialFile(_m))
-	return &SpecialFileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOneID returns an update builder for the given id.
-func (c *SpecialFileClient) UpdateOneID(id int64) *SpecialFileUpdateOne {
-	mutation := newSpecialFileMutation(c.config, OpUpdateOne, withSpecialFileID(id))
-	return &SpecialFileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// Delete returns a delete builder for SpecialFile.
-func (c *SpecialFileClient) Delete() *SpecialFileDelete {
-	mutation := newSpecialFileMutation(c.config, OpDelete)
-	return &SpecialFileDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// DeleteOne returns a builder for deleting the given entity.
-func (c *SpecialFileClient) DeleteOne(_m *SpecialFile) *SpecialFileDeleteOne {
-	return c.DeleteOneID(_m.ID)
-}
-
-// DeleteOneID returns a builder for deleting the given entity by its id.
-func (c *SpecialFileClient) DeleteOneID(id int64) *SpecialFileDeleteOne {
-	builder := c.Delete().Where(specialfile.ID(id))
-	builder.mutation.id = &id
-	builder.mutation.op = OpDeleteOne
-	return &SpecialFileDeleteOne{builder}
-}
-
-// Query returns a query builder for SpecialFile.
-func (c *SpecialFileClient) Query() *SpecialFileQuery {
-	return &SpecialFileQuery{
-		config: c.config,
-		ctx:    &QueryContext{Type: TypeSpecialFile},
-		inters: c.Interceptors(),
-	}
-}
-
-// Get returns a SpecialFile entity by its id.
-func (c *SpecialFileClient) Get(ctx context.Context, id int64) (*SpecialFile, error) {
-	return c.Query().Where(specialfile.ID(id)).Only(ctx)
-}
-
-// GetX is like Get, but panics if an error occurs.
-func (c *SpecialFileClient) GetX(ctx context.Context, id int64) *SpecialFile {
-	obj, err := c.Get(ctx, id)
-	if err != nil {
-		panic(err)
-	}
-	return obj
-}
-
-// QueryBlob queries the blob edge of a SpecialFile.
-func (c *SpecialFileClient) QueryBlob(_m *SpecialFile) *BlobQuery {
-	query := (&BlobClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(specialfile.Table, specialfile.FieldID, id),
-			sqlgraph.To(blob.Table, blob.FieldID),
-			sqlgraph.Edge(sqlgraph.M2O, true, specialfile.BlobTable, specialfile.BlobColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// QueryAccount queries the account edge of a SpecialFile.
-func (c *SpecialFileClient) QueryAccount(_m *SpecialFile) *AccountQuery {
-	query := (&AccountClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(specialfile.Table, specialfile.FieldID, id),
-			sqlgraph.To(account.Table, account.FieldID),
-			sqlgraph.Edge(sqlgraph.M2O, true, specialfile.AccountTable, specialfile.AccountColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// Hooks returns the client hooks.
-func (c *SpecialFileClient) Hooks() []Hook {
-	hooks := c.hooks.SpecialFile
-	return append(hooks[:len(hooks):len(hooks)], specialfile.Hooks[:]...)
-}
-
-// Interceptors returns the client interceptors.
-func (c *SpecialFileClient) Interceptors() []Interceptor {
-	return c.inters.SpecialFile
-}
-
-func (c *SpecialFileClient) mutate(ctx context.Context, m *SpecialFileMutation) (Value, error) {
-	switch m.Op() {
-	case OpCreate:
-		return (&SpecialFileCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdate:
-		return (&SpecialFileUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdateOne:
-		return (&SpecialFileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpDelete, OpDeleteOne:
-		return (&SpecialFileDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
-	default:
-		return nil, fmt.Errorf("ent: unknown SpecialFile mutation op: %q", m.Op())
-	}
-}
-
 // StorageChangeClient is a client for the StorageChange schema.
 type StorageChangeClient struct {
 	config
@@ -16737,1413 +16438,52 @@ func (c *UsageMonthClient) mutate(ctx context.Context, m *UsageMonthMutation) (V
 	}
 }
 
-// WikiAttachmentClient is a client for the WikiAttachment schema.
-type WikiAttachmentClient struct {
-	config
-}
-
-// NewWikiAttachmentClient returns a client for the WikiAttachment from the given config.
-func NewWikiAttachmentClient(c config) *WikiAttachmentClient {
-	return &WikiAttachmentClient{config: c}
-}
-
-// Use adds a list of mutation hooks to the hooks stack.
-// A call to `Use(f, g, h)` equals to `wikiattachment.Hooks(f(g(h())))`.
-func (c *WikiAttachmentClient) Use(hooks ...Hook) {
-	c.hooks.WikiAttachment = append(c.hooks.WikiAttachment, hooks...)
-}
-
-// Intercept adds a list of query interceptors to the interceptors stack.
-// A call to `Intercept(f, g, h)` equals to `wikiattachment.Intercept(f(g(h())))`.
-func (c *WikiAttachmentClient) Intercept(interceptors ...Interceptor) {
-	c.inters.WikiAttachment = append(c.inters.WikiAttachment, interceptors...)
-}
-
-// Create returns a builder for creating a WikiAttachment entity.
-func (c *WikiAttachmentClient) Create() *WikiAttachmentCreate {
-	mutation := newWikiAttachmentMutation(c.config, OpCreate)
-	return &WikiAttachmentCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// CreateBulk returns a builder for creating a bulk of WikiAttachment entities.
-func (c *WikiAttachmentClient) CreateBulk(builders ...*WikiAttachmentCreate) *WikiAttachmentCreateBulk {
-	return &WikiAttachmentCreateBulk{config: c.config, builders: builders}
-}
-
-// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
-// a builder and applies setFunc on it.
-func (c *WikiAttachmentClient) MapCreateBulk(slice any, setFunc func(*WikiAttachmentCreate, int)) *WikiAttachmentCreateBulk {
-	rv := reflect.ValueOf(slice)
-	if rv.Kind() != reflect.Slice {
-		return &WikiAttachmentCreateBulk{err: fmt.Errorf("calling to WikiAttachmentClient.MapCreateBulk with wrong type %T, need slice", slice)}
-	}
-	builders := make([]*WikiAttachmentCreate, rv.Len())
-	for i := 0; i < rv.Len(); i++ {
-		builders[i] = c.Create()
-		setFunc(builders[i], i)
-	}
-	return &WikiAttachmentCreateBulk{config: c.config, builders: builders}
-}
-
-// Update returns an update builder for WikiAttachment.
-func (c *WikiAttachmentClient) Update() *WikiAttachmentUpdate {
-	mutation := newWikiAttachmentMutation(c.config, OpUpdate)
-	return &WikiAttachmentUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOne returns an update builder for the given entity.
-func (c *WikiAttachmentClient) UpdateOne(_m *WikiAttachment) *WikiAttachmentUpdateOne {
-	mutation := newWikiAttachmentMutation(c.config, OpUpdateOne, withWikiAttachment(_m))
-	return &WikiAttachmentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOneID returns an update builder for the given id.
-func (c *WikiAttachmentClient) UpdateOneID(id string) *WikiAttachmentUpdateOne {
-	mutation := newWikiAttachmentMutation(c.config, OpUpdateOne, withWikiAttachmentID(id))
-	return &WikiAttachmentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// Delete returns a delete builder for WikiAttachment.
-func (c *WikiAttachmentClient) Delete() *WikiAttachmentDelete {
-	mutation := newWikiAttachmentMutation(c.config, OpDelete)
-	return &WikiAttachmentDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// DeleteOne returns a builder for deleting the given entity.
-func (c *WikiAttachmentClient) DeleteOne(_m *WikiAttachment) *WikiAttachmentDeleteOne {
-	return c.DeleteOneID(_m.ID)
-}
-
-// DeleteOneID returns a builder for deleting the given entity by its id.
-func (c *WikiAttachmentClient) DeleteOneID(id string) *WikiAttachmentDeleteOne {
-	builder := c.Delete().Where(wikiattachment.ID(id))
-	builder.mutation.id = &id
-	builder.mutation.op = OpDeleteOne
-	return &WikiAttachmentDeleteOne{builder}
-}
-
-// Query returns a query builder for WikiAttachment.
-func (c *WikiAttachmentClient) Query() *WikiAttachmentQuery {
-	return &WikiAttachmentQuery{
-		config: c.config,
-		ctx:    &QueryContext{Type: TypeWikiAttachment},
-		inters: c.Interceptors(),
-	}
-}
-
-// Get returns a WikiAttachment entity by its id.
-func (c *WikiAttachmentClient) Get(ctx context.Context, id string) (*WikiAttachment, error) {
-	return c.Query().Where(wikiattachment.ID(id)).Only(ctx)
-}
-
-// GetX is like Get, but panics if an error occurs.
-func (c *WikiAttachmentClient) GetX(ctx context.Context, id string) *WikiAttachment {
-	obj, err := c.Get(ctx, id)
-	if err != nil {
-		panic(err)
-	}
-	return obj
-}
-
-// QueryPage queries the page edge of a WikiAttachment.
-func (c *WikiAttachmentClient) QueryPage(_m *WikiAttachment) *WikiPageQuery {
-	query := (&WikiPageClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(wikiattachment.Table, wikiattachment.FieldID, id),
-			sqlgraph.To(wikipage.Table, wikipage.FieldID),
-			sqlgraph.Edge(sqlgraph.M2O, false, wikiattachment.PageTable, wikiattachment.PageColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// Hooks returns the client hooks.
-func (c *WikiAttachmentClient) Hooks() []Hook {
-	return c.hooks.WikiAttachment
-}
-
-// Interceptors returns the client interceptors.
-func (c *WikiAttachmentClient) Interceptors() []Interceptor {
-	return c.inters.WikiAttachment
-}
-
-func (c *WikiAttachmentClient) mutate(ctx context.Context, m *WikiAttachmentMutation) (Value, error) {
-	switch m.Op() {
-	case OpCreate:
-		return (&WikiAttachmentCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdate:
-		return (&WikiAttachmentUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdateOne:
-		return (&WikiAttachmentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpDelete, OpDeleteOne:
-		return (&WikiAttachmentDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
-	default:
-		return nil, fmt.Errorf("ent: unknown WikiAttachment mutation op: %q", m.Op())
-	}
-}
-
-// WikiCommentClient is a client for the WikiComment schema.
-type WikiCommentClient struct {
-	config
-}
-
-// NewWikiCommentClient returns a client for the WikiComment from the given config.
-func NewWikiCommentClient(c config) *WikiCommentClient {
-	return &WikiCommentClient{config: c}
-}
-
-// Use adds a list of mutation hooks to the hooks stack.
-// A call to `Use(f, g, h)` equals to `wikicomment.Hooks(f(g(h())))`.
-func (c *WikiCommentClient) Use(hooks ...Hook) {
-	c.hooks.WikiComment = append(c.hooks.WikiComment, hooks...)
-}
-
-// Intercept adds a list of query interceptors to the interceptors stack.
-// A call to `Intercept(f, g, h)` equals to `wikicomment.Intercept(f(g(h())))`.
-func (c *WikiCommentClient) Intercept(interceptors ...Interceptor) {
-	c.inters.WikiComment = append(c.inters.WikiComment, interceptors...)
-}
-
-// Create returns a builder for creating a WikiComment entity.
-func (c *WikiCommentClient) Create() *WikiCommentCreate {
-	mutation := newWikiCommentMutation(c.config, OpCreate)
-	return &WikiCommentCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// CreateBulk returns a builder for creating a bulk of WikiComment entities.
-func (c *WikiCommentClient) CreateBulk(builders ...*WikiCommentCreate) *WikiCommentCreateBulk {
-	return &WikiCommentCreateBulk{config: c.config, builders: builders}
-}
-
-// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
-// a builder and applies setFunc on it.
-func (c *WikiCommentClient) MapCreateBulk(slice any, setFunc func(*WikiCommentCreate, int)) *WikiCommentCreateBulk {
-	rv := reflect.ValueOf(slice)
-	if rv.Kind() != reflect.Slice {
-		return &WikiCommentCreateBulk{err: fmt.Errorf("calling to WikiCommentClient.MapCreateBulk with wrong type %T, need slice", slice)}
-	}
-	builders := make([]*WikiCommentCreate, rv.Len())
-	for i := 0; i < rv.Len(); i++ {
-		builders[i] = c.Create()
-		setFunc(builders[i], i)
-	}
-	return &WikiCommentCreateBulk{config: c.config, builders: builders}
-}
-
-// Update returns an update builder for WikiComment.
-func (c *WikiCommentClient) Update() *WikiCommentUpdate {
-	mutation := newWikiCommentMutation(c.config, OpUpdate)
-	return &WikiCommentUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOne returns an update builder for the given entity.
-func (c *WikiCommentClient) UpdateOne(_m *WikiComment) *WikiCommentUpdateOne {
-	mutation := newWikiCommentMutation(c.config, OpUpdateOne, withWikiComment(_m))
-	return &WikiCommentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOneID returns an update builder for the given id.
-func (c *WikiCommentClient) UpdateOneID(id string) *WikiCommentUpdateOne {
-	mutation := newWikiCommentMutation(c.config, OpUpdateOne, withWikiCommentID(id))
-	return &WikiCommentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// Delete returns a delete builder for WikiComment.
-func (c *WikiCommentClient) Delete() *WikiCommentDelete {
-	mutation := newWikiCommentMutation(c.config, OpDelete)
-	return &WikiCommentDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// DeleteOne returns a builder for deleting the given entity.
-func (c *WikiCommentClient) DeleteOne(_m *WikiComment) *WikiCommentDeleteOne {
-	return c.DeleteOneID(_m.ID)
-}
-
-// DeleteOneID returns a builder for deleting the given entity by its id.
-func (c *WikiCommentClient) DeleteOneID(id string) *WikiCommentDeleteOne {
-	builder := c.Delete().Where(wikicomment.ID(id))
-	builder.mutation.id = &id
-	builder.mutation.op = OpDeleteOne
-	return &WikiCommentDeleteOne{builder}
-}
-
-// Query returns a query builder for WikiComment.
-func (c *WikiCommentClient) Query() *WikiCommentQuery {
-	return &WikiCommentQuery{
-		config: c.config,
-		ctx:    &QueryContext{Type: TypeWikiComment},
-		inters: c.Interceptors(),
-	}
-}
-
-// Get returns a WikiComment entity by its id.
-func (c *WikiCommentClient) Get(ctx context.Context, id string) (*WikiComment, error) {
-	return c.Query().Where(wikicomment.ID(id)).Only(ctx)
-}
-
-// GetX is like Get, but panics if an error occurs.
-func (c *WikiCommentClient) GetX(ctx context.Context, id string) *WikiComment {
-	obj, err := c.Get(ctx, id)
-	if err != nil {
-		panic(err)
-	}
-	return obj
-}
-
-// QueryPage queries the page edge of a WikiComment.
-func (c *WikiCommentClient) QueryPage(_m *WikiComment) *WikiPageQuery {
-	query := (&WikiPageClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(wikicomment.Table, wikicomment.FieldID, id),
-			sqlgraph.To(wikipage.Table, wikipage.FieldID),
-			sqlgraph.Edge(sqlgraph.M2O, false, wikicomment.PageTable, wikicomment.PageColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// Hooks returns the client hooks.
-func (c *WikiCommentClient) Hooks() []Hook {
-	return c.hooks.WikiComment
-}
-
-// Interceptors returns the client interceptors.
-func (c *WikiCommentClient) Interceptors() []Interceptor {
-	return c.inters.WikiComment
-}
-
-func (c *WikiCommentClient) mutate(ctx context.Context, m *WikiCommentMutation) (Value, error) {
-	switch m.Op() {
-	case OpCreate:
-		return (&WikiCommentCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdate:
-		return (&WikiCommentUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdateOne:
-		return (&WikiCommentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpDelete, OpDeleteOne:
-		return (&WikiCommentDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
-	default:
-		return nil, fmt.Errorf("ent: unknown WikiComment mutation op: %q", m.Op())
-	}
-}
-
-// WikiMemberClient is a client for the WikiMember schema.
-type WikiMemberClient struct {
-	config
-}
-
-// NewWikiMemberClient returns a client for the WikiMember from the given config.
-func NewWikiMemberClient(c config) *WikiMemberClient {
-	return &WikiMemberClient{config: c}
-}
-
-// Use adds a list of mutation hooks to the hooks stack.
-// A call to `Use(f, g, h)` equals to `wikimember.Hooks(f(g(h())))`.
-func (c *WikiMemberClient) Use(hooks ...Hook) {
-	c.hooks.WikiMember = append(c.hooks.WikiMember, hooks...)
-}
-
-// Intercept adds a list of query interceptors to the interceptors stack.
-// A call to `Intercept(f, g, h)` equals to `wikimember.Intercept(f(g(h())))`.
-func (c *WikiMemberClient) Intercept(interceptors ...Interceptor) {
-	c.inters.WikiMember = append(c.inters.WikiMember, interceptors...)
-}
-
-// Create returns a builder for creating a WikiMember entity.
-func (c *WikiMemberClient) Create() *WikiMemberCreate {
-	mutation := newWikiMemberMutation(c.config, OpCreate)
-	return &WikiMemberCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// CreateBulk returns a builder for creating a bulk of WikiMember entities.
-func (c *WikiMemberClient) CreateBulk(builders ...*WikiMemberCreate) *WikiMemberCreateBulk {
-	return &WikiMemberCreateBulk{config: c.config, builders: builders}
-}
-
-// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
-// a builder and applies setFunc on it.
-func (c *WikiMemberClient) MapCreateBulk(slice any, setFunc func(*WikiMemberCreate, int)) *WikiMemberCreateBulk {
-	rv := reflect.ValueOf(slice)
-	if rv.Kind() != reflect.Slice {
-		return &WikiMemberCreateBulk{err: fmt.Errorf("calling to WikiMemberClient.MapCreateBulk with wrong type %T, need slice", slice)}
-	}
-	builders := make([]*WikiMemberCreate, rv.Len())
-	for i := 0; i < rv.Len(); i++ {
-		builders[i] = c.Create()
-		setFunc(builders[i], i)
-	}
-	return &WikiMemberCreateBulk{config: c.config, builders: builders}
-}
-
-// Update returns an update builder for WikiMember.
-func (c *WikiMemberClient) Update() *WikiMemberUpdate {
-	mutation := newWikiMemberMutation(c.config, OpUpdate)
-	return &WikiMemberUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOne returns an update builder for the given entity.
-func (c *WikiMemberClient) UpdateOne(_m *WikiMember) *WikiMemberUpdateOne {
-	mutation := newWikiMemberMutation(c.config, OpUpdateOne, withWikiMember(_m))
-	return &WikiMemberUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOneID returns an update builder for the given id.
-func (c *WikiMemberClient) UpdateOneID(id string) *WikiMemberUpdateOne {
-	mutation := newWikiMemberMutation(c.config, OpUpdateOne, withWikiMemberID(id))
-	return &WikiMemberUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// Delete returns a delete builder for WikiMember.
-func (c *WikiMemberClient) Delete() *WikiMemberDelete {
-	mutation := newWikiMemberMutation(c.config, OpDelete)
-	return &WikiMemberDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// DeleteOne returns a builder for deleting the given entity.
-func (c *WikiMemberClient) DeleteOne(_m *WikiMember) *WikiMemberDeleteOne {
-	return c.DeleteOneID(_m.ID)
-}
-
-// DeleteOneID returns a builder for deleting the given entity by its id.
-func (c *WikiMemberClient) DeleteOneID(id string) *WikiMemberDeleteOne {
-	builder := c.Delete().Where(wikimember.ID(id))
-	builder.mutation.id = &id
-	builder.mutation.op = OpDeleteOne
-	return &WikiMemberDeleteOne{builder}
-}
-
-// Query returns a query builder for WikiMember.
-func (c *WikiMemberClient) Query() *WikiMemberQuery {
-	return &WikiMemberQuery{
-		config: c.config,
-		ctx:    &QueryContext{Type: TypeWikiMember},
-		inters: c.Interceptors(),
-	}
-}
-
-// Get returns a WikiMember entity by its id.
-func (c *WikiMemberClient) Get(ctx context.Context, id string) (*WikiMember, error) {
-	return c.Query().Where(wikimember.ID(id)).Only(ctx)
-}
-
-// GetX is like Get, but panics if an error occurs.
-func (c *WikiMemberClient) GetX(ctx context.Context, id string) *WikiMember {
-	obj, err := c.Get(ctx, id)
-	if err != nil {
-		panic(err)
-	}
-	return obj
-}
-
-// QuerySpace queries the space edge of a WikiMember.
-func (c *WikiMemberClient) QuerySpace(_m *WikiMember) *WikiSpaceQuery {
-	query := (&WikiSpaceClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(wikimember.Table, wikimember.FieldID, id),
-			sqlgraph.To(wikispace.Table, wikispace.FieldID),
-			sqlgraph.Edge(sqlgraph.M2O, false, wikimember.SpaceTable, wikimember.SpaceColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// QueryAccount queries the account edge of a WikiMember.
-func (c *WikiMemberClient) QueryAccount(_m *WikiMember) *AccountQuery {
-	query := (&AccountClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(wikimember.Table, wikimember.FieldID, id),
-			sqlgraph.To(account.Table, account.FieldID),
-			sqlgraph.Edge(sqlgraph.M2O, false, wikimember.AccountTable, wikimember.AccountColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// Hooks returns the client hooks.
-func (c *WikiMemberClient) Hooks() []Hook {
-	return c.hooks.WikiMember
-}
-
-// Interceptors returns the client interceptors.
-func (c *WikiMemberClient) Interceptors() []Interceptor {
-	return c.inters.WikiMember
-}
-
-func (c *WikiMemberClient) mutate(ctx context.Context, m *WikiMemberMutation) (Value, error) {
-	switch m.Op() {
-	case OpCreate:
-		return (&WikiMemberCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdate:
-		return (&WikiMemberUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdateOne:
-		return (&WikiMemberUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpDelete, OpDeleteOne:
-		return (&WikiMemberDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
-	default:
-		return nil, fmt.Errorf("ent: unknown WikiMember mutation op: %q", m.Op())
-	}
-}
-
-// WikiOperationClient is a client for the WikiOperation schema.
-type WikiOperationClient struct {
-	config
-}
-
-// NewWikiOperationClient returns a client for the WikiOperation from the given config.
-func NewWikiOperationClient(c config) *WikiOperationClient {
-	return &WikiOperationClient{config: c}
-}
-
-// Use adds a list of mutation hooks to the hooks stack.
-// A call to `Use(f, g, h)` equals to `wikioperation.Hooks(f(g(h())))`.
-func (c *WikiOperationClient) Use(hooks ...Hook) {
-	c.hooks.WikiOperation = append(c.hooks.WikiOperation, hooks...)
-}
-
-// Intercept adds a list of query interceptors to the interceptors stack.
-// A call to `Intercept(f, g, h)` equals to `wikioperation.Intercept(f(g(h())))`.
-func (c *WikiOperationClient) Intercept(interceptors ...Interceptor) {
-	c.inters.WikiOperation = append(c.inters.WikiOperation, interceptors...)
-}
-
-// Create returns a builder for creating a WikiOperation entity.
-func (c *WikiOperationClient) Create() *WikiOperationCreate {
-	mutation := newWikiOperationMutation(c.config, OpCreate)
-	return &WikiOperationCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// CreateBulk returns a builder for creating a bulk of WikiOperation entities.
-func (c *WikiOperationClient) CreateBulk(builders ...*WikiOperationCreate) *WikiOperationCreateBulk {
-	return &WikiOperationCreateBulk{config: c.config, builders: builders}
-}
-
-// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
-// a builder and applies setFunc on it.
-func (c *WikiOperationClient) MapCreateBulk(slice any, setFunc func(*WikiOperationCreate, int)) *WikiOperationCreateBulk {
-	rv := reflect.ValueOf(slice)
-	if rv.Kind() != reflect.Slice {
-		return &WikiOperationCreateBulk{err: fmt.Errorf("calling to WikiOperationClient.MapCreateBulk with wrong type %T, need slice", slice)}
-	}
-	builders := make([]*WikiOperationCreate, rv.Len())
-	for i := 0; i < rv.Len(); i++ {
-		builders[i] = c.Create()
-		setFunc(builders[i], i)
-	}
-	return &WikiOperationCreateBulk{config: c.config, builders: builders}
-}
-
-// Update returns an update builder for WikiOperation.
-func (c *WikiOperationClient) Update() *WikiOperationUpdate {
-	mutation := newWikiOperationMutation(c.config, OpUpdate)
-	return &WikiOperationUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOne returns an update builder for the given entity.
-func (c *WikiOperationClient) UpdateOne(_m *WikiOperation) *WikiOperationUpdateOne {
-	mutation := newWikiOperationMutation(c.config, OpUpdateOne, withWikiOperation(_m))
-	return &WikiOperationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOneID returns an update builder for the given id.
-func (c *WikiOperationClient) UpdateOneID(id string) *WikiOperationUpdateOne {
-	mutation := newWikiOperationMutation(c.config, OpUpdateOne, withWikiOperationID(id))
-	return &WikiOperationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// Delete returns a delete builder for WikiOperation.
-func (c *WikiOperationClient) Delete() *WikiOperationDelete {
-	mutation := newWikiOperationMutation(c.config, OpDelete)
-	return &WikiOperationDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// DeleteOne returns a builder for deleting the given entity.
-func (c *WikiOperationClient) DeleteOne(_m *WikiOperation) *WikiOperationDeleteOne {
-	return c.DeleteOneID(_m.ID)
-}
-
-// DeleteOneID returns a builder for deleting the given entity by its id.
-func (c *WikiOperationClient) DeleteOneID(id string) *WikiOperationDeleteOne {
-	builder := c.Delete().Where(wikioperation.ID(id))
-	builder.mutation.id = &id
-	builder.mutation.op = OpDeleteOne
-	return &WikiOperationDeleteOne{builder}
-}
-
-// Query returns a query builder for WikiOperation.
-func (c *WikiOperationClient) Query() *WikiOperationQuery {
-	return &WikiOperationQuery{
-		config: c.config,
-		ctx:    &QueryContext{Type: TypeWikiOperation},
-		inters: c.Interceptors(),
-	}
-}
-
-// Get returns a WikiOperation entity by its id.
-func (c *WikiOperationClient) Get(ctx context.Context, id string) (*WikiOperation, error) {
-	return c.Query().Where(wikioperation.ID(id)).Only(ctx)
-}
-
-// GetX is like Get, but panics if an error occurs.
-func (c *WikiOperationClient) GetX(ctx context.Context, id string) *WikiOperation {
-	obj, err := c.Get(ctx, id)
-	if err != nil {
-		panic(err)
-	}
-	return obj
-}
-
-// QueryAccount queries the account edge of a WikiOperation.
-func (c *WikiOperationClient) QueryAccount(_m *WikiOperation) *AccountQuery {
-	query := (&AccountClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(wikioperation.Table, wikioperation.FieldID, id),
-			sqlgraph.To(account.Table, account.FieldID),
-			sqlgraph.Edge(sqlgraph.M2O, false, wikioperation.AccountTable, wikioperation.AccountColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// Hooks returns the client hooks.
-func (c *WikiOperationClient) Hooks() []Hook {
-	return c.hooks.WikiOperation
-}
-
-// Interceptors returns the client interceptors.
-func (c *WikiOperationClient) Interceptors() []Interceptor {
-	return c.inters.WikiOperation
-}
-
-func (c *WikiOperationClient) mutate(ctx context.Context, m *WikiOperationMutation) (Value, error) {
-	switch m.Op() {
-	case OpCreate:
-		return (&WikiOperationCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdate:
-		return (&WikiOperationUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdateOne:
-		return (&WikiOperationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpDelete, OpDeleteOne:
-		return (&WikiOperationDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
-	default:
-		return nil, fmt.Errorf("ent: unknown WikiOperation mutation op: %q", m.Op())
-	}
-}
-
-// WikiPageClient is a client for the WikiPage schema.
-type WikiPageClient struct {
-	config
-}
-
-// NewWikiPageClient returns a client for the WikiPage from the given config.
-func NewWikiPageClient(c config) *WikiPageClient {
-	return &WikiPageClient{config: c}
-}
-
-// Use adds a list of mutation hooks to the hooks stack.
-// A call to `Use(f, g, h)` equals to `wikipage.Hooks(f(g(h())))`.
-func (c *WikiPageClient) Use(hooks ...Hook) {
-	c.hooks.WikiPage = append(c.hooks.WikiPage, hooks...)
-}
-
-// Intercept adds a list of query interceptors to the interceptors stack.
-// A call to `Intercept(f, g, h)` equals to `wikipage.Intercept(f(g(h())))`.
-func (c *WikiPageClient) Intercept(interceptors ...Interceptor) {
-	c.inters.WikiPage = append(c.inters.WikiPage, interceptors...)
-}
-
-// Create returns a builder for creating a WikiPage entity.
-func (c *WikiPageClient) Create() *WikiPageCreate {
-	mutation := newWikiPageMutation(c.config, OpCreate)
-	return &WikiPageCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// CreateBulk returns a builder for creating a bulk of WikiPage entities.
-func (c *WikiPageClient) CreateBulk(builders ...*WikiPageCreate) *WikiPageCreateBulk {
-	return &WikiPageCreateBulk{config: c.config, builders: builders}
-}
-
-// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
-// a builder and applies setFunc on it.
-func (c *WikiPageClient) MapCreateBulk(slice any, setFunc func(*WikiPageCreate, int)) *WikiPageCreateBulk {
-	rv := reflect.ValueOf(slice)
-	if rv.Kind() != reflect.Slice {
-		return &WikiPageCreateBulk{err: fmt.Errorf("calling to WikiPageClient.MapCreateBulk with wrong type %T, need slice", slice)}
-	}
-	builders := make([]*WikiPageCreate, rv.Len())
-	for i := 0; i < rv.Len(); i++ {
-		builders[i] = c.Create()
-		setFunc(builders[i], i)
-	}
-	return &WikiPageCreateBulk{config: c.config, builders: builders}
-}
-
-// Update returns an update builder for WikiPage.
-func (c *WikiPageClient) Update() *WikiPageUpdate {
-	mutation := newWikiPageMutation(c.config, OpUpdate)
-	return &WikiPageUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOne returns an update builder for the given entity.
-func (c *WikiPageClient) UpdateOne(_m *WikiPage) *WikiPageUpdateOne {
-	mutation := newWikiPageMutation(c.config, OpUpdateOne, withWikiPage(_m))
-	return &WikiPageUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOneID returns an update builder for the given id.
-func (c *WikiPageClient) UpdateOneID(id string) *WikiPageUpdateOne {
-	mutation := newWikiPageMutation(c.config, OpUpdateOne, withWikiPageID(id))
-	return &WikiPageUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// Delete returns a delete builder for WikiPage.
-func (c *WikiPageClient) Delete() *WikiPageDelete {
-	mutation := newWikiPageMutation(c.config, OpDelete)
-	return &WikiPageDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// DeleteOne returns a builder for deleting the given entity.
-func (c *WikiPageClient) DeleteOne(_m *WikiPage) *WikiPageDeleteOne {
-	return c.DeleteOneID(_m.ID)
-}
-
-// DeleteOneID returns a builder for deleting the given entity by its id.
-func (c *WikiPageClient) DeleteOneID(id string) *WikiPageDeleteOne {
-	builder := c.Delete().Where(wikipage.ID(id))
-	builder.mutation.id = &id
-	builder.mutation.op = OpDeleteOne
-	return &WikiPageDeleteOne{builder}
-}
-
-// Query returns a query builder for WikiPage.
-func (c *WikiPageClient) Query() *WikiPageQuery {
-	return &WikiPageQuery{
-		config: c.config,
-		ctx:    &QueryContext{Type: TypeWikiPage},
-		inters: c.Interceptors(),
-	}
-}
-
-// Get returns a WikiPage entity by its id.
-func (c *WikiPageClient) Get(ctx context.Context, id string) (*WikiPage, error) {
-	return c.Query().Where(wikipage.ID(id)).Only(ctx)
-}
-
-// GetX is like Get, but panics if an error occurs.
-func (c *WikiPageClient) GetX(ctx context.Context, id string) *WikiPage {
-	obj, err := c.Get(ctx, id)
-	if err != nil {
-		panic(err)
-	}
-	return obj
-}
-
-// QuerySpace queries the space edge of a WikiPage.
-func (c *WikiPageClient) QuerySpace(_m *WikiPage) *WikiSpaceQuery {
-	query := (&WikiSpaceClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(wikipage.Table, wikipage.FieldID, id),
-			sqlgraph.To(wikispace.Table, wikispace.FieldID),
-			sqlgraph.Edge(sqlgraph.M2O, false, wikipage.SpaceTable, wikipage.SpaceColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// Hooks returns the client hooks.
-func (c *WikiPageClient) Hooks() []Hook {
-	return c.hooks.WikiPage
-}
-
-// Interceptors returns the client interceptors.
-func (c *WikiPageClient) Interceptors() []Interceptor {
-	return c.inters.WikiPage
-}
-
-func (c *WikiPageClient) mutate(ctx context.Context, m *WikiPageMutation) (Value, error) {
-	switch m.Op() {
-	case OpCreate:
-		return (&WikiPageCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdate:
-		return (&WikiPageUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdateOne:
-		return (&WikiPageUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpDelete, OpDeleteOne:
-		return (&WikiPageDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
-	default:
-		return nil, fmt.Errorf("ent: unknown WikiPage mutation op: %q", m.Op())
-	}
-}
-
-// WikiRevisionClient is a client for the WikiRevision schema.
-type WikiRevisionClient struct {
-	config
-}
-
-// NewWikiRevisionClient returns a client for the WikiRevision from the given config.
-func NewWikiRevisionClient(c config) *WikiRevisionClient {
-	return &WikiRevisionClient{config: c}
-}
-
-// Use adds a list of mutation hooks to the hooks stack.
-// A call to `Use(f, g, h)` equals to `wikirevision.Hooks(f(g(h())))`.
-func (c *WikiRevisionClient) Use(hooks ...Hook) {
-	c.hooks.WikiRevision = append(c.hooks.WikiRevision, hooks...)
-}
-
-// Intercept adds a list of query interceptors to the interceptors stack.
-// A call to `Intercept(f, g, h)` equals to `wikirevision.Intercept(f(g(h())))`.
-func (c *WikiRevisionClient) Intercept(interceptors ...Interceptor) {
-	c.inters.WikiRevision = append(c.inters.WikiRevision, interceptors...)
-}
-
-// Create returns a builder for creating a WikiRevision entity.
-func (c *WikiRevisionClient) Create() *WikiRevisionCreate {
-	mutation := newWikiRevisionMutation(c.config, OpCreate)
-	return &WikiRevisionCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// CreateBulk returns a builder for creating a bulk of WikiRevision entities.
-func (c *WikiRevisionClient) CreateBulk(builders ...*WikiRevisionCreate) *WikiRevisionCreateBulk {
-	return &WikiRevisionCreateBulk{config: c.config, builders: builders}
-}
-
-// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
-// a builder and applies setFunc on it.
-func (c *WikiRevisionClient) MapCreateBulk(slice any, setFunc func(*WikiRevisionCreate, int)) *WikiRevisionCreateBulk {
-	rv := reflect.ValueOf(slice)
-	if rv.Kind() != reflect.Slice {
-		return &WikiRevisionCreateBulk{err: fmt.Errorf("calling to WikiRevisionClient.MapCreateBulk with wrong type %T, need slice", slice)}
-	}
-	builders := make([]*WikiRevisionCreate, rv.Len())
-	for i := 0; i < rv.Len(); i++ {
-		builders[i] = c.Create()
-		setFunc(builders[i], i)
-	}
-	return &WikiRevisionCreateBulk{config: c.config, builders: builders}
-}
-
-// Update returns an update builder for WikiRevision.
-func (c *WikiRevisionClient) Update() *WikiRevisionUpdate {
-	mutation := newWikiRevisionMutation(c.config, OpUpdate)
-	return &WikiRevisionUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOne returns an update builder for the given entity.
-func (c *WikiRevisionClient) UpdateOne(_m *WikiRevision) *WikiRevisionUpdateOne {
-	mutation := newWikiRevisionMutation(c.config, OpUpdateOne, withWikiRevision(_m))
-	return &WikiRevisionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOneID returns an update builder for the given id.
-func (c *WikiRevisionClient) UpdateOneID(id string) *WikiRevisionUpdateOne {
-	mutation := newWikiRevisionMutation(c.config, OpUpdateOne, withWikiRevisionID(id))
-	return &WikiRevisionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// Delete returns a delete builder for WikiRevision.
-func (c *WikiRevisionClient) Delete() *WikiRevisionDelete {
-	mutation := newWikiRevisionMutation(c.config, OpDelete)
-	return &WikiRevisionDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// DeleteOne returns a builder for deleting the given entity.
-func (c *WikiRevisionClient) DeleteOne(_m *WikiRevision) *WikiRevisionDeleteOne {
-	return c.DeleteOneID(_m.ID)
-}
-
-// DeleteOneID returns a builder for deleting the given entity by its id.
-func (c *WikiRevisionClient) DeleteOneID(id string) *WikiRevisionDeleteOne {
-	builder := c.Delete().Where(wikirevision.ID(id))
-	builder.mutation.id = &id
-	builder.mutation.op = OpDeleteOne
-	return &WikiRevisionDeleteOne{builder}
-}
-
-// Query returns a query builder for WikiRevision.
-func (c *WikiRevisionClient) Query() *WikiRevisionQuery {
-	return &WikiRevisionQuery{
-		config: c.config,
-		ctx:    &QueryContext{Type: TypeWikiRevision},
-		inters: c.Interceptors(),
-	}
-}
-
-// Get returns a WikiRevision entity by its id.
-func (c *WikiRevisionClient) Get(ctx context.Context, id string) (*WikiRevision, error) {
-	return c.Query().Where(wikirevision.ID(id)).Only(ctx)
-}
-
-// GetX is like Get, but panics if an error occurs.
-func (c *WikiRevisionClient) GetX(ctx context.Context, id string) *WikiRevision {
-	obj, err := c.Get(ctx, id)
-	if err != nil {
-		panic(err)
-	}
-	return obj
-}
-
-// QueryPage queries the page edge of a WikiRevision.
-func (c *WikiRevisionClient) QueryPage(_m *WikiRevision) *WikiPageQuery {
-	query := (&WikiPageClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(wikirevision.Table, wikirevision.FieldID, id),
-			sqlgraph.To(wikipage.Table, wikipage.FieldID),
-			sqlgraph.Edge(sqlgraph.M2O, false, wikirevision.PageTable, wikirevision.PageColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// Hooks returns the client hooks.
-func (c *WikiRevisionClient) Hooks() []Hook {
-	return c.hooks.WikiRevision
-}
-
-// Interceptors returns the client interceptors.
-func (c *WikiRevisionClient) Interceptors() []Interceptor {
-	return c.inters.WikiRevision
-}
-
-func (c *WikiRevisionClient) mutate(ctx context.Context, m *WikiRevisionMutation) (Value, error) {
-	switch m.Op() {
-	case OpCreate:
-		return (&WikiRevisionCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdate:
-		return (&WikiRevisionUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdateOne:
-		return (&WikiRevisionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpDelete, OpDeleteOne:
-		return (&WikiRevisionDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
-	default:
-		return nil, fmt.Errorf("ent: unknown WikiRevision mutation op: %q", m.Op())
-	}
-}
-
-// WikiSearchDocumentClient is a client for the WikiSearchDocument schema.
-type WikiSearchDocumentClient struct {
-	config
-}
-
-// NewWikiSearchDocumentClient returns a client for the WikiSearchDocument from the given config.
-func NewWikiSearchDocumentClient(c config) *WikiSearchDocumentClient {
-	return &WikiSearchDocumentClient{config: c}
-}
-
-// Use adds a list of mutation hooks to the hooks stack.
-// A call to `Use(f, g, h)` equals to `wikisearchdocument.Hooks(f(g(h())))`.
-func (c *WikiSearchDocumentClient) Use(hooks ...Hook) {
-	c.hooks.WikiSearchDocument = append(c.hooks.WikiSearchDocument, hooks...)
-}
-
-// Intercept adds a list of query interceptors to the interceptors stack.
-// A call to `Intercept(f, g, h)` equals to `wikisearchdocument.Intercept(f(g(h())))`.
-func (c *WikiSearchDocumentClient) Intercept(interceptors ...Interceptor) {
-	c.inters.WikiSearchDocument = append(c.inters.WikiSearchDocument, interceptors...)
-}
-
-// Create returns a builder for creating a WikiSearchDocument entity.
-func (c *WikiSearchDocumentClient) Create() *WikiSearchDocumentCreate {
-	mutation := newWikiSearchDocumentMutation(c.config, OpCreate)
-	return &WikiSearchDocumentCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// CreateBulk returns a builder for creating a bulk of WikiSearchDocument entities.
-func (c *WikiSearchDocumentClient) CreateBulk(builders ...*WikiSearchDocumentCreate) *WikiSearchDocumentCreateBulk {
-	return &WikiSearchDocumentCreateBulk{config: c.config, builders: builders}
-}
-
-// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
-// a builder and applies setFunc on it.
-func (c *WikiSearchDocumentClient) MapCreateBulk(slice any, setFunc func(*WikiSearchDocumentCreate, int)) *WikiSearchDocumentCreateBulk {
-	rv := reflect.ValueOf(slice)
-	if rv.Kind() != reflect.Slice {
-		return &WikiSearchDocumentCreateBulk{err: fmt.Errorf("calling to WikiSearchDocumentClient.MapCreateBulk with wrong type %T, need slice", slice)}
-	}
-	builders := make([]*WikiSearchDocumentCreate, rv.Len())
-	for i := 0; i < rv.Len(); i++ {
-		builders[i] = c.Create()
-		setFunc(builders[i], i)
-	}
-	return &WikiSearchDocumentCreateBulk{config: c.config, builders: builders}
-}
-
-// Update returns an update builder for WikiSearchDocument.
-func (c *WikiSearchDocumentClient) Update() *WikiSearchDocumentUpdate {
-	mutation := newWikiSearchDocumentMutation(c.config, OpUpdate)
-	return &WikiSearchDocumentUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOne returns an update builder for the given entity.
-func (c *WikiSearchDocumentClient) UpdateOne(_m *WikiSearchDocument) *WikiSearchDocumentUpdateOne {
-	mutation := newWikiSearchDocumentMutation(c.config, OpUpdateOne, withWikiSearchDocument(_m))
-	return &WikiSearchDocumentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOneID returns an update builder for the given id.
-func (c *WikiSearchDocumentClient) UpdateOneID(id int) *WikiSearchDocumentUpdateOne {
-	mutation := newWikiSearchDocumentMutation(c.config, OpUpdateOne, withWikiSearchDocumentID(id))
-	return &WikiSearchDocumentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// Delete returns a delete builder for WikiSearchDocument.
-func (c *WikiSearchDocumentClient) Delete() *WikiSearchDocumentDelete {
-	mutation := newWikiSearchDocumentMutation(c.config, OpDelete)
-	return &WikiSearchDocumentDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// DeleteOne returns a builder for deleting the given entity.
-func (c *WikiSearchDocumentClient) DeleteOne(_m *WikiSearchDocument) *WikiSearchDocumentDeleteOne {
-	return c.DeleteOneID(_m.ID)
-}
-
-// DeleteOneID returns a builder for deleting the given entity by its id.
-func (c *WikiSearchDocumentClient) DeleteOneID(id int) *WikiSearchDocumentDeleteOne {
-	builder := c.Delete().Where(wikisearchdocument.ID(id))
-	builder.mutation.id = &id
-	builder.mutation.op = OpDeleteOne
-	return &WikiSearchDocumentDeleteOne{builder}
-}
-
-// Query returns a query builder for WikiSearchDocument.
-func (c *WikiSearchDocumentClient) Query() *WikiSearchDocumentQuery {
-	return &WikiSearchDocumentQuery{
-		config: c.config,
-		ctx:    &QueryContext{Type: TypeWikiSearchDocument},
-		inters: c.Interceptors(),
-	}
-}
-
-// Get returns a WikiSearchDocument entity by its id.
-func (c *WikiSearchDocumentClient) Get(ctx context.Context, id int) (*WikiSearchDocument, error) {
-	return c.Query().Where(wikisearchdocument.ID(id)).Only(ctx)
-}
-
-// GetX is like Get, but panics if an error occurs.
-func (c *WikiSearchDocumentClient) GetX(ctx context.Context, id int) *WikiSearchDocument {
-	obj, err := c.Get(ctx, id)
-	if err != nil {
-		panic(err)
-	}
-	return obj
-}
-
-// QueryPage queries the page edge of a WikiSearchDocument.
-func (c *WikiSearchDocumentClient) QueryPage(_m *WikiSearchDocument) *WikiPageQuery {
-	query := (&WikiPageClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(wikisearchdocument.Table, wikisearchdocument.FieldID, id),
-			sqlgraph.To(wikipage.Table, wikipage.FieldID),
-			sqlgraph.Edge(sqlgraph.M2O, false, wikisearchdocument.PageTable, wikisearchdocument.PageColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// Hooks returns the client hooks.
-func (c *WikiSearchDocumentClient) Hooks() []Hook {
-	return c.hooks.WikiSearchDocument
-}
-
-// Interceptors returns the client interceptors.
-func (c *WikiSearchDocumentClient) Interceptors() []Interceptor {
-	return c.inters.WikiSearchDocument
-}
-
-func (c *WikiSearchDocumentClient) mutate(ctx context.Context, m *WikiSearchDocumentMutation) (Value, error) {
-	switch m.Op() {
-	case OpCreate:
-		return (&WikiSearchDocumentCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdate:
-		return (&WikiSearchDocumentUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdateOne:
-		return (&WikiSearchDocumentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpDelete, OpDeleteOne:
-		return (&WikiSearchDocumentDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
-	default:
-		return nil, fmt.Errorf("ent: unknown WikiSearchDocument mutation op: %q", m.Op())
-	}
-}
-
-// WikiSearchTermClient is a client for the WikiSearchTerm schema.
-type WikiSearchTermClient struct {
-	config
-}
-
-// NewWikiSearchTermClient returns a client for the WikiSearchTerm from the given config.
-func NewWikiSearchTermClient(c config) *WikiSearchTermClient {
-	return &WikiSearchTermClient{config: c}
-}
-
-// Use adds a list of mutation hooks to the hooks stack.
-// A call to `Use(f, g, h)` equals to `wikisearchterm.Hooks(f(g(h())))`.
-func (c *WikiSearchTermClient) Use(hooks ...Hook) {
-	c.hooks.WikiSearchTerm = append(c.hooks.WikiSearchTerm, hooks...)
-}
-
-// Intercept adds a list of query interceptors to the interceptors stack.
-// A call to `Intercept(f, g, h)` equals to `wikisearchterm.Intercept(f(g(h())))`.
-func (c *WikiSearchTermClient) Intercept(interceptors ...Interceptor) {
-	c.inters.WikiSearchTerm = append(c.inters.WikiSearchTerm, interceptors...)
-}
-
-// Create returns a builder for creating a WikiSearchTerm entity.
-func (c *WikiSearchTermClient) Create() *WikiSearchTermCreate {
-	mutation := newWikiSearchTermMutation(c.config, OpCreate)
-	return &WikiSearchTermCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// CreateBulk returns a builder for creating a bulk of WikiSearchTerm entities.
-func (c *WikiSearchTermClient) CreateBulk(builders ...*WikiSearchTermCreate) *WikiSearchTermCreateBulk {
-	return &WikiSearchTermCreateBulk{config: c.config, builders: builders}
-}
-
-// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
-// a builder and applies setFunc on it.
-func (c *WikiSearchTermClient) MapCreateBulk(slice any, setFunc func(*WikiSearchTermCreate, int)) *WikiSearchTermCreateBulk {
-	rv := reflect.ValueOf(slice)
-	if rv.Kind() != reflect.Slice {
-		return &WikiSearchTermCreateBulk{err: fmt.Errorf("calling to WikiSearchTermClient.MapCreateBulk with wrong type %T, need slice", slice)}
-	}
-	builders := make([]*WikiSearchTermCreate, rv.Len())
-	for i := 0; i < rv.Len(); i++ {
-		builders[i] = c.Create()
-		setFunc(builders[i], i)
-	}
-	return &WikiSearchTermCreateBulk{config: c.config, builders: builders}
-}
-
-// Update returns an update builder for WikiSearchTerm.
-func (c *WikiSearchTermClient) Update() *WikiSearchTermUpdate {
-	mutation := newWikiSearchTermMutation(c.config, OpUpdate)
-	return &WikiSearchTermUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOne returns an update builder for the given entity.
-func (c *WikiSearchTermClient) UpdateOne(_m *WikiSearchTerm) *WikiSearchTermUpdateOne {
-	mutation := newWikiSearchTermMutation(c.config, OpUpdateOne, withWikiSearchTerm(_m))
-	return &WikiSearchTermUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOneID returns an update builder for the given id.
-func (c *WikiSearchTermClient) UpdateOneID(id int) *WikiSearchTermUpdateOne {
-	mutation := newWikiSearchTermMutation(c.config, OpUpdateOne, withWikiSearchTermID(id))
-	return &WikiSearchTermUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// Delete returns a delete builder for WikiSearchTerm.
-func (c *WikiSearchTermClient) Delete() *WikiSearchTermDelete {
-	mutation := newWikiSearchTermMutation(c.config, OpDelete)
-	return &WikiSearchTermDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// DeleteOne returns a builder for deleting the given entity.
-func (c *WikiSearchTermClient) DeleteOne(_m *WikiSearchTerm) *WikiSearchTermDeleteOne {
-	return c.DeleteOneID(_m.ID)
-}
-
-// DeleteOneID returns a builder for deleting the given entity by its id.
-func (c *WikiSearchTermClient) DeleteOneID(id int) *WikiSearchTermDeleteOne {
-	builder := c.Delete().Where(wikisearchterm.ID(id))
-	builder.mutation.id = &id
-	builder.mutation.op = OpDeleteOne
-	return &WikiSearchTermDeleteOne{builder}
-}
-
-// Query returns a query builder for WikiSearchTerm.
-func (c *WikiSearchTermClient) Query() *WikiSearchTermQuery {
-	return &WikiSearchTermQuery{
-		config: c.config,
-		ctx:    &QueryContext{Type: TypeWikiSearchTerm},
-		inters: c.Interceptors(),
-	}
-}
-
-// Get returns a WikiSearchTerm entity by its id.
-func (c *WikiSearchTermClient) Get(ctx context.Context, id int) (*WikiSearchTerm, error) {
-	return c.Query().Where(wikisearchterm.ID(id)).Only(ctx)
-}
-
-// GetX is like Get, but panics if an error occurs.
-func (c *WikiSearchTermClient) GetX(ctx context.Context, id int) *WikiSearchTerm {
-	obj, err := c.Get(ctx, id)
-	if err != nil {
-		panic(err)
-	}
-	return obj
-}
-
-// QueryPage queries the page edge of a WikiSearchTerm.
-func (c *WikiSearchTermClient) QueryPage(_m *WikiSearchTerm) *WikiPageQuery {
-	query := (&WikiPageClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(wikisearchterm.Table, wikisearchterm.FieldID, id),
-			sqlgraph.To(wikipage.Table, wikipage.FieldID),
-			sqlgraph.Edge(sqlgraph.M2O, false, wikisearchterm.PageTable, wikisearchterm.PageColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// Hooks returns the client hooks.
-func (c *WikiSearchTermClient) Hooks() []Hook {
-	return c.hooks.WikiSearchTerm
-}
-
-// Interceptors returns the client interceptors.
-func (c *WikiSearchTermClient) Interceptors() []Interceptor {
-	return c.inters.WikiSearchTerm
-}
-
-func (c *WikiSearchTermClient) mutate(ctx context.Context, m *WikiSearchTermMutation) (Value, error) {
-	switch m.Op() {
-	case OpCreate:
-		return (&WikiSearchTermCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdate:
-		return (&WikiSearchTermUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdateOne:
-		return (&WikiSearchTermUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpDelete, OpDeleteOne:
-		return (&WikiSearchTermDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
-	default:
-		return nil, fmt.Errorf("ent: unknown WikiSearchTerm mutation op: %q", m.Op())
-	}
-}
-
-// WikiSpaceClient is a client for the WikiSpace schema.
-type WikiSpaceClient struct {
-	config
-}
-
-// NewWikiSpaceClient returns a client for the WikiSpace from the given config.
-func NewWikiSpaceClient(c config) *WikiSpaceClient {
-	return &WikiSpaceClient{config: c}
-}
-
-// Use adds a list of mutation hooks to the hooks stack.
-// A call to `Use(f, g, h)` equals to `wikispace.Hooks(f(g(h())))`.
-func (c *WikiSpaceClient) Use(hooks ...Hook) {
-	c.hooks.WikiSpace = append(c.hooks.WikiSpace, hooks...)
-}
-
-// Intercept adds a list of query interceptors to the interceptors stack.
-// A call to `Intercept(f, g, h)` equals to `wikispace.Intercept(f(g(h())))`.
-func (c *WikiSpaceClient) Intercept(interceptors ...Interceptor) {
-	c.inters.WikiSpace = append(c.inters.WikiSpace, interceptors...)
-}
-
-// Create returns a builder for creating a WikiSpace entity.
-func (c *WikiSpaceClient) Create() *WikiSpaceCreate {
-	mutation := newWikiSpaceMutation(c.config, OpCreate)
-	return &WikiSpaceCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// CreateBulk returns a builder for creating a bulk of WikiSpace entities.
-func (c *WikiSpaceClient) CreateBulk(builders ...*WikiSpaceCreate) *WikiSpaceCreateBulk {
-	return &WikiSpaceCreateBulk{config: c.config, builders: builders}
-}
-
-// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
-// a builder and applies setFunc on it.
-func (c *WikiSpaceClient) MapCreateBulk(slice any, setFunc func(*WikiSpaceCreate, int)) *WikiSpaceCreateBulk {
-	rv := reflect.ValueOf(slice)
-	if rv.Kind() != reflect.Slice {
-		return &WikiSpaceCreateBulk{err: fmt.Errorf("calling to WikiSpaceClient.MapCreateBulk with wrong type %T, need slice", slice)}
-	}
-	builders := make([]*WikiSpaceCreate, rv.Len())
-	for i := 0; i < rv.Len(); i++ {
-		builders[i] = c.Create()
-		setFunc(builders[i], i)
-	}
-	return &WikiSpaceCreateBulk{config: c.config, builders: builders}
-}
-
-// Update returns an update builder for WikiSpace.
-func (c *WikiSpaceClient) Update() *WikiSpaceUpdate {
-	mutation := newWikiSpaceMutation(c.config, OpUpdate)
-	return &WikiSpaceUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOne returns an update builder for the given entity.
-func (c *WikiSpaceClient) UpdateOne(_m *WikiSpace) *WikiSpaceUpdateOne {
-	mutation := newWikiSpaceMutation(c.config, OpUpdateOne, withWikiSpace(_m))
-	return &WikiSpaceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOneID returns an update builder for the given id.
-func (c *WikiSpaceClient) UpdateOneID(id string) *WikiSpaceUpdateOne {
-	mutation := newWikiSpaceMutation(c.config, OpUpdateOne, withWikiSpaceID(id))
-	return &WikiSpaceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// Delete returns a delete builder for WikiSpace.
-func (c *WikiSpaceClient) Delete() *WikiSpaceDelete {
-	mutation := newWikiSpaceMutation(c.config, OpDelete)
-	return &WikiSpaceDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// DeleteOne returns a builder for deleting the given entity.
-func (c *WikiSpaceClient) DeleteOne(_m *WikiSpace) *WikiSpaceDeleteOne {
-	return c.DeleteOneID(_m.ID)
-}
-
-// DeleteOneID returns a builder for deleting the given entity by its id.
-func (c *WikiSpaceClient) DeleteOneID(id string) *WikiSpaceDeleteOne {
-	builder := c.Delete().Where(wikispace.ID(id))
-	builder.mutation.id = &id
-	builder.mutation.op = OpDeleteOne
-	return &WikiSpaceDeleteOne{builder}
-}
-
-// Query returns a query builder for WikiSpace.
-func (c *WikiSpaceClient) Query() *WikiSpaceQuery {
-	return &WikiSpaceQuery{
-		config: c.config,
-		ctx:    &QueryContext{Type: TypeWikiSpace},
-		inters: c.Interceptors(),
-	}
-}
-
-// Get returns a WikiSpace entity by its id.
-func (c *WikiSpaceClient) Get(ctx context.Context, id string) (*WikiSpace, error) {
-	return c.Query().Where(wikispace.ID(id)).Only(ctx)
-}
-
-// GetX is like Get, but panics if an error occurs.
-func (c *WikiSpaceClient) GetX(ctx context.Context, id string) *WikiSpace {
-	obj, err := c.Get(ctx, id)
-	if err != nil {
-		panic(err)
-	}
-	return obj
-}
-
-// QueryOwner queries the owner edge of a WikiSpace.
-func (c *WikiSpaceClient) QueryOwner(_m *WikiSpace) *AccountQuery {
-	query := (&AccountClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(wikispace.Table, wikispace.FieldID, id),
-			sqlgraph.To(account.Table, account.FieldID),
-			sqlgraph.Edge(sqlgraph.M2O, false, wikispace.OwnerTable, wikispace.OwnerColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// Hooks returns the client hooks.
-func (c *WikiSpaceClient) Hooks() []Hook {
-	return c.hooks.WikiSpace
-}
-
-// Interceptors returns the client interceptors.
-func (c *WikiSpaceClient) Interceptors() []Interceptor {
-	return c.inters.WikiSpace
-}
-
-func (c *WikiSpaceClient) mutate(ctx context.Context, m *WikiSpaceMutation) (Value, error) {
-	switch m.Op() {
-	case OpCreate:
-		return (&WikiSpaceCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdate:
-		return (&WikiSpaceUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdateOne:
-		return (&WikiSpaceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpDelete, OpDeleteOne:
-		return (&WikiSpaceDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
-	default:
-		return nil, fmt.Errorf("ent: unknown WikiSpace mutation op: %q", m.Op())
-	}
-}
-
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
 		APIKey, Account, AccountMFA, AccountPreference, AgentContext,
 		AgentContextRunUsage, AgentTickObservation, AgentTickRun,
-		AgentTickSubscription, AssetChange, AuditEntry, AuditSetting, Automation,
-		AutomationMessage, AutomationRun, BillingAdjustment, BillingCatalog,
-		BillingCharge, BillingOrder, BillingPreference, BillingReservation,
-		BillingSubscription, BillingWindow, Blob, BlobTransfer, CalendarEntry,
-		CalendarOperation, ChannelBinding, ChannelBotState, ChannelDelivery,
-		ChannelInput, ChannelPairing, ChatFileUpload, ClaraMessageReaction,
-		ClaraMessageReactionCall, ContextOperation, Conversation,
+		AgentTickSubscription, ArchiveJob, ArchiveObject, AuditEntry, AuditSetting,
+		Automation, AutomationMessage, AutomationRun, BillingAdjustment,
+		BillingCatalog, BillingCharge, BillingOrder, BillingPreference,
+		BillingReservation, BillingSubscription, BillingWindow, Blob, BlobTransfer,
+		CalendarEntry, CalendarOperation, ChannelBinding, ChannelBotState,
+		ChannelDelivery, ChannelInput, ChannelPairing, ChatFileUpload,
+		ClaraMessageReaction, ClaraMessageReactionCall, ContextOperation, Conversation,
 		ConversationCreateRequest, ConversationFileReference, ConversationPlan,
 		ConversationTitleJob, Delegation, DesktopDevice, DesktopLoginCode, Device,
-		EmailChange, EmailChangeNotice, Event, File, Goal, IndexDocument, Installation,
+		EmailChange, EmailChangeNotice, Event, File, Goal, Installation,
 		LibraryBookmark, LoginGrant, MFAChallenge, ManagedModel, Message,
 		MessageFeedback, MessageFeedbackSnapshotItem, ModelChannel, ModelPrice,
 		NostrAuthEvent, NostrChallenge, OIDCIdentity, Passkey, PaymentApplication,
 		QuestionWait, QueueOperation, RedemptionCode, RequestBody, RequestChange,
 		RequestLog, RequestSetting, ResidentAgent, ResidentEvent, ResidentRetiredRun,
 		Run, RuntimeSetting, SSHKey, Session, ShareLink, ShareLinkClaim,
-		ShareLinkRemoval, SidebarGroup, SidebarVersion, SpecialFile, StorageChange,
-		StorageGrant, StorageTerm, Submission, ToolChannel, ToolOutput, TrashFile,
-		TrashItem, TrustedDevice, TurnInput, UsageMonth, WikiAttachment, WikiComment,
-		WikiMember, WikiOperation, WikiPage, WikiRevision, WikiSearchDocument,
-		WikiSearchTerm, WikiSpace []ent.Hook
+		ShareLinkRemoval, SidebarGroup, SidebarVersion, StorageChange, StorageGrant,
+		StorageTerm, Submission, ToolChannel, ToolOutput, TrashFile, TrashItem,
+		TrustedDevice, TurnInput, UsageMonth []ent.Hook
 	}
 	inters struct {
 		APIKey, Account, AccountMFA, AccountPreference, AgentContext,
 		AgentContextRunUsage, AgentTickObservation, AgentTickRun,
-		AgentTickSubscription, AssetChange, AuditEntry, AuditSetting, Automation,
-		AutomationMessage, AutomationRun, BillingAdjustment, BillingCatalog,
-		BillingCharge, BillingOrder, BillingPreference, BillingReservation,
-		BillingSubscription, BillingWindow, Blob, BlobTransfer, CalendarEntry,
-		CalendarOperation, ChannelBinding, ChannelBotState, ChannelDelivery,
-		ChannelInput, ChannelPairing, ChatFileUpload, ClaraMessageReaction,
-		ClaraMessageReactionCall, ContextOperation, Conversation,
+		AgentTickSubscription, ArchiveJob, ArchiveObject, AuditEntry, AuditSetting,
+		Automation, AutomationMessage, AutomationRun, BillingAdjustment,
+		BillingCatalog, BillingCharge, BillingOrder, BillingPreference,
+		BillingReservation, BillingSubscription, BillingWindow, Blob, BlobTransfer,
+		CalendarEntry, CalendarOperation, ChannelBinding, ChannelBotState,
+		ChannelDelivery, ChannelInput, ChannelPairing, ChatFileUpload,
+		ClaraMessageReaction, ClaraMessageReactionCall, ContextOperation, Conversation,
 		ConversationCreateRequest, ConversationFileReference, ConversationPlan,
 		ConversationTitleJob, Delegation, DesktopDevice, DesktopLoginCode, Device,
-		EmailChange, EmailChangeNotice, Event, File, Goal, IndexDocument, Installation,
+		EmailChange, EmailChangeNotice, Event, File, Goal, Installation,
 		LibraryBookmark, LoginGrant, MFAChallenge, ManagedModel, Message,
 		MessageFeedback, MessageFeedbackSnapshotItem, ModelChannel, ModelPrice,
 		NostrAuthEvent, NostrChallenge, OIDCIdentity, Passkey, PaymentApplication,
 		QuestionWait, QueueOperation, RedemptionCode, RequestBody, RequestChange,
 		RequestLog, RequestSetting, ResidentAgent, ResidentEvent, ResidentRetiredRun,
 		Run, RuntimeSetting, SSHKey, Session, ShareLink, ShareLinkClaim,
-		ShareLinkRemoval, SidebarGroup, SidebarVersion, SpecialFile, StorageChange,
-		StorageGrant, StorageTerm, Submission, ToolChannel, ToolOutput, TrashFile,
-		TrashItem, TrustedDevice, TurnInput, UsageMonth, WikiAttachment, WikiComment,
-		WikiMember, WikiOperation, WikiPage, WikiRevision, WikiSearchDocument,
-		WikiSearchTerm, WikiSpace []ent.Interceptor
+		ShareLinkRemoval, SidebarGroup, SidebarVersion, StorageChange, StorageGrant,
+		StorageTerm, Submission, ToolChannel, ToolOutput, TrashFile, TrashItem,
+		TrustedDevice, TurnInput, UsageMonth []ent.Interceptor
 	}
 )

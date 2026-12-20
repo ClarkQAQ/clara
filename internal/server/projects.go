@@ -8,6 +8,7 @@ import (
 	"clara/internal/db/ent/conversation"
 	"clara/internal/db/ent/sidebargroup"
 	v1 "clara/internal/rpc/cloud/v1"
+
 	"connectrpc.com/connect"
 	"entgo.io/ent/dialect"
 	"google.golang.org/protobuf/proto"
@@ -39,7 +40,6 @@ func asSidebar(state agent.ProjectSidebar) *v1.SidebarState {
 		group := &v1.SidebarGroup{
 			Id: project.ID, Title: project.Title, Collapsed: project.Collapsed,
 			Icon: proto.String(project.Icon), Color: proto.String(project.Color), Pinned: proto.Bool(project.Pinned),
-			KnowledgeSources: &v1.ProjectKnowledgeSources{SpaceIds: project.KnowledgeSpaceIDs},
 		}
 		if project.FolderEntryID != "" {
 			group.FolderEntryId = proto.String(project.FolderEntryID)
@@ -76,9 +76,6 @@ func (s *Server) PutSidebarGroup(ctx context.Context, req *connect.Request[v1.Pu
 	patch := agent.ProjectPatch{
 		Title: &group.Title, Icon: group.Icon, Color: group.Color, Pinned: group.Pinned,
 		Collapsed: &group.Collapsed, FolderEntryID: group.FolderEntryId,
-	}
-	if group.KnowledgeSources != nil {
-		patch.KnowledgeSpaceIDs = append([]string{}, group.KnowledgeSources.SpaceIds...)
 	}
 	state, _, err := s.Agents.PutProject(ctx, account.ID, group.Id, &req.Msg.Version, patch)
 	return response(&v1.PutSidebarGroupResponse{Sidebar: asSidebar(state)}, s.preferenceError(ctx, err))

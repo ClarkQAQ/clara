@@ -201,7 +201,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 	if (len(in.KnowledgeReferences) > 0 || in.KnowledgeEdit || in.KnowledgeContext != nil) && source != nil {
 		return result, ErrInvalid
 	}
-	if in.KnowledgeContext != nil && (in.KnowledgeContext.SpaceID != "" || in.KnowledgeContext.PageID != "") &&
+	if in.KnowledgeContext != nil && (in.KnowledgeContext.PageID != "") &&
 		!knowledgeReferenceWellFormed(*in.KnowledgeContext) {
 		return result, ErrInvalid
 	}

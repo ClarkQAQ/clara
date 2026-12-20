@@ -53,10 +53,7 @@ func TestTransferUploadRelayPlan(t *testing.T) {
 	fixture.request(t, "two", http.MethodGet, plan.URL, nil, http.StatusNotFound)
 	fixture.request(t, "one", http.MethodPost, route, []byte(`{"target":{"kind":"file","path":"/missing-size"}}`), http.StatusBadRequest)
 	fixture.request(t, "one", http.MethodPost, route, []byte(`{"target":{"kind":"file","path":"/oversize"},"size":1048577}`), http.StatusRequestEntityTooLarge)
-	missingRevision := fixture.request(t, "one", http.MethodPost, route, []byte(`{"target":{"kind":"index","path":"/file.md"},"size":1,"overwrite":true}`), http.StatusPreconditionRequired)
-	if reason := missingRevision.Header().Get(apperror.HTTPCodeHeader); reason != "document_revision_required" {
-		t.Fatalf("unexpected missing revision reason %q", reason)
-	}
+	fixture.request(t, "one", http.MethodPost, route, []byte(`{"target":{"kind":"index","path":"/file.md"},"size":1,"overwrite":true}`), http.StatusBadRequest)
 }
 
 func TestTransferUploadRelayChineseMP3LibraryCategory(t *testing.T) {
@@ -163,32 +160,6 @@ func TestTransferUploadRelayVirtualText(t *testing.T) {
 	fixture.request(t, "one", http.MethodGet, "/api/library/entry?id="+memory.ID, nil, http.StatusNotFound)
 	fixture.request(t, "one", http.MethodGet, "/api/library/content?id="+memory.ID, nil, http.StatusNotFound)
 	fixture.request(t, "one", http.MethodGet, "/api/files?path=/MEMORY.md", nil, http.StatusNotFound)
-}
-
-func TestTransferUploadRelaySkillPackArchive(t *testing.T) {
-	fixture := testLibrary(t, 0)
-	const route = "/api/transfers/uploads"
-	pack := createLibraryPack(t, fixture, "one", blob.SkillPacks, "Writing")
-	archive := fixtureZip(t, archiveFile{"sample/SKILL.md", "\u8bf4\u660e", 0}, archiveFile{"sample/empty.txt", "", 0})
-	request := []byte(fmt.Sprintf(`{"target":{"kind":"pack_zip","entryId":%q,"name":"sample.zip"},"size":%d}`, pack.EntryID, len(archive)))
-	response := fixture.request(t, "one", http.MethodPost, route, request, http.StatusOK)
-	var plan transferUploadPlan
-	if err := json.Unmarshal(response.Body.Bytes(), &plan); err != nil {
-		t.Fatal(err)
-	}
-	if plan.Mode != "relay" || plan.Method != http.MethodPost || plan.URL != "/api/library/packs/"+pack.EntryID+"/zip?name=sample.zip" {
-		t.Fatalf("unexpected archive plan: %+v", plan)
-	}
-	fixture.request(t, "one", plan.Method, plan.URL, archive, http.StatusNoContent)
-	store := fixture.app.Blobs
-	content, _, err := store.PackReadVersion(t.Context(), "one", pack.EntryID, "/sample/SKILL.md")
-	if err != nil || string(content) != "\u8bf4\u660e" {
-		t.Fatalf("manifest = %q, %v", content, err)
-	}
-	entry, err := store.PackStat(t.Context(), "one", pack.EntryID, "/sample/empty.txt")
-	if err != nil || entry.Size != 0 || entry.Mode.IsDir() {
-		t.Fatalf("empty archive member = %+v, %v", entry, err)
-	}
 }
 
 func TestTransferUploadPresignedCompletion(t *testing.T) {
@@ -391,16 +362,19 @@ func TestTransferUploadPresignedCompletion(t *testing.T) {
 			t.Fatalf("retired transfers left %d objects and %d copies", len(objects), copies)
 		}
 	})
-	t.Run("shared pack completion", func(t *testing.T) {
-		pack := createLibraryPack(t, fixture, "one", blob.StickerPacks, "Team stickers")
-		invite := createTestShareLink(t, fixture.app, fixture, &v1.ShareTarget{EntryId: pack.EntryID}, blob.ShareEditor)
+	t.Run("shared folder completion", func(t *testing.T) {
+		pack, err := fixture.app.Blobs.CreateLibraryNode(ctx, "one", "folder", "Team stickers", "root")
+		if err != nil {
+			t.Fatal(err)
+		}
+		invite := createTestShareLink(t, fixture.app, fixture, &v1.ShareTarget{EntryId: pack.ID}, blob.ShareEditor)
 		acceptTestShareLink(t, fixture.app, fixture, invite, "two")
 		image, err := base64.StdEncoding.DecodeString("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
 		if err != nil {
 			t.Fatal(err)
 		}
 		target := func(path string) string {
-			return fmt.Sprintf(`{"kind":"pack_sticker","entryId":%q,"path":%q}`, pack.EntryID, path)
+			return fmt.Sprintf(`{"kind":"shared","entryId":%q,"path":%q}`, pack.ID, path)
 		}
 		allowed := prepareAs(t, "two", target("/added.gif"), len(image), "")
 		stage(t, allowed, string(image), http.StatusOK)
@@ -410,16 +384,16 @@ func TestTransferUploadPresignedCompletion(t *testing.T) {
 		if first.Header().Get("ETag") == "" || retry.Header().Get("ETag") != first.Header().Get("ETag") {
 			t.Fatalf("shared upload retry changed the revision: %v, %v", first.Header(), retry.Header())
 		}
-		if body, _, err := fixture.app.Blobs.PackReadVersion(ctx, "one", pack.EntryID, "/added.gif"); err != nil || string(body) != string(image) {
+		if body, err := fixture.app.Blobs.Read(ctx, "one", "/Team stickers/added.gif"); err != nil || string(body) != string(image) {
 			t.Fatalf("shared upload stored %q, %v", body, err)
 		}
 		denied := prepareAs(t, "two", target("/denied.gif"), len(image), "")
 		stage(t, denied, string(image), http.StatusOK)
-		if _, err := fixture.app.Blobs.UpdateMember(ctx, "one", pack.EntryID, "two", blob.ShareViewer); err != nil {
+		if _, err := fixture.app.Blobs.UpdateMember(ctx, "one", pack.ID, "two", blob.ShareViewer); err != nil {
 			t.Fatal(err)
 		}
 		fixture.request(t, "two", http.MethodPost, route+"/"+denied.UploadID+"/complete", nil, http.StatusForbidden)
-		if _, err := fixture.app.Blobs.PackStat(ctx, "one", pack.EntryID, "/denied.gif"); !errors.Is(err, fs.ErrNotExist) {
+		if _, err := fixture.app.Blobs.Stat(ctx, "one", "/Team stickers/denied.gif"); !errors.Is(err, fs.ErrNotExist) {
 			t.Fatalf("upload survived downgrade: %v", err)
 		}
 	})
@@ -442,7 +416,7 @@ func TestTransferUploadPresignedCompletion(t *testing.T) {
 	})
 
 	t.Run("conversation upload", func(t *testing.T) {
-		const name = "/mnt/files/4115adc6-4d3f-489a-a3fd-38de653774a0/report.txt"
+		const name = "/files/4115adc6-4d3f-489a-a3fd-38de653774a0/report.txt"
 		const body = "report attachment"
 		plan := prepare(t, `{"kind":"conversation_upload","path":"`+name+`"}`, len(body), "")
 		stage(t, plan, body, http.StatusOK)
@@ -468,28 +442,6 @@ func TestTransferUploadPresignedCompletion(t *testing.T) {
 			t.Fatalf("staged upload appeared in conversation files: %+v, %v", files, err)
 		}
 	})
-
-	pack := createLibraryPack(t, fixture, "one", blob.SkillPacks, "Writing")
-	skills := fixture.app.Blobs.Scope(blob.SkillPacks)
-	if err := skills.Write(ctx, "one", "/Writing/writing/SKILL.md", []byte("old rules"), 0600, true, false); err != nil {
-		t.Fatal(err)
-	}
-	archive := fixtureZip(t, archiveFile{"SKILL.md", "new rules", 0})
-	plan = prepare(t, fmt.Sprintf(`{"kind":"pack_zip","entryId":%q,"name":"writing.zip"}`, pack.EntryID), len(archive), "")
-	stage(t, plan, string(archive), http.StatusOK)
-	complete = route + "/" + plan.UploadID + "/complete"
-	conflict := fixture.request(t, "one", http.MethodPost, complete, nil, http.StatusConflict)
-	var confirmation skillConflicts
-	if err := json.Unmarshal(conflict.Body.Bytes(), &confirmation); err != nil || len(confirmation.Conflicts) != 1 || confirmation.Revision == "" {
-		t.Fatalf("expected skill overwrite confirmation: %+v, %v", confirmation, err)
-	}
-	decision := []byte(fmt.Sprintf(`{"revision":%q}`, confirmation.Revision))
-	fixture.request(t, "one", http.MethodPost, complete, decision, http.StatusNoContent)
-	fixture.request(t, "one", http.MethodPost, complete, decision, http.StatusNoContent)
-	content, err = skills.Read(ctx, "one", "/Writing/writing/SKILL.md")
-	if err != nil || string(content) != "new rules" {
-		t.Fatalf("published skill = %q, %v", content, err)
-	}
 
 	t.Run("resident instructions", func(t *testing.T) {
 		const endpoint = "/api/library/resident-instructions"
@@ -587,7 +539,7 @@ func verifyTypedUpload(t *testing.T, fixture libraryFixture, upload func(string,
 	body := testPDFBody(testPDFSize)
 	upload(body, setPDF)
 	files := agentfs.Files{Store: store, Account: "one"}
-	source, err := files.ReadFileSource(ctx, "local:///mnt/space/unnamed", 0)
+	source, err := files.ReadFileSource(ctx, "local:///mnt/unnamed", 0)
 	if err != nil || string(source.Data) != body || source.Kind != "pdf" {
 		t.Fatalf("read received file: %d bytes, %v", len(source.Data), err)
 	}
@@ -596,7 +548,7 @@ func verifyTypedUpload(t *testing.T, fixture libraryFixture, upload func(string,
 		t.Fatal(err)
 	}
 	setPDF(0)
-	if _, err := files.Open(ctx, "local:///mnt/space/unnamed"); !errors.Is(err, blob.ErrTreeLimit) {
+	if _, err := files.Open(ctx, "local:///mnt/unnamed"); !errors.Is(err, blob.ErrTreeLimit) {
 		t.Fatalf("reset left streamed content available: %v", err)
 	}
 	if err := files.ValidateFileSource(ctx, source, 0); !errors.Is(err, agentfs.ErrFileSourceTooLarge) {
@@ -606,7 +558,7 @@ func verifyTypedUpload(t *testing.T, fixture libraryFixture, upload func(string,
 	if err := store.Rename(ctx, "one", "/unnamed", "/renamed.txt"); err != nil {
 		t.Fatal(err)
 	}
-	renamed, err := files.ReadFileSource(ctx, "local:///mnt/space/renamed.txt", 0)
+	renamed, err := files.ReadFileSource(ctx, "local:///mnt/renamed.txt", 0)
 	if err != nil || renamed.Kind != "pdf" {
 		t.Fatalf("renamed file: %q, %v", renamed.Kind, err)
 	}

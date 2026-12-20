@@ -28,6 +28,7 @@ import (
 	"clara/internal/weborigin"
 	"clara/pkg/appwire"
 	"clara/web"
+
 	"connectrpc.com/connect"
 	"github.com/labstack/echo/v5"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -90,9 +91,9 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 				cloudv1connect.CloudServiceSendMessageProcedure, cloudv1connect.CloudServiceSendClaraMessageProcedure,
 				cloudv1connect.CloudServiceRegenerateReplyProcedure, cloudv1connect.CloudServiceAnswerQuestionProcedure,
 				cloudv1connect.CloudServiceSearchMessagesProcedure, cloudv1connect.CloudServicePutSidebarGroupProcedure,
-				cloudv1connect.CloudServicePutTickSubscriptionProcedure, cloudv1connect.KnowledgeSpacesServiceListSpacesProcedure,
-				cloudv1connect.KnowledgeSpacesServiceSearchPagesProcedure, cloudv1connect.KnowledgeSpacesServiceCreatePageProcedure,
-				cloudv1connect.KnowledgeSpacesServiceUpdateSpaceProcedure, cloudv1connect.KnowledgeSpacesServiceApplyPageStepsProcedure:
+				cloudv1connect.CloudServicePutTickSubscriptionProcedure,
+				cloudv1connect.PagesServiceSearchPagesProcedure, cloudv1connect.PagesServiceCreatePageProcedure,
+				cloudv1connect.PagesServiceApplyPageStepsProcedure:
 				return []connect.HandlerOption{connect.WithReadMaxBytes(0)}
 			}
 			return nil
@@ -101,8 +102,8 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 	}
 	prefix, handler := cloudv1connect.NewCloudServiceHandler(s, options...)
 	registerRPC(api, prefix, withWebOrigin(withSecurityAudit(handler)), v1.File_cloud_v1_cloud_proto.Services().ByName("CloudService"))
-	prefix, handler = cloudv1connect.NewKnowledgeSpacesServiceHandler(s, options...)
-	registerRPC(api, prefix, handler, v1.File_cloud_v1_knowledge_spaces_proto.Services().ByName("KnowledgeSpacesService"))
+	prefix, handler = cloudv1connect.NewPagesServiceHandler(s, options...)
+	registerRPC(api, prefix, handler, v1.File_cloud_v1_pages_proto.Services().ByName("PagesService"))
 	prefix, handler = cloudv1connect.NewAccountStorageServiceHandler(s, options...)
 	registerRPC(api, prefix, handler, v1.File_cloud_v1_account_storage_proto.Services().ByName("AccountStorageService"))
 	prefix, handler = cloudv1connect.NewSharingServiceHandler(s, options...)
@@ -119,7 +120,7 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 	api.POST("/transfers/downloads", echo.WrapHandler(s.libraryAuth(s.prepareTransferDownload)))
 	api.POST("/automations/:id/inbox", echo.WrapHandler(http.HandlerFunc(s.automationInbox)))
 	s.libraryRoutes(api)
-	s.knowledgeRoutes(api)
+
 	api.Match([]string{http.MethodGet, http.MethodHead, http.MethodPut, http.MethodPost, http.MethodDelete}, "/storage/shared/:id", s.sharedStorageFile)
 	registerGet(api, "/library/download/:ticket", http.HandlerFunc(s.ticketDownload))
 	registerGet(api, "/admin/request-logs/export/:ticket", http.HandlerFunc(s.downloadRequestLogs))

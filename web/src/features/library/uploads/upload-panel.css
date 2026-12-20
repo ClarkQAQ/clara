@@ -200,3 +200,15 @@
     margin-block-end: max(12px, env(safe-area-inset-bottom));
   }
 }
+
+.archive-conflicts {
+  max-height: 40dvh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.archive-choices {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}

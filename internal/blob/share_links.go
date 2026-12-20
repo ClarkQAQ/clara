@@ -19,7 +19,6 @@ import (
 	"clara/internal/db/ent/sharelinkremoval"
 	"clara/internal/db/ent/storagechange"
 	"clara/internal/db/ent/storagegrant"
-	"clara/internal/db/ent/wikispace"
 	"clara/internal/secret"
 )
 
@@ -35,7 +34,7 @@ const (
 	ShareLinkRoleChanged   = "role_changed"
 )
 
-type ShareTarget struct{ EntryID, SpaceID string }
+type ShareTarget struct{ EntryID string }
 
 type ShareLinkOptions struct {
 	Role                   string
@@ -48,7 +47,7 @@ type ShareLink struct {
 }
 
 type ShareLinkPreview struct {
-	Status, Name, Kind, OwnerName, Role, EntryID, SpaceID string
+	Status, Name, Kind, OwnerName, Role, EntryID string
 }
 
 func validShareLinkOptions(options ShareLinkOptions, now int64) bool {
@@ -97,22 +96,7 @@ func validShareLinkToken(token string) bool {
 }
 
 func ownedLinkResource(ctx context.Context, client *ent.Client, actor string, target ShareTarget) (*ent.File, error) {
-	switch {
-	case target.EntryID != "" && target.SpaceID == "":
-		return ownedShareNode(ctx, client, actor, target.EntryID)
-	case target.SpaceID != "" && target.EntryID == "":
-		space, err := client.WikiSpace.Query().Where(wikispace.IDEQ(target.SpaceID), wikispace.OwnerIDEQ(actor), wikispace.DeletedAtEQ(0)).Only(ctx)
-		if err != nil {
-			return nil, fileError(err)
-		}
-		node, err := loadShareNode(ctx, client, space.StorageNodeID, true)
-		if err == nil && (node.Kind != string(Knowledge) || node.AccountID != actor || string(node.Path) != "/"+space.ID) {
-			err = fs.ErrNotExist
-		}
-		return node, err
-	default:
-		return nil, fs.ErrInvalid
-	}
+	return ownedShareNode(ctx, client, actor, target.EntryID)
 }
 
 func (s *Store) CreateShareLink(ctx context.Context, actor string, target ShareTarget, options ShareLinkOptions, box *secret.Box) (ShareLink, error) {
@@ -223,7 +207,7 @@ func linkedResource(ctx context.Context, client *ent.Client, link *ent.ShareLink
 		return nil, preview, nil
 	}
 	node, err := client.File.Query().Where(file.IDEQ(link.NodeID), file.AccountIDEQ(link.OwnerID)).Only(ctx)
-	if ent.IsNotFound(err) || err == nil && !shareableNode(node, true) {
+	if ent.IsNotFound(err) || err == nil && !shareableNode(node) {
 		return nil, preview, nil
 	}
 	if err != nil {
@@ -232,19 +216,10 @@ func linkedResource(ctx context.Context, client *ent.Client, link *ent.ShareLink
 	preview.Name = strings.ToValidUTF8(path.Base(string(node.Path)), "\uFFFD")
 	preview.OwnerName = link.Edges.Owner.DisplayName
 	preview.Role = link.Role
-	switch kind := Scope(node.Kind); {
-	case kind == Knowledge:
-		space, err := client.WikiSpace.Query().Where(wikispace.IDEQ(preview.Name), wikispace.StorageNodeIDEQ(node.ID),
-			wikispace.OwnerIDEQ(link.OwnerID), wikispace.DeletedAtEQ(0)).Only(ctx)
-		if ent.IsNotFound(err) {
-			return nil, ShareLinkPreview{Status: ShareLinkInvalid}, nil
-		}
-		if err != nil {
-			return nil, preview, err
-		}
-		preview.Name, preview.Kind = space.Name, "space"
-	case kind.isPack():
-		preview.Kind = string(kind)
+	switch {
+	case node.MediaClass == "page" || node.MediaClass == "skill":
+		preview.Kind = node.MediaClass
+		preview.Name = node.LibraryName
 	case fs.FileMode(node.Mode).IsDir():
 		preview.Kind = "folder"
 	default:
@@ -255,11 +230,7 @@ func linkedResource(ctx context.Context, client *ent.Client, link *ent.ShareLink
 
 func openLinkedResource(preview *ShareLinkPreview, node *ent.File, status, role string) {
 	preview.Status, preview.Role = status, role
-	if preview.Kind == "space" {
-		preview.SpaceID = path.Base(string(node.Path))
-	} else {
-		preview.EntryID = node.PublicID
-	}
+	preview.EntryID = node.PublicID
 }
 
 func inspectShareLink(ctx context.Context, client *ent.Client, actor string, link *ent.ShareLink, now int64) (*ent.File, ShareLinkPreview, bool, error) {
@@ -380,7 +351,7 @@ func (s *Store) AcceptShareLink(ctx context.Context, actor, token, confirmedRole
 }
 
 func (s *Store) joinLinkedResource(ctx context.Context, tx *ent.Tx, actor string, link *ent.ShareLink, node *ent.File, now int64, claimed bool) error {
-	sequence, err := tx.StorageChange.Query().Where(storagechange.AccountIDEQ(link.OwnerID), storagechange.ScopeEQ(node.Kind)).
+	sequence, err := tx.StorageChange.Query().Where(storagechange.AccountIDEQ(link.OwnerID), storagechange.ScopeEQ(node.Namespace)).
 		Order(ent.Desc(storagechange.FieldID)).FirstID(ctx)
 	if err != nil && !ent.IsNotFound(err) {
 		return err

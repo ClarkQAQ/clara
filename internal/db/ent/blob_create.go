@@ -5,10 +5,9 @@ package ent
 import (
 	"clara/internal/db/ent/blob"
 	"clara/internal/db/ent/file"
-	"clara/internal/db/ent/indexdocument"
-	"clara/internal/db/ent/specialfile"
 	"clara/internal/db/ent/trashfile"
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 
@@ -29,6 +28,12 @@ type BlobCreate struct {
 // SetChecksum sets the "checksum" field.
 func (_c *BlobCreate) SetChecksum(v int64) *BlobCreate {
 	_c.mutation.SetChecksum(v)
+	return _c
+}
+
+// SetImageMeta sets the "image_meta" field.
+func (_c *BlobCreate) SetImageMeta(v jsontext.Value) *BlobCreate {
+	_c.mutation.SetImageMeta(v)
 	return _c
 }
 
@@ -77,40 +82,6 @@ func (_c *BlobCreate) AddFiles(v ...*File) *BlobCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddFileIDs(ids...)
-}
-
-// SetIndexDocumentsID sets the "index_documents" edge to the IndexDocument entity by ID.
-func (_c *BlobCreate) SetIndexDocumentsID(id int64) *BlobCreate {
-	_c.mutation.SetIndexDocumentsID(id)
-	return _c
-}
-
-// SetNillableIndexDocumentsID sets the "index_documents" edge to the IndexDocument entity by ID if the given value is not nil.
-func (_c *BlobCreate) SetNillableIndexDocumentsID(id *int64) *BlobCreate {
-	if id != nil {
-		_c = _c.SetIndexDocumentsID(*id)
-	}
-	return _c
-}
-
-// SetIndexDocuments sets the "index_documents" edge to the IndexDocument entity.
-func (_c *BlobCreate) SetIndexDocuments(v *IndexDocument) *BlobCreate {
-	return _c.SetIndexDocumentsID(v.ID)
-}
-
-// AddSpecialFileIDs adds the "special_files" edge to the SpecialFile entity by IDs.
-func (_c *BlobCreate) AddSpecialFileIDs(ids ...int64) *BlobCreate {
-	_c.mutation.AddSpecialFileIDs(ids...)
-	return _c
-}
-
-// AddSpecialFiles adds the "special_files" edges to the SpecialFile entity.
-func (_c *BlobCreate) AddSpecialFiles(v ...*SpecialFile) *BlobCreate {
-	ids := make([]int64, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _c.AddSpecialFileIDs(ids...)
 }
 
 // AddTrashFileIDs adds the "trash_files" edge to the TrashFile entity by IDs.
@@ -228,6 +199,10 @@ func (_c *BlobCreate) createSpec() (*Blob, *sqlgraph.CreateSpec) {
 		_spec.SetField(blob.FieldChecksum, field.TypeInt64, value)
 		_node.Checksum = value
 	}
+	if value, ok := _c.mutation.ImageMeta(); ok {
+		_spec.SetField(blob.FieldImageMeta, field.TypeJSON, value)
+		_node.ImageMeta = value
+	}
 	if value, ok := _c.mutation.Size(); ok {
 		_spec.SetField(blob.FieldSize, field.TypeInt64, value)
 		_node.Size = value
@@ -249,38 +224,6 @@ func (_c *BlobCreate) createSpec() (*Blob, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(file.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges = append(_spec.Edges, edge)
-	}
-	if nodes := _c.mutation.IndexDocumentsIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2O,
-			Inverse: false,
-			Table:   blob.IndexDocumentsTable,
-			Columns: []string{blob.IndexDocumentsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(indexdocument.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges = append(_spec.Edges, edge)
-	}
-	if nodes := _c.mutation.SpecialFilesIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   blob.SpecialFilesTable,
-			Columns: []string{blob.SpecialFilesColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(specialfile.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {
@@ -371,6 +314,24 @@ func (u *BlobUpsert) UpdateChecksum() *BlobUpsert {
 // AddChecksum adds v to the "checksum" field.
 func (u *BlobUpsert) AddChecksum(v int64) *BlobUpsert {
 	u.Add(blob.FieldChecksum, v)
+	return u
+}
+
+// SetImageMeta sets the "image_meta" field.
+func (u *BlobUpsert) SetImageMeta(v jsontext.Value) *BlobUpsert {
+	u.Set(blob.FieldImageMeta, v)
+	return u
+}
+
+// UpdateImageMeta sets the "image_meta" field to the value that was provided on create.
+func (u *BlobUpsert) UpdateImageMeta() *BlobUpsert {
+	u.SetExcluded(blob.FieldImageMeta)
+	return u
+}
+
+// ClearImageMeta clears the value of the "image_meta" field.
+func (u *BlobUpsert) ClearImageMeta() *BlobUpsert {
+	u.SetNull(blob.FieldImageMeta)
 	return u
 }
 
@@ -479,6 +440,27 @@ func (u *BlobUpsertOne) AddChecksum(v int64) *BlobUpsertOne {
 func (u *BlobUpsertOne) UpdateChecksum() *BlobUpsertOne {
 	return u.Update(func(s *BlobUpsert) {
 		s.UpdateChecksum()
+	})
+}
+
+// SetImageMeta sets the "image_meta" field.
+func (u *BlobUpsertOne) SetImageMeta(v jsontext.Value) *BlobUpsertOne {
+	return u.Update(func(s *BlobUpsert) {
+		s.SetImageMeta(v)
+	})
+}
+
+// UpdateImageMeta sets the "image_meta" field to the value that was provided on create.
+func (u *BlobUpsertOne) UpdateImageMeta() *BlobUpsertOne {
+	return u.Update(func(s *BlobUpsert) {
+		s.UpdateImageMeta()
+	})
+}
+
+// ClearImageMeta clears the value of the "image_meta" field.
+func (u *BlobUpsertOne) ClearImageMeta() *BlobUpsertOne {
+	return u.Update(func(s *BlobUpsert) {
+		s.ClearImageMeta()
 	})
 }
 
@@ -760,6 +742,27 @@ func (u *BlobUpsertBulk) AddChecksum(v int64) *BlobUpsertBulk {
 func (u *BlobUpsertBulk) UpdateChecksum() *BlobUpsertBulk {
 	return u.Update(func(s *BlobUpsert) {
 		s.UpdateChecksum()
+	})
+}
+
+// SetImageMeta sets the "image_meta" field.
+func (u *BlobUpsertBulk) SetImageMeta(v jsontext.Value) *BlobUpsertBulk {
+	return u.Update(func(s *BlobUpsert) {
+		s.SetImageMeta(v)
+	})
+}
+
+// UpdateImageMeta sets the "image_meta" field to the value that was provided on create.
+func (u *BlobUpsertBulk) UpdateImageMeta() *BlobUpsertBulk {
+	return u.Update(func(s *BlobUpsert) {
+		s.UpdateImageMeta()
+	})
+}
+
+// ClearImageMeta clears the value of the "image_meta" field.
+func (u *BlobUpsertBulk) ClearImageMeta() *BlobUpsertBulk {
+	return u.Update(func(s *BlobUpsert) {
+		s.ClearImageMeta()
 	})
 }
 

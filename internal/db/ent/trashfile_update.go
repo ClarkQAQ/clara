@@ -60,16 +60,30 @@ func (_u *TrashFileUpdate) SetNillableItemID(v *string) *TrashFileUpdate {
 	return _u
 }
 
-// SetKind sets the "kind" field.
-func (_u *TrashFileUpdate) SetKind(v string) *TrashFileUpdate {
-	_u.mutation.SetKind(v)
+// SetNamespace sets the "namespace" field.
+func (_u *TrashFileUpdate) SetNamespace(v string) *TrashFileUpdate {
+	_u.mutation.SetNamespace(v)
 	return _u
 }
 
-// SetNillableKind sets the "kind" field if the given value is not nil.
-func (_u *TrashFileUpdate) SetNillableKind(v *string) *TrashFileUpdate {
+// SetNillableNamespace sets the "namespace" field if the given value is not nil.
+func (_u *TrashFileUpdate) SetNillableNamespace(v *string) *TrashFileUpdate {
 	if v != nil {
-		_u.SetKind(*v)
+		_u.SetNamespace(*v)
+	}
+	return _u
+}
+
+// SetMediaClass sets the "media_class" field.
+func (_u *TrashFileUpdate) SetMediaClass(v string) *TrashFileUpdate {
+	_u.mutation.SetMediaClass(v)
+	return _u
+}
+
+// SetNillableMediaClass sets the "media_class" field if the given value is not nil.
+func (_u *TrashFileUpdate) SetNillableMediaClass(v *string) *TrashFileUpdate {
+	if v != nil {
+		_u.SetMediaClass(*v)
 	}
 	return _u
 }
@@ -258,16 +272,16 @@ func (_u *TrashFileUpdate) AddMetaRevision(v int64) *TrashFileUpdate {
 	return _u
 }
 
-// SetSearchText sets the "search_text" field.
-func (_u *TrashFileUpdate) SetSearchText(v string) *TrashFileUpdate {
-	_u.mutation.SetSearchText(v)
+// SetOkfHeader sets the "okf_header" field.
+func (_u *TrashFileUpdate) SetOkfHeader(v string) *TrashFileUpdate {
+	_u.mutation.SetOkfHeader(v)
 	return _u
 }
 
-// SetNillableSearchText sets the "search_text" field if the given value is not nil.
-func (_u *TrashFileUpdate) SetNillableSearchText(v *string) *TrashFileUpdate {
+// SetNillableOkfHeader sets the "okf_header" field if the given value is not nil.
+func (_u *TrashFileUpdate) SetNillableOkfHeader(v *string) *TrashFileUpdate {
 	if v != nil {
-		_u.SetSearchText(*v)
+		_u.SetOkfHeader(*v)
 	}
 	return _u
 }
@@ -413,8 +427,11 @@ func (_u *TrashFileUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.PublicID(); ok {
 		_spec.SetField(trashfile.FieldPublicID, field.TypeString, value)
 	}
-	if value, ok := _u.mutation.Kind(); ok {
-		_spec.SetField(trashfile.FieldKind, field.TypeString, value)
+	if value, ok := _u.mutation.Namespace(); ok {
+		_spec.SetField(trashfile.FieldNamespace, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.MediaClass(); ok {
+		_spec.SetField(trashfile.FieldMediaClass, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.LibraryParentID(); ok {
 		_spec.SetField(trashfile.FieldLibraryParentID, field.TypeInt64, value)
@@ -469,8 +486,8 @@ func (_u *TrashFileUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.AddedMetaRevision(); ok {
 		_spec.AddField(trashfile.FieldMetaRevision, field.TypeInt64, value)
 	}
-	if value, ok := _u.mutation.SearchText(); ok {
-		_spec.SetField(trashfile.FieldSearchText, field.TypeString, value)
+	if value, ok := _u.mutation.OkfHeader(); ok {
+		_spec.SetField(trashfile.FieldOkfHeader, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.PathHash(); ok {
 		_spec.SetField(trashfile.FieldPathHash, field.TypeBytes, value)
@@ -589,16 +606,30 @@ func (_u *TrashFileUpdateOne) SetNillableItemID(v *string) *TrashFileUpdateOne {
 	return _u
 }
 
-// SetKind sets the "kind" field.
-func (_u *TrashFileUpdateOne) SetKind(v string) *TrashFileUpdateOne {
-	_u.mutation.SetKind(v)
+// SetNamespace sets the "namespace" field.
+func (_u *TrashFileUpdateOne) SetNamespace(v string) *TrashFileUpdateOne {
+	_u.mutation.SetNamespace(v)
 	return _u
 }
 
-// SetNillableKind sets the "kind" field if the given value is not nil.
-func (_u *TrashFileUpdateOne) SetNillableKind(v *string) *TrashFileUpdateOne {
+// SetNillableNamespace sets the "namespace" field if the given value is not nil.
+func (_u *TrashFileUpdateOne) SetNillableNamespace(v *string) *TrashFileUpdateOne {
 	if v != nil {
-		_u.SetKind(*v)
+		_u.SetNamespace(*v)
+	}
+	return _u
+}
+
+// SetMediaClass sets the "media_class" field.
+func (_u *TrashFileUpdateOne) SetMediaClass(v string) *TrashFileUpdateOne {
+	_u.mutation.SetMediaClass(v)
+	return _u
+}
+
+// SetNillableMediaClass sets the "media_class" field if the given value is not nil.
+func (_u *TrashFileUpdateOne) SetNillableMediaClass(v *string) *TrashFileUpdateOne {
+	if v != nil {
+		_u.SetMediaClass(*v)
 	}
 	return _u
 }
@@ -787,16 +818,16 @@ func (_u *TrashFileUpdateOne) AddMetaRevision(v int64) *TrashFileUpdateOne {
 	return _u
 }
 
-// SetSearchText sets the "search_text" field.
-func (_u *TrashFileUpdateOne) SetSearchText(v string) *TrashFileUpdateOne {
-	_u.mutation.SetSearchText(v)
+// SetOkfHeader sets the "okf_header" field.
+func (_u *TrashFileUpdateOne) SetOkfHeader(v string) *TrashFileUpdateOne {
+	_u.mutation.SetOkfHeader(v)
 	return _u
 }
 
-// SetNillableSearchText sets the "search_text" field if the given value is not nil.
-func (_u *TrashFileUpdateOne) SetNillableSearchText(v *string) *TrashFileUpdateOne {
+// SetNillableOkfHeader sets the "okf_header" field if the given value is not nil.
+func (_u *TrashFileUpdateOne) SetNillableOkfHeader(v *string) *TrashFileUpdateOne {
 	if v != nil {
-		_u.SetSearchText(*v)
+		_u.SetOkfHeader(*v)
 	}
 	return _u
 }
@@ -972,8 +1003,11 @@ func (_u *TrashFileUpdateOne) sqlSave(ctx context.Context) (_node *TrashFile, er
 	if value, ok := _u.mutation.PublicID(); ok {
 		_spec.SetField(trashfile.FieldPublicID, field.TypeString, value)
 	}
-	if value, ok := _u.mutation.Kind(); ok {
-		_spec.SetField(trashfile.FieldKind, field.TypeString, value)
+	if value, ok := _u.mutation.Namespace(); ok {
+		_spec.SetField(trashfile.FieldNamespace, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.MediaClass(); ok {
+		_spec.SetField(trashfile.FieldMediaClass, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.LibraryParentID(); ok {
 		_spec.SetField(trashfile.FieldLibraryParentID, field.TypeInt64, value)
@@ -1028,8 +1062,8 @@ func (_u *TrashFileUpdateOne) sqlSave(ctx context.Context) (_node *TrashFile, er
 	if value, ok := _u.mutation.AddedMetaRevision(); ok {
 		_spec.AddField(trashfile.FieldMetaRevision, field.TypeInt64, value)
 	}
-	if value, ok := _u.mutation.SearchText(); ok {
-		_spec.SetField(trashfile.FieldSearchText, field.TypeString, value)
+	if value, ok := _u.mutation.OkfHeader(); ok {
+		_spec.SetField(trashfile.FieldOkfHeader, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.PathHash(); ok {
 		_spec.SetField(trashfile.FieldPathHash, field.TypeBytes, value)

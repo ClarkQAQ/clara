@@ -29,21 +29,21 @@
 .shell[data-page="spaces"] .library-managed-row {
   min-height:var(--library-row-height); padding:8px; font-size:1rem; line-height:calc(20 / 14);
 }
-.shell[data-page="spaces"] :is(.library-file-row,.library-managed-row,.wiki-page-list > li,.wiki-attachment-list > li) {
+.shell[data-page="spaces"] :is(.library-file-row,.library-managed-row,.wiki-page-list > li) {
   border-bottom:1px solid transparent;
   border-radius:12px;
   background:linear-gradient(var(--library-row-divider,var(--line)) 0 0) center bottom / calc(100% - 16px) 1px no-repeat border-box;
 }
-.shell[data-page="spaces"] :is(.library-managed-row,.wiki-page-list > li,.wiki-attachment-list > li):is(
+.shell[data-page="spaces"] :is(.library-managed-row,.wiki-page-list > li):is(
   :hover,:focus-visible,:has(:focus-visible,[aria-expanded="true"],> input[type="checkbox"]:checked)
 ),
 .shell[data-page="spaces"] .library-entry:is(:hover,:has(:focus-visible,[aria-expanded="true"])) > .library-file-row {
   --library-row-divider:transparent;
   background-color:var(--hover);
 }
-.shell[data-page="spaces"] :is(.library-managed-row,.wiki-page-list > li,.wiki-attachment-list > li):has(
-  + :is(.library-managed-row,.wiki-page-list > li,.wiki-attachment-list > li):is(:hover,:focus-visible),
-  + :is(.library-managed-row,.wiki-page-list > li,.wiki-attachment-list > li) :is(:focus-visible,[aria-expanded="true"]),
+.shell[data-page="spaces"] :is(.library-managed-row,.wiki-page-list > li):has(
+  + :is(.library-managed-row,.wiki-page-list > li):is(:hover,:focus-visible),
+  + :is(.library-managed-row,.wiki-page-list > li) :is(:focus-visible,[aria-expanded="true"]),
   + .library-managed-row > input[type="checkbox"]:checked
 ),
 .shell[data-page="spaces"] .library-entry:has(
@@ -236,7 +236,6 @@
   align-items: flex-start;
 }
 .memory-editor-path { display:block; overflow-wrap:anywhere; margin-bottom:10px; }
-.memory-library .library-managed-name small { color:var(--muted); }
 
 @media (max-width:760px) {
   .library-managed-row { gap:6px; padding-inline:1px; }

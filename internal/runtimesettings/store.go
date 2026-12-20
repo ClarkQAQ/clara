@@ -11,6 +11,7 @@ import (
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/runtimesetting"
 	"clara/internal/db/entstore"
+
 	"entgo.io/ent/dialect"
 )
 
@@ -27,14 +28,6 @@ func Open(ctx context.Context, db *entstore.Store) (*Store, error) {
 
 // OpenWithDefaults seeds missing settings without replacing saved values.
 func OpenWithDefaults(ctx context.Context, db *entstore.Store, initial Values) (*Store, error) {
-	return open(ctx, db, initial, "")
-}
-
-func OpenWithLegacyTickInterval(ctx context.Context, db *entstore.Store, interval string) (*Store, error) {
-	return open(ctx, db, Defaults(), interval)
-}
-
-func open(ctx context.Context, db *entstore.Store, initial Values, legacyInterval string) (*Store, error) {
 	store := &Store{db: db}
 	var values Values
 	err := db.Write(ctx, func(tx *ent.Tx) error {
@@ -43,37 +36,14 @@ func open(ctx context.Context, db *entstore.Store, initial Values, legacyInterva
 			return err
 		}
 		if row != nil {
-			if err := migrateLimits(ctx, tx, row); err != nil {
-				return err
-			}
-		}
-		// Ent initializes the new interval column to zero on existing installations.
-		if row != nil && row.TickIntervalNs != 0 {
 			values, err = readValues(row)
 			return err
-		}
-		if legacyInterval != "" {
-			initial.Agent.TickInterval, err = time.ParseDuration(legacyInterval)
-			if err != nil || initial.Agent.TickInterval < time.Millisecond {
-				return fmt.Errorf("AGENT_TICK_INTERVAL must be a duration of at least 1ms")
-			}
-		}
-		if row != nil {
-			row.TickIntervalNs = int64(initial.Agent.TickInterval)
-			values, err = readValues(row)
-			if err != nil {
-				return err
-			}
-			return tx.RuntimeSetting.UpdateOneID(singletonID).SetTickIntervalNs(row.TickIntervalNs).Exec(ctx)
 		}
 		initial.Revision = 0
 		if err := initial.normalize(); err != nil {
 			return err
 		}
-		// Legacy speech columns are still required when creating the singleton.
-		create := tx.RuntimeSetting.Create().SetID(singletonID).
-			SetSpeechVoices([]byte("[]")).SetSpeechDefaultVoice("").SetSpeechInstruction("").
-			SetSpeechCfgScale(0).SetSpeechSeed(0).SetSpeechRequestTimeoutNs(0).SetSpeechMaxAudioBytes(0)
+		create := tx.RuntimeSetting.Create().SetID(singletonID)
 		if err := setValues(create.Mutation(), initial); err != nil {
 			return err
 		}

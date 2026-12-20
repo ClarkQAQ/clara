@@ -23,6 +23,10 @@ type DownloadContent struct {
 	empty     bool
 }
 
+func EmptyDocument(name string) DownloadContent {
+	return DownloadContent{Entry: Entry{Path: name, Mode: 0600}, Revision: emptyDigest, empty: true}
+}
+
 func (s *ScopedStore) DownloadMetadata(ctx context.Context, account, name string) (DownloadContent, error) {
 	name, err := s.clean(name)
 	if err != nil {
@@ -35,7 +39,7 @@ func (s *ScopedStore) DownloadMetadata(ctx context.Context, account, name string
 	err = s.db.Read(ctx, func(tx *ent.Tx) error {
 		entry, err := s.findFile(ctx, tx.Client(), account, name)
 		if err == fs.ErrNotExist && s.kind.virtualTextFile() {
-			content = DownloadContent{Entry: Entry{Path: name, Mode: 0600}, Revision: emptyDigest, empty: true}
+			content = EmptyDocument(name)
 			return nil
 		}
 		if err != nil {

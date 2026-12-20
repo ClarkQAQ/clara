@@ -1,6 +1,8 @@
 package schema
 
 import (
+	"encoding/json"
+
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
@@ -21,6 +23,7 @@ func (Blob) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").StorageKey("digest").NotEmpty(),
 		field.Int64("checksum"),
+		field.JSON("image_meta", json.RawMessage{}).Optional(),
 		field.Int64("size"),
 		field.Int64("created_at").Default(0).Immutable(),
 		field.Int64("touched_at"),
@@ -38,8 +41,6 @@ func (Blob) Indexes() []ent.Index {
 func (Blob) Edges() []ent.Edge {
 	return []ent.Edge{
 		edge.To("files", File.Type),
-		edge.To("index_documents", IndexDocument.Type).Unique().Annotations(entsql.OnDelete(entsql.Cascade)),
-		edge.To("special_files", SpecialFile.Type),
 		edge.To("trash_files", TrashFile.Type),
 	}
 }

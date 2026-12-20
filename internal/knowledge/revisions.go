@@ -3,26 +3,22 @@ package knowledge
 import (
 	"context"
 	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"io/fs"
 	"math"
+	"slices"
+	"sync"
 	"time"
 
 	"clara/internal/blob"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/wikipage"
-	"clara/internal/db/ent/wikirevision"
-	"clara/internal/db/entstore"
-
 	"clara/internal/id"
 )
 
 type ApplyInput struct {
-	BaseRevision          int64
-	OperationID, ClientID string
-	Steps                 []json.RawMessage
-	Markdown              *string
+	BaseRevision                     int64
+	SessionID, OperationID, ClientID string
+	Steps                            []json.RawMessage
+	Markdown                         *string
 }
 
 type StepBatch struct {
@@ -36,187 +32,109 @@ type ApplyResult struct {
 	Batch StepBatch
 }
 
-type SavePageInput struct {
-	BaseRevision                    int64
-	OperationID, ClientID, Markdown string
-	ReceiptHash                     string
+type edit struct {
+	operation string
+	actor     string
+	hash      [sha256.Size]byte
+	batch     StepBatch
 }
 
-type editInput struct {
-	baseRevision                      int64
-	operationID, clientID, kind, hash string
-	receiptHash                       string
-	steps                             []json.RawMessage
-	markdown                          *string
-}
-
+// This is a replay window for live clients. Older or disconnected clients
+// receive the complete current file instead of a partial replay.
 const maxCollaborationLookback = 500
 
-func (s *Service) Apply(ctx context.Context, actor, spaceID, pageID string, input ApplyInput) (ApplyResult, error) {
-	if input.Markdown != nil {
-		if len(input.Steps) != 0 {
-			return ApplyResult{}, fs.ErrInvalid
+type session struct {
+	mu         sync.Mutex
+	references int
+	manifest   string
+	idle       *time.Timer
+	page       Page
+	doc        blob.EditorDocument
+	version    fileVersion
+	edits      []edit
+	changed    chan struct{}
+	agents     []AgentEdit
+	lastAgent  AgentEdit
+}
+
+// Serialize operations by file ID. Idle sessions can be discarded safely
+// because a new session cannot accept steps based on an old snapshot.
+func (s *Service) lock(pageID string) (*session, func()) {
+	s.mu.Lock()
+	ed := s.sessions[pageID]
+	if ed == nil {
+		ed = &session{changed: make(chan struct{})}
+		s.sessions[pageID] = ed
+	}
+	ed.references++
+	if ed.idle != nil {
+		ed.idle.Stop()
+		ed.idle = nil
+	}
+	s.mu.Unlock()
+	ed.mu.Lock()
+	return ed, func() {
+		s.mu.Lock()
+		if ed.version.kind == "skill" && ed.manifest != ed.version.id {
+			delete(s.manifests, ed.manifest)
+			ed.manifest = ed.version.id
+			s.manifests[ed.manifest] = pageID
 		}
-		return s.editPage(ctx, actor, spaceID, pageID, editInput{
-			baseRevision: input.BaseRevision, operationID: input.OperationID, clientID: input.ClientID,
-			kind: "markdown", hash: requestHash([]byte(*input.Markdown)), markdown: input.Markdown,
-		})
+		ed.mu.Unlock()
+		defer s.mu.Unlock()
+		ed.references--
+		if ed.references == 0 {
+			if ed.page.ID == "" {
+				delete(s.sessions, pageID)
+				return
+			}
+			var timer *time.Timer
+			timer = time.AfterFunc(time.Minute, func() {
+				s.mu.Lock()
+				defer s.mu.Unlock()
+				if ed.idle == timer {
+					delete(s.sessions, pageID)
+					delete(s.manifests, ed.manifest)
+				}
+			})
+			ed.idle = timer
+		}
 	}
-	if len(input.Steps) == 0 {
-		return ApplyResult{}, fs.ErrInvalid
-	}
-	encoded, err := json.Marshal(input.Steps)
+}
+
+func (ed *session) notify() {
+	close(ed.changed)
+	ed.changed = make(chan struct{})
+}
+
+func pageFromDocument(doc blob.EditorDocument, document json.RawMessage, node blob.LibraryEntry) (Page, error) {
+	page := documentLabels(doc.Fields, node.Name, node.Kind)
+	extra, err := json.Marshal(extraFields(doc.Fields))
 	if err != nil {
-		return ApplyResult{}, fs.ErrInvalid
+		return Page{}, fs.ErrInvalid
 	}
-	return s.editPage(ctx, actor, spaceID, pageID, editInput{
-		baseRevision: input.BaseRevision, operationID: input.OperationID, clientID: input.ClientID,
-		kind: "edit", hash: requestHash(encoded), steps: input.Steps,
-	})
+	page.FrontmatterJSON = string(extra)
+	page.ID, page.Markdown, page.Document = node.ID, doc.Markdown, document
+	return page, nil
 }
 
-func (s *Service) SavePage(ctx context.Context, actor, spaceID, pageID string, input SavePageInput) (Page, error) {
-	result, err := s.editPage(ctx, actor, spaceID, pageID, editInput{
-		baseRevision: input.BaseRevision, operationID: input.OperationID, clientID: input.ClientID,
-		kind: "agent", hash: requestHash([]byte(input.Markdown)), receiptHash: input.ReceiptHash,
-		markdown: &input.Markdown,
-	})
-	return result.Page, err
-}
-
-func (s *Service) editPage(ctx context.Context, actor, spaceID, pageID string, input editInput) (ApplyResult, error) {
-	ctx = entstore.WithoutDebugLogging(ctx)
-	if input.baseRevision < 0 || !validOperation(input.operationID) || !validOperation(input.clientID) {
-		return ApplyResult{}, fs.ErrInvalid
-	}
-	if input.markdown != nil {
-		if err := cleanBody(*input.markdown, s.Blobs.Limits().WikiBytes); err != nil {
-			return ApplyResult{}, err
-		}
-	}
-	var result ApplyResult
-	err := s.pageWrite(ctx, spaceID, func(tx *ent.Tx, writer *blob.KnowledgeWriter) error {
-		if _, _, err := authorizedSpace(ctx, tx.Client(), actor, spaceID, true, false); err != nil {
-			return err
-		}
-		page, err := loadPage(ctx, tx.Client(), spaceID, pageID, false)
-		if err != nil {
-			return err
-		}
-		if input.receiptHash != "" {
-			if _, _, err := s.readMutation(ctx, tx.Client(), actor, input.operationID, "edit_page", input.receiptHash); err != nil {
-				return err
-			}
-		}
-		receipt, err := tx.WikiRevision.Query().Where(wikirevision.PageIDEQ(pageID), wikirevision.OperationIDEQ(input.operationID)).Only(ctx)
-		if err == nil {
-			if receipt.AuthorID != actor || receipt.BaseRevision != input.baseRevision || receipt.ClientID != input.clientID ||
-				receipt.RequestHash != input.hash || receipt.Kind != input.kind {
-				return ErrConflict
-			}
-			current, err := readPageDocument(writer, spaceID, pageID)
-			if err != nil {
-				return err
-			}
-			result.Page = toPage(page)
-			result.Page.Markdown = current.body
-			result.Batch = toBatch(receipt)
-			return nil
-		}
-		if !ent.IsNotFound(err) {
-			return err
-		}
-		if page.Revision != input.baseRevision {
-			return ErrConflict
-		}
-
-		steps := input.steps
-		if input.markdown != nil {
-			steps, err = ReplaceEditorMarkdown(ctx, page.Document, *input.markdown)
-			if err != nil {
-				return err
-			}
-		}
-		if len(steps) == 0 || page.Revision > math.MaxInt64-int64(len(steps)) {
-			return fs.ErrInvalid
-		}
-		document, markdown, err := applyEditorSteps(ctx, page.Document, steps, input.markdown)
-		if err != nil {
-			return err
-		}
-		if err := cleanBody(markdown, s.Blobs.Limits().WikiBytes); err != nil {
-			return err
-		}
-		current, err := readPageDocument(writer, spaceID, pageID)
-		if err != nil {
-			return err
-		}
-		current.body = markdown
-		raw, err := current.bytes()
-		if err != nil {
-			return err
-		}
-		if err := writer.Replace(pageDocumentPath(spaceID, pageID), raw); err != nil {
-			return err
-		}
-		now := time.Now().UnixMilli()
-		row, err := recordSteps(ctx, tx, page, actor, input.operationID, input.clientID, input.kind, input.hash, steps, now)
-		if err != nil {
-			return err
-		}
-		revision := row.Revision
-		updated, err := tx.WikiPage.UpdateOneID(pageID).SetDocument(document).SetRevision(revision).SetUpdatedAt(now).Save(ctx)
-		if err != nil {
-			return err
-		}
-		result.Page = toPage(updated)
-		result.Page.Markdown = markdown
-		result.Batch = toBatch(row)
-		if err := s.refreshPage(ctx, tx, page, updated); err != nil {
-			return err
-		}
-		if input.receiptHash != "" {
-			receipt, err := json.Marshal(MutationResult{Action: "edit_page", SpaceID: spaceID, PageID: pageID, Revision: revision, MetadataRevision: page.MetadataRevision})
-			if err != nil {
-				return err
-			}
-			return tx.WikiOperation.Create().SetID(input.operationID).SetAccountID(actor).SetAction("edit_page").
-				SetRequestHash(input.receiptHash).SetResult(receipt).SetCreatedAt(now).Exec(ctx)
-		}
-		return nil
-	})
-	return result, err
-}
-
-func recordSteps(ctx context.Context, tx *ent.Tx, page *ent.WikiPage, actor, operationID, clientID, kind, hash string, steps []json.RawMessage, now int64) (*ent.WikiRevision, error) {
-	if len(steps) == 0 || page.Revision > math.MaxInt64-int64(len(steps)) {
-		return nil, fs.ErrInvalid
-	}
-	row, err := tx.WikiRevision.Create().SetID(id.New("wiki_revision")).SetPageID(page.ID).SetAuthorID(actor).
-		SetOperationID(operationID).SetRequestHash(hash).SetClientID(clientID).SetKind(kind).
-		SetListed(false).SetBaseRevision(page.Revision).SetRevision(page.Revision + int64(len(steps))).
-		SetSteps(steps).SetCreatedAt(now).Save(ctx)
+func (ed *session) reset(src source, doc blob.EditorDocument, document json.RawMessage) error {
+	page, err := pageFromDocument(doc, document, src.node)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	return row, releaseStepsBeforeLookback(ctx, tx, page.ID, page.Revision, row.Revision)
+	page.SessionID = id.New("editor")
+	ed.version, ed.doc, ed.page = src.version(), doc, page
+	ed.edits, ed.agents = nil, nil
+	ed.notify()
+	return nil
 }
 
-func releaseStepsBeforeLookback(ctx context.Context, tx *ent.Tx, pageID string, previous, current int64) error {
-	cutoff := current - maxCollaborationLookback
-	if cutoff < 1 {
-		return nil
-	}
-	// Clear only batches that crossed the replay boundary in this edit.
-	// A batch that straddles it is retained for complete ordered replay.
-	return tx.WikiRevision.Update().Where(wikirevision.PageIDEQ(pageID),
-		wikirevision.RevisionGT(max(0, previous-maxCollaborationLookback)), wikirevision.RevisionLTE(cutoff)).
-		SetSteps([]json.RawMessage{}).Exec(ctx)
-}
-
-func requestHash(body []byte) string {
-	digest := sha256.Sum256(body)
-	return hex.EncodeToString(digest[:])
+func (ed *session) snapshot(node blob.LibraryEntry) Page {
+	page := ed.page
+	page.Role, page.CanRename, page.ParentID = node.Role, node.CanRename, node.ParentID
+	page.CreatedAt, page.UpdatedAt = node.CreatedAt, ed.version.modified
+	return page
 }
 
 func validOperation(value string) bool {
@@ -224,86 +142,104 @@ func validOperation(value string) bool {
 	return err == nil && cleaned == value
 }
 
-func toBatch(row *ent.WikiRevision) StepBatch {
-	return StepBatch{FromRevision: row.BaseRevision, ToRevision: row.Revision, ClientID: row.ClientID, Steps: row.Steps}
-}
-
-func (s *Service) PageSaveReceipt(ctx context.Context, actor, spaceID, pageID, operationID string) (int64, bool, error) {
-	if !validOperation(operationID) {
-		return 0, false, fs.ErrInvalid
+func (s *Service) Apply(ctx context.Context, actor, pageID string, in ApplyInput) (ApplyResult, error) {
+	if in.BaseRevision < 0 || !validOperation(in.OperationID) || !validOperation(in.ClientID) || (in.Markdown != nil) == (len(in.Steps) != 0) {
+		return ApplyResult{}, fs.ErrInvalid
 	}
-	var revision int64
-	var found bool
-	err := s.DB.Read(ctx, func(tx *ent.Tx) error {
-		if _, err := authorizedPage(ctx, tx.Client(), actor, spaceID, pageID, false); err != nil {
-			return err
-		}
-		row, err := tx.WikiRevision.Query().Where(wikirevision.PageIDEQ(pageID), wikirevision.OperationIDEQ(operationID),
-			wikirevision.AuthorIDEQ(actor)).Only(ctx)
-		if ent.IsNotFound(err) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		revision, found = row.Revision, true
-		return nil
-	})
-	return revision, found, err
-}
-
-func (s *Service) Changes(ctx context.Context, actor, spaceID, pageID string, after int64) ([]StepBatch, error) {
-	if after < 0 {
-		return nil, fs.ErrInvalid
+	if limit := s.Blobs.FileLimit("text"); in.Markdown != nil && int64(len(*in.Markdown)) > limit {
+		return ApplyResult{}, &blob.FileSizeError{Kind: "text", Limit: limit}
 	}
-	var batches []StepBatch
-	err := s.DB.Read(ctx, func(tx *ent.Tx) error {
-		if _, _, err := authorizedSpace(ctx, tx.Client(), actor, spaceID, false, false); err != nil {
-			return err
-		}
-		page, err := tx.WikiPage.Query().Where(wikipage.IDEQ(pageID), wikipage.SpaceIDEQ(spaceID), wikipage.DeletedAtEQ(0)).
-			Select(wikipage.FieldRevision).Only(ctx)
-		if err != nil {
-			return normalizeError(err)
-		}
-		if after == page.Revision {
-			return nil
-		}
-		if after > page.Revision || page.Revision-after > maxCollaborationLookback {
-			return ErrConflict
-		}
-		rows, err := tx.WikiRevision.Query().Where(wikirevision.PageIDEQ(pageID), wikirevision.RevisionGT(after)).
-			Order(ent.Asc(wikirevision.FieldRevision)).Limit(pageSize).All(ctx)
-		if err != nil {
-			return err
-		}
-		if len(rows) == 0 || rows[0].BaseRevision != after {
-			return ErrConflict
-		}
-		batches = make([]StepBatch, 0, len(rows))
-		for _, row := range rows {
-			batches = append(batches, toBatch(row))
-		}
-		return nil
-	})
-	return batches, err
-}
-
-func (s *Service) FindPageSaveReceipt(ctx context.Context, actor, operationID string) (MutationResult, bool, error) {
-	return s.FindPageSaveReceiptWithClient(ctx, s.DB.Client, actor, operationID)
-}
-
-func (s *Service) FindPageSaveReceiptWithClient(ctx context.Context, client *ent.Client, actor, operationID string) (MutationResult, bool, error) {
-	if err := AuthorizeAccount(ctx, client, actor); err != nil {
-		return MutationResult{}, false, err
-	}
-	row, err := client.WikiRevision.Query().Where(wikirevision.OperationIDEQ(operationID), wikirevision.AuthorIDEQ(actor)).WithPage().Only(ctx)
-	if ent.IsNotFound(err) {
-		return MutationResult{}, false, nil
-	}
+	raw, err := json.Marshal(in)
 	if err != nil {
-		return MutationResult{}, false, err
+		return ApplyResult{}, fs.ErrInvalid
 	}
-	page := row.Edges.Page
-	return MutationResult{Action: "edit_page", SpaceID: page.SpaceID, PageID: page.ID, Revision: row.Revision, MetadataRevision: page.MetadataRevision}, true, nil
+	hash := sha256.Sum256(raw)
+	ed, unlock := s.lock(pageID)
+	defer unlock()
+	src, err := s.load(ctx, ed, actor, pageID, true)
+	if err != nil {
+		return ApplyResult{}, err
+	}
+	if in.SessionID != ed.page.SessionID {
+		return ApplyResult{}, ErrConflict
+	}
+	for _, old := range ed.edits {
+		if old.operation == in.OperationID {
+			if old.actor != actor || old.hash != hash {
+				return ApplyResult{}, ErrConflict
+			}
+			return ApplyResult{Page: ed.snapshot(src.node), Batch: old.batch}, nil
+		}
+	}
+	if ed.page.Revision != in.BaseRevision {
+		return ApplyResult{}, ErrConflict
+	}
+	steps := in.Steps
+	if in.Markdown != nil {
+		steps, err = ReplaceEditorMarkdown(ctx, ed.page.Document, *in.Markdown)
+		if err != nil {
+			return ApplyResult{}, err
+		}
+	}
+	if len(steps) == 0 || in.BaseRevision > math.MaxInt64-int64(len(steps)) {
+		return ApplyResult{}, fs.ErrInvalid
+	}
+	document, markdown, err := applyEditorSteps(ctx, ed.page.Document, steps, in.Markdown)
+	if err != nil {
+		return ApplyResult{}, err
+	}
+	next := ed.doc
+	next.Markdown = markdown
+	page, err := s.publish(ctx, ed, actor, src, src.node.Path, next, document, false)
+	if err != nil {
+		return ApplyResult{}, err
+	}
+	page.Revision += int64(len(steps))
+	ed.page.Revision = page.Revision
+	batch := StepBatch{FromRevision: in.BaseRevision, ToRevision: page.Revision, ClientID: in.ClientID, Steps: steps}
+	ed.edits = append(ed.edits, edit{operation: in.OperationID, actor: actor, hash: hash, batch: batch})
+	var expired int
+	for expired < len(ed.edits) && ed.edits[expired].batch.ToRevision <= page.Revision-maxCollaborationLookback {
+		expired++
+	}
+	ed.edits = slices.Delete(ed.edits, 0, expired)
+	ed.notify()
+	return ApplyResult{Page: page, Batch: batch}, nil
+}
+
+type Changes struct {
+	Page      Page
+	Batches   []StepBatch
+	Reset     bool
+	Agents    []AgentEdit
+	LastAgent AgentEdit
+	Changed   <-chan struct{}
+}
+
+func (s *Service) Changes(ctx context.Context, actor, pageID, sessionID string, after, metadata int64) (Changes, error) {
+	if after < 0 || metadata < 0 {
+		return Changes{}, fs.ErrInvalid
+	}
+	ed, unlock := s.lock(pageID)
+	defer unlock()
+	src, err := s.load(ctx, ed, actor, pageID, false)
+	if err != nil {
+		return Changes{}, err
+	}
+	page := ed.snapshot(src.node)
+	out := Changes{Page: page, Agents: slices.Clone(ed.agents), LastAgent: ed.lastAgent, Changed: ed.changed}
+	if sessionID != page.SessionID || after > page.Revision {
+		out.Reset = true
+		return out, nil
+	}
+	if after != page.Revision {
+		for _, e := range ed.edits {
+			if e.batch.FromRevision == after {
+				out.Batches = append(out.Batches, e.batch)
+				after = e.batch.ToRevision
+			}
+		}
+	}
+	out.Reset = after != page.Revision || metadata != page.MetadataRevision
+	return out, nil
 }

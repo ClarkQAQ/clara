@@ -10,23 +10,18 @@ import (
 
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/file"
-	"entgo.io/ent/dialect/sql"
 )
 
-const sharedMount = "/mnt/shared"
+const sharedMount = "/shared"
 
 type shareWriteKey struct{}
 
 type shareWriteCheck struct {
 	actor, root, id string
-	pack            bool
 }
 
 func (c shareWriteCheck) verify(ctx context.Context, client *ent.Client, owner string) error {
 	resolve := resolveShareFile
-	if c.pack {
-		resolve = resolvePack
-	}
 	access, err := resolve(ctx, client, c.actor, c.id, true)
 	if err != nil {
 		return err
@@ -45,19 +40,7 @@ func sharePath(access shareAccess, name string) (string, error) {
 	if name != "/" && !fs.FileMode(access.node.Mode).IsDir() {
 		return "", fs.ErrNotExist
 	}
-	physical := path.Join(string(access.node.Path), name)
-	if Scope(access.node.Kind) == Space && !FilePathShareable(physical) {
-		return "", fs.ErrNotExist
-	}
-	return physical, nil
-}
-
-func shareableFilePathCondition(column string) *sql.Predicate {
-	protected := make([]*sql.Predicate, 0, len(privateWorkspacePaths))
-	for _, private := range privateWorkspacePaths {
-		protected = append(protected, sql.EQ(column, []byte(private)), pathRange(column, private+"/"))
-	}
-	return sql.Not(sql.Or(protected...))
+	return path.Join(string(access.node.Path), name), nil
 }
 
 func (s *Store) withSharedRead(ctx context.Context, actor, rawID, name string, run sharedReader) error {
@@ -70,7 +53,7 @@ func (s *Store) withSharedRead(ctx context.Context, actor, rawID, name string, r
 		if err != nil {
 			return err
 		}
-		return run(tx.Client(), s.Scope(Scope(access.node.Kind)), access.node.AccountID, physical, string(access.node.Path))
+		return run(tx.Client(), s.Scope(Scope(access.node.Namespace)), access.node.AccountID, physical, string(access.node.Path))
 	})
 }
 
@@ -97,16 +80,11 @@ func (s *Store) statSharedEntry(ctx context.Context, name string, read sharedRea
 func (s *Store) listSharedEntries(ctx context.Context, name string, read sharedReadAccess) ([]Entry, error) {
 	var result []Entry
 	err := read(name, func(client *ent.Client, store *ScopedStore, owner, physical, root string) error {
-		if err := store.isDirectory(ctx, client, owner, physical); err != nil {
+		children, err := store.directoryChildren(ctx, client, owner, physical)
+		if err != nil {
 			return err
 		}
-		children := store.children(physical + "/")
-		rows, err := store.listFiles(ctx, client, owner, func(selector *sql.Selector) {
-			children(selector)
-			if store.kind == Space {
-				selector.Where(shareableFilePathCondition(selector.C(file.FieldPath)))
-			}
-		}, 0, ent.Asc(file.FieldPath))
+		rows, err := store.listFiles(ctx, client, owner, children, 0, ent.Asc(file.FieldPath))
 		if err != nil {
 			return err
 		}
@@ -192,11 +170,11 @@ func (s *Store) withSharedWrite(ctx context.Context, actor, rawID, name string, 
 		return err
 	}
 	root := string(access.node.Path)
-	if physical == root && (!rootWrite || Scope(access.node.Kind).isPack()) {
+	if physical == root && (!rootWrite) {
 		return fs.ErrPermission
 	}
 	ctx = context.WithValue(ctx, shareWriteKey{}, shareWriteCheck{actor: actor, root: root, id: access.node.PublicID})
-	return run(ctx, s.Scope(Scope(access.node.Kind)), access.node.AccountID, physical, access)
+	return run(ctx, s.Scope(Scope(access.node.Namespace)), access.node.AccountID, physical, access)
 }
 
 func (s *Store) SharedWrite(ctx context.Context, actor, id, name string, body []byte, mode fs.FileMode, parents, overwrite bool, revision string) error {
@@ -262,14 +240,14 @@ func (s *Store) SharedRoots(ctx context.Context, actor string) ([]SearchRoot, er
 			return err
 		}
 		for _, row := range rows {
-			node, err := loadShareNode(ctx, tx.Client(), row.NodeID, false)
+			node, err := loadShareNode(ctx, tx.Client(), row.NodeID)
 			if errors.Is(err, fs.ErrNotExist) {
 				continue
 			}
 			if err != nil {
 				return err
 			}
-			roots = append(roots, SearchRoot{Account: node.AccountID, Scope: Scope(node.Kind), Path: string(node.Path),
+			roots = append(roots, SearchRoot{Account: node.AccountID, Scope: Scope(node.Namespace), Path: string(node.Path),
 				Virtual: path.Join(sharedMount, node.PublicID), Name: path.Base(string(node.Path))})
 		}
 		return nil
@@ -283,21 +261,6 @@ func (s *Store) permittedSearchRoots(ctx context.Context, client *ent.Client, ac
 	}
 	permitted := make([]SearchRoot, 0, len(roots))
 	for _, root := range roots {
-		if root.Scope == Knowledge {
-			continue
-		}
-		if root.Scope == ProjectInstructions {
-			if root.Account != actor || !validProjectInstructionsFile(root.Path) {
-				continue
-			}
-			err := requireProjectInstructions(ctx, client, actor, root.Path)
-			if errors.Is(err, fs.ErrNotExist) {
-				continue
-			}
-			if err != nil {
-				return nil, err
-			}
-		}
 		if root.Account == actor {
 			permitted = append(permitted, root)
 			continue
@@ -322,7 +285,7 @@ func (s *Store) permittedSearchRoots(ctx context.Context, client *ent.Client, ac
 			return nil, err
 		}
 		physical, err := sharePath(access, "/"+suffix)
-		if err == nil && access.node.AccountID == root.Account && Scope(access.node.Kind) == root.Scope && root.Path == physical {
+		if err == nil && access.node.AccountID == root.Account && Scope(access.node.Namespace) == root.Scope && root.Path == physical {
 			permitted = append(permitted, root)
 		}
 	}

@@ -40,21 +40,7 @@ type RuntimeSetting struct {
 	LimitOverrides jsontext.Value `json:"limit_overrides,omitempty"`
 	// TrashRetentionNs holds the value of the "trash_retention_ns" field.
 	TrashRetentionNs int64 `json:"trash_retention_ns,omitempty"`
-	// SpeechVoices holds the value of the "speech_voices" field.
-	SpeechVoices jsontext.Value `json:"speech_voices,omitempty"`
-	// SpeechDefaultVoice holds the value of the "speech_default_voice" field.
-	SpeechDefaultVoice string `json:"speech_default_voice,omitempty"`
-	// SpeechInstruction holds the value of the "speech_instruction" field.
-	SpeechInstruction string `json:"speech_instruction,omitempty"`
-	// SpeechCfgScale holds the value of the "speech_cfg_scale" field.
-	SpeechCfgScale float64 `json:"speech_cfg_scale,omitempty"`
-	// SpeechSeed holds the value of the "speech_seed" field.
-	SpeechSeed int `json:"speech_seed,omitempty"`
-	// SpeechRequestTimeoutNs holds the value of the "speech_request_timeout_ns" field.
-	SpeechRequestTimeoutNs int64 `json:"speech_request_timeout_ns,omitempty"`
-	// SpeechMaxAudioBytes holds the value of the "speech_max_audio_bytes" field.
-	SpeechMaxAudioBytes int64 `json:"speech_max_audio_bytes,omitempty"`
-	selectValues        sql.SelectValues
+	selectValues     sql.SelectValues
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -62,16 +48,12 @@ func (*RuntimeSetting) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case runtimesetting.FieldLimitOverrides, runtimesetting.FieldSpeechVoices:
+		case runtimesetting.FieldLimitOverrides:
 			values[i] = new([]byte)
 		case runtimesetting.FieldRegistration, runtimesetting.FieldSSHEnabled, runtimesetting.FieldTickEnabled:
 			values[i] = new(sql.NullBool)
-		case runtimesetting.FieldSpeechCfgScale:
-			values[i] = new(sql.NullFloat64)
-		case runtimesetting.FieldID, runtimesetting.FieldRevision, runtimesetting.FieldNostrAdmission, runtimesetting.FieldMaxConcurrentTurns, runtimesetting.FieldQuotaConcurrentTurns, runtimesetting.FieldTickIntervalNs, runtimesetting.FieldMaxFileBytes, runtimesetting.FieldTrashRetentionNs, runtimesetting.FieldSpeechSeed, runtimesetting.FieldSpeechRequestTimeoutNs, runtimesetting.FieldSpeechMaxAudioBytes:
+		case runtimesetting.FieldID, runtimesetting.FieldRevision, runtimesetting.FieldNostrAdmission, runtimesetting.FieldMaxConcurrentTurns, runtimesetting.FieldQuotaConcurrentTurns, runtimesetting.FieldTickIntervalNs, runtimesetting.FieldMaxFileBytes, runtimesetting.FieldTrashRetentionNs:
 			values[i] = new(sql.NullInt64)
-		case runtimesetting.FieldSpeechDefaultVoice, runtimesetting.FieldSpeechInstruction:
-			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
 		}
@@ -161,50 +143,6 @@ func (_m *RuntimeSetting) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.TrashRetentionNs = value.Int64
 			}
-		case runtimesetting.FieldSpeechVoices:
-			if value, ok := values[i].(*[]byte); !ok {
-				return fmt.Errorf("unexpected type %T for field speech_voices", values[i])
-			} else if value != nil && len(*value) > 0 {
-				if err := json.Unmarshal(*value, &_m.SpeechVoices); err != nil {
-					return fmt.Errorf("unmarshal field speech_voices: %w", err)
-				}
-			}
-		case runtimesetting.FieldSpeechDefaultVoice:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field speech_default_voice", values[i])
-			} else if value.Valid {
-				_m.SpeechDefaultVoice = value.String
-			}
-		case runtimesetting.FieldSpeechInstruction:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field speech_instruction", values[i])
-			} else if value.Valid {
-				_m.SpeechInstruction = value.String
-			}
-		case runtimesetting.FieldSpeechCfgScale:
-			if value, ok := values[i].(*sql.NullFloat64); !ok {
-				return fmt.Errorf("unexpected type %T for field speech_cfg_scale", values[i])
-			} else if value.Valid {
-				_m.SpeechCfgScale = value.Float64
-			}
-		case runtimesetting.FieldSpeechSeed:
-			if value, ok := values[i].(*sql.NullInt64); !ok {
-				return fmt.Errorf("unexpected type %T for field speech_seed", values[i])
-			} else if value.Valid {
-				_m.SpeechSeed = int(value.Int64)
-			}
-		case runtimesetting.FieldSpeechRequestTimeoutNs:
-			if value, ok := values[i].(*sql.NullInt64); !ok {
-				return fmt.Errorf("unexpected type %T for field speech_request_timeout_ns", values[i])
-			} else if value.Valid {
-				_m.SpeechRequestTimeoutNs = value.Int64
-			}
-		case runtimesetting.FieldSpeechMaxAudioBytes:
-			if value, ok := values[i].(*sql.NullInt64); !ok {
-				return fmt.Errorf("unexpected type %T for field speech_max_audio_bytes", values[i])
-			} else if value.Valid {
-				_m.SpeechMaxAudioBytes = value.Int64
-			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -273,27 +211,6 @@ func (_m *RuntimeSetting) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("trash_retention_ns=")
 	builder.WriteString(fmt.Sprintf("%v", _m.TrashRetentionNs))
-	builder.WriteString(", ")
-	builder.WriteString("speech_voices=")
-	builder.WriteString(fmt.Sprintf("%v", _m.SpeechVoices))
-	builder.WriteString(", ")
-	builder.WriteString("speech_default_voice=")
-	builder.WriteString(_m.SpeechDefaultVoice)
-	builder.WriteString(", ")
-	builder.WriteString("speech_instruction=")
-	builder.WriteString(_m.SpeechInstruction)
-	builder.WriteString(", ")
-	builder.WriteString("speech_cfg_scale=")
-	builder.WriteString(fmt.Sprintf("%v", _m.SpeechCfgScale))
-	builder.WriteString(", ")
-	builder.WriteString("speech_seed=")
-	builder.WriteString(fmt.Sprintf("%v", _m.SpeechSeed))
-	builder.WriteString(", ")
-	builder.WriteString("speech_request_timeout_ns=")
-	builder.WriteString(fmt.Sprintf("%v", _m.SpeechRequestTimeoutNs))
-	builder.WriteString(", ")
-	builder.WriteString("speech_max_audio_bytes=")
-	builder.WriteString(fmt.Sprintf("%v", _m.SpeechMaxAudioBytes))
 	builder.WriteByte(')')
 	return builder.String()
 }

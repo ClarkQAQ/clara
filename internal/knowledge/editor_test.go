@@ -8,8 +8,8 @@ import (
 	"testing"
 )
 
-func TestWikiMarkdownRichRoundTrip(t *testing.T) {
-	const source = "# \u4f7f\u7528\u624b\u518c\n\n- [x] \u4e2d\u6587\u4e8b\u9879\n- [ ] English **task**\n\n| \u670d\u52a1 | \u7ed3\u679c |\n| :--- | ---: |\n| **API** | Healthy \\| OK |\n\n[\u9875\u9762](/spaces/group/pages/doc) ![\u9644\u4ef6](/api/knowledge/spaces/group/pages/doc/attachments/image)\n\n```go\nfunc main() {}\n```\n"
+func TestEditorMarkdownRichRoundTrip(t *testing.T) {
+	const source = "# \u4f7f\u7528\u624b\u518c\n\n- [x] \u4e2d\u6587\u4e8b\u9879\n- [ ] English **task**\n\n| \u670d\u52a1 | \u7ed3\u679c |\n| :--- | ---: |\n| **API** | Healthy \\| OK |\n\n[\u9875\u9762](/pages/doc) ![\u9644\u4ef6](/images/diagram.png)\n\n```go\nfunc main() {}\n```\n"
 	document, err := ParseEditorMarkdown(t.Context(), source)
 	if err != nil {
 		t.Fatal(err)
@@ -33,7 +33,7 @@ func TestWikiMarkdownRichRoundTrip(t *testing.T) {
 	}
 }
 
-func TestWikiEditorEquationsDiagramsAndFootnotes(t *testing.T) {
+func TestEditorEquationsDiagramsAndFootnotes(t *testing.T) {
 	const source = "Inline $\\alpha + 1$.[^a]\n\n$$\nx = y^2\n$$\n\n```mermaid\nflowchart LR\n  A --> B\n```\n\n[^a]: See **note**.\n"
 	before, err := ParseEditorMarkdown(t.Context(), "Existing page")
 	if err != nil {
@@ -58,7 +58,7 @@ func TestWikiEditorEquationsDiagramsAndFootnotes(t *testing.T) {
 	}
 }
 
-func TestWikiEditorRejectsInvalidStepsAndKeepsEmojiOffsets(t *testing.T) {
+func TestEditorRejectsInvalidStepsAndKeepsEmojiOffsets(t *testing.T) {
 	document, err := ParseEditorMarkdown(t.Context(), "\u4e2d\U0001f408\u8bed")
 	if err != nil {
 		t.Fatal(err)

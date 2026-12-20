@@ -1,6 +1,7 @@
 package blob
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -8,6 +9,7 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"math"
 	"path"
 	"slices"
 	"strings"
@@ -89,10 +91,6 @@ func versionFor(entries []treeEntry) string {
 }
 
 func (s *ScopedStore) treeRoots(roots []string) ([]string, error) {
-	if s.kind == Index {
-		return nil, fs.ErrPermission
-	}
-
 	clean := make([]string, 0, len(roots))
 	seen := make(map[string]bool, len(roots))
 	for _, root := range roots {
@@ -197,18 +195,12 @@ func treeFileSize(file TreeFile) int64 {
 }
 
 func (s *ScopedStore) prepareTree(ctx context.Context, update TreeUpdate, remaining *int, remainingBytes *int64) ([]treeEntry, error) {
-	if err := s.kind.validatePackPath(update.Root, true); err != nil {
-		return nil, err
-	}
 	files := make(map[string]TreeFile, len(update.Files))
 	for _, file := range update.Files {
 		clean, err := Clean(file.Path)
 		physical := path.Join(update.Root, file.Path)
 		if err != nil || clean != file.Path || len(physical) > 4096 {
 			return nil, fs.ErrInvalid
-		}
-		if err := s.kind.validatePackPath(physical, file.Mode.IsDir()); err != nil {
-			return nil, err
 		}
 		if _, exists := files[clean]; exists {
 			return nil, fs.ErrInvalid
@@ -228,7 +220,7 @@ func (s *ScopedStore) prepareTree(ctx context.Context, update TreeUpdate, remain
 				return nil, fs.ErrInvalid
 			}
 			size := treeFileSize(file)
-			if file.Source != nil && (len(file.Body) != 0 || !s.kind.isPack()) {
+			if file.Source != nil && (len(file.Body) != 0) {
 				return nil, fs.ErrInvalid
 			}
 			kind := ""
@@ -242,16 +234,6 @@ func (s *ScopedStore) prepareTree(ctx context.Context, update TreeUpdate, remain
 			}
 			if size > *remainingBytes {
 				return nil, ErrTreeLimit
-			}
-			if s.kind == StickerPacks {
-				if err := validateStickerTreeFile(file); err != nil {
-					return nil, err
-				}
-			}
-			if s.kind == SkillPacks && packSkillManifest(physical) {
-				if err := validateSkillTreeFile(ctx, file); err != nil {
-					return nil, err
-				}
 			}
 			*remainingBytes -= size
 			file.Mode = file.Mode.Perm()
@@ -306,7 +288,7 @@ func (s *ScopedStore) ReplaceTrees(ctx context.Context, account string, updates 
 }
 
 func (s *ScopedStore) replaceTrees(ctx context.Context, account string, updates []TreeUpdate) (map[string]string, error) {
-	if len(updates) > s.values().Limits().TreeEntries {
+	if n := s.values().Limits().TreeEntries; n > 0 && len(updates) > n {
 		return nil, ErrTreeLimit
 	}
 	roots := make([]string, 0, len(updates))
@@ -321,9 +303,6 @@ func (s *ScopedStore) replaceTrees(ctx context.Context, account string, updates 
 		seen[root] = true
 	}
 	for _, root := range roots {
-		if s.kind.isPack() && path.Dir(root) == "/" {
-			return nil, fs.ErrPermission
-		}
 		for parent := path.Dir(root); parent != "/"; parent = path.Dir(parent) {
 			if seen[parent] {
 				return nil, fs.ErrInvalid
@@ -331,24 +310,45 @@ func (s *ScopedStore) replaceTrees(ctx context.Context, account string, updates 
 		}
 	}
 	limits := s.values().Limits()
-	remaining, remainingBytes := limits.TreeEntries, int64(limits.TreeBytes)
+	remaining, remainingBytes := cmp.Or(limits.TreeEntries, math.MaxInt), int64(cmp.Or(limits.TreeBytes, math.MaxInt))
+	initial := remainingBytes
 	prepared := make([][]treeEntry, len(updates))
 	for i, update := range updates {
+		if s.kind == Space {
+			update.Files = slices.Clone(update.Files)
+			for j := range update.Files {
+				f := &update.Files[j]
+				if f.Mode.IsDir() {
+					continue
+				}
+				name := path.Join(update.Root, f.Path)
+				if f.Source != nil {
+					_, staged, err := s.normalizeSource(ctx, name, f.Source.source())
+					if err != nil {
+						return nil, err
+					}
+					if staged != nil {
+						defer staged.Close()
+						f.Source = staged
+					}
+				} else {
+					content, _, err := normalizedPrefix(name, f.Body)
+					if err != nil {
+						return nil, err
+					}
+					f.Body = content
+				}
+			}
+		}
 		entries, err := s.prepareTree(ctx, update, &remaining, &remainingBytes)
 		if err != nil {
 			return nil, err
 		}
 		prepared[i] = entries
 	}
-	total := int64(limits.TreeBytes) - remainingBytes
+	total := initial - remainingBytes
 	versions := make(map[string]string, len(updates))
-	ctx = capturePackHistory(ctx, s.kind, "import")
 	err := s.writeUploads(ctx, account, func(tx *ent.Tx, uploads *[]string) error {
-		for _, root := range roots {
-			if err := s.requirePackRoot(ctx, tx.Client(), account, root); err != nil {
-				return err
-			}
-		}
 		previous, err := s.checkUpdates(ctx, tx.Client(), account, updates, total)
 		if err != nil {
 			return err

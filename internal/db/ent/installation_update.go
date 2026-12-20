@@ -28,48 +28,6 @@ func (_u *InstallationUpdate) Where(ps ...predicate.Installation) *InstallationU
 	return _u
 }
 
-// SetConversationFilesMigrated sets the "conversation_files_migrated" field.
-func (_u *InstallationUpdate) SetConversationFilesMigrated(v bool) *InstallationUpdate {
-	_u.mutation.SetConversationFilesMigrated(v)
-	return _u
-}
-
-// SetNillableConversationFilesMigrated sets the "conversation_files_migrated" field if the given value is not nil.
-func (_u *InstallationUpdate) SetNillableConversationFilesMigrated(v *bool) *InstallationUpdate {
-	if v != nil {
-		_u.SetConversationFilesMigrated(*v)
-	}
-	return _u
-}
-
-// SetFilePublicIdsMigrated sets the "file_public_ids_migrated" field.
-func (_u *InstallationUpdate) SetFilePublicIdsMigrated(v bool) *InstallationUpdate {
-	_u.mutation.SetFilePublicIdsMigrated(v)
-	return _u
-}
-
-// SetNillableFilePublicIdsMigrated sets the "file_public_ids_migrated" field if the given value is not nil.
-func (_u *InstallationUpdate) SetNillableFilePublicIdsMigrated(v *bool) *InstallationUpdate {
-	if v != nil {
-		_u.SetFilePublicIdsMigrated(*v)
-	}
-	return _u
-}
-
-// SetMetadataSearchMigrated sets the "metadata_search_migrated" field.
-func (_u *InstallationUpdate) SetMetadataSearchMigrated(v bool) *InstallationUpdate {
-	_u.mutation.SetMetadataSearchMigrated(v)
-	return _u
-}
-
-// SetNillableMetadataSearchMigrated sets the "metadata_search_migrated" field if the given value is not nil.
-func (_u *InstallationUpdate) SetNillableMetadataSearchMigrated(v *bool) *InstallationUpdate {
-	if v != nil {
-		_u.SetMetadataSearchMigrated(*v)
-	}
-	return _u
-}
-
 // SetBillingCurrency sets the "billing_currency" field.
 func (_u *InstallationUpdate) SetBillingCurrency(v string) *InstallationUpdate {
 	_u.mutation.SetBillingCurrency(v)
@@ -131,15 +89,6 @@ func (_u *InstallationUpdate) sqlSave(ctx context.Context) (_node int, err error
 			}
 		}
 	}
-	if value, ok := _u.mutation.ConversationFilesMigrated(); ok {
-		_spec.SetField(installation.FieldConversationFilesMigrated, field.TypeBool, value)
-	}
-	if value, ok := _u.mutation.FilePublicIdsMigrated(); ok {
-		_spec.SetField(installation.FieldFilePublicIdsMigrated, field.TypeBool, value)
-	}
-	if value, ok := _u.mutation.MetadataSearchMigrated(); ok {
-		_spec.SetField(installation.FieldMetadataSearchMigrated, field.TypeBool, value)
-	}
 	if value, ok := _u.mutation.BillingCurrency(); ok {
 		_spec.SetField(installation.FieldBillingCurrency, field.TypeString, value)
 	}
@@ -163,48 +112,6 @@ type InstallationUpdateOne struct {
 	hooks     []Hook
 	mutation  *InstallationMutation
 	modifiers []func(*sql.UpdateBuilder)
-}
-
-// SetConversationFilesMigrated sets the "conversation_files_migrated" field.
-func (_u *InstallationUpdateOne) SetConversationFilesMigrated(v bool) *InstallationUpdateOne {
-	_u.mutation.SetConversationFilesMigrated(v)
-	return _u
-}
-
-// SetNillableConversationFilesMigrated sets the "conversation_files_migrated" field if the given value is not nil.
-func (_u *InstallationUpdateOne) SetNillableConversationFilesMigrated(v *bool) *InstallationUpdateOne {
-	if v != nil {
-		_u.SetConversationFilesMigrated(*v)
-	}
-	return _u
-}
-
-// SetFilePublicIdsMigrated sets the "file_public_ids_migrated" field.
-func (_u *InstallationUpdateOne) SetFilePublicIdsMigrated(v bool) *InstallationUpdateOne {
-	_u.mutation.SetFilePublicIdsMigrated(v)
-	return _u
-}
-
-// SetNillableFilePublicIdsMigrated sets the "file_public_ids_migrated" field if the given value is not nil.
-func (_u *InstallationUpdateOne) SetNillableFilePublicIdsMigrated(v *bool) *InstallationUpdateOne {
-	if v != nil {
-		_u.SetFilePublicIdsMigrated(*v)
-	}
-	return _u
-}
-
-// SetMetadataSearchMigrated sets the "metadata_search_migrated" field.
-func (_u *InstallationUpdateOne) SetMetadataSearchMigrated(v bool) *InstallationUpdateOne {
-	_u.mutation.SetMetadataSearchMigrated(v)
-	return _u
-}
-
-// SetNillableMetadataSearchMigrated sets the "metadata_search_migrated" field if the given value is not nil.
-func (_u *InstallationUpdateOne) SetNillableMetadataSearchMigrated(v *bool) *InstallationUpdateOne {
-	if v != nil {
-		_u.SetMetadataSearchMigrated(*v)
-	}
-	return _u
 }
 
 // SetBillingCurrency sets the "billing_currency" field.
@@ -297,15 +204,6 @@ func (_u *InstallationUpdateOne) sqlSave(ctx context.Context) (_node *Installati
 				ps[i](selector)
 			}
 		}
-	}
-	if value, ok := _u.mutation.ConversationFilesMigrated(); ok {
-		_spec.SetField(installation.FieldConversationFilesMigrated, field.TypeBool, value)
-	}
-	if value, ok := _u.mutation.FilePublicIdsMigrated(); ok {
-		_spec.SetField(installation.FieldFilePublicIdsMigrated, field.TypeBool, value)
-	}
-	if value, ok := _u.mutation.MetadataSearchMigrated(); ok {
-		_spec.SetField(installation.FieldMetadataSearchMigrated, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.BillingCurrency(); ok {
 		_spec.SetField(installation.FieldBillingCurrency, field.TypeString, value)

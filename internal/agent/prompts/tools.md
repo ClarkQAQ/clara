@@ -1,5 +1,5 @@
 {{define "tool-exec_command"}}
-Run a shell script with `{"cmd":"…","workdir":"local:///mnt/space/directory"}`. Omit workdir
+Run a shell script with `{"cmd":"…","workdir":"local:///mnt/directory"}`. Omit workdir
 to use the active workspace and directory. The call waits for completion and
 returns Exit N followed by captured output. Check the exit status before
 claiming success. There is no interactive terminal or process ID.
@@ -14,7 +14,7 @@ Local scripts allow {{.LocalCommandLimit}} commands and {{.LocalTimeout}} per ca
 Output is paged at {{.OutputBytes}} bytes. Follow the read_output cursor for
 more output. Do not rerun a command to retrieve its remaining output.
 
-Use local:///mnt/space in a tool URI and paths such as /mnt/space/output/report.txt inside
+Use local:///mnt in a tool URI and paths such as /mnt/output/report.txt inside
 the script. The shell and file tools share persistent account files.
 {{.RuntimeDirs}} are temporary shell mounts. Save deliverables outside these
 mounts. Shell variables and cd changes last only for the current call.
@@ -35,11 +35,11 @@ Local go-bash commands include ls, cat, find, rg, grep, sed, awk, jq, {{if .}}ff
 
 {{define "tool-pwd"}}
 Call pwd with {} to inspect the active workspace and working directory. Set it
-for later tool calls with {"path":"local:///mnt/space/directory"}. The path must be an
+for later tool calls with {"path":"local:///mnt/directory"}. The path must be an
 existing directory. A cd inside exec_command affects only that script.
 {{if .Remote}}
 Use {"path":"device://ID/path"}{{if .SSH}} or {"path":"sftp://DEVICE/path"}{{end}} to switch to an enabled device directory and
-{"path":"local:///mnt/space"} to switch back to the local workspace.
+{"path":"local:///mnt"} to switch back to the local workspace.
 {{end}}
 {{end}}
 
@@ -64,14 +64,12 @@ only. Stop busy chats before archive/delete.
 Use list_projects to resolve project names to IDs and read the sidebar version.
 If several projects or conversations match a name, ask which one the user means.
 create_project takes a project object with title, plus optional icon, color,
-pinned, collapsed, folder_entry_id, and knowledge_space_ids. The workspace
+pinned, collapsed, and folder_entry_id. The workspace
 folder is created automatically when folder_entry_id is omitted. If the user
-specifies a workspace folder, use stat or mkdir under local:///mnt/space to get
-its ID. For reference spaces, use search with kind="space" or list /mnt/wiki.
-Read the space ID from /mnt/wiki/<space_id> in the returned path.
+specifies a workspace folder, use stat or mkdir under local:///mnt to get
+its ID.
 update_project requires project_id and a project object. Include only changed
-settings. An empty color clears the custom color; an empty knowledge_space_ids
-array clears reference spaces. Available icons are {{.}}.
+settings. An empty color clears the custom color. Available icons are {{.}}.
 For explicit requests to delete a project, use delete_project with project_id.
 The project's chats and workspace files are kept.
 
@@ -147,7 +145,7 @@ leaves a retrieval pointer.
 {{end}}
 
 {{define "tool-file_send"}}
-Send a file as its own message in this conversation. Use the returned Markdown link when referring to the file in your reply. Send stickers from /mnt/sticker-packs or an accepted sticker pack under /mnt/shared.
+Send a file as its own message in this conversation. Use the returned Markdown link when referring to the file in your reply. Use type="sticker" to display any readable image as a sticker.
 {{end}}
 
 {{define "tool-speech_recognize"}}

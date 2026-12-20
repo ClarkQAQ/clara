@@ -74,9 +74,6 @@ func (s *Service) recordToolCall(ctx context.Context, j job, call model.ToolCall
 		activity.Category = "read"
 	} else if isCalendarTool(call.ToolName) {
 		activity.Category = "calendar"
-	} else if isKnowledgeTool(call.ToolName) {
-		activity.Category = "knowledge"
-		activity.Label = ""
 	}
 	if call.ToolName != imageViewToolName {
 		activity.Detail, activity.Clipped = clipActivity(call.Input, 16<<10)

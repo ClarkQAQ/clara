@@ -1,15 +1,14 @@
+import { exportArchive } from '../uploads/archives'
 import type { useLibraryNavigation } from './use-library-navigation'
 import { selectable, type useLibraryEntries } from './use-library-entries'
 import { useEffect, useRef, useState } from 'react'
 import { Folder, MoreHorizontal, Star } from 'lucide-react'
 import { NodeIcon } from './library-node-icon'
-import { downloadResource, prepareDownload } from '../../../shared/api/transfers'
+import { prepareDownload } from '../../../shared/api/transfers'
 import { formatAccountDateTime, relativeAccountTime } from '../../../shared/lib/account-time'
 import { Checkbox } from '../../../shared/ui/checkbox'
-import { DisplayError } from '../../../shared/errors/errors'
-import { isChatReference, type useComposerLibrary } from '../../chat/composer/attachments/composer-library'
+import { type useComposerLibrary } from '../../chat/composer/attachments/composer-library'
 import { useErrorReporter } from '../../../shared/errors/error-provider'
-import { isPackKind } from '../library-api'
 import { FileSelectionActions } from './library-file-selection'
 import { usePreferences } from '../../../shared/preferences/preferences-context'
 import { TooltipButton, useControlTooltip } from '../../../shared/ui/tooltip'
@@ -65,7 +64,7 @@ function LibraryItemButton({ node, title, timezone, ownerLabel, pressed, disable
   const stamp = useRef<HTMLTimeElement>(null)
   const exactTime = node.modifiedAt > 0 ? formatAccountDateTime(node.modifiedAt, timezone) : ''
   const tip = useControlTooltip({ tooltip: exactTime })
-  const size = node.kind === 'folder' || node.kind === 'space' || node.kind === 'skill' || isPackKind(node.kind)
+  const size = node.kind === 'folder' || node.kind === 'page' || node.kind === 'skill'
     ? '' : formatBytes(BigInt(node.size))
   return <>
     <button type="button" className="node-item" aria-pressed={pressed} disabled={disabled}
@@ -114,20 +113,13 @@ export function LibraryResults({navigation, entries, accountId, menuId, showActi
   const downloadPending = useRef(false)
   async function downloadSelection() {
     if (downloadPending.current) return
-    const nodes = selectedNodes
-    if (!nodes.length || nodes.some(node => node.kind === 'folder')) return
+    if (!selectedNodes.length) return
     downloadPending.current = true
     setDownloading(true)
-    const failed: string[] = []
     try {
-      for (const node of nodes) {
-        try {
-          await downloadResource({kind: 'library', entryId: node.id, name: node.name})
-        } catch {
-          failed.push(node.name)
-        }
-      }
-      if (failed.length) report(new DisplayError('无法下载：' + failed.join('、')))
+      await exportArchive(selectedNodes)
+    } catch (reason) {
+      report(reason)
     } finally {
       downloadPending.current = false
       setDownloading(false)
@@ -207,7 +199,7 @@ export function LibraryResults({navigation, entries, accountId, menuId, showActi
         </>
       )}
       {selecting && <FileSelectionActions selection={selection} clear={clearSelection}
-        startChat={() => void chat.submit(selectedNodes)} starting={chat.busy} chatOnly={selectedNodes.some(isChatReference)}
+        startChat={() => void chat.submit(selectedNodes)} starting={chat.busy} chatOnly={selectedNodes.some(n => n.role !== 'owner' || !!n.scope)}
         download={() => void downloadSelection()} downloading={downloading}
         move={move} />}
     </div>

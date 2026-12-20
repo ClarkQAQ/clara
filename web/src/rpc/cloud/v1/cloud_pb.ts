@@ -1388,7 +1388,7 @@ export const CloudService: GenService<{
     output: typeof ListConversationFilesResponseSchema;
   },
   /**
-   * ListSkills streams skills from the account's owned and accepted shared skill packs.
+   * ListSkills streams accessible skills.
    *
    * Each data frame carries one ListSkillsResponse batch of skills. The stream ends normally after all batches.
    *

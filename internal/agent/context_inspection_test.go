@@ -303,7 +303,7 @@ func TestContextInspectionRespectsIsolatedWorkspaces(t *testing.T) {
 			t.Fatalf("wrong workspace instructions in %s: project=%t shared=%t", conversation.Title, projectPrompt, sharedPrompt)
 		}
 	}
-	if files, err := s.Blobs.List(ctx, "one", "/project-"+project.ID); err != nil || len(files) != 0 {
+	if files, err := s.Blobs.List(ctx, "one", "/project-"+project.ID); err != nil || len(files) != 1 || files[0].Path != "/project-"+project.ID+"/AGENTS.md" {
 		t.Fatalf("preview changed project workspace: %+v, %v", files, err)
 	}
 }

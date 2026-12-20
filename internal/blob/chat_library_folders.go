@@ -11,7 +11,6 @@ import (
 	conversationrow "clara/internal/db/ent/conversation"
 	ref "clara/internal/db/ent/conversationfilereference"
 	"clara/internal/db/ent/file"
-	"entgo.io/ent/dialect/sql"
 )
 
 // IsLibraryAttachmentPath includes paths inside a referenced folder.
@@ -42,7 +41,7 @@ func (s *Store) chatAttachmentContent(ctx context.Context, tx *ent.Tx, actor, co
 	if err != nil {
 		return DownloadContent{}, err
 	}
-	if root.LibraryKind != "folder" {
+	if root.MediaClass != "folder" {
 		if relative != "" {
 			return DownloadContent{}, fs.ErrNotExist
 		}
@@ -63,7 +62,7 @@ func (s *Store) chatAttachmentContent(ctx context.Context, tx *ent.Tx, actor, co
 }
 
 func (s *Store) chatFolderNode(ctx context.Context, tx *ent.Tx, actor, conversation string, root *ent.File, relative string) (*ent.File, error) {
-	if conversation == "" || root.LibraryKind != "folder" || Scope(root.Kind) != Space {
+	if conversation == "" || root.MediaClass != "folder" || Scope(root.Namespace) != Space {
 		return nil, fs.ErrNotExist
 	}
 	referenced, err := tx.ConversationFileReference.Query().Where(ref.NodeIDEQ(root.ID), ref.ConversationIDEQ(conversation),
@@ -81,18 +80,8 @@ func (s *Store) chatFolderNode(ctx context.Context, tx *ent.Tx, actor, conversat
 	if !underPath(physical, string(root.Path)) {
 		return nil, fs.ErrNotExist
 	}
-	node, err := s.chatFolderNodes(tx.Client(), actor, root.AccountID).Where(filePath(physical)).WithBlob().Only(ctx)
+	node, err := s.Scope(Space).nodes(tx.Client(), root.AccountID).Where(filePath(physical)).WithBlob().Only(ctx)
 	return node, fileError(err)
-}
-
-func (s *Store) chatFolderNodes(client *ent.Client, actor, owner string) *ent.FileQuery {
-	query := s.Scope(Space).nodes(client, owner)
-	if actor != owner {
-		query.Where(func(selector *sql.Selector) {
-			selector.Where(shareableFilePathCondition(selector.C(file.FieldPath)))
-		})
-	}
-	return query
 }
 
 func (s *Store) ListChatFolder(ctx context.Context, tx *ent.Tx, actor, conversation, name string) ([]Entry, error) {
@@ -101,7 +90,7 @@ func (s *Store) ListChatFolder(ctx context.Context, tx *ent.Tx, actor, conversat
 	if err != nil {
 		return nil, err
 	}
-	if root.LibraryKind != "folder" {
+	if root.MediaClass != "folder" {
 		return nil, fs.ErrInvalid
 	}
 	folder, err := s.chatFolderNode(ctx, tx, actor, conversation, root, relative)
@@ -111,10 +100,10 @@ func (s *Store) ListChatFolder(ctx context.Context, tx *ent.Tx, actor, conversat
 	if !fs.FileMode(folder.Mode).IsDir() {
 		return nil, fs.ErrInvalid
 	}
-	query := s.chatFolderNodes(tx.Client(), actor, folder.AccountID).Where(s.Scope(Space).children(string(folder.Path) + "/"))
+	query := s.Scope(Space).nodes(tx.Client(), folder.AccountID).Where(file.LibraryParentIDEQ(folder.ID), descendantPaths(string(folder.Path)+"/"))
 	result := make([]Entry, 0)
 	err = visitFilesByPath(ctx, query, func(row fileEntry) {
-		entry := row.Entry
+		entry := s.entryView(row)
 		entry.Path = path.Join(name, path.Base(entry.Path))
 		entry.Mode &^= 0222
 		result = append(result, entry)
@@ -131,7 +120,7 @@ func (s *Store) searchChatFolder(ctx context.Context, actor, conversation, name,
 	err := s.db.Read(ctx, func(tx *ent.Tx) error {
 		id, relative := libraryAttachmentPath(name)
 		root, err := s.chatAttachmentNode(ctx, tx, actor, conversation, file.PublicIDEQ(id), false, true)
-		if err != nil || root.LibraryKind != "folder" {
+		if err != nil || root.MediaClass != "folder" {
 			return err
 		}
 		folderPath = true
@@ -151,7 +140,7 @@ func (s *Store) searchChatFolder(ctx context.Context, actor, conversation, name,
 		}
 		physical := string(folder.Path)
 		const batchSize = 100
-		nodes := s.chatFolderNodes(tx.Client(), actor, folder.AccountID).Where(descendantPaths(physical + "/")).
+		nodes := s.Scope(Space).nodes(tx.Client(), folder.AccountID).Where(descendantPaths(physical + "/")).
 			Order(ent.Asc(file.FieldID)).Limit(batchSize).WithBlob()
 		for {
 			rows, err := nodes.Clone().Where(file.IDGT(after)).All(ctx)

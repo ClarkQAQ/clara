@@ -68,9 +68,9 @@ func TestBashMediaWorkspace(t *testing.T) {
 	if err := store.Mkdir(ctx, files.Account, files.LocalRoot, 0755, false); err != nil {
 		t.Fatal(err)
 	}
-	cwd := func() string { return DefaultCwd }
+	cwd := func() string { return WorkspaceCwd("", files.LocalRoot) }
 	shell := CommandToolWithNamespace(files.namespace(), nil, cwd, CommandOptions{FFmpegEnabled: true})
-	result := invoke(t, shell, Command{Script: `ffmpeg -v error -ss 1 -i /mnt/account/recording.wav -t 0.5 -vn -ac 1 -ar 16000 -c:a pcm_s16le /tmp/part.wav &&
+	result := invoke(t, shell, Command{Script: `ffmpeg -v error -ss 1 -i /mnt/recording.wav -t 0.5 -vn -ac 1 -ar 16000 -c:a pcm_s16le /tmp/part.wav &&
 		ffmpeg -v error -i /tmp/part.wav -c:a copy clip.wav`})
 	if result.IsError || result.Content != "Exit 0\n" {
 		t.Fatalf("extract audio: %+v", result)
@@ -80,7 +80,7 @@ func TestBashMediaWorkspace(t *testing.T) {
 	if result.IsError || result.Content != "Exit 0\n16000\n" {
 		t.Fatalf("probe saved clip: %+v", result)
 	}
-	source, err := files.ReadFileSource(ctx, "/mnt/space/clip.wav", 0)
+	source, err := files.ReadFileSource(ctx, "/mnt/project/clip.wav", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,15 +96,15 @@ func TestBashMediaWorkspace(t *testing.T) {
 		t.Fatal("seek returned the silent first second")
 	}
 
-	result = invoke(t, shell, Command{Script: `ffmpeg -v error -y -i clip.wav /mnt/account/recording.wav`})
+	result = invoke(t, shell, Command{Script: `ffmpeg -v error -y -i clip.wav /mnt/recording.wav`})
 	if result.IsError || !strings.HasPrefix(result.Content, "Exit 1\n") {
 		t.Fatalf("expected read-only mount to reject overwrite: %+v", result)
 	}
 	if data, err := store.Read(ctx, "one", "/recording.wav"); err != nil || !bytes.Equal(data, recording) {
 		t.Fatalf("read-only input changed: %v", err)
 	}
-	other := CommandTool(store, nil, "two", cwd, false)
-	result = invoke(t, other, Command{Script: `ffprobe -v error /mnt/space/project/clip.wav`})
+	other := CommandTool(store, nil, "two", func() string { return DefaultCwd }, false)
+	result = invoke(t, other, Command{Script: `ffprobe -v error /mnt/project/clip.wav`})
 	if result.IsError || !strings.HasPrefix(result.Content, "Exit 1\n") {
 		t.Fatalf("expected clip to be unavailable to another account: %+v", result)
 	}

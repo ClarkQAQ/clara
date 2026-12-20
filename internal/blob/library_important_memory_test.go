@@ -33,28 +33,12 @@ func TestImportantMemoryIsOutsideLibraryCatalog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	folderID, err := ResolveFileID(ctx, db.Client, folder.ID)
+	importantID, err := ResolveFileID(ctx, db.Client, current.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	legacyID, err := ResolveFileID(ctx, db.Client, current.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := db.File.UpdateOneID(legacyID).SetLibraryKind("memory").SetLibraryName("MEMORY.md").
-		SetLibrarySource("created").SetLibraryParentID(folderID).Exec(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.SetLibraryFavorite(ctx, account, current.ID, true); err != nil {
-		t.Fatal(err)
-	}
-	for range 2 {
-		if err := s.BackfillLibraryCatalog(ctx); err != nil {
-			t.Fatal(err)
-		}
-	}
-	row, err := db.File.Get(ctx, legacyID)
-	if err != nil || row.LibraryKind != "" || row.LibraryParentID != 0 || row.LibraryName != "" || row.LibrarySource != "" {
+	row, err := db.File.Get(ctx, importantID)
+	if err != nil || row.MediaClass != "" || row.LibraryParentID != 0 || row.LibraryName != "" || row.LibrarySource != "" {
 		t.Fatalf("important memory catalog metadata: %+v, %v", row, err)
 	}
 	for _, filter := range []LibraryFilter{
@@ -72,7 +56,7 @@ func TestImportantMemoryIsOutsideLibraryCatalog(t *testing.T) {
 	if item, err := s.LocateLibraryEntry(ctx, account, LibraryLocator{Path: MemoryPath}); err != nil || item.Scope != Space {
 		t.Fatalf("ordinary file with the same name: %+v, %v", item, err)
 	}
-	if item, err := s.LibraryEntry(ctx, account, document.Entry.ID); err != nil || item.Scope != Index {
+	if item, err := s.LibraryEntry(ctx, account, document.Entry.ID); err != nil || item.Scope != Space {
 		t.Fatalf("long-term memory: %+v, %v", item, err)
 	}
 	if err := s.Remove(ctx, account, folder.Path, false); err != nil {
@@ -81,7 +65,7 @@ func TestImportantMemoryIsOutsideLibraryCatalog(t *testing.T) {
 	if contents, revision, err := memory.ReadVersion(ctx, account, MemoryPath); err != nil || string(contents) != body || revision != current.Revision {
 		t.Fatalf("important memory after folder removal: %q, %q, %v", contents, revision, err)
 	}
-	roots := []SearchRoot{{Account: account, Scope: Memory, Path: MemoryPath, Virtual: "/mnt/MEMORY.md"}}
+	roots := []SearchRoot{{Account: account, Scope: Memory, Path: MemoryPath, Virtual: "/MEMORY.md"}}
 	page, err := s.SearchNodes(ctx, account, roots, body, "", 10)
 	if err != nil || len(page.Hits) != 0 {
 		t.Fatalf("important memory body indexed: %+v, %v", page, err)

@@ -14,6 +14,8 @@ const (
 	FieldID = "digest"
 	// FieldChecksum holds the string denoting the checksum field in the database.
 	FieldChecksum = "checksum"
+	// FieldImageMeta holds the string denoting the image_meta field in the database.
+	FieldImageMeta = "image_meta"
 	// FieldSize holds the string denoting the size field in the database.
 	FieldSize = "size"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
@@ -22,18 +24,10 @@ const (
 	FieldTouchedAt = "touched_at"
 	// EdgeFiles holds the string denoting the files edge name in mutations.
 	EdgeFiles = "files"
-	// EdgeIndexDocuments holds the string denoting the index_documents edge name in mutations.
-	EdgeIndexDocuments = "index_documents"
-	// EdgeSpecialFiles holds the string denoting the special_files edge name in mutations.
-	EdgeSpecialFiles = "special_files"
 	// EdgeTrashFiles holds the string denoting the trash_files edge name in mutations.
 	EdgeTrashFiles = "trash_files"
 	// FileFieldID holds the string denoting the ID field of the File.
 	FileFieldID = "id"
-	// IndexDocumentFieldID holds the string denoting the ID field of the IndexDocument.
-	IndexDocumentFieldID = "id"
-	// SpecialFileFieldID holds the string denoting the ID field of the SpecialFile.
-	SpecialFileFieldID = "id"
 	// TrashFileFieldID holds the string denoting the ID field of the TrashFile.
 	TrashFileFieldID = "id"
 	// Table holds the table name of the blob in the database.
@@ -45,20 +39,6 @@ const (
 	FilesInverseTable = "files"
 	// FilesColumn is the table column denoting the files relation/edge.
 	FilesColumn = "digest"
-	// IndexDocumentsTable is the table that holds the index_documents relation/edge.
-	IndexDocumentsTable = "index_documents"
-	// IndexDocumentsInverseTable is the table name for the IndexDocument entity.
-	// It exists in this package in order to avoid circular dependency with the "indexdocument" package.
-	IndexDocumentsInverseTable = "index_documents"
-	// IndexDocumentsColumn is the table column denoting the index_documents relation/edge.
-	IndexDocumentsColumn = "digest"
-	// SpecialFilesTable is the table that holds the special_files relation/edge.
-	SpecialFilesTable = "special_files"
-	// SpecialFilesInverseTable is the table name for the SpecialFile entity.
-	// It exists in this package in order to avoid circular dependency with the "specialfile" package.
-	SpecialFilesInverseTable = "special_files"
-	// SpecialFilesColumn is the table column denoting the special_files relation/edge.
-	SpecialFilesColumn = "digest"
 	// TrashFilesTable is the table that holds the trash_files relation/edge.
 	TrashFilesTable = "trash_files"
 	// TrashFilesInverseTable is the table name for the TrashFile entity.
@@ -72,6 +52,7 @@ const (
 var Columns = []string{
 	FieldID,
 	FieldChecksum,
+	FieldImageMeta,
 	FieldSize,
 	FieldCreatedAt,
 	FieldTouchedAt,
@@ -136,27 +117,6 @@ func ByFiles(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	}
 }
 
-// ByIndexDocumentsField orders the results by index_documents field.
-func ByIndexDocumentsField(field string, opts ...sql.OrderTermOption) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newIndexDocumentsStep(), sql.OrderByField(field, opts...))
-	}
-}
-
-// BySpecialFilesCount orders the results by special_files count.
-func BySpecialFilesCount(opts ...sql.OrderTermOption) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborsCount(s, newSpecialFilesStep(), opts...)
-	}
-}
-
-// BySpecialFiles orders the results by special_files terms.
-func BySpecialFiles(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newSpecialFilesStep(), append([]sql.OrderTerm{term}, terms...)...)
-	}
-}
-
 // ByTrashFilesCount orders the results by trash_files count.
 func ByTrashFilesCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -175,20 +135,6 @@ func newFilesStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(FilesInverseTable, FileFieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, FilesTable, FilesColumn),
-	)
-}
-func newIndexDocumentsStep() *sqlgraph.Step {
-	return sqlgraph.NewStep(
-		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(IndexDocumentsInverseTable, IndexDocumentFieldID),
-		sqlgraph.Edge(sqlgraph.O2O, false, IndexDocumentsTable, IndexDocumentsColumn),
-	)
-}
-func newSpecialFilesStep() *sqlgraph.Step {
-	return sqlgraph.NewStep(
-		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(SpecialFilesInverseTable, SpecialFileFieldID),
-		sqlgraph.Edge(sqlgraph.O2M, false, SpecialFilesTable, SpecialFilesColumn),
 	)
 }
 func newTrashFilesStep() *sqlgraph.Step {

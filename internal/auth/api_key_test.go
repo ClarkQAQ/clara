@@ -16,6 +16,7 @@ import (
 	"clara/internal/db/entstore"
 	"clara/internal/secret"
 	"clara/internal/testutil"
+
 	"fiatjaf.com/nostr"
 )
 
@@ -82,7 +83,7 @@ func TestAccountAPIKeyCreation(t *testing.T) {
 	})
 }
 
-func TestBackfillAndRotateAPIKeys(t *testing.T) {
+func TestRestoreAndRotateAPIKeys(t *testing.T) {
 	testOIDCBackends(t, func(t *testing.T, databaseURL string) {
 		ctx := t.Context()
 		service := nostrTestService(t, databaseURL)
@@ -95,27 +96,12 @@ func TestBackfillAndRotateAPIKeys(t *testing.T) {
 		if err := service.DB.APIKey.Create().SetID(digest(legacy)).SetAccountID("legacy").SetLastFour("aaaa").SetCreatedAt(1).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
-		results := make(chan error, 2)
-		for range cap(results) {
-			go func() { results <- service.BackfillAPIKeys(ctx) }()
-		}
-		for range cap(results) {
-			if err := <-results; err != nil {
-				t.Fatal(err)
-			}
-		}
-		if row, err := service.DB.APIKey.Query().Where(apikey.AccountIDEQ("missing")).Only(ctx); err != nil || len(row.Ciphertext) == 0 {
-			t.Fatalf("startup backfill did not assign a readable key: %v", err)
-		}
 		missing := requireReadableAPIKey(t, service, "missing")
-		if err := service.BackfillAPIKeys(ctx); err != nil {
-			t.Fatal(err)
-		}
 		if requireReadableAPIKey(t, service, "missing") != missing {
-			t.Fatal("backfill changed an existing readable key")
+			t.Fatal("reading regenerated a key")
 		}
 		if row, err := service.DB.APIKey.Get(ctx, digest(legacy)); err != nil || row.LastFour != "aaaa" || row.CreatedAt != 1 || len(row.Ciphertext) != 0 {
-			t.Fatalf("startup backfill changed a digest-only key: %v", err)
+			t.Fatalf("key lookup changed a digest-only key: %v", err)
 		}
 		if id, err := service.AuthenticateKey(ctx, "Bearer "+legacy); err != nil || id != "legacy" {
 			t.Fatalf("legacy key stopped authenticating after backfill: %s, %v", id, err)

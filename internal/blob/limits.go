@@ -3,6 +3,8 @@ package blob
 import (
 	"archive/zip"
 	"bytes"
+	"clara/internal/zipstream"
+	"context"
 	"fmt"
 	"io"
 	"io/fs"
@@ -33,6 +35,9 @@ func prefixKind(data []byte) string {
 	}
 	if bytes.HasPrefix(data, []byte("fLaC")) {
 		return "audio"
+	}
+	if bytes.HasPrefix(data, []byte("II*\x00")) || bytes.HasPrefix(data, []byte("MM\x00*")) {
+		return "image"
 	}
 	mime := http.DetectContentType(data)
 	switch mime {
@@ -65,13 +70,9 @@ func officeKind(reader io.ReaderAt, size int64) string {
 // OfficeFormat identifies OOXML packages from the ZIP directory without
 // decompressing the document or relying on the current filename.
 func OfficeFormat(reader io.ReaderAt, size int64) string {
-	archive, err := zip.NewReader(reader, size)
-	if err != nil {
-		return ""
-	}
 	var types bool
 	var format string
-	for _, f := range archive.File {
+	err := zipstream.Walk(context.Background(), reader, size, func(f *zip.File) error {
 		switch f.Name {
 		case "[Content_Types].xml":
 			types = true
@@ -83,8 +84,12 @@ func OfficeFormat(reader io.ReaderAt, size int64) string {
 			format = "xlsx"
 		}
 		if types && format != "" {
-			return format
+			return io.EOF
 		}
+		return nil
+	})
+	if err == io.EOF {
+		return format
 	}
 	return ""
 }

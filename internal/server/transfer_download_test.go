@@ -1,13 +1,11 @@
 package server
 
 import (
-	"archive/zip"
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
-	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -19,7 +17,6 @@ import (
 	"clara/internal/apipath"
 	"clara/internal/blob"
 	"clara/internal/config"
-	"clara/internal/db/ent/file"
 	"clara/internal/testutil"
 )
 
@@ -40,16 +37,25 @@ func TestTransferDownloadKeepsScopeAndReadMetadata(t *testing.T) {
 	fixture := testLibrary(t, 0)
 	fixture.app.Auth.Config.SecretsConfigKey = base64.StdEncoding.EncodeToString(make([]byte, 32))
 	app := fixture.app
-	pack := createLibraryPack(t, fixture, "one", blob.StickerPacks, "Private stickers")
 	image, err := base64.StdEncoding.DecodeString("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
 	if err != nil {
 		t.Fatal(err)
 	}
-	fixture.request(t, "one", http.MethodPut, "/api/library/packs/"+pack.EntryID+"/file?path=/private.gif", image, http.StatusNoContent)
-	sticker := fmt.Sprintf(`{"target":{"kind":"pack_sticker","entryId":%q,"path":"/private.gif","name":"图片.gif"},"purpose":"download"}`, pack.EntryID)
-	fixture.request(t, "two", http.MethodPost, "/api/transfers/downloads", []byte(sticker), http.StatusNotFound)
+	dir, err := fixture.app.Blobs.CreateLibraryNode(t.Context(), "one", "folder", "Private", "root")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := app.Blobs.Write(t.Context(), "one", dir.Path+"/private.gif", image, 0600, false, false); err != nil {
+		t.Fatal(err)
+	}
+	item, err := app.Blobs.Stat(t.Context(), "one", dir.Path+"/private.gif")
+	if err != nil {
+		t.Fatal(err)
+	}
+	picture := fmt.Sprintf("{\"target\":{\"kind\":\"library\",\"entryId\":%q,\"name\":\"图片.gif\"},\"purpose\":\"download\"}", item.ID)
+	fixture.request(t, "two", http.MethodPost, "/api/transfers/downloads", []byte(picture), http.StatusNotFound)
 	fixture.request(t, "one", http.MethodPost, "/api/transfers/downloads", []byte(`{"target":{"kind":"file","path":"/private.gif"},"purpose":"download"}`), http.StatusNotFound)
-	transfer := prepareTestDownload(t, fixture, "one", sticker)
+	transfer := prepareTestDownload(t, fixture, "one", picture)
 	if transfer.Size != int64(len(image)) {
 		t.Fatalf("download size = %d", transfer.Size)
 	}
@@ -68,140 +74,6 @@ func TestTransferDownloadKeepsScopeAndReadMetadata(t *testing.T) {
 	if text.Body.String() != "private note" || text.Header().Get("ETag") != `"`+memory.Revision+`"` || text.Header().Get("Content-Type") != "text/plain; charset=utf-8" || text.Header().Get("Content-Disposition") != "" {
 		t.Fatalf("read ticket = %q %v", text.Body, text.Header())
 	}
-}
-
-func TestTransferDownloadInstructionsBackupAvailability(t *testing.T) {
-	fixture := testLibrary(t, 0)
-	fixture.app.Auth.Config.WebSessionKey = base64.StdEncoding.EncodeToString(make([]byte, 32))
-	const readInstructions = `{"target":{"kind":"instructions"},"purpose":"read"}`
-	const downloadBackup = `{"target":{"kind":"instructions_backup"},"purpose":"download"}`
-	const backupPath = "/api/library/instructions?backup=1"
-	const legacyText = "# Legacy instructions\n"
-	const activeText = "# Current instructions\n"
-
-	empty := prepareTestDownload(t, fixture, "one", readInstructions)
-	if empty.BackupAvailable || empty.Size != 0 {
-		t.Fatalf("fresh instructions read plan = %+v", empty)
-	}
-	for _, method := range []string{http.MethodGet, http.MethodHead} {
-		fixture.request(t, "one", method, backupPath, nil, http.StatusNotFound)
-	}
-	fixture.request(t, "one", http.MethodPost, "/api/transfers/downloads", []byte(downloadBackup), http.StatusNotFound)
-
-	store := fixture.app.Blobs.Scope(blob.Instructions)
-	ctx := t.Context()
-	if err := store.Write(ctx, "one", blob.InstructionsPath, []byte(legacyText), 0600, false, true); err != nil {
-		t.Fatal(err)
-	}
-	count, err := fixture.app.Auth.DB.Client.File.Update().
-		Where(file.AccountIDEQ("one"), file.KindEQ(string(blob.Instructions))).
-		SetKind(string(blob.LegacyInstructions)).Save(ctx)
-	if err != nil || count != 1 {
-		t.Fatalf("seeding legacy backup changed %d rows: %v", count, err)
-	}
-	if err := store.Write(ctx, "one", blob.InstructionsPath, []byte(activeText), 0600, false, true); err != nil {
-		t.Fatal(err)
-	}
-
-	current := prepareTestDownload(t, fixture, "one", readInstructions)
-	if !current.BackupAvailable {
-		t.Fatal("owner's instructions read plan does not advertise the backup")
-	}
-	if body := fixture.request(t, "", http.MethodGet, current.URL, nil, http.StatusOK).Body.String(); body != activeText {
-		t.Fatalf("instructions read ticket returned %q", body)
-	}
-	resident := prepareTestDownload(t, fixture, "one", `{"target":{"kind":"resident_instructions"},"purpose":"read"}`)
-	if resident.BackupAvailable || resident.Size != 0 {
-		t.Fatalf("fresh resident instructions read plan = %+v", resident)
-	}
-	other := prepareTestDownload(t, fixture, "two", readInstructions)
-	if other.BackupAvailable {
-		t.Fatal("other account's instructions read plan advertises the backup")
-	}
-	fixture.request(t, "two", http.MethodPost, "/api/transfers/downloads", []byte(downloadBackup), http.StatusNotFound)
-
-	fixture.request(t, "one", http.MethodHead, backupPath, nil, http.StatusOK)
-	fixture.request(t, "one", http.MethodPut, backupPath, []byte("replacement"), http.StatusMethodNotAllowed)
-	backup := prepareTestDownload(t, fixture, "one", downloadBackup)
-	response := fixture.request(t, "", http.MethodGet, backup.URL, nil, http.StatusOK)
-	if response.Body.String() != legacyText || response.Header().Get("Content-Disposition") != "attachment; filename=AGENTS.legacy.md" {
-		t.Fatalf("backup download = %q %v", response.Body, response.Header())
-	}
-}
-
-func TestSkillPackExportTicketBindsTreeVersion(t *testing.T) {
-	fixture := testLibrary(t, 0)
-	fixture.app.Auth.Config.WebSessionKey = base64.StdEncoding.EncodeToString(make([]byte, 32))
-	pack := createLibraryPack(t, fixture, "one", blob.SkillPacks, "Writing")
-	store := fixture.app.Blobs.Scope(blob.SkillPacks)
-	if err := store.Write(t.Context(), "one", "/Writing/folder/SKILL.md", []byte("first"), 0600, true, false); err != nil {
-		t.Fatal(err)
-	}
-	request := fmt.Sprintf(`{"target":{"kind":"pack_zip","entryId":%q,"ids":["folder"]},"purpose":"download"}`, pack.EntryID)
-	transfer := prepareTestDownload(t, fixture, "one", request)
-	if err := store.Write(t.Context(), "one", "/Writing/folder/SKILL.md", []byte("second"), 0600, false, true); err != nil {
-		t.Fatal(err)
-	}
-	fixture.request(t, "", http.MethodGet, transfer.URL, nil, http.StatusNotFound)
-	transfer = prepareTestDownload(t, fixture, "one", request)
-	response := fixture.request(t, "", http.MethodGet, transfer.URL, nil, http.StatusOK)
-	if response.Header().Get("Content-Type") != "application/zip" || !strings.Contains(response.Header().Get("Content-Disposition"), "folder.zip") {
-		t.Fatalf("archive headers = %v", response.Header())
-	}
-	archive, err := zip.NewReader(bytes.NewReader(response.Body.Bytes()), int64(response.Body.Len()))
-	if err != nil {
-		t.Fatal(err)
-	}
-	entry, err := archive.Open("folder/SKILL.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer entry.Close()
-	body, err := io.ReadAll(entry)
-	if err != nil || string(body) != "second" {
-		t.Fatalf("archive entry = %q %v", body, err)
-	}
-}
-
-func TestSkillPackExportLargeSelection(t *testing.T) {
-	fixture := testLibrary(t, 0)
-	fixture.app.Auth.Config.WebSessionKey = base64.StdEncoding.EncodeToString(make([]byte, 32))
-	pack := createLibraryPack(t, fixture, "one", blob.SkillPacks, "Writing")
-	store := fixture.app.Blobs.Scope(blob.SkillPacks)
-	ids := make([]string, 100)
-	for i := range ids {
-		ids[i] = fmt.Sprintf("%03d-%s", i, strings.Repeat("a", 72))
-		if err := store.Write(t.Context(), "one", "/Writing/"+ids[i]+"/SKILL.md", []byte(ids[i]), 0600, true, false); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := store.Write(t.Context(), "one", "/Writing/other/SKILL.md", []byte("other"), 0600, true, false); err != nil {
-		t.Fatal(err)
-	}
-	encoded, err := json.Marshal(ids)
-	if err != nil {
-		t.Fatal(err)
-	}
-	request := fmt.Sprintf(`{"target":{"kind":"pack_zip","entryId":%q,"ids":%s},"purpose":"download"}`, pack.EntryID, encoded)
-	transfer := prepareTestDownload(t, fixture, "one", strings.Repeat(" ", 128<<10)+request)
-	response := fixture.request(t, "", http.MethodGet, transfer.URL, nil, http.StatusOK)
-	archive, err := zip.NewReader(bytes.NewReader(response.Body.Bytes()), int64(response.Body.Len()))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, id := range ids {
-		body, err := fs.ReadFile(archive, id+"/SKILL.md")
-		if err != nil || string(body) != id {
-			t.Fatalf("selected skill %q = %q, %v", id, body, err)
-		}
-	}
-	if _, err := archive.Open("other/SKILL.md"); err == nil {
-		t.Fatal("unselected skill in archive")
-	}
-	if err := fixture.app.Blobs.CleanTransfers(t.Context(), time.Now().Add(time.Hour)); err != nil {
-		t.Fatal(err)
-	}
-	fixture.request(t, "", http.MethodGet, transfer.URL, nil, http.StatusNotFound)
 }
 
 func TestTransferDownloadRedirectAndHead(t *testing.T) {

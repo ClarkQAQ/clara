@@ -12,7 +12,6 @@ const defaults = {
   inbox_bytes: 512 << 10,
   answer_bytes: 32 << 10,
   search_bytes: 8192,
-  wiki_bytes: 1 << 20,
   image_pixels: 32000000,
   asr_bytes: 32 << 20,
   asr_seconds: 600,

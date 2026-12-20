@@ -12,7 +12,8 @@ import (
 	"clara/internal/db/ent/agenttickrun"
 	"clara/internal/db/ent/agentticksubscription"
 	"clara/internal/db/ent/apikey"
-	"clara/internal/db/ent/assetchange"
+	"clara/internal/db/ent/archivejob"
+	"clara/internal/db/ent/archiveobject"
 	"clara/internal/db/ent/auditentry"
 	"clara/internal/db/ent/auditsetting"
 	"clara/internal/db/ent/automation"
@@ -53,7 +54,6 @@ import (
 	"clara/internal/db/ent/event"
 	"clara/internal/db/ent/file"
 	"clara/internal/db/ent/goal"
-	"clara/internal/db/ent/indexdocument"
 	"clara/internal/db/ent/installation"
 	"clara/internal/db/ent/librarybookmark"
 	"clara/internal/db/ent/logingrant"
@@ -87,7 +87,6 @@ import (
 	"clara/internal/db/ent/sharelinkremoval"
 	"clara/internal/db/ent/sidebargroup"
 	"clara/internal/db/ent/sidebarversion"
-	"clara/internal/db/ent/specialfile"
 	"clara/internal/db/ent/sshkey"
 	"clara/internal/db/ent/storagechange"
 	"clara/internal/db/ent/storagegrant"
@@ -100,15 +99,6 @@ import (
 	"clara/internal/db/ent/trusteddevice"
 	"clara/internal/db/ent/turninput"
 	"clara/internal/db/ent/usagemonth"
-	"clara/internal/db/ent/wikiattachment"
-	"clara/internal/db/ent/wikicomment"
-	"clara/internal/db/ent/wikimember"
-	"clara/internal/db/ent/wikioperation"
-	"clara/internal/db/ent/wikipage"
-	"clara/internal/db/ent/wikirevision"
-	"clara/internal/db/ent/wikisearchdocument"
-	"clara/internal/db/ent/wikisearchterm"
-	"clara/internal/db/ent/wikispace"
 	"context"
 	"errors"
 	"fmt"
@@ -187,7 +177,8 @@ func checkColumn(t, c string) error {
 			agenttickobservation.Table:        agenttickobservation.ValidColumn,
 			agenttickrun.Table:                agenttickrun.ValidColumn,
 			agentticksubscription.Table:       agentticksubscription.ValidColumn,
-			assetchange.Table:                 assetchange.ValidColumn,
+			archivejob.Table:                  archivejob.ValidColumn,
+			archiveobject.Table:               archiveobject.ValidColumn,
 			auditentry.Table:                  auditentry.ValidColumn,
 			auditsetting.Table:                auditsetting.ValidColumn,
 			automation.Table:                  automation.ValidColumn,
@@ -228,7 +219,6 @@ func checkColumn(t, c string) error {
 			event.Table:                       event.ValidColumn,
 			file.Table:                        file.ValidColumn,
 			goal.Table:                        goal.ValidColumn,
-			indexdocument.Table:               indexdocument.ValidColumn,
 			installation.Table:                installation.ValidColumn,
 			librarybookmark.Table:             librarybookmark.ValidColumn,
 			logingrant.Table:                  logingrant.ValidColumn,
@@ -263,7 +253,6 @@ func checkColumn(t, c string) error {
 			sharelinkremoval.Table:            sharelinkremoval.ValidColumn,
 			sidebargroup.Table:                sidebargroup.ValidColumn,
 			sidebarversion.Table:              sidebarversion.ValidColumn,
-			specialfile.Table:                 specialfile.ValidColumn,
 			storagechange.Table:               storagechange.ValidColumn,
 			storagegrant.Table:                storagegrant.ValidColumn,
 			storageterm.Table:                 storageterm.ValidColumn,
@@ -275,15 +264,6 @@ func checkColumn(t, c string) error {
 			trusteddevice.Table:               trusteddevice.ValidColumn,
 			turninput.Table:                   turninput.ValidColumn,
 			usagemonth.Table:                  usagemonth.ValidColumn,
-			wikiattachment.Table:              wikiattachment.ValidColumn,
-			wikicomment.Table:                 wikicomment.ValidColumn,
-			wikimember.Table:                  wikimember.ValidColumn,
-			wikioperation.Table:               wikioperation.ValidColumn,
-			wikipage.Table:                    wikipage.ValidColumn,
-			wikirevision.Table:                wikirevision.ValidColumn,
-			wikisearchdocument.Table:          wikisearchdocument.ValidColumn,
-			wikisearchterm.Table:              wikisearchterm.ValidColumn,
-			wikispace.Table:                   wikispace.ValidColumn,
 		})
 	})
 	return columnCheck(t, c)

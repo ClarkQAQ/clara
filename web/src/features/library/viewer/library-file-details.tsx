@@ -54,7 +54,7 @@ export function LibraryFileDetails({node, title, detailsLabel, skillSize, refs, 
         )}
         <dt>类型</dt>
         <dd>
-          {node.scope === 'index'
+          {node.kind === 'memory'
             ? '长期记忆'
             : node.kind === 'skill' ? nodeLabels.skill : fileTypeLabel(node.name, node.mime)}
         </dd>

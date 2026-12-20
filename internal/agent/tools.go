@@ -15,6 +15,7 @@ import (
 	"clara/internal/agent/prompts"
 	"clara/internal/agentfs"
 	"clara/internal/blob"
+	"clara/internal/channel/wire"
 	"clara/internal/composer"
 	"clara/internal/db/ent"
 	conv "clara/internal/db/ent/conversation"
@@ -134,11 +135,24 @@ type attachment struct {
 	Mime string `json:"mime"`
 }
 
+func (s *Service) attachmentPrefix(ctx context.Context, content blob.DownloadContent) ([]byte, error) {
+	reader, err := s.Blobs.OpenScanFile(ctx, content)
+	if err != nil {
+		return nil, err
+	}
+	body, err := io.ReadAll(io.LimitReader(reader, 512))
+	return body, errors.Join(err, reader.Close())
+}
+
 func (s *Service) sendFileTool(j job, cwd func() string) tool.Tool {
 	return tool.Func(tool.Definition{Name: "file_send", Description: fileSendDescription, Effects: []tool.Effect{tool.EffectState}},
 		func(ctx context.Context, in struct {
-			Path string `json:"path"`
+			Path string              `json:"path"`
+			Type wire.AttachmentType `json:"type,omitempty" enum:"file,sticker" description:"Use sticker to display an image as a sticker in this message."`
 		}) (tool.Result, error) {
+			if in.Type != "" && in.Type != wire.AttachmentFile && in.Type != wire.AttachmentSticker {
+				return tool.Result{}, ErrInvalid
+			}
 			root := workspaceRoot(j.project)
 			target, err := agentfs.ResolveWorkspace(in.Path, cwd(), root)
 			if err != nil || target.Scheme != "local" || target.Path == "/" {
@@ -151,6 +165,7 @@ func (s *Service) sendFileTool(j job, cwd func() string) tool.Tool {
 			namespace := s.workspaceNamespace(j)
 			var body []byte
 			var revision string
+			name := path.Base(target.Path)
 			if shared || blob.IsConversationFilePath(target.Path) {
 				var content blob.DownloadContent
 				if shared {
@@ -161,24 +176,35 @@ func (s *Service) sendFileTool(j job, cwd func() string) tool.Tool {
 				if err != nil {
 					return tool.Result{}, err
 				}
-				reader, err := s.Blobs.OpenDownload(ctx, content)
-				if err != nil {
-					return tool.Result{}, err
-				}
-				body, err = io.ReadAll(io.LimitReader(reader, 512))
-				if err = errors.Join(err, reader.Close()); err != nil {
-					return tool.Result{}, err
-				}
+				body, err = s.attachmentPrefix(ctx, content)
 				revision = content.Revision
+				if shared && sharedFile == "/" {
+					name = path.Base(content.Path)
+				}
 			} else {
-				body, err = namespace.Read(ctx, target.Path)
+				scope, source, ok := namespace.AccountPath(target.Path)
+				if !ok {
+					return tool.Result{}, ErrInvalid
+				}
+				store := s.Blobs.Scope(scope)
+				if scope == blob.Space {
+					store = s.Blobs.ChatWorkspace(j.conversation)
+				}
+				content, lookupErr := store.DownloadMetadata(ctx, j.account, source)
+				if lookupErr != nil {
+					return tool.Result{}, lookupErr
+				}
+				body, err = s.attachmentPrefix(ctx, content)
+				revision = content.Revision
 			}
 			if err != nil {
 				return tool.Result{}, err
 			}
 			key := id.New("file")
-			name := path.Base(target.Path)
-			file := MessageAttachment{Name: name, MIME: http.DetectContentType(body)}
+			if in.Type == wire.AttachmentSticker && blob.FileKind(body) != "image" {
+				return tool.ErrorResult("A sticker requires an image file."), nil
+			}
+			file := MessageAttachment{Name: name, MIME: http.DetectContentType(body), SendType: in.Type}
 			publish := func(tx *ent.Tx) error {
 				if _, err := lockOwnedConversation(ctx, s.DB, tx, j.account, j.conversation); err != nil {
 					return err
@@ -194,7 +220,11 @@ func (s *Service) sendFileTool(j job, cwd func() string) tool.Tool {
 				return insertEvent(ctx, s.DB, tx, j.conversation, j.turn, "message", "")
 			}
 			err = s.DB.Write(ctx, func(tx *ent.Tx) error {
-				if _, err := s.DB.LockAccount(ctx, tx, j.account); err != nil {
+				var shares []string
+				if shared {
+					shares = []string{share}
+				}
+				if err := s.lockAttachmentAccounts(ctx, tx, j.account, shares); err != nil {
 					return err
 				}
 				chat, err := lockOwnedConversation(ctx, s.DB, tx, j.account, j.conversation)
@@ -231,7 +261,11 @@ func (s *Service) sendFileTool(j job, cwd func() string) tool.Tool {
 			if err != nil {
 				return tool.Result{}, err
 			}
-			return tool.TextResult("File attached: [" + fileLinkLabel.Replace(name) + "](attachment:" + key + ")"), nil
+			label := "File attached"
+			if file.SendType == wire.AttachmentSticker {
+				label = "Sticker attached"
+			}
+			return tool.TextResult(label + ": [" + fileLinkLabel.Replace(name) + "](attachment:" + key + ")"), nil
 		})
 }
 

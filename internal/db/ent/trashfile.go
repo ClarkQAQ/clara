@@ -24,8 +24,10 @@ type TrashFile struct {
 	PublicID string `json:"public_id,omitempty"`
 	// ItemID holds the value of the "item_id" field.
 	ItemID string `json:"item_id,omitempty"`
-	// Kind holds the value of the "kind" field.
-	Kind string `json:"kind,omitempty"`
+	// Namespace holds the value of the "namespace" field.
+	Namespace string `json:"namespace,omitempty"`
+	// MediaClass holds the value of the "media_class" field.
+	MediaClass string `json:"media_class,omitempty"`
 	// LibraryParentID holds the value of the "library_parent_id" field.
 	LibraryParentID int64 `json:"library_parent_id,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
@@ -46,8 +48,8 @@ type TrashFile struct {
 	Meta jsontext.Value `json:"meta,omitempty"`
 	// MetaRevision holds the value of the "meta_revision" field.
 	MetaRevision int64 `json:"meta_revision,omitempty"`
-	// SearchText holds the value of the "search_text" field.
-	SearchText string `json:"search_text,omitempty"`
+	// OkfHeader holds the value of the "okf_header" field.
+	OkfHeader string `json:"okf_header,omitempty"`
 	// PathHash holds the value of the "path_hash" field.
 	PathHash []byte `json:"path_hash,omitempty"`
 	// OriginConversationID holds the value of the "origin_conversation_id" field.
@@ -102,7 +104,7 @@ func (*TrashFile) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case trashfile.FieldID, trashfile.FieldLibraryParentID, trashfile.FieldCreatedAt, trashfile.FieldMode, trashfile.FieldModifiedAt, trashfile.FieldNodeID, trashfile.FieldMetaRevision:
 			values[i] = new(sql.NullInt64)
-		case trashfile.FieldPublicID, trashfile.FieldItemID, trashfile.FieldKind, trashfile.FieldLibrarySource, trashfile.FieldDigest, trashfile.FieldSearchText, trashfile.FieldOriginConversationID, trashfile.FieldOriginConversationTitle:
+		case trashfile.FieldPublicID, trashfile.FieldItemID, trashfile.FieldNamespace, trashfile.FieldMediaClass, trashfile.FieldLibrarySource, trashfile.FieldDigest, trashfile.FieldOkfHeader, trashfile.FieldOriginConversationID, trashfile.FieldOriginConversationTitle:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -137,11 +139,17 @@ func (_m *TrashFile) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.ItemID = value.String
 			}
-		case trashfile.FieldKind:
+		case trashfile.FieldNamespace:
 			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field kind", values[i])
+				return fmt.Errorf("unexpected type %T for field namespace", values[i])
 			} else if value.Valid {
-				_m.Kind = value.String
+				_m.Namespace = value.String
+			}
+		case trashfile.FieldMediaClass:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field media_class", values[i])
+			} else if value.Valid {
+				_m.MediaClass = value.String
 			}
 		case trashfile.FieldLibraryParentID:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -206,11 +214,11 @@ func (_m *TrashFile) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.MetaRevision = value.Int64
 			}
-		case trashfile.FieldSearchText:
+		case trashfile.FieldOkfHeader:
 			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field search_text", values[i])
+				return fmt.Errorf("unexpected type %T for field okf_header", values[i])
 			} else if value.Valid {
-				_m.SearchText = value.String
+				_m.OkfHeader = value.String
 			}
 		case trashfile.FieldPathHash:
 			if value, ok := values[i].(*[]byte); !ok {
@@ -282,8 +290,11 @@ func (_m *TrashFile) String() string {
 	builder.WriteString("item_id=")
 	builder.WriteString(_m.ItemID)
 	builder.WriteString(", ")
-	builder.WriteString("kind=")
-	builder.WriteString(_m.Kind)
+	builder.WriteString("namespace=")
+	builder.WriteString(_m.Namespace)
+	builder.WriteString(", ")
+	builder.WriteString("media_class=")
+	builder.WriteString(_m.MediaClass)
 	builder.WriteString(", ")
 	builder.WriteString("library_parent_id=")
 	builder.WriteString(fmt.Sprintf("%v", _m.LibraryParentID))
@@ -317,8 +328,8 @@ func (_m *TrashFile) String() string {
 	builder.WriteString("meta_revision=")
 	builder.WriteString(fmt.Sprintf("%v", _m.MetaRevision))
 	builder.WriteString(", ")
-	builder.WriteString("search_text=")
-	builder.WriteString(_m.SearchText)
+	builder.WriteString("okf_header=")
+	builder.WriteString(_m.OkfHeader)
 	builder.WriteString(", ")
 	builder.WriteString("path_hash=")
 	builder.WriteString(fmt.Sprintf("%v", _m.PathHash))

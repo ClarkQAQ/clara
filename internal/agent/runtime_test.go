@@ -904,7 +904,7 @@ func TestResidentSendReceiptRecoveredWithoutDuplicate(t *testing.T) {
 		t.Fatal(err)
 	}
 	const callID = "send-before-crash"
-	const input = `{"channel":"web","text":"sent before crash","attachments":["local:///mnt/space/legacy.txt"]}`
+	const input = `{"channel":"web","text":"sent before crash","attachments":["local:///mnt/legacy.txt"]}`
 	if err := s.Blobs.Write(ctx, "one", "/legacy.txt", []byte("legacy attachment"), 0600, false, false); err != nil {
 		t.Fatal(err)
 	}
@@ -913,7 +913,7 @@ func TestResidentSendReceiptRecoveredWithoutDuplicate(t *testing.T) {
 	if err := s.save(ctx, j, state); err != nil {
 		t.Fatal(err)
 	}
-	result, err := s.Clara.sendTool(j, func() string { return "/mnt/space" }).Run(ctx, model.ToolCall{ID: callID, Input: input})
+	result, err := s.Clara.sendTool(j, func() string { return "/mnt" }).Run(ctx, model.ToolCall{ID: callID, Input: input})
 	if err != nil || result.IsError {
 		t.Fatalf("send before recovery: %+v, %v", result, err)
 	}
