@@ -10,7 +10,7 @@ import (
 	"io"
 	"strings"
 
-	"clara/internal/db/ent"
+	ent "clara/ent/cloud"
 
 	_ "golang.org/x/image/bmp"
 	_ "golang.org/x/image/tiff"

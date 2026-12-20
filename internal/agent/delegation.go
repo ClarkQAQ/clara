@@ -8,16 +8,16 @@ import (
 	"strconv"
 	"strings"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/delegation"
+	"clara/ent/cloud/message"
+	"clara/ent/cloud/residentagent"
+	"clara/ent/cloud/residentevent"
+	"clara/ent/cloud/submission"
+	"clara/ent/cloud/turninput"
 	"clara/internal/agentfs"
 	"clara/internal/apperror"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/delegation"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/residentagent"
-	"clara/internal/db/ent/residentevent"
-	"clara/internal/db/ent/submission"
-	"clara/internal/db/ent/turninput"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 	"clara/pkg/model"
 	"clara/pkg/util/id"
 )
@@ -94,7 +94,7 @@ func dispatchHash(conversation string, raw []byte, approve bool) string {
 	return fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%s\x00%t\x00%s", conversation, approve, raw))))
 }
 
-func delegationEvent(ctx context.Context, store *entstore.Store, tx *ent.Tx, eventID, owner string, event DelegationEvent) error {
+func delegationEvent(ctx context.Context, db *store.Store, tx *ent.Tx, eventID, owner string, event DelegationEvent) error {
 	raw, err := json.Marshal(event)
 	if err != nil {
 		return err
@@ -104,7 +104,7 @@ func delegationEvent(ctx context.Context, store *entstore.Store, tx *ent.Tx, eve
 	if err != nil {
 		return err
 	}
-	chat, err := store.LockConversation(ctx, tx, owner)
+	chat, err := db.LockConversation(ctx, tx, owner)
 	if err != nil {
 		return err
 	}
@@ -127,16 +127,16 @@ func delegationEvent(ctx context.Context, store *entstore.Store, tx *ent.Tx, eve
 	if err := tx.Conversation.UpdateOneID(owner).SetUpdatedAt(at).Exec(ctx); err != nil {
 		return err
 	}
-	_, err = store.AppendTimeline(ctx, tx, entstore.TimelineEvent{
+	_, err = db.AppendTimeline(ctx, tx, store.TimelineEvent{
 		ConversationID: owner, Kind: "message", Body: eventID, CreatedAt: at,
 	})
 	if err == nil {
-		store.NotifyAccountActivityAfterCommit(tx, chat.AccountID)
+		db.NotifyAccountActivityAfterCommit(tx, chat.AccountID)
 	}
 	return err
 }
 
-func finishDelegations(ctx context.Context, store *entstore.Store, tx *ent.Tx, turn, status, answer, detail string, continuationSequence int64) error {
+func finishDelegations(ctx context.Context, db *store.Store, tx *ent.Tx, turn, status, answer, detail string, continuationSequence int64) error {
 	rows, err := tx.Delegation.Query().Where(delegation.TurnIDEQ(turn), delegation.StatusEQ("pending")).
 		Order(delegation.ByID()).All(ctx)
 	if err != nil || len(rows) == 0 {
@@ -175,7 +175,7 @@ func finishDelegations(ctx context.Context, store *entstore.Store, tx *ent.Tx, t
 		} else {
 			event.Status, event.Answer, event.Error = "canceled", "", storedStatus("delegation_input_unread", "The run ended before the delegation was read.")
 		}
-		if err := finishDelegation(ctx, store, tx, row.SourceAgentID, event, continuationSequence); err != nil {
+		if err := finishDelegation(ctx, db, tx, row.SourceAgentID, event, continuationSequence); err != nil {
 			return err
 		}
 		if !read {
@@ -191,7 +191,7 @@ func finishDelegations(ctx context.Context, store *entstore.Store, tx *ent.Tx, t
 	return nil
 }
 
-func finishDelegation(ctx context.Context, store *entstore.Store, tx *ent.Tx, owner string, event DelegationEvent, continuationSequence int64) error {
+func finishDelegation(ctx context.Context, db *store.Store, tx *ent.Tx, owner string, event DelegationEvent, continuationSequence int64) error {
 	raw, err := json.Marshal(event)
 	if err != nil {
 		return err
@@ -205,7 +205,7 @@ func finishDelegation(ctx context.Context, store *entstore.Store, tx *ent.Tx, ow
 	if continuationSequence > 0 {
 		key += ":" + strconv.FormatInt(continuationSequence, 10)
 	}
-	return delegationEvent(ctx, store, tx, key, owner, event)
+	return delegationEvent(ctx, db, tx, key, owner, event)
 }
 
 // continueDelegations identifies read inputs whose result can receive a follow-up callback.
@@ -241,7 +241,7 @@ func continueDelegations(ctx context.Context, tx *ent.Tx, current *ent.Run) ([]s
 	return reopen, true, nil
 }
 
-func cancelDelegations(ctx context.Context, store *entstore.Store, tx *ent.Tx, conversation, messageID, detail string) error {
+func cancelDelegations(ctx context.Context, db *store.Store, tx *ent.Tx, conversation, messageID, detail string) error {
 	pending := tx.Submission.Query().Where(submission.ConversationIDEQ(conversation), submission.StatusEQ(submission.StatusQueued))
 	if messageID != "" {
 		pending.Where(submission.KeyEQ(messageID))
@@ -260,7 +260,7 @@ func cancelDelegations(ctx context.Context, store *entstore.Store, tx *ent.Tx, c
 			DispatchID: row.ID, ConversationID: conversation, Title: row.TargetTitle, MessageID: row.MessageID,
 			TurnID: row.TurnID, Status: "canceled", Error: detail,
 		}
-		if err := finishDelegation(ctx, store, tx, row.SourceAgentID, event, 0); err != nil {
+		if err := finishDelegation(ctx, db, tx, row.SourceAgentID, event, 0); err != nil {
 			return err
 		}
 		if err := tx.Submission.Update().Where(submission.KeyEQ(row.MessageID)).SetStatus(submission.StatusRemoved).Exec(ctx); err != nil {

@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"clara/internal/config"
-	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 
 	"connectrpc.com/connect"
@@ -37,7 +37,7 @@ func acceptTestShareLink(t *testing.T, client cloudv1connect.SharingServiceClien
 }
 
 func TestShareLinkLifecycle(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, database *store.Store) {
 		ctx := t.Context()
 		fixture := testLibraryWithStore(t, config.Env{
 			DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20,

@@ -18,8 +18,8 @@ import (
 	"strings"
 	"testing"
 
+	ent "clara/ent/cloud"
 	"clara/internal/agentfs"
-	"clara/internal/db/ent"
 	"clara/internal/device"
 	"clara/internal/secret"
 	"clara/pkg/model"

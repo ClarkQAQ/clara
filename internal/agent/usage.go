@@ -4,10 +4,10 @@ import (
 	"context"
 	"time"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/agentcontextrunusage"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/ent/usagemonth"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/agentcontextrunusage"
+	"clara/ent/cloud/run"
+	"clara/ent/cloud/usagemonth"
 	"clara/pkg/model"
 )
 

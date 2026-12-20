@@ -11,15 +11,15 @@ import (
 	"testing"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/agenttickrun"
+	"clara/ent/cloud/event"
+	"clara/ent/cloud/message"
+	"clara/ent/cloud/residentagent"
 	"clara/internal/audit"
 	"clara/internal/config"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/agenttickrun"
-	"clara/internal/db/ent/event"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/residentagent"
-	"clara/internal/db/entstore"
 	"clara/internal/runtimesettings"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil/postgresfixture"
 	"clara/pkg/model"
 )
@@ -352,7 +352,7 @@ func testAgentTickDatabases(t *testing.T, check func(*testing.T, *Service)) {
 	t.Run("SQLite", func(t *testing.T) { check(t, testService(t)) })
 	t.Run("PostgreSQL", func(t *testing.T) {
 		cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20}
-		database, err := entstore.Initialize(t.Context(), entstore.Config{DataRoot: cfg.DataRoot, DatabaseURL: postgresfixture.DSN(t)})
+		database, err := store.Initialize(t.Context(), store.Config{DataRoot: cfg.DataRoot, DatabaseURL: postgresfixture.DSN(t)})
 		if err != nil {
 			t.Fatal(err)
 		}

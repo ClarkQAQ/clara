@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/conversation"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/conversation"
 )
 
 func TestChatLibrarySharesCurrentContentAndRecyclesLastReference(t *testing.T) {

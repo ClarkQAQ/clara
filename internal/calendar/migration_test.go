@@ -5,37 +5,37 @@ import (
 	"path/filepath"
 	"testing"
 
-	"clara/internal/db/ent/accountpreference"
-	"clara/internal/db/entstore"
+	"clara/ent/cloud/accountpreference"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil/postgresfixture"
 )
 
 func TestCalendarSchemaUpgrade(t *testing.T) {
 	t.Run("SQLite", func(t *testing.T) {
-		cfg := entstore.Config{DataRoot: t.TempDir()}
-		checkCalendarSchemaUpgrade(t, cfg, "sqlite", filepath.Join(cfg.DataRoot, entstore.SQLiteFilename))
+		cfg := store.Config{DataRoot: t.TempDir()}
+		checkCalendarSchemaUpgrade(t, cfg, "sqlite", filepath.Join(cfg.DataRoot, store.SQLiteFilename))
 	})
 	t.Run("PostgreSQL", func(t *testing.T) {
-		cfg := entstore.Config{DataRoot: t.TempDir(), DatabaseURL: postgresfixture.DSN(t)}
+		cfg := store.Config{DataRoot: t.TempDir(), DatabaseURL: postgresfixture.DSN(t)}
 		checkCalendarSchemaUpgrade(t, cfg, "pgx", cfg.DatabaseURL)
 	})
 }
 
-func checkCalendarSchemaUpgrade(t *testing.T, cfg entstore.Config, driver, dsn string) {
+func checkCalendarSchemaUpgrade(t *testing.T, cfg store.Config, driver, dsn string) {
 	t.Helper()
 	ctx := t.Context()
 	const account = "legacy"
-	store, err := entstore.Initialize(ctx, cfg)
+	db, err := store.Initialize(ctx, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = store.Close() })
-	addAccount(t, New(store), account)
-	if err := store.AccountPreference.Create().SetAccountID(account).SetDeleteConversationFiles(true).
+	t.Cleanup(func() { _ = db.Close() })
+	addAccount(t, New(db), account)
+	if err := db.AccountPreference.Create().SetAccountID(account).SetDeleteConversationFiles(true).
 		SetAppearanceVersion(8).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Close(); err != nil {
+	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
 	legacy, err := sql.Open(driver, dsn)
@@ -56,7 +56,7 @@ func checkCalendarSchemaUpgrade(t *testing.T, cfg entstore.Config, driver, dsn s
 	if err := legacy.Close(); err != nil {
 		t.Fatal(err)
 	}
-	upgraded, err := entstore.Initialize(ctx, cfg)
+	upgraded, err := store.Initialize(ctx, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func checkCalendarSchemaUpgrade(t *testing.T, cfg entstore.Config, driver, dsn s
 	}
 	svc := New(upgraded)
 	settings, err := svc.GetSettings(ctx, account)
-	if err != nil || settings.Timezone != defaultTimezone || settings.ShowLunar || settings.Version != 0 {
+	if err != nil || settings.Timezone != "Asia/Shanghai" || settings.ShowLunar || settings.Version != 0 {
 		t.Fatalf("upgraded settings = %+v, %v", settings, err)
 	}
 	if _, err := svc.UpdateSettings(ctx, account, 0, "UTC", true); err != nil {

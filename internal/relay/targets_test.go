@@ -15,12 +15,12 @@ import (
 	"sync/atomic"
 	"testing"
 
+	ent "clara/ent/cloud"
 	"clara/internal/audit"
 	"clara/internal/auth"
 	"clara/internal/config"
-	"clara/internal/db/ent"
-	"clara/internal/db/entstore"
 	"clara/internal/requestlog"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"clara/internal/testutil/postgresfixture"
 )
@@ -34,7 +34,7 @@ func testKeyScopedRouting(t *testing.T, dsn string) {
 	t.Helper()
 	ctx := t.Context()
 	cfg := config.Env{DataRoot: t.TempDir(), SecretsConfigKey: base64.StdEncoding.EncodeToString(make([]byte, 32))}
-	root, err := entstore.Initialize(ctx, entstore.Config{DataRoot: cfg.DataRoot, DatabaseURL: dsn})
+	root, err := store.Initialize(ctx, store.Config{DataRoot: cfg.DataRoot, DatabaseURL: dsn})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2,7 +2,7 @@
 
 ## Repository layout
 
-`cmd/clara-code` provides the CLI entry point. The CLI, coding host, terminal, settings, and session implementations live in `internal/cli`, `internal/coding`, `internal/terminal`, `internal/setting`, and `internal/session`. Reusable mechanisms live in `pkg/core`, `pkg/model`, `pkg/tool`, and `pkg/util`. Public packages are independent of Clara's application layer. See [Public Go Packages](core.md) for assembly details and [examples](../../examples) for runnable programs.
+`cmd/clara-code` provides the CLI entry point. The CLI, coding host, terminal, settings, and session implementations live in `internal/cli`, `internal/coding`, `internal/terminal`, `internal/setting`, and `internal/store/code`. Reusable mechanisms live in `pkg/core`, `pkg/model`, `pkg/tool`, and `pkg/util`. Public packages are independent of Clara's application layer. See [Public Go Packages](core.md) for assembly details and [examples](../../examples) for runnable programs.
 
 The CLI and shared packages use the `clara` Go module. Build from the repository root with Go 1.27.4. Framework examples continue to use their `CLARA_CORE_*` settings. The [development guide](../../AGENTS.md) defines package placement and verification requirements. The base prompt's source is documented in [Prompt and Context Architecture](prompts.md#local-codex-comparison).
 
@@ -16,7 +16,7 @@ Terminal regression tests cover inline image markers, atomic editing, asynchrono
 
 ## Session storage
 
-Clara Code uses Ent with SQLite for session storage. Edit the schemas in `internal/session/internal/ent/schema/`, run `go generate ./internal/session/internal/ent`, and include the generated code with schema changes. The module pins Ent and golangci-lint for use through `go tool`.
+Clara Code uses `internal/store/code/` and the `ent/code/` client to store conversation checkpoints, turns, and task records in `sessions.sqlite3`. Edit the [Code schemas](../../ent/code/schema), run `go generate ./ent` to regenerate both independent clients, and include the generated code with schema changes. The module pins Ent and golangci-lint for use through `go tool`.
 
 ## GitHub releases
 

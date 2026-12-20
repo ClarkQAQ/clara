@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
+	"clara/ent/cloud/automationrun"
+	"clara/ent/cloud/sidebargroup"
 	"clara/internal/config"
-	"clara/internal/db/ent/automationrun"
-	"clara/internal/db/ent/sidebargroup"
 )
 
 func TestBusinessIDRetries(t *testing.T) {

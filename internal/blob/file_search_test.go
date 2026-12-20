@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"clara/internal/db/ent"
+	ent "clara/ent/cloud"
 )
 
 func TestFileSearchPaginationBeyondLegacyLimit(t *testing.T) {

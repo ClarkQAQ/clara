@@ -1,8 +1,8 @@
 package server
 
 import (
+	ent "clara/ent/cloud"
 	"clara/internal/blob"
-	"clara/internal/db/ent"
 	"context"
 	"encoding/json"
 	"io"

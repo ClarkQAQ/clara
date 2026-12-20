@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
+	"clara/ent/cloud/channelbinding"
+	"clara/ent/cloud/conversation"
+	"clara/ent/cloud/run"
 	"clara/internal/channel/wire"
 	"clara/internal/config"
-	"clara/internal/db/ent/channelbinding"
-	"clara/internal/db/ent/conversation"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 )
 
@@ -26,7 +26,7 @@ func newTypingTestService(t *testing.T) *Service {
 	ctx := t.Context()
 	cfg := config.Env{DataRoot: t.TempDir(), SecretsConfigKey: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
 		TelegramBotToken: "123:" + strings.Repeat("a", 25), TelegramAPIID: 1, TelegramAPIHash: "test-api-hash"}
-	database, err := entstore.Initialize(ctx, entstore.Config{DataRoot: cfg.DataRoot})
+	database, err := store.Initialize(ctx, store.Config{DataRoot: cfg.DataRoot})
 	if err != nil {
 		t.Fatal(err)
 	}

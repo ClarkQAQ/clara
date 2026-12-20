@@ -7,10 +7,10 @@ import (
 	"sync/atomic"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/runtimesetting"
 	"clara/internal/audit"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/runtimesetting"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 
 	"entgo.io/ent/dialect"
 )
@@ -18,16 +18,16 @@ import (
 const singletonID int64 = 1
 
 type Store struct {
-	db     *entstore.Store
+	db     *store.Store
 	values atomic.Pointer[Values]
 }
 
-func Open(ctx context.Context, db *entstore.Store) (*Store, error) {
+func Open(ctx context.Context, db *store.Store) (*Store, error) {
 	return OpenWithDefaults(ctx, db, Defaults())
 }
 
 // OpenWithDefaults seeds missing settings without replacing saved values.
-func OpenWithDefaults(ctx context.Context, db *entstore.Store, initial Values) (*Store, error) {
+func OpenWithDefaults(ctx context.Context, db *store.Store, initial Values) (*Store, error) {
 	store := &Store{db: db}
 	var values Values
 	err := db.Write(ctx, func(tx *ent.Tx) error {

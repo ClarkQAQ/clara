@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"clara/internal/session"
+	session "clara/internal/store/code"
 )
 
 func TestMatchInputHistoryOrder(t *testing.T) {

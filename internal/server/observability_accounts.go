@@ -4,9 +4,9 @@ import (
 	"context"
 	"strings"
 
-	"clara/internal/db/ent/account"
-	"clara/internal/db/entstore"
+	"clara/ent/cloud/account"
 	v1 "clara/internal/rpc/cloud/v1"
+	store "clara/internal/store/cloud"
 )
 
 func (s *Server) accountLabels(ctx context.Context, ids []string) (map[string]string, error) {
@@ -20,7 +20,7 @@ func (s *Server) accountLabels(ctx context.Context, ids []string) (map[string]st
 		return nil, err
 	}
 	for _, row := range rows {
-		result[row.ID] = entstore.AccountLabel(row.ID, row.DisplayName, row.Email, row.NostrPubkey)
+		result[row.ID] = store.AccountLabel(row.ID, row.DisplayName, row.Email, row.NostrPubkey)
 	}
 	return result, nil
 }

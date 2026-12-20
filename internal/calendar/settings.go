@@ -4,11 +4,10 @@ import (
 	"context"
 	"time"
 
-	"clara/internal/accounttimezone"
-	"clara/internal/db/ent"
-	accountentity "clara/internal/db/ent/account"
-	"clara/internal/db/ent/accountpreference"
-	"clara/internal/db/entstore"
+	ent "clara/ent/cloud"
+	accountentity "clara/ent/cloud/account"
+	"clara/ent/cloud/accountpreference"
+	store "clara/internal/store/cloud"
 )
 
 func checkAccount(ctx context.Context, client *ent.Client, account string) error {
@@ -28,7 +27,7 @@ func (s *Service) lockAccount(ctx context.Context, tx *ent.Tx, account string) e
 }
 
 func (s *Service) GetSettings(ctx context.Context, account string) (Settings, error) {
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	var settings Settings
 	err := s.db.Read(ctx, func(tx *ent.Tx) error {
 		if err := checkAccount(ctx, tx.Client(), account); err != nil {
@@ -46,11 +45,10 @@ func readSettings(ctx context.Context, client *ent.Client, account string, now t
 	if err != nil && !ent.IsNotFound(err) {
 		return Settings{}, nil, err
 	}
-	settings := Settings{Timezone: defaultTimezone}
+	settings := Settings{Timezone: store.AccountTimezoneName(row)}
 	if row != nil {
 		settings.Version = row.CalendarVersion
 		settings.ShowLunar = row.CalendarShowLunar
-		settings.Timezone = accounttimezone.Name(row.CalendarTimezone)
 	}
 	location, err := loadTimezone(settings.Timezone)
 	if err != nil {
@@ -67,7 +65,7 @@ func (s *Service) UpdateSettings(ctx context.Context, account string, version in
 		}
 	}
 	var settings Settings
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	err := s.db.Write(ctx, func(tx *ent.Tx) error {
 		if err := s.lockAccount(ctx, tx, account); err != nil {
 			return err

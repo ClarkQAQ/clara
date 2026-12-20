@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/session"
+	session "clara/internal/store/code"
 )
 
 func TestInputHistoryJSONLSurvivesRestart(t *testing.T) {

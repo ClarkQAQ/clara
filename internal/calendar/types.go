@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"clara/internal/apperror"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 )
 
 var (
@@ -81,10 +81,10 @@ type Page struct {
 }
 
 type Service struct {
-	db  *entstore.Store
+	db  *store.Store
 	now func() time.Time
 }
 
-func New(db *entstore.Store) *Service {
+func New(db *store.Store) *Service {
 	return &Service{db: db, now: time.Now}
 }

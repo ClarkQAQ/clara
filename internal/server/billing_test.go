@@ -7,21 +7,21 @@ import (
 
 	"clara/internal/auth"
 	"clara/internal/config"
-	"clara/internal/db/entstore"
 	"clara/internal/requestlog"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/runtimesettings"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
 func TestMyRequestLogsScopesRowsAndStatistics(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, store *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
-		app := &Server{Auth: auth.Service{DB: store}}
-		member := seedServerAccount(t, ctx, store, "member@my-logs.test", false)
-		other := seedServerAccount(t, ctx, store, "other@my-logs.test", false)
+		app := &Server{Auth: auth.Service{DB: db}}
+		member := seedServerAccount(t, ctx, db, "member@my-logs.test", false)
+		other := seedServerAccount(t, ctx, db, "other@my-logs.test", false)
 		token, err := app.Auth.Issue(ctx, member.ID)
 		if err != nil {
 			t.Fatal(err)
@@ -37,7 +37,7 @@ func TestMyRequestLogsScopesRowsAndStatistics(t *testing.T) {
 			{other.ID, "other-history", "agent", true},
 			{other.ID, "other-running", "responses", false},
 		} {
-			create := store.RequestLog.Create().SetAccountID(record.account).SetAlias(record.alias).
+			create := db.RequestLog.Create().SetAccountID(record.account).SetAlias(record.alias).
 				SetProtocol(record.protocol).SetCreatedAt(started).SetState("running").
 				SetPriceName("private-price").SetAmount("5.5").SetBillingCurrency("CNY").
 				SetUpstream([]byte(`{"model":"private-upstream"}`))
@@ -90,18 +90,18 @@ func TestMyRequestLogsScopesRowsAndStatistics(t *testing.T) {
 }
 
 func TestToolRequestBillingProjection(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, store *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
-		app := &Server{Auth: auth.Service{DB: store, Config: config.Env{BillingCurrency: "CNY"}}}
-		member := seedServerAccount(t, ctx, store, "tools@my-logs.test", false)
+		app := &Server{Auth: auth.Service{DB: db, Config: config.Env{BillingCurrency: "CNY"}}}
+		member := seedServerAccount(t, ctx, db, "tools@my-logs.test", false)
 		token, err := app.Auth.Issue(ctx, member.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := store.Account.UpdateOneID(member.ID).SetBillingBalance("1").Exec(ctx); err != nil {
+		if err := db.Account.UpdateOneID(member.ID).SetBillingBalance("1").Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
-		logs := requestlog.New(store)
+		logs := requestlog.New(db)
 		call, err := logs.StartTool(ctx, app.billingService(), member.ID, "document_ocr", "id", "Private instance", "deepseek", "1.5", 2)
 		if err != nil {
 			t.Fatal(err)
@@ -134,18 +134,18 @@ func TestToolRequestBillingProjection(t *testing.T) {
 }
 
 func TestAccountBillingProjectionAndAuthorization(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, store *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
-		settings, err := runtimesettings.Open(ctx, store)
+		settings, err := runtimesettings.Open(ctx, db)
 		if err != nil {
 			t.Fatal(err)
 		}
-		app := &Server{Auth: auth.Service{DB: store, Settings: settings, Config: config.Env{BillingCurrency: "CNY"}}}
+		app := &Server{Auth: auth.Service{DB: db, Settings: settings, Config: config.Env{BillingCurrency: "CNY"}}}
 		if err := app.billingService().EnsureCurrency(ctx); err != nil {
 			t.Fatal(err)
 		}
-		admin := seedServerAccount(t, ctx, store, "admin@billing-rpc.test", true)
-		member := seedServerAccount(t, ctx, store, "member@billing-rpc.test", false)
+		admin := seedServerAccount(t, ctx, db, "admin@billing-rpc.test", true)
+		member := seedServerAccount(t, ctx, db, "member@billing-rpc.test", false)
 		adminToken, err := app.Auth.Issue(ctx, admin.ID)
 		if err != nil {
 			t.Fatal(err)
@@ -212,13 +212,13 @@ func TestAccountBillingProjectionAndAuthorization(t *testing.T) {
 }
 
 func TestDefaultSubscriptionCatalog(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, store *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
-		settings, err := runtimesettings.Open(ctx, store)
+		settings, err := runtimesettings.Open(ctx, db)
 		if err != nil {
 			t.Fatal(err)
 		}
-		app := &Server{Auth: auth.Service{DB: store, Settings: settings, Config: config.Env{BillingCurrency: "CNY", SecretsConfigKey: testutil.SecretsConfigKey}}}
+		app := &Server{Auth: auth.Service{DB: db, Settings: settings, Config: config.Env{BillingCurrency: "CNY", SecretsConfigKey: testutil.SecretsConfigKey}}}
 		admin, err := app.Register(ctx, connect.NewRequest(&v1.RegisterRequest{Email: "admin@default-billing.test", Password: "fixture-password"}))
 		if err != nil {
 			t.Fatal(err)
@@ -247,7 +247,7 @@ func TestDefaultSubscriptionCatalog(t *testing.T) {
 			t.Fatal(err)
 		}
 		revision = saved.Msg.Catalog.Revision
-		app.Auth.Settings, err = runtimesettings.Open(ctx, store)
+		app.Auth.Settings, err = runtimesettings.Open(ctx, db)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -261,7 +261,7 @@ func TestDefaultSubscriptionCatalog(t *testing.T) {
 			t.Fatalf("unexpected settings: %v", configured)
 		}
 		owner := admin.Msg.Account.Id
-		call, err := requestlog.New(store).StartTool(ctx, app.billingService(), owner, "web_search", "test", "Test", "deepseek", "5", 1)
+		call, err := requestlog.New(db).StartTool(ctx, app.billingService(), owner, "web_search", "test", "Test", "deepseek", "5", 1)
 		if err != nil {
 			t.Fatal(err)
 		}

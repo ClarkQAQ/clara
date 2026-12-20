@@ -4,9 +4,9 @@ import (
 	"context"
 	"strings"
 
+	ent "clara/ent/cloud"
 	"clara/internal/agentfs"
 	"clara/internal/blob"
-	"clara/internal/db/ent"
 )
 
 func (j job) remoteWorkspaceAllowed() bool {

@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/event"
-	"clara/internal/db/ent/message"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/event"
+	"clara/ent/cloud/message"
 	"clara/internal/relay"
 )
 

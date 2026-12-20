@@ -5,14 +5,14 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/entstore"
+	ent "clara/ent/cloud"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil/postgresfixture"
 )
 
 func TestAccountSnapshotScopesRunningAndHistory(t *testing.T) {
 	ctx := t.Context()
-	database, err := entstore.Initialize(ctx, entstore.Config{DataRoot: t.TempDir()})
+	database, err := store.Initialize(ctx, store.Config{DataRoot: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,17 +53,17 @@ func TestAccountSnapshotScopesRunningAndHistory(t *testing.T) {
 
 func TestEntRequestLog(t *testing.T) {
 	t.Run("SQLite", func(t *testing.T) {
-		exerciseEntRequestLog(t, entstore.Config{DataRoot: t.TempDir()})
+		exerciseEntRequestLog(t, store.Config{DataRoot: t.TempDir()})
 	})
 	t.Run("PostgreSQL", func(t *testing.T) {
-		exerciseEntRequestLog(t, entstore.Config{DataRoot: t.TempDir(), DatabaseURL: postgresfixture.DSN(t)})
+		exerciseEntRequestLog(t, store.Config{DataRoot: t.TempDir(), DatabaseURL: postgresfixture.DSN(t)})
 	})
 }
 
-func exerciseEntRequestLog(t *testing.T, config entstore.Config) {
+func exerciseEntRequestLog(t *testing.T, config store.Config) {
 	t.Helper()
 	ctx := t.Context()
-	database, err := entstore.Initialize(ctx, config)
+	database, err := store.Initialize(ctx, config)
 	if err != nil {
 		t.Fatal(err)
 	}

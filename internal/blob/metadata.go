@@ -10,8 +10,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/entstore"
+	ent "clara/ent/cloud"
+	store "clara/internal/store/cloud"
 )
 
 func encodeMeta(meta map[string]any) (json.RawMessage, error) {
@@ -106,7 +106,7 @@ func (s *ScopedStore) recordChange(ctx context.Context, tx *ent.Tx, account, ope
 
 func (s *ScopedStore) notifyChanges(ctx context.Context, tx *ent.Tx, account string, changed bool) {
 	if changed {
-		entstore.MarkChangeAfterCommit(ctx, tx)
+		store.MarkChangeAfterCommit(ctx, tx)
 	}
 	s.db.NotifyStorageAfterCommit(tx, account)
 }

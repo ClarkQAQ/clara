@@ -5,7 +5,7 @@ import (
 	"strings"
 	"unicode"
 
-	"clara/internal/session"
+	session "clara/internal/store/code"
 )
 
 func matchInputHistory(entries []session.InputHistoryEntry, query string) []int {

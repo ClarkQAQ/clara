@@ -5,14 +5,14 @@ import (
 	"strings"
 	"testing"
 
+	"clara/ent/cloud/message"
+	"clara/ent/cloud/submission"
 	"clara/internal/agent"
 	"clara/internal/apperror"
 	"clara/internal/config"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/submission"
-	"clara/internal/db/entstore"
 	"clara/internal/knowledge"
 	v1 "clara/internal/rpc/cloud/v1"
+	store "clara/internal/store/cloud"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -112,7 +112,7 @@ func TestInlineComposerLifecycle(t *testing.T) {
 }
 
 func TestConversationReferenceLifecycle(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
 		f := testLibraryWithStore(t, config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20}, db)
 		app := f.app

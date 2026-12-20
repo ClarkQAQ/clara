@@ -4,17 +4,17 @@ import (
 	"context"
 	"slices"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/claramessagereactioncall"
-	"clara/internal/db/ent/contextoperation"
-	"clara/internal/db/ent/event"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/queueoperation"
-	"clara/internal/db/ent/residentagent"
-	"clara/internal/db/ent/residentevent"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/ent/submission"
-	"clara/internal/db/entstore"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/claramessagereactioncall"
+	"clara/ent/cloud/contextoperation"
+	"clara/ent/cloud/event"
+	"clara/ent/cloud/message"
+	"clara/ent/cloud/queueoperation"
+	"clara/ent/cloud/residentagent"
+	"clara/ent/cloud/residentevent"
+	"clara/ent/cloud/run"
+	"clara/ent/cloud/submission"
+	store "clara/internal/store/cloud"
 )
 
 // TimelineClearedEvent invalidates snapshots of a personal Agent timeline.
@@ -39,7 +39,7 @@ func (s *Service) clearClaraMessages(ctx context.Context, tx *ent.Tx, chat *ent.
 	if err := preserveClearedClaraInputKeys(ctx, tx, conversation); err != nil {
 		return err
 	}
-	if err := entstore.DeleteConversationDeliveries(ctx, tx, conversation); err != nil {
+	if err := store.DeleteConversationDeliveries(ctx, tx, conversation); err != nil {
 		return err
 	}
 	if _, err := tx.Message.Delete().Where(message.ConversationIDEQ(conversation)).Exec(ctx); err != nil {

@@ -13,14 +13,14 @@ import (
 	"time"
 	"unicode"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/account"
+	"clara/ent/cloud/device"
+	"clara/ent/cloud/sshkey"
 	"clara/internal/apperror"
 	"clara/internal/audit"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/account"
-	"clara/internal/db/ent/device"
-	"clara/internal/db/ent/sshkey"
-	"clara/internal/db/entstore"
 	"clara/internal/secret"
+	store "clara/internal/store/cloud"
 )
 
 var (
@@ -36,7 +36,7 @@ var (
 var aliasPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 
 type Service struct {
-	DB       *entstore.Store
+	DB       *store.Store
 	key      *secret.Box
 	ssh      sshAccess
 	desktops desktopHub
@@ -54,7 +54,7 @@ type endpoint struct {
 	RememberHost                          func(context.Context, string) error
 }
 
-func New(database *entstore.Store, key *secret.Box) (*Service, error) {
+func New(database *store.Store, key *secret.Box) (*Service, error) {
 	if key == nil {
 		return nil, secret.ErrUnavailable
 	}

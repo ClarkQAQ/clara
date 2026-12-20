@@ -10,13 +10,13 @@ import (
 	"testing"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/event"
+	"clara/ent/cloud/message"
+	"clara/ent/cloud/run"
 	"clara/internal/blob"
 	"clara/internal/config"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/event"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 	"clara/pkg/model"
 )
 
@@ -510,7 +510,7 @@ func TestQueueReopensFromDatabase(t *testing.T) {
 	if err := s.Stop(ctx, "one", c.ID, false); err != nil {
 		t.Fatal(err)
 	}
-	reopened, err := entstore.Open(ctx, entstore.Config{DataRoot: root})
+	reopened, err := store.Open(ctx, store.Config{DataRoot: root})
 	if err != nil {
 		t.Fatal(err)
 	}

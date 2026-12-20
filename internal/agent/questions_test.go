@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/event"
-	"clara/internal/db/ent/questionwait"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/event"
+	"clara/ent/cloud/questionwait"
 	"clara/pkg/model"
 )
 

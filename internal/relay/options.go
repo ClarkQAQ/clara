@@ -7,10 +7,10 @@ import (
 	"slices"
 	"strings"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/modelchannel"
 	"clara/internal/apperror"
 	"clara/internal/cache"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/modelchannel"
 	"clara/pkg/util/id"
 )
 

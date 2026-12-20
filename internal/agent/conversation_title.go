@@ -10,15 +10,15 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/conversation"
+	"clara/ent/cloud/conversationtitlejob"
+	"clara/ent/cloud/message"
+	"clara/ent/cloud/submission"
 	"clara/internal/agent/prompts"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/conversation"
-	"clara/internal/db/ent/conversationtitlejob"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/submission"
-	"clara/internal/db/entstore"
 	"clara/internal/logging"
 	"clara/internal/relay"
+	store "clara/internal/store/cloud"
 	"clara/pkg/core"
 	"clara/pkg/model"
 	entsql "entgo.io/ent/dialect/sql"
@@ -115,7 +115,7 @@ type conversationTitleJob struct {
 
 func (s *Service) nextConversationTitleJob(ctx context.Context) (conversationTitleJob, error) {
 	var item conversationTitleJob
-	pollCtx := entstore.WithoutDebugLogging(ctx)
+	pollCtx := store.WithoutDebugLogging(ctx)
 	err := s.DB.Read(pollCtx, func(tx *ent.Tx) error {
 		pending, err := tx.ConversationTitleJob.Query().Where(
 			conversationtitlejob.TurnIDNotNil(),
@@ -288,7 +288,7 @@ func (s *Service) finishConversationTitle(ctx context.Context, item conversation
 	})
 }
 
-func cancelConversationTitleJob(ctx context.Context, store *entstore.Store, tx *ent.Tx, conversation string) error {
+func cancelConversationTitleJob(ctx context.Context, db *store.Store, tx *ent.Tx, conversation string) error {
 	pending, err := tx.ConversationTitleJob.Query().Where(conversationtitlejob.ConversationIDEQ(conversation)).
 		WithConversation().Only(ctx)
 	if err != nil {
@@ -300,15 +300,15 @@ func cancelConversationTitleJob(ctx context.Context, store *entstore.Store, tx *
 	if pending.TurnID == nil {
 		return nil
 	}
-	return notifyTitleChanged(ctx, store, tx, pending.Edges.Conversation)
+	return notifyTitleChanged(ctx, db, tx, pending.Edges.Conversation)
 }
 
-func notifyTitleChanged(ctx context.Context, store *entstore.Store, tx *ent.Tx, chat *ent.Conversation) error {
-	_, err := store.AppendTimeline(ctx, tx, entstore.TimelineEvent{
+func notifyTitleChanged(ctx context.Context, db *store.Store, tx *ent.Tx, chat *ent.Conversation) error {
+	_, err := db.AppendTimeline(ctx, tx, store.TimelineEvent{
 		ConversationID: chat.ID, Kind: conversationTitleEvent, CreatedAt: now(),
 	})
 	if err == nil && !chat.Temporary {
-		store.NotifyAccountActivityAfterCommit(tx, chat.AccountID)
+		db.NotifyAccountActivityAfterCommit(tx, chat.AccountID)
 	}
 	return err
 }

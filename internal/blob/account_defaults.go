@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"clara/internal/db/ent"
+	ent "clara/ent/cloud"
 )
 
 //go:embed defaults/chat.md

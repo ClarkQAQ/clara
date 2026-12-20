@@ -3,7 +3,7 @@ package agent
 import (
 	"fmt"
 
-	"clara/internal/db/ent"
+	ent "clara/ent/cloud"
 	"clara/pkg/util/id"
 )
 

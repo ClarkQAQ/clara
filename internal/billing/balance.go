@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"strings"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/billingadjustment"
-	"clara/internal/db/ent/billingcharge"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/billingadjustment"
+	"clara/ent/cloud/billingcharge"
 )
 
 func applyDelta(ctx context.Context, tx *ent.Tx, account *ent.Account, delta *big.Int) error {

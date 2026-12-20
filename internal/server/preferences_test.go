@@ -7,13 +7,12 @@ import (
 	"sync"
 	"testing"
 
-	"clara/internal/accounttimezone"
 	"clara/internal/agent"
 	"clara/internal/auth"
 	"clara/internal/calendar"
 	"clara/internal/config"
-	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -25,7 +24,7 @@ func preferenceRequest[T any](value *T, token string) *connect.Request[T] {
 	return req
 }
 
-func projectFolderFixture(t *testing.T, db *entstore.Store, account, path string) *string {
+func projectFolderFixture(t *testing.T, db *store.Store, account, path string) *string {
 	t.Helper()
 	folder, err := db.File.Create().SetAccountID(account).SetPath([]byte(path)).
 		SetMode(int64(fs.ModeDir | 0755)).SetModifiedAt(0).Save(t.Context())
@@ -41,7 +40,7 @@ func appearanceFixture() *v1.AppearanceSettings {
 }
 
 func TestAccountTimezoneRegistrationAndSettings(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, database *store.Store) {
 		ctx := t.Context()
 		accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SecretsConfigKey: testutil.SecretsConfigKey}}
 		app := Server{Auth: accounts, Calendar: calendar.New(database), Log: slog.Default()}
@@ -68,7 +67,7 @@ func TestAccountTimezoneRegistrationAndSettings(t *testing.T) {
 			t.Fatalf("registered settings = %v", settings)
 		}
 		other := register("other@timezone.test", "Local")
-		if settings := read(other.Token); settings.Timezone != accounttimezone.Default || settings.TimezoneVersion != 0 {
+		if settings := read(other.Token); settings.Timezone != "Asia/Shanghai" || settings.TimezoneVersion != 0 {
 			t.Fatalf("invalid registration time zone did not fall back: %v", settings)
 		}
 
@@ -109,7 +108,7 @@ func TestAccountTimezoneRegistrationAndSettings(t *testing.T) {
 		if settings := read(device); settings.Timezone != "UTC" || settings.TimezoneVersion != 3 {
 			t.Fatalf("time zone after legacy calendar update = %v", settings)
 		}
-		if settings := read(other.Token); settings.Timezone != accounttimezone.Default || settings.TimezoneVersion != 0 {
+		if settings := read(other.Token); settings.Timezone != "Asia/Shanghai" || settings.TimezoneVersion != 0 {
 			t.Fatalf("time zone leaked across accounts = %v", settings)
 		}
 	})
@@ -119,7 +118,7 @@ func TestPreferencesIsolationVersionsAndSidebar(t *testing.T) {
 	forEachServerDatabase(t, checkPreferencesIsolationVersionsAndSidebar)
 }
 
-func checkPreferencesIsolationVersionsAndSidebar(t *testing.T, database *entstore.Store) {
+func checkPreferencesIsolationVersionsAndSidebar(t *testing.T, database *store.Store) {
 	ctx := context.Background()
 	accounts := auth.Service{DB: database, Config: config.Env{Registration: true}}
 	owner := seedServerAccount(t, ctx, database, "owner@preferences.test", false)

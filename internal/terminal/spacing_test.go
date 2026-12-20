@@ -2,7 +2,7 @@ package terminal
 
 import (
 	"clara/internal/coding"
-	"clara/internal/session"
+	session "clara/internal/store/code"
 	"context"
 	"encoding/json"
 	"strconv"

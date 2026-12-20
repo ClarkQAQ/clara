@@ -4,8 +4,8 @@ import (
 	"context"
 	"strings"
 
-	"clara/internal/db/ent"
-	row "clara/internal/db/ent/toolchannel"
+	ent "clara/ent/cloud"
+	row "clara/ent/cloud/toolchannel"
 	"clara/internal/secret"
 )
 

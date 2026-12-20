@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"clara/internal/db/ent"
+	ent "clara/ent/cloud"
 )
 
 type SkillMember struct {

@@ -9,7 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"clara/internal/db/ent/message"
+	"clara/ent/cloud/message"
 	"clara/pkg/model"
 )
 

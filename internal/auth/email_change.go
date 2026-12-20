@@ -12,14 +12,14 @@ import (
 	"strings"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/account"
+	"clara/ent/cloud/emailchange"
+	"clara/ent/cloud/emailchangenotice"
+	"clara/ent/cloud/session"
 	"clara/internal/apperror"
 	"clara/internal/audit"
 	"clara/internal/config"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/account"
-	"clara/internal/db/ent/emailchange"
-	"clara/internal/db/ent/emailchangenotice"
-	"clara/internal/db/ent/session"
 )
 
 const (

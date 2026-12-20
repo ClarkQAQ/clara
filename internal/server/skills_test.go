@@ -13,9 +13,9 @@ import (
 	"clara/internal/auth"
 	"clara/internal/blob"
 	"clara/internal/config"
-	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"clara/internal/testutil/billingfixture"
 	"clara/internal/testutil/sharefixture"
@@ -191,7 +191,7 @@ func testSkillPages(t *testing.T, app *Server, client cloudv1connect.CloudServic
 }
 
 func TestSkillPageSparseMatches(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
 		app := testLibraryWithStore(t, config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20}, db).app
 		if _, err := app.Blobs.CreateLibraryNode(ctx, "one", "folder", "Tools", "root"); err != nil {
@@ -250,7 +250,7 @@ func TestSkillPageSparseMatches(t *testing.T) {
 }
 
 func TestSkillPageMetadataAndSharing(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
 		app := testLibraryWithStore(t, config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20}, db).app
 		store := app.Blobs.Scope(blob.Space)

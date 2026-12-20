@@ -32,9 +32,9 @@ Send `HTML_FILE_TEST` with Plan Mode off or in the personal Agent's web chat to 
 
 ### Verify the Ent persistence layer
 
-Ent schemas live in `internal/db/ent/schema/`. Run `go generate ./internal/db/ent` to generate with the pinned `go tool ent`. This works offline after the Go dependency cache is populated, without scripts, the Atlas CLI, or hosted services.
+Cloud's [Ent schemas](../../ent/cloud/schema) and generated client live under `ent/cloud/`. The database lifecycle and transaction helpers live in `internal/store/cloud/`. Run `go generate ./ent` to regenerate the independent Cloud and Code clients with the pinned `go tool ent`. This works offline after the Go dependency cache is populated, without scripts, the Atlas CLI, or hosted services.
 
-The `go test -v ./internal/db/entstore` command uses temporary SQLite by default. To run the PostgreSQL cases, set `TEST_POSTGRES_DSN` to a local database dedicated to testing. The test user must be able to create schemas. Tests create and remove a separate temporary schema and explicitly skip PostgreSQL if the DSN is missing. To verify a current installation, stop its service, complete SQLite checkpointing, set `CLARA_INSTALLATION_SNAPSHOT` to the directory, and run `go test ./internal/db/entstore -run TestInstallationSnapshot`. The test modifies only a copy and starts no background work.
+The `go test -v ./internal/store/cloud` command uses temporary SQLite by default. To run the PostgreSQL cases, set `TEST_POSTGRES_DSN` to a local database dedicated to testing. The test user must be able to create schemas. Tests create and remove a separate temporary schema and explicitly skip PostgreSQL if the DSN is missing. To verify a current installation, stop its service, complete SQLite checkpointing, set `CLARA_INSTALLATION_SNAPSHOT` to the directory, and run `go test ./internal/store/cloud -run TestInstallationSnapshot`. The test modifies only a copy and starts no background work.
 
 ### Verify the unified file layout
 

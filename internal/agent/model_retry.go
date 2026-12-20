@@ -7,12 +7,12 @@ import (
 	"strings"
 	"time"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/contextoperation"
-	"clara/internal/db/ent/event"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/entstore"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/contextoperation"
+	"clara/ent/cloud/event"
+	"clara/ent/cloud/run"
 	"clara/internal/relay"
+	store "clara/internal/store/cloud"
 	"clara/pkg/core"
 	"clara/pkg/model"
 )
@@ -126,7 +126,7 @@ func (s *Service) emitCompactionRetry(ctx context.Context, conversation, operati
 	}
 }
 
-func saveFailedModelPreview(ctx context.Context, store *entstore.Store, tx *ent.Tx, j job) error {
+func saveFailedModelPreview(ctx context.Context, db *store.Store, tx *ent.Tx, j job) error {
 	timeline := tx.Event.Query().Where(event.TurnIDEQ(j.turn))
 	boundary, err := timeline.Clone().Where(event.KindIn("model.start", "model.end")).Order(ent.Desc(event.FieldID)).First(ctx)
 	if err != nil {
@@ -139,5 +139,5 @@ func saveFailedModelPreview(ctx context.Context, store *entstore.Store, tx *ent.
 	if err != nil || len(deltas) == 0 {
 		return err
 	}
-	return insertEvent(ctx, store, tx, j.conversation, j.turn, ModelPartialEvent, strings.Join(deltas, ""))
+	return insertEvent(ctx, db, tx, j.conversation, j.turn, ModelPartialEvent, strings.Join(deltas, ""))
 }

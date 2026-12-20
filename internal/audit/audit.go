@@ -6,10 +6,10 @@ import (
 	"strings"
 	"time"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/account"
-	"clara/internal/db/ent/auditentry"
-	"clara/internal/db/entstore"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/account"
+	"clara/ent/cloud/auditentry"
+	store "clara/internal/store/cloud"
 	entsql "entgo.io/ent/dialect/sql"
 )
 
@@ -70,7 +70,7 @@ func Record(ctx context.Context, tx *ent.Tx, actor Actor, action, target string,
 	}
 	labels := make(map[string]string, len(accounts))
 	for _, value := range accounts {
-		labels[value.ID] = entstore.AccountLabel(value.ID, value.DisplayName, value.Email, value.NostrPubkey)
+		labels[value.ID] = store.AccountLabel(value.ID, value.DisplayName, value.Email, value.NostrPubkey)
 	}
 	create := tx.AuditEntry.Create().SetActorID(actor.Origin).SetIdentityID(actor.Identity).
 		SetAction(action).SetTargetID(target).SetCreatedAt(time.Now().UnixMilli()).
@@ -88,9 +88,9 @@ func Record(ctx context.Context, tx *ent.Tx, actor Actor, action, target string,
 	return create.Exec(ctx)
 }
 
-func Prune(ctx context.Context, store *entstore.Store) error {
-	return store.Write(ctx, func(tx *ent.Tx) error {
-		settings, err := store.LockAuditSettings(ctx, tx)
+func Prune(ctx context.Context, db *store.Store) error {
+	return db.Write(ctx, func(tx *ent.Tx) error {
+		settings, err := db.LockAuditSettings(ctx, tx)
 		if err != nil {
 			return err
 		}
@@ -100,11 +100,11 @@ func Prune(ctx context.Context, store *entstore.Store) error {
 	})
 }
 
-func Entries(ctx context.Context, store *entstore.Store, filter Filter, limit int, visit func(Entry) error) error {
+func Entries(ctx context.Context, db *store.Store, filter Filter, limit int, visit func(Entry) error) error {
 	if limit == 0 {
 		return nil
 	}
-	return store.Read(ctx, func(tx *ent.Tx) error {
+	return db.Read(ctx, func(tx *ent.Tx) error {
 		query := tx.AuditEntry.Query().Where(auditentry.CreatedAtGTE(filter.From)).
 			Order(auditentry.ByID(entsql.OrderDesc()))
 		if filter.Until != 0 {

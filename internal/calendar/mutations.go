@@ -7,11 +7,11 @@ import (
 	"encoding/json"
 	"reflect"
 
-	"clara/internal/db/ent"
-	accountentity "clara/internal/db/ent/account"
-	"clara/internal/db/ent/calendarentry"
-	"clara/internal/db/ent/calendaroperation"
-	"clara/internal/db/entstore"
+	ent "clara/ent/cloud"
+	accountentity "clara/ent/cloud/account"
+	"clara/ent/cloud/calendarentry"
+	"clara/ent/cloud/calendaroperation"
+	store "clara/internal/store/cloud"
 	"clara/pkg/util/id"
 )
 
@@ -57,7 +57,7 @@ func (s *Service) RecoverMutationWithClient(ctx context.Context, client *ent.Cli
 	if !validToken(operationID) {
 		return Mutation{}, invalid("calendar_operation_id_invalid", "Invalid calendar operation ID")
 	}
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	row, err := client.CalendarOperation.Query().Where(calendaroperation.AccountIDEQ(account),
 		calendaroperation.OperationIDEQ(operationID), calendaroperation.HasAccountWith(accountentity.DisabledEQ(false))).Only(ctx)
 	if ent.IsNotFound(err) {
@@ -87,7 +87,7 @@ func (s *Service) mutate(ctx context.Context, account, operationID string, reque
 	if err != nil {
 		return Mutation{}, err
 	}
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	var result Mutation
 	err = s.db.Write(ctx, func(tx *ent.Tx) error {
 		if err := s.lockAccount(ctx, tx, account); err != nil {
@@ -137,7 +137,7 @@ func (s *Service) applyMutation(ctx context.Context, tx *ent.Tx, account string,
 		if err != nil {
 			return Mutation{}, err
 		}
-		entstore.MarkChangeAfterCommit(ctx, tx)
+		store.MarkChangeAfterCommit(ctx, tx)
 		return Mutation{ID: row.ID, Version: row.Version}, nil
 	}
 	row, err := tx.CalendarEntry.Query().Where(calendarentry.AccountIDEQ(account), calendarentry.IDEQ(request.ID), calendarentry.KindEQ(calendarentry.KindTask)).Only(ctx)
@@ -155,7 +155,7 @@ func (s *Service) applyMutation(ctx context.Context, tx *ent.Tx, account string,
 	if request.Action == deleteEntry {
 		err := tx.CalendarEntry.DeleteOneID(row.ID).Where(ownerAndVersion).Exec(ctx)
 		if err == nil {
-			entstore.MarkChangeAfterCommit(ctx, tx)
+			store.MarkChangeAfterCommit(ctx, tx)
 		}
 		return result, versionedWriteError(err)
 	}
@@ -179,7 +179,7 @@ func (s *Service) applyMutation(ctx context.Context, tx *ent.Tx, account string,
 		return result, versionedWriteError(err)
 	}
 	if changed {
-		entstore.MarkChangeAfterCommit(ctx, tx)
+		store.MarkChangeAfterCommit(ctx, tx)
 	}
 	return result, nil
 }

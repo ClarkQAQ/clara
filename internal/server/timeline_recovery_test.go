@@ -4,19 +4,19 @@ import (
 	"log/slog"
 	"testing"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/run"
+	"clara/ent/cloud/submission"
 	"clara/internal/agent"
 	"clara/internal/auth"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/ent/submission"
-	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
+	store "clara/internal/store/cloud"
 
 	"connectrpc.com/connect"
 )
 
 func TestTimelineUserStopAfterContinue(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, database *store.Store) {
 		ctx := t.Context()
 		owner := seedServerAccount(t, ctx, database, "stop@example.test", false)
 		agents := agent.New(database, nil, nil, nil, 1, slog.Default())
@@ -64,7 +64,7 @@ func TestTimelineUserStopAfterContinue(t *testing.T) {
 }
 
 func TestTimelineEditRetryRejectsLaterQueuedMessage(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, database *store.Store) {
 		ctx := t.Context()
 		accounts := auth.Service{DB: database}
 		owner := seedServerAccount(t, ctx, database, "edit-retry@example.test", false)

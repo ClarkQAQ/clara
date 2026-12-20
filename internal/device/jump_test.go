@@ -19,10 +19,10 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/entstore"
+	ent "clara/ent/cloud"
 	"clara/internal/device"
 	"clara/internal/secret"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"clara/internal/testutil/postgresfixture"
 	"clara/pkg/tool"
@@ -350,7 +350,7 @@ func connectionTestService(t *testing.T, dsn string, accounts ...string) (*devic
 	if err != nil {
 		t.Fatal(err)
 	}
-	db, err := entstore.Initialize(ctx, entstore.Config{DataRoot: root, DatabaseURL: dsn})
+	db, err := store.Initialize(ctx, store.Config{DataRoot: root, DatabaseURL: dsn})
 	if err != nil {
 		t.Fatal(err)
 	}

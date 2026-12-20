@@ -8,16 +8,16 @@ import (
 	"testing"
 	"time"
 
+	"clara/ent/cloud/auditentry"
 	"clara/internal/agent"
 	"clara/internal/audit"
 	"clara/internal/auth"
 	"clara/internal/blob"
 	"clara/internal/config"
-	"clara/internal/db/ent/auditentry"
-	"clara/internal/db/entstore"
 	"clara/internal/device"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/runtimesettings"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"clara/internal/testutil/billingfixture"
 	"connectrpc.com/connect"
@@ -25,7 +25,7 @@ import (
 )
 
 func TestRuntimeSettingsAuthorizeAndApply(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, database *store.Store) {
 		ctx := t.Context()
 		settings, err := runtimesettings.Open(ctx, database)
 		if err != nil {
@@ -134,7 +134,7 @@ func TestRuntimeSettingsAuthorizeAndApply(t *testing.T) {
 }
 
 func TestRuntimeSettingsSSH(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
 		settings, err := runtimesettings.Open(ctx, db)
 		if err != nil {
@@ -173,7 +173,7 @@ func TestRuntimeSettingsSSH(t *testing.T) {
 }
 
 func TestRuntimeSettingsNostrAdmission(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, database *store.Store) {
 		ctx := t.Context()
 		settings, err := runtimesettings.Open(ctx, database)
 		if err != nil {
@@ -228,7 +228,7 @@ func TestRuntimeSettingsNostrAdmission(t *testing.T) {
 }
 
 func TestRuntimeSettingsPatchIsAtomic(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, database *store.Store) {
 		ctx := t.Context()
 		settings, err := runtimesettings.Open(ctx, database)
 		if err != nil {

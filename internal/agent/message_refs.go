@@ -10,12 +10,12 @@ import (
 	"time"
 	"unicode"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/channelbinding"
+	"clara/ent/cloud/conversation"
+	"clara/ent/cloud/message"
+	"clara/ent/cloud/predicate"
 	"clara/internal/channel/wire"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/channelbinding"
-	"clara/internal/db/ent/conversation"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/predicate"
 	"clara/pkg/model"
 	"clara/pkg/util/id"
 )

@@ -15,9 +15,9 @@ import (
 	"clara/internal/agent/prompts"
 	"clara/internal/agentfs"
 	"clara/internal/blob"
-	"clara/internal/db/entstore"
 	"clara/internal/relay"
 	"clara/internal/secret"
+	store "clara/internal/store/cloud"
 	"clara/pkg/model"
 	"clara/pkg/tool"
 	"clara/pkg/util/id"
@@ -93,7 +93,7 @@ func (v *imageViewSession) appendTool(items []tool.Tool) []tool.Tool {
 		Name: imageViewToolName, Description: prompts.MustRender("tool-image_view", nil) + v.limits.description(),
 		Effects: []tool.Effect{tool.EffectRead},
 	}, func(ctx context.Context, in input) (tool.Result, error) {
-		return v.open(entstore.WithoutDebugLogging(ctx), in.Path, in.Lifetime)
+		return v.open(store.WithoutDebugLogging(ctx), in.Path, in.Lifetime)
 	})
 	return append(slices.Clone(items), item)
 }
@@ -271,7 +271,7 @@ func (v *imageViewSession) project(ctx context.Context, request requestPrompt, s
 				budget = &remaining
 			}
 			lifetime, key, ref := parseImageViewResult(value)
-			image, reason := v.resolve(entstore.WithoutDebugLogging(ctx), name, lifetime, key, ref, budget)
+			image, reason := v.resolve(store.WithoutDebugLogging(ctx), name, lifetime, key, ref, budget)
 			if name == pdfPageToolName && reason != "" {
 				if page, ok := model.AsToolResultOutputType[model.ToolResultOutputContentText](result.Output); ok {
 					reason = strings.TrimSuffix(page.Text, " rendered.") + ": " + reason

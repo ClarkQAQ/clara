@@ -6,12 +6,12 @@ import (
 	"slices"
 	"strings"
 
-	"clara/internal/db/ent"
-	conv "clara/internal/db/ent/conversation"
-	"clara/internal/db/ent/conversationplan"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/entstore"
+	ent "clara/ent/cloud"
+	conv "clara/ent/cloud/conversation"
+	"clara/ent/cloud/conversationplan"
+	"clara/ent/cloud/message"
+	"clara/ent/cloud/run"
+	store "clara/internal/store/cloud"
 	"clara/pkg/model"
 	"clara/pkg/tool"
 	"clara/pkg/util/id"
@@ -59,8 +59,8 @@ func pendingConversationPlan(ctx context.Context, client *ent.Client, chat *ent.
 	return pending, ent.MaskNotFound(err)
 }
 
-func planChanged(ctx context.Context, store *entstore.Store, tx *ent.Tx, conversation, turn string) error {
-	return insertEvent(ctx, store, tx, conversation, turn, "plan.changed", "")
+func planChanged(ctx context.Context, db *store.Store, tx *ent.Tx, conversation, turn string) error {
+	return insertEvent(ctx, db, tx, conversation, turn, "plan.changed", "")
 }
 
 func discardPendingPlans(ctx context.Context, tx *ent.Tx, conversation string) (int, error) {
@@ -68,13 +68,13 @@ func discardPendingPlans(ctx context.Context, tx *ent.Tx, conversation string) (
 		SetState(planDiscarded).Save(ctx)
 }
 
-func persistProposal(ctx context.Context, store *entstore.Store, tx *ent.Tx, reply *ent.Message, markdown string) (*ent.ConversationPlan, error) {
+func persistProposal(ctx context.Context, db *store.Store, tx *ent.Tx, reply *ent.Message, markdown string) (*ent.ConversationPlan, error) {
 	plan, err := tx.ConversationPlan.Create().SetID(reply.Key).SetConversationID(reply.ConversationID).
 		SetMarkdown(markdown).SetState(planPending).SetCreatedAt(now()).Save(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return plan, planChanged(ctx, store, tx, reply.ConversationID, reply.TurnID)
+	return plan, planChanged(ctx, db, tx, reply.ConversationID, reply.TurnID)
 }
 
 func (s *Service) proposeReply(ctx context.Context, tx *ent.Tx, chat *ent.Conversation, key string) (*ent.ConversationPlan, error) {
@@ -149,7 +149,7 @@ func bindPlanRun(ctx context.Context, tx *ent.Tx, chat *ent.Conversation, key, t
 			if err := tx.Conversation.UpdateOneID(chat.ID).SetPlanMode(false).Exec(ctx); err != nil {
 				return err
 			}
-			entstore.MarkChangeAfterCommit(ctx, tx)
+			store.MarkChangeAfterCommit(ctx, tx)
 		}
 	}
 	active := tx.ConversationPlan.Query().Where(conversationplan.ConversationIDEQ(chat.ID),
@@ -166,7 +166,7 @@ func bindPlanRun(ctx context.Context, tx *ent.Tx, chat *ent.Conversation, key, t
 	return tx.ConversationPlan.UpdateOneID(row.ID).SetTurnID(turn).SetState(planRunning).SetSummary("").Exec(ctx)
 }
 
-func finishPlanRun(ctx context.Context, store *entstore.Store, tx *ent.Tx, current *ent.Run, state *checkpoint, status string) error {
+func finishPlanRun(ctx context.Context, db *store.Store, tx *ent.Tx, current *ent.Run, state *checkpoint, status string) error {
 	if current.PlanID == "" {
 		return nil
 	}
@@ -181,7 +181,7 @@ func finishPlanRun(ctx context.Context, store *entstore.Store, tx *ent.Tx, curre
 	if err != nil || changed == 0 {
 		return err
 	}
-	return planChanged(ctx, store, tx, current.ConversationID, current.ID)
+	return planChanged(ctx, db, tx, current.ConversationID, current.ID)
 }
 
 func (s *Service) ControlPlan(ctx context.Context, account, conversation, key, action string) (*ent.ConversationPlan, string, error) {

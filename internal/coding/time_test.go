@@ -16,7 +16,7 @@ import (
 	"clara/pkg/tool"
 	"clara/pkg/util/localtime"
 
-	"clara/internal/session"
+	session "clara/internal/store/code"
 )
 
 func TestEnvironmentDateRefreshesOnlyOnNewInput(t *testing.T) {

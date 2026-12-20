@@ -8,14 +8,14 @@ import (
 	"clara/internal/agent"
 	"clara/internal/auth"
 	"clara/internal/config"
-	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
+	store "clara/internal/store/cloud"
 	"clara/pkg/appwire"
 	"connectrpc.com/connect"
 )
 
 func TestTaskHistoryScopeAndPaging(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, database *store.Store) {
 		ctx := t.Context()
 		accounts := auth.Service{DB: database, Config: config.Env{Registration: true}}
 		owner := seedServerAccount(t, ctx, database, "tasks@example.test", false)

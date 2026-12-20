@@ -5,7 +5,7 @@ import (
 	"io/fs"
 	"testing"
 
-	"clara/internal/db/ent"
+	ent "clara/ent/cloud"
 )
 
 func TestProjectInstructionsFollowFolder(t *testing.T) {

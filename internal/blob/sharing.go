@@ -7,10 +7,10 @@ import (
 	"path"
 	"strings"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/account"
-	"clara/internal/db/ent/file"
-	"clara/internal/db/ent/storagegrant"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/account"
+	"clara/ent/cloud/file"
+	"clara/ent/cloud/storagegrant"
 
 	"entgo.io/ent/dialect/sql"
 )

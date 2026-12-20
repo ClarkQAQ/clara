@@ -8,22 +8,22 @@ import (
 	"testing"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/run"
 	"clara/internal/agent"
 	"clara/internal/config"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	store "clara/internal/store/cloud"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 )
 
-func testConversationStreams(t *testing.T, store *entstore.Store) (libraryFixture, cloudv1connect.CloudServiceClient) {
+func testConversationStreams(t *testing.T, db *store.Store) (libraryFixture, cloudv1connect.CloudServiceClient) {
 	t.Helper()
 	fixture := testLibraryWithStore(t, config.Env{
 		DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20,
-	}, store)
+	}, db)
 	app := fixture.app
 	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, agent.Demo{}, 1, slog.Default())
 	http := httptest.NewServer(app.Handler(config.Env{}))
@@ -43,8 +43,8 @@ func TestConversationWorkspaceStreamsChangesAndRecovers(t *testing.T) {
 	forEachServerDatabase(t, checkConversationWorkspaceStreamsChangesAndRecovers)
 }
 
-func checkConversationWorkspaceStreamsChangesAndRecovers(t *testing.T, store *entstore.Store) {
-	fixture, client := testConversationStreams(t, store)
+func checkConversationWorkspaceStreamsChangesAndRecovers(t *testing.T, db *store.Store) {
+	fixture, client := testConversationStreams(t, db)
 	app := fixture.app
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
@@ -157,7 +157,7 @@ func checkConversationWorkspaceStreamsChangesAndRecovers(t *testing.T, store *en
 		t.Fatal(err)
 	}
 	group, err := app.PutSidebarGroup(ctx, preferenceRequest(&v1.PutSidebarGroupRequest{
-		Group: &v1.SidebarGroup{Title: "\u9879\u76ee", FolderEntryId: projectFolderFixture(t, store, "one", "/\u9879\u76ee")},
+		Group: &v1.SidebarGroup{Title: "\u9879\u76ee", FolderEntryId: projectFolderFixture(t, db, "one", "/\u9879\u76ee")},
 	}, owner))
 	if err != nil {
 		t.Fatal(err)
@@ -231,8 +231,8 @@ func checkConversationWorkspaceStreamsChangesAndRecovers(t *testing.T, store *en
 }
 
 func TestTimelineProposesLatestPlainReply(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, store *entstore.Store) {
-		fixture, client := testConversationStreams(t, store)
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
+		fixture, client := testConversationStreams(t, db)
 		ctx := t.Context()
 		token := fixture.token["one"]
 		chat, err := fixture.app.Agents.Create(ctx, "one", "Plan a page", false)
@@ -241,11 +241,11 @@ func TestTimelineProposesLatestPlainReply(t *testing.T) {
 		}
 		const turn, key = "page", "page:answer"
 		const body = "# Offline page\n\n- Draw the scene.\n- Verify touch controls."
-		if err := store.Run.Create().SetID(turn).SetConversationID(chat.ID).SetKind(run.KindOrdinary).
+		if err := db.Run.Create().SetID(turn).SetConversationID(chat.ID).SetKind(run.KindOrdinary).
 			SetState(run.StateCompleted).SetPlanMode(true).SetStartedAt(1).SetSequence(1).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
-		if err := store.Message.Create().SetKey(key).SetConversationID(chat.ID).SetTurnID(turn).
+		if err := db.Message.Create().SetKey(key).SetConversationID(chat.ID).SetTurnID(turn).
 			SetRole("assistant").SetBody(body).SetCreatedAt(2).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
@@ -286,19 +286,19 @@ func TestTimelineProposesLatestPlainReply(t *testing.T) {
 }
 
 func TestTimelinePlanApprovalKeepsManualQuotes(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, store *entstore.Store) {
-		fixture, client := testConversationStreams(t, store)
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
+		fixture, client := testConversationStreams(t, db)
 		ctx, token := t.Context(), fixture.token["one"]
 		chat, err := fixture.app.Agents.Create(ctx, "one", "Plan approval", false)
 		if err != nil {
 			t.Fatal(err)
 		}
 		const key, body = "proposal", "# Check the delivery"
-		if err := store.Message.Create().SetKey(key).SetConversationID(chat.ID).SetTurnID("").SetRole("assistant").
+		if err := db.Message.Create().SetKey(key).SetConversationID(chat.ID).SetTurnID("").SetRole("assistant").
 			SetBody(body).SetPlanProposal(true).SetCreatedAt(1).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
-		if err := store.ConversationPlan.Create().SetID(key).SetConversationID(chat.ID).SetMarkdown(body).
+		if err := db.ConversationPlan.Create().SetID(key).SetConversationID(chat.ID).SetMarkdown(body).
 			SetState("pending").SetCreatedAt(1).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
@@ -326,8 +326,8 @@ func TestConversationTimelineStreamsPlanAndResumes(t *testing.T) {
 	forEachServerDatabase(t, checkConversationTimelineStreamsPlanAndResumes)
 }
 
-func checkConversationTimelineStreamsPlanAndResumes(t *testing.T, store *entstore.Store) {
-	fixture, client := testConversationStreams(t, store)
+func checkConversationTimelineStreamsPlanAndResumes(t *testing.T, db *store.Store) {
+	fixture, client := testConversationStreams(t, db)
 	app := fixture.app
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
@@ -349,7 +349,7 @@ func checkConversationTimelineStreamsPlanAndResumes(t *testing.T, store *entstor
 	defer disconnect()
 	storePlan := func(key, state, turn string) {
 		t.Helper()
-		if err := store.ConversationPlan.Create().SetID(key).SetConversationID(chat.ID).SetMarkdown("# Plan").
+		if err := db.ConversationPlan.Create().SetID(key).SetConversationID(chat.ID).SetMarkdown("# Plan").
 			SetState(state).SetTurnID(turn).SetCreatedAt(time.Now().UnixMilli()).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
@@ -398,8 +398,8 @@ func TestConversationWorkspaceMultiplexesTimeline(t *testing.T) {
 	forEachServerDatabase(t, checkConversationWorkspaceMultiplexesTimeline)
 }
 
-func checkConversationWorkspaceMultiplexesTimeline(t *testing.T, store *entstore.Store) {
-	fixture, client := testConversationStreams(t, store)
+func checkConversationWorkspaceMultiplexesTimeline(t *testing.T, db *store.Store) {
+	fixture, client := testConversationStreams(t, db)
 	app := fixture.app
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
@@ -425,7 +425,7 @@ func checkConversationWorkspaceMultiplexesTimeline(t *testing.T, store *entstore
 		stream := watch("one", 0)
 		var sequence int64
 		if err := app.Auth.DB.Write(ctx, func(tx *ent.Tx) error {
-			row, err := app.Auth.DB.AppendTimeline(ctx, tx, entstore.TimelineEvent{ConversationID: chat.ID, Kind: "message", CreatedAt: 1})
+			row, err := app.Auth.DB.AppendTimeline(ctx, tx, store.TimelineEvent{ConversationID: chat.ID, Kind: "message", CreatedAt: 1})
 			if err == nil {
 				sequence = row.ID
 			}

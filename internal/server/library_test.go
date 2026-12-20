@@ -16,8 +16,8 @@ import (
 	"clara/internal/auth"
 	"clara/internal/blob"
 	"clara/internal/config"
-	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"clara/internal/testutil/billingfixture"
 
@@ -41,12 +41,12 @@ func testLibrary(t *testing.T, quota int64) libraryFixture {
 	return newLibraryFixture(t, cfg, database, quota)
 }
 
-func testLibraryWithStore(t *testing.T, cfg config.Env, database *entstore.Store) libraryFixture {
+func testLibraryWithStore(t *testing.T, cfg config.Env, database *store.Store) libraryFixture {
 	t.Helper()
 	return newLibraryFixture(t, cfg, database, 0)
 }
 
-func newLibraryFixture(t *testing.T, cfg config.Env, database *entstore.Store, quota int64) libraryFixture {
+func newLibraryFixture(t *testing.T, cfg config.Env, database *store.Store, quota int64) libraryFixture {
 	t.Helper()
 	ctx := t.Context()
 	billingfixture.Enable(t, database, quota)
@@ -114,7 +114,7 @@ func TestUsageDistinguishesDisabledAndUnlimitedStorage(t *testing.T) {
 }
 
 func TestLibrarySortAndFavorites(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, database *store.Store) {
 		fixture := testLibraryWithStore(t, config.Env{
 			DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20,
 		}, database)

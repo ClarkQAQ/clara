@@ -9,7 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"clara/internal/db/ent"
+	ent "clara/ent/cloud"
 )
 
 type LibraryMemoryFields struct {

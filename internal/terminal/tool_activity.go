@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"clara/internal/session"
+	session "clara/internal/store/code"
 )
 
 var shellToken = regexp.MustCompile(`'[^']*'|"(?:\\.|[^"])*"|\$[a-zA-Z_][a-zA-Z0-9_]*|\$\{[^}]*\}|&&|\|\||[|;<>]|--?[a-zA-Z][a-zA-Z0-9_-]*`)

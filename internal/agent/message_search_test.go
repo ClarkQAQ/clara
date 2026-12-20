@@ -4,8 +4,8 @@ import (
 	"slices"
 	"testing"
 
-	"clara/internal/db/ent/conversation"
-	"clara/internal/db/entstore"
+	"clara/ent/cloud/conversation"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"clara/internal/testutil/postgresfixture"
 )
@@ -96,20 +96,20 @@ func TestRecallAroundBindings(t *testing.T) {
 	}
 }
 
-func openAgentFeatureTestStore(t *testing.T, backend string) *entstore.Store {
+func openAgentFeatureTestStore(t *testing.T, backend string) *store.Store {
 	t.Helper()
 	ctx := t.Context()
 	root := t.TempDir()
-	var store *entstore.Store
+	var db *store.Store
 	var err error
 	if backend == "postgres" {
-		store, err = entstore.Initialize(ctx, entstore.Config{DataRoot: root, DatabaseURL: postgresfixture.DSN(t)})
+		db, err = store.Initialize(ctx, store.Config{DataRoot: root, DatabaseURL: postgresfixture.DSN(t)})
 	} else {
-		store, err = testutil.Open(ctx, root)
+		db, err = testutil.Open(ctx, root)
 	}
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = store.Close() })
-	return store
+	t.Cleanup(func() { _ = db.Close() })
+	return db
 }

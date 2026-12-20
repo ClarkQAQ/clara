@@ -8,12 +8,12 @@ import (
 	"strings"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/account"
+	"clara/ent/cloud/billingcatalog"
+	"clara/ent/cloud/billingsubscription"
+	"clara/ent/cloud/predicate"
 	"clara/internal/audit"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/account"
-	"clara/internal/db/ent/billingcatalog"
-	"clara/internal/db/ent/billingsubscription"
-	"clara/internal/db/ent/predicate"
 	"entgo.io/ent/dialect"
 )
 

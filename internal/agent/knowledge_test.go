@@ -10,13 +10,13 @@ import (
 	"strings"
 	"testing"
 
+	"clara/ent/cloud/event"
+	"clara/ent/cloud/messagefeedbacksnapshotitem"
 	"clara/internal/agentfs"
 	"clara/internal/blob"
 	"clara/internal/config"
-	"clara/internal/db/ent/event"
-	"clara/internal/db/ent/messagefeedbacksnapshotitem"
-	"clara/internal/db/entstore"
 	"clara/internal/knowledge"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil/postgresfixture"
 	"clara/internal/testutil/sharefixture"
 	"clara/pkg/model"
@@ -78,7 +78,7 @@ func TestKnowledgePageChatEditAndHistory(t *testing.T) {
 	t.Run("PostgreSQL", func(t *testing.T) {
 		dsn := postgresfixture.DSN(t)
 		cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20}
-		database, err := entstore.Initialize(t.Context(), entstore.Config{DataRoot: cfg.DataRoot, DatabaseURL: dsn})
+		database, err := store.Initialize(t.Context(), store.Config{DataRoot: cfg.DataRoot, DatabaseURL: dsn})
 		if err != nil {
 			t.Fatal(err)
 		}

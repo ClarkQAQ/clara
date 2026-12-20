@@ -20,8 +20,8 @@ import (
 	toolapi "clara/pkg/tool"
 	"clara/pkg/util/errs"
 
-	"clara/internal/session"
 	"clara/internal/setting"
+	session "clara/internal/store/code"
 )
 
 func TestACPDiscoveryToolScope(t *testing.T) {

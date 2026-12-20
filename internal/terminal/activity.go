@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"clara/internal/session"
+	session "clara/internal/store/code"
 	"clara/pkg/core"
 )
 

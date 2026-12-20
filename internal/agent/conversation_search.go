@@ -8,11 +8,11 @@ import (
 	"fmt"
 	"strings"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/conversation"
+	"clara/ent/cloud/message"
+	"clara/ent/cloud/predicate"
 	"clara/internal/agent/prompts"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/conversation"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/predicate"
 	"clara/pkg/tool"
 	"entgo.io/ent/dialect/sql"
 )

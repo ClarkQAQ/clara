@@ -3,13 +3,13 @@ package server
 import (
 	"testing"
 
-	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
+	store "clara/internal/store/cloud"
 	"connectrpc.com/connect"
 )
 
 func TestSubscriptionPlanTermsRPC(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
 		f := setupCheckout(t, db)
 		buyer, err := f.Auth.Authenticate(ctx, "Bearer "+f.buyer)

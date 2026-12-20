@@ -7,12 +7,12 @@ import (
 	"slices"
 	"strings"
 
+	ent "clara/ent/cloud"
+	conv "clara/ent/cloud/conversation"
+	"clara/ent/cloud/message"
+	"clara/ent/cloud/questionwait"
+	"clara/ent/cloud/run"
 	"clara/internal/agent/prompts"
-	"clara/internal/db/ent"
-	conv "clara/internal/db/ent/conversation"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/questionwait"
-	"clara/internal/db/ent/run"
 	"clara/pkg/model"
 	"clara/pkg/tool"
 )

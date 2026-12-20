@@ -4,34 +4,34 @@ import (
 	"errors"
 	"testing"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/conversation"
+	"clara/ent/cloud/run"
 	"clara/internal/audit"
 	"clara/internal/config"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/conversation"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"clara/internal/testutil/postgresfixture"
 )
 
 func TestEntAuthentication(t *testing.T) {
 	t.Run("SQLite", func(t *testing.T) {
-		exerciseEntAuthentication(t, entstore.Config{DataRoot: t.TempDir()})
+		exerciseEntAuthentication(t, store.Config{DataRoot: t.TempDir()})
 	})
 	t.Run("PostgreSQL", func(t *testing.T) {
-		exerciseEntAuthentication(t, entstore.Config{DataRoot: t.TempDir(), DatabaseURL: postgresfixture.DSN(t)})
+		exerciseEntAuthentication(t, store.Config{DataRoot: t.TempDir(), DatabaseURL: postgresfixture.DSN(t)})
 	})
 }
 
-func exerciseEntAuthentication(t *testing.T, databaseConfig entstore.Config) {
+func exerciseEntAuthentication(t *testing.T, databaseConfig store.Config) {
 	t.Helper()
 	ctx := t.Context()
-	store, err := entstore.Initialize(ctx, databaseConfig)
+	db, err := store.Initialize(ctx, databaseConfig)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = store.Close() })
-	service := Service{DB: store, Config: config.Env{Registration: true, SecretsConfigKey: testutil.SecretsConfigKey}}
+	t.Cleanup(func() { _ = db.Close() })
+	service := Service{DB: db, Config: config.Env{Registration: true, SecretsConfigKey: testutil.SecretsConfigKey}}
 	type signup struct {
 		value *ent.Account
 		err   error
@@ -126,22 +126,22 @@ func exerciseEntAuthentication(t *testing.T, databaseConfig entstore.Config) {
 		t.Fatalf("delegated session: %v, %v", delegated, err)
 	}
 
-	if err := store.Conversation.Create().SetID("chat").SetAccountID(member.ID).
+	if err := db.Conversation.Create().SetID("chat").SetAccountID(member.ID).
 		SetTitle("test chat").SetKind(conversation.KindOrdinary).SetUpdatedAt(1).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Run.Create().SetID("queued").SetConversationID("chat").
+	if err := db.Run.Create().SetID("queued").SetConversationID("chat").
 		SetKind(run.KindOrdinary).SetState(run.StateQueued).SetSequence(1).SetStartedAt(1).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.ChannelDelivery.Create().SetID("delivery").SetTurnID("queued").SetBindingID("channel").
+	if err := db.ChannelDelivery.Create().SetID("delivery").SetTurnID("queued").SetBindingID("channel").
 		SetSequence(1).SetCredential([]byte{1}).SetBody("pending delivery").SetReplyKey("").Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if err := service.Delete(ctx, actor, member.ID); !errors.Is(err, ErrBusy) {
 		t.Fatalf("deleting account with active run: %v", err)
 	}
-	if err := store.Run.UpdateOneID("queued").SetState(run.StateCompleted).Exec(ctx); err != nil {
+	if err := db.Run.UpdateOneID("queued").SetState(run.StateCompleted).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if err := service.Delete(ctx, actor, member.ID); err != nil {
@@ -153,14 +153,14 @@ func exerciseEntAuthentication(t *testing.T, databaseConfig entstore.Config) {
 	if _, err := service.AuthenticateSession(ctx, memberHeader); !errors.Is(err, ErrCredentials) {
 		t.Fatalf("deleted account cached session still valid: %v", err)
 	}
-	if _, err := store.Run.Get(ctx, "queued"); !ent.IsNotFound(err) {
+	if _, err := db.Run.Get(ctx, "queued"); !ent.IsNotFound(err) {
 		t.Fatalf("deleted account left behind its run: %v", err)
 	}
-	if _, err := store.ChannelDelivery.Get(ctx, "delivery"); !ent.IsNotFound(err) {
+	if _, err := db.ChannelDelivery.Get(ctx, "delivery"); !ent.IsNotFound(err) {
 		t.Fatalf("deleted account left behind its delivery: %v", err)
 	}
 	var deletion []audit.Entry
-	err = audit.Entries(ctx, store, audit.Filter{Action: "account.delete"}, 51, func(value audit.Entry) error {
+	err = audit.Entries(ctx, db, audit.Filter{Action: "account.delete"}, 51, func(value audit.Entry) error {
 		deletion = append(deletion, value)
 		return nil
 	})

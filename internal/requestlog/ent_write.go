@@ -7,20 +7,20 @@ import (
 	"math"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/requestbody"
+	"clara/ent/cloud/requestchange"
+	"clara/ent/cloud/requestlog"
 	"clara/internal/billing"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/requestbody"
-	"clara/internal/db/ent/requestchange"
-	"clara/internal/db/ent/requestlog"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 	entsql "entgo.io/ent/dialect/sql"
 )
 
 type Store struct {
-	DB *entstore.Store
+	DB *store.Store
 }
 
-func New(database *entstore.Store) Store {
+func New(database *store.Store) Store {
 	return Store{DB: database}
 }
 

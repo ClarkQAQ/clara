@@ -6,8 +6,8 @@ import (
 	"path"
 	"slices"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/file"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/file"
 )
 
 // MoveLibraryNodes moves owned files and folders to one destination in a single transaction.

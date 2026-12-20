@@ -2,7 +2,7 @@ package blob
 
 import (
 	"bufio"
-	"clara/internal/db/ent"
+	ent "clara/ent/cloud"
 	"context"
 	"errors"
 	"io"

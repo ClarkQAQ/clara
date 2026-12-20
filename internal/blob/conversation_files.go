@@ -9,9 +9,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"clara/internal/db/ent"
-	conversationrow "clara/internal/db/ent/conversation"
-	"clara/internal/db/ent/file"
+	ent "clara/ent/cloud"
+	conversationrow "clara/ent/cloud/conversation"
+	"clara/ent/cloud/file"
 )
 
 type ConversationFile struct {

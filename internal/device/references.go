@@ -10,8 +10,8 @@ import (
 	"slices"
 	"strings"
 
+	ent "clara/ent/cloud"
 	"clara/internal/composer"
-	"clara/internal/db/ent"
 )
 
 // AvailableReferences uses the same routes and active sessions as the workspace prompt.

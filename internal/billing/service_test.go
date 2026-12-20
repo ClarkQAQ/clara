@@ -6,12 +6,12 @@ import (
 	"testing"
 	"time"
 
+	ent "clara/ent/cloud"
 	"clara/internal/apperror"
 	"clara/internal/audit"
 	"clara/internal/billing"
-	"clara/internal/db/ent"
-	"clara/internal/db/entstore"
 	"clara/internal/requestlog"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil/postgresfixture"
 )
 
@@ -308,7 +308,7 @@ func concurrentBalanceSettlement(t *testing.T, dsn string) {
 func newBillingFixture(t *testing.T, dsn string) (billing.Service, billing.Settings, *time.Time) {
 	t.Helper()
 	ctx := t.Context()
-	db, err := entstore.Initialize(ctx, entstore.Config{DataRoot: t.TempDir(), DatabaseURL: dsn})
+	db, err := store.Initialize(ctx, store.Config{DataRoot: t.TempDir(), DatabaseURL: dsn})
 	if err != nil {
 		t.Fatal(err)
 	}

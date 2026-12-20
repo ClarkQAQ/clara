@@ -6,7 +6,7 @@ import (
 	"io/fs"
 	"testing"
 
-	"clara/internal/db/ent"
+	ent "clara/ent/cloud"
 )
 
 func TestCreateProjectFolderUsesUniqueRootAndRollsBack(t *testing.T) {

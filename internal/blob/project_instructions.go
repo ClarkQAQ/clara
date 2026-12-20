@@ -4,8 +4,8 @@ import (
 	"context"
 	"path"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/sidebargroup"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/sidebargroup"
 )
 
 func (kind Scope) virtualTextFile() bool {

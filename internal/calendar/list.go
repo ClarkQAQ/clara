@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/calendarentry"
-	"clara/internal/db/ent/predicate"
-	"clara/internal/db/entstore"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/calendarentry"
+	"clara/ent/cloud/predicate"
+	store "clara/internal/store/cloud"
 	entsql "entgo.io/ent/dialect/sql"
 )
 
@@ -27,7 +27,7 @@ func (s *Service) List(ctx context.Context, account string, input ListQuery) (Pa
 	if err != nil {
 		return Page{}, err
 	}
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	var page Page
 	err = s.db.Read(ctx, func(tx *ent.Tx) error {
 		if err := checkAccount(ctx, tx.Client(), account); err != nil {

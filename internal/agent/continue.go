@@ -6,13 +6,13 @@ import (
 	"errors"
 	"net/http"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/agentcontext"
+	"clara/ent/cloud/delegation"
+	"clara/ent/cloud/event"
+	"clara/ent/cloud/message"
+	"clara/ent/cloud/run"
 	"clara/internal/apperror"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/agentcontext"
-	"clara/internal/db/ent/delegation"
-	"clara/internal/db/ent/event"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/run"
 	"clara/pkg/model"
 )
 

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"clara/internal/db/ent/event"
-	"clara/internal/db/ent/run"
+	"clara/ent/cloud/event"
+	"clara/ent/cloud/run"
 	"clara/pkg/model"
 	"clara/pkg/tool"
 )

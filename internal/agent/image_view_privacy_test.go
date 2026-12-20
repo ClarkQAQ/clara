@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
+	"clara/ent/cloud/event"
 	"clara/internal/agentfs"
 	"clara/internal/blob"
-	"clara/internal/db/ent/event"
 	"clara/internal/knowledge"
 	"clara/internal/testutil/sharefixture"
 	"clara/pkg/model"

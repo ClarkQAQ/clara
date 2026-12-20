@@ -6,11 +6,11 @@ import (
 	"slices"
 	"strconv"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/accountpreference"
-	"clara/internal/db/ent/conversation"
-	"clara/internal/db/ent/sidebargroup"
-	"clara/internal/db/entstore"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/accountpreference"
+	"clara/ent/cloud/conversation"
+	"clara/ent/cloud/sidebargroup"
+	store "clara/internal/store/cloud"
 )
 
 type SidebarOrder struct {
@@ -40,14 +40,14 @@ func (s *Service) ReorderProjectSidebar(ctx context.Context, account string, ver
 				return err
 			}
 		}
-		if len(order.ProjectIDs) > 0 && entstore.TrackingCommittedChanges(ctx) {
+		if len(order.ProjectIDs) > 0 && store.TrackingCommittedChanges(ctx) {
 			before, err := tx.SidebarGroup.Query().Where(sidebargroup.AccountIDEQ(account)).
 				Order(ent.Asc(sidebargroup.FieldPosition, sidebargroup.FieldID)).IDs(ctx)
 			if err != nil {
 				return err
 			}
 			if !slices.Equal(before, order.ProjectIDs) {
-				entstore.MarkChangeAfterCommit(ctx, tx)
+				store.MarkChangeAfterCommit(ctx, tx)
 			}
 		}
 		if err := setProjectSidebarPositions(order.ProjectIDs, func(id string, position int64) error {
@@ -110,13 +110,13 @@ func sidebarConversations(tx *ent.Tx, account string) *ent.ConversationQuery {
 }
 
 func setProjectSidebarConversationPositions(ctx context.Context, tx *ent.Tx, account string, ids []string) error {
-	if len(ids) > 0 && entstore.TrackingCommittedChanges(ctx) {
+	if len(ids) > 0 && store.TrackingCommittedChanges(ctx) {
 		before, err := sidebarConversations(tx, account).Order(ent.Asc(conversation.FieldManualOrder, conversation.FieldID)).IDs(ctx)
 		if err != nil {
 			return err
 		}
 		if !slices.Equal(before, ids) {
-			entstore.MarkChangeAfterCommit(ctx, tx)
+			store.MarkChangeAfterCommit(ctx, tx)
 		}
 	}
 	return setProjectSidebarPositions(ids, func(id string, position int64) error {
@@ -158,7 +158,7 @@ func setProjectSidebarSort(ctx context.Context, tx *ent.Tx, account, sort string
 	var previousSort string
 	_ = json.Unmarshal(settings["sort"], &previousSort)
 	if (previousSort == "manual") != (sort == "manual") {
-		entstore.MarkChangeAfterCommit(ctx, tx)
+		store.MarkChangeAfterCommit(ctx, tx)
 	}
 	settings["sort"] = json.RawMessage(strconv.Quote(sort))
 	if sort == "manual" {

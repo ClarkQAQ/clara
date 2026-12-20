@@ -6,9 +6,9 @@ import (
 	"errors"
 	"strings"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/event"
-	"clara/internal/db/ent/turninput"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/event"
+	"clara/ent/cloud/turninput"
 	"clara/pkg/core"
 	"clara/pkg/model"
 	"clara/pkg/tool"

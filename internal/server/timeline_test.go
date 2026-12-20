@@ -6,23 +6,23 @@ import (
 	"log/slog"
 	"testing"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/agentcontext"
+	"clara/ent/cloud/contextoperation"
+	"clara/ent/cloud/residentagent"
+	"clara/ent/cloud/run"
 	"clara/internal/agent"
 	"clara/internal/auth"
 	"clara/internal/config"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/agentcontext"
-	"clara/internal/db/ent/contextoperation"
-	"clara/internal/db/ent/residentagent"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil/billingfixture"
 	"clara/pkg/model"
 	"connectrpc.com/connect"
 )
 
 func TestTimelineContinuesPersonalTurnWithoutVisibleInput(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, database *store.Store) {
 		ctx := t.Context()
 		billingfixture.Enable(t, database, 0)
 		accounts := auth.Service{DB: database, Config: config.Env{Registration: true}}
@@ -82,7 +82,7 @@ func TestTimelineContinuesPersonalTurnWithoutVisibleInput(t *testing.T) {
 }
 
 func TestTimelineRestoresActiveContextRetry(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, database *store.Store) {
 		ctx := t.Context()
 		owner := seedServerAccount(t, ctx, database, "context-retry@example.test", false)
 		agents := agent.New(database, nil, nil, nil, 1, slog.Default())
@@ -109,7 +109,7 @@ func TestTimelineRestoresActiveContextRetry(t *testing.T) {
 }
 
 func TestTimelineUsesSendRootTurnAcrossPageBoundary(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, database *store.Store) {
 		ctx := t.Context()
 		accounts := auth.Service{DB: database, Config: config.Env{Registration: true}}
 		owner := seedServerAccount(t, ctx, database, "send-root@example.test", false)
@@ -182,7 +182,7 @@ func TestTimelineUsesSendRootTurnAcrossPageBoundary(t *testing.T) {
 }
 
 func TestTimelineSteeringOrderAcrossPages(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, database *store.Store) {
 		ctx := t.Context()
 		owner := seedServerAccount(t, ctx, database, "steering@example.test", false)
 		agents := agent.New(database, nil, nil, nil, 1, slog.Default())
@@ -249,7 +249,7 @@ func TestTimelineScopesProcessToMessagePage(t *testing.T) {
 	forEachServerDatabase(t, checkTimelineScopesProcessToMessagePage)
 }
 
-func checkTimelineScopesProcessToMessagePage(t *testing.T, database *entstore.Store) {
+func checkTimelineScopesProcessToMessagePage(t *testing.T, database *store.Store) {
 	ctx := t.Context()
 	accounts := auth.Service{DB: database, Config: config.Env{Registration: true}}
 	owner := seedServerAccount(t, ctx, database, "owner@example.test", false)
@@ -365,7 +365,7 @@ func TestPendingQuestionSurvivesTimelinePagination(t *testing.T) {
 	forEachServerDatabase(t, checkPendingQuestionSurvivesTimelinePagination)
 }
 
-func checkPendingQuestionSurvivesTimelinePagination(t *testing.T, database *entstore.Store) {
+func checkPendingQuestionSurvivesTimelinePagination(t *testing.T, database *store.Store) {
 	ctx := t.Context()
 	accounts := auth.Service{DB: database, Config: config.Env{Registration: true}}
 	register := func(email string) (string, string) {

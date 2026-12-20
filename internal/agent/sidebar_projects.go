@@ -9,14 +9,14 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/conversation"
+	"clara/ent/cloud/sidebargroup"
+	"clara/ent/cloud/sidebarversion"
 	"clara/internal/agentfs"
 	"clara/internal/apperror"
 	"clara/internal/blob"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/conversation"
-	"clara/internal/db/ent/sidebargroup"
-	"clara/internal/db/ent/sidebarversion"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 	"clara/pkg/util/id"
 
 	"entgo.io/ent/dialect"
@@ -172,7 +172,7 @@ func (s *Service) PutProject(ctx context.Context, account, projectID string, ver
 			return err
 		}
 		if creating {
-			entstore.MarkChangeAfterCommit(ctx, tx)
+			store.MarkChangeAfterCommit(ctx, tx)
 			return insertProject(ctx, tx, project)
 		}
 		if project.WorkspaceFolderID != previous.WorkspaceFolderID {
@@ -180,11 +180,11 @@ func (s *Service) PutProject(ctx context.Context, account, projectID string, ver
 				return err
 			}
 		}
-		if entstore.TrackingCommittedChanges(ctx) {
+		if store.TrackingCommittedChanges(ctx) {
 			if previous.Title != project.Title || previous.Icon != project.Icon || previous.Color != project.Color ||
 				previous.Pinned != project.Pinned || previous.Collapsed != project.Collapsed ||
 				previous.WorkspaceFolderID != project.WorkspaceFolderID {
-				entstore.MarkChangeAfterCommit(ctx, tx)
+				store.MarkChangeAfterCommit(ctx, tx)
 			}
 		}
 		return tx.SidebarGroup.UpdateOneID(projectID).SetTitle(project.Title).SetCollapsed(project.Collapsed).
@@ -270,7 +270,7 @@ func (s *Service) DeleteProject(ctx context.Context, account, projectID string, 
 		if err := s.rebaseProjectConversations(ctx, tx, account, projectID, &ent.SidebarGroup{}); err != nil {
 			return err
 		}
-		entstore.MarkChangeAfterCommit(ctx, tx)
+		store.MarkChangeAfterCommit(ctx, tx)
 		return tx.SidebarGroup.DeleteOneID(projectID).Exec(ctx)
 	})
 }
@@ -322,7 +322,7 @@ func (s *Service) MoveProjectConversation(ctx context.Context, account, conversa
 			if err := s.RebaseProjectContext(ctx, tx, chat.ID, project); err != nil {
 				return err
 			}
-			entstore.MarkChangeAfterCommit(ctx, tx)
+			store.MarkChangeAfterCommit(ctx, tx)
 		}
 		if len(ids) != 0 && !slices.Contains(ids, chat.ID) {
 			return ErrProjectSettingsInvalid

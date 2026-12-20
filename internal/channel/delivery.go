@@ -8,17 +8,17 @@ import (
 	"errors"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/channelbinding"
+	"clara/ent/cloud/channeldelivery"
+	"clara/ent/cloud/channelinput"
+	"clara/ent/cloud/message"
+	"clara/ent/cloud/run"
+	"clara/ent/cloud/turninput"
 	"clara/internal/agent"
 	"clara/internal/billing"
 	"clara/internal/channel/wire"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/channelbinding"
-	"clara/internal/db/ent/channeldelivery"
-	"clara/internal/db/ent/channelinput"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/ent/turninput"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 )
 
 const channelDeliveryTimeout = 30 * time.Second
@@ -58,7 +58,7 @@ func (s *Service) markDeliveryProgress(ctx context.Context, id string, progress 
 
 // AwaitDelivery waits briefly for the delivery of a reply to a channel input in this turn.
 func (s *Service) AwaitDelivery(ctx context.Context, conversation, turn, deliveryID string) string {
-	ctx, cancel := context.WithTimeout(entstore.WithoutDebugLogging(ctx), 5*time.Second)
+	ctx, cancel := context.WithTimeout(store.WithoutDebugLogging(ctx), 5*time.Second)
 	defer cancel()
 	owned, err := s.database.Run.Query().Where(run.IDEQ(turn), run.ConversationIDEQ(conversation)).Exist(ctx)
 	if err != nil || !owned {
@@ -123,7 +123,7 @@ func deliveryConversation(ctx context.Context, tx *ent.Client, row *ent.ChannelD
 }
 
 func (s *Service) claimDelivery(ctx context.Context, binding Binding) (delivery *ent.ChannelDelivery, conversationID string, err error) {
-	pollCtx := entstore.WithoutDebugLogging(ctx)
+	pollCtx := store.WithoutDebugLogging(ctx)
 	err = s.database.Write(pollCtx, func(tx *ent.Tx) error {
 		// An interrupted or in-flight head blocks later deliveries of this binding.
 		row, err := tx.ChannelDelivery.Query().Where(channeldelivery.BindingIDEQ(binding.ID), channeldelivery.StateIn("pending", "sending", "interrupted")).
@@ -182,7 +182,7 @@ func (s *Service) claimDelivery(ctx context.Context, binding Binding) (delivery 
 			s.database.NotifyTimelineAfterCommit(tx, conversationID)
 			return nil
 		}
-		_, err = s.database.AppendTimeline(ctx, tx, entstore.TimelineEvent{ConversationID: conversationID,
+		_, err = s.database.AppendTimeline(ctx, tx, store.TimelineEvent{ConversationID: conversationID,
 			TurnID: row.TurnID, Kind: "message", Body: row.MessageID, CreatedAt: time.Now().UnixMilli()})
 		return err
 	})
@@ -215,9 +215,9 @@ func (s *Service) deliver(ctx context.Context, binding Binding, adapter wire.Sen
 	persist, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
 	now := time.Now().UnixMilli()
-	events := []entstore.TimelineEvent{{ConversationID: conversationID, TurnID: delivery.TurnID, Kind: "message", Body: delivery.MessageID, CreatedAt: now}}
+	events := []store.TimelineEvent{{ConversationID: conversationID, TurnID: delivery.TurnID, Kind: "message", Body: delivery.MessageID, CreatedAt: now}}
 	if status == "interrupted" {
-		events = append(events, entstore.TimelineEvent{ConversationID: conversationID, TurnID: delivery.TurnID,
+		events = append(events, store.TimelineEvent{ConversationID: conversationID, TurnID: delivery.TurnID,
 			Kind: "channel.interrupted", Body: delivery.ID, CreatedAt: now})
 	}
 	saved, saveErr := s.saveDelivery(persist, delivery, conversationID, status, events...)
@@ -291,7 +291,7 @@ func (s *Service) deliveryOptions(ctx context.Context, binding Binding, adapter 
 	return options, err
 }
 
-func (s *Service) saveDelivery(ctx context.Context, delivery *ent.ChannelDelivery, conversationID, status string, events ...entstore.TimelineEvent) (string, error) {
+func (s *Service) saveDelivery(ctx context.Context, delivery *ent.ChannelDelivery, conversationID, status string, events ...store.TimelineEvent) (string, error) {
 	err := s.database.Write(ctx, func(tx *ent.Tx) error {
 		if conversationID != "" {
 			if _, err := s.database.LockConversation(ctx, tx, conversationID); ent.IsNotFound(err) {
@@ -333,9 +333,9 @@ func (s *Service) recoverDeliveries(ctx context.Context) error {
 		if err != nil && !ent.IsNotFound(err) {
 			return err
 		}
-		var events []entstore.TimelineEvent
+		var events []store.TimelineEvent
 		if conversationID != "" {
-			events = append(events, entstore.TimelineEvent{ConversationID: conversationID, TurnID: row.TurnID, Kind: "channel.interrupted",
+			events = append(events, store.TimelineEvent{ConversationID: conversationID, TurnID: row.TurnID, Kind: "channel.interrupted",
 				Body: "The external delivery outcome is unknown. Check the channel status.", CreatedAt: time.Now().UnixMilli()})
 		}
 		if _, err := s.saveDelivery(ctx, row, conversationID, "interrupted", events...); err != nil {
@@ -426,11 +426,11 @@ func (s *Service) Retry(ctx context.Context, account, conversation, turn string,
 			return &ent.NotFoundError{}
 		}
 		now := time.Now().UnixMilli()
-		if _, err := s.database.AppendTimeline(ctx, tx, entstore.TimelineEvent{ConversationID: conversation, TurnID: turn,
+		if _, err := s.database.AppendTimeline(ctx, tx, store.TimelineEvent{ConversationID: conversation, TurnID: turn,
 			Kind: "message", Body: deliveryTarget, CreatedAt: now}); err != nil {
 			return err
 		}
-		_, err = s.database.AppendTimeline(ctx, tx, entstore.TimelineEvent{ConversationID: conversation, TurnID: turn, Kind: "channel.retry", CreatedAt: now})
+		_, err = s.database.AppendTimeline(ctx, tx, store.TimelineEvent{ConversationID: conversation, TurnID: turn, Kind: "channel.retry", CreatedAt: now})
 		return err
 	})
 }

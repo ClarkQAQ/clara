@@ -23,14 +23,14 @@ import (
 	"testing"
 	"time"
 
+	"clara/ent/cloud/billingorder"
+	"clara/ent/cloud/session"
 	"clara/internal/audit"
 	"clara/internal/billing"
 	"clara/internal/billing/payment"
-	"clara/internal/db/ent/billingorder"
-	"clara/internal/db/ent/session"
-	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/secret"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil/postgresfixture"
 	"connectrpc.com/connect"
 )
@@ -132,7 +132,7 @@ func (f *vibeFixture) putApp(t *testing.T, name string, sandbox bool) *v1.Paymen
 	return app
 }
 
-func setupVibe(t *testing.T, db *entstore.Store) *vibeFixture {
+func setupVibe(t *testing.T, db *store.Store) *vibeFixture {
 	t.Helper()
 	key := func() *rsa.PrivateKey {
 		k, err := rsa.GenerateKey(rand.Reader, 2048)
@@ -194,7 +194,7 @@ func (f *vibeFixture) notify(t *testing.T, o *v1.BillingOrder, overrides map[str
 }
 
 func TestVibePayCheckout(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		f := setupVibe(t, db)
 		ctx := t.Context()
 		a := f.app
@@ -298,7 +298,7 @@ func TestVibePayCheckout(t *testing.T) {
 }
 
 func TestVibePayAmounts(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		f := setupVibe(t, db)
 		ctx := t.Context()
 		for _, amount := range []string{"0.01", "10.000", "100000000", "0.001", "10.005", "100000000.01", "100000001"} {
@@ -352,7 +352,7 @@ func (f *vibeFixture) changeCatalog(t *testing.T, change func(*billing.Settings)
 }
 
 func TestVibePayRefundRecovery(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		f := setupVibe(t, db)
 		ctx := t.Context()
 		p := &v1.BillingPurchase{TopupId: "bundle"}
@@ -411,7 +411,7 @@ func TestVibePayRefundRecovery(t *testing.T) {
 }
 
 func TestVibePayMultipleSources(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		f := setupVibe(t, db)
 		ctx := t.Context()
 		f.changeCatalog(t, func(c *billing.Settings) {
@@ -484,7 +484,7 @@ func TestVibePayMultipleSources(t *testing.T) {
 }
 
 func TestVibePayDeleteWhileUnsettled(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		f := setupVibe(t, db)
 		ctx := t.Context()
 		o := f.create(t, &v1.BillingPurchase{Amount: "7"}, "delete").Order
@@ -534,7 +534,7 @@ func TestVibePayDeleteWhileUnsettled(t *testing.T) {
 }
 
 func TestVibePayCloseRaceAndDeletion(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		f := setupVibe(t, db)
 		ctx := t.Context()
 		o := f.create(t, &v1.BillingPurchase{TopupId: "bundle"}, "race").Order
@@ -586,8 +586,8 @@ func TestVibePayBatchesAfterRestart(t *testing.T) {
 
 func checkVibeRestart(t *testing.T, dsn string) {
 	ctx := t.Context()
-	cfg := entstore.Config{DataRoot: t.TempDir(), DatabaseURL: dsn}
-	db, err := entstore.Initialize(ctx, cfg)
+	cfg := store.Config{DataRoot: t.TempDir(), DatabaseURL: dsn}
+	db, err := store.Initialize(ctx, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -608,7 +608,7 @@ func checkVibeRestart(t *testing.T, dsn string) {
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	reopened, err := entstore.Initialize(ctx, cfg)
+	reopened, err := store.Initialize(ctx, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -643,7 +643,7 @@ func checkVibeRestart(t *testing.T, dsn string) {
 }
 
 func TestVibePaySwitchDuringCheckout(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		f := setupVibe(t, db)
 		p := &v1.BillingPurchase{Amount: "100"}
 		req := f.preview(t, p, "stale")
@@ -681,7 +681,7 @@ func TestVibePaySwitchDuringCheckout(t *testing.T) {
 }
 
 func TestVibePayUpgradeAndRedeem(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		f := setupVibe(t, db)
 		f.changeCatalog(t, func(c *billing.Settings) {
 			c.Plans = append(c.Plans, billing.Plan{ID: "plus", Name: "Plus", Term: "monthly", Published: true})
@@ -721,7 +721,7 @@ func TestVibePayUpgradeAndRedeem(t *testing.T) {
 }
 
 func TestVibePayDeadlineAndRefundNotification(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		f := setupVibe(t, db)
 		ctx := t.Context()
 		p := &v1.BillingPurchase{Amount: "7"}

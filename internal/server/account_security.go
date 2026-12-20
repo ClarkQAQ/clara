@@ -5,11 +5,11 @@ import (
 	"net/http"
 	"strconv"
 
+	"clara/ent/cloud/oidcidentity"
+	"clara/ent/cloud/passkey"
 	"clara/internal/auth"
-	"clara/internal/db/ent/oidcidentity"
-	"clara/internal/db/ent/passkey"
-	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
+	store "clara/internal/store/cloud"
 	"connectrpc.com/connect"
 )
 
@@ -27,7 +27,7 @@ func (s *Server) requestPasskeys(ctx context.Context) *auth.PasskeyOrigin {
 }
 
 func (s *Server) GetAccountSecurity(ctx context.Context, req *connect.Request[v1.GetAccountSecurityRequest]) (*connect.Response[v1.GetAccountSecurityResponse], error) {
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	state, err := s.Auth.SecurityState(ctx, req.Header().Get("Authorization"))
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
@@ -74,19 +74,19 @@ func (s *Server) GetAccountSecurity(ctx context.Context, req *connect.Request[v1
 }
 
 func (s *Server) VerifySecurityPassword(ctx context.Context, req *connect.Request[v1.VerifySecurityPasswordRequest]) (*connect.Response[v1.VerifySecurityPasswordResponse], error) {
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	err := s.Auth.VerifySecurityPassword(ctx, req.Header().Get("Authorization"), req.Msg.Password)
 	return securityResponse(&v1.VerifySecurityPasswordResponse{}, s.rpcError(ctx, err))
 }
 
 func (s *Server) BeginPasskeyRegistration(ctx context.Context, req *connect.Request[v1.BeginPasskeyRegistrationRequest]) (*connect.Response[v1.PasskeyOptions], error) {
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	value, err := s.requestPasskeys(ctx).BeginRegistration(ctx, req.Header().Get("Authorization"))
 	return securityResponse(&v1.PasskeyOptions{Id: value.ID, OptionsJson: value.OptionsJSON}, s.rpcError(ctx, err))
 }
 
 func (s *Server) FinishPasskeyRegistration(ctx context.Context, req *connect.Request[v1.FinishPasskeyRegistrationRequest]) (*connect.Response[v1.FinishPasskeyRegistrationResponse], error) {
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	value, err := s.requestPasskeys(ctx).FinishRegistration(ctx, req.Header().Get("Authorization"), req.Msg.Id, req.Msg.Name, req.Msg.CredentialJson)
 	return securityResponse(&v1.FinishPasskeyRegistrationResponse{
 		Passkey: &v1.Passkey{Id: value.ID, Name: value.Name, CreatedAt: value.CreatedAt, LastUsedAt: value.LastUsedAt},
@@ -99,56 +99,56 @@ func (s *Server) BeginPasskeyLogin(ctx context.Context, _ *connect.Request[v1.Be
 }
 
 func (s *Server) FinishPasskeyLogin(ctx context.Context, req *connect.Request[v1.FinishPasskeyLoginRequest]) (*connect.Response[v1.LoginResponse], error) {
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	client := auth.BrowserSessionClient(req.Msg.BrowserId, req.Header().Get("User-Agent"))
 	value, result, err := s.requestPasskeys(ctx).FinishLogin(ctx, req.Msg.Id, req.Msg.CredentialJson, client)
 	return securityResponse(loginResponse(value, result), s.rpcError(ctx, err))
 }
 
 func (s *Server) BeginPasskeyReauth(ctx context.Context, req *connect.Request[v1.BeginPasskeyReauthRequest]) (*connect.Response[v1.PasskeyOptions], error) {
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	value, err := s.requestPasskeys(ctx).BeginReauth(ctx, req.Header().Get("Authorization"))
 	return securityResponse(&v1.PasskeyOptions{Id: value.ID, OptionsJson: value.OptionsJSON}, s.rpcError(ctx, err))
 }
 
 func (s *Server) FinishPasskeyReauth(ctx context.Context, req *connect.Request[v1.FinishPasskeyReauthRequest]) (*connect.Response[v1.FinishPasskeyReauthResponse], error) {
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	err := s.requestPasskeys(ctx).FinishReauth(ctx, req.Header().Get("Authorization"), req.Msg.Id, req.Msg.CredentialJson)
 	return securityResponse(&v1.FinishPasskeyReauthResponse{}, s.rpcError(ctx, err))
 }
 
 func (s *Server) RenamePasskey(ctx context.Context, req *connect.Request[v1.RenamePasskeyRequest]) (*connect.Response[v1.RenamePasskeyResponse], error) {
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	err := s.requestPasskeys(ctx).Rename(ctx, req.Header().Get("Authorization"), req.Msg.Id, req.Msg.Name)
 	return securityResponse(&v1.RenamePasskeyResponse{}, s.rpcError(ctx, err))
 }
 
 func (s *Server) RemovePasskey(ctx context.Context, req *connect.Request[v1.RemovePasskeyRequest]) (*connect.Response[v1.RemovePasskeyResponse], error) {
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	err := s.requestPasskeys(ctx).Remove(ctx, req.Header().Get("Authorization"), req.Msg.Id, s.OIDC.Issuers())
 	return securityResponse(&v1.RemovePasskeyResponse{}, s.rpcError(ctx, err))
 }
 
 func (s *Server) BeginEmailChange(ctx context.Context, req *connect.Request[v1.BeginEmailChangeRequest]) (*connect.Response[v1.BeginEmailChangeResponse], error) {
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	value, err := s.EmailChanges.Begin(ctx, req.Header().Get("Authorization"), req.Msg.Email)
 	return securityResponse(&v1.BeginEmailChangeResponse{Id: value.ID, ExpiresAt: value.ExpiresAt, RetryAt: value.RetryAt}, s.rpcError(ctx, err))
 }
 
 func (s *Server) ConfirmEmailChange(ctx context.Context, req *connect.Request[v1.ConfirmEmailChangeRequest]) (*connect.Response[v1.ConfirmEmailChangeResponse], error) {
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	value, err := s.EmailChanges.Confirm(ctx, req.Header().Get("Authorization"), req.Msg.Id, req.Msg.Code)
 	return securityResponse(&v1.ConfirmEmailChangeResponse{Account: asAccount(value)}, s.rpcError(ctx, err))
 }
 
 func (s *Server) BeginOIDCLink(ctx context.Context, req *connect.Request[v1.BeginOIDCLinkRequest]) (*connect.Response[v1.OIDCAuthorization], error) {
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	url, cookie, err := s.OIDC.BeginLink(ctx, req.Header().Get("Authorization"), req.Msg.Provider, requestWebOrigin(ctx))
 	return s.oidcAuthorization(ctx, url, cookie, err)
 }
 
 func (s *Server) BeginOIDCReauth(ctx context.Context, req *connect.Request[v1.BeginOIDCReauthRequest]) (*connect.Response[v1.OIDCAuthorization], error) {
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	url, cookie, err := s.OIDC.BeginReauth(ctx, req.Header().Get("Authorization"), req.Msg.Provider, requestWebOrigin(ctx))
 	return s.oidcAuthorization(ctx, url, cookie, err)
 }
@@ -163,7 +163,7 @@ func (s *Server) oidcAuthorization(ctx context.Context, url string, cookie *http
 }
 
 func (s *Server) RemoveOIDCIdentity(ctx context.Context, req *connect.Request[v1.RemoveOIDCIdentityRequest]) (*connect.Response[v1.RemoveOIDCIdentityResponse], error) {
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	err := s.Auth.RemoveOIDCIdentity(ctx, req.Header().Get("Authorization"), req.Msg.Id, s.requestPasskeys(ctx).RPID(), s.OIDC.Issuers())
 	return securityResponse(&v1.RemoveOIDCIdentityResponse{}, s.rpcError(ctx, err))
 }

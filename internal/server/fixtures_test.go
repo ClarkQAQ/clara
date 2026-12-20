@@ -5,41 +5,41 @@ import (
 	"strconv"
 	"testing"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/entstore"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/run"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"clara/internal/testutil/postgresfixture"
 )
 
-func forEachServerDatabase(t *testing.T, check func(*testing.T, *entstore.Store)) {
+func forEachServerDatabase(t *testing.T, check func(*testing.T, *store.Store)) {
 	t.Helper()
 	t.Run("SQLite", func(t *testing.T) {
-		store, err := testutil.Open(t.Context(), t.TempDir())
+		db, err := testutil.Open(t.Context(), t.TempDir())
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { _ = store.Close() })
-		check(t, store)
+		t.Cleanup(func() { _ = db.Close() })
+		check(t, db)
 	})
 	t.Run("PostgreSQL", func(t *testing.T) {
-		store, err := entstore.Initialize(t.Context(), entstore.Config{DataRoot: t.TempDir(), DatabaseURL: postgresfixture.DSN(t)})
+		db, err := store.Initialize(t.Context(), store.Config{DataRoot: t.TempDir(), DatabaseURL: postgresfixture.DSN(t)})
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { _ = store.Close() })
-		check(t, store)
+		t.Cleanup(func() { _ = db.Close() })
+		check(t, db)
 	})
 }
 
-func seedServerAccount(t *testing.T, ctx context.Context, store *entstore.Store, email string, admin bool) *ent.Account {
+func seedServerAccount(t *testing.T, ctx context.Context, db *store.Store, email string, admin bool) *ent.Account {
 	t.Helper()
 	id := "account_" + email
-	if err := testutil.Account(ctx, store, id, email); err != nil {
+	if err := testutil.Account(ctx, db, id, email); err != nil {
 		t.Fatal(err)
 	}
 	if admin {
-		if err := store.Account.UpdateOneID(id).SetAdmin(true).Exec(ctx); err != nil {
+		if err := db.Account.UpdateOneID(id).SetAdmin(true).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
 	}

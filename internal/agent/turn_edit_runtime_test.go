@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/ent/submission"
+	"clara/ent/cloud/message"
+	"clara/ent/cloud/run"
+	"clara/ent/cloud/submission"
 	"clara/pkg/model"
 )
 

@@ -9,10 +9,10 @@ import (
 	"slices"
 	"unicode/utf8"
 
-	"clara/internal/db/ent"
-	storedblob "clara/internal/db/ent/blob"
-	"clara/internal/db/ent/file"
-	"clara/internal/db/ent/predicate"
+	ent "clara/ent/cloud"
+	storedblob "clara/ent/cloud/blob"
+	"clara/ent/cloud/file"
+	"clara/ent/cloud/predicate"
 
 	"entgo.io/ent/dialect/sql"
 )

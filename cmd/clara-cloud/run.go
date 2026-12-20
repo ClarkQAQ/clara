@@ -18,6 +18,7 @@ import (
 	"syscall"
 	"time"
 
+	ent "clara/ent/cloud"
 	"clara/internal/agent"
 	"clara/internal/audit"
 	"clara/internal/auth"
@@ -27,8 +28,6 @@ import (
 	"clara/internal/calendar"
 	"clara/internal/channel"
 	"clara/internal/config"
-	"clara/internal/db/ent"
-	"clara/internal/db/entstore"
 	"clara/internal/device"
 	"clara/internal/knowledge"
 	"clara/internal/logging"
@@ -37,6 +36,7 @@ import (
 	"clara/internal/runtimesettings"
 	"clara/internal/secret"
 	"clara/internal/server"
+	store "clara/internal/store/cloud"
 	"clara/internal/toolchannel"
 
 	"github.com/gofrs/flock"
@@ -88,7 +88,7 @@ func run(args []string) error {
 	defer stop()
 	switch command {
 	case "admin":
-		database, err := entstore.Open(ctx, databaseConfig(cfg))
+		database, err := store.Open(ctx, databaseConfig(cfg))
 		if err != nil {
 			return err
 		}
@@ -99,8 +99,8 @@ func run(args []string) error {
 	}
 }
 
-func databaseConfig(cfg config.Env) entstore.Config {
-	return entstore.Config{DataRoot: cfg.DataRoot, DatabaseURL: cfg.DatabaseURL}
+func databaseConfig(cfg config.Env) store.Config {
+	return store.Config{DataRoot: cfg.DataRoot, DatabaseURL: cfg.DatabaseURL}
 }
 
 func serve(ctx context.Context, cfg config.Env, demo bool) error {
@@ -144,24 +144,24 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 		"remote", strings.TrimSpace(cfg.GluglogEndpoint) != "", "remote_level", cfg.GluglogLevel.String(), "log_file", cfg.LogFile != "")
 	injector := do.New()
 	do.ProvideValue(injector, cfg)
-	do.Provide(injector, func(i do.Injector) (*entstore.Store, error) {
-		return entstore.InitializeServer(ctx, databaseConfig(do.MustInvoke[config.Env](i)))
+	do.Provide(injector, func(i do.Injector) (*store.Store, error) {
+		return store.InitializeServer(ctx, databaseConfig(do.MustInvoke[config.Env](i)))
 	})
 	do.Provide(injector, func(i do.Injector) (*blob.Store, error) {
-		database, err := do.Invoke[*entstore.Store](i)
+		database, err := do.Invoke[*store.Store](i)
 		if err != nil {
 			return nil, err
 		}
 		return blob.New(ctx, database, do.MustInvoke[config.Env](i))
 	})
 	do.Provide(injector, func(i do.Injector) (*device.Service, error) {
-		database, err := do.Invoke[*entstore.Store](i)
+		database, err := do.Invoke[*store.Store](i)
 		if err != nil {
 			return nil, err
 		}
 		return device.New(database, credentials)
 	})
-	database, err := do.Invoke[*entstore.Store](injector)
+	database, err := do.Invoke[*store.Store](injector)
 	if err != nil {
 		return err
 	}
@@ -303,7 +303,7 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 			ticker := time.NewTicker(time.Minute)
 			defer ticker.Stop()
 			for runCtx.Err() == nil {
-				if err := emailChanges.DeliverNotifications(entstore.WithoutDebugLogging(runCtx)); err != nil && runCtx.Err() == nil {
+				if err := emailChanges.DeliverNotifications(store.WithoutDebugLogging(runCtx)); err != nil && runCtx.Err() == nil {
 					logger.Warn("account security notification delivery failed", "error_type", fmt.Sprintf("%T", err))
 				}
 				select {

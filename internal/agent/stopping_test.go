@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/channelinput"
-	"clara/internal/db/ent/contextoperation"
-	"clara/internal/db/ent/event"
-	"clara/internal/db/ent/run"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/channelinput"
+	"clara/ent/cloud/contextoperation"
+	"clara/ent/cloud/event"
+	"clara/ent/cloud/run"
 	"clara/pkg/model"
 )
 

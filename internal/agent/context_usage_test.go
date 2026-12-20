@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"testing"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/run"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/run"
 	"clara/pkg/model"
 )
 

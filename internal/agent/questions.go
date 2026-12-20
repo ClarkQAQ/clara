@@ -11,14 +11,14 @@ import (
 	"strings"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/delegation"
+	"clara/ent/cloud/message"
+	"clara/ent/cloud/questionwait"
+	"clara/ent/cloud/run"
+	"clara/ent/cloud/turninput"
 	"clara/internal/apperror"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/delegation"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/questionwait"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/ent/turninput"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 	"clara/pkg/model"
 	"clara/pkg/tool"
 )
@@ -157,7 +157,7 @@ func (s *Service) openQuestion(ctx context.Context, j job, call string, in quest
 			kind = "question.async"
 			request.DeadlineMs = created + in.TimeoutMS
 		}
-		posted, err := s.DB.AppendTimeline(ctx, tx, entstore.TimelineEvent{
+		posted, err := s.DB.AppendTimeline(ctx, tx, store.TimelineEvent{
 			ConversationID: j.conversation, TurnID: j.turn, Kind: kind, Body: string(body), CreatedAt: created,
 		})
 		if err != nil {
@@ -219,7 +219,7 @@ func (s *Service) waitForAsyncQuestion(ctx context.Context, request questionRequ
 	defer cancel()
 	poll := time.NewTicker(50 * time.Millisecond)
 	defer poll.Stop()
-	pollCtx := entstore.WithoutDebugLogging(wait)
+	pollCtx := store.WithoutDebugLogging(wait)
 	for {
 		row, err := s.DB.QuestionWait.Query().Where(questionwait.EventSequenceEQ(request.Sequence)).Only(pollCtx)
 		if err != nil {
@@ -345,7 +345,7 @@ func (s *Service) Answer(ctx context.Context, account, conversation, turn string
 		if err := tx.QuestionWait.UpdateOneID(request.ID).SetResolvedAt(now()).SetAnswers(string(raw)).Exec(ctx); err != nil {
 			return err
 		}
-		entstore.MarkChangeAfterCommit(ctx, tx)
+		store.MarkChangeAfterCommit(ctx, tx)
 		if err := questionResolutionEvent(ctx, s.DB, tx, conversation, turn, "question.answered", sequence, clean); err != nil {
 			return err
 		}
@@ -418,7 +418,7 @@ func questionReplyText(questions []question, answers map[string]string) (body, q
 	return strings.Join(responses, "\n"), strings.Join(prompts, "\n")
 }
 
-func questionResolutionEvent(ctx context.Context, store *entstore.Store, tx *ent.Tx, conversation, turn, kind string, sequence int64, answers map[string]string) error {
+func questionResolutionEvent(ctx context.Context, db *store.Store, tx *ent.Tx, conversation, turn, kind string, sequence int64, answers map[string]string) error {
 	body, err := json.Marshal(struct {
 		QuestionSequence string            `json:"question_sequence"`
 		Answers          map[string]string `json:"answers"`
@@ -426,13 +426,13 @@ func questionResolutionEvent(ctx context.Context, store *entstore.Store, tx *ent
 	if err != nil {
 		return err
 	}
-	_, err = store.AppendTimeline(ctx, tx, entstore.TimelineEvent{
+	_, err = db.AppendTimeline(ctx, tx, store.TimelineEvent{
 		ConversationID: conversation, TurnID: turn, Kind: kind, Body: string(body), CreatedAt: now(),
 	})
 	return err
 }
 
-func cancelSynchronousQuestions(ctx context.Context, store *entstore.Store, tx *ent.Tx, j job) error {
+func cancelSynchronousQuestions(ctx context.Context, db *store.Store, tx *ent.Tx, j job) error {
 	waits := tx.QuestionWait.Query().Where(questionwait.TurnIDEQ(j.turn), questionwait.DeadlineMsEQ(0), questionwait.ResolvedAtEQ(0))
 	rows, err := waits.Order(questionwait.ByEventSequence()).All(ctx)
 	if err != nil {
@@ -442,7 +442,7 @@ func cancelSynchronousQuestions(ctx context.Context, store *entstore.Store, tx *
 		if err := tx.QuestionWait.UpdateOneID(row.ID).SetResolvedAt(now()).SetAnswers("").Exec(ctx); err != nil {
 			return err
 		}
-		if err := questionResolutionEvent(ctx, store, tx, j.conversation, j.turn, "question.canceled", row.EventSequence, map[string]string{}); err != nil {
+		if err := questionResolutionEvent(ctx, db, tx, j.conversation, j.turn, "question.canceled", row.EventSequence, map[string]string{}); err != nil {
 			return err
 		}
 	}

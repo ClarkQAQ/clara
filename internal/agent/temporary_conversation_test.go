@@ -6,12 +6,12 @@ import (
 	"testing"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/channeldelivery"
+	"clara/ent/cloud/conversation"
+	"clara/ent/cloud/conversationcreaterequest"
+	"clara/ent/cloud/event"
 	"clara/internal/audit"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/channeldelivery"
-	"clara/internal/db/ent/conversation"
-	"clara/internal/db/ent/conversationcreaterequest"
-	"clara/internal/db/ent/event"
 	"clara/internal/runtimesettings"
 )
 

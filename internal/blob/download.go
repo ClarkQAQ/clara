@@ -11,7 +11,7 @@ import (
 	"io/fs"
 	"strings"
 
-	"clara/internal/db/ent"
+	ent "clara/ent/cloud"
 )
 
 type DownloadContent struct {

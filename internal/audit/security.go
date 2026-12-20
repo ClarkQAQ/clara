@@ -4,9 +4,9 @@ import (
 	"context"
 	"slices"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/auditentry"
-	"clara/internal/db/ent/session"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/auditentry"
+	"clara/ent/cloud/session"
 	entsql "entgo.io/ent/dialect/sql"
 )
 

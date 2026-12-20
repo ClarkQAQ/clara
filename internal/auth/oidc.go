@@ -16,7 +16,7 @@ import (
 	"clara/internal/apipath"
 	"clara/internal/apperror"
 	"clara/internal/config"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 	"clara/internal/weborigin"
 
 	"github.com/coreos/go-oidc/v3/oidc"
@@ -261,7 +261,7 @@ func (o *OIDC) callback(w http.ResponseWriter, r *http.Request, item providerCon
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	defer cancel()
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	claims, err := o.verifyCallback(ctx, item, flow, r.URL.Query().Get("code"))
 	if flow.purpose != oidcSignIn {
 		if err == nil {

@@ -9,11 +9,11 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"clara/ent/cloud/event"
+	"clara/ent/cloud/requestlog"
 	"clara/internal/audit"
 	"clara/internal/auth"
 	"clara/internal/config"
-	"clara/internal/db/ent/event"
-	"clara/internal/db/ent/requestlog"
 	"clara/internal/relay"
 	"clara/pkg/core"
 	"clara/pkg/tool"

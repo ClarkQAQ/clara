@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"clara/internal/session"
+	session "clara/internal/store/code"
 )
 
 func (a *app) chooseSkill() {

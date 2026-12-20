@@ -5,10 +5,10 @@ import (
 	"encoding/json"
 	"strings"
 
+	ent "clara/ent/cloud"
+	bo "clara/ent/cloud/billingorder"
+	rc "clara/ent/cloud/redemptioncode"
 	"clara/internal/billing/payment"
-	"clara/internal/db/ent"
-	bo "clara/internal/db/ent/billingorder"
-	rc "clara/internal/db/ent/redemptioncode"
 	"clara/pkg/util/id"
 )
 

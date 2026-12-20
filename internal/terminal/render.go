@@ -11,7 +11,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"clara/internal/session"
+	session "clara/internal/store/code"
 	"github.com/rivo/uniseg"
 )
 

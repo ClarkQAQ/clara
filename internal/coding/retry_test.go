@@ -14,8 +14,8 @@ import (
 
 	"clara/pkg/core/prompt"
 
-	"clara/internal/session"
 	"clara/internal/setting"
+	session "clara/internal/store/code"
 )
 
 func remoteFixture(t *testing.T, handler http.HandlerFunc) (*Conversation, string) {

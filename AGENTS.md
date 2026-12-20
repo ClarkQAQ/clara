@@ -2,10 +2,10 @@
 
 ## Project structure
 
-- The root Go module is `clara`. `cmd/clara-cloud/`, `cmd/clara-code/`, and `cmd/device-agent/` are independent process entry points. Application packages live directly under `internal/` by responsibility. Cloud uses packages such as `internal/agent/`, `internal/server/`, and `internal/db/`. Code uses packages such as `internal/cli/`, `internal/coding/`, and `internal/session/`.
+- The root Go module is `clara`. `cmd/clara-cloud/`, `cmd/clara-code/`, and `cmd/device-agent/` are independent process entry points. Application packages live directly under `internal/` by responsibility. Cloud uses packages such as `internal/agent/`, `internal/server/`, and `internal/store/cloud/`. Code uses packages such as `internal/cli/`, `internal/coding/`, and `internal/store/code/`.
 - The tray connector in `internal/deviceagent/` connects back to Cloud and serves native filesystem and shell requests for Cloud Agents. Build its standalone desktop packages with `sh scripts/build-device-agent.sh`. The device protocol and ACP extension types live in `pkg/appwire/`.
 - The shared Agent runtime, model protocols, reusable tools, and Code ACP extension types live in `pkg/core/`, `pkg/model/`, `pkg/tool/`, and `pkg/appwire/`. Keep product-specific policies and storage in the product's internal packages. `pkg/go-bash/` contains the Cloud shell implementation.
-- RPC contracts live in `proto/cloud/v1/`, with generated code in `internal/rpc/` and `web/src/rpc/`. Cloud's Ent schemas and generated code live under `internal/db/ent/`. Code's session Ent schemas and generated code live under `internal/session/internal/ent/`.
+- RPC contracts live in `proto/cloud/v1/`, with generated code in `internal/rpc/` and `web/src/rpc/`. Cloud and Code use separate Ent clients under `ent/cloud/` and `ent/code/`. Edit the `schema/` directory for the corresponding client. Cloud's storage layer lives in `internal/store/cloud/`, and Code's session storage lives in `internal/store/code/`.
 - Keep only the React bootstrap and environment declarations at the top level of `web/src/`. Put application assembly, routing, the workspace shell, global styles, and PWA integration in `app/`. Static assets live in `web/public/`. The Cloud binary embeds the Vite build output in `web/dist/`.
 - Organize pages by feature in `web/src/features/`. Keep components, hooks, helpers, and styles beside the feature or section that owns them. Pages compose sections. Split independent UI, state, and data operations by responsibility. Keep state shared by several views at their common owner.
 - Keep reusable business components with their owning feature. Put general controls in `shared/ui/`, transport in `shared/api/`, and general utilities in `shared/lib/`. Import directly from the owning module. When moving an entry point or lazy import, update its build and PWA references in the same change.
@@ -16,7 +16,7 @@ Use Go 1.27.4, Bun, and `protoc`. Run `sh scripts/verify-go-modules.sh` to downl
 
 - `(cd web && bun install --frozen-lockfile)` installs the frontend dependencies from the lockfile.
 - `go generate ./cmd/clara-cloud` generates Go Protobuf and Connect code and API documentation. `(cd web && bun run generate:rpc)` generates TypeScript alone. The frontend `dev` and `build` commands run it automatically.
-- `go generate ./...` generates RPC, Ent, and web assets. Generate each Ent package with `go generate ./internal/db/ent` for Cloud or `go generate ./internal/session/internal/ent` for Code.
+- `go generate ./...` generates RPC, Ent, and web assets. Run `go generate ./ent` to regenerate both Ent clients.
 - Follow the [Cloud setup guide](docs/cloud/README.md) before first startup. Run `go run ./cmd/clara-cloud keygen` to generate keys and `go run ./cmd/clara-cloud server` to start the service. Pass `--demo` to `server` for the deterministic test model.
 - `(cd web && bun run dev)` starts Vite and proxies to the local Go service. Run `(cd web && bun run build)` before `go build -o clara-cloud ./cmd/clara-cloud` to embed the WebUI. Build the standalone CLI with `go build -o clara-code ./cmd/clara-code`, or try it with `go run ./cmd/clara-code --demo`.
 

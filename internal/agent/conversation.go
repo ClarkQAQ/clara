@@ -6,16 +6,16 @@ import (
 	"slices"
 	"strings"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/agentcontext"
+	conv "clara/ent/cloud/conversation"
+	"clara/ent/cloud/event"
+	"clara/ent/cloud/message"
+	"clara/ent/cloud/predicate"
+	"clara/ent/cloud/run"
+	"clara/ent/cloud/submission"
 	"clara/internal/blob"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/agentcontext"
-	conv "clara/internal/db/ent/conversation"
-	"clara/internal/db/ent/event"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/predicate"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/ent/submission"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 	"clara/pkg/tool"
@@ -98,7 +98,7 @@ func (s *Service) SetPlanMode(ctx context.Context, account, conversation string,
 			return err
 		}
 		if item.PlanMode != enabled {
-			entstore.MarkChangeAfterCommit(ctx, tx)
+			store.MarkChangeAfterCommit(ctx, tx)
 		}
 		if !item.Temporary {
 			s.DB.NotifyAccountActivityAfterCommit(tx, account)

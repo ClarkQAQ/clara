@@ -6,9 +6,9 @@ import (
 	"log/slog"
 	"testing"
 
+	"clara/ent/cloud/agentcontext"
+	"clara/ent/cloud/run"
 	"clara/internal/agent"
-	"clara/internal/db/ent/agentcontext"
-	"clara/internal/db/ent/run"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/pkg/model"
 	"connectrpc.com/connect"

@@ -5,8 +5,8 @@ import (
 	"io/fs"
 	"time"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/storagechange"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/storagechange"
 
 	"entgo.io/ent/dialect/sql"
 )

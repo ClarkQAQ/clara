@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
+	storedblob "clara/ent/cloud/blob"
 	"clara/internal/blob"
-	storedblob "clara/internal/db/ent/blob"
 	v1 "clara/internal/rpc/cloud/v1"
 
 	"connectrpc.com/connect"

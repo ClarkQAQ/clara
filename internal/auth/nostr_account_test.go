@@ -6,23 +6,23 @@ import (
 	"testing"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/account"
 	"clara/internal/audit"
 	"clara/internal/config"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/account"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"fiatjaf.com/nostr"
 )
 
 func nostrTestService(t *testing.T, databaseURL string) Service {
 	t.Helper()
-	store, err := entstore.Initialize(t.Context(), entstore.Config{DataRoot: t.TempDir(), DatabaseURL: databaseURL})
+	db, err := store.Initialize(t.Context(), store.Config{DataRoot: t.TempDir(), DatabaseURL: databaseURL})
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = store.Close() })
-	return Service{DB: store, Config: config.Env{Nostr: true, Registration: true, SecretsConfigKey: testutil.SecretsConfigKey}}
+	t.Cleanup(func() { _ = db.Close() })
+	return Service{DB: db, Config: config.Env{Nostr: true, Registration: true, SecretsConfigKey: testutil.SecretsConfigKey}}
 }
 
 func TestNostrSignupAndReplay(t *testing.T) {

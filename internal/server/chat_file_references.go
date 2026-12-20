@@ -3,7 +3,7 @@ package server
 import (
 	"net/http"
 
-	"clara/internal/db/ent/conversation"
+	"clara/ent/cloud/conversation"
 )
 
 func (s *Server) chatFileReferences(w http.ResponseWriter, r *http.Request, account string) {

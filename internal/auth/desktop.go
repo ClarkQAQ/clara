@@ -11,12 +11,12 @@ import (
 	"time"
 	"unicode"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/account"
+	"clara/ent/cloud/accountmfa"
+	"clara/ent/cloud/desktoplogincode"
+	"clara/ent/cloud/session"
 	"clara/internal/apperror"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/account"
-	"clara/internal/db/ent/accountmfa"
-	"clara/internal/db/ent/desktoplogincode"
-	"clara/internal/db/ent/session"
 )
 
 const desktopCodeTTL = 5 * time.Minute

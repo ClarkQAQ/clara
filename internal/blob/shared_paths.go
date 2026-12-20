@@ -8,8 +8,8 @@ import (
 	"path"
 	"strings"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/file"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/file"
 )
 
 const sharedMount = "/shared"

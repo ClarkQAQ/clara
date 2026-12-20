@@ -7,11 +7,11 @@ import (
 	"path"
 	"sync"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/account"
 	"clara/internal/apperror"
 	"clara/internal/blob"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/account"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 )
 
 const (
@@ -23,7 +23,7 @@ const (
 var ErrConflict = apperror.New("knowledge_page_changed", "The document has changed")
 
 type Service struct {
-	DB    *entstore.Store
+	DB    *store.Store
 	Blobs *blob.Store
 
 	mu        sync.Mutex
@@ -31,7 +31,7 @@ type Service struct {
 	manifests map[string]string
 }
 
-func New(db *entstore.Store, blobs *blob.Store) *Service {
+func New(db *store.Store, blobs *blob.Store) *Service {
 	return &Service{DB: db, Blobs: blobs, sessions: make(map[string]*session), manifests: make(map[string]string)}
 }
 

@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
+	ent "clara/ent/cloud"
 	"clara/internal/config"
-	"clara/internal/db/ent"
-	"clara/internal/db/entstore"
 	"clara/internal/secret"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"clara/internal/testutil/postgresfixture"
 	"github.com/go-webauthn/webauthn/protocol"
@@ -23,24 +23,24 @@ import (
 
 func TestPasskeyLifecycle(t *testing.T) {
 	t.Run("SQLite", func(t *testing.T) {
-		testPasskeyLifecycle(t, entstore.Config{DataRoot: t.TempDir()})
+		testPasskeyLifecycle(t, store.Config{DataRoot: t.TempDir()})
 	})
 	t.Run("PostgreSQL", func(t *testing.T) {
-		testPasskeyLifecycle(t, entstore.Config{DataRoot: t.TempDir(), DatabaseURL: postgresfixture.DSN(t)})
+		testPasskeyLifecycle(t, store.Config{DataRoot: t.TempDir(), DatabaseURL: postgresfixture.DSN(t)})
 	})
 }
 
-func testPasskeyLifecycle(t *testing.T, databaseConfig entstore.Config) {
+func testPasskeyLifecycle(t *testing.T, databaseConfig store.Config) {
 	t.Helper()
 	ctx := t.Context()
-	store, err := entstore.Initialize(ctx, databaseConfig)
+	db, err := store.Initialize(ctx, databaseConfig)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = store.Close() })
+	t.Cleanup(func() { _ = db.Close() })
 	const password = "demo passkey password"
 	cfg := config.Env{Registration: true, Passkeys: true, SecretsConfigKey: testutil.SecretsConfigKey}
-	service := Service{DB: store, Config: cfg}
+	service := Service{DB: db, Config: cfg}
 	account, err := service.Register(ctx, "passkey@example.test", password)
 	if err != nil {
 		t.Fatal(err)
@@ -107,7 +107,7 @@ func testPasskeyLifecycle(t *testing.T, databaseConfig entstore.Config) {
 	if _, err := otherHost.BeginReauth(ctx, authorization); !errors.Is(err, ErrPasskeysUnavailable) {
 		t.Fatalf("reauthenticate with a passkey from another relying party: %v", err)
 	}
-	if err := store.Account.UpdateOneID(account.ID).SetEmail("changed@example.test").Exec(ctx); err != nil {
+	if err := db.Account.UpdateOneID(account.ID).SetEmail("changed@example.test").Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	login, err := keys.BeginLogin(ctx)
@@ -178,11 +178,11 @@ func testPasskeyLifecycle(t *testing.T, databaseConfig entstore.Config) {
 	if value, _, err := otherPort.FinishLogin(ctx, portLogin.ID, device.assertion(t, otherPort, portLogin, otherPort.Origin(), 3, true)); err != nil || value.ID != account.ID {
 		t.Fatalf("login on another port with the existing relying party credential: %v, %v", value, err)
 	}
-	row, err := store.Passkey.Get(ctx, info.ID)
+	row, err := db.Passkey.Get(ctx, info.ID)
 	if err != nil || row.Name != "\u7b14\u8bb0\u672c" || row.LastUsedAt == 0 {
 		t.Fatalf("passkey metadata: %v, %v", row, err)
 	}
-	if err := store.Account.UpdateOneID(account.ID).SetPasswordHash("").Exec(ctx); err != nil {
+	if err := db.Account.UpdateOneID(account.ID).SetPasswordHash("").Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if err := keys.Remove(ctx, loginHeader, info.ID, nil); !errors.Is(err, ErrLastLoginMethod) {
@@ -217,17 +217,17 @@ func testPasskeyLifecycle(t *testing.T, databaseConfig entstore.Config) {
 	if removed != 1 || protected != 1 {
 		t.Fatalf("concurrent removal: %d removed, %d protected", removed, protected)
 	}
-	remaining, err := store.Passkey.Query().OnlyID(ctx)
+	remaining, err := db.Passkey.Query().OnlyID(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Account.UpdateOneID(account.ID).SetPasswordHash(account.PasswordHash).Exec(ctx); err != nil {
+	if err := db.Account.UpdateOneID(account.ID).SetPasswordHash(account.PasswordHash).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if err := keys.Remove(ctx, loginHeader, remaining, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Passkey.Get(ctx, remaining); !ent.IsNotFound(err) {
+	if _, err := db.Passkey.Get(ctx, remaining); !ent.IsNotFound(err) {
 		t.Fatalf("removed passkey remains: %v", err)
 	}
 }

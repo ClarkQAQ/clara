@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"clara/ent/cloud/file"
 	"clara/internal/config"
-	"clara/internal/db/ent/file"
 	"clara/internal/testutil"
 	"clara/internal/testutil/billingfixture"
 )

@@ -6,8 +6,8 @@ import (
 	"sync/atomic"
 
 	"clara/internal/agentfs"
-	"clara/internal/db/entstore"
 	"clara/internal/runtimesettings"
+	store "clara/internal/store/cloud"
 	"clara/internal/toolchannel"
 	"clara/pkg/tool"
 )
@@ -50,7 +50,7 @@ func newRecognitionSession[T any](channels *toolchannel.Service, account string,
 func (s *recognitionSession[T]) readFile(ctx context.Context, files agentfs.Files, channelID, path, purpose string,
 	recognize func(context.Context, agentfs.FileSource) (T, error)) (T, error) {
 	var zero T
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	source, err := files.ReadFileSource(ctx, path, 0)
 	if err != nil {
 		return zero, err

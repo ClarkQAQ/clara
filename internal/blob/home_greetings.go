@@ -7,7 +7,7 @@ import (
 	"io/fs"
 	"strings"
 
-	"clara/internal/db/ent"
+	ent "clara/ent/cloud"
 )
 
 const HomeGreetingsPath = "/GREETINGS.txt"

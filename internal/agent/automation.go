@@ -8,15 +8,15 @@ import (
 	"strings"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/account"
+	"clara/ent/cloud/automation"
+	"clara/ent/cloud/automationmessage"
+	"clara/ent/cloud/automationrun"
 	"clara/internal/apperror"
 	"clara/internal/billing"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/account"
-	"clara/internal/db/ent/automation"
-	"clara/internal/db/ent/automationmessage"
-	"clara/internal/db/ent/automationrun"
-	"clara/internal/db/entstore"
 	"clara/internal/logging"
+	store "clara/internal/store/cloud"
 	"clara/pkg/util/id"
 	"github.com/robfig/cron/v3"
 )
@@ -265,14 +265,14 @@ func (s *Service) tickAutomations(ctx context.Context) error {
 
 func (s *Service) scheduleCronAutomations(ctx context.Context) error {
 	current := time.Now().UTC()
-	allowed, err := billing.PersonalAgentAccounts(entstore.WithoutDebugLogging(ctx), s.DB.Client, current.UnixMilli())
+	allowed, err := billing.PersonalAgentAccounts(store.WithoutDebugLogging(ctx), s.DB.Client, current.UnixMilli())
 	if err != nil {
 		return err
 	}
 	rows, err := s.DB.Automation.Query().Where(automation.KindEQ(automation.KindCron), automation.EnabledEQ(true),
 		automation.HasAccountWith(allowed),
 		automation.NextAtGT(0), automation.NextAtLTE(current.UnixMilli())).
-		Order(ent.Asc(automation.FieldNextAt, automation.FieldID)).Limit(64).All(entstore.WithoutDebugLogging(ctx))
+		Order(ent.Asc(automation.FieldNextAt, automation.FieldID)).Limit(64).All(store.WithoutDebugLogging(ctx))
 	if err != nil {
 		return err
 	}
@@ -336,7 +336,7 @@ func (s *Service) readyAutomationRuns(ctx context.Context, at int64) ([]*ent.Aut
 }
 
 func (s *Service) deliverAutomationRuns(ctx context.Context) error {
-	rows, err := s.readyAutomationRuns(entstore.WithoutDebugLogging(ctx), now())
+	rows, err := s.readyAutomationRuns(store.WithoutDebugLogging(ctx), now())
 	if err != nil {
 		return err
 	}

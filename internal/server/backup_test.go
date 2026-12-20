@@ -17,27 +17,27 @@ import (
 	"testing"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/auditentry"
 	"clara/internal/apperror"
 	"clara/internal/audit"
 	"clara/internal/auth"
 	"clara/internal/billing"
 	"clara/internal/blob"
 	"clara/internal/config"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/auditentry"
-	"clara/internal/db/entstore"
 	"clara/internal/device"
 	"clara/internal/relay"
 	"clara/internal/requestlog"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/runtimesettings"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil/postgresfixture"
 
 	"entgo.io/ent/dialect"
 	"google.golang.org/protobuf/proto"
 )
 
-func setupBackupServer(t *testing.T, db *entstore.Store, keyByte byte) (*Server, http.Handler) {
+func setupBackupServer(t *testing.T, db *store.Store, keyByte byte) (*Server, http.Handler) {
 	t.Helper()
 	ctx := t.Context()
 	settings, err := runtimesettings.Open(ctx, db)
@@ -134,7 +134,7 @@ func registerBackupAccount(t *testing.T, server *Server, email string) (*ent.Acc
 }
 
 func TestAdminBackupRoundTrip(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, sourceDB *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, sourceDB *store.Store) {
 		ctx := t.Context()
 		source, from := setupBackupServer(t, sourceDB, 1)
 		sourceAdmin, sourceToken := registerBackupAccount(t, source, "admin@backup.test")
@@ -214,11 +214,11 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 			t.Fatal("export included legacy tool switches")
 		}
 
-		targetCfg := entstore.Config{DataRoot: t.TempDir()}
+		targetCfg := store.Config{DataRoot: t.TempDir()}
 		if sourceDB.Dialect() == dialect.Postgres {
 			targetCfg.DatabaseURL = postgresfixture.DSN(t)
 		}
-		targetDB, err := entstore.Initialize(ctx, targetCfg)
+		targetDB, err := store.Initialize(ctx, targetCfg)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -349,7 +349,7 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 			t.Fatalf("target key cannot decrypt the restored channel: %v", err)
 		}
 		for _, check := range []struct {
-			db     *entstore.Store
+			db     *store.Store
 			action string
 		}{{sourceDB, "backup.export"}, {targetDB, "backup.import"}} {
 			entry, err := check.db.AuditEntry.Query().Where(auditentry.ActionEQ(check.action)).Only(ctx)
@@ -361,7 +361,7 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 		if err := targetDB.Close(); err != nil {
 			t.Fatal(err)
 		}
-		reopened, err := entstore.Initialize(ctx, targetCfg)
+		reopened, err := store.Initialize(ctx, targetCfg)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -389,7 +389,7 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 }
 
 func TestAdminAccountsOnlyBackupDefaultSubscription(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
 		app, handler := setupBackupServer(t, db, 3)
 		admin, token := registerBackupAccount(t, app, "admin@backup-default.test")
@@ -451,7 +451,7 @@ func TestAdminAccountsOnlyBackupDefaultSubscription(t *testing.T) {
 }
 
 func TestAdminBackupFileValidation(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		app, handler := setupBackupServer(t, db, 3)
 		_, token := registerBackupAccount(t, app, "admin@invalid-backup.test")
 		_, member := registerBackupAccount(t, app, "member@invalid-backup.test")
@@ -488,7 +488,7 @@ func TestAdminBackupFileValidation(t *testing.T) {
 }
 
 func TestRuntimeLimitBackupInheritance(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
 		app, handler := setupBackupServer(t, db, 1)
 		admin, token := registerBackupAccount(t, app, "admin@limits.test")

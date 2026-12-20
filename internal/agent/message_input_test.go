@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/db/ent/channeldelivery"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/residentevent"
-	"clara/internal/db/ent/submission"
+	"clara/ent/cloud/channeldelivery"
+	"clara/ent/cloud/message"
+	"clara/ent/cloud/residentevent"
+	"clara/ent/cloud/submission"
 	"clara/pkg/model"
 	"clara/pkg/util/id"
 )

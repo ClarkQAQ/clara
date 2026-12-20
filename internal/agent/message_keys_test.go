@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	"clara/ent/cloud/message"
 	"clara/internal/config"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil/postgresfixture"
 )
 
@@ -15,11 +15,11 @@ func TestMessageKeyRetries(t *testing.T) {
 	t.Run("SQLite", func(t *testing.T) { checkMessageKeyRetries(t, testService(t)) })
 	t.Run("PostgreSQL", func(t *testing.T) {
 		cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20}
-		store, err := entstore.Initialize(t.Context(), entstore.Config{DataRoot: cfg.DataRoot, DatabaseURL: postgresfixture.DSN(t)})
+		db, err := store.Initialize(t.Context(), store.Config{DataRoot: cfg.DataRoot, DatabaseURL: postgresfixture.DSN(t)})
 		if err != nil {
 			t.Fatal(err)
 		}
-		checkMessageKeyRetries(t, testServiceWithDatabase(t, store, cfg))
+		checkMessageKeyRetries(t, testServiceWithDatabase(t, db, cfg))
 	})
 }
 

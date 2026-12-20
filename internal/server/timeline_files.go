@@ -4,8 +4,8 @@ import (
 	"context"
 	"math"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/message"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/message"
 	v1 "clara/internal/rpc/cloud/v1"
 )
 

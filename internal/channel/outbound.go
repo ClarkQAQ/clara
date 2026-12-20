@@ -13,9 +13,9 @@ import (
 	"strconv"
 	"time"
 
+	"clara/ent/cloud/channelbinding"
 	"clara/internal/blob"
 	"clara/internal/channel/wire"
-	"clara/internal/db/ent/channelbinding"
 )
 
 type outboundFile struct {

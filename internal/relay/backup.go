@@ -7,10 +7,10 @@ import (
 	"encoding/json"
 	"slices"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/managedmodel"
+	"clara/ent/cloud/modelchannel"
 	"clara/internal/apperror"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/managedmodel"
-	"clara/internal/db/ent/modelchannel"
 	"clara/internal/runtimesettings"
 )
 

@@ -4,11 +4,11 @@ import (
 	"errors"
 	"testing"
 
+	"clara/ent/cloud/automationrun"
+	"clara/ent/cloud/residentagent"
+	"clara/ent/cloud/run"
 	"clara/internal/audit"
 	"clara/internal/billing"
-	"clara/internal/db/ent/automationrun"
-	"clara/internal/db/ent/residentagent"
-	"clara/internal/db/ent/run"
 )
 
 func TestPersonalAgentEntitlementLossAndRestoration(t *testing.T) {

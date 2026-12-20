@@ -1,222 +1,126 @@
-name: Publish and deploy image
+name: Publish Clara Code and Cloud
 
 on:
   push:
-    branches:
-      - master
+    branches: [master]
   workflow_dispatch:
 
-concurrency:
-  group: publish-and-deploy-${{ forgejo.ref }}
-  cancel-in-progress: false
+defaults:
+  run:
+    shell: bash
 
 jobs:
-  release:
-    if: ${{ forgejo.ref == 'refs/heads/master' }}
-    runs-on: ${{ vars.RUNNER_LABEL }}
-    timeout-minutes: 45
-    env:
-      PUBLISH_USER: ${{ vars.PUBLISH_USER }}
-
+  metadata:
+    if: forgejo.ref == 'refs/heads/master' && !forgejo.event.deleted
+    runs-on: default
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      web: ${{ steps.release.outputs.web }}
+      lock: ${{ steps.release.outputs.lock }}
     steps:
-      - name: Check out release revision
-        uses: ${{ vars.CHECKOUT_ACTION }}
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Set up Go
-        uses: ${{ vars.SETUP_GO_ACTION }}
+      - name: Resolve version and WebUI cache keys
+        id: release
+        run: bash scripts/release/metadata.sh
+
+  code:
+    needs: metadata
+    runs-on: default
+    concurrency:
+      group: clara-code-packages-${{ forgejo.sha }}
+      cancel-in-progress: false
+    env:
+      VERSION: ${{ needs.metadata.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
           cache: true
           cache-dependency-path: |
             go.mod
             go.sum
+            scripts/release/build-code.sh
 
-      - name: Set up Bun
-        uses: ${{ vars.SETUP_BUN_ACTION }}
-        with:
-          bun-version: ${{ vars.BUN_VERSION }}
+      - name: Build and verify Clara Code
+        run: bash scripts/release/build-code.sh "$RUNNER_TEMP/code"
 
-      - name: Check release runner
-        shell: bash
-        run: |
-          set -euo pipefail
-          test "$(uname -m)" = x86_64
-          for command in base64 bash curl docker git jq sha256sum ssh ssh-add ssh-agent ssh-keygen unzip; do
-            command -v "$command" >/dev/null
-          done
-          docker info >/dev/null
-
-      - name: Resolve publication settings
-        shell: bash
+      - name: Publish Clara Code to Forgejo Generic Packages
         env:
           PUBLISH_URL: ${{ vars.PUBLISH_URL }}
-        run: |
-          set -euo pipefail
-          publish_host=${PUBLISH_URL#https://}
-          publish_host=${publish_host%/}
-          if [[ "$PUBLISH_URL" != https://* || ! "$publish_host" =~ ^[A-Za-z0-9.-]+(:[0-9]+)?$ || -z "$PUBLISH_USER" ]]; then
-            echo 'Configure PUBLISH_URL as an HTTPS origin and set PUBLISH_USER.' >&2
-            exit 1
-          fi
-          printf 'PUBLISH_HOST=%s\nCONTAINER_IMAGE=%s/%s\n' \
-            "$publish_host" "$publish_host" "${GITHUB_REPOSITORY%/*}/clara-cloud" >> "$GITHUB_ENV"
+          PUBLISH_OWNER: ${{ vars.PUBLISH_OWNER }}
+          PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
+        run: bash .forgejo/scripts/publish-packages.sh "$RUNNER_TEMP/code"
 
-      - name: Install Protocol Buffers compiler
-        shell: bash
-        env:
-          PROTOC_URL: ${{ vars.PROTOC_URL }}
-          PROTOC_SHA256: ${{ vars.PROTOC_SHA256 }}
-        run: |
-          set -euo pipefail
-          if [[ "$PROTOC_URL" != https://* || ! "$PROTOC_SHA256" =~ ^[0-9a-f]{64}$ ]]; then
-            echo 'Set PROTOC_URL and PROTOC_SHA256 for the Linux x86-64 archive.' >&2
-            exit 1
-          fi
-          protoc_dir=$(mktemp -d "$RUNNER_TEMP/clara-cloud-protoc.XXXXXX")
-          curl --fail --silent --show-error --location --retry 3 \
-            --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 120 \
-            --output "$protoc_dir/protoc.zip" "$PROTOC_URL"
-          printf '%s  %s\n' "$PROTOC_SHA256" "$protoc_dir/protoc.zip" | sha256sum --check --status
-          unzip -q "$protoc_dir/protoc.zip" 'bin/*' 'include/*' -d "$protoc_dir"
-          rm -f -- "$protoc_dir/protoc.zip"
-          "$protoc_dir/bin/protoc" --version
-          "$protoc_dir/bin/protoc" --proto_path=proto --fatal_warnings \
-            --descriptor_set_out=/dev/null proto/cloud/v1/*.proto
-          printf '%s\n' "$protoc_dir/bin" >> "$GITHUB_PATH"
+  cloud:
+    needs: metadata
+    runs-on: ${{ vars.RUNNER_LABEL }}
+    concurrency:
+      group: clara-cloud-image-master
+      cancel-in-progress: false
+    env:
+      BUN_VERSION: ${{ vars.BUN_VERSION }}
+      PROTOC_URL: ${{ vars.PROTOC_URL }}
+      PROTOC_SHA256: ${{ vars.PROTOC_SHA256 }}
+    steps:
+      - uses: ${{ vars.CHECKOUT_ACTION }}
+        with:
+          persist-credentials: false
+
+      - uses: ${{ vars.SETUP_GO_ACTION }}
+        with:
+          go-version-file: go.mod
+          cache: true
+          cache-dependency-path: |
+            go.mod
+            go.sum
+            scripts/release/build-cloud.sh
+
+      - name: Restore compiled WebUI
+        id: web
+        uses: actions/cache@v4
+        with:
+          path: web/dist
+          key: web-${{ env.BUN_VERSION }}-${{ env.PROTOC_SHA256 }}-${{ needs.metadata.outputs.web }}
+
+      - name: Set up Bun
+        if: steps.web.outputs.cache-hit != 'true'
+        uses: ${{ vars.SETUP_BUN_ACTION }}
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Cache Bun downloads and protoc
+        if: steps.web.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.bun/install/cache
+            ~/.cache/clara-protoc
+          key: web-deps-${{ env.BUN_VERSION }}-${{ env.PROTOC_SHA256 }}-${{ needs.metadata.outputs.lock }}
+          restore-keys: web-deps-${{ env.BUN_VERSION }}-${{ env.PROTOC_SHA256 }}-
 
       - name: Build WebUI
-        shell: bash
-        working-directory: web
-        run: |
-          set -euo pipefail
-          bun install --frozen-lockfile
-          bun run build
+        if: steps.web.outputs.cache-hit != 'true'
+        run: bash scripts/release/build-web.sh
 
-      - name: Build Linux binary
-        shell: bash
+      - name: Build Clara Cloud image context
+        run: bash scripts/release/build-cloud.sh "$RUNNER_TEMP/cloud"
+
+      - name: Publish linux/amd64 image to Forgejo Container Packages
         env:
-          PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
-        run: |
-          set -euo pipefail
-          : "${PUBLISH_TOKEN:?Set the PUBLISH_TOKEN secret}"
-
-          umask 077
-          netrc=$(mktemp "$RUNNER_TEMP/clara-cloud-netrc.XXXXXX")
-          trap 'rm -f -- "$netrc"' EXIT
-          printf 'machine %s\nlogin %s\npassword %s\n' \
-            "${PUBLISH_HOST%%:*}" "$PUBLISH_USER" "$PUBLISH_TOKEN" > "$netrc"
-          auth=$(printf '%s:%s' "$PUBLISH_USER" "$PUBLISH_TOKEN" | base64 -w 0)
-          printf '::add-mask::%s\n' "$auth"
-          export NETRC="$netrc" GOAUTH=netrc GOPRIVATE="$PUBLISH_HOST" GOWORK=off GOFLAGS=-mod=readonly
-          export GIT_CONFIG_COUNT=1
-          export GIT_CONFIG_KEY_0="http.https://$PUBLISH_HOST/.extraHeader"
-          export GIT_CONFIG_VALUE_0="Authorization: Basic $auth"
-
-          sh scripts/verify-go-modules.sh
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -buildvcs=false \
-            -ldflags='-s -w' -o "$RUNNER_TEMP/clara-cloud-linux-amd64" ./cmd/clara-cloud
-          chmod 0755 "$RUNNER_TEMP/clara-cloud-linux-amd64"
-
-      - name: Build runtime image
-        shell: bash
-        env:
+          VERSION: ${{ needs.metadata.outputs.version }}
           BASE_IMAGE: ${{ vars.BASE_IMAGE }}
-        run: |
-          set -euo pipefail
-          : "${BASE_IMAGE:?Set the BASE_IMAGE variable}"
-          revision=$(git rev-parse HEAD)
-          test "$revision" = "$GITHUB_SHA"
-          version="r$(git rev-list --count HEAD).g${revision:0:12}.${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}"
-          [[ "$version" =~ ^r[0-9]+\.g[0-9a-f]{12}\.[0-9]+\.[0-9]+$ ]]
-
-          context_dir=$(mktemp -d "$RUNNER_TEMP/clara-cloud-image.XXXXXX")
-          trap 'rm -rf -- "$context_dir"' EXIT
-          cp Dockerfile "$RUNNER_TEMP/clara-cloud-linux-amd64" "$context_dir/"
-          image="$CONTAINER_IMAGE:$version"
-          docker build --pull --platform linux/amd64 --build-arg "BASE_IMAGE=$BASE_IMAGE" \
-            --label "org.opencontainers.image.revision=$revision" \
-            --label "org.opencontainers.image.version=$version" --tag "$image" "$context_dir"
-          test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image")" = linux/amd64
-          image_id=$(docker image inspect --format '{{.Id}}' "$image")
-          [[ "$image_id" =~ ^sha256:[0-9a-f]{64}$ ]]
-          printf 'VERSION=%s\nREVISION=%s\nIMAGE_ID=%s\n' "$version" "$revision" "$image_id" >> "$GITHUB_ENV"
-
-      - name: Publish and verify the versioned image
-        shell: bash
-        env:
+          REGISTRY: ${{ vars.PUBLISH_URL }}
+          OWNER: ${{ vars.PUBLISH_OWNER }}
+          PUBLISH_USER: ${{ vars.PUBLISH_USER }}
           PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
-        run: |
-          set -euo pipefail
-          umask 077
-          registry_config=$(mktemp -d "$RUNNER_TEMP/clara-cloud-registry.XXXXXX")
-          trap 'rm -rf -- "$registry_config"' EXIT
-          jq -cn --arg host "$PUBLISH_HOST" '{auths:{($host):{}}}' > "$registry_config/config.json"
-          printf '%s' "$PUBLISH_TOKEN" | docker --config "$registry_config" \
-            login "$PUBLISH_HOST" --username "$PUBLISH_USER" --password-stdin >/dev/null
-
-          image="$CONTAINER_IMAGE:$VERSION"
-          docker --config "$registry_config" push "$image"
-          docker --config "$registry_config" pull --platform linux/amd64 "$image"
-          test "$(docker image inspect --format '{{.Id}}' "$image")" = "$IMAGE_ID"
-          digest=$(docker image inspect --format '{{json .RepoDigests}}' "$image" |
-            jq -er --arg prefix "$CONTAINER_IMAGE@" '.[] | select(startswith($prefix)) | ltrimstr($prefix)')
-          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
-
-          printf 'IMAGE_DIGEST=%s\n' "$digest" >> "$GITHUB_ENV"
-          printf 'Verified image %s (%s)\n' "$VERSION" "$digest"
-
-      - name: Confirm release branch is current
-        id: branch-head
-        shell: bash
-        env:
           API_URL: ${{ forgejo.api_url }}
           API_TOKEN: ${{ forgejo.token }}
-          RELEASE_BRANCH: ${{ forgejo.ref_name }}
-        run: |
-          set -euo pipefail
-          encoded_branch=$(jq -rn --arg branch "$RELEASE_BRANCH" '$branch | @uri')
-          branch_commit=$(curl --fail --silent --show-error --retry 3 --connect-timeout 10 --max-time 30 \
-            --header "Authorization: token $API_TOKEN" \
-            "$API_URL/repos/$GITHUB_REPOSITORY/branches/$encoded_branch" | jq -er '.commit.id')
-          if [[ "$branch_commit" == "$REVISION" ]]; then
-            echo 'current=true' >> "$GITHUB_OUTPUT"
-          else
-            echo 'A newer branch revision superseded this run.'
-            echo 'current=false' >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Deploy the verified image
-        if: ${{ steps.branch-head.outputs.current == 'true' }}
-        shell: bash
-        env:
-          DEPLOY_TARGETS: ${{ vars.DEPLOY_TARGETS }}
-          DEPLOY_EXPECTED_PATH: /disk/runtime/clara-cloud
-          DEPLOY_SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
-          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-          DEPLOY_URL: ${{ vars.DEPLOY_URL }}
-        run: bash .forgejo/scripts/deploy.sh
-
-      - name: Promote the deployed image to latest
-        if: ${{ steps.branch-head.outputs.current == 'true' }}
-        shell: bash
-        env:
-          PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
-        run: |
-          set -euo pipefail
-          umask 077
-          registry_config=$(mktemp -d "$RUNNER_TEMP/clara-cloud-registry.XXXXXX")
-          trap 'rm -rf -- "$registry_config"' EXIT
-          jq -cn --arg host "$PUBLISH_HOST" '{auths:{($host):{}}}' > "$registry_config/config.json"
-          printf '%s' "$PUBLISH_TOKEN" | docker --config "$registry_config" \
-            login "$PUBLISH_HOST" --username "$PUBLISH_USER" --password-stdin >/dev/null
-
-          docker image tag "$CONTAINER_IMAGE:$VERSION" "$CONTAINER_IMAGE:latest"
-          docker --config "$registry_config" push "$CONTAINER_IMAGE:latest"
-          docker --config "$registry_config" pull --platform linux/amd64 "$CONTAINER_IMAGE:latest"
-          test "$(docker image inspect --format '{{.Id}}' "$CONTAINER_IMAGE:latest")" = "$IMAGE_ID"
-          docker image inspect --format '{{json .RepoDigests}}' "$CONTAINER_IMAGE:latest" |
-            jq -e --arg digest "$CONTAINER_IMAGE@$IMAGE_DIGEST" 'index($digest) != null' >/dev/null
-          printf 'Promoted %s (%s) to latest\n' "$VERSION" "$IMAGE_DIGEST"
+        run: bash scripts/release/publish-cloud.sh "$RUNNER_TEMP/cloud"

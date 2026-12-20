@@ -19,7 +19,7 @@ import (
 	"golang.org/x/term"
 
 	"clara/internal/coding"
-	"clara/internal/session"
+	session "clara/internal/store/code"
 )
 
 type Options struct {

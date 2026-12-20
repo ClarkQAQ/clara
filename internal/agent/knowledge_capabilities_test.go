@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
+	ent "clara/ent/cloud"
 	"clara/internal/agentfs"
 	"clara/internal/blob"
-	"clara/internal/db/ent"
 	"clara/internal/knowledge"
 	"clara/internal/testutil/sharefixture"
 	"clara/pkg/model"

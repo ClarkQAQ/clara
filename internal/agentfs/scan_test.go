@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/file"
 	"clara/internal/blob"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/file"
 	"clara/internal/testutil/sharefixture"
 	corefs "clara/pkg/tool/fs"
 )

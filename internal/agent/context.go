@@ -7,10 +7,10 @@ import (
 	"slices"
 	"sync"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/agentcontext"
 	"clara/internal/agent/prompts"
 	"clara/internal/apperror"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/agentcontext"
 	"clara/internal/relay"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"

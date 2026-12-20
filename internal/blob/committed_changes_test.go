@@ -7,19 +7,19 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/entstore"
+	ent "clara/ent/cloud"
+	store "clara/internal/store/cloud"
 )
 
 func TestStorageReportsActualCommittedChanges(t *testing.T) {
-	store, _ := testLibrary(t, 1<<20)
+	blobs, _ := testLibrary(t, 1<<20)
 	ctx := t.Context()
-	scope := store.Scope(Space)
+	scope := blobs.Scope(Space)
 	const path = "/heartbeat.txt"
 	body := []byte("durable note")
 	check := func(wantChanged bool, expected error, call func(context.Context) error) {
 		t.Helper()
-		tracked, changed := entstore.TrackCommittedChanges(ctx)
+		tracked, changed := store.TrackCommittedChanges(ctx)
 		if err := call(tracked); !errors.Is(err, expected) {
 			t.Fatalf("operation error = %v, want %v", err, expected)
 		}
@@ -62,7 +62,7 @@ func TestStorageReportsActualCommittedChanges(t *testing.T) {
 	})
 	rollback := errors.New("test rollback")
 	check(false, rollback, func(ctx context.Context) error {
-		return store.WriteKnowledge(ctx, "one", func(_ *ent.Tx, writer *KnowledgeWriter) error {
+		return blobs.WriteKnowledge(ctx, "one", func(_ *ent.Tx, writer *KnowledgeWriter) error {
 			if err := writer.Write("/heartbeat.txt", body); err != nil {
 				return err
 			}

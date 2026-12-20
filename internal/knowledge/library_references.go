@@ -4,9 +4,9 @@ import (
 	"context"
 	"slices"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/file"
 	"clara/internal/blob"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/file"
 )
 
 type LibraryReference struct{ PageID, Title, Description string }

@@ -3,8 +3,8 @@ package auth
 import (
 	"context"
 
+	ent "clara/ent/cloud"
 	"clara/internal/apperror"
-	"clara/internal/db/ent"
 	"clara/internal/runtimesettings"
 )
 

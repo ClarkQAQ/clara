@@ -6,15 +6,15 @@ import (
 	"strings"
 	"testing"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/conversationtitlejob"
+	"clara/ent/cloud/event"
+	"clara/ent/cloud/run"
 	"clara/internal/agent"
 	"clara/internal/auth"
 	"clara/internal/config"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/conversationtitlejob"
-	"clara/internal/db/ent/event"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil/billingfixture"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -24,7 +24,7 @@ func TestConversationActivityAndLock(t *testing.T) {
 	forEachServerDatabase(t, checkConversationActivityAndLock)
 }
 
-func checkConversationActivityAndLock(t *testing.T, database *entstore.Store) {
+func checkConversationActivityAndLock(t *testing.T, database *store.Store) {
 	ctx := t.Context()
 	billingfixture.Enable(t, database, 0)
 	accounts := auth.Service{DB: database, Config: config.Env{Registration: true}}

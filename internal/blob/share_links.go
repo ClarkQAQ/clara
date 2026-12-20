@@ -12,13 +12,13 @@ import (
 	"strings"
 	"time"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/file"
-	"clara/internal/db/ent/sharelink"
-	"clara/internal/db/ent/sharelinkclaim"
-	"clara/internal/db/ent/sharelinkremoval"
-	"clara/internal/db/ent/storagechange"
-	"clara/internal/db/ent/storagegrant"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/file"
+	"clara/ent/cloud/sharelink"
+	"clara/ent/cloud/sharelinkclaim"
+	"clara/ent/cloud/sharelinkremoval"
+	"clara/ent/cloud/storagechange"
+	"clara/ent/cloud/storagegrant"
 	"clara/internal/secret"
 )
 

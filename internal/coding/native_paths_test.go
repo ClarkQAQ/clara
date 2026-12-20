@@ -12,7 +12,7 @@ import (
 	"clara/pkg/model"
 	toolapi "clara/pkg/tool"
 
-	"clara/internal/session"
+	session "clara/internal/store/code"
 )
 
 func TestFileToolsOperateOutsideTheProject(t *testing.T) {

@@ -6,26 +6,26 @@ import (
 	"testing"
 	"time"
 
+	"clara/ent/cloud/session"
 	"clara/internal/auth"
 	"clara/internal/config"
-	"clara/internal/db/ent/session"
-	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"connectrpc.com/connect"
 )
 
 func TestFirstPasswordRequiresRecentlyVerifiedDirectSession(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, store *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
 		cfg := config.Env{Registration: true, SecretsConfigKey: testutil.SecretsConfigKey}
-		app := &Server{Auth: auth.Service{DB: store, Config: cfg}}
+		app := &Server{Auth: auth.Service{DB: db, Config: cfg}}
 		site := httptest.NewServer(app.Handler(cfg))
 		t.Cleanup(site.Close)
 		client := cloudv1connect.NewCloudServiceClient(site.Client(), site.URL+"/api/rpc")
 		const email = "passwordless@example.test"
-		owner := seedServerAccount(t, ctx, store, email, false)
+		owner := seedServerAccount(t, ctx, db, email, false)
 		issue := func(id string) string {
 			t.Helper()
 			token, err := app.Auth.Issue(ctx, id)
@@ -60,9 +60,9 @@ func TestFirstPasswordRequiresRecentlyVerifiedDirectSession(t *testing.T) {
 		}
 		requireReason(change(current, "", password), connect.CodeFailedPrecondition, "security_verification_required")
 
-		withoutEmail := seedServerAccount(t, ctx, store, "", false)
+		withoutEmail := seedServerAccount(t, ctx, db, "", false)
 		requireReason(change(issue(withoutEmail.ID), "", password), connect.CodeFailedPrecondition, "password_email_required")
-		admin := seedServerAccount(t, ctx, store, "admin@example.test", true)
+		admin := seedServerAccount(t, ctx, db, "admin@example.test", true)
 		grant, _, err := app.Auth.Grant(ctx, "Bearer "+issue(admin.ID), owner.ID)
 		if err != nil {
 			t.Fatal(err)
@@ -74,12 +74,12 @@ func TestFirstPasswordRequiresRecentlyVerifiedDirectSession(t *testing.T) {
 		requireReason(change(delegated, "", password), connect.CodePermissionDenied, "delegated_session_forbidden")
 
 		// Mark the current direct session as verified as a passkey, Nostr or OIDC reauthentication would.
-		if err := store.Session.Update().Where(session.AccountIDEQ(owner.ID), session.OriginIDEQ("")).
+		if err := db.Session.Update().Where(session.AccountIDEQ(owner.ID), session.OriginIDEQ("")).
 			SetSecurityVerifiedAt(time.Now().Add(-6 * time.Minute).UnixMilli()).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
 		requireReason(change(current, "", password), connect.CodeFailedPrecondition, "security_verification_required")
-		if err := store.Session.Update().Where(session.AccountIDEQ(owner.ID), session.OriginIDEQ("")).
+		if err := db.Session.Update().Where(session.AccountIDEQ(owner.ID), session.OriginIDEQ("")).
 			SetSecurityVerifiedAt(time.Now().UnixMilli()).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}

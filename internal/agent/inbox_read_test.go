@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/db/ent/automationmessage"
-	"clara/internal/db/ent/residentevent"
+	"clara/ent/cloud/automationmessage"
+	"clara/ent/cloud/residentevent"
 	"clara/pkg/model"
 	"clara/pkg/tool"
 )

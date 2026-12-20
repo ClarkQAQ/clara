@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/db/ent/run"
+	"clara/ent/cloud/run"
 	"clara/pkg/model"
 )
 

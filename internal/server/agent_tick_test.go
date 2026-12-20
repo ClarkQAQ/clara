@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
+	"clara/ent/cloud/agenttickrun"
+	"clara/ent/cloud/residentagent"
 	"clara/internal/agent"
-	"clara/internal/db/ent/agenttickrun"
-	"clara/internal/db/ent/residentagent"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
 	"clara/internal/runtimesettings"

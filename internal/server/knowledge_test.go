@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
+	"clara/ent/cloud/run"
 	"clara/internal/agent"
 	"clara/internal/blob"
-	"clara/internal/db/ent/run"
 	"clara/internal/knowledge"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"

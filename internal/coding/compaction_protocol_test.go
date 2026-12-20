@@ -9,8 +9,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"clara/internal/session"
 	"clara/internal/setting"
+	session "clara/internal/store/code"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 )

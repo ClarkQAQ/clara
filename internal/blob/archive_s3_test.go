@@ -3,7 +3,7 @@ package blob
 import (
 	"archive/zip"
 	"bytes"
-	"clara/internal/db/ent"
+	ent "clara/ent/cloud"
 	"context"
 	"errors"
 	"fmt"

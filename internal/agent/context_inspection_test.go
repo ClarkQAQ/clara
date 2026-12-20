@@ -8,8 +8,8 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	ent "clara/ent/cloud"
 	"clara/internal/blob"
-	"clara/internal/db/ent"
 	"clara/internal/relay"
 	"clara/pkg/model"
 )

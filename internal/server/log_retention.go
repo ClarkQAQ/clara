@@ -5,9 +5,9 @@ import (
 	"math"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/auditentry"
 	"clara/internal/agent"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/auditentry"
 	"clara/internal/requestlog"
 )
 

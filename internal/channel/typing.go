@@ -5,14 +5,14 @@ import (
 	"context"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/account"
+	"clara/ent/cloud/channelbinding"
+	"clara/ent/cloud/channelinput"
+	"clara/ent/cloud/message"
+	"clara/ent/cloud/turninput"
 	"clara/internal/channel/wire"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/account"
-	"clara/internal/db/ent/channelbinding"
-	"clara/internal/db/ent/channelinput"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/turninput"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 	entsql "entgo.io/ent/dialect/sql"
 )
 
@@ -46,7 +46,7 @@ func (s *Service) trackTyping(ctx context.Context, owner, turn string, telegramI
 	if s.key == nil {
 		return
 	}
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	ticker := time.NewTicker(min(telegramInterval, wechatInterval))
 	defer ticker.Stop()
 	active := make(map[typingDestination]typingWorker)

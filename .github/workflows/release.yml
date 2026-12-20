@@ -1,0 +1,165 @@
+name: Publish Clara Code and Cloud
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  metadata:
+    if: github.ref == 'refs/heads/master' && !github.event.deleted
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      web: ${{ steps.release.outputs.web }}
+      lock: ${{ steps.release.outputs.lock }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Resolve version and WebUI cache keys
+        id: release
+        run: bash scripts/release/metadata.sh
+
+  build-code:
+    needs: metadata
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        os: [linux, darwin, windows]
+        arch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Cache Go modules and target build objects
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: code-${{ matrix.os }}-${{ matrix.arch }}-${{ hashFiles('go.mod', 'go.sum') }}
+          restore-keys: code-${{ matrix.os }}-${{ matrix.arch }}-
+
+      - name: Build and verify Clara Code
+        env:
+          VERSION: ${{ needs.metadata.outputs.version }}
+        run: bash scripts/release/build-code.sh "$RUNNER_TEMP/code" "${{ matrix.os }}/${{ matrix.arch }}"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: code-${{ matrix.os }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/code/
+          if-no-files-found: error
+          overwrite: true
+          compression-level: 0
+
+  publish-code:
+    needs: [metadata, build-code]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: clara-code-release-${{ github.sha }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: code-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/code/
+
+      - name: Publish Clara Code to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.metadata.outputs.version }}
+        run: bash .github/scripts/publish-release.sh "$RUNNER_TEMP/code"
+
+  cloud:
+    needs: metadata
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: clara-cloud-image-master
+      cancel-in-progress: false
+    env:
+      BUN_VERSION: 1.4.4
+      PROTOC_URL: https://github.com/protocolbuffers/protobuf/releases/download/v36.2/protoc-36.2-linux-x86_64.zip
+      PROTOC_SHA256: 121f6c7afe1d4d0e3ea6aab9432038599250134cbf4474cb1167d2c7decd4278
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: true
+          cache-dependency-path: |
+            go.mod
+            go.sum
+            scripts/release/build-cloud.sh
+
+      - name: Restore compiled WebUI
+        id: web
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: web/dist
+          key: web-${{ env.BUN_VERSION }}-${{ env.PROTOC_SHA256 }}-${{ needs.metadata.outputs.web }}
+
+      - name: Set up Bun
+        if: steps.web.outputs.cache-hit != 'true'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Cache Bun downloads and protoc
+        if: steps.web.outputs.cache-hit != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.bun/install/cache
+            ~/.cache/clara-protoc
+          key: web-deps-${{ env.BUN_VERSION }}-${{ env.PROTOC_SHA256 }}-${{ needs.metadata.outputs.lock }}
+          restore-keys: web-deps-${{ env.BUN_VERSION }}-${{ env.PROTOC_SHA256 }}-
+
+      - name: Build WebUI
+        if: steps.web.outputs.cache-hit != 'true'
+        run: bash scripts/release/build-web.sh
+
+      - name: Build Clara Cloud image context
+        run: bash scripts/release/build-cloud.sh "$RUNNER_TEMP/cloud"
+
+      - name: Publish linux/amd64 image to GHCR
+        env:
+          VERSION: ${{ needs.metadata.outputs.version }}
+          BASE_IMAGE: ${{ vars.BASE_IMAGE }}
+          REGISTRY: ghcr.io
+          OWNER: ${{ github.repository_owner }}
+          PUBLISH_USER: ${{ github.actor }}
+          PUBLISH_TOKEN: ${{ github.token }}
+          API_URL: ${{ github.api_url }}
+          API_TOKEN: ${{ github.token }}
+        run: bash scripts/release/publish-cloud.sh "$RUNNER_TEMP/cloud"

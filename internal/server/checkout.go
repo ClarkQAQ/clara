@@ -4,9 +4,9 @@ import (
 	"context"
 	"time"
 
+	ent "clara/ent/cloud"
 	"clara/internal/billing"
 	"clara/internal/billing/payment"
-	"clara/internal/db/ent"
 	v1 "clara/internal/rpc/cloud/v1"
 	"connectrpc.com/connect"
 )

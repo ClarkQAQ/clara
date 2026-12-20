@@ -7,19 +7,19 @@ import (
 	"sync"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/account"
+	"clara/ent/cloud/agenttickrun"
+	"clara/ent/cloud/agentticksubscription"
+	"clara/ent/cloud/predicate"
+	"clara/ent/cloud/residentagent"
+	"clara/ent/cloud/residentevent"
+	runrow "clara/ent/cloud/run"
 	"clara/internal/billing"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/account"
-	"clara/internal/db/ent/agenttickrun"
-	"clara/internal/db/ent/agentticksubscription"
-	"clara/internal/db/ent/predicate"
-	"clara/internal/db/ent/residentagent"
-	"clara/internal/db/ent/residentevent"
-	runrow "clara/internal/db/ent/run"
-	"clara/internal/db/entstore"
 	"clara/internal/logging"
 	"clara/internal/relay"
 	"clara/internal/runtimesettings"
+	store "clara/internal/store/cloud"
 	"clara/pkg/util/id"
 	entsql "entgo.io/ent/dialect/sql"
 )
@@ -90,7 +90,7 @@ func (s *Service) RunAgentTicks(ctx context.Context) {
 }
 
 func (s *Service) dispatchAgentTicks(ctx context.Context, at int64, workers *sync.WaitGroup) error {
-	ctx = entstore.WithoutDebugLogging(ctx)
+	ctx = store.WithoutDebugLogging(ctx)
 	if err := s.initializeAgentTickSchedules(ctx, at); err != nil {
 		return err
 	}

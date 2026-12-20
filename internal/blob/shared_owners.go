@@ -8,8 +8,8 @@ import (
 	"io/fs"
 	"slices"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/file"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/file"
 
 	_ "golang.org/x/image/webp"
 )

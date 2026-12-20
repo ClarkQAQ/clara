@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/file"
-	"clara/internal/db/ent/storageterm"
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/file"
+	"clara/ent/cloud/storageterm"
 )
 
 func TestFileMetadataSearchLifecycle(t *testing.T) {

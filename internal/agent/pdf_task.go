@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"clara/internal/agentfs"
-	"clara/internal/db/entstore"
 	"clara/internal/pdfrender"
+	store "clara/internal/store/cloud"
 	"clara/pkg/core"
 	"clara/pkg/model"
 	"clara/pkg/tool"
@@ -118,7 +118,7 @@ func (v *imageViewSession) pdfTools() []tool.Tool {
 }
 
 func (v *imageViewSession) readPDFSource(ctx context.Context, path string) (agentfs.FileSource, error) {
-	source, err := v.files.ReadFileSource(entstore.WithoutDebugLogging(ctx), path, 0)
+	source, err := v.files.ReadFileSource(store.WithoutDebugLogging(ctx), path, 0)
 	if errors.Is(err, agentfs.ErrFileSourceTooLarge) {
 		return agentfs.FileSource{}, fmt.Errorf("PDF size limit exceeded: %w", err)
 	}

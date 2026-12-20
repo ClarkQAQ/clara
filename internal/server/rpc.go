@@ -11,6 +11,11 @@ import (
 
 	"google.golang.org/protobuf/types/known/structpb"
 
+	ent "clara/ent/cloud"
+	blobentity "clara/ent/cloud/blob"
+	"clara/ent/cloud/conversation"
+	"clara/ent/cloud/event"
+	"clara/ent/cloud/run"
 	"clara/internal/agent"
 	"clara/internal/auth"
 	"clara/internal/authzen"
@@ -18,12 +23,6 @@ import (
 	"clara/internal/blob"
 	"clara/internal/calendar"
 	"clara/internal/channel"
-	"clara/internal/db/ent"
-	blobentity "clara/internal/db/ent/blob"
-	"clara/internal/db/ent/conversation"
-	"clara/internal/db/ent/event"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/entstore"
 	"clara/internal/device"
 	"clara/internal/knowledge"
 	"clara/internal/relay"
@@ -31,6 +30,7 @@ import (
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
 	"clara/internal/secret"
 	"clara/internal/speech"
+	store "clara/internal/store/cloud"
 
 	"connectrpc.com/connect"
 )
@@ -55,7 +55,7 @@ type Server struct {
 
 var _ cloudv1connect.CloudServiceHandler = (*Server)(nil)
 
-func (s *Server) account(ctx context.Context, header http.Header) (entstore.AccountProfile, error) {
+func (s *Server) account(ctx context.Context, header http.Header) (store.AccountProfile, error) {
 	account, err := s.Auth.AuthenticateSession(ctx, header.Get("Authorization"))
 	return account, s.rpcError(ctx, err)
 }
@@ -126,7 +126,7 @@ func asAccount(value *ent.Account) *v1.Account {
 		return nil
 	}
 	return &v1.Account{Id: value.ID, Email: value.Email, NostrPubkey: value.NostrPubkey,
-		DisplayName: value.DisplayName, EffectiveDisplayName: entstore.EffectiveDisplayName(value.DisplayName, value.Email),
+		DisplayName: value.DisplayName, EffectiveDisplayName: store.EffectiveDisplayName(value.DisplayName, value.Email),
 		Admin: value.Admin, DetailsLive: value.DetailsLive, Disabled: value.Disabled, CreatedAt: value.CreatedAt}
 }
 

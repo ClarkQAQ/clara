@@ -11,23 +11,23 @@ import (
 	"path"
 	"strings"
 
+	ent "clara/ent/cloud"
+	conv "clara/ent/cloud/conversation"
+	ref "clara/ent/cloud/conversationfilereference"
+	"clara/ent/cloud/conversationplan"
+	"clara/ent/cloud/delegation"
+	msg "clara/ent/cloud/message"
+	"clara/ent/cloud/predicate"
+	"clara/ent/cloud/queueoperation"
+	"clara/ent/cloud/residentevent"
+	"clara/ent/cloud/run"
+	sub "clara/ent/cloud/submission"
+	"clara/ent/cloud/turninput"
 	"clara/internal/blob"
 	"clara/internal/composer"
-	"clara/internal/db/ent"
-	conv "clara/internal/db/ent/conversation"
-	ref "clara/internal/db/ent/conversationfilereference"
-	"clara/internal/db/ent/conversationplan"
-	"clara/internal/db/ent/delegation"
-	msg "clara/internal/db/ent/message"
-	"clara/internal/db/ent/predicate"
-	"clara/internal/db/ent/queueoperation"
-	"clara/internal/db/ent/residentevent"
-	"clara/internal/db/ent/run"
-	sub "clara/internal/db/ent/submission"
-	"clara/internal/db/ent/turninput"
-	"clara/internal/db/entstore"
 	"clara/internal/logging"
 	"clara/internal/relay"
+	store "clara/internal/store/cloud"
 	"clara/pkg/util/id"
 )
 
@@ -127,15 +127,15 @@ func ReadQueue(ctx context.Context, tx *ent.Tx, conversation string) (Queue, err
 	return result, nil
 }
 
-func queueChanged(ctx context.Context, store *entstore.Store, tx *ent.Tx, conversation string) error {
+func queueChanged(ctx context.Context, db *store.Store, tx *ent.Tx, conversation string) error {
 	chat, err := tx.Conversation.UpdateOneID(conversation).AddQueueVersion(1).SetUpdatedAt(now()).Save(ctx)
 	if err != nil {
 		return err
 	}
 	if !chat.Temporary {
-		store.NotifyAccountActivityAfterCommit(tx, chat.AccountID)
+		db.NotifyAccountActivityAfterCommit(tx, chat.AccountID)
 	}
-	return insertEvent(ctx, store, tx, conversation, "", "queue", "")
+	return insertEvent(ctx, db, tx, conversation, "", "queue", "")
 }
 
 func (s *Service) MessageQueue(ctx context.Context, account, conversation string) (Queue, error) {
@@ -542,7 +542,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 				SetTargetID(conversation).SetTargetTitle(c.Title).SetMessageID(result.MessageID).SetCreatedAt(created).Exec(ctx); err != nil {
 				return err
 			}
-			entstore.MarkChangeAfterCommit(ctx, tx)
+			store.MarkChangeAfterCommit(ctx, tx)
 		}
 		var turn string
 		turn, err = activeRunID(ctx, tx.Client(), conversation)
@@ -753,7 +753,7 @@ func removeSubmissions(ctx context.Context, tx *ent.Tx, conversation, key string
 }
 
 // Unread inputs survive the end of a run, including legacy channel submissions.
-func releaseInputs(ctx context.Context, store *entstore.Store, tx *ent.Tx, j job) error {
+func releaseInputs(ctx context.Context, db *store.Store, tx *ent.Tx, j job) error {
 	if err := tx.ResidentEvent.Update().Where(residentevent.RunIDEQ(j.turn), residentevent.DeliveredEQ(false)).SetRunID("").Exec(ctx); err != nil {
 		return err
 	}
@@ -796,7 +796,7 @@ func releaseInputs(ctx context.Context, store *entstore.Store, tx *ent.Tx, j job
 	if _, err := tx.TurnInput.Delete().Where(pending...).Exec(ctx); err != nil {
 		return err
 	}
-	return queueChanged(ctx, store, tx, j.conversation)
+	return queueChanged(ctx, db, tx, j.conversation)
 }
 
 func (s *Service) promoteQueues(ctx context.Context, filter ...predicate.Conversation) error {
@@ -806,7 +806,7 @@ func (s *Service) promoteQueues(ctx context.Context, filter ...predicate.Convers
 		conv.Not(conv.HasPlansWith(conversationplan.StateEQ(planPending))),
 		conv.Not(conv.HasRunsWith(run.Or(activeRunState(), unconfirmedRun()))),
 		conv.Not(conv.HasContextOperationsWith(activeContextOperationState()))}
-	rows, err := s.DB.Conversation.Query().Where(filter...).Where(eligible...).All(entstore.WithoutDebugLogging(ctx))
+	rows, err := s.DB.Conversation.Query().Where(filter...).Where(eligible...).All(store.WithoutDebugLogging(ctx))
 	if err != nil {
 		return err
 	}
@@ -1003,7 +1003,7 @@ func (s *Service) ChangeQueue(ctx context.Context, account, conversation, messag
 			return err
 		}
 		if changed || len(result.Queue.Messages) != len(q.Messages) {
-			entstore.MarkChangeAfterCommit(ctx, tx)
+			store.MarkChangeAfterCommit(ctx, tx)
 		}
 		if request != "" {
 			raw, err := json.Marshal(result)

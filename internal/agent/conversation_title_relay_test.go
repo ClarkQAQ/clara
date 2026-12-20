@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 
+	logrow "clara/ent/cloud/requestlog"
 	"clara/internal/audit"
 	"clara/internal/auth"
 	"clara/internal/config"
-	logrow "clara/internal/db/ent/requestlog"
 	"clara/internal/relay"
 	"clara/internal/requestlog"
 )

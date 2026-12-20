@@ -5,20 +5,20 @@ import (
 	"strings"
 	"time"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/apikey"
+	"clara/ent/cloud/desktoplogincode"
+	"clara/ent/cloud/emailchange"
+	"clara/ent/cloud/emailchangenotice"
+	"clara/ent/cloud/logingrant"
+	"clara/ent/cloud/mfachallenge"
+	"clara/ent/cloud/nostrauthevent"
+	"clara/ent/cloud/nostrchallenge"
+	"clara/ent/cloud/session"
 	"clara/internal/apperror"
 	"clara/internal/audit"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/apikey"
-	"clara/internal/db/ent/desktoplogincode"
-	"clara/internal/db/ent/emailchange"
-	"clara/internal/db/ent/emailchangenotice"
-	"clara/internal/db/ent/logingrant"
-	"clara/internal/db/ent/mfachallenge"
-	"clara/internal/db/ent/nostrauthevent"
-	"clara/internal/db/ent/nostrchallenge"
-	"clara/internal/db/ent/session"
-	"clara/internal/db/entstore"
 	"clara/internal/secret"
+	store "clara/internal/store/cloud"
 )
 
 func (s Service) LookupAPIKey(ctx context.Context, accountID string) (KeyInfo, error) {
@@ -91,7 +91,7 @@ func (s Service) createAPIKey(ctx context.Context, tx *ent.Tx, accountID string)
 	}
 	info := KeyInfo{Token: token, LastFour: token[len(token)-4:], CreatedAt: time.Now().UnixMilli()}
 	err = tx.APIKey.Create().SetID(digest(token)).SetAccountID(accountID).SetCiphertext(ciphertext).
-		SetLastFour(info.LastFour).SetCreatedAt(info.CreatedAt).Exec(entstore.WithoutDebugLogging(ctx))
+		SetLastFour(info.LastFour).SetCreatedAt(info.CreatedAt).Exec(store.WithoutDebugLogging(ctx))
 	if err != nil {
 		return KeyInfo{}, err
 	}

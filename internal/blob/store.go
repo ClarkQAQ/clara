@@ -17,15 +17,15 @@ import (
 	"time"
 	"unicode/utf8"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/archiveobject"
+	storedblob "clara/ent/cloud/blob"
+	"clara/ent/cloud/file"
 	"clara/internal/billing"
 	"clara/internal/cache"
 	"clara/internal/config"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/archiveobject"
-	storedblob "clara/internal/db/ent/blob"
-	"clara/internal/db/ent/file"
-	"clara/internal/db/entstore"
 	"clara/internal/runtimesettings"
+	store "clara/internal/store/cloud"
 
 	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
@@ -59,7 +59,7 @@ type ScopedStore struct {
 }
 
 type storage struct {
-	db            *entstore.Store
+	db            *store.Store
 	backend       backend
 	contents      *cache.Cache[string, cachedBlob]
 	mu            sync.RWMutex
@@ -79,7 +79,7 @@ type Entry struct {
 	MetaRevision int64
 }
 
-func New(_ context.Context, database *entstore.Store, cfg config.Env) (*Store, error) {
+func New(_ context.Context, database *store.Store, cfg config.Env) (*Store, error) {
 	backend, err := openBackend(cfg)
 	if err != nil {
 		return nil, err

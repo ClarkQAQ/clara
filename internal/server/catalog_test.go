@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"clara/internal/billing"
-	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
+	store "clara/internal/store/cloud"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -36,7 +36,7 @@ func saveGroupedCatalog(t *testing.T, app *Server, token string, catalog *v1.Bil
 }
 
 func TestGroupedCatalog(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		f := setupCheckout(t, db)
 		legacy := restoredTierPlan(billing.Tier{ID: "fixed", Offers: []billing.Offer{{ID: "old", Price: "28", Duration: 720 * time.Hour}}}, true)
 		if legacy.Term != "monthly" || legacy.Tiers[0].Price != "" || len(legacy.Tiers[0].Offers) != 0 {
@@ -71,7 +71,7 @@ func TestGroupedCatalog(t *testing.T) {
 }
 
 func TestGroupedCatalogPaymentRevision(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		f := setupCheckout(t, db)
 		catalog := saveGroupedCatalog(t, f.Server, f.adminToken, groupedCatalog(f.catalog.Revision))
 		product := &v1.BillingPurchase{TierId: "large", OfferId: "large"}
@@ -101,7 +101,7 @@ func TestGroupedCatalogPaymentRevision(t *testing.T) {
 }
 
 func TestDefaultTierChangesPreservePayments(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		f := setupCheckout(t, db)
 		catalog := saveGroupedCatalog(t, f.Server, f.adminToken, groupedCatalog(f.catalog.Revision))
 		product := &v1.BillingPurchase{TierId: "large", OfferId: "large"}
@@ -133,7 +133,7 @@ func TestDefaultTierChangesPreservePayments(t *testing.T) {
 }
 
 func TestCatalogModelAccessRestart(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
 		f := setupCheckout(t, db)
 		input := groupedCatalog(f.catalog.Revision)
@@ -169,7 +169,7 @@ func TestCatalogModelAccessRestart(t *testing.T) {
 }
 
 func TestGroupedCatalogBackup(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		app, handler := setupBackupServer(t, db, 3)
 		_, token := registerBackupAccount(t, app, "admin@catalog-backup.test")
 		catalog := saveGroupedCatalog(t, app, token, groupedCatalog(0))

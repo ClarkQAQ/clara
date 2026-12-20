@@ -6,17 +6,17 @@ import (
 	"strings"
 	"time"
 
+	ent "clara/ent/cloud"
+	entaccount "clara/ent/cloud/account"
+	bo "clara/ent/cloud/billingorder"
+	"clara/ent/cloud/billingreservation"
+	"clara/ent/cloud/conversation"
+	"clara/ent/cloud/logingrant"
+	"clara/ent/cloud/run"
+	"clara/ent/cloud/session"
 	"clara/internal/apperror"
 	"clara/internal/audit"
-	"clara/internal/db/ent"
-	entaccount "clara/internal/db/ent/account"
-	bo "clara/internal/db/ent/billingorder"
-	"clara/internal/db/ent/billingreservation"
-	"clara/internal/db/ent/conversation"
-	"clara/internal/db/ent/logingrant"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/ent/session"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 )
 
 func (s Service) Edit(ctx context.Context, actor audit.Actor, input Edit) (*ent.Account, error) {
@@ -171,7 +171,7 @@ func (s Service) deleteAccount(ctx context.Context, tx *ent.Tx, actor audit.Acto
 	if err != nil {
 		return err
 	}
-	if err := entstore.DeleteConversationDeliveries(ctx, tx, ids...); err != nil {
+	if err := store.DeleteConversationDeliveries(ctx, tx, ids...); err != nil {
 		return err
 	}
 	if err := revokeAccountSessions(ctx, tx, accountID); err != nil {

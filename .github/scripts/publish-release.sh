@@ -2,18 +2,7 @@
 set -euo pipefail
 
 : "${GH_REPO:?}" "${GITHUB_SHA:?}" "${VERSION:?}"
-cd "$1"
-assets=(
-  clara-code-windows-amd64.zip
-  clara-code-linux-amd64.tar.gz
-  clara-code-linux-arm64.tar.gz
-  clara-code-darwin-arm64.tar.gz
-  SHA256SUMS
-)
-for asset in "${assets[@]}"; do
-  test -s "$asset"
-done
-sha256sum --check --strict SHA256SUMS
+source scripts/release/code-assets.sh "$1"
 
 fail() {
   echo "::error::$*" >&2

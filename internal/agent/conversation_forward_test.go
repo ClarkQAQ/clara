@@ -10,11 +10,11 @@ import (
 	"io/fs"
 	"testing"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/message"
 	"clara/internal/agentfs"
 	"clara/internal/blob"
 	"clara/internal/channel/wire"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/message"
 	"clara/pkg/model"
 )
 

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"clara/internal/db/ent"
+	ent "clara/ent/cloud"
 )
 
 // KnowledgeWriter creates immutable references in the owner's file tree. It is available only while WriteKnowledge holds the owner lock.

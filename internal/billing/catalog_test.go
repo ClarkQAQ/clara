@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"clara/ent/cloud/account"
 	"clara/internal/audit"
 	"clara/internal/billing"
-	"clara/internal/db/ent/account"
 	"clara/internal/requestlog"
 	"clara/internal/testutil/postgresfixture"
 )

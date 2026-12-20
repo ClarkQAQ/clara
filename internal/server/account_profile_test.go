@@ -5,23 +5,23 @@ import (
 	"strings"
 	"testing"
 
+	"clara/ent/cloud/conversation"
+	"clara/ent/cloud/run"
 	"clara/internal/auth"
 	"clara/internal/config"
-	"clara/internal/db/ent/conversation"
-	"clara/internal/db/ent/run"
-	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 
 	"connectrpc.com/connect"
 )
 
 func TestAccountNameAndSelfDeletion(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, store *entstore.Store) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
 		cfg := config.Env{Registration: true, SecretsConfigKey: testutil.SecretsConfigKey}
-		app := &Server{Auth: auth.Service{DB: store, Config: cfg}}
+		app := &Server{Auth: auth.Service{DB: db, Config: cfg}}
 		site := httptest.NewServer(app.Handler(cfg))
 		t.Cleanup(site.Close)
 		client := cloudv1connect.NewCloudServiceClient(site.Client(), site.URL+"/api/rpc")
@@ -37,10 +37,10 @@ func TestAccountNameAndSelfDeletion(t *testing.T) {
 		owner := register("owner@example.test")
 		member := register("member@example.test")
 		if owner.Account.DisplayName != "" || owner.Account.EffectiveDisplayName != "owner" ||
-			asAccount(seedServerAccount(t, ctx, store, `multi@part@example.test`, false)).EffectiveDisplayName != "multi@part" {
+			asAccount(seedServerAccount(t, ctx, db, `multi@part@example.test`, false)).EffectiveDisplayName != "multi@part" {
 			t.Fatal("name fallback did not use the final @")
 		}
-		if err := store.Account.UpdateOneID(member.Account.Id).SetDetailsLive(true).Exec(ctx); err != nil {
+		if err := db.Account.UpdateOneID(member.Account.Id).SetDetailsLive(true).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
 		for _, account := range []*v1.RegisterResponse{owner, member} {
@@ -81,18 +81,18 @@ func TestAccountNameAndSelfDeletion(t *testing.T) {
 			t.Fatalf("last admin was deletable: %v", err)
 		}
 		verify(member.Token)
-		if err := store.Conversation.Create().SetID("chat").SetAccountID(member.Account.Id).
+		if err := db.Conversation.Create().SetID("chat").SetAccountID(member.Account.Id).
 			SetKind(conversation.KindOrdinary).SetTitle("Test chat").SetUpdatedAt(1).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
-		if err := store.Run.Create().SetID("queued").SetConversationID("chat").SetKind(run.KindOrdinary).
+		if err := db.Run.Create().SetID("queued").SetConversationID("chat").SetKind(run.KindOrdinary).
 			SetState(run.StateQueued).SetSequence(1).SetStartedAt(1).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
 		if err := remove(member.Token); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 			t.Fatalf("deletion with active run: %v", err)
 		}
-		if err := store.Run.UpdateOneID("queued").SetState(run.StateCompleted).Exec(ctx); err != nil {
+		if err := db.Run.UpdateOneID("queued").SetState(run.StateCompleted).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
 		if err := app.Auth.Promote(ctx, member.Account.Email); err != nil {

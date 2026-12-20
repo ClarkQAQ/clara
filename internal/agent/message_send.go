@@ -12,20 +12,20 @@ import (
 	"slices"
 	"strings"
 
+	ent "clara/ent/cloud"
+	"clara/ent/cloud/channelbinding"
+	"clara/ent/cloud/channeldelivery"
+	"clara/ent/cloud/channelinput"
+	"clara/ent/cloud/claramessagereactioncall"
+	"clara/ent/cloud/message"
+	"clara/ent/cloud/residentagent"
+	runrow "clara/ent/cloud/run"
+	"clara/ent/cloud/turninput"
 	"clara/internal/agent/prompts"
 	"clara/internal/agentfs"
 	"clara/internal/blob"
 	"clara/internal/channel/wire"
-	"clara/internal/db/ent"
-	"clara/internal/db/ent/channelbinding"
-	"clara/internal/db/ent/channeldelivery"
-	"clara/internal/db/ent/channelinput"
-	"clara/internal/db/ent/claramessagereactioncall"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/residentagent"
-	runrow "clara/internal/db/ent/run"
-	"clara/internal/db/ent/turninput"
-	"clara/internal/db/entstore"
+	store "clara/internal/store/cloud"
 	"clara/pkg/model"
 	"clara/pkg/tool"
 
@@ -403,12 +403,12 @@ func (r *ResidentRuntime) sendOutput(ctx context.Context, account, owner, run, c
 				return err
 			}
 		}
-		if _, err := s.DB.AppendTimeline(ctx, tx, entstore.TimelineEvent{
+		if _, err := s.DB.AppendTimeline(ctx, tx, store.TimelineEvent{
 			ConversationID: owner, TurnID: run, Kind: "message", Body: result.ID, CreatedAt: now(),
 		}); err != nil {
 			return err
 		}
-		entstore.MarkChangeAfterCommit(ctx, tx)
+		store.MarkChangeAfterCommit(ctx, tx)
 		if binding == nil {
 			s.DB.NotifyAccountActivityAfterCommit(tx, account)
 		}
