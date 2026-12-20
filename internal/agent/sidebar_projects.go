@@ -240,9 +240,6 @@ func (s *Service) applyProjectPatch(ctx context.Context, tx *ent.Tx, project *en
 		return ErrProjectSettingsInvalid
 	}
 	if patch.KnowledgeSpaceIDs != nil {
-		if len(patch.KnowledgeSpaceIDs) > maxKnowledgeReferences {
-			return ErrProjectSettingsInvalid
-		}
 		refs := make([]KnowledgeReference, 0, len(patch.KnowledgeSpaceIDs))
 		for _, space := range patch.KnowledgeSpaceIDs {
 			refs = append(refs, KnowledgeReference{SpaceID: space})

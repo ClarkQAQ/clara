@@ -57,7 +57,7 @@ func TestAutomationIMAPMailboxReadsNewUIDsWithoutMarkingSeen(t *testing.T) {
 	poll := AutomationIMAPPoll{IMAPUsername: "clara", IMAPMailbox: "INBOX"}
 	read := func() imapMailboxRead {
 		t.Helper()
-		result, status := readAutomationIMAP(ctx, poll, "mail-app-password", dial)
+		result, status := readAutomationIMAP(ctx, poll, "mail-app-password", dial, 32<<10, nil)
 		if status != "" {
 			t.Fatal(status)
 		}
@@ -90,10 +90,10 @@ func TestAutomationIMAPMailboxReadsNewUIDsWithoutMarkingSeen(t *testing.T) {
 	if again := read(); len(again.messages) != 0 || again.lastUID != second.lastUID {
 		t.Fatalf("repeat polling emitted mail: %+v", again)
 	}
-	appendMail(strings.Repeat("\u90ae", automationIMAPRawLimit))
+	want := strings.Repeat("邮", 128<<10) + "end"
+	appendMail(want)
 	large := read()
-	if len(large.messages) != 1 || large.messages[0].BodyStatus != "truncated" ||
-		len(large.messages[0].Body) > automationIMAPBodyLimit || !utf8.ValidString(large.messages[0].Body) {
+	if len(large.messages) != 1 || large.messages[0].BodyStatus != "" || large.messages[0].Body != want {
 		t.Fatalf("large email: count=%d", len(large.messages))
 	}
 	state, err := user.Status("INBOX", &imap.StatusOptions{NumUnseen: true})
@@ -145,22 +145,22 @@ func TestAutomationIMAPMIMEBody(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			body, status := imapMailBody([]byte(tt.raw), tt.partial)
+			body, status := imapMailBody(strings.NewReader(tt.raw), tt.partial)
 			if body != tt.body || status != tt.status {
 				t.Fatalf("body=%q status=%q", body, status)
 			}
 		})
 	}
-	raw := "Content-Type: text/plain; charset=utf-8\r\n\r\n" + strings.Repeat("\u90ae", automationIMAPBodyLimit)
-	body, status := imapMailBody([]byte(raw), false)
-	if len(body) > automationIMAPBodyLimit || !utf8.ValidString(body) || status != "truncated" {
+	raw := "Content-Type: text/plain; charset=utf-8\r\n\r\n" + strings.Repeat("\u90ae", (8<<10))
+	body, status := imapMailBody(strings.NewReader(raw), false)
+	if len(body) != 3*(8<<10) || !utf8.ValidString(body) || status != "" {
 		t.Fatalf("truncated body length=%d valid=%v status=%q", len(body), utf8.ValidString(body), status)
 	}
 	mailWithoutBody := automationMail(&imapclient.FetchMessageBuffer{
 		UID: 42, RFC822Size: 200,
-		Envelope: &imap.Envelope{Subject: "Subject only"},
-	}, &imap.FetchItemBodySection{})
-	if mailWithoutBody.Subject != "Subject only" || mailWithoutBody.BodyStatus != "unavailable" {
+		Envelope: &imap.Envelope{Subject: strings.Repeat("文", 200) + "end"},
+	}, strings.NewReader(""))
+	if mailWithoutBody.Subject != strings.Repeat("文", 200)+"end" || mailWithoutBody.BodyStatus != "unavailable" {
 		t.Fatalf("mail without body = %+v", mailWithoutBody)
 	}
 }

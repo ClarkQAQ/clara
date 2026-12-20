@@ -259,9 +259,7 @@ func (s *Service) StorageList(ctx context.Context, actor, name string) ([]blob.E
 					Modified: time.UnixMilli(space.UpdatedAt), Meta: map[string]any{"type": spaceDocumentType, "title": space.Name,
 						"description": space.Description, "url": wikiPageURL(space.ID, "")}})
 			}
-			if len(entries) > blob.MaxTreeEntries {
-				return nil, blob.ErrTreeLimit
-			}
+
 			if result.NextCursor == "" {
 				return entries, nil
 			}
@@ -274,7 +272,7 @@ func (s *Service) StorageList(ctx context.Context, actor, name string) ([]blob.E
 		}
 		if target.assetDir {
 			rows, err := client.WikiAttachment.Query().Where(wikiattachment.PageIDEQ(target.page.ID)).
-				Order(ent.Asc(wikiattachment.FieldID)).Limit(blob.MaxTreeEntries + 1).All(ctx)
+				Order(ent.Asc(wikiattachment.FieldID)).All(ctx)
 			if err != nil {
 				return err
 			}
@@ -316,7 +314,7 @@ func (s *Service) StorageList(ctx context.Context, actor, name string) ([]blob.E
 		}
 		rows, err := client.WikiPage.Query().Where(wikipage.SpaceIDEQ(target.space.ID), wikipage.DeletedAtEQ(0)).
 			Select(wikipage.FieldID, wikipage.FieldTitle, wikipage.FieldDescription, wikipage.FieldTags, wikipage.FieldUpdatedAt).
-			Order(ent.Asc(wikipage.FieldID)).Limit(blob.MaxTreeEntries + 1).All(ctx)
+			Order(ent.Asc(wikipage.FieldID)).All(ctx)
 		if err != nil {
 			return err
 		}
@@ -333,9 +331,7 @@ func (s *Service) StorageList(ctx context.Context, actor, name string) ([]blob.E
 		}
 		return nil
 	})
-	if err == nil && len(entries) > blob.MaxTreeEntries {
-		err = blob.ErrTreeLimit
-	}
+
 	return entries, err
 }
 
@@ -537,6 +533,9 @@ func (s *Service) storageWriteDocument(ctx context.Context, tx *ent.Tx, writer *
 	if err != nil {
 		return err
 	}
+	if err := cleanBody(doc.body, s.Blobs.Limits().WikiBytes); err != nil {
+		return err
+	}
 	title := target.space.Name
 	if target.page != nil {
 		title = target.page.Title
@@ -593,11 +592,11 @@ func (s *Service) storageWriteDocument(ctx context.Context, tx *ent.Tx, writer *
 			update.AddMetadataRevision(1)
 		}
 		if previous.body != doc.body {
-			steps, err := ReplaceEditorMarkdown(page.Document, doc.body)
+			steps, err := ReplaceEditorMarkdown(ctx, page.Document, doc.body)
 			if err != nil {
 				return err
 			}
-			document, _, err := ApplyEditorSteps(page.Document, steps)
+			document, _, err := ApplyEditorSteps(ctx, page.Document, steps)
 			if err != nil {
 				return err
 			}

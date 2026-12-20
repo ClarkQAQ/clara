@@ -450,13 +450,6 @@ func (e *editor) replace(text string) {
 func (e *editor) insert(text string) {
 	e.verticalSet = false
 	text = clean(text)
-	room := inputLimit - len(e.text)
-	if len(text) > room {
-		for room > 0 && !utf8.RuneStart(text[room]) {
-			room--
-		}
-		text = text[:room]
-	}
 	for i := range e.images {
 		if e.images[i].start >= e.at {
 			e.images[i].start += len(text)

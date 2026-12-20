@@ -20,6 +20,7 @@ import (
 	"clara/internal/db/ent/residentagent"
 	"clara/internal/db/ent/run"
 	"clara/internal/db/ent/submission"
+	"clara/internal/db/ent/tooloutput"
 	"context"
 	"encoding/json/jsontext"
 	"errors"
@@ -535,6 +536,21 @@ func (_u *ConversationUpdate) SetAccount(v *Account) *ConversationUpdate {
 	return _u.SetAccountID(v.ID)
 }
 
+// AddToolOutputIDs adds the "tool_outputs" edge to the ToolOutput entity by IDs.
+func (_u *ConversationUpdate) AddToolOutputIDs(ids ...string) *ConversationUpdate {
+	_u.mutation.AddToolOutputIDs(ids...)
+	return _u
+}
+
+// AddToolOutputs adds the "tool_outputs" edges to the ToolOutput entity.
+func (_u *ConversationUpdate) AddToolOutputs(v ...*ToolOutput) *ConversationUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddToolOutputIDs(ids...)
+}
+
 // AddRunUsageIDs adds the "run_usage" edge to the AgentContextRunUsage entity by IDs.
 func (_u *ConversationUpdate) AddRunUsageIDs(ids ...int64) *ConversationUpdate {
 	_u.mutation.AddRunUsageIDs(ids...)
@@ -770,6 +786,27 @@ func (_u *ConversationUpdate) Mutation() *ConversationMutation {
 func (_u *ConversationUpdate) ClearAccount() *ConversationUpdate {
 	_u.mutation.ClearAccount()
 	return _u
+}
+
+// ClearToolOutputs clears all "tool_outputs" edges to the ToolOutput entity.
+func (_u *ConversationUpdate) ClearToolOutputs() *ConversationUpdate {
+	_u.mutation.ClearToolOutputs()
+	return _u
+}
+
+// RemoveToolOutputIDs removes the "tool_outputs" edge to ToolOutput entities by IDs.
+func (_u *ConversationUpdate) RemoveToolOutputIDs(ids ...string) *ConversationUpdate {
+	_u.mutation.RemoveToolOutputIDs(ids...)
+	return _u
+}
+
+// RemoveToolOutputs removes "tool_outputs" edges to ToolOutput entities.
+func (_u *ConversationUpdate) RemoveToolOutputs(v ...*ToolOutput) *ConversationUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveToolOutputIDs(ids...)
 }
 
 // ClearRunUsage clears all "run_usage" edges to the AgentContextRunUsage entity.
@@ -1211,6 +1248,51 @@ func (_u *ConversationUpdate) sqlSave(ctx context.Context) (_node int, err error
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(account.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ToolOutputsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   conversation.ToolOutputsTable,
+			Columns: []string{conversation.ToolOutputsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tooloutput.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedToolOutputsIDs(); len(nodes) > 0 && !_u.mutation.ToolOutputsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   conversation.ToolOutputsTable,
+			Columns: []string{conversation.ToolOutputsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tooloutput.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ToolOutputsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   conversation.ToolOutputsTable,
+			Columns: []string{conversation.ToolOutputsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tooloutput.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {
@@ -2296,6 +2378,21 @@ func (_u *ConversationUpdateOne) SetAccount(v *Account) *ConversationUpdateOne {
 	return _u.SetAccountID(v.ID)
 }
 
+// AddToolOutputIDs adds the "tool_outputs" edge to the ToolOutput entity by IDs.
+func (_u *ConversationUpdateOne) AddToolOutputIDs(ids ...string) *ConversationUpdateOne {
+	_u.mutation.AddToolOutputIDs(ids...)
+	return _u
+}
+
+// AddToolOutputs adds the "tool_outputs" edges to the ToolOutput entity.
+func (_u *ConversationUpdateOne) AddToolOutputs(v ...*ToolOutput) *ConversationUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddToolOutputIDs(ids...)
+}
+
 // AddRunUsageIDs adds the "run_usage" edge to the AgentContextRunUsage entity by IDs.
 func (_u *ConversationUpdateOne) AddRunUsageIDs(ids ...int64) *ConversationUpdateOne {
 	_u.mutation.AddRunUsageIDs(ids...)
@@ -2531,6 +2628,27 @@ func (_u *ConversationUpdateOne) Mutation() *ConversationMutation {
 func (_u *ConversationUpdateOne) ClearAccount() *ConversationUpdateOne {
 	_u.mutation.ClearAccount()
 	return _u
+}
+
+// ClearToolOutputs clears all "tool_outputs" edges to the ToolOutput entity.
+func (_u *ConversationUpdateOne) ClearToolOutputs() *ConversationUpdateOne {
+	_u.mutation.ClearToolOutputs()
+	return _u
+}
+
+// RemoveToolOutputIDs removes the "tool_outputs" edge to ToolOutput entities by IDs.
+func (_u *ConversationUpdateOne) RemoveToolOutputIDs(ids ...string) *ConversationUpdateOne {
+	_u.mutation.RemoveToolOutputIDs(ids...)
+	return _u
+}
+
+// RemoveToolOutputs removes "tool_outputs" edges to ToolOutput entities.
+func (_u *ConversationUpdateOne) RemoveToolOutputs(v ...*ToolOutput) *ConversationUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveToolOutputIDs(ids...)
 }
 
 // ClearRunUsage clears all "run_usage" edges to the AgentContextRunUsage entity.
@@ -3002,6 +3120,51 @@ func (_u *ConversationUpdateOne) sqlSave(ctx context.Context) (_node *Conversati
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(account.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ToolOutputsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   conversation.ToolOutputsTable,
+			Columns: []string{conversation.ToolOutputsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tooloutput.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedToolOutputsIDs(); len(nodes) > 0 && !_u.mutation.ToolOutputsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   conversation.ToolOutputsTable,
+			Columns: []string{conversation.ToolOutputsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tooloutput.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ToolOutputsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   conversation.ToolOutputsTable,
+			Columns: []string{conversation.ToolOutputsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tooloutput.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {

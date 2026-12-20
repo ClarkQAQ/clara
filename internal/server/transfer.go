@@ -25,7 +25,7 @@ type resolvedTransfer struct {
 
 func (s *Server) resolveTransferTarget(ctx context.Context, account string, target transferTarget) (resolvedTransfer, error) {
 	name, scope := target.Path, blob.Space
-	limit := s.Blobs.MaxFileBytes()
+	limit := s.Blobs.MaxUploadBytes()
 	switch target.Kind {
 	case "file":
 	case "conversation_upload":

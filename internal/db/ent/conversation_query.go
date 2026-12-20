@@ -20,6 +20,7 @@ import (
 	"clara/internal/db/ent/residentagent"
 	"clara/internal/db/ent/run"
 	"clara/internal/db/ent/submission"
+	"clara/internal/db/ent/tooloutput"
 	"context"
 	"database/sql/driver"
 	"fmt"
@@ -40,6 +41,7 @@ type ConversationQuery struct {
 	inters                    []Interceptor
 	predicates                []predicate.Conversation
 	withAccount               *AccountQuery
+	withToolOutputs           *ToolOutputQuery
 	withRunUsage              *AgentContextRunUsageQuery
 	withAgentContexts         *AgentContextQuery
 	withContextOperations     *ContextOperationQuery
@@ -106,6 +108,28 @@ func (_q *ConversationQuery) QueryAccount() *AccountQuery {
 			sqlgraph.From(conversation.Table, conversation.FieldID, selector),
 			sqlgraph.To(account.Table, account.FieldID),
 			sqlgraph.Edge(sqlgraph.M2O, true, conversation.AccountTable, conversation.AccountColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryToolOutputs chains the current query on the "tool_outputs" edge.
+func (_q *ConversationQuery) QueryToolOutputs() *ToolOutputQuery {
+	query := (&ToolOutputClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(conversation.Table, conversation.FieldID, selector),
+			sqlgraph.To(tooloutput.Table, tooloutput.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, conversation.ToolOutputsTable, conversation.ToolOutputsColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -614,6 +638,7 @@ func (_q *ConversationQuery) Clone() *ConversationQuery {
 		inters:                    append([]Interceptor{}, _q.inters...),
 		predicates:                append([]predicate.Conversation{}, _q.predicates...),
 		withAccount:               _q.withAccount.Clone(),
+		withToolOutputs:           _q.withToolOutputs.Clone(),
 		withRunUsage:              _q.withRunUsage.Clone(),
 		withAgentContexts:         _q.withAgentContexts.Clone(),
 		withContextOperations:     _q.withContextOperations.Clone(),
@@ -643,6 +668,17 @@ func (_q *ConversationQuery) WithAccount(opts ...func(*AccountQuery)) *Conversat
 		opt(query)
 	}
 	_q.withAccount = query
+	return _q
+}
+
+// WithToolOutputs tells the query-builder to eager-load the nodes that are connected to
+// the "tool_outputs" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ConversationQuery) WithToolOutputs(opts ...func(*ToolOutputQuery)) *ConversationQuery {
+	query := (&ToolOutputClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withToolOutputs = query
 	return _q
 }
 
@@ -878,8 +914,9 @@ func (_q *ConversationQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]
 	var (
 		nodes       = []*Conversation{}
 		_spec       = _q.querySpec()
-		loadedTypes = [15]bool{
+		loadedTypes = [16]bool{
 			_q.withAccount != nil,
+			_q.withToolOutputs != nil,
 			_q.withRunUsage != nil,
 			_q.withAgentContexts != nil,
 			_q.withContextOperations != nil,
@@ -920,6 +957,13 @@ func (_q *ConversationQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]
 	if query := _q.withAccount; query != nil {
 		if err := _q.loadAccount(ctx, query, nodes, nil,
 			func(n *Conversation, e *Account) { n.Edges.Account = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withToolOutputs; query != nil {
+		if err := _q.loadToolOutputs(ctx, query, nodes,
+			func(n *Conversation) { n.Edges.ToolOutputs = []*ToolOutput{} },
+			func(n *Conversation, e *ToolOutput) { n.Edges.ToolOutputs = append(n.Edges.ToolOutputs, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -1048,6 +1092,36 @@ func (_q *ConversationQuery) loadAccount(ctx context.Context, query *AccountQuer
 		for i := range nodes {
 			assign(nodes[i], n)
 		}
+	}
+	return nil
+}
+func (_q *ConversationQuery) loadToolOutputs(ctx context.Context, query *ToolOutputQuery, nodes []*Conversation, init func(*Conversation), assign func(*Conversation, *ToolOutput)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Conversation)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(tooloutput.FieldConversationID)
+	}
+	query.Where(predicate.ToolOutput(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(conversation.ToolOutputsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.ConversationID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "conversation_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
 	}
 	return nil
 }

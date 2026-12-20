@@ -81,6 +81,8 @@ const (
 	FieldMeta = "meta"
 	// EdgeAccount holds the string denoting the account edge name in mutations.
 	EdgeAccount = "account"
+	// EdgeToolOutputs holds the string denoting the tool_outputs edge name in mutations.
+	EdgeToolOutputs = "tool_outputs"
 	// EdgeRunUsage holds the string denoting the run_usage edge name in mutations.
 	EdgeRunUsage = "run_usage"
 	// EdgeAgentContexts holds the string denoting the agent_contexts edge name in mutations.
@@ -126,6 +128,13 @@ const (
 	AccountInverseTable = "accounts"
 	// AccountColumn is the table column denoting the account relation/edge.
 	AccountColumn = "account_id"
+	// ToolOutputsTable is the table that holds the tool_outputs relation/edge.
+	ToolOutputsTable = "tool_outputs"
+	// ToolOutputsInverseTable is the table name for the ToolOutput entity.
+	// It exists in this package in order to avoid circular dependency with the "tooloutput" package.
+	ToolOutputsInverseTable = "tool_outputs"
+	// ToolOutputsColumn is the table column denoting the tool_outputs relation/edge.
+	ToolOutputsColumn = "conversation_id"
 	// RunUsageTable is the table that holds the run_usage relation/edge.
 	RunUsageTable = "agent_context_run_usage"
 	// RunUsageInverseTable is the table name for the AgentContextRunUsage entity.
@@ -518,6 +527,20 @@ func ByAccountField(field string, opts ...sql.OrderTermOption) OrderOption {
 	}
 }
 
+// ByToolOutputsCount orders the results by tool_outputs count.
+func ByToolOutputsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newToolOutputsStep(), opts...)
+	}
+}
+
+// ByToolOutputs orders the results by tool_outputs terms.
+func ByToolOutputs(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newToolOutputsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
 // ByRunUsageCount orders the results by run_usage count.
 func ByRunUsageCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -690,6 +713,13 @@ func newAccountStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(AccountInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.M2O, true, AccountTable, AccountColumn),
+	)
+}
+func newToolOutputsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ToolOutputsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, ToolOutputsTable, ToolOutputsColumn),
 	)
 }
 func newRunUsageStep() *sqlgraph.Step {

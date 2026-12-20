@@ -22,7 +22,7 @@ import (
 	corerelay "clara/pkg/model/relay"
 )
 
-const MaxRequestBodyBytes = 8 << 20
+const MaxRequestBodyBytes = 32 << 20
 
 type destination struct {
 	candidate            Candidate

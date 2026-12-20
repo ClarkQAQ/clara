@@ -130,9 +130,9 @@ For the standalone CLI, see the [application configuration](configuration.md).
 
 `Commands.Terminals` returns background snapshots, `Refresh(ctx)` updates them, and `Stop(ctx, id)` stops a terminal. An empty ID stops all terminals present when called. `OnChange` notifies the host when status or retained output changes; elapsed time alone does not trigger a notification. The existing `Runner` and `Process` interfaces remain compatible. Local and SSH processes implement the optional `SnapshotProcess` interface, which reads state without advancing the `write_stdin` output cursor. For custom backends without this interface, automatic monitoring does not consume output; explicit polling updates the state.
 
-Natural exits, nonzero exits, timeouts, and explicit stops retain distinct final states. Finished processes release their resources while caching unread output for a subsequent `write_stdin` call. The cache holds at most the latest 32 completed terminals, and each terminal retains at most 1 MiB of output. Canceling `write_stdin` only cancels the wait and leaves the process running. Concurrent explicit stopping and polling report the stopped state. Waiting for an input write can be canceled, but bytes already delivered to stdin cannot be recalled. `Commands.Close` cleans up all live terminals. Persisted sessions do not restore processes.
+Natural exits, nonzero exits, timeouts, and explicit stops retain distinct final states. Finished processes release their resources while caching unread output for a subsequent `write_stdin` call. Each terminal retains its unread output until collection. The snapshot shows a configurable tail of 1 MiB by default and includes its byte offset. Canceling `write_stdin` only cancels the wait and leaves the process running. Concurrent explicit stopping and polling report the stopped state. Waiting for an input write can be canceled, but bytes already delivered to stdin cannot be recalled. `Commands.Close` cleans up all live terminals. Persisted sessions do not restore processes.
 
-Core retains its default total runtime limit of 600 seconds. Hosts can explicitly set `Commands.NoDefaultTimeout=true` so commands that omit `timeout_seconds` have no total deadline. `Spec.NoTimeout` expresses the same intent to custom Runners. Explicit timeouts still apply. The `yield_time_ms` argument to `exec_command` and `write_stdin` controls the duration of one wait in milliseconds. It defaults to 5000 for execution and 10000 for polling, with a maximum of 30000. To migrate existing calls, replace `yield_seconds` with `yield_time_ms` and multiply the value by 1000. Hosts should set `Commands.Context` to the owning session's lifetime and arrange their own refresh loop and notification display.
+Core retains its default total runtime limit of 600 seconds. Hosts can explicitly set `Commands.NoDefaultTimeout=true` so commands that omit `timeout_seconds` have no total deadline. `Spec.NoTimeout` expresses the same intent to custom Runners. Explicit timeouts up to 86400 seconds still apply. The `yield_time_ms` argument to `exec_command` and `write_stdin` controls the duration of one wait in milliseconds. It defaults to 5000 for execution and 10000 for polling, with a maximum of 30000. To migrate existing calls, replace `yield_seconds` with `yield_time_ms` and multiply the value by 1000. Hosts should set `Commands.Context` to the owning session's lifetime and arrange their own refresh loop and notification display.
 
 ## Native Host Paths
 
@@ -148,7 +148,7 @@ Edit returns an updated header and a preview for follow-up edits. Previously rea
 
 `glob` and `grep.include` share glob semantics. `*.go` matches filenames at any depth; `**` as a whole path component matches zero or more directories. Relative patterns containing `/` resolve against the search `path`; a leading `/` resolves against the logical workspace root. Patterns support `*`, `?`, and character classes, but not brace expansion. Invalid patterns return argument errors without suffix-matching fallbacks. `grep.query` is a whitespace-preserving literal string, searched case-insensitively by default.
 
-Search reads only regular text files and skips symbolic links, sockets, FIFOs, devices, and binary content. `GlobDetailed` and `GrepDetailed` return entries with `SearchDiagnostics`, including truncation, skipped counts, and at most 100 diagnostic records. The original `Glob` and `Grep` interfaces remain as compatibility wrappers returning entries only. Glob defaults to at most 500 results, with a traversal budget four times that limit. Grep defaults to at most 200 matching lines, 20,000 traversal entries, and 4 MiB per file. Model tools explicitly report incomplete searches when a limit is reached or some files cannot be read.
+Search reads only regular text files and skips symbolic links, sockets, FIFOs, devices, and binary content. `GlobDetailed` and `GrepDetailed` return entries with `SearchDiagnostics`, including truncation, skipped counts, and diagnostic records. The original `Glob` and `Grep` interfaces remain as compatibility wrappers returning entries only. Glob and grep default to 500 files and 200 lines per page respectively. Pass the returned offset to continue. Traversal and file sizes are unrestricted unless the caller requests limits. Model tools explicitly report incomplete searches when a limit is reached or some files cannot be read.
 
 Core does not depend on Git or apply ignore rules by default. Hosts can set `Files.SearchSource` before using the tools to supply a filtered filesystem for each search. The model tool's `include_ignored` value is passed to that policy; without a policy, the search scope is unchanged. Direct reads and file mutations do not use the search policy. Argument validation remains strict and reports the tool name, error reason, allowed fields, and required fields. The model or host must explicitly correct failed calls.
 
@@ -217,8 +217,7 @@ Core buffers candidate text until review. A finish decision can accept the answe
 `tool.SpawnAgent` starts a child asynchronously; `tool.RunTask` starts one and
 waits for its result. Both expose the same schema: `task_name` matches
 `^[a-z0-9_]{1,100}$` (for example `repo_survey`, never `repo-survey`), `role`
-is a required host-supported role, and `message` is a non-blank complete brief
-of at most 262144 UTF-8 bytes. `TaskScope.Spawn` enforces these constraints for
+is a required host-supported role, and `message` is a non-blank complete brief. `TaskScope.Spawn` enforces these constraints for
 direct callers too. Invalid calls identify the rejected field and start no child;
 names are never silently normalized. Duplicate names within a scope require
 reusing the existing child or choosing another name.
@@ -231,7 +230,7 @@ file inspection without Shell. During planning all three can run exploratory com
 model, reasoning or history overrides.
 
 Use the returned task ID as `target` for control tools. `wait_agent.timeout_ms`
-is milliseconds, capped at 600000; omitted/non-positive uses 10 minutes.
+requests a shorter wait in milliseconds. The default interval is 10 minutes.
 A wait timeout does not cancel the child. `list_agents` locates existing tasks;
 retry waiting instead of spawning duplicate work. `send_message` steers a running
 turn; `followup_task` also restarts finished children. `interrupt_agent` retains

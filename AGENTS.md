@@ -28,6 +28,14 @@ Use English for source comments, repository documentation, and server-owned mess
 
 Format Go with `gofmt` and tabs. Use two-space indentation for frontend code, `PascalCase` for component names, and lowercase hyphenated file names such as `form-controls.tsx`. To change an RPC or Ent entity, edit the corresponding `.proto` or Ent schema and regenerate. Application queries must work with both SQLite and PostgreSQL. Check Go with `go vet ./...`. RPC generation checks the Protobuf definitions with `protoc --fatal_warnings`.
 
+## Limits and completeness
+
+- Do not introduce implicit limits on counts, size, duration, calls, or results. Document the reason, unit, scope, configuration source, and observable behavior of any limit you add or change.
+- If work can be paged, streamed, batched, or resumed, keep the full input and results accessible without a cumulative cap. Batch size, concurrency, cache eviction, and display length must not silently change the result.
+- Put deployment-wide processing limits in System → Processing limits. Give each category its own settings card. Put provider-specific limits in a separate Processing limits section on each tool channel and model-specific limits on each managed model. Use shared defaults with explicit overrides and explain the scope in the setting name tooltip. Apply the same file-type size setting to upload, storage, and reading. Pass effective values into shared tools from the host. Never silently clamp them or fall back to a smaller constant downstream. Document and verify any fixed protocol or resource constraint.
+- Preserve attachment references for on-demand reading. Report actual coverage, omissions, reasons, and continuation information to the Agent. Notify the user only when the result is affected. Never report partial work as complete or replay side effects to recover output.
+- Test both sides of changed boundaries, inheritance and reset, multi-batch completeness, cancellation, and recovery as applicable. Update tool descriptions and documentation in the same change.
+
 ## Testing
 
 Go tests use the standard library's `testing` package. Place tests beside their implementation, in `*_test.go` files with `TestXxx` functions. Run `go test ./...`, and run `go test -race ./...` for changes involving concurrency. There is no coverage threshold. Cover key paths and regressions when changing behavior.

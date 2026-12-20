@@ -643,7 +643,7 @@ message ComposerSkill {
 message SendMessageRequest {
   // Target conversation ID.
   string id = 1;
-  // Message body, up to 65536 bytes. An empty body requires at least one attachment.
+  // Message body, subject to the configured UTF-8 byte limit. An empty body requires at least one attachment.
   string text = 2;
   // ID of a message to quote in the same conversation. Mutually exclusive with withdrawn_message_id.
   string reply_to = 3;
@@ -661,7 +661,7 @@ message SendMessageRequest {
   int64 queue_version = 9;
   // Draft text restored when the message is withdrawn. Omit to use the message body.
   optional string draft = 10;
-  // Up to 100 skills selected to load with this message.
+  // Skills selected to load with this message.
   repeated ComposerSkill skills = 11;
   // Original queued message ID when resending a withdrawn draft. Mutually exclusive with reply_to.
   string withdrawn_message_id = 12;
@@ -846,7 +846,7 @@ message SearchMessagesRequest {
   string term = 1;
   // Include title matches and return one hit per conversation.
   bool group_by_conversation = 2;
-  // Page size for grouped search.
+  // Page size up to 50. Defaults to 20 conversations or 50 individual messages.
   int32 limit = 3;
   string cursor = 4;
   // Omit this conversation from grouped search before pagination.

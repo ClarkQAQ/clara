@@ -1,12 +1,13 @@
 package tool
 
 import (
+	"clara/pkg/core"
 	"clara/pkg/tool/fs"
 	"context"
 	"errors"
 )
 
-func (s *Files) rulesFor(ctx context.Context, path fs.Path, seen bool) (string, error) {
+func (s *Files) rulesFor(ctx context.Context, path fs.Path, reading bool) (string, error) {
 	source := s.InstructionsSource
 	if source == nil {
 		source = func(ctx context.Context, target fs.Path) (string, error) {
@@ -19,16 +20,19 @@ func (s *Files) rulesFor(ctx context.Context, path fs.Path, seen bool) (string, 
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !seen && text != "" && s.rules[path] != text {
+	if !reading && text != "" && s.rules[path] != text {
 		return "", errors.New("Read the applicable project instructions before changing " + path.String() + ".")
 	}
-	if seen {
-		if len(s.rules) >= 256 {
-			clear(s.rules)
-		}
-		s.rules[path] = text
-	}
 	return text, nil
+}
+
+func (s *Files) rememberRules(ctx context.Context, path fs.Path, rules, output string) {
+	if !core.ToolLimitsFrom(ctx).FitsCheckpoint(len(output)) {
+		return
+	}
+	s.mu.Lock()
+	s.rules[path] = rules
+	s.mu.Unlock()
 }
 
 // Instructions shows the project rules that apply to a target path.
@@ -45,9 +49,10 @@ func (s *Files) Instructions() Tool {
 			if err != nil {
 				return Result{}, err
 			}
+			s.rememberRules(ctx, path, text, text)
 			if text == "" {
 				text = "No project instructions apply to this path."
 			}
-			return TextResult(text), nil
+			return Result{Type: "text", Content: text, Paged: true}, nil
 		})
 }

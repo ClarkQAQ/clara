@@ -162,14 +162,9 @@ func (a *app) handleSkillMenu(input key) bool {
 		if len(m.matches) == 0 {
 			return input.code == "tab"
 		}
-		text := "$" + m.matches[m.selected].Name
 		end := m.end
 		if end < len(a.editor.text) && a.editor.text[end] == ' ' {
 			end++
-		}
-		if len(a.editor.text)-(end-m.start)+len(text)+1 > inputLimit {
-			a.hint = "Not enough room to insert the skill"
-			return true
 		}
 		a.editor.delete(m.start, end)
 		a.editor.insertSkill(m.matches[m.selected].Name)

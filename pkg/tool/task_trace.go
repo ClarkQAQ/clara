@@ -52,9 +52,6 @@ func (e TaskEvent) Summary() (TaskEvent, bool) {
 
 func (t *taskTrace) emit(e TaskEvent) error {
 	e.At, e.Round = time.Now().UnixMilli(), t.round.Load()
-	if len(e.Text) > 256<<10 {
-		e.Text, e.Truncated = excerpt(e.Text, 256<<10), true
-	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(t.lifetime), 5*time.Second)
 	defer cancel()
 	return t.send(ctx, e)

@@ -120,6 +120,53 @@ func (s *storage) limits() runtimesettings.Storage {
 
 func (s *storage) MaxFileBytes() int64 { return s.limits().MaxFileBytes }
 
+func (s *storage) values() runtimesettings.Values {
+	if s.settings != nil {
+		return s.settings.Current()
+	}
+	v := runtimesettings.Defaults()
+	if s.initialLimits.MaxFileBytes > 0 {
+		v.Storage = s.initialLimits
+	}
+	return v
+}
+
+func (s *Store) Limits() runtimesettings.Limits {
+	if s == nil || s.ScopedStore == nil {
+		return runtimesettings.DefaultLimits()
+	}
+	return s.values().Limits()
+}
+
+func (s *Store) HasFileOverrides() bool {
+	v := s.values()
+	l := v.Limits()
+	n := v.Storage.MaxFileBytes
+	return l.PDFBytes != n || l.ImageBytes != n || l.OfficeBytes != n || l.TextBytes != n || l.VideoBytes != n || l.AudioBytes != n
+}
+
+func (s *Store) FileLimit(kind string) int64 {
+	if s == nil || s.ScopedStore == nil {
+		return runtimesettings.Defaults().Storage.MaxFileBytes
+	}
+	return s.fileLimit(kind)
+}
+
+func (s *storage) fileLimit(kind string) int64 {
+	v := s.values()
+	if n := v.Limits().FileLimit(kind); n > 0 {
+		return n
+	}
+	return v.Storage.MaxFileBytes
+}
+
+// Upload preparation has no content to inspect yet. Check the actual type before publishing.
+func (s *storage) MaxUploadBytes() int64 {
+	v := s.values()
+	l := v.Limits()
+	return max(v.Storage.MaxFileBytes, l.PDFBytes, l.ImageBytes, l.OfficeBytes, l.TextBytes, l.AudioBytes, l.VideoBytes)
+}
+
 func Clean(name string) (string, error) {
 	if !strings.HasPrefix(name, "/") || strings.ContainsAny(name, "\x00\\") || len(name) > 4096 {
 		return "", fs.ErrInvalid
@@ -242,19 +289,10 @@ func (s *ScopedStore) List(ctx context.Context, account, name string) ([]Entry, 
 			entries = []Entry{entry}
 			return nil
 		}
-		const limit = 10000
 		prefix := strings.TrimSuffix(name, "/") + "/"
-		files, err := s.listFiles(ctx, client, account, s.children(prefix), limit+1, ent.Asc(file.FieldPath))
-		if err != nil {
-			return err
-		}
-		if len(files) > limit {
-			return fmt.Errorf("directory entry limit exceeded")
-		}
-		for _, entry := range files {
+		return visitFilesByPath(ctx, s.nodes(client, account).Where(s.children(prefix)), func(entry fileEntry) {
 			entries = append(entries, s.entryView(entry))
-		}
-		return nil
+		})
 	})
 	return entries, err
 }
@@ -418,9 +456,6 @@ func (s *ScopedStore) WriteIfMatch(ctx context.Context, account, name string, bo
 }
 
 func (s *ScopedStore) write(ctx context.Context, account, name string, body []byte, mode fs.FileMode, parents, overwrite bool, revision string) error {
-	if int64(len(body)) > s.MaxFileBytes() {
-		return fs.ErrInvalid
-	}
 	source, err := sourceFromBytes(ctx, body)
 	if err != nil {
 		return err
@@ -430,7 +465,7 @@ func (s *ScopedStore) write(ctx context.Context, account, name string, body []by
 }
 
 func (s *ScopedStore) WriteStream(ctx context.Context, account, name string, reader io.Reader, mode fs.FileMode, parents, overwrite bool, revision string) (string, error) {
-	if staged, ok := reader.(*uploadBody); ok && (s.kind == Space || s.kind == ConversationFiles) {
+	if staged, ok := reader.(*uploadBody); ok && (s.kind == Space || s.kind == ConversationFiles) && s.values().Overrides.OfficeBytes == 0 {
 		var prefix headerPrefix
 		meta, err := scanContent(ctx, staged, staged.size, &prefix)
 		if err != nil {
@@ -441,11 +476,11 @@ func (s *ScopedStore) WriteStream(ctx context.Context, account, name string, rea
 		}
 		return s.writeSource(ctx, account, name, contentSource{contentMeta: meta, stage: staged, header: documentHeader(prefix.Bytes())}, mode, parents, overwrite, revision)
 	}
-	limit := s.MaxFileBytes()
+	limit := s.MaxUploadBytes()
 	if s.kind == Index {
 		limit = s.MaxIndexDocumentBytes()
 	}
-	staged, err := StageContent(ctx, reader, limit)
+	staged, err := stageContent(ctx, reader, limit, s.storage)
 	if err != nil {
 		return "", err
 	}
@@ -468,8 +503,8 @@ func (s *ScopedStore) writeSource(ctx context.Context, account, name string, sou
 	if err := s.kind.validatePackPath(name, false); err != nil {
 		return "", err
 	}
-	if source.Size > s.MaxFileBytes() {
-		return "", fs.ErrInvalid
+	if err := s.checkSize(source.kind, source.Size); err != nil {
+		return "", err
 	}
 	if s.kind == StickerPacks {
 		if err := validateStickerSource(source); err != nil {
@@ -843,8 +878,19 @@ func (s *ScopedStore) moveEntries(ctx context.Context, client *ent.Client, accou
 }
 
 func (s *ScopedStore) Search(ctx context.Context, account, root, term string) ([]Entry, error) {
-	entries, _, err := s.SearchFiles(ctx, account, root, term, "", 0)
-	return entries, err
+	var entries []Entry
+	var cursor string
+	for {
+		page, next, err := s.SearchFiles(ctx, account, root, term, cursor, 0)
+		if err != nil {
+			return nil, err
+		}
+		entries = append(entries, page...)
+		if next == "" {
+			return entries, nil
+		}
+		cursor = next
+	}
 }
 
 type fileSearchCursor struct {
@@ -860,7 +906,7 @@ func (s *ScopedStore) SearchFiles(ctx context.Context, account, root, term, curs
 		entries, err := s.List(ctx, account, root)
 		return entries, "", err
 	}
-	if len(term) > 512 || limit < 0 || limit > 500 {
+	if len(term) > s.values().Limits().SearchBytes || limit < 0 || limit > 500 {
 		return nil, "", fs.ErrInvalid
 	}
 	if limit == 0 {
@@ -885,10 +931,7 @@ func (s *ScopedStore) SearchFiles(ctx context.Context, account, root, term, curs
 			return nil, "", fs.ErrInvalid
 		}
 	}
-	target := limit
-	if paged {
-		target++
-	}
+	target := limit + 1
 	var entries []Entry
 	err = s.db.Read(ctx, func(tx *ent.Tx) error {
 		client := tx.Client()

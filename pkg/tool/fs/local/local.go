@@ -121,14 +121,11 @@ func (l *FS) ReadDir(ctx context.Context, value clarafs.Path) ([]clarafs.Entry, 
 	if err != nil {
 		return nil, mapError(err)
 	}
-	entries, readErr := dir.ReadDir(10001)
+	entries, readErr := dir.ReadDir(-1)
 	if errors.Is(readErr, io.EOF) {
 		readErr = nil
 	}
 	err = errors.Join(readErr, dir.Close())
-	if len(entries) > 10000 {
-		return nil, errs.New(errs.CodeLimit, "directory has more than 10000 entries")
-	}
 	if err != nil {
 		return nil, mapError(err)
 	}

@@ -15,9 +15,11 @@ import (
 	"time"
 
 	"clara/internal/agentfs"
+	"clara/internal/asr"
 	"clara/internal/blob"
 	logrow "clara/internal/db/ent/requestlog"
 	"clara/internal/requestlog"
+	"clara/internal/runtimesettings"
 	"clara/internal/speech"
 	"clara/internal/testutil/sharefixture"
 	"clara/internal/toolchannel"
@@ -52,7 +54,7 @@ func TestASRToolSharesRecognitionWithChild(t *testing.T) {
 	if _, _, err := s.prepareTools(ctx, &j); err != nil || j.asr != nil {
 		t.Fatalf("unexpected unconfigured ASR: %v, %v", j.asr, err)
 	}
-	enablePaidTool(t, s, toolchannel.Channel{Kind: toolchannel.ASR, Provider: "deepseek", Endpoint: upstream.URL, Price: "3.6"})
+	enablePaidTool(t, s, toolchannel.Channel{Kind: toolchannel.ASR, Provider: "deepseek", Endpoint: upstream.URL, Price: "3.6", Limits: runtimesettings.ToolLimits{ASRBytes: 40000, ASRSeconds: 2}})
 	chat := ordinaryTest(t, s)
 	writeASRFixture(t, s, "/clip.wav")
 	sent, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "Transcribe the audio", Paths: []string{"/clip.wav"}, Mode: "steer"})
@@ -70,7 +72,7 @@ func TestASRToolSharesRecognitionWithChild(t *testing.T) {
 			for _, item := range call.Tools {
 				if item.GetName() == asrToolName {
 					description := item.(model.FunctionTool).Description
-					requirePromptText(t, description, "16-bit PCM WAV", "Ogg Opus", "8 MiB", "120 seconds", "duration_ms", "billed")
+					requirePromptText(t, description, "16-bit PCM WAV", "Ogg Opus", "40000 bytes", "2 seconds", "duration_ms", "billed")
 					if strings.Contains(description, "ffmpeg") || strings.Contains(description, "ffprobe") {
 						t.Error("speech recognition advertised disabled media commands")
 					}
@@ -99,6 +101,42 @@ func TestASRToolSharesRecognitionWithChild(t *testing.T) {
 	var usage requestlog.Usage
 	if json.Unmarshal(log.Usage, &usage) != nil || usage.Unit != "second" || usage.Quantity == nil || *usage.Quantity != 2 || log.Amount == nil || *log.Amount != "0.002" {
 		t.Fatalf("unexpected ASR charge: %+v", log)
+	}
+}
+
+func TestASRDictationAndFileSegmentsUseSelectedChannel(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		io.Copy(io.Discard, r.Body)
+		io.WriteString(w, `{"request_id":"ok","text":"one","duration_ms":1000}`)
+	}))
+	defer server.Close()
+	recording, err := speech.EncodeWAV(make([]byte, 2*8000*2), 8000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	limits := runtimesettings.ToolLimits{ASRBytes: len(recording), ASRSeconds: 1}
+	enablePaidTool(t, s, toolchannel.Channel{Kind: toolchannel.ASR, Provider: "deepseek", Endpoint: server.URL, Limits: limits})
+	if _, err := s.RecognizeSpeech(ctx, "one", recording); !errors.Is(err, asr.ErrTooLong) {
+		t.Fatalf("overlong dictation: %v", err)
+	}
+	if _, err := s.RecognizeSpeech(ctx, "one", append(recording, 0)); !errors.Is(err, asr.ErrTooLarge) {
+		t.Fatalf("oversize dictation: %v", err)
+	}
+	if err := s.Blobs.Write(ctx, "one", "/clip.wav", recording, 0600, false, false); err != nil {
+		t.Fatal(err)
+	}
+	files := agentfs.Files{Store: s.Blobs, Account: "one", Cwd: agentfs.DefaultCwd}
+	session := newASRSession(s.ToolChannels, "one", limits)
+	if result, err := session.read(ctx, files, "clip.wav"); err != nil || result.Text != "oneone" || calls.Load() != 2 {
+		t.Fatalf("segmented transcript: %+v calls=%d err=%v", result, calls.Load(), err)
+	}
+	enablePaidTool(t, s, toolchannel.Channel{Kind: toolchannel.ASR, Provider: "deepseek", Endpoint: server.URL})
+	if result, err := session.read(ctx, files, "clip.wav"); err != nil || result.Text != "one" || calls.Load() != 3 {
+		t.Fatalf("switched channel: %+v calls=%d err=%v", result, calls.Load(), err)
 	}
 }
 
@@ -131,9 +169,9 @@ func TestASRSharedAudioRechecksAccessAndSettlesAfterCancel(t *testing.T) {
 	sharefixture.Join(t, ctx, s.Blobs, "one", "two", blob.ShareTarget{EntryID: entry.ID}, blob.ShareViewer)
 	name := path.Join(agentfs.SharedRoot, entry.ID, "clip.wav")
 	files := agentfs.Files{Store: s.Blobs, Account: "two", Cwd: agentfs.DefaultCwd}
-	session := newASRSession(s.ToolChannels, "two")
+	session := newASRSession(s.ToolChannels, "two", runtimesettings.ToolLimits{})
 	read := func(ctx context.Context) error {
-		_, err := session.readFile(ctx, files, name, "", session.recognize)
+		_, err := session.read(ctx, files, name)
 		return err
 	}
 	work, cancel := context.WithCancel(ctx)
@@ -174,5 +212,49 @@ func TestASRSharedAudioRechecksAccessAndSettlesAfterCancel(t *testing.T) {
 	}
 	if err := read(ctx); !errors.Is(err, fs.ErrNotExist) || requests.Load() != 1 {
 		t.Fatalf("revoked cached audio = %v, requests = %d", err, requests.Load())
+	}
+}
+
+func TestASRRetryResumesAtFailedSegment(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.Copy(io.Discard, r.Body)
+		switch calls.Add(1) {
+		case 1:
+			io.WriteString(w, `{"request_id":"part-1","text":"你好","duration_ms":120000}`)
+		case 2:
+			http.Error(w, "busy", http.StatusTooManyRequests)
+		default:
+			io.WriteString(w, `{"request_id":"part-2","text":"世界","duration_ms":1000}`)
+		}
+	}))
+	defer server.Close()
+	enablePaidTool(t, s, toolchannel.Channel{Kind: toolchannel.ASR, Provider: "deepseek", Endpoint: server.URL, Price: "0.78"})
+	cfg := runtimesettings.Defaults()
+	cfg.Overrides.AudioBytes = 4 << 20
+	limits, err := runtimesettings.OpenWithDefaults(ctx, s.DB, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Blobs.UseRuntimeSettings(limits)
+	data, err := speech.EncodeWAV(make([]byte, 121*8000*2), 8000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = s.Blobs.Write(ctx, "one", "/dictation.wav", data, 0600, false, false); err != nil {
+		t.Fatal(err)
+	}
+	session := newASRSession(s.ToolChannels, "one", runtimesettings.ToolLimits{})
+	files := agentfs.Files{Store: s.Blobs, Account: "one", Cwd: agentfs.DefaultCwd}
+	if _, err = session.read(ctx, files, "dictation.wav"); err == nil || !strings.Contains(err.Error(), "120000 ms") {
+		t.Fatalf("missing continuation position: %v", err)
+	}
+	for range 2 {
+		result, err := session.read(ctx, files, "dictation.wav")
+		if err != nil || result.Text != "你好世界" || result.DurationMS != 121000 || calls.Load() != 3 {
+			t.Fatalf("result=%+v calls=%d err=%v", result, calls.Load(), err)
+		}
 	}
 }

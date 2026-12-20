@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -160,6 +161,47 @@ func TestSkillPackExportTicketBindsTreeVersion(t *testing.T) {
 	if err != nil || string(body) != "second" {
 		t.Fatalf("archive entry = %q %v", body, err)
 	}
+}
+
+func TestSkillPackExportLargeSelection(t *testing.T) {
+	fixture := testLibrary(t, 0)
+	fixture.app.Auth.Config.WebSessionKey = base64.StdEncoding.EncodeToString(make([]byte, 32))
+	pack := createLibraryPack(t, fixture, "one", blob.SkillPacks, "Writing")
+	store := fixture.app.Blobs.Scope(blob.SkillPacks)
+	ids := make([]string, 100)
+	for i := range ids {
+		ids[i] = fmt.Sprintf("%03d-%s", i, strings.Repeat("a", 72))
+		if err := store.Write(t.Context(), "one", "/Writing/"+ids[i]+"/SKILL.md", []byte(ids[i]), 0600, true, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := store.Write(t.Context(), "one", "/Writing/other/SKILL.md", []byte("other"), 0600, true, false); err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := json.Marshal(ids)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := fmt.Sprintf(`{"target":{"kind":"pack_zip","entryId":%q,"ids":%s},"purpose":"download"}`, pack.EntryID, encoded)
+	transfer := prepareTestDownload(t, fixture, "one", strings.Repeat(" ", 128<<10)+request)
+	response := fixture.request(t, "", http.MethodGet, transfer.URL, nil, http.StatusOK)
+	archive, err := zip.NewReader(bytes.NewReader(response.Body.Bytes()), int64(response.Body.Len()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range ids {
+		body, err := fs.ReadFile(archive, id+"/SKILL.md")
+		if err != nil || string(body) != id {
+			t.Fatalf("selected skill %q = %q, %v", id, body, err)
+		}
+	}
+	if _, err := archive.Open("other/SKILL.md"); err == nil {
+		t.Fatal("unselected skill in archive")
+	}
+	if err := fixture.app.Blobs.CleanTransfers(t.Context(), time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	fixture.request(t, "", http.MethodGet, transfer.URL, nil, http.StatusNotFound)
 }
 
 func TestTransferDownloadRedirectAndHead(t *testing.T) {

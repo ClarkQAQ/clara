@@ -1025,8 +1025,10 @@ type ManagedModel struct {
 	ActiveTarget *RoutingOption `protobuf:"bytes,16,opt,name=active_target,json=activeTarget,proto3" json:"active_target,omitempty"`
 	// Require an active subscription or a default tier. Tier model restrictions still apply.
 	SubscriptionOnly bool `protobuf:"varint,17,opt,name=subscription_only,json=subscriptionOnly,proto3" json:"subscription_only,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Agent image input overrides for this model.
+	LimitOverrides map[string]int64 `protobuf:"bytes,18,rep,name=limit_overrides,json=limitOverrides,proto3" json:"limit_overrides,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ManagedModel) Reset() {
@@ -1176,6 +1178,13 @@ func (x *ManagedModel) GetSubscriptionOnly() bool {
 		return x.SubscriptionOnly
 	}
 	return false
+}
+
+func (x *ManagedModel) GetLimitOverrides() map[string]int64 {
+	if x != nil {
+		return x.LimitOverrides
+	}
+	return nil
 }
 
 // ListModelChannelsRequest lists model channels as an administrator.
@@ -1480,8 +1489,10 @@ type ListManagedModelsResponse struct {
 	Models []*ManagedModel `protobuf:"bytes,1,rep,name=models,proto3" json:"models,omitempty"`
 	// Deployment-wide billing currency. Empty when unset.
 	BillingCurrency string `protobuf:"bytes,2,opt,name=billing_currency,json=billingCurrency,proto3" json:"billing_currency,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Built-in defaults for ManagedModel.limit_overrides.
+	DefaultLimits map[string]int64 `protobuf:"bytes,3,rep,name=default_limits,json=defaultLimits,proto3" json:"default_limits,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListManagedModelsResponse) Reset() {
@@ -1526,6 +1537,13 @@ func (x *ListManagedModelsResponse) GetBillingCurrency() string {
 		return x.BillingCurrency
 	}
 	return ""
+}
+
+func (x *ListManagedModelsResponse) GetDefaultLimits() map[string]int64 {
+	if x != nil {
+		return x.DefaultLimits
+	}
+	return nil
 }
 
 // PutManagedModelRequest submits a managed model configuration.
@@ -2525,7 +2543,7 @@ const file_cloud_v1_models_proto_rawDesc = "" +
 	"cache_read\x18\x03 \x01(\tR\tcacheRead\x12\x16\n" +
 	"\x06output\x18\x04 \x01(\tR\x06output\x12K\n" +
 	"\x0fweekly_schedule\x18\x05 \x01(\v2\".cloud.v1.WeeklyModelPriceScheduleR\x0eweeklySchedule\x12\x12\n" +
-	"\x04name\x18\x06 \x01(\tR\x04name\"\xb9\x05\n" +
+	"\x04name\x18\x06 \x01(\tR\x04name\"\xd1\x06\n" +
 	"\fManagedModel\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x1f\n" +
@@ -2549,7 +2567,11 @@ const file_cloud_v1_models_proto_rawDesc = "" +
 	"\x10reasoning_levels\x18\x0e \x03(\v2\x18.cloud.v1.ReasoningLevelR\x0freasoningLevels\x12\"\n" +
 	"\ractive_key_id\x18\x0f \x01(\tR\vactiveKeyId\x12<\n" +
 	"\ractive_target\x18\x10 \x01(\v2\x17.cloud.v1.RoutingOptionR\factiveTarget\x12+\n" +
-	"\x11subscription_only\x18\x11 \x01(\bR\x10subscriptionOnly\"\x1a\n" +
+	"\x11subscription_only\x18\x11 \x01(\bR\x10subscriptionOnly\x12S\n" +
+	"\x0flimit_overrides\x18\x12 \x03(\v2*.cloud.v1.ManagedModel.LimitOverridesEntryR\x0elimitOverrides\x1aA\n" +
+	"\x13LimitOverridesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x03R\x05value:\x028\x01\"\x1a\n" +
 	"\x18ListModelChannelsRequest\"O\n" +
 	"\x19ListModelChannelsResponse\x122\n" +
 	"\bchannels\x18\x01 \x03(\v2\x16.cloud.v1.ModelChannelR\bchannels\"J\n" +
@@ -2560,10 +2582,14 @@ const file_cloud_v1_models_proto_rawDesc = "" +
 	"\x19DeleteModelChannelRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x1c\n" +
 	"\x1aDeleteModelChannelResponse\"\x1a\n" +
-	"\x18ListManagedModelsRequest\"v\n" +
+	"\x18ListManagedModelsRequest\"\x97\x02\n" +
 	"\x19ListManagedModelsResponse\x12.\n" +
 	"\x06models\x18\x01 \x03(\v2\x16.cloud.v1.ManagedModelR\x06models\x12)\n" +
-	"\x10billing_currency\x18\x02 \x01(\tR\x0fbillingCurrency\"F\n" +
+	"\x10billing_currency\x18\x02 \x01(\tR\x0fbillingCurrency\x12]\n" +
+	"\x0edefault_limits\x18\x03 \x03(\v26.cloud.v1.ListManagedModelsResponse.DefaultLimitsEntryR\rdefaultLimits\x1a@\n" +
+	"\x12DefaultLimitsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x03R\x05value:\x028\x01\"F\n" +
 	"\x16PutManagedModelRequest\x12,\n" +
 	"\x05model\x18\x01 \x01(\v2\x16.cloud.v1.ManagedModelR\x05model\"G\n" +
 	"\x17PutManagedModelResponse\x12,\n" +
@@ -2641,7 +2667,7 @@ func file_cloud_v1_models_proto_rawDescGZIP() []byte {
 	return file_cloud_v1_models_proto_rawDescData
 }
 
-var file_cloud_v1_models_proto_msgTypes = make([]protoimpl.MessageInfo, 40)
+var file_cloud_v1_models_proto_msgTypes = make([]protoimpl.MessageInfo, 42)
 var file_cloud_v1_models_proto_goTypes = []any{
 	(*ModelOption)(nil),                        // 0: cloud.v1.ModelOption
 	(*ListModelsRequest)(nil),                  // 1: cloud.v1.ListModelsRequest
@@ -2681,8 +2707,10 @@ var file_cloud_v1_models_proto_goTypes = []any{
 	(*SwitchManagedModelUpstreamRequest)(nil),  // 35: cloud.v1.SwitchManagedModelUpstreamRequest
 	(*SwitchManagedModelUpstreamResponse)(nil), // 36: cloud.v1.SwitchManagedModelUpstreamResponse
 	nil, // 37: cloud.v1.ModelChannelProtocols.OverridesEntry
-	nil, // 38: cloud.v1.RevealModelChannelValuesResponse.KeysEntry
-	nil, // 39: cloud.v1.RevealModelChannelValuesResponse.HeadersEntry
+	nil, // 38: cloud.v1.ManagedModel.LimitOverridesEntry
+	nil, // 39: cloud.v1.ListManagedModelsResponse.DefaultLimitsEntry
+	nil, // 40: cloud.v1.RevealModelChannelValuesResponse.KeysEntry
+	nil, // 41: cloud.v1.RevealModelChannelValuesResponse.HeadersEntry
 }
 var file_cloud_v1_models_proto_depIdxs = []int32{
 	8,  // 0: cloud.v1.ModelOption.reasoning_levels:type_name -> cloud.v1.ReasoningLevel
@@ -2698,22 +2726,24 @@ var file_cloud_v1_models_proto_depIdxs = []int32{
 	12, // 10: cloud.v1.ManagedModel.price:type_name -> cloud.v1.ModelPrice
 	8,  // 11: cloud.v1.ManagedModel.reasoning_levels:type_name -> cloud.v1.ReasoningLevel
 	28, // 12: cloud.v1.ManagedModel.active_target:type_name -> cloud.v1.RoutingOption
-	5,  // 13: cloud.v1.ListModelChannelsResponse.channels:type_name -> cloud.v1.ModelChannel
-	5,  // 14: cloud.v1.PutModelChannelRequest.channel:type_name -> cloud.v1.ModelChannel
-	5,  // 15: cloud.v1.PutModelChannelResponse.channel:type_name -> cloud.v1.ModelChannel
-	13, // 16: cloud.v1.ListManagedModelsResponse.models:type_name -> cloud.v1.ManagedModel
-	13, // 17: cloud.v1.PutManagedModelRequest.model:type_name -> cloud.v1.ManagedModel
-	13, // 18: cloud.v1.PutManagedModelResponse.model:type_name -> cloud.v1.ManagedModel
-	5,  // 19: cloud.v1.DiscoverChannelModelsRequest.channel:type_name -> cloud.v1.ModelChannel
-	28, // 20: cloud.v1.ListRoutingOptionsResponse.options:type_name -> cloud.v1.RoutingOption
-	38, // 21: cloud.v1.RevealModelChannelValuesResponse.keys:type_name -> cloud.v1.RevealModelChannelValuesResponse.KeysEntry
-	39, // 22: cloud.v1.RevealModelChannelValuesResponse.headers:type_name -> cloud.v1.RevealModelChannelValuesResponse.HeadersEntry
-	13, // 23: cloud.v1.SwitchManagedModelUpstreamResponse.model:type_name -> cloud.v1.ManagedModel
-	24, // [24:24] is the sub-list for method output_type
-	24, // [24:24] is the sub-list for method input_type
-	24, // [24:24] is the sub-list for extension type_name
-	24, // [24:24] is the sub-list for extension extendee
-	0,  // [0:24] is the sub-list for field type_name
+	38, // 13: cloud.v1.ManagedModel.limit_overrides:type_name -> cloud.v1.ManagedModel.LimitOverridesEntry
+	5,  // 14: cloud.v1.ListModelChannelsResponse.channels:type_name -> cloud.v1.ModelChannel
+	5,  // 15: cloud.v1.PutModelChannelRequest.channel:type_name -> cloud.v1.ModelChannel
+	5,  // 16: cloud.v1.PutModelChannelResponse.channel:type_name -> cloud.v1.ModelChannel
+	13, // 17: cloud.v1.ListManagedModelsResponse.models:type_name -> cloud.v1.ManagedModel
+	39, // 18: cloud.v1.ListManagedModelsResponse.default_limits:type_name -> cloud.v1.ListManagedModelsResponse.DefaultLimitsEntry
+	13, // 19: cloud.v1.PutManagedModelRequest.model:type_name -> cloud.v1.ManagedModel
+	13, // 20: cloud.v1.PutManagedModelResponse.model:type_name -> cloud.v1.ManagedModel
+	5,  // 21: cloud.v1.DiscoverChannelModelsRequest.channel:type_name -> cloud.v1.ModelChannel
+	28, // 22: cloud.v1.ListRoutingOptionsResponse.options:type_name -> cloud.v1.RoutingOption
+	40, // 23: cloud.v1.RevealModelChannelValuesResponse.keys:type_name -> cloud.v1.RevealModelChannelValuesResponse.KeysEntry
+	41, // 24: cloud.v1.RevealModelChannelValuesResponse.headers:type_name -> cloud.v1.RevealModelChannelValuesResponse.HeadersEntry
+	13, // 25: cloud.v1.SwitchManagedModelUpstreamResponse.model:type_name -> cloud.v1.ManagedModel
+	26, // [26:26] is the sub-list for method output_type
+	26, // [26:26] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_cloud_v1_models_proto_init() }
@@ -2735,7 +2765,7 @@ func file_cloud_v1_models_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cloud_v1_models_proto_rawDesc), len(file_cloud_v1_models_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   40,
+			NumMessages:   42,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

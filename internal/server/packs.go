@@ -52,7 +52,7 @@ func (s *Server) packs(w http.ResponseWriter, r *http.Request, actor string) {
 		Name string     `json:"name"`
 		Kind blob.Scope `json:"kind"`
 	}
-	if err := decodeTransferUploadJSON(w, r, &input, false); err != nil {
+	if err := decodeTransferJSON(r, &input, false); err != nil {
 		s.transferUploadError(w, r, err)
 		return
 	}
@@ -80,7 +80,7 @@ func (s *Server) pack(w http.ResponseWriter, r *http.Request, actor string) {
 		var input struct {
 			Name string `json:"name"`
 		}
-		if err := decodeTransferUploadJSON(w, r, &input, false); err != nil {
+		if err := decodeTransferJSON(r, &input, false); err != nil {
 			s.transferUploadError(w, r, err)
 			return
 		}
@@ -195,7 +195,7 @@ func (s *Server) packStickerFile(w http.ResponseWriter, r *http.Request, actor s
 	if r.Method == http.MethodPut {
 		intent.Overwrite = args.Get("overwrite") == "1"
 		intent.Revision = r.Header.Get("If-Match")
-		s.relayPackUpload(w, r, actor, intent, s.Blobs.MaxFileBytes())
+		s.relayPackUpload(w, r, actor, intent, s.Blobs.MaxUploadBytes())
 		return
 	}
 	content, err := s.resolveDownloadContent(r.Context(), actor, intent.Target)
@@ -250,7 +250,7 @@ func (s *Server) resolvePackUpload(ctx context.Context, actor string, target tra
 		return resolvedTransfer{}, fs.ErrPermission
 	}
 	if target.Kind == "pack_zip" && len(target.IDs) == 0 && target.Path == "" {
-		return resolvedTransfer{limit: blob.MaxTreeBytes}, nil
+		return resolvedTransfer{limit: int64(s.Blobs.Limits().TreeBytes)}, nil
 	}
 	if target.Kind != "pack_sticker" || pack.Kind != blob.StickerPacks {
 		return resolvedTransfer{}, fs.ErrInvalid
@@ -259,7 +259,7 @@ func (s *Server) resolvePackUpload(ctx context.Context, actor string, target tra
 	if err != nil || name == "/" || name != target.Path {
 		return resolvedTransfer{}, fs.ErrInvalid
 	}
-	return resolvedTransfer{name: name, limit: s.Blobs.MaxFileBytes()}, nil
+	return resolvedTransfer{name: name, limit: s.Blobs.MaxUploadBytes()}, nil
 }
 
 func (s *Server) applyPackUpload(ctx context.Context, actor string, intent transferUploadIntent, staged *blob.StagedContent) (string, error) {

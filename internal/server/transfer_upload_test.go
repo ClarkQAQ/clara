@@ -16,11 +16,14 @@ import (
 	"testing"
 	"time"
 
+	"clara/internal/agentfs"
 	"clara/internal/apipath"
 	"clara/internal/apperror"
+	"clara/internal/audit"
 	"clara/internal/blob"
 	"clara/internal/config"
 	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/runtimesettings"
 	"clara/internal/testutil"
 )
 
@@ -30,6 +33,8 @@ func TestTransferUploadRelayPlan(t *testing.T) {
 	const name = "/nested/\u4e2d\u6587 + \u6587\u4ef6.txt"
 	request := []byte(fmt.Sprintf(`{"target":{"kind":"file","path":%q},"size":7}`, name))
 	fixture.request(t, "", http.MethodPost, route, request, http.StatusUnauthorized)
+	escaped := `{"target":{"kind":"file","path":"/` + strings.Repeat(strings.Repeat(`\u0061`, 150)+"/", 20) + "end" + `"},"size":7}`
+	fixture.request(t, "one", http.MethodPost, route, []byte(escaped), http.StatusOK)
 	response := fixture.request(t, "one", http.MethodPost, route, request, http.StatusOK)
 	var plan transferUploadPlan
 	if err := json.Unmarshal(response.Body.Bytes(), &plan); err != nil {
@@ -507,4 +512,111 @@ func TestTransferUploadPresignedCompletion(t *testing.T) {
 			t.Fatalf("cleared instructions returned %q", got)
 		}
 	})
+	t.Run("complete rechecks the current content limit", func(t *testing.T) {
+		verifyTypedUpload(t, fixture, func(body string, setPDF func(int64)) {
+			plan := prepare(t, `{"kind":"file","path":"/unnamed"}`, len(body), "")
+			stage(t, plan, body, http.StatusOK)
+			setPDF(int64(len(body)) - 1)
+			endpoint := route + "/" + plan.UploadID + "/complete"
+			failed := fixture.request(t, "one", http.MethodPost, endpoint, nil, http.StatusRequestEntityTooLarge)
+			if failed.Header().Get("Clara-File-Kind") != "pdf" {
+				t.Fatalf("missing file type: %v", failed.Header())
+			}
+			if _, err := fixture.app.Blobs.Stat(ctx, "one", "/unnamed"); !errors.Is(err, fs.ErrNotExist) {
+				t.Fatalf("partially published: %v", err)
+			}
+			setPDF(testPDFLimit)
+			fixture.request(t, "one", http.MethodPost, endpoint, nil, http.StatusNoContent)
+		})
+	})
+}
+
+// Use small byte boundaries here. Both transports share the same fixture.
+const testPDFLimit = 64
+const testPDFSize = 40
+const testFileLimit = 32
+
+func testPDFBody(size int) string {
+	const header = "%PDF-1.7\n"
+	return header + strings.Repeat("p", size-len(header))
+}
+
+func TestTypedFileRelay(t *testing.T) {
+	fixture := testLibrary(t, 0)
+	verifyTypedUpload(t, fixture, func(body string, _ func(int64)) {
+		const endpoint = "/api/transfers/uploads"
+		prepare := func(size, want int) *httptest.ResponseRecorder {
+			data := []byte(fmt.Sprintf(`{"target":{"kind":"file","path":"/unnamed"},"size":%d,"kindHint":"pdf"}`, size))
+			return fixture.request(t, "one", http.MethodPost, endpoint, data, want)
+		}
+		var plan transferUploadPlan
+		if err := json.Unmarshal(prepare(len(body), http.StatusOK).Body.Bytes(), &plan); err != nil {
+			t.Fatal(err)
+		}
+		fixture.request(t, "one", plan.Method, plan.URL, []byte(body), http.StatusNoContent)
+		fixture.request(t, "one", http.MethodPut, "/api/files?path=/exact", []byte(testPDFBody(testPDFLimit)), http.StatusNoContent)
+		for _, resp := range []*httptest.ResponseRecorder{
+			prepare(testPDFLimit+1, http.StatusRequestEntityTooLarge),
+			fixture.request(t, "one", http.MethodPut, "/api/files?path=/overflow", []byte(testPDFBody(testPDFLimit+1)), http.StatusRequestEntityTooLarge),
+		} {
+			if resp.Header().Get("Clara-File-Limit") != fmt.Sprint(testPDFLimit) || resp.Header().Get("Clara-File-Kind") != "pdf" {
+				t.Fatalf("wrong limit: %v", resp.Header())
+			}
+		}
+	})
+}
+
+func verifyTypedUpload(t *testing.T, fixture libraryFixture, upload func(string, func(int64))) {
+	t.Helper()
+	ctx := t.Context()
+	initial := runtimesettings.Defaults()
+	initial.Storage.MaxFileBytes = testFileLimit
+	initial.Overrides.PDFBytes = testPDFLimit
+	settings, err := runtimesettings.OpenWithDefaults(ctx, fixture.app.Auth.DB, initial)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := fixture.app.Blobs
+	store.UseRuntimeSettings(settings)
+	setPDF := func(n int64) {
+		t.Helper()
+		if _, err := settings.Update(ctx, audit.Actor{Identity: "admin"}, settings.Current().Revision, func(next *runtimesettings.Values) error { next.Overrides.PDFBytes = n; return nil }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	body := testPDFBody(testPDFSize)
+	upload(body, setPDF)
+	files := agentfs.Files{Store: store, Account: "one"}
+	source, err := files.ReadFileSource(ctx, "local:///mnt/space/unnamed", 0)
+	if err != nil || string(source.Data) != body || source.Kind != "pdf" {
+		t.Fatalf("read received file: %d bytes, %v", len(source.Data), err)
+	}
+	source.Data = nil
+	if err := files.ValidateFileSource(ctx, source, 0); err != nil {
+		t.Fatal(err)
+	}
+	setPDF(0)
+	if _, err := files.Open(ctx, "local:///mnt/space/unnamed"); !errors.Is(err, blob.ErrTreeLimit) {
+		t.Fatalf("reset left streamed content available: %v", err)
+	}
+	if err := files.ValidateFileSource(ctx, source, 0); !errors.Is(err, agentfs.ErrFileSourceTooLarge) {
+		t.Fatalf("reset left cached source available: %v", err)
+	}
+	setPDF(testPDFLimit)
+	if err := store.Rename(ctx, "one", "/unnamed", "/renamed.txt"); err != nil {
+		t.Fatal(err)
+	}
+	renamed, err := files.ReadFileSource(ctx, "local:///mnt/space/renamed.txt", 0)
+	if err != nil || renamed.Kind != "pdf" {
+		t.Fatalf("renamed file: %q, %v", renamed.Kind, err)
+	}
+	if err := store.Write(ctx, "one", "/renamed.txt", []byte(strings.Repeat("a", testFileLimit+1)), 0600, false, true); !errors.Is(err, blob.ErrTreeLimit) {
+		t.Fatalf("text inherited the old PDF limit: %v", err)
+	}
+	if err := store.Write(ctx, "one", "/renamed.txt", []byte("text"), 0600, false, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := files.ValidateFileSource(ctx, renamed, 0); !errors.Is(err, blob.ErrVersionConflict) {
+		t.Fatalf("replacement reused stale content: %v", err)
+	}
 }

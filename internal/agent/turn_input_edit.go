@@ -104,7 +104,7 @@ func editedInputBody(input *editableInput, draft string) (string, error) {
 			}
 		}
 	}
-	if len(body) > maxSubmissionTextBytes || (body == "" && len(input.files) == 0) {
+	if body == "" && len(input.files) == 0 {
 		return "", ErrInvalid
 	}
 	return body, nil
@@ -118,7 +118,10 @@ func (s *Service) editLatestTurn(ctx context.Context, account, conversation, tur
 	} else {
 		edit.Text = strings.TrimSpace(edit.Text)
 	}
-	if edit.MessageID == "" || len(edit.RequestID) > 100 || len(edit.Text) > maxSubmissionTextBytes {
+	if err := checkInputBytes(len(edit.Text), s.Blobs.Limits().MessageBytes, "message"); err != nil {
+		return "", err
+	}
+	if edit.MessageID == "" || len(edit.RequestID) > 100 {
 		return "", ErrInvalid
 	}
 	key := id.New("msg")
@@ -195,7 +198,7 @@ func (s *Service) editLatestTurn(ctx context.Context, account, conversation, tur
 			if err := s.validateComposerReferences(ctx, tx.Client(), chat, edit.ComposerContent); err != nil {
 				return err
 			}
-			if !validSubmissionContent(composed.body, composed.draft, composed.skills, len(input.files) != 0) {
+			if !validSubmissionContent(composed.body, composed.skills, len(input.files) != 0) {
 				return ErrInvalid
 			}
 			if err := s.ValidateKnowledgeReferences(ctx, tx.Client(), account, composed.references); err != nil {

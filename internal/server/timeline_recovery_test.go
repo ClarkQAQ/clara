@@ -6,12 +6,62 @@ import (
 
 	"clara/internal/agent"
 	"clara/internal/auth"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/run"
 	"clara/internal/db/ent/submission"
 	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
 
 	"connectrpc.com/connect"
 )
+
+func TestTimelineUserStopAfterContinue(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
+		ctx := t.Context()
+		owner := seedServerAccount(t, ctx, database, "stop@example.test", false)
+		agents := agent.New(database, nil, nil, nil, 1, slog.Default())
+		app := Server{Auth: auth.Service{DB: database}, Agents: agents, Log: slog.Default()}
+		chat, err := agents.Create(ctx, owner.ID, "Stop and continue", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, turn := range []string{"system-stop", "user-stop"} {
+			state := run.StateStopped
+			if turn == "user-stop" {
+				state = run.StateInterrupted
+			}
+			if err := testRun(database.Run, chat, turn, state, 10, int64(i+1)).SetFinishedAt(30).Exec(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if err := database.Message.Create().SetKey(turn).SetConversationID(chat.ID).SetTurnID(turn).
+				SetRole("user").SetBody("input").SetCreatedAt(10).Exec(ctx); err != nil {
+				t.Fatal(err)
+			}
+			event := func(kind, body string) *ent.EventCreate {
+				return database.Event.Create().SetConversationID(chat.ID).SetTurnID(turn).SetKind(kind).SetBody(body).SetCreatedAt(20)
+			}
+			if err := database.Event.CreateBulk(event("state", "running").SetCreatedAt(10), event(agent.UserStopEvent, ""),
+				event("state", "stopped"), event("state", "running")).Exec(ctx); err != nil {
+				t.Fatal(err)
+			}
+		}
+		stop, err := database.Event.Create().SetConversationID(chat.ID).SetTurnID("user-stop").
+			SetKind(agent.UserStopEvent).SetBody("").SetCreatedAt(20).Save(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		page, err := app.getTimeline(ctx, owner.ID, &v1.GetTimelineRequest{Id: chat.ID}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(page.Process) != 1 || page.Process[0].Sequence != stop.ID || page.Process[0].Kind != agent.UserStopEvent {
+			t.Fatalf("expected only the stop after the latest start: %v", page.Process)
+		}
+		if len(page.Turns) != 2 || page.Turns[0].StartedAt != 10 || !page.Turns[0].RequiresConfirmation {
+			t.Fatalf("lost original timing or interruption details: %v", page.Turns)
+		}
+	})
+}
 
 func TestTimelineEditRetryRejectsLaterQueuedMessage(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
@@ -59,6 +109,11 @@ func TestTimelineEditRetryRejectsLaterQueuedMessage(t *testing.T) {
 			t.Fatalf("stopped with its original input in the paused queue: %v", latest)
 		}
 		older := snapshot(latest.Messages[0].Sequence + 1)
+		for _, page := range []*v1.GetTimelineResponse{latest, older} {
+			if len(page.Process) != 1 || page.Process[0].Kind != agent.UserStopEvent || page.Process[0].TurnId != turnID {
+				t.Fatalf("missing stop before the turn started: %v", page.Process)
+			}
+		}
 		if len(older.Messages) != 1 || older.RetryTurnId != "" || older.EditableInput != nil || len(older.Turns) != 1 || older.Turns[0].ContinueSequence != 0 {
 			t.Fatalf("historical page offered a recovery action: %v", older)
 		}
@@ -87,6 +142,9 @@ func TestTimelineEditRetryRejectsLaterQueuedMessage(t *testing.T) {
 			t.Fatalf("edit and retry: %v, %v", replacement, err)
 		}
 		latest = snapshot(0)
+		if len(latest.Process) != 0 {
+			t.Fatalf("replacement inherited stop events: %v", latest.Process)
+		}
 		if len(latest.Messages) != 1 || latest.Messages[0].Id != messageID || latest.Messages[0].TurnId != replacement.Msg.TurnId {
 			t.Fatalf("editing changed the input's identity: %v", latest)
 		}

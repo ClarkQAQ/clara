@@ -29,6 +29,7 @@ type Schema = schema.Schema
 type ToolInfo struct {
 	Effect      Effect
 	Timeout     time.Duration
+	TaskWait    bool           `json:"-"`
 	Name        string         `json:"name"`
 	Description string         `json:"description"`
 	Parameters  map[string]any `json:"parameters"`
@@ -51,10 +52,12 @@ type ToolResponse struct {
 	// Data contains binary data for image/media responses (e.g., image bytes, audio data).
 	Data []byte `json:"data,omitempty"`
 	// MediaType specifies the MIME type of the media (e.g., "image/png", "audio/wav").
-	MediaType string `json:"media_type,omitempty"`
-	Metadata  string `json:"metadata,omitempty"`
-	IsError   bool   `json:"is_error"`
-	StopTurn  bool   `json:"stop_turn,omitempty"`
+	MediaType   string `json:"media_type,omitempty"`
+	Metadata    string `json:"metadata,omitempty"`
+	IsError     bool   `json:"is_error"`
+	StopTurn    bool   `json:"stop_turn,omitempty"`
+	Paged       bool   `json:"-"` // The handler already supplied a range and continuation.
+	StatusBytes int    `json:"-"` // Leading execution status to retain if output persistence fails.
 }
 
 // NewTextResponse creates a text response.

@@ -2,6 +2,7 @@ package session
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -54,22 +55,42 @@ func putMedia(home string, data []byte) (string, error) {
 	if len(data) == 0 || len(data) > 16<<20 {
 		return "", errors.New("attachment must contain between 1 byte and 16 MiB")
 	}
+	return putBlob(filepath.Join(home, "attachments"), data)
+}
+
+// Put and Get store immutable output alongside session media. A fork or a
+// resumed conversation may still reference a previous session's output.
+func (s *Store) Put(ctx context.Context, text string) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	return putBlob(filepath.Join(s.home, "outputs"), []byte(text))
+}
+
+func (s *Store) Get(ctx context.Context, ref string) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	data, err := getBlob(filepath.Join(s.home, "outputs"), ref, 0)
+	return string(data), err
+}
+
+func putBlob(dir string, data []byte) (string, error) {
 	sum := sha256.Sum256(data)
 	hash := hex.EncodeToString(sum[:])
-	dir := filepath.Join(home, "attachments")
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return "", err
 	}
 	path := filepath.Join(dir, hash)
 	if _, err := os.Lstat(path); err == nil {
-		if _, err := getMedia(home, hash); err != nil {
+		if _, err := getBlob(dir, hash, int64(len(data))); err != nil {
 			return "", err
 		}
 		return hash, nil
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return "", err
 	}
-	file, err := os.CreateTemp(dir, ".image-*")
+	file, err := os.CreateTemp(dir, ".blob-*")
 	if err != nil {
 		return "", err
 	}
@@ -84,16 +105,19 @@ func putMedia(home string, data []byte) (string, error) {
 	return hash, os.Rename(file.Name(), path)
 }
 func getMedia(home, hash string) ([]byte, error) {
+	return getBlob(filepath.Join(home, "attachments"), hash, 16<<20)
+}
+func getBlob(dir, hash string, limit int64) ([]byte, error) {
 	if len(hash) != 64 {
-		return nil, errors.New("invalid attachment reference")
+		return nil, errors.New("invalid blob reference")
 	}
 	if _, err := hex.DecodeString(hash); err != nil {
-		return nil, errors.New("invalid attachment reference")
+		return nil, errors.New("invalid blob reference")
 	}
-	path := filepath.Join(home, "attachments", hash)
+	path := filepath.Join(dir, hash)
 	info, err := os.Stat(path)
-	if err != nil || !info.Mode().IsRegular() || info.Size() > 16<<20 {
-		return nil, fmt.Errorf("attachment %s is missing or invalid", hash)
+	if err != nil || !info.Mode().IsRegular() || limit > 0 && info.Size() > limit {
+		return nil, fmt.Errorf("blob %s is missing or invalid", hash)
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -101,7 +125,7 @@ func getMedia(home, hash string) ([]byte, error) {
 	}
 	sum := sha256.Sum256(data)
 	if hex.EncodeToString(sum[:]) != hash {
-		return nil, fmt.Errorf("attachment %s is corrupted", hash)
+		return nil, fmt.Errorf("blob %s is corrupted", hash)
 	}
 	return data, nil
 }

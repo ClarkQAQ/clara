@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
-import type { Cell } from 'exceljs'
+import { DisplayError } from '../../../shared/errors/errors'
+import type { Cell, Worksheet } from 'exceljs'
 import { DataGrid, renderTextEditor as GridTextEditor, type Column, type RowsChangeData } from 'react-data-grid'
-import { isEditableCell, readSpreadsheet, spreadsheetCellText, type Spreadsheet, type SpreadsheetChange } from './file-format-spreadsheet'
+import { readSpreadsheet, type Spreadsheet, type SpreadsheetChange } from './file-format-spreadsheet'
 import { sheetColumnLabel } from './file-format-text'
 import type { OfficeContentProps } from './file-format-content'
 import 'react-data-grid/lib/styles.css'
@@ -26,20 +27,43 @@ function cellStyle(cell: Cell | undefined): CSSProperties | undefined {
 function SpreadsheetGrid({file, editable, onDraft}: {file: Spreadsheet; editable: boolean; onDraft: OfficeContentProps['onDraft']}) {
   const [index, setIndex] = useState(0)
   const [changes, setChanges] = useState(new Map<string, SpreadsheetChange>())
-  const sheet = file.sheets[index]
+  const [page, setPage] = useState<{index: number; sheet?: Worksheet}>()
+  useEffect(() => {
+    let active = true
+    void file.load(index).then(sheet => {
+      if (active) setPage({index, sheet})
+    }).catch(() => {
+      if (active) setPage({index})
+    })
+    return () => {active = false}
+  }, [file, index])
+  return <div className="file-format-spreadsheet">
+    {file.sheets.length > 1 && <select className="file-format-sheet" aria-label="工作表" value={index}
+      onChange={event => setIndex(Number(event.currentTarget.value))}>
+      {file.sheets.map((item, number) => <option key={item.id} value={number}>{item.name}</option>)}
+    </select>}
+    {page?.index !== index ? <p role="status">正在读取工作表…</p> : !page.sheet ? <p role="status">无法预览此工作表</p> :
+      <SheetGrid key={index} sheet={page.sheet} {...{file, editable, onDraft, changes, setChanges}} />}
+  </div>
+}
+
+function SheetGrid({sheet, file, editable, onDraft, changes, setChanges}: {
+  sheet: Worksheet; file: Spreadsheet; editable: boolean; onDraft: OfficeContentProps['onDraft']
+  changes: Map<string, SpreadsheetChange>; setChanges: (changes: Map<string, SpreadsheetChange>) => void
+}) {
   const mayEdit = editable && !file.readOnly
   const rows = useMemo<GridRow[]>(() => Array.from({length: Math.max(1, sheet.rowCount)}, (_, row) => ({index: row + 1})), [sheet])
 
   const columns = useMemo<Column<GridRow>[]>(() => [
-    {key: 'index', name: '', width: 52, frozen: true, renderCell: ({row}) => row.index, cellClass: 'file-format-spreadsheet-index'},
+    {key: 'index', name: '', width: Math.max(52, 22 + String(sheet.rowCount).length * 10), frozen: true, renderCell: ({row}) => row.index, cellClass: 'file-format-spreadsheet-index'},
     ...Array.from({length: Math.max(1, sheet.columnCount)}, (_, offset): Column<GridRow> => {
       const column = offset + 1
       const key = String(column)
       function cellText(row: number) {
-        return changes.get(`${sheet.id}:${row}:${column}`)?.text ?? spreadsheetCellText(sheet, row, column)
+        return changes.get(`${sheet.id}:${row}:${column}`)?.text ?? file.text(sheet, row, column)
       }
       return {key, name: sheetColumnLabel(offset), width: 124, resizable: true,
-        editable: row => mayEdit && isEditableCell(sheet, row.index, column),
+        editable: row => mayEdit && file.editable(sheet, row.index, column),
         renderCell: ({row}) => {
           const cell = sheet.findRow(row.index)?.findCell(column)
           return <span className="file-format-spreadsheet-value" style={cellStyle(cell)}
@@ -48,7 +72,7 @@ function SpreadsheetGrid({file, editable, onDraft}: {file: Spreadsheet; editable
         renderEditCell: props => <GridTextEditor {...props} row={{...props.row, [key]: props.row[key] ?? cellText(props.row.index)}} />,
       }
     }),
-  ], [changes, mayEdit, sheet])
+  ], [changes, file, mayEdit, sheet])
 
   function changeRows(updated: GridRow[], {indexes, column}: RowsChangeData<GridRow>) {
     const next = new Map(changes)
@@ -56,23 +80,17 @@ function SpreadsheetGrid({file, editable, onDraft}: {file: Spreadsheet; editable
     for (const rowIndex of indexes) {
       const row = updated[rowIndex]
       const value = row?.[column.key]
-      if (typeof value !== 'string' || !isEditableCell(sheet, row.index, columnIndex)) continue
+      if (typeof value !== 'string' || !file.editable(sheet, row.index, columnIndex)) continue
       const key = `${sheet.id}:${row.index}:${columnIndex}`
-      if (value === spreadsheetCellText(sheet, row.index, columnIndex)) next.delete(key)
+      if (value === file.text(sheet, row.index, columnIndex)) next.delete(key)
       else next.set(key, {sheet: sheet.id, row: row.index, column: columnIndex, text: value})
     }
     setChanges(next)
     onDraft(next.size ? () => file.save(next.values()) : undefined)
   }
 
-  return <div className="file-format-spreadsheet">
-    {file.sheets.length > 1 && <select className="file-format-sheet" aria-label="工作表" value={index}
-      onChange={event => setIndex(Number(event.currentTarget.value))}>
-      {file.sheets.map((item, number) => <option key={item.id} value={number}>{item.name}</option>)}
-    </select>}
-    <DataGrid key={index} className="file-format-spreadsheet-grid" aria-label={sheet.name} columns={columns} rows={rows}
-      getRowKey={row => row.index} onRowsChange={mayEdit ? changeRows : undefined} />
-  </div>
+  return <DataGrid className="file-format-spreadsheet-grid" aria-label={sheet.name} columns={columns} rows={rows}
+    getRowKey={row => row.index} onRowsChange={mayEdit ? changeRows : undefined} />
 }
 
 export default function XLSXContent({data, editable, onDraft, onEditableData}: OfficeContentProps) {
@@ -83,9 +101,9 @@ export default function XLSXContent({data, editable, onDraft, onEditableData}: O
       if (!active) return
       setLoaded({data, file})
       onEditableData?.(file.readOnly ? undefined : data)
-    }).catch(() => {
+    }).catch(error => {
       if (!active) return
-      setLoaded({data, failure: '无法预览此工作簿'})
+      setLoaded({data, failure: error instanceof DisplayError ? error.message : '无法预览此工作簿'})
       onEditableData?.(undefined)
     })
     return () => {active = false}

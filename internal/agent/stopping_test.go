@@ -10,6 +10,7 @@ import (
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/channelinput"
 	"clara/internal/db/ent/contextoperation"
+	"clara/internal/db/ent/event"
 	"clara/internal/db/ent/run"
 	"clara/pkg/model"
 )
@@ -57,11 +58,11 @@ func waitStoppingCancellation(t *testing.T, ctx context.Context) {
 }
 
 func TestStoppingTurnWaitsForWorker(t *testing.T) {
-	for _, name := range []string{"ordinary", "resident", "resident pause"} {
+	for _, name := range []string{"ordinary", "manager", "resident", "resident pause"} {
 		t.Run(name, func(t *testing.T) {
 			ctx := t.Context()
 			s := testService(t)
-			clara := name != "ordinary"
+			clara := name == "resident" || name == "resident pause"
 			c, err := s.Create(ctx, "one", "stop", clara)
 			if err != nil {
 				t.Fatal(err)
@@ -84,17 +85,25 @@ func TestStoppingTurnWaitsForWorker(t *testing.T) {
 			}
 			modelContext := waitStoppingModel(t, fixture)
 			queued := submitTest(t, s, c.ID, "queued", "queue")
+			if err := s.Stop(ctx, "one", c.ID, false, "stale-turn"); err != nil {
+				t.Fatal(err)
+			}
 			if name == "resident pause" {
 				if _, err := s.ControlClara(ctx, "one", c.ID, "pause"); err != nil {
 					t.Fatal(err)
 				}
-			} else if err := s.Stop(ctx, "one", c.ID, false, first.TurnID); err != nil {
+			} else if err := s.Stop(ctx, "one", c.ID, name == "manager", first.TurnID); err != nil {
 				t.Fatal(err)
 			}
 			waitStoppingCancellation(t, modelContext)
 			if err := s.Stop(ctx, "one", c.ID, false, first.TurnID); err != nil {
 				t.Fatal(err)
 			}
+			wantUserStops := 0
+			if name == "ordinary" {
+				wantUserStops = 1
+			}
+			countTest(t, wantUserStops, s.DB.Event.Query().Where(event.TurnIDEQ(first.TurnID), event.KindEQ(UserStopEvent)))
 			current, err := s.DB.Run.Get(ctx, first.TurnID)
 			if err != nil || current.State != run.StateStopping || current.FinishedAt != 0 {
 				t.Fatalf("run was finalized before the worker returned: %v, %v", current, err)

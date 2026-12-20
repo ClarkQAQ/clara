@@ -47,16 +47,26 @@ export function useDictation(options: DictationOptions) {
     const {stop, controller: {signal}} = request
     request.stop = undefined
     setPhase('recognizing')
-    void stop().then(async audio => {
-      if (signal.aborted) return
-      const result = await recognizeSpeechRPC({audio}, {signal})
-      if (signal.aborted) return
-      const text = result.text.trim()
-      if (!text) throw new DisplayError('未识别到语音，请重试')
+    const recordings = stop()
+    async function transcribe(request: Request) {
+      let text = ''
+      try {
+        for await (const audio of recordings) {
+          const result = await recognizeSpeechRPC({audio}, {signal})
+          signal.throwIfAborted()
+          text += result.text
+        }
+        if (!text.trim()) throw new DisplayError('未识别到语音，请重试')
+      } catch (error) {
+        if (!signal.aborted && text.trim()) callbacks.current.onResult(text.trim(), false)
+        fail(request, error)
+        return
+      }
       current.current = undefined
       setPhase('idle')
-      callbacks.current.onResult(text, send)
-    }).catch(error => fail(request, error))
+      callbacks.current.onResult(text.trim(), send)
+    }
+    void transcribe(request)
   }
 
   function start() {
@@ -67,7 +77,6 @@ export function useDictation(options: DictationOptions) {
     const {signal} = request.controller
     void startDictationAudio(signal, {
       level: volume => waveform.current?.(volume),
-      limit: () => finish(false),
       failed: error => fail(request, error),
     }).then(stop => {
       if (signal.aborted) return

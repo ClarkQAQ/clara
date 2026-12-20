@@ -406,7 +406,7 @@ func (s *stream) accept(chunk wire.StreamChunk) error {
 		s.addDelta(&s.text, models.StreamTextDelta, delta.Content)
 		s.addDelta(&s.refusal, models.StreamRefusalDelta, delta.Refusal)
 		for _, fragment := range delta.ToolCalls {
-			if fragment.Index < 0 || fragment.Index >= 128 {
+			if fragment.Index < 0 {
 				return errs.New(errs.CodeLimit, "invalid tool call index")
 			}
 			call := s.calls[fragment.Index]

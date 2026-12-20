@@ -18,6 +18,7 @@ import (
 	"clara/internal/db/ent/managedmodel"
 	"clara/internal/db/ent/modelchannel"
 	"clara/internal/id"
+	"clara/internal/runtimesettings"
 	"golang.org/x/net/http/httpguts"
 )
 
@@ -96,6 +97,7 @@ func (l *ReasoningLevel) UnmarshalJSON(raw []byte) error {
 }
 
 type Model struct {
+	Limits                      runtimesettings.ModelLimits `json:"limit_overrides,omitzero"`
 	ID, DisplayName             string
 	APIEnabled, InternalEnabled bool
 	SubscriptionOnly            bool `json:"subscription_only,omitempty"`
@@ -682,6 +684,9 @@ func (m *Model) setActiveKey(channel Channel, candidate Candidate) {
 }
 
 func (s *Service) normalizeModel(value *Model) error {
+	if err := value.Limits.Apply(value.Limits.Entries()); err != nil {
+		return ErrRoute
+	}
 	value.DisplayName = strings.TrimSpace(value.DisplayName)
 	if !modelID.MatchString(value.ID) || len(value.DisplayName) > 120 || value.ContextWindow < 0 || value.MaxOutput < 0 ||
 		(value.ContextWindow > 0 && value.MaxOutput >= value.ContextWindow) || len(value.Candidates) > 32 || value.Active < 0 ||

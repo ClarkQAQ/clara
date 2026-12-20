@@ -102,15 +102,12 @@ func (f *FS) ReadDir(ctx context.Context, p corefs.Path) ([]corefs.Entry, error)
 	if err != nil {
 		return nil, mapError(err)
 	}
-	entries, readErr := dir.ReadDir(10001)
+	entries, readErr := dir.ReadDir(-1)
 	if errors.Is(readErr, io.EOF) {
 		readErr = nil
 	}
 	if err := errors.Join(readErr, dir.Close()); err != nil {
 		return nil, mapError(err)
-	}
-	if len(entries) > 10000 {
-		return nil, errs.New(errs.CodeLimit, "directory has more than 10000 entries")
 	}
 	out := make([]corefs.Entry, 0, len(entries))
 	for _, entry := range entries {

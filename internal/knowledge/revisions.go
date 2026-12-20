@@ -62,11 +62,11 @@ func (s *Service) Apply(ctx context.Context, actor, spaceID, pageID string, inpu
 			kind: "markdown", hash: requestHash([]byte(*input.Markdown)), markdown: input.Markdown,
 		})
 	}
-	if len(input.Steps) == 0 || len(input.Steps) > maxSteps {
+	if len(input.Steps) == 0 {
 		return ApplyResult{}, fs.ErrInvalid
 	}
 	encoded, err := json.Marshal(input.Steps)
-	if err != nil || len(encoded) > maxDocumentBytes {
+	if err != nil {
 		return ApplyResult{}, fs.ErrInvalid
 	}
 	return s.editPage(ctx, actor, spaceID, pageID, editInput{
@@ -90,7 +90,7 @@ func (s *Service) editPage(ctx context.Context, actor, spaceID, pageID string, i
 		return ApplyResult{}, fs.ErrInvalid
 	}
 	if input.markdown != nil {
-		if err := cleanBody(*input.markdown, MaxMarkdownBytes); err != nil {
+		if err := cleanBody(*input.markdown, s.Blobs.Limits().WikiBytes); err != nil {
 			return ApplyResult{}, err
 		}
 	}
@@ -132,7 +132,7 @@ func (s *Service) editPage(ctx context.Context, actor, spaceID, pageID string, i
 
 		steps := input.steps
 		if input.markdown != nil {
-			steps, err = ReplaceEditorMarkdown(page.Document, *input.markdown)
+			steps, err = ReplaceEditorMarkdown(ctx, page.Document, *input.markdown)
 			if err != nil {
 				return err
 			}
@@ -140,11 +140,11 @@ func (s *Service) editPage(ctx context.Context, actor, spaceID, pageID string, i
 		if len(steps) == 0 || page.Revision > math.MaxInt64-int64(len(steps)) {
 			return fs.ErrInvalid
 		}
-		document, markdown, err := applyEditorSteps(page.Document, steps, input.markdown)
+		document, markdown, err := applyEditorSteps(ctx, page.Document, steps, input.markdown)
 		if err != nil {
 			return err
 		}
-		if err := cleanBody(markdown, MaxMarkdownBytes); err != nil {
+		if err := cleanBody(markdown, s.Blobs.Limits().WikiBytes); err != nil {
 			return err
 		}
 		current, err := readPageDocument(writer, spaceID, pageID)

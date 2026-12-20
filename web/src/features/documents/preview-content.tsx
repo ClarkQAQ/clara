@@ -1,4 +1,5 @@
 import { Component, lazy, useMemo, type ReactNode } from 'react'
+import { getLimits } from '../../shared/api/limits'
 import { checkHttpResponse } from '../../shared/errors/errors'
 import type { FilePreviewGrant } from '../../shared/api/transfers'
 import { readUTF8 } from './formats/file-format-text'
@@ -23,17 +24,19 @@ export class FilePreviewBoundary extends Component<{children: ReactNode; fallbac
 }
 
 function previewByteLimit(kind: FilePreviewKind) {
+  const limits = getLimits()
   switch (kind) {
-    case 'docx': case 'xlsx': case 'pptx': return 24 * 1024 * 1024
-    case 'pdf': return 48 * 1024 * 1024
-    default: return 4 * 1024 * 1024
+    case 'docx': case 'xlsx': case 'pptx': return limits.office_bytes
+    case 'pdf': return limits.pdf_bytes
+    default: return limits.text_bytes
   }
 }
 
 export async function readPreview(grant: FilePreviewGrant, signal: AbortSignal): Promise<PreviewContent> {
   const kind = filePreviewKind(grant.contentType)
   if (!kind || isMediaPreview(kind)) return {grant}
-  if (grant.size > previewByteLimit(kind)) return {grant, error: '文件过大，无法在此预览'}
+  const limit = previewByteLimit(kind)
+  if (grant.size > limit) return {grant, error: `文件超过预览大小限制（${limit.toLocaleString()} 字节）`}
   const response = await fetch(grant.url, {signal, credentials: 'omit'})
   checkHttpResponse(response, '无法读取文件')
   return {grant, data: await response.arrayBuffer()}

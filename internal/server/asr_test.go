@@ -10,11 +10,11 @@ import (
 
 	"clara/internal/agent"
 	"clara/internal/apipath"
-	"clara/internal/asr"
 	logrow "clara/internal/db/ent/requestlog"
 	"clara/internal/requestlog"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	"clara/internal/runtimesettings"
 	"clara/internal/speech"
 	"clara/internal/testutil/toolfixture"
 	"clara/internal/toolchannel"
@@ -48,8 +48,13 @@ func TestRecognizeSpeechRPC(t *testing.T) {
 		io.WriteString(w, `{"request_id":"speech","text":"","duration_ms":120000}`)
 	}))
 	defer upstream.Close()
-	channels := toolfixture.Enable(t, db, toolchannel.Channel{Kind: toolchannel.ASR, Provider: "deepseek", Endpoint: upstream.URL, Price: "0.78"})
+	limits := runtimesettings.ToolLimits{ASRBytes: 5 << 20, ASRSeconds: 150}
+	channels := toolfixture.Enable(t, db, toolchannel.Channel{Kind: toolchannel.ASR, Provider: "deepseek", Endpoint: upstream.URL, Price: "0.78", Limits: limits})
 	app.Agents.ToolChannels = channels
+	clientLimits, err := app.GetClientLimits(ctx, preferenceRequest(&v1.GetClientLimitsRequest{}, fixture.token["one"]))
+	if err != nil || clientLimits.Msg.Limits["asr_bytes"] != int64(limits.ASRBytes) || clientLimits.Msg.Limits["asr_seconds"] != int64(limits.ASRSeconds) {
+		t.Fatalf("dictation limits = %v, %v", clientLimits, err)
+	}
 	if err := channels.Wallet.EnsureCurrency(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +73,7 @@ func TestRecognizeSpeechRPC(t *testing.T) {
 		reason  string
 	}{
 		{"one", nil, "asr_audio_invalid"},
-		{"one", make([]byte, asr.MaxFileBytes+1), "asr_audio_too_large"},
+		{"one", make([]byte, limits.ASRBytes+1), "asr_audio_too_large"},
 		{"two", recording, "insufficient_credit"},
 		{"one", recording, "asr_busy"},
 	} {

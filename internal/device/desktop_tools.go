@@ -2,6 +2,7 @@ package device
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"io/fs"
 
@@ -25,8 +26,11 @@ func (s *Service) DesktopCommand(ctx context.Context, account, id string, spec t
 	if err != nil {
 		return tool.CommandResult{}, err
 	}
-	r, err := link.call(ctx, appwire.DesktopRequest{Method: "exec", Path: corefs.Path(spec.Workdir),
+	r, err := link.call(ctx, appwire.DesktopRequest{Method: "exec", OutputChunks: link.hello.OutputChunks, Path: corefs.Path(spec.Workdir),
 		Command: spec.Command, Env: spec.Env, Timeout: spec.Timeout, MaxOutput: spec.MaxOutput})
+	if err == nil && !link.hello.OutputChunks {
+		err = fmt.Errorf("The command exited with code %d, but this legacy desktop connector cannot confirm output completeness. Update the connector", r.ExitCode)
+	}
 	return tool.CommandResult{Output: r.Output, ExitCode: r.ExitCode, TimedOut: r.TimedOut}, err
 }
 

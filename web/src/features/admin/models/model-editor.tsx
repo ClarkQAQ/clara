@@ -12,13 +12,14 @@ import { ArrowUpIcon, PlusIcon, TrashIcon } from '../../../shared/ui/openai-icon
 import { defaultEffortLabel, effortOrder } from '../../chat/composer/models/reasoning'
 import { ModelPriceEditor } from '../billing/admin-model-pricing'
 import { createModelPriceDraft, modelPriceInput } from '../billing/admin-model-pricing-values'
+import { ProcessingLimits, scopeOverrides } from './processing-limits'
 import { routingOptions, rowID } from './routing-options'
 
 const modalityOptions=[['text','文本'],['image','图片'],['audio','音频'],['file','文件'],['video','视频']].map(([value,label])=>({value,label}))
 
 type Candidate = Pick<ModelCandidate,'channelId'|'upstreamModel'|'keyId'|'channelName'|'keyName'>
 
-export function ModelEditor({value,currency,close,refresh}: {value?:ManagedModel;currency:string;close:()=>void;refresh:()=>Promise<void>}) {
+export function ModelEditor({value,defaults,currency,close,refresh}: {value?:ManagedModel;defaults:Record<string,bigint>;currency:string;close:()=>void;refresh:()=>Promise<void>}) {
   const [candidates,setCandidates]=useState(()=>value?.candidates.map(item=>({channelId:item.channelId,upstreamModel:item.upstreamModel,keyId:item.keyId,channelName:item.channelName,keyName:item.keyName,row:rowID()}))??[])
   const [originalActive]=useState(()=>candidates[value?.active??0])
   const [pricing,setPricing]=useState(()=>createModelPriceDraft(value?.price))
@@ -57,6 +58,7 @@ export function ModelEditor({value,currency,close,refresh}: {value?:ManagedModel
       automatic:field(data,'mode')==='automatic',active,activeKeyId:same?value?.activeKeyId:target?.keyId,revision:value?.revision??0n,
       candidates:candidates.map(({channelId,upstreamModel,keyId})=>({channelId,upstreamModel,keyId})),
       price:modelPriceInput(pricing),
+      limitOverrides:scopeOverrides(data,'model'),
     }})
     await refresh()
   }}>
@@ -74,6 +76,7 @@ export function ModelEditor({value,currency,close,refresh}: {value?:ManagedModel
       </div>
       <ChipSelect label="输入模态" options={modalityOptions} value={modalities} change={setModalities} />
     </SettingsGroup>
+    <ProcessingLimits scope="model" defaults={defaults} overrides={value?.limitOverrides} />
     <SettingsGroup className="config-section admin-form-group" title="推理强度" headingLevel="h3"
       actions={<Switch label="启用推理强度" checked={reasoning} onChange={event=>setReasoning(event.target.checked)} />}>
       {reasoning && <>

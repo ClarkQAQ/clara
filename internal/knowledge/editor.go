@@ -1,21 +1,18 @@
 package knowledge
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"sync"
-	"time"
 	"unicode/utf8"
 
 	"clara/web"
 	"github.com/dop251/goja"
 )
 
-const MaxMarkdownBytes = 256 << 10
-
-const maxDocumentBytes = 768 << 10
 const maxSteps = 100
 
 var editorProgram = sync.OnceValues(func() (*goja.Program, error) {
@@ -28,7 +25,7 @@ var editorProgram = sync.OnceValues(func() (*goja.Program, error) {
 
 var editorRuntimes sync.Pool
 
-func editorCall(method string, args ...string) ([]byte, error) {
+func editorCall(ctx context.Context, method string, args ...string) ([]byte, error) {
 	runtime, _ := editorRuntimes.Get().(*goja.Runtime)
 	if runtime == nil {
 		program, err := editorProgram()
@@ -49,60 +46,75 @@ func editorCall(method string, args ...string) ([]byte, error) {
 		values = append(values, runtime.ToValue(arg))
 	}
 	done := make(chan struct{})
-	timer := time.AfterFunc(2*time.Second, func() {
-		runtime.Interrupt("editing deadline")
+	stop := context.AfterFunc(ctx, func() {
+		runtime.Interrupt(ctx.Err())
 		close(done)
 	})
 	defer func() {
-		if !timer.Stop() {
+		if !stop() {
 			<-done
 			runtime.ClearInterrupt()
 		}
 		editorRuntimes.Put(runtime)
 	}()
 	result, err := call(goja.Undefined(), values...)
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
 	if err != nil {
 		return nil, fs.ErrInvalid
 	}
 	return []byte(result.String()), nil
 }
 
-func validWikiJSON(data []byte, limit int) bool {
-	return len(data) != 0 && len(data) <= limit && utf8.Valid(data) && json.Valid(data)
+func validWikiJSON(data []byte) bool {
+	return len(data) != 0 && utf8.Valid(data) && json.Valid(data)
 }
 
 func validWikiMarkdown(markdown string) bool {
-	return len(markdown) <= MaxMarkdownBytes && utf8.ValidString(markdown)
+	return utf8.ValidString(markdown)
 }
 
-func ParseEditorMarkdown(markdown string) (json.RawMessage, error) {
+func ParseEditorMarkdown(ctx context.Context, markdown string) (json.RawMessage, error) {
 	if !validWikiMarkdown(markdown) {
 		return nil, fs.ErrInvalid
 	}
-	data, err := editorCall("parseWiki", markdown)
-	if err == nil && !validWikiJSON(data, maxDocumentBytes) {
+	data, err := editorCall(ctx, "parseWiki", markdown)
+	if err == nil && !validWikiJSON(data) {
 		err = fs.ErrInvalid
 	}
 	return data, err
 }
 
-func ApplyEditorSteps(document json.RawMessage, steps []json.RawMessage) (json.RawMessage, string, error) {
-	return applyEditorSteps(document, steps, nil)
+func ApplyEditorSteps(ctx context.Context, document json.RawMessage, steps []json.RawMessage) (json.RawMessage, string, error) {
+	return applyEditorSteps(ctx, document, steps, nil)
 }
 
-func applyEditorSteps(document json.RawMessage, steps []json.RawMessage, source *string) (json.RawMessage, string, error) {
-	if !validWikiJSON(document, maxDocumentBytes) || len(steps) == 0 || len(steps) > maxSteps {
+func applyEditorSteps(ctx context.Context, document json.RawMessage, steps []json.RawMessage, source *string) (json.RawMessage, string, error) {
+	if !validWikiJSON(document) || len(steps) == 0 {
 		return nil, "", fs.ErrInvalid
 	}
+	for len(steps) > maxSteps {
+		// Only the final batch needs to serialize Markdown.
+		next, _, err := applyEditorBatch(ctx, document, steps[:maxSteps], "document")
+		if err != nil {
+			return nil, "", err
+		}
+		document, steps = next, steps[maxSteps:]
+	}
+	if source == nil {
+		return applyEditorBatch(ctx, document, steps, "markdown")
+	}
+	next, _, err := applyEditorBatch(ctx, document, steps, "document")
+	return next, *source, err
+}
+
+func applyEditorBatch(ctx context.Context, document json.RawMessage, steps []json.RawMessage, output string) (json.RawMessage, string, error) {
 	changes, err := json.Marshal(steps)
-	if err != nil || len(changes) > maxDocumentBytes {
+	if err != nil {
 		return nil, "", fs.ErrInvalid
 	}
-	output := "markdown"
-	if source != nil {
-		output = "document"
-	}
-	data, err := editorCall("applyWiki", string(document), string(changes), output)
+	data, err := editorCall(ctx, "applyWiki", string(document), string(changes), output)
 	if err != nil {
 		return nil, "", err
 	}
@@ -113,20 +125,17 @@ func applyEditorSteps(document json.RawMessage, steps []json.RawMessage, source 
 	if err := json.Unmarshal(data, &result); err != nil {
 		return nil, "", errors.New("invalid wiki editor result")
 	}
-	if source != nil {
-		result.Markdown = *source
-	}
-	if !validWikiJSON(result.Document, maxDocumentBytes) || !validWikiMarkdown(result.Markdown) {
+	if !validWikiJSON(result.Document) || !validWikiMarkdown(result.Markdown) {
 		return nil, "", fs.ErrInvalid
 	}
 	return result.Document, result.Markdown, nil
 }
 
-func ReplaceEditorMarkdown(document json.RawMessage, markdown string) ([]json.RawMessage, error) {
-	if !validWikiJSON(document, maxDocumentBytes) || !validWikiMarkdown(markdown) {
+func ReplaceEditorMarkdown(ctx context.Context, document json.RawMessage, markdown string) ([]json.RawMessage, error) {
+	if !validWikiJSON(document) || !validWikiMarkdown(markdown) {
 		return nil, fs.ErrInvalid
 	}
-	data, err := editorCall("replaceWiki", string(document), markdown)
+	data, err := editorCall(ctx, "replaceWiki", string(document), markdown)
 	if err != nil {
 		return nil, err
 	}

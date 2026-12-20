@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"bufio"
 	"bytes"
 	"cmp"
 	"context"
@@ -15,7 +16,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
 
 	"clara/internal/db/entstore"
 	"github.com/emersion/go-imap/v2"
@@ -32,9 +32,6 @@ const (
 	automationIMAPParallel     = 4
 	automationIMAPUIDWindow    = 1024
 	automationIMAPBatch        = 20
-	automationIMAPRawLimit     = 128 << 10
-	automationIMAPBodyLimit    = 8 << 10
-	automationIMAPWireLimit    = 4 << 20
 )
 
 type imapMailboxRead struct {
@@ -74,12 +71,14 @@ func (s *Service) pollAutomationIMAP(ctx context.Context, poll AutomationIMAPPol
 	if err != nil {
 		status = storedStatus("imap_credentials_unavailable", "Could not read the IMAP credentials.")
 	} else {
-		operation, cancel := context.WithTimeout(ctx, automationIMAPTimeout)
-		result, status = readAutomationIMAP(operation, poll, password, dialAutomationIMAP)
-		if status != "" && errors.Is(operation.Err(), context.DeadlineExceeded) {
+		operation, cancel := context.WithCancelCause(ctx)
+		timer := time.AfterFunc(automationIMAPTimeout, func() { cancel(context.DeadlineExceeded) })
+		result, status = readAutomationIMAP(operation, poll, password, dialAutomationIMAP, s.Blobs.Limits().MailBytes, timer)
+		timer.Stop()
+		if status != "" && errors.Is(context.Cause(operation), context.DeadlineExceeded) {
 			status = storedStatus("imap_timeout", "The IMAP check timed out and will retry.")
 		}
-		cancel()
+		cancel(nil)
 	}
 	if ctx.Err() != nil {
 		return
@@ -103,15 +102,14 @@ func (s *Service) pollAutomationIMAP(ctx context.Context, poll AutomationIMAPPol
 
 type imapDial func(context.Context, string, int64) (net.Conn, error)
 
-func readAutomationIMAP(ctx context.Context, poll AutomationIMAPPoll, password string, dial imapDial) (imapMailboxRead, string) {
+func readAutomationIMAP(ctx context.Context, poll AutomationIMAPPoll, password string, dial imapDial, chunkBytes int, timer *time.Timer) (imapMailboxRead, string) {
 	conn, err := dial(ctx, poll.IMAPHost, poll.IMAPPort)
 	if err != nil {
 		return imapMailboxRead{}, storedStatus("imap_connect_failed", "Could not connect to the IMAP server. Check the host, port, and TLS certificate.")
 	}
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	defer stop()
-	limited := imapReadConnection{Conn: conn, reader: io.LimitReader(conn, automationIMAPWireLimit)}
-	client := imapclient.New(limited, nil)
+	client := imapclient.New(conn, nil)
 	defer client.Close()
 	if err := client.Login(poll.IMAPUsername, password).Wait(); err != nil {
 		return imapMailboxRead{}, storedStatus("imap_login_failed", "IMAP login failed. Check the username and app password.")
@@ -153,7 +151,7 @@ func readAutomationIMAP(ctx context.Context, poll AutomationIMAPPoll, password s
 		return result, ""
 	}
 
-	section := &imap.FetchItemBodySection{Peek: true, Partial: &imap.SectionPartial{Size: automationIMAPRawLimit}}
+	section := &imap.FetchItemBodySection{Peek: true, Partial: &imap.SectionPartial{Size: int64(chunkBytes)}}
 	data, err := client.Fetch(imap.UIDSetNum(uids...), &imap.FetchOptions{
 		Envelope: true, RFC822Size: true, BodySection: []*imap.FetchItemBodySection{section},
 	}).Collect()
@@ -164,20 +162,51 @@ func readAutomationIMAP(ctx context.Context, poll AutomationIMAPPoll, password s
 		return cmp.Compare(a.UID, b.UID)
 	})
 	for _, item := range data {
-		result.messages = append(result.messages, automationMail(item, section))
+		reader := &imapBodyReader{client: client, uid: item.UID, size: item.RFC822Size, chunk: int64(chunkBytes), timer: timer, data: item.FindBodySection(section)}
+		msg := automationMail(item, reader)
+		if reader.failed {
+			return imapMailboxRead{}, storedStatus("imap_read_failed", "Could not read the rest of an IMAP message. The check will retry.")
+		}
+		result.messages = append(result.messages, msg)
 	}
 	// UID FETCH skips messages expunged since the first fetch. A response
 	// with an envelope but no body still produces an event.
 	return result, ""
 }
 
-type imapReadConnection struct {
-	net.Conn
-	reader io.Reader
+// Fetch the next range only when the MIME parser needs it. Large attachments
+// after a complete plain-text body need not be transferred.
+type imapBodyReader struct {
+	client              *imapclient.Client
+	uid                 imap.UID
+	size, offset, chunk int64
+	data                []byte
+	timer               *time.Timer
+	failed              bool
 }
 
-func (c imapReadConnection) Read(p []byte) (int, error) {
-	return c.reader.Read(p)
+func (r *imapBodyReader) Read(p []byte) (int, error) {
+	if len(r.data) == 0 {
+		if r.offset >= r.size || r.offset == 0 {
+			return 0, io.EOF
+		}
+		if r.timer != nil {
+			r.timer.Reset(automationIMAPTimeout)
+		}
+		section := &imap.FetchItemBodySection{Peek: true, Partial: &imap.SectionPartial{Offset: r.offset, Size: r.chunk}}
+		parts, err := r.client.Fetch(imap.UIDSetNum(r.uid), &imap.FetchOptions{BodySection: []*imap.FetchItemBodySection{section}}).Collect()
+		if err == nil && len(parts) == 1 && parts[0].UID == r.uid {
+			r.data = parts[0].FindBodySection(section)
+		}
+		if len(r.data) == 0 {
+			r.failed = true
+			return 0, io.ErrUnexpectedEOF
+		}
+	}
+	n := copy(p, r.data)
+	r.data = r.data[n:]
+	r.offset += int64(n)
+	return n, nil
 }
 
 func dialAutomationIMAP(ctx context.Context, host string, port int64) (net.Conn, error) {
@@ -250,30 +279,28 @@ func publicIMAPAddress(addr netip.Addr) bool {
 	return true
 }
 
-func automationMail(item *imapclient.FetchMessageBuffer, section *imap.FetchItemBodySection) AutomationIMAPMessage {
+func automationMail(item *imapclient.FetchMessageBuffer, body io.Reader) AutomationIMAPMessage {
 	result := AutomationIMAPMessage{UID: int64(item.UID)}
 	if item.Envelope != nil {
-		result.Subject = imapTextLimit(item.Envelope.Subject, 512)
+		result.Subject = strings.ToValidUTF8(item.Envelope.Subject, "\uFFFD")
 		senders := make([]string, 0, len(item.Envelope.From))
 		for _, sender := range item.Envelope.From {
 			if address := sender.Addr(); address != "" {
 				senders = append(senders, address)
 			}
 		}
-		result.From = imapTextLimit(strings.Join(senders, ", "), 512)
+		result.From = strings.ToValidUTF8(strings.Join(senders, ", "), "\uFFFD")
 	}
-	raw := item.FindBodySection(section)
-	raw = raw[:min(len(raw), automationIMAPRawLimit)]
-	partial := item.RFC822Size > int64(len(raw))
-	result.Body, result.BodyStatus = imapMailBody(raw, partial)
+	result.Body, result.BodyStatus = imapMailBody(body, false)
 	return result
 }
 
-func imapMailBody(raw []byte, partial bool) (string, string) {
-	if len(raw) == 0 {
+func imapMailBody(raw io.Reader, partial bool) (string, string) {
+	buffer := bufio.NewReader(raw)
+	if _, err := buffer.Peek(1); err != nil {
 		return "", "unavailable"
 	}
-	reader, _ := mail.CreateReader(bytes.NewReader(raw))
+	reader, _ := mail.CreateReader(buffer)
 	if reader == nil {
 		return "", "unavailable"
 	}
@@ -303,12 +330,11 @@ func imapMailBody(raw []byte, partial bool) (string, string) {
 			value = imapHTMLText(body)
 		}
 		value = strings.TrimSpace(strings.ToValidUTF8(value, "\uFFFD"))
-		truncated := partialSinglePart || bodyErr != nil || len(value) > automationIMAPBodyLimit
+		truncated := partialSinglePart || bodyErr != nil
 		status := ""
 		if truncated {
 			status = "truncated"
 		}
-		value = imapTextLimit(value, automationIMAPBodyLimit)
 		if mediaType == "text/plain" {
 			return value, status
 		}
@@ -353,15 +379,4 @@ func imapHTMLText(body []byte) string {
 			}
 		}
 	}
-}
-
-func imapTextLimit(value string, maxBytes int) string {
-	value = strings.ToValidUTF8(value, "\uFFFD")
-	if len(value) <= maxBytes {
-		return value
-	}
-	for !utf8.RuneStart(value[maxBytes]) {
-		maxBytes--
-	}
-	return value[:maxBytes]
 }

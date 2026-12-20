@@ -223,7 +223,7 @@ export type ListFilesRequest = Message<"cloud.v1.ListFilesRequest"> & {
   term: string;
 
   /**
-   * Page size for searches. Omit for the original unpaged search of up to 500 entries.
+   * Search page size, up to 500. Omit for 500 matches or all direct children when listing.
    *
    * @generated from field: int32 limit = 3;
    */
@@ -1329,7 +1329,7 @@ export const StreamMessageSpeechResponseSchema: GenMessage<StreamMessageSpeechRe
  */
 export type RecognizeSpeechRequest = Message<"cloud.v1.RecognizeSpeechRequest"> & {
   /**
-   * Complete PCM16 WAV or Ogg Opus file, up to 8 MiB and 120 seconds.
+   * Complete PCM16 WAV or Ogg Opus recording within the configured ASR request limits.
    *
    * @generated from field: bytes audio = 1;
    */

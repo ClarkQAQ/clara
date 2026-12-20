@@ -3,12 +3,15 @@ package server
 import (
 	"context"
 	"log/slog"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"clara/internal/agent"
 	"clara/internal/auth"
 	"clara/internal/config"
 	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/rpc/cloud/v1/cloudv1connect"
 	"clara/internal/testutil"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -185,5 +188,68 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 	_, err = app.SendMessage(ctx, preferenceRequest(&v1.SendMessageRequest{Id: c.ID, Text: "new", RequestId: "three", Mode: "steer"}, token))
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("paused queue send accepted without decision: %v", err)
+	}
+}
+
+func TestMessageRPCDecodedByteLimit(t *testing.T) {
+	ctx := t.Context()
+	fixture := testLibrary(t, 0)
+	app := fixture.app
+	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, agent.Demo{}, 1, slog.Default())
+	host := httptest.NewServer(app.Handler(app.Auth.Config))
+	defer host.Close()
+	client := cloudv1connect.NewCloudServiceClient(host.Client(), host.URL+"/api/rpc", connect.WithProtoJSON())
+	ordinary, err := app.Agents.Create(ctx, "one", "Long message", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resident, err := app.Agents.Clara.Ensure(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	limit := app.Blobs.Limits().MessageBytes
+	for _, chat := range []string{ordinary.ID, resident.ID} {
+		if _, err := app.Agents.Submit(ctx, "one", chat, agent.SubmitInput{Text: "first"}); err != nil {
+			t.Fatal(err)
+		}
+		send := func(text string, draft *string, key string) (string, error) {
+			if chat == ordinary.ID {
+				res, err := client.SendMessage(ctx, wikiRequest(fixture, "one", &v1.SendMessageRequest{Id: chat, Text: text, Draft: draft, RequestId: key, Mode: "queue"}))
+				if err != nil {
+					return "", err
+				}
+				return res.Msg.MessageId, nil
+			}
+			res, err := client.SendClaraMessage(ctx, wikiRequest(fixture, "one", &v1.SendClaraMessageRequest{Id: chat, Text: text, Draft: draft, RequestId: key, Mode: "queue"}))
+			if err != nil {
+				return "", err
+			}
+			return res.Msg.MessageId, nil
+		}
+		body := strings.Repeat("\"\\", limit/2)
+		for _, key := range []string{"legacy", "new"} {
+			var draft *string
+			if key == "legacy" {
+				draft = &body
+			}
+			message, err := send(body, draft, key)
+			if err != nil {
+				t.Fatalf("%s: %v", key, err)
+			}
+			if again, err := send(body, draft, key); err != nil || again != message {
+				t.Fatalf("replay %s: %v", key, err)
+			}
+			queue, err := client.GetMessageQueue(ctx, wikiRequest(fixture, "one", &v1.GetMessageQueueRequest{Id: chat}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			result, err := client.UpdateMessageQueue(ctx, wikiRequest(fixture, "one", &v1.UpdateMessageQueueRequest{Id: chat, Action: "withdraw", Version: queue.Msg.Queue.Version, MessageId: message}))
+			if err != nil || result.Msg.GetWithdrawn().GetDraft() != body {
+				t.Fatalf("withdraw %s: %v", key, err)
+			}
+		}
+		if _, err := send(body+"x", nil, "over"); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("over limit: %v", err)
+		}
 	}
 }

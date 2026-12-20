@@ -45,7 +45,7 @@ func opusFixture(t *testing.T, channels uint8, samples int) []byte {
 
 func TestASRChecksAudioBeforeUpload(t *testing.T) {
 	for _, rate := range []int{8000, 16000, 22050, 24000, 32000, 44100, 48000} {
-		if _, err := Parse(wavFixture(t, rate, 2, rate)); err != nil {
+		if _, err := Parse(wavFixture(t, rate, 2, rate), 8<<20, 120); err != nil {
 			t.Fatalf("stereo %d Hz: %v", rate, err)
 		}
 	}
@@ -60,13 +60,13 @@ func TestASRChecksAudioBeforeUpload(t *testing.T) {
 		{"unsupported channels", wavFixture(t, 8000, 3, 10), ErrInvalid},
 		{"max duration", wavFixture(t, 16000, 2, 120*16000), nil},
 		{"long WAV", wavFixture(t, 8000, 1, 120*8000+1), ErrTooLong},
-		{"oversize", make([]byte, MaxFileBytes+1), ErrTooLarge},
+		{"oversize", make([]byte, 8<<20+1), ErrTooLarge},
 		{"MP3", []byte("ID3"), ErrInvalid},
 		{"bad Ogg", []byte("OggS"), ErrInvalid},
 		{"max Ogg", opusFixture(t, 1, 120*48000+ogg.DefaultPreSkip), nil},
 		{"long Ogg", opusFixture(t, 1, 120*48000+ogg.DefaultPreSkip+1), ErrTooLong},
 	} {
-		if _, err := Parse(test.data); !errors.Is(err, test.want) {
+		if _, err := Parse(test.data, 8<<20, 120); !errors.Is(err, test.want) {
 			t.Errorf("%s: %v, want %v", test.name, err, test.want)
 		}
 	}
@@ -101,7 +101,7 @@ func TestDeepSeekASRUpload(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			audio, err := Parse(data)
+			audio, err := Parse(data, 32<<20, 600)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -114,7 +114,7 @@ func TestDeepSeekASRUpload(t *testing.T) {
 }
 
 func TestDeepSeekASRErrors(t *testing.T) {
-	audio, err := Parse(wavFixture(t, 16000, 1, 32))
+	audio, err := Parse(wavFixture(t, 16000, 1, 32), 8<<20, 120)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,5 +158,80 @@ func TestDeepSeekASRErrors(t *testing.T) {
 	}
 	if _, err := provider.Recognize(ctx, audio); !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled before upload: %v", err)
+	}
+}
+
+func TestSegmentsRespectProviderAndSiteLimits(t *testing.T) {
+	const rate = 8000
+	data := wavFixture(t, rate, 2, rate*121)
+	for i := range rate * 121 {
+		binary.LittleEndian.PutUint16(data[speech.WAVHeaderBytes+i*4:], uint16(i))
+	}
+	for _, tc := range []struct {
+		maxBytes, maxSeconds, want int
+	}{
+		{32 << 20, 600, 120},
+		{32 << 20, 60, 60},
+		{speech.WAVHeaderBytes + rate*2*30, 600, 30},
+	} {
+		samples, parts := 0, 0
+		err := Segments(t.Context(), data, tc.maxBytes, tc.maxSeconds, func(audio Audio, offset int64) error {
+			if offset != int64(samples)*1000/rate || len(audio.data) > tc.maxBytes {
+				t.Fatalf("segment %d at %d ms, size %d", parts, offset, len(audio.data))
+			}
+			wav, err := speech.DecodeWAV(audio.data)
+			if err != nil || wav.SampleRate != rate || len(wav.PCM) != min(tc.want*rate, rate*121-samples)*2 {
+				t.Fatalf("segment %d: %d bytes, err %v", parts, len(wav.PCM), err)
+			}
+			for i := 0; i < len(wav.PCM); i += 2 {
+				if binary.LittleEndian.Uint16(wav.PCM[i:]) != uint16(samples) {
+					t.Fatal("left channel samples missing or out of order")
+				}
+				samples++
+			}
+			parts++
+			return nil
+		})
+		if err != nil || parts != 120/tc.want+1 || samples != rate*121 {
+			t.Fatalf("parts %d, samples %d, err %v", parts, samples, err)
+		}
+	}
+}
+
+func TestSegmentsPreserveOpusPreSkipAndCancellation(t *testing.T) {
+	var buf bytes.Buffer
+	writer, err := ogg.NewWriter(&buf, 48000, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 55 {
+		if err := writer.WritePacket([]byte{0xf8, 0xff, 0xfe}, 960); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	samples := 0
+	err = Segments(t.Context(), buf.Bytes(), 1<<20, 1, func(audio Audio, offset int64) error {
+		if offset != int64(samples)*1000/48000 {
+			t.Fatalf("unexpected offset %d", offset)
+		}
+		pcm, err := speech.DecodeWAV(audio.data)
+		if err != nil {
+			return err
+		}
+		samples += len(pcm.PCM) / 2
+		return nil
+	})
+	if err != nil || samples != 55*960-ogg.DefaultPreSkip {
+		t.Fatalf("samples %d, err %v", samples, err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	calls := 0
+	err = Segments(ctx, buf.Bytes(), 1<<20, 1, func(Audio, int64) error { calls++; cancel(); return nil })
+	if !errors.Is(err, context.Canceled) || calls != 1 {
+		t.Fatalf("calls %d, error %v", calls, err)
 	}
 }

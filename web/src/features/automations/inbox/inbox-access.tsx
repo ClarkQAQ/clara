@@ -1,5 +1,6 @@
 import { Code, ConnectError } from '@connectrpc/connect'
 import { useEffect, useRef, useState } from 'react'
+import { useLimits } from '../../../shared/api/limits'
 import { api } from '../../../shared/api/api'
 import { apiURL } from '../../../shared/api/requests'
 import { useErrorReporter } from '../../../shared/errors/error-provider'
@@ -34,6 +35,7 @@ function CopyField({ label, value, copyLabel }: { label: string; value: string; 
 
 export function InboxEndpoint({ automationId, confirm }: { automationId: string; confirm: (action: ConfirmActionOptions) => void }) {
   const [open, setOpen] = useState(false)
+  const {inbox_bytes} = useLimits()
   const address = apiURL('/automations/' + encodeURIComponent(automationId) + '/inbox').href
   const example = [
     "curl '" + address + "' \\",
@@ -51,7 +53,7 @@ export function InboxEndpoint({ automationId, confirm }: { automationId: string;
       </button>
     </div>
     <div id="automation-api-help" className="automation-api" hidden={!open}>
-      <p>向收件地址发送 POST 请求。请求体支持最多 64 KiB 的有效 JSON。填写 <code>subject</code>（标题）、<code>topic</code>（主题）和 <code>body</code>（正文）可在收件箱中显示对应信息。</p>
+      <p>向收件地址发送 POST 请求。请求体支持最多 {inbox_bytes} 字节的有效 JSON。填写 <code>subject</code>（标题）、<code>topic</code>（主题）和 <code>body</code>（正文）可在收件箱中显示对应信息。</p>
       <pre><code>{example}</code></pre>
       <p>HTTP 202 返回消息 <code>id</code>。重试同一条消息时，复用可选的 <code>Idempotency-Key</code> 可避免重复触发。规则暂停时返回 HTTP 409。</p>
     </div>

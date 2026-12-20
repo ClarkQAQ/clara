@@ -36,6 +36,8 @@ type RuntimeSetting struct {
 	TickIntervalNs int64 `json:"tick_interval_ns,omitempty"`
 	// MaxFileBytes holds the value of the "max_file_bytes" field.
 	MaxFileBytes int64 `json:"max_file_bytes,omitempty"`
+	// LimitOverrides holds the value of the "limit_overrides" field.
+	LimitOverrides jsontext.Value `json:"limit_overrides,omitempty"`
 	// TrashRetentionNs holds the value of the "trash_retention_ns" field.
 	TrashRetentionNs int64 `json:"trash_retention_ns,omitempty"`
 	// SpeechVoices holds the value of the "speech_voices" field.
@@ -60,7 +62,7 @@ func (*RuntimeSetting) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case runtimesetting.FieldSpeechVoices:
+		case runtimesetting.FieldLimitOverrides, runtimesetting.FieldSpeechVoices:
 			values[i] = new([]byte)
 		case runtimesetting.FieldRegistration, runtimesetting.FieldSSHEnabled, runtimesetting.FieldTickEnabled:
 			values[i] = new(sql.NullBool)
@@ -144,6 +146,14 @@ func (_m *RuntimeSetting) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field max_file_bytes", values[i])
 			} else if value.Valid {
 				_m.MaxFileBytes = value.Int64
+			}
+		case runtimesetting.FieldLimitOverrides:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field limit_overrides", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.LimitOverrides); err != nil {
+					return fmt.Errorf("unmarshal field limit_overrides: %w", err)
+				}
 			}
 		case runtimesetting.FieldTrashRetentionNs:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -257,6 +267,9 @@ func (_m *RuntimeSetting) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("max_file_bytes=")
 	builder.WriteString(fmt.Sprintf("%v", _m.MaxFileBytes))
+	builder.WriteString(", ")
+	builder.WriteString("limit_overrides=")
+	builder.WriteString(fmt.Sprintf("%v", _m.LimitOverrides))
 	builder.WriteString(", ")
 	builder.WriteString("trash_retention_ns=")
 	builder.WriteString(fmt.Sprintf("%v", _m.TrashRetentionNs))

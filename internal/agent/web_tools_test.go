@@ -13,6 +13,7 @@ import (
 	"clara/internal/audit"
 	"clara/internal/db/ent/event"
 	logrow "clara/internal/db/ent/requestlog"
+	"clara/internal/runtimesettings"
 	"clara/internal/testutil/toolfixture"
 	"clara/internal/toolchannel"
 	"clara/pkg/model"
@@ -223,7 +224,7 @@ func TestWebSearchRejectsInvalidArgumentsBeforeRequest(t *testing.T) {
 	for _, test := range []struct{ name, input string }{
 		{"zero count", `{"query":"fixture","count":0}`},
 		{"count over maximum", `{"query":"fixture","count":51}`},
-		{"query over maximum", `{"query":"` + strings.Repeat("搜", 129) + `"}`},
+		{"query over maximum", `{"query":"` + strings.Repeat("搜", 1025) + `"}`},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			result, err := search.Run(t.Context(), model.ToolCall{Name: "web_search", Input: test.input})
@@ -237,7 +238,62 @@ func TestWebSearchRejectsInvalidArgumentsBeforeRequest(t *testing.T) {
 	}
 }
 
-func TestWebFetchTruncatesMarkdownOnRuneBoundary(t *testing.T) {
+func TestWebSearchLimitsFollowSelectedChannel(t *testing.T) {
+	ctx := t.Context()
+	s, _, _ := testAgentTickOwner(t)
+	long := strings.Repeat("搜", 1025)
+	if _, err := s.PutTickSubscription(ctx, "one", TickSubscription{Target: long}); err != nil {
+		t.Fatalf("topic without a search channel: %v", err)
+	}
+	var calls atomic.Int32
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		limit := r.URL.Query().Get("limit")
+		if n := calls.Add(1); n == 1 && limit != "2" || n == 2 && limit != "51" {
+			t.Errorf("unexpected result count %q", limit)
+		}
+		_, _ = w.Write([]byte(`{"results":[]}`))
+	}))
+	defer upstream.Close()
+	selectChannel := func(runes, results int) {
+		s.ToolChannels = toolfixture.Enable(t, s.DB, toolchannel.Channel{
+			Kind: toolchannel.Search, Provider: "openserp", Endpoint: upstream.URL,
+			Limits: runtimesettings.ToolLimits{WebQueryRunes: runes, WebResults: results},
+		})
+	}
+	selectChannel(2, 2)
+	tools, _, err := s.prepareTools(ctx, &job{account: "one", kind: "ordinary"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	search := knowledgeFixtureTool(t, tools, "web_search")
+	requirePromptText(t, search.Info().Description, "2 characters", "2 results")
+	check := func(input string, wantError bool) {
+		t.Helper()
+		result, err := search.Run(ctx, model.ToolCall{Name: "web_search", Input: input})
+		if err != nil || result.IsError != wantError {
+			t.Fatalf("search: %+v, %v", result, err)
+		}
+	}
+	check(`{"query":"查询"}`, false)
+	check(`{"query":"查询词"}`, true)
+	check(`{"query":"查询","count":3}`, true)
+	if _, err := s.PutTickSubscription(ctx, "one", TickSubscription{Target: "查询词"}); err != ErrInvalid {
+		t.Fatalf("overlong topic: %v", err)
+	}
+	if _, err := s.PutTickSubscription(ctx, "one", TickSubscription{Target: "https://example.org/updates"}); err != nil {
+		t.Fatalf("URL treated as search keywords: %v", err)
+	}
+	selectChannel(1025, 51)
+	check(`{"query":"`+long+`","count":51}`, false)
+	if _, err := s.PutTickSubscription(ctx, "one", TickSubscription{Target: long}); err != nil {
+		t.Fatalf("topic at the selected channel's limit: %v", err)
+	}
+	if count, err := s.DB.RequestLog.Query().Where(logrow.KindEQ("web_search")).Count(ctx); err != nil || count != 2 || calls.Load() != 2 {
+		t.Fatalf("expected two valid searches, logs=%d calls=%d err=%v", count, calls.Load(), err)
+	}
+}
+
+func TestWebFetchPreservesMarkdownPastOldLimit(t *testing.T) {
 	const contentLimit = 128 << 10
 	page := strings.Repeat("界", contentLimit/3+1)
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -255,7 +311,7 @@ func TestWebFetchTruncatesMarkdownOnRuneBoundary(t *testing.T) {
 			continue
 		}
 		result, err := item.Run(t.Context(), model.ToolCall{Name: "web_fetch", Input: `{"url":"https://example.com"}`})
-		if err != nil || result.IsError || !utf8.ValidString(result.Content) || strings.Count(result.Content, "界") != contentLimit/3 || !strings.Contains(strings.ToLower(result.Content), "truncated") {
+		if err != nil || result.IsError || !utf8.ValidString(result.Content) || !strings.HasSuffix(result.Content, page) {
 			t.Fatalf("unexpected truncated fetch result: bytes=%d, runes=%d, tool error=%t, err=%v", len(result.Content), strings.Count(result.Content, "界"), result.IsError, err)
 		}
 		return

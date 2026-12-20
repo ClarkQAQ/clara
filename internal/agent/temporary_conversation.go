@@ -3,7 +3,6 @@ package agent
 import (
 	"context"
 	"encoding/json"
-	"time"
 
 	"clara/internal/apperror"
 	"clara/internal/db/ent"
@@ -18,8 +17,6 @@ import (
 )
 
 var ErrTemporaryConversation = apperror.New("temporary_chat_unsaved", "Save the temporary chat to history first")
-
-const temporaryConversationIdleLimit = 24 * time.Hour
 
 func (s *Service) CreateTemporaryConversation(ctx context.Context, account, title, request string, meta ...json.RawMessage) (*ent.Conversation, error) {
 	return s.createConversation(ctx, account, title, "", false, "", request, true, ModelSelection{}, ConversationCreationOptions{}, meta...)
@@ -137,7 +134,7 @@ func (s *Service) deleteTemporaryConversation(ctx context.Context, tx *ent.Tx, v
 }
 
 func (s *Service) PruneTemporaryConversations(ctx context.Context) error {
-	cutoff := now() - temporaryConversationIdleLimit.Milliseconds()
+	cutoff := now() - s.Blobs.Limits().TemporaryTTL.Milliseconds()
 	pending, err := s.DB.Conversation.Query().Where(conversation.TemporaryEQ(true), conversation.UpdatedAtLTE(cutoff)).
 		Select(conversation.FieldID, conversation.FieldAccountID).Order(conversation.ByID()).All(ctx)
 	if err != nil {

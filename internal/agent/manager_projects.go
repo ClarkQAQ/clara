@@ -17,7 +17,7 @@ type manageProject struct {
 	FolderEntryID     *string  `json:"folder_entry_id,omitempty" jsonschema:"ID of a directory in the account workspace returned by stat or mkdir."`
 	Pinned            *bool    `json:"pinned,omitempty"`
 	Collapsed         *bool    `json:"collapsed,omitempty"`
-	KnowledgeSpaceIDs []string `json:"knowledge_space_ids,omitempty" jsonschema:"Up to 10 reference spaces; use an empty array to clear them."`
+	KnowledgeSpaceIDs []string `json:"knowledge_space_ids,omitempty" jsonschema:"Reference spaces. Use an empty array to clear them."`
 }
 
 type managedProjectChange struct {

@@ -1,3 +1,4 @@
+import { wikiMarkdownLimitError } from '../../documents/editor/wiki-markdown-limit'
 import { Code, ConnectError } from '@connectrpc/connect'
 import type { Node, Schema } from 'prosemirror-model'
 import { EditorState, type Plugin } from 'prosemirror-state'
@@ -6,7 +7,7 @@ import { DisplayError, errorMessage } from '../../../shared/errors/errors'
 import { knowledgeApi } from '../knowledge-api'
 import type { KnowledgeSpace } from '../../../rpc/cloud/v1/knowledge_spaces_pb'
 import type { MarkdownSnapshot, WikiEditorDocument, WikiEditorMode, WikiEditorSession, WikiSyncStatus } from '../../documents/editor/wiki-collaboration'
-import { maxWikiMarkdownBytes, parseWikiMarkdown, serializeWikiMarkdown, updateWikiSource } from '../../documents/editor/wiki-document'
+import { parseWikiMarkdown, serializeWikiMarkdown, updateWikiSource } from '../../documents/editor/wiki-document'
 
 function snapshot(space: KnowledgeSpace): MarkdownSnapshot {
   return {revision:space.metadataRevision, markdown:space.markdown ?? ''}
@@ -240,8 +241,9 @@ export class SpaceWikiSession implements WikiEditorSession {
     if (signal.aborted || !this.view) return false
     const doc = this.view.state.doc
     const markdown = this.currentMarkdown()
-    if (new TextEncoder().encode(markdown).length > maxWikiMarkdownBytes) {
-      this.failure = 'Markdown 正文大小超过 256 KiB，请缩减正文后重试。'
+    const limitError = wikiMarkdownLimitError(markdown)
+    if (limitError) {
+      this.failure = limitError
       return false
     }
     const {id:spaceId,name,description,metadataRevision:baseMetadataRevision} = this.space

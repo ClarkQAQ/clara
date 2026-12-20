@@ -3,6 +3,7 @@ package fs_test
 import (
 	"context"
 	"errors"
+	"io"
 	"reflect"
 	"strings"
 	"testing"
@@ -77,11 +78,11 @@ type failingSearchFS struct {
 	rootFailure bool
 }
 
-func (f failingSearchFS) ReadFile(ctx context.Context, p clarafs.Path, limit int64) ([]byte, error) {
+func (f failingSearchFS) Open(ctx context.Context, p clarafs.Path) (io.ReadCloser, error) {
 	if p == "/root.go" {
 		return nil, errors.New("fixture read failure")
 	}
-	return f.FS.ReadFile(ctx, p, limit)
+	return f.FS.Open(ctx, p)
 }
 
 func (f failingSearchFS) ReadDir(ctx context.Context, p clarafs.Path) ([]clarafs.Entry, error) {

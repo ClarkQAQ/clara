@@ -1,12 +1,14 @@
 package agent
 
 import (
+	"bytes"
 	"context"
 	"image"
 	"strings"
 	"testing"
 
 	"clara/internal/relay"
+	"clara/internal/runtimesettings"
 	"clara/pkg/model"
 )
 
@@ -23,7 +25,8 @@ func TestTaskMediaUsesSelectedModel(t *testing.T) {
 			chat := ordinaryTest(t, s)
 			models := captureTaskModels(t, s,
 				relay.Model{ID: "text", InternalEnabled: true, Modalities: []string{"text"}},
-				relay.Model{ID: "vision", InternalEnabled: true, Modalities: []string{"text", "image"}},
+				relay.Model{ID: "vision", InternalEnabled: true, Modalities: []string{"text", "image"},
+					Limits: runtimesettings.ModelLimits{ImageEdge: 8}},
 			)
 			parent, child := models[test.parent], models[test.child]
 
@@ -49,7 +52,7 @@ func TestTaskMediaUsesSelectedModel(t *testing.T) {
 				case vision && pdf && step == 1:
 					return knowledgeFixtureCall(t, pdfInfoToolName, map[string]any{"path": "scan.pdf"}), nil
 				case vision && pdf && step == 2:
-					return knowledgeFixtureCall(t, pdfPageToolName, map[string]any{"path": "scan.pdf", "page": 2, "width": 800}), nil
+					return knowledgeFixtureCall(t, pdfPageToolName, map[string]any{"path": "scan.pdf", "page": 2}), nil
 				case vision && step == 1:
 					return knowledgeFixtureCall(t, imageViewToolName, map[string]any{"path": "scan.png"}), nil
 				}
@@ -99,6 +102,10 @@ func TestTaskMediaUsesSelectedModel(t *testing.T) {
 				images := imageParts(child.calls[len(child.calls)-1].Prompt)
 				if len(images) != 1 || !strings.HasPrefix(images[0].MediaType, "image/") || len(images[0].Data) == 0 {
 					t.Fatal("vision child did not receive the requested image")
+				}
+				config, _, err := image.DecodeConfig(bytes.NewReader(images[0].Data))
+				if err != nil || max(config.Width, config.Height) != 8 {
+					t.Fatalf("child image %dx%d did not use its model's long side limit: %v", config.Width, config.Height, err)
 				}
 			}
 		})

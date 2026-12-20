@@ -14,6 +14,8 @@ import { field } from '../../../shared/ui/forms/form-data'
 import { PanelStatus, usePanel } from '../../../shared/ui/forms/panels'
 import { RuntimeSpeechSettingsSchema, type RuntimeSpeechSettings, type ToolChannel } from '../../../rpc/cloud/v1/runtime_settings_pb'
 import { SettingRow, SettingsGroup, SettingsTabPanels, StatusLabel } from '../../../shared/ui/forms/settings-components'
+import { ProcessingLimits, scopeOverrides } from './processing-limits'
+import { LimitLabel } from '../system/limit-fields'
 import { toolKinds, toolProviderLabel, type ToolKind } from '../../billing/tool-rights'
 
 const choices = {search: ['deepseek', 'openserp'], speech: ['deepseek', 'breeze'], asr: ['deepseek'], document: ['deepseek']} as const
@@ -52,7 +54,7 @@ export function ToolChannels({heading}: {heading: AdminHeading}) {
         ]}))} />}
     </SettingsTabPanels>
     {edit && data && <ChannelEditor kind={tab} value={edit === 'new' ? undefined : edit}
-      currency={data.billingCurrency} close={() => setEdit(undefined)} refresh={refresh} />}
+      defaults={data.defaultLimits} currency={data.billingCurrency} close={() => setEdit(undefined)} refresh={refresh} />}
     {remove && <ConfirmAction close={() => setRemove(undefined)} action={{
       title: '删除工具渠道', description: '删除「' + remove.name + '」及其配置？', label: '删除渠道', danger: true,
       run: async () => {
@@ -63,8 +65,8 @@ export function ToolChannels({heading}: {heading: AdminHeading}) {
   </>
 }
 
-function ChannelEditor({kind, value, currency, close, refresh}: {
-  kind: ToolKind; value?: ToolChannel; currency: string; close: () => void; refresh: () => Promise<void>
+function ChannelEditor({kind, value, defaults, currency, close, refresh}: {
+  kind: ToolKind; value?: ToolChannel; defaults: Record<string, bigint>; currency: string; close: () => void; refresh: () => Promise<void>
 }) {
   const [provider, choose] = useState(value?.provider ?? choices[kind][0])
   const [fetch, setFetch] = useState(value?.fetchEnabled ?? false)
@@ -80,6 +82,7 @@ function ChannelEditor({kind, value, currency, close, refresh}: {
         id: value?.id, revision: value?.revision, kind, provider, name: field(form, 'name'), enabled: form.has('enabled'),
         endpoint: field(form, 'endpoint'), secret: form.has('secret') ? field(form, 'secret') : undefined,
         price: field(form, 'price'), fetchEnabled: fetch, fetchPrice: fetch ? field(form, 'fetchPrice') : value?.fetchPrice,
+        limitOverrides: scopeOverrides(form, kind),
         voice: kind === 'speech' ? speechValues(form) : undefined,
         wsUrl: field(form, 'wsUrl'), filterMarkdown: form.has('filterMarkdown'),
       }})
@@ -116,6 +119,17 @@ function ChannelEditor({kind, value, currency, close, refresh}: {
       actions={deepseek && <Switch label="过滤 Markdown" name="filterMarkdown" defaultChecked={value?.filterMarkdown ?? true} />}>
       <SpeechFields key={provider} settings={voice} deepseek={deepseek} />
     </SettingsGroup>}
+    <ProcessingLimits scope={kind} defaults={defaults} overrides={value?.limitOverrides}>
+      {kind === 'speech' && <>
+        <SettingRow label={<LimitLabel label="请求超时" description="等待语音服务完成单次合成请求的最长时间。" />} className="runtime-setting-field">
+          <DurationInput name="requestTimeout" label="请求超时" value={voice.requestTimeout} />
+        </SettingRow>
+        <SettingRow label={<LimitLabel label="单次合成音频上限" description="一次合成请求返回的音频总大小，超过时停止接收。" />}
+          description="不限填 0" className="runtime-setting-field">
+          <ByteSizeInput name="maxAudioBytes" label="单次合成音频上限" value={voice.maxAudioBytes} />
+        </SettingRow>
+      </>}
+    </ProcessingLimits>
   </EditDialog>
 }
 
@@ -185,11 +199,5 @@ function SpeechFields({settings, deepseek}: {settings: RuntimeSpeechSettings; de
       </SettingRow>
       <IntegerSetting name="seed" label="采样种子" value={settings.seed} signed />
     </>}
-    <SettingRow label="请求超时" className="runtime-setting-field">
-      <DurationInput name="requestTimeout" label="请求超时" value={settings.requestTimeout} />
-    </SettingRow>
-    <SettingRow label="单次合成音频上限" description="不限填 0" className="runtime-setting-field">
-      <ByteSizeInput name="maxAudioBytes" label="单次合成音频上限" value={settings.maxAudioBytes} />
-    </SettingRow>
   </>
 }

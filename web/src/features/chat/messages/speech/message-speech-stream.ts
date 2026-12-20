@@ -30,7 +30,7 @@ export async function streamMessageSpeech(
     receivedBytes += chunk.byteLength
     if (!player || receivedBytes <= messageSpeechCacheByteLimit) chunks.push(chunk)
     else chunks.length = 0
-    player?.append(chunk)
+    await player?.append(chunk)
   }
 
   signal.throwIfAborted()

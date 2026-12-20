@@ -78,20 +78,14 @@ func (s *Store) ConversationWorkspaceFiles(ctx context.Context, tx *ent.Tx, acco
 	if err != nil {
 		return nil, err
 	}
-	const limit = 10000
-	rows, err := query.WithBlob().Limit(limit + 1).All(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if len(rows) > limit {
-		return nil, errors.New("directory entry limit exceeded")
-	}
-	content := make([]DownloadContent, 0, len(rows))
-	for _, row := range rows {
-		entry := nodeEntry(row)
+	content := make([]DownloadContent, 0)
+	err = visitFilesByPath(ctx, query, func(entry fileEntry) {
 		if IsConversationFilePath(entry.Path) {
 			content = append(content, DownloadContent{Entry: entry.Entry, Revision: *entry.digest, checksum: entry.checksum})
 		}
+	})
+	if err != nil {
+		return nil, err
 	}
 	return content, nil
 }
@@ -246,7 +240,10 @@ func (s *Store) snapshotConversationFile(ctx context.Context, tx *ent.Tx, accoun
 
 // WriteConversationFile stores generated content together with its publishing operation.
 func (s *Store) WriteConversationFile(ctx context.Context, account, conversation, title, targetPath string, body []byte, after func(*ent.Tx) error) error {
-	if conversation == "" || !IsConversationFilePath(targetPath) || int64(len(body)) > s.MaxFileBytes() {
+	if err := s.CheckFile(body); err != nil {
+		return err
+	}
+	if conversation == "" || !IsConversationFilePath(targetPath) {
 		return fs.ErrInvalid
 	}
 	scope := s.Scope(ConversationFiles)
@@ -310,7 +307,7 @@ func parseConversationFileCursor(cursor string) (int64, int64, error) {
 
 func (s *Store) ListConversationFiles(ctx context.Context, account, term, cursor string, limit int) ([]ConversationFile, string, error) {
 	term = strings.ToLower(strings.TrimSpace(term))
-	if len(term) > 512 || len(cursor) > 64 || limit < 1 || limit > 100 {
+	if len(term) > s.Limits().SearchBytes || len(cursor) > 64 || limit < 1 || limit > 100 {
 		return nil, "", fs.ErrInvalid
 	}
 	modified, after, err := parseConversationFileCursor(cursor)
@@ -332,7 +329,7 @@ func (s *Store) ListConversationFiles(ctx context.Context, account, term, cursor
 func (s *Store) SearchConversationWorkspaceFiles(ctx context.Context, account, conversation, name, term, cursor string, limit int) (SearchPage, error) {
 	var page SearchPage
 	term = strings.ToLower(strings.TrimSpace(term))
-	if term == "" || len(term) > 512 || !utf8.ValidString(term) || len(cursor) > 64 || limit < 1 || limit > 100 {
+	if term == "" || len(term) > s.Limits().SearchBytes || !utf8.ValidString(term) || len(cursor) > 64 || limit < 1 || limit > 100 {
 		return page, fs.ErrInvalid
 	}
 	if IsLibraryAttachmentPath(name) {

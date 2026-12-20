@@ -1,7 +1,7 @@
+import { getLimits, refreshLimits } from '../../../../shared/api/limits'
 import { DisplayError } from '../../../../shared/errors/errors'
 
 const sampleRate = 16000
-const maxSeconds = 120
 export const waveformRate = 12
 
 function encodeDictationWav(samples: Float32Array) {
@@ -57,7 +57,6 @@ function microphoneError(error: unknown) {
 
 type CaptureEvents = {
   level: (volume: number) => void
-  limit: () => void
   failed: (error: unknown) => void
 }
 
@@ -70,13 +69,11 @@ export async function startDictationAudio(signal: AbortSignal, events: CaptureEv
   let source: MediaStreamAudioSourceNode | undefined
   let processor: AudioWorkletNode | undefined
   let stream: MediaStream | undefined
-  let timer: ReturnType<typeof setTimeout> | undefined
   let closed = false
 
   function release() {
     closed = true
     signal.removeEventListener('abort', release)
-    clearTimeout(timer)
     if (processor) {
       processor.onprocessorerror = null
       processor.port.onmessage = null
@@ -119,30 +116,60 @@ export async function startDictationAudio(signal: AbortSignal, events: CaptureEv
     })
     processor.onprocessorerror = interrupted
     const rate = context.sampleRate
-    const samples = new Float32Array(rate * maxSeconds)
+    const blocks: Float32Array[] = []
+    let samples = new Float32Array(rate)
+    let position = 0
     const interval = Math.round(rate / waveformRate)
     let length = 0
     let peak = 0
     processor.port.onmessage = ({data}: MessageEvent<Float32Array>) => {
       if (closed) return
-      const count = Math.min(data.length, samples.length - length)
-      samples.set(data.subarray(0, count), length)
-      for (let i = 0; i < count; i++) {
+      for (let i = 0; i < data.length; i++) {
+        samples[position++] = data[i]
+        if (position === samples.length) {
+          blocks.push(samples)
+          samples = new Float32Array(rate)
+          position = 0
+        }
         peak = Math.max(peak, Math.abs(data[i]))
         if (++length % interval === 0) {
           events.level(peak)
           peak = 0
         }
       }
-      if (length === samples.length) events.limit()
     }
     source.connect(processor)
-    timer = setTimeout(events.limit, maxSeconds * 1000)
-    return async () => {
+    return async function* recordings() {
       release()
-      const audio = await resample(samples.subarray(0, length), rate)
+      if (!length) throw new DisplayError('未录到声音，请重试')
+      await refreshLimits(signal)
       signal.throwIfAborted()
-      return encodeDictationWav(audio)
+      const limits = getLimits()
+      const maxSamples = Math.min(sampleRate * limits.asr_seconds, Math.floor((limits.asr_bytes - 44) / 2))
+      if (maxSamples < 1) throw new DisplayError('语音识别容量不足，无法录制 WAV 音频')
+      const segmentSize = Math.max(1, Math.floor(maxSamples * rate / sampleRate))
+      blocks.push(samples.subarray(0, position))
+      let block = 0
+      let offset = 0
+      while (length > 0) {
+        signal.throwIfAborted()
+        const part = new Float32Array(Math.min(length, segmentSize))
+        for (let i = 0; i < part.length;) {
+          const data = blocks[block]
+          const count = Math.min(part.length - i, data.length - offset)
+          part.set(data.subarray(offset, offset + count), i)
+          i += count
+          offset += count
+          if (offset === data.length) {
+            delete blocks[block++]
+            offset = 0
+          }
+        }
+        length -= part.length
+        const audio = await resample(part, rate)
+        signal.throwIfAborted()
+        yield encodeDictationWav(audio)
+      }
     }
   } catch (error) {
     if (!closed) release()

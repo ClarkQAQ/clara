@@ -20,9 +20,10 @@ export const durationUnits: readonly SettingUnit[] = [
 
 export const byteSizeUnits: readonly SettingUnit[] = [
   {value: 'B', label: 'B', factor: 1n},
-  {value: 'M', label: 'M', factor: 1n << 20n},
-  {value: 'G', label: 'G', factor: 1n << 30n},
-  {value: 'T', label: 'T', factor: 1n << 40n},
+  {value: 'K', label: 'KiB', factor: 1n << 10n},
+  {value: 'M', label: 'MiB', factor: 1n << 20n},
+  {value: 'G', label: 'GiB', factor: 1n << 30n},
+  {value: 'T', label: 'TiB', factor: 1n << 40n},
 ]
 const byteSizeDisplayUnits = [...byteSizeUnits].reverse()
 

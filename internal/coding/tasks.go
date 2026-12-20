@@ -60,7 +60,7 @@ func (c *Conversation) buildTask(ctx context.Context, spec tool.TaskSpec, scope 
 	default:
 		return tool.TaskSetup{}, errs.New(errs.CodeInvalidArgument, "use general, explorer, reviewer or a configured external ACP role")
 	}
-	items = append(items, c.command(c.commands.ExecCommand(), "task:"+spec.Name), c.command(c.commands.WriteStdin(), "task:"+spec.Name))
+	items = append(items, tool.ReadOutput(), c.command(c.commands.ExecCommand(), "task:"+spec.Name), c.command(c.commands.WriteStdin(), "task:"+spec.Name))
 	items = hostPathTools(items)
 	assignment := prompt.Fragment{Kind: "task_assignment", Source: "host task manager", Scope: spec.Name, Lifecycle: "session", Role: modelapi.MessageRoleUser, Text: jsonText(struct {
 		Name, Role    string

@@ -13,7 +13,7 @@ func (s *Commands) ExecCommand() Tool {
 	type input struct {
 		Command        string `json:"command" description:"shell command"`
 		Workdir        string `json:"workdir,omitempty" description:"working directory"`
-		TimeoutSeconds int    `json:"timeout_seconds,omitempty" description:"total runtime limit in seconds; default and maximum 600"`
+		TimeoutSeconds int    `json:"timeout_seconds,omitempty" description:"total runtime limit in seconds; default 600, maximum 86400"`
 		YieldTimeMS    int    `json:"yield_time_ms,omitempty" description:"wait in milliseconds before returning a session_id; default 5000, maximum 30000"`
 		TTY            bool   `json:"tty,omitempty" description:"request a terminal"`
 	}
@@ -28,7 +28,10 @@ func (s *Commands) ExecCommand() Tool {
 		}
 		timeout := time.Duration(in.TimeoutSeconds) * time.Second
 		noTimeout := s.NoDefaultTimeout && in.TimeoutSeconds == 0
-		if in.TimeoutSeconds <= 0 || in.TimeoutSeconds > 600 {
+		if in.TimeoutSeconds < 0 || in.TimeoutSeconds > 86400 {
+			return ErrorResult("timeout_seconds must be between 1 and 86400 or omitted"), nil
+		}
+		if in.TimeoutSeconds == 0 {
 			timeout = 10 * time.Minute
 		}
 		s.mu.Lock()
@@ -57,17 +60,18 @@ func (s *Commands) ExecCommand() Tool {
 			}
 		}()
 		process, err := s.Runner.Start(processCtx, Spec{
-			Command: in.Command, Workdir: in.Workdir, Timeout: timeout, NoTimeout: noTimeout, TTY: in.TTY,
+			Command: in.Command, Workdir: in.Workdir, Timeout: timeout, NoTimeout: noTimeout, TTY: in.TTY, MaxOutput: s.BufferBytes,
 		})
 		if err != nil {
 			return ErrorResult(err.Error()), nil
 		}
 		poll, err := process.Poll(ctx, commandWait(in.YieldTimeMS, 5*time.Second))
 		if err != nil || !poll.Running {
-			if err := errors.Join(err, process.Close()); err != nil {
-				return Result{}, err
+			err = errors.Join(err, process.Close())
+			if ctx.Err() != nil {
+				return Result{}, errors.Join(ctx.Err(), err)
 			}
-			return pollResult("", poll), nil
+			return pollResult("", poll, err), nil
 		}
 		if !stop() || processCtx.Err() != nil {
 			return Result{}, errors.Join(ctx.Err(), processCtx.Err(), process.Close())
@@ -84,11 +88,11 @@ func (s *Commands) ExecCommand() Tool {
 		s.mu.Unlock()
 		keep = true
 		_ = s.Refresh(context.WithoutCancel(ctx))
-		return s.result(TextResult(fmt.Sprintf("session_id: %s\n%s", sessionID, renderPoll("", poll))), sessionID), nil
+		return s.result(pollResult(fmt.Sprintf("session_id: %s\n", sessionID), poll, nil), sessionID), nil
 	})
 	if s.NoDefaultTimeout {
 		value := tool.(*optionalTool)
-		description := "optional total runtime limit in seconds, up to 600; omission means no total deadline in this host"
+		description := "optional total runtime limit in seconds, up to 86400; omission means no total deadline in this host"
 		value.info.Parameters["timeout_seconds"].(map[string]any)["description"] = description
 		value.info.InputSchema["properties"].(map[string]any)["timeout_seconds"].(map[string]any)["description"] = description
 		value.info.Description += " Omitted timeout_seconds sets no total deadline in this host."

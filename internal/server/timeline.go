@@ -352,17 +352,19 @@ func timelineProcess(ctx context.Context, tx *ent.Tx, id string, turns []*ent.Ru
 		}
 	}
 	events := tx.Event.Query().Where(event.ConversationIDEQ(id), event.TurnIDIn(turnIDs...))
-	var transitions []struct {
-		TurnID string `json:"turn_id"`
-		Min    int64
+	type runStart struct {
+		TurnID       string `json:"turn_id"`
+		FirstAt      int64  `json:"min"`
+		LastSequence int64  `json:"max"`
 	}
+	var transitions []runStart
 	if err := events.Clone().Where(event.KindEQ("state"), event.BodyEQ("running")).GroupBy(event.FieldTurnID).
-		Aggregate(ent.Min(event.FieldCreatedAt)).Scan(ctx, &transitions); err != nil {
+		Aggregate(ent.Min(event.FieldCreatedAt), ent.Max(event.FieldID)).Scan(ctx, &transitions); err != nil {
 		return nil, nil, err
 	}
-	started := make(map[string]int64, len(transitions))
+	started := make(map[string]runStart, len(transitions))
 	for _, row := range transitions {
-		started[row.TurnID] = row.Min
+		started[row.TurnID] = row
 	}
 	result := make([]*v1.Turn, 0, len(turns))
 	for _, row := range turns {
@@ -376,13 +378,13 @@ func timelineProcess(ctx context.Context, tx *ent.Tx, id string, turns []*ent.Ru
 		failure, detail := storedError(row.Error)
 		result = append(result, &v1.Turn{Id: row.ID, State: string(row.State), Error: failure, ErrorDetail: detail, Mode: mode, RuntimeMode: row.RuntimeMode,
 			RequiresConfirmation: row.State == run.StateInterrupted && !row.Acknowledged,
-			StartedAt:            started[row.ID], FinishedAt: row.FinishedAt})
+			StartedAt:            started[row.ID].FirstAt, FinishedAt: row.FinishedAt})
 	}
 	kinds := event.KindIn("tool", "tool.call", "tool.result", "resume", "question", "question.async", "question.answered",
 		"question.canceled", "step", "step.text", "progress", "task", "task.wait", "task.wait_end", "team", "runtime", "plan", "channel.interrupted", "channel.retry",
 		"model.start", "model.end", agent.ModelRetryEvent, agent.ModelRetryEndEvent, agent.ModelPartialEvent, "reasoning.summary", "reasoning.text")
 	if turns[0].Kind == run.KindOrdinary {
-		kinds = event.Or(kinds, event.KindEQ("message"))
+		kinds = event.Or(kinds, event.KindIn("message", agent.UserStopEvent))
 	}
 	rows, err := events.Where(event.Or(kinds, event.And(event.KindEQ("reasoning.preview"), event.TurnIDIn(running...)),
 		event.And(event.KindEQ("text.delta"), event.TurnIDIn(active...), afterProcessBoundary))).
@@ -395,6 +397,10 @@ func timelineProcess(ctx context.Context, tx *ent.Tx, id string, turns []*ent.Ru
 	}
 	var process []*v1.Event
 	for _, row := range rows {
+		// Continuing a turn reuses its ID and supersedes the previous stop.
+		if row.Kind == agent.UserStopEvent && row.ID <= started[row.TurnID].LastSequence {
+			continue
+		}
 		if row.Kind == "message" {
 			if row.Body != "" {
 				process = append(process, &v1.Event{Sequence: row.ID, TurnId: row.TurnID, Kind: "steer", Text: row.Body})

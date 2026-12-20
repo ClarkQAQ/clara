@@ -115,7 +115,7 @@ func TestMessageSpeechTextExcludesAttachmentMessagesAndLinks(t *testing.T) {
 		{"links only", ent.Message{Role: "assistant", Body: "[\u7ed3\u679c\u8868](attachment:file_1)"}, ""},
 		{"file", ent.Message{Role: "assistant", Body: "\u65e7\u540d\u79f0", Attachment: json.RawMessage("{\"name\":\"\u65e7\u540d\u79f0\"}")}, ""},
 		{"user", ent.Message{Role: "user", Body: "\u4f60\u597d"}, ""},
-		{"oversize UTF-8", ent.Message{Role: "assistant", Body: strings.Repeat("\u4f60", maxSpeechTextBytes/3+1)}, ""},
+		{"oversize UTF-8", ent.Message{Role: "assistant", Body: strings.Repeat("\u4f60", 6000)}, strings.Repeat("\u4f60", 6000)},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			if actual := MessageSpeechText(&test.row); actual != test.want {

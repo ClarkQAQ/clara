@@ -93,6 +93,11 @@ func TestMessageSendTypedAttachmentsAndLegacyReplay(t *testing.T) {
 	}
 	countTest(t, 0, s.DB.ChannelDelivery.Query().Where(channeldelivery.TurnIDEQ(j.turn)))
 	countTest(t, 0, s.DB.Message.Query().Where(message.TurnIDEQ(j.turn), message.RoleEQ("assistant")))
+	many := base + strings.Repeat(document+",", 10) + document + "]}"
+	readReceipt(send("eleven", many))
+	readReceipt(send("eleven", many))
+	countTest(t, 1, s.DB.ChannelDelivery.Query().Where(channeldelivery.TurnIDEQ(j.turn)))
+	countTest(t, 11, s.DB.Message.Query().Where(message.TurnIDEQ(j.turn), message.RoleEQ("assistant")))
 	awaited := 0
 	s.AwaitChannelDelivery = func(ctx context.Context, conversationID, turn, key string) string {
 		awaited++
@@ -118,7 +123,7 @@ func TestMessageSendTypedAttachmentsAndLegacyReplay(t *testing.T) {
 	if err != nil || strings.Contains(string(delivery.Files), "send_type") {
 		t.Fatalf("legacy record changed format: %+v, %v", delivery, err)
 	}
-	countTest(t, 2, s.DB.ChannelDelivery.Query().Where(channeldelivery.TurnIDEQ(j.turn)))
+	countTest(t, 3, s.DB.ChannelDelivery.Query().Where(channeldelivery.TurnIDEQ(j.turn)))
 }
 
 func TestMessageSendToolReturnsChannelReceiptAfterCommit(t *testing.T) {

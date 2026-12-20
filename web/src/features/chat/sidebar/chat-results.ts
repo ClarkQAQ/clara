@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { messageDisplayText } from '../timeline/process/agent-turn-groups'
+import { useLimits } from '../../../shared/api/limits'
 import { api } from '../../../shared/api/api'
 import { useCursor } from '../../../shared/lib/use-cursor'
 import type { Conversation, SearchHit } from '../../../rpc/cloud/v1/conversations_pb'
@@ -78,14 +79,14 @@ export function matchChats(conversations: readonly Conversation[], term: string,
 
 export function useChatResults(conversations: readonly Conversation[] | undefined, query: string) {
   const term = query.trim()
-  const valid = new TextEncoder().encode(term).length <= 512
+  const valid = new TextEncoder().encode(term).length <= useLimits().search_bytes
   const enabled = !!conversations && !!term && valid
-  const messages = useCursor<SearchHit>(enabled ? term : '', async (_, signal) => {
+  const messages = useCursor<SearchHit>(enabled ? term : '', async (cursor, signal) => {
     if (!enabled) return {items: [], cursor: ''}
-    const {hits} = await api.searchMessages({term}, {signal})
-    return {items: hits, cursor: ''}
+    const {hits, nextCursor} = await api.searchMessages({term, cursor, groupByConversation: true}, {signal})
+    return {items: hits, cursor: nextCursor}
   }, enabled ? 180 : 0)
   const items = useMemo(() => valid && conversations ? matchChats(conversations, term, messages.items) : [],
     [conversations, term, valid, messages.items])
-  return {items, busy: enabled && messages.busy, error: !!messages.error, retry: messages.refresh, valid}
+  return {items, busy: enabled && messages.busy, error: !!messages.error, retry: messages.refresh, cursor: messages.cursor, more: messages.more, valid}
 }

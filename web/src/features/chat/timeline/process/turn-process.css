@@ -4,7 +4,7 @@
 .turn-time button, .tool-group summary, .tool-row, .turn-activity { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 0; text-align: start; }
 .turn-time button:hover, .tool-group summary:hover, button.tool-row:hover { color: var(--foreground); }
 .turn-process:not(:empty) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 11px 0; }
-.turn-process > .mine[data-timeline-message] { margin-bottom: 0; }
+.turn-process > [data-timeline-message] { margin-bottom: 0; }
 .turn-progress { line-height: 1.6; }
 .turn-partial { min-width: 0; margin-block: 12px; overflow-wrap: anywhere; }
 .thinking-status, .turn-retry-status { width: fit-content; margin: 10px 0 4px; color: var(--muted); font-size: 14px; }

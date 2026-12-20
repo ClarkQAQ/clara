@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
-	"slices"
 	"sort"
 	"time"
+	"unicode/utf8"
 
 	"clara/pkg/util/errs"
 )
@@ -48,10 +48,16 @@ func (c *capture) snapshot() (string, int64) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if !c.snapshotValid {
-		c.snapshotValue = string(c.data)
+		start := max(0, len(c.data)-c.cap)
+		for start < len(c.data) && !utf8.RuneStart(c.data[start]) {
+			start++
+		}
+		end := completeUTF8End(c.data)
+		c.snapshotValue = string(c.data[min(start, end):end])
+		c.snapshotOffset = c.dropped + int64(start)
 		c.snapshotValid = true
 	}
-	return c.snapshotValue, c.dropped
+	return c.snapshotValue, c.snapshotOffset
 }
 
 func (p *localProcess) Snapshot(ctx context.Context) (Poll, error) {
@@ -154,11 +160,7 @@ func (s *Commands) update(id string, poll Poll, err error, stopped bool) {
 	record.info = next
 	if next.Status != "running" {
 		delete(s.sessions, id)
-		s.completed = append(s.completed, id)
-		if len(s.completed) > 32 {
-			delete(s.records, s.completed[0])
-			s.completed = s.completed[1:]
-		}
+
 	}
 	publish := s.OnChange
 	s.mu.Unlock()
@@ -264,16 +266,12 @@ func (s *Commands) consumeCompleted(id string) (Result, bool) {
 	info := record.info
 	process := record.process
 	delete(s.records, id)
-	s.completed = slices.DeleteFunc(s.completed, func(value string) bool { return value == id })
 	s.mu.Unlock()
 	// Completed processes retain their unread capture cursor until collected.
 	poll, err := process.Poll(context.Background(), time.Nanosecond)
-	if err != nil {
-		return ErrorResult(err.Error()), true
-	}
-	result := pollResult("session completed\n", poll)
+	result := pollResult("session completed\n", poll, err)
 	if info.Status == "stopped" {
-		result = pollResult("Command stopped\n", poll)
+		result = pollResult("Command stopped\n", poll, nil)
 		result.IsError = false
 	}
 	result.Metadata = infoMetadata(info)

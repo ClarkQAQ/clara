@@ -159,7 +159,7 @@ export type SendClaraMessageRequest = Message<"cloud.v1.SendClaraMessageRequest"
   id: string;
 
   /**
-   * Message body. An empty body requires at least one attachment.
+   * Message body, subject to the configured UTF-8 byte limit. An empty body requires at least one attachment.
    *
    * @generated from field: string text = 2;
    */

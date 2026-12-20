@@ -302,7 +302,7 @@ type SendClaraMessageRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Target personal Agent conversation ID.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// Message body. An empty body requires at least one attachment.
+	// Message body, subject to the configured UTF-8 byte limit. An empty body requires at least one attachment.
 	Text string `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
 	// ID of a message to quote from the same conversation. Empty when there is no quote.
 	ReplyTo string `protobuf:"bytes,3,opt,name=reply_to,json=replyTo,proto3" json:"reply_to,omitempty"`

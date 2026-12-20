@@ -1,14 +1,17 @@
 package server
 
 import (
+	"archive/zip"
+	"bytes"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"github.com/google/uuid"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/google/uuid"
 )
 
 func TestTransferPreviewType(t *testing.T) {
@@ -22,6 +25,7 @@ func TestTransferPreviewType(t *testing.T) {
 		{"video.mp4", "\x00\x00\x00\x18ftypisom\x00\x00\x00\x00", "video/mp4"},
 		{"photo.avif", "\x00\x00\x00\x18ftypavif\x00\x00\x00\x00", "image/avif"},
 		{"document.pdf", "%PDF-1.7", "application/pdf"},
+		{"renamed.txt", "%PDF-1.7", "application/pdf"},
 		{"document.docx", "PK\x03\x04", previewDOCX},
 		{"sheet.xlsx", "PK\x03\x04", previewXLSX},
 		{"slides.pptx", "PK\x03\x04", previewPPTX},
@@ -40,6 +44,7 @@ func TestTransferPreviewType(t *testing.T) {
 		{"page.html", "<!doctype html><p>Source</p>", "text/plain"},
 		{"image.css", "\x89PNG\r\n\x1a\n", "image/png"},
 		{"image.json", "\x89PNG\r\n\x1a\n", "image/png"},
+		{"utf16le.txt", "\xff\xfea\x00", previewUnknown},
 		{"utf16be.css", "\xfe\xff\x00A", previewUnknown},
 		{"phony.png", "<!doctype html><p>\u5185\u5bb9</p>", "text/plain"},
 		{"shape.svg", `<svg xmlns="http://www.w3.org/2000/svg"/>`, "text/plain"},
@@ -55,6 +60,40 @@ func TestTransferPreviewType(t *testing.T) {
 	prefix := []byte(strings.Repeat("a", 511) + "\u6625")[:512]
 	if got := previewFileType("note.txt", prefix, false); got != "text/plain" {
 		t.Fatalf("text with a split character = %q", got)
+	}
+}
+
+func TestTransferPreviewRenamedOffice(t *testing.T) {
+	fixture := testLibrary(t, 0)
+	fixture.app.Auth.Config.WebSessionKey = base64.StdEncoding.EncodeToString(make([]byte, 32))
+	for _, tc := range []struct{ file, part, want string }{
+		{"renamed.txt", "word/document.xml", previewDOCX},
+		{"renamed.docx", "xl/workbook.xml", previewXLSX},
+		{"slides.zip", "ppt/presentation.xml", previewPPTX},
+		{"generic.xlsx", "notes.txt", previewUnknown},
+	} {
+		var source bytes.Buffer
+		z := zip.NewWriter(&source)
+		for _, part := range []string{"[Content_Types].xml", tc.part} {
+			w, err := z.CreateHeader(&zip.FileHeader{Name: part, Method: zip.Store})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := w.Write(make([]byte, 1024)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := z.Close(); err != nil {
+			t.Fatal(err)
+		}
+		name := "/" + tc.file
+		if err := fixture.app.Blobs.Write(t.Context(), "one", name, source.Bytes(), 0600, false, false); err != nil {
+			t.Fatal(err)
+		}
+		grant := prepareTestDownload(t, fixture, "one", fmt.Sprintf(`{"target":{"kind":"file","path":%q},"purpose":"preview"}`, name))
+		if grant.ContentType != tc.want {
+			t.Fatalf("%s: expected %s, got %s", name, tc.want, grant.ContentType)
+		}
 	}
 }
 

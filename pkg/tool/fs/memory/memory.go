@@ -96,7 +96,7 @@ func (m *FS) ReadDir(ctx context.Context, value clarafs.Path) ([]clarafs.Entry, 
 }
 
 func (m *FS) Open(ctx context.Context, value clarafs.Path) (io.ReadCloser, error) {
-	data, err := m.ReadFile(ctx, value, 64<<20)
+	data, err := m.ReadFile(ctx, value, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -124,7 +124,7 @@ func (m *FS) ReadFile(ctx context.Context, value clarafs.Path, max int64) ([]byt
 }
 
 func (m *FS) ReadAt(ctx context.Context, value clarafs.Path, offset, limit int64) ([]byte, error) {
-	data, err := m.ReadFile(ctx, value, 64<<20)
+	data, err := m.ReadFile(ctx, value, 0)
 	if err != nil {
 		return nil, err
 	}

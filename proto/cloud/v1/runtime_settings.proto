@@ -64,6 +64,10 @@ message RuntimeSpeechSettings {
 
 // RuntimeSettings is a complete snapshot of the current deployment settings.
 message RuntimeSettings {
+  // Explicit overrides and currently effective values. Duration keys are in nanoseconds.
+  map<string, int64> limit_overrides = 10;
+  map<string, int64> effective_limits = 11;
+  map<string, int64> default_limits = 12;
   int64 revision = 1;
   RuntimeAccountSettings account = 2;
   RuntimeAgentSettings agent = 3;
@@ -78,6 +82,13 @@ message RuntimeSettings {
   bool nostr_authzen_configured = 8;
 }
 
+message GetClientLimitsRequest {}
+
+message GetClientLimitsResponse {
+  // Effective input and preview settings for this client. Durations use milliseconds.
+  map<string, int64> limits = 1;
+}
+
 message GetRuntimeSettingsRequest {}
 
 message GetRuntimeSettingsResponse {
@@ -86,6 +97,8 @@ message GetRuntimeSettingsResponse {
 
 // RuntimeSettingsPatch saves multiple settings groups in one operation. Each supplied group contains the group's complete settings.
 message RuntimeSettingsPatch {
+  // Omit a key to preserve it. Zero clears an override and restores inheritance.
+  map<string, int64> limit_overrides = 7;
   RuntimeAccountSettings account = 1;
   RuntimeAgentSettings agent = 2;
   RuntimeStorageSettings storage = 3;
@@ -136,12 +149,16 @@ message ToolChannel {
   RuntimeSpeechSettings voice = 13;
   string ws_url = 14;
   bool filter_markdown = 15;
+  // Processing overrides for this tool kind. Durations use nanoseconds.
+  map<string, int64> limit_overrides = 16;
 }
 
 message ListToolChannelsRequest {}
 message ListToolChannelsResponse {
   repeated ToolChannel channels = 1;
   string billing_currency = 2;
+  // Built-in defaults for all tool kinds, keyed like ToolChannel.limit_overrides.
+  map<string, int64> default_limits = 3;
 }
 message PutToolChannelRequest { ToolChannel channel = 1; }
 message PutToolChannelResponse { ToolChannel channel = 1; }

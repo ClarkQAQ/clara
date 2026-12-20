@@ -101,6 +101,7 @@ import (
 	"clara/internal/db/ent/storageterm"
 	"clara/internal/db/ent/submission"
 	"clara/internal/db/ent/toolchannel"
+	"clara/internal/db/ent/tooloutput"
 	"clara/internal/db/ent/trashfile"
 	"clara/internal/db/ent/trashitem"
 	"clara/internal/db/ent/trusteddevice"
@@ -307,6 +308,8 @@ type Client struct {
 	Submission *SubmissionClient
 	// ToolChannel is the client for interacting with the ToolChannel builders.
 	ToolChannel *ToolChannelClient
+	// ToolOutput is the client for interacting with the ToolOutput builders.
+	ToolOutput *ToolOutputClient
 	// TrashFile is the client for interacting with the TrashFile builders.
 	TrashFile *TrashFileClient
 	// TrashItem is the client for interacting with the TrashItem builders.
@@ -436,6 +439,7 @@ func (c *Client) init() {
 	c.StorageTerm = NewStorageTermClient(c.config)
 	c.Submission = NewSubmissionClient(c.config)
 	c.ToolChannel = NewToolChannelClient(c.config)
+	c.ToolOutput = NewToolOutputClient(c.config)
 	c.TrashFile = NewTrashFileClient(c.config)
 	c.TrashItem = NewTrashItemClient(c.config)
 	c.TrustedDevice = NewTrustedDeviceClient(c.config)
@@ -632,6 +636,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		StorageTerm:                 NewStorageTermClient(cfg),
 		Submission:                  NewSubmissionClient(cfg),
 		ToolChannel:                 NewToolChannelClient(cfg),
+		ToolOutput:                  NewToolOutputClient(cfg),
 		TrashFile:                   NewTrashFileClient(cfg),
 		TrashItem:                   NewTrashItemClient(cfg),
 		TrustedDevice:               NewTrustedDeviceClient(cfg),
@@ -755,6 +760,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		StorageTerm:                 NewStorageTermClient(cfg),
 		Submission:                  NewSubmissionClient(cfg),
 		ToolChannel:                 NewToolChannelClient(cfg),
+		ToolOutput:                  NewToolOutputClient(cfg),
 		TrashFile:                   NewTrashFileClient(cfg),
 		TrashItem:                   NewTrashItemClient(cfg),
 		TrustedDevice:               NewTrustedDeviceClient(cfg),
@@ -819,9 +825,9 @@ func (c *Client) Use(hooks ...Hook) {
 		c.ResidentRetiredRun, c.Run, c.RuntimeSetting, c.SSHKey, c.Session,
 		c.ShareLink, c.ShareLinkClaim, c.ShareLinkRemoval, c.SidebarGroup,
 		c.SidebarVersion, c.SpecialFile, c.StorageChange, c.StorageGrant,
-		c.StorageTerm, c.Submission, c.ToolChannel, c.TrashFile, c.TrashItem,
-		c.TrustedDevice, c.TurnInput, c.UsageMonth, c.WikiAttachment, c.WikiComment,
-		c.WikiMember, c.WikiOperation, c.WikiPage, c.WikiRevision,
+		c.StorageTerm, c.Submission, c.ToolChannel, c.ToolOutput, c.TrashFile,
+		c.TrashItem, c.TrustedDevice, c.TurnInput, c.UsageMonth, c.WikiAttachment,
+		c.WikiComment, c.WikiMember, c.WikiOperation, c.WikiPage, c.WikiRevision,
 		c.WikiSearchDocument, c.WikiSearchTerm, c.WikiSpace,
 	} {
 		n.Use(hooks...)
@@ -853,9 +859,9 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.ResidentRetiredRun, c.Run, c.RuntimeSetting, c.SSHKey, c.Session,
 		c.ShareLink, c.ShareLinkClaim, c.ShareLinkRemoval, c.SidebarGroup,
 		c.SidebarVersion, c.SpecialFile, c.StorageChange, c.StorageGrant,
-		c.StorageTerm, c.Submission, c.ToolChannel, c.TrashFile, c.TrashItem,
-		c.TrustedDevice, c.TurnInput, c.UsageMonth, c.WikiAttachment, c.WikiComment,
-		c.WikiMember, c.WikiOperation, c.WikiPage, c.WikiRevision,
+		c.StorageTerm, c.Submission, c.ToolChannel, c.ToolOutput, c.TrashFile,
+		c.TrashItem, c.TrustedDevice, c.TurnInput, c.UsageMonth, c.WikiAttachment,
+		c.WikiComment, c.WikiMember, c.WikiOperation, c.WikiPage, c.WikiRevision,
 		c.WikiSearchDocument, c.WikiSearchTerm, c.WikiSpace,
 	} {
 		n.Intercept(interceptors...)
@@ -1045,6 +1051,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Submission.mutate(ctx, m)
 	case *ToolChannelMutation:
 		return c.ToolChannel.mutate(ctx, m)
+	case *ToolOutputMutation:
+		return c.ToolOutput.mutate(ctx, m)
 	case *TrashFileMutation:
 		return c.TrashFile.mutate(ctx, m)
 	case *TrashItemMutation:
@@ -7215,6 +7223,22 @@ func (c *ConversationClient) QueryAccount(_m *Conversation) *AccountQuery {
 			sqlgraph.From(conversation.Table, conversation.FieldID, id),
 			sqlgraph.To(account.Table, account.FieldID),
 			sqlgraph.Edge(sqlgraph.M2O, true, conversation.AccountTable, conversation.AccountColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryToolOutputs queries the tool_outputs edge of a Conversation.
+func (c *ConversationClient) QueryToolOutputs(_m *Conversation) *ToolOutputQuery {
+	query := (&ToolOutputClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(conversation.Table, conversation.FieldID, id),
+			sqlgraph.To(tooloutput.Table, tooloutput.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, conversation.ToolOutputsTable, conversation.ToolOutputsColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -15627,6 +15651,155 @@ func (c *ToolChannelClient) mutate(ctx context.Context, m *ToolChannelMutation) 
 	}
 }
 
+// ToolOutputClient is a client for the ToolOutput schema.
+type ToolOutputClient struct {
+	config
+}
+
+// NewToolOutputClient returns a client for the ToolOutput from the given config.
+func NewToolOutputClient(c config) *ToolOutputClient {
+	return &ToolOutputClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `tooloutput.Hooks(f(g(h())))`.
+func (c *ToolOutputClient) Use(hooks ...Hook) {
+	c.hooks.ToolOutput = append(c.hooks.ToolOutput, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `tooloutput.Intercept(f(g(h())))`.
+func (c *ToolOutputClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ToolOutput = append(c.inters.ToolOutput, interceptors...)
+}
+
+// Create returns a builder for creating a ToolOutput entity.
+func (c *ToolOutputClient) Create() *ToolOutputCreate {
+	mutation := newToolOutputMutation(c.config, OpCreate)
+	return &ToolOutputCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ToolOutput entities.
+func (c *ToolOutputClient) CreateBulk(builders ...*ToolOutputCreate) *ToolOutputCreateBulk {
+	return &ToolOutputCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ToolOutputClient) MapCreateBulk(slice any, setFunc func(*ToolOutputCreate, int)) *ToolOutputCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ToolOutputCreateBulk{err: fmt.Errorf("calling to ToolOutputClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ToolOutputCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ToolOutputCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ToolOutput.
+func (c *ToolOutputClient) Update() *ToolOutputUpdate {
+	mutation := newToolOutputMutation(c.config, OpUpdate)
+	return &ToolOutputUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ToolOutputClient) UpdateOne(_m *ToolOutput) *ToolOutputUpdateOne {
+	mutation := newToolOutputMutation(c.config, OpUpdateOne, withToolOutput(_m))
+	return &ToolOutputUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ToolOutputClient) UpdateOneID(id string) *ToolOutputUpdateOne {
+	mutation := newToolOutputMutation(c.config, OpUpdateOne, withToolOutputID(id))
+	return &ToolOutputUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ToolOutput.
+func (c *ToolOutputClient) Delete() *ToolOutputDelete {
+	mutation := newToolOutputMutation(c.config, OpDelete)
+	return &ToolOutputDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ToolOutputClient) DeleteOne(_m *ToolOutput) *ToolOutputDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ToolOutputClient) DeleteOneID(id string) *ToolOutputDeleteOne {
+	builder := c.Delete().Where(tooloutput.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ToolOutputDeleteOne{builder}
+}
+
+// Query returns a query builder for ToolOutput.
+func (c *ToolOutputClient) Query() *ToolOutputQuery {
+	return &ToolOutputQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeToolOutput},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ToolOutput entity by its id.
+func (c *ToolOutputClient) Get(ctx context.Context, id string) (*ToolOutput, error) {
+	return c.Query().Where(tooloutput.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ToolOutputClient) GetX(ctx context.Context, id string) *ToolOutput {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryConversation queries the conversation edge of a ToolOutput.
+func (c *ToolOutputClient) QueryConversation(_m *ToolOutput) *ConversationQuery {
+	query := (&ConversationClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(tooloutput.Table, tooloutput.FieldID, id),
+			sqlgraph.To(conversation.Table, conversation.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, tooloutput.ConversationTable, tooloutput.ConversationColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *ToolOutputClient) Hooks() []Hook {
+	return c.hooks.ToolOutput
+}
+
+// Interceptors returns the client interceptors.
+func (c *ToolOutputClient) Interceptors() []Interceptor {
+	return c.inters.ToolOutput
+}
+
+func (c *ToolOutputClient) mutate(ctx context.Context, m *ToolOutputMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ToolOutputCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ToolOutputUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ToolOutputUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ToolOutputDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ToolOutput mutation op: %q", m.Op())
+	}
+}
+
 // TrashFileClient is a client for the TrashFile schema.
 type TrashFileClient struct {
 	config
@@ -17800,9 +17973,9 @@ type (
 		RequestSetting, ResidentAgent, ResidentEvent, ResidentRetiredRun, Run,
 		RuntimeSetting, SSHKey, Session, ShareLink, ShareLinkClaim, ShareLinkRemoval,
 		SidebarGroup, SidebarVersion, SpecialFile, StorageChange, StorageGrant,
-		StorageTerm, Submission, ToolChannel, TrashFile, TrashItem, TrustedDevice,
-		TurnInput, UsageMonth, WikiAttachment, WikiComment, WikiMember, WikiOperation,
-		WikiPage, WikiRevision, WikiSearchDocument, WikiSearchTerm,
+		StorageTerm, Submission, ToolChannel, ToolOutput, TrashFile, TrashItem,
+		TrustedDevice, TurnInput, UsageMonth, WikiAttachment, WikiComment, WikiMember,
+		WikiOperation, WikiPage, WikiRevision, WikiSearchDocument, WikiSearchTerm,
 		WikiSpace []ent.Hook
 	}
 	inters struct {
@@ -17825,9 +17998,9 @@ type (
 		RequestSetting, ResidentAgent, ResidentEvent, ResidentRetiredRun, Run,
 		RuntimeSetting, SSHKey, Session, ShareLink, ShareLinkClaim, ShareLinkRemoval,
 		SidebarGroup, SidebarVersion, SpecialFile, StorageChange, StorageGrant,
-		StorageTerm, Submission, ToolChannel, TrashFile, TrashItem, TrustedDevice,
-		TurnInput, UsageMonth, WikiAttachment, WikiComment, WikiMember, WikiOperation,
-		WikiPage, WikiRevision, WikiSearchDocument, WikiSearchTerm,
+		StorageTerm, Submission, ToolChannel, ToolOutput, TrashFile, TrashItem,
+		TrustedDevice, TurnInput, UsageMonth, WikiAttachment, WikiComment, WikiMember,
+		WikiOperation, WikiPage, WikiRevision, WikiSearchDocument, WikiSearchTerm,
 		WikiSpace []ent.Interceptor
 	}
 )

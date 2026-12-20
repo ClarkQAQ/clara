@@ -39,7 +39,7 @@ export function Models({heading}: {heading: AdminHeading}) {
   return <>
     {heading(<>
       <AdminRefreshButton refresh={() => void panel.refresh()} />
-      <button type="button" className="primary" onClick={() => setEdit('new')}><PlusIcon aria-hidden="true" />新建模型</button>
+      <button type="button" className="primary" disabled={!panel.data} onClick={() => setEdit('new')}><PlusIcon aria-hidden="true" />新建模型</button>
     </>)}
     <PanelStatus {...panel} />
     {panel.data && <DataTable variant="workspace" label="模型列表" columns={['模型','可见性','当前上游','切换方式','价格','操作']} rows={panel.data.models.map(model=>{
@@ -62,7 +62,7 @@ export function Models({heading}: {heading: AdminHeading}) {
         ]} />,
       ]}
     })} />}
-    {edit && <ModelEditor value={edit==='new'?undefined:edit} currency={panel.data?.billingCurrency??''} close={()=>setEdit(undefined)} refresh={panel.refresh} />}
+    {edit && panel.data && <ModelEditor defaults={panel.data.defaultLimits} value={edit==='new'?undefined:edit} currency={panel.data.billingCurrency} close={()=>setEdit(undefined)} refresh={panel.refresh} />}
     {remove && <ConfirmAction close={() => setRemove(undefined)} action={{
       title: '删除模型', label: '删除模型', danger: true,
       description: <p>删除 {remove.displayName || remove.id}？引用此模型的客户端需要重新选择。</p>,

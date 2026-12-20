@@ -11,6 +11,7 @@ import (
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/managedmodel"
 	"clara/internal/db/ent/modelchannel"
+	"clara/internal/runtimesettings"
 )
 
 type BackupChannel struct {
@@ -39,20 +40,21 @@ type BackupHeader struct {
 }
 
 type BackupModel struct {
-	ID               string                 `json:"id"`
-	DisplayName      string                 `json:"display_name,omitempty"`
-	APIEnabled       bool                   `json:"api_enabled"`
-	InternalEnabled  bool                   `json:"internal_enabled"`
-	SubscriptionOnly bool                   `json:"subscription_only,omitempty"`
-	ContextWindow    int64                  `json:"context_window"`
-	MaxOutputTokens  int64                  `json:"max_output_tokens"`
-	Modalities       []string               `json:"modalities,omitempty"`
-	ReasoningLevels  []BackupReasoningLevel `json:"reasoning_levels,omitempty"`
-	Candidates       []Candidate            `json:"candidates,omitempty"`
-	Automatic        bool                   `json:"automatic"`
-	Active           int                    `json:"active"`
-	ActiveKeyID      string                 `json:"active_key_id,omitempty"`
-	Price            *Price                 `json:"price,omitempty"`
+	Limits           runtimesettings.ModelLimits `json:"limit_overrides,omitzero"`
+	ID               string                      `json:"id"`
+	DisplayName      string                      `json:"display_name,omitempty"`
+	APIEnabled       bool                        `json:"api_enabled"`
+	InternalEnabled  bool                        `json:"internal_enabled"`
+	SubscriptionOnly bool                        `json:"subscription_only,omitempty"`
+	ContextWindow    int64                       `json:"context_window"`
+	MaxOutputTokens  int64                       `json:"max_output_tokens"`
+	Modalities       []string                    `json:"modalities,omitempty"`
+	ReasoningLevels  []BackupReasoningLevel      `json:"reasoning_levels,omitempty"`
+	Candidates       []Candidate                 `json:"candidates,omitempty"`
+	Automatic        bool                        `json:"automatic"`
+	Active           int                         `json:"active"`
+	ActiveKeyID      string                      `json:"active_key_id,omitempty"`
+	Price            *Price                      `json:"price,omitempty"`
 }
 
 type BackupReasoningLevel struct {
@@ -163,7 +165,8 @@ func (s *Service) ExportBackupRouting(ctx context.Context, tx *ent.Tx, channels,
 				value.setActiveKey(configs[candidate.ChannelID], candidate)
 			}
 			backup := BackupModel{
-				ID: value.ID, DisplayName: value.DisplayName, APIEnabled: value.APIEnabled, InternalEnabled: value.InternalEnabled, SubscriptionOnly: value.SubscriptionOnly,
+				Limits: value.Limits,
+				ID:     value.ID, DisplayName: value.DisplayName, APIEnabled: value.APIEnabled, InternalEnabled: value.InternalEnabled, SubscriptionOnly: value.SubscriptionOnly,
 				ContextWindow: value.ContextWindow, MaxOutputTokens: value.MaxOutput, Modalities: value.Modalities,
 				Candidates: value.Candidates, Automatic: value.Automatic, Active: value.Active, ActiveKeyID: value.ActiveKeyID,
 				Price: value.Price,
@@ -339,7 +342,7 @@ func (s *Service) planBackupModels(plan *RoutingBackupPlan, models []BackupModel
 			continue
 		}
 		value := Model{
-			ID: backup.ID, DisplayName: backup.DisplayName, APIEnabled: backup.APIEnabled, InternalEnabled: backup.InternalEnabled, SubscriptionOnly: backup.SubscriptionOnly,
+			Limits: backup.Limits, ID: backup.ID, DisplayName: backup.DisplayName, APIEnabled: backup.APIEnabled, InternalEnabled: backup.InternalEnabled, SubscriptionOnly: backup.SubscriptionOnly,
 			ContextWindow: backup.ContextWindow, MaxOutput: backup.MaxOutputTokens, Modalities: backup.Modalities,
 			Candidates: backup.Candidates, Automatic: backup.Automatic, Active: backup.Active, ActiveKeyID: backup.ActiveKeyID,
 			Price: backup.Price,

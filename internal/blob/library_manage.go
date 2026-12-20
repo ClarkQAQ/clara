@@ -33,7 +33,7 @@ func (s *Store) WriteLibraryContent(ctx context.Context, actor, id, revision str
 		return "", ErrVersionConflict
 	}
 	store := s.Scope(item.Scope)
-	limit := store.MaxFileBytes()
+	limit := store.MaxUploadBytes()
 	if item.Scope == Index {
 		limit = store.MaxIndexDocumentBytes()
 	}

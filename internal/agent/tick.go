@@ -25,9 +25,8 @@ import (
 )
 
 const (
-	tickPollInterval     = time.Second
-	tickExecutionTimeout = 5 * time.Minute
-	tickDispatchBatch    = 64
+	tickPollInterval  = time.Second
+	tickDispatchBatch = 64
 )
 
 type tickResidentInput struct {
@@ -279,7 +278,7 @@ func tickConversationReady(ctx context.Context, tx *ent.Tx, agentID int64, conve
 
 func (s *Service) executeAgentTick(ctx, active context.Context, claim *tickClaim) {
 	ctx = logging.WithRunID(ctx, claim.input.ID)
-	work, cancel := context.WithTimeout(active, tickExecutionTimeout)
+	work, cancel := context.WithTimeout(active, s.Blobs.Limits().TickTimeout)
 	result, runErr := s.runTickResident(work, claim.input)
 	cancel()
 	finishedAt := now()

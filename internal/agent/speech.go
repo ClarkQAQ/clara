@@ -6,7 +6,6 @@ import (
 	"errors"
 	"regexp"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"clara/internal/agent/prompts"
@@ -16,13 +15,10 @@ import (
 	"clara/internal/db/ent/conversation"
 	"clara/internal/db/ent/message"
 	"clara/internal/db/ent/run"
-	"clara/internal/runtimesettings"
 	"clara/internal/speech"
 	"clara/internal/toolchannel"
 	"clara/pkg/tool"
 )
-
-const maxSpeechTextBytes = 16000
 
 var speechAttachmentLink = regexp.MustCompile(`!?\[(?:\\.|[^\]\\])*\]\(\s*<?attachment:[^>\s)]+>?\s*\)|<attachment:[^>\s]+>`)
 
@@ -30,9 +26,10 @@ var speechAttachmentLink = regexp.MustCompile(`!?\[(?:\\.|[^\]\\])*\]\(\s*<?atta
 // a single request, including synthesis that spans several upstream calls.
 type SpeechSession struct {
 	*speech.Client
-	service *Service
-	account string
-	channel toolchannel.Channel
+	service      *Service
+	account      string
+	channel      toolchannel.Channel
+	segmentBytes int
 }
 
 func (s *Service) SpeechSession(ctx context.Context, account string) (*SpeechSession, error) {
@@ -50,10 +47,10 @@ func (s *Service) SpeechSession(ctx context.Context, account string) (*SpeechSes
 	if !client.Enabled() {
 		return nil, speech.ErrNotConfigured
 	}
-	return &SpeechSession{Client: client, service: s, account: account, channel: ch}, nil
+	return &SpeechSession{Client: client, service: s, account: account, channel: ch, segmentBytes: ch.Limits.Effective().SpeechBytes}, nil
 }
 
-func (s *SpeechSession) generate(ctx context.Context, voice string, synthesize func() (int64, error)) error {
+func (s *SpeechSession) generate(ctx context.Context, voice, text string, synthesize func(string) (int64, error)) error {
 	if _, err := s.Resolve(voice); err != nil {
 		return err
 	}
@@ -61,7 +58,37 @@ func (s *SpeechSession) generate(ctx context.Context, voice string, synthesize f
 	if err != nil {
 		return err
 	}
-	characters, err := synthesize()
+	var characters int64
+	for text != "" {
+		if err = ctx.Err(); err != nil {
+			break
+		}
+		end := min(len(text), s.segmentBytes)
+		if end < len(text) {
+			for end > 0 && !utf8.RuneStart(text[end]) {
+				end--
+			}
+			if end == 0 {
+				err = ErrInvalid
+				break
+			}
+			if at := strings.LastIndexAny(text[:end], ".!?。！？\n"); at >= 0 {
+				_, n := utf8.DecodeRuneInString(text[at:])
+				end = at + n
+			}
+		}
+		part := text[:end]
+		text = text[end:]
+		if strings.TrimSpace(part) == "" {
+			continue
+		}
+		var count int64
+		count, err = synthesize(part)
+		characters += count
+		if err != nil {
+			break
+		}
+	}
 	return errors.Join(err, charge.Finish(ctx, characters, err))
 }
 
@@ -86,8 +113,18 @@ func (s *SpeechSession) StreamMessageSpeech(ctx context.Context, conversationID,
 		return ErrInvalid
 	}
 	voice = s.SelectedAlias(voice)
-	return s.generate(ctx, voice, func() (int64, error) {
-		return s.StreamPlayback(ctx, voice, text, emit)
+	var rate int
+	return s.generate(ctx, voice, text, func(part string) (int64, error) {
+		return s.StreamPlayback(ctx, voice, part, func(sampleRate int, pcm []byte, buffered bool) error {
+			if rate != 0 && sampleRate != rate {
+				return speech.ErrUnavailable
+			}
+			rate = sampleRate
+			if emit == nil {
+				return nil
+			}
+			return emit(rate, pcm, buffered && len(text) <= s.segmentBytes)
+		})
 	})
 }
 
@@ -114,14 +151,14 @@ func MessageSpeechText(row *ent.Message) string {
 		text = spoken.String()
 	}
 	text = strings.TrimSpace(speechAttachmentLink.ReplaceAllString(text, ""))
-	if len(text) > maxSpeechTextBytes || !utf8.ValidString(text) {
+	if !utf8.ValidString(text) {
 		return ""
 	}
 	return text
 }
 
 func (s *Service) synthesize(ctx context.Context, account, conversation, turn, voice, text string) (string, error) {
-	if conversation == "" || strings.TrimSpace(text) == "" || len(text) > maxSpeechTextBytes || !utf8.ValidString(text) {
+	if conversation == "" || strings.TrimSpace(text) == "" || !utf8.ValidString(text) {
 		return "", ErrInvalid
 	}
 	if _, err := s.Get(ctx, account, conversation); err != nil {
@@ -139,18 +176,21 @@ func (s *Service) synthesize(ctx context.Context, account, conversation, turn, v
 		voice = session.SelectedAlias(owner.SpeechVoice)
 	}
 	var pcm bytes.Buffer
-	fileLimit := s.Blobs.MaxFileBytes()
+	fileLimit := s.Blobs.FileLimit("audio")
 	var sampleRate int
 	write := func(rate int, chunk []byte) error {
+		if sampleRate != 0 && sampleRate != rate {
+			return speech.ErrUnavailable
+		}
 		sampleRate = rate
-		if int64(pcm.Len())+int64(len(chunk))+64 > fileLimit {
+		if int64(pcm.Len())+int64(len(chunk))+speech.WAVHeaderBytes > fileLimit {
 			return errors.New("synthesized audio exceeds file limit")
 		}
 		_, err := pcm.Write(chunk)
 		return err
 	}
-	err = session.generate(ctx, voice, func() (int64, error) {
-		return session.StreamPCM(ctx, voice, text, write)
+	err = session.generate(ctx, voice, text, func(part string) (int64, error) {
+		return session.StreamPCM(ctx, voice, part, write)
 	})
 	if err != nil {
 		return "", err
@@ -171,16 +211,19 @@ func (s *Service) synthesize(ctx context.Context, account, conversation, turn, v
 	return file.Path, err
 }
 
-func (s *Service) speechTool(j job, voices []runtimesettings.Voice) tool.Tool {
+func (s *Service) speechTool(j job, channel toolchannel.Channel) tool.Tool {
+	config := channel.Voice
+	voices := config.Voices
 	aliases := make([]string, len(voices))
 	for i, voice := range voices {
 		aliases[i] = voice.Alias
 	}
 	description := prompts.MustRender("tool-speech_generate", struct {
-		Resident bool
-		Voices   string
-	}{j.kind == "clara", strings.Join(aliases, ", ")})
-	return tool.Func(tool.Definition{Name: "speech_generate", Description: description, Effects: []tool.Effect{tool.EffectNetwork}, Timeout: 3 * time.Minute},
+		Resident    bool
+		Voices      string
+		SpeechBytes int
+	}{j.kind == "clara", strings.Join(aliases, ", "), channel.Limits.Effective().SpeechBytes})
+	return tool.Func(tool.Definition{Name: "speech_generate", Description: description, Effects: []tool.Effect{tool.EffectNetwork}, Timeout: max(s.Settings.Limits().ToolTimeout, config.RequestTimeout)},
 		func(ctx context.Context, in struct {
 			Text  string `json:"text"`
 			Voice string `json:"voice,omitempty"`

@@ -97,13 +97,11 @@ func (s *Store) ListPacks(ctx context.Context, actor string, kind Scope) ([]Pack
 			return fileError(err)
 		}
 		store := s.Scope(kind)
-		entries, err := store.listFiles(ctx, tx.Client(), actor, store.children("/"), MaxTreeEntries+1, ent.Asc(file.FieldPath))
+		entries, err := store.listFiles(ctx, tx.Client(), actor, store.children("/"), 0, ent.Asc(file.FieldPath))
 		if err != nil {
 			return err
 		}
-		if len(entries) > MaxTreeEntries {
-			return ErrTreeLimit
-		}
+
 		for _, entry := range entries {
 			if entry.Mode.IsDir() {
 				result = append(result, Pack{ID: entry.ID, Name: path.Base(entry.Path), Owner: owner.DisplayName, Role: "owner", Kind: kind})

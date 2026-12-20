@@ -7,6 +7,7 @@ import (
 	"mime"
 	"net/http"
 	"path"
+	"strconv"
 	"strings"
 
 	"clara/internal/apperror"
@@ -56,7 +57,12 @@ func (s *Server) libraryAuth(next func(http.ResponseWriter, *http.Request, strin
 }
 
 func (s *Server) libraryError(w http.ResponseWriter, r *http.Request, err error) {
+	var size *blob.FileSizeError
 	switch {
+	case errors.As(err, &size):
+		w.Header().Set("Clara-File-Kind", size.Kind)
+		w.Header().Set("Clara-File-Limit", strconv.FormatInt(size.Limit, 10))
+		apperror.WriteHTTP(w, http.StatusRequestEntityTooLarge, "file_size_limit", size.Error())
 	case errors.Is(err, fs.ErrNotExist):
 		apperror.WriteHTTP(w, http.StatusNotFound, "resource_not_found", "The resource was not found")
 	case errors.Is(err, blob.ErrVersionConflict):

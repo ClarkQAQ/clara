@@ -64,9 +64,6 @@ func (a *Adapter) Receive(ctx context.Context, cursor string, emit wire.Receiver
 			if item.VoiceItem != nil && item.VoiceItem.Text != "" {
 				text = append(text, item.VoiceItem.Text)
 			}
-			if len(files) >= 4 {
-				continue
-			}
 			var media *cdnMedia
 			var filename, override string
 			switch {

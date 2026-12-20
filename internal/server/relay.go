@@ -6,6 +6,7 @@ import (
 
 	"clara/internal/relay"
 	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/runtimesettings"
 	"connectrpc.com/connect"
 )
 
@@ -190,7 +191,7 @@ func modelPriceInput(price *v1.ModelPrice) *relay.Price {
 }
 
 func asManaged(m relay.Model, currency string, channels map[string]relay.Channel) *v1.ManagedModel {
-	out := &v1.ManagedModel{Id: m.ID, DisplayName: m.DisplayName, ApiEnabled: m.APIEnabled, InternalEnabled: m.InternalEnabled, SubscriptionOnly: m.SubscriptionOnly, ContextWindow: m.ContextWindow,
+	out := &v1.ManagedModel{LimitOverrides: m.Limits.Entries(), Id: m.ID, DisplayName: m.DisplayName, ApiEnabled: m.APIEnabled, InternalEnabled: m.InternalEnabled, SubscriptionOnly: m.SubscriptionOnly, ContextWindow: m.ContextWindow,
 		MaxOutputTokens: m.MaxOutput, Modalities: m.Modalities, ReasoningEfforts: m.Efforts, Automatic: m.Automatic, Active: int32(m.Active), ActiveKeyId: m.ActiveKeyID,
 		Revision: m.Revision, Price: asModelPrice(m.Price, currency)}
 	for _, c := range m.Candidates {
@@ -215,7 +216,7 @@ func (s *Server) ListManagedModels(ctx context.Context, req *connect.Request[v1.
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
-	msg := &v1.ListManagedModelsResponse{BillingCurrency: s.Relay.Config.BillingCurrency}
+	msg := &v1.ListManagedModelsResponse{DefaultLimits: runtimesettings.ModelLimits{}.Effective().Entries(), BillingCurrency: s.Relay.Config.BillingCurrency}
 	for _, value := range values {
 		msg.Models = append(msg.Models, asManaged(value, msg.BillingCurrency, channels))
 	}
@@ -234,6 +235,9 @@ func (s *Server) PutManagedModel(ctx context.Context, req *connect.Request[v1.Pu
 	value := relay.Model{ID: m.Id, DisplayName: m.DisplayName, APIEnabled: m.ApiEnabled, InternalEnabled: m.InternalEnabled, SubscriptionOnly: m.SubscriptionOnly, ContextWindow: m.ContextWindow,
 		MaxOutput: m.MaxOutputTokens, Modalities: m.Modalities, Efforts: m.ReasoningEfforts, Automatic: m.Automatic, Active: int(m.Active), ActiveKeyID: m.ActiveKeyId,
 		Revision: m.Revision, Price: modelPriceInput(m.Price)}
+	if err := value.Limits.Apply(m.LimitOverrides); err != nil {
+		return nil, connectError(connect.CodeInvalidArgument, err)
+	}
 	for _, c := range m.Candidates {
 		value.Candidates = append(value.Candidates, relay.Candidate{ChannelID: c.GetChannelId(), Model: c.GetUpstreamModel(), KeyID: c.GetKeyId()})
 	}

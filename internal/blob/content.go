@@ -35,6 +35,7 @@ func (r contextReader) Read(p []byte) (int, error) {
 }
 
 type contentMeta struct {
+	kind                string
 	Size                int64
 	SHA256, SHA512, md5 string
 	crc                 uint32
@@ -49,11 +50,23 @@ func (s *StagedContent) Open() (*os.File, error) { return os.Open(s.path) }
 func (s *StagedContent) Close() error            { return os.Remove(s.path) }
 
 func StageContent(ctx context.Context, reader io.Reader, limit int64) (*StagedContent, error) {
+	return stageContent(ctx, reader, limit, nil)
+}
+
+func stageContent(ctx context.Context, reader io.Reader, limit int64, store *storage) (*StagedContent, error) {
 	file, err := os.CreateTemp("", "clara-transfer-*")
 	if err != nil {
 		return nil, err
 	}
 	meta, err := scanContent(ctx, reader, limit, file)
+	if errors.Is(err, ErrTreeLimit) && store != nil && meta.kind != "zip" {
+		if sizeErr := store.checkSize(meta.kind, meta.Size); sizeErr != nil {
+			err = sizeErr
+		}
+	}
+	if err == nil && meta.kind == "zip" {
+		meta.kind = officeKind(file, meta.Size)
+	}
 	if err := errors.Join(err, file.Close()); err != nil {
 		_ = os.Remove(file.Name())
 		return nil, err
@@ -66,23 +79,29 @@ func scanContent(ctx context.Context, reader io.Reader, limit int64, dst io.Writ
 		return contentMeta{}, ErrTreeLimit
 	}
 	sha256Hash, sha512Hash, crc := sha256.New(), sha512.New(), crc32.NewIEEE()
+	if limit < math.MaxInt64 {
+		reader = io.LimitReader(reader, limit+1)
+	}
+	var prefix [512]byte
+	n, err := io.ReadFull(contextReader{ctx, reader}, prefix[:])
+	if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
+		return contentMeta{}, err
+	}
+	reader = io.MultiReader(bytes.NewReader(prefix[:n]), reader)
 	writers := []io.Writer{sha256Hash, sha512Hash, crc, dst}
 	md5Hash := md5.New()
 	_, md5Err := md5Hash.Write(nil)
 	if md5Err == nil {
 		writers = append(writers, md5Hash)
 	}
-	if limit < math.MaxInt64 {
-		reader = io.LimitReader(reader, limit+1)
-	}
 	size, err := io.Copy(io.MultiWriter(writers...), contextReader{ctx, reader})
 	if err != nil {
 		return contentMeta{}, err
 	}
 	if size > limit {
-		return contentMeta{}, ErrTreeLimit
+		return contentMeta{Size: size, kind: prefixKind(prefix[:n])}, ErrTreeLimit
 	}
-	meta := contentMeta{
+	meta := contentMeta{kind: prefixKind(prefix[:n]),
 		Size: size, SHA256: hex.EncodeToString(sha256Hash.Sum(nil)),
 		SHA512: hex.EncodeToString(sha512Hash.Sum(nil)), crc: crc.Sum32(),
 	}
@@ -109,6 +128,9 @@ func (bytesContent) Close() error { return nil }
 
 func sourceFromBytes(ctx context.Context, body []byte) (contentSource, error) {
 	meta, err := scanContent(ctx, bytes.NewReader(body), int64(len(body)), io.Discard)
+	if meta.kind == "zip" {
+		meta.kind = officeKind(bytes.NewReader(body), int64(len(body)))
+	}
 	return contentSource{contentMeta: meta, open: func() (io.ReadSeekCloser, error) {
 		return bytesContent{bytes.NewReader(body)}, nil
 	}}, err

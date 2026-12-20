@@ -2775,6 +2775,7 @@ var (
 		{Name: "tick_enabled", Type: field.TypeBool, Default: true},
 		{Name: "tick_interval_ns", Type: field.TypeInt64, Default: 0},
 		{Name: "max_file_bytes", Type: field.TypeInt64},
+		{Name: "limit_overrides", Type: field.TypeJSON, Nullable: true},
 		{Name: "trash_retention_ns", Type: field.TypeInt64},
 		{Name: "speech_voices", Type: field.TypeJSON},
 		{Name: "speech_default_voice", Type: field.TypeString},
@@ -3249,6 +3250,33 @@ var (
 		Name:       "tool_channels",
 		Columns:    ToolChannelsColumns,
 		PrimaryKey: []*schema.Column{ToolChannelsColumns[0]},
+	}
+	// ToolOutputsColumns holds the columns for the "tool_outputs" table.
+	ToolOutputsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "content", Type: field.TypeBytes},
+		{Name: "conversation_id", Type: field.TypeString},
+	}
+	// ToolOutputsTable holds the schema information for the "tool_outputs" table.
+	ToolOutputsTable = &schema.Table{
+		Name:       "tool_outputs",
+		Columns:    ToolOutputsColumns,
+		PrimaryKey: []*schema.Column{ToolOutputsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "tool_outputs_conversations_tool_outputs",
+				Columns:    []*schema.Column{ToolOutputsColumns[2]},
+				RefColumns: []*schema.Column{ConversationsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "tooloutput_conversation_id",
+				Unique:  false,
+				Columns: []*schema.Column{ToolOutputsColumns[2]},
+			},
+		},
 	}
 	// TrashFilesColumns holds the columns for the "trash_files" table.
 	TrashFilesColumns = []*schema.Column{
@@ -3853,6 +3881,7 @@ var (
 		StorageTermsTable,
 		SubmissionsTable,
 		ToolChannelsTable,
+		ToolOutputsTable,
 		TrashFilesTable,
 		TrashItemsTable,
 		TrustedDevicesTable,
@@ -4197,6 +4226,7 @@ func init() {
 	SubmissionsTable.Annotation = &entsql.Annotation{
 		Table: "submissions",
 	}
+	ToolOutputsTable.ForeignKeys[0].RefTable = ConversationsTable
 	TrashFilesTable.ForeignKeys[0].RefTable = BlobsTable
 	TrashFilesTable.ForeignKeys[1].RefTable = TrashItemsTable
 	TrashFilesTable.Annotation = &entsql.Annotation{

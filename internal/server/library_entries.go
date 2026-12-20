@@ -2,8 +2,6 @@ package server
 
 import (
 	"context"
-	"encoding/json"
-	"io"
 	"io/fs"
 	"net/http"
 	"path"
@@ -41,10 +39,8 @@ func (s *Server) libraryMove(w http.ResponseWriter, r *http.Request, actor strin
 		IDs      []string `json:"ids"`
 		ParentID string   `json:"parentId"`
 	}
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&input); err != nil || decoder.Decode(new(any)) != io.EOF {
-		s.libraryError(w, r, fs.ErrInvalid)
+	if err := decodeTransferJSON(r, &input, false); err != nil {
+		s.libraryError(w, r, err)
 		return
 	}
 	if err := s.Blobs.MoveLibraryNodes(r.Context(), actor, input.IDs, input.ParentID); err != nil {
@@ -135,7 +131,7 @@ func (s *Server) libraryEntry(w http.ResponseWriter, r *http.Request, actor stri
 		}
 	case http.MethodPost, http.MethodPatch:
 		var input libraryNodeInput
-		if err := decodeTransferUploadJSON(w, r, &input, false); err != nil {
+		if err := decodeTransferJSON(r, &input, false); err != nil {
 			s.transferUploadError(w, r, err)
 			return
 		}
@@ -222,7 +218,7 @@ func (s *Server) libraryFavorite(w http.ResponseWriter, r *http.Request, actor s
 	var input struct {
 		Favorite *bool `json:"favorite"`
 	}
-	if err := decodeTransferUploadJSON(w, r, &input, false); err != nil {
+	if err := decodeTransferJSON(r, &input, false); err != nil {
 		s.transferUploadError(w, r, err)
 		return
 	}
@@ -257,10 +253,8 @@ func (s *Server) librarySkill(w http.ResponseWriter, r *http.Request, actor stri
 		res, err = s.Blobs.GetLibrarySkill(ctx, actor, id)
 	case http.MethodPut:
 		var edit blob.SkillEdit
-		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2*blob.MaxTreeBytes))
-		decoder.DisallowUnknownFields()
-		if err := decoder.Decode(&edit); err != nil || decoder.Decode(new(any)) != io.EOF {
-			s.libraryError(w, r, fs.ErrInvalid)
+		if err := decodeTransferJSON(r, &edit, false); err != nil {
+			s.libraryError(w, r, err)
 			return
 		}
 		res, err = s.Blobs.SaveLibrarySkill(ctx, actor, id, edit)
@@ -268,7 +262,7 @@ func (s *Server) librarySkill(w http.ResponseWriter, r *http.Request, actor stri
 		var input struct {
 			Name string `json:"name"`
 		}
-		if err := decodeTransferUploadJSON(w, r, &input, false); err != nil {
+		if err := decodeTransferJSON(r, &input, false); err != nil {
 			s.transferUploadError(w, r, err)
 			return
 		}

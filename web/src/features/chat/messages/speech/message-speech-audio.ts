@@ -1,5 +1,3 @@
-import { DisplayError } from '../../../../shared/errors/errors'
-
 export type MessageSpeechAudio = {
   sampleRate: number
   chunks: readonly ArrayBuffer[]
@@ -46,7 +44,7 @@ export function createMessageSpeechCache(): MessageSpeechCache {
 }
 
 export type MessageSpeechPlayer = {
-  append(chunk: ArrayBuffer): void
+  append(chunk: ArrayBuffer): Promise<void>
   finish(chunks?: readonly ArrayBuffer[]): void
   stop(): void
 }
@@ -63,6 +61,7 @@ export function createMessageSpeechPlayer(context: AudioContext, sampleRate: num
   const sources = new Set<AudioBufferSourceNode>()
   let recording: Iterator<ArrayBuffer> | undefined
   let queuedBytes = 0
+  let resume: (() => void) | undefined
   let scheduledUntil = 0
   let playing = false
   let finished = false
@@ -81,6 +80,10 @@ export function createMessageSpeechPlayer(context: AudioContext, sampleRate: num
       if (head.offset === head.view.byteLength) pending.shift()
     }
     queuedBytes -= output.length * 2
+    if (resume && queuedBytes <= maxPlaybackQueueBytes / 2) {
+      resume()
+      resume = undefined
+    }
   }
 
   function enqueue(chunk: ArrayBuffer) {
@@ -137,9 +140,9 @@ export function createMessageSpeechPlayer(context: AudioContext, sampleRate: num
   }
 
   return {
-    append(chunk) {
+    async append(chunk) {
+      if (queuedBytes + chunk.byteLength > maxPlaybackQueueBytes) await new Promise<void>(resolve => { resume = resolve })
       if (stopped) return
-      if (queuedBytes + chunk.byteLength > maxPlaybackQueueBytes) throw new DisplayError('语音数据超过播放缓冲区上限')
       enqueue(chunk)
       schedule()
     },
@@ -151,6 +154,8 @@ export function createMessageSpeechPlayer(context: AudioContext, sampleRate: num
     },
     stop() {
       stopped = true
+      resume?.()
+      resume = undefined
       recording = undefined
       pending.length = 0
       queuedBytes = 0

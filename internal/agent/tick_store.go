@@ -16,12 +16,11 @@ import (
 	"clara/internal/db/ent/residentagent"
 	"clara/internal/db/entstore"
 	"clara/internal/id"
-	"clara/internal/websearch"
+	"clara/internal/toolchannel"
 )
 
 const (
 	TickRunPageSize   = 30
-	tickRunRetention  = 7 * 24 * time.Hour
 	tickRunPruneBatch = 500
 )
 
@@ -67,7 +66,7 @@ func (s *Service) ListFilteredAgentTicks(ctx context.Context, account string, be
 	if before < 0 {
 		return result, ErrInvalid
 	}
-	filters := []predicate.AgentTickRun{agenttickrun.Not(expiredTickRun(now() - tickRunRetention.Milliseconds()))}
+	filters := []predicate.AgentTickRun{agenttickrun.Not(expiredTickRun(now() - s.Blobs.Limits().TickRetention.Milliseconds()))}
 	switch status {
 	case "":
 	case "running":
@@ -138,7 +137,7 @@ func expiredTickRun(cutoff int64) predicate.AgentTickRun {
 }
 
 func (s *Service) PruneAgentTickRuns(ctx context.Context, at time.Time) error {
-	expired := expiredTickRun(at.Add(-tickRunRetention).UnixMilli())
+	expired := expiredTickRun(at.Add(-s.Blobs.Limits().TickRetention).UnixMilli())
 	for {
 		var count int
 		err := s.DB.Write(ctx, func(tx *ent.Tx) error {
@@ -174,7 +173,7 @@ func (s *Service) ListTickSubscriptions(ctx context.Context, account string) ([]
 	return values, nil
 }
 
-func tickSubscriptionTarget(target string) (string, error) {
+func (s *Service) tickSubscriptionTarget(ctx context.Context, account, target string) (string, error) {
 	target = strings.TrimSpace(target)
 	lower := strings.ToLower(target)
 	if strings.HasPrefix(lower, "http:") || strings.HasPrefix(lower, "https:") {
@@ -184,7 +183,14 @@ func tickSubscriptionTarget(target string) (string, error) {
 		}
 		return canonical, nil
 	}
-	if target == "" || utf8.RuneCountInString(target) > websearch.MaxQueryRunes {
+	if target == "" {
+		return "", ErrInvalid
+	}
+	channels, err := s.ToolChannels.Available(ctx, account)
+	if err != nil {
+		return "", err
+	}
+	if search, ok := channels[toolchannel.Search]; ok && utf8.RuneCountInString(target) > search.Limits.Effective().WebQueryRunes {
 		return "", ErrInvalid
 	}
 	return target, nil
@@ -207,7 +213,7 @@ func tickCanonicalURL(raw string) string {
 }
 
 func (s *Service) PutTickSubscription(ctx context.Context, account string, value TickSubscription) (TickSubscription, error) {
-	target, err := tickSubscriptionTarget(value.Target)
+	target, err := s.tickSubscriptionTarget(ctx, account, value.Target)
 	if err != nil {
 		return TickSubscription{}, err
 	}

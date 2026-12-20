@@ -121,7 +121,7 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 		if run == nil || (req.RunID != "" && req.RunID != run.ID) {
 			return nil, acp.NewInvalidParams("turn is no longer active")
 		}
-		if strings.TrimSpace(req.Text) == "" && len(req.Attachments) == 0 || len(req.Text) > 256<<10 {
+		if strings.TrimSpace(req.Text) == "" && len(req.Attachments) == 0 {
 			return nil, acp.NewInvalidParams("invalid steering input")
 		}
 		config := chat.CurrentConfig()

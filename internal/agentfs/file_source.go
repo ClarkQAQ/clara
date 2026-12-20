@@ -24,11 +24,13 @@ type FileSource struct {
 	Revision  string
 	Data      []byte
 	Sensitive bool
+	Size      int64
+	Kind      string
 }
 
 // ReadFileSource resolves the file through the workspace and bounds the read.
 func (f Files) ReadFileSource(ctx context.Context, value string, maxBytes int64) (FileSource, error) {
-	return f.fileSource(ctx, value, maxBytes, "")
+	return f.fileSource(ctx, value, maxBytes, FileSource{})
 }
 
 // ValidateFileSource checks current access to the exact version without relying on cached bytes.
@@ -36,23 +38,31 @@ func (f Files) ValidateFileSource(ctx context.Context, source FileSource, maxByt
 	if source.Canonical == "" || source.Revision == "" {
 		return fs.ErrInvalid
 	}
-	_, err := f.fileSource(ctx, source.Canonical, maxBytes, source.Revision)
+	_, err := f.fileSource(ctx, source.Canonical, maxBytes, source)
 	return err
 }
 
-func (f Files) fileSource(ctx context.Context, value string, maxBytes int64, expected string) (FileSource, error) {
-	maxBytes = min(maxBytes, f.Store.MaxFileBytes())
-	if value == "" || maxBytes <= 0 || maxBytes == math.MaxInt64 {
+func (f Files) fileSource(ctx context.Context, value string, maxBytes int64, expected FileSource) (FileSource, error) {
+	if maxBytes <= 0 {
+		maxBytes = f.Store.MaxUploadBytes()
+	} else {
+		maxBytes = min(maxBytes, f.Store.MaxUploadBytes())
+	}
+	if value == "" || maxBytes <= 0 {
 		return FileSource{}, fs.ErrInvalid
 	}
 	return access(ctx, f, corefs.Path(value), func(name string) (FileSource, error) {
 		return f.namespace().localFileSource(ctx, name, maxBytes, expected)
 	}, func(files corefs.FS, target Target) (FileSource, error) {
-		return readRemoteFileSource(ctx, files, target, maxBytes, expected)
+		source, err := readRemoteFileSource(ctx, files, target, maxBytes, expected.Revision)
+		if err == nil && source.Size > f.Store.FileLimit(source.Kind) {
+			return FileSource{}, fileSourceSizeError(f.Store.FileLimit(source.Kind))
+		}
+		return source, err
 	})
 }
 
-func (n Namespace) localFileSource(ctx context.Context, name string, maxBytes int64, expected string) (FileSource, error) {
+func (n Namespace) localFileSource(ctx context.Context, name string, maxBytes int64, expected FileSource) (FileSource, error) {
 	entry, err := n.lookup(name)
 	if err != nil {
 		return FileSource{}, err
@@ -86,14 +96,27 @@ func (n Namespace) localFileSource(ctx context.Context, name string, maxBytes in
 	if content.Size > maxBytes {
 		return FileSource{}, fileSourceSizeError(maxBytes)
 	}
-	if expected != "" {
-		if content.Revision != expected {
-			return FileSource{}, blob.ErrVersionConflict
+	if expected.Revision != "" && content.Revision != expected.Revision {
+		return FileSource{}, blob.ErrVersionConflict
+	}
+	if expected.Revision != "" && (expected.Kind != "" || !n.Store.HasFileOverrides()) {
+		if limit := n.Store.FileLimit(expected.Kind); content.Size > limit {
+			return FileSource{}, fileSourceSizeError(limit)
 		}
 		return source, nil
 	}
-	source.Data, err = n.Store.ReadDownload(ctx, content)
-	return source, err
+	data, err := n.Store.ReadDownload(ctx, content)
+	if err != nil {
+		return FileSource{}, err
+	}
+	source.Kind, source.Size = blob.FileKind(data), content.Size
+	if limit := n.Store.FileLimit(source.Kind); content.Size > limit {
+		return FileSource{}, fileSourceSizeError(limit)
+	}
+	if expected.Revision == "" {
+		source.Data = data
+	}
+	return source, nil
 }
 
 func readRemoteFileSource(ctx context.Context, files corefs.FS, target Target, maxBytes int64, expected string) (FileSource, error) {
@@ -112,7 +135,7 @@ func readRemoteFileSource(ctx context.Context, files corefs.FS, target Target, m
 	if err != nil {
 		return FileSource{}, err
 	}
-	data, err := io.ReadAll(io.LimitReader(reader, maxBytes+1))
+	data, err := io.ReadAll(io.LimitReader(reader, min(math.MaxInt64-1, maxBytes)+1))
 	if err := errors.Join(err, reader.Close()); err != nil {
 		return FileSource{}, err
 	}
@@ -120,7 +143,7 @@ func readRemoteFileSource(ctx context.Context, files corefs.FS, target Target, m
 		return FileSource{}, fileSourceSizeError(maxBytes)
 	}
 	digest := sha256.Sum256(data)
-	source := FileSource{Canonical: target.String(), Name: path.Base(target.Path), Revision: hex.EncodeToString(digest[:])}
+	source := FileSource{Kind: blob.FileKind(data), Size: int64(len(data)), Canonical: target.String(), Name: path.Base(target.Path), Revision: hex.EncodeToString(digest[:])}
 	if expected != "" {
 		if source.Revision != expected {
 			return FileSource{}, blob.ErrVersionConflict

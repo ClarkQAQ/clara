@@ -19,6 +19,7 @@ import (
 	"clara/internal/db/ent/residentagent"
 	"clara/internal/db/ent/run"
 	"clara/internal/db/ent/submission"
+	"clara/internal/db/ent/tooloutput"
 	"context"
 	"encoding/json/jsontext"
 	"errors"
@@ -447,6 +448,21 @@ func (_c *ConversationCreate) SetID(v string) *ConversationCreate {
 // SetAccount sets the "account" edge to the Account entity.
 func (_c *ConversationCreate) SetAccount(v *Account) *ConversationCreate {
 	return _c.SetAccountID(v.ID)
+}
+
+// AddToolOutputIDs adds the "tool_outputs" edge to the ToolOutput entity by IDs.
+func (_c *ConversationCreate) AddToolOutputIDs(ids ...string) *ConversationCreate {
+	_c.mutation.AddToolOutputIDs(ids...)
+	return _c
+}
+
+// AddToolOutputs adds the "tool_outputs" edges to the ToolOutput entity.
+func (_c *ConversationCreate) AddToolOutputs(v ...*ToolOutput) *ConversationCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddToolOutputIDs(ids...)
 }
 
 // AddRunUsageIDs adds the "run_usage" edge to the AgentContextRunUsage entity by IDs.
@@ -1093,6 +1109,22 @@ func (_c *ConversationCreate) createSpec() (*Conversation, *sqlgraph.CreateSpec)
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
 		_node.AccountID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ToolOutputsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   conversation.ToolOutputsTable,
+			Columns: []string{conversation.ToolOutputsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tooloutput.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
 		_spec.Edges = append(_spec.Edges, edge)
 	}
 	if nodes := _c.mutation.RunUsageIDs(); len(nodes) > 0 {

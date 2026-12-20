@@ -14,6 +14,9 @@ type deepSeek struct {
 }
 
 func (d *deepSeek) Recognize(ctx context.Context, audio Audio) (Result, error) {
+	if len(audio.data) > deepSeekBytes {
+		return Result{}, ErrTooLarge
+	}
 	if len(audio.data) == 0 {
 		return Result{}, ErrInvalid
 	}
@@ -40,7 +43,7 @@ func (d *deepSeek) Recognize(ctx context.Context, audio Audio) (Result, error) {
 		return Result{}, ErrBusy
 	case status != http.StatusOK || err != nil || out.Error != nil:
 		return Result{}, ErrUnavailable
-	case out.RequestID == "" || out.Text == nil || out.Duration <= 0 || out.Duration > maxSeconds*1000:
+	case out.RequestID == "" || out.Text == nil || out.Duration <= 0 || out.Duration > int64(min(audio.maxSeconds, deepSeekSeconds))*1000:
 		return Result{}, ErrUnavailable
 	}
 	return Result{Text: *out.Text, DurationMS: out.Duration}, nil

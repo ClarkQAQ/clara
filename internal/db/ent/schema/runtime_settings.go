@@ -29,6 +29,7 @@ func (RuntimeSetting) Fields() []ent.Field {
 		field.Bool("tick_enabled").Default(true),
 		field.Int64("tick_interval_ns").Default(0),
 		field.Int64("max_file_bytes"),
+		field.JSON("limit_overrides", json.RawMessage{}).Optional(),
 		field.Int64("trash_retention_ns"),
 		field.JSON("speech_voices", json.RawMessage{}),
 		field.String("speech_default_voice"),

@@ -107,3 +107,12 @@
     flex-basis: 100%;
   }
 }
+
+.runtime-limit-label {
+  cursor: help;
+}
+
+.runtime-setting-field input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}

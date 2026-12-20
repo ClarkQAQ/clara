@@ -86,14 +86,3 @@ export function composerContent(parts: readonly InlinePart[]) {
       ? {case: 'wiki' as const, value: {...value.value, title: inlineLabel(value)}} : value,
   }))}
 }
-
-export function referenceError(parts: readonly InlinePart[]) {
-  const skills = new Set<string>()
-  const wiki = new Set<string>()
-  for (const part of parts) {
-    if (part.case === 'skill') skills.add(part.value.path)
-    if (part.case === 'wiki') wiki.add(part.value.spaceId + '/' + part.value.pageId)
-  }
-  if (wiki.size > 10) return '每条消息最多引用 10 个 Wiki 页面或空间。'
-  if (skills.size > 100) return '每条消息最多引用 100 个技能。'
-}

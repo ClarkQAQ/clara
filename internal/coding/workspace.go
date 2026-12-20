@@ -214,11 +214,6 @@ func (w Workspace) skillCatalog(ctx context.Context, home string, includeDisable
 			if !ok {
 				continue
 			}
-			if len(catalog) >= 256 {
-				if _, exists := catalog[header.Name]; !exists {
-					continue
-				}
-			}
 			resource, err := local.New(filepath.Join(root, entry.Name()))
 			if err != nil {
 				continue

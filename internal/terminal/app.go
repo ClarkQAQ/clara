@@ -544,6 +544,9 @@ func (a *app) startTurn(input, visiblePrompt string, attachments []session.Attac
 	state, err := a.conv.Store.Load(a.ctx, a.conv.Session.ID())
 	if err != nil {
 		a.notice(err)
+		if input != "" || len(attachments) > 0 {
+			a.setDraft(input, attachments)
+		}
 		return
 	}
 	cursor := uint64(0)
@@ -726,15 +729,10 @@ func (a *app) onRunEvent(update runEvent) {
 			a.start(next.text, false)
 			if a.run != nil {
 				a.editor = draft
-				a.syncDraftImages()
-			} else if !a.editor.appendDraft(draft) {
-				a.pendingDraft = a.editor
-				a.pendingInput = []string{a.editor.text}
-				a.editor = draft
-				a.syncDraftImages()
 			} else {
-				a.syncDraftImages()
+				a.editor.appendDraft(draft)
 			}
+			a.syncDraftImages()
 		} else if update.plan != "" {
 			a.confirmPlan(update.plan)
 		}
@@ -771,7 +769,7 @@ func (a *app) onRunEvent(update runEvent) {
 			}
 			a.streamID = chunk.ID
 			a.activity.retry = nil
-			if planning && len(a.stream) < inputLimit {
+			if planning {
 				a.stream += chunk.Delta
 			} else if !planning {
 				a.stream += clean(chunk.Delta)

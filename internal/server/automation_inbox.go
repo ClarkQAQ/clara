@@ -40,7 +40,8 @@ func (s *Server) automationInbox(w http.ResponseWriter, r *http.Request) {
 		fail(http.StatusUnsupportedMediaType, "unsupported_media_type")
 		return
 	}
-	if r.ContentLength > agent.AutomationInboxMaxBytes {
+	limit := int64(s.Blobs.Limits().InboxBytes)
+	if r.ContentLength > limit {
 		fail(http.StatusRequestEntityTooLarge, "payload_too_large")
 		return
 	}
@@ -49,7 +50,7 @@ func (s *Server) automationInbox(w http.ResponseWriter, r *http.Request) {
 		fail(http.StatusBadRequest, "invalid_request")
 		return
 	}
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, agent.AutomationInboxMaxBytes))
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
 	if err != nil {
 		var limit *http.MaxBytesError
 		if errors.As(err, &limit) {

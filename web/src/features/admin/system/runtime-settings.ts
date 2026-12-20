@@ -3,6 +3,7 @@ import { api } from '../../../shared/api/api'
 import { DisplayError } from '../../../shared/errors/errors'
 import { field } from '../../../shared/ui/forms/form-data'
 import { byteSizeSetting, durationSetting, settingInteger } from './admin-settings-values'
+import { limitPatch } from './runtime-limits'
 
 const millisecond = 1000000n
 
@@ -14,6 +15,7 @@ export function completeSettings(settings?: RuntimeSettings) {
     revision: settings.revision, account: settings.account,
     agent: {...settings.agent, tickInterval: settings.agent.tickInterval},
     storage: settings.storage,
+    limitOverrides: settings.limitOverrides, effectiveLimits: settings.effectiveLimits, defaultLimits: settings.defaultLimits,
     nostrAuthzenConfigured: settings.nostrAuthzenConfigured,
   }
 }
@@ -24,8 +26,11 @@ export async function readSettings(signal?: AbortSignal) {
 }
 
 export type RuntimePatch = ReturnType<typeof runtimePatch>
+export type RuntimeSection = 'settings' | 'limits'
+export type RuntimeFieldProps = {settings: ReturnType<typeof completeSettings>; disabled: boolean}
 
-export function runtimePatch(form: FormData) {
+export function runtimePatch(section: RuntimeSection, form: FormData) {
+  if (section === 'limits') return {limitOverrides: limitPatch(form)}
   return {
     account: {
       registration: form.has('registration'),

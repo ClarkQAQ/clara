@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"clara/internal/agentfs"
 	"clara/internal/blob"
@@ -464,7 +465,8 @@ func (s *Service) save(ctx context.Context, j job, state *checkpoint) error {
 }
 
 func withAttachments(body string, files []MessageAttachment, root string) string {
-	var quoted strings.Builder
+	var direct, quoted strings.Builder
+	direct.WriteString(body)
 	for _, file := range visibleAttachments(files, root) {
 		label := "Attachment: "
 		if file.Directory {
@@ -474,13 +476,14 @@ func withAttachments(body string, files []MessageAttachment, root string) string
 		if file.Quoted {
 			quoted.WriteString(line)
 		} else {
-			body += line
+			direct.WriteString(line)
 		}
 	}
 	if quoted.Len() > 0 {
-		body += "\nAttachments from the quoted message:" + quoted.String()
+		direct.WriteString("\nAttachments from the quoted message:")
+		direct.WriteString(quoted.String())
 	}
-	return body
+	return direct.String()
 }
 
 func inputAttachmentURI(file MessageAttachment) string {
@@ -552,6 +555,7 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 			seen[row.ID] = true
 		}
 		var consumed []pendingRunInput
+		quoteChars := s.Blobs.Limits().QuoteChars
 		bytes := 0
 		for _, row := range pending {
 			if !seen[row.ID] {
@@ -566,14 +570,19 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 				break
 			}
 			bytes += size
+			quote := limitedReplyQuote(row.QuotedBody, row.QuoteRef, row.ChannelQuote, quoteChars)
 			if row.RevisedRequest {
-				body = withRevisedRequest(withQuestionQuote(body, row.QuestionQuote), row.QuotedBody)
+				body = withRevisedRequest(withQuestionQuote(body, row.QuestionQuote), quote)
 			} else if row.QuestionQuote != "" {
 				body = withQuestionQuote(body, row.QuestionQuote)
 			} else if row.QuotedBody != "" {
-				body = withReplyQuote(body, row.QuotedBody)
+				body = withReplyQuote(body, quote)
 			}
-			body = withAttachments(body, row.Attachments, root)
+			manifest, err := s.attachmentDetails(ctx, tx, j.conversation, "Attachment paths", withAttachments("", row.Attachments, root))
+			if err != nil {
+				return err
+			}
+			body += manifest
 			header := messageHeader{id: row.ID, event: row.Role, channel: row.ChannelID, channelLabel: row.ChannelLabel, createdAt: row.CreatedAt, source: row.ChannelSource}
 			if j.kind == "ordinary" {
 				header = header.forConversation()
@@ -619,17 +628,17 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 
 type pendingRunInput struct {
 	ID, Role, Body, ReplyTo, QuotedBody, ChannelID, QuestionQuote string
-	MessageKey, ChannelLabel                                      string
+	MessageKey, ChannelLabel, QuoteRef                            string
 	ChannelSource                                                 *wire.InboundSource
 	Attachments                                                   []MessageAttachment
 	CreatedAt, MessageID, ResidentEventID                         int64
-	RevisedRequest                                                bool
+	RevisedRequest, ChannelQuote                                  bool
 }
 
 func withRevisedRequest(body, original string) string {
 	prompt := "The user revised the earlier request. Follow the revised request where the two differ. Keep earlier work that still applies. Do not repeat completed operations or operations with unknown outcomes just because of this revision."
 	if original != "" {
-		prompt += "\n\nEarlier request for reference:\n" + limitedReplyQuote(original)
+		prompt += "\n\nEarlier request for reference:\n" + original
 	}
 	return prompt + "\n\nRevised request:\n" + body
 }
@@ -655,6 +664,7 @@ func pendingRunInputs(ctx context.Context, client *ent.Client, j job, root strin
 					row.MessageID, row.ReplyTo = source.ID, source.ReplyTo
 					row.Body = withComposerReferences(source.Body, source.ComposerContent)
 					row.MessageKey = source.Key
+					row.QuoteRef = messageReference(source)
 					row.ChannelID, row.ChannelLabel, row.ChannelSource = source.ChannelID, source.ChannelLabel, source.ChannelSource
 					row.CreatedAt, row.QuestionQuote = source.CreatedAt, source.QuestionQuote
 					sources = append(sources, source)
@@ -702,12 +712,13 @@ func pendingRunInputs(ctx context.Context, client *ent.Client, j job, root strin
 			inputs = append(inputs, pendingRunInput{ID: source.Key, Role: source.Role, Body: body, ReplyTo: source.ReplyTo,
 				Attachments: files[source.Key], ChannelID: source.ChannelID, ChannelLabel: source.ChannelLabel,
 				ChannelSource: source.ChannelSource, QuestionQuote: source.QuestionQuote,
-				CreatedAt: source.CreatedAt, MessageID: source.ID, MessageKey: source.Key, RevisedRequest: revised[source.Key]})
+				CreatedAt: source.CreatedAt, MessageID: source.ID, MessageKey: source.Key, QuoteRef: messageReference(source), RevisedRequest: revised[source.Key]})
 		}
 	}
 	for i := range inputs {
 		if source := inputs[i].ChannelSource; source != nil {
 			inputs[i].QuotedBody = source.QuotedText
+			inputs[i].ChannelQuote = true
 		}
 		if inputs[i].ReplyTo == "" {
 			continue
@@ -722,6 +733,8 @@ func pendingRunInputs(ctx context.Context, client *ent.Client, j job, root strin
 		}
 		quoted, err := replyMessage(ctx, client, j.conversation, inputs[i].ReplyTo)
 		if err == nil {
+			inputs[i].QuoteRef = messageReference(quoted)
+			inputs[i].ChannelQuote = false
 			inputs[i].QuotedBody, err = replyMessageText(quoted)
 			if err != nil {
 				return nil, err
@@ -796,7 +809,7 @@ func (s *Service) assembleTools(j job, checkpoints ...*checkpoint) ([]tool.Tool,
 	files, shell := s.shellWorkspace(j, j.cwd, j.tick == nil)
 	cwd := files.CwdSource
 	tools := files.Tools().All()
-	tools = append(tools, s.listStorageTrashTool(j), s.restoreStorageTrashTool(j))
+	tools = append(tools, tool.ReadOutput(), s.listStorageTrashTool(j), s.restoreStorageTrashTool(j))
 	tools = append(tools, shell...)
 	tools = append(tools, s.searchTool(j.account, j.conversation), s.listModelsTool(j.account))
 	if !j.temporary {
@@ -850,7 +863,7 @@ func (s *Service) appendRunTools(ctx context.Context, j job, tools []tool.Tool, 
 	if j.kind == "ordinary" {
 		tools = append(tools, s.questionTool(ctx, j, stepUsage))
 	}
-	if _, _, vision := imageModelLimits(language); vision {
+	if views.limits.supported {
 		tools = append(tools, views.pdfReadTool(tasks))
 	}
 	tools = append(tools, editor.tools(language)...)
@@ -863,11 +876,16 @@ func (s *Service) appendRunTools(ctx context.Context, j job, tools []tool.Tool, 
 }
 
 func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, language model.LanguageModel, tools []tool.Tool, cwd func() string, role agentRole) error {
+	limits := s.Settings.Limits()
+	ctx = core.WithToolLimits(ctx, core.ToolLimits{
+		Timeout: limits.ToolTimeout, Parallel: limits.ParallelTools, TaskWait: limits.TaskWait,
+		OutputBytes: limits.OutputBytes,
+		Store:       conversationOutputs{db: s.DB, conversation: j.conversation},
+	})
 	ctx = tool.WithPlanMode(ctx, j.inPlanMode())
 	details := role == codingRole
-	imageViews := newImageViewSession(s.runWorkspaceFiles(j, cwd), s.ImageReferenceSecrets, j.conversation, "")
-	_, _, canViewImage := imageModelLimits(language)
-	tools = workspaceOperationTools(j, imageViews.appendTool(tools, language))
+	imageViews := newImageViewSession(s.runWorkspaceFiles(j, cwd), s.ImageReferenceSecrets, j.conversation, "", imageModelLimits(language))
+	tools = workspaceOperationTools(j, imageViews.appendTool(tools))
 	var stepUsage model.Usage
 	var currentPrompt requestPrompt
 	var nextWindow json.RawMessage
@@ -936,7 +954,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			names = append(names, item.Info().Name)
 		}
 		// The child model determines which visual tools are available.
-		if !canViewImage {
+		if !imageViews.limits.supported {
 			names = append(names, imageViewToolName)
 		}
 		names = append(names, pdfInfoToolName, pdfPageToolName, "send_message")
@@ -949,8 +967,8 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			if err != nil {
 				return tool.TaskSetup{}, err
 			}
-			_, _, childVision := imageModelLimits(childLanguage)
-			if childRole == pdfRole && !childVision {
+			childLimits := imageModelLimits(childLanguage)
+			if childRole == pdfRole && !childLimits.supported {
 				return tool.TaskSetup{}, errors.New("The PDF subagent requires a model that supports image inputs.")
 			}
 			var taskTools []tool.Tool
@@ -969,7 +987,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				files := childWorkspace.Tools()
 				taskTools = append(taskTools, files.Read(), files.List(), files.Stat(), files.Instructions(), files.Grep(), files.Glob(), files.Search())
 			}
-			childImages := newImageViewSession(childWorkspace, s.ImageReferenceSecrets, j.conversation, id.New("image"))
+			childImages := newImageViewSession(childWorkspace, s.ImageReferenceSecrets, j.conversation, id.New("image"), childLimits)
 			if childRole != verifierRole && childRole != pdfRole {
 				taskTools = append(taskTools, tool.SendMessage(scope))
 			}
@@ -979,14 +997,14 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				taskTools = append(taskTools, childImages.pdfTools()...)
 				privateTools = []string{pdfInfoToolName, pdfPageToolName}
 			} else {
-				taskTools = append(taskTools, s.searchTool(j.account, j.conversation), s.listStorageTrashTool(j))
+				taskTools = append(taskTools, tool.ReadOutput(), s.searchTool(j.account, j.conversation), s.listStorageTrashTool(j))
 				if s.Calendar != nil {
 					taskTools = append(taskTools, s.calendarReadTools(j.account)...)
 				}
 				taskTools = append(taskTools, j.web...)
 				taskTools = j.appendRecognitionTools(taskTools, childWorkspace)
-				taskTools = childImages.appendTool(taskTools, childLanguage)
-				if childVision {
+				taskTools = childImages.appendTool(taskTools)
+				if childLimits.supported {
 					privateTools = []string{imageViewToolName}
 				}
 			}
@@ -1046,11 +1064,11 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				childPrompt.onCompaction = scope.ReportCompaction
 				childPrompt.inputs = inputs
 				childPrompt.projectMedia = func(messages []model.Message) ([]model.Message, error) {
-					messages, viewed := childImages.project(ctx, childPrompt, childLanguage, step.StepNumber, messages)
+					messages, viewed := childImages.project(ctx, childPrompt, step.StepNumber, messages)
 					if childImages.privateUsed.Load() {
 						imageViews.privateUsed.Store(true)
 					}
-					if viewed {
+					if len(viewed) != 0 {
 						ctx = relay.WithoutRequestBodyLogging(ctx)
 					}
 					return messages, ctx.Err()
@@ -1067,7 +1085,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 					s.emitModelRetry(ctx, j, status)
 				},
 				PrepareStep: prepareChild, CaptureInput: captureChild}, nil
-		}, 3, 1)
+		}, limits.TaskConcurrency, 1)
 		tasks = manager.Scope(ctx, j.turn, tool.ScopeOptions{AllowedTools: names, History: func() []model.Message {
 			return slices.Clone(redactImageCalls(state.History))
 		},
@@ -1178,7 +1196,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			if steeringErr != nil {
 				return ctx, core.PrepareStepResult{}, steeringErr
 			}
-			if canViewImage {
+			if imageViews.limits.supported {
 				ctx = relay.WithPrivateResponseTool(ctx, imageViewToolName, pdfReadToolName)
 			}
 			if j.kind == "clara" {
@@ -1275,10 +1293,10 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				window = prompt.Window{}
 			}
 			p.projectMedia = func(messages []model.Message) ([]model.Message, error) {
-				messages, viewed := imageViews.project(ctx, p, language, step.StepNumber, messages)
+				messages, viewed := imageViews.project(ctx, p, step.StepNumber, messages)
 				state.PrivateImage = state.PrivateImage || j.privateFilesUsed(imageViews)
-				final, hasImages, err := s.attachInputImages(ctx, j, language, p, messages)
-				if viewed || hasImages {
+				final, hasImages, err := s.attachInputImages(ctx, j, imageViews.limits, p, messages, viewed)
+				if len(viewed) != 0 || hasImages {
 					ctx = relay.WithoutRequestBodyLogging(ctx)
 				}
 				return final, err
@@ -1611,18 +1629,16 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 }
 
 func (s *Service) saveReasoningText(ctx context.Context, tx *ent.Tx, j job, text string) error {
-	if text == "" {
-		return nil
-	}
-	remaining, err := remainingReasoningBytes(ctx, tx.Client(), j.turn)
-	if err != nil {
-		return err
-	}
-	if remaining > 0 {
-		text, _ = clipActivity(text, remaining)
-		if text != "" {
-			return insertEvent(ctx, s.DB, tx, j.conversation, j.turn, "reasoning.text", text)
+	const batchBytes = 16 << 10
+	for len(text) > 0 {
+		end := min(len(text), batchBytes)
+		for end < len(text) && !utf8.RuneStart(text[end]) {
+			end--
 		}
+		if err := insertEvent(ctx, s.DB, tx, j.conversation, j.turn, "reasoning.text", text[:end]); err != nil {
+			return err
+		}
+		text = text[end:]
 	}
 	return nil
 }

@@ -17,6 +17,7 @@ import (
 	logrow "clara/internal/db/ent/requestlog"
 	"clara/internal/document"
 	"clara/internal/requestlog"
+	"clara/internal/runtimesettings"
 	"clara/internal/testutil/toolfixture"
 	"clara/internal/toolchannel"
 	"clara/pkg/model"
@@ -47,7 +48,7 @@ func TestDocumentRecognitionSharesPagesWithChild(t *testing.T) {
 	}))
 	defer upstream.Close()
 	s := testService(t)
-	enablePaidTool(t, s, toolchannel.Channel{Kind: toolchannel.Document, Provider: "deepseek", Endpoint: upstream.URL, Price: "1.5"})
+	enablePaidTool(t, s, toolchannel.Channel{Kind: toolchannel.Document, Provider: "deepseek", Endpoint: upstream.URL, Price: "1.5", Limits: runtimesettings.ToolLimits{OCRPages: 1}})
 	chat := ordinaryTest(t, s)
 	if err := s.Blobs.Write(ctx, "one", "/scan.docx", []byte("test"), 0600, false, false); err != nil {
 		t.Fatal(err)
@@ -65,7 +66,7 @@ func TestDocumentRecognitionSharesPagesWithChild(t *testing.T) {
 				t.Fatal("OCR should work independently of vision")
 			}
 			requirePromptText(t, promptLayerText(call, model.MessageRoleDeveloper), "Prefer document_ocr")
-			return knowledgeFixtureCall(t, documentToolName, map[string]any{"path": path, "limit": 1}), nil
+			return knowledgeFixtureCall(t, documentToolName, map[string]any{"path": path, "limit": 100}), nil
 		case 2:
 			requirePromptText(t, memoryToolResult(t, call, documentToolName), `"page_count":2`, `"page":1`, "First", `"next_page":2`)
 			return knowledgeFixtureCall(t, "subagent_task", map[string]any{"task_name": "verify", "role": "researcher", "message": "Read the second page"}), nil
@@ -96,6 +97,45 @@ func TestDocumentRecognitionSharesPagesWithChild(t *testing.T) {
 	}
 }
 
+func TestDocumentLimitsFollowSelectedChannel(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		io.Copy(io.Discard, r.Body)
+		io.WriteString(w, docFixture)
+	}))
+	defer server.Close()
+	channel := toolchannel.Channel{Kind: toolchannel.Document, Provider: "deepseek", Endpoint: server.URL,
+		Limits: runtimesettings.ToolLimits{OCRPages: 1, OCRTimeout: 20 * time.Minute}}
+	enablePaidTool(t, s, channel)
+	if err := s.Blobs.Write(ctx, "one", "/scan.png", []byte("fixture"), 0600, false, false); err != nil {
+		t.Fatal(err)
+	}
+	j := job{account: "one", kind: "ordinary"}
+	if _, _, err := s.prepareTools(ctx, &j); err != nil {
+		t.Fatal(err)
+	}
+	ocr := j.documents.tool(agentfs.Files{Store: s.Blobs, Account: "one", Cwd: agentfs.DefaultCwd})
+	if info := ocr.Info(); info.Timeout != channel.Limits.OCRTimeout || !strings.Contains(info.Description, "Maximum pages per batch: 1.") {
+		t.Fatalf("unexpected OCR limits: %+v", info)
+	}
+	check := func(more bool, requests int32) {
+		t.Helper()
+		result, err := ocr.Run(ctx, model.ToolCall{Name: documentToolName, Input: `{"path":"scan.png"}`})
+		if err != nil || result.IsError || !strings.Contains(result.Content, "First") ||
+			strings.Contains(result.Content, "next_page") != more || strings.Contains(result.Content, "Last") == more || calls.Load() != requests {
+			t.Fatalf("OCR: %s, calls=%d err=%v", result.Content, calls.Load(), err)
+		}
+	}
+	check(true, 1)
+	channel.Limits = runtimesettings.ToolLimits{}
+	enablePaidTool(t, s, channel)
+	check(false, 2)
+	check(false, 2)
+}
+
 func TestDocumentCanceledAfterUploadStillSettles(t *testing.T) {
 	ctx := t.Context()
 	uploaded, release := make(chan struct{}), make(chan struct{})
@@ -119,13 +159,13 @@ func TestDocumentCanceledAfterUploadStillSettles(t *testing.T) {
 		}
 	}
 	write("fixture", false)
-	cache := newDocumentSession(s.ToolChannels, "one")
+	cache := newDocumentSession(s.ToolChannels, "one", runtimesettings.ToolLimits{})
 	in := documentInput{Path: "scan.pdf", Purpose: document.Text}
 	work, cancel := context.WithCancel(ctx)
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
-		_, err := cache.read(work, files, in)
+		_, _, err := cache.read(work, files, in)
 		done <- err
 	}()
 	select {
@@ -146,7 +186,7 @@ func TestDocumentCanceledAfterUploadStillSettles(t *testing.T) {
 	close(release)
 	check := func(want int32) {
 		t.Helper()
-		pages, err := cache.read(ctx, files, in)
+		pages, _, err := cache.read(ctx, files, in)
 		if err != nil || len(pages) != 2 || requests.Load() != want {
 			t.Fatalf("OCR requests = %d, want %d: %+v, %v", requests.Load(), want, pages, err)
 		}
@@ -168,7 +208,7 @@ func TestDocumentCanceledAfterUploadStillSettles(t *testing.T) {
 	if _, err := s.ToolChannels.Put(ctx, audit.Actor{Identity: "fixture"}, c, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := cache.read(ctx, files, in); !errors.Is(err, toolchannel.ErrUnavailable) {
+	if _, _, err := cache.read(ctx, files, in); !errors.Is(err, toolchannel.ErrUnavailable) {
 		t.Fatalf("cached document remained available after disabling channel: %v", err)
 	}
 }
@@ -190,12 +230,12 @@ func TestDocumentFailedResponseRetriesWithoutCharge(t *testing.T) {
 	if err := s.Blobs.Write(ctx, "one", "/scan.png", []byte("fixture"), 0600, false, false); err != nil {
 		t.Fatal(err)
 	}
-	cache := newDocumentSession(s.ToolChannels, "one")
+	cache := newDocumentSession(s.ToolChannels, "one", runtimesettings.ToolLimits{})
 	in := documentInput{Path: "scan.png", Purpose: document.Text}
-	if _, err := cache.read(ctx, files, in); err == nil || !strings.Contains(err.Error(), "document unavailable") {
+	if _, _, err := cache.read(ctx, files, in); err == nil || !strings.Contains(err.Error(), "document unavailable") {
 		t.Fatalf("expected OCR error, got: %v", err)
 	}
-	if _, err := cache.read(ctx, files, in); err != nil {
+	if _, _, err := cache.read(ctx, files, in); err != nil {
 		t.Fatal(err)
 	}
 	logs, err := s.DB.RequestLog.Query().Where(logrow.KindEQ(documentToolName)).Order(logrow.ByID()).All(ctx)

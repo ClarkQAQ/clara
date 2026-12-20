@@ -1,6 +1,7 @@
 package runtimesettings
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -39,7 +40,7 @@ func checkTickIntervalMigration(t *testing.T, dsn string) {
 	if err != nil || !initial.Agent().TickEnabled || initial.Agent().TickInterval != 45*time.Minute {
 		t.Fatalf("first launch: %v, %v", initial, err)
 	}
-	if err := db.RuntimeSetting.UpdateOneID(singletonID).SetRegistration(false).SetRevision(7).Exec(ctx); err != nil {
+	if err := db.RuntimeSetting.UpdateOneID(singletonID).SetRegistration(false).SetMaxFileBytes(32 << 20).SetRevision(7).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Close(); err != nil {
@@ -54,7 +55,7 @@ func checkTickIntervalMigration(t *testing.T, dsn string) {
 		t.Fatal(err)
 	}
 	defer legacy.Close()
-	for _, field := range []string{"tick_enabled", "tick_interval_ns", "ssh_enabled"} {
+	for _, field := range []string{"tick_enabled", "tick_interval_ns", "ssh_enabled", "limit_overrides"} {
 		if _, err := legacy.ExecContext(ctx, "ALTER TABLE runtime_settings DROP COLUMN "+field); err != nil {
 			t.Fatal(err)
 		}
@@ -71,12 +72,14 @@ func checkTickIntervalMigration(t *testing.T, dsn string) {
 	}
 	want := Defaults()
 	want.Revision = 7
+	want.Storage.MaxFileBytes = 32 << 20
 	want.Account.Registration = false
 	want.Agent.TickInterval = 10 * time.Minute
 	if upgraded.Current() != want {
 		t.Fatalf("unexpected migrated settings: %+v", upgraded.Current())
 	}
 	saved, err := upgraded.Update(ctx, audit.Actor{Identity: "admin"}, 7, func(next *Values) error {
+		next.Overrides.PDFBytes = 64 << 20
 		next.Account.SSHEnabled = true
 		next.Agent.TickEnabled = false
 		next.Agent.TickInterval = time.Millisecond
@@ -94,6 +97,45 @@ func checkTickIntervalMigration(t *testing.T, dsn string) {
 		if err != nil || reopened.Current() != saved {
 			t.Fatalf("restart with %q: %v, %v", stale, reopened, err)
 		}
+	}
+}
+
+func TestRetiredOfficePreviewLimit(t *testing.T) {
+	ctx := t.Context()
+	db := openDatabase(t, entstore.Config{DataRoot: t.TempDir()})
+	if _, err := Open(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	old := []byte(`{"office_expanded_bytes":268435456,"office_bytes":33554432}`)
+	if err := db.RuntimeSetting.UpdateOneID(singletonID).SetLimitOverrides(old).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	settings, err := Open(ctx, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const retired = "office_expanded_bytes"
+	current := settings.Current()
+	if current.Overrides != (Limits{OfficeBytes: 32 << 20}) {
+		t.Fatalf("restored overrides: %+v", current.Overrides)
+	}
+	for _, limits := range []map[string]int64{current.Limits().Entries(), current.Limits().ClientValues()} {
+		if _, ok := limits[retired]; ok {
+			t.Fatalf("retired limit published: %v", limits)
+		}
+	}
+	updated, err := settings.Update(ctx, audit.Actor{Identity: "admin"}, current.Revision, func(v *Values) error {
+		return v.Overrides.Apply(map[string]int64{retired: 1, "office_bytes": 64 << 20})
+	})
+	if err != nil || updated.Overrides != (Limits{OfficeBytes: 64 << 20}) {
+		t.Fatalf("legacy update: %+v, %v", updated.Overrides, err)
+	}
+	row, err := db.RuntimeSetting.Get(ctx, singletonID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(row.LimitOverrides, []byte(retired)) {
+		t.Fatalf("retired limit persisted: %s", row.LimitOverrides)
 	}
 }
 
@@ -371,5 +413,56 @@ func TestExistingSchemaGetsSettingsAndRequestBodyLimit(t *testing.T) {
 	logs, err := db.RequestSetting.Get(ctx, 1)
 	if err != nil || logs.Days != 87 || logs.RecordBodies || logs.BodyLimitBytes != 2<<20 {
 		t.Fatalf("unexpected request log settings after migration: %+v, %v", logs, err)
+	}
+}
+
+func TestMigrateScopedLimits(t *testing.T) {
+	ctx := t.Context()
+	db := openDatabase(t, entstore.Config{DataRoot: t.TempDir()})
+	if _, err := Open(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	raw := []byte(`{"pdf_bytes":123,"speech_bytes":6000,"web_results":18,"input_images":12,"question_options":3,"question_count":1}`)
+	if err := db.RuntimeSetting.UpdateOneID(singletonID).SetLimitOverrides(raw).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for _, kind := range []string{"speech", "search", "document"} {
+		if err := db.ToolChannel.Create().SetID(kind).SetKind(kind).SetConfig([]byte(`{"name":"preserve"}`)).SetCredentials([]byte("key")).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for id, config := range map[string]string{"custom": `{"limit_overrides":{"input_images":2}}`, "old": `{"DisplayName":"preserve"}`} {
+		if err := db.ManagedModel.Create().SetID(id).SetConfig(config).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 2 {
+		s, err := Open(ctx, db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s.Current().Revision != 1 || s.Current().Overrides != (Limits{PDFBytes: 123}) {
+			t.Fatalf("after migration: %+v", s.Current())
+		}
+		for kind, want := range map[string]ToolLimits{"speech": {SpeechBytes: 6000}, "search": {WebResults: 18}, "document": {}} {
+			ch, err := db.ToolChannel.Get(ctx, kind)
+			var saved struct {
+				Name   string
+				Limits ToolLimits `json:"limit_overrides"`
+			}
+			if err != nil || json.Unmarshal(ch.Config, &saved) != nil || saved.Limits != want || saved.Name != "preserve" || string(ch.Credentials) != "key" {
+				t.Fatalf("channel %s: %+v %v", kind, saved, err)
+			}
+		}
+		for id, want := range map[string]int{"custom": 2, "old": 12} {
+			model, err := db.ManagedModel.Get(ctx, id)
+			var saved struct {
+				DisplayName string
+				Limits      ModelLimits `json:"limit_overrides"`
+			}
+			if err != nil || json.Unmarshal([]byte(model.Config), &saved) != nil || saved.Limits.InputImages != want || id == "old" && saved.DisplayName != "preserve" {
+				t.Fatalf("model %s: %+v %v", id, saved, err)
+			}
+		}
 	}
 }

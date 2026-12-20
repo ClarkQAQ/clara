@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-const wavHeaderBytes = 44
+const WAVHeaderBytes = 44
 
 // PCMDuration reports the playback length of signed 16-bit little-endian mono
 // PCM at one sample rate.
@@ -28,10 +28,10 @@ func EncodeWAV(pcm []byte, sampleRate int) ([]byte, error) {
 	if sampleRate <= 0 || sampleRate > int(^uint32(0)>>1) {
 		return nil, fmt.Errorf("invalid sample rate %d", sampleRate)
 	}
-	if uint64(len(pcm))+wavHeaderBytes > uint64(^uint32(0)) {
+	if uint64(len(pcm))+WAVHeaderBytes > uint64(^uint32(0)) {
 		return nil, errors.New("PCM is too large for a WAV file")
 	}
-	output := make([]byte, wavHeaderBytes+len(pcm))
+	output := make([]byte, WAVHeaderBytes+len(pcm))
 	copy(output[0:4], "RIFF")
 	binary.LittleEndian.PutUint32(output[4:8], uint32(len(output)-8))
 	copy(output[8:12], "WAVE")
@@ -45,7 +45,7 @@ func EncodeWAV(pcm []byte, sampleRate int) ([]byte, error) {
 	binary.LittleEndian.PutUint16(output[34:36], 16)
 	copy(output[36:40], "data")
 	binary.LittleEndian.PutUint32(output[40:44], uint32(len(pcm)))
-	copy(output[wavHeaderBytes:], pcm)
+	copy(output[WAVHeaderBytes:], pcm)
 	return output, nil
 }
 

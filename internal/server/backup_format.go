@@ -55,12 +55,18 @@ type backupFile struct {
 }
 
 type backupRuntimeSettings struct {
-	Account backupAccountSettings   `json:"account"`
-	Agent   backupAgentSettings     `json:"agent"`
-	Storage backupStorageSettings   `json:"storage"`
-	Speech  *runtimesettings.Speech `json:"speech,omitzero"`
-	Tools   *legacyToolSettings     `json:"tools,omitzero"`
-	Billing *billing.Settings       `json:"billing,omitzero"`
+	Overrides *backupLimitOverrides   `json:"limit_overrides,omitzero"`
+	Account   backupAccountSettings   `json:"account"`
+	Agent     backupAgentSettings     `json:"agent"`
+	Storage   backupStorageSettings   `json:"storage"`
+	Speech    *runtimesettings.Speech `json:"speech,omitzero"`
+	Tools     *legacyToolSettings     `json:"tools,omitzero"`
+	Billing   *billing.Settings       `json:"billing,omitzero"`
+}
+
+type backupLimitOverrides struct {
+	runtimesettings.Limits
+	runtimesettings.LegacyLimits
 }
 
 type backupAccountSettings struct {
@@ -156,6 +162,21 @@ func decodeBackupFile(data []byte) (backupFile, error) {
 		return backupFile{}, errBackupFile
 	}
 	if file.Runtime != nil {
+		if file.Runtime.Overrides != nil {
+			legacy := file.Runtime.Overrides.LegacyLimits
+			for i := range file.Tools {
+				ch := &file.Tools[i].Channel
+				if ch.Limits == (runtimesettings.ToolLimits{}) {
+					ch.Limits = legacy.ToolLimits.ForKind(ch.Kind)
+				}
+			}
+			for i := range file.Models {
+				if file.Models[i].Limits == (runtimesettings.ModelLimits{}) {
+					file.Models[i].Limits = legacy.ModelLimits
+				}
+			}
+			file.Runtime.Overrides.LegacyLimits = runtimesettings.LegacyLimits{}
+		}
 		file.Runtime.Account.LegacySessionTTL = 0
 		file.Runtime.Tools = nil
 	}

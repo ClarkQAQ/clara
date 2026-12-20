@@ -16,6 +16,7 @@ import (
 	"clara/internal/knowledge"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	"clara/internal/runtimesettings"
 	"connectrpc.com/connect"
 )
 
@@ -122,7 +123,7 @@ func TestKnowledgeRPCSpaceMarkdown(t *testing.T) {
 	if err != nil || renamed.Msg.Name != newName || renamed.Msg.GetMarkdown() != agentSource {
 		t.Fatalf("metadata-only update should preserve legacy source: %+v, %v", renamed, err)
 	}
-	for _, invalid := range []string{"\x00", strings.Repeat("a", knowledge.MaxMarkdownBytes+1), agentSource + "changed"} {
+	for _, invalid := range []string{"\x00", strings.Repeat("a", fixture.app.Blobs.Limits().WikiBytes+1), agentSource + "changed"} {
 		if _, err := update("one", &renamed.Msg.MetadataRevision, &invalid); connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("invalid Markdown was not rejected: %v", err)
 		}
@@ -144,11 +145,17 @@ func TestKnowledgeRPCSpaceMarkdown(t *testing.T) {
 
 func TestKnowledgeRPCMarkdownSource(t *testing.T) {
 	fixture := testLibrary(t, 0)
+	// The stored document includes the OKF header in addition to the Markdown.
+	settings, err := runtimesettings.Open(t.Context(), fixture.app.Auth.DB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixture.app.Blobs.UseRuntimeSettings(settings)
 	fixture.app.Knowledge = knowledge.New(fixture.app.Auth.DB, fixture.app.Blobs)
 	host := httptest.NewServer(fixture.app.Handler(fixture.app.Auth.Config))
 	defer host.Close()
 	client := cloudv1connect.NewKnowledgeSpacesServiceClient(host.Client(), host.URL+"/api/rpc")
-	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 
 	space, err := client.CreateSpace(ctx, wikiRequest(fixture, "one", &v1.CreateKnowledgeSpaceRequest{Name: "\u56e2\u961f\u624b\u518c"}))
@@ -218,13 +225,13 @@ func TestKnowledgeRPCMarkdownSource(t *testing.T) {
 	if err != nil || cleared.Msg.Page.Markdown != "" || cleared.Msg.Page.Revision != saved.Revision+1 {
 		t.Fatalf("explicit empty source did not clear the page: %+v, %v", cleared, err)
 	}
-	oversize := strings.Repeat("a", knowledge.MaxMarkdownBytes+1)
+	oversize := strings.Repeat("a", fixture.app.Blobs.Limits().WikiBytes+1)
 	if _, err := apply("large-edit", cleared.Msg.Page.Revision, &oversize, nil); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("oversize source returned %v", err)
 	}
 	const prefix = "a***\n\n```text\n"
 	const suffix = "\n```"
-	withinLimit := prefix + strings.Repeat("a", knowledge.MaxMarkdownBytes-len(prefix)-len(suffix)) + suffix
+	withinLimit := prefix + strings.Repeat("a", fixture.app.Blobs.Limits().WikiBytes-len(prefix)-len(suffix)) + suffix
 	updated, err := apply("escaped-source", cleared.Msg.Page.Revision, &withinLimit, nil)
 	if err != nil || updated.Msg.Page.Markdown != withinLimit {
 		t.Fatalf("source is within the limit before serialization: %v", err)

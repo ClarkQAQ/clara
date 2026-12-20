@@ -30,17 +30,29 @@ export function ByteSizeInput({name, label, value, minimum, maximum}: SettingInp
     minimum={minimum} maximum={maximum} />
 }
 
-function MeasurementInput({name, label, initial, units, minimum = 0n, maximum}: SettingInputProps & {
+export function LimitMeasurement({name, label, duration, override, inherited}: SettingInputProps & {
+  duration: boolean; override?: bigint; inherited: bigint
+}) {
+  const value = override ?? inherited
+  const initial = duration ? durationInputValue(`${value}ns`) : byteSizeInputValue(value)
+  return <MeasurementInput name={name} label={label} units={duration ? durationUnits : byteSizeUnits}
+    initial={override === undefined ? {...initial, amount: ''} : initial} minimum={1n} inherited={inherited} />
+}
+
+function MeasurementInput({name, label, initial, units, minimum = 0n, maximum, inherited}: SettingInputProps & {
   initial: {amount: string; unit: string}
   units: readonly SettingUnit[]
   minimum?: bigint
   maximum?: bigint
+  inherited?: bigint
 }) {
   const [unit, setUnit] = useState(units.find(option => option.value === initial.unit) ?? units[units.length - 1])
   const factor = Number(unit.factor)
+  const placeholder = inherited === undefined ? undefined : String(Number(inherited) / factor)
   return <div className="setting-measurement">
     <input type="number" inputMode="decimal" name={name} aria-label={label} defaultValue={initial.amount}
-      min={Number(minimum) / factor} max={maximum === undefined ? undefined : Number(maximum) / factor} step="any" required />
+      placeholder={placeholder} required={inherited === undefined} min={Number(minimum) / factor}
+      max={maximum === undefined ? undefined : Number(maximum) / factor} step="any" />
     <select name={`${name}Unit`} aria-label={`${label}单位`} value={unit.value} onChange={event => {
       const next = units.find(option => option.value === event.currentTarget.value)
       if (next) setUnit(next)

@@ -24,7 +24,6 @@ import (
 
 const (
 	AutomationMessagePageSize = 20
-	AutomationInboxMaxBytes   = 64 << 10
 )
 
 var (
@@ -138,7 +137,7 @@ func automationInboxTokenMatches(token string, expected []byte) bool {
 }
 
 func (s *Service) ReceiveAutomationInbox(ctx context.Context, automationID, token, sourceKey, body string) (string, error) {
-	if (sourceKey != "" && !validAutomationRequestID(sourceKey)) || len(body) > AutomationInboxMaxBytes || !utf8.ValidString(body) || !json.Valid([]byte(body)) {
+	if (sourceKey != "" && !validAutomationRequestID(sourceKey)) || len(body) > s.Blobs.Limits().InboxBytes || !utf8.ValidString(body) || !json.Valid([]byte(body)) {
 		return "", ErrInvalid
 	}
 	if sourceKey != "" {
@@ -171,9 +170,11 @@ func (s *Service) ReceiveAutomationInbox(ctx context.Context, automationID, toke
 
 func (s *Service) AddAutomationMessage(ctx context.Context, account, automationID, requestID, subject, topic, body string) (string, error) {
 	if !validAutomationRequestID(requestID) || strings.TrimSpace(body) == "" ||
-		!utf8.ValidString(subject) || !utf8.ValidString(topic) || !utf8.ValidString(body) ||
-		len(subject)+len(topic)+len(body) > AutomationInboxMaxBytes {
+		!utf8.ValidString(subject) || !utf8.ValidString(topic) || !utf8.ValidString(body) {
 		return "", ErrInvalid
+	}
+	if err := checkInputBytes(len(subject)+len(topic)+len(body), s.Blobs.Limits().InboxBytes, "message"); err != nil {
+		return "", err
 	}
 	payload, err := json.Marshal(struct {
 		Subject string `json:"subject,omitempty"`
@@ -182,9 +183,6 @@ func (s *Service) AddAutomationMessage(ctx context.Context, account, automationI
 	}{subject, topic, body})
 	if err != nil {
 		return "", err
-	}
-	if len(payload) > AutomationInboxMaxBytes {
-		return "", ErrInvalid
 	}
 	message := AutomationMessage{Subject: subject, Topic: topic, Body: body, RawJSON: string(payload)}
 	var messageID string

@@ -202,7 +202,7 @@ export function ChatSearch({ conversations, projects, close, openConversation, o
             aria-expanded={!!results.length} aria-controls={listId}
             aria-activedescendant={current >= 0 ? optionId(current) : undefined}
             placeholder="搜索..." value={query} onChange={event => updateQuery(event.target.value)}
-            onKeyDown={handleSearchKey} autoComplete="off" maxLength={512} />
+            onKeyDown={handleSearchKey} autoComplete="off" />
           {!!query && <button type="button" className="chat-search-clear" onClick={() => { updateQuery(''); input.current?.focus() }}>清除</button>}
           <button type="button" className="icon" aria-label="关闭搜索" onClick={close}><X /></button>
         </header>
@@ -235,7 +235,8 @@ export function ChatSearch({ conversations, projects, close, openConversation, o
               </>}
             </div>)}
           </div>
-          {searchFiles && files.cursor && <button type="button" className="chip" disabled={files.busy} onClick={files.more}>加载更多</button>}
+          {searchChats && chats.cursor && <button type="button" className="chip" disabled={chats.busy} onClick={chats.more}>加载更多聊天</button>}
+          {searchFiles && files.cursor && <button type="button" className="chip" disabled={files.busy} onClick={files.more}>加载更多文件</button>}
           {(!results.length || failed) && <p className="chat-search-status" role="status">
             {!term ? '还没有聊天' : !valid ? '搜索词过长' : pending ? '正在搜索…'
               : failed ? (results.length ? '部分结果加载失败' : '搜索结果加载失败') : '没有匹配结果'}

@@ -2,6 +2,7 @@ package knowledge
 
 import (
 	"context"
+	"encoding/json"
 	"io/fs"
 	"slices"
 	"strconv"
@@ -17,6 +18,7 @@ import (
 	"clara/internal/db/ent/wikispace"
 	"clara/internal/db/entstore"
 	"clara/internal/searchtext"
+	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
 )
 
@@ -98,42 +100,66 @@ func indexPage(ctx context.Context, tx *ent.Tx, page *ent.WikiPage) error {
 
 func searchWords(query string) []string {
 	var result []string
-	searchtext.Visit(query, searchtext.CJKPairs, func(term string) {
-		if !slices.Contains(result, term) {
+	seen := make(map[string]bool)
+	searchtext.Visit(query, searchtext.CJKIsolated, func(term string) {
+		if !seen[term] {
+			seen[term] = true
 			result = append(result, term)
 		}
 	})
-	if len(result) == 0 && utf8.RuneCountInString(query) == 1 {
-		value, _ := utf8.DecodeRuneInString(query)
-		if searchtext.IsCJK(value) {
-			result = append(result, query)
-		}
-	}
 	return result
 }
 
-func wikiSearchScope(table *entsql.SelectTable, scope []Reference) *entsql.Predicate {
-	clauses := make([]*entsql.Predicate, 0, len(scope))
-	for _, item := range scope {
-		p := entsql.EQ(table.C(wikisearchterm.FieldSpaceID), item.SpaceID)
-		if item.PageID != "" {
-			p = entsql.And(p, entsql.EQ(table.C(wikisearchterm.FieldPageID), item.PageID))
+// Bind each set as a single array. IN preserves one posting per term even
+// when a page appears in several scopes and avoids SQL parameter limits.
+func wikiSearchSet(column string, values []string) *entsql.Predicate {
+	raw, _ := json.Marshal(values)
+	return entsql.P(func(b *entsql.Builder) {
+		b.Ident(column)
+		if b.Dialect() == dialect.Postgres {
+			b.WriteString(" IN (SELECT jsonb_array_elements_text(CAST(").Arg(string(raw)).WriteString(" AS jsonb)))")
+		} else {
+			b.WriteString(" IN (SELECT value FROM json_each(").Arg(string(raw)).WriteString("))")
 		}
-		clauses = append(clauses, p)
+	})
+}
+
+func wikiSearchScope(table *entsql.SelectTable, scope []Reference) *entsql.Predicate {
+	var spaces []string
+	var pages [][2]string
+	for _, item := range scope {
+		if item.PageID == "" {
+			spaces = append(spaces, item.SpaceID)
+		} else {
+			pages = append(pages, [2]string{item.SpaceID, item.PageID})
+		}
 	}
-	return entsql.Or(clauses...)
+	spaceID := table.C(wikisearchterm.FieldSpaceID)
+	if len(pages) == 0 {
+		return wikiSearchSet(spaceID, spaces)
+	}
+	raw, _ := json.Marshal(pages)
+	p := entsql.P(func(b *entsql.Builder) {
+		b.WriteString("(").Ident(spaceID).WriteString(", ").Ident(table.C(wikisearchterm.FieldPageID)).WriteString(")")
+		if b.Dialect() == dialect.Postgres {
+			b.WriteString(" IN (SELECT value->>0, value->>1 FROM jsonb_array_elements(CAST(").Arg(string(raw)).WriteString(" AS jsonb)))")
+		} else {
+			b.WriteString(" IN (SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]') FROM json_each(").Arg(string(raw)).WriteString("))")
+		}
+	})
+	if len(spaces) == 0 {
+		return p
+	}
+	return entsql.Or(wikiSearchSet(spaceID, spaces), p)
 }
 
 func (s *Service) Search(ctx context.Context, actor string, scope []Reference, query, cursor string, limit int) (SearchResult, error) {
 	var result SearchResult
-	if actor == "" || len(query) > 512 || !utf8.ValidString(query) || len(scope) > 50 || limit < 0 || limit > 50 {
+	if actor == "" || len(query) > s.Blobs.Limits().SearchBytes || !utf8.ValidString(query) || limit < 0 || limit > 50 {
 		return result, fs.ErrInvalid
 	}
 	query = searchtext.Normalize(query)
 	words := searchWords(query)
-	if len(words) > 16 {
-		return result, fs.ErrInvalid
-	}
 	if len(words) == 0 {
 		if cursor != "" {
 			return result, fs.ErrInvalid
@@ -210,7 +236,7 @@ func (s *Service) Search(ctx context.Context, actor string, scope []Reference, q
 			scored.AppendSelectAs(spaceName, nameColumn).
 				AppendSelectExprAs(rank, rankColumn).
 				Where(entsql.And(
-					entsql.In(postings.C(wikisearchterm.FieldTerm), stringsToAny(words)...),
+					wikiSearchSet(postings.C(wikisearchterm.FieldTerm), words),
 					entsql.EQ(pages.C(wikipage.FieldDeletedAt), 0),
 					entsql.EQ(spaces.C(wikispace.FieldDeletedAt), 0),
 					entsql.Or(entsql.EQ(spaces.C(wikispace.FieldOwnerID), actor), entsql.NotNull(access.C(storagegrant.FieldID))),
@@ -258,14 +284,6 @@ func (s *Service) Search(ctx context.Context, actor string, scope []Reference, q
 		return nil
 	})
 	return result, err
-}
-
-func stringsToAny(values []string) []any {
-	result := make([]any, 0, len(values))
-	for _, value := range values {
-		result = append(result, value)
-	}
-	return result
 }
 
 func wikiSnippet(description, query string, words []string) string {

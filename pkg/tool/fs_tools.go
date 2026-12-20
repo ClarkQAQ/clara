@@ -8,7 +8,7 @@ import (
 	"clara/pkg/tool/fs/hashline"
 )
 
-const readLimit = 8 << 20
+const readLimit = hashline.MaxFileBytes
 
 // Files owns one session's filesystem tools and edit snapshots.
 type Files struct {

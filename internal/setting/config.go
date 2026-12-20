@@ -92,6 +92,7 @@ type ACP struct {
 	Env     map[string]string `toml:"env"`
 }
 type TUI struct {
+	InputBytes      int                          `toml:"input_bytes"`
 	Color           string                       `toml:"color"`
 	Markdown        *bool                        `toml:"markdown"`
 	Animations      *bool                        `toml:"animations"`
@@ -101,10 +102,15 @@ type TUI struct {
 	Keymap          map[string]map[string]string `toml:"keymap"`
 }
 type Exec struct {
+	BufferBytes    int  `toml:"buffer_bytes"`
 	YieldSeconds   int  `toml:"yield_seconds"`
 	TimeoutSeconds *int `toml:"timeout_seconds"`
 }
 type Tools struct {
+	OutputBytes           int            `toml:"output_bytes"`
+	Parallel              int            `toml:"parallel"`
+	TaskWaitSeconds       int            `toml:"task_wait_seconds"`
+	TaskConcurrency       int            `toml:"task_concurrency"`
 	DefaultTimeoutSeconds int            `toml:"default_timeout_seconds"`
 	Timeouts              map[string]int `toml:"timeouts"`
 	Exec                  Exec           `toml:"exec_command"`

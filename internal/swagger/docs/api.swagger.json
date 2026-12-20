@@ -2844,6 +2844,33 @@
         ]
       }
     },
+    "/cloud.v1.CloudService/GetClientLimits": {
+      "post": {
+        "summary": "GetClientLimits reads effective input and preview settings for the signed-in client.",
+        "operationId": "CloudService_GetClientLimits",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetClientLimitsResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1GetClientLimitsRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/cloud.v1.CloudService/GetConversationContext": {
       "post": {
         "summary": "GetConversationContext reads a conversation's working context snapshot and model runtime metrics, with message pagination.",
@@ -11986,6 +12013,22 @@
       },
       "description": "A page of personal Agent messages and current timeline state."
     },
+    "v1GetClientLimitsRequest": {
+      "type": "object"
+    },
+    "v1GetClientLimitsResponse": {
+      "type": "object",
+      "properties": {
+        "limits": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "format": "int64"
+          },
+          "description": "Effective input and preview settings for this client. Durations use milliseconds."
+        }
+      }
+    },
     "v1GetConversationContextRequest": {
       "type": "object",
       "properties": {
@@ -13548,7 +13591,7 @@
         "limit": {
           "type": "integer",
           "format": "int32",
-          "description": "Page size for searches. Omit for the original unpaged search of up to 500 entries."
+          "description": "Search page size, up to 500. Omit for 500 matches or all direct children when listing."
         },
         "cursor": {
           "type": "string",
@@ -13710,6 +13753,14 @@
         "billingCurrency": {
           "type": "string",
           "description": "Deployment-wide billing currency. Empty when unset."
+        },
+        "defaultLimits": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "format": "int64"
+          },
+          "description": "Built-in defaults for ManagedModel.limit_overrides."
         }
       },
       "description": "ListManagedModelsResponse returns managed models and the deployment's billing currency."
@@ -14130,6 +14181,14 @@
         },
         "billingCurrency": {
           "type": "string"
+        },
+        "defaultLimits": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "format": "int64"
+          },
+          "description": "Built-in defaults for all tool kinds, keyed like ToolChannel.limit_overrides."
         }
       }
     },
@@ -14368,6 +14427,14 @@
         "subscriptionOnly": {
           "type": "boolean",
           "description": "Require an active subscription or a default tier. Tier model restrictions still apply."
+        },
+        "limitOverrides": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "format": "int64"
+          },
+          "description": "Agent image input overrides for this model."
         }
       },
       "description": "ManagedModel describes an administrator-configured model, routing candidates, and pricing."
@@ -15414,7 +15481,7 @@
         "audio": {
           "type": "string",
           "format": "byte",
-          "description": "Complete PCM16 WAV or Ogg Opus file, up to 8 MiB and 120 seconds."
+          "description": "Complete PCM16 WAV or Ogg Opus recording within the configured ASR request limits."
         }
       }
     },
@@ -16241,6 +16308,28 @@
     "v1RuntimeSettings": {
       "type": "object",
       "properties": {
+        "limitOverrides": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "format": "int64"
+          },
+          "description": "Explicit overrides and currently effective values. Duration keys are in nanoseconds."
+        },
+        "effectiveLimits": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "format": "int64"
+          }
+        },
+        "defaultLimits": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "format": "int64"
+          }
+        },
         "revision": {
           "type": "string",
           "format": "int64"
@@ -16264,6 +16353,14 @@
     "v1RuntimeSettingsPatch": {
       "type": "object",
       "properties": {
+        "limitOverrides": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "format": "int64"
+          },
+          "description": "Omit a key to preserve it. Zero clears an override and restores inheritance."
+        },
         "account": {
           "$ref": "#/definitions/v1RuntimeAccountSettings"
         },
@@ -16488,7 +16585,7 @@
         "limit": {
           "type": "integer",
           "format": "int32",
-          "description": "Page size for grouped search."
+          "description": "Page size up to 50. Defaults to 20 conversations or 50 individual messages."
         },
         "cursor": {
           "type": "string"
@@ -16556,7 +16653,7 @@
         },
         "text": {
           "type": "string",
-          "description": "Message body. An empty body requires at least one attachment."
+          "description": "Message body, subject to the configured UTF-8 byte limit. An empty body requires at least one attachment."
         },
         "replyTo": {
           "type": "string",
@@ -16660,7 +16757,7 @@
         },
         "text": {
           "type": "string",
-          "description": "Message body, up to 65536 bytes. An empty body requires at least one attachment."
+          "description": "Message body, subject to the configured UTF-8 byte limit. An empty body requires at least one attachment."
         },
         "replyTo": {
           "type": "string",
@@ -16708,7 +16805,7 @@
             "type": "object",
             "$ref": "#/definitions/v1ComposerSkill"
           },
-          "description": "Up to 100 skills selected to load with this message."
+          "description": "Skills selected to load with this message."
         },
         "withdrawnMessageId": {
           "type": "string",
@@ -18002,6 +18099,14 @@
         },
         "filterMarkdown": {
           "type": "boolean"
+        },
+        "limitOverrides": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "format": "int64"
+          },
+          "description": "Processing overrides for this tool kind. Durations use nanoseconds."
         }
       },
       "description": "ToolChannel is an independently priced tool provider instance."

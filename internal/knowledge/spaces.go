@@ -273,10 +273,10 @@ func (s *Service) updateSpace(ctx context.Context, tx *ent.Tx, writer *blob.Know
 		return Space{}, err
 	}
 	if markdown != nil && doc.body != *markdown {
-		if err := cleanBody(*markdown, MaxMarkdownBytes); err != nil {
+		if err := cleanBody(*markdown, s.Blobs.Limits().WikiBytes); err != nil {
 			return Space{}, err
 		}
-		if _, err := ParseEditorMarkdown(*markdown); err != nil {
+		if _, err := ParseEditorMarkdown(ctx, *markdown); err != nil {
 			return Space{}, err
 		}
 		doc.body = *markdown

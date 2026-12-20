@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"io"
 	"path"
 	"path/filepath"
 	"sort"
@@ -22,14 +23,13 @@ type SearchDiagnostics struct {
 
 func (d *SearchDiagnostics) warn(message string) {
 	d.Truncated = true
-	if len(d.Warnings) < 100 {
-		d.Warnings = append(d.Warnings, message)
-	}
+	d.Warnings = append(d.Warnings, message)
 }
 
 // GlobOptions controls file discovery. Walk bounds traversal independently of results.
 type GlobOptions struct {
 	Pattern    string
+	Offset     int
 	MaxResults int
 	Walk       WalkOptions
 }
@@ -121,14 +121,6 @@ func (s *Service) searchFiles(ctx context.Context, root Path, options WalkOption
 	if err != nil {
 		return nil, diagnostic, err
 	}
-	depthLimit := options.MaxDepth
-	if depthLimit <= 0 || depthLimit > 64 {
-		depthLimit = 64
-	}
-	entryLimit := options.MaxEntries
-	if entryLimit <= 0 || entryLimit > 20000 {
-		entryLimit = 20000
-	}
 	queue := []WalkEntry{{Entry: entry}}
 	var files []Entry
 	visited := 0
@@ -147,7 +139,7 @@ func (s *Service) searchFiles(ctx context.Context, root Path, options WalkOption
 			files = append(files, item.Entry)
 			continue
 		}
-		if item.Depth >= depthLimit {
+		if options.MaxDepth > 0 && item.Depth >= options.MaxDepth {
 			diagnostic.warn("depth limit reached at " + item.Path.String())
 			continue
 		}
@@ -164,7 +156,7 @@ func (s *Service) searchFiles(ctx context.Context, root Path, options WalkOption
 		}
 		sort.SliceStable(children, func(i, j int) bool { return children[i].Name < children[j].Name })
 		for _, child := range children {
-			if visited+len(queue) >= entryLimit {
+			if options.MaxEntries > 0 && visited+len(queue) >= options.MaxEntries {
 				diagnostic.warn("traversal entry limit reached")
 				break
 			}
@@ -186,12 +178,10 @@ func (s *Service) GlobDetailed(ctx context.Context, root Path, options GlobOptio
 		return result, err
 	}
 	limit := options.MaxResults
-	if limit <= 0 || limit > 5000 {
+	if limit <= 0 {
 		limit = 500
 	}
-	if options.Walk.MaxEntries <= 0 {
-		options.Walk.MaxEntries = limit * 4
-	}
+	skip := options.Offset
 	files, diagnostic, err := s.searchFiles(ctx, root, options.Walk)
 	result.SearchDiagnostics = diagnostic
 	if err != nil {
@@ -202,8 +192,12 @@ func (s *Service) GlobDetailed(ctx context.Context, root Path, options GlobOptio
 			return result, err
 		}
 		if pattern.matches(root, file) {
+			if skip > 0 {
+				skip--
+				continue
+			}
 			if len(result.Entries) == limit {
-				result.warn("match limit reached")
+				result.warn(fmt.Sprintf("match limit reached. Continue with offset=%d", options.Offset+len(result.Entries)))
 				break
 			}
 			result.Entries = append(result.Entries, file)
@@ -230,12 +224,10 @@ func (s *Service) GrepDetailed(ctx context.Context, root Path, options SearchOpt
 	if err != nil {
 		return result, err
 	}
-	if options.MaxResults <= 0 || options.MaxResults > 1000 {
+	if options.MaxResults <= 0 {
 		options.MaxResults = 200
 	}
-	if options.MaxFileSize <= 0 || options.MaxFileSize > 8<<20 {
-		options.MaxFileSize = 4 << 20
-	}
+	skip := options.Offset
 	files, diagnostic, err := s.searchFiles(ctx, root, options.Walk)
 	result.SearchDiagnostics = diagnostic
 	if err != nil {
@@ -256,58 +248,70 @@ func (s *Service) GrepDetailed(ctx context.Context, root Path, options SearchOpt
 		if !included {
 			continue
 		}
-		if file.Size > options.MaxFileSize {
+		if options.MaxFileSize > 0 && file.Size > options.MaxFileSize {
 			result.Skipped++
 			result.warn(file.Path.String() + ": file size limit reached")
 			continue
 		}
-		data, err := s.FS.ReadFile(ctx, file.Path, options.MaxFileSize+1)
+		reader, err := s.FS.Open(ctx, file.Path)
+		if err == nil {
+			var more bool
+			more, err = searchLines(ctx, reader, file.Path, needle, options, &skip, &result)
+			_ = reader.Close()
+			if more {
+				result.warn(fmt.Sprintf("hit limit reached. Continue with offset=%d", options.Offset+len(result.Hits)))
+				return result, nil
+			}
+		}
 		if err != nil {
 			if ctx.Err() != nil {
 				return result, ctx.Err()
 			}
 			result.Skipped++
 			result.warn(file.Path.String() + ": " + err.Error())
-			continue
-		}
-		if int64(len(data)) > options.MaxFileSize {
-			result.Skipped++
-			result.warn(file.Path.String() + ": file grew beyond the size limit")
-			continue
-		}
-		if !utf8.Valid(data) || strings.IndexByte(string(data), 0) >= 0 {
-			result.Skipped++
-			continue
-		}
-		scanner := bufio.NewScanner(strings.NewReader(string(data)))
-		scanner.Buffer(make([]byte, 64*1024), 1<<20)
-		line := 0
-		for scanner.Scan() {
-			if err := ctx.Err(); err != nil {
-				return result, err
-			}
-			line++
-			text := scanner.Text()
-			haystack := text
-			if !options.MatchCase {
-				haystack = strings.ToLower(text)
-			}
-			if !strings.Contains(haystack, needle) {
-				continue
-			}
-			if len(result.Hits) == options.MaxResults {
-				result.warn("hit limit reached")
-				return result, nil
-			}
-			if len(text) > 8192 {
-				text = strings.ToValidUTF8(text[:8192], "") + " [line truncated]"
-				result.warn(fmt.Sprintf("%s:%d: displayed line truncated", file.Path, line))
-			}
-			result.Hits = append(result.Hits, SearchHit{Path: file.Path, Line: line, Text: text})
-		}
-		if err := scanner.Err(); err != nil {
-			result.warn(file.Path.String() + ": " + err.Error())
 		}
 	}
 	return result, nil
+}
+
+// searchLines reads across buffer boundaries, including a match in a line
+// longer than a scanner token. The host pages the original matching line.
+func searchLines(ctx context.Context, source io.Reader, path Path, needle string, options SearchOptions, skip *int, result *SearchResult) (bool, error) {
+	reader := bufio.NewReader(source)
+	var size int64
+	for line := 1; ; line++ {
+		if err := ctx.Err(); err != nil {
+			return false, err
+		}
+		text, err := reader.ReadString('\n')
+		if err != nil && err != io.EOF {
+			return false, err
+		}
+		size += int64(len(text))
+		if options.MaxFileSize > 0 && size > options.MaxFileSize {
+			return false, fmt.Errorf("file grew beyond the size limit")
+		}
+		if !utf8.ValidString(text) || strings.IndexByte(text, 0) >= 0 {
+			result.Skipped++
+			return false, nil
+		}
+		text = strings.TrimSuffix(strings.TrimSuffix(text, "\n"), "\r")
+		haystack := text
+		if !options.MatchCase {
+			haystack = strings.ToLower(text)
+		}
+		if strings.Contains(haystack, needle) {
+			switch {
+			case *skip > 0:
+				*skip--
+			case len(result.Hits) == options.MaxResults:
+				return true, nil
+			default:
+				result.Hits = append(result.Hits, SearchHit{Path: path, Line: line, Text: text})
+			}
+		}
+		if err == io.EOF {
+			return false, nil
+		}
+	}
 }

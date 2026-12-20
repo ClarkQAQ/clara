@@ -2,7 +2,7 @@ import { DisplayError } from '../../../shared/errors/errors'
 
 export const imageUploadAccept = 'image/*,.avif,.heic,.heif,.heics,.heifs,.tif,.tiff,.jxl'
 
-type UploadDestination = 'cloud-chat' | 'wiki' | 'avatar' | 'sticker'
+type UploadDestination = 'wiki' | 'avatar' | 'sticker'
 type ImageLimits = {maxBytes?: number; maxDimension?: number; maxPixels?: number}
 
 const commonTypes = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp'])
@@ -16,7 +16,6 @@ const extensionByMime: Record<string, string> = {
   'image/bmp': 'bmp', 'image/tiff': 'tiff',
 }
 const limits: Record<UploadDestination, ImageLimits> = {
-  'cloud-chat': {maxBytes: 16 << 20, maxPixels: 16_000_000},
   wiki: {},
   avatar: {maxBytes: 5 << 20, maxDimension: 4096},
   sticker: {maxDimension: 8192, maxPixels: 32 << 20},
@@ -36,13 +35,7 @@ export async function prepareImageUpload(file: File, destination: UploadDestinat
     return file
   }
 
-  const chat = destination === 'cloud-chat'
-  const supported = commonTypes.has(mime) || (chat && (mime === 'image/bmp' || mime === 'image/tiff'))
-  if (detected && supported) {
-    const animated = chat && await isUnsupportedAnimation(file, mime, prefix)
-    signal?.throwIfAborted()
-    if (!animated) return withImageType(file, mime)
-  }
+  if (detected && commonTypes.has(mime)) return withImageType(file, mime)
 
   let source: HTMLImageElement | ImageBitmap | undefined
   try {
@@ -85,25 +78,6 @@ function imageType(data: Uint8Array): string | undefined {
     if (brands.some(brand => brand === 'avif' || brand === 'avis')) return 'image/avif'
     if (brands.some(brand => /^(heic|heix|hevc|hevx|heim|heis|hevm|hevs)$/.test(brand))) return 'image/heic'
     if (brands.some(brand => brand === 'mif1' || brand === 'msf1')) return 'image/heif'
-  }
-}
-
-async function isUnsupportedAnimation(file: File, mime: string, prefix: Uint8Array) {
-  switch (mime) {
-    case 'image/png': {
-      const chunks = new DataView(await file.arrayBuffer())
-      for (let offset = 8; offset + 12 <= chunks.byteLength;) {
-        const type = chunks.getUint32(offset + 4)
-        if (type === 0x6163544c) return true // acTL
-        if (type === 0x49444154) return false // IDAT
-        offset += chunks.getUint32(offset) + 12
-      }
-      return false
-    }
-    case 'image/webp':
-      return String.fromCharCode(...prefix.subarray(12, 16)) === 'VP8X' && (prefix[20] & 0x02) !== 0
-    default:
-      return false
   }
 }
 

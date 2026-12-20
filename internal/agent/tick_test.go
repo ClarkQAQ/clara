@@ -431,13 +431,24 @@ func TestAgentTickRuntimeSettings(t *testing.T) {
 func checkAgentTickHistoryRetention(t *testing.T, s *Service) {
 	t.Helper()
 	ctx := t.Context()
+	settings, err := runtimesettings.Open(ctx, s.DB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Blobs.UseRuntimeSettings(settings)
+	if _, err := settings.Update(ctx, audit.Actor{Identity: "one"}, settings.Current().Revision, func(next *runtimesettings.Values) error {
+		next.Overrides.TickRetention = 3 * time.Hour
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
 	chat, err := s.Clara.Ensure(ctx, "one")
 	if err != nil {
 		t.Fatal(err)
 	}
 	timestamp := now()
 	at := time.UnixMilli(timestamp)
-	cutoff := at.Add(-tickRunRetention).UnixMilli()
+	cutoff := at.Add(-s.Blobs.Limits().TickRetention).UnixMilli()
 	owner, err := s.DB.ResidentAgent.Query().Where(residentagent.AccountIDEQ("one")).Only(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -617,5 +628,33 @@ func TestAgentTickOrganizationWithoutWeb(t *testing.T) {
 	requirePromptText(t, promptLayerText(call, model.MessageRoleUser), preference)
 	if promptTool(call, reportTickToolName) || strings.Contains(promptLayerText(call, model.MessageRoleUser), "This is your heartbeat") {
 		t.Fatal("Tick-specific tool or request survived into the foreground chat")
+	}
+}
+
+func TestAgentTickConfiguredDeadline(t *testing.T) {
+	s, _, at := testAgentTickOwner(t)
+	ctx := t.Context()
+	settings, err := runtimesettings.Open(ctx, s.DB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Blobs.UseRuntimeSettings(settings)
+	const timeout = 45 * time.Second
+	if _, err := settings.Update(ctx, audit.Actor{Identity: "one"}, settings.Current().Revision, func(v *runtimesettings.Values) error {
+		v.Overrides.TickTimeout = timeout
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	claim := requireTickClaim(t, s, "tick-deadline", at+s.Limits().TickInterval.Milliseconds())
+	var deadline time.Time
+	s.Model = &capturedPromptModel{reply: func(ctx context.Context, _ model.Call, _ int) (model.StreamResponse, error) {
+		deadline, _ = ctx.Deadline()
+		return residentTextStream(""), nil
+	}}
+	earliest := time.Now().Add(timeout)
+	s.executeAgentTick(ctx, ctx, claim)
+	if deadline.Before(earliest) || deadline.After(time.Now().Add(timeout)) {
+		t.Fatalf("model deadline %v, expected %v after start", deadline, timeout)
 	}
 }

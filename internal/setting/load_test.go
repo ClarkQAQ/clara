@@ -258,3 +258,32 @@ func TestImageSubmissionLimitsAreOptional(t *testing.T) {
 		}
 	}
 }
+
+func TestCodeToolLimitsAndLongCommands(t *testing.T) {
+	home, root := t.TempDir(), t.TempDir()
+	t.Setenv("CLARA_CODE_HOME", home)
+	configFile(t, filepath.Join(home, "config.toml"), exampleConfig+`
+[tui]
+input_bytes=800000
+[tools]
+parallel=8
+output_bytes=700000
+task_wait_seconds=1200
+task_concurrency=6
+[tools.exec_command]
+timeout_seconds=1800
+buffer_bytes=2000000
+[tools.web_search]
+query_runes=2000
+results=100
+`)
+	cfg, err := LoadWith(t.Context(), LoadOptions{Cwd: root, Root: root})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := cfg.Tools
+	if cfg.TUI.InputBytes != 800000 || c.Parallel != 8 || c.OutputBytes != 700000 || c.TaskWaitSeconds != 1200 || c.TaskConcurrency != 6 ||
+		c.Exec.TimeoutSeconds == nil || *c.Exec.TimeoutSeconds != 1800 || c.Exec.BufferBytes != 2000000 || c.WebSearch.QueryRunes != 2000 || c.WebSearch.Results != 100 {
+		t.Fatal("local tool settings were not applied")
+	}
+}

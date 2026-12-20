@@ -3,6 +3,7 @@ package blob
 import (
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"io"
 	"io/fs"
@@ -19,6 +20,8 @@ import (
 const (
 	transferUpload     = "upload"
 	transferPublic     = "public"
+	transferSelection  = "pack_selection"
+	selectionBucket    = "virtual:pack_selection"
 	uploadConfirmGrace = 10 * time.Minute
 )
 
@@ -96,7 +99,7 @@ func (s *storage) presignTTL() time.Duration {
 
 func (s *Store) BeginUpload(ctx context.Context, account, target string, size int64) (UploadGrant, error) {
 	store, ok := s.backend.(objectStore)
-	if !ok || s.UploadMode() != "presigned" || size < 0 || size > max(s.MaxFileBytes(), MaxTreeBytes) {
+	if !ok || s.UploadMode() != "presigned" || size < 0 || size > max(s.MaxUploadBytes(), int64(s.values().Limits().TreeBytes)) {
 		return UploadGrant{}, fs.ErrInvalid
 	}
 	now := time.Now().UTC().Truncate(time.Second)
@@ -113,14 +116,6 @@ func (s *Store) BeginUpload(ctx context.Context, account, target string, size in
 		return UploadGrant{}, err
 	}
 	err = s.writeAccount(ctx, account, false, func(tx *ent.Tx) error {
-		count, err := tx.BlobTransfer.Query().Where(blobtransfer.AccountIDEQ(account),
-			blobtransfer.KindEQ(transferUpload), blobtransfer.CompletedEQ(false), blobtransfer.CleanupAtGT(now.UnixMilli())).Count(ctx)
-		if err != nil {
-			return err
-		}
-		if count >= 8 {
-			return ErrQuota
-		}
 		return tx.BlobTransfer.Create().SetID(id).SetKind(transferUpload).SetAccountID(account).
 			SetBucket(s.config.S3Bucket).SetObjectKey(key).SetTarget(target).SetSize(size).
 			SetExpiresAt(expires.UnixMilli()).SetCleanupAt(expires.Add(uploadConfirmGrace).UnixMilli()).Exec(ctx)
@@ -279,12 +274,43 @@ func (s *Store) publicDownload(ctx context.Context, store objectStore, content D
 	return store.cdnURL(key)
 }
 
+// A selection has no backing object. The pack and revision identify its virtual archive.
+func (s *Store) SavePackSelection(ctx context.Context, account, pack, revision string, ids []string, expiry time.Time) (string, error) {
+	data, err := json.Marshal(ids)
+	if err != nil {
+		return "", err
+	}
+	key := rand.Text()
+	err = s.db.BlobTransfer.Create().SetID(key).SetAccountID(account).SetKind(transferSelection).
+		SetBucket(selectionBucket).SetObjectKey(pack).SetRevision(revision).SetTarget(string(data)).
+		SetExpiresAt(expiry.UnixMilli()).SetCleanupAt(expiry.UnixMilli()).Exec(ctx)
+	return key, err
+}
+
+func (s *Store) PackSelection(ctx context.Context, account, pack, revision, key string) ([]string, error) {
+	row, err := s.db.BlobTransfer.Query().Where(
+		blobtransfer.IDEQ(key), blobtransfer.AccountIDEQ(account), blobtransfer.KindEQ(transferSelection),
+		blobtransfer.ObjectKeyEQ(pack), blobtransfer.RevisionEQ(revision), blobtransfer.ExpiresAtGT(time.Now().UnixMilli()),
+	).Only(ctx)
+	if err != nil {
+		return nil, fileError(err)
+	}
+	var ids []string
+	if err := json.Unmarshal([]byte(row.Target), &ids); err != nil || len(ids) == 0 {
+		return nil, fs.ErrInvalid
+	}
+	return ids, nil
+}
+
 func (s *Store) CleanTransfers(ctx context.Context, now time.Time) error {
+	if _, err := s.db.BlobTransfer.Delete().Where(blobtransfer.KindEQ(transferSelection), blobtransfer.CleanupAtLTE(now.UnixMilli())).Exec(ctx); err != nil {
+		return err
+	}
 	store, ok := s.backend.(objectStore)
 	if !ok {
 		return nil
 	}
-	rows, err := s.db.BlobTransfer.Query().Where(blobtransfer.CleanupAtLTE(now.UnixMilli())).
+	rows, err := s.db.BlobTransfer.Query().Where(blobtransfer.KindNEQ(transferSelection), blobtransfer.CleanupAtLTE(now.UnixMilli())).
 		Order(ent.Asc(blobtransfer.FieldCleanupAt)).Limit(256).All(ctx)
 	if err != nil {
 		return err

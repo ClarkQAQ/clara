@@ -76,7 +76,9 @@ export function TimelineControls({away, activity, runtimeMode, planRunning = fal
   </div>
 }
 
-export function TurnTime({ turn, expanded, toggle, waitingForQuestion }: {turn: Turn; expanded?: boolean; toggle?: () => void; waitingForQuestion?: boolean}) {
+export function TurnTime({ turn, expanded, toggle, waitingForQuestion, userStopped }: {
+  turn: Turn; expanded?: boolean; toggle?: () => void; waitingForQuestion?: boolean; userStopped?: boolean
+}) {
   const elapsed = useElapsedTime(turn.startedAt, turn.finishedAt, (turn.state === 'running' && !waitingForQuestion) || turn.state === 'stopping')
   const duration = elapsed && '用时 ' + elapsed
   const status = turn.state === 'queued' ? '已加入队列'
@@ -85,7 +87,9 @@ export function TurnTime({ turn, expanded, toggle, waitingForQuestion }: {turn: 
     : turn.state === 'stopped' ? '已停止'
     : turn.state === 'failed' ? turn.continueSequence ? '执行中断' : '执行失败'
     : turn.state === 'interrupted' ? '执行中断' : ''
-  const label = duration ? (status && turn.state !== 'running' ? duration + ' · ' + status : duration) : status
+  const label = userStopped && turn.state === 'stopped'
+    ? elapsed ? '你已停止，已用时 ' + elapsed : '你已停止'
+    : duration && status && turn.state !== 'running' ? duration + ' · ' + status : duration || status
   if (!label && !toggle) return null
   return <div className="turn-time">
     {toggle ? <button type="button" onClick={toggle} aria-expanded={expanded}>

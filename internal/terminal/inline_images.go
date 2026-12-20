@@ -27,20 +27,16 @@ func (e *editor) insertImage(item session.Attachment) {
 	e.images = append(e.images, imageSpan{start: start, end: e.at, attachment: item})
 }
 
-func (e *editor) insertPending(original string) bool {
+func (e *editor) insertPending(original string) {
 	text := original
 	if text == "" {
 		text = "[Loading image…]"
-	}
-	if len(e.text)+len(clean(text)) > inputLimit {
-		return false
 	}
 	start := e.at
 	e.insert(text)
 	if e.at-start == len(clean(text)) {
 		e.images = append(e.images, imageSpan{start: start, end: e.at, pending: true, original: original})
 	}
-	return true
 }
 
 func (e *editor) imageAttachments() []session.Attachment {
@@ -100,13 +96,10 @@ func (e *editor) restoreImages(text string, items []session.Attachment) {
 	e.imageAttachments()
 }
 
-func (e *editor) appendDraft(other editor) bool {
+func (e *editor) appendDraft(other editor) {
 	separator := ""
 	if e.text != "" && other.text != "" {
 		separator = "\n"
-	}
-	if len(e.text)+len(separator)+len(other.text) > inputLimit {
-		return false
 	}
 	offset := len(e.text) + len(separator)
 	e.text += separator + other.text
@@ -122,7 +115,6 @@ func (e *editor) appendDraft(other editor) bool {
 	}
 	e.at = len(e.text)
 	e.imageAttachments()
-	return true
 }
 
 func (p *painter) inlineInputRow(e editor, r row) string {

@@ -21,7 +21,6 @@ import (
 )
 
 const (
-	indexMaxFileBytes        = 1 << 20
 	documentFrontmatterLimit = 32 << 10
 	documentTitleLimit       = 200
 	documentDescriptionLimit = 600
@@ -48,7 +47,7 @@ type IndexPage struct {
 }
 
 func (s *ScopedStore) MaxIndexDocumentBytes() int64 {
-	return min(s.MaxFileBytes(), indexMaxFileBytes)
+	return s.fileLimit("text")
 }
 
 func CleanIndexDocumentPath(name string) (string, error) {

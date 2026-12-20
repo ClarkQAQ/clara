@@ -44,7 +44,7 @@ message RewriteClaraContextResponse {}
 message SendClaraMessageRequest {
   // Target personal Agent conversation ID.
   string id = 1;
-  // Message body. An empty body requires at least one attachment.
+  // Message body, subject to the configured UTF-8 byte limit. An empty body requires at least one attachment.
   string text = 2;
   // ID of a message to quote from the same conversation. Empty when there is no quote.
   string reply_to = 3;

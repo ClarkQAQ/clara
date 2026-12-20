@@ -50,7 +50,7 @@ func (d *DeepSeek) Search(ctx context.Context, request Request) (Response, error
 	if d.provider.apiKey == "" {
 		return Response{}, errors.New("search: API key is not configured")
 	}
-	request, err := normalizeWebSearchRequest(request)
+	request, err := normalizeWebSearchRequest(ctx, request)
 	if err != nil {
 		return Response{}, err
 	}

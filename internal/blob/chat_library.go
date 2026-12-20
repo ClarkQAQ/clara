@@ -87,11 +87,14 @@ func (s *Store) CreateChatUpload(ctx context.Context, account, key, name string,
 	if key == "" || len(key) > 128 {
 		return result, "", fs.ErrInvalid
 	}
-	staged, err := StageContent(ctx, body, s.MaxFileBytes())
+	staged, err := stageContent(ctx, body, s.MaxUploadBytes(), s.storage)
 	if err != nil {
 		return result, "", err
 	}
 	defer staged.Close()
+	if err := s.checkSize(staged.kind, staged.Size); err != nil {
+		return result, "", err
+	}
 	text, err := contentHeader(staged.source(), nil)
 	if err != nil {
 		return result, "", err
@@ -398,8 +401,8 @@ func (s *Store) CreateChatOutput(ctx context.Context, account, conversation, nam
 	if err != nil {
 		return result, err
 	}
-	if source.Size > s.MaxFileBytes() {
-		return result, ErrTreeLimit
+	if err := s.checkSize(source.kind, source.Size); err != nil {
+		return result, err
 	}
 	text, err := contentHeader(source, nil)
 	if err != nil {

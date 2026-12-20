@@ -3,6 +3,7 @@ package agent
 import (
 	"encoding/json"
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -15,6 +16,7 @@ import (
 	"clara/internal/db/ent/message"
 	"clara/internal/db/ent/run"
 	"clara/internal/db/ent/submission"
+	"clara/internal/runtimesettings"
 	"clara/pkg/model"
 	entsql "entgo.io/ent/dialect/sql"
 )
@@ -289,4 +291,71 @@ func TestProjectBoundaryRebuildsWorkingContext(t *testing.T) {
 			t.Fatalf("rebuilt channel input = %+v, %q", header, body)
 		}
 	}
+}
+
+func TestProjectHistoryAcrossBatchesAndChannelQuote(t *testing.T) {
+	s := testService(t)
+	ctx := t.Context()
+	chat := ordinaryTest(t, s)
+	project := testProject(t, s, "history")
+	limit := s.Blobs.Limits().QuoteChars
+	quote := strings.Repeat("文", limit) + "quote-tail"
+	var oldest *ent.Message
+	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+		var err error
+		oldest, err = tx.Message.Create().SetKey("oldest").SetConversationID(chat.ID).SetTurnID("").SetRole("channel").SetBody("first-message").
+			SetChannelID("telegram-binding").SetChannelLabel("Telegram").SetChannelSource(&wire.InboundSource{Platform: "telegram", QuotedText: quote}).SetCreatedAt(1).Save(ctx)
+		if err != nil {
+			return err
+		}
+		for i := range 200 {
+			if err := tx.Message.Create().SetKey("more-" + strconv.Itoa(i)).SetConversationID(chat.ID).SetTurnID("").SetRole("user").SetBody("message").SetCreatedAt(int64(i + 2)).Exec(ctx); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.MoveProjectConversation(ctx, "one", chat.ID, project.ID, nil, SidebarOrder{}); err != nil {
+		t.Fatal(err)
+	}
+	working, err := s.DB.AgentContext.Query().Where(agentcontext.ConversationIDEQ(chat.ID)).Only(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var history []model.Message
+	if err := json.Unmarshal(working.History, &history); err != nil || len(history) != 201 {
+		t.Fatalf("rebuilt %d messages: %v", len(history), err)
+	}
+	requirePromptText(t, string(working.History), "first-message", messageReference(oldest), "quote_offset="+strconv.Itoa(limit))
+	page, err := s.recall(ctx, "one", chat.ID, MessageSearch{Message: messageReference(oldest), QuoteOffset: limit}, true)
+	if err != nil || len(page.Messages) != 1 || page.Messages[0].ChannelSource == nil || page.Messages[0].ChannelSource.QuotedText != "quote-tail" {
+		t.Fatalf("missing quote tail: %+v, %v", page, err)
+	}
+	values := runtimesettings.Defaults()
+	values.Overrides.HistoryBytes = len("message")
+	settings, err := runtimesettings.OpenWithDefaults(ctx, s.DB, values)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Blobs.UseRuntimeSettings(settings)
+	last, err := s.DB.Message.Query().Where(message.KeyEQ("more-199")).Only(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var retried historySource
+	if err := s.DB.Read(ctx, func(tx *ent.Tx) error {
+		var err error
+		retried, err = s.retryHistory(ctx, tx, chat, retryTarget{input: []*ent.Message{last}})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	serialized, err := json.Marshal(retried.history)
+	if err != nil || len(retried.history) != 2 || !strings.Contains(string(serialized), "before_seq=") {
+		t.Fatalf("missing history cursor: count=%d, %v", len(retried.history), err)
+	}
+
 }

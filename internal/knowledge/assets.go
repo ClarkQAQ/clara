@@ -67,7 +67,7 @@ func (s *Service) UploadAttachment(ctx context.Context, actor, spaceID, pageID, 
 		}
 		attachmentID = id.Derive("wiki_attachment", "upload", strings.Join([]string{actor, spaceID, pageID, key}, "\x00"))
 	}
-	staged, err := blob.StageContent(ctx, body, s.Blobs.MaxFileBytes())
+	staged, err := blob.StageContent(ctx, body, s.Blobs.MaxUploadBytes())
 	if err != nil {
 		return Attachment{}, err
 	}

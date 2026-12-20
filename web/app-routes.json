@@ -46,6 +46,7 @@
     "feedback": "/admin/feedback",
     "audit": "/admin/audit",
     "settings": "/admin/settings",
+    "limits": "/admin/limits",
     "blobs": "/admin/blobs",
     "backup": "/admin/backup",
     "diagnostics": "/admin/diagnostics"

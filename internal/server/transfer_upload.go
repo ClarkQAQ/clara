@@ -37,9 +37,10 @@ var errUploadRevisionRequired = errors.New("upload requires the current revision
 func (s *Server) prepareTransferUpload(w http.ResponseWriter, r *http.Request, account string) {
 	var req struct {
 		transferUploadIntent
-		Size *int64 `json:"size"`
+		Size     *int64 `json:"size"`
+		KindHint string `json:"kindHint,omitempty"`
 	}
-	if err := decodeTransferUploadJSON(w, r, &req, false); err != nil {
+	if err := decodeTransferJSON(r, &req, false); err != nil {
 		s.transferUploadError(w, r, err)
 		return
 	}
@@ -54,7 +55,16 @@ func (s *Server) prepareTransferUpload(w http.ResponseWriter, r *http.Request, a
 		return
 	}
 	if *req.Size > resolved.limit {
-		s.transferUploadError(w, r, blob.ErrTreeLimit)
+		// Hints only refine diagnostics after a rejection. Actual bytes determine admission.
+		var reason error = blob.ErrTreeLimit
+		if req.Target.Kind != "pack_zip" {
+			kind, limit := "file", resolved.limit
+			if n := s.Blobs.Limits().FileLimit(req.KindHint); n > 0 && n <= limit {
+				kind, limit = req.KindHint, n
+			}
+			reason = &blob.FileSizeError{Kind: kind, Limit: limit}
+		}
+		s.transferUploadError(w, r, reason)
 		return
 	}
 	plan, err := req.relayPlan(resolved.name)
@@ -170,7 +180,7 @@ func (s *Server) completeTransferUpload(w http.ResponseWriter, r *http.Request, 
 	var req struct {
 		Revision *string `json:"revision"`
 	}
-	if err := decodeTransferUploadJSON(w, r, &req, true); err != nil {
+	if err := decodeTransferJSON(r, &req, true); err != nil {
 		s.transferUploadError(w, r, err)
 		return
 	}
@@ -208,7 +218,7 @@ func (s *Server) completeTransferUpload(w http.ResponseWriter, r *http.Request, 
 		s.transferUploadError(w, r, err)
 		return
 	}
-	if session.Size < 0 || session.Size > resolved.limit {
+	if session.Size < 0 || session.Size > resolved.limit && (intent.Target.Kind == "pack_zip" || intent.Target.Kind == "pack_sticker") {
 		s.transferUploadError(w, r, blob.ErrTreeLimit)
 		return
 	}
@@ -321,25 +331,16 @@ func (s *Server) transferUploadError(w http.ResponseWriter, r *http.Request, err
 	}
 }
 
-func decodeTransferUploadJSON(w http.ResponseWriter, r *http.Request, value any, allowEmpty bool) error {
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10))
+func decodeTransferJSON(r *http.Request, value any, allowEmpty bool) error {
+	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(value); err != nil {
 		if errors.Is(err, io.EOF) && allowEmpty {
 			return nil
 		}
-		var tooLarge *http.MaxBytesError
-		if errors.As(err, &tooLarge) {
-			return err
-		}
 		return fs.ErrInvalid
 	}
-	var trailing json.RawMessage
-	if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
-		var tooLarge *http.MaxBytesError
-		if errors.As(err, &tooLarge) {
-			return err
-		}
+	if decoder.Decode(new(json.RawMessage)) != io.EOF {
 		return fs.ErrInvalid
 	}
 	return nil

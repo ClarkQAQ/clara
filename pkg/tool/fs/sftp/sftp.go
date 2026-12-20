@@ -208,9 +208,6 @@ func (s *FS) ReadDir(ctx context.Context, value clarafs.Path) ([]clarafs.Entry, 
 	if err != nil {
 		return nil, mapError(err)
 	}
-	if len(items) > 10000 {
-		return nil, errs.New(errs.CodeLimit, "remote directory has too many entries")
-	}
 	out := make([]clarafs.Entry, 0, len(items))
 	for _, info := range items {
 		child, err := clarafs.Join(value, info.Name())

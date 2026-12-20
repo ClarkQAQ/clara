@@ -106,13 +106,11 @@ func (s *Store) listSharedEntries(ctx context.Context, name string, read sharedR
 			if store.kind == Space {
 				selector.Where(shareableFilePathCondition(selector.C(file.FieldPath)))
 			}
-		}, MaxTreeEntries+1, ent.Asc(file.FieldPath))
+		}, 0, ent.Asc(file.FieldPath))
 		if err != nil {
 			return err
 		}
-		if len(rows) > MaxTreeEntries {
-			return ErrTreeLimit
-		}
+
 		result = make([]Entry, 0, len(rows))
 		for _, row := range rows {
 			row.Path = viewPath("/", root, row.Path)

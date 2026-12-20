@@ -275,12 +275,7 @@ type libraryCursor struct {
 }
 
 func applyLibrarySearch(q *ent.FileQuery, query string) {
-	var terms []string
-	searchtext.Visit(searchtext.Normalize(query), searchtext.CJKIsolated, func(term string) {
-		if len(term) <= 128 && !slices.Contains(terms, term) {
-			terms = append(terms, term)
-		}
-	})
+	terms := storageSearchTerms(searchtext.Normalize(query))
 	title := file.LibraryNameContainsFold(query)
 	if len(terms) == 0 {
 		q.Where(title)
@@ -290,11 +285,7 @@ func applyLibrarySearch(q *ent.FileQuery, query string) {
 		b := sql.Dialect(sel.Dialect())
 		table := b.Table(storageterm.Table)
 		column := table.C(storageterm.FieldNodeID)
-		values := make([]any, len(terms))
-		for i, t := range terms {
-			values[i] = t
-		}
-		hits := b.Select(column).From(table).Where(sql.In(table.C(storageterm.FieldTerm), values...)).GroupBy(column).Having(sql.EQ(sql.Count(column), len(terms)))
+		hits := b.Select(column).From(table).Where(matchStorageTerms(table.C(storageterm.FieldTerm), terms)).GroupBy(column).Having(sql.EQ(sql.Count(column), len(terms)))
 		sel.Where(sql.In(sel.C(file.FieldID), hits))
 	}))
 }
@@ -321,7 +312,7 @@ func (s *Store) libraryList(ctx context.Context, actor string, f LibraryFilter, 
 	if f.Sort == "" {
 		f.Sort = "modified"
 	}
-	if size < 1 || size > 50 || len(f.Query) > 512 || !slices.Contains([]string{"", "mine", "shared"}, f.Owner) ||
+	if size < 1 || size > 50 || len(f.Query) > s.Limits().SearchBytes || !slices.Contains([]string{"", "mine", "shared"}, f.Owner) ||
 		!slices.Contains([]string{"", "favorites", "all"}, f.View) || !slices.Contains([]string{"modified", "natural"}, f.Sort) {
 		return res, fs.ErrInvalid
 	}

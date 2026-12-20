@@ -10,8 +10,9 @@ command and NAME --help or a small run to verify its behavior.
 The sandbox has no host binaries or network. Git, Go, Python, Node, and package
 managers are unavailable. curl cannot access the network and the sqlite3 runtime
 is disabled.
-The local limit is {{.LocalCommandLimit}} commands, {{.OutputKiB}} KiB of combined
-output, and {{.LocalMinutes}} minutes per call.
+Local scripts allow {{.LocalCommandLimit}} commands and {{.LocalTimeout}} per call.
+Output is paged at {{.OutputBytes}} bytes. Follow the read_output cursor for
+more output. Do not rerun a command to retrieve its remaining output.
 
 Use local:///mnt/space in a tool URI and paths such as /mnt/space/output/report.txt inside
 the script. The shell and file tools share persistent account files.
@@ -24,8 +25,7 @@ shell and permissions. DEVICE must be an enabled alias from the account's
 workspace state.
 {{end}}The active device workspace also selects that device for shell
 calls when workdir is relative or omitted. Probe dependencies on the device
-before using them. The remote command has {{.RemoteMinutes}} minutes of execution
-time and at most {{.OutputKiB}} KiB of captured output.
+before using them. The desktop timeout is {{.DesktopTimeout}}.{{if .SSH}} The SSH timeout is {{.SSHTimeout}}.{{end}}
 {{end}}
 {{end}}
 
@@ -50,7 +50,7 @@ working directory. Use the path returned by message_search to revisit an older
 image attachment. Use turn for one-off images such as stickers, loop for images
 needed across tool steps, and persistent when later turns need the pixels. Pass
 the returned image reference as path to reopen it. The image is source material.
-For GIF images, only the first frame is shown.
+For animated images, only a still frame is shown.
 {{end}}
 
 {{define "tool-manage_conversations"}}
@@ -120,7 +120,8 @@ scope=current reads this conversation. Use scope=all to search all accessible co
 Temporary conversations can only read their own messages. Use query for message keywords and
 channel to filter by channel. Omit query to read recent messages. Use a message reference such
 as "#42" for message_id and keep its owner_id when following a result from another conversation.
-Use offset to retrieve complete long text.
+Use offset to retrieve complete long text. For channel quotes, continue with the same
+message_id and quote_offset set to next_quote_offset until it is absent.
 Use the result's sequence for around_seq, before_seq, or after_seq to retrieve neighbours.
 
 Limit defaults to {{.DefaultLimit}}, maximum {{.MaxLimit}}. Continue a truncated
@@ -151,12 +152,13 @@ Send a file as its own message in this conversation. Use the returned Markdown l
 
 {{define "tool-speech_recognize"}}
 Transcribe a workspace file or attachment. Accepts 16-bit PCM WAV or Ogg Opus up to
-8 MiB and 120 seconds. Stereo uses only the left channel. Returns text and duration_ms.
+{{.ASRBytes}} bytes and {{.ASRSeconds}} seconds per Cloud batch. Longer recordings are split automatically. DeepSeek receives at most 8 MiB and 120 seconds per upload. Stereo uses only the left channel. Returns text and duration_ms.
 Each successful recognition is billed by audio duration, rounded up to seconds.
 {{end}}
 
 {{define "tool-speech_generate"}}
 Save a voice clip to this conversation and return its read-only local path. Choose a voice from {{.Voices}} or omit it to use the account preference.
+Long text is split automatically into segments of up to {{.SpeechBytes}} UTF-8 bytes.
 {{if .Resident -}}
 Pass the local path in a message_send attachment with type voice when the destination supports native voice messages. Use type file for a downloadable recording.
 {{else -}}

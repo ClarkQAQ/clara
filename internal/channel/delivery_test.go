@@ -221,7 +221,8 @@ func TestTelegramOutboxAttachmentDeadlinesAndRetry(t *testing.T) {
 	assertState("slow", "delivered", 3)
 
 	queue(2, "rejected", files[:1])
-	queue(3, "unknown", files)
+	many := append(slices.Repeat(files[:1], 10), files[1])
+	queue(3, "unknown", many)
 	queue(4, "following", nil)
 	var calls []string
 	unknown := errors.New("attachment acknowledgment lost")
@@ -247,7 +248,7 @@ func TestTelegramOutboxAttachmentDeadlinesAndRetry(t *testing.T) {
 	if advanced, err := service.deliver(ctx, binding, adapter); advanced || !errors.Is(err, unknown) {
 		t.Fatalf("settle unknown attachment: %v, %v", advanced, err)
 	}
-	assertState("unknown", "interrupted", 2)
+	assertState("unknown", "interrupted", 11)
 	if advanced, err := service.deliver(ctx, binding, adapter); advanced || err != nil {
 		t.Fatalf("later delivery overtook unknown attachment: %v, %v", advanced, err)
 	}
@@ -261,9 +262,10 @@ func TestTelegramOutboxAttachmentDeadlinesAndRetry(t *testing.T) {
 			t.Fatalf("deliver %s after retry: %v, %v", key, advanced, err)
 		}
 	}
-	assertState("unknown", "delivered", 3)
+	assertState("unknown", "delivered", 12)
 	assertState("following", "delivered", 1)
-	if !slices.Equal(calls, []string{"rejected", "one.bin", "unknown", "one.bin", "two.bin", "two.bin", "following"}) {
+	want := append([]string{"rejected", "one.bin", "unknown"}, slices.Repeat([]string{"one.bin"}, 10)...)
+	if !slices.Equal(calls, append(want, "two.bin", "two.bin", "following")) {
 		t.Fatalf("attachment delivery and retry calls = %v", calls)
 	}
 }

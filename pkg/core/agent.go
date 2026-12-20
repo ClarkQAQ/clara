@@ -626,8 +626,11 @@ func (a *agent) executeSingleTool(ctx context.Context, toolMap map[string]AgentT
 		return result
 	}
 	timeout := info.Timeout
-	if timeout <= 0 || timeout > 10*time.Minute {
-		timeout = 2 * time.Minute
+	if timeout <= 0 {
+		timeout = ToolLimitsFrom(ctx).Timeout
+	}
+	if info.TaskWait {
+		timeout = max(timeout, ToolLimitsFrom(ctx).TaskWait+time.Minute)
 	}
 	toolCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
@@ -643,8 +646,8 @@ func (a *agent) executeSingleTool(ctx context.Context, toolMap map[string]AgentT
 	if len(toolResult.Data) > 16<<20 {
 		toolResult = modelapi.NewTextErrorResponse("tool media exceeds its size limit")
 	}
-	if len(toolResult.Content) > 16<<20 {
-		toolResult.Content = strings.ToValidUTF8(toolResult.Content[:16<<20], "") + "\n[output truncated]"
+	if !toolResult.Paged || !ToolLimitsFrom(ctx).FitsCheckpoint(len(toolResult.Content)) {
+		toolResult = PageToolResult(ctx, toolResult)
 	}
 
 	result.ClientMetadata = toolResult.Metadata
@@ -1636,9 +1639,6 @@ func (a *agent) completeStep(ctx context.Context, attempt *streamAttempt, opts A
 		execProviderToolMap[ept.GetName()] = ept
 	}
 
-	if len(attempt.rawToolCalls) > 128 {
-		return stepExecutionResult{}, errors.New("too many tool calls")
-	}
 	// Process buffered tool calls now that the finish reason is known.
 	// Abnormal finishes — length, content filter, provider error, unknown —
 	// can accompany arguments that were cut short: record the raw call in
@@ -1729,13 +1729,15 @@ func (a *agent) completeStep(ctx context.Context, attempt *streamAttempt, opts A
 		}
 	}
 	if stepFinishReason == FinishReasonToolCalls {
+		limits := ToolLimitsFrom(ctx).forBatch(len(pendingDispatches))
+		ctx = WithToolLimits(ctx, limits)
 		for i := 0; i < len(pendingDispatches); {
 			if err := ctx.Err(); err != nil {
 				return stepExecutionResult{}, err
 			}
 			end := i + 1
 			if pendingDispatches[i].parallel {
-				for end < len(pendingDispatches) && end-i < 5 && pendingDispatches[end].parallel {
+				for end < len(pendingDispatches) && end-i < limits.Parallel && pendingDispatches[end].parallel {
 					end++
 				}
 			}

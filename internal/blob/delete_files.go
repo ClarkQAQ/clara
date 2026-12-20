@@ -16,7 +16,7 @@ type DeleteFileTarget struct {
 
 // DeleteFiles moves the selection to the recycle bin in a single transaction.
 func (s *Store) DeleteFiles(ctx context.Context, account string, targets []DeleteFileTarget) error {
-	if len(targets) == 0 || len(targets) > 10000 {
+	if len(targets) == 0 {
 		return fs.ErrInvalid
 	}
 	type selection struct {

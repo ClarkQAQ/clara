@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { List, Brain, Mic, Play, X, Reply, Lightbulb, LoaderCircle } from 'lucide-react'
 import { Code, ConnectError } from '@connectrpc/connect'
+import { useLimits } from '../../../shared/api/limits'
 import { api } from '../../../shared/api/api'
 import { ConfirmAction, Dialog } from '../../../shared/ui/dialog'
 import { errorMessage, errorReason } from '../../../shared/errors/errors'
@@ -12,7 +13,7 @@ import { ModelPicker } from './models/model-picker'
 import { runtimeModes } from './models/reasoning'
 import { usePreferences } from '../../../shared/preferences/preferences-context'
 import { ComposerEditor } from './editor/composer-editor'
-import { composerContent, inlineText, referenceError, skillPart, type InlinePart } from './editor/composer-content'
+import { composerContent, inlineText, skillPart, type InlinePart } from './editor/composer-content'
 import { conversationHash } from '../messages/inline-reference'
 import { useInputActivity } from './editor/use-input-activity'
 import { ComposerActions, type ComposerCommand } from './actions/composer-actions'
@@ -53,7 +54,8 @@ export function Composer(props: ComposerProps) {
   const content = React.useSyncExternalStore(composerDraft.subscribe, composerDraft.getSnapshot)
   const {parts, attachments, quote, knowledgeContext: restoredKnowledgeContext} = content
   const value = useMemo(() => inlineText(parts), [parts])
-  const refError = referenceError(parts)
+  const {message_bytes} = useLimits()
+  const tooLong = useMemo(() => new TextEncoder().encode(value).length > message_bytes, [value, message_bytes])
   const [deviceError, setDeviceError] = useState<{parts: InlinePart[]; message: string}>()
   const {appearance, composer: composerPreference, ready: preferencesReady}=usePreferences()
   const modes = runtimeModes(composerPreference, personal)
@@ -80,7 +82,7 @@ export function Composer(props: ComposerProps) {
     acting, actionLock, pendingWithdrawal, setPendingWithdrawal, confirmation, setConfirmation,
     queueAction, updateQueue, queueSchedulingBlocked,
   } = useComposerQueue(props, input, hideComposer, content, sendLock, uploadRequest)
-  const {uploading, pendingUploads, addLibraryFiles, removeAttachment, addFiles} =
+  const {uploading, pendingUploads, addLibraryFiles, removeAttachment, addFiles, retryUpload} =
     useComposerUploads(props, controls, attachments, () => canEditAttachments, uploadRequest, sendLock, actionLock)
   const editAllowed = pageActive && !suspended && !hideComposer && !sending && !acting && !confirmation && !pendingWithdrawal && projectReady
   const {dictation, dictating, canDictate, startDictation} = useComposerSpeech(props, controls, dictationActive,
@@ -110,7 +112,7 @@ export function Composer(props: ComposerProps) {
   const queuePaused = !!queue?.paused && !!queue.messages.length
   const followup = allowFollowups || queuePaused
   const draft = useMemo(() => ({
-    ...(parts.some(part => part.case !== 'text') ? {composerContent: composerContent(parts)} : {draft: value}),
+    ...(parts.some(part => part.case !== 'text') ? {composerContent: composerContent(parts)} : {}),
     replyTo: quote?.question ? undefined : quote?.id,
     withdrawnMessageId: quote?.question ? quote.id : undefined,
     knowledgeContext: restoredKnowledgeContext ?? knowledgeContext,
@@ -120,7 +122,7 @@ export function Composer(props: ComposerProps) {
   const retryContextQueue = composerDraft.retry?.draftKey === draftKey && composerDraft.retry.contextQueue
   const queueOnly = forceQueue || retryContextQueue
   const sendReady = !stopping && !suspended && !hideComposer && !busy && !knowledgePending && !uploading && projectReady && !blockedProjectInput &&
-    !refError && preferencesReady
+    !tooLong && !attachments.some(file => file.failure) && preferencesReady
   const canSend = sendReady && hasContent && !dictating
   function sendMode(invert: boolean) {
     if (queueOnly) return 'queue'
@@ -239,13 +241,13 @@ export function Composer(props: ComposerProps) {
     {quote && <div className="quote-preview"><Reply /><span>{quote.preview}</span>
       <IconButton label="取消引用" disabled={draftLocked} onClick={() => composerDraft.clearQuote()}><X /></IconButton></div>}
     <ComposerAttachmentList attachments={attachments} pendingUploads={pendingUploads} draftLocked={draftLocked}
-      removeAttachment={removeAttachment} setAttachmentPreviewPath={setAttachmentPreviewPath} />
+      removeAttachment={removeAttachment} retryUpload={retryUpload} uploading={uploading} setAttachmentPreviewPath={setAttachmentPreviewPath} />
     {!projectReady && <p className="subtle" role="status">请在项目设置中选择工作文件夹。</p>}
     {blockedProjectInput && <p className="subtle" role="status">请移除工作文件夹以外的资料库文件。</p>}
-    {refError && <p className="subtle" role="status">{refError}</p>}
+    {tooLong && <p className="composer-device-error" role="status">消息超过 {message_bytes} 字节</p>}
     {deviceError?.parts === parts && <p className="composer-device-error" role="alert">{deviceError.message}</p>}
     <ComposerEditor ref={input} parts={parts} onChange={parts => composerDraft.edit({parts})}
-      label={placeholder} placeholder={inputPlaceholder} hidden={dictating && !value} readOnly={draftLocked}
+      label={placeholder} invalid={tooLong} placeholder={inputPlaceholder} hidden={dictating && !value} readOnly={draftLocked}
       smartPunctuation={appearance.smartPunctuation} knowledgeEnabled chatReferences={!environment.temporary} selectionRef={composerDraft.selection}
       onActivity={() => {if (!addMenu) inputActivity.pulse()}} onBlur={inputActivity.clear}
       onComposing={active => {composing.current = active}}

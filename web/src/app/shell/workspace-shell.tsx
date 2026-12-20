@@ -1,3 +1,4 @@
+import { useLimits } from '../../shared/api/limits'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { Bookmark } from 'lucide-react'
 import { Code, ConnectError } from '@connectrpc/connect'
@@ -56,7 +57,14 @@ export function Shell(props: ShellProps) {
   </PreferencesProvider>
 }
 
+function retentionLabel(ms: number) {
+  if (ms % 3600000 === 0) return (ms / 3600000) + ' 小时'
+  if (ms % 60000 === 0) return (ms / 60000) + ' 分钟'
+  return (ms / 1000) + ' 秒'
+}
+
 function WorkspaceShell(props: ShellProps & {workspace: ReturnType<typeof useConversationWorkspace>}) {
+  const {temporary_ttl} = useLimits()
   const {workspace, account, setAccount, workspaceHash, updateWorkspace, admin, settings,
     spaceRoute, calendarSection, securityReturn} = props
   const [active, setActive] = useState(() => new URLSearchParams(workspaceHash.slice(1)).get('chat') ?? '')
@@ -337,7 +345,7 @@ function WorkspaceShell(props: ShellProps & {workspace: ReturnType<typeof useCon
               </div>}
               <div className="home-compose">{homeComposer}</div>
             </section>
-            {temporaryMode && <p className="temporary-retention">未保存的临时聊天闲置满 24 小时后，服务器会定期清理聊天记录。</p>}
+            {temporaryMode && <p className="temporary-retention">未保存的临时聊天闲置满 {retentionLabel(temporary_ttl)}后，服务器会定期清理聊天记录。</p>}
           </>}</KnowledgeChatWindow>
       </ComposerEnvironment>
       </InlineNavigation>

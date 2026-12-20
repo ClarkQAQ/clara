@@ -116,6 +116,12 @@ func (_c *RuntimeSettingCreate) SetMaxFileBytes(v int64) *RuntimeSettingCreate {
 	return _c
 }
 
+// SetLimitOverrides sets the "limit_overrides" field.
+func (_c *RuntimeSettingCreate) SetLimitOverrides(v jsontext.Value) *RuntimeSettingCreate {
+	_c.mutation.SetLimitOverrides(v)
+	return _c
+}
+
 // SetTrashRetentionNs sets the "trash_retention_ns" field.
 func (_c *RuntimeSettingCreate) SetTrashRetentionNs(v int64) *RuntimeSettingCreate {
 	_c.mutation.SetTrashRetentionNs(v)
@@ -349,6 +355,10 @@ func (_c *RuntimeSettingCreate) createSpec() (*RuntimeSetting, *sqlgraph.CreateS
 		_spec.SetField(runtimesetting.FieldMaxFileBytes, field.TypeInt64, value)
 		_node.MaxFileBytes = value
 	}
+	if value, ok := _c.mutation.LimitOverrides(); ok {
+		_spec.SetField(runtimesetting.FieldLimitOverrides, field.TypeJSON, value)
+		_node.LimitOverrides = value
+	}
 	if value, ok := _c.mutation.TrashRetentionNs(); ok {
 		_spec.SetField(runtimesetting.FieldTrashRetentionNs, field.TypeInt64, value)
 		_node.TrashRetentionNs = value
@@ -574,6 +584,24 @@ func (u *RuntimeSettingUpsert) UpdateMaxFileBytes() *RuntimeSettingUpsert {
 // AddMaxFileBytes adds v to the "max_file_bytes" field.
 func (u *RuntimeSettingUpsert) AddMaxFileBytes(v int64) *RuntimeSettingUpsert {
 	u.Add(runtimesetting.FieldMaxFileBytes, v)
+	return u
+}
+
+// SetLimitOverrides sets the "limit_overrides" field.
+func (u *RuntimeSettingUpsert) SetLimitOverrides(v jsontext.Value) *RuntimeSettingUpsert {
+	u.Set(runtimesetting.FieldLimitOverrides, v)
+	return u
+}
+
+// UpdateLimitOverrides sets the "limit_overrides" field to the value that was provided on create.
+func (u *RuntimeSettingUpsert) UpdateLimitOverrides() *RuntimeSettingUpsert {
+	u.SetExcluded(runtimesetting.FieldLimitOverrides)
+	return u
+}
+
+// ClearLimitOverrides clears the value of the "limit_overrides" field.
+func (u *RuntimeSettingUpsert) ClearLimitOverrides() *RuntimeSettingUpsert {
+	u.SetNull(runtimesetting.FieldLimitOverrides)
 	return u
 }
 
@@ -916,6 +944,27 @@ func (u *RuntimeSettingUpsertOne) AddMaxFileBytes(v int64) *RuntimeSettingUpsert
 func (u *RuntimeSettingUpsertOne) UpdateMaxFileBytes() *RuntimeSettingUpsertOne {
 	return u.Update(func(s *RuntimeSettingUpsert) {
 		s.UpdateMaxFileBytes()
+	})
+}
+
+// SetLimitOverrides sets the "limit_overrides" field.
+func (u *RuntimeSettingUpsertOne) SetLimitOverrides(v jsontext.Value) *RuntimeSettingUpsertOne {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.SetLimitOverrides(v)
+	})
+}
+
+// UpdateLimitOverrides sets the "limit_overrides" field to the value that was provided on create.
+func (u *RuntimeSettingUpsertOne) UpdateLimitOverrides() *RuntimeSettingUpsertOne {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.UpdateLimitOverrides()
+	})
+}
+
+// ClearLimitOverrides clears the value of the "limit_overrides" field.
+func (u *RuntimeSettingUpsertOne) ClearLimitOverrides() *RuntimeSettingUpsertOne {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.ClearLimitOverrides()
 	})
 }
 
@@ -1445,6 +1494,27 @@ func (u *RuntimeSettingUpsertBulk) AddMaxFileBytes(v int64) *RuntimeSettingUpser
 func (u *RuntimeSettingUpsertBulk) UpdateMaxFileBytes() *RuntimeSettingUpsertBulk {
 	return u.Update(func(s *RuntimeSettingUpsert) {
 		s.UpdateMaxFileBytes()
+	})
+}
+
+// SetLimitOverrides sets the "limit_overrides" field.
+func (u *RuntimeSettingUpsertBulk) SetLimitOverrides(v jsontext.Value) *RuntimeSettingUpsertBulk {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.SetLimitOverrides(v)
+	})
+}
+
+// UpdateLimitOverrides sets the "limit_overrides" field to the value that was provided on create.
+func (u *RuntimeSettingUpsertBulk) UpdateLimitOverrides() *RuntimeSettingUpsertBulk {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.UpdateLimitOverrides()
+	})
+}
+
+// ClearLimitOverrides clears the value of the "limit_overrides" field.
+func (u *RuntimeSettingUpsertBulk) ClearLimitOverrides() *RuntimeSettingUpsertBulk {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.ClearLimitOverrides()
 	})
 }
 

@@ -30,9 +30,9 @@ export function AdminPage({section,currentAccount,onAccount}: {section:AdminSect
   const heading=useRef<HTMLHeadingElement>(null)
   useEffect(()=>{heading.current?.focus({preventScroll:true})},[section])
   const renderHeading: AdminHeading = actions => <PageHeading title={title} headingRef={heading} actions={actions} />
-  if (section === 'settings') return <section className="page-content settings-content admin-content admin-compact-content admin-runtime-content">
+  if (section === 'settings' || section === 'limits') return <section key={section} className="page-content settings-content admin-content admin-compact-content admin-runtime-content">
     {renderHeading()}
-    <AdminRuntimeSettings />
+    <AdminRuntimeSettings section={section} title={title} />
   </section>
 
   const Panel=panels[section]

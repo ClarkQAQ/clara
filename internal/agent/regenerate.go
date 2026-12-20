@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"slices"
 
 	"clara/internal/apperror"
 	"clara/internal/db/ent"
@@ -320,7 +319,7 @@ func (s *Service) retryModel(ctx context.Context, tx *ent.Tx, chat *ent.Conversa
 
 func (s *Service) replaceReply(ctx context.Context, tx *ent.Tx, chat *ent.Conversation, target retryTarget, selection ModelSelection, plan bool) (string, error) {
 	conversation := chat.ID
-	source, err := retryHistory(ctx, tx, chat, target)
+	source, err := s.retryHistory(ctx, tx, chat, target)
 	if err != nil {
 		return "", err
 	}
@@ -356,7 +355,7 @@ func (s *Service) replaceReply(ctx context.Context, tx *ent.Tx, chat *ent.Conver
 	return replacement, insertEvent(ctx, s.DB, tx, conversation, "", TimelineRegeneratedEvent, "")
 }
 
-func retryHistory(ctx context.Context, tx *ent.Tx, conversation *ent.Conversation, target retryTarget) (historySource, error) {
+func (s *Service) retryHistory(ctx context.Context, tx *ent.Tx, conversation *ent.Conversation, target retryTarget) (historySource, error) {
 	source, err := readHistory(ctx, tx, conversation.ID)
 	if err != nil || target.neverReceived {
 		return source, err
@@ -400,39 +399,9 @@ func retryHistory(ctx context.Context, tx *ent.Tx, conversation *ent.Conversatio
 		prefix = message.Or(prefix, earlierRunMessage(target.run.Sequence))
 		query.Where(message.TurnIDNEQ(target.run.ID))
 	}
-	rows, err := query.Where(prefix).Order(ent.Desc(message.FieldID)).Limit(200).All(ctx)
+	rebuilt, err := s.rebuildHistory(ctx, tx, query.Where(prefix), conversation.ID, root)
 	if err != nil {
 		return source, err
-	}
-	files, err := messageBatchFiles(ctx, tx.Client(), conversation.ID, rows...)
-	if err != nil {
-		return source, err
-	}
-	type historyRow struct {
-		message *ent.Message
-		body    string
-	}
-	var visible []historyRow
-	bytes := 0
-	for _, row := range rows {
-		body, err := historyMessageBody(ctx, tx.Client(), row, root)
-		if err != nil {
-			return source, err
-		}
-		body = withHistoryQuote(body, row)
-		bytes += len(body) + messageFilesSize(files[row.Key])
-		if bytes > 1<<20 && len(visible) > 0 {
-			break
-		}
-		visible = append(visible, historyRow{message: row, body: body})
-	}
-	slices.Reverse(visible)
-	rebuilt := make([]model.Message, 0, len(visible))
-	for _, item := range visible {
-		row := item.message
-		header := messageHeader{id: row.Key, event: row.Role, channel: row.ChannelID, channelLabel: row.ChannelLabel, createdAt: row.CreatedAt, source: row.ChannelSource}
-		value := visibleHistoryMessage(header, item.body, files[row.Key], root)
-		rebuilt = append(rebuilt, value)
 	}
 	return cut(rebuilt)
 }

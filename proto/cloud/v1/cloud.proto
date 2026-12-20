@@ -410,6 +410,8 @@ service CloudService {
   rpc AdminPreviewBlobDeletion(AdminPreviewBlobDeletionRequest) returns (AdminPreviewBlobDeletionResponse);
   // AdminDeleteBlobs removes selected objects and their confirmed references. Requires administrator privileges.
   rpc AdminDeleteBlobs(AdminDeleteBlobsRequest) returns (AdminDeleteBlobsResponse);
+  // GetClientLimits reads effective input and preview settings for the signed-in client.
+  rpc GetClientLimits(GetClientLimitsRequest) returns (GetClientLimitsResponse);
   // GetRuntimeSettings reads current runtime settings and their revision.
   //
   // Requires administrator privileges.

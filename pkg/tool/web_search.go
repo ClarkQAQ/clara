@@ -1,18 +1,16 @@
 package tool
 
 import (
+	"clara/pkg/core"
 	"context"
 	"fmt"
 	"strings"
-	"unicode/utf8"
 )
 
 const (
 	webSearchDefaultCount = 10
-	webSearchMaxCount     = 50
-	// MaxWebQueryRunes is the maximum length of a trimmed web search query.
-	MaxWebQueryRunes       = 128
-	maxFetchedContentBytes = 128 << 10
+	// MaxWebQueryRunes is the default query length when no override is set.
+	MaxWebQueryRunes = core.DefaultWebQueryRunes
 )
 
 // Request is one provider-independent search.
@@ -100,12 +98,12 @@ func (s *Search) searchTool(fetch bool) Tool {
 	schema := fmt.Sprintf(`{
 		"type": "object",
 		"properties": {
-			"query": {"type": "string", "description": "Question or keywords to search for, up to %d characters."},
-			"count": {"type": "integer", "minimum": 1, "maximum": %d, "default": %d, "description": "Maximum number of results."}
+			"query": {"type": "string", "description": "Question or keywords to search for."},
+			"count": {"type": "integer", "minimum": 1, "description": "Maximum number of results. Omit to request up to %d within the provider's limit."}
 		},
 		"required": ["query"],
 		"additionalProperties": false
-	}`, MaxWebQueryRunes, webSearchMaxCount, webSearchDefaultCount)
+	}`, webSearchDefaultCount)
 	type input struct {
 		Query string `json:"query"`
 		Count int    `json:"count,omitempty"`
@@ -114,7 +112,7 @@ func (s *Search) searchTool(fetch bool) Tool {
 		Name: "web_search", Description: description, InputSchema: []byte(schema),
 		Effects: []Effect{EffectRead, EffectNetwork}, ParallelSafe: true,
 	}, func(ctx context.Context, in input) (Result, error) {
-		request, err := normalizeWebSearchRequest(Request(in))
+		request, err := normalizeWebSearchRequest(ctx, Request(in))
 		if err != nil {
 			return ErrorResult(err.Error()), nil
 		}
@@ -200,13 +198,6 @@ func renderWebPage(page Page) string {
 		heading = page.Title + "\n" + page.URL
 	}
 	content := strings.ToValidUTF8(page.Content, "�")
-	if len(content) > maxFetchedContentBytes {
-		limit := maxFetchedContentBytes
-		for !utf8.RuneStart(content[limit]) {
-			limit--
-		}
-		content = content[:limit] + "\n\n[content truncated at 128 KiB]"
-	}
 	return heading + "\n\n" + content
 }
 

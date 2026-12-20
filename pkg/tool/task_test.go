@@ -78,7 +78,6 @@ func TestTaskToolsRejectInvalidFieldsWithoutStarting(t *testing.T) {
 			{"task_name", "repo-survey"}, {"task_name", "Repo_survey"}, {"task_name", "repo/survey"},
 			{"task_name", "repo survey"}, {"task_name", "调查"}, {"task_name", ""}, {"task_name", strings.Repeat("a", 101)},
 			{"role", ""}, {"role", " \n\t"}, {"message", ""}, {"message", " \n\t"},
-			{"message", strings.Repeat("中", (256<<10)/3+1)},
 		} {
 			t.Run(build(&taskProbe{}).Info().Name+"/"+test.field+"/"+test.value[:min(len(test.value), 12)], func(t *testing.T) {
 				probe := &taskProbe{}
@@ -141,7 +140,6 @@ func TestDirectTaskScopeErrorsIdentifyInvalidFields(t *testing.T) {
 		{TaskSpec{Name: "repo-survey", Role: "explorer", Message: "Inspect."}, "task_name"},
 		{TaskSpec{Name: "repo_survey", Role: " ", Message: "Inspect."}, "role"},
 		{TaskSpec{Name: "repo_survey", Role: "explorer", Message: " \t"}, "message"},
-		{TaskSpec{Name: "repo_survey", Role: "explorer", Message: strings.Repeat("a", (256<<10)+1)}, "message"},
 	} {
 		_, err := scope.Spawn(t.Context(), test.spec)
 		if !errs.IsCode(err, errs.CodeInvalidArgument) || !strings.Contains(err.Error(), test.field) || !strings.Contains(err.Error(), "No task was started") {

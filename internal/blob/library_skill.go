@@ -71,7 +71,7 @@ func (s *Store) skillSnapshot(ctx context.Context, tx *ent.Tx, actor, id string)
 	if item.Kind != "skill" {
 		return item, out, "", fs.ErrInvalid
 	}
-	rows, err := s.Scope(SkillPacks).readTreeEntries(ctx, tx.Client(), item.OwnerID, item.Path, MaxTreeEntries)
+	rows, err := s.Scope(SkillPacks).readTreeEntries(ctx, tx.Client(), item.OwnerID, item.Path, -1)
 	if err != nil {
 		return item, out, "", err
 	}
@@ -234,12 +234,12 @@ func (s *Store) SaveLibrarySkill(ctx context.Context, actor, id string, edit Ski
 				return err
 			}
 		}
-		rows, err := store.readTreeEntries(ctx, tx.Client(), item.OwnerID, item.Path, MaxTreeEntries)
+		rows, err := store.readTreeEntries(ctx, tx.Client(), item.OwnerID, item.Path, s.values().Limits().TreeEntries)
 		var size int64
 		for _, r := range rows {
 			size += r.size
 		}
-		if size > MaxTreeBytes {
+		if size > int64(s.values().Limits().TreeBytes) {
 			return ErrTreeLimit
 		}
 		return err
@@ -258,8 +258,8 @@ func (s *ScopedStore) writeSkillMember(ctx context.Context, tx *ent.Tx, uploads 
 			return err
 		}
 	}
-	if int64(len(data)) > s.MaxFileBytes() {
-		return ErrTreeLimit
+	if err := s.checkSize(FileKind(data), int64(len(data))); err != nil {
+		return err
 	}
 	if err := s.makeDirs(ctx, tx, owner, path.Dir(target), 0755); err != nil {
 		return err

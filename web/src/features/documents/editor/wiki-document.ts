@@ -5,8 +5,6 @@ import MarkdownIt from 'markdown-it'
 import type { Schema, Node } from 'prosemirror-model'
 import { MarkdownParser, MarkdownSerializer, defaultMarkdownSerializer } from 'prosemirror-markdown'
 
-export const maxWikiMarkdownBytes = 256 * 1024
-
 export function updateWikiSource(markdown: string, input: string) {
   if (!markdown.includes('\r')) return input
   // Textareas expose every line break as LF. Map the edit back to the stored source.

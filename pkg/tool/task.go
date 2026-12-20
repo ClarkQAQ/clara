@@ -43,6 +43,7 @@ type TaskSpec struct {
 }
 
 type TaskInfo struct {
+	paged       bool
 	DisplayName string `json:"display_name,omitempty"`
 	Path        string `json:"path,omitempty"`
 	ID          string `json:"id"`
@@ -130,7 +131,7 @@ func NewTaskManager(build TaskFactory, concurrency, depth int) *TaskManager {
 	if depth <= 0 {
 		depth = 3
 	}
-	return &TaskManager{build: build, maxDepth: min(depth, 16), slots: make(chan struct{}, min(concurrency, 32)), tasks: map[string]*taskEntry{}}
+	return &TaskManager{build: build, maxDepth: depth, slots: make(chan struct{}, concurrency), tasks: map[string]*taskEntry{}}
 }
 
 func (m *TaskManager) Scope(ctx context.Context, parent string, options ScopeOptions) *TaskScope {
@@ -163,10 +164,6 @@ func (s *TaskScope) Spawn(ctx context.Context, spec TaskSpec) (TaskInfo, error) 
 	if s.lookupLocked(spec.Name) != nil {
 		m.mu.Unlock()
 		return TaskInfo{}, errs.New(errs.CodeConflict, "task_name is already in use; reuse its returned id with followup_task, or choose a different task_name")
-	}
-	if len(m.tasks) >= 256 {
-		m.mu.Unlock()
-		return TaskInfo{}, errs.New(errs.CodeLimit, "task registry is full; close finished tasks before spawning another")
 	}
 	select {
 	case m.slots <- struct{}{}:
@@ -367,9 +364,6 @@ func validateTaskSpec(spec TaskSpec) error {
 	if strings.TrimSpace(spec.Message) == "" {
 		return errs.New(errs.CodeInvalidArgument, "message must contain a complete, non-blank task brief. No task was started")
 	}
-	if len(spec.Message) > 256<<10 {
-		return errs.New(errs.CodeInvalidArgument, "message must be at most 262144 UTF-8 bytes (256 KiB). No task was started")
-	}
 	if spec.ResumeSessionID != "" && (strings.TrimSpace(spec.ResumeSessionID) == "" || len(spec.ResumeSessionID) > 4096) {
 		return errs.New(errs.CodeInvalidArgument, "resume_session_id must be non-blank and at most 4096 bytes")
 	}
@@ -395,7 +389,7 @@ func (s *TaskScope) finish(entry *taskEntry, run *core.Run) {
 	m.mu.Lock()
 	info := entry.info
 	m.mu.Unlock()
-	info.Status, info.Result, info.Error = "completed", "", ""
+	info.Status, info.Result, info.Error, info.paged = "completed", "", "", false
 	if err != nil {
 		info.Status, info.Error = "failed", err.Error()
 		if errors.Is(err, context.Canceled) {
@@ -404,8 +398,14 @@ func (s *TaskScope) finish(entry *taskEntry, run *core.Run) {
 	}
 	if result != nil {
 		info.Result = result.Response.Content.Text()
-		if len(info.Result) > 64<<10 {
-			info.Result = strings.ToValidUTF8(info.Result[:64<<10], "") + "\n[result truncated]"
+		if entry.verification == nil {
+			paged, saveErr := core.PageOutput(s.lifetime, info.Result)
+			if saveErr != nil {
+				info.Status, info.Error = "failed", saveErr.Error()
+			} else {
+				info.paged = paged != info.Result
+				info.Result = paged
+			}
 		}
 	}
 	if v := entry.verification; v != nil && v.Status != "" {
@@ -449,7 +449,7 @@ func (s *TaskScope) Send(ctx context.Context, target, text string, follow bool) 
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if len(text) == 0 || len(text) > 256<<10 {
+	if len(text) == 0 {
 		return errs.ErrConflict
 	}
 	m := s.manager
@@ -461,7 +461,7 @@ func (s *TaskScope) Send(ctx context.Context, target, text string, follow bool) 
 			return errs.ErrNotFound
 		}
 		info := self.info
-		info.Status, info.Result = "message", text
+		info.Status, info.Result, info.paged = "message", text, false
 		s.parent.notifyLocked(info)
 		m.mu.Unlock()
 		return s.trace.message("reply", s.path, text, false)
@@ -536,15 +536,15 @@ func (s *TaskScope) Send(ctx context.Context, target, text string, follow bool) 
 	}
 	s.consumeLocked(info.ID)
 	entry.run, entry.done = run, make(chan struct{})
-	entry.info.Status, entry.info.Result, entry.info.Error = "running", "", ""
+	entry.info.Status, entry.info.Result, entry.info.Error, entry.info.paged = "running", "", "", false
 	m.mu.Unlock()
 	go s.finish(entry, run)
 	return nil
 }
 
 func (s *TaskScope) Wait(ctx context.Context, target string, timeout time.Duration) (TaskInfo, error) {
-	if timeout <= 0 || timeout > 10*time.Minute {
-		timeout = 10 * time.Minute
+	if timeout <= 0 {
+		timeout = core.ToolLimitsFrom(ctx).TaskWait
 	}
 	wait, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()

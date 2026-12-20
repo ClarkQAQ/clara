@@ -38,7 +38,7 @@ func TestRenderPDFPages(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			page, err := RenderPage(t.Context(), data, tt.page, 1200, MaxDimension)
+			page, err := RenderPage(t.Context(), data, tt.page, 1200, 2048)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -94,16 +94,16 @@ func TestInvalidPDFPageRequest(t *testing.T) {
 	}{
 		{page: 0, width: 1200, want: "start at 1"},
 		{page: 3, width: 1200, want: "contains 2 pages"},
-		{page: 1, width: MaxDimension + 1, want: "dimensions"},
+		{page: 1, width: 0, want: "dimensions"},
 	} {
-		_, err := RenderPage(t.Context(), data, tt.page, tt.width, MaxDimension)
+		_, err := RenderPage(t.Context(), data, tt.page, tt.width, 2048)
 		if err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("render page %d at width %d error = %v, want %q", tt.page, tt.width, err, tt.want)
 		}
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := RenderPage(ctx, data, 1, 1200, MaxDimension); !errors.Is(err, context.Canceled) {
+	if _, err := RenderPage(ctx, data, 1, 1200, 2048); !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled render error = %v", err)
 	}
 }

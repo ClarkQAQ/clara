@@ -174,26 +174,38 @@ func (s *ScopedStore) listFiles(ctx context.Context, client *ent.Client, account
 }
 
 func (s *ScopedStore) subtreeFiles(ctx context.Context, client *ent.Client, account, root string) ([]fileEntry, error) {
-	const pageSize = 1000
 	var entries []fileEntry
-	var after string
-	tree := pathTree(root)
+	err := visitFilesByPath(ctx, s.nodes(client, account).Where(pathTree(root)), func(entry fileEntry) {
+		entries = append(entries, entry)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return entries, nil
+}
+
+// Paths are unique in each account and scope. Use the last byte path as the
+// cursor so every page has the same order on SQLite and PostgreSQL.
+func visitFilesByPath(ctx context.Context, query *ent.FileQuery, visit func(fileEntry)) error {
+	const pageSize = 1000
+	query.WithBlob().Order(ent.Asc(file.FieldPath)).Limit(pageSize)
+	var after []byte
 	for {
-		filter := func(selector *sql.Selector) {
-			tree(selector)
-			if after != "" {
-				selector.Where(sql.GT(selector.C(file.FieldPath), []byte(after)))
-			}
+		page := query.Clone()
+		if after != nil {
+			page.Where(file.PathGT(after))
 		}
-		page, err := s.listFiles(ctx, client, account, filter, pageSize, ent.Asc(file.FieldPath))
+		rows, err := page.All(ctx)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		entries = append(entries, page...)
-		if len(page) < pageSize {
-			return entries, nil
+		for _, row := range rows {
+			visit(nodeEntry(row))
 		}
-		after = page[len(page)-1].Path
+		if len(rows) < pageSize {
+			return nil
+		}
+		after = rows[len(rows)-1].Path
 	}
 }
 

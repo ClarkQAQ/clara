@@ -9,7 +9,7 @@ import { QuestionHistory } from './plan/agent-questions'
 import { ChevronRightIcon, ClockIcon } from '../../../shared/ui/openai-icons'
 import { TurnMode, type Event, type GetToolCallDetailsResponse, type Turn } from '../../../rpc/cloud/v1/conversations_pb'
 import { Markdown } from '../messages/content/markdown-view'
-import { processItems, type ReasoningItem } from './process/process-items'
+import { processItems, type ProcessItem, type ReasoningItem } from './process/process-items'
 import { TurnTime } from './scroll/timeline-controls'
 import { FoldContent, useFoldContent } from './fold-content'
 import { ToolGroup } from './process/tool-group'
@@ -40,16 +40,20 @@ export function TurnProcess({ turn, events, inlineTools, inlineMessages, steerin
   const planning = turn.mode === TurnMode.PLAN
   const [override, setOverride] = useState<{active?: boolean; open: boolean}>()
   if (override?.active !== undefined && override.active !== active) setOverride(undefined)
-  const open = override && (override.active === undefined || override.active === active) ? override.open : active
+  const userStopped = (turn.state === 'stopping' || turn.state === 'stopped' || turn.state === 'interrupted') &&
+    events.some(event => event.kind === 'turn.user_stop')
+  const open = userStopped || (override && (override.active === undefined || override.active === active) ? override.open : active)
   const retry = turn.state === 'running' ? modelRetryLabels(events, 'main').get('') : undefined
   const running = turn.state === 'running' && !retry && !contextOperationRunning
-  const {items, results, liveText, streamingReasoning, pendingTools, modelStep, latestPlan} = processItems(events, running, finalText, steeringMessages)
+  const {sections, inlineFinal, results, liveText, streamingReasoning, pendingTools, modelStep, latestPlan} =
+    processItems(events, running, finalText, steeringMessages, userStopped)
   // Keep the last visible checklist in place while the reader is scrolled up.
   const [lastFollowedPlan, setLastFollowedPlan] = useState(latestPlan)
   if (!away && lastFollowedPlan !== latestPlan) setLastFollowedPlan(latestPlan)
   const lastResume = events.findLast(event => event.kind === 'resume')?.sequence ?? 0n
-  const hasDetails = items.some(item=>item.kind !== 'activity' || item.event.kind !== 'task.message') || (active && !!liveText)
-  const waitingForQuestion = turn.state === 'running' && items.some(item => item.kind === 'question' && item.event.kind === 'question' && pendingQuestions.has(item.event.sequence))
+  const hasDetails = sections.some(({details}) => details.some(item => item.kind !== 'activity' || item.event.kind !== 'task.message')) || (active && !!liveText)
+  const waitingForQuestion = turn.state === 'running' && sections.some(({details}) =>
+    details.some(item => item.kind === 'question' && item.event.kind === 'question' && pendingQuestions.has(item.event.sequence)))
   const target = active ? liveText : finalText ?? ''
   const playbackEnabled = active || (turn.state === 'completed' && !!renderFinal && !structured)
   const {text: shown, reveals} = useReplyPlayback(target, modelStep, epoch, playbackEnabled, animateInitial, !active)
@@ -61,37 +65,49 @@ export function TurnProcess({ turn, events, inlineTools, inlineMessages, steerin
     if (active || showingFinalDraft || wasPlaying.current) onReveal()
     wasPlaying.current = showingFinalDraft
   }, [shown, active, showingFinalDraft, onReveal])
+
+  function renderMessage(event: Event) {
+    if (event.kind === 'steer') return steeringMessages?.get(event.text)
+    if (event === inlineFinal) return renderFinal?.()
+    return <div className="turn-progress" key={String(event.sequence)}><Markdown text={event.text} files={files} report={report} /></div>
+  }
+
+  function renderDetail(item: ProcessItem) {
+    if (item.kind === 'team') return <TeamActivity key={String(item.events[0].sequence)} events={item.events} liveWait={status?.wait}
+      active={active && item.events[0].sequence>lastResume} onInspect={()=>setOverride({open:true})} />
+    if (item.kind === 'tools') {
+      return <ToolGroup key={String(item.events[0].sequence)} events={item.events} results={results} inlineTools={inlineTools} conversation={conversation}
+        active={active && item.events[0].sequence > lastResume} report={report} />
+    }
+    if (item.kind === 'reasoning') {
+      const reasoning = item.streaming && (status || waitingForQuestion) ? {...item, streaming: false} : item
+      return <Reasoning key={'reasoning:' + item.step} item={reasoning} epoch={epoch} animateInitial={animateInitial} />
+    }
+    const key = String(item.event.sequence)
+    if (item.kind === 'plan') {
+      const latest = item.event.sequence === latestPlan
+      return <PlanChecklist key={key} steps={item.steps} current={latest || item.event.sequence === lastFollowedPlan}
+        live={latest && running && !waitingForQuestion && item.event.sequence > lastResume} />
+    }
+    if (item.kind === 'question') return <QuestionHistory key={key} event={item.event} resolution={item.resolution} pending={pendingQuestions.has(item.event.sequence)} />
+    if (item.event.kind === 'task.message') return open && inlineMessages?.get(item.event.sequence)
+    if (item.event.kind === 'progress' || item.event.kind === 'step.text') return renderMessage(item.event)
+    return <div className="turn-activity" key={key}><ClockIcon />{item.event.kind === 'plan' ? '更新执行清单' : item.event.kind === 'resume' ? '已从检查点接续' : item.event.text}</div>
+  }
+
   return <><section className="agent-turn" aria-label={planning ? '计划过程' : '执行过程'}>
-    {(!contextOperationRunning || hasDetails) && <TurnTime turn={turn} expanded={open} waitingForQuestion={waitingForQuestion}
-      toggle={hasDetails ? () => setOverride({active, open: !open}) : undefined} />}
-    <FoldContent open={open}><div className="turn-process">
-      {items.map(item => {
-        if (item.kind === 'team') return <TeamActivity key={String(item.events[0].sequence)} events={item.events} liveWait={status?.wait}
-          active={active && item.events[0].sequence>lastResume} onInspect={()=>setOverride({open:true})} />
-        if (item.kind === 'tools') {
-          return <ToolGroup key={String(item.events[0].sequence)} events={item.events} results={results} inlineTools={inlineTools} conversation={conversation}
-            active={active && item.events[0].sequence > lastResume} report={report} />
-        }
-        if (item.kind === 'reasoning') {
-          const reasoning = item.streaming && (status || waitingForQuestion) ? {...item, streaming: false} : item
-          return <Reasoning key={'reasoning:' + item.step} item={reasoning} epoch={epoch} animateInitial={animateInitial} />
-        }
-        const key = String(item.event.sequence)
-        if (item.kind === 'plan') {
-          const latest = item.event.sequence === latestPlan
-          return <PlanChecklist key={key} steps={item.steps} current={latest || item.event.sequence === lastFollowedPlan}
-            live={latest && running && !waitingForQuestion && item.event.sequence > lastResume} />
-        }
-        if (item.kind === 'question') return <QuestionHistory key={key} event={item.event} resolution={item.resolution} pending={pendingQuestions.has(item.event.sequence)} />
-        if (item.event.kind === 'steer') return <Fragment key={key}>{steeringMessages?.get(item.event.text)}</Fragment>
-        if (item.event.kind === 'task.message') return open && inlineMessages?.get(item.event.sequence)
-        if (item.event.kind === 'progress' || item.event.kind === 'step.text') {
-          return <div className="turn-progress" key={key}><Markdown text={item.event.text} files={files} report={report} /></div>
-        }
-        return <div className="turn-activity" key={key}><ClockIcon />{item.event.kind === 'plan' ? '更新执行清单' : item.event.kind === 'resume' ? '已从检查点接续' : item.event.text}</div>
-      })}
-      {active && liveText && shown && <div className="turn-progress" data-streaming-reply data-timeline-turn={turn.id}><Markdown text={shown} reveals={reveals} files={files} report={report} reply="streaming" /></div>}
-    </div></FoldContent>
+    {(!contextOperationRunning || hasDetails) && <TurnTime turn={turn} expanded={open} userStopped={userStopped} waitingForQuestion={waitingForQuestion}
+      toggle={hasDetails && !userStopped ? () => setOverride({active, open: !open}) : undefined} />}
+    {sections.map(({key, message, details}, index) => {
+      const showDraft = index === sections.length - 1 && active && liveText && shown
+      return <Fragment key={key}>
+        {message && <div className="turn-process">{renderMessage(message)}</div>}
+        {(details.length > 0 || showDraft) && <FoldContent open={open}><div className="turn-process">
+          {details.map(renderDetail)}
+          {showDraft && <div className="turn-progress" data-streaming-reply data-timeline-turn={turn.id}><Markdown text={shown} reveals={reveals} files={files} report={report} reply="streaming" /></div>}
+        </div></FoldContent>}
+      </Fragment>
+    })}
     {!open && inlineMessages && [...inlineMessages.values()]}
     {retry && <p className="turn-retry-status" role="status">{retry}</p>}
     {turn.state === 'running' && <TaskRetryStatus events={events} fallback={<LiveStatus status={status} />} />}
@@ -99,7 +115,7 @@ export function TurnProcess({ turn, events, inlineTools, inlineMessages, steerin
     {notices}
   </section>
     {outputs}
-    {renderFinal?.(showingFinalDraft ? shown : undefined, reveals, startedActive || animateInitial)}
+    {!inlineFinal && renderFinal?.(showingFinalDraft ? shown : undefined, reveals, startedActive || animateInitial)}
     {action}
   </>
 }

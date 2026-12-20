@@ -30,6 +30,13 @@ func TestS3DirectUploadPublishesAndCleansUp(t *testing.T) {
 	ctx := t.Context()
 	const target = "/direct.txt"
 	body := []byte("direct upload contents")
+	// Unconfirmed uploads (including failed transfers awaiting retry) must not
+	// exhaust an account's ability to submit the remaining files.
+	for i := range 8 {
+		if _, err := store.BeginUpload(ctx, "one", fmt.Sprintf("/pending-%d", i), 1); err != nil {
+			t.Fatal(err)
+		}
+	}
 	grant, err := store.BeginUpload(ctx, "one", target, int64(len(body)))
 	if err != nil {
 		t.Fatal(err)

@@ -192,6 +192,8 @@ type Tx struct {
 	Submission *SubmissionClient
 	// ToolChannel is the client for interacting with the ToolChannel builders.
 	ToolChannel *ToolChannelClient
+	// ToolOutput is the client for interacting with the ToolOutput builders.
+	ToolOutput *ToolOutputClient
 	// TrashFile is the client for interacting with the TrashFile builders.
 	TrashFile *TrashFileClient
 	// TrashItem is the client for interacting with the TrashItem builders.
@@ -441,6 +443,7 @@ func (tx *Tx) init() {
 	tx.StorageTerm = NewStorageTermClient(tx.config)
 	tx.Submission = NewSubmissionClient(tx.config)
 	tx.ToolChannel = NewToolChannelClient(tx.config)
+	tx.ToolOutput = NewToolOutputClient(tx.config)
 	tx.TrashFile = NewTrashFileClient(tx.config)
 	tx.TrashItem = NewTrashItemClient(tx.config)
 	tx.TrustedDevice = NewTrustedDeviceClient(tx.config)

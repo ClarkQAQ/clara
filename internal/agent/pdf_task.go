@@ -11,27 +11,26 @@ import (
 	"clara/internal/db/entstore"
 	"clara/internal/id"
 	"clara/internal/pdfrender"
+	"clara/pkg/core"
 	"clara/pkg/model"
 	"clara/pkg/tool"
 )
 
 const (
-	pdfReadToolName   = "pdf_read"
-	pdfInfoToolName   = "pdf_info"
-	pdfPageToolName   = "pdf_page"
-	maxPDFSourceBytes = 32 << 20
-	pdfDefaultWidth   = 1200
-	pdfMinWidth       = 800
+	pdfReadToolName = "pdf_read"
+	pdfInfoToolName = "pdf_info"
+	pdfPageToolName = "pdf_page"
+	pdfDefaultWidth = 1200
 )
 
-func (v *imageViewSession) pdfReadTool(tasks *tool.TaskScope) tool.Tool {
+func (v *imageViewSession) pdfReadTool(tasks tool.TaskBackend) tool.Tool {
 	type input struct {
 		Path     string `json:"path" description:"PDF path in the Cloud workspace."`
 		Question string `json:"question,omitempty" description:"What to inspect, including any requested page numbers or ranges."`
 	}
 	return tool.Func(tool.Definition{
-		Name: pdfReadToolName, Description: "Built-in PDF-only visual fallback. Read a PDF when document recognition is unavailable, incomplete or fails, or inspect figures and layout. Returns a report with page references.",
-		Effects: []tool.Effect{tool.EffectRead}, Timeout: 10 * time.Minute,
+		Name: pdfReadToolName, Description: "Built-in PDF-only visual fallback. Read a PDF when document recognition is unavailable, incomplete or fails, or inspect figures and layout. Returns a report with page references or a running task ID to resume with wait_agent.",
+		Effects: []tool.Effect{tool.EffectRead}, TaskWait: true,
 	}, func(ctx context.Context, in input) (tool.Result, error) {
 		source, err := v.readPDFSource(ctx, in.Path)
 		if err != nil {
@@ -51,19 +50,24 @@ func (v *imageViewSession) pdfReadTool(tasks *tool.TaskScope) tool.Tool {
 		if err != nil {
 			return tool.Result{}, err
 		}
+		result, err := tasks.Wait(ctx, task.ID, core.ToolLimitsFrom(ctx).TaskWait)
+		if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+			return tool.TextResult(fmt.Sprintf("PDF task %s is still running. Continue with wait_agent using target %q. Use close_agent to cancel.", task.ID, task.ID)), nil
+		}
 		defer func() {
 			cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 			defer cancel()
 			_ = tasks.CloseTask(cleanup, task.ID)
 		}()
-		result, err := tasks.Wait(ctx, task.ID, 9*time.Minute)
 		if err != nil {
 			return tool.Result{}, err
 		}
 		if result.Error != "" {
 			return tool.ErrorResult(result.Error), nil
 		}
-		return tool.TextResult(result.Result), nil
+		report := tool.TextResult(result.Result)
+		report.Paged = true // The task scope already paginates child reports.
+		return report, nil
 	})
 }
 
@@ -88,10 +92,10 @@ func (v *imageViewSession) pdfTools() []tool.Tool {
 	type pageInput struct {
 		Path  string `json:"path" description:"Path of the PDF in the Cloud workspace."`
 		Page  int    `json:"page" description:"Page number to inspect, starting at 1."`
-		Width int    `json:"width,omitempty" description:"Maximum width in pixels, from 800 to 2048. Omit for 1200."`
+		Width int    `json:"width,omitempty" description:"Requested maximum width in pixels. Omit to use the default."`
 	}
 	page := tool.Func(tool.Definition{
-		Name: pdfPageToolName, Description: "Render one PDF page for visual inspection. Use pdf_info to find the page count and render only the pages needed for the task.",
+		Name: pdfPageToolName, Description: "Render one PDF page for visual inspection. Use pdf_info to find the page count and render only the pages needed for the task." + v.limits.description(),
 		Effects: []tool.Effect{tool.EffectRead},
 	}, func(ctx context.Context, in pageInput) (tool.Result, error) {
 		if in.Page < 1 {
@@ -99,10 +103,10 @@ func (v *imageViewSession) pdfTools() []tool.Tool {
 		}
 		width := in.Width
 		if width == 0 {
-			width = pdfDefaultWidth
+			width = min(pdfDefaultWidth, v.limits.ImageEdge)
 		}
-		if width < pdfMinWidth || width > pdfrender.MaxDimension {
-			return tool.ErrorResult(fmt.Sprintf("PDF render width must be between %d and %d pixels.", pdfMinWidth, pdfrender.MaxDimension)), nil
+		if edge := v.limits.ImageEdge; width < 1 || width > edge {
+			return tool.ErrorResult(fmt.Sprintf("PDF render width must be between 1 and %d pixels.", edge)), nil
 		}
 		source, err := v.readPDFSource(ctx, in.Path)
 		if err != nil {
@@ -114,7 +118,7 @@ func (v *imageViewSession) pdfTools() []tool.Tool {
 }
 
 func (v *imageViewSession) readPDFSource(ctx context.Context, path string) (agentfs.FileSource, error) {
-	source, err := v.files.ReadFileSource(entstore.WithoutDebugLogging(ctx), path, maxPDFSourceBytes)
+	source, err := v.files.ReadFileSource(entstore.WithoutDebugLogging(ctx), path, 0)
 	if errors.Is(err, agentfs.ErrFileSourceTooLarge) {
 		return agentfs.FileSource{}, fmt.Errorf("PDF size limit exceeded: %w", err)
 	}
@@ -128,7 +132,7 @@ func (v *imageViewSession) readPDFSource(ctx context.Context, path string) (agen
 }
 
 func (v *imageViewSession) renderPDFPage(ctx context.Context, source agentfs.FileSource, page, width int) (tool.Result, error) {
-	rendered, err := pdfrender.RenderPage(ctx, source.Data, page, width, pdfrender.MaxDimension)
+	rendered, err := pdfrender.RenderPage(ctx, source.Data, page, width, v.limits.ImageEdge)
 	if err != nil {
 		return pdfToolError(ctx, err)
 	}
@@ -137,9 +141,9 @@ func (v *imageViewSession) renderPDFPage(ctx context.Context, source agentfs.Fil
 		source: source, page: page, width: rendered.Width, height: rendered.Height,
 		part: model.FilePart{Filename: fmt.Sprintf("page-%d.jpg", page), MediaType: "image/jpeg", Data: rendered.JPEG},
 	}
-	if len(rendered.JPEG) > imageViewCacheBytes || rendered.Width*rendered.Height > inputImageViewPixels {
-		image, err := normalizeInputImage(rendered.JPEG, view.part.Filename, view.part.MediaType)
-		if err != nil || len(image.Data) > imageViewCacheBytes {
+	if rendered.Width*rendered.Height > v.limits.ImageOutputPixels {
+		image, err := v.limits.normalize(rendered.JPEG, view.part.Filename, view.part.MediaType, int64(len(rendered.JPEG)), v.files.Store.Limits().ImagePixels)
+		if err != nil {
 			return tool.ErrorResult("The rendered PDF page could not fit within the image limits."), nil
 		}
 		view.part.Data, view.part.MediaType = image.Data, image.MIME

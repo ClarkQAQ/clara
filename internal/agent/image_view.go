@@ -17,10 +17,10 @@ import (
 	"clara/internal/blob"
 	"clara/internal/db/entstore"
 	"clara/internal/id"
+	"clara/internal/relay"
 	"clara/internal/secret"
 	"clara/pkg/model"
 	"clara/pkg/tool"
-	imagefile "clara/pkg/tool/fs/image"
 )
 
 const (
@@ -28,7 +28,6 @@ const (
 	imageViewResultPrefix = "image-view-result:"
 	pdfPageResultPrefix   = "pdf-page-result:"
 	imageViewURI          = "image://"
-	imageViewCacheBytes   = 6 << 20
 	imageViewExpired      = "The image lifetime has ended."
 )
 
@@ -62,6 +61,7 @@ type cachedImageView struct {
 // Only the model request contains image pixels. History keeps sealed source references.
 type imageViewSession struct {
 	files       agentfs.Files
+	limits      imageLimits
 	secrets     *secret.Box
 	scope       string
 	mu          sync.Mutex
@@ -72,13 +72,17 @@ type imageViewSession struct {
 	privateUsed atomic.Bool
 }
 
-func newImageViewSession(files agentfs.Files, secrets *secret.Box, conversation, task string) *imageViewSession {
-	return &imageViewSession{files: files, secrets: secrets, scope: "image-view\x00" + files.Account + "\x00" + conversation + "\x00" + task,
+func newImageViewSession(files agentfs.Files, secrets *secret.Box, conversation, task string, limits imageLimits) *imageViewSession {
+	return &imageViewSession{files: files, limits: limits, secrets: secrets, scope: "image-view\x00" + files.Account + "\x00" + conversation + "\x00" + task,
 		results: make(map[string]cachedImageView)}
 }
 
-func (v *imageViewSession) appendTool(items []tool.Tool, language model.LanguageModel) []tool.Tool {
-	if _, _, supported := imageModelLimits(language); !supported {
+func (limits imageLimits) description() string {
+	return fmt.Sprintf(" The model's image limit is %d per request. Each image is scaled as needed to fit %d total pixels and a %d-pixel long side.", limits.InputImages, limits.ImageOutputPixels, limits.ImageEdge)
+}
+
+func (v *imageViewSession) appendTool(items []tool.Tool) []tool.Tool {
+	if !v.limits.supported {
 		return items
 	}
 	type input struct {
@@ -86,7 +90,7 @@ func (v *imageViewSession) appendTool(items []tool.Tool, language model.Language
 		Lifetime imageLifetime `json:"lifetime,omitempty" enum:"turn,loop,persistent" description:"turn: the next model step. loop: the current Agent Loop (default). persistent: later turns in this context."`
 	}
 	item := tool.Func(tool.Definition{
-		Name: imageViewToolName, Description: prompts.MustRender("tool-image_view", nil),
+		Name: imageViewToolName, Description: prompts.MustRender("tool-image_view", nil) + v.limits.description(),
 		Effects: []tool.Effect{tool.EffectRead},
 	}, func(ctx context.Context, in input) (tool.Result, error) {
 		return v.open(entstore.WithoutDebugLogging(ctx), in.Path, in.Lifetime)
@@ -104,14 +108,14 @@ func (v *imageViewSession) open(ctx context.Context, path string, lifetime image
 	if reopen {
 		source, err = v.readReference(ctx, key)
 	} else {
-		source, err = v.files.ReadFileSource(ctx, path, imagefile.DefaultMaxBytes)
+		source, err = v.files.ReadFileSource(ctx, path, 0)
 	}
 	if err != nil {
 		if ctx.Err() != nil {
 			return tool.Result{}, ctx.Err()
 		}
 		if errors.Is(err, agentfs.ErrFileSourceTooLarge) {
-			return tool.ErrorResult("The source exceeds the image size limit."), nil
+			return tool.ErrorResult(err.Error()), nil
 		}
 		return tool.ErrorResult("The image file cannot be opened. Check the path and your access."), nil
 	}
@@ -155,12 +159,9 @@ func (v *imageViewSession) normalize(source agentfs.FileSource) (imageViewResult
 	if source.Sensitive {
 		v.privateUsed.Store(true)
 	}
-	image, err := normalizeInputImage(source.Data, source.Name, http.DetectContentType(source.Data))
+	image, err := v.limits.normalize(source.Data, source.Name, http.DetectContentType(source.Data), int64(len(source.Data)), v.files.Store.Limits().ImagePixels)
 	if err != nil {
-		return imageViewResult{}, "The file could not be decoded as a supported image."
-	}
-	if len(image.Data) > imageViewCacheBytes {
-		return imageViewResult{}, "The normalized image exceeds the image size limit."
+		return imageViewResult{}, "The file could not be decoded as a supported image. " + err.Error()
 	}
 	source.Data = nil
 	return imageViewResult{source: source, part: model.FilePart{Filename: source.Name, MediaType: image.MIME, Data: image.Data},
@@ -195,7 +196,7 @@ func (v *imageViewSession) readReference(ctx context.Context, key string) (agent
 	if err := json.Unmarshal([]byte(body), &ref); err != nil {
 		return agentfs.FileSource{}, err
 	}
-	source, err := v.files.ReadFileSource(ctx, ref.Path, imagefile.DefaultMaxBytes)
+	source, err := v.files.ReadFileSource(ctx, ref.Path, 0)
 	if err != nil {
 		return agentfs.FileSource{}, err
 	}
@@ -206,7 +207,8 @@ func (v *imageViewSession) readReference(ctx context.Context, key string) (agent
 }
 
 func (v *imageViewSession) cache(key string, view cachedImageView) {
-	for len(v.order) >= inputImageMaxCount || v.bytes+len(view.image.part.Data) > imageViewCacheBytes {
+	// Keep a request worth of decoded results. Evicted sources can be reopened by path or reference.
+	for len(v.order) > 0 && v.bytes+len(view.image.part.Data) > relay.MaxRequestBodyBytes {
 		expired := v.order[0]
 		v.bytes -= len(v.results[expired].image.part.Data)
 		delete(v.results, expired)
@@ -238,10 +240,11 @@ func (v *imageViewSession) startStep(step int) {
 	})
 }
 
-func (v *imageViewSession) project(ctx context.Context, request requestPrompt, language model.LanguageModel, step int, messages []model.Message) ([]model.Message, bool) {
+func (v *imageViewSession) project(ctx context.Context, request requestPrompt, step int, messages []model.Message) ([]model.Message, map[string]bool) {
 	v.startStep(step)
 	var budget *inputImageBudget
 	var out []model.Message
+	var viewed map[string]bool
 	var batches map[int][]model.MessagePart
 	end := len(messages)
 	for i := len(messages) - 1; i >= 0; i-- {
@@ -264,15 +267,22 @@ func (v *imageViewSession) project(ctx context.Context, request requestPrompt, l
 				name = pdfPageToolName
 			}
 			if budget == nil {
-				limits := budgetInputImages(language, request, messages)
-				budget = &limits
+				remaining := v.limits.budget(request, messages)
+				budget = &remaining
 			}
 			lifetime, key, ref := parseImageViewResult(value)
 			image, reason := v.resolve(entstore.WithoutDebugLogging(ctx), name, lifetime, key, ref, budget)
+			if name == pdfPageToolName && reason != "" {
+				if page, ok := model.AsToolResultOutputType[model.ToolResultOutputContentText](result.Output); ok {
+					reason = strings.TrimSuffix(page.Text, " rendered.") + ": " + reason
+				}
+			}
 			if reason == "" {
 				if batches == nil {
 					batches = make(map[int][]model.MessagePart)
+					viewed = make(map[string]bool)
 				}
+				viewed[image.source.Canonical] = true
 				batches[end] = append(batches[end], image.part, model.TextPart{Text: image.caption(result.ToolCallID)})
 			}
 			result.Output = projectedImageResult(result.Output, reason, ref)
@@ -290,10 +300,10 @@ func (v *imageViewSession) project(ctx context.Context, request requestPrompt, l
 		}
 	}
 	if out == nil {
-		return messages, false
+		return messages, nil
 	}
 	if len(batches) == 0 {
-		return out, false
+		return out, nil
 	}
 
 	// Keep each image after the complete parallel result batch that produced it.
@@ -305,7 +315,7 @@ func (v *imageViewSession) project(ctx context.Context, request requestPrompt, l
 			projected = append(projected, model.Message{Role: model.MessageRoleUser, Content: images, Metadata: &model.MessageMetadata{Kind: "context"}})
 		}
 	}
-	return projected, true
+	return projected, viewed
 }
 
 func (i imageViewResult) caption(callID string) string {
@@ -359,11 +369,7 @@ func (v *imageViewSession) resolve(ctx context.Context, name string, lifetime im
 		if !nextBudget.take(image.part) {
 			return imageViewResult{}, overBudget
 		}
-		sourceLimit := int64(imagefile.DefaultMaxBytes)
-		if image.page != 0 {
-			sourceLimit = maxPDFSourceBytes
-		}
-		if err := v.files.ValidateFileSource(ctx, image.source, sourceLimit); err != nil {
+		if err := v.files.ValidateFileSource(ctx, image.source, 0); err != nil {
 			return imageViewResult{}, unavailable
 		}
 		*budget = nextBudget

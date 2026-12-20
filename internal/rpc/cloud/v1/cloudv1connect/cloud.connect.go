@@ -523,6 +523,9 @@ const (
 	// CloudServiceAdminDeleteBlobsProcedure is the fully-qualified name of the CloudService's
 	// AdminDeleteBlobs RPC.
 	CloudServiceAdminDeleteBlobsProcedure = "/cloud.v1.CloudService/AdminDeleteBlobs"
+	// CloudServiceGetClientLimitsProcedure is the fully-qualified name of the CloudService's
+	// GetClientLimits RPC.
+	CloudServiceGetClientLimitsProcedure = "/cloud.v1.CloudService/GetClientLimits"
 	// CloudServiceGetRuntimeSettingsProcedure is the fully-qualified name of the CloudService's
 	// GetRuntimeSettings RPC.
 	CloudServiceGetRuntimeSettingsProcedure = "/cloud.v1.CloudService/GetRuntimeSettings"
@@ -1036,6 +1039,8 @@ type CloudServiceClient interface {
 	AdminPreviewBlobDeletion(context.Context, *connect.Request[v1.AdminPreviewBlobDeletionRequest]) (*connect.Response[v1.AdminPreviewBlobDeletionResponse], error)
 	// AdminDeleteBlobs removes selected objects and their confirmed references. Requires administrator privileges.
 	AdminDeleteBlobs(context.Context, *connect.Request[v1.AdminDeleteBlobsRequest]) (*connect.Response[v1.AdminDeleteBlobsResponse], error)
+	// GetClientLimits reads effective input and preview settings for the signed-in client.
+	GetClientLimits(context.Context, *connect.Request[v1.GetClientLimitsRequest]) (*connect.Response[v1.GetClientLimitsResponse], error)
 	// GetRuntimeSettings reads current runtime settings and their revision.
 	//
 	// Requires administrator privileges.
@@ -2236,6 +2241,12 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(cloudServiceMethods.ByName("AdminDeleteBlobs")),
 			connect.WithClientOptions(opts...),
 		),
+		getClientLimits: connect.NewClient[v1.GetClientLimitsRequest, v1.GetClientLimitsResponse](
+			httpClient,
+			baseURL+CloudServiceGetClientLimitsProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("GetClientLimits")),
+			connect.WithClientOptions(opts...),
+		),
 		getRuntimeSettings: connect.NewClient[v1.GetRuntimeSettingsRequest, v1.GetRuntimeSettingsResponse](
 			httpClient,
 			baseURL+CloudServiceGetRuntimeSettingsProcedure,
@@ -2653,6 +2664,7 @@ type cloudServiceClient struct {
 	adminCreateBlobDownload              *connect.Client[v1.AdminCreateBlobDownloadRequest, v1.AdminCreateBlobDownloadResponse]
 	adminPreviewBlobDeletion             *connect.Client[v1.AdminPreviewBlobDeletionRequest, v1.AdminPreviewBlobDeletionResponse]
 	adminDeleteBlobs                     *connect.Client[v1.AdminDeleteBlobsRequest, v1.AdminDeleteBlobsResponse]
+	getClientLimits                      *connect.Client[v1.GetClientLimitsRequest, v1.GetClientLimitsResponse]
 	getRuntimeSettings                   *connect.Client[v1.GetRuntimeSettingsRequest, v1.GetRuntimeSettingsResponse]
 	updateRuntimeSettings                *connect.Client[v1.UpdateRuntimeSettingsRequest, v1.UpdateRuntimeSettingsResponse]
 	getAdminAccount                      *connect.Client[v1.GetAdminAccountRequest, v1.GetAdminAccountResponse]
@@ -3560,6 +3572,11 @@ func (c *cloudServiceClient) AdminDeleteBlobs(ctx context.Context, req *connect.
 	return c.adminDeleteBlobs.CallUnary(ctx, req)
 }
 
+// GetClientLimits calls cloud.v1.CloudService.GetClientLimits.
+func (c *cloudServiceClient) GetClientLimits(ctx context.Context, req *connect.Request[v1.GetClientLimitsRequest]) (*connect.Response[v1.GetClientLimitsResponse], error) {
+	return c.getClientLimits.CallUnary(ctx, req)
+}
+
 // GetRuntimeSettings calls cloud.v1.CloudService.GetRuntimeSettings.
 func (c *cloudServiceClient) GetRuntimeSettings(ctx context.Context, req *connect.Request[v1.GetRuntimeSettingsRequest]) (*connect.Response[v1.GetRuntimeSettingsResponse], error) {
 	return c.getRuntimeSettings.CallUnary(ctx, req)
@@ -4151,6 +4168,8 @@ type CloudServiceHandler interface {
 	AdminPreviewBlobDeletion(context.Context, *connect.Request[v1.AdminPreviewBlobDeletionRequest]) (*connect.Response[v1.AdminPreviewBlobDeletionResponse], error)
 	// AdminDeleteBlobs removes selected objects and their confirmed references. Requires administrator privileges.
 	AdminDeleteBlobs(context.Context, *connect.Request[v1.AdminDeleteBlobsRequest]) (*connect.Response[v1.AdminDeleteBlobsResponse], error)
+	// GetClientLimits reads effective input and preview settings for the signed-in client.
+	GetClientLimits(context.Context, *connect.Request[v1.GetClientLimitsRequest]) (*connect.Response[v1.GetClientLimitsResponse], error)
 	// GetRuntimeSettings reads current runtime settings and their revision.
 	//
 	// Requires administrator privileges.
@@ -5347,6 +5366,12 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(cloudServiceMethods.ByName("AdminDeleteBlobs")),
 		connect.WithHandlerOptions(opts...),
 	)
+	cloudServiceGetClientLimitsHandler := connect.NewUnaryHandler(
+		CloudServiceGetClientLimitsProcedure,
+		svc.GetClientLimits,
+		connect.WithSchema(cloudServiceMethods.ByName("GetClientLimits")),
+		connect.WithHandlerOptions(opts...),
+	)
 	cloudServiceGetRuntimeSettingsHandler := connect.NewUnaryHandler(
 		CloudServiceGetRuntimeSettingsProcedure,
 		svc.GetRuntimeSettings,
@@ -5933,6 +5958,8 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceAdminPreviewBlobDeletionHandler.ServeHTTP(w, r)
 		case CloudServiceAdminDeleteBlobsProcedure:
 			cloudServiceAdminDeleteBlobsHandler.ServeHTTP(w, r)
+		case CloudServiceGetClientLimitsProcedure:
+			cloudServiceGetClientLimitsHandler.ServeHTTP(w, r)
 		case CloudServiceGetRuntimeSettingsProcedure:
 			cloudServiceGetRuntimeSettingsHandler.ServeHTTP(w, r)
 		case CloudServiceUpdateRuntimeSettingsProcedure:
@@ -6708,6 +6735,10 @@ func (UnimplementedCloudServiceHandler) AdminPreviewBlobDeletion(context.Context
 
 func (UnimplementedCloudServiceHandler) AdminDeleteBlobs(context.Context, *connect.Request[v1.AdminDeleteBlobsRequest]) (*connect.Response[v1.AdminDeleteBlobsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.AdminDeleteBlobs is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) GetClientLimits(context.Context, *connect.Request[v1.GetClientLimitsRequest]) (*connect.Response[v1.GetClientLimitsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.GetClientLimits is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) GetRuntimeSettings(context.Context, *connect.Request[v1.GetRuntimeSettingsRequest]) (*connect.Response[v1.GetRuntimeSettingsResponse], error) {

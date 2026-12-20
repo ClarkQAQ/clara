@@ -1,3 +1,4 @@
+import { wikiMarkdownLimitError } from './wiki-markdown-limit'
 import { presence, presencePlugin } from './wiki-presence'
 import { useEffect, useRef, useState } from 'react'
 import { Editor } from '@tiptap/core'
@@ -16,7 +17,7 @@ import type { KnowledgePage, KnowledgeSpace } from '../../../rpc/cloud/v1/knowle
 import { SpaceWikiSession } from '../../knowledge/page/space-wiki-session'
 import { WikiCollaboration, type WikiEditorMode, type WikiEditorSession, type WikiSyncStatus } from './wiki-collaboration'
 import { checkWikiDocument, safeWikiURL, wikiSchema } from './wiki-schema'
-import { maxWikiMarkdownBytes, serializeWikiMarkdown } from './wiki-document'
+import { serializeWikiMarkdown } from './wiki-document'
 
 export type EditorProps = {
   editable: boolean; toolbar?: HTMLElement | null
@@ -79,7 +80,13 @@ export function useMarkdownSession(props: EditorProps) {
         if (!tr.docChanged) return true
         try {
           if (file) checkWikiDocument(tr.doc)
-          else if (new TextEncoder().encode(serializeWikiMarkdown(tr.doc)).length > maxWikiMarkdownBytes) throw new Error('Page exceeds the Markdown size limit')
+          else {
+            const limitError = wikiMarkdownLimitError(serializeWikiMarkdown(tr.doc))
+            if (limitError) {
+              report(new DisplayError(limitError))
+              return false
+            }
+          }
           return true
         } catch {
           report(new DisplayError('编辑内容超出页面支持范围，原内容已保留'))
