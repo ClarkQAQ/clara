@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"slices"
 
 	"clara/internal/agentfs"
@@ -87,56 +88,11 @@ func (s *Service) RebaseProjectContext(ctx context.Context, tx *ent.Tx, id strin
 			return err
 		}
 	}
-	rows, err := tx.Message.Query().Where(message.ConversationIDEQ(id), conversationalMessage(),
-		withoutUndeliveredSubmission()).Order(message.ByID(entsql.OrderDesc())).Limit(200).All(ctx)
+	query := tx.Message.Query().Where(message.ConversationIDEQ(id), conversationalMessage(), withoutUndeliveredSubmission())
+	history, err := s.rebuildHistory(ctx, tx, query, id, root)
 	if err != nil {
 		return err
 	}
-	files, err := messageBatchFiles(ctx, tx.Client(), id, rows...)
-	if err != nil {
-		return err
-	}
-	drafts := make(map[string]string)
-	if root != "" && len(rows) > 0 {
-		keys := make([]string, 0, len(rows))
-		for _, row := range rows {
-			keys = append(keys, row.Key)
-		}
-		inputs, err := tx.Submission.Query().Where(submission.KeyIn(keys...)).
-			Select(submission.FieldKey, submission.FieldDraft, submission.FieldSkills).All(ctx)
-		if err != nil {
-			return err
-		}
-		for _, input := range inputs {
-			var skills []json.RawMessage
-			if err := json.Unmarshal(input.Skills, &skills); err != nil {
-				return err
-			}
-			if len(skills) != 0 {
-				drafts[input.Key] = input.Draft
-			}
-		}
-	}
-	history := make([]model.Message, 0, len(rows))
-	bytes := 0
-	for _, row := range rows {
-		body := row.Body
-		if draft, exists := drafts[row.Key]; exists {
-			body = draft
-		} else if root != "" && row.ComposerContent != nil {
-			body = row.ComposerContent.Text()
-		}
-		body = withComposerReferences(body, row.ComposerContent)
-		body = withHistoryQuote(body, row)
-		bytes += len(body) + messageFilesSize(files[row.Key])
-		if bytes > 1<<20 && len(history) > 0 {
-			break
-		}
-		header := messageHeader{id: row.Key, event: row.Role, channel: row.ChannelID, channelLabel: row.ChannelLabel, createdAt: row.CreatedAt, source: row.ChannelSource}
-		value := visibleHistoryMessage(header, body, files[row.Key], root)
-		history = append(history, value)
-	}
-	slices.Reverse(history)
 	if err := replaceAgentHistory(ctx, tx, id, working.Version, history); err != nil {
 		return err
 	}
@@ -151,6 +107,74 @@ func (s *Service) RebaseProjectContext(ctx context.Context, tx *ent.Tx, id strin
 		ConversationID: id, Kind: "plan", Body: "{}", CreatedAt: now(),
 	})
 	return err
+}
+
+func (s *Service) rebuildHistory(ctx context.Context, tx *ent.Tx, query *ent.MessageQuery, id, root string) ([]model.Message, error) {
+	const batch = 200
+	limits := s.Blobs.Limits()
+	var history []model.Message
+	var before int64
+	bytes := 0
+batches:
+	for {
+		page := query.Clone().Order(message.ByID(entsql.OrderDesc())).Limit(batch)
+		if before > 0 {
+			page.Where(message.IDLT(before))
+		}
+		rows, err := page.All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		files, err := messageBatchFiles(ctx, tx.Client(), id, rows...)
+		if err != nil {
+			return nil, err
+		}
+		drafts := make(map[string]string)
+		if root != "" && len(rows) > 0 {
+			keys := make([]string, 0, len(rows))
+			for _, row := range rows {
+				keys = append(keys, row.Key)
+			}
+			inputs, err := tx.Submission.Query().Where(submission.KeyIn(keys...)).
+				Select(submission.FieldKey, submission.FieldDraft, submission.FieldSkills).All(ctx)
+			if err != nil {
+				return nil, err
+			}
+			for _, input := range inputs {
+				var skills []json.RawMessage
+				if err := json.Unmarshal(input.Skills, &skills); err != nil {
+					return nil, err
+				}
+				if len(skills) != 0 {
+					drafts[input.Key] = input.Draft
+				}
+			}
+		}
+		for _, row := range rows {
+			body := row.Body
+			if draft, exists := drafts[row.Key]; exists {
+				body = draft
+			} else if root != "" && row.ComposerContent != nil {
+				body = row.ComposerContent.Text()
+			}
+			body = withComposerReferences(body, row.ComposerContent)
+			body = withHistoryQuote(body, row, limits.QuoteChars)
+			bytes += len(body) + messageFilesSize(files[row.Key])
+			if bytes > limits.HistoryBytes && len(history) > 0 {
+				history = append(history, model.NewUserMessage(fmt.Sprintf("[Earlier history omitted. Use message_search with before_seq=%d to read earlier messages.]", before)))
+				break batches
+			}
+			header := messageHeader{id: row.Key, event: row.Role, channel: row.ChannelID, channelLabel: row.ChannelLabel, createdAt: row.CreatedAt, source: row.ChannelSource}
+			value := visibleHistoryMessage(header, body, files[row.Key], root)
+			history = append(history, value)
+			before = row.ID
+		}
+		if len(rows) < batch {
+			break
+		}
+	}
+	slices.Reverse(history)
+	return history, nil
 }
 
 func resetProjectContextFloor(ctx context.Context, tx *ent.Tx, chat *ent.Conversation) error {
@@ -192,24 +216,30 @@ func withReplyQuote(body, quote string) string {
 	if quote == "" {
 		return body
 	}
-	return "Replying to the following message:\n" + limitedReplyQuote(quote) + "\n\n" + body
+	return "Replying to the following message:\n" + quote + "\n\n" + body
 }
 
-func limitedReplyQuote(quote string) string {
-	const maxRunes = 1000
-	if len(quote) <= maxRunes {
-		return quote
+func limitedReplyQuote(quote, ref string, channel bool, maxRunes int) string {
+	count := 0
+	for index := range quote {
+		if count == maxRunes {
+			offset := "offset"
+			if channel {
+				offset = "quote_offset"
+			}
+			return quote[:index] + fmt.Sprintf("\n[Quote continues. Use message_search with message_id=%q and %s=%d.]", ref, offset, count)
+		}
+		count++
 	}
-	chars := []rune(quote)
-	return string(chars[:min(maxRunes, len(chars))])
+	return quote
 }
 
-func withHistoryQuote(body string, row *ent.Message) string {
+func withHistoryQuote(body string, row *ent.Message, maxRunes int) string {
 	if row.QuestionQuote != "" {
 		return withQuestionQuote(body, row.QuestionQuote)
 	}
 	if row.ChannelSource != nil {
-		return withReplyQuote(body, row.ChannelSource.QuotedText)
+		return withReplyQuote(body, limitedReplyQuote(row.ChannelSource.QuotedText, messageReference(row), true, maxRunes))
 	}
 	return body
 }

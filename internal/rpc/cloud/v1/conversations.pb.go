@@ -4026,7 +4026,7 @@ type SendMessageRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Target conversation ID.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// Message body, up to 65536 bytes. An empty body requires at least one attachment.
+	// Message body, subject to the configured UTF-8 byte limit. An empty body requires at least one attachment.
 	Text string `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
 	// ID of a message to quote in the same conversation. Mutually exclusive with withdrawn_message_id.
 	ReplyTo string `protobuf:"bytes,3,opt,name=reply_to,json=replyTo,proto3" json:"reply_to,omitempty"`
@@ -4044,7 +4044,7 @@ type SendMessageRequest struct {
 	QueueVersion int64 `protobuf:"varint,9,opt,name=queue_version,json=queueVersion,proto3" json:"queue_version,omitempty"`
 	// Draft text restored when the message is withdrawn. Omit to use the message body.
 	Draft *string `protobuf:"bytes,10,opt,name=draft,proto3,oneof" json:"draft,omitempty"`
-	// Up to 100 skills selected to load with this message.
+	// Skills selected to load with this message.
 	Skills []*ComposerSkill `protobuf:"bytes,11,rep,name=skills,proto3" json:"skills,omitempty"`
 	// Original queued message ID when resending a withdrawn draft. Mutually exclusive with reply_to.
 	WithdrawnMessageId string `protobuf:"bytes,12,opt,name=withdrawn_message_id,json=withdrawnMessageId,proto3" json:"withdrawn_message_id,omitempty"`
@@ -5295,7 +5295,7 @@ type SearchMessagesRequest struct {
 	Term string `protobuf:"bytes,1,opt,name=term,proto3" json:"term,omitempty"`
 	// Include title matches and return one hit per conversation.
 	GroupByConversation bool `protobuf:"varint,2,opt,name=group_by_conversation,json=groupByConversation,proto3" json:"group_by_conversation,omitempty"`
-	// Page size for grouped search.
+	// Page size up to 50. Defaults to 20 conversations or 50 individual messages.
 	Limit  int32  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
 	Cursor string `protobuf:"bytes,4,opt,name=cursor,proto3" json:"cursor,omitempty"`
 	// Omit this conversation from grouped search before pagination.

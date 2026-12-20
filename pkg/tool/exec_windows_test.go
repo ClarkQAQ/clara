@@ -121,7 +121,7 @@ func TestWindowsShellExitAndUnicode(t *testing.T) {
 			defer stdin.Close()
 			defer kill()
 			code, err := wait()
-			if got := output.drain(); err != nil || code != 23 || !strings.Contains(got, "中文 & space") {
+			if got := output.drain(true); err != nil || code != 23 || !strings.Contains(got, "中文 & space") {
 				t.Fatalf("code %d, output %q, error %v", code, got, err)
 			}
 		})

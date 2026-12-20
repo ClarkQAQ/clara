@@ -191,7 +191,7 @@ func (s *Service) BranchWithTitlePrefix(ctx context.Context, account, conversati
 		}
 		prefix := history.history
 		if messageID != "" {
-			prefix, through, err = branchHistory(ctx, tx, conversation, messageID, workspaceRoot(project))
+			prefix, through, err = branchHistory(ctx, tx, conversation, messageID, workspaceRoot(project), s.Blobs.Limits().QuoteChars)
 			if err != nil {
 				return err
 			}
@@ -255,7 +255,7 @@ func (s *Service) BranchWithTitlePrefix(ctx context.Context, account, conversati
 	return out, err
 }
 
-func branchHistory(ctx context.Context, tx *ent.Tx, conversation, messageID, root string) ([]model.Message, int64, error) {
+func branchHistory(ctx context.Context, tx *ent.Tx, conversation, messageID, root string, quoteChars int) ([]model.Message, int64, error) {
 	point, err := tx.Message.Query().Where(message.ConversationIDEQ(conversation), message.KeyEQ(messageID),
 		message.RoleEQ("assistant"), message.AttachmentIsNil()).Only(ctx)
 	if err != nil {
@@ -299,7 +299,7 @@ func branchHistory(ctx context.Context, tx *ent.Tx, conversation, messageID, roo
 			return nil, 0, err
 		}
 		header := messageHeader{id: row.Key, event: row.Role, channel: row.ChannelID, channelLabel: row.ChannelLabel, createdAt: row.CreatedAt, source: row.ChannelSource}
-		value := visibleHistoryMessage(header, withHistoryQuote(body, row), files[row.Key], root)
+		value := visibleHistoryMessage(header, withHistoryQuote(body, row, quoteChars), files[row.Key], root)
 		history = append(history, value)
 	}
 	return history, through, nil

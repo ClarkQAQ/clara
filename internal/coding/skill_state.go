@@ -19,15 +19,15 @@ type skillPreferences struct {
 
 func readSkillPreferences(home string) (skillPreferences, error) {
 	state := skillPreferences{Version: 1}
-	body, err := readRegularFile(filepath.Join(home, "skills-state.json"), 1<<20)
+	body, err := readRegularFile(filepath.Join(home, "skills-state.json"), 0)
 	if errors.Is(err, os.ErrNotExist) {
 		return state, nil
 	}
 	if err != nil {
 		return state, err
 	}
-	if err := json.Unmarshal(body, &state); err != nil || state.Version != 1 || len(state.Disabled) > 4096 {
-		return state, errors.New("invalid skills-state.json: expected version 1 and at most 4096 disabled skill paths")
+	if err := json.Unmarshal(body, &state); err != nil || state.Version != 1 {
+		return state, errors.New("invalid skills-state.json: expected version 1")
 	}
 	return state, nil
 }
@@ -70,9 +70,6 @@ func (c *Conversation) SetSkillEnabled(ctx context.Context, source string, enabl
 	state.Disabled = slices.DeleteFunc(state.Disabled, func(value string) bool { return value == path })
 	if !enabled {
 		state.Disabled = append(state.Disabled, path)
-	}
-	if len(state.Disabled) > 4096 {
-		return errors.New("disabled skill limit reached (4096)")
 	}
 	slices.Sort(state.Disabled)
 	body, err := json.Marshal(state)

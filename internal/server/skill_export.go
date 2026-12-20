@@ -12,22 +12,8 @@ import (
 	"clara/internal/blob"
 )
 
-type archiveLimit struct {
-	file      *os.File
-	remaining int64
-}
-
-func (l *archiveLimit) Write(body []byte) (int, error) {
-	if int64(len(body)) > l.remaining {
-		return 0, blob.ErrTreeLimit
-	}
-	n, err := l.file.Write(body)
-	l.remaining -= int64(n)
-	return n, err
-}
-
 func skillExportRoots(ids []string) ([]string, string, error) {
-	if len(ids) == 0 || len(ids) > blob.MaxTreeEntries {
+	if len(ids) == 0 {
 		return nil, "", fs.ErrInvalid
 	}
 	roots := make([]string, 0, len(ids))
@@ -51,8 +37,7 @@ func (s *Server) buildLibraryArchive(ctx context.Context, walk func(func(string,
 	if err != nil {
 		return nil, err
 	}
-	output := &archiveLimit{file: file, remaining: blob.MaxTreeBytes}
-	archive := zip.NewWriter(output)
+	archive := zip.NewWriter(file)
 	err = walk(func(root string, entry blob.Entry, body io.Reader) error {
 		if err := ctx.Err(); err != nil {
 			return err

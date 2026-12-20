@@ -19,6 +19,7 @@ import (
 	"clara/internal/db/ent"
 	"clara/internal/db/entstore"
 	"clara/internal/requestlog"
+	"clara/internal/runtimesettings"
 	"clara/internal/secret"
 	"clara/pkg/model"
 	"clara/pkg/model/provider"
@@ -181,7 +182,10 @@ func (s *Service) AgentModel(ctx context.Context, account, alias, _ string) (mod
 	if err != nil {
 		return nil, err
 	}
-	return &agentModel{LanguageModel: language, window: value.ContextWindow, maxOutput: value.MaxOutput, modalities: slices.Clone(value.Modalities), efforts: value.Efforts}, nil
+	return &agentModel{
+		LanguageModel: language, window: value.ContextWindow, maxOutput: value.MaxOutput,
+		modalities: slices.Clone(value.Modalities), efforts: value.Efforts, limits: value.Limits,
+	}, nil
 }
 
 type agentModel struct {
@@ -189,6 +193,7 @@ type agentModel struct {
 	window, maxOutput int64
 	modalities        []string
 	efforts           []string
+	limits            runtimesettings.ModelLimits
 }
 
 func (m *agentModel) ReasoningLevels() []string { return slices.Clone(m.efforts) }
@@ -196,6 +201,8 @@ func (m *agentModel) ReasoningLevels() []string { return slices.Clone(m.efforts)
 func (m *agentModel) ModelLimits() (int64, int64, []string) {
 	return m.window, m.maxOutput, m.modalities
 }
+
+func (m *agentModel) ImageLimits() runtimesettings.ModelLimits { return m.limits }
 
 func (m *agentModel) Project(messages []model.Message) []model.Message {
 	projected := model.ProjectReasoning(messages, false)
@@ -334,7 +341,7 @@ func (s *Service) socket(w http.ResponseWriter, r *http.Request, account, header
 		return
 	}
 	defer conn.CloseNow()
-	conn.SetReadLimit(8 << 20)
+	conn.SetReadLimit(MaxRequestBodyBytes)
 	ctx, cancel := context.WithTimeout(r.Context(), time.Hour)
 	defer cancel()
 	frames := make(chan []byte, 1)

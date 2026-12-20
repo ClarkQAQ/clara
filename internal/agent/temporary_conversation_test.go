@@ -6,11 +6,13 @@ import (
 	"testing"
 	"time"
 
+	"clara/internal/audit"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/channeldelivery"
 	"clara/internal/db/ent/conversation"
 	"clara/internal/db/ent/conversationcreaterequest"
 	"clara/internal/db/ent/event"
+	"clara/internal/runtimesettings"
 )
 
 func TestTemporaryConversationMemoryIsolation(t *testing.T) {
@@ -137,6 +139,43 @@ func TestTemporaryConversationDiscardAndPrune(t *testing.T) {
 	for _, item := range []*ent.Conversation{recent, saved} {
 		if _, err := s.Get(ctx, "one", item.ID); err != nil {
 			t.Fatalf("unexpectedly pruned %s: %v", item.ID, err)
+		}
+	}
+}
+
+func TestTemporaryConversationAppliesUpdatedIdlePeriod(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	settings, err := runtimesettings.Open(ctx, s.DB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Blobs.UseRuntimeSettings(settings)
+	chat, err := s.CreateTemporaryConversation(ctx, "one", "idle", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	earlier := now() - (2 * time.Hour).Milliseconds()
+	if err := s.DB.Conversation.UpdateOneID(chat.ID).SetUpdatedAt(earlier).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DB.Event.Update().Where(event.ConversationIDEQ(chat.ID)).SetCreatedAt(earlier).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for _, ttl := range []time.Duration{3 * time.Hour, time.Hour} {
+		_, err := settings.Update(ctx, audit.Actor{Identity: "one"}, settings.Current().Revision, func(v *runtimesettings.Values) error {
+			v.Overrides.TemporaryTTL = ttl
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.PruneTemporaryConversations(ctx); err != nil {
+			t.Fatal(err)
+		}
+		found, err := s.DB.Conversation.Query().Where(conversation.IDEQ(chat.ID)).Exist(ctx)
+		if err != nil || found != (ttl > 2*time.Hour) {
+			t.Fatalf("after updating %v: present=%v, %v", ttl, found, err)
 		}
 	}
 }

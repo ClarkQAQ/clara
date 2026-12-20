@@ -532,7 +532,7 @@ func (s *Service) storeInboundFiles(ctx context.Context, binding Binding, key [3
 		if name == "" || name == "." || name == ".." || name == "/" {
 			name = "file"
 		}
-		if int64(len(file.Body)) > s.blobs.MaxFileBytes() {
+		if err := s.blobs.CheckFile(file.Body); err != nil {
 			continue
 		}
 		attachment := agent.MessageAttachment{Name: name, Quoted: quoted}

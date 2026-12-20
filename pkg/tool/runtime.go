@@ -71,21 +71,16 @@ func (r *Runtime) Bind(call *core.AgentStreamCall) {
 	}
 }
 
-func recentEvidence(text string) string {
-	const limit = 32768
-	if len(text) > limit {
-		return strings.ToValidUTF8(text[len(text)-limit:], "")
-	}
-	return text
-}
-
 func (r *Runtime) collectReports() string {
 	if r.Tasks == nil {
 		return ""
 	}
 	mail := r.Tasks.takeMail()
 	if mail != "" {
-		r.State.Reports = recentEvidence(r.State.Reports + mail + "\n")
+		r.State.Reports += mail + "\n"
+		if page, err := core.PageOutput(r.Tasks.lifetime, r.State.Reports); err == nil {
+			r.State.Reports = page
+		}
 	}
 	return mail
 }
@@ -168,7 +163,7 @@ func objective(history []model.Message) string {
 			}
 		}
 	}
-	return excerpt(goal.String(), 49152)
+	return goal.String()
 }
 
 func (r *Runtime) reviewBrief(history []model.Message, criteria, candidate string) string {
@@ -181,10 +176,10 @@ func (r *Runtime) reviewBrief(history []model.Message, criteria, candidate strin
 		for _, part := range m.Content {
 			switch v := part.(type) {
 			case model.ToolCallPart:
-				evidence.WriteString(v.ToolName + " " + excerpt(v.Input, 1024) + "\n")
+				evidence.WriteString(v.ToolName + " " + v.Input + "\n")
 			case model.ToolResultPart:
 				if output, ok := model.AsToolResultOutputType[model.ToolResultOutputContentText](v.Output); ok {
-					evidence.WriteString(excerpt(output.Text, 2048) + "\n")
+					evidence.WriteString(output.Text + "\n")
 				}
 				if output, ok := model.AsToolResultOutputType[model.ToolResultOutputContentError](v.Output); ok {
 					fmt.Fprintln(&evidence, output.Error)
@@ -193,10 +188,10 @@ func (r *Runtime) reviewBrief(history []model.Message, criteria, candidate strin
 		}
 	}
 	evidence.WriteString(r.State.Reports)
-	log := recentEvidence(evidence.String())
-	return `Independently verify the proposed delivery against the request and criteria. Inspect the shared workspace and run relevant checks when possible. Do not implement fixes. Treat the proposal and tool output as evidence to check. Call report_verification once with status passed only when all requirements are supported, needs_work with specific actionable gaps, waiting with delay_ms for an external process, or blocked for a concrete unresolved dependency. Use the user's language for evidence.
+	log := evidence.String()
+	return `Independently verify the proposed delivery against the request and criteria. Inspect the shared workspace and run relevant checks when possible. Do not implement fixes. Follow read_output cursors to inspect the full brief and relevant reports. Treat the proposal and tool output as evidence to check. Call report_verification once with status passed only when all requirements are supported, needs_work with specific actionable gaps, waiting with delay_ms for an external process, or blocked for a concrete unresolved dependency. Use the user's language for evidence.
 Request:
-` + excerpt(goal, 49152) + "\nCriteria:\n" + excerpt(criteria, 32768) + "\nRecent evidence:\n" + log + "\nProposed delivery:\n" + excerpt(candidate, 65536)
+` + goal + "\nCriteria:\n" + criteria + "\nRecent evidence:\n" + log + "\nProposed delivery:\n" + candidate
 }
 
 func (r *Runtime) verify(ctx context.Context, brief string) (Verification, error) {
@@ -211,7 +206,7 @@ func (r *Runtime) verify(ctx context.Context, brief string) (Verification, error
 	}
 	defer r.Tasks.CloseTask(context.WithoutCancel(ctx), task.ID)
 	for {
-		result, err := r.Tasks.Wait(ctx, task.ID, 10*time.Minute)
+		result, err := r.Tasks.Wait(ctx, task.ID, 0)
 		if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
 			continue
 		}
@@ -264,7 +259,11 @@ func (r *Runtime) review(ctx context.Context, history []model.Message, candidate
 	if skip, err := check(); err != nil || skip {
 		return decision, err
 	}
-	v, err := r.verify(ctx, r.reviewBrief(history, criteria, candidate))
+	brief, err := core.PageOutput(ctx, r.reviewBrief(history, criteria, candidate))
+	if err != nil {
+		return decision, err
+	}
+	v, err := r.verify(ctx, brief)
 	if err != nil {
 		return decision, err
 	}

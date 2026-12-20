@@ -5,17 +5,18 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 )
 
 const (
-	Text         = "text_recognition"
-	Layout       = "rich_layout_recognition"
-	MaxFileBytes = 100 << 20
+	Text   = "text_recognition"
+	Layout = "rich_layout_recognition"
 )
 
 type Request struct {
 	Name, Purpose string
 	Data          []byte
+	Timeout       time.Duration
 }
 
 type Page struct {

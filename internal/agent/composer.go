@@ -176,9 +176,16 @@ func composeInput(content *composer.Content) composedInput {
 	return input
 }
 
-func validSubmissionContent(body, draft string, skills []ComposerSkill, hasFiles bool) bool {
-	if len(body) > maxSubmissionTextBytes || len(draft) > maxSubmissionTextBytes || len(skills) > 100 ||
-		(strings.TrimSpace(body) == "" && !hasFiles) {
+func checkInputBytes(size, limit int, kind string) error {
+	if size <= limit {
+		return nil
+	}
+	return apperror.Wrap(ErrInvalid, kind+"_too_long", fmt.Sprintf("%s exceeds %d UTF-8 bytes", kind, limit),
+		map[string]string{"limit": fmt.Sprint(limit)})
+}
+
+func validSubmissionContent(body string, skills []ComposerSkill, hasFiles bool) bool {
+	if strings.TrimSpace(body) == "" && !hasFiles {
 		return false
 	}
 	for _, skill := range skills {

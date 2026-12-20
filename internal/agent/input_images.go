@@ -5,10 +5,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/binary"
 	"errors"
 	"fmt"
-	"image/gif"
-	"image/png"
 	"io"
 	"mime"
 	"net/http"
@@ -22,18 +21,14 @@ import (
 	"clara/internal/db/ent/message"
 	"clara/internal/db/ent/turninput"
 	"clara/internal/relay"
+	"clara/internal/runtimesettings"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 	imagefile "clara/pkg/tool/fs/image"
 )
 
-const (
-	inputImageMaxCount   = 10
-	inputImageMaxPixels  = 16_000_000
-	inputImageViewPixels = 2_000_000
-	inputImageWireMargin = 1 << 20
-	inputImageTokens     = 8192
-)
+// Reserve space for provider-specific framing, metadata and omitted-image notes.
+const inputImageWireMargin = 1 << 20
 
 type imageInput struct {
 	header    messageHeader
@@ -72,29 +67,41 @@ func (s *Service) deliveredImageInputs(ctx context.Context, j job) ([]imageInput
 	return inputs, err
 }
 
+type imageLimits struct {
+	runtimesettings.ModelLimits
+	window, output int64
+	supported      bool
+}
+
+func imageModelLimits(language model.LanguageModel) imageLimits {
+	var limits imageLimits
+	if m, ok := language.(interface {
+		ModelLimits() (int64, int64, []string)
+	}); ok {
+		window, output, modalities := m.ModelLimits()
+		limits.window, limits.output = window, output
+		limits.supported = slices.Contains(modalities, "image")
+	}
+	if m, ok := language.(interface {
+		ImageLimits() runtimesettings.ModelLimits
+	}); ok {
+		limits.ModelLimits = m.ImageLimits()
+	}
+	limits.ModelLimits = limits.ModelLimits.Effective()
+	return limits
+}
+
 type inputImageBudget struct {
-	supported bool
+	imageLimits
 	count     int
 	wireBytes int
 }
 
-func imageModelLimits(language model.LanguageModel) (window, output int64, supported bool) {
-	limits, ok := language.(interface {
-		ModelLimits() (int64, int64, []string)
-	})
-	if !ok {
-		return 0, 0, false
-	}
-	window, output, modalities := limits.ModelLimits()
-	return window, output, slices.Contains(modalities, "image")
-}
-
-func budgetInputImages(language model.LanguageModel, request requestPrompt, messages []model.Message) inputImageBudget {
-	window, output, supported := imageModelLimits(language)
-	if !supported {
+func (limits imageLimits) budget(request requestPrompt, messages []model.Message) inputImageBudget {
+	if !limits.supported {
 		return inputImageBudget{}
 	}
-	budget := inputImageBudget{supported: true, count: inputImageMaxCount}
+	budget := inputImageBudget{imageLimits: limits, count: limits.InputImages}
 	definitions := make([]model.ToolInfo, 0, len(request.tools))
 	for _, item := range request.tools {
 		definitions = append(definitions, item.Info())
@@ -113,8 +120,9 @@ func budgetInputImages(language model.LanguageModel, request requestPrompt, mess
 			}
 		}
 	}
-	if window > output {
-		budget.count = int(min(int64(budget.count), (window-output-estimate.Tokens)/inputImageTokens))
+	// Measure already includes images projected from tools in previous steps.
+	if limits.window > 0 {
+		budget.count = int(min(int64(budget.count), (limits.window-limits.output-estimate.Tokens)/prompt.ImageTokenEstimate))
 	}
 	return budget
 }
@@ -148,13 +156,13 @@ func currentInputHeaders(messages []model.Message, turn string) map[string]int {
 }
 
 // attachInputImages materializes only server-recorded attachments into the current model request.
-func (s *Service) attachInputImages(ctx context.Context, j job, language model.LanguageModel, request requestPrompt, messages []model.Message) ([]model.Message, bool, error) {
+func (s *Service) attachInputImages(ctx context.Context, j job, limits imageLimits, request requestPrompt, messages []model.Message, viewed map[string]bool) ([]model.Message, bool, error) {
 	inputs, err := s.deliveredImageInputs(ctx, j)
 	if err != nil || len(inputs) == 0 {
 		return messages, false, err
 	}
 	headers := currentInputHeaders(messages, j.turn)
-	budget := budgetInputImages(language, request, messages)
+	budget := limits.budget(request, messages)
 	namespace := s.workspaceNamespace(j)
 	var out, restored []model.Message
 	sent := false
@@ -164,6 +172,9 @@ func (s *Service) attachInputImages(ctx context.Context, j job, language model.L
 		for _, file := range input.files {
 			if err := ctx.Err(); err != nil {
 				return nil, false, err
+			}
+			if viewed[inputAttachmentURI(file)] {
+				continue
 			}
 			part, reason := s.loadInputImage(ctx, namespace, file, &budget)
 			if part.Data != nil {
@@ -183,13 +194,20 @@ func (s *Service) attachInputImages(ctx context.Context, j job, language model.L
 		if !found {
 			i, found = headers[input.header.id]
 		}
+		detail := notes.String()
+		if !found {
+			detail = withAttachments("Attachments from this message.", input.files, "") + detail
+		}
+		detail, err = s.attachmentDetails(ctx, nil, j.conversation, "Attachment paths and images omitted from this request", detail)
+		if err != nil {
+			return nil, false, err
+		}
 		if found {
-			out[i] = appendInputImages(out[i], parts, notes.String())
+			out[i] = appendInputImages(out[i], parts, detail)
 			continue
 		}
-		body := withAttachments("Attachments from this message.", input.files, "")
-		message := model.NewUserMessage(input.header.forModel(input.reference).prependAt(body, request.timezone))
-		restored = append(restored, appendInputImages(message, parts, notes.String()))
+		message := model.NewUserMessage(input.header.forModel(input.reference).prependAt(detail, request.timezone))
+		restored = append(restored, appendInputImages(message, parts, ""))
 	}
 	if out == nil {
 		return messages, false, nil
@@ -237,51 +255,72 @@ func (s *Service) loadInputImage(ctx context.Context, namespace agentfs.Namespac
 		return model.FilePart{}, fallback
 	}
 	sourceType := http.DetectContentType(prefix)
-	if !knownImage && !strings.HasPrefix(sourceType, "image/") {
+	if !knownImage && blob.FileKind(prefix) != "image" {
 		return model.FilePart{}, ""
 	}
 	if !budget.supported {
 		return model.FilePart{}, "The current model does not accept image inputs."
 	}
 	if budget.count <= 0 || budget.wireBytes <= 0 {
-		return model.FilePart{}, "The image exceeds the remaining model request budget."
+		return model.FilePart{}, "The image exceeds the remaining model request budget. Use image_view with this path if needed."
 	}
-	if content.Size > imagefile.DefaultMaxBytes {
-		return model.FilePart{}, "The source exceeds the image size limit."
+	maxBytes := s.Blobs.FileLimit("image")
+	if content.Size > maxBytes {
+		return model.FilePart{}, fmt.Sprintf("The source exceeds the %d-byte image size limit.", maxBytes)
 	}
-	body, err := io.ReadAll(io.LimitReader(reader, imagefile.DefaultMaxBytes+1))
+	body, err := io.ReadAll(io.LimitReader(reader, maxBytes+1))
 	if err != nil {
 		return model.FilePart{}, unavailable
 	}
-	image, err := normalizeInputImage(body, file.Name, sourceType)
+	image, err := budget.normalize(body, file.Name, sourceType, maxBytes, s.Blobs.Limits().ImagePixels)
 	if err != nil {
-		return model.FilePart{}, "The file could not be decoded as a supported static image."
+		return model.FilePart{}, "The file could not be decoded as a supported static image. " + err.Error()
 	}
 	part := model.FilePart{Filename: file.Name, MediaType: image.MIME, Data: image.Data}
 	if !budget.take(part) {
-		return model.FilePart{}, "The image exceeds the remaining model request budget."
+		return model.FilePart{}, "The image exceeds the remaining model request budget. Use image_view with this path if needed."
 	}
 	return part, ""
 }
 
-func normalizeInputImage(body []byte, filename, sourceType string) (imagefile.View, error) {
-	options := imagefile.Options{MaxPixels: inputImageMaxPixels, MaxOutputPixels: inputImageViewPixels}
-	if sourceType != "image/gif" {
-		return imagefile.Normalize(body, filename, options)
+func (limits imageLimits) normalize(body []byte, filename, sourceType string, maxBytes int64, maxPixels int) (imagefile.View, error) {
+	if int64(len(body)) > maxBytes {
+		return imagefile.View{}, fmt.Errorf("the image exceeds %d bytes", maxBytes)
 	}
+	if sourceType == "image/webp" && len(body) >= 21 && string(body[12:16]) == "VP8X" && body[20]&2 != 0 {
+		frame, err := firstWebPFrame(body[12:])
+		if err != nil {
+			return imagefile.View{}, err
+		}
+		body = frame
+	}
+	return imagefile.Normalize(body, filename, imagefile.Options{
+		MaxBytes: maxBytes, MaxPixels: int64(maxPixels), MaxDimension: limits.ImageEdge,
+		MaxOutputPixels: int64(limits.ImageOutputPixels), FirstFrame: true,
+		MaxEncodedBytes: (relay.MaxRequestBodyBytes - inputImageWireMargin) * 3 / 4,
+	})
+}
 
-	// Decode only the first frame instead of retaining an unbounded number of GIF frames.
-	config, err := gif.DecodeConfig(bytes.NewReader(body))
-	if err != nil || config.Width <= 0 || config.Height <= 0 || config.Width > inputImageMaxPixels/config.Height {
-		return imagefile.View{}, errors.New("invalid GIF dimensions")
+// An ANMF chunk contains one complete WebP frame following its 16-byte frame header.
+func firstWebPFrame(chunks []byte) ([]byte, error) {
+	for len(chunks) >= 8 {
+		n := int(binary.LittleEndian.Uint32(chunks[4:8]))
+		if n < 0 || n > len(chunks)-8 {
+			break
+		}
+		if string(chunks[:4]) == "ANMF" && n >= 24 {
+			frame := chunks[24 : 8+n]
+			var riff bytes.Buffer
+			riff.WriteString("RIFF0000WEBP")
+			if string(frame[:4]) == "ALPH" {
+				riff.WriteString("VP8X\x0a\x00\x00\x00\x10\x00\x00\x00")
+				riff.Write(chunks[14:20])
+			}
+			riff.Write(frame)
+			binary.LittleEndian.PutUint32(riff.Bytes()[4:], uint32(riff.Len()-8))
+			return riff.Bytes(), nil
+		}
+		chunks = chunks[min(len(chunks), 8+n+n%2):]
 	}
-	frame, err := gif.Decode(bytes.NewReader(body))
-	if err != nil {
-		return imagefile.View{}, err
-	}
-	var still bytes.Buffer
-	if err := png.Encode(&still, frame); err != nil {
-		return imagefile.View{}, err
-	}
-	return imagefile.Normalize(still.Bytes(), "frame.png", options)
+	return nil, errors.New("invalid animated WebP frame")
 }

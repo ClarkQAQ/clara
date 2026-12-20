@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"clara/internal/relay"
+	"clara/internal/runtimesettings"
 	"clara/pkg/core"
 	"clara/pkg/model"
 	"clara/pkg/tool"
@@ -50,8 +51,9 @@ type taskModelFixture struct {
 	entry relay.Model
 }
 
-func (m *taskModelFixture) Model() string             { return m.entry.ID }
-func (m *taskModelFixture) ReasoningLevels() []string { return m.entry.Efforts }
+func (m *taskModelFixture) Model() string                            { return m.entry.ID }
+func (m *taskModelFixture) ReasoningLevels() []string                { return m.entry.Efforts }
+func (m *taskModelFixture) ImageLimits() runtimesettings.ModelLimits { return m.entry.Limits }
 
 func captureTaskModels(t *testing.T, s *Service, entries ...relay.Model) map[string]*taskModelFixture {
 	t.Helper()

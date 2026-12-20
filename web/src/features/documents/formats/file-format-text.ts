@@ -2,8 +2,6 @@ import { DisplayError } from '../../../shared/errors/errors'
 
 const utf8 = new TextEncoder()
 const bom = '\uFEFF'
-const maxTableCells = 500_000
-const maxTableColumns = 1_024
 
 type LineEnding = '\r\n' | '\n' | '\r'
 
@@ -52,13 +50,10 @@ export function readDelimitedFile(data: ArrayBuffer, delimiter: ',' | '\t'): Del
   let value = ''
   let state: 'start' | 'plain' | 'quoted' | 'afterQuote' = 'start'
   let columns = 1
-  let cells = 0
   let newline: LineEnding | undefined
   let endsWithNewline = false
 
   function finishCell() {
-    cells++
-    if (row.length >= maxTableColumns || cells > maxTableCells) throw new Error('Table exceeds preview limits')
     row.push(value)
     value = ''
     state = 'start'

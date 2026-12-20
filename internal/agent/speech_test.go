@@ -2,6 +2,7 @@ package agent
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -29,7 +30,7 @@ func TestMessageSpeechTextSkipsInteractiveBlocks(t *testing.T) {
 		{"mixed", "Before\n" + html + "\nMiddle\n  ~~~CLARA-UI\r\n{}\r\n  ~~~~\r\nAfter", "Before\nMiddle\nAfter"},
 		{"longer fence", "Intro\n````clara-html\n```\n~~~\nignored\n````\nEnd", "Intro\nEnd"},
 		{"unfinished", "Intro\n```clara-ui\n{", "Intro"},
-		{"oversize source", "Intro\n```clara-html\n" + strings.Repeat("x", maxSpeechTextBytes) + "\n```", "Intro"},
+		{"oversize source", "Intro\n```clara-html\n" + strings.Repeat("x", 16000) + "\n```", "Intro"},
 		{"nested example", example, example},
 		{"regular HTML", code, code},
 		{"inline", "Use `clara-ui`.", "Use `clara-ui`."},
@@ -44,6 +45,7 @@ func TestMessageSpeechTextSkipsInteractiveBlocks(t *testing.T) {
 
 func TestStreamMessageSpeechReadsOwnedAssistantText(t *testing.T) {
 	const residentText = "Literal text\n```clara-ui\n{}\n```"
+	longReply := "Hello " + strings.Repeat("界", 6000) + " world"
 	s := testService(t)
 	ctx := t.Context()
 	ordinary := ordinaryTest(t, s)
@@ -62,7 +64,7 @@ func TestStreamMessageSpeechReadsOwnedAssistantText(t *testing.T) {
 		s.DB.Message.Create().SetKey("temporary").SetConversationID(temporary.ID).SetTurnID("").SetRole("assistant").SetBody("\u4e34\u65f6\u56de\u590d\n```clara-ui\n{}\n```").SetCreatedAt(1),
 		s.DB.Message.Create().SetKey("user").SetConversationID(ordinary.ID).SetTurnID("").SetRole("user").SetBody("\u7528\u6237\u8f93\u5165").SetCreatedAt(2),
 		s.DB.Message.Create().SetKey("blank").SetConversationID(ordinary.ID).SetTurnID("").SetRole("assistant").SetBody(" \t\n").SetCreatedAt(3),
-		s.DB.Message.Create().SetKey("too-long").SetConversationID(ordinary.ID).SetTurnID("").SetRole("assistant").SetBody(strings.Repeat("\u754c", maxSpeechTextBytes/3+1)).SetCreatedAt(4),
+		s.DB.Message.Create().SetKey("too-long").SetConversationID(ordinary.ID).SetTurnID("").SetRole("assistant").SetBody(longReply).SetCreatedAt(4),
 	).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +129,6 @@ func TestStreamMessageSpeechReadsOwnedAssistantText(t *testing.T) {
 		{"one", ordinary.ID, "missing", ent.IsNotFound},
 		{"one", ordinary.ID, "user", ent.IsNotFound},
 		{"one", ordinary.ID, "blank", func(err error) bool { return errors.Is(err, ErrInvalid) }},
-		{"one", ordinary.ID, "too-long", func(err error) bool { return errors.Is(err, ErrInvalid) }},
 	} {
 		session, err := s.SpeechSession(ctx, tc.accountID)
 		if err != nil {
@@ -140,6 +141,30 @@ func TestStreamMessageSpeechReadsOwnedAssistantText(t *testing.T) {
 	}
 	if got := synthesisCalls.Load(); got != 3 {
 		t.Fatalf("synthesis calls = %d, want 3", got)
+	}
+	var samples int
+	err = session.StreamMessageSpeech(ctx, ordinary.ID, "too-long", "", func(rate int, pcm []byte, wait bool) error {
+		if rate != 32000 || wait {
+			t.Fatalf("unexpected multi-segment metadata: rate %d, wait %t", rate, wait)
+		}
+		samples += len(pcm) / 2
+		return nil
+	})
+	if err != nil || samples != 4 || len(requests) != 2 {
+		t.Fatalf("multi-segment playback: samples %d, requests %d, error %v", samples, len(requests), err)
+	}
+	first, second := <-requests, <-requests
+	if len(first.text) > 16000 || first.text+second.text != longReply {
+		t.Fatal("text was lost or split across a UTF-8 character")
+	}
+	playback, cancel := context.WithCancel(ctx)
+	defer cancel()
+	err = session.StreamMessageSpeech(playback, ordinary.ID, "too-long", "", func(int, []byte, bool) error {
+		cancel()
+		return nil
+	})
+	if !errors.Is(err, context.Canceled) || len(requests) != 1 {
+		t.Fatalf("cancel should stop subsequent speech requests: %d requests, %v", len(requests), err)
 	}
 	files, _, err := s.Blobs.ListConversationFiles(ctx, "one", "", "", 10)
 	if err != nil || len(files) != 0 {
@@ -156,6 +181,29 @@ func enableTestSpeech(t *testing.T, s *Service, endpoint string) {
 			RequestTimeout: 2 * time.Second,
 		},
 	})
+}
+
+func TestSpeechSegmentsFollowSelectedChannel(t *testing.T) {
+	s := testService(t)
+	ctx := t.Context()
+	for _, test := range []struct {
+		limit int
+		want  string
+	}{{6, "语音|测试"}, {0, "语音测试"}} {
+		enablePaidTool(t, s, toolchannel.Channel{Kind: toolchannel.Speech, Provider: "deepseek", Limits: runtimesettings.ToolLimits{SpeechBytes: test.limit}})
+		session, err := s.SpeechSession(ctx, "one")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var parts []string
+		err = session.generate(ctx, "", "语音测试", func(part string) (int64, error) {
+			parts = append(parts, part)
+			return int64(len([]rune(part))), nil
+		})
+		if err != nil || strings.Join(parts, "|") != test.want {
+			t.Fatalf("segment limit %d: %v, %v", test.limit, parts, err)
+		}
+	}
 }
 
 func TestSpeechToolBillsCompletedSegmentsAndRechecksAvailability(t *testing.T) {

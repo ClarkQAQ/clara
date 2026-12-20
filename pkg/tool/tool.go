@@ -37,6 +37,7 @@ type Definition struct {
 	Effects           []Effect
 	ParallelSafe      bool
 	Timeout           time.Duration
+	TaskWait          bool
 	OutputLimit       int
 }
 
@@ -60,7 +61,7 @@ func Func[Input any](def Definition, handler func(context.Context, Input) (Resul
 	}
 	base := model.NewAgentTool(def.Name, def.Description, func(ctx context.Context, in Input, _ model.ToolCall) (Result, error) { return handler(ctx, in) })
 	info := base.Info()
-	info.Parallel, info.Timeout = def.ParallelSafe, def.Timeout
+	info.Parallel, info.Timeout, info.TaskWait = def.ParallelSafe, def.Timeout, def.TaskWait
 	for _, effect := range def.Effects {
 		if info.Effect == "" || info.Effect == EffectNetwork {
 			info.Effect = effect
@@ -130,8 +131,11 @@ func (tool *optionalTool) Run(ctx context.Context, call model.ToolCall) (Result,
 	if len(result.Data) > limit {
 		return ErrorResult("Tool media exceeds its size limit."), err
 	}
-	if len(result.Content) > limit {
-		result.Content = strings.ToValidUTF8(result.Content[:limit], "") + "\n[output truncated]"
+	if len(result.Content) > limit && !result.Paged && core.ToolLimitsFrom(ctx).Store == nil {
+		return ErrorResult(fmt.Sprintf("The tool ran but its %d-byte output exceeded %d bytes and the host has no output store.", len(result.Content), limit)), err
+	}
+	if err == nil && !result.Paged && core.ToolLimitsFrom(ctx).Store != nil {
+		result = core.PageToolResult(ctx, result)
 	}
 	return result, err
 }

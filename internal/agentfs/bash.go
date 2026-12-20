@@ -193,7 +193,7 @@ func (h *handle) Write(p []byte) (int, error) {
 	if h.append {
 		h.offset = int64(len(h.data))
 	}
-	if int64(len(p)) > h.fs.Store.MaxFileBytes()-h.offset {
+	if int64(len(p)) > h.fs.Store.MaxUploadBytes()-h.offset {
 		return 0, fs.ErrInvalid
 	}
 	end := h.offset + int64(len(p))
@@ -212,7 +212,7 @@ func (h *handle) Seek(offset int64, whence int) (int64, error) {
 	reader := bytes.NewReader(h.data)
 	_, _ = reader.Seek(h.offset, io.SeekStart)
 	next, err := reader.Seek(offset, whence)
-	if err != nil || next > h.fs.Store.MaxFileBytes() {
+	if err != nil || next > h.fs.Store.MaxUploadBytes() {
 		return 0, fs.ErrInvalid
 	}
 	h.offset = next
@@ -220,7 +220,7 @@ func (h *handle) Seek(offset int64, whence int) (int64, error) {
 }
 
 func (h *handle) Truncate(size int64) error {
-	if h.closed || !h.writable || size < 0 || size > h.fs.Store.MaxFileBytes() {
+	if h.closed || !h.writable || size < 0 || size > h.fs.Store.MaxUploadBytes() {
 		return fs.ErrInvalid
 	}
 	if size < int64(len(h.data)) {

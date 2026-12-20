@@ -334,7 +334,7 @@ type ListFilesRequest struct {
 	Path string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
 	// Empty lists direct children. Otherwise match relative paths in the subtree.
 	Term string `protobuf:"bytes,2,opt,name=term,proto3" json:"term,omitempty"`
-	// Page size for searches. Omit for the original unpaged search of up to 500 entries.
+	// Search page size, up to 500. Omit for 500 matches or all direct children when listing.
 	Limit int32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
 	// Resume the same directory search.
 	Cursor        string `protobuf:"bytes,4,opt,name=cursor,proto3" json:"cursor,omitempty"`
@@ -2717,7 +2717,7 @@ func (x *StreamMessageSpeechResponse) GetWaitForCompletion() bool {
 
 type RecognizeSpeechRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Complete PCM16 WAV or Ogg Opus file, up to 8 MiB and 120 seconds.
+	// Complete PCM16 WAV or Ogg Opus recording within the configured ASR request limits.
 	Audio         []byte `protobuf:"bytes,1,opt,name=audio,proto3" json:"audio,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

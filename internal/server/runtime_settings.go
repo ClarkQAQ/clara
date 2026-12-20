@@ -9,8 +9,29 @@ import (
 	"clara/internal/apperror"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/runtimesettings"
+	"clara/internal/toolchannel"
 	"connectrpc.com/connect"
 )
+
+func (s *Server) GetClientLimits(ctx context.Context, req *connect.Request[v1.GetClientLimitsRequest]) (*connect.Response[v1.GetClientLimitsResponse], error) {
+	account, err := s.liveAccount(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	limits := s.Auth.Settings.Limits().ClientValues()
+	if s.Agents != nil {
+		channels, err := s.Agents.ToolChannels.Available(ctx, account.ID)
+		if err != nil {
+			return nil, s.rpcError(ctx, err)
+		}
+		if ch, ok := channels[toolchannel.ASR]; ok {
+			asr := ch.Limits.Effective()
+			limits["asr_bytes"] = int64(asr.ASRBytes)
+			limits["asr_seconds"] = int64(asr.ASRSeconds)
+		}
+	}
+	return connect.NewResponse(&v1.GetClientLimitsResponse{Limits: limits}), nil
+}
 
 func (s *Server) GetRuntimeSettings(ctx context.Context, req *connect.Request[v1.GetRuntimeSettingsRequest]) (*connect.Response[v1.GetRuntimeSettingsResponse], error) {
 	if _, err := s.admin(ctx, req.Header()); err != nil {
@@ -70,7 +91,7 @@ func (s *Server) UpdateRuntimeSettings(ctx context.Context, req *connect.Request
 }
 
 func applyRuntimeSettings(next *runtimesettings.Values, patch *v1.RuntimeSettingsPatch) error {
-	if patch.Account == nil && patch.Agent == nil && patch.Storage == nil {
+	if patch.Account == nil && patch.Agent == nil && patch.Storage == nil && len(patch.LimitOverrides) == 0 {
 		return apperror.Wrap(runtimesettings.ErrInvalid, "runtime_settings_empty_patch", "Select the settings to save", nil)
 	}
 	if value := patch.Account; value != nil {
@@ -109,7 +130,7 @@ func applyRuntimeSettings(next *runtimesettings.Values, patch *v1.RuntimeSetting
 			MaxFileBytes: value.MaxFileBytes, TrashRetention: duration,
 		}
 	}
-	return nil
+	return next.Overrides.Apply(patch.LimitOverrides)
 }
 
 func parseRuntimeDuration(value, field string) (time.Duration, error) {
@@ -121,7 +142,10 @@ func parseRuntimeDuration(value, field string) (time.Duration, error) {
 }
 
 func (s *Server) asRuntimeSettings(value runtimesettings.Values) *v1.RuntimeSettings {
+	base := value
+	base.Overrides = runtimesettings.Limits{}
 	result := &v1.RuntimeSettings{
+		LimitOverrides: value.Overrides.Entries(), EffectiveLimits: value.Limits().Entries(), DefaultLimits: base.Limits().Entries(),
 		Revision: value.Revision,
 		Account: &v1.RuntimeAccountSettings{
 			Registration:   value.Account.Registration,

@@ -509,12 +509,11 @@ func (s *Server) SearchMessages(ctx context.Context, req *connect.Request[v1.Sea
 	}
 	msg := &v1.SearchMessagesResponse{}
 	var rows []agent.SearchHit
+	search := agent.ConversationSearch{Query: req.Msg.Term, Cursor: req.Msg.Cursor, Limit: int(req.Msg.Limit)}
 	if req.Msg.GroupByConversation {
-		rows, msg.NextCursor, err = s.Agents.SearchConversations(ctx, account.ID, req.Msg.ExcludeConversationId, agent.ConversationSearch{
-			Query: req.Msg.Term, Cursor: req.Msg.Cursor, Limit: int(req.Msg.Limit),
-		})
+		rows, msg.NextCursor, err = s.Agents.SearchConversations(ctx, account.ID, req.Msg.ExcludeConversationId, search)
 	} else {
-		rows, err = s.Agents.Search(ctx, account.ID, req.Msg.Term)
+		rows, msg.NextCursor, err = s.Agents.SearchMessages(ctx, account.ID, search)
 	}
 	for _, value := range rows {
 		hit := &v1.SearchHit{ConversationId: value.ConversationID, Title: value.Title}

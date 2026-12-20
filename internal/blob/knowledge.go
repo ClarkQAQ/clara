@@ -53,8 +53,8 @@ func (s *ScopedStore) replaceFileBytes(ctx context.Context, tx *ent.Tx, owner st
 	if entry.digest == nil {
 		return "", fs.ErrInvalid
 	}
-	if int64(len(content)) > s.MaxFileBytes() {
-		return "", ErrTreeLimit
+	if err := s.checkSize(FileKind(content), int64(len(content))); err != nil {
+		return "", err
 	}
 	now := time.Now().UnixMilli()
 	if err := s.checkQuota(ctx, tx.Client(), owner, int64(len(content))-entry.Size, now); err != nil {
@@ -78,8 +78,8 @@ func (w *KnowledgeWriter) WriteStaged(name string, staged *StagedContent) error 
 }
 
 func (w *KnowledgeWriter) writeSource(name string, source contentSource) error {
-	if source.Size > w.store.MaxFileBytes() {
-		return ErrTreeLimit
+	if err := w.store.checkSize(source.kind, source.Size); err != nil {
+		return err
 	}
 	now := time.Now()
 	if err := w.prepare(name, source.Size, now); err != nil {

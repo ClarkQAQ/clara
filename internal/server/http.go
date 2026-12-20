@@ -18,7 +18,6 @@ import (
 
 	"clara/internal/apipath"
 	"clara/internal/apperror"
-	"clara/internal/asr"
 	"clara/internal/auth"
 	"clara/internal/blob"
 	"clara/internal/config"
@@ -82,9 +81,17 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 	options := []connect.HandlerOption{
 		connect.WithReadMaxBytes(1 << 20),
 		connect.WithConditionalHandlerOptions(func(spec connect.Spec) []connect.HandlerOption {
-			if spec.Procedure == cloudv1connect.CloudServiceRecognizeSpeechProcedure {
-				// Allow for the base64 envelope of a JSON request. The recognizer checks the decoded size.
-				return []connect.HandlerOption{connect.WithReadMaxBytes((asr.MaxFileBytes+2)/3*4 + 1024)}
+			// Apply the handlers' decoded limits without counting paths, inline
+			// references, JSON escaping or duplicated drafts from older clients.
+			switch spec.Procedure {
+			case cloudv1connect.CloudServiceDeleteFilesProcedure, cloudv1connect.CloudServiceRecognizeSpeechProcedure, cloudv1connect.CloudServiceAddAutomationMessageProcedure,
+				cloudv1connect.CloudServiceSendMessageProcedure, cloudv1connect.CloudServiceSendClaraMessageProcedure,
+				cloudv1connect.CloudServiceRegenerateReplyProcedure, cloudv1connect.CloudServiceAnswerQuestionProcedure,
+				cloudv1connect.CloudServiceSearchMessagesProcedure, cloudv1connect.CloudServicePutSidebarGroupProcedure,
+				cloudv1connect.CloudServicePutTickSubscriptionProcedure, cloudv1connect.KnowledgeSpacesServiceListSpacesProcedure,
+				cloudv1connect.KnowledgeSpacesServiceSearchPagesProcedure, cloudv1connect.KnowledgeSpacesServiceCreatePageProcedure,
+				cloudv1connect.KnowledgeSpacesServiceUpdateSpaceProcedure, cloudv1connect.KnowledgeSpacesServiceApplyPageStepsProcedure:
+				return []connect.HandlerOption{connect.WithReadMaxBytes(0)}
 			}
 			return nil
 		}),

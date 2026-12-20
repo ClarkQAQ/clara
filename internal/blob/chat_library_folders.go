@@ -2,7 +2,6 @@ package blob
 
 import (
 	"context"
-	"errors"
 	"io/fs"
 	"path"
 	"strconv"
@@ -112,21 +111,16 @@ func (s *Store) ListChatFolder(ctx context.Context, tx *ent.Tx, actor, conversat
 	if !fs.FileMode(folder.Mode).IsDir() {
 		return nil, fs.ErrInvalid
 	}
-	const limit = 10000
-	rows, err := s.chatFolderNodes(tx.Client(), actor, folder.AccountID).Where(s.Scope(Space).children(string(folder.Path) + "/")).
-		Order(ent.Asc(file.FieldPath)).Limit(limit + 1).WithBlob().All(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if len(rows) > limit {
-		return nil, errors.New("directory entry limit exceeded")
-	}
-	result := make([]Entry, 0, len(rows))
-	for _, row := range rows {
-		entry := nodeEntry(row).Entry
+	query := s.chatFolderNodes(tx.Client(), actor, folder.AccountID).Where(s.Scope(Space).children(string(folder.Path) + "/"))
+	result := make([]Entry, 0)
+	err = visitFilesByPath(ctx, query, func(row fileEntry) {
+		entry := row.Entry
 		entry.Path = path.Join(name, path.Base(entry.Path))
 		entry.Mode &^= 0222
 		result = append(result, entry)
+	})
+	if err != nil {
+		return nil, err
 	}
 	return result, nil
 }

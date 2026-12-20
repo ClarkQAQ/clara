@@ -6,6 +6,8 @@ Startup environment variables are listed in [`.env.example`](../../.env.example)
 
 In **Administration → Runtime settings**, configure account registration, Agent concurrency, the per-file size limit, and trash retention. The database stores the settings, and the audit log records changes. Shortening trash retention can expire Wiki pages and knowledge spaces that already exceed the new retention period. Ordinary files follow the expiration recorded at deletion. Environment variables configure the database connection and startup keys.
 
+Open **Administration → System → Processing limits** (`/admin/limits`) to configure file-type overrides and per-feature limits. See [runtime limits and complete results](limits.md) for defaults and continuation behavior.
+
 Under **Account**, enable **SSH connections** to let accounts configure SSH hosts and keys and use them with Cloud Agents. SSH starts disabled. Turning it off disconnects SSH commands, SFTP transfers, probes and jump hosts immediately. A process already detached on a remote host can continue running. Desktop connections through Device Agent remain available.
 
 Open **Administration → Accounts → Manage connections** on an account to manage its keys, hosts and desktop devices. Administrators can edit saved SSH settings while SSH is off. Testing a connection requires SSH to be enabled and the account to be active. Re-enabling SSH restores access to hosts marked enabled.
@@ -90,7 +92,8 @@ A member can opt into renewal of a finite term at expiration or automatic top-up
 
 1. In **Administration → Tool management** (`/admin/tool-channels`), open Search, Speech synthesis, Speech recognition, or Document recognition.
 2. Create and enable a channel. Each instance has its own name, provider, endpoint, credentials, and fixed prices in `BILLING_CURRENCY`. Multiple channels can use the same provider. A price of zero makes the operation free. DeepSeek keys are encrypted with `SECRETS_CONFIG_KEY`. Leave key replacement off to keep the saved key.
-3. In **Administration → Subscriptions**, edit each tier and select a channel for each feature you want to enable. Disabling an assigned channel suspends access. Remove all assignments before deleting it.
+3. Use **Processing limits** to configure [limits for this channel](limits.md#channel-and-model-limits).
+4. In **Administration → Subscriptions**, edit each tier and select a channel for each feature you want to enable. Disabling an assigned channel suspends access. Remove all assignments before deleting it.
 
 | Feature | Providers | Price basis |
 | --- | --- | --- |

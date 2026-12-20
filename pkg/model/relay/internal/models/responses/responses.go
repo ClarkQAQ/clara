@@ -494,9 +494,6 @@ func (s *stream) Next(ctx context.Context) (models.StreamEvent, error) {
 				return s.complete(err)
 			}
 			if item.Type == "function_call" {
-				if len(s.itemCalls) >= 128 && s.itemCalls[item.ID].ID == "" {
-					return s.complete(errs.New(errs.CodeLimit, "too many function calls"))
-				}
 				s.itemCalls[item.ID] = wire.FunctionCall{
 					Type: "function_call", ID: item.ID, CallID: item.CallID, Name: item.Name,
 				}

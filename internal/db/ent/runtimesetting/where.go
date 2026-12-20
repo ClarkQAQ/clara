@@ -403,6 +403,16 @@ func MaxFileBytesLTE(v int64) predicate.RuntimeSetting {
 	return predicate.RuntimeSetting(sql.FieldLTE(FieldMaxFileBytes, v))
 }
 
+// LimitOverridesIsNil applies the IsNil predicate on the "limit_overrides" field.
+func LimitOverridesIsNil() predicate.RuntimeSetting {
+	return predicate.RuntimeSetting(sql.FieldIsNull(FieldLimitOverrides))
+}
+
+// LimitOverridesNotNil applies the NotNil predicate on the "limit_overrides" field.
+func LimitOverridesNotNil() predicate.RuntimeSetting {
+	return predicate.RuntimeSetting(sql.FieldNotNull(FieldLimitOverrides))
+}
+
 // TrashRetentionNsEQ applies the EQ predicate on the "trash_retention_ns" field.
 func TrashRetentionNsEQ(v int64) predicate.RuntimeSetting {
 	return predicate.RuntimeSetting(sql.FieldEQ(FieldTrashRetentionNs, v))

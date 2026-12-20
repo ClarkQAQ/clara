@@ -1,3 +1,4 @@
+import { wikiMarkdownLimitError } from './wiki-markdown-limit'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { collab, getVersion, receiveTransaction, sendableSteps } from 'prosemirror-collab'
 import type { Node, Schema } from 'prosemirror-model'
@@ -7,7 +8,7 @@ import type { EditorView } from 'prosemirror-view'
 import { knowledgeApi, type PageKey } from '../../knowledge/knowledge-api'
 import { errorMessage } from '../../../shared/errors/errors'
 import type { KnowledgePage, KnowledgePagePresence, KnowledgeStepBatch } from '../../../rpc/cloud/v1/knowledge_spaces_pb'
-import { maxWikiMarkdownBytes, parseWikiMarkdown, serializeWikiMarkdown, updateWikiSource } from './wiki-document'
+import { parseWikiMarkdown, serializeWikiMarkdown, updateWikiSource } from './wiki-document'
 
 export type WikiEditorMode = 'source' | 'render'
 
@@ -388,8 +389,9 @@ export class WikiCollaboration {
     const attempt = this.sourceAttempt ?? {
       markdown: source.markdown, baseRevision: source.base.revision, id: crypto.randomUUID(),
     }
-    if (new TextEncoder().encode(attempt.markdown).length > maxWikiMarkdownBytes) {
-      this.failure = 'Markdown 正文大小超过 256 KiB，请缩减正文后重试。'
+    const limitError = wikiMarkdownLimitError(attempt.markdown)
+    if (limitError) {
+      this.failure = limitError
       this.notify()
       return false
     }

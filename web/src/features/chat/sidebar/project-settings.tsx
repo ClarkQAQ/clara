@@ -242,13 +242,13 @@ function ProjectKnowledgeSources({value,change,disabled}: {value:string[];change
   const visible = spaces.items.filter(space => !space.deletedAt && !space.invited)
   function toggle(id: string) {
     if (value.includes(id)) change(value.filter(item => item !== id))
-    else if (value.length < 10) change([...value,id])
+    else change([...value,id])
   }
   return <fieldset className="project-knowledge-sources" disabled={disabled}>
     <legend>优先参考的资料空间</legend>
     <div className="project-knowledge-options">
       {visible.map(space => <label key={space.id}><Checkbox checked={value.includes(space.id)}
-        disabled={value.length >= 10 && !value.includes(space.id)} onChange={() => toggle(space.id)} />{space.name}</label>)}
+        onChange={() => toggle(space.id)} />{space.name}</label>)}
       {value.filter(id => !visible.some(space => space.id === id)).map(id => <label key={id}>
         <Checkbox checked onChange={() => toggle(id)} />待加载或已无法访问的空间
       </label>)}

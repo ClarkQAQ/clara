@@ -297,13 +297,13 @@ func TestCommandUnitsAndStrictArguments(t *testing.T) {
 	}
 }
 
-func TestIncompleteSearchDoesNotClaimAbsence(t *testing.T) {
+func TestGrepMatchesPastOldFileAndLineLimits(t *testing.T) {
 	storage := memory.New()
-	if _, err := storage.WriteFile(t.Context(), "/large", []byte(strings.Repeat("a", (4<<20)+1)), fs.WriteOptions{}); err != nil {
+	if _, err := storage.WriteFile(t.Context(), "/large", []byte(strings.Repeat("a", (8<<20)-2)+"needle尾\nneedle2"), fs.WriteOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	result := callTool(t, toolapi.NewFiles(storage, nil).Grep(), map[string]any{"query": "needle"})
-	if result.IsError || !strings.Contains(result.Content, "Search incomplete") || strings.Contains(result.Content, "No matches.\n") {
+	if result.IsError || !strings.HasSuffix(result.Content, "needle尾\n/large:2:needle2") || strings.Contains(result.Content, "Search incomplete") {
 		t.Fatal(result.Content)
 	}
 }

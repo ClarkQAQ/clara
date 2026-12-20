@@ -6,8 +6,8 @@ import (
 	"unicode/utf8"
 )
 
-// MaxFileBytes bounds text accepted by the editor.
-const MaxFileBytes = 8 << 20
+// MaxFileBytes reserves space for both the original and updated text in the snapshot cache.
+const MaxFileBytes = maxStoreBytes / 2
 
 // Text is normalized file text split into 1-indexed lines.
 type Text struct {

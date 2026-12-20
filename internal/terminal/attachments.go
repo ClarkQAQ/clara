@@ -41,11 +41,7 @@ func (a *app) loadAttachments(paths []string, fromClipboard bool, original ...st
 	if len(original) > 0 {
 		text = original[0]
 	}
-	if !a.editor.insertPending(text) {
-		a.attachmentResults = nil
-		a.notice(errors.New("not enough room in the input for an image"))
-		return false
-	}
+	a.editor.insertPending(text)
 	go func() {
 		result := attachmentResult{owner: owner}
 		if fromClipboard {
@@ -119,20 +115,6 @@ func (a *app) acceptAttachments(result attachmentResult) {
 		_, result.err = coding.AttachmentFiles(a.host.Config.Home, combined, a.host.Config.Images)
 		if result.err == nil && !a.conv.SupportsImages() {
 			result.err = errors.New("this model does not support image inputs; switch models and attach again")
-		}
-	}
-	if result.err == nil && len(result.items) > 0 {
-		needed := len(a.editor.text) - (span.end - span.start)
-		for _, current := range a.editor.images {
-			if !current.pending {
-				needed -= current.end - current.start
-			}
-		}
-		for i := range len(combined) {
-			needed += len(imageLabel(i))
-		}
-		if needed > inputLimit {
-			result.err = errors.New("not enough room in the input for images")
 		}
 	}
 	before := a.editor.at

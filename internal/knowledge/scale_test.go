@@ -37,7 +37,7 @@ func measureWikiCatalog(t *testing.T, dsn string) {
 	// and re-indexing on edits are covered through the write workflow tests.
 	notes := strings.Repeat("## \u8fd0\u7ef4\u7ef4\u62a4\n\n\u5148\u6838\u9a8c\u7ebf\u4e0a\u670d\u52a1\u3001\u7248\u672c\u6807\u8bb0\u548c\u6570\u636e\u5e93\u8fde\u63a5\uff0c\u518d\u66f4\u65b0\u76d1\u63a7\u89c4\u5219\u3002 "+
 		"Check deployment status, feature flags, audit logs, database pool, request latency and current alerts.\n\n", 75)
-	document, err := ParseEditorMarkdown(notes)
+	document, err := ParseEditorMarkdown(ctx, notes)
 	if err != nil {
 		t.Fatal(err)
 	}

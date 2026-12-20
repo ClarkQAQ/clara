@@ -8,6 +8,8 @@ import (
 )
 
 type WebSearch struct {
+	QueryRunes   int    `toml:"query_runes"`
+	Results      int    `toml:"results"`
 	Provider     string `toml:"provider"`
 	BaseURL      string `toml:"base_url"`
 	APIKeyEnv    string `toml:"api_key_env"`

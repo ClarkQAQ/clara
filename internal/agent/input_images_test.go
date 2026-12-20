@@ -6,8 +6,10 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"image"
 	"image/color"
+	"image/gif"
 	"image/png"
 	"io"
 	"net/http"
@@ -16,12 +18,16 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/HugoSmits86/nativewebp"
+
 	"clara/internal/agentfs"
 	"clara/internal/channel/wire"
 	"clara/internal/db/ent/message"
 	logrow "clara/internal/db/ent/requestlog"
 	"clara/internal/db/ent/run"
+	"clara/internal/relay"
 	"clara/internal/requestlog"
+	"clara/internal/runtimesettings"
 	"clara/pkg/model"
 )
 
@@ -235,13 +241,13 @@ func TestResidentQuotedChannelAttachmentsReachModelAfterQueueAndRetry(t *testing
 		t.Fatal(err)
 	}
 	writeInputImage(t, s, files[1].Path, image.Pt(7, 6))
-	quote := strings.Repeat("\u732b", 1000)
-	source := wire.InboundSource{Platform: "telegram", Chat: wire.ChatGroup, SenderName: "Alice", QuotedText: quote + "discarded suffix"}
+	quote := strings.Repeat("\u732b", 1000) + "quoted suffix"
+	source := wire.InboundSource{Platform: "telegram", Chat: wire.ChatGroup, SenderName: "Alice", QuotedText: quote}
 	turn, err := s.Clara.SendChannel(ctx, "one", chat.ID, text, "quote-request", binding, "reply", credential, files, &source, nil)
 	if err != nil || turn != "" {
 		t.Fatalf("queue channel input = %q, %v", turn, err)
 	}
-	if source.QuotedText != quote+"discarded suffix" {
+	if source.QuotedText != quote {
 		t.Fatal("accepting a channel input modified its source")
 	}
 	retriedSource := source
@@ -290,8 +296,8 @@ func TestResidentQuotedChannelAttachmentsReachModelAfterQueueAndRetry(t *testing
 		user := promptLayerText(call, model.MessageRoleUser)
 		requirePromptText(t, user, "Replying to the following message:\n"+quote+"\n\n"+text,
 			"\nAttachment: "+inputAttachmentURI(stored[0])+"\nAttachments from the quoted message:\nAttachment: "+inputAttachmentURI(stored[1]))
-		if strings.Count(user, quote) != 1 || strings.Contains(user, retriedSource.QuotedText) || strings.Contains(user, "discarded suffix") {
-			t.Error("the model received a duplicate, modified, or untrimmed quote")
+		if strings.Count(user, quote) != 1 || strings.Contains(user, retriedSource.QuotedText) {
+			t.Error("the model received a duplicate or modified quote")
 		}
 		pictures := imageParts(call.Prompt)
 		if len(pictures) != 1 || pictures[0].Filename != stored[1].Name || len(pictures[0].Data) == 0 {
@@ -460,12 +466,154 @@ func TestInputImageOverContextBudgetKeepsItsPath(t *testing.T) {
 	if _, err := s.receive(ctx, j, state); err != nil {
 		t.Fatal(err)
 	}
-	language := &inputImageCapture{modalities: []string{"text", "image"}, window: 8_192}
-	messages, sentImages, err := s.attachInputImages(ctx, j, language, requestPrompt{}, state.History)
+	language := &inputImageCapture{modalities: []string{"text", "image"}, window: 5_000}
+	messages, sentImages, err := s.attachInputImages(ctx, j, imageModelLimits(language), requestPrompt{}, state.History, nil)
 	if err != nil || sentImages || len(imageParts(messages)) != 0 {
 		t.Fatalf("sent image despite model context budget: %t, %v", sentImages, err)
 	}
 	uri := agentfs.Target{Scheme: "local", Path: submittedFilePath(t, s, sent.MessageID, 0)}
 	requirePromptText(t, promptLayerText(model.Call{Prompt: messages}, model.MessageRoleUser),
 		"Attachment: "+uri.String(), "The image exceeds the remaining model request budget.")
+}
+
+func TestInputImagesUseSelectedModelLimits(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	chat := ordinaryTest(t, s)
+	paths := []string{"/first.png", "/second.png"}
+	for _, path := range paths {
+		writeInputImage(t, s, path, image.Pt(16, 8))
+	}
+	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Paths: paths, Mode: "steer"}); err != nil {
+		t.Fatal(err)
+	}
+	j := nextJob(t, s, chat.ID)
+	state, err := s.begin(ctx, j)
+	if err != nil || state == nil {
+		t.Fatalf("begin: %v", err)
+	}
+	if _, err := s.receive(ctx, j, state); err != nil {
+		t.Fatal(err)
+	}
+	useModelCatalog(t, s,
+		relay.Model{ID: "small", InternalEnabled: true, Modalities: []string{"image"},
+			Limits: runtimesettings.ModelLimits{InputImages: 1, ImageOutputPixels: 8, ImageEdge: 6}},
+		relay.Model{ID: "medium", InternalEnabled: true, Modalities: []string{"image"},
+			Limits: runtimesettings.ModelLimits{ImageEdge: 6}},
+		relay.Model{ID: "large", InternalEnabled: true, Modalities: []string{"image"}},
+	)
+	for _, tc := range []struct {
+		alias string
+		count int
+		size  image.Point
+	}{
+		{"small", 1, image.Pt(4, 2)},
+		{"medium", 2, image.Pt(6, 3)},
+		{"large", 2, image.Pt(16, 8)},
+	} {
+		language, err := s.ResolveModel(ctx, "one", tc.alias, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		messages, _, err := s.attachInputImages(ctx, j, imageModelLimits(language), requestPrompt{}, state.History, nil)
+		parts := imageParts(messages)
+		if err != nil || len(parts) != tc.count {
+			t.Fatalf("%s delivered %d images: %v", tc.alias, len(parts), err)
+		}
+		for _, part := range parts {
+			config, _, err := image.DecodeConfig(bytes.NewReader(part.Data))
+			if err != nil || image.Pt(config.Width, config.Height) != tc.size {
+				t.Fatalf("%s image %dx%d, want %v: %v", tc.alias, config.Width, config.Height, tc.size, err)
+			}
+		}
+	}
+}
+
+func TestInputImageReadBeyondFirstBatch(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	chat := ordinaryTest(t, s)
+	paths := make([]string, 33)
+	for i := range paths {
+		paths[i] = fmt.Sprintf("/image-%02d.png", i+1)
+		writeInputImage(t, s, paths[i], image.Pt(i+1, 2))
+	}
+	sent, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "Check every image", Paths: paths, Mode: "steer"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	late := inputAttachmentURI(MessageAttachment{Path: submittedFilePath(t, s, sent.MessageID, 32)})
+	language := &inputImageCapture{modalities: []string{"text", "image"}}
+	language.reply = func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
+		parts := imageParts(call.Prompt)
+		if len(parts) != 32 {
+			t.Fatalf("step %d delivered %d images", step, len(parts))
+		}
+		omitted := "Image attachment " + late + " was omitted."
+		text := promptLayerText(call, model.MessageRoleUser)
+		if step == 1 {
+			requirePromptText(t, text, omitted, "image_view")
+			return knowledgeFixtureCall(t, imageViewToolName, map[string]any{"path": late}), nil
+		}
+		if step != 2 || strings.Contains(text, omitted) {
+			t.Fatalf("unexpected step %d or misleading omission", step)
+		}
+		count := 0
+		for _, part := range parts {
+			config, err := png.DecodeConfig(bytes.NewReader(part.Data))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if config.Width == 33 {
+				count++
+			}
+		}
+		if count != 1 {
+			t.Fatalf("last image delivered %d times", count)
+		}
+		return residentTextStream("Checked"), nil
+	}
+	s.Model = language
+	if err = s.run(ctx, nextJob(t, s, chat.ID)); err != nil || len(language.calls) != 2 {
+		t.Fatalf("calls=%d error=%v", len(language.calls), err)
+	}
+	requireNoPersistedInputImages(t, s, sent.TurnID)
+}
+
+func TestInputImagePixelOverrides(t *testing.T) {
+	limits := imageModelLimits(nil)
+	limits.ImageOutputPixels, limits.ImageEdge = 16, 5
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, image.NewNRGBA(image.Rect(0, 0, 12, 10))); err != nil {
+		t.Fatal(err)
+	}
+	view, err := limits.normalize(buf.Bytes(), "preview.png", "image/png", int64(buf.Len()), 120)
+	if err != nil || view.Width*view.Height > 16 || max(view.Width, view.Height) > 5 {
+		t.Fatalf("image %dx%d: %v", view.Width, view.Height, err)
+	}
+	if _, err := limits.normalize(buf.Bytes(), "preview.png", "image/png", int64(buf.Len()), 119); err == nil {
+		t.Fatal("oversize source decoded")
+	}
+}
+
+func TestInputImageAnimatedPreviewPreservesSource(t *testing.T) {
+	frame := image.NewPaletted(image.Rect(0, 0, 32, 24), color.Palette{color.White, color.Black})
+	second := image.NewPaletted(frame.Rect, frame.Palette)
+	second.SetColorIndex(1, 1, 1)
+	var gifData, webpData bytes.Buffer
+	if err := gif.EncodeAll(&gifData, &gif.GIF{Image: []*image.Paletted{frame, second}, Delay: []int{1, 1}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := nativewebp.EncodeAll(&webpData, &nativewebp.Animation{
+		Images: []image.Image{frame, second}, Durations: []uint{10, 10}, Disposals: []uint{0, 0},
+	}, nil); err != nil {
+		t.Fatal(err)
+	}
+	for mime, source := range map[string][]byte{"image/gif": gifData.Bytes(), "image/webp": webpData.Bytes()} {
+		original := bytes.Clone(source)
+		view, err := imageModelLimits(nil).normalize(source, "", mime, int64(len(source)), runtimesettings.DefaultLimits().ImagePixels)
+		if err != nil || view.Width != 32 || view.Height != 24 || !bytes.Equal(original, source) {
+			t.Fatalf("%s preview: %dx%d, %v", mime, view.Width, view.Height, err)
+		}
+	}
 }

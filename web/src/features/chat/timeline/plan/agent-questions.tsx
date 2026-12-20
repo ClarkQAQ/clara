@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, ChevronLeft, ChevronRight, HelpCircle, Pencil, X } from 'lucide-react'
+import { useLimits } from '../../../../shared/api/limits'
 import { api } from '../../../../shared/api/api'
 import { RoundedTextarea } from '../../../../shared/ui/form-controls'
 import { usePwaUpdateGuard } from '../../../../app/pwa/pwa-context'
@@ -36,6 +37,7 @@ export function QuestionCard({ event, conversation, disabled, selected, report, 
   event: Event; conversation: string; disabled?: boolean; selected?: boolean
   report: (error: unknown) => void; onSubmit: (sent: boolean) => void
 }) {
+  const {answer_bytes} = useLimits()
   const synchronous = event.kind === 'question'
   const questions = useMemo(() => readQuestions(event), [event])
   const [index, setIndex] = useState(0)
@@ -55,7 +57,8 @@ export function QuestionCard({ event, conversation, disabled, selected, report, 
   const response = responses.get(question.id)
   const options = question.options ?? []
   const blocked = disabled || sending
-  const complete = (values: Responses) => questions.every(item => responseReady(values.get(item.id)))
+  const tooLong = (value?: Response) => !!value && new TextEncoder().encode(value.answer).length > answer_bytes
+  const complete = (values: Responses) => questions.every(item => responseReady(values.get(item.id)) && !tooLong(values.get(item.id)))
   const freeform = response && !response.choice ? response.answer : ''
 
   function view(next: number) {
@@ -91,14 +94,14 @@ export function QuestionCard({ event, conversation, disabled, selected, report, 
       if (sendWhenComplete) void submit(values)
       return
     }
-    const next = questions.findIndex((item, i) => i > index && !responseReady(values.get(item.id)))
-    view(next < 0 ? questions.findIndex(item => !responseReady(values.get(item.id))) : next)
+    const next = questions.findIndex((item, i) => i > index && (!responseReady(values.get(item.id)) || tooLong(values.get(item.id))))
+    view(next < 0 ? questions.findIndex(item => !responseReady(values.get(item.id)) || tooLong(values.get(item.id))) : next)
   }
 
   return <form className="question-card" data-mode={synchronous ? 'sync' : 'async'} aria-labelledby={headingID} aria-busy={sending}
     onSubmit={submission => {
       submission.preventDefault()
-      if (!blocked && responseReady(response)) advance(responses, true)
+      if (!blocked && responseReady(response) && !tooLong(response)) advance(responses, true)
     }}>
     <div className="question-card-content">
       <header className="question-header">
@@ -125,9 +128,10 @@ export function QuestionCard({ event, conversation, disabled, selected, report, 
           </button>
         </li>)}
       </ol>}
+      {tooLong(response) && <p className="error" role="status">回答超过 {answer_bytes} 字节</p>}
       <div className="question-actions">
         <label className="question-freeform"><Pencil aria-hidden="true" />
-          <RoundedTextarea key={question.id} rows={1} maxLength={4096} aria-label="输入问题答案" aria-describedby={headingID} placeholder={options.length ? '或自行撰写回复' : '输入你的回答'}
+          <RoundedTextarea key={question.id} rows={1} aria-invalid={tooLong(response)} aria-label="输入问题答案" aria-describedby={headingID} placeholder={options.length ? '或自行撰写回复' : '输入你的回答'}
             value={freeform} readOnly={sending} onChange={input => update({answer: input.target.value})}
             onKeyDown={input => {
               if (input.key === 'Enter' && !input.shiftKey && !input.nativeEvent.isComposing) {
@@ -141,7 +145,7 @@ export function QuestionCard({ event, conversation, disabled, selected, report, 
           const onlySkipped = [...next.values()].every(value => value.skipped || !value.answer.trim())
           advance(next, synchronous || onlySkipped)
         }}>跳过</button>
-        {(!synchronous || response?.answer || options.length === 0) && <button type="submit" className="chip question-send" disabled={blocked || !responseReady(response)}>
+        {(!synchronous || response?.answer || options.length === 0) && <button type="submit" className="chip question-send" disabled={blocked || !responseReady(response) || tooLong(response)}>
           {complete(responses) || questions.length === 1 ? '发送' : '下一题'}
         </button>}
       </div>

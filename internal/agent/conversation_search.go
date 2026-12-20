@@ -56,10 +56,13 @@ func conversationTitleRank(title, term string) sql.Querier {
 	})
 }
 
-func (in ConversationSearch) page(ctx context.Context, tx *ent.Tx, account, exclude string, forModel bool) (conversationSearchPage, error) {
+func (in ConversationSearch) page(ctx context.Context, tx *ent.Tx, account, exclude string, forModel bool, maxBytes int) (conversationSearchPage, error) {
 	page := conversationSearchPage{Conversations: []conversationMatch{}}
 	term := strings.TrimSpace(in.Query)
-	if len(term) > 1024 || term == "" && !forModel {
+	if err := checkInputBytes(len(term), maxBytes, "search"); err != nil {
+		return page, err
+	}
+	if term == "" && !forModel {
 		return page, ErrInvalid
 	}
 	if forModel {
@@ -131,7 +134,7 @@ func (s *Service) SearchConversations(ctx context.Context, account, exclude stri
 	var hits []SearchHit
 	var next string
 	err := s.DB.Read(ctx, func(tx *ent.Tx) error {
-		page, err := in.page(ctx, tx, account, exclude, false)
+		page, err := in.page(ctx, tx, account, exclude, false, s.Blobs.Limits().SearchBytes)
 		if err != nil {
 			return err
 		}
@@ -182,7 +185,7 @@ func (s *Service) conversationSearchTool(account, current string) tool.Tool {
 		var page conversationSearchPage
 		err := s.DB.Read(ctx, func(tx *ent.Tx) error {
 			var err error
-			page, err = in.page(ctx, tx, account, current, true)
+			page, err = in.page(ctx, tx, account, current, true, s.Blobs.Limits().SearchBytes)
 			return err
 		})
 		if err != nil {

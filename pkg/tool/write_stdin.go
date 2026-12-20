@@ -49,7 +49,7 @@ func (s *Commands) WriteStdin() Tool {
 		}
 		info, known := s.terminal(in.SessionID)
 		if known && info.Status == "stopped" {
-			result := pollResult("Command stopped\n", poll)
+			result := pollResult("Command stopped\n", poll, nil)
 			result.IsError = false
 			result = s.result(result, in.SessionID)
 			_, _ = s.consumeCompleted(in.SessionID)
@@ -59,14 +59,11 @@ func (s *Commands) WriteStdin() Tool {
 			if closeErr := item.Close(); closeErr != nil {
 				err = errors.Join(err, closeErr)
 			}
-			result := s.result(pollResult("session completed\n", poll), in.SessionID)
+			result := s.result(pollResult("session completed\n", poll, err), in.SessionID)
 			// The current poll already owns its output; retire the completed cursor.
 			_, _ = s.consumeCompleted(in.SessionID)
-			if err != nil {
-				return ErrorResult(err.Error()), nil
-			}
 			return result, nil
 		}
-		return s.result(TextResult(renderPoll("session still running\n", poll)), in.SessionID), nil
+		return s.result(pollResult("session still running\n", poll, nil), in.SessionID), nil
 	})
 }

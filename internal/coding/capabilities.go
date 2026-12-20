@@ -112,7 +112,7 @@ func (t configuredTool) Info() model.ToolInfo {
 		info.Description = "Run a shell command. A command still running after yield_time_ms returns a session_id. Use write_stdin to read more output, send input, or wait. See the command workflow for host defaults."
 		info.Parameters = maps.Clone(info.Parameters)
 		parameters := map[string]string{
-			"timeout_seconds": "total runtime limit in seconds; maximum 600",
+			"timeout_seconds": "total runtime limit in seconds; maximum 86400",
 			"yield_time_ms":   "wait in milliseconds before returning a session_id; maximum 30000",
 		}
 		for key, description := range parameters {
@@ -130,7 +130,7 @@ func (t configuredTool) Info() model.ToolInfo {
 	return info
 }
 func (t configuredTool) Run(ctx context.Context, call model.ToolCall) (model.ToolResponse, error) {
-	if t.timeout > 0 {
+	if t.timeout > 0 && !t.Info().TaskWait {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, t.timeout)
 		defer cancel()

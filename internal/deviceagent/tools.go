@@ -33,7 +33,7 @@ func serveConnection(parent context.Context, conn *websocket.Conn, enabled func(
 	defer calls.Wait()
 	defer stop()
 	conn.SetReadLimit(2 * appwire.DesktopChunkSize)
-	hello := appwire.DesktopHello{Home: devicePath(corefs.Path(filepath.ToSlash(home))), Shell: tool.LocalShellName()}
+	hello := appwire.DesktopHello{OutputChunks: true, Home: devicePath(corefs.Path(filepath.ToSlash(home))), Shell: tool.LocalShellName()}
 	if err := wsjson.Write(ctx, conn, hello); err != nil {
 		return err
 	}
@@ -87,7 +87,9 @@ func serveConnection(parent context.Context, conn *websocket.Conn, enabled func(
 		mu.Unlock()
 		calls.Go(func() {
 			defer cancel()
-			response, err := execute(callCtx, files, r)
+			response, err := execute(callCtx, files, r, func(part appwire.DesktopResponse) error {
+				return wsjson.Write(ctx, conn, part)
+			})
 			mu.Lock()
 			delete(active, r.ID)
 			mu.Unlock()
@@ -126,7 +128,7 @@ func hostPath(p corefs.Path) corefs.Path {
 	return p
 }
 
-func execute(ctx context.Context, files *host.FS, r appwire.DesktopRequest) (appwire.DesktopResponse, error) {
+func execute(ctx context.Context, files *host.FS, r appwire.DesktopRequest, emit func(appwire.DesktopResponse) error) (appwire.DesktopResponse, error) {
 	var result appwire.DesktopResponse
 	var err error
 	path := hostPath(r.Path)
@@ -169,11 +171,22 @@ func execute(ctx context.Context, files *host.FS, r appwire.DesktopRequest) (app
 		defer process.Close()
 		for {
 			poll, pollErr := process.Poll(ctx, time.Second)
+			if r.OutputChunks {
+				for data := []byte(poll.Output); len(data) > 0; {
+					n := min(len(data), appwire.DesktopChunkSize)
+					if err := emit(appwire.DesktopResponse{ID: r.ID, Data: data[:n], Offset: result.Offset, More: true}); err != nil {
+						return result, err
+					}
+					result.Offset += int64(n)
+					data = data[n:]
+				}
+			} else if len(result.Output)+len(poll.Output) > r.MaxOutput {
+				return result, errs.New(errs.CodeLimit, "The command ran but this server cannot receive its complete output.")
+			} else {
+				result.Output += poll.Output
+			}
 			if pollErr != nil {
 				return result, pollErr
-			}
-			if n := r.MaxOutput - len(result.Output); n > 0 {
-				result.Output += poll.Output[:min(len(poll.Output), n)]
 			}
 			if !poll.Running {
 				result.ExitCode, result.TimedOut = poll.ExitCode, poll.TimedOut

@@ -237,3 +237,54 @@ func TestExplicitImageAndFileDelivery(t *testing.T) {
 		t.Fatalf("definitive upload rejection = %v", err)
 	}
 }
+
+func TestReceiveFifthAttachmentRetryIsAtomic(t *testing.T) {
+	key := []byte("0123456789abcdef")
+	msg := wireMessage{MessageID: "42", MessageType: messageFromUser, FromUserID: "peer", ContextToken: "context"}
+	for _, name := range []string{"a", "b", "c", "d", "e"} {
+		media := &cdnMedia{EncryptQueryParam: name, AESKey: encodeAESKeyBase64(key)}
+		msg.ItemList = append(msg.ItemList, messageItem{Type: itemFile, FileItem: &fileItem{FileName: name, Media: media}})
+	}
+	raw, err := json.Marshal(msg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	attempts := 0
+	f := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == pathGetUpdates {
+			_ = json.NewEncoder(w).Encode(getUpdatesResponse{Msgs: []json.RawMessage{raw}, GetUpdatesBuf: "next"})
+			return
+		}
+		name := r.URL.Query().Get("encrypted_query_param")
+		if name == "e" {
+			attempts++
+			if attempts == 1 {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+		}
+		data, err := encryptECB([]byte(name), key)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		_, _ = w.Write(data)
+	}))
+	defer f.Close()
+	adapter := New(f.URL, f.URL, "token", "peer")
+	var received []wire.Inbound
+	emit := func(in wire.Inbound) error { received = append(received, in); return nil }
+	cursor, err := adapter.Receive(t.Context(), "start", emit)
+	if err == nil || cursor != "start" || len(received) != 0 {
+		t.Fatalf("partial delivery: %q, %v, %v", cursor, err, received)
+	}
+	cursor, err = adapter.Receive(t.Context(), cursor, emit)
+	if err != nil || cursor != "next" || len(received) != 1 || len(received[0].Files) != 5 {
+		t.Fatalf("retry: %q, %v, %v", cursor, err, received)
+	}
+	for i, file := range received[0].Files {
+		if name := string(rune('a' + i)); file.Name != name || string(file.Body) != name {
+			t.Fatalf("file %d: %+v", i, file)
+		}
+	}
+}

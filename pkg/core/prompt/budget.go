@@ -49,6 +49,9 @@ func tokensForBytes(n int) int64 {
 
 const imageEstimateBytes = 7373
 
+// ImageTokenEstimate uses the same per-image estimate as Measure.
+const ImageTokenEstimate = (imageEstimateBytes + 3) / 4
+
 func visiblePartBytes(part model.MessagePart) int {
 	if text, ok := model.AsMessagePart[model.TextPart](part); ok {
 		return len(text.Text)

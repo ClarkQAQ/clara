@@ -89,11 +89,7 @@ func ListACPSessions(backend *ACPTaskBackend) Tool {
 		if err != nil {
 			return Result{}, err
 		}
-		result, err := taskResult(page, nil)
-		if len(result.Content) > 128<<10 {
-			return Result{}, errs.New(errs.CodeLimit, "external ACP session page exceeds 128 KiB")
-		}
-		return result, err
+		return taskResult(page, nil)
 	})
 }
 
@@ -104,7 +100,7 @@ func NewACPTaskBackend(agents map[string]core.ACPExternalConfig, maxConcurrent i
 	}
 	return &ACPTaskBackend{
 		Agents: maps.Clone(agents), MaxConcurrent: maxConcurrent,
-		sem:   make(chan struct{}, min(maxConcurrent, 32)),
+		sem:   make(chan struct{}, maxConcurrent),
 		tasks: map[string]*externalTask{}, names: map[string]*externalTask{},
 	}
 }
@@ -112,9 +108,6 @@ func NewACPTaskBackend(agents map[string]core.ACPExternalConfig, maxConcurrent i
 func (b *ACPTaskBackend) Spawn(ctx context.Context, request TaskSpec) (TaskInfo, error) {
 	if strings.TrimSpace(request.Name) == "" || strings.TrimSpace(request.Message) == "" || request.Fork || request.Model != "" || request.Reasoning != "" {
 		return TaskInfo{}, errs.New(errs.CodeInvalidArgument, "invalid external task or unsupported model or history override")
-	}
-	if len(request.Message) > 256<<10 {
-		return TaskInfo{}, errs.New(errs.CodeLimit, "external task brief is too large")
 	}
 	if err := validateTaskSpec(request); err != nil {
 		return TaskInfo{}, err
@@ -170,7 +163,7 @@ func (b *ACPTaskBackend) Spawn(ctx context.Context, request TaskSpec) (TaskInfo,
 		entry.mode = prompt.Execute
 	}
 	b.mu.Lock()
-	if len(b.tasks) >= 256 || b.names[request.Name] != nil {
+	if b.names[request.Name] != nil {
 		b.mu.Unlock()
 		stop()
 		return TaskInfo{}, errors.Join(errs.ErrConflict, agent.Close(context.WithoutCancel(ctx), sessionID))
@@ -257,8 +250,14 @@ func (entry *externalTask) prompt(input externalInput) (string, string, error) {
 func (b *ACPTaskBackend) execute(entry *externalTask, input externalInput) {
 	for {
 		status, text, err := entry.prompt(input)
+		paged, saveErr := core.PageOutput(entry.ctx, text)
+		if saveErr != nil {
+			status, err = "failed", errors.Join(err, saveErr)
+			paged = text
+		}
 		b.mu.Lock()
-		entry.info.Status, entry.info.Result, entry.info.Error = status, text, ""
+		entry.info.paged = paged != text
+		entry.info.Status, entry.info.Result, entry.info.Error = status, paged, ""
 		entry.mode = ""
 		if err != nil {
 			entry.info.Error = err.Error()
@@ -286,9 +285,6 @@ func (b *ACPTaskBackend) Send(ctx context.Context, target, text string, follow b
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if len(text) > 256<<10 {
-		return errs.New(errs.CodeLimit, "external message is too large")
-	}
 	entry := b.lookup(target)
 	if entry == nil {
 		return errs.ErrNotFound
@@ -302,9 +298,6 @@ func (b *ACPTaskBackend) Send(ctx context.Context, target, text string, follow b
 	if entry.run {
 		if !follow {
 			return errs.ErrUnsupported
-		}
-		if len(entry.pending) >= 32 {
-			return errs.New(errs.CodeLimit, "external message queue is full")
 		}
 		entry.pending = append(entry.pending, input)
 		return nil
@@ -337,8 +330,8 @@ func (b *ACPTaskBackend) Wait(ctx context.Context, target string, timeout time.D
 	if done == nil || !running {
 		return info, nil
 	}
-	if timeout <= 0 || timeout > 10*time.Minute {
-		timeout = 10 * time.Minute
+	if timeout <= 0 {
+		timeout = core.ToolLimitsFrom(ctx).TaskWait
 	}
 	timer := time.NewTimer(timeout)
 	defer timer.Stop()
@@ -346,7 +339,7 @@ func (b *ACPTaskBackend) Wait(ctx context.Context, target string, timeout time.D
 	case <-ctx.Done():
 		return info, ctx.Err()
 	case <-timer.C:
-		return info, errors.New("acp: wait timed out")
+		return info, context.DeadlineExceeded
 	case <-done:
 		b.mu.Lock()
 		info = entry.info

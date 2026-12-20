@@ -2,7 +2,6 @@ package agent
 
 import (
 	"encoding/base64"
-	"errors"
 	"fmt"
 	"reflect"
 	"strings"
@@ -225,7 +224,7 @@ func TestComposerChatModelInputs(t *testing.T) {
 	}
 }
 
-func TestComposerReferenceLimitsCountDistinctSources(t *testing.T) {
+func TestComposerReferenceDeduplicatesWithoutCountLimit(t *testing.T) {
 	s, space, page := testKnowledge(t, "instructions")
 	ctx := t.Context()
 	chat := ordinaryTest(t, s)
@@ -250,12 +249,19 @@ func TestComposerReferenceLimitsCountDistinctSources(t *testing.T) {
 			t.Fatalf("withdraw: %+v, %v", withdrawn.Withdrawn, err)
 		}
 	}
-	var tooMany composer.Content
+	var distinct composer.Content
 	for i := range 101 {
-		tooMany.Parts = append(tooMany.Parts, composer.Part{Skill: &composer.Skill{Name: "Review", Path: fmt.Sprintf("/pack/%d/SKILL.md", i)}})
+		distinct.Parts = append(distinct.Parts, composer.Part{Skill: &composer.Skill{Name: "Review", Path: fmt.Sprintf("/pack/%d/SKILL.md", i)}})
 	}
-	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{ComposerContent: &tooMany}); !errors.Is(err, ErrInvalid) {
+	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{ComposerContent: &distinct, Mode: "queue"}); err != nil {
 		t.Fatalf("101 distinct skills: %v", err)
+	}
+	pending := queueTest(t, s, chat.ID)
+	if len(pending.Messages) != 1 || len(pending.Messages[0].Skills) != 101 {
+		t.Fatal("distinct skills were not preserved")
+	}
+	if _, err := s.ChangeQueue(ctx, "one", chat.ID, pending.Messages[0].ID, "remove", pending.Version); err != nil {
+		t.Fatal(err)
 	}
 	if err := s.Stop(ctx, "one", chat.ID, false, first.TurnID); err != nil {
 		t.Fatal(err)

@@ -193,10 +193,10 @@ func (s *Service) deliver(ctx context.Context, binding Binding, adapter wire.Sen
 	started := time.Now()
 	send, cancel := context.WithTimeout(ctx, channelDeliveryTimeout)
 	options, err := s.deliveryOptions(send, binding, adapter, delivery, conversationID)
-	if err == nil {
-		err = s.sendOutput(send, ctx, binding, adapter, delivery.ID, options, delivery.Body, delivery.Files, int(delivery.Progress))
-	}
 	cancel()
+	if err == nil {
+		err = s.sendOutput(ctx, binding, adapter, delivery.ID, options, delivery.Body, delivery.Files, int(delivery.Progress))
+	}
 	status := "delivered"
 	switch {
 	case errors.Is(err, wire.ErrUnavailable):

@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
-	"unicode/utf8"
 )
 
 func TestReasoningPreviewPhases(t *testing.T) {
@@ -166,15 +165,14 @@ func TestReasoningLimitsAndEmptyContent(t *testing.T) {
 	if reasoning.text() != "\u6b63\u6587" || reasoning.revision != 1 {
 		t.Fatal("content did not replace summary")
 	}
-	reasoning.store("one", 0, strings.Repeat("\u6587", maxReasoningBytes), true, false, nil)
-	reasoning.store("two", 0, "more", false, false, nil)
-	if got := reasoning.text(); len(got) > maxReasoningBytes || !utf8.ValidString(got) {
-		t.Fatalf("invalid clipped content: %d bytes", len(got))
+	want := strings.Repeat("文", 16<<10)
+	reasoning.store("one", 0, want, true, false, nil)
+	reasoning.store("two", 32, "more", false, false, nil)
+	if got := reasoning.text(); got != want+"\n\nmore" {
+		t.Fatalf("missing content: %d bytes", len(got))
 	}
-	for _, index := range []int{-1, 32} {
-		if reasoning.store("invalid", index, "text", true, true, nil) {
-			t.Fatal("accepted invalid index")
-		}
+	if reasoning.store("invalid", -1, "text", true, true, nil) {
+		t.Fatal("accepted invalid index")
 	}
 	if reasoning.store("", 0, "text", true, true, nil) {
 		t.Fatal("accepted missing ID")

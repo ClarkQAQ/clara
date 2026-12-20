@@ -39,7 +39,7 @@ function readPlanSteps(event: Event): PlanStep[] | undefined {
   } catch { /* Older plan events may have no usable snapshot. */ }
 }
 
-type ProcessItem =
+export type ProcessItem =
   | {kind: 'team'; events: Event[]}
   | {kind: 'tools'; events: Event[]}
   | {kind: 'plan'; event: Event; steps: PlanStep[]}
@@ -47,12 +47,45 @@ type ProcessItem =
   | {kind: 'activity'; event: Event}
   | ReasoningItem
 
-export function processItems(events: Event[], active: boolean, finalText?: string, steeringMessages?: ReadonlyMap<string, ReactNode>) {
+function isProgress(event: Event) {
+  return event.kind === 'progress' || event.kind === 'step.text'
+}
+
+type ProcessSection = {key: string; message?: Event; details: ProcessItem[]}
+
+function processSections(items: ProcessItem[], beforePage: bigint) {
+  let section: ProcessSection = {key: 'start', details: []}
+  const sections = [section]
+  let awaitingProgress = true
+  const lastSteer = items.findLastIndex(item => item.kind === 'activity' && item.event.kind === 'steer')
+  for (const [index, item] of items.entries()) {
+    if (item.kind === 'activity') {
+      const {event} = item
+      const steer = event.kind === 'steer'
+      if (steer || (awaitingProgress && event.sequence > beforePage && isProgress(event) && event.text.trim())) {
+        // Anchor details to the preceding message so new input keeps open tools mounted.
+        section = {key: String(event.sequence), details: []}
+        sections.push(section)
+        awaitingProgress = steer
+        if (steer || index < lastSteer) {
+          section.message = event
+          continue
+        }
+      }
+    }
+    section.details.push(item)
+  }
+  return sections
+}
+
+export function processItems(events: Event[], active: boolean, finalText?: string, steeringMessages?: ReadonlyMap<string, ReactNode>, userStopped = false) {
   const ordered: Event[] = []
   const results = new Map<bigint, Event>()
   const pendingTools = new Map<bigint, NonNullable<Event['tool']>>()
   const reasoningSteps = new Map<bigint, bigint>()
   let preview: ReasoningItem | undefined
+  let beforePage = 0n
+  let hasSteer = false
   let stepStart = 0
   let modelStep = 0n
   let liveText = ''
@@ -82,7 +115,12 @@ export function processItems(events: Event[], active: boolean, finalText?: strin
         liveText = ''
         break
       case 'steer':
-        if (!steeringMessages?.has(event.text)) break
+        if (!steeringMessages?.has(event.text)) {
+          // A message page can start partway through a turn whose events are already loaded.
+          if (!hasSteer) beforePage = event.sequence
+          break
+        }
+        hasSteer = true
         // Keep leading inputs ahead of late step.text without moving progress past tools.
         if (ordered.length === stepStart) stepStart++
         ordered.push(event)
@@ -137,13 +175,22 @@ export function processItems(events: Event[], active: boolean, finalText?: strin
   const items: ProcessItem[] = []
   const questions = new Map<bigint, Extract<ProcessItem, {kind: 'question'}>>()
   let legacyQuestion: Extract<ProcessItem, {kind: 'question'}> | undefined
-  const repeatedFinal = finalText ? ordered.findLast(event => (event.kind === 'step.text' || event.kind === 'progress') && event.text === finalText) : undefined
+  const lastSteer = ordered.findLastIndex(event => event.kind === 'steer')
+  // Stopping can save an earlier progress message as the reply. Keep it in its original position.
+  const repeatedFinal = finalText ? ordered.findLast((event, i) =>
+    (userStopped || i > lastSteer) && isProgress(event) && event.text === finalText) : undefined
   const hasTeam = ordered.some(event=>event.kind==='team')
   let team: Extract<ProcessItem,{kind:'team'}> | undefined
   let latestPlan: bigint | undefined
   for (const event of ordered) {
     if (hasTeam && (event.kind==='task' || teamControl(event.tool?.name) && results.get(event.sequence)?.tool?.status!=='failed')) continue
-    if (event.kind==='team' || event.kind==='runtime') {
+    if (event.kind === 'runtime') {
+      items.push({kind: 'team', events: [event]})
+      team = undefined
+      continue
+    }
+    // A task can start before a follow-up and finish after it.
+    if (event.kind === 'team') {
       if (!team) {
         team={kind:'team',events:[]}
         items.push(team)
@@ -151,8 +198,8 @@ export function processItems(events: Event[], active: boolean, finalText?: strin
       team.events.push(event)
       continue
     }
-    if (event.kind==='resume') team=undefined
-    if (event === repeatedFinal) continue
+    if (event.kind === 'resume') team = undefined
+    if (!userStopped && event === repeatedFinal) continue
     if (isQuestionEvent(event)) {
       const item = {kind: 'question', event} as const
       questions.set(event.sequence, item)
@@ -178,12 +225,18 @@ export function processItems(events: Event[], active: boolean, finalText?: strin
         items.push({kind: 'plan', event, steps})
       } else items.push({kind: 'activity', event})
     } else if (event.kind === 'reasoning.summary' || event.kind === 'reasoning.text') {
-      items.push({kind: 'reasoning', step: reasoningSteps.get(event.sequence) ?? event.sequence, text: event.text, streaming: false})
+      const step = reasoningSteps.get(event.sequence) ?? event.sequence
+      const last = items.at(-1)
+      if (last?.kind === 'reasoning' && last.step === step) last.text += event.text
+      else items.push({kind: 'reasoning', step, text: event.text, streaming: false})
     } else {
       items.push({kind: 'activity', event})
     }
   }
   const streamingReasoning = !!preview?.streaming && !liveText
   if (preview) items.push({...preview, streaming: streamingReasoning})
-  return {items, results, liveText, streamingReasoning, pendingTools, modelStep, latestPlan}
+  return {
+    sections: processSections(items, beforePage), inlineFinal: userStopped ? repeatedFinal : undefined,
+    results, liveText, streamingReasoning, pendingTools, modelStep, latestPlan,
+  }
 }

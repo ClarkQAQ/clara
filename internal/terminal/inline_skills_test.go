@@ -77,7 +77,8 @@ func TestSkillsMoveWithImagesAndRestoredDrafts(t *testing.T) {
 	}
 	var appended editor
 	appended.insertSkill("alpha")
-	if !a.editor.appendDraft(appended) || len(a.editor.skills) != 2 {
+	a.editor.appendDraft(appended)
+	if len(a.editor.skills) != 2 {
 		t.Fatal("appending draft lost skill tokens")
 	}
 	for _, span := range a.editor.skills {

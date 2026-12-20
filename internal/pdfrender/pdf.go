@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"image/jpeg"
 	"sync"
-	"time"
 
 	"github.com/klippa-app/go-pdfium"
 	"github.com/klippa-app/go-pdfium/references"
@@ -18,9 +17,7 @@ import (
 )
 
 const (
-	MaxDimension   = 2048
 	jpegQuality    = 85
-	workerTimeout  = 30 * time.Second
 	maxPoolWorkers = 2
 )
 
@@ -53,8 +50,8 @@ func RenderPage(ctx context.Context, data []byte, page, width, height int) (Page
 	if page < 1 {
 		return PageImage{}, errors.New("PDF page numbers start at 1")
 	}
-	if width < 1 || height < 1 || max(width, height) > MaxDimension {
-		return PageImage{}, fmt.Errorf("PDF image dimensions must be between 1 and %d pixels", MaxDimension)
+	if width < 1 || height < 1 {
+		return PageImage{}, errors.New("PDF image dimensions must be positive")
 	}
 	return withDocument(ctx, data, func(instance pdfium.Pdfium, document references.FPDF_DOCUMENT, count int) (PageImage, error) {
 		if page > count {
@@ -90,9 +87,7 @@ func withDocument[T any](ctx context.Context, data []byte, use func(pdfium.Pdfiu
 	if err != nil {
 		return zero, fmt.Errorf("start the PDF engine: %w", err)
 	}
-	acquire, cancel := context.WithTimeout(ctx, workerTimeout)
-	instance, err := pool.GetInstanceWithContext(acquire)
-	cancel()
+	instance, err := pool.GetInstanceWithContext(ctx)
 	if err != nil {
 		return zero, fmt.Errorf("acquire a PDF worker: %w", err)
 	}

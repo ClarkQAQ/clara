@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import type { Automation, AutomationMessage } from '../../../rpc/cloud/v1/integrations_pb'
+import { getLimits } from '../../../shared/api/limits'
 import { api } from '../../../shared/api/api'
 import { useErrorReporter } from '../../../shared/errors/error-provider'
 import { DisplayError } from '../../../shared/errors/errors'
@@ -93,6 +94,9 @@ function AddMessageDialog({ automationId, close, added }: { automationId: string
   return <EditDialog title="添加消息" close={close} submit="添加" save={data => {
     const input = { subject: field(data, 'subject'), topic: field(data, 'topic'), body: field(data, 'body') }
     if (!input.body) throw new DisplayError('请输入正文')
+    const {inbox_bytes} = getLimits()
+    const size = new TextEncoder().encode(input.subject + input.topic + input.body).length
+    if (size > inbox_bytes) throw new DisplayError(`消息超过 ${inbox_bytes} 字节`)
     const content = JSON.stringify(input)
     if (attempt.current?.data === content && attempt.current.promise) return attempt.current.promise
     const requestId = attempt.current?.data === content ? attempt.current.id : crypto.randomUUID()

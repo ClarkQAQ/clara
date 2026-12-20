@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -254,5 +255,48 @@ func TestAsyncQuestionRecoveryUsesStoredDeadline(t *testing.T) {
 	}
 	if err := s.Answer(ctx, "one", chat.ID, j.turn, sequence, map[string]string{"text": "\u8fdf\u5230\u7684\u7b54\u6848"}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestQuestionAnswerUTF8ByteLimits(t *testing.T) {
+	limit := 32 << 10
+	questions := []question{{ID: "q"}}
+	for _, value := range []string{strings.Repeat("a", limit), strings.Repeat("中", limit/3) + "AB", strings.Repeat("🧭", limit/4)} {
+		for _, size := range []int{limit - 1, limit, limit + 1} {
+			answer := value
+			if size < limit {
+				answer = strings.Repeat("z", size)
+			}
+			if size > limit {
+				answer += "x"
+			}
+			got, err := validateQuestionAnswers(questions, map[string]string{"q": answer}, QuestionAnswerOptions{}, limit)
+			if size > limit && err == nil || size <= limit && (err != nil || got["q"] != answer) {
+				t.Fatalf("at %d bytes: %v", size, err)
+			}
+		}
+	}
+}
+
+func TestQuestionValidationAcceptsLargeGroupsAndChecksEveryChoice(t *testing.T) {
+	var in questionInput
+	if in.validate() == nil {
+		t.Fatal("empty question group accepted")
+	}
+	for i := range 9 {
+		id := strconv.Itoa(i)
+		in.Questions = append(in.Questions, question{ID: id, Text: id})
+	}
+	last := &in.Questions[8]
+	for i := range 17 {
+		last.Options = append(last.Options, strconv.Itoa(i))
+	}
+	last.Recommended = last.Options[16]
+	if err := in.validate(); err != nil {
+		t.Fatal(err)
+	}
+	last.Options = append(last.Options, " ")
+	if in.validate() == nil {
+		t.Fatal("empty trailing choice accepted")
 	}
 }

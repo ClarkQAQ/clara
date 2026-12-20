@@ -60,7 +60,7 @@ export function useStartConversation({navigationVersion, dockState, temporarySes
         submission.conversation = {...submission.conversation, planMode}
       }
       if (session && temporary.current !== session) return
-      await api.sendMessage({id, text, requestId, attachmentPaths:paths, ...options, modelSelection:modelChoice})
+      await api.sendMessage({id, text:options.composerContent ? '' : text, requestId, attachmentPaths:paths, ...options, modelSelection:modelChoice})
       const firstLine = text.trim().split('\n', 1)[0] || paths[0]?.split('/').at(-1)
       const opened = {...submission.conversation, modelAlias: modelChoice.alias, reasoningEffort: modelChoice.effort, runtimeMode: modelChoice.runtimeMode ?? '',
         title: firstLine ? Array.from(firstLine).slice(0, 36).join('') : submission.conversation.title}

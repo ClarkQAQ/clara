@@ -148,7 +148,7 @@ export function Chat(props: ChatProps) {
     if (modelSave) await modelSave
     // Wait for the rewrite to own the conversation before submitting the queued message.
     if (contextRequestRef.current) await contextRequestRef.current.started
-    const result = await (conversation.clara ? api.sendClaraMessage : api.sendMessage)({id:conversation.id, text, requestId, attachmentPaths:paths, ...options, modelSelection:choice})
+    const result = await (conversation.clara ? api.sendClaraMessage : api.sendMessage)({id:conversation.id, text:options.composerContent ? '' : text, requestId, attachmentPaths:paths, ...options, modelSelection:choice})
     if (result.status !== 'removed') {
       acknowledge?.(result.messageId)
       if (!conversation.clara && (editableInput || retryTurnId || retryMessageId || turns.some(turn => turn.continueSequence > 0n))) void refreshTimeline()

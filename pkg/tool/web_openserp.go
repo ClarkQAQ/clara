@@ -31,7 +31,7 @@ func NewOpenSERP(config OpenSERPConfig) (*OpenSERP, error) {
 }
 
 func (o *OpenSERP) Search(ctx context.Context, request Request) (Response, error) {
-	request, err := normalizeWebSearchRequest(request)
+	request, err := normalizeWebSearchRequest(ctx, request)
 	if err != nil {
 		return Response{}, err
 	}

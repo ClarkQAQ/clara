@@ -2,6 +2,7 @@ package coding
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -111,5 +112,24 @@ func TestConcurrentSkillPreferencesAndInvalidState(t *testing.T) {
 	}
 	if _, err := c.Skills(t.Context()); err == nil {
 		t.Fatal("invalid preferences silently enabled skills")
+	}
+}
+
+func TestDiscoveryIncludesSkill257AfterDisabledEntry(t *testing.T) {
+	c, h := testHost(t, t.TempDir(), DemoModel{})
+	root := filepath.Join(h.Config.Home, "skills")
+	for i := range 257 {
+		installSkill(t, root, fmt.Sprintf("skill-%03d", i), "workflow")
+	}
+	all, err := c.ManageSkills(t.Context())
+	if err != nil || len(all) != 257 {
+		t.Fatalf("found %d skills: %v", len(all), err)
+	}
+	if err := c.SetSkillEnabled(t.Context(), all[0].Source, false); err != nil {
+		t.Fatal(err)
+	}
+	skills, err := c.Skills(t.Context())
+	if err != nil || len(skills) != 256 || skills[0].Name != "skill-001" || skills[len(skills)-1].Name != "skill-256" {
+		t.Fatalf("found %d enabled skills: %v", len(skills), err)
 	}
 }

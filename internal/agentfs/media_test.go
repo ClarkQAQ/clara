@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"clara/internal/asr"
+	"clara/internal/runtimesettings"
 	"clara/internal/speech"
 )
 
@@ -79,11 +80,12 @@ func TestBashMediaWorkspace(t *testing.T) {
 	if result.IsError || result.Content != "Exit 0\n16000\n" {
 		t.Fatalf("probe saved clip: %+v", result)
 	}
-	source, err := files.ReadFileSource(ctx, "/mnt/space/clip.wav", asr.MaxFileBytes)
+	source, err := files.ReadFileSource(ctx, "/mnt/space/clip.wav", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := asr.Parse(source.Data); err != nil {
+	limits := runtimesettings.ToolLimits{}.Effective()
+	if _, err := asr.Parse(source.Data, limits.ASRBytes, limits.ASRSeconds); err != nil {
 		t.Fatalf("ASR rejected clip: %v", err)
 	}
 	clip, err := speech.DecodeWAV(source.Data)

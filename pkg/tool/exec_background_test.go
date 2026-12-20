@@ -201,7 +201,7 @@ func TestLegacyCommandWaitRejectedBeforeExecution(t *testing.T) {
 	}
 }
 
-func TestCompletedTerminalCacheIsBoundedAndNotifiesOnlyChanges(t *testing.T) {
+func TestCompletedTerminalKeepsUnreadOutputAndNotifiesOnlyChanges(t *testing.T) {
 	runner := &snapshotFixtureRunner{}
 	commands := tool.NewCommands(runner)
 	defer commands.Close()
@@ -226,12 +226,12 @@ func TestCompletedTerminalCacheIsBoundedAndNotifiesOnlyChanges(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if len(commands.Terminals()) != 32 || notifications.Load() != 34 {
+	if len(commands.Terminals()) != 34 || notifications.Load() != 34 {
 		t.Fatalf("cache %d, notifications %d", len(commands.Terminals()), notifications.Load())
 	}
-	missing := callTool(t, commands.WriteStdin(), map[string]any{"session_id": oldest})
-	if !missing.IsError {
-		t.Fatal("oldest completed entry was not evicted")
+	first := callTool(t, commands.WriteStdin(), map[string]any{"session_id": oldest})
+	if first.IsError || !strings.Contains(first.Content, "retained output") {
+		t.Fatal(first)
 	}
 	retained := callTool(t, commands.WriteStdin(), map[string]any{"session_id": latest})
 	if retained.IsError || !strings.Contains(retained.Content, "retained output") {

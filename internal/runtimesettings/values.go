@@ -17,10 +17,11 @@ var (
 )
 
 type Values struct {
-	Revision int64   `json:"revision"`
-	Account  Account `json:"account"`
-	Agent    Agent   `json:"agent"`
-	Storage  Storage `json:"storage"`
+	Overrides Limits  `json:"limit_overrides,omitzero"`
+	Revision  int64   `json:"revision"`
+	Account   Account `json:"account"`
+	Agent     Agent   `json:"agent"`
+	Storage   Storage `json:"storage"`
 }
 
 type Account struct {
@@ -76,7 +77,7 @@ func Defaults() Values {
 			TickInterval:         2 * time.Hour,
 		},
 		Storage: Storage{
-			MaxFileBytes:   32 << 20,
+			MaxFileBytes:   128 << 20,
 			TrashRetention: 7 * 24 * time.Hour,
 		},
 	}
@@ -93,6 +94,9 @@ func DefaultSpeech() Speech {
 }
 
 func (v *Values) normalize() error {
+	if err := v.Overrides.Apply(v.Overrides.Entries()); err != nil {
+		return err
+	}
 	for _, rule := range []struct {
 		invalid bool
 		reason  string

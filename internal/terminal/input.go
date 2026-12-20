@@ -13,8 +13,6 @@ type key struct {
 	text string
 }
 
-const inputLimit = 256 << 10
-
 var pasteEnd = []byte("\x1b[201~")
 
 func keyboardMode() (enable, restore string) {
@@ -114,8 +112,7 @@ func (d *decoder) feed(data []byte, timeout bool, emit func(key)) {
 }
 
 func (d *decoder) addPaste(data []byte) {
-	room := inputLimit - len(d.paste)
-	d.paste = append(d.paste, data[:min(room, len(data))]...)
+	d.paste = append(d.paste, data...)
 }
 
 func sequenceKey(sequence string) string {

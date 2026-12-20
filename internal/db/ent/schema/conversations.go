@@ -60,6 +60,7 @@ func (Conversation) Fields() []ent.Field {
 func (Conversation) Edges() []ent.Edge {
 	return []ent.Edge{
 		edge.From("account", Account.Type).Ref("conversations").Field("account_id").Unique().Required(),
+		edge.To("tool_outputs", ToolOutput.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("run_usage", AgentContextRunUsage.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("agent_contexts", AgentContext.Type).Unique().Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("context_operations", ContextOperation.Type).Annotations(entsql.OnDelete(entsql.Cascade)),

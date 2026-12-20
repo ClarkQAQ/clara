@@ -62,8 +62,8 @@ function Slides({data, editable, onDraft, onEditableData, readOnly}: OfficeConte
 export default function PPTXContent(props: OfficeContentProps) {
   const inspection = useMemo(() => {
     try {return inspectOfficeFile(props.data, 'pptx')}
-    catch {return undefined}
+    catch (error) {return error instanceof DisplayError ? error.message : '无法预览此演示文稿'}
   }, [props.data])
-  if (!inspection) return <p role="status">无法预览此演示文稿</p>
+  if (typeof inspection === 'string') return <p role="status">{inspection}</p>
   return <Slides {...props} readOnly={inspection.readOnly} />
 }

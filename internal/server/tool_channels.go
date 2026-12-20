@@ -47,7 +47,7 @@ func (s *Server) ListToolChannels(ctx context.Context, req *connect.Request[v1.L
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
-	out := &v1.ListToolChannelsResponse{BillingCurrency: svc.Wallet.Currency}
+	out := &v1.ListToolChannelsResponse{DefaultLimits: runtimesettings.ToolLimits{}.Effective().Entries(), BillingCurrency: svc.Wallet.Currency}
 	for _, ch := range channels {
 		out.Channels = append(out.Channels, asToolChannel(ch))
 	}
@@ -90,7 +90,7 @@ func (s *Server) DeleteToolChannel(ctx context.Context, req *connect.Request[v1.
 }
 
 func asToolChannel(c toolchannel.Channel) *v1.ToolChannel {
-	out := &v1.ToolChannel{Id: c.ID, Revision: c.Revision, Name: c.Name, Kind: c.Kind, Provider: c.Provider, Endpoint: c.Endpoint, Enabled: c.Enabled,
+	out := &v1.ToolChannel{LimitOverrides: c.Limits.Entries(), Id: c.ID, Revision: c.Revision, Name: c.Name, Kind: c.Kind, Provider: c.Provider, Endpoint: c.Endpoint, Enabled: c.Enabled,
 		HasSecret: c.HasSecret, Price: c.Price, FetchEnabled: c.FetchEnabled, FetchPrice: c.FetchPrice, WsUrl: c.WSURL, FilterMarkdown: c.FilterMarkdown}
 	if c.Kind == toolchannel.Speech {
 		v := c.Voice
@@ -108,6 +108,9 @@ func parseToolChannel(c *v1.ToolChannel) (toolchannel.Channel, error) {
 	}
 	ch := toolchannel.Channel{ID: c.Id, Revision: c.Revision, Name: c.Name, Kind: c.Kind, Provider: c.Provider, Endpoint: c.Endpoint, Enabled: c.Enabled,
 		Price: c.Price, FetchEnabled: c.FetchEnabled, FetchPrice: c.FetchPrice, WSURL: c.WsUrl, FilterMarkdown: c.FilterMarkdown}
+	if err := ch.Limits.Apply(c.LimitOverrides); err != nil {
+		return ch, err
+	}
 	if ch.Kind == toolchannel.Speech {
 		ch.Voice = runtimesettings.DefaultSpeech()
 		if v := c.Voice; v != nil {

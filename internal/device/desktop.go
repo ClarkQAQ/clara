@@ -42,6 +42,28 @@ type Desktop struct {
 	Home, Shell                   string
 }
 
+type desktopReply struct {
+	done   chan appwire.DesktopResponse
+	stream bool
+	output []byte
+}
+
+// accept is called under desktopLink.mu. The final offset also detects a
+// missing last chunk even when the command itself returned exit code zero.
+func (r *desktopReply) accept(frame appwire.DesktopResponse) bool {
+	if r.stream {
+		if frame.Offset != int64(len(r.output)) || frame.More && len(frame.Data) == 0 {
+			frame.Code, frame.Error = errs.CodeInternal, "Incomplete desktop command output (stream offset mismatch)."
+		} else if frame.More && frame.Code == "" {
+			r.output = append(r.output, frame.Data...)
+			return false
+		}
+		frame.Output = string(r.output)
+	}
+	r.done <- frame
+	return true
+}
+
 type desktopLink struct {
 	ctx     context.Context
 	cancel  context.CancelFunc
@@ -53,7 +75,7 @@ type desktopLink struct {
 	mu       sync.Mutex
 	enabled  bool
 	sequence uint64
-	pending  map[uint64]chan appwire.DesktopResponse
+	pending  map[uint64]*desktopReply
 }
 
 func (h *desktopHub) lookup(key desktopKey) *desktopLink {
@@ -223,7 +245,7 @@ func (s *Service) ServeDesktop(parent context.Context, login *ent.Session, conn 
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
 	key := desktopKey{login.AccountID, login.ClientID}
-	link := &desktopLink{ctx: ctx, cancel: cancel, conn: conn, session: login.ID, verify: verify, pending: make(map[uint64]chan appwire.DesktopResponse)}
+	link := &desktopLink{ctx: ctx, cancel: cancel, conn: conn, session: login.ID, verify: verify, pending: make(map[uint64]*desktopReply)}
 	helloCtx, stop := context.WithTimeout(ctx, 10*time.Second)
 	err := wsjson.Read(helloCtx, conn, &link.hello)
 	stop()
@@ -243,9 +265,8 @@ func (s *Service) ServeDesktop(parent context.Context, login *ent.Session, conn 
 			return
 		}
 		link.mu.Lock()
-		if reply := link.pending[response.ID]; reply != nil {
+		if reply := link.pending[response.ID]; reply != nil && reply.accept(response) {
 			delete(link.pending, response.ID)
-			reply <- response
 		}
 		link.mu.Unlock()
 	}
@@ -301,7 +322,7 @@ func (l *desktopLink) setEnabled(enabled bool) {
 	if !enabled {
 		for id, reply := range l.pending {
 			delete(l.pending, id)
-			reply <- appwire.DesktopResponse{Code: errs.CodeCancelled, Error: errPaused.Error()}
+			reply.done <- appwire.DesktopResponse{Output: string(reply.output), Code: errs.CodeCancelled, Error: errPaused.Error()}
 		}
 	}
 	_ = l.send(appwire.DesktopRequest{Method: "state", Enabled: enabled})
@@ -315,7 +336,7 @@ func (l *desktopLink) call(ctx context.Context, request appwire.DesktopRequest) 
 	if err := l.check(ctx); err != nil {
 		return empty, err
 	}
-	reply := make(chan appwire.DesktopResponse, 1)
+	reply := &desktopReply{done: make(chan appwire.DesktopResponse, 1), stream: request.OutputChunks}
 	l.mu.Lock()
 	if !l.enabled {
 		l.mu.Unlock()
@@ -357,12 +378,15 @@ func (l *desktopLink) call(ctx context.Context, request appwire.DesktopRequest) 
 		}
 	}
 	select {
-	case response := <-reply:
+	case response := <-reply.done:
 		if response.Code != "" {
-			return empty, errs.New(response.Code, response.Error)
+			return response, errs.New(response.Code, response.Error)
 		}
 		return response, nil
 	case <-l.ctx.Done():
+		l.mu.Lock()
+		empty.Output = string(reply.output)
+		l.mu.Unlock()
 		return empty, errOffline
 	case <-ctx.Done():
 		return empty, ctx.Err()

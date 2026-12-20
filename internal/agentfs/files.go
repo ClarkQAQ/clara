@@ -235,7 +235,10 @@ func access[T any](ctx context.Context, f Files, value corefs.Path,
 }
 
 func localFileError(err error) error {
+	var size *blob.FileSizeError
 	switch {
+	case errors.As(err, &size):
+		return errs.Wrap(errs.CodeInvalidArgument, size.Error(), err)
 	case errors.Is(err, fs.ErrNotExist):
 		return errs.Wrap(errs.CodeNotFound, "path not found", err)
 	case errors.Is(err, fs.ErrExist):
@@ -328,8 +331,8 @@ func (f Files) readLocalFile(ctx context.Context, name string) ([]byte, error) {
 }
 
 func (f Files) ReadFile(ctx context.Context, value corefs.Path, limit int64) ([]byte, error) {
-	if limit <= 0 || limit > f.Store.MaxFileBytes() {
-		limit = f.Store.MaxFileBytes()
+	if limit <= 0 || limit > f.Store.MaxUploadBytes() {
+		limit = f.Store.MaxUploadBytes()
 	}
 	return access(ctx, f, value, func(name string) ([]byte, error) {
 		body, err := f.readLocalFile(ctx, name)
@@ -338,12 +341,18 @@ func (f Files) ReadFile(ctx context.Context, value corefs.Path, limit int64) ([]
 		}
 		return body, err
 	}, func(files corefs.FS, target Target) ([]byte, error) {
-		return files.ReadFile(ctx, corefs.Path(target.Path), limit)
+		body, err := files.ReadFile(ctx, corefs.Path(target.Path), limit)
+		if err == nil {
+			if err := f.Store.CheckFile(body); err != nil {
+				return nil, err
+			}
+		}
+		return body, err
 	})
 }
 
 func (f Files) ReadAt(ctx context.Context, value corefs.Path, offset, limit int64) ([]byte, error) {
-	if offset < 0 || limit < 0 || limit > f.Store.MaxFileBytes() {
+	if offset < 0 || limit < 0 {
 		return nil, fs.ErrInvalid
 	}
 	return access(ctx, f, value, func(name string) ([]byte, error) {

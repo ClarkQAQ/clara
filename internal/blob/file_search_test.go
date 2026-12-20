@@ -33,8 +33,16 @@ func TestFileSearchPaginationBeyondLegacyLimit(t *testing.T) {
 		}
 	}
 	legacy, next, err := s.SearchFiles(ctx, "one", "/project", "report", "", 0)
-	if err != nil || len(legacy) != 500 || next != "" {
+	if err != nil || len(legacy) != 500 || next == "" {
 		t.Fatalf("legacy search: %d rows, cursor %q, %v", len(legacy), next, err)
+	}
+	end, next, err := s.SearchFiles(ctx, "one", "/project", "report", next, 0)
+	if err != nil || len(end) != count-500 || next != "" || end[0].Path != want[500] {
+		t.Fatalf("default continuation: %d rows, cursor %q, %v", len(end), next, err)
+	}
+	all, err := s.Search(ctx, "one", "/project", "report")
+	if err != nil || len(all) != count || all[count-1].Path != want[count-1] {
+		t.Fatalf("all results: %d rows, %v", len(all), err)
 	}
 	cursor := ""
 	for offset, limit := 0, 3; offset < count; limit = 20 {

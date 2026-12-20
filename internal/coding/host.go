@@ -65,6 +65,13 @@ func (h Host) OpenWithMCPProgress(ctx context.Context, workspace Workspace, stor
 	return h.open(ctx, workspace, store, ask, nil, report)
 }
 
+func (h Host) toolLimits(store *session.Store) core.ToolLimits {
+	cfg := h.Config.Tools
+	return core.ToolLimits{Timeout: time.Duration(cfg.DefaultTimeoutSeconds) * time.Second,
+		Parallel: cfg.Parallel, TaskWait: time.Duration(cfg.TaskWaitSeconds) * time.Second,
+		OutputBytes: cfg.OutputBytes, Store: store, WebQueryRunes: cfg.WebSearch.QueryRunes, WebResults: cfg.WebSearch.Results}
+}
+
 func (h Host) open(ctx context.Context, workspace Workspace, store *session.Store, ask *Questions, extra []mcp.ServerConfig, report func(mcp.StartupProgress)) (*Conversation, error) {
 	meta := store.Meta()
 	reloaded, err := h.Config.Reload(ctx, workspace.Cwd, workspace.Root)
@@ -94,6 +101,7 @@ func (h Host) open(ctx context.Context, workspace Workspace, store *session.Stor
 		}
 		store.SetPendingSelection(h.Config.ModelProvider, planEffort)
 	}
+	ctx = core.WithToolLimits(ctx, h.toolLimits(store))
 	lifetime, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	c := &Conversation{Host: h, Workspace: workspace, Store: store, Questions: ask,
 		plan: &toolapi.MemoryPlan{}, cancel: cancel}
@@ -107,11 +115,12 @@ func (h Host) open(ctx context.Context, workspace Workspace, store *session.Stor
 	c.model = model
 	c.commands = toolapi.NewCommands(observedRunner{runner{workspace, toolapi.NewLocal()}})
 	c.commands.Context = lifetime
+	c.commands.BufferBytes = h.Config.Tools.Exec.BufferBytes
 	c.commands.NoDefaultTimeout = true
 	files := workspace.files()
 	c.items = append(hostPathTools(files.All()), c.command(c.commands.ExecCommand(), "main"), c.command(c.commands.WriteStdin(), "main"),
 		toolapi.GetPlan(c.plan), toolapi.UpdatePlan(c.plan))
-	c.items = append(c.items, c.messageSearch())
+	c.items = append(c.items, c.messageSearch(), toolapi.ReadOutput())
 	webSearch, err := h.Config.WebSearchProvider()
 	if err != nil {
 		return cleanup(err)
@@ -138,7 +147,7 @@ func (h Host) open(ctx context.Context, workspace Workspace, store *session.Stor
 			return cleanup(err)
 		}
 	}
-	manager := toolapi.NewTaskManager(c.buildTask, 4, 3)
+	manager := toolapi.NewTaskManager(c.buildTask, h.Config.Tools.TaskConcurrency, 3)
 	allowed := make([]string, 0, len(c.items)+8)
 	for _, tool := range append(slices.Clone(c.items), taskTools(&toolapi.TaskScope{})...) {
 		allowed = append(allowed, tool.Info().Name)
@@ -178,7 +187,7 @@ func (h Host) open(ctx context.Context, workspace Workspace, store *session.Stor
 			args := append([]string{"__acp_exec", config.Command}, config.Args...)
 			configs[name] = core.ACPExternalConfig{Command: executable, Args: args, Cwd: workspace.Cwd, Env: config.Env}
 		}
-		c.external = toolapi.NewACPTaskBackend(configs, 2)
+		c.external = toolapi.NewACPTaskBackend(configs, h.Config.Tools.TaskConcurrency)
 		c.external.Event = func(ctx context.Context, e toolapi.TaskEvent) error {
 			e.RuntimeMode = c.Store.Meta().RuntimeMode
 			return c.recordTask(ctx, e)
@@ -523,6 +532,7 @@ type preparation struct {
 func (c *Conversation) prepare(inputMode prompt.Mode, role string, model modelapi.LanguageModel, registered []modelapi.AgentTool, plan *toolapi.MemoryPlan, foreground bool, options preparation) core.PrepareStepFunction {
 	base := prompt.Default("base")
 	return func(ctx context.Context, step core.PrepareStepFunctionOptions) (context.Context, core.PrepareStepResult, error) {
+		ctx = core.WithToolLimits(ctx, c.Host.toolLimits(c.Store))
 		mode := inputMode
 		if foreground {
 			ctx = toolapi.WithPlanMode(ctx, mode == prompt.Plan && role != "reviewer")

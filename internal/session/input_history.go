@@ -66,7 +66,7 @@ func ReadInputHistory(home string) ([]InputHistoryEntry, error) {
 			continue
 		}
 		var entry InputHistoryEntry
-		if len(line) > 2<<20 || json.Unmarshal(line, &entry) != nil || len(entry.Text) > 256<<10 || len(entry.Attachments) > 64 {
+		if json.Unmarshal(line, &entry) != nil {
 			invalid = true
 			continue
 		}
@@ -84,9 +84,6 @@ func ReadInputHistory(home string) ([]InputHistoryEntry, error) {
 }
 
 func AppendInputHistory(ctx context.Context, home string, entry InputHistoryEntry) error {
-	if len(entry.Text) > 256<<10 || len(entry.Attachments) > 64 {
-		return errors.New("input history entry exceeds its limit")
-	}
 	if entry.Text == "" && len(entry.Attachments) == 0 {
 		return nil
 	}
@@ -120,8 +117,8 @@ func AppendInputHistory(ctx context.Context, home string, entry InputHistoryEntr
 		if err != nil {
 			return err
 		}
-		if len(line) > 2<<20 {
-			return errors.New("input history entry exceeds 2 MiB")
+		if len(line)+1 > maxInputHistoryBytes {
+			return errors.New("encoded input history entry exceeds 4 MiB")
 		}
 		if size+len(line)+1 > maxInputHistoryBytes {
 			break

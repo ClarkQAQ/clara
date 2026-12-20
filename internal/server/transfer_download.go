@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"io/fs"
@@ -32,10 +31,8 @@ func (s *Server) prepareTransferDownload(w http.ResponseWriter, r *http.Request,
 		Target  transferTarget `json:"target"`
 		Purpose string         `json:"purpose"`
 	}
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 128<<10))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&request); err != nil || decoder.Decode(new(any)) != io.EOF {
-		s.libraryError(w, r, fs.ErrInvalid)
+	if err := decodeTransferJSON(r, &request, false); err != nil {
+		s.libraryError(w, r, err)
 		return
 	}
 	result, err := s.issueTransferDownload(r.Context(), account, request.Target, request.Purpose)
@@ -57,8 +54,7 @@ func (s *Server) issueTransferDownload(ctx context.Context, account string, targ
 	if purpose == "preview" && target.Kind != "file" && target.Kind != "conversation_file" && target.Kind != "shared" && target.Kind != "pack_sticker" && target.Kind != "library" {
 		return transferDownloadResponse{}, fs.ErrInvalid
 	}
-	expiresAt := time.Now().Add(downloadLifetime).Unix()
-	result := transferDownloadResponse{ExpiresAt: expiresAt * 1000, ContentType: transferContentType(target)}
+	result := transferDownloadResponse{ContentType: transferContentType(target)}
 	if target.Kind == "pack_zip" {
 		if purpose != "download" {
 			return transferDownloadResponse{}, fs.ErrInvalid
@@ -89,6 +85,8 @@ func (s *Server) issueTransferDownload(ctx context.Context, account string, targ
 		}
 	}
 	target.Name = attachmentName(target.Name, "")
+	expiresAt := time.Now().Add(downloadLifetime).Unix()
+	result.ExpiresAt = expiresAt * 1000
 	ticket := downloadTicket{
 		Account: account, Target: target, Purpose: purpose, Hash: result.Revision, Expiry: expiresAt,
 	}
@@ -96,6 +94,15 @@ func (s *Server) issueTransferDownload(ctx context.Context, account string, targ
 		ticket.ContentType = result.ContentType
 	}
 	url, err := s.signDownloadTicket(ticket)
+	// Keep the signed URL short even if the selected skill names span many pages.
+	if errors.Is(err, fs.ErrInvalid) && target.Kind == "pack_zip" && len(target.IDs) > 0 {
+		ticket.Selection, err = s.Blobs.SavePackSelection(ctx, account, target.EntryID, ticket.Hash, target.IDs, time.Unix(expiresAt, 0))
+		if err != nil {
+			return transferDownloadResponse{}, err
+		}
+		ticket.Target.IDs = nil
+		url, err = s.signDownloadTicket(ticket)
+	}
 	result.URL = url
 	return result, err
 }
@@ -133,6 +140,14 @@ func (s *Server) resolveDownloadContent(ctx context.Context, account string, tar
 func (s *Server) serveDownloadTicket(w http.ResponseWriter, r *http.Request, ticket downloadTicket) {
 	expiresAt := time.Unix(ticket.Expiry, 0)
 	if ticket.Target.Kind == "pack_zip" {
+		if ticket.Selection != "" {
+			ids, err := s.Blobs.PackSelection(r.Context(), ticket.Account, ticket.Target.EntryID, ticket.Hash, ticket.Selection)
+			if err != nil {
+				s.libraryError(w, r, err)
+				return
+			}
+			ticket.Target.IDs = ids
+		}
 		s.servePackZip(w, r, ticket.Account, ticket.Target, ticket.Hash)
 		return
 	}

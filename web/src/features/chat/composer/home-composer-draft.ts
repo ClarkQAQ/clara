@@ -3,7 +3,7 @@ import { isInlinePart, legacyParts, type InlinePart } from './editor/composer-co
 import type { KnowledgeChatReference } from '../../knowledge/dock/knowledge-chat-context'
 import type { Conversation } from '../../../rpc/cloud/v1/conversations_pb'
 
-export type ComposerAttachment = {path: string; name: string; directory?: boolean; staged?: boolean; mime?: string; image?: File}
+export type ComposerAttachment = {path: string; name: string; directory?: boolean; staged?: boolean; mime?: string; image?: File; failure?: string; retryFile?: File}
 export type ChatSource = {fileId: string; path: string} | KnowledgeChatReference
 
 type ComposerContent = {
@@ -31,7 +31,7 @@ function readContent(key: string): ComposerContent {
         Array.isArray(knowledge) ? knowledge.filter(item => reference(item) && typeof item.title === 'string') : [],
       ),
       attachments: Array.isArray(attachments) ? attachments.filter(item => namedPath(item) && !item.image &&
-        (item.mime === undefined || typeof item.mime === 'string')) : [],
+        (item.mime === undefined || typeof item.mime === 'string') && (item.failure === undefined || typeof item.failure === 'string')) : [],
       quote: typeof quote?.id === 'string' && typeof quote.preview === 'string' && typeof quote.revision === 'string' ? quote : undefined,
       knowledgeContext: reference(knowledgeContext) ? knowledgeContext : undefined,
     }
@@ -75,7 +75,7 @@ export class ComposerDraft {
       const {attachments, ...rest} = this.content
       const saved = {
         ...rest,
-        attachments: attachments.map(({path, name, directory, staged, mime}) => ({path, name, directory, staged, mime})),
+        attachments: attachments.map(({path, name, directory, staged, mime, failure}) => ({path, name, directory, staged, mime, failure})),
       }
       try {
         if (hasContent(saved)) localStorage.setItem(this.key, JSON.stringify(saved))

@@ -593,7 +593,10 @@ func (s *Service) SendChannel(ctx context.Context, account, conversation, text, 
 
 func (s *Service) send(ctx context.Context, account, conversation, text, reply, request, role, binding, replyKey string, version []byte, files []MessageAttachment, source *wire.InboundSource, approve bool, selection *ModelSelection, metadata *wire.InboundMetadata) (string, error) {
 	text = strings.TrimSpace(text)
-	if (text == "" && len(files) == 0) || len(text) > 65536 || len(request) > 100 {
+	if err := checkInputBytes(len(text), s.Blobs.Limits().MessageBytes, "message"); err != nil {
+		return "", err
+	}
+	if (text == "" && len(files) == 0) || len(request) > 100 {
 		return "", ErrInvalid
 	}
 	if request == "" {
@@ -795,9 +798,7 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		create := tx.Message.Create().SetKey(messageID).SetConversationID(conversation).SetTurnID(turn).
 			SetRole(role).SetReplyTo(reply).SetKnowledgeContext(encodeKnowledgeContext(knowledgeContext)).SetCreatedAt(createdAt)
 		if source != nil {
-			stored := *source
-			stored.QuotedText = limitedReplyQuote(stored.QuotedText)
-			create.SetChannelSource(&stored)
+			create.SetChannelSource(source)
 		}
 		incoming, err := createMessageBatch(ctx, tx, create, text, captured)
 		if err != nil {
@@ -858,6 +859,8 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 	return turn, err
 }
 
+const UserStopEvent = "turn.user_stop"
+
 func (s *Service) Stop(ctx context.Context, account, conversation string, manager bool, expected ...string) error {
 	var stopping job
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
@@ -887,6 +890,11 @@ func (s *Service) Stop(ctx context.Context, account, conversation string, manage
 		j := job{turn: activeRun.ID, conversation: conversation, account: account, kind: string(c.Kind), planID: activeRun.PlanID}
 		if activeRun.State != run.StateStopping {
 			entstore.MarkChangeAfterCommit(ctx, tx)
+			if !manager && c.Kind == conv.KindOrdinary {
+				if err := insertEvent(ctx, s.DB, tx, conversation, j.turn, UserStopEvent, ""); err != nil {
+					return err
+				}
+			}
 		}
 		if activeRun.State == run.StateQueued {
 			return s.stopQueuedTurn(ctx, tx, j)

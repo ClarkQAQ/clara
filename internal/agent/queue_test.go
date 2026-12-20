@@ -707,3 +707,34 @@ func TestLegacyMessageRetryDoesNotStartAnotherTurn(t *testing.T) {
 		t.Fatalf("legacy retry accepted different content: %v", err)
 	}
 }
+
+func TestSubmissionByteLimitPreservesDraft(t *testing.T) {
+	s := testService(t)
+	ctx := t.Context()
+	resident, err := s.Clara.Ensure(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, chat := range []string{ordinaryTest(t, s).ID, resident.ID} {
+		submitTest(t, s, chat, "first", "steer")
+		limit := s.Blobs.Limits().MessageBytes
+		for _, size := range []int{limit - 1, limit, limit + 1} {
+			body := strings.Repeat("中", size/3) + strings.Repeat(" ", size%3)
+			queued, err := s.Submit(ctx, "one", chat, SubmitInput{Text: body, Mode: "queue"})
+			if size > limit {
+				if !errors.Is(err, ErrInvalid) {
+					t.Fatalf("over limit: %v", err)
+				}
+				continue
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			q := queueTest(t, s, chat)
+			result, err := s.ChangeQueue(ctx, "one", chat, queued.MessageID, "withdraw", q.Version)
+			if err != nil || result.Withdrawn == nil || result.Withdrawn.Draft != body {
+				t.Fatalf("draft did not round-trip at %d bytes: %v", size, err)
+			}
+		}
+	}
+}

@@ -199,13 +199,13 @@ func (r *ResidentRuntime) SendOutput(ctx context.Context, account, owner, run, c
 func (r *ResidentRuntime) sendOutput(ctx context.Context, account, owner, run, call string, in SendOutput, modelRefs bool) (SentMessage, error) {
 	messageID, legacyID := outputMessageKeys(run, call)
 	result := SentMessage{ID: messageID}
-	if len(in.Text) > 65536 {
-		return result, ErrInvalid
+	if err := checkInputBytes(len(in.Text), r.service.Blobs.Limits().MessageBytes, "message"); err != nil {
+		return result, err
 	}
 	if strings.TrimSpace(in.Text) == "" {
 		in.Text = ""
 	}
-	if call == "" || in.Channel == "" || len(in.Attachments) > 10 || in.Text == "" && len(in.Attachments) == 0 {
+	if call == "" || in.Channel == "" || in.Text == "" && len(in.Attachments) == 0 {
 		return result, ErrInvalid
 	}
 	s := r.service

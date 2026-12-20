@@ -226,7 +226,7 @@ func TestReasoningLivePreview(t *testing.T) {
 	}
 }
 
-func TestReasoningBudgetIncludesLegacySummary(t *testing.T) {
+func TestReasoningBatchesAfterLegacySummary(t *testing.T) {
 	s := testService(t)
 	ctx := t.Context()
 	chat, err := s.Create(ctx, "one", "\u601d\u8003", false)
@@ -240,19 +240,16 @@ func TestReasoningBudgetIncludesLegacySummary(t *testing.T) {
 	if err := s.Emit(ctx, chat.ID, turn, "reasoning.summary", strings.Repeat("x", (16<<10)-5)); err != nil {
 		t.Fatal(err)
 	}
+	want := strings.Repeat("文", 16<<10) + "end"
 	err = s.DB.Write(ctx, func(tx *ent.Tx) error {
-		return s.saveReasoningText(ctx, tx, job{turn: turn, conversation: chat.ID}, "\u6b63\u6587\u5185\u5bb9")
+		return s.saveReasoningText(ctx, tx, job{turn: turn, conversation: chat.ID}, want)
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	body, err := s.DB.Event.Query().Where(event.TurnIDEQ(turn), event.KindEQ("reasoning.text")).
-		Select(event.FieldBody).String(ctx)
-	if err != nil || body != "\u6b63" {
-		t.Fatalf("clipped: %q, %v", body, err)
-	}
-	remaining, err := remainingReasoningBytes(ctx, s.DB.Client, turn)
-	if err != nil || remaining != 2 {
-		t.Fatalf("remaining: %d, %v", remaining, err)
+	parts, err := s.DB.Event.Query().Where(event.TurnIDEQ(turn), event.KindEQ("reasoning.text")).
+		Order(event.ByID()).Select(event.FieldBody).Strings(ctx)
+	if err != nil || len(parts) < 2 || strings.Join(parts, "") != want {
+		t.Fatalf("reasoning batches: %d, %v", len(parts), err)
 	}
 }

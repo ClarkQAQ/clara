@@ -298,7 +298,8 @@ export function useTimeline(id: string, smooth: boolean, resident: boolean, subs
           return {...previous, messages: [...older, ...previous.messages],
             oldestPagedSequence: older[0]?.sequence ?? previous.oldestPagedSequence,
             turns: [...previous.turns, ...value.turns.filter(turn => !currentTurns.has(turn.id)).map(historicalTurn)],
-            events: mergeEvents(value.process.filter(event => !isDraftEvent(event)), previous.events),
+            events: mergeEvents(value.process.filter(event => !isDraftEvent(event) &&
+              !(event.kind === 'turn.user_stop' && currentTurns.has(event.turnId))), previous.events),
             contextOperations: mergeContextOperations(value.contextOperations, previous.contextOperations), hasOlder: older.length > 0 && value.hasOlder,
             turnFiles: 'turnFiles' in value ? mergeTurnFiles(value.turnFiles, previous.turnFiles) : []}
         })

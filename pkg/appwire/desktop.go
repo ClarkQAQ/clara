@@ -15,33 +15,39 @@ const (
 
 // DesktopHello is sent once by a connector after the authenticated upgrade.
 type DesktopHello struct {
-	Home  string `json:"home"`
-	Shell string `json:"shell"`
+	OutputChunks bool   `json:"output_chunks,omitempty"`
+	Home         string `json:"home"`
+	Shell        string `json:"shell"`
 }
 
 // DesktopRequest uses a connection-local ID. A write may span several frames
 // with the same ID. State notifications use ID zero and have no reply.
 type DesktopRequest struct {
-	ID         uint64            `json:"id"`
-	Method     string            `json:"method"`
-	Enabled    bool              `json:"enabled,omitempty"`
-	Path       corefs.Path       `json:"path,omitempty"`
-	To         corefs.Path       `json:"to,omitempty"`
-	Offset     int64             `json:"offset,omitempty"`
-	Limit      int64             `json:"limit,omitempty"`
-	Data       []byte            `json:"data,omitempty"`
-	More       bool              `json:"more,omitempty"`
-	Mode       fs.FileMode       `json:"mode,omitempty"`
-	CreateDirs bool              `json:"create_dirs,omitempty"`
-	Overwrite  bool              `json:"overwrite,omitempty"`
-	Recursive  bool              `json:"recursive,omitempty"`
-	Command    string            `json:"command,omitempty"`
-	Env        map[string]string `json:"env,omitempty"`
-	Timeout    time.Duration     `json:"timeout,omitempty"`
-	MaxOutput  int               `json:"max_output,omitempty"`
+	OutputChunks bool              `json:"output_chunks,omitempty"`
+	ID           uint64            `json:"id"`
+	Method       string            `json:"method"`
+	Enabled      bool              `json:"enabled,omitempty"`
+	Path         corefs.Path       `json:"path,omitempty"`
+	To           corefs.Path       `json:"to,omitempty"`
+	Offset       int64             `json:"offset,omitempty"`
+	Limit        int64             `json:"limit,omitempty"`
+	Data         []byte            `json:"data,omitempty"`
+	More         bool              `json:"more,omitempty"`
+	Mode         fs.FileMode       `json:"mode,omitempty"`
+	CreateDirs   bool              `json:"create_dirs,omitempty"`
+	Overwrite    bool              `json:"overwrite,omitempty"`
+	Recursive    bool              `json:"recursive,omitempty"`
+	Command      string            `json:"command,omitempty"`
+	Env          map[string]string `json:"env,omitempty"`
+	Timeout      time.Duration     `json:"timeout,omitempty"`
+	MaxOutput    int               `json:"max_output,omitempty"`
 }
 
+// Each negotiated command frame starts at Offset and has More set.
+// The final status frame carries the total byte count in Offset.
 type DesktopResponse struct {
+	More     bool           `json:"more,omitempty"`
+	Offset   int64          `json:"offset,omitempty"`
 	ID       uint64         `json:"id"`
 	Code     errs.Code      `json:"code,omitempty"`
 	Error    string         `json:"error,omitempty"`

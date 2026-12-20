@@ -37,6 +37,10 @@ type Options struct {
 	MaxPixels    int64 // Source pixel limit checked before decoding.
 	// MaxOutputPixels bounds the area of the resized image. Zero leaves the area unrestricted.
 	MaxOutputPixels int64
+	// MaxEncodedBytes overrides the source byte limit when encoding the model copy.
+	MaxEncodedBytes int64
+	// FirstFrame permits a still preview of GIF and PNG animations.
+	FirstFrame bool
 }
 
 // View is one image normalized for a model.
@@ -92,7 +96,7 @@ func Normalize(data []byte, filename string, options Options) (View, error) {
 	if isAnimatedWebP(data) {
 		return View{}, errors.New("animated WebP images are not supported")
 	}
-	if mime == "image/png" && bytes.Contains(data, []byte("acTL")) {
+	if !options.FirstFrame && mime == "image/png" && bytes.Contains(data, []byte("acTL")) {
 		return View{}, errors.New("animated PNG images are not supported")
 	}
 	config, _, err := image.DecodeConfig(bytes.NewReader(data))
@@ -105,7 +109,7 @@ func Normalize(data []byte, filename string, options Options) (View, error) {
 	if int64(config.Width) > options.MaxPixels/int64(config.Height) {
 		return View{}, fmt.Errorf("image exceeds the %d-pixel decoding limit", options.MaxPixels)
 	}
-	if mime == "image/gif" {
+	if !options.FirstFrame && mime == "image/gif" {
 		frames, err := gif.DecodeAll(bytes.NewReader(data))
 		if err != nil {
 			return View{}, fmt.Errorf("decode GIF: %w", err)
@@ -122,7 +126,7 @@ func Normalize(data []byte, filename string, options Options) (View, error) {
 	width := source.Bounds().Dx()
 	height := source.Bounds().Dy()
 	hasAlpha := imageHasAlpha(source)
-	encoded, outputMIME, err := encode(source, hasAlpha, options.MaxBytes)
+	encoded, outputMIME, err := encode(source, hasAlpha, options.MaxEncodedBytes)
 	if err != nil {
 		return View{}, err
 	}
@@ -135,6 +139,9 @@ func Normalize(data []byte, filename string, options Options) (View, error) {
 func withDefaults(options Options) Options {
 	if options.MaxBytes <= 0 {
 		options.MaxBytes = DefaultMaxBytes
+	}
+	if options.MaxEncodedBytes <= 0 {
+		options.MaxEncodedBytes = options.MaxBytes
 	}
 	if options.MaxDimension <= 0 {
 		options.MaxDimension = DefaultMaxDimension

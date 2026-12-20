@@ -306,6 +306,16 @@ func (n Namespace) Read(ctx context.Context, name string) ([]byte, error) {
 }
 
 func (n Namespace) readVersion(ctx context.Context, name string) ([]byte, string, error) {
+	body, revision, err := n.readContent(ctx, name)
+	if err == nil {
+		if err := n.Store.CheckFile(body); err != nil {
+			return nil, "", err
+		}
+	}
+	return body, revision, err
+}
+
+func (n Namespace) readContent(ctx context.Context, name string) ([]byte, string, error) {
 	entry, err := n.lookup(name)
 	if err != nil {
 		return nil, "", err

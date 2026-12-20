@@ -26,6 +26,7 @@ type PlanState struct {
 type PlanUpdate struct {
 	Explanation string     `json:"explanation,omitempty"`
 	Steps       []PlanStep `json:"plan,omitempty"`
+	Append      bool       `json:"append,omitempty" description:"Append this batch of steps to the existing checklist."`
 	Status      string     `json:"status,omitempty" enum:"completed,blocked"`
 	Summary     string     `json:"summary,omitempty"`
 }
@@ -66,7 +67,15 @@ func UpdatePlan(store PlanStore) Tool {
 		if update.Steps == nil {
 			return errs.New(errs.CodeInvalidArgument, "provide the execution checklist in plan")
 		}
-		state, err := ValidatePlanUpdate(PlanState{}, update)
+		var state PlanState
+		var err error
+		if update.Append {
+			state, err = store.GetPlan(ctx)
+			if err != nil {
+				return err
+			}
+		}
+		state, err = ValidatePlanUpdate(state, update)
 		if err != nil {
 			return err
 		}
@@ -77,7 +86,7 @@ func UpdatePlan(store PlanStore) Tool {
 func UpdateTrackedPlan(apply func(context.Context, PlanUpdate) error) Tool {
 	return Func(Definition{
 		Name: "update_plan", Effects: []Effect{EffectState},
-		Description: "Update the execution checklist in plan. Keep at most one step in progress. Only during approved plan execution, you may omit plan to keep the current checklist and report status with a summary. Use completed after verifying every step or blocked when progress needs input or an external change.",
+		Description: "Update the execution checklist in plan. Use append=true to add a batch without replacing previous steps. Keep at most one step in progress. Only during approved plan execution, you may omit plan to keep the current checklist and report status with a summary. Use completed after verifying every step or blocked when progress needs input or an external change.",
 	}, func(ctx context.Context, update PlanUpdate) (Result, error) {
 		if err := apply(ctx, update); err != nil {
 			return Result{}, err
@@ -89,7 +98,11 @@ func UpdateTrackedPlan(apply func(context.Context, PlanUpdate) error) Tool {
 // ValidatePlanUpdate applies a typed update before the host checkpoints the plan.
 func ValidatePlanUpdate(current PlanState, update PlanUpdate) (PlanState, error) {
 	if update.Steps != nil {
-		current.Steps = update.Steps
+		if update.Append {
+			current.Steps = slices.Concat(current.Steps, update.Steps)
+		} else {
+			current.Steps = update.Steps
+		}
 	}
 	if update.Explanation != "" {
 		current.Explanation = update.Explanation
@@ -105,8 +118,8 @@ func ValidatePlanUpdate(current PlanState, update PlanUpdate) (PlanState, error)
 	case "":
 		return current, nil
 	case "completed", "blocked":
-		if strings.TrimSpace(update.Summary) == "" || len(update.Summary) > 4096 {
-			return PlanState{}, errs.New(errs.CodeInvalidArgument, "provide an outcome summary of at most 4096 bytes")
+		if strings.TrimSpace(update.Summary) == "" {
+			return PlanState{}, errs.New(errs.CodeInvalidArgument, "provide an outcome summary")
 		}
 	default:
 		return PlanState{}, errs.New(errs.CodeInvalidArgument, "invalid plan outcome")
@@ -120,12 +133,9 @@ func ValidatePlanUpdate(current PlanState, update PlanUpdate) (PlanState, error)
 }
 
 func validateChecklist(state PlanState) (int, error) {
-	if len(state.Steps) > 64 || len(state.Explanation) > 4096 {
-		return 0, errs.New(errs.CodeLimit, "plan is too large")
-	}
 	progress := 0
 	for _, step := range state.Steps {
-		if step.Step == "" || len(step.Step) > 1024 {
+		if strings.TrimSpace(step.Step) == "" {
 			return 0, errs.New(errs.CodeInvalidArgument, "invalid plan step")
 		}
 		if step.Status == "in_progress" {

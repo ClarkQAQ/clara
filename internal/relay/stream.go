@@ -493,7 +493,7 @@ func makeContinuation(body map[string]json.RawMessage, prior continuation, bindi
 	for _, item := range items {
 		value.bytes += len(item)
 	}
-	if value.bytes > 8<<20 {
+	if value.bytes > MaxRequestBodyBytes {
 		value.bytes = 0
 		return value
 	}
@@ -507,7 +507,7 @@ func replay(body map[string]json.RawMessage, prior continuation) bool {
 		return false
 	}
 	raw, err := json.Marshal(append(append([]json.RawMessage{}, prior.items...), items...))
-	if err != nil || len(raw) > 8<<20 {
+	if err != nil || len(raw) > MaxRequestBodyBytes {
 		return false
 	}
 	body["input"] = raw

@@ -28,12 +28,14 @@ func skillID(name string) bool {
 	return archiveComponent(name) && name != "__MACOSX" && name != ".DS_Store" && len(name) <= 255
 }
 
-func libraryZipEntries(source io.ReaderAt, size, maxFile int64) (map[string]*zip.File, error) {
+func libraryZipEntries(source io.ReaderAt, size int64, store *blob.Store) (map[string]*zip.File, error) {
 	archive, err := zip.NewReader(source, size)
 	if err != nil {
 		return nil, fs.ErrInvalid
 	}
-	if len(archive.File) > blob.MaxTreeEntries {
+	limits := store.Limits()
+	maxFile := store.MaxUploadBytes()
+	if len(archive.File) > limits.TreeEntries {
 		return nil, blob.ErrTreeLimit
 	}
 	entries := make(map[string]*zip.File, len(archive.File))
@@ -49,7 +51,7 @@ func libraryZipEntries(source io.ReaderAt, size, maxFile int64) (map[string]*zip
 		if !mode.IsRegular() && mode.Type() != fs.ModeDir || mode.IsDir() && file.UncompressedSize64 != 0 {
 			return nil, fs.ErrInvalid
 		}
-		if file.UncompressedSize64 > uint64(maxFile) || file.UncompressedSize64 > blob.MaxTreeBytes-expanded {
+		if file.UncompressedSize64 > uint64(maxFile) || file.UncompressedSize64 > uint64(limits.TreeBytes)-expanded {
 			return nil, blob.ErrTreeLimit
 		}
 		expanded += file.UncompressedSize64
@@ -79,13 +81,13 @@ func (u *skillUpload) close() {
 	}
 }
 
-func parseSkills(ctx context.Context, archive *blob.StagedContent, filename string, maxFile int64) (_ *skillUpload, resultErr error) {
+func parseSkills(ctx context.Context, archive *blob.StagedContent, filename string, store *blob.Store) (_ *skillUpload, resultErr error) {
 	file, err := archive.Open()
 	if err != nil {
 		return nil, err
 	}
 	defer file.Close()
-	entries, err := libraryZipEntries(file, archive.Size, maxFile)
+	entries, err := libraryZipEntries(file, archive.Size, store)
 	if err != nil {
 		return nil, err
 	}

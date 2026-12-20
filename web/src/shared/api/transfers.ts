@@ -1,6 +1,7 @@
 import { DisplayError, checkHttpResponse } from '../errors/errors'
 import { type UploadProgress } from './upload-request'
 import { sameOriginURL, apiURL, authorizedRequest, authorizedUploadRequest } from './requests'
+import { getLimits } from './limits'
 import { api } from './api'
 
 export function fileRequest(path: string, options: RequestInit = {}) {
@@ -63,7 +64,9 @@ export async function uploadResource(target: TransferTarget, body: Blob | string
   const {overwrite, revision, signal, onProgress, onDirectUpload} = options
   const size = typeof body === 'string' ? new Blob([body]).size : body.size
   onProgress?.(undefined)
-  const response = await transferRequest('uploads', {target, size, overwrite, revision}, signal)
+  const kindHint = typeof body === 'string' ? 'text' :
+    size > getLimits().pdf_bytes && await body.slice(0, 5).text() === '%PDF-' ? 'pdf' : undefined
+  const response = await transferRequest('uploads', {target, size, overwrite, revision, kindHint}, signal)
   if (!response.ok) return response
   const plan: UploadPlan = await response.json()
   if (plan.mode === 'relay') {

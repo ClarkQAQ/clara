@@ -21,11 +21,7 @@ func packRelative(name string) (string, error) {
 }
 
 func (s *ScopedStore) packTrees(ctx context.Context, client *ent.Client, owner, root string, names []string, export bool) (map[string][]treeEntry, error) {
-	if len(names) > MaxTreeEntries {
-		return nil, ErrTreeLimit
-	}
 	result := make(map[string][]treeEntry, len(names))
-	remaining, bytes := MaxTreeEntries, int64(MaxTreeBytes)
 	for _, name := range names {
 		if _, err := packRelative(name); err != nil {
 			return nil, err
@@ -37,21 +33,12 @@ func (s *ScopedStore) packTrees(ctx context.Context, client *ent.Client, owner, 
 		if _, seen := result[name]; seen {
 			return nil, fs.ErrInvalid
 		}
-		entries, err := s.readTreeEntries(ctx, client, owner, location, remaining)
+		entries, err := s.readTreeEntries(ctx, client, owner, location, -1)
 		if err != nil {
 			return nil, err
 		}
-		remaining -= len(entries)
-		if export {
-			if len(entries) == 0 {
-				return nil, fs.ErrNotExist
-			}
-			for _, entry := range entries {
-				bytes -= entry.size
-				if bytes < 0 {
-					return nil, ErrTreeLimit
-				}
-			}
+		if export && len(entries) == 0 {
+			return nil, fs.ErrNotExist
 		}
 		result[name] = entries
 	}

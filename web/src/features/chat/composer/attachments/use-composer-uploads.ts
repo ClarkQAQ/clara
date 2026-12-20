@@ -2,7 +2,6 @@ import React, { useLayoutEffect, useState } from 'react'
 import { discardConversationUpload, uploadChatFile } from '../../../../shared/api/transfers'
 import { DisplayError, errorMessage } from '../../../../shared/errors/errors'
 import { composerAttachmentKind, composerAttachmentName, composerLibraryBatch } from './composer-attachments'
-import { prepareImageUpload } from '../../../library/uploads/image-upload'
 import type { ComposerAttachment } from '../home-composer-draft'
 import type { useComposerInput } from '../editor/use-composer-input'
 import type { ComposerProps } from '../composer-props'
@@ -36,13 +35,29 @@ export function useComposerUploads({draft: composerDraft, report}: ComposerProps
     if (status) {
       if (status === 'queued') files?.delete(file.path)
       if (status === 'active') files?.set(file.path, 'removed')
+      if (file.failure) composerDraft.edit({attachments: attachments.filter(item => item.path !== file.path)})
       setPendingUploads(items => items.filter(item => item.path !== file.path))
       return
     }
     composerDraft.edit({attachments: attachments.filter(item => item.path !== file.path)})
-    if (file.staged) void discardConversationUpload(file.path).catch(report)
+    if (file.staged && !file.failure) void discardConversationUpload(file.path).catch(report)
   }
-  async function addFiles(files: File[], keepActionsOpen = false) {
+  function retryUpload(file: ComposerAttachment) {
+    if (file.retryFile) {
+      void addFiles([file.retryFile], false, file.path)
+      return
+    }
+    // A restored draft retains the failed entry, but browsers do not restore File objects.
+    const picker = document.createElement('input')
+    picker.type = 'file'
+    picker.onchange = () => {
+      const selected = picker.files?.[0]
+      if (selected && composerDraft.getSnapshot().attachments.includes(file)) void addFiles([selected], false, file.path)
+    }
+    picker.click()
+  }
+
+  async function addFiles(files: File[], keepActionsOpen = false, retryPath?: string) {
     if (!files.length || !canEditAttachments() || sendLock.current || actionLock.current) return
     if (uploading || uploadRequest.current) {
       report(new DisplayError('附件正在上传，请稍后再添加'))
@@ -52,7 +67,7 @@ export function useComposerUploads({draft: composerDraft, report}: ComposerProps
       const name = composerAttachmentName(file)
       const directory = 'pending:'+crypto.randomUUID()
       const attachment: ComposerAttachment = {
-        name, path: `${directory}/${name}`, staged: true, mime: file.type,
+        name, path: retryPath ?? `${directory}/${name}`, staged: true, mime: file.type,
         image: composerAttachmentKind(name, file.type) === 'image' ? file : undefined,
       }
       return {file, attachment}
@@ -62,30 +77,28 @@ export function useComposerUploads({draft: composerDraft, report}: ComposerProps
     uploadRequest.current = request
     if (addMenu && !keepActionsOpen) closeActions()
     uploads.forEach(({attachment}) => request.files.set(attachment.path, 'queued'))
-    setPendingUploads(uploads.map(({attachment}) => attachment))
+    setPendingUploads(retryPath ? [] : uploads.map(({attachment}) => attachment))
     setUploading(true)
     try {
       for (const {file, attachment} of uploads) {
         if (signal.aborted) break
-        const {name, path: pendingPath} = attachment
+        const {path: pendingPath} = attachment
         if (!request.files.has(pendingPath)) continue
         request.files.set(pendingPath, 'active')
         let stagedPath = ''
+        function save(next: ComposerAttachment) {
+          const items = composerDraft.getSnapshot().attachments
+          composerDraft.edit({attachments: retryPath
+            ? items.map(item => item.path === retryPath ? next : item)
+            : [...items, next]})
+        }
         try {
-          const prepared = await prepareImageUpload(file, 'cloud-chat', signal)
+          stagedPath = (await uploadChatFile(file, signal)).path
           if (signal.aborted || request.files.get(pendingPath) === 'removed') continue
-          const uploadName = composerAttachmentName(prepared)
-
-          stagedPath = (await uploadChatFile(prepared, signal)).path
-          if (signal.aborted || request.files.get(pendingPath) === 'removed') continue
-          const uploaded: ComposerAttachment = {
-            name: uploadName, path: stagedPath, staged: true, mime: prepared.type,
-            image: composerAttachmentKind(uploadName, prepared.type) === 'image' ? prepared : undefined,
-          }
-          composerDraft.edit({attachments: [...composerDraft.getSnapshot().attachments, uploaded]})
+          save({...attachment, path: stagedPath})
         } catch (reason) {
           if (!signal.aborted && request.files.get(pendingPath) !== 'removed') {
-            report(new DisplayError(`无法上传「${name}」。${errorMessage(reason) || '请重试'}`))
+            save({...attachment, failure: errorMessage(reason) || '上传失败', retryFile: file})
           }
         } finally {
           if (stagedPath && (request.files.get(pendingPath) === 'removed' || signal.aborted)) {
@@ -101,5 +114,5 @@ export function useComposerUploads({draft: composerDraft, report}: ComposerProps
     }
   }
 
-  return {uploading, pendingUploads, addLibraryFiles, removeAttachment, addFiles}
+  return {uploading, pendingUploads, addLibraryFiles, removeAttachment, addFiles, retryUpload}
 }

@@ -273,7 +273,7 @@ func exerciseWikiRevisions(t *testing.T, databaseURL string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	steps, err := ReplaceEditorMarkdown(page.Document, "Edited wiki\n")
+	steps, err := ReplaceEditorMarkdown(ctx, page.Document, "Edited wiki\n")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -290,7 +290,7 @@ func exerciseWikiRevisions(t *testing.T, databaseURL string) {
 	if err != nil || len(batches) != 1 || batches[0].FromRevision != 0 || batches[0].ClientID != input.ClientID {
 		t.Fatalf("replayed batches = %+v, %v", batches, err)
 	}
-	steps, err = ReplaceEditorMarkdown(result.Page.Document, "Second edit\n")
+	steps, err = ReplaceEditorMarkdown(ctx, result.Page.Document, "Second edit\n")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -443,5 +443,53 @@ func TestWikiCollaborationRetainsReceiptWithoutExpiredSteps(t *testing.T) {
 	batches, err := service.Changes(ctx, "owner", space.ID, page.ID, maxSteps)
 	if err != nil || len(batches) != maxCollaborationLookback/maxSteps || len(batches[0].Steps) != maxSteps {
 		t.Fatalf("valid client could not replay retained steps: %d, %v", len(batches), err)
+	}
+}
+
+func TestWikiLargeSearchAndEdit(t *testing.T) {
+	t.Run("SQLite", func(t *testing.T) { verifyWikiLargeSearchAndEdit(t, "") })
+	t.Run("PostgreSQL", func(t *testing.T) { verifyWikiLargeSearchAndEdit(t, postgresfixture.DSN(t)) })
+}
+
+func verifyWikiLargeSearchAndEdit(t *testing.T, dsn string) {
+	ctx := t.Context()
+	service := wikiFixture(t, dsn, 0)
+	const query = "甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未"
+	var scope []Reference
+	for i := range 2 {
+		space, err := service.CreateSpace(ctx, "owner", "Search "+strconv.Itoa(i), "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		page, err := service.CreatePage(ctx, "owner", space.ID, CreatePageInput{Title: query, Markdown: "Body"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for range 26 {
+			scope = append(scope, Reference{SpaceID: space.ID, PageID: page.ID})
+		}
+		if i == 0 {
+			scope = append(scope, Reference{SpaceID: space.ID})
+		}
+	}
+	first, err := service.Search(ctx, "owner", scope, query, "", 1)
+	if err != nil || len(first.Hits) != 1 || first.NextCursor == "" {
+		t.Fatalf("first page: %+v, %v", first, err)
+	}
+	second, err := service.Search(ctx, "owner", scope, query, first.NextCursor, 1)
+	if err != nil || len(second.Hits) != 1 || second.NextCursor != "" || second.Hits[0].Page.ID == first.Hits[0].Page.ID {
+		t.Fatalf("second page: %+v, %v", second, err)
+	}
+	page := first.Hits[0].Page
+	steps := make([]json.RawMessage, 101)
+	for i := range steps {
+		steps[i] = json.RawMessage(`{"stepType":"replace","from":1,"to":1,"slice":{"content":[{"type":"text","text":"x"}]}}`)
+	}
+	input := ApplyInput{ClientID: "test", OperationID: "101-steps", Steps: steps}
+	for range 2 {
+		out, err := service.Apply(ctx, "owner", page.SpaceID, page.ID, input)
+		if err != nil || out.Page.Revision != 101 || out.Page.Markdown != strings.Repeat("x", 101)+"Body" || len(out.Batch.Steps) != 101 {
+			t.Fatalf("101 steps: %+v, %v", out.Page, err)
+		}
 	}
 }

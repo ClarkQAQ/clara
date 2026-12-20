@@ -1,3 +1,4 @@
+import { getLimits } from '../../../shared/api/limits'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../../../shared/api/api'
 import { formatAccountTime } from '../../../shared/lib/account-time'
@@ -79,7 +80,7 @@ function mergeHead(history: ActivityHistory | undefined, head: ListAgentTicksRes
     const headIDs = new Set(head.runs.map(run => run.id))
     const overlap = history.runs.findLastIndex(run => headIDs.has(run.id))
     if (overlap !== -1) {
-      const cutoff = BigInt(Date.now() - 7 * 24 * 60 * 60 * 1000)
+      const cutoff = BigInt(Date.now() - getLimits().tick_retention)
       const older = history.runs.slice(overlap + 1).filter(run => run.state === 'running' || activityTime(run) >= cutoff)
       return {...history, head, runs: [...head.runs, ...older]}
     }

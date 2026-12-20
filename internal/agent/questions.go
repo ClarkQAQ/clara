@@ -37,12 +37,12 @@ type question struct {
 }
 
 type questionInput struct {
-	Questions []question `json:"questions" jsonschema:"One to three related questions."`
+	Questions []question `json:"questions" jsonschema:"Related questions."`
 	TimeoutMS int64      `json:"timeout_ms,omitempty" jsonschema:"Milliseconds to wait. A positive value posts an asynchronous question and waits at most that long. Omitted or zero waits synchronously for a tool result and is allowed only in Plan Mode."`
 }
 
 func (s *Service) questionTool(ctx context.Context, j job, usage *model.Usage) tool.Tool {
-	const description = "Ask one to three related questions, with or without choices. Set a positive timeout_ms to post asynchronously. Use 1 for the shortest wait. The answer arrives as a regular user message that quotes the question. Execution Mode requires a positive timeout_ms. In Plan Mode only, omit timeout_ms or set it to 0 for a blocking decision. The synchronous tool result maps question IDs to answers. Skipped questions are omitted."
+	const description = "Ask one or more related questions, each with optional choices. Set a positive timeout_ms to post asynchronously. Use 1 for the shortest wait. The answer arrives as a regular user message that quotes the question. Execution Mode requires a positive timeout_ms. In Plan Mode only, omit timeout_ms or set it to 0 for a blocking decision. The synchronous tool result maps question IDs to answers. Skipped questions are omitted."
 	definition := tool.Definition{Name: questionToolName, Description: description, Effects: []tool.Effect{tool.EffectInteraction}}
 	base := tool.Func(definition, func(context.Context, questionInput) (tool.Result, error) { return tool.Result{}, nil })
 	return callTool{Tool: base, invoke: func(toolCtx context.Context, call model.ToolCall) (tool.Result, error) {
@@ -79,12 +79,12 @@ func (in questionInput) validate() error {
 	if in.TimeoutMS < 0 || in.TimeoutMS > math.MaxInt64/int64(time.Millisecond) {
 		return errors.New("timeout_ms must be a non-negative duration in milliseconds")
 	}
-	if len(in.Questions) == 0 || len(in.Questions) > 3 {
-		return errors.New("provide one to three questions")
+	if len(in.Questions) == 0 {
+		return errors.New("provide at least one question")
 	}
 	seen := make(map[string]bool, len(in.Questions))
 	for _, q := range in.Questions {
-		if strings.TrimSpace(q.ID) == "" || len(q.ID) > 64 || seen[q.ID] || strings.TrimSpace(q.Text) == "" || len(q.Text) > 2048 || len(q.Options) > 4 {
+		if strings.TrimSpace(q.ID) == "" || len(q.ID) > 64 || seen[q.ID] || strings.TrimSpace(q.Text) == "" || len(q.Text) > 2048 {
 			return errors.New("invalid question")
 		}
 		seen[q.ID] = true
@@ -328,7 +328,7 @@ func (s *Service) Answer(ctx context.Context, account, conversation, turn string
 		if err := json.Unmarshal([]byte(request.Edges.Event.Body), &questions); err != nil {
 			return err
 		}
-		clean, err := validateQuestionAnswers(questions, answers, option)
+		clean, err := validateQuestionAnswers(questions, answers, option, s.Blobs.Limits().AnswerBytes)
 		if err != nil {
 			return err
 		}
@@ -364,7 +364,7 @@ func (s *Service) Answer(ctx context.Context, account, conversation, turn string
 	return err
 }
 
-func validateQuestionAnswers(questions []question, answers map[string]string, options QuestionAnswerOptions) (map[string]string, error) {
+func validateQuestionAnswers(questions []question, answers map[string]string, options QuestionAnswerOptions, limit int) (map[string]string, error) {
 	clean := make(map[string]string, len(answers))
 	if options.Dismiss {
 		if len(answers) != 0 || len(options.SkippedIDs) != 0 {
@@ -390,7 +390,10 @@ func validateQuestionAnswers(questions []question, answers map[string]string, op
 			}
 			continue
 		}
-		if !answered || strings.TrimSpace(answer) == "" || len(answer) > 4096 {
+		if err := checkInputBytes(len(answer), limit, "answer"); err != nil {
+			return nil, err
+		}
+		if !answered || strings.TrimSpace(answer) == "" {
 			return nil, ErrInvalid
 		}
 		clean[question.ID] = answer

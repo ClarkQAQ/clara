@@ -14,12 +14,6 @@ import (
 	"time"
 
 	"clara/internal/db/ent"
-	"clara/internal/db/ent/file"
-)
-
-const (
-	MaxTreeBytes   = 128 << 20
-	MaxTreeEntries = 10000
 )
 
 var (
@@ -54,11 +48,11 @@ type treeEntry struct {
 }
 
 func (s *ScopedStore) readTreeEntries(ctx context.Context, client *ent.Client, account, root string, limit int) ([]treeEntry, error) {
-	files, err := s.listFiles(ctx, client, account, pathTree(root), limit+1, ent.Asc(file.FieldPath))
+	files, err := s.subtreeFiles(ctx, client, account, root)
 	if err != nil {
 		return nil, err
 	}
-	if len(files) > limit {
+	if limit >= 0 && len(files) > limit {
 		return nil, ErrTreeLimit
 	}
 	return treeEntriesFor(root, files), nil
@@ -98,9 +92,7 @@ func (s *ScopedStore) treeRoots(roots []string) ([]string, error) {
 	if s.kind == Index {
 		return nil, fs.ErrPermission
 	}
-	if len(roots) > MaxTreeEntries {
-		return nil, ErrTreeLimit
-	}
+
 	clean := make([]string, 0, len(roots))
 	seen := make(map[string]bool, len(roots))
 	for _, root := range roots {
@@ -124,13 +116,11 @@ func (s *ScopedStore) TreeVersions(ctx context.Context, account string, roots []
 	}
 	versions := make(map[string]string, len(roots))
 	err = s.db.Read(ctx, func(tx *ent.Tx) error {
-		remaining := MaxTreeEntries
 		for _, root := range roots {
-			entries, err := s.readTreeEntries(ctx, tx.Client(), account, root, remaining)
+			entries, err := s.readTreeEntries(ctx, tx.Client(), account, root, -1)
 			if err != nil {
 				return err
 			}
-			remaining -= len(entries)
 			versions[root] = versionFor(entries)
 		}
 		return nil
@@ -176,21 +166,13 @@ func (s *ScopedStore) ReadTrees(ctx context.Context, account string, roots []str
 func (s *ScopedStore) treeSnapshot(ctx context.Context, account string, roots []string) (map[string][]treeEntry, error) {
 	snapshots := make(map[string][]treeEntry, len(roots))
 	err := s.db.Read(ctx, func(tx *ent.Tx) error {
-		remainingBytes, remainingEntries := int64(MaxTreeBytes), MaxTreeEntries
 		for _, root := range roots {
-			entries, err := s.readTreeEntries(ctx, tx.Client(), account, root, remainingEntries)
+			entries, err := s.readTreeEntries(ctx, tx.Client(), account, root, -1)
 			if err != nil {
 				return err
 			}
 			if len(entries) == 0 {
 				return fs.ErrNotExist
-			}
-			remainingEntries -= len(entries)
-			for _, entry := range entries {
-				if entry.size > remainingBytes {
-					return ErrTreeLimit
-				}
-				remainingBytes -= entry.size
 			}
 			snapshots[root] = entries
 		}
@@ -249,7 +231,16 @@ func (s *ScopedStore) prepareTree(ctx context.Context, update TreeUpdate, remain
 			if file.Source != nil && (len(file.Body) != 0 || !s.kind.isPack()) {
 				return nil, fs.ErrInvalid
 			}
-			if size > s.MaxFileBytes() || size > *remainingBytes {
+			kind := ""
+			if file.Source != nil {
+				kind = file.Source.kind
+			} else {
+				kind = FileKind(file.Body)
+			}
+			if err := s.checkSize(kind, size); err != nil {
+				return nil, err
+			}
+			if size > *remainingBytes {
 				return nil, ErrTreeLimit
 			}
 			if s.kind == StickerPacks {
@@ -315,7 +306,7 @@ func (s *ScopedStore) ReplaceTrees(ctx context.Context, account string, updates 
 }
 
 func (s *ScopedStore) replaceTrees(ctx context.Context, account string, updates []TreeUpdate) (map[string]string, error) {
-	if len(updates) > MaxTreeEntries {
+	if len(updates) > s.values().Limits().TreeEntries {
 		return nil, ErrTreeLimit
 	}
 	roots := make([]string, 0, len(updates))
@@ -339,7 +330,8 @@ func (s *ScopedStore) replaceTrees(ctx context.Context, account string, updates 
 			}
 		}
 	}
-	remaining, remainingBytes := MaxTreeEntries, int64(MaxTreeBytes)
+	limits := s.values().Limits()
+	remaining, remainingBytes := limits.TreeEntries, int64(limits.TreeBytes)
 	prepared := make([][]treeEntry, len(updates))
 	for i, update := range updates {
 		entries, err := s.prepareTree(ctx, update, &remaining, &remainingBytes)
@@ -348,7 +340,7 @@ func (s *ScopedStore) replaceTrees(ctx context.Context, account string, updates 
 		}
 		prepared[i] = entries
 	}
-	total := MaxTreeBytes - remainingBytes
+	total := int64(limits.TreeBytes) - remainingBytes
 	versions := make(map[string]string, len(updates))
 	ctx = capturePackHistory(ctx, s.kind, "import")
 	err := s.writeUploads(ctx, account, func(tx *ent.Tx, uploads *[]string) error {
@@ -421,16 +413,14 @@ func (s *ScopedStore) replaceTrees(ctx context.Context, account string, updates 
 
 func (s *ScopedStore) checkUpdates(ctx context.Context, client *ent.Client, account string, updates []TreeUpdate, total int64) ([]string, error) {
 	var previous []string
-	remaining := MaxTreeEntries
 	for _, update := range updates {
-		entries, err := s.readTreeEntries(ctx, client, account, update.Root, remaining)
+		entries, err := s.readTreeEntries(ctx, client, account, update.Root, -1)
 		if err != nil {
 			return nil, err
 		}
 		if versionFor(entries) != update.Expected {
 			return nil, ErrVersionConflict
 		}
-		remaining -= len(entries)
 		for _, entry := range entries {
 			total -= entry.size
 			if entry.digest != nil {

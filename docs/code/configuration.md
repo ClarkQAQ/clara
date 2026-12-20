@@ -113,6 +113,10 @@ The context status field shows total tokens from the most recent valid request. 
 
 Set tool call deadlines globally or per tool. Command yield and runtime defaults are separate, with explicit model arguments taking precedence.
 
+Use `tools.default_timeout_seconds` for the ordinary call deadline and `tools.timeouts` for named overrides. `tools.parallel` sets the number of concurrent independent reads. `tools.task_concurrency` controls child tasks and `tools.task_wait_seconds` sets one wait interval. Tasks continue after the wait expires.
+
+`tools.output_bytes` sets the tool result page size. Long results are saved under the Code home directory and can be resumed with `read_output` after reopening a session. `tools.exec_command.buffer_bytes` sets the snapshot tail size. Polling collects all unread output. Set `tui.input_bytes` to enforce a local submission limit while preserving the editable draft.
+
 ## Web search and fetch
 
 Set `[tools.web_search]` to enable web search for Code and ACP sessions.
@@ -122,6 +126,8 @@ Set `[tools.web_search]` to enable web search for Code and ACP sessions.
 provider = "deepseek"
 api_key_env = "DEEPSEEK_API_KEY"
 fetch_enabled = true
+query_runes = 1024
+results = 50
 ```
 
 Use `provider = "deepseek"` with the name of an environment variable in `api_key_env`. Its default `base_url` is `https://api.deepseek.com`. Use `provider = "openserp"` with the instance URL in `base_url`. Leave `provider` unset to disable the tools.

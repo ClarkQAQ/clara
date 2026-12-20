@@ -248,7 +248,8 @@ func TestRuntimeSettingsPatchIsAtomic(t *testing.T) {
 		before := settings.Current()
 		logs := database.AuditEntry.Query().Where(auditentry.ActionEQ("settings.runtime.update"))
 		patch := &v1.RuntimeSettingsPatch{
-			Account: &v1.RuntimeAccountSettings{Registration: false},
+			LimitOverrides: map[string]int64{"pdf_bytes": 64, "image_bytes": 8},
+			Account:        &v1.RuntimeAccountSettings{Registration: false},
 			Agent: &v1.RuntimeAgentSettings{
 				MaxConcurrentTurns: 12, QuotaConcurrentTurns: 2,
 				TickEnabled: new(false), TickInterval: new("45m"),
@@ -298,10 +299,11 @@ func TestRuntimeSettingsPatchIsAtomic(t *testing.T) {
 		assertStored(before, 0)
 
 		expected := runtimesettings.Values{
-			Revision: before.Revision + 1,
-			Account:  runtimesettings.Account{Registration: false},
-			Agent:    runtimesettings.Agent{MaxConcurrentTurns: 12, QuotaConcurrentTurns: 2, TickEnabled: false, TickInterval: 45 * time.Minute},
-			Storage:  runtimesettings.Storage{MaxFileBytes: 16, TrashRetention: 24 * time.Hour},
+			Overrides: runtimesettings.Limits{PDFBytes: 64, ImageBytes: 8},
+			Revision:  before.Revision + 1,
+			Account:   runtimesettings.Account{Registration: false},
+			Agent:     runtimesettings.Agent{MaxConcurrentTurns: 12, QuotaConcurrentTurns: 2, TickEnabled: false, TickInterval: 45 * time.Minute},
+			Storage:   runtimesettings.Storage{MaxFileBytes: 16, TrashRetention: 24 * time.Hour},
 		}
 		response, err := update(before.Revision, patch)
 		if err != nil || !proto.Equal(response.Msg.Settings, app.asRuntimeSettings(expected)) {
@@ -320,6 +322,7 @@ func TestRuntimeSettingsPatchIsAtomic(t *testing.T) {
 			t.Fatalf("no-op batch: %v", err)
 		}
 		legacy := proto.CloneOf(patch)
+		legacy.LimitOverrides = nil
 		legacy.Agent.TickEnabled, legacy.Agent.TickInterval = nil, nil
 		if _, err := update(expected.Revision, legacy); err != nil {
 			t.Fatalf("batch without Tick fields: %v", err)
@@ -338,6 +341,20 @@ func TestRuntimeSettingsPatchIsAtomic(t *testing.T) {
 		}
 		if !reflect.DeepEqual(auditBefore, before) || !reflect.DeepEqual(auditAfter, expected) {
 			t.Fatalf("unexpected batch audit: before=%+v after=%+v", auditBefore, auditAfter)
+		}
+		if _, err := update(expected.Revision, &v1.RuntimeSettingsPatch{LimitOverrides: map[string]int64{"image_bytes": 0, "pdf_bytes": -1}}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("invalid override: %v", err)
+		}
+		assertStored(expected, 1)
+		if _, err := update(expected.Revision, &v1.RuntimeSettingsPatch{LimitOverrides: map[string]int64{"image_bytes": 0}}); err != nil {
+			t.Fatal(err)
+		}
+		expected.Revision++
+		expected.Overrides.ImageBytes = 0
+		assertStored(expected, 2)
+		client, err := app.GetClientLimits(ctx, preferenceRequest(&v1.GetClientLimitsRequest{}, token))
+		if err != nil || client.Msg.Limits["image_bytes"] != 16 || client.Msg.Limits["pdf_bytes"] != 64 {
+			t.Fatalf("client limits = %v, %v", client, err)
 		}
 	})
 }

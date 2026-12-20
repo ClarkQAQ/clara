@@ -17,7 +17,7 @@ export default function PDFContent({data, name}: {data: ArrayBuffer; name: strin
     let active = true
     const loadingTask = getDocument({data: new Uint8Array(data.slice(0)), disableFontFace: true, useWasm: false,
       cMapUrl: assets + 'cmaps/', standardFontDataUrl: assets + 'standard_fonts/', useSystemFonts: true,
-      useWorkerFetch: false, enableHWA: false, maxImageSize: 16_000_000})
+      useWorkerFetch: false, enableHWA: false})
     setDocument(undefined)
     setPage(1)
     setError('')
@@ -51,7 +51,7 @@ export default function PDFContent({data, name}: {data: ArrayBuffer; name: strin
       canvas.width = Math.max(1, Math.floor(viewport.width))
       canvas.height = Math.max(1, Math.floor(viewport.height))
       render = pdfPage.render({canvas, viewport})
-      return render.promise
+      return render.promise.finally(() => pdfPage.cleanup())
     }).then(() => {
       if (active) setLoading(false)
     }).catch(() => {
@@ -65,15 +65,20 @@ export default function PDFContent({data, name}: {data: ArrayBuffer; name: strin
     }
   }, [document, page])
 
+  function openPage(next: number) {
+    setLoading(true)
+    setPage(next)
+  }
+
   return <div className="file-format-pdf">
     {document && <div className="file-format-pagination">
       <button type="button" className="icon" aria-label="上一页" disabled={page === 1}
-        onClick={() => setPage(page - 1)}><ChevronLeft aria-hidden="true" /></button>
+        onClick={() => openPage(page - 1)}><ChevronLeft aria-hidden="true" /></button>
       <span aria-live="polite">{page} / {document.numPages}</span>
       <button type="button" className="icon" aria-label="下一页" disabled={page === document.numPages}
-        onClick={() => setPage(page + 1)}><ChevronRight aria-hidden="true" /></button>
+        onClick={() => openPage(page + 1)}><ChevronRight aria-hidden="true" /></button>
     </div>}
     {error ? <p className="subtle" role="status">{error}</p> : loading && <p className="subtle" role="status">正在加载 PDF…</p>}
-    <canvas ref={view} hidden={!!error || !document} aria-label={`${name} 第 ${page} 页`} role="img" />
+    <canvas ref={view} hidden={!!error || !document} style={{visibility: loading ? 'hidden' : undefined}} aria-label={`${name} 第 ${page} 页`} role="img" />
   </div>
 }

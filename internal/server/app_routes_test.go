@@ -22,7 +22,8 @@ func TestAppPageRouting(t *testing.T) {
 	}
 	handler := (&Server{}).Handler(config.Env{WebRoot: root})
 	entryID := id.New("libfile")
-	for _, path := range []string{"/", "/reminders/calendar?view=month", "/reminders/calendar/", "/reminders", "/reminders/", "/admin/tool-channels", "/admin/diagnostics", "/admin/backup",
+	for _, path := range []string{"/", "/reminders/calendar?view=month", "/reminders/calendar/", "/reminders", "/reminders/",
+		"/admin/tool-channels", "/admin/settings", "/admin/limits", "/admin/diagnostics", "/admin/backup",
 		"/settings", "/settings/account/", "/settings/security", "/settings/security/password", "/settings/security/api-key", "/settings/redemptions",
 		"/share", "/share/", "/spaces/shared", "/spaces/shared/" + entryID + "/", "/spaces?file=" + entryID, "/spaces?folder=" + entryID, "/spaces/team_01/pages/notes.2/"} {
 		t.Run(path, func(t *testing.T) {

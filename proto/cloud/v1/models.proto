@@ -199,6 +199,8 @@ message ManagedModel {
   RoutingOption active_target = 16;
   // Require an active subscription or a default tier. Tier model restrictions still apply.
   bool subscription_only = 17;
+  // Agent image input overrides for this model.
+  map<string, int64> limit_overrides = 18;
 }
 
 // ListModelChannelsRequest lists model channels as an administrator.
@@ -240,6 +242,8 @@ message ListManagedModelsResponse {
   repeated ManagedModel models = 1;
   // Deployment-wide billing currency. Empty when unset.
   string billing_currency = 2;
+  // Built-in defaults for ManagedModel.limit_overrides.
+  map<string, int64> default_limits = 3;
 }
 
 // PutManagedModelRequest submits a managed model configuration.

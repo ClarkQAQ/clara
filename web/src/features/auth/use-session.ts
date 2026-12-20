@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Code, ConnectError } from '@connectrpc/connect'
+import { refreshLimits } from '../../shared/api/limits'
 import { acceptBrowserSession, api } from '../../shared/api/api'
 import { tokenKey, pendingOIDCTokenKey, sessionToken, sessionTokenStorage } from '../../shared/api/browser-session'
 import { useErrorReporter } from '../../shared/errors/error-provider'
@@ -45,6 +46,22 @@ export function useSession({loginGrant, oidcToken, initialAuthError, initialSecu
     setLoading(true)
     setAttempt(value => value + 1)
   }, [])
+
+  useEffect(() => {
+    if (!account?.id) return
+    const controller = new AbortController()
+    function reload() {
+      void refreshLimits(controller.signal).catch(reason => {
+        if (!isCanceled(reason) && !isConnectionFailure(reason)) report(reason)
+      })
+    }
+    reload()
+    window.addEventListener('focus', reload)
+    return () => {
+      controller.abort()
+      window.removeEventListener('focus', reload)
+    }
+  }, [account?.id, report])
 
   function switchAccount() {
     try {

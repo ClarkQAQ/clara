@@ -32,7 +32,7 @@ type preparedDeliveryFile struct {
 	path string
 }
 
-func (s *Service) sendOutput(ctx, worker context.Context, binding Binding, adapter wire.Sender, deliveryID string, options wire.SendOptions, body string, raw json.RawMessage, progress int) error {
+func (s *Service) sendOutput(ctx context.Context, binding Binding, adapter wire.Sender, deliveryID string, options wire.SendOptions, body string, raw json.RawMessage, progress int) error {
 	var files []outboundFile
 	if err := json.Unmarshal(raw, &files); err != nil {
 		return err
@@ -74,7 +74,10 @@ func (s *Service) sendOutput(ctx, worker context.Context, binding Binding, adapt
 	}
 	if progress == 0 {
 		if body != "" {
-			if err := adapter.Send(ctx, options, body); err != nil {
+			send, cancel := context.WithTimeout(ctx, channelDeliveryTimeout)
+			err := adapter.Send(send, options, body)
+			cancel()
+			if err != nil {
 				return err
 			}
 		}
@@ -82,12 +85,7 @@ func (s *Service) sendOutput(ctx, worker context.Context, binding Binding, adapt
 			return err
 		}
 	}
-	fileCtx := ctx
 	telegram := binding.Platform == string(channelbinding.PlatformTelegram)
-	if telegram {
-		// The Telegram adapter sets its own upload and send deadlines for each attachment.
-		fileCtx = worker
-	}
 	for index := first; index < len(files); index++ {
 		if body != "" || index > 0 {
 			options.ReplyKey, options.QuoteMessageID = "", ""
@@ -97,17 +95,23 @@ func (s *Service) sendOutput(ctx, worker context.Context, binding Binding, adapt
 		if item, ok := prepared[index]; ok {
 			file = item.file
 			file.Body, err = os.ReadFile(item.path)
-		} else if telegram {
-			read, cancel := context.WithTimeout(fileCtx, channelDeliveryTimeout)
+		} else {
+			read, cancel := context.WithTimeout(ctx, channelDeliveryTimeout)
 			file, err = s.readOutboundFile(read, binding.Account, files[index])
 			cancel()
-		} else {
-			file, err = s.readOutboundFile(ctx, binding.Account, files[index])
 		}
 		if err != nil {
 			return err
 		}
-		if err := fileSender.SendFile(fileCtx, options, file); err != nil {
+		if telegram {
+			// Telegram sets its own per-attachment upload and send deadlines.
+			err = fileSender.SendFile(ctx, options, file)
+		} else {
+			send, cancel := context.WithTimeout(ctx, channelDeliveryTimeout)
+			err = fileSender.SendFile(send, options, file)
+			cancel()
+		}
+		if err != nil {
 			return err
 		}
 		if err := mark(index + 2); err != nil {
@@ -124,15 +128,16 @@ func (s *Service) prepareDeliveryFiles(ctx context.Context, account string, prep
 		if !item.needsPreparation() {
 			continue
 		}
-		file, err := s.readOutboundFile(ctx, account, item)
+		prepare, cancel := context.WithTimeout(ctx, channelDeliveryTimeout)
+		file, err := s.readOutboundFile(prepare, account, item)
+		if err == nil {
+			file, err = preparer.PrepareFile(prepare, file)
+		}
+		cancel()
 		if err != nil {
 			return nil, err
 		}
-		file, err = preparer.PrepareFile(ctx, file)
-		if err != nil {
-			return nil, err
-		}
-		if int64(len(file.Body)) > s.blobs.MaxFileBytes() {
+		if err := s.blobs.CheckFile(file.Body); err != nil {
 			return nil, fmt.Errorf("%w: prepared media exceeds the file size limit", wire.ErrAttachmentUnavailable)
 		}
 		// Spill each payload so preparing a batch holds only one attachment in memory.

@@ -2,6 +2,7 @@ package runtimesettings
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"sync/atomic"
 	"time"
@@ -41,6 +42,11 @@ func open(ctx context.Context, db *entstore.Store, initial Values, legacyInterva
 		if err != nil && !ent.IsNotFound(err) {
 			return err
 		}
+		if row != nil {
+			if err := migrateLimits(ctx, tx, row); err != nil {
+				return err
+			}
+		}
 		// Ent initializes the new interval column to zero on existing installations.
 		if row != nil && row.TickIntervalNs != 0 {
 			values, err = readValues(row)
@@ -68,7 +74,9 @@ func open(ctx context.Context, db *entstore.Store, initial Values, legacyInterva
 		create := tx.RuntimeSetting.Create().SetID(singletonID).
 			SetSpeechVoices([]byte("[]")).SetSpeechDefaultVoice("").SetSpeechInstruction("").
 			SetSpeechCfgScale(0).SetSpeechSeed(0).SetSpeechRequestTimeoutNs(0).SetSpeechMaxAudioBytes(0)
-		setValues(create.Mutation(), initial)
+		if err := setValues(create.Mutation(), initial); err != nil {
+			return err
+		}
 		if err := create.OnConflictColumns(runtimesetting.FieldID).Ignore().Exec(ctx); err != nil {
 			return err
 		}
@@ -163,7 +171,7 @@ func settingsRow(ctx context.Context, query *ent.RuntimeSettingQuery) (*ent.Runt
 		runtimesetting.FieldRevision, runtimesetting.FieldRegistration, runtimesetting.FieldSSHEnabled, runtimesetting.FieldNostrAdmission,
 		runtimesetting.FieldMaxConcurrentTurns, runtimesetting.FieldQuotaConcurrentTurns,
 		runtimesetting.FieldTickEnabled, runtimesetting.FieldTickIntervalNs,
-		runtimesetting.FieldMaxFileBytes, runtimesetting.FieldTrashRetentionNs,
+		runtimesetting.FieldMaxFileBytes, runtimesetting.FieldTrashRetentionNs, runtimesetting.FieldLimitOverrides,
 	).Only(ctx)
 }
 
@@ -185,7 +193,9 @@ func (s *Store) RestoreInTx(ctx context.Context, tx *ent.Tx, before, candidate V
 	}
 	next.Revision++
 	update := tx.RuntimeSetting.UpdateOneID(singletonID)
-	setValues(update.Mutation(), next)
+	if err := setValues(update.Mutation(), next); err != nil {
+		return Values{}, err
+	}
 	if err := update.Exec(ctx); err != nil {
 		return Values{}, err
 	}
@@ -224,10 +234,20 @@ func readValues(row *ent.RuntimeSetting) (Values, error) {
 			TrashRetention: time.Duration(row.TrashRetentionNs),
 		},
 	}
+	if len(row.LimitOverrides) > 0 {
+		if err := json.Unmarshal(row.LimitOverrides, &values.Overrides); err != nil {
+			return Values{}, err
+		}
+	}
 	return values.Normalized()
 }
 
-func setValues(mutation *ent.RuntimeSettingMutation, values Values) {
+func setValues(mutation *ent.RuntimeSettingMutation, values Values) error {
+	overrides, err := json.Marshal(values.Overrides)
+	if err != nil {
+		return err
+	}
+	mutation.SetLimitOverrides(overrides)
 	mutation.SetRevision(values.Revision)
 	mutation.SetRegistration(values.Account.Registration)
 	mutation.SetSSHEnabled(values.Account.SSHEnabled)
@@ -238,4 +258,5 @@ func setValues(mutation *ent.RuntimeSettingMutation, values Values) {
 	mutation.SetTickIntervalNs(int64(values.Agent.TickInterval))
 	mutation.SetMaxFileBytes(values.Storage.MaxFileBytes)
 	mutation.SetTrashRetentionNs(int64(values.Storage.TrashRetention))
+	return nil
 }

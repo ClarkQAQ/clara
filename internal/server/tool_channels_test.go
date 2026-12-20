@@ -170,3 +170,68 @@ func TestToolChannelRouting(t *testing.T) {
 		}
 	})
 }
+
+func TestProcessingLimitEditors(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+		ctx := t.Context()
+		app, _ := setupBackupServer(t, db, 1)
+		_, admin := registerBackupAccount(t, app, "limits-admin@example.test")
+		runtime, err := app.GetRuntimeSettings(ctx, preferenceRequest(&v1.GetRuntimeSettingsRequest{}, admin))
+		if err != nil {
+			t.Fatal(err)
+		}
+		tools, err := app.ListToolChannels(ctx, preferenceRequest(&v1.ListToolChannelsRequest{}, admin))
+		if err != nil {
+			t.Fatal(err)
+		}
+		models, err := app.ListManagedModels(ctx, preferenceRequest(&v1.ListManagedModelsRequest{}, admin))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if tools.Msg.DefaultLimits["speech_bytes"] != 16000 || models.Msg.DefaultLimits["input_images"] != 32 || runtime.Msg.Settings.DefaultLimits["image_pixels"] != 32000000 {
+			t.Fatal("missing editor defaults")
+		}
+		for _, key := range []string{"input_images", "image_output_pixels", "image_edge", "web_results", "web_query_runes", "ocr_pages", "ocr_timeout", "speech_bytes", "asr_bytes", "asr_seconds", "question_count", "question_options"} {
+			if _, ok := runtime.Msg.Settings.DefaultLimits[key]; ok {
+				t.Fatalf("still a deployment setting: %q", key)
+			}
+		}
+		search := &v1.ToolChannel{Kind: "search", Name: "one", Provider: "deepseek"}
+		put := func(values map[string]int64) (*v1.ToolChannel, error) {
+			search.LimitOverrides = values
+			result, err := app.PutToolChannel(ctx, preferenceRequest(&v1.PutToolChannelRequest{Channel: search}, admin))
+			if err != nil {
+				return nil, err
+			}
+			return result.Msg.Channel, nil
+		}
+		for _, bad := range []map[string]int64{{"web_results": -1}, {"ocr_pages": 2}, {"input_images": 9}} {
+			if _, err := put(bad); connect.CodeOf(err) != connect.CodeInvalidArgument {
+				t.Fatalf("invalid search settings %v: %v", bad, err)
+			}
+		}
+		search, err = put(map[string]int64{"web_results": 77})
+		if err != nil || search.LimitOverrides["web_results"] != 77 {
+			t.Fatalf("save = %v, %v", search, err)
+		}
+		search, err = put(map[string]int64{"web_results": 0})
+		if err != nil || len(search.LimitOverrides) != 0 {
+			t.Fatalf("reset = %v, %v", search, err)
+		}
+		model := &v1.ManagedModel{Id: "test"}
+		for _, bad := range []map[string]int64{{"image_edge": -1}, {"asr_seconds": 2}} {
+			model.LimitOverrides = bad
+			if _, err := app.PutManagedModel(ctx, preferenceRequest(&v1.PutManagedModelRequest{Model: model}, admin)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+				t.Fatalf("invalid image settings %v: %v", bad, err)
+			}
+		}
+		for _, n := range []int64{39, 0} {
+			model.LimitOverrides = map[string]int64{"input_images": n}
+			created, err := app.PutManagedModel(ctx, preferenceRequest(&v1.PutManagedModelRequest{Model: model}, admin))
+			if err != nil || created.Msg.Model.LimitOverrides["input_images"] != n || n == 0 && len(created.Msg.Model.LimitOverrides) != 0 {
+				t.Fatalf("model image count %d: %+v %v", n, created, err)
+			}
+			model = created.Msg.Model
+		}
+	})
+}

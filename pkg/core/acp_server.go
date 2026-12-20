@@ -438,9 +438,6 @@ func (s *ACPServer) Prompt(ctx context.Context, req sdk.PromptRequest) (sdk.Prom
 			status = sdk.ToolCallStatusFailed
 		}
 		body, _ := json.Marshal(item.Result)
-		if len(body) > 128<<10 {
-			body = append(body[:128<<10], []byte("\n[output truncated]")...)
-		}
 		err := s.send(ctx, req.SessionId, sdk.UpdateToolCall(sdk.ToolCallId(item.ToolCallID), sdk.WithUpdateStatus(status),
 			sdk.WithUpdateContent([]sdk.ToolCallContent{sdk.ToolContent(sdk.TextBlock(string(body)))})))
 		if err == nil && finish != nil {

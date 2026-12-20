@@ -34,8 +34,6 @@ import (
 var ErrQueueChanged = apperror.New("queue_changed", "The queue changed. Confirm it again.")
 var ErrQueuePaused = apperror.New("queue_paused", "The queue is paused. Keep or clear it before sending.")
 
-const maxSubmissionTextBytes = 65536
-
 type ComposerSkill struct {
 	Name string `json:"name"`
 	Path string `json:"path"`
@@ -181,6 +179,10 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 		in.Text, in.Draft = content.body, &content.draft
 		in.Skills, in.KnowledgeReferences = content.skills, content.references
 	} else if answerTx == nil {
+		if in.Draft == nil && in.Text != strings.TrimSpace(in.Text) {
+			draft := in.Text
+			in.Draft = &draft
+		}
 		in.Text = strings.TrimSpace(in.Text)
 	}
 	if in.Mode == "" {
@@ -207,7 +209,18 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 	if in.Draft != nil {
 		draft = *in.Draft
 	}
-	if !validSubmissionContent(in.Text, draft, in.Skills, len(in.Paths) != 0) {
+	// Generated skill instructions and the combined replies to already
+	// validated questions are not part of a user's message budget.
+	if answerTx == nil {
+		size := len(draft)
+		if in.ComposerContent == nil {
+			size = max(size, len(in.Text))
+		}
+		if err := checkInputBytes(size, s.Blobs.Limits().MessageBytes, "message"); err != nil {
+			return result, err
+		}
+	}
+	if !validSubmissionContent(in.Text, in.Skills, len(in.Paths) != 0) {
 		return result, ErrInvalid
 	}
 	if in.RequestID == "" {

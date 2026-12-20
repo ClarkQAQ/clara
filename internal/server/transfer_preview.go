@@ -28,7 +28,49 @@ func (s *Server) detectPreviewType(ctx context.Context, content blob.DownloadCon
 	if err != nil {
 		return "", err
 	}
+	if http.DetectContentType(prefix) == "application/zip" {
+		var source io.ReaderAt = bytes.NewReader(prefix)
+		if content.Size > int64(len(prefix)) {
+			source = previewArchive{ctx, s.Blobs, content}
+		}
+		switch blob.OfficeFormat(source, content.Size) {
+		case "docx":
+			return previewDOCX, nil
+		case "xlsx":
+			return previewXLSX, nil
+		case "pptx":
+			return previewPPTX, nil
+		default:
+			return previewUnknown, ctx.Err()
+		}
+	}
 	return previewFileType(content.Path, prefix, int64(len(prefix)) == content.Size), nil
+}
+
+type previewArchive struct {
+	ctx     context.Context
+	store   *blob.Store
+	content blob.DownloadContent
+}
+
+func (a previewArchive) ReadAt(p []byte, offset int64) (int, error) {
+	if len(p) == 0 {
+		return 0, nil
+	}
+	length := min(int64(len(p)), a.content.Size-offset)
+	if length <= 0 {
+		return 0, io.EOF
+	}
+	reader, err := a.store.OpenDownloadRange(a.ctx, a.content, offset, length)
+	if err != nil {
+		return 0, err
+	}
+	n, err := io.ReadFull(reader, p[:length])
+	err = errors.Join(err, reader.Close())
+	if err == nil && n < len(p) {
+		err = io.EOF
+	}
+	return n, err
 }
 
 func (s *Server) contentPrefix(ctx context.Context, content blob.DownloadContent) ([]byte, error) {
@@ -51,6 +93,10 @@ func previewFileType(name string, prefix []byte, complete bool) string {
 		switch string(prefix[8:12]) {
 		case "avif", "avis":
 			return "image/avif"
+		case "heic", "heix":
+			return "image/heic"
+		case "mif1", "msf1":
+			return "image/heif"
 		case "M4A ", "M4B ":
 			return "audio/mp4"
 		case "qt  ":
@@ -61,6 +107,9 @@ func previewFileType(name string, prefix []byte, complete bool) string {
 	}
 	if bytes.HasPrefix(prefix, []byte("fLaC")) {
 		return "audio/flac"
+	}
+	if bytes.HasPrefix(prefix, []byte{0xff, 0xfe}) {
+		return previewUnknown
 	}
 	if len(prefix) >= 4 && prefix[0] == 0xff && prefix[1]&0xe0 == 0xe0 {
 		switch {

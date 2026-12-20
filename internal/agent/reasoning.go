@@ -15,16 +15,6 @@ import (
 
 const reasoningPreviewInterval = 120 * time.Millisecond
 
-func remainingReasoningBytes(ctx context.Context, client *ent.Client, turn string) (int, error) {
-	bodies, err := client.Event.Query().Where(event.TurnIDEQ(turn), event.KindIn("reasoning.summary", "reasoning.text")).
-		Select(event.FieldBody).Strings(ctx)
-	remaining := 16 << 10
-	for _, body := range bodies {
-		remaining -= len(body)
-	}
-	return max(0, remaining), err
-}
-
 func clearReasoningPreview(ctx context.Context, client *ent.Client, turn string) error {
 	_, err := client.Event.Delete().Where(event.TurnIDEQ(turn), event.KindEQ("reasoning.preview")).Exec(ctx)
 	return err
@@ -52,7 +42,6 @@ func (s *Service) publishReasoningPreviews(ctx context.Context, j job, updates <
 	var timerC <-chan time.Time
 	var pending, sent relay.ReasoningPreview
 	var last time.Time
-	remaining := -1
 	for {
 		select {
 		case <-ctx.Done():
@@ -67,14 +56,6 @@ func (s *Service) publishReasoningPreviews(ctx context.Context, j job, updates <
 		}
 		timer.Stop()
 		timerC = nil
-		if remaining < 0 {
-			var err error
-			remaining, err = remainingReasoningBytes(ctx, s.DB.Client, j.turn)
-			if err != nil || remaining == 0 {
-				return err
-			}
-		}
-		pending.Text, _ = clipActivity(pending.Text, remaining)
 		if pending == sent || pending.Text == "" {
 			continue
 		}

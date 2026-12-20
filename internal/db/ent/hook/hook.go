@@ -1088,6 +1088,18 @@ func (f ToolChannelFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value,
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ToolChannelMutation", m)
 }
 
+// The ToolOutputFunc type is an adapter to allow the use of ordinary
+// function as ToolOutput mutator.
+type ToolOutputFunc func(context.Context, *ent.ToolOutputMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ToolOutputFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ToolOutputMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ToolOutputMutation", m)
+}
+
 // The TrashFileFunc type is an adapter to allow the use of ordinary
 // function as TrashFile mutator.
 type TrashFileFunc func(context.Context, *ent.TrashFileMutation) (ent.Value, error)

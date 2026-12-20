@@ -1542,6 +1542,29 @@ func HasAccountWith(preds ...predicate.Account) predicate.Conversation {
 	})
 }
 
+// HasToolOutputs applies the HasEdge predicate on the "tool_outputs" edge.
+func HasToolOutputs() predicate.Conversation {
+	return predicate.Conversation(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, ToolOutputsTable, ToolOutputsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasToolOutputsWith applies the HasEdge predicate on the "tool_outputs" edge with a given conditions (other predicates).
+func HasToolOutputsWith(preds ...predicate.ToolOutput) predicate.Conversation {
+	return predicate.Conversation(func(s *sql.Selector) {
+		step := newToolOutputsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // HasRunUsage applies the HasEdge predicate on the "run_usage" edge.
 func HasRunUsage() predicate.Conversation {
 	return predicate.Conversation(func(s *sql.Selector) {

@@ -67,6 +67,13 @@ func (s *TaskScope) takeMail() string {
 		return ""
 	}
 	raw, _ := json.Marshal(mail)
+	if len(mail) == 1 && mail[0].paged {
+		return string(raw)
+	}
+	if page, err := core.PageOutput(s.lifetime, string(raw)); err == nil {
+		return page
+	}
+	// Keep the original available for the host if the output store failed.
 	return string(raw)
 }
 

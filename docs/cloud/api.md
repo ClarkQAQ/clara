@@ -8,13 +8,23 @@ Connect errors carry standard status codes and can include a `cloud.v1.ErrorDeta
 
 RPC contracts and documentation live in `proto/cloud/v1/`. Run `go generate ./cmd/clara-cloud` to generate Go Protobuf and Connect code in `internal/rpc/cloud/v1/`, Swagger JSON, and `docs/api.http` with the plugins pinned in `go.mod`. Run `(cd web && bun run generate:rpc)` to generate TypeScript with the pinned frontend plugin. The frontend `dev` and `build` commands run this first. The `go generate ./...` command also builds the web assets embedded in the Go binary.
 
+## Messages, search and knowledge spaces
+
+Use `GetClientLimits` for the current account-facing limits. `message_bytes` and `answer_bytes` count UTF-8 bytes after decoding. For plain text in `SendMessage` and `SendClaraMessage`, omit `draft` when it matches `text`. With inline references, send `composer_content` alone. Legacy clients can still include both fields. Message size checks exclude serialized field names, JSON escaping, attachment paths and generated skill instructions. Preserve the same `request_id` when retrying.
+
+For the sidebar, call `SearchMessages` with `group_by_conversation=true` and pass `next_cursor` as `cursor` until it is empty. Ungrouped calls return up to 50 messages per page in descending message order. Follow the same cursor pattern for these and for `ListFiles` searches, including the default 500-file search page. `search_bytes` applies to the query. Knowledge search counts each matching page once even when a whole space and specific pages overlap.
+
+`wiki_bytes` applies to the Markdown body. The stored document, including its metadata, must also fit the applicable file size limit. `ApplyPageSteps` processes long step lists in order within a single revision transaction. Retry with the same operation ID and original input.
+
+For an HTTP automation inbox, `inbox_bytes` applies to the full JSON body. A larger request returns HTTP 413. For `AddAutomationMessage` it applies to the combined UTF-8 length of the subject, topic and body. `temporary_ttl` and `tick_retention` are durations in milliseconds.
+
 ## Tool channels
 
 Use `ListToolChannels`, `PutToolChannel`, and `DeleteToolChannel` with an administrator session. Omit the ID on create. For updates and deletion, supply the ID and current revision. Omit `secret` on update to retain the saved key. The response reports only `hasSecret`. Each instance has its own `enabled` flag.
 
 Use `UpdateBillingCatalog` to select a channel by ID or disable each tool. Tier entitlements also accept `inherit`. The public catalog and account overviews report effective availability. Tool requests have a separate `kind` and `quantity` in usage records. See [tool pricing](configuration.md#tool-channels) for the units.
 
-`RecognizeSpeech` accepts one complete recording in `audio` and returns `text` and `durationMs`. The account needs an active `asr` channel. Use binary Connect for the WebUI or base64 for the JSON representation of the bytes. Allow up to 8 MiB of audio plus encoding overhead on this route when configuring a reverse proxy. The RPC creates no conversation or attachment.
+`RecognizeSpeech` accepts one complete recording in `audio` and returns `text` and `durationMs`. The account needs an active `asr` channel. Use binary Connect for the WebUI or base64 for the JSON representation of the bytes. Use `GetClientLimits` to size each recording by `asr_bytes` and `asr_seconds` (32 MiB and 600 seconds by default). Include encoding overhead when configuring a reverse proxy. The server splits each recording as required by the channel and combines the transcript and duration in order. The RPC creates no conversation or attachment.
 
 ## Reverse proxies and the WebUI
 
@@ -31,6 +41,12 @@ File and directory IDs use the `libfile_` prefix. Use the ID returned by the lib
 The production web build supports installation over HTTPS and on localhost. Serve `/manifest.webmanifest` and `/service-worker.js` from the same origin as the app, with the app shell and assets from the same build. The app checks connectivity through `/api/health`. Users can manage updates under **Settings → App**.
 
 Conversation speech playback uses a Connect RPC server stream. When the first frame sets `wait_for_completion`, clients buffer the PCM audio and play it only after the stream ends successfully. Reverse proxies should forward each chunk from `/api/rpc/cloud.v1.CloudService/StreamMessageSpeech` and propagate client disconnects. For NGINX, disable buffering on this endpoint with `proxy_buffering off`.
+
+## Runtime limits
+
+`GetRuntimeSettings` returns `limit_overrides`, `default_limits` and `effective_limits`. The defaults are resolved without per-feature overrides. The effective map includes inheritance from the current command timeout. See [keys, units and scope](limits.md). Send `UpdateRuntimeSettings` with the current revision and `patch.limit_overrides`. An absent key preserves the stored value, zero clears it and a positive integer sets it. Unknown keys and negative values reject the transaction. Older backups that lack the override map preserve the destination overrides. A present empty map restores inheritance.
+
+Authenticated clients can call `GetClientLimits` to obtain the subset needed by the UI. Client retention durations use milliseconds. File-size errors return HTTP 413 with `Clara-Error-Code: file_size_limit`, `Clara-File-Kind` and `Clara-File-Limit` in bytes. An optional `kindHint` on upload preparation can improve the rejection message. Only the content determines the final type.
 
 ## Connection management
 

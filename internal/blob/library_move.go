@@ -15,9 +15,7 @@ func (s *Store) MoveLibraryNodes(ctx context.Context, actor string, ids []string
 	if len(ids) == 0 || parentID == "" {
 		return fs.ErrInvalid
 	}
-	if len(ids) > MaxTreeEntries {
-		return ErrTreeLimit
-	}
+
 	nodeIDs := make([]string, 0, len(ids))
 	seen := make(map[string]bool, len(ids))
 	for _, id := range ids {

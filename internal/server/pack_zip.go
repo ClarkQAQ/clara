@@ -17,7 +17,7 @@ func (s *Server) packZip(w http.ResponseWriter, r *http.Request, actor string) {
 	args := r.URL.Query()
 	target := transferTarget{Kind: "pack_zip", EntryID: r.PathValue("id"), Name: args.Get("name"), IDs: args["id"]}
 	if r.Method == http.MethodPost {
-		s.relayPackUpload(w, r, actor, transferUploadIntent{Target: target, Revision: args.Get("revision")}, blob.MaxTreeBytes)
+		s.relayPackUpload(w, r, actor, transferUploadIntent{Target: target, Revision: args.Get("revision")}, int64(s.Blobs.Limits().TreeBytes))
 		return
 	}
 	s.servePackZip(w, r, actor, target, "")
@@ -89,7 +89,7 @@ func (s *Server) servePackZip(w http.ResponseWriter, r *http.Request, actor stri
 }
 
 func (s *Server) importPackSkills(ctx context.Context, actor, id, filename, requested string, archive *blob.StagedContent) error {
-	parsed, err := parseSkills(ctx, archive, filename, s.Blobs.MaxFileBytes())
+	parsed, err := parseSkills(ctx, archive, filename, s.Blobs)
 	if err != nil {
 		return err
 	}
@@ -117,7 +117,7 @@ func (s *Server) importPackStickers(ctx context.Context, actor, id, filename, re
 		return err
 	}
 	defer file.Close()
-	entries, err := libraryZipEntries(file, archive.Size, s.Blobs.MaxFileBytes())
+	entries, err := libraryZipEntries(file, archive.Size, s.Blobs)
 	if err != nil {
 		return err
 	}

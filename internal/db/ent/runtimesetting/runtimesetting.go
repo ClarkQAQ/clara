@@ -29,6 +29,8 @@ const (
 	FieldTickIntervalNs = "tick_interval_ns"
 	// FieldMaxFileBytes holds the string denoting the max_file_bytes field in the database.
 	FieldMaxFileBytes = "max_file_bytes"
+	// FieldLimitOverrides holds the string denoting the limit_overrides field in the database.
+	FieldLimitOverrides = "limit_overrides"
 	// FieldTrashRetentionNs holds the string denoting the trash_retention_ns field in the database.
 	FieldTrashRetentionNs = "trash_retention_ns"
 	// FieldSpeechVoices holds the string denoting the speech_voices field in the database.
@@ -61,6 +63,7 @@ var Columns = []string{
 	FieldTickEnabled,
 	FieldTickIntervalNs,
 	FieldMaxFileBytes,
+	FieldLimitOverrides,
 	FieldTrashRetentionNs,
 	FieldSpeechVoices,
 	FieldSpeechDefaultVoice,

@@ -29,6 +29,7 @@ type downloadTicket struct {
 	Hash        string `json:",omitempty"`
 	Expiry      int64
 	Target      transferTarget `json:",omitzero"`
+	Selection   string         `json:",omitempty"`
 	Purpose     string         `json:",omitempty"`
 	ContentType string         `json:",omitempty"`
 }

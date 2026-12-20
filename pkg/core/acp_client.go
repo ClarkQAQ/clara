@@ -210,11 +210,7 @@ func (c *clientCallbacks) SessionUpdate(_ context.Context, params acpsdk.Session
 	}
 	if params.Update.AgentMessageChunk != nil {
 		if text := params.Update.AgentMessageChunk.Content.Text; text != nil {
-			if buffer.text.Len()+len(text.Text) <= 1<<20 {
-				buffer.text.WriteString(text.Text)
-			} else {
-				buffer.err = errors.New("external Agent text exceeds the size limit")
-			}
+			buffer.text.WriteString(text.Text)
 		}
 	}
 	select {

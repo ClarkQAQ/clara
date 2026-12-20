@@ -198,6 +198,24 @@ func (_u *RuntimeSettingUpdate) AddMaxFileBytes(v int64) *RuntimeSettingUpdate {
 	return _u
 }
 
+// SetLimitOverrides sets the "limit_overrides" field.
+func (_u *RuntimeSettingUpdate) SetLimitOverrides(v jsontext.Value) *RuntimeSettingUpdate {
+	_u.mutation.SetLimitOverrides(v)
+	return _u
+}
+
+// AppendLimitOverrides appends value to the "limit_overrides" field.
+func (_u *RuntimeSettingUpdate) AppendLimitOverrides(v jsontext.Value) *RuntimeSettingUpdate {
+	_u.mutation.AppendLimitOverrides(v)
+	return _u
+}
+
+// ClearLimitOverrides clears the value of the "limit_overrides" field.
+func (_u *RuntimeSettingUpdate) ClearLimitOverrides() *RuntimeSettingUpdate {
+	_u.mutation.ClearLimitOverrides()
+	return _u
+}
+
 // SetTrashRetentionNs sets the "trash_retention_ns" field.
 func (_u *RuntimeSettingUpdate) SetTrashRetentionNs(v int64) *RuntimeSettingUpdate {
 	_u.mutation.ResetTrashRetentionNs()
@@ -435,6 +453,17 @@ func (_u *RuntimeSettingUpdate) sqlSave(ctx context.Context) (_node int, err err
 	if value, ok := _u.mutation.AddedMaxFileBytes(); ok {
 		_spec.AddField(runtimesetting.FieldMaxFileBytes, field.TypeInt64, value)
 	}
+	if value, ok := _u.mutation.LimitOverrides(); ok {
+		_spec.SetField(runtimesetting.FieldLimitOverrides, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedLimitOverrides(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, runtimesetting.FieldLimitOverrides, value)
+		})
+	}
+	if _u.mutation.LimitOverridesCleared() {
+		_spec.ClearField(runtimesetting.FieldLimitOverrides, field.TypeJSON)
+	}
 	if value, ok := _u.mutation.TrashRetentionNs(); ok {
 		_spec.SetField(runtimesetting.FieldTrashRetentionNs, field.TypeInt64, value)
 	}
@@ -666,6 +695,24 @@ func (_u *RuntimeSettingUpdateOne) SetNillableMaxFileBytes(v *int64) *RuntimeSet
 // AddMaxFileBytes adds value to the "max_file_bytes" field.
 func (_u *RuntimeSettingUpdateOne) AddMaxFileBytes(v int64) *RuntimeSettingUpdateOne {
 	_u.mutation.AddMaxFileBytes(v)
+	return _u
+}
+
+// SetLimitOverrides sets the "limit_overrides" field.
+func (_u *RuntimeSettingUpdateOne) SetLimitOverrides(v jsontext.Value) *RuntimeSettingUpdateOne {
+	_u.mutation.SetLimitOverrides(v)
+	return _u
+}
+
+// AppendLimitOverrides appends value to the "limit_overrides" field.
+func (_u *RuntimeSettingUpdateOne) AppendLimitOverrides(v jsontext.Value) *RuntimeSettingUpdateOne {
+	_u.mutation.AppendLimitOverrides(v)
+	return _u
+}
+
+// ClearLimitOverrides clears the value of the "limit_overrides" field.
+func (_u *RuntimeSettingUpdateOne) ClearLimitOverrides() *RuntimeSettingUpdateOne {
+	_u.mutation.ClearLimitOverrides()
 	return _u
 }
 
@@ -935,6 +982,17 @@ func (_u *RuntimeSettingUpdateOne) sqlSave(ctx context.Context) (_node *RuntimeS
 	}
 	if value, ok := _u.mutation.AddedMaxFileBytes(); ok {
 		_spec.AddField(runtimesetting.FieldMaxFileBytes, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.LimitOverrides(); ok {
+		_spec.SetField(runtimesetting.FieldLimitOverrides, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedLimitOverrides(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, runtimesetting.FieldLimitOverrides, value)
+		})
+	}
+	if _u.mutation.LimitOverridesCleared() {
+		_spec.ClearField(runtimesetting.FieldLimitOverrides, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.TrashRetentionNs(); ok {
 		_spec.SetField(runtimesetting.FieldTrashRetentionNs, field.TypeInt64, value)

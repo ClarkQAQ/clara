@@ -270,7 +270,7 @@ func (p *sshProcess) Poll(ctx context.Context, wait time.Duration) (Poll, error)
 		waitErr = nil
 	}
 	return Poll{
-		Output: p.output.drain(), Running: !p.finished, ExitCode: p.exitCode,
+		Output: p.output.drain(p.finished), Running: !p.finished, ExitCode: p.exitCode,
 		TimedOut: p.timedOut, Duration: commandDuration(p.started, p.finishedAt),
 	}, waitErr
 }

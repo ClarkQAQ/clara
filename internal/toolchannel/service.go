@@ -34,21 +34,22 @@ var (
 )
 
 type Channel struct {
-	ID             string                 `json:"id"`
-	Revision       int64                  `json:"revision"`
-	Name           string                 `json:"name"`
-	Kind           string                 `json:"kind"`
-	Provider       string                 `json:"provider"`
-	Endpoint       string                 `json:"endpoint"`
-	Enabled        bool                   `json:"enabled"`
-	Price          string                 `json:"price"`
-	HasSecret      bool                   `json:"has_secret,omitempty"`
-	Secret         string                 `json:"-"`
-	FetchEnabled   bool                   `json:"fetch_enabled,omitempty"`
-	FetchPrice     string                 `json:"fetch_price,omitempty"`
-	Voice          runtimesettings.Speech `json:"voice,omitzero"`
-	WSURL          string                 `json:"ws_url,omitempty"`
-	FilterMarkdown bool                   `json:"filter_markdown,omitempty"`
+	Limits         runtimesettings.ToolLimits `json:"limit_overrides,omitzero"`
+	ID             string                     `json:"id"`
+	Revision       int64                      `json:"revision"`
+	Name           string                     `json:"name"`
+	Kind           string                     `json:"kind"`
+	Provider       string                     `json:"provider"`
+	Endpoint       string                     `json:"endpoint"`
+	Enabled        bool                       `json:"enabled"`
+	Price          string                     `json:"price"`
+	HasSecret      bool                       `json:"has_secret,omitempty"`
+	Secret         string                     `json:"-"`
+	FetchEnabled   bool                       `json:"fetch_enabled,omitempty"`
+	FetchPrice     string                     `json:"fetch_price,omitempty"`
+	Voice          runtimesettings.Speech     `json:"voice,omitzero"`
+	WSURL          string                     `json:"ws_url,omitempty"`
+	FilterMarkdown bool                       `json:"filter_markdown,omitempty"`
 }
 
 type Service struct {
@@ -68,6 +69,9 @@ func validURL(address string, websocket bool) bool {
 }
 
 func (c *Channel) normalize() error {
+	if c.Limits.ForKind(c.Kind) != c.Limits || c.Limits.Apply(c.Limits.Entries()) != nil {
+		return ErrInvalid
+	}
 	c.Name = strings.TrimSpace(c.Name)
 	c.Endpoint = strings.TrimRight(strings.TrimSpace(c.Endpoint), "/")
 	c.Price = strings.TrimSpace(c.Price)

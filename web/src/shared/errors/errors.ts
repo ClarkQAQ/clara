@@ -43,6 +43,8 @@ const httpMessages: Partial<Record<number, string>> = {
 }
 
 const reasonMessages: Record<string, string> = {
+  settings_limit_invalid: '参数值超出可用范围',
+  settings_limit_unknown: '设置项已更新，请重新加载',
   file_conflict: '文件已发生变化，请刷新后重试',
   knowledge_unavailable: '资料空间暂时不可用',
   conversation_reference_unavailable: '引用的聊天不可用，请移除引用或重新选择。',
@@ -78,8 +80,8 @@ const reasonMessages: Record<string, string> = {
   nostr_already_linked: '此账号已关联 Nostr 公钥',
   nostr_request_invalid: 'Nostr 登录或验证请求无效，请重试',
   asr_audio_invalid: '请使用 16 位 PCM WAV 或 Ogg Opus 音频',
-  asr_audio_too_large: '音频大小不能超过 8 MiB',
-  asr_audio_too_long: '音频时长不能超过 120 秒',
+  asr_audio_too_large: '录音超过本次语音识别的大小限制',
+  asr_audio_too_long: '录音超过本次语音识别的时长限制',
   asr_busy: '语音识别服务繁忙，请稍后重试',
   asr_timeout: '语音识别超时，请重试',
   asr_unavailable: '语音识别暂不可用，请稍后重试',
@@ -372,6 +374,13 @@ class HttpResponseError extends Error {
 }
 
 export function checkHttpResponse(response: Response, fallback?: string) {
+  if (response.status === 413 && response.headers.get('Clara-Error-Code') === 'file_size_limit') {
+    const kinds: Record<string, string> = {pdf: 'PDF', image: '图片', office: 'Office 文档', text: '文本', audio: '音频', video: '视频'}
+    const kind = kinds[response.headers.get('Clara-File-Kind') ?? ''] ?? '文件'
+    const size = Number(response.headers.get('Clara-File-Limit'))
+    const amount = size % 1048576 === 0 ? String(size / 1048576) + ' MiB' : String(size) + ' 字节'
+    throw new DisplayError(kind + '超过单文件上限 ' + amount)
+  }
   if (!response.ok) throw new HttpResponseError(response, fallback)
   return response
 }
@@ -394,6 +403,10 @@ function isNetworkError(error: unknown) {
 }
 
 export function reasonMessage(reason: string, params?: Record<string, string>) {
+  if (reason === 'message_too_long' || reason === 'answer_too_long' || reason === 'search_too_long') {
+    const label = reason === 'message_too_long' ? '消息' : reason === 'answer_too_long' ? '回答' : '搜索词'
+    return label + '超过 ' + params?.limit + ' 字节'
+  }
   if (reason === 'device_reference_unavailable') {
     const device = params?.name ? '设备「' + params.name + '」' : '引用的设备'
     return device + '不可用，请恢复连接或移除引用。'

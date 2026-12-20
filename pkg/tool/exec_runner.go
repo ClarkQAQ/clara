@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"clara/pkg/util/errs"
 )
@@ -137,17 +138,18 @@ func environment(overrides map[string]string) []string {
 }
 
 type capture struct {
-	mu            sync.Mutex
-	data          []byte
-	read          int
-	cap           int
-	dropped       int64
-	snapshotValid bool
-	snapshotValue string
+	mu             sync.Mutex
+	data           []byte
+	read           int
+	cap            int
+	dropped        int64
+	snapshotValid  bool
+	snapshotValue  string
+	snapshotOffset int64
 }
 
 func newCapture(limit int) *capture {
-	if limit <= 0 || limit > 1<<20 {
+	if limit <= 0 {
 		limit = 1 << 20
 	}
 	return &capture{cap: limit}
@@ -158,27 +160,43 @@ func (c *capture) Write(data []byte) (int, error) {
 	defer c.mu.Unlock()
 	c.data = append(c.data, data...)
 	c.snapshotValid = false
-	if len(c.data) > c.cap {
-		drop := len(c.data) - c.cap
-		c.dropped += int64(drop)
-		c.data = append([]byte(nil), c.data[drop:]...)
-		if c.read > drop {
-			c.read -= drop
-		} else {
-			c.read = 0
-		}
-	}
 	return len(data), nil
 }
 
-func (c *capture) drain() string {
+func completeUTF8End(data []byte) int {
+	end := len(data)
+	if end == 0 {
+		return 0
+	}
+	start := end - 1
+	for start > 0 && end-start < utf8.UTFMax && !utf8.RuneStart(data[start]) {
+		start--
+	}
+	if !utf8.FullRune(data[start:]) {
+		return start
+	}
+	return end
+}
+
+// Only the snapshot has a size limit. A burst must remain readable until
+// the consuming poll, including any incomplete UTF-8 sequence at its end.
+func (c *capture) drain(finished bool) string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.read >= len(c.data) {
-		return ""
+	end := len(c.data)
+	if !finished {
+		end = completeUTF8End(c.data)
 	}
-	value := string(c.data[c.read:])
-	c.read = len(c.data)
+	value := string(c.data[c.read:end])
+	c.read = end
+	if drop := end - c.cap; drop > 0 {
+		c.data = c.data[drop:]
+		c.dropped += int64(drop)
+		c.read -= drop
+		if cap(c.data) > 2*len(c.data) {
+			c.data = append([]byte(nil), c.data...)
+		}
+	}
 	return value
 }
 
@@ -248,7 +266,7 @@ func (p *localProcess) Poll(ctx context.Context, wait time.Duration) (Poll, erro
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return Poll{
-		Output: p.output.drain(), Running: !p.finished, ExitCode: p.exitCode,
+		Output: p.output.drain(p.finished), Running: !p.finished, ExitCode: p.exitCode,
 		TimedOut: p.timedOut, Duration: commandDuration(p.started, p.finishedAt),
 	}, errors.Join(p.waitErr, p.killErr)
 }
@@ -315,9 +333,9 @@ type Commands struct {
 	// NoDefaultTimeout disables the implicit runtime limit, not explicit timeouts.
 	NoDefaultTimeout bool
 	// OnChange is called outside registry locks with immutable snapshots.
-	OnChange  func(TerminalInfo)
-	records   map[string]*terminalRecord
-	completed []string
+	OnChange    func(TerminalInfo)
+	records     map[string]*terminalRecord
+	BufferBytes int
 
 	mu       sync.Mutex
 	sessions map[string]Process
@@ -359,29 +377,26 @@ func (p *ownedProcess) Close() error {
 	return p.Process.Close()
 }
 
-func pollResult(prefix string, poll Poll) Result {
-	result := TextResult(renderPoll(prefix, poll))
-	result.IsError = poll.TimedOut || (!poll.Running && poll.ExitCode != 0)
-	return result
-}
-
-func renderPoll(prefix string, poll Poll) string {
+func pollResult(prefix string, poll Poll, err error) Result {
 	var builder strings.Builder
-	builder.WriteString(prefix)
-	if poll.Output != "" {
-		builder.WriteString(poll.Output)
-		if !strings.HasSuffix(poll.Output, "\n") {
-			builder.WriteByte('\n')
+	if err != nil {
+		fmt.Fprintf(&builder, "Command status unavailable: %v. Output may be incomplete.\n", err)
+	} else {
+		builder.WriteString(prefix)
+		fmt.Fprintf(&builder, "running: %t\n", poll.Running)
+		if !poll.Running {
+			fmt.Fprintf(&builder, "exit_code: %d\nduration: %s\n", poll.ExitCode, poll.Duration.Round(time.Millisecond))
 		}
-	}
-	fmt.Fprintf(&builder, "running: %t\n", poll.Running)
-	if !poll.Running {
-		fmt.Fprintf(&builder, "exit_code: %d\nduration: %s\n", poll.ExitCode, poll.Duration.Round(time.Millisecond))
 	}
 	if poll.TimedOut {
 		builder.WriteString("timed_out: true\n")
 	}
-	return strings.TrimSpace(builder.String())
+	header := builder.Len()
+	builder.WriteString(poll.Output)
+	result := TextResult(builder.String())
+	result.StatusBytes = header
+	result.IsError = err != nil || poll.TimedOut || (!poll.Running && poll.ExitCode != 0)
+	return result
 }
 
 // Cancellation stops waiting; bytes already accepted by stdin cannot be recalled.

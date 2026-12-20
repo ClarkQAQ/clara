@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image/jpeg"
 	"io"
@@ -15,6 +16,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"clara/internal/agentfs"
 	"clara/internal/blob"
@@ -24,7 +26,9 @@ import (
 	"clara/internal/requestlog"
 	"clara/internal/runtimesettings"
 	"clara/internal/testutil/sharefixture"
+	"clara/pkg/core"
 	"clara/pkg/model"
+	"clara/pkg/tool"
 )
 
 const pdfTaskReport = "Page 2 contains the scanned figure."
@@ -107,7 +111,9 @@ func TestPDFTaskSendsLatestPageOnlyToChildModel(t *testing.T) {
 		}
 	}))
 	t.Cleanup(upstream.Close)
-	useTestModelRelayWithModel(t, s, upstream.URL, "responses", relay.Model{Modalities: []string{"text", "image"}})
+	useTestModelRelayWithModel(t, s, upstream.URL, "responses", relay.Model{
+		Modalities: []string{"text", "image"}, Limits: runtimesettings.ModelLimits{ImageOutputPixels: 80_000},
+	})
 	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +154,7 @@ func TestPDFTaskSendsLatestPageOnlyToChildModel(t *testing.T) {
 				t.Fatal("child did not receive a JPEG page image")
 			}
 			image, err := jpeg.DecodeConfig(base64.NewDecoder(base64.StdEncoding, strings.NewReader(encoded)))
-			if err != nil || image.Width != 800 || image.Height <= 0 || image.Height > 2048 {
+			if err != nil || image.Width != 200 || image.Height != 400 {
 				t.Fatalf("invalid rendered page: %+v, %v", image, err)
 			}
 			if !bytes.Contains(raw, []byte("PDF page 2 of 2 rendered.")) {
@@ -264,20 +270,53 @@ func TestPDFTaskRechecksPageSource(t *testing.T) {
 	}
 }
 
+func pdfWithPages(count int) []byte {
+	var data, kids bytes.Buffer
+	offsets := []int{0}
+	write := func(content string) {
+		offset := data.Len()
+		fmt.Fprintf(&data, "%d 0 obj\n%s\nendobj\n", len(offsets), content)
+		offsets = append(offsets, offset)
+	}
+	data.WriteString("%PDF-1.4\n")
+	for i := range count {
+		fmt.Fprintf(&kids, "%d 0 R ", i+3)
+	}
+	write("<< /Type /Catalog /Pages 2 0 R >>")
+	write(fmt.Sprintf("<< /Type /Pages /Count %d /Kids [%s] >>", count, kids.String()))
+	for range count {
+		write("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Resources << >> >>")
+	}
+	start := data.Len()
+	fmt.Fprintf(&data, "xref\n0 %d\n0000000000 65535 f \n", len(offsets))
+	for _, offset := range offsets[1:] {
+		fmt.Fprintf(&data, "%010d 00000 n \n", offset)
+	}
+	fmt.Fprintf(&data, "trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n", len(offsets), start)
+	return data.Bytes()
+}
+
 func TestPDFTaskRepeatedRendersAndFileSizeLimit(t *testing.T) {
 	ctx := t.Context()
 	s := testService(t)
-	fixture := pdfTaskFixture(t)
+	fixture := pdfWithPages(21)
 	if err := s.Blobs.Write(ctx, "one", "/scan.pdf", fixture, 0600, false, false); err != nil {
 		t.Fatal(err)
 	}
 	files := agentfs.Files{Store: s.Blobs, Account: "one", Cwd: agentfs.DefaultCwd}
-	views := newImageViewSession(files, nil, "", "")
+	modelLimits := imageModelLimits(nil)
+	modelLimits.ImageEdge = 800
+	views := newImageViewSession(files, nil, "", "", modelLimits)
 	tools := views.pdfTools()
 	info := knowledgeFixtureTool(t, tools, "pdf_info")
 	page := knowledgeFixtureTool(t, tools, "pdf_page")
-	pageCall := model.ToolCall{ID: "render", Name: "pdf_page", Input: `{"path":"scan.pdf","page":1,"width":800}`}
-	for i := 1; i <= 21; i++ {
+	tooWide, err := page.Run(ctx, model.ToolCall{ID: "too-wide", Name: "pdf_page", Input: `{"path":"scan.pdf","page":1,"width":801}`})
+	if err != nil || !tooWide.IsError || !strings.Contains(tooWide.Content, "800 pixels") {
+		t.Fatalf("rendering beyond the model's width limit: %+v, %v", tooWide, err)
+	}
+	for i := 0; i < 22; i++ {
+		pageCall := model.ToolCall{ID: fmt.Sprintf("render-%d", i), Name: "pdf_page",
+			Input: fmt.Sprintf(`{"path":"scan.pdf","page":%d,"width":800}`, i%21+1)}
 		result, err := page.Run(ctx, pageCall)
 		if err != nil || result.IsError {
 			t.Fatalf("render %d failed: %+v, %v", i, result, err)
@@ -372,5 +411,61 @@ func TestPDFTaskGatesOnVisionInBothModes(t *testing.T) {
 			}
 			requireNoPersistedInputImages(t, s, sent.TurnID)
 		})
+	}
+}
+
+type pdfWaitFixture struct {
+	tool.TaskBackend
+	cancel                func()
+	waits, spawns, closed int
+	wait                  time.Duration
+}
+
+func (f *pdfWaitFixture) Spawn(context.Context, tool.TaskSpec) (tool.TaskInfo, error) {
+	f.spawns++
+	return tool.TaskInfo{ID: "reading-pdf"}, nil
+}
+
+func (f *pdfWaitFixture) Wait(ctx context.Context, target string, timeout time.Duration) (tool.TaskInfo, error) {
+	f.waits++
+	f.wait = timeout
+	if f.cancel != nil {
+		f.cancel()
+		return tool.TaskInfo{}, ctx.Err()
+	}
+	if f.waits == 1 {
+		return tool.TaskInfo{}, context.DeadlineExceeded
+	}
+	return tool.TaskInfo{ID: target, Status: "completed", Result: pdfTaskReport}, nil
+}
+
+func (f *pdfWaitFixture) CloseTask(ctx context.Context, name string) error {
+	f.closed++
+	return ctx.Err()
+}
+
+func TestPDFWaitContinuesOrCancelsExistingTask(t *testing.T) {
+	s := testService(t)
+	if err := s.Blobs.Write(t.Context(), "one", "/scan.pdf", pdfTaskFixture(t), 0600, false, false); err != nil {
+		t.Fatal(err)
+	}
+	views := newImageViewSession(agentfs.Files{Store: s.Blobs, Account: "one", Cwd: agentfs.DefaultCwd}, nil, "", "", imageModelLimits(nil))
+	ctx := core.WithToolLimits(t.Context(), core.ToolLimits{TaskWait: 17 * time.Minute})
+	call := model.ToolCall{ID: "pdf", Name: "pdf_read", Input: `{"path":"scan.pdf"}`}
+	tasks := &pdfWaitFixture{}
+	result, err := views.pdfReadTool(tasks).Run(ctx, call)
+	if err != nil || result.IsError || !strings.Contains(result.Content, "wait_agent") || !strings.Contains(result.Content, "reading-pdf") || tasks.closed != 0 || tasks.wait != 17*time.Minute {
+		t.Fatalf("task ended after one wait: %+v, result=%+v, err=%v", tasks, result, err)
+	}
+	result, err = tool.WaitAgent(tasks).Run(ctx, model.ToolCall{ID: "wait", Name: "wait_agent", Input: `{"target":"reading-pdf"}`})
+	if err != nil || !strings.Contains(result.Content, pdfTaskReport) || tasks.spawns != 1 || tasks.waits != 2 || tasks.closed != 0 {
+		t.Fatalf("resume: %+v, result=%+v, err=%v", tasks, result, err)
+	}
+	canceled, cancel := context.WithCancel(ctx)
+	defer cancel()
+	tasks = &pdfWaitFixture{cancel: cancel}
+	_, err = views.pdfReadTool(tasks).Run(canceled, call)
+	if !errors.Is(err, context.Canceled) || tasks.closed != 1 {
+		t.Fatalf("cancel: %+v err=%v", tasks, err)
 	}
 }

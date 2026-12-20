@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
-	"unicode/utf8"
 
 	"clara/internal/agent/prompts"
 	"clara/internal/agentfs"
@@ -45,6 +44,7 @@ type MessageSearch struct {
 	FeedbackBeforeRevision int64  `json:"feedback_before_revision,omitempty"`
 	FeedbackAfterRevision  int64  `json:"feedback_after_revision,omitempty"`
 	Offset                 int    `json:"offset,omitempty"`
+	QuoteOffset            int    `json:"quote_offset,omitempty"`
 	Limit                  int    `json:"limit,omitempty"`
 }
 
@@ -66,6 +66,7 @@ type RecalledMessage struct {
 	FeedbackUpdatedAt int64                     `json:"feedback_updated_at,omitempty"`
 	CreatedAt         int64                     `json:"created_at"`
 	NextOffset        int                       `json:"next_offset,omitempty"`
+	NextQuoteOffset   int                       `json:"next_quote_offset,omitempty"`
 }
 
 type RecalledMessageReactions struct {
@@ -87,10 +88,10 @@ func (s *Service) recall(ctx context.Context, account, current string, in Messag
 	if in.Scope == "" {
 		in.Scope = "current"
 	}
-	if in.Scope != "current" && in.Scope != "all" || in.Offset < 0 || in.Before < 0 || in.After < 0 || in.Around < 0 {
+	if in.Scope != "current" && in.Scope != "all" || in.Offset < 0 || in.QuoteOffset < 0 || in.Before < 0 || in.After < 0 || in.Around < 0 {
 		return page, ErrInvalid
 	}
-	if in.Offset > 0 && in.Message == "" {
+	if (in.Offset > 0 || in.QuoteOffset > 0) && in.Message == "" {
 		return page, ErrInvalid
 	}
 	switch in.Feedback {
@@ -124,8 +125,8 @@ func (s *Service) recall(ctx context.Context, account, current string, in Messag
 	if in.Query == "" {
 		in.Query = in.Term
 	}
-	if len(in.Query) > 1024 {
-		return page, ErrInvalid
+	if err := checkInputBytes(len(in.Query), s.Blobs.Limits().SearchBytes, "search"); err != nil {
+		return page, err
 	}
 	var rows []*ent.Message
 	var reactions map[string]*RecalledMessageReactions
@@ -252,17 +253,33 @@ func (s *Service) recall(ctx context.Context, account, current string, in Messag
 				}
 			}
 		}
-		chars := []rune(row.Body)
+		chars := []rune(VisibleMessageText(row))
 		if in.Offset > len(chars) {
 			return page, ErrInvalid
 		}
 		if item.ChannelSource != nil {
-			quoteSize := utf8.RuneCountInString(item.ChannelSource.QuotedText)
-			if quoteSize >= budget {
+			source := *item.ChannelSource
+			quote := []rune(source.QuotedText)
+			if in.QuoteOffset > len(quote) {
+				return page, ErrInvalid
+			}
+			if budget < 2 && len(quote) > in.QuoteOffset && len(chars) > in.Offset {
 				page.HasMore = true
 				break
 			}
-			budget -= quoteSize
+			remaining := budget
+			if in.Offset < len(chars) {
+				remaining--
+			}
+			end := min(len(quote), in.QuoteOffset+min(8192, remaining))
+			source.QuotedText = string(quote[in.QuoteOffset:end])
+			item.ChannelSource = &source
+			budget -= end - in.QuoteOffset
+			if end < len(quote) {
+				item.NextQuoteOffset = end
+			}
+		} else if in.QuoteOffset != 0 {
+			return page, ErrInvalid
 		}
 		end := min(len(chars), in.Offset+min(8192, budget))
 		item.Text = string(chars[in.Offset:end])

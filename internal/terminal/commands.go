@@ -125,6 +125,10 @@ func (a *app) handle(input key) bool {
 		}
 		a.syncDraftImages()
 		line := strings.TrimSpace(a.editor.text)
+		if limit := a.host.Config.TUI.InputBytes; limit > 0 && len(line) > limit {
+			a.hint = fmt.Sprintf("Input is %d bytes. Shorten it or raise tui.input_bytes (%d).", len(line), limit)
+			return false
+		}
 		if line == "" && len(a.attachments) == 0 {
 			return false
 		}
@@ -360,11 +364,7 @@ func (a *app) steer(text string, follow bool) {
 		if a.conv.Session.Active() == nil {
 			var draft editor
 			draft.restoreImages(text, a.attachments)
-			if !a.pendingDraft.appendDraft(draft) {
-				a.setDraft(text, a.attachments)
-				a.notice(errors.New("queued input exceeds the input size limit"))
-				return
-			}
+			a.pendingDraft.appendDraft(draft)
 			a.pendingInput = append(a.pendingInput, text)
 			a.attachments = nil
 			return

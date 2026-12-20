@@ -60,7 +60,7 @@ func validateStickerTreeFile(item TreeFile) error {
 }
 
 func (s *Store) PackStickerImportState(ctx context.Context, actor, id string, paths []string) (string, []string, error) {
-	if len(paths) > MaxTreeEntries {
+	if len(paths) > s.values().Limits().TreeEntries {
 		return "", nil, ErrTreeLimit
 	}
 	version := ""
@@ -69,7 +69,7 @@ func (s *Store) PackStickerImportState(ctx context.Context, actor, id string, pa
 		if store.kind != StickerPacks {
 			return fs.ErrInvalid
 		}
-		entries, err := store.readTreeEntries(ctx, client, owner, root, MaxTreeEntries)
+		entries, err := store.readTreeEntries(ctx, client, owner, root, -1)
 		if err != nil {
 			return err
 		}
@@ -97,7 +97,7 @@ func (s *Store) MergePackStickerTree(ctx context.Context, actor, id string, file
 		if store.kind != StickerPacks || expected == "" {
 			return fs.ErrInvalid
 		}
-		remaining, remainingBytes := MaxTreeEntries, int64(MaxTreeBytes)
+		remaining, remainingBytes := s.values().Limits().TreeEntries, int64(s.values().Limits().TreeBytes)
 		prepared, err := store.prepareTree(ctx, TreeUpdate{Root: root, Files: files}, &remaining, &remainingBytes)
 		if err != nil {
 			return err
@@ -111,12 +111,9 @@ func (s *Store) MergePackStickerTree(ctx context.Context, actor, id string, file
 
 func (s *ScopedStore) mergePackStickerTree(ctx context.Context, tx *ent.Tx, owner, root, expected string, prepared []treeEntry, uploads *[]string) error {
 	client := tx.Client()
-	previous, err := s.listFiles(ctx, client, owner, pathTree(root), MaxTreeEntries+1, ent.Asc(file.FieldPath))
+	previous, err := s.subtreeFiles(ctx, client, owner, root)
 	if err != nil {
 		return err
-	}
-	if len(previous) > MaxTreeEntries {
-		return ErrTreeLimit
 	}
 	if versionFor(treeEntriesFor(root, previous)) != expected {
 		return ErrVersionConflict
@@ -126,18 +123,12 @@ func (s *ScopedStore) mergePackStickerTree(ctx context.Context, tx *ent.Tx, owne
 		byPath[entry.Path] = entry
 	}
 	var delta int64
-	added := 0
 	for _, item := range prepared {
 		old := byPath[path.Join(root, item.Path)]
-		if old.id == 0 {
-			added++
-		} else if old.Mode.IsDir() != item.Mode.IsDir() {
+		if old.id != 0 && old.Mode.IsDir() != item.Mode.IsDir() {
 			return fs.ErrInvalid
 		}
 		delta += item.size - old.Size
-	}
-	if len(previous)+added > MaxTreeEntries {
-		return ErrTreeLimit
 	}
 	now := time.Now()
 	if err := s.checkQuota(ctx, client, owner, delta, now.UnixMilli()); err != nil {

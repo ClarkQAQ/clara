@@ -67,7 +67,7 @@ func parseOKF(raw []byte, kind string) (okfDocument, error) {
 				return okfDocument{}, fs.ErrInvalid
 			}
 			doc.body = string(rest[min(len(rest), offset+len(line)+1):])
-			if err := cleanBody(doc.body, MaxMarkdownBytes); err != nil {
+			if err := cleanBody(doc.body, len(doc.body)); err != nil {
 				return okfDocument{}, err
 			}
 			return doc, nil

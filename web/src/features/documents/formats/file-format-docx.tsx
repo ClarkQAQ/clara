@@ -71,8 +71,8 @@ function WordEditorContent({data, name, editable, onDraft, onEditableData, readO
 export default function DOCXContent(props: OfficeContentProps) {
   const inspection = useMemo(() => {
     try {return inspectOfficeFile(props.data, 'docx')}
-    catch {return undefined}
+    catch (error) {return error instanceof DisplayError ? error.message : '无法预览此文档'}
   }, [props.data])
-  if (!inspection) return <p role="status">无法预览此文档</p>
+  if (typeof inspection === 'string') return <p role="status">{inspection}</p>
   return <WordEditorContent {...props} readOnly={inspection.readOnly} />
 }

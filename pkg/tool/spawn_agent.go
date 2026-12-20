@@ -1,8 +1,11 @@
 package tool
 
 import (
+	"clara/pkg/core"
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"time"
 )
 
@@ -11,7 +14,11 @@ func taskResult(value any, err error) (Result, error) {
 		return Result{}, err
 	}
 	raw, err := json.Marshal(value)
-	return TextResult(string(raw)), err
+	result := TextResult(string(raw))
+	if info, ok := value.(TaskInfo); ok {
+		result.Paged = info.paged
+	}
+	return result, err
 }
 
 // Both delegation tools expose the same contract as direct TaskScope.Spawn.
@@ -21,7 +28,7 @@ const taskInputSchema = `{
   "task_name":{"type":"string","pattern":"^[a-z0-9_]{1,100}$","minLength":1,"maxLength":100,"description":"Unique task name in this parent scope: lowercase ASCII letters, digits and underscores only, 1-100 characters. Example: repo_survey. Hyphens, spaces and uppercase are invalid."},
   "display_name":{"type":"string","description":"Short human-readable responsibility, e.g. Backend."},
   "role":{"type":"string","minLength":1,"pattern":"\\S","description":"Required host-supported role. Use a role advertised by the host; roles and tool permissions are host-specific."},
-  "message":{"type":"string","minLength":1,"pattern":"\\S","description":"Required self-contained task brief, at most 262144 UTF-8 bytes (256 KiB). Include objective, paths, boundaries and expected result. Whitespace-only is invalid."},
+  "message":{"type":"string","minLength":1,"pattern":"\\S","description":"Required self-contained task brief. Include objective, paths, boundaries and expected result. Whitespace-only is invalid."},
   "model":{"type":"string","description":"Optional host model override. Omit to use the host default; only override when explicitly requested or instructed."},
   "reasoning":{"type":"string","description":"Optional reasoning effort override, using a level supported by the selected model. Omit to use the host default."},
   "fork_history":{"type":"boolean","default":false,"description":"Copy parent conversation when true; default false starts without parent conversation. Always supply a complete message. Does not copy tools, permissions or live processes. External ACP agents do not support this override."},
@@ -46,8 +53,8 @@ func SpawnAgent(backend TaskBackend) Tool {
 }
 
 func RunTask(backend TaskBackend) Tool {
-	definition := taskDefinition("subagent_task", "Start one focused delegated task and wait up to 9 minutes for its result. Same arguments as spawn_agent: task_name uses lowercase letters, digits and underscores only; role and a complete message are required. Does not close the child. If waiting times out, use list_agents to find the existing child and wait_agent; do not spawn the same task again.")
-	definition.Timeout = 10 * time.Minute
+	definition := taskDefinition("subagent_task", "Start one focused delegated task and wait for its result within the configured task wait interval. Same arguments as spawn_agent: task_name uses lowercase letters, digits and underscores only; role and a complete message are required. Does not close the child. If waiting times out, use list_agents to find the existing child and wait_agent; do not spawn the same task again.")
+	definition.TaskWait = true
 	return Func(definition,
 		func(ctx context.Context, spec TaskSpec) (Result, error) {
 			if err := validateTaskSpec(spec); err != nil {
@@ -57,6 +64,18 @@ func RunTask(backend TaskBackend) Tool {
 			if err != nil {
 				return Result{}, err
 			}
-			return taskResult(backend.Wait(ctx, info.ID, 9*time.Minute))
+			return waitTask(ctx, backend, info.ID, 0)
 		})
+}
+
+func waitTask(ctx context.Context, backend TaskBackend, target string, timeout time.Duration) (Result, error) {
+	wait := core.ToolLimitsFrom(ctx).TaskWait
+	if timeout > 0 {
+		wait = min(wait, timeout)
+	}
+	info, err := backend.Wait(ctx, target, wait)
+	if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+		return TextResult(fmt.Sprintf("Wait ended after %s. Continue with wait_agent for %q. The wait did not cancel the task.", wait, target)), nil
+	}
+	return taskResult(info, err)
 }

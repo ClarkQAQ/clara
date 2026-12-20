@@ -108,6 +108,7 @@ type WalkResult struct {
 type SearchOptions struct {
 	Query       string
 	MatchCase   bool
+	Offset      int
 	MaxResults  int
 	MaxFileSize int64
 	Include     []string

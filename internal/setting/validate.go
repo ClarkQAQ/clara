@@ -99,6 +99,19 @@ func (c Config) validate() error {
 	if err := c.TUI.ValidateKeys(); err != nil {
 		return c.invalid("tui.keymap", err.Error())
 	}
+	for name, value := range map[string]int{
+		"tui.input_bytes": c.TUI.InputBytes, "tools.output_bytes": c.Tools.OutputBytes,
+		"tools.parallel": c.Tools.Parallel, "tools.task_concurrency": c.Tools.TaskConcurrency,
+		"tools.exec_command.buffer_bytes": c.Tools.Exec.BufferBytes, "tools.web_search.query_runes": c.Tools.WebSearch.QueryRunes,
+		"tools.web_search.results": c.Tools.WebSearch.Results,
+	} {
+		if value < 0 {
+			return c.invalid(name, "must be nonnegative")
+		}
+	}
+	if c.Tools.TaskWaitSeconds < 0 || c.Tools.TaskWaitSeconds > 86400 {
+		return c.invalid("tools.task_wait_seconds", "must be between 0 and 86400")
+	}
 	if c.Tools.DefaultTimeoutSeconds < 0 || c.Tools.DefaultTimeoutSeconds > 86400 {
 		return c.invalid("tools.default_timeout_seconds", "must be between 0 and 86400")
 	}
@@ -110,8 +123,8 @@ func (c Config) validate() error {
 	if c.Tools.Exec.YieldSeconds < 0 || c.Tools.Exec.YieldSeconds > 30 {
 		return c.invalid("tools.exec_command.yield_seconds", "must be between 0 and 30")
 	}
-	if c.Tools.Exec.TimeoutSeconds != nil && (*c.Tools.Exec.TimeoutSeconds < 1 || *c.Tools.Exec.TimeoutSeconds > 600) {
-		return c.invalid("tools.exec_command.timeout_seconds", "must be between 1 and 600; omit for no deadline")
+	if c.Tools.Exec.TimeoutSeconds != nil && (*c.Tools.Exec.TimeoutSeconds < 1 || *c.Tools.Exec.TimeoutSeconds > 86400) {
+		return c.invalid("tools.exec_command.timeout_seconds", "must be between 1 and 86400; omit for no deadline")
 	}
 	if _, err := c.WebSearchProvider(); err != nil {
 		return err

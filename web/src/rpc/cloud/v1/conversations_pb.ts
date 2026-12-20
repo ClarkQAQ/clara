@@ -2163,7 +2163,7 @@ export type SendMessageRequest = Message<"cloud.v1.SendMessageRequest"> & {
   id: string;
 
   /**
-   * Message body, up to 65536 bytes. An empty body requires at least one attachment.
+   * Message body, subject to the configured UTF-8 byte limit. An empty body requires at least one attachment.
    *
    * @generated from field: string text = 2;
    */
@@ -2226,7 +2226,7 @@ export type SendMessageRequest = Message<"cloud.v1.SendMessageRequest"> & {
   draft?: string | undefined;
 
   /**
-   * Up to 100 skills selected to load with this message.
+   * Skills selected to load with this message.
    *
    * @generated from field: repeated cloud.v1.ComposerSkill skills = 11;
    */
@@ -2883,7 +2883,7 @@ export type SearchMessagesRequest = Message<"cloud.v1.SearchMessagesRequest"> & 
   groupByConversation: boolean;
 
   /**
-   * Page size for grouped search.
+   * Page size up to 50. Defaults to 20 conversations or 50 individual messages.
    *
    * @generated from field: int32 limit = 3;
    */

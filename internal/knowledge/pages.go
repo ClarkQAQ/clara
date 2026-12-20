@@ -108,14 +108,14 @@ func (s *Service) createPage(ctx context.Context, tx *ent.Tx, writer *blob.Knowl
 	if err != nil {
 		return Page{}, err
 	}
-	if err := cleanBody(input.Markdown, MaxMarkdownBytes); err != nil {
+	if err := cleanBody(input.Markdown, s.Blobs.Limits().WikiBytes); err != nil {
 		return Page{}, err
 	}
 	var result Page
 	if _, _, err := authorizedSpace(ctx, tx.Client(), actor, spaceID, true, false); err != nil {
 		return Page{}, err
 	}
-	document, err := ParseEditorMarkdown(input.Markdown)
+	document, err := ParseEditorMarkdown(ctx, input.Markdown)
 	if err != nil {
 		return Page{}, err
 	}

@@ -117,8 +117,8 @@ func (s *Service) inspectContext(ctx context.Context, account, conversation stri
 	if err != nil {
 		return ContextInspection{}, err
 	}
-	views := newImageViewSession(s.runWorkspaceFiles(j, cwd), s.ImageReferenceSecrets, j.conversation, "")
-	tools = views.appendTool(tools, language)
+	views := newImageViewSession(s.runWorkspaceFiles(j, cwd), s.ImageReferenceSecrets, j.conversation, "", imageModelLimits(language))
+	tools = views.appendTool(tools)
 	tools = s.appendRunTools(ctx, j, tools, language, views, &contextEditor{}, nil, new(model.Usage))
 	runtime := s.turnRuntime(ctx, j, state, nil)
 	if runtime.Mode == core.Persistent && !runtime.Planning {

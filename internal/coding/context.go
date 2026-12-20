@@ -30,9 +30,9 @@ func (c *Conversation) promptParameters() *prompt.Parameters {
 
 func commandTimeout(defaults setting.Exec) string {
 	if defaults.TimeoutSeconds != nil {
-		return fmt.Sprintf("defaults to %d seconds when omitted; explicit values up to 600 seconds apply", *defaults.TimeoutSeconds)
+		return fmt.Sprintf("defaults to %d seconds when omitted; explicit values up to 86400 seconds apply", *defaults.TimeoutSeconds)
 	}
-	return "is optional; omission sets no total deadline, and explicit values up to 600 seconds still apply"
+	return "is optional; omission sets no total deadline, and explicit values up to 86400 seconds still apply"
 }
 
 func (c *Conversation) hostPolicies(role string, foreground, readOnly bool) []prompt.Fragment {

@@ -149,7 +149,7 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := source.Relay.PutModel(ctx, actor, relay.Model{ID: "model", APIEnabled: true,
+		if _, err := source.Relay.PutModel(ctx, actor, relay.Model{ID: "model", APIEnabled: true, Limits: runtimesettings.ModelLimits{ImageEdge: 2200},
 			Candidates: []relay.Candidate{{ChannelID: channel.ID, Model: "base"}}, ActiveKeyID: "key-1",
 			Price: &relay.Price{Input: "1", Output: "2"}}); err != nil {
 			t.Fatal(err)
@@ -157,13 +157,15 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 		if _, err := source.Auth.Settings.Update(ctx, actor, 0, func(value *runtimesettings.Values) error {
 			value.Account.SSHEnabled = true
 			value.Agent.MaxConcurrentTurns = 13
+			value.Overrides.PDFBytes = 64 << 20
+			value.Overrides.CommandTimeout = 13 * time.Minute
 			value.Agent.TickEnabled = false
 			value.Agent.TickInterval = 45 * time.Minute
 			return nil
 		}); err != nil {
 			t.Fatal(err)
 		}
-		doc, err := source.PutToolChannel(ctx, preferenceRequest(&v1.PutToolChannelRequest{Channel: &v1.ToolChannel{Name: "ocr", Kind: "document", Provider: "deepseek", Enabled: true, Secret: proto.String("backup-ocr-key"), Price: "1.5"}}, sourceToken))
+		doc, err := source.PutToolChannel(ctx, preferenceRequest(&v1.PutToolChannelRequest{Channel: &v1.ToolChannel{Name: "ocr", Kind: "document", LimitOverrides: map[string]int64{"ocr_pages": 23}, Provider: "deepseek", Enabled: true, Secret: proto.String("backup-ocr-key"), Price: "1.5"}}, sourceToken))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -290,8 +292,12 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		models, err := target.ListManagedModels(ctx, preferenceRequest(&v1.ListManagedModelsRequest{}, targetToken))
+		if err != nil || len(models.Msg.Models) != 1 || models.Msg.Models[0].LimitOverrides["image_edge"] != 2200 {
+			t.Fatalf("model image settings not restored: %v, %v", models, err)
+		}
 		recovered, err := tools.Resolve(ctx, targetAdmin.ID, "document")
-		if err != nil || recovered.Secret != "backup-ocr-key" || recovered.Price != "1.5" {
+		if err != nil || recovered.Secret != "backup-ocr-key" || recovered.Price != "1.5" || recovered.Limits.OCRPages != 23 {
 			t.Fatalf("tool channel not restored: %v", err)
 		}
 		if c, err := tools.Resolve(ctx, targetAdmin.ID, "asr"); err != nil || c.Secret != "backup-asr-key" || c.Price != "2.5" {
@@ -311,6 +317,9 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 		}
 		readBackupTestPreview(t, backupUploadRequest(t, to, "import", targetToken, data, catalogOnly, false, catalogPreview.Fingerprint), http.StatusConflict, "backup_changed")
 
+		if target.Blobs.FileLimit("pdf") != 64<<20 || target.Auth.Settings.Limits().SSHCommandTimeout != 13*time.Minute || target.Auth.Settings.Current().Overrides.SSHCommandTimeout != 0 {
+			t.Fatal("import did not apply inherited and explicit limits")
+		}
 		if restored.Reauthenticate || target.Auth.Settings.Agent() != source.Auth.Settings.Agent() || !target.Devices.SSHEnabled() {
 			t.Fatalf("successful import did not publish settings or kept wrong authentication state: %+v", restored)
 		}
@@ -444,6 +453,69 @@ func TestAdminBackupFileValidation(t *testing.T) {
 	})
 }
 
+func TestRuntimeLimitBackupInheritance(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+		ctx := t.Context()
+		app, handler := setupBackupServer(t, db, 1)
+		admin, token := registerBackupAccount(t, app, "admin@limits.test")
+		initial := backupPost(t, handler, "export", token, "application/json", []byte(`{"sections":["runtime_settings"]}`))
+		if initial.Code != http.StatusOK {
+			t.Fatal(initial.Code)
+		}
+		data := initial.Body.Bytes()
+		file, err := decodeBackupFile(data)
+		if err != nil || file.Runtime.Overrides == nil || *file.Runtime.Overrides != (backupLimitOverrides{}) {
+			t.Fatalf("missing explicit empty overrides: %s, %v", data, err)
+		}
+		file.Runtime.Overrides = nil
+		legacy, err := encodeBackupFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := app.Auth.Settings.Update(ctx, audit.Actor{Identity: admin.ID}, app.Auth.Settings.Current().Revision, func(v *runtimesettings.Values) error {
+			v.Overrides.PDFBytes = 64 << 20
+			v.Storage.MaxFileBytes = 32 << 20
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		restore := func(data []byte) {
+			sections := []string{backupRuntime}
+			preview := readBackupTestPreview(t, backupUploadRequest(t, handler, "preview", token, data, sections, true, ""), http.StatusOK, "")
+			readBackupTestPreview(t, backupUploadRequest(t, handler, "import", token, data, sections, true, preview.Fingerprint), http.StatusOK, "")
+		}
+		restore(legacy)
+		if app.Blobs.FileLimit("pdf") != 64<<20 || app.Blobs.MaxFileBytes() != 128<<20 {
+			t.Fatal("legacy restore lost the override")
+		}
+		restore(data)
+		if app.Blobs.FileLimit("pdf") != 128<<20 || app.Auth.Settings.Current().Overrides.PDFBytes != 0 {
+			t.Fatal("restore failed to clear the override")
+		}
+	})
+}
+
+func TestLegacyOfficePreviewBackup(t *testing.T) {
+	raw := []byte(`{"format":"clara-cloud-backup","version":1,"exported_at":"2026-12-06T00:00:00Z","runtime_settings":{
+		"limit_overrides":{"office_expanded_bytes":268435456,"office_bytes":33554432}
+	}}`)
+	file, err := decodeBackupFile(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if file.Runtime.Overrides == nil || file.Runtime.Overrides.OfficeBytes != 32<<20 {
+		t.Fatalf("restored overrides = %+v", file.Runtime.Overrides)
+	}
+	result, err := encodeBackupFile(file)
+	if err != nil || bytes.Contains(result, []byte("office_expanded_bytes")) {
+		t.Fatalf("legacy Office limit in export = %s, %v", result, err)
+	}
+	unknown := bytes.Replace(raw, []byte("office_expanded_bytes"), []byte("unknown_limit"), 1)
+	if _, err := decodeBackupFile(unknown); !errors.Is(err, errBackupFile) {
+		t.Fatalf("unknown limit: %v", err)
+	}
+}
+
 func TestLegacySessionLifetimeBackup(t *testing.T) {
 	raw := []byte(`{"format":"clara-cloud-backup","version":1,"exported_at":"2026-12-06T00:00:00Z","runtime_settings":{
 		"account":{"registration":true,"nostr_admission":1,"session_ttl_ns":2592000000000000}
@@ -521,5 +593,26 @@ func TestLegacyCatalogBackup(t *testing.T) {
 	restored, err := decodeBackupFile(data)
 	if err != nil || restored.Catalog.DefaultTierID != "welcome" {
 		t.Fatalf("new default lost: %v, %v", restored.Catalog, err)
+	}
+}
+
+func TestLegacyScopedLimitsBackup(t *testing.T) {
+	raw := []byte(`{"format":"clara-cloud-backup","version":1,"exported_at":"2026-12-06T00:00:00Z",
+ "runtime_settings":{"limit_overrides":{"ocr_timeout":2000000000,"speech_bytes":1024,"input_images":40,"question_count":8,"question_options":16}},
+ "tool_channels":[{"channel":{"kind":"document"}},{"channel":{"kind":"speech"}}],
+ "models":[{"id":"custom","limit_overrides":{"input_images":8}},{"id":"other"}]}`)
+	for range 2 {
+		file, err := decodeBackupFile(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if *file.Runtime.Overrides != (backupLimitOverrides{}) || file.Tools[0].Channel.Limits != (runtimesettings.ToolLimits{OCRTimeout: 2 * time.Second}) ||
+			file.Tools[1].Channel.Limits != (runtimesettings.ToolLimits{SpeechBytes: 1024}) || file.Models[0].Limits.InputImages != 8 || file.Models[1].Limits.InputImages != 40 {
+			t.Fatalf("migrated file: %+v", file)
+		}
+		raw, err = encodeBackupFile(file)
+		if err != nil || bytes.Contains(raw, []byte("question_")) {
+			t.Fatalf("export: %s, %v", raw, err)
+		}
 	}
 }

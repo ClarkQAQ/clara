@@ -47,8 +47,6 @@ func (c *ReasoningCapture) Text() string {
 	return c.text
 }
 
-const maxReasoningBytes = 16 << 10
-
 type responseReasoning struct {
 	capture   *ReasoningCapture
 	items     map[string]*reasoningParts
@@ -92,14 +90,11 @@ type reasoningText struct {
 }
 
 func (s *responseReasoning) parts(id string) *reasoningParts {
-	if id == "" || len(id) > 512 {
+	if id == "" {
 		return nil
 	}
 	if parts := s.items[id]; parts != nil {
 		return parts
-	}
-	if len(s.order) >= 32 {
-		return nil
 	}
 	parts := &reasoningParts{summary: make(map[int]*reasoningPart), content: make(map[int]*reasoningPart)}
 	s.items[id] = parts
@@ -108,7 +103,7 @@ func (s *responseReasoning) parts(id string) *reasoningParts {
 }
 
 func (s *responseReasoning) store(id string, index int, text string, content, appendText bool, sequence *int64) bool {
-	if id == "" || len(id) > 512 || index < 0 || index >= 32 || text == "" {
+	if id == "" || index < 0 || text == "" {
 		return false
 	}
 	group := s.parts(id)
@@ -130,11 +125,7 @@ func (s *responseReasoning) store(id string, index int, text string, content, ap
 			return false
 		}
 		part.sequence = sequence
-		if len(part.text) == maxReasoningBytes {
-			return false
-		}
 	} else {
-		text = text[:min(len(text), maxReasoningBytes)]
 		unchanged := string(part.text) == text
 		part.text = part.text[:0]
 		part.done = true
@@ -144,7 +135,7 @@ func (s *responseReasoning) store(id string, index int, text string, content, ap
 		}
 	}
 	if appendText {
-		part.text = append(part.text, text[:min(len(text), maxReasoningBytes-len(part.text))]...)
+		part.text = append(part.text, text...)
 	}
 	if content && !hadContent && group.hasContent() && len(group.summary) > 0 {
 		s.revision++
@@ -221,7 +212,7 @@ func (s *responseReasoning) observe(kind string, frame map[string]json.RawMessag
 		if json.Unmarshal(frame["item"], &item) == nil {
 			if item.Type == "reasoning" {
 				s.item(item)
-				if item.ID != "" && len(item.ID) <= 512 && (len(s.thinking) < 32 || s.thinking[item.ID]) {
+				if item.ID != "" {
 					s.thinking[item.ID] = false
 				}
 				s.publishPreview()
@@ -246,7 +237,7 @@ func (s *responseReasoning) track(id string) {
 	if s.parts(id) == nil {
 		return
 	}
-	if _, known := s.thinking[id]; !known && id != "" && len(id) <= 512 && len(s.thinking) < 32 {
+	if _, known := s.thinking[id]; !known {
 		s.thinking[id] = true
 	}
 }
@@ -286,17 +277,13 @@ func (s *responseReasoning) text() string {
 		}
 		slices.Sort(indices)
 		for _, index := range indices {
-			if part := strings.TrimSpace(strings.ToValidUTF8(string(parts[index].text), "")); part != "" && text.Len() < maxReasoningBytes {
+			if part := strings.TrimSpace(strings.ToValidUTF8(string(parts[index].text), "")); part != "" {
 				if text.Len() > 0 {
-					if maxReasoningBytes-text.Len() <= 2 {
-						return strings.TrimSpace(text.String())
-					}
 					text.WriteString("\n\n")
 				}
-				remaining := max(0, maxReasoningBytes-text.Len())
-				text.WriteString(strings.ToValidUTF8(part[:min(len(part), remaining)], ""))
+				text.WriteString(part)
 			}
 		}
 	}
-	return strings.TrimSpace(text.String())
+	return text.String()
 }

@@ -2,11 +2,14 @@ package agent
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"path"
+	"strconv"
 	"strings"
 
 	"clara/internal/agent/prompts"
@@ -51,33 +54,63 @@ type SearchHit struct {
 }
 
 func (s *Service) Search(ctx context.Context, account, term string) ([]SearchHit, error) {
-	term = strings.TrimSpace(term)
-	if term == "" || len(term) > 1024 {
-		return nil, ErrInvalid
+	hits, _, err := s.SearchMessages(ctx, account, ConversationSearch{Query: term})
+	return hits, err
+}
+
+func (s *Service) SearchMessages(ctx context.Context, account string, in ConversationSearch) ([]SearchHit, string, error) {
+	term := strings.TrimSpace(in.Query)
+	if err := checkInputBytes(len(term), s.Blobs.Limits().SearchBytes, "search"); err != nil {
+		return nil, "", err
+	}
+	if term == "" {
+		return nil, "", ErrInvalid
+	}
+	limit := in.Limit
+	if limit <= 0 || limit > 50 {
+		limit = 50
+	}
+	prefix := fmt.Sprintf("%x:", sha256.Sum256([]byte(account+"\x00"+term)))
+	var before int64
+	if in.Cursor != "" {
+		value, ok := strings.CutPrefix(in.Cursor, prefix)
+		var err error
+		before, err = strconv.ParseInt(value, 10, 64)
+		if !ok || err != nil || before <= 0 {
+			return nil, "", ErrInvalid
+		}
 	}
 	var rows []*ent.Message
+	var next string
 	err := s.DB.Read(ctx, func(tx *ent.Tx) error {
+		query := tx.Message.Query().Where(searchableMessage(term),
+			message.HasConversationWith(conv.AccountIDEQ(account), conv.TemporaryEQ(false)))
+		if before != 0 {
+			query.Where(message.IDLT(before))
+		}
 		var err error
-		rows, err = tx.Message.Query().Where(searchableMessage(term),
-			message.HasConversationWith(conv.AccountIDEQ(account), conv.TemporaryEQ(false))).
-			WithConversation().Order(ent.Desc(message.FieldID)).Limit(50).All(ctx)
+		rows, err = query.WithConversation().Order(ent.Desc(message.FieldID)).Limit(limit + 1).All(ctx)
 		if err != nil {
 			return err
+		}
+		if len(rows) > limit {
+			rows = rows[:limit]
+			next = prefix + strconv.FormatInt(rows[limit-1].ID, 10)
 		}
 		return RestoreComposerContent(ctx, tx.Client(), rows)
 	})
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	hits := make([]SearchHit, 0, len(rows))
 	for _, row := range rows {
 		hit, err := messageSearchHit(row, row.Edges.Conversation.Title)
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		hits = append(hits, hit)
 	}
-	return hits, nil
+	return hits, next, nil
 }
 
 func messageSearchHit(row *ent.Message, title string) (SearchHit, error) {

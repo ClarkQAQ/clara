@@ -409,11 +409,15 @@ func (x *RuntimeSpeechSettings) GetMaxAudioBytes() int64 {
 
 // RuntimeSettings is a complete snapshot of the current deployment settings.
 type RuntimeSettings struct {
-	state    protoimpl.MessageState  `protogen:"open.v1"`
-	Revision int64                   `protobuf:"varint,1,opt,name=revision,proto3" json:"revision,omitempty"`
-	Account  *RuntimeAccountSettings `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
-	Agent    *RuntimeAgentSettings   `protobuf:"bytes,3,opt,name=agent,proto3" json:"agent,omitempty"`
-	Storage  *RuntimeStorageSettings `protobuf:"bytes,4,opt,name=storage,proto3" json:"storage,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Explicit overrides and currently effective values. Duration keys are in nanoseconds.
+	LimitOverrides  map[string]int64        `protobuf:"bytes,10,rep,name=limit_overrides,json=limitOverrides,proto3" json:"limit_overrides,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
+	EffectiveLimits map[string]int64        `protobuf:"bytes,11,rep,name=effective_limits,json=effectiveLimits,proto3" json:"effective_limits,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
+	DefaultLimits   map[string]int64        `protobuf:"bytes,12,rep,name=default_limits,json=defaultLimits,proto3" json:"default_limits,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
+	Revision        int64                   `protobuf:"varint,1,opt,name=revision,proto3" json:"revision,omitempty"`
+	Account         *RuntimeAccountSettings `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
+	Agent           *RuntimeAgentSettings   `protobuf:"bytes,3,opt,name=agent,proto3" json:"agent,omitempty"`
+	Storage         *RuntimeStorageSettings `protobuf:"bytes,4,opt,name=storage,proto3" json:"storage,omitempty"`
 	// Whether the deployment has a Nostr AuthZEN gateway configured.
 	NostrAuthzenConfigured bool `protobuf:"varint,8,opt,name=nostr_authzen_configured,json=nostrAuthzenConfigured,proto3" json:"nostr_authzen_configured,omitempty"`
 	unknownFields          protoimpl.UnknownFields
@@ -448,6 +452,27 @@ func (x *RuntimeSettings) ProtoReflect() protoreflect.Message {
 // Deprecated: Use RuntimeSettings.ProtoReflect.Descriptor instead.
 func (*RuntimeSettings) Descriptor() ([]byte, []int) {
 	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *RuntimeSettings) GetLimitOverrides() map[string]int64 {
+	if x != nil {
+		return x.LimitOverrides
+	}
+	return nil
+}
+
+func (x *RuntimeSettings) GetEffectiveLimits() map[string]int64 {
+	if x != nil {
+		return x.EffectiveLimits
+	}
+	return nil
+}
+
+func (x *RuntimeSettings) GetDefaultLimits() map[string]int64 {
+	if x != nil {
+		return x.DefaultLimits
+	}
+	return nil
 }
 
 func (x *RuntimeSettings) GetRevision() int64 {
@@ -485,6 +510,87 @@ func (x *RuntimeSettings) GetNostrAuthzenConfigured() bool {
 	return false
 }
 
+type GetClientLimitsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetClientLimitsRequest) Reset() {
+	*x = GetClientLimitsRequest{}
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetClientLimitsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetClientLimitsRequest) ProtoMessage() {}
+
+func (x *GetClientLimitsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetClientLimitsRequest.ProtoReflect.Descriptor instead.
+func (*GetClientLimitsRequest) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{6}
+}
+
+type GetClientLimitsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Effective input and preview settings for this client. Durations use milliseconds.
+	Limits        map[string]int64 `protobuf:"bytes,1,rep,name=limits,proto3" json:"limits,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetClientLimitsResponse) Reset() {
+	*x = GetClientLimitsResponse{}
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetClientLimitsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetClientLimitsResponse) ProtoMessage() {}
+
+func (x *GetClientLimitsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetClientLimitsResponse.ProtoReflect.Descriptor instead.
+func (*GetClientLimitsResponse) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *GetClientLimitsResponse) GetLimits() map[string]int64 {
+	if x != nil {
+		return x.Limits
+	}
+	return nil
+}
+
 type GetRuntimeSettingsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -493,7 +599,7 @@ type GetRuntimeSettingsRequest struct {
 
 func (x *GetRuntimeSettingsRequest) Reset() {
 	*x = GetRuntimeSettingsRequest{}
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[6]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -505,7 +611,7 @@ func (x *GetRuntimeSettingsRequest) String() string {
 func (*GetRuntimeSettingsRequest) ProtoMessage() {}
 
 func (x *GetRuntimeSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[6]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -518,7 +624,7 @@ func (x *GetRuntimeSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRuntimeSettingsRequest.ProtoReflect.Descriptor instead.
 func (*GetRuntimeSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{6}
+	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{8}
 }
 
 type GetRuntimeSettingsResponse struct {
@@ -530,7 +636,7 @@ type GetRuntimeSettingsResponse struct {
 
 func (x *GetRuntimeSettingsResponse) Reset() {
 	*x = GetRuntimeSettingsResponse{}
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[7]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -542,7 +648,7 @@ func (x *GetRuntimeSettingsResponse) String() string {
 func (*GetRuntimeSettingsResponse) ProtoMessage() {}
 
 func (x *GetRuntimeSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[7]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -555,7 +661,7 @@ func (x *GetRuntimeSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRuntimeSettingsResponse.ProtoReflect.Descriptor instead.
 func (*GetRuntimeSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{7}
+	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetRuntimeSettingsResponse) GetSettings() *RuntimeSettings {
@@ -567,17 +673,19 @@ func (x *GetRuntimeSettingsResponse) GetSettings() *RuntimeSettings {
 
 // RuntimeSettingsPatch saves multiple settings groups in one operation. Each supplied group contains the group's complete settings.
 type RuntimeSettingsPatch struct {
-	state         protoimpl.MessageState  `protogen:"open.v1"`
-	Account       *RuntimeAccountSettings `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
-	Agent         *RuntimeAgentSettings   `protobuf:"bytes,2,opt,name=agent,proto3" json:"agent,omitempty"`
-	Storage       *RuntimeStorageSettings `protobuf:"bytes,3,opt,name=storage,proto3" json:"storage,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Omit a key to preserve it. Zero clears an override and restores inheritance.
+	LimitOverrides map[string]int64        `protobuf:"bytes,7,rep,name=limit_overrides,json=limitOverrides,proto3" json:"limit_overrides,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
+	Account        *RuntimeAccountSettings `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	Agent          *RuntimeAgentSettings   `protobuf:"bytes,2,opt,name=agent,proto3" json:"agent,omitempty"`
+	Storage        *RuntimeStorageSettings `protobuf:"bytes,3,opt,name=storage,proto3" json:"storage,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *RuntimeSettingsPatch) Reset() {
 	*x = RuntimeSettingsPatch{}
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[8]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -589,7 +697,7 @@ func (x *RuntimeSettingsPatch) String() string {
 func (*RuntimeSettingsPatch) ProtoMessage() {}
 
 func (x *RuntimeSettingsPatch) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[8]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -602,7 +710,14 @@ func (x *RuntimeSettingsPatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuntimeSettingsPatch.ProtoReflect.Descriptor instead.
 func (*RuntimeSettingsPatch) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{8}
+	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *RuntimeSettingsPatch) GetLimitOverrides() map[string]int64 {
+	if x != nil {
+		return x.LimitOverrides
+	}
+	return nil
 }
 
 func (x *RuntimeSettingsPatch) GetAccount() *RuntimeAccountSettings {
@@ -642,7 +757,7 @@ type UpdateRuntimeSettingsRequest struct {
 
 func (x *UpdateRuntimeSettingsRequest) Reset() {
 	*x = UpdateRuntimeSettingsRequest{}
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[9]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -654,7 +769,7 @@ func (x *UpdateRuntimeSettingsRequest) String() string {
 func (*UpdateRuntimeSettingsRequest) ProtoMessage() {}
 
 func (x *UpdateRuntimeSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[9]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -667,7 +782,7 @@ func (x *UpdateRuntimeSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateRuntimeSettingsRequest.ProtoReflect.Descriptor instead.
 func (*UpdateRuntimeSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{9}
+	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *UpdateRuntimeSettingsRequest) GetRevision() int64 {
@@ -757,7 +872,7 @@ type UpdateRuntimeSettingsResponse struct {
 
 func (x *UpdateRuntimeSettingsResponse) Reset() {
 	*x = UpdateRuntimeSettingsResponse{}
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[10]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -769,7 +884,7 @@ func (x *UpdateRuntimeSettingsResponse) String() string {
 func (*UpdateRuntimeSettingsResponse) ProtoMessage() {}
 
 func (x *UpdateRuntimeSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[10]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -782,7 +897,7 @@ func (x *UpdateRuntimeSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateRuntimeSettingsResponse.ProtoReflect.Descriptor instead.
 func (*UpdateRuntimeSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{10}
+	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *UpdateRuntimeSettingsResponse) GetSettings() *RuntimeSettings {
@@ -814,13 +929,15 @@ type ToolChannel struct {
 	Voice          *RuntimeSpeechSettings `protobuf:"bytes,13,opt,name=voice,proto3" json:"voice,omitempty"`
 	WsUrl          string                 `protobuf:"bytes,14,opt,name=ws_url,json=wsUrl,proto3" json:"ws_url,omitempty"`
 	FilterMarkdown bool                   `protobuf:"varint,15,opt,name=filter_markdown,json=filterMarkdown,proto3" json:"filter_markdown,omitempty"`
+	// Processing overrides for this tool kind. Durations use nanoseconds.
+	LimitOverrides map[string]int64 `protobuf:"bytes,16,rep,name=limit_overrides,json=limitOverrides,proto3" json:"limit_overrides,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ToolChannel) Reset() {
 	*x = ToolChannel{}
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[11]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -832,7 +949,7 @@ func (x *ToolChannel) String() string {
 func (*ToolChannel) ProtoMessage() {}
 
 func (x *ToolChannel) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[11]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -845,7 +962,7 @@ func (x *ToolChannel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ToolChannel.ProtoReflect.Descriptor instead.
 func (*ToolChannel) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{11}
+	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ToolChannel) GetId() string {
@@ -953,6 +1070,13 @@ func (x *ToolChannel) GetFilterMarkdown() bool {
 	return false
 }
 
+func (x *ToolChannel) GetLimitOverrides() map[string]int64 {
+	if x != nil {
+		return x.LimitOverrides
+	}
+	return nil
+}
+
 type ListToolChannelsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -961,7 +1085,7 @@ type ListToolChannelsRequest struct {
 
 func (x *ListToolChannelsRequest) Reset() {
 	*x = ListToolChannelsRequest{}
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[12]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -973,7 +1097,7 @@ func (x *ListToolChannelsRequest) String() string {
 func (*ListToolChannelsRequest) ProtoMessage() {}
 
 func (x *ListToolChannelsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[12]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -986,20 +1110,22 @@ func (x *ListToolChannelsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListToolChannelsRequest.ProtoReflect.Descriptor instead.
 func (*ListToolChannelsRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{12}
+	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{14}
 }
 
 type ListToolChannelsResponse struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	Channels        []*ToolChannel         `protobuf:"bytes,1,rep,name=channels,proto3" json:"channels,omitempty"`
 	BillingCurrency string                 `protobuf:"bytes,2,opt,name=billing_currency,json=billingCurrency,proto3" json:"billing_currency,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Built-in defaults for all tool kinds, keyed like ToolChannel.limit_overrides.
+	DefaultLimits map[string]int64 `protobuf:"bytes,3,rep,name=default_limits,json=defaultLimits,proto3" json:"default_limits,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListToolChannelsResponse) Reset() {
 	*x = ListToolChannelsResponse{}
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[13]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1011,7 +1137,7 @@ func (x *ListToolChannelsResponse) String() string {
 func (*ListToolChannelsResponse) ProtoMessage() {}
 
 func (x *ListToolChannelsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[13]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1024,7 +1150,7 @@ func (x *ListToolChannelsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListToolChannelsResponse.ProtoReflect.Descriptor instead.
 func (*ListToolChannelsResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{13}
+	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ListToolChannelsResponse) GetChannels() []*ToolChannel {
@@ -1041,6 +1167,13 @@ func (x *ListToolChannelsResponse) GetBillingCurrency() string {
 	return ""
 }
 
+func (x *ListToolChannelsResponse) GetDefaultLimits() map[string]int64 {
+	if x != nil {
+		return x.DefaultLimits
+	}
+	return nil
+}
+
 type PutToolChannelRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Channel       *ToolChannel           `protobuf:"bytes,1,opt,name=channel,proto3" json:"channel,omitempty"`
@@ -1050,7 +1183,7 @@ type PutToolChannelRequest struct {
 
 func (x *PutToolChannelRequest) Reset() {
 	*x = PutToolChannelRequest{}
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[14]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1062,7 +1195,7 @@ func (x *PutToolChannelRequest) String() string {
 func (*PutToolChannelRequest) ProtoMessage() {}
 
 func (x *PutToolChannelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[14]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1075,7 +1208,7 @@ func (x *PutToolChannelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutToolChannelRequest.ProtoReflect.Descriptor instead.
 func (*PutToolChannelRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{14}
+	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *PutToolChannelRequest) GetChannel() *ToolChannel {
@@ -1094,7 +1227,7 @@ type PutToolChannelResponse struct {
 
 func (x *PutToolChannelResponse) Reset() {
 	*x = PutToolChannelResponse{}
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[15]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1106,7 +1239,7 @@ func (x *PutToolChannelResponse) String() string {
 func (*PutToolChannelResponse) ProtoMessage() {}
 
 func (x *PutToolChannelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[15]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1119,7 +1252,7 @@ func (x *PutToolChannelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutToolChannelResponse.ProtoReflect.Descriptor instead.
 func (*PutToolChannelResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{15}
+	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *PutToolChannelResponse) GetChannel() *ToolChannel {
@@ -1139,7 +1272,7 @@ type DeleteToolChannelRequest struct {
 
 func (x *DeleteToolChannelRequest) Reset() {
 	*x = DeleteToolChannelRequest{}
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[16]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1151,7 +1284,7 @@ func (x *DeleteToolChannelRequest) String() string {
 func (*DeleteToolChannelRequest) ProtoMessage() {}
 
 func (x *DeleteToolChannelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[16]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1164,7 +1297,7 @@ func (x *DeleteToolChannelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteToolChannelRequest.ProtoReflect.Descriptor instead.
 func (*DeleteToolChannelRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{16}
+	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *DeleteToolChannelRequest) GetId() string {
@@ -1189,7 +1322,7 @@ type DeleteToolChannelResponse struct {
 
 func (x *DeleteToolChannelResponse) Reset() {
 	*x = DeleteToolChannelResponse{}
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[17]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1201,7 +1334,7 @@ func (x *DeleteToolChannelResponse) String() string {
 func (*DeleteToolChannelResponse) ProtoMessage() {}
 
 func (x *DeleteToolChannelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[17]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1214,7 +1347,7 @@ func (x *DeleteToolChannelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteToolChannelResponse.ProtoReflect.Descriptor instead.
 func (*DeleteToolChannelResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{17}
+	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{19}
 }
 
 var File_cloud_v1_runtime_settings_proto protoreflect.FileDescriptor
@@ -1249,21 +1382,44 @@ const file_cloud_v1_runtime_settings_proto_rawDesc = "" +
 	"\tcfg_scale\x18\x04 \x01(\x01R\bcfgScale\x12\x12\n" +
 	"\x04seed\x18\x05 \x01(\x03R\x04seed\x12'\n" +
 	"\x0frequest_timeout\x18\x06 \x01(\tR\x0erequestTimeout\x12&\n" +
-	"\x0fmax_audio_bytes\x18\a \x01(\x03R\rmaxAudioBytes\"\xd8\x02\n" +
-	"\x0fRuntimeSettings\x12\x1a\n" +
+	"\x0fmax_audio_bytes\x18\a \x01(\x03R\rmaxAudioBytes\"\xa9\x06\n" +
+	"\x0fRuntimeSettings\x12V\n" +
+	"\x0flimit_overrides\x18\n" +
+	" \x03(\v2-.cloud.v1.RuntimeSettings.LimitOverridesEntryR\x0elimitOverrides\x12Y\n" +
+	"\x10effective_limits\x18\v \x03(\v2..cloud.v1.RuntimeSettings.EffectiveLimitsEntryR\x0feffectiveLimits\x12S\n" +
+	"\x0edefault_limits\x18\f \x03(\v2,.cloud.v1.RuntimeSettings.DefaultLimitsEntryR\rdefaultLimits\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\x03R\brevision\x12:\n" +
 	"\aaccount\x18\x02 \x01(\v2 .cloud.v1.RuntimeAccountSettingsR\aaccount\x124\n" +
 	"\x05agent\x18\x03 \x01(\v2\x1e.cloud.v1.RuntimeAgentSettingsR\x05agent\x12:\n" +
 	"\astorage\x18\x04 \x01(\v2 .cloud.v1.RuntimeStorageSettingsR\astorage\x128\n" +
-	"\x18nostr_authzen_configured\x18\b \x01(\bR\x16nostrAuthzenConfiguredJ\x04\b\x05\x10\x06J\x04\b\x06\x10\aJ\x04\b\t\x10\n" +
-	"J\x04\b\a\x10\bR\x06speechR\x11speech_configuredR\x05toolsR\abilling\"\x1b\n" +
+	"\x18nostr_authzen_configured\x18\b \x01(\bR\x16nostrAuthzenConfigured\x1aA\n" +
+	"\x13LimitOverridesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x03R\x05value:\x028\x01\x1aB\n" +
+	"\x14EffectiveLimitsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x03R\x05value:\x028\x01\x1a@\n" +
+	"\x12DefaultLimitsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x03R\x05value:\x028\x01J\x04\b\x05\x10\x06J\x04\b\x06\x10\aJ\x04\b\t\x10\n" +
+	"J\x04\b\a\x10\bR\x06speechR\x11speech_configuredR\x05toolsR\abilling\"\x18\n" +
+	"\x16GetClientLimitsRequest\"\x9b\x01\n" +
+	"\x17GetClientLimitsResponse\x12E\n" +
+	"\x06limits\x18\x01 \x03(\v2-.cloud.v1.GetClientLimitsResponse.LimitsEntryR\x06limits\x1a9\n" +
+	"\vLimitsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x03R\x05value:\x028\x01\"\x1b\n" +
 	"\x19GetRuntimeSettingsRequest\"S\n" +
 	"\x1aGetRuntimeSettingsResponse\x125\n" +
-	"\bsettings\x18\x01 \x01(\v2\x19.cloud.v1.RuntimeSettingsR\bsettings\"\xee\x01\n" +
-	"\x14RuntimeSettingsPatch\x12:\n" +
+	"\bsettings\x18\x01 \x01(\v2\x19.cloud.v1.RuntimeSettingsR\bsettings\"\x8e\x03\n" +
+	"\x14RuntimeSettingsPatch\x12[\n" +
+	"\x0flimit_overrides\x18\a \x03(\v22.cloud.v1.RuntimeSettingsPatch.LimitOverridesEntryR\x0elimitOverrides\x12:\n" +
 	"\aaccount\x18\x01 \x01(\v2 .cloud.v1.RuntimeAccountSettingsR\aaccount\x124\n" +
 	"\x05agent\x18\x02 \x01(\v2\x1e.cloud.v1.RuntimeAgentSettingsR\x05agent\x12:\n" +
-	"\astorage\x18\x03 \x01(\v2 .cloud.v1.RuntimeStorageSettingsR\astorageJ\x04\b\x04\x10\x05J\x04\b\x06\x10\aJ\x04\b\x05\x10\x06R\x06speechR\x05toolsR\abilling\"\xca\x02\n" +
+	"\astorage\x18\x03 \x01(\v2 .cloud.v1.RuntimeStorageSettingsR\astorage\x1aA\n" +
+	"\x13LimitOverridesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x03R\x05value:\x028\x01J\x04\b\x04\x10\x05J\x04\b\x06\x10\aJ\x04\b\x05\x10\x06R\x06speechR\x05toolsR\abilling\"\xca\x02\n" +
 	"\x1cUpdateRuntimeSettingsRequest\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\x03R\brevision\x12<\n" +
 	"\aaccount\x18\x02 \x01(\v2 .cloud.v1.RuntimeAccountSettingsH\x00R\aaccount\x126\n" +
@@ -1272,7 +1428,7 @@ const file_cloud_v1_runtime_settings_proto_rawDesc = "" +
 	"\x05patch\x18\x06 \x01(\v2\x1e.cloud.v1.RuntimeSettingsPatchH\x00R\x05patchB\a\n" +
 	"\x05groupJ\x04\b\a\x10\bJ\x04\b\x05\x10\x06R\x05toolsR\x06speech\"V\n" +
 	"\x1dUpdateRuntimeSettingsResponse\x125\n" +
-	"\bsettings\x18\x01 \x01(\v2\x19.cloud.v1.RuntimeSettingsR\bsettings\"\xcd\x03\n" +
+	"\bsettings\x18\x01 \x01(\v2\x19.cloud.v1.RuntimeSettingsR\bsettings\"\xe4\x04\n" +
 	"\vToolChannel\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\brevision\x18\x02 \x01(\x03R\brevision\x12\x12\n" +
@@ -1291,12 +1447,20 @@ const file_cloud_v1_runtime_settings_proto_rawDesc = "" +
 	"fetchPrice\x125\n" +
 	"\x05voice\x18\r \x01(\v2\x1f.cloud.v1.RuntimeSpeechSettingsR\x05voice\x12\x15\n" +
 	"\x06ws_url\x18\x0e \x01(\tR\x05wsUrl\x12'\n" +
-	"\x0ffilter_markdown\x18\x0f \x01(\bR\x0efilterMarkdownB\t\n" +
+	"\x0ffilter_markdown\x18\x0f \x01(\bR\x0efilterMarkdown\x12R\n" +
+	"\x0flimit_overrides\x18\x10 \x03(\v2).cloud.v1.ToolChannel.LimitOverridesEntryR\x0elimitOverrides\x1aA\n" +
+	"\x13LimitOverridesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x03R\x05value:\x028\x01B\t\n" +
 	"\a_secret\"\x19\n" +
-	"\x17ListToolChannelsRequest\"x\n" +
+	"\x17ListToolChannelsRequest\"\x98\x02\n" +
 	"\x18ListToolChannelsResponse\x121\n" +
 	"\bchannels\x18\x01 \x03(\v2\x15.cloud.v1.ToolChannelR\bchannels\x12)\n" +
-	"\x10billing_currency\x18\x02 \x01(\tR\x0fbillingCurrency\"H\n" +
+	"\x10billing_currency\x18\x02 \x01(\tR\x0fbillingCurrency\x12\\\n" +
+	"\x0edefault_limits\x18\x03 \x03(\v25.cloud.v1.ListToolChannelsResponse.DefaultLimitsEntryR\rdefaultLimits\x1a@\n" +
+	"\x12DefaultLimitsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x03R\x05value:\x028\x01\"H\n" +
 	"\x15PutToolChannelRequest\x12/\n" +
 	"\achannel\x18\x01 \x01(\v2\x15.cloud.v1.ToolChannelR\achannel\"I\n" +
 	"\x16PutToolChannelResponse\x12/\n" +
@@ -1323,7 +1487,7 @@ func file_cloud_v1_runtime_settings_proto_rawDescGZIP() []byte {
 }
 
 var file_cloud_v1_runtime_settings_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_cloud_v1_runtime_settings_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_cloud_v1_runtime_settings_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
 var file_cloud_v1_runtime_settings_proto_goTypes = []any{
 	(NostrAdmission)(0),                   // 0: cloud.v1.NostrAdmission
 	(*RuntimeAccountSettings)(nil),        // 1: cloud.v1.RuntimeAccountSettings
@@ -1332,43 +1496,59 @@ var file_cloud_v1_runtime_settings_proto_goTypes = []any{
 	(*RuntimeSpeechVoice)(nil),            // 4: cloud.v1.RuntimeSpeechVoice
 	(*RuntimeSpeechSettings)(nil),         // 5: cloud.v1.RuntimeSpeechSettings
 	(*RuntimeSettings)(nil),               // 6: cloud.v1.RuntimeSettings
-	(*GetRuntimeSettingsRequest)(nil),     // 7: cloud.v1.GetRuntimeSettingsRequest
-	(*GetRuntimeSettingsResponse)(nil),    // 8: cloud.v1.GetRuntimeSettingsResponse
-	(*RuntimeSettingsPatch)(nil),          // 9: cloud.v1.RuntimeSettingsPatch
-	(*UpdateRuntimeSettingsRequest)(nil),  // 10: cloud.v1.UpdateRuntimeSettingsRequest
-	(*UpdateRuntimeSettingsResponse)(nil), // 11: cloud.v1.UpdateRuntimeSettingsResponse
-	(*ToolChannel)(nil),                   // 12: cloud.v1.ToolChannel
-	(*ListToolChannelsRequest)(nil),       // 13: cloud.v1.ListToolChannelsRequest
-	(*ListToolChannelsResponse)(nil),      // 14: cloud.v1.ListToolChannelsResponse
-	(*PutToolChannelRequest)(nil),         // 15: cloud.v1.PutToolChannelRequest
-	(*PutToolChannelResponse)(nil),        // 16: cloud.v1.PutToolChannelResponse
-	(*DeleteToolChannelRequest)(nil),      // 17: cloud.v1.DeleteToolChannelRequest
-	(*DeleteToolChannelResponse)(nil),     // 18: cloud.v1.DeleteToolChannelResponse
+	(*GetClientLimitsRequest)(nil),        // 7: cloud.v1.GetClientLimitsRequest
+	(*GetClientLimitsResponse)(nil),       // 8: cloud.v1.GetClientLimitsResponse
+	(*GetRuntimeSettingsRequest)(nil),     // 9: cloud.v1.GetRuntimeSettingsRequest
+	(*GetRuntimeSettingsResponse)(nil),    // 10: cloud.v1.GetRuntimeSettingsResponse
+	(*RuntimeSettingsPatch)(nil),          // 11: cloud.v1.RuntimeSettingsPatch
+	(*UpdateRuntimeSettingsRequest)(nil),  // 12: cloud.v1.UpdateRuntimeSettingsRequest
+	(*UpdateRuntimeSettingsResponse)(nil), // 13: cloud.v1.UpdateRuntimeSettingsResponse
+	(*ToolChannel)(nil),                   // 14: cloud.v1.ToolChannel
+	(*ListToolChannelsRequest)(nil),       // 15: cloud.v1.ListToolChannelsRequest
+	(*ListToolChannelsResponse)(nil),      // 16: cloud.v1.ListToolChannelsResponse
+	(*PutToolChannelRequest)(nil),         // 17: cloud.v1.PutToolChannelRequest
+	(*PutToolChannelResponse)(nil),        // 18: cloud.v1.PutToolChannelResponse
+	(*DeleteToolChannelRequest)(nil),      // 19: cloud.v1.DeleteToolChannelRequest
+	(*DeleteToolChannelResponse)(nil),     // 20: cloud.v1.DeleteToolChannelResponse
+	nil,                                   // 21: cloud.v1.RuntimeSettings.LimitOverridesEntry
+	nil,                                   // 22: cloud.v1.RuntimeSettings.EffectiveLimitsEntry
+	nil,                                   // 23: cloud.v1.RuntimeSettings.DefaultLimitsEntry
+	nil,                                   // 24: cloud.v1.GetClientLimitsResponse.LimitsEntry
+	nil,                                   // 25: cloud.v1.RuntimeSettingsPatch.LimitOverridesEntry
+	nil,                                   // 26: cloud.v1.ToolChannel.LimitOverridesEntry
+	nil,                                   // 27: cloud.v1.ListToolChannelsResponse.DefaultLimitsEntry
 }
 var file_cloud_v1_runtime_settings_proto_depIdxs = []int32{
 	0,  // 0: cloud.v1.RuntimeAccountSettings.nostr_admission:type_name -> cloud.v1.NostrAdmission
 	4,  // 1: cloud.v1.RuntimeSpeechSettings.voices:type_name -> cloud.v1.RuntimeSpeechVoice
-	1,  // 2: cloud.v1.RuntimeSettings.account:type_name -> cloud.v1.RuntimeAccountSettings
-	2,  // 3: cloud.v1.RuntimeSettings.agent:type_name -> cloud.v1.RuntimeAgentSettings
-	3,  // 4: cloud.v1.RuntimeSettings.storage:type_name -> cloud.v1.RuntimeStorageSettings
-	6,  // 5: cloud.v1.GetRuntimeSettingsResponse.settings:type_name -> cloud.v1.RuntimeSettings
-	1,  // 6: cloud.v1.RuntimeSettingsPatch.account:type_name -> cloud.v1.RuntimeAccountSettings
-	2,  // 7: cloud.v1.RuntimeSettingsPatch.agent:type_name -> cloud.v1.RuntimeAgentSettings
-	3,  // 8: cloud.v1.RuntimeSettingsPatch.storage:type_name -> cloud.v1.RuntimeStorageSettings
-	1,  // 9: cloud.v1.UpdateRuntimeSettingsRequest.account:type_name -> cloud.v1.RuntimeAccountSettings
-	2,  // 10: cloud.v1.UpdateRuntimeSettingsRequest.agent:type_name -> cloud.v1.RuntimeAgentSettings
-	3,  // 11: cloud.v1.UpdateRuntimeSettingsRequest.storage:type_name -> cloud.v1.RuntimeStorageSettings
-	9,  // 12: cloud.v1.UpdateRuntimeSettingsRequest.patch:type_name -> cloud.v1.RuntimeSettingsPatch
-	6,  // 13: cloud.v1.UpdateRuntimeSettingsResponse.settings:type_name -> cloud.v1.RuntimeSettings
-	5,  // 14: cloud.v1.ToolChannel.voice:type_name -> cloud.v1.RuntimeSpeechSettings
-	12, // 15: cloud.v1.ListToolChannelsResponse.channels:type_name -> cloud.v1.ToolChannel
-	12, // 16: cloud.v1.PutToolChannelRequest.channel:type_name -> cloud.v1.ToolChannel
-	12, // 17: cloud.v1.PutToolChannelResponse.channel:type_name -> cloud.v1.ToolChannel
-	18, // [18:18] is the sub-list for method output_type
-	18, // [18:18] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	21, // 2: cloud.v1.RuntimeSettings.limit_overrides:type_name -> cloud.v1.RuntimeSettings.LimitOverridesEntry
+	22, // 3: cloud.v1.RuntimeSettings.effective_limits:type_name -> cloud.v1.RuntimeSettings.EffectiveLimitsEntry
+	23, // 4: cloud.v1.RuntimeSettings.default_limits:type_name -> cloud.v1.RuntimeSettings.DefaultLimitsEntry
+	1,  // 5: cloud.v1.RuntimeSettings.account:type_name -> cloud.v1.RuntimeAccountSettings
+	2,  // 6: cloud.v1.RuntimeSettings.agent:type_name -> cloud.v1.RuntimeAgentSettings
+	3,  // 7: cloud.v1.RuntimeSettings.storage:type_name -> cloud.v1.RuntimeStorageSettings
+	24, // 8: cloud.v1.GetClientLimitsResponse.limits:type_name -> cloud.v1.GetClientLimitsResponse.LimitsEntry
+	6,  // 9: cloud.v1.GetRuntimeSettingsResponse.settings:type_name -> cloud.v1.RuntimeSettings
+	25, // 10: cloud.v1.RuntimeSettingsPatch.limit_overrides:type_name -> cloud.v1.RuntimeSettingsPatch.LimitOverridesEntry
+	1,  // 11: cloud.v1.RuntimeSettingsPatch.account:type_name -> cloud.v1.RuntimeAccountSettings
+	2,  // 12: cloud.v1.RuntimeSettingsPatch.agent:type_name -> cloud.v1.RuntimeAgentSettings
+	3,  // 13: cloud.v1.RuntimeSettingsPatch.storage:type_name -> cloud.v1.RuntimeStorageSettings
+	1,  // 14: cloud.v1.UpdateRuntimeSettingsRequest.account:type_name -> cloud.v1.RuntimeAccountSettings
+	2,  // 15: cloud.v1.UpdateRuntimeSettingsRequest.agent:type_name -> cloud.v1.RuntimeAgentSettings
+	3,  // 16: cloud.v1.UpdateRuntimeSettingsRequest.storage:type_name -> cloud.v1.RuntimeStorageSettings
+	11, // 17: cloud.v1.UpdateRuntimeSettingsRequest.patch:type_name -> cloud.v1.RuntimeSettingsPatch
+	6,  // 18: cloud.v1.UpdateRuntimeSettingsResponse.settings:type_name -> cloud.v1.RuntimeSettings
+	5,  // 19: cloud.v1.ToolChannel.voice:type_name -> cloud.v1.RuntimeSpeechSettings
+	26, // 20: cloud.v1.ToolChannel.limit_overrides:type_name -> cloud.v1.ToolChannel.LimitOverridesEntry
+	14, // 21: cloud.v1.ListToolChannelsResponse.channels:type_name -> cloud.v1.ToolChannel
+	27, // 22: cloud.v1.ListToolChannelsResponse.default_limits:type_name -> cloud.v1.ListToolChannelsResponse.DefaultLimitsEntry
+	14, // 23: cloud.v1.PutToolChannelRequest.channel:type_name -> cloud.v1.ToolChannel
+	14, // 24: cloud.v1.PutToolChannelResponse.channel:type_name -> cloud.v1.ToolChannel
+	25, // [25:25] is the sub-list for method output_type
+	25, // [25:25] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_cloud_v1_runtime_settings_proto_init() }
@@ -1378,20 +1558,20 @@ func file_cloud_v1_runtime_settings_proto_init() {
 	}
 	file_cloud_v1_runtime_settings_proto_msgTypes[0].OneofWrappers = []any{}
 	file_cloud_v1_runtime_settings_proto_msgTypes[1].OneofWrappers = []any{}
-	file_cloud_v1_runtime_settings_proto_msgTypes[9].OneofWrappers = []any{
+	file_cloud_v1_runtime_settings_proto_msgTypes[11].OneofWrappers = []any{
 		(*UpdateRuntimeSettingsRequest_Account)(nil),
 		(*UpdateRuntimeSettingsRequest_Agent)(nil),
 		(*UpdateRuntimeSettingsRequest_Storage)(nil),
 		(*UpdateRuntimeSettingsRequest_Patch)(nil),
 	}
-	file_cloud_v1_runtime_settings_proto_msgTypes[11].OneofWrappers = []any{}
+	file_cloud_v1_runtime_settings_proto_msgTypes[13].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cloud_v1_runtime_settings_proto_rawDesc), len(file_cloud_v1_runtime_settings_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   18,
+			NumMessages:   27,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -111,7 +111,7 @@ func TestClientRejectsInvalidInputLocally(t *testing.T) {
 		t.Error("invalid input reached the provider")
 		w.WriteHeader(http.StatusBadRequest)
 	})
-	for _, query := range []string{"  ", strings.Repeat("界", 129)} {
+	for _, query := range []string{"  ", strings.Repeat("界", MaxWebQueryRunes+1)} {
 		if _, err := client.Search(t.Context(), Request{Query: query, Count: 10}); err == nil {
 			t.Errorf("Search accepted query %q", query)
 		}

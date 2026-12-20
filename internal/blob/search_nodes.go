@@ -2,6 +2,7 @@ package blob
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
@@ -120,9 +121,7 @@ func (s *ScopedStore) indexNodeTerms(ctx context.Context, tx *ent.Tx, item *ent.
 		weight int
 	}{{item.LibraryName, 9}, {item.SearchPath, 8}, {string(item.Meta), 5}, {searchHeader(item.LibraryKind, item.SearchPath, item.SearchText), 5}} {
 		searchtext.Visit(searchtext.Normalize(field.text), searchtext.CJKAll, func(term string) {
-			if len(term) <= 128 && (len(terms) < 4096 || terms[term] != 0) {
-				terms[term] = max(terms[term], field.weight)
-			}
+			terms[term] = max(terms[term], field.weight)
 		})
 	}
 	builders := make([]*ent.StorageTermCreate, 0, len(terms))
@@ -158,6 +157,38 @@ func stickerLiteralMatch(query string) predicate.File {
 	})
 }
 
+func storageSearchTerms(query string) []string {
+	seen := make(map[string]bool)
+	var terms []string
+	searchtext.Visit(query, searchtext.CJKIsolated, func(term string) {
+		if !seen[term] {
+			seen[term] = true
+			terms = append(terms, term)
+		}
+	})
+	return terms
+}
+
+// Large queries use one parameter to stay within the database's bind-variable capacity.
+func matchStorageTerms(column string, terms []string) *sql.Predicate {
+	if len(terms) <= fileBatchSize {
+		values := make([]any, len(terms))
+		for i, term := range terms {
+			values[i] = term
+		}
+		return sql.In(column, values...)
+	}
+	data, _ := json.Marshal(terms)
+	return sql.P(func(b *sql.Builder) {
+		b.Ident(column)
+		if b.Dialect() == dialect.Postgres {
+			b.WriteString(" IN (SELECT jsonb_array_elements_text(CAST(").Arg(string(data)).WriteString(" AS jsonb)))")
+		} else {
+			b.WriteString(" IN (SELECT value FROM json_each(").Arg(string(data)).WriteString("))")
+		}
+	})
+}
+
 func (s *Store) SearchNodes(ctx context.Context, actor string, roots []SearchRoot, query, cursor string, limit int) (SearchPage, error) {
 	ctx = entstore.WithoutDebugLogging(ctx)
 	var page SearchPage
@@ -172,22 +203,15 @@ func (s *Store) SearchNodes(ctx context.Context, actor string, roots []SearchRoo
 	} else {
 		query = literal
 	}
-	if len(query) > 512 || len(roots) > 1024 || len(cursor) > 256 || limit < 1 || limit > 100 {
+	if len(query) > s.Limits().SearchBytes || len(cursor) > 256 || limit < 1 || limit > 100 {
 		return page, fs.ErrInvalid
 	}
 	var terms []string
 	if !literalSearch {
-		searchtext.Visit(query, searchtext.CJKIsolated, func(term string) {
-			if len(term) <= 128 && !slices.Contains(terms, term) {
-				terms = append(terms, term)
-			}
-		})
+		terms = storageSearchTerms(query)
 	}
 	if len(roots) == 0 || len(terms) == 0 && !literalSearch {
 		return page, nil
-	}
-	if len(terms) > 32 {
-		return page, fs.ErrInvalid
 	}
 	for _, root := range roots {
 		if root.Scope == Index && root.Path != "/" && !entstore.IsIndexDocumentPath(root.Path) {
@@ -211,10 +235,11 @@ func (s *Store) SearchNodes(ctx context.Context, actor string, roots []SearchRoo
 		if err != nil || len(permitted) == 0 {
 			return err
 		}
-		var hits []struct {
+		type rankedHit struct {
 			ID    int64
 			Score int
 		}
+		var hits []rankedHit
 		filters := make([]predicate.File, len(permitted))
 		for i, root := range permitted {
 			filters[i] = file.And(file.AccountIDEQ(root.Account), file.KindEQ(string(root.Scope)))
@@ -235,34 +260,42 @@ func (s *Store) SearchNodes(ctx context.Context, actor string, roots []SearchRoo
 				})
 			}
 		}
-		if literalSearch {
-			query := tx.File.Query().Where(file.LibraryHiddenEQ(false), file.Or(filters...), file.IDGT(position.ID), stickerLiteralMatch(literal))
-			if err := query.Order(ent.Asc(file.FieldID)).Limit(limit+1).Select(file.FieldID).Modify(func(sel *sql.Selector) {
-				sel.AppendSelectExprAs(sql.Expr("1"), "score")
-			}).Scan(ctx, &hits); err != nil {
+		// Each root batch shares the cursor. Merge in global rank order before paging.
+		const rootBatchSize = 128
+		for batch := range slices.Chunk(filters, rootBatchSize) {
+			var part []rankedHit
+			if literalSearch {
+				query := tx.File.Query().Where(file.LibraryHiddenEQ(false), file.Or(batch...), file.IDGT(position.ID), stickerLiteralMatch(literal))
+				if err := query.Order(ent.Asc(file.FieldID)).Limit(limit+1).Select(file.FieldID).Modify(func(sel *sql.Selector) {
+					sel.AppendSelectExprAs(sql.Expr("1"), "score")
+				}).Scan(ctx, &part); err != nil {
+					return err
+				}
+			} else if err := tx.StorageTerm.Query().Select(storageterm.FieldNodeID).Modify(func(sel *sql.Selector) {
+				dialect := sql.Dialect(sel.Dialect())
+				nodes := dialect.Table(file.Table)
+				scope := dialect.Select(nodes.C(file.FieldID)).From(nodes)
+				file.Or(batch...)(scope)
+				scope.Where(sql.EQ(nodes.C(file.FieldLibraryHidden), false))
+				idColumn := sel.C(storageterm.FieldNodeID)
+				scoreColumn := sql.Sum(sel.C(storageterm.FieldWeight))
+				sel.Select(sql.As(idColumn, "id"), sql.As(scoreColumn, "score"))
+				sel.Where(sql.In(idColumn, scope)).Where(matchStorageTerms(sel.C(storageterm.FieldTerm), terms)).GroupBy(idColumn)
+				match := sql.EQ(sql.Count(idColumn), len(terms))
+				if position.ID != 0 {
+					match = sql.And(match, sql.Or(sql.LT(scoreColumn, position.Score), sql.And(sql.EQ(scoreColumn, position.Score), sql.GT(idColumn, position.ID))))
+				}
+				sel.Having(match).OrderBy(sql.Desc("score"), sql.Asc(idColumn)).Limit(limit + 1)
+			}).Scan(ctx, &part); err != nil {
 				return err
 			}
-		} else if err := tx.StorageTerm.Query().Select(storageterm.FieldNodeID).Modify(func(sel *sql.Selector) {
-			dialect := sql.Dialect(sel.Dialect())
-			nodes := dialect.Table(file.Table)
-			scope := dialect.Select(nodes.C(file.FieldID)).From(nodes)
-			file.Or(filters...)(scope)
-			scope.Where(sql.EQ(nodes.C(file.FieldLibraryHidden), false))
-			idColumn := sel.C(storageterm.FieldNodeID)
-			scoreColumn := sql.Sum(sel.C(storageterm.FieldWeight))
-			values := make([]any, 0, len(terms))
-			for _, term := range terms {
-				values = append(values, term)
-			}
-			sel.Select(sql.As(idColumn, "id"), sql.As(scoreColumn, "score"))
-			sel.Where(sql.In(idColumn, scope)).Where(sql.In(sel.C(storageterm.FieldTerm), values...)).GroupBy(idColumn)
-			match := sql.EQ(sql.Count(idColumn), len(terms))
-			if position.ID != 0 {
-				match = sql.And(match, sql.Or(sql.LT(scoreColumn, position.Score), sql.And(sql.EQ(scoreColumn, position.Score), sql.GT(idColumn, position.ID))))
-			}
-			sel.Having(match).OrderBy(sql.Desc("score"), sql.Asc(idColumn)).Limit(limit + 1)
-		}).Scan(ctx, &hits); err != nil {
-			return err
+			hits = append(hits, part...)
+		}
+		if len(filters) > rootBatchSize {
+			slices.SortFunc(hits, func(a, b rankedHit) int {
+				return cmp.Or(cmp.Compare(b.Score, a.Score), cmp.Compare(a.ID, b.ID))
+			})
+			hits = slices.Compact(hits)
 		}
 		if len(hits) > limit {
 			hits = hits[:limit]

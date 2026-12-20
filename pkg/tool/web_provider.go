@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"clara/pkg/core"
 )
 
 // HTTPDoer is the web provider's HTTP client contract.
@@ -43,18 +45,21 @@ func newWebProvider(baseURL string, httpClient HTTPDoer, responseLimit int) (web
 	return webProvider{baseURL: base, http: httpClient, responseLimit: responseLimit}, nil
 }
 
-func normalizeWebSearchRequest(request Request) (Request, error) {
+func normalizeWebSearchRequest(ctx context.Context, request Request) (Request, error) {
+	limits := core.ToolLimitsFrom(ctx)
 	request.Query = strings.TrimSpace(request.Query)
 	if request.Query == "" {
 		return Request{}, errors.New("the search query cannot be empty")
 	}
-	if utf8.RuneCountInString(request.Query) > MaxWebQueryRunes {
-		return Request{}, fmt.Errorf("the search query cannot exceed %d characters", MaxWebQueryRunes)
+	if utf8.RuneCountInString(request.Query) > limits.WebQueryRunes {
+		return Request{}, fmt.Errorf("the search query cannot exceed %d characters", limits.WebQueryRunes)
 	}
 	if request.Count <= 0 {
-		request.Count = webSearchDefaultCount
+		request.Count = min(webSearchDefaultCount, limits.WebResults)
 	}
-	request.Count = min(request.Count, webSearchMaxCount)
+	if request.Count > limits.WebResults {
+		return Request{}, fmt.Errorf("search count cannot exceed %d", limits.WebResults)
+	}
 	return request, nil
 }
 

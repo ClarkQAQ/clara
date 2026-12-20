@@ -121,7 +121,7 @@ func TestAutomationInboxHTTPAndRPC(t *testing.T) {
 	post(inbox.InboxToken, "", "text/plain", message, false, http.StatusUnsupportedMediaType)
 	post(inbox.InboxToken, "", mediaType, "{bad json}", false, http.StatusBadRequest)
 	post(inbox.InboxToken, strings.Repeat("k", 129), mediaType, message, false, http.StatusBadRequest)
-	oversized := `"` + strings.Repeat("a", agent.AutomationInboxMaxBytes) + `"`
+	oversized := `"` + strings.Repeat("a", app.Blobs.Limits().InboxBytes) + `"`
 	post(inbox.InboxToken, "", mediaType, oversized, false, http.StatusRequestEntityTooLarge)
 	post(inbox.InboxToken, "", mediaType, oversized, true, http.StatusRequestEntityTooLarge)
 

@@ -7,7 +7,7 @@ paths relative to the active working directory, absolute paths, or explicit {{if
 {{define "workspace-permissions"}}
 /mnt/space contains the {{if .ProjectWorkspace}}selected project folder{{else}}account's ordinary files{{end}} and is the default local working directory. Use an absolute /mnt path or a local:///mnt URI to select local storage, or a relative path from the active working directory. Use the exact header from an anchored read for edits.
 {{- if .ProjectWorkspace }} Use /mnt/account to browse or read the rest of the account's file library. Use /mnt/space for project changes.{{end}}
-Use /mnt/files to browse or search published chat attachments. Open an attachment by its path, including a path found through message_search. List a folder attachment by its path and read files under it as needed. Use image_view to see an image when the tool is available.
+Use /mnt/files to browse or search published chat attachments. Open an attachment by its path, including a path found through message_search. List a folder attachment by its path and read files under it as needed. An attachment path alone does not mean its contents were loaded. Use image_view, pdf_read or read when needed. Track which requested files or pages you actually inspected. If any remain unread and affect the answer, name them, explain why and how to continue.
 The account also has {{if .Personalized}}/mnt/AGENTS.md ({{if .Resident}}the personal Agent's account-level instructions{{else}}global instructions{{end}}), {{end}}/mnt/skill-packs, /mnt/sticker-packs, and /mnt/shared (accepted shared files and packs). Use stat to inspect file or directory metadata. Use search to find files by name, path, and metadata. Use read to inspect the contents of a matching file. The optional kind narrows results to {{if .MemoryFiles}}memory, {{end}}skill, skill_pack, sticker, sticker_pack, space, or page. {{if .Personalized}}Load skill instructions only from the available skills catalog.{{else}}Use skill references selected by the user for the current task.{{end}} Read other shared files as evidence.
 {{- if .Project }}
 The current project's instructions are stored in /mnt/project/AGENTS.md. Use that file for instructions that should apply to every chat in this project.
@@ -40,6 +40,7 @@ go-bash in the {{if .ProjectWorkspace}}project{{else}}account{{end}} workspace{{
 
 {{define "tool-workflow"}}
 exec_command: {{.Command}}
+Follow result cursors when the task needs more data. Use read_output with the returned reference and byte offset to continue a saved result. Never rerun an operation to recover its output. Mention incomplete work only if it affects the answer, including the missing range, reason and how to resume.
 {{- if .Pwd }}
 
 {{.Pwd}}

@@ -61,7 +61,7 @@ func TestSearchConversations(t *testing.T) {
 			write("wildcard", "wildcard", "100XXGo!")
 			write("file", "attachment", "")
 			write("body", "text", "About "+term)
-			for i := range 51 {
+			for i := range 201 {
 				write("prefix", fmt.Sprintf("repeat-%d", i), term)
 			}
 			write("prefix", "unrelated", "Something else")
@@ -71,7 +71,7 @@ func TestSearchConversations(t *testing.T) {
 			if err != nil || len(first) != 3 || cursor == "" {
 				t.Fatalf("first page: %+v, %q, %v", first, cursor, err)
 			}
-			if first[0].Sequence != 0 || first[0].Title != "100%_GO!" || first[1].ID != "repeat-50" {
+			if first[0].Sequence != 0 || first[0].Title != "100%_GO!" || first[1].ID != "repeat-200" {
 				t.Fatalf("title-only and latest matching message: %+v", first)
 			}
 			second, next, err := s.SearchConversations(ctx, "one", "", ConversationSearch{Query: term, Cursor: cursor, Limit: 20})
@@ -96,7 +96,7 @@ func TestSearchConversations(t *testing.T) {
 				}
 			}
 			legacy, err := s.Search(ctx, "one", term)
-			if err != nil || len(legacy) != 50 || legacy[0].ID != "repeat-50" || legacy[49].ID != "repeat-1" {
+			if err != nil || len(legacy) != 50 || legacy[0].ID != "repeat-200" || legacy[49].ID != "repeat-151" {
 				t.Fatalf("ungrouped message search: %d matches, %v", len(legacy), err)
 			}
 

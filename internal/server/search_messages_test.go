@@ -1,6 +1,7 @@
 package server
 
 import (
+	"strconv"
 	"testing"
 
 	"clara/internal/agent"
@@ -49,5 +50,60 @@ func TestSearchMessagesGroupedRPC(t *testing.T) {
 	excluded, err := app.SearchMessages(ctx, wikiRequest(fixture, "one", req))
 	if err != nil || len(excluded.Msg.Hits) != 1 || excluded.Msg.Hits[0].ConversationId != body.ID || excluded.Msg.NextCursor != "" {
 		t.Fatalf("expected a full page after excluding the title hit: %v, %v", excluded, err)
+	}
+}
+
+func TestSearchMessagesUngroupedRPC(t *testing.T) {
+	ctx := t.Context()
+	fixture := testLibrary(t, 0)
+	app := fixture.app
+	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, agent.Demo{}, 1, app.Log)
+	for i, count := range []int{1, 201} {
+		chat, err := app.Agents.Create(ctx, "one", "Notes", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for j := range count {
+			if err := app.Auth.DB.Message.Create().SetConversationID(chat.ID).SetKey("hit-" + strconv.Itoa(i+j)).SetTurnID("").
+				SetRole("user").SetBody("needle").SetCreatedAt(123).Exec(ctx); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	req := &v1.SearchMessagesRequest{Term: "needle"}
+	seen := 0
+	for {
+		page, err := app.SearchMessages(ctx, wikiRequest(fixture, "one", req))
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := 17
+		if seen == 0 {
+			want = 50
+		}
+		if got := len(page.Msg.Hits); got != min(want, 202-seen) || got == 0 {
+			t.Fatalf("at %d: %d hits", seen, got)
+		}
+		for _, hit := range page.Msg.Hits {
+			if got := hit.Message.GetId(); got != "hit-"+strconv.Itoa(201-seen) {
+				t.Fatalf("at %d: %s", seen, got)
+			}
+			seen++
+		}
+		if page.Msg.NextCursor == "" {
+			break
+		}
+		req.Cursor = page.Msg.NextCursor
+		if req.Limit == 0 {
+			req.Limit = 17
+			req.Term = "other"
+			if _, err := app.SearchMessages(ctx, wikiRequest(fixture, "one", req)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+				t.Fatalf("cursor accepted for different term: %v", err)
+			}
+			req.Term = "needle"
+		}
+	}
+	if seen != 202 {
+		t.Fatalf("got %d hits", seen)
 	}
 }

@@ -8,15 +8,10 @@ import (
 	"clara/internal/apperror"
 )
 
-const (
-	MaxFileBytes = 8 << 20
-	maxSeconds   = 120
-)
-
 var (
 	ErrInvalid     = apperror.New("asr_audio_invalid", "Use mono or stereo 16-bit PCM WAV or Ogg Opus audio")
-	ErrTooLarge    = apperror.New("asr_audio_too_large", "The audio exceeds 8 MiB")
-	ErrTooLong     = apperror.New("asr_audio_too_long", "The audio exceeds 120 seconds")
+	ErrTooLarge    = apperror.New("asr_audio_too_large", "The recording exceeds the ASR request size limit")
+	ErrTooLong     = apperror.New("asr_audio_too_long", "The recording exceeds the configured duration")
 	ErrBusy        = apperror.New("asr_busy", "Speech recognition is busy. Try again later")
 	ErrTimeout     = apperror.Wrap(context.DeadlineExceeded, "asr_timeout", "Speech recognition timed out. Try again", nil)
 	ErrUnavailable = apperror.New("asr_unavailable", "Speech recognition failed. Try again")

@@ -1,4 +1,5 @@
 import ExcelJS, { type Cell, type CellValue, type Worksheet } from 'exceljs'
+import { unzipSync, zipSync } from 'fflate'
 import { DisplayError } from '../../../shared/errors/errors'
 import { inspectOfficeFile } from './file-format-office-guard'
 
@@ -19,12 +20,12 @@ function cellValue(cell: Cell | undefined, text: string): CellValue {
   return text
 }
 
-export function isEditableCell(sheet: Worksheet, row: number, column: number) {
+function isEditableCell(sheet: Worksheet, row: number, column: number) {
   const cell = sheet.findRow(row)?.findCell(column)
   return !cell || editableTypes.has(cell.type)
 }
 
-export function spreadsheetCellText(sheet: Worksheet, row: number, column: number) {
+function spreadsheetCellText(sheet: Worksheet, row: number, column: number) {
   const cell = sheet.findRow(row)?.findCell(column)
   if (!cell || cell.type === ExcelJS.ValueType.Merge) return ''
   if (cell.type === ExcelJS.ValueType.Formula && cell.result === undefined && cell.formula) return '=' + cell.formula
@@ -32,13 +33,29 @@ export function spreadsheetCellText(sheet: Worksheet, row: number, column: numbe
 }
 
 export async function readSpreadsheet(data: ArrayBuffer) {
-  const inspected = inspectOfficeFile(data, 'xlsx')
-  const workbook = new ExcelJS.Workbook()
-  await workbook.xlsx.load(data)
-  const sheets = workbook.worksheets.filter(sheet => sheet.state === 'visible')
+  const {readOnly, worksheets: sheets} = inspectOfficeFile(data, 'xlsx')
   if (sheets.length === 0) throw new Error('Excel file has no worksheets to preview')
-  const readOnly = inspected.readOnly || workbook.worksheets.some(({model}) => 'sheetProtection' in model && !!model.sheetProtection)
-  return {sheets, readOnly, async save(changes: Iterable<SpreadsheetChange>) {
+  // ExcelJS expands merges and validation ranges into per-cell objects. Resolve
+  // merged children only for visible cells and leave validations in the original.
+  const merged = new Map(sheets.map(sheet => [sheet.id, sheet.merges]))
+  function covered(sheet: Worksheet, row: number, column: number) {
+    return merged.get(sheet.id)?.some(({first, last}) => first.row <= row && row <= last.row &&
+      first.column <= column && column <= last.column && (row !== first.row || column !== first.column))
+  }
+  async function load(index: number) {
+    const {path, id} = sheets[index]
+    const workbook = new ExcelJS.Workbook()
+    // ExcelJS loads every worksheet in the supplied archive. Keep only the active sheet
+    // in the preview copy and use the untouched original for all edits.
+    const subset = unzipSync(new Uint8Array(data), {filter: ({name}) =>
+      !name.startsWith('xl/worksheets/') || name === path || name === path.replace('/worksheets/', '/worksheets/_rels/') + '.rels'})
+    const bytes = zipSync(subset, {level: 0})
+    await workbook.xlsx.load(bytes.buffer as ArrayBuffer, {ignoreNodes: ['dataValidations', 'mergeCells']})
+    const sheet = workbook.getWorksheet(id)
+    if (!sheet) throw new Error('Unable to read worksheet')
+    return sheet
+  }
+  async function save(changes: Iterable<SpreadsheetChange>) {
     if (readOnly) throw new DisplayError('此工作簿只能预览')
     // Load a fresh workbook for each save so retries and canceled edits share the original baseline.
     const target = new ExcelJS.Workbook()
@@ -54,7 +71,15 @@ export async function readSpreadsheet(data: ArrayBuffer) {
     target.calcProperties.fullCalcOnLoad = true
     const bytes = await target.xlsx.writeBuffer()
     return new Blob([new Uint8Array(bytes)], {type: spreadsheetMIME})
-  }}
+  }
+  return {sheets, readOnly, load, save,
+    editable(sheet: Worksheet, row: number, column: number) {
+      return !covered(sheet, row, column) && isEditableCell(sheet, row, column)
+    },
+    text(sheet: Worksheet, row: number, column: number) {
+      return covered(sheet, row, column) ? '' : spreadsheetCellText(sheet, row, column)
+    },
+  }
 }
 
 export type Spreadsheet = Awaited<ReturnType<typeof readSpreadsheet>>

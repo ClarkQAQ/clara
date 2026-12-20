@@ -19,8 +19,6 @@ import (
 	"clara/pkg/tool"
 )
 
-const maxKnowledgeReferences = 10
-
 type KnowledgeReference struct {
 	SpaceID string `json:"spaceId"`
 	PageID  string `json:"pageId,omitempty"`
@@ -64,7 +62,7 @@ func (s *Service) ValidateKnowledgeReferences(ctx context.Context, client *ent.C
 	if len(refs) == 0 {
 		return nil
 	}
-	if s.Knowledge == nil || len(refs) > maxKnowledgeReferences {
+	if s.Knowledge == nil {
 		return ErrInvalid
 	}
 	seen := make(map[KnowledgeReference]bool, len(refs))
