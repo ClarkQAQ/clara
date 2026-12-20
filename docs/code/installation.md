@@ -1,15 +1,17 @@
 # Install Clara Code
 
-## GitHub releases
+## GitHub releases and Forgejo packages
 
-Download `SHA256SUMS` and the archive for your platform from the same [GitHub release](https://github.com/ClarkQAQ/clara-code/releases).
+Download `SHA256SUMS` and the archive for your platform from the same version on [GitHub Releases](https://github.com/ClarkQAQ/clara/releases) or from the `clara-code` generic package on [Forgejo](https://forgejo.gulugulu.moe/gulugulu/-/packages).
 
 | Platform | Archive |
 | --- | --- |
 | Linux x64 | `clara-code-linux-amd64.tar.gz` |
 | Linux ARM64 | `clara-code-linux-arm64.tar.gz` |
+| macOS (Intel) | `clara-code-darwin-amd64.tar.gz` |
 | macOS (Apple Silicon) | `clara-code-darwin-arm64.tar.gz` |
 | Windows 11 x64 | `clara-code-windows-amd64.zip` |
+| Windows 11 ARM64 | `clara-code-windows-arm64.zip` |
 
 From the download directory, set `archive` to your downloaded filename. This example uses Linux x64.
 
@@ -40,10 +42,6 @@ Expand-Archive .\clara-code-windows-amd64.zip -DestinationPath .\clara-code-bin
 ```
 
 To run Clara Code from other directories, put the executable in a directory on your `PATH`.
-
-## Forgejo packages
-
-Forgejo publishes Arch Linux packages for x64 and ARM64, a Homebrew package for Apple Silicon, and Windows 11 ZIP archives for x64 and ARM64. See the [Forgejo installation instructions](../../.forgejo/README.md#installation).
 
 ## Build from source
 

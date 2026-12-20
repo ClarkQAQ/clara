@@ -35,6 +35,7 @@ check_release_assets() {
 check_tag
 
 # Drafts can be found by pending tag name through GraphQL, even before the Git tag exists.
+# shellcheck disable=SC2016 # The query uses GraphQL variables.
 release_id="$(gh api graphql \
   -f owner="${GH_REPO%/*}" -f repo="${GH_REPO#*/}" -f tag="$VERSION" \
   -f query='query($owner: String!, $repo: String!, $tag: String!) {

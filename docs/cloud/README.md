@@ -2,6 +2,10 @@
 
 Clara runs a conversation Agent and one personal Agent per account in a single Go service. The personal Agent can create, follow up on, and manage conversations on the same account. Application data uses Ent with local SQLite by default. Account workspaces use content-addressed blob storage.
 
+## Container images
+
+The [GitHub workflow](../../.github/workflows/release.yml) publishes `ghcr.io/clarkqaq/clara-cloud` and [Forgejo](../../.forgejo/README.md) publishes `forgejo.gulugulu.moe/gulugulu/clara-cloud`. Both images target `linux/amd64` and include the WebUI. Use `latest` for the current `master` build or pin the version tag matching a Clara Code release. Mount persistent storage at `/data` and supply the [server configuration](configuration.md) at runtime.
+
 ## Local setup
 
 Install Go 1.27.4, Bun, and the Protocol Buffers compiler `protoc`. Run the commands from the repository root.
