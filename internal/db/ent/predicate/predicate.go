@@ -201,6 +201,9 @@ type OIDCIdentity func(*sql.Selector)
 // Passkey is the predicate function for passkey builders.
 type Passkey func(*sql.Selector)
 
+// PaymentApplication is the predicate function for paymentapplication builders.
+type PaymentApplication func(*sql.Selector)
+
 // QuestionWait is the predicate function for questionwait builders.
 type QuestionWait func(*sql.Selector)
 

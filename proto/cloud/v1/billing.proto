@@ -366,12 +366,21 @@ message BillingOrder {
   int64 ends_at = 23;
   repeated BillingRefund refunds = 24;
   string topup_id = 25;
+  bool sandbox = 26;
+  int64 paid_at = 27;
+  // Only included in administrator views.
+  string payment_application_id = 28;
+  string payment_application_name = 29;
+  string transaction_id = 30;
+  bool cancel_requested = 31;
 }
 
 message BillingRefund {
   string payment_id = 1;
   string amount = 2;
   string state = 3;
+  string original_amount = 4;
+  string balance_amount = 5;
 }
 
 message ListBillingOrdersRequest {
@@ -398,6 +407,13 @@ message PreviewBillingOrderRequest {
 message PreviewBillingOrderResponse {
   BillingOrder quote = 1;
   string token = 2;
+  repeated BillingPaymentMethod methods = 3;
+}
+
+message BillingPaymentMethod {
+  string provider = 1;
+  bool sandbox = 2;
+  string unavailable_reason = 3;
 }
 
 message CreateBillingOrderRequest {
@@ -409,6 +425,49 @@ message CreateBillingOrderRequest {
 
 message CreateBillingOrderResponse {
   BillingOrder order = 1;
+  string redirect_url = 2;
+}
+
+message ManageBillingPaymentRequest {
+  string id = 1;
+  // refresh, continue or cancel.
+  string action = 2;
+}
+
+message ManageBillingPaymentResponse {
+  BillingOrder order = 1;
+  string redirect_url = 2;
+}
+
+message PaymentApplication {
+  string id = 1;
+  string provider = 2;
+  string name = 3;
+  string app_id = 4;
+  string seller_id = 5;
+  bool sandbox = 6;
+  bool enabled = 7;
+  bool current = 8;
+  int64 revision = 9;
+  bool configured = 10;
+}
+
+message ListPaymentApplicationsRequest {}
+
+message ListPaymentApplicationsResponse {
+  repeated PaymentApplication applications = 1;
+  string notify_url = 2;
+}
+
+message PutPaymentApplicationRequest {
+  PaymentApplication application = 1;
+  // Omit unchanged credentials.
+  string private_key = 2;
+  string public_key = 3;
+}
+
+message PutPaymentApplicationResponse {
+  PaymentApplication application = 1;
 }
 
 message ResolveDebugPaymentRequest {

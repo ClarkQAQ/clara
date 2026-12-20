@@ -79,7 +79,7 @@ export function SecurityTaskDialog({account, security, task, close, complete, re
   }
 
   if (task.kind === 'delete-account') {
-    return <Dialog title="删除账号" description="账号和相关数据将被永久删除。" className="account-security-dialog confirmation-dialog"
+    return <Dialog title="删除账号" description="将关闭待付订单，结清交易后永久删除账号和相关数据。" className="account-security-dialog confirmation-dialog"
       initialFocus={cancel} close={close} closeDisabled={request.busy}>
       {request.error && <p className="error dialog-confirmation-content" role="alert">{request.error}</p>}
       <div className="dialog-actions">
@@ -87,7 +87,7 @@ export function SecurityTaskDialog({account, security, task, close, complete, re
         <button type="button" className="chip danger" disabled={request.busy} onClick={() => void request.run(async () => {
           await api.deleteOwnAccount({})
           await sessionEnded(true)
-        })}>{request.busy ? '正在删除…' : '删除账号'}</button>
+        })}>{request.busy ? '正在检查交易并删除…' : '删除账号'}</button>
       </div>
     </Dialog>
   }

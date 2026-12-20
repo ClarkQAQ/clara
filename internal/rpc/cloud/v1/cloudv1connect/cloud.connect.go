@@ -228,6 +228,15 @@ const (
 	// CloudServiceCreateBillingOrderProcedure is the fully-qualified name of the CloudService's
 	// CreateBillingOrder RPC.
 	CloudServiceCreateBillingOrderProcedure = "/cloud.v1.CloudService/CreateBillingOrder"
+	// CloudServiceListPaymentApplicationsProcedure is the fully-qualified name of the CloudService's
+	// ListPaymentApplications RPC.
+	CloudServiceListPaymentApplicationsProcedure = "/cloud.v1.CloudService/ListPaymentApplications"
+	// CloudServicePutPaymentApplicationProcedure is the fully-qualified name of the CloudService's
+	// PutPaymentApplication RPC.
+	CloudServicePutPaymentApplicationProcedure = "/cloud.v1.CloudService/PutPaymentApplication"
+	// CloudServiceManageBillingPaymentProcedure is the fully-qualified name of the CloudService's
+	// ManageBillingPayment RPC.
+	CloudServiceManageBillingPaymentProcedure = "/cloud.v1.CloudService/ManageBillingPayment"
 	// CloudServiceResolveDebugPaymentProcedure is the fully-qualified name of the CloudService's
 	// ResolveDebugPayment RPC.
 	CloudServiceResolveDebugPaymentProcedure = "/cloud.v1.CloudService/ResolveDebugPayment"
@@ -803,6 +812,12 @@ type CloudServiceClient interface {
 	PreviewBillingOrder(context.Context, *connect.Request[v1.PreviewBillingOrderRequest]) (*connect.Response[v1.PreviewBillingOrderResponse], error)
 	// CreateBillingOrder places an order using a confirmed quote.
 	CreateBillingOrder(context.Context, *connect.Request[v1.CreateBillingOrderRequest]) (*connect.Response[v1.CreateBillingOrderResponse], error)
+	// ListPaymentApplications lists merchant applications for administrators.
+	ListPaymentApplications(context.Context, *connect.Request[v1.ListPaymentApplicationsRequest]) (*connect.Response[v1.ListPaymentApplicationsResponse], error)
+	// PutPaymentApplication creates or updates a merchant application.
+	PutPaymentApplication(context.Context, *connect.Request[v1.PutPaymentApplicationRequest]) (*connect.Response[v1.PutPaymentApplicationResponse], error)
+	// ManageBillingPayment checks, resumes or cancels the caller's order.
+	ManageBillingPayment(context.Context, *connect.Request[v1.ManageBillingPaymentRequest]) (*connect.Response[v1.ManageBillingPaymentResponse], error)
 	// ResolveDebugPayment simulates a payment outcome.
 	ResolveDebugPayment(context.Context, *connect.Request[v1.ResolveDebugPaymentRequest]) (*connect.Response[v1.ResolveDebugPaymentResponse], error)
 	// GetBillingPreferences lists available payment methods and automatic charges.
@@ -1615,6 +1630,24 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+CloudServiceCreateBillingOrderProcedure,
 			connect.WithSchema(cloudServiceMethods.ByName("CreateBillingOrder")),
+			connect.WithClientOptions(opts...),
+		),
+		listPaymentApplications: connect.NewClient[v1.ListPaymentApplicationsRequest, v1.ListPaymentApplicationsResponse](
+			httpClient,
+			baseURL+CloudServiceListPaymentApplicationsProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("ListPaymentApplications")),
+			connect.WithClientOptions(opts...),
+		),
+		putPaymentApplication: connect.NewClient[v1.PutPaymentApplicationRequest, v1.PutPaymentApplicationResponse](
+			httpClient,
+			baseURL+CloudServicePutPaymentApplicationProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("PutPaymentApplication")),
+			connect.WithClientOptions(opts...),
+		),
+		manageBillingPayment: connect.NewClient[v1.ManageBillingPaymentRequest, v1.ManageBillingPaymentResponse](
+			httpClient,
+			baseURL+CloudServiceManageBillingPaymentProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("ManageBillingPayment")),
 			connect.WithClientOptions(opts...),
 		),
 		resolveDebugPayment: connect.NewClient[v1.ResolveDebugPaymentRequest, v1.ResolveDebugPaymentResponse](
@@ -2560,6 +2593,9 @@ type cloudServiceClient struct {
 	listBillingOrders                    *connect.Client[v1.ListBillingOrdersRequest, v1.ListBillingOrdersResponse]
 	previewBillingOrder                  *connect.Client[v1.PreviewBillingOrderRequest, v1.PreviewBillingOrderResponse]
 	createBillingOrder                   *connect.Client[v1.CreateBillingOrderRequest, v1.CreateBillingOrderResponse]
+	listPaymentApplications              *connect.Client[v1.ListPaymentApplicationsRequest, v1.ListPaymentApplicationsResponse]
+	putPaymentApplication                *connect.Client[v1.PutPaymentApplicationRequest, v1.PutPaymentApplicationResponse]
+	manageBillingPayment                 *connect.Client[v1.ManageBillingPaymentRequest, v1.ManageBillingPaymentResponse]
 	resolveDebugPayment                  *connect.Client[v1.ResolveDebugPaymentRequest, v1.ResolveDebugPaymentResponse]
 	getBillingPreferences                *connect.Client[v1.GetBillingPreferencesRequest, v1.GetBillingPreferencesResponse]
 	updateBillingPreferences             *connect.Client[v1.UpdateBillingPreferencesRequest, v1.UpdateBillingPreferencesResponse]
@@ -3046,6 +3082,21 @@ func (c *cloudServiceClient) PreviewBillingOrder(ctx context.Context, req *conne
 // CreateBillingOrder calls cloud.v1.CloudService.CreateBillingOrder.
 func (c *cloudServiceClient) CreateBillingOrder(ctx context.Context, req *connect.Request[v1.CreateBillingOrderRequest]) (*connect.Response[v1.CreateBillingOrderResponse], error) {
 	return c.createBillingOrder.CallUnary(ctx, req)
+}
+
+// ListPaymentApplications calls cloud.v1.CloudService.ListPaymentApplications.
+func (c *cloudServiceClient) ListPaymentApplications(ctx context.Context, req *connect.Request[v1.ListPaymentApplicationsRequest]) (*connect.Response[v1.ListPaymentApplicationsResponse], error) {
+	return c.listPaymentApplications.CallUnary(ctx, req)
+}
+
+// PutPaymentApplication calls cloud.v1.CloudService.PutPaymentApplication.
+func (c *cloudServiceClient) PutPaymentApplication(ctx context.Context, req *connect.Request[v1.PutPaymentApplicationRequest]) (*connect.Response[v1.PutPaymentApplicationResponse], error) {
+	return c.putPaymentApplication.CallUnary(ctx, req)
+}
+
+// ManageBillingPayment calls cloud.v1.CloudService.ManageBillingPayment.
+func (c *cloudServiceClient) ManageBillingPayment(ctx context.Context, req *connect.Request[v1.ManageBillingPaymentRequest]) (*connect.Response[v1.ManageBillingPaymentResponse], error) {
+	return c.manageBillingPayment.CallUnary(ctx, req)
 }
 
 // ResolveDebugPayment calls cloud.v1.CloudService.ResolveDebugPayment.
@@ -3932,6 +3983,12 @@ type CloudServiceHandler interface {
 	PreviewBillingOrder(context.Context, *connect.Request[v1.PreviewBillingOrderRequest]) (*connect.Response[v1.PreviewBillingOrderResponse], error)
 	// CreateBillingOrder places an order using a confirmed quote.
 	CreateBillingOrder(context.Context, *connect.Request[v1.CreateBillingOrderRequest]) (*connect.Response[v1.CreateBillingOrderResponse], error)
+	// ListPaymentApplications lists merchant applications for administrators.
+	ListPaymentApplications(context.Context, *connect.Request[v1.ListPaymentApplicationsRequest]) (*connect.Response[v1.ListPaymentApplicationsResponse], error)
+	// PutPaymentApplication creates or updates a merchant application.
+	PutPaymentApplication(context.Context, *connect.Request[v1.PutPaymentApplicationRequest]) (*connect.Response[v1.PutPaymentApplicationResponse], error)
+	// ManageBillingPayment checks, resumes or cancels the caller's order.
+	ManageBillingPayment(context.Context, *connect.Request[v1.ManageBillingPaymentRequest]) (*connect.Response[v1.ManageBillingPaymentResponse], error)
 	// ResolveDebugPayment simulates a payment outcome.
 	ResolveDebugPayment(context.Context, *connect.Request[v1.ResolveDebugPaymentRequest]) (*connect.Response[v1.ResolveDebugPaymentResponse], error)
 	// GetBillingPreferences lists available payment methods and automatic charges.
@@ -4740,6 +4797,24 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		CloudServiceCreateBillingOrderProcedure,
 		svc.CreateBillingOrder,
 		connect.WithSchema(cloudServiceMethods.ByName("CreateBillingOrder")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceListPaymentApplicationsHandler := connect.NewUnaryHandler(
+		CloudServiceListPaymentApplicationsProcedure,
+		svc.ListPaymentApplications,
+		connect.WithSchema(cloudServiceMethods.ByName("ListPaymentApplications")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServicePutPaymentApplicationHandler := connect.NewUnaryHandler(
+		CloudServicePutPaymentApplicationProcedure,
+		svc.PutPaymentApplication,
+		connect.WithSchema(cloudServiceMethods.ByName("PutPaymentApplication")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceManageBillingPaymentHandler := connect.NewUnaryHandler(
+		CloudServiceManageBillingPaymentProcedure,
+		svc.ManageBillingPayment,
+		connect.WithSchema(cloudServiceMethods.ByName("ManageBillingPayment")),
 		connect.WithHandlerOptions(opts...),
 	)
 	cloudServiceResolveDebugPaymentHandler := connect.NewUnaryHandler(
@@ -5750,6 +5825,12 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServicePreviewBillingOrderHandler.ServeHTTP(w, r)
 		case CloudServiceCreateBillingOrderProcedure:
 			cloudServiceCreateBillingOrderHandler.ServeHTTP(w, r)
+		case CloudServiceListPaymentApplicationsProcedure:
+			cloudServiceListPaymentApplicationsHandler.ServeHTTP(w, r)
+		case CloudServicePutPaymentApplicationProcedure:
+			cloudServicePutPaymentApplicationHandler.ServeHTTP(w, r)
+		case CloudServiceManageBillingPaymentProcedure:
+			cloudServiceManageBillingPaymentHandler.ServeHTTP(w, r)
 		case CloudServiceResolveDebugPaymentProcedure:
 			cloudServiceResolveDebugPaymentHandler.ServeHTTP(w, r)
 		case CloudServiceGetBillingPreferencesProcedure:
@@ -6319,6 +6400,18 @@ func (UnimplementedCloudServiceHandler) PreviewBillingOrder(context.Context, *co
 
 func (UnimplementedCloudServiceHandler) CreateBillingOrder(context.Context, *connect.Request[v1.CreateBillingOrderRequest]) (*connect.Response[v1.CreateBillingOrderResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.CreateBillingOrder is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) ListPaymentApplications(context.Context, *connect.Request[v1.ListPaymentApplicationsRequest]) (*connect.Response[v1.ListPaymentApplicationsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.ListPaymentApplications is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) PutPaymentApplication(context.Context, *connect.Request[v1.PutPaymentApplicationRequest]) (*connect.Response[v1.PutPaymentApplicationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.PutPaymentApplication is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) ManageBillingPayment(context.Context, *connect.Request[v1.ManageBillingPaymentRequest]) (*connect.Response[v1.ManageBillingPaymentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.ManageBillingPayment is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) ResolveDebugPayment(context.Context, *connect.Request[v1.ResolveDebugPaymentRequest]) (*connect.Response[v1.ResolveDebugPaymentResponse], error) {

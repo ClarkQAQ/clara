@@ -142,6 +142,8 @@ type Tx struct {
 	OIDCIdentity *OIDCIdentityClient
 	// Passkey is the client for interacting with the Passkey builders.
 	Passkey *PasskeyClient
+	// PaymentApplication is the client for interacting with the PaymentApplication builders.
+	PaymentApplication *PaymentApplicationClient
 	// QuestionWait is the client for interacting with the QuestionWait builders.
 	QuestionWait *QuestionWaitClient
 	// QueueOperation is the client for interacting with the QueueOperation builders.
@@ -418,6 +420,7 @@ func (tx *Tx) init() {
 	tx.NostrChallenge = NewNostrChallengeClient(tx.config)
 	tx.OIDCIdentity = NewOIDCIdentityClient(tx.config)
 	tx.Passkey = NewPasskeyClient(tx.config)
+	tx.PaymentApplication = NewPaymentApplicationClient(tx.config)
 	tx.QuestionWait = NewQuestionWaitClient(tx.config)
 	tx.QueueOperation = NewQueueOperationClient(tx.config)
 	tx.RedemptionCode = NewRedemptionCodeClient(tx.config)

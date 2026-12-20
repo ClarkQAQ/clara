@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/big"
+	"net/http"
 	"strings"
 	"time"
 
@@ -16,15 +17,19 @@ import (
 	"clara/internal/db/ent/billingadjustment"
 	"clara/internal/db/ent/billingsubscription"
 	"clara/internal/db/entstore"
+	"clara/internal/secret"
 )
 
 const installationID = "clara"
 
 type Service struct {
-	Debug    bool
-	DB       *entstore.Store
-	Currency string
-	Now      func() time.Time
+	Secrets    *secret.Box
+	Origin     string
+	HTTPClient *http.Client
+	Debug      bool
+	DB         *entstore.Store
+	Currency   string
+	Now        func() time.Time
 }
 
 type Overview struct {

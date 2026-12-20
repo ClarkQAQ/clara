@@ -68,6 +68,7 @@ import (
 	"clara/internal/db/ent/nostrchallenge"
 	"clara/internal/db/ent/oidcidentity"
 	"clara/internal/db/ent/passkey"
+	"clara/internal/db/ent/paymentapplication"
 	"clara/internal/db/ent/questionwait"
 	"clara/internal/db/ent/queueoperation"
 	"clara/internal/db/ent/redemptioncode"
@@ -242,6 +243,7 @@ func checkColumn(t, c string) error {
 			nostrchallenge.Table:              nostrchallenge.ValidColumn,
 			oidcidentity.Table:                oidcidentity.ValidColumn,
 			passkey.Table:                     passkey.ValidColumn,
+			paymentapplication.Table:          paymentapplication.ValidColumn,
 			questionwait.Table:                questionwait.ValidColumn,
 			queueoperation.Table:              queueoperation.ValidColumn,
 			redemptioncode.Table:              redemptioncode.ValidColumn,

@@ -9,9 +9,11 @@ import (
 
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/accountpreference"
+	"clara/internal/db/ent/event"
 	"clara/internal/db/ent/message"
 	"clara/internal/db/ent/run"
 	"clara/pkg/model"
+	"clara/pkg/tool"
 )
 
 func saveTestProposal(t *testing.T, s *Service, conversation, markdown string) string {
@@ -254,6 +256,153 @@ func TestCloudPlanResumesAfterQueuedPause(t *testing.T) {
 	}
 	if follow := nextJob(t, s, chat.ID); !follow.plan || follow.planID != "" || follow.turn == turn {
 		t.Fatalf("queued task inherited the resumed plan: %+v", follow)
+	}
+}
+
+func interruptTestPlan(t *testing.T, s *Service, conversation, status string) *ent.ConversationPlan {
+	t.Helper()
+	ctx := t.Context()
+	key := saveTestProposal(t, s, conversation, "# Install on device")
+	turn, err := s.ApprovePlan(ctx, "one", conversation, key, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	j := nextJob(t, s, conversation)
+	state := startedContinueFixture(t, s, j)
+	update := tool.PlanUpdate{Steps: []tool.PlanStep{
+		{Step: "Prepare package", Status: "completed"},
+		{Step: "Check device", Status: "in_progress"},
+	}}
+	if status == planBlocked {
+		update.Status, update.Summary = planBlocked, "Device offline"
+	}
+	if err := s.updateTrackedPlan(ctx, j, state, update); err != nil {
+		t.Fatal(err)
+	}
+	if status == planBlocked {
+		err = s.finish(ctx, j, state, "completed", "")
+	} else {
+		err = s.Stop(ctx, "one", conversation, false, turn)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := s.DB.ConversationPlan.Get(ctx, key)
+	if err != nil || plan.State != status {
+		t.Fatalf("interrupted plan = %+v, %v", plan, err)
+	}
+	return plan
+}
+
+func TestDirectMessageResumesApprovedPlan(t *testing.T) {
+	for _, status := range []string{planPaused, planBlocked} {
+		t.Run(status, func(t *testing.T) {
+			s := testService(t)
+			ctx := t.Context()
+			chat := ordinaryTest(t, s)
+			previous := interruptTestPlan(t, s, chat.ID, status)
+			result := submitTest(t, s, chat.ID, "Device is back", "steer")
+			resumed := nextJob(t, s, chat.ID)
+			if resumed.planID != previous.ID || resumed.plan || resumed.turn == previous.TurnID || resumed.turn != result.TurnID {
+				t.Fatalf("resumed job = %+v", resumed)
+			}
+			plan, err := s.DB.ConversationPlan.Get(ctx, previous.ID)
+			if err != nil || plan.State != planRunning || plan.TurnID != resumed.turn || plan.Summary != "" {
+				t.Fatalf("resumed plan = %+v, %v", plan, err)
+			}
+			countTest(t, 1, s.DB.Event.Query().Where(event.TurnIDEQ(resumed.turn), event.KindEQ("plan.changed")))
+			fixture := &capturedPromptModel{}
+			s.Model = fixture
+			if err := s.run(ctx, resumed); err != nil {
+				t.Fatal(err)
+			}
+			input := promptLayerText(fixture.calls[0], model.MessageRoleUser)
+			requirePromptText(t, input, "# Install on device", "Prepare package", "Check device", "Continue executing the approved plan.", "Device is back")
+			countTest(t, 1, s.DB.Message.Query().Where(message.TurnIDEQ(resumed.turn), message.RoleEQ("user")))
+			plan, err = s.DB.ConversationPlan.Get(ctx, previous.ID)
+			if err != nil || plan.State != planCompleted || plan.TurnID != resumed.turn {
+				t.Fatalf("finished plan = %+v, %v", plan, err)
+			}
+			submitTest(t, s, chat.ID, "Unrelated task", "steer")
+			if nextJob(t, s, chat.ID).planID != "" {
+				t.Fatal("completed plan resumed")
+			}
+		})
+	}
+}
+
+func TestPlanResumeWithPausedQueue(t *testing.T) {
+	s := testService(t)
+	ctx := t.Context()
+	chat := ordinaryTest(t, s)
+	plan := interruptTestPlan(t, s, chat.ID, planPaused)
+	queued := submitTest(t, s, chat.ID, "Later", "queue")
+	if err := s.Blobs.Write(ctx, "one", "/log.txt", []byte("online"), 0600, false, false); err != nil {
+		t.Fatal(err)
+	}
+	in := SubmitInput{Paths: []string{"/log.txt"}, RequestID: "attachment"}
+	if _, err := s.Submit(ctx, "one", chat.ID, in); !errors.Is(err, ErrQueuePaused) {
+		t.Fatalf("missing queue confirmation = %v", err)
+	}
+	if current, err := s.DB.ConversationPlan.Get(ctx, plan.ID); err != nil || current.State != planPaused || current.TurnID != plan.TurnID {
+		t.Fatalf("rejected submission changed plan = %+v, %v", current, err)
+	}
+	in.QueueAction, in.QueueVersion = "keep", queueTest(t, s, chat.ID).Version
+	first, err := s.Submit(ctx, "one", chat.ID, in)
+	if err != nil || nextJob(t, s, chat.ID).planID != plan.ID {
+		t.Fatalf("attachment did not resume plan: %+v, %v", first, err)
+	}
+	if q := queueTest(t, s, chat.ID); q.Paused || len(q.Messages) != 1 || q.Messages[0].ID != queued.MessageID {
+		t.Fatalf("kept queue = %+v", q)
+	}
+	startedContinueFixture(t, s, nextJob(t, s, chat.ID))
+	if err := s.Stop(ctx, "one", chat.ID, false, first.TurnID); err != nil {
+		t.Fatal(err)
+	}
+	if retry, err := s.Submit(ctx, "one", chat.ID, in); err != nil || retry.TurnID != first.TurnID {
+		t.Fatalf("retried submission = %+v, %v", retry, err)
+	}
+	countTest(t, 0, s.DB.Run.Query().Where(run.ConversationIDEQ(chat.ID), activeRunState()))
+	_, err = s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "Progress?", ReplyTo: plan.ID,
+		QueueAction: "clear", QueueVersion: queueTest(t, s, chat.ID).Version})
+	if err != nil || nextJob(t, s, chat.ID).planID != plan.ID {
+		t.Fatalf("quoted question did not resume plan: %v", err)
+	}
+	if q := queueTest(t, s, chat.ID); q.Paused || len(q.Messages) != 0 {
+		t.Fatalf("cleared queue = %+v", q)
+	}
+}
+
+func TestMessagesThatLeaveApprovedPlanInactive(t *testing.T) {
+	for _, scenario := range []string{"planning", "pending", "discarded", "queue"} {
+		t.Run(scenario, func(t *testing.T) {
+			s := testService(t)
+			ctx := t.Context()
+			chat := ordinaryTest(t, s)
+			plan := interruptTestPlan(t, s, chat.ID, planBlocked)
+			mode := "steer"
+			switch scenario {
+			case "planning":
+				if err := s.SetPlanMode(ctx, "one", chat.ID, true); err != nil {
+					t.Fatal(err)
+				}
+			case "pending":
+				saveTestProposal(t, s, chat.ID, "# Alternative")
+				if err := s.SetPlanMode(ctx, "one", chat.ID, false); err != nil {
+					t.Fatal(err)
+				}
+			case "discarded":
+				if _, _, err := s.ControlPlan(ctx, "one", chat.ID, plan.ID, "discard"); err != nil {
+					t.Fatal(err)
+				}
+			case "queue":
+				mode = "queue"
+			}
+			submitTest(t, s, chat.ID, "Another task", mode)
+			if j := nextJob(t, s, chat.ID); j.planID != "" || j.plan != (scenario == "planning") {
+				t.Fatalf("unexpected plan execution: %+v", j)
+			}
+		})
 	}
 }
 

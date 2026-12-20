@@ -21,6 +21,7 @@ func (BillingOrder) Fields() []ent.Field {
 		field.String("code").Default(""),
 		field.String("state"),
 		field.String("refund_state").Default(""),
+		field.Bool("payment_open").Default(false),
 		field.Int64("subscription_id").Default(0),
 		field.Int64("created_at"),
 		field.Int64("expires_at"),
@@ -41,6 +42,7 @@ func (BillingOrder) Indexes() []ent.Index {
 		index.Fields("subscription_id", "state"),
 		index.Fields("code", "state", "account_id"),
 		index.Fields("refund_state", "id"),
+		index.Fields("payment_open", "id"),
 		index.Fields("state", "expires_at"),
 	}
 }
@@ -95,5 +97,23 @@ func (BillingPreference) Edges() []ent.Edge {
 func (BillingPreference) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("renew_at"), index.Fields("check_balance"),
+	}
+}
+
+type PaymentApplication struct{ ent.Schema }
+
+func (PaymentApplication) Fields() []ent.Field {
+	return []ent.Field{
+		field.String("id"),
+		field.String("provider").Immutable(),
+		field.String("name"),
+		field.String("app_id").Immutable(),
+		field.String("seller_id").Immutable(),
+		field.Bool("sandbox").Immutable(),
+		field.Bool("enabled"),
+		field.Bool("current"),
+		field.Int64("revision"),
+		field.Bytes("private_key").Sensitive(),
+		field.Bytes("public_key").Sensitive(),
 	}
 }

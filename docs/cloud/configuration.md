@@ -75,13 +75,19 @@ Disabling heartbeats stops new scheduled checks and checks triggered by follows.
 - In **Administration → Balances** (`/admin/balances`), configure top-up prices and credited amounts and inspect balance history across accounts. Members can top up with a preset or a custom amount from **Billing** or **Usage**. **Billing** shows the current balance and links to the balance history (`/settings/balance`). Balances cover model and tool usage. Usage deductions and balance adjustments are indexed in the same SQL database as the account and recorded in the balance transaction.
 - In **Administration → Redemption codes** (`/admin/redemption-codes`), issue a code for a specific tier or a balance credit. Subscription codes retain the plan term at issuance. Total uses, per-account uses, and expiration are independent and optional. Disable a code to stop new redemptions. Members can preview and confirm a code in **Settings → Billing**. **Orders** (`/settings/orders`) lists subscription purchases and top-ups. **Redemption history** (`/settings/redemptions`) lists redeemed codes and the benefits received. Administrators can search across accounts in **Orders** (`/admin/orders`).
 
-### Payment preview
+### Payment providers
 
-Cloud reserves provider interfaces for WeChat Pay, Alipay, PayPal, and Stripe. No live processor is connected. Set `PAYMENT_DEBUG_ENABLED=true` and restart to enable the Debug simulator for **all accounts** on the deployment. It is off by default. Simulations move no external money, but completed orders, subscriptions, refunds, and balances persist in the database.
+Configure [Alipay Vibe Pay](payments.md) under **Administration → Billing → Payment providers** (`/admin/payment-providers`). The current enabled application accepts manual CNY top-ups and subscription payments. Each order keeps its original application for status checks, cancellation and refunds. Sandbox payments grant the same credits and subscriptions on this deployment as production payments.
+
+`PAYMENT_HTTP_TIMEOUT` is the timeout for each outgoing gateway request. It defaults to `30s` so a stalled request releases the reconciliation worker. Set it to `0` to let the calling context control the deadline. Timeouts leave the result unconfirmed and the server checks it again.
+
+### Debug simulator
+
+Set `PAYMENT_DEBUG_ENABLED=true` and restart to enable the Debug simulator for **all accounts** on the deployment. It is off by default. Simulations move no external money, but completed orders, subscriptions, refunds, and balances persist in the database.
 
 The simulator supports success, failure, processing, and cancellation. Pending orders can be reopened from the order list. Quotes last up to 15 minutes and must be refreshed after a catalog change or server restart. Each account can select automatic payment and refund outcomes in its order settings.
 
-A member can opt into renewal of a finite term at expiration or automatic top-up from below a threshold to a target balance. Renewal pauses if the selected offer is withdrawn or its price or duration changes. Turning off renewal leaves the current subscription in place until expiration. The server resumes scheduled orders and pending refunds when the simulator is enabled.
+With the simulator enabled, a member can opt into renewal of a finite term at expiration or automatic top-up from below a threshold to a target balance. Renewal pauses if the selected offer is withdrawn or its price or duration changes. Turning off renewal leaves the current subscription in place until expiration. The server resumes scheduled Debug orders when the simulator is enabled. Vibe Pay reconciliation runs independently.
 
 ## Request and audit logs
 

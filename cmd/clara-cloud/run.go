@@ -165,7 +165,10 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 		return err
 	}
 	defer database.Close()
-	accountBilling := billing.Service{DB: database, Currency: cfg.BillingCurrency, Debug: cfg.PaymentDebugEnabled}
+	accountBilling := billing.Service{
+		DB: database, Secrets: credentials, Currency: cfg.BillingCurrency, Debug: cfg.PaymentDebugEnabled,
+		HTTPClient: &http.Client{Timeout: cfg.PaymentHTTPTimeout},
+	}
 	if err := accountBilling.EnsureCurrency(ctx); err != nil {
 		return err
 	}
@@ -261,7 +264,8 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	logger.Debug("services initialized", "model_demo", demo,
 		"oidc_enabled", cfg.OIDCProviders != "", "max_concurrent_turns", settings.Agent().MaxConcurrentTurns)
 	app := &server.Server{
-		Relay: relays, OIDC: oidc, Passkeys: passkeys, EmailChanges: emailChanges,
+		Billing: &accountBilling,
+		Relay:   relays, OIDC: oidc, Passkeys: passkeys, EmailChanges: emailChanges,
 		Channels: channels, Agents: agents, Auth: authentication, Blobs: objects, Calendar: personalCalendar,
 		Devices: devices, Knowledge: spaces, Log: logger,
 	}

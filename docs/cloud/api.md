@@ -18,6 +18,14 @@ For the sidebar, call `SearchMessages` with `group_by_conversation=true` and pas
 
 For an HTTP automation inbox, `inbox_bytes` applies to the full JSON body. A larger request returns HTTP 413. For `AddAutomationMessage` it applies to the combined UTF-8 length of the subject, topic and body. `temporary_ttl` and `tick_retention` are durations in milliseconds.
 
+## Payments
+
+Administrators use `ListPaymentApplications` and `PutPaymentApplication`. Supply the current revision when editing. Omit unchanged keys. The response includes the configured state and the list response includes the notification URL.
+
+Use `PreviewBillingOrder.methods` to select a payment provider for this quote. A nonempty `unavailableReason` explains why a method cannot be used. For zero due, omit the provider. Retry `CreateBillingOrder` with the same purchase, provider and idempotency key. Navigate to `redirectUrl` when present. Pass the original order ID to `ManageBillingPayment` with action `refresh`, `continue` or `cancel`. Read `order.state` and `order.refundState` separately. The payment status on a browser return has no authority to grant credit.
+
+Alipay sends a form POST to `/api/payments/alipay_vibe_pay/notify`. Forward it without a login redirect or body rewriting. Cloud verifies the signed fields and acknowledges accepted notifications with HTTP 200 and the exact body `success`. See [payment setup and recovery](payments.md).
+
 ## Tool channels
 
 Use `ListToolChannels`, `PutToolChannel`, and `DeleteToolChannel` with an administrator session. Omit the ID on create. For updates and deletion, supply the ID and current revision. Omit `secret` on update to retain the saved key. The response reports only `hasSecret`. Each instance has its own `enabled` flag.

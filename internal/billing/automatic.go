@@ -332,11 +332,12 @@ func (s Service) schedule(ctx context.Context, account string) error {
 }
 
 func (s Service) Reconcile(ctx context.Context) error {
-	if !s.Debug {
-		return nil
-	}
 	now := s.timeNow()
-	return errors.Join(s.scheduleDue(ctx, now), s.processOrders(ctx, now))
+	var err error
+	if s.Debug {
+		err = s.scheduleDue(ctx, now)
+	}
+	return errors.Join(err, s.processOrders(ctx, now, ""))
 }
 
 const reconcileBatch = 100
@@ -365,15 +366,26 @@ func (s Service) scheduleDue(ctx context.Context, now int64) error {
 	}
 }
 
-func (s Service) processOrders(ctx context.Context, now int64) error {
+func (s Service) SettleBeforeDelete(ctx context.Context, accountID string) error {
+	return s.processOrders(ctx, s.timeNow(), accountID)
+}
+
+func (s Service) processOrders(ctx context.Context, now int64, deleting string) error {
 	var cursor int64
 	var firstError error
 	for {
-		rows, err := s.DB.BillingOrder.Query().Where(bo.IDGT(cursor), bo.Or(
-			bo.StateEQ(scheduled),
-			bo.And(bo.StateIn(payment.Pending, payment.Processing), bo.ExpiresAtLTE(now)),
-			bo.And(bo.RefundStateEQ(payment.Pending), bo.Not(bo.HasAccountWith(account.HasBillingPreferencesWith(bp.DebugRefundEQ(payment.Pending))))),
-		)).Order(ent.Asc(bo.FieldID)).Limit(reconcileBatch).All(ctx)
+		q := s.DB.BillingOrder.Query().Where(bo.IDGT(cursor))
+		switch {
+		case deleting != "":
+			q.Where(bo.AccountIDEQ(deleting), bo.Or(bo.PaymentOpenEQ(true), bo.RefundStateEQ(payment.Pending), bo.StateIn(payment.Pending, payment.Processing, scheduled)))
+		case s.Debug:
+			q.Where(bo.Or(bo.PaymentOpenEQ(true), bo.StateEQ(scheduled),
+				bo.And(bo.StateIn(payment.Pending, payment.Processing), bo.ExpiresAtLTE(now)),
+				bo.And(bo.RefundStateEQ(payment.Pending), bo.Not(bo.HasAccountWith(account.HasBillingPreferencesWith(bp.DebugRefundEQ(payment.Pending)))))))
+		default:
+			q.Where(bo.PaymentOpenEQ(true))
+		}
+		rows, err := q.Order(ent.Asc(bo.FieldID)).Limit(reconcileBatch).All(ctx)
 		if err != nil {
 			return err
 		}
@@ -382,7 +394,7 @@ func (s Service) processOrders(ctx context.Context, now int64) error {
 				return ctx.Err()
 			}
 			cursor = row.ID
-			if err := s.processOrder(ctx, row, now); err != nil && firstError == nil {
+			if err := s.processOrder(ctx, row, now, deleting != ""); err != nil && firstError == nil {
 				firstError = err
 			}
 		}
@@ -392,7 +404,7 @@ func (s Service) processOrders(ctx context.Context, now int64) error {
 	}
 }
 
-func (s Service) processOrder(ctx context.Context, row *ent.BillingOrder, now int64) error {
+func (s Service) processOrder(ctx context.Context, row *ent.BillingOrder, now int64, deleting bool) error {
 	o, err := readOrder(row)
 	if err != nil {
 		return err
@@ -400,27 +412,32 @@ func (s Service) processOrder(ctx context.Context, row *ent.BillingOrder, now in
 	switch {
 	case o.RefundState == payment.Pending:
 		_, err = s.finishRefunds(ctx, o)
+	case o.Provider == payment.AlipayVibePay:
+		if deleting {
+			_, err = s.ManagePayment(ctx, o.AccountID, o.Number, "cancel")
+		} else {
+			_, err = s.checkPayment(ctx, o, false)
+		}
+	case deleting:
+		_, err = s.settlePayment(ctx, o.AccountID, payment.Debug, payment.Result{ID: o.Number, State: payment.Canceled})
 	case o.ExpiresAt <= now:
-		_, err = s.settlePayment(ctx, o.AccountID, payment.Result{ID: o.Number, State: payment.Expired})
+		_, err = s.settlePayment(ctx, o.AccountID, payment.Debug, payment.Result{ID: o.Number, State: payment.Expired})
 	case o.Automatic && o.State == payment.Pending:
 		pref, err := s.Preferences(ctx, o.AccountID)
 		if err != nil {
 			return err
 		}
-		result, err := s.provider(pref.DebugResult, "").Create(ctx, o.request())
+		result, err := (payment.Simulator{Outcome: pref.DebugResult}).Create(ctx, o.request())
 		if err != nil {
 			return err
 		}
-		_, err = s.settlePayment(ctx, o.AccountID, result)
+		_, err = s.settlePayment(ctx, o.AccountID, payment.Debug, result)
 		return err
 	}
 	return err
 }
 
 func (s Service) Run(ctx context.Context, log *slog.Logger) {
-	if !s.Debug {
-		return
-	}
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()
 	for {

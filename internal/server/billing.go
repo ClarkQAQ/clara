@@ -38,6 +38,9 @@ func subscriptionOverride(term string) (time.Duration, error) {
 }
 
 func (s *Server) billingService() billing.Service {
+	if s.Billing != nil {
+		return *s.Billing
+	}
 	return billing.Service{DB: s.Auth.DB, Debug: s.Auth.Config.PaymentDebugEnabled, Currency: strings.ToUpper(strings.TrimSpace(s.Auth.Config.BillingCurrency))}
 }
 

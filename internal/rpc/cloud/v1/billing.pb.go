@@ -2865,30 +2865,37 @@ type BillingOrder struct {
 	// subscription, recharge or redeem.
 	Kind string `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
 	// pending, processing, succeeded, failed, canceled or expired.
-	State         string           `protobuf:"bytes,4,opt,name=state,proto3" json:"state,omitempty"`
-	Currency      string           `protobuf:"bytes,5,opt,name=currency,proto3" json:"currency,omitempty"`
-	Provider      string           `protobuf:"bytes,6,opt,name=provider,proto3" json:"provider,omitempty"`
-	TierId        string           `protobuf:"bytes,7,opt,name=tier_id,json=tierId,proto3" json:"tier_id,omitempty"`
-	TierName      string           `protobuf:"bytes,8,opt,name=tier_name,json=tierName,proto3" json:"tier_name,omitempty"`
-	Duration      string           `protobuf:"bytes,9,opt,name=duration,proto3" json:"duration,omitempty"`
-	Price         string           `protobuf:"bytes,10,opt,name=price,proto3" json:"price,omitempty"`
-	Amount        string           `protobuf:"bytes,11,opt,name=amount,proto3" json:"amount,omitempty"`
-	Credit        string           `protobuf:"bytes,12,opt,name=credit,proto3" json:"credit,omitempty"`
-	Due           string           `protobuf:"bytes,13,opt,name=due,proto3" json:"due,omitempty"`
-	Refund        string           `protobuf:"bytes,14,opt,name=refund,proto3" json:"refund,omitempty"`
-	RefundState   string           `protobuf:"bytes,15,opt,name=refund_state,json=refundState,proto3" json:"refund_state,omitempty"`
-	Code          string           `protobuf:"bytes,16,opt,name=code,proto3" json:"code,omitempty"`
-	CreatedAt     int64            `protobuf:"varint,17,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	ExpiresAt     int64            `protobuf:"varint,18,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
-	Automatic     bool             `protobuf:"varint,19,opt,name=automatic,proto3" json:"automatic,omitempty"`
-	Operation     string           `protobuf:"bytes,20,opt,name=operation,proto3" json:"operation,omitempty"`
-	OfferId       string           `protobuf:"bytes,21,opt,name=offer_id,json=offerId,proto3" json:"offer_id,omitempty"`
-	StartsAt      int64            `protobuf:"varint,22,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
-	EndsAt        int64            `protobuf:"varint,23,opt,name=ends_at,json=endsAt,proto3" json:"ends_at,omitempty"`
-	Refunds       []*BillingRefund `protobuf:"bytes,24,rep,name=refunds,proto3" json:"refunds,omitempty"`
-	TopupId       string           `protobuf:"bytes,25,opt,name=topup_id,json=topupId,proto3" json:"topup_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	State       string           `protobuf:"bytes,4,opt,name=state,proto3" json:"state,omitempty"`
+	Currency    string           `protobuf:"bytes,5,opt,name=currency,proto3" json:"currency,omitempty"`
+	Provider    string           `protobuf:"bytes,6,opt,name=provider,proto3" json:"provider,omitempty"`
+	TierId      string           `protobuf:"bytes,7,opt,name=tier_id,json=tierId,proto3" json:"tier_id,omitempty"`
+	TierName    string           `protobuf:"bytes,8,opt,name=tier_name,json=tierName,proto3" json:"tier_name,omitempty"`
+	Duration    string           `protobuf:"bytes,9,opt,name=duration,proto3" json:"duration,omitempty"`
+	Price       string           `protobuf:"bytes,10,opt,name=price,proto3" json:"price,omitempty"`
+	Amount      string           `protobuf:"bytes,11,opt,name=amount,proto3" json:"amount,omitempty"`
+	Credit      string           `protobuf:"bytes,12,opt,name=credit,proto3" json:"credit,omitempty"`
+	Due         string           `protobuf:"bytes,13,opt,name=due,proto3" json:"due,omitempty"`
+	Refund      string           `protobuf:"bytes,14,opt,name=refund,proto3" json:"refund,omitempty"`
+	RefundState string           `protobuf:"bytes,15,opt,name=refund_state,json=refundState,proto3" json:"refund_state,omitempty"`
+	Code        string           `protobuf:"bytes,16,opt,name=code,proto3" json:"code,omitempty"`
+	CreatedAt   int64            `protobuf:"varint,17,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	ExpiresAt   int64            `protobuf:"varint,18,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	Automatic   bool             `protobuf:"varint,19,opt,name=automatic,proto3" json:"automatic,omitempty"`
+	Operation   string           `protobuf:"bytes,20,opt,name=operation,proto3" json:"operation,omitempty"`
+	OfferId     string           `protobuf:"bytes,21,opt,name=offer_id,json=offerId,proto3" json:"offer_id,omitempty"`
+	StartsAt    int64            `protobuf:"varint,22,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
+	EndsAt      int64            `protobuf:"varint,23,opt,name=ends_at,json=endsAt,proto3" json:"ends_at,omitempty"`
+	Refunds     []*BillingRefund `protobuf:"bytes,24,rep,name=refunds,proto3" json:"refunds,omitempty"`
+	TopupId     string           `protobuf:"bytes,25,opt,name=topup_id,json=topupId,proto3" json:"topup_id,omitempty"`
+	Sandbox     bool             `protobuf:"varint,26,opt,name=sandbox,proto3" json:"sandbox,omitempty"`
+	PaidAt      int64            `protobuf:"varint,27,opt,name=paid_at,json=paidAt,proto3" json:"paid_at,omitempty"`
+	// Only included in administrator views.
+	PaymentApplicationId   string `protobuf:"bytes,28,opt,name=payment_application_id,json=paymentApplicationId,proto3" json:"payment_application_id,omitempty"`
+	PaymentApplicationName string `protobuf:"bytes,29,opt,name=payment_application_name,json=paymentApplicationName,proto3" json:"payment_application_name,omitempty"`
+	TransactionId          string `protobuf:"bytes,30,opt,name=transaction_id,json=transactionId,proto3" json:"transaction_id,omitempty"`
+	CancelRequested        bool   `protobuf:"varint,31,opt,name=cancel_requested,json=cancelRequested,proto3" json:"cancel_requested,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *BillingOrder) Reset() {
@@ -3096,13 +3103,57 @@ func (x *BillingOrder) GetTopupId() string {
 	return ""
 }
 
+func (x *BillingOrder) GetSandbox() bool {
+	if x != nil {
+		return x.Sandbox
+	}
+	return false
+}
+
+func (x *BillingOrder) GetPaidAt() int64 {
+	if x != nil {
+		return x.PaidAt
+	}
+	return 0
+}
+
+func (x *BillingOrder) GetPaymentApplicationId() string {
+	if x != nil {
+		return x.PaymentApplicationId
+	}
+	return ""
+}
+
+func (x *BillingOrder) GetPaymentApplicationName() string {
+	if x != nil {
+		return x.PaymentApplicationName
+	}
+	return ""
+}
+
+func (x *BillingOrder) GetTransactionId() string {
+	if x != nil {
+		return x.TransactionId
+	}
+	return ""
+}
+
+func (x *BillingOrder) GetCancelRequested() bool {
+	if x != nil {
+		return x.CancelRequested
+	}
+	return false
+}
+
 type BillingRefund struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	PaymentId     string                 `protobuf:"bytes,1,opt,name=payment_id,json=paymentId,proto3" json:"payment_id,omitempty"`
-	Amount        string                 `protobuf:"bytes,2,opt,name=amount,proto3" json:"amount,omitempty"`
-	State         string                 `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	PaymentId      string                 `protobuf:"bytes,1,opt,name=payment_id,json=paymentId,proto3" json:"payment_id,omitempty"`
+	Amount         string                 `protobuf:"bytes,2,opt,name=amount,proto3" json:"amount,omitempty"`
+	State          string                 `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
+	OriginalAmount string                 `protobuf:"bytes,4,opt,name=original_amount,json=originalAmount,proto3" json:"original_amount,omitempty"`
+	BalanceAmount  string                 `protobuf:"bytes,5,opt,name=balance_amount,json=balanceAmount,proto3" json:"balance_amount,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *BillingRefund) Reset() {
@@ -3152,6 +3203,20 @@ func (x *BillingRefund) GetAmount() string {
 func (x *BillingRefund) GetState() string {
 	if x != nil {
 		return x.State
+	}
+	return ""
+}
+
+func (x *BillingRefund) GetOriginalAmount() string {
+	if x != nil {
+		return x.OriginalAmount
+	}
+	return ""
+}
+
+func (x *BillingRefund) GetBalanceAmount() string {
+	if x != nil {
+		return x.BalanceAmount
 	}
 	return ""
 }
@@ -3354,9 +3419,10 @@ func (x *PreviewBillingOrderRequest) GetPurchase() *BillingPurchase {
 }
 
 type PreviewBillingOrderResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Quote         *BillingOrder          `protobuf:"bytes,1,opt,name=quote,proto3" json:"quote,omitempty"`
-	Token         string                 `protobuf:"bytes,2,opt,name=token,proto3" json:"token,omitempty"`
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	Quote         *BillingOrder           `protobuf:"bytes,1,opt,name=quote,proto3" json:"quote,omitempty"`
+	Token         string                  `protobuf:"bytes,2,opt,name=token,proto3" json:"token,omitempty"`
+	Methods       []*BillingPaymentMethod `protobuf:"bytes,3,rep,name=methods,proto3" json:"methods,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3405,6 +3471,73 @@ func (x *PreviewBillingOrderResponse) GetToken() string {
 	return ""
 }
 
+func (x *PreviewBillingOrderResponse) GetMethods() []*BillingPaymentMethod {
+	if x != nil {
+		return x.Methods
+	}
+	return nil
+}
+
+type BillingPaymentMethod struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	Provider          string                 `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"`
+	Sandbox           bool                   `protobuf:"varint,2,opt,name=sandbox,proto3" json:"sandbox,omitempty"`
+	UnavailableReason string                 `protobuf:"bytes,3,opt,name=unavailable_reason,json=unavailableReason,proto3" json:"unavailable_reason,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *BillingPaymentMethod) Reset() {
+	*x = BillingPaymentMethod{}
+	mi := &file_cloud_v1_billing_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BillingPaymentMethod) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BillingPaymentMethod) ProtoMessage() {}
+
+func (x *BillingPaymentMethod) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_billing_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BillingPaymentMethod.ProtoReflect.Descriptor instead.
+func (*BillingPaymentMethod) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *BillingPaymentMethod) GetProvider() string {
+	if x != nil {
+		return x.Provider
+	}
+	return ""
+}
+
+func (x *BillingPaymentMethod) GetSandbox() bool {
+	if x != nil {
+		return x.Sandbox
+	}
+	return false
+}
+
+func (x *BillingPaymentMethod) GetUnavailableReason() string {
+	if x != nil {
+		return x.UnavailableReason
+	}
+	return ""
+}
+
 type CreateBillingOrderRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Purchase       *BillingPurchase       `protobuf:"bytes,1,opt,name=purchase,proto3" json:"purchase,omitempty"`
@@ -3417,7 +3550,7 @@ type CreateBillingOrderRequest struct {
 
 func (x *CreateBillingOrderRequest) Reset() {
 	*x = CreateBillingOrderRequest{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[46]
+	mi := &file_cloud_v1_billing_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3429,7 +3562,7 @@ func (x *CreateBillingOrderRequest) String() string {
 func (*CreateBillingOrderRequest) ProtoMessage() {}
 
 func (x *CreateBillingOrderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[46]
+	mi := &file_cloud_v1_billing_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3442,7 +3575,7 @@ func (x *CreateBillingOrderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateBillingOrderRequest.ProtoReflect.Descriptor instead.
 func (*CreateBillingOrderRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{46}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *CreateBillingOrderRequest) GetPurchase() *BillingPurchase {
@@ -3476,13 +3609,14 @@ func (x *CreateBillingOrderRequest) GetProvider() string {
 type CreateBillingOrderResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Order         *BillingOrder          `protobuf:"bytes,1,opt,name=order,proto3" json:"order,omitempty"`
+	RedirectUrl   string                 `protobuf:"bytes,2,opt,name=redirect_url,json=redirectUrl,proto3" json:"redirect_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreateBillingOrderResponse) Reset() {
 	*x = CreateBillingOrderResponse{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[47]
+	mi := &file_cloud_v1_billing_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3494,7 +3628,7 @@ func (x *CreateBillingOrderResponse) String() string {
 func (*CreateBillingOrderResponse) ProtoMessage() {}
 
 func (x *CreateBillingOrderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[47]
+	mi := &file_cloud_v1_billing_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3507,12 +3641,433 @@ func (x *CreateBillingOrderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateBillingOrderResponse.ProtoReflect.Descriptor instead.
 func (*CreateBillingOrderResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{47}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *CreateBillingOrderResponse) GetOrder() *BillingOrder {
 	if x != nil {
 		return x.Order
+	}
+	return nil
+}
+
+func (x *CreateBillingOrderResponse) GetRedirectUrl() string {
+	if x != nil {
+		return x.RedirectUrl
+	}
+	return ""
+}
+
+type ManageBillingPaymentRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// refresh, continue or cancel.
+	Action        string `protobuf:"bytes,2,opt,name=action,proto3" json:"action,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ManageBillingPaymentRequest) Reset() {
+	*x = ManageBillingPaymentRequest{}
+	mi := &file_cloud_v1_billing_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ManageBillingPaymentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ManageBillingPaymentRequest) ProtoMessage() {}
+
+func (x *ManageBillingPaymentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_billing_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ManageBillingPaymentRequest.ProtoReflect.Descriptor instead.
+func (*ManageBillingPaymentRequest) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{49}
+}
+
+func (x *ManageBillingPaymentRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ManageBillingPaymentRequest) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+type ManageBillingPaymentResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Order         *BillingOrder          `protobuf:"bytes,1,opt,name=order,proto3" json:"order,omitempty"`
+	RedirectUrl   string                 `protobuf:"bytes,2,opt,name=redirect_url,json=redirectUrl,proto3" json:"redirect_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ManageBillingPaymentResponse) Reset() {
+	*x = ManageBillingPaymentResponse{}
+	mi := &file_cloud_v1_billing_proto_msgTypes[50]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ManageBillingPaymentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ManageBillingPaymentResponse) ProtoMessage() {}
+
+func (x *ManageBillingPaymentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_billing_proto_msgTypes[50]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ManageBillingPaymentResponse.ProtoReflect.Descriptor instead.
+func (*ManageBillingPaymentResponse) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{50}
+}
+
+func (x *ManageBillingPaymentResponse) GetOrder() *BillingOrder {
+	if x != nil {
+		return x.Order
+	}
+	return nil
+}
+
+func (x *ManageBillingPaymentResponse) GetRedirectUrl() string {
+	if x != nil {
+		return x.RedirectUrl
+	}
+	return ""
+}
+
+type PaymentApplication struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Provider      string                 `protobuf:"bytes,2,opt,name=provider,proto3" json:"provider,omitempty"`
+	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	AppId         string                 `protobuf:"bytes,4,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	SellerId      string                 `protobuf:"bytes,5,opt,name=seller_id,json=sellerId,proto3" json:"seller_id,omitempty"`
+	Sandbox       bool                   `protobuf:"varint,6,opt,name=sandbox,proto3" json:"sandbox,omitempty"`
+	Enabled       bool                   `protobuf:"varint,7,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	Current       bool                   `protobuf:"varint,8,opt,name=current,proto3" json:"current,omitempty"`
+	Revision      int64                  `protobuf:"varint,9,opt,name=revision,proto3" json:"revision,omitempty"`
+	Configured    bool                   `protobuf:"varint,10,opt,name=configured,proto3" json:"configured,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PaymentApplication) Reset() {
+	*x = PaymentApplication{}
+	mi := &file_cloud_v1_billing_proto_msgTypes[51]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PaymentApplication) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PaymentApplication) ProtoMessage() {}
+
+func (x *PaymentApplication) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_billing_proto_msgTypes[51]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PaymentApplication.ProtoReflect.Descriptor instead.
+func (*PaymentApplication) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{51}
+}
+
+func (x *PaymentApplication) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *PaymentApplication) GetProvider() string {
+	if x != nil {
+		return x.Provider
+	}
+	return ""
+}
+
+func (x *PaymentApplication) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *PaymentApplication) GetAppId() string {
+	if x != nil {
+		return x.AppId
+	}
+	return ""
+}
+
+func (x *PaymentApplication) GetSellerId() string {
+	if x != nil {
+		return x.SellerId
+	}
+	return ""
+}
+
+func (x *PaymentApplication) GetSandbox() bool {
+	if x != nil {
+		return x.Sandbox
+	}
+	return false
+}
+
+func (x *PaymentApplication) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *PaymentApplication) GetCurrent() bool {
+	if x != nil {
+		return x.Current
+	}
+	return false
+}
+
+func (x *PaymentApplication) GetRevision() int64 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
+func (x *PaymentApplication) GetConfigured() bool {
+	if x != nil {
+		return x.Configured
+	}
+	return false
+}
+
+type ListPaymentApplicationsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPaymentApplicationsRequest) Reset() {
+	*x = ListPaymentApplicationsRequest{}
+	mi := &file_cloud_v1_billing_proto_msgTypes[52]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPaymentApplicationsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPaymentApplicationsRequest) ProtoMessage() {}
+
+func (x *ListPaymentApplicationsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_billing_proto_msgTypes[52]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPaymentApplicationsRequest.ProtoReflect.Descriptor instead.
+func (*ListPaymentApplicationsRequest) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{52}
+}
+
+type ListPaymentApplicationsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Applications  []*PaymentApplication  `protobuf:"bytes,1,rep,name=applications,proto3" json:"applications,omitempty"`
+	NotifyUrl     string                 `protobuf:"bytes,2,opt,name=notify_url,json=notifyUrl,proto3" json:"notify_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPaymentApplicationsResponse) Reset() {
+	*x = ListPaymentApplicationsResponse{}
+	mi := &file_cloud_v1_billing_proto_msgTypes[53]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPaymentApplicationsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPaymentApplicationsResponse) ProtoMessage() {}
+
+func (x *ListPaymentApplicationsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_billing_proto_msgTypes[53]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPaymentApplicationsResponse.ProtoReflect.Descriptor instead.
+func (*ListPaymentApplicationsResponse) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{53}
+}
+
+func (x *ListPaymentApplicationsResponse) GetApplications() []*PaymentApplication {
+	if x != nil {
+		return x.Applications
+	}
+	return nil
+}
+
+func (x *ListPaymentApplicationsResponse) GetNotifyUrl() string {
+	if x != nil {
+		return x.NotifyUrl
+	}
+	return ""
+}
+
+type PutPaymentApplicationRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Application *PaymentApplication    `protobuf:"bytes,1,opt,name=application,proto3" json:"application,omitempty"`
+	// Omit unchanged credentials.
+	PrivateKey    string `protobuf:"bytes,2,opt,name=private_key,json=privateKey,proto3" json:"private_key,omitempty"`
+	PublicKey     string `protobuf:"bytes,3,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PutPaymentApplicationRequest) Reset() {
+	*x = PutPaymentApplicationRequest{}
+	mi := &file_cloud_v1_billing_proto_msgTypes[54]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PutPaymentApplicationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PutPaymentApplicationRequest) ProtoMessage() {}
+
+func (x *PutPaymentApplicationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_billing_proto_msgTypes[54]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PutPaymentApplicationRequest.ProtoReflect.Descriptor instead.
+func (*PutPaymentApplicationRequest) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{54}
+}
+
+func (x *PutPaymentApplicationRequest) GetApplication() *PaymentApplication {
+	if x != nil {
+		return x.Application
+	}
+	return nil
+}
+
+func (x *PutPaymentApplicationRequest) GetPrivateKey() string {
+	if x != nil {
+		return x.PrivateKey
+	}
+	return ""
+}
+
+func (x *PutPaymentApplicationRequest) GetPublicKey() string {
+	if x != nil {
+		return x.PublicKey
+	}
+	return ""
+}
+
+type PutPaymentApplicationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Application   *PaymentApplication    `protobuf:"bytes,1,opt,name=application,proto3" json:"application,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PutPaymentApplicationResponse) Reset() {
+	*x = PutPaymentApplicationResponse{}
+	mi := &file_cloud_v1_billing_proto_msgTypes[55]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PutPaymentApplicationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PutPaymentApplicationResponse) ProtoMessage() {}
+
+func (x *PutPaymentApplicationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_billing_proto_msgTypes[55]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PutPaymentApplicationResponse.ProtoReflect.Descriptor instead.
+func (*PutPaymentApplicationResponse) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{55}
+}
+
+func (x *PutPaymentApplicationResponse) GetApplication() *PaymentApplication {
+	if x != nil {
+		return x.Application
 	}
 	return nil
 }
@@ -3527,7 +4082,7 @@ type ResolveDebugPaymentRequest struct {
 
 func (x *ResolveDebugPaymentRequest) Reset() {
 	*x = ResolveDebugPaymentRequest{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[48]
+	mi := &file_cloud_v1_billing_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3539,7 +4094,7 @@ func (x *ResolveDebugPaymentRequest) String() string {
 func (*ResolveDebugPaymentRequest) ProtoMessage() {}
 
 func (x *ResolveDebugPaymentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[48]
+	mi := &file_cloud_v1_billing_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3552,7 +4107,7 @@ func (x *ResolveDebugPaymentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveDebugPaymentRequest.ProtoReflect.Descriptor instead.
 func (*ResolveDebugPaymentRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{48}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *ResolveDebugPaymentRequest) GetId() string {
@@ -3578,7 +4133,7 @@ type ResolveDebugPaymentResponse struct {
 
 func (x *ResolveDebugPaymentResponse) Reset() {
 	*x = ResolveDebugPaymentResponse{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[49]
+	mi := &file_cloud_v1_billing_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3590,7 +4145,7 @@ func (x *ResolveDebugPaymentResponse) String() string {
 func (*ResolveDebugPaymentResponse) ProtoMessage() {}
 
 func (x *ResolveDebugPaymentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[49]
+	mi := &file_cloud_v1_billing_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3603,7 +4158,7 @@ func (x *ResolveDebugPaymentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveDebugPaymentResponse.ProtoReflect.Descriptor instead.
 func (*ResolveDebugPaymentResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{49}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *ResolveDebugPaymentResponse) GetOrder() *BillingOrder {
@@ -3632,7 +4187,7 @@ type BillingPreferences struct {
 
 func (x *BillingPreferences) Reset() {
 	*x = BillingPreferences{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[50]
+	mi := &file_cloud_v1_billing_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3644,7 +4199,7 @@ func (x *BillingPreferences) String() string {
 func (*BillingPreferences) ProtoMessage() {}
 
 func (x *BillingPreferences) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[50]
+	mi := &file_cloud_v1_billing_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3657,7 +4212,7 @@ func (x *BillingPreferences) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BillingPreferences.ProtoReflect.Descriptor instead.
 func (*BillingPreferences) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{50}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *BillingPreferences) GetAutoRenew() bool {
@@ -3745,7 +4300,7 @@ type GetBillingPreferencesRequest struct {
 
 func (x *GetBillingPreferencesRequest) Reset() {
 	*x = GetBillingPreferencesRequest{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[51]
+	mi := &file_cloud_v1_billing_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3757,7 +4312,7 @@ func (x *GetBillingPreferencesRequest) String() string {
 func (*GetBillingPreferencesRequest) ProtoMessage() {}
 
 func (x *GetBillingPreferencesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[51]
+	mi := &file_cloud_v1_billing_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3770,7 +4325,7 @@ func (x *GetBillingPreferencesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBillingPreferencesRequest.ProtoReflect.Descriptor instead.
 func (*GetBillingPreferencesRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{51}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{59}
 }
 
 type GetBillingPreferencesResponse struct {
@@ -3782,7 +4337,7 @@ type GetBillingPreferencesResponse struct {
 
 func (x *GetBillingPreferencesResponse) Reset() {
 	*x = GetBillingPreferencesResponse{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[52]
+	mi := &file_cloud_v1_billing_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3794,7 +4349,7 @@ func (x *GetBillingPreferencesResponse) String() string {
 func (*GetBillingPreferencesResponse) ProtoMessage() {}
 
 func (x *GetBillingPreferencesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[52]
+	mi := &file_cloud_v1_billing_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3807,7 +4362,7 @@ func (x *GetBillingPreferencesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBillingPreferencesResponse.ProtoReflect.Descriptor instead.
 func (*GetBillingPreferencesResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{52}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *GetBillingPreferencesResponse) GetPreferences() *BillingPreferences {
@@ -3828,7 +4383,7 @@ type UpdateBillingPreferencesRequest struct {
 
 func (x *UpdateBillingPreferencesRequest) Reset() {
 	*x = UpdateBillingPreferencesRequest{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[53]
+	mi := &file_cloud_v1_billing_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3840,7 +4395,7 @@ func (x *UpdateBillingPreferencesRequest) String() string {
 func (*UpdateBillingPreferencesRequest) ProtoMessage() {}
 
 func (x *UpdateBillingPreferencesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[53]
+	mi := &file_cloud_v1_billing_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3853,7 +4408,7 @@ func (x *UpdateBillingPreferencesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateBillingPreferencesRequest.ProtoReflect.Descriptor instead.
 func (*UpdateBillingPreferencesRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{53}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *UpdateBillingPreferencesRequest) GetPreferences() *BillingPreferences {
@@ -3879,7 +4434,7 @@ type UpdateBillingPreferencesResponse struct {
 
 func (x *UpdateBillingPreferencesResponse) Reset() {
 	*x = UpdateBillingPreferencesResponse{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[54]
+	mi := &file_cloud_v1_billing_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3891,7 +4446,7 @@ func (x *UpdateBillingPreferencesResponse) String() string {
 func (*UpdateBillingPreferencesResponse) ProtoMessage() {}
 
 func (x *UpdateBillingPreferencesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[54]
+	mi := &file_cloud_v1_billing_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3904,7 +4459,7 @@ func (x *UpdateBillingPreferencesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateBillingPreferencesResponse.ProtoReflect.Descriptor instead.
 func (*UpdateBillingPreferencesResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{54}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *UpdateBillingPreferencesResponse) GetPreferences() *BillingPreferences {
@@ -4154,7 +4709,7 @@ const file_cloud_v1_billing_proto_rawDesc = "" +
 	"\boffer_id\x18\x02 \x01(\tR\aofferId\x12\x19\n" +
 	"\btopup_id\x18\x03 \x01(\tR\atopupId\x12\x16\n" +
 	"\x06amount\x18\x04 \x01(\tR\x06amount\x12\x12\n" +
-	"\x04code\x18\x05 \x01(\tR\x04code\"\xb1\x05\n" +
+	"\x04code\x18\x05 \x01(\tR\x04code\"\xa6\a\n" +
 	"\fBillingOrder\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -4184,12 +4739,20 @@ const file_cloud_v1_billing_proto_rawDesc = "" +
 	"\tstarts_at\x18\x16 \x01(\x03R\bstartsAt\x12\x17\n" +
 	"\aends_at\x18\x17 \x01(\x03R\x06endsAt\x121\n" +
 	"\arefunds\x18\x18 \x03(\v2\x17.cloud.v1.BillingRefundR\arefunds\x12\x19\n" +
-	"\btopup_id\x18\x19 \x01(\tR\atopupId\"\\\n" +
+	"\btopup_id\x18\x19 \x01(\tR\atopupId\x12\x18\n" +
+	"\asandbox\x18\x1a \x01(\bR\asandbox\x12\x17\n" +
+	"\apaid_at\x18\x1b \x01(\x03R\x06paidAt\x124\n" +
+	"\x16payment_application_id\x18\x1c \x01(\tR\x14paymentApplicationId\x128\n" +
+	"\x18payment_application_name\x18\x1d \x01(\tR\x16paymentApplicationName\x12%\n" +
+	"\x0etransaction_id\x18\x1e \x01(\tR\rtransactionId\x12)\n" +
+	"\x10cancel_requested\x18\x1f \x01(\bR\x0fcancelRequested\"\xac\x01\n" +
 	"\rBillingRefund\x12\x1d\n" +
 	"\n" +
 	"payment_id\x18\x01 \x01(\tR\tpaymentId\x12\x16\n" +
 	"\x06amount\x18\x02 \x01(\tR\x06amount\x12\x14\n" +
-	"\x05state\x18\x03 \x01(\tR\x05state\"\xe6\x01\n" +
+	"\x05state\x18\x03 \x01(\tR\x05state\x12'\n" +
+	"\x0foriginal_amount\x18\x04 \x01(\tR\x0eoriginalAmount\x12%\n" +
+	"\x0ebalance_amount\x18\x05 \x01(\tR\rbalanceAmount\"\xe6\x01\n" +
 	"\x18ListBillingOrdersRequest\x12\x14\n" +
 	"\x05admin\x18\x01 \x01(\bR\x05admin\x12\x1d\n" +
 	"\n" +
@@ -4205,17 +4768,56 @@ const file_cloud_v1_billing_proto_rawDesc = "" +
 	"\vnext_before\x18\x02 \x01(\x03R\n" +
 	"nextBefore\"S\n" +
 	"\x1aPreviewBillingOrderRequest\x125\n" +
-	"\bpurchase\x18\x01 \x01(\v2\x19.cloud.v1.BillingPurchaseR\bpurchase\"a\n" +
+	"\bpurchase\x18\x01 \x01(\v2\x19.cloud.v1.BillingPurchaseR\bpurchase\"\x9b\x01\n" +
 	"\x1bPreviewBillingOrderResponse\x12,\n" +
 	"\x05quote\x18\x01 \x01(\v2\x16.cloud.v1.BillingOrderR\x05quote\x12\x14\n" +
-	"\x05token\x18\x02 \x01(\tR\x05token\"\xad\x01\n" +
+	"\x05token\x18\x02 \x01(\tR\x05token\x128\n" +
+	"\amethods\x18\x03 \x03(\v2\x1e.cloud.v1.BillingPaymentMethodR\amethods\"{\n" +
+	"\x14BillingPaymentMethod\x12\x1a\n" +
+	"\bprovider\x18\x01 \x01(\tR\bprovider\x12\x18\n" +
+	"\asandbox\x18\x02 \x01(\bR\asandbox\x12-\n" +
+	"\x12unavailable_reason\x18\x03 \x01(\tR\x11unavailableReason\"\xad\x01\n" +
 	"\x19CreateBillingOrderRequest\x125\n" +
 	"\bpurchase\x18\x01 \x01(\v2\x19.cloud.v1.BillingPurchaseR\bpurchase\x12\x14\n" +
 	"\x05token\x18\x02 \x01(\tR\x05token\x12'\n" +
 	"\x0fidempotency_key\x18\x03 \x01(\tR\x0eidempotencyKey\x12\x1a\n" +
-	"\bprovider\x18\x04 \x01(\tR\bprovider\"J\n" +
+	"\bprovider\x18\x04 \x01(\tR\bprovider\"m\n" +
 	"\x1aCreateBillingOrderResponse\x12,\n" +
-	"\x05order\x18\x01 \x01(\v2\x16.cloud.v1.BillingOrderR\x05order\"D\n" +
+	"\x05order\x18\x01 \x01(\v2\x16.cloud.v1.BillingOrderR\x05order\x12!\n" +
+	"\fredirect_url\x18\x02 \x01(\tR\vredirectUrl\"E\n" +
+	"\x1bManageBillingPaymentRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
+	"\x06action\x18\x02 \x01(\tR\x06action\"o\n" +
+	"\x1cManageBillingPaymentResponse\x12,\n" +
+	"\x05order\x18\x01 \x01(\v2\x16.cloud.v1.BillingOrderR\x05order\x12!\n" +
+	"\fredirect_url\x18\x02 \x01(\tR\vredirectUrl\"\x92\x02\n" +
+	"\x12PaymentApplication\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
+	"\bprovider\x18\x02 \x01(\tR\bprovider\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12\x15\n" +
+	"\x06app_id\x18\x04 \x01(\tR\x05appId\x12\x1b\n" +
+	"\tseller_id\x18\x05 \x01(\tR\bsellerId\x12\x18\n" +
+	"\asandbox\x18\x06 \x01(\bR\asandbox\x12\x18\n" +
+	"\aenabled\x18\a \x01(\bR\aenabled\x12\x18\n" +
+	"\acurrent\x18\b \x01(\bR\acurrent\x12\x1a\n" +
+	"\brevision\x18\t \x01(\x03R\brevision\x12\x1e\n" +
+	"\n" +
+	"configured\x18\n" +
+	" \x01(\bR\n" +
+	"configured\" \n" +
+	"\x1eListPaymentApplicationsRequest\"\x82\x01\n" +
+	"\x1fListPaymentApplicationsResponse\x12@\n" +
+	"\fapplications\x18\x01 \x03(\v2\x1c.cloud.v1.PaymentApplicationR\fapplications\x12\x1d\n" +
+	"\n" +
+	"notify_url\x18\x02 \x01(\tR\tnotifyUrl\"\x9e\x01\n" +
+	"\x1cPutPaymentApplicationRequest\x12>\n" +
+	"\vapplication\x18\x01 \x01(\v2\x1c.cloud.v1.PaymentApplicationR\vapplication\x12\x1f\n" +
+	"\vprivate_key\x18\x02 \x01(\tR\n" +
+	"privateKey\x12\x1d\n" +
+	"\n" +
+	"public_key\x18\x03 \x01(\tR\tpublicKey\"_\n" +
+	"\x1dPutPaymentApplicationResponse\x12>\n" +
+	"\vapplication\x18\x01 \x01(\v2\x1c.cloud.v1.PaymentApplicationR\vapplication\"D\n" +
 	"\x1aResolveDebugPaymentRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06result\x18\x02 \x01(\tR\x06result\"K\n" +
@@ -4257,7 +4859,7 @@ func file_cloud_v1_billing_proto_rawDescGZIP() []byte {
 	return file_cloud_v1_billing_proto_rawDescData
 }
 
-var file_cloud_v1_billing_proto_msgTypes = make([]protoimpl.MessageInfo, 55)
+var file_cloud_v1_billing_proto_msgTypes = make([]protoimpl.MessageInfo, 63)
 var file_cloud_v1_billing_proto_goTypes = []any{
 	(*SubscriptionQuotaWindow)(nil),          // 0: cloud.v1.SubscriptionQuotaWindow
 	(*SubscriptionPlan)(nil),                 // 1: cloud.v1.SubscriptionPlan
@@ -4305,16 +4907,24 @@ var file_cloud_v1_billing_proto_goTypes = []any{
 	(*ListBillingOrdersResponse)(nil),        // 43: cloud.v1.ListBillingOrdersResponse
 	(*PreviewBillingOrderRequest)(nil),       // 44: cloud.v1.PreviewBillingOrderRequest
 	(*PreviewBillingOrderResponse)(nil),      // 45: cloud.v1.PreviewBillingOrderResponse
-	(*CreateBillingOrderRequest)(nil),        // 46: cloud.v1.CreateBillingOrderRequest
-	(*CreateBillingOrderResponse)(nil),       // 47: cloud.v1.CreateBillingOrderResponse
-	(*ResolveDebugPaymentRequest)(nil),       // 48: cloud.v1.ResolveDebugPaymentRequest
-	(*ResolveDebugPaymentResponse)(nil),      // 49: cloud.v1.ResolveDebugPaymentResponse
-	(*BillingPreferences)(nil),               // 50: cloud.v1.BillingPreferences
-	(*GetBillingPreferencesRequest)(nil),     // 51: cloud.v1.GetBillingPreferencesRequest
-	(*GetBillingPreferencesResponse)(nil),    // 52: cloud.v1.GetBillingPreferencesResponse
-	(*UpdateBillingPreferencesRequest)(nil),  // 53: cloud.v1.UpdateBillingPreferencesRequest
-	(*UpdateBillingPreferencesResponse)(nil), // 54: cloud.v1.UpdateBillingPreferencesResponse
-	(*RequestStats)(nil),                     // 55: cloud.v1.RequestStats
+	(*BillingPaymentMethod)(nil),             // 46: cloud.v1.BillingPaymentMethod
+	(*CreateBillingOrderRequest)(nil),        // 47: cloud.v1.CreateBillingOrderRequest
+	(*CreateBillingOrderResponse)(nil),       // 48: cloud.v1.CreateBillingOrderResponse
+	(*ManageBillingPaymentRequest)(nil),      // 49: cloud.v1.ManageBillingPaymentRequest
+	(*ManageBillingPaymentResponse)(nil),     // 50: cloud.v1.ManageBillingPaymentResponse
+	(*PaymentApplication)(nil),               // 51: cloud.v1.PaymentApplication
+	(*ListPaymentApplicationsRequest)(nil),   // 52: cloud.v1.ListPaymentApplicationsRequest
+	(*ListPaymentApplicationsResponse)(nil),  // 53: cloud.v1.ListPaymentApplicationsResponse
+	(*PutPaymentApplicationRequest)(nil),     // 54: cloud.v1.PutPaymentApplicationRequest
+	(*PutPaymentApplicationResponse)(nil),    // 55: cloud.v1.PutPaymentApplicationResponse
+	(*ResolveDebugPaymentRequest)(nil),       // 56: cloud.v1.ResolveDebugPaymentRequest
+	(*ResolveDebugPaymentResponse)(nil),      // 57: cloud.v1.ResolveDebugPaymentResponse
+	(*BillingPreferences)(nil),               // 58: cloud.v1.BillingPreferences
+	(*GetBillingPreferencesRequest)(nil),     // 59: cloud.v1.GetBillingPreferencesRequest
+	(*GetBillingPreferencesResponse)(nil),    // 60: cloud.v1.GetBillingPreferencesResponse
+	(*UpdateBillingPreferencesRequest)(nil),  // 61: cloud.v1.UpdateBillingPreferencesRequest
+	(*UpdateBillingPreferencesResponse)(nil), // 62: cloud.v1.UpdateBillingPreferencesResponse
+	(*RequestStats)(nil),                     // 63: cloud.v1.RequestStats
 }
 var file_cloud_v1_billing_proto_depIdxs = []int32{
 	2,  // 0: cloud.v1.SubscriptionPlan.notes:type_name -> cloud.v1.SubscriptionNote
@@ -4335,7 +4945,7 @@ var file_cloud_v1_billing_proto_depIdxs = []int32{
 	16, // 15: cloud.v1.ListMyRequestLogsRequest.filter:type_name -> cloud.v1.MyRequestLogFilter
 	17, // 16: cloud.v1.ListMyRequestLogsResponse.running:type_name -> cloud.v1.MyRequestLog
 	17, // 17: cloud.v1.ListMyRequestLogsResponse.entries:type_name -> cloud.v1.MyRequestLog
-	55, // 18: cloud.v1.ListMyRequestLogsResponse.stats:type_name -> cloud.v1.RequestStats
+	63, // 18: cloud.v1.ListMyRequestLogsResponse.stats:type_name -> cloud.v1.RequestStats
 	20, // 19: cloud.v1.BillingRights.search:type_name -> cloud.v1.ToolRight
 	20, // 20: cloud.v1.BillingRights.speech:type_name -> cloud.v1.ToolRight
 	20, // 21: cloud.v1.BillingRights.document:type_name -> cloud.v1.ToolRight
@@ -4355,17 +4965,22 @@ var file_cloud_v1_billing_proto_depIdxs = []int32{
 	40, // 35: cloud.v1.ListBillingOrdersResponse.orders:type_name -> cloud.v1.BillingOrder
 	39, // 36: cloud.v1.PreviewBillingOrderRequest.purchase:type_name -> cloud.v1.BillingPurchase
 	40, // 37: cloud.v1.PreviewBillingOrderResponse.quote:type_name -> cloud.v1.BillingOrder
-	39, // 38: cloud.v1.CreateBillingOrderRequest.purchase:type_name -> cloud.v1.BillingPurchase
-	40, // 39: cloud.v1.CreateBillingOrderResponse.order:type_name -> cloud.v1.BillingOrder
-	40, // 40: cloud.v1.ResolveDebugPaymentResponse.order:type_name -> cloud.v1.BillingOrder
-	50, // 41: cloud.v1.GetBillingPreferencesResponse.preferences:type_name -> cloud.v1.BillingPreferences
-	50, // 42: cloud.v1.UpdateBillingPreferencesRequest.preferences:type_name -> cloud.v1.BillingPreferences
-	50, // 43: cloud.v1.UpdateBillingPreferencesResponse.preferences:type_name -> cloud.v1.BillingPreferences
-	44, // [44:44] is the sub-list for method output_type
-	44, // [44:44] is the sub-list for method input_type
-	44, // [44:44] is the sub-list for extension type_name
-	44, // [44:44] is the sub-list for extension extendee
-	0,  // [0:44] is the sub-list for field type_name
+	46, // 38: cloud.v1.PreviewBillingOrderResponse.methods:type_name -> cloud.v1.BillingPaymentMethod
+	39, // 39: cloud.v1.CreateBillingOrderRequest.purchase:type_name -> cloud.v1.BillingPurchase
+	40, // 40: cloud.v1.CreateBillingOrderResponse.order:type_name -> cloud.v1.BillingOrder
+	40, // 41: cloud.v1.ManageBillingPaymentResponse.order:type_name -> cloud.v1.BillingOrder
+	51, // 42: cloud.v1.ListPaymentApplicationsResponse.applications:type_name -> cloud.v1.PaymentApplication
+	51, // 43: cloud.v1.PutPaymentApplicationRequest.application:type_name -> cloud.v1.PaymentApplication
+	51, // 44: cloud.v1.PutPaymentApplicationResponse.application:type_name -> cloud.v1.PaymentApplication
+	40, // 45: cloud.v1.ResolveDebugPaymentResponse.order:type_name -> cloud.v1.BillingOrder
+	58, // 46: cloud.v1.GetBillingPreferencesResponse.preferences:type_name -> cloud.v1.BillingPreferences
+	58, // 47: cloud.v1.UpdateBillingPreferencesRequest.preferences:type_name -> cloud.v1.BillingPreferences
+	58, // 48: cloud.v1.UpdateBillingPreferencesResponse.preferences:type_name -> cloud.v1.BillingPreferences
+	49, // [49:49] is the sub-list for method output_type
+	49, // [49:49] is the sub-list for method input_type
+	49, // [49:49] is the sub-list for extension type_name
+	49, // [49:49] is the sub-list for extension extendee
+	0,  // [0:49] is the sub-list for field type_name
 }
 
 func init() { file_cloud_v1_billing_proto_init() }
@@ -4381,7 +4996,7 @@ func file_cloud_v1_billing_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cloud_v1_billing_proto_rawDesc), len(file_cloud_v1_billing_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   55,
+			NumMessages:   63,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -638,6 +638,7 @@ var (
 		{Name: "code", Type: field.TypeString, Default: ""},
 		{Name: "state", Type: field.TypeString},
 		{Name: "refund_state", Type: field.TypeString, Default: ""},
+		{Name: "payment_open", Type: field.TypeBool, Default: false},
 		{Name: "subscription_id", Type: field.TypeInt64, Default: 0},
 		{Name: "created_at", Type: field.TypeInt64},
 		{Name: "expires_at", Type: field.TypeInt64},
@@ -652,7 +653,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "billing_orders_accounts_billing_orders",
-				Columns:    []*schema.Column{BillingOrdersColumns[11]},
+				Columns:    []*schema.Column{BillingOrdersColumns[12]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -661,22 +662,22 @@ var (
 			{
 				Name:    "billingorder_account_id_idempotency_key",
 				Unique:  true,
-				Columns: []*schema.Column{BillingOrdersColumns[11], BillingOrdersColumns[2]},
+				Columns: []*schema.Column{BillingOrdersColumns[12], BillingOrdersColumns[2]},
 			},
 			{
 				Name:    "billingorder_account_id_id",
 				Unique:  false,
-				Columns: []*schema.Column{BillingOrdersColumns[11], BillingOrdersColumns[0]},
+				Columns: []*schema.Column{BillingOrdersColumns[12], BillingOrdersColumns[0]},
 			},
 			{
 				Name:    "billingorder_subscription_id_state",
 				Unique:  false,
-				Columns: []*schema.Column{BillingOrdersColumns[7], BillingOrdersColumns[5]},
+				Columns: []*schema.Column{BillingOrdersColumns[8], BillingOrdersColumns[5]},
 			},
 			{
 				Name:    "billingorder_code_state_account_id",
 				Unique:  false,
-				Columns: []*schema.Column{BillingOrdersColumns[4], BillingOrdersColumns[5], BillingOrdersColumns[11]},
+				Columns: []*schema.Column{BillingOrdersColumns[4], BillingOrdersColumns[5], BillingOrdersColumns[12]},
 			},
 			{
 				Name:    "billingorder_refund_state_id",
@@ -684,9 +685,14 @@ var (
 				Columns: []*schema.Column{BillingOrdersColumns[6], BillingOrdersColumns[0]},
 			},
 			{
+				Name:    "billingorder_payment_open_id",
+				Unique:  false,
+				Columns: []*schema.Column{BillingOrdersColumns[7], BillingOrdersColumns[0]},
+			},
+			{
 				Name:    "billingorder_state_expires_at",
 				Unique:  false,
-				Columns: []*schema.Column{BillingOrdersColumns[5], BillingOrdersColumns[9]},
+				Columns: []*schema.Column{BillingOrdersColumns[5], BillingOrdersColumns[10]},
 			},
 		},
 	}
@@ -2393,6 +2399,26 @@ var (
 			},
 		},
 	}
+	// PaymentApplicationsColumns holds the columns for the "payment_applications" table.
+	PaymentApplicationsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "provider", Type: field.TypeString},
+		{Name: "name", Type: field.TypeString},
+		{Name: "app_id", Type: field.TypeString},
+		{Name: "seller_id", Type: field.TypeString},
+		{Name: "sandbox", Type: field.TypeBool},
+		{Name: "enabled", Type: field.TypeBool},
+		{Name: "current", Type: field.TypeBool},
+		{Name: "revision", Type: field.TypeInt64},
+		{Name: "private_key", Type: field.TypeBytes},
+		{Name: "public_key", Type: field.TypeBytes},
+	}
+	// PaymentApplicationsTable holds the schema information for the "payment_applications" table.
+	PaymentApplicationsTable = &schema.Table{
+		Name:       "payment_applications",
+		Columns:    PaymentApplicationsColumns,
+		PrimaryKey: []*schema.Column{PaymentApplicationsColumns[0]},
+	}
 	// QuestionWaitsColumns holds the columns for the "question_waits" table.
 	QuestionWaitsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
@@ -3856,6 +3882,7 @@ var (
 		NostrChallengesTable,
 		OidcIdentitiesTable,
 		PasskeysTable,
+		PaymentApplicationsTable,
 		QuestionWaitsTable,
 		QueueOperationsTable,
 		RedemptionCodesTable,

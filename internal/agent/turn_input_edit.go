@@ -341,7 +341,7 @@ func (s *Service) applyPendingTurnEdit(ctx context.Context, tx *ent.Tx, chat *en
 		if err := tx.Submission.UpdateOneID(pending.ID).SetStatus(submission.StatusQueued).Exec(ctx); err != nil {
 			return "", err
 		}
-		if err := s.attachSubmission(ctx, tx, chat, pending.Key, ""); err != nil {
+		if err := s.attachSubmission(ctx, tx, chat, pending.Key, "", ""); err != nil {
 			return "", err
 		}
 		attached, err := tx.Submission.Get(ctx, pending.ID)

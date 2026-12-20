@@ -83,13 +83,13 @@ func wireOrder(o billing.Order) *v1.BillingOrder {
 		Price: o.Price, Amount: o.Amount, Credit: o.Credit, Due: o.Due, Refund: o.Refund,
 		RefundState: o.RefundState, Code: o.Purchase.Code, CreatedAt: o.CreatedAt,
 		ExpiresAt: o.ExpiresAt, Automatic: o.Automatic, Operation: o.Operation,
-		StartsAt: o.StartsAt, EndsAt: o.EndsAt,
+		StartsAt: o.StartsAt, EndsAt: o.EndsAt, Sandbox: o.Sandbox, PaidAt: o.PaidAt, CancelRequested: o.CancelRequested,
 	}
 	if o.Tier.ID != "" {
 		result.Duration = subscriptionTerm(o.Duration, o.Monthly)
 	}
 	for _, r := range o.Refunds {
-		result.Refunds = append(result.Refunds, &v1.BillingRefund{PaymentId: r.PaymentID, Amount: r.Amount, State: r.State})
+		result.Refunds = append(result.Refunds, &v1.BillingRefund{PaymentId: r.PaymentID, Amount: r.Amount, State: r.State, OriginalAmount: r.OriginalAmount, BalanceAmount: r.BalanceAmount})
 	}
 	return result
 }
@@ -118,7 +118,13 @@ func (s *Server) ListBillingOrders(ctx context.Context, req *connect.Request[v1.
 	}
 	result := &v1.ListBillingOrdersResponse{NextBefore: next}
 	for _, row := range rows {
-		result.Orders = append(result.Orders, wireOrder(row))
+		order := wireOrder(row)
+		if input.Admin {
+			order.PaymentApplicationId = row.ApplicationID
+			order.PaymentApplicationName = row.ApplicationName
+			order.TransactionId = row.Transaction
+		}
+		result.Orders = append(result.Orders, order)
 	}
 	return privateBillingResponse(result), nil
 }
@@ -139,7 +145,11 @@ func (s *Server) PreviewBillingOrder(ctx context.Context, req *connect.Request[v
 	if err != nil {
 		return nil, s.billingError(ctx, err)
 	}
-	return privateBillingResponse(&v1.PreviewBillingOrderResponse{Quote: wireOrder(quote), Token: token}), nil
+	response := &v1.PreviewBillingOrderResponse{Quote: wireOrder(quote), Token: token}
+	for _, m := range quote.Methods {
+		response.Methods = append(response.Methods, &v1.BillingPaymentMethod{Provider: m.Provider, Sandbox: m.Sandbox, UnavailableReason: m.UnavailableReason})
+	}
+	return privateBillingResponse(response), nil
 }
 
 func (s *Server) CreateBillingOrder(ctx context.Context, req *connect.Request[v1.CreateBillingOrderRequest]) (*connect.Response[v1.CreateBillingOrderResponse], error) {
@@ -148,12 +158,12 @@ func (s *Server) CreateBillingOrder(ctx context.Context, req *connect.Request[v1
 		return nil, err
 	}
 	m := req.Msg
-	order, err := s.billingService().Place(ctx, user.ID, purchase(m.Purchase), m.Token, m.IdempotencyKey, m.Provider)
+	order, err := s.checkoutService(ctx).Place(ctx, user.ID, purchase(m.Purchase), m.Token, m.IdempotencyKey, m.Provider)
 	if err != nil {
 		return nil, s.billingError(ctx, err)
 	}
 	s.orderChanged(order)
-	return privateBillingResponse(&v1.CreateBillingOrderResponse{Order: wireOrder(order)}), nil
+	return privateBillingResponse(&v1.CreateBillingOrderResponse{Order: wireOrder(order), RedirectUrl: order.RedirectURL}), nil
 }
 
 func (s *Server) ResolveDebugPayment(ctx context.Context, req *connect.Request[v1.ResolveDebugPaymentRequest]) (*connect.Response[v1.ResolveDebugPaymentResponse], error) {

@@ -1,4 +1,4 @@
-import { BadgeCheck, HardDrive, ReceiptText, Ticket, Wallet, Wrench } from 'lucide-react'
+import { BadgeCheck, CreditCard, HardDrive, ReceiptText, Ticket, Wallet, Wrench } from 'lucide-react'
 import { adminPages, canonicalPagePath } from '../../app/routing/app-routes'
 import { ApiKeysIcon, ArchiveIcon, FeedbackIcon, HistoryIcon, NotebookCheckIcon, RobotIcon, SettingsIcon, SettingsSliderIcon, TerminalIcon, UsersIcon } from '../../shared/ui/openai-icons'
 
@@ -11,6 +11,7 @@ export const adminNavGroups=[
   ]},
   {title:'计费', items:[
     ['subscriptions','订阅管理',BadgeCheck],['balances','余额管理',Wallet],['redemptionCodes','兑换码',Ticket],['orders','订单管理',ReceiptText],
+    ['paymentProviders','支付提供商',CreditCard],
   ]},
   {title:'系统', items:[
     ['settings','运行设置',SettingsIcon],['limits','处理限制',SettingsSliderIcon],['blobs','文件管理',HardDrive],

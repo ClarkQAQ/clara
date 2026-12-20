@@ -19,6 +19,7 @@ import (
 	"clara/internal/apipath"
 	"clara/internal/apperror"
 	"clara/internal/auth"
+	"clara/internal/billing"
 	"clara/internal/blob"
 	"clara/internal/config"
 	v1 "clara/internal/rpc/cloud/v1"
@@ -57,6 +58,7 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 	configureHTTPMiddleware(app, transferOrigins...)
 
 	api := app.Group(apipath.Prefix)
+	api.POST(billing.NotifyPath, echo.WrapHandler(http.HandlerFunc(s.notifyPayment)))
 	registerGet(api, "/html-preview", http.HandlerFunc(serveHTMLPreview))
 	api.Match([]string{http.MethodGet, http.MethodHead}, healthPath, func(c *echo.Context) error {
 		c.Response().Header().Set("Cache-Control", "no-store")
