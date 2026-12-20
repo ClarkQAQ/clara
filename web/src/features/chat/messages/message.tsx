@@ -69,9 +69,12 @@ export function Message({ message, draft, reveals, live, quote, onReply, report,
     {reactionBadges}
   </div>
   const textBubble = (!mine || message.text || quoteMarkup || !!message.composerContent?.parts.length) && <div className="bubble" data-message-bubble>
-    {quoteMarkup}
+    {!message.questionReplies.length && quoteMarkup}
     {manager && <div className="message-label">来自 {personalAgentName}</div>}
-    {mine || clara ? <span>{message.composerContent ? <InlineContent parts={readParts(message.composerContent)} />
+    {message.questionReplies.length ? message.questionReplies.map(item => <div className="question-pair" key={item.questionItemId}>
+      <blockquote className="question-quote">{item.question}</blockquote>
+      <span>{item.answer}</span>
+    </div>) : mine || clara ? <span>{message.composerContent ? <InlineContent parts={readParts(message.composerContent)} />
       : message.knowledgeReferences.length ? <InlineContent parts={legacyParts(message.text, [],
         message.knowledgeReferences.map(({pageId}) => ({pageId, title: ''})))} /> : message.text}</span> :
       ordinary && message.proposal ? <Suspense fallback={<div className="proposal-card"><div className="proposal-preview" /></div>}>

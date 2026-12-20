@@ -6,6 +6,7 @@ import (
 	"clara/ent/cloud/conversation"
 	"clara/ent/cloud/submission"
 	"clara/internal/composer"
+	"clara/pkg/tool"
 	"context"
 	"encoding/json/jsontext"
 	"errors"
@@ -286,6 +287,26 @@ func (_c *SubmissionCreate) SetNillableQuestionQuote(v *string) *SubmissionCreat
 	return _c
 }
 
+// SetQuestionReplies sets the "question_replies" field.
+func (_c *SubmissionCreate) SetQuestionReplies(v tool.QuestionReplies) *SubmissionCreate {
+	_c.mutation.SetQuestionReplies(v)
+	return _c
+}
+
+// SetQuestionTurnID sets the "question_turn_id" field.
+func (_c *SubmissionCreate) SetQuestionTurnID(v string) *SubmissionCreate {
+	_c.mutation.SetQuestionTurnID(v)
+	return _c
+}
+
+// SetNillableQuestionTurnID sets the "question_turn_id" field if the given value is not nil.
+func (_c *SubmissionCreate) SetNillableQuestionTurnID(v *string) *SubmissionCreate {
+	if v != nil {
+		_c.SetQuestionTurnID(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *SubmissionCreate) SetID(v int64) *SubmissionCreate {
 	_c.mutation.SetID(v)
@@ -404,6 +425,10 @@ func (_c *SubmissionCreate) defaults() {
 		v := submission.DefaultQuestionQuote
 		_c.mutation.SetQuestionQuote(v)
 	}
+	if _, ok := _c.mutation.QuestionTurnID(); !ok {
+		v := submission.DefaultQuestionTurnID
+		_c.mutation.SetQuestionTurnID(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -483,6 +508,9 @@ func (_c *SubmissionCreate) check() error {
 	}
 	if _, ok := _c.mutation.QuestionQuote(); !ok {
 		return &ValidationError{Name: "question_quote", err: errors.New(`cloud: missing required field "Submission.question_quote"`)}
+	}
+	if _, ok := _c.mutation.QuestionTurnID(); !ok {
+		return &ValidationError{Name: "question_turn_id", err: errors.New(`cloud: missing required field "Submission.question_turn_id"`)}
 	}
 	if len(_c.mutation.ConversationIDs()) == 0 {
 		return &ValidationError{Name: "conversation", err: errors.New(`cloud: missing required edge "Submission.conversation"`)}
@@ -615,6 +643,14 @@ func (_c *SubmissionCreate) createSpec() (*Submission, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.QuestionQuote(); ok {
 		_spec.SetField(submission.FieldQuestionQuote, field.TypeString, value)
 		_node.QuestionQuote = value
+	}
+	if value, ok := _c.mutation.QuestionReplies(); ok {
+		_spec.SetField(submission.FieldQuestionReplies, field.TypeJSON, value)
+		_node.QuestionReplies = value
+	}
+	if value, ok := _c.mutation.QuestionTurnID(); ok {
+		_spec.SetField(submission.FieldQuestionTurnID, field.TypeString, value)
+		_node.QuestionTurnID = value
 	}
 	if nodes := _c.mutation.ConversationIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -1006,6 +1042,36 @@ func (u *SubmissionUpsert) SetQuestionQuote(v string) *SubmissionUpsert {
 // UpdateQuestionQuote sets the "question_quote" field to the value that was provided on create.
 func (u *SubmissionUpsert) UpdateQuestionQuote() *SubmissionUpsert {
 	u.SetExcluded(submission.FieldQuestionQuote)
+	return u
+}
+
+// SetQuestionReplies sets the "question_replies" field.
+func (u *SubmissionUpsert) SetQuestionReplies(v tool.QuestionReplies) *SubmissionUpsert {
+	u.Set(submission.FieldQuestionReplies, v)
+	return u
+}
+
+// UpdateQuestionReplies sets the "question_replies" field to the value that was provided on create.
+func (u *SubmissionUpsert) UpdateQuestionReplies() *SubmissionUpsert {
+	u.SetExcluded(submission.FieldQuestionReplies)
+	return u
+}
+
+// ClearQuestionReplies clears the value of the "question_replies" field.
+func (u *SubmissionUpsert) ClearQuestionReplies() *SubmissionUpsert {
+	u.SetNull(submission.FieldQuestionReplies)
+	return u
+}
+
+// SetQuestionTurnID sets the "question_turn_id" field.
+func (u *SubmissionUpsert) SetQuestionTurnID(v string) *SubmissionUpsert {
+	u.Set(submission.FieldQuestionTurnID, v)
+	return u
+}
+
+// UpdateQuestionTurnID sets the "question_turn_id" field to the value that was provided on create.
+func (u *SubmissionUpsert) UpdateQuestionTurnID() *SubmissionUpsert {
+	u.SetExcluded(submission.FieldQuestionTurnID)
 	return u
 }
 
@@ -1432,6 +1498,41 @@ func (u *SubmissionUpsertOne) SetQuestionQuote(v string) *SubmissionUpsertOne {
 func (u *SubmissionUpsertOne) UpdateQuestionQuote() *SubmissionUpsertOne {
 	return u.Update(func(s *SubmissionUpsert) {
 		s.UpdateQuestionQuote()
+	})
+}
+
+// SetQuestionReplies sets the "question_replies" field.
+func (u *SubmissionUpsertOne) SetQuestionReplies(v tool.QuestionReplies) *SubmissionUpsertOne {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.SetQuestionReplies(v)
+	})
+}
+
+// UpdateQuestionReplies sets the "question_replies" field to the value that was provided on create.
+func (u *SubmissionUpsertOne) UpdateQuestionReplies() *SubmissionUpsertOne {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.UpdateQuestionReplies()
+	})
+}
+
+// ClearQuestionReplies clears the value of the "question_replies" field.
+func (u *SubmissionUpsertOne) ClearQuestionReplies() *SubmissionUpsertOne {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.ClearQuestionReplies()
+	})
+}
+
+// SetQuestionTurnID sets the "question_turn_id" field.
+func (u *SubmissionUpsertOne) SetQuestionTurnID(v string) *SubmissionUpsertOne {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.SetQuestionTurnID(v)
+	})
+}
+
+// UpdateQuestionTurnID sets the "question_turn_id" field to the value that was provided on create.
+func (u *SubmissionUpsertOne) UpdateQuestionTurnID() *SubmissionUpsertOne {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.UpdateQuestionTurnID()
 	})
 }
 
@@ -2024,6 +2125,41 @@ func (u *SubmissionUpsertBulk) SetQuestionQuote(v string) *SubmissionUpsertBulk 
 func (u *SubmissionUpsertBulk) UpdateQuestionQuote() *SubmissionUpsertBulk {
 	return u.Update(func(s *SubmissionUpsert) {
 		s.UpdateQuestionQuote()
+	})
+}
+
+// SetQuestionReplies sets the "question_replies" field.
+func (u *SubmissionUpsertBulk) SetQuestionReplies(v tool.QuestionReplies) *SubmissionUpsertBulk {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.SetQuestionReplies(v)
+	})
+}
+
+// UpdateQuestionReplies sets the "question_replies" field to the value that was provided on create.
+func (u *SubmissionUpsertBulk) UpdateQuestionReplies() *SubmissionUpsertBulk {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.UpdateQuestionReplies()
+	})
+}
+
+// ClearQuestionReplies clears the value of the "question_replies" field.
+func (u *SubmissionUpsertBulk) ClearQuestionReplies() *SubmissionUpsertBulk {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.ClearQuestionReplies()
+	})
+}
+
+// SetQuestionTurnID sets the "question_turn_id" field.
+func (u *SubmissionUpsertBulk) SetQuestionTurnID(v string) *SubmissionUpsertBulk {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.SetQuestionTurnID(v)
+	})
+}
+
+// UpdateQuestionTurnID sets the "question_turn_id" field to the value that was provided on create.
+func (u *SubmissionUpsertBulk) UpdateQuestionTurnID() *SubmissionUpsertBulk {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.UpdateQuestionTurnID()
 	})
 }
 

@@ -22,7 +22,7 @@ type Config struct {
 	Runner       tool.Runner
 	Workspace    string
 	Store        core.Store
-	Ask          tool.AskUser
+	Questions    bool
 	Authorize    core.ToolAuthorizer
 	ExtraTools   []core.AgentTool
 	DynamicTools func() []core.AgentTool
@@ -30,15 +30,16 @@ type Config struct {
 }
 
 type Conversation struct {
-	Session  *core.Session
-	Goal     *tool.Goal
-	config   Config
-	storage  fs.FS
-	items    []core.AgentTool
-	plan     *tool.MemoryPlan
-	tasks    *tool.TaskScope
-	commands *tool.Commands
-	cancel   context.CancelFunc
+	Session   *core.Session
+	Goal      *tool.Goal
+	config    Config
+	questions questionQueue
+	storage   fs.FS
+	items     []core.AgentTool
+	plan      *tool.MemoryPlan
+	tasks     *tool.TaskScope
+	commands  *tool.Commands
+	cancel    context.CancelFunc
 }
 
 func Open(ctx context.Context, config Config, id string) (*Conversation, error) {
@@ -56,8 +57,8 @@ func Open(ctx context.Context, config Config, id string) (*Conversation, error) 
 		host.commands.Context = lifetime
 		host.items = append(host.items, host.commands.ExecCommand(), host.commands.WriteStdin())
 	}
-	if config.Ask != nil {
-		host.items = append(host.items, tool.RequestUserInput(config.Ask))
+	if config.Questions {
+		host.items = append(host.items, tool.QuestionTools()...)
 	}
 	host.items = append(host.items, config.ExtraTools...)
 	manager := tool.NewTaskManager(host.buildTask, 4, 3)
@@ -129,6 +130,10 @@ func (h *Conversation) Call(mode prompt.Mode) core.AgentStreamCall {
 		default:
 			return nil
 		}
+	}
+	if h.config.Questions {
+		tool.BindQuestions(&call)
+		call.OnStepFinish = h.postQuestions
 	}
 	return call
 }

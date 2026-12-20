@@ -235,6 +235,9 @@ func limitedReplyQuote(quote, ref string, channel bool, maxRunes int) string {
 }
 
 func withHistoryQuote(body string, row *ent.Message, maxRunes int) string {
+	if len(row.QuestionReplies) > 0 {
+		return row.QuestionReplies.ModelText()
+	}
 	if row.QuestionQuote != "" {
 		return withQuestionQuote(body, row.QuestionQuote)
 	}

@@ -54,7 +54,7 @@ func TestSkillDisablePersistsAndDoesNotFallBackToGlobal(t *testing.T) {
 		}
 	}
 	// A separately opened conversation, including task preparation, sees the same state.
-	other, err := host.Open(t.Context(), c.Workspace, session.New(host.Config.Home, session.Meta{Project: c.Workspace.Root, Cwd: c.Workspace.Cwd, Model: "fixture"}), nil, nil)
+	other, err := host.Open(t.Context(), c.Workspace, session.New(host.Config.Home, session.Meta{Project: c.Workspace.Root, Cwd: c.Workspace.Cwd, Model: "fixture"}), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -24,6 +24,7 @@ var commands = []commandSpec{
 	{name: "/fold", description: "keep the latest exchange in context"},
 	{name: "/context", description: "inspect the model context"},
 	{name: "/search", description: "search saved conversations or show the next page", args: true, busy: true},
+	{name: "/answer", description: "answer pending questions", busy: true},
 	{name: "/plan", description: "switch to Plan mode"},
 	{name: "/propose-plan", description: "turn the latest Plan mode reply into a proposal"},
 	{name: "/checklist", description: "browse execution checklist updates", busy: true},

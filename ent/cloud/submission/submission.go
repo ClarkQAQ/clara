@@ -65,6 +65,10 @@ const (
 	FieldSourceName = "source_name"
 	// FieldQuestionQuote holds the string denoting the question_quote field in the database.
 	FieldQuestionQuote = "question_quote"
+	// FieldQuestionReplies holds the string denoting the question_replies field in the database.
+	FieldQuestionReplies = "question_replies"
+	// FieldQuestionTurnID holds the string denoting the question_turn_id field in the database.
+	FieldQuestionTurnID = "question_turn_id"
 	// EdgeConversation holds the string denoting the conversation edge name in mutations.
 	EdgeConversation = "conversation"
 	// ConversationFieldID holds the string denoting the ID field of the Conversation.
@@ -108,6 +112,8 @@ var Columns = []string{
 	FieldSourceAgentID,
 	FieldSourceName,
 	FieldQuestionQuote,
+	FieldQuestionReplies,
+	FieldQuestionTurnID,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -157,6 +163,8 @@ var (
 	DefaultSourceName string
 	// DefaultQuestionQuote holds the default value on creation for the "question_quote" field.
 	DefaultQuestionQuote string
+	// DefaultQuestionTurnID holds the default value on creation for the "question_turn_id" field.
+	DefaultQuestionTurnID string
 )
 
 // Mode defines the type for the "mode" enum field.
@@ -315,6 +323,11 @@ func BySourceName(opts ...sql.OrderTermOption) OrderOption {
 // ByQuestionQuote orders the results by the question_quote field.
 func ByQuestionQuote(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldQuestionQuote, opts...).ToFunc()
+}
+
+// ByQuestionTurnID orders the results by the question_turn_id field.
+func ByQuestionTurnID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldQuestionTurnID, opts...).ToFunc()
 }
 
 // ByConversationField orders the results by conversation field.

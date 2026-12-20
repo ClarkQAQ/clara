@@ -2046,6 +2046,7 @@ var (
 		{Name: "source_name", Type: field.TypeString, Default: ""},
 		{Name: "callback", Type: field.TypeString, Default: ""},
 		{Name: "question_quote", Type: field.TypeString, Default: ""},
+		{Name: "question_replies", Type: field.TypeJSON, Nullable: true},
 		{Name: "feedback", Type: field.TypeInt64, Default: 0},
 		{Name: "feedback_revision", Type: field.TypeInt64, Default: 0},
 		{Name: "conversation_id", Type: field.TypeString},
@@ -2058,7 +2059,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "messages_conversations_messages",
-				Columns:    []*schema.Column{MessagesColumns[24]},
+				Columns:    []*schema.Column{MessagesColumns[25]},
 				RefColumns: []*schema.Column{ConversationsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -2067,7 +2068,7 @@ var (
 			{
 				Name:    "messages_conversation_turn_files",
 				Unique:  false,
-				Columns: []*schema.Column{MessagesColumns[24], MessagesColumns[2], MessagesColumns[0]},
+				Columns: []*schema.Column{MessagesColumns[25], MessagesColumns[2], MessagesColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "role IN ('attachment', 'assistant')",
 				},
@@ -2075,7 +2076,7 @@ var (
 			{
 				Name:    "sidebar_assistant_replies",
 				Unique:  false,
-				Columns: []*schema.Column{MessagesColumns[24], MessagesColumns[0]},
+				Columns: []*schema.Column{MessagesColumns[25], MessagesColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					DescColumns: map[string]bool{
 						MessagesColumns[0].Name: true,
@@ -2086,17 +2087,17 @@ var (
 			{
 				Name:    "message_channel",
 				Unique:  false,
-				Columns: []*schema.Column{MessagesColumns[24], MessagesColumns[14], MessagesColumns[0]},
+				Columns: []*schema.Column{MessagesColumns[25], MessagesColumns[14], MessagesColumns[0]},
 			},
 			{
 				Name:    "messages_conversation",
 				Unique:  false,
-				Columns: []*schema.Column{MessagesColumns[24], MessagesColumns[0]},
+				Columns: []*schema.Column{MessagesColumns[25], MessagesColumns[0]},
 			},
 			{
 				Name:    "messages_send",
 				Unique:  false,
-				Columns: []*schema.Column{MessagesColumns[9], MessagesColumns[24], MessagesColumns[0]},
+				Columns: []*schema.Column{MessagesColumns[9], MessagesColumns[25], MessagesColumns[0]},
 			},
 			{
 				Name:    "message_key",
@@ -2360,6 +2361,7 @@ var (
 		{Name: "turn_id", Type: field.TypeString},
 		{Name: "call_id", Type: field.TypeString},
 		{Name: "deadline_ms", Type: field.TypeInt64, Default: 0},
+		{Name: "asynchronous", Type: field.TypeBool, Default: false},
 		{Name: "resolved_at", Type: field.TypeInt64, Default: 0},
 		{Name: "answers", Type: field.TypeString, Default: "{}"},
 		{Name: "conversation_id", Type: field.TypeString},
@@ -2373,13 +2375,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "question_waits_conversations_question_waits",
-				Columns:    []*schema.Column{QuestionWaitsColumns[6]},
+				Columns:    []*schema.Column{QuestionWaitsColumns[7]},
 				RefColumns: []*schema.Column{ConversationsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "question_waits_events_question_waits",
-				Columns:    []*schema.Column{QuestionWaitsColumns[7]},
+				Columns:    []*schema.Column{QuestionWaitsColumns[8]},
 				RefColumns: []*schema.Column{EventsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -2388,7 +2390,7 @@ var (
 			{
 				Name:    "question_waits_pending",
 				Unique:  false,
-				Columns: []*schema.Column{QuestionWaitsColumns[6], QuestionWaitsColumns[7]},
+				Columns: []*schema.Column{QuestionWaitsColumns[7], QuestionWaitsColumns[8]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "resolved_at = 0",
 				},
@@ -3089,6 +3091,8 @@ var (
 		{Name: "source_agent_id", Type: field.TypeString, Default: ""},
 		{Name: "source_name", Type: field.TypeString, Default: ""},
 		{Name: "question_quote", Type: field.TypeString, Default: ""},
+		{Name: "question_replies", Type: field.TypeJSON, Nullable: true},
+		{Name: "question_turn_id", Type: field.TypeString, Default: ""},
 		{Name: "conversation_id", Type: field.TypeString},
 	}
 	// SubmissionsTable holds the schema information for the "submissions" table.
@@ -3099,7 +3103,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "submissions_conversations_submissions",
-				Columns:    []*schema.Column{SubmissionsColumns[25]},
+				Columns:    []*schema.Column{SubmissionsColumns[27]},
 				RefColumns: []*schema.Column{ConversationsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -3108,7 +3112,7 @@ var (
 			{
 				Name:    "submissions_pending",
 				Unique:  false,
-				Columns: []*schema.Column{SubmissionsColumns[25], SubmissionsColumns[13], SubmissionsColumns[0]},
+				Columns: []*schema.Column{SubmissionsColumns[27], SubmissionsColumns[13], SubmissionsColumns[0]},
 			},
 			{
 				Name:    "submissions_status_sequence",

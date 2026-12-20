@@ -9,6 +9,7 @@ import (
 	"clara/ent/cloud/message"
 	"clara/internal/channel/wire"
 	"clara/internal/composer"
+	"clara/pkg/tool"
 	"encoding/json"
 	"encoding/json/jsontext"
 	"fmt"
@@ -67,6 +68,8 @@ type Message struct {
 	Callback string `json:"callback,omitempty"`
 	// QuestionQuote holds the value of the "question_quote" field.
 	QuestionQuote string `json:"question_quote,omitempty"`
+	// QuestionReplies holds the value of the "question_replies" field.
+	QuestionReplies tool.QuestionReplies `json:"question_replies,omitempty"`
 	// Feedback holds the value of the "feedback" field.
 	Feedback int64 `json:"feedback,omitempty"`
 	// FeedbackRevision holds the value of the "feedback_revision" field.
@@ -150,7 +153,7 @@ func (*Message) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case message.FieldComposerContent, message.FieldAttachments, message.FieldAttachment, message.FieldKnowledgeReferences, message.FieldKnowledgeContext, message.FieldChannelSource:
+		case message.FieldComposerContent, message.FieldAttachments, message.FieldAttachment, message.FieldKnowledgeReferences, message.FieldKnowledgeContext, message.FieldChannelSource, message.FieldQuestionReplies:
 			values[i] = new([]byte)
 		case message.FieldPlanProposal:
 			values[i] = new(sql.NullBool)
@@ -323,6 +326,14 @@ func (_m *Message) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.QuestionQuote = value.String
 			}
+		case message.FieldQuestionReplies:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field question_replies", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.QuestionReplies); err != nil {
+					return fmt.Errorf("unmarshal field question_replies: %w", err)
+				}
+			}
 		case message.FieldFeedback:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
 				return fmt.Errorf("unexpected type %T for field feedback", values[i])
@@ -461,6 +472,9 @@ func (_m *Message) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("question_quote=")
 	builder.WriteString(_m.QuestionQuote)
+	builder.WriteString(", ")
+	builder.WriteString("question_replies=")
+	builder.WriteString(fmt.Sprintf("%v", _m.QuestionReplies))
 	builder.WriteString(", ")
 	builder.WriteString("feedback=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Feedback))

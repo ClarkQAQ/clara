@@ -20,34 +20,35 @@ import (
 var manageConversationsDescription = prompts.MustRender("tool-manage_conversations", strings.Join(projectIcons, ", "))
 
 type manageInput struct {
-	Action           string            `json:"action" jsonschema:"list, create, inspect, send, stop, rename, pin, archive, restore, delete, configure, plan_mode, answer, approve_plan, queue, change_queue, list_projects, create_project, update_project, delete_project, get_project_instructions, set_project_instructions, move, or reorder_sidebar"`
-	ID               string            `json:"id,omitempty"`
-	Title            string            `json:"title,omitempty"`
-	Text             string            `json:"text,omitempty"`
-	Archived         *bool             `json:"archived,omitempty" jsonschema:"list filter; omit to include archived conversations"`
-	Before           int64             `json:"before,omitempty" jsonschema:"inspect messages before this sequence; zero for latest page"`
-	Mode             string            `json:"mode,omitempty" jsonschema:"send mode: queue (default) or steer"`
-	ReplyTo          string            `json:"reply_to,omitempty"`
-	Attachments      []string          `json:"attachments,omitempty"`
-	Pinned           *bool             `json:"pinned,omitempty"`
-	ModelAlias       *string           `json:"model_alias,omitempty"`
-	RuntimeMode      *string           `json:"runtime_mode,omitempty" enum:"standard,ultra,persistent"`
-	Effort           *string           `json:"reasoning_effort,omitempty"`
-	Enabled          *bool             `json:"enabled,omitempty"`
-	TurnID           string            `json:"turn_id,omitempty"`
-	MessageID        string            `json:"message_id,omitempty"`
-	QuestionSequence int64             `json:"question_sequence,omitempty"`
-	Answers          map[string]string `json:"answers,omitempty"`
-	QueueAction      string            `json:"queue_action,omitempty" jsonschema:"change_queue: resume, steer, remove; send: keep or clear paused queue"`
-	QueueVersion     int64             `json:"queue_version,omitempty"`
-	ProjectID        *string           `json:"project_id,omitempty" jsonschema:"For list, omit for all projects or use an empty string for unassigned chats. For move, an empty string removes the chat from its project."`
-	Project          *manageProject    `json:"project,omitempty" jsonschema:"Settings for create_project or update_project."`
-	Instructions     *string           `json:"instructions,omitempty" jsonschema:"New project AGENTS.md content; use an empty string to clear it."`
-	Revision         string            `json:"revision,omitempty" jsonschema:"Current project instructions revision returned by get_project_instructions."`
-	SidebarVersion   *int64            `json:"sidebar_version,omitempty" jsonschema:"Current version returned by list_projects. Required for reordering."`
-	ProjectIDs       []string          `json:"project_ids,omitempty" jsonschema:"Project IDs in the desired order."`
-	ConversationIDs  []string          `json:"conversation_ids,omitempty" jsonschema:"Conversation IDs in the desired order for move or reorder_sidebar."`
-	Sort             string            `json:"sort,omitempty" jsonschema:"For list and reorder_sidebar, manual or updated."`
+	Action             string            `json:"action" jsonschema:"list, create, inspect, send, stop, rename, pin, archive, restore, delete, configure, plan_mode, answer, approve_plan, queue, change_queue, list_projects, create_project, update_project, delete_project, get_project_instructions, set_project_instructions, move, or reorder_sidebar"`
+	ID                 string            `json:"id,omitempty"`
+	Title              string            `json:"title,omitempty"`
+	Text               string            `json:"text,omitempty"`
+	Archived           *bool             `json:"archived,omitempty" jsonschema:"list filter; omit to include archived conversations"`
+	Before             int64             `json:"before,omitempty" jsonschema:"inspect messages before this sequence; zero for latest page"`
+	Mode               string            `json:"mode,omitempty" jsonschema:"send mode: queue (default) or steer"`
+	ReplyTo            string            `json:"reply_to,omitempty"`
+	Attachments        []string          `json:"attachments,omitempty"`
+	Pinned             *bool             `json:"pinned,omitempty"`
+	ModelAlias         *string           `json:"model_alias,omitempty"`
+	RuntimeMode        *string           `json:"runtime_mode,omitempty" enum:"standard,ultra,persistent"`
+	Effort             *string           `json:"reasoning_effort,omitempty"`
+	Enabled            *bool             `json:"enabled,omitempty"`
+	TurnID             string            `json:"turn_id,omitempty"`
+	MessageID          string            `json:"message_id,omitempty"`
+	QuestionSequence   int64             `json:"question_sequence,omitempty"`
+	Answers            map[string]string `json:"answers,omitempty"`
+	SkippedQuestionIDs []string          `json:"skipped_question_ids,omitempty"`
+	QueueAction        string            `json:"queue_action,omitempty" jsonschema:"change_queue: resume, steer, remove; send: keep or clear paused queue"`
+	QueueVersion       int64             `json:"queue_version,omitempty"`
+	ProjectID          *string           `json:"project_id,omitempty" jsonschema:"For list, omit for all projects or use an empty string for unassigned chats. For move, an empty string removes the chat from its project."`
+	Project            *manageProject    `json:"project,omitempty" jsonschema:"Settings for create_project or update_project."`
+	Instructions       *string           `json:"instructions,omitempty" jsonschema:"New project AGENTS.md content; use an empty string to clear it."`
+	Revision           string            `json:"revision,omitempty" jsonschema:"Current project instructions revision returned by get_project_instructions."`
+	SidebarVersion     *int64            `json:"sidebar_version,omitempty" jsonschema:"Current version returned by list_projects. Required for reordering."`
+	ProjectIDs         []string          `json:"project_ids,omitempty" jsonschema:"Project IDs in the desired order."`
+	ConversationIDs    []string          `json:"conversation_ids,omitempty" jsonschema:"Conversation IDs in the desired order for move or reorder_sidebar."`
+	Sort               string            `json:"sort,omitempty" jsonschema:"For list and reorder_sidebar, manual or updated."`
 }
 
 func (s *Service) manageTool(j job) tool.Tool {
@@ -232,7 +233,7 @@ func (s *Service) manage(ctx context.Context, j job, call string, in manageInput
 	case "delete":
 		return "deleted", s.Delete(ctx, j.account, in.ID, true)
 	case "answer":
-		return "answered", s.Answer(ctx, j.account, in.ID, in.TurnID, in.QuestionSequence, in.Answers, QuestionAnswerOptions{syncOnly: true})
+		return "answered", s.Answer(ctx, j.account, in.ID, in.TurnID, in.QuestionSequence, in.Answers, QuestionAnswerOptions{syncOnly: true, SkippedIDs: in.SkippedQuestionIDs})
 	case "queue":
 		return s.MessageQueue(ctx, j.account, in.ID)
 	case "change_queue":
@@ -246,6 +247,7 @@ func (s *Service) manage(ctx context.Context, j job, call string, in manageInput
 }
 
 type managedQuestion struct {
+	TurnID    string          `json:"turn_id"`
 	Sequence  int64           `json:"sequence"`
 	Questions json.RawMessage `json:"questions"`
 }
@@ -330,19 +332,13 @@ func (s *Service) inspectConversation(ctx context.Context, c *ent.Conversation, 
 		} else if !ent.IsNotFound(err) {
 			return err
 		}
-		running, err := tx.Run.Query().Where(run.ConversationIDEQ(c.ID), run.KindEQ(run.KindOrdinary), run.StateEQ(run.StateRunning)).OnlyID(ctx)
-		if err != nil && !ent.IsNotFound(err) {
+		pending, err := tx.QuestionWait.Query().Where(questionwait.ConversationIDEQ(c.ID),
+			questionwait.ResolvedAtEQ(0), questionwait.Asynchronous(false), questionwait.DeadlineMsEQ(0)).
+			WithEvent().Order(ent.Asc(questionwait.FieldEventSequence)).First(ctx)
+		if err == nil {
+			result.Question = &managedQuestion{Sequence: pending.EventSequence, TurnID: pending.TurnID, Questions: json.RawMessage(pending.Edges.Event.Body)}
+		} else if !ent.IsNotFound(err) {
 			return err
-		}
-		if running != "" {
-			pending, err := tx.QuestionWait.Query().Where(questionwait.ConversationIDEQ(c.ID), questionwait.TurnIDEQ(running),
-				questionwait.ResolvedAtEQ(0), questionwait.DeadlineMsEQ(0)).
-				WithEvent().Order(ent.Asc(questionwait.FieldEventSequence)).First(ctx)
-			if err == nil {
-				result.Question = &managedQuestion{Sequence: pending.EventSequence, Questions: json.RawMessage(pending.Edges.Event.Body)}
-			} else if !ent.IsNotFound(err) {
-				return err
-			}
 		}
 		_, pendingPlan, err := ReadConversationPlans(ctx, tx.Client(), current)
 		if err != nil {

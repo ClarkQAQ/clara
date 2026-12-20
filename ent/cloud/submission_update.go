@@ -7,6 +7,7 @@ import (
 	"clara/ent/cloud/predicate"
 	"clara/ent/cloud/submission"
 	"clara/internal/composer"
+	"clara/pkg/tool"
 	"context"
 	"encoding/json/jsontext"
 	"errors"
@@ -391,6 +392,38 @@ func (_u *SubmissionUpdate) SetNillableQuestionQuote(v *string) *SubmissionUpdat
 	return _u
 }
 
+// SetQuestionReplies sets the "question_replies" field.
+func (_u *SubmissionUpdate) SetQuestionReplies(v tool.QuestionReplies) *SubmissionUpdate {
+	_u.mutation.SetQuestionReplies(v)
+	return _u
+}
+
+// AppendQuestionReplies appends value to the "question_replies" field.
+func (_u *SubmissionUpdate) AppendQuestionReplies(v tool.QuestionReplies) *SubmissionUpdate {
+	_u.mutation.AppendQuestionReplies(v)
+	return _u
+}
+
+// ClearQuestionReplies clears the value of the "question_replies" field.
+func (_u *SubmissionUpdate) ClearQuestionReplies() *SubmissionUpdate {
+	_u.mutation.ClearQuestionReplies()
+	return _u
+}
+
+// SetQuestionTurnID sets the "question_turn_id" field.
+func (_u *SubmissionUpdate) SetQuestionTurnID(v string) *SubmissionUpdate {
+	_u.mutation.SetQuestionTurnID(v)
+	return _u
+}
+
+// SetNillableQuestionTurnID sets the "question_turn_id" field if the given value is not nil.
+func (_u *SubmissionUpdate) SetNillableQuestionTurnID(v *string) *SubmissionUpdate {
+	if v != nil {
+		_u.SetQuestionTurnID(*v)
+	}
+	return _u
+}
+
 // SetConversation sets the "conversation" edge to the Conversation entity.
 func (_u *SubmissionUpdate) SetConversation(v *Conversation) *SubmissionUpdate {
 	return _u.SetConversationID(v.ID)
@@ -573,6 +606,20 @@ func (_u *SubmissionUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 	}
 	if value, ok := _u.mutation.QuestionQuote(); ok {
 		_spec.SetField(submission.FieldQuestionQuote, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.QuestionReplies(); ok {
+		_spec.SetField(submission.FieldQuestionReplies, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedQuestionReplies(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, submission.FieldQuestionReplies, value)
+		})
+	}
+	if _u.mutation.QuestionRepliesCleared() {
+		_spec.ClearField(submission.FieldQuestionReplies, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.QuestionTurnID(); ok {
+		_spec.SetField(submission.FieldQuestionTurnID, field.TypeString, value)
 	}
 	if _u.mutation.ConversationCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -984,6 +1031,38 @@ func (_u *SubmissionUpdateOne) SetNillableQuestionQuote(v *string) *SubmissionUp
 	return _u
 }
 
+// SetQuestionReplies sets the "question_replies" field.
+func (_u *SubmissionUpdateOne) SetQuestionReplies(v tool.QuestionReplies) *SubmissionUpdateOne {
+	_u.mutation.SetQuestionReplies(v)
+	return _u
+}
+
+// AppendQuestionReplies appends value to the "question_replies" field.
+func (_u *SubmissionUpdateOne) AppendQuestionReplies(v tool.QuestionReplies) *SubmissionUpdateOne {
+	_u.mutation.AppendQuestionReplies(v)
+	return _u
+}
+
+// ClearQuestionReplies clears the value of the "question_replies" field.
+func (_u *SubmissionUpdateOne) ClearQuestionReplies() *SubmissionUpdateOne {
+	_u.mutation.ClearQuestionReplies()
+	return _u
+}
+
+// SetQuestionTurnID sets the "question_turn_id" field.
+func (_u *SubmissionUpdateOne) SetQuestionTurnID(v string) *SubmissionUpdateOne {
+	_u.mutation.SetQuestionTurnID(v)
+	return _u
+}
+
+// SetNillableQuestionTurnID sets the "question_turn_id" field if the given value is not nil.
+func (_u *SubmissionUpdateOne) SetNillableQuestionTurnID(v *string) *SubmissionUpdateOne {
+	if v != nil {
+		_u.SetQuestionTurnID(*v)
+	}
+	return _u
+}
+
 // SetConversation sets the "conversation" edge to the Conversation entity.
 func (_u *SubmissionUpdateOne) SetConversation(v *Conversation) *SubmissionUpdateOne {
 	return _u.SetConversationID(v.ID)
@@ -1196,6 +1275,20 @@ func (_u *SubmissionUpdateOne) sqlSave(ctx context.Context) (_node *Submission, 
 	}
 	if value, ok := _u.mutation.QuestionQuote(); ok {
 		_spec.SetField(submission.FieldQuestionQuote, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.QuestionReplies(); ok {
+		_spec.SetField(submission.FieldQuestionReplies, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedQuestionReplies(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, submission.FieldQuestionReplies, value)
+		})
+	}
+	if _u.mutation.QuestionRepliesCleared() {
+		_spec.ClearField(submission.FieldQuestionReplies, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.QuestionTurnID(); ok {
+		_spec.SetField(submission.FieldQuestionTurnID, field.TypeString, value)
 	}
 	if _u.mutation.ConversationCleared() {
 		edge := &sqlgraph.EdgeSpec{

@@ -144,6 +144,11 @@ func QuestionQuote(v string) predicate.Submission {
 	return predicate.Submission(sql.FieldEQ(FieldQuestionQuote, v))
 }
 
+// QuestionTurnID applies equality check predicate on the "question_turn_id" field. It's identical to QuestionTurnIDEQ.
+func QuestionTurnID(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldEQ(FieldQuestionTurnID, v))
+}
+
 // KeyEQ applies the EQ predicate on the "key" field.
 func KeyEQ(v string) predicate.Submission {
 	return predicate.Submission(sql.FieldEQ(FieldKey, v))
@@ -1302,6 +1307,81 @@ func QuestionQuoteEqualFold(v string) predicate.Submission {
 // QuestionQuoteContainsFold applies the ContainsFold predicate on the "question_quote" field.
 func QuestionQuoteContainsFold(v string) predicate.Submission {
 	return predicate.Submission(sql.FieldContainsFold(FieldQuestionQuote, v))
+}
+
+// QuestionRepliesIsNil applies the IsNil predicate on the "question_replies" field.
+func QuestionRepliesIsNil() predicate.Submission {
+	return predicate.Submission(sql.FieldIsNull(FieldQuestionReplies))
+}
+
+// QuestionRepliesNotNil applies the NotNil predicate on the "question_replies" field.
+func QuestionRepliesNotNil() predicate.Submission {
+	return predicate.Submission(sql.FieldNotNull(FieldQuestionReplies))
+}
+
+// QuestionTurnIDEQ applies the EQ predicate on the "question_turn_id" field.
+func QuestionTurnIDEQ(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldEQ(FieldQuestionTurnID, v))
+}
+
+// QuestionTurnIDNEQ applies the NEQ predicate on the "question_turn_id" field.
+func QuestionTurnIDNEQ(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldNEQ(FieldQuestionTurnID, v))
+}
+
+// QuestionTurnIDIn applies the In predicate on the "question_turn_id" field.
+func QuestionTurnIDIn(vs ...string) predicate.Submission {
+	return predicate.Submission(sql.FieldIn(FieldQuestionTurnID, vs...))
+}
+
+// QuestionTurnIDNotIn applies the NotIn predicate on the "question_turn_id" field.
+func QuestionTurnIDNotIn(vs ...string) predicate.Submission {
+	return predicate.Submission(sql.FieldNotIn(FieldQuestionTurnID, vs...))
+}
+
+// QuestionTurnIDGT applies the GT predicate on the "question_turn_id" field.
+func QuestionTurnIDGT(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldGT(FieldQuestionTurnID, v))
+}
+
+// QuestionTurnIDGTE applies the GTE predicate on the "question_turn_id" field.
+func QuestionTurnIDGTE(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldGTE(FieldQuestionTurnID, v))
+}
+
+// QuestionTurnIDLT applies the LT predicate on the "question_turn_id" field.
+func QuestionTurnIDLT(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldLT(FieldQuestionTurnID, v))
+}
+
+// QuestionTurnIDLTE applies the LTE predicate on the "question_turn_id" field.
+func QuestionTurnIDLTE(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldLTE(FieldQuestionTurnID, v))
+}
+
+// QuestionTurnIDContains applies the Contains predicate on the "question_turn_id" field.
+func QuestionTurnIDContains(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldContains(FieldQuestionTurnID, v))
+}
+
+// QuestionTurnIDHasPrefix applies the HasPrefix predicate on the "question_turn_id" field.
+func QuestionTurnIDHasPrefix(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldHasPrefix(FieldQuestionTurnID, v))
+}
+
+// QuestionTurnIDHasSuffix applies the HasSuffix predicate on the "question_turn_id" field.
+func QuestionTurnIDHasSuffix(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldHasSuffix(FieldQuestionTurnID, v))
+}
+
+// QuestionTurnIDEqualFold applies the EqualFold predicate on the "question_turn_id" field.
+func QuestionTurnIDEqualFold(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldEqualFold(FieldQuestionTurnID, v))
+}
+
+// QuestionTurnIDContainsFold applies the ContainsFold predicate on the "question_turn_id" field.
+func QuestionTurnIDContainsFold(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldContainsFold(FieldQuestionTurnID, v))
 }
 
 // HasConversation applies the HasEdge predicate on the "conversation" edge.

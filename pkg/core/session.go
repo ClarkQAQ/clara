@@ -137,6 +137,9 @@ func (r *Run) queue(message model.Message, follow bool) error {
 		return errs.ErrConflict
 	}
 	metadata := &model.MessageMetadata{Kind: "steering", TurnID: r.ID}
+	if message.Metadata != nil {
+		metadata.QuestionID = message.Metadata.QuestionID
+	}
 	if message.Metadata != nil && message.Metadata.PlanMode != nil {
 		metadata.PlanMode = new(*message.Metadata.PlanMode)
 	}

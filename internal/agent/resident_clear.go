@@ -72,7 +72,7 @@ func (s *Service) clearClaraMessages(ctx context.Context, tx *ent.Tx, chat *ent.
 func clearClaraSubmissions(ctx context.Context, tx *ent.Tx, chat *ent.Conversation) error {
 	withWithdrawnFiles := submission.StatusEQ(submission.StatusRemoved)
 	if err := tx.Submission.Update().Where(submission.ConversationIDEQ(chat.ID), withWithdrawnFiles).
-		SetBody("").SetDraft("").SetReplyTo("").SetQuestionQuote("").SetTurnID("").SetFingerprint("").
+		SetBody("").SetDraft("").SetReplyTo("").SetQuestionQuote("").ClearQuestionReplies().SetQuestionTurnID("").SetTurnID("").SetFingerprint("").
 		SetAttachments([]byte("[]")).SetSkills([]byte("[]")).ClearComposerContent().ClearKnowledgeReferences().ClearKnowledgeContext().
 		SetSourceAgentID("").SetSourceName("").SetModelAlias("").SetReasoningEffort("").SetPlanMode(false).Exec(ctx); err != nil {
 		return err

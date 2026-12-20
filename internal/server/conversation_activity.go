@@ -64,21 +64,22 @@ func readConversationActivity(ctx context.Context, tx *ent.Tx, account string, c
 	if err != nil {
 		return nil, err
 	}
-	var running []string
+	running := make(map[string]string)
 	for _, row := range runs {
-		byID[row.ConversationID].State = string(row.State)
 		if row.State == run.StateRunning {
-			running = append(running, row.ID)
+			running[row.ConversationID] = row.ID
 		}
+		byID[row.ConversationID].State = string(row.State)
 	}
-	if len(running) != 0 {
-		waits, err := tx.QuestionWait.Query().Where(questionwait.HasConversationWith(owned), questionwait.TurnIDIn(running...),
-			questionwait.DeadlineMsEQ(0), questionwait.ResolvedAtEQ(0)).Select(questionwait.FieldConversationID).All(ctx)
-		if err != nil {
-			return nil, err
-		}
-		for _, row := range waits {
-			byID[row.ConversationID].State = "waiting_for_input"
+	waits, err := tx.QuestionWait.Query().Where(questionwait.HasConversationWith(owned), questionwait.Asynchronous(false),
+		questionwait.DeadlineMsEQ(0), questionwait.ResolvedAtEQ(0)).Select(questionwait.FieldConversationID, questionwait.FieldTurnID).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range waits {
+		chat := byID[row.ConversationID]
+		if chat.State == "" || running[row.ConversationID] == row.TurnID {
+			chat.State = "waiting_for_input"
 		}
 	}
 

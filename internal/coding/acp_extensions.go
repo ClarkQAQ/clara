@@ -5,8 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
-	"slices"
-	"strconv"
 	"strings"
 	"sync"
 
@@ -120,6 +118,22 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 		run := chat.Session.Active()
 		if run == nil || (req.RunID != "" && req.RunID != run.ID) {
 			return nil, acp.NewInvalidParams("turn is no longer active")
+		}
+		if req.Question != nil && server.ClientCapabilities().Meta[wire.QuestionCapability] == true {
+			pending, err := questionSubmission(chat.Store, *req.Question)
+			if err != nil {
+				return nil, err
+			}
+			if len(req.Question.Answers) == 0 {
+				return true, chat.Store.SkipQuestions(pending.ID)
+			}
+			if pending.Sync {
+				return nil, acp.NewInvalidParams("send a new prompt after the current turn ends")
+			}
+			if err = run.Steer(pending.Answer(req.Question.Answers)); err != nil {
+				return nil, err
+			}
+			return true, nil
 		}
 		if strings.TrimSpace(req.Text) == "" && len(req.Attachments) == 0 {
 			return nil, acp.NewInvalidParams("invalid steering input")
@@ -268,77 +282,4 @@ func (e *acpConversation) configurePrompt(ctx context.Context, req acp.PromptReq
 		return session.WithPlanning(ctx), e.chat.Call(prompt.Plan, false), nil
 	}
 	return ctx, e.chat.Call(prompt.Execute, mode == "review"), nil
-}
-
-func serveACPQuestions(ctx context.Context, server *core.ACPServer, chat *Conversation, sid string) {
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case req := <-chat.Questions.Requests:
-			respondACPQuestion(ctx, server, sid, req)
-		}
-	}
-}
-
-func respondACPQuestion(ctx context.Context, server *core.ACPServer, sid string, req QuestionRequest) {
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	go func() {
-		select {
-		case <-req.Done:
-			cancel()
-		case <-ctx.Done():
-		}
-	}()
-	schema := acp.UnstableElicitationSchema{Properties: map[string]any{}}
-	items := make([]Question, len(req.Items))
-	for i, item := range req.Items {
-		key := "q" + strconv.Itoa(i)
-		items[i] = item
-		items[i].ID = key
-		field := map[string]any{"type": "string", "title": item.Prompt(), "maxLength": 4096}
-		if len(item.Options) != 0 {
-			values := []string{}
-			for _, option := range item.Options {
-				if option.Label != "Other" {
-					values = append(values, option.Label)
-				}
-			}
-			field["enum"] = append(values, "Other")
-			schema.Properties[key+".other"] = map[string]any{"type": "string", "title": "Custom answer", "maxLength": 4096}
-		}
-		schema.Properties[key] = field
-		schema.Properties[key+".notes"] = map[string]any{"type": "string", "title": "Notes", "maxLength": 4096}
-		schema.Required = append(schema.Required, key)
-	}
-	form := acp.NewUnstableCreateElicitationRequestForm(schema)
-	form.Form.Message = "Clara Code needs your input to continue."
-	form.Form.Meta = map[string]any{wire.Namespace + "sessionId": sid, wire.Namespace + "questions": items}
-	result, err := server.ElicitForm(ctx, form)
-	var answers map[string]string
-	if err == nil && result.Accept != nil {
-		answers = make(map[string]string)
-		for i, item := range req.Items {
-			key := items[i].ID
-			value, _ := result.Accept.Content[key].(string)
-			if len(item.Options) > 0 {
-				if value == "Other" {
-					value, _ = result.Accept.Content[key+".other"].(string)
-				} else if !slices.ContainsFunc(item.Options, func(o QuestionOption) bool { return o.Label == value }) {
-					continue
-				}
-			}
-			if strings.TrimSpace(value) == "" || len(value) > 4096 {
-				continue
-			}
-			notes, _ := result.Accept.Content[key+".notes"].(string)
-			body, _ := json.Marshal(QuestionAnswer{Answers: []string{value}, Notes: notes})
-			answers[item.ID] = string(body)
-		}
-	}
-	select {
-	case req.Answer <- answers:
-	case <-ctx.Done():
-	}
 }

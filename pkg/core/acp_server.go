@@ -18,7 +18,11 @@ import (
 	"clara/pkg/model"
 )
 
+// ErrPromptHandled indicates a client command completed without starting a run.
+var ErrPromptHandled = errors.New("prompt handled")
+
 type ACPBinding struct {
+	Replay        func(context.Context, []model.Message) error
 	Session       *Session
 	PrepareInput  func(context.Context, []model.Message) ([]model.Message, error)
 	PreparePrompt func(context.Context, sdk.PromptRequest, []model.Message) ([]model.Message, error)
@@ -322,7 +326,14 @@ func (s *ACPServer) LoadSession(ctx context.Context, req sdk.LoadSessionRequest)
 	if err != nil {
 		return sdk.LoadSessionResponse{}, err
 	}
-	for _, msg := range binding.Session.Messages() {
+	history := binding.Session.Messages()
+	if binding.Replay != nil {
+		if err := binding.Replay(ctx, history); err != nil {
+			return sdk.LoadSessionResponse{}, err
+		}
+		history = nil
+	}
+	for _, msg := range history {
 		if msg.Role == model.MessageRoleUser && msg.Metadata != nil && msg.Metadata.Kind == model.MessageKindInternalTurn {
 			continue
 		}
@@ -340,7 +351,7 @@ func (s *ACPServer) LoadSession(ctx context.Context, req sdk.LoadSessionRequest)
 			default:
 				continue
 			}
-			if err := s.send(ctx, req.SessionId, update); err != nil {
+			if err := s.SendUpdate(ctx, req.SessionId, update); err != nil {
 				return sdk.LoadSessionResponse{}, err
 			}
 		}
@@ -370,6 +381,9 @@ func (s *ACPServer) Prompt(ctx context.Context, req sdk.PromptRequest) (sdk.Prom
 	var err error
 	if binding.ConfigurePrompt != nil {
 		ctx, call, err = binding.ConfigurePrompt(ctx, req)
+		if errors.Is(err, ErrPromptHandled) {
+			return sdk.PromptResponse{StopReason: sdk.StopReasonEndTurn}, nil
+		}
 		if err != nil {
 			return sdk.PromptResponse{}, err
 		}
@@ -377,14 +391,15 @@ func (s *ACPServer) Prompt(ctx context.Context, req sdk.PromptRequest) (sdk.Prom
 		call = binding.Configure(ctx)
 	}
 	var messages []model.Message
-	if len(req.Prompt) > 0 || binding.ConfigurePrompt == nil || len(call.Messages) == 0 {
+	answer := len(call.Messages) == 1 && call.Messages[0].Metadata != nil && call.Messages[0].Metadata.QuestionID != ""
+	if len(call.Messages) == 0 || binding.ConfigurePrompt == nil || len(req.Prompt) > 0 && !answer {
 		message, err := fromContent(req.Prompt, s.config.Images)
 		if err != nil {
 			return sdk.PromptResponse{}, sdk.NewInvalidParams(err.Error())
 		}
 		messages = []model.Message{message}
 	}
-	if binding.PreparePrompt != nil {
+	if len(messages) > 0 && binding.PreparePrompt != nil {
 		messages, err = binding.PreparePrompt(ctx, req, messages)
 	} else if binding.PrepareInput != nil {
 		messages, err = binding.PrepareInput(ctx, messages)
@@ -409,9 +424,9 @@ func (s *ACPServer) Prompt(ctx context.Context, req sdk.PromptRequest) (sdk.Prom
 		var err error
 		switch part.Type {
 		case model.StreamPartTypeTextDelta:
-			err = s.send(ctx, req.SessionId, sdk.UpdateAgentMessageText(part.Delta))
+			err = s.SendUpdate(ctx, req.SessionId, sdk.UpdateAgentMessageText(part.Delta))
 		case model.StreamPartTypeReasoningDelta:
-			err = s.send(ctx, req.SessionId, sdk.UpdateAgentThoughtText(part.Delta))
+			err = s.SendUpdate(ctx, req.SessionId, sdk.UpdateAgentThoughtText(part.Delta))
 		}
 		if err == nil && chunk != nil {
 			return chunk(part)
@@ -426,7 +441,7 @@ func (s *ACPServer) Prompt(ctx context.Context, req sdk.PromptRequest) (sdk.Prom
 		if binding.ToolMeta != nil {
 			update.ToolCall.Meta = binding.ToolMeta(item)
 		}
-		err := s.send(ctx, req.SessionId, update)
+		err := s.SendUpdate(ctx, req.SessionId, update)
 		if err == nil && start != nil {
 			return start(item)
 		}
@@ -438,14 +453,14 @@ func (s *ACPServer) Prompt(ctx context.Context, req sdk.PromptRequest) (sdk.Prom
 			status = sdk.ToolCallStatusFailed
 		}
 		body, _ := json.Marshal(item.Result)
-		err := s.send(ctx, req.SessionId, sdk.UpdateToolCall(sdk.ToolCallId(item.ToolCallID), sdk.WithUpdateStatus(status),
+		err := s.SendUpdate(ctx, req.SessionId, sdk.UpdateToolCall(sdk.ToolCallId(item.ToolCallID), sdk.WithUpdateStatus(status),
 			sdk.WithUpdateContent([]sdk.ToolCallContent{sdk.ToolContent(sdk.TextBlock(string(body)))})))
 		if err == nil && finish != nil {
 			err = finish(item)
 		}
 		if err == nil && status == sdk.ToolCallStatusCompleted && item.ToolName == "update_plan" && binding.Plan != nil {
 			if entries := binding.Plan(ctx); entries != nil {
-				err = s.send(ctx, req.SessionId, sdk.UpdatePlan(entries...))
+				err = s.SendUpdate(ctx, req.SessionId, sdk.UpdatePlan(entries...))
 			}
 		}
 		return err
@@ -546,7 +561,7 @@ func (s *ACPServer) lookup(id sdk.SessionId) (acpSession, bool) {
 	return binding, ok
 }
 
-func (s *ACPServer) send(ctx context.Context, id sdk.SessionId, update sdk.SessionUpdate) error {
+func (s *ACPServer) SendUpdate(ctx context.Context, id sdk.SessionId, update sdk.SessionUpdate) error {
 	s.mu.Lock()
 	conn := s.conn
 	s.mu.Unlock()

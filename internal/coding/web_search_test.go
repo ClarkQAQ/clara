@@ -73,7 +73,7 @@ base_url = "https://example.com"
 				Models: func(context.Context, string) (model.LanguageModel, error) { return DemoModel{}, nil },
 			}
 			store := session.New(home, session.Meta{Project: ws.Root, Cwd: ws.Cwd, Model: "demo"})
-			conv, err := host.Open(t.Context(), ws, store, nil, nil)
+			conv, err := host.Open(t.Context(), ws, store, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

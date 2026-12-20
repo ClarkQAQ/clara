@@ -166,7 +166,7 @@ func TestRequestWindowPrefixSurvivesTurnsRuleChangesAndResume(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			resumed, err := host.Open(t.Context(), workspace, store, NewQuestions(), nil)
+			resumed, err := host.Open(t.Context(), workspace, store, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -193,7 +193,7 @@ func TestRequestWindowPrefixSurvivesTurnsRuleChangesAndResume(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				branch, err := host.Open(t.Context(), workspace, child, NewQuestions(), nil)
+				branch, err := host.Open(t.Context(), workspace, child, nil)
 				if err != nil {
 					t.Fatal(err)
 				}

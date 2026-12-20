@@ -51,7 +51,7 @@ function isProgress(event: Event) {
   return event.kind === 'progress' || event.kind === 'step.text'
 }
 
-type ProcessSection = {key: string; message?: Event; details: ProcessItem[]}
+type ProcessSection = {key: string; message?: Event; question?: Extract<ProcessItem, {kind: 'question'}>; details: ProcessItem[]}
 
 function processSections(items: ProcessItem[], beforePage: bigint) {
   let section: ProcessSection = {key: 'start', details: []}
@@ -59,6 +59,11 @@ function processSections(items: ProcessItem[], beforePage: bigint) {
   let awaitingProgress = true
   const lastSteer = items.findLastIndex(item => item.kind === 'activity' && item.event.kind === 'steer')
   for (const [index, item] of items.entries()) {
+    if (item.kind === 'question') {
+      section = {key: String(item.event.sequence), question: item, details: []}
+      sections.push(section)
+      continue
+    }
     if (item.kind === 'activity') {
       const {event} = item
       const steer = event.kind === 'steer'

@@ -120,13 +120,16 @@ func sections(config Config, has map[string]bool) (stable, workflow []string) {
 			workflow = append(workflow, core.Persistent)
 		}
 	}
+	if !config.Subagent && has["request_user_input"] && has["request_user_input_async"] {
+		workflow = append(workflow, "questions")
+	}
 	if config.Mode == Plan {
 		workflow = append(workflow, "exploration")
 		if config.Subagent {
 			return stable, append(workflow, "plan_child")
 		}
 		workflow = append(workflow, "plan")
-		if has["request_user_input"] {
+		if has["request_user_input"] && !has["request_user_input_async"] {
 			workflow = append(workflow, "plan_questions")
 		}
 		return stable, workflow

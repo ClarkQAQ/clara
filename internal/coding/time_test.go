@@ -132,7 +132,7 @@ func TestClockRefreshesAfterCompactionForkAndResume(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	branch, err := host.Open(t.Context(), c.Workspace, fork, nil, nil)
+	branch, err := host.Open(t.Context(), c.Workspace, fork, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +146,7 @@ func TestClockRefreshesAfterCompactionForkAndResume(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resumed, err := host.Open(t.Context(), c.Workspace, store, nil, nil)
+	resumed, err := host.Open(t.Context(), c.Workspace, store, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

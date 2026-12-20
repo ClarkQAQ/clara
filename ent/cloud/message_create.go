@@ -11,6 +11,7 @@ import (
 	"clara/ent/cloud/turninput"
 	"clara/internal/channel/wire"
 	"clara/internal/composer"
+	"clara/pkg/tool"
 	"context"
 	"encoding/json/jsontext"
 	"errors"
@@ -238,6 +239,12 @@ func (_c *MessageCreate) SetNillableQuestionQuote(v *string) *MessageCreate {
 	if v != nil {
 		_c.SetQuestionQuote(*v)
 	}
+	return _c
+}
+
+// SetQuestionReplies sets the "question_replies" field.
+func (_c *MessageCreate) SetQuestionReplies(v tool.QuestionReplies) *MessageCreate {
+	_c.mutation.SetQuestionReplies(v)
 	return _c
 }
 
@@ -623,6 +630,10 @@ func (_c *MessageCreate) createSpec() (*Message, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.QuestionQuote(); ok {
 		_spec.SetField(message.FieldQuestionQuote, field.TypeString, value)
 		_node.QuestionQuote = value
+	}
+	if value, ok := _c.mutation.QuestionReplies(); ok {
+		_spec.SetField(message.FieldQuestionReplies, field.TypeJSON, value)
+		_node.QuestionReplies = value
 	}
 	if value, ok := _c.mutation.Feedback(); ok {
 		_spec.SetField(message.FieldFeedback, field.TypeInt64, value)
@@ -1065,6 +1076,24 @@ func (u *MessageUpsert) UpdateQuestionQuote() *MessageUpsert {
 	return u
 }
 
+// SetQuestionReplies sets the "question_replies" field.
+func (u *MessageUpsert) SetQuestionReplies(v tool.QuestionReplies) *MessageUpsert {
+	u.Set(message.FieldQuestionReplies, v)
+	return u
+}
+
+// UpdateQuestionReplies sets the "question_replies" field to the value that was provided on create.
+func (u *MessageUpsert) UpdateQuestionReplies() *MessageUpsert {
+	u.SetExcluded(message.FieldQuestionReplies)
+	return u
+}
+
+// ClearQuestionReplies clears the value of the "question_replies" field.
+func (u *MessageUpsert) ClearQuestionReplies() *MessageUpsert {
+	u.SetNull(message.FieldQuestionReplies)
+	return u
+}
+
 // SetFeedback sets the "feedback" field.
 func (u *MessageUpsert) SetFeedback(v int64) *MessageUpsert {
 	u.Set(message.FieldFeedback, v)
@@ -1496,6 +1525,27 @@ func (u *MessageUpsertOne) SetQuestionQuote(v string) *MessageUpsertOne {
 func (u *MessageUpsertOne) UpdateQuestionQuote() *MessageUpsertOne {
 	return u.Update(func(s *MessageUpsert) {
 		s.UpdateQuestionQuote()
+	})
+}
+
+// SetQuestionReplies sets the "question_replies" field.
+func (u *MessageUpsertOne) SetQuestionReplies(v tool.QuestionReplies) *MessageUpsertOne {
+	return u.Update(func(s *MessageUpsert) {
+		s.SetQuestionReplies(v)
+	})
+}
+
+// UpdateQuestionReplies sets the "question_replies" field to the value that was provided on create.
+func (u *MessageUpsertOne) UpdateQuestionReplies() *MessageUpsertOne {
+	return u.Update(func(s *MessageUpsert) {
+		s.UpdateQuestionReplies()
+	})
+}
+
+// ClearQuestionReplies clears the value of the "question_replies" field.
+func (u *MessageUpsertOne) ClearQuestionReplies() *MessageUpsertOne {
+	return u.Update(func(s *MessageUpsert) {
+		s.ClearQuestionReplies()
 	})
 }
 
@@ -2102,6 +2152,27 @@ func (u *MessageUpsertBulk) SetQuestionQuote(v string) *MessageUpsertBulk {
 func (u *MessageUpsertBulk) UpdateQuestionQuote() *MessageUpsertBulk {
 	return u.Update(func(s *MessageUpsert) {
 		s.UpdateQuestionQuote()
+	})
+}
+
+// SetQuestionReplies sets the "question_replies" field.
+func (u *MessageUpsertBulk) SetQuestionReplies(v tool.QuestionReplies) *MessageUpsertBulk {
+	return u.Update(func(s *MessageUpsert) {
+		s.SetQuestionReplies(v)
+	})
+}
+
+// UpdateQuestionReplies sets the "question_replies" field to the value that was provided on create.
+func (u *MessageUpsertBulk) UpdateQuestionReplies() *MessageUpsertBulk {
+	return u.Update(func(s *MessageUpsert) {
+		s.UpdateQuestionReplies()
+	})
+}
+
+// ClearQuestionReplies clears the value of the "question_replies" field.
+func (u *MessageUpsertBulk) ClearQuestionReplies() *MessageUpsertBulk {
+	return u.Update(func(s *MessageUpsert) {
+		s.ClearQuestionReplies()
 	})
 }
 

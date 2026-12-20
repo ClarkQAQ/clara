@@ -8827,6 +8827,14 @@
               "$ref": "#/definitions/v1ComposerContent"
             }
           ]
+        },
+        "questionReplies": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1QuestionReply"
+          },
+          "description": "Submitted question and answer pairs in original order."
         }
       },
       "description": "A visible message in the conversation timeline with its associated metadata."
@@ -14617,6 +14625,21 @@
         }
       }
     },
+    "v1QuestionReply": {
+      "type": "object",
+      "properties": {
+        "questionItemId": {
+          "type": "string"
+        },
+        "question": {
+          "type": "string"
+        },
+        "answer": {
+          "type": "string"
+        }
+      },
+      "description": "One response in a submitted group."
+    },
     "v1QueuedMessage": {
       "type": "object",
       "properties": {
@@ -14695,6 +14718,14 @@
               "$ref": "#/definitions/v1ComposerContent"
             }
           ]
+        },
+        "questionReplies": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1QuestionReply"
+          },
+          "description": "Submitted question and answer pairs in original order."
         }
       },
       "description": "A queued message with its editing data."

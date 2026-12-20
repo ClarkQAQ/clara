@@ -99,6 +99,7 @@ import (
 	"clara/ent/cloud/usagemonth"
 	"clara/internal/channel/wire"
 	"clara/internal/composer"
+	"clara/pkg/tool"
 	"context"
 	"encoding/json/jsontext"
 	"errors"
@@ -50708,6 +50709,8 @@ type MessageMutation struct {
 	source_name                    *string
 	callback                       *string
 	question_quote                 *string
+	question_replies               *tool.QuestionReplies
+	appendquestion_replies         tool.QuestionReplies
 	feedback                       *int64
 	addfeedback                    *int64
 	feedback_revision              *int64
@@ -51774,6 +51777,71 @@ func (m *MessageMutation) ResetQuestionQuote() {
 	m.question_quote = nil
 }
 
+// SetQuestionReplies sets the "question_replies" field.
+func (m *MessageMutation) SetQuestionReplies(tr tool.QuestionReplies) {
+	m.question_replies = &tr
+	m.appendquestion_replies = nil
+}
+
+// QuestionReplies returns the value of the "question_replies" field in the mutation.
+func (m *MessageMutation) QuestionReplies() (r tool.QuestionReplies, exists bool) {
+	v := m.question_replies
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldQuestionReplies returns the old "question_replies" field's value of the Message entity.
+// If the Message object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MessageMutation) OldQuestionReplies(ctx context.Context) (v tool.QuestionReplies, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldQuestionReplies is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldQuestionReplies requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldQuestionReplies: %w", err)
+	}
+	return oldValue.QuestionReplies, nil
+}
+
+// AppendQuestionReplies adds tr to the "question_replies" field.
+func (m *MessageMutation) AppendQuestionReplies(tr tool.QuestionReplies) {
+	m.appendquestion_replies = append(m.appendquestion_replies, tr...)
+}
+
+// AppendedQuestionReplies returns the list of values that were appended to the "question_replies" field in this mutation.
+func (m *MessageMutation) AppendedQuestionReplies() (tool.QuestionReplies, bool) {
+	if len(m.appendquestion_replies) == 0 {
+		return nil, false
+	}
+	return m.appendquestion_replies, true
+}
+
+// ClearQuestionReplies clears the value of the "question_replies" field.
+func (m *MessageMutation) ClearQuestionReplies() {
+	m.question_replies = nil
+	m.appendquestion_replies = nil
+	m.clearedFields[message.FieldQuestionReplies] = struct{}{}
+}
+
+// QuestionRepliesCleared returns if the "question_replies" field was cleared in this mutation.
+func (m *MessageMutation) QuestionRepliesCleared() bool {
+	_, ok := m.clearedFields[message.FieldQuestionReplies]
+	return ok
+}
+
+// ResetQuestionReplies resets all changes to the "question_replies" field.
+func (m *MessageMutation) ResetQuestionReplies() {
+	m.question_replies = nil
+	m.appendquestion_replies = nil
+	delete(m.clearedFields, message.FieldQuestionReplies)
+}
+
 // SetFeedback sets the "feedback" field.
 func (m *MessageMutation) SetFeedback(i int64) {
 	m.feedback = &i
@@ -52133,7 +52201,7 @@ func (m *MessageMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *MessageMutation) Fields() []string {
-	fields := make([]string, 0, 24)
+	fields := make([]string, 0, 25)
 	if m.key != nil {
 		fields = append(fields, message.FieldKey)
 	}
@@ -52200,6 +52268,9 @@ func (m *MessageMutation) Fields() []string {
 	if m.question_quote != nil {
 		fields = append(fields, message.FieldQuestionQuote)
 	}
+	if m.question_replies != nil {
+		fields = append(fields, message.FieldQuestionReplies)
+	}
 	if m.feedback != nil {
 		fields = append(fields, message.FieldFeedback)
 	}
@@ -52258,6 +52329,8 @@ func (m *MessageMutation) Field(name string) (ent.Value, bool) {
 		return m.Callback()
 	case message.FieldQuestionQuote:
 		return m.QuestionQuote()
+	case message.FieldQuestionReplies:
+		return m.QuestionReplies()
 	case message.FieldFeedback:
 		return m.Feedback()
 	case message.FieldFeedbackRevision:
@@ -52315,6 +52388,8 @@ func (m *MessageMutation) OldField(ctx context.Context, name string) (ent.Value,
 		return m.OldCallback(ctx)
 	case message.FieldQuestionQuote:
 		return m.OldQuestionQuote(ctx)
+	case message.FieldQuestionReplies:
+		return m.OldQuestionReplies(ctx)
 	case message.FieldFeedback:
 		return m.OldFeedback(ctx)
 	case message.FieldFeedbackRevision:
@@ -52482,6 +52557,13 @@ func (m *MessageMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetQuestionQuote(v)
 		return nil
+	case message.FieldQuestionReplies:
+		v, ok := value.(tool.QuestionReplies)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetQuestionReplies(v)
+		return nil
 	case message.FieldFeedback:
 		v, ok := value.(int64)
 		if !ok {
@@ -52580,6 +52662,9 @@ func (m *MessageMutation) ClearedFields() []string {
 	if m.FieldCleared(message.FieldChannelSource) {
 		fields = append(fields, message.FieldChannelSource)
 	}
+	if m.FieldCleared(message.FieldQuestionReplies) {
+		fields = append(fields, message.FieldQuestionReplies)
+	}
 	return fields
 }
 
@@ -52608,6 +52693,9 @@ func (m *MessageMutation) ClearField(name string) error {
 		return nil
 	case message.FieldChannelSource:
 		m.ClearChannelSource()
+		return nil
+	case message.FieldQuestionReplies:
+		m.ClearQuestionReplies()
 		return nil
 	}
 	return fmt.Errorf("unknown Message nullable field %s", name)
@@ -52682,6 +52770,9 @@ func (m *MessageMutation) ResetField(name string) error {
 		return nil
 	case message.FieldQuestionQuote:
 		m.ResetQuestionQuote()
+		return nil
+	case message.FieldQuestionReplies:
+		m.ResetQuestionReplies()
 		return nil
 	case message.FieldFeedback:
 		m.ResetFeedback()
@@ -58473,6 +58564,7 @@ type QuestionWaitMutation struct {
 	call_id             *string
 	deadline_ms         *int64
 	adddeadline_ms      *int64
+	asynchronous        *bool
 	resolved_at         *int64
 	addresolved_at      *int64
 	answers             *string
@@ -58790,6 +58882,42 @@ func (m *QuestionWaitMutation) ResetDeadlineMs() {
 	m.adddeadline_ms = nil
 }
 
+// SetAsynchronous sets the "asynchronous" field.
+func (m *QuestionWaitMutation) SetAsynchronous(b bool) {
+	m.asynchronous = &b
+}
+
+// Asynchronous returns the value of the "asynchronous" field in the mutation.
+func (m *QuestionWaitMutation) Asynchronous() (r bool, exists bool) {
+	v := m.asynchronous
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAsynchronous returns the old "asynchronous" field's value of the QuestionWait entity.
+// If the QuestionWait object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *QuestionWaitMutation) OldAsynchronous(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAsynchronous is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAsynchronous requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAsynchronous: %w", err)
+	}
+	return oldValue.Asynchronous, nil
+}
+
+// ResetAsynchronous resets all changes to the "asynchronous" field.
+func (m *QuestionWaitMutation) ResetAsynchronous() {
+	m.asynchronous = nil
+}
+
 // SetResolvedAt sets the "resolved_at" field.
 func (m *QuestionWaitMutation) SetResolvedAt(i int64) {
 	m.resolved_at = &i
@@ -58983,7 +59111,7 @@ func (m *QuestionWaitMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *QuestionWaitMutation) Fields() []string {
-	fields := make([]string, 0, 7)
+	fields := make([]string, 0, 8)
 	if m.event != nil {
 		fields = append(fields, questionwait.FieldEventSequence)
 	}
@@ -58998,6 +59126,9 @@ func (m *QuestionWaitMutation) Fields() []string {
 	}
 	if m.deadline_ms != nil {
 		fields = append(fields, questionwait.FieldDeadlineMs)
+	}
+	if m.asynchronous != nil {
+		fields = append(fields, questionwait.FieldAsynchronous)
 	}
 	if m.resolved_at != nil {
 		fields = append(fields, questionwait.FieldResolvedAt)
@@ -59023,6 +59154,8 @@ func (m *QuestionWaitMutation) Field(name string) (ent.Value, bool) {
 		return m.CallID()
 	case questionwait.FieldDeadlineMs:
 		return m.DeadlineMs()
+	case questionwait.FieldAsynchronous:
+		return m.Asynchronous()
 	case questionwait.FieldResolvedAt:
 		return m.ResolvedAt()
 	case questionwait.FieldAnswers:
@@ -59046,6 +59179,8 @@ func (m *QuestionWaitMutation) OldField(ctx context.Context, name string) (ent.V
 		return m.OldCallID(ctx)
 	case questionwait.FieldDeadlineMs:
 		return m.OldDeadlineMs(ctx)
+	case questionwait.FieldAsynchronous:
+		return m.OldAsynchronous(ctx)
 	case questionwait.FieldResolvedAt:
 		return m.OldResolvedAt(ctx)
 	case questionwait.FieldAnswers:
@@ -59093,6 +59228,13 @@ func (m *QuestionWaitMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetDeadlineMs(v)
+		return nil
+	case questionwait.FieldAsynchronous:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAsynchronous(v)
 		return nil
 	case questionwait.FieldResolvedAt:
 		v, ok := value.(int64)
@@ -59198,6 +59340,9 @@ func (m *QuestionWaitMutation) ResetField(name string) error {
 		return nil
 	case questionwait.FieldDeadlineMs:
 		m.ResetDeadlineMs()
+		return nil
+	case questionwait.FieldAsynchronous:
+		m.ResetAsynchronous()
 		return nil
 	case questionwait.FieldResolvedAt:
 		m.ResetResolvedAt()
@@ -77105,6 +77250,9 @@ type SubmissionMutation struct {
 	source_agent_id            *string
 	source_name                *string
 	question_quote             *string
+	question_replies           *tool.QuestionReplies
+	appendquestion_replies     tool.QuestionReplies
+	question_turn_id           *string
 	clearedFields              map[string]struct{}
 	conversation               *string
 	clearedconversation        bool
@@ -78238,6 +78386,107 @@ func (m *SubmissionMutation) ResetQuestionQuote() {
 	m.question_quote = nil
 }
 
+// SetQuestionReplies sets the "question_replies" field.
+func (m *SubmissionMutation) SetQuestionReplies(tr tool.QuestionReplies) {
+	m.question_replies = &tr
+	m.appendquestion_replies = nil
+}
+
+// QuestionReplies returns the value of the "question_replies" field in the mutation.
+func (m *SubmissionMutation) QuestionReplies() (r tool.QuestionReplies, exists bool) {
+	v := m.question_replies
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldQuestionReplies returns the old "question_replies" field's value of the Submission entity.
+// If the Submission object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SubmissionMutation) OldQuestionReplies(ctx context.Context) (v tool.QuestionReplies, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldQuestionReplies is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldQuestionReplies requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldQuestionReplies: %w", err)
+	}
+	return oldValue.QuestionReplies, nil
+}
+
+// AppendQuestionReplies adds tr to the "question_replies" field.
+func (m *SubmissionMutation) AppendQuestionReplies(tr tool.QuestionReplies) {
+	m.appendquestion_replies = append(m.appendquestion_replies, tr...)
+}
+
+// AppendedQuestionReplies returns the list of values that were appended to the "question_replies" field in this mutation.
+func (m *SubmissionMutation) AppendedQuestionReplies() (tool.QuestionReplies, bool) {
+	if len(m.appendquestion_replies) == 0 {
+		return nil, false
+	}
+	return m.appendquestion_replies, true
+}
+
+// ClearQuestionReplies clears the value of the "question_replies" field.
+func (m *SubmissionMutation) ClearQuestionReplies() {
+	m.question_replies = nil
+	m.appendquestion_replies = nil
+	m.clearedFields[submission.FieldQuestionReplies] = struct{}{}
+}
+
+// QuestionRepliesCleared returns if the "question_replies" field was cleared in this mutation.
+func (m *SubmissionMutation) QuestionRepliesCleared() bool {
+	_, ok := m.clearedFields[submission.FieldQuestionReplies]
+	return ok
+}
+
+// ResetQuestionReplies resets all changes to the "question_replies" field.
+func (m *SubmissionMutation) ResetQuestionReplies() {
+	m.question_replies = nil
+	m.appendquestion_replies = nil
+	delete(m.clearedFields, submission.FieldQuestionReplies)
+}
+
+// SetQuestionTurnID sets the "question_turn_id" field.
+func (m *SubmissionMutation) SetQuestionTurnID(s string) {
+	m.question_turn_id = &s
+}
+
+// QuestionTurnID returns the value of the "question_turn_id" field in the mutation.
+func (m *SubmissionMutation) QuestionTurnID() (r string, exists bool) {
+	v := m.question_turn_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldQuestionTurnID returns the old "question_turn_id" field's value of the Submission entity.
+// If the Submission object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SubmissionMutation) OldQuestionTurnID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldQuestionTurnID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldQuestionTurnID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldQuestionTurnID: %w", err)
+	}
+	return oldValue.QuestionTurnID, nil
+}
+
+// ResetQuestionTurnID resets all changes to the "question_turn_id" field.
+func (m *SubmissionMutation) ResetQuestionTurnID() {
+	m.question_turn_id = nil
+}
+
 // ClearConversation clears the "conversation" edge to the Conversation entity.
 func (m *SubmissionMutation) ClearConversation() {
 	m.clearedconversation = true
@@ -78299,7 +78548,7 @@ func (m *SubmissionMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *SubmissionMutation) Fields() []string {
-	fields := make([]string, 0, 25)
+	fields := make([]string, 0, 27)
 	if m.key != nil {
 		fields = append(fields, submission.FieldKey)
 	}
@@ -78375,6 +78624,12 @@ func (m *SubmissionMutation) Fields() []string {
 	if m.question_quote != nil {
 		fields = append(fields, submission.FieldQuestionQuote)
 	}
+	if m.question_replies != nil {
+		fields = append(fields, submission.FieldQuestionReplies)
+	}
+	if m.question_turn_id != nil {
+		fields = append(fields, submission.FieldQuestionTurnID)
+	}
 	return fields
 }
 
@@ -78433,6 +78688,10 @@ func (m *SubmissionMutation) Field(name string) (ent.Value, bool) {
 		return m.SourceName()
 	case submission.FieldQuestionQuote:
 		return m.QuestionQuote()
+	case submission.FieldQuestionReplies:
+		return m.QuestionReplies()
+	case submission.FieldQuestionTurnID:
+		return m.QuestionTurnID()
 	}
 	return nil, false
 }
@@ -78492,6 +78751,10 @@ func (m *SubmissionMutation) OldField(ctx context.Context, name string) (ent.Val
 		return m.OldSourceName(ctx)
 	case submission.FieldQuestionQuote:
 		return m.OldQuestionQuote(ctx)
+	case submission.FieldQuestionReplies:
+		return m.OldQuestionReplies(ctx)
+	case submission.FieldQuestionTurnID:
+		return m.OldQuestionTurnID(ctx)
 	}
 	return nil, fmt.Errorf("unknown Submission field %s", name)
 }
@@ -78676,6 +78939,20 @@ func (m *SubmissionMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetQuestionQuote(v)
 		return nil
+	case submission.FieldQuestionReplies:
+		v, ok := value.(tool.QuestionReplies)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetQuestionReplies(v)
+		return nil
+	case submission.FieldQuestionTurnID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetQuestionTurnID(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Submission field %s", name)
 }
@@ -78730,6 +79007,9 @@ func (m *SubmissionMutation) ClearedFields() []string {
 	if m.FieldCleared(submission.FieldKnowledgeContext) {
 		fields = append(fields, submission.FieldKnowledgeContext)
 	}
+	if m.FieldCleared(submission.FieldQuestionReplies) {
+		fields = append(fields, submission.FieldQuestionReplies)
+	}
 	return fields
 }
 
@@ -78752,6 +79032,9 @@ func (m *SubmissionMutation) ClearField(name string) error {
 		return nil
 	case submission.FieldKnowledgeContext:
 		m.ClearKnowledgeContext()
+		return nil
+	case submission.FieldQuestionReplies:
+		m.ClearQuestionReplies()
 		return nil
 	}
 	return fmt.Errorf("unknown Submission nullable field %s", name)
@@ -78835,6 +79118,12 @@ func (m *SubmissionMutation) ResetField(name string) error {
 		return nil
 	case submission.FieldQuestionQuote:
 		m.ResetQuestionQuote()
+		return nil
+	case submission.FieldQuestionReplies:
+		m.ResetQuestionReplies()
+		return nil
+	case submission.FieldQuestionTurnID:
+		m.ResetQuestionTurnID()
 		return nil
 	}
 	return fmt.Errorf("unknown Submission field %s", name)

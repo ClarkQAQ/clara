@@ -169,7 +169,7 @@ func TestRelativeFilesStartAtCwdAndLegacySessionsMigrate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reopened, err := host.Open(t.Context(), c.Workspace, store, NewQuestions(), nil)
+	reopened, err := host.Open(t.Context(), c.Workspace, store, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -35,7 +35,7 @@ func TestCloudPlanAfterSynchronousQuestion(t *testing.T) {
 					), nil
 				}
 				requirePromptText(t, promptLayerText(call, model.MessageRoleDeveloper), "Current mode: plan", "# Ultra", "<proposed_plan>", "</proposed_plan>")
-				if result, ok := questionTestResults(call)["ask"].(model.ToolResultOutputContentText); !ok || result.Text != `{"target":"Phone"}` {
+				if result, ok := questionTestResults(call)["ask"].(model.ToolResultOutputContentText); !ok || !strings.Contains(result.Text, `"status":"posted"`) || !strings.Contains(promptLayerText(call, model.MessageRoleUser), `"answer":"Phone"`) {
 					t.Errorf("recovered answer = %+v", result)
 				}
 				if format == "plain" {
@@ -67,10 +67,11 @@ func TestCloudPlanAfterSynchronousQuestion(t *testing.T) {
 			if err := s.Answer(ctx, "one", chat.ID, input.TurnID, questions[0].ID, map[string]string{"target": "Phone"}, options); err != nil {
 				t.Fatal(err)
 			}
-			if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+			next := nextJob(t, s, chat.ID)
+			if err := s.run(ctx, next); err != nil {
 				t.Fatal(err)
 			}
-			key := answerMessageKey(input.TurnID)
+			key := answerMessageKey(next.turn)
 			if format == "plain" {
 				countTest(t, 0, s.DB.ConversationPlan.Query())
 				before, err := workingContext(ctx, s.DB.Client, chat.ID)
@@ -90,7 +91,7 @@ func TestCloudPlanAfterSynchronousQuestion(t *testing.T) {
 				countTest(t, 1, s.DB.Message.Query().Where(message.KeyEQ(key), message.BodyEQ(markdown), message.PlanProposalEQ(true)))
 			}
 			countTest(t, 1, s.DB.Event.Query().Where(event.KindEQ("plan.changed")))
-			countTest(t, 1, s.DB.Run.Query().Where(run.ConversationIDEQ(chat.ID)))
+			countTest(t, 2, s.DB.Run.Query().Where(run.ConversationIDEQ(chat.ID)))
 			pending, err := s.DB.ConversationPlan.Get(ctx, key)
 			if err != nil || pending.State != planPending || pending.Markdown != markdown || len(fixture.calls) != 2 {
 				t.Fatalf("pending plan = %+v, model calls = %d, err = %v", pending, len(fixture.calls), err)

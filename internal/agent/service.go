@@ -1114,7 +1114,7 @@ func withoutSynchronousQuestion() predicate.Run {
 		wait := entsql.Table(questionwait.Table)
 		pending := entsql.Dialect(selector.Dialect()).Select(wait.C(questionwait.FieldID)).From(wait).
 			Where(entsql.And(entsql.ColumnsEQ(wait.C(questionwait.FieldTurnID), selector.C(run.FieldID)),
-				entsql.EQ(wait.C(questionwait.FieldDeadlineMs), 0), entsql.EQ(wait.C(questionwait.FieldResolvedAt), 0)))
+				entsql.EQ(wait.C(questionwait.FieldAsynchronous), false), entsql.EQ(wait.C(questionwait.FieldDeadlineMs), 0), entsql.EQ(wait.C(questionwait.FieldResolvedAt), 0)))
 		selector.Where(entsql.NotExists(pending))
 	}
 }

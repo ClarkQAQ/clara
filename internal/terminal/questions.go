@@ -1,25 +1,35 @@
 package terminal
 
 import (
-	"encoding/json"
+	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
 
 	"clara/internal/coding"
+	session "clara/internal/store/code"
+	wire "clara/pkg/appwire"
+	"clara/pkg/core"
+	"clara/pkg/core/prompt"
+	"clara/pkg/model"
+	"clara/pkg/util/errs"
 )
 
 const noneOfTheAbove = "None of the above"
 
 type questionDraft struct {
-	selected      int
-	notes         editor
-	keepNotesOpen bool
-	answered      bool
+	selected                    int
+	notes                       editor
+	keepNotesOpen               bool
+	answered, skipped, explicit bool
 }
 
 type questionForm struct {
-	request    coding.QuestionRequest
+	request    wire.QuestionSet
+	pending    session.PendingQuestion
+	answers    map[string]string
+	hidden     bool
 	drafts     []questionDraft
 	index      int
 	notesMode  bool
@@ -28,19 +38,19 @@ type questionForm struct {
 	helpText   func(string) string
 }
 
-func newQuestionForm(request coding.QuestionRequest) *questionForm {
+func newQuestionForm(request wire.QuestionSet) *questionForm {
 	return &questionForm{request: request, drafts: make([]questionDraft, len(request.Items))}
 }
 
-func questionOptions(item coding.Question) []coding.QuestionOption {
-	options := append([]coding.QuestionOption{}, item.Options...)
+func questionOptions(item wire.Question) []wire.QuestionOption {
+	options := append([]wire.QuestionOption{}, item.Options...)
 	for _, option := range options {
 		if strings.EqualFold(option.Label, noneOfTheAbove) {
 			return options
 		}
 	}
 	if len(options) > 0 {
-		options = append(options, coding.QuestionOption{Label: noneOfTheAbove, Description: "Optionally, add details in notes (tab)."})
+		options = append(options, wire.QuestionOption{Label: noneOfTheAbove, Description: "Optionally, add details in notes (tab)."})
 	}
 	return options
 }
@@ -57,7 +67,7 @@ func (q *questionForm) layoutWithin(p *painter, height int) layout {
 	item, draft := q.request.Items[q.index], &q.drafts[q.index]
 	unanswered := 0
 	for _, answer := range q.drafts {
-		if !answer.answered {
+		if !answer.answered && !answer.skipped {
 			unanswered++
 		}
 	}
@@ -65,7 +75,7 @@ func (q *questionForm) layoutWithin(p *painter, height int) layout {
 	margin := strings.Repeat(" ", marginWidth)
 	width := max(1, p.width-2*marginWidth)
 	lines := []string{margin + p.style(dim, truncate(fmt.Sprintf("Question %d/%d (%d unanswered)", q.index+1, len(q.drafts), unanswered), width))}
-	for _, row := range wrap(clean(item.Prompt()), width) {
+	for _, row := range wrap(clean(item.Text), width) {
 		lines = append(lines, margin+p.style(accent, truncate(row.text, width)))
 		if len(lines) >= max(2, height/3) {
 			break
@@ -174,12 +184,12 @@ func (q *questionForm) footer(p *painter, margin string, width, limit int) []str
 	if limit == 0 {
 		return nil
 	}
-	hint := "tab to add notes | esc to interrupt"
+	hint := "tab to add notes | ctrl-s to skip | esc to hide"
 	switch {
 	case q.editingNotes():
 		hint = "tab or esc to clear notes"
 	case len(q.request.Items[q.index].Options) == 0:
-		hint = "esc to interrupt"
+		hint = "ctrl-s to skip | esc to hide"
 	}
 	if len(q.drafts) > 1 && !q.notesMode {
 		hint += " | ←/→ questions"
@@ -211,11 +221,6 @@ func (q *questionForm) footer(p *painter, margin string, width, limit int) []str
 }
 
 func (q *questionForm) key(input key) bool {
-	select {
-	case <-q.request.Done:
-		return true
-	default:
-	}
 	draft := &q.drafts[q.index]
 	selected := draft.selected
 	q.validation = ""
@@ -250,19 +255,16 @@ func (q *questionForm) key(input key) bool {
 		} else {
 			q.index = min(len(q.drafts)-1, q.index+1)
 		}
-	case "enter":
-		if len(options) == 0 && strings.TrimSpace(draft.notes.text) == "" {
+	case "enter", "ctrl-s":
+		if input.code == "enter" && len(options) == 0 && strings.TrimSpace(draft.notes.text) == "" {
 			q.validation = "Type an answer before submitting."
 			return false
 		}
-		if len(draft.notes.text) > 4096 {
-			q.validation = "Notes exceed 4096 bytes. Shorten them before submitting."
-			return false
-		}
-		draft.answered = true
+		draft.skipped = input.code == "ctrl-s"
+		draft.answered = !draft.skipped
 		for i := 1; i <= len(q.drafts); i++ {
 			next := (q.index + i) % len(q.drafts)
-			if !q.drafts[next].answered {
+			if !q.drafts[next].answered && !q.drafts[next].skipped {
 				q.index = next
 				q.notesMode = false
 				return false
@@ -271,22 +273,26 @@ func (q *questionForm) key(input key) bool {
 		answers := make(map[string]string, len(q.drafts))
 		for i, item := range q.request.Items {
 			d := q.drafts[i]
-			answer := coding.QuestionAnswer{Answers: []string{}, Notes: strings.TrimSpace(d.notes.text)}
-			choices := questionOptions(item)
-			if len(choices) > 0 {
-				answer.Answers = append(answer.Answers, choices[d.selected].Label)
-			} else {
-				answer.Answers = append(answer.Answers, answer.Notes)
-				answer.Notes = ""
+			if d.skipped {
+				continue
 			}
-			body, _ := json.Marshal(answer)
-			answers[item.ID] = string(body)
+			value := strings.TrimSpace(d.notes.text)
+			if choices := questionOptions(item); len(choices) > 0 {
+				label := choices[d.selected].Label
+				if value == "" {
+					value = label
+				} else if !strings.EqualFold(label, noneOfTheAbove) && d.explicit {
+					value = label + "\n" + value
+				}
+			}
+			answers[item.ID] = value
 		}
-		q.request.Answer <- answers
+		q.answers = answers
 		return true
 	default:
 		if !q.notesMode && input.code == "text" {
 			if n, err := strconv.Atoi(input.text); err == nil && n >= 1 && n <= len(options) {
+				draft.explicit = true
 				draft.selected = n - 1
 				break
 			}
@@ -299,10 +305,87 @@ func (q *questionForm) key(input key) bool {
 		}
 	}
 	if draft.selected != selected {
+		draft.explicit = true
 		draft.keepNotesOpen = false
 	}
 	if q.notesMode && len(options) > 0 && strings.EqualFold(options[draft.selected].Label, noneOfTheAbove) {
 		draft.keepNotesOpen = true
 	}
 	return false
+}
+
+func (a *app) syncQuestions(reopen, display bool) {
+	if a.conv == nil || a.conv.Store == nil {
+		return
+	}
+	if a.questionForms == nil {
+		a.questionForms = map[string]*questionForm{}
+	}
+	for _, pending := range a.conv.Store.PendingQuestions() {
+		if pending.Sync && a.run != nil {
+			continue
+		}
+		form := a.questionForms[pending.ID]
+		if form == nil {
+			form = newQuestionForm(coding.FormQuestions(pending.QuestionBatch))
+			form.helpText = a.questionHints
+			form.pending = pending
+			a.questionForms[pending.ID] = form
+			if display {
+				a.view.message("assistant", pending.Display())
+			}
+		}
+		if a.question == nil && a.retryAnswer == nil && (reopen || !form.hidden) {
+			form.hidden = false
+			a.question = form
+			a.picker = nil
+		}
+	}
+}
+
+func (a *app) submitQuestions(form *questionForm) {
+	pending := form.pending
+	replies := pending.Replies(form.answers)
+	var err error
+	if len(replies) == 0 {
+		err = a.conv.Store.SkipQuestions(pending.ID)
+	} else {
+		msg := pending.Answer(form.answers)
+		if a.run != nil {
+			if pending.Sync {
+				a.retryAnswer = form
+				return
+			}
+			err = a.run.Steer(msg)
+			if errors.Is(err, errs.ErrConflict) {
+				a.retryAnswer = form
+				return
+			}
+			if err == nil {
+				a.flushStream()
+				a.view.message("user", replies.Display())
+			}
+		} else {
+			tracked := pending.PlanID != ""
+			a.startTurn("", replies.Display(), nil, a.mode == prompt.Plan && !tracked, tracked, func(ctx context.Context, _ []model.FilePart) (*core.Run, error) {
+				return a.conv.StartAnswer(ctx, a.mode, pending, msg)
+			})
+			if a.run == nil {
+				a.question = form
+				return
+			}
+		}
+	}
+	if err != nil {
+		form.validation = err.Error()
+		a.question = form
+		return
+	}
+	for i, d := range form.drafts {
+		if d.skipped {
+			a.view.message("notice", "Skipped · "+pending.Questions[i].Text)
+		}
+	}
+	delete(a.questionForms, pending.ID)
+	a.syncQuestions(false, false)
 }

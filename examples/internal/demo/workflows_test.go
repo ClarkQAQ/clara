@@ -27,7 +27,6 @@ func TestCodingWorkflow(t *testing.T) {
 func TestPlanAndGoalUseHostHooks(t *testing.T) {
 	ctx := t.Context()
 	storage := memory.New()
-	asked := false
 	model := Model{Reply: func(_ context.Context, call modelapi.Call) (modelapi.Response, error) {
 		planning := false
 		for _, message := range call.Prompt {
@@ -56,10 +55,7 @@ func TestPlanAndGoalUseHostHooks(t *testing.T) {
 		}
 		return Text("continue"), nil
 	}}
-	conversation, err := host.Open(ctx, host.Config{Model: model, FS: storage, Ask: func(_ context.Context, items []tool.Question) (map[string]string, error) {
-		asked = len(items) == 1 && items[0].ID == "choice"
-		return map[string]string{"choice": "Small"}, nil
-	}}, "")
+	conversation, err := host.Open(ctx, host.Config{Model: model, FS: storage, Questions: true}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,8 +69,26 @@ func TestPlanAndGoalUseHostHooks(t *testing.T) {
 		t.Fatal(err)
 	}
 	result, err := run.Wait(ctx)
-	if err != nil || !asked || !strings.Contains(result.Response.Content.Text(), "Small") {
-		t.Fatalf("plan question was not answered. Result %v. Error %v", result, err)
+	if err != nil || len(result.Steps) != 1 {
+		t.Fatalf("question turn: %v %v", result, err)
+	}
+	run, err = conversation.Answer(ctx, prompt.Plan, map[string]string{"choice": "Small"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = run.Wait(ctx); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, msg := range conversation.Session.Messages() {
+		if msg.Metadata != nil && msg.Metadata.QuestionID != "" {
+			text, _ := modelapi.AsMessagePart[modelapi.TextPart](msg.Content[0])
+			replies := tool.ParseQuestionReplies(text.Text)
+			found = len(replies) == 1 && replies[0].Answer == "Small"
+		}
+	}
+	if !found {
+		t.Fatal("missing answer")
 	}
 	guarded := tool.NewFiles(storage, nil).Write()
 	result, err = core.NewAgent(Model{Reply: ToolThenText("write", `{"path":"blocked","content":"test"}`)}, core.WithTools(guarded)).

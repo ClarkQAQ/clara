@@ -352,7 +352,7 @@ func (s *Service) copyBranchMessages(ctx context.Context, tx *ent.Tx, branch *en
 				return err
 			}
 			create := tx.Message.Create().SetKey(key).SetConversationID(branch.ID).SetTurnID("").
-				SetRole(row.Role).SetBody(row.Body).SetComposerContent(row.ComposerContent).SetReplyTo(reply).SetQuestionQuote(row.QuestionQuote).
+				SetRole(row.Role).SetBody(row.Body).SetComposerContent(row.ComposerContent).SetReplyTo(reply).SetQuestionQuote(row.QuestionQuote).SetQuestionReplies(row.QuestionReplies).
 				SetAttachments(row.Attachments).SetKnowledgeReferences(row.KnowledgeReferences).SetKnowledgeContext(row.KnowledgeContext).SetCreatedAt(row.CreatedAt).SetPlanProposal(row.PlanProposal).
 				SetSourceAgentID(row.SourceAgentID).SetSourceName(row.SourceName).
 				SetChannelID(row.ChannelID).SetChannelLabel(row.ChannelLabel)

@@ -255,13 +255,7 @@ func latestTimelineSequence(ctx context.Context, tx *ent.Tx, filters ...predicat
 }
 
 func pendingTimelineQuestions(ctx context.Context, tx *ent.Tx, id string) ([]*v1.Event, error) {
-	waiting := questionwait.And(questionwait.ConversationIDEQ(id), questionwait.ResolvedAtEQ(0), func(s *entsql.Selector) {
-		turn := entsql.Dialect(s.Dialect()).Table(run.Table).As("question_turn")
-		s.Where(entsql.Exists(s.New().Select(turn.C(run.FieldID)).From(turn).Where(entsql.And(
-			entsql.ColumnsEQ(turn.C(run.FieldID), s.C(questionwait.FieldTurnID)),
-			entsql.Or(entsql.GT(s.C(questionwait.FieldDeadlineMs), 0), entsql.EQ(turn.C(run.FieldState), run.StateRunning)),
-		))))
-	})
+	waiting := questionwait.And(questionwait.ConversationIDEQ(id), questionwait.ResolvedAtEQ(0))
 	rows, err := tx.Event.Query().Where(event.ConversationIDEQ(id), event.HasQuestionWaitsWith(waiting)).
 		Order(ent.Asc(event.FieldID)).All(ctx)
 	if err != nil {

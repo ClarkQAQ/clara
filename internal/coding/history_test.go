@@ -131,7 +131,7 @@ func TestConversationSearchPagingAndProjectScope(t *testing.T) {
 	open := func(workspace Workspace) *Conversation {
 		t.Helper()
 		store := session.New(host.Config.Home, session.Meta{Project: workspace.Root, Cwd: workspace.Cwd, Model: "fixture"})
-		conv, err := host.Open(t.Context(), workspace, store, nil, nil)
+		conv, err := host.Open(t.Context(), workspace, store, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

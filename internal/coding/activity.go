@@ -30,7 +30,7 @@ func (l *activityLog) start(call model.ToolCallContent) error {
 }
 
 func (l *activityLog) startKey(call model.ToolCallContent, key, owner string) error {
-	if call.ToolName == "request_user_input" {
+	if tool.IsQuestion(call.ToolName) {
 		return nil
 	}
 	l.mu.Lock()
@@ -69,7 +69,7 @@ func (l *activityLog) complete(result model.ToolResultContent) error {
 }
 
 func (l *activityLog) completeKey(result model.ToolResultContent, key string) error {
-	if result.ToolName == "request_user_input" {
+	if tool.IsQuestion(result.ToolName) {
 		return nil
 	}
 	l.mu.Lock()

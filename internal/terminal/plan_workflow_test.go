@@ -30,7 +30,7 @@ func TestPlanModeAndPendingProposalRestore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	conversation, err := a.host.Open(t.Context(), a.space, store, nil, nil)
+	conversation, err := a.host.Open(t.Context(), a.space, store, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

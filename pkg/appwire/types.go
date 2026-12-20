@@ -6,6 +6,9 @@ const (
 	Namespace             = "dev.claracode/"
 	Prefix                = "_" + Namespace
 	Capability            = Namespace + "extensions"
+	QuestionCapability    = Namespace + "questionGroups"
+	QuestionGroup         = Namespace + "questionGroup"
+	QuestionResponse      = Namespace + "questionResponse"
 	PlanCapability        = Namespace + "planWorkflow"
 	RuntimeCapability     = Namespace + "runtimeMode"
 	ImageFilenames        = Namespace + "imageFilenames"
@@ -150,13 +153,22 @@ type QuestionOption struct {
 }
 
 type Question struct {
-	ID      string           `json:"id"`
-	Header  string           `json:"header"`
-	Text    string           `json:"text"`
-	Options []QuestionOption `json:"options"`
+	ItemID      string           `json:"questionItemId"`
+	Recommended string           `json:"recommended,omitempty"`
+	ID          string           `json:"id"`
+	Header      string           `json:"header"`
+	Text        string           `json:"text"`
+	Options     []QuestionOption `json:"options"`
+}
+
+type QuestionSubmission struct {
+	ID      string            `json:"id"`
+	Answers map[string]string `json:"answers"`
 }
 
 type QuestionSet struct {
+	ID    string     `json:"id"`
+	Sync  bool       `json:"sync"`
 	Items []Question `json:"items"`
 }
 
@@ -167,19 +179,20 @@ type DiffPage struct {
 
 // Request contains the parameters shared by the Clara ACP extension methods.
 type Request struct {
-	TaskID      string       `json:"taskId,omitempty"`
-	TaskBefore  int64        `json:"taskBefore,omitempty"`
-	TaskAfter   int64        `json:"taskAfter,omitempty"`
-	Search      SearchQuery  `json:"search,omitzero"`
-	Cwd         string       `json:"cwd,omitempty"`
-	SessionID   string       `json:"sessionId,omitempty"`
-	RunID       string       `json:"runId,omitempty"`
-	PlanMode    *bool        `json:"planMode,omitempty"`
-	Before      int          `json:"before,omitempty"`
-	Text        string       `json:"text,omitempty"`
-	Kind        string       `json:"kind,omitempty"`
-	Path        string       `json:"path,omitempty"`
-	Offset      int          `json:"offset,omitempty"`
-	Setup       Setup        `json:"setup,omitzero"`
-	Attachments []Attachment `json:"attachments,omitempty"`
+	Question    *QuestionSubmission `json:"question,omitempty"`
+	TaskID      string              `json:"taskId,omitempty"`
+	TaskBefore  int64               `json:"taskBefore,omitempty"`
+	TaskAfter   int64               `json:"taskAfter,omitempty"`
+	Search      SearchQuery         `json:"search,omitzero"`
+	Cwd         string              `json:"cwd,omitempty"`
+	SessionID   string              `json:"sessionId,omitempty"`
+	RunID       string              `json:"runId,omitempty"`
+	PlanMode    *bool               `json:"planMode,omitempty"`
+	Before      int                 `json:"before,omitempty"`
+	Text        string              `json:"text,omitempty"`
+	Kind        string              `json:"kind,omitempty"`
+	Path        string              `json:"path,omitempty"`
+	Offset      int                 `json:"offset,omitempty"`
+	Setup       Setup               `json:"setup,omitzero"`
+	Attachments []Attachment        `json:"attachments,omitempty"`
 }

@@ -254,11 +254,18 @@ func TestChildReceivesAssignmentAndCanReadCataloguedSkill(t *testing.T) {
 }
 
 func TestQueuedInputPinsRuleRevisionsBeforeTheirMessages(t *testing.T) {
+	entered, release := make(chan struct{}), make(chan struct{})
 	var requests [][]model.Message
 	m := fixtureModel{reply: func(call model.Call) (*model.Response, error) {
 		requests = append(requests, call.Prompt)
 		if len(requests) == 1 {
-			return toolReply("request_user_input", map[string]any{"questions": []Question{{ID: "check", Question: "Ready?"}}}, 1), nil
+			close(entered)
+			select {
+			case <-release:
+			case <-t.Context().Done():
+				return nil, t.Context().Err()
+			}
+			return toolReply("get_plan", map[string]any{}, 1), nil
 		}
 		return demoText("Ready."), nil
 	}}
@@ -271,7 +278,7 @@ func TestQueuedInputPinsRuleRevisionsBeforeTheirMessages(t *testing.T) {
 		t.Fatal(err)
 	}
 	select {
-	case question := <-c.Questions.Requests:
+	case <-entered:
 		for _, name := range []string{"later", "one", "two"} {
 			writeTestFile(t, c.Workspace.Cwd, "AGENTS.md", "rule-"+name)
 			if ok, err := c.QueueInput(ctx, run, "task-"+name, name == "later"); err != nil || !ok {
@@ -279,7 +286,7 @@ func TestQueuedInputPinsRuleRevisionsBeforeTheirMessages(t *testing.T) {
 			}
 		}
 		writeTestFile(t, c.Workspace.Cwd, "AGENTS.md", "rule-unannounced")
-		question.Answer <- map[string]string{"check": "yes"}
+		close(release)
 	case <-ctx.Done():
 		t.Fatal(ctx.Err())
 	}
@@ -327,13 +334,20 @@ func TestQueuedInputPinsRuleRevisionsBeforeTheirMessages(t *testing.T) {
 }
 
 func TestQueuedInputSnapshotsRestoreAfterCancellation(t *testing.T) {
+	entered, release := make(chan struct{}), make(chan struct{})
 	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
 	defer cancel()
 	var requests [][]model.Message
 	c, host := testHost(t, t.TempDir(), fixtureModel{reply: func(call model.Call) (*model.Response, error) {
 		requests = append(requests, call.Prompt)
 		if len(requests) == 1 {
-			return toolReply("request_user_input", map[string]any{"questions": []Question{{ID: "check", Question: "Ready?"}}}, 1), nil
+			close(entered)
+			select {
+			case <-release:
+			case <-t.Context().Done():
+				return nil, t.Context().Err()
+			}
+			return toolReply("get_plan", map[string]any{}, 1), nil
 		}
 		return demoText("Done."), nil
 	}})
@@ -342,7 +356,7 @@ func TestQueuedInputSnapshotsRestoreAfterCancellation(t *testing.T) {
 		t.Fatal(err)
 	}
 	select {
-	case <-c.Questions.Requests:
+	case <-entered:
 	case <-ctx.Done():
 		t.Fatal(ctx.Err())
 	}
@@ -353,6 +367,7 @@ func TestQueuedInputSnapshotsRestoreAfterCancellation(t *testing.T) {
 		}
 	}
 	run.Cancel()
+	close(release)
 	_, _ = run.Wait(ctx)
 	id, workspace := c.Session.ID(), c.Workspace
 	if err := c.Close(); err != nil {
@@ -363,7 +378,7 @@ func TestQueuedInputSnapshotsRestoreAfterCancellation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resumed, err := host.Open(ctx, workspace, store, NewQuestions(), nil)
+	resumed, err := host.Open(ctx, workspace, store, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

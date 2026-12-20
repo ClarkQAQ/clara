@@ -98,7 +98,7 @@ create accepts an optional model_alias and reasoning_effort. Use list_models to
 find available aliases and reasoning levels. A nonempty reasoning_effort requires
 a model_alias. Leave both empty to use the default model. configure changes
 model_alias/reasoning_effort on an existing conversation. answer requires turn_id,
-question_sequence and answers. approve_plan requires message_id. change_queue
+question_sequence and answers. List omitted question IDs in skipped_question_ids. approve_plan requires message_id. change_queue
 requires queue_action and queue_version from inspect. Unknown operation outcomes
 require the user's confirmation, never bypass it.
 {{end}}

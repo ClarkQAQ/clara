@@ -52,8 +52,8 @@ export function TurnProcess({ turn, events, inlineTools, inlineMessages, steerin
   if (!away && lastFollowedPlan !== latestPlan) setLastFollowedPlan(latestPlan)
   const lastResume = events.findLast(event => event.kind === 'resume')?.sequence ?? 0n
   const hasDetails = sections.some(({details}) => details.some(item => item.kind !== 'activity' || item.event.kind !== 'task.message')) || (active && !!liveText)
-  const waitingForQuestion = turn.state === 'running' && sections.some(({details}) =>
-    details.some(item => item.kind === 'question' && item.event.kind === 'question' && pendingQuestions.has(item.event.sequence)))
+  const waitingForQuestion = turn.state === 'running' && sections.some(({question}) =>
+    question?.event.kind === 'question' && pendingQuestions.has(question.event.sequence))
   const target = active ? liveText : finalText ?? ''
   const playbackEnabled = active || (turn.state === 'completed' && !!renderFinal && !structured)
   const {text: shown, reveals} = useReplyPlayback(target, modelStep, epoch, playbackEnabled, animateInitial, !active)
@@ -98,10 +98,11 @@ export function TurnProcess({ turn, events, inlineTools, inlineMessages, steerin
   return <><section className="agent-turn" aria-label={planning ? '计划过程' : '执行过程'}>
     {(!contextOperationRunning || hasDetails) && <TurnTime turn={turn} expanded={open} userStopped={userStopped} waitingForQuestion={waitingForQuestion}
       toggle={hasDetails && !userStopped ? () => setOverride({active, open: !open}) : undefined} />}
-    {sections.map(({key, message, details}, index) => {
+    {sections.map(({key, message, question, details}, index) => {
       const showDraft = index === sections.length - 1 && active && liveText && shown
       return <Fragment key={key}>
         {message && <div className="turn-process">{renderMessage(message)}</div>}
+        {question && renderDetail(question)}
         {(details.length > 0 || showDraft) && <FoldContent open={open}><div className="turn-process">
           {details.map(renderDetail)}
           {showDraft && <div className="turn-progress" data-streaming-reply data-timeline-turn={turn.id}><Markdown text={shown} reveals={reveals} files={files} report={report} reply="streaming" /></div>}

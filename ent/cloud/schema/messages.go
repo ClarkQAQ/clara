@@ -5,6 +5,7 @@ import (
 
 	"clara/internal/channel/wire"
 	"clara/internal/composer"
+	"clara/pkg/tool"
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
@@ -47,6 +48,7 @@ func (Message) Fields() []ent.Field {
 		field.String("source_name").Default(""),
 		field.String("callback").Default(""),
 		field.String("question_quote").Default(""),
+		field.JSON("question_replies", tool.QuestionReplies{}).Optional(),
 		field.Int64("feedback").Default(0),
 		field.Int64("feedback_revision").Default(0),
 	}

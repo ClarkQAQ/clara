@@ -28,6 +28,7 @@ import (
 	"clara/internal/logging"
 	"clara/internal/relay"
 	store "clara/internal/store/cloud"
+	"clara/pkg/tool"
 	"clara/pkg/util/id"
 )
 
@@ -46,6 +47,7 @@ type Submission struct {
 	SourceName          string               `json:"source_name,omitempty"`
 	Text                string               `json:"text"`
 	ReplyTo             string               `json:"replyTo"`
+	QuestionReplies     tool.QuestionReplies `json:"questionReplies,omitempty"`
 	QuestionQuote       string               `json:"questionQuote,omitempty"`
 	Attachments         []MessageAttachment  `json:"attachments"`
 	Draft               string               `json:"draft"`
@@ -73,7 +75,8 @@ type SubmitInput struct {
 	KnowledgeContext                            *KnowledgeReference  `json:",omitempty"`
 	Selection                                   *ModelSelection
 	WithdrawnMessageID                          string `json:",omitempty"`
-	questionQuote                               string
+	questionQuote, questionTurnID               string
+	questionReplies                             tool.QuestionReplies
 }
 
 type SubmissionResult struct {
@@ -99,7 +102,7 @@ func ReadQueue(ctx context.Context, tx *ent.Tx, conversation string) (Queue, err
 	for _, row := range rows {
 		item := Submission{
 			ID: row.Key, Role: row.Role, SourceAgentID: row.SourceAgentID, SourceName: row.SourceName, Text: row.Body,
-			ReplyTo: row.ReplyTo, QuestionQuote: row.QuestionQuote, Draft: row.Draft, CreatedAt: row.CreatedAt,
+			ReplyTo: row.ReplyTo, QuestionQuote: row.QuestionQuote, QuestionReplies: row.QuestionReplies, Draft: row.Draft, CreatedAt: row.CreatedAt,
 		}
 		if err := json.Unmarshal(row.Attachments, &item.Attachments); err != nil {
 			return result, err
@@ -162,11 +165,6 @@ func (s *Service) submit(ctx context.Context, account, conversation string, in S
 		s.signal()
 	}
 	return result, err
-}
-
-func (s *Service) submitQuestionAnswer(ctx context.Context, tx *ent.Tx, account, conversation, body, quote string) error {
-	_, err := s.enqueue(ctx, account, conversation, SubmitInput{Text: body, questionQuote: quote}, nil, tx)
-	return err
 }
 
 func (s *Service) enqueue(ctx context.Context, account, conversation string, in SubmitInput, source *dispatchSource, answerTx *ent.Tx) (SubmissionResult, error) {
@@ -402,7 +400,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 		if err != nil {
 			return err
 		}
-		if stopping && (source == nil || source.Approve) {
+		if stopping && answerTx == nil && (source == nil || source.Approve) {
 			return ErrBusy
 		}
 		rewriting, err := contextOperationRunning(ctx, tx.Client(), conversation)
@@ -452,6 +450,13 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 				return err
 			}
 			quote = withdrawn.QuestionQuote
+			in.questionTurnID = withdrawn.QuestionTurnID
+			if withdrawn.Body == in.Text {
+				in.questionReplies = withdrawn.QuestionReplies
+			} else if len(withdrawn.QuestionReplies) == 1 {
+				in.questionReplies = withdrawn.QuestionReplies
+				in.questionReplies[0].Answer = in.Text
+			}
 		}
 		approval := source != nil && source.Approve
 		if mode == "steer" && c.QueuePaused && !approval {
@@ -522,7 +527,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 			return err
 		}
 		item, err := tx.Submission.Create().SetKey(result.MessageID).SetConversationID(conversation).SetRole(role).
-			SetSourceAgentID(owner).SetSourceName(name).SetBody(in.Text).SetReplyTo(in.ReplyTo).SetQuestionQuote(quote).
+			SetSourceAgentID(owner).SetSourceName(name).SetBody(in.Text).SetReplyTo(in.ReplyTo).SetQuestionQuote(quote).SetQuestionReplies(in.questionReplies).SetQuestionTurnID(in.questionTurnID).
 			SetAttachments(attachments).SetDraft(draft).SetComposerContent(in.ComposerContent).SetSkills(skills).SetKnowledgeReferences(encodeKnowledgeReferences(in.KnowledgeReferences)).
 			SetKnowledgeContext(encodeKnowledgeContext(in.KnowledgeContext)).
 			SetMode(sub.Mode(mode)).SetStatus(sub.StatusQueued).
@@ -571,7 +576,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 					return err
 				}
 			}
-			if err := s.attachSubmission(ctx, tx, c, next, turn, planID); err != nil && !(source != nil && !approval && errors.Is(err, ErrBusy)) {
+			if err := s.attachSubmission(ctx, tx, c, next, turn, planID); err != nil && !((source != nil && !approval || answerTx != nil) && errors.Is(err, ErrBusy)) {
 				return err
 			}
 		}
@@ -676,12 +681,20 @@ func (s *Service) attachSubmission(ctx context.Context, tx *ent.Tx, chat *ent.Co
 			}
 		}
 		turn = id.New("turn")
+		if item.QuestionTurnID != "" {
+			// Only resume the plan paused by this group, even if Plan mode stayed selected after approval.
+			planID, err = tx.ConversationPlan.Query().Where(conversationplan.ConversationIDEQ(chat.ID),
+				conversationplan.TurnIDEQ(item.QuestionTurnID), conversationplan.StateEQ(planPaused)).OnlyID(ctx)
+			if err != nil && !ent.IsNotFound(err) {
+				return err
+			}
+		}
 		if isApprovalMessage(chat.ID, item.Key, item.ReplyTo) {
 			planID = item.ReplyTo
 		}
 		selected := *chat
 		selected.RuntimeMode = item.RuntimeMode
-		if _, err := createQueuedRun(ctx, tx, &selected, turn, item.ModelAlias, item.ReasoningEffort, item.PlanMode && chat.Kind == conv.KindOrdinary, planID); err != nil {
+		if _, err := createQueuedRun(ctx, tx, &selected, turn, item.ModelAlias, item.ReasoningEffort, planID == "" && item.PlanMode && chat.Kind == conv.KindOrdinary, planID); err != nil {
 			return err
 		}
 		if planID != "" {
@@ -698,7 +711,7 @@ func (s *Service) attachSubmission(ctx context.Context, tx *ent.Tx, chat *ent.Co
 		}
 		create := tx.Message.Create().SetKey(message).SetConversationID(chat.ID).SetTurnID(turn).SetRole(item.Role).
 			SetSourceAgentID(item.SourceAgentID).SetSourceName(item.SourceName).SetReplyTo(item.ReplyTo).
-			SetQuestionQuote(item.QuestionQuote).SetComposerContent(item.ComposerContent).SetKnowledgeReferences(item.KnowledgeReferences).
+			SetQuestionQuote(item.QuestionQuote).SetQuestionReplies(item.QuestionReplies).SetComposerContent(item.ComposerContent).SetKnowledgeReferences(item.KnowledgeReferences).
 			SetKnowledgeContext(item.KnowledgeContext).SetCreatedAt(item.CreatedAt)
 		incoming, err = createMessageBatch(ctx, tx, create, item.Body, files)
 	} else if err == nil {
@@ -712,6 +725,11 @@ func (s *Service) attachSubmission(ctx context.Context, tx *ent.Tx, chat *ent.Co
 	}
 	if err := tx.Submission.UpdateOneID(item.ID).SetTurnID(turn).SetStatus(sub.StatusSteering).Exec(ctx); err != nil {
 		return err
+	}
+	if item.QuestionTurnID != "" {
+		if err := tx.Delegation.Update().Where(delegation.TargetIDEQ(chat.ID), delegation.TurnIDEQ(item.QuestionTurnID), delegation.StatusEQ("pending")).SetTurnID(turn).Exec(ctx); err != nil {
+			return err
+		}
 	}
 	if err := tx.Delegation.Update().Where(delegation.MessageIDEQ(message), delegation.StatusEQ("pending")).SetTurnID(turn).Exec(ctx); err != nil {
 		return err
@@ -776,7 +794,7 @@ func releaseInputs(ctx context.Context, db *store.Store, tx *ent.Tx, j job) erro
 			return err
 		}
 		create := tx.Submission.Create().SetKey(message.Key).SetConversationID(message.ConversationID).SetRole(message.Role).
-			SetBody(message.Body).SetReplyTo(message.ReplyTo).SetQuestionQuote(message.QuestionQuote).SetAttachments(files).
+			SetBody(message.Body).SetReplyTo(message.ReplyTo).SetQuestionQuote(message.QuestionQuote).SetQuestionReplies(message.QuestionReplies).SetAttachments(files).
 			SetKnowledgeReferences(message.KnowledgeReferences).
 			SetKnowledgeContext(message.KnowledgeContext).
 			SetDraft(message.Body).SetMode(sub.ModeSteer).SetStatus(sub.StatusQueued).SetModelAlias(current.ModelAlias).

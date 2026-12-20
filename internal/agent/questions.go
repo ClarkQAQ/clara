@@ -5,11 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
-	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/delegation"
@@ -23,185 +20,71 @@ import (
 	"clara/pkg/tool"
 )
 
-const questionToolName = "request_user_input"
-const pendingQuestionResult = "clara-cloud:waiting-for-question"
+const questionToolName = tool.QuestionTool
 
+type question = tool.Question
+
+// Older versions suspended an active turn on an unanswered synchronous call.
 var errQuestionPending = errors.New("question pending")
-
-type question struct {
-	ID                 string   `json:"id" jsonschema:"Unique identifier within this group."`
-	Text               string   `json:"text" jsonschema:"The question shown to the user."`
-	Options            []string `json:"options,omitempty" jsonschema:"Choices shown as buttons. Omit for a text-only question. The user can also enter their own answer."`
-	OptionDescriptions []string `json:"option_descriptions,omitempty" jsonschema:"Optional descriptions in the same order as options."`
-	Recommended        string   `json:"recommended,omitempty" jsonschema:"The option to mark as recommended."`
-}
-
-type questionInput struct {
-	Questions []question `json:"questions" jsonschema:"Related questions."`
-	TimeoutMS int64      `json:"timeout_ms,omitempty" jsonschema:"Milliseconds to wait. A positive value posts an asynchronous question and waits at most that long. Omitted or zero waits synchronously for a tool result and is allowed only in Plan Mode."`
-}
-
-func (s *Service) questionTool(ctx context.Context, j job, usage *model.Usage) tool.Tool {
-	const description = "Ask one or more related questions, each with optional choices. Set a positive timeout_ms to post asynchronously. Use 1 for the shortest wait. The answer arrives as a regular user message that quotes the question. Execution Mode requires a positive timeout_ms. In Plan Mode only, omit timeout_ms or set it to 0 for a blocking decision. The synchronous tool result maps question IDs to answers. Skipped questions are omitted."
-	definition := tool.Definition{Name: questionToolName, Description: description, Effects: []tool.Effect{tool.EffectInteraction}}
-	base := tool.Func(definition, func(context.Context, questionInput) (tool.Result, error) { return tool.Result{}, nil })
-	return callTool{Tool: base, invoke: func(toolCtx context.Context, call model.ToolCall) (tool.Result, error) {
-		validated := tool.Func(definition, func(toolCtx context.Context, in questionInput) (tool.Result, error) {
-			if err := in.validate(); err != nil {
-				return tool.ErrorResult(err.Error()), nil
-			}
-			if in.TimeoutMS == 0 && !j.inPlanMode() {
-				return tool.ErrorResult("Synchronous questions require Plan Mode. Set a positive timeout_ms to ask asynchronously."), nil
-			}
-			if call.ID == "" {
-				return tool.ErrorResult("Missing question tool call ID."), nil
-			}
-			request, err := s.openQuestion(toolCtx, j, call.ID, in, *usage)
-			if err != nil {
-				return tool.Result{}, err
-			}
-			if request.DeadlineMs > 0 {
-				if err := s.waitForAsyncQuestion(ctx, request); err != nil {
-					return tool.Result{}, err
-				}
-				return asyncQuestionResult(request.Sequence)
-			}
-			if request.ResolvedAt == 0 {
-				return tool.Result{Metadata: pendingQuestionResult}, nil
-			}
-			return tool.TextResult(request.Answers), nil
-		})
-		return validated.Run(toolCtx, call)
-	}}
-}
-
-func (in questionInput) validate() error {
-	if in.TimeoutMS < 0 || in.TimeoutMS > math.MaxInt64/int64(time.Millisecond) {
-		return errors.New("timeout_ms must be a non-negative duration in milliseconds")
-	}
-	if len(in.Questions) == 0 {
-		return errors.New("provide at least one question")
-	}
-	seen := make(map[string]bool, len(in.Questions))
-	for _, q := range in.Questions {
-		if strings.TrimSpace(q.ID) == "" || len(q.ID) > 64 || seen[q.ID] || strings.TrimSpace(q.Text) == "" || len(q.Text) > 2048 {
-			return errors.New("invalid question")
-		}
-		seen[q.ID] = true
-		for _, option := range q.Options {
-			if strings.TrimSpace(option) == "" || len(option) > 256 {
-				return errors.New("invalid question option")
-			}
-		}
-		if q.Recommended != "" && !slices.Contains(q.Options, q.Recommended) {
-			return errors.New("recommended must name one of the options")
-		}
-		if len(q.OptionDescriptions) != 0 && len(q.OptionDescriptions) != len(q.Options) {
-			return errors.New("option_descriptions must match options by position")
-		}
-		for _, description := range q.OptionDescriptions {
-			if len(description) > 1024 {
-				return errors.New("question option description exceeds 1024 bytes")
-			}
-		}
-	}
-	return nil
-}
 
 type questionRequest struct {
 	Sequence, DeadlineMs, ResolvedAt int64
-	Answers, Body                    string
+	Answers                          string
 }
 
 func readQuestion(ctx context.Context, client *ent.Client, turn, call string) (questionRequest, error) {
-	row, err := client.QuestionWait.Query().Where(questionwait.TurnIDEQ(turn), questionwait.CallIDEQ(call)).WithEvent().Only(ctx)
+	row, err := client.QuestionWait.Query().Where(questionwait.TurnIDEQ(turn), questionwait.CallIDEQ(call)).Only(ctx)
 	if err != nil {
 		return questionRequest{}, err
 	}
-	return questionRequest{row.EventSequence, row.DeadlineMs, row.ResolvedAt, row.Answers, row.Edges.Event.Body}, nil
+	return questionRequest{row.EventSequence, row.DeadlineMs, row.ResolvedAt, row.Answers}, nil
 }
 
-func (s *Service) openQuestion(ctx context.Context, j job, call string, in questionInput, usage model.Usage) (questionRequest, error) {
-	var request questionRequest
-	body, err := json.Marshal(in.Questions)
+func postQuestions(ctx context.Context, db *store.Store, tx *ent.Tx, j job, batch *tool.QuestionBatch) error {
+	body, err := json.Marshal(batch.Questions)
 	if err != nil {
-		return request, err
+		return err
 	}
-	err = s.DB.Write(ctx, func(tx *ent.Tx) error {
-		if _, err := s.DB.LockAccount(ctx, tx, j.account); err != nil {
-			return err
-		}
-		if _, err := lockOwnedConversation(ctx, s.DB, tx, j.account, j.conversation); err != nil {
-			return err
-		}
-		request, err = readQuestion(ctx, tx.Client(), j.turn, call)
-		if err == nil {
-			if request.Body != string(body) || (request.DeadlineMs > 0) != (in.TimeoutMS > 0) {
-				return ErrInvalid
-			}
-			return nil
-		}
-		if !ent.IsNotFound(err) {
-			return err
-		}
-		running, err := tx.Run.Get(ctx, j.turn)
-		if err != nil {
-			return err
-		}
-		if running.State != run.StateRunning || running.ConversationID != j.conversation {
-			return context.Canceled
-		}
-		created := now()
-		kind := "question"
-		if in.TimeoutMS > 0 {
-			kind = "question.async"
-			request.DeadlineMs = created + in.TimeoutMS
-		}
-		posted, err := s.DB.AppendTimeline(ctx, tx, store.TimelineEvent{
-			ConversationID: j.conversation, TurnID: j.turn, Kind: kind, Body: string(body), CreatedAt: created,
-		})
-		if err != nil {
-			return err
-		}
-		request.Sequence = posted.ID
-		if err := tx.QuestionWait.Create().SetTurnID(j.turn).SetConversationID(j.conversation).
-			SetCallID(call).SetEventSequence(posted.ID).SetDeadlineMs(request.DeadlineMs).Exec(ctx); err != nil {
-			return err
-		}
-		if request.DeadlineMs > 0 {
-			return nil
-		}
-		if err := recordUsage(ctx, tx, j.account, usage); err != nil {
-			return err
-		}
-		s.DB.NotifyAccountActivityAfterCommit(tx, j.account)
-		rows, err := tx.Delegation.Query().Where(delegation.TurnIDEQ(j.turn), delegation.StatusEQ("pending")).Order(delegation.ByID()).All(ctx)
-		if err != nil {
-			return err
-		}
-		for _, row := range rows {
-			delivered, err := tx.TurnInput.Query().Where(turninput.TurnIDEQ(j.turn), turninput.DeliveredEQ(true),
-				turninput.HasMessageWith(message.KeyEQ(row.MessageID))).Exist(ctx)
-			if err != nil {
-				return err
-			}
-			if !delivered {
-				continue
-			}
-			event := DelegationEvent{
-				ConversationID: j.conversation, TurnID: j.turn, Status: "waiting_for_input", Read: true,
-				QuestionSequence: request.Sequence, Questions: body, DispatchID: row.ID, Title: row.TargetTitle, MessageID: row.MessageID,
-			}
-			if err := delegationEvent(ctx, s.DB, tx, fmt.Sprintf("%s:question:%d", row.ID, request.Sequence), row.SourceAgentID, event); err != nil {
-				return err
-			}
-		}
-		return nil
+	kind := "question.async"
+	if batch.Sync {
+		kind = "question"
+	}
+	posted, err := db.AppendTimeline(ctx, tx, store.TimelineEvent{
+		ConversationID: j.conversation, TurnID: j.turn, Kind: kind, Body: string(body), CreatedAt: now(),
 	})
-	if err == nil {
-		s.signal()
+	if err != nil {
+		return err
 	}
-	return request, err
+	if err := tx.QuestionWait.Create().SetTurnID(j.turn).SetConversationID(j.conversation).
+		SetCallID(batch.ID).SetEventSequence(posted.ID).SetAsynchronous(!batch.Sync).Exec(ctx); err != nil {
+		return err
+	}
+	if !batch.Sync {
+		return nil
+	}
+	db.NotifyAccountActivityAfterCommit(tx, j.account)
+	rows, err := tx.Delegation.Query().Where(delegation.TurnIDEQ(j.turn), delegation.StatusEQ("pending")).Order(delegation.ByID()).All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		delivered, err := tx.TurnInput.Query().Where(turninput.DeliveredEQ(true),
+			turninput.HasMessageWith(message.KeyEQ(row.MessageID))).Exist(ctx)
+		if err != nil {
+			return err
+		}
+		if !delivered {
+			continue
+		}
+		event := DelegationEvent{
+			ConversationID: j.conversation, TurnID: j.turn, Status: "waiting_for_input", Read: true,
+			QuestionSequence: posted.ID, Questions: body, DispatchID: row.ID, Title: row.TargetTitle, MessageID: row.MessageID,
+		}
+		if err := delegationEvent(ctx, db, tx, fmt.Sprintf("%s:question:%d", row.ID, posted.ID), row.SourceAgentID, event); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func asyncQuestionResult(sequence int64) (tool.Result, error) {
@@ -211,42 +94,22 @@ func asyncQuestionResult(sequence int64) (tool.Result, error) {
 	}{"posted", strconv.FormatInt(sequence, 10)})
 }
 
-func (s *Service) waitForAsyncQuestion(ctx context.Context, request questionRequest) error {
-	if request.ResolvedAt != 0 || now() >= request.DeadlineMs {
-		return ctx.Err()
-	}
-	wait, cancel := context.WithDeadline(ctx, time.UnixMilli(request.DeadlineMs))
-	defer cancel()
-	poll := time.NewTicker(50 * time.Millisecond)
-	defer poll.Stop()
-	pollCtx := store.WithoutDebugLogging(wait)
-	for {
-		row, err := s.DB.QuestionWait.Query().Where(questionwait.EventSequenceEQ(request.Sequence)).Only(pollCtx)
-		if err != nil {
-			if wait.Err() != nil {
-				return ctx.Err()
-			}
-			return err
-		}
-		if row.ResolvedAt != 0 {
-			return nil
-		}
-		select {
-		case <-wait.Done():
-			return ctx.Err()
-		case <-poll.C:
-		}
-	}
-}
-
 func (s *Service) recoverQuestions(ctx context.Context, j job, state *checkpoint) error {
 	for _, message := range state.Staged {
 		for _, part := range message.Content {
 			call, ok := model.AsMessagePart[model.ToolCallPart](part)
-			if !ok || call.ToolName != questionToolName {
+			if !ok || call.ProviderExecuted || !tool.IsQuestion(call.ToolName) {
 				continue
 			}
 			if _, ok := state.Results[call.ToolCallID]; ok {
+				continue
+			}
+			if state.StagedQuestionUsage != nil && j.kind == "ordinary" {
+				part, err := tool.RecoverQuestionReceipt(ctx, call)
+				if err != nil {
+					return err
+				}
+				state.saveToolResult(part)
 				continue
 			}
 			request, err := readQuestion(ctx, s.DB.Client, j.turn, call.ToolCallID)
@@ -259,9 +122,6 @@ func (s *Service) recoverQuestions(ctx context.Context, j job, state *checkpoint
 			}
 			result := request.Answers
 			if request.DeadlineMs > 0 {
-				if err := s.waitForAsyncQuestion(ctx, request); err != nil {
-					return err
-				}
 				receipt, err := asyncQuestionResult(request.Sequence)
 				if err != nil {
 					return err
@@ -270,12 +130,7 @@ func (s *Service) recoverQuestions(ctx context.Context, j job, state *checkpoint
 			} else if request.ResolvedAt == 0 {
 				return errQuestionPending
 			}
-			if state.Results == nil {
-				state.Results = make(map[string]model.Message)
-			}
-			state.Results[call.ToolCallID] = model.Message{Role: model.MessageRoleTool, Content: []model.MessagePart{
-				model.ToolResultPart{ToolCallID: call.ToolCallID, Output: model.ToolResultOutputContentText{Text: result}},
-			}}
+			state.saveToolResult(model.ToolResultPart{ToolCallID: call.ToolCallID, Output: model.ToolResultOutputContentText{Text: result}})
 		}
 	}
 	return nil
@@ -314,14 +169,12 @@ func (s *Service) Answer(ctx context.Context, account, conversation, turn string
 		if err != nil {
 			return err
 		}
-		current, err := tx.Run.Query().Where(run.IDEQ(turn), run.ConversationIDEQ(conversation), run.KindEQ(run.KindOrdinary)).Only(ctx)
+		_, err = tx.Run.Query().Where(run.IDEQ(turn), run.ConversationIDEQ(conversation), run.KindEQ(run.KindOrdinary)).Only(ctx)
 		if err != nil {
 			return err
 		}
-		if request.DeadlineMs == 0 && current.State != run.StateRunning && (request.ResolvedAt == 0 || request.Answers == "") {
-			return &ent.NotFoundError{}
-		}
-		if option.syncOnly && request.DeadlineMs > 0 {
+		async := request.Asynchronous || request.DeadlineMs > 0
+		if option.syncOnly && async {
 			return apperror.Wrap(ErrInvalid, "question_requires_chat_reply", "The user must answer asynchronous questions in the chat", nil)
 		}
 		var questions []question
@@ -349,14 +202,36 @@ func (s *Service) Answer(ctx context.Context, account, conversation, turn string
 		if err := questionResolutionEvent(ctx, s.DB, tx, conversation, turn, "question.answered", sequence, clean); err != nil {
 			return err
 		}
-		if request.DeadlineMs == 0 {
+		if !async {
 			s.DB.NotifyAccountActivityAfterCommit(tx, account)
 		}
-		if request.DeadlineMs > 0 && len(clean) > 0 {
-			body, quote := questionReplyText(questions, clean)
-			return s.submitQuestionAnswer(ctx, tx, account, conversation, body, quote)
+		if len(clean) == 0 {
+			if !async {
+				return finishDelegations(ctx, s.DB, tx, turn, "canceled", "", "", 0)
+			}
+			return nil
 		}
-		return nil
+		// Old synchronous checkpoints still consume the original tool result.
+		if !async && questions[0].ItemID == "" {
+			return nil
+		}
+		for i := range questions {
+			if questions[i].ItemID == "" {
+				questions[i].ItemID = tool.QuestionItemID(tool.AsyncQuestionTool, request.CallID, i)
+			}
+		}
+		body, quote := questionReplyText(questions, clean)
+		in := SubmitInput{Text: body, questionQuote: quote, questionReplies: tool.QuestionBatch{Questions: questions}.Replies(clean)}
+		if !async {
+			in.questionTurnID = turn
+			if _, err := activeRunID(ctx, tx.Client(), conversation); err == nil {
+				in.Mode = "queue"
+			} else if !ent.IsNotFound(err) {
+				return err
+			}
+		}
+		_, err = s.enqueue(ctx, account, conversation, in, nil, tx)
+		return err
 	})
 	if err == nil {
 		s.signal()
@@ -433,7 +308,7 @@ func questionResolutionEvent(ctx context.Context, db *store.Store, tx *ent.Tx, c
 }
 
 func cancelSynchronousQuestions(ctx context.Context, db *store.Store, tx *ent.Tx, j job) error {
-	waits := tx.QuestionWait.Query().Where(questionwait.TurnIDEQ(j.turn), questionwait.DeadlineMsEQ(0), questionwait.ResolvedAtEQ(0))
+	waits := tx.QuestionWait.Query().Where(questionwait.TurnIDEQ(j.turn), questionwait.DeadlineMsEQ(0), questionwait.Asynchronous(false), questionwait.ResolvedAtEQ(0))
 	rows, err := waits.Order(questionwait.ByEventSequence()).All(ctx)
 	if err != nil {
 		return err
@@ -447,4 +322,13 @@ func cancelSynchronousQuestions(ctx context.Context, db *store.Store, tx *ent.Tx
 		}
 	}
 	return nil
+}
+
+func (state *checkpoint) pauseForQuestions(batch *tool.QuestionBatch) {
+	state.Questions = batch
+	state.Complete, state.Final = true, ""
+	state.PlanOutcome, state.PlanSummary = "", ""
+	if state.Runtime != nil {
+		state.Runtime.WakeAt = 0
+	}
 }

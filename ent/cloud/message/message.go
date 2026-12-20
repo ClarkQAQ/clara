@@ -58,6 +58,8 @@ const (
 	FieldCallback = "callback"
 	// FieldQuestionQuote holds the string denoting the question_quote field in the database.
 	FieldQuestionQuote = "question_quote"
+	// FieldQuestionReplies holds the string denoting the question_replies field in the database.
+	FieldQuestionReplies = "question_replies"
 	// FieldFeedback holds the string denoting the feedback field in the database.
 	FieldFeedback = "feedback"
 	// FieldFeedbackRevision holds the string denoting the feedback_revision field in the database.
@@ -146,6 +148,7 @@ var Columns = []string{
 	FieldSourceName,
 	FieldCallback,
 	FieldQuestionQuote,
+	FieldQuestionReplies,
 	FieldFeedback,
 	FieldFeedbackRevision,
 }

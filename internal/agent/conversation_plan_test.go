@@ -443,3 +443,60 @@ func TestMissingPlanCannotBeRevivedFromMessageBody(t *testing.T) {
 		t.Fatal("missing plan blocked the queue")
 	}
 }
+
+func TestQuestionResumesOnlyTheOriginatingPlan(t *testing.T) {
+	s := testService(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	if err := s.DB.AccountPreference.Update().Where(accountpreference.AccountIDEQ("one")).SetComposer([]byte(`{"disablePlanModeOnApproval":false}`)).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	chat := ordinaryTest(t, s)
+	key := saveTestProposal(t, s, chat.ID, "# Pick a target")
+	turn, err := s.ApprovePlan(ctx, "one", chat.ID, key, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixture := &capturedPromptModel{reply: func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
+		switch step {
+		case 1:
+			return residentPartsStream(
+				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "ask", ToolCallName: tool.QuestionTool, ToolCallInput: `{"questions":[{"id":"target","text":"Which target?"}]}`},
+				model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls}), nil
+		case 2:
+			if !strings.Contains(promptLayerText(call, model.MessageRoleUser), `"question":"Which target?","answer":"mobile"`) {
+				t.Error("answer missing from resumed plan")
+			}
+			return residentPartsStream(
+				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "done", ToolCallName: "update_plan", ToolCallInput: `{"plan":[{"step":"Pick a target","status":"completed"}],"status":"completed","summary":"Picked mobile."}`},
+				model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls}), nil
+		}
+		return residentTextStream("Done."), nil
+	}}
+	s.Model = fixture
+	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+		t.Fatal(err)
+	}
+	paused, err := s.DB.ConversationPlan.Get(ctx, key)
+	if err != nil || paused.State != planPaused || paused.TurnID != turn || len(fixture.calls) != 1 {
+		t.Fatalf("paused plan %v calls=%d err=%v", paused, len(fixture.calls), err)
+	}
+	pending, err := pendingQuestionsForTest(ctx, s.DB.Client, chat.ID)
+	if err != nil || len(pending) != 1 {
+		t.Fatalf("pending %v %v", pending, err)
+	}
+	if err := s.Answer(ctx, "one", chat.ID, turn, pending[0].ID, map[string]string{"target": "mobile"}); err != nil {
+		t.Fatal(err)
+	}
+	next := nextJob(t, s, chat.ID)
+	if next.turn == turn || next.plan || next.planID != key {
+		t.Fatalf("wrong resumed turn %+v", next)
+	}
+	if err := s.run(ctx, next); err != nil {
+		t.Fatal(err)
+	}
+	completed, err := s.DB.ConversationPlan.Get(ctx, key)
+	if err != nil || completed.State != planCompleted || completed.TurnID != next.turn {
+		t.Fatalf("completed plan %v %v", completed, err)
+	}
+}

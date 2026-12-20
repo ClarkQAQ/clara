@@ -65,7 +65,11 @@ In both modes, file tools and Shell use the current user's OS permissions and ca
 
 ## Interactive questions
 
-Interactive questions have numbered choices and descriptions. Use Up/Down or number keys to select, Tab to edit notes, Left/Right to switch questions, Enter to submit, and Esc to interrupt.
+In Agent and Plan modes, `request_user_input` ends the turn after all questions in the model response have been collected. An approved plan pauses with its checklist intact. `request_user_input_async` lets work continue. Both tools return immediately. Pending groups survive a session restart.
+
+Use Up/Down or a number to select a choice, or type a custom answer. Tab edits notes on a choice. Left/Right switches questions outside the text editor. Enter accepts the current answer and Ctrl+S skips it. The last action submits the group as one user message with each original question above its answer. Skipping every item closes the group without starting a turn.
+
+Esc clears active choice notes. Outside those notes, Esc hides the group and keeps its draft in the current session. Use `/answer` to reopen it. You can still send an ordinary message while a group is hidden.
 
 ## Skills
 

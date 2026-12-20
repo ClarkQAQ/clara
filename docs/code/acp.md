@@ -6,7 +6,15 @@ In an ACP-compatible editor, configure `clara-code acp` as the stdio agent comma
 
 `session/list` lists persisted sessions in the Clara data directory, optionally filtered to an exact working directory. Pass the returned `nextCursor` to fetch the next page. `session/load` replays history. `session/resume` restores the original session in its working directory without replaying it.
 
-Clara exposes Agent, Plan, Git review, model selection, runtime mode and reasoning effort through ACP session configuration options. Clients that advertise form elicitation can answer `request_user_input` over the same connection. Local clients may opt in to the versioned `dev.claracode/extensions` capability for rich transcript pages, input steering, local setup, attachments, and diff pages. See [pkg/appwire](../../pkg/appwire) for the Go request and response types.
+Clara exposes Agent, Plan, Git review, model selection, runtime mode and reasoning effort through ACP session configuration options. Local clients may opt in to the versioned `dev.claracode/extensions` capability for rich transcript pages, input steering, local setup, attachments, and diff pages. See [pkg/appwire](../../pkg/appwire) for the Go request and response types.
+
+### Interactive questions
+
+All clients receive readable questions and numbered options. Both question tools return immediately. A group with any `request_user_input` call ends the current turn. A group containing only `request_user_input_async` calls lets work continue. Plain text replies remain ordinary prompts.
+
+Clients with form elicitation can send `/answer` as a prompt to open the oldest pending group. Canceling leaves it available. Submitting closes the group, skips blank items and sends the answered items together as one user message. Skipping everything ends the command without calling the model.
+
+For native cards, advertise `dev.claracode/extensions` version 1 and `dev.claracode/questionGroups` set to `true` in client capability metadata. Read `dev.claracode/questionGroup` from the agent message chunk's `_meta`. Its `id`, `sync` and ordered `items` identify the group. Send `dev.claracode/questionResponse` in `session/prompt` metadata with the group ID and answers keyed by the supplied item `id`. Treat IDs as opaque. For example, the response value can be `{"id":"msg_a","answers":{"language":"Go"}}`. During an active asynchronous turn, send the same object as `question` on `_dev.claracode/session/steer`. Omitted items are skipped. `session/load` replays readable answers and supplies card metadata for groups that are still open.
 
 ### Conversation search and context
 

@@ -56,12 +56,8 @@ func run() (err error) {
 		}
 	}
 	config.Compact.BudgetBytes = *budget
-	var conversation *host.Conversation
-	questions := host.Questions{Publish: func(ctx context.Context, qs []tool.Question) error {
-		return conversation.Session.Emit(ctx, "input.requested", qs)
-	}}
-	config.Ask = questions.Ask
-	conversation, err = host.Open(ctx, config, *resume)
+	config.Questions = true
+	conversation, err := host.Open(ctx, config, *resume)
 	if err != nil {
 		return err
 	}
@@ -137,7 +133,7 @@ func run() (err error) {
 			case "/answer":
 				var answers map[string]string
 				if commandErr = json.Unmarshal([]byte(argument), &answers); commandErr == nil {
-					commandErr = questions.Answer(answers)
+					last, commandErr = conversation.Answer(ctx, mode, answers)
 				}
 			case "/goal":
 				if mode == prompt.Plan || conversation.Session.Active() != nil {
@@ -201,6 +197,11 @@ func display(ctx context.Context, conversation *core.Session, finished chan stri
 			var part model.StreamPart
 			if json.Unmarshal(event.Data, &part) == nil {
 				fmt.Print(part.Delta)
+			}
+		case "input.answered":
+			var replies tool.QuestionReplies
+			if json.Unmarshal(event.Data, &replies) == nil {
+				fmt.Println(replies.Display())
 			}
 		case "input.requested", "plan.updated", "goal.updated", "task.updated", "tool.call":
 			fmt.Printf("\n[%s] %s\n", event.Kind, event.Data)

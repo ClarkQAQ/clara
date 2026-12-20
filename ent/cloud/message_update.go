@@ -12,6 +12,7 @@ import (
 	"clara/ent/cloud/turninput"
 	"clara/internal/channel/wire"
 	"clara/internal/composer"
+	"clara/pkg/tool"
 	"context"
 	"encoding/json/jsontext"
 	"errors"
@@ -358,6 +359,24 @@ func (_u *MessageUpdate) SetNillableQuestionQuote(v *string) *MessageUpdate {
 	return _u
 }
 
+// SetQuestionReplies sets the "question_replies" field.
+func (_u *MessageUpdate) SetQuestionReplies(v tool.QuestionReplies) *MessageUpdate {
+	_u.mutation.SetQuestionReplies(v)
+	return _u
+}
+
+// AppendQuestionReplies appends value to the "question_replies" field.
+func (_u *MessageUpdate) AppendQuestionReplies(v tool.QuestionReplies) *MessageUpdate {
+	_u.mutation.AppendQuestionReplies(v)
+	return _u
+}
+
+// ClearQuestionReplies clears the value of the "question_replies" field.
+func (_u *MessageUpdate) ClearQuestionReplies() *MessageUpdate {
+	_u.mutation.ClearQuestionReplies()
+	return _u
+}
+
 // SetFeedback sets the "feedback" field.
 func (_u *MessageUpdate) SetFeedback(v int64) *MessageUpdate {
 	_u.mutation.ResetFeedback()
@@ -691,6 +710,17 @@ func (_u *MessageUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.QuestionQuote(); ok {
 		_spec.SetField(message.FieldQuestionQuote, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.QuestionReplies(); ok {
+		_spec.SetField(message.FieldQuestionReplies, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedQuestionReplies(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, message.FieldQuestionReplies, value)
+		})
+	}
+	if _u.mutation.QuestionRepliesCleared() {
+		_spec.ClearField(message.FieldQuestionReplies, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.Feedback(); ok {
 		_spec.SetField(message.FieldFeedback, field.TypeInt64, value)
@@ -1224,6 +1254,24 @@ func (_u *MessageUpdateOne) SetNillableQuestionQuote(v *string) *MessageUpdateOn
 	return _u
 }
 
+// SetQuestionReplies sets the "question_replies" field.
+func (_u *MessageUpdateOne) SetQuestionReplies(v tool.QuestionReplies) *MessageUpdateOne {
+	_u.mutation.SetQuestionReplies(v)
+	return _u
+}
+
+// AppendQuestionReplies appends value to the "question_replies" field.
+func (_u *MessageUpdateOne) AppendQuestionReplies(v tool.QuestionReplies) *MessageUpdateOne {
+	_u.mutation.AppendQuestionReplies(v)
+	return _u
+}
+
+// ClearQuestionReplies clears the value of the "question_replies" field.
+func (_u *MessageUpdateOne) ClearQuestionReplies() *MessageUpdateOne {
+	_u.mutation.ClearQuestionReplies()
+	return _u
+}
+
 // SetFeedback sets the "feedback" field.
 func (_u *MessageUpdateOne) SetFeedback(v int64) *MessageUpdateOne {
 	_u.mutation.ResetFeedback()
@@ -1587,6 +1635,17 @@ func (_u *MessageUpdateOne) sqlSave(ctx context.Context) (_node *Message, err er
 	}
 	if value, ok := _u.mutation.QuestionQuote(); ok {
 		_spec.SetField(message.FieldQuestionQuote, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.QuestionReplies(); ok {
+		_spec.SetField(message.FieldQuestionReplies, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedQuestionReplies(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, message.FieldQuestionReplies, value)
+		})
+	}
+	if _u.mutation.QuestionRepliesCleared() {
+		_spec.ClearField(message.FieldQuestionReplies, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.Feedback(); ok {
 		_spec.SetField(message.FieldFeedback, field.TypeInt64, value)

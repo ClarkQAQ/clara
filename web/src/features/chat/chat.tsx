@@ -8,7 +8,7 @@ import { usePwaUpdateGuard } from '../../app/pwa/pwa-context'
 import { PlanPrompt } from './timeline/plan/plan-prompt'
 import { TimelineControls } from './timeline/scroll/timeline-controls'
 import { isActiveTurn, modelRetryLabels, turnActivity } from './timeline/process/agent-execution'
-import { QuestionCard } from './timeline/plan/agent-questions'
+import { QuestionCard, QuestionControls } from './timeline/plan/agent-questions'
 import { buildAgentTurnGroups, type AgentTurnGroup } from './timeline/process/agent-turn-groups'
 import { TaskThreadHost } from './tasks/task-thread'
 import { AgentTurnNavigation } from './timeline/scroll/agent-turn-navigation'
@@ -98,10 +98,15 @@ export function Chat(props: ChatProps) {
   const claraTyping = !viewPlans && conversation.clara && online && !conversation.paused && !stopping && running?.state === 'running'
   const savingModel = !!modelSave
   const synchronousQuestion = pendingQuestions.find(event => event.kind === 'question' && event.turnId === running?.id)
-  const asynchronousQuestions = useMemo(() => pendingQuestions.filter(event => event.kind === 'question.async'), [pendingQuestions])
+  const [hiddenQuestions, setHiddenQuestions] = useState(() => new Set<bigint>())
+  const reopenQuestion = (sequence: bigint) => setHiddenQuestions(current => {
+    const next = new Set(current)
+    next.delete(sequence)
+    return next
+  })
   const pendingQuestionSequences = useMemo(() => new Set(pendingQuestions.map(event => event.sequence)), [pendingQuestions])
   const showQuestions = !conversation.clara && !conversation.archived && !conversation.locked
-  const questionOpen = showQuestions && !!synchronousQuestion
+  const questionOpen = showQuestions && pendingQuestions.some(event => !hiddenQuestions.has(event.sequence))
   const finishedTurn = useMemo(() => turns.reduce<Turn | undefined>((latest, turn) =>
     turn.finishedAt > (latest?.finishedAt ?? 0n) ? turn : latest, undefined), [turns])
   const lastContextOperation = contextOperations.at(-1)
@@ -120,6 +125,14 @@ export function Chat(props: ChatProps) {
       !!contextRequest || pendingReactions.size > 0,
     autoBlocked: visible && (!!running || !!speakingMessageId || awayFromLatest || menu || rename || !!reactionMenu || questionOpen),
   })
+  const submittedQuestion = useRef<string>(undefined)
+  useLayoutEffect(() => {
+    if (!submittedQuestion.current || !messages.some(message =>
+      message.questionReplies.some(item => item.questionItemId === submittedQuestion.current))) return
+    submittedQuestion.current = undefined
+    jumpToLatest()
+  }, [messages, pendingQuestions])
+
   const observedRevision = useRef(timelineRevision)
   useLayoutEffect(() => {
     if (observedRevision.current === timelineRevision) return
@@ -245,10 +258,12 @@ export function Chat(props: ChatProps) {
               {!online && <p className="subtle centered">正在重新连接…</p>}
               {!viewPlans && conversation.clara && messages.length === 0 && <div className="clara-welcome"><button className="chip" onClick={()=>setCustomize(true)}>定制 {conversation.title} <ChevronRight /></button></div>}
               <ReplyControls value={{draft: draftActions, expanded: expandedPreview, expand: expandPreview}}>
+                <QuestionControls value={showQuestions ? {hidden: hiddenQuestions, reopen: reopenQuestion} : undefined}>
                 <TimelineRows chat={props} timeline={timeline} actions={actions} options={options}
                   interactions={interactions} scrollState={scrollState} messages={messages} processes={processes}
                   turnGroups={turnGroups} turnTarget={turnTarget} pendingQuestionSequences={pendingQuestionSequences}
                   focusComposer={() => setFocusRequest(value => value + 1)} />
+                </QuestionControls>
               </ReplyControls>
               {conversation.clara && <ClaraTyping open={claraTyping && !residentRetry} name={conversation.title} />}
             </div>
@@ -274,19 +289,22 @@ export function Chat(props: ChatProps) {
           <button type="button" className="chip" disabled={locking} onClick={() => void toggleLock()}>解锁聊天</button>
         </div>}
         {conversation.archived && !conversation.locked && <p className="subtle centered">这段聊天已归档。</p>}
-        {showQuestions && asynchronousQuestions.length > 0 && <section className="question-stack" aria-label="待回答的问题" hidden={questionOpen}>
-          {asynchronousQuestions.map(event => <QuestionCard key={event.sequence.toString()} event={event} conversation={conversation.id}
-            disabled={!online || savingModel || stopping} report={report} onSubmit={sent => {if (sent) jumpToLatest()}} />)}
+        {showQuestions && pendingQuestions.length > 0 && <section className="question-stack" aria-label="待回答的问题" hidden={!questionOpen}>
+          {pendingQuestions.map(event => <QuestionCard key={event.sequence.toString()} event={event} conversation={conversation.id}
+            hidden={hiddenQuestions.has(event.sequence)} onHide={() => setHiddenQuestions(current => new Set(current).add(event.sequence))}
+            disabled={!online || savingModel || stopping} report={report} onSubmit={itemID => {
+              if (!itemID) return
+              submittedQuestion.current = itemID
+              jumpToLatest()
+            }} />)}
         </section>}
-        {questionOpen && synchronousQuestion && <div hidden={stopping}>
-          <QuestionCard key={synchronousQuestion.sequence.toString()} event={synchronousQuestion} conversation={conversation.id}
-            selected={visible && !stopping} disabled={!online || stopping} report={report} onSubmit={() => jumpToLatest()} />
-        </div>}
-        {conversation.temporary && (questionOpen || conversation.locked || conversation.archived) &&
+        {showQuestions && pendingQuestions.filter(item => hiddenQuestions.has(item.sequence) && !events.some(event => event.sequence === item.sequence))
+          .map(item => <button key={item.sequence.toString()} type="button" className="chip" onClick={() => reopenQuestion(item.sequence)}>回答问题</button>)}
+        {conversation.temporary && (conversation.locked || conversation.archived) &&
           <div className="context-fallback">
             <button type="button" className="chip" aria-haspopup="dialog" onClick={openContext}>{inspectContext.name}</button>
           </div>}
-        {!viewPlans && !conversation.archived && <Composer personal={conversation.clara} suspended={conversation.locked} questionOpen={questionOpen} compact={dock || conversation.clara || conversation.temporary} onSend={send} conversationId={conversation.id} queue={queue} setQueue={setQueue} catalog={catalog} choice={choice} changeModel={changeModel} refreshCatalog={refreshCatalog} report={report} busy={retrying || changingPlan} placeholder={dockPlaceholder ?? '发送消息'} focusRequest={focusRequest} project={project} timelineRevision={connectionEpoch ? timelineRevision : undefined} contextUsageRevision={contextUsageRevision}
+        {!viewPlans && !conversation.archived && <Composer personal={conversation.clara} suspended={conversation.locked} compact={dock || conversation.clara || conversation.temporary} onSend={send} conversationId={conversation.id} queue={queue} setQueue={setQueue} catalog={catalog} choice={choice} changeModel={changeModel} refreshCatalog={refreshCatalog} report={report} busy={retrying || changingPlan} placeholder={dockPlaceholder ?? '发送消息'} focusRequest={focusRequest} project={project} timelineRevision={connectionEpoch ? timelineRevision : undefined} contextUsageRevision={contextUsageRevision}
           draft={composerDraft} draftActions={conversation.clara ? undefined : setDraftActions} plan={plan} commands={commands} openChatSearch={openChatSearch} filePath={filePath} knowledgeContext={knowledgeContext} knowledgePending={knowledgePending} docked={dock}
           planIconOnly={conversation.temporary}
           onInputActivity={conversation.clara ? setInputActive : undefined} pageActive={pageActive} visible={visible}
