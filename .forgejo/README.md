@@ -26,4 +26,4 @@ The `default` runner resolves the version and cross-compiles Code. It needs Linu
 
 Enable the runner cache to reuse Go modules and compiled packages. The Cloud job caches Bun downloads and the verified protoc archive separately from `web/dist`. Changes to the web or proto tree, the web build script, Bun version or protoc digest invalidate the compiled WebUI.
 
-BuildKit imports the inline cache from `latest`. The legacy Docker builder uses the local `latest` image and pulls it when missing. The first release can build without a cached image.
+BuildKit imports the inline cache from `latest`. The legacy Docker builder reuses the daemon's local layers. If Docker reports a cached image restoration failure, the workflow rebuilds without the cache before pushing.
