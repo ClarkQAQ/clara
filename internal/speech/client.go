@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"clara/pkg/tool/audiocpp"
+
 	"github.com/gorilla/websocket"
 )
 
@@ -327,6 +329,26 @@ func (c *Client) streamPCM(ctx context.Context, alias, text string, emit, buffer
 		}
 	}
 	switch c.provider {
+	case "audiocpp":
+		id, err := c.Resolve(alias)
+		if err != nil {
+			return 0, err
+		}
+		voice := audiocpp.Voice{ID: id, Builtin: c.voices[c.SelectedAlias(alias)].Builtin}
+		output := alignedPCM{emit: withContext(emit)}
+		err = c.synthesis.Speak(ctx, voice, text, output.write)
+		switch {
+		case err == nil:
+			return characterCount(text), nil
+		case ctx.Err() != nil:
+			return 0, ctx.Err()
+		case errors.Is(err, audiocpp.StatusError(http.StatusServiceUnavailable)), errors.Is(err, audiocpp.StatusError(http.StatusTooManyRequests)):
+			return 0, ErrBusy
+		case errors.Is(err, audiocpp.StatusError(http.StatusGatewayTimeout)), errors.Is(err, context.DeadlineExceeded):
+			return 0, context.DeadlineExceeded
+		default:
+			return 0, fmt.Errorf("%w: %w", ErrUnavailable, err)
+		}
 	case "deepseek":
 		return c.streamDeepSeek(ctx, alias, text, withContext(emit))
 	case "breeze":

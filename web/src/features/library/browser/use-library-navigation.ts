@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { LibraryHistory, type LibraryPages } from './library-pages'
+import { useLibraryEntries } from './use-library-entries'
+import { useContext, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useErrorReporter } from '../../../shared/errors/error-provider'
 import { libraryEntriesQuery, useLibraryPreferences, type LibraryCategory } from './library-filters'
 import { libraryFileID } from '../library-id'
@@ -22,11 +24,31 @@ export function useLibraryNavigation({
   const [q, setQ] = useState('')
   const [owner, setOwner] = useState('')
   const [source, setSource] = useState('')
+  const snapshots = useContext(LibraryHistory)
+  const [restored, setRestored] = useState<LibraryPages>()
   const navigation = useRef<AbortController | undefined>(undefined)
   const originKey = accountId ? 'clara-library-wiki-origin:' + accountId : ''
   const [restoringFolder, setRestoringFolder] = useState(() => Boolean(libraryFileID(
-    initialFolder || new URLSearchParams(location.search).get('folder') || (!initialCategory && originKey && sessionStorage.getItem(originKey)) || ''
+    new URLSearchParams(location.search).get('folder') || initialFolder || (!initialCategory && originKey && sessionStorage.getItem(originKey)) || ''
   )))
+  const query = libraryEntriesQuery({ parent, category, sort, favorites, q, owner, source })
+  const entries = useLibraryEntries(query, restoringFolder, favorites, layout === 'grid', restored)
+  const locationKey = (id = '') => initialFolder + '/' + id
+
+  function returnTo(id = '') {
+    const saved = snapshots?.get(locationKey(id))
+    setRestored(saved)
+    if (!saved) return
+    snapshots?.delete(locationKey(id))
+    const filters = new URLSearchParams(saved.key)
+    setQ(filters.get('q') || '')
+    setOwner(filters.get('owner') || '')
+    setSource(filters.get('source') || '')
+    setView(filters.has('view') ? 'favorites' : 'all')
+    setSort(filters.get('sort') === 'natural' ? 'natural' : 'modified')
+    if (filters.has('category')) setCategory(filters.get('category') as LibraryCategory)
+  }
+
   function folderURL(nodes: LibraryNode[], replace = false) {
     const url = new URL(location.href)
     const id = nodes.at(-1)?.id
@@ -35,23 +57,25 @@ export function useLibraryNavigation({
     if (url.href !== location.href) history[replace ? 'replaceState' : 'pushState'](history.state, '', url.href)
   }
 
-  function enterFolder(nodes: LibraryNode[]) {
+  function enterFolder(nodes: LibraryNode[], restore = true) {
     navigation.current?.abort()
     setRestoringFolder(false)
     setTrail(nodes)
     clearFilters()
+    if (restore && nodes.length < trail.length) returnTo(nodes.at(-1)?.id)
     folderURL(nodes)
   }
 
   function clearFilters() {
+    setRestored(undefined)
     setQ('')
     setOwner('')
     setSource('')
   }
 
   function rootView(next: 'all' | 'favorites') {
-    enterFolder([])
     setView(next)
+    enterFolder([], next === 'all')
   }
 
   function selectTab(id: LibraryCategory) {
@@ -63,12 +87,14 @@ export function useLibraryNavigation({
     navigation.current?.abort()
     const controller = new AbortController()
     navigation.current = controller
+    clearFilters()
     setRestoringFolder(Boolean(id))
     try {
       const chain = await libraryTrail(id, controller.signal, known)
       if (!chain.every((node) => node.kind === 'folder')) return
       if (!controller.signal.aborted) {
         setTrail(chain)
+        if (replace) returnTo(id)
         folderURL(chain, replace)
       }
     } catch (e) {
@@ -81,12 +107,18 @@ export function useLibraryNavigation({
       if (!controller.signal.aborted) setRestoringFolder(false)
     }
   }
+  const pop = useEffectEvent(() => {
+    const id = libraryFileID(new URLSearchParams(location.search).get('folder')) || initialFolder
+    if (id === (parent?.id ?? '')) return
+    remember()
+    void restoreFolder(id, true)
+  })
   useEffect(() => {
     const wikiOrigin = originKey ? sessionStorage.getItem(originKey) : ''
     if (originKey) sessionStorage.removeItem(originKey)
-    const folder = libraryFileID(initialFolder || new URLSearchParams(location.search).get('folder') || (!initialCategory && wikiOrigin) || '')
+    const folder = libraryFileID(new URLSearchParams(location.search).get('folder') || initialFolder || (!initialCategory && wikiOrigin) || '')
     if (folder) void restoreFolder(folder, true)
-    const pop = () => void restoreFolder(libraryFileID(new URLSearchParams(location.search).get('folder')) || '', true)
+    else returnTo()
     window.addEventListener('popstate', pop)
     return () => {
       window.removeEventListener('popstate', pop)
@@ -98,18 +130,22 @@ export function useLibraryNavigation({
     navigate(route)
   }
 
+  function remember() {
+    if (layout === 'grid' && entries.list) snapshots?.set(locationKey(parent?.id), entries.list)
+  }
+
   function open(node: LibraryNode) {
+    if (node.kind === 'folder' || node.kind === 'page') remember()
     if (node.kind === 'page') {
       openSpace({ pageId: node.id })
     } else if (node.kind === 'folder') {
       if (node.parentId === (parent?.id || 'root') || node.shareId === node.id) enterFolder([...trail, node])
       else void restoreFolder(node.id, false, node)
-      clearFilters()
     } else openLibraryFile(node.id)
   }
 
-  const query = libraryEntriesQuery({ parent, category, sort, favorites, q, owner, source })
   return {
+    entries,
     parent, trail, restoringFolder, rootView, enterFolder, open, query,
     q, setQ, owner, setOwner, source, setSource, favorites, category, selectTab, layout, changeLayout, sort, setSort,
   }

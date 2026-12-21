@@ -22,7 +22,7 @@ The first table lists settings shared across the deployment. Sizes count bytes, 
 | `output_bytes`, `command_count` | 512 KiB, 10,000 | Output page budget and local script command or loop budget |
 | `command_timeout` | 30 min | Common command execution deadline |
 | `local_command_timeout`, `ssh_command_timeout`, `desktop_command_timeout` | Inherit `command_timeout` | Command execution on the selected host |
-| `image_pixels` | 32,000,000 pixels | Original image decode before resizing for the model |
+| `image_pixels` | 32,000,000 pixels | Source decoding for model inputs, thumbnails and BlurHash generation at ingestion |
 | `mail_bytes`, `inbox_bytes` | 1 MiB, 512 KiB | Mail processing and HTTP inbox payload |
 | `tick_timeout`, `tick_retention`, `temporary_ttl` | 30 min, 7 days, 24 hours | Heartbeat execution, retained activity and temporary chat inactivity |
 
@@ -40,6 +40,10 @@ In **Administration → Tool management**, open a channel and use **Processing l
 | Model | `image_output_pixels`, `image_edge` | 4,000,000 pixels, 3,072 pixels | Image area and longest edge after resizing. The edge also bounds PDF render width. |
 
 On upgrade, existing channels and models receive relevant explicit overrides from runtime settings. New entries start with the built-in defaults. Backups store each override with its owner. When importing an older backup, include the relevant tool channels or models with the runtime settings to transfer their overrides. Cloud no longer caps the number of questions in a batch or choices in each question.
+
+For audio.cpp recognition, the smaller of the channel byte and duration budgets determines each segment. Live dictation counts raw 16 kHz mono PCM16 (32,000 bytes per second). File transcription counts the converted PCM and its 44-byte WAV header. The DeepSeek limits of 8 MiB and 120 seconds apply only to DeepSeek. Each successful segment rounds up to whole seconds for billing. When the server omits duration, Cloud uses the submitted sample count.
+
+For audio.cpp synthesis the audio size setting counts decoded PCM bytes per request before stereo mixing. A value of zero removes this channel limit. Exceeding it interrupts playback or fails file creation. The deployment audio file limit still applies to the complete generated WAV. Telegram converts sample rates unsupported by Opus to 48 kHz for native voice messages.
 
 ## How work continues
 

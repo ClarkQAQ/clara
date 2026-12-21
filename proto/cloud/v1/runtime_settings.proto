@@ -46,7 +46,10 @@ message RuntimeStorageSettings {
 // RuntimeSpeechVoice maps a user-facing voice alias to a voice ID in the speech service.
 message RuntimeSpeechVoice {
   string alias = 1;
+  // Empty selects the audio.cpp server default when builtin is false.
   string id = 2;
+  // Use a model-native ID instead of a server preset on audio.cpp.
+  bool builtin = 3;
 }
 
 // RuntimeSpeechSettings configures the available voices and sampling parameters for speech synthesis.
@@ -60,6 +63,9 @@ message RuntimeSpeechSettings {
   string request_timeout = 6;
   // Zero means unlimited.
   int64 max_audio_bytes = 7;
+  // Optional audio.cpp preset output format. Omit both to learn it from WAV.
+  uint32 sample_rate = 8;
+  uint32 channels = 9;
 }
 
 // RuntimeSettings is a complete snapshot of the current deployment settings.
@@ -87,6 +93,8 @@ message GetClientLimitsRequest {}
 message GetClientLimitsResponse {
   // Effective input and preview settings for this client. Durations use milliseconds.
   map<string, int64> limits = 1;
+  // The selected ASR channel can negotiate real-time dictation.
+  bool live_dictation = 2;
 }
 
 message GetRuntimeSettingsRequest {}
@@ -135,7 +143,7 @@ message ToolChannel {
   string name = 3;
   // search, speech, asr or document.
   string kind = 4;
-  // deepseek, openserp or breeze.
+  // deepseek, openserp, breeze or audiocpp.
   string provider = 5;
   string endpoint = 6;
   bool enabled = 7;
@@ -151,6 +159,27 @@ message ToolChannel {
   bool filter_markdown = 15;
   // Processing overrides for this tool kind. Durations use nanoseconds.
   map<string, int64> limit_overrides = 16;
+  // Registered model ID for audio.cpp recognition or synthesis.
+  string model = 17;
+}
+
+message DiscoverAudioModelsRequest {
+  string endpoint = 1;
+  // asr or speech.
+  string kind = 2;
+  // Include voice suggestions for this speech model when supplied.
+  string model = 3;
+}
+message AudioModel {
+  string id = 1;
+  bool streaming = 2;
+}
+message DiscoverAudioModelsResponse {
+  repeated AudioModel models = 1;
+  repeated string builtin_voices = 2;
+  repeated string voices = 3;
+  // Reason identifier when only one voice source was available.
+  string warning = 4;
 }
 
 message ListToolChannelsRequest {}

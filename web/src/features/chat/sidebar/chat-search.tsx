@@ -1,7 +1,6 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { Image, MessageCircle, X } from 'lucide-react'
-import { checkHttpResponse } from '../../../shared/errors/errors'
-import { libraryRequest } from '../../../shared/api/transfers'
+import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { MessageCircle, X } from 'lucide-react'
+import { LibraryThumbnail, useThumbnails } from '../../library/browser/library-thumbnail'
 import { accountDate, formatAccountTime } from '../../../shared/lib/account-time'
 import { compareResults, titleRank, useChatResults, type ChatResult, type SearchResult } from './chat-results'
 import { useErrorDialogTarget } from '../../../shared/errors/error-provider'
@@ -36,46 +35,6 @@ function resultDate(timestamp: bigint, timezone: string, today: ReturnType<typeo
   return formatAccountTime(timestamp, timezone, { year: 'numeric', month: 'numeric', day: 'numeric' })
 }
 
-function SearchImage({ node }: { node: LibraryNode }) {
-  const container = useRef<HTMLSpanElement>(null)
-  const [url, setUrl] = useState('')
-  const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    const element = container.current
-    if (!element) return
-    const request = new AbortController()
-    let preview = ''
-    setUrl('')
-    setFailed(false)
-    const load = async () => {
-      try {
-        const response = checkHttpResponse(await libraryRequest('content', { id: node.id }, { signal: request.signal }))
-        const body = await response.blob()
-        if (request.signal.aborted) return
-        preview = URL.createObjectURL(body)
-        setUrl(preview)
-      } catch {
-        if (!request.signal.aborted) setFailed(true)
-      }
-    }
-    const observer = new IntersectionObserver(entries => {
-      if (!entries.some(entry => entry.isIntersecting)) return
-      observer.disconnect()
-      void load()
-    }, { rootMargin: '96px' })
-    observer.observe(element)
-    return () => {
-      observer.disconnect()
-      request.abort()
-      if (preview) URL.revokeObjectURL(preview)
-    }
-  }, [node.id, node.modifiedAt])
-
-  return <span className="chat-search-image" ref={container}>
-    {url && !failed ? <img src={url} alt="" onError={() => setFailed(true)} /> : <Image aria-hidden="true" />}
-  </span>
-}
-
 export function ChatSearch({ conversations, projects, close, openConversation, openProject, openSpace, openFolder }: {
   conversations: Conversation[]
   projects: SidebarGroup[]
@@ -85,6 +44,7 @@ export function ChatSearch({ conversations, projects, close, openConversation, o
   openSpace: (route: KnowledgeRoute) => void
   openFolder: (id: string) => void
 }) {
+  const images = useThumbnails()
   const {timezone} = usePreferences()
   const today = accountDate(Date.now(), timezone)
   const [query, setQuery] = useState('')
@@ -220,7 +180,7 @@ export function ChatSearch({ conversations, projects, close, openConversation, o
               aria-label={term && filter === 'image' ? item.title : undefined}
               key={item.id} className="chat-search-result" onClick={() => activate(item)}>
               {term && filter === 'image' && item.kind === 'image' ? <>
-                <SearchImage node={item.node} />
+                <LibraryThumbnail file={item.node} images={images} className="chat-search-image" />
                 <span className="chat-search-image-name">{item.title}</span>
               </> : <>
                 {item.kind === 'project' ? <ProjectIcon project={item.project} /> :

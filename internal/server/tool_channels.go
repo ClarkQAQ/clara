@@ -8,6 +8,7 @@ import (
 	"clara/internal/runtimesettings"
 	"clara/internal/secret"
 	"clara/internal/toolchannel"
+	"clara/pkg/tool/audiocpp"
 	"connectrpc.com/connect"
 )
 
@@ -90,13 +91,13 @@ func (s *Server) DeleteToolChannel(ctx context.Context, req *connect.Request[v1.
 }
 
 func asToolChannel(c toolchannel.Channel) *v1.ToolChannel {
-	out := &v1.ToolChannel{LimitOverrides: c.Limits.Entries(), Id: c.ID, Revision: c.Revision, Name: c.Name, Kind: c.Kind, Provider: c.Provider, Endpoint: c.Endpoint, Enabled: c.Enabled,
+	out := &v1.ToolChannel{LimitOverrides: c.Limits.Entries(), Id: c.ID, Revision: c.Revision, Name: c.Name, Kind: c.Kind, Provider: c.Provider, Endpoint: c.Endpoint, Model: c.Model, Enabled: c.Enabled,
 		HasSecret: c.HasSecret, Price: c.Price, FetchEnabled: c.FetchEnabled, FetchPrice: c.FetchPrice, WsUrl: c.WSURL, FilterMarkdown: c.FilterMarkdown}
 	if c.Kind == toolchannel.Speech {
 		v := c.Voice
-		out.Voice = &v1.RuntimeSpeechSettings{DefaultVoice: v.DefaultVoice, Instruction: v.Instruction, CfgScale: v.CFGScale, Seed: int64(v.Seed), RequestTimeout: v.RequestTimeout.String(), MaxAudioBytes: v.MaxAudioBytes}
+		out.Voice = &v1.RuntimeSpeechSettings{SampleRate: v.SampleRate, Channels: v.Channels, DefaultVoice: v.DefaultVoice, Instruction: v.Instruction, CfgScale: v.CFGScale, Seed: int64(v.Seed), RequestTimeout: v.RequestTimeout.String(), MaxAudioBytes: v.MaxAudioBytes}
 		for _, voice := range v.Voices {
-			out.Voice.Voices = append(out.Voice.Voices, &v1.RuntimeSpeechVoice{Alias: voice.Alias, Id: voice.ID})
+			out.Voice.Voices = append(out.Voice.Voices, &v1.RuntimeSpeechVoice{Alias: voice.Alias, Id: voice.ID, Builtin: voice.Builtin})
 		}
 	}
 	return out
@@ -106,7 +107,7 @@ func parseToolChannel(c *v1.ToolChannel) (toolchannel.Channel, error) {
 	if c == nil {
 		return toolchannel.Channel{}, toolchannel.ErrInvalid
 	}
-	ch := toolchannel.Channel{ID: c.Id, Revision: c.Revision, Name: c.Name, Kind: c.Kind, Provider: c.Provider, Endpoint: c.Endpoint, Enabled: c.Enabled,
+	ch := toolchannel.Channel{ID: c.Id, Revision: c.Revision, Name: c.Name, Kind: c.Kind, Provider: c.Provider, Endpoint: c.Endpoint, Model: c.Model, Enabled: c.Enabled,
 		Price: c.Price, FetchEnabled: c.FetchEnabled, FetchPrice: c.FetchPrice, WSURL: c.WsUrl, FilterMarkdown: c.FilterMarkdown}
 	if err := ch.Limits.Apply(c.LimitOverrides); err != nil {
 		return ch, err
@@ -125,9 +126,9 @@ func parseToolChannel(c *v1.ToolChannel) (toolchannel.Channel, error) {
 			if int64(int(v.Seed)) != v.Seed {
 				return ch, toolchannel.ErrInvalid
 			}
-			ch.Voice = runtimesettings.Speech{DefaultVoice: v.DefaultVoice, Instruction: v.Instruction, CFGScale: v.CfgScale, Seed: int(v.Seed), RequestTimeout: timeout, MaxAudioBytes: v.MaxAudioBytes}
+			ch.Voice = runtimesettings.Speech{SampleRate: v.SampleRate, Channels: v.Channels, DefaultVoice: v.DefaultVoice, Instruction: v.Instruction, CFGScale: v.CfgScale, Seed: int(v.Seed), RequestTimeout: timeout, MaxAudioBytes: v.MaxAudioBytes}
 			for _, voice := range v.Voices {
-				ch.Voice.Voices = append(ch.Voice.Voices, runtimesettings.Voice{Alias: voice.GetAlias(), ID: voice.GetId()})
+				ch.Voice.Voices = append(ch.Voice.Voices, runtimesettings.Voice{Alias: voice.GetAlias(), ID: voice.GetId(), Builtin: voice.GetBuiltin()})
 			}
 		}
 	}
@@ -155,4 +156,47 @@ func (s *Server) publicToolRights(ctx context.Context, rights ...*v1.BillingRigh
 		tool.ChannelId = ""
 	}
 	return nil
+}
+
+func (s *Server) DiscoverAudioModels(ctx context.Context, req *connect.Request[v1.DiscoverAudioModelsRequest]) (*connect.Response[v1.DiscoverAudioModelsResponse], error) {
+	if _, err := s.admin(ctx, req.Header()); err != nil {
+		return nil, err
+	}
+	task := req.Msg.Kind
+	switch task {
+	case toolchannel.Speech:
+		task = "tts"
+	case toolchannel.ASR:
+	default:
+		return nil, s.toolChannelError(ctx, toolchannel.ErrInvalid)
+	}
+	c := audiocpp.Client{Endpoint: req.Msg.Endpoint, Model: req.Msg.Model}
+	withVoices := task == "tts" && c.Model != ""
+	models, modelErr := c.Models(ctx, withVoices)
+	if modelErr != nil && !withVoices {
+		return nil, publicConnectError(connect.CodeUnavailable, "audio_discovery_failed", "Could not retrieve audio models")
+	}
+	out := &v1.DiscoverAudioModelsResponse{}
+	for _, model := range models {
+		if model.ID == "" || model.Task != task {
+			continue
+		}
+		out.Models = append(out.Models, &v1.AudioModel{Id: model.ID, Streaming: model.Mode == "streaming"})
+		if withVoices && model.ID == c.Model {
+			out.BuiltinVoices = model.BuiltinVoices()
+		}
+	}
+	if withVoices {
+		voices, err := c.Voices(ctx)
+		out.Voices = voices
+		switch {
+		case err != nil && len(out.BuiltinVoices) == 0:
+			return nil, publicConnectError(connect.CodeUnavailable, "audio_voices_failed", "Could not retrieve audio voices")
+		case err != nil:
+			out.Warning = "audio_presets_failed"
+		case modelErr != nil:
+			out.Warning = "audio_builtin_failed"
+		}
+	}
+	return connect.NewResponse(out), nil
 }

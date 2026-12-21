@@ -20,18 +20,20 @@ func (s *Server) GetClientLimits(ctx context.Context, req *connect.Request[v1.Ge
 		return nil, err
 	}
 	limits := s.Auth.Settings.Limits().ClientValues()
+	var liveDictation bool
 	if s.Agents != nil {
 		channels, err := s.Agents.ToolChannels.Available(ctx, account.ID)
 		if err != nil {
 			return nil, s.rpcError(ctx, err)
 		}
 		if ch, ok := channels[toolchannel.ASR]; ok {
+			liveDictation = ch.Provider == "audiocpp"
 			asr := ch.Limits.Effective()
 			limits["asr_bytes"] = int64(asr.ASRBytes)
 			limits["asr_seconds"] = int64(asr.ASRSeconds)
 		}
 	}
-	return connect.NewResponse(&v1.GetClientLimitsResponse{Limits: limits}), nil
+	return connect.NewResponse(&v1.GetClientLimitsResponse{Limits: limits, LiveDictation: liveDictation}), nil
 }
 
 func (s *Server) GetRuntimeSettings(ctx context.Context, req *connect.Request[v1.GetRuntimeSettingsRequest]) (*connect.Response[v1.GetRuntimeSettingsResponse], error) {

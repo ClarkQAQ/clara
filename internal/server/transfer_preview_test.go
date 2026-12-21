@@ -6,11 +6,14 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"image"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"clara/internal/blob"
 	"github.com/google/uuid"
 )
 
@@ -243,5 +246,44 @@ func TestTransferUploadConditionalWorkspaceRelay(t *testing.T) {
 	entry, err := fixture.app.Blobs.Stat(t.Context(), "one", name)
 	if err != nil || entry.Mode.Perm() != 0644 {
 		t.Fatalf("saved mode = %v, %v", entry.Mode, err)
+	}
+}
+
+func TestTransferPreviewBlurHash(t *testing.T) {
+	f := testLibrary(t, 0)
+	ctx := t.Context()
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, image.NewNRGBA(image.Rect(0, 0, 48, 24))); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.app.Blobs.Write(ctx, "one", "/image.png", buf.Bytes(), 0600, false, false); err != nil {
+		t.Fatal(err)
+	}
+	upload, _, err := f.app.Blobs.CreateChatUpload(ctx, "one", "key", "attachment.png", bytes.NewReader(buf.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var page blob.LibraryPage
+	res := f.request(t, "one", "GET", "/api/library/entries?kind=image", nil, 200)
+	if err := json.Unmarshal(res.Body.Bytes(), &page); err != nil || len(page.Entries) != 1 {
+		t.Fatalf("%s: %v", res.Body.String(), err)
+	}
+	picture := page.Entries[0]
+	if picture.BlurHash == "" || picture.ImageWidth != 48 || picture.ImageHeight != 24 {
+		t.Fatal(picture)
+	}
+	for _, target := range []string{
+		`{"kind":"file","path":"/image.png"}`,
+		fmt.Sprintf(`{"kind":"library","entryId":%q}`, picture.ID),
+		fmt.Sprintf(`{"kind":"conversation_file","path":%q}`, upload.Path),
+	} {
+		preview := prepareTestDownload(t, f, "one", fmt.Sprintf(`{"target":%s,"purpose":"preview"}`, target))
+		if preview.ImagePreview != picture.ImagePreview {
+			t.Errorf("%s: %+v", target, preview.ImagePreview)
+		}
+		download := prepareTestDownload(t, f, "one", fmt.Sprintf(`{"target":%s,"purpose":"download"}`, target))
+		if download.ImagePreview != (blob.ImagePreview{}) {
+			t.Errorf("unexpected download metadata: %+v", download.ImagePreview)
+		}
 	}
 }

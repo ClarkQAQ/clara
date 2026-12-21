@@ -17,6 +17,7 @@
   text-align: start;
 }
 .node-thumbnail {
+  position: relative;
   display: grid;
   flex: none;
   place-items: center;
@@ -117,44 +118,14 @@
 }
 .node-list[data-layout='grid'] {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(216px, 100%), 1fr));
+  gap: 24px;
 }
-.node-list[data-layout='grid'] > li {
-  position: relative;
-  grid-template: auto auto / minmax(0, 1fr) auto;
-  gap: 8px 0;
-  padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-}
-.node-list[data-layout='grid'] > li:is(:hover, :has(:focus-visible, [aria-expanded='true'])) { background: var(--node-row-hover); }
-.node-list[data-layout='grid'] > li[data-selected] { background: var(--raised); }
-.node-list[data-layout='grid'] > li > .node-item {
-  grid-column: 1 / -1;
-  grid-row: 1;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
-  padding: 0;
-}
-.node-list[data-layout='grid'] .node-thumbnail {
-  width: 100%;
-  height: auto;
-  aspect-ratio: 2 / 1;
-}
-.node-list[data-layout='grid'] .node-thumbnail svg { width: 24px; height: 24px; }
-.node-list[data-layout='grid'] .node-owner { grid-column: 1; grid-row: 2; }
-.node-list[data-layout='grid'] .node-row-actions { grid-column: 2; grid-row: 2; }
-.node-list[data-layout='grid'] .library-file-checkbox {
-  position: absolute;
-  z-index: 1;
-  inset: 10px auto auto 10px;
-  width: 28px;
-  min-height: 28px;
-  border-radius: 8px;
-  background: var(--base);
-}
+.node-list[data-layout='grid'] > li { display: block; padding: 0; }
+.node-list[data-layout='grid'] .node-item { display: block; padding: 0; }
+.node-list[data-layout='grid'] .node-thumbnail { width: 100%; height: auto; aspect-ratio: 7 / 5; border: 0; border-radius: 22px; }
+.node-list[data-layout='grid'] .node-skeleton-text { margin: 12px auto; place-items: center; }
+.node-list[data-layout='grid'] .node-skeleton-text > span:last-child { display: none; }
 .node-empty {
   display: flex;
   flex-direction: column;
@@ -188,7 +159,6 @@
   border-radius: 4px;
 }
 .node-skeleton-text > span:last-child { width: 42%; }
-.node-list[data-layout='grid'] .node-skeleton-text { min-height: 38px; align-content: center; }
 .node-continuation { display: grid; justify-items: center; gap: 8px; padding-block: 10px 0; }
 .node-continuation > [role='alert'] { color: var(--muted); }
 .node-list-end { height: 1px; width: 100%; }

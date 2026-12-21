@@ -16,10 +16,15 @@ import (
 
 type DownloadContent struct {
 	Entry
+	ImagePreview
 	Revision  string
 	Sensitive bool
 	checksum  uint32
 	empty     bool
+}
+
+func (e fileEntry) downloadContent() DownloadContent {
+	return DownloadContent{Entry: e.Entry, Revision: *e.digest, checksum: e.checksum, ImagePreview: imagePreview(e.imageMeta)}
 }
 
 func EmptyDocument(name string) DownloadContent {
@@ -47,7 +52,7 @@ func (s *ScopedStore) DownloadMetadata(ctx context.Context, account, name string
 		if entry.digest == nil {
 			return fs.ErrNotExist
 		}
-		content = DownloadContent{Entry: entry.Entry, Revision: *entry.digest, checksum: entry.checksum}
+		content = entry.downloadContent()
 		return nil
 	})
 	return content, err

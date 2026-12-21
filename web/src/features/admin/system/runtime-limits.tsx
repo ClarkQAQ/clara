@@ -39,7 +39,7 @@ const groups = [
     ['desktop_command_timeout', '桌面命令超时', 'command', 'Agent 通过桌面连接器在已连接设备上执行一次命令的最长时间。'],
   ]},
   {title: '文档与媒体', fields: [
-    ['image_pixels', '解码像素数', 'int', '按原图宽度乘以高度计算。超过此像素数时，Agent 不解码原图。'],
+    ['image_pixels', '解码像素数', 'int', '按原图宽度乘以高度计算。超限时跳过缩略图和 BlurHash 生成，Agent 也不解码原图。'],
   ]},
   {title: '自动化与保留时间', fields: [
     ['mail_bytes', '邮件正文', 'bytes', '从 IMAP 邮箱读取单封邮件时，每次取回的数据量。较长的正文会继续分段读取。'],

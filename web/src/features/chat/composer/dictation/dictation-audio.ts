@@ -1,4 +1,5 @@
 import { getLimits, refreshLimits } from '../../../../shared/api/limits'
+import { liveDictation, writePCM } from './live-dictation'
 import { DisplayError } from '../../../../shared/errors/errors'
 
 const sampleRate = 16000
@@ -21,10 +22,7 @@ function encodeDictationWav(samples: Float32Array) {
   wav.setUint16(34, 16, true)
   bytes.set(encoder.encode('data'), 36)
   wav.setUint32(40, bytes.length - 44, true)
-  for (let i = 0; i < samples.length; i++) {
-    const value = Math.max(-1, Math.min(1, samples[i]))
-    wav.setInt16(44 + i * 2, Math.round(value * (value < 0 ? 32768 : 32767)), true)
-  }
+  writePCM(new DataView(bytes.buffer, 44), samples)
   return bytes
 }
 
@@ -39,6 +37,14 @@ async function resample(samples: Float32Array, rate: number) {
   source.connect(context.destination)
   source.start()
   return (await context.startRendering()).getChannelData(0)
+}
+
+function captureContext() {
+  try {
+    return new AudioContext({sampleRate})
+  } catch {
+    return new AudioContext()
+  }
 }
 
 function microphoneError(error: unknown) {
@@ -57,7 +63,8 @@ function microphoneError(error: unknown) {
 
 type CaptureEvents = {
   level: (volume: number) => void
-  failed: (error: unknown) => void
+  preview: (text: string) => void
+  failed: (error: unknown, completed?: string) => void
 }
 
 export async function startDictationAudio(signal: AbortSignal, events: CaptureEvents) {
@@ -96,7 +103,7 @@ export async function startDictationAudio(signal: AbortSignal, events: CaptureEv
   signal.throwIfAborted()
   signal.addEventListener('abort', release, {once: true})
   try {
-    context = new AudioContext()
+    context = captureContext()
     const worklet = new URL('./dictation-worklet.js?no-inline', import.meta.url)
     await Promise.all([
       context.resume(),
@@ -117,22 +124,26 @@ export async function startDictationAudio(signal: AbortSignal, events: CaptureEv
     processor.onprocessorerror = interrupted
     const rate = context.sampleRate
     const blocks: Float32Array[] = []
-    let samples = new Float32Array(rate)
-    let position = 0
+    const live = rate === sampleRate ? liveDictation(signal, events, blocks) : undefined
     const interval = Math.round(rate / waveformRate)
+    let samples = new Float32Array(interval)
+    let position = 0
+    function push(block: Float32Array) {
+      if (live) live.push(block)
+      else blocks.push(block)
+    }
     let length = 0
     let peak = 0
     processor.port.onmessage = ({data}: MessageEvent<Float32Array>) => {
       if (closed) return
       for (let i = 0; i < data.length; i++) {
         samples[position++] = data[i]
-        if (position === samples.length) {
-          blocks.push(samples)
-          samples = new Float32Array(rate)
-          position = 0
-        }
+        length++
         peak = Math.max(peak, Math.abs(data[i]))
-        if (++length % interval === 0) {
+        if (position === interval) {
+          push(samples)
+          samples = new Float32Array(interval)
+          position = 0
           events.level(peak)
           peak = 0
         }
@@ -142,13 +153,19 @@ export async function startDictationAudio(signal: AbortSignal, events: CaptureEv
     return async function* recordings() {
       release()
       if (!length) throw new DisplayError('未录到声音，请重试')
+      if (position) push(samples.subarray(0, position))
+      const transcript = await live?.finish()
+      signal.throwIfAborted()
+      if (transcript !== undefined) {
+        yield transcript
+        return
+      }
       await refreshLimits(signal)
       signal.throwIfAborted()
       const limits = getLimits()
       const maxSamples = Math.min(sampleRate * limits.asr_seconds, Math.floor((limits.asr_bytes - 44) / 2))
       if (maxSamples < 1) throw new DisplayError('语音识别容量不足，无法录制 WAV 音频')
       const segmentSize = Math.max(1, Math.floor(maxSamples * rate / sampleRate))
-      blocks.push(samples.subarray(0, position))
       let block = 0
       let offset = 0
       while (length > 0) {

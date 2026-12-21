@@ -109,34 +109,40 @@ func validateOggVoicePages(ctx context.Context, data []byte) error {
 }
 
 func encodeTelegramVoice(ctx context.Context, wav speech.WAV) ([]byte, error) {
-	switch wav.SampleRate {
+	rate := wav.SampleRate
+	switch rate {
 	case 8000, 12000, 16000, 24000, 48000:
 	default:
-		return nil, fmt.Errorf("Telegram voice WAV sample rate must be 8, 12, 16, 24, or 48 kHz")
+		// Opus cannot encode rates such as 22.05 or 44.1 kHz directly.
+		rate = opusGranuleRate
 	}
 	if len(wav.PCM) == 0 {
 		return nil, fmt.Errorf("Telegram voice has no audio samples")
 	}
-	encoder, err := gopus.NewEncoder(gopus.EncoderConfig{SampleRate: wav.SampleRate, Channels: 1, Application: gopus.ApplicationVoIP})
+	encoder, err := gopus.NewEncoder(gopus.EncoderConfig{SampleRate: rate, Channels: 1, Application: gopus.ApplicationVoIP})
 	if err != nil {
 		return nil, err
 	}
 	if err := encoder.SetBitrate(24000); err != nil {
 		return nil, err
 	}
-	granuleScale := opusGranuleRate / wav.SampleRate
+	granuleScale := opusGranuleRate / rate
 	lookahead := encoder.Lookahead()
 	preSkip := lookahead * granuleScale
 	var encoded bytes.Buffer
 	writer, err := ogg.NewWriterWithConfig(&encoded, ogg.WriterConfig{
-		SampleRate: uint32(wav.SampleRate), Channels: 1, PreSkip: uint16(preSkip),
+		SampleRate: uint32(rate), Channels: 1, PreSkip: uint16(preSkip),
 	})
 	if err != nil {
 		return nil, err
 	}
-	frame := make([]int16, wav.SampleRate/50)
+	frame := make([]int16, rate/50)
 	var packet [4096]byte
-	samples := len(wav.PCM) / 2
+	sourceSamples := len(wav.PCM) / 2
+	samples := max(1, int(math.Round(float64(sourceSamples)*float64(rate)/float64(wav.SampleRate))))
+	sample := func(i int) int64 {
+		return int64(int16(binary.LittleEndian.Uint16(wav.PCM[i*2:])))
+	}
 	lastSample := samples + lookahead
 	for offset := 0; offset < lastSample; offset += len(frame) {
 		if err := ctx.Err(); err != nil {
@@ -144,9 +150,17 @@ func encodeTelegramVoice(ctx context.Context, wav speech.WAV) ([]byte, error) {
 		}
 		for i := range frame {
 			frame[i] = 0
-			if offset+i < samples {
-				frame[i] = int16(binary.LittleEndian.Uint16(wav.PCM[(offset+i)*2:]))
+			if offset+i >= samples {
+				continue
 			}
+			if rate == wav.SampleRate {
+				frame[i] = int16(sample(offset + i))
+				continue
+			}
+			pos := int64(offset+i) * int64(wav.SampleRate)
+			index, fraction := int(pos/int64(rate)), pos%int64(rate)
+			a, b := sample(index), sample(min(index+1, sourceSamples-1))
+			frame[i] = int16(a + (b-a)*fraction/int64(rate))
 		}
 		size, err := encoder.EncodeInt16(frame, packet[:])
 		if err != nil {

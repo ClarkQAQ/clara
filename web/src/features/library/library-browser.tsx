@@ -1,13 +1,11 @@
-import { Download } from 'lucide-react'
 import { exportArchive } from './uploads/archives'
 import { PageForm } from '../knowledge/page/page-form'
 import { LibraryDestination, type Relocation } from './browser/library-destination'
 import { LibraryResults } from './browser/library-results'
 import { LibraryToolbar } from './browser/library-toolbar'
 import { useLibraryNavigation } from './browser/use-library-navigation'
-import { useLibraryEntries } from './browser/use-library-entries'
 import { useEffect, useRef, useState } from 'react'
-import { Copy, FolderInput, Share2, Trash2, Unlink2 } from 'lucide-react'
+import { ArrowUpRight, Copy, Download, FolderInput, Pencil, Share2, Star, Trash2, Unlink2 } from 'lucide-react'
 import { libraryRequest } from '../../shared/api/transfers'
 import { checkHttpResponse } from '../../shared/errors/errors'
 import { useComposerLibrary, type ComposerLibrarySelection } from '../chat/composer/attachments/composer-library'
@@ -41,8 +39,7 @@ export function LibraryBrowser({
 }) {
   const report = useErrorReporter()
   const navigation = useLibraryNavigation({ accountId, initialCategory, initialFolder, navigate })
-  const { parent, open, query, restoringFolder, favorites } = navigation
-  const entries = useLibraryEntries(query, restoringFolder, favorites)
+  const { parent, open, entries } = navigation
   const { key, selection, refresh, selecting, clearSelection, selectedNodes, revision } = entries
   const chat = useComposerLibrary(startChat, key)
   const [rowMenu, setRowMenu] = useState<{ node: ManagedNode; anchor: HTMLButtonElement }>()
@@ -100,15 +97,23 @@ export function LibraryBrowser({
       setRowMenu(undefined)
       run()
     }
-    const items: SidebarMenuItem[] = [{ id: 'open', label: '打开', action: action(() => open(node)) }]
+    const grid = navigation.layout === 'grid'
+    const items: SidebarMenuItem[] = [{ id: 'open', label: '打开', icon: grid && <ArrowUpRight />, action: action(() => open(node)) }]
+    if (grid) {
+      items.push({id: 'favorite', label: node.favorite ? '取消收藏' : '收藏', icon: <Star />, action: action(() => entries.toggleFavorite(node))})
+    }
     if (node.canRename) {
-      items.push({ id: 'rename', label: '重命名', action: action(() => setRename(node)) })
+      items.push({ id: 'rename', label: '重命名', icon: grid && <Pencil />, action: action(() => setRename(node)) })
     }
     if (node.canCopy) items.push({ id: 'copy', label: '复制', icon: <Copy />, action: action(() => setRelocate({ mode: 'copy', node })) })
     if (node.canMove) items.push({ id: 'move', label: '移动到', icon: <FolderInput />, action: action(() => setRelocate({ mode: 'move', node })) })
     items.push({ id: 'zip', label: '导出 ZIP', icon: <Download />, action: action(() => void exportArchive([node]).catch(report)) })
     const shareLabel = libraryShareLabel(node)
-    if (shareLabel) items.push({ id: 'share', label: shareLabel, icon: <Share2 />, action: action(() => setSharing(node)) })
+    if (shareLabel) {
+      const share = {id: 'share', label: shareLabel, icon: <Share2 />, action: action(() => setSharing(node))}
+      if (grid) items.unshift(share)
+      else items.push(share)
+    }
     if (node.canDelete) items.push({
       id: 'delete', label: '移到回收站', icon: <Trash2 />, danger: true, separated: true,
       action: action(() => setRemoving(node)),
@@ -133,7 +138,7 @@ export function LibraryBrowser({
     }}>
       <LibraryToolbar navigation={navigation} revision={revision} busy={busy} setBusy={setBusy}
         refresh={refresh} setCreate={setCreate} openShared={openShared} trash={trash} />
-      <LibraryResults navigation={navigation} entries={entries} accountId={accountId}
+      <LibraryResults navigation={navigation} accountId={accountId}
         menuId={rowMenu?.node.id} showActions={showActions} chat={chat}
         move={() => setRelocate({mode: 'move-selection', nodes: selectedNodes})} />
       {selection.status && <span className="library-file-deletion-status" role="status">{selection.status}</span>}
@@ -156,7 +161,9 @@ export function LibraryBrowser({
         </Dialog>
       )}
       {rowMenu && (
-        <SidebarMenu label={libraryNodeTitle(rowMenu.node)} anchor={rowMenu.anchor} align="end" clipWithin=".node-results" close={() => setRowMenu(undefined)}
+        <SidebarMenu label={libraryNodeTitle(rowMenu.node)} anchor={rowMenu.anchor}
+          align={navigation.layout === 'grid' ? 'start' : 'end'} className={navigation.layout === 'grid' ? 'library-grid-menu' : undefined}
+          clipWithin=".node-results" close={() => setRowMenu(undefined)}
           items={rowActions(rowMenu.node, rowMenu.anchor)} />
       )}
       {relocate && (

@@ -51,6 +51,8 @@ type Storage struct {
 }
 
 type Speech struct {
+	SampleRate     uint32        `json:"sample_rate,omitempty"`
+	Channels       uint32        `json:"channels,omitempty"`
 	Voices         []Voice       `json:"voices"`
 	DefaultVoice   string        `json:"default_voice"`
 	Instruction    string        `json:"instruction"`
@@ -61,8 +63,9 @@ type Speech struct {
 }
 
 type Voice struct {
-	Alias string `json:"alias"`
-	ID    string `json:"id"`
+	Builtin bool   `json:"builtin,omitempty"`
+	Alias   string `json:"alias"`
+	ID      string `json:"id"`
 }
 
 const defaultSpeechInstruction = "Speak clearly and naturally."
@@ -117,6 +120,24 @@ func (v *Values) normalize() error {
 }
 
 func (s *Speech) Normalize() error {
+	return s.NormalizeFor("")
+}
+
+func (v Voice) ValidFor(provider string) bool {
+	if provider == "audiocpp" {
+		return !v.Builtin || v.ID != ""
+	}
+	return !v.Builtin && ValidVoiceID(v.ID)
+}
+
+func (s *Speech) NormalizeFor(provider string) error {
+	if provider == "audiocpp" {
+		if (s.SampleRate == 0) != (s.Channels == 0) || s.Channels > 2 || s.SampleRate > math.MaxInt32 {
+			return apperror.Wrap(ErrInvalid, "audio_format_invalid", "Provide the sample rate and mono or stereo channel count together", nil)
+		}
+	} else {
+		s.SampleRate, s.Channels = 0, 0
+	}
 	for _, rule := range []struct {
 		invalid bool
 		reason  string
@@ -143,7 +164,7 @@ func (s *Speech) Normalize() error {
 		voice := &s.Voices[index]
 		voice.Alias = strings.TrimSpace(voice.Alias)
 		voice.ID = strings.TrimSpace(voice.ID)
-		if !ValidVoiceAlias(voice.Alias) || !ValidVoiceID(voice.ID) {
+		if !ValidVoiceAlias(voice.Alias) || !voice.ValidFor(provider) {
 			return apperror.Wrap(ErrInvalid, "settings_voice_invalid", fmt.Sprintf("Voice %d has an invalid alias or ID", index+1), nil)
 		}
 		if _, exists := aliases[voice.Alias]; exists {

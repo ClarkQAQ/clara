@@ -227,3 +227,32 @@ func (s *Server) librarySkill(w http.ResponseWriter, r *http.Request, actor stri
 	}
 	libraryJSON(w, status, res)
 }
+
+func (s *Server) libraryGridPreviews(w http.ResponseWriter, r *http.Request, actor string) {
+	var in struct {
+		IDs      []string `json:"ids"`
+		TrashIDs []string `json:"trashIds"`
+	}
+	if err := decodeTransferJSON(r, &in, false); err != nil {
+		s.libraryError(w, r, err)
+		return
+	}
+	result, err := s.Blobs.GridPreviews(r.Context(), actor, in.IDs, in.TrashIDs)
+	if err != nil {
+		s.libraryError(w, r, err)
+		return
+	}
+	libraryJSON(w, http.StatusOK, result)
+}
+
+func (s *Server) libraryThumbnail(w http.ResponseWriter, r *http.Request, actor string) {
+	q := r.URL.Query()
+	image, err := s.Blobs.GridThumbnail(r.Context(), actor, q.Get("id"), q.Get("trashId"))
+	if err != nil {
+		s.libraryError(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", image.MIME)
+	w.Header().Set("Content-Length", strconv.Itoa(len(image.Data)))
+	_, _ = w.Write(image.Data)
+}

@@ -17,3 +17,16 @@
 .reasoning-mapping .icon { width:32px; height:35px; }
 .reasoning-mapping .icon svg { width:15px; height:15px; }
 .model-editor .panel-edit > .panel-actions { justify-content:flex-end; }
+
+.audio-model-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:8px; }
+.audio-id { position:relative; display:grid; min-width:0; gap:4px; }
+.audio-id:has(>svg) input { padding-right:32px; }
+.audio-id>svg { position:absolute; bottom:12px; right:12px; width:14px; height:14px; color:var(--muted); pointer-events:none; }
+.audio-id input { min-height:var(--action-height); }
+.runtime-voice-row[data-audio] { grid-template-columns:minmax(0,1fr) minmax(120px,1fr) minmax(0,1.4fr) auto; }
+.runtime-voices-heading h3 { margin-right:auto; }
+.runtime-voice-row .dropdown-items button { width:100%; height:auto; }
+@media (max-width:520px) {
+  .runtime-voice-row[data-audio] { grid-template-columns:minmax(0,1fr) minmax(120px,1fr) auto; }
+  .runtime-voice-row[data-audio] .audio-id { grid-column:1/-1; grid-row:2; }
+}

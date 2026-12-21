@@ -152,7 +152,7 @@ func downloadSharedEntry(ctx context.Context, name string, read sharedReadAccess
 	if err != nil {
 		return DownloadContent{}, err
 	}
-	return DownloadContent{Entry: entry.Entry, Revision: *entry.digest, checksum: entry.checksum}, nil
+	return entry.downloadContent(), nil
 }
 
 func (s *Store) withSharedWrite(ctx context.Context, actor, rawID, name string, rootWrite bool, run func(context.Context, *ScopedStore, string, string, shareAccess) error) error {

@@ -13,6 +13,7 @@ import (
 	"github.com/thesyncim/gopus/container/ogg"
 
 	"clara/internal/speech"
+	"clara/internal/toolchannel"
 )
 
 func wavFixture(t *testing.T, rate, channels, frames int) []byte {
@@ -97,7 +98,7 @@ func TestDeepSeekASRUpload(t *testing.T) {
 				io.WriteString(w, `{"request_id":"request","text":"你好","duration_ms":3200}`)
 			}))
 			defer upstream.Close()
-			provider, err := New("deepseek", upstream.URL+"/v1/", " key ")
+			provider, err := New(t.Context(), toolchannel.Channel{Provider: "deepseek", Endpoint: upstream.URL + "/v1/", Secret: " key "})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -140,7 +141,7 @@ func TestDeepSeekASRErrors(t *testing.T) {
 			w.WriteHeader(test.code)
 			io.WriteString(w, test.body)
 		}))
-		provider, err := New("deepseek", server.URL, "secret")
+		provider, err := New(t.Context(), toolchannel.Channel{Provider: "deepseek", Endpoint: server.URL, Secret: "secret"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -152,7 +153,7 @@ func TestDeepSeekASRErrors(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	provider, err := New("deepseek", "https://example.invalid", "secret")
+	provider, err := New(t.Context(), toolchannel.Channel{Provider: "deepseek", Endpoint: "https://example.invalid", Secret: "secret"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +176,7 @@ func TestSegmentsRespectProviderAndSiteLimits(t *testing.T) {
 		{speech.WAVHeaderBytes + rate*2*30, 600, 30},
 	} {
 		samples, parts := 0, 0
-		err := Segments(t.Context(), data, tc.maxBytes, tc.maxSeconds, func(audio Audio, offset int64) error {
+		err := Segments(t.Context(), "deepseek", data, tc.maxBytes, tc.maxSeconds, func(audio Audio, offset int64) error {
 			if offset != int64(samples)*1000/rate || len(audio.data) > tc.maxBytes {
 				t.Fatalf("segment %d at %d ms, size %d", parts, offset, len(audio.data))
 			}
@@ -213,7 +214,7 @@ func TestSegmentsPreserveOpusPreSkipAndCancellation(t *testing.T) {
 		t.Fatal(err)
 	}
 	samples := 0
-	err = Segments(t.Context(), buf.Bytes(), 1<<20, 1, func(audio Audio, offset int64) error {
+	err = Segments(t.Context(), "deepseek", buf.Bytes(), 1<<20, 1, func(audio Audio, offset int64) error {
 		if offset != int64(samples)*1000/48000 {
 			t.Fatalf("unexpected offset %d", offset)
 		}
@@ -230,7 +231,7 @@ func TestSegmentsPreserveOpusPreSkipAndCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	calls := 0
-	err = Segments(ctx, buf.Bytes(), 1<<20, 1, func(Audio, int64) error { calls++; cancel(); return nil })
+	err = Segments(ctx, "deepseek", buf.Bytes(), 1<<20, 1, func(Audio, int64) error { calls++; cancel(); return nil })
 	if !errors.Is(err, context.Canceled) || calls != 1 {
 		t.Fatalf("calls %d, error %v", calls, err)
 	}

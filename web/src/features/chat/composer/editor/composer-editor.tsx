@@ -10,7 +10,8 @@ export type ComposerEditorHandle = {
   focus: (options?: FocusOptions) => void
   openMenu: () => void
   closeMenu: (keepText: boolean) => void
-  insert: (parts: InlinePart[]) => void
+  selection: () => ComposerRange
+  insert: (parts: InlinePart[], range?: ComposerRange) => void
   append: (text: string) => void
 }
 

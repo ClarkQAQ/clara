@@ -96,6 +96,8 @@ func (s *Store) CreateChatUpload(ctx context.Context, account, key, name string,
 	if err := s.checkSize(staged.kind, staged.Size); err != nil {
 		return result, "", err
 	}
+	input := staged.source()
+	s.prepareImage(ctx, &input)
 	var revision string
 	err = s.writeUploads(ctx, account, func(tx *ent.Tx, uploads *[]string) error {
 		existing, err := tx.ChatFileUpload.Query().Where(chatfileupload.AccountIDEQ(account), chatfileupload.UploadKeyEQ(key)).Only(ctx)
@@ -116,7 +118,7 @@ func (s *Store) CreateChatUpload(ctx context.Context, account, key, name string,
 				return err
 			}
 		}
-		source, normalized, err := s.normalizeSource(ctx, location, staged.source())
+		source, normalized, err := s.normalizeSource(ctx, location, input)
 		if err != nil {
 			return err
 		}
@@ -301,7 +303,7 @@ func chatFileContent(ctx context.Context, tx *ent.Tx, row *ent.File) (DownloadCo
 	}
 	entry := nodeEntry(row)
 	entry.ID, entry.Path = item.ID, item.Path
-	return DownloadContent{Entry: entry.Entry, Revision: *entry.digest, checksum: entry.checksum}, nil
+	return entry.downloadContent(), nil
 }
 
 func (s *Store) ChatFileContent(ctx context.Context, account, name string) (DownloadContent, error) {
@@ -423,6 +425,7 @@ func (s *Store) CreateChatOutput(ctx context.Context, account, conversation, nam
 	if err := s.checkSize(source.kind, source.Size); err != nil {
 		return result, err
 	}
+	s.prepareImage(ctx, &source)
 	err = s.writeUploads(ctx, account, func(tx *ent.Tx, uploads *[]string) error {
 		chat, err := tx.Conversation.Get(ctx, conversation)
 		if err != nil {

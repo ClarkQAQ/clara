@@ -272,8 +272,8 @@ func TestSpeechNormalize(t *testing.T) {
 		name   string
 		change func(*Speech)
 	}{
-		{"voice aliases", func(s *Speech) { s.Voices = []Voice{{"春", "spring"}, {" 春 ", "other"}} }},
-		{"voice ID", func(s *Speech) { s.Voices = []Voice{{"春", "invalid:voice"}} }},
+		{"voice aliases", func(s *Speech) { s.Voices = []Voice{{Alias: "春", ID: "spring"}, {Alias: " 春 ", ID: "other"}} }},
+		{"voice ID", func(s *Speech) { s.Voices = []Voice{{Alias: "春", ID: "invalid:voice"}} }},
 		{"unknown default voice", func(s *Speech) { s.DefaultVoice = "missing" }},
 		{"guidance scale", func(s *Speech) { s.CFGScale = math.NaN() }},
 		{"request timeout", func(s *Speech) { s.RequestTimeout = 0 }},

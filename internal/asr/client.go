@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"clara/internal/apperror"
+	"clara/internal/toolchannel"
+	"clara/pkg/tool/audiocpp"
 )
 
 var (
@@ -26,8 +28,12 @@ type Recognizer interface {
 	Recognize(context.Context, Audio) (Result, error)
 }
 
-func New(provider, endpoint, secret string) (Recognizer, error) {
-	switch provider {
+func New(ctx context.Context, ch toolchannel.Channel) (Recognizer, error) {
+	endpoint, secret := ch.Endpoint, ch.Secret
+	switch ch.Provider {
+	case "audiocpp":
+		c := audiocpp.Client{Endpoint: endpoint, Model: ch.Model}
+		return &audioCPP{client: c, stream: c.Lookup(ctx, "asr").Mode == "streaming"}, ctx.Err()
 	case "deepseek":
 		if secret = strings.TrimSpace(secret); secret == "" {
 			return nil, ErrUnavailable

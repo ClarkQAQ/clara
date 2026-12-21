@@ -13,7 +13,7 @@ export function toolLabels(rights?: BillingRights) {
   return toolKinds.filter(({id}) => rights?.[id]?.enabled).map(({label}) => label).join('、')
 }
 
-const providers = {deepseek: 'DeepSeek', openserp: 'OpenSERP', breeze: 'Breeze'}
+const providers = {deepseek: 'DeepSeek', openserp: 'OpenSERP', breeze: 'Breeze', audiocpp: 'audio.cpp'}
 
 export function toolProviderLabel(provider: string) {
   return providers[provider as keyof typeof providers] ?? provider

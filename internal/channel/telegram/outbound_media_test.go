@@ -110,6 +110,24 @@ func TestPrepareTelegramVoiceClipsAtExactSample(t *testing.T) {
 	}
 }
 
+func TestTelegramVoiceResamplesSpeechRates(t *testing.T) {
+	for _, rate := range []int{22050, 32000, 44100} {
+		pcm := make([]byte, (rate/10+1)*2)
+		wav, err := speech.EncodeWAV(pcm, rate)
+		if err != nil {
+			t.Fatal(err)
+		}
+		file, err := prepareVoice(t.Context(), wire.File{Body: wav, Name: "voice.wav"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		duration, err := oggVoiceDuration(t.Context(), file.Body)
+		if err != nil || math.Abs(float64(duration-file.Media.Duration)) > float64(time.Second)/opusGranuleRate {
+			t.Fatalf("rate %d: duration %v, want %v: %v", rate, duration, file.Media.Duration, err)
+		}
+	}
+}
+
 func TestPrepareTelegramMusicAndVideo(t *testing.T) {
 	const frames = 20
 	music := bytes.Repeat(mp3.SilentBytes, frames)

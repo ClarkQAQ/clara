@@ -1,0 +1,25 @@
+.image-blur {
+  display: block;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.image-blur canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+[data-reduced-motion='false'] .image-blur::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(108deg, transparent 20%, #ffffff0a 35%, #ffffff40 50%, #ffffff0a 65%, transparent 80%);
+  mask-image: linear-gradient(90deg, transparent, black 25% 75%, transparent);
+  animation: image-shimmer 1.9s linear infinite;
+}
+@keyframes image-shimmer {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type SyntheticEvent } from 'react'
 import { Pause, Play } from 'lucide-react'
-import { prepareDownload, prepareFilePreview, type FilePreviewGrant } from '../../../shared/api/transfers'
+import { prepareDownload, prepareFilePreview, type FilePreviewGrant, type ImagePreview } from '../../../shared/api/transfers'
+import { PreviewImage } from '../../../shared/ui/preview-image'
 import { FileMediaTitle, type MediaPreviewAction } from './file-media-title'
 import type { MediaPreviewKind, PreviewFile } from '../file-preview-types'
 import { mediaTime, waveformPeaks } from './file-waveform'
@@ -19,7 +20,7 @@ export type FileMediaPlaybackEvents = {
   onMetadata: (event: SyntheticEvent<HTMLMediaElement>) => void
   onActivity: (event: SyntheticEvent<HTMLMediaElement>) => void
 }
-type MediaSource = {url: string; size: number; revision?: string}
+type MediaSource = ImagePreview & {url: string; size: number; revision?: string}
 type AudioPlayerProps = FileMediaPlaybackEvents & {name: string; source: MediaSource}
 
 function ignorePlaybackEvent() {}
@@ -111,7 +112,7 @@ export function FileMediaContent({name, kind, source, onPreview, onError, onMeta
     <VideoAttachmentPlayer name={name} src={source.url} onPreview={onPreview} onError={onError} onMetadata={onMetadata} onActivity={onActivity} />
   </Suspense>
 
-  return <img className="file-image" src={source.url} alt={name} decoding="async" onError={() => onError()} />
+  return <PreviewImage className="file-image" src={source.url} preview={source} alt={name} onError={() => onError()} />
 }
 
 export function FileMedia({ nodeId, file, kind, grant, onPreview, onError, renew, preventResume = false }: {

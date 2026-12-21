@@ -113,9 +113,10 @@ func scanContent(ctx context.Context, reader io.Reader, limit int64, dst io.Writ
 
 type contentSource struct {
 	contentMeta
-	open   func() (io.ReadSeekCloser, error)
-	stage  *uploadBody
-	header string
+	open      func() (io.ReadSeekCloser, error)
+	stage     *uploadBody
+	header    string
+	imageMeta []byte
 }
 
 func (s *StagedContent) source() contentSource {
@@ -185,13 +186,20 @@ func (s *storage) putBlobSource(ctx context.Context, tx *ent.Tx, source contentS
 	case existing.SHA512 != source.SHA512:
 		return "", fmt.Errorf("blob content differs from its digest")
 	}
-	create := tx.Blob.Create()
-	if existing.SHA512 == "" {
-		addImageInfo(create, source)
+	if existing.SHA512 == "" && source.kind == "image" && source.imageMeta == nil {
+		// Knowledge writes can originate inside an existing transaction.
+		source.imageMeta = s.readImageInfo(ctx, source)
 	}
-	err = create.SetID(key).SetChecksum(int64(source.crc)).SetSize(source.Size).SetCreatedAt(now).SetTouchedAt(now).
+	return key, source.saveBlob(ctx, tx, now)
+}
+
+func (source contentSource) saveBlob(ctx context.Context, tx *ent.Tx, now int64) error {
+	create := tx.Blob.Create()
+	if len(source.imageMeta) > 0 {
+		create.SetImageMeta(source.imageMeta)
+	}
+	return create.SetID(source.SHA512).SetChecksum(int64(source.crc)).SetSize(source.Size).SetCreatedAt(now).SetTouchedAt(now).
 		OnConflictColumns("digest").UpdateTouchedAt().Exec(ctx)
-	return key, err
 }
 
 func (s *storage) scanStoredContent(ctx context.Context, key string, size int64, checksum uint32) (contentMeta, error) {

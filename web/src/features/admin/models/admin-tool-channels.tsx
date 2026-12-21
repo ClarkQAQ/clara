@@ -14,11 +14,12 @@ import { field } from '../../../shared/ui/forms/form-data'
 import { PanelStatus, usePanel } from '../../../shared/ui/forms/panels'
 import { RuntimeSpeechSettingsSchema, type RuntimeSpeechSettings, type ToolChannel } from '../../../rpc/cloud/v1/runtime_settings_pb'
 import { SettingRow, SettingsGroup, SettingsTabPanels, StatusLabel } from '../../../shared/ui/forms/settings-components'
+import { AudioID, useAudioCatalog } from './audio-catalog'
 import { ProcessingLimits, scopeOverrides } from './processing-limits'
 import { LimitLabel } from '../system/limit-fields'
 import { toolKinds, toolProviderLabel, type ToolKind } from '../../billing/tool-rights'
 
-const choices = {search: ['deepseek', 'openserp'], speech: ['deepseek', 'breeze'], asr: ['deepseek'], document: ['deepseek']} as const
+const choices = {search: ['deepseek', 'openserp'], speech: ['deepseek', 'breeze', 'audiocpp'], asr: ['deepseek', 'audiocpp'], document: ['deepseek']} as const
 const units = {search: '千次', speech: '万计费字符', asr: '音频小时', document: '千页'}
 const pricePattern = String.raw`(0|[1-9][0-9]{0,11})(\.[0-9]{1,8})?`
 
@@ -71,16 +72,18 @@ function ChannelEditor({kind, value, defaults, currency, close, refresh}: {
   const [provider, choose] = useState(value?.provider ?? choices[kind][0])
   const [fetch, setFetch] = useState(value?.fetchEnabled ?? false)
   const [changeKey, setChangeKey] = useState(!value?.hasSecret)
+  const catalog = useAudioCatalog(kind, value?.model)
+  const audioCPP = provider === 'audiocpp'
   const deepseek = provider === 'deepseek'
   const voice = value?.voice ?? create(RuntimeSpeechSettingsSchema, {
     cfgScale: 1, seed: 42n, requestTimeout: '10m', maxAudioBytes: 256n << 20n,
-    voices: deepseek ? [{alias: '海星', id: 'stella'}, {alias: '暗潮', id: 'tide'}] : [],
+    voices: deepseek ? [{alias: '海星', id: 'stella'}, {alias: '暗潮', id: 'tide'}] : audioCPP ? [{alias: '默认'}] : [],
   })
   return <EditDialog className="model-editor" close={close} title={value ? '编辑工具渠道' : '新建工具渠道'}
     save={async form => {
       await api.putToolChannel({channel: {
         id: value?.id, revision: value?.revision, kind, provider, name: field(form, 'name'), enabled: form.has('enabled'),
-        endpoint: field(form, 'endpoint'), secret: form.has('secret') ? field(form, 'secret') : undefined,
+        endpoint: field(form, 'endpoint'), model: field(form, 'model'), secret: form.has('secret') ? field(form, 'secret') : undefined,
         price: field(form, 'price'), fetchEnabled: fetch, fetchPrice: fetch ? field(form, 'fetchPrice') : value?.fetchPrice,
         limitOverrides: scopeOverrides(form, kind),
         voice: kind === 'speech' ? speechValues(form) : undefined,
@@ -92,12 +95,22 @@ function ChannelEditor({kind, value, defaults, currency, close, refresh}: {
       actions={<Switch label="启用渠道" name="enabled" defaultChecked={value?.enabled ?? true} />}>
       <div className="config-grid">
         <label>渠道名称<input name="name" required defaultValue={value?.name} /></label>
-        <label>提供商<select value={provider} disabled={!!value || choices[kind].length === 1} onChange={event => choose(event.target.value)}>
+        <label>提供商<select value={provider} disabled={!!value || choices[kind].length === 1} onChange={event => {
+          catalog.invalidate()
+          choose(event.target.value)
+        }}>
           {choices[kind].map(key => <option key={key} value={key}>{toolProviderLabel(key)}</option>)}
         </select></label>
       </div>
-      <label>服务地址<input key={provider} name="endpoint" type="url" required
+      <label>服务地址<input key={provider} name="endpoint" type="url" required onChange={() => catalog.invalidate()}
         defaultValue={value?.endpoint ?? (deepseek ? 'https://api.deepseek.com' : '')} /></label>
+      {audioCPP && <>
+        <div className="audio-model-row">
+          <AudioID name="model" label="模型 ID" value={catalog.model} change={catalog.changeModel} options={catalog.models} />
+          {catalog.button('models')}
+        </div>
+        {catalog.status('models')}
+      </>}
       {deepseek && <>
         {value?.hasSecret && <Switch label="替换已存密钥" checked={changeKey} onChange={e => setChangeKey(e.target.checked)} />}
         {changeKey && <label>API 密钥<input type="password" autoComplete="off" name="secret" /></label>}
@@ -117,7 +130,7 @@ function ChannelEditor({kind, value, defaults, currency, close, refresh}: {
     </SettingsGroup>
     {kind === 'speech' && <SettingsGroup className="config-section admin-form-group" title="语音合成" headingLevel="h3"
       actions={deepseek && <Switch label="过滤 Markdown" name="filterMarkdown" defaultChecked={value?.filterMarkdown ?? true} />}>
-      <SpeechFields key={provider} settings={voice} deepseek={deepseek} />
+      <SpeechFields key={provider} settings={voice} deepseek={deepseek} catalog={audioCPP ? catalog : undefined} />
     </SettingsGroup>}
     <ProcessingLimits scope={kind} defaults={defaults} overrides={value?.limitOverrides}>
       {kind === 'speech' && <>
@@ -136,10 +149,14 @@ function ChannelEditor({kind, value, defaults, currency, close, refresh}: {
 function speechValues(form: FormData) {
   const aliases = form.getAll('voiceAlias')
   const ids = form.getAll('voiceId')
-  const voices = aliases.map((alias, index) => ({alias: String(alias).trim(), id: String(ids[index]).trim()}))
+  const sources = form.getAll('voiceSource')
+  const voices = aliases.map((alias, index) => ({
+    alias: String(alias).trim(), id: String(ids[index]).trim(), builtin: sources[index] === 'builtin',
+  }))
   const seenAliases = new Set<string>()
-  for (const [index, {alias, id}] of voices.entries()) {
-    if (!/^[\p{L}\p{N}\p{M}_-]{1,64}$/u.test(alias) || !/^[a-zA-Z0-9_-]{1,64}$/.test(id)) {
+  for (const [index, {alias, id, builtin}] of voices.entries()) {
+    const invalidID = form.has('model') ? builtin && !id : !/^[a-zA-Z0-9_-]{1,64}$/.test(id)
+    if (!/^[\p{L}\p{N}\p{M}_-]{1,64}$/u.test(alias) || invalidID) {
       throw new DisplayError(`第 ${index + 1} 个音色的别名或 ID 格式无效`)
     }
     if (seenAliases.has(alias)) throw new DisplayError(`音色别名「${alias}」重复`)
@@ -147,8 +164,11 @@ function speechValues(form: FormData) {
   }
   const cfgScale = Number(field(form, 'cfgScale'))
   if (!Number.isFinite(cfgScale) || cfgScale < 0) throw new DisplayError('引导强度须为非负有限数值')
+  const sampleRate = Number(field(form, 'sampleRate'))
+  const channels = Number(field(form, 'channels'))
+  if (!!sampleRate !== !!channels) throw new DisplayError('请同时设置采样率和声道数')
   return {
-    voices, defaultVoice: voices[Number(field(form, 'defaultVoice'))]?.alias ?? '',
+    sampleRate, channels, voices, defaultVoice: voices[Number(field(form, 'defaultVoice'))]?.alias ?? '',
     instruction: field(form, 'instruction'), cfgScale,
     seed: settingInteger(field(form, 'seed') || '0', '采样种子', -9223372036854775808n),
     requestTimeout: durationSetting(form, 'requestTimeout', '请求超时'),
@@ -156,29 +176,42 @@ function speechValues(form: FormData) {
   }
 }
 
-function SpeechFields({settings, deepseek}: {settings: RuntimeSpeechSettings; deepseek: boolean}) {
+function SpeechFields({settings, deepseek, catalog}: {
+  settings: RuntimeSpeechSettings; deepseek: boolean; catalog?: ReturnType<typeof useAudioCatalog>
+}) {
   const id = useId()
-  const [voices, setVoices] = useState(() => settings.voices.map((voice, key) => ({alias: voice.alias, id: voice.id, key})))
+  const [voices, setVoices] = useState(() => settings.voices.map(({alias, id, builtin}, key) => ({alias, id, builtin, key})))
   const [defaultKey, setDefaultKey] = useState(() => voices.find(voice => voice.alias === settings.defaultVoice)?.key)
   const nextKey = useRef(voices.length)
+  const hasPreset = voices.some(voice => !voice.builtin)
   const defaultIndex = Math.max(0, voices.findIndex(voice => voice.key === defaultKey))
 
-  function rename(key: number, alias: string) {
-    setVoices(current => current.map(voice => voice.key === key ? {...voice, alias} : voice))
+  function update(key: number, patch: Partial<typeof voices[number]>) {
+    setVoices(current => current.map(voice => voice.key === key ? {...voice, ...patch} : voice))
   }
 
   return <>
     <div className="runtime-voices">
       <div className="runtime-voices-heading">
         <h3>音色</h3>
+        {catalog?.button('voices')}
         {!deepseek && <button type="button" className="chip" onClick={() => {
           const key = nextKey.current++
-          setVoices(current => [...current, {alias: '', id: '', key}])
+          setVoices(current => [...current, {alias: '', id: '', builtin: false, key}])
         }}><PlusIcon />添加音色</button>}
       </div>
-      {voices.map((voice, index) => <div className="runtime-voice-row" key={voice.key}>
-        <label>别名<input name="voiceAlias" required value={voice.alias} onChange={event => rename(voice.key, event.target.value)} /></label>
-        <label>音色 ID<input name="voiceId" readOnly={deepseek} required defaultValue={voice.id} /></label>
+      {catalog?.status('voices')}
+      {voices.map((voice, index) => <div className="runtime-voice-row" data-audio={catalog ? '' : undefined} key={voice.key}>
+        <label>别名<input name="voiceAlias" required value={voice.alias} onChange={event => update(voice.key, {alias: event.target.value})} /></label>
+        {catalog ? <>
+          <label>音色来源<select name="voiceSource" value={voice.builtin ? 'builtin' : 'preset'}
+            onChange={event => update(voice.key, {builtin: event.target.value === 'builtin'})}>
+            <option value="builtin">模型内置</option>
+            <option value="preset">服务端预设</option>
+          </select></label>
+          <AudioID name="voiceId" label="音色 ID" value={voice.id} change={id => update(voice.key, {id})}
+            options={catalog.voiceOptions(voice.builtin)} optional={!voice.builtin} />
+        </> : <label>音色 ID<input name="voiceId" readOnly={deepseek} required defaultValue={voice.id} /></label>}
         {!deepseek && <button type="button" className="icon" aria-label={`移除音色 ${voice.alias || index + 1}`}
           onClick={() => {
             setVoices(current => current.filter(item => item.key !== voice.key))
@@ -190,7 +223,15 @@ function SpeechFields({settings, deepseek}: {settings: RuntimeSpeechSettings; de
         {voices.map((voice, index) => <option key={voice.key} value={index}>{voice.alias || `音色 ${index + 1}`}</option>)}
       </select>
     </SettingRow>}
-    {!deepseek && <>
+    {catalog && <div className="config-grid" style={hasPreset ? undefined : {display: 'none'}}>
+      <label>预设采样率（Hz）<input name="sampleRate" disabled={!hasPreset} type="number" min="1" placeholder="自动" defaultValue={settings.sampleRate || ''} /></label>
+      <label>预设声道<select name="channels" disabled={!hasPreset} defaultValue={settings.channels}>
+        <option value="0">自动</option>
+        <option value="1">单声道</option>
+        <option value="2">双声道</option>
+      </select></label>
+    </div>}
+    {!deepseek && !catalog && <>
       <SettingRow label="朗读指令" controlId={`${id}-instruction`} className="runtime-setting-field">
         <RoundedTextarea id={`${id}-instruction`} name="instruction" rows={2} defaultValue={settings.instruction} />
       </SettingRow>

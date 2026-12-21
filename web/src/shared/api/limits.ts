@@ -38,12 +38,13 @@ export function useLimits() {
 
 export async function refreshLimits(signal?: AbortSignal) {
   const request = ++generation
-  const {limits} = await api.getClientLimits({}, {signal})
-  if (signal?.aborted || request !== generation) return
+  const {limits, liveDictation} = await api.getClientLimits({}, {signal})
+  if (signal?.aborted || request !== generation) return liveDictation
   const next = {...defaults}
   for (const name of Object.keys(defaults) as Array<keyof typeof defaults>) {
     if (limits[name] !== undefined) next[name] = Number(limits[name])
   }
   current = next
   for (const notify of listeners) notify()
+  return liveDictation
 }

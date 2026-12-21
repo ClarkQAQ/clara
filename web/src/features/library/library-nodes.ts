@@ -1,13 +1,15 @@
-import { isConversationFile, libraryRequest } from '../../shared/api/transfers'
+import { isConversationFile, libraryRequest, type ImagePreview } from '../../shared/api/transfers'
 import { checkHttpResponse, DisplayError, reasonMessage } from '../../shared/errors/errors'
 import { libraryFilePathID } from './library-id'
 
-export type LibraryNode = {
+export type LibraryNode = ImagePreview & {
   id: string
   parentId: string
   kind: string
   name: string
   title?: string
+  description?: string
+  imageRevision?: string
   path: string
   scope: string
   role: string

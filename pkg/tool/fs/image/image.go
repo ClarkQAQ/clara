@@ -2,8 +2,10 @@
 package image
 
 import (
+	"bufio"
 	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"image"
@@ -20,6 +22,7 @@ import (
 	"clara/pkg/util/errs"
 	_ "golang.org/x/image/bmp"
 	"golang.org/x/image/draw"
+	"golang.org/x/image/riff"
 	_ "golang.org/x/image/tiff"
 	_ "golang.org/x/image/webp"
 )
@@ -39,8 +42,9 @@ type Options struct {
 	MaxOutputPixels int64
 	// MaxEncodedBytes overrides the source byte limit when encoding the model copy.
 	MaxEncodedBytes int64
-	// FirstFrame permits a still preview of GIF and PNG animations.
-	FirstFrame bool
+	// FirstFrame permits a still preview of GIF, PNG and WebP animations.
+	FirstFrame  bool
+	Orientation int // EXIF orientation applied to the resized copy.
 }
 
 // View is one image normalized for a model.
@@ -93,21 +97,15 @@ func Normalize(data []byte, filename string, options Options) (View, error) {
 	if !strings.HasPrefix(mime, "image/") {
 		return View{}, fmt.Errorf("file is not a supported image (%s)", mime)
 	}
-	if isAnimatedWebP(data) {
+	if !options.FirstFrame && isAnimatedWebP(data) {
 		return View{}, errors.New("animated WebP images are not supported")
 	}
 	if !options.FirstFrame && mime == "image/png" && bytes.Contains(data, []byte("acTL")) {
 		return View{}, errors.New("animated PNG images are not supported")
 	}
-	config, _, err := image.DecodeConfig(bytes.NewReader(data))
+	source, err := DecodeFrame(bytes.NewReader(data), options.MaxPixels)
 	if err != nil {
-		return View{}, fmt.Errorf("decode image config: %w", err)
-	}
-	if config.Width <= 0 || config.Height <= 0 {
-		return View{}, errors.New("image has no pixels")
-	}
-	if int64(config.Width) > options.MaxPixels/int64(config.Height) {
-		return View{}, fmt.Errorf("image exceeds the %d-pixel decoding limit", options.MaxPixels)
+		return View{}, err
 	}
 	if !options.FirstFrame && mime == "image/gif" {
 		frames, err := gif.DecodeAll(bytes.NewReader(data))
@@ -118,11 +116,8 @@ func Normalize(data []byte, filename string, options Options) (View, error) {
 			return View{}, errors.New("animated GIF images are not supported")
 		}
 	}
-	source, _, err := image.Decode(bytes.NewReader(data))
-	if err != nil {
-		return View{}, fmt.Errorf("decode image: %w", err)
-	}
 	source = scale(source, options.MaxDimension, options.MaxOutputPixels)
+	source = Orient(source, options.Orientation)
 	width := source.Bounds().Dx()
 	height := source.Bounds().Dy()
 	hasAlpha := imageHasAlpha(source)
@@ -134,6 +129,38 @@ func Normalize(data []byte, filename string, options Options) (View, error) {
 		Data: encoded, MIME: outputMIME, SourceMIME: mime,
 		Width: width, Height: height,
 	}, nil
+}
+
+// DecodeFrame checks the pixel budget before decoding a single still or animation frame.
+func DecodeFrame(src io.ReadSeeker, maxPixels int64) (image.Image, error) {
+	reader := bufio.NewReader(src)
+	header, _ := reader.Peek(21)
+	if isAnimatedWebP(header) {
+		frame, err := firstWebPFrame(reader)
+		if err != nil {
+			return nil, err
+		}
+		src = bytes.NewReader(frame)
+		reader.Reset(src)
+	}
+	config, _, err := image.DecodeConfig(reader)
+	if err != nil {
+		return nil, fmt.Errorf("decode image config: %w", err)
+	}
+	if config.Width <= 0 || config.Height <= 0 {
+		return nil, errors.New("image has no pixels")
+	}
+	if int64(config.Width) > maxPixels/int64(config.Height) {
+		return nil, fmt.Errorf("image exceeds the %d-pixel decoding limit", maxPixels)
+	}
+	if _, err := src.Seek(0, io.SeekStart); err != nil {
+		return nil, err
+	}
+	source, _, err := image.Decode(src)
+	if err != nil {
+		return nil, fmt.Errorf("decode image: %w", err)
+	}
+	return source, nil
 }
 
 func withDefaults(options Options) Options {
@@ -175,9 +202,41 @@ func detectMIME(data []byte, filename string) string {
 	}
 }
 
+// An ANMF chunk contains one complete WebP frame following its 16-byte frame header.
+func firstWebPFrame(src io.Reader) ([]byte, error) {
+	_, chunks, err := riff.NewReader(src)
+	if err != nil {
+		return nil, err
+	}
+	for {
+		id, size, chunk, err := chunks.Next()
+		if err != nil {
+			return nil, errors.New("invalid animated WebP frame")
+		}
+		if string(id[:]) != "ANMF" || size < 24 {
+			continue
+		}
+		var header [20]byte
+		if _, err := io.ReadFull(chunk, header[:]); err != nil {
+			return nil, err
+		}
+		var frame bytes.Buffer
+		frame.WriteString("RIFF0000WEBP")
+		if string(header[16:]) == "ALPH" {
+			frame.WriteString("VP8X\x0a\x00\x00\x00\x10\x00\x00\x00")
+			frame.Write(header[6:12])
+		}
+		frame.Write(header[16:])
+		if _, err := io.Copy(&frame, chunk); err != nil {
+			return nil, err
+		}
+		binary.LittleEndian.PutUint32(frame.Bytes()[4:], uint32(frame.Len()-8))
+		return frame.Bytes(), nil
+	}
+}
+
 func isAnimatedWebP(data []byte) bool {
-	return len(data) > 12 && string(data[:4]) == "RIFF" && string(data[8:12]) == "WEBP" &&
-		bytes.Contains(data, []byte("ANIM"))
+	return len(data) >= 21 && string(data[:4]) == "RIFF" && string(data[8:16]) == "WEBPVP8X" && data[20]&2 != 0
 }
 
 func scale(source image.Image, maxDimension int, maxPixels int64) image.Image {
@@ -283,4 +342,35 @@ func Drain(body io.ReadCloser, limit int64) ([]byte, error) {
 		return nil, fmt.Errorf("image exceeds %d bytes", limit)
 	}
 	return data, nil
+}
+
+// Orient applies EXIF orientation to a scaled image.
+func Orient(src image.Image, orientation int) image.Image {
+	if orientation < 2 || orientation > 8 {
+		return src
+	}
+	bounds := src.Bounds()
+	w, h := bounds.Dx(), bounds.Dy()
+	if orientation >= 5 {
+		w, h = h, w
+	}
+	out := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for y := range h {
+		for x := range w {
+			u, v := x, y
+			switch orientation {
+			case 2, 3, 6, 7:
+				u = w - 1 - x
+			}
+			switch orientation {
+			case 3, 4, 7, 8:
+				v = h - 1 - y
+			}
+			if orientation >= 5 {
+				u, v = v, u
+			}
+			out.Set(x, y, src.At(bounds.Min.X+u, bounds.Min.Y+v))
+		}
+	}
+	return out
 }

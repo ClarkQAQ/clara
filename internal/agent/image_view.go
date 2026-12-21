@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
 	"slices"
 	"strings"
 	"sync"
@@ -159,7 +158,7 @@ func (v *imageViewSession) normalize(source agentfs.FileSource) (imageViewResult
 	if source.Sensitive {
 		v.privateUsed.Store(true)
 	}
-	image, err := v.limits.normalize(source.Data, source.Name, http.DetectContentType(source.Data), int64(len(source.Data)), v.files.Store.Limits().ImagePixels)
+	image, err := v.limits.normalize(source.Data, source.Name, int64(len(source.Data)), v.files.Store.Limits().ImagePixels)
 	if err != nil {
 		return imageViewResult{}, "The file could not be decoded as a supported image. " + err.Error()
 	}

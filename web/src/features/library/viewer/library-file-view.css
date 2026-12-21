@@ -120,6 +120,12 @@
   touch-action: none;
   user-select: none;
 }
+.image-canvas:has(> .image-blur) { container-type: size; }
+.image-canvas > .image-blur {
+  inset: auto;
+  width: min(var(--image-width), 100%, calc(100cqh * var(--image-ratio)));
+  aspect-ratio: var(--image-ratio);
+}
 .image-canvas:active {
   cursor: grabbing;
 }

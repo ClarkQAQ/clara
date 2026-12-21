@@ -34,14 +34,14 @@ func (s *Service) RecognizeSpeech(ctx context.Context, account string, audio []b
 }
 
 func recognizeSpeech(ctx context.Context, channels *toolchannel.Service, account string, channel toolchannel.Channel, data []byte, limits runtimesettings.ToolLimits, completed map[int64]asr.Result) (asr.Result, error) {
-	provider, err := asr.New(channel.Provider, channel.Endpoint, channel.Secret)
+	provider, err := asr.New(ctx, channel)
 	if err != nil {
 		return asr.Result{}, err
 	}
 	var transcript strings.Builder
 	var duration int64
 	var index int64
-	err = asr.Segments(ctx, data, limits.ASRBytes, limits.ASRSeconds, func(audio asr.Audio, offset int64) error {
+	err = asr.Segments(ctx, channel.Provider, data, limits.ASRBytes, limits.ASRSeconds, func(audio asr.Audio, offset int64) error {
 		part := index
 		index++
 		result, ok := completed[part]
@@ -101,9 +101,10 @@ func (s *asrSession) read(ctx context.Context, files agentfs.Files, path string)
 		return asr.Result{}, err
 	}
 	limits := channel.Limits.Effective()
-	return s.readFile(ctx, files, channel.ID, path, "", func(ctx context.Context, file agentfs.FileSource) (asr.Result, error) {
+	purpose := fmt.Sprintf("%d/%d/%d", channel.Revision, limits.ASRBytes, limits.ASRSeconds)
+	return s.readFile(ctx, files, channel.ID, path, purpose, func(ctx context.Context, file agentfs.FileSource) (asr.Result, error) {
 		// The enclosing recognition cache serializes work on a given source version.
-		key := recognitionKey{channel.ID, file.Canonical, file.Revision, fmt.Sprintf("%d/%d", limits.ASRBytes, limits.ASRSeconds)}
+		key := recognitionKey{channel.ID, file.Canonical, file.Revision, purpose}
 		s.mu.Lock()
 		completed := s.partial[key]
 		if completed == nil {

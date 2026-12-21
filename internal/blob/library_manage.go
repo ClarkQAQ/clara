@@ -33,6 +33,8 @@ func (s *Store) WriteLibraryContent(ctx context.Context, actor, id, revision str
 		return "", err
 	}
 	defer staged.Close()
+	source := staged.source()
+	s.prepareImage(ctx, &source)
 	var result string
 	err = s.writeUploads(ctx, item.OwnerID, func(tx *ent.Tx, uploads *[]string) error {
 		current, err := s.LibraryEntryTx(ctx, tx, actor, id)
@@ -49,7 +51,7 @@ func (s *Store) WriteLibraryContent(ctx context.Context, actor, id, revision str
 		if n.digest == nil || *n.digest != revision {
 			return ErrVersionConflict
 		}
-		result, err = store.replaceFileSource(ctx, tx, current.OwnerID, n, staged.source(), uploads)
+		result, err = store.replaceFileSource(ctx, tx, current.OwnerID, n, source, uploads)
 		if err != nil {
 			return err
 		}

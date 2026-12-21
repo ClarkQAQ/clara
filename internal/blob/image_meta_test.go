@@ -34,9 +34,23 @@ func TestImageMetadataIngestion(t *testing.T) {
 		entry, err := s.Stat(ctx, "one", name)
 		check(err)
 		data, ok := entry.Meta["image"].(imageInfo)
-		if !ok || data.Width != 7 || data.Height != 13 || data.Exif["Orientation"] != float64(6) || data.Format != "jpeg" {
+		if !ok || data.Width != 7 || data.Height != 13 || data.Exif["Orientation"] != float64(6) || data.Format != "jpeg" || data.BlurHash == "" {
 			t.Fatalf("%s metadata %+v", name, entry.Meta)
 		}
+	}
+	copyEntry, err := s.Stat(ctx, "one", "/copy.jpg")
+	check(err)
+	item, err := s.LibraryEntry(ctx, "one", copyEntry.ID)
+	check(err)
+	if item.ImageWidth != 13 || item.ImageHeight != 7 || item.BlurHash == "" {
+		t.Fatalf("preview ignored orientation: %+v", item.ImagePreview)
+	}
+	thumb, err := s.GridThumbnail(ctx, "one", copyEntry.ID, "")
+	check(err)
+	cfg, err := jpeg.DecodeConfig(bytes.NewReader(thumb.Data))
+	check(err)
+	if cfg.Width != 13 || cfg.Height != 7 {
+		t.Fatalf("orientation was lost in the thumbnail: %+v", cfg)
 	}
 	body[12] = 0
 	check(s.Write(ctx, "one", "/broken.jpg", body, 0600, false, false))
@@ -54,7 +68,7 @@ func TestImageMetadataIngestion(t *testing.T) {
 	check(s.runArchive(ctx, queueZip(t, s, archive.Bytes())))
 	entry, err = s.Stat(ctx, "one", "/import.png")
 	check(err)
-	if data, ok := entry.Meta["image"].(imageInfo); !ok || data.Height != 13 || data.Width != 7 || data.Format != "png" {
+	if data, ok := entry.Meta["image"].(imageInfo); !ok || data.Height != 13 || data.Width != 7 || data.Format != "png" || data.BlurHash == "" {
 		t.Fatalf("archive lost metadata %+v", entry.Meta)
 	}
 }

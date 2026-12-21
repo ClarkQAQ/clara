@@ -135,18 +135,9 @@
 .library-trash-error { display:flex; align-items:center; gap:8px; margin-block:8px; color:var(--muted); }
 .library-trash-entries .library-managed-name > span { overflow-wrap:anywhere; }
 .library-trash-entries [data-kind='image'] .node-thumbnail { color:var(--accent); }
-.library-trash-entries[data-layout='grid'],.library-trash-placeholder[data-layout='grid'] {
+.library-trash-placeholder[data-layout='grid'] {
   display:grid; grid-template-columns:repeat(auto-fill,minmax(min(160px,100%),1fr)); gap:12px; border:0;
 }
-.library-trash-entries[data-layout='grid'] > .library-managed-row {
-  display:grid; grid-template-columns:minmax(0,1fr); gap:8px; align-content:start;
-  border:1px solid var(--edge); background-image:none;
-}
-.library-trash-entries[data-layout='grid'] .node-thumbnail {
-  width:100%; height:auto; aspect-ratio:2 / 1;
-}
-.library-trash-entries[data-layout='grid'] .node-thumbnail svg { width:24px; height:24px; }
-.library-trash-entries[data-layout='grid'] .library-row-actions { justify-self:end; }
 .library-trash-placeholder > div {
   display:flex; align-items:center; gap:10px; min-height:var(--library-row-height); padding:8px;
   border-block-end:1px solid var(--line);
@@ -155,16 +146,16 @@
 .library-trash-placeholder span:first-child { width:36px; height:36px; flex:none; }
 .library-trash-placeholder span:last-child { width:min(38%,180px); height:14px; }
 .library-trash-placeholder[data-layout='grid'] > div {
-  display:grid; border:1px solid var(--edge); border-radius:12px;
+  display:grid; border:0; border-radius:18px;
 }
-.library-trash-placeholder[data-layout='grid'] span:first-child { width:100%; height:auto; aspect-ratio:2 / 1; }
+.library-trash-placeholder[data-layout='grid'] span:first-child { width:100%; height:auto; aspect-ratio:7 / 5; }
 .library-trash-continuation { margin-block-start:16px; text-align:center; }
 .library-trash-continuation .library-trash-error { justify-content:center; }
 .library-trash-continuation p { margin:0; }
 @media (max-width:760px) {
   .shell[data-page="spaces"] :is(.library-actions,.library-toolbar) .library-search { flex:1 1 136px; }
   .library-file-row { padding-inline:8px; }
-  .library-trash-entries[data-layout='grid'],.library-trash-placeholder[data-layout='grid'] {
+  .library-trash-placeholder[data-layout='grid'] {
     grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;
   }
 }

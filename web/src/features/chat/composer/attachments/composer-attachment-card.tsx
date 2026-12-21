@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type Ref } from 'react'
 import { AudioLines, CirclePlay, File, FileAudio, FileCode, FileImage, FileSpreadsheet, FileText, FileVideo, Folder, Globe, Presentation, X, type LucideIcon } from 'lucide-react'
-import { prepareFilePreview } from '../../../../shared/api/transfers'
+import { PreviewImage } from '../../../../shared/ui/preview-image'
+import { prepareFilePreview, type ImagePreview } from '../../../../shared/api/transfers'
 import { composerAttachmentKind, type ComposerAttachmentKind } from './composer-attachments'
 import { filePreviewKind } from '../../../documents/file-preview-types'
 import type { ComposerAttachment } from '../home-composer-draft'
@@ -18,21 +19,23 @@ type CardActions = {
   onRemove?: (button: HTMLButtonElement) => void
 }
 
+type Thumbnail = ImagePreview & {url: string}
+
 export function ComposerAttachmentCard({file, uploading, ...actions}: CardActions & {file: ComposerAttachment}) {
   const kind = file.directory ? undefined : composerAttachmentKind(file.name, file.mime)
-  const [thumbnail, setThumbnail] = useState<string>()
+  const [thumbnail, setThumbnail] = useState<Thumbnail>()
   const {image, path} = file
 
   useEffect(() => {
     if (uploading || kind !== 'image') return
     if (image) {
       const url = URL.createObjectURL(image)
-      setThumbnail(url)
+      setThumbnail({url})
       return () => URL.revokeObjectURL(url)
     }
     const request = new AbortController()
     void prepareFilePreview(path, request.signal).then(grant => {
-      if (!request.signal.aborted && filePreviewKind(grant.contentType) === 'image') setThumbnail(grant.url)
+      if (!request.signal.aborted && filePreviewKind(grant.contentType) === 'image') setThumbnail(grant)
     }).catch(() => {})
     return () => request.abort()
   }, [image, kind, path, uploading])
@@ -41,16 +44,15 @@ export function ComposerAttachmentCard({file, uploading, ...actions}: CardAction
 }
 
 export function AttachmentCard({ref, name, directory, kind, thumbnail, uploading, disabled, onPreview, onRemove}: CardActions & {
-  ref?: Ref<HTMLLIElement>; name: string; directory?: boolean; kind?: ComposerAttachmentKind; thumbnail?: string
+  ref?: Ref<HTMLLIElement>; name: string; directory?: boolean; kind?: ComposerAttachmentKind; thumbnail?: Thumbnail
 }) {
   const Icon = kind ? fileIcons[kind] : (directory ? Folder : File)
   const MediaIcon = kind === 'video' ? CirclePlay : kind === 'audio' ? AudioLines : undefined
   const uploadingLabel = useId()
-  const [broken, setBroken] = useState<string>()
   return <li ref={ref} className="composer-file-card" data-uploading={uploading || undefined}>
     <div className="composer-file-visual">
       {uploading ? <span id={uploadingLabel} className="composer-file-uploading">正在上传…</span>
-        : thumbnail && broken !== thumbnail ? <img src={thumbnail} alt="" loading="lazy" decoding="async" onError={() => setBroken(thumbnail)} />
+        : thumbnail ? <PreviewImage src={thumbnail.url} preview={thumbnail} fallback={<File aria-hidden="true" />} />
         : MediaIcon ? <MediaIcon className="composer-file-media-icon" aria-hidden="true" />
         : <File aria-hidden="true" />}
     </div>

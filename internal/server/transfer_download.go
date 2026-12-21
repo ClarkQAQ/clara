@@ -18,6 +18,7 @@ import (
 )
 
 type transferDownloadResponse struct {
+	blob.ImagePreview
 	URL         string `json:"url"`
 	ExpiresAt   int64  `json:"expiresAt"`
 	Revision    string `json:"revision"`
@@ -61,6 +62,7 @@ func (s *Server) issueTransferDownload(ctx context.Context, account string, targ
 		}
 		result.Revision, result.Size = content.Revision, content.Size
 		if purpose == "preview" {
+			result.ImagePreview = content.ImagePreview
 			result.ContentType, err = s.detectPreviewType(ctx, content)
 			if err != nil {
 				return transferDownloadResponse{}, err

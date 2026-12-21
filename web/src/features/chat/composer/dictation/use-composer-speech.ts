@@ -1,4 +1,5 @@
 import React, { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react'
+import type { ComposerRange } from '../editor/composer-editor-state'
 import { textParts } from '../editor/composer-content'
 import { useDictation } from './use-dictation'
 import type { useComposerInput } from '../editor/use-composer-input'
@@ -8,13 +9,13 @@ export function useComposerSpeech({report}: ComposerProps, controls: ReturnType<
   dictationActive: boolean, enabled: boolean, sendLock: React.RefObject<boolean>,
   actionLock: React.RefObject<boolean>, send: () => Promise<void>) {
   const {input, composing, modelPicker} = controls
-  const selection = useRef<{send: boolean}>(undefined)
+  const selection = useRef<{send: boolean; range: ComposerRange}>(undefined)
   const dictation = useDictation({
     active: dictationActive, report,
     onResult(text, send) {
       if (!selection.current) return
-      input.current?.insert(textParts(text))
-      selection.current = {send}
+      input.current?.insert(textParts(text), selection.current.range)
+      selection.current.send = send
     },
   })
   const dictating = dictation.phase !== 'idle'
@@ -24,7 +25,7 @@ export function useComposerSpeech({report}: ComposerProps, controls: ReturnType<
     const field = input.current
     if (!field || !canDictate || composing.current || sendLock.current || actionLock.current) return
     modelPicker.current?.close()
-    selection.current = {send: false}
+    selection.current = {send: false, range: field.selection()}
     field.dom.blur()
     dictation.start()
   }

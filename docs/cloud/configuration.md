@@ -111,8 +111,8 @@ With the simulator enabled, a member can opt into renewal of a finite term at ex
 | Feature | Providers | Price basis |
 | --- | --- | --- |
 | Web search | DeepSeek, OpenSERP | Per 1,000 calls returning results. Web fetch has a separate switch and price per 1,000 calls returning page content. |
-| Speech synthesis | DeepSeek, Breeze | Per 10,000 billable characters. Each Han character counts twice. Only completed segments count, including those completed before an interruption. |
-| Speech recognition | DeepSeek | Per audio hour. Each successful request rounds the reported duration up to whole seconds, including recordings with no transcribed words. |
+| Speech synthesis | DeepSeek, Breeze, audio.cpp | Per 10,000 billable characters. Each Han character counts twice. Only completed segments count, including those completed before an interruption. |
+| Speech recognition | DeepSeek, audio.cpp | Per audio hour. Each successful request rounds the reported duration up to whole seconds, including recordings with no transcribed words. |
 | Document recognition | DeepSeek | Per 1,000 pages in successful OCR responses. Reading further pages of the same result is free. |
 
 For DeepSeek, use the API base URL and the key for that instance. For OpenSERP, enter the service URL. For Breeze, configure the HTTP URL, voice mappings, and generation parameters. Tool charges share the model allowance windows and account balance. Request logs retain the selected channel, rate, quantity, and amount.
@@ -120,6 +120,23 @@ For DeepSeek, use the API base URL and the key for that instance. For OpenSERP, 
 For Breeze message playback, leave the WebSocket URL blank on servers that synthesize speech slower than real time. The WebUI waits for the entire HTTP synthesis to finish before playing. To play audio as it arrives, enter the WebSocket URL explicitly. If the WebSocket connection fails before the first audio sample, Cloud retries over HTTP and the WebUI waits for synthesis to finish.
 
 For [upgrades](upgrades.md#search-speech-and-document-recognition), Cloud no longer reads `WEB_SEARCH_*`, `SPEECH_HTTP_URL`, `SPEECH_WS_URL`, or deployment-wide Breeze settings. For backup transfers, include tool channels with a catalog that refers to them unless the destination already has the referenced instances.
+
+### audio.cpp
+
+Run [audiocpp_server](https://github.com/0xShug0/audio.cpp/blob/main/app/server/README.md) separately and register your models there. Create one channel per task in **Tool management** and select **audio.cpp**. The two channels can share an HTTP base URL such as `http://127.0.0.1:8081`. Use an address reachable from Cloud. A trailing `/v1` is optional.
+
+Use **Fetch models** to select a registered ID for the task or type it directly. Cloud checks [model metadata](https://github.com/0xShug0/audio.cpp/blob/main/app/server/api.md#get-v1models) at runtime. A model with `mode=streaming` can stream even when it hasn't loaded yet. If metadata is unavailable, Cloud uses regular requests.
+
+For synthesis, give each voice a unique alias and choose a source. **Fetch voices** reads declared built-in speakers and the server voice list for the selected model. The server may mix sources or omit speakers. You can always enter an ID manually.
+
+| Source | ID | Request |
+| --- | --- | --- |
+| Model built-in | Native speaker ID | `request.voice_id` on `/v1/tasks/stream` or `/v1/tasks/run` |
+| Server preset | Preset or shared voice name, blank for the server default | `voice` on `/v1/audio/speech`, omitted for the default |
+
+Two aliases can use the same ID with different sources. Choose the default alias for accounts without a matching preference. For server presets, enter both the model's PCM sample rate in Hz and channel count (mono or stereo) to stream the first segment. With both set to automatic, Cloud reads the format from the first segment's WAV and streams subsequent segments of that utterance. Built-in voice chunks already include WAV headers.
+
+For live dictation, enable [WebSocket forwarding and unbuffered streaming](api.md#live-dictation). Assign each channel to the relevant subscription tiers and test the microphone and message playback with an account on those tiers.
 
 ## Local media commands
 

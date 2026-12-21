@@ -1,6 +1,8 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronDown } from 'lucide-react'
+import type { ImagePreview } from '../../../shared/api/transfers'
+import { ImagePlaceholder } from '../../../shared/ui/preview-image'
 import { SidebarMenu } from '../../../shared/ui/sidebar-menu'
 
 const zoomLevels = [0.25, 0.5, 1, 1.5, 2]
@@ -13,8 +15,8 @@ function zoomLabel(scale: number) {
   return `${scale < minZoom ? Number((scale * 100).toFixed(2)) : Math.round(scale * 100)}%`
 }
 
-export function ImageCanvas({ src, name, actions, onError }: {
-  src: string; name: string; actions: HTMLElement | null; onError: () => void
+export function ImageCanvas({ src, name, actions, onError, preview }: {
+  src: string; name: string; preview?: ImagePreview; actions: HTMLElement | null; onError: () => void
 }) {
   const [view, setView] = useState<ImageView>({ x: 0, y: 0 })
   const [fit, setFit] = useState<number>()
@@ -26,7 +28,7 @@ export function ImageCanvas({ src, name, actions, onError }: {
   const fittedScale = useCallback(() => {
     const area = canvas.current
     const img = image.current
-    if (!area?.clientWidth || !area.clientHeight || !img?.naturalWidth || !img.naturalHeight) return
+    if (!area?.clientWidth || !area.clientHeight || !img?.complete || !img.naturalWidth || !img.naturalHeight) return
     return Math.min(1, area.clientWidth / img.naturalWidth, area.clientHeight / img.naturalHeight)
   }, [])
 
@@ -103,6 +105,7 @@ export function ImageCanvas({ src, name, actions, onError }: {
         setView(current => ({ ...current, x: current.x + x, y: current.y + y }))
       }}
       onLostPointerCapture={() => { drag.current = undefined }}>
+      {fit === undefined && preview?.blurhash && <ImagePlaceholder preview={preview} />}
       <img ref={image} src={src} alt={name} draggable={false} onError={onError} onLoad={() => setFit(fittedScale())}
         style={{
           visibility: fit === undefined ? 'hidden' : undefined,

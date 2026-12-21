@@ -66,6 +66,7 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 		c.Response().Header().Set("X-Clara-Status", "ok")
 		return c.NoContent(http.StatusNoContent)
 	})
+	api.GET("/asr/live", echo.WrapHandler(http.HandlerFunc(s.dictate)))
 	api.GET("/desktop/status", func(c *echo.Context) error {
 		c.Response().Header().Set("Cache-Control", "no-store")
 		return c.JSON(http.StatusOK, map[string]int{"version": appwire.DesktopVersion})
