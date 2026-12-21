@@ -18,7 +18,7 @@ import { DeviceList, views, type Overlay, type View } from './device-list'
 import {
   addressParts, canEnable, describeProbeFailure, deviceTestLabel, unavailableUpstream, upstreamRoute,
 } from './device-status'
-import { PublicKey } from './public-key'
+import { CopyPublicKey, PublicKey } from './public-key'
 import { useConnections } from './use-connections'
 import './connections.css'
 
@@ -82,16 +82,11 @@ export function Connections({report, heading, admin}: ConnectionsProps) {
 
   function addItem() {
     opener.current = add.current
-    if (view === 'keys' || !keys.length) {
-      setView('keys')
-      setOverlay({ kind: 'key-form' })
-    } else {
-      setOverlay({ kind: 'device-form' })
-    }
+    setOverlay(view === 'keys' ? { kind: 'key-form' } : { kind: 'device-form' })
   }
 
   const action = 'add' in current && <button ref={add} type="button" className="primary" disabled={blocked} onClick={addItem}>
-    <Plus />{snapshot && !keys.length ? '创建 SSH 密钥' : current.add}
+    <Plus />{current.add}
   </button>
   const rows = <DeviceList view={view} showSSH={showSSH} connections={connections} blocked={blocked} report={report}
     open={(target, button) => {
@@ -99,13 +94,13 @@ export function Connections({report, heading, admin}: ConnectionsProps) {
       setOverlay(target)
     }} />
   const panel = showSSH ? <SettingsTabPanels label="连接类型" tabs={views} active={view} select={setView}>
+    {view === 'ssh' && probeUnavailable && <p className="connection-notice" role="status">{probeUnavailable}，无法测试连接</p>}
     {rows}
   </SettingsTabPanels> : rows
 
   return <>
     {admin ? <Dialog className="account-connections-dialog" title="管理连接" description={accountIdentity(admin.account)}
       close={admin.close} closeDisabled={!!operation} headerActions={action && <div className="settings-page-actions">{action}</div>}>
-      {probeUnavailable && <p className="connection-notice" role="status">{probeUnavailable}，无法测试连接</p>}
       {panel}
     </Dialog> : <div className="connections-page">
       <PageHeading {...heading} actions={action} />
@@ -130,7 +125,9 @@ export function Connections({report, heading, admin}: ConnectionsProps) {
         <div><dt>端口</dt><dd>{addressParts(device.address).port}</dd></div>
         <div><dt>SSH 用户</dt><dd>{device.username}</dd></div>
         <div><dt>服务器主机指纹</dt><dd>{device.fingerprint || '未记录'}</dd></div>
-        <div><dt>账户 SSH 密钥</dt><dd>{deviceKey?.name ?? '需分配密钥'}</dd></div>
+        <div><dt>账户 SSH 密钥</dt><dd className="connection-key">
+          {deviceKey ? <>{deviceKey.name}<CopyPublicKey key={deviceKey.id} value={deviceKey} report={report} iconOnly /></> : '需分配密钥'}
+        </dd></div>
         <div><dt>连接链路</dt><dd>{[claraBrandName, ...route.aliases, device.alias].join(' → ')}
           {upstreamIssue && <small className="connection-upstream-issue">{upstreamIssue}</small>}</dd></div>
         <div><dt>最近测试</dt><dd role="status">{operation === 'probe' ? '测试中…' : deviceTestLabel(device)}

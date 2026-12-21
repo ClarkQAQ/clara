@@ -16,10 +16,12 @@ export function DeviceForm({ device, keys, devices, busy, close, save, report }:
 }) {
   const aliasInput = useRef<HTMLInputElement>(null)
   const hostInput = useRef<HTMLInputElement>(null)
-  const [keyId, setKeyId] = useState(device?.keyId || keys[0]?.id || '')
+  const [keyId, setKeyId] = useState(device?.keyId || keys[0]?.id)
   const [jumpAlias, setJumpAlias] = useState(device?.jumpAlias || '')
   const [issue, setIssue] = useState('')
-  const selectedKey = keys.find(key => key.id === keyId)
+  const selectedKey = keyId ? keys.find(key => key.id === keyId) : keys[0]
+  const createDefaultKey = !device && !keys.length
+  const canSave = !busy && (createDefaultKey || !!selectedKey)
   const { host, port } = addressParts(device?.address ?? '')
   const jumps = Array.from(devices.values()).filter(item => !upstreamRoute(devices, item.alias, device?.alias).cycle)
   const jumpIssue = unavailableUpstream(devices, upstreamRoute(devices, jumpAlias, device?.alias))
@@ -28,7 +30,7 @@ export function DeviceForm({ device, keys, devices, busy, close, save, report }:
     close={close} closeDisabled={busy} initialFocus={device ? hostInput : aliasInput}>
     <form className="work-form connection-form" onSubmit={event => {
       event.preventDefault()
-      if (!selectedKey || busy) return
+      if (!canSave) return
       const fields = new FormData(event.currentTarget)
       const read = (field: string) => String(fields.get(field) ?? '').trim()
       const alias = read('alias')
@@ -41,7 +43,7 @@ export function DeviceForm({ device, keys, devices, busy, close, save, report }:
       setIssue('')
       void save({
         alias, address, username: read('username'), fingerprint: read('fingerprint'),
-        keyId, jumpAlias, enabled: fields.has('enabled'),
+        keyId: selectedKey?.id ?? '', jumpAlias, enabled: fields.has('enabled'),
       }).then(close).catch(reason => setIssue(errorMessage(reason)))
     }}>
       <fieldset disabled={busy}>
@@ -55,15 +57,15 @@ export function DeviceForm({ device, keys, devices, busy, close, save, report }:
           <label>SSH 用户<input name="username" defaultValue={device?.username} maxLength={128} autoComplete="off" required /></label>
           <label>服务器主机指纹<input name="fingerprint" defaultValue={device?.fingerprint} placeholder="SHA256:…" /></label>
         </div>
-        <div className="connection-form-group">
-          <label>账户 SSH 密钥<select name="key" value={keyId} onChange={event => setKeyId(event.target.value)} required>
+        {!createDefaultKey && <div className="connection-form-group">
+          <label>账户 SSH 密钥<select name="key" value={selectedKey?.id ?? ''} onChange={event => setKeyId(event.target.value)} required>
             <option value="" disabled>{keys.length ? '选择账户密钥' : '请先创建 SSH 密钥'}</option>
             {keys.map(key => <option key={key.id} value={key.id}>{key.name}</option>)}
           </select></label>
           {selectedKey && <SettingsDisclosure title="查看所选公钥" key={selectedKey.id}>
             <PublicKey value={selectedKey} report={report} />
           </SettingsDisclosure>}
-        </div>
+        </div>}
         <div className="connection-form-group">
           <label>上游 SSH 连接<select name="jump" value={jumpAlias} onChange={event => setJumpAlias(event.target.value)}>
             <option value="">直接连接</option>
@@ -80,7 +82,7 @@ export function DeviceForm({ device, keys, devices, busy, close, save, report }:
       {issue && <p className="connection-error" role="alert">{issue}</p>}
       <div className="dialog-actions">
         <button type="button" className="chip" disabled={busy} onClick={close}>取消</button>
-        <button className="primary" disabled={busy || !selectedKey}>{busy ? '保存中…' : '保存'}</button>
+        <button className="primary" disabled={!canSave}>{busy ? '保存中…' : createDefaultKey ? '创建密钥并保存' : '保存'}</button>
       </div>
     </form>
   </Dialog>

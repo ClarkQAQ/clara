@@ -68,11 +68,12 @@
 }
 
 .connection-row .settings-row-controls {
+  flex-shrink: 0;
   column-gap: 16px;
 }
 
-.connection-row:has(.connection-desktop) .settings-row-controls {
-  flex-shrink: 0;
+.connection-row .chip.danger {
+  color: light-dark(#a1282f, #ff9b9c);
 }
 
 .connection-desktop,

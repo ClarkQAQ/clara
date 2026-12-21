@@ -10,7 +10,13 @@ Open **Administration → System → Processing limits** (`/admin/limits`) to co
 
 Under **Account**, enable **SSH connections** to let accounts configure SSH hosts and keys and use them with Cloud Agents. SSH starts disabled. Turning it off disconnects SSH commands, SFTP transfers, probes and jump hosts immediately. A process already detached on a remote host can continue running. Desktop connections through Device Agent remain available.
 
-Open **Administration → Accounts → Manage connections** on an account to manage its keys, hosts and desktop devices. Administrators can edit saved SSH settings while SSH is off. Testing a connection requires SSH to be enabled and the account to be active. Re-enabling SSH restores access to hosts marked enabled.
+Open **Administration → Accounts → Manage connections** for the account you want to manage. Changes appear in that account's **Settings → Connections**.
+
+- **SSH connections** lets you add, edit, test, enable or delete hosts. If the account has no key, saving the first host creates a key for that account. Open the host to copy its public key for installation on the server. Before deleting a jump host, change the upstream connection on hosts that use it.
+- **SSH keys** lets you create named keys, copy public keys and delete unused keys.
+- **Local devices** lists computers the account has authorized through [Device Agent](../device-agent/README.md). Rename a computer, pause or resume access, or revoke authorization to sign it out.
+
+Administrators can edit saved SSH settings while SSH is off. Testing a connection requires SSH to be enabled and the account to be active. Re-enabling SSH restores access to hosts marked enabled.
 
 Under **Agent**, turn personal Agent heartbeats on or off for the whole deployment and set the interval between checks. Heartbeats start enabled with a two-hour interval. The minimum interval is 1 ms. A shorter interval brings forward scheduled checks without delaying earlier requests. A longer interval applies after the next check finishes.
 

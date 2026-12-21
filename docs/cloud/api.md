@@ -83,7 +83,11 @@ Authenticated clients can call `GetClientLimits` to obtain the subset needed by 
 
 `RuntimeAccountSettings.ssh_enabled` controls deployment-wide SSH access. Omit the field in a runtime settings update to preserve its current value. When disabled, `ListDevices` returns only desktop devices and the flag. Account SSH operations and all connection probes return the reason `ssh_disabled`.
 
-Administrators use `AdminListDevices` with `account_id` to read saved configuration and desktop state. The `Admin` variants of the SSH key and connection methods accept the same fields as the account methods plus `account_id`. Configuration remains editable while SSH is off. Use `AdminSetDesktopDeviceEnabled` with the installation ID to pause or resume access and `AdminRevokeDesktopDevice` with the session ID to end a desktop authorization.
+Administrators use `AdminListDevices` with `account_id` to read saved configuration and desktop state without generating a key. The `Admin` variants of the SSH key and connection methods accept the same fields as the account methods plus `account_id`. Configuration remains editable while SSH is off.
+
+To add a host, set `create_only` to true in `PutDevice` or `AdminPutDevice`. An empty `device.key_id` on creation selects the account's first key or creates one in the same transaction if the account has none. Read the list again to get the assigned key ID and public key. An unavailable key or jump host returns `device_key_required` or `device_jump_unavailable`. Deleting a key or jump host that another connection uses returns `device_key_in_use` or `device_jump_in_use`.
+
+Use `AdminSetDesktopDeviceEnabled` with the installation ID to pause or resume access and `AdminRevokeDesktopDevice` with the session ID to end a desktop authorization.
 
 ## Desktop connections
 
