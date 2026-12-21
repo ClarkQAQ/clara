@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"clara/pkg/tool/audio"
 )
 
 const WAVHeaderBytes = 44
@@ -49,12 +51,9 @@ func EncodeWAV(pcm []byte, sampleRate int) ([]byte, error) {
 	return output, nil
 }
 
-// WAV holds signed 16-bit interleaved PCM.
-type WAV struct {
-	PCM        []byte
-	SampleRate int
-	Channels   int
-}
+type WAV = audio.WAV
+
+func InspectWAV(data []byte) (WAV, error) { return audio.InspectWAV(data) }
 
 // DecodeWAV reads the mono 16-bit PCM Clara accepts for voice messages.
 func DecodeWAV(data []byte) (WAV, error) {
@@ -67,61 +66,4 @@ func DecodeWAV(data []byte) (WAV, error) {
 	}
 	wav.PCM = bytes.Clone(wav.PCM)
 	return wav, nil
-}
-
-// InspectWAV reads mono or stereo PCM without copying the sample data.
-func InspectWAV(data []byte) (WAV, error) {
-	if len(data) < 12 || string(data[0:4]) != "RIFF" || string(data[8:12]) != "WAVE" {
-		return WAV{}, errors.New("not a RIFF WAVE file")
-	}
-	var (
-		format      uint16
-		channels    uint16
-		sampleRate  uint32
-		bits        uint16
-		foundFormat bool
-		pcm         []byte
-	)
-	for offset := 12; offset+8 <= len(data); {
-		id := string(data[offset : offset+4])
-		size := int(binary.LittleEndian.Uint32(data[offset+4 : offset+8]))
-		offset += 8
-		if size < 0 || size > len(data)-offset {
-			return WAV{}, errors.New("truncated WAV chunk")
-		}
-		chunk := data[offset : offset+size]
-		switch id {
-		case "fmt ":
-			if len(chunk) < 16 {
-				return WAV{}, errors.New("short WAV format chunk")
-			}
-			format = binary.LittleEndian.Uint16(chunk[0:2])
-			channels = binary.LittleEndian.Uint16(chunk[2:4])
-			sampleRate = binary.LittleEndian.Uint32(chunk[4:8])
-			bits = binary.LittleEndian.Uint16(chunk[14:16])
-			foundFormat = true
-		case "data":
-			pcm = chunk
-		}
-		offset += size
-		if size%2 == 1 {
-			offset++
-		}
-	}
-	if !foundFormat {
-		return WAV{}, errors.New("WAV has no format chunk")
-	}
-	if format != 1 || channels < 1 || channels > 2 || bits != 16 {
-		return WAV{}, errors.New("WAV must be mono or stereo 16-bit PCM")
-	}
-	if sampleRate == 0 {
-		return WAV{}, errors.New("WAV has an invalid sample rate")
-	}
-	if pcm == nil {
-		return WAV{}, errors.New("WAV has no data chunk")
-	}
-	if len(pcm)%(2*int(channels)) != 0 {
-		return WAV{}, errors.New("WAV data is not frame aligned")
-	}
-	return WAV{PCM: pcm, SampleRate: int(sampleRate), Channels: int(channels)}, nil
 }

@@ -1,7 +1,8 @@
 import { nameOf, dateTime } from './asset-format'
 import { Empty } from './asset-list-state'
 import { nodeLabels } from '../library-nodes'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { LibraryGrid } from '../browser/library-grid'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { Grid2X2, List, RotateCcw } from 'lucide-react'
 import { DisplayError } from '../../../shared/errors/errors'
@@ -31,7 +32,7 @@ function retentionText(ms: bigint) {
 }
 
 type RecycledEntry = {
-  key: string
+  id: string
   name: string
   kind: string
   detail: string
@@ -57,7 +58,7 @@ export function TrashPage({returnToLibrary}: {returnToLibrary: () => void}) {
     if (!signal.aborted) setRetention(result.retentionMillis)
     return {
       items: result.items.map(item => ({
-        key: 'file:' + item.id,
+        id: item.id,
         name: nameOf(item.path),
         kind: item.libraryKind || (item.directory ? 'folder' : 'file'),
         detail: item.path + ' · ' + formatBytes(item.size),
@@ -87,7 +88,7 @@ export function TrashPage({returnToLibrary}: {returnToLibrary: () => void}) {
   }
 
   async function restore(item: RecycledEntry) {
-    setRestoring(item.key)
+    setRestoring(item.id)
     setStatus('')
     try {
       await item.restore()
@@ -121,6 +122,28 @@ export function TrashPage({returnToLibrary}: {returnToLibrary: () => void}) {
       }})
   }
 
+  function renderTrash(item: RecycledEntry, preview?: ReactNode) {
+    const expiry = item.expiresAt ?? (retention === undefined ? undefined : item.deletedAt + retention)
+    const deletedAt = formatAccountTime(item.deletedAt, timezone, shortDateTime)
+    const stamp = <time dateTime={dateTime(item.deletedAt)}
+      title={expiry === undefined ? deletedAt : `${deletedAt} · 到期于 ${formatAccountTime(expiry, timezone, shortDateTime)}`}>{relativeAccountTime(Number(item.deletedAt))}删除</time>
+    return <>
+      {preview
+        ? <div className="grid-trash-card" title={item.detail}>{preview}<small>{stamp}</small></div>
+        : <>
+          <span className="node-thumbnail"><NodeIcon kind={item.kind} /></span>
+          <div className="library-managed-name">
+            <span title={item.detail || undefined}>{item.name}</span>
+            <small>{nodeLabels[item.kind] || '文件'} · {stamp}</small>
+          </div>
+        </>}
+      <div className={preview ? 'grid-trash-actions' : 'library-row-actions'}>
+        <TooltipButton type="button" className="icon" label={'恢复 ' + item.name} disabled={!!restoring} onClick={() => void restore(item)}><RotateCcw /></TooltipButton>
+        {item.purge && <TooltipButton type="button" className="icon danger" label={'永久删除 ' + item.name} disabled={!!restoring} onClick={() => purge(item)}><TrashIcon /></TooltipButton>}
+      </div>
+    </>
+  }
+
   return <section className="library-page library-managed library-trash workspace-page" aria-label="回收站" ref={viewport}>
     <WorkspaceBreadcrumbs items={[
       {id:'root', label:'资料空间', renderLink:label => <button type="button" onClick={returnToLibrary}>{label}</button>},
@@ -143,24 +166,13 @@ export function TrashPage({returnToLibrary}: {returnToLibrary: () => void}) {
     {files.error && !files.cursor && <div className="library-trash-error" role="status">
       读取回收站失败
       <button type="button" className="chip" onClick={() => void files.refresh()}>重试</button></div>}
-    {entries.length > 0 && <ul className="library-managed-list library-trash-entries" data-layout={layout} aria-label="回收站项目">
-      {entries.map(item => {
-        const expiry = item.expiresAt ?? (retention === undefined ? undefined : item.deletedAt + retention)
-        const deletedAt = formatAccountTime(item.deletedAt, timezone, shortDateTime)
-        return <li key={item.key} className="library-managed-row" data-kind={item.kind}>
-          <span className="node-thumbnail"><NodeIcon kind={item.kind} /></span>
-          <div className="library-managed-name">
-            <span title={item.detail || undefined}>{item.name}</span>
-            <small>{nodeLabels[item.kind] || '文件'} · <time dateTime={dateTime(item.deletedAt)}
-              title={expiry === undefined ? deletedAt : `${deletedAt} · 到期于 ${formatAccountTime(expiry, timezone, shortDateTime)}`}>{relativeAccountTime(Number(item.deletedAt))}删除</time></small>
-          </div>
-          <div className="library-row-actions">
-            <TooltipButton type="button" className="icon" label={'恢复 ' + item.name} disabled={!!restoring} onClick={() => void restore(item)}><RotateCcw /></TooltipButton>
-            {item.purge && <TooltipButton type="button" className="icon danger" label={'永久删除 ' + item.name} disabled={!!restoring} onClick={() => purge(item)}><TrashIcon /></TooltipButton>}
-          </div>
-        </li>
-      })}
-    </ul>}
+    {entries.length > 0 && (layout === 'grid'
+      ? <LibraryGrid key={query} items={entries} viewport={viewport} trash render={renderTrash} />
+      : <ul className="library-managed-list library-trash-entries" data-layout="list" aria-label="回收站项目">
+        {entries.map(item => <li key={item.id} className="library-managed-row" data-kind={item.kind}>
+          {renderTrash(item)}
+        </li>)}
+      </ul>)}
     {!entries.length && loading && <div role="status" aria-label="正在读取回收站" className="library-trash-placeholder" data-layout={layout}>
       {[0, 1, 2, 3].map(row => <div key={row} aria-hidden="true"><span /><span /></div>)}
     </div>}

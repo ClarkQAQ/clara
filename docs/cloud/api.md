@@ -55,7 +55,19 @@ Use `ListToolChannels`, `PutToolChannel`, and `DeleteToolChannel` with an admini
 
 Send the full catalog through `UpdateBillingCatalog` with tiers nested under `plans[].tiers`. Select each tool channel by ID or disable it on that tier. The public catalog and account overviews report effective availability. Tool requests have a separate `kind` and `quantity` in usage records. See [tool pricing](configuration.md#tool-channels) for the units.
 
+For audio.cpp, set `provider` to `audiocpp`, `kind` to `asr` or `speech`, and `model` to one registered ID. The admin RPC `DiscoverAudioModels` accepts `endpoint` and `kind`. Pass `model` for speech to also fetch `builtinVoices` and `voices`. A `warning` identifies a failed source when the other is available. In `voice.voices[]` set `alias`, `id` and `builtin`. A preset with an empty ID uses the server default. Set `voice.sampleRate` and `voice.channels` together or omit both. See [channel configuration](configuration.md#audiocpp).
+
 `RecognizeSpeech` accepts one complete recording in `audio` and returns `text` and `durationMs`. The account needs an active `asr` channel. Use binary Connect for the WebUI or base64 for the JSON representation of the bytes. Use `GetClientLimits` to size each recording by `asr_bytes` and `asr_seconds` (32 MiB and 600 seconds by default). Include encoding overhead when configuring a reverse proxy. The server splits each recording as required by the channel and combines the transcript and duration in order. The RPC creates no conversation or attachment.
+
+### Live dictation
+
+When `GetClientLimits.liveDictation` is true, open a same-origin WebSocket at `/api/asr/live`. Send `{"token":"<session token>"}` as the first text frame. Cloud resolves the account's current recognition channel and checks model capability.
+
+1. On `ready`, send binary frames of mono 16 kHz signed little-endian PCM16 with complete samples. Retain audio until `accepted`. On `offline` or a failed handshake before sending audio, use `RecognizeSpeech` with WAV segments when recording stops.
+2. Updates are JSON objects with a `type`. Within a segment, `partial.text` replaces the provisional display, `delta.text` appends to committed deltas, and `done.text` replaces the entire segment. Missing text means an empty string. Keep completed segments across subsequent `accepted` events.
+3. Send the text frame `stop` to flush the last segment. Wait for `finish` before using the final transcript. Close the socket to cancel. An `error` frame includes a `reason` code. After an interruption keep only completed segments and avoid replaying submitted audio.
+
+Forward WebSocket upgrades to Cloud. Between Cloud and audio.cpp, allow full-duplex HTTP/1.1 chunked uploads and disable request and response buffering for [live transcription](https://github.com/0xShug0/audio.cpp/blob/main/app/server/api.md#post-v1audiotranscriptionslive). Speech playback uses `StreamMessageSpeech` with mono PCM16 at the returned sample rate.
 
 ## Reverse proxies and the WebUI
 
@@ -67,7 +79,18 @@ Forward `GET` and `HEAD` requests for [`/.well-known/change-password`](https://w
 
 File and directory IDs use the `libfile_` prefix. Use the ID returned by the library or workspace APIs in entry selectors, transfers, and file URLs such as `/spaces?file=libfile_01h2xcejqtf2nbrexx3vqjhp41`.
 
-`GET /api/library/entries` accepts `sort=modified` (newest changes first, the default) or `sort=natural` (ascending display name with numeric ordering). Keep the same sort and filters when passing `nextCursor` as `cursor`. Use `view=favorites` to list saved items.
+`GET /api/library/entries` accepts `sort=modified` (newest changes first, the default) or `sort=natural` (ascending display name with numeric ordering). Keep the same sort and filters when passing `nextCursor` as `cursor`. Use `view=favorites` to list saved items. Each page contains up to 50 entries. Follow the cursor until it is empty. Entries can include `title` and `description` from the stored OKF header. Images include an opaque `imageRevision` for preview reuse.
+
+Image results in `/api/library/entries`, `/api/library/entry`, grid covers, trash previews and `POST /api/transfers/downloads` with `purpose: "preview"` can include `blurhash`, `imageWidth` and `imageHeight`. The dimensions in pixels account for EXIF orientation. Use them to fit the placeholder until the image loads. All three fields are omitted when there is no stored hash. Preview grants exclude EXIF fields.
+
+The authenticated grid uses two [preview endpoints](storage.md#library-grid-previews). Neither changes the file download flow.
+
+| Request | Result |
+| --- | --- |
+| `POST /api/library/grid-previews` with JSON arrays `ids` (library folder IDs) and/or `trashIds` (IDs from `ListTrash`) | A JSON object keyed by the supplied IDs. Missing or inaccessible items are omitted. A preview contains `id`, `kind`, `name` and optional `title`, `description`, `imageRevision` and `cover`. A folder's `cover` contains up to three immediate image or OKF previews. |
+| `GET /api/library/thumbnail?id=…` | A still image with the response MIME type and a longest edge of at most 512 pixels. For a deleted file or a deleted folder's cover, use the preview's file `id` and include the enclosing `trashId`. |
+
+Preview responses use `Cache-Control: private, no-store`. A missing image or expired snapshot returns HTTP 404. Invalid image data returns HTTP 400. A source over the configured image byte limit returns HTTP 413. Clients can keep the file icon on failure.
 
 The production web build supports installation over HTTPS and on localhost. Serve `/manifest.webmanifest` and `/service-worker.js` from the same origin as the app, with the app shell and assets from the same build. The app checks connectivity through `/api/health`. Users can manage updates under **Settings → App**.
 

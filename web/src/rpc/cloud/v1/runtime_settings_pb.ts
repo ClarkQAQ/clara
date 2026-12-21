@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file cloud/v1/runtime_settings.proto.
  */
 export const file_cloud_v1_runtime_settings: GenFile = /*@__PURE__*/
-  fileDesc("Ch9jbG91ZC92MS9ydW50aW1lX3NldHRpbmdzLnByb3RvEghjbG91ZC52MSK3AQoWUnVudGltZUFjY291bnRTZXR0aW5ncxIUCgxyZWdpc3RyYXRpb24YASABKAgSNgoPbm9zdHJfYWRtaXNzaW9uGAMgASgOMhguY2xvdWQudjEuTm9zdHJBZG1pc3Npb25IAIgBARIYCgtzc2hfZW5hYmxlZBgEIAEoCEgBiAEBQhIKEF9ub3N0cl9hZG1pc3Npb25CDgoMX3NzaF9lbmFibGVkSgQIAhADUgtzZXNzaW9uX3R0bCLMAQoUUnVudGltZUFnZW50U2V0dGluZ3MSHAoUbWF4X2NvbmN1cnJlbnRfdHVybnMYASABKAMSHgoWcXVvdGFfY29uY3VycmVudF90dXJucxgCIAEoAxIZCgx0aWNrX2VuYWJsZWQYBCABKAhIAIgBARIaCg10aWNrX2ludGVydmFsGAUgASgJSAGIAQFCDwoNX3RpY2tfZW5hYmxlZEIQCg5fdGlja19pbnRlcnZhbEoECAMQBFIWcXVvdGFfdG9rZW5zX3Blcl9tb250aCJkChZSdW50aW1lU3RvcmFnZVNldHRpbmdzEhYKDm1heF9maWxlX2J5dGVzGAEgASgDEhcKD3RyYXNoX3JldGVudGlvbhgDIAEoCUoECAIQA1ITcXVvdGFfc3RvcmFnZV9ieXRlcyIvChJSdW50aW1lU3BlZWNoVm9pY2USDQoFYWxpYXMYASABKAkSCgoCaWQYAiABKAkixAEKFVJ1bnRpbWVTcGVlY2hTZXR0aW5ncxIsCgZ2b2ljZXMYASADKAsyHC5jbG91ZC52MS5SdW50aW1lU3BlZWNoVm9pY2USFQoNZGVmYXVsdF92b2ljZRgCIAEoCRITCgtpbnN0cnVjdGlvbhgDIAEoCRIRCgljZmdfc2NhbGUYBCABKAESDAoEc2VlZBgFIAEoAxIXCg9yZXF1ZXN0X3RpbWVvdXQYBiABKAkSFwoPbWF4X2F1ZGlvX2J5dGVzGAcgASgDIpoFCg9SdW50aW1lU2V0dGluZ3MSRgoPbGltaXRfb3ZlcnJpZGVzGAogAygLMi0uY2xvdWQudjEuUnVudGltZVNldHRpbmdzLkxpbWl0T3ZlcnJpZGVzRW50cnkSSAoQZWZmZWN0aXZlX2xpbWl0cxgLIAMoCzIuLmNsb3VkLnYxLlJ1bnRpbWVTZXR0aW5ncy5FZmZlY3RpdmVMaW1pdHNFbnRyeRJECg5kZWZhdWx0X2xpbWl0cxgMIAMoCzIsLmNsb3VkLnYxLlJ1bnRpbWVTZXR0aW5ncy5EZWZhdWx0TGltaXRzRW50cnkSEAoIcmV2aXNpb24YASABKAMSMQoHYWNjb3VudBgCIAEoCzIgLmNsb3VkLnYxLlJ1bnRpbWVBY2NvdW50U2V0dGluZ3MSLQoFYWdlbnQYAyABKAsyHi5jbG91ZC52MS5SdW50aW1lQWdlbnRTZXR0aW5ncxIxCgdzdG9yYWdlGAQgASgLMiAuY2xvdWQudjEuUnVudGltZVN0b3JhZ2VTZXR0aW5ncxIgChhub3N0cl9hdXRoemVuX2NvbmZpZ3VyZWQYCCABKAgaNQoTTGltaXRPdmVycmlkZXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAM6AjgBGjYKFEVmZmVjdGl2ZUxpbWl0c0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoAzoCOAEaNAoSRGVmYXVsdExpbWl0c0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoAzoCOAFKBAgFEAZKBAgGEAdKBAgJEApKBAgHEAhSBnNwZWVjaFIRc3BlZWNoX2NvbmZpZ3VyZWRSBXRvb2xzUgdiaWxsaW5nIhgKFkdldENsaWVudExpbWl0c1JlcXVlc3QihwEKF0dldENsaWVudExpbWl0c1Jlc3BvbnNlEj0KBmxpbWl0cxgBIAMoCzItLmNsb3VkLnYxLkdldENsaWVudExpbWl0c1Jlc3BvbnNlLkxpbWl0c0VudHJ5Gi0KC0xpbWl0c0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoAzoCOAEiGwoZR2V0UnVudGltZVNldHRpbmdzUmVxdWVzdCJJChpHZXRSdW50aW1lU2V0dGluZ3NSZXNwb25zZRIrCghzZXR0aW5ncxgBIAEoCzIZLmNsb3VkLnYxLlJ1bnRpbWVTZXR0aW5ncyLZAgoUUnVudGltZVNldHRpbmdzUGF0Y2gSSwoPbGltaXRfb3ZlcnJpZGVzGAcgAygLMjIuY2xvdWQudjEuUnVudGltZVNldHRpbmdzUGF0Y2guTGltaXRPdmVycmlkZXNFbnRyeRIxCgdhY2NvdW50GAEgASgLMiAuY2xvdWQudjEuUnVudGltZUFjY291bnRTZXR0aW5ncxItCgVhZ2VudBgCIAEoCzIeLmNsb3VkLnYxLlJ1bnRpbWVBZ2VudFNldHRpbmdzEjEKB3N0b3JhZ2UYAyABKAsyIC5jbG91ZC52MS5SdW50aW1lU3RvcmFnZVNldHRpbmdzGjUKE0xpbWl0T3ZlcnJpZGVzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgDOgI4AUoECAQQBUoECAYQB0oECAUQBlIGc3BlZWNoUgV0b29sc1IHYmlsbGluZyKgAgocVXBkYXRlUnVudGltZVNldHRpbmdzUmVxdWVzdBIQCghyZXZpc2lvbhgBIAEoAxIzCgdhY2NvdW50GAIgASgLMiAuY2xvdWQudjEuUnVudGltZUFjY291bnRTZXR0aW5nc0gAEi8KBWFnZW50GAMgASgLMh4uY2xvdWQudjEuUnVudGltZUFnZW50U2V0dGluZ3NIABIzCgdzdG9yYWdlGAQgASgLMiAuY2xvdWQudjEuUnVudGltZVN0b3JhZ2VTZXR0aW5nc0gAEi8KBXBhdGNoGAYgASgLMh4uY2xvdWQudjEuUnVudGltZVNldHRpbmdzUGF0Y2hIAEIHCgVncm91cEoECAcQCEoECAUQBlIFdG9vbHNSBnNwZWVjaCJMCh1VcGRhdGVSdW50aW1lU2V0dGluZ3NSZXNwb25zZRIrCghzZXR0aW5ncxgBIAEoCzIZLmNsb3VkLnYxLlJ1bnRpbWVTZXR0aW5ncyK/AwoLVG9vbENoYW5uZWwSCgoCaWQYASABKAkSEAoIcmV2aXNpb24YAiABKAMSDAoEbmFtZRgDIAEoCRIMCgRraW5kGAQgASgJEhAKCHByb3ZpZGVyGAUgASgJEhAKCGVuZHBvaW50GAYgASgJEg8KB2VuYWJsZWQYByABKAgSEgoKaGFzX3NlY3JldBgIIAEoCBITCgZzZWNyZXQYCSABKAlIAIgBARINCgVwcmljZRgKIAEoCRIVCg1mZXRjaF9lbmFibGVkGAsgASgIEhMKC2ZldGNoX3ByaWNlGAwgASgJEi4KBXZvaWNlGA0gASgLMh8uY2xvdWQudjEuUnVudGltZVNwZWVjaFNldHRpbmdzEg4KBndzX3VybBgOIAEoCRIXCg9maWx0ZXJfbWFya2Rvd24YDyABKAgSQgoPbGltaXRfb3ZlcnJpZGVzGBAgAygLMikuY2xvdWQudjEuVG9vbENoYW5uZWwuTGltaXRPdmVycmlkZXNFbnRyeRo1ChNMaW1pdE92ZXJyaWRlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoAzoCOAFCCQoHX3NlY3JldCIZChdMaXN0VG9vbENoYW5uZWxzUmVxdWVzdCLiAQoYTGlzdFRvb2xDaGFubmVsc1Jlc3BvbnNlEicKCGNoYW5uZWxzGAEgAygLMhUuY2xvdWQudjEuVG9vbENoYW5uZWwSGAoQYmlsbGluZ19jdXJyZW5jeRgCIAEoCRJNCg5kZWZhdWx0X2xpbWl0cxgDIAMoCzI1LmNsb3VkLnYxLkxpc3RUb29sQ2hhbm5lbHNSZXNwb25zZS5EZWZhdWx0TGltaXRzRW50cnkaNAoSRGVmYXVsdExpbWl0c0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoAzoCOAEiPwoVUHV0VG9vbENoYW5uZWxSZXF1ZXN0EiYKB2NoYW5uZWwYASABKAsyFS5jbG91ZC52MS5Ub29sQ2hhbm5lbCJAChZQdXRUb29sQ2hhbm5lbFJlc3BvbnNlEiYKB2NoYW5uZWwYASABKAsyFS5jbG91ZC52MS5Ub29sQ2hhbm5lbCI4ChhEZWxldGVUb29sQ2hhbm5lbFJlcXVlc3QSCgoCaWQYASABKAkSEAoIcmV2aXNpb24YAiABKAMiGwoZRGVsZXRlVG9vbENoYW5uZWxSZXNwb25zZSpsCg5Ob3N0ckFkbWlzc2lvbhIXChNOT1NUUl9BRE1JU1NJT05fT0ZGEAASHQoZTk9TVFJfQURNSVNTSU9OX0NVU1RPRElFRBABEiIKHk5PU1RSX0FETUlTU0lPTl9QSE9ORV9WRVJJRklFRBACQiVaI2NsYXJhL2ludGVybmFsL3JwYy9jbG91ZC92MTtjbG91ZHYxYgZwcm90bzM");
+  fileDesc("Ch9jbG91ZC92MS9ydW50aW1lX3NldHRpbmdzLnByb3RvEghjbG91ZC52MSK3AQoWUnVudGltZUFjY291bnRTZXR0aW5ncxIUCgxyZWdpc3RyYXRpb24YASABKAgSNgoPbm9zdHJfYWRtaXNzaW9uGAMgASgOMhguY2xvdWQudjEuTm9zdHJBZG1pc3Npb25IAIgBARIYCgtzc2hfZW5hYmxlZBgEIAEoCEgBiAEBQhIKEF9ub3N0cl9hZG1pc3Npb25CDgoMX3NzaF9lbmFibGVkSgQIAhADUgtzZXNzaW9uX3R0bCLMAQoUUnVudGltZUFnZW50U2V0dGluZ3MSHAoUbWF4X2NvbmN1cnJlbnRfdHVybnMYASABKAMSHgoWcXVvdGFfY29uY3VycmVudF90dXJucxgCIAEoAxIZCgx0aWNrX2VuYWJsZWQYBCABKAhIAIgBARIaCg10aWNrX2ludGVydmFsGAUgASgJSAGIAQFCDwoNX3RpY2tfZW5hYmxlZEIQCg5fdGlja19pbnRlcnZhbEoECAMQBFIWcXVvdGFfdG9rZW5zX3Blcl9tb250aCJkChZSdW50aW1lU3RvcmFnZVNldHRpbmdzEhYKDm1heF9maWxlX2J5dGVzGAEgASgDEhcKD3RyYXNoX3JldGVudGlvbhgDIAEoCUoECAIQA1ITcXVvdGFfc3RvcmFnZV9ieXRlcyJAChJSdW50aW1lU3BlZWNoVm9pY2USDQoFYWxpYXMYASABKAkSCgoCaWQYAiABKAkSDwoHYnVpbHRpbhgDIAEoCCLrAQoVUnVudGltZVNwZWVjaFNldHRpbmdzEiwKBnZvaWNlcxgBIAMoCzIcLmNsb3VkLnYxLlJ1bnRpbWVTcGVlY2hWb2ljZRIVCg1kZWZhdWx0X3ZvaWNlGAIgASgJEhMKC2luc3RydWN0aW9uGAMgASgJEhEKCWNmZ19zY2FsZRgEIAEoARIMCgRzZWVkGAUgASgDEhcKD3JlcXVlc3RfdGltZW91dBgGIAEoCRIXCg9tYXhfYXVkaW9fYnl0ZXMYByABKAMSEwoLc2FtcGxlX3JhdGUYCCABKA0SEAoIY2hhbm5lbHMYCSABKA0imgUKD1J1bnRpbWVTZXR0aW5ncxJGCg9saW1pdF9vdmVycmlkZXMYCiADKAsyLS5jbG91ZC52MS5SdW50aW1lU2V0dGluZ3MuTGltaXRPdmVycmlkZXNFbnRyeRJIChBlZmZlY3RpdmVfbGltaXRzGAsgAygLMi4uY2xvdWQudjEuUnVudGltZVNldHRpbmdzLkVmZmVjdGl2ZUxpbWl0c0VudHJ5EkQKDmRlZmF1bHRfbGltaXRzGAwgAygLMiwuY2xvdWQudjEuUnVudGltZVNldHRpbmdzLkRlZmF1bHRMaW1pdHNFbnRyeRIQCghyZXZpc2lvbhgBIAEoAxIxCgdhY2NvdW50GAIgASgLMiAuY2xvdWQudjEuUnVudGltZUFjY291bnRTZXR0aW5ncxItCgVhZ2VudBgDIAEoCzIeLmNsb3VkLnYxLlJ1bnRpbWVBZ2VudFNldHRpbmdzEjEKB3N0b3JhZ2UYBCABKAsyIC5jbG91ZC52MS5SdW50aW1lU3RvcmFnZVNldHRpbmdzEiAKGG5vc3RyX2F1dGh6ZW5fY29uZmlndXJlZBgIIAEoCBo1ChNMaW1pdE92ZXJyaWRlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoAzoCOAEaNgoURWZmZWN0aXZlTGltaXRzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgDOgI4ARo0ChJEZWZhdWx0TGltaXRzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgDOgI4AUoECAUQBkoECAYQB0oECAkQCkoECAcQCFIGc3BlZWNoUhFzcGVlY2hfY29uZmlndXJlZFIFdG9vbHNSB2JpbGxpbmciGAoWR2V0Q2xpZW50TGltaXRzUmVxdWVzdCKfAQoXR2V0Q2xpZW50TGltaXRzUmVzcG9uc2USPQoGbGltaXRzGAEgAygLMi0uY2xvdWQudjEuR2V0Q2xpZW50TGltaXRzUmVzcG9uc2UuTGltaXRzRW50cnkSFgoObGl2ZV9kaWN0YXRpb24YAiABKAgaLQoLTGltaXRzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgDOgI4ASIbChlHZXRSdW50aW1lU2V0dGluZ3NSZXF1ZXN0IkkKGkdldFJ1bnRpbWVTZXR0aW5nc1Jlc3BvbnNlEisKCHNldHRpbmdzGAEgASgLMhkuY2xvdWQudjEuUnVudGltZVNldHRpbmdzItkCChRSdW50aW1lU2V0dGluZ3NQYXRjaBJLCg9saW1pdF9vdmVycmlkZXMYByADKAsyMi5jbG91ZC52MS5SdW50aW1lU2V0dGluZ3NQYXRjaC5MaW1pdE92ZXJyaWRlc0VudHJ5EjEKB2FjY291bnQYASABKAsyIC5jbG91ZC52MS5SdW50aW1lQWNjb3VudFNldHRpbmdzEi0KBWFnZW50GAIgASgLMh4uY2xvdWQudjEuUnVudGltZUFnZW50U2V0dGluZ3MSMQoHc3RvcmFnZRgDIAEoCzIgLmNsb3VkLnYxLlJ1bnRpbWVTdG9yYWdlU2V0dGluZ3MaNQoTTGltaXRPdmVycmlkZXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAM6AjgBSgQIBBAFSgQIBhAHSgQIBRAGUgZzcGVlY2hSBXRvb2xzUgdiaWxsaW5nIqACChxVcGRhdGVSdW50aW1lU2V0dGluZ3NSZXF1ZXN0EhAKCHJldmlzaW9uGAEgASgDEjMKB2FjY291bnQYAiABKAsyIC5jbG91ZC52MS5SdW50aW1lQWNjb3VudFNldHRpbmdzSAASLwoFYWdlbnQYAyABKAsyHi5jbG91ZC52MS5SdW50aW1lQWdlbnRTZXR0aW5nc0gAEjMKB3N0b3JhZ2UYBCABKAsyIC5jbG91ZC52MS5SdW50aW1lU3RvcmFnZVNldHRpbmdzSAASLwoFcGF0Y2gYBiABKAsyHi5jbG91ZC52MS5SdW50aW1lU2V0dGluZ3NQYXRjaEgAQgcKBWdyb3VwSgQIBxAISgQIBRAGUgV0b29sc1IGc3BlZWNoIkwKHVVwZGF0ZVJ1bnRpbWVTZXR0aW5nc1Jlc3BvbnNlEisKCHNldHRpbmdzGAEgASgLMhkuY2xvdWQudjEuUnVudGltZVNldHRpbmdzIs4DCgtUb29sQ2hhbm5lbBIKCgJpZBgBIAEoCRIQCghyZXZpc2lvbhgCIAEoAxIMCgRuYW1lGAMgASgJEgwKBGtpbmQYBCABKAkSEAoIcHJvdmlkZXIYBSABKAkSEAoIZW5kcG9pbnQYBiABKAkSDwoHZW5hYmxlZBgHIAEoCBISCgpoYXNfc2VjcmV0GAggASgIEhMKBnNlY3JldBgJIAEoCUgAiAEBEg0KBXByaWNlGAogASgJEhUKDWZldGNoX2VuYWJsZWQYCyABKAgSEwoLZmV0Y2hfcHJpY2UYDCABKAkSLgoFdm9pY2UYDSABKAsyHy5jbG91ZC52MS5SdW50aW1lU3BlZWNoU2V0dGluZ3MSDgoGd3NfdXJsGA4gASgJEhcKD2ZpbHRlcl9tYXJrZG93bhgPIAEoCBJCCg9saW1pdF9vdmVycmlkZXMYECADKAsyKS5jbG91ZC52MS5Ub29sQ2hhbm5lbC5MaW1pdE92ZXJyaWRlc0VudHJ5Eg0KBW1vZGVsGBEgASgJGjUKE0xpbWl0T3ZlcnJpZGVzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgDOgI4AUIJCgdfc2VjcmV0IksKGkRpc2NvdmVyQXVkaW9Nb2RlbHNSZXF1ZXN0EhAKCGVuZHBvaW50GAEgASgJEgwKBGtpbmQYAiABKAkSDQoFbW9kZWwYAyABKAkiKwoKQXVkaW9Nb2RlbBIKCgJpZBgBIAEoCRIRCglzdHJlYW1pbmcYAiABKAgifAobRGlzY292ZXJBdWRpb01vZGVsc1Jlc3BvbnNlEiQKBm1vZGVscxgBIAMoCzIULmNsb3VkLnYxLkF1ZGlvTW9kZWwSFgoOYnVpbHRpbl92b2ljZXMYAiADKAkSDgoGdm9pY2VzGAMgAygJEg8KB3dhcm5pbmcYBCABKAkiGQoXTGlzdFRvb2xDaGFubmVsc1JlcXVlc3Qi4gEKGExpc3RUb29sQ2hhbm5lbHNSZXNwb25zZRInCghjaGFubmVscxgBIAMoCzIVLmNsb3VkLnYxLlRvb2xDaGFubmVsEhgKEGJpbGxpbmdfY3VycmVuY3kYAiABKAkSTQoOZGVmYXVsdF9saW1pdHMYAyADKAsyNS5jbG91ZC52MS5MaXN0VG9vbENoYW5uZWxzUmVzcG9uc2UuRGVmYXVsdExpbWl0c0VudHJ5GjQKEkRlZmF1bHRMaW1pdHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAM6AjgBIj8KFVB1dFRvb2xDaGFubmVsUmVxdWVzdBImCgdjaGFubmVsGAEgASgLMhUuY2xvdWQudjEuVG9vbENoYW5uZWwiQAoWUHV0VG9vbENoYW5uZWxSZXNwb25zZRImCgdjaGFubmVsGAEgASgLMhUuY2xvdWQudjEuVG9vbENoYW5uZWwiOAoYRGVsZXRlVG9vbENoYW5uZWxSZXF1ZXN0EgoKAmlkGAEgASgJEhAKCHJldmlzaW9uGAIgASgDIhsKGURlbGV0ZVRvb2xDaGFubmVsUmVzcG9uc2UqbAoOTm9zdHJBZG1pc3Npb24SFwoTTk9TVFJfQURNSVNTSU9OX09GRhAAEh0KGU5PU1RSX0FETUlTU0lPTl9DVVNUT0RJRUQQARIiCh5OT1NUUl9BRE1JU1NJT05fUEhPTkVfVkVSSUZJRUQQAkIlWiNjbGFyYS9pbnRlcm5hbC9ycGMvY2xvdWQvdjE7Y2xvdWR2MWIGcHJvdG8z");
 
 /**
  * RuntimeAccountSettings configures registration, Nostr admission and SSH access.
@@ -123,9 +123,18 @@ export type RuntimeSpeechVoice = Message<"cloud.v1.RuntimeSpeechVoice"> & {
   alias: string;
 
   /**
+   * Empty selects the audio.cpp server default when builtin is false.
+   *
    * @generated from field: string id = 2;
    */
   id: string;
+
+  /**
+   * Use a model-native ID instead of a server preset on audio.cpp.
+   *
+   * @generated from field: bool builtin = 3;
+   */
+  builtin: boolean;
 };
 
 /**
@@ -179,6 +188,18 @@ export type RuntimeSpeechSettings = Message<"cloud.v1.RuntimeSpeechSettings"> & 
    * @generated from field: int64 max_audio_bytes = 7;
    */
   maxAudioBytes: bigint;
+
+  /**
+   * Optional audio.cpp preset output format. Omit both to learn it from WAV.
+   *
+   * @generated from field: uint32 sample_rate = 8;
+   */
+  sampleRate: number;
+
+  /**
+   * @generated from field: uint32 channels = 9;
+   */
+  channels: number;
 };
 
 /**
@@ -269,6 +290,13 @@ export type GetClientLimitsResponse = Message<"cloud.v1.GetClientLimitsResponse"
    * @generated from field: map<string, int64> limits = 1;
    */
   limits: { [key: string]: bigint };
+
+  /**
+   * The selected ASR channel can negotiate real-time dictation.
+   *
+   * @generated from field: bool live_dictation = 2;
+   */
+  liveDictation: boolean;
 };
 
 /**
@@ -436,7 +464,7 @@ export type ToolChannel = Message<"cloud.v1.ToolChannel"> & {
   kind: string;
 
   /**
-   * deepseek, openserp or breeze.
+   * deepseek, openserp, breeze or audiocpp.
    *
    * @generated from field: string provider = 5;
    */
@@ -502,6 +530,13 @@ export type ToolChannel = Message<"cloud.v1.ToolChannel"> & {
    * @generated from field: map<string, int64> limit_overrides = 16;
    */
   limitOverrides: { [key: string]: bigint };
+
+  /**
+   * Registered model ID for audio.cpp recognition or synthesis.
+   *
+   * @generated from field: string model = 17;
+   */
+  model: string;
 };
 
 /**
@@ -510,6 +545,93 @@ export type ToolChannel = Message<"cloud.v1.ToolChannel"> & {
  */
 export const ToolChannelSchema: GenMessage<ToolChannel> = /*@__PURE__*/
   messageDesc(file_cloud_v1_runtime_settings, 13);
+
+/**
+ * @generated from message cloud.v1.DiscoverAudioModelsRequest
+ */
+export type DiscoverAudioModelsRequest = Message<"cloud.v1.DiscoverAudioModelsRequest"> & {
+  /**
+   * @generated from field: string endpoint = 1;
+   */
+  endpoint: string;
+
+  /**
+   * asr or speech.
+   *
+   * @generated from field: string kind = 2;
+   */
+  kind: string;
+
+  /**
+   * Include voice suggestions for this speech model when supplied.
+   *
+   * @generated from field: string model = 3;
+   */
+  model: string;
+};
+
+/**
+ * Describes the message cloud.v1.DiscoverAudioModelsRequest.
+ * Use `create(DiscoverAudioModelsRequestSchema)` to create a new message.
+ */
+export const DiscoverAudioModelsRequestSchema: GenMessage<DiscoverAudioModelsRequest> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_runtime_settings, 14);
+
+/**
+ * @generated from message cloud.v1.AudioModel
+ */
+export type AudioModel = Message<"cloud.v1.AudioModel"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: bool streaming = 2;
+   */
+  streaming: boolean;
+};
+
+/**
+ * Describes the message cloud.v1.AudioModel.
+ * Use `create(AudioModelSchema)` to create a new message.
+ */
+export const AudioModelSchema: GenMessage<AudioModel> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_runtime_settings, 15);
+
+/**
+ * @generated from message cloud.v1.DiscoverAudioModelsResponse
+ */
+export type DiscoverAudioModelsResponse = Message<"cloud.v1.DiscoverAudioModelsResponse"> & {
+  /**
+   * @generated from field: repeated cloud.v1.AudioModel models = 1;
+   */
+  models: AudioModel[];
+
+  /**
+   * @generated from field: repeated string builtin_voices = 2;
+   */
+  builtinVoices: string[];
+
+  /**
+   * @generated from field: repeated string voices = 3;
+   */
+  voices: string[];
+
+  /**
+   * Reason identifier when only one voice source was available.
+   *
+   * @generated from field: string warning = 4;
+   */
+  warning: string;
+};
+
+/**
+ * Describes the message cloud.v1.DiscoverAudioModelsResponse.
+ * Use `create(DiscoverAudioModelsResponseSchema)` to create a new message.
+ */
+export const DiscoverAudioModelsResponseSchema: GenMessage<DiscoverAudioModelsResponse> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_runtime_settings, 16);
 
 /**
  * @generated from message cloud.v1.ListToolChannelsRequest
@@ -522,7 +644,7 @@ export type ListToolChannelsRequest = Message<"cloud.v1.ListToolChannelsRequest"
  * Use `create(ListToolChannelsRequestSchema)` to create a new message.
  */
 export const ListToolChannelsRequestSchema: GenMessage<ListToolChannelsRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_runtime_settings, 14);
+  messageDesc(file_cloud_v1_runtime_settings, 17);
 
 /**
  * @generated from message cloud.v1.ListToolChannelsResponse
@@ -551,7 +673,7 @@ export type ListToolChannelsResponse = Message<"cloud.v1.ListToolChannelsRespons
  * Use `create(ListToolChannelsResponseSchema)` to create a new message.
  */
 export const ListToolChannelsResponseSchema: GenMessage<ListToolChannelsResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_runtime_settings, 15);
+  messageDesc(file_cloud_v1_runtime_settings, 18);
 
 /**
  * @generated from message cloud.v1.PutToolChannelRequest
@@ -568,7 +690,7 @@ export type PutToolChannelRequest = Message<"cloud.v1.PutToolChannelRequest"> & 
  * Use `create(PutToolChannelRequestSchema)` to create a new message.
  */
 export const PutToolChannelRequestSchema: GenMessage<PutToolChannelRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_runtime_settings, 16);
+  messageDesc(file_cloud_v1_runtime_settings, 19);
 
 /**
  * @generated from message cloud.v1.PutToolChannelResponse
@@ -585,7 +707,7 @@ export type PutToolChannelResponse = Message<"cloud.v1.PutToolChannelResponse"> 
  * Use `create(PutToolChannelResponseSchema)` to create a new message.
  */
 export const PutToolChannelResponseSchema: GenMessage<PutToolChannelResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_runtime_settings, 17);
+  messageDesc(file_cloud_v1_runtime_settings, 20);
 
 /**
  * @generated from message cloud.v1.DeleteToolChannelRequest
@@ -607,7 +729,7 @@ export type DeleteToolChannelRequest = Message<"cloud.v1.DeleteToolChannelReques
  * Use `create(DeleteToolChannelRequestSchema)` to create a new message.
  */
 export const DeleteToolChannelRequestSchema: GenMessage<DeleteToolChannelRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_runtime_settings, 18);
+  messageDesc(file_cloud_v1_runtime_settings, 21);
 
 /**
  * @generated from message cloud.v1.DeleteToolChannelResponse
@@ -620,7 +742,7 @@ export type DeleteToolChannelResponse = Message<"cloud.v1.DeleteToolChannelRespo
  * Use `create(DeleteToolChannelResponseSchema)` to create a new message.
  */
 export const DeleteToolChannelResponseSchema: GenMessage<DeleteToolChannelResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_runtime_settings, 19);
+  messageDesc(file_cloud_v1_runtime_settings, 22);
 
 /**
  * @generated from enum cloud.v1.NostrAdmission

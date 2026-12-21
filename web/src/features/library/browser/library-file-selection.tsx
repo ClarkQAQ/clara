@@ -14,14 +14,14 @@ type DeleteTarget = {
   conversationFile?: boolean
 }
 
-export function useFileDeletion(files: DeleteTarget[], refresh: () => void | Promise<void>) {
+export function useFileDeletion(target: (id: string) => DeleteTarget | undefined, refresh: () => void | Promise<void>) {
   const [ids, setIds] = useState(() => new Set<string>())
   const [busy, setBusy] = useState(false)
   const [action, setAction] = useState<ConfirmActionOptions>()
   const [status, setStatus] = useState('')
   const pending = useRef(false)
   const focusCheckbox = useRef<HTMLInputElement>(null)
-  const selected = files.filter((file) => ids.has(file.id))
+  const selected = Array.from(ids).flatMap(id => target(id) ?? [])
 
   function toggle(id: string, checked?: boolean) {
     setStatus('')
@@ -33,7 +33,7 @@ export function useFileDeletion(files: DeleteTarget[], refresh: () => void | Pro
     })
   }
 
-  function retain(available: ReadonlySet<string>) {
+  function retain(available: Pick<ReadonlySet<string>, 'has'>) {
     setIds(current => {
       const next = new Set([...current].filter(id => available.has(id)))
       return next.size === current.size ? current : next

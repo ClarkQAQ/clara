@@ -3553,6 +3553,24 @@ Authorization: Bearer {{token}}
   "limit": 0
 }
 
+### DiscoverAudioModels
+# DiscoverAudioModels lists audio.cpp models and optional voice suggestions for administrators.
+# endpoint (string)
+# kind (string) — asr or speech.
+# model (string) — Include voice suggestions for this speech model when supplied.
+# @name DiscoverAudioModels
+POST {{host}}/cloud.v1.CloudService/DiscoverAudioModels
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "endpoint": "<endpoint>",
+  "kind": "<kind>",
+  "model": "<model>"
+}
+
 ### ListToolChannels
 # ListToolChannels lists tool provider instances for administrators.
 # @name ListToolChannels
@@ -3594,11 +3612,14 @@ Authorization: Bearer {{token}}
       "cfgScale": 0,
       "seed": "0",
       "requestTimeout": "<requestTimeout>",
-      "maxAudioBytes": "0"
+      "maxAudioBytes": "0",
+      "sampleRate": 0,
+      "channels": 0
     },
     "wsUrl": "<wsUrl>",
     "filterMarkdown": false,
-    "limitOverrides": {}
+    "limitOverrides": {},
+    "model": "<model>"
   }
 }
 

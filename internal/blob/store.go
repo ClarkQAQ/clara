@@ -62,6 +62,7 @@ type storage struct {
 	db            *store.Store
 	backend       backend
 	contents      *cache.Cache[string, cachedBlob]
+	thumbnails    *cache.Cache[thumbnailKey, Thumbnail]
 	mu            sync.RWMutex
 	archives      archiveRuntime
 	initialLimits runtimesettings.Storage
@@ -91,6 +92,7 @@ func New(_ context.Context, database *store.Store, cfg config.Env) (*Store, erro
 	data := &storage{
 		db: database, backend: backend, config: cfg,
 		contents:      newContentCache(),
+		thumbnails:    newThumbnailCache(),
 		initialLimits: runtimesettings.Storage{MaxFileBytes: cfg.MaxFileBytes, TrashRetention: retention},
 	}
 	return &Store{ScopedStore: &ScopedStore{storage: data, kind: Space}}, nil
@@ -98,6 +100,7 @@ func New(_ context.Context, database *store.Store, cfg config.Env) (*Store, erro
 
 func (s *Store) Close() {
 	s.contents.Close()
+	s.thumbnails.Close()
 }
 
 func (s *Store) Scope(kind Scope) *ScopedStore {
@@ -528,6 +531,7 @@ func (s *ScopedStore) writeSource(ctx context.Context, account, name string, sou
 	if err != nil {
 		return "", err
 	}
+	s.prepareImage(ctx, &source)
 	var written string
 	err = s.writeUploads(ctx, account, func(tx *ent.Tx, uploads *[]string) error {
 		client := tx.Client()

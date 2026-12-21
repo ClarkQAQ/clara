@@ -150,13 +150,13 @@ Send a file as its own message in this conversation. Use the returned Markdown l
 
 {{define "tool-speech_recognize"}}
 Transcribe a workspace file or attachment. Accepts 16-bit PCM WAV or Ogg Opus up to
-{{.ASRBytes}} bytes and {{.ASRSeconds}} seconds per Cloud batch. Longer recordings are split automatically. DeepSeek receives at most 8 MiB and 120 seconds per upload. Stereo uses only the left channel. Returns text and duration_ms.
+{{.ASRBytes}} bytes and {{.ASRSeconds}} seconds per Cloud batch. Longer recordings are split automatically. DeepSeek receives at most 8 MiB and 120 seconds per upload. Cloud sends audio.cpp mono 16 kHz WAV. Stereo recognition uses the left channel. Returns text and duration_ms.
 Each successful recognition is billed by audio duration, rounded up to seconds.
 {{end}}
 
 {{define "tool-speech_generate"}}
 Save a voice clip to this conversation and return its read-only local path. Choose a voice from {{.Voices}} or omit it to use the account preference.
-Long text is split automatically into segments of up to {{.SpeechBytes}} UTF-8 bytes.
+Long text is split automatically into segments of up to {{.SpeechBytes}} UTF-8 bytes. The WAV file is available after all segments finish.
 {{if .Resident -}}
 Pass the local path in a message_send attachment with type voice when the destination supports native voice messages. Use type file for a downloadable recording.
 {{else -}}

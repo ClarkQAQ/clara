@@ -161,9 +161,24 @@ export function mountEditor(dom: HTMLElement, props: {current: ComposerEditorPro
       view.focus()
     },
     closeMenu,
-    insert(parts) {
+    selection() {
+      // A shortcut can arrive before ProseMirror receives selectionchange.
+      const current = dom.ownerDocument.getSelection()
+      if (current?.rangeCount) {
+        const range = current.getRangeAt(0)
+        if (dom.contains(range.commonAncestorContainer)) {
+          return {
+            from: view.posAtDOM(range.startContainer, range.startOffset),
+            to: view.posAtDOM(range.endContainer, range.endOffset),
+          }
+        }
+      }
+      const {from, to} = view.state.selection
+      return {from, to}
+    },
+    insert(parts, range) {
       closeMenu(false)
-      publish(insertParts(view.state, parts))
+      publish(insertParts(view.state, parts, range))
       view.focus()
     },
     append(text) {

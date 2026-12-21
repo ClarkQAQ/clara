@@ -54,9 +54,11 @@ export function separateEdit(state: EditorState, transaction: Transaction) {
   return next.apply(closeHistory(next.tr))
 }
 
-export function insertParts(state: EditorState, parts: readonly InlinePart[]) {
+export function insertParts(state: EditorState, parts: readonly InlinePart[], range?: ComposerRange) {
   const slice = new Slice(composerFragment(parts), 0, 0)
-  return separateEdit(state, state.tr.replaceSelection(slice).scrollIntoView())
+  const transaction = state.tr
+  if (range) transaction.setSelection(TextSelection.create(state.doc, range.from, range.to))
+  return separateEdit(state, transaction.replaceSelection(slice).scrollIntoView())
 }
 
 export function startSearch(state: EditorState, from: number, to: number, text: string, knowledge: boolean) {

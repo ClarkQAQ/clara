@@ -196,7 +196,7 @@ func (s *Store) KnowledgeContent(ctx context.Context, client *ent.Client, owner,
 	if entry.digest == nil {
 		return DownloadContent{}, fs.ErrNotExist
 	}
-	return DownloadContent{Entry: entry.Entry, Revision: *entry.digest, checksum: entry.checksum}, nil
+	return entry.downloadContent(), nil
 }
 
 func (w *KnowledgeWriter) Read(name string) ([]byte, error) {

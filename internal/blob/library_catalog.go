@@ -23,11 +23,14 @@ import (
 )
 
 type LibraryEntry struct {
+	ImagePreview
 	ID             string `json:"id"`
 	ParentID       string `json:"parentId"`
 	Kind           string `json:"kind"`
 	Name           string `json:"name"`
 	Title          string `json:"title,omitempty"`
+	Description    string `json:"description,omitempty"`
+	ImageRevision  string `json:"imageRevision,omitempty"`
 	Path           string `json:"path"`
 	Scope          Scope  `json:"scope"`
 	Source         string `json:"source"`
@@ -178,7 +181,15 @@ func (a libraryAccess) describe(ctx context.Context, c *ent.Client, rows []*ent.
 		if item.Kind == "page" {
 			item.PageID = item.ID
 		}
-		item.Title = libraryTitle(r)
+		if r.OkfHeader != "" {
+			_, item.Title, item.Description, _ = documentMetadata(r.OkfHeader)
+		}
+		if item.Kind == "image" && r.Digest != nil {
+			item.ImageRevision = *r.Digest
+			if r.Edges.Blob != nil {
+				item.ImagePreview = imagePreview(r.Edges.Blob.ImageMeta)
+			}
+		}
 		if r.Edges.Account != nil {
 			if item.Scope == Space && r.AccountID != a.actor {
 				item.OwnerName = sharedFileOwnerName(r.Edges.Account)
@@ -457,7 +468,7 @@ func (s *Store) LibraryContent(ctx context.Context, actor, id string) (DownloadC
 			return fileError(err)
 		}
 		entry := nodeEntry(row)
-		content = DownloadContent{Entry: entry.Entry, Revision: *entry.digest, checksum: entry.checksum}
+		content = entry.downloadContent()
 		content.Path = path.Join(path.Dir(content.Path), item.Name)
 		return nil
 	})

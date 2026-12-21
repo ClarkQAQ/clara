@@ -2,15 +2,12 @@ package agent
 
 import (
 	"bufio"
-	"bytes"
 	"context"
 	"encoding/base64"
-	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
 	"mime"
-	"net/http"
 	"path"
 	"slices"
 	"strings"
@@ -254,7 +251,6 @@ func (s *Service) loadInputImage(ctx context.Context, namespace agentfs.Namespac
 	if err != nil && !errors.Is(err, io.EOF) {
 		return model.FilePart{}, fallback
 	}
-	sourceType := http.DetectContentType(prefix)
 	if !knownImage && blob.FileKind(prefix) != "image" {
 		return model.FilePart{}, ""
 	}
@@ -272,7 +268,7 @@ func (s *Service) loadInputImage(ctx context.Context, namespace agentfs.Namespac
 	if err != nil {
 		return model.FilePart{}, unavailable
 	}
-	image, err := budget.normalize(body, file.Name, sourceType, maxBytes, s.Blobs.Limits().ImagePixels)
+	image, err := budget.normalize(body, file.Name, maxBytes, s.Blobs.Limits().ImagePixels)
 	if err != nil {
 		return model.FilePart{}, "The file could not be decoded as a supported static image. " + err.Error()
 	}
@@ -283,44 +279,13 @@ func (s *Service) loadInputImage(ctx context.Context, namespace agentfs.Namespac
 	return part, ""
 }
 
-func (limits imageLimits) normalize(body []byte, filename, sourceType string, maxBytes int64, maxPixels int) (imagefile.View, error) {
+func (limits imageLimits) normalize(body []byte, filename string, maxBytes int64, maxPixels int) (imagefile.View, error) {
 	if int64(len(body)) > maxBytes {
 		return imagefile.View{}, fmt.Errorf("the image exceeds %d bytes", maxBytes)
-	}
-	if sourceType == "image/webp" && len(body) >= 21 && string(body[12:16]) == "VP8X" && body[20]&2 != 0 {
-		frame, err := firstWebPFrame(body[12:])
-		if err != nil {
-			return imagefile.View{}, err
-		}
-		body = frame
 	}
 	return imagefile.Normalize(body, filename, imagefile.Options{
 		MaxBytes: maxBytes, MaxPixels: int64(maxPixels), MaxDimension: limits.ImageEdge,
 		MaxOutputPixels: int64(limits.ImageOutputPixels), FirstFrame: true,
 		MaxEncodedBytes: (relay.MaxRequestBodyBytes - inputImageWireMargin) * 3 / 4,
 	})
-}
-
-// An ANMF chunk contains one complete WebP frame following its 16-byte frame header.
-func firstWebPFrame(chunks []byte) ([]byte, error) {
-	for len(chunks) >= 8 {
-		n := int(binary.LittleEndian.Uint32(chunks[4:8]))
-		if n < 0 || n > len(chunks)-8 {
-			break
-		}
-		if string(chunks[:4]) == "ANMF" && n >= 24 {
-			frame := chunks[24 : 8+n]
-			var riff bytes.Buffer
-			riff.WriteString("RIFF0000WEBP")
-			if string(frame[:4]) == "ALPH" {
-				riff.WriteString("VP8X\x0a\x00\x00\x00\x10\x00\x00\x00")
-				riff.Write(chunks[14:20])
-			}
-			riff.Write(frame)
-			binary.LittleEndian.PutUint32(riff.Bytes()[4:], uint32(riff.Len()-8))
-			return riff.Bytes(), nil
-		}
-		chunks = chunks[min(len(chunks), 8+n+n%2):]
-	}
-	return nil, errors.New("invalid animated WebP frame")
 }

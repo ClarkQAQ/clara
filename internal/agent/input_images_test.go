@@ -587,11 +587,11 @@ func TestInputImagePixelOverrides(t *testing.T) {
 	if err := png.Encode(&buf, image.NewNRGBA(image.Rect(0, 0, 12, 10))); err != nil {
 		t.Fatal(err)
 	}
-	view, err := limits.normalize(buf.Bytes(), "preview.png", "image/png", int64(buf.Len()), 120)
+	view, err := limits.normalize(buf.Bytes(), "preview.png", int64(buf.Len()), 120)
 	if err != nil || view.Width*view.Height > 16 || max(view.Width, view.Height) > 5 {
 		t.Fatalf("image %dx%d: %v", view.Width, view.Height, err)
 	}
-	if _, err := limits.normalize(buf.Bytes(), "preview.png", "image/png", int64(buf.Len()), 119); err == nil {
+	if _, err := limits.normalize(buf.Bytes(), "preview.png", int64(buf.Len()), 119); err == nil {
 		t.Fatal("oversize source decoded")
 	}
 }
@@ -611,7 +611,7 @@ func TestInputImageAnimatedPreviewPreservesSource(t *testing.T) {
 	}
 	for mime, source := range map[string][]byte{"image/gif": gifData.Bytes(), "image/webp": webpData.Bytes()} {
 		original := bytes.Clone(source)
-		view, err := imageModelLimits(nil).normalize(source, "", mime, int64(len(source)), runtimesettings.DefaultLimits().ImagePixels)
+		view, err := imageModelLimits(nil).normalize(source, "", int64(len(source)), runtimesettings.DefaultLimits().ImagePixels)
 		if err != nil || view.Width != 32 || view.Height != 24 || !bytes.Equal(original, source) {
 			t.Fatalf("%s preview: %dx%d, %v", mime, view.Width, view.Height, err)
 		}

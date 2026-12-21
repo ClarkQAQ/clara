@@ -11,6 +11,7 @@ import { filePreviewKind, isHTMLFile, isMediaPreview, type PreviewFile } from '.
 import { HTMLFileViewer, HTMLLoading } from '../chat/messages/content/html-card'
 import { TooltipButton } from '../../shared/ui/tooltip'
 import type { LibraryNode } from '../library/library-nodes'
+import { ImagePlaceholder } from '../../shared/ui/preview-image'
 import { ImageCanvas } from './media/image-canvas'
 import {
   FileFormatContent, FilePreviewBoundary, PreviewError, readPreview, useHTMLSource,
@@ -180,7 +181,7 @@ export function InlineFilePreview({toolbar, file, node, close, report, onSaved, 
   const unavailable = <div className="node-empty"><File/><strong>{content?.error || '无法预览'}</strong><span>{file.name}</span>
     <button className="chip" onClick={()=>void downloadResource({kind:'library',entryId:node.id,name:file.name}).catch(report)}>下载文件</button>
   </div>
-  const loadingStatus = htmlFile ? <HTMLLoading /> : <p role="status">正在加载预览…</p>
+  const loadingStatus = node.blurhash ? <div className="image-canvas"><ImagePlaceholder preview={node} /></div> : htmlFile ? <HTMLLoading /> : <p role="status">正在加载预览…</p>
   const htmlPreview = htmlSource === undefined ? unavailable : htmlSource ?
     <HTMLFileViewer source={htmlSource} title={file.name} toolbar={toolbar} close={close} report={report} /> :
     <p className="subtle" role="status">空文件</p>
@@ -212,7 +213,7 @@ export function InlineFilePreview({toolbar, file, node, close, report, onSaved, 
       <div ref={previewBody} className="file-preview-body" aria-busy={loading} tabIndex={-1} inert={saving}>
         {loading ? loadingStatus : failure ? <PreviewError message={failure} retry={retry} /> :
           content?.error ? unavailable : <FilePreviewBoundary key={filePath} fallback={unavailable}>
-            {content && kind==='image' ? <ImageCanvas key={content.grant.url} src={content.grant.url} name={file.name}
+            {content && kind==='image' ? <ImageCanvas key={content.grant.url} preview={content.grant} src={content.grant.url} name={file.name}
               actions={zoomActions} onError={()=>setFailure('无法预览图片')} /> : content && isMediaPreview(kind) ?
               <FileMedia nodeId={node.id} file={file} kind={kind} grant={content.grant} onError={() => setFailure(kind === 'image' ? '无法预览图片' : '无法预览此媒体')} /> :
               htmlFile && !editing ? htmlPreview :

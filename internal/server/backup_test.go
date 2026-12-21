@@ -177,10 +177,22 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		tts, err := source.PutToolChannel(ctx, preferenceRequest(&v1.PutToolChannelRequest{Channel: &v1.ToolChannel{
+			Name: "audio", Kind: "speech", Provider: "audiocpp", Enabled: true, Endpoint: "http://localhost:8081", Model: "voice",
+			Voice: &v1.RuntimeSpeechSettings{SampleRate: 22050, Channels: 1, Voices: []*v1.RuntimeSpeechVoice{
+				{Alias: "builtin", Id: "shared", Builtin: true}, {Alias: "preset", Id: "shared"}, {Alias: "default"},
+			}},
+		}}, sourceToken))
+		if err != nil {
+			t.Fatal(err)
+		}
 		if _, err := source.billingService().SaveCatalog(ctx, actor, 0, billing.Settings{
 			DefaultTierID: "welcome",
 			Tiers: []billing.Tier{
-				{ID: "welcome", Name: "Welcome", NoExpiration: true, Unlimited: true, Rights: billing.Rights{Document: billing.ToolRight{ChannelID: doc.Msg.Channel.Id}, ASR: &billing.ToolRight{ChannelID: asr.Msg.Channel.Id}}},
+				{ID: "welcome", Name: "Welcome", NoExpiration: true, Unlimited: true, Rights: billing.Rights{
+					Document: billing.ToolRight{ChannelID: doc.Msg.Channel.Id}, ASR: &billing.ToolRight{ChannelID: asr.Msg.Channel.Id},
+					Speech: billing.ToolRight{ChannelID: tts.Msg.Channel.Id},
+				}},
 			},
 		}); err != nil {
 			t.Fatal(err)
@@ -206,7 +218,7 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 		if err != nil || !slices.Equal(file.available(), backupSections) {
 			t.Fatalf("decode export = %v, %v", file.available(), err)
 		}
-		if len(file.Tools) != 2 || len(file.Channels) != 1 || file.Channels[0].Keys[0].Secret != credential || file.Channels[0].Headers[0].Value != "backup-header-value" ||
+		if len(file.Tools) != 3 || len(file.Channels) != 1 || file.Channels[0].Keys[0].Secret != credential || file.Channels[0].Headers[0].Value != "backup-header-value" ||
 			bytes.Contains(data, []byte(sourceToken)) || bytes.Contains(data, []byte(source.Auth.Config.SecretsConfigKey)) {
 			t.Fatal("backup did not preserve the selected credential values or included deployment credentials")
 		}
@@ -306,6 +318,10 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 		}
 		if c, err := tools.Resolve(ctx, targetAdmin.ID, "asr"); err != nil || c.Secret != "backup-asr-key" || c.Price != "2.5" {
 			t.Fatalf("ASR channel not restored: %v", err)
+		}
+		if c, err := tools.Resolve(ctx, member.ID, "speech"); err != nil || c.Model != "voice" || c.Voice.SampleRate != 22050 ||
+			c.Voice.Channels != 1 || len(c.Voice.Voices) != 3 || !c.Voice.Voices[0].Builtin || c.Voice.Voices[1].Builtin || c.Voice.Voices[2].ID != "" {
+			t.Fatalf("audio.cpp channel not restored: %+v, %v", c, err)
 		}
 		if ch, err := tools.Resolve(ctx, member.ID, "asr"); err != nil || ch.ID != asr.Msg.Channel.Id {
 			t.Fatalf("default ASR channel was not restored: %v", err)

@@ -411,6 +411,8 @@ func (t *archiveTask) stage(ctx context.Context) error {
 // reservation even when a different upload of the same content rolls back.
 func (t *archiveTask) pin(ctx context.Context, staged *StagedContent) error {
 	key := staged.SHA512
+	source := staged.source()
+	t.prepareImage(ctx, &source)
 	err := t.db.Write(ctx, func(tx *ent.Tx) error {
 		if err := t.db.LockInstallation(ctx, tx); err != nil {
 			return err
@@ -418,8 +420,7 @@ func (t *archiveTask) pin(ctx context.Context, staged *StagedContent) error {
 		if err := tx.ArchiveObject.Create().SetJobID(t.job.ID).SetDigest(key).OnConflictColumns(archiveobject.FieldJobID, archiveobject.FieldDigest).Ignore().Exec(ctx); err != nil {
 			return err
 		}
-		now := time.Now().UnixMilli()
-		return addImageInfo(tx.Blob.Create(), staged.source()).SetID(key).SetSize(staged.Size).SetChecksum(int64(staged.crc)).SetCreatedAt(now).SetTouchedAt(now).OnConflictColumns("digest").UpdateTouchedAt().Exec(ctx)
+		return source.saveBlob(ctx, tx, time.Now().UnixMilli())
 	})
 	if err != nil {
 		return err

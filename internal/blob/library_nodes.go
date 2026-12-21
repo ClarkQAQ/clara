@@ -36,14 +36,6 @@ func libraryMedia(name string) (string, string) {
 	}
 }
 
-func libraryTitle(node *ent.File) string {
-	if node.OkfHeader == "" {
-		return ""
-	}
-	_, title, _, _ := documentMetadata(node.OkfHeader)
-	return title
-}
-
 var libraryCollators = sync.Pool{New: func() any {
 	return collate.New(language.Chinese, collate.Numeric, collate.IgnoreCase)
 }}

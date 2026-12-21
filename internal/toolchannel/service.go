@@ -34,6 +34,7 @@ var (
 )
 
 type Channel struct {
+	Model          string                     `json:"model,omitempty"`
 	Limits         runtimesettings.ToolLimits `json:"limit_overrides,omitzero"`
 	ID             string                     `json:"id"`
 	Revision       int64                      `json:"revision"`
@@ -77,6 +78,15 @@ func (c *Channel) normalize() error {
 	c.Price = strings.TrimSpace(c.Price)
 	if c.Price == "" {
 		c.Price = "0"
+	}
+	if c.Provider == "audiocpp" {
+		c.Model = strings.TrimSpace(c.Model)
+		c.Endpoint = strings.TrimSuffix(c.Endpoint, "/v1")
+		if c.Model == "" {
+			return apperror.Wrap(ErrInvalid, "audio_model_required", "Provide a registered audio model ID", nil)
+		}
+	} else {
+		c.Model = ""
 	}
 	if c.Provider == "deepseek" {
 		if c.Endpoint == "" {
@@ -126,6 +136,12 @@ func (c *Channel) normalize() error {
 					return ErrInvalid
 				}
 			}
+		case "audiocpp":
+			c.WSURL = ""
+			c.FilterMarkdown = false
+			if len(c.Voice.Voices) == 0 {
+				c.Voice.Voices = []runtimesettings.Voice{{Alias: "default"}}
+			}
 		case "breeze":
 			c.FilterMarkdown = false
 			if c.WSURL != "" && !validURL(c.WSURL, true) {
@@ -137,10 +153,14 @@ func (c *Channel) normalize() error {
 		default:
 			return ErrInvalid
 		}
-		if err := c.Voice.Normalize(); err != nil {
+		if err := c.Voice.NormalizeFor(c.Provider); err != nil {
 			return err
 		}
-	case Document, ASR:
+	case ASR:
+		if c.Provider != "deepseek" && c.Provider != "audiocpp" {
+			return ErrInvalid
+		}
+	case Document:
 		if c.Provider != "deepseek" {
 			return ErrInvalid
 		}

@@ -16,6 +16,7 @@ import (
 	"clara/internal/cache"
 	"clara/internal/runtimesettings"
 	"clara/internal/toolchannel"
+	"clara/pkg/tool/audiocpp"
 )
 
 var (
@@ -42,7 +43,8 @@ type Client struct {
 	filterMarkdown bool
 	httpBase       *url.URL
 	explicitWS     string
-	voices         map[string]string
+	voices         map[string]runtimesettings.Voice
+	synthesis      audiocpp.Synthesis
 	aliases        []string
 	defaultName    string
 	instruction    string
@@ -60,7 +62,7 @@ func New(ch toolchannel.Channel) *Client {
 	c := &Client{
 		channelID: ch.ID, revision: ch.Revision, provider: ch.Provider,
 		secret: ch.Secret, filterMarkdown: ch.FilterMarkdown,
-		explicitWS: strings.TrimSpace(ch.WSURL), voices: make(map[string]string, len(settings.Voices)),
+		explicitWS: strings.TrimSpace(ch.WSURL), voices: make(map[string]runtimesettings.Voice, len(settings.Voices)),
 		instruction: strings.TrimSpace(settings.Instruction), cfgScale: settings.CFGScale, seed: settings.Seed,
 		timeout: settings.RequestTimeout, maxAudio: settings.MaxAudioBytes,
 	}
@@ -100,12 +102,23 @@ func New(ch toolchannel.Channel) *Client {
 		c.explicitWS = ws.String()
 	}
 
+	if ch.Provider == "audiocpp" {
+		if ch.Model == "" {
+			c.configErr = errors.New("missing audio model")
+			return c
+		}
+		c.synthesis = audiocpp.Synthesis{
+			Client:        audiocpp.Client{Endpoint: base.String(), Model: ch.Model, HTTP: c.http},
+			Format:        audiocpp.Format{SampleRate: int(settings.SampleRate), Channels: int(settings.Channels)},
+			MaxAudioBytes: c.maxAudio,
+		}
+	}
 	for _, voice := range settings.Voices {
 		if !runtimesettings.ValidVoiceAlias(voice.Alias) {
 			c.configErr = fmt.Errorf("invalid alias %q", voice.Alias)
 			return c
 		}
-		if !runtimesettings.ValidVoiceID(voice.ID) {
+		if !voice.ValidFor(ch.Provider) {
 			c.configErr = fmt.Errorf("invalid voice id %q", voice.ID)
 			return c
 		}
@@ -114,7 +127,7 @@ func New(ch toolchannel.Channel) *Client {
 			return c
 		}
 		c.aliases = append(c.aliases, voice.Alias)
-		c.voices[voice.Alias] = voice.ID
+		c.voices[voice.Alias] = voice
 	}
 	if len(c.aliases) == 0 {
 		return c
@@ -169,7 +182,7 @@ func (c *Client) Resolve(alias string) (string, error) {
 	if !ok {
 		return "", fmt.Errorf("%w: %s", ErrUnknownVoice, alias)
 	}
-	return target, nil
+	return target.ID, nil
 }
 
 // SelectedAlias resolves an account preference against the current voice list.
@@ -197,10 +210,12 @@ func (c *Client) CacheRevision(voice string) string {
 		Provider       string
 		FilterMarkdown bool
 		Target         string
+		Model          string
+		Builtin        bool
 		Instruction    string
 		CFGScale       float64
 		Seed           int
-	}{c.channelID, c.revision, c.provider, c.filterMarkdown, target, c.instruction, c.cfgScale, c.seed}
+	}{c.channelID, c.revision, c.provider, c.filterMarkdown, target, c.synthesis.Client.Model, c.voices[c.SelectedAlias(voice)].Builtin, c.instruction, c.cfgScale, c.seed}
 	if err := json.NewEncoder(digest).Encode(payload); err != nil {
 		return ""
 	}

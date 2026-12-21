@@ -71,8 +71,13 @@ button.message-file-details-row:is(:hover, :focus-visible) { background: var(--h
   max-width: 100%;
   border-radius: 12px;
 }
+.file-image.image-blur {
+  position: relative;
+  width: min(var(--image-width), calc(var(--image-height, 320px) * var(--image-ratio)));
+  aspect-ratio: var(--image-ratio);
+}
 .message-file .file-image { max-height: 320px; }
-.message-file[data-sticker] { width: 152px; }
+.message-file[data-sticker] { width: 152px; --image-height: 152px; }
 .message-file[data-sticker] .file-image { max-height: 152px; object-fit: contain; border-radius: 0; }
 .message-file[data-sticker] .file-image-open { background: transparent; }
 .file-player-heading { display: flex; align-items: center; min-width: 0; gap: 4px; }

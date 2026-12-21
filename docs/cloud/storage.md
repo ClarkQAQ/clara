@@ -42,7 +42,19 @@ For long-term memory, use any library folder. The Agent opens the library at `/m
 
 Catalog search uses names, paths, decoded user metadata values and selected frontmatter fields. The cached labels are type, title, name, description and tags. Body-only changes leave the term index intact. Full-text tools such as `grep` read the file bytes, including the header, through the caller's authorized view. Batches release the database transaction before object reads. A result cursor allows the caller to continue.
 
-Image ingestion decodes dimensions without loading the complete raster. Supported containers can also supply EXIF fields such as orientation, camera model and exposure. An unreadable EXIF block leaves the decoded dimensions available. Image metadata belongs to the content digest and stays out of the term index. Sticker delivery uses an ordinary image and the selected channel's send mode.
+Cloud records dimensions, supported EXIF fields and an optional `blurhash` in `blobs.image_meta` when it first stores an image. File copies, shared views and trash snapshots reuse the digest's metadata. Existing digests keep their original metadata, including on repeat uploads. No backfill runs on startup, listing, download or thumbnail generation. The metadata stays out of the search index.
+
+For inputs within the effective image byte and source pixel settings, Cloud decodes one frame with the same codecs used for thumbnails. The encoder in `internal/blob/blurhash.go` samples a 32 by 32 grid in normalized coordinates to keep transform work independent of resolution. It composites transparency over neutral gray, applies EXIF orientation and encodes four horizontal and three vertical [BlurHash components](https://github.com/woltapp/blurhash/blob/master/Algorithm.md) in 28 characters. The original image and its dimensions remain unchanged. Invalid EXIF, unsupported formats and failed frame decoding leave any available dimensions intact. An absent hash does not prevent storage. Sticker delivery uses the original image and the selected channel's send mode.
+
+## Library grid previews
+
+The catalog reads page, memory and skill titles and descriptions from `files.okf_header`. No document body or editor is needed. Folder previews use the same access predicates as the catalog. The store batches parent IDs in groups of 100 (`fileBatchSize`) to bound SQL parameters and processes every group. Within each parent, the query ranks eligible direct children by modification time and then row ID, both descending. Only the three visible layers of the stack are returned. A child directory never contributes descendants. An empty stack uses the folder icon.
+
+Trash previews resolve the root and its immediate children within the account's unexpired `trash_files` snapshot. The trash item ID distinguishes successive deletions of the same path. Restoration, purge and expiry end access to that snapshot.
+
+For each thumbnail request Cloud resolves the authorized file or snapshot before consulting the cache. The effective image byte and pixel settings apply to the source. The image normalizer decodes a still frame, preserves the aspect ratio and transparency, and applies the stored EXIF orientation. The fixed 512-pixel edge in `internal/blob/thumbnail.go` supplies roughly two pixels per CSS pixel on a desktop tile. It affects only the rendition. Larger originals remain available through normal transfers.
+
+Each store has a separate in-memory thumbnail cache keyed by content digest and the effective pixel setting. Concurrent loads of a rendition share work. The `Blob` policy in `internal/cache/policy.go` budgets 32 MiB for encoded images, charges at least 4 KiB per entry for overhead and expires entries five minutes after insertion. Eviction frees memory and the next request can regenerate the image. No derived file is persisted or counted against account storage.
 
 ## ZIP jobs
 

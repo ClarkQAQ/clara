@@ -142,7 +142,7 @@ func (v *imageViewSession) renderPDFPage(ctx context.Context, source agentfs.Fil
 		part: model.FilePart{Filename: fmt.Sprintf("page-%d.jpg", page), MediaType: "image/jpeg", Data: rendered.JPEG},
 	}
 	if rendered.Width*rendered.Height > v.limits.ImageOutputPixels {
-		image, err := v.limits.normalize(rendered.JPEG, view.part.Filename, view.part.MediaType, int64(len(rendered.JPEG)), v.files.Store.Limits().ImagePixels)
+		image, err := v.limits.normalize(rendered.JPEG, view.part.Filename, int64(len(rendered.JPEG)), v.files.Store.Limits().ImagePixels)
 		if err != nil {
 			return tool.ErrorResult("The rendered PDF page could not fit within the image limits."), nil
 		}

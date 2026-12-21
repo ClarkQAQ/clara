@@ -98,7 +98,13 @@ export async function discardConversationUpload(path: string) {
   if (response.status !== 403) checkHttpResponse(response, '无法清除暂存文件')
 }
 
-type DownloadGrant = {
+export type ImagePreview = {
+  blurhash?: string
+  imageWidth?: number
+  imageHeight?: number
+}
+
+type DownloadGrant = ImagePreview & {
   url: string
   expiresAt: number
   revision: string

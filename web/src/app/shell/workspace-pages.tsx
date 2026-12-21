@@ -6,6 +6,7 @@ import { useAutomations, type AutomationDraft } from '../../features/automations
 import { TrashPage } from '../../features/library/assets/trash-page'
 import { SharedStoragePage } from '../../features/sharing/storage-sharing'
 import { KnowledgeChatTargetContext } from '../../features/knowledge/dock/knowledge-chat-context'
+import { LibraryHistory, type LibraryPages } from '../../features/library/browser/library-pages'
 import { LibraryBrowser } from '../../features/library/library-browser'
 import { LibraryFileView } from '../../features/library/viewer/library-file-view'
 import type { CalendarView } from '../../features/calendar/calendar-date'
@@ -42,6 +43,7 @@ export function WorkspacePages({shell, routes, dockState, page, showPlans, setSh
   const {setKnowledgeTarget, viewer, fileReferences} = dockState
   const {conversations} = workspace
   const report = useErrorReporter()
+  const libraryHistory = React.useMemo(() => new Map<string, LibraryPages>(), [account.id])
   const [scheduleID, setScheduleID] = useState('')
   const [calendarDate, setCalendarDate] = useState<string>()
   const [calendarView, setCalendarView] = useState<CalendarView>('month')
@@ -55,11 +57,12 @@ export function WorkspacePages({shell, routes, dockState, page, showPlans, setSh
       account={account} openSetting={openSettings} updateAccount={setAccount} revokeCurrent={logout}
       securityReturn={securityReturn} consumeSecurityReturn={consumeSecurityReturn} />}
     {page === 'spaces' && spaceRoute && !spaceRoute.pageId && !spaceRoute.view && <section className="library-workspace">
-      {sharedRoute ? <SharedStoragePage navigate={openSpace} startChat={startLibraryChat} accountId={account.id} entryId={sharedRoute.entryId} openEntry={updateSharedStorage} returnToLibrary={() => openSpace()} /> :
-        <LibraryBrowser accountId={account.id} key={searchFolderVersion}
-          navigate={openSpace} trash={()=>openSpace({view:'trash'})}
-          openShared={() => openLibrary('shared')} startChat={startLibraryChat} />}
-
+      <LibraryHistory value={libraryHistory}>
+        {sharedRoute ? <SharedStoragePage navigate={openSpace} startChat={startLibraryChat} accountId={account.id} entryId={sharedRoute.entryId} openEntry={updateSharedStorage} returnToLibrary={() => openSpace()} /> :
+          <LibraryBrowser accountId={account.id} key={searchFolderVersion}
+            navigate={openSpace} trash={()=>openSpace({view:'trash'})}
+            openShared={() => openLibrary('shared')} startChat={startLibraryChat} />}
+      </LibraryHistory>
     </section>}
     {page === 'spaces' && spaceRoute?.view === 'trash' && <TrashPage returnToLibrary={() => openSpace()} />}
     {page === 'spaces' && spaceRoute && (spaceRoute.pageId || spaceRoute.view === 'search') && <Suspense fallback={<section className="workspace-page" role="status">正在读取资料空间…</section>}>

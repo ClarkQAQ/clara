@@ -6,6 +6,8 @@ import (
 	"crypto/sha512"
 	"errors"
 	"fmt"
+	"image"
+	"image/png"
 	"io"
 	"io/fs"
 	"net/http"
@@ -242,5 +244,49 @@ func (f *s3TransferFixture) serve(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	default:
 		w.WriteHeader(http.StatusMethodNotAllowed)
+	}
+}
+
+func TestS3DirectUploadImageBlurHash(t *testing.T) {
+	fixture := newS3TransferFixture(t)
+	cfg := s3TestConfig(fixture.server.URL)
+	cfg.S3UploadMode = "presigned"
+	s := openS3TransferStore(t, cfg)
+	t.Cleanup(s.Close)
+	ctx := t.Context()
+	var body bytes.Buffer
+	if err := png.Encode(&body, image.NewRGBA(image.Rect(0, 0, 48, 24))); err != nil {
+		t.Fatal(err)
+	}
+	grant, err := s.BeginUpload(ctx, "one", "/picture.png", int64(body.Len()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, grant.URL, &body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header = grant.Headers
+	response, err := fixture.server.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatal(response.Status)
+	}
+	session, reader, err := s.OpenUpload(ctx, "one", grant.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	if _, err := s.CompleteUpload(ctx, session, func(ctx context.Context) (string, error) {
+		return s.WriteStream(ctx, "one", session.Target, reader, 0600, false, false, "")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	info, err := s.DownloadMetadata(ctx, "one", session.Target)
+	if err != nil || info.BlurHash == "" || info.ImageWidth != 48 || info.ImageHeight != 24 {
+		t.Fatalf("S3 preview: %+v, %v", info.ImagePreview, err)
 	}
 }

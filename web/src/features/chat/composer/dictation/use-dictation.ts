@@ -17,6 +17,7 @@ type DictationOptions = {
 
 export function useDictation(options: DictationOptions) {
   const [phase, setPhase] = useState<DictationPhase>('idle')
+  const [preview, setPreview] = useState('')
   const current = useRef<Request>(undefined)
   const callbacks = useRef(options)
   const waveform = useRef<(volume: number) => void>(undefined)
@@ -26,6 +27,7 @@ export function useDictation(options: DictationOptions) {
     if (!request) return
     current.current = undefined
     request.controller.abort()
+    setPreview('')
     setPhase('idle')
   }, [])
 
@@ -52,9 +54,8 @@ export function useDictation(options: DictationOptions) {
       let text = ''
       try {
         for await (const audio of recordings) {
-          const result = await recognizeSpeechRPC({audio}, {signal})
+          text += typeof audio === 'string' ? audio : (await recognizeSpeechRPC({audio}, {signal})).text
           signal.throwIfAborted()
-          text += result.text
         }
         if (!text.trim()) throw new DisplayError('未识别到语音，请重试')
       } catch (error) {
@@ -63,6 +64,7 @@ export function useDictation(options: DictationOptions) {
         return
       }
       current.current = undefined
+      setPreview('')
       setPhase('idle')
       callbacks.current.onResult(text.trim(), send)
     }
@@ -77,7 +79,11 @@ export function useDictation(options: DictationOptions) {
     const {signal} = request.controller
     void startDictationAudio(signal, {
       level: volume => waveform.current?.(volume),
-      failed: error => fail(request, error),
+      preview: setPreview,
+      failed: (error, completed) => {
+        if (!signal.aborted && completed?.trim()) callbacks.current.onResult(completed.trim(), false)
+        fail(request, error)
+      },
     }).then(stop => {
       if (signal.aborted) return
       request.stop = stop
@@ -85,5 +91,5 @@ export function useDictation(options: DictationOptions) {
     }).catch(error => fail(request, error))
   }
 
-  return {phase, start, finish, cancel, waveform}
+  return {phase, start, finish, cancel, waveform, preview}
 }

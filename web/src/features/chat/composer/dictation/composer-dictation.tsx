@@ -46,13 +46,18 @@ function Waveform({waveform}: Pick<Dictation, 'waveform'>) {
 }
 
 export function DictationBar({dictation, canSend}: {dictation: Dictation; canSend: boolean}) {
-  const {phase, cancel, finish, waveform} = dictation
+  const {phase, cancel, finish, waveform, preview} = dictation
+  const transcript = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (transcript.current) transcript.current.scrollTop = transcript.current.scrollHeight
+  }, [preview])
   const recording = phase === 'recording'
   const status = recording ? '正在听写' : phase === 'starting' ? '正在启动麦克风' : '正在识别语音'
   return <div className="dictation-bar">
     <span role="status" className="composer-stop-status">{status}</span>
     <TooltipButton className="icon" label="取消听写" side="above" onClick={cancel}><CloseIcon /></TooltipButton>
-    <Waveform waveform={waveform} />
+    {preview ? <div ref={transcript} className="dictation-preview" aria-label="听写预览">{preview}</div>
+      : <Waveform waveform={waveform} />}
     <TooltipButton className="icon" label={recording ? '停止听写' : status} shortcut={recording ? 'Esc' : undefined}
       side="above" onClick={() => finish(false)} disabled={!recording}>
       {recording ? <StopIcon /> : <LoaderCircle aria-hidden="true" />}

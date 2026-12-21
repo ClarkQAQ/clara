@@ -1,10 +1,10 @@
 import { exportArchive } from '../uploads/archives'
 import type { useLibraryNavigation } from './use-library-navigation'
-import { selectable, type useLibraryEntries } from './use-library-entries'
-import { useEffect, useRef, useState } from 'react'
+import { selectable } from './use-library-entries'
+import { LibraryGrid } from './library-grid'
+import { useRef, useState, type ReactNode } from 'react'
 import { Folder, MoreHorizontal, Star } from 'lucide-react'
-import { NodeIcon } from './library-node-icon'
-import { prepareDownload } from '../../../shared/api/transfers'
+import { LibraryThumbnail, useThumbnails, type Thumbnails } from './library-thumbnail'
 import { formatAccountDateTime, relativeAccountTime } from '../../../shared/lib/account-time'
 import { Checkbox } from '../../../shared/ui/checkbox'
 import { type useComposerLibrary } from '../../chat/composer/attachments/composer-library'
@@ -26,34 +26,9 @@ function NodeSkeletonRows({ count }: { count: number }) {
   ))
 }
 
-function LibraryThumbnail({ node }: { node: LibraryNode }) {
-  const preview = useRef<HTMLSpanElement>(null)
-  const [image, setImage] = useState('')
-  useEffect(() => {
-    const target = preview.current
-    if (!target || typeof IntersectionObserver === 'undefined' || node.kind !== 'image' || node.size > 1024 * 1024 || !node.size) return
-    const request = new AbortController()
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry?.isIntersecting) return
-      observer.disconnect()
-      void prepareDownload({ kind: 'library', entryId: node.id }, 'preview', request.signal)
-        .then((grant) => {
-          if (!request.signal.aborted && grant.contentType.startsWith('image/')) setImage(grant.url)
-        }).catch(() => {})
-    })
-    observer.observe(target)
-    return () => {
-      observer.disconnect()
-      request.abort()
-    }
-  }, [node.id, node.kind, node.size, node.modifiedAt])
-  return <span className="node-thumbnail" ref={preview}>
-    {image ? <img src={image} alt="" loading="lazy" onError={() => setImage('')} /> : <NodeIcon kind={node.kind} />}
-  </span>
-}
-
-function LibraryItemButton({ node, title, timezone, ownerLabel, pressed, disabled, onClick }: {
+function LibraryItemButton({ node, images, title, timezone, ownerLabel, pressed, disabled, onClick }: {
   node: LibraryNode
+  images: Thumbnails
   title: string
   timezone: string
   ownerLabel: string
@@ -74,7 +49,7 @@ function LibraryItemButton({ node, title, timezone, ownerLabel, pressed, disable
       }}
       onBlur={tip.hide}
       onClick={() => { tip.hide(); onClick() }}>
-      <LibraryThumbnail node={node} />
+      <LibraryThumbnail className="node-thumbnail" file={node} images={images} />
       <span className="node-item-text">
         <span className="node-name">{title}</span>
         <small className="node-item-meta">
@@ -93,20 +68,20 @@ function LibraryItemButton({ node, title, timezone, ownerLabel, pressed, disable
   </>
 }
 
-export function LibraryResults({navigation, entries, accountId, menuId, showActions, chat, move}: {
+export function LibraryResults({navigation, accountId, menuId, showActions, chat, move}: {
   navigation: ReturnType<typeof useLibraryNavigation>
-  entries: ReturnType<typeof useLibraryEntries>
   accountId?: string
   menuId?: string
   showActions: (node: LibraryNode, anchor: HTMLButtonElement) => void
   chat: ReturnType<typeof useComposerLibrary>
   move: () => void
 }) {
-  const { layout, q, favorites, category, owner, source, open } = navigation
+  const { entries, layout, q, favorites, category, owner, source, open } = navigation
   const {
-    list, firstError, nextError, more, next, refresh, results, moreButton, sentinel,
+    list, firstError, nextError, more, next, refresh, results, moreButton, sentinel, hasMore, firstGap, restorePage,
     selection, selecting, selectedNodes, focusID, clearSelection, toggleFavorite,
   } = entries
+  const images = useThumbnails(layout === 'list')
   const report = useErrorReporter()
   const { timezone } = usePreferences()
   const [downloading, setDownloading] = useState(false)
@@ -125,6 +100,50 @@ export function LibraryResults({navigation, entries, accountId, menuId, showActi
       setDownloading(false)
     }
   }
+  function renderNode(node: LibraryNode, preview?: ReactNode) {
+    const mine = node.ownerId === accountId || node.role === 'owner'
+    const sharedFile = !mine && !node.scope
+    const ownerLabel = mine ? '你' : node.ownerName || (sharedFile ? unknownLibraryOwner : '')
+    const title = libraryNodeTitle(node)
+    const canSelect = selectable(node)
+    const selected = canSelect && selection.ids.has(node.id)
+    const togglesSelection = selecting && canSelect
+    const disabled = togglesSelection && (selection.busy || chat.busy)
+    const activate = () => togglesSelection ? selection.toggle(node.id) : open(node)
+    return <>
+      {canSelect && (
+        <label className="library-file-checkbox">
+          <Checkbox round={!!preview}
+            aria-label={'选择 ' + title}
+            ref={node.id === focusID ? selection.focusCheckbox : undefined}
+            checked={selected}
+            disabled={selection.busy || chat.busy}
+            onChange={(e) => selection.toggle(node.id, e.target.checked)}
+          />
+        </label>
+      )}
+      {preview
+        ? <button type="button" className="node-item" aria-pressed={togglesSelection ? selected : undefined}
+          title={sharedFile ? title + ' · ' + ownerLabel : title} disabled={disabled} onClick={activate}>{preview}</button>
+        : <LibraryItemButton node={node} images={images} title={title} timezone={timezone}
+          ownerLabel={sharedFile ? ownerLabel : ''} pressed={togglesSelection ? selected : undefined}
+          disabled={disabled} onClick={activate} />}
+      {!preview && ownerLabel && <span className="node-owner" title={ownerLabel}>
+        <span className="avatar" aria-hidden="true">{Array.from(ownerLabel)[0]}</span>
+        <span>{ownerLabel}</span>
+      </span>}
+      <span className="node-row-actions">
+        <TooltipButton className="icon" label={(node.favorite ? '取消收藏 ' : '收藏 ') + title}
+          aria-pressed={node.favorite} onClick={() => toggleFavorite(node)}>
+          <Star fill={node.favorite ? 'currentColor' : 'none'} />
+        </TooltipButton>
+        <TooltipButton className="icon" label={title + ' 的操作'} aria-haspopup="menu"
+          aria-expanded={menuId === node.id}
+          onClick={(e) => showActions(node, e.currentTarget)}><MoreHorizontal /></TooltipButton>
+      </span>
+    </>
+  }
+
   return (
     <div className="node-results" data-layout={layout} ref={results}>
       {firstError ? (
@@ -141,46 +160,13 @@ export function LibraryResults({navigation, entries, accountId, menuId, showActi
       ) : (
         <>
           {list.entries?.length ? (
-            <ul className="node-list" data-layout={layout} data-selecting={selecting || undefined}>
-              {list.entries.map((node) => {
-                const mine = node.ownerId === accountId || node.role === 'owner'
-                const sharedFile = !mine && !node.scope
-                const ownerLabel = mine ? '你' : node.ownerName || (sharedFile ? unknownLibraryOwner : '')
-                const title = libraryNodeTitle(node)
-                const canSelect = selectable(node)
-                const selected = canSelect && selection.ids.has(node.id)
-                const togglesSelection = selecting && canSelect
-                return <li key={node.id} data-selected={selected || undefined}>
-                  {canSelect && (
-                    <label className="library-file-checkbox">
-                      <Checkbox
-                        aria-label={'选择 ' + title}
-                        ref={node.id === focusID ? selection.focusCheckbox : undefined}
-                        checked={selected}
-                        disabled={selection.busy || chat.busy}
-                        onChange={(e) => selection.toggle(node.id, e.target.checked)}
-                      />
-                    </label>
-                  )}
-                  <LibraryItemButton node={node} title={title} timezone={timezone}
-                    ownerLabel={sharedFile ? ownerLabel : ''} pressed={togglesSelection ? selected : undefined}
-                    disabled={togglesSelection && (selection.busy || chat.busy)}
-                    onClick={() => togglesSelection ? selection.toggle(node.id) : open(node)} />
-                  {ownerLabel && <span className="node-owner" title={ownerLabel}>
-                    <span className="avatar" aria-hidden="true">{Array.from(ownerLabel)[0]}</span>
-                    <span>{ownerLabel}</span>
-                  </span>}
-                  <span className="node-row-actions">
-                    <TooltipButton className="icon" label={(node.favorite ? '取消收藏 ' : '收藏 ') + title}
-                      aria-pressed={node.favorite} onClick={() => toggleFavorite(node)}>
-                      <Star fill={node.favorite ? 'currentColor' : 'none'} />
-                    </TooltipButton>
-                    <TooltipButton className="icon" label={title + ' 的操作'} aria-haspopup="menu"
-                      aria-expanded={menuId === node.id}
-                      onClick={(e) => showActions(node, e.currentTarget)}><MoreHorizontal /></TooltipButton>
-                  </span>
-                </li>
-              })}
+            layout === 'grid' ? <LibraryGrid key={entries.key + ':' + entries.revision}
+              items={list.entries} viewport={results} pages={list} restorePage={restorePage} selected={selection.ids}
+              menuId={menuId} render={renderNode} /> :
+            <ul className="node-list" data-layout="list" data-selecting={selecting || undefined}>
+              {(firstGap < 0 ? list.entries : list.entries.slice(0, firstGap)).map(node => 'kind' in node && <li key={node.id} data-selected={selection.ids.has(node.id) || undefined}>
+                {renderNode(node)}
+              </li>)}
               {more && <NodeSkeletonRows count={3} />}
             </ul>
           ) : (
@@ -189,7 +175,7 @@ export function LibraryResults({navigation, entries, accountId, menuId, showActi
               <p>{q.trim() || (!favorites && category !== 'all') || owner || source ? '没有匹配的条目' : favorites ? '暂无收藏' : '暂无条目'}</p>
             </div>
           )}
-          {list.nextCursor && <div className="node-continuation">
+          {hasMore && <div className="node-continuation">
             {more ? <span role="status" aria-label="正在加载更多资料" /> : <>
               {nextError && <span role="alert">{nextError}</span>}
               <button className="chip" type="button" ref={moreButton} onClick={() => void next()}>{nextError ? '重试' : '加载更多'}</button>

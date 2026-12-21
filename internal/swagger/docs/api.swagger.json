@@ -2263,6 +2263,33 @@
         ]
       }
     },
+    "/cloud.v1.CloudService/DiscoverAudioModels": {
+      "post": {
+        "summary": "DiscoverAudioModels lists audio.cpp models and optional voice suggestions for administrators.",
+        "operationId": "CloudService_DiscoverAudioModels",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DiscoverAudioModelsResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1DiscoverAudioModelsRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/cloud.v1.CloudService/DiscoverChannelModels": {
       "post": {
         "summary": "DiscoverChannelModels discovers upstream models and returns them in pages for the specified channel.",
@@ -7725,6 +7752,17 @@
       },
       "description": "Execution started by approving the plan."
     },
+    "v1AudioModel": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "streaming": {
+          "type": "boolean"
+        }
+      }
+    },
     "v1AuditEntry": {
       "type": "object",
       "properties": {
@@ -10632,6 +10670,50 @@
       "type": "object",
       "description": "Confirms that the temporary conversation was discarded."
     },
+    "v1DiscoverAudioModelsRequest": {
+      "type": "object",
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "description": "asr or speech."
+        },
+        "model": {
+          "type": "string",
+          "description": "Include voice suggestions for this speech model when supplied."
+        }
+      }
+    },
+    "v1DiscoverAudioModelsResponse": {
+      "type": "object",
+      "properties": {
+        "models": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AudioModel"
+          }
+        },
+        "builtinVoices": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "voices": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "warning": {
+          "type": "string",
+          "description": "Reason identifier when only one voice source was available."
+        }
+      }
+    },
     "v1DiscoverChannelModelsRequest": {
       "type": "object",
       "properties": {
@@ -11503,6 +11585,10 @@
             "format": "int64"
           },
           "description": "Effective input and preview settings for this client. Durations use milliseconds."
+        },
+        "liveDictation": {
+          "type": "boolean",
+          "description": "The selected ASR channel can negotiate real-time dictation."
         }
       }
     },
@@ -15674,6 +15760,15 @@
           "type": "string",
           "format": "int64",
           "description": "Zero means unlimited."
+        },
+        "sampleRate": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Optional audio.cpp preset output format. Omit both to learn it from WAV."
+        },
+        "channels": {
+          "type": "integer",
+          "format": "int64"
         }
       },
       "description": "RuntimeSpeechSettings configures the available voices and sampling parameters for speech synthesis."
@@ -15685,7 +15780,12 @@
           "type": "string"
         },
         "id": {
-          "type": "string"
+          "type": "string",
+          "description": "Empty selects the audio.cpp server default when builtin is false."
+        },
+        "builtin": {
+          "type": "boolean",
+          "description": "Use a model-native ID instead of a server preset on audio.cpp."
         }
       },
       "description": "RuntimeSpeechVoice maps a user-facing voice alias to a voice ID in the speech service."
@@ -17253,7 +17353,7 @@
         },
         "provider": {
           "type": "string",
-          "description": "deepseek, openserp or breeze."
+          "description": "deepseek, openserp, breeze or audiocpp."
         },
         "endpoint": {
           "type": "string"
@@ -17294,6 +17394,10 @@
             "format": "int64"
           },
           "description": "Processing overrides for this tool kind. Durations use nanoseconds."
+        },
+        "model": {
+          "type": "string",
+          "description": "Registered model ID for audio.cpp recognition or synthesis."
         }
       },
       "description": "ToolChannel is an independently priced tool provider instance."

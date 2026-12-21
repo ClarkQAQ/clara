@@ -24,6 +24,8 @@ func (s *Server) libraryRoutes(api *echo.Group) {
 		handler func(http.ResponseWriter, *http.Request, string)
 	}{
 		{"entries", []string{"GET"}, s.libraryEntries},
+		{"grid-previews", []string{"POST"}, s.libraryGridPreviews},
+		{"thumbnail", []string{"GET"}, s.libraryThumbnail},
 		{"entry", []string{"GET", "POST", "PATCH", "DELETE"}, s.libraryEntry},
 		{"move", []string{"POST"}, s.libraryMove},
 		{"content", []string{"GET", "HEAD", "PUT"}, s.libraryBytes},
