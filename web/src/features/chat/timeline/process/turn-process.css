@@ -18,9 +18,6 @@
 @keyframes thinking-wave { to { background-position: -20% center; } }
 .reasoning-summary .tool-rows { padding: 4px 8px 4px 21px; }
 .reasoning-summary .tool-rows > div { display: flow-root; }
-.turn-progress p + p, .proposal-full p + p { margin-top: 8px; }
-:is(.turn-progress, .proposal-card, .proposal-full) pre { min-width: 0; max-width: 100%; overflow: clip; background: var(--base); padding: 0; border-radius: 8px; }
-:is(.turn-progress, .proposal-card, .proposal-full) pre > code { display: block; overflow: auto; padding: 8px; }
 .turn-activity, .tool-group, .tool-row { color: var(--muted); font-size: 13px; }
 .tool-group summary { cursor: pointer; list-style: none; }
 .tool-group summary::-webkit-details-marker { display: none; }

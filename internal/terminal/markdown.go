@@ -10,6 +10,7 @@ import (
 type span struct{ text, style string }
 
 var ansiStyle = regexp.MustCompile(`\x1b\[[0-9;]*m`)
+var listMarker = regexp.MustCompile(`^( *)([-+*]|[0-9]+[.)]) `)
 
 var inlineMarkdown = regexp.MustCompile("(`[^`\n]+`|\\*\\*[^*\n]+\\*\\*|\\*[^*\n]+\\*|\\[[^]\\n]+\\]\\([^ )\\n]+\\))")
 
@@ -71,25 +72,31 @@ func (p *painter) markdownRows(text string, width int) []string {
 	return p.markdownRowsWithSyntax(text, width, false)
 }
 
+func startsFence(line string) bool {
+	return strings.HasPrefix(line, "~~~") || strings.HasPrefix(line, "```")
+}
+
+func headingLevel(line string) int {
+	text := strings.TrimLeft(line, "#")
+	if !strings.HasPrefix(text, " ") {
+		return 0
+	}
+	return len(line) - len(text)
+}
+
 func (p *painter) markdownRowsWithSyntax(text string, width int, keepSyntax bool) []string {
 	var rows []string
-	fenced := false
-	for _, line := range strings.Split(text, "\n") {
+	var fence string
+	lines := strings.Split(text, "\n")
+	for i := 0; i < len(lines); i++ {
+		line := lines[i]
 		trim := strings.TrimSpace(line)
-		if strings.HasPrefix(trim, "~~~") || strings.HasPrefix(trim, "```") {
-			if !fenced {
-				language := strings.TrimSpace(trim[3:])
-				if language == "" {
-					language = "code"
-				}
-				rows = append(rows, p.style(dim, truncate("┌ "+language, width)))
-			} else {
+		if fence != "" {
+			if strings.HasPrefix(trim, fence) && strings.Trim(trim, fence[:1]) == "" {
+				fence = ""
 				rows = append(rows, p.style(dim, truncate("└", width)))
+				continue
 			}
-			fenced = !fenced
-			continue
-		}
-		if fenced {
 			for _, row := range wrap(line, max(1, width-2)) {
 				prefix := ""
 				if width >= 3 {
@@ -99,29 +106,62 @@ func (p *painter) markdownRowsWithSyntax(text string, width int, keepSyntax bool
 			}
 			continue
 		}
-		switch {
-		case strings.HasPrefix(trim, "#"):
-			heading := strings.TrimLeft(trim, "#")
-			if strings.HasPrefix(heading, " ") {
-				style := bold
-				if keepSyntax {
-					if len(trim)-len(heading) == 1 {
-						style += "\x1b[4m"
-					}
-					heading = trim
-				}
-				rows = append(rows, p.spanRows([]span{{strings.TrimSpace(heading), style}}, width)...)
-				continue
+		if startsFence(trim) {
+			info := strings.TrimLeft(trim, trim[:1])
+			fence = trim[:len(trim)-len(info)]
+			language := strings.TrimSpace(info)
+			if language == "" {
+				language = "code"
 			}
-		case strings.HasPrefix(trim, "- "), strings.HasPrefix(trim, "* "):
-			if !keepSyntax {
-				indent := len(line) - len(strings.TrimLeft(line, " "))
-				line = strings.Repeat(" ", indent) + "• " + trim[2:]
-			}
-		case strings.HasPrefix(trim, "> "):
-			line = "│ " + trim[2:]
+			rows = append(rows, p.style(dim, truncate("┌ "+language, width)))
+			continue
 		}
-		rows = append(rows, p.spanRows(inlineSpans(line), width)...)
+		if level := headingLevel(trim); level > 0 {
+			style := bold
+			if level == 1 {
+				style += "\x1b[4m"
+			}
+			if !keepSyntax {
+				trim = strings.TrimSpace(trim[level:])
+			}
+			rows = append(rows, p.spanRows([]span{{trim, style}}, width)...)
+			continue
+		}
+		if table, n := p.markdownTable(lines[i:], width); n > 0 {
+			rows = append(rows, table...)
+			i += n - 1
+			continue
+		}
+		rows = append(rows, p.markdownLine(line, width, keepSyntax)...)
+	}
+	return rows
+}
+
+func (p *painter) markdownLine(line string, width int, keepSyntax bool) []string {
+	var prefix, continuation string
+	if quote, ok := strings.CutPrefix(strings.TrimLeft(line, " "), "> "); ok {
+		prefix, continuation, line = "│ ", "│ ", quote
+	} else if marker := listMarker.FindStringSubmatch(line); marker != nil {
+		prefix, line = marker[0], line[len(marker[0]):]
+		if !keepSyntax && len(marker[2]) == 1 {
+			prefix = marker[1] + "• "
+			switch {
+			case strings.HasPrefix(line, "[ ] "):
+				prefix, line = marker[1]+"☐ ", line[4:]
+			case strings.HasPrefix(line, "[x] "), strings.HasPrefix(line, "[X] "):
+				prefix, line = marker[1]+"☑ ", line[4:]
+			}
+		}
+		continuation = strings.Repeat(" ", widthOf(prefix))
+	}
+	space := width - widthOf(prefix)
+	if prefix == "" || space < 2 {
+		return p.spanRows(inlineSpans(prefix+line), width)
+	}
+	rows := p.spanRows(inlineSpans(line), space)
+	for i, row := range rows {
+		rows[i] = prefix + row
+		prefix = continuation
 	}
 	return rows
 }

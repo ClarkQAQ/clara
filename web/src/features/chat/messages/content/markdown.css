@@ -1,0 +1,82 @@
+.chat-markdown {
+  display: flow-root;
+  min-width: 0;
+  line-height: 1.6;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.chat-markdown :where(ul, ol, blockquote, pre.markdown-code, hr) { margin: 0; }
+.chat-markdown > * + * { margin-block-start: 12px; }
+.chat-markdown > :is(h1, h2, h3, h4, h5, h6):not(:first-child) { margin-block-start: 24px; }
+.chat-markdown > :is(h1, h2, h3, h4, h5, h6) + * { margin-block-start: 8px; }
+.chat-markdown :is(h1, h2, h3, h4, h5, h6):not(.inline-ui *) {
+  margin-block-end: 0;
+  line-height: 1.4;
+  font-weight: 600;
+}
+.chat-markdown h1 { font-size: 1.5em; }
+.chat-markdown h2 { font-size: 1.25em; }
+.chat-markdown h3:not(.inline-ui *) { font-size: 1.1em; }
+.chat-markdown :is(h4, h5, h6) { margin-block-start: 0; font-size: 1em; }
+.chat-markdown strong { font-weight: 600; }
+.chat-markdown img { max-width: 100%; }
+.chat-markdown hr { border: 0; border-top: 1px solid var(--line); }
+
+.chat-markdown :is(ul, ol) { padding-inline-start: 1.6em; }
+.chat-markdown li + li, .chat-markdown li > :is(ul, ol) { margin-block-start: 4px; }
+.chat-markdown :is(li, blockquote) > :is(p, blockquote, pre, .markdown-table):not(:first-child) { margin-block-start: 8px; }
+.chat-markdown li.task-list-item { list-style: none; }
+.chat-markdown .task-list-item input[type=checkbox] { margin-inline: -1.6em .3em; font-size: inherit; }
+.chat-markdown blockquote {
+  padding-inline-start: 12px;
+  border-inline-start: 3px solid var(--edge);
+  color: var(--text-secondary);
+}
+.mine .chat-markdown :is(blockquote, a) { color: inherit; border-color: currentColor; }
+.chat-markdown :not(pre) > code {
+  padding: .15em .4em;
+  border-radius: 4px;
+  background: var(--raised);
+  color: var(--foreground);
+  box-decoration-break: clone;
+}
+.markdown-code {
+  overflow-x: auto;
+  white-space: pre;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--foreground);
+}
+
+.markdown-table {
+  overflow-x: auto;
+  container-type: inline-size;
+  contain-intrinsic-inline-size: 100vw;
+}
+.markdown-table table {
+  --cell-width: clamp(6em, 30cqi, 16em);
+  width: 100%;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.markdown-table table:has(th:nth-child(4)) { --cell-width: 11em; }
+.markdown-table :is(th, td) {
+  padding: 8px 12px;
+  text-align: start;
+  vertical-align: top;
+}
+.markdown-table :is(th, td) > div {
+  width: max-content;
+  max-width: var(--cell-width);
+  min-width: 100%;
+  text-wrap: balance;
+}
+@container (width < 480px) {
+  .markdown-table :is(th, td) { padding-inline: 8px; }
+}
+.markdown-table th { background: color-mix(in srgb, currentColor 8%, transparent); font-weight: 600; }
+.markdown-table th:first-child { border-radius: 8px 0 0 8px; }
+.markdown-table th:last-child { border-radius: 0 8px 8px 0; }
+.markdown-table td { border-bottom: 1px solid var(--line); }
+.mine .markdown-table td { border-color: color-mix(in srgb, currentColor 25%, transparent); }

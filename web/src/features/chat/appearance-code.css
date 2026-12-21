@@ -6,10 +6,6 @@
   background: var(--panel);
   color: var(--foreground);
 }
-.bubble blockquote {
-  color: var(--muted);
-  border-color: var(--edge);
-}
 .diff-line {
   display: block;
   min-height: 1.5em;

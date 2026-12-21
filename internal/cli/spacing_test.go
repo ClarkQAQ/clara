@@ -80,7 +80,8 @@ func TestInlineStreamingGapInTmux(t *testing.T) {
 
 	for _, part := range []struct{ text, marker string }{
 		{"First", "First"}, {" update", "update"}, {"\n\n## Finding", "Finding"},
-		{"\n- result", "result"}, {"\n\n```go\npackage main\n```", "package main"}, {"\n喵~", "喵~"},
+		{"\n- result", "result"}, {"\n\n```go\npackage main\n```", "package main"},
+		{"\n\n| Item | Cost |\n| :--- | ---: |", "┼"}, {"\n| 案件 | 120 |", "120"}, {"\n\n喵~", "喵~"},
 	} {
 		select {
 		case chunks <- part.text:

@@ -3,11 +3,9 @@
 .proposal-card header { justify-content: space-between; color: var(--muted); font-size: 13px; }
 .proposal-card header > span > svg { width: 15px; height: 15px; }
 .proposal-preview { height: 157px; overflow: hidden; cursor: pointer; mask-image: linear-gradient(#000 65%, transparent); }
-.proposal-preview h1, .proposal-full h1 { margin: 9px 0; font-size: 21px; }
-.proposal-preview h2, .proposal-full h2 { margin: 9px 0 4px; font-size: 17px; }
 .proposal-dialog { width: min(720px, calc(100% - 26px)); }
 .proposal-full { line-height: 1.6; overflow-wrap: anywhere; }
-.ordinary-message .bubble > p + .proposal-card, .ordinary-message .bubble > .proposal-card + p { margin-top: 10px; }
+.chat-markdown + .proposal-card, .proposal-card + .chat-markdown { margin-top: 12px; }
 .plan-prompt { display: grid; width: 100%; gap: 5px; margin-block-end: 8px; padding: 10px; border: 1px solid var(--edge); border-radius: 18px; background: var(--panel); }
 .plan-prompt header, .plan-prompt-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 0 4px; }
 .plan-prompt header strong { font-size: 14px; }
@@ -19,8 +17,6 @@
   padding: 0 4px;
   overflow-wrap: anywhere;
 }
-.plan-prompt-summary > :first-child { margin-top: 0; }
-.plan-prompt-summary > :last-child { margin-bottom: 0; }
 .plan-approve { display: flex; align-items: center; gap: 8px; padding: 7px 9px; text-align: start; border-radius: 11px; background: var(--raised); }
 .plan-approve:hover { background: var(--control); }
 .plan-approve span { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: var(--foreground); color: var(--base); font-size: 9px; }

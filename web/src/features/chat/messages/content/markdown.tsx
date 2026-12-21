@@ -10,6 +10,7 @@ import { replyBlock, type ReplyPhase } from '../reply-blocks'
 import { ReplyControls } from '../reply-controls'
 import { GeneratingCard, HTMLCard, SourceFallback } from './html-card'
 import InlineUI from './inline-ui'
+import './markdown.css'
 
 function replyChunk(value: string, at: number, start: number): Element {
   return {
@@ -66,7 +67,7 @@ const Reply = createContext<{text: string; phase: ReplyPhase; report: (error: un
 function MarkdownPre({node, ...props}: ComponentProps<'pre'> & ExtraProps) {
   const reply = useContext(Reply)
   const controls = useContext(ReplyControls)
-  const fallback = <pre {...props} />
+  const fallback = <pre className="markdown-code" {...props} />
   const start = node?.position?.start.offset
   const end = node?.position?.end.offset
   if (!reply || !controls || start === undefined || end === undefined) return fallback
@@ -97,6 +98,9 @@ const components: ComponentProps<typeof ReactMarkdown>['components'] = {
   a: MarkdownLink,
   pre: MarkdownPre,
   input: MarkdownCheckbox,
+  table: ({node: _, ...props}) => <div className="markdown-table"><table {...props} /></div>,
+  th: ({node: _, children, ...props}) => <th {...props}><div>{children}</div></th>,
+  td: ({node: _, children, ...props}) => <td {...props}><div>{children}</div></td>,
   code: ({className, children, node: _, ...props}) =>
     <code className={className} {...props}>{/language-(diff|patch)(?:\s|$)/.test(className ?? '') ? <DiffLines text={String(children)} /> : children}</code>,
   span: ({node, ...props}: ComponentProps<'span'> & ExtraProps) => {
@@ -120,10 +124,12 @@ export default function Markdown({ text, reveals, files, report, reply }: {
   }
   return <FileReferences.Provider value={report && links.size ? { links, report } : undefined}>
     <Reply value={reply && report ? {text, phase: reply, report} : undefined}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={reveals?.length ? [markReplyChunks(text, reveals)] : undefined}
-        components={components} urlTransform={(url, attr, node) => (
-          attr === 'href' && node.tagName === 'a' && links.has(url) ? url : defaultUrlTransform(url)
-        )}>{text}</ReactMarkdown>
+      <div className="chat-markdown">
+        <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={reveals?.length ? [markReplyChunks(text, reveals)] : undefined}
+          components={components} urlTransform={(url, attr, node) => (
+            attr === 'href' && node.tagName === 'a' && links.has(url) ? url : defaultUrlTransform(url)
+          )}>{text}</ReactMarkdown>
+      </div>
     </Reply>
   </FileReferences.Provider>
 }
