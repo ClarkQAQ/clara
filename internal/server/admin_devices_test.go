@@ -42,19 +42,72 @@ func adminDeviceFixture(t *testing.T, db *store.Store) libraryFixture {
 	return f
 }
 
+func (f libraryFixture) adminDevices(t *testing.T, accountID string) *v1.ListDevicesResponse {
+	t.Helper()
+	req := preferenceRequest(&v1.AdminListDevicesRequest{AccountId: accountID}, f.token["one"])
+	result, err := f.app.AdminListDevices(t.Context(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return result.Msg
+}
+
+func TestAdminCreateSSHConnectionWithoutKey(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
+		ctx := t.Context()
+		f := adminDeviceFixture(t, db)
+		app, admin, member := f.app, f.token["one"], f.token["two"]
+		app.Devices.SetSSHEnabled(true)
+		if got := f.adminDevices(t, "two"); len(got.SshKeys) != 0 {
+			t.Fatalf("opening the account created a key: %v", got)
+		}
+		missing := "missing"
+		host := &v1.Device{Alias: "work", Address: "127.0.0.1:22", Username: "test", JumpAlias: &missing}
+		put := preferenceRequest(&v1.AdminPutDeviceRequest{AccountId: "two", Device: host, CreateOnly: true}, admin)
+		_, err := app.AdminPutDevice(ctx, put)
+		requireErrorDetail(t, err, "device_jump_unavailable")
+		if got := f.adminDevices(t, "two"); len(got.SshKeys) != 0 || len(got.Devices) != 0 {
+			t.Fatalf("failed save left configuration behind: %v", got)
+		}
+		host.JumpAlias = nil
+		if _, err := app.AdminPutDevice(ctx, put); err != nil {
+			t.Fatal(err)
+		}
+		got := f.adminDevices(t, "two")
+		if len(got.Devices) != 1 || len(got.SshKeys) != 1 || got.PublicKey == "" || got.Devices[0].KeyId == "" || got.Devices[0].KeyId != got.SshKeys[0].Id {
+			t.Fatalf("missing default key assignment: %v", got)
+		}
+		own, err := app.ListDevices(ctx, preferenceRequest(&v1.ListDevicesRequest{}, member))
+		if err != nil || len(own.Msg.Devices) != 1 || own.Msg.Devices[0].Alias != host.Alias || own.Msg.PublicKey != got.PublicKey {
+			t.Fatalf("owner configuration: %v %v", own, err)
+		}
+		if other := f.adminDevices(t, "one"); len(other.SshKeys) != 0 || len(other.Devices) != 0 {
+			t.Fatalf("administrator configuration changed: %v", other)
+		}
+
+		target := &v1.Device{Alias: "target", Address: host.Address, Username: host.Username, JumpAlias: &host.Alias, KeyId: "missing"}
+		put.Msg.Device = target
+		_, err = app.AdminPutDevice(ctx, put)
+		requireErrorDetail(t, err, "device_key_required")
+		target.KeyId = ""
+		if _, err := app.AdminPutDevice(ctx, put); err != nil {
+			t.Fatal(err)
+		}
+		if next := f.adminDevices(t, "two"); len(next.SshKeys) != 1 || len(next.Devices) != 2 || next.Devices[0].KeyId != got.SshKeys[0].Id {
+			t.Fatalf("default key not reused: %v", next)
+		}
+		_, err = app.AdminDeleteDevice(ctx, preferenceRequest(&v1.AdminDeleteDeviceRequest{AccountId: "two", Alias: host.Alias}, admin))
+		requireErrorDetail(t, err, "device_jump_in_use")
+		_, err = app.AdminDeleteSSHKey(ctx, preferenceRequest(&v1.AdminDeleteSSHKeyRequest{AccountId: "two", Id: got.SshKeys[0].Id}, admin))
+		requireErrorDetail(t, err, "device_key_in_use")
+	})
+}
+
 func TestAdminSSHConfiguration(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
 		f := adminDeviceFixture(t, db)
 		app, admin, member := f.app, f.token["one"], f.token["two"]
-		list := func() *v1.ListDevicesResponse {
-			t.Helper()
-			value, err := app.AdminListDevices(ctx, preferenceRequest(&v1.AdminListDevicesRequest{AccountId: "two"}, admin))
-			if err != nil {
-				t.Fatal(err)
-			}
-			return value.Msg
-		}
 		_, err := app.AdminListDevices(ctx, preferenceRequest(&v1.AdminListDevicesRequest{AccountId: "one"}, member))
 		requireErrorDetail(t, err, "admin_required")
 		_, err = app.AdminCreateSSHKey(ctx, preferenceRequest(&v1.AdminCreateSSHKeyRequest{AccountId: "one", Name: "invalid"}, member))
@@ -62,7 +115,7 @@ func TestAdminSSHConfiguration(t *testing.T) {
 		if _, err := app.AdminListDevices(ctx, preferenceRequest(&v1.AdminListDevicesRequest{AccountId: "missing"}, admin)); connect.CodeOf(err) != connect.CodeNotFound {
 			t.Fatalf("missing account: %v", err)
 		}
-		if got := list(); got.SshEnabled || len(got.SshKeys) != 0 || len(got.Devices) != 0 {
+		if got := f.adminDevices(t, "two"); got.SshEnabled || len(got.SshKeys) != 0 || len(got.Devices) != 0 {
 			t.Fatalf("unexpected initial SSH configuration: %v", got)
 		}
 		if _, err := app.ListDevices(ctx, preferenceRequest(&v1.ListDevicesRequest{}, member)); err != nil {
@@ -82,7 +135,7 @@ func TestAdminSSHConfiguration(t *testing.T) {
 		}
 		_, err = app.AdminPutDevice(ctx, put)
 		requireErrorDetail(t, err, "device_alias_exists")
-		if got := list(); got.SshEnabled || len(got.SshKeys) != 1 || len(got.Devices) != 1 || got.PublicKey != key.Msg.Key.PublicKey {
+		if got := f.adminDevices(t, "two"); got.SshEnabled || len(got.SshKeys) != 1 || len(got.Devices) != 1 || got.PublicKey != key.Msg.Key.PublicKey {
 			t.Fatalf("missing offline SSH configuration: %v", got)
 		}
 		own, err := app.ListDevices(ctx, preferenceRequest(&v1.ListDevicesRequest{}, member))
@@ -129,7 +182,7 @@ func TestAdminSSHConfiguration(t *testing.T) {
 		if _, err := app.AdminSetDeviceEnabled(ctx, preferenceRequest(&v1.AdminSetDeviceEnabledRequest{AccountId: "two", Alias: "host"}, admin)); err != nil {
 			t.Fatal(err)
 		}
-		if got := list(); len(got.Devices) != 2 || got.Devices[0].Enabled {
+		if got := f.adminDevices(t, "two"); len(got.Devices) != 2 || got.Devices[0].Enabled {
 			t.Fatalf("offline configuration not updated: %v", got)
 		}
 		if _, err := app.AdminDeleteDevice(ctx, preferenceRequest(&v1.AdminDeleteDeviceRequest{AccountId: "two", Alias: "host"}, admin)); err != nil {
@@ -138,7 +191,7 @@ func TestAdminSSHConfiguration(t *testing.T) {
 		if _, err := app.AdminDeleteSSHKey(ctx, preferenceRequest(&v1.AdminDeleteSSHKeyRequest{AccountId: "two", Id: input.KeyId}, admin)); err != nil {
 			t.Fatal(err)
 		}
-		if got := list(); len(got.SshKeys) != 0 || len(got.Devices) != 1 || got.Devices[0].Alias != "legacy" {
+		if got := f.adminDevices(t, "two"); len(got.SshKeys) != 0 || len(got.Devices) != 1 || got.Devices[0].Alias != "legacy" {
 			t.Fatalf("configuration with no keys: %v", got)
 		}
 		for _, action := range []string{"account.ssh_key.create", "account.ssh.put", "account.ssh.probe", "account.ssh.status", "account.ssh.delete", "account.ssh_key.delete"} {

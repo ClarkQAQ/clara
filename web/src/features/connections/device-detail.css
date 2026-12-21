@@ -47,6 +47,17 @@
   margin-top: 4px;
 }
 
+.connection-key {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  gap: 4px;
+}
+
+.connection-key .icon {
+  margin-block: -8px;
+}
+
 .connection-access {
   margin-top: 16px;
   padding: 7px 12px;

@@ -53,6 +53,8 @@ export function DeviceList({view, showSSH, connections, blocked, open, report}: 
         </button>
       }>
         <CopyPublicKey value={item} report={report} iconOnly />
+        <button type="button" className="chip danger" disabled={blocked} aria-label={`删除 SSH 密钥 ${item.name}`}
+          onClick={event => open({kind: 'remove-key', id: item.id}, event.currentTarget)}>删除</button>
       </SettingRow>)}
     </>}
     {snapshot && view === 'ssh' && <>
@@ -70,6 +72,8 @@ export function DeviceList({view, showSSH, connections, blocked, open, report}: 
         </StatusLabel>
         <Switch label="启用" aria-label={`启用 ${item.alias}`}
           checked={item.enabled} disabled={blocked || !canEnable(item)} onChange={event => void toggle(item, event.target.checked).catch(report)} />
+        <button type="button" className="chip danger" disabled={blocked} aria-label={`删除 SSH 连接 ${item.alias}`}
+          onClick={event => open({kind: 'remove-device', alias: item.alias}, event.currentTarget)}>删除</button>
       </SettingRow>)}
     </>}
   </SettingsGroup>

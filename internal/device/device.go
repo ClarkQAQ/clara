@@ -26,11 +26,11 @@ import (
 var (
 	ErrInvalid         = errors.New("invalid device configuration")
 	ErrAliasExists     = apperror.New("device_alias_exists", "Connection alias already exists")
-	ErrKeyInUse        = errors.New("SSH key is in use")
-	ErrKeyRequired     = errors.New("device needs an available SSH key")
-	ErrDeviceInUse     = errors.New("jump host is in use")
+	ErrKeyInUse        = apperror.New("device_key_in_use", "An SSH connection still uses this key")
+	ErrKeyRequired     = apperror.New("device_key_required", "Select an available account SSH key")
+	ErrDeviceInUse     = apperror.New("device_jump_in_use", "Another SSH connection still uses this jump host")
 	ErrDeviceChanged   = errors.New("device configuration changed during probe")
-	ErrJumpUnavailable = errors.New("jump host is unavailable")
+	ErrJumpUnavailable = apperror.New("device_jump_unavailable", "The SSH jump host is unavailable")
 )
 
 var aliasPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
