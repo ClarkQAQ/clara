@@ -47,7 +47,7 @@ export function Composer(props: ComposerProps) {
     personal = false, onSend, busy, placeholder, stop, stopLabel = '停止回复', stopping = false, sleeping = false,
     allowFollowups = !!stop, forceQueue = false, catalog, choice, changeModel, refreshCatalog, report, plan,
     planPrompt, commands = [], openChatSearch, conversationId, queue, setQueue, queueReceipt, project, filePath,
-    knowledgeContext, knowledgePending = false, suspended = false, compact = false, docked = false,
+    knowledgeContext, knowledgePending = false, suspended = false, docked = false,
     planIconOnly = false, onInputActivity, pageActive = true, visible = true, contextUsageRevision,
     draft: composerDraft, draftActions,
   } = props
@@ -86,6 +86,8 @@ export function Composer(props: ComposerProps) {
   const editAllowed = pageActive && !suspended && !sending && !acting && !confirmation && !pendingWithdrawal && projectReady
   const {dictation, dictating, canDictate, startDictation} = useComposerSpeech(props, controls, dictationActive,
     editAllowed && !addMenu && !uploading && !busy && !stopping && !previewedAttachment, sendLock, actionLock, send)
+  const folded = props.compact === 'empty' && !dictating && !parts.length && !attachments.length && !quote && !uploading && projectReady
+  const compact = props.compact === true || folded
   const draftLocked = sending || acting || dictating
   const canEditAttachments = editAllowed && !dictating
   React.useImperativeHandle<DraftActions | null, DraftActions | null>(draftActions, () => canEditAttachments ? {
@@ -187,7 +189,7 @@ export function Composer(props: ComposerProps) {
   const planEnabled = plan?.enabled ?? (composerPreference.defaultPlanMode !== false)
   const planCommand = plan && planModeCommand({...plan, enabled: planEnabled,
     disabled: plan.disabled || (!plan.canPause && busy) || sending || acting})
-  const compactPlanButton = docked || planIconOnly
+  const compactPlanButton = docked || planIconOnly || folded
   const planButton = planCommand && <TooltipButton className="composer-plan-mode" data-icon-only={compactPlanButton || undefined}
     label="计划模式" tooltip={planCommand.name} aria-pressed={planEnabled} disabled={planCommand.disabled}
     onClick={() => {dismissActions();input.current?.focus();planCommand.run()}}>
@@ -217,7 +219,7 @@ export function Composer(props: ComposerProps) {
   {!suspended && <>{planPrompt}
   {queue && <ComposerQueue queue={queue} busy={draftLocked} withdrawalBlocked={uploading} schedulingBlocked={queueSchedulingBlocked} receipt={queueReceipt} action={queueAction} report={report} />}
   {conversationId && <span className="composer-stop-status" role="status">{stopping ? buttonLabel : ''}</span>}
-  <form ref={composer} className="composer" data-compact={compact && !dictating} data-dictating={dictating || undefined}
+  <form ref={composer} className="composer" data-compact={compact && !dictating} data-folded={folded || undefined} data-dictating={dictating || undefined}
     data-actions-open={addMenu} data-file-drag={draggingFiles && canAddAttachments}
     onSubmit={event => {event.preventDefault(); void send()}}
     onDragOver={event => {

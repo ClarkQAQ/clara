@@ -46,9 +46,10 @@ function TimelineTimer({startedAt, activity, persistent, planRunning, leaving}: 
   </div>
 }
 
-export function TimelineControls({away, activity, runtimeMode, planRunning = false, startedAt, personal, onJump}: {
+export function TimelineControls({away, activity, runtimeMode, planRunning = false, startedAt, personal, onJump, children}: {
   away: boolean; activity?: TurnActivity; runtimeMode?: string; planRunning?: boolean; startedAt?: number | bigint; personal?: boolean
   onJump: React.MouseEventHandler<HTMLButtonElement>
+  children?: React.ReactNode
 }) {
   const {reducedMotion} = usePreferences()
   const persistent = runtimeMode === 'persistent'
@@ -65,7 +66,7 @@ export function TimelineControls({away, activity, runtimeMode, planRunning = fal
     return () => window.clearTimeout(timer)
   }, [current, previous, reducedMotion])
   const timer = current ?? (reducedMotion ? undefined : previous)
-  if (!away && !timer) return null
+  if (!away && !timer && !children) return null
   return <div className="timeline-controls">
     {away && <TooltipButton className="icon jump-latest" label={personal ? '回到底部' : '返回最新消息'}
       side="above" data-working={activity === 'working'} onClick={onJump}>
@@ -73,6 +74,7 @@ export function TimelineControls({away, activity, runtimeMode, planRunning = fal
       <span className="jump-dots" aria-hidden="true"><i /><i /><i /></span>
     </TooltipButton>}
     {timer && <TimelineTimer key={timer.startedAt} {...timer} leaving={!current} />}
+    {children}
   </div>
 }
 

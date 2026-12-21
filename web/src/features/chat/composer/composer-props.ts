@@ -45,7 +45,7 @@ export type ComposerProps = {
   openChatSearch: () => void
   planPrompt?: React.ReactNode
   focusRequest?: number
-  compact?: boolean
+  compact?: boolean | 'empty'
   project?: SidebarGroup
   filePath?: string
   knowledgeContext?: KnowledgeChatReference

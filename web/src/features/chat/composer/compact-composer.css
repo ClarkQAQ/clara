@@ -7,7 +7,7 @@
     "add input model send";
   align-items: center;
   gap: 0 4px;
-  min-height: 50px;
+  min-height: var(--compact-composer-height);
   padding: 6px 8px;
   border-radius: 26px;
 }

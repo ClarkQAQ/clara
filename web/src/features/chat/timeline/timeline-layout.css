@@ -70,10 +70,15 @@
 .timeline-history-status > button { pointer-events: auto; }
 .timeline-history-status + .timeline-body { padding-block-start: 16px; }
 .timeline[data-follow-motion] .chat-content { transition: padding-block-start 180ms ease-out; }
+/* Keep the timeline at its usual height when the empty composer folds to one row. */
+.chat-center:has(> .chat-input > .composer[data-folded]) {
+  --question-overlap: calc(var(--composer-height) - var(--compact-composer-height));
+}
+.chat-center:has(.question-stack) > .chat-input > .composer { transition: none; }
 .chat-layout .chat-input {
   position: relative;
   z-index: 3;
-  margin-block-start: calc(0px - var(--timeline-bottom-overlap));
+  margin-block-start: calc(var(--question-overlap, 0px) - var(--timeline-bottom-overlap));
 }
 .chat-layout .chat-input .composer {
   background: linear-gradient(color-mix(in srgb, var(--panel) 83%, transparent), var(--panel));

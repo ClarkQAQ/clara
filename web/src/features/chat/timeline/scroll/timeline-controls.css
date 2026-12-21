@@ -18,6 +18,12 @@
 @media (max-width: 760px) {
   .timeline-controls:has(.timeline-timer) { bottom: calc(var(--timeline-bottom-overlap) + 4px); }
 }
+.timeline-controls:has(.question-stack:not([hidden])) {
+  width: min(var(--content), 100% - var(--dock-inset, var(--chat-gutter)) * 2);
+  max-height: calc(100% - var(--timeline-top-overlap) - var(--timeline-bottom-overlap) + var(--question-overlap, 0px) - 16px);
+  bottom: calc(var(--timeline-bottom-overlap) - var(--question-overlap, 0px));
+  gap: 8px;
+}
 .timeline-timer, .icon.jump-latest::before {
   border: 1px solid var(--edge);
   border-radius: 999px;

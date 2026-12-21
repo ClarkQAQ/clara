@@ -1,3 +1,4 @@
+:root { --composer-height: 112px; --compact-composer-height: 50px; }
 /* Home and ordinary chats use a two-row composer. */
 .composer,
 .home .composer {
@@ -9,7 +10,7 @@
   border: 1px solid var(--line);
   background: var(--panel);
   gap: 16px;
-  min-height: 112px;
+  min-height: var(--composer-height);
   padding: 16px 10px 9px;
   border-radius: 28px;
   box-shadow: none;

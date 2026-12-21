@@ -9,7 +9,18 @@ import type { Event } from '../../../../rpc/cloud/v1/conversations_pb'
 import { TooltipButton } from '../../../../shared/ui/tooltip'
 import './agent-questions.css'
 
-export const QuestionControls = createContext<{hidden: Set<bigint>; reopen: (sequence: bigint) => void} | undefined>(undefined)
+export function useQuestionCards(pending: Event[], activeTurn?: string) {
+  const [visibility, setVisibility] = useState(() => new Map<bigint, boolean>())
+  const missed = (event: Event) => event.kind === 'question.async' && event.turnId !== activeTurn
+  const cards = pending.filter(event => !missed(event) || visibility.has(event.sequence))
+  const open = new Set(cards.filter(event => visibility.get(event.sequence) !== false).map(event => event.sequence))
+  function setOpen(sequence: bigint, value: boolean) {
+    setVisibility(current => current.get(sequence) === value ? current : new Map(current).set(sequence, value))
+  }
+  return {cards, open, missed, setOpen}
+}
+
+export const QuestionControls = createContext<ReturnType<typeof useQuestionCards> | undefined>(undefined)
 
 type Question = {
   questionItemId?: string
@@ -36,8 +47,8 @@ function responseReady(response?: Response) {
   return !!(response?.skipped || response?.answer.trim())
 }
 
-export function QuestionCard({ event, conversation, disabled, hidden, report, onHide, onSubmit }: {
-  event: Event; conversation: string; disabled?: boolean; hidden: boolean; onHide: () => void
+export function QuestionCard({ event, conversation, disabled, hidden, reopened, report, onOpenChange, onSubmit }: {
+  event: Event; conversation: string; disabled?: boolean; hidden: boolean; reopened: boolean; onOpenChange: (open: boolean) => void
   report: (error: unknown) => void; onSubmit: (itemID?: string) => void
 }) {
   const {answer_bytes} = useLimits()
@@ -51,7 +62,7 @@ export function QuestionCard({ event, conversation, disabled, hidden, report, on
   const question = questions[index]
   usePwaUpdateGuard({dirty: Array.from(responses.values()).some(responseReady), busy: sending})
 
-  const wasHidden = useRef(hidden)
+  const wasHidden = useRef(hidden || reopened)
   useLayoutEffect(() => {
     if (wasHidden.current && !hidden) {
       heading.current?.focus({preventScroll: true})
@@ -70,10 +81,12 @@ export function QuestionCard({ event, conversation, disabled, hidden, report, on
 
   function view(next: number) {
     setIndex(next)
+    heading.current?.parentElement?.scrollTo({top: 0})
     heading.current?.focus({preventScroll: true})
   }
 
   function update(value: Response) {
+    if (!responses.size) onOpenChange(true)
     const next = new Map(responses).set(question.id, value)
     setResponses(next)
     return next
@@ -110,17 +123,17 @@ export function QuestionCard({ event, conversation, disabled, hidden, report, on
       submission.preventDefault()
       if (!blocked && responseReady(response) && !tooLong(response)) advance(responses, true)
     }}>
-    <div className="question-card-content">
-      <header className="question-header">
-        <span className="question-label"><HelpCircle aria-hidden="true" />问题</span>
-        <h2 id={headingID} ref={heading} tabIndex={-1}>{question.text}</h2>
-        {questions.length > 1 && <nav className="question-pagination" aria-label="问题导航">
-          <TooltipButton className="icon" label="上一个问题" disabled={index === 0 || sending} onClick={() => view(index - 1)}><ChevronLeft /></TooltipButton>
-          <span aria-live="polite">{index + 1} / {questions.length}</span>
-          <TooltipButton className="icon" label="下一个问题" disabled={index === questions.length - 1 || sending} onClick={() => view(index + 1)}><ChevronRight /></TooltipButton>
-        </nav>}
-        <TooltipButton className="icon question-dismiss" label="收起问题" disabled={blocked} onClick={onHide}><X /></TooltipButton>
-      </header>
+    <header className="question-header">
+      <span className="question-label"><HelpCircle aria-hidden="true" />问题</span>
+      {questions.length > 1 && <nav className="question-pagination" aria-label="问题导航">
+        <TooltipButton className="icon" label="上一个问题" disabled={index === 0 || sending} onClick={() => view(index - 1)}><ChevronLeft /></TooltipButton>
+        <span aria-live="polite">{index + 1} / {questions.length}</span>
+        <TooltipButton className="icon" label="下一个问题" disabled={index === questions.length - 1 || sending} onClick={() => view(index + 1)}><ChevronRight /></TooltipButton>
+      </nav>}
+      <TooltipButton className="icon question-dismiss" label="收起问题" disabled={blocked} onClick={() => onOpenChange(false)}><X /></TooltipButton>
+    </header>
+    <div className="question-body">
+      <h2 id={headingID} ref={heading} tabIndex={-1}>{question.text}</h2>
       {!!options.length && <ol className="question-options">
         {options.map((option, i) => <li key={`${i}:${option}`}>
           <button type="button" aria-pressed={response?.choice === true && response.answer === option} disabled={blocked} onClick={() => update({answer: option, choice: true})}>
@@ -131,27 +144,27 @@ export function QuestionCard({ event, conversation, disabled, hidden, report, on
           </button>
         </li>)}
       </ol>}
-      {tooLong(response) && <p className="error" role="status">回答超过 {answer_bytes} 字节</p>}
-      <div className="question-actions">
-        <label className="question-freeform"><Pencil aria-hidden="true" />
-          <RoundedTextarea key={question.id} rows={1} aria-invalid={tooLong(response)} aria-label="输入问题答案" aria-describedby={headingID} placeholder={options.length ? '或自行撰写回复' : '输入你的回答'}
-            value={freeform} readOnly={sending} onChange={input => update({answer: input.target.value})}
-            onKeyDown={input => {
-              if (input.key === 'Enter' && !input.shiftKey && !input.nativeEvent.isComposing) {
-                input.preventDefault()
-                input.currentTarget.form?.requestSubmit()
-              }
-            }} />
-        </label>
-        <button type="button" className="chip question-skip" disabled={blocked} onClick={() => {
-          const next = update({answer: '', skipped: true})
-          const onlySkipped = [...next.values()].every(value => value.skipped || !value.answer.trim())
-          advance(next, onlySkipped)
-        }}>跳过</button>
-        <button type="submit" className="chip question-send" disabled={blocked || !responseReady(response) || tooLong(response)}>
-          {complete(responses) || questions.length === 1 ? '发送' : '下一题'}
-        </button>
-      </div>
+    </div>
+    {tooLong(response) && <p className="error" role="status">回答超过 {answer_bytes} 字节</p>}
+    <div className="question-actions">
+      <label className="question-freeform"><Pencil aria-hidden="true" />
+        <RoundedTextarea key={question.id} rows={1} aria-invalid={tooLong(response)} aria-label="输入问题答案" aria-describedby={headingID} placeholder={options.length ? '或自行撰写回复' : '输入你的回答'}
+          value={freeform} readOnly={sending} onFocus={() => onOpenChange(true)} onChange={input => update({answer: input.target.value})}
+          onKeyDown={input => {
+            if (input.key === 'Enter' && !input.shiftKey && !input.nativeEvent.isComposing) {
+              input.preventDefault()
+              input.currentTarget.form?.requestSubmit()
+            }
+          }} />
+      </label>
+      <button type="button" className="chip question-skip" disabled={blocked} onClick={() => {
+        const next = update({answer: '', skipped: true})
+        const onlySkipped = [...next.values()].every(value => value.skipped || !value.answer.trim())
+        advance(next, onlySkipped)
+      }}>跳过</button>
+      <button type="submit" className="chip question-send" disabled={blocked || !responseReady(response) || tooLong(response)}>
+        {complete(responses) || questions.length === 1 ? '发送' : '下一题'}
+      </button>
     </div>
   </form>
 }
@@ -160,14 +173,22 @@ export function QuestionHistory({ event, resolution, pending }: {event: Event; r
   const controls = useContext(QuestionControls)
   const questions = readQuestions(event)
   if (!questions.length) return null
-  const collapsed = pending && controls?.hidden.has(event.sequence)
-  return <div className="question-history" data-pending={collapsed || undefined}>
+  const synchronous = event.kind === 'question'
+  const available = pending && !!controls
+  const open = controls?.open.has(event.sequence)
+  const missed = available && controls.missed(event)
+  const reopen = () => controls?.setOpen(event.sequence, true)
+  return <div className={synchronous ? 'question-history' : 'question-history turn-progress'}
+    data-pending={synchronous && available ? (open ? 'open' : 'collapsed') : undefined}>
     {questions.map((question, index) => <div key={question.id}>
-      <strong>{questions.length > 1 && (index + 1) + '. '}{question.text}</strong>
-      {!!question.options?.length && <ol>{question.options.map((option, i) => <li key={i}>{option}</li>)}</ol>}
+      {synchronous && <strong>{questions.length > 1 && (index + 1) + '. '}{question.text}</strong>}
+      {synchronous && !!question.options?.length && <ol>{question.options.map((option, i) => <li key={i}>{option}</li>)}</ol>}
+      {!synchronous && (missed && !open
+        ? <button type="button" className="missed-question" title="回答问题" onClick={reopen}>{question.text}</button>
+        : question.text)}
       {resolution && !Object.hasOwn(resolution.answers, question.id) && <small>{resolution.canceled ? '已关闭' : '已跳过'}</small>}
-      {resolution && event.kind === 'question' && !question.questionItemId && resolution.answers[question.id] && <div>{resolution.answers[question.id]}</div>}
+      {resolution && synchronous && !question.questionItemId && resolution.answers[question.id] && <div>{resolution.answers[question.id]}</div>}
     </div>)}
-    {collapsed && <button type="button" className="chip" onClick={() => controls?.reopen(event.sequence)}><HelpCircle />回答问题</button>}
+    {available && !missed && <button type="button" className="chip" aria-hidden={open || undefined} onClick={reopen}><HelpCircle />回答问题</button>}
   </div>
 }
