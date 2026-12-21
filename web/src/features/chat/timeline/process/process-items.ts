@@ -59,7 +59,7 @@ function processSections(items: ProcessItem[], beforePage: bigint) {
   let awaitingProgress = true
   const lastSteer = items.findLastIndex(item => item.kind === 'activity' && item.event.kind === 'steer')
   for (const [index, item] of items.entries()) {
-    if (item.kind === 'question') {
+    if (item.kind === 'question' && item.event.kind === 'question') {
       section = {key: String(item.event.sequence), question: item, details: []}
       sections.push(section)
       continue

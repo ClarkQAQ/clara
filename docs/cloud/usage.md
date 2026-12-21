@@ -59,7 +59,9 @@ In ordinary conversations both tools are available in Plan and execution modes. 
 - `request_user_input` ends the turn after the questions are collected. Later non-question actions in that response are skipped. A running plan pauses and the answer resumes the originating plan if it is still paused.
 - `request_user_input_async` lets independent work continue. A reply joins a turn that still accepts input or starts a new turn.
 
-Choose an option or write a custom answer. Closing the card keeps its draft while the conversation is open. Reopen it from the original question. Submitting closes the group and marks omitted items as skipped. Skipping everything sends no message and starts no turn.
+Question cards float above the composer. Choose an option or write a custom answer. Closing a card keeps its draft while the conversation is open. Submitting closes the group and marks omitted items as skipped. Skipping everything sends no message and starts no turn.
+
+Asynchronous questions appear as plain text in the turn details. While the turn is running, use the button below the question to reopen a dismissed card. When the turn ends, untouched cards close. To answer later, expand the turn details and select the question text.
 
 The timeline shows one user message quoting each answered question in order. The model receives one `<send_user_message_question_reply>` block with a JSON array of `questionItemId`, `question` and `answer` values. Each `questionItemId` encodes the tool name, receipt ID and original zero-based index within that call. Skipping items preserves the other indices. Ordinary messages keep their original text.
 

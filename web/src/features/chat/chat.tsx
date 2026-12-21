@@ -8,7 +8,7 @@ import { usePwaUpdateGuard } from '../../app/pwa/pwa-context'
 import { PlanPrompt } from './timeline/plan/plan-prompt'
 import { TimelineControls } from './timeline/scroll/timeline-controls'
 import { isActiveTurn, modelRetryLabels, turnActivity } from './timeline/process/agent-execution'
-import { QuestionCard, QuestionControls } from './timeline/plan/agent-questions'
+import { QuestionCard, QuestionControls, useQuestionCards } from './timeline/plan/agent-questions'
 import { buildAgentTurnGroups, type AgentTurnGroup } from './timeline/process/agent-turn-groups'
 import { TaskThreadHost } from './tasks/task-thread'
 import { AgentTurnNavigation } from './timeline/scroll/agent-turn-navigation'
@@ -98,15 +98,13 @@ export function Chat(props: ChatProps) {
   const claraTyping = !viewPlans && conversation.clara && online && !conversation.paused && !stopping && running?.state === 'running'
   const savingModel = !!modelSave
   const synchronousQuestion = pendingQuestions.find(event => event.kind === 'question' && event.turnId === running?.id)
-  const [hiddenQuestions, setHiddenQuestions] = useState(() => new Set<bigint>())
-  const reopenQuestion = (sequence: bigint) => setHiddenQuestions(current => {
-    const next = new Set(current)
-    next.delete(sequence)
-    return next
-  })
+  const questions = useQuestionCards(pendingQuestions, running?.id)
   const pendingQuestionSequences = useMemo(() => new Set(pendingQuestions.map(event => event.sequence)), [pendingQuestions])
   const showQuestions = !conversation.clara && !conversation.archived && !conversation.locked
-  const questionOpen = showQuestions && pendingQuestions.some(event => !hiddenQuestions.has(event.sequence))
+  const questionOpen = showQuestions && questions.open.size > 0
+  const compactComposer = dock || conversation.clara || conversation.temporary ? true : questionOpen && 'empty'
+  const offPageQuestions = questions.cards.filter(item => !questions.missed(item) && !questions.open.has(item.sequence)
+    && !events.some(event => event.sequence === item.sequence))
   const finishedTurn = useMemo(() => turns.reduce<Turn | undefined>((latest, turn) =>
     turn.finishedAt > (latest?.finishedAt ?? 0n) ? turn : latest, undefined), [turns])
   const lastContextOperation = contextOperations.at(-1)
@@ -258,7 +256,7 @@ export function Chat(props: ChatProps) {
               {!online && <p className="subtle centered">正在重新连接…</p>}
               {!viewPlans && conversation.clara && messages.length === 0 && <div className="clara-welcome"><button className="chip" onClick={()=>setCustomize(true)}>定制 {conversation.title} <ChevronRight /></button></div>}
               <ReplyControls value={{draft: draftActions, expanded: expandedPreview, expand: expandPreview}}>
-                <QuestionControls value={showQuestions ? {hidden: hiddenQuestions, reopen: reopenQuestion} : undefined}>
+                <QuestionControls value={showQuestions ? questions : undefined}>
                 <TimelineRows chat={props} timeline={timeline} actions={actions} options={options}
                   interactions={interactions} scrollState={scrollState} messages={messages} processes={processes}
                   turnGroups={turnGroups} turnTarget={turnTarget} pendingQuestionSequences={pendingQuestionSequences}
@@ -276,7 +274,18 @@ export function Chat(props: ChatProps) {
           onJump={event => {
             if (conversation.clara && event.detail === 0) scroll.current?.focus({preventScroll: true})
             jumpToLatest()
-          }} />
+          }}>
+          {showQuestions && questions.cards.length > 0 && <section className="question-stack" aria-label="待回答的问题" hidden={!questionOpen && !offPageQuestions.length}>
+            {questions.cards.map(event => <QuestionCard key={event.sequence.toString()} event={event} conversation={conversation.id}
+              hidden={!questions.open.has(event.sequence)} reopened={questions.missed(event)} onOpenChange={open => questions.setOpen(event.sequence, open)}
+              disabled={!online || savingModel || stopping} report={report} onSubmit={itemID => {
+                if (!itemID) return
+                submittedQuestion.current = itemID
+                jumpToLatest()
+              }} />)}
+            {offPageQuestions.map(item => <button key={item.sequence.toString()} type="button" className="chip" onClick={() => questions.setOpen(item.sequence, true)}>回答问题</button>)}
+          </section>}
+        </TimelineControls>
       </div>
       <div className="chat-input">
         {viewPlans && <div className="locked-chat-input">
@@ -289,22 +298,11 @@ export function Chat(props: ChatProps) {
           <button type="button" className="chip" disabled={locking} onClick={() => void toggleLock()}>解锁聊天</button>
         </div>}
         {conversation.archived && !conversation.locked && <p className="subtle centered">这段聊天已归档。</p>}
-        {showQuestions && pendingQuestions.length > 0 && <section className="question-stack" aria-label="待回答的问题" hidden={!questionOpen}>
-          {pendingQuestions.map(event => <QuestionCard key={event.sequence.toString()} event={event} conversation={conversation.id}
-            hidden={hiddenQuestions.has(event.sequence)} onHide={() => setHiddenQuestions(current => new Set(current).add(event.sequence))}
-            disabled={!online || savingModel || stopping} report={report} onSubmit={itemID => {
-              if (!itemID) return
-              submittedQuestion.current = itemID
-              jumpToLatest()
-            }} />)}
-        </section>}
-        {showQuestions && pendingQuestions.filter(item => hiddenQuestions.has(item.sequence) && !events.some(event => event.sequence === item.sequence))
-          .map(item => <button key={item.sequence.toString()} type="button" className="chip" onClick={() => reopenQuestion(item.sequence)}>回答问题</button>)}
         {conversation.temporary && (conversation.locked || conversation.archived) &&
           <div className="context-fallback">
             <button type="button" className="chip" aria-haspopup="dialog" onClick={openContext}>{inspectContext.name}</button>
           </div>}
-        {!viewPlans && !conversation.archived && <Composer personal={conversation.clara} suspended={conversation.locked} compact={dock || conversation.clara || conversation.temporary} onSend={send} conversationId={conversation.id} queue={queue} setQueue={setQueue} catalog={catalog} choice={choice} changeModel={changeModel} refreshCatalog={refreshCatalog} report={report} busy={retrying || changingPlan} placeholder={dockPlaceholder ?? '发送消息'} focusRequest={focusRequest} project={project} timelineRevision={connectionEpoch ? timelineRevision : undefined} contextUsageRevision={contextUsageRevision}
+        {!viewPlans && !conversation.archived && <Composer personal={conversation.clara} suspended={conversation.locked} compact={compactComposer} onSend={send} conversationId={conversation.id} queue={queue} setQueue={setQueue} catalog={catalog} choice={choice} changeModel={changeModel} refreshCatalog={refreshCatalog} report={report} busy={retrying || changingPlan} placeholder={dockPlaceholder ?? '发送消息'} focusRequest={focusRequest} project={project} timelineRevision={connectionEpoch ? timelineRevision : undefined} contextUsageRevision={contextUsageRevision}
           draft={composerDraft} draftActions={conversation.clara ? undefined : setDraftActions} plan={plan} commands={commands} openChatSearch={openChatSearch} filePath={filePath} knowledgeContext={knowledgeContext} knowledgePending={knowledgePending} docked={dock}
           planIconOnly={conversation.temporary}
           onInputActivity={conversation.clara ? setInputActive : undefined} pageActive={pageActive} visible={visible}
