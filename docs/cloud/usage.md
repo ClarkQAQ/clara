@@ -6,6 +6,8 @@ The conversation Agent and personal Agent use separate schedulers and share mode
 
 In an ordinary conversation, select the elapsed time to show or hide the work behind a reply. When collapsed, the turn keeps each follow-up, the Agent's first response between user messages, and the final answer. Consecutive follow-ups stay together if the Agent ran tools without writing a response.
 
+Assistant replies use the same Markdown layout while streaming and when reopened. Table cells wrap long names and descriptions. If a table still needs more room, scroll inside the table to see the remaining columns. Code blocks preserve indentation and line breaks and scroll horizontally. Copying a reply retains the original Markdown.
+
 Choosing **Stop reply** keeps the turn expanded, even after a reload. You can still inspect individual tool calls. Continuing the turn restores the usual folding controls. Older turns without a recorded stop source keep their original controls.
 
 [Processing limits](limits.md) control message and answer sizes. The initial limits are 512 KiB for each message or draft and 32 KiB per answer, measured in UTF-8 bytes. Cloud places no cap on the number of questions in a group or the number of choices per question. File attachments are uploaded in their original format. Retry failed files individually or remove them before sending. An unsaved temporary conversation expires after the configured idle period, initially 24 hours.

@@ -15,24 +15,6 @@
 .composer .composer-field {
   font-size: var(--content-size);
 }
-.bubble h1,
-.proposal-preview h1,
-.proposal-full h1 {
-  font-size: 1.5em;
-  font-weight: 600;
-}
-.bubble h2,
-.proposal-preview h2,
-.proposal-full h2 {
-  font-size: 1.25em;
-  font-weight: 600;
-}
-.bubble h3,
-.proposal-preview h3,
-.proposal-full h3 {
-  font-size: 1.1em;
-  font-weight: 600;
-}
 .bubble strong {
   font-weight: 600;
 }

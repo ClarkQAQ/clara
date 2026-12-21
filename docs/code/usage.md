@@ -35,6 +35,8 @@ Type `/` to open the two-column command menu. Use Up/Down to select, Tab to comp
 
 Clara uses the terminal's main screen and keeps completed output in native scrollback. Resizing reflows the conversation, current question, menu, and draft. When Clara resumes a conversation or rebuilds scrollback, it writes up to the latest 1,000 history rows after wrapping them to the current terminal width.
 
+With Markdown enabled, Clara wraps long table values and keeps column widths stable as rows arrive. If a column would have fewer than eight terminal cells (room for four full-width characters) after accounting for separators, Clara displays each record as labeled fields. Resizing the terminal changes the layout and preserves all values. Set `markdown = false` under `[tui]` to read the original markup.
+
 Clara requests the Kitty keyboard protocol in compatible terminals. In tmux, Shift+Enter requires `set -s extended-keys on` and a terminal that can report extended keys.
 
 The composer, question notes, and free-text answers use the real terminal cursor, so Chinese IME candidates and input-mode indicators can follow the insertion point. The cursor keeps the terminal's default shape, hides in read-only selectors, and reappears on exit. Clara measures cursor positions in terminal display columns for Chinese text, combined emoji, multiline input, and narrow windows. The terminal and system IME control candidate appearance and selection.

@@ -148,7 +148,7 @@ func (a *app) reloadRunDisplay(turn *session.Turn) {
 	if a.picker != nil && a.picker.kind == checklistPicker {
 		a.openChecklist()
 	}
-	a.stream, a.streamRows, a.continued = turn.Partial, 0, false
+	a.stream, a.committedRows = turn.Partial, nil
 	a.streamID = ""
 	a.sawText = turn.Staged || turn.Partial != "" || len(turn.StreamedCells) > 0
 	a.view.rebuild()

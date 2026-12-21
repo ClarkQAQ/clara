@@ -81,8 +81,7 @@ type app struct {
 	hint           string
 	primed         bool
 	stream         string
-	continued      bool
-	streamRows     int
+	committedRows  []string
 	reflow         bool
 	resizeUntil    time.Time
 	commandMenu    commandMenu
@@ -871,9 +870,9 @@ func (a *app) discardStream() {
 		return true
 	})
 	a.view.history = history[:start+len(retained)]
-	a.reflow = a.reflow || a.continued || len(a.view.history) != len(history)
+	a.reflow = a.reflow || len(a.committedRows) > 0 || len(a.view.history) != len(history)
 	a.stream, a.streamID, a.sawText = "", "", false
-	a.streamRows, a.continued = 0, false
+	a.committedRows = nil
 	a.activity.quiet, a.activity.header = false, ""
 }
 
@@ -885,7 +884,7 @@ func (a *app) flushStream() {
 	if a.runPlanning {
 		cells = session.PlanCells(a.stream, false)
 	}
-	if a.continued {
+	if len(a.committedRows) > 0 {
 		for _, cell := range cells {
 			a.view.remember(cell.Kind, clean(cell.Text))
 		}
@@ -895,7 +894,7 @@ func (a *app) flushStream() {
 			a.view.message(cell.Kind, cell.Text)
 		}
 	}
-	a.stream, a.continued, a.streamRows = "", false, 0
+	a.stream, a.committedRows = "", nil
 }
 
 func (a *app) notice(err error) {
@@ -911,7 +910,7 @@ func (a *app) draw() error {
 		} else {
 			p.rebuild()
 		}
-		a.streamRows, a.continued = 0, false
+		a.committedRows = nil
 		a.reflow = false
 	}
 	pane := a.pane()
@@ -921,17 +920,18 @@ func (a *app) draw() error {
 		rows := a.streamDisplayRows()
 		live := max(1, min(5, height-len(pane.rows)))
 		commitTo := max(0, len(rows)-live)
-		if commitTo < a.streamRows {
+		// A later cell in a wrapped Markdown row can change a line already in scrollback.
+		committed := len(a.committedRows)
+		if commitTo < committed || !slices.Equal(rows[:committed], a.committedRows) {
 			p.rebuild()
-			a.streamRows = 0
+			committed = 0
 		}
-		for a.streamRows < commitTo {
-			p.commit(rows[a.streamRows])
-			a.streamRows++
-			a.continued = true
+		if commitTo > committed {
+			p.commit(rows[committed:commitTo]...)
 		}
+		a.committedRows = rows[:commitTo]
 		available := max(0, height-len(pane.rows))
-		tail := rows[min(a.streamRows, len(rows)):]
+		tail := rows[commitTo:]
 		if len(tail) > available {
 			tail = tail[len(tail)-available:]
 		}

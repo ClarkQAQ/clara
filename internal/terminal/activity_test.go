@@ -287,7 +287,7 @@ func TestStreamResetRebuildsOnlyTheCurrentAttempt(t *testing.T) {
 			if err := a.draw(); err != nil {
 				t.Fatal(err)
 			}
-			if !a.continued || !strings.Contains(screen.String(), "Obsolete row.") || !strings.Contains(screen.String(), "Reconnecting") {
+			if len(a.committedRows) == 0 || !strings.Contains(screen.String(), "Obsolete row.") || !strings.Contains(screen.String(), "Reconnecting") {
 				t.Fatalf("partial output and retry were not displayed: %q", screen.String())
 			}
 			screen.Reset()
@@ -295,7 +295,7 @@ func TestStreamResetRebuildsOnlyTheCurrentAttempt(t *testing.T) {
 			if err := a.draw(); err != nil {
 				t.Fatal(err)
 			}
-			if a.stream != "" || a.streamID != "" || a.sawText || a.streamRows != 0 || a.continued || a.activity.quiet || a.activity.header == "Old title" {
+			if a.stream != "" || a.streamID != "" || a.sawText || len(a.committedRows) != 0 || a.activity.quiet || a.activity.header == "Old title" {
 				t.Fatalf("old attempt state remained: %q %+v", a.stream, a.activity)
 			}
 			if len(a.view.history) != 2 || !strings.Contains(screen.String(), "Completed step.") ||
