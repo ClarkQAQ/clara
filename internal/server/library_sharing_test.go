@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 
 	"clara/internal/blob"
@@ -106,15 +107,53 @@ func TestLibraryRecipientRemovesDirectShares(t *testing.T) {
 				}
 			}
 		}
-		checkOwnerLabel("one@library.test")
+		checkOwnerLabel("one")
+		members, err := storage.ListStorageMembers(ctx, wikiRequest(fixture, "one", &v1.StorageEntryKey{EntryId: folderID}))
+		if err != nil || len(members.Msg.Members) != 2 {
+			t.Fatalf("list members: %v, %v", members, err)
+		}
+		for _, member := range members.Msg.Members {
+			if member.Name != member.AccountId || member.Email != member.Name+"@library.test" {
+				t.Errorf("member name and email: %v", member)
+			}
+		}
+		fixture.request(t, "two", http.MethodPut, "/api/storage/shared/"+folderID+"?path=/draft.txt", []byte("draft"), http.StatusNoContent)
+		input := []byte(`{"kind":"folder","name":"Drafts","parentId":"` + folderID + `"}`)
+		fixture.request(t, "two", http.MethodPost, "/api/library/entry", input, http.StatusCreated)
+		draftID, draftsID := entryID("/team/draft.txt"), entryID("/team/Drafts")
+		for _, actor := range []string{"one", "two"} {
+			entries := catalog(actor, "parentId="+folderID)
+			for _, id := range []string{draftID, draftsID} {
+				entry := find(entries, id)
+				if entry.OwnerID != "one" || entry.CreatorID != "two" || entry.CreatorName != "two" || entry.Sharing != "" {
+					t.Errorf("editor-created entry for %s: %+v", actor, entry)
+				}
+			}
+			if original := find(entries, inheritedID); original.CreatorID != "one" || original.CreatorName != "one" {
+				t.Errorf("owner-created entry for %s: %+v", actor, original)
+			}
+		}
+		if err := database.Account.UpdateOneID("two").SetDisplayName("Editor").Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if draft := find(catalog("one", "q=draft"), draftID); draft.CreatorName != "Editor" || draft.Role != "owner" {
+			t.Errorf("creator label in search: %+v", draft)
+		}
 		if err := database.Account.UpdateOneID("one").SetDisplayName("Clara Examples").Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
 		checkOwnerLabel("Clara Examples")
-		if err := database.Account.UpdateOneID("one").SetDisplayName("").ClearEmail().Exec(ctx); err != nil {
+		if err := database.Account.UpdateOneID("one").SetDisplayName("").ClearEmail().SetNostrPubkey(strings.Repeat("7ac1e029", 8)).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
-		checkOwnerLabel("")
+		checkOwnerLabel("7ac1e029")
+		if got := find(catalog("two", "parentId="+folderID), inheritedID).CreatorName; got != "7ac1e029" {
+			t.Fatalf("key-only creator name = %q", got)
+		}
+		if err := database.Account.UpdateOneID("one").ClearNostrPubkey().Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		checkOwnerLabel("one")
 
 		items := catalog("two", "owner=shared")
 		if folder, file, inherited := find(items, folderID), find(items, fileID), find(items, inheritedID); !folder.CanRemoveShare ||

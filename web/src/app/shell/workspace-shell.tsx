@@ -349,7 +349,7 @@ function WorkspaceShell(props: ShellProps & {workspace: ReturnType<typeof useCon
           </>}</KnowledgeChatWindow>
       </ComposerEnvironment>
       </InlineNavigation>
-      <WorkspaceUploads />
+      <WorkspaceUploads accountId={account.id} />
     </main>
     <ReplyNotices notices={notices} conversations={conversations} open={id => choose('chat', id)} dismiss={dismiss} />
     {renameItem && <Dialog title="重命名会话" close={()=>setRenameItem(undefined)}><form className="work-form" onSubmit={event=>{

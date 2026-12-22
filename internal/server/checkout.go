@@ -126,6 +126,15 @@ func (s *Server) ListBillingOrders(ctx context.Context, req *connect.Request[v1.
 		}
 		result.Orders = append(result.Orders, order)
 	}
+	if input.Admin {
+		labels, err := billingAccountLabels(ctx, s, result.Orders)
+		if err != nil {
+			return nil, s.rpcError(ctx, err)
+		}
+		for _, order := range result.Orders {
+			order.AccountReference = accountReference(labels, order.AccountId, "")
+		}
+	}
 	return privateBillingResponse(result), nil
 }
 

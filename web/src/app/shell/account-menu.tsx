@@ -2,7 +2,7 @@ import type React from 'react'
 import { LogOut, ShieldCheck } from 'lucide-react'
 import { tokenKey } from '../../shared/api/browser-session'
 import type { Account } from '../../rpc/cloud/v1/accounts_pb'
-import { accountIdentity, accountInitials } from '../../shared/lib/account-identity'
+import { accountInitials, accountName } from '../../shared/lib/account-identity'
 import { UsagePopover, type useSidebarBilling } from '../../features/settings/account/account-usage'
 import { effectivePlan, planLabel } from '../../features/billing/billing-display'
 import type { SettingsSection } from '../../features/settings/settings-route'
@@ -20,6 +20,7 @@ export function AccountMenu({account, billing, navigation, openSetting, openMana
   logout: () => Promise<void>
 }) {
   const {profile, profileButton, profileMenu, usageOpen, usageButton, usageMenu, toggleRailMenu} = navigation
+  const name = accountName(account)
   const plan = effectivePlan(billing.overview)
   const planName = planLabel(billing.overview)
   const balanceOnly = !!billing.overview && !billing.error && (!plan || plan.balanceOnly)
@@ -29,11 +30,11 @@ export function AccountMenu({account, billing, navigation, openSetting, openMana
     remaining !== undefined ? '剩余额度 '+Math.round(remaining)+'%' : plan?.unlimited ? '不限额度' : '账户余额'
 
   return <div className="workspace-account"><button ref={profileButton} className="account-trigger" aria-label="账号菜单" aria-controls={profile ? "account-menu" : undefined} aria-expanded={profile} onClick={()=>toggleRailMenu('profile')}>
-    <span className="avatar">{accountInitials(account)}</span>
-    <span>{accountIdentity(account)}{planName && <small>{planName}</small>}</span>
+    <span className="avatar">{accountInitials(name, 2)}</span>
+    <span>{name}{planName && <small>{planName}</small>}</span>
   </button>
     {profile && <div ref={profileMenu} id="account-menu" className="profile-menu" role="group" aria-label="账号菜单">
-      <strong>{accountIdentity(account)}</strong>
+      <strong>{name}</strong>
       {sessionStorage.getItem(tokenKey) && <small className="subtle">代登录会话</small>}
       <button type="button" className="nav-row" onClick={() => openSetting('personalization')}><SettingsSliderIcon />个性化</button>
       <button type="button" className="nav-row" onClick={() => openSetting('general')}><SettingsIcon />设置</button>

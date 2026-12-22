@@ -144,6 +144,14 @@ func privateBillingResponse[T any](msg *T) *connect.Response[T] {
 	return response
 }
 
+func billingAccountLabels[T interface{ GetAccountId() string }](ctx context.Context, s *Server, rows []T) (map[string]string, error) {
+	ids := make([]string, len(rows))
+	for i, row := range rows {
+		ids[i] = row.GetAccountId()
+	}
+	return s.accountLabels(ctx, ids)
+}
+
 func asMyRequestLog(entry requestlog.Entry) *v1.MyRequestLog {
 	input, output, cacheHitRate, quantity := loggedUsage(entry.Usage)
 	msg := &v1.MyRequestLog{

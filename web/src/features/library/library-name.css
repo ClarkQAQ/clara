@@ -1,0 +1,17 @@
+.library-name {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 4px;
+}
+.node-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.library-share-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--muted);
+}
+.library-share-icon svg { width: .9em; height: .9em; stroke-width: 2.2; }

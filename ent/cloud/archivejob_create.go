@@ -171,6 +171,20 @@ func (_c *ArchiveJobCreate) SetNillableExpiresAt(v *int64) *ArchiveJobCreate {
 	return _c
 }
 
+// SetCleared sets the "cleared" field.
+func (_c *ArchiveJobCreate) SetCleared(v bool) *ArchiveJobCreate {
+	_c.mutation.SetCleared(v)
+	return _c
+}
+
+// SetNillableCleared sets the "cleared" field if the given value is not nil.
+func (_c *ArchiveJobCreate) SetNillableCleared(v *bool) *ArchiveJobCreate {
+	if v != nil {
+		_c.SetCleared(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *ArchiveJobCreate) SetID(v string) *ArchiveJobCreate {
 	_c.mutation.SetID(v)
@@ -249,6 +263,10 @@ func (_c *ArchiveJobCreate) defaults() {
 		v := archivejob.DefaultExpiresAt
 		_c.mutation.SetExpiresAt(v)
 	}
+	if _, ok := _c.mutation.Cleared(); !ok {
+		v := archivejob.DefaultCleared
+		_c.mutation.SetCleared(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -294,6 +312,9 @@ func (_c *ArchiveJobCreate) check() error {
 	}
 	if _, ok := _c.mutation.ExpiresAt(); !ok {
 		return &ValidationError{Name: "expires_at", err: errors.New(`cloud: missing required field "ArchiveJob.expires_at"`)}
+	}
+	if _, ok := _c.mutation.Cleared(); !ok {
+		return &ValidationError{Name: "cleared", err: errors.New(`cloud: missing required field "ArchiveJob.cleared"`)}
 	}
 	if v, ok := _c.mutation.ID(); ok {
 		if err := archivejob.IDValidator(v); err != nil {
@@ -390,6 +411,10 @@ func (_c *ArchiveJobCreate) createSpec() (*ArchiveJob, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.ExpiresAt(); ok {
 		_spec.SetField(archivejob.FieldExpiresAt, field.TypeInt64, value)
 		_node.ExpiresAt = value
+	}
+	if value, ok := _c.mutation.Cleared(); ok {
+		_spec.SetField(archivejob.FieldCleared, field.TypeBool, value)
+		_node.Cleared = value
 	}
 	if nodes := _c.mutation.AccountIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -643,6 +668,18 @@ func (u *ArchiveJobUpsert) UpdateExpiresAt() *ArchiveJobUpsert {
 // AddExpiresAt adds v to the "expires_at" field.
 func (u *ArchiveJobUpsert) AddExpiresAt(v int64) *ArchiveJobUpsert {
 	u.Add(archivejob.FieldExpiresAt, v)
+	return u
+}
+
+// SetCleared sets the "cleared" field.
+func (u *ArchiveJobUpsert) SetCleared(v bool) *ArchiveJobUpsert {
+	u.Set(archivejob.FieldCleared, v)
+	return u
+}
+
+// UpdateCleared sets the "cleared" field to the value that was provided on create.
+func (u *ArchiveJobUpsert) UpdateCleared() *ArchiveJobUpsert {
+	u.SetExcluded(archivejob.FieldCleared)
 	return u
 }
 
@@ -914,6 +951,20 @@ func (u *ArchiveJobUpsertOne) AddExpiresAt(v int64) *ArchiveJobUpsertOne {
 func (u *ArchiveJobUpsertOne) UpdateExpiresAt() *ArchiveJobUpsertOne {
 	return u.Update(func(s *ArchiveJobUpsert) {
 		s.UpdateExpiresAt()
+	})
+}
+
+// SetCleared sets the "cleared" field.
+func (u *ArchiveJobUpsertOne) SetCleared(v bool) *ArchiveJobUpsertOne {
+	return u.Update(func(s *ArchiveJobUpsert) {
+		s.SetCleared(v)
+	})
+}
+
+// UpdateCleared sets the "cleared" field to the value that was provided on create.
+func (u *ArchiveJobUpsertOne) UpdateCleared() *ArchiveJobUpsertOne {
+	return u.Update(func(s *ArchiveJobUpsert) {
+		s.UpdateCleared()
 	})
 }
 
@@ -1352,6 +1403,20 @@ func (u *ArchiveJobUpsertBulk) AddExpiresAt(v int64) *ArchiveJobUpsertBulk {
 func (u *ArchiveJobUpsertBulk) UpdateExpiresAt() *ArchiveJobUpsertBulk {
 	return u.Update(func(s *ArchiveJobUpsert) {
 		s.UpdateExpiresAt()
+	})
+}
+
+// SetCleared sets the "cleared" field.
+func (u *ArchiveJobUpsertBulk) SetCleared(v bool) *ArchiveJobUpsertBulk {
+	return u.Update(func(s *ArchiveJobUpsert) {
+		s.SetCleared(v)
+	})
+}
+
+// UpdateCleared sets the "cleared" field to the value that was provided on create.
+func (u *ArchiveJobUpsertBulk) UpdateCleared() *ArchiveJobUpsertBulk {
+	return u.Update(func(s *ArchiveJobUpsert) {
+		s.UpdateCleared()
 	})
 }
 

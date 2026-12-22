@@ -60,7 +60,7 @@ func (t *archiveTask) importArchive(ctx context.Context) error {
 		return ErrZipSize
 	}
 	if job.Policy == "" {
-		if err = t.scan(ctx); err != nil {
+		if err = t.scan(ctx, target); err != nil {
 			return err
 		}
 	} else {
@@ -79,30 +79,39 @@ func (t *archiveTask) importArchive(ctx context.Context) error {
 			return err
 		}
 	}
-	conflicts, err := t.plan(ctx, target)
-	if err != nil {
-		return err
-	}
-	if conflicts > 0 && job.Policy == "" {
-		if _, err = t.index.ExecContext(ctx, "UPDATE entries SET initial=data"); err != nil {
+	for {
+		conflicts, err := t.plan(ctx, target)
+		if err != nil {
 			return err
 		}
-		return t.db.ArchiveJob.UpdateOneID(job.ID).Where(archivejob.StateEQ("running")).SetState("waiting").SetTotal(t.count).SetConflicts(conflicts).SetUpdatedAt(time.Now().UnixMilli()).Exec(ctx)
+		if conflicts > 0 && job.Policy == "" {
+			if _, err = t.index.ExecContext(ctx, "UPDATE entries SET initial=data"); err != nil {
+				return err
+			}
+			return t.db.ArchiveJob.UpdateOneID(job.ID).Where(archivejob.StateEQ("running")).SetState("waiting").SetTotal(t.count).SetConflicts(conflicts).SetUpdatedAt(time.Now().UnixMilli()).Exec(ctx)
+		}
+		if err = t.stage(ctx); err != nil {
+			return err
+		}
+		if err = t.publish(ctx, target); !errors.Is(err, errExtractionTaken) {
+			return err
+		}
 	}
-	if err = t.stage(ctx); err != nil {
-		return err
-	}
-	return t.publish(ctx, target)
 }
 
-func (t *archiveTask) scan(ctx context.Context) error {
-	f, err := t.sourceZIP(ctx)
+func (t *archiveTask) scan(ctx context.Context, target LibraryEntry) error {
+	f, err := t.sourceZIP(ctx, target)
 	if err != nil {
 		return err
 	}
+	if t.job.Operation == "extract" {
+		defer os.Remove(f.Name())
+	}
 	defer f.Close()
-	if err = t.cacheZIP(ctx, f, t.job.Bytes); err != nil {
-		return err
+	if t.job.Operation != "extract" {
+		if err = t.cacheZIP(ctx, f, t.job.Bytes); err != nil {
+			return err
+		}
 	}
 	db, err := t.index.BeginTx(ctx, nil)
 	if err != nil {
@@ -183,6 +192,11 @@ func (t *archiveTask) scan(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if t.job.Operation == "extract" {
+		if err := wrapArchive(ctx, db, t.job.Name); err != nil {
+			return err
+		}
+	}
 	if err := t.markSkills(ctx, db); err != nil {
 		return err
 	}
@@ -205,17 +219,9 @@ func (t *archiveTask) markSkills(ctx context.Context, db *sql.Tx) error {
 		if root.Dir || !isSkillHeader(root.Header) {
 			return fs.ErrInvalid
 		}
-		base, err := LibraryName(strings.TrimSuffix(t.job.Name, path.Ext(t.job.Name)))
-		if err != nil {
+		if err := wrapArchive(ctx, db, t.job.Name); err != nil {
 			return err
 		}
-		if _, err = db.ExecContext(ctx, "UPDATE entries SET name='/'||name"); err != nil {
-			return err
-		}
-		if _, err = db.ExecContext(ctx, "UPDATE entries SET name=?||name", path.Base(base)); err != nil {
-			return err
-		}
-		return putArchiveItem(ctx, db, path.Base(base), archiveItem{Dir: true, Mode: fs.ModeDir | 0755, MediaClass: "skill"}, false)
 	} else if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
@@ -276,7 +282,13 @@ func (t *archiveTask) plan(ctx context.Context, target LibraryEntry) (int64, err
 		item.Skip = parent.Skip
 		item.Managed = parent.Managed || parent.MediaClass == "skill"
 		item.Actual = path.Join(parent.Actual, path.Base(name))
-		if !item.Skip && !item.Managed && parent.Merge {
+		if t.job.Operation == "extract" && path.Dir(name) == "." {
+			actual, err := t.extractionPath(ctx, target, name)
+			if err != nil {
+				return err
+			}
+			item.Actual = actual
+		} else if !item.Skip && !item.Managed && parent.Merge {
 			scope, where := t.Scope(Space), item.Actual
 			n, err := scope.findFile(ctx, t.db.Client, target.OwnerID, where)
 			if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -395,7 +407,8 @@ func (t *archiveTask) stage(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		item.Size, item.CRC, item.Digest = staged.Size, staged.crc, staged.SHA512
+		// Keep the original section length if a concurrent extraction forces a new name.
+		item.Digest = staged.SHA512
 		if err = t.pin(ctx, staged); err != nil {
 			return err
 		}

@@ -74,6 +74,9 @@ func persistProposal(ctx context.Context, db *store.Store, tx *ent.Tx, reply *en
 	if err != nil {
 		return nil, err
 	}
+	if err := notifyQueuedPlan(ctx, db, tx, reply, plan); err != nil {
+		return nil, err
+	}
 	return plan, planChanged(ctx, db, tx, reply.ConversationID, reply.TurnID)
 }
 
@@ -289,6 +292,7 @@ func (s *Service) ControlPlan(ctx context.Context, account, conversation, key, a
 		if err != nil {
 			return err
 		}
+		store.MarkChangeAfterCommit(ctx, tx)
 		return planChanged(ctx, s.DB, tx, conversation, turn)
 	})
 	if err == nil {

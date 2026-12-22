@@ -13,6 +13,52 @@ import (
 	"clara/ent/cloud/file"
 )
 
+func TestLibraryCreatorFollowsIdentity(t *testing.T) {
+	s, db := testLibrary(t, 0)
+	ctx := t.Context()
+	check := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	team, err := s.CreateLibraryNode(ctx, "one", "folder", "Team", "root")
+	check(err)
+	acceptTestShareLink(t, ctx, s, createTestShareLink(t, ctx, s, team.ID, ShareEditor))
+	check(s.SharedMkdir(ctx, "two", team.ID, "/drafts", 0755, false))
+	check(s.SharedWrite(ctx, "two", team.ID, "/drafts/sub/file.txt", []byte("first"), 0644, true, false, ""))
+	check(s.Write(ctx, "one", "/Team/drafts/sub/file.txt", []byte("second"), 0644, false, true))
+	check(s.Rename(ctx, "one", "/Team/drafts", "/Team/notes"))
+	check(s.Copy(ctx, "one", "/Team/notes", "/Team/copy"))
+	check(s.Remove(ctx, "one", "/Team/notes", true))
+	trash, err := s.ListTrash(ctx, "one", "", 1)
+	check(err)
+	check(s.RestoreTrash(ctx, "one", trash[0].ID))
+	check(s.RemoveMember(ctx, "one", team.ID, "two"))
+	for dir, creator := range map[string]string{"notes": "two", "copy": "one"} {
+		for _, suffix := range []string{"", "/sub", "/sub/file.txt"} {
+			entry, err := s.LocateLibraryEntry(ctx, "one", LibraryLocator{Path: "/Team/" + dir + suffix})
+			check(err)
+			if entry.OwnerID != "one" || entry.OwnerName != "one" || entry.CreatorID != creator || entry.CreatorName != creator {
+				t.Fatalf("unexpected creator for %s: %+v", entry.Path, entry)
+			}
+		}
+	}
+	legacy := db.File.Create().SetAccountID("one").SetPath([]byte("/legacy")).SetMediaClass("folder").
+		SetMode(int64(fs.ModeDir | 0755)).SetModifiedAt(1).SaveX(ctx)
+	entry, err := s.LibraryEntry(ctx, "one", legacy.PublicID)
+	check(err)
+	if entry.OwnerName != "one" || entry.CreatorID != "" || entry.CreatorName != "" {
+		t.Fatalf("legacy entry attributed to an unverified creator: %+v", entry)
+	}
+	check(db.Account.DeleteOneID("two").Exec(ctx))
+	entry, err = s.LocateLibraryEntry(ctx, "one", LibraryLocator{Path: "/Team/notes/sub/file.txt"})
+	check(err)
+	if entry.OwnerName != "one" || entry.CreatorID != "two" || entry.CreatorName != "" {
+		t.Fatalf("deleted creator confused with missing attribution: %+v", entry)
+	}
+}
+
 func TestLibrarySortPagination(t *testing.T) {
 	s, db := testLibrary(t, 0)
 	ctx := t.Context()

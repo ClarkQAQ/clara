@@ -57,6 +57,9 @@ func demoManagement(call model.Call) (*model.Response, bool) {
 		if json.Unmarshal([]byte(body), &event) != nil {
 			return nil, false
 		}
+		if event.PendingPlan != nil {
+			return reply("The plan for " + event.Title + " is waiting for review.")
+		}
 		if event.Status == "waiting_for_input" {
 			if _, answered := results["demo-manager-answer"]; answered {
 				return demoText(""), true

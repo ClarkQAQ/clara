@@ -3,7 +3,7 @@ import type { BalanceEntry, BillingOrder } from '../../../rpc/cloud/v1/billing_p
 import { errorMessage } from '../../../shared/errors/errors'
 import { useErrorReporter } from '../../../shared/errors/error-provider'
 import { api } from '../../../shared/api/api'
-import { accountIdentity, accountName } from '../../../shared/lib/account-identity'
+import { accountNameWithIdentity, accountReferenceLabel } from '../../../shared/lib/account-identity'
 import { formatAccountTime, shortDateTime } from '../../../shared/lib/account-time'
 import { usePreferences } from '../../../shared/preferences/preferences-context'
 import { Dialog } from '../../../shared/ui/dialog'
@@ -40,11 +40,7 @@ function AccountFilter() {
       load={async (search, offset, signal) => {
         const {accounts, nextCursor} = await api.listAccounts({search, cursor: cursors.current[offset]}, {signal})
         if (!signal.aborted) cursors.current[offset + 1] = nextCursor
-        const options = accounts.map(account => {
-          const name = accountName(account)
-          const identity = accountIdentity(account)
-          return {value: account.id, label: name === identity ? name : name + ' · ' + identity}
-        })
+        const options = accounts.map(account => ({value: account.id, label: accountNameWithIdentity(account)}))
         if (!offset) options.unshift({value: '', label: '全部账号'})
         return {options, total: options.length, nextOffset: nextCursor ? offset + 1 : undefined}
       }} />
@@ -54,6 +50,10 @@ function AccountFilter() {
 type HistoryProps = {admin?: boolean; accountId?: string; code?: string; version?: number; view: 'orders' | 'balance' | 'redemptions'; actions?: ReactNode}
 
 type HistoryPage = {entries: BalanceEntry[]; orders: BillingOrder[]; nextCursor: string}
+
+function billingAccountLabel(row: BalanceEntry | BillingOrder) {
+  return row.accountReference ? accountReferenceLabel(row.accountReference) : row.accountId
+}
 
 export function BillingHistory({admin = false, accountId = '', code = '', version, view, actions}: HistoryProps) {
   const {timezone} = usePreferences()
@@ -185,7 +185,7 @@ export function BillingHistory({admin = false, accountId = '', code = '', versio
         cells: [
           <><strong>{balanceKindLabels[entry.kind] || entry.kind}</strong>{entry.modelAlias && <small>{entry.modelAlias}</small>}
             {toolKindLabels[entry.kind] && <small>{toolQuantityLabel(entry.kind, entry.quantity)}</small>}</>,
-          ...(showAccount ? [entry.accountId] : []),
+          ...(showAccount ? [billingAccountLabel(entry)] : []),
           <span className="billing-movement" data-credit={!entry.delta.startsWith('-')}>
             {entry.delta.startsWith('-') ? '' : '+'}{billingAmountLabel(entry.delta, entry.currency)}
           </span>,
@@ -201,7 +201,7 @@ export function BillingHistory({admin = false, accountId = '', code = '', versio
           <><strong>{order.tierName || (redemptions ? '余额' : orderKindLabels[order.kind])}</strong>
             <small>{order.tierName && !redemptions && orderKindLabels[order.kind] + ' · '}
               {order.tierName ? termLabel(order.duration) : billingAmountLabel(order.amount, order.currency)}</small></>,
-          ...(showAccount ? [order.accountId] : []),
+          ...(showAccount ? [billingAccountLabel(order)] : []),
           ...(redemptions ? [] : [order.kind === 'redeem' ? '—' : billingAmountLabel(order.due, order.currency),
             <><OrderState order={order} />{order.refundState && <small>{refundStateLabels[order.refundState]}</small>}</>]),
           formatAccountTime(order.createdAt, timezone, shortDateTime),

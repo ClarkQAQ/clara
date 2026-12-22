@@ -24,6 +24,8 @@ type File struct {
 	PublicID string `json:"public_id,omitempty"`
 	// AccountID holds the value of the "account_id" field.
 	AccountID string `json:"account_id,omitempty"`
+	// CreatorID holds the value of the "creator_id" field.
+	CreatorID string `json:"creator_id,omitempty"`
 	// Namespace holds the value of the "namespace" field.
 	Namespace string `json:"namespace,omitempty"`
 	// MediaClass holds the value of the "media_class" field.
@@ -112,7 +114,7 @@ func (*File) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case file.FieldID, file.FieldLibraryParentID, file.FieldCreatedAt, file.FieldMode, file.FieldModifiedAt, file.FieldMetaRevision:
 			values[i] = new(sql.NullInt64)
-		case file.FieldPublicID, file.FieldAccountID, file.FieldNamespace, file.FieldMediaClass, file.FieldLibrarySource, file.FieldLibraryName, file.FieldSearchPath, file.FieldDigest, file.FieldOkfHeader, file.FieldOriginConversationID, file.FieldOriginConversationTitle:
+		case file.FieldPublicID, file.FieldAccountID, file.FieldCreatorID, file.FieldNamespace, file.FieldMediaClass, file.FieldLibrarySource, file.FieldLibraryName, file.FieldSearchPath, file.FieldDigest, file.FieldOkfHeader, file.FieldOriginConversationID, file.FieldOriginConversationTitle:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -146,6 +148,12 @@ func (_m *File) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field account_id", values[i])
 			} else if value.Valid {
 				_m.AccountID = value.String
+			}
+		case file.FieldCreatorID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field creator_id", values[i])
+			} else if value.Valid {
+				_m.CreatorID = value.String
 			}
 		case file.FieldNamespace:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -315,6 +323,9 @@ func (_m *File) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("account_id=")
 	builder.WriteString(_m.AccountID)
+	builder.WriteString(", ")
+	builder.WriteString("creator_id=")
+	builder.WriteString(_m.CreatorID)
 	builder.WriteString(", ")
 	builder.WriteString("namespace=")
 	builder.WriteString(_m.Namespace)

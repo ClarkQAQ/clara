@@ -1,5 +1,5 @@
 import { tokenKey } from '../shared/api/browser-session'
-import { accountIdentity } from '../shared/lib/account-identity'
+import { accountNameWithIdentity } from '../shared/lib/account-identity'
 import { deviceSettingsPath, settingsPath } from '../features/settings/settings-route'
 import { AppNotices } from './shell/app-notices'
 import { PwaProvider } from './pwa/pwa'
@@ -50,7 +50,7 @@ function App(startup: AppStartup) {
   </main>
   if (loading) return <main className="login" aria-busy="true"><ClaraMark /></main>
   if (canonicalPagePath(path) === appPages.shareInvite) return <ShareLanding key={`${inviteToken ?? ''}:${account?.id ?? ''}`}
-    token={inviteToken} identity={account ? accountIdentity(account) : undefined}
+    token={inviteToken} identity={account ? accountNameWithIdentity(account) : undefined}
     login={<Login onLogin={signedIn} notice={linkError} inviteToken={inviteToken} initialMfaChallenge={pendingMfa.current}
       cancelInitialMfa={() => { pendingMfa.current = null }} />}
     open={destination => {
@@ -65,7 +65,7 @@ function App(startup: AppStartup) {
     }} />
   if (!account) return <Login onLogin={signedIn} notice={linkError} initialMfaChallenge={pendingMfa.current}
     cancelInitialMfa={() => { pendingMfa.current = null }} />
-  if (canonicalPagePath(path) === appPages.desktopAuthorize) return <DesktopAuthorization identity={accountIdentity(account)} mark={<ClaraMark />} />
+  if (canonicalPagePath(path) === appPages.desktopAuthorize) return <DesktopAuthorization identity={accountNameWithIdentity(account)} mark={<ClaraMark />} />
   return <UploadTasksProvider key={account.id}><Shell account={account} setAccount={setAccount} workspaceHash={workspaceHash.current}
       updateWorkspace={updateWorkspace} admin={inAdmin?section??rememberedAdminSection():undefined}
       openAdmin={next=>navigateManagement(adminPath(next))} settings={settings}

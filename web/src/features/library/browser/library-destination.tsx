@@ -2,6 +2,7 @@ import type { NodeList } from './use-library-entries'
 import { useEffect, useRef, useState } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { NodeIcon } from './library-node-icon'
+import { LibraryName } from '../library-name'
 import { errorMessage } from '../../../shared/errors/errors'
 import { Dialog } from '../../../shared/ui/dialog'
 import { libraryJSON, libraryNodeTitle, mutation, type LibraryNode } from '../library-nodes'
@@ -120,7 +121,7 @@ export function LibraryDestination({
           {rows.map((n) => (
             <button type="button" key={n.id} className="nav-row" disabled={busy} onClick={() => chooseFolder([...trail, n])}>
               <NodeIcon kind={n.kind} />
-              {n.name}
+              <LibraryName name={n.name} sharing={n.sharing} />
               <ChevronRight />
             </button>
           ))}

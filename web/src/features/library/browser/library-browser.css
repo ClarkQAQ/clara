@@ -4,6 +4,7 @@
   flex-wrap: wrap;
   gap: 4px 12px;
 }
+.node-browser h1 .node-name { white-space: normal; }
 .library-storage-usage {
   color: var(--muted);
   font-size: .93rem;
@@ -24,12 +25,32 @@
   }
 }
 .node-browser {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 0;
   flex: 1;
   padding-block-end: max(24px, env(safe-area-inset-bottom));
 }
+.library-drop-target {
+  position: absolute;
+  inset: 12px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  pointer-events: none;
+  border: 2px dashed var(--accent);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--base) 92%, transparent);
+  text-align: center;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+.library-drop-target svg { width: 32px; height: 32px; color: var(--accent); }
 .node-browser:has(> .node-results > .library-file-selection-region) { padding-block-end: 0; }
 .node-browser > :not(.node-results) { flex-shrink: 0; }
 .node-results {
@@ -50,7 +71,7 @@
 .node-view-tools,
 .node-layout-switch,
 .node-item,
-.node-owner,
+.node-creator,
 .node-row-actions,
 .node-details header,
 .skill-editor > aside header,
@@ -78,6 +99,7 @@
   color: var(--muted);
 }
 .node-crumbs span { min-width: 0; gap: 4px; }
+.folder-picker { min-width: 0; }
 .node-crumbs button {
   min-width: 0;
   overflow: hidden;

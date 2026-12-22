@@ -15,6 +15,9 @@ export type LibraryNode = ImagePreview & {
   role: string
   ownerId: string
   ownerName: string
+  creatorId: string
+  creatorName: string
+  sharing?: 'outgoing' | 'incoming'
   createdAt: number
   modifiedAt: number
   size: number
@@ -47,10 +50,14 @@ export const librarySourceLabels: Record<string, string> = { created: '创建', 
 export function libraryNodeTitle(node: Pick<LibraryNode, 'name' | 'title'>) {
   return node.title || node.name
 }
+export function libraryCreatorLabel(node: LibraryNode) {
+  const name = node.creatorId ? node.creatorName : node.ownerName
+  return name || unknownLibraryOwner
+}
 export function librarySearchDescription(node: LibraryNode) {
   const path = node.role === 'owner' ? node.path : node.relativePath
   const folder = path?.includes('/') && path.slice(0, path.lastIndexOf('/'))
-  return [nodeLabels[node.kind] || '文件', node.role !== 'owner' && node.ownerName, folder].filter(Boolean).join(' · ')
+  return [nodeLabels[node.kind] || '文件', libraryCreatorLabel(node), folder].filter(Boolean).join(' · ')
 }
 export async function libraryJSON<T>(
   resource: string,

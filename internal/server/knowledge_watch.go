@@ -1,7 +1,6 @@
 package server
 
 import (
-	"cmp"
 	"context"
 	"io/fs"
 	"regexp"
@@ -12,7 +11,6 @@ import (
 
 	"clara/internal/knowledge"
 	v1 "clara/internal/rpc/cloud/v1"
-	store "clara/internal/store/cloud"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -145,8 +143,7 @@ func (s *Server) WatchPage(ctx context.Context, req *connect.Request[v1.WatchKno
 	if err := s.Knowledge.AuthorizeReference(ctx, s.Knowledge.DB.Client, account.ID, msg.PageId, false); err != nil {
 		return s.rpcError(ctx, err)
 	}
-	name := cmp.Or(store.EffectiveDisplayName(account.DisplayName, account.Email), account.ID)
-	peer, leave := s.pagePresence.join(msg.PageId, msg.ClientId, name)
+	peer, leave := s.pagePresence.join(msg.PageId, msg.ClientId, account.EffectiveDisplayName())
 	defer leave()
 	// Agent and Web saves wake the stream directly. Poll for other file
 	// clients and permission changes, including moves and revocations.

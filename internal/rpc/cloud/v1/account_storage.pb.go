@@ -156,8 +156,9 @@ func (x *StorageMemberKey) GetAccountId() string {
 type StorageMember struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	AccountId string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	Name      string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Email     string                 `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
+	// Effective display name of the member.
+	Name  string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Email string `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
 	// owner, editor, or viewer.
 	Role          string `protobuf:"bytes,4,opt,name=role,proto3" json:"role,omitempty"`
 	Invited       bool   `protobuf:"varint,5,opt,name=invited,proto3" json:"invited,omitempty"`
@@ -336,10 +337,11 @@ func (x *UpdateStorageMemberRequest) GetRole() string {
 }
 
 type StorageShare struct {
-	state     protoimpl.MessageState `protogen:"open.v1"`
-	EntryId   string                 `protobuf:"bytes,1,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
-	Name      string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	OwnerName string                 `protobuf:"bytes,3,opt,name=owner_name,json=ownerName,proto3" json:"owner_name,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	EntryId string                 `protobuf:"bytes,1,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
+	Name    string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// Effective display name of the owner.
+	OwnerName string `protobuf:"bytes,3,opt,name=owner_name,json=ownerName,proto3" json:"owner_name,omitempty"`
 	// editor or viewer.
 	Role      string `protobuf:"bytes,4,opt,name=role,proto3" json:"role,omitempty"`
 	Directory bool   `protobuf:"varint,5,opt,name=directory,proto3" json:"directory,omitempty"`

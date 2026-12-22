@@ -55,6 +55,7 @@ type ScopedStore struct {
 	*storage
 	kind                  Scope
 	conversation          string
+	creatorID             string
 	batchChanges, changed bool
 }
 

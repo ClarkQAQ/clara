@@ -1,14 +1,17 @@
 package agent
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
 	ent "clara/ent/cloud"
+	"clara/ent/cloud/conversationplan"
 	"clara/ent/cloud/delegation"
 	"clara/ent/cloud/message"
 	"clara/ent/cloud/residentagent"
@@ -24,7 +27,7 @@ import (
 
 type dispatchSource struct {
 	Agent, Run, Call string
-	Approve          bool
+	Approve, Revise  bool
 }
 
 func (d dispatchSource) ID() string {
@@ -32,10 +35,12 @@ func (d dispatchSource) ID() string {
 }
 
 type DispatchReceipt struct {
-	ID        string `json:"dispatch_id"`
-	MessageID string `json:"message_id"`
-	TurnID    string `json:"turn_id,omitempty"`
-	Status    string `json:"status"`
+	ID           string       `json:"dispatch_id"`
+	MessageID    string       `json:"message_id"`
+	TurnID       string       `json:"turn_id,omitempty"`
+	Status       string       `json:"status"`
+	PendingPlan  *managedPlan `json:"pending_plan,omitempty"`
+	QueueVersion int64        `json:"queue_version,omitempty"`
 }
 
 type DelegationEvent struct {
@@ -46,6 +51,8 @@ type DelegationEvent struct {
 	MessageID        string              `json:"message_id"`
 	Status           string              `json:"status"`
 	Read             bool                `json:"read"`
+	PendingPlan      *managedPlan        `json:"pending_plan,omitempty"`
+	Plan             *managedPlan        `json:"plan,omitempty"`
 	Answer           string              `json:"answer,omitempty"`
 	Error            string              `json:"error,omitempty"`
 	Attachments      []MessageAttachment `json:"attachments,omitempty"`
@@ -54,7 +61,7 @@ type DelegationEvent struct {
 }
 
 func (s *Service) dispatchMessage(ctx context.Context, j job, call string, in manageInput) (DispatchReceipt, error) {
-	source := &dispatchSource{Agent: j.conversation, Run: j.turn, Call: call, Approve: in.Action == "approve_plan"}
+	source := &dispatchSource{Agent: j.conversation, Run: j.turn, Call: call, Approve: in.Action == "approve_plan", Revise: in.Action == "revise_plan"}
 	result := DispatchReceipt{ID: source.ID()}
 	if call == "" {
 		return result, ErrInvalid
@@ -64,10 +71,13 @@ func (s *Service) dispatchMessage(ctx context.Context, j job, call string, in ma
 		mode = "queue"
 	}
 	text, reply := in.Text, in.ReplyTo
-	if source.Approve {
-		text, reply, mode = defaultApprovalText, in.MessageID, "steer"
+	if source.Approve || source.Revise {
+		reply, mode = in.MessageID, "steer"
 		if reply == "" {
 			return result, ErrInvalid
+		}
+		if source.Approve {
+			text = defaultApprovalText
 		}
 	}
 	paths := make([]string, len(in.Attachments))
@@ -83,15 +93,19 @@ func (s *Service) dispatchMessage(ctx context.Context, j job, call string, in ma
 		}
 	}
 	value, err := s.submit(ctx, j.account, in.ID, SubmitInput{Text: text, ReplyTo: reply, RequestID: source.ID(), Mode: mode, Paths: paths, QueueAction: in.QueueAction, QueueVersion: in.QueueVersion}, source)
-	if value.dispatchID != "" {
-		result.ID = value.dispatchID
+	if value.dispatch != nil {
+		return *value.dispatch, err
 	}
 	result.MessageID, result.TurnID, result.Status = value.MessageID, value.TurnID, value.Status
 	return result, err
 }
 
-func dispatchHash(conversation string, raw []byte, approve bool) string {
-	return fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%s\x00%t\x00%s", conversation, approve, raw))))
+func (d dispatchSource) hash(conversation string, raw []byte) string {
+	kind := strconv.FormatBool(d.Approve)
+	if d.Revise {
+		kind = "revise"
+	}
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%s\x00%s\x00%s", conversation, kind, raw))))
 }
 
 func delegationEvent(ctx context.Context, db *store.Store, tx *ent.Tx, eventID, owner string, event DelegationEvent) error {
@@ -100,6 +114,14 @@ func delegationEvent(ctx context.Context, db *store.Store, tx *ent.Tx, eventID, 
 		return err
 	}
 	event.Error, _ = apperror.Decode(event.Error)
+	if plan := cmp.Or(event.PendingPlan, event.Plan); plan != nil {
+		refs, err := loadModelMessageReferences(ctx, tx.Message.Query().Where(message.ConversationIDEQ(event.ConversationID)), []string{plan.MessageID})
+		if err != nil {
+			return err
+		}
+		event.Plan = event.Plan.forModel(refs)
+		event.PendingPlan = event.PendingPlan.forModel(refs)
+	}
 	modelEvent, err := json.Marshal(event)
 	if err != nil {
 		return err
@@ -136,6 +158,36 @@ func delegationEvent(ctx context.Context, db *store.Store, tx *ent.Tx, eventID, 
 	return err
 }
 
+// A proposal can block Clara's queued input even when the active turn was
+// started by the user. A read delegation already gets the proposal on completion.
+func notifyQueuedPlan(ctx context.Context, db *store.Store, tx *ent.Tx, reply *ent.Message, plan *ent.ConversationPlan) error {
+	pending := tx.Delegation.Query().Where(delegation.TargetIDEQ(reply.ConversationID), delegation.StatusEQ("pending"),
+		delegation.TurnIDIn("", reply.TurnID))
+	first, err := pending.Clone().Order(ent.Asc(delegation.FieldCreatedAt, delegation.FieldID)).First(ctx)
+	if err != nil {
+		return ent.MaskNotFound(err)
+	}
+	keys, err := pending.Where(delegation.TurnIDEQ(reply.TurnID)).Select(delegation.FieldMessageID).Strings(ctx)
+	if err != nil {
+		return err
+	}
+	for batch := range slices.Chunk(keys, 200) {
+		delivered, err := tx.TurnInput.Query().Where(turninput.DeliveredEQ(true),
+			turninput.HasMessageWith(message.KeyIn(batch...))).Exist(ctx)
+		if err != nil || delivered {
+			return err
+		}
+	}
+	chat, err := tx.Conversation.Get(ctx, reply.ConversationID)
+	if err != nil {
+		return err
+	}
+	return delegationEvent(ctx, db, tx, plan.ID+":pending_plan", first.SourceAgentID, DelegationEvent{
+		DispatchID: first.ID, ConversationID: chat.ID, Title: chat.Title, MessageID: first.MessageID,
+		Status: "waiting_for_plan", PendingPlan: describeManagedPlan(plan, chat.PlanMode, true),
+	})
+}
+
 func finishDelegations(ctx context.Context, db *store.Store, tx *ent.Tx, turn, status, answer, detail string, continuationSequence int64) error {
 	rows, err := tx.Delegation.Query().Where(delegation.TurnIDEQ(turn), delegation.StatusEQ("pending")).
 		Order(delegation.ByID()).All(ctx)
@@ -145,6 +197,20 @@ func finishDelegations(ctx context.Context, db *store.Store, tx *ent.Tx, turn, s
 	files, err := turnAttachments(ctx, tx, turn)
 	if err != nil {
 		return err
+	}
+	target, err := tx.Conversation.Get(ctx, rows[0].TargetID)
+	if err != nil && !ent.IsNotFound(err) {
+		return err
+	}
+	var plan *managedPlan
+	if target != nil {
+		row, err := tx.ConversationPlan.Query().Where(conversationplan.ConversationIDEQ(target.ID),
+			conversationplan.Or(conversationplan.IDEQ(answerMessageKey(turn)), conversationplan.TurnIDEQ(turn))).
+			Select(conversationplan.FieldState, conversationplan.FieldTurnID, conversationplan.FieldSummary).Only(ctx)
+		if err != nil && !ent.IsNotFound(err) {
+			return err
+		}
+		plan = describeManagedPlan(row, target.PlanMode, status != "interrupted")
 	}
 	for _, row := range rows {
 		read, err := tx.TurnInput.Query().Where(turninput.DeliveredEQ(true),
@@ -159,10 +225,6 @@ func finishDelegations(ctx context.Context, db *store.Store, tx *ent.Tx, turn, s
 			continue
 		}
 		title := row.TargetTitle
-		target, err := tx.Conversation.Get(ctx, row.TargetID)
-		if err != nil && !ent.IsNotFound(err) {
-			return err
-		}
 		if target != nil {
 			title = target.Title
 		}
@@ -172,6 +234,11 @@ func finishDelegations(ctx context.Context, db *store.Store, tx *ent.Tx, turn, s
 		}
 		if read {
 			event.Attachments = files
+			if plan != nil && plan.State == planPending {
+				event.PendingPlan = plan
+			} else {
+				event.Plan = plan
+			}
 		} else {
 			event.Status, event.Answer, event.Error = "canceled", "", storedStatus("delegation_input_unread", "The run ended before the delegation was read.")
 		}
@@ -301,18 +368,50 @@ func readDelegationReceipt(ctx context.Context, client *ent.Client, pending *ent
 			return result, err
 		}
 	}
+	if err := result.readQueueState(ctx, client, pending.TargetID); err != nil {
+		return result, err
+	}
 	return result, nil
 }
 
+func (r *DispatchReceipt) readQueueState(ctx context.Context, client *ent.Client, owner string) error {
+	if r.Status != "queued" {
+		return nil
+	}
+	chat, err := client.Conversation.Get(ctx, owner)
+	if err != nil {
+		return err
+	}
+	r.QueueVersion = chat.QueueVersion
+	pending, err := pendingConversationPlan(ctx, client, chat)
+	if err != nil || pending == nil {
+		return err
+	}
+	actionable, err := planActionsEnabled(ctx, client, chat)
+	if err != nil {
+		return err
+	}
+	r.PendingPlan = describeManagedPlan(pending, chat.PlanMode, actionable)
+	return nil
+}
+
 func modelDispatchReceipt(ctx context.Context, query *ent.MessageQuery, receipt DispatchReceipt) (DispatchReceipt, error) {
-	if receipt.MessageID == "" || strings.HasPrefix(receipt.MessageID, "msg_") {
+	var keys []string
+	if receipt.PendingPlan != nil {
+		keys = append(keys, receipt.PendingPlan.MessageID)
+	}
+	if receipt.MessageID != "" && !strings.HasPrefix(receipt.MessageID, "msg_") {
+		keys = append(keys, receipt.MessageID)
+	}
+	if len(keys) == 0 {
 		return receipt, nil
 	}
-	refs, err := loadModelMessageReferences(ctx, query, []string{receipt.MessageID})
+	refs, err := loadModelMessageReferences(ctx, query, keys)
 	if err != nil {
 		return receipt, err
 	}
 	receipt.MessageID = refs.reference(receipt.MessageID)
+	receipt.PendingPlan = receipt.PendingPlan.forModel(refs)
 	return receipt, nil
 }
 
@@ -327,7 +426,7 @@ func recoverDispatches(ctx context.Context, reader *ent.Client, run string, stat
 				continue
 			}
 			var in manageInput
-			if json.Unmarshal([]byte(call.Input), &in) != nil || (in.Action != "send" && in.Action != "approve_plan") {
+			if json.Unmarshal([]byte(call.Input), &in) != nil || (in.Action != "send" && in.Action != "approve_plan" && in.Action != "revise_plan") {
 				continue
 			}
 			saved, err := reader.Delegation.Query().Where(delegation.SourceRunIDEQ(run), delegation.CallIDEQ(call.ToolCallID)).Only(ctx)

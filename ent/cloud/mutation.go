@@ -10146,6 +10146,7 @@ type ArchiveJobMutation struct {
 	addupdated_at  *int64
 	expires_at     *int64
 	addexpires_at  *int64
+	cleared        *bool
 	clearedFields  map[string]struct{}
 	account        *string
 	clearedaccount bool
@@ -10902,6 +10903,42 @@ func (m *ArchiveJobMutation) ResetExpiresAt() {
 	m.addexpires_at = nil
 }
 
+// SetCleared sets the "cleared" field.
+func (m *ArchiveJobMutation) SetCleared(b bool) {
+	m.cleared = &b
+}
+
+// Cleared returns the value of the "cleared" field in the mutation.
+func (m *ArchiveJobMutation) Cleared() (r bool, exists bool) {
+	v := m.cleared
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCleared returns the old "cleared" field's value of the ArchiveJob entity.
+// If the ArchiveJob object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ArchiveJobMutation) OldCleared(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCleared is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCleared requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCleared: %w", err)
+	}
+	return oldValue.Cleared, nil
+}
+
+// ResetCleared resets all changes to the "cleared" field.
+func (m *ArchiveJobMutation) ResetCleared() {
+	m.cleared = nil
+}
+
 // ClearAccount clears the "account" edge to the Account entity.
 func (m *ArchiveJobMutation) ClearAccount() {
 	m.clearedaccount = true
@@ -10963,7 +11000,7 @@ func (m *ArchiveJobMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ArchiveJobMutation) Fields() []string {
-	fields := make([]string, 0, 14)
+	fields := make([]string, 0, 15)
 	if m.account != nil {
 		fields = append(fields, archivejob.FieldAccountID)
 	}
@@ -11006,6 +11043,9 @@ func (m *ArchiveJobMutation) Fields() []string {
 	if m.expires_at != nil {
 		fields = append(fields, archivejob.FieldExpiresAt)
 	}
+	if m.cleared != nil {
+		fields = append(fields, archivejob.FieldCleared)
+	}
 	return fields
 }
 
@@ -11042,6 +11082,8 @@ func (m *ArchiveJobMutation) Field(name string) (ent.Value, bool) {
 		return m.UpdatedAt()
 	case archivejob.FieldExpiresAt:
 		return m.ExpiresAt()
+	case archivejob.FieldCleared:
+		return m.Cleared()
 	}
 	return nil, false
 }
@@ -11079,6 +11121,8 @@ func (m *ArchiveJobMutation) OldField(ctx context.Context, name string) (ent.Val
 		return m.OldUpdatedAt(ctx)
 	case archivejob.FieldExpiresAt:
 		return m.OldExpiresAt(ctx)
+	case archivejob.FieldCleared:
+		return m.OldCleared(ctx)
 	}
 	return nil, fmt.Errorf("unknown ArchiveJob field %s", name)
 }
@@ -11185,6 +11229,13 @@ func (m *ArchiveJobMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetExpiresAt(v)
+		return nil
+	case archivejob.FieldCleared:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCleared(v)
 		return nil
 	}
 	return fmt.Errorf("unknown ArchiveJob field %s", name)
@@ -11363,6 +11414,9 @@ func (m *ArchiveJobMutation) ResetField(name string) error {
 		return nil
 	case archivejob.FieldExpiresAt:
 		m.ResetExpiresAt()
+		return nil
+	case archivejob.FieldCleared:
+		m.ResetCleared()
 		return nil
 	}
 	return fmt.Errorf("unknown ArchiveJob field %s", name)
@@ -45983,6 +46037,7 @@ type FileMutation struct {
 	typ                       string
 	id                        *int64
 	public_id                 *string
+	creator_id                *string
 	namespace                 *string
 	media_class               *string
 	library_source            *string
@@ -46204,6 +46259,42 @@ func (m *FileMutation) OldAccountID(ctx context.Context) (v string, err error) {
 // ResetAccountID resets all changes to the "account_id" field.
 func (m *FileMutation) ResetAccountID() {
 	m.account = nil
+}
+
+// SetCreatorID sets the "creator_id" field.
+func (m *FileMutation) SetCreatorID(s string) {
+	m.creator_id = &s
+}
+
+// CreatorID returns the value of the "creator_id" field in the mutation.
+func (m *FileMutation) CreatorID() (r string, exists bool) {
+	v := m.creator_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatorID returns the old "creator_id" field's value of the File entity.
+// If the File object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FileMutation) OldCreatorID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatorID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatorID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatorID: %w", err)
+	}
+	return oldValue.CreatorID, nil
+}
+
+// ResetCreatorID resets all changes to the "creator_id" field.
+func (m *FileMutation) ResetCreatorID() {
+	m.creator_id = nil
 }
 
 // SetNamespace sets the "namespace" field.
@@ -47146,12 +47237,15 @@ func (m *FileMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *FileMutation) Fields() []string {
-	fields := make([]string, 0, 21)
+	fields := make([]string, 0, 22)
 	if m.public_id != nil {
 		fields = append(fields, file.FieldPublicID)
 	}
 	if m.account != nil {
 		fields = append(fields, file.FieldAccountID)
+	}
+	if m.creator_id != nil {
+		fields = append(fields, file.FieldCreatorID)
 	}
 	if m.namespace != nil {
 		fields = append(fields, file.FieldNamespace)
@@ -47222,6 +47316,8 @@ func (m *FileMutation) Field(name string) (ent.Value, bool) {
 		return m.PublicID()
 	case file.FieldAccountID:
 		return m.AccountID()
+	case file.FieldCreatorID:
+		return m.CreatorID()
 	case file.FieldNamespace:
 		return m.Namespace()
 	case file.FieldMediaClass:
@@ -47273,6 +47369,8 @@ func (m *FileMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldPublicID(ctx)
 	case file.FieldAccountID:
 		return m.OldAccountID(ctx)
+	case file.FieldCreatorID:
+		return m.OldCreatorID(ctx)
 	case file.FieldNamespace:
 		return m.OldNamespace(ctx)
 	case file.FieldMediaClass:
@@ -47333,6 +47431,13 @@ func (m *FileMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetAccountID(v)
+		return nil
+	case file.FieldCreatorID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatorID(v)
 		return nil
 	case file.FieldNamespace:
 		v, ok := value.(string)
@@ -47611,6 +47716,9 @@ func (m *FileMutation) ResetField(name string) error {
 		return nil
 	case file.FieldAccountID:
 		m.ResetAccountID()
+		return nil
+	case file.FieldCreatorID:
+		m.ResetCreatorID()
 		return nil
 	case file.FieldNamespace:
 		m.ResetNamespace()
@@ -80218,6 +80326,7 @@ type TrashFileMutation struct {
 	typ                       string
 	id                        *int64
 	public_id                 *string
+	creator_id                *string
 	media_class               *string
 	library_parent_id         *int64
 	addlibrary_parent_id      *int64
@@ -80423,6 +80532,42 @@ func (m *TrashFileMutation) OldItemID(ctx context.Context) (v string, err error)
 // ResetItemID resets all changes to the "item_id" field.
 func (m *TrashFileMutation) ResetItemID() {
 	m.item = nil
+}
+
+// SetCreatorID sets the "creator_id" field.
+func (m *TrashFileMutation) SetCreatorID(s string) {
+	m.creator_id = &s
+}
+
+// CreatorID returns the value of the "creator_id" field in the mutation.
+func (m *TrashFileMutation) CreatorID() (r string, exists bool) {
+	v := m.creator_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatorID returns the old "creator_id" field's value of the TrashFile entity.
+// If the TrashFile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TrashFileMutation) OldCreatorID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatorID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatorID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatorID: %w", err)
+	}
+	return oldValue.CreatorID, nil
+}
+
+// ResetCreatorID resets all changes to the "creator_id" field.
+func (m *TrashFileMutation) ResetCreatorID() {
+	m.creator_id = nil
 }
 
 // SetMediaClass sets the "media_class" field.
@@ -81228,12 +81373,15 @@ func (m *TrashFileMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *TrashFileMutation) Fields() []string {
-	fields := make([]string, 0, 17)
+	fields := make([]string, 0, 18)
 	if m.public_id != nil {
 		fields = append(fields, trashfile.FieldPublicID)
 	}
 	if m.item != nil {
 		fields = append(fields, trashfile.FieldItemID)
+	}
+	if m.creator_id != nil {
+		fields = append(fields, trashfile.FieldCreatorID)
 	}
 	if m.media_class != nil {
 		fields = append(fields, trashfile.FieldMediaClass)
@@ -81292,6 +81440,8 @@ func (m *TrashFileMutation) Field(name string) (ent.Value, bool) {
 		return m.PublicID()
 	case trashfile.FieldItemID:
 		return m.ItemID()
+	case trashfile.FieldCreatorID:
+		return m.CreatorID()
 	case trashfile.FieldMediaClass:
 		return m.MediaClass()
 	case trashfile.FieldLibraryParentID:
@@ -81335,6 +81485,8 @@ func (m *TrashFileMutation) OldField(ctx context.Context, name string) (ent.Valu
 		return m.OldPublicID(ctx)
 	case trashfile.FieldItemID:
 		return m.OldItemID(ctx)
+	case trashfile.FieldCreatorID:
+		return m.OldCreatorID(ctx)
 	case trashfile.FieldMediaClass:
 		return m.OldMediaClass(ctx)
 	case trashfile.FieldLibraryParentID:
@@ -81387,6 +81539,13 @@ func (m *TrashFileMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetItemID(v)
+		return nil
+	case trashfile.FieldCreatorID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatorID(v)
 		return nil
 	case trashfile.FieldMediaClass:
 		v, ok := value.(string)
@@ -81637,6 +81796,9 @@ func (m *TrashFileMutation) ResetField(name string) error {
 		return nil
 	case trashfile.FieldItemID:
 		m.ResetItemID()
+		return nil
+	case trashfile.FieldCreatorID:
+		m.ResetCreatorID()
 		return nil
 	case trashfile.FieldMediaClass:
 		m.ResetMediaClass()

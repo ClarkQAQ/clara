@@ -92,7 +92,7 @@
   font-weight: 400;
   color: var(--foreground);
 }
-.grid-caption svg { width: 14px; height: 14px; flex: none; }
+.grid-caption > svg { width: 14px; height: 14px; flex: none; }
 .grid-stack { position: absolute; inset: 0; }
 .grid-stack > span {
   position: absolute;

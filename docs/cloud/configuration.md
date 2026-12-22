@@ -147,8 +147,8 @@ Cloud enables `ffmpeg` and `ffprobe` by default. Set `FFMPEG_ENABLED=false` and 
 - Runtime logs go to stderr and are colored by level in interactive terminals. `STD_LOG_LEVEL` defaults to `info`, and `DEBUG=true` enables local debug logging. Set `LOG_FILE` to also write JSON logs. The deployment handles log rotation.
 - Set `GLUGLOG_ENDPOINT` to batch runtime logs to Gluglog. `GLUGLOG_TENANT_ID` defaults to `default`. `GLUGLOG_LEVEL` controls the upload level independently and defaults to `info`.
 
-### ZIP storage
+### Archive storage
 
-The worker uses `DATA_ROOT/archives/<job-id>` for uploaded parts, expanded data, ZIP output, central records and a SQLite index. Allow disk space for compressed and expanded data at the same time. S3 deployments also cache the completed archive in `.transfers/archives/`. Select the existing S3 relay or presigned upload mode and relay or redirect download mode. Direct browser part uploads require a CORS policy exposing the `ETag` response header.
+The worker uses `DATA_ROOT/archives/<job-id>` for uploaded parts, source references, expanded data, archive output, central records and a SQLite index. Allow disk space for compressed and expanded data at the same time. S3 deployments cache imports and exports in `.transfers/archives/`. Extracting a stored file reads the existing object without uploading another copy to S3. Select the existing S3 relay or presigned upload mode and relay or redirect download mode. Direct browser part uploads require a CORS policy exposing the `ETag` response header.
 
 The worker requeues interrupted jobs at startup. Completed results, failed jobs, and inactive uploads expire after `BLOB_GRACE` (24 hours by default). Cancelled jobs are eligible immediately. Cleanup runs at minute intervals between jobs and retries later on failure. An open download, an active worker, or a pending conflict decision keeps the relevant data available. Reissue a download ticket from the job while the result is cached.

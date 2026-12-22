@@ -114,7 +114,7 @@ func TestArchiveS3CompletionRecovery(t *testing.T) {
 				completed.Store(tc.uploaded)
 			}
 			task := archiveTask{Store: store, job: job, dir: store.archiveDir(job.ID)}
-			f, err := task.sourceZIP(ctx)
+			f, err := task.sourceZIP(ctx, LibraryEntry{})
 			if tc.wrongSize {
 				if !errors.Is(err, io.ErrUnexpectedEOF) {
 					t.Fatalf("accepted wrong object size: %v", err)
@@ -252,6 +252,14 @@ func TestArchiveS3(t *testing.T) {
 	lock.Lock()
 	reject = true
 	lock.Unlock()
+	check(store.Write(ctx, "one", "/stored.zip", zipFixture(t, 1), 0600, false, false))
+	stored, err := store.Stat(ctx, "one", "/stored.zip")
+	check(err)
+	extract, err := store.CreateArchive(ctx, "one", ArchiveRequest{Operation: "extract", IDs: []string{stored.ID}})
+	check(err)
+	check(store.runArchive(ctx, extract))
+	_, err = store.Stat(ctx, "one", "/stored/file000000.txt")
+	check(err)
 	if err = store.runArchive(ctx, export); err == nil {
 		t.Fatal("reported success for failed S3 upload")
 	}

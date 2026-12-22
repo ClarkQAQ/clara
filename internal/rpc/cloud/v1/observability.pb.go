@@ -513,12 +513,12 @@ func (x *ListAuditResponse) GetNextBefore() int64 {
 	return 0
 }
 
-// AccountReference identifies an account in logs, audit records, and feedback.
+// AccountReference identifies an account in administrative views.
 type AccountReference struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Account ID.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// Account display name or email. Deleted accounts may use a historical label.
+	// Effective display name. Deleted accounts may use a historical label.
 	Label string `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
 	// True when the original account no longer exists.
 	Deleted            bool `protobuf:"varint,3,opt,name=deleted,proto3" json:"deleted,omitempty"`

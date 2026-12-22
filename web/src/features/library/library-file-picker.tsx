@@ -4,7 +4,8 @@ import { Dialog } from '../../shared/ui/dialog'
 import { isComposerFile, listComposerFiles, useComposerLibrary, type ComposerLibrarySelection } from '../chat/composer/attachments/composer-library'
 import { useCursor } from '../../shared/lib/use-cursor'
 import { NodeIcon } from './browser/library-node-icon'
-import { libraryNodeTitle, nodeLabels, type LibraryNode } from './library-nodes'
+import { libraryCreatorLabel, libraryNodeTitle, nodeLabels, type LibraryNode } from './library-nodes'
+import { LibraryName } from './library-name'
 import { TooltipButton } from '../../shared/ui/tooltip'
 
 export function LibraryFilePicker({ close, pick }: { close: () => void; pick: (selection: ComposerLibrarySelection) => void }) {
@@ -62,9 +63,11 @@ export function LibraryFilePicker({ close, pick }: { close: () => void; pick: (s
         return <div className="library-picker-row" key={node.id}>
           <button type="button" className="nav-row" aria-pressed={browse ? undefined : checked}
             onClick={event => browse ? open(node) : choose(node, event.ctrlKey || event.metaKey)}>
-            <NodeIcon kind={node.kind} /><span className="file-picker-name">{title}<small>
-              {[nodeLabels[node.kind] ?? '文件', term && node.ownerName].filter(Boolean).join(' · ')}
-            </small></span>
+            <NodeIcon kind={node.kind} />
+            <span className="file-picker-name">
+              <LibraryName name={title} sharing={node.sharing} />
+              <small>{nodeLabels[node.kind] ?? '文件'} · {libraryCreatorLabel(node)}</small>
+            </span>
             {browse ? <ChevronRight aria-hidden="true" /> : checked && <Check aria-hidden="true" />}
           </button>
           {selectableFolder && !selected && <TooltipButton type="button" className="icon" label={'添加文件夹 ' + title}

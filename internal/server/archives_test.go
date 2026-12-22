@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -24,6 +25,55 @@ import (
 	"clara/internal/testutil/postgresfixture"
 	"clara/internal/testutil/sharefixture"
 )
+
+func TestClearArchiveHistory(t *testing.T) {
+	f := testLibrary(t, 0)
+	ctx := t.Context()
+	db := f.app.Auth.DB
+	var jobs []*ent.ArchiveJobCreate
+	add := func(actor, id, state string) {
+		jobs = append(jobs, db.ArchiveJob.Create().SetID(id).SetAccountID(actor).
+			SetName("files.zip").SetOperation("import").SetState(state).SetCreatedAt(1).SetUpdatedAt(1))
+	}
+	for i := range 54 {
+		add("one", strconv.Itoa(i), "done")
+	}
+	add("one", "failed", "failed")
+	add("one", "cancelled", "cancelled")
+	for _, state := range []string{"queued", "running", "waiting", "uploading"} {
+		add("one", state, state)
+	}
+	add("two", "other", "done")
+	if err := db.ArchiveJob.CreateBulk(jobs...).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	const endpoint = "/api/library/archives"
+	list := func(actor string) []*ent.ArchiveJob {
+		var rows []*ent.ArchiveJob
+		response := f.request(t, actor, "GET", endpoint, nil, 200)
+		if err := json.Unmarshal(response.Body.Bytes(), &rows); err != nil {
+			t.Fatal(err)
+		}
+		return rows
+	}
+	for _, want := range []string{"56", "0"} {
+		response := f.request(t, "one", "POST", endpoint+"?action=clear", nil, 200)
+		if got := strings.TrimSpace(response.Body.String()); got != want {
+			t.Fatalf("cleared %s jobs, want %s", got, want)
+		}
+	}
+	if rows := list("one"); len(rows) != 4 || rows[0].ID != "waiting" || rows[1].ID != "uploading" ||
+		rows[2].ID != "running" || rows[3].ID != "queued" {
+		t.Fatalf("unfinished jobs: %v", rows)
+	}
+	if rows := list("two"); len(rows) != 1 || rows[0].ID != "other" {
+		t.Fatalf("other account: %v", rows)
+	}
+	f.request(t, "one", "POST", endpoint+"?id=failed&action=retry", nil, 200)
+	if rows := list("one"); len(rows) != 5 || rows[4].State != "queued" {
+		t.Fatalf("retry: %v", rows)
+	}
+}
 
 func TestArchiveRoundTrip(t *testing.T) {
 	t.Run("SQLite", func(t *testing.T) { testArchiveRoundTrip(t, "") })
@@ -137,6 +187,10 @@ func testArchiveRoundTrip(t *testing.T, dsn string) {
 	ticket := f.request(t, "one", "POST", endpoint+"?action=download&id="+exp.ID, nil, 200)
 	var link struct{ URL string }
 	check(json.Unmarshal(ticket.Body.Bytes(), &link))
+	f.request(t, "one", "POST", endpoint+"?action=clear", nil, 200)
+	if rows, err := s.Archives(ctx, "one", ""); err != nil || len(rows) != 0 {
+		t.Fatalf("cleared export: %v, %v", rows, err)
+	}
 	data := f.request(t, "", "GET", link.URL, nil, 200).Body.Bytes()
 	archive, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	check(err)
@@ -215,6 +269,38 @@ func testArchiveRoundTrip(t *testing.T, dsn string) {
 	}
 	if find("规范 (2).md", "page").ID == imported.ID {
 		t.Fatal("duplicate ID")
+	}
+	check(s.Write(ctx, "one", "/设计/设计.ZIP", data, 0600, false, false))
+	stored, err := s.Stat(ctx, "one", "/设计/设计.ZIP")
+	check(err)
+	var source blob.LibraryEntry
+	entryResponse := f.request(t, "two", "GET", "/api/library/entry?actions=1&id="+stored.ID, nil, 200)
+	check(json.Unmarshal(entryResponse.Body.Bytes(), &source))
+	if !source.CanExtract {
+		t.Fatal("shared editor cannot extract")
+	}
+	extract := request("two", "POST", "", blob.ArchiveRequest{Operation: "extract", IDs: []string{stored.ID}, Target: "root", Name: "wrong.zip", Size: 1})
+	if extract.State != "queued" || extract.Target != dir.ID || extract.Name != "设计.ZIP" || extract.Bytes != int64(len(data)) {
+		t.Fatalf("expected server-resolved source and destination: %+v", extract)
+	}
+	wait("two", extract.ID, "done")
+	for _, name := range []string{"设计", "设计/规范.md", "设计/配色/scripts/run"} {
+		item, err := s.LocateLibraryEntry(ctx, "two", blob.LibraryLocator{Path: "/设计/" + name, ShareID: dir.ID, RelativePath: "/" + name})
+		check(err)
+		if item.OwnerID != "one" || item.CreatorID != "two" {
+			t.Fatalf("unexpected extracted account: %+v", item)
+		}
+	}
+	var folders blob.LibraryPage
+	res := f.request(t, "two", "GET", "/api/library/entries?category=folders&owner=shared&sort=natural", nil, 200)
+	check(json.Unmarshal(res.Body.Bytes(), &folders))
+	if len(folders.Entries) != 4 {
+		t.Fatalf("shared folders: %+v", folders.Entries)
+	}
+	for _, folder := range folders.Entries {
+		if folder.Kind != "folder" || folder.Name == "scripts" {
+			t.Fatalf("skill member in folder results: %+v", folder)
+		}
 	}
 	check(s.CleanArchives(ctx, time.Now().Add(48*time.Hour)))
 	if _, err = s.Archive(ctx, "one", exp.ID); !errors.Is(err, fs.ErrNotExist) {

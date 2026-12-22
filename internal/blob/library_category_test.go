@@ -61,6 +61,10 @@ func TestLibraryCategoryFilters(t *testing.T) {
 	}{
 		{"top-level", "one", LibraryFilter{Category: "all", ParentID: "root"}, []string{"Research", "Faces", memory.Name, "index.txt", "readme.pdf", "photo.png", "clip.mp4", "voice.mp3", "archive.zip"}},
 		{"skills", "one", LibraryFilter{Category: "skills", ParentID: "root"}, []string{"Proofreading"}},
+		{"folders", "one", LibraryFilter{Category: "folders", ParentID: "root"}, []string{"Research", "Writing", "Faces", "outline"}},
+		{"subfolders", "one", LibraryFilter{Category: "folders", ParentID: docs.ID}, []string{"Writing"}},
+		{"shared folders", "two", LibraryFilter{Category: "folders", Owner: "shared"}, []string{"Faces", "outline"}},
+		{"folder search", "two", LibraryFilter{Category: "folders", Query: "outl"}, []string{"outline"}},
 		{"images", "two", LibraryFilter{Kind: "image", Owner: "shared"}, []string{"wave.png"}},
 		{"memory", "one", LibraryFilter{Category: "memory"}, []string{memory.Name}},
 		{"memory metadata", "one", LibraryFilter{Category: "memory", Query: "workflow"}, []string{memory.Name}},
@@ -96,6 +100,17 @@ func TestLibraryCategoryFilters(t *testing.T) {
 	}
 	if _, err := s.LibraryList(ctx, "one", LibraryFilter{Category: "invalid"}); !errors.Is(err, fs.ErrInvalid) {
 		t.Fatalf("invalid category: %v", err)
+	}
+	if err := s.Write(ctx, "one", skill.Path+"/scripts/tools/check", []byte("content"), 0600, true, false); err != nil {
+		t.Fatal(err)
+	}
+	filter := LibraryFilter{Category: "folders", Sort: "natural"}
+	for i, want := range []string{"Faces", "outline", "Research", "Writing"} {
+		page, err := s.LibraryListPage(ctx, "one", filter, 1)
+		if err != nil || len(page.Entries) != 1 || page.Entries[0].Name != want || (page.NextCursor != "") != (i < 3) {
+			t.Fatalf("folder page %d = %+v, %v", i, page, err)
+		}
+		filter.Cursor = page.NextCursor
 	}
 }
 

@@ -64,6 +64,11 @@ func ItemID(v string) predicate.TrashFile {
 	return predicate.TrashFile(sql.FieldEQ(FieldItemID, v))
 }
 
+// CreatorID applies equality check predicate on the "creator_id" field. It's identical to CreatorIDEQ.
+func CreatorID(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEQ(FieldCreatorID, v))
+}
+
 // MediaClass applies equality check predicate on the "media_class" field. It's identical to MediaClassEQ.
 func MediaClass(v string) predicate.TrashFile {
 	return predicate.TrashFile(sql.FieldEQ(FieldMediaClass, v))
@@ -262,6 +267,71 @@ func ItemIDEqualFold(v string) predicate.TrashFile {
 // ItemIDContainsFold applies the ContainsFold predicate on the "item_id" field.
 func ItemIDContainsFold(v string) predicate.TrashFile {
 	return predicate.TrashFile(sql.FieldContainsFold(FieldItemID, v))
+}
+
+// CreatorIDEQ applies the EQ predicate on the "creator_id" field.
+func CreatorIDEQ(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEQ(FieldCreatorID, v))
+}
+
+// CreatorIDNEQ applies the NEQ predicate on the "creator_id" field.
+func CreatorIDNEQ(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldNEQ(FieldCreatorID, v))
+}
+
+// CreatorIDIn applies the In predicate on the "creator_id" field.
+func CreatorIDIn(vs ...string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldIn(FieldCreatorID, vs...))
+}
+
+// CreatorIDNotIn applies the NotIn predicate on the "creator_id" field.
+func CreatorIDNotIn(vs ...string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldNotIn(FieldCreatorID, vs...))
+}
+
+// CreatorIDGT applies the GT predicate on the "creator_id" field.
+func CreatorIDGT(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldGT(FieldCreatorID, v))
+}
+
+// CreatorIDGTE applies the GTE predicate on the "creator_id" field.
+func CreatorIDGTE(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldGTE(FieldCreatorID, v))
+}
+
+// CreatorIDLT applies the LT predicate on the "creator_id" field.
+func CreatorIDLT(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldLT(FieldCreatorID, v))
+}
+
+// CreatorIDLTE applies the LTE predicate on the "creator_id" field.
+func CreatorIDLTE(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldLTE(FieldCreatorID, v))
+}
+
+// CreatorIDContains applies the Contains predicate on the "creator_id" field.
+func CreatorIDContains(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldContains(FieldCreatorID, v))
+}
+
+// CreatorIDHasPrefix applies the HasPrefix predicate on the "creator_id" field.
+func CreatorIDHasPrefix(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldHasPrefix(FieldCreatorID, v))
+}
+
+// CreatorIDHasSuffix applies the HasSuffix predicate on the "creator_id" field.
+func CreatorIDHasSuffix(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldHasSuffix(FieldCreatorID, v))
+}
+
+// CreatorIDEqualFold applies the EqualFold predicate on the "creator_id" field.
+func CreatorIDEqualFold(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEqualFold(FieldCreatorID, v))
+}
+
+// CreatorIDContainsFold applies the ContainsFold predicate on the "creator_id" field.
+func CreatorIDContainsFold(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldContainsFold(FieldCreatorID, v))
 }
 
 // MediaClassEQ applies the EQ predicate on the "media_class" field.

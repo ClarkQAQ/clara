@@ -1,10 +1,10 @@
-import { useArchiveJobs } from './archives'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronDown, CircleAlert, CircleCheck, LoaderCircle, X } from 'lucide-react'
-import { useActiveDialog } from '../../../shared/errors/error-provider'
+import { useActiveDialog, useErrorReporter } from '../../../shared/errors/error-provider'
 import { TooltipButton } from '../../../shared/ui/tooltip'
-import type { UploadTask } from './upload-task-store'
+import { ArchiveRow, useArchiveJobs } from './archives'
+import { pendingUpload, showTransfersEvent, type UploadTask } from './upload-task-store'
 import './upload-panel.css'
 
 const bottomControlsSelector = '.chat-input, .home-compose, .knowledge-chat-workspace[data-docked="true"] > .knowledge-chat-window, .library-file-selection'
@@ -109,24 +109,65 @@ function taskText(task: UploadTask) {
   }
 }
 
-export function UploadPanel({tasks, retry, dismiss}: {
+export function UploadPanel({accountId, tasks, retry, clearFinished}: {
+  accountId: string
   tasks: readonly UploadTask[]
   retry: (id: string) => void
-  dismiss: () => void
+  clearFinished: (finished: readonly UploadTask[]) => void
 }) {
   const dialog = useActiveDialog()
+  const report = useErrorReporter()
   const listId = useId()
   const ref = useRef<HTMLElement>(null)
+  const list = useRef<HTMLOListElement>(null)
   const toggle = useRef<HTMLButtonElement>(null)
   const [expanded, setExpanded] = useState(true)
+  const [clearing, setClearing] = useState(false)
   const archives = useArchiveJobs()
-  const visible = !archives.review && (tasks.length > 0 || archives.visible)
-  const total = tasks.length + archives.count
-  const succeeded = tasks.filter(task => task.status === 'succeeded').length
-  const failed = tasks.filter(task => task.status === 'failed').length
-  const active = tasks.length - succeeded - failed
-  const summary = archives.visible ? '文件传输' : active ? `正在上传 ${active} 个文件` : failed ? `${failed} 个文件上传失败` : `已上传 ${succeeded} 个文件`
-  const SummaryIcon = active || archives.active ? LoaderCircle : failed || archives.failed ? CircleAlert : CircleCheck
+  const dismissKey = 'clara:transfers-dismissed:' + accountId
+  const [dismissed] = useState(() => Number(sessionStorage.getItem(dismissKey)) || 0)
+  const [open, setOpen] = useState<boolean>()
+  const unseen = archives.jobs.some(job => job.state !== 'cancelled' && job.updated_at > dismissed)
+  const visible = !archives.review && (open ?? unseen)
+  const rows = [
+    ...tasks.map(task => ({createdAt: task.createdAt, task})),
+    ...archives.jobs.map(job => ({createdAt: job.created_at, job})),
+  ].sort((a, b) => b.createdAt - a.createdAt)
+  const finished = tasks.filter(task => !pendingUpload(task))
+  const finishedCount = finished.length + archives.finishedCount
+  const failed = archives.failed || finished.some(task => task.status === 'failed')
+  const active = archives.active || tasks.length > finished.length
+  const canClear = archives.canClear || finished.length > 0
+  const SummaryIcon = active ? LoaderCircle : failed ? CircleAlert : CircleCheck
+
+  async function clear() {
+    setOpen(true)
+    setClearing(true)
+    try {
+      if (archives.canClear) await archives.clear()
+      clearFinished(finished)
+    } catch (reason) {
+      report(reason)
+    } finally {
+      setClearing(false)
+    }
+  }
+
+  function close() {
+    const latest = archives.jobs.reduce((last, job) => Math.max(last, job.updated_at), dismissed)
+    sessionStorage.setItem(dismissKey, String(latest))
+    setOpen(false)
+  }
+
+  useLayoutEffect(() => {
+    function show() {
+      setOpen(true)
+      setExpanded(true)
+      list.current?.scrollTo(0, 0)
+    }
+    window.addEventListener(showTransfersEvent, show)
+    return () => window.removeEventListener(showTransfersEvent, show)
+  }, [])
 
   useLayoutEffect(() => {
     const panel = ref.current
@@ -141,29 +182,31 @@ export function UploadPanel({tasks, retry, dismiss}: {
 
   const content = <>
     <span className="upload-panel-announcement" role="status">
-      {visible ? summary + (active && failed ? `，${failed} 个失败` : '') : ''}
+      {visible && `文件传输，已结束 ${finishedCount}/${rows.length}${failed ? '，有任务需要处理' : ''}`}
     </span>
     {visible && <section ref={ref} className="upload-panel" aria-label="文件传输" popover={dialog ? 'manual' : undefined}>
       <header className="upload-panel-header">
         <button ref={toggle} type="button" className="upload-panel-toggle" aria-expanded={expanded} aria-controls={listId}
           onClick={() => setExpanded(!expanded)}>
-          <span>{summary}</span>
-          <span className="upload-panel-count" >
-            <SummaryIcon aria-hidden="true" data-spinning={active + archives.active > 0 || undefined} />
-            <span>{succeeded+archives.done}/{total}</span>
-          </span>
+          <span>文件传输</span>
+          {rows.length > 0 && <span className="upload-panel-count">
+            <SummaryIcon aria-hidden="true" data-spinning={active || undefined} />
+            <span>{finishedCount}/{rows.length}</span>
+          </span>}
           <ChevronDown className="upload-panel-chevron" aria-hidden="true" />
         </button>
-        {!active && <TooltipButton className="icon upload-panel-close" label="关闭传输提示" side="above" onClick={() => {
-          archives.dismiss()
-          dismiss()
-          setExpanded(true)
-        }}><X aria-hidden="true" /></TooltipButton>}
+        <TooltipButton className="upload-panel-clear" label="清空已结束的传输记录" side="above"
+          disabled={!canClear || clearing} onClick={() => void clear()}>{clearing ? '清空中…' : '清空'}</TooltipButton>
+        <TooltipButton className="icon upload-panel-close" label="关闭文件传输" side="above" onClick={close}>
+          <X aria-hidden="true" />
+        </TooltipButton>
       </header>
-      <ol id={listId} className="upload-panel-list" hidden={!expanded}>
-        {archives.content}
-        {tasks.map(task => {
-          const pending = task.status === 'uploading' || task.status === 'processing'
+      <ol id={listId} ref={list} className="upload-panel-list" hidden={!expanded}>
+        {rows.length === 0 && !archives.continuation && <li className="upload-panel-item upload-panel-empty">暂无传输记录</li>}
+        {rows.map(row => {
+          if ('job' in row) return <ArchiveRow key={row.job.id} job={row.job} review={archives.setReview} />
+          const {task} = row
+          const pending = pendingUpload(task)
           const StatusIcon = pending ? LoaderCircle : task.status === 'failed' ? CircleAlert : CircleCheck
           return <li key={task.id} className="upload-panel-item" data-status={task.status}>
             <span className="upload-panel-icon"><StatusIcon aria-hidden="true" data-spinning={pending || undefined} /></span>
@@ -180,6 +223,7 @@ export function UploadPanel({tasks, retry, dismiss}: {
               }}>重试</button>}
           </li>
         })}
+        {archives.continuation}
       </ol>
     </section>}
   </>

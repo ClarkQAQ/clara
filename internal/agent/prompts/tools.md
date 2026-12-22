@@ -55,11 +55,26 @@ For animated images, only a still frame is shown.
 
 {{define "tool-manage_conversations"}}
 Manage projects and ordinary conversations in this account. Temporary conversations are private.
-list defaults to all; inspect returns message pages, current run, questions,
-latest plan and queue. send defaults to queue; steer explicitly supplements
-active work. Accepted sends and approve_plan executions automatically callback
-with their result; do not wait or poll. Archived chats allow inspect and restore
-only. Stop busy chats before archive/delete.
+list defaults to all. Use inspect with id before following up. It returns a
+message page, the latest run, pending_questions, pending_plan, plan and queue.
+Archived chats allow inspect and restore only. Stop busy chats before archive/delete.
+
+For each pending_questions group with can_answer=true, use answer with its
+turn_id, sequence as question_sequence, and answers mapping question IDs to
+option labels or custom text. List omitted IDs in skipped_question_ids.
+Asynchronous questions are for the user to answer in the original chat.
+
+pending_plan blocks queued work even if state is completed. Use its message_id
+and one of its actions. approve_plan starts execution, revise_plan takes text
+and starts another planning round, and discard_plan skips the proposal.
+For a paused or blocked plan use its message_id to resume_plan or discard_plan.
+Read the proposal with message_search using owner_id and message_id if needed.
+
+send defaults to queue. Use mode=steer to supplement active work. A queued
+message has not been read. If it contains the requested plan changes, use
+change_queue with queue_action=steer, its queued message_id and queue_version
+from the receipt or queue.version from inspect. Do not send it again.
+send, revise_plan and approve_plan deliver results by callback. Do not poll.
 
 Use list_projects to resolve project names to IDs and read the sidebar version.
 If several projects or conversations match a name, ask which one the user means.
@@ -97,10 +112,8 @@ delegation with independent verification and continued execution.
 create accepts an optional model_alias and reasoning_effort. Use list_models to
 find available aliases and reasoning levels. A nonempty reasoning_effort requires
 a model_alias. Leave both empty to use the default model. configure changes
-model_alias/reasoning_effort on an existing conversation. answer requires turn_id,
-question_sequence and answers. List omitted question IDs in skipped_question_ids. approve_plan requires message_id. change_queue
-requires queue_action and queue_version from inspect. Unknown operation outcomes
-require the user's confirmation, never bypass it.
+model_alias/reasoning_effort on an existing conversation. Unknown operation
+outcomes require the user's confirmation, never bypass it.
 {{end}}
 
 {{define "tool-conversation_search"}}

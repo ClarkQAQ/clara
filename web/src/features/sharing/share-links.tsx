@@ -15,7 +15,7 @@ import { TooltipButton } from '../../shared/ui/tooltip'
 
 const linkStatusLabel: Record<string, string> = {active: '有效', expired: '已到期', revoked: '已撤销', exhausted: '名额已满'}
 type LinkOptions = Pick<ShareLinkOptions, 'role' | 'maxAccounts' | 'expiresAt'>
-export function ShareLinksPanel({target}: {target: ShareTarget}) {
+export function ShareLinksPanel({target, changed}: {target: ShareTarget; changed?: () => void}) {
   const {timezone} = usePreferences()
   const {data, busy, error, refresh} = usePanel(signal => sharingApi.listShareLinks(target, {signal}))
   const [editing, setEditing] = useState<ShareLink | 'new'>()
@@ -26,6 +26,7 @@ export function ShareLinksPanel({target}: {target: ShareTarget}) {
     const link = editing && editing !== 'new'
       ? await sharingApi.updateShareLink({target, linkId: editing.id, options})
       : await sharingApi.createShareLink({target, options})
+    changed?.()
     void refresh(true)
     return link
   }
@@ -66,6 +67,7 @@ export function ShareLinksPanel({target}: {target: ShareTarget}) {
       description: '撤销后，链接将无法接受。已获得权限的成员可以继续访问。',
       run: async () => {
         await sharingApi.revokeShareLink({target, linkId: revoking.id})
+        changed?.()
         await refresh(true)
       },
     }} />}

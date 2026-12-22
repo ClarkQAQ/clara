@@ -74,6 +74,8 @@ export type StorageMember = Message<"cloud.v1.StorageMember"> & {
   accountId: string;
 
   /**
+   * Effective display name of the member.
+   *
    * @generated from field: string name = 2;
    */
   name: string;
@@ -164,6 +166,8 @@ export type StorageShare = Message<"cloud.v1.StorageShare"> & {
   name: string;
 
   /**
+   * Effective display name of the owner.
+   *
    * @generated from field: string owner_name = 3;
    */
   ownerName: string;

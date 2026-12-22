@@ -22,8 +22,9 @@ type KnowledgeWriter struct {
 
 // WriteKnowledge commits file metadata, logical quota and object references
 // together, with the regular object upload rollback and GC coordination.
-func (s *Store) WriteKnowledge(ctx context.Context, owner string, run func(*ent.Tx, *KnowledgeWriter) error) error {
+func (s *Store) WriteKnowledge(ctx context.Context, actor, owner string, run func(*ent.Tx, *KnowledgeWriter) error) error {
 	store := s.Scope(Space)
+	store.creatorID = actor
 	return s.writeUploads(ctx, owner, func(tx *ent.Tx, uploads *[]string) error {
 		writer := &KnowledgeWriter{store: store, ctx: ctx, tx: tx, account: owner, uploads: uploads}
 		return run(tx, writer)

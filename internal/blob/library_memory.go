@@ -168,7 +168,7 @@ func (s *Store) CreateLibraryMemory(ctx context.Context, actor, parentID string,
 	if err != nil {
 		return result, err
 	}
-	err = s.WriteKnowledge(ctx, parent.OwnerID, func(tx *ent.Tx, w *KnowledgeWriter) error {
+	err = s.WriteKnowledge(ctx, actor, parent.OwnerID, func(tx *ent.Tx, w *KnowledgeWriter) error {
 		folder, err := s.FolderTx(ctx, tx, actor, parentID)
 		if err != nil {
 			return err
@@ -199,7 +199,7 @@ func (s *Store) SaveLibraryMemory(ctx context.Context, actor, id, revision strin
 	if err != nil {
 		return result, err
 	}
-	err = s.WriteKnowledge(ctx, previous.OwnerID, func(tx *ent.Tx, w *KnowledgeWriter) error {
+	err = s.WriteKnowledge(ctx, actor, previous.OwnerID, func(tx *ent.Tx, w *KnowledgeWriter) error {
 		item, node, err := s.libraryMemoryNode(ctx, tx, actor, id)
 		if err != nil {
 			return err

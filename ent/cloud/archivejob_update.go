@@ -245,6 +245,20 @@ func (_u *ArchiveJobUpdate) AddExpiresAt(v int64) *ArchiveJobUpdate {
 	return _u
 }
 
+// SetCleared sets the "cleared" field.
+func (_u *ArchiveJobUpdate) SetCleared(v bool) *ArchiveJobUpdate {
+	_u.mutation.SetCleared(v)
+	return _u
+}
+
+// SetNillableCleared sets the "cleared" field if the given value is not nil.
+func (_u *ArchiveJobUpdate) SetNillableCleared(v *bool) *ArchiveJobUpdate {
+	if v != nil {
+		_u.SetCleared(*v)
+	}
+	return _u
+}
+
 // Mutation returns the ArchiveJobMutation object of the builder.
 func (_u *ArchiveJobUpdate) Mutation() *ArchiveJobMutation {
 	return _u.mutation
@@ -359,6 +373,9 @@ func (_u *ArchiveJobUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 	}
 	if value, ok := _u.mutation.AddedExpiresAt(); ok {
 		_spec.AddField(archivejob.FieldExpiresAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Cleared(); ok {
+		_spec.SetField(archivejob.FieldCleared, field.TypeBool, value)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
@@ -599,6 +616,20 @@ func (_u *ArchiveJobUpdateOne) AddExpiresAt(v int64) *ArchiveJobUpdateOne {
 	return _u
 }
 
+// SetCleared sets the "cleared" field.
+func (_u *ArchiveJobUpdateOne) SetCleared(v bool) *ArchiveJobUpdateOne {
+	_u.mutation.SetCleared(v)
+	return _u
+}
+
+// SetNillableCleared sets the "cleared" field if the given value is not nil.
+func (_u *ArchiveJobUpdateOne) SetNillableCleared(v *bool) *ArchiveJobUpdateOne {
+	if v != nil {
+		_u.SetCleared(*v)
+	}
+	return _u
+}
+
 // Mutation returns the ArchiveJobMutation object of the builder.
 func (_u *ArchiveJobUpdateOne) Mutation() *ArchiveJobMutation {
 	return _u.mutation
@@ -743,6 +774,9 @@ func (_u *ArchiveJobUpdateOne) sqlSave(ctx context.Context) (_node *ArchiveJob, 
 	}
 	if value, ok := _u.mutation.AddedExpiresAt(); ok {
 		_spec.AddField(archivejob.FieldExpiresAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Cleared(); ok {
+		_spec.SetField(archivejob.FieldCleared, field.TypeBool, value)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &ArchiveJob{config: _u.config}

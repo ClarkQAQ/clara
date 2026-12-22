@@ -49,6 +49,8 @@ func (s *Server) libraryArchives(w http.ResponseWriter, r *http.Request, actor s
 				break
 			}
 			result, err = s.Blobs.CreateArchive(ctx, actor, request)
+		case "clear":
+			result, err = s.Blobs.ClearArchiveHistory(ctx, actor)
 		case "part":
 			result, err = s.Blobs.ArchivePart(ctx, actor, id)
 		case "download":

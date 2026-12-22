@@ -93,7 +93,8 @@ type Account struct {
 	DisplayName string `protobuf:"bytes,7,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
 	// Linked Nostr public key as lowercase hexadecimal, empty when unset.
 	NostrPubkey string `protobuf:"bytes,8,opt,name=nostr_pubkey,json=nostrPubkey,proto3" json:"nostr_pubkey,omitempty"`
-	// Saved display name or the name derived from the sign-in email address.
+	// Saved name, email local part, first eight hex characters of the Nostr key,
+	// or last eight characters of the account ID, in that order.
 	EffectiveDisplayName string `protobuf:"bytes,9,opt,name=effective_display_name,json=effectiveDisplayName,proto3" json:"effective_display_name,omitempty"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache

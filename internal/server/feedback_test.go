@@ -106,7 +106,7 @@ func TestMessageFeedbackRPC(t *testing.T) {
 		t.Fatalf("withdrawn filter: %v %v", result, err)
 	}
 	entry := result.Msg.Entries[0]
-	if entry.GetAccount().GetId() != owner.ID || entry.GetAccount().GetLabel() != owner.Email || entry.ConversationTitle != chat.Title || entry.MessageId != "target" {
+	if entry.GetAccount().GetId() != owner.ID || entry.GetAccount().GetLabel() != "feedback" || entry.ConversationTitle != chat.Title || entry.MessageId != "target" {
 		t.Fatalf("feedback entry: %v", entry)
 	}
 

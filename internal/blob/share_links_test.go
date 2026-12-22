@@ -25,6 +25,55 @@ func acceptTestShareLink(t *testing.T, ctx context.Context, store *Store, link S
 	}
 }
 
+func TestLibraryFolderSharingDirection(t *testing.T) {
+	s, db := testLibrary(t, 0)
+	ctx := t.Context()
+	check := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	team, err := s.CreateLibraryNode(ctx, "one", "folder", "Team", "root")
+	check(err)
+	child, err := s.CreateLibraryNode(ctx, "one", "folder", "Nested", team.ID)
+	check(err)
+	direction := func(actor, id, want string) {
+		t.Helper()
+		entry, err := s.LibraryEntry(ctx, actor, id)
+		check(err)
+		if entry.Sharing != want {
+			t.Fatalf("%s sees %s sharing = %q, want %q", actor, entry.Name, entry.Sharing, want)
+		}
+	}
+	direction("one", team.ID, "")
+	target := ShareTarget{EntryID: team.ID}
+	link, err := s.CreateShareLink(ctx, "one", target, ShareLinkOptions{Role: ShareEditor, MaxAccounts: 1}, testutil.ShareLinkBox(t))
+	check(err)
+	direction("one", team.ID, "outgoing")
+	acceptTestShareLink(t, ctx, s, link)
+	direction("one", team.ID, "outgoing")
+	direction("two", team.ID, "incoming")
+	direction("one", child.ID, "")
+	direction("two", child.ID, "")
+	nested := createTestShareLink(t, ctx, s, child.ID, ShareViewer)
+	acceptTestShareLink(t, ctx, s, nested)
+	check(s.RevokeShareLink(ctx, "one", ShareTarget{EntryID: child.ID}, nested.ID))
+	direction("one", child.ID, "outgoing")
+	direction("two", child.ID, "incoming")
+	check(s.RemoveMember(ctx, "one", child.ID, "two"))
+	direction("one", child.ID, "")
+	direction("two", child.ID, "")
+	check(s.RemoveMember(ctx, "one", team.ID, "two"))
+	direction("one", team.ID, "")
+	temporary := createTestShareLink(t, ctx, s, team.ID, ShareViewer)
+	direction("one", team.ID, "outgoing")
+	id, err := strconv.ParseInt(temporary.ID, 10, 64)
+	check(err)
+	check(db.ShareLink.UpdateOneID(id).SetExpiresAt(time.Now().Add(-time.Minute).UnixMilli()).Exec(ctx))
+	direction("one", team.ID, "")
+}
+
 func TestStorageShareLinkTrashAndExpiration(t *testing.T) {
 	store, db := testLibrary(t, 0)
 	ctx := t.Context()

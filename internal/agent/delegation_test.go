@@ -603,7 +603,7 @@ func TestSupervisorCreatesDelegatesAnswersAndReceivesCallback(t *testing.T) {
 	defer func() { cancel(); <-done }()
 	for {
 		complete, err := s.DB.Message.Query().Where(message.ConversationIDEQ(parent.ID), message.RoleEQ("assistant"),
-			message.BodyHasPrefix("Delegation result: "), message.BodyHasSuffix("completed")).Exist(ctx)
+			message.BodyEQ("The plan for Personal Agent delegation test is waiting for review.")).Exist(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}

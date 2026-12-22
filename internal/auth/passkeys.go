@@ -553,7 +553,7 @@ func (u passkeyUser) WebAuthnName() string {
 }
 
 func (u passkeyUser) WebAuthnDisplayName() string {
-	return store.AccountLabel(u.account.ID, u.account.DisplayName, u.account.Email, u.account.NostrPubkey)
+	return store.EffectiveDisplayName(u.account)
 }
 
 func (u passkeyUser) WebAuthnCredentials() []webauthn.Credential { return u.credentials }

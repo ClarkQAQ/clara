@@ -81,7 +81,7 @@ type SubmitInput struct {
 
 type SubmissionResult struct {
 	TurnID, MessageID, Status string
-	dispatchID                string
+	dispatch                  *DispatchReceipt
 }
 
 func queuedSubmissions(conversation string) []predicate.Submission {
@@ -261,20 +261,14 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 			name = delegator.Edges.Conversation.Title
 			existing, err := tx.Delegation.Query().Where(delegation.SourceRunIDEQ(source.Run), delegation.CallIDEQ(source.Call)).Only(ctx)
 			if err == nil {
-				if existing.RequestHash != dispatchHash(conversation, raw, source.Approve) {
+				if existing.RequestHash != source.hash(conversation, raw) {
 					return apperror.Wrap(ErrInvalid, "delegation_arguments_changed", "A delegation cannot reuse a call ID with different arguments", nil)
 				}
-				result.dispatchID = existing.ID
-				result.MessageID, result.TurnID, result.Status = existing.MessageID, existing.TurnID, existing.Status
-				if result.Status == "pending" {
-					result.Status = "queued"
-					item, err := tx.Submission.Query().Where(sub.KeyEQ(existing.MessageID)).Only(ctx)
-					if err == nil {
-						result.Status = string(item.Status)
-					} else if !ent.IsNotFound(err) {
-						return err
-					}
+				receipt, err := readDelegationReceipt(ctx, tx.Client(), existing)
+				if err != nil {
+					return err
 				}
+				result = SubmissionResult{TurnID: receipt.TurnID, MessageID: receipt.MessageID, Status: receipt.Status, dispatch: &receipt}
 				return nil
 			}
 			if !ent.IsNotFound(err) {
@@ -400,7 +394,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 		if err != nil {
 			return err
 		}
-		if stopping && answerTx == nil && (source == nil || source.Approve) {
+		if stopping && answerTx == nil && (source == nil || source.Approve || source.Revise) {
 			return ErrBusy
 		}
 		rewriting, err := contextOperationRunning(ctx, tx.Client(), conversation)
@@ -415,11 +409,11 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 		if rewriting || stopping || pendingEdit {
 			mode, queueAction = "queue", ""
 		}
-		if source != nil && source.Approve {
+		if source != nil && (source.Approve || source.Revise) {
 			if rewriting || pendingEdit {
 				return ErrBusy
 			}
-			if err := approveLatestPlan(ctx, tx, c, in.ReplyTo); err != nil {
+			if err := requirePendingPlan(ctx, tx, c, in.ReplyTo); err != nil {
 				return err
 			}
 		}
@@ -541,9 +535,8 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 			}
 		}
 		if source != nil {
-			result.dispatchID = source.ID()
-			if err := tx.Delegation.Create().SetID(result.dispatchID).SetSourceAgentID(owner).SetSourceRunID(source.Run).
-				SetCallID(source.Call).SetRequestHash(dispatchHash(conversation, raw, source.Approve)).
+			if err := tx.Delegation.Create().SetID(source.ID()).SetSourceAgentID(owner).SetSourceRunID(source.Run).
+				SetCallID(source.Call).SetRequestHash(source.hash(conversation, raw)).
 				SetTargetID(conversation).SetTargetTitle(c.Title).SetMessageID(result.MessageID).SetCreatedAt(created).Exec(ctx); err != nil {
 				return err
 			}
@@ -595,6 +588,20 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 			return err
 		}
 		result.TurnID, result.Status = submission.TurnID, string(submission.Status)
+		if source != nil && source.Revise && submission.Status == sub.StatusQueued {
+			// A revision accepted while all execution slots are busy must be
+			// eligible for promotion once the delegating Agent releases its slot.
+			if _, err := discardPendingPlans(ctx, tx, conversation); err != nil {
+				return err
+			}
+			if err := planChanged(ctx, s.DB, tx, conversation, ""); err != nil {
+				return err
+			}
+		}
+		if source != nil {
+			result.dispatch = &DispatchReceipt{ID: source.ID(), MessageID: result.MessageID, TurnID: result.TurnID, Status: result.Status}
+			return result.dispatch.readQueueState(ctx, tx.Client(), conversation)
+		}
 		return nil
 	})
 	return result, err

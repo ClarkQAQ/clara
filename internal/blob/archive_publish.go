@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"path"
 	"time"
 
 	ent "clara/ent/cloud"
@@ -48,12 +49,18 @@ func (t *archiveTask) publish(ctx context.Context, target LibraryEntry) error {
 		if folder.Path != target.Path || folder.OwnerID != owner {
 			return ErrZipChanged
 		}
+		if t.job.Operation == "extract" {
+			if _, err := t.extractionContent(ctx, tx.Client(), folder); err != nil {
+				return err
+			}
+		}
 		now := time.Now()
 		before, err := storageUsage(ctx, tx.Client(), owner, now.UnixMilli())
 		if err != nil {
 			return err
 		}
 		scope := t.Scope(Space)
+		scope.creatorID = t.job.AccountID
 		scope.batchChanges = true
 		err = eachArchiveItem(ctx, t.index, func(name string, a archiveItem) error {
 			if err := ctx.Err(); err != nil {
@@ -71,6 +78,9 @@ func (t *archiveTask) publish(ctx context.Context, target LibraryEntry) error {
 				old, err := scope.findFile(ctx, tx.Client(), owner, where)
 				if err != nil && !errors.Is(err, fs.ErrNotExist) {
 					return err
+				}
+				if t.job.Operation == "extract" && path.Dir(name) == "." && old.ID != "" {
+					return errExtractionTaken
 				}
 				if old.ID != a.OldID || old.libraryKind != a.OldKind || old.MetaRevision != a.OldMetaRevision {
 					return ErrZipChanged
@@ -93,6 +103,7 @@ func (t *archiveTask) publish(ctx context.Context, target LibraryEntry) error {
 					}
 					if a.ID == old.ID {
 						e.id, e.createdAt, e.MetaRevision = old.id, old.createdAt, old.MetaRevision+1
+						e.creatorID = old.creatorID
 					}
 					if err := scope.deleteTree(ctx, tx, owner, where); err != nil {
 						return err

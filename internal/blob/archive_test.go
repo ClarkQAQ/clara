@@ -39,16 +39,51 @@ func zipFixture(t *testing.T, count int) []byte {
 
 func queueZip(t *testing.T, s *Store, data []byte) *ent.ArchiveJob {
 	t.Helper()
+	return queueZipInto(t, s, data, "one", "root")
+}
+
+func queueZipInto(t *testing.T, s *Store, data []byte, actor, target string) *ent.ArchiveJob {
+	t.Helper()
 	ctx := t.Context()
-	job, err := s.CreateArchive(ctx, "one", ArchiveRequest{Operation: "import", Name: "plain.zip", Target: "root", Size: int64(len(data))})
+	job, err := s.CreateArchive(ctx, actor, ArchiveRequest{Operation: "import", Name: "plain.zip", Target: target, Size: int64(len(data))})
 	if err != nil {
 		t.Fatal(err)
 	}
-	job, err = s.AppendArchive(ctx, "one", job.ID, 0, int64(len(data)), bytes.NewReader(data))
+	job, err = s.AppendArchive(ctx, actor, job.ID, 0, int64(len(data)), bytes.NewReader(data))
 	if err != nil {
 		t.Fatal(err)
 	}
 	return job
+}
+
+func TestArchiveSharedCreators(t *testing.T) {
+	s, _ := testLibrary(t, 0)
+	ctx := t.Context()
+	team, err := s.CreateLibraryNode(ctx, "one", "folder", "Team", "root")
+	if err != nil {
+		t.Fatal(err)
+	}
+	acceptTestShareLink(t, ctx, s, createTestShareLink(t, ctx, s, team.ID, ShareEditor))
+	if err := s.Write(ctx, "one", "/Team/file000000.txt", []byte("old"), 0600, false, false); err != nil {
+		t.Fatal(err)
+	}
+	job := queueZipInto(t, s, zipFixture(t, 2), "two", team.ID)
+	if err := s.runArchive(ctx, job); err != nil {
+		t.Fatal(err)
+	}
+	job, err = s.ChangeArchive(ctx, "two", job.ID, "overwrite")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.runArchive(ctx, job); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{"file000000.txt": "one", "file000001.txt": "two"} {
+		entry, err := s.LocateLibraryEntry(ctx, "one", LibraryLocator{Path: "/Team/" + name})
+		if err != nil || entry.CreatorID != want {
+			t.Fatalf("creator of %s = %q, want %q, %v", name, entry.CreatorID, want, err)
+		}
+	}
 }
 
 func TestArchiveLimits(t *testing.T) {

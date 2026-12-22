@@ -12,7 +12,9 @@ import { useErrorReporter } from '../../../shared/errors/error-provider'
 import { FileSelectionActions } from './library-file-selection'
 import { usePreferences } from '../../../shared/preferences/preferences-context'
 import { TooltipButton, useControlTooltip } from '../../../shared/ui/tooltip'
-import { libraryNodeTitle, nodeLabels, unknownLibraryOwner, type LibraryNode } from '../library-nodes'
+import { libraryCreatorLabel, libraryNodeTitle, nodeLabels, type LibraryNode } from '../library-nodes'
+import { accountInitials } from '../../../shared/lib/account-identity'
+import { LibraryName } from '../library-name'
 import { formatBytes } from '../../../shared/lib/format-bytes'
 
 function NodeSkeletonRows({ count }: { count: number }) {
@@ -26,17 +28,17 @@ function NodeSkeletonRows({ count }: { count: number }) {
   ))
 }
 
-function LibraryItemButton({ node, images, title, timezone, ownerLabel, pressed, disabled, onClick }: {
+function LibraryListItem({ node, images, title, timezone, pressed, disabled, onClick }: {
   node: LibraryNode
   images: Thumbnails
   title: string
   timezone: string
-  ownerLabel: string
   pressed?: boolean
   disabled: boolean
   onClick: () => void
 }) {
   const stamp = useRef<HTMLTimeElement>(null)
+  const creator = libraryCreatorLabel(node)
   const exactTime = node.modifiedAt > 0 ? formatAccountDateTime(node.modifiedAt, timezone) : ''
   const tip = useControlTooltip({ tooltip: exactTime })
   const size = node.kind === 'folder' || node.kind === 'page' || node.kind === 'skill'
@@ -51,7 +53,7 @@ function LibraryItemButton({ node, images, title, timezone, ownerLabel, pressed,
       onClick={() => { tip.hide(); onClick() }}>
       <LibraryThumbnail className="node-thumbnail" file={node} images={images} />
       <span className="node-item-text">
-        <span className="node-name">{title}</span>
+        <LibraryName name={title} sharing={node.sharing} />
         <small className="node-item-meta">
           <span>{nodeLabels[node.kind] || '文件'}</span>
           {exactTime && <span>· <time ref={stamp} dateTime={new Date(node.modifiedAt).toISOString()}
@@ -60,17 +62,20 @@ function LibraryItemButton({ node, images, title, timezone, ownerLabel, pressed,
           </time></span>}
           {size && <span>· {size}</span>}
         </small>
-        {ownerLabel && <small className="node-owner-mobile" title={ownerLabel}>{ownerLabel}</small>}
+        <small className="node-creator-mobile" title={creator}>{creator}</small>
       </span>
     </button>
     {exactTime && !tip.open && <span id={tip.id} hidden>{exactTime}</span>}
     {tip.popover}
+    <span className="node-creator" title={creator}>
+      <span className="avatar" aria-hidden="true">{accountInitials(creator)}</span>
+      <span>{creator}</span>
+    </span>
   </>
 }
 
-export function LibraryResults({navigation, accountId, menuId, showActions, chat, move}: {
+export function LibraryResults({navigation, menuId, showActions, chat, move}: {
   navigation: ReturnType<typeof useLibraryNavigation>
-  accountId?: string
   menuId?: string
   showActions: (node: LibraryNode, anchor: HTMLButtonElement) => void
   chat: ReturnType<typeof useComposerLibrary>
@@ -101,9 +106,6 @@ export function LibraryResults({navigation, accountId, menuId, showActions, chat
     }
   }
   function renderNode(node: LibraryNode, preview?: ReactNode) {
-    const mine = node.ownerId === accountId || node.role === 'owner'
-    const sharedFile = !mine && !node.scope
-    const ownerLabel = mine ? '你' : node.ownerName || (sharedFile ? unknownLibraryOwner : '')
     const title = libraryNodeTitle(node)
     const canSelect = selectable(node)
     const selected = canSelect && selection.ids.has(node.id)
@@ -124,14 +126,12 @@ export function LibraryResults({navigation, accountId, menuId, showActions, chat
       )}
       {preview
         ? <button type="button" className="node-item" aria-pressed={togglesSelection ? selected : undefined}
-          title={sharedFile ? title + ' · ' + ownerLabel : title} disabled={disabled} onClick={activate}>{preview}</button>
-        : <LibraryItemButton node={node} images={images} title={title} timezone={timezone}
-          ownerLabel={sharedFile ? ownerLabel : ''} pressed={togglesSelection ? selected : undefined}
+          title={title} disabled={disabled} onClick={activate}>
+          {preview}
+        </button>
+        : <LibraryListItem node={node} images={images} title={title} timezone={timezone}
+          pressed={togglesSelection ? selected : undefined}
           disabled={disabled} onClick={activate} />}
-      {!preview && ownerLabel && <span className="node-owner" title={ownerLabel}>
-        <span className="avatar" aria-hidden="true">{Array.from(ownerLabel)[0]}</span>
-        <span>{ownerLabel}</span>
-      </span>}
       <span className="node-row-actions">
         <TooltipButton className="icon" label={(node.favorite ? '取消收藏 ' : '收藏 ') + title}
           aria-pressed={node.favorite} onClick={() => toggleFavorite(node)}>

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { api } from '../../../shared/api/api'
 import { DisplayError, errorMessage } from '../../../shared/errors/errors'
+import { accountName, defaultAccountName } from '../../../shared/lib/account-identity'
 import { Dialog } from '../../../shared/ui/dialog'
 import { PanelStatus } from '../../../shared/ui/forms/panels'
 import { SettingRow, SettingsGroup } from '../../../shared/ui/forms/settings-components'
@@ -34,7 +35,7 @@ function AccountNameDialog({account, close, updateAccount}: Pick<AccountActions,
       void save(String(new FormData(event.currentTarget).get('name')))
     }}>
       <label>姓名<input ref={field} name="name" autoComplete="name"
-        placeholder={account.email.slice(0, Math.max(0, account.email.lastIndexOf('@')))}
+        placeholder={defaultAccountName(account)}
         defaultValue={account.displayName} disabled={busy} /></label>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="dialog-actions">
@@ -60,7 +61,7 @@ export function AccountDetails(props: AccountActions & {subscriptionName?: strin
     <SecurityNotice notice={notice} error={noticeError} />
     <SettingsGroup title="详细信息" className="account-details">
       <SettingRow label="姓名">
-        <span className="account-profile-value">{account.effectiveDisplayName || account.displayName.trim() || '未设置'}</span>
+        <span className="account-profile-value">{accountName(account)}</span>
         <button ref={editName} type="button" className="chip" onClick={() => setEditing(true)}>编辑</button>
       </SettingRow>
       <SettingRow label="电子邮箱">

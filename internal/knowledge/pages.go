@@ -60,7 +60,7 @@ func (s *Service) CreatePage(ctx context.Context, actor string, input CreatePage
 		return Page{}, err
 	}
 	var created source
-	err = s.Blobs.WriteKnowledge(ctx, folder.OwnerID, func(tx *ent.Tx, writer *blob.KnowledgeWriter) error {
+	err = s.Blobs.WriteKnowledge(ctx, actor, folder.OwnerID, func(tx *ent.Tx, writer *blob.KnowledgeWriter) error {
 		parent, err := s.Blobs.FolderTx(ctx, tx, actor, input.ParentID)
 		if err != nil {
 			return err
@@ -191,7 +191,7 @@ func (s *Service) publish(ctx context.Context, ed *session, actor string, src so
 		return Page{}, err
 	}
 	var saved source
-	err = s.Blobs.WriteKnowledge(store.WithoutDebugLogging(ctx), src.node.OwnerID, func(tx *ent.Tx, writer *blob.KnowledgeWriter) error {
+	err = s.Blobs.WriteKnowledge(store.WithoutDebugLogging(ctx), actor, src.node.OwnerID, func(tx *ent.Tx, writer *blob.KnowledgeWriter) error {
 		current, err := s.resolve(ctx, tx.Client(), actor, src.node.ID, true)
 		if err != nil {
 			return err

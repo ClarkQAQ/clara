@@ -276,16 +276,24 @@ func (t *archiveTask) finishDirectUpload(ctx context.Context) error {
 	return err
 }
 
-func (t *archiveTask) sourceZIP(ctx context.Context) (*os.File, error) {
+func (t *archiveTask) sourceZIP(ctx context.Context, target LibraryEntry) (*os.File, error) {
 	file := filepath.Join(t.dir, "source.zip")
-	if _, err := os.Stat(filepath.Join(t.dir, "direct")); err == nil {
+	var r io.ReadCloser
+	var err error
+	if t.job.Operation == "extract" {
+		r, err = t.openExtraction(ctx, target)
+	} else if _, statErr := os.Stat(filepath.Join(t.dir, "direct")); statErr == nil {
 		if err := t.finishDirectUpload(ctx); err != nil {
 			return nil, err
 		}
-		r, err := t.backend.open(ctx, archiveKey(t.job.ID))
-		if err != nil {
-			return nil, err
-		}
+		r, err = t.backend.open(ctx, archiveKey(t.job.ID))
+	} else if !errors.Is(statErr, fs.ErrNotExist) {
+		return nil, statErr
+	}
+	if err != nil {
+		return nil, err
+	}
+	if r != nil {
 		defer r.Close()
 		out, err := os.Create(file)
 		if err != nil {
@@ -298,8 +306,6 @@ func (t *archiveTask) sourceZIP(ctx context.Context) (*os.File, error) {
 		if n != t.job.Bytes {
 			return nil, io.ErrUnexpectedEOF
 		}
-	} else if !errors.Is(err, fs.ErrNotExist) {
-		return nil, err
 	}
 	return os.Open(file)
 }

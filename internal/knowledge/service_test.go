@@ -71,6 +71,10 @@ func testFileEditors(t *testing.T, dsn string) {
 			if p.Kind != kind || p.Role != RoleEditor || !p.CanRename || p.SessionID == "" || p.FrontmatterJSON != extra || p.ParentID != folder.ID {
 				t.Fatalf("initial editor: %+v", p)
 			}
+			entry, err := s.Blobs.LibraryEntry(ctx, "viewer", p.ID)
+			if err != nil || entry.OwnerID != "owner" || entry.OwnerName != "owner" || entry.CreatorID != "editor" || entry.CreatorName != "editor" {
+				t.Fatalf("shared document creator: %+v, %v", entry, err)
+			}
 			name := "/Team/" + kind + ".md"
 			if kind == "skill" {
 				name = "/Team/" + kind

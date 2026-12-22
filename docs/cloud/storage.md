@@ -8,7 +8,7 @@ The [Cloud Ent schema](../../ent/cloud/schema) defines 93 application tables. Th
 
 | Tables | Responsibility |
 | --- | --- |
-| `files` | One row per live file or directory. Internal integer ID, public `libfile_` ID, owner, namespace, byte path and path hash, parent ID, mode, timestamps, optional digest, source, user metadata, metadata revision, derived labels and sorting fields. |
+| `files` | One row per live file or directory. Internal integer ID, public `libfile_` ID, owner, creator, namespace, byte path and path hash, parent ID, mode, timestamps, optional digest, source, user metadata, metadata revision, derived labels and sorting fields. |
 | `blobs` | Content digest, byte length, CRC, lifecycle timestamps and decoded image metadata. Bytes live in local storage or S3. Multiple files can share one immutable object. |
 | `storage_terms` | Weighted, deduplicated tokens for file names, paths, metadata values and document labels. |
 | `storage_changes` | Ordered file changes, revisions and paths for incremental refresh. |
@@ -19,6 +19,10 @@ The [Cloud Ent schema](../../ent/cloud/schema) defines 93 application tables. Th
 | `blob_transfers`, `archive_jobs`, `archive_objects` | File transfers, archive jobs and pending object reservations that protect an import until publication or cleanup. |
 
 The ordinary library uses the empty namespace. The other namespaces isolate account instructions, resident instructions, the account memory file and home greetings. A unique index on owner, namespace and path hash supports exact lookup. The query also checks the byte path. Directory listings use parent IDs. Ordered subtree scans can resume by file ID.
+
+`account_id` identifies the owner whose storage quota and grants apply. `creator_id` records the account that created the entry, including an editor writing through a shared folder. Renames, moves, in-place overwrites and trash restoration preserve the creator. A copy or extracted entry records the account making the copy or extracting the archive.
+
+Older live and trashed entries have an empty creator ID because their change history only records the owner. The WebUI uses the owner's name for those entries without writing a creator ID. Deleting a collaborator's account leaves the recorded creator ID on the owner's files, so clients can distinguish those files from entries that never recorded a creator.
 
 Chat uploads and generated files use the ordinary library namespace. `library_hidden` hides unfinished uploads and temporary conversation files from ordinary listings. The Agent resolves `/files/<public-id>/<name>` against the live entry and its grants. A reference records the conversation and submission that use the file. Removing a visible attachment moves the original entry to the library trash. A trash row identifies its subtree by item ID and path hash.
 
@@ -56,8 +60,10 @@ For each thumbnail request Cloud resolves the authorized file or snapshot before
 
 Each store has a separate in-memory thumbnail cache keyed by content digest and the effective pixel setting. Concurrent loads of a rendition share work. The `Blob` policy in `internal/cache/policy.go` budgets 32 MiB for encoded images, charges at least 4 KiB per entry for overhead and expires entries five minutes after insertion. Eviction frees memory and the next request can regenerate the image. No derived file is persisted or counted against account storage.
 
-## ZIP jobs
+## Archive jobs
 
-The [archive API](api.md#library-transfers) streams the file tree through a disk-backed index. ZIP comments carry optional versioned user metadata. File types are identified from the extracted paths and headers, including archives created by other programs. An explicit skill import can wrap a root manifest in a folder named after the archive.
+The [archive API](api.md#library-transfers) streams the file tree through a disk-backed index. Archive comments carry optional versioned user metadata. Clara identifies file types from the extracted paths and headers, including archives created by other programs.
 
-One conflict decision applies to the batch. The worker verifies the destination and existing revisions again before publication. A matching overwrite retains the file ID. The server either commits the complete import or rolls it back. Staged objects remain subject to cleanup. S3 export uploads the completed archive before making it downloadable. See [disk use and expiry](configuration.md#zip-storage) and [processing limits](limits.md#zip-processing).
+Extraction records the source file ID and revision in the job directory. The worker verifies the source and the destination folder's write permissions before reading and again at publication. It wraps the contents in a folder named after the source unless the archive already contains a single matching top-level folder. If another write takes the chosen name, the worker selects a new number before publishing.
+
+For direct import jobs, one conflict decision applies to the batch and a matching overwrite retains the file ID. The server commits the complete result or rolls it back. Staged objects remain subject to cleanup. S3 export uploads the completed archive before making it downloadable. See [disk use and expiry](configuration.md#archive-storage) and [processing limits](limits.md#archive-processing).

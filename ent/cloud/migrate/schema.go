@@ -276,6 +276,7 @@ var (
 		{Name: "created_at", Type: field.TypeInt64},
 		{Name: "updated_at", Type: field.TypeInt64},
 		{Name: "expires_at", Type: field.TypeInt64, Default: 0},
+		{Name: "cleared", Type: field.TypeBool, Default: false},
 		{Name: "account_id", Type: field.TypeString},
 	}
 	// ArchiveJobsTable holds the schema information for the "archive_jobs" table.
@@ -286,7 +287,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "archive_jobs_accounts_account",
-				Columns:    []*schema.Column{ArchiveJobsColumns[14]},
+				Columns:    []*schema.Column{ArchiveJobsColumns[15]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -295,7 +296,7 @@ var (
 			{
 				Name:    "archivejob_account_id_id",
 				Unique:  false,
-				Columns: []*schema.Column{ArchiveJobsColumns[14], ArchiveJobsColumns[0]},
+				Columns: []*schema.Column{ArchiveJobsColumns[15], ArchiveJobsColumns[0]},
 			},
 			{
 				Name:    "archivejob_state_updated_at",
@@ -1804,6 +1805,7 @@ var (
 	FilesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
 		{Name: "public_id", Type: field.TypeString, Unique: true, Nullable: true},
+		{Name: "creator_id", Type: field.TypeString, Default: ""},
 		{Name: "namespace", Type: field.TypeString, Default: ""},
 		{Name: "media_class", Type: field.TypeString, Default: ""},
 		{Name: "library_source", Type: field.TypeString, Default: ""},
@@ -1833,13 +1835,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "files_accounts_files",
-				Columns:    []*schema.Column{FilesColumns[20]},
+				Columns:    []*schema.Column{FilesColumns[21]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "files_blobs_files",
-				Columns:    []*schema.Column{FilesColumns[21]},
+				Columns:    []*schema.Column{FilesColumns[22]},
 				RefColumns: []*schema.Column{BlobsColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
@@ -1848,47 +1850,47 @@ var (
 			{
 				Name:    "file_account_id_namespace_path_hash",
 				Unique:  true,
-				Columns: []*schema.Column{FilesColumns[20], FilesColumns[2], FilesColumns[17]},
+				Columns: []*schema.Column{FilesColumns[21], FilesColumns[3], FilesColumns[18]},
 			},
 			{
 				Name:    "file_account_id_namespace_id",
 				Unique:  false,
-				Columns: []*schema.Column{FilesColumns[20], FilesColumns[2], FilesColumns[0]},
+				Columns: []*schema.Column{FilesColumns[21], FilesColumns[3], FilesColumns[0]},
 			},
 			{
 				Name:    "file_account_id_library_parent_id_library_name",
 				Unique:  false,
-				Columns: []*schema.Column{FilesColumns[20], FilesColumns[7], FilesColumns[5]},
+				Columns: []*schema.Column{FilesColumns[21], FilesColumns[8], FilesColumns[6]},
 			},
 			{
 				Name:    "file_account_id_library_parent_id_modified_at_id",
 				Unique:  false,
-				Columns: []*schema.Column{FilesColumns[20], FilesColumns[7], FilesColumns[13], FilesColumns[0]},
+				Columns: []*schema.Column{FilesColumns[21], FilesColumns[8], FilesColumns[14], FilesColumns[0]},
 			},
 			{
 				Name:    "file_account_id_media_class_id",
 				Unique:  false,
-				Columns: []*schema.Column{FilesColumns[20], FilesColumns[3], FilesColumns[0]},
+				Columns: []*schema.Column{FilesColumns[21], FilesColumns[4], FilesColumns[0]},
 			},
 			{
 				Name:    "file_account_id_media_class_library_source_modified_at_id",
 				Unique:  false,
-				Columns: []*schema.Column{FilesColumns[20], FilesColumns[3], FilesColumns[4], FilesColumns[13], FilesColumns[0]},
+				Columns: []*schema.Column{FilesColumns[21], FilesColumns[4], FilesColumns[5], FilesColumns[14], FilesColumns[0]},
 			},
 			{
 				Name:    "files_digest",
 				Unique:  false,
-				Columns: []*schema.Column{FilesColumns[21]},
+				Columns: []*schema.Column{FilesColumns[22]},
 			},
 			{
 				Name:    "file_account_id_namespace_modified_at_id",
 				Unique:  false,
-				Columns: []*schema.Column{FilesColumns[20], FilesColumns[2], FilesColumns[13], FilesColumns[0]},
+				Columns: []*schema.Column{FilesColumns[21], FilesColumns[3], FilesColumns[14], FilesColumns[0]},
 			},
 			{
 				Name:    "file_account_id_namespace_origin_conversation_id",
 				Unique:  false,
-				Columns: []*schema.Column{FilesColumns[20], FilesColumns[2], FilesColumns[18]},
+				Columns: []*schema.Column{FilesColumns[21], FilesColumns[3], FilesColumns[19]},
 			},
 		},
 	}
@@ -3171,6 +3173,7 @@ var (
 	TrashFilesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
 		{Name: "public_id", Type: field.TypeString, Default: ""},
+		{Name: "creator_id", Type: field.TypeString, Default: ""},
 		{Name: "media_class", Type: field.TypeString, Default: ""},
 		{Name: "library_parent_id", Type: field.TypeInt64, Default: 0},
 		{Name: "created_at", Type: field.TypeInt64, Default: 0},
@@ -3196,13 +3199,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "trash_files_blobs_trash_files",
-				Columns:    []*schema.Column{TrashFilesColumns[16]},
+				Columns:    []*schema.Column{TrashFilesColumns[17]},
 				RefColumns: []*schema.Column{BlobsColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
 			{
 				Symbol:     "trash_files_trash_items_trash_files",
-				Columns:    []*schema.Column{TrashFilesColumns[17]},
+				Columns:    []*schema.Column{TrashFilesColumns[18]},
 				RefColumns: []*schema.Column{TrashItemsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -3211,12 +3214,12 @@ var (
 			{
 				Name:    "trashfile_item_id_path_hash",
 				Unique:  true,
-				Columns: []*schema.Column{TrashFilesColumns[17], TrashFilesColumns[13]},
+				Columns: []*schema.Column{TrashFilesColumns[18], TrashFilesColumns[14]},
 			},
 			{
 				Name:    "trash_files_digest",
 				Unique:  false,
-				Columns: []*schema.Column{TrashFilesColumns[16]},
+				Columns: []*schema.Column{TrashFilesColumns[17]},
 			},
 		},
 	}

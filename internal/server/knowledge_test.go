@@ -144,6 +144,9 @@ func TestKnowledgeRPCSharingAndLiveRevocation(t *testing.T) {
 	if accepted := acceptTestShareLink(t, sharing, fixture, invite, "two"); accepted.EntryId != pageID {
 		t.Fatalf("space destination: %v", accepted)
 	}
+	if err := fixture.app.Auth.DB.Account.UpdateOneID("two").ClearEmail().SetNostrPubkey(strings.Repeat("7ac1e029", 8)).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
 	const tabTwo = "two:session-tab-two"
 	stream, err := client.WatchPage(ctx, wikiRequest(fixture, "two", &v1.WatchKnowledgePageRequest{
 		PageId: pageID, SessionId: created.Msg.SessionId, ClientId: tabTwo, AfterRevision: created.Msg.Revision,
@@ -199,7 +202,7 @@ func TestKnowledgeRPCSharingAndLiveRevocation(t *testing.T) {
 			t.Fatal(observer.Err())
 		}
 		peers := observer.Msg().GetPresence().GetViewers()
-		if len(peers) != 1 || peers[0].ClientId != tabTwo || peers[0].GetDraft() != want {
+		if len(peers) != 1 || peers[0].ClientId != tabTwo || peers[0].Name != "7ac1e029" || peers[0].GetDraft() != want {
 			t.Fatalf("expected draft %q, got %v", want, peers)
 		}
 	}

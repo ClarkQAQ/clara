@@ -1,6 +1,7 @@
 package blob
 
 import (
+	"archive/zip"
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/archivejob"
 	"clara/pkg/util/id"
@@ -54,25 +55,54 @@ func (s *Store) Archive(ctx context.Context, account, key string) (*ent.ArchiveJ
 	return row, fileError(err)
 }
 func (s *Store) Archives(ctx context.Context, account, cursor string) ([]*ent.ArchiveJob, error) {
-	q := s.db.ArchiveJob.Query().Where(archivejob.AccountIDEQ(account))
+	q := s.db.ArchiveJob.Query().Where(archivejob.AccountIDEQ(account), archivejob.Cleared(false))
 	if cursor != "" {
 		q.Where(archivejob.IDLT(cursor))
 	}
 	return q.Order(ent.Desc(archivejob.FieldID)).Limit(51).All(ctx)
 }
+
+func (s *Store) ClearArchiveHistory(ctx context.Context, account string) (int, error) {
+	return s.db.ArchiveJob.Update().Where(
+		archivejob.AccountIDEQ(account), archivejob.Cleared(false),
+		archivejob.StateIn("done", "failed", "cancelled"),
+	).SetCleared(true).Save(ctx)
+}
+
 func (s *Store) CreateArchive(ctx context.Context, actor string, req ArchiveRequest) (*ent.ArchiveJob, error) {
 	state := "queued"
+	var source archiveSource
 	switch req.Operation {
 	case "export":
 		if len(req.IDs) == 0 {
 			return nil, fs.ErrInvalid
 		}
+	case "extract":
+		if len(req.IDs) != 1 {
+			return nil, fs.ErrInvalid
+		}
+		item, err := s.LibraryEntry(ctx, actor, req.IDs[0])
+		if err != nil {
+			return nil, err
+		}
+		if !item.isZIP() {
+			return nil, fs.ErrInvalid
+		}
+		if err := s.LibraryActions(ctx, actor, &item); err != nil {
+			return nil, err
+		}
+		if !item.CanExtract {
+			return nil, fs.ErrPermission
+		}
+		content, err := s.LibraryContent(ctx, actor, item.ID)
+		if err != nil {
+			return nil, err
+		}
+		source = archiveSource{ID: item.ID, Revision: content.Revision}
+		req.Target, req.Name, req.Size = item.ParentID, item.Name, content.Size
 	case "import", "skill":
 		if req.Size <= 0 {
 			return nil, fs.ErrInvalid
-		}
-		if limit := s.Limits().ZipBytes; limit > 0 && req.Size > limit {
-			return nil, ErrZipSize
 		}
 		if _, err := s.LibraryFolder(ctx, actor, req.Target); err != nil {
 			return nil, err
@@ -80,6 +110,9 @@ func (s *Store) CreateArchive(ctx context.Context, actor string, req ArchiveRequ
 		state = "uploading"
 	default:
 		return nil, fs.ErrInvalid
+	}
+	if limit := s.Limits().ZipBytes; req.Operation != "export" && limit > 0 && req.Size > limit {
+		return nil, ErrZipSize
 	}
 	key := id.New("archive")
 	dir := s.archiveDir(key)
@@ -92,7 +125,16 @@ func (s *Store) CreateArchive(ctx context.Context, actor string, req ArchiveRequ
 			_ = os.RemoveAll(dir)
 		}
 	}()
-	if state == "queued" {
+	if req.Operation == "extract" {
+		data, err := json.Marshal(source)
+		if err != nil {
+			return nil, err
+		}
+		if err := os.WriteFile(filepath.Join(dir, "source.json"), data, 0600); err != nil {
+			return nil, err
+		}
+	}
+	if req.Operation == "export" {
 		out, err := os.Create(filepath.Join(dir, "selection"))
 		if err != nil {
 			return nil, err
@@ -165,7 +207,7 @@ func (s *Store) ChangeArchive(ctx context.Context, actor, key, action string) (*
 		if job.State != "failed" {
 			return nil, ErrVersionConflict
 		}
-		u.SetState("queued").SetPolicy("").SetReason("").SetProcessed(0).SetConflicts(0)
+		u.SetState("queued").SetCleared(false).SetPolicy("").SetReason("").SetProcessed(0).SetConflicts(0)
 	case "cancel":
 		if job.State == "done" || job.State == "cancelled" || job.State == "failed" {
 			return job, nil
@@ -258,7 +300,7 @@ func (s *Store) runArchive(parent context.Context, job *ent.ArchiveJob) error {
 		reason = "permission_denied"
 	case errors.As(err, &size):
 		reason = "file_size_limit"
-	case errors.Is(err, fs.ErrInvalid):
+	case errors.Is(err, fs.ErrInvalid), errors.Is(err, zip.ErrFormat), errors.Is(err, zip.ErrChecksum):
 		reason = "zip_invalid"
 	}
 	if _, e := s.db.ArchiveJob.Update().Where(archivejob.IDEQ(job.ID), archivejob.StateEQ("running")).SetReason(reason).SetState("failed").SetExpiresAt(time.Now().Add(s.archiveTTL()).UnixMilli()).Save(parent); e != nil {

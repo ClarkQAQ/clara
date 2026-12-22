@@ -6920,7 +6920,7 @@
         },
         "effectiveDisplayName": {
           "type": "string",
-          "description": "Saved display name or the name derived from the sign-in email address."
+          "description": "Saved name, email local part, first eight hex characters of the Nostr key,\nor last eight characters of the account ID, in that order."
         }
       },
       "description": "Profile of the current account or of an account an administrator looked up."
@@ -6934,7 +6934,7 @@
         },
         "label": {
           "type": "string",
-          "description": "Account display name or email. Deleted accounts may use a historical label."
+          "description": "Effective display name. Deleted accounts may use a historical label."
         },
         "deleted": {
           "type": "boolean",
@@ -6944,7 +6944,7 @@
           "type": "boolean"
         }
       },
-      "description": "AccountReference identifies an account in logs, audit records, and feedback."
+      "description": "AccountReference identifies an account in administrative views."
     },
     "v1AddAutomationMessageRequest": {
       "type": "object",
@@ -8058,6 +8058,14 @@
         "id": {
           "type": "string",
           "description": "Stable identifier across charge and adjustment records."
+        },
+        "accountReference": {
+          "description": "Current account label, only included in administrator lists.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/v1AccountReference"
+            }
+          ]
         }
       }
     },
@@ -8290,6 +8298,14 @@
         },
         "cancelRequested": {
           "type": "boolean"
+        },
+        "accountReference": {
+          "description": "Current account label, only included in administrator lists.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/v1AccountReference"
+            }
+          ]
         }
       }
     },
@@ -16947,7 +16963,8 @@
           "type": "string"
         },
         "name": {
-          "type": "string"
+          "type": "string",
+          "description": "Effective display name of the member."
         },
         "email": {
           "type": "string"
@@ -16982,7 +16999,8 @@
           "type": "string"
         },
         "ownerName": {
-          "type": "string"
+          "type": "string",
+          "description": "Effective display name of the owner."
         },
         "role": {
           "type": "string",

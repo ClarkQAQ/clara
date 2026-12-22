@@ -1,12 +1,20 @@
 import type { UploadProgress } from '../../../shared/api/upload-request'
 import { errorMessage } from '../../../shared/errors/errors'
 
+export const showTransfersEvent = 'clara:show-transfers'
+export function showTransfers() { window.dispatchEvent(new Event(showTransfersEvent)) }
+
 export type UploadTask = {
   id: string
   name: string
+  createdAt: number
   status: 'uploading' | 'processing' | 'succeeded' | 'failed'
   progress?: number
   error?: string
+}
+
+export function pendingUpload(task: UploadTask) {
+  return task.status === 'uploading' || task.status === 'processing'
 }
 
 type UploadAttempt = {id: string; file: File; signal: AbortSignal; onProgress: UploadProgress}
@@ -46,17 +54,19 @@ export function createUploadTaskStore(report: (reason: unknown) => void) {
   function start<T>({file, key, run, onSuccess, onError}: UploadRequest<T>) {
     if (key && busy(key)) return
     const id = crypto.randomUUID()
-    const initial: UploadTask = {id, name: file.name, status: 'uploading'}
+    const initial: UploadTask = {id, name: file.name, createdAt: Date.now(), status: 'uploading'}
 
     function attempt(retry = false) {
       if (active.has(id) || (key && busy(key))) return
       const controller = new AbortController()
       const {signal} = controller
-      const previous = active.size ? tasks : tasks.filter(task => task.status === 'failed')
       active.set(id, {key, controller})
       retries.delete(id)
       if (retry) replace(initial)
-      else publish([...previous, initial])
+      else {
+        publish([initial, ...tasks])
+        showTransfers()
+      }
 
       let current = initial
       function onProgress(progress: Parameters<UploadProgress>[0]) {
@@ -100,10 +110,13 @@ export function createUploadTaskStore(report: (reason: unknown) => void) {
     start,
     busy,
     retry: (id: string) => retries.get(id)?.(),
-    dismiss() {
-      if (active.size) return
-      retries.clear()
-      publish([])
+    clearFinished(finished: readonly UploadTask[]) {
+      const cleared = new Set(finished)
+      publish(tasks.filter(task => {
+        if (!cleared.has(task)) return true
+        retries.delete(task.id)
+        return false
+      }))
     },
     reset() {
       for (const {controller} of active.values()) controller.abort()

@@ -105,7 +105,7 @@ func (s *Service) ApprovePlanWithDisplayText(ctx context.Context, account, conve
 	return s.send(ctx, account, conversation, displayText, message, "", "user", "", "", nil, nil, nil, true, selection, nil)
 }
 
-func approveLatestPlan(ctx context.Context, tx *ent.Tx, conversation *ent.Conversation, key string) error {
+func requirePendingPlan(ctx context.Context, tx *ent.Tx, conversation *ent.Conversation, key string) error {
 	if conversation.Kind != "ordinary" {
 		return ErrNotOrdinary
 	}

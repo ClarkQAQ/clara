@@ -24,7 +24,8 @@ message Account {
   string display_name = 7;
   // Linked Nostr public key as lowercase hexadecimal, empty when unset.
   string nostr_pubkey = 8;
-  // Saved display name or the name derived from the sign-in email address.
+  // Saved name, email local part, first eight hex characters of the Nostr key,
+  // or last eight characters of the account ID, in that order.
   string effective_display_name = 9;
 }
 

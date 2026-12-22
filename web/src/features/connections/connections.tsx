@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Account } from '../../rpc/cloud/v1/accounts_pb'
 import type { ErrorHandler } from '../../shared/errors/error-handler'
 import { DisplayError } from '../../shared/errors/errors'
-import { accountIdentity } from '../../shared/lib/account-identity'
+import { accountNameWithIdentity } from '../../shared/lib/account-identity'
 import { formatAccountTime, shortDateTime } from '../../shared/lib/account-time'
 import { usePreferences } from '../../shared/preferences/preferences-context'
 import { ConfirmAction, Dialog } from '../../shared/ui/dialog'
@@ -99,7 +99,7 @@ export function Connections({report, heading, admin}: ConnectionsProps) {
   </SettingsTabPanels> : rows
 
   return <>
-    {admin ? <Dialog className="account-connections-dialog" title="管理连接" description={accountIdentity(admin.account)}
+    {admin ? <Dialog className="account-connections-dialog" title="管理连接" description={accountNameWithIdentity(admin.account)}
       close={admin.close} closeDisabled={!!operation} headerActions={action && <div className="settings-page-actions">{action}</div>}>
       {panel}
     </Dialog> : <div className="connections-page">
