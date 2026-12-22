@@ -492,6 +492,8 @@ service CloudService {
   rpc DiscoverChannelModels(DiscoverChannelModelsRequest) returns (DiscoverChannelModelsResponse);
   // DiscoverAudioModels lists audio.cpp models and optional voice suggestions for administrators.
   rpc DiscoverAudioModels(DiscoverAudioModelsRequest) returns (DiscoverAudioModelsResponse);
+  // DiscoverMCPTools tests an administrator's draft connection or returns its complete tool catalog without publishing.
+  rpc DiscoverMCPTools(DiscoverMCPToolsRequest) returns (DiscoverMCPToolsResponse);
   // ListToolChannels lists tool provider instances for administrators.
   rpc ListToolChannels(ListToolChannelsRequest) returns (ListToolChannelsResponse);
   // PutToolChannel creates or updates a priced provider instance.

@@ -141,16 +141,16 @@ message ToolChannel {
   string id = 1;
   int64 revision = 2;
   string name = 3;
-  // search, speech, asr or document.
+  // search, speech, asr, document or mcp.
   string kind = 4;
-  // deepseek, openserp, breeze or audiocpp.
+  // deepseek, openserp, breeze, audiocpp or mcp.
   string provider = 5;
   string endpoint = 6;
   bool enabled = 7;
   bool has_secret = 8;
   // Write only. Omit to preserve the saved key.
   optional string secret = 9;
-  // Price per thousand searches or pages, ten thousand speech characters, or hour of recognized audio.
+  // Price per thousand searches, MCP calls or pages, ten thousand speech characters, or hour of recognized audio.
   string price = 10;
   bool fetch_enabled = 11;
   string fetch_price = 12;
@@ -161,6 +161,34 @@ message ToolChannel {
   map<string, int64> limit_overrides = 16;
   // Registered model ID for audio.cpp recognition or synthesis.
   string model = 17;
+  // streamable_http or sse for a remote MCP channel.
+  string mcp_transport = 18;
+  repeated MCPTool mcp_tools = 19;
+  // Write only. Omit to preserve the saved headers, send an empty map to clear.
+  MCPHeaders mcp_headers = 20;
+}
+
+message MCPHeaders {
+  map<string, string> values = 1;
+}
+
+message MCPTool {
+  string name = 1;
+  string description = 2;
+  string input_schema_json = 3;
+  bool read_only = 4;
+  bool enabled = 5;
+  // Empty inherits the service price. Explicit zero is free.
+  string price = 6;
+}
+
+message DiscoverMCPToolsRequest {
+  ToolChannel channel = 1;
+  bool test_only = 2;
+}
+
+message DiscoverMCPToolsResponse {
+  repeated MCPTool tools = 1;
 }
 
 message DiscoverAudioModelsRequest {

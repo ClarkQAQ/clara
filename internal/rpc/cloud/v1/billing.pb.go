@@ -1644,6 +1644,11 @@ type BillingRights struct {
 	Document        *ToolRight `protobuf:"bytes,6,opt,name=document,proto3" json:"document,omitempty"`
 	Asr             *ToolRight `protobuf:"bytes,7,opt,name=asr,proto3" json:"asr,omitempty"`
 	StorageDisabled bool       `protobuf:"varint,8,opt,name=storage_disabled,json=storageDisabled,proto3" json:"storage_disabled,omitempty"`
+	// Administrator selection. Empty IDs with all_mcp_services false disables MCP.
+	AllMcpServices bool     `protobuf:"varint,9,opt,name=all_mcp_services,json=allMcpServices,proto3" json:"all_mcp_services,omitempty"`
+	McpChannelIds  []string `protobuf:"bytes,10,rep,name=mcp_channel_ids,json=mcpChannelIds,proto3" json:"mcp_channel_ids,omitempty"`
+	// Effective service names in user-facing responses.
+	McpServiceNames []string `protobuf:"bytes,11,rep,name=mcp_service_names,json=mcpServiceNames,proto3" json:"mcp_service_names,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -1732,6 +1737,27 @@ func (x *BillingRights) GetStorageDisabled() bool {
 		return x.StorageDisabled
 	}
 	return false
+}
+
+func (x *BillingRights) GetAllMcpServices() bool {
+	if x != nil {
+		return x.AllMcpServices
+	}
+	return false
+}
+
+func (x *BillingRights) GetMcpChannelIds() []string {
+	if x != nil {
+		return x.McpChannelIds
+	}
+	return nil
+}
+
+func (x *BillingRights) GetMcpServiceNames() []string {
+	if x != nil {
+		return x.McpServiceNames
+	}
+	return nil
 }
 
 type BillingOffer struct {
@@ -4622,7 +4648,7 @@ const file_cloud_v1_billing_proto_rawDesc = "" +
 	"\tToolRight\x12\x1d\n" +
 	"\n" +
 	"channel_id\x18\x01 \x01(\tR\tchannelId\x12\x18\n" +
-	"\aenabled\x18\x03 \x01(\bR\aenabledJ\x04\b\x02\x10\x03R\ainherit\"\xd5\x02\n" +
+	"\aenabled\x18\x03 \x01(\bR\aenabledJ\x04\b\x02\x10\x03R\ainherit\"\xd3\x03\n" +
 	"\rBillingRights\x12%\n" +
 	"\x0epersonal_agent\x18\x01 \x01(\bR\rpersonalAgent\x12#\n" +
 	"\rstorage_bytes\x18\x02 \x01(\x03R\fstorageBytes\x12\x1b\n" +
@@ -4631,7 +4657,11 @@ const file_cloud_v1_billing_proto_rawDesc = "" +
 	"\x06speech\x18\x05 \x01(\v2\x13.cloud.v1.ToolRightR\x06speech\x12/\n" +
 	"\bdocument\x18\x06 \x01(\v2\x13.cloud.v1.ToolRightR\bdocument\x12%\n" +
 	"\x03asr\x18\a \x01(\v2\x13.cloud.v1.ToolRightR\x03asr\x12)\n" +
-	"\x10storage_disabled\x18\b \x01(\bR\x0fstorageDisabled\"d\n" +
+	"\x10storage_disabled\x18\b \x01(\bR\x0fstorageDisabled\x12(\n" +
+	"\x10all_mcp_services\x18\t \x01(\bR\x0eallMcpServices\x12&\n" +
+	"\x0fmcp_channel_ids\x18\n" +
+	" \x03(\tR\rmcpChannelIds\x12*\n" +
+	"\x11mcp_service_names\x18\v \x03(\tR\x0fmcpServiceNames\"d\n" +
 	"\fBillingOffer\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +

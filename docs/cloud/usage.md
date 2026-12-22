@@ -91,6 +91,10 @@ The library opens HTML files in preview mode. Use **Code** to inspect the source
 
 ## Search, speech, and documents
 
+When the active tier grants [MCP services](configuration.md#mcp-services), the Agent can find tools with `mcp_search`. Search matches service names, tool names, and descriptions in the published catalog. An empty query lists available tools. A single match loads the tool's input schema for the next model step. For several matches, search again with a returned ID. Use `read_output` to continue a long list or result.
+
+The main and personal Agents connect to a service on first use and reuse its session within the run. Plan mode and read-only research roles use tools marked read-only by the provider. Tool activity shows the service and original tool name. An interrupted remote action may already have run. Cloud does not resend the action to retrieve its output. Review the status and charged quantity under **Settings → Usage → Analysis**.
+
 Available tools depend on the account’s [tool channels](configuration.md#tool-channels). The Agent can search the web with `web_search` and read a page with `web_fetch` when fetching is enabled. Message playback and the Agent’s `speech_generate` tool use the same speech channel and voice list. Long replies are synthesized and played in order, with each segment sized by the speech setting and channel capabilities. With audio.cpp, playback can start as the first audio chunk arrives. A generated voice file appears only after all segments succeed. Replaying a cached recording does not synthesize it again.
 
 To dictate, click the microphone beside Send or press **Ctrl+Shift+D**. Allow microphone access in the browser over HTTPS or localhost. Stop with the square button or **Esc** to insert the transcript at the cursor or replace the selection. The arrow transcribes and sends the combined message. An empty transcript leaves the draft unchanged and sends nothing.

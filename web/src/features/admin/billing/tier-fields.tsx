@@ -29,6 +29,8 @@ export function useRightsOptions() {
   return {models, channels}
 }
 
+const allServices = '*'
+
 function RightsFields({id, value, change, options}: {
   id: string; value: BillingRights; change: (rights: BillingRights) => void; options: ReturnType<typeof useRightsOptions>
 }) {
@@ -66,6 +68,14 @@ function RightsFields({id, value, change, options}: {
     </div>}
     <ChipSelect label="可用模型" options={models.data} emptyPlaceholder="全部模型" value={value.modelIds}
       change={modelIds => change({...value, modelIds})} />
+    <ChipSelect label="可用 MCP" emptyPlaceholder="关闭" value={value.allMcpServices ? [allServices] : value.mcpChannelIds}
+      options={[{value: allServices, label: '全部服务'}, ...channels.data?.channels.filter(c => c.kind === 'mcp').map(c => ({
+        value: c.id, label: c.name + (c.enabled ? '' : '（停用）'),
+      })) ?? []]}
+      change={selected => {
+        const allMcpServices = selected.at(-1) === allServices
+        change({...value, allMcpServices, mcpChannelIds: allMcpServices ? [] : selected.filter(id => id !== allServices)})
+      }} />
     {models.error && <div className="panel-error" role="status">
       <span>{models.error}</span><button className="chip" type="button" onClick={() => void models.refresh()}>重试</button>
     </div>}

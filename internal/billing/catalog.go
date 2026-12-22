@@ -131,6 +131,7 @@ func (s Settings) paymentTerms() Settings {
 			tier.Windows[j].Name = ""
 		}
 		slices.Sort(tier.Rights.ModelIDs)
+		slices.Sort(tier.Rights.MCPChannelIDs)
 		slices.SortFunc(tier.Offers, func(a, b Offer) int { return strings.Compare(a.ID, b.ID) })
 		slices.SortFunc(tier.Windows, func(a, b QuotaWindow) int { return strings.Compare(a.ID, b.ID) })
 	}

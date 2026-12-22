@@ -3571,6 +3571,54 @@ Authorization: Bearer {{token}}
   "model": "<model>"
 }
 
+### DiscoverMCPTools
+# DiscoverMCPTools tests an administrator's draft connection or returns its complete tool catalog without publishing.
+# channel (cloud.v1.ToolChannel)
+# testOnly (bool)
+# @name DiscoverMCPTools
+POST {{host}}/cloud.v1.CloudService/DiscoverMCPTools
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "channel": {
+    "id": "<id>",
+    "revision": "0",
+    "name": "<name>",
+    "kind": "<kind>",
+    "provider": "<provider>",
+    "endpoint": "<endpoint>",
+    "enabled": false,
+    "hasSecret": false,
+    "price": "<price>",
+    "fetchEnabled": false,
+    "fetchPrice": "<fetchPrice>",
+    "voice": {
+      "voices": [],
+      "defaultVoice": "<defaultVoice>",
+      "instruction": "<instruction>",
+      "cfgScale": 0,
+      "seed": "0",
+      "requestTimeout": "<requestTimeout>",
+      "maxAudioBytes": "0",
+      "sampleRate": 0,
+      "channels": 0
+    },
+    "wsUrl": "<wsUrl>",
+    "filterMarkdown": false,
+    "limitOverrides": {},
+    "model": "<model>",
+    "mcpTransport": "<mcpTransport>",
+    "mcpTools": [],
+    "mcpHeaders": {
+      "values": {}
+    }
+  },
+  "testOnly": false
+}
+
 ### ListToolChannels
 # ListToolChannels lists tool provider instances for administrators.
 # @name ListToolChannels
@@ -3619,7 +3667,12 @@ Authorization: Bearer {{token}}
     "wsUrl": "<wsUrl>",
     "filterMarkdown": false,
     "limitOverrides": {},
-    "model": "<model>"
+    "model": "<model>",
+    "mcpTransport": "<mcpTransport>",
+    "mcpTools": [],
+    "mcpHeaders": {
+      "values": {}
+    }
   }
 }
 

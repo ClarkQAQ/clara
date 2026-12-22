@@ -14,6 +14,7 @@ export const toolCategories = {
   asr: {icon: Mic, label: '识别了语音', item: '已识别语音'},
   speech: {icon: Volume2, label: '合成了语音', item: '已合成语音'},
   shell: {icon: TerminalIcon, label: '运行了命令', item: '已运行'},
+  mcp: {icon: Wrench, label: '调用了 MCP 工具', item: '已调用'},
   tool: {icon: Wrench, label: '调用了工具', item: '已调用'},
 } as const
 

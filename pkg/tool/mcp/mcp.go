@@ -211,11 +211,11 @@ func (t headerTransport) RoundTrip(request *http.Request) (*http.Response, error
 	return t.base.RoundTrip(clone)
 }
 
-func refresh(ctx context.Context, conn *binding) error {
+func listTools(ctx context.Context, client *sdkmcp.ClientSession, server string) ([]toolapi.MCPTool, error) {
 	var toolsList []*sdkmcp.Tool
-	for tool, err := range conn.client.Tools(ctx, nil) {
+	for tool, err := range client.Tools(ctx, nil) {
 		if err != nil {
-			return err
+			return nil, err
 		}
 		toolsList = append(toolsList, tool)
 	}
@@ -224,13 +224,21 @@ func refresh(ctx context.Context, conn *binding) error {
 	for _, tool := range toolsList {
 		raw, err := json.Marshal(tool.InputSchema)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		readOnly := tool.Annotations != nil && tool.Annotations.ReadOnlyHint
 		remoteTools = append(remoteTools, toolapi.MCPTool{
-			Server: conn.config.Name, Name: tool.Name, Description: tool.Description,
+			Server: server, Name: tool.Name, Description: tool.Description,
 			InputSchema: raw, ReadOnly: readOnly,
 		})
+	}
+	return remoteTools, nil
+}
+
+func refresh(ctx context.Context, conn *binding) error {
+	remoteTools, err := listTools(ctx, conn.client, conn.config.Name)
+	if err != nil {
+		return err
 	}
 	var resources []toolapi.MCPResource
 	if result, err := conn.client.ListResources(ctx, nil); err == nil {
@@ -338,6 +346,10 @@ func (m *Manager) CallTool(ctx context.Context, server, name string, arguments j
 	if err != nil {
 		return toolapi.ErrorResult(err.Error()), err
 	}
+	return toolResult(result)
+}
+
+func toolResult(result *sdkmcp.CallToolResult) (toolapi.Result, error) {
 	var lines []string
 	var data []byte
 	var mime string

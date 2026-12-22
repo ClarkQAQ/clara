@@ -52,7 +52,7 @@ func (s *Service) recordToolCall(ctx context.Context, j job, call model.ToolCall
 		if label == "" {
 			label = args.Name
 		}
-	case "grep", "glob", "search", "message_search", "conversation_search":
+	case "grep", "glob", "search", "message_search", "conversation_search", mcpSearchName:
 		activity.Category = "search"
 		label = strings.TrimSpace(strings.Join([]string{args.Path, args.Query, args.Pattern, args.Term}, " "))
 	case documentToolName:
@@ -67,6 +67,11 @@ func (s *Service) recordToolCall(ctx context.Context, j job, call model.ToolCall
 		activity.Category, label = "web", args.URL
 		if label == "" {
 			label = args.Query
+		}
+	}
+	if j.mcp != nil {
+		if item, ok := j.mcp.items[call.ToolName]; ok {
+			activity.Category, label = "mcp", item.service+" · "+item.Name
 		}
 	}
 	activity.Label, _ = clipActivity(strings.Join(strings.Fields(label), " "), 240)

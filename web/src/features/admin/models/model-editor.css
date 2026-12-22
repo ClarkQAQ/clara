@@ -30,3 +30,14 @@
   .runtime-voice-row[data-audio] { grid-template-columns:minmax(0,1fr) minmax(120px,1fr) auto; }
   .runtime-voice-row[data-audio] .audio-id { grid-column:1/-1; grid-row:2; }
 }
+
+.mcp-actions { display:flex; gap:8px; flex-wrap:wrap; }
+.mcp-tools { min-width:0; }
+.mcp-tools .settings-row-text { overflow-wrap:anywhere; }
+.mcp-tools .settings-row-text > span { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.mcp-tools .settings-row-controls input[inputmode="decimal"] { width:112px; }
+@media (max-width:520px) {
+  .mcp-editor .config-grid { grid-template-columns:minmax(0,1fr); }
+  .mcp-editor .mcp-actions .chip { padding-inline:8px; }
+  .mcp-tools .settings-row-controls input[inputmode="decimal"] { width:84px; }
+}

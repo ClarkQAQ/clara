@@ -15,10 +15,11 @@ import (
 // prepareTools shares a single capability snapshot and recognition caches with this run's children.
 // Each external call resolves the account's current channel again before charging.
 func (s *Service) prepareTools(ctx context.Context, j *job, checkpoints ...*checkpoint) ([]tool.Tool, func() string, error) {
-	channels, err := s.ToolChannels.Available(ctx, j.account)
+	channels, catalog, err := s.ToolChannels.AvailableForRun(ctx, j.account)
 	if err != nil {
 		return nil, nil, err
 	}
+	j.mcp = newMCPRun(s.ToolChannels, j.account, catalog)
 	j.web, j.documents, j.asr = nil, nil, nil
 	if selected, ok := channels[toolchannel.Search]; ok {
 		search := accountSearch{channels: s.ToolChannels, account: j.account, selected: selected}
@@ -31,6 +32,7 @@ func (s *Service) prepareTools(ctx context.Context, j *job, checkpoints ...*chec
 		j.asr = newASRSession(s.ToolChannels, j.account, selected.Limits)
 	}
 	tools, cwd := s.assembleTools(*j, checkpoints...)
+	tools = j.mcp.appendSearch(tools, codingRole)
 	if selected, ok := channels[toolchannel.Speech]; ok {
 		tools = append(tools, s.speechTool(*j, selected))
 	}

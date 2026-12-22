@@ -168,8 +168,8 @@ func TestToolsShareModelQuota(t *testing.T) {
 	}
 	finish(t, svc, id, "9.995")
 	logs := requestlog.New(svc.DB)
-	for range 2 {
-		call, err := logs.StartTool(ctx, svc, accountID, "web_search", "test", "Test", "deepseek", "5", 1)
+	for _, kind := range []string{"mcp", "web_search"} {
+		call, err := logs.StartTool(ctx, svc, accountID, kind, "test", "Test", "deepseek", "5", 1)
 		if err != nil {
 			t.Fatal(err)
 		}

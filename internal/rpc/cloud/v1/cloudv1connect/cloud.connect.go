@@ -594,6 +594,9 @@ const (
 	// CloudServiceDiscoverAudioModelsProcedure is the fully-qualified name of the CloudService's
 	// DiscoverAudioModels RPC.
 	CloudServiceDiscoverAudioModelsProcedure = "/cloud.v1.CloudService/DiscoverAudioModels"
+	// CloudServiceDiscoverMCPToolsProcedure is the fully-qualified name of the CloudService's
+	// DiscoverMCPTools RPC.
+	CloudServiceDiscoverMCPToolsProcedure = "/cloud.v1.CloudService/DiscoverMCPTools"
 	// CloudServiceListToolChannelsProcedure is the fully-qualified name of the CloudService's
 	// ListToolChannels RPC.
 	CloudServiceListToolChannelsProcedure = "/cloud.v1.CloudService/ListToolChannels"
@@ -1126,6 +1129,8 @@ type CloudServiceClient interface {
 	DiscoverChannelModels(context.Context, *connect.Request[v1.DiscoverChannelModelsRequest]) (*connect.Response[v1.DiscoverChannelModelsResponse], error)
 	// DiscoverAudioModels lists audio.cpp models and optional voice suggestions for administrators.
 	DiscoverAudioModels(context.Context, *connect.Request[v1.DiscoverAudioModelsRequest]) (*connect.Response[v1.DiscoverAudioModelsResponse], error)
+	// DiscoverMCPTools tests an administrator's draft connection or returns its complete tool catalog without publishing.
+	DiscoverMCPTools(context.Context, *connect.Request[v1.DiscoverMCPToolsRequest]) (*connect.Response[v1.DiscoverMCPToolsResponse], error)
 	// ListToolChannels lists tool provider instances for administrators.
 	ListToolChannels(context.Context, *connect.Request[v1.ListToolChannelsRequest]) (*connect.Response[v1.ListToolChannelsResponse], error)
 	// PutToolChannel creates or updates a priced provider instance.
@@ -2380,6 +2385,12 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(cloudServiceMethods.ByName("DiscoverAudioModels")),
 			connect.WithClientOptions(opts...),
 		),
+		discoverMCPTools: connect.NewClient[v1.DiscoverMCPToolsRequest, v1.DiscoverMCPToolsResponse](
+			httpClient,
+			baseURL+CloudServiceDiscoverMCPToolsProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("DiscoverMCPTools")),
+			connect.WithClientOptions(opts...),
+		),
 		listToolChannels: connect.NewClient[v1.ListToolChannelsRequest, v1.ListToolChannelsResponse](
 			httpClient,
 			baseURL+CloudServiceListToolChannelsProcedure,
@@ -2694,6 +2705,7 @@ type cloudServiceClient struct {
 	listRoutingOptions                   *connect.Client[v1.ListRoutingOptionsRequest, v1.ListRoutingOptionsResponse]
 	discoverChannelModels                *connect.Client[v1.DiscoverChannelModelsRequest, v1.DiscoverChannelModelsResponse]
 	discoverAudioModels                  *connect.Client[v1.DiscoverAudioModelsRequest, v1.DiscoverAudioModelsResponse]
+	discoverMCPTools                     *connect.Client[v1.DiscoverMCPToolsRequest, v1.DiscoverMCPToolsResponse]
 	listToolChannels                     *connect.Client[v1.ListToolChannelsRequest, v1.ListToolChannelsResponse]
 	putToolChannel                       *connect.Client[v1.PutToolChannelRequest, v1.PutToolChannelResponse]
 	deleteToolChannel                    *connect.Client[v1.DeleteToolChannelRequest, v1.DeleteToolChannelResponse]
@@ -3691,6 +3703,11 @@ func (c *cloudServiceClient) DiscoverAudioModels(ctx context.Context, req *conne
 	return c.discoverAudioModels.CallUnary(ctx, req)
 }
 
+// DiscoverMCPTools calls cloud.v1.CloudService.DiscoverMCPTools.
+func (c *cloudServiceClient) DiscoverMCPTools(ctx context.Context, req *connect.Request[v1.DiscoverMCPToolsRequest]) (*connect.Response[v1.DiscoverMCPToolsResponse], error) {
+	return c.discoverMCPTools.CallUnary(ctx, req)
+}
+
 // ListToolChannels calls cloud.v1.CloudService.ListToolChannels.
 func (c *cloudServiceClient) ListToolChannels(ctx context.Context, req *connect.Request[v1.ListToolChannelsRequest]) (*connect.Response[v1.ListToolChannelsResponse], error) {
 	return c.listToolChannels.CallUnary(ctx, req)
@@ -4259,6 +4276,8 @@ type CloudServiceHandler interface {
 	DiscoverChannelModels(context.Context, *connect.Request[v1.DiscoverChannelModelsRequest]) (*connect.Response[v1.DiscoverChannelModelsResponse], error)
 	// DiscoverAudioModels lists audio.cpp models and optional voice suggestions for administrators.
 	DiscoverAudioModels(context.Context, *connect.Request[v1.DiscoverAudioModelsRequest]) (*connect.Response[v1.DiscoverAudioModelsResponse], error)
+	// DiscoverMCPTools tests an administrator's draft connection or returns its complete tool catalog without publishing.
+	DiscoverMCPTools(context.Context, *connect.Request[v1.DiscoverMCPToolsRequest]) (*connect.Response[v1.DiscoverMCPToolsResponse], error)
 	// ListToolChannels lists tool provider instances for administrators.
 	ListToolChannels(context.Context, *connect.Request[v1.ListToolChannelsRequest]) (*connect.Response[v1.ListToolChannelsResponse], error)
 	// PutToolChannel creates or updates a priced provider instance.
@@ -5509,6 +5528,12 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(cloudServiceMethods.ByName("DiscoverAudioModels")),
 		connect.WithHandlerOptions(opts...),
 	)
+	cloudServiceDiscoverMCPToolsHandler := connect.NewUnaryHandler(
+		CloudServiceDiscoverMCPToolsProcedure,
+		svc.DiscoverMCPTools,
+		connect.WithSchema(cloudServiceMethods.ByName("DiscoverMCPTools")),
+		connect.WithHandlerOptions(opts...),
+	)
 	cloudServiceListToolChannelsHandler := connect.NewUnaryHandler(
 		CloudServiceListToolChannelsProcedure,
 		svc.ListToolChannels,
@@ -6015,6 +6040,8 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceDiscoverChannelModelsHandler.ServeHTTP(w, r)
 		case CloudServiceDiscoverAudioModelsProcedure:
 			cloudServiceDiscoverAudioModelsHandler.ServeHTTP(w, r)
+		case CloudServiceDiscoverMCPToolsProcedure:
+			cloudServiceDiscoverMCPToolsHandler.ServeHTTP(w, r)
 		case CloudServiceListToolChannelsProcedure:
 			cloudServiceListToolChannelsHandler.ServeHTTP(w, r)
 		case CloudServicePutToolChannelProcedure:
@@ -6840,6 +6867,10 @@ func (UnimplementedCloudServiceHandler) DiscoverChannelModels(context.Context, *
 
 func (UnimplementedCloudServiceHandler) DiscoverAudioModels(context.Context, *connect.Request[v1.DiscoverAudioModelsRequest]) (*connect.Response[v1.DiscoverAudioModelsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.DiscoverAudioModels is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) DiscoverMCPTools(context.Context, *connect.Request[v1.DiscoverMCPToolsRequest]) (*connect.Response[v1.DiscoverMCPToolsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.DiscoverMCPTools is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) ListToolChannels(context.Context, *connect.Request[v1.ListToolChannelsRequest]) (*connect.Response[v1.ListToolChannelsResponse], error) {

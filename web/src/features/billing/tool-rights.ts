@@ -10,7 +10,11 @@ export const toolKinds = [
 export type ToolKind = typeof toolKinds[number]['id']
 
 export function toolLabels(rights?: BillingRights) {
-  return toolKinds.filter(({id}) => rights?.[id]?.enabled).map(({label}) => label).join('、')
+  const labels: string[] = toolKinds.filter(({id}) => rights?.[id]?.enabled).map(({label}) => label)
+  if (rights?.allMcpServices) labels.push('全部 MCP 服务')
+  else if (rights?.mcpChannelIds.length) labels.push('MCP · ' + rights.mcpChannelIds.length + ' 项服务')
+  else if (rights) labels.push(...rights.mcpServiceNames.map(name => 'MCP · ' + name))
+  return labels.join('、')
 }
 
 const providers = {deepseek: 'DeepSeek', openserp: 'OpenSERP', breeze: 'Breeze', audiocpp: 'audio.cpp'}

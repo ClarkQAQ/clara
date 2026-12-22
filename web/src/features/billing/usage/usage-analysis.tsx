@@ -9,6 +9,7 @@ import { ListContinuation, ListStatus, usePagedList } from '../../../shared/ui/f
 import { SettingsGroup, StatusLabel } from '../../../shared/ui/forms/settings-components'
 import {
   billingAmountLabel, requestKindLabels, requestSourceLabel, requestStateLabels, requestUsageLabel,
+  requestToolLabel,
   toolKindLabels,
 } from '../billing-display'
 import { mergeRequestHistory } from './request-history'
@@ -89,7 +90,7 @@ function UsageTable({entries, empty, label}: {entries: UsageRows; empty: string;
   return <div className="usage-requests" role="group" aria-label={label}>
     {entries.map(item => <details key={item.sequence}>
       <summary>
-        <span>{toolKindLabels[item.kind] || item.alias || '—'}</span>
+        <span>{requestToolLabel(item) || item.alias || '—'}</span>
         <small>{formatAccountTime(item.startedAt, timezone)}</small>
         <StatusLabel tone={requestStateTones[item.state as keyof typeof requestStateTones]}>{requestStateLabels[item.state] || '—'}</StatusLabel>
       </summary>

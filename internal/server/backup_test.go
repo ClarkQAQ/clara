@@ -186,12 +186,20 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		maps, err := source.PutToolChannel(ctx, preferenceRequest(&v1.PutToolChannelRequest{Channel: &v1.ToolChannel{
+			Name: "地图", Kind: "mcp", Provider: "mcp", Enabled: true, Endpoint: "https://maps.example.test/mcp/", McpTransport: "sse", Price: "5",
+			McpHeaders: &v1.MCPHeaders{Values: map[string]string{"X-Token": "backup-mcp-key"}},
+			McpTools:   []*v1.MCPTool{{Name: "route", Price: "0", ReadOnly: true, Enabled: true, InputSchemaJson: `{"type":"object"}`}},
+		}}, sourceToken))
+		if err != nil {
+			t.Fatal(err)
+		}
 		if _, err := source.billingService().SaveCatalog(ctx, actor, 0, billing.Settings{
 			DefaultTierID: "welcome",
 			Tiers: []billing.Tier{
 				{ID: "welcome", Name: "Welcome", NoExpiration: true, Unlimited: true, Rights: billing.Rights{
 					Document: billing.ToolRight{ChannelID: doc.Msg.Channel.Id}, ASR: &billing.ToolRight{ChannelID: asr.Msg.Channel.Id},
-					Speech: billing.ToolRight{ChannelID: tts.Msg.Channel.Id},
+					Speech: billing.ToolRight{ChannelID: tts.Msg.Channel.Id}, MCPChannelIDs: []string{maps.Msg.Channel.Id},
 				}},
 			},
 		}); err != nil {
@@ -218,7 +226,7 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 		if err != nil || !slices.Equal(file.available(), backupSections) {
 			t.Fatalf("decode export = %v, %v", file.available(), err)
 		}
-		if len(file.Tools) != 3 || len(file.Channels) != 1 || file.Channels[0].Keys[0].Secret != credential || file.Channels[0].Headers[0].Value != "backup-header-value" ||
+		if len(file.Tools) != 4 || len(file.Channels) != 1 || file.Channels[0].Keys[0].Secret != credential || file.Channels[0].Headers[0].Value != "backup-header-value" ||
 			bytes.Contains(data, []byte(sourceToken)) || bytes.Contains(data, []byte(source.Auth.Config.SecretsConfigKey)) {
 			t.Fatal("backup did not preserve the selected credential values or included deployment credentials")
 		}
@@ -311,6 +319,10 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 		models, err := target.ListManagedModels(ctx, preferenceRequest(&v1.ListManagedModelsRequest{}, targetToken))
 		if err != nil || len(models.Msg.Models) != 1 || models.Msg.Models[0].LimitOverrides["image_edge"] != 2200 {
 			t.Fatalf("model image settings not restored: %v, %v", models, err)
+		}
+		mapsChannel, route, err := tools.ResolveMCP(ctx, member.ID, maps.Msg.Channel.Id, "route")
+		if err != nil || mapsChannel.Secret != `{"X-Token":"backup-mcp-key"}` || mapsChannel.MCPTransport != "sse" || mapsChannel.Endpoint != maps.Msg.Channel.Endpoint || route.Price != "0" || !route.ReadOnly {
+			t.Fatalf("MCP channel not restored: %v", err)
 		}
 		recovered, err := tools.Resolve(ctx, targetAdmin.ID, "document")
 		if err != nil || recovered.Secret != "backup-ocr-key" || recovered.Price != "1.5" || recovered.Limits.OCRPages != 23 {

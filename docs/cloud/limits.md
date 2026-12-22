@@ -28,7 +28,9 @@ The first table lists settings shared across the deployment. Sizes count bytes, 
 
 ## Channel and model limits
 
-In **Administration → Tool management**, open a channel and use **Processing limits**. Each channel has its own overrides, including channels with the same provider. The account's selected channel determines which settings apply. In **Administration → Model management**, configure image inputs in the model's **Processing limits** section. Subtasks use the model selected for that task. Hover over or focus a setting name to see its scope. Clear an override to use the built-in default.
+MCP connection tests, manual catalog fetches (including all pages), and individual Agent tool calls each use the system `tool_timeout`. The lifetime of an established SSE connection extends across calls in the same run. The system `output_bytes` setting controls each page of search results and text output. The Agent can continue with `read_output` without another remote call. MCP uses no separate channel override.
+
+In **Administration → Tool management**, open a channel and use **Processing limits** where available. Each supported channel has its own overrides, including channels with the same provider. The account's selected channel determines which settings apply. In **Administration → Model management**, configure image inputs in the model's **Processing limits** section. Subtasks use the model selected for that task. Hover over or focus a setting name to see its scope. Clear an override to use the built-in default.
 
 | Editor | Keys | Initial value | Scope |
 | --- | --- | --- | --- |

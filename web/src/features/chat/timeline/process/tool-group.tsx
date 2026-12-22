@@ -55,7 +55,7 @@ function ToolRow({ event, result, inlineTools, conversation, active, report }: {
       <ChevronRightIcon className="disclosure-chevron" />
     </button>
     <FoldContent open={open}><div className="tool-detail">
-      <strong>{event.tool?.category === 'shell' ? 'Shell' : event.tool?.name}</strong>
+      <strong>{event.tool?.category === 'shell' ? 'Shell' : event.tool?.category === 'mcp' ? label : event.tool?.name}</strong>
       {failed ? <button type="button" className="chip" onClick={() => setRetry(retry + 1)}>重新加载详情</button> :
         details ? <>
           {details.input && <pre aria-label="工具参数">{prettyInput(details.input, event.tool?.category === 'shell')}{details.inputTruncated && '\n… 参数已截断'}</pre>}

@@ -19,6 +19,7 @@ type ToolCharge struct {
 	id       int64
 	started  time.Time
 	upstream Upstream
+	alias    string
 	kind     string
 	unit     string
 	price    *big.Int
@@ -26,6 +27,10 @@ type ToolCharge struct {
 }
 
 func (s Store) StartTool(ctx context.Context, wallet billing.Service, account, kind, channelID, channelName, provider, price string, revision int64) (*ToolCharge, error) {
+	return s.StartNamedTool(ctx, wallet, account, kind, channelID, channelName, provider, price, revision, "")
+}
+
+func (s Store) StartNamedTool(ctx context.Context, wallet billing.Service, account, kind, channelID, channelName, provider, price string, revision int64, alias string) (*ToolCharge, error) {
 	unit, per := billing.ToolUnit(kind)
 	if price == "" {
 		price = "0"
@@ -38,7 +43,7 @@ func (s Store) StartTool(ctx context.Context, wallet billing.Service, account, k
 		return nil, err
 	}
 	charge := &ToolCharge{
-		store: s, started: time.Now(), kind: kind, unit: unit, price: rate, per: per,
+		store: s, started: time.Now(), kind: kind, alias: alias, unit: unit, price: rate, per: per,
 		upstream: Upstream{Channel: channelID, ChannelName: channelName, Protocol: provider},
 	}
 	if rate.Sign() > 0 {
@@ -49,7 +54,7 @@ func (s Store) StartTool(ctx context.Context, wallet billing.Service, account, k
 		return nil, err
 	}
 	entry := Entry{
-		Account: account, Kind: kind, Protocol: "tool", Started: charge.started.UnixMilli(),
+		Account: account, Kind: kind, Alias: alias, Protocol: "tool", Started: charge.started.UnixMilli(),
 		Upstream: &charge.upstream, Price: snapshot, PriceVersion: revision, BillingCurrency: wallet.Currency,
 	}
 	if profile, err := s.DB.AccountProfile(ctx, account); err == nil {
@@ -115,7 +120,7 @@ func (c *ToolCharge) Finish(ctx context.Context, quantity int64, callErr error) 
 		amount = &value
 	}
 	usage := &Usage{Unit: c.unit, Quantity: &quantity}
-	charge := billing.ChargeUsage{Kind: c.kind, Quantity: quantity}
+	charge := billing.ChargeUsage{Kind: c.kind, Quantity: quantity, ModelAlias: c.alias}
 	finalize := func() error {
 		done, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()

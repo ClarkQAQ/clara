@@ -82,6 +82,7 @@ const reasonMessages: Record<string, string> = {
   nostr_request_invalid: 'Nostr 登录或验证请求无效，请重试',
   audio_model_required: '请填写音频模型 ID',
   audio_format_invalid: '请同时设置采样率和声道数',
+  mcp_discovery_failed: '无法连接 MCP 服务或获取工具，请检查连接方式、服务地址和请求头',
   audio_discovery_failed: '无法拉取音频模型，请检查服务地址',
   audio_voices_failed: '无法拉取音色，请检查服务地址和模型 ID',
   audio_builtin_failed: '无法拉取模型内置音色',
