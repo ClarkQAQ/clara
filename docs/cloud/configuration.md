@@ -103,10 +103,10 @@ With the simulator enabled, a member can opt into renewal of a finite term at ex
 
 ## Tool channels
 
-1. In **Administration → Tool management** (`/admin/tool-channels`), open Search, Speech synthesis, Speech recognition, or Document recognition.
+1. In **Administration → Tool management** (`/admin/tool-channels`), open Search, Speech synthesis, Speech recognition, Document recognition, or MCP.
 2. Create and enable a channel. Each instance has its own name, provider, endpoint, credentials, and fixed prices in `BILLING_CURRENCY`. Multiple channels can use the same provider. A price of zero makes the operation free. DeepSeek keys are encrypted with `SECRETS_CONFIG_KEY`. Leave key replacement off to keep the saved key.
-3. Use **Processing limits** to configure [limits for this channel](limits.md#channel-and-model-limits).
-4. In **Administration → Subscriptions**, edit each tier and select a channel for each feature you want to enable. Disabling an assigned channel suspends access. Remove all assignments before deleting it.
+3. Use **Processing limits** for [channel-specific settings](limits.md#channel-and-model-limits) where available. MCP uses the system tool deadline and output page size.
+4. In **Administration → Subscriptions**, edit each tier and select a channel for each feature you want to enable. MCP supports multiple services. Disabling an assigned channel suspends access. Remove all assignments before deleting it.
 
 | Feature | Providers | Price basis |
 | --- | --- | --- |
@@ -114,12 +114,23 @@ With the simulator enabled, a member can opt into renewal of a finite term at ex
 | Speech synthesis | DeepSeek, Breeze, audio.cpp | Per 10,000 billable characters. Each Han character counts twice. Only completed segments count, including those completed before an interruption. |
 | Speech recognition | DeepSeek, audio.cpp | Per audio hour. Each successful request rounds the reported duration up to whole seconds, including recordings with no transcribed words. |
 | Document recognition | DeepSeek | Per 1,000 pages in successful OCR responses. Reading further pages of the same result is free. |
+| MCP | Streamable HTTP or legacy SSE | Per 1,000 successful tool calls. Individual tools can override the service price. |
 
 For DeepSeek, use the API base URL and the key for that instance. For OpenSERP, enter the service URL. For Breeze, configure the HTTP URL, voice mappings, and generation parameters. Tool charges share the model allowance windows and account balance. Request logs retain the selected channel, rate, quantity, and amount.
 
 For Breeze message playback, leave the WebSocket URL blank on servers that synthesize speech slower than real time. The WebUI waits for the entire HTTP synthesis to finish before playing. To play audio as it arrives, enter the WebSocket URL explicitly. If the WebSocket connection fails before the first audio sample, Cloud retries over HTTP and the WebUI waits for synthesis to finish.
 
 For [upgrades](upgrades.md#search-speech-and-document-recognition), Cloud no longer reads `WEB_SEARCH_*`, `SPEECH_HTTP_URL`, `SPEECH_WS_URL`, or deployment-wide Breeze settings. For backup transfers, include tool channels with a catalog that refers to them unless the destination already has the referenced instances.
+
+### MCP services
+
+1. Open **Tool management → MCP** and create a channel. Enter the service name, transport, and full remote endpoint, including the path and any query parameters. A Streamable HTTP endpoint and an SSE endpoint can have different URLs. Cloud supports remote tools only.
+2. For authenticated services, add the request headers required by the provider, such as `Authorization` or `X-API-Key`. Cloud encrypts these values with `SECRETS_CONFIG_KEY` and uses the same headers for all users of this service. Leave replacement off to retain saved headers. To remove them, enable replacement and save an empty list.
+3. **Test connection** checks initialization. **Fetch tools** reads all pages of the upstream catalog into the draft. Review additions and removals, enable the tools to publish, then save. Refreshing a draft preserves enabled states and prices by original tool name within the service. A rename removes the previous tool and adds a new one. Canceling or a failed fetch leaves the published catalog unchanged.
+4. Set the default service price in the ledger currency per 1,000 calls. A blank tool price follows the service price, while an explicit `0` makes that tool free. For a default of 5, a route tool priced at 20, and a free weather tool, one successful call to each of a default-priced tool, routing, and weather costs 0.025 in total.
+5. Under **Subscriptions → Features and storage → Available MCP**, select the services for each tier. An empty selection disables MCP, including on older tiers. An explicit list stays fixed even when it contains every current service. **All services** also grants future enabled services. Only enabled tools from saved catalogs are available. Active subscriptions take precedence over the default tier. Without either, the account has no MCP access.
+
+Cloud checks access and resolves the price immediately before each call. A successful execution counts once, including a successful action with an empty result. Connection tests, tool discovery, local searches, errors (including `isError`), timeouts, and canceled calls incur no charge. Request logs include the service, tool, transport, price snapshot, quantity, and outcome. Paid calls use the same allowance and balance rules as other tool channels.
 
 ### audio.cpp
 

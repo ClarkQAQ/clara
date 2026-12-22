@@ -14,22 +14,24 @@ import { field } from '../../../shared/ui/forms/form-data'
 import { PanelStatus, usePanel } from '../../../shared/ui/forms/panels'
 import { RuntimeSpeechSettingsSchema, type RuntimeSpeechSettings, type ToolChannel } from '../../../rpc/cloud/v1/runtime_settings_pb'
 import { SettingRow, SettingsGroup, SettingsTabPanels, StatusLabel } from '../../../shared/ui/forms/settings-components'
+import { pricePattern } from './admin-channel-values'
+import { McpChannelEditor, mcpTransportLabel } from './mcp-channel-editor'
 import { AudioID, useAudioCatalog } from './audio-catalog'
 import { ProcessingLimits, scopeOverrides } from './processing-limits'
 import { LimitLabel } from '../system/limit-fields'
 import { toolKinds, toolProviderLabel, type ToolKind } from '../../billing/tool-rights'
 
 const choices = {search: ['deepseek', 'openserp'], speech: ['deepseek', 'breeze', 'audiocpp'], asr: ['deepseek', 'audiocpp'], document: ['deepseek']} as const
-const units = {search: '千次', speech: '万计费字符', asr: '音频小时', document: '千页'}
-const pricePattern = String.raw`(0|[1-9][0-9]{0,11})(\.[0-9]{1,8})?`
+const units = {search: '千次', speech: '万计费字符', asr: '音频小时', document: '千页', mcp: '千次'}
+const tabs = [...toolKinds, {id: 'mcp', label: 'MCP'}] as const
 
 export function ToolChannels({heading}: {heading: AdminHeading}) {
-  const [tab, select] = useState<ToolKind>('search')
+  const [tab, select] = useState<ToolKind | 'mcp'>('search')
   const [edit, setEdit] = useState<ToolChannel | 'new'>()
   const [remove, setRemove] = useState<ToolChannel>()
   const panel = usePanel(signal => api.listToolChannels({}, {signal}))
   const data = panel.data
-  const title = toolKinds.find(item => item.id === tab)!.label
+  const title = tabs.find(item => item.id === tab)!.label
   async function refresh() {
     await panel.refresh(true)
     window.dispatchEvent(new Event('billing-changed'))
@@ -39,13 +41,14 @@ export function ToolChannels({heading}: {heading: AdminHeading}) {
       <AdminRefreshButton refresh={() => void panel.refresh()} />
       <button className="primary" disabled={!data} onClick={() => setEdit('new')}><PlusIcon />新建工具渠道</button>
     </>)}
-    <SettingsTabPanels label="工具渠道" active={tab} tabs={toolKinds} select={select}>
+    <SettingsTabPanels label="工具渠道" active={tab} tabs={tabs} select={select}>
       <PanelStatus {...panel} />
       {data && <DataTable variant="workspace" label={title + '渠道'} empty="暂无渠道"
-        columns={['渠道', '提供商', '状态', '单价（' + data.billingCurrency + ' / ' + units[tab] + '）', '操作']}
+        columns={[tab === 'mcp' ? '服务' : '渠道', tab === 'mcp' ? '连接方式' : '提供商', '状态', (tab === 'mcp' ? '默认单价（' : '单价（') + data.billingCurrency + ' / ' + units[tab] + '）', '操作']}
         rows={data.channels.filter(c => c.kind === tab).map(c => ({id: c.id, cells: [
           <AdminEntityButton label={c.name} detail={c.endpoint} onClick={() => setEdit(c)} />,
-          toolProviderLabel(c.provider),
+          tab === 'mcp' ? <span>{mcpTransportLabel(c.mcpTransport)}<small>已启用 {c.mcpTools.filter(t => t.enabled).length} / {c.mcpTools.length} 项工具</small></span>
+            : toolProviderLabel(c.provider),
           <StatusLabel tone={c.enabled ? 'success' : 'neutral'}>{c.enabled ? '已启用' : '已停用'}</StatusLabel>,
           tab === 'search' ? '搜索 ' + c.price + (c.fetchEnabled ? ' · 抓取 ' + c.fetchPrice : '') : c.price,
           <RowActions label={c.name + '的操作'} items={[
@@ -54,7 +57,9 @@ export function ToolChannels({heading}: {heading: AdminHeading}) {
           ]} />,
         ]}))} />}
     </SettingsTabPanels>
-    {edit && data && <ChannelEditor kind={tab} value={edit === 'new' ? undefined : edit}
+    {edit && data && tab === 'mcp' && <McpChannelEditor value={edit === 'new' ? undefined : edit}
+      currency={data.billingCurrency} close={() => setEdit(undefined)} refresh={refresh} />}
+    {edit && data && tab !== 'mcp' && <ChannelEditor kind={tab} value={edit === 'new' ? undefined : edit}
       defaults={data.defaultLimits} currency={data.billingCurrency} close={() => setEdit(undefined)} refresh={refresh} />}
     {remove && <ConfirmAction close={() => setRemove(undefined)} action={{
       title: '删除工具渠道', description: '删除「' + remove.name + '」及其配置？', label: '删除渠道', danger: true,

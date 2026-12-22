@@ -72,7 +72,7 @@ func asBillingRights(value billing.Rights) *v1.BillingRights {
 		asr = tool(*value.ASR)
 	}
 	return &v1.BillingRights{Search: tool(value.Search), Speech: tool(value.Speech), Document: tool(value.Document), Asr: asr,
-		PersonalAgent: value.PersonalAgent, StorageBytes: value.StorageBytes, StorageDisabled: value.StorageDisabled, ModelIds: value.ModelIDs}
+		PersonalAgent: value.PersonalAgent, StorageBytes: value.StorageBytes, StorageDisabled: value.StorageDisabled, ModelIds: value.ModelIDs, AllMcpServices: value.AllMCPServices, McpChannelIds: value.MCPChannelIDs}
 }
 
 func billingRights(value *v1.BillingRights) billing.Rights {
@@ -87,7 +87,7 @@ func billingRights(value *v1.BillingRights) billing.Rights {
 		asr = new(tool(value.GetAsr()))
 	}
 	return billing.Rights{Search: tool(value.GetSearch()), Speech: tool(value.GetSpeech()), Document: tool(value.GetDocument()), ASR: asr,
-		PersonalAgent: value.GetPersonalAgent(), StorageBytes: value.GetStorageBytes(), StorageDisabled: value.GetStorageDisabled(), ModelIDs: value.GetModelIds()}
+		PersonalAgent: value.GetPersonalAgent(), StorageBytes: value.GetStorageBytes(), StorageDisabled: value.GetStorageDisabled(), ModelIDs: value.GetModelIds(), AllMCPServices: value.GetAllMcpServices(), MCPChannelIDs: value.GetMcpChannelIds()}
 }
 
 func asBillingCatalog(settings billing.Settings, currency string, admin bool) *v1.BillingCatalog {

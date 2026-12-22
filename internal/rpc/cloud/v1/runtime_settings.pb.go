@@ -949,16 +949,16 @@ type ToolChannel struct {
 	Id       string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Revision int64                  `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
 	Name     string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
-	// search, speech, asr or document.
+	// search, speech, asr, document or mcp.
 	Kind string `protobuf:"bytes,4,opt,name=kind,proto3" json:"kind,omitempty"`
-	// deepseek, openserp, breeze or audiocpp.
+	// deepseek, openserp, breeze, audiocpp or mcp.
 	Provider  string `protobuf:"bytes,5,opt,name=provider,proto3" json:"provider,omitempty"`
 	Endpoint  string `protobuf:"bytes,6,opt,name=endpoint,proto3" json:"endpoint,omitempty"`
 	Enabled   bool   `protobuf:"varint,7,opt,name=enabled,proto3" json:"enabled,omitempty"`
 	HasSecret bool   `protobuf:"varint,8,opt,name=has_secret,json=hasSecret,proto3" json:"has_secret,omitempty"`
 	// Write only. Omit to preserve the saved key.
 	Secret *string `protobuf:"bytes,9,opt,name=secret,proto3,oneof" json:"secret,omitempty"`
-	// Price per thousand searches or pages, ten thousand speech characters, or hour of recognized audio.
+	// Price per thousand searches, MCP calls or pages, ten thousand speech characters, or hour of recognized audio.
 	Price          string                 `protobuf:"bytes,10,opt,name=price,proto3" json:"price,omitempty"`
 	FetchEnabled   bool                   `protobuf:"varint,11,opt,name=fetch_enabled,json=fetchEnabled,proto3" json:"fetch_enabled,omitempty"`
 	FetchPrice     string                 `protobuf:"bytes,12,opt,name=fetch_price,json=fetchPrice,proto3" json:"fetch_price,omitempty"`
@@ -968,7 +968,12 @@ type ToolChannel struct {
 	// Processing overrides for this tool kind. Durations use nanoseconds.
 	LimitOverrides map[string]int64 `protobuf:"bytes,16,rep,name=limit_overrides,json=limitOverrides,proto3" json:"limit_overrides,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
 	// Registered model ID for audio.cpp recognition or synthesis.
-	Model         string `protobuf:"bytes,17,opt,name=model,proto3" json:"model,omitempty"`
+	Model string `protobuf:"bytes,17,opt,name=model,proto3" json:"model,omitempty"`
+	// streamable_http or sse for a remote MCP channel.
+	McpTransport string     `protobuf:"bytes,18,opt,name=mcp_transport,json=mcpTransport,proto3" json:"mcp_transport,omitempty"`
+	McpTools     []*MCPTool `protobuf:"bytes,19,rep,name=mcp_tools,json=mcpTools,proto3" json:"mcp_tools,omitempty"`
+	// Write only. Omit to preserve the saved headers, send an empty map to clear.
+	McpHeaders    *MCPHeaders `protobuf:"bytes,20,opt,name=mcp_headers,json=mcpHeaders,proto3" json:"mcp_headers,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1122,6 +1127,252 @@ func (x *ToolChannel) GetModel() string {
 	return ""
 }
 
+func (x *ToolChannel) GetMcpTransport() string {
+	if x != nil {
+		return x.McpTransport
+	}
+	return ""
+}
+
+func (x *ToolChannel) GetMcpTools() []*MCPTool {
+	if x != nil {
+		return x.McpTools
+	}
+	return nil
+}
+
+func (x *ToolChannel) GetMcpHeaders() *MCPHeaders {
+	if x != nil {
+		return x.McpHeaders
+	}
+	return nil
+}
+
+type MCPHeaders struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Values        map[string]string      `protobuf:"bytes,1,rep,name=values,proto3" json:"values,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MCPHeaders) Reset() {
+	*x = MCPHeaders{}
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MCPHeaders) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MCPHeaders) ProtoMessage() {}
+
+func (x *MCPHeaders) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MCPHeaders.ProtoReflect.Descriptor instead.
+func (*MCPHeaders) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *MCPHeaders) GetValues() map[string]string {
+	if x != nil {
+		return x.Values
+	}
+	return nil
+}
+
+type MCPTool struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Name            string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Description     string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
+	InputSchemaJson string                 `protobuf:"bytes,3,opt,name=input_schema_json,json=inputSchemaJson,proto3" json:"input_schema_json,omitempty"`
+	ReadOnly        bool                   `protobuf:"varint,4,opt,name=read_only,json=readOnly,proto3" json:"read_only,omitempty"`
+	Enabled         bool                   `protobuf:"varint,5,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	// Empty inherits the service price. Explicit zero is free.
+	Price         string `protobuf:"bytes,6,opt,name=price,proto3" json:"price,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MCPTool) Reset() {
+	*x = MCPTool{}
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MCPTool) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MCPTool) ProtoMessage() {}
+
+func (x *MCPTool) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MCPTool.ProtoReflect.Descriptor instead.
+func (*MCPTool) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *MCPTool) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *MCPTool) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *MCPTool) GetInputSchemaJson() string {
+	if x != nil {
+		return x.InputSchemaJson
+	}
+	return ""
+}
+
+func (x *MCPTool) GetReadOnly() bool {
+	if x != nil {
+		return x.ReadOnly
+	}
+	return false
+}
+
+func (x *MCPTool) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *MCPTool) GetPrice() string {
+	if x != nil {
+		return x.Price
+	}
+	return ""
+}
+
+type DiscoverMCPToolsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Channel       *ToolChannel           `protobuf:"bytes,1,opt,name=channel,proto3" json:"channel,omitempty"`
+	TestOnly      bool                   `protobuf:"varint,2,opt,name=test_only,json=testOnly,proto3" json:"test_only,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DiscoverMCPToolsRequest) Reset() {
+	*x = DiscoverMCPToolsRequest{}
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DiscoverMCPToolsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DiscoverMCPToolsRequest) ProtoMessage() {}
+
+func (x *DiscoverMCPToolsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DiscoverMCPToolsRequest.ProtoReflect.Descriptor instead.
+func (*DiscoverMCPToolsRequest) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *DiscoverMCPToolsRequest) GetChannel() *ToolChannel {
+	if x != nil {
+		return x.Channel
+	}
+	return nil
+}
+
+func (x *DiscoverMCPToolsRequest) GetTestOnly() bool {
+	if x != nil {
+		return x.TestOnly
+	}
+	return false
+}
+
+type DiscoverMCPToolsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Tools         []*MCPTool             `protobuf:"bytes,1,rep,name=tools,proto3" json:"tools,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DiscoverMCPToolsResponse) Reset() {
+	*x = DiscoverMCPToolsResponse{}
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DiscoverMCPToolsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DiscoverMCPToolsResponse) ProtoMessage() {}
+
+func (x *DiscoverMCPToolsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DiscoverMCPToolsResponse.ProtoReflect.Descriptor instead.
+func (*DiscoverMCPToolsResponse) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *DiscoverMCPToolsResponse) GetTools() []*MCPTool {
+	if x != nil {
+		return x.Tools
+	}
+	return nil
+}
+
 type DiscoverAudioModelsRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Endpoint string                 `protobuf:"bytes,1,opt,name=endpoint,proto3" json:"endpoint,omitempty"`
@@ -1135,7 +1386,7 @@ type DiscoverAudioModelsRequest struct {
 
 func (x *DiscoverAudioModelsRequest) Reset() {
 	*x = DiscoverAudioModelsRequest{}
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[14]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1147,7 +1398,7 @@ func (x *DiscoverAudioModelsRequest) String() string {
 func (*DiscoverAudioModelsRequest) ProtoMessage() {}
 
 func (x *DiscoverAudioModelsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[14]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1160,7 +1411,7 @@ func (x *DiscoverAudioModelsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiscoverAudioModelsRequest.ProtoReflect.Descriptor instead.
 func (*DiscoverAudioModelsRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{14}
+	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *DiscoverAudioModelsRequest) GetEndpoint() string {
@@ -1194,7 +1445,7 @@ type AudioModel struct {
 
 func (x *AudioModel) Reset() {
 	*x = AudioModel{}
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[15]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1206,7 +1457,7 @@ func (x *AudioModel) String() string {
 func (*AudioModel) ProtoMessage() {}
 
 func (x *AudioModel) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[15]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1219,7 +1470,7 @@ func (x *AudioModel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AudioModel.ProtoReflect.Descriptor instead.
 func (*AudioModel) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{15}
+	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *AudioModel) GetId() string {
@@ -1249,7 +1500,7 @@ type DiscoverAudioModelsResponse struct {
 
 func (x *DiscoverAudioModelsResponse) Reset() {
 	*x = DiscoverAudioModelsResponse{}
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[16]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1261,7 +1512,7 @@ func (x *DiscoverAudioModelsResponse) String() string {
 func (*DiscoverAudioModelsResponse) ProtoMessage() {}
 
 func (x *DiscoverAudioModelsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[16]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1274,7 +1525,7 @@ func (x *DiscoverAudioModelsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiscoverAudioModelsResponse.ProtoReflect.Descriptor instead.
 func (*DiscoverAudioModelsResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{16}
+	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *DiscoverAudioModelsResponse) GetModels() []*AudioModel {
@@ -1313,7 +1564,7 @@ type ListToolChannelsRequest struct {
 
 func (x *ListToolChannelsRequest) Reset() {
 	*x = ListToolChannelsRequest{}
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[17]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1325,7 +1576,7 @@ func (x *ListToolChannelsRequest) String() string {
 func (*ListToolChannelsRequest) ProtoMessage() {}
 
 func (x *ListToolChannelsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[17]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1338,7 +1589,7 @@ func (x *ListToolChannelsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListToolChannelsRequest.ProtoReflect.Descriptor instead.
 func (*ListToolChannelsRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{17}
+	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{21}
 }
 
 type ListToolChannelsResponse struct {
@@ -1353,7 +1604,7 @@ type ListToolChannelsResponse struct {
 
 func (x *ListToolChannelsResponse) Reset() {
 	*x = ListToolChannelsResponse{}
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[18]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1365,7 +1616,7 @@ func (x *ListToolChannelsResponse) String() string {
 func (*ListToolChannelsResponse) ProtoMessage() {}
 
 func (x *ListToolChannelsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[18]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1378,7 +1629,7 @@ func (x *ListToolChannelsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListToolChannelsResponse.ProtoReflect.Descriptor instead.
 func (*ListToolChannelsResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{18}
+	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ListToolChannelsResponse) GetChannels() []*ToolChannel {
@@ -1411,7 +1662,7 @@ type PutToolChannelRequest struct {
 
 func (x *PutToolChannelRequest) Reset() {
 	*x = PutToolChannelRequest{}
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[19]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1423,7 +1674,7 @@ func (x *PutToolChannelRequest) String() string {
 func (*PutToolChannelRequest) ProtoMessage() {}
 
 func (x *PutToolChannelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[19]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1436,7 +1687,7 @@ func (x *PutToolChannelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutToolChannelRequest.ProtoReflect.Descriptor instead.
 func (*PutToolChannelRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{19}
+	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *PutToolChannelRequest) GetChannel() *ToolChannel {
@@ -1455,7 +1706,7 @@ type PutToolChannelResponse struct {
 
 func (x *PutToolChannelResponse) Reset() {
 	*x = PutToolChannelResponse{}
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[20]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1467,7 +1718,7 @@ func (x *PutToolChannelResponse) String() string {
 func (*PutToolChannelResponse) ProtoMessage() {}
 
 func (x *PutToolChannelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[20]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1480,7 +1731,7 @@ func (x *PutToolChannelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutToolChannelResponse.ProtoReflect.Descriptor instead.
 func (*PutToolChannelResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{20}
+	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *PutToolChannelResponse) GetChannel() *ToolChannel {
@@ -1500,7 +1751,7 @@ type DeleteToolChannelRequest struct {
 
 func (x *DeleteToolChannelRequest) Reset() {
 	*x = DeleteToolChannelRequest{}
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[21]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1512,7 +1763,7 @@ func (x *DeleteToolChannelRequest) String() string {
 func (*DeleteToolChannelRequest) ProtoMessage() {}
 
 func (x *DeleteToolChannelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[21]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1525,7 +1776,7 @@ func (x *DeleteToolChannelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteToolChannelRequest.ProtoReflect.Descriptor instead.
 func (*DeleteToolChannelRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{21}
+	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *DeleteToolChannelRequest) GetId() string {
@@ -1550,7 +1801,7 @@ type DeleteToolChannelResponse struct {
 
 func (x *DeleteToolChannelResponse) Reset() {
 	*x = DeleteToolChannelResponse{}
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[22]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1562,7 +1813,7 @@ func (x *DeleteToolChannelResponse) String() string {
 func (*DeleteToolChannelResponse) ProtoMessage() {}
 
 func (x *DeleteToolChannelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[22]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1575,7 +1826,7 @@ func (x *DeleteToolChannelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteToolChannelResponse.ProtoReflect.Descriptor instead.
 func (*DeleteToolChannelResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{22}
+	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{26}
 }
 
 var File_cloud_v1_runtime_settings_proto protoreflect.FileDescriptor
@@ -1661,7 +1912,7 @@ const file_cloud_v1_runtime_settings_proto_rawDesc = "" +
 	"\x05patch\x18\x06 \x01(\v2\x1e.cloud.v1.RuntimeSettingsPatchH\x00R\x05patchB\a\n" +
 	"\x05groupJ\x04\b\a\x10\bJ\x04\b\x05\x10\x06R\x05toolsR\x06speech\"V\n" +
 	"\x1dUpdateRuntimeSettingsResponse\x125\n" +
-	"\bsettings\x18\x01 \x01(\v2\x19.cloud.v1.RuntimeSettingsR\bsettings\"\xfa\x04\n" +
+	"\bsettings\x18\x01 \x01(\v2\x19.cloud.v1.RuntimeSettingsR\bsettings\"\x86\x06\n" +
 	"\vToolChannel\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\brevision\x18\x02 \x01(\x03R\brevision\x12\x12\n" +
@@ -1682,11 +1933,33 @@ const file_cloud_v1_runtime_settings_proto_rawDesc = "" +
 	"\x06ws_url\x18\x0e \x01(\tR\x05wsUrl\x12'\n" +
 	"\x0ffilter_markdown\x18\x0f \x01(\bR\x0efilterMarkdown\x12R\n" +
 	"\x0flimit_overrides\x18\x10 \x03(\v2).cloud.v1.ToolChannel.LimitOverridesEntryR\x0elimitOverrides\x12\x14\n" +
-	"\x05model\x18\x11 \x01(\tR\x05model\x1aA\n" +
+	"\x05model\x18\x11 \x01(\tR\x05model\x12#\n" +
+	"\rmcp_transport\x18\x12 \x01(\tR\fmcpTransport\x12.\n" +
+	"\tmcp_tools\x18\x13 \x03(\v2\x11.cloud.v1.MCPToolR\bmcpTools\x125\n" +
+	"\vmcp_headers\x18\x14 \x01(\v2\x14.cloud.v1.MCPHeadersR\n" +
+	"mcpHeaders\x1aA\n" +
 	"\x13LimitOverridesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x03R\x05value:\x028\x01B\t\n" +
-	"\a_secret\"b\n" +
+	"\a_secret\"\x81\x01\n" +
+	"\n" +
+	"MCPHeaders\x128\n" +
+	"\x06values\x18\x01 \x03(\v2 .cloud.v1.MCPHeaders.ValuesEntryR\x06values\x1a9\n" +
+	"\vValuesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xb8\x01\n" +
+	"\aMCPTool\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
+	"\vdescription\x18\x02 \x01(\tR\vdescription\x12*\n" +
+	"\x11input_schema_json\x18\x03 \x01(\tR\x0finputSchemaJson\x12\x1b\n" +
+	"\tread_only\x18\x04 \x01(\bR\breadOnly\x12\x18\n" +
+	"\aenabled\x18\x05 \x01(\bR\aenabled\x12\x14\n" +
+	"\x05price\x18\x06 \x01(\tR\x05price\"g\n" +
+	"\x17DiscoverMCPToolsRequest\x12/\n" +
+	"\achannel\x18\x01 \x01(\v2\x15.cloud.v1.ToolChannelR\achannel\x12\x1b\n" +
+	"\ttest_only\x18\x02 \x01(\bR\btestOnly\"C\n" +
+	"\x18DiscoverMCPToolsResponse\x12'\n" +
+	"\x05tools\x18\x01 \x03(\v2\x11.cloud.v1.MCPToolR\x05tools\"b\n" +
 	"\x1aDiscoverAudioModelsRequest\x12\x1a\n" +
 	"\bendpoint\x18\x01 \x01(\tR\bendpoint\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x14\n" +
@@ -1734,7 +2007,7 @@ func file_cloud_v1_runtime_settings_proto_rawDescGZIP() []byte {
 }
 
 var file_cloud_v1_runtime_settings_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_cloud_v1_runtime_settings_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
+var file_cloud_v1_runtime_settings_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_cloud_v1_runtime_settings_proto_goTypes = []any{
 	(NostrAdmission)(0),                   // 0: cloud.v1.NostrAdmission
 	(*RuntimeAccountSettings)(nil),        // 1: cloud.v1.RuntimeAccountSettings
@@ -1751,35 +2024,40 @@ var file_cloud_v1_runtime_settings_proto_goTypes = []any{
 	(*UpdateRuntimeSettingsRequest)(nil),  // 12: cloud.v1.UpdateRuntimeSettingsRequest
 	(*UpdateRuntimeSettingsResponse)(nil), // 13: cloud.v1.UpdateRuntimeSettingsResponse
 	(*ToolChannel)(nil),                   // 14: cloud.v1.ToolChannel
-	(*DiscoverAudioModelsRequest)(nil),    // 15: cloud.v1.DiscoverAudioModelsRequest
-	(*AudioModel)(nil),                    // 16: cloud.v1.AudioModel
-	(*DiscoverAudioModelsResponse)(nil),   // 17: cloud.v1.DiscoverAudioModelsResponse
-	(*ListToolChannelsRequest)(nil),       // 18: cloud.v1.ListToolChannelsRequest
-	(*ListToolChannelsResponse)(nil),      // 19: cloud.v1.ListToolChannelsResponse
-	(*PutToolChannelRequest)(nil),         // 20: cloud.v1.PutToolChannelRequest
-	(*PutToolChannelResponse)(nil),        // 21: cloud.v1.PutToolChannelResponse
-	(*DeleteToolChannelRequest)(nil),      // 22: cloud.v1.DeleteToolChannelRequest
-	(*DeleteToolChannelResponse)(nil),     // 23: cloud.v1.DeleteToolChannelResponse
-	nil,                                   // 24: cloud.v1.RuntimeSettings.LimitOverridesEntry
-	nil,                                   // 25: cloud.v1.RuntimeSettings.EffectiveLimitsEntry
-	nil,                                   // 26: cloud.v1.RuntimeSettings.DefaultLimitsEntry
-	nil,                                   // 27: cloud.v1.GetClientLimitsResponse.LimitsEntry
-	nil,                                   // 28: cloud.v1.RuntimeSettingsPatch.LimitOverridesEntry
-	nil,                                   // 29: cloud.v1.ToolChannel.LimitOverridesEntry
-	nil,                                   // 30: cloud.v1.ListToolChannelsResponse.DefaultLimitsEntry
+	(*MCPHeaders)(nil),                    // 15: cloud.v1.MCPHeaders
+	(*MCPTool)(nil),                       // 16: cloud.v1.MCPTool
+	(*DiscoverMCPToolsRequest)(nil),       // 17: cloud.v1.DiscoverMCPToolsRequest
+	(*DiscoverMCPToolsResponse)(nil),      // 18: cloud.v1.DiscoverMCPToolsResponse
+	(*DiscoverAudioModelsRequest)(nil),    // 19: cloud.v1.DiscoverAudioModelsRequest
+	(*AudioModel)(nil),                    // 20: cloud.v1.AudioModel
+	(*DiscoverAudioModelsResponse)(nil),   // 21: cloud.v1.DiscoverAudioModelsResponse
+	(*ListToolChannelsRequest)(nil),       // 22: cloud.v1.ListToolChannelsRequest
+	(*ListToolChannelsResponse)(nil),      // 23: cloud.v1.ListToolChannelsResponse
+	(*PutToolChannelRequest)(nil),         // 24: cloud.v1.PutToolChannelRequest
+	(*PutToolChannelResponse)(nil),        // 25: cloud.v1.PutToolChannelResponse
+	(*DeleteToolChannelRequest)(nil),      // 26: cloud.v1.DeleteToolChannelRequest
+	(*DeleteToolChannelResponse)(nil),     // 27: cloud.v1.DeleteToolChannelResponse
+	nil,                                   // 28: cloud.v1.RuntimeSettings.LimitOverridesEntry
+	nil,                                   // 29: cloud.v1.RuntimeSettings.EffectiveLimitsEntry
+	nil,                                   // 30: cloud.v1.RuntimeSettings.DefaultLimitsEntry
+	nil,                                   // 31: cloud.v1.GetClientLimitsResponse.LimitsEntry
+	nil,                                   // 32: cloud.v1.RuntimeSettingsPatch.LimitOverridesEntry
+	nil,                                   // 33: cloud.v1.ToolChannel.LimitOverridesEntry
+	nil,                                   // 34: cloud.v1.MCPHeaders.ValuesEntry
+	nil,                                   // 35: cloud.v1.ListToolChannelsResponse.DefaultLimitsEntry
 }
 var file_cloud_v1_runtime_settings_proto_depIdxs = []int32{
 	0,  // 0: cloud.v1.RuntimeAccountSettings.nostr_admission:type_name -> cloud.v1.NostrAdmission
 	4,  // 1: cloud.v1.RuntimeSpeechSettings.voices:type_name -> cloud.v1.RuntimeSpeechVoice
-	24, // 2: cloud.v1.RuntimeSettings.limit_overrides:type_name -> cloud.v1.RuntimeSettings.LimitOverridesEntry
-	25, // 3: cloud.v1.RuntimeSettings.effective_limits:type_name -> cloud.v1.RuntimeSettings.EffectiveLimitsEntry
-	26, // 4: cloud.v1.RuntimeSettings.default_limits:type_name -> cloud.v1.RuntimeSettings.DefaultLimitsEntry
+	28, // 2: cloud.v1.RuntimeSettings.limit_overrides:type_name -> cloud.v1.RuntimeSettings.LimitOverridesEntry
+	29, // 3: cloud.v1.RuntimeSettings.effective_limits:type_name -> cloud.v1.RuntimeSettings.EffectiveLimitsEntry
+	30, // 4: cloud.v1.RuntimeSettings.default_limits:type_name -> cloud.v1.RuntimeSettings.DefaultLimitsEntry
 	1,  // 5: cloud.v1.RuntimeSettings.account:type_name -> cloud.v1.RuntimeAccountSettings
 	2,  // 6: cloud.v1.RuntimeSettings.agent:type_name -> cloud.v1.RuntimeAgentSettings
 	3,  // 7: cloud.v1.RuntimeSettings.storage:type_name -> cloud.v1.RuntimeStorageSettings
-	27, // 8: cloud.v1.GetClientLimitsResponse.limits:type_name -> cloud.v1.GetClientLimitsResponse.LimitsEntry
+	31, // 8: cloud.v1.GetClientLimitsResponse.limits:type_name -> cloud.v1.GetClientLimitsResponse.LimitsEntry
 	6,  // 9: cloud.v1.GetRuntimeSettingsResponse.settings:type_name -> cloud.v1.RuntimeSettings
-	28, // 10: cloud.v1.RuntimeSettingsPatch.limit_overrides:type_name -> cloud.v1.RuntimeSettingsPatch.LimitOverridesEntry
+	32, // 10: cloud.v1.RuntimeSettingsPatch.limit_overrides:type_name -> cloud.v1.RuntimeSettingsPatch.LimitOverridesEntry
 	1,  // 11: cloud.v1.RuntimeSettingsPatch.account:type_name -> cloud.v1.RuntimeAccountSettings
 	2,  // 12: cloud.v1.RuntimeSettingsPatch.agent:type_name -> cloud.v1.RuntimeAgentSettings
 	3,  // 13: cloud.v1.RuntimeSettingsPatch.storage:type_name -> cloud.v1.RuntimeStorageSettings
@@ -1789,17 +2067,22 @@ var file_cloud_v1_runtime_settings_proto_depIdxs = []int32{
 	11, // 17: cloud.v1.UpdateRuntimeSettingsRequest.patch:type_name -> cloud.v1.RuntimeSettingsPatch
 	6,  // 18: cloud.v1.UpdateRuntimeSettingsResponse.settings:type_name -> cloud.v1.RuntimeSettings
 	5,  // 19: cloud.v1.ToolChannel.voice:type_name -> cloud.v1.RuntimeSpeechSettings
-	29, // 20: cloud.v1.ToolChannel.limit_overrides:type_name -> cloud.v1.ToolChannel.LimitOverridesEntry
-	16, // 21: cloud.v1.DiscoverAudioModelsResponse.models:type_name -> cloud.v1.AudioModel
-	14, // 22: cloud.v1.ListToolChannelsResponse.channels:type_name -> cloud.v1.ToolChannel
-	30, // 23: cloud.v1.ListToolChannelsResponse.default_limits:type_name -> cloud.v1.ListToolChannelsResponse.DefaultLimitsEntry
-	14, // 24: cloud.v1.PutToolChannelRequest.channel:type_name -> cloud.v1.ToolChannel
-	14, // 25: cloud.v1.PutToolChannelResponse.channel:type_name -> cloud.v1.ToolChannel
-	26, // [26:26] is the sub-list for method output_type
-	26, // [26:26] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	33, // 20: cloud.v1.ToolChannel.limit_overrides:type_name -> cloud.v1.ToolChannel.LimitOverridesEntry
+	16, // 21: cloud.v1.ToolChannel.mcp_tools:type_name -> cloud.v1.MCPTool
+	15, // 22: cloud.v1.ToolChannel.mcp_headers:type_name -> cloud.v1.MCPHeaders
+	34, // 23: cloud.v1.MCPHeaders.values:type_name -> cloud.v1.MCPHeaders.ValuesEntry
+	14, // 24: cloud.v1.DiscoverMCPToolsRequest.channel:type_name -> cloud.v1.ToolChannel
+	16, // 25: cloud.v1.DiscoverMCPToolsResponse.tools:type_name -> cloud.v1.MCPTool
+	20, // 26: cloud.v1.DiscoverAudioModelsResponse.models:type_name -> cloud.v1.AudioModel
+	14, // 27: cloud.v1.ListToolChannelsResponse.channels:type_name -> cloud.v1.ToolChannel
+	35, // 28: cloud.v1.ListToolChannelsResponse.default_limits:type_name -> cloud.v1.ListToolChannelsResponse.DefaultLimitsEntry
+	14, // 29: cloud.v1.PutToolChannelRequest.channel:type_name -> cloud.v1.ToolChannel
+	14, // 30: cloud.v1.PutToolChannelResponse.channel:type_name -> cloud.v1.ToolChannel
+	31, // [31:31] is the sub-list for method output_type
+	31, // [31:31] is the sub-list for method input_type
+	31, // [31:31] is the sub-list for extension type_name
+	31, // [31:31] is the sub-list for extension extendee
+	0,  // [0:31] is the sub-list for field type_name
 }
 
 func init() { file_cloud_v1_runtime_settings_proto_init() }
@@ -1822,7 +2105,7 @@ func file_cloud_v1_runtime_settings_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cloud_v1_runtime_settings_proto_rawDesc), len(file_cloud_v1_runtime_settings_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   30,
+			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

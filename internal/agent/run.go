@@ -45,6 +45,7 @@ type job struct {
 	researchCleanup                               *researchTaskCleanup
 	tick                                          *tickResidentResult
 	web                                           []tool.Tool
+	mcp                                           *mcpRun
 	documents                                     *documentSession
 	asr                                           *asrSession
 }
@@ -883,6 +884,7 @@ func appendRunTools(j job, tools []tool.Tool, language model.LanguageModel, view
 }
 
 func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, language model.LanguageModel, tools []tool.Tool, cwd func() string, role agentRole) error {
+	defer j.mcp.close()
 	limits := s.Settings.Limits()
 	ctx = core.WithToolLimits(ctx, core.ToolLimits{
 		Timeout: limits.ToolTimeout, Parallel: limits.ParallelTools, TaskWait: limits.TaskWait,
@@ -964,6 +966,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 		if !imageViews.limits.supported {
 			names = append(names, imageViewToolName)
 		}
+		names = append(names, j.mcp.allowed(role)...)
 		names = append(names, pdfInfoToolName, pdfPageToolName, "send_message")
 		manager := tool.NewTaskManager(func(ctx context.Context, spec tool.TaskSpec, scope *tool.TaskScope) (tool.TaskSetup, error) {
 			childRole := agentRole(spec.Role)
@@ -1009,6 +1012,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 					taskTools = append(taskTools, s.calendarReadTools(j.account)...)
 				}
 				taskTools = append(taskTools, j.web...)
+				taskTools = j.mcp.appendSearch(taskTools, childRole)
 				taskTools = j.appendRecognitionTools(taskTools, childWorkspace)
 				taskTools = childImages.appendTool(taskTools)
 				if childLimits.supported {
@@ -1060,7 +1064,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 					inputs[i].At = saved.At
 					frozen = inputs[i].Fragments
 				}
-				childPrompt, err := s.modelPrompt(ctx, j, childRole, childWorkspace.CwdSource(), taskTools, nil, frozen)
+				childPrompt, err := s.modelPrompt(ctx, j, childRole, childWorkspace.CwdSource(), j.mcp.loaded(taskTools, history, childRole), nil, frozen)
 				if err != nil {
 					return ctx, core.PrepareStepResult{}, err
 				}
@@ -1083,7 +1087,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				result, err := childPrompt.prepare(ctx, childLanguage, history, window, false)
 				return agentfs.WithTimezone(relay.WithModelCall(ctx), childPrompt.timezone), result, err
 			}
-			return tool.TaskSetup{ModelName: childLanguage.Model(), RuntimeMode: j.runtimeMode, Effort: childEffort, Model: childModel, Tools: taskTools, MaxRetries: new(modelRetryLimit),
+			return tool.TaskSetup{ModelName: childLanguage.Model(), RuntimeMode: j.runtimeMode, Effort: childEffort, Model: childModel, Tools: taskTools, DynamicToolNames: j.mcp.allowed(childRole), MaxRetries: new(modelRetryLimit),
 				OnRetry: func(ctx context.Context, err *core.ProviderError, delay time.Duration) {
 					retryAttempt++
 					waitingToRetry = true
@@ -1252,7 +1256,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			if n := len(state.PendingContext); n > 0 {
 				frozen = state.PendingContext[n-1].Fragments
 			}
-			p, err := s.modelPrompt(ctx, j, role, cwd(), tools, tasks, frozen)
+			p, err := s.modelPrompt(ctx, j, role, cwd(), j.mcp.loaded(tools, history, role), tasks, frozen)
 			if err != nil {
 				return ctx, core.PrepareStepResult{}, err
 			}

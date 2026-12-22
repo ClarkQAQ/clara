@@ -132,6 +132,10 @@ func TestDefaultPlanBillingModes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	call, err := requestlog.New(svc.DB).StartNamedTool(ctx, svc, accountID, "mcp", "maps", "Maps", "sse", "20", 1, "Maps · route")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if plan := overview(t, svc).DefaultPlan; !plan.Unlimited || plan.BalanceOnly {
 		t.Fatalf("unlimited default = %+v", plan)
 	}
@@ -139,6 +143,12 @@ func TestDefaultPlanBillingModes(t *testing.T) {
 	catalog.Tiers[0].BalanceOnly = true
 	if _, err := svc.SaveCatalog(ctx, audit.Actor{}, catalog.Revision, catalog); err != nil {
 		t.Fatal(err)
+	}
+	if err := call.Finish(ctx, 1, nil); err != nil {
+		t.Fatal(err)
+	}
+	if current := overview(t, svc); current.Balance != "0" {
+		t.Fatalf("unlimited MCP call used balance: %v", current)
 	}
 	if charge := finish(t, svc, id, "100"); charge.QuotaAmount != "100" || charge.BalanceAmount != "0" {
 		t.Fatalf("unlimited reservation = %+v", charge)

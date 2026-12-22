@@ -221,6 +221,7 @@ func (s *Service) compactWindow(ctx context.Context, selected *ent.Conversation,
 	if err != nil || len(history) == 0 {
 		return nil, next, ErrInvalid
 	}
+	retainMCPSelections(source, history)
 	return history, next, nil
 }
 

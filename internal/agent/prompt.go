@@ -564,6 +564,7 @@ func (p requestPrompt) prepare(ctx context.Context, language model.LanguageModel
 		return core.PrepareStepResult{}, err
 	}
 	if compacted != nil {
+		retainMCPSelections(history, compacted)
 		request, next = compactedRequest, compactedWindow
 	}
 	if p.projectMedia != nil {

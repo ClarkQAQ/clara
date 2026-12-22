@@ -38,6 +38,8 @@ func Enable(t *testing.T, db *store.Store, ch toolchannel.Channel) *toolchannel.
 	right := billing.ToolRight{ChannelID: saved.ID}
 	rights := &catalog.Tiers[0].Rights
 	switch saved.Kind {
+	case toolchannel.MCP:
+		rights.MCPChannelIDs = append(rights.MCPChannelIDs, saved.ID)
 	case toolchannel.Search:
 		rights.Search = right
 	case toolchannel.Document:

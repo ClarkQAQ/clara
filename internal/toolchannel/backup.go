@@ -49,7 +49,11 @@ func PlanImport(ctx context.Context, tx *ent.Tx, input []Backup, overwrite bool)
 		}
 		item.Key = strings.TrimSpace(item.Key)
 		c.HasSecret = item.Key != ""
-		if c.HasSecret && c.Provider != "deepseek" {
+		if c.Kind == MCP {
+			if _, err := mcpHeaders(item.Key); err != nil {
+				return plan, err
+			}
+		} else if c.HasSecret && c.Provider != "deepseek" {
 			return plan, ErrInvalid
 		}
 		if err := c.normalize(); err != nil {

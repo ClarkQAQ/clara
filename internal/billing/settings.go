@@ -19,6 +19,8 @@ type ToolRight struct {
 }
 
 type Rights struct {
+	AllMCPServices  bool       `json:"all_mcp_services,omitempty"`
+	MCPChannelIDs   []string   `json:"mcp_channel_ids,omitempty"`
 	Search          ToolRight  `json:"search,omitzero"`
 	Speech          ToolRight  `json:"speech,omitzero"`
 	Document        ToolRight  `json:"document,omitzero"`
@@ -126,6 +128,7 @@ var (
 
 func (r Rights) clone() Rights {
 	r.ModelIDs = slices.Clone(r.ModelIDs)
+	r.MCPChannelIDs = slices.Clone(r.MCPChannelIDs)
 	if r.ASR != nil {
 		r.ASR = new(*r.ASR)
 	}
@@ -167,6 +170,17 @@ func (r *Rights) normalize() error {
 	}
 	if r.StorageBytes < 0 {
 		return apperror.Wrap(ErrInvalid, "settings_storage_quota_invalid", "Account storage quota cannot be negative", nil)
+	}
+	if len(r.MCPChannelIDs) == 0 {
+		r.MCPChannelIDs = nil
+	} else {
+		seen := make(map[string]bool, len(r.MCPChannelIDs))
+		for _, id := range r.MCPChannelIDs {
+			if r.AllMCPServices || strings.TrimSpace(id) == "" || seen[id] {
+				return ErrToolChannel
+			}
+			seen[id] = true
+		}
 	}
 	if len(r.ModelIDs) == 0 {
 		r.ModelIDs = nil

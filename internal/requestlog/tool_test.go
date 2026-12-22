@@ -34,6 +34,9 @@ func checkToolBilling(t *testing.T, dsn string) {
 		t.Fatal(err)
 	}
 	start := func(kind, price string) (*ToolCharge, error) {
+		if kind == "mcp" {
+			return logs.StartNamedTool(ctx, wallet, "user", kind, "maps", "地图", "sse", price, 19, "地图 · route")
+		}
 		return logs.StartTool(ctx, wallet, "user", kind, "channel", "Instance", "deepseek", price, 19)
 	}
 	if _, err := start("web_search", "5"); !errors.Is(err, billing.ErrInsufficient) {
@@ -41,6 +44,9 @@ func checkToolBilling(t *testing.T, dsn string) {
 	}
 	if _, err := start("speech", "0.000000001"); !errors.Is(err, billing.ErrInvalid) {
 		t.Fatalf("overprecise rate = %v", err)
+	}
+	if _, err := start("mcp", "20"); !errors.Is(err, billing.ErrInsufficient) {
+		t.Fatalf("MCP admission = %v", err)
 	}
 	free, err := start("speech", "")
 	if err != nil {
@@ -60,6 +66,10 @@ func checkToolBilling(t *testing.T, dsn string) {
 	}{
 		{"web_search", "5", "request", 0, nil, "succeeded", "0"},
 		{"web_search", "5", "request", 1, nil, "succeeded", "0.005"},
+		{"mcp", "20", "request", 1, nil, "succeeded", "0.02"},
+		{"mcp", "0", "request", 1, nil, "succeeded", "0"},
+		{"mcp", "20", "request", 0, context.Canceled, "canceled", ""},
+		{"mcp", "20", "request", 0, context.DeadlineExceeded, "failed", ""},
 		{"web_fetch", "3", "request", 1, nil, "succeeded", "0.003"},
 		{"speech", "0.00000001", "character", 1, nil, "succeeded", "0.000000000001"},
 		{"speech", "1.5", "character", 15, context.Canceled, "interrupted", "0.00225"},
@@ -97,13 +107,13 @@ func checkToolBilling(t *testing.T, dsn string) {
 		}
 	}
 	overview, err := wallet.Overview(ctx, "user")
-	if err != nil || overview.Balance != "0.95924999999622" {
+	if err != nil || overview.Balance != "0.93924999999622" {
 		t.Fatalf("balance = %s, %v", overview.Balance, err)
 	}
 	if count, err := db.BillingReservation.Query().Count(ctx); err != nil || count != 0 {
 		t.Fatalf("outstanding reservations = %d, %v", count, err)
 	}
-	if count, err := db.BillingCharge.Query().Count(ctx); err != nil || count != 7 {
+	if count, err := db.BillingCharge.Query().Count(ctx); err != nil || count != 8 {
 		t.Fatalf("charges = %d, %v", count, err)
 	}
 	own, err := logs.SnapshotAccount(ctx, "user", Filter{Kind: "document_ocr", Source: "tool"}, 0)
@@ -115,6 +125,10 @@ func checkToolBilling(t *testing.T, dsn string) {
 		admin.Entries[0].Upstream == nil || admin.Entries[0].Upstream.ChannelName != "Instance" {
 		t.Fatalf("admin snapshot = %+v, %v", admin, err)
 	}
+	own, err = logs.SnapshotAccount(ctx, "user", Filter{Kind: "mcp", Source: "tool"}, 0)
+	if err != nil || own.Count != 5 || own.Entries[0].Alias != "地图 · route" || own.Entries[0].Upstream != nil {
+		t.Fatalf("MCP snapshot = %+v, %v", own, err)
+	}
 	if _, err := db.RequestLog.Delete().Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -125,6 +139,11 @@ func checkToolBilling(t *testing.T, dsn string) {
 	entries, _, err = wallet.BalanceEntries(ctx, billing.BalanceFilter{AccountID: "user", Kind: "asr"})
 	if err != nil || len(entries) != 2 || entries[0].Quantity != 120 || entries[0].Delta != "-0.026" {
 		t.Fatalf("ASR entries = %+v, %v", entries, err)
+	}
+
+	entries, _, err = wallet.BalanceEntries(ctx, billing.BalanceFilter{AccountID: "user", Kind: "mcp"})
+	if err != nil || len(entries) != 1 || entries[0].Quantity != 1 || entries[0].Delta != "-0.02" || entries[0].ModelAlias != "地图 · route" {
+		t.Fatalf("MCP entries = %+v, %v", entries, err)
 	}
 
 	_, err = wallet.SaveCatalog(ctx, audit.Actor{}, 0, billing.Settings{Tiers: []billing.Tier{{

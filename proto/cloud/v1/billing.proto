@@ -217,6 +217,11 @@ message BillingRights {
   ToolRight document = 6;
   ToolRight asr = 7;
   bool storage_disabled = 8;
+  // Administrator selection. Empty IDs with all_mcp_services false disables MCP.
+  bool all_mcp_services = 9;
+  repeated string mcp_channel_ids = 10;
+  // Effective service names in user-facing responses.
+  repeated string mcp_service_names = 11;
 }
 
 message BillingOffer {

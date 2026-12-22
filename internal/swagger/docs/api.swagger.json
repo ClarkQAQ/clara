@@ -2319,6 +2319,33 @@
         ]
       }
     },
+    "/cloud.v1.CloudService/DiscoverMCPTools": {
+      "post": {
+        "summary": "DiscoverMCPTools tests an administrator's draft connection or returns its complete tool catalog without publishing.",
+        "operationId": "CloudService_DiscoverMCPTools",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DiscoverMCPToolsResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1DiscoverMCPToolsRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/cloud.v1.CloudService/EditAccount": {
       "post": {
         "summary": "EditAccount edits the specified account's profile, role, active state, or password.",
@@ -8480,6 +8507,23 @@
         },
         "storageDisabled": {
           "type": "boolean"
+        },
+        "allMcpServices": {
+          "type": "boolean",
+          "description": "Administrator selection. Empty IDs with all_mcp_services false disables MCP."
+        },
+        "mcpChannelIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "mcpServiceNames": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Effective service names in user-facing responses."
         }
       },
       "description": "A zero storage limit indicates unlimited capacity when storage is enabled."
@@ -10770,6 +10814,29 @@
         }
       },
       "description": "DiscoverChannelModelsResponse returns the first batch of selectable models and a temporary discovery ID."
+    },
+    "v1DiscoverMCPToolsRequest": {
+      "type": "object",
+      "properties": {
+        "channel": {
+          "$ref": "#/definitions/v1ToolChannel"
+        },
+        "testOnly": {
+          "type": "boolean"
+        }
+      }
+    },
+    "v1DiscoverMCPToolsResponse": {
+      "type": "object",
+      "properties": {
+        "tools": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1MCPTool"
+          }
+        }
+      }
     },
     "v1EditAccountRequest": {
       "type": "object",
@@ -13616,6 +13683,41 @@
     "v1LogoutResponse": {
       "type": "object",
       "description": "Confirms that the session was signed out."
+    },
+    "v1MCPHeaders": {
+      "type": "object",
+      "properties": {
+        "values": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "v1MCPTool": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "inputSchemaJson": {
+          "type": "string"
+        },
+        "readOnly": {
+          "type": "boolean"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "price": {
+          "type": "string",
+          "description": "Empty inherits the service price. Explicit zero is free."
+        }
+      }
     },
     "v1MakeDirectoryRequest": {
       "type": "object",
@@ -17367,11 +17469,11 @@
         },
         "kind": {
           "type": "string",
-          "description": "search, speech, asr or document."
+          "description": "search, speech, asr, document or mcp."
         },
         "provider": {
           "type": "string",
-          "description": "deepseek, openserp, breeze or audiocpp."
+          "description": "deepseek, openserp, breeze, audiocpp or mcp."
         },
         "endpoint": {
           "type": "string"
@@ -17388,7 +17490,7 @@
         },
         "price": {
           "type": "string",
-          "description": "Price per thousand searches or pages, ten thousand speech characters, or hour of recognized audio."
+          "description": "Price per thousand searches, MCP calls or pages, ten thousand speech characters, or hour of recognized audio."
         },
         "fetchEnabled": {
           "type": "boolean"
@@ -17416,6 +17518,25 @@
         "model": {
           "type": "string",
           "description": "Registered model ID for audio.cpp recognition or synthesis."
+        },
+        "mcpTransport": {
+          "type": "string",
+          "description": "streamable_http or sse for a remote MCP channel."
+        },
+        "mcpTools": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1MCPTool"
+          }
+        },
+        "mcpHeaders": {
+          "description": "Write only. Omit to preserve the saved headers, send an empty map to clear.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/v1MCPHeaders"
+            }
+          ]
         }
       },
       "description": "ToolChannel is an independently priced tool provider instance."

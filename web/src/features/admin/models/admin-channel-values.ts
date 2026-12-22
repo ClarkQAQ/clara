@@ -1,5 +1,7 @@
 import type { CredentialDraft } from '../../../shared/ui/forms/credential-line'
 
+export const pricePattern = String.raw`(0|[1-9][0-9]{0,11})(\.[0-9]{1,8})?`
+
 export function channelModels(models: string[], protocols: string[], overrides: Record<string, string> = {}) {
   const selected = new Set(models)
   const valid = protocols.length > 1

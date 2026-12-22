@@ -33,6 +33,11 @@ func (s Settings) ToolReferences() (map[string]string, error) {
 				return err
 			}
 		}
+		for _, id := range r.MCPChannelIDs {
+			if err := add("mcp", ToolRight{ChannelID: id}); err != nil {
+				return err
+			}
+		}
 		return add("document", r.Document)
 	}
 	for _, tier := range s.Tiers {

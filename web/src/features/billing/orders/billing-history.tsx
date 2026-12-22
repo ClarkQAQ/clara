@@ -215,7 +215,7 @@ export function BillingHistory({admin = false, accountId = '', code = '', versio
         {admin && <><dt>账号 ID</dt><dd>{detail.accountId}</dd></>}
         <dt>变动金额</dt><dd>{billingAmountLabel(detail.delta, detail.currency)}</dd>
         <dt>变动后余额</dt><dd>{billingAmountLabel(detail.balanceAfter, detail.currency)}</dd>
-        {detail.modelAlias && <><dt>模型</dt><dd>{detail.modelAlias}</dd></>}
+        {detail.modelAlias && <><dt>{toolKindLabels[detail.kind] ? '工具' : '模型'}</dt><dd>{detail.modelAlias}</dd></>}
         {toolKindLabels[detail.kind] && <><dt>计费用量</dt><dd>{toolQuantityLabel(detail.kind, detail.quantity)}</dd></>}
         {detail.reference && <><dt>关联记录</dt><dd>{detail.reference}</dd></>}
         <dt>时间</dt><dd>{formatAccountTime(detail.createdAt, timezone)}</dd>

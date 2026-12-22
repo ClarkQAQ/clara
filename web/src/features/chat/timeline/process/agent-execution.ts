@@ -43,6 +43,8 @@ export function executionStatus(events: ModelEvent[], tools: Iterable<ExecutionT
   for (const tool of tools) {
     if (tool.status !== 'running' && tool.status !== 'in_progress' && tool.status !== 'pending') continue
     if (tool.name === 'wait_agent' || tool.name === 'subagent_task') return {label: '正在等待子代理'}
+    if (tool.name === 'mcp_search') activity = '正在查找 MCP 工具'
+    if (tool.name.startsWith('mcp__')) activity = '正在调用 MCP 工具'
     if (tool.name === 'document_ocr') activity = '正在识别文档'
     if (tool.name === 'pdf_read') activity = '正在读取 PDF'
     if (tool.name === 'speech_recognize') activity = '正在识别语音'

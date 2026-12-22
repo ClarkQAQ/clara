@@ -21,7 +21,7 @@ func ValidTokenPrice(value string) bool {
 // ToolUnit returns the billing unit and number of units covered by one price.
 func ToolUnit(kind string) (string, int64) {
 	switch kind {
-	case "web_search", "web_fetch":
+	case "web_search", "web_fetch", "mcp":
 		return "request", 1000
 	case "speech":
 		return "character", 10000

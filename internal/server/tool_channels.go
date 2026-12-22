@@ -2,7 +2,9 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"slices"
 
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/runtimesettings"
@@ -68,7 +70,7 @@ func (s *Server) PutToolChannel(ctx context.Context, req *connect.Request[v1.Put
 	if err != nil {
 		return nil, s.toolChannelError(ctx, err)
 	}
-	saved, err := svc.Put(ctx, actor, c, req.Msg.Channel.Secret)
+	saved, err := svc.Put(ctx, actor, c, channelSecret(req.Msg.Channel))
 	if err != nil {
 		return nil, s.toolChannelError(ctx, err)
 	}
@@ -93,6 +95,8 @@ func (s *Server) DeleteToolChannel(ctx context.Context, req *connect.Request[v1.
 func asToolChannel(c toolchannel.Channel) *v1.ToolChannel {
 	out := &v1.ToolChannel{LimitOverrides: c.Limits.Entries(), Id: c.ID, Revision: c.Revision, Name: c.Name, Kind: c.Kind, Provider: c.Provider, Endpoint: c.Endpoint, Model: c.Model, Enabled: c.Enabled,
 		HasSecret: c.HasSecret, Price: c.Price, FetchEnabled: c.FetchEnabled, FetchPrice: c.FetchPrice, WsUrl: c.WSURL, FilterMarkdown: c.FilterMarkdown}
+	out.McpTransport = c.MCPTransport
+	out.McpTools = asMCPTools(c.MCPTools)
 	if c.Kind == toolchannel.Speech {
 		v := c.Voice
 		out.Voice = &v1.RuntimeSpeechSettings{SampleRate: v.SampleRate, Channels: v.Channels, DefaultVoice: v.DefaultVoice, Instruction: v.Instruction, CfgScale: v.CFGScale, Seed: int64(v.Seed), RequestTimeout: v.RequestTimeout.String(), MaxAudioBytes: v.MaxAudioBytes}
@@ -111,6 +115,12 @@ func parseToolChannel(c *v1.ToolChannel) (toolchannel.Channel, error) {
 		Price: c.Price, FetchEnabled: c.FetchEnabled, FetchPrice: c.FetchPrice, WSURL: c.WsUrl, FilterMarkdown: c.FilterMarkdown}
 	if err := ch.Limits.Apply(c.LimitOverrides); err != nil {
 		return ch, err
+	}
+	if ch.Kind == toolchannel.MCP {
+		ch.MCPTransport = c.McpTransport
+		for _, t := range c.McpTools {
+			ch.MCPTools = append(ch.MCPTools, toolchannel.MCPTool{Name: t.GetName(), Description: t.GetDescription(), InputSchema: json.RawMessage(t.GetInputSchemaJson()), ReadOnly: t.GetReadOnly(), Enabled: t.GetEnabled(), Price: t.GetPrice()})
+		}
 	}
 	if ch.Kind == toolchannel.Speech {
 		ch.Voice = runtimesettings.DefaultSpeech()
@@ -139,7 +149,11 @@ func parseToolChannel(c *v1.ToolChannel) (toolchannel.Channel, error) {
 func (s *Server) publicToolRights(ctx context.Context, rights ...*v1.BillingRights) error {
 	var ids []string
 	var selected []*v1.ToolRight
+	var mcpIDs []string
+	var allMCP bool
 	for _, r := range rights {
+		allMCP = allMCP || r.AllMcpServices
+		mcpIDs = append(mcpIDs, r.McpChannelIds...)
 		for _, tool := range []*v1.ToolRight{r.Search, r.Speech, r.Document, r.Asr} {
 			if tool.GetChannelId() != "" {
 				ids = append(ids, tool.ChannelId)
@@ -150,6 +164,19 @@ func (s *Server) publicToolRights(ctx context.Context, rights ...*v1.BillingRigh
 	active, err := toolchannel.Enabled(ctx, s.Auth.DB.Client, ids)
 	if err != nil {
 		return err
+	}
+	channels, err := toolchannel.MCPChannels(ctx, s.Auth.DB.Client, allMCP, mcpIDs)
+	if err != nil {
+		return err
+	}
+	for _, r := range rights {
+		for _, c := range channels {
+			if r.AllMcpServices || slices.Contains(r.McpChannelIds, c.ID) {
+				r.McpServiceNames = append(r.McpServiceNames, c.Name)
+			}
+		}
+		r.AllMcpServices = false
+		r.McpChannelIds = nil
 	}
 	for _, tool := range selected {
 		tool.Enabled = active[tool.ChannelId]
@@ -199,4 +226,53 @@ func (s *Server) DiscoverAudioModels(ctx context.Context, req *connect.Request[v
 		}
 	}
 	return connect.NewResponse(out), nil
+}
+
+func channelSecret(c *v1.ToolChannel) *string {
+	if c.Kind != toolchannel.MCP {
+		return c.Secret
+	}
+	if c.McpHeaders == nil {
+		return nil
+	}
+	if len(c.McpHeaders.Values) == 0 {
+		return new("")
+	}
+	raw, _ := json.Marshal(c.McpHeaders.Values)
+	return new(string(raw))
+}
+
+func asMCPTools(items []toolchannel.MCPTool) []*v1.MCPTool {
+	var out []*v1.MCPTool
+	for _, t := range items {
+		out = append(out, &v1.MCPTool{Name: t.Name, Description: t.Description, InputSchemaJson: string(t.InputSchema), ReadOnly: t.ReadOnly, Enabled: t.Enabled, Price: t.Price})
+	}
+	return out
+}
+
+func (s *Server) DiscoverMCPTools(ctx context.Context, req *connect.Request[v1.DiscoverMCPToolsRequest]) (*connect.Response[v1.DiscoverMCPToolsResponse], error) {
+	if _, err := s.admin(ctx, req.Header()); err != nil {
+		return nil, err
+	}
+	c, err := parseToolChannel(req.Msg.Channel)
+	if err != nil || c.Kind != toolchannel.MCP {
+		return nil, s.toolChannelError(ctx, toolchannel.ErrInvalid)
+	}
+	svc, err := s.toolChannelService()
+	if err != nil {
+		return nil, s.rpcError(ctx, err)
+	}
+	ctx, cancel := context.WithTimeout(ctx, s.Auth.Settings.Limits().ToolTimeout)
+	defer cancel()
+	items, err := svc.DiscoverMCP(ctx, c, channelSecret(req.Msg.Channel), req.Msg.TestOnly)
+	if errors.Is(err, toolchannel.ErrChanged) || errors.Is(err, toolchannel.ErrInvalid) {
+		return nil, s.toolChannelError(ctx, err)
+	}
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, publicConnectError(connect.CodeUnavailable, "mcp_discovery_failed", "Could not connect to the MCP service or retrieve its tools")
+	}
+	return connect.NewResponse(&v1.DiscoverMCPToolsResponse{Tools: asMCPTools(items)}), nil
 }

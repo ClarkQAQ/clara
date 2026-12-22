@@ -2,7 +2,7 @@ import { Fragment, useState } from 'react'
 import { api } from '../../../shared/api/api'
 import { formatAccountTime } from '../../../shared/lib/account-time'
 import { AccountLink } from '../admin-account-ref'
-import { billingAmountLabel, requestStateLabels, requestUsageLabel, toolKindLabels } from '../../billing/billing-display'
+import { billingAmountLabel, requestStateLabels, requestUsageLabel, requestToolLabel } from '../../billing/billing-display'
 import { DownloadIcon } from '../../../shared/ui/openai-icons'
 import { DataTable, TextPreview } from '../../../shared/ui/forms/table'
 import { PanelStatus, usePanel } from '../../../shared/ui/forms/panels'
@@ -16,7 +16,7 @@ import { formatBytes } from '../../../shared/lib/format-bytes'
 export const requestStates = requestStateLabels
 const percent=new Intl.NumberFormat('zh-CN',{style:'percent',maximumFractionDigits:1})
 const rate=new Intl.NumberFormat('zh-CN',{maximumFractionDigits:1})
-const protocols:Record<string,string>={responses:'Responses',completions:'Chat Completions',chat:'Chat Completions','chat.completions':'Chat Completions',chat_completions:'Chat Completions',
+const protocols:Record<string,string>={streamable_http:'Streamable HTTP',sse:'SSE',responses:'Responses',completions:'Chat Completions',chat:'Chat Completions','chat.completions':'Chat Completions',chat_completions:'Chat Completions',
   deepseek:'DeepSeek',openserp:'OpenSERP',breeze:'Breeze'}
 const protocol=(value:string)=>protocols[value]??(value||'—')
 const hit=(value?:number)=>value===undefined?'—':percent.format(value)
@@ -35,7 +35,7 @@ export function RequestTable({label,entries,details,account,speeds,empty,now=Dat
 }) {
   const {timezone} = usePreferences()
   return <DataTable variant="workspace" label={label} nowrap empty={empty} columns={['开始时间','账号','模型或工具','上游','用量（输入 / 输出）','缓存命中率','请求金额','状态','总耗时','速度','操作']} rows={entries.map(item=>{
-    const tool=toolKindLabels[item.kind]
+    const tool=requestToolLabel(item)
     const channel=item.upstream?.channelName||item.upstream?.channelId||'环境配置'
     return {id:String(item.sequence),cells:[
       formatAccountTime(item.startedAt, timezone),<AccountLink account={item.accountReference} open={account} />,
@@ -67,7 +67,8 @@ export function RequestDetail({entry,account,close,now}: {
 }) {
   const {timezone} = usePreferences()
   const upstream=entry.upstream
-  const tool=toolKindLabels[entry.kind]
+  const tool=requestToolLabel(entry)
+  const mcpPrice = entry.kind === 'mcp' && entry.priceJson ? JSON.parse(entry.priceJson)?.price : undefined
   const attempts: RequestAttempt[] = entry.attemptsJson ? JSON.parse(entry.attemptsJson) ?? [] : []
   const [direction,setDirection]=useState<'input'|'output'>('input')
   return <Dialog title="请求详情" close={close} className="request-detail">
@@ -86,6 +87,7 @@ export function RequestDetail({entry,account,close,now}: {
             <dt>缓存命中率</dt><dd>{hit(entry.cacheHitRate)}</dd>
             <dt>计价区间</dt><dd>{entry.priceName || '—'}</dd>
           </>}
+          {mcpPrice != null && <><dt>单价</dt><dd>{mcpPrice} {entry.billingCurrency} / 千次</dd></>}
           <dt>请求金额</dt><dd>{billingAmountLabel(entry.amount, entry.billingCurrency)}</dd>
         </dl>
       </SettingsGroup>

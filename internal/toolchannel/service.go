@@ -20,6 +20,7 @@ import (
 )
 
 const (
+	MCP      = "mcp"
 	Search   = "search"
 	Speech   = "speech"
 	Document = "document"
@@ -34,6 +35,8 @@ var (
 )
 
 type Channel struct {
+	MCPTransport   string                     `json:"mcp_transport,omitempty"`
+	MCPTools       []MCPTool                  `json:"mcp_tools,omitempty"`
 	Model          string                     `json:"model,omitempty"`
 	Limits         runtimesettings.ToolLimits `json:"limit_overrides,omitzero"`
 	ID             string                     `json:"id"`
@@ -74,7 +77,12 @@ func (c *Channel) normalize() error {
 		return ErrInvalid
 	}
 	c.Name = strings.TrimSpace(c.Name)
-	c.Endpoint = strings.TrimRight(strings.TrimSpace(c.Endpoint), "/")
+	c.Endpoint = strings.TrimSpace(c.Endpoint)
+	if c.Kind != MCP {
+		c.Endpoint = strings.TrimRight(c.Endpoint, "/")
+		c.MCPTools = nil
+		c.MCPTransport = ""
+	}
 	c.Price = strings.TrimSpace(c.Price)
 	if c.Price == "" {
 		c.Price = "0"
@@ -97,7 +105,7 @@ func (c *Channel) normalize() error {
 			return apperror.Wrap(ErrInvalid, "tool_channel_key_required", "A DeepSeek API key is required", nil)
 		}
 	}
-	if c.Name == "" || !validURL(c.Endpoint, false) || !billing.ValidTokenPrice(c.Price) {
+	if c.Name == "" || (c.Kind != MCP && !validURL(c.Endpoint, false)) || !billing.ValidTokenPrice(c.Price) {
 		return ErrInvalid
 	}
 	if c.Kind != Search {
@@ -110,6 +118,8 @@ func (c *Channel) normalize() error {
 		c.FilterMarkdown = false
 	}
 	switch c.Kind {
+	case MCP:
+		return c.normalizeMCP()
 	case Search:
 		if c.Provider != "deepseek" && c.Provider != "openserp" {
 			return ErrInvalid
@@ -259,7 +269,12 @@ func (s *Service) Put(ctx context.Context, actor audit.Actor, c Channel, key *st
 		}
 		if key != nil {
 			credentials = nil
-			if v := strings.TrimSpace(*key); v != "" && c.Provider == "deepseek" {
+			if v := strings.TrimSpace(*key); v != "" && (c.Provider == "deepseek" || c.Kind == MCP) {
+				if c.Kind == MCP {
+					if _, err := mcpHeaders(v); err != nil {
+						return err
+					}
+				}
 				var err error
 				credentials, err = s.Secrets.SealText("tool-channel:"+c.ID, v)
 				if err != nil {
@@ -331,14 +346,14 @@ func (s *Service) Delete(ctx context.Context, actor audit.Actor, key string, rev
 	})
 }
 
-func (s *Service) selected(ctx context.Context, account, kind string) (map[string]Channel, error) {
+func (s *Service) rights(ctx context.Context, account string) (billing.Rights, error) {
 	if s == nil {
-		return nil, nil
+		return billing.Rights{}, nil
 	}
-	rights, err := billing.ResolveRights(ctx, s.Wallet.DB.Client, account, time.Now().UnixMilli())
-	if err != nil {
-		return nil, err
-	}
+	return billing.ResolveRights(ctx, s.Wallet.DB.Client, account, time.Now().UnixMilli())
+}
+
+func (s *Service) selected(ctx context.Context, rights billing.Rights, kind string) (map[string]Channel, error) {
 	var ids []string
 	add := func(k string, r *billing.ToolRight) {
 		if r != nil && r.ChannelID != "" && (kind == "" || k == kind) {
@@ -377,11 +392,19 @@ func (s *Service) selected(ctx context.Context, account, kind string) (map[strin
 
 // Available is for tool discovery and never includes credentials.
 func (s *Service) Available(ctx context.Context, account string) (map[string]Channel, error) {
-	return s.selected(ctx, account, "")
+	rights, err := s.rights(ctx, account)
+	if err != nil {
+		return nil, err
+	}
+	return s.selected(ctx, rights, "")
 }
 
 func (s *Service) Resolve(ctx context.Context, account, kind string) (Channel, error) {
-	channels, err := s.selected(ctx, account, kind)
+	rights, err := s.rights(ctx, account)
+	if err != nil {
+		return Channel{}, err
+	}
+	channels, err := s.selected(ctx, rights, kind)
 	if err != nil {
 		return Channel{}, err
 	}

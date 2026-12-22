@@ -136,7 +136,7 @@ func (s *Service) inspectContext(ctx context.Context, account, conversation stri
 			previous = state.PendingContext[n-1].Fragments
 		}
 	}
-	p, err := s.modelPrompt(ctx, j, role, cwd(), tools, nil, previous)
+	p, err := s.modelPrompt(ctx, j, role, cwd(), j.mcp.loaded(tools, state.History, role), nil, previous)
 	if err != nil {
 		return ContextInspection{}, err
 	}
