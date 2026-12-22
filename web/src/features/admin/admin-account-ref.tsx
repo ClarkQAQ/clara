@@ -1,6 +1,6 @@
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api } from '../../shared/api/api'
-import { accountName, nostrIdentity } from '../../shared/lib/account-identity'
+import { accountName, accountReferenceLabel, nostrIdentity } from '../../shared/lib/account-identity'
 import { formatAccountTime } from '../../shared/lib/account-time'
 import { PanelStatus, usePanel } from '../../shared/ui/forms/panels'
 import { usePreferences } from '../../shared/preferences/preferences-context'
@@ -8,15 +8,11 @@ import type { AccountReference } from '../../rpc/cloud/v1/observability_pb'
 import { SettingsGroup, StatusLabel } from '../../shared/ui/forms/settings-components'
 import { Dialog } from '../../shared/ui/dialog'
 
-function accountLabel(account: AccountReference) {
-  return account.labelIsPlaceholder ? '已删除账号' : account.label
-}
-
 export function AccountLink({account, fallback='—', open}: {
   account?:AccountReference;fallback?:string;open:(account:AccountReference)=>void
 }) {
   if (!account) return <>{fallback}</>
-  return <button className="entity-reference" type="button" onClick={()=>open(account)}>{accountLabel(account)}</button>
+  return <button className="entity-reference" type="button" onClick={()=>open(account)}>{accountReferenceLabel(account)}</button>
 }
 
 export function AccountInfo({account,close}: {account:AccountReference;close:()=>void}) {
@@ -35,7 +31,7 @@ export function AccountInfo({account,close}: {account:AccountReference;close:()=
     <PanelStatus {...panel} />
     <SettingsGroup>
       <dl className="log-fields">
-        <dt>显示名称</dt><dd>{current ? accountName(current) : accountLabel(account)}</dd>
+        <dt>显示名称</dt><dd>{current ? accountName(current) : accountReferenceLabel(account)}</dd>
         <dt>账号 ID</dt><dd>{account.id}</dd>
         {current && <>
           {current.email && <><dt>邮箱</dt><dd>{current.email}</dd></>}

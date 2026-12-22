@@ -126,7 +126,7 @@ func asAccount(value *ent.Account) *v1.Account {
 		return nil
 	}
 	return &v1.Account{Id: value.ID, Email: value.Email, NostrPubkey: value.NostrPubkey,
-		DisplayName: value.DisplayName, EffectiveDisplayName: store.EffectiveDisplayName(value.DisplayName, value.Email),
+		DisplayName: value.DisplayName, EffectiveDisplayName: store.EffectiveDisplayName(value),
 		Admin: value.Admin, DetailsLive: value.DetailsLive, Disabled: value.Disabled, CreatedAt: value.CreatedAt}
 }
 

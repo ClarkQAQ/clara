@@ -224,5 +224,14 @@ func (s *Server) ListBalanceEntries(ctx context.Context, req *connect.Request[v1
 		result.Entries = append(result.Entries, &v1.BalanceEntry{Id: e.ID(), AccountId: e.AccountID, Kind: e.Kind, Delta: e.Delta,
 			BalanceAfter: e.BalanceAfter, Reference: e.Reference, Currency: e.Currency, ModelAlias: e.ModelAlias, CreatedAt: e.CreatedAt, Quantity: e.Quantity})
 	}
+	if msg.Admin {
+		labels, err := billingAccountLabels(ctx, s, result.Entries)
+		if err != nil {
+			return nil, s.rpcError(ctx, err)
+		}
+		for _, entry := range result.Entries {
+			entry.AccountReference = accountReference(labels, entry.AccountId, "")
+		}
+	}
 	return privateBillingResponse(result), nil
 }

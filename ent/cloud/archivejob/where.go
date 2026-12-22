@@ -129,6 +129,11 @@ func ExpiresAt(v int64) predicate.ArchiveJob {
 	return predicate.ArchiveJob(sql.FieldEQ(FieldExpiresAt, v))
 }
 
+// Cleared applies equality check predicate on the "cleared" field. It's identical to ClearedEQ.
+func Cleared(v bool) predicate.ArchiveJob {
+	return predicate.ArchiveJob(sql.FieldEQ(FieldCleared, v))
+}
+
 // AccountIDEQ applies the EQ predicate on the "account_id" field.
 func AccountIDEQ(v string) predicate.ArchiveJob {
 	return predicate.ArchiveJob(sql.FieldEQ(FieldAccountID, v))
@@ -862,6 +867,16 @@ func ExpiresAtLT(v int64) predicate.ArchiveJob {
 // ExpiresAtLTE applies the LTE predicate on the "expires_at" field.
 func ExpiresAtLTE(v int64) predicate.ArchiveJob {
 	return predicate.ArchiveJob(sql.FieldLTE(FieldExpiresAt, v))
+}
+
+// ClearedEQ applies the EQ predicate on the "cleared" field.
+func ClearedEQ(v bool) predicate.ArchiveJob {
+	return predicate.ArchiveJob(sql.FieldEQ(FieldCleared, v))
+}
+
+// ClearedNEQ applies the NEQ predicate on the "cleared" field.
+func ClearedNEQ(v bool) predicate.ArchiveJob {
+	return predicate.ArchiveJob(sql.FieldNEQ(FieldCleared, v))
 }
 
 // HasAccount applies the HasEdge predicate on the "account" edge.

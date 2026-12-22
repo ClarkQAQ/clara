@@ -8,16 +8,21 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"path"
 	"slices"
+	"time"
 
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/account"
 	"clara/ent/cloud/file"
 	"clara/ent/cloud/librarybookmark"
 	"clara/ent/cloud/predicate"
+	"clara/ent/cloud/sharelink"
+	"clara/ent/cloud/storagegrant"
 	"clara/ent/cloud/storageterm"
 	"clara/internal/searchtext"
+	store "clara/internal/store/cloud"
 
 	"entgo.io/ent/dialect/sql"
 )
@@ -37,6 +42,9 @@ type LibraryEntry struct {
 	Role           string `json:"role"`
 	OwnerID        string `json:"ownerId"`
 	OwnerName      string `json:"ownerName"`
+	CreatorID      string `json:"creatorId"`
+	CreatorName    string `json:"creatorName"`
+	Sharing        string `json:"sharing,omitempty"`
 	CreatedAt      int64  `json:"createdAt"`
 	ModifiedAt     int64  `json:"modifiedAt"`
 	Size           int64  `json:"size"`
@@ -47,6 +55,7 @@ type LibraryEntry struct {
 	CanMove        bool   `json:"canMove,omitempty"`
 	CanDelete      bool   `json:"canDelete,omitempty"`
 	CanCopy        bool   `json:"canCopy,omitempty"`
+	CanExtract     bool   `json:"canExtract,omitempty"`
 	CanRemoveShare bool   `json:"canRemoveShare,omitempty"`
 	CanEditContent bool   `json:"canEditContent"`
 	ShareTargetID  string `json:"shareTargetId,omitempty"`
@@ -142,12 +151,69 @@ func (s *Store) VisiblePages(ctx context.Context, c *ent.Client, actor string) (
 	return file.And(a.filter("", false), file.MediaClassEQ("page")), nil
 }
 
+func outgoingFolders(ctx context.Context, c *ent.Client, owner string, ids []int64) (map[int64]bool, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	var members, links []int64
+	err := c.StorageGrant.Query().Where(storagegrant.OwnerIDEQ(owner), storagegrant.NodeIDIn(ids...), storagegrant.JoinedAtGT(0)).
+		Unique(true).Select(storagegrant.FieldNodeID).Scan(ctx, &members)
+	if err != nil {
+		return nil, err
+	}
+	err = c.ShareLink.Query().Where(sharelink.OwnerIDEQ(owner), sharelink.NodeIDIn(ids...), sharelink.RevokedEQ(false),
+		sharelink.Or(sharelink.ExpiresAtEQ(0), sharelink.ExpiresAtGT(time.Now().UnixMilli())),
+		sharelink.Or(sharelink.MaxAccountsEQ(0), sql.FieldsLT(sharelink.FieldUsedAccounts, sharelink.FieldMaxAccounts))).
+		Unique(true).Select(sharelink.FieldNodeID).Scan(ctx, &links)
+	if err != nil {
+		return nil, err
+	}
+	shared := make(map[int64]bool)
+	for _, id := range append(members, links...) {
+		shared[id] = true
+	}
+	return shared, nil
+}
+
+func libraryAccountNames(ctx context.Context, c *ent.Client, rows []*ent.File) (map[string]string, error) {
+	names := make(map[string]string)
+	for _, r := range rows {
+		names[r.AccountID] = ""
+		if r.CreatorID != "" {
+			names[r.CreatorID] = ""
+		}
+	}
+	for batch := range slices.Chunk(slices.Collect(maps.Keys(names)), fileBatchSize) {
+		accounts, err := c.Account.Query().Where(account.IDIn(batch...)).
+			Select(account.FieldID, account.FieldDisplayName, account.FieldEmail, account.FieldNostrPubkey).All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, person := range accounts {
+			names[person.ID] = store.EffectiveDisplayName(person)
+		}
+	}
+	return names, nil
+}
+
 func (a libraryAccess) describe(ctx context.Context, c *ent.Client, rows []*ent.File) ([]LibraryEntry, error) {
 	ids := make([]int64, 0, len(rows))
 	parents := make(map[int64]string, len(rows))
+	var folders []int64
 	for _, r := range rows {
 		ids = append(ids, r.ID)
 		parents[r.ID] = r.PublicID
+		if r.AccountID == a.actor && r.MediaClass == "folder" && shareableNode(r) {
+			folders = append(folders, r.ID)
+		}
+	}
+	names, err := libraryAccountNames(ctx, c, rows)
+	if err != nil {
+		return nil, err
+	}
+	outgoing, err := outgoingFolders(ctx, c, a.actor, folders)
+	if err != nil {
+		return nil, err
 	}
 	var missing []int64
 	for _, r := range rows {
@@ -166,7 +232,7 @@ func (a libraryAccess) describe(ctx context.Context, c *ent.Client, rows []*ent.
 		}
 	}
 	var favorites []int64
-	err := c.LibraryBookmark.Query().Where(librarybookmark.AccountIDEQ(a.actor), librarybookmark.NodeIDIn(ids...), librarybookmark.FavoriteEQ(true)).Select(librarybookmark.FieldNodeID).Scan(ctx, &favorites)
+	err = c.LibraryBookmark.Query().Where(librarybookmark.AccountIDEQ(a.actor), librarybookmark.NodeIDIn(ids...), librarybookmark.FavoriteEQ(true)).Select(librarybookmark.FieldNodeID).Scan(ctx, &favorites)
 	if err != nil {
 		return nil, err
 	}
@@ -177,7 +243,12 @@ func (a libraryAccess) describe(ctx context.Context, c *ent.Client, rows []*ent.
 
 	result := make([]LibraryEntry, 0, len(rows))
 	for _, r := range rows {
-		item := LibraryEntry{Hidden: r.LibraryHidden, ID: r.PublicID, ParentID: "root", Kind: r.MediaClass, Name: r.LibraryName, Path: string(r.Path), Scope: Scope(r.Namespace), Source: r.LibrarySource, OwnerID: r.AccountID, Role: "owner", CreatedAt: r.CreatedAt, ModifiedAt: r.ModifiedAt, Favorite: fav[r.ID]}
+		item := LibraryEntry{
+			ID: r.PublicID, ParentID: "root", Kind: r.MediaClass, Name: r.LibraryName, Path: string(r.Path),
+			Scope: Scope(r.Namespace), Source: r.LibrarySource, Hidden: r.LibraryHidden, Favorite: fav[r.ID],
+			OwnerID: r.AccountID, CreatorID: r.CreatorID, Role: "owner", CreatedAt: r.CreatedAt, ModifiedAt: r.ModifiedAt,
+			OwnerName: names[r.AccountID], CreatorName: names[r.CreatorID],
+		}
 		if item.Kind == "page" {
 			item.PageID = item.ID
 		}
@@ -190,12 +261,8 @@ func (a libraryAccess) describe(ctx context.Context, c *ent.Client, rows []*ent.
 				item.ImagePreview = imagePreview(r.Edges.Blob.ImageMeta)
 			}
 		}
-		if r.Edges.Account != nil {
-			if item.Scope == Space && r.AccountID != a.actor {
-				item.OwnerName = sharedFileOwnerName(r.Edges.Account)
-			} else {
-				item.OwnerName = libraryOwnerName(r.Edges.Account)
-			}
+		if outgoing[r.ID] {
+			item.Sharing = "outgoing"
 		}
 		if parent := parents[r.LibraryParentID]; parent != "" {
 			item.ParentID = parent
@@ -211,6 +278,9 @@ func (a libraryAccess) describe(ctx context.Context, c *ent.Client, rows []*ent.
 				}
 				if item.Scope == Space && share.node.ID == r.ID {
 					item.CanRemoveShare = true
+					if item.Kind == "folder" {
+						item.Sharing = "incoming"
+					}
 				}
 				if item.ShareID == "" || item.Role != ShareEditor && share.role == ShareEditor {
 					item.Role = share.role
@@ -230,10 +300,6 @@ func (a libraryAccess) describe(ctx context.Context, c *ent.Client, rows []*ent.
 	return result, nil
 }
 
-func libraryNodeQuery(q *ent.FileQuery) *ent.FileQuery {
-	return q.WithAccount(func(q *ent.AccountQuery) { q.Select(account.FieldID, account.FieldDisplayName, account.FieldEmail) }).WithBlob()
-}
-
 func (s *Store) LibraryEntryTx(ctx context.Context, tx *ent.Tx, actor, id string) (LibraryEntry, error) {
 	return s.LibraryEntryClient(ctx, tx.Client(), actor, id)
 }
@@ -247,7 +313,7 @@ func (s *Store) LibraryEntryClient(ctx context.Context, c *ent.Client, actor, id
 	if err != nil {
 		return result, err
 	}
-	row, err := libraryNodeQuery(a.base(c, "", false).Where(file.PublicIDEQ(id))).Only(ctx)
+	row, err := a.base(c, "", false).Where(file.PublicIDEQ(id)).WithBlob().Only(ctx)
 	if err != nil {
 		return result, fileError(err)
 	}
@@ -297,6 +363,18 @@ func (s *Store) LibraryListPage(ctx context.Context, actor string, f LibraryFilt
 	return s.libraryList(ctx, actor, f, limit)
 }
 
+// Skill resources open in the skill editor, not as standalone library folders.
+func outsideSkill(s *sql.Selector) {
+	b := sql.Dialect(s.Dialect())
+	parent := b.Table(file.Table).As("parent")
+	ancestors := sql.WithRecursive("ancestors")
+	columns := []string{parent.C(file.FieldLibraryParentID), parent.C(file.FieldMediaClass)}
+	ancestors.As(b.Select(columns...).From(parent).Where(sql.ColumnsEQ(parent.C(file.FieldID), s.C(file.FieldLibraryParentID))).
+		UnionAll(b.Select(columns...).From(parent).Join(ancestors).On(parent.C(file.FieldID), ancestors.C(file.FieldLibraryParentID))))
+	s.Where(sql.NotExists(b.Select(ancestors.C(file.FieldMediaClass)).Prefix(ancestors).From(ancestors).
+		Where(sql.EQ(ancestors.C(file.FieldMediaClass), "skill"))))
+}
+
 func (s *Store) libraryList(ctx context.Context, actor string, f LibraryFilter, size int) (LibraryPage, error) {
 	res := LibraryPage{Entries: []LibraryEntry{}}
 	if f.Sort == "" {
@@ -309,6 +387,8 @@ func (s *Store) libraryList(ctx context.Context, actor string, f LibraryFilter, 
 	var categoryKinds []string
 	switch f.Category {
 	case "", "all":
+	case "folders":
+		categoryKinds = []string{"folder"}
 	case "pages":
 		categoryKinds = []string{"page"}
 	case "skills":
@@ -350,6 +430,9 @@ func (s *Store) libraryList(ctx context.Context, actor string, f LibraryFilter, 
 		inFolder := f.ParentID != "" && f.ParentID != "root"
 		root := !filtered && !inFolder
 		q := a.base(c, f.Owner, root)
+		if f.Category == "folders" {
+			q.Where(outsideSkill)
+		}
 		if f.FoldersOnly {
 			q.Where(file.AccountIDEQ(actor), file.NamespaceEQ(string(Space)), file.MediaClassEQ("folder"))
 		}
@@ -401,7 +484,7 @@ func (s *Store) libraryList(ctx context.Context, actor string, f LibraryFilter, 
 				q.Where(file.Or(file.ModifiedAtLT(position.Time), file.And(file.ModifiedAtEQ(position.Time), file.IDLT(position.ID))))
 			}
 		}
-		rows, err := libraryNodeQuery(q.Limit(size + 1)).All(ctx)
+		rows, err := q.Limit(size + 1).WithBlob().All(ctx)
 		if err != nil {
 			return err
 		}
@@ -445,7 +528,7 @@ func (s *Store) libraryViewTx(ctx context.Context, tx *ent.Tx, actor, id string)
 	if !errors.Is(err, fs.ErrNotExist) {
 		return item, err
 	}
-	row, err := libraryNodeQuery(tx.File.Query().Where(file.PublicIDEQ(id), file.AccountIDEQ(actor), file.LibraryHiddenEQ(true), file.DigestNotNil())).Only(ctx)
+	row, err := tx.File.Query().Where(file.PublicIDEQ(id), file.AccountIDEQ(actor), file.LibraryHiddenEQ(true), file.DigestNotNil()).WithBlob().Only(ctx)
 	if err != nil {
 		return item, fileError(err)
 	}

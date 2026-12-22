@@ -1,6 +1,7 @@
 package blob
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -25,6 +26,7 @@ import (
 type fileEntry struct {
 	libraryParentID, createdAt int64
 	librarySource, libraryKind string
+	creatorID                  string
 	hidden                     bool
 	Entry
 	id                      int64
@@ -56,6 +58,7 @@ func nodeEntry(item *ent.File) fileEntry {
 	entry := activeEntry(item.ID, item.Path, item.Mode, item.ModifiedAt, item.Digest, item.Edges.Blob)
 	entry.libraryParentID, entry.createdAt, entry.librarySource = item.LibraryParentID, item.CreatedAt, item.LibrarySource
 	entry.libraryKind = item.MediaClass
+	entry.creatorID = item.CreatorID
 	entry.hidden = item.LibraryHidden
 	entry.ID = item.PublicID
 	entry.MetaRevision = item.MetaRevision
@@ -260,9 +263,10 @@ func (s *ScopedStore) createFiles(ctx context.Context, tx *ent.Tx, account strin
 				builder.SetPublicID(entry.ID)
 			}
 			if entry.restore && entry.id > 0 {
-				builder.SetID(entry.id)
+				builder.SetID(entry.id).SetCreatorID(entry.creatorID)
 				restoredNodes = append(restoredNodes, builder)
 			} else {
+				builder.SetCreatorID(cmp.Or(s.creatorID, account))
 				newNodes = append(newNodes, builder)
 			}
 		}

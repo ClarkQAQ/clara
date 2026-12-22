@@ -16,3 +16,5 @@
 /device-agent.exe
 /dist/
 /output/
+
+/deploy-*.sh

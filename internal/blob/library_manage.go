@@ -150,6 +150,13 @@ func (s *Store) LibraryActions(ctx context.Context, actor string, item *LibraryE
 	if !isOwner && item.ShareID == item.ID {
 		return nil
 	}
+	if item.isZIP() {
+		parent, err := s.LibraryFolder(ctx, actor, item.ParentID)
+		if err != nil && !errors.Is(err, fs.ErrPermission) && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		item.CanExtract = err == nil && parent.OwnerID == item.OwnerID && parent.Path == path.Dir(item.Path)
+	}
 	item.CanMove = isOwner && item.Scope == Space
 	item.CanRename, item.CanDelete = true, true
 	return nil

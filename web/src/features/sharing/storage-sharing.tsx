@@ -4,6 +4,7 @@ import type { NavigateKnowledge } from '../knowledge/knowledge-route'
 import type { ComposerLibrarySelection } from '../chat/composer/attachments/composer-library'
 import { SharedFileActions } from './shared-file-actions'
 import { openLibraryFile, unknownLibraryOwner } from '../library/library-nodes'
+import { LibraryName } from '../library/library-name'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Unlink2 } from 'lucide-react'
 import { RemoveLibraryShareDialog } from '../library/library-share'
@@ -74,7 +75,10 @@ export function SharedStoragePage({accountId, entryId, openEntry, returnToLibrar
       return <li className="library-managed-row" key={entry.entryId}>
         <button type="button" className="library-open" onClick={() => openResource(entry)}>
           <span className="library-file-icon"><Icon /></span>
-          <span className="library-managed-name"><strong>{entry.name}</strong><small>{shareDetails(entry)}</small></span>
+          <span className="library-managed-name">
+            <strong><LibraryName name={entry.name} sharing={entry.kind === 'folder' ? 'incoming' : undefined} /></strong>
+            <small>{shareDetails(entry)}</small>
+          </span>
         </button>
         {entry.kind === 'file' && <SharedFileActions entry={entry} />}
         <TooltipButton type="button" className="icon" label={'移除共享 ' + entry.name}

@@ -20,7 +20,7 @@ func (s *Server) accountLabels(ctx context.Context, ids []string) (map[string]st
 		return nil, err
 	}
 	for _, row := range rows {
-		result[row.ID] = store.AccountLabel(row.ID, row.DisplayName, row.Email, row.NostrPubkey)
+		result[row.ID] = store.EffectiveDisplayName(row)
 	}
 	return result, nil
 }

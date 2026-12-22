@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { CodeXml, Folder } from 'lucide-react'
 import type { ImagePreview } from '../../../shared/api/transfers'
 import { Thumbnail, type Thumbnails } from './library-thumbnail'
-import { libraryJSON, mutation } from '../library-nodes'
+import { libraryJSON, mutation, type LibraryNode } from '../library-nodes'
+import { LibraryName } from '../library-name'
 import { NodeIcon } from './library-node-icon'
 
 export type GridFile = ImagePreview & {
@@ -12,6 +13,7 @@ export type GridFile = ImagePreview & {
   title?: string
   description?: string
   imageRevision?: string
+  sharing?: LibraryNode['sharing']
 }
 
 type Preview = GridFile & { cover?: GridFile[] }
@@ -78,6 +80,6 @@ export function GridPreview({file, images, preview, trashId}: PictureProps & {pr
         : trashId && !preview ? <NodeIcon kind={file.kind} />
         : <Artwork file={item} images={images} trashId={trashId} />}
     </span>
-    <span className="grid-caption">{folder && <Folder aria-hidden="true" />}<span className="node-name">{name}</span></span>
+    <span className="grid-caption">{folder && <Folder aria-hidden="true" />}<LibraryName name={name} sharing={file.sharing} /></span>
   </>
 }

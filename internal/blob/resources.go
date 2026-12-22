@@ -23,13 +23,6 @@ func LibraryName(name string) (string, error) {
 	return "/" + name, nil
 }
 
-func libraryOwnerName(owner *ent.Account) string {
-	if name := strings.TrimSpace(owner.DisplayName); name != "" {
-		return name
-	}
-	return owner.ID
-}
-
 func skillManifestPath(name string) bool { return path.Base(name) == "SKILL.md" }
 
 func ValidateSkillManifest(ctx context.Context, reader io.Reader) error {
@@ -103,7 +96,7 @@ func (s *Store) createLibraryFolder(ctx context.Context, actor, parentID, name s
 		return LibraryEntry{}, err
 	}
 	var result LibraryEntry
-	err = s.WriteKnowledge(ctx, parent.OwnerID, func(tx *ent.Tx, w *KnowledgeWriter) error {
+	err = s.WriteKnowledge(ctx, actor, parent.OwnerID, func(tx *ent.Tx, w *KnowledgeWriter) error {
 		folder, err := s.FolderTx(ctx, tx, actor, parentID)
 		if err != nil {
 			return err

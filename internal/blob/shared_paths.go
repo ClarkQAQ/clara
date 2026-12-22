@@ -174,7 +174,9 @@ func (s *Store) withSharedWrite(ctx context.Context, actor, rawID, name string, 
 		return fs.ErrPermission
 	}
 	ctx = context.WithValue(ctx, shareWriteKey{}, shareWriteCheck{actor: actor, root: root, id: access.node.PublicID})
-	return run(ctx, s.Scope(Scope(access.node.Namespace)), access.node.AccountID, physical, access)
+	scope := s.Scope(Scope(access.node.Namespace))
+	scope.creatorID = actor
+	return run(ctx, scope, access.node.AccountID, physical, access)
 }
 
 func (s *Store) SharedWrite(ctx context.Context, actor, id, name string, body []byte, mode fs.FileMode, parents, overwrite bool, revision string) error {

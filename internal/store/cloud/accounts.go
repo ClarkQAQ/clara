@@ -29,14 +29,22 @@ func (p AccountProfile) Label() string {
 	return AccountLabel(p.ID, p.DisplayName, p.Email, p.NostrPubkey)
 }
 
-func EffectiveDisplayName(displayName, email string) string {
-	if name := strings.TrimSpace(displayName); name != "" {
+func EffectiveDisplayName(row *ent.Account) string {
+	return profileFromAccount(row).EffectiveDisplayName()
+}
+
+func (p AccountProfile) EffectiveDisplayName() string {
+	if name := strings.TrimSpace(p.DisplayName); name != "" {
 		return name
 	}
-	if i := strings.LastIndexByte(email, '@'); i > 0 {
-		return email[:i]
+	if i := strings.LastIndexByte(p.Email, '@'); i > 0 {
+		return p.Email[:i]
 	}
-	return ""
+	const shortNameLength = 8
+	if p.NostrPubkey != "" {
+		return p.NostrPubkey[:min(len(p.NostrPubkey), shortNameLength)]
+	}
+	return p.ID[max(0, len(p.ID)-shortNameLength):]
 }
 
 func AccountLabel(id, displayName, email, nostrPubkey string) string {
@@ -81,6 +89,13 @@ func (c accountCaches) close() {
 	c.apiKeys.Close()
 }
 
+func profileFromAccount(row *ent.Account) AccountProfile {
+	return AccountProfile{
+		ID: row.ID, Email: row.Email, NostrPubkey: row.NostrPubkey, DisplayName: row.DisplayName, DetailsLive: row.DetailsLive,
+		SpeechVoice: row.SpeechVoice, Disabled: row.Disabled, CreatedAt: row.CreatedAt,
+	}
+}
+
 func (s *Store) AccountProfile(ctx context.Context, id string) (AccountProfile, error) {
 	return s.accounts.profiles.Get(ctx, id, func(ctx context.Context, id string) (AccountProfile, error) {
 		row, err := s.Account.Query().Where(account.IDEQ(id)).Select(
@@ -90,10 +105,7 @@ func (s *Store) AccountProfile(ctx context.Context, id string) (AccountProfile, 
 		if err != nil {
 			return AccountProfile{}, err
 		}
-		return AccountProfile{
-			ID: row.ID, Email: row.Email, NostrPubkey: row.NostrPubkey, DisplayName: row.DisplayName, DetailsLive: row.DetailsLive,
-			SpeechVoice: row.SpeechVoice, Disabled: row.Disabled, CreatedAt: row.CreatedAt,
-		}, nil
+		return profileFromAccount(row), nil
 	})
 }
 

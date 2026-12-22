@@ -26,6 +26,7 @@ func (File) Fields() []ent.Field {
 		field.Int64("id"),
 		field.String("public_id").Optional().Unique().DefaultFunc(func() string { return id.New("libfile") }),
 		field.String("account_id"),
+		field.String("creator_id").Default("").Immutable(),
 		field.String("namespace").Default(""),
 		field.String("media_class").Default(""),
 		field.String("library_source").Default(""),

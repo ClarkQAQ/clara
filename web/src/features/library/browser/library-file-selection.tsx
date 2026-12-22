@@ -130,7 +130,7 @@ export function FileSelectionActions({ selection, clear, startChat, starting, ch
           开始聊天
         </button>
         <button type="button" className="chip" disabled={busy || downloading} onClick={download}>
-          <Download aria-hidden="true" />导出 ZIP
+          <Download aria-hidden="true" />导出压缩包
         </button>
         {!chatOnly && <>
           <button type="button" className="chip danger" disabled={busy || downloading} onClick={() => selection.confirm(selected)}>

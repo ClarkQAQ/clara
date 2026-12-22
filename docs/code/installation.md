@@ -1,8 +1,24 @@
 # Install Clara Code
 
+## macOS user install
+
+Run the [installer](../../scripts/deploy-code-macos.sh) from the repository root to install or update Clara Code on Apple Silicon or Intel Macs. It uses macOS tools and requires neither Homebrew nor administrator access.
+
+```sh
+./scripts/deploy-code-macos.sh
+```
+
+The installer checks the latest [Forgejo package](https://forgejo.gulugulu.moe/gulugulu/-/packages/generic/clara-code), verifies the archive's SHA-256 and the executable's version, then replaces `~/.local/bin/clara-code`. It leaves Homebrew and your shell configuration unchanged.
+
+If `command -v clara-code` does not point to this file, add the following line after any Homebrew setup in your shell profile (e.g. `~/.zshrc`) and open a new terminal.
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+```
+
 ## GitHub releases and Forgejo packages
 
-Download `SHA256SUMS` and the archive for your platform from the same version on [GitHub Releases](https://github.com/ClarkQAQ/clara/releases) or from the `clara-code` generic package on [Forgejo](https://forgejo.gulugulu.moe/gulugulu/-/packages).
+Download `SHA256SUMS` and the archive for your platform from the same version on [GitHub Releases](https://github.com/ClarkQAQ/clara/releases) or from the `clara-code` generic package on [Forgejo](https://forgejo.gulugulu.moe/gulugulu/-/packages/generic/clara-code).
 
 | Platform | Archive |
 | --- | --- |

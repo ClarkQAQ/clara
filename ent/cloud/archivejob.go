@@ -45,6 +45,8 @@ type ArchiveJob struct {
 	UpdatedAt int64 `json:"updated_at,omitempty"`
 	// ExpiresAt holds the value of the "expires_at" field.
 	ExpiresAt int64 `json:"expires_at,omitempty"`
+	// Cleared holds the value of the "cleared" field.
+	Cleared bool `json:"cleared,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the ArchiveJobQuery when eager-loading is set.
 	Edges        ArchiveJobEdges `json:"edges"`
@@ -76,6 +78,8 @@ func (*ArchiveJob) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case archivejob.FieldCleared:
+			values[i] = new(sql.NullBool)
 		case archivejob.FieldProcessed, archivejob.FieldTotal, archivejob.FieldBytes, archivejob.FieldConflicts, archivejob.FieldCreatedAt, archivejob.FieldUpdatedAt, archivejob.FieldExpiresAt:
 			values[i] = new(sql.NullInt64)
 		case archivejob.FieldID, archivejob.FieldAccountID, archivejob.FieldOperation, archivejob.FieldTarget, archivejob.FieldName, archivejob.FieldState, archivejob.FieldPolicy, archivejob.FieldReason:
@@ -185,6 +189,12 @@ func (_m *ArchiveJob) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.ExpiresAt = value.Int64
 			}
+		case archivejob.FieldCleared:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field cleared", values[i])
+			} else if value.Valid {
+				_m.Cleared = value.Bool
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -267,6 +277,9 @@ func (_m *ArchiveJob) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("expires_at=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ExpiresAt))
+	builder.WriteString(", ")
+	builder.WriteString("cleared=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Cleared))
 	builder.WriteByte(')')
 	return builder.String()
 }

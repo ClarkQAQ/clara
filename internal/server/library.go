@@ -59,7 +59,7 @@ func (s *Server) libraryError(w http.ResponseWriter, r *http.Request, err error)
 	var size *blob.FileSizeError
 	switch {
 	case errors.Is(err, blob.ErrZipSize):
-		apperror.WriteHTTP(w, http.StatusRequestEntityTooLarge, "zip_size_limit", "ZIP size limit exceeded")
+		apperror.WriteHTTP(w, http.StatusRequestEntityTooLarge, "zip_size_limit", "Archive size limit exceeded")
 	case errors.As(err, &size):
 		w.Header().Set("Clara-File-Kind", size.Kind)
 		w.Header().Set("Clara-File-Limit", strconv.FormatInt(size.Limit, 10))

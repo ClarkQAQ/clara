@@ -1,8 +1,10 @@
 import { roleLabel, shareRoles, storageKindLabel, storageKindIcon, type ShareTarget } from './share-target'
 import { ShareLinksPanel } from './share-links'
+import { notifyLibraryChanged } from '../library/library-nodes'
 import { useId, useState, type ComponentType } from 'react'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from '../../shared/ui/dialog'
 import { useErrorReporter } from '../../shared/errors/error-provider'
+import { accountInitials } from '../../shared/lib/account-identity'
 import { TrashIcon } from '../../shared/ui/openai-icons'
 import { PanelStatus, usePanel } from '../../shared/ui/forms/panels'
 import { SettingsTabs } from '../../shared/ui/forms/settings-components'
@@ -39,19 +41,20 @@ export function ResourceMembersDialog({target, name, label, icon: Icon, owner, c
 
   const members = <section aria-label="有访问权限的成员">
     <ul className="sharing-list">{data?.members.filter(member => !member.invited).map(member => {
-      const memberName = member.name || member.email
-      const initial = (Array.from(memberName.trim())[0] ?? '?').toLocaleUpperCase()
+      const identity = member.email || member.accountId
+      const memberName = member.name || identity
+      const label = memberName === identity ? memberName : memberName + ' · ' + identity
       return <li className="sharing-member" key={member.accountId}>
-        <span className="sharing-member-avatar" aria-hidden="true">{initial}</span>
-        <div className="sharing-member-name"><strong>{memberName}</strong>{member.name && <small>{member.email}</small>}</div>
+        <span className="sharing-member-avatar" aria-hidden="true">{accountInitials(memberName)}</span>
+        <div className="sharing-member-name"><strong>{memberName}</strong>{memberName !== identity && <small>{identity}</small>}</div>
         {owner && member.role !== 'owner' ? <>
-          <select aria-label={memberName + ' 的权限'} value={member.role} disabled={acting} onChange={event => {
+          <select aria-label={label + ' 的权限'} value={member.role} disabled={acting} onChange={event => {
             const role = event.target.value
             void act(() => update(member.accountId, role)).catch(report)
           }}>{shareRoles.map(role => <option value={role} key={role}>{roleLabel[role]}</option>)}</select>
-          <TooltipButton type="button" className="icon" label={'移除成员 ' + memberName} disabled={acting}
+          <TooltipButton type="button" className="icon" label={'移除成员 ' + label} disabled={acting}
             onClick={() => setConfirm({
-              title: '移除成员', description: `移除「${memberName}」对「${name}」的访问权限？对方需要新的邀请链接才能重新加入。`, danger: true,
+              title: '移除成员', description: `移除「${label}」对「${name}」的访问权限？对方需要新的邀请链接才能重新加入。`, danger: true,
               label: '移除成员', run: () => act(() => remove(member.accountId)),
             })}><TrashIcon /></TooltipButton>
         </> : <span>{roleLabel[member.role]}</span>}
@@ -68,7 +71,7 @@ export function ResourceMembersDialog({target, name, label, icon: Icon, owner, c
         {members}
       </div>
       <div role="tabpanel" id={tabsId + '-links-panel'} aria-labelledby={tabsId + '-links-tab'} hidden={tab !== 'links'} tabIndex={0}>
-        {tab === 'links' && <ShareLinksPanel target={target} />}
+        {tab === 'links' && <ShareLinksPanel target={target} changed={changed} />}
       </div>
     </> : members}
     {confirm && <ConfirmAction action={confirm} close={() => setConfirm(undefined)} />}
@@ -79,7 +82,7 @@ type StorageShareTarget = {entryId: string; name: string; kind: string}
 export function StorageShareDialog({target, close}: {target: StorageShareTarget; close: () => void}) {
   const key = {entryId: target.entryId}
   return <ResourceMembersDialog target={key} name={target.name} label={storageKindLabel(target.kind)}
-    icon={storageKindIcon(target.kind)} owner close={close}
+    icon={storageKindIcon(target.kind)} owner close={close} changed={target.kind === 'folder' ? notifyLibraryChanged : undefined}
     list={signal => storageApi.listStorageMembers(key, {signal})}
     update={(accountId, role) => storageApi.updateStorageMember({...key, accountId, role})}
     remove={accountId => storageApi.removeStorageMember({...key, accountId})} />

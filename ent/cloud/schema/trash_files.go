@@ -24,6 +24,7 @@ func (TrashFile) Fields() []ent.Field {
 		field.Int64("id"),
 		field.String("public_id").Default(""),
 		field.String("item_id"),
+		field.String("creator_id").Default("").Immutable(),
 		field.String("media_class").Default(""),
 		field.Int64("library_parent_id").Default(0),
 		field.Int64("created_at").Default(0),

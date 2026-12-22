@@ -20,7 +20,7 @@ import (
 var manageConversationsDescription = prompts.MustRender("tool-manage_conversations", strings.Join(projectIcons, ", "))
 
 type manageInput struct {
-	Action             string            `json:"action" jsonschema:"list, create, inspect, send, stop, rename, pin, archive, restore, delete, configure, plan_mode, answer, approve_plan, queue, change_queue, list_projects, create_project, update_project, delete_project, get_project_instructions, set_project_instructions, move, or reorder_sidebar"`
+	Action             string            `json:"action" jsonschema:"list, create, inspect, send, stop, rename, pin, archive, restore, delete, configure, plan_mode, answer, approve_plan, revise_plan, discard_plan, resume_plan, queue, change_queue, list_projects, create_project, update_project, delete_project, get_project_instructions, set_project_instructions, move, or reorder_sidebar"`
 	ID                 string            `json:"id,omitempty"`
 	Title              string            `json:"title,omitempty"`
 	Text               string            `json:"text,omitempty"`
@@ -35,7 +35,7 @@ type manageInput struct {
 	Effort             *string           `json:"reasoning_effort,omitempty"`
 	Enabled            *bool             `json:"enabled,omitempty"`
 	TurnID             string            `json:"turn_id,omitempty"`
-	MessageID          string            `json:"message_id,omitempty"`
+	MessageID          string            `json:"message_id,omitempty" jsonschema:"Plan message ID for plan decisions, or queued message ID for change_queue"`
 	QuestionSequence   int64             `json:"question_sequence,omitempty"`
 	Answers            map[string]string `json:"answers,omitempty"`
 	SkippedQuestionIDs []string          `json:"skipped_question_ids,omitempty"`
@@ -79,7 +79,7 @@ func (s *Service) resolveManagedReference(ctx context.Context, account string, i
 	switch input.Action {
 	case "send":
 		return resolveModelMessageKey(ctx, query, &input.ReplyTo)
-	case "approve_plan", "change_queue":
+	case "approve_plan", "revise_plan", "discard_plan", "resume_plan", "change_queue":
 		return resolveModelMessageKey(ctx, query, &input.MessageID)
 	default:
 		return nil
@@ -91,6 +91,9 @@ func (s *Service) projectManagedReferences(ctx context.Context, account, owner s
 	switch view := result.(type) {
 	case managedConversation:
 		keys = append(keys, view.PlanMessageID)
+		if view.Plan != nil {
+			keys = append(keys, view.Plan.MessageID)
+		}
 		for _, item := range view.Messages {
 			keys = append(keys, item.ID, item.ReplyTo, item.SendKey)
 		}
@@ -124,6 +127,8 @@ func (s *Service) projectManagedReferences(ctx context.Context, account, owner s
 	switch view := result.(type) {
 	case managedConversation:
 		view.PlanMessageID = refs.reference(view.PlanMessageID)
+		view.PendingPlan = view.PendingPlan.forModel(refs)
+		view.Plan = view.Plan.forModel(refs)
 		for index := range view.Messages {
 			item := &view.Messages[index]
 			item.ID, item.ReplyTo, item.SendKey = refs.reference(item.ID), refs.reference(item.ReplyTo), refs.reference(item.SendKey)
@@ -185,7 +190,7 @@ func (s *Service) manage(ctx context.Context, j job, call string, in manageInput
 		return s.createConversation(ctx, j.account, in.Title, "", false, project, request, false, selection, ConversationCreationOptions{})
 	case "list_projects", "create_project", "update_project", "delete_project", "get_project_instructions", "set_project_instructions", "move", "reorder_sidebar":
 		return s.manageProjectSidebar(ctx, j, call, in)
-	case "send", "approve_plan":
+	case "send", "approve_plan", "revise_plan":
 		return s.dispatchMessage(ctx, j, call, in)
 	}
 	c, err := s.Get(ctx, j.account, in.ID)
@@ -234,6 +239,12 @@ func (s *Service) manage(ctx context.Context, j job, call string, in manageInput
 		return "deleted", s.Delete(ctx, j.account, in.ID, true)
 	case "answer":
 		return "answered", s.Answer(ctx, j.account, in.ID, in.TurnID, in.QuestionSequence, in.Answers, QuestionAnswerOptions{syncOnly: true, SkippedIDs: in.SkippedQuestionIDs})
+	case "discard_plan", "resume_plan":
+		plan, _, err := s.ControlPlan(ctx, j.account, in.ID, in.MessageID, strings.TrimSuffix(in.Action, "_plan"))
+		if err != nil {
+			return nil, err
+		}
+		return plan.State, nil
 	case "queue":
 		return s.MessageQueue(ctx, j.account, in.ID)
 	case "change_queue":
@@ -247,9 +258,56 @@ func (s *Service) manage(ctx context.Context, j job, call string, in manageInput
 }
 
 type managedQuestion struct {
-	TurnID    string          `json:"turn_id"`
-	Sequence  int64           `json:"sequence"`
-	Questions json.RawMessage `json:"questions"`
+	TurnID       string          `json:"turn_id"`
+	Sequence     int64           `json:"sequence"`
+	Asynchronous bool            `json:"asynchronous"`
+	CanAnswer    bool            `json:"can_answer"`
+	Questions    json.RawMessage `json:"questions"`
+}
+
+type managedPlan struct {
+	MessageID   string   `json:"message_id"`
+	State       string   `json:"state"`
+	TurnID      string   `json:"turn_id,omitempty"`
+	Summary     string   `json:"summary,omitempty"`
+	BlocksQueue bool     `json:"blocks_queue,omitempty"`
+	Actions     []string `json:"actions,omitempty"`
+}
+
+func (p *managedPlan) forModel(refs modelMessageReferences) *managedPlan {
+	if p == nil {
+		return nil
+	}
+	result := *p
+	result.MessageID = refs.reference(p.MessageID)
+	return &result
+}
+
+func planActionsEnabled(ctx context.Context, client *ent.Client, chat *ent.Conversation) (bool, error) {
+	if chat.Archived || chat.Locked || chat.Paused {
+		return false, nil
+	}
+	busy, err := client.Conversation.Query().Where(conv.IDEQ(chat.ID), conv.Or(conversationBusy(), conv.HasRunsWith(unconfirmedRun()))).Exist(ctx)
+	return !busy, err
+}
+
+func describeManagedPlan(row *ent.ConversationPlan, planMode, actionable bool) *managedPlan {
+	if row == nil {
+		return nil
+	}
+	plan := &managedPlan{MessageID: row.ID, State: row.State, TurnID: row.TurnID, Summary: row.Summary, BlocksQueue: row.State == planPending}
+	if actionable {
+		switch row.State {
+		case planPending:
+			if planMode {
+				plan.Actions = []string{"approve_plan", "revise_plan"}
+			}
+			plan.Actions = append(plan.Actions, "discard_plan")
+		case planPaused, planBlocked:
+			plan.Actions = []string{"resume_plan", "discard_plan"}
+		}
+	}
+	return plan
 }
 
 type managedMessage struct {
@@ -259,6 +317,7 @@ type managedMessage struct {
 	Attachment                                      *MessageAttachment
 	DeliveryState, SourceAgentID, SourceName        string
 	Callback, QuestionQuote                         string
+	QuestionReplies                                 tool.QuestionReplies `json:",omitempty"`
 	PlanProposal                                    bool
 }
 
@@ -268,11 +327,14 @@ type managedConversation struct {
 	TurnID               string            `json:"turn_id,omitempty"`
 	Error                string            `json:"error,omitempty"`
 	RequiresConfirmation bool              `json:"requires_confirmation"`
+	PendingQuestions     []managedQuestion `json:"pending_questions,omitempty"`
+	Question             *managedQuestion  `json:"question,omitempty"`
+	PendingPlan          *managedPlan      `json:"pending_plan,omitempty"`
+	Plan                 *managedPlan      `json:"plan,omitempty"`
+	PlanMessageID        string            `json:"plan_message_id,omitempty"`
 	Messages             []managedMessage  `json:"messages"`
 	HasOlder             bool              `json:"has_older"`
 	Before               int64             `json:"next_before,omitempty"`
-	Question             *managedQuestion  `json:"question,omitempty"`
-	PlanMessageID        string            `json:"plan_message_id,omitempty"`
 	Queue                Queue             `json:"queue"`
 }
 
@@ -315,7 +377,8 @@ func (s *Service) inspectConversation(ctx context.Context, c *ent.Conversation, 
 				Role: row.Role, Body: row.Body, ReplyTo: row.ReplyTo, Attachment: file, SendKey: row.SendKey, CreatedAt: row.CreatedAt,
 				PlanProposal: row.PlanProposal, ChannelID: row.ChannelID, ChannelLabel: row.ChannelLabel,
 				DeliveryState: row.DeliveryState, SourceAgentID: row.SourceAgentID, SourceName: row.SourceName,
-				Callback: row.Callback, QuestionQuote: row.QuestionQuote, Feedback: row.Feedback, FeedbackRevision: row.FeedbackRevision,
+				Callback: row.Callback, QuestionQuote: row.QuestionQuote, QuestionReplies: row.QuestionReplies,
+				Feedback: row.Feedback, FeedbackRevision: row.FeedbackRevision,
 			})
 		}
 		if len(messages) > 0 {
@@ -332,18 +395,35 @@ func (s *Service) inspectConversation(ctx context.Context, c *ent.Conversation, 
 		} else if !ent.IsNotFound(err) {
 			return err
 		}
-		pending, err := tx.QuestionWait.Query().Where(questionwait.ConversationIDEQ(c.ID),
-			questionwait.ResolvedAtEQ(0), questionwait.Asynchronous(false), questionwait.DeadlineMsEQ(0)).
-			WithEvent().Order(ent.Asc(questionwait.FieldEventSequence)).First(ctx)
-		if err == nil {
-			result.Question = &managedQuestion{Sequence: pending.EventSequence, TurnID: pending.TurnID, Questions: json.RawMessage(pending.Edges.Event.Body)}
-		} else if !ent.IsNotFound(err) {
-			return err
-		}
-		_, pendingPlan, err := ReadConversationPlans(ctx, tx.Client(), current)
+		pending, err := tx.QuestionWait.Query().Where(questionwait.ConversationIDEQ(c.ID), questionwait.ResolvedAtEQ(0)).
+			WithEvent().Order(ent.Asc(questionwait.FieldEventSequence)).All(ctx)
 		if err != nil {
 			return err
 		}
+		for _, wait := range pending {
+			async := wait.Asynchronous || wait.DeadlineMs > 0
+			card := managedQuestion{
+				TurnID: wait.TurnID, Sequence: wait.EventSequence, Asynchronous: async,
+				CanAnswer: !async && !current.Archived && !current.Locked, Questions: json.RawMessage(wait.Edges.Event.Body),
+			}
+			result.PendingQuestions = append(result.PendingQuestions, card)
+			if !async && result.Question == nil {
+				result.Question = &card
+			}
+		}
+		approved, pendingPlan, err := ReadConversationPlans(ctx, client, current)
+		if err != nil {
+			return err
+		}
+		var actionable bool
+		if pendingPlan != nil || approved != nil && (approved.State == planPaused || approved.State == planBlocked) {
+			actionable, err = planActionsEnabled(ctx, client, current)
+			if err != nil {
+				return err
+			}
+		}
+		result.Plan = describeManagedPlan(approved, current.PlanMode, actionable && pendingPlan == nil)
+		result.PendingPlan = describeManagedPlan(pendingPlan, current.PlanMode, actionable)
 		if pendingPlan != nil {
 			result.PlanMessageID = pendingPlan.ID
 		}

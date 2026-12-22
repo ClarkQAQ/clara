@@ -77,7 +77,8 @@ export type Account = Message<"cloud.v1.Account"> & {
   nostrPubkey: string;
 
   /**
-   * Saved display name or the name derived from the sign-in email address.
+   * Saved name, email local part, first eight hex characters of the Nostr key,
+   * or last eight characters of the account ID, in that order.
    *
    * @generated from field: string effective_display_name = 9;
    */

@@ -1,11 +1,12 @@
-import { exportArchive } from './uploads/archives'
+import { exportArchive, extractArchive } from './uploads/archives'
 import { PageForm } from '../knowledge/page/page-form'
 import { LibraryDestination, type Relocation } from './browser/library-destination'
 import { LibraryResults } from './browser/library-results'
 import { LibraryToolbar } from './browser/library-toolbar'
 import { useLibraryNavigation } from './browser/use-library-navigation'
+import { useLibraryUpload } from './browser/use-library-upload'
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, Copy, Download, FolderInput, Pencil, Share2, Star, Trash2, Unlink2 } from 'lucide-react'
+import { ArchiveArrowUp, ArrowUpRight, Copy, Download, FolderInput, Pencil, Share2, Star, Trash2, Unlink2, Upload } from 'lucide-react'
 import { libraryRequest } from '../../shared/api/transfers'
 import { checkHttpResponse } from '../../shared/errors/errors'
 import { useComposerLibrary, type ComposerLibrarySelection } from '../chat/composer/attachments/composer-library'
@@ -18,7 +19,7 @@ import { SidebarMenu, type SidebarMenuItem } from '../../shared/ui/sidebar-menu'
 import { libraryJSON, libraryNodeTitle, mutation, nodeLabels, type LibraryNode } from './library-nodes'
 import type { KnowledgeRoute } from '../knowledge/knowledge-route'
 
-type ManagedNode = LibraryNode & { canCopy?: boolean; canMove?: boolean; canRename?: boolean; canDelete?: boolean }
+type ManagedNode = LibraryNode & { canCopy?: boolean; canMove?: boolean; canRename?: boolean; canDelete?: boolean; canExtract?: boolean }
 
 export function LibraryBrowser({
   navigate,
@@ -40,9 +41,10 @@ export function LibraryBrowser({
   const report = useErrorReporter()
   const navigation = useLibraryNavigation({ accountId, initialCategory, initialFolder, navigate })
   const { parent, open, entries } = navigation
+  const { writable, uploadFiles, dragging, dropHandlers } = useLibraryUpload(parent, navigation.restoringFolder)
   const { key, selection, refresh, selecting, clearSelection, selectedNodes, revision } = entries
   const chat = useComposerLibrary(startChat, key)
-  const [rowMenu, setRowMenu] = useState<{ node: ManagedNode; anchor: HTMLButtonElement }>()
+  const [rowMenu, setRowMenu] = useState<{ node: ManagedNode; anchor: HTMLButtonElement; preferAbove: boolean }>()
   const [rename, setRename] = useState<LibraryNode>()
   const [relocate, setRelocate] = useState<Relocation>()
   const [removing, setRemoving] = useState<LibraryNode>()
@@ -61,10 +63,10 @@ export function LibraryBrowser({
     menuRequest.current?.abort()
     const controller = new AbortController()
     menuRequest.current = controller
-    setRowMenu({ node, anchor })
+    setRowMenu({ node, anchor, preferAbove: anchor.getBoundingClientRect().top > window.innerHeight / 2 })
     void libraryJSON<ManagedNode>('entry', { id: node.id, actions: '1' }, { signal: controller.signal })
       .then((item) => {
-        if (!controller.signal.aborted) setRowMenu((current) => current?.anchor === anchor ? { node: item, anchor } : current)
+        if (!controller.signal.aborted) setRowMenu((current) => current?.anchor === anchor ? { ...current, node: item } : current)
       })
       .catch((err) => {
         if (!controller.signal.aborted) report(err)
@@ -107,7 +109,10 @@ export function LibraryBrowser({
     }
     if (node.canCopy) items.push({ id: 'copy', label: '复制', icon: <Copy />, action: action(() => setRelocate({ mode: 'copy', node })) })
     if (node.canMove) items.push({ id: 'move', label: '移动到', icon: <FolderInput />, action: action(() => setRelocate({ mode: 'move', node })) })
-    items.push({ id: 'zip', label: '导出 ZIP', icon: <Download />, action: action(() => void exportArchive([node]).catch(report)) })
+    if (node.canExtract) {
+      items.push({ id: 'extract', label: '解压到此处', icon: <ArchiveArrowUp />, action: action(() => void extractArchive(node.id).catch(report)) })
+    }
+    items.push({ id: 'export', label: '导出压缩包', icon: <Download />, action: action(() => void exportArchive([node]).catch(report)) })
     const shareLabel = libraryShareLabel(node)
     if (shareLabel) {
       const share = {id: 'share', label: shareLabel, icon: <Share2 />, action: action(() => setSharing(node))}
@@ -128,7 +133,7 @@ export function LibraryBrowser({
     return items
   }
   return (
-    <section className="node-browser workspace-page" onKeyDown={event => {
+    <section className="node-browser workspace-page" {...dropHandlers} onKeyDown={event => {
       if (!selecting || selection.busy || chat.busy || event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing) return
       const target = event.target
       if (!(target instanceof Element) || !event.currentTarget.contains(target) ||
@@ -136,9 +141,13 @@ export function LibraryBrowser({
       event.preventDefault()
       clearSelection()
     }}>
-      <LibraryToolbar navigation={navigation} revision={revision} busy={busy} setBusy={setBusy}
-        refresh={refresh} setCreate={setCreate} openShared={openShared} trash={trash} />
-      <LibraryResults navigation={navigation} accountId={accountId}
+      <LibraryToolbar navigation={navigation} revision={revision} writable={writable} uploadFiles={uploadFiles}
+        setCreate={setCreate} openShared={openShared} trash={trash} />
+      {dragging && <div className="library-drop-target">
+        <Upload aria-hidden="true" />
+        <span>松开上传到「{parent?.name || '资料空间'}」</span>
+      </div>}
+      <LibraryResults navigation={navigation}
         menuId={rowMenu?.node.id} showActions={showActions} chat={chat}
         move={() => setRelocate({mode: 'move-selection', nodes: selectedNodes})} />
       {selection.status && <span className="library-file-deletion-status" role="status">{selection.status}</span>}
@@ -163,7 +172,7 @@ export function LibraryBrowser({
       {rowMenu && (
         <SidebarMenu label={libraryNodeTitle(rowMenu.node)} anchor={rowMenu.anchor}
           align={navigation.layout === 'grid' ? 'start' : 'end'} className={navigation.layout === 'grid' ? 'library-grid-menu' : undefined}
-          clipWithin=".node-results" close={() => setRowMenu(undefined)}
+          clipWithin=".node-results" preferAbove={rowMenu.preferAbove} close={() => setRowMenu(undefined)}
           items={rowActions(rowMenu.node, rowMenu.anchor)} />
       )}
       {relocate && (

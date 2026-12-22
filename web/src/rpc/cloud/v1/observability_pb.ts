@@ -308,7 +308,7 @@ export const ListAuditResponseSchema: GenMessage<ListAuditResponse> = /*@__PURE_
   messageDesc(file_cloud_v1_observability, 5);
 
 /**
- * AccountReference identifies an account in logs, audit records, and feedback.
+ * AccountReference identifies an account in administrative views.
  *
  * @generated from message cloud.v1.AccountReference
  */
@@ -321,7 +321,7 @@ export type AccountReference = Message<"cloud.v1.AccountReference"> & {
   id: string;
 
   /**
-   * Account display name or email. Deleted accounts may use a historical label.
+   * Effective display name. Deleted accounts may use a historical label.
    *
    * @generated from field: string label = 2;
    */

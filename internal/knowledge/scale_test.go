@@ -32,7 +32,7 @@ func measurePageCatalog(t *testing.T, dsn string) {
 		if first >= 10_000 {
 			owner = "other"
 		}
-		if err := service.Blobs.WriteKnowledge(ctx, owner, func(tx *ent.Tx, w *blob.KnowledgeWriter) error {
+		if err := service.Blobs.WriteKnowledge(ctx, owner, owner, func(tx *ent.Tx, w *blob.KnowledgeWriter) error {
 			for i := first; i < min(first+100, count); i++ {
 				tags := "Status"
 				if i == 9876 || i >= 10_000 {

@@ -15,8 +15,8 @@
   .node-tabs { order: 1; flex: 1 1 100%; flex-wrap: wrap; }
   .node-tabs button { padding-inline: 6px; }
   .node-list > li { grid-template-columns: 18px minmax(0, 1fr) 66px; gap: 5px; padding-inline: 2px; }
-  .node-list:not([data-layout='grid']) .node-owner { display: none; }
-  .node-list[data-layout='list'] .node-owner-mobile { display: block; }
+  .node-list:not([data-layout='grid']) .node-creator { display: none; }
+  .node-list[data-layout='list'] .node-creator-mobile { display: block; }
   .node-list:not([data-layout='grid']) .node-row-actions { grid-column: 3; }
   .node-row-actions .icon { width: 32px; }
   .node-list[data-layout='grid'] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }

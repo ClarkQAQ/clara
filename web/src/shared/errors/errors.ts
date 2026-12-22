@@ -61,6 +61,7 @@ const reasonMessages: Record<string, string> = {
   operation_forbidden: '不允许此操作',
   resource_invalid: '资源路径或内容无效',
   resource_too_large: '资源超过大小或条目数量限制',
+  zip_size_limit: '压缩包超过大小限制',
   storage_quota_exceeded: '账户容量不足',
   knowledge_request_failed: '无法处理资料空间请求，请稍后重试',
   method_not_allowed: '不支持此操作',

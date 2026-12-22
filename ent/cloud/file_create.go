@@ -44,6 +44,20 @@ func (_c *FileCreate) SetAccountID(v string) *FileCreate {
 	return _c
 }
 
+// SetCreatorID sets the "creator_id" field.
+func (_c *FileCreate) SetCreatorID(v string) *FileCreate {
+	_c.mutation.SetCreatorID(v)
+	return _c
+}
+
+// SetNillableCreatorID sets the "creator_id" field if the given value is not nil.
+func (_c *FileCreate) SetNillableCreatorID(v *string) *FileCreate {
+	if v != nil {
+		_c.SetCreatorID(*v)
+	}
+	return _c
+}
+
 // SetNamespace sets the "namespace" field.
 func (_c *FileCreate) SetNamespace(v string) *FileCreate {
 	_c.mutation.SetNamespace(v)
@@ -336,6 +350,10 @@ func (_c *FileCreate) defaults() error {
 		v := file.DefaultPublicID()
 		_c.mutation.SetPublicID(v)
 	}
+	if _, ok := _c.mutation.CreatorID(); !ok {
+		v := file.DefaultCreatorID
+		_c.mutation.SetCreatorID(v)
+	}
 	if _, ok := _c.mutation.Namespace(); !ok {
 		v := file.DefaultNamespace
 		_c.mutation.SetNamespace(v)
@@ -391,6 +409,9 @@ func (_c *FileCreate) defaults() error {
 func (_c *FileCreate) check() error {
 	if _, ok := _c.mutation.AccountID(); !ok {
 		return &ValidationError{Name: "account_id", err: errors.New(`cloud: missing required field "File.account_id"`)}
+	}
+	if _, ok := _c.mutation.CreatorID(); !ok {
+		return &ValidationError{Name: "creator_id", err: errors.New(`cloud: missing required field "File.creator_id"`)}
 	}
 	if _, ok := _c.mutation.Namespace(); !ok {
 		return &ValidationError{Name: "namespace", err: errors.New(`cloud: missing required field "File.namespace"`)}
@@ -489,6 +510,10 @@ func (_c *FileCreate) createSpec() (*File, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.PublicID(); ok {
 		_spec.SetField(file.FieldPublicID, field.TypeString, value)
 		_node.PublicID = value
+	}
+	if value, ok := _c.mutation.CreatorID(); ok {
+		_spec.SetField(file.FieldCreatorID, field.TypeString, value)
+		_node.CreatorID = value
 	}
 	if value, ok := _c.mutation.Namespace(); ok {
 		_spec.SetField(file.FieldNamespace, field.TypeString, value)
@@ -970,6 +995,9 @@ func (u *FileUpsertOne) UpdateNewValues() *FileUpsertOne {
 	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
 		if _, exists := u.create.mutation.ID(); exists {
 			s.SetIgnore(file.FieldID)
+		}
+		if _, exists := u.create.mutation.CreatorID(); exists {
+			s.SetIgnore(file.FieldCreatorID)
 		}
 	}))
 	return u
@@ -1540,6 +1568,9 @@ func (u *FileUpsertBulk) UpdateNewValues() *FileUpsertBulk {
 		for _, b := range u.create.builders {
 			if _, exists := b.mutation.ID(); exists {
 				s.SetIgnore(file.FieldID)
+			}
+			if _, exists := b.mutation.CreatorID(); exists {
+				s.SetIgnore(file.FieldCreatorID)
 			}
 		}
 	}))

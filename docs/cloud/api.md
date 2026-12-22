@@ -8,6 +8,12 @@ Connect errors carry standard status codes and can include a `cloud.v1.ErrorDeta
 
 RPC contracts and documentation live in `proto/cloud/v1/`. Run `go generate ./cmd/clara-cloud` to generate Go Protobuf and Connect code in `internal/rpc/cloud/v1/`, Swagger JSON, and `docs/api.http` with the plugins pinned in `go.mod`. Run `(cd web && bun run generate:rpc)` to generate TypeScript with the pinned frontend plugin. The frontend `dev` and `build` commands run this first. The `go generate ./...` command also builds the web assets embedded in the Go binary.
 
+## Account names
+
+`Account.displayName` contains only the name the user saved. Send an empty `displayName` to `UpdateAccountName` to resume using the default. `Account.effectiveDisplayName` returns the saved name or the current [default name](usage.md). Use this value for display and the stable account ID for identity and permissions.
+
+`StorageMember.name` and `StorageShare.ownerName` use effective names. The public invitation preview only includes a name the owner explicitly set.
+
 ## Messages, search and pages
 
 Use `GetClientLimits` for the current account-facing limits. `message_bytes` and `answer_bytes` count UTF-8 bytes after decoding. For plain text in `SendMessage` and `SendClaraMessage`, omit `draft` when it matches `text`. With inline references, send `composer_content` alone. Legacy clients can still include both fields. Message size checks exclude serialized field names, JSON escaping, attachment paths and generated skill instructions. Preserve the same `request_id` when retrying.
@@ -33,15 +39,23 @@ Use `/api/library/archives` with an authenticated session. A job ID belongs to i
 | Method | Query | Operation |
 | --- | --- | --- |
 | POST | None | Send `operation`, `name` and either `ids` for `export` or `target` and byte `size` for `import` or `skill`. Use `root` for the library root. |
+| POST | None | Send `{"operation":"extract","ids":["<entry-id>"]}` to queue extraction of one stored `.zip` file. The server derives the name, size and target from the entry. |
 | POST | `id`, `action=part` | Request the next part size and any presigned PUT URL. |
 | PUT | `id`, `offset` | Stream a relay part at the confirmed byte offset. For a direct upload send `action=confirm` and `etag` after the storage service accepts the part. |
 | GET | `id` or `cursor` | Read one job or list recent jobs. The last displayed ID continues a list. |
 | GET | `id`, `action=conflicts`, `cursor` | Read conflicting paths. The last displayed path continues the list. |
 | POST | `id`, `action` | Apply `skip`, `overwrite` or `rename` to all conflicts, `cancel` an unfinished job, `retry` a failed job, or request `download` after export. |
+| POST | `action=clear` | Hide all `done`, `failed` and `cancelled` jobs from the caller’s list across all pages. Returns the number newly hidden. Cached downloads keep their original expiry. Retrying a failed job by ID makes it visible again. |
 
 List requests return up to 50 rows and one lookahead row. A job moves through `uploading` for imports, `queued`, `running`, optionally `waiting` and finally `done`, `failed` or `cancelled`. Check the job after an interrupted response. Import publication and completion commit together. The final direct upload confirmation queues multipart completion. The worker checks the remote object before resuming an interrupted completion.
 
+`GET /api/library/entry?id=<entry-id>&actions=1` includes `canExtract` for supported archives in writable directories. Extraction skips uploading and creates a new sibling folder, adding a number if needed. A grant on the file alone does not grant access to its parent.
+
+`GET /api/library/entries?category=folders` lists visible folders, including shared folders, across the library. Supply `parentId` to list direct subfolders. Search, sort and cursor parameters apply to the filtered set. Skills and their internal directories are excluded.
+
 ## Payments
+
+For administrator requests, `ListBillingOrders` and `ListBalanceEntries` return an `accountReference` with the current label on each row. The original `accountId` remains available for filters and details. Personal lists omit the reference.
 
 Administrators use `ListPaymentApplications` and `PutPaymentApplication`. Supply the current revision when editing. Omit unchanged keys. The response includes the configured state and the list response includes the notification URL.
 
@@ -80,6 +94,10 @@ Forward `GET` and `HEAD` requests for [`/.well-known/change-password`](https://w
 File and directory IDs use the `libfile_` prefix. Use the ID returned by the library or workspace APIs in entry selectors, transfers, and file URLs such as `/spaces?file=libfile_01h2xcejqtf2nbrexx3vqjhp41`.
 
 `GET /api/library/entries` accepts `sort=modified` (newest changes first, the default) or `sort=natural` (ascending display name with numeric ordering). Keep the same sort and filters when passing `nextCursor` as `cursor`. Use `view=favorites` to list saved items. Each page contains up to 50 entries. Follow the cursor until it is empty. Entries can include `title` and `description` from the stored OKF header. Images include an opaque `imageRevision` for preview reuse.
+
+Both `/api/library/entries` and `/api/library/entry` return `creatorId` and `creatorName` alongside `ownerId` and `ownerName`. Both names use the account's effective display name. For entries predating creator tracking, both creator fields are empty and clients display `ownerName`. A nonempty `creatorId` with an empty `creatorName` indicates an unresolved creator. Ownership filters and permissions still use the owner.
+
+A folder's optional `sharing` field is `outgoing` for the owner when the folder has a joined member or an active invitation link, and `incoming` for a direct recipient. Folders with inherited access alone omit this field. Use `role` and `shareId` for effective access.
 
 Image results in `/api/library/entries`, `/api/library/entry`, grid covers, trash previews and `POST /api/transfers/downloads` with `purpose: "preview"` can include `blurhash`, `imageWidth` and `imageHeight`. The dimensions in pixels account for EXIF orientation. Use them to fit the placeholder until the image loads. All three fields are omitted when there is no stored hash. Preview grants exclude EXIF fields.
 

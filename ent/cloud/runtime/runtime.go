@@ -265,6 +265,10 @@ func init() {
 	archivejobDescExpiresAt := archivejobFields[14].Descriptor()
 	// archivejob.DefaultExpiresAt holds the default value on creation for the expires_at field.
 	archivejob.DefaultExpiresAt = archivejobDescExpiresAt.Default.(int64)
+	// archivejobDescCleared is the schema descriptor for cleared field.
+	archivejobDescCleared := archivejobFields[15].Descriptor()
+	// archivejob.DefaultCleared holds the default value on creation for the cleared field.
+	archivejob.DefaultCleared = archivejobDescCleared.Default.(bool)
 	// archivejobDescID is the schema descriptor for id field.
 	archivejobDescID := archivejobFields[0].Descriptor()
 	// archivejob.IDValidator is a validator for the "id" field. It is called by the builders before save.
@@ -969,36 +973,40 @@ func init() {
 	fileDescPublicID := fileFields[1].Descriptor()
 	// file.DefaultPublicID holds the default value on creation for the public_id field.
 	file.DefaultPublicID = fileDescPublicID.Default.(func() string)
+	// fileDescCreatorID is the schema descriptor for creator_id field.
+	fileDescCreatorID := fileFields[3].Descriptor()
+	// file.DefaultCreatorID holds the default value on creation for the creator_id field.
+	file.DefaultCreatorID = fileDescCreatorID.Default.(string)
 	// fileDescNamespace is the schema descriptor for namespace field.
-	fileDescNamespace := fileFields[3].Descriptor()
+	fileDescNamespace := fileFields[4].Descriptor()
 	// file.DefaultNamespace holds the default value on creation for the namespace field.
 	file.DefaultNamespace = fileDescNamespace.Default.(string)
 	// fileDescMediaClass is the schema descriptor for media_class field.
-	fileDescMediaClass := fileFields[4].Descriptor()
+	fileDescMediaClass := fileFields[5].Descriptor()
 	// file.DefaultMediaClass holds the default value on creation for the media_class field.
 	file.DefaultMediaClass = fileDescMediaClass.Default.(string)
 	// fileDescLibrarySource is the schema descriptor for library_source field.
-	fileDescLibrarySource := fileFields[5].Descriptor()
+	fileDescLibrarySource := fileFields[6].Descriptor()
 	// file.DefaultLibrarySource holds the default value on creation for the library_source field.
 	file.DefaultLibrarySource = fileDescLibrarySource.Default.(string)
 	// fileDescLibraryName is the schema descriptor for library_name field.
-	fileDescLibraryName := fileFields[6].Descriptor()
+	fileDescLibraryName := fileFields[7].Descriptor()
 	// file.DefaultLibraryName holds the default value on creation for the library_name field.
 	file.DefaultLibraryName = fileDescLibraryName.Default.(string)
 	// fileDescLibraryParentID is the schema descriptor for library_parent_id field.
-	fileDescLibraryParentID := fileFields[8].Descriptor()
+	fileDescLibraryParentID := fileFields[9].Descriptor()
 	// file.DefaultLibraryParentID holds the default value on creation for the library_parent_id field.
 	file.DefaultLibraryParentID = fileDescLibraryParentID.Default.(int64)
 	// fileDescLibraryHidden is the schema descriptor for library_hidden field.
-	fileDescLibraryHidden := fileFields[9].Descriptor()
+	fileDescLibraryHidden := fileFields[10].Descriptor()
 	// file.DefaultLibraryHidden holds the default value on creation for the library_hidden field.
 	file.DefaultLibraryHidden = fileDescLibraryHidden.Default.(bool)
 	// fileDescCreatedAt is the schema descriptor for created_at field.
-	fileDescCreatedAt := fileFields[10].Descriptor()
+	fileDescCreatedAt := fileFields[11].Descriptor()
 	// file.DefaultCreatedAt holds the default value on creation for the created_at field.
 	file.DefaultCreatedAt = fileDescCreatedAt.Default.(int64)
 	// fileDescPath is the schema descriptor for path field.
-	fileDescPath := fileFields[11].Descriptor()
+	fileDescPath := fileFields[12].Descriptor()
 	// file.PathValidator is a validator for the "path" field. It is called by the builders before save.
 	file.PathValidator = func() func([]byte) error {
 		validators := fileDescPath.Validators
@@ -1016,19 +1024,19 @@ func init() {
 		}
 	}()
 	// fileDescSearchPath is the schema descriptor for search_path field.
-	fileDescSearchPath := fileFields[12].Descriptor()
+	fileDescSearchPath := fileFields[13].Descriptor()
 	// file.DefaultSearchPath holds the default value on creation for the search_path field.
 	file.DefaultSearchPath = fileDescSearchPath.Default.(string)
 	// fileDescMetaRevision is the schema descriptor for meta_revision field.
-	fileDescMetaRevision := fileFields[17].Descriptor()
+	fileDescMetaRevision := fileFields[18].Descriptor()
 	// file.DefaultMetaRevision holds the default value on creation for the meta_revision field.
 	file.DefaultMetaRevision = fileDescMetaRevision.Default.(int64)
 	// fileDescOkfHeader is the schema descriptor for okf_header field.
-	fileDescOkfHeader := fileFields[18].Descriptor()
+	fileDescOkfHeader := fileFields[19].Descriptor()
 	// file.DefaultOkfHeader holds the default value on creation for the okf_header field.
 	file.DefaultOkfHeader = fileDescOkfHeader.Default.(string)
 	// fileDescPathHash is the schema descriptor for path_hash field.
-	fileDescPathHash := fileFields[19].Descriptor()
+	fileDescPathHash := fileFields[20].Descriptor()
 	// file.PathHashValidator is a validator for the "path_hash" field. It is called by the builders before save.
 	file.PathHashValidator = func() func([]byte) error {
 		validators := fileDescPathHash.Validators
@@ -1046,11 +1054,11 @@ func init() {
 		}
 	}()
 	// fileDescOriginConversationID is the schema descriptor for origin_conversation_id field.
-	fileDescOriginConversationID := fileFields[20].Descriptor()
+	fileDescOriginConversationID := fileFields[21].Descriptor()
 	// file.DefaultOriginConversationID holds the default value on creation for the origin_conversation_id field.
 	file.DefaultOriginConversationID = fileDescOriginConversationID.Default.(string)
 	// fileDescOriginConversationTitle is the schema descriptor for origin_conversation_title field.
-	fileDescOriginConversationTitle := fileFields[21].Descriptor()
+	fileDescOriginConversationTitle := fileFields[22].Descriptor()
 	// file.DefaultOriginConversationTitle holds the default value on creation for the origin_conversation_title field.
 	file.DefaultOriginConversationTitle = fileDescOriginConversationTitle.Default.(string)
 	installationFields := schema.Installation{}.Fields()
@@ -1711,24 +1719,28 @@ func init() {
 	trashfileDescPublicID := trashfileFields[1].Descriptor()
 	// trashfile.DefaultPublicID holds the default value on creation for the public_id field.
 	trashfile.DefaultPublicID = trashfileDescPublicID.Default.(string)
+	// trashfileDescCreatorID is the schema descriptor for creator_id field.
+	trashfileDescCreatorID := trashfileFields[3].Descriptor()
+	// trashfile.DefaultCreatorID holds the default value on creation for the creator_id field.
+	trashfile.DefaultCreatorID = trashfileDescCreatorID.Default.(string)
 	// trashfileDescMediaClass is the schema descriptor for media_class field.
-	trashfileDescMediaClass := trashfileFields[3].Descriptor()
+	trashfileDescMediaClass := trashfileFields[4].Descriptor()
 	// trashfile.DefaultMediaClass holds the default value on creation for the media_class field.
 	trashfile.DefaultMediaClass = trashfileDescMediaClass.Default.(string)
 	// trashfileDescLibraryParentID is the schema descriptor for library_parent_id field.
-	trashfileDescLibraryParentID := trashfileFields[4].Descriptor()
+	trashfileDescLibraryParentID := trashfileFields[5].Descriptor()
 	// trashfile.DefaultLibraryParentID holds the default value on creation for the library_parent_id field.
 	trashfile.DefaultLibraryParentID = trashfileDescLibraryParentID.Default.(int64)
 	// trashfileDescCreatedAt is the schema descriptor for created_at field.
-	trashfileDescCreatedAt := trashfileFields[5].Descriptor()
+	trashfileDescCreatedAt := trashfileFields[6].Descriptor()
 	// trashfile.DefaultCreatedAt holds the default value on creation for the created_at field.
 	trashfile.DefaultCreatedAt = trashfileDescCreatedAt.Default.(int64)
 	// trashfileDescLibrarySource is the schema descriptor for library_source field.
-	trashfileDescLibrarySource := trashfileFields[6].Descriptor()
+	trashfileDescLibrarySource := trashfileFields[7].Descriptor()
 	// trashfile.DefaultLibrarySource holds the default value on creation for the library_source field.
 	trashfile.DefaultLibrarySource = trashfileDescLibrarySource.Default.(string)
 	// trashfileDescPath is the schema descriptor for path field.
-	trashfileDescPath := trashfileFields[7].Descriptor()
+	trashfileDescPath := trashfileFields[8].Descriptor()
 	// trashfile.PathValidator is a validator for the "path" field. It is called by the builders before save.
 	trashfile.PathValidator = func() func([]byte) error {
 		validators := trashfileDescPath.Validators
@@ -1746,19 +1758,19 @@ func init() {
 		}
 	}()
 	// trashfileDescNodeID is the schema descriptor for node_id field.
-	trashfileDescNodeID := trashfileFields[11].Descriptor()
+	trashfileDescNodeID := trashfileFields[12].Descriptor()
 	// trashfile.DefaultNodeID holds the default value on creation for the node_id field.
 	trashfile.DefaultNodeID = trashfileDescNodeID.Default.(int64)
 	// trashfileDescMetaRevision is the schema descriptor for meta_revision field.
-	trashfileDescMetaRevision := trashfileFields[13].Descriptor()
+	trashfileDescMetaRevision := trashfileFields[14].Descriptor()
 	// trashfile.DefaultMetaRevision holds the default value on creation for the meta_revision field.
 	trashfile.DefaultMetaRevision = trashfileDescMetaRevision.Default.(int64)
 	// trashfileDescOkfHeader is the schema descriptor for okf_header field.
-	trashfileDescOkfHeader := trashfileFields[14].Descriptor()
+	trashfileDescOkfHeader := trashfileFields[15].Descriptor()
 	// trashfile.DefaultOkfHeader holds the default value on creation for the okf_header field.
 	trashfile.DefaultOkfHeader = trashfileDescOkfHeader.Default.(string)
 	// trashfileDescPathHash is the schema descriptor for path_hash field.
-	trashfileDescPathHash := trashfileFields[15].Descriptor()
+	trashfileDescPathHash := trashfileFields[16].Descriptor()
 	// trashfile.PathHashValidator is a validator for the "path_hash" field. It is called by the builders before save.
 	trashfile.PathHashValidator = func() func([]byte) error {
 		validators := trashfileDescPathHash.Validators
@@ -1776,11 +1788,11 @@ func init() {
 		}
 	}()
 	// trashfileDescOriginConversationID is the schema descriptor for origin_conversation_id field.
-	trashfileDescOriginConversationID := trashfileFields[16].Descriptor()
+	trashfileDescOriginConversationID := trashfileFields[17].Descriptor()
 	// trashfile.DefaultOriginConversationID holds the default value on creation for the origin_conversation_id field.
 	trashfile.DefaultOriginConversationID = trashfileDescOriginConversationID.Default.(string)
 	// trashfileDescOriginConversationTitle is the schema descriptor for origin_conversation_title field.
-	trashfileDescOriginConversationTitle := trashfileFields[17].Descriptor()
+	trashfileDescOriginConversationTitle := trashfileFields[18].Descriptor()
 	// trashfile.DefaultOriginConversationTitle holds the default value on creation for the origin_conversation_title field.
 	trashfile.DefaultOriginConversationTitle = trashfileDescOriginConversationTitle.Default.(string)
 	trashitemFields := schema.TrashItem{}.Fields()

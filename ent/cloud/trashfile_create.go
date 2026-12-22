@@ -44,6 +44,20 @@ func (_c *TrashFileCreate) SetItemID(v string) *TrashFileCreate {
 	return _c
 }
 
+// SetCreatorID sets the "creator_id" field.
+func (_c *TrashFileCreate) SetCreatorID(v string) *TrashFileCreate {
+	_c.mutation.SetCreatorID(v)
+	return _c
+}
+
+// SetNillableCreatorID sets the "creator_id" field if the given value is not nil.
+func (_c *TrashFileCreate) SetNillableCreatorID(v *string) *TrashFileCreate {
+	if v != nil {
+		_c.SetCreatorID(*v)
+	}
+	return _c
+}
+
 // SetMediaClass sets the "media_class" field.
 func (_c *TrashFileCreate) SetMediaClass(v string) *TrashFileCreate {
 	_c.mutation.SetMediaClass(v)
@@ -285,6 +299,10 @@ func (_c *TrashFileCreate) defaults() error {
 		v := trashfile.DefaultPublicID
 		_c.mutation.SetPublicID(v)
 	}
+	if _, ok := _c.mutation.CreatorID(); !ok {
+		v := trashfile.DefaultCreatorID
+		_c.mutation.SetCreatorID(v)
+	}
 	if _, ok := _c.mutation.MediaClass(); !ok {
 		v := trashfile.DefaultMediaClass
 		_c.mutation.SetMediaClass(v)
@@ -331,6 +349,9 @@ func (_c *TrashFileCreate) check() error {
 	}
 	if _, ok := _c.mutation.ItemID(); !ok {
 		return &ValidationError{Name: "item_id", err: errors.New(`cloud: missing required field "TrashFile.item_id"`)}
+	}
+	if _, ok := _c.mutation.CreatorID(); !ok {
+		return &ValidationError{Name: "creator_id", err: errors.New(`cloud: missing required field "TrashFile.creator_id"`)}
 	}
 	if _, ok := _c.mutation.MediaClass(); !ok {
 		return &ValidationError{Name: "media_class", err: errors.New(`cloud: missing required field "TrashFile.media_class"`)}
@@ -420,6 +441,10 @@ func (_c *TrashFileCreate) createSpec() (*TrashFile, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.PublicID(); ok {
 		_spec.SetField(trashfile.FieldPublicID, field.TypeString, value)
 		_node.PublicID = value
+	}
+	if value, ok := _c.mutation.CreatorID(); ok {
+		_spec.SetField(trashfile.FieldCreatorID, field.TypeString, value)
+		_node.CreatorID = value
 	}
 	if value, ok := _c.mutation.MediaClass(); ok {
 		_spec.SetField(trashfile.FieldMediaClass, field.TypeString, value)
@@ -831,6 +856,9 @@ func (u *TrashFileUpsertOne) UpdateNewValues() *TrashFileUpsertOne {
 	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
 		if _, exists := u.create.mutation.ID(); exists {
 			s.SetIgnore(trashfile.FieldID)
+		}
+		if _, exists := u.create.mutation.CreatorID(); exists {
+			s.SetIgnore(trashfile.FieldCreatorID)
 		}
 	}))
 	return u
@@ -1338,6 +1366,9 @@ func (u *TrashFileUpsertBulk) UpdateNewValues() *TrashFileUpsertBulk {
 		for _, b := range u.create.builders {
 			if _, exists := b.mutation.ID(); exists {
 				s.SetIgnore(trashfile.FieldID)
+			}
+			if _, exists := b.mutation.CreatorID(); exists {
+				s.SetIgnore(trashfile.FieldCreatorID)
 			}
 		}
 	}))

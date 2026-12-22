@@ -18,6 +18,7 @@ func (ArchiveJob) Fields() []ent.Field {
 		field.Int64("processed").Default(0), field.Int64("total").Default(0), field.Int64("bytes").Default(0),
 		field.Int64("conflicts").Default(0), field.String("reason").Default(""),
 		field.Int64("created_at"), field.Int64("updated_at"), field.Int64("expires_at").Default(0),
+		field.Bool("cleared").Default(false),
 	}
 }
 func (ArchiveJob) Edges() []ent.Edge {

@@ -2129,9 +2129,11 @@ type BalanceEntry struct {
 	// Billable units for tool charges.
 	Quantity int64 `protobuf:"varint,9,opt,name=quantity,proto3" json:"quantity,omitempty"`
 	// Stable identifier across charge and adjustment records.
-	Id            string `protobuf:"bytes,10,opt,name=id,proto3" json:"id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Id string `protobuf:"bytes,10,opt,name=id,proto3" json:"id,omitempty"`
+	// Current account label, only included in administrator lists.
+	AccountReference *AccountReference `protobuf:"bytes,11,opt,name=account_reference,json=accountReference,proto3" json:"account_reference,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *BalanceEntry) Reset() {
@@ -2232,6 +2234,13 @@ func (x *BalanceEntry) GetId() string {
 		return x.Id
 	}
 	return ""
+}
+
+func (x *BalanceEntry) GetAccountReference() *AccountReference {
+	if x != nil {
+		return x.AccountReference
+	}
+	return nil
 }
 
 type ListBalanceEntriesRequest struct {
@@ -2886,8 +2895,10 @@ type BillingOrder struct {
 	PaymentApplicationName string `protobuf:"bytes,29,opt,name=payment_application_name,json=paymentApplicationName,proto3" json:"payment_application_name,omitempty"`
 	TransactionId          string `protobuf:"bytes,30,opt,name=transaction_id,json=transactionId,proto3" json:"transaction_id,omitempty"`
 	CancelRequested        bool   `protobuf:"varint,31,opt,name=cancel_requested,json=cancelRequested,proto3" json:"cancel_requested,omitempty"`
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	// Current account label, only included in administrator lists.
+	AccountReference *AccountReference `protobuf:"bytes,32,opt,name=account_reference,json=accountReference,proto3" json:"account_reference,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *BillingOrder) Reset() {
@@ -3135,6 +3146,13 @@ func (x *BillingOrder) GetCancelRequested() bool {
 		return x.CancelRequested
 	}
 	return false
+}
+
+func (x *BillingOrder) GetAccountReference() *AccountReference {
+	if x != nil {
+		return x.AccountReference
+	}
+	return nil
 }
 
 type BillingRefund struct {
@@ -4636,7 +4654,7 @@ const file_cloud_v1_billing_proto_rawDesc = "" +
 	"\x1bUpdateBillingCatalogRequest\x122\n" +
 	"\acatalog\x18\x01 \x01(\v2\x18.cloud.v1.BillingCatalogR\acatalog\"R\n" +
 	"\x1cUpdateBillingCatalogResponse\x122\n" +
-	"\acatalog\x18\x01 \x01(\v2\x18.cloud.v1.BillingCatalogR\acatalog\"\xa2\x02\n" +
+	"\acatalog\x18\x01 \x01(\v2\x18.cloud.v1.BillingCatalogR\acatalog\"\xeb\x02\n" +
 	"\fBalanceEntry\x12\x1d\n" +
 	"\n" +
 	"created_at\x18\x01 \x01(\x03R\tcreatedAt\x12\x1d\n" +
@@ -4651,7 +4669,8 @@ const file_cloud_v1_billing_proto_rawDesc = "" +
 	"\bcurrency\x18\b \x01(\tR\bcurrency\x12\x1a\n" +
 	"\bquantity\x18\t \x01(\x03R\bquantity\x12\x0e\n" +
 	"\x02id\x18\n" +
-	" \x01(\tR\x02id\"\xa6\x01\n" +
+	" \x01(\tR\x02id\x12G\n" +
+	"\x11account_reference\x18\v \x01(\v2\x1a.cloud.v1.AccountReferenceR\x10accountReference\"\xa6\x01\n" +
 	"\x19ListBalanceEntriesRequest\x12\x14\n" +
 	"\x05admin\x18\x01 \x01(\bR\x05admin\x12\x1d\n" +
 	"\n" +
@@ -4700,7 +4719,7 @@ const file_cloud_v1_billing_proto_rawDesc = "" +
 	"\boffer_id\x18\x02 \x01(\tR\aofferId\x12\x19\n" +
 	"\btopup_id\x18\x03 \x01(\tR\atopupId\x12\x16\n" +
 	"\x06amount\x18\x04 \x01(\tR\x06amount\x12\x12\n" +
-	"\x04code\x18\x05 \x01(\tR\x04code\"\xa6\a\n" +
+	"\x04code\x18\x05 \x01(\tR\x04code\"\xef\a\n" +
 	"\fBillingOrder\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -4736,7 +4755,8 @@ const file_cloud_v1_billing_proto_rawDesc = "" +
 	"\x16payment_application_id\x18\x1c \x01(\tR\x14paymentApplicationId\x128\n" +
 	"\x18payment_application_name\x18\x1d \x01(\tR\x16paymentApplicationName\x12%\n" +
 	"\x0etransaction_id\x18\x1e \x01(\tR\rtransactionId\x12)\n" +
-	"\x10cancel_requested\x18\x1f \x01(\bR\x0fcancelRequested\"\xac\x01\n" +
+	"\x10cancel_requested\x18\x1f \x01(\bR\x0fcancelRequested\x12G\n" +
+	"\x11account_reference\x18  \x01(\v2\x1a.cloud.v1.AccountReferenceR\x10accountReference\"\xac\x01\n" +
 	"\rBillingRefund\x12\x1d\n" +
 	"\n" +
 	"payment_id\x18\x01 \x01(\tR\tpaymentId\x12\x16\n" +
@@ -4916,6 +4936,7 @@ var file_cloud_v1_billing_proto_goTypes = []any{
 	(*UpdateBillingPreferencesRequest)(nil),  // 61: cloud.v1.UpdateBillingPreferencesRequest
 	(*UpdateBillingPreferencesResponse)(nil), // 62: cloud.v1.UpdateBillingPreferencesResponse
 	(*RequestStats)(nil),                     // 63: cloud.v1.RequestStats
+	(*AccountReference)(nil),                 // 64: cloud.v1.AccountReference
 }
 var file_cloud_v1_billing_proto_depIdxs = []int32{
 	2,  // 0: cloud.v1.SubscriptionPlan.notes:type_name -> cloud.v1.SubscriptionNote
@@ -4946,31 +4967,33 @@ var file_cloud_v1_billing_proto_depIdxs = []int32{
 	24, // 25: cloud.v1.GetBillingCatalogResponse.catalog:type_name -> cloud.v1.BillingCatalog
 	24, // 26: cloud.v1.UpdateBillingCatalogRequest.catalog:type_name -> cloud.v1.BillingCatalog
 	24, // 27: cloud.v1.UpdateBillingCatalogResponse.catalog:type_name -> cloud.v1.BillingCatalog
-	29, // 28: cloud.v1.ListBalanceEntriesResponse.entries:type_name -> cloud.v1.BalanceEntry
-	32, // 29: cloud.v1.CreateRedemptionCodeRequest.code:type_name -> cloud.v1.RedemptionCode
-	32, // 30: cloud.v1.CreateRedemptionCodeResponse.code:type_name -> cloud.v1.RedemptionCode
-	32, // 31: cloud.v1.SetRedemptionCodeStatusResponse.code:type_name -> cloud.v1.RedemptionCode
-	32, // 32: cloud.v1.ListRedemptionCodesResponse.codes:type_name -> cloud.v1.RedemptionCode
-	41, // 33: cloud.v1.BillingOrder.refunds:type_name -> cloud.v1.BillingRefund
-	40, // 34: cloud.v1.ListBillingOrdersResponse.orders:type_name -> cloud.v1.BillingOrder
-	39, // 35: cloud.v1.PreviewBillingOrderRequest.purchase:type_name -> cloud.v1.BillingPurchase
-	40, // 36: cloud.v1.PreviewBillingOrderResponse.quote:type_name -> cloud.v1.BillingOrder
-	46, // 37: cloud.v1.PreviewBillingOrderResponse.methods:type_name -> cloud.v1.BillingPaymentMethod
-	39, // 38: cloud.v1.CreateBillingOrderRequest.purchase:type_name -> cloud.v1.BillingPurchase
-	40, // 39: cloud.v1.CreateBillingOrderResponse.order:type_name -> cloud.v1.BillingOrder
-	40, // 40: cloud.v1.ManageBillingPaymentResponse.order:type_name -> cloud.v1.BillingOrder
-	51, // 41: cloud.v1.ListPaymentApplicationsResponse.applications:type_name -> cloud.v1.PaymentApplication
-	51, // 42: cloud.v1.PutPaymentApplicationRequest.application:type_name -> cloud.v1.PaymentApplication
-	51, // 43: cloud.v1.PutPaymentApplicationResponse.application:type_name -> cloud.v1.PaymentApplication
-	40, // 44: cloud.v1.ResolveDebugPaymentResponse.order:type_name -> cloud.v1.BillingOrder
-	58, // 45: cloud.v1.GetBillingPreferencesResponse.preferences:type_name -> cloud.v1.BillingPreferences
-	58, // 46: cloud.v1.UpdateBillingPreferencesRequest.preferences:type_name -> cloud.v1.BillingPreferences
-	58, // 47: cloud.v1.UpdateBillingPreferencesResponse.preferences:type_name -> cloud.v1.BillingPreferences
-	48, // [48:48] is the sub-list for method output_type
-	48, // [48:48] is the sub-list for method input_type
-	48, // [48:48] is the sub-list for extension type_name
-	48, // [48:48] is the sub-list for extension extendee
-	0,  // [0:48] is the sub-list for field type_name
+	64, // 28: cloud.v1.BalanceEntry.account_reference:type_name -> cloud.v1.AccountReference
+	29, // 29: cloud.v1.ListBalanceEntriesResponse.entries:type_name -> cloud.v1.BalanceEntry
+	32, // 30: cloud.v1.CreateRedemptionCodeRequest.code:type_name -> cloud.v1.RedemptionCode
+	32, // 31: cloud.v1.CreateRedemptionCodeResponse.code:type_name -> cloud.v1.RedemptionCode
+	32, // 32: cloud.v1.SetRedemptionCodeStatusResponse.code:type_name -> cloud.v1.RedemptionCode
+	32, // 33: cloud.v1.ListRedemptionCodesResponse.codes:type_name -> cloud.v1.RedemptionCode
+	41, // 34: cloud.v1.BillingOrder.refunds:type_name -> cloud.v1.BillingRefund
+	64, // 35: cloud.v1.BillingOrder.account_reference:type_name -> cloud.v1.AccountReference
+	40, // 36: cloud.v1.ListBillingOrdersResponse.orders:type_name -> cloud.v1.BillingOrder
+	39, // 37: cloud.v1.PreviewBillingOrderRequest.purchase:type_name -> cloud.v1.BillingPurchase
+	40, // 38: cloud.v1.PreviewBillingOrderResponse.quote:type_name -> cloud.v1.BillingOrder
+	46, // 39: cloud.v1.PreviewBillingOrderResponse.methods:type_name -> cloud.v1.BillingPaymentMethod
+	39, // 40: cloud.v1.CreateBillingOrderRequest.purchase:type_name -> cloud.v1.BillingPurchase
+	40, // 41: cloud.v1.CreateBillingOrderResponse.order:type_name -> cloud.v1.BillingOrder
+	40, // 42: cloud.v1.ManageBillingPaymentResponse.order:type_name -> cloud.v1.BillingOrder
+	51, // 43: cloud.v1.ListPaymentApplicationsResponse.applications:type_name -> cloud.v1.PaymentApplication
+	51, // 44: cloud.v1.PutPaymentApplicationRequest.application:type_name -> cloud.v1.PaymentApplication
+	51, // 45: cloud.v1.PutPaymentApplicationResponse.application:type_name -> cloud.v1.PaymentApplication
+	40, // 46: cloud.v1.ResolveDebugPaymentResponse.order:type_name -> cloud.v1.BillingOrder
+	58, // 47: cloud.v1.GetBillingPreferencesResponse.preferences:type_name -> cloud.v1.BillingPreferences
+	58, // 48: cloud.v1.UpdateBillingPreferencesRequest.preferences:type_name -> cloud.v1.BillingPreferences
+	58, // 49: cloud.v1.UpdateBillingPreferencesResponse.preferences:type_name -> cloud.v1.BillingPreferences
+	50, // [50:50] is the sub-list for method output_type
+	50, // [50:50] is the sub-list for method input_type
+	50, // [50:50] is the sub-list for extension type_name
+	50, // [50:50] is the sub-list for extension extendee
+	0,  // [0:50] is the sub-list for field type_name
 }
 
 func init() { file_cloud_v1_billing_proto_init() }

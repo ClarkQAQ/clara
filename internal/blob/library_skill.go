@@ -192,6 +192,7 @@ func (s *Store) SaveLibrarySkill(ctx context.Context, actor, id string, edit Ski
 		return LibrarySkill{}, ErrVersionConflict
 	}
 	store := s.Scope(Space)
+	store.creatorID = actor
 	err = s.writeUploads(ctx, item.OwnerID, func(tx *ent.Tx, uploads *[]string) error {
 		item, current, manifest, err := s.skillSnapshot(ctx, tx, actor, id)
 		if err != nil {

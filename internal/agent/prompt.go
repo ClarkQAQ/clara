@@ -288,7 +288,7 @@ func (s *Service) promptIdentity(ctx context.Context, j job, role agentRole) (st
 		if err != nil {
 			return "", err
 		}
-		name := store.EffectiveDisplayName(profile.DisplayName, profile.Email)
+		name := profile.EffectiveDisplayName()
 		if name != "" || profile.Email != "" {
 			data.Account = promptJSON(struct {
 				Name  string `json:"name,omitempty"`

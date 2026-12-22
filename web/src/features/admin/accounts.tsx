@@ -4,7 +4,7 @@ import type { Account } from '../../rpc/cloud/v1/accounts_pb'
 import { api } from '../../shared/api/api'
 import { useErrorReporter } from '../../shared/errors/error-provider'
 import { DisplayError } from '../../shared/errors/errors'
-import { accountIdentity, accountName, nostrIdentity } from '../../shared/lib/account-identity'
+import { accountIdentity, accountName, accountNameWithIdentity, defaultAccountName, nostrIdentity } from '../../shared/lib/account-identity'
 import { formatAccountTime } from '../../shared/lib/account-time'
 import { usePreferences } from '../../shared/preferences/preferences-context'
 import { ConfirmAction, Dialog } from '../../shared/ui/dialog'
@@ -23,6 +23,16 @@ import { Connections } from '../connections/connections'
 import { AdminEntityButton, AdminRefreshButton, AdminText, type AdminHeading } from './admin-components'
 import { AccountBillingDialog } from './billing/admin-account-billing'
 import { adminPlanLabel } from './billing/admin-billing-values'
+
+function AccountIdentityFields({account}: {account: Account}) {
+  const [email, setEmail] = useState(account.email)
+  return <>
+    <label>账号邮箱<input name="email" type="email" required={!!account.email} value={email}
+      onChange={event => setEmail(event.target.value)} /></label>
+    {account.nostrPubkey && <label>Nostr 公钥<input value={nostrIdentity(account.nostrPubkey)} readOnly /></label>}
+    <label>显示名称<input name="displayName" placeholder={defaultAccountName(account, email)} defaultValue={account.displayName} /></label>
+  </>
+}
 
 export function Accounts({currentAccount,onAccount,heading}: {currentAccount:string;onAccount:(account:Account)=>void;heading:AdminHeading}) {
   const {timezone} = usePreferences()
@@ -118,10 +128,10 @@ export function Accounts({currentAccount,onAccount,heading}: {currentAccount:str
     <ListContinuation {...panel} columns={8} />
     {connections && <Connections key={connections.id} report={report} admin={{account: connections, close: () => setConnections(undefined)}} />}
     {billing && (billing.view === 'entries'
-      ? <Dialog className="billing-history-dialog" title="余额流水" description={accountName(billing.account)} close={() => setBilling(undefined)}>
+      ? <Dialog className="billing-history-dialog" title="余额流水" description={accountNameWithIdentity(billing.account)} close={() => setBilling(undefined)}>
           <BillingHistory admin view="balance" accountId={billing.account.id} />
         </Dialog>
-      : <AccountBillingDialog accountId={billing.account.id} label={accountName(billing.account)} view={billing.view}
+      : <AccountBillingDialog accountId={billing.account.id} label={accountNameWithIdentity(billing.account)} view={billing.view}
           close={() => setBilling(undefined)} refresh={panel.refresh} />)}
     {edit && <EditDialog title={edit==='new'?'新建账号':'编辑账号'} close={()=>setEdit(undefined)} save={async data=>{
       const email=field(data,'email'), password=String(data.get('password')??'')
@@ -133,9 +143,7 @@ export function Accounts({currentAccount,onAccount,heading}: {currentAccount:str
       await panel.refresh()
     }}>
       <SettingsGroup className="admin-form-group" headingLevel="h3" title={edit === 'new' ? undefined : '账号资料'}>
-        <label>账号邮箱<input name="email" type="email" required={edit === 'new' || !!edit.email} defaultValue={edit==='new'?'':edit.email} /></label>
-        {edit !== 'new' && edit.nostrPubkey && <label>Nostr 公钥<input value={nostrIdentity(edit.nostrPubkey)} readOnly /></label>}
-        {edit !== 'new' && <label>显示名称<input name="displayName" defaultValue={edit.displayName} /></label>}
+        {edit === 'new' ? <label>账号邮箱<input name="email" type="email" required /></label> : <AccountIdentityFields account={edit} />}
         <label>{edit==='new'?'初始密码':'新密码（可选）'}<input name="password" type="password" required={edit==='new'} minLength={10} autoComplete="new-password" /></label>
       </SettingsGroup>
       {edit !== 'new' && <SettingsGroup className="admin-form-group" title="账号访问" headingLevel="h3">
@@ -145,7 +153,7 @@ export function Accounts({currentAccount,onAccount,heading}: {currentAccount:str
     </EditDialog>}
     {remove && <ConfirmAction close={() => setRemove(undefined)} action={{
       title: '删除账号', label: '删除账号', danger: true,
-      description: <p>关闭待付订单，结清交易后永久删除 {accountName(remove)} 及其会话、文件索引和设备配置？</p>,
+      description: <p>关闭待付订单，结清交易后永久删除 {accountNameWithIdentity(remove)} 及其会话、文件索引和设备配置？</p>,
       run: async () => {
         await api.deleteAccount({id: remove.id})
         await panel.refresh()

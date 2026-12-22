@@ -461,12 +461,16 @@ func flag(value bool) int64 {
 	return 0
 }
 
-func ensureIdle(ctx context.Context, tx *ent.Tx, conversation string) error {
-	exists, err := tx.Conversation.Query().Where(conv.IDEQ(conversation), conv.Or(
+func conversationBusy() predicate.Conversation {
+	return conv.Or(
 		conv.HasRunsWith(activeRunState()),
 		conv.HasContextOperationsWith(activeContextOperationState()),
 		conv.HasSubmissionsWith(submission.StatusEQ(submission.StatusPendingEdit)),
-	)).Exist(ctx)
+	)
+}
+
+func ensureIdle(ctx context.Context, tx *ent.Tx, conversation string) error {
+	exists, err := tx.Conversation.Query().Where(conv.IDEQ(conversation), conversationBusy()).Exist(ctx)
 	if err == nil && exists {
 		return ErrBusy
 	}
@@ -679,7 +683,7 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 			if pendingEdit {
 				return ErrBusy
 			}
-			if err := approveLatestPlan(ctx, tx, value, reply); err != nil {
+			if err := requirePendingPlan(ctx, tx, value, reply); err != nil {
 				return err
 			}
 		}

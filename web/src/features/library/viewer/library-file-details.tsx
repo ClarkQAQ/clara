@@ -63,8 +63,7 @@ export function LibraryFileDetails({node, title, detailsLabel, skillSize, refs, 
         <dt>创建时间</dt>
         <dd>{formatAccountTime(node.createdAt, timezone)}</dd>
         <dt>所有者</dt>
-        <dd>{node.role === 'owner' && (!node.ownerName || node.ownerName === node.ownerId)
-          ? '你' : node.ownerName || (!node.scope ? unknownLibraryOwner : '')}</dd>
+        <dd>{node.ownerName || unknownLibraryOwner}</dd>
         <dt>大小</dt>
         <dd>{node.kind==='skill' && skillSize===undefined?'…':formatBytes(BigInt(skillSize ?? node.size ?? 0))}</dd>
         <dt>你的权限</dt>

@@ -51,12 +51,15 @@
   outline-offset: -3px;
 }
 
+.upload-panel-toggle > span:first-child {
+  margin-inline-end: auto;
+}
+
 .upload-panel-count {
   display: inline-flex;
   flex: none;
   align-items: center;
   gap: 6px;
-  margin-inline-start: auto;
   color: var(--muted);
   font-weight: 400;
   font-variant-numeric: tabular-nums;
@@ -74,6 +77,24 @@
 
 .upload-panel-toggle[aria-expanded="true"] .upload-panel-chevron {
   transform: rotate(180deg);
+}
+
+.upload-panel-clear {
+  flex: none;
+  min-height: var(--action-height, 36px);
+  padding-inline: 8px;
+  border-radius: 8px;
+  color: var(--text-secondary);
+}
+
+.upload-panel-clear:enabled:hover {
+  color: var(--foreground);
+  background: var(--hover);
+}
+
+.upload-panel-clear:disabled {
+  color: var(--muted);
+  opacity: .55;
 }
 
 .upload-panel-close {
@@ -100,6 +121,12 @@
 
 .upload-panel-item + .upload-panel-item {
   border-top: 1px solid var(--line);
+}
+
+.upload-panel-empty {
+  justify-content: center;
+  padding-block: 16px;
+  color: var(--muted);
 }
 
 .upload-panel-icon {

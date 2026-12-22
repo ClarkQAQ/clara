@@ -377,6 +377,7 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 					residentCompletion, "end normally with an empty final response", "honor the request without an acknowledgement or reaction",
 					"a tool to skip the reply is offered", "pass the exact message_id from that input's header", "use the tool alone as your last action",
 					"message_send({\"channel\":\"web\",\"text\":\"Hi there!\"})",
+					"pending_questions", "pending_plan blocks the queue", "revise_plan", "queue_action=steer",
 					"Treat delegation results as internal events", "send it with message_send")
 				if strings.Contains(policy, "finish_silently") || promptTool(call, "finish_silently") {
 					t.Fatal("resident prompt exposed the retired finish tool")
@@ -408,6 +409,9 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 				}
 				for _, item := range call.Tools {
 					switch item.GetName() {
+					case "manage_conversations":
+						requirePromptText(t, item.(model.FunctionTool).Description, "pending_questions", "can_answer",
+							"pending_plan", "approve_plan", "revise_plan", "discard_plan", "resume_plan", "queue_action=steer")
 					case "message_send":
 						function := item.(model.FunctionTool)
 						requirePromptText(t, function.Description, residentMessageFormat, emojiPolicy, residentQuoteInstructions, residentReceipts, residentCompletion)

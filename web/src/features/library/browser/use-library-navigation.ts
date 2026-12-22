@@ -1,4 +1,4 @@
-import { LibraryHistory, type LibraryPages } from './library-pages'
+import { LibraryHistory, LibraryPages } from './library-pages'
 import { useLibraryEntries } from './use-library-entries'
 import { useContext, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useErrorReporter } from '../../../shared/errors/error-provider'
@@ -111,6 +111,7 @@ export function useLibraryNavigation({
     const id = libraryFileID(new URLSearchParams(location.search).get('folder')) || initialFolder
     if (id === (parent?.id ?? '')) return
     remember()
+    if (id && category === 'folders') setCategory('all')
     void restoreFolder(id, true)
   })
   useEffect(() => {
@@ -131,7 +132,9 @@ export function useLibraryNavigation({
   }
 
   function remember() {
-    if (layout === 'grid' && entries.list) snapshots?.set(locationKey(parent?.id), entries.list)
+    if (!entries.list) return
+    if (layout === 'grid') snapshots?.set(locationKey(parent?.id), entries.list)
+    else if (category === 'folders') snapshots?.set(locationKey(parent?.id), new LibraryPages(entries.key))
   }
 
   function open(node: LibraryNode) {
@@ -139,6 +142,7 @@ export function useLibraryNavigation({
     if (node.kind === 'page') {
       openSpace({ pageId: node.id })
     } else if (node.kind === 'folder') {
+      if (category === 'folders') setCategory('all')
       if (node.parentId === (parent?.id || 'root') || node.shareId === node.id) enterFolder([...trail, node])
       else void restoreFolder(node.id, false, node)
     } else openLibraryFile(node.id)

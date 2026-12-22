@@ -157,7 +157,7 @@ func (s *ScopedStore) saveTrashFiles(ctx context.Context, tx *ent.Tx, key string
 			if err != nil {
 				return err
 			}
-			builders = append(builders, tx.TrashFile.Create().SetItemID(key).SetPath([]byte(item.Path)).
+			builders = append(builders, tx.TrashFile.Create().SetItemID(key).SetPath([]byte(item.Path)).SetCreatorID(item.creatorID).
 				SetLibraryParentID(item.libraryParentID).SetCreatedAt(item.createdAt).SetLibrarySource(item.librarySource).SetMediaClass(item.libraryKind).
 				SetMode(int64(item.Mode)).SetModifiedAt(item.Modified.UnixMilli()).SetNillableDigest(item.digest).
 				SetNodeID(item.id).SetPublicID(item.ID).SetMeta(meta).SetMetaRevision(item.MetaRevision).SetOkfHeader(item.header).
@@ -285,6 +285,7 @@ func (s *Store) RestoreTrash(ctx context.Context, account, key string) error {
 		for _, f := range files {
 			entry := activeEntry(f.NodeID, f.Path, f.Mode, f.ModifiedAt, f.Digest, nil)
 			entry.ID = f.PublicID
+			entry.creatorID = f.CreatorID
 			entry.libraryKind = f.MediaClass
 			entry.restore = true
 			entry.MetaRevision = f.MetaRevision

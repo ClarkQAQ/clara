@@ -11,9 +11,9 @@ The first table lists settings shared across the deployment. Sizes count bytes, 
 | Keys | Initial value | Scope |
 | --- | --- | --- |
 | `pdf_bytes`, `image_bytes`, `office_bytes`, `text_bytes`, `audio_bytes`, `video_bytes` | Inherit `storage.max_file_bytes` | Each file, including uploads, Agent sources and previews |
-| `zip_bytes` | Unlimited | Compressed bytes per ZIP import or export |
-| `tree_bytes` | Unlimited | Sum of uncompressed file bytes per ZIP |
-| `tree_entries` | Unlimited | Files and directories per ZIP, including implicit parent folders |
+| `zip_bytes` | Unlimited | Compressed bytes per archive extraction, import or export |
+| `tree_bytes` | Unlimited | Sum of uncompressed file bytes per archive |
+| `tree_entries` | Unlimited | Files and directories per archive, including implicit parents and any added extraction folder |
 | `message_bytes`, `answer_bytes` | 512 KiB, 32 KiB | Message body and draft individually, or one answer |
 | `quote_chars`, `history_bytes` | 8,192 characters, 4 MiB | Quote summary and recent history supplied to the model |
 | `search_bytes` | 8 KiB | Search query text |
@@ -49,7 +49,7 @@ For audio.cpp synthesis the audio size setting counts decoded PCM bytes per requ
 
 - The composer does not impose an attachment count. Each accepted file keeps its own path. Images can exceed the space available in a single model request even below the image count. The Agent can read remaining content through file, image and PDF tools as needed. An attachment path alone is insufficient evidence of inspection.
 - Pending direct uploads do not consume an attachment count allowance. Unconfirmed staging objects are cleaned up after the signed upload and confirmation window expire.
-- The upload planner only knows the declared size. It uses the largest eligible file size for preflight. The server checks the content against the current setting before publishing. OOXML identification uses the ZIP directory. Unknown content inherits the common size. Changing a filename preserves the content type. Reducing a limit leaves existing objects stored. A failed direct upload can be completed again while its session is valid.
+- The upload planner only knows the declared size. It uses the largest eligible file size for preflight. The server checks the content against the current setting before publishing. OOXML identification uses the archive directory. Unknown content inherits the common size. Changing a filename preserves the content type. Reducing a limit leaves existing objects stored. A failed direct upload can be completed again while its session is valid.
 - Large skill exports keep the selection in a short-lived server-side manifest when the signed download token would exceed 8,192 bytes. The selection expires with the download link.
 - Continue a long PDF task using the existing task ID. Rendering has no cumulative page budget. The renderer may evict a cached page and render it again. For recognition and speech, the provider can impose a smaller request size or duration. See [speech and documents](usage.md#search-speech-and-documents).
 - Follow search cursors and result offsets until the requested range is complete. For saved tool output, pass the returned reference and UTF-8 byte offset to `read_output`. Cloud keeps that content in the conversation and removes it with the conversation. Repeating a command to retrieve more output can repeat its side effects. Older device connectors can report incomplete output and may require an update.
@@ -59,8 +59,8 @@ For audio.cpp synthesis the audio size setting counts decoded PCM bytes per requ
 
 Independent Clara Code sessions use [local settings](../code/configuration.md). Cloud runtime settings apply to the Cloud deployment.
 
-### ZIP processing
+### Archive processing
 
-Set independent limits under **System → Processing limits → ZIP import and export** to budget transfer size, temporary disk use and directory processing. Clear an override to restore unlimited processing. The server checks actual bytes and entry counts. An overrun fails the job without making partial results available. File-type limits and destination account storage quotas still apply.
+Set independent limits under **System → Processing limits → Archive processing** to budget transfer size, temporary disk use and directory processing. Clear an override to restore unlimited processing. The server checks actual bytes and entry counts. An overrun fails the job without making partial results available. File-type limits and destination account storage quotas still apply.
 
-ZIP64 covers large offsets and entry counts. A standard ZIP central record uses a 16-bit length for its comment, which holds versioned user metadata for that entry. The writer reports an error if it cannot encode a record. Local uploads use chunks of up to 8 MiB. S3 multipart uploads use the larger of 8 MiB and the archive length divided by 10,000, rounded up, to fit the S3 part count. A batch or part boundary never truncates the input.
+The 64-bit extension of the `.zip` format covers large offsets and entry counts. Each central directory record uses a 16-bit length for its comment, which holds versioned user metadata for that entry. The writer reports an error if it cannot encode a record. Local uploads use chunks of up to 8 MiB. S3 multipart uploads use the larger of 8 MiB and the archive length divided by 10,000, rounded up, to fit the S3 part count. A batch or part boundary never truncates the input.

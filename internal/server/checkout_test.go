@@ -161,7 +161,9 @@ func TestCheckoutRPCPaymentAndAccountIsolation(t *testing.T) {
 			t.Fatal("retry did not return the settled order")
 		}
 		rows, err = f.ListBillingOrders(ctx, preferenceRequest(filter, f.adminToken))
-		if err != nil || len(rows.Msg.Orders) != 1 || !proto.Equal(rows.Msg.Orders[0], paid) {
+		adminOrder := proto.CloneOf(paid)
+		adminOrder.AccountReference = &v1.AccountReference{Id: paid.AccountId, Label: "buyer"}
+		if err != nil || len(rows.Msg.Orders) != 1 || !proto.Equal(rows.Msg.Orders[0], adminOrder) {
 			t.Fatalf("admin order history: %v %v", rows, err)
 		}
 		for _, state := range []string{"failed", "canceled"} {
@@ -171,8 +173,15 @@ func TestCheckoutRPCPaymentAndAccountIsolation(t *testing.T) {
 		}
 		entries, err := f.ListBalanceEntries(ctx, preferenceRequest(&v1.ListBalanceEntriesRequest{}, f.buyer))
 		if err != nil || len(entries.Msg.Entries) != 1 || entries.Msg.Entries[0].Reference != paid.Id ||
-			entries.Msg.Entries[0].Delta != "100" || f.overview(t).Balance != "100" {
+			entries.Msg.Entries[0].Delta != "100" || entries.Msg.Entries[0].AccountReference != nil || f.overview(t).Balance != "100" {
 			t.Fatalf("top-up and balance entries diverged: %v %v", entries, err)
+		}
+		if err := db.Account.UpdateOneID(paid.AccountId).SetDisplayName("小林").Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		entries, err = f.ListBalanceEntries(ctx, preferenceRequest(&v1.ListBalanceEntriesRequest{Admin: true, AccountId: paid.AccountId}, f.adminToken))
+		if err != nil || len(entries.Msg.Entries) != 1 || !proto.Equal(entries.Msg.Entries[0].AccountReference, &v1.AccountReference{Id: paid.AccountId, Label: "小林"}) {
+			t.Fatalf("admin balance entry after rename: %v %v", entries, err)
 		}
 	})
 }
@@ -278,8 +287,8 @@ func TestBillingOrderTabs(t *testing.T) {
 			t.Fatal("purchases should fill the first page")
 		}
 		for _, order := range page.Orders {
-			if order.Kind != "recharge" {
-				t.Fatalf("unexpected kind on first page: %s", order.Kind)
+			if order.Kind != "recharge" || order.AccountReference != nil {
+				t.Fatalf("unexpected personal order: %v", order)
 			}
 		}
 		next := list(&v1.ListBillingOrdersRequest{ExcludeRedemptions: true, Before: page.NextBefore}, f.buyer)
@@ -293,6 +302,15 @@ func TestBillingOrderTabs(t *testing.T) {
 		all := list(&v1.ListBillingOrdersRequest{Admin: true}, f.adminToken)
 		if len(all.Orders) != 50 || all.Orders[0].Id != gift.Id || all.Orders[1].Kind != "recharge" {
 			t.Fatal("admin history should include purchases and redemptions")
+		}
+		rest := list(&v1.ListBillingOrdersRequest{Admin: true, Before: all.NextBefore}, f.adminToken)
+		if len(rest.Orders) != 2 {
+			t.Fatalf("second admin page: %v", rest)
+		}
+		for _, order := range append(all.Orders, rest.Orders...) {
+			if order.AccountReference.GetLabel() != "buyer" || order.AccountReference.Id != order.AccountId {
+				t.Fatalf("missing account on admin order: %v", order)
+			}
 		}
 	})
 }

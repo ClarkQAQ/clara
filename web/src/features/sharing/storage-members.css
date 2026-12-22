@@ -11,7 +11,7 @@
   background:var(--raised); color:var(--text-secondary);
 }
 .sharing-member-name,.sharing-link-info { display:grid; flex:1; gap:2px; min-width:0; }
-.sharing-member-name > :is(strong,small) { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sharing-member-name { overflow-wrap:anywhere; }
 .sharing-member-name > small,.sharing-link-info > small { color:var(--text-secondary); }
 .sharing-link-title,.sharing-link-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 .sharing-link-actions { justify-content:flex-end; }

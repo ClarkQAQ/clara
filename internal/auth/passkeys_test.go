@@ -80,6 +80,13 @@ func testPasskeyLifecycle(t *testing.T, databaseConfig store.Config) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var options protocol.PublicKeyCredentialCreationOptions
+	if err := json.Unmarshal([]byte(registration.OptionsJSON), &options); err != nil {
+		t.Fatal(err)
+	}
+	if options.User.Name != account.Email || options.User.DisplayName != "passkey" {
+		t.Fatalf("registration identity and display name: %+v", options.User)
+	}
 	otherToken, err := service.Issue(ctx, account.ID)
 	if err != nil {
 		t.Fatal(err)

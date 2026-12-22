@@ -273,6 +273,8 @@ message BalanceEntry {
   int64 quantity = 9;
   // Stable identifier across charge and adjustment records.
   string id = 10;
+  // Current account label, only included in administrator lists.
+  AccountReference account_reference = 11;
 }
 
 message ListBalanceEntriesRequest {
@@ -372,6 +374,8 @@ message BillingOrder {
   string payment_application_name = 29;
   string transaction_id = 30;
   bool cancel_requested = 31;
+  // Current account label, only included in administrator lists.
+  AccountReference account_reference = 32;
 }
 
 message BillingRefund {

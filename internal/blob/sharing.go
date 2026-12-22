@@ -11,6 +11,7 @@ import (
 	"clara/ent/cloud/account"
 	"clara/ent/cloud/file"
 	"clara/ent/cloud/storagegrant"
+	store "clara/internal/store/cloud"
 
 	"entgo.io/ent/dialect/sql"
 )
@@ -135,7 +136,7 @@ func ownedShareNode(ctx context.Context, client *ent.Client, actor, id string) (
 }
 
 func shareGrantView(row *ent.StorageGrant, person *ent.Account) ShareGrant {
-	return ShareGrant{AccountID: row.AccountID, Email: person.Email, DisplayName: person.DisplayName,
+	return ShareGrant{AccountID: row.AccountID, Email: person.Email, DisplayName: store.EffectiveDisplayName(person),
 		Role: row.Role, CreatedAt: row.CreatedAt, JoinedAt: row.JoinedAt}
 }
 
@@ -234,16 +235,9 @@ func (s *Store) recipientShares(ctx context.Context, client *ent.Client, actor s
 		WithOwner().Order(ent.Asc(storagegrant.FieldNodeID)).All(ctx)
 }
 
-func sharedFileOwnerName(owner *ent.Account) string {
-	if name := strings.TrimSpace(owner.DisplayName); name != "" {
-		return name
-	}
-	return strings.TrimSpace(owner.Email)
-}
-
 func shareEntry(grant *ent.StorageGrant, node *ent.File) ShareEntry {
 	kind := Scope(node.Namespace)
-	ownerName := sharedFileOwnerName(grant.Edges.Owner)
+	ownerName := store.EffectiveDisplayName(grant.Edges.Owner)
 	return ShareEntry{Kind: node.MediaClass, ID: node.PublicID, Name: strings.ToValidUTF8(path.Base(string(node.Path)), "\uFFFD"), Scope: kind,
 		OwnerID: node.AccountID, OwnerName: ownerName, Directory: fs.FileMode(node.Mode).IsDir(),
 		Role: grant.Role}

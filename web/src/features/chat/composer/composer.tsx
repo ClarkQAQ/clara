@@ -17,7 +17,7 @@ import { composerContent, inlineText, skillPart, type InlinePart } from './edito
 import { conversationHash } from '../messages/inline-reference'
 import { useInputActivity } from './editor/use-input-activity'
 import { ComposerActions, type ComposerCommand } from './actions/composer-actions'
-import { transferFiles } from './attachments/composer-attachments'
+import { transferFiles } from '../../../shared/lib/transfer-files'
 import { ComposerContextUsage } from './composer-context-usage'
 import { useComposerLayout } from './composer-layout'
 import { DictationBar } from './dictation/composer-dictation'

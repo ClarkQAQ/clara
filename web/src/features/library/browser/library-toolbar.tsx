@@ -1,9 +1,8 @@
-import { importFiles, showArchives } from '../uploads/archives'
+import { showTransfers } from '../uploads/upload-task-store'
 import type { useLibraryNavigation } from './use-library-navigation'
-import { useLibraryUpload } from './use-library-upload'
 import { useRef, useState, type ReactNode } from 'react'
 import {
-  ArrowUpRight, Bell, Download, Grid2X2, List, ListFilter, Plus, Share2, Star, Trash2, Upload,
+  ArrowDownUp, ArrowUpRight, Bell, Grid2X2, List, ListFilter, Plus, Share2, Star, Trash2, Upload,
   WandSparkles,
 } from 'lucide-react'
 import { NodeIcon } from './library-node-icon'
@@ -15,6 +14,7 @@ import { categories, sortOptions } from './library-filters'
 import { SidebarMenu, type SidebarMenuItem } from '../../../shared/ui/sidebar-menu'
 import { TooltipButton } from '../../../shared/ui/tooltip'
 import { libraryJSON, mutation, nodeLabels, type LibraryNode } from '../library-nodes'
+import { LibraryName } from '../library-name'
 import {
   WorkspaceBreadcrumbs, WorkspaceCreateButton, WorkspacePageHeader, WorkspacePageSearch,
 } from '../../../shared/ui/workspace-page'
@@ -28,12 +28,11 @@ const sourceOptions: [string, string, ReactNode?][] = [
   ['generated', '生成的文件', <WandSparkles aria-hidden="true" />],
 ]
 
-export function LibraryToolbar({navigation, revision, busy, setBusy, refresh, setCreate, openShared, trash}: {
+export function LibraryToolbar({navigation, revision, writable, uploadFiles, setCreate, openShared, trash}: {
   navigation: ReturnType<typeof useLibraryNavigation>
   revision: number
-  busy: boolean
-  setBusy: (busy: boolean) => void
-  refresh: () => void
+  writable: boolean
+  uploadFiles: (files: File[]) => void
   setCreate: (kind: string) => void
   openShared: () => void
   trash: () => void
@@ -46,7 +45,6 @@ export function LibraryToolbar({navigation, revision, busy, setBusy, refresh, se
   const [notices, setNotices] = useState<Notice[]>()
   const [toolbarMenu, setToolbarMenu] = useState<{ type: 'create' | 'filter'; anchor: HTMLButtonElement }>()
   const upload = useRef<HTMLInputElement>(null)
-  const uploadFiles = useLibraryUpload(parent, setBusy, refresh)
 
   function showRoot(view: 'all' | 'favorites') {
     rootView(view)
@@ -59,17 +57,7 @@ export function LibraryToolbar({navigation, revision, busy, setBusy, refresh, se
     if (result.entries?.some((n) => !n.read))
       checkHttpResponse(await libraryRequest('notifications', {}, mutation('POST', {})))
   }
-  const writable = !parent || ['owner', 'editor'].includes(parent.role)
   const createTypes = ['folder', 'page', 'skill', 'memory']
-  const special = useRef<HTMLInputElement>(null)
-  const uploadType = useRef<'skill' | 'import'>('import')
-  function chooseFile(type: typeof uploadType.current) {
-    setToolbarMenu(undefined)
-    const input = special.current!
-    uploadType.current = type
-    input.accept = '.zip'
-    input.click()
-  }
   const createItems: SidebarMenuItem[] = [
     ...createTypes.map((id) => ({
       id,
@@ -85,14 +73,11 @@ export function LibraryToolbar({navigation, revision, busy, setBusy, refresh, se
       label: '上传文件',
       icon: <Upload />,
       separated: createTypes.length > 0,
-      disabled: busy,
       action: () => {
         setToolbarMenu(undefined)
         upload.current?.click()
       },
     },
-    {id:'skill-import',label:'导入技能 ZIP',icon:<NodeIcon kind="skill" />,action:() => chooseFile('skill')},
-    {id:'extract',label:'解压到此处',icon:<NodeIcon kind="archive" />,action:() => chooseFile('import')},
   ]
   const filterGroup = <T extends string>(options: readonly (readonly [T, string, ReactNode?])[], value: T, select: (id: T) => void): SidebarMenuItem[] =>
     options.map(([id, label, icon]) => ({
@@ -131,7 +116,7 @@ export function LibraryToolbar({navigation, revision, busy, setBusy, refresh, se
       })) : [{ id: 'favorites', label: '收藏' }]),
     ]} />}
     <WorkspacePageHeader heading={<>
-      <h1>{parent?.name || (favorites ? '收藏' : '资料空间')}</h1>
+      <h1>{parent ? <LibraryName name={parent.name} sharing={parent.sharing} /> : favorites ? '收藏' : '资料空间'}</h1>
       {!restoringFolder && !parent && !favorites && <LibraryStorageUsage revision={revision} />}
     </>} actions={<>
       <WorkspacePageSearch aria-label="搜索资料空间" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -141,16 +126,11 @@ export function LibraryToolbar({navigation, revision, busy, setBusy, refresh, se
           创建
         </WorkspaceCreateButton>
       )}
-      <TooltipButton className="icon" label="ZIP 任务" onClick={showArchives}><Download /></TooltipButton>
+      <TooltipButton className="icon" label="文件传输" onClick={showTransfers}><ArrowDownUp /></TooltipButton>
       <TooltipButton className="icon" label="共享通知" onClick={() => void notifications().catch(report)}>
         <Bell />
       </TooltipButton>
     </>} />
-    <input ref={special} type="file" hidden onChange={e => {
-      const files = Array.from(e.target.files || [])
-      e.target.value = ''
-      void importFiles(files, parent?.id || 'root', uploadType.current).then(refresh).catch(report)
-    }} />
     <input
       ref={upload}
       aria-label="上传文件"
@@ -158,7 +138,7 @@ export function LibraryToolbar({navigation, revision, busy, setBusy, refresh, se
       hidden
       multiple
       onChange={(e) => {
-        void uploadFiles(Array.from(e.target.files || []))
+        uploadFiles(Array.from(e.target.files || []))
         e.target.value = ''
       }}
     />

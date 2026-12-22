@@ -40,6 +40,17 @@ func TestAccountNameAndSelfDeletion(t *testing.T) {
 			asAccount(seedServerAccount(t, ctx, db, `multi@part@example.test`, false)).EffectiveDisplayName != "multi@part" {
 			t.Fatal("name fallback did not use the final @")
 		}
+		same, err := client.UpdateAccountName(ctx, preferenceRequest(&v1.UpdateAccountNameRequest{DisplayName: "member"}, member.Token))
+		if err != nil || same.Msg.Account.DisplayName != "member" {
+			t.Fatalf("explicit name equal to default was not saved: %v, %v", same, err)
+		}
+		if err := db.Account.UpdateOneID(member.Account.Id).SetEmail("renamed@example.test").Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		renamed, err := client.GetAccount(ctx, preferenceRequest(&v1.GetAccountRequest{}, member.Token))
+		if err != nil || renamed.Msg.Account.EffectiveDisplayName != "member" {
+			t.Fatalf("email change replaced explicit name: %v, %v", renamed, err)
+		}
 		if err := db.Account.UpdateOneID(member.Account.Id).SetDetailsLive(true).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
@@ -56,7 +67,7 @@ func TestAccountNameAndSelfDeletion(t *testing.T) {
 			t.Fatalf("control character in name: %v", err)
 		}
 		cleared, err := client.UpdateAccountName(ctx, preferenceRequest(&v1.UpdateAccountNameRequest{}, member.Token))
-		if err != nil || cleared.Msg.Account.DisplayName != "" || cleared.Msg.Account.EffectiveDisplayName != "member" || !cleared.Msg.Account.DetailsLive {
+		if err != nil || cleared.Msg.Account.DisplayName != "" || cleared.Msg.Account.EffectiveDisplayName != "renamed" || !cleared.Msg.Account.DetailsLive {
 			t.Fatalf("clear name: %v", err)
 		}
 		if _, err := client.GetAccount(ctx, preferenceRequest(&v1.GetAccountRequest{}, member.Token)); err != nil {
@@ -95,7 +106,7 @@ func TestAccountNameAndSelfDeletion(t *testing.T) {
 		if err := db.Run.UpdateOneID("queued").SetState(run.StateCompleted).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
-		if err := app.Auth.Promote(ctx, member.Account.Email); err != nil {
+		if err := app.Auth.Promote(ctx, renamed.Msg.Account.Email); err != nil {
 			t.Fatal(err)
 		}
 		grant, _, err := app.Auth.Grant(ctx, "Bearer "+member.Token, owner.Account.Id)

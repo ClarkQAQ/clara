@@ -39,6 +39,7 @@ message StorageMemberKey {
 
 message StorageMember {
   string account_id = 1;
+  // Effective display name of the member.
   string name = 2;
   string email = 3;
   // owner, editor, or viewer.
@@ -60,6 +61,7 @@ message UpdateStorageMemberRequest {
 message StorageShare {
   string entry_id = 1;
   string name = 2;
+  // Effective display name of the owner.
   string owner_name = 3;
   // editor or viewer.
   string role = 4;

@@ -62,7 +62,7 @@ func TestStorageReportsActualCommittedChanges(t *testing.T) {
 	})
 	rollback := errors.New("test rollback")
 	check(false, rollback, func(ctx context.Context) error {
-		return blobs.WriteKnowledge(ctx, "one", func(_ *ent.Tx, writer *KnowledgeWriter) error {
+		return blobs.WriteKnowledge(ctx, "one", "one", func(_ *ent.Tx, writer *KnowledgeWriter) error {
 			if err := writer.Write("/heartbeat.txt", body); err != nil {
 				return err
 			}

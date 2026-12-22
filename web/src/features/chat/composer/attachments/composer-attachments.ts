@@ -31,18 +31,6 @@ const imageExtensions = new Map([
   ['image/tiff', '.tiff'],
 ])
 
-export function transferFiles(transfer: Pick<DataTransfer, 'files' | 'items'>): File[] {
-  if (transfer.files.length) return Array.from(transfer.files)
-
-  const files: File[] = []
-  for (const item of transfer.items) {
-    if (item.kind !== 'file') continue
-    const file = item.getAsFile()
-    if (file) files.push(file)
-  }
-  return files
-}
-
 export function composerAttachmentName(file: Pick<File, 'name' | 'type'>): string {
   const extension = imageExtensions.get(file.type.toLowerCase())
   const filename = file.name.replace(/[\\/\0]/g, '_')

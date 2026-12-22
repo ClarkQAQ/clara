@@ -28,6 +28,7 @@ import (
 type archiveTask struct {
 	*Store
 	job             *ent.ArchiveJob
+	source          archiveSource
 	dir             string
 	limits          runtimesettings.Limits
 	index           *sql.DB

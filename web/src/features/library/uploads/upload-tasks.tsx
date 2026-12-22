@@ -2,7 +2,7 @@ import { createContext, useContext, useLayoutEffect, useState, useSyncExternalSt
 import { useErrorReporter } from '../../../shared/errors/error-provider'
 import { usePwaUpdateGuard } from '../../../app/pwa/pwa-context'
 import { UploadPanel } from './upload-panel'
-import { createUploadTaskStore } from './upload-task-store'
+import { createUploadTaskStore, pendingUpload } from './upload-task-store'
 
 const UploadTasksContext = createContext<ReturnType<typeof createUploadTaskStore> | null>(null)
 
@@ -28,9 +28,9 @@ export function useUploadBusy(key: string) {
   return useSyncExternalStore(store.subscribe, () => store.busy(key))
 }
 
-export function WorkspaceUploads() {
+export function WorkspaceUploads({accountId}: {accountId: string}) {
   const store = useUploadTasks()
   const tasks = useSyncExternalStore(store.subscribe, store.getSnapshot)
-  usePwaUpdateGuard({busy:tasks.some(task => task.status === 'uploading' || task.status === 'processing')})
-  return <UploadPanel tasks={tasks} retry={store.retry} dismiss={store.dismiss} />
+  usePwaUpdateGuard({busy: tasks.some(pendingUpload)})
+  return <UploadPanel accountId={accountId} tasks={tasks} retry={store.retry} clearFinished={store.clearFinished} />
 }

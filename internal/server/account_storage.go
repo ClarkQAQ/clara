@@ -57,7 +57,7 @@ func (s *Server) ListStorageMembers(ctx context.Context, req *connect.Request[v1
 		return nil, s.storageRPCError(ctx, err)
 	}
 	result := &v1.ListStorageMembersResponse{Members: []*v1.StorageMember{{
-		AccountId: account.ID, Name: account.DisplayName, Email: account.Email, Role: "owner",
+		AccountId: account.ID, Name: account.EffectiveDisplayName(), Email: account.Email, Role: "owner",
 	}}}
 	for _, member := range members {
 		result.Members = append(result.Members, storageMember(member))
