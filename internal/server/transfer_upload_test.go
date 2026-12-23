@@ -145,6 +145,23 @@ func TestTransferUploadRelayVirtualText(t *testing.T) {
 	read("one", "resident_instructions", "")
 	read("one", "instructions", "\u5bf9\u8bdd\u89c4\u5219")
 
+	for _, test := range []struct {
+		kind, route string
+		scope       blob.Scope
+	}{
+		{"instructions", conversationRoute, blob.Instructions},
+		{"resident_instructions", residentRoute, blob.ResidentInstructions},
+	} {
+		intent := fmt.Sprintf(`{"target":{"kind":%q},"purpose":"read"}`, test.kind)
+		grant := prepareTestDownload(t, fixture, "one", intent)
+		if grant.DefaultText == "" || grant.DefaultText != blob.DefaultInstructions(test.scope) {
+			t.Fatalf("wrong default instructions for %s", test.kind)
+		}
+		save(test.kind, test.route, `"`+grant.Revision+`"`, grant.DefaultText, http.StatusNoContent)
+		read("one", test.kind, grant.DefaultText)
+		read("two", test.kind, "")
+	}
+
 	const memoryRoute = "/api/library/memory"
 	const memoryText = "Private memory"
 	memoryEmpty := read("one", "memory", "")

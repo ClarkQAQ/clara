@@ -24,6 +24,7 @@ type transferDownloadResponse struct {
 	Revision    string `json:"revision"`
 	ContentType string `json:"contentType"`
 	Size        int64  `json:"size"`
+	DefaultText string `json:"defaultText,omitempty"`
 }
 
 func (s *Server) prepareTransferDownload(w http.ResponseWriter, r *http.Request, account string) {
@@ -61,6 +62,9 @@ func (s *Server) issueTransferDownload(ctx context.Context, account string, targ
 			return transferDownloadResponse{}, err
 		}
 		result.Revision, result.Size = content.Revision, content.Size
+		if purpose == "read" {
+			result.DefaultText = blob.DefaultInstructions(blob.Scope(target.Kind))
+		}
 		if purpose == "preview" {
 			result.ImagePreview = content.ImagePreview
 			result.ContentType, err = s.detectPreviewType(ctx, content)
