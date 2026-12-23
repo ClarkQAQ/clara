@@ -1,3 +1,4 @@
+import { t } from '../../../../shared/i18n'
 import { useEffect, useId, useState, type Ref } from 'react'
 import { AudioLines, CirclePlay, File, FileAudio, FileCode, FileImage, FileSpreadsheet, FileText, FileVideo, Folder, Globe, Presentation, X, type LucideIcon } from 'lucide-react'
 import { PreviewImage } from '../../../../shared/ui/preview-image'
@@ -51,7 +52,7 @@ export function AttachmentCard({ref, name, directory, kind, thumbnail, uploading
   const uploadingLabel = useId()
   return <li ref={ref} className="composer-file-card" data-uploading={uploading || undefined}>
     <div className="composer-file-visual">
-      {uploading ? <span id={uploadingLabel} className="composer-file-uploading">正在上传…</span>
+      {uploading ? <span id={uploadingLabel} className="composer-file-uploading">{t('chat.composer.uploading')}</span>
         : thumbnail ? <PreviewImage src={thumbnail.url} preview={thumbnail} fallback={<File aria-hidden="true" />} />
         : MediaIcon ? <MediaIcon className="composer-file-media-icon" aria-hidden="true" />
         : <File aria-hidden="true" />}
@@ -61,9 +62,9 @@ export function AttachmentCard({ref, name, directory, kind, thumbnail, uploading
       <span title={name}>{name}</span>
     </div>
     {!uploading && onPreview && <button type="button" className="composer-file-preview" disabled={disabled}
-      aria-label={(directory ? '打开文件夹 ' : '预览 ') + name} aria-haspopup={directory ? undefined : 'dialog'} title={name}
+      aria-label={t(directory ? 'chat.composer.openFolder' : 'chat.composer.preview', { name })} aria-haspopup={directory ? undefined : 'dialog'} title={name}
       onClick={event => onPreview(event.currentTarget)} />}
-    {onRemove && <button type="button" className="icon composer-file-remove" disabled={disabled} aria-label={'移除 ' + name}
+    {onRemove && <button type="button" className="icon composer-file-remove" disabled={disabled} aria-label={t('chat.composer.remove', { name })}
       aria-describedby={uploading ? uploadingLabel : undefined} onClick={event => onRemove(event.currentTarget)}>
       <X aria-hidden="true" />
     </button>}

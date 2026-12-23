@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { Check, ChevronLeft, ChevronRight, FolderPlus, Search } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Dialog } from '../../shared/ui/dialog'
@@ -40,18 +41,18 @@ export function LibraryFilePicker({ close, pick }: { close: () => void; pick: (s
     })
   }
 
-  return <Dialog title="从资料空间添加" close={close} initialFocus={search}>
+  return <Dialog title={t('library.addFromLibrary')} close={close} initialFocus={search}>
     <label className="picker-search"><Search aria-hidden="true" />
-      <input type="search" ref={search} aria-label="搜索资料空间" placeholder="搜索资料空间" value={query}
+      <input type="search" ref={search} aria-label={t('library.search')} placeholder={t('library.search')} value={query}
         onChange={event => setQuery(event.target.value)} />
     </label>
     <div className="file-picker-path">
-      <TooltipButton type="button" className="icon" label="上一级" disabled={!parent && !term} onClick={() => {
+      <TooltipButton type="button" className="icon" label={t('library.up')} disabled={!parent && !term} onClick={() => {
         if (term) setQuery('')
         else setTrail(items => items.slice(0, -1))
       }}><ChevronLeft /></TooltipButton>
-      <span className="file-picker-name">{term ? '搜索结果' : parent?.name ?? '资料空间'}</span>
-      {!selected && <button type="button" className="chip" onClick={() => setSelected(new Map())}>多选</button>}
+      <span className="file-picker-name">{term ? t('library.results') : parent?.name ?? t('app.library')}</span>
+      {!selected && <button type="button" className="chip" onClick={() => setSelected(new Map())}>{t('library.multi')}</button>}
     </div>
     <div className="file-picker-list" aria-busy={busy} inert={busy}>
       {list.items.map(node => {
@@ -66,30 +67,30 @@ export function LibraryFilePicker({ close, pick }: { close: () => void; pick: (s
             <NodeIcon kind={node.kind} />
             <span className="file-picker-name">
               <LibraryName name={title} sharing={node.sharing} />
-              <small>{nodeLabels[node.kind] ?? '文件'} · {libraryCreatorLabel(node)}</small>
+              <small>{nodeLabels[node.kind] ?? t('documents.file')} · {libraryCreatorLabel(node)}</small>
             </span>
             {browse ? <ChevronRight aria-hidden="true" /> : checked && <Check aria-hidden="true" />}
           </button>
-          {selectableFolder && !selected && <TooltipButton type="button" className="icon" label={'添加文件夹 ' + title}
+          {selectableFolder && !selected && <TooltipButton type="button" className="icon" label={t('library.addFolder', { name: title })}
             onClick={event => choose(node, event.ctrlKey || event.metaKey)}>
             <FolderPlus aria-hidden="true" />
           </TooltipButton>}
           {selectableFolder && selected && <TooltipButton type="button" className="icon"
-            label={'浏览子项 ' + title} onClick={() => open(node)}>
+            label={t('library.browse', { name: title })} onClick={() => open(node)}>
             <ChevronRight aria-hidden="true" />
           </TooltipButton>}
         </div>
       })}
-      {list.busy && <p className="subtle" role="status">正在读取…</p>}
+      {list.busy && <p className="subtle" role="status">{t('common.loading')}</p>}
       {list.error && <div className="file-picker-error" role="status">{list.error}
-        <button type="button" className="chip" onClick={() => void list.refresh()}>重试</button></div>}
-      {!list.items.length && !list.busy && !list.error && <p className="subtle">{term ? '没有匹配的条目' : '暂无条目'}</p>}
-      {list.cursor && <button type="button" className="chip" disabled={list.busy} onClick={list.more}>加载更多</button>}
+        <button type="button" className="chip" onClick={() => void list.refresh()}>{t('common.retry')}</button></div>}
+      {!list.items.length && !list.busy && !list.error && <p className="subtle">{term ? t('library.noResults') : t('library.empty')}</p>}
+      {list.cursor && <button type="button" className="chip" disabled={list.busy} onClick={list.more}>{t('knowledge.loadMore')}</button>}
     </div>
     {selected && <div className="dialog-actions file-picker-selection">
-      <span role="status">已选择 {selected.size} 项</span>
-      <button type="button" className="chip" onClick={() => setSelected(undefined)}>取消多选</button>
-      <button type="button" className="primary" disabled={busy || !selected.size} onClick={() => submit([...selected.values()])}>添加</button>
+      <span role="status">{t('library.selection.count', { count: selected.size })}</span>
+      <button type="button" className="chip" onClick={() => setSelected(undefined)}>{t('library.cancelMulti')}</button>
+      <button type="button" className="primary" disabled={busy || !selected.size} onClick={() => submit([...selected.values()])}>{t('common.add')}</button>
     </div>}
   </Dialog>
 }

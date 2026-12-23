@@ -55,6 +55,11 @@
 
 .file-format-office-editor > * { flex: 1; min-height: 0; }
 
+.file-format-office-editor .pptx-default__workspace:has(> .pptx-rail[data-orientation="horizontal"]) {
+  flex-direction: column-reverse;
+  padding-inline-start: 0;
+}
+
 .file-format-office-editor :is(.pptx-surface__slide, .pptx-surface__overlay, .pptx-surface__comment-bands) {
   width: 100%;
   height: 100%;

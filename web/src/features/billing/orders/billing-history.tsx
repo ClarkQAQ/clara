@@ -1,6 +1,6 @@
+import { t } from '../../../shared/i18n'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { BalanceEntry, BillingOrder } from '../../../rpc/cloud/v1/billing_pb'
-import { errorMessage } from '../../../shared/errors/errors'
 import { useErrorReporter } from '../../../shared/errors/error-provider'
 import { api } from '../../../shared/api/api'
 import { accountNameWithIdentity, accountReferenceLabel } from '../../../shared/lib/account-identity'
@@ -18,13 +18,13 @@ import { orderKindLabels, orderStateLabels, purchaseKindLabels, refundStateLabel
 import { termLabel } from '../subscription-card'
 import './billing-history.css'
 
-export const balanceKindLabels: Record<string, string> = {
-  adjustment: '管理员调账', model: '模型消费', ...toolKindLabels, recharge: '余额充值', redeem: '兑换码', refund: '退款',
-}
+export const balanceKindLabels = (): Record<string, string> => ({
+  adjustment: t('billing.activity.adjustment'), model: t('billing.activity.model'), ...toolKindLabels, recharge: t('billing.activity.topup'), redeem: t('billing.redemptionCode'), refund: t('billing.refund'),
+})
 
 function Options({labels}: {labels: Record<string, string>}) {
   return <>
-    <option value="">全部</option>
+    <option value="">{t('common.all')}</option>
     {Object.entries(labels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
   </>
 }
@@ -34,14 +34,14 @@ function AccountFilter() {
   const [selected, setSelected] = useState<DropdownOption>()
   const cursors = useRef<string[]>([])
   return <div className="billing-account-filter">
-    <label htmlFor={id}>账号</label>
+    <label htmlFor={id}>{t('billing.account')}</label>
     <input type="hidden" name="accountId" value={selected?.value ?? ''} />
-    <AsyncSelect id={id} label="账号" sourceKey="billing-account" selected={selected} change={setSelected} placeholder="全部账号"
+    <AsyncSelect id={id} label={t('billing.account')} sourceKey="billing-account" selected={selected} change={setSelected} placeholder={t('billing.allAccounts')}
       load={async (search, offset, signal) => {
         const {accounts, nextCursor} = await api.listAccounts({search, cursor: cursors.current[offset]}, {signal})
         if (!signal.aborted) cursors.current[offset + 1] = nextCursor
         const options = accounts.map(account => ({value: account.id, label: accountNameWithIdentity(account)}))
-        if (!offset) options.unshift({value: '', label: '全部账号'})
+        if (!offset) options.unshift({value: '', label: t('billing.allAccounts')})
         return {options, total: options.length, nextOffset: nextCursor ? offset + 1 : undefined}
       }} />
   </div>
@@ -59,7 +59,7 @@ export function BillingHistory({admin = false, accountId = '', code = '', versio
   const {timezone} = usePreferences()
   const [filter, setFilter] = useState({accountId: '', kind: '', state: '', from: 0n, until: 0n, id: '', code: ''})
   const [detail, setDetail] = useState<BalanceEntry | BillingOrder>()
-  const [returnError, setReturnError] = useState('')
+  const [returnError, setReturnError] = useState<unknown>()
   const report = useErrorReporter()
   useEffect(() => {
     if (admin || view !== 'orders') return
@@ -78,7 +78,7 @@ export function BillingHistory({admin = false, accountId = '', code = '', versio
         const {orders} = await api.listBillingOrders({id: number}, {signal})
         if (signal.aborted) return
         if (!orders[0]) throw error
-        setReturnError(errorMessage(error))
+        setReturnError(error)
         setDetail(orders[0])
       }
       window.history.replaceState(window.history.state, '', window.location.pathname)
@@ -151,9 +151,9 @@ export function BillingHistory({admin = false, accountId = '', code = '', versio
 
   function closeDetail() {
     setDetail(undefined)
-    setReturnError('')
+    setReturnError(undefined)
   }
-  const accountColumn = showAccount ? ['账号'] : []
+  const accountColumn = showAccount ? ['column.account'] as const : []
   return <div className="billing-history" onKeyDown={event => {
     if ((code || accountId) && detail && event.key === 'Escape') {
       event.preventDefault()
@@ -163,8 +163,8 @@ export function BillingHistory({admin = false, accountId = '', code = '', versio
   }}>
     {!redemptions && <Filters variant="workspace" actions={actions} advanced={balance
       ? <TimeRange from={filter.from} until={filter.until} />
-      : <><label>订单号<input type="search" name="id" /></label>
-        {admin && <label>兑换码<input name="code" /></label>}</>}
+      : <><label>{t('billing.order.number')}<input type="search" name="id" /></label>
+        {admin && <label>{t('billing.redemptionCode')}<input name="code" /></label>}</>}
       apply={data => {
         setFilter({
           accountId: field(data, 'accountId'), kind: field(data, 'kind'), state: field(data, 'state'),
@@ -174,51 +174,51 @@ export function BillingHistory({admin = false, accountId = '', code = '', versio
         setRevision(value => value + 1)
       }}>
       {showAccount && <AccountFilter />}
-      <label>类型<select name="kind"><Options labels={balance ? balanceKindLabels : admin ? orderKindLabels : purchaseKindLabels} /></select></label>
-      {!balance && <label>状态<select name="state"><Options labels={orderStateLabels} /></select></label>}
+      <label>{t('billing.type')}<select name="kind"><Options labels={balance ? balanceKindLabels() : admin ? orderKindLabels() : purchaseKindLabels} /></select></label>
+      {!balance && <label>{t('common.status')}<select name="state"><Options labels={orderStateLabels} /></select></label>}
     </Filters>}
     <ListStatus {...panel} columns={columns} />
-    {balance && panel.data && <DataTable variant="workspace" label="余额流水"
-      columns={['类型', ...accountColumn, '变动金额', '变动后余额', '时间', '操作']}
+    {balance && panel.data && <DataTable variant="workspace" label={t('billing.activity.history')}
+      columns={['column.kind', ...accountColumn, 'column.change', 'column.newBalance', 'column.time', 'column.actions']}
       rows={panel.data.entries.map(entry => ({
         id: entry.id,
         cells: [
-          <><strong>{balanceKindLabels[entry.kind] || entry.kind}</strong>{entry.modelAlias && <small>{entry.modelAlias}</small>}
+          <><strong>{balanceKindLabels()[entry.kind] || entry.kind}</strong>{entry.modelAlias && <small>{entry.modelAlias}</small>}
             {toolKindLabels[entry.kind] && <small>{toolQuantityLabel(entry.kind, entry.quantity)}</small>}</>,
           ...(showAccount ? [billingAccountLabel(entry)] : []),
           <span className="billing-movement" data-credit={!entry.delta.startsWith('-')}>
             {entry.delta.startsWith('-') ? '' : '+'}{billingAmountLabel(entry.delta, entry.currency)}
           </span>,
           billingAmountLabel(entry.balanceAfter, entry.currency), formatAccountTime(entry.createdAt, timezone, shortDateTime),
-          <button type="button" className="workspace-row-detail" onClick={() => setDetail(entry)}>详情</button>,
+          <button type="button" className="workspace-row-detail" onClick={() => setDetail(entry)}>{t('billing.details')}</button>,
         ],
       }))} />}
-    {!balance && panel.data && <DataTable variant="workspace" label={redemptions ? '兑换记录' : '订单列表'}
-      columns={[...(view === 'redemptions' ? ['兑换码'] : []), redemptions ? '兑换内容' : '订单', ...accountColumn, ...(redemptions ? [] : ['应付', '状态']), '时间', '操作']}
+    {!balance && panel.data && <DataTable variant="workspace" label={redemptions ? t('billing.activity.redemptions') : t('billing.order.list')}
+      columns={[...(view === 'redemptions' ? ['column.code'] as const : []), redemptions ? 'column.reward' : 'column.order', ...accountColumn, ...(redemptions ? [] : ['column.due', 'column.status'] as const), 'column.time', 'column.actions']}
       rows={panel.data.orders.map(order => ({
         id: order.id, cells: [
           ...(view === 'redemptions' ? [order.code] : []),
-          <><strong>{order.tierName || (redemptions ? '余额' : orderKindLabels[order.kind])}</strong>
-            <small>{order.tierName && !redemptions && orderKindLabels[order.kind] + ' · '}
+          <><strong>{order.tierName || (redemptions ? t('billing.balance') : orderKindLabels()[order.kind])}</strong>
+            <small>{order.tierName && !redemptions && orderKindLabels()[order.kind] + ' · '}
               {order.tierName ? termLabel(order.duration) : billingAmountLabel(order.amount, order.currency)}</small></>,
           ...(showAccount ? [billingAccountLabel(order)] : []),
           ...(redemptions ? [] : [order.kind === 'redeem' ? '—' : billingAmountLabel(order.due, order.currency),
             <><OrderState order={order} />{order.refundState && <small>{refundStateLabels[order.refundState]}</small>}</>]),
           formatAccountTime(order.createdAt, timezone, shortDateTime),
-          <button type="button" className="workspace-row-detail" onClick={() => setDetail(order)}>详情</button>,
+          <button type="button" className="workspace-row-detail" onClick={() => setDetail(order)}>{t('billing.details')}</button>,
         ],
       }))} />}
     <ListContinuation {...panel} columns={columns} />
-    {detail && <Dialog title={'delta' in detail ? '流水详情' : '订单详情'} close={closeDetail} className="admin-detail">
+    {detail && <Dialog title={'delta' in detail ? t('billing.activity.details') : t('billing.order.details')} close={closeDetail} className="admin-detail">
       {'delta' in detail ? <dl className="log-fields">
-        <dt>类型</dt><dd>{balanceKindLabels[detail.kind]}</dd>
-        {admin && <><dt>账号 ID</dt><dd>{detail.accountId}</dd></>}
-        <dt>变动金额</dt><dd>{billingAmountLabel(detail.delta, detail.currency)}</dd>
-        <dt>变动后余额</dt><dd>{billingAmountLabel(detail.balanceAfter, detail.currency)}</dd>
-        {detail.modelAlias && <><dt>{toolKindLabels[detail.kind] ? '工具' : '模型'}</dt><dd>{detail.modelAlias}</dd></>}
-        {toolKindLabels[detail.kind] && <><dt>计费用量</dt><dd>{toolQuantityLabel(detail.kind, detail.quantity)}</dd></>}
-        {detail.reference && <><dt>关联记录</dt><dd>{detail.reference}</dd></>}
-        <dt>时间</dt><dd>{formatAccountTime(detail.createdAt, timezone)}</dd>
+        <dt>{t('billing.type')}</dt><dd>{balanceKindLabels()[detail.kind]}</dd>
+        {admin && <><dt>{t('billing.accountId')}</dt><dd>{detail.accountId}</dd></>}
+        <dt>{t('billing.activity.change')}</dt><dd>{billingAmountLabel(detail.delta, detail.currency)}</dd>
+        <dt>{t('billing.activity.newBalance')}</dt><dd>{billingAmountLabel(detail.balanceAfter, detail.currency)}</dd>
+        {detail.modelAlias && <><dt>{toolKindLabels[detail.kind] ? t('billing.tool') : t('billing.model')}</dt><dd>{detail.modelAlias}</dd></>}
+        {toolKindLabels[detail.kind] && <><dt>{t('billing.usage.billable')}</dt><dd>{toolQuantityLabel(detail.kind, detail.quantity)}</dd></>}
+        {detail.reference && <><dt>{t('billing.activity.related')}</dt><dd>{detail.reference}</dd></>}
+        <dt>{t('billing.time')}</dt><dd>{formatAccountTime(detail.createdAt, timezone)}</dd>
       </dl> : <OrderDetail order={detail} admin={admin} close={closeDetail} initialError={returnError} />}
     </Dialog>}
   </div>

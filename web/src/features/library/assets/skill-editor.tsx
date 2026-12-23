@@ -1,3 +1,5 @@
+import { useErrorMessage } from '../../../shared/errors/use-error-message'
+import { t } from '../../../shared/i18n'
 import { parentOf, manifest, useSkillFile, type Member, type SkillFileAction } from './use-skill-file'
 import { nameOf } from './asset-format'
 import { SkillFileTree } from './skill-file-tree'
@@ -5,7 +7,7 @@ import { SkillFilePreview } from './skill-file-preview'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { libraryRequest } from '../../../shared/api/transfers'
-import { checkHttpResponse, DisplayError, errorMessage } from '../../../shared/errors/errors'
+import { checkHttpResponse, DisplayError } from '../../../shared/errors/errors'
 import { LibraryOKFEditor } from '../../knowledge/page/okf-document'
 import { localMarkdownPath } from '../../documents/editor/markdown-path'
 import { Dialog } from '../../../shared/ui/dialog'
@@ -52,7 +54,7 @@ export function SkillEditor({
   const [manifestDirty,setManifestDirty] = useState(false)
   const [selection, select] = useState(manifest)
   const [directory, setDirectory] = useState('')
-  const [issue, setIssue] = useState('')
+  const [issue, setIssue] = useErrorMessage()
   const [op, setOp] = useState<SkillFileAction>()
   const [operations, setOperations] = useState<Change[]>([])
   const [reload, setReload] = useState(0)
@@ -74,14 +76,14 @@ export function SkillEditor({
   }
   useEffect(() => {
     const controller = new AbortController()
-    setIssue('')
+    setIssue(undefined)
     void libraryJSON<Skill>('skill', { id: node.id }, { signal: controller.signal })
       .then((data) => {
         if (controller.signal.aborted) return
         acceptSkill(data)
       })
       .catch((e) => {
-        if (!controller.signal.aborted) setIssue(errorMessage(e))
+        if (!controller.signal.aborted) setIssue(e)
       })
     return () => controller.abort()
   }, [node.id, reload])
@@ -98,9 +100,9 @@ export function SkillEditor({
 
   function namedPath(name: string, dir: string) {
     if (!name.trim() || name === '.' || name === '..' || name.includes('/') || name.includes('\\'))
-      throw new DisplayError('请输入有效的文件名')
+      throw new DisplayError(() => t('library.invalidName'))
     const path = [dir, name.trim()].filter(Boolean).join('/')
-    if (path === manifest || files.some((f) => f.path === path)) throw new DisplayError('该目录已有同名文件')
+    if (path === manifest || files.some((f) => f.path === path)) throw new DisplayError(() => t('library.duplicate'))
     return path
   }
 
@@ -115,7 +117,7 @@ export function SkillEditor({
       setFiles((prev) => [...prev, ...added])
       if (added[0]) activate(added[0].path)
     } catch (reason) {
-      setIssue(errorMessage(reason))
+      setIssue(reason)
     }
   }
 
@@ -137,14 +139,14 @@ export function SkillEditor({
         activate(path)
       }
       setOp(undefined)
-      setIssue('')
+      setIssue(undefined)
     } catch (e) {
-      setIssue(errorMessage(e))
+      setIssue(e)
     }
   }
 
   function remove(path: string) {
-    if (!window.confirm('删除「' + nameOf(path) + '」？')) return
+    if (!window.confirm(t('library.confirmDelete', { name: nameOf(path) }))) return
     if (files.some((f) => f.path === path && f.origin)) setOperations((prev) => [...prev, { path, remove: true }])
     setFiles((prev) => prev.filter((f) => f.path !== path && !f.path.startsWith(path + '/')))
     if (selection === path || selection.startsWith(path + '/')) activate(manifest)
@@ -154,7 +156,7 @@ export function SkillEditor({
   async function save() {
     if (!skill || busy) return
     setBusy(true)
-    setIssue('')
+    setIssue(undefined)
     try {
       const changes: Change[] = [...operations]
       for (const file of files) {
@@ -167,11 +169,11 @@ export function SkillEditor({
         mutation('PUT', { revision: skill.revision, changes })
       )
       if (response.status === 409 || response.status === 412)
-        throw new DisplayError('技能已在其他位置更新。请保留草稿后重新载入。')
+        throw new DisplayError(() => t('library.skillConflict'))
       acceptSkill(await checkHttpResponse(response).json())
       notifyLibraryChanged()
     } catch (e) {
-      setIssue(errorMessage(e))
+      setIssue(e)
     } finally {
       setBusy(false)
     }
@@ -185,7 +187,7 @@ export function SkillEditor({
   async function image(path: string,signal: AbortSignal) {
     const file = files.find(file => file.path === path)
     if (file?.blob) return file.blob
-    if (!file?.origin) throw new DisplayError('找不到图片')
+    if (!file?.origin) throw new DisplayError(() => t('library.imageMissing'))
     return checkHttpResponse(await libraryRequest('skill/file',{id:node.id,path:file.origin},{signal})).blob()
   }
   return (
@@ -197,7 +199,7 @@ export function SkillEditor({
           writable && dirty &&
           createPortal(
             <button className="primary" onClick={() => void save()} disabled={!dirty || busy}>
-              {busy ? '正在保存…' : '保存更改'}
+              {busy ? t('common.saving') : t('library.saveChanges')}
             </button>,
             actions
           )}
@@ -208,22 +210,20 @@ export function SkillEditor({
               <button
                 className="chip"
                 onClick={() => {
-                  if (!dirty || window.confirm('放弃草稿并重新载入？')) setReload((n) => n + 1)
+                  if (!dirty || window.confirm(t('library.discardDraft'))) setReload((n) => n + 1)
                 }}
-              >
-                重新载入
-              </button>
+              >{t('library.reloadDraft')}</button>
             </span>
           </div>
         )}
-        {!skill ? !issue && <p role="status">正在读取技能…</p> :
+        {!skill ? !issue && <p role="status">{t('library.loadingSkill')}</p> :
         <div className="md-document workspace-page" hidden={selection !== manifest}>
           <LibraryOKFEditor accountId={accountId} node={node} updated={updated} actions={selection === manifest ? actions : null}
             toolbar={selection === manifest ? toolbar : null} dirtyChanged={setManifestDirty} onLink={followLink} resources={{path:manifest,image}} />
         </div>}
         {selection === manifest ? null : /\.(?:md|markdown)$/i.test(selection) && (selected?.text !== undefined || text?.path === selection) ? (
           <div className="md-document workspace-page">
-            <Suspense fallback={<p role="status">正在打开编辑器…</p>}>
+            <Suspense fallback={<p role="status">{t('documents.openingEditor')}</p>}>
               <MarkdownEditor key={skill?.revision + ':' + selection} editable={writable} toolbar={toolbar}
                 onLink={followLink} file={{name:nameOf(selection), path:selection, label:selection, image,
                   source:selected?.text ?? text?.value ?? '', change:write => changeFile(selection,write())}} />
@@ -241,22 +241,18 @@ export function SkillEditor({
         ) : binary?.path === selection ? (
           <SkillFilePreview binary={binary} zoomActions={zoomActions} setIssue={setIssue} />
         ) : (
-          <p role="status">正在读取文件…</p>
+          <p role="status">{t('library.loadingFile')}</p>
         )}
       </section>
       {op && (
         <Dialog
-          title={op.type === 'actions' ? nameOf(op.path) : op.type === 'rename' ? '重命名' : '新建文本文件'}
+          title={op.type === 'actions' ? nameOf(op.path) : op.type === 'rename' ? t('common.rename') : t('library.newText')}
           close={() => setOp(undefined)}
         >
           {op.type === 'actions' ? (
             <>
-              <button className="nav-row" onClick={() => setOp({ ...op, type: 'rename' })}>
-                重命名
-              </button>
-              <button className="nav-row" onClick={() => remove(op.path)}>
-                删除
-              </button>
+              <button className="nav-row" onClick={() => setOp({ ...op, type: 'rename' })}>{t('common.rename')}</button>
+              <button className="nav-row" onClick={() => remove(op.path)}>{t('common.delete')}</button>
             </>
           ) : (
             <form
@@ -267,11 +263,11 @@ export function SkillEditor({
               }}
             >
               <label>
-                文件名
+                {t('library.fileName')}
                 <input autoFocus name="name" required defaultValue={op.type === 'rename' ? nameOf(op.path) : ''} />
               </label>
               {issue && <p role="alert">{issue}</p>}
-              <button className="primary">确认</button>
+              <button className="primary">{t('common.confirm')}</button>
             </form>
           )}
         </Dialog>

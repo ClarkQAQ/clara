@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { useState } from 'react'
 import type { Automation } from '../../rpc/cloud/v1/integrations_pb'
 import { DotsIcon, EditIcon, PauseIcon, PlayIcon, TrashIcon } from '../../shared/ui/openai-icons'
@@ -19,16 +20,16 @@ export function AutomationMenu({ item, label, store, edit }: {
   }
 
   const items: SidebarMenuItem[] = [
-    { id: 'toggle', label: item.enabled ? '暂停' : '继续', icon: item.enabled ? <PauseIcon /> : <PlayIcon />, action: action(() => void store.toggle(item)) },
+    { id: 'toggle', label: item.enabled ? t('common.pause') : t('common.resume'), icon: item.enabled ? <PauseIcon /> : <PlayIcon />, action: action(() => void store.toggle(item)) },
   ]
   if ((item.trigger.case ?? 'cron') === 'cron') {
-    items.push({ id: 'run', label: '立即运行', icon: <PlayIcon />, action: action(() => void store.run(item)) })
+    items.push({ id: 'run', label: t('automations.runNow'), icon: <PlayIcon />, action: action(() => void store.run(item)) })
   }
-  items.push({ id: 'edit', label: '编辑', icon: <EditIcon />, action: action(edit) })
-  items.push({ id: 'delete', label: '删除', icon: <TrashIcon />, danger: true, separated: true, action: action(() => store.remove(item)) })
+  items.push({ id: 'edit', label: t('common.edit'), icon: <EditIcon />, action: action(edit) })
+  items.push({ id: 'delete', label: t('common.delete'), icon: <TrashIcon />, danger: true, separated: true, action: action(() => store.remove(item)) })
 
   return <>
-    <TooltipButton className="icon automation-rule-menu" label={label} tooltip="任务选项" aria-haspopup="menu"
+    <TooltipButton className="icon automation-rule-menu" label={label} tooltip={t('automations.options')} aria-haspopup="menu"
       aria-expanded={!!anchor} disabled={store.busy} onClick={event => setAnchor(anchor ? undefined : event.currentTarget)}>
       <DotsIcon />
     </TooltipButton>

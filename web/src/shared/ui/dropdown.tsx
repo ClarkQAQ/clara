@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { Check, ChevronDown, Search } from 'lucide-react'
 import { errorMessage } from '../errors/errors'
@@ -17,7 +18,7 @@ export function useDropdownOptions(open:boolean,query:string,sourceKey:string,lo
   const read=useRef(load)
   read.current=load
   const request=useRef<AbortController>(null)
-  const [state,setState]=useState<{key:string;options:DropdownOption[];next?:number;total?:number;error?:string;busy:boolean}>()
+  const [state,setState]=useState<{key:string;options:DropdownOption[];next?:number;total?:number;failure?:unknown;busy:boolean}>()
   const key=JSON.stringify([sourceKey,query])
   const current=state?.key===key?state:undefined
   const remote=!!load
@@ -38,7 +39,7 @@ export function useDropdownOptions(open:boolean,query:string,sourceKey:string,lo
       })
     } catch(reason) {
       if(!controller.signal.aborted)setState(previous=>({key,options:previous?.key===key?previous.options:[],
-        next:offset,error:errorMessage(reason),busy:false}))
+        next:offset,failure:reason,busy:false}))
     } finally {
       if(request.current===controller)request.current=null
     }
@@ -55,7 +56,7 @@ export function useDropdownOptions(open:boolean,query:string,sourceKey:string,lo
     }
   },[key,open,remote])
   return {
-    options:current?.options??[],total:current?.total,error:current?.error,busy:open&&remote&&(!current||current.busy),
+    options:current?.options??[],total:current?.total,error:current?.failure ? errorMessage(current.failure) : undefined,busy:open&&remote&&(!current||current.busy),
     more:current?.next!==undefined && !current.busy?()=>void fetchPage(current.next!):undefined,
   }
 }
@@ -164,10 +165,10 @@ export function DropdownItems({id,options,index,select,selected,multiple=false,l
         tabIndex={-1} data-active={i===index} onPointerDown={event=>event.preventDefault()}
         onClick={()=>select(option)}><span>{option.label}</span>{selected===option.value && <Check />}</button>)}
     </div>
-    {loading && <p role="status">正在加载…</p>}
+    {loading && <p role="status">{t('library.loading')}</p>}
     {error && <p className="error" role="alert">{error}</p>}
-    {!options.length && !loading && !error && <p className="subtle">没有匹配选项</p>}
-    {more && <button className="dropdown-more" type="button" onClick={more}>{error?'重试':'加载更多'}</button>}
+    {!options.length && !loading && !error && <p className="subtle">{t('shared.noMatches')}</p>}
+    {more && <button className="dropdown-more" type="button" onClick={more}>{error?t('common.retry'):t('knowledge.loadMore')}</button>}
   </div>
 }
 
@@ -238,9 +239,9 @@ function SearchableSelect({id:controlId,label,selected,placeholder,options,sourc
       {!compact && <span>{selected?.label||placeholder}</span>}<ChevronDown aria-hidden="true" />
     </button>
     {open && !disabled && <FloatingOptions anchor={trigger} root={root} close={()=>setOpen(false)} id={id+'-popup'} label={label} minWidth={compact?300:176}>
-      <label className="dropdown-search"><Search aria-hidden="true" /><input ref={input} role="combobox" aria-label={'搜索'+label}
+      <label className="dropdown-search"><Search aria-hidden="true" /><input ref={input} role="combobox" aria-label={t('shared.search', { label })}
         aria-expanded="true" aria-controls={id} aria-autocomplete="list" aria-activedescendant={choices.length?id+'-'+active:undefined}
-        value={query} maxLength={255} autoComplete="off" placeholder="搜索选项" onChange={event=>{setQuery(event.target.value);setIndex(0)}}
+        value={query} maxLength={255} autoComplete="off" placeholder={t('shared.searchOptions')} onChange={event=>{setQuery(event.target.value);setIndex(0)}}
         onKeyDown={event=>dropdownKey(event,active,choices.length,setIndex,index=>pick(choices[index]),()=>{
           setOpen(false)
           if(event.key==='Escape')trigger.current?.focus({preventScroll:true})

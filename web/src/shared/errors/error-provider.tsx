@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
@@ -11,7 +12,7 @@ const DialogContext = createContext<RegisterDialog | null>(null)
 const ActiveDialogContext = createContext<HTMLDialogElement | null>(null)
 
 export function ErrorProvider({ children }: {children: ReactNode}) {
-  const [errors, setErrors] = useState<string[]>([])
+  const [errors, setErrors] = useState<unknown[]>([])
   const region = useRef<HTMLDivElement>(null)
   const [dialogs, setDialogs] = useState<HTMLDialogElement[]>([])
   const activeDialog = dialogs.at(-1) ?? null
@@ -23,7 +24,7 @@ export function ErrorProvider({ children }: {children: ReactNode}) {
   const report = useCallback<ErrorReporter>(reason => {
     const message = errorMessage(reason)
     if (!message) return
-    setErrors(current => current.includes(message) ? [...current] : [...current, message].slice(-3))
+    setErrors(current => current.some(item => errorMessage(item) === message) ? current : [...current, reason].slice(-3))
   }, [])
 
   useLayoutEffect(() => {
@@ -37,11 +38,11 @@ export function ErrorProvider({ children }: {children: ReactNode}) {
     <DialogContext.Provider value={registerDialog}>
       <ActiveDialogContext.Provider value={activeDialog}>{children}</ActiveDialogContext.Provider>
     </DialogContext.Provider>
-    {createPortal(<div ref={region} className="global-errors" popover="manual" aria-label="错误提示">
-      {errors.map(message => <div className="global-error" role="alert" key={message}>
-        <span>{message}</span>
-        <button type="button" className="icon" aria-label="关闭错误" title="关闭错误"
-          onClick={() => setErrors(current => current.filter(item => item !== message))}><X /></button>
+    {createPortal(<div ref={region} className="global-errors" popover="manual" aria-label={t('shared.errors')}>
+      {errors.map(reason => <div className="global-error" role="alert" key={errorMessage(reason)}>
+        <span>{errorMessage(reason)}</span>
+        <button type="button" className="icon" aria-label={t('shared.dismissError')} title={t('shared.dismissError')}
+          onClick={() => setErrors(current => current.filter(item => item !== reason))}><X /></button>
       </div>)}
     </div>, portalTarget)}
   </ErrorContext.Provider>

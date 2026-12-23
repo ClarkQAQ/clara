@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useEffect, useRef, useState } from 'react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { RefreshCw } from 'lucide-react'
@@ -61,43 +62,43 @@ export function ConversationContext({ id, choice, close }: { id: string; choice:
     }
   }
 
-  return <Dialog title="上下文" className="conversation-context" close={close} headerActions={<>
-      <TooltipButton label="刷新上下文" className="icon" disabled={busy} onClick={refreshSnapshot}><RefreshCw aria-hidden="true" /></TooltipButton>
-      {data && <CopyAction label="复制诊断摘要" text={diagnosticSummary(data, timezone)} report={report} />}
+  return <Dialog title={t('chat.context.title')} className="conversation-context" close={close} headerActions={<>
+      <TooltipButton label={t('chat.context.refresh')} className="icon" disabled={busy} onClick={refreshSnapshot}><RefreshCw aria-hidden="true" /></TooltipButton>
+      {data && <CopyAction label={t('chat.context.copy')} text={diagnosticSummary(data, timezone)} report={report} />}
     </>}>
-    <div className="context-content" tabIndex={0} role="region" aria-label="上下文详情">
+    <div className="context-content" tabIndex={0} role="region" aria-label={t('chat.context.details')}>
       <PanelStatus busy={busy} error={error} refresh={refreshSnapshot} />
       {data && <div className="context-sections" key={String(data.capturedAt)}>
-        <ContextSection title="运行参数"><Metrics rows={runtimeMetrics(data, timezone)} /></ContextSection>
-        <ContextSection title="最近一轮用量">
+        <ContextSection title={t('chat.context.params')}><Metrics rows={runtimeMetrics(data, timezone)} /></ContextSection>
+        <ContextSection title={t('chat.usage.previous')}>
           {data.recentUsage && <Metrics rows={usageMetrics(data.recentUsage)} />}
           {usageNotes(data.recentUsage, timezone).map(note => <p className="context-note" key={note}>{note}</p>)}
           {data.lastPrefix && <div className="context-group">
-            <Disclosure label="上次请求的本地前缀估算" meta={number(data.lastPrefix.matchingTokens) + ' Token'}>
+            <Disclosure label={t('chat.context.estimate')} meta={t('chat.context.tokens', { count: number(data.lastPrefix.matchingTokens) })}>
               <Metrics rows={prefixMetrics(data.lastPrefix)} />
             </Disclosure>
           </div>}
         </ContextSection>
         <PromptSections prompts={data.prompts} total={data.messageCount} />
-        <ContextSection title="消息时序" meta={number(data.messageCount) + ' 条'}>
-          {data.truncated && <p className="context-note">部分内容已截断。</p>}
-          {!timeline.length && <p className="context-note">暂无上下文消息。</p>}
+        <ContextSection title={t('chat.context.timeline')} meta={t('chat.context.messages', { count: number(data.messageCount) })}>
+          {data.truncated && <p className="context-note">{t('chat.context.truncated')}</p>}
+          {!timeline.length && <p className="context-note">{t('chat.context.noMessages')}</p>}
           {pageError === 'expired' ? <div className="context-page" role="status">
-            <span>上下文已更新，请刷新后查看更早的消息。</span>
-            <button type="button" className="chip" onClick={refreshSnapshot}>刷新</button>
+            <span>{t('chat.context.changed')}</span>
+            <button type="button" className="chip" onClick={refreshSnapshot}>{t('common.refresh')}</button>
           </div> : !!before && <div className="context-page">
-            {pageError && <span role="status">读取消息失败，请重试。</span>}
+            {pageError && <span role="status">{t('chat.context.retry')}</span>}
             <button type="button" className="chip" disabled={busy || pageBusy || !!error}
-              onClick={() => void loadOlder()}>{pageBusy ? '正在加载…' : '加载更早的消息'}</button>
+              onClick={() => void loadOlder()}>{pageBusy ? t('chat.composer.loading') : t('chat.context.earlier')}</button>
           </div>}
           {timeline.length > 0 && <ol className="context-timeline" role="list" aria-busy={pageBusy}>
             {timeline.map(row => 'message' in row ? <ContextMessage key={String(row.message.index)} message={row.message} />
               : <PromptInjection key={'prompt-' + row.before} changes={row.changes} tail={row.before > data.messageCount} />)}
           </ol>}
         </ContextSection>
-        <ContextSection title="工具">
+        <ContextSection title={t('chat.context.tools')}>
           {data.tools.length ? <div className="context-group">
-            <Disclosure label="工具清单" meta={number(BigInt(data.tools.length)) + ' 个'}>
+            <Disclosure label={t('chat.context.catalog')} meta={t('chat.context.toolCount', { count: number(BigInt(data.tools.length)) })}>
               <div className="context-group">
                 {data.tools.map(tool => <Disclosure key={tool.name} label={<code>{tool.name}</code>}>
                   {tool.description && <p className="context-text">{tool.description}</p>}
@@ -105,7 +106,7 @@ export function ConversationContext({ id, choice, close }: { id: string; choice:
                 </Disclosure>)}
               </div>
             </Disclosure>
-          </div> : <p className="context-note">没有可用的工具。</p>}
+          </div> : <p className="context-note">{t('chat.context.noTools')}</p>}
         </ContextSection>
       </div>}
     </div>

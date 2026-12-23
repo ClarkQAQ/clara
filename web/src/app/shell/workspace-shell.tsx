@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { useLimits } from '../../shared/api/limits'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { Bookmark } from 'lucide-react'
@@ -58,9 +59,9 @@ export function Shell(props: ShellProps) {
 }
 
 function retentionLabel(ms: number) {
-  if (ms % 3600000 === 0) return (ms / 3600000) + ' 小时'
-  if (ms % 60000 === 0) return (ms / 60000) + ' 分钟'
-  return (ms / 1000) + ' 秒'
+  if (ms % 3600000 === 0) return t('app.hours', { count: (ms / 3600000) })
+  if (ms % 60000 === 0) return t('app.minutes', { count: (ms / 60000) })
+  return t('app.seconds', { count: (ms / 1000) })
 }
 
 function WorkspaceShell(props: ShellProps & {workspace: ReturnType<typeof useConversationWorkspace>}) {
@@ -187,7 +188,7 @@ function WorkspaceShell(props: ShellProps & {workspace: ReturnType<typeof useCon
 
   function openReferencedChat(id: string) {
     if (workspaceReady && !conversations.some(item => item.id === id)) {
-      report(new DisplayError('引用的聊天已不存在或无法访问。'))
+      report(new DisplayError(() => t('app.chatUnavailable')))
       return false
     }
     return choose('chat', id)
@@ -229,7 +230,7 @@ function WorkspaceShell(props: ShellProps & {workspace: ReturnType<typeof useCon
       if (clara) return choose('chat', clara.id)
       if (viewPlans) return viewPlans()
       const result = await api.getClara({}).then(result => ({conversation: result.presentation}))
-      if (!result.conversation) throw new DisplayError(`无法打开 ${personalAgentName}`)
+      if (!result.conversation) throw new DisplayError(() => t('app.openFailed', { name: personalAgentName }))
       if (origin === navigationVersion.current) choose('chat', result.conversation.id, result.conversation)
     } catch (reason) { report(reason) }
   }
@@ -259,7 +260,7 @@ function WorkspaceShell(props: ShellProps & {workspace: ReturnType<typeof useCon
     onSend={start} catalog={catalog} choice={modelChoice} refreshCatalog={refreshCatalog} changeModel={changeModel}
     draft={home}
     report={report} busy={dock ? dockChat.sending || !workspaceReady : sendingDraft === homeDraft}
-    placeholder={dock ? dockPlaceholder : '发送消息'}
+    placeholder={dock ? dockPlaceholder : t('app.send')}
     openChatSearch={openChatSearch} plan={{enabled: dock ? dockChat.plan : homePlanMode, toggle: enabled => {
       if (dock) updateDock(value => ({...value, plan: enabled}))
       else setPlannedHomeDraft({draft: homeDraft, enabled})
@@ -271,7 +272,7 @@ function WorkspaceShell(props: ShellProps & {workspace: ReturnType<typeof useCon
 
   return <PersonalAgentNameContext value={personalAgentName}><SharedClaraFaceProvider><div className={'shell ' + (!sidebar && !managementOpen ? 'collapsed ' : '') + (drawer ? 'drawer-open' : '')}
     data-page={page} data-management={managementOpen || undefined} data-file-view={!!viewer.id || undefined}>
-    {drawer && <button className="veil" aria-label="关闭导航" onClick={() => {
+    {drawer && <button className="veil" aria-label={t('app.closeNavigation')} onClick={() => {
       setRailMenu(undefined)
       closeDrawer()
     }} />}
@@ -282,15 +283,15 @@ function WorkspaceShell(props: ShellProps & {workspace: ReturnType<typeof useCon
       openClara={openClara} titlePending={titlePending} setRenameItem={setRenameItem} logout={logout} />
     <main ref={main} className="main" inert={drawer}>
       {managementOpen ? <header className="topbar management-topbar" data-subpage={settingsSubpage || undefined}>
-        <IconButton className="icon nav-open" ref={navButton} label="展开导航" aria-controls="workspace-sidebar"
+        <IconButton className="icon nav-open" ref={navButton} label={t('app.openNavigation')} aria-controls="workspace-sidebar"
           aria-expanded={drawer} onClick={toggleSidebar}><SidebarIcon /></IconButton>
         {settingsSubpage ? <button type="button" className="settings-subpage-return" onClick={() => openSetting('security')}>
-          <ArrowLeftIcon aria-hidden="true" />返回
+          <ArrowLeftIcon aria-hidden="true" />{t('app.back')}
         </button> : <button type="button" className="management-return" onClick={returnToApp}>
-          <ArrowLeftIcon aria-hidden="true" />返回应用
+          <ArrowLeftIcon aria-hidden="true" />{t('app.backToApp')}
         </button>}
       </header> : <header className="topbar" data-clara={mobileClara || undefined}>
-        <IconButton className="icon nav-open" ref={navButton} label="展开导航" aria-controls="workspace-sidebar"
+        <IconButton className="icon nav-open" ref={navButton} label={t('app.openNavigation')} aria-controls="workspace-sidebar"
           aria-expanded={mobile ? drawer : sidebar} onClick={toggleSidebar}><SidebarIcon /></IconButton>
         {mobileClara ? <div className="clara-topbar-slot" ref={setClaraTopbar} /> : <>
           {page==='chat' && current && project && <ProjectIcon project={project} className="topbar-project-icon" />}
@@ -298,13 +299,13 @@ function WorkspaceShell(props: ShellProps & {workspace: ReturnType<typeof useCon
             page === 'chat' && <span className="topbar-title" data-title-pending={current && titlePending(current.id) || undefined}>
             {current?.clara ? '' : current?.title}
           </span>}
-          {page==='chat' && temporaryChat && <span className="temporary-label"><TemporaryChatIcon />临时聊天</span>}
+          {page==='chat' && temporaryChat && <span className="temporary-label"><TemporaryChatIcon />{t('app.temporaryChat')}</span>}
           {page !== 'spaces' && <div className="topbar-spacer" />}
           {page === 'chat' && temporaryPersonalization && <TemporaryPersonalization {...temporaryPersonalization}
             onSelect={selectTemporaryPersonalization} />}
-          {page==='chat' && !active && !draftProject && !current && <IconButton className="icon temporary-toggle" label="临时聊天"
-            tooltip={temporaryMode ? '退出临时聊天' : '临时聊天'} aria-pressed={temporaryMode} onClick={toggleTemporary}><TemporaryChatIcon /></IconButton>}
-          {page==='chat' && temporaryChat && <IconButton label="保存聊天" disabled={savingTemporary} onClick={() => void saveTemporary()}><Bookmark /></IconButton>}
+          {page==='chat' && !active && !draftProject && !current && <IconButton className="icon temporary-toggle" label={t('app.temporaryChat')}
+            tooltip={temporaryMode ? t('app.exitTemporary') : t('app.temporaryChat')} aria-pressed={temporaryMode} onClick={toggleTemporary}><TemporaryChatIcon /></IconButton>}
+          {page==='chat' && temporaryChat && <IconButton label={t('app.saveChat')} disabled={savingTemporary} onClick={() => void saveTemporary()}><Bookmark /></IconButton>}
         </>}
       </header>}
       <WorkspacePages shell={props} routes={routes} dockState={dockState} page={page}
@@ -332,31 +333,31 @@ function WorkspaceShell(props: ShellProps & {workspace: ReturnType<typeof useCon
           onKnowledgeChange={() => refreshKnowledgeDirectory()}
           visible={foreground && !drawer && !search && chatOpen && (chat.temporary || currentChat === chat.id)} markRead={markRead} /> :
         dock ? <div className="knowledge-chat-draft">{dockChat.selectedId === undefined
-          ? <p className="knowledge-chat-loading" role="status">正在读取聊天…</p>
+          ? <p className="knowledge-chat-loading" role="status">{t('app.loadingChat')}</p>
           : <div className="home-compose">{homeComposer}</div>}</div> :
-        active ? <div className="empty-main"><p>{workspaceReady ? '会话已不存在' : '正在读取会话'}</p>
-          <button className="chip" onClick={() => choose('chat')}>返回主页</button></div> :
+        active ? <div className="empty-main"><p>{workspaceReady ? t('app.chatMissing') : t('app.loadingConversation')}</p>
+          <button className="chip" onClick={() => choose('chat')}>{t('app.home')}</button></div> :
           ordinaryHome ? <ChatHome {...homeGreeting}>{homeComposer}</ChatHome> :
           <>
             <section className="home temporary-home">
               {temporaryMode && <div className="temporary-intro">
-                <h1>临时聊天</h1>
-                <p>离开或刷新时，未保存的临时聊天将结束。</p>
+                <h1>{t('app.temporaryChat')}</h1>
+                <p>{t('app.temporaryEnd')}</p>
               </div>}
               <div className="home-compose">{homeComposer}</div>
             </section>
-            {temporaryMode && <p className="temporary-retention">未保存的临时聊天闲置满 {retentionLabel(temporary_ttl)}后，服务器会定期清理聊天记录。</p>}
+            {temporaryMode && <p className="temporary-retention">{t('app.temporaryRetention', { duration: retentionLabel(temporary_ttl) })}</p>}
           </>}</KnowledgeChatWindow>
       </ComposerEnvironment>
       </InlineNavigation>
       <WorkspaceUploads accountId={account.id} />
     </main>
     <ReplyNotices notices={notices} conversations={conversations} open={id => choose('chat', id)} dismiss={dismiss} />
-    {renameItem && <Dialog title="重命名会话" close={()=>setRenameItem(undefined)}><form className="work-form" onSubmit={event=>{
+    {renameItem && <Dialog title={t('app.renameChat')} close={()=>setRenameItem(undefined)}><form className="work-form" onSubmit={event=>{
       event.preventDefault()
       const title=String(new FormData(event.currentTarget).get('title'))
       void api.updateConversation({id:renameItem.id,title}).then(()=>setRenameItem(undefined)).catch(report)
-    }}><input aria-label="会话名称" name="title" defaultValue={renameItem.title} required maxLength={120} /><button className="primary">保存</button></form></Dialog>}
+    }}><input aria-label={t('app.chatName')} name="title" defaultValue={renameItem.title} required maxLength={120} /><button className="primary">{t('common.save')}</button></form></Dialog>}
     {search && <ChatSearch conversations={conversations} projects={projects?.groups ?? []} close={() => setSearch(false)}
       openConversation={id => choose('chat', id)} openProject={newProjectChat} openSpace={openSpace}
       openFolder={openLibraryFolder} />}

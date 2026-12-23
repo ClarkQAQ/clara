@@ -1,11 +1,12 @@
+import { t } from '../../shared/i18n'
 import { useId, useState } from 'react'
 import { ChevronDownIcon } from '../../shared/ui/openai-icons'
 import { SidebarMenu } from '../../shared/ui/sidebar-menu'
 
 const choices = [
-  {enabled: true, label: '个性化', description: '自动使用重要记忆、全局指令和技能'},
-  {enabled: false, label: '不个性化', description: '跳过重要记忆、全局指令和自动加载的技能，仍可手动选用技能'},
-]
+  {enabled: true, label: 'chat.personalization.on', description: 'chat.personalization.onHint'},
+  {enabled: false, label: 'chat.personalization.off', description: 'chat.personalization.offHint'},
+] as const
 
 export function TemporaryPersonalization({enabled, locked, onSelect}: {
   enabled: boolean
@@ -14,7 +15,7 @@ export function TemporaryPersonalization({enabled, locked, onSelect}: {
 }) {
   const id = useId()
   const [menu, setMenu] = useState<{anchor: HTMLButtonElement; open: boolean}>()
-  const label = enabled ? '个性化' : '不个性化'
+  const label = enabled ? t('chat.personalization.on') : t('chat.personalization.off')
 
   if (locked) return <span className="temporary-personalization">{label}</span>
 
@@ -23,7 +24,7 @@ export function TemporaryPersonalization({enabled, locked, onSelect}: {
   }
 
   return <>
-    <button type="button" className="temporary-personalization" aria-label={`聊天个性化：${label}`} aria-haspopup="menu"
+    <button type="button" className="temporary-personalization" aria-label={t('chat.personalization.value', { label })} aria-haspopup="menu"
       aria-expanded={menu?.open ?? false} aria-controls={menu ? id : undefined}
       onClick={event => setMenu({anchor: event.currentTarget, open: !menu?.open})}
       onKeyDown={event => {
@@ -33,9 +34,9 @@ export function TemporaryPersonalization({enabled, locked, onSelect}: {
       }}>
       {label}<ChevronDownIcon aria-hidden="true" />
     </button>
-    {menu && <SidebarMenu anchor={menu.anchor} id={id} label="聊天个性化" align="end" open={menu.open}
+    {menu && <SidebarMenu anchor={menu.anchor} id={id} label={t('chat.personalization.title')} align="end" open={menu.open}
       className="temporary-personalization-menu" close={closeMenu} items={choices.map(choice => ({
-        id: choice.enabled ? 'on' : 'off', label: choice.label, description: choice.description, checked: choice.enabled === enabled,
+        id: choice.enabled ? 'on' : 'off', label: t(choice.label), description: t(choice.description), checked: choice.enabled === enabled,
         action: () => {
           closeMenu()
           onSelect(choice.enabled)

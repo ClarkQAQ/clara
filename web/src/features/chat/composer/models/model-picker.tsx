@@ -1,3 +1,4 @@
+import { t } from '../../../../shared/i18n'
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type Ref } from 'react'
 import { Check, ChevronRight, Infinity as InfinityIcon, RotateCcw, Zap } from 'lucide-react'
 import { ChevronDownIcon, SettingsSliderIcon } from '../../../../shared/ui/openai-icons'
@@ -95,8 +96,8 @@ function EffortSlider({steps, value, modes, effort, commit, preview}: {
     }}
     onPointerMove={move} onPointerUp={event => finish(event)}
     onPointerCancel={event => finish(event,true)} onLostPointerCapture={event => finish(event,true)}>
-    <div ref={slider} tabIndex={0} role="slider" className="effort-scale" aria-label="推理强度"
-      aria-valuemin={0} aria-valuemax={last} aria-valuenow={index} aria-valuetext={persistent ? '持续' : steps[index].label}
+    <div ref={slider} tabIndex={0} role="slider" className="effort-scale" aria-label={t('chat.model.effort')}
+      aria-valuemin={0} aria-valuemax={last} aria-valuenow={index} aria-valuetext={persistent ? t('chat.model.persistent') : steps[index].label}
       onKeyDown={event => {
         let next = index
         switch (event.key) {
@@ -119,7 +120,7 @@ function EffortSlider({steps, value, modes, effort, commit, preview}: {
       </div>
       <span className="effort-thumb" aria-hidden="true" />
     </div>
-    {modes.persistent && <button type="button" className="effort-infinity" aria-label="持续模式" aria-pressed={persistent}
+    {modes.persistent && <button type="button" className="effort-infinity" aria-label={t('chat.model.persistentMode')} aria-pressed={persistent}
       onClick={event => {if (event.detail === 0) togglePersistent()}}><InfinityIcon /></button>}
   </div>
 }
@@ -139,8 +140,8 @@ export function ModelPicker({ref,catalog,choice,change,refresh,onTriggerOpen,ico
   const levels = pickerLevels(model, modes)
   const selected = choice.runtimeMode || choice.effort
   const value = draft ?? selected
-  const label = (level:string) => level==='persistent' ? '持续' : levels.find(item=>item.level===level)?.label
-  const title = model?.displayName || alias || '选择模型'
+  const label = (level:string) => level==='persistent' ? t('chat.model.persistent') : levels.find(item=>item.level===level)?.label
+  const title = model?.displayName || alias || t('chat.composer.selectModel')
 
   function close() { setOpen(undefined); setDraft(undefined) }
   function show() { refresh(); setOpen('current') }
@@ -168,8 +169,8 @@ export function ModelPicker({ref,catalog,choice,change,refresh,onTriggerOpen,ico
     void change({...choice,runtimeMode,effort:runtimeMode ? choice.effort : level}).catch(()=>{})
   }
   return <div className="model-anchor" ref={anchor} data-mode={choice.runtimeMode}>
-    <TooltipButton ref={trigger} className="model-trigger" data-icon-only={iconOnly || undefined} label="选择模型"
-      tooltip={iconOnly ? title : '选择模型和推理强度'} tooltipDetail={iconOnly ? label(selected) : undefined} aria-expanded={!!open}
+    <TooltipButton ref={trigger} className="model-trigger" data-icon-only={iconOnly || undefined} label={t('chat.composer.selectModel')}
+      tooltip={iconOnly ? title : t('chat.model.choose')} tooltipDetail={iconOnly ? label(selected) : undefined} aria-expanded={!!open}
       onFocus={event=>{if(open)event.preventDefault()}} onPointerEnter={event=>{if(open)event.preventDefault()}}
       onClick={()=>{if(open) close(); else {onTriggerOpen?.(); show()}}}>
       {iconOnly ? <SettingsSliderIcon /> : <>
@@ -178,23 +179,23 @@ export function ModelPicker({ref,catalog,choice,change,refresh,onTriggerOpen,ico
         <ChevronDownIcon />
       </>}
     </TooltipButton>
-    {open==='current' && levels.length>0 && <div ref={panel} tabIndex={-1} className="model-popover effort-popover" role="group" aria-label="推理强度"
+    {open==='current' && levels.length>0 && <div ref={panel} tabIndex={-1} className="model-popover effort-popover" role="group" aria-label={t('chat.model.effort')}
       data-level={value} data-special={value==='ultra'||value==='persistent'}>
       <div className="effort-heading">
         <Zap className="effort-mark" aria-hidden="true" />
-        <button type="button" className="effort-title" aria-label={'切换模型 '+title}
+        <button type="button" className="effort-title" aria-label={t('chat.model.switch', { title })}
           onClick={()=>{focusPanel.current = true; setOpen('models')}}>
-          <strong>{label(value) || '默认强度'}</strong>
+          <strong>{label(value) || t('chat.model.default')}</strong>
           <span className="effort-model"><span>{title}</span><ChevronRight /></span>
-          {modes.persistent && <span className="effort-hold-hint">按住以启用</span>}
+          {modes.persistent && <span className="effort-hold-hint">{t('chat.model.hold')}</span>}
         </button>
-        <TooltipButton className="icon effort-reset" label="恢复默认推理强度" disabled={!selected}
+        <TooltipButton className="icon effort-reset" label={t('chat.model.reset')} disabled={!selected}
           onClick={()=>commit('')}><RotateCcw /></TooltipButton>
       </div>
       <EffortSlider steps={levels} value={value} modes={modes} effort={choice.effort} preview={setDraft} commit={commit} />
     </div>}
-    {(open==='models' || (open==='current' && !levels.length)) && <div ref={panel} tabIndex={-1} className="model-popover model-list" role="group" aria-label="模型目录">
-      <p>选择模型</p>
+    {(open==='models' || (open==='current' && !levels.length)) && <div ref={panel} tabIndex={-1} className="model-popover model-list" role="group" aria-label={t('chat.model.catalog')}>
+      <p>{t('chat.composer.selectModel')}</p>
       {catalog?.models.map(item=><button type="button" className="nav-row" key={item.alias} aria-pressed={alias===item.alias}
         onClick={()=>{
           close()
@@ -202,7 +203,7 @@ export function ModelPicker({ref,catalog,choice,change,refresh,onTriggerOpen,ico
           void change({...choice,alias:item.alias,effort:alias===item.alias ? choice.effort : ''}).catch(()=>{})
         }}>
         <span>{item.displayName||item.alias}</span>{alias===item.alias && <Check aria-hidden="true" />}</button>)}
-      {!catalog?.models.length && <p>暂无可用模型</p>}
+      {!catalog?.models.length && <p>{t('chat.model.empty')}</p>}
     </div>}
   </div>
 }

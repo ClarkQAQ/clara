@@ -49,8 +49,9 @@ for (const line of source.split('\n')) {
   const chinese = zh[key] ?? derivedZh[key]
   const english = en[key] ?? derivedEn[key]
   const name = chinese?.tts?.[0] ?? englishName
+  // The picker uses the first keyword as the English display name.
   const keywords = [...new Set([englishName, ...(english?.default ?? []), ...(chinese?.default ?? [])])]
-    .filter(keyword => keyword !== name)
+    .filter((keyword, index) => index === 0 || keyword !== name)
   group.entries.push({emoji, name, keywords})
 }
 
@@ -69,5 +70,5 @@ const encodedAliases = JSON.stringify(aliases, null, 2)
 const catalog = `{"emoji":${JSON.stringify([...preferred.values()], null, 2)},"aliases":${encodedAliases}}\n`
 const pickerCatalog = `{"groups":[\n${encodedGroups.join(',\n')}\n],"aliases":${encodedAliases}}\n`
 await writeFile(new URL('catalog.json', import.meta.url), catalog)
-await writeFile(new URL('../../web/src/features/personal-agent/reactions/emoji-catalog.zh-CN.json', import.meta.url), pickerCatalog)
+await writeFile(new URL('../../web/src/features/personal-agent/reactions/emoji-catalog.json', import.meta.url), pickerCatalog)
 await writeFile(new URL('LICENSE', import.meta.url), license)

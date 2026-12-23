@@ -1,19 +1,19 @@
+import { locale, t } from '../../../shared/i18n'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { api } from '../../../shared/api/api'
 import type { ModelChoice } from './models/reasoning'
 import type { ConversationContextUsage, GetConversationContextResponse } from '../../../rpc/cloud/v1/conversations_pb'
 import './composer-context-usage.css'
 
-const count = new Intl.NumberFormat('zh-CN')
-const percent = new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 1 })
-const label = '上下文用量'
-const tokens = (value?: bigint) => value === undefined ? '—' : count.format(value)
+const tokens = (value?: bigint) => value === undefined ? '—' : value.toLocaleString(locale())
 
 type Summary = { key: string; data: GetConversationContextResponse }
 
 export function ComposerContextUsage({ conversation, choice, homeLimit, revision, onPin }: {
   conversation?: string; choice: ModelChoice; homeLimit?: bigint; revision?: string; onPin: () => void
 }) {
+  const label = t('chat.usage.label')
+  const percent = new Intl.NumberFormat(locale(), { style: 'percent', maximumFractionDigits: 1 })
   const {alias, effort, runtimeMode} = choice
   const key = JSON.stringify([conversation, alias])
   const [summary, setSummary] = useState<Summary>()
@@ -127,7 +127,7 @@ export function ComposerContextUsage({ conversation, choice, homeLimit, revision
       if (open === 'preview' && !event.currentTarget.contains(event.relatedTarget)) dismiss()
     }}>
     <button ref={trigger} type="button" className="icon composer-context-trigger" aria-label={label}
-      aria-description={ratio === undefined ? undefined : `已用 ${percent.format(ratio)}`}
+      aria-description={ratio === undefined ? undefined : t('chat.usage.used', { amount: percent.format(ratio) })}
       aria-expanded={expanded} aria-controls={id}
       onPointerEnter={event => {
         if (event.pointerType === 'touch' || open === 'pinned') return
@@ -149,17 +149,17 @@ export function ComposerContextUsage({ conversation, choice, homeLimit, revision
       }}><span className="composer-context-ring" aria-hidden="true" /></button>
     <div ref={panel} id={id} role="region" aria-label={label} className="composer-context-popover" popover="manual"
       onPointerEnter={() => window.clearTimeout(timer.current)}>
-      <div className="composer-context-heading"><strong>{label}</strong><span>{used === undefined ? '—' : `约 ${tokens(used)}`} / {tokens(limit)}</span></div>
+      <div className="composer-context-heading"><strong>{label}</strong><span>{used === undefined ? '—' : t('chat.usage.approx', { amount: tokens(used) })} / {tokens(limit)}</span></div>
       {ratio !== undefined && <>
         <div className="composer-context-bar" role="progressbar" aria-label={label} aria-valuenow={Math.round(fill)}
           aria-valuetext={percent.format(ratio)} />
-        <div className="composer-context-caption"><span>已用 {percent.format(ratio)}</span><span>剩余 {tokens(remaining)}</span></div>
+        <div className="composer-context-caption"><span>{t('chat.usage.used', { amount: percent.format(ratio) })}</span><span>{t('chat.usage.remaining', { amount: tokens(remaining) })}</span></div>
       </>}
-      {conversation && !current && !failure && <p className="composer-context-status" role="status">正在读取…</p>}
-      {failure && <p className="composer-context-status" role="status">读取失败 <button type="button" onClick={() => {
+      {conversation && !current && !failure && <p className="composer-context-status" role="status">{t('common.loading')}</p>}
+      {failure && <p className="composer-context-status" role="status">{t('chat.usage.error')} <button type="button" onClick={() => {
         trigger.current?.focus({preventScroll: true})
         setRetry(value => value + 1)
-      }}>重试</button></p>}
+      }}>{t('common.retry')}</button></p>}
       {current?.recentUsage && <RecentUsage usage={current.recentUsage} />}
     </div>
   </div>
@@ -167,15 +167,15 @@ export function ComposerContextUsage({ conversation, choice, homeLimit, revision
 
 function RecentUsage({usage}: {usage: ConversationContextUsage}) {
   if (!usage.reportedCalls) return null
-  return <section className="composer-context-recent" aria-label="最近一轮用量">
+  return <section className="composer-context-recent" aria-label={t('chat.usage.previous')}>
     <div className="composer-context-caption">
-      <h3>最近一轮用量</h3>
-      {usage.reportedCalls < usage.calls && <span>已上报 {tokens(usage.reportedCalls)} / {tokens(usage.calls)} 次</span>}
+      <h3>{t('chat.usage.previous')}</h3>
+      {usage.reportedCalls < usage.calls && <span>{t('chat.usage.reported', { reported: tokens(usage.reportedCalls), total: tokens(usage.calls) })}</span>}
     </div>
     <dl>
-      <dt>输入</dt><dd>{tokens(usage.inputTokens)} token</dd>
-      <dt>输出</dt><dd>{tokens(usage.outputTokens)} token</dd>
-      {usage.cacheReportedCalls === usage.calls && <><dt>缓存读取</dt><dd>{tokens(usage.cacheReadTokens)} token</dd></>}
+      <dt>{t('chat.usage.input')}</dt><dd>{t('chat.context.tokens', { count: tokens(usage.inputTokens) })}</dd>
+      <dt>{t('chat.usage.output')}</dt><dd>{t('chat.context.tokens', { count: tokens(usage.outputTokens) })}</dd>
+      {usage.cacheReportedCalls === usage.calls && <><dt>{t('chat.usage.cache')}</dt><dd>{t('chat.context.tokens', { count: tokens(usage.cacheReadTokens) })}</dd></>}
     </dl>
   </section>
 }

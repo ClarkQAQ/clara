@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api } from '../../shared/api/api'
@@ -279,7 +280,7 @@ export function useChatCommands(props: ChatProps, timeline: ReturnType<typeof us
     setBranching(true)
     setMenu(false)
     try {
-      const value = await api.branchConversation({id: conversation.id, messageId, titlePrefix:'分支 · '})
+      const value = await api.branchConversation({id: conversation.id, messageId, titlePrefix:t('chat.commands.branch')})
       if (value.conversation) openConversation(value.conversation.id, value.conversation)
     } catch (reason) {report(reason)}
     finally {branchRequest.current = false;setBranching(false)}

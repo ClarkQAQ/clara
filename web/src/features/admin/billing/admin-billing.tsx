@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useState } from 'react'
 import { AdminRefreshButton, type AdminHeading } from '../admin-components'
 import { api } from '../../../shared/api/api'
@@ -16,7 +17,7 @@ export function catalogTiers(catalog?: BillingCatalog) {
 
 export async function readBillingCatalog(signal: AbortSignal) {
   const {catalog} = await api.getBillingCatalog({admin: true}, {signal})
-  if (!catalog) throw new DisplayError('计费配置响应不完整')
+  if (!catalog) throw new DisplayError(() => t('admin.billing.incomplete'))
   return catalog
 }
 

@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import type { SecurityEvent } from '../../../rpc/cloud/v1/accounts_pb'
 import { api } from '../../../shared/api/api'
 import { accountDate, clockTime, formatAccountTime } from '../../../shared/lib/account-time'
@@ -8,28 +9,27 @@ import { connectionActionLabels } from '../../connections/device-labels'
 import { deviceDetails, DeviceIcon, deviceLabel } from './session-device'
 
 const historyLabels: Record<string, string> = {
-  ...connectionActionLabels,
-  'account.login': '登录成功',
-  'account.logout': '退出登录',
-  'account.password.change': '更改密码',
-  'account.email.change': '更换邮箱',
-  'account.update': '管理员更新账号',
-  'account.passkey.add': '添加通行密钥',
-  'account.passkey.rename': '重命名通行密钥',
-  'account.passkey.remove': '移除通行密钥',
-  'account.passkey.counter_anomaly': '通行密钥验证异常',
-  'account.mfa.enable': '启用身份验证器 App',
-  'account.mfa.disable': '关闭身份验证器 App',
-  'account.mfa.recovery_regenerate': '重新生成恢复码',
-  'account.session.revoke_all': '全部退出登录',
-  'account.device.trust': '信任设备',
-  'account.device.untrust': '移除设备信任',
-  'account.login_link.redeem': '代登录',
-  'account.api_key.rotate': '轮换 API 密钥',
-  'account.oidc.link': '关联第三方登录',
-  'account.oidc.unlink': '解除第三方登录关联',
-  'account.nostr.link': '关联 Nostr',
-  'account.nostr.unlink': '解除 Nostr 关联',
+  get 'account.login'() { return t('settings.activity.signIn') },
+  get 'account.logout'() { return t('app.signOut') },
+  get 'account.password.change'() { return t('settings.activity.password') },
+  get 'account.email.change'() { return t('settings.activity.email') },
+  get 'account.update'() { return t('settings.activity.admin') },
+  get 'account.passkey.add'() { return t('settings.activity.passkeyAdd') },
+  get 'account.passkey.rename'() { return t('settings.activity.passkeyRename') },
+  get 'account.passkey.remove'() { return t('settings.activity.passkeyRemove') },
+  get 'account.passkey.counter_anomaly'() { return t('settings.activity.passkeyWarning') },
+  get 'account.mfa.enable'() { return t('settings.activity.authenticatorEnable') },
+  get 'account.mfa.disable'() { return t('settings.activity.authenticatorDisable') },
+  get 'account.mfa.recovery_regenerate'() { return t('settings.activity.codes') },
+  get 'account.session.revoke_all'() { return t('settings.activity.signOut') },
+  get 'account.device.trust'() { return t('settings.activity.trust') },
+  get 'account.device.untrust'() { return t('settings.activity.untrust') },
+  get 'account.login_link.redeem'() { return t('settings.activity.impersonation') },
+  get 'account.api_key.rotate'() { return t('settings.activity.rotate') },
+  get 'account.oidc.link'() { return t('settings.activity.link') },
+  get 'account.oidc.unlink'() { return t('settings.activity.unlink') },
+  get 'account.nostr.link'() { return t('settings.activity.nostrLink') },
+  get 'account.nostr.unlink'() { return t('settings.activity.nostrUnlink') },
 }
 
 const dateStyle: Intl.DateTimeFormatOptions = {dateStyle: 'long'}
@@ -51,10 +51,10 @@ export function AccountSecurityHistory() {
   }
   return <div className="account-settings">
     <ListStatus {...history} />
-    {history.data && grouped.size === 0 && <p className="subtle">暂无安全历史记录</p>}
+    {history.data && grouped.size === 0 && <p className="subtle">{t('settings.activity.empty')}</p>}
     {Array.from(grouped, ([date, items]) => <SettingsGroup key={date} title={formatAccountTime(items[0].occurredAt, timezone, dateStyle)}>
       {items.map(item => <SettingRow key={String(item.id)} label={<span className="account-session-label">
-        <DeviceIcon platform={item.platform} />{historyLabels[item.action] ?? '安全活动'}
+        <DeviceIcon platform={item.platform} />{historyLabels[item.action] ?? connectionActionLabels[item.action] ?? t('settings.activity.title')}
       </span>} description={[
         item.clientType || item.browser ? deviceLabel(item) : '',
         ...deviceDetails(item), formatAccountTime(item.occurredAt, timezone, clockTime),

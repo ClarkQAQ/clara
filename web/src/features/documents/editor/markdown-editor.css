@@ -3,7 +3,7 @@
 .wiki-prose.ProseMirror { min-height:60dvh; margin:0; padding:0; }
 .wiki-prose.ProseMirror:focus { outline:none; }
 .wiki-editor-mount[data-editable="true"] .wiki-prose > p:only-child:has(> .ProseMirror-trailingBreak:only-child)::before {
-  position:absolute; color:var(--muted); content:"输入 / 插入块"; pointer-events:none;
+  position:absolute; color:var(--muted); content:var(--block-hint); pointer-events:none;
 }
 .wiki-prose.ProseMirror:focus-visible { outline:none; }
 .wiki-prose > :first-child { margin-top:0; }

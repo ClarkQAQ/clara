@@ -27,7 +27,7 @@ const panels = {
 }
 
 export function AdminPage({section,currentAccount,onAccount}: {section:AdminSection;currentAccount:string;onAccount:(account:Account)=>void}) {
-  const title=adminNav.find(([key])=>key===section)![1]
+  const title=adminNav().find(([key])=>key===section)![1]
   const heading=useRef<HTMLHeadingElement>(null)
   useEffect(()=>{heading.current?.focus({preventScroll:true})},[section])
   const renderHeading: AdminHeading = actions => <PageHeading title={title} headingRef={heading} actions={actions} />

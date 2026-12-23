@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { useState } from 'react'
 import { MessageFeedback } from '../../rpc/cloud/v1/conversations_pb'
 import type { ListAdminMessageFeedbackRequest } from '../../rpc/cloud/v1/feedback_pb'
@@ -19,10 +20,10 @@ import { SnapshotItems } from './feedback-snapshot'
 import './admin-feedback.css'
 
 const feedbackStates = [
-  {value: MessageFeedback.POSITIVE, label: '回复优秀', tone: 'success'},
-  {value: MessageFeedback.NEGATIVE, label: '回复不佳', tone: 'warning'},
-  {value: MessageFeedback.EXECUTION_ERROR, label: '执行错误', tone: 'danger'},
-  {value: MessageFeedback.UNSPECIFIED, label: '已撤回', tone: 'neutral'},
+  {value: MessageFeedback.POSITIVE, get label() { return t('admin.feedback.good') }, tone: 'success'},
+  {value: MessageFeedback.NEGATIVE, get label() { return t('admin.feedback.bad') }, tone: 'warning'},
+  {value: MessageFeedback.EXECUTION_ERROR, get label() { return t('admin.feedback.error') }, tone: 'danger'},
+  {value: MessageFeedback.UNSPECIFIED, get label() { return t('admin.feedback.withdrawn') }, tone: 'neutral'},
 ] as const
 
 type FeedbackFilter = Pick<ListAdminMessageFeedbackRequest, 'accountId' | 'status' | 'from' | 'until'>
@@ -59,16 +60,17 @@ export function AdminFeedback({heading}: {heading: AdminHeading}) {
 
   return <>
     {heading(<AdminRefreshButton refresh={() => void panel.refresh()} />)}
-    <Filters variant="workspace" advanced={<TimeRange from={filter.from} until={filter.until} labelPrefix="最近变更" />} apply={apply}>
-      <label>账号 ID<input name="account" /></label>
-      <label>评价<select name="status">
-        <option value="">全部</option>
+    <Filters variant="workspace" advanced={<TimeRange from={filter.from} until={filter.until}
+      startLabel={t('admin.feedback.updatedFrom')} endLabel={t('admin.feedback.updatedUntil')} />} apply={apply}>
+      <label>{t('admin.account.id')}<input name="account" /></label>
+      <label>{t('admin.feedback.rating')}<select name="status">
+        <option value="">{t('common.all')}</option>
         {feedbackStates.map(({value, label}) => <option key={value} value={value}>{label}</option>)}
       </select></label>
     </Filters>
     <ListStatus {...panel} columns={6} />
-    {data && <DataTable variant="workspace" label="回复评价列表" empty="没有符合条件的评价"
-      columns={['反馈时间', '账号', '评价', '对话', '最近变更', '操作']} rows={data.entries.map(entry => ({
+    {data && <DataTable variant="workspace" label={t('admin.feedback.list')} empty={t('admin.feedback.empty')}
+      columns={['column.submitted', 'column.account', 'column.rating', 'column.conversation', 'column.modified', 'column.actions']} rows={data.entries.map(entry => ({
       id: String(entry.id),
       cells: [
         formatAccountTime(entry.createdAt, timezone),
@@ -77,7 +79,7 @@ export function AdminFeedback({heading}: {heading: AdminHeading}) {
         entry.conversationTitle || entry.conversationId,
         formatAccountTime(entry.updatedAt, timezone),
         <button type="button" className="workspace-row-detail" onClick={() => setSelection({id: entry.id, executionError: entry.feedback === MessageFeedback.EXECUTION_ERROR})}>
-          {entry.feedback === MessageFeedback.EXECUTION_ERROR ? '查看详情' : '查看快照'}
+          {entry.feedback === MessageFeedback.EXECUTION_ERROR ? t('admin.feedback.detail') : t('admin.feedback.viewSnapshot')}
         </button>,
       ],
     }))} />}
@@ -94,24 +96,24 @@ function FeedbackDetail({id, executionError, account, close}: {
   const panel = usePanel(signal => api.getAdminMessageFeedback({id}, {signal}))
   const data = panel.data
   const entry = data?.entry
-  const failure = data && storedErrorMessage(data.errorDetail, data.executionError, '运行未完成，请重试。', entry?.turnId)
+  const failure = data && storedErrorMessage(data.errorDetail, data.executionError, t('admin.feedback.incomplete'), entry?.turnId)
 
-  return <Dialog title={executionError ? '执行错误详情' : '对话快照'} className="feedback-detail" close={close}>
+  return <Dialog title={executionError ? t('admin.feedback.errorDetail') : t('admin.feedback.snapshot')} className="feedback-detail" close={close}>
     <PanelStatus {...panel} />
     {entry && data && <div className="work-form admin-detail">
-      <SettingsGroup title="评价信息" headingLevel="h3">
+      <SettingsGroup title={t('admin.feedback.info')} headingLevel="h3">
         <dl className="log-fields">
-          <dt>账号</dt><dd><AccountLink account={entry.account} open={account} /></dd>
-          <dt>评价</dt><dd><FeedbackStatus value={entry.feedback} /></dd>
-          <dt>反馈时间</dt><dd>{formatAccountTime(entry.createdAt, timezone)}</dd>
-          <dt>最近变更</dt><dd>{formatAccountTime(entry.updatedAt, timezone)}</dd>
-          {!executionError && <><dt>对话</dt><dd>{entry.conversationTitle || '未命名对话'}</dd></>}
-          <dt>对话 ID</dt><dd>{entry.conversationId}</dd>
-          {executionError ? <><dt>执行轮次 ID</dt><dd>{entry.turnId}</dd></> : <><dt>消息 ID</dt><dd>{entry.messageId}</dd></>}
+          <dt>{t('admin.account')}</dt><dd><AccountLink account={entry.account} open={account} /></dd>
+          <dt>{t('admin.feedback.rating')}</dt><dd><FeedbackStatus value={entry.feedback} /></dd>
+          <dt>{t('admin.feedback.time')}</dt><dd>{formatAccountTime(entry.createdAt, timezone)}</dd>
+          <dt>{t('admin.feedback.updated')}</dt><dd>{formatAccountTime(entry.updatedAt, timezone)}</dd>
+          {!executionError && <><dt>{t('admin.feedback.chat')}</dt><dd>{entry.conversationTitle || t('admin.feedback.untitled')}</dd></>}
+          <dt>{t('admin.feedback.chatId')}</dt><dd>{entry.conversationId}</dd>
+          {executionError ? <><dt>{t('admin.feedback.turnId')}</dt><dd>{entry.turnId}</dd></> : <><dt>{t('admin.feedback.messageId')}</dt><dd>{entry.messageId}</dd></>}
         </dl>
       </SettingsGroup>
-      {executionError ? <SettingsGroup title="错误详情" headingLevel="h3" className="log-detail-section">
-        {failure ? <TextPreview value={failure} /> : <p className="subtle">未记录错误详情</p>}
+      {executionError ? <SettingsGroup title={t('admin.feedback.errorInfo')} headingLevel="h3" className="log-detail-section">
+        {failure ? <TextPreview value={failure} /> : <p className="subtle">{t('admin.feedback.noError')}</p>}
       </SettingsGroup> : <SnapshotItems id={id} target={entry.messageId} items={data.items} nextBefore={data.nextBefore} />}
     </div>}
   </Dialog>

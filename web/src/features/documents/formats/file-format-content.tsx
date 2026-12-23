@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { OfficeFormat } from './file-format-office-guard'
@@ -58,16 +59,16 @@ function TextContent({name, file, markdown, editable, onDraft, toolbar, path}: {
     onDraft(text === file.text ? undefined : async () => file.save(text))
   }
   if (markdown) return <div className="md-document workspace-page">
-    <Suspense fallback={<p role="status">正在打开编辑器…</p>}>
+    <Suspense fallback={<p role="status">{t('documents.openingEditor')}</p>}>
       <MarkdownEditor toolbar={toolbar} editable={editable} file={{name,source:file.text,path,
         change:(write,dirty) => onDraft(dirty ? async () => file.save(write()) : undefined)}} />
     </Suspense>
   </div>
   if (editable) return <div className="file-text-editor-surface">
-    <textarea className="file-format-text-editor" aria-label="文本内容" value={draft} spellCheck={false}
+    <textarea className="file-format-text-editor" aria-label={t('documents.textContent')} value={draft} spellCheck={false}
       autoCapitalize="off" onChange={event => change(event.currentTarget.value)} />
   </div>
-  if (!draft) return <p className="subtle" role="status">空文件</p>
+  if (!draft) return <p className="subtle" role="status">{t('documents.emptyFile')}</p>
   return <pre className="file-format-text">{draft}</pre>
 }
 
@@ -81,15 +82,15 @@ function PageRange({offset, count, total, columns, onPage}: {
   offset: number; count: number; total: number; columns?: boolean; onPage: (start: number) => void
 }) {
   if (total <= count) return null
-  const unit = columns ? '列' : '行'
+  const unit = columns ? t('documents.columns') : t('documents.rows')
   const first = columns ? sheetColumnLabel(offset) : offset + 1
   const end = Math.min(total, offset + count)
   const last = columns ? sheetColumnLabel(end - 1) : end
   return <div className="file-format-pagination">
-    <button type="button" className="icon" aria-label={`上一组${unit}`} disabled={offset === 0}
+    <button type="button" className="icon" aria-label={t('documents.previousGroup', { unit })} disabled={offset === 0}
       onClick={() => onPage(offset - count)}><ChevronLeft aria-hidden="true" /></button>
     <span aria-live="polite">{first}–{last} {unit}</span>
-    <button type="button" className="icon" aria-label={`下一组${unit}`} disabled={end >= total}
+    <button type="button" className="icon" aria-label={t('documents.nextGroup', { unit })} disabled={end >= total}
       onClick={() => onPage(offset + count)}><ChevronRight aria-hidden="true" /></button>
   </div>
 }
@@ -100,7 +101,7 @@ function DataGrid({rows, columns, editable, cell, change}: GridProps) {
   const columnIndexes = Array.from({length: Math.min(columns - columnOffset, pageColumns)}, (_, column) => columnOffset + column)
   const rowIndexes = Array.from({length: Math.min(rows - rowOffset, pageRows)}, (_, row) => rowOffset + row)
   return <>
-    <div className="file-format-table-scroll" role="region" aria-label="单元格" tabIndex={0}>
+    <div className="file-format-table-scroll" role="region" aria-label={t('documents.cell')} tabIndex={0}>
       <table className="file-format-grid">
         <thead><tr><td />{columnIndexes.map(column => <th key={column} scope="col">{sheetColumnLabel(column)}</th>)}</tr></thead>
         <tbody>{rowIndexes.map(row => <tr key={row}>
@@ -160,13 +161,13 @@ export function FileFormatContent(props: OfficeContentProps & {
 
   if (isOfficeFormat(kind)) {
     const OfficeView = officeViews[kind]
-    return <Suspense fallback={<p role="status">正在加载 Office 预览…</p>}><OfficeView {...props} /></Suspense>
+    return <Suspense fallback={<p role="status">{t('documents.loadingOffice')}</p>}><OfficeView {...props} /></Suspense>
   }
-  if (kind === 'pdf') return <Suspense fallback={<p className="subtle" role="status">正在加载 PDF…</p>}>
+  if (kind === 'pdf') return <Suspense fallback={<p className="subtle" role="status">{t('documents.loadingPdf')}</p>}>
     <PDF data={data} name={name} />
   </Suspense>
   if (!value) return <p className="subtle" role="status">
-    {delimited ? rawText ? '无法读取文本原文' : '无法按表格打开' : '无法预览此文件'}
+    {delimited ? rawText ? t('documents.sourceError') : t('documents.tableError') : t('documents.unsupportedFile')}
   </p>
   switch (value.kind) {
     case 'text':

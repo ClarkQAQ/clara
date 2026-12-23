@@ -1,6 +1,7 @@
+import { locale, t } from '../../shared/i18n'
 import { useLayoutEffect, useMemo, useRef, type KeyboardEvent } from 'react'
 import type { CalendarEntry } from '../../rpc/cloud/v1/calendar_pb'
-import { calendarDateLabel, calendarDays, calendarMonthWeeks, calendarWeekdays, type CalendarDate } from '../../shared/lib/calendar-date'
+import { calendarDateLabel, calendarDays, calendarMonthLabel, calendarMonthWeeks, calendarWeekdays, type CalendarDate } from '../../shared/lib/calendar-date'
 import { calendarAllDay, calendarEntriesByDay, calendarEntryTime, calendarHours, calendarMonthTiles, calendarRange, calendarTimedTiles, calendarWallMinute, type CalendarTile, type CalendarView } from './calendar-date'
 import './calendar.css'
 
@@ -23,9 +24,9 @@ function navigateDate(event: KeyboardEvent<HTMLButtonElement>, date: CalendarDat
   requestAnimationFrame(() => grid?.querySelector<HTMLButtonElement>(`[data-calendar-date="${next}"]`)?.focus())
 }
 
-function CalendarWeekdays() {
+function CalendarWeekdays({ narrow }: { narrow?: boolean }) {
   return <span className="calendar-weekdays" aria-hidden="true">
-    {calendarWeekdays.map(label => <span key={label}>{label}</span>)}
+    {calendarWeekdays().map(label => <span key={label}>{narrow ? label[0] : label}</span>)}
   </span>
 }
 
@@ -42,7 +43,7 @@ export function CalendarMonth({ date, today, select, entries, timezone, open, lu
   const month = calendarMonthWeeks(date)
   const byDay = useMemo(() => calendarEntriesByDay(entries, month.flat(), timezone), [entries, date.toString(), timezone])
   const key = date.toString()
-  return <div className="calendar-month" data-lunar={!!lunar || undefined} data-calendar-grid aria-label="月历">
+  return <div className="calendar-month" data-lunar={!!lunar || undefined} data-calendar-grid aria-label={t('calendar.monthGrid')}>
     <CalendarWeekdays />
     <div className="calendar-month-weeks">
       {month.map(week => {
@@ -51,19 +52,20 @@ export function CalendarMonth({ date, today, select, entries, timezone, open, lu
           {week.map((day, index) => {
             const dayKey = day.toString()
             const items = byDay.get(dayKey) ?? []
-            const label = [calendarDateLabel(day, true), lunar?.(day), items.length ? items.length + ' 项' : ''].filter(Boolean).join('，')
+            const lunarLabel = lunar?.(day)
+            const label = [calendarDateLabel(day, true), lunarLabel, items.length ? t('common.itemCount', { count: items.length }) : ''].filter(Boolean).join(locale() === 'en' ? ', ' : '，')
             return <div key={dayKey} className="calendar-month-cell" data-outside={day.month !== date.month || undefined}>
               <button type="button" className="calendar-day-button" data-calendar-date={dayKey} aria-label={label}
                 aria-current={dayKey === today ? 'date' : undefined} aria-pressed={dayKey === key} tabIndex={dayKey === key ? 0 : -1}
                 onKeyDown={event => navigateDate(event, day, select)} onClick={() => select(day)}>
                 <span className="calendar-date-number">{day.day}</span>
-                {lunar && <span className="calendar-lunar">{lunar(day)}</span>}
+                {lunar && <span className="calendar-lunar">{lunarLabel}</span>}
                 <span className="calendar-cell-marks" aria-hidden="true">
                   {items.slice(0, 3).map(entry => <i key={entry.id} />)}
                 </span>
               </button>
               {overflow[index] > 0 && <button className="calendar-day-overflow" type="button" onClick={() => select(day)}
-                aria-label={calendarDateLabel(day) + '的另外 ' + overflow[index] + ' 项'}>+{overflow[index]}</button>}
+                aria-label={t('calendar.more', { date: calendarDateLabel(day), count: overflow[index] })}>+{overflow[index]}</button>}
             </div>
           })}
           <div className="calendar-month-entries">
@@ -80,13 +82,13 @@ export function CalendarYear({ date, today, select, entries, timezone }: DateSel
     const { from, until } = calendarRange(date, 'year')
     return calendarEntriesByDay(entries, calendarDays(from, from.until(until).days), timezone)
   }, [date.year, entries, timezone])
-  return <div className="calendar-year" aria-label="全年日历">
+  return <div className="calendar-year" aria-label={t('calendar.yearGrid')}>
     {Array.from({ length: 12 }, (_, index) => {
       const month = date.with({ month: index + 1, day: 1 })
       return <button className="calendar-year-month" type="button" key={month.toString()}
-        aria-label={month.year + '年' + month.month + '月'} onClick={() => select(date.with({ month: index + 1 }))}>
-        <span className="calendar-year-month-title">{month.month}月</span>
-        <CalendarWeekdays />
+        aria-label={calendarMonthLabel(month, true)} onClick={() => select(date.with({ month: index + 1 }))}>
+        <span className="calendar-year-month-title">{calendarMonthLabel(month)}</span>
+        <CalendarWeekdays narrow />
         <span className="calendar-mini-days" aria-hidden="true">
           {calendarMonthWeeks(month).flat().map(day => {
             const key = day.toString()
@@ -115,7 +117,7 @@ export function CalendarTimeline({ view, date, today, select, entries, timezone,
     if (height && scroller.current) scroller.current.scrollTop = height * 7 / 24
   }, [range.from.toString(), view])
 
-  return <div className="calendar-timeline" data-view={view} ref={scroller} aria-label={view === 'day' ? '日时间表' : '周时间表'}>
+  return <div className="calendar-timeline" data-view={view} ref={scroller} aria-label={view === 'day' ? t('calendar.daySchedule') : t('calendar.weekSchedule')}>
     <div className="calendar-timeline-inner">
       <div className="calendar-timeline-top">
         <div className="calendar-timeline-head" data-calendar-grid>
@@ -124,22 +126,22 @@ export function CalendarTimeline({ view, date, today, select, entries, timezone,
             const key = day.toString()
             return <button type="button" key={key} data-calendar-date={key}
               aria-current={key === today ? 'date' : undefined} aria-pressed={key === date.toString()}
-              aria-label={calendarDateLabel(day, true) + '星期' + calendarWeekdays[day.dayOfWeek - 1]}
+              aria-label={day.toLocaleString(locale(), { dateStyle: 'full' })}
               tabIndex={key === date.toString() ? 0 : -1}
               onKeyDown={event => navigateDate(event, day, select)} onClick={() => select(day)}>
-              <span>周{calendarWeekdays[day.dayOfWeek - 1]}</span>
+              <span>{day.toLocaleString(locale(), { weekday: 'short' })}</span>
               <span className="calendar-date-number">{day.day}</span>
               {lunar && <span className="calendar-lunar">{lunar(day)}</span>}
             </button>
           })}
         </div>
         {allDay.tiles.length > 0 && <div className="calendar-timeline-all-day">
-          <span>全天</span>
+          <span>{t('calendar.allDay')}</span>
           <div className="calendar-timeline-all-day-grid">
             {allDay.tiles.map(tile => <CalendarPill key={tile.entry.id} entry={tile.entry} tile={tile} timezone={timezone} open={open} />)}
             {allDay.overflow.some(Boolean) && <div className="calendar-timeline-overflow">
               {allDay.overflow.map((count, index) => count > 0
-                ? <button key={index} type="button" aria-label={calendarDateLabel(days[index]) + '的另外 ' + count + ' 项'}
+                ? <button key={index} type="button" aria-label={t('calendar.more', { date: calendarDateLabel(days[index]), count })}
                   onClick={() => select(days[index])}>+{count}</button>
                 : <span key={index} />)}
             </div>}

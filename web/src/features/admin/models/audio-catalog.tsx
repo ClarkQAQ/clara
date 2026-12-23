@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useEffect, useId, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import type { DiscoverAudioModelsResponse } from '../../../rpc/cloud/v1/runtime_settings_pb'
@@ -39,20 +40,20 @@ export function useAudioCatalog(kind: ToolKind, initialModel = '') {
       }, {signal: request.signal})
       if (request.signal.aborted) return
       if (target === 'models') {
-        setModels(data.models.map(({id, streaming}) => ({value: id, label: id + (streaming ? ' · 流式' : ' · 普通')})))
+        setModels(data.models.map(({id, streaming}) => ({value: id, get label() { return id + (streaming ? t('admin.speech.streaming') : t('admin.speech.standard')) }})))
         if (data.models.length) (form.elements.namedItem('model') as HTMLInputElement).focus()
-        else setNotice({target, message: '没有匹配的模型'})
+        else setNotice({target, get message() { return t('admin.model.noResults') }})
       } else {
         setVoices(data)
         const sources = form.querySelectorAll<HTMLSelectElement>('select[name="voiceSource"]')
         const first = Array.from(sources).findIndex(source =>
           source.value === 'builtin' ? data.builtinVoices.length : data.voices.length)
         if (first >= 0) form.querySelectorAll<HTMLInputElement>('input[name="voiceId"]')[first]?.focus()
-        if (data.warning) setNotice({target, message: reasonMessage(data.warning) ?? '音色列表不完整'})
-        else if (!data.builtinVoices.length && !data.voices.length) setNotice({target, message: '未找到音色'})
+        if (data.warning) setNotice({target, get message() { return reasonMessage(data.warning) ?? t('admin.speech.incompleteVoices') }})
+        else if (!data.builtinVoices.length && !data.voices.length) setNotice({target, get message() { return t('admin.speech.noVoices') }})
       }
     } catch (error) {
-      if (!request.signal.aborted) setNotice({target, message: errorMessage(error)})
+      if (!request.signal.aborted) setNotice({target, get message() { return errorMessage(error) }})
     } finally {
       if (pending.current === request) pending.current = null
       if (!request.signal.aborted) setBusy(undefined)
@@ -62,7 +63,7 @@ export function useAudioCatalog(kind: ToolKind, initialModel = '') {
   function button(target: Target) {
     return <button type="button" className="chip" disabled={!!busy || (target === 'voices' && !model.trim())}
       onClick={event => void pull(target, event.currentTarget.form!)}>
-      <DownloadIcon aria-hidden="true" />{busy === target ? '正在拉取…' : target === 'models' ? '拉取模型' : '拉取音色'}
+      <DownloadIcon aria-hidden="true" />{busy === target ? t('admin.channel.fetching') : target === 'models' ? t('admin.channel.fetchModels') : t('admin.channel.fetchVoices')}
     </button>
   }
 
@@ -100,7 +101,7 @@ export function AudioID({name, label, value, change, options, optional}: {
   }
   return <div className="audio-id">
     <label htmlFor={id}>{label}</label>
-    <input ref={input} id={id} name={name} required={!optional} placeholder={optional ? '服务端默认' : undefined}
+    <input ref={input} id={id} name={name} required={!optional} placeholder={optional ? t('admin.channel.serverDefault') : undefined}
       autoComplete="off" spellCheck={false} value={value} role="combobox" aria-autocomplete="list" aria-expanded={open}
       aria-controls={open ? id + '-list' : undefined} aria-activedescendant={open ? id + '-list-' + active : undefined}
       onFocus={() => {setQuery(''); setIndex(0)}} onClick={() => {if (!open) setQuery('')}}

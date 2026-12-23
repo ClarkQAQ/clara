@@ -1,3 +1,4 @@
+import type { useLocalePreference } from './locale-preference'
 import { createContext, useContext } from 'react'
 import { create } from '@bufbuild/protobuf'
 import { defaultAccountTimezone } from '../lib/timezone-options'
@@ -18,6 +19,7 @@ export type ComposerChanges = Partial<Pick<ComposerSettings,
 
 export type TimezonePreference = Pick<AccountPreferences, 'timezone' | 'timezoneVersion'>
 type Preferences = {
+  language?: ReturnType<typeof useLocalePreference>
   timezone: string
   savedTimezone: string
   timezoneReady: boolean

@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { sessionToken } from './browser-session'
 import { DisplayError } from '../errors/errors'
 import { uploadRequest, type UploadProgress } from './upload-request'
@@ -23,6 +24,6 @@ export async function authorizedUploadRequest(url: URL, options: RequestInit, on
 
 export function sameOriginURL(value: string) {
   const url = new URL(value, location.origin)
-  if (url.origin !== location.origin) throw new DisplayError('传输地址无效')
+  if (url.origin !== location.origin) throw new DisplayError(() => t('shared.invalidUrl'))
   return url
 }

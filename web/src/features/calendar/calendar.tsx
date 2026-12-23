@@ -1,3 +1,4 @@
+import { locale, t } from '../../shared/i18n'
 import { ChevronLeft, ChevronRight, Settings2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { CalendarEntry } from '../../rpc/cloud/v1/calendar_pb'
@@ -5,7 +6,7 @@ import { ConfirmAction } from '../../shared/ui/dialog'
 import { PanelStatus } from '../../shared/ui/forms/panels'
 import { TooltipButton } from '../../shared/ui/tooltip'
 import { WorkspaceCreateButton, WorkspacePageHeader, WorkspacePageSearch } from '../../shared/ui/workspace-page'
-import { calendarDateLabel, calendarWeekdays, type CalendarDate } from '../../shared/lib/calendar-date'
+import { calendarDateLabel, type CalendarDate } from '../../shared/lib/calendar-date'
 import { calendarEntriesByDay, calendarShift, calendarViewLabel, type CalendarView } from './calendar-date'
 import { CalendarEditor, type InlineCalendarEditor } from './editor/calendar-editor'
 import type { CalendarDraft } from './editor/use-reminder-timing'
@@ -18,7 +19,7 @@ import { emptySearch, useCalendarData } from './use-calendar-data'
 import { useReminderActions } from './use-reminder-actions'
 import { useReminderDrafts } from './use-reminder-drafts'
 
-const views: Record<CalendarView, string> = { day: '日', week: '周', month: '月', year: '年' }
+const views = { day: 'calendar.view.day', week: 'calendar.view.week', month: 'calendar.view.month', year: 'calendar.view.year' } as const
 
 type DialogDraft = { draft: CalendarDraft; trigger: HTMLButtonElement | null }
 
@@ -33,8 +34,7 @@ type CalendarPageProps = {
 
 export function CalendarPage({ date: selection, select, view, setView, section, choose }: CalendarPageProps) {
   const reminders = section === 'reminders'
-  const itemName = '提醒事项'
-  const searchLabel = '搜索提醒事项'
+  const searchLabel = t('calendar.search')
   const {
     settingsPanel, settings, saveSettings, requestedTimezone, timezoneLoaded, unsupportedTimezone, timezone,
     now, today, date, lunar, search, reminderFilter, setReminderFilter, list, result, entries, nextCursor, moreBusy, loadMore,
@@ -87,7 +87,7 @@ export function CalendarPage({ date: selection, select, view, setView, section, 
   const showAgenda = !reminders && !query && view !== 'year'
   const agendaEntries = showAgenda ? calendarEntriesByDay(entries, [date], timezone).get(date.toString()) ?? [] : []
   const viewText = calendarViewLabel(date, view)
-  const emptyMessage = query ? '没有匹配的' + itemName : '没有' + itemName
+  const emptyMessage = query ? t('calendar.noMatch') : t('calendar.empty')
   const inlineRows = Array.from(inline.drafts, ([key, state]) => {
     const active = inline.active === key
     return [key, {
@@ -103,9 +103,9 @@ export function CalendarPage({ date: selection, select, view, setView, section, 
     }] as const
   })
 
-  return <section className="workspace-page calendar-workspace" data-section={section} aria-label="提醒事项">
-    <WorkspacePageHeader heading={<h1>提醒事项</h1>} actions={<>
-      {!reminders && <TooltipButton type="button" className="icon" label="日历设置" disabled={!settings}
+  return <section className="workspace-page calendar-workspace" data-section={section} aria-label={t('calendar.title')}>
+    <WorkspacePageHeader heading={<h1>{t('calendar.title')}</h1>} actions={<>
+      {!reminders && <TooltipButton type="button" className="icon" label={t('calendar.settings')} disabled={!settings}
         onClick={() => setSettingsOpen(true)}><Settings2 aria-hidden="true" /></TooltipButton>}
       <form className="workspace-page-search-form" onSubmit={submitSearch}>
         <WorkspacePageSearch aria-label={searchLabel} value={searchInput} disabled={unsupportedTimezone} onChange={event => {
@@ -118,55 +118,55 @@ export function CalendarPage({ date: selection, select, view, setView, section, 
           }
         }} />
       </form>
-      <WorkspaceCreateButton ref={createButton} aria-label={'添加' + itemName} aria-haspopup={reminders ? undefined : 'dialog'}
-        disabled={!timezoneLoaded || unsupportedTimezone} onClick={create}>添加</WorkspaceCreateButton>
+      <WorkspaceCreateButton ref={createButton} aria-label={t('calendar.add')} aria-haspopup={reminders ? undefined : 'dialog'}
+        disabled={!timezoneLoaded || unsupportedTimezone} onClick={create}>{t('common.add')}</WorkspaceCreateButton>
     </>} />
-    <div className="calendar-segment reminder-views" role="group" aria-label="提醒事项视图">
-      <button type="button" aria-pressed={reminders} onClick={() => choose('reminders')}>列表</button>
-      <button type="button" aria-pressed={!reminders} onClick={() => choose('calendar')}>日历</button>
+    <div className="calendar-segment reminder-views" role="group" aria-label={t('calendar.view.reminders')}>
+      <button type="button" aria-pressed={reminders} onClick={() => choose('reminders')}>{t('calendar.view.list')}</button>
+      <button type="button" aria-pressed={!reminders} onClick={() => choose('calendar')}>{t('calendar.view.calendar')}</button>
     </div>
     {!unsupportedTimezone && !reminders && !query && <div className="calendar-navigation">
       <div className="calendar-step"><strong>{viewText}</strong>
-        <TooltipButton type="button" className="icon" label={'上一' + views[view]} onClick={() => selectDay(calendarShift(date, view, -1))}>
+        <TooltipButton type="button" className="icon" label={t('calendar.previous', { view: t(views[view]).toLowerCase() })} onClick={() => selectDay(calendarShift(date, view, -1))}>
           <ChevronLeft aria-hidden="true" />
         </TooltipButton>
-        <button className="chip" type="button" onClick={() => select(today)}>今天</button>
-        <TooltipButton type="button" className="icon" label={'下一' + views[view]} onClick={() => selectDay(calendarShift(date, view, 1))}>
+        <button className="chip" type="button" onClick={() => select(today)}>{t('common.today')}</button>
+        <TooltipButton type="button" className="icon" label={t('calendar.next', { view: t(views[view]).toLowerCase() })} onClick={() => selectDay(calendarShift(date, view, 1))}>
           <ChevronRight aria-hidden="true" />
         </TooltipButton>
       </div>
-      <div className="calendar-segment" role="group" aria-label="日历视图">
+      <div className="calendar-segment" role="group" aria-label={t('calendar.view.select')}>
         {(Object.keys(views) as CalendarView[]).map(key => <button type="button" aria-pressed={view === key} key={key}
-          onClick={() => setView(key)}>{views[key]}</button>)}
+          onClick={() => setView(key)}>{t(views[key])}</button>)}
       </div>
     </div>}
     {!unsupportedTimezone && reminders && <div className="calendar-navigation">
-      <div className="calendar-segment reminder-filters" role="group" aria-label="筛选提醒事项">
+      <div className="calendar-segment reminder-filters" role="group" aria-label={t('calendar.filter')}>
         {(Object.keys(reminderFilters) as ReminderFilter[]).map(key => <button key={key} type="button" aria-pressed={reminderFilter === key}
-          onClick={() => setReminderFilter(key)}>{reminderFilters[key]}</button>)}
+          onClick={() => setReminderFilter(key)}>{t(reminderFilters[key])}</button>)}
       </div>
     </div>}
     <div className="calendar-status">{unsupportedTimezone
-      ? <p className="error" role="alert">此浏览器无法显示时区 {requestedTimezone}，请在常规设置中选择其他时区。</p>
+      ? <p className="error" role="alert">{t('calendar.unsupportedZone', { timezone: requestedTimezone })}</p>
       : <PanelStatus busy={list.busy || (!result && !list.error)}
         error={list.error || settingsPanel.error} refresh={() => { void list.refresh(); void settingsPanel.refresh() }} />}</div>
     <div ref={reminderCollection} className="calendar-collection" hidden={!reminders || unsupportedTimezone}>
       <CalendarEntryList {...listProps} entries={reminders ? entries : []} empty={reminders && result ? emptyMessage : undefined}
         taskControls={{ pending, toggle }} inline={{ active: inline.active, drafts: new Map(inlineRows) }} />
       {reminders && nextCursor && <button type="button" className="chip calendar-more" disabled={moreBusy}
-        onClick={() => void loadMore()}>{moreBusy ? '正在读取…' : '加载更多'}</button>}
+        onClick={() => void loadMore()}>{moreBusy ? t('common.loading') : t('calendar.moreResults')}</button>}
     </div>
     {!unsupportedTimezone && !reminders && (query ? <div className="calendar-collection">
       <CalendarEntryList {...listProps} entries={entries} empty={result && emptyMessage} taskControls={{ pending, toggle }} />
       {nextCursor && <button type="button" className="chip calendar-more" disabled={moreBusy}
-        onClick={() => void loadMore()}>{moreBusy ? '正在读取…' : '加载更多'}</button>}
+        onClick={() => void loadMore()}>{moreBusy ? t('common.loading') : t('calendar.moreResults')}</button>}
     </div> : <div className="calendar-content" data-agenda={showAgenda || undefined} data-view={view}>
       {view === 'month' ? <CalendarMonth {...viewProps} />
         : view === 'year' ? <CalendarYear {...viewProps} select={day => { selectDay(day); setView('month') }} />
         : <CalendarTimeline {...viewProps} view={view} now={now} />}
-      {showAgenda && <aside className="calendar-agenda" aria-label="当日提醒">
-        <h2>{calendarDateLabel(date)}<small>星期{calendarWeekdays[date.dayOfWeek - 1]}</small></h2>
-        <CalendarEntryList {...listProps} day={date} entries={agendaEntries} taskControls={{pending,toggle}} empty={result && '当天没有提醒事项'} />
+      {showAgenda && <aside className="calendar-agenda" aria-label={t('calendar.agenda')}>
+        <h2>{calendarDateLabel(date)}<small>{date.toLocaleString(locale(), { weekday: 'long' })}</small></h2>
+        <CalendarEntryList {...listProps} day={date} entries={agendaEntries} taskControls={{pending,toggle}} empty={result && t('calendar.emptyDay')} />
       </aside>}
     </div>)}
     {!reminders && dialogDraft && editor(dialogDraft.draft, () => closeDialogEditor(dialogDraft))}
@@ -175,7 +175,7 @@ export function CalendarPage({ date: selection, select, view, setView, section, 
       setSettingsOpen(false)
     }} />}
     {deleteEntry && <ConfirmAction close={() => setDeleteEntry(undefined)} action={{
-      title: '删除' + itemName, description: '「' + deleteEntry.entry.data?.title + '」将被删除。', label: '删除' + itemName,
+      title: t('calendar.deleteReminder'), description: t('calendar.deleteWarning', { title: deleteEntry.entry.data?.title }), label: t('calendar.deleteReminder'),
       danger: true, run: () => remove(deleteEntry),
     }} />}
   </section>

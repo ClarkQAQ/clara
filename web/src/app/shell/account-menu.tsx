@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import type React from 'react'
 import { LogOut, ShieldCheck } from 'lucide-react'
 import { tokenKey } from '../../shared/api/browser-session'
@@ -26,22 +27,22 @@ export function AccountMenu({account, billing, navigation, openSetting, openMana
   const balanceOnly = !!billing.overview && !billing.error && (!plan || plan.balanceOnly)
   const windows = plan?.windows.map(w=>w.remainingPercent).filter(Number.isFinite) || []
   const remaining = windows.length && !plan?.unlimited ? Math.max(0,Math.min(100,Math.min(...windows))) : undefined
-  const quotaLabel = billing.error ? '额度读取失败' : !billing.overview ? '正在读取额度' :
-    remaining !== undefined ? '剩余额度 '+Math.round(remaining)+'%' : plan?.unlimited ? '不限额度' : '账户余额'
+  const quotaLabel = billing.error ? t('app.quota.failed') : !billing.overview ? t('app.quota.loading') :
+    remaining !== undefined ? t('app.quota.remaining', { percent: Math.round(remaining) }) : plan?.unlimited ? t('app.quota.unlimited') : t('app.balance')
 
-  return <div className="workspace-account"><button ref={profileButton} className="account-trigger" aria-label="账号菜单" aria-controls={profile ? "account-menu" : undefined} aria-expanded={profile} onClick={()=>toggleRailMenu('profile')}>
+  return <div className="workspace-account"><button ref={profileButton} className="account-trigger" aria-label={t('app.accountMenu')} aria-controls={profile ? "account-menu" : undefined} aria-expanded={profile} onClick={()=>toggleRailMenu('profile')}>
     <span className="avatar">{accountInitials(name, 2)}</span>
     <span>{name}{planName && <small>{planName}</small>}</span>
   </button>
-    {profile && <div ref={profileMenu} id="account-menu" className="profile-menu" role="group" aria-label="账号菜单">
+    {profile && <div ref={profileMenu} id="account-menu" className="profile-menu" role="group" aria-label={t('app.accountMenu')}>
       <strong>{name}</strong>
-      {sessionStorage.getItem(tokenKey) && <small className="subtle">代登录会话</small>}
-      <button type="button" className="nav-row" onClick={() => openSetting('personalization')}><SettingsSliderIcon />个性化</button>
-      <button type="button" className="nav-row" onClick={() => openSetting('general')}><SettingsIcon />设置</button>
+      {sessionStorage.getItem(tokenKey) && <small className="subtle">{t('app.impersonation')}</small>}
+      <button type="button" className="nav-row" onClick={() => openSetting('personalization')}><SettingsSliderIcon />{t('app.personalization')}</button>
+      <button type="button" className="nav-row" onClick={() => openSetting('general')}><SettingsIcon />{t('app.settings')}</button>
       {account.admin && <button type="button" className="nav-row"
-        onClick={() => openManagement(rememberedAdminSection())}><ShieldCheck />管理</button>}
+        onClick={() => openManagement(rememberedAdminSection())}><ShieldCheck />{t('app.manage')}</button>}
       <hr />
-      <button type="button" className="nav-row" onClick={() => void logout()}><LogOut />退出登录</button>
+      <button type="button" className="nav-row" onClick={() => void logout()}><LogOut />{t('app.signOut')}</button>
     </div>}
     <div className="rail-usage"><TooltipButton ref={usageButton} className="icon" label={quotaLabel} aria-controls="usage-menu" aria-expanded={usageOpen} onClick={()=>toggleRailMenu('usage')}>
       <span className="quota-ring" data-balance={balanceOnly || undefined} style={{'--quota':(remaining??0)+'%'} as React.CSSProperties}>

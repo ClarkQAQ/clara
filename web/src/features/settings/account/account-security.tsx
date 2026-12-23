@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { PanelStatus } from '../../../shared/ui/forms/panels'
 import { SettingRow, SettingsGroup, StatusLabel } from '../../../shared/ui/forms/settings-components'
@@ -47,39 +48,39 @@ export function AccountSecurity(props: AccountActions & {
     <SecurityNotice notice={notice} error={noticeError} />
     <PanelStatus busy={security.busy} error={security.error} refresh={() => void security.refresh()} />
     {section === 'securityPasskeys' ? methods && <PasskeySettings methods={methods} choose={openTask} /> : <>
-      <SettingsGroup title="登录方式">
-        <SecurityLink label="通行密钥" to="securityPasskeys" open={open} />
-        {methods && <SettingRow label="密码"
-          description={methods.hasPassword ? undefined : account.email ? '尚未设置' : '请先在「账号」中添加电子邮箱'}>
+      <SettingsGroup title={t('settings.methods')}>
+        <SecurityLink label={t('settings.passkey')} to="securityPasskeys" open={open} />
+        {methods && <SettingRow label={t('auth.password')}
+          description={methods.hasPassword ? undefined : account.email ? t('settings.notSet') : t('settings.emailFirst')}>
           <button ref={changePassword} type="button" className="chip" disabled={!passwordAction}
-            onClick={openPassword}>{methods.hasPassword ? '更改密码' : '添加密码'}</button>
+            onClick={openPassword}>{methods.hasPassword ? t('settings.activity.password') : t('settings.addPassword')}</button>
         </SettingRow>}
       </SettingsGroup>
       {methods && <>
-        {!methods.allowChanges && <p className="subtle account-security-notice">代登录会话中的登录方式为只读。</p>}
+        {!methods.allowChanges && <p className="subtle account-security-notice">{t('settings.readOnly')}</p>}
         <NostrSettings methods={methods} choose={openTask} />
         <OIDCSettings methods={methods} choose={openTask} />
-        <SettingsGroup title="两步验证">
-          <SettingRow label="身份验证器 App">
-            <StatusLabel tone={methods.authenticatorEnabled ? 'success' : 'neutral'}>{methods.authenticatorEnabled ? '已启用' : '未启用'}</StatusLabel>
+        <SettingsGroup title={t('auth.twoStep')}>
+          <SettingRow label={t('settings.authenticator')}>
+            <StatusLabel tone={methods.authenticatorEnabled ? 'success' : 'neutral'}>{methods.authenticatorEnabled ? t('settings.enabled') : t('settings.disabled')}</StatusLabel>
             {methods.allowChanges && (methods.authenticatorEnabled
-              ? <button type="button" className="chip danger" onClick={event => openTask({kind: 'authenticator-disable'}, event.currentTarget)}>关闭</button>
-              : <button type="button" className="chip" onClick={event => openTask({kind: 'authenticator-setup'}, event.currentTarget)}>设置</button>)}
+              ? <button type="button" className="chip danger" onClick={event => openTask({kind: 'authenticator-disable'}, event.currentTarget)}>{t('common.close')}</button>
+              : <button type="button" className="chip" onClick={event => openTask({kind: 'authenticator-setup'}, event.currentTarget)}>{t('app.settings')}</button>)}
           </SettingRow>
-          {methods.authenticatorEnabled && methods.allowChanges && <SettingRow label="恢复码">
-            <button type="button" className="chip" onClick={event => openTask({kind: 'authenticator-recovery-codes'}, event.currentTarget)}>重新生成</button>
+          {methods.authenticatorEnabled && methods.allowChanges && <SettingRow label={t('auth.recoveryCode')}>
+            <button type="button" className="chip" onClick={event => openTask({kind: 'authenticator-recovery-codes'}, event.currentTarget)}>{t('settings.regenerate')}</button>
           </SettingRow>}
         </SettingsGroup>
       </>}
-      <SettingsGroup title="登录会话">
-        <SecurityLink label="活动会话" to="securitySessions" open={open} />
-        <SecurityLink label="安全历史记录" to="securityHistory" open={open} />
+      <SettingsGroup title={t('settings.sessions')}>
+        <SecurityLink label={t('settings.active')} to="securitySessions" open={open} />
+        <SecurityLink label={t('settings.history')} to="securityHistory" open={open} />
       </SettingsGroup>
       <ModelAPIKeySettings key={account.id} />
     </>}
     {password && <ChangePasswordDialog close={closePassword} complete={() => {
       closePassword()
-      complete('密码已更新')
+      complete('settings.passwordUpdated')
     }} />}
     {task && methods?.allowChanges && <SecurityTaskDialog account={account} security={methods} task={task}
       close={closeTask} complete={complete} refreshVerification={() => void security.refresh(true)} sessionEnded={revokeCurrent} />}

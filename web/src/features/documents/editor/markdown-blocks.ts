@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { Extension, Mark, Node as TiptapNode, type Editor } from '@tiptap/core'
 import { DragHandlePlugin, normalizeNestedOptions } from '@tiptap/extension-drag-handle'
 import { Suggestion, type SuggestionProps } from '@tiptap/suggestion'
@@ -27,13 +28,13 @@ export function blockItems(view: EditorView, insert: (action: InsertAction) => v
   function add(label: string, keywords: string, action: InsertAction) {
     blocks.push({label, keywords, run:() => insert(action)})
   }
-  add('行内公式','math inline latex','math_inline')
-  add('公式块','math block latex equation','math_block')
-  add('Mermaid 图','diagram flowchart 流程图','mermaid')
-  add('脚注','footnote','footnote')
-  add('插入链接','link','link')
-  add('图片链接','image','image')
-  if (wiki) add('引用页面','reference wiki','reference')
+  add(t('documents.inlineMath'),'math inline latex','math_inline')
+  add(t('documents.mathBlock'),'math block latex equation','math_block')
+  add(t('documents.diagram'),t('documents.diagramSearch'),'mermaid')
+  add(t('documents.footnote'),'footnote','footnote')
+  add(t('documents.insertLink'),'link','link')
+  add(t('documents.imageLink'),'image','image')
+  if (wiki) add(t('documents.reference'),'reference wiki','reference')
   return blocks
 }
 
@@ -54,7 +55,7 @@ function slashMenu(editor: Editor, container: HTMLElement, items: (view: EditorV
       const popup = document.createElement('div')
       popup.className = 'md-slash-menu'
       popup.setAttribute('role','listbox')
-      popup.setAttribute('aria-label','插入块')
+      popup.setAttribute('aria-label',t('documents.insertBlock'))
       function select(next: number) {
         popup.children[index]?.setAttribute('aria-selected','false')
         index = next

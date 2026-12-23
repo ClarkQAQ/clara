@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { useEffect, useId, useRef, useState } from 'react'
 import { ImagePlus } from 'lucide-react'
 import { DisplayError, checkHttpResponse } from '../../shared/errors/errors'
@@ -51,7 +52,7 @@ export function PersonalAgentCustomize({ conversation, close, report }: {
     try {
       const file = await prepareImageUpload(source, 'avatar', signal, true)
       signal.throwIfAborted()
-      if (file.size > 5 * 1024 * 1024) throw new DisplayError('头像不能超过 5 MB')
+      if (file.size > 5 * 1024 * 1024) throw new DisplayError(() => t('personal.avatar.limit'))
       const path = '/uploads/' + crypto.randomUUID() + '/' + file.name.replaceAll('\\', '_')
       setAvatar({path, upload: {file, previewURL: URL.createObjectURL(file)}})
     } catch (error) {
@@ -85,7 +86,7 @@ export function PersonalAgentCustomize({ conversation, close, report }: {
       if (upload && avatarPath !== uploadedPath) {
         setProgress('uploading')
         const response = await uploadResource({kind: 'file', path: avatarPath}, upload.file, {overwrite: true})
-        checkHttpResponse(response, '无法上传头像')
+        checkHttpResponse(response, () => t('personal.avatar.failed'))
         setUploadedPath(avatarPath)
       }
       setProgress('saving')
@@ -99,7 +100,7 @@ export function PersonalAgentCustomize({ conversation, close, report }: {
     }
   }
 
-  return <Dialog title={`定制 ${initial.title}`} close={dismiss} closeDisabled={progress === 'uploading' || progress === 'saving'} hideTitle className="personal-agent-customize">
+  return <Dialog title={t('chat.menu.customize', { title: initial.title })} close={dismiss} closeDisabled={progress === 'uploading' || progress === 'saving'} hideTitle className="personal-agent-customize">
     <form onSubmit={event => {
       event.preventDefault()
       void save()
@@ -107,17 +108,17 @@ export function PersonalAgentCustomize({ conversation, close, report }: {
       <div className="personal-agent-customize-body">
         <div className="personal-agent-customize-preview">
           <ClaraAvatar path={avatarPath} color={conversation.color || undefined} name={name || initial.title} previewURL={upload?.previewURL} />
-          <input aria-label="名称" type="text" value={title} onChange={event => setTitle(event.target.value)}
+          <input aria-label={t('common.name')} type="text" value={title} onChange={event => setTitle(event.target.value)}
             aria-invalid={nameTooLong || undefined} aria-describedby={nameTooLong ? nameErrorId : undefined}
             required disabled={!!progress} />
-          {nameTooLong && <p className="personal-agent-customize-name-error error" id={nameErrorId} role="alert">名称不能超过 120 个字符</p>}
+          {nameTooLong && <p className="personal-agent-customize-name-error error" id={nameErrorId} role="alert">{t('personal.name.limit')}</p>}
         </div>
-        <div className="personal-agent-customize-avatars" role="group" aria-label="头像">
+        <div className="personal-agent-customize-avatars" role="group" aria-label={t('personal.avatar.title')}>
           {personalAgentAvatarPresets.map(({path, label}) => <button type="button" key={path} className="personal-agent-avatar-tile"
-            aria-label={label} aria-pressed={avatarPath === path} disabled={!!progress} onClick={() => setAvatar({path})}>
+            aria-label={t(label)} aria-pressed={avatarPath === path} disabled={!!progress} onClick={() => setAvatar({path})}>
             <ClaraAvatar path={path} decorative />
           </button>)}
-          <button type="button" className="personal-agent-avatar-tile upload-avatar-tile" aria-label="上传头像" disabled={!!progress}
+          <button type="button" className="personal-agent-avatar-tile upload-avatar-tile" aria-label={t('personal.avatar.upload')} disabled={!!progress}
             onClick={() => uploader.current?.click()}><ImagePlus aria-hidden="true" /></button>
         </div>
         <input hidden ref={uploader} type="file" accept={imageUploadAccept} disabled={!!progress}
@@ -130,7 +131,7 @@ export function PersonalAgentCustomize({ conversation, close, report }: {
       <footer className="personal-agent-customize-footer">
         <button type="submit" className="primary" ref={saveButton} aria-disabled={!!progress || undefined}
           disabled={!name || nameTooLong}>
-          <span aria-live="polite">{progress === 'preparing' ? '正在处理头像…' : progress === 'uploading' ? '正在上传头像…' : progress === 'saving' ? '保存中…' : '保存'}</span>
+          <span aria-live="polite">{progress === 'preparing' ? t('personal.avatar.processing') : progress === 'uploading' ? t('personal.avatar.uploading') : progress === 'saving' ? t('personal.saving') : t('common.save')}</span>
         </button>
       </footer>
     </form>

@@ -1,15 +1,17 @@
+import { useErrorMessage } from '../../shared/errors/use-error-message'
+import { t } from '../../shared/i18n'
 import { MessageCircle, Send } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { useCallback, useEffect, useId, useState } from 'react'
 import type { Channel, ChannelBot } from '../../rpc/cloud/v1/integrations_pb'
 import { api } from '../../shared/api/api'
 import type { ErrorHandler } from '../../shared/errors/error-handler'
-import { errorMessage, isFormError } from '../../shared/errors/errors'
+import { isFormError } from '../../shared/errors/errors'
 import { TelegramPairing } from './telegram-pairing'
 
 export const channelPlatforms = [
   {id:'telegram', label:'Telegram', icon:Send},
-  {id:'wechat', label:'微信', icon:MessageCircle},
+  {id:'wechat', get label() { return t('settings.wechat') }, icon:MessageCircle},
 ]
 const labels: Record<string,string> = Object.fromEntries(channelPlatforms.map(item => [item.id,item.label]))
 
@@ -26,14 +28,14 @@ export function ChannelBindings({report,initialPlatform,onChannelsChange}: {
   const [qr, setQR] = useState<{id:string;url:string}>()
   const [qrState, setQRState] = useState('')
   const [verification, setVerification] = useState('')
-  const [error, setError] = useState('')
+  const [error, setError] = useErrorMessage()
   const reportError = useCallback((reason:unknown) => {
-    if (isFormError(reason)) setError(errorMessage(reason))
+    if (isFormError(reason)) setError(reason)
     else report(reason)
   }, [report])
   const tabsID = useId()
   function selectPlatform(id:string) {
-    setError('')
+    setError(undefined)
     setPlatform(id)
     setQR(undefined)
     setQRState('')
@@ -75,7 +77,7 @@ export function ChannelBindings({report,initialPlatform,onChannelsChange}: {
     return () => controller.abort()
   }, [qr, qrState === 'need_verifycode'])
   return <>
-    <div className="contact-platforms" role="tablist" aria-label="聊天渠道">
+    <div className="contact-platforms" role="tablist" aria-label={t('settings.channels')}>
       {channelPlatforms.map(({id,label,icon:Icon}, index) => <button key={id} id={tabsID+id} type="button" role="tab" aria-selected={platform===id} aria-controls={tabsID+'panel'} tabIndex={platform===id?0:-1} onClick={()=>selectPlatform(id)} onKeyDown={event=>{
         const next = event.key==='ArrowRight' ? (index+1)%channelPlatforms.length : event.key==='ArrowLeft' ? (index+channelPlatforms.length-1)%channelPlatforms.length : event.key==='Home' ? 0 : event.key==='End' ? channelPlatforms.length-1 : -1
         if (next<0) return
@@ -90,18 +92,18 @@ export function ChannelBindings({report,initialPlatform,onChannelsChange}: {
       {channels.filter(channel => channel.platform===platform).map(channel => <div key={channel.id} className="setting-row">
         <span>{channelLabel(channel.platform)}<small>{channel.peer}</small></span>
         <div className="inline">
-          <button className="chip" onClick={() => void api.putChannel({channel:{id:channel.id,enabled:!channel.enabled}}).then(refreshChannels).catch(reportError)}>{channel.enabled ? '暂停' : '启用'}</button>
-          <button className="plain danger" onClick={() => void api.deleteChannel({id:channel.id}).then(refreshChannels).catch(reportError)}>解除</button>
+          <button className="chip" onClick={() => void api.putChannel({channel:{id:channel.id,enabled:!channel.enabled}}).then(refreshChannels).catch(reportError)}>{channel.enabled ? t('settings.pause') : t('common.enable')}</button>
+          <button className="plain danger" onClick={() => void api.deleteChannel({id:channel.id}).then(refreshChannels).catch(reportError)}>{t('settings.disconnect')}</button>
         </div>
       </div>)}
       {platform === 'telegram' && (bots === null ? <div className="setting-row">
-        <span>暂时无法读取渠道配置。</span>
-        <button type="button" className="chip" onClick={loadChannels}>重试</button>
+        <span>{t('settings.configUnavailable')}</span>
+        <button type="button" className="chip" onClick={loadChannels}>{t('common.retry')}</button>
       </div> : <TelegramPairing bot={bots?.find(bot => bot.platform === 'telegram')}
         loading={bots === undefined} onPaired={refreshChannels} />)}
       {platform==='wechat' && !qr && <div className="contact-wechat">
         <MessageCircle aria-hidden="true" />
-        <button className="primary" onClick={() => void api.startWeChat({}).then(value => {setQRState('');setQR(value)}).catch(reportError)}>连接微信</button>
+        <button className="primary" onClick={() => void api.startWeChat({}).then(value => {setQRState('');setQR(value)}).catch(reportError)}>{t('settings.connectWechat')}</button>
       </div>}
       {qr && <div className="setting-row channel-qr">
         <QRCodeSVG value={qr.url} size={125} marginSize={2} />
@@ -111,12 +113,12 @@ export function ChannelBindings({report,initialPlatform,onChannelsChange}: {
             setQRState(value.status)
             if (value.status === 'confirmed' || value.status === 'expired') {setQR(undefined);void refreshChannels().catch(reportError)}
           }).catch(reportError)
-        }}><input aria-label="微信验证码" value={verification} onChange={event => setVerification(event.target.value)} /><button className="chip">提交</button></form> :
-          <span>{qrState === 'scaned' ? '请在微信中确认' : '请使用微信扫码'}</span>}
-        <button className="plain" onClick={() => setQR(undefined)}>关闭</button>
+        }}><input aria-label={t('settings.wechatCode')} value={verification} onChange={event => setVerification(event.target.value)} /><button className="chip">{t('settings.submit')}</button></form> :
+          <span>{qrState === 'scaned' ? t('settings.wechatConfirm') : t('settings.wechatScan')}</span>}
+        <button className="plain" onClick={() => setQR(undefined)}>{t('common.close')}</button>
       </div>}
       {error && <p className="error" role="alert">{error}</p>}
-      {!qr && qrState === 'expired' && <p className="error">二维码已过期，请重新连接。</p>}
+      {!qr && qrState === 'expired' && <p className="error">{t('settings.qrExpired')}</p>}
     </div>
   </>
 }

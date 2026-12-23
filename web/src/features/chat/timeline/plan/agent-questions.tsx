@@ -1,3 +1,4 @@
+import { t } from '../../../../shared/i18n'
 import { createContext, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, HelpCircle, Pencil, X } from 'lucide-react'
 import { useLimits } from '../../../../shared/api/limits'
@@ -124,13 +125,13 @@ export function QuestionCard({ event, conversation, disabled, hidden, reopened, 
       if (!blocked && responseReady(response) && !tooLong(response)) advance(responses, true)
     }}>
     <header className="question-header">
-      <span className="question-label"><HelpCircle aria-hidden="true" />问题</span>
-      {questions.length > 1 && <nav className="question-pagination" aria-label="问题导航">
-        <TooltipButton className="icon" label="上一个问题" disabled={index === 0 || sending} onClick={() => view(index - 1)}><ChevronLeft /></TooltipButton>
+      <span className="question-label"><HelpCircle aria-hidden="true" />{t('chat.question.label')}</span>
+      {questions.length > 1 && <nav className="question-pagination" aria-label={t('chat.question.navigation')}>
+        <TooltipButton className="icon" label={t('chat.question.previous')} disabled={index === 0 || sending} onClick={() => view(index - 1)}><ChevronLeft /></TooltipButton>
         <span aria-live="polite">{index + 1} / {questions.length}</span>
-        <TooltipButton className="icon" label="下一个问题" disabled={index === questions.length - 1 || sending} onClick={() => view(index + 1)}><ChevronRight /></TooltipButton>
+        <TooltipButton className="icon" label={t('chat.question.next')} disabled={index === questions.length - 1 || sending} onClick={() => view(index + 1)}><ChevronRight /></TooltipButton>
       </nav>}
-      <TooltipButton className="icon question-dismiss" label="收起问题" disabled={blocked} onClick={() => onOpenChange(false)}><X /></TooltipButton>
+      <TooltipButton className="icon question-dismiss" label={t('chat.question.hide')} disabled={blocked} onClick={() => onOpenChange(false)}><X /></TooltipButton>
     </header>
     <div className="question-body">
       <h2 id={headingID} ref={heading} tabIndex={-1}>{question.text}</h2>
@@ -138,17 +139,17 @@ export function QuestionCard({ event, conversation, disabled, hidden, reopened, 
         {options.map((option, i) => <li key={`${i}:${option}`}>
           <button type="button" aria-pressed={response?.choice === true && response.answer === option} disabled={blocked} onClick={() => update({answer: option, choice: true})}>
             <span className="question-number" aria-hidden="true">{i + 1}</span>
-            <span className="question-option-content"><span>{option}{question.recommended === option && <small>推荐</small>}</span>
+            <span className="question-option-content"><span>{option}{question.recommended === option && <small>{t('common.recommended')}</small>}</span>
               {question.option_descriptions?.[i] && <span className="question-description">{question.option_descriptions[i]}</span>}
             </span>
           </button>
         </li>)}
       </ol>}
     </div>
-    {tooLong(response) && <p className="error" role="status">回答超过 {answer_bytes} 字节</p>}
+    {tooLong(response) && <p className="error" role="status">{t('chat.question.limit', { limit: answer_bytes })}</p>}
     <div className="question-actions">
       <label className="question-freeform"><Pencil aria-hidden="true" />
-        <RoundedTextarea key={question.id} rows={1} aria-invalid={tooLong(response)} aria-label="输入问题答案" aria-describedby={headingID} placeholder={options.length ? '或自行撰写回复' : '输入你的回答'}
+        <RoundedTextarea key={question.id} rows={1} aria-invalid={tooLong(response)} aria-label={t('chat.question.input')} aria-describedby={headingID} placeholder={options.length ? t('chat.question.write') : t('chat.question.placeholder')}
           value={freeform} readOnly={sending} onFocus={() => onOpenChange(true)} onChange={input => update({answer: input.target.value})}
           onKeyDown={input => {
             if (input.key === 'Enter' && !input.shiftKey && !input.nativeEvent.isComposing) {
@@ -161,9 +162,9 @@ export function QuestionCard({ event, conversation, disabled, hidden, reopened, 
         const next = update({answer: '', skipped: true})
         const onlySkipped = [...next.values()].every(value => value.skipped || !value.answer.trim())
         advance(next, onlySkipped)
-      }}>跳过</button>
+      }}>{t('chat.question.skip')}</button>
       <button type="submit" className="chip question-send" disabled={blocked || !responseReady(response) || tooLong(response)}>
-        {complete(responses) || questions.length === 1 ? '发送' : '下一题'}
+        {complete(responses) || questions.length === 1 ? t('chat.message.send') : t('chat.question.nextAction')}
       </button>
     </div>
   </form>
@@ -184,11 +185,11 @@ export function QuestionHistory({ event, resolution, pending }: {event: Event; r
       {synchronous && <strong>{questions.length > 1 && (index + 1) + '. '}{question.text}</strong>}
       {synchronous && !!question.options?.length && <ol>{question.options.map((option, i) => <li key={i}>{option}</li>)}</ol>}
       {!synchronous && (missed && !open
-        ? <button type="button" className="missed-question" title="回答问题" onClick={reopen}>{question.text}</button>
+        ? <button type="button" className="missed-question" title={t('chat.questions.answer')} onClick={reopen}>{question.text}</button>
         : question.text)}
-      {resolution && !Object.hasOwn(resolution.answers, question.id) && <small>{resolution.canceled ? '已关闭' : '已跳过'}</small>}
+      {resolution && !Object.hasOwn(resolution.answers, question.id) && <small>{resolution.canceled ? t('chat.question.closed') : t('chat.question.skipped')}</small>}
       {resolution && synchronous && !question.questionItemId && resolution.answers[question.id] && <div>{resolution.answers[question.id]}</div>}
     </div>)}
-    {available && !missed && <button type="button" className="chip" aria-hidden={open || undefined} onClick={reopen}><HelpCircle />回答问题</button>}
+    {available && !missed && <button type="button" className="chip" aria-hidden={open || undefined} onClick={reopen}><HelpCircle />{t('chat.questions.answer')}</button>}
   </div>
 }

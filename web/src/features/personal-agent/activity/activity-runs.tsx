@@ -1,3 +1,4 @@
+import { locale, t } from '../../../shared/i18n'
 import { getLimits } from '../../../shared/api/limits'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../../../shared/api/api'
@@ -8,26 +9,41 @@ import type { AgentTickRun, ListAgentTicksResponse } from '../../../rpc/cloud/v1
 import { useScrollContinuation } from '../../../shared/lib/use-scroll-continuation'
 
 const states: Record<string, string> = {
-  running: '执行中', discarded: '无更新', committed: '已提交', failed: '失败', interrupted: '已中断',
+  get running() { return t('personal.activity.running') },
+  get discarded() { return t('personal.activity.noUpdates') },
+  get committed() { return t('personal.activity.submitted') },
+  get failed() { return t('common.state.failed') },
+  get interrupted() { return t('common.state.interrupted') },
 }
 
 const reasons: Record<string, string> = {
-  model_unavailable: '个人 Agent 的模型不可用', organization_failed: '个人 Agent 执行失败', execution_interrupted: '执行中断',
-  personal_agent_unavailable: '当前套餐不含个人 Agent',
-  timeout: '执行超时', paused: '个人 Agent 已暂停', server_restarted: '服务重启',
+  get model_unavailable() { return t('personal.activity.unavailable') },
+  get organization_failed() { return t('personal.activity.failed') },
+  get execution_interrupted() { return t('chat.state.interrupted') },
+  get personal_agent_unavailable() { return t('chat.planRequired') },
+  get timeout() { return t('personal.activity.timeout') },
+  get paused() { return t('personal.activity.paused') },
+  get server_restarted() { return t('personal.activity.restarted') },
 }
 
 const deliveryStates: Record<string, string> = {
-  pending: '待发送', sending: '发送中', delivered: '已送达', read: '已读', interrupted: '待核对', canceled: '已取消',
-  failed: '投递失败', quote_unavailable: '引用失败', attachment_unavailable: '附件发送失败',
+  get pending() { return t('chat.delivery.pending') },
+  get sending() { return t('chat.delivery.sending') },
+  get delivered() { return t('chat.delivery.delivered') },
+  get read() { return t('chat.delivery.read') },
+  get interrupted() { return t('chat.delivery.check') },
+  get canceled() { return t('chat.state.canceled') },
+  get failed() { return t('personal.activity.deliveryFailed') },
+  get quote_unavailable() { return t('chat.delivery.quoteFailed') },
+  get attachment_unavailable() { return t('chat.delivery.attachmentFailed') },
 }
 
 function durationLabel(value: bigint) {
-  if (value === 0n) return '0 毫秒'
-  if (value % 3600000n === 0n) return `${value / 3600000n} 小时`
-  if (value % 60000n === 0n) return `${value / 60000n} 分钟`
-  if (value >= 1000n) return `${new Intl.NumberFormat('zh-CN', {maximumFractionDigits: 1}).format(Number(value) / 1000)} 秒`
-  return `${value} 毫秒`
+  if (value === 0n) return t('personal.activity.zero')
+  if (value % 3600000n === 0n) return t('chat.time.hours', { amount: value / 3600000n })
+  if (value % 60000n === 0n) return t('chat.time.minutes', { amount: value / 60000n })
+  if (value >= 1000n) return t('chat.time.seconds', { amount: new Intl.NumberFormat(locale(), {maximumFractionDigits: 1}).format(Number(value) / 1000) })
+  return t('chat.time.milliseconds', { amount: value })
 }
 
 function activityTime(run: AgentTickRun) {
@@ -43,16 +59,16 @@ function TickRun({run}: {run: AgentTickRun}) {
     <div className="tick-row">
       <div className="tick-run-time">
         <span>{formatAccountTime(activityTime(run), timezone)}</span>
-        <small>{run.trigger === 'subscription' ? '关注' : '定时'}
-          {run.checked > 0 ? ` · 查验 ${run.checked} 项` : ''}
+        <small>{run.trigger === 'subscription' ? t('personal.activity.following') : t('personal.activity.scheduled')}
+          {run.checked > 0 ? t('personal.activity.checked', { count: run.checked }) : ''}
           {run.finishedAt && run.startedAt ? ' · ' + durationLabel(duration < 0n ? 0n : duration) : ''}</small>
       </div>
       <span className={run.state === 'failed' ? 'danger' : 'tick-run-status'}>{states[run.state] ?? run.state}</span>
     </div>
     {summary && <p className="tick-run-summary">{summary}</p>}
-    {!!deliveries.length && <ul className="tick-deliveries" aria-label="消息投递">
+    {!!deliveries.length && <ul className="tick-deliveries" aria-label={t('personal.activity.delivery')}>
       {deliveries.map(({messageId, channel, state}) => <li key={messageId}>
-        {[channel === 'Web' ? '网页聊天' : channel, deliveryStates[state] ?? '状态未知'].filter(Boolean).join(' · ')}
+        {[channel === 'Web' ? t('personal.activity.web') : channel, deliveryStates[state] ?? t('personal.activity.unknown')].filter(Boolean).join(' · ')}
       </li>)}
     </ul>}
   </li>
@@ -85,10 +101,10 @@ export function LoadingRows({label, count = 3}: {label: string; count?: number})
 }
 
 export function tickSchedule(status: ListAgentTicksResponse) {
-  if (status.disabled) return {nextAt: 0n, state: status.running ? '已停用（本次执行中）' : '已停用'}
-  if (status.running) return {nextAt: 0n, state: '执行中'}
-  if (status.paused) return {nextAt: 0n, state: '已暂停'}
-  return {nextAt: status.nextAt, state: status.nextAt ? '等待执行' : '未安排'}
+  if (status.disabled) return {nextAt: 0n, state: status.running ? t('personal.activity.disabledRunning') : t('personal.activity.disabled')}
+  if (status.running) return {nextAt: 0n, state: t('personal.activity.running')}
+  if (status.paused) return {nextAt: 0n, state: t('common.state.paused')}
+  return {nextAt: status.nextAt, state: status.nextAt ? t('personal.activity.waiting') : t('common.unscheduled')}
 }
 
 export function ActivityRuns({active, filter, hideScheduled}: {active: boolean; filter: string; hideScheduled: boolean}) {
@@ -162,21 +178,21 @@ export function ActivityRuns({active, filter, hideScheduled}: {active: boolean; 
   const status = history?.head
   const schedule = status && tickSchedule(status)
   const metadata = [
-    ['固定间隔', status && durationLabel(status.intervalMs)],
-    ['下次执行', schedule && formatAccountTime(schedule.nextAt, timezone)],
-    ['状态', schedule?.state],
+    [t('personal.activity.interval'), status && durationLabel(status.intervalMs)],
+    [t('personal.activity.next'), schedule && formatAccountTime(schedule.nextAt, timezone)],
+    [t('common.status'), schedule?.state],
   ]
   return <div className="tick-activity-view" hidden={!active}>
-    {(status || !headFailed) && <dl className="tick-schedule" aria-label="心跳">
+    {(status || !headFailed) && <dl className="tick-schedule" aria-label={t('personal.activity.tick')}>
       {metadata.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value ?? <i aria-hidden="true" />}</dd></div>)}
     </dl>}
-    <div className="tick-activity-scroll" tabIndex={0} role="region" aria-label="活动记录">
-      <PanelStatus busy={false} error={headFailed ? '读取活动失败' : ''} refresh={() => void refreshHead(true)} />
-      {!history && !headFailed && <LoadingRows label="正在加载活动" />}
-      {history && (history.runs.length ? <ul className="tick-list" aria-label="运行记录">{history.runs.map(run => <TickRun key={run.id} run={run} />)}</ul> :
-        <p className="tick-activity-empty subtle">{filter || hideScheduled ? '没有匹配的活动' : '暂无活动'}</p>)}
-      {loadingMore && <LoadingRows label="正在加载更早的活动" count={1} />}
-      {moreFailed && <PanelStatus busy={false} error="读取更早的活动失败" refresh={() => void loadMore()} />}
+    <div className="tick-activity-scroll" tabIndex={0} role="region" aria-label={t('personal.activity.history')}>
+      <PanelStatus busy={false} error={headFailed ? t('personal.activity.loadError') : ''} refresh={() => void refreshHead(true)} />
+      {!history && !headFailed && <LoadingRows label={t('personal.activity.loading')} />}
+      {history && (history.runs.length ? <ul className="tick-list" aria-label={t('personal.activity.runs')}>{history.runs.map(run => <TickRun key={run.id} run={run} />)}</ul> :
+        <p className="tick-activity-empty subtle">{filter || hideScheduled ? t('personal.activity.noMatch') : t('personal.activity.empty')}</p>)}
+      {loadingMore && <LoadingRows label={t('personal.activity.earlier')} count={1} />}
+      {moreFailed && <PanelStatus busy={false} error={t('personal.activity.earlierFailed')} refresh={() => void loadMore()} />}
       {history?.nextBefore ? <div key={String(history.nextBefore)} ref={sentinel} className="tick-activity-sentinel" aria-hidden="true" /> : null}
     </div>
   </div>

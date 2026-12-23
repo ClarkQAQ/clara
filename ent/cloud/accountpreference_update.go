@@ -197,6 +197,41 @@ func (_u *AccountPreferenceUpdate) AddLibraryNotificationsRead(v int64) *Account
 	return _u
 }
 
+// SetLocale sets the "locale" field.
+func (_u *AccountPreferenceUpdate) SetLocale(v string) *AccountPreferenceUpdate {
+	_u.mutation.SetLocale(v)
+	return _u
+}
+
+// SetNillableLocale sets the "locale" field if the given value is not nil.
+func (_u *AccountPreferenceUpdate) SetNillableLocale(v *string) *AccountPreferenceUpdate {
+	if v != nil {
+		_u.SetLocale(*v)
+	}
+	return _u
+}
+
+// SetLocaleVersion sets the "locale_version" field.
+func (_u *AccountPreferenceUpdate) SetLocaleVersion(v int64) *AccountPreferenceUpdate {
+	_u.mutation.ResetLocaleVersion()
+	_u.mutation.SetLocaleVersion(v)
+	return _u
+}
+
+// SetNillableLocaleVersion sets the "locale_version" field if the given value is not nil.
+func (_u *AccountPreferenceUpdate) SetNillableLocaleVersion(v *int64) *AccountPreferenceUpdate {
+	if v != nil {
+		_u.SetLocaleVersion(*v)
+	}
+	return _u
+}
+
+// AddLocaleVersion adds value to the "locale_version" field.
+func (_u *AccountPreferenceUpdate) AddLocaleVersion(v int64) *AccountPreferenceUpdate {
+	_u.mutation.AddLocaleVersion(v)
+	return _u
+}
+
 // SetCalendarTimezone sets the "calendar_timezone" field.
 func (_u *AccountPreferenceUpdate) SetCalendarTimezone(v string) *AccountPreferenceUpdate {
 	_u.mutation.SetCalendarTimezone(v)
@@ -374,6 +409,15 @@ func (_u *AccountPreferenceUpdate) sqlSave(ctx context.Context) (_node int, err 
 	}
 	if value, ok := _u.mutation.AddedLibraryNotificationsRead(); ok {
 		_spec.AddField(accountpreference.FieldLibraryNotificationsRead, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Locale(); ok {
+		_spec.SetField(accountpreference.FieldLocale, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.LocaleVersion(); ok {
+		_spec.SetField(accountpreference.FieldLocaleVersion, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedLocaleVersion(); ok {
+		_spec.AddField(accountpreference.FieldLocaleVersion, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.CalendarTimezone(); ok {
 		_spec.SetField(accountpreference.FieldCalendarTimezone, field.TypeString, value)
@@ -604,6 +648,41 @@ func (_u *AccountPreferenceUpdateOne) AddLibraryNotificationsRead(v int64) *Acco
 	return _u
 }
 
+// SetLocale sets the "locale" field.
+func (_u *AccountPreferenceUpdateOne) SetLocale(v string) *AccountPreferenceUpdateOne {
+	_u.mutation.SetLocale(v)
+	return _u
+}
+
+// SetNillableLocale sets the "locale" field if the given value is not nil.
+func (_u *AccountPreferenceUpdateOne) SetNillableLocale(v *string) *AccountPreferenceUpdateOne {
+	if v != nil {
+		_u.SetLocale(*v)
+	}
+	return _u
+}
+
+// SetLocaleVersion sets the "locale_version" field.
+func (_u *AccountPreferenceUpdateOne) SetLocaleVersion(v int64) *AccountPreferenceUpdateOne {
+	_u.mutation.ResetLocaleVersion()
+	_u.mutation.SetLocaleVersion(v)
+	return _u
+}
+
+// SetNillableLocaleVersion sets the "locale_version" field if the given value is not nil.
+func (_u *AccountPreferenceUpdateOne) SetNillableLocaleVersion(v *int64) *AccountPreferenceUpdateOne {
+	if v != nil {
+		_u.SetLocaleVersion(*v)
+	}
+	return _u
+}
+
+// AddLocaleVersion adds value to the "locale_version" field.
+func (_u *AccountPreferenceUpdateOne) AddLocaleVersion(v int64) *AccountPreferenceUpdateOne {
+	_u.mutation.AddLocaleVersion(v)
+	return _u
+}
+
 // SetCalendarTimezone sets the "calendar_timezone" field.
 func (_u *AccountPreferenceUpdateOne) SetCalendarTimezone(v string) *AccountPreferenceUpdateOne {
 	_u.mutation.SetCalendarTimezone(v)
@@ -811,6 +890,15 @@ func (_u *AccountPreferenceUpdateOne) sqlSave(ctx context.Context) (_node *Accou
 	}
 	if value, ok := _u.mutation.AddedLibraryNotificationsRead(); ok {
 		_spec.AddField(accountpreference.FieldLibraryNotificationsRead, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Locale(); ok {
+		_spec.SetField(accountpreference.FieldLocale, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.LocaleVersion(); ok {
+		_spec.SetField(accountpreference.FieldLocaleVersion, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedLocaleVersion(); ok {
+		_spec.AddField(accountpreference.FieldLocaleVersion, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.CalendarTimezone(); ok {
 		_spec.SetField(accountpreference.FieldCalendarTimezone, field.TypeString, value)

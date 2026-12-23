@@ -1,3 +1,4 @@
+import { t } from '../../../../shared/i18n'
 import { useContext, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { CodeXml, Download, FileCode2, Layers, Maximize2, Monitor, Play, RotateCw, X } from 'lucide-react'
@@ -12,7 +13,7 @@ type Report = (error: unknown) => void
 
 export function SourceFallback({source, report, children}: {source: string; report: Report; children: ReactNode}) {
   return <div className="reply-source-fallback">
-    <CopyAction text={source} label="复制源码" report={report} />
+    <CopyAction text={source} label={t('chat.html.source')} report={report} />
     {children}
   </div>
 }
@@ -31,8 +32,8 @@ export function GeneratingCard({source, title, ui}: {source: string; title?: str
   return <section className="html-card html-generating">
     <header>
       {ui ? <Layers /> : <FileCode2 />}
-      <span className="html-title">{title || (ui ? '交互组件' : 'HTML')}</span>
-      <span role="status">正在生成</span>
+      <span className="html-title">{title || (ui ? t('chat.html.widget') : 'HTML')}</span>
+      <span role="status">{t('chat.html.generating')}</span>
     </header>
     {ui ? <div className="ui-skeleton" aria-hidden="true"><i /><i /><i /></div> : <CodeStream source={source} />}
   </section>
@@ -58,7 +59,7 @@ function Source({source}: {source: string}) {
 }
 
 export function HTMLLoading() {
-  return <div className="html-loading" role="status">正在加载…</div>
+  return <div className="html-loading" role="status">{t('chat.composer.loading')}</div>
 }
 
 function PreviewFrame({source, title, close, live}: {
@@ -68,7 +69,10 @@ function PreviewFrame({source, title, close, live}: {
   const {reducedMotion} = usePreferences()
   const [loaded, setLoaded] = useState(false)
   const [reveal, setReveal] = useState(false)
-  const [error, setError] = useState('')
+  const [failure, setFailure] = useState<{ resource?: string; message?: string } | 'timeout'>()
+  const error = failure === 'timeout' ? t('chat.html.timeout')
+    : failure?.resource ? t('documents.loadScript', {url: failure.resource})
+    : failure && (failure.message || t('chat.html.failed'))
   const escape = useEffectEvent(close)
   useLayoutEffect(() => {
     const node = frame.current!
@@ -85,13 +89,16 @@ function PreviewFrame({source, title, close, live}: {
           break
         case 'clara-preview-loaded':
           window.clearTimeout(timer)
-          setError('')
+          setFailure(undefined)
           setLoaded(true)
           setReveal(live)
           break
         case 'clara-preview-error':
           window.clearTimeout(timer)
-          setError(typeof data.message === 'string' && data.message || '页面运行失败')
+          setFailure({
+            resource: typeof data.resource === 'string' ? data.resource : undefined,
+            message: typeof data.message === 'string' ? data.message : undefined,
+          })
           break
         case 'clara-preview-escape':
           escape()
@@ -101,7 +108,7 @@ function PreviewFrame({source, title, close, live}: {
       if (!entries.some(entry => entry.isIntersecting)) return
       observer.disconnect()
       window.addEventListener('message', receive)
-      timer = window.setTimeout(() => setError('预览加载超时，请重新运行'), 15000)
+      timer = window.setTimeout(() => setFailure('timeout'), 15000)
       node.src = '/api/html-preview'
     }, {rootMargin: '180px'})
     observer.observe(node)
@@ -145,13 +152,13 @@ function HTMLViewer({source, title, close, report, manual, live, toolbar, headin
   const [run, setRun] = useState(manual ? 0 : 1)
   const actions = source === undefined ? downloadAction : <>
     {run > 0 && <div className="html-switch">
-      <TooltipButton label="预览" aria-pressed={!code} onClick={() => setCode(false)}><Monitor /><span>预览</span></TooltipButton>
-      <TooltipButton label="代码" aria-pressed={code} onClick={() => setCode(true)}><CodeXml /><span>代码</span></TooltipButton>
+      <TooltipButton label={t('chat.html.preview')} aria-pressed={!code} onClick={() => setCode(false)}><Monitor /><span>{t('chat.html.preview')}</span></TooltipButton>
+      <TooltipButton label={t('chat.html.code')} aria-pressed={code} onClick={() => setCode(true)}><CodeXml /><span>{t('chat.html.code')}</span></TooltipButton>
     </div>}
-    <CopyAction text={source} label="复制 HTML" report={report} />
+    <CopyAction text={source} label={t('chat.html.copy')} report={report} />
     {downloadAction}
-    {run > 0 ? <Action label="重新运行" onClick={() => {setCode(false); setRun(run + 1)}}><RotateCw /></Action>
-      : <button className="html-run" onClick={() => {setCode(false); setRun(1)}}><Play />运行</button>}
+    {run > 0 ? <Action label={t('chat.html.runAgain')} onClick={() => {setCode(false); setRun(run + 1)}}><RotateCw /></Action>
+      : <button className="html-run" onClick={() => {setCode(false); setRun(1)}}><Play />{t('chat.html.run')}</button>}
   </>
   return <>
     {toolbar === undefined ? <header>{heading}{actions}{toggle}</header> :
@@ -174,7 +181,7 @@ function CanvasResize({main, available, controls}: {main: HTMLElement; available
     main.style.setProperty('--html-panel-width', width + 'px')
   }, [main, width])
 
-  return <div className="panel-resize html-resize" aria-label="调整画布宽度" aria-controls={controls} {...handle} />
+  return <div className="panel-resize html-resize" aria-label={t('chat.html.width')} aria-controls={controls} {...handle} />
 }
 
 export function HTMLCard({source, title, manual, live, report, attachment, status}: {
@@ -243,15 +250,15 @@ export function HTMLCard({source, title, manual, live, report, attachment, statu
 
   const heading = <>
     <FileCode2 />
-    {attachment ? <button type="button" className="html-title" title={name} aria-label={'打开文件 ' + name}
+    {attachment ? <button type="button" className="html-title" title={name} aria-label={t('chat.html.open', { name })}
       onClick={attachment.open}>{name}</button> : <span className="html-title" title={name}>{name}</span>}
   </>
   const downloadAction = attachment ? attachment.download : source !== undefined &&
-    <Action label="下载 HTML" onClick={() => download(source, name)}><Download /></Action>
-  const toggleButton = <TooltipButton className="icon" ref={toggle} label={expanded ? '收起画布' : '放大查看'}
+    <Action label={t('chat.html.download')} onClick={() => download(source, name)}><Download /></Action>
+  const toggleButton = <TooltipButton className="icon" ref={toggle} label={expanded ? t('chat.html.collapse') : t('chat.html.zoom')}
     onClick={() => expanded ? close() : controls.expand(canvasId)}>{expanded ? <X /> : <Maximize2 />}</TooltipButton>
   return <div className="html-slot" data-expanded={expanded || undefined}>
-    {expanded && <button className="html-return" aria-label={'收起 ' + name} onClick={close}><FileCode2 /><span>{name}</span><X /></button>}
+    {expanded && <button className="html-return" aria-label={t('chat.html.collapseFile', { name })} onClick={close}><FileCode2 /><span>{name}</span><X /></button>}
     <dialog ref={panel} id={id} className="html-card" aria-label={name} data-expanded={expanded || undefined}
       onCancel={event => {event.preventDefault(); close()}}>
       {expanded && split && <CanvasResize {...split} controls={id} />}

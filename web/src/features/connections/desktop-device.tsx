@@ -1,7 +1,9 @@
+import { useErrorMessage } from '../../shared/errors/use-error-message'
+import { t } from '../../shared/i18n'
 import { Pencil } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { DesktopDevice } from '../../rpc/cloud/v1/workspace_pb'
-import { errorMessage, reasonMessage } from '../../shared/errors/errors'
+import { reasonMessage } from '../../shared/errors/errors'
 import { formatAccountTime, shortDateTime } from '../../shared/lib/account-time'
 import { usePreferences } from '../../shared/preferences/preferences-context'
 import { Dialog } from '../../shared/ui/dialog'
@@ -18,28 +20,28 @@ export function ConnectionNameForm({ desktopName, busy, close, save }: {
 }) {
   const field = useRef<HTMLInputElement>(null)
   const [name, setName] = useState(desktopName ?? '')
-  const [issue, setIssue] = useState('')
+  const [issue, setIssue] = useErrorMessage()
   const rename = desktopName !== undefined
   const value = rename ? name.replace(/[\p{Cc}\p{White_Space}]+/gu, ' ').trim() : name.trim()
   const tooLong = rename && Array.from(value).length > 80
   const disabled = busy || !value || tooLong || value === desktopName
   const error = tooLong ? reasonMessage('desktop_name_invalid') : issue
-  return <Dialog title={rename ? '重命名设备' : '创建 SSH 密钥'} className="connection-dialog"
+  return <Dialog title={rename ? t('connections.renameDevice') : t('connections.createKey')} className="connection-dialog"
     close={close} closeDisabled={busy} initialFocus={field}>
     <form className="work-form connection-form" onSubmit={event => {
       event.preventDefault()
       if (disabled) return
-      setIssue('')
-      void save(value).then(close).catch(reason => setIssue(errorMessage(reason)))
+      setIssue(undefined)
+      void save(value).then(close).catch(reason => setIssue(reason))
     }}>
-      <label>{rename ? '设备名称' : '密钥名称'}<input ref={field} value={name}
-        onChange={event => { setName(event.target.value); setIssue('') }}
-        maxLength={rename ? undefined : 240} placeholder={rename ? undefined : '例如家用设备'}
+      <label>{rename ? t('connections.deviceName') : t('connections.keyName')}<input ref={field} value={name}
+        onChange={event => { setName(event.target.value); setIssue(undefined) }}
+        maxLength={rename ? undefined : 240} placeholder={rename ? undefined : t('connections.deviceExample')}
         aria-invalid={tooLong || undefined} required disabled={busy} /></label>
       {error && <p className="connection-error" role="alert">{error}</p>}
       <div className="dialog-actions">
-        <button type="button" className="chip" disabled={busy} onClick={close}>取消</button>
-        <button className="primary" disabled={disabled}>{rename ? '保存' : '创建'}{busy && '中…'}</button>
+        <button type="button" className="chip" disabled={busy} onClick={close}>{t('common.cancel')}</button>
+        <button className="primary" disabled={disabled}>{rename ? t('common.save') : t('common.create')}{busy && t('connections.inProgress')}</button>
       </div>
     </form>
   </Dialog>
@@ -52,24 +54,24 @@ export function DesktopDeviceRow({device, blocked, toggle, open}: {
   const {timezone} = usePreferences()
   const details = [
     sessionPlatforms[device.platform] ?? device.platform,
-    device.lastSeenAt ? (device.online ? '连接于 ' : '上次在线 ') + formatAccountTime(device.lastSeenAt, timezone, shortDateTime) : '',
+    device.lastSeenAt ? (device.online ? t('connections.connected') : t('connections.lastOnline')) + formatAccountTime(device.lastSeenAt, timezone, shortDateTime) : '',
   ].filter(Boolean).join(' · ')
   return <SettingRow className="connection-row" label={
     <span className="connection-desktop" id={'desktop-' + device.id} tabIndex={-1}>
       <span className="connection-icon" aria-hidden="true"><DesktopIcon /></span>
       <span className="connection-name">
         <span className="connection-desktop-title">{device.name}
-          <TooltipButton className="icon" label={`重命名 ${device.name}`} tooltip="重命名" side="above" disabled={blocked}
+          <TooltipButton className="icon" label={t('connections.renameLabel', { name: device.name })} tooltip={t('common.rename')} side="above" disabled={blocked}
             onClick={event => open('rename-desktop', event.currentTarget)}><Pencil /></TooltipButton>
         </span>
         {details && <small>{details}</small>}
       </span>
     </span>
   }>
-    <StatusLabel tone={device.online ? 'success' : 'neutral'}>{device.online ? '在线' : '离线'}</StatusLabel>
-    <Switch label="设备访问" aria-label={`允许访问 ${device.name}`} checked={device.enabled} disabled={blocked}
+    <StatusLabel tone={device.online ? 'success' : 'neutral'}>{device.online ? t('connections.online') : t('connections.offline')}</StatusLabel>
+    <Switch label={t('connections.access')} aria-label={t('connections.allow', { name: device.name })} checked={device.enabled} disabled={blocked}
       onChange={event => toggle(event.target.checked)} />
-    <button type="button" className="chip danger" disabled={blocked} aria-label={`撤销授权 ${device.name}`}
-      onClick={event => open('revoke-desktop', event.currentTarget)}>撤销授权</button>
+    <button type="button" className="chip danger" disabled={blocked} aria-label={t('connections.revokeLabel', { name: device.name })}
+      onClick={event => open('revoke-desktop', event.currentTarget)}>{t('connections.revoke')}</button>
   </SettingRow>
 }

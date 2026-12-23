@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { useEffect, useState } from 'react'
 import type { GetUsageResponse } from '../../rpc/cloud/v1/accounts_pb'
 import { api } from '../../shared/api/api'
@@ -22,13 +23,13 @@ export function useStorageUsage(revision: number, report?: Report) {
   }, [revision, report])
   if (!usage) return
   const {storageBytes, storageQuota, storageDisabled} = usage
-  const quota = storageDisabled ? '不可用' : storageQuota ? formatBytes(storageQuota) : '不限'
+  const quota = storageDisabled ? t('library.unavailable') : storageQuota ? formatBytes(storageQuota) : t('library.unlimited')
   return {storageBytes, storageQuota, storageDisabled, used: formatBytes(storageBytes), quota}
 }
 
 export function LibraryStorageUsage({revision}: {revision: number}) {
   const usage = useStorageUsage(revision)
-  return usage && <span className="library-storage-usage" role="status" aria-label="存储用量">
-    {usage.storageDisabled ? '已用 ' + usage.used + ' · 存储已关闭' : usage.used + ' / ' + usage.quota}
+  return usage && <span className="library-storage-usage" role="status" aria-label={t('library.storage')}>
+    {usage.storageDisabled ? t('library.disabled', { used: usage.used }) : usage.used + ' / ' + usage.quota}
   </span>
 }

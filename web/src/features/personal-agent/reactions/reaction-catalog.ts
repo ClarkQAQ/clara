@@ -1,7 +1,8 @@
+import { t } from '../../../shared/i18n'
 import { Car, Cat, Clock, Coffee, FaceSlightlySmiling, Flag, Hand, Hash, Lightbulb, Medal } from 'lucide-react'
-import catalogUrl from './emoji-catalog.zh-CN.json?url'
+import catalogUrl from './emoji-catalog.json?url'
 
-export type EmojiEntry = { emoji: string; name: string; keywords: string[] }
+export type EmojiEntry = { emoji: string; name: string; keywords: [] | [englishName: string, ...keywords: string[]] }
 type EmojiGroup = { id: string; entries: EmojiEntry[] }
 export type EmojiCatalog = { groups: EmojiGroup[]; aliases: Record<string, string> }
 let catalogRequest: Promise<EmojiCatalog> | undefined
@@ -17,34 +18,34 @@ export function loadCatalog() {
 }
 
 export const quickReactions: EmojiEntry[] = [
-  {emoji: '🩷', name: '爱心', keywords: []},
-  {emoji: '👍', name: '赞', keywords: []},
-  {emoji: '👎', name: '踩', keywords: []},
-  {emoji: '‼️', name: '双感叹号', keywords: []},
-  {emoji: '😂', name: '笑哭', keywords: []},
-  {emoji: '✔️', name: '对勾', keywords: []},
+  {emoji: '🩷', get name() { return t('personal.emoji.heart') }, keywords: []},
+  {emoji: '👍', get name() { return t('personal.emoji.like') }, keywords: []},
+  {emoji: '👎', get name() { return t('personal.emoji.dislike') }, keywords: []},
+  {emoji: '‼️', get name() { return t('personal.emoji.exclamation') }, keywords: []},
+  {emoji: '😂', get name() { return t('personal.emoji.joy') }, keywords: []},
+  {emoji: '✔️', get name() { return t('personal.emoji.check') }, keywords: []},
 ]
 
-export const recommendedReactions = [
+export const recommendedReactions: EmojiEntry[] = [
   ...quickReactions,
-  {emoji: '👀', name: '眼睛', keywords: []},
-  {emoji: '🔥', name: '火焰', keywords: []},
+  {emoji: '👀', get name() { return t('personal.emoji.eyes') }, keywords: []},
+  {emoji: '🔥', get name() { return t('personal.emoji.fire') }, keywords: []},
 ]
 
 export const recentGroup = 'recent'
 export const defaultGroup = 'Smileys & Emotion'
 const recentLimit = 24
 export const categories: Record<string, {label: string; icon: typeof Clock}> = {
-  [recentGroup]: {label: '最近使用', icon: Clock},
-  'Smileys & Emotion': {label: '笑脸与情感', icon: FaceSlightlySmiling},
-  'People & Body': {label: '人物与身体', icon: Hand},
-  'Animals & Nature': {label: '动物与自然', icon: Cat},
-  'Food & Drink': {label: '食物与饮料', icon: Coffee},
-  'Travel & Places': {label: '旅行与地点', icon: Car},
-  Activities: {label: '活动', icon: Medal},
-  Objects: {label: '物品', icon: Lightbulb},
-  Symbols: {label: '符号', icon: Hash},
-  Flags: {label: '旗帜', icon: Flag},
+  [recentGroup]: {get label() { return t('personal.emoji.recent') }, icon: Clock},
+  'Smileys & Emotion': {get label() { return t('personal.emoji.smileys') }, icon: FaceSlightlySmiling},
+  'People & Body': {get label() { return t('personal.emoji.people') }, icon: Hand},
+  'Animals & Nature': {get label() { return t('personal.emoji.animals') }, icon: Cat},
+  'Food & Drink': {get label() { return t('personal.emoji.food') }, icon: Coffee},
+  'Travel & Places': {get label() { return t('personal.emoji.travel') }, icon: Car},
+  Activities: {get label() { return t('personal.emoji.activities') }, icon: Medal},
+  Objects: {get label() { return t('personal.emoji.objects') }, icon: Lightbulb},
+  Symbols: {get label() { return t('personal.emoji.symbols') }, icon: Hash},
+  Flags: {get label() { return t('personal.emoji.flags') }, icon: Flag},
 }
 
 function recentStorageKey(scope: string) {

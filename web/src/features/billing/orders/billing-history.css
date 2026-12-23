@@ -32,8 +32,8 @@
     grid-column: 1 / -1;
   }
 
-  .billing-history .workspace-table td[data-column='账号'],
-  .billing-history-dialog .workspace-table td[data-column='时间'] {
+  .billing-history .workspace-table td[data-column='column.account'],
+  .billing-history-dialog .workspace-table td[data-column='column.time'] {
     grid-column: 1 / -1;
   }
 }

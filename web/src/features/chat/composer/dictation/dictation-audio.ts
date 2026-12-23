@@ -1,3 +1,4 @@
+import { t } from '../../../../shared/i18n'
 import { getLimits, refreshLimits } from '../../../../shared/api/limits'
 import { liveDictation, writePCM } from './live-dictation'
 import { DisplayError } from '../../../../shared/errors/errors'
@@ -6,7 +7,7 @@ const sampleRate = 16000
 export const waveformRate = 12
 
 function encodeDictationWav(samples: Float32Array) {
-  if (!samples.length) throw new DisplayError('未录到声音，请重试')
+  if (!samples.length) throw new DisplayError(() => t('chat.dictation.silent'))
   const bytes = new Uint8Array(44 + samples.length * 2)
   const wav = new DataView(bytes.buffer)
   const encoder = new TextEncoder()
@@ -51,13 +52,13 @@ function microphoneError(error: unknown) {
   switch (error instanceof Error && error.name) {
     case 'NotAllowedError':
     case 'SecurityError':
-      return new DisplayError('请允许浏览器使用麦克风')
+      return new DisplayError(() => t('chat.dictation.permission'))
     case 'NotFoundError':
-      return new DisplayError('未找到麦克风')
+      return new DisplayError(() => t('chat.dictation.notFound'))
     case 'NotReadableError':
-      return new DisplayError('无法使用麦克风，请检查设备是否被占用')
+      return new DisplayError(() => t('chat.dictation.busy'))
     default:
-      return new DisplayError('无法启动听写，请重试')
+      return new DisplayError(() => t('chat.dictation.startFailed'))
   }
 }
 
@@ -70,7 +71,7 @@ type CaptureEvents = {
 export async function startDictationAudio(signal: AbortSignal, events: CaptureEvents) {
   if (!navigator.mediaDevices?.getUserMedia || typeof AudioContext === 'undefined' ||
     typeof AudioWorkletNode === 'undefined' || typeof OfflineAudioContext === 'undefined') {
-    throw new DisplayError('当前浏览器环境不支持听写')
+    throw new DisplayError(() => t('chat.dictation.unsupported'))
   }
   let context: AudioContext | undefined
   let source: MediaStreamAudioSourceNode | undefined
@@ -97,7 +98,7 @@ export async function startDictationAudio(signal: AbortSignal, events: CaptureEv
   function interrupted() {
     if (closed) return
     release()
-    events.failed(new DisplayError('录音中断，请重试'))
+    events.failed(new DisplayError(() => t('chat.dictation.interrupted')))
   }
 
   signal.throwIfAborted()
@@ -152,7 +153,7 @@ export async function startDictationAudio(signal: AbortSignal, events: CaptureEv
     source.connect(processor)
     return async function* recordings() {
       release()
-      if (!length) throw new DisplayError('未录到声音，请重试')
+      if (!length) throw new DisplayError(() => t('chat.dictation.silent'))
       if (position) push(samples.subarray(0, position))
       const transcript = await live?.finish()
       signal.throwIfAborted()
@@ -164,7 +165,7 @@ export async function startDictationAudio(signal: AbortSignal, events: CaptureEv
       signal.throwIfAborted()
       const limits = getLimits()
       const maxSamples = Math.min(sampleRate * limits.asr_seconds, Math.floor((limits.asr_bytes - 44) / 2))
-      if (maxSamples < 1) throw new DisplayError('语音识别容量不足，无法录制 WAV 音频')
+      if (maxSamples < 1) throw new DisplayError(() => t('chat.dictation.capacity'))
       const segmentSize = Math.max(1, Math.floor(maxSamples * rate / sampleRate))
       let block = 0
       let offset = 0

@@ -1,13 +1,14 @@
+import { t } from '../../../shared/i18n'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { useEffect, useRef, useState } from 'react'
 import type { ListRequestLogsResponse, RequestLog } from '../../../rpc/cloud/v1/observability_pb'
 import { api } from '../../../shared/api/api'
 
 export const streamLabels = {
-  connecting: '正在连接',
-  live: '实时更新',
-  reconnecting: '正在重新连接…',
-  denied: '实时连接权限已失效',
+  get connecting() { return t('admin.logs.connecting') },
+  get live() { return t('admin.logs.live') },
+  get reconnecting() { return t('admin.logs.reconnecting') },
+  get denied() { return t('admin.logs.denied') },
 } as const
 
 export function useRequestStream(

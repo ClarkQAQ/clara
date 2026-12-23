@@ -1,3 +1,4 @@
+import { locale, t } from '../../../shared/i18n'
 import { useState } from 'react'
 import type { ListMyRequestLogsResponse } from '../../../rpc/cloud/v1/billing_pb'
 import { api } from '../../../shared/api/api'
@@ -16,7 +17,7 @@ import { mergeRequestHistory } from './request-history'
 import { UsageChart } from './usage-chart'
 
 const initialFilter = {from: 0n, until: 0n, model: '', state: '', source: '', kind: ''}
-const cachePercent = new Intl.NumberFormat('zh-CN', {style: 'percent', maximumFractionDigits: 1})
+const cachePercent = (value: number) => value.toLocaleString(locale(), {style: 'percent', maximumFractionDigits: 1})
 type UsageRows = Awaited<ReturnType<typeof api.listMyRequestLogs>>['entries']
 
 export function UsageAnalysis() {
@@ -34,14 +35,14 @@ export function UsageAnalysis() {
   const data = panel.data
   const stats = data?.stats
   return <div className="account-usage">
-    <SettingsGroup title="用量历史记录">
+    <SettingsGroup title={t('billing.usage.history')}>
       {stats && <UsageChart days={stats.days} from={filter.from} until={filter.until} timezone={timezone} change={setCalendarEnd} />}
     </SettingsGroup>
     <ListStatus {...panel} columns={3} />
-    <SettingsGroup title="请求统计">
+    <SettingsGroup title={t('billing.usage.statistics')}>
       <Filters variant="workspace" advanced={<>
-        <label>模型<input name="model" /></label>
-        <label>状态<select name="state"><option value="">全部</option>
+        <label>{t('billing.model')}<input name="model" /></label>
+        <label>{t('common.status')}<select name="state"><option value="">{t('common.all')}</option>
           {Object.entries(requestStateLabels).map(([state, label]) => <option key={state} value={state}>{label}</option>)}
         </select></label>
       </>} apply={form => {
@@ -51,31 +52,31 @@ export function UsageAnalysis() {
         setVersion(value => value + 1)
       }}>
         <TimeRange from={filter.from} until={filter.until} />
-        <label>来源<select name="source">
-          <option value="">全部</option>
+        <label>{t('billing.usage.source')}<select name="source">
+          <option value="">{t('common.all')}</option>
           {['agent', 'api', 'tool', 'other'].map(source => <option key={source} value={source}>{requestSourceLabel(source)}</option>)}
         </select></label>
-        <label>类型<select name="kind">
-          <option value="">全部</option>
-          {Object.entries(requestKindLabels).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}
+        <label>{t('billing.type')}<select name="kind">
+          <option value="">{t('common.all')}</option>
+          {Object.entries(requestKindLabels()).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}
         </select></label>
       </Filters>
       {stats &&
         <div className="log-stats">
-          <div><small>请求数</small><strong>{stats.count.toLocaleString()}</strong></div>
-          <div><small>成功率</small><strong>{stats.count > 0n ? cachePercent.format(Number(stats.succeeded) / Number(stats.count)) : '—'}</strong></div>
-          <div><small>已使用 Token</small><strong>{stats.tokens.toLocaleString()}</strong></div>
+          <div><small>{t('billing.usage.requests')}</small><strong>{stats.count.toLocaleString(locale())}</strong></div>
+          <div><small>{t('billing.usage.successRate')}</small><strong>{stats.count > 0n ? cachePercent(Number(stats.succeeded) / Number(stats.count)) : '—'}</strong></div>
+          <div><small>{t('billing.usage.usedTokens')}</small><strong>{stats.tokens.toLocaleString(locale())}</strong></div>
         </div>
       }
     </SettingsGroup>
     {data && <>
-      <SettingsGroup title={`进行中（${data.running.length}）`} actions={
-        <button type="button" className="chip" disabled={panel.busy} onClick={() => void panel.refresh()}>刷新</button>
+      <SettingsGroup title={t('billing.usage.running', {length: data.running.length})} actions={
+        <button type="button" className="chip" disabled={panel.busy} onClick={() => void panel.refresh()}>{t('common.refresh')}</button>
       }>
-        <UsageTable label="进行中的请求" entries={data.running} empty="暂无进行中的请求" />
+        <UsageTable label={t('billing.usage.activeRequests')} entries={data.running} empty={t('billing.usage.noRunning')} />
       </SettingsGroup>
-      <SettingsGroup title="历史请求">
-        <UsageTable label="历史请求" entries={data.entries} empty="暂无请求记录" />
+      <SettingsGroup title={t('billing.usage.pastRequests')}>
+        <UsageTable label={t('billing.usage.pastRequests')} entries={data.entries} empty={t('billing.usage.noRequests')} />
         <ListContinuation {...panel} columns={3} />
       </SettingsGroup>
     </>}
@@ -95,10 +96,10 @@ function UsageTable({entries, empty, label}: {entries: UsageRows; empty: string;
         <StatusLabel tone={requestStateTones[item.state as keyof typeof requestStateTones]}>{requestStateLabels[item.state] || '—'}</StatusLabel>
       </summary>
       <dl>
-        <dt>来源</dt><dd>{requestSourceLabel(item.source)}</dd>
-        <dt>{toolKindLabels[item.kind] ? '用量' : 'Token（输入 / 输出）'}</dt><dd>{requestUsageLabel(item)}</dd>
-        {item.cacheHitRate !== undefined && <><dt>缓存命中率</dt><dd>{cachePercent.format(item.cacheHitRate)}</dd></>}
-        <dt>扣除余额</dt><dd>{billingAmountLabel(item.balanceAmount, item.billingCurrency)}</dd>
+        <dt>{t('billing.usage.source')}</dt><dd>{requestSourceLabel(item.source)}</dd>
+        <dt>{toolKindLabels[item.kind] ? t('billing.usage.amount') : t('billing.usage.tokens')}</dt><dd>{requestUsageLabel(item)}</dd>
+        {item.cacheHitRate !== undefined && <><dt>{t('billing.usage.hitRate')}</dt><dd>{cachePercent(item.cacheHitRate)}</dd></>}
+        <dt>{t('billing.usage.deducted')}</dt><dd>{billingAmountLabel(item.balanceAmount, item.billingCurrency)}</dd>
       </dl>
     </details>)}
   </div>

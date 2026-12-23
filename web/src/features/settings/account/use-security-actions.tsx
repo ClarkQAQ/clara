@@ -1,3 +1,4 @@
+import { t, type PlainTag } from '../../../shared/i18n'
 import { useEffect, useRef, useState } from 'react'
 import type { Account } from '../../../rpc/cloud/v1/accounts_pb'
 import { api } from '../../../shared/api/api'
@@ -12,18 +13,18 @@ export type AccountActions = {
   consumeSecurityReturn: () => void
 }
 
-const returnMessages: Record<SecurityReturn['status'], string> = {
-  linked: '第三方登录已关联',
-  'link-error': '未能关联第三方登录，请重试',
-  'link-conflict': '此第三方身份存在关联冲突，请检查已有的关联',
-  verified: '身份验证成功',
-  'verify-error': '第三方身份验证失败，请重试',
+const returnMessages: Record<SecurityReturn['status'], PlainTag> = {
+  linked: 'settings.providerLinked',
+  'link-error': 'settings.linkFailed',
+  'link-conflict': 'settings.linkConflict',
+  verified: 'settings.verified',
+  'verify-error': 'settings.verifyFailed',
 }
 
 export function useSecurityActions({account, updateAccount, securityReturn, consumeSecurityReturn}: AccountActions) {
   const security = usePanel(signal => api.getAccountSecurity({}, {signal}), account.id)
   const [task, setTask] = useState<SecurityTask | undefined>(() => securityReturn?.pending?.accountID === account.id ? securityReturn.pending.task : undefined)
-  const [notice, setNotice] = useState(() => securityReturn ? returnMessages[securityReturn.status] : '')
+  const [notice, setNotice] = useState<PlainTag | undefined>(() => securityReturn && returnMessages[securityReturn.status])
   const [noticeError, setNoticeError] = useState(() => !!securityReturn && !['linked', 'verified'].includes(securityReturn.status))
   const trigger = useRef<HTMLButtonElement>(null)
   const methods = security.data
@@ -47,7 +48,7 @@ export function useSecurityActions({account, updateAccount, securityReturn, cons
     })
   }
 
-  function complete(message: string, value?: Account) {
+  function complete(message: PlainTag, value?: Account) {
     if (value) updateAccount(value)
     setNotice(message)
     setNoticeError(false)
@@ -58,7 +59,7 @@ export function useSecurityActions({account, updateAccount, securityReturn, cons
     void security.refresh(true)
   }
 
-  return {security, methods, task, notice, noticeError, openTask, closeTask, complete}
+  return {security, methods, task, notice: notice ? t(notice) : '', noticeError, openTask, closeTask, complete}
 }
 
 export function SecurityNotice({notice, error}: {notice: string; error: boolean}) {

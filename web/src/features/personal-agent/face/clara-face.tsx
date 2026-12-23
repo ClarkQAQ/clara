@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { TooltipButton } from '../../../shared/ui/tooltip'
 import { ClaraFaceCanvas, ClaraFaceStill } from './clara-face-art'
@@ -30,7 +31,7 @@ const protectedStates = new Set<ClaraFaceState>(['waiting', 'paused', 'connectin
 
 export function ClaraFace({
   state = 'idle', expression, size, interactive = false, visible = true,
-  reducedMotion = false, inputActive = false, label = 'Agent 头像', statusLabel, className = '',
+  reducedMotion = false, inputActive = false, label = t('personal.avatar.default'), statusLabel, className = '',
 }: ClaraFaceProps) {
   const root = useRef<HTMLElement | null>(null)
   const attach = useCallback((node: HTMLButtonElement | HTMLSpanElement | null) => { root.current = node }, [])
@@ -143,7 +144,7 @@ export function useFacePose({state, expression, inputActive, available, interact
   return {fallback, activeReaction, pose, sleeping, greet}
 }
 
-export function FaceSurface({attach, size, className = '', label = 'Agent 头像', statusLabel, state, pose, sleeping, motion, animation, greet, children}: {
+export function FaceSurface({attach, size, className = '', label = t('personal.avatar.default'), statusLabel, state, pose, sleeping, motion, animation, greet, children}: {
   attach?: (node: HTMLButtonElement | HTMLSpanElement | null) => void
   size?: number; className?: string; label?: string; statusLabel?: string
   state: ClaraFaceState; pose: FacePose; sleeping: boolean

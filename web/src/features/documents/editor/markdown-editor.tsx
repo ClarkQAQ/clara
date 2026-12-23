@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useMarkdownSession, type EditorProps } from './use-markdown-session'
 import { textCursor, type TextCursor } from './text-cursor'
 import { PresenceText } from './presence-text'
@@ -34,7 +35,7 @@ export type MarkdownEditorHandle = {
 
 type ToolGroup = 'text' | 'table' | 'insert'
 type ToolMenu = {group: ToolGroup; anchor: HTMLButtonElement}
-const menuLabels: Record<ToolGroup,string> = {text:'文字样式',table:'表格',insert:'插入'}
+const menuLabels: Record<ToolGroup,string> = {get text() { return t('documents.styles') },get table() { return t('documents.table') },get insert() { return t('documents.insert') }}
 
 export default function MarkdownEditor(props: EditorProps & {
   ref?: Ref<MarkdownEditorHandle>
@@ -121,8 +122,8 @@ export default function MarkdownEditor(props: EditorProps & {
   }
 
   const insertionItems = [
-    ...(!file ? [{id:'reference',label:'引用页面',icon:<Link2 aria-hidden="true" />,action:openReference}] : []),
-    {id:'link',label:'插入链接',icon:<Link2 aria-hidden="true" />,action:() => setLink('link')},
+    ...(!file ? [{id:'reference',label:t('documents.reference'),icon:<Link2 aria-hidden="true" />,action:openReference}] : []),
+    {id:'link',label:t('documents.insertLink'),icon:<Link2 aria-hidden="true" />,action:() => setLink('link')},
   ]
   function menuItems(group: ToolGroup) {
     const {textCommands,tableCommands,blockCommands} = markdownCommands(view.current?.state.schema ?? wikiSchema)
@@ -131,7 +132,7 @@ export default function MarkdownEditor(props: EditorProps & {
     const embeds = rendered ? (['math_inline','math_block','mermaid','footnote'] as const).map(type =>
       ({id:type,label:embedLabels[type],action:() => insert(type)})) : []
     return [...insertionItems,...embeds,...itemsFor(blockCommands),
-      {id:'copy',label:'复制 Markdown',icon:<Copy aria-hidden="true" />,action:copyMarkdown}]
+      {id:'copy',label:t('documents.copyMarkdown'),icon:<Copy aria-hidden="true" />,action:copyMarkdown}]
   }
 
   async function chooseMode(next: WikiEditorMode) {
@@ -190,30 +191,31 @@ export default function MarkdownEditor(props: EditorProps & {
     {instance && renderEditable && <MarkdownTools {...instance} wiki={!file} insert={insert} />}
     {instance && embed && renderEditable && <EmbedDialog editor={instance.editor} embed={embed} close={() => setEmbed(undefined)} />}
     {toolbar && createPortal(<div className="wiki-editor-toolbar">
-      <div className="wiki-editor-modes" role="group" aria-label="正文模式" aria-busy={switching}>
-        {markdownEditorModes.map(([value,label]) => <button key={value} type="button" aria-pressed={mode === value}
+      <div className="wiki-editor-modes" role="group" aria-label={t('documents.renderedMode')} aria-busy={switching}>
+        {markdownEditorModes().map(([value,label]) => <button key={value} type="button" aria-pressed={mode === value}
           aria-disabled={switching} onClick={() => void chooseMode(value)}>{label}</button>)}
       </div>
-      <div className="wiki-editor-tools" role="group" aria-label="正文排版">
+      <div className="wiki-editor-tools" role="group" aria-label={t('documents.format')}>
         {editable && (!rendered || !status?.previewOnly) ? <>
           {menuButton('text',Type)}
-          <TooltipButton label="插入图片" disabled={switching} onMouseDown={event => event.preventDefault()}
+          <TooltipButton label={t('documents.insertImage')} disabled={switching} onMouseDown={event => event.preventDefault()}
             onClick={() => insert('image')}><Image aria-hidden="true" /></TooltipButton>
           {menuButton('table',Table2)}
           {menuButton('insert',Plus)}
-        </> : <TooltipButton label="复制 Markdown" onClick={copyMarkdown}><Copy aria-hidden="true" /></TooltipButton>}
+        </> : <TooltipButton label={t('documents.copyMarkdown')} onClick={copyMarkdown}><Copy aria-hidden="true" /></TooltipButton>}
       </div>
     </div>,toolbar)}
-    {rendered && status?.previewOnly && editable && <p role="status" className="subtle">此文档包含特殊语法，请切换到原文编辑。</p>}
+    {rendered && status?.previewOnly && editable && <p role="status" className="subtle">{t('documents.specialSyntax')}</p>}
     {editable && tools && <SidebarMenu portal={tools.anchor.closest('dialog') ?? document.body} anchor={tools.anchor} label={menuLabels[tools.group]} close={() => setTools(undefined)} compact
       items={menuItems(tools.group).map(item => ({...item,
         action:() => {setTools(undefined);item.action()}}))} />}
     <MarkdownRecovery status={status} editable={editable} switching={switching} chooseMode={chooseMode} session={session} />
-    <div className="wiki-editor-mount" data-editable={visualEditing} ref={editor} hidden={!rendered} />
+    <div className="wiki-editor-mount" data-editable={visualEditing}
+      style={{'--block-hint': JSON.stringify(t('documents.slashHint'))} as React.CSSProperties} ref={editor} hidden={!rendered} />
     {!rendered && <div className="wiki-editor-mount wiki-source-editor">
-      <textarea ref={sourceInput} className="wiki-prose wiki-source-input" aria-label="Markdown 正文"
+      <textarea ref={sourceInput} className="wiki-prose wiki-source-input" aria-label={t('documents.body')}
         value={source?.markdown ?? markdown} readOnly={!editable || switching} spellCheck={false} autoCapitalize="off"
-        placeholder={editable ? '输入 Markdown…' : undefined}
+        placeholder={editable ? t('documents.placeholder') : undefined}
         onChange={event => {editSource(event.target.value);trackSource(event.target)}}
         onSelect={event => trackSource(event.currentTarget)}
         onFocus={event => trackSource(event.currentTarget)}
@@ -232,16 +234,16 @@ export default function MarkdownEditor(props: EditorProps & {
         {!!status?.cursors?.length && <PresenceText text={(source?.markdown ?? markdown).replace(/\r\n?/g,'\n')} cursors={status.cursors} />}
       </div>}
     </div>}
-    {editable && reference && <KnowledgePicker title="引用页面" pick={item => {
+    {editable && reference && <KnowledgePicker title={t('documents.reference')} pick={item => {
       referencePicked.current = true
       addLink(knowledgePath(item),item.title)
     }} close={closeReference} />}
-    {link && <Dialog title={link === 'image' ? '图片链接' : '插入链接'} close={() => setLink(undefined)}>
+    {link && <Dialog title={link === 'image' ? t('documents.imageLink') : t('documents.insertLink')} close={() => setLink(undefined)}>
       <form className="work-form" onSubmit={event => {
         event.preventDefault()
         const values = new FormData(event.currentTarget)
         const href = String(values.get('href')).trim()
-        if (!safeWikiURL(href)) return report(new DisplayError('链接地址无效'))
+        if (!safeWikiURL(href)) return report(new DisplayError(() => t('documents.invalidLink')))
         const title = String(values.get('title') || '')
         const current = view.current
         if (link === 'link') addLink(href,title)
@@ -251,8 +253,8 @@ export default function MarkdownEditor(props: EditorProps & {
           current.focus()
         }
         setLink(undefined)
-      }}><label>链接地址<input name="href" autoFocus required /></label><label>{link === 'image' ? '替代文字' : '显示文字'}<input name="title" /></label>
-        <div className="dialog-actions"><button className="primary">插入</button></div>
+      }}><label>{t('documents.linkUrl')}<input name="href" autoFocus required /></label><label>{link === 'image' ? t('documents.alt') : t('documents.linkText')}<input name="title" /></label>
+        <div className="dialog-actions"><button className="primary">{t('documents.insert')}</button></div>
       </form>
     </Dialog>}
   </>

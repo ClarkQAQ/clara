@@ -1,3 +1,4 @@
+import { locale, useLocale } from '../../../shared/i18n'
 import { useMemo } from 'react'
 import { messageDisplayText } from '../timeline/process/agent-turn-groups'
 import { useLimits } from '../../../shared/api/limits'
@@ -18,7 +19,7 @@ export type ChatResult = SearchResult & { kind: 'chat'; conversationId: string }
 export function compareResults(a: SearchResult, b: SearchResult) {
   const dateA = a.date ?? 0n
   const dateB = b.date ?? 0n
-  return a.rank - b.rank || (dateA > dateB ? -1 : dateA < dateB ? 1 : a.title.localeCompare(b.title))
+  return a.rank - b.rank || (dateA > dateB ? -1 : dateA < dateB ? 1 : a.title.localeCompare(b.title, locale()))
 }
 
 export function titleRank(title: string, needle: string) {
@@ -78,6 +79,7 @@ export function matchChats(conversations: readonly Conversation[], term: string,
 }
 
 export function useChatResults(conversations: readonly Conversation[] | undefined, query: string) {
+  const language = useLocale()
   const term = query.trim()
   const valid = new TextEncoder().encode(term).length <= useLimits().search_bytes
   const enabled = !!conversations && !!term && valid
@@ -87,6 +89,6 @@ export function useChatResults(conversations: readonly Conversation[] | undefine
     return {items: hits, cursor: nextCursor}
   }, enabled ? 180 : 0)
   const items = useMemo(() => valid && conversations ? matchChats(conversations, term, messages.items) : [],
-    [conversations, term, valid, messages.items])
+    [conversations, term, valid, messages.items, language])
   return {items, busy: enabled && messages.busy, error: !!messages.error, retry: messages.refresh, cursor: messages.cursor, more: messages.more, valid}
 }

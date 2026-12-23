@@ -1,3 +1,4 @@
+import { t } from '../../../../shared/i18n'
 export function DiffLines({ text }: { text: string }) {
   return (
     <>
@@ -37,9 +38,9 @@ export function ToolOutput({ text, truncated }: { text: string; truncated: boole
   }
   children.push(text.slice(offset))
   return (
-    <pre aria-label="工具输出">
+    <pre aria-label={t('chat.output.tool')}>
       {children}
-      {truncated && '\n… 输出已截断'}
+      {truncated && t('chat.output.truncated')}
     </pre>
   )
 }

@@ -1,3 +1,5 @@
+import { t } from './src/shared/i18n'
+import { applyLocale, browserLocale } from './src/shared/i18n/locale'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Checkbox } from './src/shared/ui/checkbox'
@@ -6,18 +8,21 @@ import { faceExpressions, type FacePose } from './src/features/personal-agent/fa
 import { SharedClaraFace, SharedClaraFaceProvider } from './src/features/personal-agent/face/clara-face-shared'
 import './face-preview.css'
 
+applyLocale(browserLocale())
+document.title = t('face.title')
+
 const expressionLabels: Record<FaceExpression, string> = {
-  gentle: '温柔', happy: '开心', shy: '害羞', surprised: '惊讶', wink: '眨眼',
-  concerned: '关切', love: '喜欢', affirm: '肯定', curious: '好奇', refuse: '拒绝',
-  laugh: '大笑', skeptical: '怀疑', relieved: '松口气', sad: '失落',
+  gentle: t('face.gentle'), happy: t('face.happy'), shy: t('face.shy'), surprised: t('face.surprised'), wink: t('face.wink'),
+  concerned: t('face.concern'), love: t('face.like'), affirm: t('face.yes'), curious: t('face.curious'), refuse: t('face.no'),
+  laugh: t('face.laugh'), skeptical: t('face.doubt'), relieved: t('face.relief'), sad: t('face.sad'),
 }
 const stateLabels: Record<ClaraFaceState, string> = {
-  idle: '空闲', queued: '排队', thinking: '思考', working: '执行', organizing: '整理记忆',
-  waiting: '等待回答', paused: '暂停', connecting: '连接中', error: '失败',
+  idle: t('face.idle'), queued: t('face.queued'), thinking: t('face.thinking'), working: t('face.working'), organizing: t('face.memory'),
+  waiting: t('face.waiting'), paused: t('face.paused'), connecting: t('face.connecting'), error: t('face.failure'),
 }
 const poseLabels: Record<FacePose, string> = {
-  ...expressionLabels, sleepy: '休息', thinking: '思考', focused: '专注', attentive: '等待回答', input: '输入中',
-  queued: '排队', organizing: '整理记忆', paused: '暂停', connecting: '连接中', error: '关切',
+  ...expressionLabels, sleepy: t('face.rest'), thinking: t('face.thinking'), focused: t('face.focus'), attentive: t('face.waiting'), input: t('face.typing'),
+  queued: t('face.queued'), organizing: t('face.memory'), paused: t('face.paused'), connecting: t('face.connecting'), error: t('face.concern'),
 }
 const states = Object.entries(stateLabels) as [ClaraFaceState, string][]
 const sizes = [20, 32, 42, 51, 64, 72]
@@ -54,17 +59,17 @@ function ExpressionSample({expression, label, size = 72}: {expression: FaceExpre
 
 function Gallery({ dark }: { dark?: boolean }) {
   return <section className={'gallery-theme ' + (dark ? 'dark' : 'light')}>
-    <h2>{dark ? '深色背景' : '浅色背景'}</h2>
+    <h2>{dark ? t('face.dark') : t('face.light')}</h2>
     <div className="actual-smiles">
-      <ExpressionSample expression="happy" label="开心 · 32px 顶栏" size={32} />
-      <ExpressionSample expression="happy" label="开心 · 51px" size={51} />
+      <ExpressionSample expression="happy" label={t('face.happyBar')} size={32} />
+      <ExpressionSample expression="happy" label={t('face.happyLarge')} size={51} />
     </div>
     <div className="mood-grid">
       {faceExpressions.map(expression => <ExpressionSample key={expression} expression={expression} label={expressionLabels[expression]} />)}
     </div>
     <div className="size-grid">
       {sizes.map(size => <div className="face-sample" key={size}>
-        <ClaraFace size={size} label={size + 'px 头像'} />
+        <ClaraFace size={size} label={t('face.avatar', { size })} />
         <span>{size}px</span>
       </div>)}
     </div>
@@ -88,8 +93,8 @@ function FaceReadout({sample}: {sample: RefObject<HTMLDivElement | null>}) {
       setActual({
         pose: poseLabels[expression as FacePose] ?? expression ?? '—',
         state: stateLabels[state as ClaraFaceState] ?? state ?? '—',
-        animation: motion === 'reduced' ? '减少动态' : animation === 'running' ? '播放中' : '已停止',
-        renderer: face.querySelector('canvas[data-ready]') ? '共享 WebGL2' : 'SVG',
+        animation: motion === 'reduced' ? t('face.reducedMotion') : animation === 'running' ? t('face.playing') : t('face.stopped'),
+        renderer: face.querySelector('canvas[data-ready]') ? t('face.webgl') : 'SVG',
       })
     }
 
@@ -102,11 +107,11 @@ function FaceReadout({sample}: {sample: RefObject<HTMLDivElement | null>}) {
     return () => observer.disconnect()
   }, [sample])
 
-  return <dl className="face-readout" aria-label="主头像读数">
-    <div><dt>实际表情</dt><dd>{actual?.pose ?? '—'}</dd></div>
-    <div><dt>运行状态</dt><dd>{actual?.state ?? '—'}</dd></div>
-    <div><dt>动画</dt><dd>{actual?.animation ?? '—'}</dd></div>
-    <div><dt>渲染</dt><dd>{actual?.renderer ?? '未挂载'}</dd></div>
+  return <dl className="face-readout" aria-label={t('face.readings')}>
+    <div><dt>{t('face.expression')}</dt><dd>{actual?.pose ?? '—'}</dd></div>
+    <div><dt>{t('face.state')}</dt><dd>{actual?.state ?? '—'}</dd></div>
+    <div><dt>{t('face.animation')}</dt><dd>{actual?.animation ?? '—'}</dd></div>
+    <div><dt>{t('face.render')}</dt><dd>{actual?.renderer ?? t('face.unmounted')}</dd></div>
   </dl>
 }
 
@@ -177,82 +182,82 @@ function Preview() {
 
   return <main>
     <header className="page-title">
-      <h1>Clara 表情调试</h1>
+      <h1>{t('face.title')}</h1>
     </header>
-    <section className="playground" aria-label="动作预览">
+    <section className="playground" aria-label={t('face.actions')}>
       <div className={'stage ' + (dark ? 'dark' : 'light')}>
         <SharedClaraFaceProvider>
           <div className="stage-poses">
             <div className="stage-compact-samples">
               <div className="stage-sample">
                 <div className="stage-context stage-compact">
-                  {mounted && <SharedClaraFace {...mirror} interactive={false} size={20} label="侧栏头像" />}
+                  {mounted && <SharedClaraFace {...mirror} interactive={false} size={20} label={t('face.sidebar')} />}
                   <strong>Agent</strong>
                 </div>
-                <span>20px · 侧栏</span>
+                <span>{t('face.sidebarSize')}</span>
               </div>
               <div className="stage-sample">
                 <div className="stage-context stage-compact">
-                  {mounted && <SharedClaraFace {...mirror} size={32} label="顶栏头像" />}
+                  {mounted && <SharedClaraFace {...mirror} size={32} label={t('face.header')} />}
                   <strong>Agent</strong>
                 </div>
-                <span>32px · 顶栏</span>
+                <span>{t('face.headerSize')}</span>
               </div>
             </div>
             <div className="stage-face" ref={sample}>
-              {mounted && <SharedClaraFace {...face} primary className="preview-face" label="头像互动预览" />}
+              {mounted && <SharedClaraFace {...face} primary className="preview-face" label={t('face.interactions')} />}
             </div>
             <div className="stage-sample">
               <div className="stage-context stage-resident">
-                {mounted && <SharedClaraFace {...mirror} size={51} label="会话头像" />}
+                {mounted && <SharedClaraFace {...mirror} size={51} label={t('face.conversation')} />}
                 <strong>Agent</strong>
               </div>
-              <span>51px · 会话</span>
+              <span>{t('face.chatSize')}</span>
             </div>
           </div>
         </SharedClaraFaceProvider>
         <FaceReadout sample={sample} />
-        <p>点击小脸，或用 Enter / Space 打个招呼</p>
+        <p>{t('face.greet')}</p>
       </div>
       <div className="controls">
         <div className="expression-toolbar">
-          <h2>表情</h2>
-          <button type="button" onClick={playing ? stopPlayback : playAll}>{playing ? '停止播放' : '播放全部'}</button>
+          <h2>{t('face.expressions')}</h2>
+          <button type="button" onClick={playing ? stopPlayback : playAll}>{playing ? t('face.stop') : t('face.playAll')}</button>
         </div>
         <div className="expression-buttons">
           {faceExpressions.map(expression => <button key={expression} aria-pressed={options.expression?.expression === expression} onClick={() => express(expression)}>{expressionLabels[expression]}</button>)}
         </div>
         <div className="control-row">
-          <label>运行状态<select value={options.state} onChange={event => patch({state: event.target.value as ClaraFaceState, expression: undefined})}>
+          <label>{t('face.state')}<select value={options.state} onChange={event => patch({state: event.target.value as ClaraFaceState, expression: undefined})}>
             {states.map(([state, label]) => <option value={state} key={state}>{label}</option>)}
           </select></label>
-          <label>大小<select value={options.size} onChange={event => patch({size: Number(event.target.value)})}>
-            {[...sizes, 144].map(size => <option value={size} key={size}>{size}px{size === 144 ? ' · 放大观察' : ''}</option>)}
+          <label>{t('face.size')}<select value={options.size} onChange={event => patch({size: Number(event.target.value)})}>
+            {[...sizes, 144].map(size => <option value={size} key={size}>{size}px{size === 144 ? t('face.zoom') : ''}</option>)}
           </select></label>
         </div>
         <div className="control-row checkboxes">
-          <label><Checkbox checked={dark} onChange={event => setDark(event.target.checked)} />深色背景</label>
-          <label><Checkbox checked={options.inputActive} onChange={event => patch({inputActive: event.target.checked})} />输入回应</label>
-          <label><Checkbox checked={options.reducedMotion} onChange={event => patch({reducedMotion: event.target.checked})} />减少动态</label>
-          <label><Checkbox checked={options.interactive} onChange={event => patch({interactive: event.target.checked})} />交互</label>
-          <label><Checkbox checked={options.visible === false} onChange={event => patch({visible: !event.target.checked})} />模拟不可见</label>
-          <label><Checkbox checked={options.mounted} onChange={event => patch({mounted: event.target.checked})} />挂载</label>
+          <label><Checkbox checked={dark} onChange={event => setDark(event.target.checked)} />{t('face.dark')}</label>
+          <label><Checkbox checked={options.inputActive} onChange={event => patch({inputActive: event.target.checked})} />{t('face.response')}</label>
+          <label><Checkbox checked={options.reducedMotion} onChange={event => patch({reducedMotion: event.target.checked})} />{t('face.reducedMotion')}</label>
+          <label><Checkbox checked={options.interactive} onChange={event => patch({interactive: event.target.checked})} />{t('face.interaction')}</label>
+          <label><Checkbox checked={options.visible === false} onChange={event => patch({visible: !event.target.checked})} />{t('face.hidden')}</label>
+          <label><Checkbox checked={options.mounted} onChange={event => patch({mounted: event.target.checked})} />{t('face.mount')}</label>
         </div>
-        <button className="reset" onClick={() => patch({state: 'idle', expression: undefined, inputActive: false, visible: true, mounted: true})}>恢复空闲</button>
+        <button className="reset" onClick={() => patch({state: 'idle', expression: undefined, inputActive: false, visible: true, mounted: true})}>{t('face.reset')}</button>
       </div>
     </section>
     <div id="face-gallery">
-      <header className="gallery-title"><h2>表情与实际尺寸</h2></header>
+      <header className="gallery-title"><h2>{t('face.sizes')}</h2></header>
       <Gallery />
       <Gallery dark />
       <section className="gallery-theme light">
-        <h2>运行状态</h2>
+        <h2>{t('face.state')}</h2>
         <div className="state-grid">
           {states.map(([state, label]) => <div className="face-sample" key={state}>
             <ClaraFace state={state} size={64} label={label} />
             <span>{label}</span>
           </div>)}
-          <div className="face-sample"><ClaraFace inputActive size={64} label="输入中" /><span>输入中</span></div>
+          <div className="face-sample"><ClaraFace inputActive size={64} label={t('face.typing')} /><span>{t('face.typing')}</span></div>
         </div>
       </section>
     </div>

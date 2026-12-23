@@ -127,13 +127,13 @@ func (s *Service) botInbound(ctx context.Context, message wire.Inbound) error {
 	code := inboundPairingCode(message)
 	if code != "" {
 		canPair := !message.Group || message.PairingCommand
-		recognized, personalAgentName, err := s.claimPairing(ctx, s.telegram.id, message.Peer, code, canPair)
+		recognized, acknowledgement, err := s.claimPairing(ctx, s.telegram.id, message.Peer, code, canPair)
 		if err != nil {
 			return err
 		}
-		if personalAgentName != "" && message.Respond != nil {
+		if acknowledgement != "" && message.Respond != nil {
 			answer, cancel := context.WithTimeout(ctx, 10*time.Second)
-			err := message.Respond(answer, "Linked this chat to "+personalAgentName+".")
+			err := message.Respond(answer, acknowledgement)
 			cancel()
 			if err != nil && ctx.Err() == nil {
 				s.log.WarnContext(ctx, "channel pairing acknowledgement failed", "platform", platform, "error_type", fmt.Sprintf("%T", err))

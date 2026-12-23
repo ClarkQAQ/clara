@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronDown, CircleAlert, CircleCheck, LoaderCircle, X } from 'lucide-react'
@@ -102,10 +103,10 @@ function positionPanel(panel: HTMLElement, dialog: HTMLDialogElement | null) {
 
 function taskText(task: UploadTask) {
   switch (task.status) {
-    case 'uploading': return task.progress === undefined ? '正在上传…' : `正在上传… ${task.progress}%`
-    case 'processing': return '处理中…'
-    case 'succeeded': return '已上传'
-    case 'failed': return task.error || '上传失败'
+    case 'uploading': return task.progress === undefined ? t('library.uploading') : t('library.progressPercent', { percent: task.progress })
+    case 'processing': return t('common.processing')
+    case 'succeeded': return t('library.uploaded')
+    case 'failed': return task.error || t('library.uploadFailed')
   }
 }
 
@@ -182,27 +183,27 @@ export function UploadPanel({accountId, tasks, retry, clearFinished}: {
 
   const content = <>
     <span className="upload-panel-announcement" role="status">
-      {visible && `文件传输，已结束 ${finishedCount}/${rows.length}${failed ? '，有任务需要处理' : ''}`}
+      {visible && t('library.transferStatus', { done: finishedCount, total: rows.length, warning: failed ? t('library.attention') : '' })}
     </span>
-    {visible && <section ref={ref} className="upload-panel" aria-label="文件传输" popover={dialog ? 'manual' : undefined}>
+    {visible && <section ref={ref} className="upload-panel" aria-label={t('library.transfers')} popover={dialog ? 'manual' : undefined}>
       <header className="upload-panel-header">
         <button ref={toggle} type="button" className="upload-panel-toggle" aria-expanded={expanded} aria-controls={listId}
           onClick={() => setExpanded(!expanded)}>
-          <span>文件传输</span>
+          <span>{t('library.transfers')}</span>
           {rows.length > 0 && <span className="upload-panel-count">
             <SummaryIcon aria-hidden="true" data-spinning={active || undefined} />
             <span>{finishedCount}/{rows.length}</span>
           </span>}
           <ChevronDown className="upload-panel-chevron" aria-hidden="true" />
         </button>
-        <TooltipButton className="upload-panel-clear" label="清空已结束的传输记录" side="above"
-          disabled={!canClear || clearing} onClick={() => void clear()}>{clearing ? '清空中…' : '清空'}</TooltipButton>
-        <TooltipButton className="icon upload-panel-close" label="关闭文件传输" side="above" onClick={close}>
+        <TooltipButton className="upload-panel-clear" label={t('library.clearHistory')} side="above"
+          disabled={!canClear || clearing} onClick={() => void clear()}>{clearing ? t('library.clearing') : t('library.clearHistoryAction')}</TooltipButton>
+        <TooltipButton className="icon upload-panel-close" label={t('library.closeTransfers')} side="above" onClick={close}>
           <X aria-hidden="true" />
         </TooltipButton>
       </header>
       <ol id={listId} ref={list} className="upload-panel-list" hidden={!expanded}>
-        {rows.length === 0 && !archives.continuation && <li className="upload-panel-item upload-panel-empty">暂无传输记录</li>}
+        {rows.length === 0 && !archives.continuation && <li className="upload-panel-item upload-panel-empty">{t('library.noHistory')}</li>}
         {rows.map(row => {
           if ('job' in row) return <ArchiveRow key={row.job.id} job={row.job} review={archives.setReview} />
           const {task} = row
@@ -214,13 +215,13 @@ export function UploadPanel({accountId, tasks, retry, clearFinished}: {
               <span className="upload-panel-name" title={task.name}>{task.name}</span>
               <span className="upload-panel-status">{taskText(task)}</span>
               {task.status === 'uploading' && task.progress !== undefined &&
-                <progress className="upload-panel-progress" value={task.progress} max={100} aria-label={`${task.name} 上传进度`} />}
+                <progress className="upload-panel-progress" value={task.progress} max={100} aria-label={t('library.progressLabel', { name: task.name })} />}
             </div>
-            {task.status === 'failed' && <button type="button" className="chip" aria-label={`重试上传 ${task.name}`}
+            {task.status === 'failed' && <button type="button" className="chip" aria-label={t('library.retryUpload', { name: task.name })}
               onClick={event => {
                 if (document.activeElement === event.currentTarget) toggle.current?.focus({preventScroll: true})
                 retry(task.id)
-              }}>重试</button>}
+              }}>{t('common.retry')}</button>}
           </li>
         })}
         {archives.continuation}

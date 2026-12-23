@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { Bold, Code as CodeIcon, Heading1, Heading2, Heading3, Italic, List, ListChecks, ListOrdered, Minus, Plus, Quote, Redo2, Table2, Type, Undo2, type LucideIcon } from 'lucide-react'
 import { baseKeymap, setBlockType, toggleMark, wrapIn } from 'prosemirror-commands'
 import { history, redo, undo } from 'prosemirror-history'
@@ -13,7 +14,7 @@ import { serializeWikiMarkdown } from './wiki-document'
 import { formatWikiSource, insertWikiSourceBlock, type SourceEdit, type SourceFormatCommand, type SourceRange } from './wiki-source-format'
 import type { findWikiSourceTable, SourceTableCommand } from './wiki-source-table'
 
-export const markdownEditorModes = [['render','渲染'],['source','原文']] as const
+export const markdownEditorModes = () => [['render',t('documents.rendered')],['source',t('documents.source')]] as const
 
 type SourceTable = ReturnType<typeof findWikiSourceTable>
 type SourceEditCommand = (range: SourceRange, table: SourceTable) => SourceEdit | undefined
@@ -112,31 +113,31 @@ function sourceTableEdit(command: SourceTableCommand): SourceEditCommand {
 export function markdownCommands(schema: Schema) {
   const {nodes, marks} = schema
   const textCommands: EditorCommand[] = [
-    {label:'粗体',icon:Bold,command:toggleMark(marks.strong),source:sourceFormat('bold')},
-    {label:'斜体',icon:Italic,command:toggleMark(marks.em),source:sourceFormat('italic')},
-    {label:'一级标题',keywords:'h1 heading1',icon:Heading1,command:setBlockType(nodes.heading,{level:1}),source:sourceFormat('heading1')},
-    {label:'二级标题',keywords:'h2 heading2',icon:Heading2,command:setBlockType(nodes.heading,{level:2}),source:sourceFormat('heading')},
-    {label:'三级标题',keywords:'h3 heading3',icon:Heading3,command:setBlockType(nodes.heading,{level:3}),source:sourceFormat('heading3')},
-    {label:'普通段落',keywords:'text paragraph',icon:Type,command:setBlockType(nodes.paragraph),source:sourceFormat('paragraph')},
-    {label:'无序列表',keywords:'bullet list',icon:List,command:wrapInList(nodes.bullet_list),source:sourceFormat('bullet')},
-    {label:'有序列表',keywords:'ordered list number',icon:ListOrdered,command:wrapInList(nodes.ordered_list),source:sourceFormat('ordered')},
-    {label:'任务清单',keywords:'task checklist todo',icon:ListChecks,command:task,source:sourceFormat('task')},
-    {label:'引用',keywords:'quote',icon:Quote,command:wrapIn(nodes.blockquote),source:sourceFormat('quote')},
-    {label:'代码块',keywords:'code',icon:CodeIcon,command:setBlockType(nodes.code_block),source:sourceFormat('code')},
+    {label:t('documents.bold'),icon:Bold,command:toggleMark(marks.strong),source:sourceFormat('bold')},
+    {label:t('documents.italic'),icon:Italic,command:toggleMark(marks.em),source:sourceFormat('italic')},
+    {label:t('documents.headingOne'),keywords:'h1 heading1',icon:Heading1,command:setBlockType(nodes.heading,{level:1}),source:sourceFormat('heading1')},
+    {label:t('documents.headingTwo'),keywords:'h2 heading2',icon:Heading2,command:setBlockType(nodes.heading,{level:2}),source:sourceFormat('heading')},
+    {label:t('documents.headingThree'),keywords:'h3 heading3',icon:Heading3,command:setBlockType(nodes.heading,{level:3}),source:sourceFormat('heading3')},
+    {label:t('documents.paragraph'),keywords:'text paragraph',icon:Type,command:setBlockType(nodes.paragraph),source:sourceFormat('paragraph')},
+    {label:t('documents.bulletList'),keywords:'bullet list',icon:List,command:wrapInList(nodes.bullet_list),source:sourceFormat('bullet')},
+    {label:t('documents.numberedList'),keywords:'ordered list number',icon:ListOrdered,command:wrapInList(nodes.ordered_list),source:sourceFormat('ordered')},
+    {label:t('documents.taskList'),keywords:'task checklist todo',icon:ListChecks,command:task,source:sourceFormat('task')},
+    {label:t('documents.quote'),keywords:'quote',icon:Quote,command:wrapIn(nodes.blockquote),source:sourceFormat('quote')},
+    {label:t('documents.codeBlock'),keywords:'code',icon:CodeIcon,command:setBlockType(nodes.code_block),source:sourceFormat('code')},
   ]
   const tableCommands: EditorCommand[] = [
-    {label:'插入表格',keywords:'table',icon:Table2,command:insertBlock(() => table(schema)),
+    {label:t('documents.insertTable'),keywords:'table',icon:Table2,command:insertBlock(() => table(schema)),
       source:range => insertWikiSourceBlock(range,serializeWikiMarkdown(schema.node('doc',null,table(schema))))},
-    {label:'添加表格行',icon:Plus,command:addRowAfter,source:sourceTableEdit('add-row')},
-    {label:'添加表格列',icon:Plus,command:addColumnAfter,source:sourceTableEdit('add-column')},
-    {label:'删除表格行',icon:Minus,command:deleteRow,source:sourceTableEdit('delete-row')},
-    {label:'删除表格列',icon:Minus,command:deleteColumn,source:sourceTableEdit('delete-column')},
-    {label:'删除表格',icon:Minus,command:deleteTable,source:sourceTableEdit('delete-table')},
+    {label:t('documents.addRow'),icon:Plus,command:addRowAfter,source:sourceTableEdit('add-row')},
+    {label:t('documents.addColumn'),icon:Plus,command:addColumnAfter,source:sourceTableEdit('add-column')},
+    {label:t('documents.deleteRow'),icon:Minus,command:deleteRow,source:sourceTableEdit('delete-row')},
+    {label:t('documents.deleteColumn'),icon:Minus,command:deleteColumn,source:sourceTableEdit('delete-column')},
+    {label:t('documents.deleteTable'),icon:Minus,command:deleteTable,source:sourceTableEdit('delete-table')},
   ]
   const blockCommands: EditorCommand[] = [
-    {label:'分隔线',keywords:'divider hr',icon:Minus,command:insertBlock(() => nodes.horizontal_rule.create()),source:sourceFormat('divider')},
-    {label:'撤销',icon:Undo2,command:undo,source:'undo'},
-    {label:'重做',icon:Redo2,command:redo,source:'redo'},
+    {label:t('documents.divider'),keywords:'divider hr',icon:Minus,command:insertBlock(() => nodes.horizontal_rule.create()),source:sourceFormat('divider')},
+    {label:t('documents.undo'),icon:Undo2,command:undo,source:'undo'},
+    {label:t('documents.redo'),icon:Redo2,command:redo,source:'redo'},
   ]
   return {textCommands, tableCommands, blockCommands}
 }
@@ -147,7 +148,7 @@ export function taskNodeView(initial: Node, view: EditorView, getPos: () => numb
   const checkbox = document.createElement('input')
   checkbox.type = 'checkbox'
   checkbox.className = checkboxClassName
-  checkbox.setAttribute('aria-label','完成任务')
+  checkbox.setAttribute('aria-label',t('documents.completeTask'))
   checkbox.contentEditable = 'false'
   checkbox.addEventListener('change', () => {
     const position = getPos()

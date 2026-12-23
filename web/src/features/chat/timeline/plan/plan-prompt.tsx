@@ -1,3 +1,4 @@
+import { t } from '../../../../shared/i18n'
 import { ArrowRight, CircleCheck } from 'lucide-react'
 import { EditIcon } from '../../../../shared/ui/openai-icons'
 import { TurnMode, type GetTimelineResponse } from '../../../../rpc/cloud/v1/conversations_pb'
@@ -12,10 +13,10 @@ export function planCandidateId({messages, turns, planMode, pendingPlan}: Pick<G
 }
 
 export function PlanCompletion() {
-  return <div className="plan-completion"><CircleCheck aria-hidden="true" />计划已完成</div>
+  return <div className="plan-completion"><CircleCheck aria-hidden="true" />{t('chat.plan.done')}</div>
 }
 
-const planStatusLabels = {pending: '实施此计划？', paused: '计划已暂停', blocked: '计划受阻'}
+const planStatusLabels = {pending: 'chat.plan.implement', paused: 'chat.plan.paused', blocked: 'chat.plan.blocked'} as const
 export function PlanPrompt({approved, pendingId, enabled, busy, disabled, approve, resume, revise, discard}: {
   approved?: {id: string; state: string; summary?: string}; pendingId?: string; enabled: boolean; busy?: boolean; disabled?: boolean
   approve: (id: string) => void; resume: (id: string) => void; revise: () => void; discard: (id: string) => void
@@ -23,18 +24,18 @@ export function PlanPrompt({approved, pendingId, enabled, busy, disabled, approv
   const pending = !!pendingId
   const state = pending ? 'pending' : approved?.state
   if (state !== 'pending' && state !== 'paused' && state !== 'blocked') return null
-  const title = planStatusLabels[state]
+  const title = t(planStatusLabels[state])
   const id = pendingId || approved?.id
   const summary = !pending && approved?.summary
   return <section className="plan-prompt" aria-label={title} aria-busy={busy || undefined}>
     <header><strong>{title}</strong></header>
     {summary && <div className="plan-prompt-summary"><Markdown text={summary} /></div>}
     {id && <button type="button" className="plan-approve" onClick={() => (pending ? approve : resume)(id)} disabled={busy || disabled || (pending && !enabled)}>
-      <span aria-hidden="true">●</span>{pending ? '是，实施此计划' : '继续实施'}<ArrowRight />
+      <span aria-hidden="true">●</span>{pending ? t('chat.plan.approve') : t('chat.plan.resume')}<ArrowRight />
     </button>}
     {id && <div className="plan-prompt-actions">
-      {pending && <button type="button" className="plan-revise" onClick={revise} disabled={busy || disabled || !enabled}><EditIcon />修改方案</button>}
-      <button type="button" className="chip plan-discard" onClick={() => discard(id)} disabled={busy || disabled}>{pending ? '跳过' : '放弃计划'}</button>
+      {pending && <button type="button" className="plan-revise" onClick={revise} disabled={busy || disabled || !enabled}><EditIcon />{t('chat.plan.revise')}</button>}
+      <button type="button" className="chip plan-discard" onClick={() => discard(id)} disabled={busy || disabled}>{pending ? t('chat.question.skip') : t('chat.plan.abandon')}</button>
     </div>}
   </section>
 }

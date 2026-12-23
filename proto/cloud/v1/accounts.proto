@@ -90,6 +90,8 @@ message GetHomeGreetingsRequest {}
 // The current account's home greetings.
 message GetHomeGreetingsResponse {
   repeated string greetings = 1;
+  // Whether the complete list matches the built-in greetings in their original order and can be localized.
+  bool uses_defaults = 2;
 }
 
 // Saves the current account's execution detail preference.

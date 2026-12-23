@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { isActiveTurn } from './timeline/process/agent-execution'
 import type { Event, Turn } from '../../rpc/cloud/v1/conversations_pb'
@@ -92,6 +93,13 @@ export function conversationFaceState({online, paused, heartbeatRunning, organiz
 }
 
 export const faceStatusLabels: Record<ClaraFaceState, string> = {
-  idle: '随时可以开始', queued: '等待开始', thinking: '正在思考', working: '正在工作',
-  organizing: '整理记忆', waiting: '等你回应', paused: '已暂停', connecting: '重新连接中', error: '需要留意执行结果',
+  get idle() { return t('chat.face.ready') },
+  get queued() { return t('chat.face.pending') },
+  get thinking() { return t('chat.face.thinking') },
+  get working() { return t('chat.face.working') },
+  get organizing() { return t('chat.activity.memory') },
+  get waiting() { return t('chat.face.waiting') },
+  get paused() { return t('common.state.paused') },
+  get connecting() { return t('chat.face.reconnecting') },
+  get error() { return t('chat.face.attention') },
 }

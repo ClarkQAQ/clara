@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { DisplayError } from '../../../shared/errors/errors'
 
 export const imageUploadAccept = 'image/*,.avif,.heic,.heif,.heics,.heifs,.tif,.tiff,.jxl'
@@ -29,7 +30,7 @@ export async function prepareImageUpload(file: File, destination: UploadDestinat
   const mime = detected || (declared.startsWith('image/') ? declared : knownExtension)
   signal?.throwIfAborted()
   if (!mime) {
-    if (requireImage) throw new DisplayError('请选择图片文件')
+    if (requireImage) throw new DisplayError(() => t('library.selectImage'))
     return file
   }
 
@@ -44,7 +45,7 @@ export async function prepareImageUpload(file: File, destination: UploadDestinat
     return withImageType(file, body.type, body)
   } catch {
     signal?.throwIfAborted()
-    throw new DisplayError('无法转换图片，请尝试另存为 PNG 或 JPEG')
+    throw new DisplayError(() => t('library.convertError'))
   } finally {
     if (source && 'close' in source) source.close()
     else source?.removeAttribute('src')
@@ -55,7 +56,7 @@ function withImageType(file: File, mime: string, body: Blob = file): File {
   const extension = /\.([^.]+)$/.exec(file.name)?.[1].toLowerCase() ?? ''
   const name = mimeByExtension[extension] === mime
     ? file.name
-    : `${file.name.replace(/\.[^.]*$/, '').replace(/\.+$/, '').trim() || '图片'}.${extensionByMime[mime]}`
+    : `${file.name.replace(/\.[^.]*$/, '').replace(/\.+$/, '').trim() || t('documents.image')}.${extensionByMime[mime]}`
   if (body === file && name === file.name && mime === file.type) return file
   return new File([body], name, {type: mime, lastModified: file.lastModified})
 }

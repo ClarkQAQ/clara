@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { Check } from 'lucide-react'
 import type { MouseEvent, ReactNode } from 'react'
 import type { CalendarEntry } from '../../rpc/cloud/v1/calendar_pb'
@@ -13,7 +14,7 @@ export function CalendarTaskCheck({ entry, busy, onClick }: {
 }) {
   const completed = entry.completedAt !== undefined
   return <TooltipButton type="button" className="icon calendar-task-check" aria-pressed={completed} disabled={busy}
-    label={(completed ? '标记为未完成 ' : '完成 ') + entry.data?.title} onClick={onClick}><Check aria-hidden="true" /></TooltipButton>
+    label={t(completed ? 'calendar.incompleteLabel' : 'calendar.completeLabel', { title: entry.data?.title })} onClick={onClick}><Check aria-hidden="true" /></TooltipButton>
 }
 
 export function CalendarEntryList({ entries, timezone, open, day, empty, taskControls, inline }: CalendarEntries & {

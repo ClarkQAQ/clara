@@ -1,9 +1,10 @@
+import { useErrorMessage } from '../../../shared/errors/use-error-message'
+import { t } from '../../../shared/i18n'
 import type { NodeList } from './use-library-entries'
 import { useEffect, useRef, useState } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { NodeIcon } from './library-node-icon'
 import { LibraryName } from '../library-name'
-import { errorMessage } from '../../../shared/errors/errors'
 import { Dialog } from '../../../shared/ui/dialog'
 import { libraryJSON, libraryNodeTitle, mutation, type LibraryNode } from '../library-nodes'
 
@@ -26,8 +27,8 @@ export function LibraryDestination({
   const [cursor, setCursor] = useState('')
   const [pending, setPending] = useState(true)
   const [busy, setBusy] = useState(false)
-  const [loadIssue, setLoadIssue] = useState('')
-  const [submitIssue, setSubmitIssue] = useState('')
+  const [loadIssue, setLoadIssue] = useErrorMessage()
+  const [submitIssue, setSubmitIssue] = useErrorMessage()
   const [retry, setRetry] = useState(0)
   const request = useRef<AbortController | undefined>(undefined)
   const submitting = useRef(false)
@@ -35,13 +36,13 @@ export function LibraryDestination({
     if (action.mode !== 'copy') return ''
     const {kind, name} = action.node
     const ext = kind === 'folder' ? -1 : name.lastIndexOf('.')
-    return ext > 0 ? name.slice(0, ext) + ' 副本' + name.slice(ext) : name + ' 副本'
+    return ext > 0 ? t('library.copyExtension', { name: name.slice(0, ext), extension: name.slice(ext) }) : t('library.copyName', { name })
   })
   const invalidDestination = pending ||
     (action.mode === 'move' && parentId === action.node.parentId) || (copy && !name.trim())
   async function load(after: string, signal: AbortSignal) {
     setPending(true)
-    setLoadIssue('')
+    setLoadIssue(undefined)
     try {
       const params: Record<string, string> = { parentId }
       params.onlyFolders = '1'
@@ -53,7 +54,7 @@ export function LibraryDestination({
       setRows((before) => (after ? [...before, ...options] : options))
       setCursor(page.nextCursor || '')
     } catch (e) {
-      if (!signal.aborted) setLoadIssue(errorMessage(e))
+      if (!signal.aborted) setLoadIssue(e)
     } finally {
       if (!signal.aborted) setPending(false)
     }
@@ -67,14 +68,14 @@ export function LibraryDestination({
     return () => controller.abort()
   }, [folder?.id, retry])
   function chooseFolder(nextTrail: LibraryNode[]) {
-    setSubmitIssue('')
+    setSubmitIssue(undefined)
     setTrail(nextTrail)
   }
   async function submit() {
     if (invalidDestination || submitting.current) return
     submitting.current = true
     setBusy(true)
-    setSubmitIssue('')
+    setSubmitIssue(undefined)
     try {
       if (action.mode === 'move-selection') {
         await libraryJSON('move', {}, mutation('POST', { ids: action.nodes.map(item => item.id), parentId }))
@@ -85,14 +86,14 @@ export function LibraryDestination({
       }
       saved()
     } catch (e) {
-      setSubmitIssue(errorMessage(e))
+      setSubmitIssue(e)
     } finally {
       submitting.current = false
       setBusy(false)
     }
   }
-  const title = action.mode === 'move-selection' ? `移动 ${action.nodes.length} 项` :
-    (copy ? '复制' : '移动') + '「' + libraryNodeTitle(action.node) + '」'
+  const title = action.mode === 'move-selection' ? t('library.moveCount', { count: action.nodes.length }) :
+    t(copy ? 'library.copyEntry' : 'library.moveEntry', { name: libraryNodeTitle(action.node) })
   return (
     <Dialog title={title} close={close} closeDisabled={busy}>
       <form
@@ -102,11 +103,9 @@ export function LibraryDestination({
           void submit()
         }}
       >
-        <nav aria-label="目标位置" className="node-crumbs">
+        <nav aria-label={t('library.destination')} className="node-crumbs">
           {(
-            <button type="button" disabled={busy} onClick={() => chooseFolder([])}>
-              资料空间
-            </button>
+            <button type="button" disabled={busy} onClick={() => chooseFolder([])}>{t('app.library')}</button>
           )}
           {trail.map((part, i) => (
             <span key={part.id}>
@@ -117,7 +116,7 @@ export function LibraryDestination({
             </span>
           ))}
         </nav>
-        <div className="folder-picker" aria-label="选择目标目录">
+        <div className="folder-picker" aria-label={t('library.chooseFolder')}>
           {rows.map((n) => (
             <button type="button" key={n.id} className="nav-row" disabled={busy} onClick={() => chooseFolder([...trail, n])}>
               <NodeIcon kind={n.kind} />
@@ -125,7 +124,7 @@ export function LibraryDestination({
               <ChevronRight />
             </button>
           ))}
-          {pending && <p role="status">正在读取…</p>}
+          {pending && <p role="status">{t('common.loading')}</p>}
           {cursor && (
             <button
               type="button"
@@ -134,28 +133,24 @@ export function LibraryDestination({
               onClick={() => {
                 if (request.current) void load(cursor, request.current.signal)
               }}
-            >
-              加载更多
-            </button>
+            >{t('knowledge.loadMore')}</button>
           )}
         </div>
         {copy && (
           <label>
-            副本名称
+            {t('library.copyTitle')}
             <input name="name" required value={name} disabled={busy} onChange={(e) => setName(e.target.value)} />
           </label>
         )}
         {loadIssue && (
           <p role="alert">
             {loadIssue}{' '}
-            <button type="button" className="chip" disabled={busy} onClick={() => setRetry((n) => n + 1)}>
-              重新读取目录
-            </button>
+            <button type="button" className="chip" disabled={busy} onClick={() => setRetry((n) => n + 1)}>{t('library.reloadFolder')}</button>
           </p>
         )}
         {submitIssue && <p role="alert">{submitIssue}</p>}
         <button className="primary" disabled={busy || invalidDestination}>
-          {copy ? '复制到此处' : '移动到此处'}
+          {copy ? t('library.copyHere') : t('library.moveHere')}
         </button>
       </form>
     </Dialog>

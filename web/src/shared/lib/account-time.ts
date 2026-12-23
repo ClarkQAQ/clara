@@ -1,3 +1,4 @@
+import { locale, t } from '../i18n'
 import { Temporal } from '@js-temporal/polyfill'
 import { DisplayError } from '../errors/errors'
 
@@ -8,11 +9,11 @@ const defaultTimeFormat: Intl.DateTimeFormatOptions = {
 }
 export const shortDateTime: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'short' }
 export const clockTime: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' }
-const relativeTime = new Intl.RelativeTimeFormat('zh-CN', { numeric: 'auto' })
 
 export function relativeAccountTime(timestamp: number) {
+  const relativeTime = new Intl.RelativeTimeFormat(locale(), { numeric: 'auto' })
   const minutes = Math.max(0, Math.floor((Date.now() - timestamp) / 60_000))
-  if (minutes < 1) return '刚刚'
+  if (minutes < 1) return t('shared.now')
   if (minutes < 60) return relativeTime.format(-minutes, 'minute')
   if (minutes < 1440) return relativeTime.format(-Math.floor(minutes / 60), 'hour')
   if (minutes < 10080) return relativeTime.format(-Math.floor(minutes / 1440), 'day')
@@ -22,7 +23,7 @@ export function relativeAccountTime(timestamp: number) {
 }
 
 export function formatAccountTime(value: Timestamp, timezone: string, options = defaultTimeFormat) {
-  return value ? new Intl.DateTimeFormat('zh-CN', { ...options, timeZone: timezone }).format(Number(value)) : '—'
+  return value ? new Intl.DateTimeFormat(locale(), { ...options, timeZone: timezone }).format(Number(value)) : '—'
 }
 
 export function accountInstant(value: Timestamp, timezone: string) {
@@ -30,7 +31,7 @@ export function accountInstant(value: Timestamp, timezone: string) {
 }
 
 export function formatAccountDateTime(value: Timestamp, timezone: string): string {
-  return accountInstant(value, timezone).toPlainDateTime().toString({ smallestUnit: 'second' }).replace('T', ' ')
+  return formatAccountTime(value, timezone, { dateStyle: 'medium', timeStyle: 'medium' })
 }
 
 export function accountDate(value: Timestamp, timezone: string) {
@@ -45,6 +46,6 @@ export function parseAccountLocalTime(value: string, timezone: string, original?
   if (original !== undefined && accountLocalInput(original, timezone) === value) return original
   const input = Temporal.PlainDateTime.from(value)
   const instant = input.toZonedDateTime(timezone, { disambiguation: 'earlier' })
-  if (!input.equals(instant.toPlainDateTime())) throw new DisplayError('所选时刻因夏令时切换而不存在，请选择其他时间。')
+  if (!input.equals(instant.toPlainDateTime())) throw new DisplayError(() => t('shared.dst'))
   return BigInt(instant.epochMilliseconds)
 }

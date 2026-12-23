@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { useMemo } from 'react'
 import { Lock } from 'lucide-react'
 import { useErrorReporter } from '../../shared/errors/error-provider'
@@ -67,26 +68,26 @@ export function WorkspaceSidebar({shell, navigation, routes, workspace, billing,
 
   return <div className="navigation">
     {managementOpen ? <aside id="workspace-sidebar" className="sidebar management-sidebar" inert={mobile && !drawer}
-      aria-label={admin ? '后台管理导航' : '设置导航'}>
-      {admin ? <ManagementNavigation key="admin" label="后台管理" searchLabel="搜索管理" groups={adminNavGroups}
+      aria-label={admin ? t('app.adminNavigation') : t('app.settingsNavigation')}>
+      {admin ? <ManagementNavigation key="admin" label={t('app.admin')} searchLabel={t('app.searchAdmin')} groups={adminNavGroups()}
         selected={admin} choose={openManagement} leave={returnToApp} returnRef={managementBackButton} /> : settings &&
-        <ManagementNavigation key="settings" label="设置" searchLabel="搜索设置" groups={settingsNavGroups}
+        <ManagementNavigation key="settings" label={t('app.settings')} searchLabel={t('app.searchSettings')} groups={settingsNavGroups()}
           selected={settingsSubpage ? 'security' : settingsPageSection(settings)} choose={openSetting} leave={returnToApp} returnRef={managementBackButton} />}
     </aside> : <><aside id="workspace-sidebar" className="sidebar" inert={mobile ? !drawer : !sidebar}
-      aria-label="主导航">
+      aria-label={t('app.navigation')}>
       <div className="sidebar-heading"><strong>{claraBrandName}</strong>
-        <IconButton label="搜索聊天" shortcut={searchShortcut} onClick={openChatSearch}><SearchIcon/></IconButton>
-        <IconButton ref={sidebarButton} label="收起侧栏" onClick={toggleSidebar}><SidebarIcon/></IconButton>
+        <IconButton label={t('app.searchChats')} shortcut={searchShortcut} onClick={openChatSearch}><SearchIcon/></IconButton>
+        <IconButton ref={sidebarButton} label={t('app.collapse')} onClick={toggleSidebar}><SidebarIcon/></IconButton>
       </div><div className="sidebar-chat-content">
         <div className="nav-shortcuts">
-          <button className="nav-row" onClick={newChat}><ComposeIcon />新聊天</button>
+          <button className="nav-row" onClick={newChat}><ComposeIcon />{t('app.newChat')}</button>
           <button className="nav-row" aria-current={workspaceChatSelected && current?.clara ? 'page' : undefined}
-            aria-label={viewPlans ? personalAgentName + (clara ? ' · 只读' : ' · 查看套餐') : personalAgentName} onClick={() => void openClara()}>
+            aria-label={viewPlans ? personalAgentName + (clara ? t('app.readOnly') : t('app.viewPlans')) : personalAgentName} onClick={() => void openClara()}>
             <ClaraAvatar path={clara?.avatarPath ?? (current?.clara ? current.avatarPath : defaultPersonalAgentAvatarPath)}
               color={clara?.color} name={personalAgentName} shared="mirror" face={{visible: sidebarFaceVisible}} decorative />
             <span className="sidebar-clara-label">{personalAgentName}</span>
             {viewPlans && <Lock aria-hidden="true" />}
-            {claraUnread && <span className="clara-shortcut-unread" aria-label="有未读回复" />}
+            {claraUnread && <span className="clara-shortcut-unread" aria-label={t('app.unread')} />}
           </button>
         </div>
         <SidebarConversations conversations={conversations} active={workspaceChatSelected ? active : ''} choose={id=>choose('chat',id)} newChat={newChat}

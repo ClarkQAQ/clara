@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { useEffect, useId, useRef, useState } from 'react'
 import { readResource, uploadResource } from '../../shared/api/transfers'
 import { checkLibraryResponse } from '../library/library-api'
@@ -21,14 +22,14 @@ type MarkdownSettingsEditorProps = {
   actionLabel?: string
 }
 
-export function MarkdownSettingsEditor({ resource, project, title, placeholder, saveLabel = '保存', disabled, dialog = false, label = title, actionLabel = '管理' }: MarkdownSettingsEditorProps) {
+export function MarkdownSettingsEditor({ resource, project, title, placeholder, saveLabel = t('common.save'), disabled, dialog = false, label = title, actionLabel = t('app.manage') }: MarkdownSettingsEditorProps) {
   const report = useErrorReporter()
   const id = useId()
   const textarea = useRef<HTMLTextAreaElement>(null)
   const [saved, setSaved] = useState<Awaited<ReturnType<typeof readResource>>>()
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
-  const [status, setStatus] = useState('')
+  const [justSaved, setJustSaved] = useState(false)
   const [stale, setStale] = useState(false)
   const [loadFailed, setLoadFailed] = useState(false)
   const [loadAttempt, setLoadAttempt] = useState(0)
@@ -58,13 +59,13 @@ export function MarkdownSettingsEditor({ resource, project, title, placeholder, 
 
   function edit(text: string) {
     setDraft(text)
-    setStatus('')
+    setJustSaved(false)
   }
 
   async function save() {
     if (busy || disabled || stale || !saved || draft === saved.text) return
     setBusy(true)
-    setStatus('')
+    setJustSaved(false)
     try {
       const response = await uploadResource({kind, project}, draft, {revision:saved.revision ?? undefined})
       if (response.status === 412) {
@@ -73,7 +74,7 @@ export function MarkdownSettingsEditor({ resource, project, title, placeholder, 
       }
       await checkLibraryResponse(response)
       setSaved({...saved, text:draft, revision:response.headers.get('ETag')})
-      setStatus('已保存')
+      setJustSaved(true)
     } catch (reason) {
       report(reason)
     } finally {
@@ -88,22 +89,22 @@ export function MarkdownSettingsEditor({ resource, project, title, placeholder, 
   }
 
   const editor = <>
-    {saved === undefined ? loadFailed ? <button type="button" className="chip" onClick={reload}>重新加载</button> :
-      <p className="subtle" role="status">正在读取 {title}…</p> :
+    {saved === undefined ? loadFailed ? <button type="button" className="chip" onClick={reload}>{t('library.reload')}</button> :
+      <p className="subtle" role="status">{t('settings.loading', { title })}</p> :
       <form className="work-form" onSubmit={event => { event.preventDefault(); void save() }}>
         <RoundedTextarea ref={textarea} aria-label={title} spellCheck={false}
           placeholder={placeholder} value={draft} readOnly={busy || disabled}
           onChange={event => edit(event.target.value)} />
         <div className="library-editor-actions">
-          <span className="subtle" role="status">{stale ? '此文件已有新版本。可先复制草稿，再载入最新版本。' : status}</span>
-          {stale ? <button type="button" className="chip" onClick={reload}>载入最新版本</button> :
+          <span className="subtle" role="status">{stale ? t('settings.conflict') : justSaved ? t('settings.saved') : ''}</span>
+          {stale ? <button type="button" className="chip" onClick={reload}>{t('settings.loadNew')}</button> :
             <div className="dialog-actions">
               {defaultText !== undefined && <button type="button" className="chip" disabled={busy || disabled || draft === defaultText}
                 onClick={() => {
                   edit(defaultText)
                   textarea.current?.scrollTo(0, 0)
-                }}>恢复默认</button>}
-              <button type="submit" className="primary" disabled={busy || disabled || draft === saved.text}>{busy ? '保存中…' : saveLabel}</button>
+                }}>{t('settings.restoreDefaults')}</button>}
+              <button type="submit" className="primary" disabled={busy || disabled || draft === saved.text}>{busy ? t('app.saving') : saveLabel}</button>
             </div>}
         </div>
       </form>}
@@ -128,17 +129,17 @@ export function MarkdownSettingsEditor({ resource, project, title, placeholder, 
 
 export function GlobalInstructions() {
   const personalAgentName = usePersonalAgentName()
-  return <SettingsGroup title="自定义指令">
-    <MarkdownSettingsEditor resource="resident_instructions" title={`${personalAgentName} 的 AGENTS.md`} label={personalAgentName} actionLabel="编辑" dialog
-      placeholder={`写下你希望 ${personalAgentName} 遵循的指令`} />
-    <MarkdownSettingsEditor resource="instructions" title="对话的 AGENTS.md" label="对话" actionLabel="编辑" dialog
-      placeholder="写下你希望对话遵循的指令" />
+  return <SettingsGroup title={t('settings.instructions')}>
+    <MarkdownSettingsEditor resource="resident_instructions" title={t('settings.agentInstructions', { name: personalAgentName })} label={personalAgentName} actionLabel={t('common.edit')} dialog
+      placeholder={t('settings.agentPrompt', { name: personalAgentName })} />
+    <MarkdownSettingsEditor resource="instructions" title={t('settings.conversationInstructions')} label={t('settings.conversation')} actionLabel={t('common.edit')} dialog
+      placeholder={t('settings.conversationPrompt')} />
   </SettingsGroup>
 }
 
 export function ImportantMemory() {
-  return <SettingsGroup title="记忆">
-    <MarkdownSettingsEditor resource="memory" title="重要记忆（MEMORY.md）" label="重要记忆" dialog
-      placeholder="写下角色设定、称呼、偏好等重要记忆" saveLabel="保存重要记忆" />
+  return <SettingsGroup title={t('knowledge.memory')}>
+    <MarkdownSettingsEditor resource="memory" title={t('settings.memoryFile')} label={t('settings.memory')} dialog
+      placeholder={t('settings.memoryPrompt')} saveLabel={t('settings.saveMemory')} />
   </SettingsGroup>
 }

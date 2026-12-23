@@ -1,3 +1,4 @@
+import { t } from '../../../../shared/i18n'
 import { sessionToken } from '../../../../shared/api/browser-session'
 import { refreshLimits } from '../../../../shared/api/limits'
 import { apiURL } from '../../../../shared/api/requests'
@@ -40,7 +41,7 @@ export function liveDictation(signal: AbortSignal, events: LiveEvents, blocks: F
   function fail(reason = '') {
     if (closed) return
     close()
-    events.failed(new DisplayError(reasonMessage(reason) ?? '实时听写中断，请重试'), completed)
+    events.failed(new DisplayError(() => reasonMessage(reason) ?? t('chat.dictation.liveInterrupted')), completed)
   }
 
   function send(block: Float32Array) {

@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { roleLabel, shareRoles, storageKindLabel, storageKindIcon, type ShareTarget } from './share-target'
 import { ShareLinksPanel } from './share-links'
 import { notifyLibraryChanged } from '../library/library-nodes'
@@ -12,7 +13,7 @@ import { storageApi } from './storage-sharing-data'
 import { TooltipButton } from '../../shared/ui/tooltip'
 import './storage-members.css'
 
-const shareTabs = [{id: 'members', label: '管理权限'}, {id: 'links', label: '分享链接'}]
+const shareTabs = [{id: 'members', get label() { return t('sharing.manage') }}, {id: 'links', get label() { return t('sharing.links') }}]
 type Member = {accountId: string; name: string; email: string; role: string; invited?: boolean}
 export function ResourceMembersDialog({target, name, label, icon: Icon, owner, close, changed, list, update, remove}: {
   target: ShareTarget; name: string; label: string; icon: ComponentType; owner: boolean; close: () => void
@@ -39,7 +40,7 @@ export function ResourceMembersDialog({target, name, label, icon: Icon, owner, c
     }
   }
 
-  const members = <section aria-label="有访问权限的成员">
+  const members = <section aria-label={t('sharing.members')}>
     <ul className="sharing-list">{data?.members.filter(member => !member.invited).map(member => {
       const identity = member.email || member.accountId
       const memberName = member.name || identity
@@ -48,14 +49,14 @@ export function ResourceMembersDialog({target, name, label, icon: Icon, owner, c
         <span className="sharing-member-avatar" aria-hidden="true">{accountInitials(memberName)}</span>
         <div className="sharing-member-name"><strong>{memberName}</strong>{memberName !== identity && <small>{identity}</small>}</div>
         {owner && member.role !== 'owner' ? <>
-          <select aria-label={label + ' 的权限'} value={member.role} disabled={acting} onChange={event => {
+          <select aria-label={t('sharing.member', { label })} value={member.role} disabled={acting} onChange={event => {
             const role = event.target.value
             void act(() => update(member.accountId, role)).catch(report)
           }}>{shareRoles.map(role => <option value={role} key={role}>{roleLabel[role]}</option>)}</select>
-          <TooltipButton type="button" className="icon" label={'移除成员 ' + label} disabled={acting}
+          <TooltipButton type="button" className="icon" label={t('sharing.remove', { label })} disabled={acting}
             onClick={() => setConfirm({
-              title: '移除成员', description: `移除「${label}」对「${name}」的访问权限？对方需要新的邀请链接才能重新加入。`, danger: true,
-              label: '移除成员', run: () => act(() => remove(member.accountId)),
+              title: t('sharing.removeMember'), description: t('sharing.removeWarning', { label, name }), danger: true,
+              label: t('sharing.removeMember'), run: () => act(() => remove(member.accountId)),
             })}><TrashIcon /></TooltipButton>
         </> : <span>{roleLabel[member.role]}</span>}
       </li>
@@ -63,10 +64,10 @@ export function ResourceMembersDialog({target, name, label, icon: Icon, owner, c
     <PanelStatus busy={busy} error={error} refresh={() => void refresh()} />
   </section>
 
-  return <Dialog title={owner ? '分享' + label : '空间成员'} close={close} closeDisabled={acting} className="resource-sharing-dialog">
+  return <Dialog title={owner ? t('sharing.share', { label }) : t('sharing.spaceMembers')} close={close} closeDisabled={acting} className="resource-sharing-dialog">
     <p className="sharing-target"><Icon />{name}</p>
     {owner ? <>
-      <SettingsTabs id={tabsId} label="分享设置" items={shareTabs} value={tab} onChange={setTab} />
+      <SettingsTabs id={tabsId} label={t('sharing.settings')} items={shareTabs} value={tab} onChange={setTab} />
       <div role="tabpanel" id={tabsId + '-members-panel'} aria-labelledby={tabsId + '-members-tab'} hidden={tab !== 'members'} tabIndex={0}>
         {members}
       </div>

@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useContext, type ReactNode } from 'react'
 import { FileText, Folder, Image, Volume2 } from 'lucide-react'
 import { isHTMLFile, type PreviewFile } from '../../documents/file-preview-types'
@@ -35,7 +36,7 @@ function fileIcon(mime?: string) {
 export function TurnFileLink({ file, children, open }: { file: TurnFile; children: ReactNode; open: (source: HTMLElement) => void }) {
   const controls = useContext(ReplyControls)
   const Icon = file.directory ? Folder : fileIcon(file.mime)
-  return <button type="button" className="turn-file-link" aria-label={(file.directory ? '打开文件夹 ' : '预览 ') + file.name}
+  return <button type="button" className="turn-file-link" aria-label={t(file.directory ? 'chat.composer.openFolder' : 'chat.composer.preview', { name: file.name })}
     onClick={event => {
       if (file.canvasId && controls) controls.expand(file.canvasId)
       else open(event.currentTarget)

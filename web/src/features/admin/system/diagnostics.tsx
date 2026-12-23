@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { api } from '../../../shared/api/api'
 import { PanelStatus, usePanel } from '../../../shared/ui/forms/panels'
 import { SettingRow, SettingsGroup } from '../../../shared/ui/forms/settings-components'
@@ -10,11 +11,11 @@ export function Diagnostics({heading}: {heading: AdminHeading}) {
     {heading(<AdminRefreshButton refresh={() => void panel.refresh()} />)}
     <PanelStatus {...panel} />
     {panel.data && <SettingsGroup>
-      <SettingRow label="SQLite 账号数"><strong>{String(panel.data.accounts)}</strong></SettingRow>
-      <SettingRow label="排队任务"><strong>{String(panel.data.queued)}</strong></SettingRow>
-      <SettingRow label="运行中任务"><strong>{String(panel.data.running)}</strong></SettingRow>
-      <SettingRow label="Blob 对象"><strong>{String(panel.data.blobs)}</strong></SettingRow>
-      <SettingRow label="Blob 存储"><strong>{formatBytes(panel.data.blobBytes)}</strong></SettingRow>
+      <SettingRow label={t('admin.diagnostics.accounts')}><strong>{String(panel.data.accounts)}</strong></SettingRow>
+      <SettingRow label={t('admin.diagnostics.queued')}><strong>{String(panel.data.queued)}</strong></SettingRow>
+      <SettingRow label={t('admin.diagnostics.running')}><strong>{String(panel.data.running)}</strong></SettingRow>
+      <SettingRow label={t('admin.diagnostics.objects')}><strong>{String(panel.data.blobs)}</strong></SettingRow>
+      <SettingRow label={t('admin.diagnostics.storage')}><strong>{formatBytes(panel.data.blobBytes)}</strong></SettingRow>
     </SettingsGroup>}
   </>
 }

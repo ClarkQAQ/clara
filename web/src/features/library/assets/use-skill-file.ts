@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { libraryRequest } from '../../../shared/api/transfers'
-import { checkHttpResponse, errorMessage } from '../../../shared/errors/errors'
+import { checkHttpResponse } from '../../../shared/errors/errors'
 import { filePreviewKind } from '../../documents/file-preview-types'
 
 export type Member = { path: string; directory: boolean; size: number; origin?: string; blob?: Blob; text?: string }
@@ -11,7 +11,7 @@ const textName = (path: string) =>
   /(?:^|\/)(?:LICENSE|README|Makefile|Dockerfile)$|\.(?:md|markdown|txt|yaml|yml|json|toml|xml|html?|css|svg|py|go|js|ts|tsx|jsx|sh|sql|csv|ini|cfg|log|env)$/i.test(
     path
   )
-export function useSkillFile(nodeId: string, revision: string | undefined, selection: string, selected: Member | undefined, setIssue: (issue: string) => void) {
+export function useSkillFile(nodeId: string, revision: string | undefined, selection: string, selected: Member | undefined, setIssue: (issue: unknown) => void) {
   const [text, setText] = useState<{ path: string; value: string }>()
   const [binary, setBinary] = useState<{ path: string; url: string; blob: Blob; data?: ArrayBuffer }>()
   const origin = selected?.origin
@@ -42,7 +42,7 @@ export function useSkillFile(nodeId: string, revision: string | undefined, selec
           setBinary({ path: selection, url, blob: data, data: bytes })
         }
       })().catch((e) => {
-        if (!controller.signal.aborted) setIssue(errorMessage(e))
+        if (!controller.signal.aborted) setIssue(e)
       })
     }
     return () => {

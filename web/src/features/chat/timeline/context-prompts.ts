@@ -1,36 +1,72 @@
+import { t } from '../../../shared/i18n'
 import type { ConversationContextMessage, ConversationContextPrompt } from '../../../rpc/cloud/v1/conversations_pb'
 
-const groupLabels: Record<string, string> = {
-  core: '核心指令', capabilities: '能力与权限', mode: '协作模式', workspace: '工作区指令',
-  resources: '技能与知识', environment: '运行环境', task: '任务与记忆',
-}
+const groupLabels = {
+  core: 'chat.prompt.core',
+  capabilities: 'chat.prompt.capabilities',
+  mode: 'chat.prompt.collaboration',
+  workspace: 'chat.prompt.workspace',
+  resources: 'chat.prompt.knowledge',
+  environment: 'chat.prompt.environment',
+  task: 'chat.prompt.tasks',
+} as const
 
 const promptLabels: Record<string, string> = {
-  base: '基础提示词', permissions_instructions: '权限说明', agent_role: '助手角色', context_instructions: '上下文使用规则',
-  collaboration_mode: '当前模式', tool_workflow: '工具使用流程', message_history: '消息历史规则',
-  communication_style: '沟通风格', face_expression: '表情规则', account_memory: '记忆使用规则',
-  account_memory_file: '记忆', global_instructions: '全局指令', workspace_instructions: '工作区说明', workspace_rules: '工作区规则',
-  workspace_state: '工作区状态', workspace_updates: '工作区更新', memory_updates: '记忆更新', knowledge_updates: '知识更新',
-  knowledge_policy: '知识使用规则', knowledge_sources: '知识来源', shared_skills: '共享技能', calendar_instructions: '日历规则',
-  display_name: '名称', identity: '身份信息', agent_identity: '身份信息', search: '搜索规则', coding: '编程规则',
-  hashline: '文本编辑规则', commands: '命令运行规则', checklist: '执行清单规则', review: '审查规则',
-  plan_questions: '计划提问规则', exploration: '探索规则', plan_child: '子任务规划规则',
-  task_assignment: '任务分配', background_terminals: '后台终端',
+  get base() { return t('chat.prompt.base') },
+  get permissions_instructions() { return t('chat.prompt.permissions') },
+  get agent_role() { return t('chat.prompt.assistant') },
+  get context_instructions() { return t('chat.prompt.context') },
+  get collaboration_mode() { return t('chat.prompt.mode') },
+  get tool_workflow() { return t('chat.prompt.tools') },
+  get message_history() { return t('chat.prompt.history') },
+  get communication_style() { return t('chat.prompt.style') },
+  get face_expression() { return t('chat.prompt.emoji') },
+  get account_memory() { return t('chat.prompt.memoryRules') },
+  get account_memory_file() { return t('chat.prompt.memory') },
+  get global_instructions() { return t('chat.prompt.global') },
+  get workspace_instructions() { return t('chat.prompt.workspaceInfo') },
+  get workspace_rules() { return t('chat.prompt.workspaceRules') },
+  get workspace_state() { return t('chat.prompt.workspaceState') },
+  get workspace_updates() { return t('chat.prompt.workspaceUpdates') },
+  get memory_updates() { return t('chat.prompt.memoryUpdates') },
+  get knowledge_updates() { return t('chat.prompt.knowledgeUpdates') },
+  get knowledge_policy() { return t('chat.prompt.knowledgeRules') },
+  get knowledge_sources() { return t('chat.prompt.sources') },
+  get shared_skills() { return t('chat.prompt.sharedSkills') },
+  get calendar_instructions() { return t('chat.prompt.calendar') },
+  get display_name() { return t('common.name') },
+  get identity() { return t('chat.prompt.identity') },
+  get agent_identity() { return t('chat.prompt.identity') },
+  get search() { return t('chat.prompt.search') },
+  get coding() { return t('chat.prompt.coding') },
+  get hashline() { return t('chat.prompt.editing') },
+  get commands() { return t('chat.prompt.command') },
+  get checklist() { return t('chat.prompt.checklist') },
+  get review() { return t('chat.prompt.review') },
+  get plan_questions() { return t('chat.prompt.questions') },
+  get exploration() { return t('chat.prompt.exploration') },
+  get plan_child() { return t('chat.prompt.subtaskPlanning') },
+  get task_assignment() { return t('chat.prompt.delegation') },
+  get background_terminals() { return t('chat.prompt.terminal') },
 }
 
 const environmentLabels: Record<string, string> = {
-  cwd: '工作目录', shell: '命令行环境', current_date: '当前日期', timezone: '时区', filesystem: '文件系统权限',
+  get cwd() { return t('chat.prompt.cwd') },
+  get shell() { return t('chat.prompt.shell') },
+  get current_date() { return t('chat.prompt.date') },
+  get timezone() { return t('chat.prompt.timezone') },
+  get filesystem() { return t('chat.prompt.filesystem') },
 }
 
 export function promptLabel(prompt: ConversationContextPrompt) {
   const kind = prompt.kind === 'mode_workflow' ? prompt.scope : prompt.kind
   switch (kind) {
-    case 'environment': return environmentLabels[prompt.source] ?? '运行环境'
-    case 'skills': return prompt.source === 'prompt' ? '技能使用规则' : '技能清单'
-    case 'plan': return prompt.source === 'prompt' ? '计划模式规则' : '执行清单'
-    case 'tasks': return prompt.source === 'prompt' ? '子任务规则' : '当前子任务'
-    case 'approved_plan': return prompt.source === 'prompt' ? '方案执行规则' : '已批准的方案'
-    default: return promptLabels[kind] ?? (kind || '提示词')
+    case 'environment': return environmentLabels[prompt.source] ?? t('chat.prompt.environment')
+    case 'skills': return prompt.source === 'prompt' ? t('chat.prompt.skills') : t('chat.prompt.skillList')
+    case 'plan': return prompt.source === 'prompt' ? t('chat.prompt.plan') : t('chat.prompt.steps')
+    case 'tasks': return prompt.source === 'prompt' ? t('chat.prompt.subtasks') : t('chat.prompt.currentTask')
+    case 'approved_plan': return prompt.source === 'prompt' ? t('chat.prompt.implementation') : t('chat.prompt.approved')
+    default: return promptLabels[kind] ?? (kind || t('chat.prompt.label'))
   }
 }
 
@@ -46,7 +82,8 @@ function groupBy<K>(prompts: ConversationContextPrompt[], key: (prompt: Conversa
 }
 
 export function promptGroups(prompts: ConversationContextPrompt[]) {
-  return groupBy(prompts, prompt => groupLabels[prompt.group] ?? '其他提示词')
+  return groupBy(prompts, prompt => Object.hasOwn(groupLabels, prompt.group)
+    ? groupLabels[prompt.group as keyof typeof groupLabels] : 'chat.prompt.other' as const)
 }
 
 type TimelineRow = { message: ConversationContextMessage } | { before: bigint; changes: ConversationContextPrompt[] }

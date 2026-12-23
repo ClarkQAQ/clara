@@ -1,6 +1,8 @@
+import { Intl } from '@js-temporal/polyfill'
+import { locale, t } from '../../shared/i18n'
 import type { CalendarEntry } from '../../rpc/cloud/v1/calendar_pb'
 import { accountInstant } from '../../shared/lib/account-time'
-import { calendarDate, calendarDateLabel, calendarMonthRange, firstOfWeek, type CalendarDate } from '../../shared/lib/calendar-date'
+import { calendarDate, calendarDateLabel, calendarMonthLabel, calendarMonthRange, firstOfWeek, type CalendarDate } from '../../shared/lib/calendar-date'
 
 export type CalendarView = 'day' | 'week' | 'month' | 'year'
 
@@ -18,10 +20,10 @@ export function calendarShift(date: CalendarDate, view: CalendarView, direction:
 export function calendarReminderDateOptions(today: CalendarDate) {
   const nextWeek = firstOfWeek(today).add({ weeks: 1 })
   return [
-    { id: 'today', label: '今天', date: today },
-    { id: 'tomorrow', label: '明天', date: today.add({ days: 1 }) },
-    { id: 'next-weekend', label: '下周末', date: nextWeek.add({ days: 5 }) },
-    { id: 'next-week', label: '下周', date: nextWeek },
+    { id: 'today', label: t('common.today'), date: today },
+    { id: 'tomorrow', label: t('common.tomorrow'), date: today.add({ days: 1 }) },
+    { id: 'next-weekend', label: t('calendar.nextWeekend'), date: nextWeek.add({ days: 5 }) },
+    { id: 'next-week', label: t('calendar.nextWeek'), date: nextWeek },
   ]
 }
 
@@ -41,12 +43,13 @@ export function calendarRange(date: CalendarDate, view: CalendarView) {
 }
 
 export function calendarViewLabel(date: CalendarDate, view: CalendarView) {
-  if (view === 'year') return date.year + '年'
-  if (view === 'month') return date.year + '年' + date.month + '月'
+  if (view === 'year') return date.toLocaleString(locale(), { year: 'numeric' })
+  if (view === 'month') return calendarMonthLabel(date, true)
   if (view === 'day') return calendarDateLabel(date, true)
   const { from, until } = calendarRange(date, 'week')
   const last = until.subtract({ days: 1 })
-  return calendarDateLabel(from, true) + ' – ' + calendarDateLabel(last, last.year !== from.year)
+  if (locale() === 'zh-CN') return calendarDateLabel(from, true) + ' – ' + calendarDateLabel(last, last.year !== from.year)
+  return new Intl.DateTimeFormat(locale(), { year: 'numeric', month: 'short', day: 'numeric' }).formatRange(from, last)
 }
 
 export function calendarTimeLabel(value: bigint, timezone: string) {
@@ -56,7 +59,7 @@ export function calendarTimeLabel(value: bigint, timezone: string) {
 export function calendarEntryTime(entry: CalendarEntry, timezone: string, day?: CalendarDate) {
   const timing = entry.data?.timing?.value
   switch (timing?.case) {
-    case 'dueDate': return day ? '当天到期' : calendarDateLabel(calendarDate(timing.value)) + '到期'
+    case 'dueDate': return day ? t('calendar.dueToday') : t('calendar.due', { date: calendarDateLabel(calendarDate(timing.value)) })
     case 'dueAt': {
       const time = calendarTimeLabel(timing.value, timezone)
       return day ? time : calendarDateLabel(accountInstant(timing.value, timezone).toPlainDate()) + ' ' + time

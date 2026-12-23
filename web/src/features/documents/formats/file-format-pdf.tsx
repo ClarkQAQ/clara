@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { getDocument, GlobalWorkerOptions, version, type PDFDocumentProxy, type RenderTask } from 'pdfjs-dist'
@@ -10,7 +11,7 @@ export default function PDFContent({data, name}: {data: ArrayBuffer; name: strin
   const [document, setDocument] = useState<PDFDocumentProxy>()
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<'documents.pdfPassword' | 'documents.pdfError' | 'documents.pageError'>()
   const view = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -20,14 +21,14 @@ export default function PDFContent({data, name}: {data: ArrayBuffer; name: strin
       useWorkerFetch: false, enableHWA: false})
     setDocument(undefined)
     setPage(1)
-    setError('')
+    setError(undefined)
     setLoading(true)
     void loadingTask.promise.then(pdf => {
       if (active) setDocument(pdf)
     }).catch(error => {
       if (!active) return
       setLoading(false)
-      setError(error instanceof Error && error.name === 'PasswordException' ? 'PDF 需要密码' : '无法预览此 PDF')
+      setError(error instanceof Error && error.name === 'PasswordException' ? 'documents.pdfPassword' : 'documents.pdfError')
     })
     return () => {
       active = false
@@ -41,7 +42,7 @@ export default function PDFContent({data, name}: {data: ArrayBuffer; name: strin
     let active = true
     let render: RenderTask | undefined
     setLoading(true)
-    setError('')
+    setError(undefined)
     void document.getPage(page).then(pdfPage => {
       if (!active) return
       const width = Math.min(1600, Math.max(800, canvas.clientWidth * window.devicePixelRatio))
@@ -57,7 +58,7 @@ export default function PDFContent({data, name}: {data: ArrayBuffer; name: strin
     }).catch(() => {
       if (!active) return
       setLoading(false)
-      setError('无法预览此页')
+      setError('documents.pageError')
     })
     return () => {
       active = false
@@ -72,13 +73,13 @@ export default function PDFContent({data, name}: {data: ArrayBuffer; name: strin
 
   return <div className="file-format-pdf">
     {document && <div className="file-format-pagination">
-      <button type="button" className="icon" aria-label="上一页" disabled={page === 1}
+      <button type="button" className="icon" aria-label={t('common.previousPage')} disabled={page === 1}
         onClick={() => openPage(page - 1)}><ChevronLeft aria-hidden="true" /></button>
       <span aria-live="polite">{page} / {document.numPages}</span>
-      <button type="button" className="icon" aria-label="下一页" disabled={page === document.numPages}
+      <button type="button" className="icon" aria-label={t('common.nextPage')} disabled={page === document.numPages}
         onClick={() => openPage(page + 1)}><ChevronRight aria-hidden="true" /></button>
     </div>}
-    {error ? <p className="subtle" role="status">{error}</p> : loading && <p className="subtle" role="status">正在加载 PDF…</p>}
-    <canvas ref={view} hidden={!!error || !document} style={{visibility: loading ? 'hidden' : undefined}} aria-label={`${name} 第 ${page} 页`} role="img" />
+    {error ? <p className="subtle" role="status">{t(error)}</p> : loading && <p className="subtle" role="status">{t('documents.loadingPdf')}</p>}
+    <canvas ref={view} hidden={!!error || !document} style={{visibility: loading ? 'hidden' : undefined}} aria-label={t('documents.pageNumber', { name, page })} role="img" />
   </div>
 }

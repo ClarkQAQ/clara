@@ -1,3 +1,4 @@
+import { locale, t } from '../../../shared/i18n'
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { accountDate } from '../../../shared/lib/account-time'
@@ -10,7 +11,9 @@ function moveDay(date:string, offset:number) {
 }
 
 function dayLabel(day:UsageDay) {
-  return `${day.date} · ${day.count.toLocaleString()} 请求 · ${day.tokens.toLocaleString()} token`
+  return t('admin.logs.day', {
+    date: day.date, requests: t('admin.logs.requestsCount', {count: day.count}), tokens: t('admin.logs.tokensCount', {count: day.tokens}),
+  })
 }
 
 export function Heatmap({days,from,until,end,timezone,change}: {
@@ -43,6 +46,8 @@ export function Heatmap({days,from,until,end,timezone,change}: {
   const max=days.reduce((n,day)=>Math.max(n,Number(byTokens?day.tokens:day.count)),1)
   const offset=(new Date(first+'T00:00:00Z').getUTCDay()+6)%7
   const weeks=Math.ceil((days.length+offset)/7)
+  const monthFormat = new Intl.DateTimeFormat(locale(), {month: 'short', timeZone: 'UTC'})
+  const weekdayFormat = new Intl.DateTimeFormat(locale(), {weekday: 'narrow', timeZone: 'UTC'})
   const selectedDay=days.find(day=>day.date===selected)
   const nextMonth=days.findIndex(day=>day.date.slice(0,7)!==first.slice(0,7))
   const column=(index:number)=>Math.floor((index+offset)/7)+2
@@ -59,26 +64,28 @@ export function Heatmap({days,from,until,end,timezone,change}: {
     button?.scrollIntoView({block:'nearest',inline:'nearest'})
   }
 
-  return <section className="log-heatmap" aria-label="用量热力图">
+  return <section className="log-heatmap" aria-label={t('admin.logs.heatmap')}>
     <header className="heat-heading">
-      <div><h2>用量热力图</h2><small>本地日期 · {byTokens?'token':'请求数'}</small></div>
+      <div><h2>{t('admin.logs.heatmap')}</h2><small>{t('admin.logs.local', {metric: byTokens ? t('billing.usage.tokenCount') : t('admin.logs.requests')})}</small></div>
       <div className="heat-navigation">
-        <button className="icon" type="button" aria-label="上一年" disabled={!!earliest && first<=earliest} onClick={()=>change(moveDay(first,-1))}><ChevronLeft /></button>
-        <small>{first} 至 {last}</small>
-        <button className="icon" type="button" aria-label="下一年" disabled={!end||last>=latest} onClick={()=>{
+        <button className="icon" type="button" aria-label={t('admin.logs.previousYear')} disabled={!!earliest && first<=earliest} onClick={()=>change(moveDay(first,-1))}><ChevronLeft /></button>
+        <small>{t('admin.logs.dates', {first, last})}</small>
+        <button className="icon" type="button" aria-label={t('admin.logs.nextYear')} disabled={!end||last>=latest} onClick={()=>{
           const next=moveDay(last,365)
           change(next>=latest?'':next)
         }}><ChevronRight /></button>
       </div>
     </header>
-    <div ref={scroller} className="heat-calendar" role="region" aria-label="按日统计">
+    <div ref={scroller} className="heat-calendar" role="region" aria-label={t('admin.logs.byDay')}>
       <div ref={grid} className="heat-grid" style={{'--heat-weeks':weeks} as CSSProperties}>
-        {['一','二','三','四','五','六','日'].map((label,i)=>
-          <span className="heat-weekday" key={label} style={{gridColumn:1,gridRow:i+2}}>{label}</span>)}
+        {Array.from({length: 7}, (_, i) =>
+          <span className="heat-weekday" key={i} style={{gridColumn:1,gridRow:i+2}}>
+            {weekdayFormat.format(new Date(moveDay(first, i - offset)))}
+          </span>)}
         {days.map((day,i)=>{
           const monthStart=i===0?nextMonth<0||column(nextMonth)>3:day.date.endsWith('-01')
           const week=column(i)
-          return monthStart&&<span className="heat-month" key={day.date} style={{gridColumn:week,gridRow:1,justifySelf:week===weeks+1?'end':undefined}}>{Number(day.date.slice(5,7))} 月</span>
+          return monthStart&&<span className="heat-month" key={day.date} style={{gridColumn:week,gridRow:1,justifySelf:week===weeks+1?'end':'start'}}>{monthFormat.format(new Date(day.date))}</span>
         })}
         {days.map((day,i)=>{
           const level=Math.ceil(Number(byTokens?day.tokens:day.count)*4/max)

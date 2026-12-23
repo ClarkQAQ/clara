@@ -1,7 +1,9 @@
+import { locale, t } from '../../../shared/i18n'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { DocxEditor, useFonts, type DocxEditorRef } from '@docx-editor.dev/react'
 import { setHarfBuzzWasmUrl } from '@docx-editor.dev/core/layout'
 import wasm from '@docx-editor.dev/core/harfbuzz.wasm?url'
+import english from '@docx-editor.dev/i18n/en'
 import zhCN from '@docx-editor.dev/i18n/zh-CN'
 import { DisplayError } from '../../../shared/errors/errors'
 import { inspectOfficeFile } from './file-format-office-guard'
@@ -46,11 +48,11 @@ function WordEditorContent({data, name, editable, onDraft, onEditableData, readO
     if (opened && available) editor?.setEditingMode(editable ? 'editing' : 'viewing')
   }, [editor, opened, available, editable])
 
-  if (failed) return <p role="status">无法预览此文档</p>
+  if (failed) return <p role="status">{t('documents.documentPreviewError')}</p>
   return <div className="file-format-office-editor" inert={!opened || undefined}>
-    <DocxEditor ref={view} document={data} title={name} mode={readOnly ? 'view' : 'edit'} locale="zh-CN" i18n={zhCN}
+    <DocxEditor ref={view} document={data} title={name} mode={readOnly ? 'view' : 'edit'} locale={locale()} i18n={locale() === 'en' ? english : zhCN}
       fonts={fonts} colorMode={mode} menu={false} chrome={editable && !!available} onReady={setEditor}
-      loadingIndicator={<p role="status">正在读取文档…</p>}
+      loadingIndicator={<p role="status">{t('documents.loadingDocument')}</p>}
       onChange={change => {
         if (!editable || !available || change.source) return
         if (!view.current?.snapshot().canUndo) {
@@ -59,9 +61,9 @@ function WordEditorContent({data, name, editable, onDraft, onEditableData, readO
         }
         onDraft(async () => {
           const editor = view.current
-          if (!editor?.snapshot().editable) throw new DisplayError('此文档无法保存')
+          if (!editor?.snapshot().editable) throw new DisplayError(() => t('documents.documentSaveError'))
           const bytes = await editor.save()
-          if (!bytes) throw new DisplayError('此文档无法保存')
+          if (!bytes) throw new DisplayError(() => t('documents.documentSaveError'))
           return new Blob([bytes], {type: mime})
         })
       }} />
@@ -71,8 +73,8 @@ function WordEditorContent({data, name, editable, onDraft, onEditableData, readO
 export default function DOCXContent(props: OfficeContentProps) {
   const inspection = useMemo(() => {
     try {return inspectOfficeFile(props.data, 'docx')}
-    catch (error) {return error instanceof DisplayError ? error.message : '无法预览此文档'}
+    catch (error) {return error instanceof DisplayError ? error : new DisplayError(() => t('documents.documentPreviewError'))}
   }, [props.data])
-  if (typeof inspection === 'string') return <p role="status">{inspection}</p>
+  if (inspection instanceof DisplayError) return <p role="status">{inspection.message}</p>
   return <WordEditorContent {...props} readOnly={inspection.readOnly} />
 }

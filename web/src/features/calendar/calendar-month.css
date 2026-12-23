@@ -37,6 +37,7 @@
 }
 
 .calendar-month[data-lunar] { --calendar-date-space: 47px; }
+.calendar-month[data-lunar]:lang(en) { --calendar-date-space: calc(36px + 2.2rem); }
 .calendar-month > .calendar-weekdays { position: sticky; z-index: 2; top: 0; flex: none; background: var(--panel); border-block-end: 1px solid var(--line); }
 .calendar-month > .calendar-weekdays > span { padding: 8px 0; font-size: .85rem; }
 .calendar-month-weeks { flex: 1; display: grid; grid-auto-rows: minmax(calc(var(--calendar-date-space) + var(--calendar-task-row) * 3 + 21px), 1fr); }
@@ -73,7 +74,15 @@
 button[aria-pressed="true"] > .calendar-date-number { background: var(--raised); color: var(--foreground); }
 button[aria-current="date"] > .calendar-date-number { color: var(--calendar-accent-text); font-weight: 700; }
 button[aria-current="date"][aria-pressed="true"] > .calendar-date-number { background: var(--accent); color: #fff; }
-.calendar-lunar { color: var(--muted); line-height: 1; font-size: .73rem; padding-inline: 3px; }
+.calendar-lunar {
+  max-width: 100%;
+  padding-inline: 3px;
+  color: var(--muted);
+  line-height: 1;
+  font-size: .73rem;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
 .calendar-cell-marks { display: none; }
 
 .calendar-month-entries {

@@ -1,5 +1,4 @@
 import { tokenKey, pendingOIDCTokenKey, isMfaChallenge } from '../../shared/api/browser-session'
-import { reasonMessage } from '../../shared/errors/errors'
 import { pendingManagementLogin } from '../admin/admin-route'
 import { readSecurityReturn } from './account-security-auth'
 import { restoreDesktopAuthorization } from './desktop-auth'
@@ -12,7 +11,7 @@ export function readLoginReturn() {
   const loginHash = new URLSearchParams(location.hash.slice(1))
   const loginGrant = loginHash.get('login-link')
   const authFailure = loginHash.get('auth-error')
-  const initialAuthError = authFailure === 'oidc_sign_in_failed' ? reasonMessage(authFailure) ?? '' : ''
+  const initialAuthError = authFailure === 'oidc_sign_in_failed' ? authFailure : ''
   const auth = loginHash.get('auth')
   const oidcReturn = !loginGrant && !initialAuthError && auth && /^[0-9a-f]{64}$/.test(auth) ? auth : null
   const challenge = loginHash.get('mfa')

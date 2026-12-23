@@ -1,3 +1,4 @@
+import { t } from '../../../../shared/i18n'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../../../../shared/api/api'
 import { skillPart, type InlineReferencePart } from '../editor/composer-content'
@@ -68,7 +69,7 @@ export async function resolveSelection(nodes: LibraryNode[], signal: AbortSignal
       const value = wiki.get(node.id)
       if (value) return {case: 'wiki', value}
     }
-    throw new DisplayError('无法引用「' + libraryNodeTitle(node) + '」')
+    throw new DisplayError(() => t('chat.composer.invalidReference', { name: libraryNodeTitle(node) }))
   })
   return {parts, attachments}
 }

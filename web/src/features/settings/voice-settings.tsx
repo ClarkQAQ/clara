@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { useEffect, useId, useState } from 'react'
 import { api } from '../../shared/api/api'
 import type { ErrorHandler } from '../../shared/errors/error-handler'
@@ -35,13 +36,13 @@ export function VoiceSettings({report}: {report: ErrorHandler}) {
     }
   }
 
-  return <SettingsGroup title="语音">
+  return <SettingsGroup title={t('settings.voice')}>
     <PanelStatus {...panel} />
-    {speech && (speech.voices.length ? <SettingRow label="默认语音" controlId={id}>
+    {speech && (speech.voices.length ? <SettingRow label={t('settings.defaultVoice')} controlId={id}>
       <select id={id} className="speech-voice-select" value={voice ?? speech.selected} disabled={saving}
         onChange={event => void changeVoice(event.target.value)}>
         {speech.voices.map(item => <option key={item}>{item}</option>)}
       </select>
-    </SettingRow> : <SettingRow label="语音合成"><span className="subtle">未启用</span></SettingRow>)}
+    </SettingRow> : <SettingRow label={t('settings.synthesis')}><span className="subtle">{t('settings.disabled')}</span></SettingRow>)}
   </SettingsGroup>
 }

@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { DisplayError } from '../../../shared/errors/errors'
 
 const utf8 = new TextEncoder()
@@ -103,7 +104,7 @@ export function readDelimitedFile(data: ArrayBuffer, delimiter: ',' | '\t'): Del
     for (const [key, value] of changes) {
       const [row, column] = key.split(':').map(Number)
       const values = changedRows.get(row) ?? rows[row]?.slice()
-      if (!values || !Number.isInteger(column) || column < 0 || column >= columns) throw new DisplayError('无法保存此单元格')
+      if (!values || !Number.isInteger(column) || column < 0 || column >= columns) throw new DisplayError(() => t('documents.saveCellError'))
       values[column] = value
       changedRows.set(row, values)
     }

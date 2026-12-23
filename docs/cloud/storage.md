@@ -26,6 +26,14 @@ Older live and trashed entries have an empty creator ID because their change his
 
 Chat uploads and generated files use the ordinary library namespace. `library_hidden` hides unfinished uploads and temporary conversation files from ordinary listings. The Agent resolves `/files/<public-id>/<name>` against the live entry and its grants. A reference records the conversation and submission that use the file. Removing a visible attachment moves the original entry to the library trash. A trash row identifies its subtree by item ID and path hash.
 
+## Account language and home greetings
+
+`account_preferences.locale` stores `en`, `zh-CN`, or an empty string for an unset language. Schema migration initializes existing rows with an empty language and `locale_version` of zero. The [language preference RPC](api.md#account-language-and-home-greetings) uses this version independently of the calendar, appearance, sidebar and composer versions.
+
+Cloud reads the account language when sending an email change code, delivering a change notice to the previous address, confirming a Telegram pairing or generating a checkout link. An unset language uses Simplified Chinese. The [server message catalog](../../internal/i18n) supplies the text. The `email_change_notices` queue stores the account, previous address, expiration and next attempt time, so each retry can use the latest language. Pairing records and billing orders retain their original identifiers and state across language changes.
+
+The `home_greetings` namespace stores `/GREETINGS.txt` for each account. Cloud trims each line and skips blank lines when comparing the complete list with the [built-in greetings](../../internal/blob/defaults/greetings.txt). Any difference in the resulting text, count or order makes the entire list custom. Reading a missing or blank file restores the defaults. Changing the language leaves the greeting file, instructions and other workspace content untouched.
+
 ## Recognition and editing
 
 | Library path | Recognition | Title |

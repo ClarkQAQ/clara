@@ -1,3 +1,4 @@
+import { t } from '../../../../shared/i18n'
 import { DisplayError } from '../../../../shared/errors/errors'
 import { messageSpeechCacheByteLimit, type MessageSpeechAudio, type MessageSpeechPlayer } from './message-speech-audio'
 import type { StreamMessageSpeechResponse } from '../../../../rpc/cloud/v1/workspace_pb'
@@ -17,14 +18,14 @@ export async function streamMessageSpeech(
   for await (const {pcm, sampleRate, cacheRevision, waitForCompletion} of frames) {
     signal.throwIfAborted()
     if (!pcm.byteLength || pcm.byteLength % 2 !== 0 || pcm.byteLength > maxPCMFrameBytes) {
-      throw new DisplayError('收到无效的语音数据')
+      throw new DisplayError(() => t('chat.speech.invalid'))
     }
     if (!metadata) {
-      if (!Number.isSafeInteger(sampleRate) || sampleRate <= 0 || !cacheRevision) throw new DisplayError('收到无效的语音格式')
+      if (!Number.isSafeInteger(sampleRate) || sampleRate <= 0 || !cacheRevision) throw new DisplayError(() => t('chat.speech.format'))
       metadata = {sampleRate, revision: cacheRevision}
       if (!waitForCompletion) player = preparePlayer(sampleRate)
     } else if (sampleRate !== 0 || cacheRevision !== '' || waitForCompletion) {
-      throw new DisplayError('收到重复的语音格式')
+      throw new DisplayError(() => t('chat.speech.duplicate'))
     }
     const chunk = Uint8Array.from(pcm).buffer
     receivedBytes += chunk.byteLength
@@ -34,7 +35,7 @@ export async function streamMessageSpeech(
   }
 
   signal.throwIfAborted()
-  if (!metadata) throw new DisplayError('语音服务未返回音频')
+  if (!metadata) throw new DisplayError(() => t('chat.speech.noAudio'))
   if (player) player.finish()
   else preparePlayer(metadata.sampleRate).finish(chunks)
   if (receivedBytes > messageSpeechCacheByteLimit) return

@@ -1,3 +1,4 @@
+import { locale, t } from '../../shared/i18n'
 import { Component, lazy, useMemo, type ReactNode } from 'react'
 import { getLimits } from '../../shared/api/limits'
 import { checkHttpResponse } from '../../shared/errors/errors'
@@ -36,9 +37,11 @@ export async function readPreview(grant: FilePreviewGrant, signal: AbortSignal):
   const kind = filePreviewKind(grant.contentType)
   if (!kind || isMediaPreview(kind)) return {grant}
   const limit = previewByteLimit(kind)
-  if (grant.size > limit) return {grant, error: `文件超过预览大小限制（${limit.toLocaleString()} 字节）`}
+  if (grant.size > limit) return {grant, get error() {
+    return t('documents.previewLimit', { limit: limit.toLocaleString(locale()) })
+  }}
   const response = await fetch(grant.url, {signal, credentials: 'omit'})
-  checkHttpResponse(response, '无法读取文件')
+  checkHttpResponse(response, () => t('documents.readError'))
   return {grant, data: await response.arrayBuffer()}
 }
 
@@ -51,6 +54,6 @@ export function useHTMLSource(data?: ArrayBuffer) {
 
 export function PreviewError({message, retry}: {message: string; retry: () => void}) {
   return <div className="file-preview-state" role="status">
-    <span>{message}</span><button type="button" className="chip" onClick={retry}>重试</button>
+    <span>{message}</span><button type="button" className="chip" onClick={retry}>{t('common.retry')}</button>
   </div>
 }

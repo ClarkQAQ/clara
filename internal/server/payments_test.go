@@ -193,6 +193,19 @@ func (f *vibeFixture) notify(t *testing.T, o *v1.BillingOrder, overrides map[str
 	return r
 }
 
+func checkoutContent(t *testing.T, redirectURL string) map[string]string {
+	t.Helper()
+	link, err := url.Parse(redirectURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var content map[string]string
+	if err := json.Unmarshal([]byte(link.Query().Get("biz_content")), &content); err != nil {
+		t.Fatal(err)
+	}
+	return content
+}
+
 func TestVibePayCheckout(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		f := setupVibe(t, db)
@@ -221,8 +234,8 @@ func TestVibePayCheckout(t *testing.T) {
 			q.Get("sign") != formSignature(f.gateway.merchant, q, false) || q.Get("notify_url") != f.Billing.NotifyURL() || q.Get("return_url") != "https://clara.test/settings/orders" {
 			t.Fatalf("unexpected checkout %v", o)
 		}
-		var biz map[string]string
-		if json.Unmarshal([]byte(q.Get("biz_content")), &biz) != nil || biz["total_amount"] != "90" || biz["out_trade_no"] != o.Id || biz["product_code"] != "FAST_INSTANT_TRADE_PAY" || biz["time_expire"] == "" {
+		biz := checkoutContent(t, result.RedirectUrl)
+		if biz["subject"] != "Clara Cloud 充值" || biz["total_amount"] != "90" || biz["out_trade_no"] != o.Id || biz["product_code"] != "FAST_INSTANT_TRADE_PAY" || biz["time_expire"] == "" {
 			t.Fatalf("biz %v", biz)
 		}
 		f.putApp(t, "app-b", false)
@@ -232,9 +245,15 @@ func TestVibePayCheckout(t *testing.T) {
 			}
 			return map[string]string{"code": "40004", "sub_code": "ACQ.TRADE_NOT_EXIST"}, nil
 		}
+		if _, err := f.UpdateLocale(ctx, preferenceRequest(&v1.UpdateLocaleRequest{Locale: "en"}, f.buyer)); err != nil {
+			t.Fatal(err)
+		}
 		again := f.create(t, p, "bundle")
 		if again.Order.Id != o.Id || !strings.Contains(again.RedirectUrl, "app_id=app-a") {
 			t.Fatalf("rebound order: %v", again.Order)
+		}
+		if retry := checkoutContent(t, again.RedirectUrl); retry["subject"] != "Clara Cloud recharge" || retry["total_amount"] != "90" || retry["out_trade_no"] != o.Id {
+			t.Fatalf("localized checkout retry: %v", retry)
 		}
 		req := &v1.ManageBillingPaymentRequest{Id: o.Id, Action: "refresh"}
 		if _, err := f.ManageBillingPayment(ctx, preferenceRequest(req, f.other)); err == nil {
@@ -694,6 +713,9 @@ func TestVibePayUpgradeAndRedeem(t *testing.T) {
 		upgrade := f.create(t, &v1.BillingPurchase{TierId: "plus", OfferId: "plus"}, "upgrade")
 		if upgrade.Order.Due != "20" || upgrade.Order.Credit != "28" || upgrade.RedirectUrl == "" {
 			t.Fatal(upgrade.Order)
+		}
+		if subject := checkoutContent(t, upgrade.RedirectUrl)["subject"]; subject != "Clara Cloud 订阅" {
+			t.Fatalf("subscription subject: %q", subject)
 		}
 		for range 2 {
 			updated, err := f.Billing.NotifyPayment(f.notify(t, upgrade.Order, nil))

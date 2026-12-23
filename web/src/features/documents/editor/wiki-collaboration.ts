@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { changedRange, mergeSource } from './merge-source'
 import { bodyCursors } from './wiki-presence'
 import { sourcePosition, type TextCursor } from './text-cursor'
@@ -42,7 +43,7 @@ export class WikiCollaboration {
   private highlight?: KnowledgePagePresence
   private highlightTimer?: ReturnType<typeof setTimeout>
   private draft?: string
-  private failure?: string
+  private failure?: () => string
   private sending?: Promise<boolean>
   private attempt?: {key: string; id: string}
   private source?: SourceDraft
@@ -250,8 +251,9 @@ export class WikiCollaboration {
     const viewers = this.highlight ? [...this.viewers,this.highlight] : this.viewers
     const cursors = this.dirty() || this.source?.conflict ? undefined :
       bodyCursors(viewers,revision,this.view.state.doc,markdown,!!this.source)
+    const failure = this.failure
     this.publish({revision, dirty:this.dirty() || this.draft !== undefined, connection:this.connection,
-      viewers:this.viewers, cursors, draft:this.draft, error:this.failure, source:this.source})
+      viewers:this.viewers, cursors, draft:this.draft, get error() { return failure?.() }, source:this.source})
   }
 
   private receive(batch: KnowledgeStepBatch) {
@@ -380,7 +382,7 @@ export class WikiCollaboration {
                 return
               }
               this.viewers = update.value.viewers.filter(item => item.clientId !== this.clientId)
-                .map(person => person.name ? person : {...person,name:person.agent ? 'Agent' : '协作者'})
+                .map(person => person.name ? person : {...person,name:person.agent ? 'Agent' : t('documents.collaborator')})
               break
           }
           this.refreshSource()
@@ -446,7 +448,7 @@ export class WikiCollaboration {
       if (code === Code.Aborted) {
         this.watchRequest?.abort()
       } else if (!this.disconnected(reason)) {
-        this.failure = errorMessage(reason)
+        this.failure = () => errorMessage(reason)
       }
       this.notify()
       return false
@@ -501,11 +503,11 @@ export class WikiCollaboration {
           const page = await this.fetchPage()
           if (sessionId === this.page.sessionId) this.reset(page)
         } catch (refreshError) {
-          if (!this.disconnected(refreshError)) this.failure = errorMessage(refreshError)
+          if (!this.disconnected(refreshError)) this.failure = () => errorMessage(refreshError)
         }
       } else if (!this.disconnected(reason)) {
         this.sourceAttempt = undefined
-        this.failure = code === Code.InvalidArgument ? '无法保存这段 Markdown，请检查正文格式。' : errorMessage(reason)
+        this.failure = () => code === Code.InvalidArgument ? t('documents.invalidMarkdown') : errorMessage(reason)
       }
       this.notify()
       return false

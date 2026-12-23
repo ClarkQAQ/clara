@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { adminSection } from '../admin/admin-route'
 import { appPages, canonicalPagePath, isAppPage, settingsPages } from '../../app/routing/app-routes'
 import type { DeviceReference } from '../chat/composer/editor/composer-content'
@@ -7,11 +8,11 @@ export type SettingsSection = keyof typeof settingsPages
 const sections = Object.keys(settingsPages) as SettingsSection[]
 
 export const billingSections = [
-  {id: 'subscription', label: '账单'},
-  {id: 'usage', label: '使用情况'},
-  {id: 'balance', label: '余额流水'},
-  {id: 'orders', label: '订单'},
-  {id: 'redemptions', label: '兑换记录'},
+  {id: 'subscription', get label() { return t('settings.billing') }},
+  {id: 'usage', get label() { return t('settings.usage') }},
+  {id: 'balance', get label() { return t('settings.balanceHistory') }},
+  {id: 'orders', get label() { return t('settings.orders') }},
+  {id: 'redemptions', get label() { return t('settings.redemptions') }},
 ] as const satisfies readonly {id: SettingsSection; label: string}[]
 
 export type BillingSection = typeof billingSections[number]['id']
@@ -21,9 +22,9 @@ export function isBillingSection(section: SettingsSection): section is BillingSe
 }
 
 export const securityPageTitles = {
-  securityPasskeys: '通行密钥',
-  securitySessions: '活动会话',
-  securityHistory: '安全历史记录',
+  get securityPasskeys() { return t('settings.passkey') },
+  get securitySessions() { return t('settings.active') },
+  get securityHistory() { return t('settings.history') },
 } satisfies Partial<Record<SettingsSection, string>>
 
 export type SecuritySubpage = keyof typeof securityPageTitles

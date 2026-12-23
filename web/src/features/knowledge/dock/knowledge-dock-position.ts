@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 
 type DockCorner = 'bottom-left' | 'bottom-right'
@@ -21,11 +22,11 @@ type Drag = {pointerId: number; handle: HTMLButtonElement; start: Point; offset:
 
 const compactWidth = 640
 const dragThreshold = 6
-const centerPosition = {id:'bottom-center', label:'底部居中'} as const
+const centerPosition = {id:'bottom-center', get label() { return t('knowledge.center') }} as const
 const widePositions: DockPosition[] = [
-  {id:'bottom-left', label:'左下角'},
+  {id:'bottom-left', get label() { return t('knowledge.left') }},
   centerPosition,
-  {id:'bottom-right', label:'右下角'},
+  {id:'bottom-right', get label() { return t('knowledge.right') }},
 ]
 
 function storageKey(accountId: string) {

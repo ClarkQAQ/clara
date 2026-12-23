@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { npubEncode } from 'nostr-tools/nip19'
 import type { Account } from '../../rpc/cloud/v1/accounts_pb'
 import type { AccountReference } from '../../rpc/cloud/v1/observability_pb'
@@ -27,7 +28,7 @@ export function accountNameWithIdentity(account: Account) {
 }
 
 export function accountReferenceLabel(account: AccountReference) {
-  return account.labelIsPlaceholder ? '已删除账号' : account.label
+  return account.labelIsPlaceholder ? t('shared.deletedAccount') : account.label
 }
 
 const graphemes = new Intl.Segmenter(undefined, {granularity: 'grapheme'})

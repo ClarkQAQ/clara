@@ -1,22 +1,24 @@
+import { t, type Tag } from '../../i18n'
 import { useState, type ReactNode } from 'react'
 import { DotsIcon } from '../openai-icons'
 import { SidebarMenu, type SidebarMenuItem } from '../sidebar-menu'
 
-export function DataTable({columns, rows, empty = '没有符合条件的记录', nowrap = false, variant, label = '数据列表'}: {
-  columns: string[]; rows: {id: string; cells: ReactNode[]}[]; empty?: string; nowrap?: boolean
+export function DataTable({columns, rows, empty = t('shared.empty'), nowrap = false, variant, label = t('shared.list')}: {
+  columns: readonly (Extract<Tag, `column.${string}`> | {id: string; label: string})[]; rows: {id: string; cells: ReactNode[]}[]; empty?: string; nowrap?: boolean
   variant?: 'workspace'; label?: string
 }) {
   const workspace = variant === 'workspace'
   if (!rows.length) return <div className={workspace ? 'panel-empty workspace-table-empty subtle' : 'panel-empty subtle'}>{empty}</div>
+  const headers = columns.map(column => typeof column === 'string' ? {id: column, label: t(column)} : column)
   const classes = ['panel-table', nowrap ? 'panel-table-nowrap' : 'panel-table-cards', workspace && 'workspace-table']
   return <div className={classes.filter(Boolean).join(' ')}>
     <div className="panel-table-scroll" tabIndex={0} role="region" aria-label={label}>
       <table role={workspace ? 'table' : undefined}>
         <thead role={workspace ? 'rowgroup' : undefined}><tr role={workspace ? 'row' : undefined}>
-          {columns.map(column => <th key={column} scope="col" role={workspace ? 'columnheader' : undefined}>{column}</th>)}
+          {headers.map(column => <th key={column.id} scope="col" role={workspace ? 'columnheader' : undefined}>{column.label}</th>)}
         </tr></thead>
         <tbody role={workspace ? 'rowgroup' : undefined}>{rows.map(row => <tr key={row.id} role={workspace ? 'row' : undefined}>
-          {row.cells.map((cell, index) => <td key={index} data-column={columns[index]} role={workspace ? 'cell' : undefined}>{cell}</td>)}
+          {row.cells.map((cell, index) => <td key={index} data-column={headers[index].id} data-label={headers[index].label} role={workspace ? 'cell' : undefined}>{cell}</td>)}
         </tr>)}</tbody>
       </table>
     </div>
@@ -51,8 +53,8 @@ export function TextPreview({value, bounded = false}: {value: string; bounded?: 
 export function Pager({previous, next}: {previous?: () => void; next?: () => void}) {
   if (!previous && !next) return null
   return <div className="panel-actions">
-    <button type="button" className="chip" disabled={!previous} onClick={previous}>上一页</button>
-    <button type="button" className="chip" disabled={!next} onClick={next}>下一页</button>
+    <button type="button" className="chip" disabled={!previous} onClick={previous}>{t('common.previousPage')}</button>
+    <button type="button" className="chip" disabled={!next} onClick={next}>{t('common.nextPage')}</button>
   </div>
 }
 

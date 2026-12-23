@@ -10,7 +10,7 @@
     (() => {
       const sendError = message => parent.postMessage({type: 'clara-preview-error', message}, '*')
       addEventListener('error', event => {
-        if (event.target instanceof HTMLScriptElement) sendError('Failed to load ' + event.target.src)
+        if (event.target instanceof HTMLScriptElement) parent.postMessage({type: 'clara-preview-error', resource: event.target.src}, '*')
         else if (event instanceof ErrorEvent) sendError(event.message)
       }, true)
       addEventListener('unhandledrejection', event => sendError(String(event.reason)))
@@ -34,9 +34,9 @@
       return
     }
     if (source !== frame.contentWindow) return
-    if (data?.type === 'clara-preview-error' && typeof data.message === 'string') {
+    if (data?.type === 'clara-preview-error' && (typeof data.message === 'string' || typeof data.resource === 'string')) {
       failed = true
-      parent.postMessage({type: data.type, message: data.message}, '*')
+      parent.postMessage({type: data.type, message: data.message, resource: data.resource}, '*')
     } else if (data?.type === 'clara-preview-escape' || data?.type === 'clara-preview-loaded' && !failed) {
       parent.postMessage({type: data.type}, '*')
     }

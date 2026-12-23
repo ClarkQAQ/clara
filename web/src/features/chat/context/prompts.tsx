@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useState } from 'react'
 import { promptGroups, promptLabel } from '../timeline/context-prompts'
 import type { ConversationContextPrompt } from '../../../rpc/cloud/v1/conversations_pb'
@@ -8,12 +9,12 @@ export function PromptSections({prompts, total}: {prompts: ConversationContextPr
   const groups = promptGroups(prompts)
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const allOpen = expanded.size === groups.size
-  return <ContextSection title="当前生效的提示词" actions={groups.size > 1 && <button type="button" className="chip" onClick={() => {
+  return <ContextSection title={t('chat.prompts.active')} actions={groups.size > 1 && <button type="button" className="chip" onClick={() => {
     setExpanded(allOpen ? new Set() : new Set(groups.keys()))
-  }}>{allOpen ? '全部折叠' : '全部展开'}</button>}>
+  }}>{allOpen ? t('chat.prompts.collapse') : t('chat.prompts.expand')}</button>}>
     {groups.size ? <div className="context-group">
-      {Array.from(groups, ([label, sections]) => <Disclosure key={label} label={label}
-        meta={sections.length + ' 项 · ' + number(sections.reduce((sum, s) => sum + s.characters, 0n)) + ' 字'}
+      {Array.from(groups, ([label, sections]) => <Disclosure key={label} label={t(label)}
+        meta={t('chat.prompts.count', { amount: sections.length, characters: number(sections.reduce((sum, s) => sum + s.characters, 0n)) })}
         open={expanded.has(label)} onToggle={open => setExpanded(previous => {
           const next = new Set(previous)
           if (open) next.add(label)
@@ -22,12 +23,12 @@ export function PromptSections({prompts, total}: {prompts: ConversationContextPr
         })}>
         {sections.map((section, index) => <div className="context-prompt" key={index}>
           <div className="context-prompt-label">{promptLabel(section)}
-            {section.before !== undefined && <small>{section.before > total ? '下次请求' : '消息 #' + section.before + ' 前'}</small>}
+            {section.before !== undefined && <small>{section.before > total ? t('chat.prompts.next') : t('chat.prompts.before', { sequence: section.before })}</small>}
           </div>
           <PromptBody section={section} />
         </div>)}
       </Disclosure>)}
-    </div> : <p className="context-note">没有提示词。</p>}
+    </div> : <p className="context-note">{t('chat.prompts.empty')}</p>}
   </ContextSection>
 }
 
@@ -40,9 +41,11 @@ function PromptBody({section}: {section: ConversationContextPrompt}) {
 
 export function PromptInjection({changes, tail}: {changes: ConversationContextPrompt[]; tail: boolean}) {
   const first = changes[0]
-  const label = changes.length === 1 ? (operations[first.operation] ?? '') + promptLabel(first) : '提示词注入'
+  const operation = operations[first.operation]
+  const label = changes.length > 1 ? t('chat.prompts.injection')
+    : operation ? t('chat.prompts.change', { operation, prompt: promptLabel(first) }) : promptLabel(first)
   return <li className="context-injection">
-    <Disclosure label={label} meta={[tail ? '下次请求' : '', changes.length > 1 ? changes.length + ' 项' : ''].filter(Boolean).join(' · ')}>
+    <Disclosure label={label} meta={[tail ? t('chat.prompts.next') : '', changes.length > 1 ? t('common.itemCount', { count: changes.length }) : ''].filter(Boolean).join(' · ')}>
       {changes.length === 1 ? <PromptBody section={first} /> : <div className="context-group">
         {changes.map((section, index) => <Disclosure key={index}
           label={promptLabel(section)} meta={operations[section.operation] ?? section.operation}>

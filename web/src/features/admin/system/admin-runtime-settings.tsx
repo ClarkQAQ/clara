@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { useId, useState, type FormEvent } from 'react'
 import { usePwaUpdateGuard } from '../../../app/pwa/pwa-context'
@@ -15,10 +16,10 @@ import { RuntimeLimits } from './runtime-limits'
 import { completeSettings, readSettings, runtimePatch, type RuntimeFieldProps, type RuntimePatch, type RuntimeSection } from './runtime-settings'
 import './admin-runtime-settings.css'
 
-const nostrAdmissions = [
-  [NostrAdmission.OFF, '关闭校验'],
-  [NostrAdmission.CUSTODIED, '公钥已托管'],
-  [NostrAdmission.PHONE_VERIFIED, '公钥已托管且手机号已验证'],
+const nostrAdmissions = () => [
+  [NostrAdmission.OFF, t('admin.settings.verificationOff')],
+  [NostrAdmission.CUSTODIED, t('admin.settings.managedKey')],
+  [NostrAdmission.PHONE_VERIFIED, t('admin.settings.verifiedPhone')],
 ] as const
 
 type RuntimePage = {section: RuntimeSection; title: string}
@@ -54,10 +55,10 @@ function RuntimeEditor({section, title, initial}: RuntimePage & {initial: Return
       void refreshLimits().catch(() => {})
       setReset(previous => previous + 1)
       setDirty(false)
-      setFeedback({message: '已保存'})
+      setFeedback({get message() { return t('admin.settings.saved') }})
     } catch (reason) {
       if (ConnectError.from(reason).code === Code.Aborted) setConflict(true)
-      else setFeedback({message: errorMessage(reason), error: true})
+      else setFeedback({get message() { return errorMessage(reason) }, error: true})
     } finally {
       setBusy(undefined)
     }
@@ -73,7 +74,7 @@ function RuntimeEditor({section, title, initial}: RuntimePage & {initial: Return
       setDirty(false)
       setConflict(false)
     } catch (reason) {
-      setFeedback({message: errorMessage(reason), error: true})
+      setFeedback({get message() { return errorMessage(reason) }, error: true})
     } finally {
       setBusy(undefined)
     }
@@ -93,7 +94,7 @@ function RuntimeEditor({section, title, initial}: RuntimePage & {initial: Return
       }
       void save(patch)
     } catch (reason) {
-      setFeedback({message: errorMessage(reason), error: true})
+      setFeedback({get message() { return errorMessage(reason) }, error: true})
     }
   }
 
@@ -107,21 +108,21 @@ function RuntimeEditor({section, title, initial}: RuntimePage & {initial: Return
 
     <div className="runtime-actions">
       <div className="runtime-feedback">
-        {conflict && <p className="error" role="alert">系统配置已被其他操作更新。重新读取会舍弃当前编辑。</p>}
+        {conflict && <p className="error" role="alert">{t('admin.settings.conflict')}</p>}
         {feedback && <p className={feedback.error ? 'error' : 'subtle'} role={feedback.error ? 'alert' : 'status'}>{feedback.message}</p>}
       </div>
       {conflict && <button type="button" className="chip" disabled={Boolean(busy)} onClick={() => void reload()}>
-        {busy === 'reload' ? '正在读取…' : '重新读取'}
+        {busy === 'reload' ? t('common.loading') : t('admin.settings.reload')}
       </button>}
       <button className="primary" type="submit" disabled={Boolean(busy) || conflict}>
-        {busy === 'save' ? '正在保存…' : '保存'}
+        {busy === 'save' ? t('common.saving') : t('common.save')}
       </button>
     </div>
 
     {confirmation && <ConfirmAction close={() => setConfirmation(undefined)} action={{
-      title: '缩短回收站保留时长',
-      description: '此后移入回收站的条目将按新时限保留。',
-      label: '确认保存', danger: true, run: () => save(confirmation),
+      title: t('admin.settings.shorten'),
+      description: t('admin.settings.retentionNotice'),
+      label: t('admin.settings.confirmSave'), danger: true, run: () => save(confirmation),
     }} />}
   </form>
 }
@@ -134,40 +135,40 @@ function RuntimeFields({settings, disabled}: RuntimeFieldProps) {
   const {account, agent, storage} = settings
   const nostrAdmission = account.nostrAdmission ?? NostrAdmission.OFF
   return <fieldset className="runtime-groups" disabled={disabled}>
-    <SettingsGroup title="账号" variant="card">
-      <SettingRow label="开放密码注册" controlId={registrationId}>
-        <Switch id={registrationId} label="开放密码注册" visuallyHiddenLabel name="registration" defaultChecked={account.registration} />
+    <SettingsGroup title={t('admin.account')} variant="card">
+      <SettingRow label={t('admin.settings.registration')} controlId={registrationId}>
+        <Switch id={registrationId} label={t('admin.settings.registration')} visuallyHiddenLabel name="registration" defaultChecked={account.registration} />
       </SettingRow>
-      <SettingRow label="启用 SSH 连接" controlId={sshEnabledId}>
-        <Switch id={sshEnabledId} label="启用 SSH 连接" visuallyHiddenLabel name="sshEnabled" defaultChecked={account.sshEnabled} />
+      <SettingRow label={t('admin.settings.ssh')} controlId={sshEnabledId}>
+        <Switch id={sshEnabledId} label={t('admin.settings.ssh')} visuallyHiddenLabel name="sshEnabled" defaultChecked={account.sshEnabled} />
       </SettingRow>
       {(settings.nostrAuthzenConfigured || nostrAdmission !== NostrAdmission.OFF) && <SettingRow
-        label="Nostr 准入" controlId={nostrAdmissionId} className="runtime-setting-field"
-        description={settings.nostrAuthzenConfigured ? undefined : 'AuthZEN 网关未配置'}>
+        label={t('admin.settings.nostr')} controlId={nostrAdmissionId} className="runtime-setting-field"
+        description={settings.nostrAuthzenConfigured ? undefined : t('admin.settings.gatewayMissing')}>
         <select id={nostrAdmissionId} name="nostrAdmission" defaultValue={nostrAdmission}>
-          {nostrAdmissions.map(([value, label]) => <option key={value} value={value}
+          {nostrAdmissions().map(([value, label]) => <option key={value} value={value}
             disabled={!settings.nostrAuthzenConfigured && value !== NostrAdmission.OFF && value !== nostrAdmission}>{label}</option>)}
         </select>
       </SettingRow>}
     </SettingsGroup>
 
     <SettingsGroup title="Agent" variant="card">
-      <IntegerSetting name="maxConcurrentTurns" label="部署并发轮数" value={agent.maxConcurrentTurns} positive />
-      <IntegerSetting name="quotaConcurrentTurns" label="账号并发轮数" value={agent.quotaConcurrentTurns} unlimited />
-      <SettingRow label="个人 Agent 心跳" controlId={tickEnabledId}>
-        <Switch id={tickEnabledId} label="个人 Agent 心跳" visuallyHiddenLabel name="tickEnabled" defaultChecked={agent.tickEnabled} />
+      <IntegerSetting name="maxConcurrentTurns" label={t('admin.settings.concurrentTotal')} value={agent.maxConcurrentTurns} positive />
+      <IntegerSetting name="quotaConcurrentTurns" label={t('admin.settings.concurrentAccount')} value={agent.quotaConcurrentTurns} unlimited />
+      <SettingRow label={t('admin.settings.heartbeat')} controlId={tickEnabledId}>
+        <Switch id={tickEnabledId} label={t('admin.settings.heartbeat')} visuallyHiddenLabel name="tickEnabled" defaultChecked={agent.tickEnabled} />
       </SettingRow>
-      <SettingRow label="心跳间隔" className="runtime-setting-field">
-        <DurationInput name="tickInterval" label="心跳间隔" value={agent.tickInterval} />
+      <SettingRow label={t('admin.settings.interval')} className="runtime-setting-field">
+        <DurationInput name="tickInterval" label={t('admin.settings.interval')} value={agent.tickInterval} />
       </SettingRow>
     </SettingsGroup>
 
-    <SettingsGroup title="文件与存储" variant="card">
-      <SettingRow label="单文件上限" className="runtime-setting-field">
-        <ByteSizeInput name="maxFileBytes" label="单文件上限" value={storage.maxFileBytes} minimum={1n} />
+    <SettingsGroup title={t('admin.settings.storage')} variant="card">
+      <SettingRow label={t('admin.settings.fileLimit')} className="runtime-setting-field">
+        <ByteSizeInput name="maxFileBytes" label={t('admin.settings.fileLimit')} value={storage.maxFileBytes} minimum={1n} />
       </SettingRow>
-      <SettingRow label="回收站保留时长" className="runtime-setting-field">
-        <DurationInput name="trashRetention" label="回收站保留时长" value={storage.trashRetention} />
+      <SettingRow label={t('admin.settings.trash')} className="runtime-setting-field">
+        <DurationInput name="trashRetention" label={t('admin.settings.trash')} value={storage.trashRetention} />
       </SettingRow>
     </SettingsGroup>
   </fieldset>

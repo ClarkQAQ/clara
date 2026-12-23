@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Brain } from 'lucide-react'
 import { LiveStatus, TeamActivity } from '../tasks/team-activity'
@@ -18,7 +19,7 @@ import { PlanChecklist } from './plan/plan-checklist'
 export type Report = (error: unknown) => void
 export function ModelPartialReply({turn, events, files, report}: {turn: Turn; events: Event[]; files?: TurnFile[]; report: Report}) {
   const text = turn.state === 'failed' ? modelPartialReply(events) : undefined
-  return text && <div className="turn-progress turn-partial" role="group" aria-label="未完成的回复"><Markdown text={text} files={files} report={report} reply="partial" /></div>
+  return text && <div className="turn-progress turn-partial" role="group" aria-label={t('chat.timeline.incomplete')}><Markdown text={text} files={files} report={report} reply="partial" /></div>
 }
 
 export function TaskRetryStatus({events, fallback}: {events: Event[]; fallback?: ReactNode}) {
@@ -92,10 +93,10 @@ export function TurnProcess({ turn, events, inlineTools, inlineMessages, steerin
     if (item.kind === 'question') return <QuestionHistory key={key} event={item.event} resolution={item.resolution} pending={pendingQuestions.has(item.event.sequence)} />
     if (item.event.kind === 'task.message') return open && inlineMessages?.get(item.event.sequence)
     if (item.event.kind === 'progress' || item.event.kind === 'step.text') return renderMessage(item.event)
-    return <div className="turn-activity" key={key}><ClockIcon />{item.event.kind === 'plan' ? '更新执行清单' : item.event.kind === 'resume' ? '已从检查点接续' : item.event.text}</div>
+    return <div className="turn-activity" key={key}><ClockIcon />{item.event.kind === 'plan' ? t('chat.timeline.update') : item.event.kind === 'resume' ? t('chat.timeline.resumed') : item.event.text}</div>
   }
 
-  return <><section className="agent-turn" aria-label={planning ? '计划过程' : '执行过程'}>
+  return <><section className="agent-turn" aria-label={planning ? t('chat.timeline.plan') : t('chat.timeline.execution')}>
     {(!contextOperationRunning || hasDetails) && <TurnTime turn={turn} expanded={open} userStopped={userStopped} waitingForQuestion={waitingForQuestion}
       toggle={hasDetails && !userStopped ? () => setOverride({active, open: !open}) : undefined} />}
     {sections.map(({key, message, question, details}, index) => {
@@ -135,11 +136,11 @@ function Reasoning({ item, epoch, animateInitial }: {
       setOverride({streaming: item.streaming, open: !open})
     }}>
       <Brain />
-      {item.streaming ? <span className="thinking-status" role="status">正在思考</span> : <span>思考</span>}
+      {item.streaming ? <span className="thinking-status" role="status">{t('chat.face.thinking')}</span> : <span>{t('chat.context.reasoning')}</span>}
       <ChevronRightIcon className="disclosure-chevron" />
     </summary>
     <div className="timeline-fold-clip" inert={!open}>
-      {show && <div ref={scroll} className="tool-rows turn-progress" tabIndex={0} aria-label="思考内容">
+      {show && <div ref={scroll} className="tool-rows turn-progress" tabIndex={0} aria-label={t('chat.timeline.reasoning')}>
         <div><Markdown text={shown} reveals={reveals} /></div>
       </div>}
     </div>

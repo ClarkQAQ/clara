@@ -372,7 +372,7 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 				requirePromptText(t, policy, "resident personal assistant", "conversation companion", "Only messages sent with message_send reach the user")
 				requirePromptText(t, policy, residentMessageFormat, "channel_list", "manage_conversations", "device://ID/path",
 					"Omit reply_to by default", "If the user explicitly asks you to quote", "exact #ID on the destination channel",
-					"find it with message_search on that channel", `"text":"Got it.","reply_to":"#42"`,
+					"find it with message_search on that channel", `"text":"Got it","reply_to":"#42"`,
 					residentReceipts, "pending or sending", "delivered receipt confirms delivery", "quote_unavailable", "separate ordinary message",
 					residentCompletion, "end normally with an empty final response", "honor the request without an acknowledgement or reaction",
 					"a tool to skip the reply is offered", "pass the exact message_id from that input's header", "use the tool alone as your last action",

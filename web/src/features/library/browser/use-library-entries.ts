@@ -1,5 +1,6 @@
+import { useErrorMessage } from '../../../shared/errors/use-error-message'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { errorMessage, errorReason } from '../../../shared/errors/errors'
+import { errorReason } from '../../../shared/errors/errors'
 import { useErrorReporter } from '../../../shared/errors/error-provider'
 import { useScrollContinuation } from '../../../shared/lib/use-scroll-continuation'
 import { changeFavorite, libraryJSON, type LibraryNode } from '../library-nodes'
@@ -50,8 +51,8 @@ export function useLibraryEntries(query: URLSearchParams, restoringFolder: boole
   const [state, setState] = useState<{list: LibraryPages}>()
   const resume = useRef<LibraryPages | undefined>(undefined)
   const lastRestore = useRef<LibraryPages | undefined>(undefined)
-  const [issue, setIssue] = useState('')
-  const [moreIssue, setMoreIssue] = useState('')
+  const [issue, setIssue] = useErrorMessage()
+  const [moreIssue, setMoreIssue] = useErrorMessage()
   const [revision, setRevision] = useState(0)
   const [more, setMore] = useState(false)
   const results = useRef<HTMLDivElement>(null)
@@ -89,8 +90,8 @@ export function useLibraryEntries(query: URLSearchParams, restoringFolder: boole
     const saved = previous?.key === key ? previous : undefined
     resume.current = saved
     setState(undefined)
-    setIssue('')
-    setMoreIssue('')
+    setIssue(undefined)
+    setMoreIssue(undefined)
     setMore(false)
     async function load() {
       const { signal } = controller
@@ -101,7 +102,7 @@ export function useLibraryEntries(query: URLSearchParams, restoringFolder: boole
         selection.retain(data.indices)
         setState({list: data})
       } catch (reason) {
-        if (!signal.aborted) setIssue(errorMessage(reason))
+        if (!signal.aborted) setIssue(reason)
       }
     }
     const timer = !saved && query.has('q') ? window.setTimeout(load, 200) : undefined
@@ -146,7 +147,7 @@ export function useLibraryEntries(query: URLSearchParams, restoringFolder: boole
     }
     const { signal } = active.controller
     active.paging = true
-    setMoreIssue('')
+    setMoreIssue(undefined)
     setMore(true)
     try {
       if (missing && 'page' in missing) {
@@ -162,7 +163,7 @@ export function useLibraryEntries(query: URLSearchParams, restoringFolder: boole
     } catch (reason) {
       if (signal.aborted) return
       if (errorReason(reason) === 'resource_invalid') refresh()
-      else setMoreIssue(errorMessage(reason))
+      else setMoreIssue(reason)
     } finally {
       active.paging = false
       if (!signal.aborted) setMore(false)

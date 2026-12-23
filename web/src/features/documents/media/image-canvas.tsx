@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronDown } from 'lucide-react'
@@ -79,13 +80,13 @@ export function ImageCanvas({ src, name, actions, onError, preview }: {
   return <>
     {actions && fit !== undefined && createPortal(
       <>
-        <button type="button" className="chip image-zoom" aria-label={`缩放 ${percent}`} aria-haspopup="menu"
+        <button type="button" className="chip image-zoom" aria-label={t('documents.zoomLevel', { percent })} aria-haspopup="menu"
           aria-expanded={!!menu} onClick={event => setMenu(menu ? undefined : event.currentTarget)}>
           {percent}<ChevronDown aria-hidden="true" />
         </button>
-        {menu && <SidebarMenu anchor={menu} portal={menu.closest('dialog') ?? undefined} label="缩放" align="end" compact close={() => setMenu(undefined)} items={[
+        {menu && <SidebarMenu anchor={menu} portal={menu.closest('dialog') ?? undefined} label={t('documents.zoom')} align="end" compact close={() => setMenu(undefined)} items={[
           ...zoomLevels.map(zoom => ({ id: String(zoom), label: zoomLabel(zoom), checked: view.zoom === zoom, action: () => chooseZoom(zoom) })),
-          { id: 'fit', label: '适应窗口', checked: view.zoom === undefined, separated: true, action: () => chooseZoom() },
+          { id: 'fit', label: t('documents.fit'), checked: view.zoom === undefined, separated: true, action: () => chooseZoom() },
         ]} />}
       </>,
       actions,

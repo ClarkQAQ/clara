@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { FaceSlightlySmilingPlus, Lightbulb } from 'lucide-react'
 import { CopyAction } from './message-action'
@@ -94,8 +95,8 @@ function MessageActionMenu({ label, tooltip, menuLabel, icon, alignEnd, pressed,
 
 export type FeedbackActionProps = {value: MessageFeedback; busy: boolean; select: (value: MessageFeedback) => void}
 const feedbackOptions = [
-  {value: MessageFeedback.POSITIVE, label: '回复优秀', icon: ThumbUpIcon, selectedIcon: ThumbUpFilledIcon},
-  {value: MessageFeedback.NEGATIVE, label: '回复不佳', icon: ThumbDownIcon, selectedIcon: ThumbDownFilledIcon},
+  {value: MessageFeedback.POSITIVE, get label() { return t('chat.message.good') }, icon: ThumbUpIcon, selectedIcon: ThumbUpFilledIcon},
+  {value: MessageFeedback.NEGATIVE, get label() { return t('chat.message.bad') }, icon: ThumbDownIcon, selectedIcon: ThumbDownFilledIcon},
 ]
 
 function FeedbackOptions({value, busy, select, close}: FeedbackActionProps & {close: () => void}) {
@@ -111,7 +112,7 @@ function FeedbackOptions({value, busy, select, close}: FeedbackActionProps & {cl
 export function FeedbackAction({ value, busy, select }: FeedbackActionProps) {
   const SelectedIcon = feedbackOptions.find(option => option.value === value)?.selectedIcon
   const icon = SelectedIcon ? <SelectedIcon /> : <span className="feedback-action-icons" aria-hidden="true"><ThumbUpIcon /><ThumbDownIcon /></span>
-  return <MessageActionMenu label="评价回复" menuLabel="回复评价" className="feedback-menu" icon={icon} pressed={!!SelectedIcon} busy={busy} focusFirst>
+  return <MessageActionMenu label={t('chat.message.rate')} menuLabel={t('chat.message.rating')} className="feedback-menu" icon={icon} pressed={!!SelectedIcon} busy={busy} focusFirst>
     {close => <FeedbackOptions value={value} busy={busy} select={select} close={() => close(true)} />}
   </MessageActionMenu>
 }
@@ -130,20 +131,20 @@ export function MessageActions({ message, report, reply, branch, speech, reactio
   const moreFirst = side && mine
   const moreTrigger = useRef<HTMLButtonElement>(null)
   const text = message.proposal ? [message.proposal.before, message.proposal.markdown, message.proposal.after].filter(Boolean).join('\n\n') : message.text
-  const more = <MessageActionMenu label="消息更多操作" tooltip="更多" menuLabel="消息操作" icon={<DotsIcon />} alignEnd={mine}
+  const more = <MessageActionMenu label={t('chat.message.more')} tooltip={t('chat.message.moreLabel')} menuLabel={t('chat.message.actions')} icon={<DotsIcon />} alignEnd={mine}
     triggerRef={moreTrigger} onOpen={() => {if (reaction?.open) reaction.onOpenChange(false)}} focusFirst={side || !!attachment}>
     {close => <>
       <time dateTime={sent.toISOString()}>{formatAccountDateTime(sent, timezone)}</time>
-      {!attachment && regenerate && <button type="button" className="nav-row" disabled={retrying} onClick={() => {close(); regenerate()}}><RegenerateIcon />重新生成回复</button>}
-      {proposePlan && <button type="button" className="nav-row" onClick={() => {close(true); proposePlan()}}><Lightbulb />转为计划</button>}
-      {reply && <button type="button" className="nav-row" onClick={() => {close(side || !!attachment); reply()}}><ReplyIcon />引用回复</button>}
+      {!attachment && regenerate && <button type="button" className="nav-row" disabled={retrying} onClick={() => {close(); regenerate()}}><RegenerateIcon />{t('chat.message.regenerate')}</button>}
+      {proposePlan && <button type="button" className="nav-row" onClick={() => {close(true); proposePlan()}}><Lightbulb />{t('chat.message.plan')}</button>}
+      {reply && <button type="button" className="nav-row" onClick={() => {close(side || !!attachment); reply()}}><ReplyIcon />{t('chat.message.quote')}</button>}
       {side && speech && !attachment && <MessageSpeechButton inMenu phase={speech.phase} onClick={() => {close(true); speech.onClick()}} />}
       {side && reaction && <button type="button" className="nav-row" aria-haspopup="dialog" disabled={reaction.disabled} onClick={() => {
         close()
         reaction.onOpenChange(true)
-      }}><FaceSlightlySmilingPlus aria-hidden="true" />添加表情</button>}
+      }}><FaceSlightlySmilingPlus aria-hidden="true" />{t('chat.message.react')}</button>}
       {side && feedback && <FeedbackOptions {...feedback} close={() => close(true)} />}
-      {!attachment && branch && <button type="button" className="nav-row" onClick={() => {close(); branch()}}><BranchIcon />分支到新聊天</button>}
+      {!attachment && branch && <button type="button" className="nav-row" onClick={() => {close(); branch()}}><BranchIcon />{t('chat.message.branch')}</button>}
     </>}
   </MessageActionMenu>
 
@@ -151,9 +152,9 @@ export function MessageActions({ message, report, reply, branch, speech, reactio
     data-reaction-open={reaction?.open || undefined}
     data-speech-active={side && !!speech && speech.phase !== 'idle' || undefined}>
     {moreFirst && more}
-    {edit && <TooltipButton ref={editTrigger} className="icon" side="above" label="编辑消息" onClick={edit}><EditIcon /></TooltipButton>}
+    {edit && <TooltipButton ref={editTrigger} className="icon" side="above" label={t('chat.queue.edit')} onClick={edit}><EditIcon /></TooltipButton>}
     {attachment && !attachmentCanvasId(message) && <DownloadFileButton file={attachment} report={report} />}
-    {text && (!attachment || (!side && message.role === 'user')) && <CopyAction text={text} label="复制消息" tooltip={assistant ? '复制回复' : undefined} report={report} />}
+    {text && (!attachment || (!side && message.role === 'user')) && <CopyAction text={text} label={t('chat.message.copy')} tooltip={assistant ? t('chat.message.copyReply') : undefined} report={report} />}
     {!side && !attachment && assistant && !message.proposal && feedback && <FeedbackAction {...feedback} />}
     {!side && !attachment && speech && <MessageSpeechButton {...speech} />}
     {!moreFirst && more}

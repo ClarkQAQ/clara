@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { X } from 'lucide-react'
 import { Checkbox } from './checkbox'
@@ -37,7 +38,7 @@ export function Dialog({ title, close, children, className = '', description, de
   }, [initialFocus, registerErrors])
 
   const heading = !hideTitle && <h2 title={titleHint ? title : undefined}>{titleIcon}{title}</h2>
-  const closeButton = <button type="button" className="icon" aria-label="关闭" disabled={closeDisabled} onClick={close}><X /></button>
+  const closeButton = <button type="button" className="icon" aria-label={t('common.close')} disabled={closeDisabled} onClick={close}><X /></button>
   return <dialog ref={ref} aria-label={title} aria-describedby={description ? headerDescription : descriptionId} className={'work-dialog ' + className}
     onCancel={event => {
       event.preventDefault()
@@ -109,9 +110,9 @@ export function ConfirmAction({ action, close }: {action: ConfirmActionOptions; 
         {action.checkbox.label}
       </label>}
       <div className="dialog-actions">
-        <button ref={cancel} type="button" className="chip" disabled={busy} onClick={dismiss}>取消</button>
+        <button ref={cancel} type="button" className="chip" disabled={busy} onClick={dismiss}>{t('common.cancel')}</button>
         <button type="button" className={action.danger ? 'chip danger' : 'primary'} disabled={busy}
-          onClick={() => void submit()}>{busy ? '处理中…' : action.label}</button>
+          onClick={() => void submit()}>{busy ? t('common.processing') : action.label}</button>
       </div>
     </div>
   </Dialog>

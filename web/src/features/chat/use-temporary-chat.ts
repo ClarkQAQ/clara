@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../../shared/api/api'
 import { useErrorReporter } from '../../shared/errors/error-provider'
@@ -66,7 +67,7 @@ export function useTemporaryChat(navigationVersion: React.RefObject<number>, set
     const id = session.id
     setSavingTemporary(true)
     const saving = api.saveTemporaryConversation({id}).then(result => {
-      if (!result.conversation) throw new DisplayError('无法保存聊天')
+      if (!result.conversation) throw new DisplayError(() => t('chat.temporary.saveFailed'))
       return result.conversation
     })
     session.saving = saving

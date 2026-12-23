@@ -6,16 +6,16 @@ import { BookOpenIcon, GlobeIcon, SearchIcon, TerminalIcon } from '../../../../s
 import { type Event } from '../../../../rpc/cloud/v1/conversations_pb'
 
 export const toolCategories = {
-  read: {icon: BookOpenIcon, label: '读取了文件', item: '已读取'},
-  search: {icon: SearchIcon, label: '搜索了内容', item: '已搜索'},
-  web: {icon: GlobeIcon, label: '搜索了网页', item: '已访问网页'},
-  document: {icon: ScanText, label: '识别了文档', item: '已识别'},
-  pdf: {icon: BookOpenIcon, label: '使用了内置 PDF 备用工具', item: '已读取 PDF'},
-  asr: {icon: Mic, label: '识别了语音', item: '已识别语音'},
-  speech: {icon: Volume2, label: '合成了语音', item: '已合成语音'},
-  shell: {icon: TerminalIcon, label: '运行了命令', item: '已运行'},
-  mcp: {icon: Wrench, label: '调用了 MCP 工具', item: '已调用'},
-  tool: {icon: Wrench, label: '调用了工具', item: '已调用'},
+  read: {icon: BookOpenIcon, label: 'chat.tool.read', item: 'chat.tool.readItem'},
+  search: {icon: SearchIcon, label: 'chat.tool.search', item: 'chat.tool.searchItem'},
+  web: {icon: GlobeIcon, label: 'chat.tool.web', item: 'chat.tool.webItem'},
+  document: {icon: ScanText, label: 'chat.tool.document', item: 'chat.tool.documentItem'},
+  pdf: {icon: BookOpenIcon, label: 'chat.tool.pdf', item: 'chat.tool.pdfItem'},
+  asr: {icon: Mic, label: 'chat.tool.asr', item: 'chat.tool.asrItem'},
+  speech: {icon: Volume2, label: 'chat.tool.speech', item: 'chat.tool.speechItem'},
+  shell: {icon: TerminalIcon, label: 'chat.tool.shell', item: 'chat.tool.shellItem'},
+  mcp: {icon: Wrench, label: 'chat.tool.mcp', item: 'chat.tool.called'},
+  tool: {icon: Wrench, label: 'chat.tool.generic', item: 'chat.tool.called'},
 } as const
 
 type Category = keyof typeof toolCategories
@@ -25,7 +25,7 @@ export function toolCategory(event: Event): Category {
 }
 
 export type ReasoningItem = {kind: 'reasoning'; step: bigint; text: string; streaming: boolean; revision?: number}
-export const stepLabels = {pending: '待处理', in_progress: '进行中', completed: '已完成'}
+export const stepLabels = {pending: 'chat.step.pending', in_progress: 'chat.step.active', completed: 'common.state.completed'} as const
 export type PlanStep = {step: string; status: keyof typeof stepLabels}
 const planSnapshots = new WeakMap<Event, PlanStep[]>()
 function readPlanSteps(event: Event): PlanStep[] | undefined {

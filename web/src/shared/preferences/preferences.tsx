@@ -1,3 +1,6 @@
+import { useErrorMessage } from '../errors/use-error-message'
+import { t } from '../i18n'
+import { useLocalePreference } from './locale-preference'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { create, toJson } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
@@ -12,6 +15,7 @@ import { cachedAppearance, resolvedMode, parseAppearance, validAppearance, apply
 export function PreferencesProvider({ account, workspaceSidebar, children }: {
   account: string; workspaceSidebar?: ConversationWorkspaceSidebarSettings; children: ReactNode
 }) {
+  const language = useLocalePreference(account)
   const [savedTimezone, setSavedTimezone] = useState<string>()
   const timezone = useMemo(() => savedTimezone && supportsAccountTimezone(savedTimezone)
     ? savedTimezone : defaultAccountTimezone, [savedTimezone])
@@ -29,10 +33,10 @@ export function PreferencesProvider({ account, workspaceSidebar, children }: {
   const [sidebar, setSidebarState] = useState(defaultSidebar)
   const [ready, setReady] = useState(false)
   const [systemTick, setSystemTick] = useState(0)
-  const [loadIssue, setLoadIssue] = useState('')
-  const [appearanceIssue, setAppearanceIssue] = useState('')
-  const [sidebarIssue, setSidebarIssue] = useState('')
-  const issue = [loadIssue, appearanceIssue, sidebarIssue].filter(Boolean).join('；')
+  const [loadIssue, setLoadIssue] = useErrorMessage()
+  const [appearanceIssue, setAppearanceIssue] = useErrorMessage()
+  const [sidebarIssue, setSidebarIssue] = useErrorMessage()
+  const issue = [language.issue, loadIssue, appearanceIssue, sidebarIssue].filter(Boolean).join(' · ')
   const [saving, setSaving] = useState(false)
   const latest = useRef(appearance)
   const versions = useRef({ appearance: 0n, sidebar: 0n })
@@ -100,7 +104,7 @@ export function PreferencesProvider({ account, workspaceSidebar, children }: {
       if (timezoneConflict.current) await refreshTimezone()
       if (!alive.current) return
       const current = timezonePreference.current
-      if (!current) throw new DisplayError('无法读取已保存的时区。')
+      if (!current) throw new DisplayError(() => t('shared.timezoneError'))
       if (current.timezone === value) return
       const result = await api.updateTimezone({ timezone: value, version: current.timezoneVersion })
       if (alive.current && result.preferences) applyTimezone(result.preferences)
@@ -108,7 +112,7 @@ export function PreferencesProvider({ account, workspaceSidebar, children }: {
       if (ConnectError.from(reason).code !== Code.Aborted) throw reason
       timezoneConflict.current = true
       try { await refreshTimezone() } catch {}
-      if (timezonePreference.current?.timezone !== value) throw new DisplayError('账号设置已更新，时区尚未保存。')
+      if (timezonePreference.current?.timezone !== value) throw new DisplayError(() => t('shared.timezoneConflict'))
     } finally {
       timezoneWriting.current = false
       if (alive.current) setTimezoneSaving(false)
@@ -132,6 +136,7 @@ export function PreferencesProvider({ account, workspaceSidebar, children }: {
     try {
       const value = await api.getPreferences({}).then((result) => result.preferences!)
       if (!alive.current) return
+      language.receive(value)
       applyTimezone(value)
       if (
         !refreshOther ||
@@ -171,16 +176,16 @@ export function PreferencesProvider({ account, workspaceSidebar, children }: {
       composerVersion.current = value.composerVersion
       applySidebar(value.sidebar, value.sidebarVersion)
       setReady(true)
-      setLoadIssue('')
-      setAppearanceIssue('')
-      setSidebarIssue('')
+      setLoadIssue(undefined)
+      setAppearanceIssue(undefined)
+      setSidebarIssue(undefined)
       if (pending && !dirty.current) {
         forgetPending()
-        setAppearanceIssue('外观已在其他设备更新，已读取最新配置，请重新修改。')
+        setAppearanceIssue(new DisplayError(() => t('shared.appearanceConflict')))
       }
       if (dirty.current) void save()
     } catch (reason) {
-      if (alive.current && (refreshOther || !timezonePreference.current)) setLoadIssue('未能读取账号设置：' + message(reason))
+      if (alive.current && (refreshOther || !timezonePreference.current)) setLoadIssue(new DisplayError(() => t('shared.loadSettings', { error: message(reason) })))
     }
   }
   async function save() {
@@ -198,7 +203,7 @@ export function PreferencesProvider({ account, workspaceSidebar, children }: {
       cache(latest.current)
       if (dirty.current) rememberPending()
       else forgetPending()
-      setAppearanceIssue('')
+      setAppearanceIssue(undefined)
     } catch (reason) {
       if (!alive.current) return
       if (ConnectError.from(reason).code === Code.Aborted) {
@@ -206,7 +211,7 @@ export function PreferencesProvider({ account, workspaceSidebar, children }: {
         try {
           result = await api.getPreferences({}).then((result) => result.preferences!)
         } catch {
-          setAppearanceIssue('读取最新外观失败，请重试。')
+          setAppearanceIssue(new DisplayError(() => t('shared.loadAppearance')))
           return
         }
         if (!alive.current) return
@@ -218,8 +223,8 @@ export function PreferencesProvider({ account, workspaceSidebar, children }: {
         }
         dirty.current = false
         forgetPending()
-        setAppearanceIssue('外观已在其他设备更新，已读取最新配置，请重新修改。')
-      } else setAppearanceIssue('外观尚未同步：' + message(reason))
+        setAppearanceIssue(new DisplayError(() => t('shared.appearanceConflict')))
+      } else setAppearanceIssue(new DisplayError(() => t('shared.saveAppearance', { error: message(reason) })))
       return
     } finally {
       writing.current = false
@@ -239,7 +244,7 @@ export function PreferencesProvider({ account, workspaceSidebar, children }: {
     timer.current = setTimeout(() => void save(), 350)
   }
   async function setSidebar(value: SidebarSettings) {
-    if (sidebarWriting.current) throw new DisplayError('正在保存侧栏设置，请稍候')
+    if (sidebarWriting.current) throw new DisplayError(() => t('shared.savingSidebar'))
     sidebarWriting.current = true
     request.current++
     pendingSidebar.current = value
@@ -250,7 +255,7 @@ export function PreferencesProvider({ account, workspaceSidebar, children }: {
       if (!alive.current) return
       applySidebar(result.sidebar ?? value, result.sidebarVersion)
       pendingSidebar.current = undefined
-      setSidebarIssue('')
+      setSidebarIssue(undefined)
     } catch (reason) {
       if (ConnectError.from(reason).code === Code.Aborted) {
         const result = await api.getPreferences({}).then((result) => result.preferences!)
@@ -258,7 +263,7 @@ export function PreferencesProvider({ account, workspaceSidebar, children }: {
         applySidebar(result.sidebar, result.sidebarVersion)
         pendingSidebar.current = undefined
       }
-      if (alive.current) setSidebarIssue('侧栏设置未保存：' + message(reason))
+      if (alive.current) setSidebarIssue(new DisplayError(() => t('shared.sidebarError', { error: message(reason) })))
       throw reason
     } finally {
       sidebarWriting.current = false
@@ -320,24 +325,23 @@ export function PreferencesProvider({ account, workspaceSidebar, children }: {
   }, [account])
   return (
     <PreferencesContext.Provider
-      value={{ timezone, savedTimezone: savedTimezone ?? defaultAccountTimezone, timezoneReady: !!savedTimezone,
+      value={{ language, timezone, savedTimezone: savedTimezone ?? defaultAccountTimezone, timezoneReady: !!savedTimezone,
         timezoneSaving, applyTimezone, setTimezone, appearance, sidebar, composer, composerSaving, deleteConversationFiles, setDeleteConversationFiles,
         reducedMotion, mode, ready, setAppearance, setSidebar, setComposer }}
     >
       {children}
       {(issue || saving) && (
         <div className="preference-status" role={issue ? 'alert' : 'status'}>
-          {issue || '正在同步外观…'}
+          {issue || t('shared.syncing')}
           {issue && (
             <button
               onClick={() => {
-                if (pendingSidebar.current) void setSidebar(pendingSidebar.current).catch(() => {})
+                if (language.retry) language.retry()
+                else if (pendingSidebar.current) void setSidebar(pendingSidebar.current).catch(() => {})
                 else if (dirty.current) void save()
                 else void refresh()
               }}
-            >
-              重试
-            </button>
+            >{t('common.retry')}</button>
           )}
         </div>
       )}

@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { createContext, useContext, useEffect, useState } from 'react'
 import { MessageCircle, Sparkles } from 'lucide-react'
 import { api } from '../../../shared/api/api'
@@ -23,8 +24,8 @@ export function conversationHash(id: string) {
 
 export function deviceAppearance(device: DeviceReference) {
   return device.kind === 'ssh'
-    ? {icon: TerminalIcon, description: 'SSH 连接'}
-    : {icon: DesktopIcon, description: '本地设备'}
+    ? {icon: TerminalIcon, description: t('chat.reference.ssh')}
+    : {icon: DesktopIcon, description: t('chat.reference.local')}
 }
 
 type LegacyReference = Extract<InlineReferencePart, {case: 'skill' | 'wiki'}>

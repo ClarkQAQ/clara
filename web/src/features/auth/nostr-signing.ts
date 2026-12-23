@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import type { BunkerPointer, BunkerSigner } from 'nostr-tools/nip46'
 import { decode } from 'nostr-tools/nip19'
 import { finalizeEvent, generateSecretKey, getPublicKey, type Event, type EventTemplate } from 'nostr-tools/pure'
@@ -36,7 +37,7 @@ function privateKey(value: string) {
   } catch {
     key?.fill(0)
   }
-  throw new DisplayError('请输入有效的 nsec 或 64 位十六进制私钥')
+  throw new DisplayError(() => t('auth.nostr.invalidKey'))
 }
 
 function bunkerPointer(value: string): BunkerPointer {
@@ -55,18 +56,18 @@ function bunkerPointer(value: string): BunkerPointer {
   } catch {
     // Use the same error for an invalid connection URI or relay address.
   }
-  throw new DisplayError('请输入包含 wss 中继地址的 bunker:// 连接链接')
+  throw new DisplayError(() => t('auth.nostr.invalidUrl'))
 }
 
 async function signWithExtension(event: EventTemplate, signal: AbortSignal) {
   const signer = window.nostr
-  if (typeof signer?.signEvent !== 'function') throw new DisplayError('请安装或启用支持 NIP-07 的 Nostr 扩展')
+  if (typeof signer?.signEvent !== 'function') throw new DisplayError(() => t('auth.nostr.enable'))
   signal.throwIfAborted()
   try {
     return await signer.signEvent(event)
   } catch {
     signal.throwIfAborted()
-    throw new DisplayError('Nostr 扩展未完成签名，请重试')
+    throw new DisplayError(() => t('auth.nostr.incomplete'))
   }
 }
 
@@ -107,12 +108,12 @@ async function signRemotely(pointer: BunkerPointer, event: () => EventTemplate, 
     const pubkey = await signer.getPublicKey()
     authorize('')
     const signed = await signer.signEvent(event())
-    if (signed.pubkey !== pubkey) throw new DisplayError('远程签名结果的公钥与签名器公钥不一致')
+    if (signed.pubkey !== pubkey) throw new DisplayError(() => t('auth.nostr.mismatch'))
     return signed
   } catch (error) {
     signal.throwIfAborted()
     if (error instanceof DisplayError) throw error
-    throw new DisplayError('远程签名失败，请检查连接链接和签名授权')
+    throw new DisplayError(() => t('auth.nostr.remoteFailed'))
   } finally {
     if (connected && signer && !signal.aborted) {
       releaseTimer = setTimeout(close, 1_000)
@@ -125,7 +126,7 @@ async function signRemotely(pointer: BunkerPointer, event: () => EventTemplate, 
 
 export async function signNostrAuthorization(url: URL, body: string, credentials: NostrCredentials, signal: AbortSignal,
   authorize: (url: string) => void) {
-  if (!crypto.subtle) throw new DisplayError('请通过 HTTPS 或本机地址使用 Nostr 登录')
+  if (!crypto.subtle) throw new DisplayError(() => t('auth.nostr.https'))
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body))
   signal.throwIfAborted()
   const event = (): EventTemplate => ({

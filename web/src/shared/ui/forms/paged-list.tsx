@@ -1,3 +1,4 @@
+import { t } from '../../i18n'
 import { useEffect, useRef, useState } from 'react'
 import { useScrollContinuation } from '../../lib/use-scroll-continuation'
 
@@ -23,13 +24,13 @@ type ListState<T, C extends Cursor> = {
   data?: T
   cursor?: C
   busy: boolean
-  error: string
+  failed: boolean
   loadingMore: boolean
-  moreError: string
+  moreFailed: boolean
 }
 
 function initialList<T, C extends Cursor>(key: string): ListState<T, C> {
-  return {key, busy: true, error: '', loadingMore: false, moreError: ''}
+  return {key, busy: true, failed: false, loadingMore: false, moreFailed: false}
 }
 
 export function createPagedList<T, C extends Cursor>(read: () => ListOptions<T, C>, publish: (state: ListState<T, C>) => void) {
@@ -77,9 +78,9 @@ export function createPagedList<T, C extends Cursor>(read: () => ListOptions<T, 
         const page = await options.load(options.first, signal, current)
         if (signal.aborted || options.key !== read().key) return
         const data = current === undefined ? page : options.merge(current, page, 'refresh')
-        update({data, cursor: options.next(data), busy: false, error: ''})
+        update({data, cursor: options.next(data), busy: false, failed: false})
       } catch {
-        if (!signal.aborted) update({busy: false, error: '读取失败，请重试'})
+        if (!signal.aborted) update({busy: false, failed: true})
       }
     })
     if (queued) queuedRefresh = task
@@ -89,7 +90,7 @@ export function createPagedList<T, C extends Cursor>(read: () => ListOptions<T, 
   function more(): Promise<void> {
     const options = read()
     if (!state.cursor || state.loadingMore || state.busy || state.key !== options.key) return Promise.resolve()
-    update({loadingMore: true, moreError: ''})
+    update({loadingMore: true, moreFailed: false})
     return enqueue(async signal => {
       const {cursor, data} = state
       if (!cursor || data === undefined) {
@@ -102,7 +103,7 @@ export function createPagedList<T, C extends Cursor>(read: () => ListOptions<T, 
         const next = options.next(page)
         update({data: options.merge(data, page, 'append'), cursor: next === cursor ? undefined : next, loadingMore: false})
       } catch {
-        if (!signal.aborted) update({loadingMore: false, moreError: '加载更多失败'})
+        if (!signal.aborted) update({loadingMore: false, moreFailed: true})
       }
     })
   }
@@ -121,12 +122,13 @@ export function usePagedList<T, C extends Cursor>(options: ListOptions<T, Cursor
     void list.refresh()
     return list.cancel
   }, [list, options.key])
-  const {data, cursor, busy, error, loadingMore, moreError} = snapshot.key === options.key ? snapshot : initialList<T, CursorValue<C>>(options.key)
-  return {data, busy, error, cursor, loadingMore, moreError, hasMore: !!cursor, refresh: list.refresh, more: list.more}
+  const {data, cursor, busy, failed, loadingMore, moreFailed} = snapshot.key === options.key ? snapshot : initialList<T, CursorValue<C>>(options.key)
+  return {data, busy, cursor, loadingMore, hasMore: !!cursor, refresh: list.refresh, more: list.more,
+    error: failed ? t('common.loadFailed') : '', moreError: moreFailed ? t('shared.loadMoreError') : ''}
 }
 
 function LoadingRows({columns, more}: {columns?: number; more?: boolean}) {
-  return <div className="list-skeleton" role="status" aria-label={more ? '正在加载更多记录' : '正在加载列表'}>
+  return <div className="list-skeleton" role="status" aria-label={more ? t('shared.loadingMore') : t('shared.loadingList')}>
     {Array.from({length: more ? 2 : 5}, (_, row) => <div key={row} aria-hidden="true">
       {Array.from({length: columns ?? 2}, (_, cell) => <i key={cell} />)}
     </div>)}
@@ -135,7 +137,7 @@ function LoadingRows({columns, more}: {columns?: number; more?: boolean}) {
 
 function ListError({error, retry}: {error: string; retry: () => void}) {
   return <div role="status" className="panel-error">
-    <span>{error}</span><button type="button" className="chip" onClick={() => retry()}>重试</button>
+    <span>{error}</span><button type="button" className="chip" onClick={() => retry()}>{t('common.retry')}</button>
   </div>
 }
 
@@ -153,6 +155,6 @@ export function ListContinuation({hasMore, cursor, loadingMore, moreError, more,
   if (!hasMore) return null
   if (moreError) return <ListError error={moreError} retry={more} />
   if (loadingMore) return <LoadingRows more columns={columns} />
-  if (typeof IntersectionObserver === 'undefined') return <button type="button" className="chip" onClick={more}>加载更多</button>
+  if (typeof IntersectionObserver === 'undefined') return <button type="button" className="chip" onClick={more}>{t('knowledge.loadMore')}</button>
   return <div key={String(cursor)} className="list-sentinel" ref={sentinel} aria-hidden="true" />
 }

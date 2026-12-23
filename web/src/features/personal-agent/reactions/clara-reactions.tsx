@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { FaceSlightlySmilingPlus } from 'lucide-react'
 import { usePersonalAgentName } from '../personal-agent-name'
@@ -105,14 +106,14 @@ export function ClaraReactionPicker({messageId, anchor, userEmoji, claraEmoji, r
     onSelect(emoji === userEmoji ? '' : emoji)
   }
 
-  return <div ref={popup} popover="manual" className="clara-reaction-picker" role="dialog" aria-label="添加表情"
+  return <div ref={popup} popover="manual" className="clara-reaction-picker" role="dialog" aria-label={t('chat.message.react')}
     data-reaction-message={messageId} data-expanded={expanded} onBlur={event => {
       if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget) && !anchor.current?.contains(event.relatedTarget)) onOpenChange(false)
     }}>
     {expanded ? <EmojiLibrary userEmoji={userEmoji} claraEmoji={claraEmoji} recentKey={recentKey} select={choose} back={() => setExpanded(false)} /> :
-      <div className="clara-reaction-quick" role="group" aria-label="快捷表情" onKeyDown={event => moveAmongReactions(event, 0)}>
+      <div className="clara-reaction-quick" role="group" aria-label={t('personal.reactions.quick')} onKeyDown={event => moveAmongReactions(event, 0)}>
         {quickReactions.map(entry => <EmojiButton key={entry.emoji} entry={entry} userEmoji={userEmoji} claraEmoji={claraEmoji} select={choose} />)}
-        <button type="button" aria-label="更多表情" title="更多表情" onClick={() => setExpanded(true)}><FaceSlightlySmilingPlus aria-hidden="true" /></button>
+        <button type="button" aria-label={t('personal.reactions.more')} title={t('personal.reactions.more')} onClick={() => setExpanded(true)}><FaceSlightlySmilingPlus aria-hidden="true" /></button>
       </div>}
   </div>
 }
@@ -123,9 +124,9 @@ export function ClaraReactionBadges({userEmoji, claraEmoji, onRemove, disabled}:
   const personalAgentName = usePersonalAgentName()
   if (!userEmoji && !claraEmoji) return null
   return <div className="clara-reaction-badges">
-    {userEmoji && (onRemove ? <button type="button" data-actor="user" aria-label={`移除你的表情 ${userEmoji}`} title={`移除你的表情 ${userEmoji}`}
+    {userEmoji && (onRemove ? <button type="button" data-actor="user" aria-label={t('personal.reactions.remove', { emoji: userEmoji })} title={t('personal.reactions.remove', { emoji: userEmoji })}
       disabled={disabled} onClick={onRemove}><span aria-hidden="true">{userEmoji}</span></button> :
-      <span role="img" aria-label={`你的表情 ${userEmoji}`} title={`你的表情 ${userEmoji}`} data-actor="user">{userEmoji}</span>)}
-    {claraEmoji && <span role="img" aria-label={`${personalAgentName} 的表情 ${claraEmoji}`} title={`${personalAgentName} 的表情 ${claraEmoji}`} data-actor="clara">{claraEmoji}</span>}
+      <span role="img" aria-label={t('personal.reactions.yours', { emoji: userEmoji })} title={t('personal.reactions.yours', { emoji: userEmoji })} data-actor="user">{userEmoji}</span>)}
+    {claraEmoji && <span role="img" aria-label={t('personal.reactions.agent', { name: personalAgentName, emoji: claraEmoji })} title={t('personal.reactions.agent', { name: personalAgentName, emoji: claraEmoji })} data-actor="clara">{claraEmoji}</span>}
   </div>
 }

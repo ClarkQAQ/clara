@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { wikiMarkdownLimitError } from './wiki-markdown-limit'
 import { presence, presencePlugin } from './wiki-presence'
 import { useEffect, useRef, useState } from 'react'
@@ -88,7 +89,7 @@ export function useMarkdownSession(props: EditorProps) {
           }
           return true
         } catch {
-          report(new DisplayError('编辑内容超出页面支持范围，原内容已保留'))
+          report(new DisplayError(() => t('documents.unsupportedEdit')))
           return false
         }
       },
@@ -102,7 +103,7 @@ export function useMarkdownSession(props: EditorProps) {
         if (transaction.docChanged || (page && transaction.selectionSet)) session.current?.changed()
       },
       editorProps:{
-        attributes:{class:'wiki-prose',role:'textbox','aria-label':file?.label ?? (file ? '文件正文' : page?.kind === 'memory' ? '记忆正文' : page?.kind === 'skill' ? '技能正文' : '页面正文'),
+        attributes:{class:'wiki-prose',role:'textbox','aria-label':file?.label ?? (file ? t('documents.fileBody') : page?.kind === 'memory' ? t('documents.memoryBody') : page?.kind === 'skill' ? t('documents.skillBody') : t('documents.pageBody')),
           'aria-multiline':'true',tabindex:'0'},
         handleDOMEvents:{
           focus() {

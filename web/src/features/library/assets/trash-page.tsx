@@ -1,3 +1,4 @@
+import { rich, t } from '../../../shared/i18n'
 import { nameOf, dateTime } from './asset-format'
 import { Empty } from './asset-list-state'
 import { nodeLabels } from '../library-nodes'
@@ -25,10 +26,10 @@ function retentionText(ms: bigint) {
   const day = 86_400_000n
   const hour = 3_600_000n
   const minute = 60_000n
-  if (ms % day === 0n) return `${ms / day} 天`
-  if (ms % hour === 0n) return `${ms / hour} 小时`
-  if (ms % minute === 0n) return `${ms / minute} 分钟`
-  return `${Number(ms) / 1000} 秒`
+  if (ms % day === 0n) return t('library.days', { count: ms / day })
+  if (ms % hour === 0n) return t('app.hours', { count: ms / hour })
+  if (ms % minute === 0n) return t('app.minutes', { count: ms / minute })
+  return t('app.seconds', { count: Number(ms) / 1000 })
 }
 
 type RecycledEntry = {
@@ -49,7 +50,7 @@ export function TrashPage({returnToLibrary}: {returnToLibrary: () => void}) {
   const [retention, setRetention] = useState<bigint>()
   const [action, setAction] = useState<ConfirmActionOptions>()
   const [restoring, setRestoring] = useState('')
-  const [status, setStatus] = useState('')
+  const [status, setStatus] = useState<{ tag: 'library.deleted' | 'library.restored'; name: string } | {tag: 'library.emptied'}>()
   const [search, setSearch] = useState('')
   const [layout, setLayout] = useState<'list' | 'grid'>('list')
   const query = search.trim()
@@ -89,13 +90,13 @@ export function TrashPage({returnToLibrary}: {returnToLibrary: () => void}) {
 
   async function restore(item: RecycledEntry) {
     setRestoring(item.id)
-    setStatus('')
+    setStatus(undefined)
     try {
       await item.restore()
       await refresh()
-      setStatus('已恢复 ' + item.name)
+      setStatus({ tag: 'library.restored', name: item.name })
     } catch (reason) {
-      if (ConnectError.from(reason).code === Code.AlreadyExists) report(new DisplayError('原位置已有同名项目。请先移动或重命名现有项目。'))
+      if (ConnectError.from(reason).code === Code.AlreadyExists) report(new DisplayError(() => t('library.restoreConflict')))
       else report(reason)
     } finally {
       setRestoring('')
@@ -105,20 +106,20 @@ export function TrashPage({returnToLibrary}: {returnToLibrary: () => void}) {
   function purge(item: RecycledEntry) {
     if (!item.purge) return
     const remove = item.purge
-    setAction({title:'永久删除', description:`永久删除「${item.name}」？此操作无法撤销。`, label:'永久删除', danger:true, run:async () => {
+    setAction({title:t('library.deleteForever'), description:t('library.deleteWarning', { name: item.name }), label:t('library.deleteForever'), danger:true, run:async () => {
       await remove()
       await refresh()
-      setStatus('已永久删除 ' + item.name)
+      setStatus({ tag: 'library.deleted', name: item.name })
     }})
   }
 
   function clear() {
-    setAction({title:'清空回收站', description:'永久删除回收站中的全部条目？此操作无法撤销。',
-      label:'清空回收站', danger:true, run:async () => {
-        setStatus('')
+    setAction({title:t('library.emptyTrash'), description:t('library.emptyWarning'),
+      label:t('library.emptyTrash'), danger:true, run:async () => {
+        setStatus(undefined)
         await api.clearTrash({})
         await refresh()
-        setStatus('已清空可永久删除的项目')
+        setStatus({ tag: 'library.emptied' })
       }})
   }
 
@@ -126,7 +127,7 @@ export function TrashPage({returnToLibrary}: {returnToLibrary: () => void}) {
     const expiry = item.expiresAt ?? (retention === undefined ? undefined : item.deletedAt + retention)
     const deletedAt = formatAccountTime(item.deletedAt, timezone, shortDateTime)
     const stamp = <time dateTime={dateTime(item.deletedAt)}
-      title={expiry === undefined ? deletedAt : `${deletedAt} · 到期于 ${formatAccountTime(expiry, timezone, shortDateTime)}`}>{relativeAccountTime(Number(item.deletedAt))}删除</time>
+      title={expiry === undefined ? deletedAt : t('library.expires', { deleted: deletedAt, expiry: formatAccountTime(expiry, timezone, shortDateTime) })}>{t('library.deletedAt', { time: relativeAccountTime(Number(item.deletedAt)) })}</time>
     return <>
       {preview
         ? <div className="grid-trash-card" title={item.detail}>{preview}<small>{stamp}</small></div>
@@ -134,55 +135,50 @@ export function TrashPage({returnToLibrary}: {returnToLibrary: () => void}) {
           <span className="node-thumbnail"><NodeIcon kind={item.kind} /></span>
           <div className="library-managed-name">
             <span title={item.detail || undefined}>{item.name}</span>
-            <small>{nodeLabels[item.kind] || '文件'} · {stamp}</small>
+            <small>{nodeLabels[item.kind] || t('documents.file')} · {stamp}</small>
           </div>
         </>}
       <div className={preview ? 'grid-trash-actions' : 'library-row-actions'}>
-        <TooltipButton type="button" className="icon" label={'恢复 ' + item.name} disabled={!!restoring} onClick={() => void restore(item)}><RotateCcw /></TooltipButton>
-        {item.purge && <TooltipButton type="button" className="icon danger" label={'永久删除 ' + item.name} disabled={!!restoring} onClick={() => purge(item)}><TrashIcon /></TooltipButton>}
+        <TooltipButton type="button" className="icon" label={t('library.restore', { name: item.name })} disabled={!!restoring} onClick={() => void restore(item)}><RotateCcw /></TooltipButton>
+        {item.purge && <TooltipButton type="button" className="icon danger" label={t('library.deleteNamed', { name: item.name })} disabled={!!restoring} onClick={() => purge(item)}><TrashIcon /></TooltipButton>}
       </div>
     </>
   }
 
-  return <section className="library-page library-managed library-trash workspace-page" aria-label="回收站" ref={viewport}>
+  return <section className="library-page library-managed library-trash workspace-page" aria-label={t('library.trash')} ref={viewport}>
     <WorkspaceBreadcrumbs items={[
-      {id:'root', label:'资料空间', renderLink:label => <button type="button" onClick={returnToLibrary}>{label}</button>},
-      {id:'trash', label:'回收站'},
+      {id:'root', label:t('app.library'), renderLink:label => <button type="button" onClick={returnToLibrary}>{label}</button>},
+      {id:'trash', label:t('library.trash')},
     ]} />
-    <WorkspacePageHeader heading={<h1>回收站</h1>} actions={<>
-      <WorkspacePageSearch aria-label="搜索回收站" value={search} disabled={!!restoring} onChange={event => setSearch(event.target.value)} />
-      <button type="button" className="chip danger library-trash-clear" disabled={!canClear || !!restoring} onClick={clear}>清空回收站</button>
+    <WorkspacePageHeader heading={<h1>{t('library.trash')}</h1>} actions={<>
+      <WorkspacePageSearch aria-label={t('library.searchTrash')} value={search} disabled={!!restoring} onChange={event => setSearch(event.target.value)} />
+      <button type="button" className="chip danger library-trash-clear" disabled={!canClear || !!restoring} onClick={clear}>{t('library.emptyTrash')}</button>
     </>} />
     <div className="node-controls library-trash-toolbar">
-      {retention !== undefined && <p>已删除项目保留 {retentionText(retention)}，到期后永久删除。</p>}
+      {retention !== undefined && <p>{t('library.retention', { duration: retentionText(retention) })}</p>}
       <div className="node-view-tools">
-        <div className="node-layout-switch" role="group" aria-label="显示方式">
-          <TooltipButton className="icon" label="网格视图" aria-pressed={layout === 'grid'} onClick={() => setLayout('grid')}><Grid2X2 /></TooltipButton>
-          <TooltipButton className="icon" label="列表视图" aria-pressed={layout === 'list'} onClick={() => setLayout('list')}><List /></TooltipButton>
+        <div className="node-layout-switch" role="group" aria-label={t('library.view')}>
+          <TooltipButton className="icon" label={t('library.grid')} aria-pressed={layout === 'grid'} onClick={() => setLayout('grid')}><Grid2X2 /></TooltipButton>
+          <TooltipButton className="icon" label={t('library.list')} aria-pressed={layout === 'list'} onClick={() => setLayout('list')}><List /></TooltipButton>
         </div>
       </div>
     </div>
-    {status && <p className="subtle library-managed-toolbar" role="status">{status}</p>}
-    {files.error && !files.cursor && <div className="library-trash-error" role="status">
-      读取回收站失败
-      <button type="button" className="chip" onClick={() => void files.refresh()}>重试</button></div>}
+    {status && <p className="subtle library-managed-toolbar" role="status">{status.tag === 'library.emptied' ? t(status.tag) : t(status.tag, { name: status.name })}</p>}
+    {files.error && !files.cursor && <div className="library-trash-error" role="status">{rich('library.trashFailed', { retry: <button type="button" className="chip" onClick={() => void files.refresh()}>{t('common.retry')}</button> })}</div>}
     {entries.length > 0 && (layout === 'grid'
       ? <LibraryGrid key={query} items={entries} viewport={viewport} trash render={renderTrash} />
-      : <ul className="library-managed-list library-trash-entries" data-layout="list" aria-label="回收站项目">
+      : <ul className="library-managed-list library-trash-entries" data-layout="list" aria-label={t('library.trashItems')}>
         {entries.map(item => <li key={item.id} className="library-managed-row" data-kind={item.kind}>
           {renderTrash(item)}
         </li>)}
       </ul>)}
-    {!entries.length && loading && <div role="status" aria-label="正在读取回收站" className="library-trash-placeholder" data-layout={layout}>
+    {!entries.length && loading && <div role="status" aria-label={t('library.loadingTrash')} className="library-trash-placeholder" data-layout={layout}>
       {[0, 1, 2, 3].map(row => <div key={row} aria-hidden="true"><span /><span /></div>)}
     </div>}
-    {!entries.length && !loading && !hasError && <Empty icon={TrashIcon} title={query ? '没有匹配的项目' : '回收站为空'} />}
+    {!entries.length && !loading && !hasError && <Empty icon={TrashIcon} title={query ? t('library.noTrashMatches') : t('library.trashEmpty')} />}
     {nextSource?.cursor && <div className="library-trash-continuation" ref={continuation}>
-      {nextSource.error ? <div className="library-trash-error" role="status">
-        读取回收站失败
-        <button type="button" className="chip" onClick={() => nextSource.more()}>重试</button>
-      </div> : nextSource.busy ? <p className="subtle" role="status">正在加载…</p> :
-        <button type="button" className="chip" disabled={!canLoadMore} onClick={() => nextSource.more()}>加载更多</button>}
+      {nextSource.error ? <div className="library-trash-error" role="status">{rich('library.trashFailed', { retry: <button type="button" className="chip" onClick={() => nextSource.more()}>{t('common.retry')}</button> })}</div> : nextSource.busy ? <p className="subtle" role="status">{t('library.loading')}</p> :
+        <button type="button" className="chip" disabled={!canLoadMore} onClick={() => nextSource.more()}>{t('knowledge.loadMore')}</button>}
     </div>}
     {action && <ConfirmAction action={action} close={() => setAction(undefined)} />}
   </section>

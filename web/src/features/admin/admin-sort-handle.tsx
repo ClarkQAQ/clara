@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { GripVertical } from 'lucide-react'
 import { useEffect, useRef, type PointerEvent } from 'react'
 import { TooltipButton } from '../../shared/ui/tooltip'
@@ -81,7 +82,7 @@ export function SortHandle({label, disabled, move}: {
     button.addEventListener('lostpointercapture', finish)
   }
 
-  return <TooltipButton className="icon billing-sort" label={'排序' + label} tooltip="拖动排序" shortcut="方向键"
+  return <TooltipButton className="icon billing-sort" label={t('admin.sortItem', {label})} tooltip={t('admin.sort.drag')} shortcut={t('admin.sort.arrows')}
     aria-disabled={disabled} onPointerDown={start} onKeyDown={event => {
       if (disabled || cancel.current) return
       const items = sortItems(event.currentTarget)

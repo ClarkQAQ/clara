@@ -67,6 +67,9 @@ const (
 	// CloudServiceGetPreferencesProcedure is the fully-qualified name of the CloudService's
 	// GetPreferences RPC.
 	CloudServiceGetPreferencesProcedure = "/cloud.v1.CloudService/GetPreferences"
+	// CloudServiceUpdateLocaleProcedure is the fully-qualified name of the CloudService's UpdateLocale
+	// RPC.
+	CloudServiceUpdateLocaleProcedure = "/cloud.v1.CloudService/UpdateLocale"
 	// CloudServiceUpdateTimezoneProcedure is the fully-qualified name of the CloudService's
 	// UpdateTimezone RPC.
 	CloudServiceUpdateTimezoneProcedure = "/cloud.v1.CloudService/UpdateTimezone"
@@ -683,8 +686,10 @@ type CloudServiceClient interface {
 	GetMessageQueue(context.Context, *connect.Request[v1.GetMessageQueueRequest]) (*connect.Response[v1.GetMessageQueueResponse], error)
 	// UpdateMessageQueue withdraws, removes, or immediately sends a queued message against the current version, or resumes a paused queue.
 	UpdateMessageQueue(context.Context, *connect.Request[v1.UpdateMessageQueueRequest]) (*connect.Response[v1.UpdateMessageQueueResponse], error)
-	// GetPreferences reads the current account's appearance, sidebar, composer, and time zone settings and their versions.
+	// GetPreferences reads the current account's appearance, sidebar, composer, language, and time zone settings and their versions.
 	GetPreferences(context.Context, *connect.Request[v1.GetPreferencesRequest]) (*connect.Response[v1.GetPreferencesResponse], error)
+	// UpdateLocale updates the current account's language using the current version.
+	UpdateLocale(context.Context, *connect.Request[v1.UpdateLocaleRequest]) (*connect.Response[v1.UpdateLocaleResponse], error)
 	// UpdateTimezone updates the current account's time zone using the current version.
 	UpdateTimezone(context.Context, *connect.Request[v1.UpdateTimezoneRequest]) (*connect.Response[v1.UpdateTimezoneResponse], error)
 	// UpdateAppearance updates the current account's appearance settings using the current version.
@@ -1285,6 +1290,12 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+CloudServiceGetPreferencesProcedure,
 			connect.WithSchema(cloudServiceMethods.ByName("GetPreferences")),
+			connect.WithClientOptions(opts...),
+		),
+		updateLocale: connect.NewClient[v1.UpdateLocaleRequest, v1.UpdateLocaleResponse](
+			httpClient,
+			baseURL+CloudServiceUpdateLocaleProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("UpdateLocale")),
 			connect.WithClientOptions(opts...),
 		),
 		updateTimezone: connect.NewClient[v1.UpdateTimezoneRequest, v1.UpdateTimezoneResponse](
@@ -2522,6 +2533,7 @@ type cloudServiceClient struct {
 	getMessageQueue                      *connect.Client[v1.GetMessageQueueRequest, v1.GetMessageQueueResponse]
 	updateMessageQueue                   *connect.Client[v1.UpdateMessageQueueRequest, v1.UpdateMessageQueueResponse]
 	getPreferences                       *connect.Client[v1.GetPreferencesRequest, v1.GetPreferencesResponse]
+	updateLocale                         *connect.Client[v1.UpdateLocaleRequest, v1.UpdateLocaleResponse]
 	updateTimezone                       *connect.Client[v1.UpdateTimezoneRequest, v1.UpdateTimezoneResponse]
 	updateAppearance                     *connect.Client[v1.UpdateAppearanceRequest, v1.UpdateAppearanceResponse]
 	updateSidebarSettings                *connect.Client[v1.UpdateSidebarSettingsRequest, v1.UpdateSidebarSettingsResponse]
@@ -2785,6 +2797,11 @@ func (c *cloudServiceClient) UpdateMessageQueue(ctx context.Context, req *connec
 // GetPreferences calls cloud.v1.CloudService.GetPreferences.
 func (c *cloudServiceClient) GetPreferences(ctx context.Context, req *connect.Request[v1.GetPreferencesRequest]) (*connect.Response[v1.GetPreferencesResponse], error) {
 	return c.getPreferences.CallUnary(ctx, req)
+}
+
+// UpdateLocale calls cloud.v1.CloudService.UpdateLocale.
+func (c *cloudServiceClient) UpdateLocale(ctx context.Context, req *connect.Request[v1.UpdateLocaleRequest]) (*connect.Response[v1.UpdateLocaleResponse], error) {
+	return c.updateLocale.CallUnary(ctx, req)
 }
 
 // UpdateTimezone calls cloud.v1.CloudService.UpdateTimezone.
@@ -3830,8 +3847,10 @@ type CloudServiceHandler interface {
 	GetMessageQueue(context.Context, *connect.Request[v1.GetMessageQueueRequest]) (*connect.Response[v1.GetMessageQueueResponse], error)
 	// UpdateMessageQueue withdraws, removes, or immediately sends a queued message against the current version, or resumes a paused queue.
 	UpdateMessageQueue(context.Context, *connect.Request[v1.UpdateMessageQueueRequest]) (*connect.Response[v1.UpdateMessageQueueResponse], error)
-	// GetPreferences reads the current account's appearance, sidebar, composer, and time zone settings and their versions.
+	// GetPreferences reads the current account's appearance, sidebar, composer, language, and time zone settings and their versions.
 	GetPreferences(context.Context, *connect.Request[v1.GetPreferencesRequest]) (*connect.Response[v1.GetPreferencesResponse], error)
+	// UpdateLocale updates the current account's language using the current version.
+	UpdateLocale(context.Context, *connect.Request[v1.UpdateLocaleRequest]) (*connect.Response[v1.UpdateLocaleResponse], error)
 	// UpdateTimezone updates the current account's time zone using the current version.
 	UpdateTimezone(context.Context, *connect.Request[v1.UpdateTimezoneRequest]) (*connect.Response[v1.UpdateTimezoneResponse], error)
 	// UpdateAppearance updates the current account's appearance settings using the current version.
@@ -4428,6 +4447,12 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		CloudServiceGetPreferencesProcedure,
 		svc.GetPreferences,
 		connect.WithSchema(cloudServiceMethods.ByName("GetPreferences")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceUpdateLocaleHandler := connect.NewUnaryHandler(
+		CloudServiceUpdateLocaleProcedure,
+		svc.UpdateLocale,
+		connect.WithSchema(cloudServiceMethods.ByName("UpdateLocale")),
 		connect.WithHandlerOptions(opts...),
 	)
 	cloudServiceUpdateTimezoneHandler := connect.NewUnaryHandler(
@@ -5674,6 +5699,8 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceUpdateMessageQueueHandler.ServeHTTP(w, r)
 		case CloudServiceGetPreferencesProcedure:
 			cloudServiceGetPreferencesHandler.ServeHTTP(w, r)
+		case CloudServiceUpdateLocaleProcedure:
+			cloudServiceUpdateLocaleHandler.ServeHTTP(w, r)
 		case CloudServiceUpdateTimezoneProcedure:
 			cloudServiceUpdateTimezoneHandler.ServeHTTP(w, r)
 		case CloudServiceUpdateAppearanceProcedure:
@@ -6135,6 +6162,10 @@ func (UnimplementedCloudServiceHandler) UpdateMessageQueue(context.Context, *con
 
 func (UnimplementedCloudServiceHandler) GetPreferences(context.Context, *connect.Request[v1.GetPreferencesRequest]) (*connect.Response[v1.GetPreferencesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.GetPreferences is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) UpdateLocale(context.Context, *connect.Request[v1.UpdateLocaleRequest]) (*connect.Response[v1.UpdateLocaleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.UpdateLocale is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) UpdateTimezone(context.Context, *connect.Request[v1.UpdateTimezoneRequest]) (*connect.Response[v1.UpdateTimezoneResponse], error) {

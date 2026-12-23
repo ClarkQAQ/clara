@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ChevronRight, Files } from 'lucide-react'
 import { api } from '../../../shared/api/api'
@@ -74,7 +75,8 @@ function TaskThread({session,selected,active,fallback,report,close}: Source & {
   const [rows,setRows]=useState<TaskRow[]>([])
   const [more,setMore]=useState(false)
   const [paging,setPaging]=useState(false)
-  const [error,setError]=useState('')
+  const [failure, setFailure] = useState<{ reason: unknown }>()
+  const error = failure ? errorMessage(failure.reason) : ''
   const [retry,setRetry]=useState(0)
   const [loaded,setLoaded]=useState(false)
   const latest=useRef(0n)
@@ -84,7 +86,7 @@ function TaskThread({session,selected,active,fallback,report,close}: Source & {
   const {scroll,onScroll,followReveal,awayFromLatest,jumpToLatest,preservePagePosition}=useChatScroll(true,false,[rounds],undefined,!!data.length)
   const lastRecord = data.at(-1) ?? fallback.at(-1)
   const meta = lastRecord && readTask(lastRecord.text)
-  const mode=meta?.runtime_mode==='ultra' ? 'Ultra' : meta?.runtime_mode==='persistent' ? '持续 ∞' : ''
+  const mode=meta?.runtime_mode==='ultra' ? 'Ultra' : meta?.runtime_mode==='persistent' ? t('chat.context.persistent') : ''
 
   useEffect(()=>()=>older.current?.abort(),[])
 
@@ -106,11 +108,11 @@ function TaskThread({session,selected,active,fallback,report,close}: Source & {
         if (!after) setMore(page.more)
         latest.current=page.events.at(-1)?.sequence ?? after
         setRows(previous=>mergeTaskRows(previous,page.events))
-        setError('')
+        setFailure(undefined)
         if (after && page.more) {timer=setTimeout(load,0);return}
       } catch (reason) {
         if (controller.signal.aborted) return
-        setError(errorMessage(reason))
+        setFailure({ reason })
       }
       if (active) timer=setTimeout(load,400)
     }
@@ -133,17 +135,17 @@ function TaskThread({session,selected,active,fallback,report,close}: Source & {
     finally {if (!controller.signal.aborted) setPaging(false)}
   }
   const name=meta?.name || selected.name
-  return <Dialog title={name+' 的对话'} className="task-thread" hideTitle close={close} headerActions={<>
+  return <Dialog title={t('chat.task.thread', { name })} className="task-thread" hideTitle close={close} headerActions={<>
     <Mark index={selected.index} /><h2>{name}</h2>
     <small>{[meta?.model,mode].filter(Boolean).join(' · ')}</small>
   </>}>
     <div className="timeline-region">
       <div className="timeline" ref={scroll} onScroll={onScroll}>
         <div className="chat-content">
-          {more && <div className="timeline-history-status"><button className="chip" disabled={paging} onClick={()=>void loadOlder()}>{paging?'正在加载…':'加载更早的消息'}</button></div>}
+          {more && <div className="timeline-history-status"><button className="chip" disabled={paging} onClick={()=>void loadOlder()}>{paging?t('chat.composer.loading'):t('chat.context.earlier')}</button></div>}
           <div className="timeline-body">
-            {error && <p className="error">{error} <button className="chip" onClick={()=>setRetry(v=>v+1)}>重试</button></p>}
-            {!error && !data.length && <p role="status" className="subtle centered">{loaded || !selected.recorded ? '暂无历史消息' : '正在加载…'}</p>}
+            {error && <p className="error">{error} <button className="chip" onClick={()=>setRetry(v=>v+1)}>{t('common.retry')}</button></p>}
+            {!error && !data.length && <p role="status" className="subtle centered">{loaded || !selected.recorded ? t('chat.task.noHistory') : t('chat.composer.loading')}</p>}
             {rounds.map(({turn,start,messages,events,tools,files,final,error,truncated},i)=>
               <div key={turn.id}>
                 {i>0 && !!turn.startedAt && <div className="task-timestamp">{formatAccountTime(turn.startedAt,timezone,{month:'long',day:'numeric',weekday:'short',hour:'numeric',minute:'2-digit'})}</div>}
@@ -155,15 +157,15 @@ function TaskThread({session,selected,active,fallback,report,close}: Source & {
                     inlineMessages={new Map(messages.map(message=>[message.sequence,
                       <TaskMessage key={String(message.sequence)} text={message.text || ''} report={report}
                         incoming={message.kind==='message'} truncated={message.truncated}
-                        label={message.kind==='reply'?'发给主代理':message.kind==='sent'?'发给 '+message.from:message.from==='/root'?'主代理':message.from} />
+                        label={message.kind==='reply'?t('chat.task.sendMain'):message.kind==='sent'?t('chat.task.send', { name: message.from }):message.from==='/root'?t('chat.task.main'):message.from} />
                     ]))}
                     report={report} epoch={0} animateInitial={false} onReveal={followReveal} pendingQuestions={noQuestions}
                     renderFinal={(draft,reveals)=><>
                       {error && <p className="error">{error}</p>}
                       {final && <article className="message ordinary-message">
                         <div className="bubble"><Markdown text={draft ?? final} reveals={reveals} report={report} /></div>
-                        {truncated && <small className="subtle">内容已截断</small>}
-                        <div className="message-footer"><CopyAction text={final} label="复制回复" report={report} /></div>
+                        {truncated && <small className="subtle">{t('chat.task.truncated')}</small>}
+                        <div className="message-footer"><CopyAction text={final} label={t('chat.message.copyReply')} report={report} /></div>
                       </article>}
                       {files.length>0 && <Changes files={files} />}
                     </>} />
@@ -183,8 +185,8 @@ function TaskMessage({text,label,incoming,truncated,report}: {
   return <article className={'message ordinary-message'+(incoming?' mine':'')}>
     {label && <small className="subtle">{label}</small>}
     <div className="message-content"><div className="bubble"><Markdown text={text} report={report} /></div></div>
-    {truncated && <small className="subtle">内容已截断</small>}
-    <div className="message-footer"><CopyAction text={text} label="复制消息" report={report} /></div>
+    {truncated && <small className="subtle">{t('chat.task.truncated')}</small>}
+    <div className="message-footer"><CopyAction text={text} label={t('chat.message.copy')} report={report} /></div>
   </article>
 }
 
@@ -200,8 +202,8 @@ function Changes({files}:{files:TaskChange[]}) {
   const [open,setOpen]=useState(new Set<string>())
   const all=grouped.size===open.size
   return <section className="task-changes">
-    <header><Files /><div>已编辑 {grouped.size} 个文件<Counts files={files} /></div>
-      <button className="chip" aria-expanded={all} onClick={()=>setOpen(new Set(all?[]:grouped.keys()))}>{all?'收起更改':'查看更改'}</button>
+    <header><Files /><div>{t('chat.task.edited', { count: grouped.size })}<Counts files={files} /></div>
+      <button className="chip" aria-expanded={all} onClick={()=>setOpen(new Set(all?[]:grouped.keys()))}>{all?t('chat.task.collapse'):t('chat.task.view')}</button>
     </header>
     {[...grouped].map(([path,changes])=>{
       const file=changes[0]
@@ -214,13 +216,13 @@ function Changes({files}:{files:TaskChange[]}) {
           setOpen(next)
         }}>
           <ChevronRight /><span>{file.old_path ? file.old_path+' → ' : ''}{path}</span>
-          {file.kind==='created' && <small>新增</small>}{file.kind==='deleted' && <small>删除</small>}
+          {file.kind==='created' && <small>{t('chat.change.add')}</small>}{file.kind==='deleted' && <small>{t('common.delete')}</small>}
           <Counts files={changes} />
         </button>
         {expanded && changes.map((item,i)=><div key={i}>
           {item.diff && <pre><code className="diff-code"><DiffLines text={item.diff}/></code></pre>}
-          {item.truncated && <p className="subtle">部分差异未显示</p>}
-          {!item.diff && !item.truncated && <p className="subtle">{item.kind==='renamed'?'文件已重命名':'空文件'}</p>}
+          {item.truncated && <p className="subtle">{t('chat.task.partial')}</p>}
+          {!item.diff && !item.truncated && <p className="subtle">{item.kind==='renamed'?t('chat.task.renamed'):t('chat.task.empty')}</p>}
         </div>)}
       </div>
     })}

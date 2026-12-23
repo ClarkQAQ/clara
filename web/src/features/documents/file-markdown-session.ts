@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import type { Schema } from 'prosemirror-model'
 import { EditorState, type Plugin } from 'prosemirror-state'
 import type { EditorView } from 'prosemirror-view'
@@ -101,7 +102,7 @@ export class FileMarkdownSession implements WikiEditorSession {
       if (this.source !== this.renderedValue()) {
         this.view.updateState(this.state({...this.base, markdown:this.source}))
       }
-      if (this.opened.sourceOnly) throw new DisplayError('此 Markdown 暂时无法预览，请在原文中修改。')
+      if (this.opened.sourceOnly) throw new DisplayError(() => t('documents.markdownPreview'))
       this.source = undefined
     }
     this.notify()

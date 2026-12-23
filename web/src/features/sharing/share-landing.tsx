@@ -1,7 +1,8 @@
+import { useErrorMessage } from '../../shared/errors/use-error-message'
+import { t } from '../../shared/i18n'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { appPages } from '../../app/routing/app-routes'
-import { errorMessage } from '../../shared/errors/errors'
 import { knowledgePath } from '../knowledge/knowledge-route'
 import { LinkIcon, StackIcon } from '../../shared/ui/openai-icons'
 import { sharedStoragePath } from './share-route'
@@ -12,15 +13,15 @@ import './share-landing.css'
 type Preview = Awaited<ReturnType<typeof sharingApi.previewShareLink>>
 
 const unavailable: Record<string, string> = {
-  invalid: '邀请链接无效。',
-  expired: '邀请链接已过期。',
-  revoked: '邀请链接已撤销。',
-  exhausted: '邀请链接的使用次数已用完。',
-  member_removed: '你的访问权限已被移除，请联系资源所有者。',
+  get invalid() { return t('sharing.invalid') },
+  get expired() { return t('sharing.expiredInvite') },
+  get revoked() { return t('sharing.revokedInvite') },
+  get exhausted() { return t('sharing.fullInvite') },
+  get member_removed() { return t('sharing.denied') },
 }
 
 const kindLabel: Record<string, string> = {
-  file: '文件', folder: '文件夹', skill: '技能', memory: '记忆', page: '页面',
+  get file() { return t('documents.file') }, get folder() { return t('documents.folder') }, get skill() { return t('knowledge.skill') }, get memory() { return t('knowledge.memory') }, get page() { return t('knowledge.page') },
 }
 
 function shareDestination(preview: Preview) {
@@ -33,24 +34,24 @@ export function ShareLanding({token, identity, login, open, onUnauthenticated}: 
   identity?: string
   login: ReactNode
   open: (destination: string) => void
-  onUnauthenticated: (message: string) => void
+  onUnauthenticated: (reason: unknown) => void
 }) {
   const [preview, setPreview] = useState<Preview>()
-  const [loadError, setLoadError] = useState('')
+  const [loadError, setLoadError] = useErrorMessage()
   const [retry, setRetry] = useState(0)
-  const [acceptError, setAcceptError] = useState('')
+  const [acceptError, setAcceptError] = useErrorMessage()
   const [busy, setBusy] = useState(false)
   const accepting = useRef<AbortController>(null)
 
-  function failed(reason: unknown, setError: (message: string) => void) {
-    if (identity && ConnectError.from(reason).code === Code.Unauthenticated) onUnauthenticated(errorMessage(reason))
-    else setError(errorMessage(reason))
+  function failed(reason: unknown, setError: (reason: unknown) => void) {
+    if (identity && ConnectError.from(reason).code === Code.Unauthenticated) onUnauthenticated(reason)
+    else setError(reason)
   }
 
   useEffect(() => {
     if (!token) return
     const controller = new AbortController()
-    setLoadError('')
+    setLoadError(undefined)
     void sharingApi.previewShareLink({token}, {signal: controller.signal, timeoutMs: 15000}).then(result => {
       if (!controller.signal.aborted) setPreview(result)
     }).catch(reason => {
@@ -66,7 +67,7 @@ export function ShareLanding({token, identity, login, open, onUnauthenticated}: 
     const controller = new AbortController()
     accepting.current = controller
     setBusy(true)
-    setAcceptError('')
+    setAcceptError(undefined)
     try {
       const result = await sharingApi.acceptShareLink({token, confirmedRole: preview.role}, {
         signal: controller.signal, timeoutMs: 15000,
@@ -101,34 +102,34 @@ export function ShareLanding({token, identity, login, open, onUnauthenticated}: 
         <span className="share-landing-icon"><Icon aria-hidden="true" /></span>
         <div>
           {kind && <p className="subtle">{kind}</p>}
-          <h1 id="share-invite-title">{preview?.name || '分享邀请'}</h1>
+          <h1 id="share-invite-title">{preview?.name || t('sharing.invitation')}</h1>
         </div>
       </header>
       {preview?.name && (preview.ownerName || role) && <dl className="share-landing-details">
-        {preview.ownerName && <div><dt>所有者</dt><dd>{preview.ownerName}</dd></div>}
-        {role && <div><dt>权限</dt><dd>{role}</dd></div>}
+        {preview.ownerName && <div><dt>{t('library.owner')}</dt><dd>{preview.ownerName}</dd></div>}
+        {role && <div><dt>{t('sharing.access')}</dt><dd>{role}</dd></div>}
       </dl>}
-      {pending && <p role="status" className="subtle">正在读取邀请…</p>}
+      {pending && <p role="status" className="subtle">{t('sharing.loading')}</p>}
       {loadError && <>
         <p role="alert" className="error">{loadError}</p>
-        <button type="button" className="chip" onClick={() => setRetry(value => value + 1)}>重试</button>
+        <button type="button" className="chip" onClick={() => setRetry(value => value + 1)}>{t('common.retry')}</button>
       </>}
       {message && <p role="status" className="subtle">{message}</p>}
-      {status === 'role_changed' && <p role="alert" className="error">邀请权限已变更，请确认新的权限。</p>}
-      {status === 'already_joined' && <p className="subtle">你已有访问权限。</p>}
-      {status === 'owner' && <p className="subtle">你是此资源的所有者。</p>}
+      {status === 'role_changed' && <p role="alert" className="error">{t('sharing.changed')}</p>}
+      {status === 'already_joined' && <p className="subtle">{t('sharing.hasAccess')}</p>}
+      {status === 'owner' && <p className="subtle">{t('sharing.owner')}</p>}
       {canAccept && (identity ? <>
-        <p className="subtle share-landing-identity">当前账号 {identity}</p>
+        <p className="subtle share-landing-identity">{t('sharing.current', { identity })}</p>
         {acceptError && <p role="alert" className="error">{acceptError}</p>}
         <button type="button" className="primary" disabled={busy} onClick={() => void accept()}>
-          {busy ? '正在接受…' : '接受邀请'}
+          {busy ? t('sharing.accepting') : t('sharing.accept')}
         </button>
       </> : <>
-        <p className="subtle">登录后可接受邀请。</p>
+        <p className="subtle">{t('sharing.signIn')}</p>
         {login}
       </>)}
-      {confirmed && <button type="button" className="primary" onClick={() => open(confirmed)}>打开资源</button>}
-      <a className="chip" href={appPages.home}>返回 Clara</a>
+      {confirmed && <button type="button" className="primary" onClick={() => open(confirmed)}>{t('sharing.open')}</button>}
+      <a className="chip" href={appPages.home}>{t('auth.back')}</a>
     </section>
   </main>
 }

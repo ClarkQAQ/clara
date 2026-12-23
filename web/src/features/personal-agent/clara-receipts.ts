@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { isActiveTurn } from '../chat/timeline/process/agent-execution'
 import type { ChatMessage, MessageQueue, Turn } from '../../rpc/cloud/v1/conversations_pb'
 
-export type ReceiptText = '已送达' | '已读'
+export type ReceiptText = 'delivered' | 'read'
 type Receipt = { text?: ReceiptText; until: number; missingUntil?: number; earlierReply?: bigint }
 type VisibleReceipt = { text: ReceiptText; queued: boolean }
 type ReceiptSession = { pending: Map<string, Receipt>; timer?: number }
@@ -57,13 +57,13 @@ export function useClaraReceipts(active: boolean, connectionEpoch: number, messa
             current.pending.delete(id)
             continue
           }
-          if (message.deliveryState === 'read' && receipt.text !== '已读') {
-            receipt.text = '已读'
+          if (message.deliveryState === 'read' && receipt.text !== 'read') {
+            receipt.text = 'read'
             receipt.until = now + receiptDuration
           }
         }
         if (receipt.until <= now) {
-          if (receipt.text === '已读') current.pending.delete(id)
+          if (receipt.text === 'read') current.pending.delete(id)
           else receipt.text = undefined
           continue
         }
@@ -97,7 +97,7 @@ export function useClaraReceipts(active: boolean, connectionEpoch: number, messa
     const current = session.current
     return (id: string) => {
       if (!id || !current || current !== session.current || current.pending.has(id)) return
-      current.pending.set(id, { text: '已送达', until: performance.now() + receiptDuration })
+      current.pending.set(id, { text: 'delivered', until: performance.now() + receiptDuration })
       update()
     }
   }

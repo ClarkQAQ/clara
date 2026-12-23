@@ -1,14 +1,15 @@
+import { t } from '../../../shared/i18n'
 import { useState } from 'react'
 import type { LibraryNode } from '../library-nodes'
 
-export const categories = [
-  ['all', '全部'], ['folders', '文件夹'], ['pages', '页面'], ['skills', '技能'],
-  ['memory', '记忆'], ['media', '媒体'], ['documents', '文档'],
+export const categories = () => [
+  ['all', t('common.all')], ['folders', t('documents.folder')], ['pages', t('knowledge.page')], ['skills', t('knowledge.skill')],
+  ['memory', t('knowledge.memory')], ['media', t('library.media')], ['documents', t('library.documents')],
 ] as const
-export const sortOptions = [['modified', '最近修改'], ['natural', '自然排序']] as const
+export const sortOptions = () => [['modified', t('library.modified')], ['natural', t('library.natural')]] as const
 
-const categoryIDs = categories.map(([id]) => id)
-const sortIDs = sortOptions.map(([id]) => id)
+const categoryIDs = categories().map(([id]) => id)
+const sortIDs = sortOptions().map(([id]) => id)
 export type LibraryCategory = typeof categoryIDs[number]
 type LibrarySort = typeof sortIDs[number]
 

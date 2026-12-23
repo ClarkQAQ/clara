@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useEffect, useRef, useState } from 'react'
 import type { ListAutomationMessagesResponse } from '../../../rpc/cloud/v1/integrations_pb'
 import { api } from '../../../shared/api/api'
@@ -6,7 +7,7 @@ import { useErrorReporter } from '../../../shared/errors/error-provider'
 export function useAutomationInbox(automationId: string, before: bigint) {
   const report = useErrorReporter()
   const [snapshot, setSnapshot] = useState<{ before: bigint; value: ListAutomationMessagesResponse }>()
-  const [error, setError] = useState('')
+  const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(true)
   const refresh = useRef<() => void>(undefined)
 
@@ -28,18 +29,18 @@ export function useAutomationInbox(automationId: string, before: bigint) {
       pending = true
       if (!quiet) {
         setBusy(true)
-        setError('')
+        setFailed(false)
       }
       try {
         const value = await api.listAutomationMessages({ automationId, before }, { signal, timeoutMs: 8000 })
         if (!signal.aborted) {
           unread = value.messages.some(message => !message.readByClara)
           setSnapshot({ before, value })
-          setError('')
+          setFailed(false)
         }
       } catch (reason) {
         if (!signal.aborted && !quiet) {
-          setError('读取失败，请重试')
+          setFailed(true)
           report(reason)
         }
       } finally {
@@ -73,7 +74,7 @@ export function useAutomationInbox(automationId: string, before: bigint) {
 
   return {
     data: snapshot?.before === before ? snapshot.value : undefined,
-    error, busy,
+    error: failed ? t('automations.inbox.retry') : '', busy,
     refresh: () => refresh.current?.(),
   }
 }

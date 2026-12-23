@@ -1,28 +1,30 @@
+import { useErrorMessage } from '../../shared/errors/use-error-message'
+import { t } from '../../shared/i18n'
 import { useId, useRef, useState, type ReactNode } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { api } from '../../shared/api/api'
 import { Dialog } from '../../shared/ui/dialog'
-import { errorMessage, errorReason } from '../../shared/errors/errors'
+import { errorReason } from '../../shared/errors/errors'
 import { PanelStatus, usePanel } from '../../shared/ui/forms/panels'
 
-export function AuthenticatorCodeForm({className, primary, submit, cancel, cancelLabel = '取消', allowRecovery = true, children}: {
+export function AuthenticatorCodeForm({className, primary, submit, cancel, cancelLabel = t('common.cancel'), allowRecovery = true, children, footer}: {
   className?: string; primary: string; submit: (code: string) => Promise<void>; cancel: () => void
-  cancelLabel?: string; allowRecovery?: boolean; children?: ReactNode
+  cancelLabel?: string; allowRecovery?: boolean; children?: ReactNode; footer?: ReactNode
 }) {
   const field = useRef<HTMLInputElement>(null)
   const active = useRef(false)
   const [recovery, setRecovery] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useErrorMessage()
 
   async function confirm(code: string) {
     if (!code || active.current) return
     active.current = true
     setBusy(true)
-    setError('')
+    setError(undefined)
     try { await submit(code) }
     catch (reason) {
-      setError(errorMessage(reason))
+      setError(reason)
       field.current?.focus()
       field.current?.select()
     } finally {
@@ -36,18 +38,19 @@ export function AuthenticatorCodeForm({className, primary, submit, cancel, cance
     void confirm(String(new FormData(event.currentTarget).get('code')).trim())
   }}>
     {children}
-    <label>{recovery ? '恢复码' : '验证码'}<input key={String(recovery)} ref={field} name="code" autoFocus required readOnly={busy}
+    <label>{recovery ? t('auth.recoveryCode') : t('auth.verificationCode')}<input key={String(recovery)} ref={field} name="code" autoFocus required readOnly={busy}
       spellCheck={false} autoComplete={recovery ? 'off' : 'one-time-code'} inputMode={recovery ? 'text' : 'numeric'}
       pattern={recovery ? undefined : '[0-9]{6}'} maxLength={recovery ? 64 : 6} /></label>
     {error && <p className="error" role="alert">{error}</p>}
     {allowRecovery && <button type="button" className="plain account-authenticator-alternate" disabled={busy} onClick={() => {
       setRecovery(value => !value)
-      setError('')
-    }}>{recovery ? '使用验证码' : '使用恢复码'}</button>}
+      setError(undefined)
+    }}>{recovery ? t('auth.useCode') : t('auth.useRecovery')}</button>}
     <div className="dialog-actions">
       <button type="button" className="chip" disabled={busy} onClick={cancel}>{cancelLabel}</button>
-      <button className="primary" disabled={busy}>{busy ? '正在验证…' : primary}</button>
+      <button className="primary" disabled={busy}>{busy ? t('auth.verifying') : primary}</button>
     </div>
+    {footer}
   </form>
 }
 
@@ -79,9 +82,9 @@ export function AuthenticatorSetupDialog({close, confirmed, reverify}: {
   const [copied, setCopied] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const setup = result.data
-  return <Dialog title="设置身份验证器 App" close={close} closeDisabled={submitting} className="account-security-dialog">
+  return <Dialog title={t('auth.setupAuthenticator')} close={close} closeDisabled={submitting} className="account-security-dialog">
     <PanelStatus busy={result.busy} error={result.error} refresh={() => void result.refresh()} />
-    {setup && <AuthenticatorCodeForm key={setup.id} primary="启用" cancel={close} allowRecovery={false} submit={async code => {
+    {setup && <AuthenticatorCodeForm key={setup.id} primary={t('common.enable')} cancel={close} allowRecovery={false} submit={async code => {
       setSubmitting(true)
       try {
         const value = await api.confirmAuthenticatorSetup({id: setup.id, code})
@@ -93,14 +96,14 @@ export function AuthenticatorSetupDialog({close, confirmed, reverify}: {
         throw reason
       } finally { setSubmitting(false) }
     }}>
-      <p>用身份验证器 App 扫描二维码，或手动输入设置密钥。</p>
-      <div className="account-authenticator-qr"><QRCodeSVG value={setup.provisioningUri} size={168} title="身份验证器设置二维码" /></div>
-      <div className="account-authenticator-secret"><label htmlFor={secretId}>设置密钥</label><div className="account-authenticator-copy">
+      <p>{t('auth.scan')}</p>
+      <div className="account-authenticator-qr"><QRCodeSVG value={setup.provisioningUri} size={168} title={t('auth.qrCode')} /></div>
+      <div className="account-authenticator-secret"><label htmlFor={secretId}>{t('auth.setupKey')}</label><div className="account-authenticator-copy">
         <input id={secretId} ref={secret} readOnly value={setup.secret} autoComplete="off" spellCheck={false} onFocus={event => event.currentTarget.select()} />
         <button type="button" className="chip" onClick={() => void (async () => {
           try { await navigator.clipboard.writeText(setup.secret); setCopied(setup.secret) }
           catch { secret.current?.focus(); secret.current?.select() }
-        })()}>{copied === setup.secret ? '已复制' : '复制'}</button>
+        })()}>{copied === setup.secret ? t('common.copied') : t('common.copy')}</button>
       </div></div>
     </AuthenticatorCodeForm>}
   </Dialog>
@@ -110,16 +113,16 @@ export function RecoveryCodesDialog({codes, close}: {codes: string[]; close: () 
   const field = useRef<HTMLTextAreaElement>(null)
   const [copied, setCopied] = useState(false)
   const value = codes.join('\n')
-  return <Dialog title="恢复码" description="请保存这些恢复码。每个恢复码只能使用一次。" close={close} className="account-security-dialog">
+  return <Dialog title={t('auth.recoveryCode')} description={t('auth.recoveryHint')} close={close} className="account-security-dialog">
     <div className="work-form">
-      <textarea className="account-recovery-codes" ref={field} aria-label="恢复码" readOnly spellCheck={false} rows={codes.length}
+      <textarea className="account-recovery-codes" ref={field} aria-label={t('auth.recoveryCode')} readOnly spellCheck={false} rows={codes.length}
         value={value} onFocus={event => event.currentTarget.select()} />
       <div className="dialog-actions">
         <button type="button" className="chip" onClick={() => void (async () => {
           try { await navigator.clipboard.writeText(value); setCopied(true) }
           catch { field.current?.focus(); field.current?.select() }
-        })()}>{copied ? '已复制' : '复制恢复码'}</button>
-        <button type="button" className="primary" onClick={close}>完成</button>
+        })()}>{copied ? t('common.copied') : t('auth.copyCodes')}</button>
+        <button type="button" className="primary" onClick={close}>{t('app.done')}</button>
       </div>
     </div>
   </Dialog>

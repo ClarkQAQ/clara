@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import React, { useState } from 'react'
 import { api } from '../../shared/api/api'
 import { DisplayError } from '../../shared/errors/errors'
@@ -29,7 +30,7 @@ export function useStartConversation({navigationVersion, dockState, temporarySes
     const planMode = dock ? dockChat.plan : homePlanMode
     const projectId = !session && !dock ? draftProject : ''
     if (home.cloudCreation?.projectId !== projectId) {
-      home.cloudCreation = {projectId, requestId: crypto.randomUUID(), planMode, temporaryPersonalization: session?.personalization.enabled}
+      home.cloudCreation = {projectId, fallbackTitle: t('app.newChat'), requestId: crypto.randomUUID(), planMode, temporaryPersonalization: session?.personalization.enabled}
     }
     const submission = home.cloudCreation
     if (session && !session.personalization.locked) {
@@ -40,10 +41,10 @@ export function useStartConversation({navigationVersion, dockState, temporarySes
     else setSendingDraft(homeDraft)
     try {
       if (!submission.conversation) {
-        const result = await api.createConversation({ projectId, requestId: submission.requestId, temporary: !!session, fallbackTitle: '新聊天', planMode: submission.planMode,
+        const result = await api.createConversation({ projectId, requestId: submission.requestId, temporary: !!session, fallbackTitle: submission.fallbackTitle, planMode: submission.planMode,
           temporaryPersonalization: submission.temporaryPersonalization,
           meta: options.knowledgeContext?.pageId ? knowledgeChatMeta(options.knowledgeContext) : undefined })
-        if (!result.conversation) throw new DisplayError('无法创建聊天')
+        if (!result.conversation) throw new DisplayError(() => t('app.createFailed'))
         submission.conversation = result.conversation
         if (session) {
           if (temporary.current !== session) {
@@ -54,7 +55,7 @@ export function useStartConversation({navigationVersion, dockState, temporarySes
         }
       }
       const id = submission.conversation.id
-      if (dock && !isKnowledgeChatCandidate(submission.conversation)) throw new DisplayError('无法打开随附聊天')
+      if (dock && !isKnowledgeChatCandidate(submission.conversation)) throw new DisplayError(() => t('app.dockFailed'))
       if (planMode !== undefined && submission.conversation.planMode !== planMode) {
         await api.setPlanMode({id, enabled: planMode})
         submission.conversation = {...submission.conversation, planMode}

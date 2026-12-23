@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { LoaderCircle } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
@@ -15,9 +16,11 @@ import { ReadOnlyFilePreview } from '../../documents/file-preview'
 import { AccountInfo, AccountLink } from '../admin-account-ref'
 
 const kinds: Record<string, string> = {
-  '': '文件', instructions: '自定义指令', resident_instructions: '个人 Agent 指令',
-  memory: '重要记忆',
-  home_greetings: '首页问候语',
+  get ''() { return t('admin.model.file') },
+  get instructions() { return t('admin.blobs.instructions') },
+  get resident_instructions() { return t('admin.blobs.agent') },
+  get memory() { return t('admin.blobs.memory') },
+  get home_greetings() { return t('admin.blobs.greetings') },
 }
 
 export async function downloadBlob(digest: string) {
@@ -30,7 +33,7 @@ export function BlobPreview({blob, close}: {blob: AdminBlob; close: () => void})
   const load = useCallback((signal: AbortSignal) => prepareAdminBlob(blob.digest, true, signal), [blob.digest])
   const name = blob.name || blob.digest
   return <Dialog title={name} titleHint close={close} className="file-preview-dialog admin-blob-preview" headerActions={
-    <button type="button" className="chip" onClick={() => void downloadBlob(blob.digest).catch(report)}>下载原文件</button>
+    <button type="button" className="chip" onClick={() => void downloadBlob(blob.digest).catch(report)}>{t('admin.blobs.download')}</button>
   }>
     <div className="file-preview-body">
       <ReadOnlyFilePreview file={{path: blob.digest, name, size: blob.size}} load={load} />
@@ -53,16 +56,16 @@ export function BlobReferences({blob, close}: {blob: AdminBlob; close: () => voi
     if (group) group.push(row)
     else groups.set(row.account.id, [row])
   }
-  return <Dialog title="引用账号" className="admin-blob-references" close={close}>
+  return <Dialog title={t('admin.blobs.references')} className="admin-blob-references" close={close}>
     <code>{blob.digest}</code>
     <ListStatus {...panel} />
-    {panel.data && !groups.size && <p className="subtle">无引用</p>}
+    {panel.data && !groups.size && <p className="subtle">{t('admin.blobs.unreferenced')}</p>}
     {[...groups].map(([id, rows]) => <section key={id}>
-      <header><AccountLink account={rows[0].account} open={setAccount} /><span className="subtle">{String(rows[0].accountReferences)} 处引用</span></header>
+      <header><AccountLink account={rows[0].account} open={setAccount} /><span className="subtle">{t('admin.blobs.referenceCount', {count: rows[0].accountReferences})}</span></header>
       <small className="subtle">{id}</small>
       {rows.map((row, index) => <div className="admin-blob-path" key={index}>
         <StatusLabel>{kinds[row.kind] ?? row.kind}</StatusLabel>
-        {row.trashed && <StatusLabel tone="warning">回收站</StatusLabel>}
+        {row.trashed && <StatusLabel tone="warning">{t('admin.blobs.trash')}</StatusLabel>}
         <code>{row.path}</code>
       </div>)}
     </section>)}
@@ -121,40 +124,40 @@ export function BlobDeletion({digests, close, refresh}: {digests: string[]; clos
       setBusy(false)
     }
   }
-  if (result) return <Dialog title="部分 Blob 未删除" close={close} className="confirmation-dialog" initialFocus={cancel}>
+  if (result) return <Dialog title={t('admin.blobs.partial')} close={close} className="confirmation-dialog" initialFocus={cancel}>
     <div className="dialog-confirmation-content">
-      {!!result.failedDigests.length && <div>存储清理失败{result.failedDigests.map(key => <p key={key}><code>{key}</code></p>)}</div>}
-      {!!result.reusedDigests.length && <div>已被重新引用{result.reusedDigests.map(key => <p key={key}><code>{key}</code></p>)}</div>}
+      {!!result.failedDigests.length && <div>{t('admin.blobs.failed')}{result.failedDigests.map(key => <p key={key}><code>{key}</code></p>)}</div>}
+      {!!result.reusedDigests.length && <div>{t('admin.blobs.reused')}{result.reusedDigests.map(key => <p key={key}><code>{key}</code></p>)}</div>}
       <div className="dialog-actions">
-        <button ref={cancel} type="button" className="chip" onClick={close}>关闭</button>
-        <button type="button" className="chip" onClick={() => reset([...result.failedDigests, ...result.reusedDigests], false)}>重试</button>
+        <button ref={cancel} type="button" className="chip" onClick={close}>{t('common.close')}</button>
+        <button type="button" className="chip" onClick={() => reset([...result.failedDigests, ...result.reusedDigests], false)}>{t('common.retry')}</button>
       </div>
     </div>
   </Dialog>
 
-  return <Dialog title={second ? '清理引用并永久删除' : '删除 Blob'} close={close} className="confirmation-dialog"
+  return <Dialog title={second ? t('admin.blobs.cleanPermanently') : t('admin.blobs.delete')} close={close} className="confirmation-dialog"
     initialFocus={cancel} closeDisabled={busy}>
     <div className="dialog-confirmation-content">
       <PanelStatus {...panel} />
       {!panel.busy && !panel.error && impact && <>
-        {changed && !second && <span role="alert">引用已变化，请重新确认。</span>}
+        {changed && !second && <span role="alert">{t('admin.blobs.changed')}</span>}
         {second ? <div role="alert" className="admin-blob-impact">
-          <strong>将清理 {String(impact.accounts)} 个账号的 {String(impact.references)} 处引用，永久删除对应文件。</strong>
-          {!!impact.pages && <span>删除 {String(impact.pages)} 个页面。</span>}
-          {!!impact.skills && <span>删除 {String(impact.skills)} 个技能及其目录。</span>}
-          {!!impact.additionalFiles && <span>额外删除 {String(impact.additionalFiles)} 个关联文件。</span>}
-          <span>此操作无法撤销。</span>
+          <strong>{t('admin.blobs.impact', {accounts: t('admin.blobs.accounts', {count: impact.accounts}), references: t('admin.blobs.referenceCount', {count: impact.references})})}</strong>
+          {!!impact.pages && <span>{t('admin.blobs.removePages', {count: impact.pages})}</span>}
+          {!!impact.skills && <span>{t('admin.blobs.removeSkills', {count: impact.skills})}</span>}
+          {!!impact.additionalFiles && <span>{t('admin.blobs.removeAdditional', {count: impact.additionalFiles})}</span>}
+          <span>{t('admin.blobs.irreversible')}</span>
         </div> : <>
-          <span>永久删除 {String(impact.objects)} 个 Blob，共 {formatBytes(impact.bytes)}？</span>
+          <span>{t('admin.blobs.confirmDelete', {count: impact.objects, size: formatBytes(impact.bytes)})}</span>
           {keys.length === 1 && <code className="subtle">{keys[0]}</code>}
         </>}
       </>}
       <div className="dialog-actions">
-        <button type="button" className="chip" ref={cancel} disabled={busy} onClick={close}>取消</button>
+        <button type="button" className="chip" ref={cancel} disabled={busy} onClick={close}>{t('common.cancel')}</button>
         <button type="button" className="chip danger admin-blob-confirm" disabled={busy || panel.busy || !!panel.error || !impact}
           aria-busy={busy} onClick={() => void submit()}>
           {busy && <LoaderCircle size={16} aria-hidden="true" />}
-          {busy ? second ? '正在清理引用并删除…' : '正在删除…' : more ? '继续' : second ? '清理引用并删除' : '永久删除'}
+          {busy ? second ? t('admin.blobs.cleaning') : t('admin.blobs.deleting') : more ? t('admin.continue') : second ? t('admin.blobs.clean') : t('admin.blobs.permanentDelete')}
         </button>
       </div>
     </div>

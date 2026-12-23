@@ -11,13 +11,13 @@
 }
 
 @container admin-list (min-width: 61rem) {
-  [data-admin='blobs'] td[data-column='文件'] { width: 27%; }
-  [data-admin='blobs'] td[data-column='MIME 类型'] { width: 16%; }
+  [data-admin='blobs'] td[data-column='column.file'] { width: 27%; }
+  [data-admin='blobs'] td[data-column='column.mime'] { width: 16%; }
   [data-admin='blobs'] td:not(:first-child) { white-space: nowrap; }
 }
 
 @container admin-list (width < 61rem) {
-  [data-admin='blobs'] td[data-column='MIME 类型'] { grid-column: 1 / -1; }
+  [data-admin='blobs'] td[data-column='column.mime'] { grid-column: 1 / -1; }
 }
 
 .work-dialog.admin-blob-references { width: min(640px, calc(100% - 28px)); }

@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { ConfirmAction } from '../../shared/ui/dialog'
 import { notifyLibraryChanged, type LibraryNode } from './library-nodes'
@@ -5,7 +6,7 @@ import { StorageShareDialog } from '../sharing/storage-members'
 import { storageApi } from '../sharing/storage-sharing-data'
 
 export function libraryShareLabel(node?: LibraryNode) {
-  if (node?.shareTargetId && node.role === 'owner') return '分享'
+  if (node?.shareTargetId && node.role === 'owner') return t('knowledge.share')
 }
 
 export function LibraryShareDialog({node, close}: {node: LibraryNode; close: () => void}) {
@@ -16,9 +17,9 @@ export function RemoveLibraryShareDialog({ accountId, entryId, name, close, remo
   accountId: string; entryId: string; name: string; close: () => void; removed?: () => void
 }) {
   return <ConfirmAction close={close} action={{
-    title: '移除共享',
-    description: `移除「${name}」后，你将失去通过此共享获得的访问权限。`,
-    label: '移除共享',
+    title: t('library.removeShare'),
+    description: t('library.removeShareWarning', { name }),
+    label: t('library.removeShare'),
     danger: true,
     run: async () => {
       try {

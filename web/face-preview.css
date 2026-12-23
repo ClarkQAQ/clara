@@ -222,6 +222,12 @@ h2 {
 }
 .mood-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .state-grid { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+:lang(en).expression-buttons {
+  grid-template-columns: repeat(auto-fit, minmax(122px, 1fr));
+}
+:lang(en):is(.mood-grid, .state-grid) {
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+}
 .face-sample {
   display: flex;
   flex-direction: column;
@@ -231,7 +237,7 @@ h2 {
 }
 .face-sample > span:last-child {
   font-size: 11px;
-  white-space: nowrap;
+  text-align: center;
 }
 .actual-smiles {
   display: flex;

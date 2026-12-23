@@ -14,6 +14,14 @@ RPC contracts and documentation live in `proto/cloud/v1/`. Run `go generate ./cm
 
 `StorageMember.name` and `StorageShare.ownerName` use effective names. The public invitation preview only includes a name the owner explicitly set.
 
+## Account language and home greetings
+
+Read `preferences.locale` and `preferences.localeVersion` with `GetPreferences`. An empty locale means the account has no saved language. The WebUI initializes it from the selection on the sign-in page or the first supported browser language, with Simplified Chinese as the fallback. A saved account language takes precedence on every device.
+
+Call `UpdateLocale` with the language and the version you read. For example, send `{"locale":"en","version":"0"}` for a new account. Use `en` for English, `zh-CN` for Simplified Chinese, or an empty string to clear the preference. The response contains the updated `preferences`. Each successful write increments only `localeVersion`. A stale version returns `ABORTED` with `preferences_conflict`. Fetch the latest preferences before retrying. An unsupported language returns `INVALID_ARGUMENT` with `preferences_invalid`.
+
+`GetHomeGreetings` returns the account’s `greetings` in file order. When `usesDefaults` is true, the client can display the localized built-in greeting at the selected index. Otherwise, display the returned line as written, even if it matches one of the defaults. See [language and greeting storage](storage.md#account-language-and-home-greetings).
+
 ## Messages, search and pages
 
 Use `GetClientLimits` for the current account-facing limits. `message_bytes` and `answer_bytes` count UTF-8 bytes after decoding. For plain text in `SendMessage` and `SendClaraMessage`, omit `draft` when it matches `text`. With inline references, send `composer_content` alone. Legacy clients can still include both fields. Message size checks exclude serialized field names, JSON escaping, attachment paths and generated skill instructions. Preserve the same `request_id` when retrying.

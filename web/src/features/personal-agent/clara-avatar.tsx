@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { useEffect, useState, type ComponentProps } from 'react'
 import { api } from '../../shared/api/api'
 import { fileRequest } from '../../shared/api/transfers'
@@ -10,12 +11,12 @@ export const defaultPersonalAgentAvatarPath = 'preset:clara/face'
 const personalAgentPresetPrefix = 'preset:personal-agent/'
 
 export const personalAgentAvatarPresets = [
-  { path: defaultPersonalAgentAvatarPath, src: '', label: '动态' },
-  ...[
-    ['star', '星星'], ['moon', '月牙'], ['cloud', '云朵'], ['flower', '花朵'],
-    ['rabbit', '兔耳'], ['cat', '猫耳'], ['headphones', '耳机'], ['glasses', '眼镜'],
-  ].map(([id, label]) => ({ path: personalAgentPresetPrefix + id, src: '/assets/personal-agent/' + id + '.png', label })),
-]
+  { path: defaultPersonalAgentAvatarPath, src: '', label: 'personal.avatar.animated' },
+  ...([
+    ['star', 'personal.avatar.star'], ['moon', 'personal.avatar.moon'], ['cloud', 'personal.avatar.cloud'], ['flower', 'personal.avatar.flower'],
+    ['rabbit', 'personal.avatar.rabbit'], ['cat', 'personal.avatar.cat'], ['headphones', 'personal.avatar.headphones'], ['glasses', 'personal.avatar.glasses'],
+  ] as const).map(([id, label]) => ({ path: personalAgentPresetPrefix + id, src: '/assets/personal-agent/' + id + '.png', label })),
+] as const
 
 export function ClaraAvatar({ path = '', color = 'blue', size = '', name = defaultPersonalAgentName, face, shared, previewURL, decorative }: {
   path?: string; color?: string; size?: string; name?: string
@@ -46,12 +47,12 @@ export function ClaraAvatar({ path = '', color = 'blue', size = '', name = defau
   const candidate = previewURL ?? preset?.src ?? (preview?.path === path ? preview.url : undefined)
   const src = failed === candidate ? undefined : candidate
   if (!previewURL && path === defaultPersonalAgentAvatarPath) return <span className={'clara-mark clara-avatar ' + size} data-face="true" aria-hidden={decorative}>
-    {shared ? <WorkspaceAvatarFace label={name + ' 的头像'} {...face} primary={shared === 'primary'} />
-      : <ClaraFace label={name + ' 的头像'} {...face} />}
+    {shared ? <WorkspaceAvatarFace label={t('personal.avatar.label', { name })} {...face} primary={shared === 'primary'} />
+      : <ClaraFace label={t('personal.avatar.label', { name })} {...face} />}
   </span>
   return <span className={'clara-mark clara-avatar ' + size} data-color={color} data-image={!!src}
     data-transparent={!!src && !previewURL && path.startsWith(personalAgentPresetPrefix)}
-    role="img" aria-label={name + ' 的头像'} aria-hidden={decorative}>
+    role="img" aria-label={t('personal.avatar.label', { name })} aria-hidden={decorative}>
     {src && <img src={src} alt="" onError={() => setFailed(src)} />}
   </span>
 }
@@ -61,20 +62,25 @@ function WorkspaceAvatarFace(props: ComponentProps<typeof SharedClaraFace>) {
   return <SharedClaraFace {...props} reducedMotion={reducedMotion} />
 }
 
-const fallbackGreeting = '今天想聊点什么？'
+const greetingTags = [
+  'personal.greeting.rest', 'personal.greeting.chat', 'personal.greeting.listen',
+  'personal.greeting.help', 'personal.greeting.share', 'personal.greeting.hello',
+] as const
 
 export function HomeGreeting({ avatar = defaultPersonalAgentAvatarPath, color, name, inputActive = false, visible = true }: {
   avatar?: string; color?: string; name?: string; inputActive?: boolean; visible?: boolean
 }) {
-  const [greeting, setGreeting] = useState('')
+  const [selection, setSelection] = useState<number | string>('')
+  const greeting = typeof selection === 'number' ? t(greetingTags[selection]) : selection
   const {reducedMotion} = usePreferences()
   useEffect(() => {
     const controller = new AbortController()
-    void api.getHomeGreetings({}, {signal: controller.signal, timeoutMs: 5000}).then(({greetings}) => {
+    void api.getHomeGreetings({}, {signal: controller.signal, timeoutMs: 5000}).then(({greetings, usesDefaults}) => {
       if (controller.signal.aborted) return
-      setGreeting(greetings[Math.floor(Math.random() * greetings.length)] ?? fallbackGreeting)
+      const index = Math.floor(Math.random() * greetings.length)
+      setSelection(usesDefaults && greetingTags[index] ? index : greetings[index] ?? 1)
     }, () => {
-      if (!controller.signal.aborted) setGreeting(fallbackGreeting)
+      if (!controller.signal.aborted) setSelection(1)
     })
     return () => controller.abort()
   }, [])

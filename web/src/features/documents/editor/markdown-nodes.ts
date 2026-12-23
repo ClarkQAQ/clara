@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import type { Node } from 'prosemirror-model'
 import { Plugin } from 'prosemirror-state'
 import { Decoration, DecorationSet, type EditorView, type NodeViewConstructor } from 'prosemirror-view'
@@ -43,7 +44,7 @@ function imageView(file?: Pick<MarkdownFile, 'image' | 'path'>): NodeViewConstru
       url = URL.createObjectURL(blob)
       dom.src = url
     }
-    void load().catch(() => {dom.alt ||= '无法读取图片'})
+    void load().catch(() => {dom.alt ||= t('documents.imageError')})
     return {dom, destroy() {
       controller.abort()
       if (url) URL.revokeObjectURL(url)
@@ -83,7 +84,7 @@ function footnoteView(reference: boolean): NodeViewConstructor {
       match?.scrollIntoView({block:'center'})
       match?.querySelector('button')?.focus({preventScroll:true})
     })
-    jump.setAttribute('aria-label', (reference ? '跳转到脚注 ' : '返回正文 ') + label)
+    jump.setAttribute('aria-label', (reference ? t('documents.toFootnote') : t('documents.fromFootnote')) + label)
     dom.append(jump)
     if (contentDOM) dom.append(contentDOM)
     return {dom, contentDOM, stopEvent:event => event.target === jump}
@@ -105,7 +106,7 @@ function embedView(edit: Edit): NodeViewConstructor {
     if (view.editable) {
       dom.tabIndex = 0
       dom.setAttribute('role','button')
-      dom.setAttribute('aria-label',diagram ? '编辑 Mermaid 图' : '编辑公式')
+      dom.setAttribute('aria-label',diagram ? t('documents.editDiagram') : t('documents.editEquation'))
       dom.onclick = () => {if (view.editable) edit({type, node, position})}
       dom.onkeydown = event => {
         if (event.key !== 'Enter' && event.key !== ' ') return
@@ -132,17 +133,17 @@ function codeView(edit: Edit, report: (reason: unknown) => void): NodeViewConstr
     dom.className = 'md-code'
     const header = document.createElement('div')
     header.contentEditable = 'false'
-    const language = button(node.attrs.params || '纯文本', () => {
+    const language = button(node.attrs.params || t('documents.plainText'), () => {
       if (view.editable) edit({type:'language', position, node})
     })
     language.disabled = !view.editable
-    language.setAttribute('aria-label', '代码语言')
+    language.setAttribute('aria-label', t('documents.codeLanguage'))
     let timer: number
-    const copy = button('复制', () => {
+    const copy = button(t('common.copy'), () => {
       void navigator.clipboard.writeText(node.textContent).then(() => {
-        copy.textContent = '已复制'
+        copy.textContent = t('common.copied')
         window.clearTimeout(timer)
-        timer = window.setTimeout(() => {copy.textContent = '复制'}, 1500)
+        timer = window.setTimeout(() => {copy.textContent = t('common.copy')}, 1500)
       }).catch(report)
     })
     header.append(language, copy)

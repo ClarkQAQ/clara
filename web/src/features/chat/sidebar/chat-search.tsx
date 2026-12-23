@@ -1,3 +1,4 @@
+import { t, useLocale } from '../../../shared/i18n'
 import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { MessageCircle, X } from 'lucide-react'
 import { LibraryThumbnail, useThumbnails } from '../../library/browser/library-thumbnail'
@@ -15,11 +16,11 @@ import type { SidebarGroup } from '../../../rpc/cloud/v1/preferences_pb'
 import './chat-search.css'
 
 const filters = [
-  ['all', '全部'],
-  ['chat', '聊天'],
-  ['image', '图像'],
-  ['file', '文件'],
-  ['project', '项目'],
+  ['all', 'common.all'],
+  ['chat', 'chat.composer.chats'],
+  ['image', 'chat.search.images'],
+  ['file', 'chat.composer.files'],
+  ['project', 'chat.search.projects'],
 ] as const
 type Filter = typeof filters[number][0]
 
@@ -30,8 +31,8 @@ type Result = ChatResult | SearchResult & (
 
 function resultDate(timestamp: bigint, timezone: string, today: ReturnType<typeof accountDate>) {
   const date = accountDate(timestamp, timezone)
-  if (date.equals(today)) return '今天'
-  if (date.equals(today.subtract({ days: 1 }))) return '昨天'
+  if (date.equals(today)) return t('common.today')
+  if (date.equals(today.subtract({ days: 1 }))) return t('chat.search.yesterday')
   return formatAccountTime(timestamp, timezone, { year: 'numeric', month: 'numeric', day: 'numeric' })
 }
 
@@ -44,6 +45,7 @@ export function ChatSearch({ conversations, projects, close, openConversation, o
   openSpace: (route: KnowledgeRoute) => void
   openFolder: (id: string) => void
 }) {
+  const language = useLocale()
   const images = useThumbnails()
   const {timezone} = usePreferences()
   const today = accountDate(Date.now(), timezone)
@@ -94,7 +96,7 @@ export function ChatSearch({ conversations, projects, close, openConversation, o
     for (const project of projects) {
       const rank = titleRank(project.title, needle)
       if (rank < 3) results.push({
-        id: 'project:' + project.id, kind: 'project', project, title: project.title, subtitle: '项目', rank,
+        id: 'project:' + project.id, kind: 'project', project, title: project.title, subtitle: t('chat.search.projects'), rank,
       })
     }
     for (const node of files.items) {
@@ -107,7 +109,7 @@ export function ChatSearch({ conversations, projects, close, openConversation, o
       })
     }
     return results.sort(compareResults)
-  }, [chats.items, projects, needle, valid, files.items])
+  }, [chats.items, projects, needle, valid, files.items, language])
 
   const results = !term || filter === 'all' ? matches : matches.filter(item => item.kind === filter)
   const current = results.findIndex(item => item.id === selected)
@@ -149,7 +151,7 @@ export function ChatSearch({ conversations, projects, close, openConversation, o
   }
 
   return <>
-    <dialog className="chat-search-dialog" aria-label="搜索" ref={dialog}
+    <dialog className="chat-search-dialog" aria-label={t('common.search')} ref={dialog}
       onCancel={event => {
         event.preventDefault()
         close()
@@ -157,24 +159,24 @@ export function ChatSearch({ conversations, projects, close, openConversation, o
       onClick={event => { if (event.target === event.currentTarget) close() }}>
       <div className="chat-search-content">
         <header className="chat-search-toolbar">
-          <input ref={input} type="text" role="combobox" aria-label="搜索词" aria-autocomplete="list"
+          <input ref={input} type="text" role="combobox" aria-label={t('chat.search.query')} aria-autocomplete="list"
             aria-expanded={!!results.length} aria-controls={listId}
             aria-activedescendant={current >= 0 ? optionId(current) : undefined}
-            placeholder="搜索..." value={query} onChange={event => updateQuery(event.target.value)}
+            placeholder={t('chat.search.placeholder')} value={query} onChange={event => updateQuery(event.target.value)}
             onKeyDown={handleSearchKey} autoComplete="off" />
-          {!!query && <button type="button" className="chat-search-clear" onClick={() => { updateQuery(''); input.current?.focus() }}>清除</button>}
-          <button type="button" className="icon" aria-label="关闭搜索" onClick={close}><X /></button>
+          {!!query && <button type="button" className="chat-search-clear" onClick={() => { updateQuery(''); input.current?.focus() }}>{t('chat.search.clear')}</button>}
+          <button type="button" className="icon" aria-label={t('chat.search.close')} onClick={close}><X /></button>
         </header>
-        {term ? <div className="chat-search-filters" role="group" aria-label="搜索类别">
+        {term ? <div className="chat-search-filters" role="group" aria-label={t('chat.search.categories')}>
           {filters.map(([value, title]) => <button type="button" key={value} aria-pressed={filter === value} onClick={() => {
             setFilter(value)
             setSelected('')
             if (pane.current) pane.current.scrollTop = 0
             input.current?.focus()
-          }}>{title}</button>)}
-        </div> : <h2 className="chat-search-caption">最近聊天</h2>}
+          }}>{t(title)}</button>)}
+        </div> : <h2 className="chat-search-caption">{t('chat.search.recent')}</h2>}
         <div className="chat-search-scroll" ref={pane}>
-          <div id={listId} role="listbox" aria-label={term ? '搜索结果' : '最近聊天'}
+          <div id={listId} role="listbox" aria-label={term ? t('common.searchResults') : t('chat.search.recent')}
             className={'chat-search-results' + (term && filter === 'image' ? ' chat-search-grid' : '')}>
             {results.map((item, index) => <div id={optionId(index)} role="option" aria-selected={current === index}
               aria-label={term && filter === 'image' ? item.title : undefined}
@@ -194,11 +196,11 @@ export function ChatSearch({ conversations, projects, close, openConversation, o
               </>}
             </div>)}
           </div>
-          {searchChats && chats.cursor && <button type="button" className="chip" disabled={chats.busy} onClick={chats.more}>加载更多聊天</button>}
-          {searchFiles && files.cursor && <button type="button" className="chip" disabled={files.busy} onClick={files.more}>加载更多文件</button>}
+          {searchChats && chats.cursor && <button type="button" className="chip" disabled={chats.busy} onClick={chats.more}>{t('chat.search.moreChats')}</button>}
+          {searchFiles && files.cursor && <button type="button" className="chip" disabled={files.busy} onClick={files.more}>{t('chat.search.moreFiles')}</button>}
           {(!results.length || failed) && <p className="chat-search-status" role="status">
-            {!term ? '还没有聊天' : !valid ? '搜索词过长' : pending ? '正在搜索…'
-              : failed ? (results.length ? '部分结果加载失败' : '搜索结果加载失败') : '没有匹配结果'}
+            {!term ? t('chat.search.empty') : !valid ? t('chat.search.tooLong') : pending ? t('chat.composer.searching')
+              : failed ? (results.length ? t('chat.search.partial') : t('chat.search.failed')) : t('chat.search.noMatch')}
           </p>}
         </div>
       </div>

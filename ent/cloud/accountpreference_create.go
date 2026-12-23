@@ -117,6 +117,34 @@ func (_c *AccountPreferenceCreate) SetNillableLibraryNotificationsRead(v *int64)
 	return _c
 }
 
+// SetLocale sets the "locale" field.
+func (_c *AccountPreferenceCreate) SetLocale(v string) *AccountPreferenceCreate {
+	_c.mutation.SetLocale(v)
+	return _c
+}
+
+// SetNillableLocale sets the "locale" field if the given value is not nil.
+func (_c *AccountPreferenceCreate) SetNillableLocale(v *string) *AccountPreferenceCreate {
+	if v != nil {
+		_c.SetLocale(*v)
+	}
+	return _c
+}
+
+// SetLocaleVersion sets the "locale_version" field.
+func (_c *AccountPreferenceCreate) SetLocaleVersion(v int64) *AccountPreferenceCreate {
+	_c.mutation.SetLocaleVersion(v)
+	return _c
+}
+
+// SetNillableLocaleVersion sets the "locale_version" field if the given value is not nil.
+func (_c *AccountPreferenceCreate) SetNillableLocaleVersion(v *int64) *AccountPreferenceCreate {
+	if v != nil {
+		_c.SetLocaleVersion(*v)
+	}
+	return _c
+}
+
 // SetCalendarTimezone sets the "calendar_timezone" field.
 func (_c *AccountPreferenceCreate) SetCalendarTimezone(v string) *AccountPreferenceCreate {
 	_c.mutation.SetCalendarTimezone(v)
@@ -225,6 +253,14 @@ func (_c *AccountPreferenceCreate) defaults() {
 		v := accountpreference.DefaultLibraryNotificationsRead
 		_c.mutation.SetLibraryNotificationsRead(v)
 	}
+	if _, ok := _c.mutation.Locale(); !ok {
+		v := accountpreference.DefaultLocale
+		_c.mutation.SetLocale(v)
+	}
+	if _, ok := _c.mutation.LocaleVersion(); !ok {
+		v := accountpreference.DefaultLocaleVersion
+		_c.mutation.SetLocaleVersion(v)
+	}
 	if _, ok := _c.mutation.CalendarTimezone(); !ok {
 		v := accountpreference.DefaultCalendarTimezone
 		_c.mutation.SetCalendarTimezone(v)
@@ -258,6 +294,12 @@ func (_c *AccountPreferenceCreate) check() error {
 	}
 	if _, ok := _c.mutation.LibraryNotificationsRead(); !ok {
 		return &ValidationError{Name: "library_notifications_read", err: errors.New(`cloud: missing required field "AccountPreference.library_notifications_read"`)}
+	}
+	if _, ok := _c.mutation.Locale(); !ok {
+		return &ValidationError{Name: "locale", err: errors.New(`cloud: missing required field "AccountPreference.locale"`)}
+	}
+	if _, ok := _c.mutation.LocaleVersion(); !ok {
+		return &ValidationError{Name: "locale_version", err: errors.New(`cloud: missing required field "AccountPreference.locale_version"`)}
 	}
 	if _, ok := _c.mutation.CalendarTimezone(); !ok {
 		return &ValidationError{Name: "calendar_timezone", err: errors.New(`cloud: missing required field "AccountPreference.calendar_timezone"`)}
@@ -335,6 +377,14 @@ func (_c *AccountPreferenceCreate) createSpec() (*AccountPreference, *sqlgraph.C
 	if value, ok := _c.mutation.LibraryNotificationsRead(); ok {
 		_spec.SetField(accountpreference.FieldLibraryNotificationsRead, field.TypeInt64, value)
 		_node.LibraryNotificationsRead = value
+	}
+	if value, ok := _c.mutation.Locale(); ok {
+		_spec.SetField(accountpreference.FieldLocale, field.TypeString, value)
+		_node.Locale = value
+	}
+	if value, ok := _c.mutation.LocaleVersion(); ok {
+		_spec.SetField(accountpreference.FieldLocaleVersion, field.TypeInt64, value)
+		_node.LocaleVersion = value
 	}
 	if value, ok := _c.mutation.CalendarTimezone(); ok {
 		_spec.SetField(accountpreference.FieldCalendarTimezone, field.TypeString, value)
@@ -564,6 +614,36 @@ func (u *AccountPreferenceUpsert) UpdateLibraryNotificationsRead() *AccountPrefe
 // AddLibraryNotificationsRead adds v to the "library_notifications_read" field.
 func (u *AccountPreferenceUpsert) AddLibraryNotificationsRead(v int64) *AccountPreferenceUpsert {
 	u.Add(accountpreference.FieldLibraryNotificationsRead, v)
+	return u
+}
+
+// SetLocale sets the "locale" field.
+func (u *AccountPreferenceUpsert) SetLocale(v string) *AccountPreferenceUpsert {
+	u.Set(accountpreference.FieldLocale, v)
+	return u
+}
+
+// UpdateLocale sets the "locale" field to the value that was provided on create.
+func (u *AccountPreferenceUpsert) UpdateLocale() *AccountPreferenceUpsert {
+	u.SetExcluded(accountpreference.FieldLocale)
+	return u
+}
+
+// SetLocaleVersion sets the "locale_version" field.
+func (u *AccountPreferenceUpsert) SetLocaleVersion(v int64) *AccountPreferenceUpsert {
+	u.Set(accountpreference.FieldLocaleVersion, v)
+	return u
+}
+
+// UpdateLocaleVersion sets the "locale_version" field to the value that was provided on create.
+func (u *AccountPreferenceUpsert) UpdateLocaleVersion() *AccountPreferenceUpsert {
+	u.SetExcluded(accountpreference.FieldLocaleVersion)
+	return u
+}
+
+// AddLocaleVersion adds v to the "locale_version" field.
+func (u *AccountPreferenceUpsert) AddLocaleVersion(v int64) *AccountPreferenceUpsert {
+	u.Add(accountpreference.FieldLocaleVersion, v)
 	return u
 }
 
@@ -829,6 +909,41 @@ func (u *AccountPreferenceUpsertOne) AddLibraryNotificationsRead(v int64) *Accou
 func (u *AccountPreferenceUpsertOne) UpdateLibraryNotificationsRead() *AccountPreferenceUpsertOne {
 	return u.Update(func(s *AccountPreferenceUpsert) {
 		s.UpdateLibraryNotificationsRead()
+	})
+}
+
+// SetLocale sets the "locale" field.
+func (u *AccountPreferenceUpsertOne) SetLocale(v string) *AccountPreferenceUpsertOne {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.SetLocale(v)
+	})
+}
+
+// UpdateLocale sets the "locale" field to the value that was provided on create.
+func (u *AccountPreferenceUpsertOne) UpdateLocale() *AccountPreferenceUpsertOne {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.UpdateLocale()
+	})
+}
+
+// SetLocaleVersion sets the "locale_version" field.
+func (u *AccountPreferenceUpsertOne) SetLocaleVersion(v int64) *AccountPreferenceUpsertOne {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.SetLocaleVersion(v)
+	})
+}
+
+// AddLocaleVersion adds v to the "locale_version" field.
+func (u *AccountPreferenceUpsertOne) AddLocaleVersion(v int64) *AccountPreferenceUpsertOne {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.AddLocaleVersion(v)
+	})
+}
+
+// UpdateLocaleVersion sets the "locale_version" field to the value that was provided on create.
+func (u *AccountPreferenceUpsertOne) UpdateLocaleVersion() *AccountPreferenceUpsertOne {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.UpdateLocaleVersion()
 	})
 }
 
@@ -1267,6 +1382,41 @@ func (u *AccountPreferenceUpsertBulk) AddLibraryNotificationsRead(v int64) *Acco
 func (u *AccountPreferenceUpsertBulk) UpdateLibraryNotificationsRead() *AccountPreferenceUpsertBulk {
 	return u.Update(func(s *AccountPreferenceUpsert) {
 		s.UpdateLibraryNotificationsRead()
+	})
+}
+
+// SetLocale sets the "locale" field.
+func (u *AccountPreferenceUpsertBulk) SetLocale(v string) *AccountPreferenceUpsertBulk {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.SetLocale(v)
+	})
+}
+
+// UpdateLocale sets the "locale" field to the value that was provided on create.
+func (u *AccountPreferenceUpsertBulk) UpdateLocale() *AccountPreferenceUpsertBulk {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.UpdateLocale()
+	})
+}
+
+// SetLocaleVersion sets the "locale_version" field.
+func (u *AccountPreferenceUpsertBulk) SetLocaleVersion(v int64) *AccountPreferenceUpsertBulk {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.SetLocaleVersion(v)
+	})
+}
+
+// AddLocaleVersion adds v to the "locale_version" field.
+func (u *AccountPreferenceUpsertBulk) AddLocaleVersion(v int64) *AccountPreferenceUpsertBulk {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.AddLocaleVersion(v)
+	})
+}
+
+// UpdateLocaleVersion sets the "locale_version" field to the value that was provided on create.
+func (u *AccountPreferenceUpsertBulk) UpdateLocaleVersion() *AccountPreferenceUpsertBulk {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.UpdateLocaleVersion()
 	})
 }
 

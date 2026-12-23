@@ -25,7 +25,7 @@
   padding-block: 8px;
 }
 .workspace-table tr:focus-within > td { background: var(--workspace-table-hover); }
-.workspace-table tbody td:last-child[data-column='操作'] { text-align: end; }
+.workspace-table tbody td:last-child[data-column='column.actions'] { text-align: end; }
 .workspace-table .workspace-table-primary {
   display: inline;
   padding: 0;
@@ -59,10 +59,10 @@
   border-block: 1px solid var(--line);
 }
 
-.admin-content[data-admin='accounts'] td[data-column='当前档位'] {
+.admin-content[data-admin='accounts'] td[data-column='column.tier'] {
   white-space: nowrap;
 }
-.admin-content[data-admin='accounts'] td[data-column='当前档位'] .settings-status {
+.admin-content[data-admin='accounts'] td[data-column='column.tier'] .settings-status {
   max-width: min(100%, 12rem);
 }
 
@@ -161,12 +161,12 @@
   }
   .panel-table-cards.workspace-table td:first-child { grid-row: 1; }
   .panel-table-cards.workspace-table td:first-child::before { display: none; }
-  .panel-table-cards.workspace-table tr:has(td:last-child[data-column='操作']) td:first-child { grid-column: 1; }
-  .panel-table-cards.workspace-table td:last-child[data-column='操作'] {
+  .panel-table-cards.workspace-table tr:has(td:last-child[data-column='column.actions']) td:first-child { grid-column: 1; }
+  .panel-table-cards.workspace-table td:last-child[data-column='column.actions'] {
     grid-area: 1 / 2;
     justify-self: end;
   }
-  .panel-table-cards.workspace-table td:last-child:not([data-column='操作']) { grid-column: auto; }
+  .panel-table-cards.workspace-table td:last-child:not([data-column='column.actions']) { grid-column: auto; }
   .panel-table-cards.workspace-table tr:focus-within { background: var(--workspace-table-hover); }
   .panel-table-nowrap.workspace-table :is(th, td):last-child { position: sticky; inset-inline-end: 0; }
   .panel-table-nowrap.workspace-table td:last-child { background: var(--base); }

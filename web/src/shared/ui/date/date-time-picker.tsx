@@ -1,13 +1,14 @@
+import { t, useLocale } from '../../i18n'
 import { useId, useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type Ref, type RefObject } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight, Clock } from 'lucide-react'
-import { calendarDate, calendarDateLabel, calendarMonthWeeks, calendarToday, calendarWeekdays, type CalendarDate } from '../../lib/calendar-date'
+import { calendarDate, calendarDateLabel, calendarMonthLabel, calendarMonthWeeks, calendarToday, calendarWeekdays, type CalendarDate } from '../../lib/calendar-date'
 import { dateTimeInputText, dateTimeInputValue, type DateTimeMode } from '../../lib/date-time-value'
 import { FloatingOptions } from '../dropdown'
 import { TooltipButton } from '../tooltip'
 import './date-time-picker.css'
 
 const fieldFormats = { date: 'YYYY-MM-DD', time: 'HH:mm', 'date-time': 'YYYY-MM-DD HH:mm' }
-const fieldKinds = { date: '日期', time: '时间', 'date-time': '日期时间' }
+const fieldKinds = { get date() { return t('shared.date') }, get time() { return t('shared.time') }, get 'date-time'() { return t('shared.dateTime') } }
 const firstDate = calendarDate('0001-01-01')
 const lastDate = calendarDate('9999-12-31')
 
@@ -29,6 +30,7 @@ function pickerField(value: string) {
 }
 
 export function DateTimePicker({ mode, label, timezone, name, value, defaultValue = '', onChange, required, disabled, ref }: DateTimePickerProps) {
+  const language = useLocale()
   const id = useId()
   const root = useRef<HTMLDivElement>(null)
   const anchor = useRef<HTMLDivElement>(null)
@@ -45,8 +47,8 @@ export function DateTimePicker({ mode, label, timezone, name, value, defaultValu
   useImperativeHandle(ref, () => input.current!, [])
 
   useLayoutEffect(() => {
-    input.current?.setCustomValidity(invalid ? `请输入有效的${fieldKinds[mode]}（${fieldFormats[mode]}）` : '')
-  }, [invalid, mode])
+    input.current?.setCustomValidity(invalid ? t('shared.invalidDate', { field: fieldKinds[mode], format: fieldFormats[mode] }) : '')
+  }, [invalid, mode, language])
 
   useLayoutEffect(() => {
     if (open) initialFocus.current?.focus({ preventScroll: true })
@@ -115,7 +117,7 @@ export function DateTimePicker({ mode, label, timezone, name, value, defaultValu
             show(event.currentTarget)
           }
         }} />
-      <TooltipButton label={`选择${label}`} className="icon date-time-trigger" disabled={disabled}
+      <TooltipButton label={t('shared.select', { label })} className="icon date-time-trigger" disabled={disabled}
         aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? id + '-picker' : undefined}
         onClick={event => open ? dismiss() : show(event.currentTarget)}>
         {mode === 'time' ? <Clock aria-hidden="true" /> : <CalendarDays aria-hidden="true" />}
@@ -123,16 +125,16 @@ export function DateTimePicker({ mode, label, timezone, name, value, defaultValu
     </div>
     {name && <input type="hidden" name={name} value={field.value} disabled={disabled} />}
     {open && <FloatingOptions anchor={anchor} root={root} close={() => dismiss()} id={id + '-picker'}
-      label={`选择${label}`} minWidth={mode === 'time' ? 192 : 288} className="date-time-popover" role="dialog" fitContent>
+      label={t('shared.select', { label })} minWidth={mode === 'time' ? 192 : 288} className="date-time-popover" role="dialog" fitContent>
       <div className="date-time-content">
         {mode !== 'time' && <DateChoices selected={selection.day} today={selection.today}
           initialFocus={initialFocus} change={day => mode === 'date' ? commit(day) : setSelection({ ...selection, day })} />}
         {mode !== 'date' && <TimeChoices time={selection.time} initialFocus={mode === 'time' ? initialFocus : undefined}
           change={time => setSelection({ ...selection, time })} />}
         {((!required && !!field.text) || mode !== 'date') && <div className="date-time-actions">
-          {!required && !!field.text && <button type="button" className="chip" onClick={() => commit('')}>清除</button>}
+          {!required && !!field.text && <button type="button" className="chip" onClick={() => commit('')}>{t('shared.clear')}</button>}
           {mode !== 'date' && <button type="button" className="primary"
-            onClick={() => commit(mode === 'time' ? selection.time : `${selection.day}T${selection.time}`)}>确定</button>}
+            onClick={() => commit(mode === 'time' ? selection.time : `${selection.day}T${selection.time}`)}>{t('shared.ok')}</button>}
         </div>}
       </div>
     </FloatingOptions>}
@@ -178,15 +180,15 @@ function DateChoices({ selected, today, initialFocus, change }: {
 
   return <div className="date-time-calendar">
     <div className="date-time-month">
-      <strong id={monthLabel} aria-live="polite">{month.year}年{month.month}月</strong>
-      <TooltipButton className="icon" label="上个月" disabled={month.equals(firstDate)}
+      <strong id={monthLabel} aria-live="polite">{calendarMonthLabel(month, true)}</strong>
+      <TooltipButton className="icon" label={t('shared.previousMonth')} disabled={month.equals(firstDate)}
         onClick={() => move(day.subtract({ months: 1 }), false)}><ChevronLeft aria-hidden="true" /></TooltipButton>
-      <TooltipButton className="icon" label="下个月" disabled={month.equals(lastDate.with({ day: 1 }))}
+      <TooltipButton className="icon" label={t('shared.nextMonth')} disabled={month.equals(lastDate.with({ day: 1 }))}
         onClick={() => move(day.add({ months: 1 }), false)}><ChevronRight aria-hidden="true" /></TooltipButton>
     </div>
     <div role="grid" aria-labelledby={monthLabel} className="date-time-days">
       <div role="row">
-        {calendarWeekdays.map(weekday => <span key={weekday} role="columnheader" aria-label={`星期${weekday}`}>{weekday}</span>)}
+        {calendarWeekdays().map(weekday => <span key={weekday} role="columnheader" aria-label={t('shared.weekday', { day: weekday })}>{weekday}</span>)}
       </div>
       {calendarMonthWeeks(month).map(week => <div role="row" key={week[0].toString()}>
         {week.map(date => {
@@ -209,9 +211,9 @@ function TimeChoices({ time, initialFocus, change }: {
 }) {
   const [hour, minute] = time.split(':').map(Number)
   return <div className="date-time-clock">
-    <ClockList label="小时" count={24} selected={hour} initialFocus={initialFocus}
+    <ClockList label={t('shared.hour')} count={24} selected={hour} initialFocus={initialFocus}
       change={hours => change(`${clockNumber(hours)}:${clockNumber(minute)}`)} />
-    <ClockList label="分钟" count={60} selected={minute}
+    <ClockList label={t('shared.minute')} count={60} selected={minute}
       change={minutes => change(`${clockNumber(hour)}:${clockNumber(minutes)}`)} />
   </div>
 }

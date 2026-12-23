@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { create } from '@bufbuild/protobuf'
 import { useId, useRef, useState } from 'react'
 import { api } from '../../../shared/api/api'
@@ -22,7 +23,13 @@ import { LimitLabel } from '../system/limit-fields'
 import { toolKinds, toolProviderLabel, type ToolKind } from '../../billing/tool-rights'
 
 const choices = {search: ['deepseek', 'openserp'], speech: ['deepseek', 'breeze', 'audiocpp'], asr: ['deepseek', 'audiocpp'], document: ['deepseek']} as const
-const units = {search: '千次', speech: '万计费字符', asr: '音频小时', document: '千页', mcp: '千次'}
+const units = {
+  get search() { return t('admin.unit.thousandCalls') },
+  get speech() { return t('admin.unit.characters') },
+  get asr() { return t('admin.unit.hours') },
+  get document() { return t('admin.unit.pages') },
+  get mcp() { return t('admin.unit.thousandCalls') },
+}
 const tabs = [...toolKinds, {id: 'mcp', label: 'MCP'}] as const
 
 export function ToolChannels({heading}: {heading: AdminHeading}) {
@@ -39,21 +46,21 @@ export function ToolChannels({heading}: {heading: AdminHeading}) {
   return <>
     {heading(<>
       <AdminRefreshButton refresh={() => void panel.refresh()} />
-      <button className="primary" disabled={!data} onClick={() => setEdit('new')}><PlusIcon />新建工具渠道</button>
+      <button className="primary" disabled={!data} onClick={() => setEdit('new')}><PlusIcon />{t('admin.tool.new')}</button>
     </>)}
-    <SettingsTabPanels label="工具渠道" active={tab} tabs={tabs} select={select}>
+    <SettingsTabPanels label={t('admin.tool.channel')} active={tab} tabs={tabs} select={select}>
       <PanelStatus {...panel} />
-      {data && <DataTable variant="workspace" label={title + '渠道'} empty="暂无渠道"
-        columns={[tab === 'mcp' ? '服务' : '渠道', tab === 'mcp' ? '连接方式' : '提供商', '状态', (tab === 'mcp' ? '默认单价（' : '单价（') + data.billingCurrency + ' / ' + units[tab] + '）', '操作']}
+      {data && <DataTable variant="workspace" label={t('admin.channel.listFor', {title})} empty={t('admin.channel.empty')}
+        columns={[tab === 'mcp' ? 'column.service' : 'column.channel', tab === 'mcp' ? 'column.transport' : 'column.provider', 'column.status', {id: 'unitPrice', label: t(tab === 'mcp' ? 'table.defaultUnitPrice' : 'table.unitPrice', {currency: data.billingCurrency, unit: units[tab]})}, 'column.actions']}
         rows={data.channels.filter(c => c.kind === tab).map(c => ({id: c.id, cells: [
           <AdminEntityButton label={c.name} detail={c.endpoint} onClick={() => setEdit(c)} />,
-          tab === 'mcp' ? <span>{mcpTransportLabel(c.mcpTransport)}<small>已启用 {c.mcpTools.filter(t => t.enabled).length} / {c.mcpTools.length} 项工具</small></span>
+          tab === 'mcp' ? <span>{mcpTransportLabel(c.mcpTransport)}<small>{t('admin.tool.enabled', {enabled: c.mcpTools.filter(tool => tool.enabled).length, count: c.mcpTools.length})}</small></span>
             : toolProviderLabel(c.provider),
-          <StatusLabel tone={c.enabled ? 'success' : 'neutral'}>{c.enabled ? '已启用' : '已停用'}</StatusLabel>,
-          tab === 'search' ? '搜索 ' + c.price + (c.fetchEnabled ? ' · 抓取 ' + c.fetchPrice : '') : c.price,
-          <RowActions label={c.name + '的操作'} items={[
-            {id: 'edit', label: '编辑', icon: <EditIcon />, action: () => setEdit(c)},
-            {id: 'delete', label: '删除', icon: <TrashIcon />, danger: true, action: () => setRemove(c)},
+          <StatusLabel tone={c.enabled ? 'success' : 'neutral'}>{c.enabled ? t('admin.enabled') : t('admin.disabled')}</StatusLabel>,
+          tab === 'search' ? t('admin.searchPrice', {price: c.price}) + (c.fetchEnabled ? ' · ' + t('admin.fetchPrice', {price: c.fetchPrice}) : '') : c.price,
+          <RowActions label={t('admin.actions', {name: c.name})} items={[
+            {id: 'edit', label: t('common.edit'), icon: <EditIcon />, action: () => setEdit(c)},
+            {id: 'delete', label: t('common.delete'), icon: <TrashIcon />, danger: true, action: () => setRemove(c)},
           ]} />,
         ]}))} />}
     </SettingsTabPanels>
@@ -62,7 +69,7 @@ export function ToolChannels({heading}: {heading: AdminHeading}) {
     {edit && data && tab !== 'mcp' && <ChannelEditor kind={tab} value={edit === 'new' ? undefined : edit}
       defaults={data.defaultLimits} currency={data.billingCurrency} close={() => setEdit(undefined)} refresh={refresh} />}
     {remove && <ConfirmAction close={() => setRemove(undefined)} action={{
-      title: '删除工具渠道', description: '删除「' + remove.name + '」及其配置？', label: '删除渠道', danger: true,
+      title: t('admin.tool.delete'), description: t('admin.tool.confirmDelete', {name: remove.name}), label: t('admin.channel.delete'), danger: true,
       run: async () => {
         await api.deleteToolChannel({id: remove.id, revision: remove.revision})
         await refresh()
@@ -82,9 +89,9 @@ function ChannelEditor({kind, value, defaults, currency, close, refresh}: {
   const deepseek = provider === 'deepseek'
   const voice = value?.voice ?? create(RuntimeSpeechSettingsSchema, {
     cfgScale: 1, seed: 42n, requestTimeout: '10m', maxAudioBytes: 256n << 20n,
-    voices: deepseek ? [{alias: '海星', id: 'stella'}, {alias: '暗潮', id: 'tide'}] : audioCPP ? [{alias: '默认'}] : [],
+    voices: deepseek ? [{alias: t('admin.speech.stella'), id: 'stella'}, {alias: t('admin.speech.tide'), id: 'tide'}] : audioCPP ? [{alias: t('admin.default')}] : [],
   })
-  return <EditDialog className="model-editor" close={close} title={value ? '编辑工具渠道' : '新建工具渠道'}
+  return <EditDialog className="model-editor" close={close} title={value ? t('admin.tool.edit') : t('admin.tool.new')}
     save={async form => {
       await api.putToolChannel({channel: {
         id: value?.id, revision: value?.revision, kind, provider, name: field(form, 'name'), enabled: form.has('enabled'),
@@ -96,55 +103,55 @@ function ChannelEditor({kind, value, defaults, currency, close, refresh}: {
       }})
       await refresh()
     }}>
-    <SettingsGroup className="config-section admin-form-group" title="连接" headingLevel="h3"
-      actions={<Switch label="启用渠道" name="enabled" defaultChecked={value?.enabled ?? true} />}>
+    <SettingsGroup className="config-section admin-form-group" title={t('admin.connection')} headingLevel="h3"
+      actions={<Switch label={t('admin.channel.enable')} name="enabled" defaultChecked={value?.enabled ?? true} />}>
       <div className="config-grid">
-        <label>渠道名称<input name="name" required defaultValue={value?.name} /></label>
-        <label>提供商<select value={provider} disabled={!!value || choices[kind].length === 1} onChange={event => {
+        <label>{t('admin.channel.name')}<input name="name" required defaultValue={value?.name} /></label>
+        <label>{t('admin.provider')}<select value={provider} disabled={!!value || choices[kind].length === 1} onChange={event => {
           catalog.invalidate()
           choose(event.target.value)
         }}>
           {choices[kind].map(key => <option key={key} value={key}>{toolProviderLabel(key)}</option>)}
         </select></label>
       </div>
-      <label>服务地址<input key={provider} name="endpoint" type="url" required onChange={() => catalog.invalidate()}
+      <label>{t('admin.channel.endpoint')}<input key={provider} name="endpoint" type="url" required onChange={() => catalog.invalidate()}
         defaultValue={value?.endpoint ?? (deepseek ? 'https://api.deepseek.com' : '')} /></label>
       {audioCPP && <>
         <div className="audio-model-row">
-          <AudioID name="model" label="模型 ID" value={catalog.model} change={catalog.changeModel} options={catalog.models} />
+          <AudioID name="model" label={t('admin.logs.modelId')} value={catalog.model} change={catalog.changeModel} options={catalog.models} />
           {catalog.button('models')}
         </div>
         {catalog.status('models')}
       </>}
       {deepseek && <>
-        {value?.hasSecret && <Switch label="替换已存密钥" checked={changeKey} onChange={e => setChangeKey(e.target.checked)} />}
-        {changeKey && <label>API 密钥<input type="password" autoComplete="off" name="secret" /></label>}
+        {value?.hasSecret && <Switch label={t('admin.channel.replaceKey')} checked={changeKey} onChange={e => setChangeKey(e.target.checked)} />}
+        {changeKey && <label>{t('admin.channel.key')}<input type="password" autoComplete="off" name="secret" /></label>}
       </>}
-      {provider === 'breeze' && <label>WebSocket 地址（可选）<input name="wsUrl" type="url" defaultValue={value?.wsUrl} /></label>}
+      {provider === 'breeze' && <label>{t('admin.channel.websocket')}<input name="wsUrl" type="url" defaultValue={value?.wsUrl} /></label>}
     </SettingsGroup>
-    <SettingsGroup className="config-section admin-form-group" title="计费" headingLevel="h3"
-      actions={kind === 'search' && <Switch label="网页抓取" checked={fetch} onChange={e => setFetch(e.target.checked)} />}>
+    <SettingsGroup className="config-section admin-form-group" title={t('admin.nav.billing')} headingLevel="h3"
+      actions={kind === 'search' && <Switch label={t('admin.channel.fetch')} checked={fetch} onChange={e => setFetch(e.target.checked)} />}>
       <div className="config-grid">
-        <label>{kind === 'search' ? '搜索单价' : '单价'}（{currency} / {units[kind]}）
+        <label>{t('admin.channel.unitPrice', {label: kind === 'search' ? t('admin.channel.searchPrice') : t('admin.request.unitPrice'), currency, unit: units[kind]})}
           <input name="price" inputMode="decimal" required pattern={pricePattern} defaultValue={value?.price ?? '0'} />
         </label>
-        {kind === 'search' && <label style={fetch ? undefined : {display: 'none'}}>抓取单价（{currency} / 千次）
+        {kind === 'search' && <label style={fetch ? undefined : {display: 'none'}}>{t('admin.channel.fetchPrice', {currency})}
           <input name="fetchPrice" inputMode="decimal" disabled={!fetch} required pattern={pricePattern} defaultValue={value?.fetchPrice ?? '0'} />
         </label>}
       </div>
     </SettingsGroup>
-    {kind === 'speech' && <SettingsGroup className="config-section admin-form-group" title="语音合成" headingLevel="h3"
-      actions={deepseek && <Switch label="过滤 Markdown" name="filterMarkdown" defaultChecked={value?.filterMarkdown ?? true} />}>
+    {kind === 'speech' && <SettingsGroup className="config-section admin-form-group" title={t('admin.speech')} headingLevel="h3"
+      actions={deepseek && <Switch label={t('admin.speech.filter')} name="filterMarkdown" defaultChecked={value?.filterMarkdown ?? true} />}>
       <SpeechFields key={provider} settings={voice} deepseek={deepseek} catalog={audioCPP ? catalog : undefined} />
     </SettingsGroup>}
     <ProcessingLimits scope={kind} defaults={defaults} overrides={value?.limitOverrides}>
       {kind === 'speech' && <>
-        <SettingRow label={<LimitLabel label="请求超时" description="等待语音服务完成单次合成请求的最长时间。" />} className="runtime-setting-field">
-          <DurationInput name="requestTimeout" label="请求超时" value={voice.requestTimeout} />
+        <SettingRow label={<LimitLabel label={t('admin.speech.timeout')} description={t('admin.speech.timeoutHint')} />} className="runtime-setting-field">
+          <DurationInput name="requestTimeout" label={t('admin.speech.timeout')} value={voice.requestTimeout} />
         </SettingRow>
-        <SettingRow label={<LimitLabel label="单次合成音频上限" description="一次合成请求返回的音频总大小，超过时停止接收。" />}
-          description="不限填 0" className="runtime-setting-field">
-          <ByteSizeInput name="maxAudioBytes" label="单次合成音频上限" value={voice.maxAudioBytes} />
+        <SettingRow label={<LimitLabel label={t('admin.speech.audioLimit')} description={t('admin.speech.audioLimitHint')} />}
+          description={t('admin.unlimitedHint')} className="runtime-setting-field">
+          <ByteSizeInput name="maxAudioBytes" label={t('admin.speech.audioLimit')} value={voice.maxAudioBytes} />
         </SettingRow>
       </>}
     </ProcessingLimits>
@@ -162,22 +169,22 @@ function speechValues(form: FormData) {
   for (const [index, {alias, id, builtin}] of voices.entries()) {
     const invalidID = form.has('model') ? builtin && !id : !/^[a-zA-Z0-9_-]{1,64}$/.test(id)
     if (!/^[\p{L}\p{N}\p{M}_-]{1,64}$/u.test(alias) || invalidID) {
-      throw new DisplayError(`第 ${index + 1} 个音色的别名或 ID 格式无效`)
+      throw new DisplayError(() => t('admin.speech.invalidVoice', {index: index + 1}))
     }
-    if (seenAliases.has(alias)) throw new DisplayError(`音色别名「${alias}」重复`)
+    if (seenAliases.has(alias)) throw new DisplayError(() => t('admin.speech.duplicateVoice', {alias}))
     seenAliases.add(alias)
   }
   const cfgScale = Number(field(form, 'cfgScale'))
-  if (!Number.isFinite(cfgScale) || cfgScale < 0) throw new DisplayError('引导强度须为非负有限数值')
+  if (!Number.isFinite(cfgScale) || cfgScale < 0) throw new DisplayError(() => t('admin.speech.invalidScale'))
   const sampleRate = Number(field(form, 'sampleRate'))
   const channels = Number(field(form, 'channels'))
-  if (!!sampleRate !== !!channels) throw new DisplayError('请同时设置采样率和声道数')
+  if (!!sampleRate !== !!channels) throw new DisplayError(() => t('admin.speech.incompleteFormat'))
   return {
     sampleRate, channels, voices, defaultVoice: voices[Number(field(form, 'defaultVoice'))]?.alias ?? '',
     instruction: field(form, 'instruction'), cfgScale,
-    seed: settingInteger(field(form, 'seed') || '0', '采样种子', -9223372036854775808n),
-    requestTimeout: durationSetting(form, 'requestTimeout', '请求超时'),
-    maxAudioBytes: byteSizeSetting(form, 'maxAudioBytes', '单次合成音频上限'),
+    seed: settingInteger(field(form, 'seed') || '0', t('admin.speech.seed'), -9223372036854775808n),
+    requestTimeout: durationSetting(form, 'requestTimeout', t('admin.speech.timeout')),
+    maxAudioBytes: byteSizeSetting(form, 'maxAudioBytes', t('admin.speech.audioLimit')),
   }
 }
 
@@ -198,52 +205,52 @@ function SpeechFields({settings, deepseek, catalog}: {
   return <>
     <div className="runtime-voices">
       <div className="runtime-voices-heading">
-        <h3>音色</h3>
+        <h3>{t('admin.speech.voice')}</h3>
         {catalog?.button('voices')}
         {!deepseek && <button type="button" className="chip" onClick={() => {
           const key = nextKey.current++
           setVoices(current => [...current, {alias: '', id: '', builtin: false, key}])
-        }}><PlusIcon />添加音色</button>}
+        }}><PlusIcon />{t('admin.speech.addVoice')}</button>}
       </div>
       {catalog?.status('voices')}
       {voices.map((voice, index) => <div className="runtime-voice-row" data-audio={catalog ? '' : undefined} key={voice.key}>
-        <label>别名<input name="voiceAlias" required value={voice.alias} onChange={event => update(voice.key, {alias: event.target.value})} /></label>
+        <label>{t('admin.speech.alias')}<input name="voiceAlias" required value={voice.alias} onChange={event => update(voice.key, {alias: event.target.value})} /></label>
         {catalog ? <>
-          <label>音色来源<select name="voiceSource" value={voice.builtin ? 'builtin' : 'preset'}
+          <label>{t('admin.speech.source')}<select name="voiceSource" value={voice.builtin ? 'builtin' : 'preset'}
             onChange={event => update(voice.key, {builtin: event.target.value === 'builtin'})}>
-            <option value="builtin">模型内置</option>
-            <option value="preset">服务端预设</option>
+            <option value="builtin">{t('admin.speech.builtin')}</option>
+            <option value="preset">{t('admin.speech.preset')}</option>
           </select></label>
-          <AudioID name="voiceId" label="音色 ID" value={voice.id} change={id => update(voice.key, {id})}
+          <AudioID name="voiceId" label={t('admin.speech.voiceId')} value={voice.id} change={id => update(voice.key, {id})}
             options={catalog.voiceOptions(voice.builtin)} optional={!voice.builtin} />
-        </> : <label>音色 ID<input name="voiceId" readOnly={deepseek} required defaultValue={voice.id} /></label>}
-        {!deepseek && <button type="button" className="icon" aria-label={`移除音色 ${voice.alias || index + 1}`}
+        </> : <label>{t('admin.speech.voiceId')}<input name="voiceId" readOnly={deepseek} required defaultValue={voice.id} /></label>}
+        {!deepseek && <button type="button" className="icon" aria-label={t('admin.speech.removeVoice', {voice: voice.alias || index + 1})}
           onClick={() => {
             setVoices(current => current.filter(item => item.key !== voice.key))
           }}><TrashIcon /></button>}
       </div>)}
     </div>
-    {voices.length > 0 && <SettingRow label="默认音色" controlId={`${id}-voice`} className="runtime-setting-field">
+    {voices.length > 0 && <SettingRow label={t('admin.speech.defaultVoice')} controlId={`${id}-voice`} className="runtime-setting-field">
       <select id={`${id}-voice`} name="defaultVoice" value={defaultIndex} onChange={event => setDefaultKey(voices[Number(event.target.value)].key)}>
-        {voices.map((voice, index) => <option key={voice.key} value={index}>{voice.alias || `音色 ${index + 1}`}</option>)}
+        {voices.map((voice, index) => <option key={voice.key} value={index}>{voice.alias || t('admin.speech.voiceNumber', {index: index + 1})}</option>)}
       </select>
     </SettingRow>}
     {catalog && <div className="config-grid" style={hasPreset ? undefined : {display: 'none'}}>
-      <label>预设采样率（Hz）<input name="sampleRate" disabled={!hasPreset} type="number" min="1" placeholder="自动" defaultValue={settings.sampleRate || ''} /></label>
-      <label>预设声道<select name="channels" disabled={!hasPreset} defaultValue={settings.channels}>
-        <option value="0">自动</option>
-        <option value="1">单声道</option>
-        <option value="2">双声道</option>
+      <label>{t('admin.speech.sampleRate')}<input name="sampleRate" disabled={!hasPreset} type="number" min="1" placeholder={t('admin.automatic')} defaultValue={settings.sampleRate || ''} /></label>
+      <label>{t('admin.speech.channels')}<select name="channels" disabled={!hasPreset} defaultValue={settings.channels}>
+        <option value="0">{t('admin.automatic')}</option>
+        <option value="1">{t('admin.speech.mono')}</option>
+        <option value="2">{t('admin.speech.stereo')}</option>
       </select></label>
     </div>}
     {!deepseek && !catalog && <>
-      <SettingRow label="朗读指令" controlId={`${id}-instruction`} className="runtime-setting-field">
+      <SettingRow label={t('admin.speech.instructions')} controlId={`${id}-instruction`} className="runtime-setting-field">
         <RoundedTextarea id={`${id}-instruction`} name="instruction" rows={2} defaultValue={settings.instruction} />
       </SettingRow>
-      <SettingRow label="引导强度（CFG）" controlId={`${id}-cfg`} className="runtime-setting-field">
+      <SettingRow label={t('admin.speech.scale')} controlId={`${id}-cfg`} className="runtime-setting-field">
         <input id={`${id}-cfg`} name="cfgScale" type="number" step="any" min="0" required defaultValue={settings.cfgScale} />
       </SettingRow>
-      <IntegerSetting name="seed" label="采样种子" value={settings.seed} signed />
+      <IntegerSetting name="seed" label={t('admin.speech.seed')} value={settings.seed} signed />
     </>}
   </>
 }

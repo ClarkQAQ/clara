@@ -1,3 +1,4 @@
+import { t } from '../../../../shared/i18n'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api } from '../../../../shared/api/api'
@@ -75,7 +76,7 @@ export function useComposerQueue(props: ComposerProps, input: React.RefObject<Co
           attachments: item.attachments.map(({path, name, directory}) => ({path, name, directory})),
           knowledgeContext: item.knowledgeContext,
           quote: !currentRevision ? undefined
-            : item.replyTo ? {id: item.replyTo, preview: '引用原消息', revision: String(revision)}
+            : item.replyTo ? {id: item.replyTo, preview: t('chat.queue.quote'), revision: String(revision)}
             : item.questionQuote ? {id: item.id, preview: item.questionQuote, revision: String(revision), question: true} : undefined,
         })
         if (pendingWithdrawal) focusAfterWithdrawal.current = true

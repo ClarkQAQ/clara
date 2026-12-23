@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { exportArchive, extractArchive } from './uploads/archives'
 import { PageForm } from '../knowledge/page/page-form'
 import { LibraryDestination, type Relocation } from './browser/library-destination'
@@ -100,19 +101,19 @@ export function LibraryBrowser({
       run()
     }
     const grid = navigation.layout === 'grid'
-    const items: SidebarMenuItem[] = [{ id: 'open', label: '打开', icon: grid && <ArrowUpRight />, action: action(() => open(node)) }]
+    const items: SidebarMenuItem[] = [{ id: 'open', label: t('common.open'), icon: grid && <ArrowUpRight />, action: action(() => open(node)) }]
     if (grid) {
-      items.push({id: 'favorite', label: node.favorite ? '取消收藏' : '收藏', icon: <Star />, action: action(() => entries.toggleFavorite(node))})
+      items.push({id: 'favorite', label: node.favorite ? t('library.unfavorite') : t('library.favorites'), icon: <Star />, action: action(() => entries.toggleFavorite(node))})
     }
     if (node.canRename) {
-      items.push({ id: 'rename', label: '重命名', icon: grid && <Pencil />, action: action(() => setRename(node)) })
+      items.push({ id: 'rename', label: t('common.rename'), icon: grid && <Pencil />, action: action(() => setRename(node)) })
     }
-    if (node.canCopy) items.push({ id: 'copy', label: '复制', icon: <Copy />, action: action(() => setRelocate({ mode: 'copy', node })) })
-    if (node.canMove) items.push({ id: 'move', label: '移动到', icon: <FolderInput />, action: action(() => setRelocate({ mode: 'move', node })) })
+    if (node.canCopy) items.push({ id: 'copy', label: t('common.copy'), icon: <Copy />, action: action(() => setRelocate({ mode: 'copy', node })) })
+    if (node.canMove) items.push({ id: 'move', label: t('library.moveTo'), icon: <FolderInput />, action: action(() => setRelocate({ mode: 'move', node })) })
     if (node.canExtract) {
-      items.push({ id: 'extract', label: '解压到此处', icon: <ArchiveArrowUp />, action: action(() => void extractArchive(node.id).catch(report)) })
+      items.push({ id: 'extract', label: t('library.extract'), icon: <ArchiveArrowUp />, action: action(() => void extractArchive(node.id).catch(report)) })
     }
-    items.push({ id: 'export', label: '导出压缩包', icon: <Download />, action: action(() => void exportArchive([node]).catch(report)) })
+    items.push({ id: 'export', label: t('library.export'), icon: <Download />, action: action(() => void exportArchive([node]).catch(report)) })
     const shareLabel = libraryShareLabel(node)
     if (shareLabel) {
       const share = {id: 'share', label: shareLabel, icon: <Share2 />, action: action(() => setSharing(node))}
@@ -120,11 +121,11 @@ export function LibraryBrowser({
       else items.push(share)
     }
     if (node.canDelete) items.push({
-      id: 'delete', label: '移到回收站', icon: <Trash2 />, danger: true, separated: true,
+      id: 'delete', label: t('knowledge.trash'), icon: <Trash2 />, danger: true, separated: true,
       action: action(() => setRemoving(node)),
     })
     if (accountId && node.canRemoveShare) items.push({
-      id: 'remove-share', label: '移除共享', icon: <Unlink2 />, danger: true, separated: true,
+      id: 'remove-share', label: t('library.removeShare'), icon: <Unlink2 />, danger: true, separated: true,
       action: action(() => {
         anchor.focus({ preventScroll: true })
         setLeavingShare(node)
@@ -145,7 +146,7 @@ export function LibraryBrowser({
         setCreate={setCreate} openShared={openShared} trash={trash} />
       {dragging && <div className="library-drop-target">
         <Upload aria-hidden="true" />
-        <span>松开上传到「{parent?.name || '资料空间'}」</span>
+        <span>{t('library.drop', { name: parent?.name || t('app.library') })}</span>
       </div>}
       <LibraryResults navigation={navigation}
         menuId={rowMenu?.node.id} showActions={showActions} chat={chat}
@@ -162,10 +163,10 @@ export function LibraryBrowser({
         navigate({pageId: page.id})
       }} />}
       {((create && create !== 'memory' && create !== 'page') || rename) && (
-        <Dialog title={rename ? '重命名' : '新建' + nodeLabels[create]} close={() => { setCreate(''); setRename(undefined) }}>
+        <Dialog title={rename ? t('common.rename') : t('library.newType', { type: nodeLabels[create] })} close={() => { setCreate(''); setRename(undefined) }}>
           <form className="work-form" onSubmit={(e) => { e.preventDefault(); void submit(e.currentTarget) }}>
-            <label>名称<input autoFocus name="name" required defaultValue={rename?.name || ''} /></label>
-            <button className="primary" disabled={busy}>保存</button>
+            <label>{t('common.name')}<input autoFocus name="name" required defaultValue={rename?.name || ''} /></label>
+            <button className="primary" disabled={busy}>{t('common.save')}</button>
           </form>
         </Dialog>
       )}
@@ -189,9 +190,9 @@ export function LibraryBrowser({
       {removing && (
         <ConfirmAction
           action={{
-            title: '移到回收站',
-            description: '将「' + libraryNodeTitle(removing) + '」移到回收站？',
-            label: '移到回收站',
+            title: t('knowledge.trash'),
+            description: t('knowledge.confirmTrash', { title: libraryNodeTitle(removing) }),
+            label: t('knowledge.trash'),
             danger: true,
             run: async () => {
               checkHttpResponse(await libraryRequest('entry', { id: removing.id }, { method: 'DELETE' }))

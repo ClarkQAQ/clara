@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { RotateAPIKeyResponse } from '../../../rpc/cloud/v1/accounts_pb'
 import { api } from '../../../shared/api/api'
@@ -21,7 +22,7 @@ function APIValueRow({label, value, fallback, children}: {label: string; value?:
       setCopied('')
       input.current.focus()
       input.current.select()
-      report(new DisplayError('复制失败，请手动复制。'))
+      report(new DisplayError(() => t('settings.copyFailed')))
     }
   }
 
@@ -30,8 +31,8 @@ function APIValueRow({label, value, fallback, children}: {label: string; value?:
       readOnly autoComplete="off" spellCheck={false} onFocus={event => event.currentTarget.select()} /> :
       <span className="subtle">{fallback}</span>}
     <div className="settings-row-controls">
-      {value && <button type="button" className="chip" aria-label={'复制 ' + label} onClick={() => void copy(value)}>
-        <span aria-live="polite">{copied === value ? '已复制' : '复制'}</span>
+      {value && <button type="button" className="chip" aria-label={t('settings.copy', { label })} onClick={() => void copy(value)}>
+        <span aria-live="polite">{copied === value ? t('common.copied') : t('common.copy')}</span>
       </button>}
       {children}
     </div>
@@ -76,26 +77,26 @@ export function ModelAPIKeySettings() {
   }
 
   return <>
-    <SettingsGroup title="模型 API 密钥">
-      <APIValueRow label="API 地址" value={apiURL('/v1').href} />
+    <SettingsGroup title={t('settings.modelKey')}>
+      <APIValueRow label={t('settings.endpoint')} value={apiURL('/v1').href} />
       {!key ? <div className="setting-row account-api-key-row">
-        <span className="subtle" role="status">{key === undefined ? '正在读取密钥…' : '读取密钥失败'}</span>
+        <span className="subtle" role="status">{key === undefined ? t('settings.loadingKey') : t('settings.keyError')}</span>
         {key === null && <div className="settings-row-controls">
           <button type="button" className="chip" onClick={() => {
             if (activeVisit.current) void loadKey(activeVisit.current)
-          }}>重试</button>
+          }}>{t('common.retry')}</button>
         </div>}
-      </div> : <APIValueRow label="API 密钥" value={key.token} fallback={key.lastFour ? '••••' + key.lastFour : '暂无密钥'}>
+      </div> : <APIValueRow label={t('settings.apiKey')} value={key.token} fallback={key.lastFour ? '••••' + key.lastFour : t('settings.noKeys')}>
         <button type="button" className="chip" onClick={event => {
           event.currentTarget.focus({preventScroll: true})
           setConfirmRotation(true)
-        }}>轮换密钥</button>
+        }}>{t('settings.rotate')}</button>
       </APIValueRow>}
     </SettingsGroup>
     {confirmRotation && <ConfirmAction action={{
-      title: '轮换 API 密钥',
-      description: '生成新密钥后，旧密钥将立即失效。',
-      label: '轮换密钥',
+      title: t('settings.activity.rotate'),
+      description: t('settings.rotateWarning'),
+      label: t('settings.rotate'),
       danger: true,
       run: rotateKey,
     }} close={() => setConfirmRotation(false)} />}

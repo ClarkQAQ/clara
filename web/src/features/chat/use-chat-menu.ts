@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../../shared/api/api'
 import type { ConfirmActionOptions } from '../../shared/ui/dialog'
@@ -73,9 +74,9 @@ export function useChatMenu(props: ChatProps, timeline: ReturnType<typeof useTim
 
   function retryDelivery(turnId: string, trigger: HTMLButtonElement, messageId?: string) {
     requestConfirmation({
-      title: messageId ? '重新发送渠道消息' : '重新发送渠道回复',
-      description: messageId ? '请先核对渠道是否收到这条消息，确认未收到后再重新发送。' : '请先核对渠道是否收到这条回复，确认未收到后再重新发送。',
-      label: '重新发送',
+      title: messageId ? t('chat.commands.resend') : t('chat.run.resendReply'),
+      description: messageId ? t('chat.commands.checkMessage') : t('chat.commands.checkReply'),
+      label: t('chat.delivery.retry'),
       run: async () => { await api.retryChannelDelivery({id: conversation.id, turnId, messageId}) },
     }, trigger)
   }

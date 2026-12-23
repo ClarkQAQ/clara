@@ -129,6 +129,23 @@ message Preferences {
   string timezone = 8;
   // Current time zone and calendar settings version.
   int64 timezone_version = 9;
+  // Account language, either en or zh-CN. Empty follows the browser in the WebUI and uses zh-CN for outbound messages.
+  string locale = 10;
+  // Current language preference version.
+  int64 locale_version = 11;
+}
+
+// Changes the account language using the current version.
+message UpdateLocaleRequest {
+  // Account language, either en or zh-CN. Send an empty value to clear the preference.
+  string locale = 1;
+  // Language preference version read by the client. A mismatch returns ABORTED.
+  int64 version = 2;
+}
+
+// Account preferences after changing the language.
+message UpdateLocaleResponse {
+  Preferences preferences = 1;
 }
 
 // Changes the account time zone using the current version.

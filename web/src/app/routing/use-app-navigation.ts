@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { useEffect, useRef, useState } from 'react'
 import { useErrorReporter } from '../../shared/errors/error-provider'
 import { DisplayError } from '../../shared/errors/errors'
@@ -116,7 +117,7 @@ export function useAppNavigation(account?: Account) {
     if (!account || !adminRequested) return
     if (!account.admin) {
       returnToWorkspace(true)
-      report(new DisplayError('需要管理员权限'))
+      report(new DisplayError(() => t('app.adminRequired')))
     } else if (section) {
       localStorage.setItem('clara.admin.last', section)
     } else {

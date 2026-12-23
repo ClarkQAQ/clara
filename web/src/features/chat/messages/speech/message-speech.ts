@@ -1,6 +1,7 @@
+import { t } from '../../../../shared/i18n'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api, streamMessageSpeechRPC } from '../../../../shared/api/api'
-import { DisplayError, reasonMessage } from '../../../../shared/errors/errors'
+import { DisplayError } from '../../../../shared/errors/errors'
 import { createMessageSpeechPlayer, type MessageSpeechCache, type MessageSpeechPlayer } from './message-speech-audio'
 import { streamMessageSpeech } from './message-speech-stream'
 
@@ -79,7 +80,7 @@ export function useMessageSpeech(conversationId: string, cache: MessageSpeechCac
       if (current.current !== request) return
       if (!cacheRevision) {
         setEnabled(false)
-        throw new DisplayError(reasonMessage('speech_not_configured'))
+        throw new DisplayError(() => t('error.reason.speech_not_configured'))
       }
 
       function preparePlayer(rate: number) {

@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { usePwaUpdateGuard } from '../../../app/pwa/pwa-context'
 import { apiURL, authorizedRequest } from '../../../shared/api/requests'
@@ -47,7 +48,7 @@ export function ImportBackup() {
       if (sections === undefined) setSelected(present)
       setPreview(report)
     } catch (reason) {
-      setFeedback({text: errorMessage(reason), error: true})
+      setFeedback({get text() { return errorMessage(reason) }, error: true})
     } finally {
       setBusy(undefined)
     }
@@ -62,7 +63,7 @@ export function ImportBackup() {
       }))
       if (changed) {
         setPreview(report)
-        setFeedback({text: '目标数据已变化，请核对新预览后重新确认。'})
+        setFeedback({get text() { return t('admin.backup.changed') }})
       } else {
         setPreview(undefined)
         setResult(report)
@@ -73,9 +74,9 @@ export function ImportBackup() {
   }
 
   return <>
-    <SettingsGroup title="导入内容">
-      <SettingRow label="备份文件" description={file?.name}>
-        <input ref={input} type="file" accept=".json,application/json" aria-label="备份文件" hidden disabled={!!busy}
+    <SettingsGroup title={t('admin.backup.importSections')}>
+      <SettingRow label={t('admin.backup.file')} description={file?.name}>
+        <input ref={input} type="file" accept=".json,application/json" aria-label={t('admin.backup.file')} hidden disabled={!!busy}
           onChange={event => {
             const target = event.currentTarget.files?.[0]
             event.currentTarget.value = ''
@@ -87,7 +88,7 @@ export function ImportBackup() {
             void inspect(target, undefined, false)
           }} />
         <button type="button" className="chip inline" disabled={!!busy} onClick={() => input.current?.click()}>
-          <UploadIcon aria-hidden="true" />{file ? '更换文件' : '选择文件'}
+          <UploadIcon aria-hidden="true" />{file ? t('admin.backup.change') : t('admin.backup.choose')}
         </button>
       </SettingRow>
       {available && <>
@@ -96,8 +97,8 @@ export function ImportBackup() {
           clearReport()
         }} />
         {available.some(section => section === 'accounts' || section === 'model_channels' || section === 'tool_channels' || section === 'models') &&
-          <SettingRow label="覆盖已有记录" description="账号、渠道和模型按标识匹配。">
-            <Switch label="覆盖已有记录" visuallyHiddenLabel checked={overwrite} disabled={!!busy} onChange={event => {
+          <SettingRow label={t('admin.backup.overwrite')} description={t('admin.backup.matching')}>
+            <Switch label={t('admin.backup.overwrite')} visuallyHiddenLabel checked={overwrite} disabled={!!busy} onChange={event => {
               setOverwrite(event.target.checked)
               clearReport()
             }} />
@@ -105,26 +106,26 @@ export function ImportBackup() {
       </>}
       {file && !preview && !result && <div className="panel-actions admin-backup-actions">
         <button type="button" className="primary" disabled={!!busy || !canPreview}
-          onClick={() => void inspect(file, available ? selected : undefined, overwrite)}>{busy === 'preview' ? '正在预览…' : '预览导入'}</button>
+          onClick={() => void inspect(file, available ? selected : undefined, overwrite)}>{busy === 'preview' ? t('admin.backup.previewing') : t('admin.backup.preview')}</button>
       </div>}
       {feedback && <p className={(feedback.error ? 'error ' : 'subtle ') + 'admin-backup-feedback'}
         role={feedback.error ? 'alert' : 'status'}>{feedback.text}</p>}
     </SettingsGroup>
-    {preview && <BackupSummary report={preview} title="导入预览" actions={<button type="button" className="primary"
-      disabled={!canImport || !!busy} onClick={() => setConfirm(true)}>导入备份</button>} />}
-    {result && <BackupSummary report={result} title="导入结果">
+    {preview && <BackupSummary report={preview} title={t('admin.backup.previewTitle')} actions={<button type="button" className="primary"
+      disabled={!canImport || !!busy} onClick={() => setConfirm(true)}>{t('admin.backup.restore')}</button>} />}
+    {result && <BackupSummary report={result} title={t('admin.backup.result')}>
       <p ref={completion} tabIndex={-1} className="admin-backup-feedback" role="status">
-        {result.reauthentication_required ? '导入完成，请重新登录。' : '导入完成。'}
+        {result.reauthentication_required ? t('admin.backup.signIn') : t('admin.backup.completed')}
       </p>
     </BackupSummary>}
     {confirm && file && preview && <ConfirmAction close={() => setConfirm(false)} action={{
-      title: '导入备份', label: '确认导入', danger: selected.includes('log_retention'),
+      title: t('admin.backup.restore'), label: t('admin.backup.confirm'), danger: selected.includes('log_retention'),
       description: <>
-        <p>将导入 {selected.map(section => backupSectionLabels[section]).join('、')}。</p>
-        {overwrite && selected.includes('accounts') && <p>更新账号登录凭据会撤销该账号的现有会话。</p>}
+        <p>{t('admin.backup.includes', {sections: selected.map(section => backupSectionLabels[section]).join(t('shared.listSeparator'))})}</p>
+        {overwrite && selected.includes('accounts') && <p>{t('admin.backup.revoke')}</p>}
         {selected.filter(section => section === 'runtime_settings' || section === 'billing_catalog').map(section =>
-          <p key={section}>{backupSectionLabels[section]}将替换目标实例的当前配置。</p>)}
-        {selected.includes('log_retention') && <p>日志保留策略将被替换，超出保留范围的日志会立即清除。</p>}
+          <p key={section}>{t('admin.backup.replace', {section: backupSectionLabels[section]})}</p>)}
+        {selected.includes('log_retention') && <p>{t('admin.backup.replaceLogs')}</p>}
       </>,
       run: () => restore(file, preview),
     }} />}
@@ -137,16 +138,18 @@ function BackupSummary({report, title, actions, children}: {
   const issues = report.issues ?? []
   return <SettingsGroup title={title} actions={actions}>
     {children}
-    <DataTable variant="workspace" label={title} columns={['类别', '总数', '新增', '更新', '跳过']}
+    <DataTable variant="workspace" label={title} columns={['column.type', 'column.total', 'column.added', 'column.updated', 'column.skipped']}
       rows={(report.sections ?? []).map(({section, total, created, updated, skipped}) => ({
         id: section, cells: [backupSectionLabels[section], total, created, updated, skipped],
       }))} />
-    {issues.length > 0 && <ul className="admin-backup-issues" aria-label="导入明细">
-      {issues.map((issue, index) => <li key={`${issue.section}-${issue.id ?? ''}-${issue.reason}-${index}`}>
-        <strong>{backupSectionLabels[issue.section]}{issue.id ? ' · ' + issue.id : ''}</strong>
-        <span className={issue.blocking ? 'error' : 'subtle'}>{issue.blocking ? '无法导入 · ' : ''}
-          {reasonMessage(issue.reason, issue.params) ?? '此记录无法应用，请检查备份及目标实例的配置。'}</span>
-      </li>)}
+    {issues.length > 0 && <ul className="admin-backup-issues" aria-label={t('admin.backup.details')}>
+      {issues.map((issue, index) => {
+        const message = reasonMessage(issue.reason, issue.params) ?? t('admin.backup.issue')
+        return <li key={`${issue.section}-${issue.id ?? ''}-${issue.reason}-${index}`}>
+          <strong>{backupSectionLabels[issue.section]}{issue.id ? ' · ' + issue.id : ''}</strong>
+          <span className={issue.blocking ? 'error' : 'subtle'}>{issue.blocking ? t('admin.backup.cannotImport', {message}) : message}</span>
+        </li>
+      })}
     </ul>}
   </SettingsGroup>
 }

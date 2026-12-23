@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { errorMessage } from '../../../shared/errors/errors'
 import { libraryFileID } from '../library-id'
@@ -16,24 +17,23 @@ function currentFileID() {
 type FileConversation = { id: string; title: string }
 
 export function useFileConversations(id: string, referenceRevision?: bigint) {
-  const [result, setResult] = useState<{id: string; refs?: FileConversation[]; refIssue: string}>()
+  const [result, setResult] = useState<{id: string; refs?: FileConversation[]; failure?: unknown}>()
   useEffect(() => {
     setResult(previous => previous?.id === id ? previous : undefined)
     if (!id) return
     const controller = new AbortController()
     void libraryJSON<{ conversations: FileConversation[] }>('references', { id }, { signal: controller.signal })
       .then((value) => {
-        if (!controller.signal.aborted) setResult({id, refs: value.conversations ?? [], refIssue: ''})
+        if (!controller.signal.aborted) setResult({id, refs: value.conversations ?? []})
       })
       .catch((reason) => {
         if (controller.signal.aborted) return
-        const refIssue = errorMessage(reason)
-        setResult(previous => ({id, refs: previous?.id === id ? previous.refs : undefined, refIssue}))
+        setResult(previous => ({id, refs: previous?.id === id ? previous.refs : undefined, failure: reason}))
       })
     return () => controller.abort()
   }, [id, referenceRevision])
   const current = result?.id === id ? result : undefined
-  return {refs: current?.refs, refIssue: current?.refIssue ?? ''}
+  return {refs: current?.refs, refIssue: current?.failure ? errorMessage(current.failure) : ''}
 }
 
 export function useLibraryViewer() {
@@ -51,7 +51,7 @@ export function useLibraryViewer() {
     dirtyRef.current = value
     updateDirty(value)
   }, [selection])
-  const confirmLeave = useCallback(() => !dirtyRef.current || window.confirm('放弃尚未保存的更改？'), [])
+  const confirmLeave = useCallback(() => !dirtyRef.current || window.confirm(t('library.discard')), [])
   const reset = useCallback((next: LibraryFileSelection) => {
     currentSelection.current = next
     dirtyRef.current = false

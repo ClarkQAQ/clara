@@ -1,7 +1,8 @@
+import { rich, t } from '../../shared/i18n'
 import { useEffect, useRef, useState } from 'react'
 import type { ChannelBot, CreateChannelPairingResponse } from '../../rpc/cloud/v1/integrations_pb'
 import { api } from '../../shared/api/api'
-import { errorMessage } from '../../shared/errors/errors'
+import { DisplayError, errorMessage } from '../../shared/errors/errors'
 import { usePersonalAgentName } from '../personal-agent/personal-agent-name'
 
 export function TelegramPairing({bot, loading, onPaired}: {
@@ -15,8 +16,9 @@ export function TelegramPairing({bot, loading, onPaired}: {
   const [now, setNow] = useState(Date.now)
   const [copied, setCopied] = useState('')
   const [creating, setCreating] = useState(false)
-  const [error, setError] = useState('')
-  const [pollError, setPollError] = useState('')
+  const [error, setError] = useState<unknown>()
+  const [pollError, setPollError] = useState<unknown>()
+  const issue = error || pollError
   const creation = useRef<AbortController | undefined>(undefined)
 
   useEffect(() => () => creation.current?.abort(), [])
@@ -33,14 +35,14 @@ export function TelegramPairing({bot, loading, onPaired}: {
         if (signal.aborted) return
         if (result.status === 'confirmed') await onPaired()
         if (signal.aborted) return
-        setPollError('')
+        setPollError(undefined)
         setChecked({id, status:result.status})
         if (result.status === 'confirmed' || result.status === 'expired') {
           window.clearInterval(clock)
           return
         }
       } catch (reason) {
-        if (!signal.aborted) setPollError(errorMessage(reason))
+        if (!signal.aborted) setPollError(reason)
       }
       if (!signal.aborted) timer = window.setTimeout(() => void check(), 1200)
     }
@@ -56,16 +58,16 @@ export function TelegramPairing({bot, loading, onPaired}: {
     if (creation.current) return
     const request = new AbortController()
     creation.current = request
-    setError('')
+    setError(undefined)
     setCreating(true)
     try {
       const result = await api.createChannelPairing({platform:'telegram'}, {signal:request.signal})
       if (request.signal.aborted) return
       setNow(Date.now())
-      setPollError('')
+      setPollError(undefined)
       setPairing(result)
     } catch (reason) {
-      if (!request.signal.aborted) setError(errorMessage(reason))
+      if (!request.signal.aborted) setError(reason)
     } finally {
       creation.current = undefined
       if (!request.signal.aborted) setCreating(false)
@@ -73,44 +75,41 @@ export function TelegramPairing({bot, loading, onPaired}: {
   }
 
   async function copy(code:string) {
-    setError('')
+    setError(undefined)
     try {
       await navigator.clipboard.writeText(code)
       setCopied(code)
     } catch {
-      setError('复制失败，请选中配对码后手动复制。')
+      setError(new DisplayError(() => t('settings.telegram.copyFailed')))
     }
   }
 
-  if (loading) return <p className="subtle">正在读取渠道配置…</p>
-  if (!bot) return <p className="subtle">此部署尚未配置 Telegram 机器人。</p>
+  if (loading) return <p className="subtle">{t('settings.telegram.loading')}</p>
+  if (!bot) return <p className="subtle">{t('settings.telegram.unavailable')}</p>
   const status = checked?.id === pairing?.id ? checked?.status : 'pending'
   const pending = pairing && status === 'pending'
   const seconds = pairing ? Math.max(0, Math.ceil((Number(pairing.expiresAt) - now) / 1000)) : 0
-  const remaining = seconds >= 60 ? `${Math.ceil(seconds / 60)} 分钟后过期` : seconds > 0 ? `${seconds} 秒后过期` : '即将过期'
+  const remaining = seconds >= 60 ? t('settings.telegram.minutes', { count: Math.ceil(seconds / 60) }) : seconds > 0 ? t('settings.telegram.seconds', { count: seconds }) : t('settings.telegram.expires')
   const username = bot.username ? '@' + bot.username : ''
   return <div className="channel-pairing">
     <div className="setting-row">
-      <span>配对码<small>在要绑定的 Telegram 会话中，把配对码发送给机器人{username && ' ' + username}。</small></span>
+      <span>{rich('settings.telegram.code', { hint: <small>{t('settings.telegram.hint', { username: username && ' ' + username })}</small> })}</span>
       <button type="button" className="chip channel-pairing-generate" disabled={creating} onClick={() => void create()}>
-        {creating ? '正在生成…' : pending || status === 'expired' ? '重新生成配对码' : '生成配对码'}
+        {creating ? t('settings.telegram.generating') : pending || status === 'expired' ? t('settings.telegram.regenerate') : t('settings.telegram.generate')}
       </button>
     </div>
     {pending && <>
       <div className="setting-row">
         <span><code className="channel-pairing-code">{pairing.code}</code><small>{remaining}</small></span>
         <button type="button" className="chip" disabled={creating} onClick={() => void copy(pairing.code)}>
-          {copied === pairing.code ? '已复制' : '复制配对码'}
+          {copied === pairing.code ? t('common.copied') : t('settings.telegram.copy')}
         </button>
       </div>
-      <p className="subtle">
-        在群里发送 <code>/pair{username || '@机器人用户名'} {pairing.code}</code>。
-        群成员可以触发 {personalAgentName}，回复在群内可见。
-      </p>
+      <p className="subtle">{rich('settings.telegram.group', { command: <code>/pair{username || t('settings.telegram.username')} {pairing.code}</code>, name: personalAgentName })}</p>
     </>}
     <p className={status === 'expired' ? 'subtle' : undefined} role="status">
-      {status === 'confirmed' ? '配对成功。' : status === 'expired' ? '配对码已过期，请重新生成。' : ''}
+      {status === 'confirmed' ? t('settings.telegram.connected') : status === 'expired' ? t('settings.telegram.expired') : ''}
     </p>
-    {(error || pollError) && <p className="error" role="alert">{error || pollError}</p>}
+    {!!issue && <p className="error" role="alert">{errorMessage(issue)}</p>}
   </div>
 }

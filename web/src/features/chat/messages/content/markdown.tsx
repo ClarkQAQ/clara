@@ -1,3 +1,4 @@
+import { t } from '../../../../shared/i18n'
 import { createContext, useContext, useState, type ComponentProps } from 'react'
 import type { Element, Root, Text } from 'hast'
 import ReactMarkdown, { defaultUrlTransform, type ExtraProps } from 'react-markdown'
@@ -99,7 +100,7 @@ function MarkdownLink({ href, children, node: _, ...props }: ComponentProps<'a'>
   if (references && href?.startsWith('attachment:')) {
     const file = references.links.get(href)
     if (!file) return <button type="button" className="turn-file-link"
-      onClick={() => references.report(new DisplayError('未找到附件'))}>{children}</button>
+      onClick={() => references.report(new DisplayError(() => t('chat.attachment.notFound')))}>{children}</button>
     return <TurnFileLink file={file} open={source => references.open(source, fileTarget(file.path))}>{children}</TurnFileLink>
   }
   const target = href ? markdownFileTarget(href) : undefined

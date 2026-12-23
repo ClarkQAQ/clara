@@ -1,3 +1,4 @@
+import { rich, t } from '../../../shared/i18n'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { useEffect, useRef, useState } from 'react'
 import { useLimits } from '../../../shared/api/limits'
@@ -28,7 +29,7 @@ function CopyField({ label, value, copyLabel }: { label: string; value: string; 
   return <div className="automation-copy-field">
     <input aria-label={label} ref={input} readOnly value={value} onFocus={event => event.currentTarget.select()} />
     <button type="button" className="chip" onClick={() => void copy()}>
-      {copied ? <CheckIcon /> : <CopyIcon />}{copied ? '已复制' : copyLabel}
+      {copied ? <CheckIcon /> : <CopyIcon />}{copied ? t('common.copied') : copyLabel}
     </button>
   </div>
 }
@@ -42,20 +43,20 @@ export function InboxEndpoint({ automationId, confirm }: { automationId: string;
     "  -H 'Authorization: Bearer YOUR_INBOX_TOKEN' \\",
     "  -H 'Content-Type: application/json' \\",
     "  -H 'Idempotency-Key: build-42' \\",
-    '  --data \'' + JSON.stringify({ topic: 'ci.build', subject: '构建完成', body: '构建 #42 已通过' }) + '\'',
+    '  --data \'' + JSON.stringify({ topic: 'ci.build', subject: t('automations.inbox.exampleSubject'), body: t('automations.inbox.exampleBody') }) + '\'',
   ].join('\n')
   return <><div className="automation-meta-row automation-endpoint">
-    <span>收件地址</span>
+    <span>{t('automations.inbox.address')}</span>
     <div className="automation-address-actions">
-      <CopyField label="收件地址" value={address} copyLabel="复制地址" />
+      <CopyField label={t('automations.inbox.address')} value={address} copyLabel={t('automations.inbox.copyAddress')} />
       <button type="button" className="automation-disclosure-button" aria-expanded={open} aria-controls="automation-api-help" onClick={() => setOpen(!open)}>
-        API 用法<SettingsDisclosureChevron />
+        {t('automations.inbox.api')}<SettingsDisclosureChevron />
       </button>
     </div>
     <div id="automation-api-help" className="automation-api" hidden={!open}>
-      <p>向收件地址发送 POST 请求。请求体支持最多 {inbox_bytes} 字节的有效 JSON。填写 <code>subject</code>（标题）、<code>topic</code>（主题）和 <code>body</code>（正文）可在收件箱中显示对应信息。</p>
+      <p>{rich('automations.inbox.example', { limit: inbox_bytes, subject: <code>subject</code>, topic: <code>topic</code>, body: <code>body</code> })}</p>
       <pre><code>{example}</code></pre>
-      <p>HTTP 202 返回消息 <code>id</code>。重试同一条消息时，复用可选的 <code>Idempotency-Key</code> 可避免重复触发。规则暂停时返回 HTTP 409。</p>
+      <p>{rich('automations.inbox.response', { id: <code>id</code>, key: <code>Idempotency-Key</code> })}</p>
     </div>
   </div><InboxCredential automationId={automationId} confirm={confirm} /></>
 }
@@ -76,8 +77,8 @@ function InboxCredential({ automationId, confirm }: { automationId: string; conf
     }).catch(reason => {
       if (request.signal.aborted) return
       const error = ConnectError.from(reason).code === Code.FailedPrecondition
-        ? '令牌无法读取，重置后可查看'
-        : '读取失败，请刷新后重试'
+        ? t('automations.inbox.unreadable')
+        : t('automations.inbox.refreshError')
       setCredential({ token: '', error })
     })
     return () => request.abort()
@@ -85,9 +86,9 @@ function InboxCredential({ automationId, confirm }: { automationId: string; conf
 
   function reset() {
     confirm({
-      title: '重置收件令牌',
-      description: '重置后旧令牌会立即失效，请更新向该地址发消息的系统。',
-      label: '重置令牌',
+      title: t('automations.inbox.resetTitle'),
+      description: t('automations.inbox.resetWarning'),
+      label: t('automations.inbox.reset'),
       run: async () => {
         const result = await api.rotateAutomationInboxToken({ automationId })
         reading.current?.abort()
@@ -105,30 +106,30 @@ function InboxCredential({ automationId, confirm }: { automationId: string; conf
       await navigator.clipboard.writeText(token)
       if (revision === copyRevision.current) setCopied(true)
     } catch {
-      if (revision === copyRevision.current) report(new DisplayError('复制失败，请显示令牌后手动复制。'))
+      if (revision === copyRevision.current) report(new DisplayError(() => t('automations.inbox.copyFailed')))
     }
   }
 
   const token = credential?.token
-  const placeholder = credential ? credential.error ?? '原令牌继续有效，重置后可查看' : '正在读取令牌…'
+  const placeholder = credential ? credential.error ?? t('automations.inbox.oldToken') : t('automations.inbox.loadingToken')
   return <div className="automation-meta-row automation-token-row">
-    <span>收件令牌</span>
+    <span>{t('automations.inbox.token')}</span>
     <div className="automation-token-actions">
       <div className="automation-token-field">
-        <input aria-label="收件令牌" type={visible ? 'text' : 'password'} readOnly autoComplete="off" spellCheck={false}
+        <input aria-label={t('automations.inbox.token')} type={visible ? 'text' : 'password'} readOnly autoComplete="off" spellCheck={false}
           value={token ?? ''} placeholder={token ? undefined : placeholder} />
-        <TooltipButton className="icon" label={visible ? '隐藏令牌' : '显示令牌'} disabled={!token}
+        <TooltipButton className="icon" label={visible ? t('automations.inbox.hide') : t('automations.inbox.show')} disabled={!token}
           onClick={() => setVisible(!visible)}>
           {visible ? <EyeOffIcon /> : <EyeIcon />}
         </TooltipButton>
       </div>
-      <button type="button" className="chip" aria-label="复制令牌" disabled={!token} onClick={() => { if (token) void copy(token) }}>
-        {copied ? <CheckIcon /> : <CopyIcon />}{copied ? '已复制' : '复制令牌'}
+      <button type="button" className="chip" aria-label={t('automations.inbox.copy')} disabled={!token} onClick={() => { if (token) void copy(token) }}>
+        {copied ? <CheckIcon /> : <CopyIcon />}{copied ? t('common.copied') : t('automations.inbox.copy')}
       </button>
       <button type="button" className="chip" onClick={event => {
         event.currentTarget.focus({ preventScroll: true })
         reset()
-      }}>重置令牌</button>
+      }}>{t('automations.inbox.reset')}</button>
     </div>
   </div>
 }

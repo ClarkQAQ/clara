@@ -58,8 +58,8 @@ func TestChannelBindingSuspendedWithoutPersonalAgent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, name, err := s.claimPairing(ctx, "123", "peer", link.Code, true); err != nil || name == "" {
-		t.Fatalf("pairing: %q, %v", name, err)
+	if _, ack, err := s.claimPairing(ctx, "123", "peer", link.Code, true); err != nil || ack == "" {
+		t.Fatalf("pairing: %q, %v", ack, err)
 	}
 	catalog := billing.Service{DB: s.database}
 	settings, err := catalog.Catalog(ctx)
@@ -110,8 +110,8 @@ func testSharedPairing(t *testing.T, dsn string) {
 	}
 	claim := func(bot, peer, code string, want bool) {
 		t.Helper()
-		known, name, err := service.claimPairing(ctx, bot, peer, code, true)
-		claimed := name != ""
+		known, ack, err := service.claimPairing(ctx, bot, peer, code, true)
+		claimed := ack != ""
 		if err != nil || !known || claimed != want {
 			t.Fatalf("claim known=%v claimed=%v err=%v, want claim=%v", known, claimed, err, want)
 		}
@@ -146,12 +146,12 @@ func testSharedPairing(t *testing.T, dsn string) {
 	if err := errors.Join(<-results, <-results); err != nil {
 		t.Fatal(err)
 	}
-	name, secondName := <-claimed, <-claimed
-	if name == "" {
-		name, secondName = secondName, name
+	ack, secondAck := <-claimed, <-claimed
+	if ack == "" {
+		ack, secondAck = secondAck, ack
 	}
-	if name != agent.DefaultPersonalAgentName || secondName != "" {
-		t.Fatalf("expected one claim with the default personal Agent name, got %q and %q", name, secondName)
+	if ack != "已将此聊天关联到 "+agent.DefaultPersonalAgentName+"。" || secondAck != "" {
+		t.Fatalf("expected one acknowledgement with the default personal Agent name, got %q and %q", ack, secondAck)
 	}
 	check("one", second, "confirmed")
 	bindings, err := service.List(ctx, "one")
@@ -230,6 +230,9 @@ func TestSharedBotRoutesDirectedGroupMessages(t *testing.T) {
 	if err := deliver(code); err != nil || len(answers) != 0 {
 		t.Fatalf("bare group code was processed: %v %v", answers, err)
 	}
+	if err := service.database.AccountPreference.Create().SetAccountID("one").SetLocale("en").Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
 	code.Directed, code.PairingCommand = true, true
 	if err := errors.Join(deliver(code), deliver(code)); err != nil || len(answers) != 1 || answers[0] != "Linked this chat to \u70b9\u70b9." || collected {
 		t.Fatalf("group pairing failed or was delivered: %v %v %v", answers, collected, err)
@@ -238,8 +241,11 @@ func TestSharedBotRoutesDirectedGroupMessages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := deliver(wire.Inbound{ID: "pair", Peer: "private", Text: second.Code, PairingText: second.Code}); err != nil {
+	if err := deliver(wire.Inbound{ID: "pair", Peer: "private", Text: second.Code, PairingText: second.Code, Respond: code.Respond}); err != nil {
 		t.Fatal(err)
+	}
+	if len(answers) != 2 || answers[1] != "已将此聊天关联到 "+agent.DefaultPersonalAgentName+"。" {
+		t.Fatalf("private pairing used another account's language: %q", answers)
 	}
 	groupSource := wire.InboundSource{Chat: wire.ChatGroup, SenderKind: wire.SenderUser, SenderID: "20", SenderName: "Alice"}
 	for _, message := range []wire.Inbound{
@@ -272,8 +278,8 @@ func TestBotReplacementRetiresPreviousRoutes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, name, err := service.claimPairing(ctx, "123", "old-peer", code.Code, true); err != nil || name == "" {
-		t.Fatalf("pair first bot: %q %v", name, err)
+	if _, ack, err := service.claimPairing(ctx, "123", "old-peer", code.Code, true); err != nil || ack == "" {
+		t.Fatalf("pair first bot: %q %v", ack, err)
 	}
 	route, err := database.ChannelBinding.Query().Where(channelbinding.BotIDEQ("123")).Only(ctx)
 	if err != nil {

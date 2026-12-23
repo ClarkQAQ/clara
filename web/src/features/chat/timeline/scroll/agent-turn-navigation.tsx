@@ -1,3 +1,4 @@
+import { t } from '../../../../shared/i18n'
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import type { AgentTurnGroup } from '../process/agent-turn-groups'
 import { getTimelineViewport } from './chat-scroll'
@@ -127,11 +128,11 @@ export function AgentTurnNavigation({ entries, scroll, onJump }: {
     revealButtons(rail, target)
   }
 
-  return <nav className="turn-navigation" ref={navigation} aria-label="聊天轮次导航" onKeyDown={moveFocus} onBlur={event => {
+  return <nav className="turn-navigation" ref={navigation} aria-label={t('chat.navigation.turns')} onKeyDown={moveFocus} onBlur={event => {
     if (!event.currentTarget.contains(event.relatedTarget)) setFocused(undefined)
   }}>
     {entries.map((entry, index) => {
-      const label = `跳到第 ${index + 1} 轮`
+      const label = t('chat.navigation.jump', { turn: index + 1 })
       return <TooltipButton key={entry.id} label={label} tooltip={entry.prompt || label}
         tooltipDetail={entry.reply} side="right" tabIndex={entry.id === tabStop ? 0 : -1}
         data-turn-id={entry.id} data-visible={visible.has(entry.id) ? '' : undefined}

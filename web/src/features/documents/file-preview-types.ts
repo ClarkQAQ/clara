@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 export type PreviewFile = {sendType?: string; path: string; name: string; directory?: boolean; mime?: string; size?: bigint | number}
 
 export type MediaPreviewKind = 'image' | 'audio' | 'video'
@@ -50,13 +51,13 @@ export function mediaPreviewHint(name: string, mime = ''): MediaPreviewKind | un
 }
 
 const typeLabels: Record<FilePreviewKind, string> = {
-  image: '图片', audio: '音频', video: '视频', text: '文本', markdown: 'Markdown',
-  csv: 'CSV', tsv: 'TSV', docx: 'Word 文档', xlsx: 'Excel 表格', pptx: 'PowerPoint 演示文稿', pdf: 'PDF',
+  get image() { return t('documents.image') }, get audio() { return t('documents.audio') }, get video() { return t('documents.video') }, get text() { return t('documents.text') }, markdown: 'Markdown',
+  csv: 'CSV', tsv: 'TSV', get docx() { return t('documents.word') }, get xlsx() { return t('documents.excel') }, get pptx() { return t('documents.powerpoint') }, pdf: 'PDF',
 }
 
 export function fileTypeLabel(name: string, contentType = '') {
   const kind = filePreviewKind(contentType)
   if (kind && kind !== 'text') return typeLabels[kind]
   const extension = /\.([A-Za-z0-9]{1,12})$/.exec(name)?.[1]
-  return extension?.toUpperCase() ?? (kind ? typeLabels[kind] : '文件')
+  return extension?.toUpperCase() ?? (kind ? typeLabels[kind] : t('documents.file'))
 }

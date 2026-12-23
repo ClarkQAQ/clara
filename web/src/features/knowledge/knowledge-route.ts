@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { appPages, canonicalPagePath, matchPageRoute } from '../../app/routing/app-routes'
 
 type KnowledgeDirectory = 'search' | 'trash'
@@ -27,5 +28,5 @@ export function setPendingKnowledgeEdits(pending: boolean) {
 }
 
 export function confirmKnowledgeNavigation() {
-  return !pendingEditor || window.confirm('此页面仍有尚未同步的编辑。要离开页面吗？')
+  return !pendingEditor || window.confirm(t('knowledge.leave'))
 }

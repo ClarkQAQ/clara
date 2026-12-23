@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { exportArchive } from '../uploads/archives'
 import type { useLibraryNavigation } from './use-library-navigation'
 import { selectable } from './use-library-entries'
@@ -55,7 +56,7 @@ function LibraryListItem({ node, images, title, timezone, pressed, disabled, onC
       <span className="node-item-text">
         <LibraryName name={title} sharing={node.sharing} />
         <small className="node-item-meta">
-          <span>{nodeLabels[node.kind] || '文件'}</span>
+          <span>{nodeLabels[node.kind] || t('documents.file')}</span>
           {exactTime && <span>· <time ref={stamp} dateTime={new Date(node.modifiedAt).toISOString()}
             onPointerEnter={tip.enter} onPointerLeave={tip.leave} onPointerDown={tip.hide}>
             {relativeAccountTime(node.modifiedAt)}
@@ -116,7 +117,7 @@ export function LibraryResults({navigation, menuId, showActions, chat, move}: {
       {canSelect && (
         <label className="library-file-checkbox">
           <Checkbox round={!!preview}
-            aria-label={'选择 ' + title}
+            aria-label={t('library.select', { title })}
             ref={node.id === focusID ? selection.focusCheckbox : undefined}
             checked={selected}
             disabled={selection.busy || chat.busy}
@@ -133,11 +134,11 @@ export function LibraryResults({navigation, menuId, showActions, chat, move}: {
           pressed={togglesSelection ? selected : undefined}
           disabled={disabled} onClick={activate} />}
       <span className="node-row-actions">
-        <TooltipButton className="icon" label={(node.favorite ? '取消收藏 ' : '收藏 ') + title}
+        <TooltipButton className="icon" label={t(node.favorite ? 'library.unfavoriteNamed' : 'library.favoriteNamed', { title })}
           aria-pressed={node.favorite} onClick={() => toggleFavorite(node)}>
           <Star fill={node.favorite ? 'currentColor' : 'none'} />
         </TooltipButton>
-        <TooltipButton className="icon" label={title + ' 的操作'} aria-haspopup="menu"
+        <TooltipButton className="icon" label={t('library.actions', { path: title })} aria-haspopup="menu"
           aria-expanded={menuId === node.id}
           onClick={(e) => showActions(node, e.currentTarget)}><MoreHorizontal /></TooltipButton>
       </span>
@@ -149,12 +150,10 @@ export function LibraryResults({navigation, menuId, showActions, chat, move}: {
       {firstError ? (
         <p role="alert">
           {firstError}{' '}
-          <button className="chip" onClick={refresh}>
-            重试
-          </button>
+          <button className="chip" onClick={refresh}>{t('common.retry')}</button>
         </p>
       ) : !list ? (
-        <div role="status" aria-label="正在加载资料">
+        <div role="status" aria-label={t('library.loadingAssets')}>
           <ul className="node-list" data-layout={layout}><NodeSkeletonRows count={6} /></ul>
         </div>
       ) : (
@@ -172,13 +171,13 @@ export function LibraryResults({navigation, menuId, showActions, chat, move}: {
           ) : (
             <div className="node-empty">
               <Folder />
-              <p>{q.trim() || (!favorites && category !== 'all') || owner || source ? '没有匹配的条目' : favorites ? '暂无收藏' : '暂无条目'}</p>
+              <p>{q.trim() || (!favorites && category !== 'all') || owner || source ? t('library.noResults') : favorites ? t('library.noFavorites') : t('library.empty')}</p>
             </div>
           )}
           {hasMore && <div className="node-continuation">
-            {more ? <span role="status" aria-label="正在加载更多资料" /> : <>
+            {more ? <span role="status" aria-label={t('library.loadingMore')} /> : <>
               {nextError && <span role="alert">{nextError}</span>}
-              <button className="chip" type="button" ref={moreButton} onClick={() => void next()}>{nextError ? '重试' : '加载更多'}</button>
+              <button className="chip" type="button" ref={moreButton} onClick={() => void next()}>{nextError ? t('common.retry') : t('knowledge.loadMore')}</button>
             </>}
             <div ref={sentinel} className="node-list-end" aria-hidden="true" />
           </div>}

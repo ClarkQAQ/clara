@@ -1,7 +1,8 @@
+import { useErrorMessage } from '../../shared/errors/use-error-message'
+import { t } from '../../shared/i18n'
 import { CreditCard } from 'lucide-react'
 import { useState } from 'react'
 import { api } from '../../shared/api/api'
-import { errorMessage } from '../../shared/errors/errors'
 import { formatAccountTime } from '../../shared/lib/account-time'
 import { usePreferences } from '../../shared/preferences/preferences-context'
 import { Dialog } from '../../shared/ui/dialog'
@@ -16,37 +17,37 @@ export function ManagePlan({data: {overview, sub, preferences: p, renewable, aut
 }) {
   const {timezone} = usePreferences()
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useErrorMessage()
   const monthly = renewable?.defaultDuration === 'monthly'
   async function toggle(enabled: boolean) {
     setBusy(true)
-    setError('')
+    setError(undefined)
     try {
       await api.updateBillingPreferences({section: 'renew', preferences: {...p, autoRenew: enabled,
         offerId: renewable ? tierPurchase(renewable).offerId : p.offerId}})
       window.dispatchEvent(new Event('billing-changed'))
-    } catch (reason) {setError(errorMessage(reason))} finally {setBusy(false)}
+    } catch (reason) {setError(reason)} finally {setBusy(false)}
   }
-  return <Dialog title="管理套餐" hideTitle className="manage-plan" close={close} closeDisabled={busy}>
+  return <Dialog title={t('billing.plan.manage')} hideTitle className="manage-plan" close={close} closeDisabled={busy}>
     <CreditCard aria-hidden="true" />
-    <h2>管理套餐</h2>
+    <h2>{t('billing.plan.manage')}</h2>
     <dl>
-      <div><dt>你的套餐</dt><dd>{planLabel(overview) || '未订阅'}</dd></div>
+      <div><dt>{t('billing.plan.yours')}</dt><dd>{planLabel(overview) || t('billing.plan.none')}</dd></div>
       {sub && <>
-        <div><dt>生效时间</dt><dd>{formatAccountTime(sub.startsAt, timezone)}</dd></div>
-        <div><dt>到期时间</dt><dd>{subscriptionEndLabel(sub.endsAt, timezone)}</dd></div>
+        <div><dt>{t('billing.plan.starts')}</dt><dd>{formatAccountTime(sub.startsAt, timezone)}</dd></div>
+        <div><dt>{t('billing.plan.expires')}</dt><dd>{subscriptionEndLabel(sub.endsAt, timezone)}</dd></div>
       </>}
-      {renewable && <div><dt>续费金额</dt><dd>{billingAmountLabel(renewable.price, overview.currency)}{monthly ? ' / 月' : ' · 永久'}</dd></div>}
-      {(autoAvailable || p.autoRenew || renewalStatus) && <div><dt>自动续费</dt><dd>
-        {statusLabels[renewalStatus] ?? '已关闭'}
-        <Switch label="自动续费" visuallyHiddenLabel checked={p.autoRenew} disabled={busy || (!autoAvailable && !p.autoRenew)}
+      {renewable && <div><dt>{t('billing.plan.renewalAmount')}</dt><dd>{t(monthly ? 'billing.plan.monthlyPrice' : 'billing.plan.lifetimePrice', {amount: billingAmountLabel(renewable.price, overview.currency)})}</dd></div>}
+      {(autoAvailable || p.autoRenew || renewalStatus) && <div><dt>{t('billing.plan.autoRenew')}</dt><dd>
+        {statusLabels[renewalStatus] ?? t('billing.status.disabled')}
+        <Switch label={t('billing.plan.autoRenew')} visuallyHiddenLabel checked={p.autoRenew} disabled={busy || (!autoAvailable && !p.autoRenew)}
           onChange={event => void toggle(event.currentTarget.checked)} />
       </dd></div>}
     </dl>
     {error && <p role="alert" className="danger">{error}</p>}
     <div className="dialog-actions">
-      {renewable && <button type="button" className="chip" disabled={busy} onClick={() => buy(tierPurchase(renewable))}>{monthly ? '续费' : '转为永久'}</button>}
-      <button type="button" className="primary" disabled={busy} onClick={viewPlans}>查看套餐</button>
+      {renewable && <button type="button" className="chip" disabled={busy} onClick={() => buy(tierPurchase(renewable))}>{monthly ? t('billing.plan.renew') : t('billing.plan.toLifetime')}</button>}
+      <button type="button" className="primary" disabled={busy} onClick={viewPlans}>{t('billing.plan.view')}</button>
     </div>
   </Dialog>
 }

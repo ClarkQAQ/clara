@@ -1,14 +1,15 @@
+import { t } from '../../shared/i18n'
 import { Sparkles } from 'lucide-react'
 import { FileIcon, FolderIcon } from '../../shared/ui/openai-icons'
 
 export type ShareTarget = {entryId: string}
-export const roleLabel: Record<string, string> = {owner: '所有者', editor: '可编辑', viewer: '可查看'}
+export const roleLabel: Record<string, string> = {get owner() { return t('library.owner') }, get editor() { return t('sharing.editor') }, get viewer() { return t('sharing.viewer') }}
 export const shareRoles = ['viewer', 'editor']
 export function storageKindLabel(kind: string) {
-  if (kind === 'page') return '页面'
-  if (kind === 'skill') return '技能'
-  if (kind === 'memory') return '记忆'
-  return kind === 'folder' ? '文件夹' : '文件'
+  if (kind === 'page') return t('knowledge.page')
+  if (kind === 'skill') return t('knowledge.skill')
+  if (kind === 'memory') return t('knowledge.memory')
+  return kind === 'folder' ? t('documents.folder') : t('documents.file')
 }
 
 export function storageKindIcon(kind: string) {

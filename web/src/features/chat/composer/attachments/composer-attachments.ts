@@ -1,3 +1,4 @@
+import { t } from '../../../../shared/i18n'
 import { filePreviewKind, mediaPreviewHint, type FilePreviewKind } from '../../../documents/file-preview-types'
 import type { ComposerAttachment } from '../home-composer-draft'
 
@@ -34,7 +35,7 @@ const imageExtensions = new Map([
 export function composerAttachmentName(file: Pick<File, 'name' | 'type'>): string {
   const extension = imageExtensions.get(file.type.toLowerCase())
   const filename = file.name.replace(/[\\/\0]/g, '_')
-  const defaultName = extension ? '图片' : '附件'
+  const defaultName = extension ? t('chat.composer.image') : t('chat.composer.attachments')
   const name = filename.trim() && filename !== '.' && filename !== '..' ? filename : defaultName
   if (!extension) return name
 

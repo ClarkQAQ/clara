@@ -1,3 +1,4 @@
+import { locale, t } from '../../../shared/i18n'
 import { Archive, ArchiveRestore, CircleCheck } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useAdminCatalog } from './admin-billing'
@@ -65,8 +66,8 @@ export function AdminSubscriptions({heading}: {heading: AdminHeading}) {
     setToast('')
     if (archive) {
       setConfirmation({
-        title: '归档订阅套餐', label: '归档', danger: true,
-        description: '归档「' + archive.name + '」将停止新开通，已生效的订阅保留至到期。' + (change?.description ?? ''),
+        title: t('admin.plan.archive'), label: t('admin.archive'), danger: true,
+        description: [t('admin.plan.confirmArchive', {name: archive.name}), change?.description].filter(Boolean).join(locale() === 'en' ? ' ' : ''),
         run,
       })
     } else if (change) setConfirmation({...change, run})
@@ -84,15 +85,15 @@ export function AdminSubscriptions({heading}: {heading: AdminHeading}) {
     {notices}
   </>
   return <>
-    {archived ? <PageHeading title="已归档" actions={
-      <button type="button" className="chip" onClick={() => setArchived(false)}><ArrowLeftIcon />返回</button>
+    {archived ? <PageHeading title={t('admin.archived')} actions={
+      <button type="button" className="chip" onClick={() => setArchived(false)}><ArrowLeftIcon />{t('admin.back')}</button>
     } /> : heading(<>
-      <button type="button" className="chip" onClick={() => setArchived(true)}><Archive />已归档</button>
+      <button type="button" className="chip" onClick={() => setArchived(true)}><Archive />{t('admin.archived')}</button>
       <button type="button" className="primary billing-new-plan" disabled={!catalog || !!pending}
-        onClick={() => setEditing('new')}><PlusIcon />新建套餐</button>
+        onClick={() => setEditing('new')}><PlusIcon />{t('admin.plan.new')}</button>
     </>)}
     <PanelStatus {...panel} />
-    {catalog && !plans.length && <p className="subtle">{archived ? '暂无已归档的套餐' : '暂无订阅套餐'}</p>}
+    {catalog && !plans.length && <p className="subtle">{archived ? t('admin.plan.noArchived') : t('admin.plan.empty')}</p>}
     {catalog && <div className="admin-tier-grid" aria-busy={!!pending}>
       {plans.map(plan => {
         const fallback = plan.tiers.find(tier => tier.id === catalog.defaultTierId)
@@ -105,15 +106,15 @@ export function AdminSubscriptions({heading}: {heading: AdminHeading}) {
             {!archived && <PlanStatus plan={plan} isDefault={isDefault} />}
             <div className="admin-tier-controls">
               {archived ? <button type="button" className="chip" disabled={!!pending} onClick={() =>
-                void update(savePlan(catalog, {...plan, archived: false}))}><ArchiveRestore size={16} />恢复</button> : <>
+                void update(savePlan(catalog, {...plan, archived: false}))}><ArchiveRestore size={16} />{t('admin.restore')}</button> : <>
                 <button type="button" className="chip billing-edit-plan" data-plan={plan.id} disabled={!!pending}
-                  onClick={() => setEditing(plan)}>编辑</button>
-                <RowActions label={plan.name + '的操作'} items={[
-                  {id: 'publish', label: plan.published ? '下架' : '上架', disabled: !!pending,
+                  onClick={() => setEditing(plan)}>{t('common.edit')}</button>
+                <RowActions label={t('admin.actions', {name: plan.name})} items={[
+                  {id: 'publish', label: plan.published ? t('admin.plan.unpublish') : t('admin.plan.publish'), disabled: !!pending,
                     action: () => void update(savePlan(catalog, {...plan, published: !plan.published}))},
-                  {id: 'default', label: isDefault ? '取消默认档位' : '设为默认档位', disabled: !!pending,
+                  {id: 'default', label: isDefault ? t('admin.tier.clearDefault') : t('admin.tier.setDefault'), disabled: !!pending,
                     action: () => void save({...catalog, defaultTierId: isDefault ? '' : tier.id})},
-                  {id: 'archive', label: '归档', icon: <Archive />, separated: true, disabled: !!pending,
+                  {id: 'archive', label: t('admin.archive'), icon: <Archive />, separated: true, disabled: !!pending,
                     action: () => void save(savePlan(catalog, {...plan, archived: true, published: false}), undefined, plan)},
                 ]} />
               </>}

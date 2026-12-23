@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import React, { lazy, Suspense, useState } from 'react'
 import { useErrorReporter } from '../../shared/errors/error-provider'
 import { settingsPageSection } from '../../features/settings/settings-route'
@@ -51,7 +52,7 @@ export function WorkspacePages({shell, routes, dockState, page, showPlans, setSh
 
   return <>
     {showPlans && <Suspense><BillingPage close={() => setShowPlans(false)} /></Suspense>}
-    {admin && <Suspense fallback={<section className="page-content settings-content admin-content" role="status">正在读取后台…</section>}><AdminPage section={admin} currentAccount={account.id} onAccount={setAccount} /></Suspense>}
+    {admin && <Suspense fallback={<section className="page-content settings-content admin-content" role="status">{t('app.loadingAdmin')}</section>}><AdminPage section={admin} currentAccount={account.id} onAccount={setAccount} /></Suspense>}
     {settings && settings !== 'archive' && <SettingsPage key={settingsPageSection(settings)} section={settings} openFiles={() => openLibrary('files')} report={report}
       subscriptionName={planName}
       account={account} openSetting={openSettings} updateAccount={setAccount} revokeCurrent={logout}
@@ -65,13 +66,13 @@ export function WorkspacePages({shell, routes, dockState, page, showPlans, setSh
       </LibraryHistory>
     </section>}
     {page === 'spaces' && spaceRoute?.view === 'trash' && <TrashPage returnToLibrary={() => openSpace()} />}
-    {page === 'spaces' && spaceRoute && (spaceRoute.pageId || spaceRoute.view === 'search') && <Suspense fallback={<section className="workspace-page" role="status">正在读取资料空间…</section>}>
+    {page === 'spaces' && spaceRoute && (spaceRoute.pageId || spaceRoute.view === 'search') && <Suspense fallback={<section className="workspace-page" role="status">{t('app.loadingLibrary')}</section>}>
       <KnowledgeChatTargetContext value={setKnowledgeTarget}><KnowledgeSpaceView route={spaceRoute} navigate={openSpace} accountId={account.id} /></KnowledgeChatTargetContext>
     </Suspense>}
     {page==='schedule' && (
       <AutomationsPage viewPlans={viewPlans} item={schedule.items.find(item=>item.id===scheduleID)} draft={taskDraft}
         edit={setTaskDraft} close={()=>setTaskDraft(undefined)} pick={setScheduleID} store={schedule} />)}
-    {page==='calendar' && calendarSection && <Suspense fallback={<section className="workspace-page" role="status">正在读取…</section>}>
+    {page==='calendar' && calendarSection && <Suspense fallback={<section className="workspace-page" role="status">{t('common.loading')}</section>}>
       <CalendarPage date={calendarDate} select={setCalendarDate} view={calendarView}
         setView={setCalendarView} section={calendarSection} choose={openCalendar} />
     </Suspense>}

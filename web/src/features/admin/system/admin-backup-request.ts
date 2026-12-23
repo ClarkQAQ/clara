@@ -1,13 +1,14 @@
+import { t } from '../../../shared/i18n'
 import { checkHttpResponse } from '../../../shared/errors/errors'
 
 export const backupSectionLabels = {
-  accounts: '账号',
-  model_channels: '模型渠道',
-  models: '模型',
-  tool_channels: '工具渠道',
-  runtime_settings: '运行设置',
-  billing_catalog: '订阅与充值配置',
-  log_retention: '日志保留策略',
+  get accounts() { return t('admin.account') },
+  get model_channels() { return t('admin.backup.channels') },
+  get models() { return t('admin.model') },
+  get tool_channels() { return t('admin.tool.channel') },
+  get runtime_settings() { return t('admin.nav.runtime') },
+  get billing_catalog() { return t('admin.backup.plans') },
+  get log_retention() { return t('admin.backup.retention') },
 }
 
 export type BackupSection = keyof typeof backupSectionLabels

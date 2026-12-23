@@ -1,3 +1,4 @@
+import { locale, t } from '../../../../shared/i18n'
 import { useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { CornerDownLeft } from 'lucide-react'
 import { ChipSelect } from '../../../../shared/ui/form-controls'
@@ -125,9 +126,9 @@ function InlineNode({node, onAppend}: {node: Node; onAppend?: Append}) {
   }
 }
 
-const axisNumber = new Intl.NumberFormat('zh-CN', {notation: 'compact', maximumSignificantDigits: 3})
 
 function Plot({chart: {title, kind, labels, values}}: {chart: Chart}) {
+  const axisNumber = new Intl.NumberFormat(locale(), {notation: 'compact', maximumSignificantDigits: 3})
   const id = useId()
   const [active, setActive] = useState(values.length - 1)
   const bar = kind === 'bar'
@@ -221,15 +222,15 @@ function InlineForm({form, onAppend}: {form: Form; onAppend?: Append}) {
     event.preventDefault()
     if (!onAppend) return
     const data = new FormData(event.currentTarget)
-    const lines = [form.prompt?.trim() || form.title || form.submit || '表单']
+    const lines = [form.prompt?.trim() || form.title || form.submit || t('chat.form.title')]
     for (const [i, field] of form.fields.entries()) {
-      const value = field.type === 'multiselect' ? selections[i]?.join('、') : String(data.get(String(i)) ?? '').trim()
+      const value = field.type === 'multiselect' ? selections[i]?.join(locale() === 'en' ? ', ' : '、') : String(data.get(String(i)) ?? '').trim()
       if (field.required && !value) {
         setMissing(i)
         event.currentTarget.querySelector<HTMLInputElement>(`[data-field="${i}"] input`)?.focus()
         return
       }
-      if (value) lines.push(field.label + '：' + value)
+      if (value) lines.push(t('chat.inline.fieldValue', { label: field.label, value }))
     }
     onAppend(lines.join('\n'))
   }}>
@@ -243,19 +244,19 @@ function InlineForm({form, onAppend}: {form: Form; onAppend?: Append}) {
               change={items => {setSelections({...selections, [i]: items}); setMissing(undefined)}} /> :
             <label><span>{name}</span>
               {field.type === 'select' ? <select name={String(i)} required={field.required} defaultValue="">
-                <option value="">请选择</option>
+                <option value="">{t('chat.form.select')}</option>
                 {field.options?.map(option => <option key={option}>{option}</option>)}
               </select> : field.type === 'range' ? <Range field={field} name={String(i)} /> :
                 <input type={field.type} name={String(i)} required={field.required}
                   {...(field.type === 'number' && {min: field.min, max: field.max, step: field.step ?? 'any'})} />}
             </label>}
-          {missing === i && <small role="alert">请填写{field.label}</small>}
+          {missing === i && <small role="alert">{t('chat.form.required', { field: field.label })}</small>}
         </div>
       })}
     </div>
     <div className="inline-ui-actions">
-      <button type="reset">重置</button>
-      <button type="submit" className="primary" disabled={!onAppend}>{form.submit || '填入输入框'}<CornerDownLeft aria-hidden="true" /></button>
+      <button type="reset">{t('chat.form.reset')}</button>
+      <button type="submit" className="primary" disabled={!onAppend}>{form.submit || t('chat.form.insert')}<CornerDownLeft aria-hidden="true" /></button>
     </div>
   </form>
 }

@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useState } from 'react'
 import { createRuleDraft, createTimeRangeDraft, defaultPricingTimezone, type PriceDraft, type RuleDraft, type TimeRangeDraft, type TokenPrices } from './admin-model-pricing-values'
 import { DateTimePicker } from '../../../shared/ui/date/date-time-picker'
@@ -9,12 +10,12 @@ import { TooltipButton } from '../../../shared/ui/tooltip'
 import './admin-model-pricing.css'
 
 const timezones = Intl.supportedValuesOf?.('timeZone') ?? []
-const weekdays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
+const weekdays = () => [t('admin.weekday.mon'), t('admin.weekday.tue'), t('admin.weekday.wed'), t('admin.weekday.thu'), t('admin.weekday.fri'), t('admin.weekday.sat'), t('admin.weekday.sun')]
   .map((label, index) => ({ value: String(index + 1), label }))
 const priceFields = [
-  { key: 'input', label: '输入', name: 'inputPrice', required: true },
-  { key: 'cacheRead', label: '缓存读取（可选）', name: 'cachePrice', required: false },
-  { key: 'output', label: '输出', name: 'outputPrice', required: true },
+  { key: 'input', get label() { return t('admin.pricing.input') }, name: 'inputPrice', required: true },
+  { key: 'cacheRead', get label() { return t('admin.pricing.cache') }, name: 'cachePrice', required: false },
+  { key: 'output', get label() { return t('admin.pricing.output') }, name: 'outputPrice', required: true },
 ] as const
 
 function timezoneOptionLabel(timezone: string, now: Date) {
@@ -57,16 +58,16 @@ function RuleTimeRanges({ ranges, ruleIndex, change }: {
     change(ranges.map(range => range.id === id ? { ...range, ...values } : range))
   }
   return <>
-    {ranges.map((range, index) => <div className="model-price-time-range" key={range.id} role="group" aria-label={`时间段 ${index + 1}`}>
-      <DateTimePicker mode="time" label="开始时间" required value={range.startTime}
+    {ranges.map((range, index) => <div className="model-price-time-range" key={range.id} role="group" aria-label={t('admin.pricing.range', {index: index + 1})}>
+      <DateTimePicker mode="time" label={t('admin.startTime')} required value={range.startTime}
         onChange={startTime => editRange(range.id, { startTime })} />
-      <DateTimePicker mode="time" label={range.endTime && range.startTime && range.endTime < range.startTime ? '结束时间（次日）' : '结束时间'}
+      <DateTimePicker mode="time" label={range.endTime && range.startTime && range.endTime < range.startTime ? t('admin.pricing.nextDay') : t('admin.endTime')}
         required value={range.endTime} onChange={endTime => editRange(range.id, { endTime })} />
-      {ranges.length > 1 && <TooltipButton className="icon danger" tooltip="移除时间段" label={`移除计价区间 ${ruleIndex + 1} 的时间段 ${index + 1}`}
+      {ranges.length > 1 && <TooltipButton className="icon danger" tooltip={t('admin.pricing.removeRange')} label={t('admin.pricing.removeRangeAt', {period: ruleIndex + 1, range: index + 1})}
         onClick={() => change(ranges.filter(item => item.id !== range.id))}><TrashIcon aria-hidden="true" /></TooltipButton>}
     </div>)}
     <button type="button" className="chip" onClick={() => change([...ranges, createTimeRangeDraft()])}>
-      <PlusIcon aria-hidden="true" />添加时间段
+      <PlusIcon aria-hidden="true" />{t('admin.pricing.addRange')}
     </button>
   </>
 }
@@ -94,39 +95,39 @@ export function ModelPriceEditor({ currency, draft, change }: {
   }
 
   return <>
-    <SettingsGroup className="config-section admin-form-group" title="每百万 token 单价" headingLevel="h3"
-      actions={<Switch label="配置单价" checked={draft.enabled} onChange={event => change({ ...draft, enabled: event.target.checked })} />}>
+    <SettingsGroup className="config-section admin-form-group" title={t('admin.pricing.million')} headingLevel="h3"
+      actions={<Switch label={t('admin.pricing.configure')} checked={draft.enabled} onChange={event => change({ ...draft, enabled: event.target.checked })} />}>
       {draft.enabled && <>
-        {currency && <small>计价币种 {currency}</small>}
-        <label>默认价格名称
+        {currency && <small>{t('admin.pricing.currency')} {currency}</small>}
+        <label>{t('admin.pricing.defaultName')}
           <input value={draft.name} required onChange={event => change({ ...draft, name: event.target.value })} />
         </label>
         <TokenPriceFields prices={draft} change={values => change({ ...draft, ...values })} base />
       </>}
     </SettingsGroup>
-    {draft.enabled && <SettingsGroup className="config-section admin-form-group" title="周期价格" headingLevel="h3" actions={
+    {draft.enabled && <SettingsGroup className="config-section admin-form-group" title={t('admin.pricing.recurring')} headingLevel="h3" actions={
         <button type="button" className="chip" onClick={() => change({ ...draft, rules: [...draft.rules, createRuleDraft()] })}>
-          <PlusIcon aria-hidden="true" />添加区间
+          <PlusIcon aria-hidden="true" />{t('admin.pricing.addPeriod')}
         </button>
     }>
       {draft.rules.length > 0 && <>
         <div className="model-price-timezone">
-          <span className="field-label">计价时区</span>
-          <AsyncSelect label="计价时区" selected={{ value: draft.timezone, label: draft.timezone }}
-            placeholder="选择时区" sourceKey="pricing-timezones" load={searchTimezones}
+          <span className="field-label">{t('admin.pricing.timezone')}</span>
+          <AsyncSelect label={t('admin.pricing.timezone')} selected={{ value: draft.timezone, label: draft.timezone }}
+            placeholder={t('admin.pricing.selectTimezone')} sourceKey="pricing-timezones" load={searchTimezones}
             change={option => change({ ...draft, timezone: option.value })} />
         </div>
-        {draft.rules.map((rule, index) => <div className="model-price-rule" key={rule.id} role="group" aria-label={`计价区间 ${index + 1}`}>
+        {draft.rules.map((rule, index) => <div className="model-price-rule" key={rule.id} role="group" aria-label={t('admin.pricing.period', {index: index + 1})}>
           <div className="config-heading">
-            <ChipSelect label="星期" options={weekdays} value={rule.weekdays.map(String)}
+            <ChipSelect label={t('admin.pricing.weekdays')} options={weekdays()} value={rule.weekdays.map(String)}
               change={days => editRule(rule.id, { weekdays: days.map(Number) })} />
-            <button type="button" className="icon danger" title="移除区间" aria-label={`移除计价区间 ${index + 1}`}
+            <button type="button" className="icon danger" title={t('admin.pricing.remove')} aria-label={t('admin.pricing.removePeriod', {index: index + 1})}
               onClick={() => change({ ...draft, rules: draft.rules.filter(item => item.id !== rule.id) })}><TrashIcon /></button>
           </div>
-          <label>区间名称
+          <label>{t('admin.pricing.periodName')}
             <input value={rule.name} required onChange={event => editRule(rule.id, { name: event.target.value })} />
           </label>
-          <Switch label="全天" checked={rule.allDay} onChange={event => editRule(rule.id, { allDay: event.target.checked })} />
+          <Switch label={t('admin.pricing.allDay')} checked={rule.allDay} onChange={event => editRule(rule.id, { allDay: event.target.checked })} />
           {!rule.allDay && <RuleTimeRanges ranges={rule.timeRanges} ruleIndex={index}
             change={timeRanges => editRule(rule.id, { timeRanges })} />}
           <TokenPriceFields prices={rule} change={values => editRule(rule.id, values)} />

@@ -4,11 +4,11 @@ import { calendarRange, type CalendarView } from './calendar-date'
 import { CalendarEntryKind, CalendarListScope, CalendarTaskState } from '../../rpc/cloud/v1/calendar_pb'
 
 export const reminderFilters = {
-  all: '全部',
-  today: '今天',
-  open: '未完成',
-  completed: '已完成',
-  overdue: '已过期',
+  all: 'common.all',
+  today: 'common.today',
+  open: 'calendar.open',
+  completed: 'common.state.completed',
+  overdue: 'calendar.overdue',
 } as const
 
 export type ReminderFilter = keyof typeof reminderFilters

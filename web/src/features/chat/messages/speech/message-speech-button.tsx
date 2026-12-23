@@ -1,3 +1,4 @@
+import { t } from '../../../../shared/i18n'
 import { LoaderCircle } from 'lucide-react'
 import type { MessageSpeechPhase } from './message-speech'
 import { SpeakerIcon, StopIcon } from '../../../../shared/ui/openai-icons'
@@ -9,7 +10,7 @@ export type MessageSpeechAction = {phase: MessageSpeechPhase; onClick: () => voi
 export function MessageSpeechButton({ phase, onClick, inMenu }: MessageSpeechAction & {inMenu?: boolean}) {
   const loading = phase === 'loading'
   const playing = phase === 'playing'
-  const label = loading ? '取消朗读' : playing ? '停止朗读' : '朗读'
+  const label = loading ? t('chat.speech.cancel') : playing ? t('chat.speech.stop') : t('chat.speech.start')
 
   if (inMenu) return <button type="button" className="nav-row message-speech" data-speech-phase={phase}
     aria-busy={loading || undefined} onClick={onClick}>

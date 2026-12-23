@@ -1,6 +1,8 @@
+import { useErrorMessage } from '../../shared/errors/use-error-message'
+import { LanguageSelect } from '../../shared/i18n/language-select'
+import { t } from '../../shared/i18n'
 import { useId, useMemo, useState } from 'react'
 import { SearchSelect } from '../../shared/ui/dropdown'
-import { errorMessage } from '../../shared/errors/errors'
 import { usePreferences } from '../../shared/preferences/preferences-context'
 import { usePwaUpdateGuard } from '../../app/pwa/pwa-context'
 import { SettingRow, SettingsGroup } from '../../shared/ui/forms/settings-components'
@@ -8,30 +10,35 @@ import { timezoneOptions } from '../../shared/lib/timezone-options'
 
 export function GeneralSettings() {
   const id = useId()
-  const { timezone, savedTimezone, timezoneReady, timezoneSaving, setTimezone } = usePreferences()
+  const languageId = useId()
+  const { language, timezone, savedTimezone, timezoneReady, timezoneSaving, setTimezone } = usePreferences()
   const [draft, setDraft] = useState('')
-  const [issue, setIssue] = useState('')
+  const [issue, setError] = useErrorMessage()
   const options = useMemo(() => timezoneOptions(savedTimezone), [savedTimezone])
   const selected = draft || savedTimezone
-  usePwaUpdateGuard({ busy: timezoneSaving, dirty: !!draft })
+  usePwaUpdateGuard({ busy: timezoneSaving || !!language?.saving, dirty: !!draft })
 
   async function save(value: string) {
     setDraft(value)
-    setIssue('')
+    setError(undefined)
     try {
       await setTimezone(value)
       setDraft('')
-    } catch (reason) { setIssue(errorMessage(reason)) }
+    } catch (reason) { setError(reason) }
   }
 
   return <SettingsGroup>
-    <SettingRow label="时区" controlId={id} description={issue ? <span role="alert">{issue}</span>
-      : timezone !== savedTimezone ? `当前浏览器的时区显示暂用 ${timezone}。` : undefined}>
-      {timezoneSaving && <span className="subtle" role="status">正在保存…</span>}
-      <SearchSelect id={id} label="时区" placeholder="选择时区" options={options}
+    <SettingRow label={t('common.language')} controlId={languageId}>
+      {language?.saving && <span className="subtle" role="status">{t('common.saving')}</span>}
+      <LanguageSelect id={languageId} disabled={!language?.ready || language.saving} onSelect={language?.save} />
+    </SettingRow>
+    <SettingRow label={t('settings.timezone')} controlId={id} description={issue ? <span role="alert">{issue}</span>
+      : timezone !== savedTimezone ? t('settings.timezoneFallback', { timezone }) : undefined}>
+      {timezoneSaving && <span className="subtle" role="status">{t('common.saving')}</span>}
+      <SearchSelect id={id} label={t('settings.timezone')} placeholder={t('settings.selectTimezone')} options={options}
         selected={timezoneReady ? { value: selected, label: selected } : undefined} disabled={!timezoneReady || timezoneSaving}
         change={option => void save(option.value)} />
-      {issue && <button type="button" className="chip" onClick={() => void save(draft)}>重试</button>}
+      {issue && <button type="button" className="chip" onClick={() => void save(draft)}>{t('common.retry')}</button>}
     </SettingRow>
   </SettingsGroup>
 }
