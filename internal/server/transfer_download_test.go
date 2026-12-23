@@ -70,6 +70,13 @@ func TestTransferDownloadKeepsScopeAndReadMetadata(t *testing.T) {
 		t.Fatal(err)
 	}
 	memory := prepareTestDownload(t, fixture, "one", `{"target":{"kind":"memory"},"purpose":"read"}`)
+	if memory.DefaultText != "" {
+		t.Fatal("memory received default instructions")
+	}
+	download := prepareTestDownload(t, fixture, "one", `{"target":{"kind":"instructions"},"purpose":"download"}`)
+	if download.DefaultText != "" {
+		t.Fatal("file download included editor defaults")
+	}
 	text := fixture.request(t, "", http.MethodGet, memory.URL, nil, http.StatusOK)
 	if text.Body.String() != "private note" || text.Header().Get("ETag") != `"`+memory.Revision+`"` || text.Header().Get("Content-Type") != "text/plain; charset=utf-8" || text.Header().Get("Content-Disposition") != "" {
 		t.Fatalf("read ticket = %q %v", text.Body, text.Header())

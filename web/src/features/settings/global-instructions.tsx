@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { readResource, uploadResource } from '../../shared/api/transfers'
 import { checkLibraryResponse } from '../library/library-api'
 import { useErrorReporter } from '../../shared/errors/error-provider'
@@ -24,6 +24,7 @@ type MarkdownSettingsEditorProps = {
 export function MarkdownSettingsEditor({ resource, project, title, placeholder, saveLabel = '保存', disabled, dialog = false, label = title, actionLabel = '管理' }: MarkdownSettingsEditorProps) {
   const report = useErrorReporter()
   const id = useId()
+  const textarea = useRef<HTMLTextAreaElement>(null)
   const [saved, setSaved] = useState<Awaited<ReturnType<typeof readResource>>>()
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
@@ -35,6 +36,7 @@ export function MarkdownSettingsEditor({ resource, project, title, placeholder, 
   usePwaUpdateGuard({dirty: !!saved && draft !== saved.text, busy})
 
   const kind = resource === 'project-instructions' ? 'project_instructions' : resource
+  const defaultText = saved?.defaultText
 
   useEffect(() => {
     const controller = new AbortController()
@@ -42,9 +44,8 @@ export function MarkdownSettingsEditor({ resource, project, title, placeholder, 
     void readResource({kind, project}, signal).then(value => {
         if (!signal.aborted) {
           setSaved(value)
-          setDraft(value.text)
+          edit(value.text)
           setStale(false)
-          setStatus('')
         }
       }).catch(reason => {
         if (!signal.aborted) {
@@ -54,6 +55,11 @@ export function MarkdownSettingsEditor({ resource, project, title, placeholder, 
       })
     return () => controller.abort()
   }, [kind, loadAttempt, project, report])
+
+  function edit(text: string) {
+    setDraft(text)
+    setStatus('')
+  }
 
   async function save() {
     if (busy || disabled || stale || !saved || draft === saved.text) return
@@ -85,13 +91,20 @@ export function MarkdownSettingsEditor({ resource, project, title, placeholder, 
     {saved === undefined ? loadFailed ? <button type="button" className="chip" onClick={reload}>重新加载</button> :
       <p className="subtle" role="status">正在读取 {title}…</p> :
       <form className="work-form" onSubmit={event => { event.preventDefault(); void save() }}>
-        <RoundedTextarea aria-label={title} spellCheck={false}
+        <RoundedTextarea ref={textarea} aria-label={title} spellCheck={false}
           placeholder={placeholder} value={draft} readOnly={busy || disabled}
-          onChange={event => { setDraft(event.target.value); setStatus('') }} />
+          onChange={event => edit(event.target.value)} />
         <div className="library-editor-actions">
           <span className="subtle" role="status">{stale ? '此文件已有新版本。可先复制草稿，再载入最新版本。' : status}</span>
           {stale ? <button type="button" className="chip" onClick={reload}>载入最新版本</button> :
-            <button type="submit" className="primary" disabled={busy || disabled || draft === saved.text}>{busy ? '保存中…' : saveLabel}</button>}
+            <div className="dialog-actions">
+              {defaultText !== undefined && <button type="button" className="chip" disabled={busy || disabled || draft === defaultText}
+                onClick={() => {
+                  edit(defaultText)
+                  textarea.current?.scrollTo(0, 0)
+                }}>恢复默认</button>}
+              <button type="submit" className="primary" disabled={busy || disabled || draft === saved.text}>{busy ? '保存中…' : saveLabel}</button>
+            </div>}
         </div>
       </form>}
   </>

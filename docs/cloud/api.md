@@ -30,6 +30,8 @@ For an HTTP automation inbox, `inbox_bytes` applies to the full JSON body. A lar
 
 ### Library transfers
 
+For `POST /api/transfers/downloads` with `purpose: "read"`, targets `instructions` (conversation Agent) and `resident_instructions` (personal Agent) include the new-account template in `defaultText`. The download URL and revision refer to the saved file. To restore the template, upload it with the saved file's revision.
+
 Pass the opaque `next_page_token` from `ListTrash` back as `page_token` to continue even if the previous page’s last entry was restored or purged.
 
 `PagesService` takes a parent folder ID on creation and a stable page ID for later operations. `WatchPage` streams changes and the caller's effective role in presence frames. Pages, memories and skill directories use the same grants as ordinary files and folders.

@@ -110,6 +110,7 @@ type DownloadGrant = ImagePreview & {
   revision: string
   contentType: string
   size: number
+  defaultText?: string
 }
 
 export async function prepareDownload(target: TransferTarget, purpose: 'download' | 'read' | 'preview', signal?: AbortSignal) {
@@ -136,6 +137,7 @@ export async function readResource(target: TransferTarget, signal?: AbortSignal)
   checkHttpResponse(response, '无法读取文件')
   return {
     text: await response.text(),
+    defaultText: grant.defaultText,
     revision: grant.revision ? '"' + grant.revision + '"' : null,
   }
 }

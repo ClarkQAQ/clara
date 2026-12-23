@@ -15,6 +15,16 @@ var defaultChatInstructions []byte
 //go:embed defaults/agent.md
 var defaultAgentInstructions []byte
 
+var instructionDefaults = map[Scope][]byte{
+	Instructions:         defaultChatInstructions,
+	ResidentInstructions: defaultAgentInstructions,
+}
+
+// DefaultInstructions returns the new-account template for an instruction scope.
+func DefaultInstructions(scope Scope) string {
+	return string(instructionDefaults[scope])
+}
+
 // WriteAccountWithDefaults creates a new account and its default files in one
 // transaction. The callback returns an empty ID when it uses an existing account.
 func (s *Store) WriteAccountWithDefaults(ctx context.Context, create func(*ent.Tx) (string, error)) error {
@@ -42,8 +52,8 @@ func (s *Store) AccountDefaults(ctx context.Context) (addDefaults func(*ent.Tx, 
 				path  string
 				body  []byte
 			}{
-				{Instructions, InstructionsPath, defaultChatInstructions},
-				{ResidentInstructions, InstructionsPath, defaultAgentInstructions},
+				{Instructions, InstructionsPath, instructionDefaults[Instructions]},
+				{ResidentInstructions, InstructionsPath, instructionDefaults[ResidentInstructions]},
 				{HomeGreetings, HomeGreetingsPath, defaultHomeGreetings},
 			} {
 				if err := s.Scope(item.scope).writeDefaultFile(ctx, tx, account, item.path, item.body, fileEntry{}, &uploads); err != nil {
