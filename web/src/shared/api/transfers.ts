@@ -142,9 +142,9 @@ export async function readResource(target: TransferTarget, signal?: AbortSignal)
   }
 }
 
-export async function downloadResource(target: TransferTarget) {
-  const grant = await prepareDownload(target, 'download')
-  downloadURL(grant.url, target.name)
+export async function downloadResource(target: TransferTarget, signal?: AbortSignal) {
+  const grant = await prepareDownload(target, 'download', signal)
+  if (!signal?.aborted) downloadURL(grant.url, target.name)
 }
 
 export function downloadURL(url: string, name = '') {

@@ -29,7 +29,7 @@ export default function ProposalCard({ proposal, report, feedback, files }: {
         <Action label="查看完整计划" onClick={() => setFull(true)}><Maximize2 /></Action>
       </div></header>
       <div className="proposal-preview" onClick={event => {
-        if (!(event.target as HTMLElement).closest('.turn-file-link')) setFull(true)
+        if (!(event.target as HTMLElement).closest('a, .turn-file-link')) setFull(true)
       }}><Markdown text={proposal.markdown} files={files} report={report} /></div>
     </section>
     {proposal.after && <Markdown text={proposal.after} files={files} report={report} />}

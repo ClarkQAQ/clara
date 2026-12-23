@@ -1,4 +1,4 @@
-import { isConversationFile, libraryRequest, type ImagePreview } from '../../shared/api/transfers'
+import { isConversationFile, libraryRequest, type FilePreviewGrant, type ImagePreview } from '../../shared/api/transfers'
 import { checkHttpResponse, DisplayError, reasonMessage } from '../../shared/errors/errors'
 import { libraryFilePathID } from './library-id'
 
@@ -91,8 +91,15 @@ export function projectAttachment(file: {path: string; directory: boolean; entry
     ? libraryAttachment({id: file.entryId, path: file.path, name, kind: 'folder'})
     : {path: file.path, name}
 }
-export function openLibraryFile(id: string) {
-  window.dispatchEvent(new CustomEvent('clara:open-file', { detail: id }))
+export type LibraryFileSelection = {id: string; node?: LibraryNode; grant?: FilePreviewGrant}
+
+export function openLibraryFile(file: string | LibraryNode, grant?: FilePreviewGrant) {
+  const detail: LibraryFileSelection = typeof file === 'string' ? {id: file} : {id: file.id, node: file, grant}
+  window.dispatchEvent(new CustomEvent('clara:open-file', { detail }))
+}
+
+export function openLibraryFolder(id: string) {
+  window.dispatchEvent(new CustomEvent('clara:open-folder', { detail: id }))
 }
 export function notifyLibraryChanged() {
   window.dispatchEvent(new Event('clara:library-changed'))
@@ -114,7 +121,7 @@ export async function openLibraryFilePath(path: string, signal?: AbortSignal) {
 
 export async function openLibraryFolderPath(path: string, signal?: AbortSignal) {
   const id = await libraryPathID(path, signal)
-  if (!signal?.aborted) window.dispatchEvent(new CustomEvent('clara:open-folder', { detail: id }))
+  if (!signal?.aborted) openLibraryFolder(id)
 }
 
 export async function libraryTrail(id: string, signal: AbortSignal, known?: LibraryNode): Promise<LibraryNode[]> {

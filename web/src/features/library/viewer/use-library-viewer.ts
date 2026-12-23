@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { errorMessage } from '../../../shared/errors/errors'
 import { libraryFileID } from '../library-id'
-import { libraryJSON, type LibraryNode } from '../library-nodes'
+import { libraryJSON, type LibraryFileSelection, type LibraryNode } from '../library-nodes'
 
 function fileURL(id: string) {
   const url = new URL(location.href)
@@ -37,7 +37,7 @@ export function useFileConversations(id: string, referenceRevision?: bigint) {
 }
 
 export function useLibraryViewer() {
-  const [selection, setSelection] = useState(() => ({id: currentFileID()}))
+  const [selection, setSelection] = useState<LibraryFileSelection>(() => ({id: currentFileID()}))
   const currentSelection = useRef(selection)
   const {id} = selection
   const [node, updateNode] = useState<LibraryNode>()
@@ -52,31 +52,30 @@ export function useLibraryViewer() {
     updateDirty(value)
   }, [selection])
   const confirmLeave = useCallback(() => !dirtyRef.current || window.confirm('放弃尚未保存的更改？'), [])
-  const reset = useCallback((id: string) => {
-    const next = {id}
+  const reset = useCallback((next: LibraryFileSelection) => {
     currentSelection.current = next
     dirtyRef.current = false
-    updateNode(undefined)
+    updateNode(next.node)
     updateDirty(false)
     setSelection(next)
   }, [])
   const suspend = () => {
     if (!confirmLeave()) return false
-    reset('')
+    reset({id: ''})
     return true
   }
-  const restore = () => reset(currentFileID())
+  const restore = () => reset({id: currentFileID()})
   const close = useCallback(() => {
     if (!confirmLeave()) return false
     history.replaceState(history.state, '', fileURL(''))
-    reset('')
+    reset({id: ''})
     return true
   }, [confirmLeave, reset])
   useEffect(() => {
     function open(e: Event) {
-      const next = libraryFileID((e as CustomEvent<string>).detail)
-      if (!next || next === id || !confirmLeave()) return
-      history.pushState(history.state, '', fileURL(next))
+      const next = (e as CustomEvent<LibraryFileSelection>).detail
+      if (!libraryFileID(next.id) || next.id === id || !confirmLeave()) return
+      history.pushState(history.state, '', fileURL(next.id))
       reset(next)
     }
     function pop() {
@@ -86,7 +85,7 @@ export function useLibraryViewer() {
         history.pushState(history.state, '', fileURL(id))
         return
       }
-      reset(next)
+      reset({id: next})
     }
     window.addEventListener('clara:open-file', open)
     window.addEventListener('popstate', pop)
@@ -104,5 +103,5 @@ export function useLibraryViewer() {
     window.addEventListener('beforeunload', unload)
     return () => window.removeEventListener('beforeunload', unload)
   }, [dirty])
-  return { id, node, setNode, dirty, setDirty, close, suspend, restore }
+  return { id, node, grant: selection.grant, setNode, dirty, setDirty, close, suspend, restore }
 }

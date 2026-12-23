@@ -42,6 +42,7 @@ export function LibraryFileView({
   const detailsLabel = memory ? '记忆详情' : '文件详情'
   const shareLabel = libraryShareLabel(node)
   useEffect(() => {
+    if (node) return
     const controller = new AbortController()
     setIssue('')
     void libraryJSON<LibraryNode>('entry', { id }, { signal: controller.signal })
@@ -52,7 +53,7 @@ export function LibraryFileView({
         if (!controller.signal.aborted) setIssue(errorMessage(e))
       })
     return () => controller.abort()
-  }, [id, attempt, setNode])
+  }, [id, node, attempt, setNode])
   function closeDetails() {
     setDetails(false)
     titleButton.current?.focus({preventScroll: true})
@@ -145,6 +146,7 @@ export function LibraryFileView({
             </div>
           ) : (
             <InlineFilePreview
+              initialGrant={viewer.grant}
               toolbar={toolbar}
               saving={saving}
               actions={editActions}
