@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api } from '../../shared/api/api'
 import { accountName, accountReferenceLabel, nostrIdentity } from '../../shared/lib/account-identity'
@@ -27,20 +28,20 @@ export function AccountInfo({account,close}: {account:AccountReference;close:()=
     }
   },account.id)
   const current=panel.data
-  return <Dialog title="账号信息" close={close} className="admin-detail">
+  return <Dialog title={t('admin.account.info')} close={close} className="admin-detail">
     <PanelStatus {...panel} />
     <SettingsGroup>
       <dl className="log-fields">
-        <dt>显示名称</dt><dd>{current ? accountName(current) : accountReferenceLabel(account)}</dd>
-        <dt>账号 ID</dt><dd>{account.id}</dd>
+        <dt>{t('admin.account.displayName')}</dt><dd>{current ? accountName(current) : accountReferenceLabel(account)}</dd>
+        <dt>{t('admin.account.id')}</dt><dd>{account.id}</dd>
         {current && <>
-          {current.email && <><dt>邮箱</dt><dd>{current.email}</dd></>}
-          {current.nostrPubkey && <><dt>Nostr 公钥</dt><dd>{nostrIdentity(current.nostrPubkey)}</dd></>}
-          <dt>角色</dt><dd><StatusLabel>{current.admin ? '管理员' : '普通账号'}</StatusLabel></dd>
-          <dt>状态</dt><dd><StatusLabel tone={current.disabled ? 'warning' : 'success'}>{current.disabled ? '已停用' : '已启用'}</StatusLabel></dd>
-          <dt>创建时间</dt><dd>{formatAccountTime(current.createdAt, timezone)}</dd>
+          {current.email && <><dt>{t('admin.account.address')}</dt><dd>{current.email}</dd></>}
+          {current.nostrPubkey && <><dt>{t('admin.account.nostr')}</dt><dd>{nostrIdentity(current.nostrPubkey)}</dd></>}
+          <dt>{t('admin.account.role')}</dt><dd><StatusLabel>{current.admin ? t('admin.account.admin') : t('admin.account.member')}</StatusLabel></dd>
+          <dt>{t('common.status')}</dt><dd><StatusLabel tone={current.disabled ? 'warning' : 'success'}>{current.disabled ? t('admin.disabled') : t('admin.enabled')}</StatusLabel></dd>
+          <dt>{t('admin.created')}</dt><dd>{formatAccountTime(current.createdAt, timezone)}</dd>
         </>}
-        {current === null && <><dt>状态</dt><dd><StatusLabel tone="warning">已删除账号</StatusLabel></dd></>}
+        {current === null && <><dt>{t('common.status')}</dt><dd><StatusLabel tone="warning">{t('admin.account.deleted')}</StatusLabel></dd></>}
       </dl>
     </SettingsGroup>
   </Dialog>

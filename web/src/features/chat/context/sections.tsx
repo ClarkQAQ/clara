@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useState, type ReactNode } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { type Metric } from './metrics'
@@ -39,6 +40,6 @@ export function Disclosure({label, meta, kind, children, open, onToggle}: {
 export function DetailBody({text, truncated}: {text: string; truncated: boolean}) {
   return <>
     {text && <pre>{text}</pre>}
-    {truncated && <p className="context-note">内容已截断。</p>}
+    {truncated && <p className="context-note">{t('chat.prompts.truncated')}</p>}
   </>
 }

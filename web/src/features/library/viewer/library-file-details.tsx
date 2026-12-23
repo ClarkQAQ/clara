@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import type { useFileConversations } from './use-library-viewer'
 import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
@@ -6,7 +7,7 @@ import { fileTypeLabel } from '../../documents/file-preview-types'
 import { formatBytes } from '../../../shared/lib/format-bytes'
 import { usePreferences } from '../../../shared/preferences/preferences-context'
 import { roleLabel } from '../../sharing/share-target'
-import { libraryTrail, nodeLabels, librarySourceLabels, unknownLibraryOwner, type LibraryNode } from '../library-nodes'
+import { libraryTrail, nodeLabels, librarySourceLabels, type LibraryNode } from '../library-nodes'
 
 export function LibraryFileDetails({node, title, detailsLabel, skillSize, refs, refIssue, openChat, closeDetails}: {
   node: LibraryNode
@@ -18,20 +19,21 @@ export function LibraryFileDetails({node, title, detailsLabel, skillSize, refs, 
 } & ReturnType<typeof useFileConversations>) {
   const { timezone } = usePreferences()
   const detailsHeading = useRef<HTMLHeadingElement>(null)
-  const [locationLabel, setLocationLabel] = useState('')
+  const [folders, setFolders] = useState<string[] | null>()
+  const locationLabel = node.hidden ? t('library.currentChat') : folders === null ? t('library.locationError')
+    : folders ? [t('app.library'), ...folders].join(' / ') : ''
   useEffect(() => { detailsHeading.current?.focus({preventScroll: true}) }, [])
   useEffect(() => {
     const controller = new AbortController()
-    setLocationLabel('')
-    if (node.hidden) setLocationLabel('当前会话')
-    else
+    setFolders(undefined)
+    if (!node.hidden)
       void libraryTrail(node.id, controller.signal, node)
         .then((trail) => {
           if (!controller.signal.aborted)
-            setLocationLabel(['资料空间', ...trail.slice(0, -1).map((item) => item.name)].join(' / '))
+            setFolders(trail.slice(0, -1).map(item => item.name))
         })
         .catch(() => {
-          if (!controller.signal.aborted) setLocationLabel('无法读取位置')
+          if (!controller.signal.aborted) setFolders(null)
         })
     return () => controller.abort()
   }, [node])
@@ -39,7 +41,7 @@ export function LibraryFileDetails({node, title, detailsLabel, skillSize, refs, 
     <aside className="node-details" aria-labelledby="library-file-details">
       <header>
         <h2 ref={detailsHeading} id="library-file-details" tabIndex={-1}>{detailsLabel}</h2>
-        <button className="icon" aria-label="关闭详情" onClick={closeDetails}>
+        <button className="icon" aria-label={t('library.closeDetails')} onClick={closeDetails}>
           <X />
         </button>
       </header>
@@ -48,40 +50,40 @@ export function LibraryFileDetails({node, title, detailsLabel, skillSize, refs, 
       <dl>
         {node.source && (
           <>
-            <dt>来源</dt>
+            <dt>{t('library.source')}</dt>
             <dd>{librarySourceLabels[node.source] || node.source}</dd>
           </>
         )}
-        <dt>类型</dt>
+        <dt>{t('library.type')}</dt>
         <dd>
           {node.kind === 'memory'
-            ? '长期记忆'
+            ? t('library.memory')
             : node.kind === 'skill' ? nodeLabels.skill : fileTypeLabel(node.name, node.mime)}
         </dd>
-        <dt>最近更新</dt>
+        <dt>{t('library.updated')}</dt>
         <dd>{formatAccountTime(node.modifiedAt, timezone)}</dd>
-        <dt>创建时间</dt>
+        <dt>{t('common.createdAt')}</dt>
         <dd>{formatAccountTime(node.createdAt, timezone)}</dd>
-        <dt>所有者</dt>
-        <dd>{node.ownerName || unknownLibraryOwner}</dd>
-        <dt>大小</dt>
+        <dt>{t('library.owner')}</dt>
+        <dd>{node.ownerName || t('library.unknownOwner')}</dd>
+        <dt>{t('library.size')}</dt>
         <dd>{node.kind==='skill' && skillSize===undefined?'…':formatBytes(BigInt(skillSize ?? node.size ?? 0))}</dd>
-        <dt>你的权限</dt>
+        <dt>{t('library.permission')}</dt>
         <dd>{roleLabel[node.role] || node.role}</dd>
       </dl>
-      <h3>引用此文件的会话</h3>
+      <h3>{t('library.references')}</h3>
       {refIssue ? (
         <p role="alert">{refIssue}</p>
       ) : !refs ? (
-        <p>正在读取…</p>
+        <p>{t('common.loading')}</p>
       ) : refs.length ? (
         refs.map((r) => (
           <button key={r.id} className="nav-row" onClick={() => openChat(r.id)}>
-            {r.title || '会话'}
+            {r.title || t('library.chat')}
           </button>
         ))
       ) : (
-        <p>暂无引用</p>
+        <p>{t('library.noReferences')}</p>
       )}
     </aside>
   )

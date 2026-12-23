@@ -63,17 +63,22 @@ func TestOIDCFirstAccountIsAdministrator(t *testing.T) {
 	if err != nil || zone.String() != "Asia/Kathmandu" {
 		t.Fatalf("initial account time zone = %v, %v", zone, err)
 	}
-	conversation := objects.Scope(blob.Instructions)
-	if body, err := conversation.Read(t.Context(), account.ID, blob.InstructionsPath); err != nil || !strings.HasPrefix(string(body), "# Personal Agent Configuration\n") {
-		t.Fatalf("initial conversation instructions missing: %v", err)
+	instructions := []struct {
+		scope blob.Scope
+		saved string
+	}{
+		{blob.Instructions, "Custom conversation instructions"},
+		{blob.ResidentInstructions, ""},
 	}
-	resident := objects.Scope(blob.ResidentInstructions)
-	body, revision, err := resident.ReadVersion(t.Context(), account.ID, blob.InstructionsPath)
-	if err != nil || !strings.HasPrefix(string(body), "# Persona\n") {
-		t.Fatalf("initial personal instructions missing: %v", err)
-	}
-	if err := resident.WriteIfMatch(t.Context(), account.ID, blob.InstructionsPath, nil, 0600, false, revision); err != nil {
-		t.Fatal(err)
+	for _, file := range instructions {
+		files := objects.Scope(file.scope)
+		body, revision, err := files.ReadVersion(t.Context(), account.ID, blob.InstructionsPath)
+		if err != nil || len(body) == 0 || string(body) != blob.DefaultInstructions(file.scope) {
+			t.Fatalf("incorrect initial defaults for %s: %v", file.scope, err)
+		}
+		if err := files.WriteIfMatch(t.Context(), account.ID, blob.InstructionsPath, []byte(file.saved), 0600, false, revision); err != nil {
+			t.Fatal(err)
+		}
 	}
 	result = oidcSignInForTest(t, flow, provider, claims, "Pacific/Honolulu", testBrowserID)
 	if !strings.HasPrefix(oidcResultFragment(t, result), "auth=") {
@@ -86,8 +91,11 @@ func TestOIDCFirstAccountIsAdministrator(t *testing.T) {
 	if err != nil || zone.String() != "Asia/Kathmandu" {
 		t.Fatalf("time zone after signing in again = %v, %v", zone, err)
 	}
-	if body, err := resident.Read(t.Context(), account.ID, blob.InstructionsPath); err != nil || len(body) != 0 {
-		t.Fatalf("personal instructions were restored after signing in again: %v", err)
+	for _, file := range instructions {
+		body, err := objects.Scope(file.scope).Read(t.Context(), account.ID, blob.InstructionsPath)
+		if err != nil || string(body) != file.saved {
+			t.Fatalf("signing in again did not preserve %s: %v", file.scope, err)
+		}
 	}
 }
 

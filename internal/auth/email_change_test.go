@@ -54,15 +54,17 @@ func verifyEmailChange(t *testing.T, cfg store.Config) {
 	authorization, second := issue(), issue()
 	verifiedAt := time.Now()
 	ref := digest(strings.TrimPrefix(authorization, "Bearer "))
-	type mail struct{ to, body string }
+	type mail struct{ to, subject, body string }
 	var sent []mail
+	var lastAttempt mail
 	var sendFailure bool
 	mailer := &EmailChanges{auth: service, key: make([]byte, 32), now: func() time.Time { return verifiedAt },
-		send: func(_ context.Context, to, _ string, body string) error {
+		send: func(_ context.Context, to, subject, body string) error {
+			lastAttempt = mail{to, subject, body}
 			if sendFailure {
 				return errors.New("transient transport failure")
 			}
-			sent = append(sent, mail{to, body})
+			sent = append(sent, lastAttempt)
 			return nil
 		},
 	}
@@ -104,6 +106,9 @@ func verifyEmailChange(t *testing.T, cfg store.Config) {
 		t.Fatalf("starting change: %v with %d deliveries", err, len(sent))
 	}
 	code := getCode()
+	if sent[0].subject != "Clara 邮箱变更验证码" || !strings.Contains(sent[0].body, code+"，10 分钟内有效") {
+		t.Fatalf("default verification message: %+v", sent[0])
+	}
 	if _, err := mailer.Confirm(ctx, second, first.ID, code); !errors.Is(err, ErrEmailChangeCode) {
 		t.Fatalf("confirming from a different session: %v", err)
 	}
@@ -119,10 +124,17 @@ func verifyEmailChange(t *testing.T, cfg store.Config) {
 	if _, err := mailer.Confirm(ctx, authorization, first.ID, code); !errors.Is(err, ErrEmailChangeCode) {
 		t.Fatalf("code worked after exhausting attempts: %v", err)
 	}
+	preference, err := db.AccountPreference.Create().SetAccountID(owner.ID).SetLocale("en").Save(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
 	verifiedAt = verifiedAt.Add(emailCodeRetry)
 	expiring, err := mailer.Begin(ctx, authorization, newEmail)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if lastAttempt.subject != "Clara email change verification code" || !strings.Contains(lastAttempt.body, getCode()+". The code is valid for 10 minutes.") {
+		t.Fatalf("English verification message: %+v", lastAttempt)
 	}
 	verifiedAt = verifiedAt.Add(emailCodeTTL)
 	if _, err := mailer.Confirm(ctx, authorization, expiring.ID, getCode()); !errors.Is(err, ErrEmailChangeCode) {
@@ -200,6 +212,12 @@ func verifyEmailChange(t *testing.T, cfg store.Config) {
 	if err := mailer.DeliverNotifications(ctx); !errors.Is(err, ErrEmailChangeDelivery) {
 		t.Fatalf("transient old-email notification failure: %v", err)
 	}
+	if lastAttempt.subject != "Clara account email address changed" || !strings.Contains(lastAttempt.body, "Contact the site administrator") {
+		t.Fatalf("English notice: %+v", lastAttempt)
+	}
+	if err := db.AccountPreference.UpdateOneID(preference.ID).SetLocale("zh-CN").Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
 	sendFailure = false
 	deliveries := len(sent)
 	if err := mailer.DeliverNotifications(ctx); err != nil || len(sent) != deliveries {
@@ -210,6 +228,9 @@ func verifyEmailChange(t *testing.T, cfg store.Config) {
 		t.Fatalf("queued notification was not retried: %v", err)
 	}
 	notice := sent[len(sent)-1]
+	if notice.subject != "Clara 账号邮箱已变更" || !strings.Contains(notice.body, "请联系站点管理员") {
+		t.Fatalf("retried notice did not follow the current locale: %+v", notice)
+	}
 	if notice.to != oldEmail || strings.Contains(notice.body, newEmail) || strings.Contains(notice.body, code) {
 		t.Fatal("old-email notification targeted the wrong address or disclosed the new address or code")
 	}

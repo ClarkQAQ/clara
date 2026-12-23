@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { useDeferredValue, useState } from 'react'
 import { Dialog } from '../../shared/ui/dialog'
 import { type KnowledgeSelection } from './knowledge-api'
@@ -11,7 +12,7 @@ export function KnowledgePicker({title, exclude, pick, close}: {
   const [query,setQuery] = useState('')
   const term = useDeferredValue(query.trim())
   const displayed = useKnowledgeSearch(term)
-  const searchLabel = '查找页面'
+  const searchLabel = t('knowledge.find')
   const items = displayed.items.flatMap(hit => hit.page?.id && hit.page.id !== exclude ?
     [{pageId:hit.page.id,title:hit.page.title,description:hit.page.description}] : [])
   return <Dialog title={title} close={close}>
@@ -22,10 +23,10 @@ export function KnowledgePicker({title, exclude, pick, close}: {
         onClick={() => {pick(item);close()}}><FileIcon />
         <span>{item.title}</span>{item.description && <small className="subtle">{item.description}</small>}
       </button>)}
-      {displayed.busy && <p className="subtle" role="status">正在读取…</p>}
-      {!displayed.busy && !displayed.error && !items.length && <p className="subtle">{term ? '没有匹配内容' : '暂无可用页面'}</p>}
-      {displayed.error && <button className="chip" type="button" onClick={() => void displayed.refresh()}>重试</button>}
-      {displayed.cursor && <button className="chip" type="button" disabled={displayed.busy} onClick={displayed.more}>加载更多</button>}
+      {displayed.busy && <p className="subtle" role="status">{t('common.loading')}</p>}
+      {!displayed.busy && !displayed.error && !items.length && <p className="subtle">{term ? t('knowledge.noMatch') : t('knowledge.noPages')}</p>}
+      {displayed.error && <button className="chip" type="button" onClick={() => void displayed.refresh()}>{t('common.retry')}</button>}
+      {displayed.cursor && <button className="chip" type="button" disabled={displayed.busy} onClick={displayed.more}>{t('knowledge.loadMore')}</button>}
     </div>
   </Dialog>
 }

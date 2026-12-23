@@ -1,8 +1,9 @@
+import { t } from '../../../shared/i18n'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { Trash2 } from 'lucide-react'
 import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { CalendarEntryKind, type CalendarEntry } from '../../../rpc/cloud/v1/calendar_pb'
-import { errorMessage } from '../../../shared/errors/errors'
+import { DisplayError, errorMessage } from '../../../shared/errors/errors'
 import { Dialog } from '../../../shared/ui/dialog'
 import { TooltipButton } from '../../../shared/ui/tooltip'
 import { calendarApi, calendarOperation, type CalendarOperation } from '../calendar-api'
@@ -33,14 +34,15 @@ export function CalendarEditor({ draft, inline, close, saved, refresh, remove, t
 }) {
   const [base, setBase] = useState(draft.entry)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [failure, setFailure] = useState<{ reason: unknown }>()
+  const error = failure ? errorMessage(failure.reason) : ''
   const [conflict, setConflict] = useState<CalendarEntry | 'deleted'>()
   const title = useRef<HTMLInputElement>(null)
   const pending = useRef(false)
   const composing = useRef(false)
   const previouslyActive = useRef(false)
   const attempt = useRef<CalendarOperation>(undefined)
-  const editorLabel = draft.entry ? '编辑提醒事项' : '新建提醒事项'
+  const editorLabel = draft.entry ? t('calendar.edit') : t('calendar.new')
   const active = inline?.active ?? false
   const visible = inline?.visible ?? true
   const completionChange = inline?.completion
@@ -83,14 +85,14 @@ export function CalendarEditor({ draft, inline, close, saved, refresh, remove, t
     const form = new FormData(event.currentTarget)
     const trimmed = field(form, 'title').trim()
     if (!trimmed) {
-      setError('请输入标题。')
+      setFailure({ reason: new DisplayError(() => t('calendar.missingTitle')) })
       title.current?.focus()
       return
     }
     pending.current = true
     inline?.saving(true)
     setBusy(true)
-    setError('')
+    setFailure(undefined)
     try {
       const data = { kind: CalendarEntryKind.TASK, title: trimmed, notes: field(form, 'notes'), timing: timing() }
       const input = base ? { id: base.id, version: base.version, data } : { data }
@@ -108,9 +110,9 @@ export function CalendarEditor({ draft, inline, close, saved, refresh, remove, t
           else setConflict(await calendarApi.getCalendarEntry({ id: base.id }))
         } catch (loadError) {
           if (ConnectError.from(loadError).code === Code.NotFound) setConflict('deleted')
-          else setError(errorMessage(loadError))
+          else setFailure({ reason: loadError })
         }
-      } else setError(errorMessage(reason))
+      } else setFailure({ reason })
     } finally {
       pending.current = false
       inline?.saving(false)
@@ -139,12 +141,12 @@ export function CalendarEditor({ draft, inline, close, saved, refresh, remove, t
 
   const completion = base && <CalendarTaskCheck entry={base} busy={busy || toggling || !!conflict}
     onClick={event => void toggleCompletion(base, event.currentTarget)} />
-  const deleteAction = base && <TooltipButton type="button" className="icon calendar-delete" label="删除提醒事项"
+  const deleteAction = base && <TooltipButton type="button" className="icon calendar-delete" label={t('calendar.deleteReminder')}
     disabled={busy || toggling || !!conflict} onClick={() => remove(base)}><Trash2 aria-hidden="true" /></TooltipButton>
   const actions = <div className="calendar-reminder-actions">
     {inline && deleteAction}
-    <button className="chip" type="button" disabled={busy || toggling} onClick={dismiss}>取消</button>
-    <button type="submit" className="primary" disabled={busy || toggling || !!conflict}>{busy ? '正在保存…' : '保存'}</button>
+    <button className="chip" type="button" disabled={busy || toggling} onClick={dismiss}>{t('common.cancel')}</button>
+    <button type="submit" className="primary" disabled={busy || toggling || !!conflict}>{busy ? t('common.saving') : t('common.save')}</button>
   </div>
   const form = <form className="work-form calendar-form" data-inline={!!inline || undefined} hidden={!visible}
     aria-label={inline ? editorLabel : undefined}
@@ -153,22 +155,22 @@ export function CalendarEditor({ draft, inline, close, saved, refresh, remove, t
     {inline && (completion || <span className="calendar-task-placeholder" aria-hidden="true" />)}
     <div className="calendar-reminder-body">
       <div className="calendar-reminder-fields">
-        <input className="calendar-reminder-title" ref={title} name="title" aria-label="标题" placeholder="标题"
+        <input className="calendar-reminder-title" ref={title} name="title" aria-label={t('calendar.reminderTitle')} placeholder={t('calendar.reminderTitle')}
           defaultValue={draft.entry?.data?.title} required disabled={busy} />
-        <textarea className="calendar-reminder-notes" name="notes" aria-label="备注" placeholder="备注" rows={inline ? 1 : 3}
+        <textarea className="calendar-reminder-notes" name="notes" aria-label={t('calendar.notes')} placeholder={t('calendar.notes')} rows={inline ? 1 : 3}
           defaultValue={draft.entry?.data?.notes} disabled={busy} />
       </div>
       {fields}
       {error && <p role="alert" className="error">{error}</p>}
       {conflict && <div className="calendar-conflict" role="status">
-        {conflict === 'deleted' ? <><p>提醒事项已被删除。</p><button className="chip" type="button" onClick={() => {
+        {conflict === 'deleted' ? <><p>{t('calendar.deleted')}</p><button className="chip" type="button" onClick={() => {
           setBase(undefined)
           setConflict(undefined)
-        }}>另存为新提醒事项</button></> : <>
-          <p>提醒事项已更新。当前版本为「{conflict.data?.title}」。</p>
+        }}>{t('calendar.saveAsNew')}</button></> : <>
+          <p>{t('calendar.conflict', { title: conflict.data?.title })}</p>
           <small>{[calendarEntryTime(conflict, draft.timezone), conflict.data?.notes,
-            conflict.completedAt !== undefined ? '已完成' : ''].filter(Boolean).join(' · ')}</small>
-          <button className="chip" type="button" onClick={() => {setBase(conflict);setConflict(undefined)}}>使用我的版本</button>
+            conflict.completedAt !== undefined ? t('common.state.completed') : ''].filter(Boolean).join(' · ')}</small>
+          <button className="chip" type="button" onClick={() => {setBase(conflict);setConflict(undefined)}}>{t('calendar.useMine')}</button>
         </>}
       </div>}
       {actions}

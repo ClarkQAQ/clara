@@ -1,3 +1,4 @@
+import { locale, t } from '../../../shared/i18n'
 import { useState, type KeyboardEvent, type RefObject } from 'react'
 import { usePersonalAgentName } from '../personal-agent-name'
 import { type EmojiEntry } from './reaction-catalog'
@@ -19,7 +20,8 @@ export function EmojiButton({entry, userEmoji, claraEmoji, select, tabIndex, onF
 }) {
   const personalAgentName = usePersonalAgentName()
   const owned = entry.emoji === userEmoji
-  const description = (owned ? `移除我的表情 ${entry.name}` : entry.name) + (entry.emoji === claraEmoji ? `，${personalAgentName} 已添加` : '')
+  const name = locale() === 'en' ? entry.keywords[0] ?? entry.name : entry.name
+  const description = (owned ? t('personal.reactions.removeOwn', { emoji: name }) : name) + (entry.emoji === claraEmoji ? t('personal.reactions.alsoAdded', { name: personalAgentName }) : '')
   return <button type="button" className="clara-reaction-emoji" aria-label={description} title={description} aria-pressed={owned}
     tabIndex={tabIndex} onFocus={onFocus} onClick={() => select(entry.emoji)}><span aria-hidden="true">{entry.emoji}</span></button>
 }

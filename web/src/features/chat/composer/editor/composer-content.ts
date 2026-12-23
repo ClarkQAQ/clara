@@ -1,3 +1,4 @@
+import { t } from '../../../../shared/i18n'
 import type { KnowledgeSelection } from '../../../knowledge/knowledge-api'
 import type { ComposerChat, ComposerContent, QueuedMessage } from '../../../../rpc/cloud/v1/conversations_pb'
 import type { ComposerDevice, Skill } from '../../../../rpc/cloud/v1/workspace_pb'
@@ -31,7 +32,7 @@ export function inlineLabel(part: InlinePart): string {
   if (part.case === 'text') return part.value
   if (part.case === 'skill' || part.case === 'device') return part.value.name
   if (part.case === 'chat') return part.value.title
-  return part.value.title || '页面'
+  return part.value.title || t('chat.composer.pages')
 }
 
 export function inlineText(parts: readonly InlinePart[]) {

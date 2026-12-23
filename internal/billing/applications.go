@@ -11,6 +11,8 @@ import (
 	"clara/internal/apperror"
 	"clara/internal/audit"
 	"clara/internal/billing/payment"
+	"clara/internal/i18n"
+	store "clara/internal/store/cloud"
 	"clara/pkg/util/id"
 )
 
@@ -211,10 +213,18 @@ func (s Service) checkoutLink(ctx context.Context, o Order, p payment.Provider) 
 	if err := o.vibePayError(s.timeNow()); err != nil {
 		return o, err
 	}
+	messages, err := store.AccountMessages(ctx, s.DB.AccountPreference, o.AccountID)
+	if err != nil {
+		return o, err
+	}
 	req := o.request()
 	req.NotifyURL = s.NotifyURL()
 	req.ReturnURL = s.Origin + "/settings/orders"
-	req.Subject = "Clara Cloud " + o.Kind
+	subject := i18n.RechargeSubject
+	if o.Kind == "subscription" {
+		subject = i18n.SubscriptionSubject
+	}
+	req.Subject = messages.Text(subject)
 	req.ExpiresAt = o.ExpiresAt
 	res, err := p.Create(ctx, req)
 	if err != nil {

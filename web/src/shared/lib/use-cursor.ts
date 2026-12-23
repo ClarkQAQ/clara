@@ -2,10 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { errorMessage } from '../errors/errors'
 
 type Batch<T> = {items: T[]; cursor: string}
-type PageState<T> = Batch<T> & {key: string; error: string; busy: boolean}
+type PageState<T> = Batch<T> & {key: string; failure?: unknown; busy: boolean}
 
 function pending<T>(key: string): PageState<T> {
-  return {key, items: [], cursor: '', error: '', busy: true}
+  return {key, items: [], cursor: '', failure: undefined, busy: true}
 }
 
 export function useCursor<T>(key: string, load: (cursor: string, signal: AbortSignal) => Promise<Batch<T>>, delay = 0) {
@@ -19,14 +19,14 @@ export function useCursor<T>(key: string, load: (cursor: string, signal: AbortSi
     active.current?.abort()
     const controller = new AbortController()
     active.current = controller
-    setState(current => (cursor || keepItems) && current.key === key ? {...current, error: '', busy: true} : pending<T>(key))
+    setState(current => (cursor || keepItems) && current.key === key ? {...current, failure: undefined, busy: true} : pending<T>(key))
     try {
       const result = await latest.current.load(cursor, controller.signal)
       if (controller.signal.aborted) return
       setState(current => ({key, items: cursor ? [...current.items, ...result.items] : result.items,
-        cursor: result.cursor, error: '', busy: false}))
+        cursor: result.cursor, failure: undefined, busy: false}))
     } catch (reason) {
-      if (!controller.signal.aborted) setState(current => ({...current, error: errorMessage(reason), busy: false}))
+      if (!controller.signal.aborted) setState(current => ({...current, failure: reason, busy: false}))
     }
   }, [key])
 
@@ -42,6 +42,7 @@ export function useCursor<T>(key: string, load: (cursor: string, signal: AbortSi
     }
   }, [request, delay])
 
-  return {...(state.key === key ? state : pending<T>(key)), refresh: request,
+  const {failure, ...page} = state.key === key ? state : pending<T>(key)
+  return {...page, error: failure ? errorMessage(failure) : '', refresh: request,
     more: () => { if (state.key === key && state.cursor && !state.busy) void request(state.cursor) }}
 }

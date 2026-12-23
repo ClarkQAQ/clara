@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useId, useState } from 'react'
 import { SettingRow } from '../../../shared/ui/forms/settings-components'
 import {
@@ -11,7 +12,7 @@ export function IntegerSetting({name, label, value, positive, signed, unlimited}
   name: string; label: string; value: bigint; positive?: boolean; signed?: boolean; unlimited?: boolean
 }) {
   const id = useId()
-  return <SettingRow label={label} controlId={id} description={unlimited ? '不限填 0' : undefined} className="runtime-setting-field">
+  return <SettingRow label={label} controlId={id} description={unlimited ? t('admin.unlimitedHint') : undefined} className="runtime-setting-field">
     <input id={id} name={name} type="number" inputMode={signed ? undefined : 'numeric'} step="1"
       min={signed ? undefined : positive ? 1 : 0} required defaultValue={String(value)} />
   </SettingRow>
@@ -48,12 +49,12 @@ function MeasurementInput({name, label, initial, units, minimum = 0n, maximum, i
 }) {
   const [unit, setUnit] = useState(units.find(option => option.value === initial.unit) ?? units[units.length - 1])
   const factor = Number(unit.factor)
-  const placeholder = inherited === undefined ? undefined : inherited === 0n ? '不限' : String(Number(inherited) / factor)
+  const placeholder = inherited === undefined ? undefined : inherited === 0n ? t('admin.unlimited') : String(Number(inherited) / factor)
   return <div className="setting-measurement">
     <input type="number" inputMode="decimal" name={name} aria-label={label} defaultValue={initial.amount}
       placeholder={placeholder} required={inherited === undefined} min={Number(minimum) / factor}
       max={maximum === undefined ? undefined : Number(maximum) / factor} step="any" />
-    <select name={`${name}Unit`} aria-label={`${label}单位`} value={unit.value} onChange={event => {
+    <select name={`${name}Unit`} aria-label={t('admin.unit.label', {label})} value={unit.value} onChange={event => {
       const next = units.find(option => option.value === event.currentTarget.value)
       if (next) setUnit(next)
     }}>

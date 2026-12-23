@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import type { MessageInitShape } from '@bufbuild/protobuf'
 import { CalendarDays } from 'lucide-react'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
@@ -73,14 +74,14 @@ export function useReminderTiming(draft: CalendarDraft, inline: boolean, visible
     return { value: { case: 'dueAt', value: parseAccountLocalTime(date + 'T' + time, draft.timezone, original.dueAt) } }
   }
 
-  const dateLabel = date ? [calendarDateLabel(calendarDate(date), true), time].filter(Boolean).join(' ') : '添加日期'
+  const dateLabel = date ? [calendarDateLabel(calendarDate(date), true), time].filter(Boolean).join(' ') : t('calendar.addDate')
   const menuItems: SidebarMenuItem[] = !dateMenu || !visible ? [] : [
-    { id: 'none', label: '无', icon: <CalendarDays aria-hidden="true" />, action: () => chooseDate('') },
+    { id: 'none', label: t('calendar.none'), icon: <CalendarDays aria-hidden="true" />, action: () => chooseDate('') },
     ...calendarReminderDateOptions(calendarDate(calendarToday(draft.timezone))).map(option => ({
       id: option.id, label: option.label, description: option.date.toString(),
       icon: <CalendarDays aria-hidden="true" />, action: () => chooseDate(option.date.toString()),
     })),
-    { id: 'custom', label: '自定义…', separated: true, icon: <CalendarDays aria-hidden="true" />, action: chooseCustomDate },
+    { id: 'custom', label: t('calendar.custom'), separated: true, icon: <CalendarDays aria-hidden="true" />, action: chooseCustomDate },
   ]
   const fields = <>
     <div className="calendar-reminder-tools">
@@ -92,14 +93,14 @@ export function useReminderTiming(draft: CalendarDraft, inline: boolean, visible
             setDateMenu(event.currentTarget)
           }
         }}><CalendarDays aria-hidden="true" />{dateLabel}</button>
-      {dateMenu && visible && <SidebarMenu anchor={dateMenu} close={() => setDateMenu(null)} id={dateMenuId} label="截止日期"
+      {dateMenu && visible && <SidebarMenu anchor={dateMenu} close={() => setDateMenu(null)} id={dateMenuId} label={t('calendar.dueDate')}
         items={menuItems} className="calendar-date-menu" clipWithin={inline ? '.calendar-collection' : '.dialog-content'}
         portal={dateMenu.closest('dialog') ?? undefined} />}
     </div>
     {customDate && <div className="calendar-reminder-custom-date" ref={dateFields}>
-      <DateTimePicker mode="date" label="日期" ref={dateField} timezone={draft.timezone} value={date}
+      <DateTimePicker mode="date" label={t('calendar.date')} ref={dateField} timezone={draft.timezone} value={date}
         onChange={setDate} required disabled={busy || !visible} />
-      <DateTimePicker mode="time" label="时间（可选）" value={time} onChange={setTime} disabled={busy || !visible} />
+      <DateTimePicker mode="time" label={t('calendar.time')} value={time} onChange={setTime} disabled={busy || !visible} />
     </div>}
   </>
 

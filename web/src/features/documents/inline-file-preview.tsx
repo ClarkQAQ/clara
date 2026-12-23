@@ -1,7 +1,9 @@
+import { useErrorMessage } from '../../shared/errors/use-error-message'
+import { t } from '../../shared/i18n'
 import { Suspense, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Code, File, SquarePen } from 'lucide-react'
-import { DisplayError, checkHttpResponse, errorMessage } from '../../shared/errors/errors'
+import { DisplayError, checkHttpResponse } from '../../shared/errors/errors'
 import {
   downloadResource, isConversationFile, prepareDownload, libraryRequest, uploadResource, type FilePreviewGrant,
 } from '../../shared/api/transfers'
@@ -22,7 +24,7 @@ type FileDraft = Blob | (() => Promise<Blob>)
 
 function suggestedCopyPath(name: string) {
   const dot = name.lastIndexOf('.')
-  return dot > 0 ? `/${name.slice(0, dot)}（副本）${name.slice(dot)}` : `/${name}（副本）`
+  return dot > 0 ? t('documents.copyExtension', { name: name.slice(0, dot), extension: name.slice(dot) }) : t('documents.copyName', { name })
 }
 
 export function InlineFilePreview({toolbar, file, node, initialGrant, close, report, onSaved, dirtyChanged, saving, setSaving, actions, zoomActions}: {
@@ -33,17 +35,17 @@ export function InlineFilePreview({toolbar, file, node, initialGrant, close, rep
   const editForm = useId()
   const [content, setContent] = useState<PreviewContent>()
   const [loading, setLoading] = useState(true)
-  const [failure, setFailure] = useState('')
+  const [failure, setFailure] = useState<'documents.previewError' | 'documents.imagePreviewError' | 'documents.mediaError'>()
   const [attempt, setAttempt] = useState(0)
   const [editMode, setEditMode] = useState<'formatted' | 'source'>()
   const [editableData, setEditableData] = useState<ArrayBuffer>()
   const [editorSession, setEditorSession] = useState(0)
   const [draft, setDraft] = useState<FileDraft>()
-  const [saveError, setSaveError] = useState('')
+  const [saveError, setSaveError] = useErrorMessage()
   const [conflict, setConflict] = useState(false)
   const [discard, setDiscard] = useState<'close' | 'edit'>()
   const [saveAs, setSaveAs] = useState<'editing' | 'saved'>()
-  const [copyError, setCopyError] = useState('')
+  const [copyError, setCopyError] = useErrorMessage()
   const pending = useRef(false)
   const previewBody = useRef<HTMLDivElement>(null)
   const editButton = useRef<HTMLButtonElement>(null)
@@ -70,7 +72,7 @@ export function InlineFilePreview({toolbar, file, node, initialGrant, close, rep
       const result = await readPreview(grant, request.signal)
       if (!request.signal.aborted) setContent(result)
     })().catch(() => {
-      if (!request.signal.aborted) setFailure('无法加载文件预览')
+      if (!request.signal.aborted) setFailure('documents.previewError')
     }).finally(() => {
       if (!request.signal.aborted) setLoading(false)
     })
@@ -95,7 +97,7 @@ export function InlineFilePreview({toolbar, file, node, initialGrant, close, rep
   }, [close, saveAs])
 
   function retry() {
-    setFailure('')
+    setFailure(undefined)
     setContent(undefined)
     setLoading(true)
     setAttempt(value => value + 1)
@@ -106,7 +108,7 @@ export function InlineFilePreview({toolbar, file, node, initialGrant, close, rep
     setDraft(undefined)
     setEditMode(undefined)
     setEditorSession(session => session + 1)
-    setSaveError('')
+    setSaveError(undefined)
     setConflict(false)
   }
 
@@ -126,7 +128,7 @@ export function InlineFilePreview({toolbar, file, node, initialGrant, close, rep
     if (pending.current || draft === undefined) return
     if (needsCopy) {
       saveButton.current?.focus({preventScroll: true})
-      setCopyError('')
+      setCopyError(undefined)
       setSaveAs('editing')
     } else {
       void save()
@@ -144,12 +146,12 @@ export function InlineFilePreview({toolbar, file, node, initialGrant, close, rep
     const setError = copy ? setCopyError : setSaveError
     if (copy && (!path.startsWith('/') || path.endsWith('/') || path.slice(1).split('/').some(part =>
       !part || part === '.' || part === '..' || part.includes('\\')) || isConversationFile(path))) {
-      setError('请输入有效的文件路径')
+      setError(new DisplayError(() => t('documents.pathInvalid')))
       return
     }
     pending.current = true
     setSaving(true)
-    setError('')
+    setError(undefined)
     try {
       const body = typeof draft === 'function' ? await draft() : draft
       const data = await body.arrayBuffer()
@@ -157,10 +159,10 @@ export function InlineFilePreview({toolbar, file, node, initialGrant, close, rep
         await libraryRequest('content',{id:node.id},{method:'PUT',body,headers:{'If-Match':'"'+content.grant.revision+'"'}})
       if (!copy && (response.status === 409 || response.status === 412)) {
         setConflict(true)
-        throw new DisplayError('文件已在其他位置更新。')
+        throw new DisplayError(() => t('documents.changedElsewhere'))
       }
-      if (copy && response.status === 409) throw new DisplayError('该路径已有文件，请换一个路径')
-      checkHttpResponse(response, '无法保存文件')
+      if (copy && response.status === 409) throw new DisplayError(() => t('documents.exists'))
+      checkHttpResponse(response, () => t('documents.saveFailed'))
       onSaved?.()
       if (copy) {
         endEdit()
@@ -172,35 +174,35 @@ export function InlineFilePreview({toolbar, file, node, initialGrant, close, rep
       endEdit()
       if (!etag) retry()
     } catch (error) {
-      setError(errorMessage(error))
+      setError(error)
     } finally {
       pending.current = false
       setSaving(false)
     }
   }
 
-  const unavailable = <div className="node-empty"><File/><strong>{content?.error || '无法预览'}</strong><span>{file.name}</span>
-    <button className="chip" onClick={()=>void downloadResource({kind:'library',entryId:node.id,name:file.name}).catch(report)}>下载文件</button>
+  const unavailable = <div className="node-empty"><File/><strong>{content?.error || t('documents.unavailable')}</strong><span>{file.name}</span>
+    <button className="chip" onClick={()=>void downloadResource({kind:'library',entryId:node.id,name:file.name}).catch(report)}>{t('documents.downloadFile')}</button>
   </div>
-  const loadingStatus = node.blurhash ? <div className="image-canvas"><ImagePlaceholder preview={node} /></div> : htmlFile ? <HTMLLoading /> : <p role="status">正在加载预览…</p>
+  const loadingStatus = node.blurhash ? <div className="image-canvas"><ImagePlaceholder preview={node} /></div> : htmlFile ? <HTMLLoading /> : <p role="status">{t('documents.loadingPreview')}</p>
   const htmlPreview = htmlSource === undefined ? unavailable : htmlSource ?
     <HTMLFileViewer source={htmlSource} title={file.name} toolbar={toolbar} close={close} report={report} /> :
-    <p className="subtle" role="status">空文件</p>
+    <p className="subtle" role="status">{t('documents.emptyFile')}</p>
   const hasEditActions = editing && (!directText || canEdit)
   const controls = <>
-    {!editing && canEdit && !htmlFile && <TooltipButton ref={editButton} className="icon" label="编辑文件" onClick={() => {
+    {!editing && canEdit && !htmlFile && <TooltipButton ref={editButton} className="icon" label={t('documents.editFile')} onClick={() => {
       returnToSourceButton.current = false
       setEditMode('formatted')
     }}><SquarePen aria-hidden="true" /></TooltipButton>}
-    {!editing && canEditSource && <TooltipButton ref={sourceEditButton} className="icon" label="编辑原文" onClick={() => {
+    {!editing && canEditSource && <TooltipButton ref={sourceEditButton} className="icon" label={t('documents.editSource')} onClick={() => {
       returnToSourceButton.current = true
       setEditMode('source')
     }}>{htmlFile ? <SquarePen aria-hidden="true" /> : <Code aria-hidden="true" />}</TooltipButton>}
     {hasEditActions && <>
-      {!directText && <button type="button" className="chip" disabled={saving} onClick={cancelEdit}>取消编辑</button>}
+      {!directText && <button type="button" className="chip" disabled={saving} onClick={cancelEdit}>{t('documents.cancelEdit')}</button>}
       <button ref={saveButton} type="submit" form={editForm} className="primary" disabled={saving || draft === undefined}
         aria-haspopup={needsCopy ? 'dialog' : undefined}>
-        {needsCopy ? '另存为' : saving ? '正在保存…' : '保存'}
+        {needsCopy ? t('documents.saveAs') : saving ? t('common.saving') : t('common.save')}
       </button>
     </>}
   </>
@@ -212,13 +214,13 @@ export function InlineFilePreview({toolbar, file, node, initialGrant, close, rep
         {saveError && <p role="alert">{saveError}</p>}
       </form>}
       <div ref={previewBody} className="file-preview-body" aria-busy={loading} tabIndex={-1} inert={saving}>
-        {loading ? loadingStatus : failure ? <PreviewError message={failure} retry={retry} /> :
+        {loading ? loadingStatus : failure ? <PreviewError message={t(failure)} retry={retry} /> :
           content?.error ? unavailable : <FilePreviewBoundary key={filePath} fallback={unavailable}>
             {content && kind==='image' ? <ImageCanvas key={content.grant.url} preview={content.grant} src={content.grant.url} name={file.name}
-              actions={zoomActions} onError={()=>setFailure('无法预览图片')} /> : content && isMediaPreview(kind) ?
-              <FileMedia nodeId={node.id} file={file} kind={kind} grant={content.grant} onError={() => setFailure(kind === 'image' ? '无法预览图片' : '无法预览此媒体')} /> :
+              actions={zoomActions} onError={()=>setFailure('documents.imagePreviewError')} /> : content && isMediaPreview(kind) ?
+              <FileMedia nodeId={node.id} file={file} kind={kind} grant={content.grant} onError={() => setFailure(kind === 'image' ? 'documents.imagePreviewError' : 'documents.mediaError')} /> :
               htmlFile && !editing ? htmlPreview :
-              content?.data && kind && !isMediaPreview(kind) ? <Suspense fallback={<p role="status">正在打开文件…</p>}>
+              content?.data && kind && !isMediaPreview(kind) ? <Suspense fallback={<p role="status">{t('documents.opening')}</p>}>
                 <FileFormatContent key={editorSession} kind={kind} data={content.data} name={file.name} editable={editing}
                   path={file.path} rawText={editMode === 'source'} toolbar={toolbar}
                   onDraft={value => setDraft(() => value)} onEditableData={setEditableData} />
@@ -226,22 +228,22 @@ export function InlineFilePreview({toolbar, file, node, initialGrant, close, rep
           </FilePreviewBoundary>}
       </div>
     </div>
-    {saveAs === 'editing' && <Dialog title="另存为" className="file-preview-save-as" close={closeSaveAs}
+    {saveAs === 'editing' && <Dialog title={t('documents.saveAs')} className="file-preview-save-as" close={closeSaveAs}
       closeDisabled={saving} initialFocus={copyPathInput}>
       <form className="work-form" onSubmit={event => {
         event.preventDefault()
         void save(String(new FormData(event.currentTarget).get('path') ?? ''))
       }}>
-        <label>文件路径<input ref={copyPathInput} name="path" defaultValue={suggestedCopyPath(file.name)} required disabled={saving} /></label>
+        <label>{t('documents.path')}<input ref={copyPathInput} name="path" defaultValue={suggestedCopyPath(file.name)} required disabled={saving} /></label>
         {copyError && <p role="alert">{copyError}</p>}
         <div className="dialog-actions">
-          <button type="button" className="chip" onClick={closeSaveAs} disabled={saving}>取消</button>
-          <button type="submit" className="primary" disabled={saving}>{saving ? '正在保存…' : '保存'}</button>
+          <button type="button" className="chip" onClick={closeSaveAs} disabled={saving}>{t('common.cancel')}</button>
+          <button type="submit" className="primary" disabled={saving}>{saving ? t('common.saving') : t('common.save')}</button>
         </div>
       </form>
     </Dialog>}
-    {discard && <ConfirmAction action={{title: '放弃编辑？', label: '放弃', danger: true,
-      description: '尚未保存的更改将丢失。', run: async () => {endEdit(); if(discard==='close')close()}}}
+    {discard && <ConfirmAction action={{title: t('documents.discardTitle'), label: t('documents.discard'), danger: true,
+      description: t('documents.discardWarning'), run: async () => {endEdit(); if(discard==='close')close()}}}
       close={() => setDiscard(undefined)} />}
   </>
 }

@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { beginMetadataEdit, changeMetadataText, editedMetadata, wikiTagsWithInput,
@@ -30,8 +31,8 @@ function changes(draft: MetadataDraft): DocumentInfo {
 }
 
 export function validateWikiTags(tags: string[]) {
-  if (tags.length > 20) return '最多可添加 20 个标签'
-  if (tags.some(tag => encoder.encode(tag).length > 120 || /\p{Cc}/u.test(tag))) return '标签过长或包含无效字符'
+  if (tags.length > 20) return t('knowledge.tagLimit')
+  if (tags.some(tag => encoder.encode(tag).length > 120 || /\p{Cc}/u.test(tag))) return t('knowledge.invalidTag')
   return ''
 }
 
@@ -42,16 +43,16 @@ function validate(draft: MetadataDraft, value: DocumentInfo, titleLabel: string)
       const fields = JSON.parse(value.frontmatterJson || 'null')
       if (fields && typeof fields === 'object' && !Array.isArray(fields)) {
         const key = Object.keys(fields).find(name => ['title','type','description','tags','name'].includes(name))
-        return key ? '请移除保留字段 ' + key : ''
+        return key ? t('knowledge.reserved', { key }) : ''
       }
     } catch {}
-    return '请输入 JSON 对象'
+    return t('knowledge.invalidJson')
   }
   if (draft.field === 'title') {
-    if (!value.title) return '请输入' + titleLabel
-    if (encoder.encode(value.title).length > 600 || /\p{Cc}/u.test(value.title)) return titleLabel + '过长或包含无效字符'
+    if (!value.title) return t('knowledge.required', { label: titleLabel })
+    if (encoder.encode(value.title).length > 600 || /\p{Cc}/u.test(value.title)) return t('knowledge.invalidTitle', { label: titleLabel })
   } else if (encoder.encode(value.description).length > 4000 || value.description.includes('\0')) {
-    return '描述过长或包含无效字符'
+    return t('knowledge.invalidDescription')
   }
   return ''
 }
@@ -64,7 +65,7 @@ export function usePageMetadata({page, writable, revision, update, accessError}:
   accessError: (reason: unknown) => void
 }) {
   return useDocumentMetadata({
-    page, writable, update, accessError, titleLabel:'标题',
+    page, writable, update, accessError, titleLabel:t('documents.title'),
     persist:(snapshot, value, signal) => knowledgeApi.updatePage({
       pageId:snapshot.id, sessionId:snapshot.sessionId, ...value, baseMetadataRevision:snapshot.metadataRevision,
       baseRevision:snapshot === page && revision !== undefined ? revision : snapshot.revision,
@@ -269,7 +270,7 @@ function useDocumentMetadata<T extends DocumentInfo>({page, writable, titleLabel
       const code = ConnectError.from(reason).code
       if ([Code.NotFound, Code.PermissionDenied, Code.Unauthenticated].includes(code)) accessError?.(reason)
       const offline = isNetworkError(ConnectError.from(reason).cause)
-      setError({message:code === Code.Aborted ? '内容仍在更新，请再次保存' : errorMessage(reason) || '保存失败，请重试', retry:true, offline})
+      setError({get message() { return code === Code.Aborted ? t('knowledge.busy') : errorMessage(reason) || t('knowledge.saveFailed') }, retry:true, offline})
       stopTransfer()
     } finally {
       if (!signal.aborted) setBusy(false)

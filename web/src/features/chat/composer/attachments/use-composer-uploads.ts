@@ -1,3 +1,4 @@
+import { t } from '../../../../shared/i18n'
 import React, { useLayoutEffect, useState } from 'react'
 import { discardConversationUpload, uploadChatFile } from '../../../../shared/api/transfers'
 import { DisplayError, errorMessage } from '../../../../shared/errors/errors'
@@ -60,7 +61,7 @@ export function useComposerUploads({draft: composerDraft, report}: ComposerProps
   async function addFiles(files: File[], keepActionsOpen = false, retryPath?: string) {
     if (!files.length || !canEditAttachments() || sendLock.current || actionLock.current) return
     if (uploading || uploadRequest.current) {
-      report(new DisplayError('附件正在上传，请稍后再添加'))
+      report(new DisplayError(() => t('chat.composer.uploadInProgress')))
       return
     }
     const uploads = files.map(file => {
@@ -98,7 +99,7 @@ export function useComposerUploads({draft: composerDraft, report}: ComposerProps
           save({...attachment, path: stagedPath})
         } catch (reason) {
           if (!signal.aborted && request.files.get(pendingPath) !== 'removed') {
-            save({...attachment, failure: errorMessage(reason) || '上传失败', retryFile: file})
+            save({...attachment, failure: errorMessage(reason) || t('chat.composer.failedUpload'), retryFile: file})
           }
         } finally {
           if (stagedPath && (request.files.get(pendingPath) === 'removed' || signal.aborted)) {

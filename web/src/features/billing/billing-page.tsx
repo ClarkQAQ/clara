@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { ArrowLeft, Settings2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { BillingOrder } from '../../rpc/cloud/v1/billing_pb'
@@ -17,7 +18,7 @@ import { UsageAnalysis } from './usage/usage-analysis'
 import './billing-page.css'
 
 type BillingProps = {section: BillingSection; select: (tab: BillingSection) => void; heading: PageHeadingProps}
-const usageTabs = [{id: 'overview', label: '概览'}, {id: 'analysis', label: '分析'}] as const
+const usageTabs = [{id: 'overview', get label() { return t('billing.usage.overview') }}, {id: 'analysis', get label() { return t('billing.usage.analysis') }}] as const
 
 export default function BillingPage(props: BillingProps | {close: () => void}) {
   const [plans, showPlans] = useState(false)
@@ -60,19 +61,19 @@ export default function BillingPage(props: BillingProps | {close: () => void}) {
   return <>
     {!direct && <>
       <PageHeading {...props.heading} key={'heading-' + props.section} title={record?.label ?? props.heading.title}
-        actions={record && <button type="button" className="chip" onClick={() => props.select('subscription')}><ArrowLeft />返回账单</button>} />
+        actions={record && <button type="button" className="chip" onClick={() => props.select('subscription')}><ArrowLeft />{t('billing.back')}</button>} />
       {status}
-      {page === 'usage' && <SettingsTabPanels label="使用情况" tabs={usageTabs} active={usage} select={setUsage}>
+      {page === 'usage' && <SettingsTabPanels label={t('billing.usage')} tabs={usageTabs} active={usage} select={setUsage}>
         {usage === 'analysis' ? <UsageAnalysis /> : data && <UsageOverview data={data} viewPlans={viewPlans}
           topup={topup} configure={() => setOptions('topup')} />}
       </SettingsTabPanels>}
       {data && page === 'subscription' && <BillingSummary data={data} select={props.select} topup={topup}
         redeem={() => setCheckout({redeem: true})} manage={() => showManage(true)} viewPlans={viewPlans} />}
       {record && <BillingHistory key={record.id} view={record.id} actions={record.id === 'orders' && data?.preferences.providers.includes('debug') &&
-        <button type="button" className="chip" onClick={() => setOptions('debug')}><Settings2 />模拟支付设置</button>} />}
+        <button type="button" className="chip" onClick={() => setOptions('debug')}><Settings2 />{t('billing.auto.testSettings')}</button>} />}
     </>}
     {data && manage && <ManagePlan data={data} close={() => showManage(false)} viewPlans={viewPlans} buy={setCheckout} />}
-    {(plans || direct) && <Dialog className="plans-screen" title="升级套餐" hideTitle close={direct ? props.close : () => showPlans(false)}>
+    {(plans || direct) && <Dialog className="plans-screen" title={t('billing.plan.upgrade')} hideTitle close={direct ? props.close : () => showPlans(false)}>
       {status}
       {data && <Storefront catalog={data.catalog} overview={data.overview} buy={setCheckout} />}
     </Dialog>}

@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { List, Brain, Mic, Play, X, Reply, Lightbulb, LoaderCircle } from 'lucide-react'
 import { Code, ConnectError } from '@connectrpc/connect'
@@ -37,14 +38,14 @@ import type { ComposerPlanMode, ComposerProps } from './composer-props'
 
 function planModeCommand(plan: ComposerPlanMode & {enabled: boolean}): ComposerCommand {
   return {
-    id: 'plan-mode', name: plan.enabled ? (plan.canPause ? '关闭计划模式并暂停' : '关闭计划模式') : '开启计划模式',
+    id: 'plan-mode', name: plan.enabled ? (plan.canPause ? t('chat.composer.pausePlan') : t('chat.composer.disablePlanMode')) : t('chat.composer.enablePlanMode'),
     icon: Lightbulb, aliases: plan.enabled ? ['/agent'] : ['/plan'], disabled: plan.disabled, run: () => plan.toggle(!plan.enabled),
   }
 }
 
 export function Composer(props: ComposerProps) {
   const {
-    personal = false, onSend, busy, placeholder, stop, stopLabel = '停止回复', stopping = false, sleeping = false,
+    personal = false, onSend, busy, placeholder, stop, stopLabel = t('chat.composer.stop'), stopping = false, sleeping = false,
     allowFollowups = !!stop, forceQueue = false, catalog, choice, changeModel, refreshCatalog, report, plan,
     planPrompt, commands = [], openChatSearch, conversationId, queue, setQueue, queueReceipt, project, filePath,
     knowledgeContext, knowledgePending = false, suspended = false, docked = false,
@@ -56,7 +57,7 @@ export function Composer(props: ComposerProps) {
   const value = useMemo(() => inlineText(parts), [parts])
   const {message_bytes} = useLimits()
   const tooLong = useMemo(() => new TextEncoder().encode(value).length > message_bytes, [value, message_bytes])
-  const [deviceError, setDeviceError] = useState<{parts: InlinePart[]; message: string}>()
+  const [deviceError, setDeviceError] = useState<{parts: InlinePart[]; reason: unknown}>()
   const {appearance, composer: composerPreference, ready: preferencesReady}=usePreferences()
   const modes = runtimeModes(composerPreference, personal)
   const [sending, setSending] = useState(false)
@@ -134,9 +135,9 @@ export function Composer(props: ComposerProps) {
   const currentSendMode = sendMode(altHeld)
   const wakeOnSend = sleeping && sendReady && !queuePaused && currentSendMode === 'steer'
   const inputPlaceholder = actionSearch
-    ? actionSearch.priority === 'skills' ? '搜索技能'
-      : actionSearch.priority === 'default' ? (docked ? placeholder : '搜索操作、资料或技能') : '搜索操作和技能'
-    : wakeOnSend ? '发送消息唤醒 Clara' : plan?.enabled ? '描述你的任务以生成计划…' : placeholder
+    ? actionSearch.priority === 'skills' ? t('chat.composer.searchSkills')
+      : actionSearch.priority === 'default' ? (docked ? placeholder : t('chat.composer.searchAll')) : t('chat.composer.searchActions')
+    : wakeOnSend ? t('chat.composer.wake') : plan?.enabled ? t('chat.composer.planHint') : placeholder
   useEffect(() => {
     const key = (event: KeyboardEvent) => setAltHeld(event.altKey)
     const reset = () => setAltHeld(false)
@@ -175,7 +176,7 @@ export function Composer(props: ComposerProps) {
       setConfirmation(undefined)
     } catch (reason) {
       if (errorReason(reason) === 'device_reference_unavailable') {
-        setDeviceError({parts, message: errorMessage(reason)})
+        setDeviceError({parts, reason})
         setConfirmation(undefined)
         return
       }
@@ -191,27 +192,27 @@ export function Composer(props: ComposerProps) {
     disabled: plan.disabled || (!plan.canPause && busy) || sending || acting})
   const compactPlanButton = docked || planIconOnly || folded
   const planButton = planCommand && <TooltipButton className="composer-plan-mode" data-icon-only={compactPlanButton || undefined}
-    label="计划模式" tooltip={planCommand.name} aria-pressed={planEnabled} disabled={planCommand.disabled}
+    label={t('chat.composer.planMode')} tooltip={planCommand.name} aria-pressed={planEnabled} disabled={planCommand.disabled}
     onClick={() => {dismissActions();input.current?.focus();planCommand.run()}}>
-    <Lightbulb aria-hidden="true" fill={planEnabled ? 'currentColor' : 'none'} />{!compactPlanButton && '计划'}
+    <Lightbulb aria-hidden="true" fill={planEnabled ? 'currentColor' : 'none'} />{!compactPlanButton && t('chat.composer.plan')}
   </TooltipButton>
   const menuCommands: ComposerCommand[] = []
   if (planCommand && (actionSearch?.priority === 'commands' || actionSearch?.query)) menuCommands.push(planCommand)
   menuCommands.push(...commands,
-    {id: 'model', name: '选择模型', icon: Brain, aliases: ['设置模型和推理强度', '/model'], run: () => modelPicker.current?.open()},
-    {id: 'search-chat', name: '搜索聊天', icon: SearchIcon, aliases: ['查找并继续已有聊天', '/resume'], run: openChatSearch},
+    {id: 'model', name: t('chat.composer.selectModel'), icon: Brain, aliases: [t('chat.composer.modelHint'), '/model'], run: () => modelPicker.current?.open()},
+    {id: 'search-chat', name: t('chat.composer.searchChats'), icon: SearchIcon, aliases: [t('chat.composer.searchChatsHint'), '/resume'], run: openChatSearch},
   )
-  if (stop) menuCommands.push({id: 'stop', name: stopLabel, icon: StopIcon, aliases: ['停止当前操作', '/cancel'], disabled: stopping || acting || sending, run: stopReply})
+  if (stop) menuCommands.push({id: 'stop', name: stopLabel, icon: StopIcon, aliases: [t('chat.composer.cancelAction'), '/cancel'], disabled: stopping || acting || sending, run: stopReply})
   if ((followup || queueOnly) && hasContent) menuCommands.push({
-    id: 'queue-draft', name: '排队发送草稿', icon: List, aliases: ['把当前草稿加入消息队列', '/follow'],
+    id: 'queue-draft', name: t('chat.composer.queueDraft'), icon: List, aliases: [t('chat.composer.queueDraftHint'), '/follow'],
     disabled: !canSend || sending || acting, run: () => void send(false, undefined, 'queue'),
   })
-  if (queuePaused) menuCommands.push({id: 'resume-queue', name: '继续队列', icon: Play, aliases: ['处理已排队的消息'],
+  if (queuePaused) menuCommands.push({id: 'resume-queue', name: t('chat.composer.resumeQueue'), icon: Play, aliases: [t('chat.composer.resumeQueueHint')],
     disabled: queueSchedulingBlocked, run: () => queueAction('resume'),
   })
-  const buttonLabel = stopping ? '正在停止'
-    : hasContent ? currentSendMode === 'queue' ? '排队发送' : '发送消息'
-    : stop ? stopLabel : queuePaused ? '继续队列' : '发送消息'
+  const buttonLabel = stopping ? t('chat.activity.stopping')
+    : hasContent ? currentSendMode === 'queue' ? t('chat.composer.queueSend') : t('chat.send')
+    : stop ? stopLabel : queuePaused ? t('chat.composer.resumeQueue') : t('chat.send')
   const sendShortcut = !stopping && hasContent && followup && !queueOnly
   return <>
   {previewedAttachment && <OpenFilePreview key={previewedAttachment.path} file={previewedAttachment}
@@ -240,13 +241,13 @@ export function Composer(props: ComposerProps) {
       void addFiles(files)
     }}>
     {quote && <div className="quote-preview"><Reply /><span>{quote.preview}</span>
-      <IconButton label="取消引用" disabled={draftLocked} onClick={() => composerDraft.clearQuote()}><X /></IconButton></div>}
+      <IconButton label={t('chat.composer.unquote')} disabled={draftLocked} onClick={() => composerDraft.clearQuote()}><X /></IconButton></div>}
     <ComposerAttachmentList attachments={attachments} pendingUploads={pendingUploads} draftLocked={draftLocked}
       removeAttachment={removeAttachment} retryUpload={retryUpload} uploading={uploading} setAttachmentPreviewPath={setAttachmentPreviewPath} />
-    {!projectReady && <p className="subtle" role="status">请在项目设置中选择工作文件夹。</p>}
-    {blockedProjectInput && <p className="subtle" role="status">请移除工作文件夹以外的资料库文件。</p>}
-    {tooLong && <p className="composer-device-error" role="status">消息超过 {message_bytes} 字节</p>}
-    {deviceError?.parts === parts && <p className="composer-device-error" role="alert">{deviceError.message}</p>}
+    {!projectReady && <p className="subtle" role="status">{t('chat.composer.chooseFolder')}</p>}
+    {blockedProjectInput && <p className="subtle" role="status">{t('chat.composer.outsideFolder')}</p>}
+    {tooLong && <p className="composer-device-error" role="status">{t('common.messageTooLong', { limit: message_bytes })}</p>}
+    {deviceError?.parts === parts && <p className="composer-device-error" role="alert">{errorMessage(deviceError.reason)}</p>}
     <ComposerEditor ref={input} parts={parts} onChange={parts => composerDraft.edit({parts})}
       label={placeholder} invalid={tooLong} placeholder={inputPlaceholder} hidden={dictating && !value} readOnly={draftLocked}
       smartPunctuation={appearance.smartPunctuation} knowledgeEnabled chatReferences={!environment.temporary} selectionRef={composerDraft.selection}
@@ -261,7 +262,7 @@ export function Composer(props: ComposerProps) {
       onFiles={(files, hasText) => void addFiles(files, hasText)} />
     {dictating ? <DictationBar dictation={dictation} canSend={sendReady} /> : <div className="composer-tools">
       <div className="composer-start-tools">
-        <div className="add-anchor"><IconButton label="添加内容" disabled={sending || acting} aria-expanded={addMenu} aria-haspopup="listbox" onClick={()=>{
+        <div className="add-anchor"><IconButton label={t('chat.composer.add')} disabled={sending || acting} aria-expanded={addMenu} aria-haspopup="listbox" onClick={()=>{
           if (addMenu) dismissActions()
           else {
             modelPicker.current?.close()
@@ -286,13 +287,13 @@ export function Composer(props: ComposerProps) {
         <ModelPicker key={`${modes.ultra}-${modes.persistent}`} modes={modes} ref={modelPicker} catalog={catalog} choice={choice} change={changeModel} refresh={refreshCatalog}
           iconOnly={docked || (compact && environment.mobile && environment.asr)}
           onTriggerOpen={() => dismissActions()} />
-        {environment.asr && <TooltipButton className="icon composer-mic" label="听写" shortcut="Ctrl + Shift + D"
+        {environment.asr && <TooltipButton className="icon composer-mic" label={t('chat.composer.dictate')} shortcut="Ctrl + Shift + D"
           aria-keyshortcuts="Control+Shift+D" side="above" disabled={!canDictate} onClick={startDictation}><Mic /></TooltipButton>}
       </div>
       <TooltipButton className="send" label={buttonLabel} side="above"
         data-stopping={stopping || undefined}
         data-sync-pending={!stopping && hasContent && knowledgePending ? true : undefined}
-        tooltip={sendShortcut ? `${buttonLabel} · 切换${currentSendMode === 'queue' ? '引导' : '排队'}` : buttonLabel}
+        tooltip={sendShortcut ? t('chat.composer.switch', { action: buttonLabel, mode: currentSendMode === 'queue' ? t('chat.composer.steer') : t('chat.composer.queue') }) : buttonLabel}
         shortcut={sendShortcut ? 'Alt' : undefined}
         disabled={stopping || addMenu || sending || acting || (hasContent ? !canSend : !stop && (!queuePaused || queueSchedulingBlocked))}
         onClick={event => {if(hasContent)void send(event.altKey);else if(stop)void stopReply();else if(queuePaused)queueAction('resume')}}>
@@ -310,14 +311,14 @@ export function Composer(props: ComposerProps) {
       upload={()=>{closeActions();uploader.current?.click()}} files={()=>{closeActions();setFilePicker(true)}}
       pick={skill => input.current?.insert([skillPart(skill)])} />}
   </form>
-  {confirmation && !queueSchedulingBlocked && <Dialog title="发送消息？" close={() => {if(!sending)setConfirmation(undefined)}} className="send-confirmation">
-    <p>你即将发送一条消息。要清除之前已排队的 {confirmation.count} 条消息吗？</p>
-    <footer><button type="button" className="chip danger" disabled={sending} onClick={() => void send(false,'clear')}>清空队列</button><button type="button" className="primary" disabled={sending} onClick={() => void send(false,'keep')}>发送消息</button></footer>
+  {confirmation && !queueSchedulingBlocked && <Dialog title={t('chat.composer.confirm')} close={() => {if(!sending)setConfirmation(undefined)}} className="send-confirmation">
+    <p>{t('chat.composer.clearWarning', { count: confirmation.count })}</p>
+    <footer><button type="button" className="chip danger" disabled={sending} onClick={() => void send(false,'clear')}>{t('chat.composer.clearQueue')}</button><button type="button" className="primary" disabled={sending} onClick={() => void send(false,'keep')}>{t('chat.send')}</button></footer>
   </Dialog>}
   {pageActive && pendingWithdrawal && <ConfirmAction action={{
-    title: '替换草稿',
-    description: '取回这条排队消息进行编辑会覆盖输入框中的草稿。',
-    label: '替换草稿',
+    title: t('chat.composer.replace'),
+    description: t('chat.composer.replaceWarning'),
+    label: t('chat.composer.replace'),
     danger: true,
     run: () => updateQueue('withdraw', pendingWithdrawal),
   }} close={() => setPendingWithdrawal(undefined)} />}

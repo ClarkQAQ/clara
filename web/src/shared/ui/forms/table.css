@@ -8,7 +8,7 @@
   .panel-table-cards tr:last-child { border-bottom:0; }
   .panel-table-cards td { padding:0; border:0; min-width:0; }
   .panel-table-cards td:first-child,.panel-table-cards td:last-child { grid-column:1/-1; }
-  .panel-table-cards td::before { content:attr(data-column); display:block; margin-bottom:3px; font-size:0.7857rem; color:var(--muted); }
-  .panel-table-cards td[data-column="操作"]::before { display:none; }
+  .panel-table-cards td::before { content:attr(data-label); display:block; margin-bottom:3px; font-size:0.7857rem; color:var(--muted); }
+  .panel-table-cards td[data-column="column.actions"]::before { display:none; }
   .panel-table-cards td .panel-actions { min-width:0; }
 }

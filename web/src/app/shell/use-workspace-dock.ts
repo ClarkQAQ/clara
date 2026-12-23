@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { useLayoutEffect, useMemo, useState } from 'react'
 import { fileChatChoices, isKnowledgeChatCandidate, knowledgeChatChoices, type KnowledgeChatTarget } from '../../features/knowledge/dock/knowledge-chat-context'
 import { useKnowledgeDockChat } from '../../features/knowledge/dock/knowledge-dock-chat'
@@ -40,7 +41,7 @@ export function useWorkspaceDock({accountId, page, spaceRoute, managementOpen, w
   const source = dock ? dockSource : fullSource
   const filePath = source && 'fileId' in source ? source.path : undefined
   const knowledgeContext = source && 'fileId' in source ? {pageId: ''} : source
-  const dockPlaceholder = viewer.id ? '询问此文件…' : dockTarget?.pageId ? '处理此页面…' : '询问此空间…'
+  const dockPlaceholder = viewer.id ? t('app.askFile') : dockTarget?.pageId ? t('app.askPage') : t('app.askSpace')
   const home = temporaryDraft && !dock ? temporaryDraft : drafts.home(source)
   const fileReferences = useFileConversations(viewer.id, dockConversation?.updatedAt)
   const dockChats = useMemo(() => viewer.id ? fileChatChoices(conversations, fileReferences.refs)

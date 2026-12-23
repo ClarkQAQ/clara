@@ -39,6 +39,87 @@ func appearanceFixture() *v1.AppearanceSettings {
 	return &v1.AppearanceSettings{Mode: "dark", Shared: profile, Light: proto.Clone(profile).(*v1.AppearanceProfile), Dark: proto.Clone(profile).(*v1.AppearanceProfile), ReducedMotion: "system", DiffStyle: "color"}
 }
 
+func TestAccountLocale(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, database *store.Store) {
+		ctx := t.Context()
+		app := Server{Auth: auth.Service{DB: database}, Log: slog.Default()}
+		issue := func(account string) string {
+			t.Helper()
+			token, err := app.Auth.Issue(ctx, account)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return token
+		}
+		owner := seedServerAccount(t, ctx, database, "owner@locale.test", false)
+		other := seedServerAccount(t, ctx, database, "other@locale.test", false)
+		first, second, separate := issue(owner.ID), issue(owner.ID), issue(other.ID)
+		read := func(token string) *v1.Preferences {
+			t.Helper()
+			result, err := app.GetPreferences(ctx, preferenceRequest(&v1.GetPreferencesRequest{}, token))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return result.Msg.Preferences
+		}
+		update := func(token, locale string, version int64) (*connect.Response[v1.UpdateLocaleResponse], error) {
+			return app.UpdateLocale(ctx, preferenceRequest(&v1.UpdateLocaleRequest{Locale: locale, Version: version}, token))
+		}
+		if _, err := app.UpdateLocale(ctx, connect.NewRequest(&v1.UpdateLocaleRequest{Locale: "en"})); connect.CodeOf(err) != connect.CodeUnauthenticated {
+			t.Fatalf("unauthenticated update: %v", err)
+		}
+		if _, err := update(first, "fr", 0); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("invalid locale: %v", err)
+		} else {
+			requireErrorDetail(t, err, "preferences_invalid")
+		}
+		if settings := read(first); settings.Locale != "" || settings.LocaleVersion != 0 {
+			t.Fatalf("initial settings: %v", settings)
+		}
+
+		// Two devices initialize a new account from different browser languages.
+		updates := make(chan error, 2)
+		for token, locale := range map[string]string{first: "en", second: "zh-CN"} {
+			go func() {
+				_, err := update(token, locale, 0)
+				updates <- err
+			}()
+		}
+		success, conflict := <-updates, <-updates
+		if conflict == nil {
+			success, conflict = conflict, success
+		}
+		if success != nil || connect.CodeOf(conflict) != connect.CodeAborted {
+			t.Fatalf("concurrent updates: %v, %v", success, conflict)
+		}
+		requireErrorDetail(t, conflict, "preferences_conflict")
+		settings := read(first)
+		if settings.LocaleVersion != 1 || (settings.Locale != "en" && settings.Locale != "zh-CN") || !proto.Equal(settings, read(second)) {
+			t.Fatalf("locale across devices: %v", settings)
+		}
+		if _, err := app.UpdateTimezone(ctx, preferenceRequest(&v1.UpdateTimezoneRequest{Timezone: "UTC"}, first)); err != nil {
+			t.Fatal(err)
+		}
+		next := "en"
+		if settings.Locale == next {
+			next = "zh-CN"
+		}
+		changed, err := update(second, next, settings.LocaleVersion)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := changed.Msg.Preferences; got.Locale != next || got.LocaleVersion != 2 || got.Timezone != "UTC" || got.TimezoneVersion != 1 || !proto.Equal(got, read(first)) {
+			t.Fatalf("updated settings: %v", got)
+		}
+		if got := read(separate); got.Locale != "" || got.LocaleVersion != 0 {
+			t.Fatalf("locale leaked across accounts: %v", got)
+		}
+		if cleared, err := update(first, "", 2); err != nil || cleared.Msg.Preferences.Locale != "" || cleared.Msg.Preferences.LocaleVersion != 3 {
+			t.Fatalf("clearing locale: %v, %v", cleared, err)
+		}
+	})
+}
+
 func TestAccountTimezoneRegistrationAndSettings(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, database *store.Store) {
 		ctx := t.Context()

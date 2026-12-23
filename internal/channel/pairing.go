@@ -17,6 +17,7 @@ import (
 	"clara/internal/apperror"
 	"clara/internal/billing"
 	"clara/internal/channel/wire"
+	"clara/internal/i18n"
 	store "clara/internal/store/cloud"
 	"clara/pkg/util/id"
 )
@@ -107,7 +108,7 @@ func (s *Service) CheckPairing(ctx context.Context, account, id string) (string,
 	return "pending", nil
 }
 
-func (s *Service) claimPairing(ctx context.Context, botID, peer, code string, canPair bool) (recognized bool, personalAgentName string, err error) {
+func (s *Service) claimPairing(ctx context.Context, botID, peer, code string, canPair bool) (recognized bool, acknowledgement string, err error) {
 	const platform = channelbinding.PlatformTelegram
 	ctx = store.WithoutDebugLogging(ctx)
 	row, err := s.database.ChannelPairing.Query().Where(channelpairing.CodeHashEQ(s.pairingHash(code))).Only(ctx)
@@ -166,13 +167,17 @@ func (s *Service) claimPairing(ctx context.Context, botID, peer, code string, ca
 		if name == "" {
 			name = agent.DefaultPersonalAgentName
 		}
-		personalAgentName = name
+		messages, err := store.AccountMessages(ctx, tx.AccountPreference, owner.ID)
+		if err != nil {
+			return err
+		}
+		acknowledgement = messages.Format(i18n.TelegramLinked, map[string]string{"name": name})
 		return nil
 	})
 	if err != nil {
 		return true, "", err
 	}
-	return true, personalAgentName, nil
+	return true, acknowledgement, nil
 }
 
 func randomPairingCode() string {

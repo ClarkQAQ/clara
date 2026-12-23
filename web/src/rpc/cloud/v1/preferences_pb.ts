@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file cloud/v1/preferences.proto.
  */
 export const file_cloud_v1_preferences: GenFile = /*@__PURE__*/
-  fileDesc("ChpjbG91ZC92MS9wcmVmZXJlbmNlcy5wcm90bxIIY2xvdWQudjEi7AEKEUFwcGVhcmFuY2VQcm9maWxlEg4KBnByZXNldBgBIAEoCRIOCgZhY2NlbnQYAiABKAkSGAoQbGlnaHRfYmFja2dyb3VuZBgDIAEoCRIYChBsaWdodF9mb3JlZ3JvdW5kGAQgASgJEhcKD2RhcmtfYmFja2dyb3VuZBgFIAEoCRIXCg9kYXJrX2ZvcmVncm91bmQYBiABKAkSFgoOaW50ZXJmYWNlX3NpemUYByABKAUSFAoMY29udGVudF9zaXplGAggASgFEhEKCWNvZGVfc2l6ZRgJIAEoBRIQCghjb250cmFzdBgKIAEoBSK3AgoSQXBwZWFyYW5jZVNldHRpbmdzEgwKBG1vZGUYASABKAkSFgoOc2VwYXJhdGVfbW9kZXMYAiABKAgSKwoGc2hhcmVkGAMgASgLMhsuY2xvdWQudjEuQXBwZWFyYW5jZVByb2ZpbGUSKgoFbGlnaHQYBCABKAsyGy5jbG91ZC52MS5BcHBlYXJhbmNlUHJvZmlsZRIpCgRkYXJrGAUgASgLMhsuY2xvdWQudjEuQXBwZWFyYW5jZVByb2ZpbGUSFgoOcmVkdWNlZF9tb3Rpb24YBiABKAkSGQoRc21hcnRfcHVuY3R1YXRpb24YByABKAgSEgoKZnVsbF93aWR0aBgIIAEoCBISCgpkaWZmX3N0eWxlGAkgASgJEhwKFHNlcGFyYXRlX2luaXRpYWxpemVkGAogASgIIucBCg9TaWRlYmFyU2V0dGluZ3MSDAoEc29ydBgBIAEoCRITCgtzaG93X3Bpbm5lZBgCIAEoCBITCgtzaG93X2dyb3VwcxgDIAEoCBIZChFzaG93X2VtcHR5X2dyb3VwcxgEIAEoCBIaChJtYW51YWxfaW5pdGlhbGl6ZWQYBSABKAgSGgoSaGlkZV9wcm9qZWN0X2NoYXRzGAYgASgIEhEKCWNoYXRfdHlwZRgHIAEoCRIZChFkZXN0aW5hdGlvbl9vcmRlchgIIAMoCRIbChNoaWRkZW5fZGVzdGluYXRpb25zGAkgAygJItMCChBDb21wb3NlclNldHRpbmdzEhUKDWZvbGxvd3VwX21vZGUYASABKAkSHwoSc2hvd19jb250ZXh0X3VzYWdlGAIgASgISACIAQESHgoRZGVmYXVsdF9wbGFuX21vZGUYAyABKAhIAYgBARIcCg9zaG93X3VsdHJhX21vZGUYBCABKAhIAogBARIhChRzaG93X3BlcnNpc3RlbnRfbW9kZRgFIAEoCEgDiAEBEioKHWRpc2FibGVfcGxhbl9tb2RlX29uX2FwcHJvdmFsGAYgASgISASIAQFCFQoTX3Nob3dfY29udGV4dF91c2FnZUIUChJfZGVmYXVsdF9wbGFuX21vZGVCEgoQX3Nob3dfdWx0cmFfbW9kZUIXChVfc2hvd19wZXJzaXN0ZW50X21vZGVCIAoeX2Rpc2FibGVfcGxhbl9tb2RlX29uX2FwcHJvdmFsIl4KHVVwZGF0ZUNvbXBvc2VyU2V0dGluZ3NSZXF1ZXN0EiwKCGNvbXBvc2VyGAEgASgLMhouY2xvdWQudjEuQ29tcG9zZXJTZXR0aW5ncxIPCgd2ZXJzaW9uGAIgASgDIkwKHlVwZGF0ZUNvbXBvc2VyU2V0dGluZ3NSZXNwb25zZRIqCgtwcmVmZXJlbmNlcxgBIAEoCzIVLmNsb3VkLnYxLlByZWZlcmVuY2VzIhcKFUdldFByZWZlcmVuY2VzUmVxdWVzdCK3AgoLUHJlZmVyZW5jZXMSMAoKYXBwZWFyYW5jZRgBIAEoCzIcLmNsb3VkLnYxLkFwcGVhcmFuY2VTZXR0aW5ncxIqCgdzaWRlYmFyGAIgASgLMhkuY2xvdWQudjEuU2lkZWJhclNldHRpbmdzEhoKEmFwcGVhcmFuY2VfdmVyc2lvbhgDIAEoAxIXCg9zaWRlYmFyX3ZlcnNpb24YBCABKAMSLAoIY29tcG9zZXIYBSABKAsyGi5jbG91ZC52MS5Db21wb3NlclNldHRpbmdzEhgKEGNvbXBvc2VyX3ZlcnNpb24YBiABKAMSIQoZZGVsZXRlX2NvbnZlcnNhdGlvbl9maWxlcxgHIAEoCBIQCgh0aW1lem9uZRgIIAEoCRIYChB0aW1lem9uZV92ZXJzaW9uGAkgASgDIjoKFVVwZGF0ZVRpbWV6b25lUmVxdWVzdBIQCgh0aW1lem9uZRgBIAEoCRIPCgd2ZXJzaW9uGAIgASgDIkQKFlVwZGF0ZVRpbWV6b25lUmVzcG9uc2USKgoLcHJlZmVyZW5jZXMYASABKAsyFS5jbG91ZC52MS5QcmVmZXJlbmNlcyJcChdVcGRhdGVBcHBlYXJhbmNlUmVxdWVzdBIwCgphcHBlYXJhbmNlGAEgASgLMhwuY2xvdWQudjEuQXBwZWFyYW5jZVNldHRpbmdzEg8KB3ZlcnNpb24YAiABKAMiWwocVXBkYXRlU2lkZWJhclNldHRpbmdzUmVxdWVzdBIqCgdzaWRlYmFyGAEgASgLMhkuY2xvdWQudjEuU2lkZWJhclNldHRpbmdzEg8KB3ZlcnNpb24YAiABKAMinAIKDFNpZGViYXJHcm91cBIKCgJpZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIRCgljb2xsYXBzZWQYAyABKAgSEQoEaWNvbhgEIAEoCUgAiAEBEhIKBWNvbG9yGAUgASgJSAGIAQESEwoGcGlubmVkGAggASgISAKIAQESHAoPZm9sZGVyX2VudHJ5X2lkGAsgASgJSAOIAQESEwoLZm9sZGVyX3BhdGgYDCABKAlCBwoFX2ljb25CCAoGX2NvbG9yQgkKB19waW5uZWRCEgoQX2ZvbGRlcl9lbnRyeV9pZEoECAkQCkoECAYQB0oECAcQCFIQd29ya3NwYWNlX2FjY2Vzc1ILbWVtb3J5X21vZGVSDGluc3RydWN0aW9ucyITChFHZXRTaWRlYmFyUmVxdWVzdCJHCgxTaWRlYmFyU3RhdGUSJgoGZ3JvdXBzGAEgAygLMhYuY2xvdWQudjEuU2lkZWJhckdyb3VwEg8KB3ZlcnNpb24YAiABKAMiUAoWUHV0U2lkZWJhckdyb3VwUmVxdWVzdBIlCgVncm91cBgBIAEoCzIWLmNsb3VkLnYxLlNpZGViYXJHcm91cBIPCgd2ZXJzaW9uGAIgASgDIjgKGURlbGV0ZVNpZGViYXJHcm91cFJlcXVlc3QSCgoCaWQYASABKAkSDwoHdmVyc2lvbhgCIAEoAyJVChVSZW9yZGVyU2lkZWJhclJlcXVlc3QSEQoJZ3JvdXBfaWRzGAEgAygJEhgKEGNvbnZlcnNhdGlvbl9pZHMYAiADKAkSDwoHdmVyc2lvbhgDIAEoAyJpCh5Nb3ZlU2lkZWJhckNvbnZlcnNhdGlvblJlcXVlc3QSCgoCaWQYASABKAkSEAoIZ3JvdXBfaWQYAiABKAkSDwoHdmVyc2lvbhgDIAEoAxIYChBjb252ZXJzYXRpb25faWRzGAQgAygJIkQKFkdldFByZWZlcmVuY2VzUmVzcG9uc2USKgoLcHJlZmVyZW5jZXMYASABKAsyFS5jbG91ZC52MS5QcmVmZXJlbmNlcyJGChhVcGRhdGVBcHBlYXJhbmNlUmVzcG9uc2USKgoLcHJlZmVyZW5jZXMYASABKAsyFS5jbG91ZC52MS5QcmVmZXJlbmNlcyJLCh1VcGRhdGVTaWRlYmFyU2V0dGluZ3NSZXNwb25zZRIqCgtwcmVmZXJlbmNlcxgBIAEoCzIVLmNsb3VkLnYxLlByZWZlcmVuY2VzIj0KEkdldFNpZGViYXJSZXNwb25zZRInCgdzaWRlYmFyGAEgASgLMhYuY2xvdWQudjEuU2lkZWJhclN0YXRlIkIKF1B1dFNpZGViYXJHcm91cFJlc3BvbnNlEicKB3NpZGViYXIYASABKAsyFi5jbG91ZC52MS5TaWRlYmFyU3RhdGUiRQoaRGVsZXRlU2lkZWJhckdyb3VwUmVzcG9uc2USJwoHc2lkZWJhchgBIAEoCzIWLmNsb3VkLnYxLlNpZGViYXJTdGF0ZSJBChZSZW9yZGVyU2lkZWJhclJlc3BvbnNlEicKB3NpZGViYXIYASABKAsyFi5jbG91ZC52MS5TaWRlYmFyU3RhdGUiSgofTW92ZVNpZGViYXJDb252ZXJzYXRpb25SZXNwb25zZRInCgdzaWRlYmFyGAEgASgLMhYuY2xvdWQudjEuU2lkZWJhclN0YXRlQiVaI2NsYXJhL2ludGVybmFsL3JwYy9jbG91ZC92MTtjbG91ZHYxYgZwcm90bzM");
+  fileDesc("ChpjbG91ZC92MS9wcmVmZXJlbmNlcy5wcm90bxIIY2xvdWQudjEi7AEKEUFwcGVhcmFuY2VQcm9maWxlEg4KBnByZXNldBgBIAEoCRIOCgZhY2NlbnQYAiABKAkSGAoQbGlnaHRfYmFja2dyb3VuZBgDIAEoCRIYChBsaWdodF9mb3JlZ3JvdW5kGAQgASgJEhcKD2RhcmtfYmFja2dyb3VuZBgFIAEoCRIXCg9kYXJrX2ZvcmVncm91bmQYBiABKAkSFgoOaW50ZXJmYWNlX3NpemUYByABKAUSFAoMY29udGVudF9zaXplGAggASgFEhEKCWNvZGVfc2l6ZRgJIAEoBRIQCghjb250cmFzdBgKIAEoBSK3AgoSQXBwZWFyYW5jZVNldHRpbmdzEgwKBG1vZGUYASABKAkSFgoOc2VwYXJhdGVfbW9kZXMYAiABKAgSKwoGc2hhcmVkGAMgASgLMhsuY2xvdWQudjEuQXBwZWFyYW5jZVByb2ZpbGUSKgoFbGlnaHQYBCABKAsyGy5jbG91ZC52MS5BcHBlYXJhbmNlUHJvZmlsZRIpCgRkYXJrGAUgASgLMhsuY2xvdWQudjEuQXBwZWFyYW5jZVByb2ZpbGUSFgoOcmVkdWNlZF9tb3Rpb24YBiABKAkSGQoRc21hcnRfcHVuY3R1YXRpb24YByABKAgSEgoKZnVsbF93aWR0aBgIIAEoCBISCgpkaWZmX3N0eWxlGAkgASgJEhwKFHNlcGFyYXRlX2luaXRpYWxpemVkGAogASgIIucBCg9TaWRlYmFyU2V0dGluZ3MSDAoEc29ydBgBIAEoCRITCgtzaG93X3Bpbm5lZBgCIAEoCBITCgtzaG93X2dyb3VwcxgDIAEoCBIZChFzaG93X2VtcHR5X2dyb3VwcxgEIAEoCBIaChJtYW51YWxfaW5pdGlhbGl6ZWQYBSABKAgSGgoSaGlkZV9wcm9qZWN0X2NoYXRzGAYgASgIEhEKCWNoYXRfdHlwZRgHIAEoCRIZChFkZXN0aW5hdGlvbl9vcmRlchgIIAMoCRIbChNoaWRkZW5fZGVzdGluYXRpb25zGAkgAygJItMCChBDb21wb3NlclNldHRpbmdzEhUKDWZvbGxvd3VwX21vZGUYASABKAkSHwoSc2hvd19jb250ZXh0X3VzYWdlGAIgASgISACIAQESHgoRZGVmYXVsdF9wbGFuX21vZGUYAyABKAhIAYgBARIcCg9zaG93X3VsdHJhX21vZGUYBCABKAhIAogBARIhChRzaG93X3BlcnNpc3RlbnRfbW9kZRgFIAEoCEgDiAEBEioKHWRpc2FibGVfcGxhbl9tb2RlX29uX2FwcHJvdmFsGAYgASgISASIAQFCFQoTX3Nob3dfY29udGV4dF91c2FnZUIUChJfZGVmYXVsdF9wbGFuX21vZGVCEgoQX3Nob3dfdWx0cmFfbW9kZUIXChVfc2hvd19wZXJzaXN0ZW50X21vZGVCIAoeX2Rpc2FibGVfcGxhbl9tb2RlX29uX2FwcHJvdmFsIl4KHVVwZGF0ZUNvbXBvc2VyU2V0dGluZ3NSZXF1ZXN0EiwKCGNvbXBvc2VyGAEgASgLMhouY2xvdWQudjEuQ29tcG9zZXJTZXR0aW5ncxIPCgd2ZXJzaW9uGAIgASgDIkwKHlVwZGF0ZUNvbXBvc2VyU2V0dGluZ3NSZXNwb25zZRIqCgtwcmVmZXJlbmNlcxgBIAEoCzIVLmNsb3VkLnYxLlByZWZlcmVuY2VzIhcKFUdldFByZWZlcmVuY2VzUmVxdWVzdCLfAgoLUHJlZmVyZW5jZXMSMAoKYXBwZWFyYW5jZRgBIAEoCzIcLmNsb3VkLnYxLkFwcGVhcmFuY2VTZXR0aW5ncxIqCgdzaWRlYmFyGAIgASgLMhkuY2xvdWQudjEuU2lkZWJhclNldHRpbmdzEhoKEmFwcGVhcmFuY2VfdmVyc2lvbhgDIAEoAxIXCg9zaWRlYmFyX3ZlcnNpb24YBCABKAMSLAoIY29tcG9zZXIYBSABKAsyGi5jbG91ZC52MS5Db21wb3NlclNldHRpbmdzEhgKEGNvbXBvc2VyX3ZlcnNpb24YBiABKAMSIQoZZGVsZXRlX2NvbnZlcnNhdGlvbl9maWxlcxgHIAEoCBIQCgh0aW1lem9uZRgIIAEoCRIYChB0aW1lem9uZV92ZXJzaW9uGAkgASgDEg4KBmxvY2FsZRgKIAEoCRIWCg5sb2NhbGVfdmVyc2lvbhgLIAEoAyI2ChNVcGRhdGVMb2NhbGVSZXF1ZXN0Eg4KBmxvY2FsZRgBIAEoCRIPCgd2ZXJzaW9uGAIgASgDIkIKFFVwZGF0ZUxvY2FsZVJlc3BvbnNlEioKC3ByZWZlcmVuY2VzGAEgASgLMhUuY2xvdWQudjEuUHJlZmVyZW5jZXMiOgoVVXBkYXRlVGltZXpvbmVSZXF1ZXN0EhAKCHRpbWV6b25lGAEgASgJEg8KB3ZlcnNpb24YAiABKAMiRAoWVXBkYXRlVGltZXpvbmVSZXNwb25zZRIqCgtwcmVmZXJlbmNlcxgBIAEoCzIVLmNsb3VkLnYxLlByZWZlcmVuY2VzIlwKF1VwZGF0ZUFwcGVhcmFuY2VSZXF1ZXN0EjAKCmFwcGVhcmFuY2UYASABKAsyHC5jbG91ZC52MS5BcHBlYXJhbmNlU2V0dGluZ3MSDwoHdmVyc2lvbhgCIAEoAyJbChxVcGRhdGVTaWRlYmFyU2V0dGluZ3NSZXF1ZXN0EioKB3NpZGViYXIYASABKAsyGS5jbG91ZC52MS5TaWRlYmFyU2V0dGluZ3MSDwoHdmVyc2lvbhgCIAEoAyKcAgoMU2lkZWJhckdyb3VwEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEhEKCWNvbGxhcHNlZBgDIAEoCBIRCgRpY29uGAQgASgJSACIAQESEgoFY29sb3IYBSABKAlIAYgBARITCgZwaW5uZWQYCCABKAhIAogBARIcCg9mb2xkZXJfZW50cnlfaWQYCyABKAlIA4gBARITCgtmb2xkZXJfcGF0aBgMIAEoCUIHCgVfaWNvbkIICgZfY29sb3JCCQoHX3Bpbm5lZEISChBfZm9sZGVyX2VudHJ5X2lkSgQICRAKSgQIBhAHSgQIBxAIUhB3b3Jrc3BhY2VfYWNjZXNzUgttZW1vcnlfbW9kZVIMaW5zdHJ1Y3Rpb25zIhMKEUdldFNpZGViYXJSZXF1ZXN0IkcKDFNpZGViYXJTdGF0ZRImCgZncm91cHMYASADKAsyFi5jbG91ZC52MS5TaWRlYmFyR3JvdXASDwoHdmVyc2lvbhgCIAEoAyJQChZQdXRTaWRlYmFyR3JvdXBSZXF1ZXN0EiUKBWdyb3VwGAEgASgLMhYuY2xvdWQudjEuU2lkZWJhckdyb3VwEg8KB3ZlcnNpb24YAiABKAMiOAoZRGVsZXRlU2lkZWJhckdyb3VwUmVxdWVzdBIKCgJpZBgBIAEoCRIPCgd2ZXJzaW9uGAIgASgDIlUKFVJlb3JkZXJTaWRlYmFyUmVxdWVzdBIRCglncm91cF9pZHMYASADKAkSGAoQY29udmVyc2F0aW9uX2lkcxgCIAMoCRIPCgd2ZXJzaW9uGAMgASgDImkKHk1vdmVTaWRlYmFyQ29udmVyc2F0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCRIQCghncm91cF9pZBgCIAEoCRIPCgd2ZXJzaW9uGAMgASgDEhgKEGNvbnZlcnNhdGlvbl9pZHMYBCADKAkiRAoWR2V0UHJlZmVyZW5jZXNSZXNwb25zZRIqCgtwcmVmZXJlbmNlcxgBIAEoCzIVLmNsb3VkLnYxLlByZWZlcmVuY2VzIkYKGFVwZGF0ZUFwcGVhcmFuY2VSZXNwb25zZRIqCgtwcmVmZXJlbmNlcxgBIAEoCzIVLmNsb3VkLnYxLlByZWZlcmVuY2VzIksKHVVwZGF0ZVNpZGViYXJTZXR0aW5nc1Jlc3BvbnNlEioKC3ByZWZlcmVuY2VzGAEgASgLMhUuY2xvdWQudjEuUHJlZmVyZW5jZXMiPQoSR2V0U2lkZWJhclJlc3BvbnNlEicKB3NpZGViYXIYASABKAsyFi5jbG91ZC52MS5TaWRlYmFyU3RhdGUiQgoXUHV0U2lkZWJhckdyb3VwUmVzcG9uc2USJwoHc2lkZWJhchgBIAEoCzIWLmNsb3VkLnYxLlNpZGViYXJTdGF0ZSJFChpEZWxldGVTaWRlYmFyR3JvdXBSZXNwb25zZRInCgdzaWRlYmFyGAEgASgLMhYuY2xvdWQudjEuU2lkZWJhclN0YXRlIkEKFlJlb3JkZXJTaWRlYmFyUmVzcG9uc2USJwoHc2lkZWJhchgBIAEoCzIWLmNsb3VkLnYxLlNpZGViYXJTdGF0ZSJKCh9Nb3ZlU2lkZWJhckNvbnZlcnNhdGlvblJlc3BvbnNlEicKB3NpZGViYXIYASABKAsyFi5jbG91ZC52MS5TaWRlYmFyU3RhdGVCJVojY2xhcmEvaW50ZXJuYWwvcnBjL2Nsb3VkL3YxO2Nsb3VkdjFiBnByb3RvMw");
 
 /**
  * Theme colors, font sizes, and contrast settings.
@@ -445,6 +445,20 @@ export type Preferences = Message<"cloud.v1.Preferences"> & {
    * @generated from field: int64 timezone_version = 9;
    */
   timezoneVersion: bigint;
+
+  /**
+   * Account language, either en or zh-CN. Empty follows the browser in the WebUI and uses zh-CN for outbound messages.
+   *
+   * @generated from field: string locale = 10;
+   */
+  locale: string;
+
+  /**
+   * Current language preference version.
+   *
+   * @generated from field: int64 locale_version = 11;
+   */
+  localeVersion: bigint;
 };
 
 /**
@@ -453,6 +467,53 @@ export type Preferences = Message<"cloud.v1.Preferences"> & {
  */
 export const PreferencesSchema: GenMessage<Preferences> = /*@__PURE__*/
   messageDesc(file_cloud_v1_preferences, 7);
+
+/**
+ * Changes the account language using the current version.
+ *
+ * @generated from message cloud.v1.UpdateLocaleRequest
+ */
+export type UpdateLocaleRequest = Message<"cloud.v1.UpdateLocaleRequest"> & {
+  /**
+   * Account language, either en or zh-CN. Send an empty value to clear the preference.
+   *
+   * @generated from field: string locale = 1;
+   */
+  locale: string;
+
+  /**
+   * Language preference version read by the client. A mismatch returns ABORTED.
+   *
+   * @generated from field: int64 version = 2;
+   */
+  version: bigint;
+};
+
+/**
+ * Describes the message cloud.v1.UpdateLocaleRequest.
+ * Use `create(UpdateLocaleRequestSchema)` to create a new message.
+ */
+export const UpdateLocaleRequestSchema: GenMessage<UpdateLocaleRequest> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_preferences, 8);
+
+/**
+ * Account preferences after changing the language.
+ *
+ * @generated from message cloud.v1.UpdateLocaleResponse
+ */
+export type UpdateLocaleResponse = Message<"cloud.v1.UpdateLocaleResponse"> & {
+  /**
+   * @generated from field: cloud.v1.Preferences preferences = 1;
+   */
+  preferences?: Preferences | undefined;
+};
+
+/**
+ * Describes the message cloud.v1.UpdateLocaleResponse.
+ * Use `create(UpdateLocaleResponseSchema)` to create a new message.
+ */
+export const UpdateLocaleResponseSchema: GenMessage<UpdateLocaleResponse> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_preferences, 9);
 
 /**
  * Changes the account time zone using the current version.
@@ -480,7 +541,7 @@ export type UpdateTimezoneRequest = Message<"cloud.v1.UpdateTimezoneRequest"> & 
  * Use `create(UpdateTimezoneRequestSchema)` to create a new message.
  */
 export const UpdateTimezoneRequestSchema: GenMessage<UpdateTimezoneRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_preferences, 8);
+  messageDesc(file_cloud_v1_preferences, 10);
 
 /**
  * Account preferences after changing the time zone.
@@ -499,7 +560,7 @@ export type UpdateTimezoneResponse = Message<"cloud.v1.UpdateTimezoneResponse"> 
  * Use `create(UpdateTimezoneResponseSchema)` to create a new message.
  */
 export const UpdateTimezoneResponseSchema: GenMessage<UpdateTimezoneResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_preferences, 9);
+  messageDesc(file_cloud_v1_preferences, 11);
 
 /**
  * Replaces appearance settings using the current version.
@@ -527,7 +588,7 @@ export type UpdateAppearanceRequest = Message<"cloud.v1.UpdateAppearanceRequest"
  * Use `create(UpdateAppearanceRequestSchema)` to create a new message.
  */
 export const UpdateAppearanceRequestSchema: GenMessage<UpdateAppearanceRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_preferences, 10);
+  messageDesc(file_cloud_v1_preferences, 12);
 
 /**
  * Replaces sidebar display settings using the current version.
@@ -555,7 +616,7 @@ export type UpdateSidebarSettingsRequest = Message<"cloud.v1.UpdateSidebarSettin
  * Use `create(UpdateSidebarSettingsRequestSchema)` to create a new message.
  */
 export const UpdateSidebarSettingsRequestSchema: GenMessage<UpdateSidebarSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_preferences, 11);
+  messageDesc(file_cloud_v1_preferences, 13);
 
 /**
  * Sidebar group for organizing conversations and configuring a project workspace.
@@ -625,7 +686,7 @@ export type SidebarGroup = Message<"cloud.v1.SidebarGroup"> & {
  * Use `create(SidebarGroupSchema)` to create a new message.
  */
 export const SidebarGroupSchema: GenMessage<SidebarGroup> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_preferences, 12);
+  messageDesc(file_cloud_v1_preferences, 14);
 
 /**
  * Reads sidebar group state for the current account.
@@ -640,7 +701,7 @@ export type GetSidebarRequest = Message<"cloud.v1.GetSidebarRequest"> & {
  * Use `create(GetSidebarRequestSchema)` to create a new message.
  */
 export const GetSidebarRequestSchema: GenMessage<GetSidebarRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_preferences, 13);
+  messageDesc(file_cloud_v1_preferences, 15);
 
 /**
  * Ordered account sidebar groups and their version.
@@ -668,7 +729,7 @@ export type SidebarState = Message<"cloud.v1.SidebarState"> & {
  * Use `create(SidebarStateSchema)` to create a new message.
  */
 export const SidebarStateSchema: GenMessage<SidebarState> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_preferences, 14);
+  messageDesc(file_cloud_v1_preferences, 16);
 
 /**
  * Creates or updates a sidebar group using the current version.
@@ -696,7 +757,7 @@ export type PutSidebarGroupRequest = Message<"cloud.v1.PutSidebarGroupRequest"> 
  * Use `create(PutSidebarGroupRequestSchema)` to create a new message.
  */
 export const PutSidebarGroupRequestSchema: GenMessage<PutSidebarGroupRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_preferences, 15);
+  messageDesc(file_cloud_v1_preferences, 17);
 
 /**
  * Deletes a sidebar group using the current version.
@@ -724,7 +785,7 @@ export type DeleteSidebarGroupRequest = Message<"cloud.v1.DeleteSidebarGroupRequ
  * Use `create(DeleteSidebarGroupRequestSchema)` to create a new message.
  */
 export const DeleteSidebarGroupRequestSchema: GenMessage<DeleteSidebarGroupRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_preferences, 16);
+  messageDesc(file_cloud_v1_preferences, 18);
 
 /**
  * Saves the order of sidebar groups and conversations using the current version.
@@ -759,7 +820,7 @@ export type ReorderSidebarRequest = Message<"cloud.v1.ReorderSidebarRequest"> & 
  * Use `create(ReorderSidebarRequestSchema)` to create a new message.
  */
 export const ReorderSidebarRequestSchema: GenMessage<ReorderSidebarRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_preferences, 17);
+  messageDesc(file_cloud_v1_preferences, 19);
 
 /**
  * Moves an ordinary conversation to a group using the current version.
@@ -801,7 +862,7 @@ export type MoveSidebarConversationRequest = Message<"cloud.v1.MoveSidebarConver
  * Use `create(MoveSidebarConversationRequestSchema)` to create a new message.
  */
 export const MoveSidebarConversationRequestSchema: GenMessage<MoveSidebarConversationRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_preferences, 18);
+  messageDesc(file_cloud_v1_preferences, 20);
 
 /**
  * Saved preferences for the current account and their respective versions.
@@ -822,7 +883,7 @@ export type GetPreferencesResponse = Message<"cloud.v1.GetPreferencesResponse"> 
  * Use `create(GetPreferencesResponseSchema)` to create a new message.
  */
 export const GetPreferencesResponseSchema: GenMessage<GetPreferencesResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_preferences, 19);
+  messageDesc(file_cloud_v1_preferences, 21);
 
 /**
  * State after saving appearance settings.
@@ -843,7 +904,7 @@ export type UpdateAppearanceResponse = Message<"cloud.v1.UpdateAppearanceRespons
  * Use `create(UpdateAppearanceResponseSchema)` to create a new message.
  */
 export const UpdateAppearanceResponseSchema: GenMessage<UpdateAppearanceResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_preferences, 20);
+  messageDesc(file_cloud_v1_preferences, 22);
 
 /**
  * State after saving sidebar settings.
@@ -864,7 +925,7 @@ export type UpdateSidebarSettingsResponse = Message<"cloud.v1.UpdateSidebarSetti
  * Use `create(UpdateSidebarSettingsResponseSchema)` to create a new message.
  */
 export const UpdateSidebarSettingsResponseSchema: GenMessage<UpdateSidebarSettingsResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_preferences, 21);
+  messageDesc(file_cloud_v1_preferences, 23);
 
 /**
  * Sidebar group state for the current account.
@@ -885,7 +946,7 @@ export type GetSidebarResponse = Message<"cloud.v1.GetSidebarResponse"> & {
  * Use `create(GetSidebarResponseSchema)` to create a new message.
  */
 export const GetSidebarResponseSchema: GenMessage<GetSidebarResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_preferences, 22);
+  messageDesc(file_cloud_v1_preferences, 24);
 
 /**
  * State after creating or updating a group.
@@ -906,7 +967,7 @@ export type PutSidebarGroupResponse = Message<"cloud.v1.PutSidebarGroupResponse"
  * Use `create(PutSidebarGroupResponseSchema)` to create a new message.
  */
 export const PutSidebarGroupResponseSchema: GenMessage<PutSidebarGroupResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_preferences, 23);
+  messageDesc(file_cloud_v1_preferences, 25);
 
 /**
  * State after deleting a group.
@@ -927,7 +988,7 @@ export type DeleteSidebarGroupResponse = Message<"cloud.v1.DeleteSidebarGroupRes
  * Use `create(DeleteSidebarGroupResponseSchema)` to create a new message.
  */
 export const DeleteSidebarGroupResponseSchema: GenMessage<DeleteSidebarGroupResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_preferences, 24);
+  messageDesc(file_cloud_v1_preferences, 26);
 
 /**
  * State after saving sidebar order.
@@ -948,7 +1009,7 @@ export type ReorderSidebarResponse = Message<"cloud.v1.ReorderSidebarResponse"> 
  * Use `create(ReorderSidebarResponseSchema)` to create a new message.
  */
 export const ReorderSidebarResponseSchema: GenMessage<ReorderSidebarResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_preferences, 25);
+  messageDesc(file_cloud_v1_preferences, 27);
 
 /**
  * Group state after moving a conversation.
@@ -969,5 +1030,5 @@ export type MoveSidebarConversationResponse = Message<"cloud.v1.MoveSidebarConve
  * Use `create(MoveSidebarConversationResponseSchema)` to create a new message.
  */
 export const MoveSidebarConversationResponseSchema: GenMessage<MoveSidebarConversationResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_preferences, 26);
+  messageDesc(file_cloud_v1_preferences, 28);
 

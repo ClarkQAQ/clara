@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { GripVertical, MessageCircle, Minus } from 'lucide-react'
 import type { Conversation } from '../../../rpc/cloud/v1/conversations_pb'
@@ -91,7 +92,7 @@ export function KnowledgeChatWindow({accountId, dock, bubble, visible, target, f
 
   return <div ref={workspaceRef} className="chat-workspace knowledge-chat-workspace" data-docked={dock} hidden={!visible}>
     <section ref={dockRef} className="knowledge-chat-window"
-      role={dock ? 'complementary' : undefined} aria-label={dock ? '聊天快捷窗口' : undefined}
+      role={dock ? 'complementary' : undefined} aria-label={dock ? t('knowledge.dock') : undefined}
       data-minimized={minimized || undefined} data-expanded={expanded && !minimized} data-anchor={anchor} data-dragging={dragging}
       style={dock ? positionStyle : undefined} onKeyDown={event => {
         if (!dock || minimized || !expanded || menu || dragging || event.key !== 'Escape' || event.defaultPrevented) return
@@ -102,21 +103,21 @@ export function KnowledgeChatWindow({accountId, dock, bubble, visible, target, f
         toggle.current?.focus({preventScroll: true})
       }}>
       <header className="knowledge-chat-header" hidden={!dock || minimized}>
-        <TooltipButton ref={toggle} className="icon" label={expanded ? '折叠聊天' : '展开聊天'} aria-expanded={expanded}
+        <TooltipButton ref={toggle} className="icon" label={expanded ? t('knowledge.collapse') : t('knowledge.expand')} aria-expanded={expanded}
           onClick={() => expand(!expanded)}>{expanded ? <Minus aria-hidden="true" /> : <PlusIcon />}</TooltipButton>
-        <button type="button" className="knowledge-chat-title" aria-label={fileId?'切换文件聊天':'切换页面聊天'} aria-haspopup="menu" title={conversation?.title}
+        <button type="button" className="knowledge-chat-title" aria-label={fileId?t('knowledge.switchFile'):t('knowledge.switchPage')} aria-haspopup="menu" title={conversation?.title}
           aria-expanded={menu?.kind === 'chats'} onClick={event => setMenu(menu?.kind === 'chats' ? undefined : {kind: 'chats', anchor: event.currentTarget})}>
-          <span>{conversation?.title ?? '新聊天'}</span><ChevronDownIcon />
+          <span>{conversation?.title ?? t('app.newChat')}</span><ChevronDownIcon />
         </button>
-        <TooltipButton className="icon knowledge-chat-open-full" label="在完整聊天中打开" onClick={openFull}><ArrowUpRightIcon /></TooltipButton>
+        <TooltipButton className="icon knowledge-chat-open-full" label={t('knowledge.openChat')} onClick={openFull}><ArrowUpRightIcon /></TooltipButton>
         <button type="button" ref={grip} className="icon knowledge-chat-grip" data-draggable={positions.length > 0}
-          aria-label={positions.length ? '移动聊天窗口' : '聊天窗口选项'} aria-haspopup="menu"
+          aria-label={positions.length ? t('knowledge.move') : t('knowledge.options')} aria-haspopup="menu"
           aria-expanded={menu?.kind === 'position'} {...handleProps} onClick={event => {
             if (!consumeDragClick(event.detail)) setMenu(menu?.kind === 'position' ? undefined : {kind: 'position', anchor: event.currentTarget})
           }}><GripVertical aria-hidden="true" /></button>
       </header>
       <div className="knowledge-chat-body" hidden={minimized}>{children}</div>
-      {minimized && <TooltipButton ref={restore} className="knowledge-chat-bubble" label="还原聊天窗口" side="above"
+      {minimized && <TooltipButton ref={restore} className="knowledge-chat-bubble" label={t('knowledge.restore')} side="above"
         aria-keyshortcuts="ArrowLeft ArrowRight" {...handleProps}
         onClick={event => {
           if (!consumeDragClick(event.detail)) toggleMinimized()
@@ -126,21 +127,21 @@ export function KnowledgeChatWindow({accountId, dock, bubble, visible, target, f
           selectPosition(event.key === 'ArrowLeft' ? 'bottom-left' : 'bottom-right')
         }}><MessageCircle aria-hidden="true" /></TooltipButton>}
     </section>
-    {dock && menu?.kind === 'chats' && <SidebarMenu anchor={menu.anchor} label={fileId?'切换文件聊天':'切换页面聊天'} close={closeMenu}
+    {dock && menu?.kind === 'chats' && <SidebarMenu anchor={menu.anchor} label={fileId?t('knowledge.switchFile'):t('knowledge.switchPage')} close={closeMenu}
       preferAbove className="knowledge-chat-switcher"
-      items={[{id: 'new', label: '新聊天', icon: <ComposeIcon />, action: () => {closeMenu();create()}}]}
+      items={[{id: 'new', label: t('app.newChat'), icon: <ComposeIcon />, action: () => {closeMenu();create()}}]}
       groups={[
-        {label: '相关聊天', items: chatItems(chats.related, menu.anchor)},
-        {label: '最近聊天', items: chatItems(chats.recent, menu.anchor)},
+        {label: t('knowledge.related'), items: chatItems(chats.related, menu.anchor)},
+        {label: t('knowledge.recent'), items: chatItems(chats.recent, menu.anchor)},
       ]} />}
-    {dock && menu?.kind === 'position' && <SidebarMenu anchor={menu.anchor} label="聊天停靠位置" close={closeMenu} preferAbove
+    {dock && menu?.kind === 'position' && <SidebarMenu anchor={menu.anchor} label={t('knowledge.position')} close={closeMenu} preferAbove
       items={[
         ...positions.map(position => ({id: position.id, label: position.label, checked: position.id === anchor, action: () => {
           selectPosition(position.id)
           closeMenu()
           menu.anchor.focus({preventScroll: true})
         }})),
-        {id: 'minimize', label: '最小化', separated: positions.length > 0, action: toggleMinimized},
+        {id: 'minimize', label: t('knowledge.minimize'), separated: positions.length > 0, action: toggleMinimized},
       ]} />}
   </div>
 }

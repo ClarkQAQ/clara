@@ -1,3 +1,4 @@
+import { rich, t } from '../../shared/i18n'
 import { RotateCcw, SquarePen, Lock, LockOpen, ListTree } from 'lucide-react'
 import { api } from '../../shared/api/api'
 import { ConfirmAction, Dialog } from '../../shared/ui/dialog'
@@ -38,7 +39,7 @@ export function ChatMenu({chat, actions, options, residentStatus, messages, queu
   return (
     <div className="floating-actions">
       <div className="menu-anchor chat-options">
-        <IconButton ref={chatOptions} label="聊天选项" onClick={() => {
+        <IconButton ref={chatOptions} label={t('chat.menu.title')} onClick={() => {
           if (conversation.clara) setPanel(false)
           setMenu(!menu)
         }}><DotsIcon /></IconButton>
@@ -49,56 +50,56 @@ export function ChatMenu({chat, actions, options, residentStatus, messages, queu
               chatOptions.current?.focus({preventScroll: true})
               setCustomize(true)
             } else setRename(true)
-          }}><ComposeIcon />重命名</button>
+          }}><ComposeIcon />{t('chat.menu.rename')}</button>
           {!conversation.clara && <button className="nav-row" disabled={locking || !!running || forceQueue} onClick={() => void toggleLock()}>
-            {conversation.locked ? <LockOpen /> : <Lock />}{conversation.locked ? '解锁聊天' : '锁定聊天'}
+            {conversation.locked ? <LockOpen /> : <Lock />}{conversation.locked ? t('chat.menu.unlock') : t('chat.menu.lock')}
           </button>}
           {conversation.clara && <>
-            {conversation.paused ? <button className="nav-row" onClick={() => void control(ClaraAction.RESTART).catch(report)}><RotateCcw />重启</button> :
-              <button className="nav-row" onClick={() => void control(ClaraAction.PAUSE).catch(report)}><PauseIcon />暂停</button>}
+            {conversation.paused ? <button className="nav-row" onClick={() => void control(ClaraAction.RESTART).catch(report)}><RotateCcw />{t('chat.menu.restart')}</button> :
+              <button className="nav-row" onClick={() => void control(ClaraAction.PAUSE).catch(report)}><PauseIcon />{t('common.pause')}</button>}
             <button className="nav-row" disabled={!!running || forceQueue || !!queue?.messages.length} onClick={() => confirmFromMenu({
-              title: '重置上下文',
-              description: `这会重置 ${conversation.title} 的模型上下文。聊天记录仍可查看。`,
-              label: '重置上下文',
+              title: t('chat.menu.reset'),
+              description: t('chat.menu.resetWarning', { title: conversation.title }),
+              label: t('chat.menu.reset'),
               danger: true,
               run: () => control(ClaraAction.RESET),
-            })}><RotateCcw />重置上下文</button>
+            })}><RotateCcw />{t('chat.menu.reset')}</button>
             <button type="button" className="nav-row danger" disabled={!canEditChat || !!running || forceQueue || !!queue?.messages.length}
               onClick={() => confirmFromMenu({
-                title: '清空消息',
-                description: `将永久删除 ${conversation.title} 的聊天消息并清空上下文。`,
-                label: '清空消息',
+                title: t('chat.menu.clear'),
+                description: t('chat.menu.clearWarning', { title: conversation.title }),
+                label: t('chat.menu.clear'),
                 danger: true,
                 run: () => control(ClaraAction.CLEAR_MESSAGES),
-              })}><TrashIcon />清空消息</button>
+              })}><TrashIcon />{t('chat.menu.clear')}</button>
           </>}
-          {!conversation.clara && <><button className="nav-row" disabled={conversation.locked} onClick={() => void archive()}><ArchiveIcon />{conversation.archived ? '恢复' : '归档'}</button>
-            <button className="nav-row danger" disabled={conversation.locked} onClick={() => confirmFromMenu(deleteConversation(conversation, goHome))}><TrashIcon />永久删除</button></>}
+          {!conversation.clara && <><button className="nav-row" disabled={conversation.locked} onClick={() => void archive()}><ArchiveIcon />{conversation.archived ? t('chat.menu.restore') : t('chat.menu.archive')}</button>
+            <button className="nav-row danger" disabled={conversation.locked} onClick={() => confirmFromMenu(deleteConversation(conversation, goHome))}><TrashIcon />{t('chat.menu.delete')}</button></>}
           <button type="button" className="nav-row" aria-haspopup="dialog" onClick={() => {
             chatOptions.current?.focus()
             openContext()
           }}><ListTree aria-hidden="true" />{inspectContext.name}</button>
         </div>}
       </div>
-      {conversation.clara && <IconButton ref={activityButton} label="个人 Agent 活动" aria-expanded={panel === 'activity'} aria-controls="agent-activity" onClick={() => {setPanel(panel === 'activity' ? false : 'activity');setMenu(false)}}><ClockIcon /></IconButton>}
-      {conversation.clara && <IconButton ref={personalAgentDetails} label={`${conversation.title} 详情`} aria-expanded={panel === true} aria-controls="clara-details" onClick={() => {setPanel(panel !== true);setMenu(false)}}><SettingsSliderIcon /></IconButton>}
-      {panel === 'activity' && <aside id="agent-activity" className="clara-panel tick-activity" aria-label="个人 Agent 活动">
+      {conversation.clara && <IconButton ref={activityButton} label={t('chat.menu.activity')} aria-expanded={panel === 'activity'} aria-controls="agent-activity" onClick={() => {setPanel(panel === 'activity' ? false : 'activity');setMenu(false)}}><ClockIcon /></IconButton>}
+      {conversation.clara && <IconButton ref={personalAgentDetails} label={t('chat.menu.details', { title: conversation.title })} aria-expanded={panel === true} aria-controls="clara-details" onClick={() => {setPanel(panel !== true);setMenu(false)}}><SettingsSliderIcon /></IconButton>}
+      {panel === 'activity' && <aside id="agent-activity" className="clara-panel tick-activity" aria-label={t('chat.menu.activity')}>
         <AgentTickPage />
       </aside>}
-      {panel === true && <aside id="clara-details" className="clara-panel" aria-label={`${conversation.title} 资料`}>
+      {panel === true && <aside id="clara-details" className="clara-panel" aria-label={t('chat.menu.profile', { title: conversation.title })}>
         <div className="clara-panel-content">
           <div className="clara-profile">
-            <button className="profile-avatar" aria-label={`定制 ${conversation.title}`} onClick={()=>setCustomize(true)}>
+            <button className="profile-avatar" aria-label={t('chat.menu.customize', { title: conversation.title })} onClick={()=>setCustomize(true)}>
               <ClaraAvatar size="large" path={conversation.avatarPath} color={conversation.color} name={conversation.title} /><span><SquarePen /></span>
             </button>
-            <div><strong>{conversation.title}</strong><div className="subtle">{residentStatus || (messages.length?'上次活跃：'+formatAccountTime(messages.at(-1)!.createdAt, timezone, { month: 'numeric', day: 'numeric', ...clockTime }):'暂无聊天记录')}</div></div>
+            <div><strong>{conversation.title}</strong><div className="subtle">{residentStatus || (messages.length?t('chat.menu.lastActive', { time: formatAccountTime(messages.at(-1)!.createdAt, timezone, { month: 'numeric', day: 'numeric', ...clockTime }) }):t('chat.menu.noHistory'))}</div></div>
           </div>
           <div className="profile-channels">
-            {channelPlatforms.map(({id,label,icon:Icon}) => <button key={id} onClick={()=>{setPanel(false);setContactPlatform(id)}} aria-label={'绑定 '+label}>
-              <Icon /><span>{label}</span>{channels.some(channel=>channel.platform===id && channel.enabled) && <i aria-label="已连接" />}
+            {channelPlatforms.map(({id,label,icon:Icon}) => <button key={id} onClick={()=>{setPanel(false);setContactPlatform(id)}} aria-label={t('chat.menu.link', { channel: label })}>
+              <Icon /><span>{label}</span>{channels.some(channel=>channel.platform===id && channel.enabled) && <i aria-label={t('chat.menu.connected')} />}
             </button>)}
           </div>
-          <div className="device-local"><span className="workspace-symbol"><FolderIcon /></span><div>{conversation.title} 的工作空间<div className="subtle">账号沙盒 · 已就绪</div></div></div>
+          <div className="device-local"><span className="workspace-symbol"><FolderIcon /></span><div>{rich('chat.menu.workspace', { name: conversation.title, status: <div className="subtle">{t('chat.menu.sandbox')}</div> })}</div></div>
           <AgentConnections />
         </div>
       </aside>}
@@ -112,7 +113,7 @@ export function ChatDialogs({chat, options}: {chat: ChatProps; options: ReturnTy
     setContextOpen, confirmation, setConfirmation, rename, setRename} = options
 
   return <>
-    {!viewPlans && contactPlatform && <Dialog title="绑定聊天渠道" className="contact-dialog" close={()=>{setContactPlatform(undefined);setPanel(true)}}>
+    {!viewPlans && contactPlatform && <Dialog title={t('chat.menu.linkChannel')} className="contact-dialog" close={()=>{setContactPlatform(undefined);setPanel(true)}}>
       <ClaraAvatar size="large" path={conversation.avatarPath} color={conversation.color} name={conversation.title} />
       <ChannelBindings initialPlatform={contactPlatform} onChannelsChange={setChannels} report={report} />
     </Dialog>}
@@ -123,6 +124,6 @@ export function ChatDialogs({chat, options}: {chat: ChatProps; options: ReturnTy
       event.preventDefault()
       const title = String(new FormData(event.currentTarget).get('title'))
       void api.updateConversation({id:conversation.id,title}).then(() => setRename(false)).catch(report)
-    }}><h2>重命名</h2><input name="title" defaultValue={conversation.title} autoFocus maxLength={120} required /><button className="primary">保存</button></form></div>}
+    }}><h2>{t('chat.menu.rename')}</h2><input name="title" defaultValue={conversation.title} autoFocus maxLength={120} required /><button className="primary">{t('common.save')}</button></form></div>}
   </>
 }

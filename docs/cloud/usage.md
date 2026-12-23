@@ -1,8 +1,20 @@
 # Using Clara Cloud
 
+## Language
+
+Choose **English** or **简体中文** on the sign-in page. This browser remembers your choice. Without a selection, Clara checks your browser languages in order, including regional variants of English and Chinese. If none match, it uses Simplified Chinese.
+
+The first time an account signs in without a saved language, Clara saves the browser's selection to the account. A saved [account language](api.md#account-language-and-home-greetings) takes precedence on every device. Change it in **Settings → General → Language**. The interface updates immediately. Other sessions pick up the change on reload or when they regain focus. If saving fails, choose **Retry** to sync the change.
+
+The setting also applies to email change messages, Telegram pairing confirmations and payment titles. The built-in home greetings follow the interface language. Editing or reordering greetings in `/GREETINGS.txt` makes the entire list custom. Restoring the original list restores translated greetings. Changing languages leaves saved files, conversation titles, messages and automation instructions intact. Both Agents' default instruction files remain in English.
+
 ## Conversation and personal Agents
 
 The conversation Agent and personal Agent use separate schedulers and share models, file capabilities, and account quotas. The `runs` table stores both kinds of execution, distinguished by run type. `resident_agents` and `resident_events` store the personal Agent's identity and inbox events. The personal Agent calls the model when it has pending input or a routine background check is due.
+
+The default instructions give Clara the same personality in both settings. In personal chat, she's affectionate, quick to pick up on details, and a little possessive about things you share, like a nickname or the private introduction to a song. She can help you think through a decision and tell you when she sees things differently. Casual replies often end without a period.
+
+In ordinary conversations, Clara focuses on getting the work done. For code changes, she traces the behavior and checks the result against the original request. For documents, she checks the sources, edits for the intended reader, and inspects the finished file when the available tools support it. Both Agents follow your language and keep private banter out of deliverables.
 
 In an ordinary conversation, select the elapsed time to show or hide the work behind a reply. When collapsed, the turn keeps each follow-up, the Agent's first response between user messages, and the final answer. Consecutive follow-ups stay together if the Agent ran tools without writing a response.
 
@@ -58,7 +70,7 @@ The personal Agent uses a custom animated SVG avatar by default. It stays within
 
 The personal Agent can call `face_expression` to show `gentle`, `happy`, `shy`, `surprised`, `wink`, `concerned`, `love`, `affirm`, `curious`, or `refuse` for four seconds in its web avatar. Affirmation and refusal show attitude independently of execution status. Refreshing, switching conversations, or reconnecting does not replay past expressions.
 
-The personal Agent shares context across web and external chat channels. It discovers destinations and their `attachment_types` with `channel_list` and sends through `message_send(channel, text?, attachments?, reply_to?)`. It replies directly by default and can use `reply_to` to select a message on the same channel. When text is present, each call sends one short plain-text sentence. Code and formatted content go in attachments such as `{"path":"report.pdf","type":"file"}`. Only explicit tool calls deliver personal Agent replies. Each call is persisted, deduplicated, and delivered independently. Check unknown delivery outcomes before retrying. The web UI aggregates all channels and displays the source or destination and delivery state. Ordinary conversations stream replies.
+The personal Agent shares context across web and external chat channels. It discovers destinations and their `attachment_types` with `channel_list` and sends through `message_send(channel, text?, attachments?, reply_to?)`. It replies directly by default and can use `reply_to` to select a message on the same channel. Text in each call can be a short plain-text sentence or a conversational fragment. Code and formatted content go in attachments such as `{"path":"report.pdf","type":"file"}`. Only explicit tool calls deliver personal Agent replies. Each call is persisted, deduplicated, and delivered independently. Check unknown delivery outcomes before retrying. The web UI aggregates all channels and displays the source or destination and delivery state. Ordinary conversations stream replies.
 
 The personal Agent prompt shows how to send web messages and requires the tool for questions, progress, and results. When the model finishes with nonempty text after consuming user or channel input without recording a send, the runtime stores one private reminder so the model can correct it. A second text-only result fails the run. Deliberate empty replies and internal events may stay silent. Internal text stays out of chat history. Checkpoint recovery preserves the correction state, and existing sends are not repeated.
 

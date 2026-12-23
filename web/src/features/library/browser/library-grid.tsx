@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { useThumbnails } from './library-thumbnail'
 import { GridPreview, useGridPreviews, type GridFile } from './grid-preview'
@@ -129,7 +130,7 @@ export function LibraryGrid<T extends GridFile>({items, viewport, pages, restore
   }
 
   return <ul className="library-grid" tabIndex={-1} data-selecting={!!selected?.size || undefined}
-    aria-label={trash ? '回收站项目' : '资料'} ref={grid}>
+    aria-label={trash ? t('library.trashItems') : t('library.assets')} ref={grid}>
     {indices.sort((a, b) => a - b).map(index => {
       const file = items[index]
       if (!file) return null
@@ -142,7 +143,7 @@ export function LibraryGrid<T extends GridFile>({items, viewport, pages, restore
       </li>
     })}
     {missing && failed === page && <li className="grid-retry">
-      <button type="button" className="chip" onClick={retryPage}>重试</button>
+      <button type="button" className="chip" onClick={retryPage}>{t('common.retry')}</button>
     </li>}
   </ul>
 }

@@ -1,3 +1,5 @@
+import { useErrorMessage } from '../../../shared/errors/use-error-message'
+import { t } from '../../../shared/i18n'
 import { create } from '@bufbuild/protobuf'
 import { Archive } from 'lucide-react'
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
@@ -6,7 +8,6 @@ import {
   BillingRightsSchema, SubscriptionNoteSchema, SubscriptionPlanSchema, type BillingCatalog,
   type SubscriptionPlan, type SubscriptionTier,
 } from '../../../rpc/cloud/v1/billing_pb'
-import { errorMessage } from '../../../shared/errors/errors'
 import { RoundedTextarea, Switch } from '../../../shared/ui/form-controls'
 import { PageHeading, SettingsGroup, StatusLabel } from '../../../shared/ui/forms/settings-components'
 import { ArrowLeftIcon, CopyIcon, PlusIcon, TrashIcon } from '../../../shared/ui/openai-icons'
@@ -18,8 +19,8 @@ import { replaceItem, TierFields, useRightsOptions } from './tier-fields'
 
 export function PlanStatus({plan, isDefault}: {plan: SubscriptionPlan; isDefault: boolean}) {
   return <div className="admin-tier-status">
-    <StatusLabel tone={plan.published ? 'success' : 'neutral'}>{plan.published ? '已上架' : '未上架'}</StatusLabel>
-    {isDefault && <StatusLabel>默认</StatusLabel>}
+    <StatusLabel tone={plan.published ? 'success' : 'neutral'}>{plan.published ? t('admin.plan.published') : t('admin.plan.unpublished')}</StatusLabel>
+    {isDefault && <StatusLabel>{t('admin.default')}</StatusLabel>}
   </div>
 }
 
@@ -38,7 +39,7 @@ export function PlanEditor({initial, initialTierId, catalog, save, close}: {
   const [tierId, select] = useState(initialTierId || catalog.defaultTierId)
   const [defaultTierId, setDefault] = useState(catalog.defaultTierId)
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useErrorMessage()
   const [dirty, setDirty] = useState(false)
   const form = useRef<HTMLFormElement>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -71,10 +72,10 @@ export function PlanEditor({initial, initialTierId, catalog, save, close}: {
       tiers.splice(source ? tiers.indexOf(source) + 1 : tiers.length, 0, tier)
       update({tiers})
       select(tier.id)
-      setError('')
+      setError(undefined)
     } catch (reason) {
       if (source) select(source.id)
-      setError(errorMessage(reason))
+      setError(reason)
     }
   }
   function remove(tier: SubscriptionTier) {
@@ -95,54 +96,54 @@ export function PlanEditor({initial, initialTierId, catalog, save, close}: {
     }
     try {
       const value = planInput(plan, new FormData(event.currentTarget))
-      setError('')
+      setError(undefined)
       setSaving(true)
       await save(savePlan(catalog, value, defaultTierId), active.id)
     } catch (reason) {
-      setError(errorMessage(reason))
+      setError(reason)
     } finally {
       setSaving(false)
     }
   }
-  const title = initial === 'new' ? '新建套餐' : '编辑套餐'
-  const currency = catalog.currency ? '（' + catalog.currency + '）' : ''
+  const title = initial === 'new' ? t('admin.plan.new') : t('admin.plan.edit')
+  const currency = catalog.currency ? t('admin.currency', {currency: catalog.currency}) : ''
   return <form ref={form} noValidate className="panel-edit billing-tier-form" aria-label={title} onSubmit={submit}
     onChange={() => {setVersion(value => value + 1); setDirty(true)}}>
     <PageHeading title={title} actions={<>
-      <button className="chip" type="button" disabled={saving} onClick={close}><ArrowLeftIcon />返回</button>
-      <button className="primary" type="submit" disabled={saving}>{saving ? '正在保存…' : '保存套餐'}</button>
+      <button className="chip" type="button" disabled={saving} onClick={close}><ArrowLeftIcon />{t('admin.back')}</button>
+      <button className="primary" type="submit" disabled={saving}>{saving ? t('common.saving') : t('admin.plan.save')}</button>
     </>} />
     {error && <p role="alert" className="error billing-save-error">{error}</p>}
     <div className="billing-tier-layout">
       <fieldset disabled={saving}>
-        <SettingsGroup title="套餐信息" variant="card" className="billing-form-group">
+        <SettingsGroup title={t('admin.plan.info')} variant="card" className="billing-form-group">
           <div className="billing-storage">
-            <label>套餐名称<input ref={input} required maxLength={80} value={plan.name}
+            <label>{t('admin.plan.name')}<input ref={input} required maxLength={80} value={plan.name}
               onChange={event => update({name: event.target.value})} /></label>
-            <label>订阅期限<select value={plan.term} onChange={event => update({term: event.target.value})}>
-              <option value="monthly">月付</option><option value="unlimited">永久</option>
+            <label>{t('admin.plan.duration')}<select value={plan.term} onChange={event => update({term: event.target.value})}>
+              <option value="monthly">{t('admin.plan.monthly')}</option><option value="unlimited">{t('admin.plan.lifetime')}</option>
             </select></label>
           </div>
-          <label>主文案<input value={plan.headline} onChange={event => update({headline: event.target.value})} /></label>
-          <label>简介<RoundedTextarea rows={2} value={plan.description} onChange={event => update({description: event.target.value})} /></label>
+          <label>{t('admin.plan.headline')}<input value={plan.headline} onChange={event => update({headline: event.target.value})} /></label>
+          <label>{t('admin.plan.summary')}<RoundedTextarea rows={2} value={plan.description} onChange={event => update({description: event.target.value})} /></label>
           <div className="billing-switches">
-            <Switch label="上架" checked={plan.published} onChange={event => update({published: event.target.checked})} />
-            <Switch label="推荐" checked={plan.featured} onChange={event => update({featured: event.target.checked})} />
+            <Switch label={t('admin.plan.publish')} checked={plan.published} onChange={event => update({published: event.target.checked})} />
+            <Switch label={t('admin.plan.recommended')} checked={plan.featured} onChange={event => update({featured: event.target.checked})} />
           </div>
         </SettingsGroup>
-        <SettingsGroup title="套餐档位" variant="card" className="billing-form-group" actions={
-          <button type="button" className="chip" onClick={() => add()}><PlusIcon />添加档位</button>}>
+        <SettingsGroup title={t('admin.plan.tiers')} variant="card" className="billing-form-group" actions={
+          <button type="button" className="chip" onClick={() => add()}><PlusIcon />{t('admin.plan.addTier')}</button>}>
           {plan.tiers.map((tier, index) => {
-            const label = tier.label || '档位 ' + (index + 1)
+            const label = tier.label || t('admin.tier.number', {index: index + 1})
             const saved = initial !== 'new' && initial.tiers.some(item => item.id === tier.id)
             return <div key={tier.id} className="billing-sort-row billing-tier-choice" data-selected={active === tier || undefined}>
               {plan.tiers.length > 1 && <SortHandle label={label}
                 move={(from, to) => update({tiers: moveItem(plan.tiers, from, to)})} />}
               <button type="button" aria-pressed={active === tier} onClick={() => select(tier.id)}>
-                <span>{label}</span>{defaultTierId === tier.id && <StatusLabel>默认</StatusLabel>}
+                <span>{label}</span>{defaultTierId === tier.id && <StatusLabel>{t('admin.default')}</StatusLabel>}
               </button>
-              <TooltipButton className="icon" label={'复制' + label} onClick={() => add(tier)}><CopyIcon /></TooltipButton>
-              {plan.tiers.length > 1 && <TooltipButton className="icon danger" label={(saved ? '归档' : '删除') + label}
+              <TooltipButton className="icon" label={t('admin.copyItem', {label})} onClick={() => add(tier)}><CopyIcon /></TooltipButton>
+              {plan.tiers.length > 1 && <TooltipButton className="icon danger" label={t(saved ? 'admin.tier.archive' : 'admin.tier.delete', {label})}
                 onClick={() => remove(tier)}>{saved ? <Archive /> : <TrashIcon />}</TooltipButton>}
             </div>
           })}
@@ -152,26 +153,26 @@ export function PlanEditor({initial, initialTierId, catalog, save, close}: {
             isDefault={defaultTierId === tier.id} setDefault={checked => setDefault(checked ? tier.id : '')}
             update={patch => update({tiers: replaceItem(plan.tiers, {...tier, ...patch})})} />
         </div>)}
-        <SettingsGroup title="套餐底注" variant="card" className="billing-form-group" actions={
+        <SettingsGroup title={t('admin.plan.notes')} variant="card" className="billing-form-group" actions={
           <button type="button" className="chip" onClick={() => update({
             notes: [...plan.notes, create(SubscriptionNoteSchema)],
-          })}><PlusIcon />添加底注</button>}>
+          })}><PlusIcon />{t('admin.plan.addNote')}</button>}>
           {plan.notes.map((note, index) => {
             function edit(patch: Partial<typeof note>) {
               update({notes: plan.notes.map(item => item === note ? {...item, ...patch} : item)})
             }
-            return <div className="billing-line" key={index} role="group" aria-label={'底注 ' + (index + 1)}>
-              <label>文字<input value={note.text} onChange={event => edit({text: event.target.value})} /></label>
-              <label>链接文字<input value={note.linkText} required={!!note.url} onChange={event => edit({linkText: event.target.value})} /></label>
-              <label>链接地址<input type="url" placeholder="https://" required={!!note.linkText} value={note.url}
+            return <div className="billing-line" key={index} role="group" aria-label={t('admin.note.number', {index: index + 1})}>
+              <label>{t('admin.note.text')}<input value={note.text} onChange={event => edit({text: event.target.value})} /></label>
+              <label>{t('admin.note.linkText')}<input value={note.linkText} required={!!note.url} onChange={event => edit({linkText: event.target.value})} /></label>
+              <label>{t('admin.note.linkURL')}<input type="url" placeholder="https://" required={!!note.linkText} value={note.url}
                 onChange={event => edit({url: event.target.value})} /></label>
-              <TooltipButton className="icon danger" label={'删除底注 ' + (index + 1)}
+              <TooltipButton className="icon danger" label={t('admin.note.delete', {index: index + 1})}
                 onClick={() => update({notes: plan.notes.filter(item => item !== note)})}><TrashIcon /></TooltipButton>
             </div>
           })}
         </SettingsGroup>
       </fieldset>
-      <aside className="admin-tier-preview" aria-label="套餐预览">
+      <aside className="admin-tier-preview" aria-label={t('admin.plan.preview')}>
         <SubscriptionCard plan={preview} currency={catalog.currency} tierId={active.id} onTierChange={select}
           footer={<PlanStatus plan={plan} isDefault={active.id === defaultTierId} />} />
       </aside>

@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useEffect, useState } from 'react'
 import { DisplayError } from '../../../shared/errors/errors'
 import { CopyIcon } from '../../../shared/ui/openai-icons'
@@ -14,9 +15,9 @@ export function CopyAction({ text, label, tooltip, report }: {text: string; labe
     const timer = window.setTimeout(() => setCopied(false), 1400)
     return () => window.clearTimeout(timer)
   }, [copied])
-  return <TooltipButton className="icon" side="above" label={copied ? '已复制' : label} tooltip={copied ? undefined : tooltip} onClick={() => {
+  return <TooltipButton className="icon" side="above" label={copied ? t('common.copied') : label} tooltip={copied ? undefined : tooltip} onClick={() => {
     if (!navigator.clipboard) {
-      report(new DisplayError('当前页面无法访问剪贴板'))
+      report(new DisplayError(() => t('chat.message.clipboard')))
       return
     }
     void navigator.clipboard.writeText(text).then(() => setCopied(true)).catch(report)

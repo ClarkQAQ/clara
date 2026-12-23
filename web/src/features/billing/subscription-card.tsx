@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { toolLabels } from './tool-rights'
 import { useRef, useState, type ReactNode } from 'react'
 import {
@@ -10,16 +11,21 @@ import type { BillingCatalog, BillingOverview, SubscriptionPlan, SubscriptionTie
 import './subscription-card.css'
 
 export function termLabel(value: string) {
-  if (value === 'monthly') return '月付'
-  if (value === 'unlimited') return '永久'
+  if (value === 'monthly') return t('billing.plan.monthly')
+  if (value === 'unlimited') return t('billing.plan.permanent')
   const {amount, unit} = durationInputValue(value)
   if (!amount) return value
-  const label = unit === 'h' ? '小时' : unit === 'm' ? '分钟' : durationUnits.find(item => item.value === unit)?.label
+  const count = Number(amount)
+  if (unit === 'd') return t('billing.duration.days', {count})
+  if (unit === 'h') return t('billing.duration.hours', {count})
+  if (unit === 'm') return t('billing.duration.minutes', {count})
+  if (unit === 's') return t('billing.duration.seconds', {count})
+  const label = durationUnits.find(item => item.value === unit)?.label
   return amount + ' ' + (label ?? unit)
 }
 
 export function capacityLabel(bytes: bigint) {
-  if (!bytes) return '不限容量'
+  if (!bytes) return t('billing.plan.unlimitedStorage')
   const i = Math.min(4, Math.floor(Math.log(Number(bytes)) / Math.log(1024)))
   return Number((Number(bytes) / 1024 ** i).toFixed(2)) + ' ' + ['B','KB','MB','GB','TB'][i]
 }
@@ -30,9 +36,27 @@ export const benefitIcons: Record<string, LucideIcon> = {
   briefcase: BriefcaseBusiness, search: Search, atom: Atom, shield: Shield, zap: Zap, calendar: Calendar, layers: Layers, wallet: Wallet,
 }
 export const benefitIconLabels: Record<string, string> = {
-  check: '对勾', messages: '消息', brain: '记忆', sparkles: '星光', bot: '智能体', database: '存储',
-  gauge: '额度', image: '图像', voice: '语音', globe: '网络', tools: '工具', file: '文档', code: '代码',
-  briefcase: '工作', search: '搜索', atom: '原子', shield: '防护', zap: '闪电', calendar: '日历', layers: '图层', wallet: '钱包',
+  get check() { return t('billing.icon.check') },
+  get messages() { return t('billing.icon.messages') },
+  get brain() { return t('billing.icon.memory') },
+  get sparkles() { return t('billing.icon.sparkles') },
+  get bot() { return t('billing.icon.agent') },
+  get database() { return t('billing.icon.storage') },
+  get gauge() { return t('billing.icon.quota') },
+  get image() { return t('billing.icon.image') },
+  get voice() { return t('billing.icon.voice') },
+  get globe() { return t('billing.icon.network') },
+  get tools() { return t('billing.tool') },
+  get file() { return t('billing.icon.document') },
+  get code() { return t('billing.icon.code') },
+  get briefcase() { return t('billing.icon.work') },
+  get search() { return t('common.search') },
+  get atom() { return t('billing.icon.atom') },
+  get shield() { return t('billing.icon.shield') },
+  get zap() { return t('billing.icon.lightning') },
+  get calendar() { return t('billing.icon.calendar') },
+  get layers() { return t('billing.icon.layers') },
+  get wallet() { return t('billing.icon.wallet') },
 }
 
 export function tierName(plan: SubscriptionPlan, tier: SubscriptionTier) {
@@ -53,7 +77,7 @@ export function Storefront({catalog, overview, buy}: {
   const group = catalog.plans.find(plan => plan.tiers.some(tier => tier.id === current))
   const more = !expanded && group && catalog.plans.length > 1
   return <section className="storefront">
-    <h2 ref={title} tabIndex={-1}>升级套餐</h2>
+    <h2 ref={title} tabIndex={-1}>{t('billing.plan.upgrade')}</h2>
     <div className="storefront-grid">
       {(more ? [group] : catalog.plans).map(plan => <SubscriptionCard key={plan.id}
         plan={plan} currency={catalog.currency} currentTierId={current} subscribed={!!overview.subscription?.active} buy={buy} />)}
@@ -62,8 +86,8 @@ export function Storefront({catalog, overview, buy}: {
       title.current?.focus({preventScroll: true})
       event.currentTarget.closest('.dialog-content')?.scrollTo(0, 0)
       expand(true)
-    }}>查看所有套餐</button>}
-    {!catalog.plans.length && <p className="subtle">暂无可选套餐</p>}
+    }}>{t('billing.plan.viewAll')}</button>}
+    {!catalog.plans.length && <p className="subtle">{t('billing.plan.noPlans')}</p>}
   </section>
 }
 
@@ -83,13 +107,13 @@ export function SubscriptionCard({plan, currency, footer, tierId, onTierChange, 
   if (!tier) return null
   const name = plan.tiers.length === 1 ? tierName(plan, tier) : plan.name
   const active = current === tier && (subscribed || !tier.price)
-  const action = active ? '你的当前套餐' : tier.price ? (subscribed ? '切换到 ' : '开通 ') + tierName(plan, tier) : '暂不可购买'
+  const action = active ? t('billing.plan.yourCurrent') : tier.price ? t(subscribed ? 'billing.plan.switch' : 'billing.plan.start', {plan: tierName(plan, tier)}) : t('billing.plan.unavailable')
   const unit = currency === 'USD' ? 'US$' : currency === 'CNY' ? '¥' : currency
   return <article className="subscription-card" aria-label={name} aria-current={current ? true : undefined}
     data-highlight={!!current || plan.featured || undefined}>
     <header>
-      <h3>{name || '新套餐'}</h3>
-      {plan.tiers.length > 1 && <div className="subscription-selector" role="group" aria-label="选择档位">
+      <h3>{name || t('billing.plan.new')}</h3>
+      {plan.tiers.length > 1 && <div className="subscription-selector" role="group" aria-label={t('billing.plan.select')}>
         {plan.tiers.map((item, i) => <button type="button" key={item.id} aria-pressed={tier === item}
           onClick={() => (onTierChange ?? select)(item.id)}>{item.label || i + 1}</button>)}
       </div>}
@@ -102,7 +126,7 @@ export function SubscriptionCard({plan, currency, footer, tierId, onTierChange, 
       <button type="button" className="storefront-action" onClick={() => buy(tierPurchase(tier))}>{action}</button> :
       <span className="storefront-action" data-muted={active || !tier.price || undefined}>{action}</span>}
     <div className="subscription-price">{tier.price ? <>
-      <span>{unit}</span><strong>{tier.price}</strong> / {plan.term === 'monthly' ? '月' : termLabel(plan.term)}
+      <span>{unit}</span><strong>{tier.price}</strong> / {plan.term === 'monthly' ? t('billing.duration.month') : termLabel(plan.term)}
     </> : termLabel(plan.term)}</div>
     <TierBenefits tier={tier} />
     <div className="subscription-notes">
@@ -121,17 +145,19 @@ function TierBenefits({tier}: {tier: SubscriptionTier}) {
   })}</ul>
   const tools = toolLabels(tier.rights)
   return <ul>
-    {tier.unlimited && <li><Gauge />不限使用额度</li>}
-    {tier.balanceOnly && <li><Gauge />按余额计费</li>}
+    {tier.unlimited && <li><Gauge />{t('billing.plan.unlimited')}</li>}
+    {tier.balanceOnly && <li><Gauge />{t('billing.plan.balanceOnly')}</li>}
     {tier.windows.map((item, index) => {
       const period = termLabel(item.period)
-      const matches = item.name.replaceAll(' ', '') === '每' + period.replaceAll(' ', '') ||
-        item.name === '每周' && period === '7 天' || item.name === '每天' && period === '1 天'
-      return <li key={item.id || index}><Gauge />{matches ? item.name + '重置' : item.name + ' · 每 ' + period + '重置'}</li>
+      const {amount, unit} = durationInputValue(item.period)
+      const name = item.name
+      const repeated = name.replaceAll(' ', '') === t('billing.plan.every', {period}).replaceAll(' ', '') ||
+        unit === 'd' && (amount === '7' && name === t('billing.plan.weekly') || amount === '1' && name === t('billing.plan.daily'))
+      return <li key={item.id || index}><Gauge />{repeated ? t('billing.plan.reset', {name}) : t('billing.plan.window', {name, period})}</li>
     })}
-    {tier.rights?.personalAgent && <li><Bot />个人 Agent 和自动化</li>}
-    {tier.rights && !tier.rights.storageDisabled && <li><Database />{capacityLabel(tier.rights.storageBytes)} 存储空间</li>}
+    {tier.rights?.personalAgent && <li><Bot />{t('billing.plan.personal')}</li>}
+    {tier.rights && !tier.rights.storageDisabled && <li><Database />{t('billing.plan.storage', {capacity: capacityLabel(tier.rights.storageBytes)})}</li>}
     {tools && <li><Wrench />{tools}</li>}
-    {!!tier.rights?.modelIds.length && <li><Sparkles />可用模型 · {tier.rights.modelIds.join('、')}</li>}
+    {!!tier.rights?.modelIds.length && <li><Sparkles />{t('billing.plan.models', {models: tier.rights.modelIds.join(t('shared.listSeparator'))})}</li>}
   </ul>
 }

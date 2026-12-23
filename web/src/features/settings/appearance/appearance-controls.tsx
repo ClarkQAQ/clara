@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { RotateCcw } from 'lucide-react'
 import { useState } from 'react'
 import { hexColor } from '../../../shared/preferences/appearance'
@@ -19,7 +20,7 @@ export function ColorField({
     <div className="color-field">
       <input
         type="color"
-        aria-label={label + '取色'}
+        aria-label={t('settings.pickColor', { label })}
         value={value}
         onChange={(event) => {
           setDraft(undefined)
@@ -27,7 +28,7 @@ export function ColorField({
         }}
       />
       <input
-        aria-label={label + '十六进制'}
+        aria-label={t('settings.hex', { label })}
         spellCheck={false}
         value={shown}
         maxLength={7}
@@ -42,8 +43,8 @@ export function ColorField({
       {reset && (
         <button
           type="button"
-          aria-label={'重置' + label}
-          title={'重置' + label}
+          aria-label={t('settings.reset', { label })}
+          title={t('settings.reset', { label })}
           onClick={() => {
             setDraft(undefined)
             reset()

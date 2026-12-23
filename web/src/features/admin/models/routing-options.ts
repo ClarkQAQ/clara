@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import type { RoutingOption } from '../../../rpc/cloud/v1/models_pb'
 import { api } from '../../../shared/api/api'
 import type { LoadOptions } from '../../../shared/ui/dropdown'
@@ -15,9 +16,9 @@ export function routingOptions(kind:string,id='',excluded:string[]=[]):LoadOptio
 
 function routingOptionLabel(option: RoutingOption) {
   switch (option.labelKind) {
-    case 'all_enabled_keys': return '全部启用密钥'
-    case 'no_key_required': return '无需密钥'
-    case 'disabled_channel': return `${option.channelName}（停用）`
+    case 'all_enabled_keys': return t('admin.model.allKeys')
+    case 'no_key_required': return t('admin.model.noKey')
+    case 'disabled_channel': return t('admin.model.disabledChannel', {channelName: option.channelName})
     default: return option.label
   }
 }

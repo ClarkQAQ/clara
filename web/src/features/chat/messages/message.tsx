@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { type ChatMessage, MessageFeedback } from '../../../rpc/cloud/v1/conversations_pb'
 import { clockTime, formatAccountTime } from '../../../shared/lib/account-time'
@@ -70,7 +71,7 @@ export function Message({ message, draft, reveals, live, quote, onReply, report,
   </div>
   const textBubble = (!mine || message.text || quoteMarkup || !!message.composerContent?.parts.length) && <div className="bubble" data-message-bubble>
     {!message.questionReplies.length && quoteMarkup}
-    {manager && <div className="message-label">来自 {personalAgentName}</div>}
+    {manager && <div className="message-label">{t('chat.queue.from', { name: personalAgentName })}</div>}
     {message.questionReplies.length ? message.questionReplies.map(item => <div className="question-pair" key={item.questionItemId}>
       <blockquote className="question-quote">{item.question}</blockquote>
       <span>{item.answer}</span>
@@ -104,11 +105,11 @@ export function Message({ message, draft, reveals, live, quote, onReply, report,
         </>}
       {clara && mine && message.channelId === 'web' && message.id === message.sendKey && <ClaraReceipt text={receipt} placement="message" />}
       {!ordinary && message.channelId !== 'web' && <div className="message-channel" data-channel={message.channelId}>
-        <span className="channel-name" title={message.channelLabel || '历史渠道未知'}>{message.channelLabel || '历史渠道未知'}</span>
-        <span className="message-receipt">{({read:'已读',pending:'待发送',sending:'发送中',delivered:'已送达',interrupted:'待核对',quote_unavailable:'引用失败',attachment_unavailable:'附件发送失败',canceled:'已取消'} as Record<string,string>)[message.deliveryState] ?? (mine?'已发送':message.deliveryState)}</span>
+        <span className="channel-name" title={message.channelLabel || t('chat.delivery.unknownChannel')}>{message.channelLabel || t('chat.delivery.unknownChannel')}</span>
+        <span className="message-receipt">{({read:t('chat.delivery.read'),pending:t('chat.delivery.pending'),sending:t('chat.delivery.sending'),delivered:t('chat.delivery.delivered'),interrupted:t('chat.delivery.check'),quote_unavailable:t('chat.delivery.quoteFailed'),attachment_unavailable:t('chat.delivery.attachmentFailed'),canceled:t('chat.state.canceled')} as Record<string,string>)[message.deliveryState] ?? (mine?t('chat.delivery.sent'):message.deliveryState)}</span>
         {mine && !attachment && <time dateTime={new Date(Number(message.createdAt)).toISOString()}>{formatAccountTime(message.createdAt, timezone, {...clockTime, hourCycle: 'h23'})}</time>}
         {message.deliveryState === 'interrupted' && message.id === message.sendKey && <button className="chip"
-          onClick={event => retryDelivery(message.turnId, event.currentTarget, message.id)}>重新发送</button>}
+          onClick={event => retryDelivery(message.turnId, event.currentTarget, message.id)}>{t('chat.delivery.retry')}</button>}
       </div>}
     </div>
   </article>

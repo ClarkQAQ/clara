@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { field } from '../../../shared/ui/forms/form-data'
 import { SettingRow } from '../../../shared/ui/forms/settings-components'
 import { useControlTooltip } from '../../../shared/ui/tooltip'
@@ -34,10 +35,10 @@ export function LimitLabel({label, description}: {label: string; description: st
 
 export function LimitRow({item, inherited, override}: {item: Limit; inherited: bigint; override?: bigint}) {
   const [name, label, kind, description] = item
-  const text = kind === 'file' ? `${description}可高于或低于「单文件上限」。` : description
+  const text = kind === 'file' ? t('admin.limits.fileHint', {description}) : description
   return <SettingRow label={<LimitLabel label={label} description={text} />} className="runtime-setting-field">
     {kind === 'int' ? <input type="number" name={name} aria-label={label} inputMode="numeric" min="1" step="1"
-      defaultValue={override?.toString()} placeholder={inherited === 0n ? '不限' : String(inherited)} />
+      defaultValue={override?.toString()} placeholder={inherited === 0n ? t('admin.unlimited') : String(inherited)} />
       : <LimitMeasurement name={name} label={label} duration={kind === 'time' || kind === 'command'}
         override={override} inherited={inherited} />}
   </SettingRow>

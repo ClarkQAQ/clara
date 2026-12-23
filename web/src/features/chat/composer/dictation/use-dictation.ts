@@ -1,3 +1,4 @@
+import { t } from '../../../../shared/i18n'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { recognizeSpeechRPC } from '../../../../shared/api/api'
 import { startDictationAudio } from './dictation-audio'
@@ -57,7 +58,7 @@ export function useDictation(options: DictationOptions) {
           text += typeof audio === 'string' ? audio : (await recognizeSpeechRPC({audio}, {signal})).text
           signal.throwIfAborted()
         }
-        if (!text.trim()) throw new DisplayError('未识别到语音，请重试')
+        if (!text.trim()) throw new DisplayError(() => t('chat.dictation.empty'))
       } catch (error) {
         if (!signal.aborted && text.trim()) callbacks.current.onResult(text.trim(), false)
         fail(request, error)

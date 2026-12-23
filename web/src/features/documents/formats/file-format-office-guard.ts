@@ -1,3 +1,4 @@
+import { locale, t } from '../../../shared/i18n'
 import { DOMParser } from '@xmldom/xmldom'
 import { Unzip, UnzipInflate, unzipSync } from 'fflate'
 import { getLimits } from '../../../shared/api/limits'
@@ -16,7 +17,7 @@ function inspectZip(data: ArrayBuffer, readXML: (name: string, source: string) =
   const bytes = new Uint8Array(data)
   const {office_bytes: maxArchiveSize} = getLimits()
   if (bytes.length < 22) throw new Error('Invalid Office archive')
-  if (bytes.length > maxArchiveSize) throw new DisplayError(`文件超过预览大小限制（${maxArchiveSize.toLocaleString()} 字节）`)
+  if (bytes.length > maxArchiveSize) throw new DisplayError(() => t('documents.previewLimit', { limit: maxArchiveSize.toLocaleString(locale()) }))
   const directory = new Map<string, number>()
   const normalized = new Set<string>()
   unzipSync(bytes, {filter: ({name, originalSize}) => {
@@ -165,7 +166,7 @@ export function inspectOfficeFile(data: ArrayBuffer, kind: OfficeFormat) {
   }
   const worksheets = sheets.map(({name, id, relation}) => {
     const path = paths.get(relation)
-    if (!path || !parts.has(path)) throw new DisplayError(`无法加载工作表「${name}」`)
+    if (!path || !parts.has(path)) throw new DisplayError(() => t('documents.sheetError', { name }))
     return {name, id, path, merges: merges.get(path) ?? []}
   })
   return {readOnly, worksheets}

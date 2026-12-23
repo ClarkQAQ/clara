@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ConfirmAction } from '../../shared/ui/dialog'
 import { clearPwaCaches, hasPwaShell, withPwaRegistration } from './pwa-cache'
@@ -372,7 +373,7 @@ export function PwaProvider({serverAvailable, children}: {serverAvailable: boole
     }, registerGuard, canUnregister: !!workers && (isClaraRegistration(registration, location.origin) || unregisterStatus !== 'idle'),
     unregisterStatus, unregister}}>
     {children}
-    {confirm && <ConfirmAction action={{title: '立即更新', description: '更新会重新加载页面，未保存的内容可能丢失。', label: '更新',
+    {confirm && <ConfirmAction action={{title: t('app.update.now'), description: t('app.update.reload'), label: t('app.update.action'),
       run: async () => { apply(false, true) }}} close={() => setConfirm(false)} />}
   </PwaContext>
 }

@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useState } from 'react'
 import { SessionClientType, type Session } from '../../../rpc/cloud/v1/accounts_pb'
 import { api } from '../../../shared/api/api'
@@ -29,48 +30,48 @@ export function AccountSessions({accountId, revokeCurrent}: {
   return <div className="account-settings">
     <SettingsGroup>
       <PanelStatus busy={result.busy} error={result.error} refresh={() => void result.refresh()} />
-      {result.data && sessions.length === 0 && <p className="subtle account-list-status">暂无活动会话</p>}
+      {result.data && sessions.length === 0 && <p className="subtle account-list-status">{t('settings.emptySessions')}</p>}
       {sessions.map(item => <SettingRow key={item.id} className="account-session-row" label={<span className="account-session-label">
         <DeviceIcon platform={item.platform} /><span>{deviceLabel(item)}</span>
-        {item.current && <span className="account-session-current">当前会话</span>}
-        {item.trustedDeviceId && <StatusLabel tone="success">受信任设备</StatusLabel>}
+        {item.current && <span className="account-session-current">{t('settings.currentSession')}</span>}
+        {item.trustedDeviceId && <StatusLabel tone="success">{t('settings.trusted')}</StatusLabel>}
       </span>} description={[
         ...deviceDetails(item),
-        item.signedInAt ? `登录于 ${formatAccountTime(item.signedInAt, timezone, shortDateTime)}` : '',
+        item.signedInAt ? t('settings.signedInAt', { time: formatAccountTime(item.signedInAt, timezone, shortDateTime) }) : '',
       ].filter(Boolean).join(' · ') || undefined}>
-        {item.canTrust && <button type="button" className="chip" onClick={() => setTrust(true)}>信任此设备</button>}
-        {item.trustedDeviceId && <button type="button" className="chip" onClick={() => removeTrust(item.trustedDeviceId)}>移除信任</button>}
+        {item.canTrust && <button type="button" className="chip" onClick={() => setTrust(true)}>{t('settings.trustDevice')}</button>}
+        {item.trustedDeviceId && <button type="button" className="chip" onClick={() => removeTrust(item.trustedDeviceId)}>{t('settings.removeTrust')}</button>}
         <button type="button" className="chip danger" disabled={item.current} onClick={() => setAction({kind: 'revoke', session: item})}>
-          {item.clientType === SessionClientType.DESKTOP ? '撤销授权' : '退出登录'}
+          {item.clientType === SessionClientType.DESKTOP ? t('connections.revoke') : t('app.signOut')}
         </button>
       </SettingRow>)}
     </SettingsGroup>
-    {trusted.length > 0 && <SettingsGroup title="其他受信任设备">
+    {trusted.length > 0 && <SettingsGroup title={t('settings.otherDevices')}>
       {trusted.map(item => <SettingRow key={item.id} className="account-session-row" label={<span className="account-session-label">
         <DeviceIcon platform={item.platform} />{deviceLabel(item)}
-      </span>} description={[...deviceDetails(item), `信任于 ${formatAccountTime(item.trustedAt, timezone, shortDateTime)}`].join(' · ')}>
-        <button type="button" className="chip" onClick={() => removeTrust(item.id)}>移除信任</button>
+      </span>} description={[...deviceDetails(item), t('settings.trustedAt', { time: formatAccountTime(item.trustedAt, timezone, shortDateTime) })].join(' · ')}>
+        <button type="button" className="chip" onClick={() => removeTrust(item.id)}>{t('settings.removeTrust')}</button>
       </SettingRow>)}
     </SettingsGroup>}
     {sessions.length > 0 && <div className="account-session-footer">
-      <button type="button" className="chip danger" onClick={() => setAction({kind: 'all'})}>全部退出登录</button>
+      <button type="button" className="chip danger" onClick={() => setAction({kind: 'all'})}>{t('settings.activity.signOut')}</button>
     </div>}
-    {trust && <AuthenticatorCodeDialog title="信任此设备" primary="信任设备" allowRecovery={false} close={() => setTrust(false)} submit={async code => {
+    {trust && <AuthenticatorCodeDialog title={t('settings.trustDevice')} primary={t('settings.activity.trust')} allowRecovery={false} close={() => setTrust(false)} submit={async code => {
       await api.trustCurrentDevice({code})
       setTrust(false)
       await result.refresh(true)
     }} />}
     {action && <ConfirmAction close={() => setAction(undefined)} action={action.kind === 'all' ? {
-      title: '全部退出登录', description: '所有设备都需要重新登录，包括当前设备。', label: '全部退出', danger: true,
+      title: t('settings.activity.signOut'), description: t('settings.signOutWarning'), label: t('settings.signOutAll'), danger: true,
       run: async () => { await api.revokeAllSessions({}); await revokeCurrent(true) },
     } : action.kind === 'remove-trust' ? {
-      title: '移除设备信任', description: '此设备将从受信任设备列表中移除。', label: '移除信任', danger: true,
+      title: t('settings.activity.untrust'), description: t('settings.removeTrustWarning'), label: t('settings.removeTrust'), danger: true,
       run: async () => { await api.removeTrustedDevice({id: action.id}); await result.refresh(true) },
     } : {
-      title: code ? '撤销 Clara Code 授权' : '退出此设备',
-      description: code ? revokeCodeDescription(action.session.deviceName) + (action.session.trustedDeviceId ? '同时移除设备信任。' : '')
-        : action.session.trustedDeviceId ? '此设备会退出登录并移除信任。' : '此设备需要重新登录。',
-      label: code ? '撤销授权' : '退出登录', danger: true,
+      title: code ? t('connections.revokeCode') : t('settings.signOutDevice'),
+      description: code ? revokeCodeDescription(action.session.deviceName) + (action.session.trustedDeviceId ? t('settings.alsoUntrust') : '')
+        : action.session.trustedDeviceId ? t('settings.removeDevice') : t('settings.reauthenticate'),
+      label: code ? t('connections.revoke') : t('app.signOut'), danger: true,
       run: async () => {
         await api.revokeSession({id: action.session.id})
         await result.refresh(true)

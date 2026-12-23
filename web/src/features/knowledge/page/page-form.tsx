@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { Dialog } from '../../../shared/ui/dialog'
 import { useErrorReporter } from '../../../shared/errors/error-provider'
@@ -49,13 +50,13 @@ export function PageForm({parentId,close,saved}: {
     } catch (reason) {report(reason)} finally {setBusy(false)}
   }
 
-  return <Dialog title="新建页面" close={close} closeDisabled={busy}>
+  return <Dialog title={t('knowledge.newPage')} close={close} closeDisabled={busy}>
     <form className="work-form" onSubmit={event => void submit(event)}>
-      <label>页面名称<input value={title} required autoFocus maxLength={160} disabled={busy} onChange={event => setTitle(event.target.value)} /></label>
-      <label>页面摘要<RoundedTextarea value={description} rows={3} maxLength={1000} disabled={busy} onChange={event => setDescription(event.target.value)} /></label>
+      <label>{t('knowledge.pageName')}<input value={title} required autoFocus maxLength={160} disabled={busy} onChange={event => setTitle(event.target.value)} /></label>
+      <label>{t('knowledge.summary')}<RoundedTextarea value={description} rows={3} maxLength={1000} disabled={busy} onChange={event => setDescription(event.target.value)} /></label>
       <div className="wiki-tag-field">
-        <label htmlFor={tagId}>标签</label>
-        <WikiTagInput id={tagId} ref={tagInput} value={tagText} tags={tags} disabled={busy} placeholder="输入标签后按回车"
+        <label htmlFor={tagId}>{t('documents.tags')}</label>
+        <WikiTagInput id={tagId} ref={tagInput} value={tagText} tags={tags} disabled={busy} placeholder={t('knowledge.addTag')}
           aria-invalid={!!tagError} aria-describedby={tagError ? `${tagId}-error` : undefined}
           removeTag={tag => {
             tagInput.current?.focus()
@@ -73,8 +74,8 @@ export function PageForm({parentId,close,saved}: {
         {tagError && <p id={`${tagId}-error`} className="wiki-metadata-error" role="alert">{tagError}</p>}
       </div>
       <div className="dialog-actions">
-        <button type="button" className="chip" disabled={busy} onClick={close}>取消</button>
-        <button className="primary" disabled={busy || !title.trim()}>{busy ? '正在保存…' : '创建页面'}</button>
+        <button type="button" className="chip" disabled={busy} onClick={close}>{t('common.cancel')}</button>
+        <button className="primary" disabled={busy || !title.trim()}>{busy ? t('common.saving') : t('knowledge.createPage')}</button>
       </div>
     </form>
   </Dialog>

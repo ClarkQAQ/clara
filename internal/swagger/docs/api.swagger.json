@@ -3096,7 +3096,7 @@
     },
     "/cloud.v1.CloudService/GetPreferences": {
       "post": {
-        "summary": "GetPreferences reads the current account's appearance, sidebar, composer, and time zone settings and their versions.",
+        "summary": "GetPreferences reads the current account's appearance, sidebar, composer, language, and time zone settings and their versions.",
         "operationId": "CloudService_GetPreferences",
         "responses": {
           "200": {
@@ -6200,6 +6200,34 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1UpdateConversationRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/UpdateLocale": {
+      "post": {
+        "summary": "UpdateLocale updates the current account's language using the current version.",
+        "operationId": "CloudService_UpdateLocale",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1UpdateLocaleResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "Changes the account language using the current version.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1UpdateLocaleRequest"
             }
           }
         ],
@@ -11844,6 +11872,10 @@
           "items": {
             "type": "string"
           }
+        },
+        "usesDefaults": {
+          "type": "boolean",
+          "description": "Whether the complete list matches the built-in greetings in their original order and can be localized."
         }
       },
       "description": "The current account's home greetings."
@@ -14493,6 +14525,15 @@
           "type": "string",
           "format": "int64",
           "description": "Current time zone and calendar settings version."
+        },
+        "locale": {
+          "type": "string",
+          "description": "Account language, either en or zh-CN. Empty follows the browser in the WebUI and uses zh-CN for outbound messages."
+        },
+        "localeVersion": {
+          "type": "string",
+          "format": "int64",
+          "description": "Current language preference version."
         }
       },
       "description": "Current account preferences and their independent versions."
@@ -18061,6 +18102,30 @@
           "description": "Omit to keep additional frontmatter unchanged."
         }
       }
+    },
+    "v1UpdateLocaleRequest": {
+      "type": "object",
+      "properties": {
+        "locale": {
+          "type": "string",
+          "description": "Account language, either en or zh-CN. Send an empty value to clear the preference."
+        },
+        "version": {
+          "type": "string",
+          "format": "int64",
+          "description": "Language preference version read by the client. A mismatch returns ABORTED."
+        }
+      },
+      "description": "Changes the account language using the current version."
+    },
+    "v1UpdateLocaleResponse": {
+      "type": "object",
+      "properties": {
+        "preferences": {
+          "$ref": "#/definitions/v1Preferences"
+        }
+      },
+      "description": "Account preferences after changing the language."
     },
     "v1UpdateMessageQueueRequest": {
       "type": "object",

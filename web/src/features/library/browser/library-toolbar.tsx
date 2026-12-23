@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { showTransfers } from '../uploads/upload-task-store'
 import type { useLibraryNavigation } from './use-library-navigation'
 import { useRef, useState, type ReactNode } from 'react'
@@ -21,11 +22,11 @@ import {
 import { LibraryStorageUsage } from '../storage-usage'
 
 type Notice = { id: string; title: string; createdAt: number; entryId: string; read: boolean }
-const sourceOptions: [string, string, ReactNode?][] = [
-  ['', '所有来源'],
-  ['created', '已创建', <Plus aria-hidden="true" />],
-  ['uploaded', '已上传', <Upload aria-hidden="true" />],
-  ['generated', '生成的文件', <WandSparkles aria-hidden="true" />],
+const sourceOptions = (): [string, string, ReactNode?][] => [
+  ['', t('library.sources')],
+  ['created', t('library.created'), <Plus aria-hidden="true" />],
+  ['uploaded', t('library.uploaded'), <Upload aria-hidden="true" />],
+  ['generated', t('library.generatedFiles'), <WandSparkles aria-hidden="true" />],
 ]
 
 export function LibraryToolbar({navigation, revision, writable, uploadFiles, setCreate, openShared, trash}: {
@@ -70,7 +71,7 @@ export function LibraryToolbar({navigation, revision, writable, uploadFiles, set
     })),
     {
       id: 'upload',
-      label: '上传文件',
+      label: t('library.uploadFile'),
       icon: <Upload />,
       separated: createTypes.length > 0,
       action: () => {
@@ -87,15 +88,15 @@ export function LibraryToolbar({navigation, revision, writable, uploadFiles, set
       checked: id === value,
       action: () => { select(id); dismissToolbarMenu(true) },
     }))
-  const filterItems = filterGroup([['', '全部'], ['mine', '你的条目'], ['shared', '与你共享']], owner, setOwner)
+  const filterItems = filterGroup([['', t('common.all')], ['mine', t('library.owned')], ['shared', t('library.sharedWithYou')]], owner, setOwner)
   const filterLinks: SidebarMenuItem[] = [
-    { id: 'shared', label: '管理共享', icon: <Share2 aria-hidden="true" />,
+    { id: 'shared', label: t('library.manageSharing'), icon: <Share2 aria-hidden="true" />,
       trailingIcon: <ArrowUpRight className="sidebar-menu-trailing" aria-hidden="true" />,
       action: () => { setToolbarMenu(undefined); openShared() } },
-    { id: 'favorites', label: '收藏', icon: <Star aria-hidden="true" />,
+    { id: 'favorites', label: t('library.favorites'), icon: <Star aria-hidden="true" />,
       trailingIcon: <ArrowUpRight className="sidebar-menu-trailing" aria-hidden="true" />,
       action: () => showRoot('favorites') },
-    { id: 'trash', label: '回收站', icon: <Trash2 aria-hidden="true" />,
+    { id: 'trash', label: t('library.trash'), icon: <Trash2 aria-hidden="true" />,
       trailingIcon: <ArrowUpRight className="sidebar-menu-trailing" aria-hidden="true" />,
       action: () => { setToolbarMenu(undefined); trash() } },
   ]
@@ -109,31 +110,29 @@ export function LibraryToolbar({navigation, revision, writable, uploadFiles, set
   }
   return <>
     {(parent || favorites) && <WorkspaceBreadcrumbs items={[
-      { id: 'root', label: '资料空间', renderLink: label => <button type="button" onClick={() => showRoot('all')}>{label}</button> },
+      { id: 'root', label: t('app.library'), renderLink: label => <button type="button" onClick={() => showRoot('all')}>{label}</button> },
       ...(parent ? trail.map((item, index) => ({
         id: item.id, label: item.name,
         renderLink: (label: ReactNode) => <button type="button" onClick={() => enterFolder(trail.slice(0, index + 1))}>{label}</button>,
-      })) : [{ id: 'favorites', label: '收藏' }]),
+      })) : [{ id: 'favorites', label: t('library.favorites') }]),
     ]} />}
     <WorkspacePageHeader heading={<>
-      <h1>{parent ? <LibraryName name={parent.name} sharing={parent.sharing} /> : favorites ? '收藏' : '资料空间'}</h1>
+      <h1>{parent ? <LibraryName name={parent.name} sharing={parent.sharing} /> : favorites ? t('library.favorites') : t('app.library')}</h1>
       {!restoringFolder && !parent && !favorites && <LibraryStorageUsage revision={revision} />}
     </>} actions={<>
-      <WorkspacePageSearch aria-label="搜索资料空间" value={q} onChange={(e) => setQ(e.target.value)} />
+      <WorkspacePageSearch aria-label={t('library.search')} value={q} onChange={(e) => setQ(e.target.value)} />
       {writable && (
         <WorkspaceCreateButton aria-haspopup="menu"
-          aria-expanded={toolbarMenu?.type === 'create'} onClick={(e) => toggleMenu('create', e.currentTarget)}>
-          创建
-        </WorkspaceCreateButton>
+          aria-expanded={toolbarMenu?.type === 'create'} onClick={(e) => toggleMenu('create', e.currentTarget)}>{t('common.create')}</WorkspaceCreateButton>
       )}
-      <TooltipButton className="icon" label="文件传输" onClick={showTransfers}><ArrowDownUp /></TooltipButton>
-      <TooltipButton className="icon" label="共享通知" onClick={() => void notifications().catch(report)}>
+      <TooltipButton className="icon" label={t('library.transfers')} onClick={showTransfers}><ArrowDownUp /></TooltipButton>
+      <TooltipButton className="icon" label={t('library.notifications')} onClick={() => void notifications().catch(report)}>
         <Bell />
       </TooltipButton>
     </>} />
     <input
       ref={upload}
-      aria-label="上传文件"
+      aria-label={t('library.uploadFile')}
       type="file"
       hidden
       multiple
@@ -143,35 +142,35 @@ export function LibraryToolbar({navigation, revision, writable, uploadFiles, set
       }}
     />
     <div className="node-controls">
-      <div className="node-tabs" role="group" aria-label="资源分类">
-        {categories.map(([id, label]) => (
+      <div className="node-tabs" role="group" aria-label={t('library.category')}>
+        {categories().map(([id, label]) => (
           <button type="button" key={id} aria-pressed={!favorites && category === id} onClick={() => selectTab(id)}>
             {label}
           </button>
         ))}
       </div>
       <div className="node-view-tools">
-        <TooltipButton className="icon" label="筛选" aria-haspopup="menu"
+        <TooltipButton className="icon" label={t('library.filter')} aria-haspopup="menu"
           aria-expanded={toolbarMenu?.type === 'filter'} data-filtered={!!(owner || source || favorites) || undefined}
           onClick={(e) => toggleMenu('filter', e.currentTarget)}><ListFilter /></TooltipButton>
-        <div className="node-layout-switch" role="group" aria-label="显示方式">
-          <TooltipButton className="icon" label="网格视图" aria-pressed={layout === 'grid'}
+        <div className="node-layout-switch" role="group" aria-label={t('library.view')}>
+          <TooltipButton className="icon" label={t('library.grid')} aria-pressed={layout === 'grid'}
             onClick={() => changeLayout('grid')}><Grid2X2 /></TooltipButton>
-          <TooltipButton className="icon" label="列表视图" aria-pressed={layout === 'list'}
+          <TooltipButton className="icon" label={t('library.list')} aria-pressed={layout === 'list'}
             onClick={() => changeLayout('list')}><List /></TooltipButton>
         </div>
       </div>
     </div>
-    {toolbarMenu?.type === 'create' && <SidebarMenu anchor={toolbarMenu.anchor} align="end" label="创建"
+    {toolbarMenu?.type === 'create' && <SidebarMenu anchor={toolbarMenu.anchor} align="end" label={t('common.create')}
       close={() => setToolbarMenu(undefined)} items={createItems} />}
-    {toolbarMenu?.type === 'filter' && <SidebarMenu anchor={toolbarMenu.anchor} align="end" label="筛选"
+    {toolbarMenu?.type === 'filter' && <SidebarMenu anchor={toolbarMenu.anchor} align="end" label={t('library.filter')}
       className="node-filter-menu" clipWithin=".node-browser" close={() => setToolbarMenu(undefined)}
       items={filterItems} groups={[
-        {label: '来源', items: filterGroup(sourceOptions, source, setSource)},
-        {label: '排序方式', items: filterGroup(sortOptions, sort, setSort)},
+        {label: t('library.source'), items: filterGroup(sourceOptions(), source, setSource)},
+        {label: t('library.sort'), items: filterGroup(sortOptions(), sort, setSort)},
       ]} footerItems={filterLinks} />}
     {notices && (
-      <Dialog title="共享通知" close={() => setNotices(undefined)}>
+      <Dialog title={t('library.notifications')} close={() => setNotices(undefined)}>
         {notices.length ? (
           notices.map((n) => (
             <button
@@ -187,11 +186,11 @@ export function LibraryToolbar({navigation, revision, writable, uploadFiles, set
                   .catch(report)
               }
             >
-              {n.title || '共享权限已变更'}
+              {n.title || t('library.permissionsChanged')}
             </button>
           ))
         ) : (
-          <p>暂无共享通知</p>
+          <p>{t('library.noNotifications')}</p>
         )}
       </Dialog>
     )}

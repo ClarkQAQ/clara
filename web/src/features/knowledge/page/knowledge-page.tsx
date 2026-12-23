@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useEffect, useRef, useState } from 'react'
 import { StorageShareDialog } from '../../sharing/storage-members'
 import { downloadResource, libraryRequest } from '../../../shared/api/transfers'
@@ -47,7 +48,7 @@ export function KnowledgePageView({pageId,navigate,accountId}: {
   function remove() {
     if (!page) return
     setConfirm({
-      title:'将页面移到回收站',description:'将「' + page.title + '」移到回收站？',label:'移到回收站',danger:true,
+      title:t('knowledge.trashPage'),description:t('knowledge.confirmTrash', { title: page.title }),label:t('knowledge.trash'),danger:true,
       run:async () => {
         checkHttpResponse(await libraryRequest('entry',{id:pageId},{method:'DELETE'}))
         notifyLibraryChanged()
@@ -57,30 +58,30 @@ export function KnowledgePageView({pageId,navigate,accountId}: {
   }
 
   const menuItems: SidebarMenuItem[] = [
-    {id:'link',label:copied ? '访问地址已复制' : '复制访问地址',icon:<LinkIcon />,action:() => {
+    {id:'link',label:copied ? t('knowledge.copied') : t('knowledge.copyLink'),icon:<LinkIcon />,action:() => {
       void navigator.clipboard.writeText(new URL(knowledgePath({pageId}), location.origin).href).then(() => setCopied(true),report)
       setMenu(undefined)
     }},
-    {id:'download',label:'下载 Markdown',icon:<DownloadIcon />,disabled:dirty,action:() => {
+    {id:'download',label:t('knowledge.download'),icon:<DownloadIcon />,disabled:dirty,action:() => {
       setMenu(undefined)
       if (page) void downloadResource({kind:'library',entryId:pageId,name:page.title + '.md'}).catch(report)
     }},
   ]
   if (page?.role === 'owner') {
-    menuItems.unshift({id:'share',label:'分享页面',icon:<UsersIcon />,action:() => {setMenu(undefined);setMembers(true)}})
-    menuItems.push({id:'delete',label:'将页面移到回收站',icon:<TrashIcon />,separated:true,danger:true,disabled:dirty,
+    menuItems.unshift({id:'share',label:t('knowledge.sharePage'),icon:<UsersIcon />,action:() => {setMenu(undefined);setMembers(true)}})
+    menuItems.push({id:'delete',label:t('knowledge.trashPage'),icon:<TrashIcon />,separated:true,danger:true,disabled:dirty,
       action:() => {setMenu(undefined);remove()}})
   }
-  const title = <button type="button" className="wiki-title-menu" aria-label="页面菜单" aria-haspopup="menu" aria-expanded={!!menu}
+  const title = <button type="button" className="wiki-title-menu" aria-label={t('knowledge.menu')} aria-haspopup="menu" aria-expanded={!!menu}
     disabled={!page} onClick={event => setMenu(menu ? undefined : event.currentTarget)}>
-    <FileIcon /><span>{page?.title || '页面'}</span><ChevronDownIcon />
+    <FileIcon /><span>{page?.title || t('knowledge.page')}</span><ChevronDownIcon />
   </button>
   const actions = <>
     {status}
-    {page?.role === 'owner' && <button type="button" className="wiki-share-button" onClick={() => setMembers(true)} aria-label="分享页面">
-      <span className="wiki-member-avatar" aria-hidden="true">{page.title.slice(0,1)}</span><span className="wiki-share-label">分享</span>
+    {page?.role === 'owner' && <button type="button" className="wiki-share-button" onClick={() => setMembers(true)} aria-label={t('knowledge.sharePage')}>
+      <span className="wiki-member-avatar" aria-hidden="true">{page.title.slice(0,1)}</span><span className="wiki-share-label">{t('knowledge.share')}</span>
     </button>}
-    <TooltipButton type="button" className="icon" label="关闭页面" onClick={() => navigate({})}><CloseIcon /></TooltipButton>
+    <TooltipButton type="button" className="icon" label={t('knowledge.closePage')} onClick={() => navigate({})}><CloseIcon /></TooltipButton>
   </>
   return <div className="wiki-page-workspace">
     <DocumentWorkspace title={title} toolbar={setToolbar} actions={actions}>
@@ -93,7 +94,7 @@ export function KnowledgePageView({pageId,navigate,accountId}: {
         }} />
         {confirm && <ConfirmAction action={confirm} close={() => setConfirm(undefined)} />}
         {members && page && <StorageShareDialog target={{entryId:pageId, kind:'page', name:page.title}} close={() => setMembers(false)} />}
-        {menu && <SidebarMenu anchor={menu} close={() => setMenu(undefined)} label="页面菜单" items={menuItems} />}
+        {menu && <SidebarMenu anchor={menu} close={() => setMenu(undefined)} label={t('knowledge.menu')} items={menuItems} />}
       </section>
     </DocumentWorkspace>
   </div>

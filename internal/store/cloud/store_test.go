@@ -216,6 +216,9 @@ func exerciseStore(t *testing.T, cfg Config, wantDialect string) {
 	if err := store.Account.Create().SetID("owner").SetEmail("test@example.test").SetPasswordHash("demo").SetCreatedAt(1).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
+	if err := store.AccountPreference.Create().SetAccountID("owner").SetCalendarTimezone("UTC").SetCalendarVersion(2).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
 
 	for _, id := range []string{"ordinary-1", "ordinary-2", "resident"} {
 		kind := conversation.KindOrdinary
@@ -268,9 +271,17 @@ func exerciseStore(t *testing.T, cfg Config, wantDialect string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, alterErr := previous.ExecContext(ctx, "ALTER TABLE managed_models DROP COLUMN active")
-	if err := errors.Join(alterErr, previous.Close()); err != nil {
-		t.Fatalf("prepare previous schema: %v", err)
+	for _, statement := range []string{
+		"ALTER TABLE managed_models DROP COLUMN active",
+		"ALTER TABLE account_preferences DROP COLUMN locale",
+		"ALTER TABLE account_preferences DROP COLUMN locale_version",
+	} {
+		if _, err := previous.ExecContext(ctx, statement); err != nil {
+			t.Fatalf("prepare previous schema: %v", errors.Join(err, previous.Close()))
+		}
+	}
+	if err := previous.Close(); err != nil {
+		t.Fatal(err)
 	}
 	restarted, err := Initialize(ctx, cfg)
 	if err != nil {
@@ -284,6 +295,10 @@ func exerciseStore(t *testing.T, cfg Config, wantDialect string) {
 	model, err := restarted.ManagedModel.Get(ctx, "demo")
 	if err != nil || model.Active || model.Config != "{}" {
 		t.Fatalf("retained model after automatic migration: %v (%v)", model, err)
+	}
+	preferences, err := restarted.AccountPreference.Query().Only(ctx)
+	if err != nil || preferences.Locale != "" || preferences.LocaleVersion != 0 || preferences.CalendarTimezone != "UTC" || preferences.CalendarVersion != 2 {
+		t.Fatalf("account preferences after automatic migration: %v (%v)", preferences, err)
 	}
 	admin, err := Open(ctx, cfg)
 	if err != nil {

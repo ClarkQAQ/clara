@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useId } from 'react'
 import type { AppearanceProfile, AppearanceSettings } from '../../../rpc/cloud/v1/preferences_pb'
 import { accents, profileColors } from '../../../shared/preferences/appearance'
@@ -10,12 +11,12 @@ import { ColorField, Segments } from './appearance-controls'
 import { exportTheme } from './theme-file'
 
 const accentLabels: Record<string, string> = {
-  gray: '银灰',
-  blue: '天蓝',
-  yellow: '金黄',
-  pink: '桃粉',
-  lime: '青柠',
-  purple: '紫色',
+  get gray() { return t('settings.gray') },
+  get blue() { return t('settings.blue') },
+  get yellow() { return t('settings.yellow') },
+  get pink() { return t('settings.pink') },
+  get lime() { return t('settings.lime') },
+  get purple() { return t('settings.purple') },
 }
 
 export function ThemeSettings({ appearance, target, setEditing, profile, patch, change, separate, upload }: {
@@ -32,24 +33,24 @@ export function ThemeSettings({ appearance, target, setEditing, profile, patch, 
   const colors = profileColors(profile, target)
   const accent = accents[profile.accent] ?? profile.accent
   return <>
-    <SettingsGroup title="外观预览">
+    <SettingsGroup title={t('settings.preview')}>
       <div className="appearance-preview"
         style={{ background: colors.background, color: colors.foreground, fontSize: profile.interfaceSize }}>
         <div>
           {claraBrandName} <CheckIcon style={{ color: accent }} />
         </div>
-        <p style={{ fontSize: profile.contentSize }}>留一点空间，让每一段文字更容易阅读。</p>
-        <code style={{ fontSize: profile.codeSize }}>const hello = '你好'</code>
+        <p style={{ fontSize: profile.contentSize }}>{t('settings.sample')}</p>
+        <code style={{ fontSize: profile.codeSize }}>{t('settings.codeSample')}</code>
       </div>
     </SettingsGroup>
 
-    <SettingsGroup title="主题与配色" actions={<>
-      <TooltipButton type="button" className="icon" label="导出外观" onClick={() => exportTheme(appearance)}><DownloadIcon /></TooltipButton>
-      <TooltipButton type="button" className="icon" label="导入外观" onClick={upload}><UploadIcon /></TooltipButton>
+    <SettingsGroup title={t('settings.colors')} actions={<>
+      <TooltipButton type="button" className="icon" label={t('settings.export')} onClick={() => exportTheme(appearance)}><DownloadIcon /></TooltipButton>
+      <TooltipButton type="button" className="icon" label={t('settings.import')} onClick={upload}><UploadIcon /></TooltipButton>
     </>}>
-      <SettingRow label="模式">
-        <div className="theme-choices" role="group" aria-label="模式">
-          {([['system', '系统'], ['light', '浅色'], ['dark', '深色']] as const).map(([key, label]) => (
+      <SettingRow label={t('settings.mode')}>
+        <div className="theme-choices" role="group" aria-label={t('settings.mode')}>
+          {([['system', t('settings.system')], ['light', t('settings.light')], ['dark', t('settings.dark')]] as const).map(([key, label]) => (
             <button
               type="button"
               className="theme-choice"
@@ -72,27 +73,27 @@ export function ThemeSettings({ appearance, target, setEditing, profile, patch, 
           ))}
         </div>
       </SettingRow>
-      <SettingRow label="分别设置浅色和深色模式" controlId={id + '-separate'}>
+      <SettingRow label={t('settings.separate')} controlId={id + '-separate'}>
         <Switch
           id={id + '-separate'}
-          label="分别设置浅色和深色模式"
+          label={t('settings.separate')}
           visuallyHiddenLabel
           checked={appearance.separateModes}
           onChange={(event) => separate(event.target.checked)}
         />
       </SettingRow>
-      {appearance.separateModes && <SettingRow label="编辑配色">
+      {appearance.separateModes && <SettingRow label={t('settings.editColors')}>
         <Segments
-          label="编辑配色"
+          label={t('settings.editColors')}
           value={target}
           options={[
-            ['light', '浅色'],
-            ['dark', '深色'],
+            ['light', t('settings.light')],
+            ['dark', t('settings.dark')],
           ]}
           change={(value) => setEditing(value as 'light' | 'dark')}
         />
       </SettingRow>}
-      <SettingRow label="主题" controlId={id + '-preset'}>
+      <SettingRow label={t('settings.theme')} controlId={id + '-preset'}>
         <select
           id={id + '-preset'}
           value={profile.preset}
@@ -106,12 +107,12 @@ export function ThemeSettings({ appearance, target, setEditing, profile, patch, 
             })
           }
         >
-          <option value="clara">默认</option>
-          <option value="neutral">中性灰</option>
-          <option value="paper">暖纸</option>
+          <option value="clara">{t('settings.default')}</option>
+          <option value="neutral">{t('settings.neutral')}</option>
+          <option value="paper">{t('settings.paper')}</option>
         </select>
       </SettingRow>
-      <SettingRow label="强调色" controlId={id + '-accent'}>
+      <SettingRow label={t('settings.accent')} controlId={id + '-accent'}>
         <div className="appearance-controls">
           <span className="accent-sample" style={{ background: accent }} aria-hidden="true" />
           <select
@@ -126,26 +127,26 @@ export function ThemeSettings({ appearance, target, setEditing, profile, patch, 
                 {label}
               </option>
             ))}
-            <option value="custom">自定义</option>
+            <option value="custom">{t('settings.custom')}</option>
           </select>
           {!Object.hasOwn(accents, profile.accent) && (
-            <ColorField label="强调色" value={profile.accent} change={(accent) => patch({ accent })} />
+            <ColorField label={t('settings.accent')} value={profile.accent} change={(accent) => patch({ accent })} />
           )}
         </div>
       </SettingRow>
-      <SettingRow label="背景">
+      <SettingRow label={t('settings.background')}>
         <ColorField
           key={target + 'background' + profile.preset}
-          label="背景"
+          label={t('settings.background')}
           value={colors.background}
           change={(value) => patch({ [target + 'Background']: value })}
           reset={() => patch({ [target + 'Background']: '' })}
         />
       </SettingRow>
-      <SettingRow label="前景">
+      <SettingRow label={t('settings.foreground')}>
         <ColorField
           key={target + 'foreground' + profile.preset}
-          label="前景"
+          label={t('settings.foreground')}
           value={colors.foreground}
           change={(value) => patch({ [target + 'Foreground']: value })}
           reset={() => patch({ [target + 'Foreground']: '' })}

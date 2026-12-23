@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { create, fromJson } from '@bufbuild/protobuf'
 import { DisplayError } from '../errors/errors'
 import { AppearanceProfileSchema, AppearanceSettingsSchema, type AppearanceProfile, type AppearanceSettings } from '../../rpc/cloud/v1/preferences_pb'
@@ -66,7 +67,7 @@ export function parseAppearance(value: unknown) {
     AppearanceSettingsSchema,
     value as Parameters<typeof fromJson<typeof AppearanceSettingsSchema>>[1],
   )
-  if (!validAppearance(a)) throw new DisplayError('外观配置包含无效的颜色、字号或选项')
+  if (!validAppearance(a)) throw new DisplayError(() => t('shared.invalidTheme'))
   return a
 }
 

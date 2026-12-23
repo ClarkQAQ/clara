@@ -1,5 +1,6 @@
+import { t } from '../../shared/i18n'
 import { isConversationFile, libraryRequest, type FilePreviewGrant, type ImagePreview } from '../../shared/api/transfers'
-import { checkHttpResponse, DisplayError, reasonMessage } from '../../shared/errors/errors'
+import { checkHttpResponse, DisplayError } from '../../shared/errors/errors'
 import { libraryFilePathID } from './library-id'
 
 export type LibraryNode = ImagePreview & {
@@ -32,32 +33,35 @@ export type LibraryNode = ImagePreview & {
   pageId?: string
   shareId?: string
 }
-export const unknownLibraryOwner = '未知账户'
 export const nodeLabels: Record<string, string> = {
-  folder: '文件夹',
-  page: '页面',
-  file: '文件',
-  skill: '技能',
-  memory: '记忆',
-  image: '图片',
-  video: '视频',
-  audio: '音频',
-  text: '文本',
-  document: '文档',
-  archive: '压缩包',
+  get folder() { return t('documents.folder') },
+  get page() { return t('knowledge.page') },
+  get file() { return t('documents.file') },
+  get skill() { return t('knowledge.skill') },
+  get memory() { return t('knowledge.memory') },
+  get image() { return t('documents.image') },
+  get video() { return t('documents.video') },
+  get audio() { return t('documents.audio') },
+  get text() { return t('documents.text') },
+  get document() { return t('documents.document') },
+  get archive() { return t('library.archive') },
 }
-export const librarySourceLabels: Record<string, string> = { created: '创建', uploaded: '上传', generated: '生成' }
+export const librarySourceLabels: Record<string, string> = {
+  get created() { return t('library.created') },
+  get uploaded() { return t('library.uploaded') },
+  get generated() { return t('library.generated') },
+}
 export function libraryNodeTitle(node: Pick<LibraryNode, 'name' | 'title'>) {
   return node.title || node.name
 }
 export function libraryCreatorLabel(node: LibraryNode) {
   const name = node.creatorId ? node.creatorName : node.ownerName
-  return name || unknownLibraryOwner
+  return name || t('library.unknownOwner')
 }
 export function librarySearchDescription(node: LibraryNode) {
   const path = node.role === 'owner' ? node.path : node.relativePath
   const folder = path?.includes('/') && path.slice(0, path.lastIndexOf('/'))
-  return [nodeLabels[node.kind] || '文件', libraryCreatorLabel(node), folder].filter(Boolean).join(' · ')
+  return [nodeLabels[node.kind] || t('documents.file'), libraryCreatorLabel(node), folder].filter(Boolean).join(' · ')
 }
 export async function libraryJSON<T>(
   resource: string,
@@ -108,7 +112,7 @@ export function notifyLibraryChanged() {
 async function libraryPathID(path: string, signal?: AbortSignal) {
   if (isConversationFile(path)) {
     const id = libraryFilePathID(path)
-    if (!id) throw new DisplayError(reasonMessage('file_path_invalid'))
+    if (!id) throw new DisplayError(() => t('error.reason.file_path_invalid'))
     return id
   }
   return (await libraryJSON<LibraryNode>('entry', { path }, { signal })).id

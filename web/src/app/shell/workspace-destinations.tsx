@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import {
   ArrowDown,
@@ -17,17 +18,18 @@ import { sidebarDestinations, type Destination } from './sidebar-destination-pre
 import { useErrorReporter } from '../../shared/errors/error-provider'
 import './workspace-destinations.css'
 
-const destinations = {
-  files: ['资料空间', Folder],
-  reminders: ['提醒事项', Bell],
-  schedule: ['自动化', CalendarCheck],
-} as const satisfies Record<Destination, readonly [string, LucideIcon]>
+const destinations = () => ({
+  files: [t('app.library'), Folder],
+  reminders: [t('app.reminders'), Bell],
+  schedule: [t('app.automations'), CalendarCheck],
+} as const satisfies Record<Destination, readonly [string, LucideIcon]>)
 
 export function WorkspaceDestinations({ active, choose, visible }: {
   active?: string
   choose: (id: Destination) => void
   visible: boolean
 }) {
+  const itemsById = destinations()
   const { sidebar, setSidebar, ready } = usePreferences()
   const report = useErrorReporter()
   const headingId = useId()
@@ -97,7 +99,7 @@ export function WorkspaceDestinations({ active, choose, visible }: {
   }
 
   const reorderIndex = reorder && draft ? draft.order.indexOf(reorder.id) : -1
-  return <nav ref={nav} className="workspace-destinations" aria-label="工作区">
+  return <nav ref={nav} className="workspace-destinations" aria-label={t('app.workspace')}>
     {draft ? (
       <section className="workspace-destinations-editor" aria-labelledby={headingId} aria-busy={busy}
         onKeyDown={event => {
@@ -108,14 +110,14 @@ export function WorkspaceDestinations({ active, choose, visible }: {
           }
         }}>
         <header>
-          <h2 id={headingId}>自定义侧栏</h2>
+          <h2 id={headingId}>{t('app.customize')}</h2>
           <button type="button" className="destination-save" disabled={busy} onClick={() => void save()}>
-            {busy ? '保存中…' : '完成'}
+            {busy ? t('app.saving') : t('app.done')}
           </button>
         </header>
         <ul className="destination-order">
           {draft.order.map((id, index) => {
-            const [label, Icon] = destinations[id]
+            const [label, Icon] = itemsById[id]
             return <li key={id} data-dragging={drag === id || undefined}
               onDragOver={event => {
                 if (!busy && drag && drag !== id) {
@@ -141,7 +143,7 @@ export function WorkspaceDestinations({ active, choose, visible }: {
                 <Icon className="destination-icon" aria-hidden="true" />
                 <span className="destination-label">{label}</span>
               </label>
-              <button type="button" className="icon destination-drag-handle" aria-label={'调整' + label + '顺序'}
+              <button type="button" className="icon destination-drag-handle" aria-label={t('app.reorder', { label })}
                 aria-haspopup="menu" aria-expanded={reorder?.id === id} disabled={busy} draggable={!busy}
                 onClick={event => setReorder(reorder?.id === id ? undefined : { id, anchor: event.currentTarget })}
                 onDragStart={event => {
@@ -156,20 +158,20 @@ export function WorkspaceDestinations({ active, choose, visible }: {
           })}
         </ul>
         {reorder && reorderIndex !== -1 && (
-          <SidebarMenu anchor={reorder.anchor} label={'调整' + destinations[reorder.id][0] + '顺序'}
+          <SidebarMenu anchor={reorder.anchor} label={t('app.reorder', { label: itemsById[reorder.id][0] })}
             align="end" compact clipWithin=".conversation-navigation" portal={nav.current ?? undefined}
             close={() => setReorder(undefined)}
             items={[
-              { id: 'up', label: '上移', icon: <ArrowUp />, disabled: reorderIndex === 0,
+              { id: 'up', label: t('app.moveUp'), icon: <ArrowUp />, disabled: reorderIndex === 0,
                 action: () => moveFromMenu(reorderIndex - 1) },
-              { id: 'down', label: '下移', icon: <ArrowDown />, disabled: reorderIndex === draft.order.length - 1,
+              { id: 'down', label: t('app.moveDown'), icon: <ArrowDown />, disabled: reorderIndex === draft.order.length - 1,
                 action: () => moveFromMenu(reorderIndex + 1) },
             ]} />
         )}
       </section>
     ) : <>
       {order.filter(id => !hidden.includes(id)).map(id => {
-        const [label, Icon] = destinations[id]
+        const [label, Icon] = itemsById[id]
         return <button key={id} type="button" className={'nav-row' + (active === id ? ' selected' : '')}
           aria-current={active === id ? 'page' : undefined} onClick={() => choose(id)}>
           <Icon aria-hidden="true" />
@@ -179,17 +181,17 @@ export function WorkspaceDestinations({ active, choose, visible }: {
       <button ref={moreButton} type="button" className={'nav-row' + (anchor ? ' selected' : '')}
         aria-haspopup="menu" aria-expanded={!!anchor} onClick={event => setAnchor(anchor ? undefined : event.currentTarget)}>
         <Grid2X2 aria-hidden="true" />
-        更多
+        {t('app.more')}
       </button>
       {anchor && (
-        <SidebarMenu anchor={anchor} label="更多" preferSide clipWithin=".conversation-navigation"
+        <SidebarMenu anchor={anchor} label={t('app.more')} preferSide clipWithin=".conversation-navigation"
           close={() => setAnchor(undefined)}
           items={[
             ...order.filter(id => hidden.includes(id)).map(id => {
-              const [label, Icon] = destinations[id]
+              const [label, Icon] = itemsById[id]
               return { id, label, icon: <Icon aria-hidden="true" />, action: () => { setAnchor(undefined); choose(id) } }
             }),
-            { id: 'customize', label: '自定义侧栏', icon: <Settings2 aria-hidden="true" />, disabled: !ready,
+            { id: 'customize', label: t('app.customize'), icon: <Settings2 aria-hidden="true" />, disabled: !ready,
               separated: hidden.length > 0, action: () => { setDraft({ order, hidden }); setAnchor(undefined) } },
           ]} />
       )}

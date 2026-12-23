@@ -302,7 +302,9 @@ func (s *Server) GetHomeGreetings(ctx context.Context, req *connect.Request[v1.G
 		return nil, err
 	}
 	greetings, err := s.Blobs.ReadHomeGreetings(ctx, account.ID)
-	return response(&v1.GetHomeGreetingsResponse{Greetings: greetings}, s.rpcError(ctx, err))
+	return response(&v1.GetHomeGreetingsResponse{
+		Greetings: greetings, UsesDefaults: blob.UsesDefaultHomeGreetings(greetings),
+	}, s.rpcError(ctx, err))
 }
 
 func (s *Server) UpdateAccount(ctx context.Context, req *connect.Request[v1.UpdateAccountRequest]) (*connect.Response[v1.UpdateAccountResponse], error) {

@@ -1,15 +1,26 @@
+import { locale, t } from '../../shared/i18n'
 import { formatAccountTime } from '../../shared/lib/account-time'
 import type { BillingOverview } from '../../rpc/cloud/v1/billing_pb'
 
-const requestSources: Record<string, string> = {agent: 'Agent', api: 'API', tool: '工具', other: '其他'}
+const requestSources: Record<string, string> = {
+  agent: 'Agent', api: 'API',
+  get tool() { return t('billing.tool') },
+  get other() { return t('billing.other') },
+}
 
 export const toolKindLabels: Record<string, string> = {
-  web_search: '网页搜索', web_fetch: '网页抓取', speech: '语音合成', asr: '语音识别', document_ocr: '文档识别', mcp: 'MCP',
+  get web_search() { return t('billing.tool.search') },
+  get web_fetch() { return t('billing.tool.fetch') },
+  get speech() { return t('billing.tool.speech') },
+  get asr() { return t('billing.tool.asr') },
+  get document_ocr() { return t('billing.tool.ocr') },
+  mcp: 'MCP',
 }
-export const requestKindLabels = {model: '模型', ...toolKindLabels}
+export const requestKindLabels = () => ({model: t('billing.model'), ...toolKindLabels})
 
-const toolUnits: Record<string, string> = {
-  web_search: '次', web_fetch: '次', speech: '计费字符', asr: '秒', document_ocr: '页', mcp: '次',
+const toolUnits: Record<string, 'billing.unit.calls' | 'billing.unit.characters' | 'billing.unit.seconds' | 'billing.unit.pages'> = {
+  web_search: 'billing.unit.calls', web_fetch: 'billing.unit.calls', speech: 'billing.unit.characters',
+  asr: 'billing.unit.seconds', document_ocr: 'billing.unit.pages', mcp: 'billing.unit.calls',
 }
 
 export function requestToolLabel(item: {kind: string; alias: string}) {
@@ -18,12 +29,12 @@ export function requestToolLabel(item: {kind: string; alias: string}) {
 
 export function toolQuantityLabel(kind: string, quantity?: bigint) {
   const unit = toolUnits[kind]
-  return quantity === undefined || !unit ? '—' : `${quantity.toLocaleString()} ${unit}`
+  return quantity === undefined || !unit ? '—' : t(unit, {count: quantity})
 }
 
 export function requestUsageLabel(item: {kind: string; quantity?: bigint; inputTokens?: bigint; outputTokens?: bigint}) {
   if (toolKindLabels[item.kind]) return toolQuantityLabel(item.kind, item.quantity)
-  return `${item.inputTokens?.toLocaleString() ?? '—'} / ${item.outputTokens?.toLocaleString() ?? '—'}`
+  return `${item.inputTokens?.toLocaleString(locale()) ?? '—'} / ${item.outputTokens?.toLocaleString(locale()) ?? '—'}`
 }
 
 export function requestSourceLabel(source: string) {
@@ -31,15 +42,15 @@ export function requestSourceLabel(source: string) {
 }
 
 export const requestStateLabels: Record<string, string> = {
-  running: '进行中',
-  succeeded: '成功',
-  failed: '失败',
-  canceled: '已取消',
-  interrupted: '已中断',
+  get running() { return t('billing.status.running') },
+  get succeeded() { return t('billing.status.success') },
+  get failed() { return t('billing.status.failed') },
+  get canceled() { return t('billing.status.canceled') },
+  get interrupted() { return t('billing.status.interrupted') },
 }
 
 export function subscriptionEndLabel(endsAt: bigint, timezone: string) {
-  return endsAt === 0n ? '永不过期' : formatAccountTime(endsAt, timezone)
+  return endsAt === 0n ? t('billing.neverExpires') : formatAccountTime(endsAt, timezone)
 }
 
 export function effectivePlan(overview?: BillingOverview) {
@@ -59,17 +70,13 @@ export function nextBillingUpdate(overview: BillingOverview) {
   return next
 }
 
-const currencyTemplates = new Map([
-  ['CNY', {prefix: '', suffix: ' 元'}],
-  ['USD', {prefix: '$ ', suffix: ''}],
-])
-
 export function billingAmountLabel(amount: string | undefined, currency: string) {
   if (!amount) return '—'
-  const {prefix, suffix} = currencyTemplates.get(currency) ?? {prefix: '', suffix: currency ? ' ' + currency : ''}
+  if (currency === 'CNY') return t('billing.cny', {amount})
+  if (currency !== 'USD') return currency ? amount + ' ' + currency : amount
   const negative = amount.startsWith('-')
   const digits = negative ? amount.slice(1) : amount
-  return `${negative ? '-' : ''}${prefix}${digits}${suffix}`
+  return `${negative ? '-' : ''}$ ${digits}`
 }
 
 export function billingUnits(amount: string) {
@@ -82,7 +89,7 @@ export function topupSavings(price: string, amount: string) {
   const credited = billingUnits(amount)
   if (credited <= paid) return ''
   const percent = (credited - paid) * 100n / credited
-  return percent > 0n ? '节省 ' + percent + '%' : ''
+  return percent > 0n ? t('billing.discount', {percent}) : ''
 }
 
 export function billingBalanceLabel(amount: string | undefined, currency: string) {

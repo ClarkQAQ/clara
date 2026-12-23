@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { BadgeCheck, ReceiptText, Wallet } from 'lucide-react'
 import { useState } from 'react'
 import type { Account } from '../../rpc/cloud/v1/accounts_pb'
@@ -27,10 +28,10 @@ import { adminPlanLabel } from './billing/admin-billing-values'
 function AccountIdentityFields({account}: {account: Account}) {
   const [email, setEmail] = useState(account.email)
   return <>
-    <label>账号邮箱<input name="email" type="email" required={!!account.email} value={email}
+    <label>{t('admin.account.email')}<input name="email" type="email" required={!!account.email} value={email}
       onChange={event => setEmail(event.target.value)} /></label>
-    {account.nostrPubkey && <label>Nostr 公钥<input value={nostrIdentity(account.nostrPubkey)} readOnly /></label>}
-    <label>显示名称<input name="displayName" placeholder={defaultAccountName(account, email)} defaultValue={account.displayName} /></label>
+    {account.nostrPubkey && <label>{t('admin.account.nostr')}<input value={nostrIdentity(account.nostrPubkey)} readOnly /></label>}
+    <label>{t('admin.account.displayName')}<input name="displayName" placeholder={defaultAccountName(account, email)} defaultValue={account.displayName} /></label>
   </>
 }
 
@@ -73,97 +74,98 @@ export function Accounts({currentAccount,onAccount,heading}: {currentAccount:str
     if (!link) return
     setCopying(true)
     try {await navigator.clipboard.writeText(link.url);setCopied(true)}
-    catch {report(new DisplayError('无法写入剪贴板，请选中链接后复制'))}
+    catch {report(new DisplayError(() => t('admin.account.copyFailed')))}
     finally {setCopying(false)}
   }
   return <>
     {heading(<>
       <AdminRefreshButton refresh={() => void panel.refresh()} />
-      <button type="button" className="primary" onClick={() => setEdit('new')}><PlusIcon aria-hidden="true" />新建账号</button>
+      <button type="button" className="primary" onClick={() => setEdit('new')}><PlusIcon aria-hidden="true" />{t('admin.account.new')}</button>
     </>)}
     <Filters variant="workspace" advanced={<>
-      <label>创建顺序<select name="sort"><option value="desc">最新优先</option><option value="asc">最早优先</option></select></label>
-      <TimeRange from={filter.from} until={filter.until} labelPrefix="创建" />
+      <label>{t('admin.account.sort')}<select name="sort"><option value="desc">{t('admin.account.newest')}</option><option value="asc">{t('admin.account.oldest')}</option></select></label>
+      <TimeRange from={filter.from} until={filter.until}
+        startLabel={t('admin.account.createdFrom')} endLabel={t('admin.account.createdUntil')} />
     </>} apply={data=>{
       setFilter({search:field(data,'search'),role:field(data,'role'),status:field(data,'status'),
         oldestFirst:field(data,'sort')==='asc',from:timeValue(data,'from',timezone,filter.from),until:timeValue(data,'until',timezone,filter.until)})
       setVersion(value=>value+1)
     }}>
-      <label>搜索账号<input type="search" name="search" placeholder="名称、邮箱、Nostr 公钥或账号 ID" /></label>
-      <label>角色<select name="role"><option value="">全部</option><option value="admin">管理员</option><option value="member">普通账号</option></select></label>
-      <label>状态<select name="status"><option value="">全部</option><option value="enabled">已启用</option><option value="disabled">已停用</option></select></label>
+      <label>{t('admin.account.search')}<input type="search" name="search" placeholder={t('admin.account.query')} /></label>
+      <label>{t('admin.account.role')}<select name="role"><option value="">{t('common.all')}</option><option value="admin">{t('admin.account.admin')}</option><option value="member">{t('admin.account.member')}</option></select></label>
+      <label>{t('common.status')}<select name="status"><option value="">{t('common.all')}</option><option value="enabled">{t('admin.enabled')}</option><option value="disabled">{t('admin.disabled')}</option></select></label>
     </Filters>
     <ListStatus {...panel} columns={8} />
-    {panel.data && <DataTable variant="workspace" label="账号列表" columns={['账号','角色','状态','当前档位','到期时间','余额','创建时间','操作']}
+    {panel.data && <DataTable variant="workspace" label={t('admin.account.list')} columns={['column.account','column.role','column.status','column.tier','column.expiry','column.balance','column.created','column.actions']}
       rows={panel.data.accounts.map(account => {
         const name = accountName(account)
         const overview = panel.data?.billing[account.id]
         const sub = overview?.subscription
         const plan = adminPlanLabel(overview)
         const actions: SidebarMenuItem[] = [
-          {id: 'edit', label: '编辑', icon: <EditIcon aria-hidden="true" />, action: () => setEdit(account)},
-          {id: 'connections', label: '管理连接', icon: <DesktopIcon aria-hidden="true" />, action: () => setConnections(account)},
-          {id: 'link', label: '登录链接', icon: <LinkIcon aria-hidden="true" />, disabled: account.disabled || issuing,
+          {id: 'edit', label: t('common.edit'), icon: <EditIcon aria-hidden="true" />, action: () => setEdit(account)},
+          {id: 'connections', label: t('admin.account.connections'), icon: <DesktopIcon aria-hidden="true" />, action: () => setConnections(account)},
+          {id: 'link', label: t('admin.account.link'), icon: <LinkIcon aria-hidden="true" />, disabled: account.disabled || issuing,
             action: () => void createLink(account)},
-          {id: 'subscription', label: '管理订阅', icon: <BadgeCheck aria-hidden="true" />, separated: true,
+          {id: 'subscription', label: t('admin.account.subscription'), icon: <BadgeCheck aria-hidden="true" />, separated: true,
             action: () => setBilling({account, view: 'subscription'})},
-          {id: 'balance', label: '调整余额', icon: <Wallet aria-hidden="true" />, action: () => setBilling({account, view: 'balance'})},
-          {id: 'entries', label: '查看流水', icon: <ReceiptText aria-hidden="true" />, action: () => setBilling({account, view: 'entries'})},
+          {id: 'balance', label: t('admin.account.adjust'), icon: <Wallet aria-hidden="true" />, action: () => setBilling({account, view: 'balance'})},
+          {id: 'entries', label: t('admin.account.history'), icon: <ReceiptText aria-hidden="true" />, action: () => setBilling({account, view: 'entries'})},
         ]
         if (account.id !== currentAccount) actions.push({
-          id: 'delete', label: '删除', icon: <TrashIcon aria-hidden="true" />, danger: true, separated: true,
+          id: 'delete', label: t('common.delete'), icon: <TrashIcon aria-hidden="true" />, danger: true, separated: true,
           action: () => setRemove(account),
         })
         return {id: account.id, cells: [
           <AdminEntityButton label={name} detail={[accountIdentity(account), account.id]} onClick={() => setEdit(account)} />,
-          <StatusLabel>{account.admin ? '管理员' : '普通账号'}</StatusLabel>,
-          <StatusLabel tone={account.disabled ? 'warning' : 'success'}>{account.disabled ? '已停用' : '已启用'}</StatusLabel>,
-          plan ? <StatusLabel tone={sub?.active ? 'success' : 'neutral'}><AdminText>{plan}</AdminText></StatusLabel> : '未订阅',
+          <StatusLabel>{account.admin ? t('admin.account.admin') : t('admin.account.member')}</StatusLabel>,
+          <StatusLabel tone={account.disabled ? 'warning' : 'success'}>{account.disabled ? t('admin.disabled') : t('admin.enabled')}</StatusLabel>,
+          plan ? <StatusLabel tone={sub?.active ? 'success' : 'neutral'}><AdminText>{plan}</AdminText></StatusLabel> : t('admin.account.unsubscribed'),
           sub?.active ? subscriptionEndLabel(sub.endsAt, timezone) : '—',
           billingAmountLabel(overview?.balance, overview?.currency ?? ''),
           formatAccountTime(account.createdAt, timezone),
-          <RowActions label={`${name}的操作`} items={actions} />,
+          <RowActions label={t('admin.actions', {name})} items={actions} />,
         ]}
       })} />}
     <ListContinuation {...panel} columns={8} />
     {connections && <Connections key={connections.id} report={report} admin={{account: connections, close: () => setConnections(undefined)}} />}
     {billing && (billing.view === 'entries'
-      ? <Dialog className="billing-history-dialog" title="余额流水" description={accountNameWithIdentity(billing.account)} close={() => setBilling(undefined)}>
+      ? <Dialog className="billing-history-dialog" title={t('admin.account.balanceHistory')} description={accountNameWithIdentity(billing.account)} close={() => setBilling(undefined)}>
           <BillingHistory admin view="balance" accountId={billing.account.id} />
         </Dialog>
       : <AccountBillingDialog accountId={billing.account.id} label={accountNameWithIdentity(billing.account)} view={billing.view}
           close={() => setBilling(undefined)} refresh={panel.refresh} />)}
-    {edit && <EditDialog title={edit==='new'?'新建账号':'编辑账号'} close={()=>setEdit(undefined)} save={async data=>{
+    {edit && <EditDialog title={edit==='new'?t('admin.account.new'):t('admin.account.edit')} close={()=>setEdit(undefined)} save={async data=>{
       const email=field(data,'email'), password=String(data.get('password')??'')
-      if (password && !email) throw new DisplayError('设置密码前请填写账号邮箱')
+      if (password && !email) throw new DisplayError(() => t('admin.account.emailRequired'))
       const result=edit==='new'?await api.createAccount({email,password}):await api.editAccount({
         id:edit.id,email,password,displayName:field(data,'displayName'),admin:data.has('admin'),enabled:data.has('enabled'),
       })
       if (result.account?.id===currentAccount) onAccount(result.account)
       await panel.refresh()
     }}>
-      <SettingsGroup className="admin-form-group" headingLevel="h3" title={edit === 'new' ? undefined : '账号资料'}>
-        {edit === 'new' ? <label>账号邮箱<input name="email" type="email" required /></label> : <AccountIdentityFields account={edit} />}
-        <label>{edit==='new'?'初始密码':'新密码（可选）'}<input name="password" type="password" required={edit==='new'} minLength={10} autoComplete="new-password" /></label>
+      <SettingsGroup className="admin-form-group" headingLevel="h3" title={edit === 'new' ? undefined : t('admin.account.profile')}>
+        {edit === 'new' ? <label>{t('admin.account.email')}<input name="email" type="email" required /></label> : <AccountIdentityFields account={edit} />}
+        <label>{edit==='new'?t('admin.account.initialPassword'):t('admin.account.newPassword')}<input name="password" type="password" required={edit==='new'} minLength={10} autoComplete="new-password" /></label>
       </SettingsGroup>
-      {edit !== 'new' && <SettingsGroup className="admin-form-group" title="账号访问" headingLevel="h3">
-        <Switch label="管理员权限" name="admin" defaultChecked={edit.admin} />
-        <Switch label="启用账号" name="enabled" defaultChecked={!edit.disabled} />
+      {edit !== 'new' && <SettingsGroup className="admin-form-group" title={t('admin.account.access')} headingLevel="h3">
+        <Switch label={t('admin.account.adminAccess')} name="admin" defaultChecked={edit.admin} />
+        <Switch label={t('admin.account.enable')} name="enabled" defaultChecked={!edit.disabled} />
       </SettingsGroup>}
     </EditDialog>}
     {remove && <ConfirmAction close={() => setRemove(undefined)} action={{
-      title: '删除账号', label: '删除账号', danger: true,
-      description: <p>关闭待付订单，结清交易后永久删除 {accountNameWithIdentity(remove)} 及其会话、文件索引和设备配置？</p>,
+      title: t('admin.account.delete'), label: t('admin.account.delete'), danger: true,
+      description: <p>{t('admin.account.confirmDelete', {account: accountNameWithIdentity(remove)})}</p>,
       run: async () => {
         await api.deleteAccount({id: remove.id})
         await panel.refresh()
       },
     }} />}
-    {link && <Dialog title="一次性登录链接" close={()=>setLink(undefined)}>
-      <div className="work-form"><p>有效至 {formatAccountTime(link.expires, timezone)}。打开后将以目标账号身份登录。</p>
-        <input aria-label="登录链接" value={link.url} readOnly onFocus={event=>event.currentTarget.select()} />
-        <div className="panel-actions"><button className="primary" disabled={copying} onClick={()=>void copy()}><CopyIcon />{copied?'已复制':'复制链接'}</button>
-          <a className="chip" href={link.url} target="_blank" rel="noopener noreferrer">在新标签页打开</a></div>
+    {link && <Dialog title={t('admin.account.oneTimeLink')} close={()=>setLink(undefined)}>
+      <div className="work-form"><p>{t('admin.account.linkNotice', {date: formatAccountTime(link.expires, timezone)})}</p>
+        <input aria-label={t('admin.account.link')} value={link.url} readOnly onFocus={event=>event.currentTarget.select()} />
+        <div className="panel-actions"><button className="primary" disabled={copying} onClick={()=>void copy()}><CopyIcon />{copied?t('common.copied'):t('admin.account.copyLink')}</button>
+          <a className="chip" href={link.url} target="_blank" rel="noopener noreferrer">{t('admin.account.openLink')}</a></div>
       </div>
     </Dialog>}
   </>

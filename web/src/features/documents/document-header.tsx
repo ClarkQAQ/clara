@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { useLayoutEffect, useRef, useState, type ComponentPropsWithRef, type KeyboardEvent, type Ref } from 'react'
 import { beginMetadataEdit, changeMetadataText, editedMetadata,
   type DocumentField, type DocumentInfo, type MetadataDraft } from './document-metadata'
@@ -8,22 +9,22 @@ import type { MetadataEditor } from '../knowledge/page/knowledge-page-metadata'
 import { CloseIcon } from '../../shared/ui/openai-icons'
 import './document-header.css'
 
-const labels = {title:'标题',description:'描述',tags:'标签',frontmatterJson:'其他属性'}
+const labels = {get title() { return t('documents.title') },get description() { return t('documents.description') },get tags() { return t('documents.tags') },get frontmatterJson() { return t('documents.metadata') }}
 
-export function WikiTagInput({tags, removeTag, tagListLabel = '待保存的页面标签', ...input}: ComponentPropsWithRef<'input'> & {
+export function WikiTagInput({tags, removeTag, tagListLabel = t('documents.pendingTags'), ...input}: ComponentPropsWithRef<'input'> & {
   tags: string[]; removeTag: (tag: string) => void; tagListLabel?: string
 }) {
   return <div className="wiki-metadata-tags">
     {!!tags.length && <ul className="wiki-tags" aria-label={tagListLabel}>{tags.map((tag, index) => <li key={index + ':' + tag}>
-      <span>{tag}</span><button type="button" className="wiki-tag-remove" aria-label={'移除标签 ' + tag}
+      <span>{tag}</span><button type="button" className="wiki-tag-remove" aria-label={t('documents.removeTag', { tag })}
         onMouseDown={event => event.preventDefault()} disabled={input.disabled || input.readOnly} onClick={() => removeTag(tag)}><CloseIcon /></button>
     </li>)}</ul>}
     <div className="wiki-tag-entry"><input autoComplete="off" {...input} /></div>
   </div>
 }
 
-export function DocumentHeader({value, editor, onChange, readOnly, disabled, titleInput, titleLabel = '标题',
-  canRename = true, viewers = [], presence, descriptionLabel = '描述', tagLabel = '标签', showTags = true, tagError}: {
+export function DocumentHeader({value, editor, onChange, readOnly, disabled, titleInput, titleLabel = t('documents.title'),
+  canRename = true, viewers = [], presence, descriptionLabel = t('documents.description'), tagLabel = t('documents.tags'), showTags = true, tagError}: {
   value: DocumentInfo
   editor?: MetadataEditor
   viewers?: KnowledgePagePresence[]
@@ -158,20 +159,20 @@ export function DocumentHeader({value, editor, onChange, readOnly, disabled, tit
     }}>
       {field === 'title' && <textarea {...bindings} ref={titleInput} rows={1} aria-label={titleLabel} placeholder={titleLabel} />}
       {field === 'frontmatterJson' && <textarea {...bindings} className="wiki-metadata-value wiki-extra-json" rows={3}
-        aria-label="其他属性 JSON" spellCheck={false} />}
+        aria-label={t('documents.properties')} spellCheck={false} />}
       {field === 'description' && <textarea {...bindings} className="wiki-metadata-value" rows={1}
-        aria-label={descriptionLabel} placeholder="添加描述" />}
+        aria-label={descriptionLabel} placeholder={t('documents.addDescription')} />}
       {field === 'tags' && <WikiTagInput {...bindings} tags={tags} aria-label={tagLabel} aria-invalid={!!tagError}
-        tagListLabel="标签" placeholder="添加标签" removeTag={removeTag} />}
+        tagListLabel={t('documents.tags')} placeholder={t('documents.addTag')} removeTag={removeTag} />}
       {error && <div className="wiki-metadata-status">
         <p className="wiki-metadata-error" role="alert">{error.message}</p>
-        {error.retry && <button type="button" className="chip" disabled={busy} onClick={() => void editor?.save()}>重试</button>}
+        {error.retry && <button type="button" className="chip" disabled={busy} onClick={() => void editor?.save()}>{t('common.retry')}</button>}
       </div>}
       {conflict && <div className="wiki-metadata-status wiki-metadata-conflict">
-        <p role="alert">此{labels[field]}已更新。当前值为「{(field === 'tags' ? conflict.tags.join('、') : conflict[field]) || '空'}」。</p>
+        <p role="alert">{t('documents.changed', { field: labels[field], value: (field === 'tags' ? conflict.tags.join(t('shared.listSeparator')) : conflict[field]) || t('documents.empty') })}</p>
         <div className="wiki-metadata-conflict-actions">
-          <button type="button" className="chip" onClick={cancel}>使用当前值</button>
-          <button type="button" className="chip" onClick={() => void editor?.save(true)}>使用我的修改</button>
+          <button type="button" className="chip" onClick={cancel}>{t('documents.useCurrent')}</button>
+          <button type="button" className="chip" onClick={() => void editor?.save(true)}>{t('documents.useMine')}</button>
         </div>
       </div>}
     </div>
@@ -180,18 +181,18 @@ export function DocumentHeader({value, editor, onChange, readOnly, disabled, tit
   function displayDescription() {
     if (readOnly) return value.description && <div className="wiki-metadata-value">{value.description}</div>
     const className = value.description ? 'wiki-metadata-value' : 'wiki-metadata-value wiki-metadata-placeholder'
-    return <button type="button" data-edit="description" className={className} disabled={disabled} title={'编辑' + descriptionLabel}
-      onClick={event => start('description',event.currentTarget)}>{value.description || '添加描述'}</button>
+    return <button type="button" data-edit="description" className={className} disabled={disabled} title={t('common.editField', { field: descriptionLabel })}
+      onClick={event => start('description',event.currentTarget)}>{value.description || t('documents.addDescription')}</button>
   }
 
   function displayTags() {
     if (!value.tags.length) return !readOnly && <button type="button" data-edit="tags"
       className="wiki-metadata-value wiki-metadata-placeholder" disabled={disabled}
-      onClick={event => start('tags',event.currentTarget)}>添加标签</button>
+      onClick={event => start('tags',event.currentTarget)}>{t('documents.addTag')}</button>
     return <div className="wiki-metadata-tags">
-      <ul className="wiki-tags" aria-label="标签">{value.tags.map((tag,index) => <li key={index + ':' + tag}>
+      <ul className="wiki-tags" aria-label={t('documents.tags')}>{value.tags.map((tag,index) => <li key={index + ':' + tag}>
         {readOnly ? <span>{tag}</span> :
-          <button type="button" data-edit="tags" className="wiki-tag-trigger" disabled={disabled} aria-label={'编辑标签 ' + tag}
+          <button type="button" data-edit="tags" className="wiki-tag-trigger" disabled={disabled} aria-label={t('documents.editTag', { tag })}
             onClick={event => start('tags',event.currentTarget,index)}>{tag}</button>}
       </li>)}</ul>
     </div>
@@ -199,7 +200,7 @@ export function DocumentHeader({value, editor, onChange, readOnly, disabled, tit
 
   return <div className="wiki-page-header" ref={header}>
     {field === 'title' ? editField() : <h1>{readOnly || !canRename ? value.title :
-      <button type="button" data-edit="title" className="wiki-metadata-title" disabled={disabled} title={'编辑' + titleLabel}
+      <button type="button" data-edit="title" className="wiki-metadata-title" disabled={disabled} title={t('common.editField', { field: titleLabel })}
         onClick={event => start('title',event.currentTarget)}>{value.title || titleLabel}</button>}
     </h1>}
     {drafts('title')}
@@ -211,8 +212,8 @@ export function DocumentHeader({value, editor, onChange, readOnly, disabled, tit
       {editor && (field === 'frontmatterJson' ? editField() : readOnly
         ? value.frontmatterJson && value.frontmatterJson !== '{}' && <code className="wiki-extra-json">{value.frontmatterJson}</code>
         : <button type="button" data-edit="frontmatterJson" className="wiki-metadata-value wiki-extra-json" disabled={disabled}
-          aria-label="编辑其他属性 JSON" onClick={event => start('frontmatterJson',event.currentTarget)}>
-          {value.frontmatterJson && value.frontmatterJson !== '{}' ? value.frontmatterJson : '其他属性'}
+          aria-label={t('documents.editProperties')} onClick={event => start('frontmatterJson',event.currentTarget)}>
+          {value.frontmatterJson && value.frontmatterJson !== '{}' ? value.frontmatterJson : t('documents.metadata')}
         </button>)}
       {drafts('frontmatter')}
       {tagError && <p role="alert" className="wiki-metadata-error">{tagError}</p>}

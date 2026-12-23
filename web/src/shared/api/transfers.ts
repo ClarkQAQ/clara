@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { DisplayError, checkHttpResponse } from '../errors/errors'
 import { type UploadProgress } from './upload-request'
 import { sameOriginURL, apiURL, authorizedRequest, authorizedUploadRequest } from './requests'
@@ -74,11 +75,11 @@ export async function uploadResource(target: TransferTarget, body: Blob | string
     const request = {method: plan.method, headers: plan.headers, body, signal}
     return onProgress ? authorizedUploadRequest(url, request, onProgress) : authorizedRequest(url, request)
   }
-  if (plan.mode !== 'presigned' || !plan.uploadId || !plan.expiresAt) throw new DisplayError('上传凭据无效')
+  if (plan.mode !== 'presigned' || !plan.uploadId || !plan.expiresAt) throw new DisplayError(() => t('shared.invalidUpload'))
   const result = await fetch(plan.url, {
     method: plan.method, headers: plan.headers, body, signal, credentials: 'omit', redirect: 'error',
   })
-  if (!result.ok) throw new DisplayError('无法写入对象存储')
+  if (!result.ok) throw new DisplayError(() => t('shared.storageWrite'))
   onProgress?.('processing')
   onDirectUpload?.(plan.uploadId, plan.expiresAt)
   return completeResourceUpload(plan.uploadId, undefined, signal)
@@ -87,7 +88,7 @@ export async function uploadResource(target: TransferTarget, body: Blob | string
 export async function uploadChatFile(file: File, signal?: AbortSignal) {
   const path = '/files/' + crypto.randomUUID() + '/' + file.name
   const response = await uploadResource({kind: 'conversation_upload', path}, file, {signal})
-  checkHttpResponse(response, '无法上传文件')
+  checkHttpResponse(response, () => t('shared.uploadError'))
   return await response.json() as {id: string; path: string; name: string}
 }
 
@@ -95,7 +96,7 @@ export async function discardConversationUpload(path: string) {
   const url = apiURL('/transfers/conversation-upload')
   url.searchParams.set('path', path)
   const response = await authorizedRequest(url, {method: 'DELETE', keepalive: true})
-  if (response.status !== 403) checkHttpResponse(response, '无法清除暂存文件')
+  if (response.status !== 403) checkHttpResponse(response, () => t('shared.cleanup'))
 }
 
 export type ImagePreview = {
@@ -115,7 +116,7 @@ type DownloadGrant = ImagePreview & {
 
 export async function prepareDownload(target: TransferTarget, purpose: 'download' | 'read' | 'preview', signal?: AbortSignal) {
   const response = await transferRequest('downloads', {target, purpose}, signal)
-  checkHttpResponse(response, '无法下载文件')
+  checkHttpResponse(response, () => t('shared.downloadError'))
   return await response.json() as DownloadGrant
 }
 
@@ -134,7 +135,7 @@ export async function prepareAdminBlob(digest: string, preview: boolean, signal?
 export async function readResource(target: TransferTarget, signal?: AbortSignal) {
   const grant = await prepareDownload(target, 'read', signal)
   const response = await fetch(sameOriginURL(grant.url), {signal, credentials: 'omit'})
-  checkHttpResponse(response, '无法读取文件')
+  checkHttpResponse(response, () => t('documents.readError'))
   return {
     text: await response.text(),
     defaultText: grant.defaultText,

@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useRef, useState } from 'react'
 import type { DiscoverChannelModelsResponse } from '../../../rpc/cloud/v1/models_pb'
 import { Checkbox } from '../../../shared/ui/checkbox'
@@ -27,15 +28,15 @@ export function ChannelModelPicker({catalog, excluded, close, add}: {
   const all = models.length > 0 && models.every(id => selected.has(id))
   const remaining = channelModelLimit - excluded.length
   const overLimit = selected.size > remaining
-  return <Dialog title="选择上游模型" className="channel-discovery" close={close} initialFocus={input}>
+  return <Dialog title={t('admin.channel.selectModel')} className="channel-discovery" close={close} initialFocus={input}>
     <div className="panel-edit">
-      <input ref={input} type="search" aria-label="搜索模型" placeholder="搜索模型" spellCheck={false} value={search}
+      <input ref={input} type="search" aria-label={t('admin.channel.search')} placeholder={t('admin.channel.search')} spellCheck={false} value={search}
         onChange={event => { setSearch(event.target.value); setOffset(0) }} />
     </div>
     <PanelStatus {...page} />
     {!page.busy && !page.error && (models.length ? <>
       <div className="channel-discovery-toolbar">
-        <label><Checkbox checked={all} onChange={event => setSelected(selectModels(selected, models, event.target.checked))} />全选本页</label>
+        <label><Checkbox checked={all} onChange={event => setSelected(selectModels(selected, models, event.target.checked))} />{t('admin.channel.selectPage')}</label>
         <span className="subtle">{offset + 1}–{offset + models.length} / {total}</span>
       </div>
       <div className="channel-discovery-list" key={pageKey}>
@@ -46,12 +47,12 @@ export function ChannelModelPicker({catalog, excluded, close, add}: {
       </div>
       <Pager previous={offset ? () => setOffset(offset - pageSize) : undefined}
         next={offset + models.length < total ? () => setOffset(offset + pageSize) : undefined} />
-    </> : <p className="subtle" role="status">没有匹配的模型</p>)}
-    {overLimit && <p className="error" role="alert">本渠道还可添加 {remaining} 个模型</p>}
+    </> : <p className="subtle" role="status">{t('admin.model.noResults')}</p>)}
+    {overLimit && <p className="error" role="alert">{t('admin.channel.remaining', {count: remaining})}</p>}
     <div className="dialog-actions">
-      <button type="button" className="chip" onClick={close}>取消</button>
+      <button type="button" className="chip" onClick={close}>{t('common.cancel')}</button>
       <button type="button" className="primary" disabled={!selected.size || overLimit}
-        onClick={() => add(selected)}>加入所选（{selected.size}）</button>
+        onClick={() => add(selected)}>{t('admin.channel.addSelected', {count: selected.size})}</button>
     </div>
   </Dialog>
 }

@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { refreshLimits } from '../../shared/api/limits'
@@ -38,7 +39,7 @@ export function useSession({loginGrant, oidcToken, initialAuthError, initialSecu
     sessionStorage.removeItem(pendingOIDCTokenKey)
   }, [])
   usePwaUpdateGuard({busy: loading, dirty: !!restoreFailure && !!(pendingGrant.current || pendingOIDC.current), autoBlocked: !account})
-  const [linkError,setLinkError]=useState(initialAuthError)
+  const [linkError, setLinkError] = useState<unknown>(initialAuthError)
   const disconnected = serverStatus === 'offline' || serverStatus === 'unreachable'
   const restoreNotice = restoreFailure?.startsWith('nostr_') ? reasonMessage(restoreFailure) : undefined
 
@@ -110,7 +111,7 @@ export function useSession({loginGrant, oidcToken, initialAuthError, initialSecu
           ? await api.redeemLoginLink({grant}, options)
           : await api.getAccount({}, options)
         if (!current()) return
-        if (!result.account) throw new DisplayError('无法读取账号，请重试')
+        if (!result.account) throw new DisplayError(() => t('auth.loadFailed'))
         if ('token' in result) sessionStorage.setItem(tokenKey, result.token)
         setAccount(result.account)
         setRestoreFailure(undefined)
@@ -128,10 +129,10 @@ export function useSession({loginGrant, oidcToken, initialAuthError, initialSecu
               setAttempt(value => value + 1)
               return
             }
-            setLinkError(reasonMessage('oidc_sign_in_failed') ?? '')
+            setLinkError('oidc_sign_in_failed')
           } else {
             if (!grant) storage.removeItem(tokenKey)
-            setLinkError(grant ? '登录链接已使用、已过期或无效' : errorMessage(reason))
+            setLinkError(grant ? 'login_link_invalid' : reason)
           }
           setRestoreFailure(undefined)
         } else {
@@ -157,6 +158,8 @@ export function useSession({loginGrant, oidcToken, initialAuthError, initialSecu
 
   return {
     account, setAccount, securityReturn, consumeSecurityReturn, loading, restoreFailure, pendingGrant,
-    restoreNotice, disconnected, retryRestore, switchAccount, pendingMfa, linkError, setLinkError, signedIn,
+    restoreNotice, disconnected, retryRestore, switchAccount, pendingMfa, setLinkError, signedIn,
+    linkError: linkError === 'login_link_invalid' ? t('auth.invalidLink')
+      : typeof linkError === 'string' ? reasonMessage(linkError) ?? '' : errorMessage(linkError),
   }
 }

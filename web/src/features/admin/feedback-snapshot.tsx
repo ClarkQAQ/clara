@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { useEffect, useRef, useState } from 'react'
 import type { FeedbackSnapshotItem, FeedbackSnapshotMessage } from '../../rpc/cloud/v1/feedback_pb'
 import { api } from '../../shared/api/api'
@@ -8,9 +9,18 @@ import { TextPreview } from '../../shared/ui/forms/table'
 import { SettingsGroup } from '../../shared/ui/forms/settings-components'
 
 const roles: Record<string, string> = {
-  user: '用户', assistant: '助手', automation: '自动化', attachment: '附件', channel: '外部渠道', clara: '个人 Agent 委派',
+  get user() { return t('admin.feedback.user') },
+  get assistant() { return t('admin.feedback.assistant') },
+  get automation() { return t('admin.feedback.automation') },
+  get attachment() { return t('admin.feedback.attachment') },
+  get channel() { return t('admin.feedback.external') },
+  get clara() { return t('admin.feedback.delegation') },
 }
-const toolStatuses: Record<string, string> = { running: '运行中', completed: '已完成', failed: '失败' }
+const toolStatuses: Record<string, string> = {
+  get running() { return t('admin.status.running') },
+  get completed() { return t('admin.status.complete') },
+  get failed() { return t('admin.status.failed') },
+}
 
 export function SnapshotItems({id, target, items, nextBefore}: {
   id: bigint; target: string; items: FeedbackSnapshotItem[]; nextBefore: bigint
@@ -45,9 +55,9 @@ export function SnapshotItems({id, target, items, nextBefore}: {
 
   return <>
     {selected?.content.case === 'message' && <SnapshotMessage message={selected.content.value} createdAt={selected.createdAt} selected />}
-    {(context.length > 0 || before > 0n) && <SettingsGroup title="此前对话" headingLevel="h3" className="log-detail-section"
+    {(context.length > 0 || before > 0n) && <SettingsGroup title={t('admin.feedback.prior')} headingLevel="h3" className="log-detail-section"
       actions={before > 0n && <button type="button" className="chip" disabled={busy} onClick={() => void loadOlder()}>
-        {busy ? '正在读取…' : '加载更早记录'}
+        {busy ? t('common.loading') : t('admin.feedback.loadEarlier')}
       </button>}>
       <ol className="feedback-snapshot" role="list">
         {context.map(item => <SnapshotItem key={item.position.toString()} item={item} />)}
@@ -61,13 +71,13 @@ function SnapshotMessage({message, createdAt, selected}: {message: FeedbackSnaps
   return <div className="feedback-snapshot-item" data-target={selected || undefined}>
     <div className="feedback-snapshot-heading">
       <strong>{roles[message.role] ?? message.role}</strong>
-      {selected && <strong>被评回复</strong>}
+      {selected && <strong>{t('admin.feedback.ratedResponse')}</strong>}
       <small>{formatAccountTime(createdAt, timezone)}</small>
     </div>
     {message.questionQuote && <blockquote>{message.questionQuote}</blockquote>}
-    {!message.questionQuote && message.replyTo && <small>回复消息 {message.replyTo}</small>}
+    {!message.questionQuote && message.replyTo && <small>{t('admin.feedback.reply')} {message.replyTo}</small>}
     {message.text && <p className="feedback-snapshot-text">{message.text}</p>}
-    {message.attachmentNames.length > 0 && <ul className="feedback-snapshot-attachments" aria-label="附件">
+    {message.attachmentNames.length > 0 && <ul className="feedback-snapshot-attachments" aria-label={t('admin.feedback.attachment')}>
       {message.attachmentNames.map((name, index) => <li key={index}>{name}</li>)}
     </ul>}
   </div>
@@ -86,12 +96,12 @@ function SnapshotItem({item}: {item: FeedbackSnapshotItem}) {
     return <li className="feedback-snapshot-item">
       <details>
         <summary>
-          <strong>{tool.name || '工具调用'}</strong> <small>{status && `${status} · `}{formatAccountTime(item.createdAt, timezone)}</small>
+          <strong>{tool.name || t('admin.feedback.toolCall')}</strong> <small>{status && `${status} · `}{formatAccountTime(item.createdAt, timezone)}</small>
         </summary>
         {tool.label && <p className="feedback-snapshot-text">{tool.label}</p>}
-        <SnapshotToolBody label="工具输入" value={tool.input} truncated={tool.inputTruncated} />
-        <SnapshotToolBody label="工具输出" value={tool.output} truncated={tool.outputTruncated} />
-        {!tool.label && !tool.input && !tool.output && !tool.inputTruncated && !tool.outputTruncated && <small>工具详情未记录</small>}
+        <SnapshotToolBody label={t('admin.feedback.toolInput')} value={tool.input} truncated={tool.inputTruncated} />
+        <SnapshotToolBody label={t('admin.feedback.toolOutput')} value={tool.output} truncated={tool.outputTruncated} />
+        {!tool.label && !tool.input && !tool.output && !tool.inputTruncated && !tool.outputTruncated && <small>{t('admin.feedback.noTool')}</small>}
       </details>
     </li>
   }
@@ -102,7 +112,7 @@ function SnapshotItem({item}: {item: FeedbackSnapshotItem}) {
 function SnapshotToolBody({label, value, truncated}: {label: string; value: string; truncated: boolean}) {
   if (!value && !truncated) return null
   return <section className="log-detail-section feedback-tool-body" aria-label={label}>
-    <h3>{label}{truncated && <small>（已截断）</small>}</h3>
+    <h3>{label}{truncated && <small>{t('admin.feedback.truncated')}</small>}</h3>
     {value && <TextPreview value={value} bounded />}
   </section>
 }

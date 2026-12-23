@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { DisplayError } from '../../../shared/errors/errors'
 import type { ModelPrice, WeeklyModelPriceRule, WeeklyModelPriceTimeRange } from '../../../rpc/cloud/v1/models_pb'
 
@@ -39,11 +40,11 @@ export function createRuleDraft(rule?: WeeklyModelPriceRule): RuleDraft {
 
 export function createModelPriceDraft(price?: ModelPrice): PriceDraft {
   const rules = price?.weeklySchedule?.rules.map((rule, index) => ({
-    ...createRuleDraft(rule), name: rule.name || `时段 ${index + 1}`,
+    ...createRuleDraft(rule), name: rule.name || t('admin.pricing.schedule', {index: index + 1}),
   })) ?? []
   return {
     enabled: !!price,
-    name: price?.name || '默认价格',
+    name: price?.name || t('admin.pricing.default'),
     ...tokenPriceInput(price),
     timezone: price?.weeklySchedule?.timezone || defaultPricingTimezone,
     rules,
@@ -62,10 +63,10 @@ function tokenPriceInput(prices?: TokenPrices): TokenPrices {
 export function modelPriceInput(draft: PriceDraft) {
   if (!draft.enabled) return undefined
   const price = { ...tokenPriceInput(draft), name: draft.name.trim() }
-  if (!price.name) throw new DisplayError('请填写默认价格名称')
+  if (!price.name) throw new DisplayError(() => t('admin.pricing.nameRequired'))
   if (!draft.rules.length) return draft.hadRules ? { ...price, weeklySchedule: { rules: [] } } : price
-  if (draft.rules.some(rule => !rule.weekdays.length)) throw new DisplayError('请为每个计价时段选择星期')
-  if (draft.rules.some(rule => !rule.name.trim())) throw new DisplayError('请填写每个计价时段的名称')
+  if (draft.rules.some(rule => !rule.weekdays.length)) throw new DisplayError(() => t('admin.pricing.daysRequired'))
+  if (draft.rules.some(rule => !rule.name.trim())) throw new DisplayError(() => t('admin.pricing.scheduleNameRequired'))
 
   return {
     ...price,

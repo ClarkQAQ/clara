@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useRef, useState, type HTMLAttributes, type PointerEvent } from 'react'
 
 type PanelSize = {
@@ -67,8 +68,8 @@ export function usePanelResize(panel: PanelSize) {
     'aria-valuemin': min,
     'aria-valuemax': max,
     'aria-valuenow': width,
-    'aria-description': '按 Enter 恢复默认宽度',
-    title: '双击恢复默认宽度',
+    'aria-description': t('shared.resetWidth'),
+    title: t('shared.resetWidthMouse'),
     tabIndex: 0,
     onDoubleClick: reset,
     onPointerDown(event) {

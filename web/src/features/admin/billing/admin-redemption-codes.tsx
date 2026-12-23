@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useState } from 'react'
 import type { RedemptionCode } from '../../../rpc/cloud/v1/billing_pb'
 import { api } from '../../../shared/api/api'
@@ -22,10 +23,10 @@ import { catalogTiers, readBillingCatalog } from './admin-billing'
 import { NewCode } from './new-code'
 
 function CodeStatus({item}: {item: RedemptionCode}) {
-  if (item.disabled) return <StatusLabel>已停用</StatusLabel>
-  if (item.expiresAt && item.expiresAt <= Date.now()) return <StatusLabel tone="warning">已过期</StatusLabel>
-  if (item.maxUses && item.used >= item.maxUses) return <StatusLabel>已用完</StatusLabel>
-  return <StatusLabel tone="success">可用</StatusLabel>
+  if (item.disabled) return <StatusLabel>{t('admin.disabled')}</StatusLabel>
+  if (item.expiresAt && item.expiresAt <= Date.now()) return <StatusLabel tone="warning">{t('admin.code.expired')}</StatusLabel>
+  if (item.maxUses && item.used >= item.maxUses) return <StatusLabel>{t('admin.code.depleted')}</StatusLabel>
+  return <StatusLabel tone="success">{t('admin.available')}</StatusLabel>
 }
 
 function CopyCode({code}: {code: string}) {
@@ -33,12 +34,12 @@ function CopyCode({code}: {code: string}) {
   const report = useErrorReporter()
   return <div className="billing-code">
     <code>{code}</code>
-    <TooltipButton className="icon" label={(copied ? '已复制 ' : '复制兑换码 ') + code} onClick={async () => {
+    <TooltipButton className="icon" label={t(copied ? 'admin.code.copied' : 'admin.code.copy', {code})} onClick={async () => {
       try {
         await navigator.clipboard.writeText(code)
         setCopied(true)
       } catch {
-        report(new DisplayError('无法写入剪贴板，请选中兑换码后复制'))
+        report(new DisplayError(() => t('admin.code.copyFailed')))
       }
     }}>{copied ? <CheckIcon /> : <CopyIcon />}</TooltipButton>
   </div>
@@ -67,27 +68,27 @@ export function AdminRedemptionCodes({heading}: {heading: AdminHeading}) {
   return <>
     {heading(<>
       <AdminRefreshButton refresh={() => {void catalog.refresh(); void panel.refresh()}} />
-      <button type="button" className="primary" disabled={!catalog.data} onClick={() => setCreating(true)}><PlusIcon />新建兑换码</button>
+      <button type="button" className="primary" disabled={!catalog.data} onClick={() => setCreating(true)}><PlusIcon />{t('admin.code.new')}</button>
     </>)}
     <Filters variant="workspace" apply={form => {
       const value = field(form, 'search')
       if (value === search) void panel.refresh()
       else setSearch(value)
     }}>
-      <label>搜索兑换码<input name="search" type="search" /></label>
+      <label>{t('admin.code.search')}<input name="search" type="search" /></label>
     </Filters>
     {catalog.error && <PanelStatus {...catalog} />}
     <ListStatus {...panel} columns={6} />
-    {panel.data && <DataTable label="兑换码列表" variant="workspace" columns={['兑换码', '兑换内容', '已用 / 总次数', '有效期至', '状态', '操作']}
+    {panel.data && <DataTable label={t('admin.code.list')} variant="workspace" columns={['column.code', 'column.reward', 'column.usage', 'column.validUntil', 'column.status', 'column.actions']}
       rows={panel.data.codes.map(item => ({
         id: item.code, cells: [
           <CopyCode code={item.code} />, describe(item),
-          <>{String(item.used)} / {item.maxUses ? String(item.maxUses) : '不限'}<small>每人{item.perAccount ? ' ' + item.perAccount + ' 次' : '不限'}</small></>,
-          item.expiresAt ? formatAccountTime(item.expiresAt, timezone, shortDateTime) : '永久',
+          <>{String(item.used)} / {item.maxUses ? String(item.maxUses) : t('admin.unlimited')}<small>{item.perAccount ? t('admin.code.perPerson', {count: item.perAccount}) : t('admin.code.unlimited')}</small></>,
+          item.expiresAt ? formatAccountTime(item.expiresAt, timezone, shortDateTime) : t('admin.plan.lifetime'),
           <CodeStatus item={item} />,
-          <RowActions label={item.code + '的操作'} items={[
-            {id: 'history', label: '兑换记录', action: () => setHistory(item)},
-            {id: 'toggle', label: item.disabled ? '启用' : '停用', danger: !item.disabled, action: () => setToggle(item)},
+          <RowActions label={t('admin.actions', {name: item.code})} items={[
+            {id: 'history', label: t('admin.code.history'), action: () => setHistory(item)},
+            {id: 'toggle', label: item.disabled ? t('common.enable') : t('admin.disable'), danger: !item.disabled, action: () => setToggle(item)},
           ]} />,
         ],
       }))} />}
@@ -96,21 +97,21 @@ export function AdminRedemptionCodes({heading}: {heading: AdminHeading}) {
       setResult(item)
       void panel.refresh()
     }} />}
-    {result && <Dialog title="已创建兑换码" close={() => setResult(undefined)}>
+    {result && <Dialog title={t('admin.code.created')} close={() => setResult(undefined)}>
       <div className="billing-code-result">
         <CopyCode code={result.code} />
         <p>{describe(result)}</p>
       </div>
     </Dialog>}
     {toggle && <ConfirmAction close={() => setToggle(undefined)} action={{
-      title: toggle.disabled ? '启用兑换码' : '停用兑换码', label: toggle.disabled ? '启用' : '停用', danger: !toggle.disabled,
-      description: (toggle.disabled ? '启用' : '停用') + '「' + toggle.code + '」？',
+      title: toggle.disabled ? t('admin.code.enable') : t('admin.code.disable'), label: toggle.disabled ? t('common.enable') : t('admin.disable'), danger: !toggle.disabled,
+      description: t('admin.code.toggle', {action: toggle.disabled ? t('common.enable') : t('admin.disable'), code: toggle.code}),
       run: async () => {
         await api.setRedemptionCodeStatus({code: toggle.code, disabled: !toggle.disabled})
         await panel.refresh()
       },
     }} />}
-    {history && <Dialog className="billing-history-dialog" title="兑换记录" close={() => setHistory(undefined)}>
+    {history && <Dialog className="billing-history-dialog" title={t('admin.code.history')} close={() => setHistory(undefined)}>
       <CopyCode code={history.code} />
       <BillingHistory admin code={history.code} view="orders" />
     </Dialog>}

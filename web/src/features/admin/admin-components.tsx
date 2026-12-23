@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { useCallback, useState, type ReactNode } from 'react'
 import { RefreshIcon } from '../../shared/ui/openai-icons'
 import { useControlTooltip } from '../../shared/ui/tooltip'
@@ -6,7 +7,7 @@ import './admin-components.css'
 export type AdminHeading = (actions?: ReactNode) => ReactNode
 
 export function AdminRefreshButton({refresh}: {refresh: () => void}) {
-  return <button type="button" className="chip" onClick={refresh}><RefreshIcon aria-hidden="true" />刷新</button>
+  return <button type="button" className="chip" onClick={refresh}><RefreshIcon aria-hidden="true" />{t('common.refresh')}</button>
 }
 
 function isClipped(element: HTMLElement) {

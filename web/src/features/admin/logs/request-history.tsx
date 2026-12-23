@@ -3,6 +3,7 @@ import type { AccountReference, ListRequestLogsResponse, RequestLog } from '../.
 import { RequestTable } from './admin-request-detail'
 
 type HistoryProps = {
+  label: string
   data: ListRequestLogsResponse
   details: (entry: RequestLog) => void
   account: (account: AccountReference) => void
@@ -37,9 +38,9 @@ export class RequestHistory extends PureComponent<HistoryProps> {
   }
 
   render() {
-    const {data, details, account} = this.props
+    const {label, data, details, account} = this.props
     return <div ref={this.table}>
-      <RequestTable label="历史请求列表" entries={data.entries} details={details} account={account} />
+      <RequestTable label={label} entries={data.entries} details={details} account={account} />
     </div>
   }
 }

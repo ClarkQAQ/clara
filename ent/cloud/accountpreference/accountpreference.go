@@ -30,6 +30,10 @@ const (
 	FieldDeleteConversationFiles = "delete_conversation_files"
 	// FieldLibraryNotificationsRead holds the string denoting the library_notifications_read field in the database.
 	FieldLibraryNotificationsRead = "library_notifications_read"
+	// FieldLocale holds the string denoting the locale field in the database.
+	FieldLocale = "locale"
+	// FieldLocaleVersion holds the string denoting the locale_version field in the database.
+	FieldLocaleVersion = "locale_version"
 	// FieldCalendarTimezone holds the string denoting the calendar_timezone field in the database.
 	FieldCalendarTimezone = "calendar_timezone"
 	// FieldCalendarShowLunar holds the string denoting the calendar_show_lunar field in the database.
@@ -61,6 +65,8 @@ var Columns = []string{
 	FieldComposerVersion,
 	FieldDeleteConversationFiles,
 	FieldLibraryNotificationsRead,
+	FieldLocale,
+	FieldLocaleVersion,
 	FieldCalendarTimezone,
 	FieldCalendarShowLunar,
 	FieldCalendarVersion,
@@ -87,6 +93,10 @@ var (
 	DefaultDeleteConversationFiles bool
 	// DefaultLibraryNotificationsRead holds the default value on creation for the "library_notifications_read" field.
 	DefaultLibraryNotificationsRead int64
+	// DefaultLocale holds the default value on creation for the "locale" field.
+	DefaultLocale string
+	// DefaultLocaleVersion holds the default value on creation for the "locale_version" field.
+	DefaultLocaleVersion int64
 	// DefaultCalendarTimezone holds the default value on creation for the "calendar_timezone" field.
 	DefaultCalendarTimezone string
 	// DefaultCalendarShowLunar holds the default value on creation for the "calendar_show_lunar" field.
@@ -131,6 +141,16 @@ func ByDeleteConversationFiles(opts ...sql.OrderTermOption) OrderOption {
 // ByLibraryNotificationsRead orders the results by the library_notifications_read field.
 func ByLibraryNotificationsRead(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldLibraryNotificationsRead, opts...).ToFunc()
+}
+
+// ByLocale orders the results by the locale field.
+func ByLocale(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldLocale, opts...).ToFunc()
+}
+
+// ByLocaleVersion orders the results by the locale_version field.
+func ByLocaleVersion(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldLocaleVersion, opts...).ToFunc()
 }
 
 // ByCalendarTimezone orders the results by the calendar_timezone field.

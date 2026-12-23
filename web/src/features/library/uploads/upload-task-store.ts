@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import type { UploadProgress } from '../../../shared/api/upload-request'
 import { errorMessage } from '../../../shared/errors/errors'
 
@@ -86,7 +87,7 @@ export function createUploadTaskStore(report: (reason: unknown) => void) {
           if (signal.aborted) return
           active.delete(id)
           retries.set(id, () => attempt(true))
-          replace({...initial, status:'failed', error:errorMessage(reason) || '上传失败，请重试'})
+          replace({...initial, status:'failed', get error() { return errorMessage(reason) || t('library.retryError') }})
           notify(onError, reason)
           return
         }

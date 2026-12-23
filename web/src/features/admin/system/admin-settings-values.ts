@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { DisplayError } from '../../../shared/errors/errors'
 
 const maxInt64 = 9223372036854775807n
@@ -9,10 +10,10 @@ export const billingAmountPattern = '(0|[1-9][0-9]{0,63})([.][0-9]{1,14})?'
 export type SettingUnit = {value: string; label: string; factor: bigint}
 
 export const durationUnits: readonly SettingUnit[] = [
-  {value: 'd', label: '天', factor: 86_400n * second},
-  {value: 'h', label: '时', factor: 3_600n * second},
-  {value: 'm', label: '分', factor: 60n * second},
-  {value: 's', label: '秒', factor: second},
+  {value: 'd', get label() { return t('admin.unit.days') }, factor: 86_400n * second},
+  {value: 'h', get label() { return t('admin.unit.hoursShort') }, factor: 3_600n * second},
+  {value: 'm', get label() { return t('admin.unit.minutes') }, factor: 60n * second},
+  {value: 's', get label() { return t('admin.unit.seconds') }, factor: second},
   {value: 'ms', label: 'ms', factor: 1_000_000n},
   {value: 'us', label: 'µs', factor: 1_000n},
   {value: 'ns', label: 'ns', factor: 1n},
@@ -50,44 +51,44 @@ function inputValue(value: bigint, units: readonly SettingUnit[], baseUnit: stri
 }
 
 export function durationSetting(form: FormData, name: string, label: string, minimum = 1n) {
-  return `${readQuantity(form, name, label, durationUnits, '纳秒', minimum, maxInt64)}ns`
+  return `${readQuantity(form, name, label, durationUnits, t('admin.unit.nanoseconds'), minimum, maxInt64)}ns`
 }
 
 export function billingDurationSetting(form: FormData, name: string, label: string) {
-  const nanoseconds = readQuantity(form, name, label, durationUnits, '纳秒', millisecond, maxInt64)
-  if (nanoseconds % millisecond !== 0n) throw new DisplayError(`${label}须精确到整毫秒`)
+  const nanoseconds = readQuantity(form, name, label, durationUnits, t('admin.unit.nanoseconds'), millisecond, maxInt64)
+  if (nanoseconds % millisecond !== 0n) throw new DisplayError(() => t('admin.validation.milliseconds', {label}))
   return `${nanoseconds}ns`
 }
 
 export function byteSizeSetting(form: FormData, name: string, label: string, minimum = 0n, maximum = maxInt64) {
-  return readQuantity(form, name, label, byteSizeUnits, '字节', minimum, maximum)
+  return readQuantity(form, name, label, byteSizeUnits, t('admin.unit.bytes'), minimum, maximum)
 }
 
 function readQuantity(form: FormData, name: string, label: string, units: readonly SettingUnit[], baseLabel: string, minimum: bigint, maximum: bigint) {
   const rawUnit = form.get(`${name}Unit`)
   const unit = units.find(candidate => candidate.value === rawUnit)
-  if (!unit) throw new DisplayError(`${label}单位无效`)
+  if (!unit) throw new DisplayError(() => t('admin.validation.unit', {label}))
 
   const rawAmount = form.get(name)
   if (typeof rawAmount !== 'string' || !/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(rawAmount)) {
-    throw new DisplayError(`${label}须为非负十进制数`)
+    throw new DisplayError(() => t('admin.validation.nonnegative', {label}))
   }
 
   const [whole, decimals = ''] = rawAmount.split('.')
   const fraction = decimals.replace(/0+$/, '')
   const divisor = 10n ** BigInt(fraction.length)
   const scaledFraction = BigInt(fraction || '0') * unit.factor
-  if (scaledFraction % divisor !== 0n) throw new DisplayError(`${label}须精确到整${baseLabel}`)
+  if (scaledFraction % divisor !== 0n) throw new DisplayError(() => t('admin.validation.whole', {label, baseLabel}))
 
   const value = BigInt(whole || '0') * unit.factor + scaledFraction / divisor
-  if (value < minimum || value > maximum) throw new DisplayError(`${label}超出范围`)
+  if (value < minimum || value > maximum) throw new DisplayError(() => t('admin.validation.range', {label}))
   return value
 }
 
 export function settingInteger(value: string, label: string, minimum: bigint, maximum = maxInt64) {
-  if (!/^-?[0-9]+$/.test(value)) throw new DisplayError(`${label}须为整数`)
+  if (!/^-?[0-9]+$/.test(value)) throw new DisplayError(() => t('admin.validation.integer', {label}))
   const number = BigInt(value)
-  if (number < minimum || number > maximum) throw new DisplayError(`${label}超出范围`)
+  if (number < minimum || number > maximum) throw new DisplayError(() => t('admin.validation.range', {label}))
   return number
 }
 

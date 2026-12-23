@@ -1,3 +1,4 @@
+import { t } from '../../../../shared/i18n'
 import { useLayoutEffect, useRef } from 'react'
 import { LoaderCircle } from 'lucide-react'
 import { waveformRate } from './dictation-audio'
@@ -52,17 +53,17 @@ export function DictationBar({dictation, canSend}: {dictation: Dictation; canSen
     if (transcript.current) transcript.current.scrollTop = transcript.current.scrollHeight
   }, [preview])
   const recording = phase === 'recording'
-  const status = recording ? '正在听写' : phase === 'starting' ? '正在启动麦克风' : '正在识别语音'
+  const status = recording ? t('chat.dictation.active') : phase === 'starting' ? t('chat.dictation.starting') : t('chat.dictation.recognizing')
   return <div className="dictation-bar">
     <span role="status" className="composer-stop-status">{status}</span>
-    <TooltipButton className="icon" label="取消听写" side="above" onClick={cancel}><CloseIcon /></TooltipButton>
-    {preview ? <div ref={transcript} className="dictation-preview" aria-label="听写预览">{preview}</div>
+    <TooltipButton className="icon" label={t('chat.dictation.cancel')} side="above" onClick={cancel}><CloseIcon /></TooltipButton>
+    {preview ? <div ref={transcript} className="dictation-preview" aria-label={t('chat.dictation.preview')}>{preview}</div>
       : <Waveform waveform={waveform} />}
-    <TooltipButton className="icon" label={recording ? '停止听写' : status} shortcut={recording ? 'Esc' : undefined}
+    <TooltipButton className="icon" label={recording ? t('chat.dictation.stop') : status} shortcut={recording ? 'Esc' : undefined}
       side="above" onClick={() => finish(false)} disabled={!recording}>
       {recording ? <StopIcon /> : <LoaderCircle aria-hidden="true" />}
     </TooltipButton>
-    <TooltipButton className="send" label="识别并发送" side="above" disabled={!recording || !canSend}
+    <TooltipButton className="send" label={t('chat.dictation.send')} side="above" disabled={!recording || !canSend}
       onClick={() => finish(true)}><ArrowUpIcon /></TooltipButton>
   </div>
 }

@@ -1,3 +1,4 @@
+import { locale, t } from '../../../shared/i18n'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { BufferingIndicator, Container, Controls, FullscreenButton, Gesture, MuteButton, PlayButton, StatusAnnouncer, Time, TimeSlider, VolumeSlider } from '@videojs/react'
 import { I18nProvider } from '@videojs/react/i18n'
@@ -80,14 +81,14 @@ export default function FileVideoPlayer({name, src, onPreview, onError, onMetada
         {!hasStarted && <PlayButton ref={startButton} className="file-video-control file-video-start" render={props =>
           <button {...props} tabIndex={-1}><Play aria-hidden="true" /></button>} />}
         <div className="file-video-panel">
-          <TimeSlider.Root className="file-video-slider" label="视频进度">
+          <TimeSlider.Root className="file-video-slider" label={t('documents.videoProgress')}>
             <TimeSlider.Track className="file-video-slider-track">
               <TimeSlider.Buffer className="file-video-slider-buffer" />
               <TimeSlider.Fill className="file-video-slider-fill" />
             </TimeSlider.Track>
             <TimeSlider.Thumb className="file-video-slider-thumb" />
           </TimeSlider.Root>
-          <Controls.Group className="file-video-transport" aria-label="视频控制">
+          <Controls.Group className="file-video-transport" aria-label={t('documents.videoControls')}>
             <PlayButton ref={playButton} className="file-video-control file-video-toggle" render={(props, {paused}) => <button {...props}>
               {paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
             </button>} />
@@ -95,7 +96,7 @@ export default function FileVideoPlayer({name, src, onPreview, onError, onMetada
             <MuteButton className="file-video-control" render={(props, {volumeLevel}) => <button {...props}>
               {volumeLevel === 'off' ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
             </button>} />
-            <VolumeSlider.Root className="file-video-slider file-video-volume" label="视频音量">
+            <VolumeSlider.Root className="file-video-slider file-video-volume" label={t('documents.volume')}>
               <VolumeSlider.Track className="file-video-slider-track"><VolumeSlider.Fill className="file-video-slider-fill" /></VolumeSlider.Track>
               <VolumeSlider.Thumb className="file-video-slider-thumb" />
             </VolumeSlider.Root>
@@ -104,7 +105,7 @@ export default function FileVideoPlayer({name, src, onPreview, onError, onMetada
                 {fullscreen ? <Minimize aria-hidden="true" /> : <Maximize aria-hidden="true" />}
               </button>} /> :
               <button type="button" ref={fullscreenButton} className="file-video-control"
-                aria-label={previewOpen ? '退出全屏' : '全屏'} onClick={() => setFullscreenPreview(!previewOpen)}>
+                aria-label={previewOpen ? t('documents.exitFullscreen') : t('documents.fullscreen')} onClick={() => setFullscreenPreview(!previewOpen)}>
                 {previewOpen ? <Minimize aria-hidden="true" /> : <Maximize aria-hidden="true" />}
               </button>}
           </Controls.Group>
@@ -115,7 +116,7 @@ export default function FileVideoPlayer({name, src, onPreview, onError, onMetada
     <StatusAnnouncer className="file-video-announcer" />
   </Container>
 
-  return <I18nProvider locale="zh-CN">
+  return <I18nProvider locale={locale()}>
     <VideoPlayer title={name}>
       {nativeFullscreen ? player : <dialog ref={preview} className="file-video-lightbox" aria-label={name}
         onCancel={event => {

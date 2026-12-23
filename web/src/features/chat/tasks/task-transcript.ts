@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { create } from '@bufbuild/protobuf'
 import type { InlineTools } from '../timeline/agent-timeline'
 import { EventSchema, TurnSchema, type Event } from '../../../rpc/cloud/v1/conversations_pb'
@@ -27,7 +28,7 @@ export function mergeTaskRows(previous: TaskRow[], next: TaskRow[]) {
 }
 
 function toolInfo(entry: TaskEntry) {
-  const name = entry.tool || '工具'
+  const name = entry.tool || t('chat.role.tool')
   const category = ['exec_command','write_stdin','shell'].includes(name) ? 'shell'
     : name === 'document_ocr' ? 'document'
     : name === 'pdf_read' ? 'pdf'

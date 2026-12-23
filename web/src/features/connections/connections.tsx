@@ -1,3 +1,4 @@
+import { rich, t } from '../../shared/i18n'
 import { Pencil, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { Account } from '../../rpc/cloud/v1/accounts_pb'
@@ -46,11 +47,11 @@ export function Connections({report, heading, admin}: ConnectionsProps) {
       label.focus({preventScroll: true})
       label.scrollIntoView({block: 'center'})
     } else {
-      report(new DisplayError('引用的设备已不存在或无法访问。'))
+      report(new DisplayError(() => t('connections.unavailable')))
     }
     setTarget(undefined)
   }, [snapshot, target, report])
-  const probeUnavailable = admin?.account.disabled ? '账号已停用' : snapshot && !snapshot.sshEnabled ? 'SSH 已关闭' : ''
+  const probeUnavailable = admin?.account.disabled ? t('connections.accountDisabled') : snapshot && !snapshot.sshEnabled ? t('connections.sshDisabled') : ''
   useEffect(() => {
     if (snapshot && !showSSH && selectedView !== 'desktop') {
       setView('desktop')
@@ -94,13 +95,13 @@ export function Connections({report, heading, admin}: ConnectionsProps) {
       opener.current = button
       setOverlay(target)
     }} />
-  const panel = showSSH ? <SettingsTabPanels label="连接类型" tabs={views} active={view} select={setView}>
-    {view === 'ssh' && probeUnavailable && <p className="connection-notice" role="status">{probeUnavailable}，无法测试连接</p>}
+  const panel = showSSH ? <SettingsTabPanels label={t('connections.type')} tabs={views} active={view} select={setView}>
+    {view === 'ssh' && probeUnavailable && <p className="connection-notice" role="status">{t('connections.cannotTest', { reason: probeUnavailable })}</p>}
     {rows}
   </SettingsTabPanels> : rows
 
   return <>
-    {admin ? <Dialog className="account-connections-dialog" title="管理连接" description={accountNameWithIdentity(admin.account)}
+    {admin ? <Dialog className="account-connections-dialog" title={t('connections.manage')} description={accountNameWithIdentity(admin.account)}
       close={admin.close} closeDisabled={!!operation} headerActions={action && <div className="settings-page-actions">{action}</div>}>
       {panel}
     </Dialog> : <div className="connections-page">
@@ -111,45 +112,45 @@ export function Connections({report, heading, admin}: ConnectionsProps) {
     {overlay?.kind === 'rename-desktop' && <ConnectionNameForm desktopName={overlay.device.name} busy={busy} close={close}
       save={name => change('rename-desktop', () => client.renameDesktopDevice({id: overlay.device.id, name}))} />}
     {overlay?.kind === 'revoke-desktop' && <ConfirmAction close={close} action={{
-      title: '撤销 Clara Code 授权',
+      title: t('connections.revokeCode'),
       description: revokeCodeDescription(overlay.device.name),
-      label: '撤销授权', danger: true,
+      label: t('connections.revoke'), danger: true,
       run: () => change('revoke', () => client.revokeSession({id: overlay.device.sessionId})),
     }} />}
     {overlay?.kind === 'device-form' && <DeviceForm device={device} keys={keys} devices={deviceIndex}
       close={close} busy={busy} report={report} save={input => change('save', () => client.putDevice({ device: input, createOnly: !device }))} />}
     {overlay?.kind === 'device' && device && <Dialog title={device.alias} className="connection-dialog" close={close}
-      headerActions={<TooltipButton label="编辑连接" className="icon" disabled={blocked}
+      headerActions={<TooltipButton label={t('connections.edit')} className="icon" disabled={blocked}
         onClick={() => setOverlay({ kind: 'device-form', alias: device.alias })}><Pencil /></TooltipButton>}>
       <dl className="connection-detail">
-        <div><dt>主机</dt><dd>{addressParts(device.address).host}</dd></div>
-        <div><dt>端口</dt><dd>{addressParts(device.address).port}</dd></div>
-        <div><dt>SSH 用户</dt><dd>{device.username}</dd></div>
-        <div><dt>服务器主机指纹</dt><dd>{device.fingerprint || '未记录'}</dd></div>
-        <div><dt>账户 SSH 密钥</dt><dd className="connection-key">
-          {deviceKey ? <>{deviceKey.name}<CopyPublicKey key={deviceKey.id} value={deviceKey} report={report} iconOnly /></> : '需分配密钥'}
+        <div><dt>{t('connections.host')}</dt><dd>{addressParts(device.address).host}</dd></div>
+        <div><dt>{t('connections.port')}</dt><dd>{addressParts(device.address).port}</dd></div>
+        <div><dt>{t('connections.user')}</dt><dd>{device.username}</dd></div>
+        <div><dt>{t('connections.fingerprint')}</dt><dd>{device.fingerprint || t('connections.unknown')}</dd></div>
+        <div><dt>{t('connections.keys')}</dt><dd className="connection-key">
+          {deviceKey ? <>{deviceKey.name}<CopyPublicKey key={deviceKey.id} value={deviceKey} report={report} iconOnly /></> : t('connections.keyRequired')}
         </dd></div>
-        <div><dt>连接链路</dt><dd>{[claraBrandName, ...route.aliases, device.alias].join(' → ')}
+        <div><dt>{t('connections.route')}</dt><dd>{[claraBrandName, ...route.aliases, device.alias].join(' → ')}
           {upstreamIssue && <small className="connection-upstream-issue">{upstreamIssue}</small>}</dd></div>
-        <div><dt>最近测试</dt><dd role="status">{operation === 'probe' ? '测试中…' : deviceTestLabel(device)}
+        <div><dt>{t('connections.lastTest')}</dt><dd role="status">{operation === 'probe' ? t('connections.testing') : deviceTestLabel(device)}
           {!!device.keyId && !!device.checkedAt && <small>{formatAccountTime(device.checkedAt, timezone, shortDateTime)}</small>}</dd></div>
       </dl>
-      {!device.keyId && <p className="connections-feedback">请在编辑连接时分配账户 SSH 密钥，并将对应公钥添加到远程设备。</p>}
+      {!device.keyId && <p className="connections-feedback">{t('connections.assign')}</p>}
       {probeFailure && <p className="connection-error" role="status">{probeFailure}</p>}
       <div className="connection-access">
-        <Switch label="启用" checked={device.enabled}
+        <Switch label={t('common.enable')} checked={device.enabled}
           disabled={blocked || !canEnable(device)} onChange={event => void toggle(device, event.target.checked).catch(report)} />
       </div>
       <div className="dialog-actions connection-detail-actions">
-        <button type="button" className="plain danger" disabled={blocked} onClick={() => setOverlay({ kind: 'remove-device', alias: device.alias })}>删除连接</button>
+        <button type="button" className="plain danger" disabled={blocked} onClick={() => setOverlay({ kind: 'remove-device', alias: device.alias })}>{t('connections.delete')}</button>
         <button type="button" className="chip" disabled={blocked || !!probeUnavailable || !device.keyId} onClick={() => {
           void change('probe', () => client.probeDevice({ alias: device.alias })).catch(report)
-        }}>{operation === 'probe' ? '测试中…' : '测试连接'}</button>
+        }}>{operation === 'probe' ? t('connections.testing') : t('connections.test')}</button>
       </div>
     </Dialog>}
     {overlay?.kind === 'remove-device' && device && <ConfirmAction close={close} action={{
-      title: '删除 SSH 连接',
-      description: <>确定删除「{device.alias}」？{devices.some(item => item.jumpAlias === device.alias) && '请先解除它与其他连接的上游关联。'}</>, label: '删除', danger: true,
+      title: t('connections.deleteSsh'),
+      description: <>{rich('connections.confirmDelete', { alias: device.alias, warning: devices.some(item => item.jumpAlias === device.alias) && t('connections.unlink') })}</>, label: t('common.delete'), danger: true,
       run: () => change('remove', () => client.deleteDevice({ alias: device.alias })),
     }} />}
 
@@ -157,18 +158,18 @@ export function Connections({report, heading, admin}: ConnectionsProps) {
       save={name => change('create-key', () => client.createSSHKey({ name }))} />}
     {overlay?.kind === 'key' && key && <Dialog title={key.name} className="connection-dialog" close={close}>
       <dl className="connection-detail">
-        <div><dt>公钥指纹</dt><dd>{key.fingerprint}</dd></div>
-        <div><dt>创建时间</dt><dd>{formatAccountTime(key.createdAt, timezone, shortDateTime)}</dd></div>
+        <div><dt>{t('connections.publicFingerprint')}</dt><dd>{key.fingerprint}</dd></div>
+        <div><dt>{t('common.createdAt')}</dt><dd>{formatAccountTime(key.createdAt, timezone, shortDateTime)}</dd></div>
       </dl>
       <PublicKey value={key} report={report} />
       <div className="dialog-actions connection-detail-actions">
-        <button type="button" className="plain danger" disabled={blocked} onClick={() => setOverlay({ kind: 'remove-key', id: key.id })}>删除密钥</button>
+        <button type="button" className="plain danger" disabled={blocked} onClick={() => setOverlay({ kind: 'remove-key', id: key.id })}>{t('connections.deleteKey')}</button>
       </div>
     </Dialog>}
     {overlay?.kind === 'remove-key' && key && <ConfirmAction close={close} action={{
-      title: '删除 SSH 密钥',
-      description: <>确定删除「{key.name}」？{devices.some(device => device.keyId === key.id) && '请先解除它与现有连接的关联。'}{!admin && keys.length === 1 && '删除后将生成新的默认密钥。'}</>,
-      label: '删除', danger: true,
+      title: t('connections.deleteSshKey'),
+      description: <>{rich('connections.confirmKey', { name: key.name, warning: devices.some(device => device.keyId === key.id) && t('connections.unlinkKey'), replacement: !admin && keys.length === 1 && t('connections.replaceKey') })}</>,
+      label: t('common.delete'), danger: true,
       run: () => change('remove', () => client.deleteSSHKey({ id: key.id })),
     }} />}
   </>

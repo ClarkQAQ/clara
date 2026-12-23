@@ -24,17 +24,17 @@
 
 @container admin-list (min-width: 61rem) {
   .admin-entity, .active-upstream, .model-price-summary, td > .admin-text { contain: inline-size; }
-  td:is([data-column='角色'], [data-column='状态'], [data-column='可见性'], [data-column='切换方式'], [data-column='密钥'], [data-column='操作']) {
+  td:is([data-column='column.role'], [data-column='column.status'], [data-column='column.visibility'], [data-column='column.switching'], [data-column='column.keys'], [data-column='column.actions']) {
     width: 1%;
     white-space: nowrap;
   }
-  td[data-column='账号'] { width: 29%; }
-  td[data-column='渠道'] { width: 30%; }
-  td[data-column='上游协议'] { width: 22%; }
-  td[data-column='模型'] { width: 20%; }
-  td[data-column='价格'] { width: 22%; }
-  td:is([data-column='到期时间'], [data-column='创建时间']) { min-width: 8rem; }
-  td:is([data-column='余额'], [data-column='当前档位']) { min-width: 6rem; }
+  td[data-column='column.account'] { width: 29%; }
+  td[data-column='column.channel'] { width: 30%; }
+  td[data-column='column.protocol'] { width: 22%; }
+  td[data-column='column.model'] { width: 20%; }
+  td[data-column='column.price'] { width: 22%; }
+  td:is([data-column='column.expiry'], [data-column='column.created']) { min-width: 8rem; }
+  td:is([data-column='column.balance'], [data-column='column.tier']) { min-width: 6rem; }
 }
 
 @container admin-list (width < 61rem) {
@@ -58,12 +58,12 @@
     grid-area: 1 / 1 / 2 / -1;
     padding-inline-end: 44px;
   }
-  .admin-content .panel-table.workspace-table td:last-child[data-column='操作'] {
+  .admin-content .panel-table.workspace-table td:last-child[data-column='column.actions'] {
     grid-area: 1 / -2;
     justify-self: end;
   }
   tbody td:not(:first-child, :last-child)::before {
-    content: attr(data-column);
+    content: attr(data-label);
     display: block;
     margin-bottom: 3px;
     color: var(--muted);
@@ -78,13 +78,13 @@
 @container admin-list (width < 38rem) {
   .workspace-table tbody tr { grid-auto-flow: dense; }
   [data-admin='models'] .workspace-table tbody tr { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
-  td:is([data-column='当前上游'], [data-column='价格'], [data-column='可用模型'], [data-column='上游协议']) {
+  td:is([data-column='column.upstream'], [data-column='column.price'], [data-column='column.models'], [data-column='column.protocol']) {
     grid-column: 1 / -1;
   }
 }
 
 @container admin-list (width < 20rem) {
-  td[data-column='可见性'] { grid-column: 1 / -1; }
+  td[data-column='column.visibility'] { grid-column: 1 / -1; }
 }
 
 .admin-detail .settings-group + .settings-group {

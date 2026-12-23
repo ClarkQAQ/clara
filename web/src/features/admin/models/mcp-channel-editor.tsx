@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useEffect, useRef, useState } from 'react'
 import type { MCPTool, ToolChannel } from '../../../rpc/cloud/v1/runtime_settings_pb'
 import { api } from '../../../shared/api/api'
@@ -21,8 +22,8 @@ function headerValues(headers: DraftHeader[]) {
   const values = new Map<string, string>()
   for (const header of headers) {
     const name = header.name.trim().toLowerCase()
-    if (!name) throw new DisplayError('请填写请求头名称')
-    if (values.has(name)) throw new DisplayError('请求头名称重复')
+    if (!name) throw new DisplayError(() => t('admin.mcp.headerRequired'))
+    if (values.has(name)) throw new DisplayError(() => t('admin.mcp.duplicateHeader'))
     values.set(name, header.value ?? '')
   }
   return Object.fromEntries(values)
@@ -70,7 +71,7 @@ export function McpChannelEditor({value, currency, close, refresh}: {
       }, {signal: request.signal})
       if (request.signal.aborted) return
       if (action === 'test') {
-        setNotice({message: '连接成功'})
+        setNotice({get message() { return t('admin.mcp.connected') }})
       } else {
         setTools(current => {
           const drafts = new Map(current.map(tool => [tool.name, tool]))
@@ -79,10 +80,10 @@ export function McpChannelEditor({value, currency, close, refresh}: {
             return match ? {...tool, enabled: match.enabled, price: match.price} : tool
           })
         })
-        setNotice({message: '已拉取 ' + items.length + ' 项工具'})
+        setNotice({get message() { return t('admin.mcp.fetched', {count: items.length}) }})
       }
     } catch (reason) {
-      if (!request.signal.aborted) setNotice({message: errorMessage(reason), failed: true})
+      if (!request.signal.aborted) setNotice({get message() { return errorMessage(reason) }, failed: true})
     } finally {
       if (!request.signal.aborted) setBusy(undefined)
     }
@@ -92,28 +93,28 @@ export function McpChannelEditor({value, currency, close, refresh}: {
     setTools(current => current.map(item => item === tool ? {...item, ...patch} : item))
   }
 
-  return <EditDialog className="model-editor mcp-editor" title={value ? '编辑 MCP 服务' : '新建 MCP 服务'} close={close}
+  return <EditDialog className="model-editor mcp-editor" title={value ? t('admin.mcp.edit') : t('admin.mcp.new')} close={close}
     save={async form => {
-      if (busy) throw new DisplayError('请等待连接操作完成')
+      if (busy) throw new DisplayError(() => t('admin.mcp.wait'))
       await api.putToolChannel({channel: {
         ...connection(form), name: field(form, 'name'), enabled: form.has('enabled'), price: field(form, 'price'), mcpTools: tools,
       }})
       await refresh()
     }}>
-    <SettingsGroup className="config-section admin-form-group" title="连接" headingLevel="h3"
-      actions={<Switch label="启用服务" name="enabled" defaultChecked={value?.enabled ?? true} />}>
+    <SettingsGroup className="config-section admin-form-group" title={t('admin.connection')} headingLevel="h3"
+      actions={<Switch label={t('admin.mcp.enable')} name="enabled" defaultChecked={value?.enabled ?? true} />}>
       <div className="config-grid">
-        <label>服务名称<input name="name" required defaultValue={value?.name} /></label>
-        <label>连接方式<select name="transport" defaultValue={value?.mcpTransport} onChange={invalidate}>
+        <label>{t('admin.mcp.name')}<input name="name" required defaultValue={value?.name} /></label>
+        <label>{t('admin.mcp.transport')}<select name="transport" defaultValue={value?.mcpTransport} onChange={invalidate}>
           {['streamable_http', 'sse'].map(type => <option key={type} value={type}>{mcpTransportLabel(type)}</option>)}
         </select></label>
       </div>
-      <label>服务地址<input name="endpoint" type="url" required defaultValue={value?.endpoint} onChange={invalidate} /></label>
-      {value?.hasSecret && <Switch label="替换已存请求头" checked={replace} onChange={event => {
+      <label>{t('admin.channel.endpoint')}<input name="endpoint" type="url" required defaultValue={value?.endpoint} onChange={invalidate} /></label>
+      {value?.hasSecret && <Switch label={t('admin.mcp.replaceHeaders')} checked={replace} onChange={event => {
         invalidate()
         setReplace(event.target.checked)
       }} />}
-      {replace && headers.map(header => <CredentialLine key={header.key} kind="请求头" draft={header}
+      {replace && headers.map(header => <CredentialLine key={header.key} kind="header" draft={header}
         change={draft => {
           invalidate()
           setHeaders(headers.map(item => item === header ? {...draft, key: header.key} : item))
@@ -125,29 +126,29 @@ export function McpChannelEditor({value, currency, close, refresh}: {
         {replace && <button type="button" className="chip" onClick={() => {
           invalidate()
           setHeaders([...headers, {key: nextKey.current++, name: '', stored: false}])
-        }}><PlusIcon />添加请求头</button>}
+        }}><PlusIcon />{t('admin.channel.addHeader')}</button>}
         <button type="button" className="chip" disabled={!!busy} onClick={event => void discover('test', event.currentTarget.form!)}>
-          {busy === 'test' ? '正在测试…' : '测试连接'}
+          {busy === 'test' ? t('admin.mcp.testing') : t('admin.mcp.test')}
         </button>
         <button type="button" className="chip" disabled={!!busy} onClick={event => void discover('pull', event.currentTarget.form!)}>
-          <DownloadIcon />{busy === 'pull' ? '正在拉取…' : '拉取工具'}
+          <DownloadIcon />{busy === 'pull' ? t('admin.channel.fetching') : t('admin.mcp.fetch')}
         </button>
       </div>
       {notice && <p className={notice.failed ? 'error' : 'subtle'} role="status">{notice.message}</p>}
     </SettingsGroup>
-    <SettingsGroup className="config-section admin-form-group" title="工具与计费" headingLevel="h3">
-      <label>默认单价（{currency} / 千次）
+    <SettingsGroup className="config-section admin-form-group" title={t('admin.mcp.billing')} headingLevel="h3">
+      <label>{t('admin.mcp.defaultPrice', {currency})}
         <input inputMode="decimal" required name="price" pattern={pricePattern} defaultValue={value?.price ?? '0'} />
       </label>
       {(tools.length > 0 || removed.length > 0) && <div className="mcp-tools">
         {tools.map(tool => <SettingRow key={tool.name} label={<>{tool.name}
-          {!saved.has(tool.name) && <StatusLabel tone="success">新增</StatusLabel>}</>} description={tool.description || undefined}>
-          <input aria-label={tool.name + ' 独立单价'} inputMode="decimal" pattern={pricePattern} placeholder="继承"
+          {!saved.has(tool.name) && <StatusLabel tone="success">{t('admin.mcp.added')}</StatusLabel>}</>} description={tool.description || undefined}>
+          <input aria-label={t('admin.mcp.customPrice', {name: tool.name})} inputMode="decimal" pattern={pricePattern} placeholder={t('admin.mcp.inherit')}
             value={tool.price} onChange={event => update(tool, {price: event.target.value})} />
-          <Switch label={'启用 ' + tool.name} visuallyHiddenLabel checked={tool.enabled}
+          <Switch label={t('admin.mcp.enableTool', {name: tool.name})} visuallyHiddenLabel checked={tool.enabled}
             onChange={event => update(tool, {enabled: event.target.checked})} />
         </SettingRow>)}
-        {removed.map(tool => <SettingRow key={tool.name} label={tool.name}><StatusLabel tone="neutral">已下架</StatusLabel></SettingRow>)}
+        {removed.map(tool => <SettingRow key={tool.name} label={tool.name}><StatusLabel tone="neutral">{t('admin.mcp.unpublished')}</StatusLabel></SettingRow>)}
       </div>}
     </SettingsGroup>
   </EditDialog>

@@ -318,7 +318,7 @@ func TestResidentReplyCorrection(t *testing.T) {
 
 func TestResidentExternalQuotedReplyFinishesNormally(t *testing.T) {
 	const account, binding, nativeID = "one", "telegram-binding", "42"
-	const request, reply = "Quote this message and reply with Got it", "Got it."
+	const request, reply = "Quote this message and reply with Got it", "Got it"
 	const callID = "quoted-reply"
 	ctx := t.Context()
 	s := testService(t)
@@ -544,9 +544,9 @@ func TestResidentMessageSendIsExplicitMultipleAndIdempotent(t *testing.T) {
 		call string
 		in   SendOutput
 	}{
-		{"a", SendOutput{Channel: "web", Text: "hello"}},
+		{"a", SendOutput{Channel: "web", Text: "早呀"}},
 		{"b", SendOutput{Channel: "telegram", Text: "external"}},
-		{"c", SendOutput{Channel: "web", Text: "about the earlier input", ReplyTo: earlier.MessageID}},
+		{"c", SendOutput{Channel: "web", Text: "嗯？", ReplyTo: earlier.MessageID}},
 		{"b", SendOutput{Channel: "telegram", Text: "external"}},
 	} {
 		result, err := s.Clara.SendOutput(ctx, "one", c.ID, j.turn, test.call, test.in)
@@ -561,8 +561,11 @@ func TestResidentMessageSendIsExplicitMultipleAndIdempotent(t *testing.T) {
 			t.Fatalf("status %s", result.Status)
 		}
 		saved, err := replyMessage(ctx, s.DB.Client, c.ID, result.ID)
-		if err != nil || saved.ReplyTo != test.in.ReplyTo {
-			t.Fatalf("reply_to for %s = %q, want %q: %v", test.call, saved.ReplyTo, test.in.ReplyTo, err)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if saved.Body != test.in.Text || saved.ReplyTo != test.in.ReplyTo {
+			t.Fatalf("message %s = (%q, %q), want (%q, %q)", test.call, saved.Body, saved.ReplyTo, test.in.Text, test.in.ReplyTo)
 		}
 	}
 	if _, err := s.Clara.SendOutput(ctx, "one", c.ID, j.turn, "wrong-channel", SendOutput{

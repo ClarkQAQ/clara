@@ -43,6 +43,14 @@ Cloud keeps working when the browser disconnects. Timed waits and verification p
 
 Select a subagent name or an activity entry to open its read-only conversation in a dialog. Each round shows the assignment, messages, expandable tool activity and reply. File changes cover successful `write` and `edit` operations recorded for that subagent. The conversation stays open behind the dialog. Older sessions show the activity they captured.
 
+## Maintaining translations
+
+Use stable, dot-separated tags such as `library.selection.count` and `mail.emailChange.code.body`. Keep the [WebUI catalogs](../../web/src/shared/i18n/messages) and [outbound message catalogs](../../internal/i18n) independent. Each translation of a tag must use the same named placeholders. Keep error reasons, stored identifiers and user content separate from translated labels.
+
+In the WebUI, add a Simplified Chinese and English pair to the owning feature. Register new groups in [catalog.ts](../../web/src/shared/i18n/catalog.ts). Call `t(tag, values)` when rendering, or `rich(tag, values)` for React elements. Use `{count}` and English `one` and `other` forms for quantities. In Go, declare a tag and add both templates, then select the catalog using the recipient's language at delivery time.
+
+Run `(cd web && bun run check:i18n)` and `go test ./internal/i18n` to check the catalogs. The Web build also checks tag references and parameters with TypeScript. Verify both languages on desktop and mobile, including live switching with a draft open and an offline reload.
+
 ## Guides
 
 - [Configuration](configuration.md) covers models, storage, integrations, and runtime settings.

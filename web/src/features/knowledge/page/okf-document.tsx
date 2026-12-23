@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { lazy, Suspense, useEffect, useRef, useState, type Ref } from 'react'
 import { createPortal } from 'react-dom'
 import { Code, ConnectError } from '@connectrpc/connect'
@@ -52,20 +53,20 @@ export function useOKFDocument(pageId: string) {
     await refresh()
     setRevoked(false)
   }
-  const message = sync?.error || (sync?.connection === 'offline' ? '协作连接已断开，正在重连' :
-    sync?.source?.conflict ? '原文有同步冲突' : sync?.draft !== undefined ? '有待处理的本地草稿' :
-    metadata.busy ? '正在保存属性…' : sync?.dirty ? '正在同步…' :
-    sync?.connection === 'live' ? writable ? '已同步' : '只读' : '正在连接…')
+  const message = sync?.error || (sync?.connection === 'offline' ? t('knowledge.disconnected') :
+    sync?.source?.conflict ? t('knowledge.conflict') : sync?.draft !== undefined ? t('knowledge.draft') :
+    metadata.busy ? t('knowledge.savingMetadata') : sync?.dirty ? t('knowledge.syncing') :
+    sync?.connection === 'live' ? writable ? t('knowledge.synced') : t('knowledge.readOnly') : t('app.connecting'))
   const problem = !!(sync?.error || sync?.source?.conflict || sync?.draft !== undefined || sync?.connection === 'offline')
   const viewers = sync?.viewers ?? []
   const agents = viewers.filter(person => person.agent && !sync?.cursors?.some(cursor => cursor.clientId === person.clientId))
   const people = viewers.filter(person => !person.agent).length
-  const names = viewers.map(person => person.name).join('、')
+  const names = viewers.map(person => person.name).join(t('shared.listSeparator'))
   const status = page && <span className="wiki-sync-state" data-status={problem ? 'error' : dirty ? 'pending' : 'ready'}
     role="status" title={[message,names].filter(Boolean).join(' · ')}>
     <span className="wiki-sync-dot" /><span className="wiki-sync-copy">{message}</span>
-    {!!agents.length && <span className="wiki-agent-edit">{agents.map(person => person.name).join('、')} 正在编辑</span>}
-    {!!people && <span className="wiki-online" aria-label={names}>{people + 1} 人</span>}
+    {!!agents.length && <span className="wiki-agent-edit">{t('knowledge.editing', { names: agents.map(person => person.name).join(t('shared.listSeparator')) })}</span>}
+    {!!people && <span className="wiki-online" aria-label={names}>{t('knowledge.people', { count: people + 1 })}</span>}
   </span>
   return {page, editor, writable, metadata, dirty, sync, setSync, applyMetadata, reloadAccess, busy, error, message, status, viewers}
 }
@@ -78,15 +79,15 @@ export function OKFDocument({document, canvas, ...props}: EditorOptions & {
 }) {
   const {page, editor, writable, metadata, setSync, viewers, applyMetadata, reloadAccess, busy, error, sync, message} = document
   if (!page) return <div className="wiki-state" role="status">
-    {busy ? '正在读取文档…' : <>{error || '无法访问此文档'}<button className="chip" onClick={() => void reloadAccess()}>重新读取</button></>}
+    {busy ? t('documents.loadingDocument') : <>{error || t('knowledge.access')}<button className="chip" onClick={() => void reloadAccess()}>{t('connections.reload')}</button></>}
   </div>
-  const label = page.kind === 'skill' ? '技能' : page.kind === 'memory' ? '记忆' : '页面'
+  const label = page.kind === 'skill' ? t('knowledge.skill') : page.kind === 'memory' ? t('knowledge.memory') : t('knowledge.page')
   return <>
-    <DocumentHeader value={page} editor={metadata} readOnly={!writable} canRename={page.canRename} titleLabel={label + '标题'}
-      descriptionLabel={label + '描述'} tagLabel="新标签" viewers={viewers} presence={cursor => editor.current?.presence(cursor)} />
+    <DocumentHeader value={page} editor={metadata} readOnly={!writable} canRename={page.canRename} titleLabel={t('knowledge.itemTitle', { label })}
+      descriptionLabel={t('knowledge.itemDescription', { label })} tagLabel={t('knowledge.newTag')} viewers={viewers} presence={cursor => editor.current?.presence(cursor)} />
     {(sync?.error || sync?.connection === 'offline') && <p className="wiki-sync-alert" role="status">{message}</p>}
     <div ref={canvas} className="wiki-canvas">
-      <Suspense fallback={<p role="status" className="wiki-state">正在加载编辑器…</p>}>
+      <Suspense fallback={<p role="status" className="wiki-state">{t('knowledge.loading')}</p>}>
         <MarkdownEditor {...props} ref={editor} page={page} editable={writable} onStatus={setSync}
           onSnapshot={applyMetadata} onRevoked={() => void reloadAccess()} />
       </Suspense>

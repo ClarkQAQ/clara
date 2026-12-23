@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { useLayoutEffect, useRef, type PointerEvent, type ReactNode } from 'react'
 
 const scrollbarIdleDelay = 750
@@ -76,7 +77,7 @@ export function SidebarScroll({ busy, children }: { busy: boolean; children: Rea
   }
 
   return <div className="conversation-scroll-area">
-    <div className="nav-content conversation-navigation" ref={scroll} tabIndex={0} role="region" aria-label="聊天侧边栏" aria-busy={busy}>
+    <div className="nav-content conversation-navigation" ref={scroll} tabIndex={0} role="region" aria-label={t('app.sidebar')} aria-busy={busy}>
       <div className="conversation-scroll-content" ref={body}>{children}</div>
     </div>
     <div className="conversation-scrollbar" ref={track} hidden aria-hidden="true" onPointerDown={pointerDown}

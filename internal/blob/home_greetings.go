@@ -5,6 +5,7 @@ import (
 	_ "embed"
 	"errors"
 	"io/fs"
+	"slices"
 	"strings"
 
 	ent "clara/ent/cloud"
@@ -14,6 +15,10 @@ const HomeGreetingsPath = "/GREETINGS.txt"
 
 //go:embed defaults/greetings.txt
 var defaultHomeGreetings []byte
+
+func UsesDefaultHomeGreetings(greetings []string) bool {
+	return slices.Equal(greetings, greetingLines(defaultHomeGreetings))
+}
 
 // ReadHomeGreetings restores the defaults when the account has no greetings.
 func (s *Store) ReadHomeGreetings(ctx context.Context, account string) ([]string, error) {

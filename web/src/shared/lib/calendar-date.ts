@@ -1,8 +1,14 @@
+import { locale, t } from '../i18n'
 import { Temporal } from '@js-temporal/polyfill'
 
 export type CalendarDate = Temporal.PlainDate
 
-export const calendarWeekdays = ['一', '二', '三', '四', '五', '六', '日']
+export function calendarWeekdays() {
+  return [
+    t('calendar.weekday.mon'), t('calendar.weekday.tue'), t('calendar.weekday.wed'),
+    t('calendar.weekday.thu'), t('calendar.weekday.fri'), t('calendar.weekday.sat'), t('calendar.weekday.sun'),
+  ]
+}
 
 export function calendarToday(timezone: string) {
   return Temporal.Now.plainDateISO(timezone).toString()
@@ -32,5 +38,12 @@ export function calendarMonthWeeks(date: CalendarDate) {
 }
 
 export function calendarDateLabel(date: CalendarDate, includeYear = false) {
-  return (includeYear ? date.year + '年' : '') + date.month + '月' + date.day + '日'
+  const { year, day } = date
+  const month = locale() === 'en' ? date.toLocaleString('en', { month: 'short' }) : date.month
+  return includeYear ? t('calendar.fullDate', { year, month, day }) : t('calendar.shortDate', { month, day })
+}
+
+export function calendarMonthLabel(date: CalendarDate, includeYear = false) {
+  const month = locale() === 'en' ? date.toLocaleString('en', { month: 'long' }) : date.month
+  return includeYear ? t('calendar.yearMonth', { year: date.year, month }) : t('calendar.month', { month })
 }

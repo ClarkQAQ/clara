@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"clara/internal/blob"
 	"clara/internal/config"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
@@ -55,15 +56,16 @@ func exerciseEntServerFlow(t *testing.T, dsn string) {
 	}
 	visitor := login(visitorEmail)
 	instructions := []struct {
-		path, heading string
+		path  string
+		scope blob.Scope
 	}{
-		{"/api/library/instructions", "# Personal Agent Configuration\n"},
-		{"/api/library/resident-instructions", "# Persona\n"},
+		{"/api/library/instructions", blob.Instructions},
+		{"/api/library/resident-instructions", blob.ResidentInstructions},
 	}
 	for _, file := range instructions {
 		endpoint := address + file.path
 		body, revision := requestEntInstructions(t, ctx, httpClient, endpoint, owner, http.MethodGet, "", http.StatusOK)
-		if !strings.HasPrefix(body, file.heading) || strings.Contains(body, "## Unrestricted local execution mode") || revision == "" {
+		if body == "" || body != blob.DefaultInstructions(file.scope) || strings.Contains(body, "## Unrestricted local execution mode") || revision == "" {
 			t.Fatalf("registration returned incorrect defaults for %s", file.path)
 		}
 		requestEntInstructions(t, ctx, httpClient, endpoint, owner, http.MethodPut, revision, http.StatusNoContent)

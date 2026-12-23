@@ -1,3 +1,4 @@
+import { locale, t } from '../../../../shared/i18n'
 import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type AriaAttributes, type ComponentType, type Ref } from 'react'
 import { MessageCircle, RotateCw, Sparkles } from 'lucide-react'
 import type { ChatReference, DeviceReference } from '../editor/composer-content'
@@ -36,7 +37,7 @@ function actionAppearance(item: Action) {
 }
 
 function matches(item: ComposerCommand, term: string) {
-  return !term || [item.name, item.description, ...(item.aliases ?? [])].join(' ').toLocaleLowerCase().includes(term)
+  return !term || [item.name, item.description, ...(item.aliases ?? [])].join(' ').toLocaleLowerCase(locale()).includes(term)
 }
 
 export function ComposerActions({ ref, query, priority, upload, files, pick, close, dismiss, input, uploadsDisabled, docked = false,
@@ -60,7 +61,7 @@ export function ComposerActions({ ref, query, priority, upload, files, pick, clo
   const [scroll, setScroll] = useState(0)
   const [expanded, setExpanded] = useState<{source: ComposerSource; term: string; scroll: number; id: string}>()
   const term = query.trim()
-  const needle = term.toLocaleLowerCase()
+  const needle = term.toLocaleLowerCase(locale())
   const single = expanded?.source ?? (priority === 'skills' ? 'skills' : undefined)
   const canPickFile = !!pickFile && !uploadsDisabled
   const results = useComposerResults(priority, expanded?.source, term, {
@@ -91,7 +92,7 @@ export function ComposerActions({ ref, query, priority, upload, files, pick, clo
     if (preview) {
       const id = 'more-' + source
       return [...items.slice(0, previewSize), {
-        id, name: '更多' + sourceLabels[source], icon: ChevronDownIcon,
+        id, name: t('chat.composer.more', { source: t(sourceLabels[source]).toLowerCase() }), icon: ChevronDownIcon,
         run() {
           setExpanded({source, term, scroll: scroller.current?.scrollTop ?? scroll, id})
           moveTo(0)
@@ -99,7 +100,7 @@ export function ComposerActions({ ref, query, priority, upload, files, pick, clo
       }]
     }
     if (failed) return [...items, {
-      id: 'retry-' + source, icon: RotateCw, name: '重试', description: sourceLabels[source] + '加载失败', run: request,
+      id: 'retry-' + source, icon: RotateCw, name: t('common.retry'), description: t('chat.composer.failed', { source: t(sourceLabels[source]).toLowerCase() }), run: request,
     }]
     return items
   }
@@ -107,11 +108,11 @@ export function ComposerActions({ ref, query, priority, upload, files, pick, clo
   const attachments: ComposerCommand[] = []
   if (!uploadsDisabled && upload && files) {
     attachments.push(
-      {id: 'upload', name: '添加照片和文件', description: '从计算机上传', icon: PaperclipIcon, aliases: ['/attach'], run: upload},
-      {id: 'files', name: '添加资料空间文件', description: '浏览并搜索你的文件', icon: FoldersIcon, run: files},
+      {id: 'upload', name: t('chat.composer.upload'), description: t('chat.composer.uploadHint'), icon: PaperclipIcon, aliases: ['/attach'], run: upload},
+      {id: 'files', name: t('chat.composer.addLibrary'), description: t('chat.composer.browse'), icon: FoldersIcon, run: files},
     )
   }
-  const hint = !term && canPickFile ? '输入内容以搜索文件、聊天或页面' : ''
+  const hint = !term && canPickFile ? t('chat.composer.searchHint') : ''
   const {groups, options, rows} = composerMenu<Action>(priority, {
     attachments: attachments.filter(item => matches(item, needle)),
     commands: (commands ?? []).filter(item => matches(item, needle)).map(item => ({...item, closeOnPick: true})),
@@ -203,15 +204,15 @@ export function ComposerActions({ ref, query, priority, upload, files, pick, clo
     return true
   }}))
 
-  const label = single ? sourceLabels[single] : '添加内容'
+  const label = single ? t(sourceLabels[single]) : t('chat.composer.add')
   const needsQuery = !term && (single === 'pages' || single === 'files' || single === 'chats')
-  const empty = needsQuery ? '输入内容以搜索' + label : '没有匹配的' + (single ? label : '内容')
+  const empty = needsQuery ? t('chat.composer.searchSource', { source: label.toLowerCase() }) : t('chat.composer.noMatch', { item: single ? label.toLowerCase() : t('chat.composer.content') })
   const busy = Object.values(results).some(result => result.busy)
   return <div ref={popup} className="composer-actions" popover={docked ? 'manual' : undefined} data-above={placedAbove}
     data-expanded={!!expanded} aria-busy={busy} style={placement}>
-    {expanded && <button className="composer-action-back" type="button" aria-label="返回全部结果"
+    {expanded && <button className="composer-action-back" type="button" aria-label={t('chat.composer.back')}
       onMouseDown={event => event.preventDefault()} onClick={back}><ArrowLeftIcon aria-hidden="true" />{label}</button>}
-    <div ref={scroller} className="composer-action-scroll" role="listbox" aria-label={priority === 'skills' ? '选择技能' : label} id={id}
+    <div ref={scroller} className="composer-action-scroll" role="listbox" aria-label={priority === 'skills' ? t('chat.composer.selectSkill') : label} id={id}
       onScroll={event => setScroll(event.currentTarget.scrollTop)}>
       <div className="composer-action-list" style={{height: rows * rowHeight}}>
         {groups.map(group => {
@@ -238,7 +239,7 @@ export function ComposerActions({ ref, query, priority, upload, files, pick, clo
           </div>
         })}
       </div>
-      {busy && <p className="composer-action-status" role="status">{term ? '正在搜索…' : '正在加载…'}</p>}
+      {busy && <p className="composer-action-status" role="status">{term ? t('chat.composer.searching') : t('chat.composer.loading')}</p>}
       {!busy && !rows && <p className="composer-action-status" role="status">{empty}</p>}
     </div>
   </div>

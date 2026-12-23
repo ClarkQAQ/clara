@@ -98,6 +98,8 @@ var (
 		{Name: "composer_version", Type: field.TypeInt64, Default: 0},
 		{Name: "delete_conversation_files", Type: field.TypeBool, Default: false},
 		{Name: "library_notifications_read", Type: field.TypeInt64, Default: 0},
+		{Name: "locale", Type: field.TypeString, Default: ""},
+		{Name: "locale_version", Type: field.TypeInt64, Default: 0},
 		{Name: "calendar_timezone", Type: field.TypeString, Default: ""},
 		{Name: "calendar_show_lunar", Type: field.TypeBool, Default: false},
 		{Name: "calendar_version", Type: field.TypeInt64, Default: 0},
@@ -111,7 +113,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "account_preferences_accounts_account_preferences",
-				Columns:    []*schema.Column{AccountPreferencesColumns[12]},
+				Columns:    []*schema.Column{AccountPreferencesColumns[14]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},

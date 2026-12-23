@@ -1,3 +1,4 @@
+import { locale, t } from '../../../../shared/i18n'
 import { useEffect, useState } from 'react'
 import { api } from '../../../../shared/api/api'
 import { ToolOutput } from '../../messages/content/diff-code'
@@ -13,8 +14,8 @@ export function ToolGroup({ events, results, inlineTools, conversation, active, 
   const categories = [...new Set(events.map(toolCategory))]
   const Icon = toolCategories[categories[0]].icon
   return <details className="tool-group">
-    <summary><Icon /><span>{categories.map(category => toolCategories[category].label).join('、')}</span><ChevronRightIcon className="disclosure-chevron" /></summary>
-    <div className="timeline-fold-clip"><div className="tool-rows" tabIndex={0} aria-label="工具调用列表">
+    <summary><Icon /><span>{categories.map(category => t(toolCategories[category].label)).join(locale() === 'en' ? ', ' : '、')}</span><ChevronRightIcon className="disclosure-chevron" /></summary>
+    <div className="timeline-fold-clip"><div className="tool-rows" tabIndex={0} aria-label={t('chat.tool.list')}>
       {events.map(event => <ToolRow key={String(event.sequence)} event={event} result={results.get(event.sequence)} inlineTools={inlineTools} conversation={conversation} active={active} report={report} />)}
     </div></div>
   </details>
@@ -49,19 +50,19 @@ function ToolRow({ event, result, inlineTools, conversation, active, report }: {
   if (!sequence) return <div className="tool-row"><Icon /><span title={label}>{label}</span></div>
   return <div>
     <button type="button" className="tool-row" aria-expanded={open} onClick={() => setOpen(!open)}>
-      <Icon /><span title={label}>{item} {label}</span>
-      {status === 'failed' && <small>失败</small>}
-      {status === 'running' && <small>{active ? '进行中' : '结果未记录'}</small>}
+      <Icon /><span title={label}>{t(item)} {label}</span>
+      {status === 'failed' && <small>{t('common.state.failed')}</small>}
+      {status === 'running' && <small>{active ? t('chat.step.active') : t('chat.tool.noResult')}</small>}
       <ChevronRightIcon className="disclosure-chevron" />
     </button>
     <FoldContent open={open}><div className="tool-detail">
       <strong>{event.tool?.category === 'shell' ? 'Shell' : event.tool?.category === 'mcp' ? label : event.tool?.name}</strong>
-      {failed ? <button type="button" className="chip" onClick={() => setRetry(retry + 1)}>重新加载详情</button> :
+      {failed ? <button type="button" className="chip" onClick={() => setRetry(retry + 1)}>{t('chat.tool.reload')}</button> :
         details ? <>
-          {details.input && <pre aria-label="工具参数">{prettyInput(details.input, event.tool?.category === 'shell')}{details.inputTruncated && '\n… 参数已截断'}</pre>}
+          {details.input && <pre aria-label={t('chat.tool.arguments')}>{prettyInput(details.input, event.tool?.category === 'shell')}{details.inputTruncated && t('chat.tool.truncated')}</pre>}
           {details.output && <ToolOutput text={details.output} truncated={details.outputTruncated} />}
-          {!details.output && <small>{details.status === 'running' && active ? '正在等待输出…' : '暂无输出'}</small>}
-        </> : <small role="status">正在加载详情…</small>}
+          {!details.output && <small>{details.status === 'running' && active ? t('chat.tool.waiting') : t('chat.tool.noOutput')}</small>}
+        </> : <small role="status">{t('chat.tool.loading')}</small>}
     </div></FoldContent>
   </div>
 }
@@ -70,7 +71,7 @@ function prettyInput(input: string, shell: boolean) {
   try {
     const value = JSON.parse(input)
     if (shell && typeof value?.cmd === 'string') {
-      const workdir = value.workdir ? '工作目录 ' + value.workdir + '\n' : ''
+      const workdir = value.workdir ? t('chat.tool.cwd', { path: value.workdir }) : ''
       return workdir + '$ ' + value.cmd
     }
     return JSON.stringify(value, null, 2)

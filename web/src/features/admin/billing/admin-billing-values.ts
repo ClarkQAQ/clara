@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { clone, create, equals } from '@bufbuild/protobuf'
 import { billingDurationSetting, byteSizeSetting, durationNanoseconds } from '../system/admin-settings-values'
 import { effectivePlan } from '../../billing/billing-display'
@@ -8,7 +9,7 @@ import { tierName } from '../../billing/subscription-card'
 export function adminPlanLabel(overview?: BillingOverview) {
   const plan = effectivePlan(overview)
   if (!plan) return
-  return plan === overview?.defaultPlan ? plan.name + '（默认）' : plan.name
+  return plan === overview?.defaultPlan ? t('admin.tier.defaultName', {name: plan.name}) : plan.name
 }
 
 export function newTier(source?: SubscriptionTier) {
@@ -26,12 +27,12 @@ export function tierField(tierId: string, windowId?: string) {
 
 export function tierInput(tier: SubscriptionTier, form: FormData) {
   const windows = tier.balanceOnly || tier.unlimited ? [] : tier.windows.map(window => {
-    const period = billingDurationSetting(form, tierField(tier.id, window.id), '重置周期')
+    const period = billingDurationSetting(form, tierField(tier.id, window.id), t('admin.quota.period'))
     const unchanged = durationNanoseconds(window.period) === durationNanoseconds(period)
     return {...window, name: window.name.trim(), period: unchanged ? window.period : period}
   })
   const rights = tier.rights && {...tier.rights,
-    storageBytes: tier.rights.storageDisabled || !tier.rights.storageBytes ? 0n : byteSizeSetting(form, tierField(tier.id), '存储空间', 1n),
+    storageBytes: tier.rights.storageDisabled || !tier.rights.storageBytes ? 0n : byteSizeSetting(form, tierField(tier.id), t('admin.storage'), 1n),
   }
   return {...tier, label: tier.label.trim(), price: tier.price.trim(), windows, rights,
     benefits: tier.benefits.map(item => ({...item, text: item.text.trim()}))}
@@ -39,25 +40,25 @@ export function tierInput(tier: SubscriptionTier, form: FormData) {
 
 export function planInput(plan: SubscriptionPlan, form: FormData) {
   const name = plan.name.trim()
-  if (!name) throw new DisplayError('请填写套餐名称')
-  if (!plan.tiers.length) throw new DisplayError('请添加档位')
+  if (!name) throw new DisplayError(() => t('admin.plan.missingName'))
+  if (!plan.tiers.length) throw new DisplayError(() => t('admin.plan.missingTier'))
   const notes = plan.notes.map(note => {
     const text = note.text.trim(), linkText = note.linkText.trim(), url = note.url.trim()
-    if (!text && !linkText) throw new DisplayError('请填写底注内容')
-    if (!!linkText !== !!url) throw new DisplayError('请同时填写链接文字和地址')
-    if (url && (!/^https?:\/\//i.test(url) || !URL.canParse(url))) throw new DisplayError('链接地址须为有效的 HTTP 或 HTTPS 网址')
+    if (!text && !linkText) throw new DisplayError(() => t('admin.note.missingText'))
+    if (!!linkText !== !!url) throw new DisplayError(() => t('admin.note.incomplete'))
+    if (url && (!/^https?:\/\//i.test(url) || !URL.canParse(url))) throw new DisplayError(() => t('admin.note.invalidURL'))
     return {...note, text, linkText, url}
   })
   const labels = new Set<string>()
   const tiers = plan.tiers.map((item, index) => {
     const tier = tierInput(item, form)
-    if (plan.tiers.length > 1 && !tier.label) throw new DisplayError('请填写档位 ' + (index + 1) + ' 的名称')
-    if (labels.has(tier.label)) throw new DisplayError('档位名称「' + tier.label + '」重复')
+    if (plan.tiers.length > 1 && !tier.label) throw new DisplayError(() => t('admin.tier.missingName', {index: index + 1}))
+    if (labels.has(tier.label)) throw new DisplayError(() => t('admin.tier.duplicate', {name: tier.label}))
     labels.add(tier.label)
-    if (tier.price && !/[1-9]/.test(tier.price)) throw new DisplayError('售价须大于零')
-    if (tier.benefits.some(item => !item.text)) throw new DisplayError('请填写权益内容')
-    if (!tier.unlimited && !tier.balanceOnly && !tier.windows.length) throw new DisplayError('请添加周期额度')
-    if (tier.windows.some(window => !window.name)) throw new DisplayError('请填写额度名称')
+    if (tier.price && !/[1-9]/.test(tier.price)) throw new DisplayError(() => t('admin.tier.invalidPrice'))
+    if (tier.benefits.some(item => !item.text)) throw new DisplayError(() => t('admin.tier.missingBenefit'))
+    if (!tier.unlimited && !tier.balanceOnly && !tier.windows.length) throw new DisplayError(() => t('admin.tier.missingQuota'))
+    if (tier.windows.some(window => !window.name)) throw new DisplayError(() => t('admin.tier.missingQuotaName'))
     return tier
   })
   return {...plan, name, headline: plan.headline.trim(), description: plan.description.trim(), notes, tiers}
@@ -94,20 +95,20 @@ export function defaultTierChange(before: BillingCatalog, after: BillingCatalog)
   const previous = defaultName(before)
   const next = defaultName(after)
   if (!next) return {
-    title: '取消默认档位', label: '取消默认', danger: true,
-    description: '取消「' + previous + '」的默认档位设置后，无有效订阅的账号将立即失去该档位的权益和额度。',
-    success: '已取消默认档位',
+    title: t('admin.tier.clearDefault'), label: t('admin.tier.removeDefault'), danger: true,
+    description: t('admin.tier.removeDefaultNotice', {name: previous}),
+    success: t('admin.tier.removedDefault'),
   }
-  const impact = '无有效订阅的账号将立即使用该档位的权益和额度。'
+  const impact = t('admin.tier.defaultBenefits')
   if (previous) return {
-    title: '替换默认档位', label: '替换',
-    description: '将默认档位从「' + previous + '」替换为「' + next + '」。' + impact,
-    success: '默认档位已替换为「' + next + '」',
+    title: t('admin.tier.replaceDefault'), label: t('admin.replace'),
+    description: t('admin.tier.replaceDefaultNotice', {current: previous, next, notice: impact}),
+    success: t('admin.tier.defaultReplaced', {name: next}),
   }
   return {
-    title: '设置默认档位', label: '设为默认',
-    description: '将「' + next + '」设为默认档位。' + impact,
-    success: '已将「' + next + '」设为默认档位',
+    title: t('admin.tier.chooseDefault'), label: t('admin.tier.makeDefault'),
+    description: t('admin.tier.makeDefaultNotice', {name: next, notice: impact}),
+    success: t('admin.tier.defaultSet', {name: next}),
   }
 }
 

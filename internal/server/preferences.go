@@ -10,6 +10,7 @@ import (
 	"clara/ent/cloud/accountpreference"
 	"clara/internal/agent"
 	"clara/internal/apperror"
+	"clara/internal/i18n"
 	v1 "clara/internal/rpc/cloud/v1"
 	store "clara/internal/store/cloud"
 	"clara/pkg/util/localtime"
@@ -64,6 +65,7 @@ func readPreferences(ctx context.Context, client *ent.Client, account string) (*
 	result.AppearanceVersion, result.SidebarVersion, result.ComposerVersion = row.AppearanceVersion, row.SidebarVersion, row.ComposerVersion
 	result.DeleteConversationFiles = row.DeleteConversationFiles
 	result.TimezoneVersion = row.CalendarVersion
+	result.Locale, result.LocaleVersion = row.Locale, row.LocaleVersion
 	if len(row.Appearance) > 0 && string(row.Appearance) != "null" {
 		result.Appearance = &v1.AppearanceSettings{}
 		if err = protojson.Unmarshal(row.Appearance, result.Appearance); err != nil {
@@ -110,6 +112,22 @@ func (s *Server) GetPreferences(ctx context.Context, req *connect.Request[v1.Get
 	}
 	result, err := readPreferences(ctx, s.Auth.DB.Client, account.ID)
 	return response(&v1.GetPreferencesResponse{Preferences: result}, s.preferenceError(ctx, err))
+}
+
+func (s *Server) UpdateLocale(ctx context.Context, req *connect.Request[v1.UpdateLocaleRequest]) (*connect.Response[v1.UpdateLocaleResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	locale := req.Msg.Locale
+	if locale != "" && locale != i18n.English && locale != i18n.SimplifiedChinese {
+		return nil, s.preferenceError(ctx, errPreferencesInvalid)
+	}
+	result, err := s.updatePreference(ctx, account.ID, func(_ *ent.Tx, update *ent.AccountPreferenceUpdate) error {
+		update.Where(accountpreference.LocaleVersionEQ(req.Msg.Version)).SetLocale(locale).AddLocaleVersion(1)
+		return nil
+	})
+	return response(&v1.UpdateLocaleResponse{Preferences: result}, err)
 }
 
 func (s *Server) UpdateTimezone(ctx context.Context, req *connect.Request[v1.UpdateTimezoneRequest]) (*connect.Response[v1.UpdateTimezoneResponse], error) {

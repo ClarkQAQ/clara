@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { lazy, Suspense, useCallback } from 'react'
 import type { Account } from '../../rpc/cloud/v1/accounts_pb'
 import { AccountDetails } from './account/account'
@@ -32,7 +33,7 @@ export function SettingsPage({ report, section, openFiles, openSetting, account,
   }, [])
   const heading = {title: settingsTitle(section), headingRef}
   if (isBillingSection(section)) return <section className="page-content settings-content billing-page">
-    <Suspense fallback={<p role="status">正在读取…</p>}>
+    <Suspense fallback={<p role="status">{t('common.loading')}</p>}>
       <BillingPage section={section} select={openSetting} heading={heading} />
     </Suspense>
   </section>

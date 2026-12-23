@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronRight, Lock, GitBranch, ListTree, MessageSquarePlus, Minimize2 } from 'lucide-react'
@@ -87,7 +88,7 @@ export function Chat(props: ChatProps) {
   } = actions
   useEffect(() => {
     if (!missing) return
-    if (conversation.temporary) report(new DisplayError('临时聊天已结束'))
+    if (conversation.temporary) report(new DisplayError(() => t('chat.temporary.ended')))
     onMissing()
   }, [conversation.temporary, missing, onMissing, report])
   const unreadReply = visible && activity && activity.latestReplySequence > activity.readSequence &&
@@ -182,21 +183,21 @@ export function Chat(props: ChatProps) {
   const progressEvent = currentEvents.findLast(event => ['tool','step','resume','task','plan'].includes(event.kind))
   const residentRetry = conversation.clara && running?.state === 'running' ? modelRetryLabels(currentEvents, 'main').get('') : undefined
   const toolStatus: Record<string,string> = {
-    message_send:'正在写消息', channel_list:'查看渠道', inbox_read:'读取收件箱', message_search:'翻找记录', conversation_search:'查找聊天',
-    compress_context:'整理记忆', fold_context:'整理记忆', exec_command:'执行任务',
-    read:'查阅资料', list:'查看文件', grep:'查找资料', glob:'查找文件',
+    message_send:t('chat.activity.writing'), channel_list:t('chat.activity.channels'), inbox_read:t('chat.activity.inbox'), message_search:t('chat.activity.history'), conversation_search:t('chat.activity.chats'),
+    compress_context:t('chat.activity.memory'), fold_context:t('chat.activity.memory'), exec_command:t('chat.activity.tasks'),
+    read:t('chat.activity.reference'), list:t('chat.activity.files'), grep:t('chat.activity.searchResources'), glob:t('chat.activity.searchFiles'),
   }
   const faceState = conversation.clara
     ? conversationFaceState({online, paused: conversation.paused, heartbeatRunning, organizing: forceQueue, running, turns, events, queued: !!queue?.messages.length})
     : 'idle'
   const faceStatus = faceStatusLabels[faceState]
-  const residentStatus = viewPlans ? '已暂停' : !online ? faceStatusLabels.connecting : stopping ? '正在停止'
+  const residentStatus = viewPlans ? t('common.state.paused') : !online ? faceStatusLabels.connecting : stopping ? t('chat.activity.stopping')
     : conversation.paused ? faceStatusLabels.paused
-    : heartbeatRunning ? '正在执行心跳'
+    : heartbeatRunning ? t('chat.activity.tick')
     : faceState === 'waiting' ? faceStatus
     : residentRetry ?? (forceQueue ? faceStatusLabels.organizing : running?.state === 'running'
-      ? progressEvent?.kind === 'tool' ? toolStatus[progressEvent.text] ?? '忙着做事'
-        : progressEvent?.kind === 'task' ? '协作中' : progressEvent?.kind === 'plan' ? '梳理计划' : faceStatusLabels.thinking
+      ? progressEvent?.kind === 'tool' ? toolStatus[progressEvent.text] ?? t('chat.activity.busy')
+        : progressEvent?.kind === 'task' ? t('chat.activity.team') : progressEvent?.kind === 'plan' ? t('chat.activity.planning') : faceStatusLabels.thinking
       : running?.state === 'queued' || faceState === 'error' ? faceStatus : '')
   const residentActive = !viewPlans && online && !conversation.paused && !stopping && (heartbeatRunning || forceQueue || !!running)
 
@@ -208,20 +209,20 @@ export function Chat(props: ChatProps) {
     approve={approvePlan} revise={() => setFocusRequest(value => value + 1)} resume={id => controlPlan(id, 'resume')}
     discard={id => controlPlan(id, 'discard')} />
   const inspectContext: ComposerCommand = {
-    id: 'inspect-context', name: '查看上下文', icon: ListTree, aliases: ['查看下一轮上下文与最近一轮用量', '/context'], run: openContext,
+    id: 'inspect-context', name: t('chat.action.context'), icon: ListTree, aliases: [t('chat.action.contextDescription'), '/context'], run: openContext,
   }
   const contextCommands: ComposerCommand[] = [
-    {id: 'compact', name: '压缩上下文', icon: Minimize2, aliases: ['生成摘要以腾出上下文空间', '/compact'],
+    {id: 'compact', name: t('chat.action.compact'), icon: Minimize2, aliases: [t('chat.action.compactDescription'), '/compact'],
       disabled: rewriteDisabled, run: () => void rewriteContext('compress')},
-    {id: 'fold', name: '折叠上下文', icon: StackIcon, aliases: ['折叠较早的内容以腾出上下文空间', '/fold'],
+    {id: 'fold', name: t('chat.action.fold'), icon: StackIcon, aliases: [t('chat.action.foldDescription'), '/fold'],
       disabled: rewriteDisabled, run: () => void rewriteContext('fold')},
   ]
   const branchCommand: ComposerCommand[] = supportsBranch ? [
-    {id: 'fork', name: '创建分支', icon: GitBranch, aliases: ['从当前聊天创建一个分支', '/fork'],
+    {id: 'fork', name: t('chat.action.branch'), icon: GitBranch, aliases: [t('chat.action.branchDescription'), '/fork'],
       disabled: branchDisabled, run: () => void branch()},
   ] : []
   const commands: ComposerCommand[] = [...branchCommand, inspectContext, ...contextCommands,
-    {id: 'new-chat', name: '新建聊天', icon: MessageSquarePlus, aliases: ['打开新聊天的输入框', '/new'], run: goHome},
+    {id: 'new-chat', name: t('chat.action.new'), icon: MessageSquarePlus, aliases: [t('chat.action.newDescription'), '/new'], run: goHome},
   ]
 
   const chatActions = !viewPlans && !conversation.temporary && <ChatMenu chat={props} actions={actions}
@@ -234,7 +235,7 @@ export function Chat(props: ChatProps) {
     <ClaraAvatar size="large" path={conversation.avatarPath} color={conversation.color} name={conversation.title} shared={shareFace ? 'primary' : undefined}
       face={{state: faceState, expression: face.reaction, interactive: true, visible, reducedMotion, inputActive, statusLabel: residentStatus || faceStatus}} />
     {viewPlans ? <div className="clara-caption">{claraCaption}</div>
-      : <button type="button" className="clara-caption" onClick={()=>setCustomize(true)} aria-label={`定制 ${conversation.title}`}>{claraCaption}</button>}
+      : <button type="button" className="clara-caption" onClick={()=>setCustomize(true)} aria-label={t('chat.menu.customize', { title: conversation.title })}>{claraCaption}</button>}
   </div>
 
   return <div className={'chat-layout ' + (conversation.clara ? 'clara-chat' : 'ordinary-chat')}
@@ -245,16 +246,16 @@ export function Chat(props: ChatProps) {
       {!claraTopbar && claraIdentity}
       <div className="timeline-region" data-turn-navigation={turnNavigation ? '' : undefined}>
         <div className="timeline" ref={scroll} onScroll={onScroll} tabIndex={conversation.clara ? -1 : undefined}
-          role={conversation.clara ? 'region' : undefined} aria-label={conversation.clara ? '聊天消息' : undefined}
+          role={conversation.clara ? 'region' : undefined} aria-label={conversation.clara ? t('chat.messages') : undefined}
           data-following={conversation.clara && !awayFromLatest || undefined}>
           <div className="chat-content">
             {hasOlder && <div className="timeline-history-status">
-              <span role="status">{paging ? '正在加载更早的消息…' : ''}</span>
-              {historyLoadFailed && !paging && <button type="button" className="chip" onClick={readOlder}>重试加载更早的消息</button>}
+              <span role="status">{paging ? t('chat.loadingEarlier') : ''}</span>
+              {historyLoadFailed && !paging && <button type="button" className="chip" onClick={readOlder}>{t('chat.retryEarlier')}</button>}
             </div>}
             <div className="timeline-body">
-              {!online && <p className="subtle centered">正在重新连接…</p>}
-              {!viewPlans && conversation.clara && messages.length === 0 && <div className="clara-welcome"><button className="chip" onClick={()=>setCustomize(true)}>定制 {conversation.title} <ChevronRight /></button></div>}
+              {!online && <p className="subtle centered">{t('chat.reconnecting')}</p>}
+              {!viewPlans && conversation.clara && messages.length === 0 && <div className="clara-welcome"><button className="chip" onClick={()=>setCustomize(true)}>{t('chat.customize')} {conversation.title} <ChevronRight /></button></div>}
               <ReplyControls value={{draft: draftActions, expanded: expandedPreview, expand: expandPreview}}>
                 <QuestionControls value={showQuestions ? questions : undefined}>
                 <TimelineRows chat={props} timeline={timeline} actions={actions} options={options}
@@ -275,7 +276,7 @@ export function Chat(props: ChatProps) {
             if (conversation.clara && event.detail === 0) scroll.current?.focus({preventScroll: true})
             jumpToLatest()
           }}>
-          {showQuestions && questions.cards.length > 0 && <section className="question-stack" aria-label="待回答的问题" hidden={!questionOpen && !offPageQuestions.length}>
+          {showQuestions && questions.cards.length > 0 && <section className="question-stack" aria-label={t('chat.questions.pending')} hidden={!questionOpen && !offPageQuestions.length}>
             {questions.cards.map(event => <QuestionCard key={event.sequence.toString()} event={event} conversation={conversation.id}
               hidden={!questions.open.has(event.sequence)} reopened={questions.missed(event)} onOpenChange={open => questions.setOpen(event.sequence, open)}
               disabled={!online || savingModel || stopping} report={report} onSubmit={itemID => {
@@ -283,26 +284,26 @@ export function Chat(props: ChatProps) {
                 submittedQuestion.current = itemID
                 jumpToLatest()
               }} />)}
-            {offPageQuestions.map(item => <button key={item.sequence.toString()} type="button" className="chip" onClick={() => questions.setOpen(item.sequence, true)}>回答问题</button>)}
+            {offPageQuestions.map(item => <button key={item.sequence.toString()} type="button" className="chip" onClick={() => questions.setOpen(item.sequence, true)}>{t('chat.questions.answer')}</button>)}
           </section>}
         </TimelineControls>
       </div>
       <div className="chat-input">
         {viewPlans && <div className="locked-chat-input">
-          <span><Lock aria-hidden="true" />当前套餐不含个人 Agent</span>
-          <button type="button" className="chip" onClick={viewPlans}>查看套餐</button>
+          <span><Lock aria-hidden="true" />{t('chat.planRequired')}</span>
+          <button type="button" className="chip" onClick={viewPlans}>{t('billing.plan.view')}</button>
         </div>}
-        {!viewPlans && conversation.paused && <span className="chat-badge">{conversation.title} 已暂停 · 新消息将排队</span>}
+        {!viewPlans && conversation.paused && <span className="chat-badge">{t('chat.paused', { name: conversation.title })}</span>}
         {conversation.locked && <div className="locked-chat-input">
-          <span><Lock />聊天已锁定</span>
-          <button type="button" className="chip" disabled={locking} onClick={() => void toggleLock()}>解锁聊天</button>
+          <span><Lock />{t('chat.locked')}</span>
+          <button type="button" className="chip" disabled={locking} onClick={() => void toggleLock()}>{t('chat.menu.unlock')}</button>
         </div>}
-        {conversation.archived && !conversation.locked && <p className="subtle centered">这段聊天已归档。</p>}
+        {conversation.archived && !conversation.locked && <p className="subtle centered">{t('chat.archived')}</p>}
         {conversation.temporary && (conversation.locked || conversation.archived) &&
           <div className="context-fallback">
             <button type="button" className="chip" aria-haspopup="dialog" onClick={openContext}>{inspectContext.name}</button>
           </div>}
-        {!viewPlans && !conversation.archived && <Composer personal={conversation.clara} suspended={conversation.locked} compact={compactComposer} onSend={send} conversationId={conversation.id} queue={queue} setQueue={setQueue} catalog={catalog} choice={choice} changeModel={changeModel} refreshCatalog={refreshCatalog} report={report} busy={retrying || changingPlan} placeholder={dockPlaceholder ?? '发送消息'} focusRequest={focusRequest} project={project} timelineRevision={connectionEpoch ? timelineRevision : undefined} contextUsageRevision={contextUsageRevision}
+        {!viewPlans && !conversation.archived && <Composer personal={conversation.clara} suspended={conversation.locked} compact={compactComposer} onSend={send} conversationId={conversation.id} queue={queue} setQueue={setQueue} catalog={catalog} choice={choice} changeModel={changeModel} refreshCatalog={refreshCatalog} report={report} busy={retrying || changingPlan} placeholder={dockPlaceholder ?? t('chat.send')} focusRequest={focusRequest} project={project} timelineRevision={connectionEpoch ? timelineRevision : undefined} contextUsageRevision={contextUsageRevision}
           draft={composerDraft} draftActions={conversation.clara ? undefined : setDraftActions} plan={plan} commands={commands} openChatSearch={openChatSearch} filePath={filePath} knowledgeContext={knowledgeContext} knowledgePending={knowledgePending} docked={dock}
           planIconOnly={conversation.temporary}
           onInputActivity={conversation.clara ? setInputActive : undefined} pageActive={pageActive} visible={visible}
@@ -311,7 +312,7 @@ export function Chat(props: ChatProps) {
           sleeping={timelineActivity === 'sleeping' && running?.runtimeMode === 'persistent'}
           forceQueue={forceQueue} allowFollowups={forceQueue || !!running}
           stop={manualContextAction || stopTurnId ? stopChat : undefined} stopping={stopping}
-          stopLabel={manualContextAction ? manualContextAction === 'fold' ? '停止折叠' : '停止压缩' : undefined} />}
+          stopLabel={manualContextAction ? manualContextAction === 'fold' ? t('chat.stopFolding') : t('chat.stopCompacting') : undefined} />}
       </div>
     </div>
     </TaskThreadHost>

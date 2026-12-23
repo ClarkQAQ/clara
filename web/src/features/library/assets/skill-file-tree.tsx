@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { parentOf, manifest, type Member, type SkillFileAction } from './use-skill-file'
 import { nameOf } from './asset-format'
 import { useRef, useState } from 'react'
@@ -49,7 +50,7 @@ export function SkillFileTree({files, directory, selection, writable, activate, 
           {writable && f.path !== manifest && (
             <button
               className="icon"
-              aria-label={f.path + ' 的操作'}
+              aria-label={t('library.actions', { path: f.path })}
               onClick={() => setOp({ type: 'actions', path: f.path })}
             >
               <MoreHorizontal />
@@ -63,24 +64,22 @@ export function SkillFileTree({files, directory, selection, writable, activate, 
   return (
     <aside>
       <header>
-        <button className="plain" onClick={() => setDirectory('')}>
-          文件
-        </button>
+        <button className="plain" onClick={() => setDirectory('')}>{t('documents.file')}</button>
         <div>
           {writable && (
             <>
               <button
                 className="chip skill-tree-action"
-                aria-label="新建文本文件"
-                title="新建文本文件"
+                aria-label={t('library.newText')}
+                title={t('library.newText')}
                 onClick={() => setOp({ type: 'create', path: '' })}
               >
                 <FilePlus />
-                <span>新建</span>
+                <span>{t('library.new')}</span>
               </button>
-              <button className="chip skill-tree-action" aria-label="上传文件" onClick={() => upload.current?.click()}>
+              <button className="chip skill-tree-action" aria-label={t('library.uploadFile')} onClick={() => upload.current?.click()}>
                 <Upload />
-                <span>上传</span>
+                <span>{t('library.upload')}</span>
               </button>
             </>
           )}

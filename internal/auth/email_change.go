@@ -20,6 +20,8 @@ import (
 	"clara/internal/apperror"
 	"clara/internal/audit"
 	"clara/internal/config"
+	"clara/internal/i18n"
+	store "clara/internal/store/cloud"
 )
 
 const (
@@ -90,6 +92,7 @@ func (e *EmailChanges) Begin(ctx context.Context, authorization, newEmail string
 	}
 	code := fmt.Sprintf("%06d", number.Int64())
 	var info EmailChangeInfo
+	var messages i18n.Catalog
 	err = e.auth.write(ctx, func(tx *ent.Tx) error {
 		owner, current, err := e.auth.securitySession(ctx, tx, authorization, true)
 		if err != nil {
@@ -117,6 +120,10 @@ func (e *EmailChanges) Begin(ctx context.Context, authorization, newEmail string
 		if inUse {
 			return ErrEmailInUse
 		}
+		messages, err = store.AccountMessages(ctx, tx.AccountPreference, owner.ID)
+		if err != nil {
+			return err
+		}
 		info = EmailChangeInfo{ID: id, ExpiresAt: now.Add(emailCodeTTL).UnixMilli(), RetryAt: now.Add(emailCodeRetry).UnixMilli()}
 		return tx.EmailChange.Create().SetID(id).SetAccountID(owner.ID).SetSessionID(current.ID).
 			SetOldEmail(owner.Email).SetNewEmail(newEmail).SetCodeDigest(e.codeDigest(id, code)).
@@ -125,8 +132,8 @@ func (e *EmailChanges) Begin(ctx context.Context, authorization, newEmail string
 	if err != nil {
 		return EmailChangeInfo{}, err
 	}
-	body := "Your Clara email change verification code is " + code + ". The code is valid for 10 minutes.\r\n\r\nIf you did not request this change, you can ignore this email.\r\n"
-	if err := e.send(ctx, newEmail, "Clara email change verification code", body); err != nil {
+	body := messages.Format(i18n.EmailCodeBody, map[string]string{"code": code, "minutes": fmt.Sprintf("%d", emailCodeTTL/time.Minute)})
+	if err := e.send(ctx, newEmail, messages.Text(i18n.EmailCodeSubject), body); err != nil {
 		return EmailChangeInfo{}, ErrEmailChangeDelivery
 	}
 	err = e.auth.DB.Write(ctx, func(tx *ent.Tx) error {
@@ -227,23 +234,25 @@ func (e *EmailChanges) DeliverNotifications(ctx context.Context) error {
 	}
 	var deliveryFailed bool
 	for _, row := range rows {
-		var claimed int
+		var messages i18n.Catalog
 		nextAttempt := e.now().Add(emailNoticeRetry).UnixMilli()
 		err := e.auth.DB.Write(ctx, func(tx *ent.Tx) error {
-			var err error
-			claimed, err = tx.EmailChangeNotice.Update().Where(emailchangenotice.IDEQ(row.ID),
+			claimed, err := tx.EmailChangeNotice.Update().Where(emailchangenotice.IDEQ(row.ID),
 				emailchangenotice.NextAttemptAtEQ(row.NextAttemptAt), emailchangenotice.ExpiresAtGT(e.now().UnixMilli())).
 				SetNextAttemptAt(nextAttempt).Save(ctx)
+			if err != nil || claimed == 0 {
+				return err
+			}
+			messages, err = store.AccountMessages(ctx, tx.AccountPreference, row.AccountID)
 			return err
 		})
 		if err != nil {
 			return err
 		}
-		if claimed == 0 {
+		if messages == nil {
 			continue
 		}
-		body := "The email address on your Clara account has changed.\r\n\r\nContact the site administrator if you did not make this change.\r\n"
-		if err := e.send(ctx, row.OldEmail, "Clara account email address changed", body); err != nil {
+		if err := e.send(ctx, row.OldEmail, messages.Text(i18n.EmailChangedSubject), messages.Text(i18n.EmailChangedBody)); err != nil {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}

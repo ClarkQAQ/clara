@@ -1,3 +1,4 @@
+import { locale, t } from '../../../shared/i18n'
 import { useState } from 'react'
 import type { AccountReference, ListRequestLogsResponse } from '../../../rpc/cloud/v1/observability_pb'
 import { api } from '../../../shared/api/api'
@@ -40,51 +41,51 @@ export function Requests({heading}: {heading: AdminHeading}) {
   const stats=data?.stats
   return <>
     {heading(<>
-      <button type="button" className="chip" onClick={()=>setRetention(true)}><SettingsIcon aria-hidden="true" />保留策略</button>
-      <button type="button" className="chip" disabled={!rangeValid} onClick={()=>setExporting(true)}><DownloadIcon aria-hidden="true" />导出 JSONL</button>
-      <button type="button" className="chip danger" disabled={!rangeValid} onClick={()=>setClear(true)}><TrashIcon aria-hidden="true" />清除时间段</button>
+      <button type="button" className="chip" onClick={()=>setRetention(true)}><SettingsIcon aria-hidden="true" />{t('admin.logs.retention')}</button>
+      <button type="button" className="chip" disabled={!rangeValid} onClick={()=>setExporting(true)}><DownloadIcon aria-hidden="true" />{t('admin.logs.export')}</button>
+      <button type="button" className="chip danger" disabled={!rangeValid} onClick={()=>setClear(true)}><TrashIcon aria-hidden="true" />{t('admin.logs.clearRange')}</button>
     </>)}
     <Filters variant="workspace" advanced={<>
-      <label>账号 ID<input name="account" /></label><label>模型 ID<input name="model" /></label>
+      <label>{t('admin.account.id')}<input name="account" /></label><label>{t('admin.logs.modelId')}<input name="model" /></label>
     </>} apply={form=>{apply(form);setCalendarEnd('')}}>
-      <TimeRange from={filter.from} until={filter.until} endLabel="结束时间（不含，导出或清除时必填）" />
-      <label>类型<select name="kind"><option value="">全部</option>{Object.entries(requestKindLabels).map(([kind,label])=><option key={kind} value={kind}>{label}</option>)}</select></label>
-      <label>状态<select name="state"><option value="">全部</option>{Object.entries(requestStates).filter(([id])=>id!=='running').map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
+      <TimeRange from={filter.from} until={filter.until} endLabel={t('admin.logs.endRequired')} />
+      <label>{t('admin.type')}<select name="kind"><option value="">{t('common.all')}</option>{Object.entries(requestKindLabels()).map(([kind,label])=><option key={kind} value={kind}>{label}</option>)}</select></label>
+      <label>{t('common.status')}<select name="state"><option value="">{t('common.all')}</option>{Object.entries(requestStates).filter(([id])=>id!=='running').map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
     </Filters>
     <ListStatus {...panel} columns={11} />
     {stats && <>
       <div className="log-stats">{[
-        ['请求数',stats.count.toLocaleString()],['成功率',stats.count?(Number(stats.succeeded)*100/Number(stats.count)).toFixed(1)+'%':'—'],
-        ['P95 延迟',stats.count?stats.p95Ms.toLocaleString()+' ms':'—'],['已使用 Token',stats.tokens.toLocaleString()],
+        [t('admin.logs.requests'),stats.count.toLocaleString(locale())],[t('admin.logs.successRate'),stats.count?(Number(stats.succeeded)*100/Number(stats.count)).toFixed(1)+'%':'—'],
+        [t('admin.logs.latency'),stats.count?stats.p95Ms.toLocaleString(locale())+' ms':'—'],[t('admin.logs.tokens'),stats.tokens.toLocaleString(locale())],
       ].map(([name,value])=><div key={name}><small>{name}</small><strong>{value}</strong></div>)}</div>
       <Heatmap days={stats.days} from={filter.from} until={filter.until} end={calendarEnd} timezone={timezone} change={setCalendarEnd} />
     </>}
     {data && <>
-      <SettingsGroup title={`进行中（${data.running.length}）`} actions={<span role="status">
+      <SettingsGroup title={t('admin.logs.inProgress', {length: data.running.length})} actions={<span role="status">
         <StatusLabel tone={streamState === 'live' ? 'success' : streamState === 'denied' ? 'danger' : 'neutral'}>{streamLabels[streamState]}</StatusLabel>
       </span>}>
-        <RequestTable label="进行中的请求列表" entries={data.running} details={setDetail} account={setAccount} speeds={speeds} now={now} empty="暂无进行中的请求" />
+        <RequestTable label={t('admin.logs.active')} entries={data.running} details={setDetail} account={setAccount} speeds={speeds} now={now} empty={t('admin.logs.noActive')} />
       </SettingsGroup>
-      <SettingsGroup title="历史请求" className="admin-request-history">
-        <RequestHistory data={data} details={setDetail} account={setAccount} />
+      <SettingsGroup title={t('admin.logs.history')} className="admin-request-history">
+        <RequestHistory label={t('admin.logs.historyList')} data={data} details={setDetail} account={setAccount} />
         <ListContinuation {...panel} columns={11} />
       </SettingsGroup>
     </>}
     {detail && <RequestDetail entry={detail} account={setAccount} now={now} close={()=>setDetail(undefined)} />}
     {account && <AccountInfo account={account} close={()=>setAccount(undefined)} />}
-    {exporting && <EditDialog title="导出请求日志" close={()=>setExporting(false)} submit="下载" save={async form=>{
+    {exporting && <EditDialog title={t('admin.logs.exportTitle')} close={()=>setExporting(false)} submit={t('admin.download')} save={async form=>{
       const result=await api.createRequestLogExport({filter,includeBodies:form.has('includeBodies')})
       const anchor=document.createElement('a')
       anchor.href=result.url
       anchor.download='request-logs.jsonl'
       anchor.click()
     }}>
-      <p>{filter.from?formatAccountTime(filter.from, timezone):'最早记录'} 至 {formatAccountTime(filter.until, timezone)}（不含）</p>
-      <Switch label="包含请求和响应正文" name="includeBodies" />
+      <p>{t('admin.logs.range', {from: filter.from ? formatAccountTime(filter.from, timezone) : t('admin.logs.earliest'), to: formatAccountTime(filter.until, timezone)})}</p>
+      <Switch label={t('admin.logs.includeBodies')} name="includeBodies" />
     </EditDialog>}
     {clear && <ConfirmAction close={() => setClear(false)} action={{
-      title: '清除指定时间段', label: '清除日志', danger: true,
-      description: <p>永久清除 {filter.from ? formatAccountTime(filter.from, timezone) : '最早记录'} 至 {formatAccountTime(filter.until, timezone)} 之间的已结束请求？</p>,
+      title: t('admin.logs.confirmClear'), label: t('admin.logs.clear'), danger: true,
+      description: <p>{t('admin.logs.clearNotice', {start: filter.from ? formatAccountTime(filter.from, timezone) : t('admin.logs.earliest'), end: formatAccountTime(filter.until, timezone)})}</p>,
       run: async () => {
         await api.clearRequestLogs({from: filter.from, until: filter.until})
         await panel.refresh()

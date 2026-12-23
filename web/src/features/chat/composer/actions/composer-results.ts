@@ -1,3 +1,4 @@
+import { t, useLocale } from '../../../../shared/i18n'
 import { useEffect, useState } from 'react'
 import { api } from '../../../../shared/api/api'
 import { chatExcerpt } from '../../sidebar/chat-results'
@@ -70,8 +71,9 @@ export function useComposerResults(priority: ComposerSearchPriority, expanded: C
     return enabled ? sourceMode(priority, expanded, term, source) : 'off'
   }
   const delay = term ? 180 : 0
-  const needle = term.toLocaleLowerCase()
-  const fileResults = useSource(JSON.stringify([projectFolder, term]), mode('files', files), delay, async (cursor, limit, signal, append) => {
+  const language = useLocale()
+  const needle = term.toLocaleLowerCase(language)
+  const fileResults = useSource(JSON.stringify([projectFolder, term, language]), mode('files', files), delay, async (cursor, limit, signal, append) => {
     const result = await searchComposerFiles(term, projectFolder, cursor, limit, signal)
     append(result.items.map(file => ({
       kind: 'file', id: 'file:' + file.attachment.path, name: file.title, description: file.description,
@@ -79,7 +81,7 @@ export function useComposerResults(priority: ComposerSearchPriority, expanded: C
     })))
     return result.cursor
   })
-  const chatKey = JSON.stringify([term, chats, excludeConversationId])
+  const chatKey = JSON.stringify([term, chats, excludeConversationId, language])
   const chatResults = useSource(chatKey, mode('chats', !!chats), delay, async (cursor, limit, signal, append) => {
     const result = await api.searchMessages({term, groupByConversation: true, limit, cursor, excludeConversationId}, {signal})
     append(result.hits.map(hit => {
@@ -87,7 +89,7 @@ export function useComposerResults(priority: ComposerSearchPriority, expanded: C
       const snippet = chatExcerpt(hit, needle)
       return {
         kind: 'chat', id: 'chat:' + conversationId, name: title, reference: {conversationId, title},
-        description: chats === 'open' ? ['打开聊天', snippet].filter(Boolean).join(' · ') : snippet,
+        description: chats === 'open' ? [t('chat.composer.openChat'), snippet].filter(Boolean).join(' · ') : snippet,
       }
     }))
     return result.nextCursor

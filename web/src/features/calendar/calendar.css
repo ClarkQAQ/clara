@@ -33,7 +33,8 @@
   .calendar-month-week + .calendar-month-week { border-color: var(--line); }
   .calendar-month-cell + .calendar-month-cell { border-inline-start: 0; }
   .calendar-month-cell[data-outside], .calendar-month-cell:has(.calendar-day-button[aria-pressed="true"]) { background: transparent; }
-  .calendar-day-button { justify-items: center; padding: 3px 0; }
+  .calendar-day-button { justify-items: center; padding: 3px 0; text-align: center; }
+  .calendar-lunar { padding-inline: 0; }
   .calendar-month-entries, .calendar-day-overflow { display: none; }
   .calendar-cell-marks { display: flex; align-items: center; justify-content: center; min-height: 8px; gap: 3px; margin-block-start: 2px; }
   .calendar-cell-marks i { width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }

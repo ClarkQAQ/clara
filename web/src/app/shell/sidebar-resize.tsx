@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { usePanelResize } from '../../shared/ui/panel-resize'
 
@@ -26,6 +27,6 @@ export function SidebarResize() {
     separator.current?.closest<HTMLElement>('.shell')?.style.setProperty('--side', width + 'px')
   }, [width])
 
-  return <div ref={separator} className="panel-resize sidebar-resize" aria-label="调整侧栏宽度"
+  return <div ref={separator} className="panel-resize sidebar-resize" aria-label={t('app.resizeSidebar')}
     aria-controls="workspace-sidebar" {...handle} />
 }

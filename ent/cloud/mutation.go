@@ -5305,6 +5305,9 @@ type AccountPreferenceMutation struct {
 	delete_conversation_files     *bool
 	library_notifications_read    *int64
 	addlibrary_notifications_read *int64
+	locale                        *string
+	locale_version                *int64
+	addlocale_version             *int64
 	calendar_timezone             *string
 	calendar_show_lunar           *bool
 	calendar_version              *int64
@@ -5912,6 +5915,98 @@ func (m *AccountPreferenceMutation) ResetLibraryNotificationsRead() {
 	m.addlibrary_notifications_read = nil
 }
 
+// SetLocale sets the "locale" field.
+func (m *AccountPreferenceMutation) SetLocale(s string) {
+	m.locale = &s
+}
+
+// Locale returns the value of the "locale" field in the mutation.
+func (m *AccountPreferenceMutation) Locale() (r string, exists bool) {
+	v := m.locale
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLocale returns the old "locale" field's value of the AccountPreference entity.
+// If the AccountPreference object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AccountPreferenceMutation) OldLocale(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLocale is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLocale requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLocale: %w", err)
+	}
+	return oldValue.Locale, nil
+}
+
+// ResetLocale resets all changes to the "locale" field.
+func (m *AccountPreferenceMutation) ResetLocale() {
+	m.locale = nil
+}
+
+// SetLocaleVersion sets the "locale_version" field.
+func (m *AccountPreferenceMutation) SetLocaleVersion(i int64) {
+	m.locale_version = &i
+	m.addlocale_version = nil
+}
+
+// LocaleVersion returns the value of the "locale_version" field in the mutation.
+func (m *AccountPreferenceMutation) LocaleVersion() (r int64, exists bool) {
+	v := m.locale_version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLocaleVersion returns the old "locale_version" field's value of the AccountPreference entity.
+// If the AccountPreference object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AccountPreferenceMutation) OldLocaleVersion(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLocaleVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLocaleVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLocaleVersion: %w", err)
+	}
+	return oldValue.LocaleVersion, nil
+}
+
+// AddLocaleVersion adds i to the "locale_version" field.
+func (m *AccountPreferenceMutation) AddLocaleVersion(i int64) {
+	if m.addlocale_version != nil {
+		*m.addlocale_version += i
+	} else {
+		m.addlocale_version = &i
+	}
+}
+
+// AddedLocaleVersion returns the value that was added to the "locale_version" field in this mutation.
+func (m *AccountPreferenceMutation) AddedLocaleVersion() (r int64, exists bool) {
+	v := m.addlocale_version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetLocaleVersion resets all changes to the "locale_version" field.
+func (m *AccountPreferenceMutation) ResetLocaleVersion() {
+	m.locale_version = nil
+	m.addlocale_version = nil
+}
+
 // SetCalendarTimezone sets the "calendar_timezone" field.
 func (m *AccountPreferenceMutation) SetCalendarTimezone(s string) {
 	m.calendar_timezone = &s
@@ -6101,7 +6196,7 @@ func (m *AccountPreferenceMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *AccountPreferenceMutation) Fields() []string {
-	fields := make([]string, 0, 12)
+	fields := make([]string, 0, 14)
 	if m.account != nil {
 		fields = append(fields, accountpreference.FieldAccountID)
 	}
@@ -6128,6 +6223,12 @@ func (m *AccountPreferenceMutation) Fields() []string {
 	}
 	if m.library_notifications_read != nil {
 		fields = append(fields, accountpreference.FieldLibraryNotificationsRead)
+	}
+	if m.locale != nil {
+		fields = append(fields, accountpreference.FieldLocale)
+	}
+	if m.locale_version != nil {
+		fields = append(fields, accountpreference.FieldLocaleVersion)
 	}
 	if m.calendar_timezone != nil {
 		fields = append(fields, accountpreference.FieldCalendarTimezone)
@@ -6164,6 +6265,10 @@ func (m *AccountPreferenceMutation) Field(name string) (ent.Value, bool) {
 		return m.DeleteConversationFiles()
 	case accountpreference.FieldLibraryNotificationsRead:
 		return m.LibraryNotificationsRead()
+	case accountpreference.FieldLocale:
+		return m.Locale()
+	case accountpreference.FieldLocaleVersion:
+		return m.LocaleVersion()
 	case accountpreference.FieldCalendarTimezone:
 		return m.CalendarTimezone()
 	case accountpreference.FieldCalendarShowLunar:
@@ -6197,6 +6302,10 @@ func (m *AccountPreferenceMutation) OldField(ctx context.Context, name string) (
 		return m.OldDeleteConversationFiles(ctx)
 	case accountpreference.FieldLibraryNotificationsRead:
 		return m.OldLibraryNotificationsRead(ctx)
+	case accountpreference.FieldLocale:
+		return m.OldLocale(ctx)
+	case accountpreference.FieldLocaleVersion:
+		return m.OldLocaleVersion(ctx)
 	case accountpreference.FieldCalendarTimezone:
 		return m.OldCalendarTimezone(ctx)
 	case accountpreference.FieldCalendarShowLunar:
@@ -6275,6 +6384,20 @@ func (m *AccountPreferenceMutation) SetField(name string, value ent.Value) error
 		}
 		m.SetLibraryNotificationsRead(v)
 		return nil
+	case accountpreference.FieldLocale:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLocale(v)
+		return nil
+	case accountpreference.FieldLocaleVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLocaleVersion(v)
+		return nil
 	case accountpreference.FieldCalendarTimezone:
 		v, ok := value.(string)
 		if !ok {
@@ -6316,6 +6439,9 @@ func (m *AccountPreferenceMutation) AddedFields() []string {
 	if m.addlibrary_notifications_read != nil {
 		fields = append(fields, accountpreference.FieldLibraryNotificationsRead)
 	}
+	if m.addlocale_version != nil {
+		fields = append(fields, accountpreference.FieldLocaleVersion)
+	}
 	if m.addcalendar_version != nil {
 		fields = append(fields, accountpreference.FieldCalendarVersion)
 	}
@@ -6335,6 +6461,8 @@ func (m *AccountPreferenceMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedComposerVersion()
 	case accountpreference.FieldLibraryNotificationsRead:
 		return m.AddedLibraryNotificationsRead()
+	case accountpreference.FieldLocaleVersion:
+		return m.AddedLocaleVersion()
 	case accountpreference.FieldCalendarVersion:
 		return m.AddedCalendarVersion()
 	}
@@ -6373,6 +6501,13 @@ func (m *AccountPreferenceMutation) AddField(name string, value ent.Value) error
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddLibraryNotificationsRead(v)
+		return nil
+	case accountpreference.FieldLocaleVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddLocaleVersion(v)
 		return nil
 	case accountpreference.FieldCalendarVersion:
 		v, ok := value.(int64)
@@ -6455,6 +6590,12 @@ func (m *AccountPreferenceMutation) ResetField(name string) error {
 		return nil
 	case accountpreference.FieldLibraryNotificationsRead:
 		m.ResetLibraryNotificationsRead()
+		return nil
+	case accountpreference.FieldLocale:
+		m.ResetLocale()
+		return nil
+	case accountpreference.FieldLocaleVersion:
+		m.ResetLocaleVersion()
 		return nil
 	case accountpreference.FieldCalendarTimezone:
 		m.ResetCalendarTimezone()

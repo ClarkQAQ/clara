@@ -1,3 +1,4 @@
+import { rich, t } from '../../../shared/i18n'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FileArchive } from 'lucide-react'
 import { downloadURL } from '../../../shared/api/transfers'
@@ -22,27 +23,27 @@ type Job = {
 }
 
 const errors: Record<string, string> = {
-  zip_size_limit: '压缩包超过大小限制',
-  zip_expanded_limit: '展开大小超过限制',
-  zip_entry_limit: '条目数超过限制',
-  zip_target_changed: '压缩包或目标已变更，请重新发起任务',
-  permission_denied: '无权访问此位置',
-  file_size_limit: '文件超过大小限制',
-  zip_invalid: '无法识别压缩包内容',
-  quota_exceeded: '存储空间不足',
+  get zip_size_limit() { return t('library.archive.size') },
+  get zip_expanded_limit() { return t('library.archive.unpacked') },
+  get zip_entry_limit() { return t('library.archive.count') },
+  get zip_target_changed() { return t('library.archive.changed') },
+  get permission_denied() { return t('library.archive.denied') },
+  get file_size_limit() { return t('library.archive.file') },
+  get zip_invalid() { return t('library.archive.invalid') },
+  get quota_exceeded() { return t('library.archive.full') },
 }
 const transfers = new Map<string, AbortController>()
 const changed = 'clara:archive-jobs'
 function refresh() { window.dispatchEvent(new Event(changed)) }
 
 export async function exportArchive(nodes: LibraryNode[]) {
-  const name = (nodes.length === 1 ? nodes[0].name : '资料空间') + '.zip'
+  const name = (nodes.length === 1 ? nodes[0].name : t('app.library')) + '.zip'
   await libraryJSON('archives', {}, mutation('POST', {operation:'export', name, ids:nodes.map(n => n.id)}))
   showTransfers()
 }
 
 async function upload(job: Job, file: File) {
-  if (file.size !== (job.bytes || 0) || file.name !== job.name) throw new DisplayError('请选择原始压缩包')
+  if (file.size !== (job.bytes || 0) || file.name !== job.name) throw new DisplayError(() => t('library.archive.original'))
   const {id} = job
   const controller = new AbortController()
   const {signal} = controller
@@ -57,7 +58,7 @@ async function upload(job: Job, file: File) {
       if (url) {
         const response = checkHttpResponse(await fetch(url, {method:'PUT',body:data,signal}))
         const etag = response.headers.get('ETag')
-        if (!etag) throw new DisplayError('存储服务未返回分段标识')
+        if (!etag) throw new DisplayError(() => t('library.archive.parts'))
         job = await libraryJSON<Job>('archives', {...query, action:'confirm', etag}, {method:'PUT',signal})
       } else {
         job = await libraryJSON<Job>('archives',query,{method:'PUT',body:data,signal})
@@ -87,13 +88,13 @@ async function change(job: Job, action: string) {
 function describe(job: Job) {
   const count = job.processed || 0
   switch (job.state) {
-    case 'cancelled': return '已取消'
-    case 'done': return job.operation === 'export' ? '已打包' : '已解压'
-    case 'failed': return errors[job.reason || ''] || '处理失败'
-    case 'uploading': return transfers.has(job.id) ? '正在上传 ' + Math.floor(count * 100 / (job.bytes || 1)) + '%' : '上传中断'
-    case 'queued': return '等待处理'
-    case 'waiting': return job.conflicts + ' 项重名'
-    case 'running': return '正在处理 ' + count + (job.total ? ' / ' + job.total : '')
+    case 'cancelled': return t('library.canceled')
+    case 'done': return job.operation === 'export' ? t('library.packed') : t('library.extracted')
+    case 'failed': return errors[job.reason || ''] || t('library.failed')
+    case 'uploading': return transfers.has(job.id) ? t('library.uploadPercent', { percent: Math.floor(count * 100 / (job.bytes || 1)) }) : t('library.interrupted')
+    case 'queued': return t('library.pending')
+    case 'waiting': return t('library.conflicts', { count: job.conflicts })
+    case 'running': return t('library.progress', { completed: count, total: (job.total ? ' / ' + job.total : '') })
   }
 }
 
@@ -111,19 +112,19 @@ export function ArchiveRow({job, review}: {job: Job; review: (job: Job) => void}
       <span className="upload-panel-name" title={job.name}>{job.name}</span>
       <span className="upload-panel-status">{describe(job)}</span>
     </div>
-    {job.state === 'waiting' && <button className="chip" disabled={busy} onClick={() => review(job)}>处理</button>}
-    {job.state === 'failed' && <button className="chip" disabled={busy} onClick={() => run('retry')}>重试</button>}
-    {job.state === 'done' && job.operation === 'export' && <button className="chip" disabled={busy} onClick={() => run('download')}>下载</button>}
+    {job.state === 'waiting' && <button className="chip" disabled={busy} onClick={() => review(job)}>{t('library.process')}</button>}
+    {job.state === 'failed' && <button className="chip" disabled={busy} onClick={() => run('retry')}>{t('common.retry')}</button>}
+    {job.state === 'done' && job.operation === 'export' && <button className="chip" disabled={busy} onClick={() => run('download')}>{t('documents.download')}</button>}
     {job.state === 'uploading' && !transfers.has(job.id) && <>
       <input type="file" hidden accept=".zip" ref={picker} onChange={event => {
         const file = event.target.files?.[0]
         if (file) void upload(job,file).catch(report)
         event.target.value = ''
       }} />
-      <button className="chip" onClick={() => picker.current?.click()}>续传</button>
+      <button className="chip" onClick={() => picker.current?.click()}>{t('library.resume')}</button>
     </>}
     {!finished(job) &&
-      <button className="chip" disabled={busy} onClick={() => run('cancel')}>取消</button>}
+      <button className="chip" disabled={busy} onClick={() => run('cancel')}>{t('common.cancel')}</button>}
   </li>
 }
 
@@ -158,17 +159,17 @@ function ArchiveConflicts({job, close}: {job: Job; close: () => void}) {
       setConflicts([...(conflicts || []),...rows.slice(0,50)])
     } finally { setBusy(false) }
   }
-  return <Dialog title={job.conflicts + ' 项重名'} close={close} closeDisabled={busy}>
+  return <Dialog title={t('library.conflicts', { count: job.conflicts })} close={close} closeDisabled={busy}>
       <div className="work-form">
-        <p>覆盖会替换重名条目及其内容。所选操作应用于全部冲突。</p>
+        <p>{t('library.overwriteWarning')}</p>
         <div className="archive-conflicts">
           {conflicts.map(name => <div key={name}>{name}</div>)}
-          {more && <button className="chip" disabled={busy} onClick={() => void list().catch(report)}>加载更多</button>}
+          {more && <button className="chip" disabled={busy} onClick={() => void list().catch(report)}>{t('knowledge.loadMore')}</button>}
         </div>
         <div className="archive-choices">
-          <button className="chip danger" disabled={busy} onClick={() => run('overwrite')}>覆盖</button>
-          <button className="chip" disabled={busy} onClick={() => run('skip')}>跳过</button>
-          <button className="primary" disabled={busy} onClick={() => run('rename')}>自动重命名</button>
+          <button className="chip danger" disabled={busy} onClick={() => run('overwrite')}>{t('library.overwrite')}</button>
+          <button className="chip" disabled={busy} onClick={() => run('skip')}>{t('library.skip')}</button>
+          <button className="primary" disabled={busy} onClick={() => run('rename')}>{t('library.rename')}</button>
         </div>
       </div>
     </Dialog>
@@ -247,7 +248,7 @@ export function useArchiveJobs() {
     failed: jobs.some(job => job.state === 'failed' || job.state === 'waiting' || job.state === 'uploading' && !transfers.has(job.id)),
     review: review && <ArchiveConflicts job={review} close={closeReview} />,
     continuation: loadError
-      ? <li className="upload-panel-item">传输记录加载失败<button className="chip" onClick={refresh}>重试</button></li>
-      : cursor && <li className="upload-panel-item"><button className="chip" onClick={() => setPages(n => n + 1)}>加载更多</button></li>,
+      ? <li className="upload-panel-item">{rich('library.historyFailed', { retry: <button className="chip" onClick={refresh}>{t('common.retry')}</button> })}</li>
+      : cursor && <li className="upload-panel-item"><button className="chip" onClick={() => setPages(n => n + 1)}>{t('knowledge.loadMore')}</button></li>,
   }
 }

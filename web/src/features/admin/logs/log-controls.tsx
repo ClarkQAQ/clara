@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useState } from 'react'
 import type { LogFilter } from '../../../rpc/cloud/v1/observability_pb'
 import { api } from '../../../shared/api/api'
@@ -41,27 +42,27 @@ export function useLogFilters() {
 
 export function Retention({kind,close,refresh}: {kind:'requests'|'audit';close:()=>void;refresh:()=>Promise<void>}) {
   const panel=usePanel(signal=>api.getLogRetention({}, {signal}))
-  if (!panel.data) return <Dialog title="保留策略" close={close}><PanelStatus {...panel} /></Dialog>
+  if (!panel.data) return <Dialog title={t('admin.logs.retention')} close={close}><PanelStatus {...panel} /></Dialog>
   const data=panel.data
-  return <EditDialog title="保留策略" close={close} save={async form=>{
+  return <EditDialog title={t('admin.logs.retention')} close={close} save={async form=>{
     await api.setLogRetention(kind==='requests'?{
       requestDays:Number(field(form,'days')),requestCount:Number(field(form,'count')),
-      recordBodies:form.has('recordBodies'),bodyLimitBytes:byteSizeSetting(form,'bodyLimit','单侧正文上限',1n,maxRequestBodyLimit),
+      recordBodies:form.has('recordBodies'),bodyLimitBytes:byteSizeSetting(form,'bodyLimit',t('admin.logs.bodyLimit'),1n,maxRequestBodyLimit),
     }:{auditDays:Number(field(form,'days'))})
     await refresh()
   }}>
     <SettingsGroup className="admin-form-group">
-      <label>保留天数<input type="number" name="days" min="1" max="3650" required defaultValue={kind==='requests'?data.requestDays:data.auditDays} /></label>
-      {kind==='requests' && <label>最多保留已结束请求<input type="number" name="count" min="1" max="1000000" required defaultValue={data.requestCount} /></label>}
+      <label>{t('admin.logs.days')}<input type="number" name="days" min="1" max="3650" required defaultValue={kind==='requests'?data.requestDays:data.auditDays} /></label>
+      {kind==='requests' && <label>{t('admin.logs.maxFinished')}<input type="number" name="count" min="1" max="1000000" required defaultValue={data.requestCount} /></label>}
     </SettingsGroup>
-    {kind==='requests' && <SettingsGroup className="admin-form-group" title="请求与响应正文" headingLevel="h3">
-      <Switch label="记录请求与响应正文" name="recordBodies" defaultChecked={data.recordBodies} />
+    {kind==='requests' && <SettingsGroup className="admin-form-group" title={t('admin.logs.bodies')} headingLevel="h3">
+      <Switch label={t('admin.logs.recordBodies')} name="recordBodies" defaultChecked={data.recordBodies} />
       <div className="setting-measurement-field">
-        <span>单侧正文上限</span>
-        <ByteSizeInput name="bodyLimit" label="单侧正文上限" value={data.bodyLimitBytes} minimum={1n} maximum={maxRequestBodyLimit} />
+        <span>{t('admin.logs.bodyLimit')}</span>
+        <ByteSizeInput name="bodyLimit" label={t('admin.logs.bodyLimit')} value={data.bodyLimitBytes} minimum={1n} maximum={maxRequestBodyLimit} />
       </div>
-      <small className="subtle">正文设置对新请求生效。超过上限时舍弃该侧正文。</small>
+      <small className="subtle">{t('admin.logs.bodyPolicy')}</small>
     </SettingsGroup>}
-    <p className="subtle">保存后，超过保留上限的记录会被清除。</p>
+    <p className="subtle">{t('admin.logs.retentionWarning')}</p>
   </EditDialog>
 }

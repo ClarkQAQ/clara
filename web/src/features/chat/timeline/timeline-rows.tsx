@@ -1,3 +1,4 @@
+import { rich, t } from '../../../shared/i18n'
 import type React from 'react'
 import { Play, GitBranch } from 'lucide-react'
 import { api } from '../../../shared/api/api'
@@ -57,24 +58,24 @@ export function TimelineRows({chat, timeline, actions, options, interactions, sc
     const latestDelivery = group.findLast(item => item.kind === 'channel.interrupted' || item.kind === 'channel.retry')
     const delivery = !conversation.clara && latestDelivery?.kind === 'channel.interrupted' ? latestDelivery : undefined
     const error = !conversation.clara || turn.id === latestResidentResult?.id || turn.requiresConfirmation
-      ? storedErrorMessage(turn.errorDetail, turn.error, conversation.clara ? '运行未完成，请重试。' : '运行未完成。', turn.state === 'failed' ? turn.id : undefined)
+      ? storedErrorMessage(turn.errorDetail, turn.error, conversation.clara ? t('chat.run.retry') : t('chat.run.incomplete'), turn.state === 'failed' ? turn.id : undefined)
       : ''
     const continueAction = !viewPlans && turn.continueSequence > 0n && (conversation.clara || canRecover) ? <button type="button" className="chip turn-retry"
       disabled={retryDisabled || !canEditChat || conversation.paused || !!running || forceQueue} onClick={() => void continueTurn(turn)}>
-      <Play aria-hidden="true" />{continuingTurn === turn.id ? '正在继续…' : '继续'}</button> : undefined
+      <Play aria-hidden="true" />{continuingTurn === turn.id ? t('chat.run.continuing') : t('common.resume')}</button> : undefined
     const notices = <>
       {error && <p className="error turn-error">{error}</p>}
       {!viewPlans && turn.requiresConfirmation && <button className="chip" disabled={conversation.locked} onClick={event => requestConfirmation({
-        title: '核对上一次操作',
-        description: conversation.clara ? '请确认已核对上一次操作的结果。确认后可以发送新消息继续。' : '请确认已核对上一次操作的结果。',
-        label: conversation.clara ? '允许继续' : '确认',
+        title: t('chat.run.check'),
+        description: conversation.clara ? t('chat.run.confirm') : t('chat.run.verify'),
+        label: conversation.clara ? t('chat.run.allow') : t('common.confirm'),
         run: async () => {
           await api.confirmInterruptedTurn({id: conversation.id, turnId: turn.id})
           if (!conversation.clara) void refreshTimeline()
         },
-      }, event.currentTarget)}>{conversation.clara ? '已核对，允许继续' : '已核对'}</button>}
-      {delivery && <div><p className="error">渠道发送结果未知，请核对后再重新发送。</p><button className="chip" disabled={conversation.locked}
-        onClick={event => retryDelivery(turn.id, event.currentTarget)}>重新发送渠道回复</button></div>}
+      }, event.currentTarget)}>{conversation.clara ? t('chat.run.reviewedAllow') : t('chat.run.reviewed')}</button>}
+      {delivery && <div><p className="error">{t('chat.run.checkChannel')}</p><button className="chip" disabled={conversation.locked}
+        onClick={event => retryDelivery(turn.id, event.currentTarget)}>{t('chat.run.resendReply')}</button></div>}
     </>
     if (!conversation.clara) {
       const files = filesByGroup.get(turn.id)
@@ -86,7 +87,7 @@ export function TimelineRows({chat, timeline, actions, options, interactions, sc
         (!final && turn.state === 'completed' && !!files?.length))
       const action = continueAction ?? (canRegenerate && <button type="button" className="chip turn-retry" disabled={retryDisabled || !!editingInput}
         onClick={() => void regenerate({case: 'turnId', value: turn.id})}>
-        <RegenerateIcon />{retryRevision === timelineRevision ? '正在重新生成…' : '重新生成回复'}</button>)
+        <RegenerateIcon />{retryRevision === timelineRevision ? t('chat.run.regenerating') : t('chat.message.regenerate')}</button>)
       return <TurnProcess key={turn.id} turn={turn} events={group} finalText={final?.text} structured={!!final?.proposal} away={awayFromLatest}
         renderFinal={renderFinal} conversation={conversation.id} notices={notices} report={report}
         epoch={playbackEpoch} animateInitial={liveTurns.has(turn.id)} onReveal={followReveal}
@@ -145,7 +146,7 @@ export function TimelineRows({chat, timeline, actions, options, interactions, sc
     if (!groupDate) return null
     return <time className="time" key={'date:' + id} dateTime={new Date(Number(timestamp)).toISOString()}>
       {!conversation.clara && date.equals(today)
-        ? '今天 ' + formatAccountTime(timestamp, timezone, clockTime)
+        ? t('chat.run.today', { time: formatAccountTime(timestamp, timezone, clockTime) })
         : formatAccountTime(timestamp, timezone, { month: 'long', day: 'numeric', ...clockTime })}
     </time>
   }
@@ -162,11 +163,11 @@ export function TimelineRows({chat, timeline, actions, options, interactions, sc
       rows.push(<div className="branch-origin" key="branch-origin">
         <span className="branch-origin-label">
           <GitBranch aria-hidden="true" />
-          <span>接续自 {branchSource ? <a href={conversationHash(branchSource.id)} onClick={event => {
+          <span>{rich('chat.run.branch', { source: branchSource ? <a href={conversationHash(branchSource.id)} onClick={event => {
             if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
             event.preventDefault()
             openConversation(branchSource.id)
-          }}>{branchSource.title}</a> : conversation.branchSourceTitle}</span>
+          }}>{branchSource.title}</a> : conversation.branchSourceTitle })}</span>
         </span>
       </div>)
       showBranchOrigin = false

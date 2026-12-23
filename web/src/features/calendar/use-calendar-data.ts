@@ -1,3 +1,4 @@
+import { locale, t } from '../../shared/i18n'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { CalendarEntry, CalendarSettings } from '../../rpc/cloud/v1/calendar_pb'
 import { useErrorReporter } from '../../shared/errors/error-provider'
@@ -35,6 +36,17 @@ function useCalendarSearch(section: CalendarSection) {
   return { searchInput, query, updateSearch, submitSearch }
 }
 
+const solarTermLabels = [
+  'calendar.term.winterSolstice', 'calendar.term.minorCold', 'calendar.term.majorCold',
+  'calendar.term.startOfSpring', 'calendar.term.rainWater', 'calendar.term.awakeningOfInsects',
+  'calendar.term.springEquinox', 'calendar.term.pureBrightness', 'calendar.term.grainRain',
+  'calendar.term.startOfSummer', 'calendar.term.grainBuds', 'calendar.term.grainInEar',
+  'calendar.term.summerSolstice', 'calendar.term.minorHeat', 'calendar.term.majorHeat',
+  'calendar.term.startOfAutumn', 'calendar.term.endOfHeat', 'calendar.term.whiteDew',
+  'calendar.term.autumnEquinox', 'calendar.term.coldDew', 'calendar.term.frostDescent',
+  'calendar.term.startOfWinter', 'calendar.term.minorSnow', 'calendar.term.majorSnow',
+] as const
+
 function useLunarLabel(showLunar: boolean) {
   const report = useErrorReporter()
   const [lunarLib, setLunarLib] = useState<typeof import('lunar-typescript')>()
@@ -52,7 +64,11 @@ function useLunarLabel(showLunar: boolean) {
   return showLunar && lunarLib ? (day: CalendarDate) => {
     if (day.year < 1900 || day.year > 2100) return ''
     const value = lunarLib.Solar.fromYmd(day.year, day.month, day.day).getLunar()
-    return value.getJieQi() || (value.getDay() === 1 ? value.getMonthInChinese() + '月' : value.getDayInChinese())
+    const term = solarTermLabels[lunarLib.LunarUtil.JIE_QI.indexOf(value.getJieQi())]
+    if (term) return t(term)
+    if (value.getDay() !== 1) return locale() === 'en' ? String(value.getDay()) : value.getDayInChinese()
+    if (locale() === 'zh-CN') return t('calendar.lunarMonth', { month: value.getMonthInChinese() })
+    return t(value.getMonth() < 0 ? 'calendar.leapMonth' : 'calendar.lunarMonth', { month: Math.abs(value.getMonth()) })
   } : undefined
 }
 

@@ -1,10 +1,17 @@
+import { t } from '../../../../shared/i18n'
 import type { ListModelsResponse, ModelOption } from '../../../../rpc/cloud/v1/models_pb'
 import type { ComposerSettings } from '../../../../rpc/cloud/v1/preferences_pb'
 
-const effortLabels=new Map([
-  ['none','关'],['minimal','最低'],['low','低'],['medium','中'],['high','高'],['xhigh','更高'],['max','极高'],
-])
-export const effortOrder=[...effortLabels.keys()]
+const effortLabels = {
+  none: 'chat.effort.none',
+  minimal: 'chat.effort.minimal',
+  low: 'chat.effort.low',
+  medium: 'chat.effort.medium',
+  high: 'chat.effort.high',
+  xhigh: 'chat.effort.xhigh',
+  max: 'chat.effort.max',
+} as const
+export const effortOrder = Object.keys(effortLabels)
 export type RuntimeMode = '' | 'ultra' | 'persistent'
 export const runtimeMode = (value: unknown): RuntimeMode => value === 'ultra' || value === 'persistent' ? value : ''
 export type ModelChoice={alias:string;effort:string;runtimeMode?:RuntimeMode}
@@ -20,7 +27,7 @@ export function runtimeModes(settings: Pick<ComposerSettings, 'showUltraMode' | 
 }
 
 export function defaultEffortLabel(level:string) {
-  return effortLabels.get(level) ?? level
+  return Object.hasOwn(effortLabels, level) ? t(effortLabels[level as keyof typeof effortLabels]) : level
 }
 
 export function modelReasoningLevels(model?:ModelOption) {
@@ -30,7 +37,7 @@ export function modelReasoningLevels(model?:ModelOption) {
 
 export function pickerLevels(model: ModelOption | undefined, modes: RuntimeModes) {
   const levels = modelReasoningLevels(model)
-  if (!levels.length && (modes.ultra || modes.persistent)) levels.push({level: '', label: '默认强度'})
+  if (!levels.length && (modes.ultra || modes.persistent)) levels.push({level: '', label: t('chat.model.default')})
   if (modes.ultra) levels.push({level: 'ultra', label: 'Ultra'})
   return levels
 }

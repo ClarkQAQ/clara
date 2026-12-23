@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { DisplayError } from '../../../shared/errors/errors'
 import type { Cell, Worksheet } from 'exceljs'
@@ -38,11 +39,11 @@ function SpreadsheetGrid({file, editable, onDraft}: {file: Spreadsheet; editable
     return () => {active = false}
   }, [file, index])
   return <div className="file-format-spreadsheet">
-    {file.sheets.length > 1 && <select className="file-format-sheet" aria-label="工作表" value={index}
+    {file.sheets.length > 1 && <select className="file-format-sheet" aria-label={t('documents.sheet')} value={index}
       onChange={event => setIndex(Number(event.currentTarget.value))}>
       {file.sheets.map((item, number) => <option key={item.id} value={number}>{item.name}</option>)}
     </select>}
-    {page?.index !== index ? <p role="status">正在读取工作表…</p> : !page.sheet ? <p role="status">无法预览此工作表</p> :
+    {page?.index !== index ? <p role="status">{t('documents.loadingSheet')}</p> : !page.sheet ? <p role="status">{t('documents.sheetPreviewError')}</p> :
       <SheetGrid key={index} sheet={page.sheet} {...{file, editable, onDraft, changes, setChanges}} />}
   </div>
 }
@@ -94,7 +95,7 @@ function SheetGrid({sheet, file, editable, onDraft, changes, setChanges}: {
 }
 
 export default function XLSXContent({data, editable, onDraft, onEditableData}: OfficeContentProps) {
-  const [loaded, setLoaded] = useState<{data: ArrayBuffer; file?: Spreadsheet; failure?: string}>()
+  const [loaded, setLoaded] = useState<{data: ArrayBuffer; file?: Spreadsheet; failure?: DisplayError}>()
   useEffect(() => {
     let active = true
     void readSpreadsheet(data).then(file => {
@@ -103,12 +104,12 @@ export default function XLSXContent({data, editable, onDraft, onEditableData}: O
       onEditableData?.(file.readOnly ? undefined : data)
     }).catch(error => {
       if (!active) return
-      setLoaded({data, failure: error instanceof DisplayError ? error.message : '无法预览此工作簿'})
+      setLoaded({data, failure: error instanceof DisplayError ? error : new DisplayError(() => t('documents.workbookError'))})
       onEditableData?.(undefined)
     })
     return () => {active = false}
   }, [data, onEditableData])
-  if (loaded?.data !== data) return <p role="status">正在读取工作簿…</p>
-  if (!loaded.file) return <p role="status">{loaded.failure}</p>
+  if (loaded?.data !== data) return <p role="status">{t('documents.loadingWorkbook')}</p>
+  if (!loaded.file) return <p role="status">{loaded.failure?.message}</p>
   return <SpreadsheetGrid key={loaded.file.sheets[0].id} file={loaded.file} editable={editable} onDraft={onDraft} />
 }

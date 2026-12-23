@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { createClient } from '@connectrpc/connect'
 import { createConnectTransport, type ConnectTransportOptions } from '@connectrpc/connect-web'
 import { sessionToken, storeBrowserSession } from './browser-session'
@@ -25,7 +26,7 @@ export const {streamMessageSpeech: streamMessageSpeechRPC, recognizeSpeech: reco
 export function acceptBrowserSession(token: string, signal?: AbortSignal) {
   return storeBrowserSession(token, async candidate => {
     const {account} = await api.getAccount({}, {signal, timeoutMs: 15000, headers: {Authorization: 'Bearer ' + candidate}})
-    if (!account) throw new DisplayError('无法读取账号，请重试')
+    if (!account) throw new DisplayError(() => t('auth.loadFailed'))
     return account
   }, signal)
 }

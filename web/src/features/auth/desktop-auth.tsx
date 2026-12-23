@@ -1,10 +1,12 @@
+import { useErrorMessage } from '../../shared/errors/use-error-message'
+import { rich, t } from '../../shared/i18n'
 import { useState } from 'react'
 import { AuthenticatorCodeForm } from './account-mfa'
 import { api } from '../../shared/api/api'
 import { appPages, canonicalPagePath } from '../../app/routing/app-routes'
 import { isMfaChallenge } from '../../shared/api/browser-session'
 import { authorizeDesktop } from './desktop-api'
-import { DisplayError, errorMessage, errorReason } from '../../shared/errors/errors'
+import { DisplayError, errorReason } from '../../shared/errors/errors'
 
 const returnKey = 'clara.desktop.authorization'
 
@@ -40,13 +42,13 @@ export function restoreDesktopAuthorization() {
 export function DesktopAuthorization({identity, mark}: {identity: string; mark: React.ReactNode}) {
   const [request] = useState(() => readRequest(location.search))
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setFailure] = useErrorMessage()
   const [verify, setVerify] = useState(false)
 
   async function authorize() {
     if (!request) return
     const {code} = await authorizeDesktop(request.redirect, request.challenge)
-    if (!code) throw new DisplayError('未获取到设备授权码')
+    if (!code) throw new DisplayError(() => t('auth.deviceCode'))
     const callback = new URL(request.callback)
     callback.search = new URLSearchParams({code, state: request.state}).toString()
     location.assign(callback)
@@ -55,11 +57,11 @@ export function DesktopAuthorization({identity, mark}: {identity: string; mark: 
   async function confirm() {
     if (!request || busy) return
     setBusy(true)
-    setError('')
+    setFailure(undefined)
     try { await authorize() }
     catch (reason) {
       if (errorReason(reason) === 'mfa_reauth_required') setVerify(true)
-      else setError(errorMessage(reason))
+      else setFailure(reason)
       setBusy(false)
     }
   }
@@ -71,26 +73,26 @@ export function DesktopAuthorization({identity, mark}: {identity: string; mark: 
     location.assign(callback)
   }
 
-  if (verify) return <main className="login"><AuthenticatorCodeForm className="login-card" primary="验证并授权" cancel={cancel} submit={async code => {
+  if (verify) return <main className="login"><AuthenticatorCodeForm className="login-card" primary={t('auth.verifyDevice')} cancel={cancel} submit={async code => {
     await api.verifySessionAuthenticator({code})
     await authorize()
   }}>
-    {mark}<h1>两步验证</h1>
+    {mark}<h1>{t('auth.twoStep')}</h1>
   </AuthenticatorCodeForm></main>
 
   return <main className="login"><section className="login-card" aria-busy={busy}>
     {mark}
-    <h1>授权 Clara Code</h1>
+    <h1>{t('auth.authorizeCode')}</h1>
     {request ? <>
       <p className="subtle account-nostr-pubkey">{identity}</p>
-      <p>允许 Clara Code 调用此账号的 Cloud 模型，用量计入此账号。</p>
-      <p>仅在运行 <code>clara-code device</code> 时，Cloud Agent 可在这台设备上读写文件、执行命令。</p>
+      <p>{t('auth.codeUse')}</p>
+      <p>{rich('auth.deviceUse', { command: <code>clara-code device</code> })}</p>
       {error && <div role="alert" className="error">{error}</div>}
-      <button type="button" className="primary" disabled={busy} onClick={() => void confirm()}>{busy ? '正在授权…' : '授权'}</button>
-      <button type="button" className="plain" disabled={busy} onClick={cancel}>取消</button>
+      <button type="button" className="primary" disabled={busy} onClick={() => void confirm()}>{busy ? t('auth.authorizing') : t('auth.authorize')}</button>
+      <button type="button" className="plain" disabled={busy} onClick={cancel}>{t('common.cancel')}</button>
     </> : <>
-      <p role="alert" className="error">授权链接无效，请在设备上重新发起授权。</p>
-      <a className="chip" href={appPages.home}>返回 Clara</a>
+      <p role="alert" className="error">{t('auth.invalidAuthorization')}</p>
+      <a className="chip" href={appPages.home}>{t('auth.back')}</a>
     </>}
   </section></main>
 }

@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Editor } from '@tiptap/core'
@@ -11,10 +12,10 @@ import { SidebarMenu, type SidebarMenuItem } from '../../../shared/ui/sidebar-me
 import { TooltipButton } from '../../../shared/ui/tooltip'
 import { markdownCommands } from './wiki-editor-commands'
 
-export const embedLabels = {math_inline:'行内公式', math_block:'公式块', mermaid:'Mermaid 图', footnote:'脚注', language:'代码语言'}
+export const embedLabels = {get math_inline() { return t('documents.inlineMath') }, get math_block() { return t('documents.mathBlock') }, get mermaid() { return t('documents.diagram') }, get footnote() { return t('documents.footnote') }, get language() { return t('documents.codeLanguage') }}
 export function EmbedDialog({embed, editor, close}: {embed:MarkdownEmbed; editor:Editor; close:() => void}) {
   const {node,type} = embed
-  const [issue, setIssue] = useState('')
+  const [issue, setIssue] = useState<'documents.required' | 'documents.backticks' | 'documents.changedContent'>()
   const language = type === 'language'
   const label = embedLabels[type]
   const value = language ? node?.attrs.params : node?.attrs.latex ?? node?.textContent
@@ -22,17 +23,17 @@ export function EmbedDialog({embed, editor, close}: {embed:MarkdownEmbed; editor
     <form className="work-form" onSubmit={event => {
       event.preventDefault()
       const text = String(new FormData(event.currentTarget).get('value')).trim()
-      if (!language && !text) return setIssue('请输入内容')
-      if (language && text.includes('`')) return setIssue('语言不能包含反引号')
-      if (!applyEmbed(editor.view,embed,text)) return setIssue('内容已更改，请重新打开')
+      if (!language && !text) return setIssue('documents.required')
+      if (language && text.includes('`')) return setIssue('documents.backticks')
+      if (!applyEmbed(editor.view,embed,text)) return setIssue('documents.changedContent')
       close()
     }}>
       {language || type === 'math_inline' || type === 'footnote' ?
         <input autoFocus aria-label={label} name="value" defaultValue={value} required={!language} spellCheck={false} /> :
         <textarea autoFocus aria-label={label} name="value" rows={7} defaultValue={value} required spellCheck={false} />}
-      {issue && <p role="alert">{issue}</p>}
-      <div className="dialog-actions"><button type="button" className="chip" onClick={close}>取消</button>
-        <button className="primary">{node ? '应用' : '插入'}</button></div>
+      {issue && <p role="alert">{t(issue)}</p>}
+      <div className="dialog-actions"><button type="button" className="chip" onClick={close}>{t('common.cancel')}</button>
+        <button className="primary">{node ? t('documents.apply') : t('documents.insert')}</button></div>
     </form>
   </Dialog>
 }
@@ -89,22 +90,22 @@ function SelectionTools({editor, link, block, blockOpen}: {
   }, [editor, view, tableMenu, blockOpen])
   if (!tools) return null
   const {marks} = editor.schema
-  const formats = [[marks.strong,'粗体',Bold],[marks.em,'斜体',Italic],[marks.strike,'删除线',Strikethrough],[marks.code,'行内代码',Code]] as const
-  const alignments = [['left','左对齐',AlignLeft],['center','居中',AlignCenter],['right','右对齐',AlignRight]] as const
-  return createPortal(<div className="md-selection wiki-editor-tools" role="toolbar" aria-label="正文排版" ref={ref}
+  const formats = [[marks.strong,t('documents.bold'),Bold],[marks.em,t('documents.italic'),Italic],[marks.strike,t('documents.strike'),Strikethrough],[marks.code,t('documents.inlineCode'),Code]] as const
+  const alignments = [['left',t('documents.alignLeft'),AlignLeft],['center',t('documents.alignCenter'),AlignCenter],['right',t('documents.alignRight'),AlignRight]] as const
+  return createPortal(<div className="md-selection wiki-editor-tools" role="toolbar" aria-label={t('documents.format')} ref={ref}
     onMouseDown={event => event.preventDefault()}>
-    {tools.mobile && <TooltipButton label="块操作" onClick={event => {
+    {tools.mobile && <TooltipButton label={t('documents.blockActions')} onClick={event => {
       const {$from} = view.state.selection
       block(event.currentTarget, $from.depth ? $from.before(1) : $from.pos)
     }}><GripVertical /></TooltipButton>}
     {tools.text && <>
       {formats.map(([mark,label,Icon]) => <TooltipButton key={label} label={label} aria-pressed={editor.isActive(mark.name)}
         onClick={() => execute(view,toggleMark(mark))}><Icon /></TooltipButton>)}
-      <TooltipButton label="插入链接" onClick={link}><Link2 /></TooltipButton>
+      <TooltipButton label={t('documents.insertLink')} onClick={link}><Link2 /></TooltipButton>
     </>}
-    {tools.table && <TooltipButton label="表格操作" aria-haspopup="menu" aria-expanded={!!tableMenu}
+    {tools.table && <TooltipButton label={t('documents.tableActions')} aria-haspopup="menu" aria-expanded={!!tableMenu}
       onClick={event => setTableMenu(event.currentTarget)}><Table2 /></TooltipButton>}
-    {tableMenu && <SidebarMenu compact label="表格操作" anchor={tableMenu} close={() => setTableMenu(undefined)} portal={container}
+    {tableMenu && <SidebarMenu compact label={t('documents.tableActions')} anchor={tableMenu} close={() => setTableMenu(undefined)} portal={container}
       items={[...tableCommands.slice(1), ...alignments.map(([align,label,icon]) => ({label,icon,command:alignColumn(align)}))]
         .map(({label,icon:Icon,command}) => ({id:label, label, icon:<Icon />, disabled:!command(view.state), action:() => {
           setTableMenu(undefined)
@@ -156,11 +157,11 @@ export function MarkdownTools({editor, handle, insert, wiki}: {
       },
     }))
     if (add) return additions
-    const changes = [['duplicate','复制块',Copy],['up','上移',ArrowUp],['down','下移',ArrowDown],['delete','删除块',Trash2]] as const
-    const items: SidebarMenuItem[] = [{id:'add',label:'插入块',icon:<Plus />,items:additions}]
+    const changes = [['duplicate',t('documents.copyBlock'),Copy],['up',t('app.moveUp'),ArrowUp],['down',t('app.moveDown'),ArrowDown],['delete',t('documents.deleteBlock'),Trash2]] as const
+    const items: SidebarMenuItem[] = [{id:'add',label:t('documents.insertBlock'),icon:<Plus />,items:additions}]
     if (node.isTextblock) {
       const formats = markdownCommands(editor.schema).textCommands.filter(command => command.keywords)
-      items.push({id:'convert',label:'转换为',icon:<Type />,items:formats.map(({label,icon:Icon,command}) =>
+      items.push({id:'convert',label:t('documents.convert'),icon:<Type />,items:formats.map(({label,icon:Icon,command}) =>
         ({id:label,label,icon:<Icon />,action:() => {
           close()
           selectBlock(view,pos)
@@ -178,11 +179,11 @@ export function MarkdownTools({editor, handle, insert, wiki}: {
   }
   return <>
     {createPortal(<>
-      <TooltipButton label="插入块" aria-haspopup="menu" onClick={event => open(event.currentTarget,Number(handle.dataset.pos),true)}><Plus /></TooltipButton>
-      <TooltipButton label="块操作" tooltip="拖动排序，点击操作" aria-haspopup="menu"
+      <TooltipButton label={t('documents.insertBlock')} aria-haspopup="menu" onClick={event => open(event.currentTarget,Number(handle.dataset.pos),true)}><Plus /></TooltipButton>
+      <TooltipButton label={t('documents.blockActions')} tooltip={t('documents.reorder')} aria-haspopup="menu"
         onClick={event => open(event.currentTarget,Number(handle.dataset.pos))}><GripVertical /></TooltipButton>
     </>,handle)}
-    {menu && <SidebarMenu compact label={menu.add ? '插入块' : '块操作'} anchor={menu.anchor}
+    {menu && <SidebarMenu compact label={menu.add ? t('documents.insertBlock') : t('documents.blockActions')} anchor={menu.anchor}
       portal={view.dom.closest('dialog') ?? document.body} items={items(menu)} close={close} />}
     <SelectionTools editor={editor} blockOpen={!!menu} link={() => insert('link')} block={open} />
   </>

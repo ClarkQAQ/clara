@@ -50,7 +50,7 @@ export class ComposerDraft {
   restoreFocus = false
   readonly selection: {current: {from: number; to: number} | undefined} = {current: undefined}
   retry?: {requestId: string; draftKey: string; modeKey: string; contextQueue: boolean; knowledgeContext?: KnowledgeChatReference}
-  cloudCreation?: {projectId: string; requestId: string; conversation?: Conversation; planMode?: boolean; temporaryPersonalization?: boolean}
+  cloudCreation?: {projectId: string; fallbackTitle: string; requestId: string; conversation?: Conversation; planMode?: boolean; temporaryPersonalization?: boolean}
 
   constructor(private readonly key?: string) {
     this.content = key ? readContent(key) : emptyContent()

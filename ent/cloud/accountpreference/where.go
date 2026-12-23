@@ -84,6 +84,16 @@ func LibraryNotificationsRead(v int64) predicate.AccountPreference {
 	return predicate.AccountPreference(sql.FieldEQ(FieldLibraryNotificationsRead, v))
 }
 
+// Locale applies equality check predicate on the "locale" field. It's identical to LocaleEQ.
+func Locale(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldEQ(FieldLocale, v))
+}
+
+// LocaleVersion applies equality check predicate on the "locale_version" field. It's identical to LocaleVersionEQ.
+func LocaleVersion(v int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldEQ(FieldLocaleVersion, v))
+}
+
 // CalendarTimezone applies equality check predicate on the "calendar_timezone" field. It's identical to CalendarTimezoneEQ.
 func CalendarTimezone(v string) predicate.AccountPreference {
 	return predicate.AccountPreference(sql.FieldEQ(FieldCalendarTimezone, v))
@@ -362,6 +372,111 @@ func LibraryNotificationsReadLT(v int64) predicate.AccountPreference {
 // LibraryNotificationsReadLTE applies the LTE predicate on the "library_notifications_read" field.
 func LibraryNotificationsReadLTE(v int64) predicate.AccountPreference {
 	return predicate.AccountPreference(sql.FieldLTE(FieldLibraryNotificationsRead, v))
+}
+
+// LocaleEQ applies the EQ predicate on the "locale" field.
+func LocaleEQ(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldEQ(FieldLocale, v))
+}
+
+// LocaleNEQ applies the NEQ predicate on the "locale" field.
+func LocaleNEQ(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldNEQ(FieldLocale, v))
+}
+
+// LocaleIn applies the In predicate on the "locale" field.
+func LocaleIn(vs ...string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldIn(FieldLocale, vs...))
+}
+
+// LocaleNotIn applies the NotIn predicate on the "locale" field.
+func LocaleNotIn(vs ...string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldNotIn(FieldLocale, vs...))
+}
+
+// LocaleGT applies the GT predicate on the "locale" field.
+func LocaleGT(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldGT(FieldLocale, v))
+}
+
+// LocaleGTE applies the GTE predicate on the "locale" field.
+func LocaleGTE(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldGTE(FieldLocale, v))
+}
+
+// LocaleLT applies the LT predicate on the "locale" field.
+func LocaleLT(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldLT(FieldLocale, v))
+}
+
+// LocaleLTE applies the LTE predicate on the "locale" field.
+func LocaleLTE(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldLTE(FieldLocale, v))
+}
+
+// LocaleContains applies the Contains predicate on the "locale" field.
+func LocaleContains(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldContains(FieldLocale, v))
+}
+
+// LocaleHasPrefix applies the HasPrefix predicate on the "locale" field.
+func LocaleHasPrefix(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldHasPrefix(FieldLocale, v))
+}
+
+// LocaleHasSuffix applies the HasSuffix predicate on the "locale" field.
+func LocaleHasSuffix(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldHasSuffix(FieldLocale, v))
+}
+
+// LocaleEqualFold applies the EqualFold predicate on the "locale" field.
+func LocaleEqualFold(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldEqualFold(FieldLocale, v))
+}
+
+// LocaleContainsFold applies the ContainsFold predicate on the "locale" field.
+func LocaleContainsFold(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldContainsFold(FieldLocale, v))
+}
+
+// LocaleVersionEQ applies the EQ predicate on the "locale_version" field.
+func LocaleVersionEQ(v int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldEQ(FieldLocaleVersion, v))
+}
+
+// LocaleVersionNEQ applies the NEQ predicate on the "locale_version" field.
+func LocaleVersionNEQ(v int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldNEQ(FieldLocaleVersion, v))
+}
+
+// LocaleVersionIn applies the In predicate on the "locale_version" field.
+func LocaleVersionIn(vs ...int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldIn(FieldLocaleVersion, vs...))
+}
+
+// LocaleVersionNotIn applies the NotIn predicate on the "locale_version" field.
+func LocaleVersionNotIn(vs ...int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldNotIn(FieldLocaleVersion, vs...))
+}
+
+// LocaleVersionGT applies the GT predicate on the "locale_version" field.
+func LocaleVersionGT(v int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldGT(FieldLocaleVersion, v))
+}
+
+// LocaleVersionGTE applies the GTE predicate on the "locale_version" field.
+func LocaleVersionGTE(v int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldGTE(FieldLocaleVersion, v))
+}
+
+// LocaleVersionLT applies the LT predicate on the "locale_version" field.
+func LocaleVersionLT(v int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldLT(FieldLocaleVersion, v))
+}
+
+// LocaleVersionLTE applies the LTE predicate on the "locale_version" field.
+func LocaleVersionLTE(v int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldLTE(FieldLocaleVersion, v))
 }
 
 // CalendarTimezoneEQ applies the EQ predicate on the "calendar_timezone" field.

@@ -1,3 +1,4 @@
+import { t } from '../../../../shared/i18n'
 import type { ContextOperation, Event, Turn } from '../../../../rpc/cloud/v1/conversations_pb'
 
 export function isActiveTurn(turn: Pick<Turn, 'state'>) {
@@ -33,36 +34,36 @@ export function turnActivity(events: ModelEvent[], waitingForAnswer: boolean): T
 
 export function executionStatus(events: ModelEvent[], tools: Iterable<ExecutionTool>, streaming: boolean): ExecutionStatus | undefined {
   const {last, phase} = latestExecution(events)
-  if (last?.kind === 'context.compact') return {label: '正在压缩上下文'}
-  if (last?.kind === 'task.wait') return {label: '正在等待子代理'}
-  if (phase === 'verifying') return {label: '正在复验'}
-  if (phase === 'waiting') return {label: '等待中', wait: last}
+  if (last?.kind === 'context.compact') return {label: t('chat.action.compacting')}
+  if (last?.kind === 'task.wait') return {label: t('chat.action.waiting')}
+  if (phase === 'verifying') return {label: t('chat.action.reviewing')}
+  if (phase === 'waiting') return {label: t('chat.team.waiting'), wait: last}
   if (phase === 'passed' || phase === 'blocked') return
   let executing = false
   let activity: string | undefined
   for (const tool of tools) {
     if (tool.status !== 'running' && tool.status !== 'in_progress' && tool.status !== 'pending') continue
-    if (tool.name === 'wait_agent' || tool.name === 'subagent_task') return {label: '正在等待子代理'}
-    if (tool.name === 'mcp_search') activity = '正在查找 MCP 工具'
-    if (tool.name.startsWith('mcp__')) activity = '正在调用 MCP 工具'
-    if (tool.name === 'document_ocr') activity = '正在识别文档'
-    if (tool.name === 'pdf_read') activity = '正在读取 PDF'
-    if (tool.name === 'speech_recognize') activity = '正在识别语音'
-    if (tool.name === 'speech_generate') activity = '正在合成语音'
+    if (tool.name === 'wait_agent' || tool.name === 'subagent_task') return {label: t('chat.action.waiting')}
+    if (tool.name === 'mcp_search') activity = t('chat.action.findMcp')
+    if (tool.name.startsWith('mcp__')) activity = t('chat.action.runMcp')
+    if (tool.name === 'document_ocr') activity = t('chat.action.readDocument')
+    if (tool.name === 'pdf_read') activity = t('chat.action.readPdf')
+    if (tool.name === 'speech_recognize') activity = t('chat.dictation.recognizing')
+    if (tool.name === 'speech_generate') activity = t('chat.action.speech')
     executing = true
   }
-  if (executing) return {label: activity ?? '正在执行'}
-  if (!streaming) return {label: '正在思考'}
+  if (executing) return {label: activity ?? t('chat.action.running')}
+  if (!streaming) return {label: t('chat.face.thinking')}
 }
 
 const retryReasons: Record<string, string> = {
-  upstream_stream_interrupted: '响应中断',
-  upstream_connection_error: '连接中断',
-  upstream_rate_limit: '模型限流',
-  upstream_timeout: '模型响应超时',
-  upstream_error: '模型服务暂时不可用',
-  invalid_upstream_response: '模型响应异常',
-  catalog_error: '模型路由暂时不可用',
+  get upstream_stream_interrupted() { return t('chat.retry.response') },
+  get upstream_connection_error() { return t('chat.retry.connection') },
+  get upstream_rate_limit() { return t('chat.retry.limited') },
+  get upstream_timeout() { return t('chat.retry.timeout') },
+  get upstream_error() { return t('chat.retry.unavailable') },
+  get invalid_upstream_response() { return t('chat.retry.invalid') },
+  get catalog_error() { return t('chat.retry.route') },
 }
 
 export function modelRetryLabels(events: ModelEvent[], scope: RetryScope) {
@@ -85,9 +86,9 @@ export function modelRetryLabels(events: ModelEvent[], scope: RetryScope) {
       if (!Number.isSafeInteger(attempt) || !Number.isSafeInteger(limit) || attempt < 1 || attempt > limit) continue
       const label = typeof reason === 'string' && Object.hasOwn(retryReasons, reason) ? retryReasons[reason] : ''
       const wait = Number.isSafeInteger(delay_ms) && delay_ms > 0
-        ? ` · 等待 ${delay_ms >= 1000 ? `${Math.ceil(delay_ms / 1000)} 秒` : `${delay_ms} 毫秒`}`
+        ? t('chat.retry.wait', { delay: delay_ms >= 1000 ? t('chat.time.seconds', { amount: Math.ceil(delay_ms / 1000) }) : t('chat.time.milliseconds', { amount: delay_ms }) })
         : ''
-      pending.set(key, (label ? `${label} · ` : '') + `正在重试（${attempt}/${limit}）` + wait)
+      pending.set(key, t('chat.retry.progress', { reason: (label ? `${label} · ` : ''), attempt, limit, wait }))
     } catch { /* Ignore malformed retry events. */ }
   }
   return pending

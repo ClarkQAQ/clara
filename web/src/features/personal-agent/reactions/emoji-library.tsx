@@ -1,3 +1,4 @@
+import { t, useLocale } from '../../../shared/i18n'
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { ChevronLeft, Hash, Search } from 'lucide-react'
 import { type EmojiCatalog, defaultGroup, readRecentReactions, loadCatalog, recommendedReactions, recentGroup, categories } from './reaction-catalog'
@@ -6,6 +7,7 @@ import { EmojiGrid } from './emoji-grid'
 export function EmojiLibrary({userEmoji, claraEmoji, recentKey, select, back}: {
   userEmoji?: string; claraEmoji?: string; recentKey?: string; select: (emoji: string) => void; back: () => void
 }) {
+  const language = useLocale()
   const [catalog, setCatalog] = useState<EmojiCatalog>()
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -40,13 +42,13 @@ export function EmojiLibrary({userEmoji, claraEmoji, recentKey, select, back}: {
     }
     const terms = search.split(/\s+/)
     const canonical = catalog?.aliases[search] ?? search
-    const best = all.find(entry => entry.emoji === canonical || entry.name.toLowerCase() === search)
+    const best = all.find(entry => entry.emoji === canonical || entry.name.toLowerCase() === search || entry.keywords[0]?.toLowerCase() === search)
     const matches = all.filter(entry => {
       const description = `${entry.emoji} ${entry.name} ${entry.keywords.join(' ')}`.toLowerCase()
       return entry !== best && terms.every(term => description.includes(term))
     })
     return best ? [best, ...matches] : matches
-  }, [catalog, group, recent, search])
+  }, [catalog, group, recent, search, language])
 
   function searchKey(event: KeyboardEvent<HTMLInputElement>) {
     if (!entries.length || event.nativeEvent.isComposing) return
@@ -62,13 +64,13 @@ export function EmojiLibrary({userEmoji, claraEmoji, recentKey, select, back}: {
 
   return <>
     <div className="clara-reaction-search">
-      <button className="clara-reaction-search-back" type="button" aria-label="返回快捷表情" title="返回快捷表情" onClick={back}><ChevronLeft aria-hidden="true" /></button>
+      <button className="clara-reaction-search-back" type="button" aria-label={t('personal.reactions.back')} title={t('personal.reactions.back')} onClick={back}><ChevronLeft aria-hidden="true" /></button>
       <label>
         <Search aria-hidden="true" />
-        <input type="search" aria-label="搜索表情" placeholder="搜索表情" value={query} onChange={event => setQuery(event.target.value)} onKeyDown={searchKey} />
+        <input type="search" aria-label={t('personal.reactions.search')} placeholder={t('personal.reactions.search')} value={query} onChange={event => setQuery(event.target.value)} onKeyDown={searchKey} />
       </label>
     </div>
-    <div className="clara-reaction-categories" role="group" aria-label="表情分类">
+    <div className="clara-reaction-categories" role="group" aria-label={t('personal.reactions.categories')}>
       {[recentGroup, ...(catalog?.groups.map(item => item.id) ?? [defaultGroup])].map(id => {
         const {label, icon: Icon} = categories[id] ?? {label: id, icon: Hash}
         return <button type="button" key={id} aria-label={label} title={label} aria-pressed={!query && id === group}
@@ -77,15 +79,15 @@ export function EmojiLibrary({userEmoji, claraEmoji, recentKey, select, back}: {
     </div>
     <div className="clara-reaction-results" key={`${group}:${search}`}>
       {!search && group === defaultGroup && <>
-        <h3>推荐</h3>
-        <EmojiGrid label="推荐" items={recommendedReactions} recommended userEmoji={userEmoji} claraEmoji={claraEmoji} select={select} />
+        <h3>{t('common.recommended')}</h3>
+        <EmojiGrid label={t('common.recommended')} items={recommendedReactions} recommended userEmoji={userEmoji} claraEmoji={claraEmoji} select={select} />
       </>}
       {!search && <h3>{categories[group]?.label ?? group}</h3>}
-      {entries.length > 0 && <EmojiGrid label={search ? '搜索结果' : categories[group]?.label ?? group}
+      {entries.length > 0 && <EmojiGrid label={search ? t('common.searchResults') : categories[group]?.label ?? group}
         items={entries} grid={grid} userEmoji={userEmoji} claraEmoji={claraEmoji} select={select} />}
-      {failed ? <div className="clara-reaction-load-error"><p role="status">表情列表加载失败</p><button type="button" onClick={() => setAttempt(value => value + 1)}>重试</button></div> :
-        !catalog ? <p role="status">正在加载表情…</p> : entries.length === 0 &&
-        <p role="status">{!search && group === recentGroup ? '暂无最近使用的表情' : '没有匹配的表情'}</p>}
+      {failed ? <div className="clara-reaction-load-error"><p role="status">{t('personal.reactions.failed')}</p><button type="button" onClick={() => setAttempt(value => value + 1)}>{t('common.retry')}</button></div> :
+        !catalog ? <p role="status">{t('personal.reactions.loading')}</p> : entries.length === 0 &&
+        <p role="status">{!search && group === recentGroup ? t('personal.reactions.noRecent') : t('personal.reactions.noMatch')}</p>}
     </div>
   </>
 }

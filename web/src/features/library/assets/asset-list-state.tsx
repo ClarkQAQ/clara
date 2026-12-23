@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import type { ComponentType } from 'react'
 import './library-assets.css'
 
@@ -6,6 +7,6 @@ export function Empty({ icon: Icon, title }: {icon: ComponentType; title: string
 }
 
 export function Loading({ failed, retry }: {failed: boolean; retry: () => void}) {
-  return failed ? <button type="button" className="chip library-load" onClick={retry}>重新加载</button> :
-    <p className="subtle library-load" role="status">正在加载…</p>
+  return failed ? <button type="button" className="chip library-load" onClick={retry}>{t('library.reload')}</button> :
+    <p className="subtle library-load" role="status">{t('library.loading')}</p>
 }

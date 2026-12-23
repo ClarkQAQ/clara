@@ -1,3 +1,4 @@
+import { locale, t } from '../../shared/i18n'
 import type { MessageInitShape } from '@bufbuild/protobuf'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AutomationSchema, type Automation } from '../../rpc/cloud/v1/integrations_pb'
@@ -12,14 +13,15 @@ export type AutomationDraft = Pick<Automation, 'title' | 'expression' | 'prompt'
   Partial<Pick<Automation, 'id' | 'enabled'>> & { trigger?: AutomationInput['trigger'] }
 
 export type TriggerKind = NonNullable<Automation['trigger']['case']>
-export const triggerLabels: Record<TriggerKind, string> = { cron: '定时', inbox: '收件箱', imap: 'IMAP 邮件' }
+export const triggerLabels = { cron: 'automations.trigger.schedule', inbox: 'automations.inbox.title', imap: 'automations.trigger.imap' } as const
 
 export function useAutomations(enabled: boolean, onDelete: (id: string) => void) {
   const report = useErrorReporter()
   const [items, setItems] = useState<Automation[]>([])
   const [busy, setBusy] = useState(false)
   const [loaded, setLoaded] = useState(false)
-  const [loadError, setLoadError] = useState('')
+  const [failure, setFailure] = useState<{ reason: unknown }>()
+  const loadError = failure ? errorMessage(failure.reason) : ''
   const [confirmation, setConfirmation] = useState<ConfirmActionOptions>()
   const [latestRun, setLatestRun] = useState<{ rule: string; id: string }>()
   const pending = useRef(false)
@@ -27,7 +29,7 @@ export function useAutomations(enabled: boolean, onDelete: (id: string) => void)
   const revision = useRef(0)
   const refresh = useCallback(async () => {
     const current = ++revision.current
-    setLoadError('')
+    setFailure(undefined)
     try {
       const result = await api.listAutomations({})
       if (current === revision.current) {
@@ -35,7 +37,7 @@ export function useAutomations(enabled: boolean, onDelete: (id: string) => void)
         setLoaded(true)
       }
     } catch (error) {
-      if (current === revision.current) setLoadError(errorMessage(error))
+      if (current === revision.current) setFailure({ reason: error })
       throw error
     }
   }, [])
@@ -46,7 +48,7 @@ export function useAutomations(enabled: boolean, onDelete: (id: string) => void)
   function put(item: Automation) {
     revision.current++
     setItems(previous => [...previous.filter(entry => entry.id !== item.id), item]
-      .sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id)))
+      .sort((a, b) => a.title.localeCompare(b.title, locale()) || a.id.localeCompare(b.id)))
   }
 
   async function perform(action: () => Promise<void>) {
@@ -83,9 +85,10 @@ export function useAutomations(enabled: boolean, onDelete: (id: string) => void)
 
   function remove(item: Automation) {
     setConfirmation({
-      title: '删除自动化',
-      description: `删除「${item.title}」后，这条规则将停止触发${item.trigger.case === 'inbox' || item.trigger.case === 'imap' ? '，收件箱里的消息也会删除。' : '。'}`,
-      label: '删除任务',
+      title: t('automations.delete'),
+      description: t(item.trigger.case === 'inbox' || item.trigger.case === 'imap'
+        ? 'automations.deleteMessages' : 'automations.deleteWarning', { title: item.title }),
+      label: t('automations.deleteTask'),
       danger: true,
       run: async () => {
         await api.deleteAutomation({ id: item.id })

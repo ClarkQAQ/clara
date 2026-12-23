@@ -1,3 +1,5 @@
+import { useLocale } from './shared/i18n'
+import { applyLocale, browserLocale } from './shared/i18n/locale'
 import { createRoot } from 'react-dom/client'
 import { ErrorProvider } from './shared/errors/error-provider'
 import { Application } from './app/main'
@@ -20,12 +22,16 @@ if (viewport) {
   updateViewport()
 }
 
+applyLocale(browserLocale())
 const startup = readLoginReturn()
 
-createRoot(document.getElementById('root')!).render(
-  <ErrorProvider>
+function Root() {
+  useLocale()
+  return <ErrorProvider>
     <ServerStatusProvider>
       <Application {...startup} />
     </ServerStatusProvider>
-  </ErrorProvider>,
-)
+  </ErrorProvider>
+}
+
+createRoot(document.getElementById('root')!).render(<Root />)

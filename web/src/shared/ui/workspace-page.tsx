@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { ChevronRight, Plus, Search } from 'lucide-react'
 import { useLayoutEffect, useRef, type ComponentPropsWithRef, type ReactNode } from 'react'
 import './workspace-page.css'
@@ -9,7 +10,7 @@ export function WorkspacePageHeader({ heading, actions }: { heading: ReactNode; 
   </header>
 }
 
-export function WorkspacePageSearch({ placeholder = '搜索', ...input }: ComponentPropsWithRef<'input'>) {
+export function WorkspacePageSearch({ placeholder = t('common.search'), ...input }: ComponentPropsWithRef<'input'>) {
   return <label className="workspace-page-search">
     <Search aria-hidden="true" />
     <input {...input} type="search" placeholder={placeholder} />
@@ -40,7 +41,7 @@ export function WorkspaceBreadcrumbs({ items }: { items: Breadcrumb[] }) {
   }, [current?.id, current?.label, items.length])
 
   if (!current) return null
-  return <nav className="workspace-breadcrumbs" aria-label="面包屑">
+  return <nav className="workspace-breadcrumbs" aria-label={t('shared.breadcrumbs')}>
     <ol ref={list}>
       {items.map(({ id, label, renderLink }, index) => {
         const name = <span className="workspace-breadcrumb-label" title={label}>{label}</span>

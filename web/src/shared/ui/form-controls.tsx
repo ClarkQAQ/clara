@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useId, useRef, useState, type ComponentProps } from 'react'
 import { ChevronDown, X } from 'lucide-react'
 import { DropdownItems, FloatingOptions, dropdownKey, useDropdownOptions, type DropdownOption, type LoadOptions } from './dropdown'
@@ -16,7 +17,7 @@ export function Switch({label,visuallyHiddenLabel,...props}: Omit<ComponentProps
   </label>
 }
 
-export function ChipSelect({label,options=[],value,change,placeholder='搜索并选择',emptyPlaceholder,allowCustom=false,load,sourceKey='',total}: {
+export function ChipSelect({label,options=[],value,change,placeholder=t('shared.searchAndSelect'),emptyPlaceholder,allowCustom=false,load,sourceKey='',total}: {
   label:string;options?:readonly DropdownOption[];value:string[];change:(value:string[])=>void;placeholder?:string;emptyPlaceholder?:string;
   allowCustom?:boolean;load?:LoadOptions;sourceKey?:string;total?:number
 }) {
@@ -33,10 +34,10 @@ export function ChipSelect({label,options=[],value,change,placeholder='搜索并
   const choices=load?remote.options:options.filter(option=>!value.includes(option.value) && option.label.toLowerCase().includes(term.toLowerCase()))
   const canAdd=allowCustom && term.length>0 && term.length<=255 && !value.includes(term) && !remote.busy &&
     !choices.some(option=>option.value===term)
-  const items=canAdd?[...choices,{value:term,label:'添加「'+term+'」'}]:[...choices]
+  const items=canAdd?[...choices,{value:term,label:t('shared.add', { term })}]:[...choices]
   const active=Math.min(index,Math.max(0,items.length-1))
   const remaining=load?(term?total:remote.total??total):options.filter(option=>!value.includes(option.value)).length
-  const hint=total!==undefined||options.length||value.length?'剩余 '+(remaining??0)+' 个':placeholder
+  const hint=total!==undefined||options.length||value.length?t('shared.remaining', { count: (remaining??0) }):placeholder
   function select(option:DropdownOption) {
     change([...value,option.value])
     setQuery('')
@@ -47,7 +48,7 @@ export function ChipSelect({label,options=[],value,change,placeholder='搜索并
     <span id={id+'-label'} className="field-label">{label}</span>
     <div ref={anchor} className="chip-input">
       {value.map(item=><span className="input-chip" key={item}>
-        {byValue.get(item)??item}<button type="button" aria-label={'移除 '+(byValue.get(item)??item)} onClick={()=>{
+        {byValue.get(item)??item}<button type="button" aria-label={t('shared.remove', { label: (byValue.get(item)??item) })} onClick={()=>{
           change(value.filter(entry=>entry!==item))
           input.current?.focus({preventScroll:true})
         }}><X /></button>
@@ -61,7 +62,7 @@ export function ChipSelect({label,options=[],value,change,placeholder='搜索并
           if(open)dropdownKey(event,active,items.length,setIndex,index=>select(items[index]),()=>setOpen(false),remote.more)
           if(event.key==='Backspace' && !query && value.length)change(value.slice(0,-1))
         }} />
-      <button type="button" className="chip-chevron" aria-label={open?'收起'+label:'展开'+label} aria-expanded={open} onClick={()=>{
+      <button type="button" className="chip-chevron" aria-label={open?t('shared.collapse', { label }):t('shared.expand', { label })} aria-expanded={open} onClick={()=>{
         if(open) setOpen(false)
         else {input.current?.focus({preventScroll:true});setOpen(true)}
       }}><ChevronDown /></button>

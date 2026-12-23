@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import React, { useLayoutEffect, useRef, useState } from 'react'
 import { useLimits } from '../../../shared/api/limits'
 import { ComposerEditor, type ComposerEditorHandle } from '../composer/editor/composer-editor'
@@ -43,7 +44,7 @@ export function MessageEditor({edit, quote, cancel}: {edit: MessageEdit; quote?:
   }}>
     {quote}
     <InlineNavigation value={{newTab: true}}>
-      <ComposerEditor ref={input} label="编辑消息" invalid={tooLong} readOnly={edit.busy}
+      <ComposerEditor ref={input} label={t('chat.queue.edit')} invalid={tooLong} readOnly={edit.busy}
         parts={parts} onChange={value => {setParts(value); setDeviceError(undefined)}} onSearch={setSearch} knowledgeEnabled chatReferences={!temporary}
         onBlur={() => input.current?.closeMenu(true)} onMenuKey={event => actions.current?.keyDown(event) ?? false} />
     </InlineNavigation>
@@ -54,11 +55,11 @@ export function MessageEditor({edit, quote, cancel}: {edit: MessageEdit; quote?:
       excludeConversationId={conversationId} pickChat={temporary ? undefined : value => input.current?.insert([{case: 'chat', value}])}
       pickKnowledge={value => input.current?.insert([{case: 'wiki', value}])} />}
     {deviceError && <span className="error" role="alert">{deviceError}</span>}
-    {tooLong && <span className="error" role="status">消息超过 {message_bytes} 字节</span>}
+    {tooLong && <span className="error" role="status">{t('common.messageTooLong', { limit: message_bytes })}</span>}
     <div className="message-editor-actions">
-      <button className="chip" type="button" disabled={edit.busy} onClick={cancel}>取消</button>
+      <button className="chip" type="button" disabled={edit.busy} onClick={cancel}>{t('common.cancel')}</button>
       <button className="primary" type="submit" disabled={!canSubmit}>
-        {edit.busy ? '正在发送…' : edit.correction ? '发送修正' : '发送'}
+        {edit.busy ? t('chat.message.sending') : edit.correction ? t('chat.message.correct') : t('chat.message.send')}
       </button>
     </div>
   </form>

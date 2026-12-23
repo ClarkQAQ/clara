@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { roleLabel, shareRoles, type ShareTarget } from './share-target'
 import { useState, type FormEvent } from 'react'
 import { accountLocalInput, formatAccountTime, parseAccountLocalTime, shortDateTime } from '../../shared/lib/account-time'
@@ -13,7 +14,7 @@ import { StatusLabel } from '../../shared/ui/forms/settings-components'
 import { shareInviteURL, sharingApi } from './sharing-api'
 import { TooltipButton } from '../../shared/ui/tooltip'
 
-const linkStatusLabel: Record<string, string> = {active: '有效', expired: '已到期', revoked: '已撤销', exhausted: '名额已满'}
+const linkStatusLabel: Record<string, string> = {get active() { return t('sharing.active') }, get expired() { return t('sharing.expired') }, get revoked() { return t('sharing.revoked') }, get exhausted() { return t('sharing.full') }}
 type LinkOptions = Pick<ShareLinkOptions, 'role' | 'maxAccounts' | 'expiresAt'>
 export function ShareLinksPanel({target, changed}: {target: ShareTarget; changed?: () => void}) {
   const {timezone} = usePreferences()
@@ -33,10 +34,10 @@ export function ShareLinksPanel({target, changed}: {target: ShareTarget; changed
 
   return <>
     <div className="sharing-panel-actions">
-      <button type="button" className="primary" onClick={() => setEditing('new')}>创建分享链接</button>
+      <button type="button" className="primary" onClick={() => setEditing('new')}>{t('sharing.newLink')}</button>
     </div>
     <PanelStatus busy={busy} error={error} refresh={() => void refresh()} />
-    {!busy && !error && !links.length && <p className="subtle">暂无分享链接</p>}
+    {!busy && !error && !links.length && <p className="subtle">{t('sharing.emptyLinks')}</p>}
     {!error && <ul className="sharing-list">
       {links.map(link => {
         const url = link.status === 'active' && link.token ? shareInviteURL(link.token) : undefined
@@ -49,22 +50,22 @@ export function ShareLinksPanel({target, changed}: {target: ShareTarget; changed
             </div>
             <small>{[
               link.token && '…' + link.token.slice(-8),
-              link.expiresAt ? formatAccountTime(link.expiresAt, timezone, shortDateTime) + ' 到期' : link.status === 'active' && '长期有效',
-              link.maxAccounts ? `已接受 ${link.usedAccounts}/${link.maxAccounts} 个账号` : `已接受 ${link.usedAccounts} 个账号`,
+              link.expiresAt ? t('sharing.expiry', { time: formatAccountTime(link.expiresAt, timezone, shortDateTime) }) : link.status === 'active' && t('sharing.noExpiry'),
+              link.maxAccounts ? t('sharing.limited', { used: link.usedAccounts, limit: link.maxAccounts }) : t('sharing.accepted', { count: link.usedAccounts }),
             ].filter(Boolean).join(' · ')}</small>
           </div>
           {!immutable && <div className="sharing-link-actions">
             {url && <CopyShareLinkButton url={url} />}
-            <TooltipButton type="button" className="icon" label="编辑链接" onClick={() => setEditing(link)}><EditIcon /></TooltipButton>
-            <TooltipButton type="button" className="icon" label="撤销链接" onClick={() => setRevoking(link)}><TrashIcon /></TooltipButton>
+            <TooltipButton type="button" className="icon" label={t('sharing.editLink')} onClick={() => setEditing(link)}><EditIcon /></TooltipButton>
+            <TooltipButton type="button" className="icon" label={t('sharing.revoke')} onClick={() => setRevoking(link)}><TrashIcon /></TooltipButton>
           </div>}
         </li>
       })}
     </ul>}
     {editing && <ShareLinkEditor link={editing === 'new' ? undefined : editing} save={save} close={() => setEditing(undefined)} />}
     {revoking && <ConfirmAction close={() => setRevoking(undefined)} action={{
-      title: '撤销分享链接', label: '撤销链接', danger: true,
-      description: '撤销后，链接将无法接受。已获得权限的成员可以继续访问。',
+      title: t('sharing.revokeTitle'), label: t('sharing.revoke'), danger: true,
+      description: t('sharing.revokeWarning'),
       run: async () => {
         await sharingApi.revokeShareLink({target, linkId: revoking.id})
         changed?.()
@@ -88,16 +89,16 @@ function CopyShareLinkButton({url}: {url: string}) {
 
   return <>
     <button type="button" className="chip sharing-copy-button" onClick={() => void copy()}>
-      <LinkIcon /><span aria-live="polite">{copied ? '已复制' : '复制链接'}</span>
+      <LinkIcon /><span aria-live="polite">{copied ? t('common.copied') : t('sharing.copy')}</span>
     </button>
-    {manualCopy && <Dialog title="复制分享链接" close={() => setManualCopy(false)}>
+    {manualCopy && <Dialog title={t('sharing.copyLink')} close={() => setManualCopy(false)}>
       <div className="work-form"><ShareLinkAddress url={url} /></div>
     </Dialog>}
   </>
 }
 
 function ShareLinkAddress({url}: {url: string}) {
-  return <label>分享链接<input value={url} readOnly onFocus={event => event.currentTarget.select()} /></label>
+  return <label>{t('sharing.links')}<input value={url} readOnly onFocus={event => event.currentTarget.select()} /></label>
 }
 
 function ShareLinkEditor({link, save, close}: {
@@ -123,7 +124,7 @@ function ShareLinkEditor({link, save, close}: {
       const limit = String(fields.get('maxAccounts'))
       const expires = String(fields.get('expiresAt'))
       if (limit && (!/^\d+$/.test(limit) || BigInt(limit) > 9_223_372_036_854_775_807n)) {
-        throw new DisplayError('请输入有效的人数上限')
+        throw new DisplayError(() => t('sharing.invalidLimit'))
       }
       const maxAccounts = limit ? BigInt(limit) : 0n
       const expiresAt = expires ? parseAccountLocalTime(expires, timezone, link?.expiresAt || undefined) : 0n
@@ -137,22 +138,22 @@ function ShareLinkEditor({link, save, close}: {
     }
   }
 
-  return <Dialog title={createdURL ? '分享链接已创建' : link ? '编辑分享链接' : '创建分享链接'}
+  return <Dialog title={createdURL ? t('sharing.created') : link ? t('sharing.edit') : t('sharing.newLink')}
     close={close} closeDisabled={busy}>
     {createdURL ? <div className="work-form">
       <ShareLinkAddress url={createdURL} />
-      <div className="dialog-actions"><CopyShareLinkButton url={createdURL} /><button type="button" className="primary" onClick={close}>完成</button></div>
+      <div className="dialog-actions"><CopyShareLinkButton url={createdURL} /><button type="button" className="primary" onClick={close}>{t('app.done')}</button></div>
     </div> : <form className="work-form" onSubmit={event => void submit(event)}>
-      <label>权限<select name="role" disabled={busy} defaultValue={link?.role ?? 'viewer'}>
+      <label>{t('sharing.access')}<select name="role" disabled={busy} defaultValue={link?.role ?? 'viewer'}>
         {shareRoles.map(role => <option value={role} key={role}>{roleLabel[role]}</option>)}
       </select></label>
-      <label>人数上限<input name="maxAccounts" type="number" min="1" step="1" placeholder="不限人数"
+      <label>{t('sharing.limit')}<input name="maxAccounts" type="number" min="1" step="1" placeholder={t('sharing.unlimited')}
         defaultValue={initialLimit ? String(initialLimit) : ''} disabled={busy} /></label>
-      <DateTimePicker mode="date-time" label="到期时间（可选）" name="expiresAt" timezone={timezone}
+      <DateTimePicker mode="date-time" label={t('sharing.optionalExpiry')} name="expiresAt" timezone={timezone}
         defaultValue={initialExpiry} disabled={busy} />
       <div className="dialog-actions">
-        <button type="button" className="chip" onClick={close} disabled={busy}>取消</button>
-        <button className="primary" disabled={busy}>{busy ? '正在保存…' : link ? '保存' : '创建链接'}</button>
+        <button type="button" className="chip" onClick={close} disabled={busy}>{t('common.cancel')}</button>
+        <button className="primary" disabled={busy}>{busy ? t('common.saving') : link ? t('common.save') : t('sharing.create')}</button>
       </div>
     </form>}
   </Dialog>

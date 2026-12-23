@@ -161,16 +161,24 @@ func init() {
 	accountpreferenceDescLibraryNotificationsRead := accountpreferenceFields[9].Descriptor()
 	// accountpreference.DefaultLibraryNotificationsRead holds the default value on creation for the library_notifications_read field.
 	accountpreference.DefaultLibraryNotificationsRead = accountpreferenceDescLibraryNotificationsRead.Default.(int64)
+	// accountpreferenceDescLocale is the schema descriptor for locale field.
+	accountpreferenceDescLocale := accountpreferenceFields[10].Descriptor()
+	// accountpreference.DefaultLocale holds the default value on creation for the locale field.
+	accountpreference.DefaultLocale = accountpreferenceDescLocale.Default.(string)
+	// accountpreferenceDescLocaleVersion is the schema descriptor for locale_version field.
+	accountpreferenceDescLocaleVersion := accountpreferenceFields[11].Descriptor()
+	// accountpreference.DefaultLocaleVersion holds the default value on creation for the locale_version field.
+	accountpreference.DefaultLocaleVersion = accountpreferenceDescLocaleVersion.Default.(int64)
 	// accountpreferenceDescCalendarTimezone is the schema descriptor for calendar_timezone field.
-	accountpreferenceDescCalendarTimezone := accountpreferenceFields[10].Descriptor()
+	accountpreferenceDescCalendarTimezone := accountpreferenceFields[12].Descriptor()
 	// accountpreference.DefaultCalendarTimezone holds the default value on creation for the calendar_timezone field.
 	accountpreference.DefaultCalendarTimezone = accountpreferenceDescCalendarTimezone.Default.(string)
 	// accountpreferenceDescCalendarShowLunar is the schema descriptor for calendar_show_lunar field.
-	accountpreferenceDescCalendarShowLunar := accountpreferenceFields[11].Descriptor()
+	accountpreferenceDescCalendarShowLunar := accountpreferenceFields[13].Descriptor()
 	// accountpreference.DefaultCalendarShowLunar holds the default value on creation for the calendar_show_lunar field.
 	accountpreference.DefaultCalendarShowLunar = accountpreferenceDescCalendarShowLunar.Default.(bool)
 	// accountpreferenceDescCalendarVersion is the schema descriptor for calendar_version field.
-	accountpreferenceDescCalendarVersion := accountpreferenceFields[12].Descriptor()
+	accountpreferenceDescCalendarVersion := accountpreferenceFields[14].Descriptor()
 	// accountpreference.DefaultCalendarVersion holds the default value on creation for the calendar_version field.
 	accountpreference.DefaultCalendarVersion = accountpreferenceDescCalendarVersion.Default.(int64)
 	agentcontextFields := schema.AgentContext{}.Fields()

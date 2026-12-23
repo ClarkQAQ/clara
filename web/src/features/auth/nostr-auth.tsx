@@ -1,9 +1,11 @@
+import { useErrorMessage } from '../../shared/errors/use-error-message'
+import { t } from '../../shared/i18n'
 import { fromJson } from '@bufbuild/protobuf'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { apiURL, authorizedRequest } from '../../shared/api/requests'
 import { browserId } from '../../shared/api/browser-session'
 import { Dialog } from '../../shared/ui/dialog'
-import { DisplayError, checkHttpResponse, errorMessage } from '../../shared/errors/errors'
+import { DisplayError, checkHttpResponse } from '../../shared/errors/errors'
 import { signNostrAuthorization, type NostrCredentials } from './nostr-signing'
 import { LoginResponseSchema } from '../../rpc/cloud/v1/accounts_pb'
 
@@ -40,7 +42,7 @@ export async function nostrLogin(timezone: string, request: NostrRequest) {
 export async function nostrSecurity(action: NostrSecurityAction, request: NostrRequest) {
   const result = await authorizedRequest(apiURL(`/nostr/${action}/begin`), {method: 'POST', signal: requestSignal(request.signal)})
   const {challenge} = await checkHttpResponse(result).json()
-  if (typeof challenge !== 'string' || !challenge) throw new DisplayError('无法开始 Nostr 验证，请重试')
+  if (typeof challenge !== 'string' || !challenge) throw new DisplayError(() => t('auth.nostr.failed'))
   await signedRequest(action, {challenge}, request)
 }
 
@@ -48,8 +50,8 @@ export async function unlinkNostr() {
   checkHttpResponse(await authorizedRequest(apiURL('/nostr/unlink'), {method: 'POST', signal: AbortSignal.timeout(15_000)}))
 }
 
-const methods = [
-  ['extension', '浏览器扩展'], ['remote', '远程签名器'], ['private', '私钥'],
+const methods = () => [
+  ['extension', t('auth.nostr.extension')], ['remote', t('auth.nostr.signer')], ['private', t('auth.nostr.key')],
 ] as const
 
 export function NostrDialog({title, primary, close, action}: {
@@ -57,7 +59,7 @@ export function NostrDialog({title, primary, close, action}: {
 }) {
   const [method, setMethod] = useState<NostrCredentials['method']>('extension')
   const [phase, setPhase] = useState<'signing' | 'submitting'>()
-  const [error, setError] = useState('')
+  const [error, setFailure] = useErrorMessage()
   const [authorization, setAuthorization] = useState('')
   const input = useRef<HTMLInputElement>(null)
   const pending = useRef<{controller: AbortController; submitting: boolean}>(null)
@@ -73,7 +75,7 @@ export function NostrDialog({title, primary, close, action}: {
     pending.current = operation
     const credentials = method === 'extension' ? {method} as const : {method, value: input.current?.value ?? ''}
     if (method === 'private' && input.current) input.current.value = ''
-    setError('')
+    setFailure(undefined)
     setPhase('signing')
     try {
       await action({
@@ -88,7 +90,7 @@ export function NostrDialog({title, primary, close, action}: {
         },
       })
     } catch (reason) {
-      if (!controller.signal.aborted) setError(errorMessage(reason))
+      if (!controller.signal.aborted) setFailure(reason)
     } finally {
       if (pending.current === operation) {
         pending.current = null
@@ -107,19 +109,19 @@ export function NostrDialog({title, primary, close, action}: {
 
   return <Dialog title={title} className="account-security-dialog" close={dismiss} closeDisabled={phase === 'submitting'}>
     <form className="work-form" aria-busy={busy} onSubmit={event => void submit(event)}>
-      <div className="segments" role="group" aria-label="Nostr 签名方式">
-        {methods.map(([id, label]) => <button key={id} type="button" aria-pressed={id === method} disabled={busy}
-          onClick={() => { setMethod(id); setError('') }}>{label}</button>)}
+      <div className="segments" role="group" aria-label={t('auth.nostr.method')}>
+        {methods().map(([id, label]) => <button key={id} type="button" aria-pressed={id === method} disabled={busy}
+          onClick={() => { setMethod(id); setFailure(undefined) }}>{label}</button>)}
       </div>
-      {method !== 'extension' && <label>{method === 'remote' ? '远程签名器连接链接' : 'Nostr 私钥'}
-        <input key={method} ref={input} type="password" placeholder={method === 'remote' ? 'bunker://…' : 'nsec 或十六进制'}
+      {method !== 'extension' && <label>{method === 'remote' ? t('auth.nostr.link') : t('auth.nostr.privateKey')}
+        <input key={method} ref={input} type="password" placeholder={method === 'remote' ? 'bunker://…' : t('auth.nostr.format')}
           autoComplete="off" autoCapitalize="off" spellCheck={false} disabled={busy} required />
       </label>}
-      {authorization && <a className="chip" href={authorization} target="_blank" rel="noopener noreferrer">打开远程签名器授权</a>}
+      {authorization && <a className="chip" href={authorization} target="_blank" rel="noopener noreferrer">{t('auth.nostr.open')}</a>}
       {error && <p className="error" role="alert">{error}</p>}
       <div className="dialog-actions">
-        <button type="button" className="chip" disabled={phase === 'submitting'} onClick={dismiss}>取消</button>
-        <button className="primary" disabled={busy}>{busy ? '正在验证…' : primary}</button>
+        <button type="button" className="chip" disabled={phase === 'submitting'} onClick={dismiss}>{t('common.cancel')}</button>
+        <button className="primary" disabled={busy}>{busy ? t('auth.verifying') : primary}</button>
       </div>
     </form>
   </Dialog>

@@ -1,3 +1,4 @@
+import { locale, t } from '../../../shared/i18n'
 import { useEffect, useState, type Ref } from 'react'
 import type { BillingOverview } from '../../../rpc/cloud/v1/billing_pb'
 import { api } from '../../../shared/api/api'
@@ -8,27 +9,27 @@ import './account-usage.css'
 
 async function loadOverview(signal: AbortSignal) {
   const {overview} = await api.getMyBillingOverview({}, {signal})
-  if (!overview) throw new DisplayError('用量概览不可用')
+  if (!overview) throw new DisplayError(() => t('settings.noUsage'))
   return overview
 }
 
 function remainingLabel(value: number) {
-  return `${value.toLocaleString('zh-CN', {maximumFractionDigits: 1})}%`
+  return `${value.toLocaleString(locale(), {maximumFractionDigits: 1})}%`
 }
 
 export function useSidebarBilling(open: boolean) {
   const [overview, setOverview] = useState<BillingOverview>()
-  const [error, setError] = useState('')
+  const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     const request = new AbortController()
-    setError('')
+    setFailed(false)
     async function refresh() {
       try {
         const value = await loadOverview(request.signal)
-        if (!request.signal.aborted) {setOverview(value);setError('')}
+        if (!request.signal.aborted) {setOverview(value);setFailed(false)}
       } catch {
-        if (!request.signal.aborted) setError('读取失败，请重试')
+        if (!request.signal.aborted) setFailed(true)
       }
     }
     void refresh()
@@ -53,30 +54,30 @@ export function useSidebarBilling(open: boolean) {
     const timeout = setTimeout(() => setAttempt(n => n + 1), Math.min(2147483647, Math.max(1000, delay)))
     return () => clearTimeout(timeout)
   }, [overview])
-  return {overview,error,retry:()=>setAttempt(value=>value+1)}
+  return {overview,error:failed ? t('common.loadFailed') : '',retry:()=>setAttempt(value=>value+1)}
 }
 
 export function UsagePopover({ref, open, manage, billing}: {ref: Ref<HTMLDivElement>; open: boolean; manage: () => void; billing:ReturnType<typeof useSidebarBilling>}) {
   const {overview,error,retry}=billing
   const plan = effectivePlan(overview)
-  return <div ref={ref} id="usage-menu" className="usage-popover" role="group" aria-label="额度"
+  return <div ref={ref} id="usage-menu" className="usage-popover" role="group" aria-label={t('settings.quota')}
     data-open={open} inert={!open}>
     <div className="usage-popover-details">
       <PanelStatus busy={!overview && !error} error={error} refresh={retry} />
       {overview && <>
         <div className="usage-line usage-popover-source">
-          <span>额度来源</span><span>{plan && !plan.balanceOnly ? planLabel(overview) : '账户余额'}</span>
+          <span>{t('settings.quotaSource')}</span><span>{plan && !plan.balanceOnly ? planLabel(overview) : t('app.balance')}</span>
         </div>
         <div className="usage-popover-values">
-          {plan?.unlimited && <div className="usage-line"><span>套餐额度</span><span>不限</span></div>}
+          {plan?.unlimited && <div className="usage-line"><span>{t('settings.planQuota')}</span><span>{t('library.unlimited')}</span></div>}
           {plan?.windows.map((window, index) => <div className="usage-line" key={index}>
-            <span>{window.name}</span><span>剩余 {remainingLabel(window.remainingPercent)}</span>
+            <span>{window.name}</span><span>{t('settings.remaining', { amount: remainingLabel(window.remainingPercent) })}</span>
           </div>)}
-          <div className="usage-line"><span>余额</span><span>{billingBalanceLabel(overview.balance, overview.currency)}</span></div>
+          <div className="usage-line"><span>{t('settings.balance')}</span><span>{billingBalanceLabel(overview.balance, overview.currency)}</span></div>
         </div>
       </>}
     </div>
     <hr />
-    <button type="button" className="nav-row" onClick={manage}>使用情况</button>
+    <button type="button" className="nav-row" onClick={manage}>{t('settings.usage')}</button>
   </div>
 }

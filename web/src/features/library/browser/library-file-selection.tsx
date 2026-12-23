@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { ArrowRight, Download, MoreHorizontal, X } from 'lucide-react'
 import { api } from '../../../shared/api/api'
@@ -18,13 +19,13 @@ export function useFileDeletion(target: (id: string) => DeleteTarget | undefined
   const [ids, setIds] = useState(() => new Set<string>())
   const [busy, setBusy] = useState(false)
   const [action, setAction] = useState<ConfirmActionOptions>()
-  const [status, setStatus] = useState('')
+  const [trashed, setTrashed] = useState(false)
   const pending = useRef(false)
   const focusCheckbox = useRef<HTMLInputElement>(null)
   const selected = Array.from(ids).flatMap(id => target(id) ?? [])
 
   function toggle(id: string, checked?: boolean) {
-    setStatus('')
+    setTrashed(false)
     setIds((current) => {
       const next = new Set(current)
       if (checked ?? !current.has(id)) next.add(id)
@@ -42,14 +43,14 @@ export function useFileDeletion(target: (id: string) => DeleteTarget | undefined
 
   function clear() {
     setIds(new Set())
-    setStatus('')
+    setTrashed(false)
   }
 
   async function remove(targets: DeleteTarget[]) {
     if (pending.current || targets.length === 0) return
     pending.current = true
     setBusy(true)
-    setStatus('')
+    setTrashed(false)
     try {
       await api.deleteFiles({ files: targets })
       setIds((current) => {
@@ -57,7 +58,7 @@ export function useFileDeletion(target: (id: string) => DeleteTarget | undefined
         for (const file of targets) next.delete(file.id)
         return next
       })
-      setStatus('已移到回收站')
+      setTrashed(true)
       await refresh()
     } finally {
       pending.current = false
@@ -68,11 +69,11 @@ export function useFileDeletion(target: (id: string) => DeleteTarget | undefined
   function confirm(targets: DeleteTarget[]) {
     const includesFolders = targets.some((file) => file.recursive)
     setAction({
-      title: '移到回收站',
+      title: t('knowledge.trash'),
       description: includesFolders
-        ? `将所选 ${targets.length} 项移到回收站？所选文件夹中的内容也会被移入回收站。`
-        : `将所选 ${targets.length} 个文件移到回收站？`,
-      label: '移到回收站',
+        ? t('library.trashItemsWarning', { count: targets.length })
+        : t('library.trashFiles', { count: targets.length }),
+      label: t('knowledge.trash'),
       danger: true,
       run: () => remove(targets),
     })
@@ -83,7 +84,7 @@ export function useFileDeletion(target: (id: string) => DeleteTarget | undefined
     selected,
     busy,
     action,
-    status,
+    status: trashed ? t('library.trashed') : '',
     clear,
     toggle,
     retain,
@@ -123,32 +124,32 @@ export function FileSelectionActions({ selection, clear, startChat, starting, ch
 
   return (
     <div className="library-file-selection-region" ref={region}>
-      <div className="library-file-selection" role="group" aria-label="所选项目">
-        <span role="status">已选择 {selected.length} 项</span>
+      <div className="library-file-selection" role="group" aria-label={t('library.selection.title')}>
+        <span role="status">{t('library.selection.count', { count: selected.length })}</span>
         <button type="button" className="primary inline" disabled={busy} onClick={startChat}>
           <ComposeIcon aria-hidden="true" />
-          开始聊天
+          {t('library.startChat')}
         </button>
         <button type="button" className="chip" disabled={busy || downloading} onClick={download}>
-          <Download aria-hidden="true" />导出压缩包
+          <Download aria-hidden="true" />{t('library.export')}
         </button>
         {!chatOnly && <>
           <button type="button" className="chip danger" disabled={busy || downloading} onClick={() => selection.confirm(selected)}>
             <TrashIcon aria-hidden="true" />
-            移到回收站
+            {t('knowledge.trash')}
           </button>
-          <TooltipButton className="icon" label="更多操作" side="above" aria-haspopup="menu" aria-expanded={!!menu}
+          <TooltipButton className="icon" label={t('library.more')} side="above" aria-haspopup="menu" aria-expanded={!!menu}
             disabled={busy} onClick={event => setMenu(menu ? undefined : event.currentTarget)}>
             <MoreHorizontal aria-hidden="true" />
           </TooltipButton>
         </>}
-        <TooltipButton className="icon" label="清除选择" side="above" disabled={busy} onClick={clear}>
+        <TooltipButton className="icon" label={t('library.clear')} side="above" disabled={busy} onClick={clear}>
           <X aria-hidden="true" />
         </TooltipButton>
       </div>
-      {!chatOnly && menu && <SidebarMenu anchor={menu} label="所选项目的更多操作" compact preferAbove align="end"
+      {!chatOnly && menu && <SidebarMenu anchor={menu} label={t('library.selection.actions')} compact preferAbove align="end"
         close={() => setMenu(undefined)} items={[{
-          id: 'move', label: '移动', icon: <ArrowRight aria-hidden="true" />,
+          id: 'move', label: t('library.move'), icon: <ArrowRight aria-hidden="true" />,
           action: () => {
             setMenu(undefined)
             menu.focus({preventScroll: true})

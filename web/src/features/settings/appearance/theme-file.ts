@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { toJson } from '@bufbuild/protobuf'
 import { AppearanceSettingsSchema, type AppearanceSettings } from '../../../rpc/cloud/v1/preferences_pb'
 import { DisplayError } from '../../../shared/errors/errors'
@@ -17,12 +18,12 @@ export function exportTheme(appearance: AppearanceSettings) {
 }
 
 export async function importTheme(file: File) {
-  if (file.size > 65536) throw new DisplayError('外观配置文件不能超过 64 KB')
+  if (file.size > 65536) throw new DisplayError(() => t('settings.profileSize'))
   const data = JSON.parse(await file.text())
   if (
     data.version !== 1 ||
     Object.keys(data).some((key) => !['version', 'appearance'].includes(key))
   )
-    throw new DisplayError('不支持的外观配置版本或格式')
+    throw new DisplayError(() => t('settings.profileInvalid'))
   return parseAppearance(data.appearance)
 }

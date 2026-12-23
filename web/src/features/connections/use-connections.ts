@@ -1,7 +1,7 @@
+import { useErrorMessage } from '../../shared/errors/use-error-message'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { DesktopDevice, Device, ListDevicesResponse } from '../../rpc/cloud/v1/workspace_pb'
 import { api } from '../../shared/api/api'
-import { errorMessage } from '../../shared/errors/errors'
 
 type ConnectionClient = Pick<typeof api, 'listDevices' | 'putDevice' | 'setDeviceEnabled' | 'deleteDevice'
   | 'probeDevice' | 'createSSHKey' | 'deleteSSHKey' | 'renameDesktopDevice' | 'setDesktopDeviceEnabled' | 'revokeSession'>
@@ -27,7 +27,7 @@ export function useConnections(accountId?: string) {
   const request = useRef<AbortController>(undefined)
   const changing = useRef(false)
   const [snapshot, setSnapshot] = useState<ListDevicesResponse>()
-  const [issue, setIssue] = useState('')
+  const [issue, setIssue] = useErrorMessage()
   const [loading, setLoading] = useState(true)
   const [operation, setOperation] = useState('')
 
@@ -37,15 +37,15 @@ export function useConnections(accountId?: string) {
     request.current = controller
     if (!quiet) {
       setLoading(true)
-      setIssue('')
+      setIssue(undefined)
     }
     try {
       const list = await client.listDevices({}, { signal: controller.signal })
       if (controller.signal.aborted || (quiet && changing.current)) return
       setSnapshot(list)
-      setIssue('')
+      setIssue(undefined)
     } catch (reason) {
-      if (!controller.signal.aborted) setIssue(errorMessage(reason))
+      if (!controller.signal.aborted) setIssue(reason)
     } finally {
       if (!controller.signal.aborted) setLoading(false)
     }

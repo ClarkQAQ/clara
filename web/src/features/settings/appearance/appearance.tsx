@@ -1,8 +1,10 @@
+import { useErrorMessage } from '../../../shared/errors/use-error-message'
+import { t } from '../../../shared/i18n'
 import { create } from '@bufbuild/protobuf'
 import { RotateCcw } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import { AppearanceSettingsSchema, type AppearanceProfile, type AppearanceSettings } from '../../../rpc/cloud/v1/preferences_pb'
-import { DisplayError, errorMessage } from '../../../shared/errors/errors'
+import { DisplayError } from '../../../shared/errors/errors'
 import { activeProfile, defaultAppearance } from '../../../shared/preferences/appearance'
 import { usePreferences } from '../../../shared/preferences/preferences-context'
 import { Switch } from '../../../shared/ui/form-controls'
@@ -15,7 +17,7 @@ export function Appearance() {
   const { appearance, setAppearance, mode, ready } = usePreferences()
   const id = useId()
   const [editing, setEditing] = useState<'light' | 'dark'>(mode)
-  const [issue, setIssue] = useState('')
+  const [issue, setIssue] = useErrorMessage()
   const upload = useRef<HTMLInputElement>(null)
   const target = appearance.separateModes ? editing : mode
   const profile = activeProfile(appearance, target)
@@ -41,11 +43,11 @@ export function Appearance() {
       <ThemeSettings appearance={appearance} target={target} setEditing={setEditing}
         profile={profile} patch={patch} change={change} separate={separate} upload={() => upload.current?.click()} />
 
-      <SettingsGroup title="字号与对比度">
+      <SettingsGroup title={t('settings.fontAndContrast')}>
         {([
-          ['interfaceSize', '界面字号', 12, 20],
-          ['contentSize', '内容字体大小', 12, 24],
-          ['codeSize', '代码字体大小', 10, 20],
+          ['interfaceSize', t('settings.interfaceSize'), 12, 20],
+          ['contentSize', t('settings.contentSize'), 12, 24],
+          ['codeSize', t('settings.codeSize'), 10, 20],
         ] as const).map(([key, label, min, max]) => (
           <SettingRow key={key} label={label} controlId={`${id}-${key}`}>
             <span className="number-field">
@@ -65,7 +67,7 @@ export function Appearance() {
             </span>
           </SettingRow>
         ))}
-        <SettingRow label="对比度" controlId={id + '-contrast'}>
+        <SettingRow label={t('settings.contrast')} controlId={id + '-contrast'}>
           <span className="contrast-control">
             <input
               id={id + '-contrast'}
@@ -81,43 +83,43 @@ export function Appearance() {
         </SettingRow>
       </SettingsGroup>
 
-      <SettingsGroup title="显示与动效">
-        <SettingRow label="减少动态效果">
+      <SettingsGroup title={t('settings.display')}>
+        <SettingRow label={t('settings.reducedMotion')}>
           <Segments
-            label="减少动态效果"
+            label={t('settings.reducedMotion')}
             value={appearance.reducedMotion}
             options={[
-              ['system', '系统'],
-              ['on', '开启'],
-              ['off', '关闭'],
+              ['system', t('settings.system')],
+              ['on', t('settings.on')],
+              ['off', t('settings.off')],
             ]}
             change={(reducedMotion) => change({ reducedMotion })}
           />
         </SettingRow>
-        <SettingRow label="智能标点" controlId={id + '-punctuation'}>
+        <SettingRow label={t('settings.punctuation')} controlId={id + '-punctuation'}>
           <Switch
             id={id + '-punctuation'}
-            label="智能标点"
+            label={t('settings.punctuation')}
             visuallyHiddenLabel
             checked={appearance.smartPunctuation}
             onChange={(event) => change({ smartPunctuation: event.target.checked })}
           />
         </SettingRow>
-        <SettingRow label="页面全宽显示" controlId={id + '-width'}>
+        <SettingRow label={t('settings.fullWidth')} controlId={id + '-width'}>
           <Switch
             id={id + '-width'}
-            label="页面全宽显示"
+            label={t('settings.fullWidth')}
             visuallyHiddenLabel
             checked={appearance.fullWidth}
             onChange={(event) => change({ fullWidth: event.target.checked })}
           />
         </SettingRow>
-        <SettingRow label="差异标记">
+        <SettingRow label={t('settings.diff')}>
           <Segments
-            label="差异标记"
+            label={t('settings.diff')}
             value={appearance.diffStyle}
             options={[
-              ['color', '颜色'],
+              ['color', t('settings.color')],
               ['sign', '+/−'],
             ]}
             change={(diffStyle) => change({ diffStyle })}
@@ -129,11 +131,11 @@ export function Appearance() {
         className="plain appearance-reset"
         onClick={() => {
           setAppearance(defaultAppearance())
-          setIssue('')
+          setIssue(undefined)
         }}
       >
         <RotateCcw />
-        恢复默认外观
+        {t('settings.resetAppearance')}
       </button>
       {issue && (
         <p className="error" role="alert">
@@ -145,16 +147,16 @@ export function Appearance() {
         type="file"
         accept=".json,application/json"
         hidden
-        aria-label="外观配置文件"
+        aria-label={t('settings.profile')}
         onChange={async (event) => {
           const file = event.target.files?.[0]
           event.target.value = ''
           if (!file) return
           try {
             setAppearance(await importTheme(file))
-            setIssue('')
+            setIssue(undefined)
           } catch (reason) {
-            setIssue(reason instanceof DisplayError ? errorMessage(reason) : '无法导入外观配置')
+            setIssue(reason instanceof DisplayError ? reason : new DisplayError(() => t('settings.importError')))
           }
         }}
       />

@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { Suspense, useContext, useEffect, useId, useRef, useState, type MouseEvent } from 'react'
 import {
   Download, File, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, Folder, Presentation,
@@ -33,13 +34,13 @@ function fileIcon(kind: FilePreviewKind | undefined) {
 function FileFacts({file, grant, id}: {file: PreviewFile; grant?: FilePreviewGrant; id?: string}) {
   const size = file.directory ? undefined : grant?.size ?? file.size
   return <span id={id} className="file-preview-facts">
-    <span>{file.directory ? '文件夹' : fileTypeLabel(file.name, grant?.contentType ?? file.mime)}</span>
+    <span>{file.directory ? t('documents.folder') : fileTypeLabel(file.name, grant?.contentType ?? file.mime)}</span>
     {size !== undefined && <span>{formatBytes(BigInt(size))}</span>}
   </span>
 }
 
 function PreviewDownloadButton({name, run, report}: {name: string; run: () => Promise<void>; report: Report}) {
-  return <TooltipButton className="icon" label={'下载 ' + name} tooltip="下载" side="above"
+  return <TooltipButton className="icon" label={t('documents.downloadNamed', { name })} tooltip={t('documents.download')} side="above"
     onClick={() => void run().catch(report)}><Download aria-hidden="true" /></TooltipButton>
 }
 
@@ -65,16 +66,16 @@ export function ReadOnlyFilePreview({file, load}: {
     })
     return () => request.abort()
   }, [load, attempt])
-  const retry = <PreviewError message="无法加载文件预览" retry={() => setAttempt(value => value + 1)} />
+  const retry = <PreviewError message={t('documents.previewError')} retry={() => setAttempt(value => value + 1)} />
   if (failed) return retry
-  if (!content) return <p role="status">正在加载预览…</p>
+  if (!content) return <p role="status">{t('documents.loadingPreview')}</p>
   const kind = filePreviewKind(content.grant.contentType)
   return <FilePreviewBoundary key={attempt} fallback={retry}>
     {isMediaPreview(kind)
       ? <FileMedia file={file} kind={kind} grant={content.grant} renew={load} onError={() => setFailed(true)} />
-      : kind && content.data ? <Suspense fallback={<p role="status">正在打开文件…</p>}>
+      : kind && content.data ? <Suspense fallback={<p role="status">{t('documents.opening')}</p>}>
           <FileFormatContent kind={kind} data={content.data} name={file.name} editable={false} onDraft={() => {}} />
-        </Suspense> : <p className="subtle" role="status">{content.error || '无法预览此文件'}</p>}
+        </Suspense> : <p className="subtle" role="status">{content.error || t('documents.unsupportedFile')}</p>}
   </FilePreviewBoundary>
 }
 
@@ -124,10 +125,10 @@ export function FileAttachment({file, canvasId, report}: {file: PreviewFile; can
   }, [file.path, file.name, file.mime, file.directory, visible, canvasId, attempt])
 
   if (canvasId) {
-    const status = grantFailed ? <PreviewError message="无法加载文件预览" retry={() => {
+    const status = grantFailed ? <PreviewError message={t('documents.previewError')} retry={() => {
       setGrantFailed(false)
       setAttempt(value => value + 1)
-    }} /> : content && <span role="status">{content.error || (html === '' ? '空文件' : '无法预览此文件')}</span>
+    }} /> : content && <span role="status">{content.error || (html === '' ? t('documents.emptyFile') : t('documents.unsupportedFile'))}</span>
     return <div className="message-html" ref={container}>
       <HTMLCard title={file.name} source={html || undefined} status={status} report={report}
         attachment={{id: canvasId, open: () => void openLibraryFilePath(file.path).catch(report),
@@ -149,16 +150,16 @@ export function FileAttachment({file, canvasId, report}: {file: PreviewFile; can
     <span className="message-file-details"><span className="file-preview-name">{file.name}</span><FileFacts file={file} grant={grant} id={facts} /></span>
   </>
   const fileCard = <div className="message-file-card">
-    <button type="button" className="message-file-details-row" aria-label={(file.directory ? '打开文件夹 ' : '预览 ') + file.name}
+    <button type="button" className="message-file-details-row" aria-label={(file.directory ? t('documents.openFolder') : t('documents.previewPrefix')) + file.name}
       aria-describedby={facts} title={file.name} onClick={view}>{fileDetails}</button>
   </div>
 
   return <div className="message-file" data-sticker={image && file.sendType === 'sticker' || undefined} ref={container}>
     {image ? (
-      <button type="button" className="file-image-open" aria-label={'预览 ' + file.name} onClick={view}>
+      <button type="button" className="file-image-open" aria-label={t('documents.preview', { name: file.name })} onClick={view}>
         {grant && !mediaFailed ? <FileMedia file={file} kind="image" grant={grant} onError={() => setMediaFailed(true)} /> :
           <span className="file-image-placeholder">
-            <FileImage aria-hidden="true" />{mediaFailed || grantFailed ? '无法预览图片' : '预览图片'}
+            <FileImage aria-hidden="true" />{mediaFailed || grantFailed ? t('documents.imagePreviewError') : t('documents.imagePreview')}
           </span>}
       </button>
     ) : grant && isMediaPreview(kind) && !mediaFailed ?

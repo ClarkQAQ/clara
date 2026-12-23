@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { NostrAdmission, type RuntimeSettings } from '../../../rpc/cloud/v1/runtime_settings_pb'
 import { api } from '../../../shared/api/api'
 import { DisplayError } from '../../../shared/errors/errors'
@@ -9,7 +10,7 @@ const millisecond = 1000000n
 
 export function completeSettings(settings?: RuntimeSettings) {
   if (!settings?.account || !settings.agent?.tickInterval || settings.agent.tickEnabled === undefined || !settings.storage) {
-    throw new DisplayError('运行设置响应不完整')
+    throw new DisplayError(() => t('admin.settings.incomplete'))
   }
   return {
     revision: settings.revision, account: settings.account,
@@ -38,14 +39,14 @@ export function runtimePatch(section: RuntimeSection, form: FormData) {
       nostrAdmission: form.has('nostrAdmission') ? Number(field(form, 'nostrAdmission')) as NostrAdmission : undefined,
     },
     agent: {
-      maxConcurrentTurns: settingInteger(field(form, 'maxConcurrentTurns'), '部署并发轮数', 1n),
-      quotaConcurrentTurns: settingInteger(field(form, 'quotaConcurrentTurns'), '账号并发轮数', 0n),
+      maxConcurrentTurns: settingInteger(field(form, 'maxConcurrentTurns'), t('admin.settings.concurrentTotal'), 1n),
+      quotaConcurrentTurns: settingInteger(field(form, 'quotaConcurrentTurns'), t('admin.settings.concurrentAccount'), 0n),
       tickEnabled: form.has('tickEnabled'),
-      tickInterval: durationSetting(form, 'tickInterval', '心跳间隔', millisecond),
+      tickInterval: durationSetting(form, 'tickInterval', t('admin.settings.interval'), millisecond),
     },
     storage: {
-      maxFileBytes: byteSizeSetting(form, 'maxFileBytes', '单文件上限', 1n),
-      trashRetention: durationSetting(form, 'trashRetention', '回收站保留时长', millisecond),
+      maxFileBytes: byteSizeSetting(form, 'maxFileBytes', t('admin.settings.fileLimit'), 1n),
+      trashRetention: durationSetting(form, 'trashRetention', t('admin.settings.trash'), millisecond),
     },
   }
 }

@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { DisplayError } from '../../shared/errors/errors'
 import { api } from '../../shared/api/api'
 import { settingsPath, workspaceReturnPath, type SettingsSection } from '../settings/settings-route'
@@ -10,7 +11,7 @@ export function supportsPasskeys(origin: string) {
 }
 
 function credentialJSON(value: Credential | null) {
-  if (!(value instanceof PublicKeyCredential)) throw new DisplayError('未获取到通行密钥，请重试')
+  if (!(value instanceof PublicKeyCredential)) throw new DisplayError(() => t('auth.passkey.missing'))
   return JSON.stringify(value.toJSON())
 }
 
@@ -30,9 +31,9 @@ export async function assertPasskey(purpose: 'login' | 'reauth') {
 
 export function passkeyError(reason: unknown) {
   if (!(reason instanceof DOMException)) return undefined
-  if (reason.name === 'NotAllowedError' || reason.name === 'AbortError') return '通行密钥操作已取消或超时，请重试'
-  if (reason.name === 'InvalidStateError') return '此通行密钥已添加，请选择另一项'
-  if (reason.name === 'SecurityError' || reason.name === 'NotSupportedError') return '此浏览器或站点地址无法使用通行密钥'
+  if (reason.name === 'NotAllowedError' || reason.name === 'AbortError') return t('auth.passkey.timeout')
+  if (reason.name === 'InvalidStateError') return t('auth.passkey.duplicate')
+  if (reason.name === 'SecurityError' || reason.name === 'NotSupportedError') return t('auth.passkey.unsupported')
 }
 
 export type SecurityTask =
@@ -119,7 +120,7 @@ export function readSecurityReturn(): SecurityReturn | undefined {
 
 export function openOIDC(authorizationURL: string, pending?: SecurityReturn['pending']) {
   const url = new URL(authorizationURL)
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new DisplayError('第三方登录地址无效')
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new DisplayError(() => t('auth.invalidProvider'))
   if (pending) sessionStorage.setItem(pendingVerificationKey, JSON.stringify(pending))
   else sessionStorage.removeItem(pendingVerificationKey)
   const workspaceReturn = workspaceReturnPath(history.state?.workspaceReturn, location.origin)

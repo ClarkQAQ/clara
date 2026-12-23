@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type SyntheticEvent } from 'react'
 import { Pause, Play } from 'lucide-react'
 import { prepareDownload, prepareFilePreview, type FilePreviewGrant, type ImagePreview } from '../../../shared/api/transfers'
@@ -76,7 +77,7 @@ function AudioPlayer({ name, source, onPreview, onError, onMetadata, onActivity 
       setPlaying(true)
       onActivity(event)
     }} onPause={event => {setPlaying(false); onActivity(event)}} onEnded={event => {setPlaying(false); onActivity(event)}} onError={onError} />
-    <button type="button" className="file-audio-play" onClick={() => togglePlayback(audio.current)} aria-label={playing ? '暂停音频' : '播放音频'}>
+    <button type="button" className="file-audio-play" onClick={() => togglePlayback(audio.current)} aria-label={playing ? t('documents.pauseAudio') : t('documents.playAudio')}>
       {playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
     </button>
     <div className="file-audio-progress">
@@ -87,7 +88,7 @@ function AudioPlayer({ name, source, onPreview, onError, onMetadata, onActivity 
             style={{height: `${15 + peak * 85}%`}} />)}
         </div> : <div className="file-audio-track" aria-hidden="true" />}
         <input type="range" min="0" max={duration || 1} step="any" value={duration ? Math.min(current, duration) : 0}
-          aria-label="音频进度" aria-valuetext={`${mediaTime(current)} / ${mediaTime(duration)}`} disabled={!duration}
+          aria-label={t('documents.audioProgress')} aria-valuetext={`${mediaTime(current)} / ${mediaTime(duration)}`} disabled={!duration}
           onChange={event => {
             const time = Number(event.target.value)
             if (audio.current) audio.current.currentTime = time
@@ -108,7 +109,7 @@ export function FileMediaContent({name, kind, source, onPreview, onError, onMeta
   onMetadata?: FileMediaPlaybackEvents['onMetadata']; onActivity?: FileMediaPlaybackEvents['onActivity']
 }) {
   if (kind === 'audio') return <AudioPlayer name={name} source={source} onPreview={onPreview} onError={onError} onMetadata={onMetadata} onActivity={onActivity} />
-  if (kind === 'video') return <Suspense fallback={<div className="file-video-player" role="status" aria-label="正在加载视频播放器" />}>
+  if (kind === 'video') return <Suspense fallback={<div className="file-video-player" role="status" aria-label={t('documents.loadingPlayer')} />}>
     <VideoAttachmentPlayer name={name} src={source.url} onPreview={onPreview} onError={onError} onMetadata={onMetadata} onActivity={onActivity} />
   </Suspense>
 

@@ -126,6 +126,7 @@
   min-width: 0;
   max-width: 100%;
 }
+.setting-row .settings-row-controls > select { max-width: 100%; }
 .settings-row[data-stacked] {
   align-items: stretch;
   flex-direction: column;

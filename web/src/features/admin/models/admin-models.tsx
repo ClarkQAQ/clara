@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { useState } from 'react'
 import type { ManagedModel } from '../../../rpc/cloud/v1/models_pb'
 import { api } from '../../../shared/api/api'
@@ -20,9 +21,9 @@ function ActiveUpstream({model,refresh}: {model:ManagedModel;refresh:()=>Promise
   return <div className="active-upstream">
     <span>
       <AdminText>{active.upstreamModel}</AdminText>
-      <small><AdminText>{[model.activeTarget?.channelName||active.channelName,model.activeTarget?.keyName].filter(Boolean).join(' · ') || '当前上游不可用'}</AdminText></small>
+      <small><AdminText>{[model.activeTarget?.channelName||active.channelName,model.activeTarget?.keyName].filter(Boolean).join(' · ') || t('admin.model.upstreamUnavailable')}</AdminText></small>
     </span>
-    <AsyncSelect compact label={'切换 '+(model.displayName||model.id)+' 的当前上游'} placeholder="切换当前上游"
+    <AsyncSelect compact label={t('admin.model.switchFor', {name: model.displayName || model.id})} placeholder={t('admin.model.switch')}
       disabled={busy} selected={model.activeTarget} sourceKey={model.id+':'+model.revision} load={routingOptions('targets',model.id)} change={option=>{
         if(option.candidate===undefined)return
         setBusy(true)
@@ -39,33 +40,33 @@ export function Models({heading}: {heading: AdminHeading}) {
   return <>
     {heading(<>
       <AdminRefreshButton refresh={() => void panel.refresh()} />
-      <button type="button" className="primary" disabled={!panel.data} onClick={() => setEdit('new')}><PlusIcon aria-hidden="true" />新建模型</button>
+      <button type="button" className="primary" disabled={!panel.data} onClick={() => setEdit('new')}><PlusIcon aria-hidden="true" />{t('admin.model.new')}</button>
     </>)}
     <PanelStatus {...panel} />
-    {panel.data && <DataTable variant="workspace" label="模型列表" columns={['模型','可见性','当前上游','切换方式','价格','操作']} rows={panel.data.models.map(model=>{
+    {panel.data && <DataTable variant="workspace" label={t('admin.model.list')} columns={['column.model','column.visibility','column.upstream','column.switching','column.price','column.actions']} rows={panel.data.models.map(model=>{
       const cycleCount = model.price?.weeklySchedule?.rules.length ?? 0
       const name = model.displayName || model.id
       return {id:model.id,cells:[
         <AdminEntityButton label={name} detail={model.id} onClick={() => setEdit(model)} />,
-        <StatusLabel>{[model.apiEnabled ? 'API' : '', model.internalEnabled ? '应用内' : '', model.subscriptionOnly && (model.apiEnabled || model.internalEnabled) ? '需要订阅档位' : ''].filter(Boolean).join('、') || '隐藏'}</StatusLabel>,
-        <ActiveUpstream model={model} refresh={panel.refresh} />,model.automatic?'故障自动切换':'手动',
+        <StatusLabel>{[model.apiEnabled ? 'API' : '', model.internalEnabled ? t('admin.model.inApp') : '', model.subscriptionOnly && (model.apiEnabled || model.internalEnabled) ? t('admin.model.subscriptionRequired') : ''].filter(Boolean).join(t('shared.listSeparator')) || t('admin.model.hidden')}</StatusLabel>,
+        <ActiveUpstream model={model} refresh={panel.refresh} />,model.automatic?t('admin.model.failover'):t('admin.model.manual'),
         model.price ? <div className="model-price-summary">
-          <AdminText>{model.price.name || '默认价格'}</AdminText>
+          <AdminText>{model.price.name || t('admin.pricing.default')}</AdminText>
           <small>{model.price.input} / {model.price.output} {model.price.currency}</small>
-          <small>每百万输入 / 输出 token</small>
-          {cycleCount > 0 && <small>{cycleCount} 个计价区间</small>}
+          <small>{t('admin.model.pricing')}</small>
+          {cycleCount > 0 && <small>{t('admin.model.periods', {count: cycleCount})}</small>}
         </div> : '—',
-        <RowActions label={`${name}的操作`} items={[
-          {id: 'edit', label: '编辑', icon: <EditIcon aria-hidden="true" />, action: () => setEdit(model)},
-          {id: 'delete', label: '删除', icon: <TrashIcon aria-hidden="true" />, danger: true, separated: true,
+        <RowActions label={t('admin.actions', {name})} items={[
+          {id: 'edit', label: t('common.edit'), icon: <EditIcon aria-hidden="true" />, action: () => setEdit(model)},
+          {id: 'delete', label: t('common.delete'), icon: <TrashIcon aria-hidden="true" />, danger: true, separated: true,
             action: () => setRemove(model)},
         ]} />,
       ]}
     })} />}
     {edit && panel.data && <ModelEditor defaults={panel.data.defaultLimits} value={edit==='new'?undefined:edit} currency={panel.data.billingCurrency} close={()=>setEdit(undefined)} refresh={panel.refresh} />}
     {remove && <ConfirmAction close={() => setRemove(undefined)} action={{
-      title: '删除模型', label: '删除模型', danger: true,
-      description: <p>删除 {remove.displayName || remove.id}？引用此模型的客户端需要重新选择。</p>,
+      title: t('admin.model.delete'), label: t('admin.model.delete'), danger: true,
+      description: <p>{t('admin.model.confirmDelete', {name: remove.displayName || remove.id})}</p>,
       run: async () => {
         await api.deleteManagedModel({id: remove.id})
         await panel.refresh()

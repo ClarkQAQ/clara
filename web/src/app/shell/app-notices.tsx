@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { CircleCheck, CircleX, CloudOff, Info, RefreshCw, WifiOff } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ConfirmAction, Dialog } from '../../shared/ui/dialog'
@@ -11,15 +12,15 @@ type Notice = 'offline' | 'unreachable' | 'update' | 'failed'
 type Feedback = 'connected' | 'current' | 'busy'
 
 const notices = {
-  offline: {title: '网络已断开', icon: WifiOff},
-  unreachable: {title: '服务器暂不可达', icon: CloudOff},
-  update: {title: '有新版本可用', icon: RefreshCw},
-  failed: {title: '更新失败', icon: CircleX},
+  offline: {get title() { return t('app.offline') }, icon: WifiOff},
+  unreachable: {get title() { return t('app.unreachable') }, icon: CloudOff},
+  update: {get title() { return t('app.update.available') }, icon: RefreshCw},
+  failed: {get title() { return t('app.update.error') }, icon: CircleX},
 }
 const feedback = {
-  connected: '已恢复连接',
-  current: '已是最新版本',
-  busy: '请等待当前操作完成后重试',
+  get connected() { return t('app.reconnected') },
+  get current() { return t('app.update.current') },
+  get busy() { return t('app.update.busy') },
 }
 
 export function connectionNotice(previous: Connection, status: Reachability): Connection {
@@ -118,36 +119,36 @@ export function AppNotices() {
   }
 
   const pending = applyStatus === 'applying' || checkStatus === 'checking'
-  const resetMessage = unregisterStatus === 'done' ? '已注销，联网后重新打开 Clara' :
-    unregisterStatus === 'failed' ? '注销失败' : unregisterStatus === 'cache-failed' ? '部分离线缓存清理失败' : undefined
+  const resetMessage = unregisterStatus === 'done' ? t('app.worker.removed') :
+    unregisterStatus === 'failed' ? t('app.worker.failed') : unregisterStatus === 'cache-failed' ? t('app.worker.cacheFailed') : undefined
   const retryReset = unregisterStatus === 'failed' || unregisterStatus === 'cache-failed'
   const disconnected = displayed === 'offline' || displayed === 'unreachable'
   const Icon = displayed && notices[displayed].icon
   const ToastIcon = toast === 'busy' ? Info : CircleCheck
 
   return <>
-    {confirmReset && <ConfirmAction action={{title: '注销 Service Worker',
-      description: '注销会删除 Clara 的离线缓存。重新打开 Clara 需要联网。', label: '注销', danger: true, run: unregister}}
+    {confirmReset && <ConfirmAction action={{title: t('app.worker.title'),
+      description: t('app.worker.warning'), label: t('app.worker.action'), danger: true, run: unregister}}
       close={() => setConfirmReset(false)} />}
     {!blocked && displayed && Icon && <Dialog className={'confirmation-dialog app-notice' + (notice ? '' : ' closing')}
       title={notices[displayed].title} titleIcon={<Icon aria-hidden="true" />} initialFocus={cancel} close={close}
-      description={displayed === 'update' ? '更新会重新加载页面。' : undefined}>
+      description={displayed === 'update' ? t('app.update.restart') : undefined}>
       {disconnected && resetMessage && <p className="subtle" role="status">{resetMessage}</p>}
       <div className="dialog-actions">
         {disconnected && canUnregister && unregisterStatus !== 'done' &&
           <button type="button" className="plain reset-worker" disabled={unregisterStatus === 'running'}
             onClick={() => retryReset ? void unregister() : setConfirmReset(true)}>
-            {unregisterStatus === 'running' ? '正在注销…' : unregisterStatus === 'cache-failed' ? '重试清理' :
-              retryReset ? '重试注销' : '注销 Service Worker'}
+            {unregisterStatus === 'running' ? t('app.worker.removing') : unregisterStatus === 'cache-failed' ? t('app.worker.retryCache') :
+              retryReset ? t('app.worker.retry') : t('app.worker.title')}
           </button>}
         <button ref={cancel} type="button" className={displayed === 'offline' ? 'primary' : 'chip'} onClick={close}>
-          {displayed === 'update' ? '稍后' : displayed === 'offline' ? '知道了' : '取消'}
+          {displayed === 'update' ? t('app.later') : displayed === 'offline' ? t('app.dismiss') : t('common.cancel')}
         </button>
         {displayed === 'unreachable' && <button type="button" className="primary" onClick={retry} disabled={checking}>
-          {checking ? '正在连接…' : '重试连接'}
+          {checking ? t('app.connecting') : t('app.reconnect')}
         </button>}
         {!disconnected && <button type="button" className="primary" onClick={update} disabled={!notice || pending}>
-          {pending ? '正在更新…' : displayed === 'failed' ? '重试' : '立即更新'}
+          {pending ? t('app.update.installing') : displayed === 'failed' ? t('common.retry') : t('app.update.now')}
         </button>}
       </div>
     </Dialog>}

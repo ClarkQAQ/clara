@@ -1,3 +1,5 @@
+import { rich, t } from '../../shared/i18n'
+import { LanguageSelect } from '../../shared/i18n/language-select'
 import React, { useCallback, useEffect, useState } from 'react'
 import { KeyRound } from 'lucide-react'
 import { Code, ConnectError } from '@connectrpc/connect'
@@ -69,7 +71,8 @@ export function Login({onLogin, notice, inviteToken, initialMfaChallenge, cancel
     })
     return () => controller.abort()
   }, [methodsAttempt, probeServer, report])
-  const [error, setError] = useState('')
+  const [failure, setFailure] = useState<{reason: unknown; passkey: boolean}>()
+  const error = failure && ((failure.passkey && passkeyError(failure.reason)) || errorMessage(failure.reason))
   async function completeLogin(result: {account?: Account; token: string; mfaChallenge?: string}, signal?: AbortSignal) {
     signal?.throwIfAborted()
     if (result.mfaChallenge) {
@@ -78,7 +81,7 @@ export function Login({onLogin, notice, inviteToken, initialMfaChallenge, cancel
       setNostrOpen(false)
       return
     }
-    if (!result.account || !result.token) throw new DisplayError('无法读取账号')
+    if (!result.account || !result.token) throw new DisplayError(() => t('auth.accountFailed'))
     const account = await acceptBrowserSession(result.token, signal)
     signal?.throwIfAborted()
     onLogin(account)
@@ -86,13 +89,14 @@ export function Login({onLogin, notice, inviteToken, initialMfaChallenge, cancel
   async function signIn(method: 'password' | 'passkey', action: () => Promise<{account?: Account; token: string; mfaChallenge?: string}>) {
     if (busy) return
     setBusy(method)
-    setError('')
+    setFailure(undefined)
     try {
       await completeLogin(await action())
     } catch (reason) {
       const browserError = method === 'passkey' ? passkeyError(reason) : undefined
-      if (browserError) setError(browserError)
-      else if (isFormError(reason) || ConnectError.from(reason).code === Code.Unauthenticated) setError(errorMessage(reason))
+      if (browserError || isFormError(reason) || ConnectError.from(reason).code === Code.Unauthenticated) {
+        setFailure({reason, passkey: !!browserError})
+      }
       else report(reason)
     } finally { setBusy(undefined) }
   }
@@ -106,11 +110,11 @@ export function Login({onLogin, notice, inviteToken, initialMfaChallenge, cancel
     })
   }
   if (mfaChallenge) {
-    const verification = <AuthenticatorCodeForm className={inviteToken ? 'share-landing-auth' : 'login-card'} primary="验证并登录"
-      cancelLabel="返回登录" cancel={() => { setMfaChallenge(''); cancelInitialMfa?.() }} submit={async code => {
+    const verification = <AuthenticatorCodeForm className={inviteToken ? 'share-landing-auth' : 'login-card'} primary={t('auth.verifyLogin')}
+      cancelLabel={t('auth.backToLogin')} cancel={() => { setMfaChallenge(''); cancelInitialMfa?.() }} submit={async code => {
         await completeLogin(await api.completeMFALogin({challenge: mfaChallenge, code}))
-      }}>
-      {inviteToken ? <h2>两步验证</h2> : <><ClaraMark /><h1>两步验证</h1></>}
+      }} footer={<LanguageSelect />}>
+      {inviteToken ? <h2>{t('auth.twoStep')}</h2> : <><ClaraMark /><h1>{t('auth.twoStep')}</h1></>}
     </AuthenticatorCodeForm>
     return inviteToken ? verification : <main className="login">{verification}</main>
   }
@@ -120,31 +124,30 @@ export function Login({onLogin, notice, inviteToken, initialMfaChallenge, cancel
       setCredentialsEntered(!!(fields.get('email') || fields.get('password')))
     }}>
       {!inviteToken && <><ClaraMark /><h1>{claraBrandName}</h1></>}
-      <label>邮箱<input type="email" name="email" required autoComplete="username" /></label>
-      <label>密码<input type="password" name="password" required autoComplete={register ? 'new-password' : 'current-password'} /></label>
+      <label>{t('auth.email')}<input type="email" name="email" required autoComplete="username" /></label>
+      <label>{t('auth.password')}<input type="password" name="password" required autoComplete={register ? 'new-password' : 'current-password'} /></label>
       {(error||notice) && <div role="alert" className="error">{error||notice}</div>}
-      <button className="primary" disabled={!!busy}>{register ? '注册' : '登录'}</button>
-      {methodsFailed && serverStatus === 'reachable' && <div className="subtle">
-        无法读取其他登录方式 <button type="button" className="plain" onClick={retryMethods}>重试</button>
-      </div>}
+      <button className="primary" disabled={!!busy}>{register ? t('auth.register') : t('auth.signIn')}</button>
+      {methodsFailed && serverStatus === 'reachable' && <div className="subtle">{rich('auth.methodsFailed', { retry: <button type="button" className="plain" onClick={retryMethods}>{t('common.retry')}</button> })}</div>}
       {!register && methods.passkeysEnabled && supportsPasskeys(methods.passkeyOrigin) && <button type="button" className="chip login-passkey" disabled={!!busy}
         onClick={() => void signIn('passkey', async () => api.finishPasskeyLogin({
           ...await assertPasskey('login'), browserId: await browserId(),
         }))}>
-        <KeyRound aria-hidden="true" />{busy === 'passkey' ? '正在验证通行密钥…' : '使用通行密钥登录'}
+        <KeyRound aria-hidden="true" />{busy === 'passkey' ? t('auth.checkingPasskey') : t('auth.passkey')}
       </button>}
       {!register && methods.nostrEnabled && <button type="button" className="chip" disabled={!!busy}
-        onClick={() => setNostrOpen(true)}>使用 Nostr 登录</button>}
-      {methods.registration && <button type="button" className="plain" disabled={!!busy} onClick={() => {setRegister(!register); setError('')}}>{register ? '已有账号？登录' : '没有账号？注册'}</button>}
+        onClick={() => setNostrOpen(true)}>{t('auth.nostr')}</button>}
+      {methods.registration && <button type="button" className="plain" disabled={!!busy} onClick={() => {setRegister(!register); setFailure(undefined)}}>{register ? t('auth.existing') : t('auth.new')}</button>}
       {!register && oidcBrowserId && methods.oidc.map(name => <a className="chip" key={name} href={oidcLoginURL(name, oidcBrowserId)} onClick={() => {
         rememberShareLogin(inviteToken)
         rememberDesktopAuthorization()
         const path = location.pathname
         if (isManagementPath(path)) sessionStorage.setItem(pendingManagementLogin, path)
         else sessionStorage.removeItem(pendingManagementLogin)
-      }}>通过 {name} 登录</a>)}
+      }}>{t('auth.provider', { name })}</a>)}
+      <LanguageSelect />
     </form>
-    {nostrOpen && <NostrDialog title="Nostr 登录" primary="登录" close={() => setNostrOpen(false)} action={async request => {
+    {nostrOpen && <NostrDialog title={t('auth.nostr.title')} primary={t('auth.signIn')} close={() => setNostrOpen(false)} action={async request => {
       const result = await nostrLogin(browserTimezone(), request)
       request.signal.throwIfAborted()
       await completeLogin(result, request.signal)

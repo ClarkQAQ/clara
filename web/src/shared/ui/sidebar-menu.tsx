@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react'
@@ -280,7 +281,7 @@ export function SidebarMenu({ anchor, close, id, label, items, groups, footerIte
         <div className="sidebar-popup-scroll">
           {stackOpen ? <>
             <button type="button" role="menuitem" tabIndex={-1} onClick={closeBranch}>
-              <ChevronLeft aria-hidden="true" /><span>返回</span>
+              <ChevronLeft aria-hidden="true" /><span>{t('app.back')}</span>
             </button>
             {actions(current.items!, true)}
           </> : <>

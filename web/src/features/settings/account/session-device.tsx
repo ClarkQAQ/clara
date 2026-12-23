@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n'
 import { Smartphone, Tablet } from 'lucide-react'
 import { SessionClientType, type Session } from '../../../rpc/cloud/v1/accounts_pb'
 import { DesktopIcon } from '../../../shared/ui/openai-icons'
@@ -7,10 +8,10 @@ type ClientInfo = Pick<Session, 'browser' | 'platform' | 'deviceName' | 'clientT
 
 export function deviceLabel(item: ClientInfo) {
   switch (item.clientType) {
-    case SessionClientType.BROWSER: return item.browser || '浏览器'
+    case SessionClientType.BROWSER: return item.browser || t('settings.browser')
     case SessionClientType.DESKTOP: return 'Clara Code'
-    case SessionClientType.DELEGATED: return '代登录会话'
-    default: return '登录会话'
+    case SessionClientType.DELEGATED: return t('app.impersonation')
+    default: return t('settings.sessions')
   }
 }
 

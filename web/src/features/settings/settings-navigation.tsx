@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { useState, type Ref } from 'react'
 import { CreditCard, Gauge, UserRound } from 'lucide-react'
 import { ArchiveIcon, ArrowLeftIcon, DesktopIcon, PaletteIcon, SettingsIcon, SettingsSliderIcon, ShieldLockIcon, StorageIcon } from '../../shared/ui/openai-icons'
@@ -5,39 +6,39 @@ import { NavList, NavSearch, type NavigationIcon } from '../../shared/ui/forms/n
 import { isSecuritySubpage, securityPageTitles, settingsPageSection, type SettingsSection } from './settings-route'
 import './settings-navigation.css'
 
-export const settingsNavGroups = [
-  {title: '应用', items: [
-    ['general', '常规', SettingsIcon],
-    ['appearance', '外观', PaletteIcon],
-    ['personalization', '个性化', SettingsSliderIcon],
-    ['devices', '连接', DesktopIcon],
+export const settingsNavGroups = () => [
+  {title: t('settings.app'), items: [
+    ['general', t('settings.general'), SettingsIcon, t('common.language'), t('settings.timezone')],
+    ['appearance', t('settings.appearance'), PaletteIcon],
+    ['personalization', t('app.personalization'), SettingsSliderIcon],
+    ['devices', t('settings.connections'), DesktopIcon],
   ]},
-  {title: '账号', items: [
-    ['account', '账号', UserRound],
-    ['security', '安全', ShieldLockIcon],
-    ['usage', '使用情况', Gauge],
-    ['subscription', '账单', CreditCard],
+  {title: t('settings.account'), items: [
+    ['account', t('settings.account'), UserRound],
+    ['security', t('settings.security'), ShieldLockIcon],
+    ['usage', t('settings.usage'), Gauge],
+    ['subscription', t('settings.billing'), CreditCard],
   ]},
-  {title: '数据与隐私', items: [
-    ['archive', '已归档的聊天', ArchiveIcon],
-    ['storage', '存储', StorageIcon],
+  {title: t('settings.privacy'), items: [
+    ['archive', t('settings.archived'), ArchiveIcon],
+    ['storage', t('settings.storage'), StorageIcon],
   ]},
 ] as const
 
 export function settingsTitle(section: SettingsSection) {
   if (isSecuritySubpage(section)) return securityPageTitles[section]
   const page = settingsPageSection(section)
-  for (const group of settingsNavGroups) {
+  for (const group of settingsNavGroups()) {
     const entry = group.items.find(([key]) => key === page)
     if (entry) return entry[1]
   }
-  return '设置'
+  return t('app.settings')
 }
 
 export function ManagementNavigation<Key extends string>({label, searchLabel, groups, selected, choose, leave, returnRef}: {
   label: string
   searchLabel: string
-  groups: readonly {title: string; items: readonly (readonly [Key, string, NavigationIcon])[]}[]
+  groups: readonly {title: string; items: readonly (readonly [Key, string, NavigationIcon, ...string[]])[]}[]
   selected: Key
   choose: (section: Key) => void
   leave: () => void
@@ -47,7 +48,7 @@ export function ManagementNavigation<Key extends string>({label, searchLabel, gr
   return <>
     <div className="sidebar-heading management-heading">
       <button type="button" className="management-return" ref={returnRef} onClick={leave}>
-        <ArrowLeftIcon aria-hidden="true" />返回应用
+        <ArrowLeftIcon aria-hidden="true" />{t('app.backToApp')}
       </button>
     </div>
     <div className="nav-content management-navigation" aria-label={label}>

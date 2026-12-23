@@ -1,27 +1,29 @@
+import { useErrorMessage } from '../../../shared/errors/use-error-message'
+import { t } from '../../../shared/i18n'
 import { useState } from 'react'
 import { usePwaUpdateGuard } from '../../../app/pwa/pwa-context'
 import { apiURL, authorizedRequest } from '../../../shared/api/requests'
-import { checkHttpResponse, errorMessage } from '../../../shared/errors/errors'
+import { checkHttpResponse } from '../../../shared/errors/errors'
 import { SettingsGroup } from '../../../shared/ui/forms/settings-components'
 import { DownloadIcon } from '../../../shared/ui/openai-icons'
 import { backupFilename, type BackupSection } from './admin-backup-request'
 import { allSections, BackupChoices } from './backup-choices'
 
 const exportDescriptions: Partial<Record<BackupSection, string>> = {
-  accounts: '明文备份包含密码哈希和账号凭据。',
-  model_channels: '明文备份包含渠道密钥和请求头值。',
-  tool_channels: '明文备份包含工具渠道密钥。',
+  get accounts() { return t('admin.backup.accountSecrets') },
+  get model_channels() { return t('admin.backup.modelSecrets') },
+  get tool_channels() { return t('admin.backup.toolSecrets') },
 }
 
 export function ExportBackup() {
   const [selected, setSelected] = useState(allSections)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useErrorMessage()
   usePwaUpdateGuard({busy})
 
   async function download() {
     setBusy(true)
-    setError('')
+    setError(undefined)
     try {
       const response = await authorizedRequest(apiURL('/admin/backup/export'), {
         method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({sections: selected}),
@@ -34,14 +36,14 @@ export function ExportBackup() {
       anchor.click()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch (reason) {
-      setError(errorMessage(reason))
+      setError(reason)
     } finally {
       setBusy(false)
     }
   }
 
-  return <SettingsGroup title="导出内容" actions={<button type="button" className="primary" disabled={busy || !selected.length}
-    onClick={() => void download()}><DownloadIcon aria-hidden="true" />{busy ? '正在导出…' : '下载 JSON'}</button>}>
+  return <SettingsGroup title={t('admin.backup.exportSections')} actions={<button type="button" className="primary" disabled={busy || !selected.length}
+    onClick={() => void download()}><DownloadIcon aria-hidden="true" />{busy ? t('admin.audit.exporting') : t('admin.backup.download')}</button>}>
     <BackupChoices available={allSections} selected={selected} change={setSelected} disabled={busy} descriptions={exportDescriptions} />
     {error && <p className="error admin-backup-feedback" role="alert">{error}</p>}
   </SettingsGroup>

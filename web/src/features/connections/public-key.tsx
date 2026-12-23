@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 import { Check, Clipboard } from 'lucide-react'
 import { useState } from 'react'
 import type { ErrorHandler } from '../../shared/errors/error-handler'
@@ -6,7 +7,7 @@ import { TooltipButton } from '../../shared/ui/tooltip'
 
 export function CopyPublicKey({ value, report, iconOnly }: { value: SSHKey; report: ErrorHandler; iconOnly?: boolean }) {
   const [copied, setCopied] = useState(false)
-  const label = copied ? '已复制公钥' : '复制公钥'
+  const label = copied ? t('connections.copiedKey') : t('connections.copyKey')
   const icon = copied ? <Check /> : <Clipboard />
 
   async function copy() {

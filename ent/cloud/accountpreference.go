@@ -37,6 +37,10 @@ type AccountPreference struct {
 	DeleteConversationFiles bool `json:"delete_conversation_files,omitempty"`
 	// LibraryNotificationsRead holds the value of the "library_notifications_read" field.
 	LibraryNotificationsRead int64 `json:"library_notifications_read,omitempty"`
+	// Locale holds the value of the "locale" field.
+	Locale string `json:"locale,omitempty"`
+	// LocaleVersion holds the value of the "locale_version" field.
+	LocaleVersion int64 `json:"locale_version,omitempty"`
 	// CalendarTimezone holds the value of the "calendar_timezone" field.
 	CalendarTimezone string `json:"calendar_timezone,omitempty"`
 	// CalendarShowLunar holds the value of the "calendar_show_lunar" field.
@@ -78,9 +82,9 @@ func (*AccountPreference) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case accountpreference.FieldDeleteConversationFiles, accountpreference.FieldCalendarShowLunar:
 			values[i] = new(sql.NullBool)
-		case accountpreference.FieldID, accountpreference.FieldAppearanceVersion, accountpreference.FieldSidebarVersion, accountpreference.FieldComposerVersion, accountpreference.FieldLibraryNotificationsRead, accountpreference.FieldCalendarVersion:
+		case accountpreference.FieldID, accountpreference.FieldAppearanceVersion, accountpreference.FieldSidebarVersion, accountpreference.FieldComposerVersion, accountpreference.FieldLibraryNotificationsRead, accountpreference.FieldLocaleVersion, accountpreference.FieldCalendarVersion:
 			values[i] = new(sql.NullInt64)
-		case accountpreference.FieldAccountID, accountpreference.FieldCalendarTimezone:
+		case accountpreference.FieldAccountID, accountpreference.FieldLocale, accountpreference.FieldCalendarTimezone:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -162,6 +166,18 @@ func (_m *AccountPreference) assignValues(columns []string, values []any) error 
 				return fmt.Errorf("unexpected type %T for field library_notifications_read", values[i])
 			} else if value.Valid {
 				_m.LibraryNotificationsRead = value.Int64
+			}
+		case accountpreference.FieldLocale:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field locale", values[i])
+			} else if value.Valid {
+				_m.Locale = value.String
+			}
+		case accountpreference.FieldLocaleVersion:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field locale_version", values[i])
+			} else if value.Valid {
+				_m.LocaleVersion = value.Int64
 			}
 		case accountpreference.FieldCalendarTimezone:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -248,6 +264,12 @@ func (_m *AccountPreference) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("library_notifications_read=")
 	builder.WriteString(fmt.Sprintf("%v", _m.LibraryNotificationsRead))
+	builder.WriteString(", ")
+	builder.WriteString("locale=")
+	builder.WriteString(_m.Locale)
+	builder.WriteString(", ")
+	builder.WriteString("locale_version=")
+	builder.WriteString(fmt.Sprintf("%v", _m.LocaleVersion))
 	builder.WriteString(", ")
 	builder.WriteString("calendar_timezone=")
 	builder.WriteString(_m.CalendarTimezone)
