@@ -18,16 +18,6 @@ go run ./cmd/clara-cloud server --demo
 
 ![Clara Cloud showing a conversation plan and the approval controls](docs/cloud/images/demo.png)
 
-## Clara Device Agent
-
-Connect a computer to Cloud from its system tray or menu bar. Choose **Authorize**, enter the Cloud address and approve the device in the browser. The Cloud Agent can then work with files and run commands on that computer.
-
-```sh
-sh scripts/build-device-agent.sh
-```
-
-[Run and manage Device Agent](docs/device-agent/README.md) · [Device protocol](docs/cloud/api.md#desktop-connections)
-
 ## Clara Code
 
 Explore a codebase, plan changes, and work on a local project while keeping the conversation in your terminal's native scrollback. Clara Code also runs as an ACP Agent for editor clients.
@@ -41,8 +31,21 @@ go run ./cmd/clara-code --cwd /path/to/project
 
 ![Clara Code showing a conversation and tool output in the terminal](docs/code/images/demo.png)
 
+### Connect to Clara Cloud
+
+Sign in once to use the models available to your Cloud account in Clara Code. To let a Cloud Agent work with files and run commands on this computer, start the foreground device connection in a separate terminal.
+
+```sh
+clara-code login https://clara.example.com
+clara-code device
+```
+
+Press Ctrl+C to disconnect the device and keep your login. Run `clara-code logout` to end both Cloud model access and the device connection for this login.
+
+[Run and manage a device](docs/device-agent/README.md) · [Device protocol](docs/cloud/api.md#desktop-connections)
+
 ## Development
 
-The service, CLI and tray entry points live in `cmd/clara-cloud`, `cmd/clara-code` and `cmd/device-agent`. Application packages live under `internal`, grouped by responsibility. The shared Go packages live under `pkg`, and the React application lives in `web`.
+The service and CLI entry points live in `cmd/clara-cloud` and `cmd/clara-code`. Application packages live under `internal`, grouped by responsibility. The shared Go packages live under `pkg`, and the React application lives in `web`.
 
 [Cloud development](docs/cloud/development.md) · [Code development](docs/code/development.md) · [Shared Go packages](docs/code/core.md) · [Repository guidelines](AGENTS.md)

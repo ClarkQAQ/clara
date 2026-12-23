@@ -15,10 +15,13 @@ import (
 	"github.com/pelletier/go-toml/v2"
 )
 
+const maxConfigBytes = 1 << 20
+
 type LoadOptions struct {
-	Cwd, Root, Model string
-	Overrides        []string
-	Reload           bool
+	Cwd, Root, Model      string
+	Overrides             []string
+	Reload                bool
+	SkipCloud, DeferCloud bool
 }
 
 func Load() (Config, error) {
@@ -72,6 +75,7 @@ func loadWith(ctx context.Context, o LoadOptions, home string, initial map[strin
 	for _, dir := range dirs {
 		paths = append(paths, filepath.Join(dir, ".agents", "clara-code.toml"))
 	}
+	var userCloud string
 	hasConfigFile := false
 	for _, path := range paths {
 		if err := ctx.Err(); err != nil {
@@ -89,9 +93,9 @@ func loadWith(ctx context.Context, o LoadOptions, home string, initial map[strin
 			return Config{}, configAlreadyExists(path)
 		}
 		hasConfigFile = true
-		body, err := io.ReadAll(io.LimitReader(file, (1<<20)+1))
+		body, err := io.ReadAll(io.LimitReader(file, maxConfigBytes+1))
 		closeErr := file.Close()
-		if err != nil || closeErr != nil || len(body) > 1<<20 {
+		if err != nil || closeErr != nil || len(body) > maxConfigBytes {
 			return Config{}, fmt.Errorf("configuration %s: unreadable or exceeds 1 MiB", path)
 		}
 		var layer map[string]any
@@ -105,6 +109,13 @@ func loadWith(ctx context.Context, o LoadOptions, home string, initial map[strin
 		}
 		if _, exists := layer["context_bytes"]; exists {
 			return Config{}, fmt.Errorf("configuration %s: context_bytes was removed; use auto_compact_context_percent and model context_window", path)
+		}
+		if path == paths[0] {
+			id, _ := layer["model_provider"].(string)
+			providers, _ := layer["model_providers"].(map[string]any)
+			if cloudID(id) && providers[id] == nil {
+				userCloud = id
+			}
 		}
 		apply(layer, path)
 	}
@@ -141,7 +152,10 @@ func loadWith(ctx context.Context, o LoadOptions, home string, initial map[strin
 			connection[field] = v
 		}
 	}
-	if len(connection) > 0 {
+	providers, _ := merged["model_providers"].(map[string]any)
+	explicitLocal := env["model_provider"] != nil && connection["base_url"] != nil
+	savedCloud := userCloud != "" && origins["model_provider"] == paths[0] && env["model_provider"] == nil
+	if len(connection) > 0 && !savedCloud && (!cloudID(selected) || providers[selected] != nil || explicitLocal) {
 		if selected == "" {
 			selected = "environment"
 		}
@@ -204,7 +218,14 @@ func loadWith(ctx context.Context, o LoadOptions, home string, initial map[strin
 			c.ModelProvider = id
 		}
 	}
-	if c.ModelProvider != "" {
+	// A project may define a local provider with the ID of a saved Cloud default.
+	// Only an explicit model_provider override changes the selected source.
+	if userCloud != "" && origins["model_provider"] == paths[0] {
+		c.ModelProvider = c.availableCloudID(userCloud)
+	}
+	if c.virtualProvider(c.ModelProvider) {
+		c.CloudProvider = c.ModelProvider
+	} else if c.ModelProvider != "" {
 		p, ok := c.Providers[c.ModelProvider]
 		if !ok {
 			return Config{}, c.invalid("model_provider", "provider is not configured")
@@ -221,6 +242,14 @@ func loadWith(ctx context.Context, o LoadOptions, home string, initial map[strin
 	}
 	if err := c.validate(); err != nil {
 		return Config{}, err
+	}
+	if !o.SkipCloud && initial == nil {
+		c, err = c.loadCloud(ctx, !o.DeferCloud && (c.ModelProvider == "" || c.CloudProvider != ""))
+		if err != nil {
+			return Config{}, err
+		}
+	} else if c.CloudProvider != "" {
+		c.CloudProvider, c.ModelProvider = "", ""
 	}
 	if c.ModelProvider != "" {
 		c, err = c.SelectProvider(c.ModelProvider)

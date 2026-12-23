@@ -46,12 +46,17 @@ func (s *Server) DesktopToken(w http.ResponseWriter, r *http.Request) {
 		s.writeDesktopAuth(w, r, nil, err)
 		return
 	}
+	s.Devices.CheckDesktops(r.Context(), login.AccountID)
 	s.writeDesktopAuth(w, r, map[string]string{"token": token, "account_id": login.AccountID}, nil)
 }
 
 func (s *Server) DesktopLogout(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	s.writeDesktopAuth(w, r, nil, s.Auth.RevokeDesktop(r.Context(), r.Header.Get("Authorization")))
+	account, err := s.Auth.RevokeDesktop(r.Context(), r.Header.Get("Authorization"))
+	if err == nil && account != "" {
+		s.Devices.CheckDesktops(r.Context(), account)
+	}
+	s.writeDesktopAuth(w, r, nil, err)
 }
 
 func readDesktopAuth(w http.ResponseWriter, r *http.Request, dst any) bool {

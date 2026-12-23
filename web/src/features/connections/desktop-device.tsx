@@ -67,7 +67,7 @@ export function DesktopDeviceRow({device, blocked, toggle, open}: {
     </span>
   }>
     <StatusLabel tone={device.online ? 'success' : 'neutral'}>{device.online ? '在线' : '离线'}</StatusLabel>
-    <Switch label="启用" aria-label={`启用 ${device.name}`} checked={device.enabled} disabled={blocked}
+    <Switch label="设备访问" aria-label={`允许访问 ${device.name}`} checked={device.enabled} disabled={blocked}
       onChange={event => toggle(event.target.checked)} />
     <button type="button" className="chip danger" disabled={blocked} aria-label={`撤销授权 ${device.name}`}
       onClick={event => open('revoke-desktop', event.currentTarget)}>撤销授权</button>

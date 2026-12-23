@@ -42,6 +42,9 @@ type ACPBinding struct {
 }
 
 type ACPServerConfig struct {
+	AuthMethods   []sdk.AuthMethod
+	Authenticate  func(context.Context, sdk.AuthenticateRequest) (sdk.AuthenticateResponse, error)
+	Logout        func(context.Context, sdk.LogoutRequest) (sdk.LogoutResponse, error)
 	Name, Version string
 	Open          func(context.Context, string, string, []sdk.McpServer) (ACPBinding, error)
 	// List enables session/list and returns one page of session metadata.
@@ -124,11 +127,16 @@ func (s *ACPServer) Initialize(_ context.Context, req sdk.InitializeRequest) (sd
 	if s.config.Resume != nil {
 		capabilities.Resume = &sdk.SessionResumeCapabilities{}
 	}
+	var auth sdk.AgentAuthCapabilities
+	if s.config.Logout != nil {
+		auth.Logout = &sdk.LogoutCapabilities{}
+	}
 	return sdk.InitializeResponse{
 		ProtocolVersion: sdk.ProtocolVersionNumber,
 		AgentInfo:       &sdk.Implementation{Name: s.config.Name, Version: s.config.Version},
-		AuthMethods:     []sdk.AuthMethod{},
+		AuthMethods:     append([]sdk.AuthMethod{}, s.config.AuthMethods...),
 		AgentCapabilities: sdk.AgentCapabilities{
+			Auth:                auth,
 			Meta:                s.config.Meta,
 			LoadSession:         s.config.LoadSession,
 			PromptCapabilities:  sdk.PromptCapabilities{Image: s.config.Images, EmbeddedContext: true},
@@ -138,11 +146,17 @@ func (s *ACPServer) Initialize(_ context.Context, req sdk.InitializeRequest) (sd
 	}, nil
 }
 
-func (s *ACPServer) Authenticate(context.Context, sdk.AuthenticateRequest) (sdk.AuthenticateResponse, error) {
+func (s *ACPServer) Authenticate(ctx context.Context, req sdk.AuthenticateRequest) (sdk.AuthenticateResponse, error) {
+	if s.config.Authenticate != nil {
+		return s.config.Authenticate(ctx, req)
+	}
 	return sdk.AuthenticateResponse{}, nil
 }
 
-func (*ACPServer) Logout(context.Context, sdk.LogoutRequest) (sdk.LogoutResponse, error) {
+func (s *ACPServer) Logout(ctx context.Context, req sdk.LogoutRequest) (sdk.LogoutResponse, error) {
+	if s.config.Logout != nil {
+		return s.config.Logout(ctx, req)
+	}
 	return sdk.LogoutResponse{}, nil
 }
 
@@ -309,6 +323,10 @@ func (s *ACPServer) register(ctx context.Context, id sdk.SessionId, binding acpS
 func (s *ACPServer) NewSession(ctx context.Context, req sdk.NewSessionRequest) (sdk.NewSessionResponse, error) {
 	binding, err := s.open(ctx, "", req.Cwd, req.McpServers)
 	if err != nil {
+		var request *sdk.RequestError
+		if errors.As(err, &request) {
+			return sdk.NewSessionResponse{}, request
+		}
 		return sdk.NewSessionResponse{}, sdk.NewInvalidParams(err.Error())
 	}
 	response := sdk.NewSessionResponse{SessionId: sdk.SessionId(binding.Session.ID())}

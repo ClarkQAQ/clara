@@ -3,6 +3,11 @@ export const sessionPlatforms: Record<string, string> = {
   linux: 'Linux', macos: 'macOS', windows: 'Windows',
 }
 
+export function revokeCodeDescription(name: string) {
+  const device = name ? `「${name}」` : '这台设备'
+  return `${device}上的 Clara Code 将无法调用 Cloud 模型，Cloud Agent 也将无法访问这台设备。`
+}
+
 export const connectionActionLabels: Record<string, string> = {
   'account.ssh.put': '保存 SSH 连接',
   'account.ssh.status': '更改 SSH 连接启用状态',

@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"clara/pkg/core/prompt"
-	"clara/pkg/model"
 
 	"clara/internal/coding"
 	session "clara/internal/store/code"
@@ -270,6 +269,8 @@ func (a *app) submit(line string) bool {
 		}
 	case "/model":
 		a.chooseModel(arg)
+	case "/login", "/logout":
+		a.cloudCommand(command, arg)
 	case "/search":
 		a.searchConversations(arg)
 	case "/context":
@@ -428,98 +429,4 @@ func (a *app) openRewind() {
 	}
 	a.picker = p
 	a.view.clearScreen()
-}
-
-func (a *app) chooseModel(arg string) {
-	if arg != "" {
-		name, effort := splitCommand(arg)
-		profile, ok := a.host.Config.Models[name]
-		if !ok {
-			a.notice(fmt.Errorf("model %q is not configured", name))
-			return
-		}
-		if effort == "" {
-			effort = string(profile.Effort)
-		}
-		a.applyModel(name, effort)
-		return
-	}
-	if len(a.host.Config.Providers) > 1 {
-		p := &picker{kind: "provider", title: "Select provider"}
-		names := make([]string, 0, len(a.host.Config.Providers))
-		for name := range a.host.Config.Providers {
-			names = append(names, name)
-		}
-		slices.Sort(names)
-		for _, name := range names {
-			label := name
-			if display := a.host.Config.Providers[name].Name; display != "" {
-				label = display + " · " + name
-			}
-			p.items = append(p.items, choice{id: name, label: label})
-		}
-		a.picker = p
-		return
-	}
-	a.showModels(a.host.Config.ModelProvider)
-}
-func (a *app) showModels(provider string) {
-	config := a.host.Config
-	if len(config.Providers) > 0 {
-		var err error
-		config, err = config.SelectProvider(provider)
-		if err != nil {
-			a.notice(err)
-			return
-		}
-	}
-	p := &picker{kind: "model", title: "Select model", provider: provider}
-	var names []string
-	for name, m := range config.Models {
-		if m.Visibility != "hidden" {
-			names = append(names, name)
-		}
-	}
-	slices.SortFunc(names, func(a, b string) int {
-		if config.Models[a].Priority != config.Models[b].Priority {
-			return config.Models[a].Priority - config.Models[b].Priority
-		}
-		return strings.Compare(a, b)
-	})
-	for i, name := range names {
-		m := config.Models[name]
-		label := name
-		if m.DisplayName != "" {
-			label = m.DisplayName + " · " + name
-		}
-		if m.Images() {
-			label += " · image"
-		}
-		if m.Description != "" {
-			label += " · " + m.Description
-		}
-		if name == a.conv.Store.Meta().Model && provider == a.conv.Store.Meta().Provider {
-			p.selected = i
-		}
-		p.items = append(p.items, choice{id: name, label: label})
-	}
-	a.picker = p
-}
-
-func (a *app) applyModel(name, effort string) {
-	a.applySelection(a.host.Config.ModelProvider, name, effort)
-}
-func (a *app) applySelection(provider, name, effort string) {
-	previous := a.conv.Store.Meta()
-	if err := a.conv.ChangeSelection(a.ctx, provider, name, effort, a.mode); err != nil {
-		a.notice(err)
-		return
-	}
-	a.host = a.conv.Host
-	a.host.Config = a.conv.CurrentConfig()
-	profile := a.host.Config.Models[name]
-	if !profile.Allows(model.ReasoningEffort(previous.Effort)) || !profile.Allows(model.ReasoningEffort(previous.PlanEffort)) {
-		a.view.message("notice", "Unsupported reasoning settings were reset for the selected model.")
-	}
-	a.view.message("notice", "Model set to "+modelLabel(a.conv.Store.Meta())+" · "+a.conv.ModeEffort(a.mode))
 }

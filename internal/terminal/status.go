@@ -1,12 +1,14 @@
 package terminal
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"clara/internal/deviceagent"
 	"clara/internal/setting"
 	session "clara/internal/store/code"
 	"clara/pkg/core/prompt"
@@ -89,7 +91,7 @@ func (a *app) status() string {
 	if fields == nil {
 		fields = []string{"state", "model", "context", "directory", "git_branch"}
 	}
-	labels := map[string]string{"state": state, "model": strings.TrimSpace(meta.Model + " " + a.conv.ModeEffort(a.mode)), "context": a.contextLabel(), "directory": filepath.Base(a.space.Root), "git_branch": a.branch}
+	labels := map[string]string{"state": state, "model": modelWithProvider(meta, a.conv.ModeEffort(a.mode)), "context": a.contextLabel(), "directory": filepath.Base(a.space.Root), "git_branch": a.branch}
 	labels["session_cache_efficiency"] = cacheLabel("Session cache", meta.SessionCache)
 	round := "Last round cache"
 	if a.run != nil {
@@ -188,12 +190,25 @@ func (a *app) showStatus() {
 			total = "≥" + total
 		}
 	}
-	profile := a.host.Config.Models[meta.Model]
+	profile, available := a.host.Config.Models[meta.Model]
 	connection := a.host.Config.Connection()
-	auth := connection.APIKey != ""
+	cloud := "signed out"
+	if login, err := deviceagent.ReadSession(a.host.Config.Home); err != nil {
+		cloud = a.host.Config.Redact(err.Error())
+	} else if login.Token != "" {
+		cloud = "signed in · " + login.Instance
+	}
+	provider := meta.Provider
+	cloudModel := provider != "" && provider == a.host.Config.CloudProvider
+	if cloudModel {
+		provider = connection.Name + " · " + provider
+	}
 	mode := "Agent"
 	if a.mode == prompt.Plan {
 		mode = "Plan"
+	}
+	if meta.RuntimeMode != "" {
+		mode += " · " + meta.RuntimeMode
 	}
 	compaction := fmt.Sprintf("Auto-compaction  %d%% of raw context window (capped by effective context window)", a.host.Config.CompactionPercent(profile))
 	if profile.EffectiveWindow() <= 0 {
@@ -202,19 +217,28 @@ func (a *app) showStatus() {
 	lines := []string{
 		"Session  " + meta.ID, "Directory  " + a.space.Cwd, "Project  " + a.space.Root,
 		"Local time  " + localtime.DateTime(now), "Time zone  " + localtime.Zone(now),
-		"Provider  " + meta.Provider,
-		"Model  " + modelLabel(meta),
-		fmt.Sprintf("Images  %t", a.conv.SupportsImages()),
-		compaction,
-		fmt.Sprintf("Capabilities  reasoning=%v · output=%d · parallel=%s · summary=%s · verbosity=%s", profile.Levels(), profile.MaxOutputTokens, parallelLabel(profile.SupportsParallelToolCalls), profile.DefaultReasoningSummary, profile.DefaultVerbosity),
-		fmt.Sprintf("Provider authentication  configured=%t", auth),
-		"Configuration sources  " + strings.Join(a.host.Config.Sources, " → "), "Mode  " + mode,
-		"Agent effort  " + meta.Effort, "Plan effort  " + a.conv.ModeEffort(prompt.Plan),
+		"Provider  " + provider, "Clara Cloud  " + cloud,
+		"Model  " + meta.Model,
+	}
+	if !available {
+		lines = append(lines, "Model unavailable · /model")
+	} else {
+		if cloudModel {
+			lines = append(lines, fmt.Sprintf("Cloud input window  %d · raw context %d", profile.EffectiveWindow(), profile.ContextWindow))
+		} else {
+			lines = append(lines, fmt.Sprintf("Provider authentication  configured=%t", connection.APIKey != ""))
+		}
+		lines = append(lines, fmt.Sprintf("Images  %t", profile.Images()), compaction,
+			fmt.Sprintf("Capabilities  reasoning=%v · output=%d · parallel=%s · summary=%s · verbosity=%s", profile.Levels(), profile.MaxOutputTokens, parallelLabel(profile.SupportsParallelToolCalls), profile.DefaultReasoningSummary, profile.DefaultVerbosity))
+	}
+	lines = append(lines,
+		"Configuration sources  "+strings.Join(a.host.Config.Sources, " → "), "Mode  "+mode,
+		"Agent effort  "+cmp.Or(meta.Effort, "model default"), "Plan effort  "+cmp.Or(a.conv.ModeEffort(prompt.Plan), "model default"),
 		fmt.Sprintf("Disable Plan mode on approval  %t", setting.Enabled(a.host.Config.DisablePlanModeOnApproval)),
-		"Context  " + a.contextLabel(), "Total usage  " + total + " tokens",
+		"Context  "+a.contextLabel(), "Total usage  "+total+" tokens",
 		cacheLabel("Session cache", meta.SessionCache), cacheLabel("Round / last round cache", meta.RoundCache),
 		fmt.Sprintf("MCP  %d configured servers", len(a.conv.MCPStatuses())),
-	}
+	)
 	if plan := meta.Plan; plan != nil {
 		lines = append(lines, "Plan  "+planStatusLabel(plan), plan.Objective)
 		if plan.Summary != "" {

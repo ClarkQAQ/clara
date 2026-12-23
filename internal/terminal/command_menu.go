@@ -10,8 +10,10 @@ type commandSpec struct {
 }
 
 var commands = []commandSpec{
-	{name: "/model", description: "choose what model and reasoning effort to use", args: true},
+	{name: "/model", description: "choose a model and reasoning or use --provider ID MODEL [EFFORT]", args: true},
 	{name: "/skills", description: "list skills or enable/disable skills"},
+	{name: "/login", description: "sign in to Clara Cloud [INSTANCE]", args: true},
+	{name: "/logout", description: "sign out of Clara Cloud and disconnect this device"},
 	{name: "/ultra", description: "toggle parallel delegation"},
 	{name: "/persistent", description: "toggle Ultra with independent checks and fixes"},
 	{name: "/attach", description: "attach a local image", args: true, required: true, busy: true},

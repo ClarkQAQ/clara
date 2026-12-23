@@ -14,6 +14,7 @@ import (
 	"os"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -32,48 +33,6 @@ func receive[T any](t *testing.T, ch <-chan T) T {
 		t.Fatal("timed out waiting for device event")
 		var zero T
 		return zero
-	}
-}
-
-type testTray struct {
-	actions chan Action
-	updates chan Status
-	browser chan string
-	stop    func()
-}
-
-func runTray(t *testing.T, agent *Agent) testTray {
-	t.Helper()
-	ctx, cancel := context.WithCancel(t.Context())
-	tray := testTray{actions: make(chan Action, 1), updates: make(chan Status, 32), browser: make(chan string, 4)}
-	done := make(chan error, 1)
-	go func() {
-		done <- agent.Run(ctx, tray.actions, func(address string) error {
-			tray.browser <- address
-			return nil
-		}, func(status Status) { tray.updates <- status })
-	}()
-	stopped := false
-	tray.stop = func() {
-		if !stopped {
-			stopped = true
-			cancel()
-			if err := receive(t, done); err != nil {
-				t.Error(err)
-			}
-			if err := agent.Close(); err != nil {
-				t.Error(err)
-			}
-		}
-	}
-	t.Cleanup(tray.stop)
-	return tray
-}
-
-func (tray testTray) expect(t *testing.T, state State, instance string) {
-	t.Helper()
-	if got := receive(t, tray.updates); got.State != state || got.Instance != instance || got.Err != nil {
-		t.Fatalf("expected %v on %q, got %+v", state, instance, got)
 	}
 }
 
@@ -105,20 +64,34 @@ func visit(t *testing.T, address string, form url.Values, status int) string {
 	return string(body)
 }
 
-func TestTrayAuthorizationAndLogout(t *testing.T) {
-	home := t.TempDir()
-	a, err := Open(home)
-	if err != nil {
-		t.Fatal(err)
+type loginResult struct {
+	session Session
+	err     error
+}
+
+func startLogin(t *testing.T, ctx context.Context, home, instance string) (string, <-chan loginResult) {
+	t.Helper()
+	browser := make(chan string, 1)
+	result := make(chan loginResult, 1)
+	go func() {
+		session, err := Login(ctx, home, instance, func(address string) { browser <- address })
+		result <- loginResult{session, err}
+	}()
+	select {
+	case start := <-browser:
+		return start, result
+	case early := <-result:
+		t.Fatalf("login returned before browser authorization: %v", early.err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("no sign-in link")
 	}
-	tray := runTray(t, a)
-	tray.expect(t, SignedOut, "")
-	if _, err := Open(home); !errors.Is(err, filelock.ErrBusy) {
-		t.Fatalf("second instance: %v", err)
-	}
-	deviceID := a.config.Device
-	exchanged := make(chan map[string]string, 1)
-	logout := make(chan string, 1)
+	return "", nil
+}
+
+func loginFixture(t *testing.T, token string) (*httptest.Server, <-chan map[string]string, <-chan string) {
+	t.Helper()
+	exchanged := make(chan map[string]string, 4)
+	logout := make(chan string, 4)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/desktop/status", func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(w, `{"version":%d}`, appwire.DesktopVersion)
@@ -129,124 +102,203 @@ func TestTrayAuthorizationAndLogout(t *testing.T) {
 			t.Error(err)
 		}
 		exchanged <- body
-		io.WriteString(w, `{"token":"test-token","account_id":"test-account"}`)
-	})
-	mux.HandleFunc("GET /api/desktop/connect", func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != "Bearer test-token" || r.URL.RawQuery != "version=2" {
-			t.Error("unexpected device handshake")
-		}
-		conn, err := websocket.Accept(w, r, nil)
-		if err != nil {
-			t.Error(err)
-			return
-		}
-		defer conn.CloseNow()
-		var hello appwire.DesktopHello
-		if err := wsjson.Read(r.Context(), conn, &hello); err != nil || hello.Home == "" {
-			t.Errorf("invalid hello: %+v %v", hello, err)
-			return
-		}
-		for _, enabled := range []bool{true, false, true} {
-			if err := wsjson.Write(r.Context(), conn, appwire.DesktopRequest{Method: "state", Enabled: enabled}); err != nil {
-				t.Error(err)
-				return
-			}
-		}
-		<-conn.CloseRead(r.Context()).Done()
+		fmt.Fprintf(w, `{"token":%q,"account_id":"test-account"}`, token)
 	})
 	mux.HandleFunc("POST /api/desktop/logout", func(w http.ResponseWriter, r *http.Request) {
 		logout <- r.Header.Get("Authorization")
 		w.WriteHeader(http.StatusNoContent)
 	})
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("unexpected Cloud request: %s", r.URL.Path)
+		http.NotFound(w, r)
+	})
 	cloud := httptest.NewServer(mux)
-	defer cloud.Close()
-	tray.actions <- Authorize
-	tray.expect(t, Authorizing, "")
-	start := receive(t, tray.browser)
+	t.Cleanup(cloud.Close)
+	return cloud, exchanged, logout
+}
+
+func callback(t *testing.T, target, result string) string {
+	t.Helper()
+	auth, err := url.Parse(target)
+	if err != nil || auth.Path != "/desktop/authorize" {
+		t.Fatalf("unexpected redirect: %q, %v", target, err)
+	}
+	query := auth.Query()
+	return visit(t, query.Get("redirect_uri")+"?state="+query.Get("state")+"&"+result, nil, http.StatusOK)
+}
+
+func TestSharedLoginAndSwitch(t *testing.T) {
+	t.Setenv("PATH", "")
+	home := t.TempDir()
+	if state, err := ReadSession(home); err != nil || state != (Session{}) {
+		t.Fatalf("unexpected session before sign-in: %v", err)
+	}
+	old, exchanges, revoked := loginFixture(t, "old-token")
+	ctx := t.Context()
+	start, done := startLogin(t, ctx, home, "")
 	if !strings.Contains(visit(t, start, nil, 200), "Cloud 地址") {
 		t.Fatal("missing origin input")
-	}
-	tray.actions <- Authorize
-	if receive(t, tray.browser) != start {
-		t.Fatal("repeat authorization did not reuse the active callback")
 	}
 	if !strings.Contains(visit(t, start, url.Values{"instance": {"https://cloud.test/path"}}, 200), "有效") {
 		t.Fatal("invalid origin accepted")
 	}
-	target := visit(t, start, url.Values{"instance": {cloud.URL + "/"}}, 303)
+	target := visit(t, start, url.Values{"instance": {old.URL + "/"}}, 303)
 	auth, err := url.Parse(target)
-	if err != nil || !strings.HasPrefix(target, cloud.URL+"/desktop/authorize?") {
+	if err != nil || !strings.HasPrefix(target, old.URL+"/desktop/authorize?") {
 		t.Fatalf("unexpected redirect: %q, %v", target, err)
 	}
-	callback := auth.Query().Get("redirect_uri")
-	visit(t, callback+"?state=wrong&code=abc", nil, 400)
-	if !strings.Contains(visit(t, callback+"?state="+auth.Query().Get("state")+"&code=abc", nil, 200), "授权成功") {
+	redirect := auth.Query().Get("redirect_uri")
+	visit(t, redirect+"?state=wrong&code=abc", nil, 400)
+	wait, cancel := context.WithTimeout(ctx, 25*time.Millisecond)
+	defer cancel()
+	if _, err := Login(wait, home, "", nil); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("waiting login: %v", err)
+	}
+	if !strings.Contains(callback(t, target, "code=abc"), "授权成功") {
 		t.Fatal("authorization failed")
 	}
-	exchange := receive(t, exchanged)
+	login := receive(t, done)
+	first := login.session
+	if login.err != nil || first.Account != "test-account" || first.Token != "old-token" || first.Instance != old.URL || first.Device == "" {
+		t.Fatalf("unexpected login result: %v", login.err)
+	}
+	exchange := receive(t, exchanges)
 	hash := sha256.Sum256([]byte(exchange["code_verifier"]))
-	if exchange["code"] != "abc" || exchange["redirect_uri"] != callback || exchange["device_id"] != deviceID ||
+	if exchange["code"] != "abc" || exchange["redirect_uri"] != redirect || exchange["device_id"] != first.Device ||
 		exchange["platform"] != runtime.GOOS || exchange["device_name"] == "" ||
 		auth.Query().Get("code_challenge") != base64.RawURLEncoding.EncodeToString(hash[:]) {
 		t.Fatalf("unexpected exchange: %+v", exchange)
 	}
-	for _, state := range []State{Connecting, Connected, Paused, Connected} {
-		tray.expect(t, state, cloud.URL)
+	for _, origin := range []string{"", old.URL + "/"} {
+		if next, err := Login(ctx, home, origin, nil); err != nil || next != first {
+			t.Fatalf("did not reuse login: %v", err)
+		}
 	}
-	tray.stop()
-	a, err = Open(home)
-	if err != nil {
+	next, _, logout := loginFixture(t, "next-token")
+	start, done = startLogin(t, ctx, home, next.URL)
+	if !strings.Contains(callback(t, visit(t, start, nil, 303), "error=access_denied"), "已取消授权") || receive(t, done).err == nil {
+		t.Fatal("browser refusal accepted")
+	}
+	if current, err := ReadSession(home); err != nil || current != first || len(revoked) != 0 {
+		t.Fatal("refused switch lost previous login")
+	}
+	start, done = startLogin(t, ctx, home, next.URL)
+	callback(t, visit(t, start, nil, 303), "code=next")
+	switched := receive(t, done)
+	if switched.err != nil || switched.session.Instance != next.URL || switched.session.Device != first.Device || switched.session.Token != "next-token" || receive(t, revoked) != "Bearer old-token" {
+		t.Fatalf("switch failed: %v", switched.err)
+	}
+	if err := Invalidate(ctx, home, first.Token); err != nil {
 		t.Fatal(err)
 	}
-	if a.config.Token != "test-token" || a.config.Account != "test-account" || a.config.Device != deviceID {
-		t.Fatal("authorization did not survive exit")
+	if current, err := ReadSession(home); err != nil || current != switched.session {
+		t.Fatal("stale rejection removed new login")
 	}
-	tray = runTray(t, a)
-	for _, state := range []State{Connecting, Connected, Paused, Connected} {
-		tray.expect(t, state, cloud.URL)
+	if err := Logout(ctx, home); err != nil || receive(t, logout) != "Bearer next-token" {
+		t.Fatalf("logout: %v", err)
 	}
-	tray.actions <- Logout
-	tray.expect(t, SignedOut, cloud.URL)
-	if receive(t, logout) != "Bearer test-token" {
-		t.Fatal("device session was not revoked")
+	if current, err := ReadSession(home); err != nil || current != (Session{Device: first.Device, Instance: next.URL}) {
+		t.Fatal("logout did not retain only identity and origin")
 	}
-	if body, err := os.ReadFile(a.path); err != nil || strings.Contains(string(body), "test-") {
-		t.Fatalf("credentials left after logout: %q %v", body, err)
-	}
-	tray.actions <- Authorize
-	tray.expect(t, Authorizing, cloud.URL)
-	start = receive(t, tray.browser)
-	if !strings.Contains(visit(t, start, nil, 200), cloud.URL) {
-		t.Fatal("last used origin missing")
-	}
-	auth, err = url.Parse(visit(t, start, url.Values{"instance": {cloud.URL}}, 303))
-	if err != nil {
-		t.Fatal(err)
-	}
-	visit(t, auth.Query().Get("redirect_uri")+"?state="+auth.Query().Get("state")+"&error=access_denied", nil, 200)
-	tray.expect(t, SignedOut, cloud.URL)
-	tray.stop()
-	if a.config.Device != deviceID || a.config.Account != "" || a.config.Token != "" {
-		t.Fatal("unexpected state after cancellation")
+	if err := Logout(ctx, home); err != nil || len(logout) != 0 {
+		t.Fatal("logout was not idempotent")
 	}
 }
 
+func TestQuitDuringSignIn(t *testing.T) {
+	t.Setenv("PATH", "")
+	for _, timeout := range []bool{false, true} {
+		t.Run(fmt.Sprintf("timeout=%v", timeout), func(t *testing.T) {
+			home := t.TempDir()
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			want := context.Canceled
+			if timeout {
+				var stop context.CancelFunc
+				ctx, stop = context.WithTimeout(ctx, 250*time.Millisecond)
+				defer stop()
+				want = context.DeadlineExceeded
+			}
+			start, done := startLogin(t, ctx, home, "")
+			if !timeout {
+				cancel()
+			} else {
+				wait, stop := context.WithTimeout(t.Context(), 2*time.Second)
+				defer stop()
+				_, err := Login(wait, home, "", func(string) { t.Error("waiting process opened another browser") })
+				if err == nil || errors.Is(err, context.DeadlineExceeded) {
+					t.Fatalf("waiting process did not stop after timeout: %v", err)
+				}
+			}
+			if got := receive(t, done); !errors.Is(got.err, want) || got.session.Token != "" {
+				t.Fatalf("sign-in cancellation: %v", got.err)
+			}
+			request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, start, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if response, err := cloudHTTP.Do(request); err == nil {
+				response.Body.Close()
+				t.Fatal("authorization endpoint still active after exit")
+			}
+			lock, err := filelock.Try(cloudFile(home, "login.lock"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			lock.Close()
+		})
+	}
+}
+
+func TestLoginWriteFailure(t *testing.T) {
+	t.Setenv("PATH", "")
+	home := t.TempDir()
+	cloud, _, logout := loginFixture(t, "discarded")
+	start, done := startLogin(t, t.Context(), home, cloud.URL)
+	if err := os.Mkdir(cloudFile(home, "state.json"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(callback(t, visit(t, start, nil, 303), "code=next"), "授权失败") {
+		t.Fatal("browser reported success when state could not be saved")
+	}
+	if got := receive(t, done); got.err == nil || got.session.Token != "" {
+		t.Fatal("credential persistence failure reported as success")
+	}
+	if receive(t, logout) != "Bearer discarded" {
+		t.Fatal("failed sign-in left an active session")
+	}
+}
+
+func storeFixture(t *testing.T, instance string) (string, Session) {
+	t.Helper()
+	home := t.TempDir()
+	if err := os.Mkdir(cloudFile(home, ""), 0700); err != nil {
+		t.Fatal(err)
+	}
+	session := Session{Device: randomKey(), Instance: instance, Account: "account", Token: "token"}
+	if err := saveSession(home, session); err != nil {
+		t.Fatal(err)
+	}
+	return home, session
+}
+
 func TestRevocationAndReconnect(t *testing.T) {
-	for _, test := range []string{"unauthorized", "policy-violation", "reconnect"} {
+	for _, test := range []string{"unauthorized", "policy-violation", "reconnect", "proxy"} {
 		t.Run(test, func(t *testing.T) {
-			connected := make(chan struct{}, 1)
+			var attempts atomic.Int32
 			cloud := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if test == "unauthorized" {
+					w.Header().Set("Clara-Error-Code", "login_required")
 					w.WriteHeader(http.StatusUnauthorized)
 					return
 				}
-				if test == "reconnect" {
-					select {
-					case connected <- struct{}{}:
-						w.WriteHeader(http.StatusServiceUnavailable)
-						return
-					default:
-					}
+				if test == "proxy" && attempts.Add(1) == 1 {
+					w.WriteHeader(http.StatusUnauthorized)
+					return
+				}
+				if test == "reconnect" && attempts.Add(1) == 1 {
+					w.WriteHeader(http.StatusServiceUnavailable)
+					return
 				}
 				conn, err := websocket.Accept(w, r, nil)
 				if err != nil {
@@ -255,28 +307,24 @@ func TestRevocationAndReconnect(t *testing.T) {
 				}
 				defer conn.CloseNow()
 				var hello appwire.DesktopHello
-				if err := wsjson.Read(r.Context(), conn, &hello); err != nil {
-					t.Error(err)
+				if err := wsjson.Read(r.Context(), conn, &hello); err != nil || hello.Home == "" {
+					t.Errorf("invalid hello: %v", err)
 					return
 				}
 				_ = conn.Close(websocket.StatusPolicyViolation, "revoked")
 			}))
 			defer cloud.Close()
-			a, err := Open(t.TempDir())
-			if err != nil {
-				t.Fatal(err)
+			home, _ := storeFixture(t, cloud.URL)
+			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+			defer cancel()
+			updates := make(chan State, 16)
+			if err := Run(ctx, home, nil, func(state State) { updates <- state }); !errors.Is(err, ErrRevoked) {
+				t.Fatalf("device did not stop on revocation: %v", err)
 			}
-			if err := a.save(configuration{Device: a.config.Device, Instance: cloud.URL, Account: "acct", Token: "token"}); err != nil {
-				t.Fatal(err)
+			if receive(t, updates) != Connecting || (test == "reconnect" || test == "proxy") && receive(t, updates) != Reconnecting || receive(t, updates) != Disconnected {
+				t.Fatal("unexpected reconnect sequence")
 			}
-			tray := runTray(t, a)
-			tray.expect(t, Connecting, cloud.URL)
-			if test == "reconnect" {
-				tray.expect(t, Reconnecting, cloud.URL)
-			}
-			tray.expect(t, SignedOut, cloud.URL)
-			tray.stop()
-			if a.config.Account != "" || a.config.Token != "" {
+			if current, err := ReadSession(home); err != nil || current.Account != "" || current.Token != "" {
 				t.Fatal("revoked session retained")
 			}
 		})
@@ -284,51 +332,27 @@ func TestRevocationAndReconnect(t *testing.T) {
 }
 
 func TestOfflineLogout(t *testing.T) {
-	home := t.TempDir()
 	cloud := httptest.NewServer(http.NotFoundHandler())
 	cloud.Close()
-	a, err := Open(home)
-	if err != nil {
+	home, original := storeFixture(t, cloud.URL)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	updates := make(chan State, 16)
+	done := make(chan error, 1)
+	go func() { done <- Run(ctx, home, nil, func(state State) { updates <- state }) }()
+	if receive(t, updates) != Connecting || receive(t, updates) != Reconnecting {
+		t.Fatal("offline connection was not retried")
+	}
+	if err := Run(ctx, home, nil, nil); !errors.Is(err, filelock.ErrBusy) {
+		t.Fatalf("duplicate device start: %v", err)
+	}
+	if err := Logout(ctx, home); err == nil || !strings.Contains(err.Error(), "signed out locally") {
+		t.Fatalf("missing remote logout failure: %v", err)
+	}
+	if err := receive(t, done); err != nil {
 		t.Fatal(err)
 	}
-	original := configuration{Device: a.config.Device, Instance: cloud.URL, Account: "account", Token: "token"}
-	if err := a.save(original); err != nil {
-		t.Fatal(err)
-	}
-	tray := runTray(t, a)
-	tray.expect(t, Connecting, cloud.URL)
-	tray.expect(t, Reconnecting, cloud.URL)
-	tray.actions <- Logout
-	tray.expect(t, SignedOut, cloud.URL)
-	tray.stop()
-
-	a, err = Open(home)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer a.Close()
-	if a.config != (configuration{Device: original.Device, Instance: original.Instance}) {
+	if current, err := ReadSession(home); err != nil || current != (Session{Device: original.Device, Instance: original.Instance}) {
 		t.Fatal("offline logout did not persist")
-	}
-}
-
-func TestQuitDuringSignIn(t *testing.T) {
-	a, err := Open(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	tray := runTray(t, a)
-	tray.expect(t, SignedOut, "")
-	tray.actions <- Authorize
-	tray.expect(t, Authorizing, "")
-	start := receive(t, tray.browser)
-	tray.stop()
-	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, start, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if response, err := cloudHTTP.Do(request); err == nil {
-		response.Body.Close()
-		t.Fatal("authorization endpoint still active after exit")
 	}
 }

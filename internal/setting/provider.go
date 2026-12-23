@@ -33,6 +33,9 @@ func (c Config) Connection() Provider {
 }
 func (c Config) Factory() (func(context.Context, string) (model.LanguageModel, error), error) {
 	p := c.Connection()
+	if c.UsingCloud() && c.CloudError != nil {
+		return nil, c.CloudError
+	}
 	if p.BaseURL == "" || c.DefaultModel == "" {
 		return nil, errors.New("configure model, model_provider and model_providers.<id>.base_url, or use --demo")
 	}
@@ -56,14 +59,18 @@ func (c Config) Factory() (func(context.Context, string) (model.LanguageModel, e
 		reasoningModels = append(reasoningModels, name)
 	}
 	slices.Sort(reasoningModels)
-	client, err := provider.New(provider.WithBaseURL(p.BaseURL), provider.WithAPI(api), provider.WithAPIKey(key), provider.WithHeaders(resolveHeaders(p.HTTPHeaders, p.EnvHTTPHeaders)), provider.WithReasoningModels(reasoningModels...), provider.WithHTTPClient(requestClient{timeout: time.Duration(p.RequestTimeoutMS) * time.Millisecond, idle: time.Duration(p.StreamIdleTimeoutMS) * time.Millisecond}))
+	transport := provider.WithHTTPClient(requestClient{timeout: time.Duration(p.RequestTimeoutMS) * time.Millisecond, idle: time.Duration(p.StreamIdleTimeoutMS) * time.Millisecond})
+	if c.UsingCloud() {
+		transport = provider.WithHTTPClient(cloudClient{c.Home, c.cloudSession})
+	}
+	client, err := provider.New(provider.WithBaseURL(p.BaseURL), provider.WithAPI(api), provider.WithAPIKey(key), provider.WithHeaders(resolveHeaders(p.HTTPHeaders, p.EnvHTTPHeaders)), provider.WithReasoningModels(reasoningModels...), transport)
 	if err != nil {
 		return nil, errors.New("invalid provider connection settings")
 	}
 	return client.LanguageModel, nil
 }
 func (c Config) Redact(text string) string {
-	keys := []string{c.APIKey, os.Getenv("CLARA_CODE_API_KEY"), os.Getenv("CLARA_CORE_API_KEY"), c.Tools.WebSearch.apiKey()}
+	keys := []string{c.cloudSession.Token, c.APIKey, os.Getenv("CLARA_CODE_API_KEY"), os.Getenv("CLARA_CORE_API_KEY"), c.Tools.WebSearch.apiKey()}
 	providers := []Provider{c.Connection()}
 	for _, p := range c.Providers {
 		providers = append(providers, p)

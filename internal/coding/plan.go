@@ -83,6 +83,9 @@ func (c *Conversation) startPlan(ctx context.Context, store *session.Store, id s
 	if c.Session.Active() != nil {
 		return nil, errs.ErrBusy
 	}
+	if err := c.ensureModel(ctx); err != nil {
+		return nil, err
+	}
 	execution, err := planExecution(ctx, store, id, approval)
 	if err != nil {
 		return nil, err

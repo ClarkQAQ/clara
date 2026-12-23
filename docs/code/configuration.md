@@ -2,9 +2,11 @@
 
 ## First launch
 
-When an interactive launch finds neither configuration files nor a complete model configuration from environment variables or flags, Clara Code guides you through setting up a provider and a default model. Enter the provider's base URL and API protocol, the model ID, and optionally the API key and model token limits. The key is masked as you type. Use Shift+Tab to go back or Esc to cancel.
+An interactive launch without a model offers **Sign in with Clara Cloud** and **Configure a model provider**. Existing interface preferences are retained. Demo, resume and ACP skip this menu.
 
-The last step saves a private `config.toml` in the data directory and opens the composer. Clara connects when you send your first message. Demo, resume, and ACP launches skip the guide.
+Cloud sign-in opens a browser and loads the models available to your account in the Cloud application. No local model API key is required. See [Using Clara Cloud](usage.md#using-clara-cloud) for sign-in, device access and sign-out.
+
+For a local provider, enter a provider ID, protocol, base URL and model ID. The API key and token limits are optional. The key is masked as you type. Use Shift+Tab to go back or Esc to return to the initial menu. The last step writes the provider and model to the user’s `config.toml`.
 
 ## Configuration files and precedence
 
@@ -17,6 +19,8 @@ The data directory depends on the platform.
 | Windows | `%LOCALAPPDATA%\ClaraCode` |
 
 `CLARA_CODE_HOME` overrides this directory on all platforms. See [config.example.toml](../../cmd/clara-code/config.example.toml) for the complete schema. Migrate legacy top-level `endpoint`, `protocol`, `api_key_*`, and `[models]` settings to the provider and model tables below. Set `model_provider` and `model` to select them directly. This configuration migration preserves saved sessions.
+
+The loader accepts up to 1 MiB per TOML file. Saving a user default that would exceed this size leaves the file unchanged.
 
 Clara applies configuration sources in order, from lowest to highest precedence.
 
@@ -58,7 +62,11 @@ Providers authenticate with `api_key` in their configuration table. `CLARA_CODE_
 
 Model catalogs drive request behavior and the `/model` selectors for provider, model, and reasoning effort. Each model can specify an API `id`, display name, description, priority, visibility, context and output budgets, modalities, reasoning levels, summary, verbosity, and parallel tool calls. Omitted modalities default to text and image. Omitted reasoning metadata retains permissive defaults. Setting an explicitly unsupported reasoning level fails.
 
-Agent and Plan keep independent session settings. If the Plan reasoning level is omitted, it inherits Agent's. Switching models retains context, resets incompatible saved levels, and reports the reset. Selection through `/model` saves to the session. `/status` shows the provider, model capabilities, both levels, and loaded configuration sources.
+Agent and Plan keep independent session settings. If the Plan reasoning level is omitted, it inherits Agent's. Switching models retains the conversation, resets incompatible saved levels and reports the reset.
+
+Choosing **Set as user default** in [`/model`](usage.md#model-and-reasoning-selection) updates only `model_provider`, `model`, `model_reasoning_effort`, `plan_mode_reasoning_effort` and `runtime_mode` in the user’s `config.toml`. Empty settings clear previous choices for model defaults, Plan inheritance and standard runtime mode. Clara preserves comments, other settings and project files. Project, environment and command-line overrides continue to take precedence when you run `/new` or restart. Saved conversations retain their own selections.
+
+A local provider and its model mapping must also resolve in the user file alone. For example, a project can map `coding` to `team-v2` while the user configuration maps it to `personal-v1`. The project mapping can be selected for the current session only. Clara does not copy provider definitions into the user file.
 
 The optional top-level `runtime_mode` accepts `"ultra"`, `"persistent"` or `""` for new sessions. Existing sessions keep their own selection. See [Runtime modes](usage.md#runtime-modes).
 
@@ -67,6 +75,22 @@ The optional top-level `runtime_mode` accepts `"ultra"`, `"persistent"` or `""` 
 `disable_plan_mode_on_approval` defaults to `true`. When you approve a plan in the terminal, the conversation that executes it switches to Agent mode for subsequent messages. Set this option to `false` to keep Plan mode for follow-ups. The approved work always runs in Agent mode. Use `/status` to check this setting.
 
 The Responses provider recognizes configured model IDs, including custom deployment aliases, so it sends explicit Agent and Plan reasoning effort for those IDs as well as models in the built-in reasoning catalog. Set `default_reasoning_summary = "none"` to disable summaries by omitting `reasoning.summary` from requests. The wire values are `auto`, `concise`, and `detailed`. `none` affects only the summary.
+
+## Clara Cloud models
+
+Clara Code adds one virtual provider for the current login. The usual ID is `clara-cloud`. If that ID already belongs to a local provider, Clara Code uses `@clara-cloud`, adding another leading `@` for each further collision. The model picker displays the Cloud host and the model list shows the provider ID. Use the provider ID and full alias to distinguish models with the same name.
+
+```toml
+model_provider = "clara-cloud"
+model = "coding"
+model_reasoning_effort = "high"
+plan_mode_reasoning_effort = ""
+runtime_mode = ""
+```
+
+The saved selection follows the current login. The instance, credentials and catalog stay outside `config.toml`. After switching instances, Clara looks up the same alias. If that alias is unavailable, choose another model. If an effort is no longer available, Clara reports the change and uses the model default for the affected mode without modifying your user file. A Plan fallback stays independent of Agent in that conversation. To share the Agent level again, choose **Inherit Agent** in `/model`.
+
+Cloud controls which application models your account can use, with the same plan and billing rules as the WebUI. API-only models are excluded. The catalog supplies input modalities, token budgets and reasoning levels with display names. A model without explicit levels uses its own default. Clara refreshes the catalog on sign-in, on opening a Cloud conversation and when you open `/model`. Steps within a turn reuse the catalog.
 
 ## Environment variables
 
@@ -144,7 +168,9 @@ See [MCP connections](usage.md#mcp-connections) for startup behavior and connect
 
 ## Context window and compaction
 
-`context_window` is the model's raw token limit. The effective window defaults to 95% of that limit and can be set with `effective_context_window_percent`. Automatic compaction defaults to 90% of the raw window, matching the local Codex reference. Set `auto_compact_context_percent` (1–100) at the root for the application default or under an individual model to override it. `CLARA_CODE_AUTO_COMPACT_CONTEXT_PERCENT` overrides the root setting. Clara caps resolved percentages at 90% of the raw window.
+For Cloud models with a known context window larger than their maximum output, Clara reserves that output budget. A 128,000-token window with 16,000 output tokens leaves 112,000 tokens for input.
+
+For local models, `context_window` is the model's raw token limit. The effective window defaults to 95% of that limit and can be set with `effective_context_window_percent`. Automatic compaction defaults to 90% of the raw window, matching the local Codex reference. Set `auto_compact_context_percent` (1–100) at the root for the application default or under an individual model to override it. `CLARA_CODE_AUTO_COMPACT_CONTEXT_PERCENT` overrides the root setting. Clara caps resolved percentages at 90% of the raw window.
 
 The effective window also caps the trigger. The model's `max_output_tokens` applies to the summary request just as it does to ordinary calls. Omit it to use the provider's default. Models without a declared `context_window` use a 256K-token estimate for compaction.
 

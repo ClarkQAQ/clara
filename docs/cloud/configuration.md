@@ -8,13 +8,13 @@ In **Administration → Runtime settings**, configure account registration, Agen
 
 Open **Administration → System → Processing limits** (`/admin/limits`) to configure file-type overrides and per-feature limits. See [runtime limits and complete results](limits.md) for defaults and continuation behavior.
 
-Under **Account**, enable **SSH connections** to let accounts configure SSH hosts and keys and use them with Cloud Agents. SSH starts disabled. Turning it off disconnects SSH commands, SFTP transfers, probes and jump hosts immediately. A process already detached on a remote host can continue running. Desktop connections through Device Agent remain available.
+Under **Account**, enable **SSH connections** to let accounts configure SSH hosts and keys and use them with Cloud Agents. SSH starts disabled. Turning it off disconnects SSH commands, SFTP transfers, probes and jump hosts immediately. A process already detached on a remote host can continue running. Device connections through Clara Code remain available.
 
 Open **Administration → Accounts → Manage connections** for the account you want to manage. Changes appear in that account's **Settings → Connections**.
 
 - **SSH connections** lets you add, edit, test, enable or delete hosts. If the account has no key, saving the first host creates a key for that account. Open the host to copy its public key for installation on the server. Before deleting a jump host, change the upstream connection on hosts that use it.
 - **SSH keys** lets you create named keys, copy public keys and delete unused keys.
-- **Local devices** lists computers the account has authorized through [Device Agent](../device-agent/README.md). Rename a computer, pause or resume access, or revoke authorization to sign it out.
+- **Local devices** lists computers that have connected through [`clara-code device`](../device-agent/README.md). Rename a computer or pause and resume device access independently of Cloud model access. Revoking the login ends both. Sign-ins used only for models can be revoked under **Active sessions**.
 
 Administrators can edit saved SSH settings while SSH is off. Testing a connection requires SSH to be enabled and the account to be active. Re-enabling SSH restores access to hosts marked enabled.
 

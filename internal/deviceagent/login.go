@@ -11,10 +11,12 @@ import (
 	"fmt"
 	"html/template"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"runtime"
 	"strings"
 	"sync"
@@ -66,42 +68,117 @@ type grant struct {
 	instance, verifier, state, code string
 }
 
-func (a *Agent) authorize(ctx context.Context, actions <-chan Action, openBrowser func(string) error) error {
+// Login serializes browser sign-in across processes and reuses an existing session.
+// The previous instance stays active until a switch succeeds.
+func Login(ctx context.Context, home, instance string, showURL func(string)) (Session, error) {
+	var err error
+	if instance != "" {
+		instance, err = normalizeInstance(instance)
+		if err != nil {
+			return Session{}, err
+		}
+	}
+	lock, waited, err := lockSession(ctx, home)
+	if err != nil {
+		return Session{}, err
+	}
+	defer lock.Close()
+	current, err := ReadSession(home)
+	if err != nil {
+		return Session{}, err
+	}
+	if instance == "" {
+		instance = current.Instance
+	}
+	if current.Token != "" && current.Instance == instance {
+		return current, nil
+	}
+	// A canceled sign-in must not launch another browser in every waiter.
+	if waited {
+		return Session{}, errors.New("another process did not complete the requested Cloud sign-in")
+	}
+	if current.Device == "" {
+		current.Device = randomKey()
+	}
+	next, err := authorize(ctx, home, current.Device, instance, showURL)
+	if err != nil {
+		return Session{}, err
+	}
+	if current.Token != "" {
+		if err := revoke(ctx, current); err != nil {
+			slog.Warn("Could not revoke the previous Cloud session", "error", err)
+		}
+	}
+	return next, nil
+}
+
+func openBrowser(ctx context.Context, address string) error {
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "darwin":
+		cmd = exec.CommandContext(ctx, "open", address)
+	case "windows":
+		cmd = exec.CommandContext(ctx, "rundll32.exe", "url.dll,FileProtocolHandler", address)
+	default:
+		cmd = exec.CommandContext(ctx, "xdg-open", address)
+	}
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	go func() { _ = cmd.Wait() }()
+	return nil
+}
+
+func authorize(ctx context.Context, home, device, instance string, showURL func(string)) (Session, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
 	listener, err := new(net.ListenConfig).Listen(ctx, "tcp4", "127.0.0.1:0")
 	if err != nil {
-		return err
+		return Session{}, err
 	}
+	defer listener.Close()
 	origin := "http://" + listener.Addr().String()
 	redirect := origin + callbackPath
 	start := "/" + randomKey()
-	instance := a.config.Instance
+	address := origin + start
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET "+start, func(w http.ResponseWriter, r *http.Request) {
-		renderPage(w, instance, "", "")
-	})
 	var mu sync.Mutex
 	var pending grant
-	mux.HandleFunc("POST "+start, func(w http.ResponseWriter, r *http.Request) {
-		input := r.PostFormValue("instance")
-		address, err := normalizeInstance(input)
-		if err != nil {
-			renderPage(w, input, "请输入有效的 Cloud 地址", "")
-			return
-		}
-		if err := checkCloud(r.Context(), address); err != nil {
-			renderPage(w, input, "无法连接到兼容的 Clara Cloud 实例", "")
-			return
-		}
-		next := grant{instance: address, state: randomKey(), verifier: randomKey()}
+	begin := func(instance string) string {
+		next := grant{instance: instance, state: randomKey(), verifier: randomKey()}
 		digest := sha256.Sum256([]byte(next.verifier))
 		query := url.Values{"redirect_uri": {redirect}, "code_challenge": {base64.RawURLEncoding.EncodeToString(digest[:])}, "state": {next.state}}
 		mu.Lock()
 		pending = next
 		mu.Unlock()
-		http.Redirect(w, r, address+"/desktop/authorize?"+query.Encode(), http.StatusSeeOther)
-	})
+		return instance + "/desktop/authorize?" + query.Encode()
+	}
+	if instance != "" {
+		if err := checkCloud(ctx, instance); err != nil {
+			return Session{}, err
+		}
+		target := begin(instance)
+		mux.HandleFunc("GET "+start, func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, target, http.StatusSeeOther)
+		})
+	} else {
+		mux.HandleFunc("GET "+start, func(w http.ResponseWriter, r *http.Request) {
+			renderPage(w, "", "", "")
+		})
+		mux.HandleFunc("POST "+start, func(w http.ResponseWriter, r *http.Request) {
+			input := r.PostFormValue("instance")
+			instance, err := normalizeInstance(input)
+			if err != nil {
+				renderPage(w, input, "请输入有效的 Cloud 地址", "")
+				return
+			}
+			if err := checkCloud(r.Context(), instance); err != nil {
+				renderPage(w, input, "无法连接到兼容的 Clara Cloud 实例", "")
+				return
+			}
+			http.Redirect(w, r, begin(instance), http.StatusSeeOther)
+		})
+	}
 	grants := make(chan grant)
 	finished := make(chan error, 1)
 	mux.HandleFunc("GET "+callbackPath, func(w http.ResponseWriter, r *http.Request) {
@@ -109,7 +186,7 @@ func (a *Agent) authorize(ctx context.Context, actions <-chan Action, openBrowse
 		mu.Lock()
 		if pending.state == "" || pending.state != query.Get("state") || (query.Get("code") == "" && query.Get("error") == "") {
 			mu.Unlock()
-			http.Error(w, "Invalid device sign-in callback.", http.StatusBadRequest)
+			http.Error(w, "Invalid Clara Code sign-in callback.", http.StatusBadRequest)
 			return
 		}
 		current := pending
@@ -131,7 +208,7 @@ func (a *Agent) authorize(ctx context.Context, actions <-chan Action, openBrowse
 			if current.code == "" {
 				result = "已取消授权"
 			} else if err != nil {
-				result = "授权失败，请从托盘重新授权"
+				result = "授权失败，请重新登录"
 			}
 			renderPage(w, "", "", result)
 		}
@@ -151,44 +228,45 @@ func (a *Agent) authorize(ctx context.Context, actions <-chan Action, openBrowse
 	defer server.Close()
 	stopped := make(chan error, 1)
 	go func() { stopped <- server.Serve(listener) }()
-	for {
-		if err := openBrowser(origin + start); err != nil {
-			return err
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case err := <-stopped:
-			return err
-		case action, ok := <-actions:
-			if !ok || action != Authorize {
-				return nil
-			}
-		case current := <-grants:
-			if current.code != "" {
-				var config configuration
-				config, err = exchange(ctx, current, redirect, a.config.Device)
-				if err == nil {
-					err = a.save(config)
+	if err := openBrowser(ctx, address); err != nil && showURL == nil {
+		return Session{}, err
+	}
+	if showURL != nil {
+		showURL(address)
+	}
+	select {
+	case <-ctx.Done():
+		return Session{}, ctx.Err()
+	case err := <-stopped:
+		return Session{}, err
+	case current := <-grants:
+		var session Session
+		if current.code == "" {
+			err = errors.New("sign-in canceled")
+		} else {
+			session, err = exchange(ctx, current, redirect, device)
+			if err == nil {
+				if err = saveSession(home, session); err != nil {
+					err = errors.Join(err, revoke(ctx, session))
 				}
 			}
-			finished <- err
-			// Let the callback finish writing its response before closing the listener.
-			drain, stop := context.WithTimeout(ctx, time.Second)
-			defer stop()
-			_ = server.Shutdown(drain)
-			return err
 		}
+		finished <- err
+		// Let the callback finish writing its response before closing the listener.
+		drain, stop := context.WithTimeout(ctx, time.Second)
+		defer stop()
+		_ = server.Shutdown(drain)
+		return session, err
 	}
 }
 
-func exchange(ctx context.Context, current grant, redirect, deviceID string) (configuration, error) {
+func exchange(ctx context.Context, current grant, redirect, deviceID string) (Session, error) {
 	ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
 	defer cancel()
 	name, _ := os.Hostname()
 	name = strings.TrimSuffix(name, ".local")
 	if name == "" {
-		name = "Clara Device Agent"
+		name = "Clara Code"
 	}
 	body, _ := json.Marshal(map[string]string{
 		"redirect_uri": redirect, "code": current.code, "code_verifier": current.verifier,
@@ -196,12 +274,12 @@ func exchange(ctx context.Context, current grant, redirect, deviceID string) (co
 	})
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, current.instance+"/api/desktop/token", bytes.NewReader(body))
 	if err != nil {
-		return configuration{}, err
+		return Session{}, err
 	}
 	request.Header.Set("Content-Type", "application/json")
 	response, err := cloudHTTP.Do(request)
 	if err != nil {
-		return configuration{}, err
+		return Session{}, err
 	}
 	defer response.Body.Close()
 	var result struct {
@@ -209,18 +287,18 @@ func exchange(ctx context.Context, current grant, redirect, deviceID string) (co
 		AccountID string `json:"account_id"`
 	}
 	if response.StatusCode != http.StatusOK {
-		return configuration{}, fmt.Errorf("device token exchange: %s", response.Status)
+		return Session{}, fmt.Errorf("token exchange failed: %s", response.Status)
 	}
 	if err := json.NewDecoder(io.LimitReader(response.Body, 16<<10)).Decode(&result); err != nil {
-		return configuration{}, err
+		return Session{}, err
 	}
 	if result.Token == "" || result.AccountID == "" {
-		return configuration{}, errors.New("missing account ID or token in Cloud response")
+		return Session{}, errors.New("missing account ID or token in Cloud response")
 	}
-	return configuration{Instance: current.instance, Device: deviceID, Account: result.AccountID, Token: result.Token}, nil
+	return Session{Instance: current.instance, Device: deviceID, Account: result.AccountID, Token: result.Token}, nil
 }
 
-func revoke(ctx context.Context, config configuration) error {
+func revoke(ctx context.Context, config Session) error {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, config.Instance+"/api/desktop/logout", nil)
@@ -233,10 +311,11 @@ func revoke(ctx context.Context, config configuration) error {
 		return err
 	}
 	defer response.Body.Close()
-	if response.StatusCode != http.StatusNoContent && response.StatusCode != http.StatusUnauthorized {
-		return fmt.Errorf("device logout: %s", response.Status)
+	if response.StatusCode == http.StatusNoContent ||
+		response.StatusCode == http.StatusUnauthorized && response.Header.Get("Clara-Error-Code") == "credentials_invalid" {
+		return nil
 	}
-	return nil
+	return fmt.Errorf("logout failed: %s", response.Status)
 }
 
 func checkCloud(ctx context.Context, instance string) error {

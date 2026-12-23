@@ -43,4 +43,6 @@ Regenerate Connect clients from `proto/cloud/v1/`. The API base is `/api/rpc` an
 
 Use `SharingService` for invitations, `AccountStorageService` for storage membership and [PagesService](collaboration.md) for collaborative files. Replace space and pack identifiers with directory or file IDs. Update scripts to use the [current Agent paths](usage.md).
 
-See the [API guide](api.md) for proxy settings and [blob storage](configuration.md#blob-storage) for S3 configuration. Install the matching [Device Agent](../device-agent/README.md) separately.
+See the [API guide](api.md) for proxy settings and [blob storage](configuration.md#blob-storage) for S3 configuration.
+
+For [local devices](../device-agent/README.md), install Clara Code and run `clara-code device`. Stop the old tray program before switching. Clara Code creates its own installation ID on first login and leaves the previous Device Agent state untouched. Device names, pause settings and `device://` links from the old installation do not carry over. Revoke the old login in Cloud when it is no longer needed.

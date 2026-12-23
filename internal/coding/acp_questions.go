@@ -3,10 +3,12 @@ package coding
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"slices"
 	"strconv"
 	"strings"
 
+	"clara/internal/setting"
 	session "clara/internal/store/code"
 	wire "clara/pkg/appwire"
 	"clara/pkg/core"
@@ -54,6 +56,14 @@ func (a acpQuestions) configure(ctx context.Context, req acp.PromptRequest, plan
 		if err != nil {
 			return ctx, call, err
 		}
+	}
+	chat.startMu.Lock()
+	defer chat.startMu.Unlock()
+	if err := chat.ensureModel(ctx); err != nil {
+		if errors.Is(err, setting.ErrCloudLogin) {
+			err = acp.NewAuthRequired(nil)
+		}
+		return ctx, call, err
 	}
 	if in.ID != "" || a.rich && ok {
 		pending, err := questionSubmission(chat.Store, in)

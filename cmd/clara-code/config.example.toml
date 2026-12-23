@@ -1,4 +1,6 @@
 # Copy to CLARA_CODE_HOME/config.toml. Secrets below are placeholders.
+# After `clara-code login`, select Cloud with /model or use its provider ID
+# (usually "clara-cloud") and the full model alias. Cloud needs no provider table.
 model = "coding"
 model_provider = "gateway"
 model_reasoning_effort = "high"

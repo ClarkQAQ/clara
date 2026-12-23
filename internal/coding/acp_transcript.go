@@ -68,7 +68,7 @@ func sessionView(meta session.Meta) wire.Session {
 	return wire.Session{
 		ID: meta.ID, Root: meta.Project, Cwd: meta.Cwd, Title: meta.FirstPrompt,
 		Updated:   meta.Updated.Format(time.RFC3339Nano),
-		Selection: wire.Selection{RuntimeMode: meta.RuntimeMode, Provider: meta.Provider, Model: meta.Model, Effort: meta.Effort, PlanEffort: meta.PlanEffort},
+		Selection: wire.Selection{Cloud: meta.Cloud, PlanModelDefault: meta.PlanModelDefault, RuntimeMode: meta.RuntimeMode, Provider: meta.Provider, Model: meta.Model, Effort: meta.Effort, PlanEffort: meta.PlanEffort},
 		PlanMode:  meta.PlanMode,
 	}
 }

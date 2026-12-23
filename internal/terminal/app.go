@@ -56,6 +56,7 @@ type app struct {
 	op                   <-chan operationResult
 	stopOp               context.CancelFunc
 	opLabel              string
+	loginLink            <-chan string
 	mcpProgress          <-chan mcp.StartupProgress
 	picker               *picker
 	setup                *setupForm
@@ -112,18 +113,19 @@ type rewindPrompt struct {
 }
 
 type operationResult struct {
-	search      *searchState
-	picker      *picker
-	conv        *coding.Conversation
-	resumed     bool
-	compaction  *session.Compaction
-	draft       string
-	label       string
-	err         error
-	attachments []session.Attachment
-	plan        string
-	planSource  string
-	planID      string
+	cloudCommand string
+	search       *searchState
+	picker       *picker
+	conv         *coding.Conversation
+	resumed      bool
+	compaction   *session.Compaction
+	draft        string
+	label        string
+	err          error
+	attachments  []session.Attachment
+	plan         string
+	planSource   string
+	planID       string
 }
 
 func Run(ctx context.Context, options Options) (err error) {
@@ -170,7 +172,7 @@ func Run(ctx context.Context, options Options) (err error) {
 	a.view.buf.WriteString(enableKeys)
 	a.view.buf.WriteString("\x1b[?2004h")
 	if !options.PickSession && options.Resume == "" && a.host.Models == nil && a.host.Config.NeedsSetup() {
-		a.setup = newSetupForm(a.host.Config)
+		a.openSetup()
 	} else {
 		a.startup()
 	}
@@ -211,7 +213,7 @@ func Run(ctx context.Context, options Options) (err error) {
 				if a.handleSetup(input) {
 					return nil
 				}
-				if a.setup == nil {
+				if a.setup == nil && a.picker == nil {
 					a.startup()
 				}
 			} else if a.handle(input) {
@@ -249,8 +251,12 @@ func Run(ctx context.Context, options Options) (err error) {
 				a.opLabel = fmt.Sprintf("Starting MCP servers (%d/%d) · %s", progress.Completed, progress.Total, name)
 			}
 			a.dirty = true
+		case address := <-a.loginLink:
+			a.view.message("notice", "Open this link to sign in to Clara Cloud\n"+address)
+			a.dirty = true
 		case result := <-a.op:
 			a.op = nil
+			a.loginLink = nil
 			a.mcpProgress = nil
 			a.stopOp()
 			a.stopOp = nil
@@ -258,7 +264,9 @@ func Run(ctx context.Context, options Options) (err error) {
 			if result.compaction != nil {
 				a.view.cell(compactionCell(result.compaction))
 			}
-			if result.err != nil {
+			if result.cloudCommand != "" {
+				a.finishCloudCommand(result)
+			} else if result.err != nil {
 				if a.conv == nil && !a.options.PickSession {
 					if errors.Is(result.err, context.Canceled) {
 						return nil
@@ -482,13 +490,23 @@ func (a *app) install(result operationResult) error {
 		a.view.message("notice", result.label+" · "+meta.ID)
 	}
 	a.warnMCPStartup()
+	if a.host.Config.CloudWarning != "" {
+		a.view.message("warning", a.host.Config.CloudWarning)
+	}
+	if a.host.Config.CloudError != nil {
+		a.notice(a.host.Config.CloudError)
+	}
 	a.syncBackground()
 	a.editor.insert(a.operationDraft.text)
 	a.operationDraft.replace("")
 	a.question, a.retryAnswer, a.questionForms = nil, nil, nil
 	a.syncQuestions(true, false)
 	if result.planID == "" && a.question == nil {
-		a.confirmPendingPlan()
+		if a.modelMissing() {
+			a.modelPicker("")
+		} else {
+			a.confirmPendingPlan()
+		}
 	}
 	return nil
 }
@@ -562,6 +580,7 @@ func (a *app) startTurn(input, visiblePrompt string, attachments []session.Attac
 	}
 	compactions := a.conv.Store.CompactionCount()
 	run, err := start(ctx, files)
+	a.syncModelConfig()
 	if compaction := compactionSince(a.conv.Store, compactions); compaction != nil {
 		a.view.cell(compactionCell(compaction))
 	}
@@ -1034,5 +1053,16 @@ func modelLabel(meta session.Meta) string {
 	case core.Persistent:
 		effort = "Persistent ∞"
 	}
-	return singleLine(strings.TrimSpace(meta.Model + " " + effort))
+	return modelWithProvider(meta, effort)
+}
+
+func modelWithProvider(meta session.Meta, effort string) string {
+	if meta.Model == "" {
+		return "No model"
+	}
+	label := strings.TrimSpace(meta.Model + " " + effort)
+	if meta.Provider != "" {
+		label += " · " + meta.Provider
+	}
+	return singleLine(label)
 }

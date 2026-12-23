@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -21,6 +22,8 @@ import (
 	"clara/pkg/tool/mcp"
 	acpsdk "github.com/coder/acp-go-sdk"
 
+	"clara/internal/deviceagent"
+	"clara/internal/setting"
 	session "clara/internal/store/code"
 )
 
@@ -28,7 +31,8 @@ func (h Host) ServeACP(ctx context.Context, input io.Reader, output io.Writer, v
 	var server *core.ACPServer
 	var live sync.Map
 	var err error
-	server, err = core.NewACPServer(core.ACPServerConfig{
+	h.listModels = true
+	config := core.ACPServerConfig{
 		Name: "clara-code", Version: version, LoadSession: true, Images: true, MCPHTTP: true,
 		Meta: map[string]any{wire.Capability: wire.Version, wire.PlanCapability: true, wire.RuntimeCapability: true, wire.QuestionCapability: true},
 		Extension: func(ctx context.Context, method string, params json.RawMessage) (any, error) {
@@ -42,11 +46,61 @@ func (h Host) ServeACP(ctx context.Context, input io.Reader, output io.Writer, v
 			binding, err := h.openACP(ctx, string(req.SessionId), req.Cwd, req.McpServers, true, server, &live)
 			return binding, acpsdk.ResumeSessionResponse{}, err
 		},
-	})
+	}
+	if !h.Config.Options.SkipCloud && h.Config.Home != "" {
+		config.AuthMethods = []acpsdk.AuthMethod{{Agent: &acpsdk.AuthMethodAgent{Id: setting.CloudProviderID, Name: "Clara Cloud"}}}
+		config.Authenticate = func(ctx context.Context, req acpsdk.AuthenticateRequest) (acpsdk.AuthenticateResponse, error) {
+			if req.MethodId != setting.CloudProviderID {
+				return acpsdk.AuthenticateResponse{}, acpsdk.NewInvalidParams("unknown authentication method")
+			}
+			instance, _ := req.Meta[wire.Namespace+"instance"].(string)
+			login, err := deviceagent.Login(ctx, h.Config.Home, instance, func(address string) {
+				slog.Info("Open this link to sign in to Clara Cloud", "url", address)
+			})
+			if err != nil {
+				return acpsdk.AuthenticateResponse{}, err
+			}
+			refreshed, catalogErr := refreshACPSessions(ctx, &live)
+			if !refreshed {
+				_, catalogErr = setting.FetchCloudCatalog(ctx, h.Config.Home, login)
+			}
+			var response acpsdk.AuthenticateResponse
+			if catalogErr != nil {
+				current, readErr := deviceagent.ReadSession(h.Config.Home)
+				if ctx.Err() != nil || readErr != nil || current != login || errors.Is(catalogErr, setting.ErrCloudLogin) {
+					return response, catalogErr
+				}
+				response.Meta = map[string]any{wire.Namespace + "cloudError": catalogErr.Error()}
+			}
+			return response, nil
+		}
+		config.Logout = func(ctx context.Context, _ acpsdk.LogoutRequest) (acpsdk.LogoutResponse, error) {
+			err := deviceagent.Logout(ctx, h.Config.Home)
+			refreshACPSessions(ctx, &live)
+			return acpsdk.LogoutResponse{}, err
+		}
+	}
+	server, err = core.NewACPServer(config)
 	if err != nil {
 		return err
 	}
 	return server.Serve(ctx, input, scopedACPOutput{output})
+}
+
+func refreshACPSessions(ctx context.Context, live *sync.Map) (bool, error) {
+	refreshed := false
+	var catalogErr error
+	live.Range(func(_, value any) bool {
+		chat := value.(*acpConversation).chat
+		if chat.RefreshCloud(ctx) == nil {
+			refreshed = true
+			if err := chat.CurrentConfig().CloudError; err != nil {
+				catalogErr = err
+			}
+		}
+		return true
+	})
+	return refreshed, catalogErr
 }
 
 func (h Host) openACP(ctx context.Context, id, cwd string, servers []acpsdk.McpServer, resume bool, server *core.ACPServer, live *sync.Map) (core.ACPBinding, error) {
@@ -93,6 +147,9 @@ func (h Host) openACP(ctx context.Context, id, cwd string, servers []acpsdk.McpS
 	client := server.ClientCapabilities()
 	conversation, err := h.Open(ctx, workspace, store, extra)
 	if err != nil {
+		if errors.Is(err, setting.ErrCloudLogin) {
+			return core.ACPBinding{}, acpsdk.NewAuthRequired(nil)
+		}
 		return core.ACPBinding{}, errors.New(h.Config.Redact(err.Error()))
 	}
 	planExtension := hasClaraPlanExtension(client)

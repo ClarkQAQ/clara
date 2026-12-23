@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"clara/pkg/appwire"
 	"clara/pkg/core"
 	"clara/pkg/model"
 )
@@ -236,6 +237,10 @@ func (s *Store) SetRuntimeMode(mode string) error {
 }
 
 func (s *Store) SetSelection(provider, name, agentEffort, planEffort string, runtime ...string) error {
+	return s.SetResolvedSelection(appwire.Selection{Provider: provider, Model: name, Effort: agentEffort, PlanEffort: planEffort}, runtime...)
+}
+
+func (s *Store) SetResolvedSelection(sel appwire.Selection, runtime ...string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	next := s.data
@@ -245,23 +250,28 @@ func (s *Store) SetSelection(provider, name, agentEffort, planEffort string, run
 		}
 		next.Meta.RuntimeMode = runtime[0]
 	}
-	next.Meta.Provider = provider
-	next.Meta.Model = name
-	next.Meta.Effort = agentEffort
-	next.Meta.PlanEffort = planEffort
-	if provider != s.data.Meta.Provider || name != s.data.Meta.Model {
+	next.Meta.Provider = sel.Provider
+	next.Meta.Model = sel.Model
+	next.Meta.Cloud = sel.Cloud
+	next.Meta.Effort = sel.Effort
+	next.Meta.PlanEffort = sel.PlanEffort
+	next.Meta.PlanModelDefault = sel.PlanModelDefault
+	if sel.Provider != s.data.Meta.Provider || sel.Model != s.data.Meta.Model || sel.Cloud != s.data.Meta.Cloud {
 		next.Meta.clearContextUsage()
 	}
 	return s.commit(next)
 }
-func (s *Store) SetPendingSelection(provider, plan string) {
+
+func (s *Store) SetPendingSelection(sel appwire.Selection) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.data.Meta.Provider != provider {
+	if s.data.Meta.Provider != sel.Provider || s.data.Meta.Cloud != sel.Cloud {
 		s.data.Meta.clearContextUsage()
 	}
-	s.data.Meta.Provider = provider
-	s.data.Meta.PlanEffort = plan
+	s.data.Meta.Provider = sel.Provider
+	s.data.Meta.Cloud = sel.Cloud
+	s.data.Meta.PlanEffort = sel.PlanEffort
+	s.data.Meta.PlanModelDefault = sel.PlanModelDefault
 }
 
 func attachmentsFrom(home string, message model.Message) ([]Attachment, error) {

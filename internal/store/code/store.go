@@ -43,6 +43,7 @@ var (
 )
 
 type Meta struct {
+	Cloud                                 bool   `json:",omitempty"`
 	RuntimeMode                           string `json:",omitempty"`
 	PathMode                              int    `json:",omitempty"`
 	LegacyPathContext                     bool   `json:",omitempty"`
@@ -50,6 +51,7 @@ type Meta struct {
 	Model, Effort                         string
 	Provider                              string          `json:",omitempty"`
 	PlanEffort                            string          `json:",omitempty"`
+	PlanModelDefault                      bool            `json:",omitempty"`
 	PlanMode                              *bool           `json:",omitempty"`
 	Plan, PendingPlan                     *Plan           `json:",omitempty"`
 	ConvertedPlans                        *convertedPlans `json:",omitempty"`

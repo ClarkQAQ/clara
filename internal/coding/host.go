@@ -23,9 +23,10 @@ import (
 )
 
 type Host struct {
-	Config setting.Config
-	Models func(context.Context, string) (modelapi.LanguageModel, error)
-	now    func() time.Time
+	Config     setting.Config
+	Models     func(context.Context, string) (modelapi.LanguageModel, error)
+	now        func() time.Time
+	listModels bool
 }
 
 type Conversation struct {
@@ -35,6 +36,7 @@ type Conversation struct {
 	Session   *core.Session
 	sessionMu sync.RWMutex
 	startMu   sync.Mutex
+	refreshed atomic.Pointer[setting.Config]
 
 	model             modelapi.LanguageModel
 	plan              *toolapi.MemoryPlan
@@ -73,24 +75,29 @@ func (h Host) toolLimits(store *session.Store) core.ToolLimits {
 
 func (h Host) open(ctx context.Context, workspace Workspace, store *session.Store, extra []mcp.ServerConfig, report func(mcp.StartupProgress)) (*Conversation, error) {
 	meta := store.Meta()
+	h.Config.Options.DeferCloud = true
 	reloaded, err := h.Config.Reload(ctx, workspace.Cwd, workspace.Root)
 	if err != nil {
 		return nil, errors.Join(err, store.Close())
 	}
-	h.Config = reloaded
-	if meta.Provider != "" && len(h.Config.Providers) > 0 {
-		h.Config, err = h.Config.SelectProvider(meta.Provider)
-		if err != nil {
-			return nil, errors.Join(err, store.Close())
-		}
+	h.Config, err = reloaded.ForSession(ctx, sessionView(meta).Selection, h.listModels)
+	if err != nil {
+		return nil, errors.Join(err, store.Close())
+	}
+	if h.listModels && h.Models == nil && h.Config.NeedsSetup() {
+		return nil, errors.Join(setting.ErrCloudLogin, store.Close())
 	}
 	if meta.ID == "" {
 		if err := store.SetRuntimeMode(h.Config.RuntimeMode); err != nil {
 			return nil, errors.Join(err, store.Close())
 		}
 	}
-	if meta.ID == "" && h.Config.DefaultModel != "" {
-		store.SetInitialModel(h.Config.DefaultModel, string(h.Config.Models[h.Config.DefaultModel].Effort))
+	if meta.ID == "" && (h.Config.DefaultModel != "" || h.Config.Options.Reload) {
+		profile, available := h.Config.Models[h.Config.DefaultModel]
+		if !available && h.Config.UsingCloud() {
+			profile.Effort = h.Config.ReasoningEffort
+		}
+		store.SetInitialModel(h.Config.DefaultModel, string(profile.Effort))
 		meta = store.Meta()
 	}
 	if meta.ID == "" || meta.Provider == "" {
@@ -98,7 +105,14 @@ func (h Host) open(ctx context.Context, workspace Workspace, store *session.Stor
 		if planEffort == "" {
 			planEffort = string(h.Config.PlanEffort)
 		}
-		store.SetPendingSelection(h.Config.ModelProvider, planEffort)
+		sel := sessionView(meta).Selection
+		sel.Provider, sel.Cloud = h.Config.ModelProvider, h.Config.UsingCloud()
+		sel.PlanEffort, sel.PlanModelDefault = planEffort, h.Config.CloudPlanDefault
+		store.SetPendingSelection(sel)
+	} else if meta.Cloud && h.Config.UsingCloud() && meta.Provider != h.Config.ModelProvider {
+		sel := sessionView(meta).Selection
+		sel.Provider = h.Config.ModelProvider
+		store.SetPendingSelection(sel)
 	}
 	ctx = core.WithToolLimits(ctx, h.toolLimits(store))
 	lifetime, cancel := context.WithCancel(context.WithoutCancel(ctx))
@@ -107,7 +121,8 @@ func (h Host) open(ctx context.Context, workspace Workspace, store *session.Stor
 	cleanup := func(err error) (*Conversation, error) {
 		return nil, errors.Join(err, c.Close())
 	}
-	model, err := h.model(ctx, meta.Model, meta.Effort)
+	model, err := c.resolveModel(ctx, &h.Config)
+	c.Host = h
 	if err != nil {
 		return cleanup(err)
 	}
@@ -246,6 +261,7 @@ func (h Host) model(ctx context.Context, name, effort string) (modelapi.Language
 	factory := h.Models
 	if factory == nil {
 		var err error
+		h.Config.DefaultModel = name
 		factory, err = h.Config.Factory()
 		if err != nil {
 			return nil, err
@@ -299,7 +315,7 @@ func (m effortModel) Stream(ctx context.Context, call modelapi.Call) (modelapi.S
 }
 
 func (c *Conversation) ChangeModel(ctx context.Context, name, effort string) error {
-	return c.ChangeSelection(ctx, c.Host.Config.ModelProvider, name, effort, prompt.Execute)
+	return c.ChangeSelection(ctx, c.CurrentConfig().ModelProvider, name, effort, prompt.Execute)
 }
 
 func (c *Conversation) Call(mode prompt.Mode, review bool) core.AgentStreamCall {
@@ -329,7 +345,7 @@ func (c *Conversation) call(mode prompt.Mode, review bool, tracked *planRun) cor
 	}
 	runtime := c.turnRuntime(mode, review, tracked)
 	language := c.model
-	if runtime.Mode != "" {
+	if runtime.Mode != "" || mode == prompt.Plan && c.Store.Meta().PlanModelDefault {
 		if m, ok := language.(capabilityModel); ok {
 			if wrapped, ok := m.LanguageModel.(effortModel); ok {
 				m.LanguageModel = wrapped.LanguageModel
@@ -482,6 +498,9 @@ func (c *Conversation) Start(ctx context.Context, mode prompt.Mode, text string,
 func (c *Conversation) StartWithFiles(ctx context.Context, mode prompt.Mode, text string, review bool, files []modelapi.FilePart) (*core.Run, error) {
 	c.startMu.Lock()
 	defer c.startMu.Unlock()
+	if err := c.ensureModel(ctx); err != nil {
+		return nil, err
+	}
 	files, err := c.prepareRunFiles(ctx, mode, review, files)
 	if err != nil {
 		return nil, err
@@ -511,7 +530,7 @@ func (c *Conversation) prepareRunFiles(ctx context.Context, mode prompt.Mode, re
 
 func (c *Conversation) compactRunHistory(ctx context.Context, mode prompt.Mode) error {
 	if session.MediaBytes(c.Session.Messages()) > 16<<20 {
-		return c.Compact(ctx, mode)
+		return c.compact(ctx, mode)
 	}
 	return nil
 }
@@ -641,7 +660,12 @@ func (c *Conversation) prepare(inputMode prompt.Mode, role string, model modelap
 			return assembled, err
 		}
 		definitions := core.ToolDefinitions(items)
-		wireAPI := c.CurrentConfig().Connection().WireAPI
+		config := c.CurrentConfig()
+		connection := config.Connection()
+		wireAPI := connection.WireAPI
+		if config.UsingCloud() {
+			wireAPI += " " + connection.BaseURL
+		}
 		signature, err := requestSignature(model, wireAPI, profile.Images(), base, definitions)
 		if err != nil {
 			return ctx, core.PrepareStepResult{}, err
@@ -733,6 +757,15 @@ func (c *Conversation) MCPStatuses() []mcp.Status {
 }
 
 func (c *Conversation) Compact(ctx context.Context, modes ...prompt.Mode) error {
+	c.startMu.Lock()
+	defer c.startMu.Unlock()
+	if err := c.ensureModel(ctx); err != nil {
+		return err
+	}
+	return c.compact(ctx, modes...)
+}
+
+func (c *Conversation) compact(ctx context.Context, modes ...prompt.Mode) error {
 	old := c.Session
 	if old.Active() != nil {
 		return errors.New("finish or cancel the current turn before compacting")

@@ -132,11 +132,25 @@ To add a host, set `create_only` to true in `PutDevice` or `AdminPutDevice`. An 
 
 Use `AdminSetDesktopDeviceEnabled` with the installation ID to pause or resume access and `AdminRevokeDesktopDevice` with the session ID to end a desktop authorization.
 
-## Desktop connections
+## Clara Code sign-in
 
-[Clara Device Agent](../device-agent/README.md) checks protocol version 2 at `GET /api/desktop/status`. The tray opens a temporary loopback page to select the Cloud origin and redirects the browser to `/desktop/authorize`. The authenticated browser approves a loopback redirect URI and PKCE challenge at `POST /api/desktop/authorize`. The client posts the resulting code, verifier, redirect URI, installation ID, platform and device name to `POST /api/desktop/token`. The response contains `account_id` and `token`. Reauthorizing an installation replaces its previous session on that account.
+[Clara Code](../device-agent/README.md) checks protocol version 2 at `GET /api/desktop/status`. The authenticated browser approves a loopback redirect URI and PKCE challenge at `POST /api/desktop/authorize`. The client posts the resulting code, verifier, redirect URI, installation ID, platform and device name to `POST /api/desktop/token`. The response contains `account_id` and `token`. Use this token as a bearer credential for the model and device endpoints below. Browser RPCs and the public `/api/v1` model gateway keep their own authentication.
 
-The device token authenticates `GET /api/desktop/connect?version=2` and `POST /api/desktop/logout`. Cloud identifies the installation from the session. Forward WebSocket upgrades to the Cloud process running the Agents. Keep the connection open between heartbeats, which run every 25 seconds.
+All sign-ins appear in **Settings → Security → Active sessions**, including those used only for models. Reauthorizing the same installation on the same account replaces the previous session. Replacement, session revocation and `POST /api/desktop/logout` invalidate the old token for model requests and close its device connection.
+
+### Models
+
+`GET /api/desktop/models` returns the [catalog](../../pkg/appwire/cloud.go) available to this account in the WebUI. The first available alias is `default_alias`, or an empty string when `models` is empty. Each model exposes `alias`, `display_name`, `context_window`, `max_output_tokens`, `modalities` and `reasoning_levels` (each with `level` and `display_name`). The two token counts use zero for an unspecified limit. Channel credentials, upstream model IDs and routing configuration stay on the server.
+
+`POST /api/desktop/responses` accepts a Responses request with the alias in `model`. Omit `reasoning.effort` for the default behavior. An explicit effort, including `none`, must match an advertised level. Each request checks the current in-app permissions, subscription, input modalities and effort. The Cloud relay handles upstream selection, Responses or Chat Completions conversion, output token limits, credit checks, billing and request logging. Set `stream` to `true` for server-sent events. A disconnected stream may contain partial output. The relay does not replay a request after committing output. In `--demo` mode the `demo` alias returns a deterministic reply without contacting an upstream.
+
+The relay buffers JSON to validate and convert each request. Its existing 32 MiB (33,554,432 bytes) per-body limit applies at ingress and to the serialized request entering upstream processing, including expanded or converted input. A body at the limit is accepted at that stage. An oversized body fails with HTTP 413 and `request_too_large` without truncation.
+
+Check the `Clara-Error-Code` header. Only HTTP 401 with `login_required` signals an invalid sign-in. Upstream authentication failures leave the session valid. HTTP 404 with `model_not_found` means the alias is unavailable to this account. HTTP 400 with `unsupported_reasoning_effort` or `unsupported_modality` indicates an incompatible selection or input. HTTP 402 with `insufficient_credit` signals exhausted quota and balance.
+
+### Desktop connections
+
+Only `clara-code device` opens `GET /api/desktop/connect?version=2`. Cloud identifies the installation from the session. Forward WebSocket upgrades to the Cloud process running the Agents. Keep the connection open between heartbeats, which run every 25 seconds. Pausing device access or stopping the connector leaves model access available.
 
 The [device protocol](../../pkg/appwire/desktop.go) starts with the device home and shell, followed by Cloud's enabled state. Cloud sends requests with connection-local IDs for file operations and commands. Reads use byte ranges. Writes use chunks with the same ID until the final chunk. State changes and cancellation travel on the same connection. Only the Cloud Agent dispatches tool requests.
 

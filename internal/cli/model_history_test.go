@@ -90,6 +90,12 @@ func TestAgentAndPlanEffortsInTmux(t *testing.T) {
 		t.Fatal("Plan annotations missing", text)
 	}
 	call("send-keys", "-t", "cursor", "Home", "Enter")
+	await("Save model selection")
+	call("send-keys", "-t", "cursor", "Escape")
+	await("Plan (2/2)")
+	call("send-keys", "-t", "cursor", "Enter")
+	await("Current session only")
+	call("send-keys", "-t", "cursor", "Enter")
 	await("Model set to demo low")
 	call("send-keys", "-t", "cursor", "-l", "/status")
 	call("send-keys", "-t", "cursor", "Enter")

@@ -138,24 +138,20 @@ func connectAgentDesktop(t *testing.T, s *Service, id string) {
 		handlers.Wait()
 	})
 	config := t.TempDir()
-	state, err := json.Marshal(map[string]string{"device_id": id, "account_id": "one", "instance": site.URL, "token": "fixture"})
+	if err := os.Mkdir(filepath.Join(config, "cloud"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	state, err := json.Marshal(deviceagent.Session{Device: id, Account: "one", Instance: site.URL, Token: "fixture"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(config, "state.json"), state, 0600); err != nil {
-		t.Fatal(err)
-	}
-	connector, err := deviceagent.Open(config)
-	if err != nil {
+	if err := os.WriteFile(filepath.Join(config, "cloud", "state.json"), state, 0600); err != nil {
 		t.Fatal(err)
 	}
 	done := make(chan error, 1)
-	go func() { done <- connector.Run(ctx, nil, nil, func(deviceagent.Status) {}) }()
+	go func() { done <- deviceagent.Run(ctx, config, nil, func(deviceagent.State) {}) }()
 	t.Cleanup(func() {
 		if err := <-done; err != nil {
-			t.Error(err)
-		}
-		if err := connector.Close(); err != nil {
 			t.Error(err)
 		}
 	})

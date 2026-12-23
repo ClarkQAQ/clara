@@ -151,10 +151,16 @@ func (a *app) handleSetup(input key) bool {
 	s := a.setup
 	input = a.bindKey(input)
 	switch input.code {
-	case "escape", "ctrl-c":
+	case "ctrl-c":
 		return true
-	case "backtab":
-		s.step = max(0, s.step-1)
+	case "escape", "backtab":
+		if input.code == "escape" || s.step == 0 {
+			a.setup = nil
+			a.openSetup()
+			a.picker.selected = 1
+			break
+		}
+		s.step--
 		s.validation = ""
 	case "enter":
 		s.validation = s.accept()

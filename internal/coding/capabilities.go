@@ -10,6 +10,7 @@ import (
 
 	"clara/internal/setting"
 	session "clara/internal/store/code"
+	"clara/pkg/appwire"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 	"clara/pkg/tool"
@@ -176,7 +177,7 @@ func (c *Conversation) configureTools(items []model.AgentTool, profile setting.M
 }
 func (c *Conversation) ModeEffort(mode prompt.Mode) string {
 	meta := c.Store.Meta()
-	if mode == prompt.Plan && meta.PlanEffort != "" {
+	if mode == prompt.Plan && (meta.PlanEffort != "" || meta.PlanModelDefault) {
 		return meta.PlanEffort
 	}
 	return meta.Effort
@@ -184,62 +185,41 @@ func (c *Conversation) ModeEffort(mode prompt.Mode) string {
 func (c *Conversation) ChangeSelection(ctx context.Context, provider, name, effort string, mode prompt.Mode) error {
 	c.startMu.Lock()
 	defer c.startMu.Unlock()
-	if c.Session.Active() != nil {
-		return errors.New("finish or cancel the current turn before switching models")
+	staged, err := c.CurrentConfig().StageSelection(sessionView(c.Store.Meta()).Selection, provider, name, effort, mode == prompt.Plan)
+	if err != nil {
+		return err
 	}
-	config := c.CurrentConfig()
-	if provider != "" && len(config.Providers) > 0 {
-		var err error
-		config, err = config.SelectProvider(provider)
-		if err != nil {
-			return err
-		}
-	}
-	profile, ok := config.Models[name]
-	if !ok {
-		return errors.New("model is not configured")
-	}
-	if !profile.Allows(model.ReasoningEffort(effort)) {
-		return errors.New("reasoning effort is not supported by this model")
-	}
-	meta := c.Store.Meta()
-	agent, plan := meta.Effort, meta.PlanEffort
-	if !profile.Allows(model.ReasoningEffort(agent)) {
-		agent = string(profile.Effort)
-	}
-	if !profile.Allows(model.ReasoningEffort(plan)) {
-		plan = string(config.PlanEffort)
-		if !profile.Allows(model.ReasoningEffort(plan)) {
-			plan = string(profile.Effort)
-		}
-	}
-	if mode == prompt.Plan {
-		plan = effort
-	} else {
-		agent = effort
-	}
-	return c.setReasoningSelection(ctx, config, name, agent, plan)
+	return c.setReasoningSelection(ctx, staged)
 }
 
 // ChangeReasoningSelection commits Agent and Plan settings together.
 func (c *Conversation) ChangeReasoningSelection(ctx context.Context, provider, name, agent, plan string, runtime ...string) error {
 	c.startMu.Lock()
 	defer c.startMu.Unlock()
+	sel := appwire.Selection{Provider: provider, Model: name, Effort: agent, PlanEffort: plan}
+	return c.setReasoningSelection(ctx, sel, runtime...)
+}
+
+func (c *Conversation) ApplySelection(ctx context.Context, sel appwire.Selection) error {
+	c.startMu.Lock()
+	defer c.startMu.Unlock()
+	return c.setReasoningSelection(ctx, sel, sel.RuntimeMode)
+}
+
+func (c *Conversation) setReasoningSelection(ctx context.Context, sel appwire.Selection, runtime ...string) error {
 	if c.Session.Active() != nil {
 		return errors.New("finish or cancel the current turn before switching models")
 	}
 	config := c.CurrentConfig()
-	if provider != "" && len(config.Providers) > 0 {
+	if sel.Provider != "" && sel.Provider != config.ModelProvider {
 		var err error
-		config, err = config.SelectProvider(provider)
+		config, err = config.SelectProvider(sel.Provider)
 		if err != nil {
 			return err
 		}
 	}
-	return c.setReasoningSelection(ctx, config, name, agent, plan, runtime...)
-}
-
-func (c *Conversation) setReasoningSelection(ctx context.Context, config setting.Config, name, agent, plan string, runtime ...string) error {
+	sel.Provider, sel.Cloud = config.ModelProvider, config.UsingCloud()
+	name, agent, plan := sel.Model, sel.Effort, sel.PlanEffort
 	profile, ok := config.Models[name]
 	if !ok {
 		return errors.New("model is not configured")
@@ -247,20 +227,30 @@ func (c *Conversation) setReasoningSelection(ctx context.Context, config setting
 	if !profile.Allows(model.ReasoningEffort(agent)) || !profile.Allows(model.ReasoningEffort(plan)) {
 		return errors.New("agent or plan reasoning effort is not supported by this model")
 	}
+	config.CloudWarning = ""
+	if sel.Cloud {
+		config.DefaultModel, config.CloudError = name, nil
+		config.ReasoningEffort, config.PlanEffort = model.ReasoningEffort(agent), model.ReasoningEffort(plan)
+		config.CloudPlanDefault = sel.PlanModelDefault
+	}
 	h := c.Host
 	h.Config = config
 	next, err := h.model(ctx, name, agent)
 	if err != nil {
 		return err
 	}
-	if err := c.Store.SetSelection(config.ModelProvider, name, agent, plan, runtime...); err != nil {
+	if err := c.Store.SetResolvedSelection(sel, runtime...); err != nil {
 		return err
 	}
 	c.model = next
+	c.refreshed.Store(&config)
 	return nil
 }
 
 func (c *Conversation) CurrentConfig() setting.Config {
+	if config := c.refreshed.Load(); config != nil {
+		return *config
+	}
 	config := c.Host.Config
 	if provider := c.Store.Meta().Provider; provider != "" && provider != config.ModelProvider {
 		if selected, err := config.SelectProvider(provider); err == nil {
