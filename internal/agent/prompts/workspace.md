@@ -29,6 +29,9 @@ Create folders with mkdir. Use write for new files and copy to transfer files. U
 {{define "workspace-updates"}}
 {{template "library-creation" .}}
 {{if .Personalized}}Edit the instructions in place. {{end}}Use set_meta with the revision from stat to change account metadata. Use list_trash to find recoverable entries and restore_trash with the returned entry ID to recover them.
+{{- if not .Resident }}
+When delivering an attachment, prefer file_send. Reuse the exact Markdown link it returns in this turn.
+{{- end }}
 {{- if and .Remote .CanCopy }} To send a remote artifact as an attachment, copy it into the local workspace, for example copy({"from":"device://ID/path/result.txt","to":"local://{{.WorkspacePath}}/output/result.txt"}), then use the explicit destination local://{{.WorkspacePath}}/output/result.txt in {{if .Resident}}message_send attachments with type file{{else}}file_send{{end}}. Use copy for transfers between workspaces; move is limited to one workspace.
 {{- end }}
 {{end}}

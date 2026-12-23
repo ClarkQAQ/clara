@@ -1,12 +1,9 @@
 import { useContext, type ReactNode } from 'react'
 import { FileText, Folder, Image, Volume2 } from 'lucide-react'
-import { openLibraryFilePath, openLibraryFolderPath } from '../../library/library-nodes'
 import { isHTMLFile, type PreviewFile } from '../../documents/file-preview-types'
 import { ReplyControls } from '../messages/reply-controls'
 import type { ChatMessage } from '../../../rpc/cloud/v1/conversations_pb'
 import './agent-turn-files.css'
-
-type Report = (error: unknown) => void
 
 export type TurnFile = PreviewFile & { attachmentId: string; canvasId?: string }
 
@@ -35,19 +32,14 @@ function fileIcon(mime?: string) {
   return FileText
 }
 
-export function TurnFileLink({ file, children, report }: { file: TurnFile; children: ReactNode; report: Report }) {
+export function TurnFileLink({ file, children, open }: { file: TurnFile; children: ReactNode; open: (source: HTMLElement) => void }) {
   const controls = useContext(ReplyControls)
   const Icon = file.directory ? Folder : fileIcon(file.mime)
-  function open() {
-    if (file.canvasId && controls) {
-      controls.expand(file.canvasId)
-      return
-    }
-    const view = file.directory ? openLibraryFolderPath : openLibraryFilePath
-    void view(file.path).catch(report)
-  }
   return <button type="button" className="turn-file-link" aria-label={(file.directory ? '打开文件夹 ' : '预览 ') + file.name}
-    onClick={open}>
+    onClick={event => {
+      if (file.canvasId && controls) controls.expand(file.canvasId)
+      else open(event.currentTarget)
+    }}>
     <Icon aria-hidden="true" />{children}
   </button>
 }

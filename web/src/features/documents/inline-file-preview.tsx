@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { Code, File, SquarePen } from 'lucide-react'
 import { DisplayError, checkHttpResponse, errorMessage } from '../../shared/errors/errors'
 import {
-  downloadResource, isConversationFile, prepareDownload, libraryRequest, uploadResource,
+  downloadResource, isConversationFile, prepareDownload, libraryRequest, uploadResource, type FilePreviewGrant,
 } from '../../shared/api/transfers'
 import { ConfirmAction, Dialog } from '../../shared/ui/dialog'
 import { FileMedia } from './media/file-media'
@@ -25,7 +25,8 @@ function suggestedCopyPath(name: string) {
   return dot > 0 ? `/${name.slice(0, dot)}（副本）${name.slice(dot)}` : `/${name}（副本）`
 }
 
-export function InlineFilePreview({toolbar, file, node, close, report, onSaved, dirtyChanged, saving, setSaving, actions, zoomActions}: {
+export function InlineFilePreview({toolbar, file, node, initialGrant, close, report, onSaved, dirtyChanged, saving, setSaving, actions, zoomActions}: {
+  initialGrant?: FilePreviewGrant
   toolbar: HTMLElement | null; file:PreviewFile; node:LibraryNode; close:()=>void; report:Report; onSaved:()=>void; dirtyChanged:(dirty:boolean)=>void
   saving:boolean;setSaving:(busy:boolean)=>void; actions:HTMLSpanElement | null; zoomActions:HTMLSpanElement | null
 }) {
@@ -64,7 +65,7 @@ export function InlineFilePreview({toolbar, file, node, close, report, onSaved, 
   useEffect(() => {
     const request = new AbortController()
     void (async () => {
-      const grant = await prepareDownload({kind:'library',entryId:node.id},'preview',request.signal)
+      const grant = !attempt && initialGrant ? initialGrant : await prepareDownload({kind:'library',entryId:node.id},'preview',request.signal)
       if (request.signal.aborted) return
       const result = await readPreview(grant, request.signal)
       if (!request.signal.aborted) setContent(result)
@@ -74,7 +75,7 @@ export function InlineFilePreview({toolbar, file, node, close, report, onSaved, 
       if (!request.signal.aborted) setLoading(false)
     })
     return () => request.abort()
-  }, [attempt, node.id])
+  }, [attempt, node.id, initialGrant])
 
   useLayoutEffect(() => {
     if (discard) return

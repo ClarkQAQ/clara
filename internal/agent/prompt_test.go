@@ -346,7 +346,7 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 						t.Errorf("missing tool %q from the full catalog", name)
 					}
 				}
-				for _, disabled := range []string{"# Anchored file edits", "# Coding workflow", "Shell and file mutations are unavailable", memoryReviewInstruction} {
+				for _, disabled := range []string{"# Anchored file edits", "# Coding workflow", "Shell and file mutations are unavailable", memoryReviewInstruction, "prefer file_send"} {
 					if strings.Contains(policy, disabled) {
 						t.Errorf("misleading Plan Mode guidance: %s", disabled)
 					}
@@ -392,7 +392,7 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 				if strings.Contains(context, promptJSON(title)) {
 					t.Fatal("personal Agent name was duplicated in user context")
 				}
-				for _, absent := range []string{prompt.Default("base"), "# Coding workflow", "# Long-running goal", "# Plan Mode", "<collaboration_mode>"} {
+				for _, absent := range []string{prompt.Default("base"), "# Coding workflow", "# Long-running goal", "# Plan Mode", "<collaboration_mode>", "/files/<id>/", "prefer file_send"} {
 					if strings.Contains(policy, absent) {
 						t.Errorf("resident prompt included ordinary Agent policy %q", absent)
 					}
@@ -468,8 +468,9 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 				if promptTool(call, "get_goal") || promptTool(call, "update_goal") {
 					t.Fatal("legacy goal leaked into the ordinary Agent request")
 				}
+				requirePromptText(t, policy, "/files/<id>/<filename>", "exact libfile_ ID", "Never invent IDs", "%20", "Keep web URLs unchanged")
 				if !test.plan {
-					requirePromptText(t, policy, "# Coding workflow")
+					requirePromptText(t, policy, "# Coding workflow", "prefer file_send", "Reuse the exact Markdown link")
 				}
 			}
 			working, err := workingContext(ctx, service.DB.Client, c.ID)

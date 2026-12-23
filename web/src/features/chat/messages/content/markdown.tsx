@@ -3,8 +3,11 @@ import type { Element, Root, Text } from 'hast'
 import ReactMarkdown, { defaultUrlTransform, type ExtraProps } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { TurnFileLink, turnFileHref, type TurnFile } from '../../timeline/agent-turn-files'
+import { useErrorReporter } from '../../../../shared/errors/error-provider'
+import { DisplayError } from '../../../../shared/errors/errors'
 import { MarkdownCheckbox } from '../../../../shared/ui/checkbox'
 import { DiffLines } from './diff-code'
+import { fileTarget, markdownFileTarget, useOpenFileLink } from './file-link'
 import { replyFadeDuration, type ReplyReveal } from '../reply-playback'
 import { replyBlock, type ReplyPhase } from '../reply-blocks'
 import { ReplyControls } from '../reply-controls'
@@ -61,7 +64,11 @@ function RevealedChunk({at, ...props}: ComponentProps<'span'> & {at: number}) {
   return <span {...props} style={{animationDelay: delay + 'ms'}} />
 }
 
-const FileReferences = createContext<{ links: Map<string, TurnFile>; report: (error: unknown) => void } | undefined>(undefined)
+const FileReferences = createContext<{
+  links: Map<string, TurnFile>
+  open: ReturnType<typeof useOpenFileLink>
+  report: (error: unknown) => void
+} | undefined>(undefined)
 const Reply = createContext<{text: string; phase: ReplyPhase; report: (error: unknown) => void} | undefined>(undefined)
 
 function MarkdownPre({node, ...props}: ComponentProps<'pre'> & ExtraProps) {
@@ -89,9 +96,21 @@ function MarkdownPre({node, ...props}: ComponentProps<'pre'> & ExtraProps) {
 
 function MarkdownLink({ href, children, node: _, ...props }: ComponentProps<'a'> & ExtraProps) {
   const references = useContext(FileReferences)
-  const file = href && references?.links.get(href)
-  if (file && references) return <TurnFileLink file={file} report={references.report}>{children}</TurnFileLink>
-  return <a href={href || undefined} {...props}>{children}</a>
+  if (references && href?.startsWith('attachment:')) {
+    const file = references.links.get(href)
+    if (!file) return <button type="button" className="turn-file-link"
+      onClick={() => references.report(new DisplayError('未找到附件'))}>{children}</button>
+    return <TurnFileLink file={file} open={source => references.open(source, fileTarget(file.path))}>{children}</TurnFileLink>
+  }
+  const target = href ? markdownFileTarget(href) : undefined
+  if (!target || !references) return <a href={href || undefined} {...props}>{children}</a>
+  const id = target.query.id
+  return <a href={id ? '/?file=' + id : href || undefined} {...props} onClick={event => {
+    if (event.defaultPrevented || event.button !== 0 ||
+        event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    references.open(event.currentTarget, target)
+  }}>{children}</a>
 }
 
 const components: ComponentProps<typeof ReactMarkdown>['components'] = {
@@ -115,20 +134,22 @@ export default function Markdown({ text, reveals, files, report, reply }: {
   text: string; reveals?: ReplyReveal[]; files?: readonly TurnFile[]; report?: (error: unknown) => void
   reply?: ReplyPhase
 }) {
+  const defaultReport = useErrorReporter()
+  const reportFileError = report ?? defaultReport
+  const open = useOpenFileLink(reportFileError)
   const links = new Map<string, TurnFile>()
-  if (files && report) {
-    for (const file of files) {
-      const href = turnFileHref(file)
-      if (href) links.set(href, file)
-    }
-  }
-  return <FileReferences.Provider value={report && links.size ? { links, report } : undefined}>
+  for (const file of files ?? []) links.set(turnFileHref(file), file)
+  return <FileReferences.Provider value={{ links, open, report: reportFileError }}>
     <Reply value={reply && report ? {text, phase: reply, report} : undefined}>
       <div className="chat-markdown">
         <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={reveals?.length ? [markReplyChunks(text, reveals)] : undefined}
-          components={components} urlTransform={(url, attr, node) => (
-            attr === 'href' && node.tagName === 'a' && links.has(url) ? url : defaultUrlTransform(url)
-          )}>{text}</ReactMarkdown>
+          components={components} urlTransform={(url, attr, node) => {
+            if (attr === 'href' && node.tagName === 'a') {
+              if (url.startsWith('attachment:')) return url
+              if (/^local:\/\/\/(?:mnt|files|shared)\//.test(url)) return url.slice('local://'.length)
+            }
+            return defaultUrlTransform(url)
+          }}>{text}</ReactMarkdown>
       </div>
     </Reply>
   </FileReferences.Provider>

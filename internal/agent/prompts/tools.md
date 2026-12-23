@@ -158,7 +158,7 @@ leaves a retrieval pointer.
 {{end}}
 
 {{define "tool-file_send"}}
-Send a file as its own message in this conversation. Use the returned Markdown link when referring to the file in your reply. Use type="sticker" to display any readable image as a sticker.
+Send a file as its own message in this conversation. Copy the returned Markdown link unchanged when referring to the file. Its `attachment:` target works only in replies from this turn. Use type="sticker" to display any readable image as a sticker.
 {{end}}
 
 {{define "tool-speech_recognize"}}
