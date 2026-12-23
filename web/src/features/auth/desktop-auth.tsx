@@ -80,12 +80,13 @@ export function DesktopAuthorization({identity, mark}: {identity: string; mark: 
 
   return <main className="login"><section className="login-card" aria-busy={busy}>
     {mark}
-    <h1>授权本地设备</h1>
+    <h1>授权 Clara Code</h1>
     {request ? <>
       <p className="subtle account-nostr-pubkey">{identity}</p>
-      <p>允许该账号的 Cloud Agent 在这台设备上读写文件、执行命令。</p>
+      <p>允许 Clara Code 调用此账号的 Cloud 模型，用量计入此账号。</p>
+      <p>仅在运行 <code>clara-code device</code> 时，Cloud Agent 可在这台设备上读写文件、执行命令。</p>
       {error && <div role="alert" className="error">{error}</div>}
-      <button type="button" className="primary" disabled={busy} onClick={() => void confirm()}>{busy ? '正在授权…' : '授权连接'}</button>
+      <button type="button" className="primary" disabled={busy} onClick={() => void confirm()}>{busy ? '正在授权…' : '授权'}</button>
       <button type="button" className="plain" disabled={busy} onClick={cancel}>取消</button>
     </> : <>
       <p role="alert" className="error">授权链接无效，请在设备上重新发起授权。</p>

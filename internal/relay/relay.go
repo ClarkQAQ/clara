@@ -82,10 +82,14 @@ func (m Model) allowedByTier(hasTier bool, modelIDs []string) bool {
 	return len(modelIDs) == 0 || slices.Contains(modelIDs, m.ID)
 }
 
+func demoModel() Model {
+	return Model{ID: "demo", DisplayName: "demo", Efforts: []string{"low", "medium", "high"}, Modalities: []string{"text", "image"}}
+}
+
 func (s *Service) visible(ctx context.Context, client *ent.Client, audience catalogAudience) ([]Model, error) {
 	internal := audience == catalogAgent
 	if internal && s.ModelDemo {
-		return []Model{{ID: "demo", DisplayName: "demo", Efforts: []string{"low", "medium", "high"}, Modalities: []string{"text", "image"}}}, nil
+		return []Model{demoModel()}, nil
 	}
 	if client == nil {
 		client = s.DB.Client
@@ -148,7 +152,7 @@ func (s *Service) SelectModel(ctx context.Context, tx *ent.Tx, account, alias, e
 		alias = defaultModel(values)
 	}
 	for _, value := range values {
-		if value.ID == alias && (effort == "" || slices.Contains(value.Efforts, effort)) {
+		if value.ID == alias && value.supportsEffort(effort) {
 			return alias, nil
 		}
 	}

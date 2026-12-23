@@ -13,14 +13,15 @@ import (
 	"clara/pkg/model"
 
 	"clara/internal/coding"
+	"clara/internal/deviceagent"
 	"clara/internal/setting"
 	"clara/internal/terminal"
 )
 
 type arguments struct {
-	cwd, command, id, model string
-	overrides               []string
-	demo, help, version     bool
+	cwd, command, id, model, instance string
+	overrides                         []string
+	demo, help, version               bool
 }
 
 func parse(args []string, stderr io.Writer) (arguments, error) {
@@ -59,12 +60,22 @@ func parse(args []string, stderr io.Writer) (arguments, error) {
 		}
 		rest = append(rest, arg)
 	}
-	if options.help || options.version || len(rest) == 0 {
+	if options.help || options.version {
+		return options, nil
+	}
+	if len(rest) == 0 {
 		return options, nil
 	}
 	options.command = rest[0]
 	switch options.command {
-	case "acp":
+	case "login":
+		if len(rest) <= 2 {
+			if len(rest) == 2 {
+				options.instance = rest[1]
+			}
+			return options, nil
+		}
+	case "acp", "device", "logout":
 		if len(rest) == 1 {
 			return options, nil
 		}
@@ -93,14 +104,32 @@ func Run(ctx context.Context, args []string, input, output, stderr *os.File, ver
 		return err
 	}
 	if options.help {
-		_, err := fmt.Fprint(output, "Clara Code\n\nUsage:\n  clara-code [--cwd DIR] [--demo]\n  clara-code resume [ID] [--cwd DIR] [--demo]\n  clara-code acp [--demo]\n  clara-code --version\n\nOptions:\n  -c, --config KEY=VALUE  Override configuration (repeatable)\n  -m, --model ID          Select model\n")
+		_, err := fmt.Fprint(output, `Clara Code
+
+Usage:
+  clara-code [--cwd DIR] [--demo]
+  clara-code resume [ID] [--cwd DIR] [--demo]
+  clara-code acp [--demo]
+  clara-code login [CLOUD_ORIGIN]
+  clara-code logout
+  clara-code device       Connect this computer to Cloud in the foreground
+  clara-code --version
+
+Options:
+  -c, --config KEY=VALUE  Override configuration (repeatable)
+  -m, --model ID          Select model
+`)
 		return err
+	}
+	switch options.command {
+	case "device", "login", "logout":
+		return runCloud(ctx, options, output, stderr)
 	}
 	workspace, err := coding.ResolveWorkspace(options.cwd)
 	if err != nil {
 		return err
 	}
-	config, err := setting.LoadWith(ctx, setting.LoadOptions{Cwd: workspace.Cwd, Root: workspace.Root, Overrides: options.overrides, Model: options.model})
+	config, err := setting.LoadWith(ctx, setting.LoadOptions{Cwd: workspace.Cwd, Root: workspace.Root, Overrides: options.overrides, Model: options.model, SkipCloud: options.demo, DeferCloud: true})
 	if err != nil {
 		return err
 	}
@@ -123,4 +152,45 @@ func Run(ctx context.Context, args []string, input, output, stderr *os.File, ver
 		Input: input, Output: output, Host: host, Workspace: workspace, Version: version,
 		Resume: options.id, PickSession: options.command == "resume" && options.id == "",
 	})
+}
+
+func runCloud(ctx context.Context, options arguments, output, stderr io.Writer) error {
+	home, err := setting.Home()
+	if err != nil {
+		return err
+	}
+	showURL := func(address string) {
+		fmt.Fprintln(stderr, "Open this link to sign in to Clara Cloud:", address)
+	}
+	if options.command == "device" {
+		return deviceagent.Run(ctx, home, showURL, func(state deviceagent.State) {
+			fmt.Fprintln(stderr, state)
+		})
+	}
+	if options.command == "logout" {
+		if err := deviceagent.Logout(ctx, home); err != nil {
+			return err
+		}
+		_, err := fmt.Fprintln(output, "Signed out of Clara Cloud.")
+		return err
+	}
+	session, err := deviceagent.Login(ctx, home, options.instance, showURL)
+	if err != nil {
+		return err
+	}
+	catalog, err := setting.FetchCloudCatalog(ctx, home, session)
+	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		current, readErr := deviceagent.ReadSession(home)
+		if readErr != nil || current != session {
+			return err
+		}
+		fmt.Fprintln(stderr, "Cloud model catalog unavailable:", err)
+	} else if len(catalog.Models) == 0 {
+		fmt.Fprintln(stderr, "No Cloud models available.")
+	}
+	_, err = fmt.Fprintln(output, "Signed in to", session.Instance)
+	return err
 }

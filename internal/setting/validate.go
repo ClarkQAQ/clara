@@ -80,7 +80,7 @@ func (c Config) validate() error {
 			}
 		}
 	}
-	if c.ModelProvider != "" {
+	if c.ModelProvider != "" && !c.virtualProvider(c.ModelProvider) {
 		if _, ok := c.Providers[c.ModelProvider]; !ok {
 			return c.invalid("model_provider", "provider is not configured")
 		}

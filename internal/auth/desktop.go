@@ -121,7 +121,7 @@ func (s Service) ExchangeDesktopCode(ctx context.Context, redirectURI, code, ver
 	return token, nil
 }
 
-// DesktopSession authenticates a reverse connection and identifies its installation.
+// DesktopSession authenticates Clara Code model requests and device connections.
 func (s Service) DesktopSession(ctx context.Context, authorization string) (*ent.Session, error) {
 	id := sessionDigest(authorization)
 	if id == "" {
@@ -141,7 +141,7 @@ func (s Service) DesktopSession(ctx context.Context, authorization string) (*ent
 	return login, nil
 }
 
-func (s Service) RevokeDesktop(ctx context.Context, authorization string) error {
+func (s Service) RevokeDesktop(ctx context.Context, authorization string) (string, error) {
 	return s.revoke(ctx, authorization, true)
 }
 

@@ -14,6 +14,12 @@ Project graphics include the [mascot icon](images/clara-code-icon.png) and [word
 
 Terminal regression tests cover inline image markers, atomic editing, asynchronous insertion anchors, deletion, resize, cursor placement, and native scrollback. Clipboard tests use mocked platform adapters and a private named macOS pasteboard. Verify OS IME and clipboard behavior manually in VS Code and Linux desktop sessions.
 
+## Cloud integration
+
+`internal/deviceagent` owns the browser authorization flow, the shared login in `<Clara Code home>/cloud/state.json`, and the foreground device connection. The login and device locks are independent. Only `clara-code device` starts the reverse connection. Tests should use a temporary `CLARA_CODE_HOME`.
+
+`internal/setting` resolves the virtual provider and reads the account catalog via `GET /api/desktop/models`. The Responses adapter sends inference requests to `POST /api/desktop/responses`. `pkg/appwire` defines the shared catalog, device and ACP extension types. The coding host keeps tools, context management, attachments and session state local. Run `go test ./internal/setting ./internal/coding ./internal/cli ./internal/server -run 'Cloud|Desktop'` for the integration cases.
+
 ## Session storage
 
 Clara Code uses `internal/store/code/` and the `ent/code/` client to store conversation checkpoints, turns, and task records in `sessions.sqlite3`. Edit the [Code schemas](../../ent/code/schema), run `go generate ./ent` to regenerate both independent clients, and include the generated code with schema changes. The module pins Ent and golangci-lint for use through `go tool`.

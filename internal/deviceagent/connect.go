@@ -11,7 +11,7 @@ import (
 )
 
 // connect returns true only when Cloud rejected or revoked the session.
-func connect(ctx context.Context, config configuration, update func(State)) bool {
+func connect(ctx context.Context, config Session, update func(State)) bool {
 	address := config.Instance + "/api/desktop/connect?version=" + strconv.Itoa(appwire.DesktopVersion)
 	backoff := time.Second
 	update(Connecting)
@@ -23,7 +23,7 @@ func connect(ctx context.Context, config configuration, update func(State)) bool
 			HTTPHeader: http.Header{"Authorization": {"Bearer " + config.Token}},
 		})
 		cancel()
-		if response != nil && response.StatusCode == http.StatusUnauthorized {
+		if response != nil && response.StatusCode == http.StatusUnauthorized && response.Header.Get("Clara-Error-Code") == "login_required" {
 			return true
 		}
 		if err == nil {

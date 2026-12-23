@@ -7,11 +7,14 @@ import (
 	"strings"
 	"time"
 
+	"clara/internal/deviceagent"
 	"clara/pkg/model"
 	"clara/pkg/tool/mcp"
 )
 
 type Model struct {
+	ReasoningLabels               map[string]string `toml:"-"`
+	cloud                         bool
 	ID                            string                  `toml:"id"`
 	DisplayName                   string                  `toml:"display_name"`
 	Description                   string                  `toml:"description"`
@@ -31,6 +34,12 @@ type Model struct {
 }
 
 func (m Model) EffectiveWindow() int64 {
+	if m.cloud {
+		if m.ContextWindow > m.MaxOutputTokens {
+			return m.ContextWindow - m.MaxOutputTokens
+		}
+		return m.ContextWindow
+	}
 	percent := m.EffectiveContextWindowPercent
 	if percent == 0 {
 		percent = 95
@@ -147,6 +156,11 @@ func (i Images) ExceedsTotalBytes(size int) bool {
 func Enabled(value *bool) bool { return value == nil || *value }
 
 type Config struct {
+	CloudProvider             string `toml:"-"`
+	CloudError                error  `toml:"-"`
+	CloudWarning              string `toml:"-"`
+	CloudPlanDefault          bool   `toml:"-"`
+	cloudSession              deviceagent.Session
 	RuntimeMode               string                `toml:"runtime_mode"`
 	Home                      string                `toml:"-"`
 	DefaultModel              string                `toml:"model"`
@@ -188,6 +202,9 @@ func (c Config) SelectProvider(name string) (Config, error) {
 	p, ok := c.Providers[name]
 	if !ok {
 		return c, fmt.Errorf("model_provider %q is not configured", name)
+	}
+	if c.ModelProvider != name {
+		c.ReasoningEffort, c.PlanEffort, c.CloudPlanDefault = "", "", false
 	}
 	c.ModelProvider = name
 	c.Models = make(map[string]Model, len(p.Models))

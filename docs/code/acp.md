@@ -8,6 +8,23 @@ In an ACP-compatible editor, configure `clara-code acp` as the stdio agent comma
 
 Clara exposes Agent, Plan, Git review, model selection, runtime mode and reasoning effort through ACP session configuration options. Local clients may opt in to the versioned `dev.claracode/extensions` capability for rich transcript pages, input steering, local setup, attachments, and diff pages. See [pkg/appwire](../../pkg/appwire) for the Go request and response types.
 
+### Clara Cloud and model selection
+
+The agent advertises the `clara-cloud` method and logout capability during initialization. Local providers work without signing in. If no model is configured, a new session can return ACP authentication required (`-32000`). Call `authenticate` with `{"methodId":"clara-cloud"}` and retry. To switch instances, supply the Cloud origin in `_meta["dev.claracode/instance"]`. A browser handles approval and the agent writes a fallback link to stderr. Standard output carries ACP messages only.
+
+The terminal, CLI, ACP and foreground device process share one login per Clara Code data directory. Authentication leaves the device offline. Calling `logout` revokes that login and disconnects any active device using it. An offline logout clears the local credential and reports the remote failure.
+
+Each model option identifies one provider and a complete alias. Treat its option value as opaque. The `dev.claracode/` metadata fields include `provider`, `model`, `contextWindow`, `maxOutputTokens`, `inputModalities` and `images`. Use `session/set_config_option` for session-only changes to `model`, `agent_effort`, `plan_effort` and `runtime_mode`. Choosing a model and saving a default are separate operations.
+
+Clients advertising `dev.claracode/extensions` version 1 can use two additional methods.
+
+| Method | Request and result |
+| --- | --- |
+| `_dev.claracode/config/get` | Pass an open `sessionId`, or an absolute `cwd` and optionally a persisted `sessionId`. Refreshes the Cloud catalog and returns the active selection, provider labels, context and output token limits, input modalities, effort values and `reasoningLabels`. `cloudLoggedIn`, `cloudProvider`, `cloudError` and `cloudWarning` report availability and fallback. |
+| `_dev.claracode/config/save` | Pass an open `sessionId` after an explicit user action. Saves its provider, model, Agent effort, Plan effort and runtime mode as user defaults. Returns the saved selection. Project-only providers and mappings cannot be saved. Failure leaves the current session selection in place. |
+
+A Cloud selection follows the current login. If its alias disappears, select another model. A removed reasoning level falls back to the model default. A session with `planModelDefault` set uses the model default independently of the Agent effort. Selecting **Same as Agent** restores inheritance.
+
 ### Interactive questions
 
 All clients receive readable questions and numbered options. Both question tools return immediately. A group with any `request_user_input` call ends the current turn. A group containing only `request_user_input_async` calls lets work continue. Plain text replies remain ordinary prompts.

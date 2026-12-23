@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	ent "clara/ent/cloud"
+	"clara/internal/apperror"
 	"clara/internal/billing"
 	"clara/internal/requestlog"
 	corerelay "clara/pkg/model/relay"
@@ -111,6 +112,7 @@ func newRequest(r *http.Request, raw []byte) *http.Request {
 
 func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string, internal bool, socket *continuationStore) {
 	ctx := r.Context()
+	desktop, _ := ctx.Value(desktopRequest{}).(bool)
 	requestFailure, _ := ctx.Value(failureRequestKey{}).(*failureRequest)
 	_, hasDeadline := ctx.Deadline()
 	titleRequest := internal && hasDeadline && ctx.Value(conversationTitleRequest{}) != nil
@@ -138,7 +140,12 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 	var value Model
 	var effectivePrice *Price
 	var price json.RawMessage
-	if valid {
+	if valid && desktop && s.ModelDemo {
+		value = demoModel()
+		if alias != value.ID {
+			err = ErrModel
+		}
+	} else if valid {
 		value, err = s.model(ctx, account, alias, internal)
 		if value.Price != nil {
 			current := value.Price.effectiveAt(started)
@@ -328,6 +335,9 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		}
 		status = code
 		failureCode = key
+		if desktop {
+			w.Header().Set(apperror.HTTPCodeHeader, key)
+		}
 		if requestFailure != nil {
 			requestFailure.record(code, key)
 		}
@@ -339,6 +349,11 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		}
 	}
 	if !valid {
+		var tooLarge *http.MaxBytesError
+		if desktop && errors.As(readErr, &tooLarge) {
+			fail(http.StatusRequestEntityTooLarge, "request_too_large", "The model request exceeds 32 MiB")
+			return
+		}
 		fail(400, "invalid_request", "A valid model and JSON request body are required")
 		return
 	}
@@ -349,6 +364,22 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 	if err != nil {
 		fail(503, "catalog_error", "Could not read the model route")
 		return
+	}
+	if desktop {
+		if code, message := value.validateDesktopInput(payload); code != "" {
+			fail(http.StatusBadRequest, code, message)
+			return
+		}
+		if s.ModelDemo {
+			finalAttempt = newAttemptWriter(w, alias)
+			finalAttempt.logLimit = bodyLimit
+			writeDesktopDemo(finalAttempt, streaming)
+			status, state = http.StatusOK, "succeeded"
+			if finalAttempt.writeErr != nil {
+				state = "canceled"
+			}
+			return
+		}
 	}
 	if len(value.Candidates) == 0 {
 		fail(503, "upstream_unavailable", "The model has no configured upstream")
@@ -500,10 +531,17 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			attempt.OutputMs = new(finished.Sub(firstChunk).Milliseconds())
 		}
 		attempt.Status, attempt.Result = status, result.state
-		if result.state == "failed" && len(attempt.Errors) == 0 {
+		tooLarge := desktop && status == http.StatusRequestEntityTooLarge && !tap.committed
+		if tooLarge {
+			recordError(status, "request_too_large", "The model request exceeds the upstream size limit")
+		} else if result.state == "failed" && len(attempt.Errors) == 0 {
 			recordError(status, "upstream_error", "Model request failed")
 		}
 		attempts = append(attempts, attempt)
+		if tooLarge {
+			fail(status, "request_too_large", "The model request exceeds the upstream size limit")
+			return
+		}
 		if result.state == "succeeded" {
 			if requestFailure != nil {
 				requestFailure.Store(nil)
@@ -617,6 +655,10 @@ func (s *Service) try(r *http.Request, body map[string]json.RawMessage, previous
 	}
 	upstream.HTTPClient = doer
 	raw, _ := json.Marshal(body)
+	desktop := r.Context().Value(desktopRequest{}) == true
+	if desktop && len(raw) > MaxRequestBodyBytes {
+		return attemptResult{http.StatusRequestEntityTooLarge, "failed", false}
+	}
 	r = newRequest(r, raw)
 	if native {
 		request, err := http.NewRequestWithContext(r.Context(), http.MethodPost, upstream.BaseURL+strings.TrimPrefix(r.URL.Path, "/v1"), bytes.NewReader(raw))
@@ -683,6 +725,9 @@ func (s *Service) try(r *http.Request, body map[string]json.RawMessage, previous
 		}
 	} else {
 		corerelay.Converter{}.ServeHTTP(out, r, out.alias, upstream)
+		if desktop && doer.tooLarge {
+			return attemptResult{http.StatusRequestEntityTooLarge, "failed", false}
+		}
 	}
 	out.finish()
 	if doer.usage != nil {
@@ -727,19 +772,24 @@ type attemptClient struct {
 	skipDefaultInstructions bool
 	status                  int
 	failed                  bool
+	tooLarge                bool
 	usage                   *requestlog.Usage
 	reportError             func(int, string, string)
 	requestFailure          *failureRequest
 }
 
 func (c *attemptClient) Do(r *http.Request) (*http.Response, error) {
-	raw, err := io.ReadAll(io.LimitReader(r.Body, (32<<20)+1))
+	raw, err := io.ReadAll(io.LimitReader(r.Body, MaxRequestBodyBytes+1))
 	r.Body.Close()
 	if err != nil {
 		return nil, err
 	}
 	var input map[string]json.RawMessage
-	if len(raw) > 32<<20 || json.Unmarshal(raw, &input) != nil || input == nil {
+	if len(raw) > MaxRequestBodyBytes {
+		c.tooLarge = true
+		return nil, errors.New("upstream request exceeds 32 MiB")
+	}
+	if json.Unmarshal(raw, &input) != nil || input == nil {
 		return nil, errors.New("invalid upstream request")
 	}
 	input["model"], _ = json.Marshal(c.dest.candidate.Model)

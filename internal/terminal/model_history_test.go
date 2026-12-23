@@ -6,6 +6,7 @@ import (
 
 	"clara/internal/setting"
 	session "clara/internal/store/code"
+	"clara/pkg/appwire"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 )
@@ -37,6 +38,15 @@ func TestAgentAndPlanEffortPickerDefaultsCurrentAndAtomicSave(t *testing.T) {
 	}
 	a.handle(key{code: "enter"})
 	a.picker.selected = 0
+	a.handle(key{code: "enter"})
+	if a.picker.kind != "save-model" || a.conv.Store.Meta().Effort != "high" {
+		t.Fatal("reasoning committed before selecting a save scope")
+	}
+	a.handle(key{code: "escape"})
+	if a.picker.kind != "effort" || a.picker.effortMode != prompt.Plan || a.picker.selected != 0 {
+		t.Fatal("lost staged Plan effort")
+	}
+	a.handle(key{code: "enter"})
 	a.handle(key{code: "enter"})
 	meta := a.conv.Store.Meta()
 	if a.picker != nil || meta.Effort != "low" || meta.PlanEffort != "" || a.conv.ModeEffort(prompt.Plan) != "low" {
@@ -107,9 +117,48 @@ func TestEffortDefaultMarkerUsesModelMetadata(t *testing.T) {
 	if err := a.conv.Store.SetSelection("", "demo", "high", ""); err != nil {
 		t.Fatal(err)
 	}
-	a.showEfforts("", "demo", prompt.Execute, "", false)
+	a.showEfforts(appwire.Selection{Model: "demo"}, prompt.Execute)
 	rows := strings.Join(a.pane().rows, "\n")
 	if !strings.Contains(rows, "Low (default)") || !strings.Contains(rows, "High (current)") || strings.Contains(rows, "High (default)") {
 		t.Fatal("configured current effort replaced model default marker", rows)
+	}
+}
+
+func TestPlanFallbackIsIndependentOfAgentUntilReselected(t *testing.T) {
+	a := testApp(t)
+	if err := a.conv.Store.SetResolvedSelection(appwire.Selection{Model: "demo", Effort: "high", PlanModelDefault: true}); err != nil {
+		t.Fatal(err)
+	}
+	a.showStatus()
+	if text := a.view.history[len(a.view.history)-1].Text; !strings.Contains(text, "Agent effort  high") || !strings.Contains(text, "Plan effort  model default") {
+		t.Fatal(text)
+	}
+	a.showEfforts(appwire.Selection{Model: "demo", Effort: "high"}, prompt.Plan)
+	rows := strings.Join(a.pane().rows, "\n")
+	if !strings.Contains(rows, "model default (current)") || strings.Count(rows, "(current)") != 1 {
+		t.Fatal(rows)
+	}
+	a.handle(key{code: "enter"})
+	a.handle(key{code: "enter"})
+	if a.conv.Store.Meta().PlanModelDefault || a.conv.ModeEffort(prompt.Plan) != "high" {
+		t.Fatal("explicit inheritance did not clear Plan fallback")
+	}
+}
+
+func TestRuntimeAndProviderLevelAreSeparateChoices(t *testing.T) {
+	a := testApp(t)
+	a.host.Config.Models["demo"] = setting.Model{ID: "demo", SupportedReasoningLevels: []model.ReasoningEffort{"ultra"}}
+	for _, tc := range []struct {
+		idx     int
+		runtime string
+	}{{1, ""}, {2, "ultra"}} {
+		a.showEfforts(appwire.Selection{Model: "demo"}, prompt.Execute)
+		a.picker.selected = tc.idx
+		a.handle(key{code: "enter"})
+		a.handle(key{code: "enter"})
+		a.handle(key{code: "enter"})
+		if meta := a.conv.Store.Meta(); meta.Effort != "ultra" || meta.RuntimeMode != tc.runtime {
+			t.Fatalf("reasoning level %q, runtime %q", meta.Effort, meta.RuntimeMode)
+		}
 	}
 }

@@ -19,7 +19,9 @@ Type `/` to open the two-column command menu. Use Up/Down to select, Tab to comp
 | Attach or manage images | Ctrl+V, `/attach <path>`, or Ctrl+G. Delete removes a selected attachment. |
 | Search prompts and slash commands | Ctrl+R, then Up/Down to select and Enter to recall |
 | Search saved conversation messages in the current project | `/search TEXT`, then `/search` for the next page |
-| Select a model and reasoning effort | `/model [name [effort]]` |
+| Sign in to Clara Cloud or switch instances | `/login [INSTANCE]` |
+| Sign out and disconnect the device | `/logout` |
+| Select a provider, model and reasoning effort | `/model`, `/model [--provider ID] NAME [EFFORT]` |
 | Toggle proactive parallel delegation | `/ultra` |
 | Toggle Ultra with verification and continued execution | `/persistent` |
 | Review current Git changes without writing | `/review` |
@@ -61,9 +63,31 @@ The latest execution checklist in a turn shows each step and its status. Earlier
 
 In both modes, file tools and Shell use the current user's OS permissions and can reach outside the project. Plan mode allows file searches, read-only MCP calls, Shell, SSH and delegation for investigation. Plan instructions limit commands to exploration, including diagnostics, tests and builds that preserve source files and task state. Clara blocks dedicated write tools at dispatch. The tool catalog stays the same when switching modes.
 
+## Using Clara Cloud
+
+Choose **Sign in with Clara Cloud** on first launch or run `/login cloud.example` in the terminal. Approve the request in your browser. If the browser does not open, use the link printed in the terminal. The browser must be able to reach the callback on this computer. Press Esc to cancel.
+
+Clara Code shares one login across the terminal, CLI, ACP and device process in the same data directory. `/login` reuses the current login. Use `/login another.example` to switch instances. The previous login remains in place if the new sign-in fails.
+
+Cloud models work with the device offline. Clara Code sends model input and tool results to Cloud and runs tools locally. To let a Cloud Agent work on this computer, start `clara-code device` in another terminal. Ctrl+C stops that connection. Pausing device access in Cloud leaves model access available.
+
+`/logout`, `clara-code logout`, ACP logout and Cloud revocation end access to both the models and the device for that login. If Cloud is unreachable, the local sign-out still clears credentials and reports the failed remote revocation. Local model providers remain available.
+
 ## Model and reasoning selection
 
-`/model` selects a provider and model, then shows separate Agent and Plan reasoning pickers with numbered choices, explanations, and `(default)` and `(current)` markers. Plan can inherit the staged Agent level. Final confirmation saves both values to the session and retains the current model context and global settings. Esc goes back so you can revise your choices before saving. See [Configuration](configuration.md) for provider settings and model catalogs.
+Open `/model` to refresh Cloud models and choose a source when several are available. The Clara Cloud entry shows the current instance. Select a model, then choose Agent and Plan reasoning separately. The pickers mark the current and default levels. Plan can inherit the staged Agent level. Press Esc to go back or Ctrl+C to cancel the selection.
+
+To select a model directly, use its complete catalog key or Cloud alias. The optional effort applies to the current mode. Omitting `--provider` keeps the current provider.
+
+```text
+/model coding high
+/model --provider gateway coding
+/model --provider clara-cloud test/model:v1 high
+```
+
+Both paths end with **Save model selection**. **Current session only** keeps the choice when resuming this conversation. **Set as user default** also updates the [user configuration](configuration.md#model-providers) for new conversations. If the model depends on project or launch settings, the picker shows why the user default is unavailable. If the file write fails, the session still uses the chosen model.
+
+`/status` shows the selected provider, login state, model capabilities and reasoning levels. Use `/model` to retry an unavailable Cloud catalog or choose a local model. If the login has expired, use `/login`.
 
 ## Interactive questions
 

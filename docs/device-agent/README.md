@@ -1,41 +1,31 @@
-# Clara Device Agent
+# Connect a computer to Clara Cloud
 
-Device Agent runs in the system tray or menu bar. It connects to your Clara Cloud account over an outbound WebSocket. Cloud runs the conversation, model and Agent. The desktop provides file operations and a native shell under the signed-in OS user. Clara Code and SSH are independent of the connector.
-
-## Build and run
-
-From the repository root, use Go 1.27.4 to run the connector on a desktop or build the standalone packages.
+[Install Clara Code](../code/installation.md) on the computer you want to use. In a terminal, run the foreground connector.
 
 ```sh
-CGO_ENABLED=0 go run ./cmd/device-agent
-sh scripts/build-device-agent.sh
+clara-code device
 ```
 
-The script writes to `dist/device-agent/` or the output directory passed as its first argument. It leaves the Clara Code packages unchanged.
+If you are signed out, open the sign-in link, enter your Cloud address and approve the request in the browser. You can also sign in ahead of time with `clara-code login https://clara.example.com`. HTTP is supported on loopback for local testing. On a headless computer, open the printed link in a browser that can reach the computer's loopback address. For SSH, forward the port in the printed link to the same local port before opening it.
 
-| Desktop | Launch | Configuration directory |
-| --- | --- | --- |
-| macOS, Apple silicon | Open `Clara Device Agent.app` | `~/Library/Application Support/clara-device-agent` |
-| Windows, x64 | Open `device-agent-windows-amd64.exe` | `%AppData%\clara-device-agent` |
-| Linux, x64 or ARM64 | Run `device-agent-linux-amd64` or `device-agent-linux-arm64` in a desktop session with a StatusNotifierItem tray | `$XDG_CONFIG_HOME/clara-device-agent` or `~/.config/clara-device-agent` |
+While the command is running, Cloud Agents can work with files and run commands as your OS user. Open **Settings → Connections → Local devices** in Cloud to rename the computer or manage access. Ask a conversation Agent or the personal Agent to find a file on that computer and copy it to your Cloud library.
 
-Build on macOS to include the application icon and an ad hoc signature. Distribution signing and notarization are separate steps. On each platform, the process stays in the tray until you quit. It does not install a startup service.
+## Sign-in and device access
 
-## Connect a computer
+The CLI, terminal UI, ACP and foreground device process share a single login per [Clara Code data directory](../code/configuration.md#configuration-files-and-precedence). The current Cloud address, installation ID, account ID and credential are stored in `cloud/state.json`, separate from `config.toml`. Only `clara-code device` starts the reverse WebSocket. You can use Cloud models from another terminal even while the device is offline.
 
-1. Open the tray menu and choose **Authorize**. Enter the Cloud origin in the browser, for example `https://clara.example.com`. For local testing, HTTP on loopback is supported.
-2. Sign in to Cloud and approve the device. Device Agent saves the instance, installation ID, account ID and device credential in its own `state.json`. The temporary loopback server closes after sign-in.
-3. Open **Settings → Connections → Local devices** in Cloud. A new device is enabled on first connection. Ask an ordinary conversation Agent or the personal Agent to use the computer by name. For example, ask it to find a report on your laptop and copy it to your Cloud library.
-
-Device Agent reconnects after network interruptions. Only one instance uses the same configuration directory at a time. Existing Clara Code credentials and local transcripts are left untouched.
+Only one foreground connector can run per data directory. It reconnects after a network interruption. The first connection registers an enabled device in Cloud.
 
 | Action | Effect |
 | --- | --- |
-| Disable in Cloud | Cancel device operations and pause Agent access. The connection stays online. The setting persists across restarts. |
-| Enable in Cloud | Restore access when the device is online. |
-| Quit from the tray | Disconnect and keep the saved session for the next launch. |
-| Sign out from the tray | Disconnect, clear the local credential and request revocation on Cloud. The instance address and installation ID are retained. If Cloud was unreachable, revoke the remaining offline session in Cloud. |
-| Revoke in Cloud | End the device session and remove it from the list. An offline connector learns about revocation when it reconnects. |
+| Disable the device in Cloud | Cancel device operations and pause access. The connection stays online, model access continues and the pause persists across restarts. |
+| Enable the device in Cloud | Resume device access when the computer is online. |
+| Press Ctrl+C | Disconnect the device and keep the login. |
+| Run `clara-code login` with another Cloud address | After approval, replace the login and stop the previous device connection. Run `clara-code device` to connect to the new instance. |
+| Run `clara-code logout` | Clear the local credential, stop device and Cloud model access and request revocation. If Cloud was unreachable, revoke the remaining session in Cloud. The instance address and installation ID are retained. |
+| Revoke a login in Cloud | End device and model access for that login. Use **Active sessions** even if the device has never connected. Offline clients learn of revocation on the next connection or request. |
+
+The former Device Agent pairing is left untouched. Clara Code creates a new installation identity. See the [upgrade notes](../cloud/upgrades.md) for existing device names, settings and links.
 
 ## Tool behavior
 

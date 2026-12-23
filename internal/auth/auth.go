@@ -278,15 +278,17 @@ func (s Service) accountProfile(ctx context.Context, id string) (store.AccountPr
 }
 
 func (s Service) Revoke(ctx context.Context, header string) error {
-	return s.revoke(ctx, header, false)
+	_, err := s.revoke(ctx, header, false)
+	return err
 }
 
-func (s Service) revoke(ctx context.Context, header string, desktop bool) error {
+func (s Service) revoke(ctx context.Context, header string, desktop bool) (string, error) {
 	id := sessionDigest(header)
 	if id == "" {
-		return ErrCredentials
+		return "", ErrCredentials
 	}
-	return s.write(ctx, func(tx *ent.Tx) error {
+	var accountID string
+	err := s.write(ctx, func(tx *ent.Tx) error {
 		row, err := tx.Session.Get(ctx, id)
 		if ent.IsNotFound(err) {
 			return nil
@@ -300,9 +302,11 @@ func (s Service) revoke(ctx context.Context, header string, desktop bool) error 
 		if err := tx.Session.DeleteOneID(row.ID).Exec(ctx); err != nil {
 			return err
 		}
+		accountID = row.AccountID
 		ctx = audit.WithSessionClient(ctx, audit.ClientForSession(row))
 		return audit.Record(ctx, tx, audit.Actor{Origin: row.OriginID, Identity: row.AccountID}, "account.logout", row.AccountID, nil, nil, nil)
 	})
+	return accountID, err
 }
 
 func (s Service) Promote(ctx context.Context, email string) error {

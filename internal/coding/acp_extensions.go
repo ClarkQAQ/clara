@@ -159,7 +159,41 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 		return h.acpReadImage(req, turn)
 	case "attachment/read":
 		return h.acpReadImage(req, nil)
-	case "project/resolve", "config/get", "config/setup", "attachment/import", "git/diff":
+	case "config/save":
+		value, ok := live.Load(req.SessionID)
+		if !ok {
+			return nil, acpSessionNotFound()
+		}
+		chat := value.(*acpConversation).chat
+		chat.startMu.Lock()
+		defer chat.startMu.Unlock()
+		config := chat.CurrentConfig()
+		selection := sessionView(chat.Store.Meta()).Selection
+		if err := config.SaveSelection(ctx, selection); err != nil {
+			return nil, errors.New(config.Redact(err.Error()))
+		}
+		return selection, nil
+	case "config/get":
+		if value, ok := live.Load(req.SessionID); ok {
+			chat := value.(*acpConversation).chat
+			chat.startMu.Lock()
+			defer chat.startMu.Unlock()
+			config := chat.CurrentConfig()
+			if chat.Session.Active() != nil {
+				var err error
+				config, err = config.RefreshCloud(ctx)
+				if err != nil {
+					return nil, err
+				}
+			} else {
+				if err := chat.refreshCloud(ctx); err != nil {
+					return nil, err
+				}
+				config = chat.CurrentConfig()
+			}
+			return optionsView(config, sessionView(chat.Store.Meta()).Selection, false), nil
+		}
+	case "project/resolve", "config/setup", "attachment/import", "git/diff":
 	default:
 		return nil, acp.NewMethodNotFound(method)
 	}
@@ -193,6 +227,13 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 			if err == nil {
 				selection = sessionView(meta).Selection
 			}
+		}
+		config, err = config.ForSession(ctx, selection, true)
+		if err != nil {
+			return nil, err
+		}
+		if selection.Cloud {
+			selection.Provider = config.CloudProvider
 		}
 		return optionsView(config, selection, h.Models == nil && config.NeedsSetup()), nil
 	case wire.Prefix + "config/setup":

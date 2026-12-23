@@ -3,7 +3,7 @@ set -eu
 
 CDPATH= cd "$(dirname "$0")/.."
 
-set -- ./cmd/clara-code ./ent/code/... ./internal/cli/... ./internal/clipboard/... ./internal/coding/... ./internal/filelock/... \
+set -- ./cmd/clara-code ./ent/code/... ./internal/cli/... ./internal/clipboard/... ./internal/coding/... ./internal/deviceagent/... ./internal/filelock/... \
     ./internal/store/code/... ./internal/setting/... ./internal/terminal/... \
     ./pkg/appwire/... ./pkg/core/... ./pkg/model/... ./pkg/tool/... ./pkg/util/... ./examples/...
 

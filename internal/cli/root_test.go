@@ -17,7 +17,7 @@ func TestRootEntrypoint(t *testing.T) {
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("root build: %v\n%s", err, output)
 	}
-	for _, test := range []struct{ arg, want string }{{"--help", "clara-code resume"}, {"--version", "Clara Code entry-fixture"}} {
+	for _, test := range []struct{ arg, want string }{{"--help", "clara-code resume"}, {"--help", "clara-code device"}, {"--version", "Clara Code entry-fixture"}} {
 		output, err := exec.CommandContext(t.Context(), binary, test.arg).CombinedOutput()
 		if err != nil || !strings.Contains(string(output), test.want) {
 			t.Fatalf("%s: %v\n%s", test.arg, err, output)

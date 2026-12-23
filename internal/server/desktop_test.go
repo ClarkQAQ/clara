@@ -3,7 +3,6 @@ package server
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -20,10 +19,13 @@ import (
 	"clara/internal/config"
 	"clara/internal/device"
 	"clara/internal/deviceagent"
+	"clara/internal/relay"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/secret"
+	"clara/internal/setting"
 	store "clara/internal/store/cloud"
 	"clara/pkg/appwire"
+	"clara/pkg/model"
 	"clara/pkg/tool"
 	corefs "clara/pkg/tool/fs"
 	"clara/pkg/util/errs"
@@ -90,6 +92,12 @@ func TestDesktopReverseConnection(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		app.Relay, err = relay.New(db, app.Auth, app.Auth.Config, app.Log)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer app.Relay.Close()
+		app.Relay.ModelDemo = true
 		site := httptest.NewServer(app.Handler(app.Auth.Config))
 		defer site.Close()
 		browser := fixture.token["one"]
@@ -105,49 +113,55 @@ func TestDesktopReverseConnection(t *testing.T) {
 			fixture.request(t, "one", http.MethodPost, "/api/desktop/"+route, nil, http.StatusNotFound)
 		}
 		home := t.TempDir()
-		actions := make(chan deviceagent.Action, 1)
-		status := make(chan deviceagent.Status, 16)
-		start := func() func() {
+		login := func() deviceagent.Session {
 			t.Helper()
-			agent, err := deviceagent.Open(home)
+			path := os.Getenv("PATH")
+			t.Setenv("PATH", "")
+			defer t.Setenv("PATH", path)
+			login, err := deviceagent.Login(ctx, home, site.URL, func(address string) {
+				if err := authorizeTestDesktop(ctx, app, browser, address); err != nil {
+					t.Fatal(err)
+				}
+			})
 			if err != nil {
 				t.Fatal(err)
 			}
-			runCtx, stop := context.WithCancel(ctx)
-			done := make(chan error, 1)
-			go func() {
-				done <- agent.Run(runCtx, actions, func(address string) error {
-					return authorizeTestDesktop(runCtx, app, browser, site.URL, address)
-				}, func(s deviceagent.Status) { status <- s })
-			}()
-			return sync.OnceFunc(func() {
-				stop()
-				if err := <-done; err != nil {
-					t.Error(err)
-				}
-				if err := agent.Close(); err != nil {
-					t.Error(err)
-				}
-			})
+			return login
 		}
+		status := make(chan deviceagent.State, 16)
 		expect := func(state deviceagent.State) {
 			t.Helper()
 			select {
 			case s := <-status:
-				if s.State != state || s.Err != nil {
-					t.Fatalf("device status %+v, want %v", s, state)
+				if s != state {
+					t.Fatalf("device status %s, want %s", s, state)
 				}
 			case <-ctx.Done():
-				t.Fatalf("waiting for device status %v", state)
+				t.Fatalf("waiting for device status %s", state)
 			}
 		}
-		stop := start()
-		defer func() { stop() }()
-		expect(deviceagent.SignedOut)
-		actions <- deviceagent.Authorize
-		expect(deviceagent.Authorizing)
-		expect(deviceagent.Connecting)
-		expect(deviceagent.Connected)
+		start := func() func(bool) {
+			t.Helper()
+			runCtx, stop := context.WithCancel(ctx)
+			done := make(chan error, 1)
+			go func() {
+				done <- deviceagent.Run(runCtx, home, nil, func(s deviceagent.State) { status <- s })
+			}()
+			var once sync.Once
+			return func(revoked bool) {
+				once.Do(func() {
+					if !revoked {
+						stop()
+					}
+					defer stop()
+					err := <-done
+					if revoked && !errors.Is(err, deviceagent.ErrRevoked) || !revoked && err != nil {
+						t.Errorf("device stopped (revoked=%v): %v", revoked, err)
+					}
+					expect(deviceagent.Disconnected)
+				})
+			}
+		}
 		list := func(actor string) []*v1.DesktopDevice {
 			t.Helper()
 			items, err := app.ListDevices(ctx, preferenceRequest(&v1.ListDevicesRequest{}, fixture.token[actor]))
@@ -156,6 +170,38 @@ func TestDesktopReverseConnection(t *testing.T) {
 			}
 			return items.Msg.DesktopDevices
 		}
+		session := login()
+		checkModels := func() {
+			t.Helper()
+			current, err := deviceagent.ReadSession(home)
+			if err != nil || current != session {
+				t.Fatalf("device operation changed the shared login: %v", err)
+			}
+			code, err := (setting.Config{Home: home}).RefreshCloud(ctx)
+			if err != nil || code.CloudError != nil || code.DefaultModel != "demo" || len(code.Models) != 1 {
+				t.Fatalf("model catalog unavailable: %v, %v", err, code.CloudError)
+			}
+			factory, err := code.Factory()
+			if err != nil {
+				t.Fatal(err)
+			}
+			client, err := factory(ctx, code.DefaultModel)
+			if err != nil {
+				t.Fatal(err)
+			}
+			reply, err := client.Generate(ctx, model.Call{Prompt: []model.Message{model.NewUserMessage("hello")}})
+			if err != nil || reply == nil || !strings.Contains(reply.Content.Text(), "Demo reply") {
+				t.Fatalf("model response unavailable: %v", err)
+			}
+		}
+		checkModels()
+		if len(list("one")) != 0 {
+			t.Fatal("sign-in alone registered a device")
+		}
+		stop := start()
+		defer func() { stop(false) }()
+		expect(deviceagent.Connecting)
+		expect(deviceagent.Connected)
 		await := func(online bool) *v1.DesktopDevice {
 			t.Helper()
 			for ctx.Err() == nil {
@@ -249,10 +295,12 @@ exit 1`
 			t.Fatal(err)
 		}
 		expect(deviceagent.Paused)
+		checkModels()
 		if _, err := files.Stat(ctx, corefs.Path(root)); err == nil {
 			t.Fatal("paused file operations still available")
 		}
-		stop()
+		stop(false)
+		checkModels()
 		if await(false).Enabled {
 			t.Fatal("pause was lost on disconnect")
 		}
@@ -275,13 +323,16 @@ exit 1`
 			t.Fatal(err)
 		}
 		expect(deviceagent.Connected)
+		checkModels()
 		if _, err := run(ctx, "echo resumed"); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := app.RevokeSession(ctx, preferenceRequest(&v1.RevokeSessionRequest{Id: d.SessionId}, browser)); err != nil {
 			t.Fatal(err)
 		}
-		expect(deviceagent.SignedOut)
+		stop(true)
+		desktopModelRequest(t, site.Config.Handler, session.Token, "models", "", http.StatusUnauthorized, "login_required")
+		desktopModelRequest(t, site.Config.Handler, session.Token, "responses", `{"model":"demo","input":"hello"}`, http.StatusUnauthorized, "login_required")
 		if len(list("one")) != 0 {
 			t.Fatal("revoked connection still listed")
 		}
@@ -291,16 +342,11 @@ exit 1`
 		if _, err := run(ctx, "echo revoked"); err == nil {
 			t.Fatal("revoked connection still available")
 		}
-		body, err := os.ReadFile(filepath.Join(home, "state.json"))
-		if err != nil {
-			t.Fatal(err)
+		if state, err := deviceagent.ReadSession(home); err != nil || state.Token != "" {
+			t.Fatalf("revoked credential still present: %v", err)
 		}
-		var state struct{ Token string }
-		if json.Unmarshal(body, &state) != nil || state.Token != "" {
-			t.Fatal("revoked credential still present")
-		}
-		actions <- deviceagent.Authorize
-		expect(deviceagent.Authorizing)
+		login()
+		stop = start()
 		expect(deviceagent.Connecting)
 		expect(deviceagent.Connected)
 		if got := await(true); got.Id != d.Id || got.SessionId == d.SessionId || got.Name != "Home" {
@@ -348,14 +394,12 @@ func checkDesktopFiles(t *testing.T, ctx context.Context, files corefs.FS, root 
 	}
 }
 
-func authorizeTestDesktop(ctx context.Context, app *Server, browser, instance, address string) error {
+func authorizeTestDesktop(ctx context.Context, app *Server, browser, address string) error {
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	form := url.Values{"instance": {instance}}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, address, strings.NewReader(form.Encode()))
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
 		return err
 	}
-	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	resp, err := client.Do(request)
 	if err != nil {
 		return err

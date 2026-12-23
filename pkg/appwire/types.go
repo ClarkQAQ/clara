@@ -26,30 +26,40 @@ type Workspace struct {
 }
 
 type Selection struct {
-	RuntimeMode string `json:"runtimeMode,omitempty"`
-	Provider    string `json:"provider"`
-	Model       string `json:"model"`
-	Effort      string `json:"effort"`
-	PlanEffort  string `json:"planEffort"`
+	Cloud            bool   `json:"cloud,omitempty"`
+	PlanModelDefault bool   `json:"planModelDefault,omitempty"`
+	RuntimeMode      string `json:"runtimeMode,omitempty"`
+	Provider         string `json:"provider"`
+	Model            string `json:"model"`
+	Effort           string `json:"effort"`
+	PlanEffort       string `json:"planEffort"`
 }
 
 type Model struct {
-	Provider      string   `json:"provider"`
-	ProviderLabel string   `json:"providerLabel"`
-	ID            string   `json:"id"`
-	Label         string   `json:"label"`
-	Description   string   `json:"description"`
-	Efforts       []string `json:"efforts"`
-	Default       string   `json:"default"`
-	DefaultPlan   string   `json:"defaultPlan"`
-	Images        bool     `json:"images"`
+	ContextWindow   int64             `json:"contextWindow"`
+	MaxOutputTokens int64             `json:"maxOutputTokens"`
+	InputModalities []string          `json:"inputModalities"`
+	ReasoningLabels map[string]string `json:"reasoningLabels,omitempty"`
+	Provider        string            `json:"provider"`
+	ProviderLabel   string            `json:"providerLabel"`
+	ID              string            `json:"id"`
+	Label           string            `json:"label"`
+	Description     string            `json:"description"`
+	Efforts         []string          `json:"efforts"`
+	Default         string            `json:"default"`
+	DefaultPlan     string            `json:"defaultPlan"`
+	Images          bool              `json:"images"`
 }
 
 type Options struct {
-	Models     []Model   `json:"models"`
-	Selection  Selection `json:"selection"`
-	NeedsSetup bool      `json:"needsSetup"`
-	ConfigPath string    `json:"configPath"`
+	CloudProvider string    `json:"cloudProvider,omitempty"`
+	CloudLoggedIn bool      `json:"cloudLoggedIn"`
+	CloudError    string    `json:"cloudError,omitempty"`
+	CloudWarning  string    `json:"cloudWarning,omitempty"`
+	Models        []Model   `json:"models"`
+	Selection     Selection `json:"selection"`
+	NeedsSetup    bool      `json:"needsSetup"`
+	ConfigPath    string    `json:"configPath"`
 }
 
 type Setup struct {

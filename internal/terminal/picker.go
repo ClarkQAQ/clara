@@ -1,6 +1,9 @@
 package terminal
 
 import (
+	"errors"
+
+	"clara/pkg/appwire"
 	"clara/pkg/core/prompt"
 	"clara/pkg/tool"
 )
@@ -8,16 +11,17 @@ import (
 type choice struct {
 	id, label   string
 	description string
+	runtime     bool
 }
 
 type picker struct {
+	previous               *picker
+	selection              appwire.Selection
 	skillState             *skillManager
 	history                *historySearch
 	checklists             []*tool.PlanState
-	kind, title, model     string
-	provider               string
+	kind, title            string
 	effortMode             prompt.Mode
-	agentEffort            string
 	items                  []choice
 	selected               int
 	startup, detail        bool
@@ -31,6 +35,16 @@ type picker struct {
 func (p *picker) rows(view *painter, help string) []string {
 	if p.kind == "effort" {
 		return p.effortRows(view, help)
+	}
+	if p.kind == "save-model" && p.preview != "" {
+		rows := listRows(view, p.title, p.items, p.selected, "", 1)
+		for _, line := range wrap(p.preview, max(1, view.width-4)) {
+			rows = append(rows, view.style(dim, truncate("    "+line.text, view.width)))
+		}
+		if help != "" {
+			rows = append(rows, view.style(dim, truncate(help, view.width)))
+		}
+		return rows
 	}
 	return listRows(view, p.title, p.items, p.selected, help, 0)
 }
@@ -65,12 +79,8 @@ func (a *app) handlePicker(input key) bool {
 		return a.handleTranscriptPicker(input)
 	}
 	if input.code == "escape" || input.code == "ctrl-c" {
-		if p.kind == "effort" && input.code == "escape" {
-			if p.effortMode == prompt.Plan {
-				a.showEfforts(p.provider, p.model, prompt.Execute, p.agentEffort, true)
-			} else {
-				a.showModels(p.provider)
-			}
+		if p.previous != nil && input.code == "escape" {
+			a.picker = p.previous
 			return false
 		}
 		a.picker = nil
@@ -125,36 +135,41 @@ func (a *app) handlePicker(input key) bool {
 			a.selectPlanAction(selected.id, p.preview)
 		case "resume":
 			a.switchSession(selected.id, false, -1, "", "Resumed conversation")
-
+		case "setup":
+			a.picker = nil
+			if selected.id == "cloud" {
+				a.cloudCommand("/login", "")
+			} else {
+				a.setup = newSetupForm(a.host.Config)
+			}
 		case "provider":
 			a.showModels(selected.id)
 		case "attachments":
 			a.picker = nil
 		case "model":
-			a.showEfforts(p.provider, selected.id, prompt.Execute, "", false)
+			sel := p.selection
+			sel.Model = selected.id
+			a.showEfforts(sel, prompt.Execute)
 		case "effort":
+			sel := p.selection
 			if p.effortMode != prompt.Plan {
-				a.showEfforts(p.provider, p.model, prompt.Plan, selected.id, false)
-			} else if err := a.applyEfforts(p, selected.id); err != nil {
-				a.notice(err)
+				if selected.runtime {
+					sel.RuntimeMode = selected.id
+				} else {
+					sel.Effort = selected.id
+				}
+				a.showEfforts(sel, prompt.Plan)
 			} else {
-				a.picker = nil
-				a.host = a.conv.Host
-				a.host.Config = a.conv.CurrentConfig()
-				a.view.message("notice", "Model set to "+modelLabel(a.conv.Store.Meta())+" · Plan "+a.conv.ModeEffort(prompt.Plan))
+				sel.PlanEffort = selected.id
+				a.confirmSelection(sel, p)
 			}
+		case "save-model":
+			if selected.id == "default" && p.preview != "" {
+				a.notice(errors.New(p.preview))
+				break
+			}
+			a.applySelection(p.selection, selected.id == "default")
 		}
 	}
 	return false
-}
-
-func (a *app) applyEfforts(p *picker, plan string) error {
-	agent, mode := p.agentEffort, ""
-	if agent == "ultra" || agent == "persistent" {
-		mode, agent = agent, ""
-		if meta := a.conv.Store.Meta(); meta.Model == p.model && meta.Provider == p.provider {
-			agent = meta.Effort
-		}
-	}
-	return a.conv.ChangeReasoningSelection(a.ctx, p.provider, p.model, agent, plan, mode)
 }

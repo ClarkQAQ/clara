@@ -49,6 +49,9 @@ func (c *Conversation) answerCall(ctx context.Context, mode prompt.Mode, pending
 func (c *Conversation) StartAnswer(ctx context.Context, mode prompt.Mode, pending session.PendingQuestion, message model.Message) (*core.Run, error) {
 	c.startMu.Lock()
 	defer c.startMu.Unlock()
+	if err := c.ensureModel(ctx); err != nil {
+		return nil, err
+	}
 	ctx, call, err := c.answerCall(ctx, mode, pending, message)
 	if err != nil {
 		return nil, err

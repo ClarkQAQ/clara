@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
-	acp "github.com/coder/acp-go-sdk"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -12,12 +11,20 @@ import (
 
 	"clara/internal/setting"
 	wire "clara/pkg/appwire"
+	acp "github.com/coder/acp-go-sdk"
 )
 
 func optionsView(config setting.Config, selection wire.Selection, setup bool) wire.Options {
 	out := wire.Options{
 		Models: []wire.Model{}, Selection: selection,
+		CloudLoggedIn: config.CloudLoggedIn(), CloudProvider: config.CloudProvider, CloudWarning: config.CloudWarning,
 		ConfigPath: filepath.Join(config.Home, "config.toml"), NeedsSetup: setup,
+	}
+	if config.CloudError != nil {
+		if selection.Model == "" && config.UsingCloud() {
+			out.Selection = wire.Selection{Cloud: true, Provider: config.ModelProvider, Model: config.DefaultModel, RuntimeMode: config.RuntimeMode, Effort: string(config.ReasoningEffort), PlanEffort: string(config.PlanEffort)}
+		}
+		out.CloudError = config.Redact(config.CloudError.Error())
 	}
 	providers := make([]string, 0, len(config.Providers))
 	for provider := range config.Providers {
@@ -60,15 +67,21 @@ func optionsView(config setting.Config, selection wire.Selection, setup bool) wi
 				}
 			}
 			plan := current.PlanEffort
-			if plan == "" || !m.Allows(plan) {
-				plan = m.Effort
+			if !m.Allows(plan) {
+				plan = ""
+			}
+			inputs := m.InputModalities
+			if inputs == nil {
+				inputs = []string{"text", "image"}
 			}
 			out.Models = append(out.Models, wire.Model{
 				Provider: provider, ProviderLabel: providerLabel, ID: name, Label: label, Description: m.Description,
+				ContextWindow: m.ContextWindow, MaxOutputTokens: m.MaxOutputTokens,
+				InputModalities: inputs, ReasoningLabels: m.ReasoningLabels,
 				Efforts: levels, Default: string(m.Effort), DefaultPlan: string(plan), Images: m.Images(),
 			})
 			if out.Selection.Model == "" && provider == config.ModelProvider && name == config.DefaultModel {
-				out.Selection = wire.Selection{RuntimeMode: config.RuntimeMode, Provider: provider, Model: name, Effort: string(m.Effort), PlanEffort: string(plan)}
+				out.Selection = wire.Selection{Cloud: config.UsingCloud(), PlanModelDefault: config.CloudPlanDefault, RuntimeMode: config.RuntimeMode, Provider: provider, Model: name, Effort: string(m.Effort), PlanEffort: string(plan)}
 			}
 		}
 	}
@@ -112,29 +125,48 @@ func (e *acpConversation) options() []acp.SessionConfigOption {
 		}
 		models = append(models, acp.SessionConfigSelectOption{
 			Value: acp.SessionConfigValueId(modelValue(m.Provider, m.ID)), Name: name, Description: new(m.Description),
-			Meta: map[string]any{wire.Namespace + "images": m.Images},
+			Meta: map[string]any{
+				wire.Namespace + "images": m.Images, wire.Namespace + "provider": m.Provider,
+				wire.Namespace + "model": m.ID, wire.Namespace + "contextWindow": m.ContextWindow,
+				wire.Namespace + "maxOutputTokens": m.MaxOutputTokens, wire.Namespace + "inputModalities": m.InputModalities,
+			},
 		})
 		if m.Provider != selection.Provider || m.ID != selection.Model {
 			continue
 		}
 		for _, effort := range m.Efforts {
-			label := effort
+			label := m.ReasoningLabels[effort]
 			if label == "" {
+				label = effort
+			}
+			if effort == "" {
 				label = "Provider default"
 			}
 			a := acp.SessionConfigSelectOption{Value: acp.SessionConfigValueId(effortValue(effort)), Name: label}
 			p := a
+			if effort == "" {
+				p.Name = "Same as Agent"
+			}
 			a.Meta = map[string]any{wire.Namespace + "default": effort == m.Default}
 			p.Meta = map[string]any{wire.Namespace + "default": effort == m.DefaultPlan}
 			agent, plan = append(agent, a), append(plan, p)
 		}
 	}
 	if len(models) > 0 {
-		out = append(out, configSelect("model", "Model", "model", modelValue(selection.Provider, selection.Model), models))
+		option := configSelect("model", "Model", "model", modelValue(selection.Provider, selection.Model), models)
+		if data.CloudWarning != "" || data.CloudError != "" {
+			option.Select.Meta = map[string]any{wire.Namespace + "cloudWarning": data.CloudWarning, wire.Namespace + "cloudError": data.CloudError}
+		}
+		out = append(out, option)
 	}
 	if len(agent) > 0 {
 		out = append(out, configSelect("agent_effort", "Agent effort", "thought_level", effortValue(selection.Effort), agent))
-		out = append(out, configSelect("plan_effort", "Plan effort", "thought_level", effortValue(selection.PlanEffort), plan))
+		planValue := effortValue(selection.PlanEffort)
+		if selection.PlanModelDefault {
+			planValue = "model-default"
+			plan = append(plan, acp.SessionConfigSelectOption{Value: "model-default", Name: "Provider default"})
+		}
+		out = append(out, configSelect("plan_effort", "Plan effort", "thought_level", planValue, plan))
 	}
 	return out
 }
@@ -200,9 +232,13 @@ func (e *acpConversation) setOption(ctx context.Context, req acp.SetSessionConfi
 	case "agent_effort":
 		meta.Effort = strings.TrimPrefix(value, "effort:")
 	case "plan_effort":
+		if value == "model-default" {
+			return nil
+		}
+		meta.PlanModelDefault = false
 		meta.PlanEffort = strings.TrimPrefix(value, "effort:")
 	}
-	return e.chat.ChangeReasoningSelection(ctx, meta.Provider, meta.Model, meta.Effort, meta.PlanEffort)
+	return e.chat.ApplySelection(ctx, sessionView(meta).Selection)
 }
 
 func (e *acpConversation) currentMode() string {

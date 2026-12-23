@@ -7,11 +7,13 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"clara/pkg/appwire"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 )
 
-func (a *app) showEfforts(provider, name string, mode prompt.Mode, stagedAgent string, restoreAgent bool) {
+func (a *app) showEfforts(sel appwire.Selection, mode prompt.Mode) {
+	provider, name := sel.Provider, sel.Model
 	config := a.host.Config
 	if len(config.Providers) > 0 {
 		var err error
@@ -34,32 +36,39 @@ func (a *app) showEfforts(provider, name string, mode prompt.Mode, stagedAgent s
 	}
 	selected := string(profile.Effort)
 	label := "Agent (1/2)"
+	same := meta.Model == name && meta.Provider == provider
+	markCurrent := same
 	if mode == prompt.Plan {
 		label = "Plan (2/2)"
 		current = meta.PlanEffort
+		if same && current == "" && meta.PlanModelDefault {
+			label += " · model default (current)"
+			markCurrent = false
+		}
 		defaultEffort = string(config.PlanEffort)
 		if !profile.Allows(model.ReasoningEffort(defaultEffort)) {
 			defaultEffort = string(profile.Effort)
 		}
 		selected = defaultEffort
 	}
-	same := meta.Model == name && meta.Provider == provider
-	if same && profile.Allows(model.ReasoningEffort(current)) {
+	if markCurrent && profile.Allows(model.ReasoningEffort(current)) {
 		selected = current
 	}
 	if mode == prompt.Execute && meta.RuntimeMode != "" {
-		current = meta.RuntimeMode
-		selected = current
+		markCurrent = false
 	}
-	if mode == prompt.Execute && restoreAgent {
-		selected = stagedAgent
-	}
-	p := &picker{kind: "effort", title: "Select Reasoning Level for " + name + " · " + label, provider: provider, model: name, effortMode: mode, agentEffort: stagedAgent}
+	p := &picker{previous: a.picker, kind: "effort", title: "Select Reasoning Level for " + name + " · " + label, selection: sel, effortMode: mode}
 	for i, level := range levels {
 		text, description := reasoningChoice(string(level))
+		if display := profile.ReasoningLabels[string(level)]; display != "" {
+			text = display
+			if display != string(level) {
+				text += " · " + string(level)
+			}
+		}
 		if level == "" && mode == prompt.Plan {
 			text = "Inherit Agent"
-			agentLabel := stagedAgent
+			agentLabel := sel.Effort
 			if agentLabel == "" {
 				agentLabel = "provider default"
 			}
@@ -68,7 +77,7 @@ func (a *app) showEfforts(provider, name string, mode prompt.Mode, stagedAgent s
 		if string(level) == defaultEffort {
 			text += " (default)"
 		}
-		if same && string(level) == current {
+		if markCurrent && string(level) == current {
 			text += " (current)"
 		}
 		if string(level) == selected {
@@ -77,14 +86,15 @@ func (a *app) showEfforts(provider, name string, mode prompt.Mode, stagedAgent s
 		p.items = append(p.items, choice{id: string(level), label: text, description: description})
 	}
 	if mode == prompt.Execute {
+		if same {
+			p.selection.Effort = meta.Effort
+		}
 		for _, item := range []choice{
-			{id: "ultra", label: "Ultra", description: "Parallel delegation"},
-			{id: "persistent", label: "Persistent ∞", description: "Ultra + checks and fixes"},
+			{id: "ultra", runtime: true, label: "Ultra", description: "Parallel delegation"},
+			{id: "persistent", runtime: true, label: "Persistent ∞", description: "Ultra + checks and fixes"},
 		} {
-			if item.id == current {
+			if item.id == meta.RuntimeMode {
 				item.label += " (current)"
-			}
-			if item.id == selected {
 				p.selected = len(p.items)
 			}
 			p.items = append(p.items, item)

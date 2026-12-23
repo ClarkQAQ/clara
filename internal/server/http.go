@@ -75,6 +75,8 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 	api.POST("/desktop/token", echo.WrapHandler(http.HandlerFunc(s.DesktopToken)))
 	api.POST("/desktop/logout", echo.WrapHandler(http.HandlerFunc(s.DesktopLogout)))
 	api.GET("/desktop/connect", echo.WrapHandler(http.HandlerFunc(s.connectDesktop)))
+	api.GET("/desktop/models", echo.WrapHandler(http.HandlerFunc(s.desktopModels)))
+	api.POST("/desktop/responses", echo.WrapHandler(http.HandlerFunc(s.desktopModels)))
 	nostr := api.Group("/nostr")
 	nostr.POST("/login", echo.WrapHandler(http.HandlerFunc(s.nostrLogin)))
 	nostr.POST("/link/begin", echo.WrapHandler(s.beginNostrAction(auth.NostrLink)))

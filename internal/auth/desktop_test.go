@@ -46,7 +46,7 @@ func testDesktopAuthorization(t *testing.T, databaseURL string) {
 	if _, err := service.DesktopSession(ctx, browserHeader); !errors.Is(err, ErrCredentials) {
 		t.Fatalf("browser token accepted as a desktop token: %v", err)
 	}
-	if err := service.RevokeDesktop(ctx, browserHeader); !errors.Is(err, ErrCredentials) {
+	if _, err := service.RevokeDesktop(ctx, browserHeader); !errors.Is(err, ErrCredentials) {
 		t.Fatalf("browser token accepted by desktop logout: %v", err)
 	}
 	if _, err := service.AuthorizeDesktop(ctx, "", testDesktopRedirect, testDesktopChallenge); !errors.Is(err, ErrCredentials) {
@@ -167,8 +167,8 @@ func testDesktopAuthorization(t *testing.T, databaseURL string) {
 		}
 	}
 	header = "Bearer " + replacement
-	if err := service.RevokeDesktop(ctx, header); err != nil {
-		t.Fatal(err)
+	if account, err := service.RevokeDesktop(ctx, header); err != nil || account != "desktop-user" {
+		t.Fatalf("revoked account = %q, %v", account, err)
 	}
 	if _, err := service.DesktopSession(ctx, header); !errors.Is(err, ErrCredentials) {
 		t.Fatalf("revoked desktop token accepted: %v", err)

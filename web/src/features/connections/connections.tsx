@@ -14,6 +14,7 @@ import { claraBrandName } from '../personal-agent/personal-agent-name'
 import { deviceSettingsTarget } from '../settings/settings-route'
 import { ConnectionNameForm } from './desktop-device'
 import { DeviceForm } from './device-form'
+import { revokeCodeDescription } from './device-labels'
 import { DeviceList, views, type Overlay, type View } from './device-list'
 import {
   addressParts, canEnable, describeProbeFailure, deviceTestLabel, unavailableUpstream, upstreamRoute,
@@ -110,8 +111,8 @@ export function Connections({report, heading, admin}: ConnectionsProps) {
     {overlay?.kind === 'rename-desktop' && <ConnectionNameForm desktopName={overlay.device.name} busy={busy} close={close}
       save={name => change('rename-desktop', () => client.renameDesktopDevice({id: overlay.device.id, name}))} />}
     {overlay?.kind === 'revoke-desktop' && <ConfirmAction close={close} action={{
-      title: '撤销设备授权',
-      description: `「${overlay.device.name}」将退出登录，重新授权后才能再次使用。`,
+      title: '撤销 Clara Code 授权',
+      description: revokeCodeDescription(overlay.device.name),
       label: '撤销授权', danger: true,
       run: () => change('revoke', () => client.revokeSession({id: overlay.device.sessionId})),
     }} />}

@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -43,4 +44,41 @@ func desktopHTTPAuthError(w http.ResponseWriter, err error) {
 		return
 	}
 	apperror.WriteHTTP(w, http.StatusServiceUnavailable, "desktop_unavailable", "Desktop authorization is unavailable")
+}
+
+func (s *Server) desktopModels(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	login, err := s.Auth.DesktopSession(r.Context(), r.Header.Get("Authorization"))
+	if err != nil {
+		desktopHTTPAuthError(w, err)
+		return
+	}
+	if s.Relay == nil {
+		apperror.WriteHTTP(w, http.StatusServiceUnavailable, "catalog_error", "The model service is unavailable")
+		return
+	}
+	if r.Method == http.MethodPost {
+		s.Relay.ServeDesktopResponses(w, r, login.AccountID)
+		return
+	}
+	models, fallback, err := s.Relay.Models(r.Context(), login.AccountID)
+	if err != nil {
+		apperror.WriteHTTP(w, http.StatusServiceUnavailable, "catalog_error", "Could not read the model catalog")
+		return
+	}
+	catalog := appwire.CloudCatalog{DefaultAlias: fallback, Models: make([]appwire.CloudModel, 0, len(models))}
+	for _, m := range models {
+		levels := m.Levels()
+		item := appwire.CloudModel{
+			Alias: m.ID, DisplayName: m.DisplayName, ContextWindow: m.ContextWindow,
+			MaxOutputTokens: m.MaxOutput, Modalities: m.Modalities,
+			ReasoningLevels: make([]appwire.ReasoningLevel, 0, len(levels)),
+		}
+		for _, level := range levels {
+			item.ReasoningLevels = append(item.ReasoningLevels, appwire.ReasoningLevel(level))
+		}
+		catalog.Models = append(catalog.Models, item)
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(catalog)
 }

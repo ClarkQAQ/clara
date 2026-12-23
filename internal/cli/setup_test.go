@@ -37,7 +37,7 @@ func TestFirstRunSetup(t *testing.T) {
 	home, cwd := t.TempDir(), t.TempDir()
 	path := filepath.Join(home, "config.toml")
 	cancelled := startConfiguredPTY(t, home, "--cwd", cwd)
-	cancelled.await(t, 0, "First-time setup")
+	cancelled.await(t, 0, "Sign in with Clara Cloud")
 	cancelled.send(t, "\x03")
 	if err := cancelled.cmd.Wait(); err != nil {
 		t.Fatal(err)
@@ -47,6 +47,8 @@ func TestFirstRunSetup(t *testing.T) {
 	}
 
 	p := startConfiguredPTY(t, home, "--cwd", cwd)
+	p.await(t, 0, "Configure a model provider")
+	p.send(t, "\x1b[B\r")
 	p.await(t, 0, "Provider ID")
 	step := func(keys, next string) {
 		t.Helper()
