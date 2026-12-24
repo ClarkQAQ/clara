@@ -132,14 +132,6 @@ func modelChangeCells(previous, current appwire.Selection) []session.Cell {
 	return cells
 }
 
-func (a *app) showModelChange(previous appwire.Selection) {
-	if change, ok := a.conv.Store.ModelChangeSince(previous); ok {
-		for _, cell := range modelChangeCells(change.Previous, change.Current) {
-			a.view.cell(cell)
-		}
-	}
-}
-
 func transcriptBoundaries(meta session.Meta, compactions []session.CompactionMarker, goals []session.GoalMarker, changes []appwire.ModelChange) func(int) []session.Cell {
 	forkAt, source := 0, singleLine(meta.Parent)
 	if source != "" && meta.ForkPoint != nil {

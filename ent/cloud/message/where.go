@@ -479,6 +479,16 @@ func ComposerContentNotNil() predicate.Message {
 	return predicate.Message(sql.FieldNotNull(FieldComposerContent))
 }
 
+// ModelSelectionIsNil applies the IsNil predicate on the "model_selection" field.
+func ModelSelectionIsNil() predicate.Message {
+	return predicate.Message(sql.FieldIsNull(FieldModelSelection))
+}
+
+// ModelSelectionNotNil applies the NotNil predicate on the "model_selection" field.
+func ModelSelectionNotNil() predicate.Message {
+	return predicate.Message(sql.FieldNotNull(FieldModelSelection))
+}
+
 // ReplyToEQ applies the EQ predicate on the "reply_to" field.
 func ReplyToEQ(v string) predicate.Message {
 	return predicate.Message(sql.FieldEQ(FieldReplyTo, v))

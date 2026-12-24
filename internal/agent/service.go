@@ -570,11 +570,6 @@ func (s *Service) Send(ctx context.Context, account, conversation, text, reply, 
 	return s.send(ctx, account, conversation, text, reply, request, role, "", "", nil, nil, nil, false, nil, nil)
 }
 
-type ModelSelection struct {
-	Alias, Effort string
-	RuntimeMode   string `json:",omitempty"`
-}
-
 type MessageAttachment struct {
 	Path       string              `json:"path"`
 	Name       string              `json:"name"`
@@ -716,7 +711,7 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 			if !validRuntime(selection.RuntimeMode, value.Kind == conv.KindClara) {
 				return ErrInvalid
 			}
-			if err := s.saveSubmittedSelection(ctx, tx, value, *selection); err != nil {
+			if err := saveSubmittedSelection(ctx, tx, value, *selection); err != nil {
 				return err
 			}
 			value.ReasoningEffort = selection.Effort
@@ -793,6 +788,12 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		createdAt := now()
 		create := tx.Message.Create().SetKey(messageID).SetConversationID(conversation).SetTurnID(turn).
 			SetRole(role).SetReplyTo(reply).SetKnowledgeContext(encodeKnowledgeContext(knowledgeContext)).SetCreatedAt(createdAt)
+		if role == "user" {
+			sent := ModelSelection{Alias: alias, Effort: value.ReasoningEffort, RuntimeMode: value.RuntimeMode}
+			if err := s.prepareUserMessage(ctx, tx, create, conversation, sent); err != nil {
+				return err
+			}
+		}
 		if source != nil {
 			create.SetChannelSource(source)
 		}

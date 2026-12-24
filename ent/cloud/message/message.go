@@ -26,6 +26,8 @@ const (
 	FieldBody = "body"
 	// FieldComposerContent holds the string denoting the composer_content field in the database.
 	FieldComposerContent = "composer_content"
+	// FieldModelSelection holds the string denoting the model_selection field in the database.
+	FieldModelSelection = "model_selection"
 	// FieldReplyTo holds the string denoting the reply_to field in the database.
 	FieldReplyTo = "reply_to"
 	// FieldAttachments holds the string denoting the attachments field in the database.
@@ -132,6 +134,7 @@ var Columns = []string{
 	FieldRole,
 	FieldBody,
 	FieldComposerContent,
+	FieldModelSelection,
 	FieldReplyTo,
 	FieldAttachments,
 	FieldAttachment,

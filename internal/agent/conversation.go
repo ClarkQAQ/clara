@@ -314,7 +314,14 @@ func branchMessages(client *ent.Client, conversation string, through int64) *ent
 }
 
 func (s *Service) copyBranchMessages(ctx context.Context, tx *ent.Tx, branch *ent.Conversation, source string, through int64, messageRefs map[string]string) error {
-	changes, err := branchModelChanges(ctx, tx, source, through)
+	if through == 0 {
+		last, err := latestMessageSequence(ctx, tx.Client(), source)
+		if err != nil {
+			return err
+		}
+		through = last
+	}
+	changes, err := SentModelChanges(ctx, tx, source, 0, through)
 	if err != nil {
 		return err
 	}
@@ -380,6 +387,9 @@ func (s *Service) copyBranchMessages(ctx context.Context, tx *ent.Tx, branch *en
 				SetAttachments(row.Attachments).SetKnowledgeReferences(row.KnowledgeReferences).SetKnowledgeContext(row.KnowledgeContext).SetCreatedAt(row.CreatedAt).SetPlanProposal(row.PlanProposal).
 				SetSourceAgentID(row.SourceAgentID).SetSourceName(row.SourceName).
 				SetChannelID(row.ChannelID).SetChannelLabel(row.ChannelLabel)
+			if row.ModelSelection != nil {
+				create.SetModelSelection(row.ModelSelection)
+			}
 			if row.ChannelSource != nil {
 				create.SetChannelSource(row.ChannelSource)
 			}

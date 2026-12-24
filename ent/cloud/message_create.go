@@ -66,6 +66,12 @@ func (_c *MessageCreate) SetComposerContent(v *composer.Content) *MessageCreate 
 	return _c
 }
 
+// SetModelSelection sets the "model_selection" field.
+func (_c *MessageCreate) SetModelSelection(v *composer.ModelSelection) *MessageCreate {
+	_c.mutation.SetModelSelection(v)
+	return _c
+}
+
 // SetReplyTo sets the "reply_to" field.
 func (_c *MessageCreate) SetReplyTo(v string) *MessageCreate {
 	_c.mutation.SetReplyTo(v)
@@ -567,6 +573,10 @@ func (_c *MessageCreate) createSpec() (*Message, *sqlgraph.CreateSpec) {
 		_spec.SetField(message.FieldComposerContent, field.TypeJSON, value)
 		_node.ComposerContent = value
 	}
+	if value, ok := _c.mutation.ModelSelection(); ok {
+		_spec.SetField(message.FieldModelSelection, field.TypeJSON, value)
+		_node.ModelSelection = value
+	}
 	if value, ok := _c.mutation.ReplyTo(); ok {
 		_spec.SetField(message.FieldReplyTo, field.TypeString, value)
 		_node.ReplyTo = value
@@ -851,6 +861,24 @@ func (u *MessageUpsert) UpdateComposerContent() *MessageUpsert {
 // ClearComposerContent clears the value of the "composer_content" field.
 func (u *MessageUpsert) ClearComposerContent() *MessageUpsert {
 	u.SetNull(message.FieldComposerContent)
+	return u
+}
+
+// SetModelSelection sets the "model_selection" field.
+func (u *MessageUpsert) SetModelSelection(v *composer.ModelSelection) *MessageUpsert {
+	u.Set(message.FieldModelSelection, v)
+	return u
+}
+
+// UpdateModelSelection sets the "model_selection" field to the value that was provided on create.
+func (u *MessageUpsert) UpdateModelSelection() *MessageUpsert {
+	u.SetExcluded(message.FieldModelSelection)
+	return u
+}
+
+// ClearModelSelection clears the value of the "model_selection" field.
+func (u *MessageUpsert) ClearModelSelection() *MessageUpsert {
+	u.SetNull(message.FieldModelSelection)
 	return u
 }
 
@@ -1266,6 +1294,27 @@ func (u *MessageUpsertOne) UpdateComposerContent() *MessageUpsertOne {
 func (u *MessageUpsertOne) ClearComposerContent() *MessageUpsertOne {
 	return u.Update(func(s *MessageUpsert) {
 		s.ClearComposerContent()
+	})
+}
+
+// SetModelSelection sets the "model_selection" field.
+func (u *MessageUpsertOne) SetModelSelection(v *composer.ModelSelection) *MessageUpsertOne {
+	return u.Update(func(s *MessageUpsert) {
+		s.SetModelSelection(v)
+	})
+}
+
+// UpdateModelSelection sets the "model_selection" field to the value that was provided on create.
+func (u *MessageUpsertOne) UpdateModelSelection() *MessageUpsertOne {
+	return u.Update(func(s *MessageUpsert) {
+		s.UpdateModelSelection()
+	})
+}
+
+// ClearModelSelection clears the value of the "model_selection" field.
+func (u *MessageUpsertOne) ClearModelSelection() *MessageUpsertOne {
+	return u.Update(func(s *MessageUpsert) {
+		s.ClearModelSelection()
 	})
 }
 
@@ -1893,6 +1942,27 @@ func (u *MessageUpsertBulk) UpdateComposerContent() *MessageUpsertBulk {
 func (u *MessageUpsertBulk) ClearComposerContent() *MessageUpsertBulk {
 	return u.Update(func(s *MessageUpsert) {
 		s.ClearComposerContent()
+	})
+}
+
+// SetModelSelection sets the "model_selection" field.
+func (u *MessageUpsertBulk) SetModelSelection(v *composer.ModelSelection) *MessageUpsertBulk {
+	return u.Update(func(s *MessageUpsert) {
+		s.SetModelSelection(v)
+	})
+}
+
+// UpdateModelSelection sets the "model_selection" field to the value that was provided on create.
+func (u *MessageUpsertBulk) UpdateModelSelection() *MessageUpsertBulk {
+	return u.Update(func(s *MessageUpsert) {
+		s.UpdateModelSelection()
+	})
+}
+
+// ClearModelSelection clears the value of the "model_selection" field.
+func (u *MessageUpsertBulk) ClearModelSelection() *MessageUpsertBulk {
+	return u.Update(func(s *MessageUpsert) {
+		s.ClearModelSelection()
 	})
 }
 

@@ -195,17 +195,7 @@ func (h Host) openACP(ctx context.Context, id, cwd string, servers []acpsdk.McpS
 			}
 			return nil
 		},
-		SetOption: func(ctx context.Context, req acpsdk.SetSessionConfigOptionRequest) error {
-			previous := store.Meta().Selection()
-			if err := entry.setOption(ctx, req); err != nil {
-				return err
-			}
-			if change, ok := store.ModelChangeSince(previous); ok && hasClaraExtension(client) {
-				update := &acpsdk.SessionSessionInfoUpdate{Meta: map[string]any{wire.ModelChangeKey: change}}
-				return server.SendUpdate(ctx, acpsdk.SessionId(id), acpsdk.SessionUpdate{SessionInfoUpdate: update})
-			}
-			return nil
-		},
+		SetOption: entry.setOption,
 		PromptMeta: func(run *core.Run) map[string]any {
 			if !hasClaraExtension(client) {
 				return nil
@@ -228,6 +218,12 @@ func (h Host) openACP(ctx context.Context, id, cwd string, servers []acpsdk.McpS
 				}
 			}
 			run, err := conversation.Session.Start(ctx, call)
+			if err == nil && hasClaraExtension(client) {
+				if change, ok := store.ModelChangeForRun(run.ID); ok {
+					update := &acpsdk.SessionSessionInfoUpdate{Meta: map[string]any{wire.ModelChangeKey: change}}
+					_ = server.SendUpdate(ctx, acpsdk.SessionId(id), acpsdk.SessionUpdate{SessionInfoUpdate: update})
+				}
+			}
 			if err == nil && len(call.Messages) == 1 && call.Messages[0].Metadata != nil && call.Messages[0].Metadata.QuestionID != "" {
 				display := tool.ParseQuestionReplies(session.Text(call.Messages[0])).Display()
 				_ = server.SendUpdate(ctx, acpsdk.SessionId(id), acpsdk.UpdateUserMessageText(display))

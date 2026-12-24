@@ -87,7 +87,7 @@ To select a model directly, use its complete catalog key or Cloud alias. The opt
 
 Both paths end with **Save model selection**. **Current session only** keeps the choice when resuming this conversation. **Set as user default** also updates the [user configuration](configuration.md#model-providers) for new conversations. If the model depends on project or launch settings, the picker shows why the user default is unavailable. If the file write fails, the session still uses the chosen model.
 
-Transcript dividers show the previous and new model, Agent effort or Plan effort when you change a selection. Resuming a session restores the dividers at their original positions. They use no model context.
+When you send a prompt, transcript dividers show any change in model, Agent effort or Plan effort since your previous prompt. Intermediate picker adjustments leave no entries. Resuming a session restores the dividers at their original positions. They use no model context.
 
 `/status` shows the selected provider, login state, model capabilities and reasoning levels. Use `/model` to retry an unavailable Cloud catalog or choose a local model. If the login has expired, use `/login`.
 

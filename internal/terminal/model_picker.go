@@ -170,7 +170,6 @@ func (a *app) applySelection(sel appwire.Selection, save bool) {
 	if !profile.Allows(model.ReasoningEffort(previous.Effort)) || !profile.Allows(model.ReasoningEffort(previous.PlanEffort)) {
 		a.view.message("notice", "Unsupported reasoning settings were reset for the selected model.")
 	}
-	a.showModelChange(previous.Selection())
 	if save {
 		a.operation("Saving user default", func(ctx context.Context) operationResult {
 			if err := c.SaveSelection(ctx, sel); err != nil {

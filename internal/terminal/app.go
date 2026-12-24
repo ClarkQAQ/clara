@@ -604,6 +604,11 @@ func (a *app) startTurn(input, visiblePrompt string, attachments []session.Attac
 	a.toolGroup = nil
 	a.runGoalMarkers = nil
 	a.streamID = ""
+	if change, ok := a.conv.Store.ModelChangeForRun(run.ID); ok {
+		for _, cell := range modelChangeCells(change.Previous, change.Current) {
+			a.view.cell(cell)
+		}
+	}
 	a.runHistoryStart = a.view.droppedCells + len(a.view.history)
 	a.view.message("user", visiblePrompt)
 	a.replayAttachments(a.submittedAttachments)

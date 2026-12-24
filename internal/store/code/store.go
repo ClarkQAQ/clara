@@ -116,6 +116,7 @@ type Turn struct {
 }
 
 type checkpoint struct {
+	LastSent         appwire.Selection `json:",omitzero"`
 	Questions        []PendingQuestion `json:",omitempty"`
 	SkippedQuestions map[string]bool   `json:",omitempty"`
 	State            core.State
@@ -129,9 +130,10 @@ type checkpoint struct {
 
 type sessionData struct {
 	checkpoint
-	Meta         Meta
-	Turns        []string
-	ModelChanges []appwire.ModelChange
+	Meta                Meta
+	Turns               []string
+	ModelChanges        []appwire.ModelChange
+	rewriteModelChanges bool
 }
 
 type Store struct {
@@ -219,6 +221,17 @@ func (s *Store) restore(ctx context.Context, sessionID, project string) error {
 	if err != nil {
 		return err
 	}
+	if data.LastSent.Model == "" && len(data.Turns) > 0 {
+		data.LastSent = meta.Selection()
+		for _, change := range data.ModelChanges {
+			if change.AfterTurn == len(data.Turns) {
+				data.LastSent = change.Previous
+				break
+			}
+		}
+	}
+	data.ModelChanges = sentModelChanges(data.ModelChanges, len(data.Turns))
+	data.rewriteModelChanges = len(data.ModelChanges) != len(row.ModelChanges)
 	if !data.Meta.PlanWorkflowInitialized && len(data.Turns) > 0 {
 		if turn, err := s.readTurn(ctx, s.db.Turn, data.Turns[len(data.Turns)-1]); err == nil {
 			data.Meta.adoptLegacyPlan(turn)
@@ -419,6 +432,7 @@ func (s *Store) Save(ctx context.Context, state core.State) (err error) {
 			}
 			next.Active.Attachments = attachments
 			if !next.Active.Internal {
+				next.recordSentSelection()
 				display, err := next.inputText(input)
 				if err != nil {
 					return err
@@ -664,9 +678,10 @@ func (s *Store) saveCheckpoint(ctx context.Context, next sessionData, first bool
 		}
 	}
 	key := next.Meta.Updated.Format(updatedKey)
-	modelChanges := next.ModelChanges
-	if !first {
-		modelChanges = modelChanges[len(s.data.ModelChanges):]
+	var modelChanges []appwire.ModelChange
+	if first || next.rewriteModelChanges || len(next.ModelChanges) != len(s.data.ModelChanges) {
+		modelChanges = next.ModelChanges
+		next.rewriteModelChanges = false
 	}
 	err = transact(ctx, s.db, func(tx *ent.Tx) error {
 		if changes.transfer != nil {
@@ -719,8 +734,8 @@ func saveSessionRow(ctx context.Context, sessions *ent.SessionClient, meta Meta,
 	}
 	update := sessions.Update().Where(entsession.IDEQ(meta.ID)).SetProject(meta.Project).SetCwd(meta.Cwd).
 		SetUpdatedKey(key).SetMetadata(metadata).SetCheckpoint(checkpoint)
-	if len(changes) > 0 {
-		update.AppendModelChanges(changes)
+	if changes != nil {
+		update.SetModelChanges(changes)
 	}
 	rows, err := update.Save(ctx)
 	if err == nil && rows != 1 {
@@ -745,7 +760,7 @@ func (s *Store) SetModel(model, effort string) error {
 	if model != s.data.Meta.Model || effort != s.data.Meta.Effort {
 		next.Meta.clearContextUsage()
 	}
-	return s.commitSelection(next)
+	return s.commit(next)
 }
 
 func (s *Store) InvalidateContext() error {
@@ -931,11 +946,17 @@ func (s *Store) Fork(ctx context.Context, index int) (*Store, error) {
 		child.draft = true
 	}
 	child.data.Turns = slices.Clone(turns)
+	child.data.LastSent = s.data.LastSent
 	for _, change := range s.data.ModelChanges {
-		if change.AfterTurn <= len(turns) {
-			change.AfterFork = false
-			child.data.ModelChanges = append(child.data.ModelChanges, change)
+		if change.AfterTurn >= len(turns) {
+			child.data.LastSent = change.Previous
+			break
 		}
+		change.AfterFork = false
+		child.data.ModelChanges = append(child.data.ModelChanges, change)
+	}
+	if len(turns) == 0 {
+		child.data.LastSent = appwire.Selection{}
 	}
 	for _, marker := range s.data.Compactions {
 		if marker.AfterTurn <= len(turns) {

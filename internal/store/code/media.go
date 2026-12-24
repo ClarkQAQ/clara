@@ -233,7 +233,7 @@ func (s *Store) SetRuntimeMode(mode string) error {
 	}
 	next := s.data
 	next.Meta.RuntimeMode = mode
-	return s.commitSelection(next)
+	return s.commit(next)
 }
 
 func (s *Store) SetSelection(provider, name, agentEffort, planEffort string, runtime ...string) error {
@@ -259,7 +259,7 @@ func (s *Store) SetResolvedSelection(sel appwire.Selection, runtime ...string) e
 	if sel.Provider != s.data.Meta.Provider || sel.Model != s.data.Meta.Model || sel.Cloud != s.data.Meta.Cloud {
 		next.Meta.clearContextUsage()
 	}
-	return s.commitSelection(next)
+	return s.commit(next)
 }
 
 func (s *Store) SetPendingSelection(sel appwire.Selection) {

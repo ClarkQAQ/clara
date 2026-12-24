@@ -36,8 +36,9 @@ type Selection struct {
 	PlanEffort       string `json:"planEffort"`
 }
 
-// ModelChange marks a saved selection between transcript turns.
+// ModelChange belongs immediately before the submitted turn.
 type ModelChange struct {
+	TurnID    string    `json:"turnId,omitempty"`
 	AfterTurn int       `json:"afterTurn"`
 	AfterFork bool      `json:"afterFork,omitempty"`
 	Previous  Selection `json:"previous"`

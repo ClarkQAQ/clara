@@ -6,9 +6,27 @@ import (
 	"testing"
 	"time"
 
+	"clara/pkg/appwire"
 	"clara/pkg/core"
 	"clara/pkg/model"
 )
+
+func TestLegacyModelChangesBetweenPrompts(t *testing.T) {
+	a := appwire.Selection{Model: "a"}
+	b := appwire.Selection{Model: "b"}
+	c := appwire.Selection{Model: "b", Effort: "high"}
+	changes := sentModelChanges([]appwire.ModelChange{
+		{AfterTurn: 0, Previous: b, Current: a},
+		{AfterTurn: 1, Previous: a, Current: b},
+		{AfterTurn: 1, Previous: b, Current: c},
+		{AfterTurn: 2, Previous: c, Current: b},
+		{AfterTurn: 2, Previous: b, Current: c},
+		{AfterTurn: 3, Previous: c, Current: a},
+	}, 3)
+	if len(changes) != 1 || changes[0] != (appwire.ModelChange{AfterTurn: 1, Previous: a, Current: c}) {
+		t.Fatalf("legacy picker changes: %+v", changes)
+	}
+}
 
 func TestModelChangesFollowTurnsAndForks(t *testing.T) {
 	ctx, home := t.Context(), t.TempDir()
@@ -22,66 +40,81 @@ func TestModelChangesFollowTurnsAndForks(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	send := func(id, text string) {
+		t.Helper()
+		state.ActiveRun = id
+		state.Messages = append(state.Messages, model.NewUserMessage(text))
+		save()
+		state.ActiveRun = ""
+		save()
+	}
 	save()
 	if err := store.SetRuntimeMode("ultra"); err != nil {
 		t.Fatal(err)
 	}
-	state.ActiveRun = "run_first"
-	state.Messages = []model.Message{model.NewUserMessage("First")}
-	save()
-	state.ActiveRun = ""
-	save()
-	for range 2 {
-		if err := store.SetSelection("", "a", "max", "low", ""); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := store.SetRuntimeMode("invalid"); err == nil {
-		t.Fatal("invalid runtime accepted")
-	}
-	if err := store.SetModel("b", "max"); err != nil {
+	send("run_first", "First")
+	if err := store.SetSelection("", "a", "low", "", ""); err != nil {
 		t.Fatal(err)
 	}
-	changes := store.ModelChanges()
-	if len(changes) != 3 || changes[0].AfterTurn != 0 || changes[1].AfterTurn != 1 ||
-		changes[1].Previous.RuntimeMode != "ultra" || changes[1].Current.Effort != "max" ||
-		changes[1].Current.PlanEffort != "low" || changes[2].Current.Model != "b" {
-		t.Fatalf("unexpected model changes: %+v", changes)
+	if err := store.SetSelection("", "b", "max", "low", ""); err != nil {
+		t.Fatal(err)
 	}
-	page, turns, _, err := HistoryPage(ctx, home, state.ID, -1)
-	if err != nil || !slices.Equal(page.ModelChanges, changes) || len(turns) != 1 || len(turns[0].Cells) != 0 {
-		t.Fatalf("paged selection history: %+v, %v", page.ModelChanges, err)
+	if changes := store.ModelChanges(); len(changes) != 0 {
+		t.Fatalf("unsent selections: %+v", changes)
 	}
-	if saved, err := store.Load(ctx, state.ID); err != nil || len(saved.Messages) != 1 || Text(saved.Messages[0]) != "First" {
-		t.Fatalf("selection leaked into model input: %v, %v", saved.Messages, err)
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
 	}
-	rewound, err := store.Fork(ctx, 0)
+	store, err := Open(home, state.ID, "/project")
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer rewound.Close()
-	if !slices.Equal(rewound.ModelChanges(), changes[:1]) {
-		t.Fatalf("rewind kept later changes: %+v", rewound.ModelChanges())
+	defer store.Close()
+	send("run_second", "Second")
+	if err := store.SetRuntimeMode("persistent"); err != nil {
+		t.Fatal(err)
 	}
-	child, err := store.Fork(ctx, -1)
+	if err := store.SetRuntimeMode(""); err != nil {
+		t.Fatal(err)
+	}
+	send("run_third", "Third")
+	changes := store.ModelChanges()
+	if len(changes) != 1 || changes[0].AfterTurn != 1 || changes[0].TurnID != "run_second" ||
+		changes[0].Previous.RuntimeMode != "ultra" || changes[0].Current.Effort != "max" ||
+		changes[0].Current.PlanEffort != "low" || changes[0].Current.Model != "b" {
+		t.Fatalf("unexpected model changes: %+v", changes)
+	}
+	page, turns, _, err := HistoryPage(ctx, home, state.ID, -1)
+	if err != nil || !slices.Equal(page.ModelChanges, changes) || len(turns) != 3 || len(turns[1].Cells) != 0 {
+		t.Fatalf("paged selection history: %+v, %v", page.ModelChanges, err)
+	}
+	if saved, err := store.Load(ctx, state.ID); err != nil || len(saved.Messages) != 3 || Text(saved.Messages[1]) != "Second" {
+		t.Fatalf("selection leaked into model input: %v, %v", saved.Messages, err)
+	}
+	child, err := store.Fork(ctx, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer child.Close()
+	if len(child.ModelChanges()) != 0 {
+		t.Fatal("rewind kept a change belonging to the removed turn")
+	}
 	if err := child.SetRuntimeMode("persistent"); err != nil {
 		t.Fatal(err)
 	}
-	id := child.Meta().ID
-	if err := child.Close(); err != nil {
-		t.Fatal(err)
-	}
-	restored, err := Open(home, id, "/project")
+	state, err = child.Load(ctx, child.Meta().ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer restored.Close()
-	got := restored.ModelChanges()
-	if len(got) != 4 || !slices.Equal(got[:3], changes) || !got[3].AfterFork || got[3].AfterTurn != 1 || !slices.Equal(store.ModelChanges(), changes) {
+	state.Revision++
+	state.ActiveRun = "run_fork"
+	state.Messages = append(state.Messages, model.NewUserMessage("Replacement"))
+	if err := child.Save(ctx, state); err != nil {
+		t.Fatal(err)
+	}
+	got := child.ModelChanges()
+	if len(got) != 1 || !got[0].AfterFork || got[0].AfterTurn != 1 || got[0].Previous != changes[0].Previous ||
+		got[0].Current.RuntimeMode != "persistent" || !slices.Equal(store.ModelChanges(), changes) {
 		t.Fatalf("model changes around fork: %+v", got)
 	}
 }

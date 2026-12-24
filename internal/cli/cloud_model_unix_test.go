@@ -181,7 +181,7 @@ id = "deployment"
 	step("/new\r", "test/model:v1 · @clara-cloud")
 	step("/status\r", "Plan effort  high")
 	step("/model --provider clara-cloud test/model:v1 low\r", "Save model selection")
-	step("\r", "Model changed from test/model:v1 · @clara-cloud to test/model:v1 · clara-cloud")
+	step("\r", "test/model:v1 low · clara-cloud")
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -224,7 +224,7 @@ id = "second"
 	p.await(t, 0, "Set as user default (unavailable)")
 	p.await(t, 0, "user configuration maps this model to another ID")
 	p.send(t, "\r")
-	p.await(t, 0, "Plan reasoning effort changed from Inherit Agent to Low")
+	p.await(t, 0, "one low · gateway")
 	mark := len(p.output())
 	p.send(t, "/model two high\r")
 	p.await(t, mark, "Set as user default")

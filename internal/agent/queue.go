@@ -507,7 +507,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 			}
 		}
 		if in.Selection != nil {
-			if err := s.saveSubmittedSelection(ctx, tx, c, *in.Selection); err != nil {
+			if err := saveSubmittedSelection(ctx, tx, c, *in.Selection); err != nil {
 				return err
 			}
 		}
@@ -720,6 +720,12 @@ func (s *Service) attachSubmission(ctx context.Context, tx *ent.Tx, chat *ent.Co
 			SetSourceAgentID(item.SourceAgentID).SetSourceName(item.SourceName).SetReplyTo(item.ReplyTo).
 			SetQuestionQuote(item.QuestionQuote).SetQuestionReplies(item.QuestionReplies).SetComposerContent(item.ComposerContent).SetKnowledgeReferences(item.KnowledgeReferences).
 			SetKnowledgeContext(item.KnowledgeContext).SetCreatedAt(item.CreatedAt)
+		if item.Role == "user" {
+			selection := ModelSelection{Alias: item.ModelAlias, Effort: item.ReasoningEffort, RuntimeMode: item.RuntimeMode}
+			if err := s.prepareUserMessage(ctx, tx, create, chat.ID, selection); err != nil {
+				return err
+			}
+		}
 		incoming, err = createMessageBatch(ctx, tx, create, item.Body, files)
 	} else if err == nil {
 		err = tx.Message.Update().Where(messageBatchRows(message)).SetTurnID(turn).Exec(ctx)

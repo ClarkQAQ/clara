@@ -51185,6 +51185,7 @@ type MessageMutation struct {
 	role                           *string
 	body                           *string
 	composer_content               **composer.Content
+	model_selection                **composer.ModelSelection
 	reply_to                       *string
 	attachments                    *jsontext.Value
 	appendattachments              jsontext.Value
@@ -51561,6 +51562,55 @@ func (m *MessageMutation) ComposerContentCleared() bool {
 func (m *MessageMutation) ResetComposerContent() {
 	m.composer_content = nil
 	delete(m.clearedFields, message.FieldComposerContent)
+}
+
+// SetModelSelection sets the "model_selection" field.
+func (m *MessageMutation) SetModelSelection(cs *composer.ModelSelection) {
+	m.model_selection = &cs
+}
+
+// ModelSelection returns the value of the "model_selection" field in the mutation.
+func (m *MessageMutation) ModelSelection() (r *composer.ModelSelection, exists bool) {
+	v := m.model_selection
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldModelSelection returns the old "model_selection" field's value of the Message entity.
+// If the Message object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MessageMutation) OldModelSelection(ctx context.Context) (v *composer.ModelSelection, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldModelSelection is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldModelSelection requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldModelSelection: %w", err)
+	}
+	return oldValue.ModelSelection, nil
+}
+
+// ClearModelSelection clears the value of the "model_selection" field.
+func (m *MessageMutation) ClearModelSelection() {
+	m.model_selection = nil
+	m.clearedFields[message.FieldModelSelection] = struct{}{}
+}
+
+// ModelSelectionCleared returns if the "model_selection" field was cleared in this mutation.
+func (m *MessageMutation) ModelSelectionCleared() bool {
+	_, ok := m.clearedFields[message.FieldModelSelection]
+	return ok
+}
+
+// ResetModelSelection resets all changes to the "model_selection" field.
+func (m *MessageMutation) ResetModelSelection() {
+	m.model_selection = nil
+	delete(m.clearedFields, message.FieldModelSelection)
 }
 
 // SetReplyTo sets the "reply_to" field.
@@ -52698,7 +52748,7 @@ func (m *MessageMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *MessageMutation) Fields() []string {
-	fields := make([]string, 0, 25)
+	fields := make([]string, 0, 26)
 	if m.key != nil {
 		fields = append(fields, message.FieldKey)
 	}
@@ -52716,6 +52766,9 @@ func (m *MessageMutation) Fields() []string {
 	}
 	if m.composer_content != nil {
 		fields = append(fields, message.FieldComposerContent)
+	}
+	if m.model_selection != nil {
+		fields = append(fields, message.FieldModelSelection)
 	}
 	if m.reply_to != nil {
 		fields = append(fields, message.FieldReplyTo)
@@ -52794,6 +52847,8 @@ func (m *MessageMutation) Field(name string) (ent.Value, bool) {
 		return m.Body()
 	case message.FieldComposerContent:
 		return m.ComposerContent()
+	case message.FieldModelSelection:
+		return m.ModelSelection()
 	case message.FieldReplyTo:
 		return m.ReplyTo()
 	case message.FieldAttachments:
@@ -52853,6 +52908,8 @@ func (m *MessageMutation) OldField(ctx context.Context, name string) (ent.Value,
 		return m.OldBody(ctx)
 	case message.FieldComposerContent:
 		return m.OldComposerContent(ctx)
+	case message.FieldModelSelection:
+		return m.OldModelSelection(ctx)
 	case message.FieldReplyTo:
 		return m.OldReplyTo(ctx)
 	case message.FieldAttachments:
@@ -52941,6 +52998,13 @@ func (m *MessageMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetComposerContent(v)
+		return nil
+	case message.FieldModelSelection:
+		v, ok := value.(*composer.ModelSelection)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetModelSelection(v)
 		return nil
 	case message.FieldReplyTo:
 		v, ok := value.(string)
@@ -53147,6 +53211,9 @@ func (m *MessageMutation) ClearedFields() []string {
 	if m.FieldCleared(message.FieldComposerContent) {
 		fields = append(fields, message.FieldComposerContent)
 	}
+	if m.FieldCleared(message.FieldModelSelection) {
+		fields = append(fields, message.FieldModelSelection)
+	}
 	if m.FieldCleared(message.FieldAttachment) {
 		fields = append(fields, message.FieldAttachment)
 	}
@@ -53178,6 +53245,9 @@ func (m *MessageMutation) ClearField(name string) error {
 	switch name {
 	case message.FieldComposerContent:
 		m.ClearComposerContent()
+		return nil
+	case message.FieldModelSelection:
+		m.ClearModelSelection()
 		return nil
 	case message.FieldAttachment:
 		m.ClearAttachment()
@@ -53219,6 +53289,9 @@ func (m *MessageMutation) ResetField(name string) error {
 		return nil
 	case message.FieldComposerContent:
 		m.ResetComposerContent()
+		return nil
+	case message.FieldModelSelection:
+		m.ResetModelSelection()
 		return nil
 	case message.FieldReplyTo:
 		m.ResetReplyTo()

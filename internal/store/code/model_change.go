@@ -19,7 +19,7 @@ func (s *Store) ModelChanges() []appwire.ModelChange {
 	return slices.Clone(s.data.ModelChanges)
 }
 
-func (s *Store) ModelChangeSince(previous appwire.Selection) (appwire.ModelChange, bool) {
+func (s *Store) ModelChangeForRun(runID string) (appwire.ModelChange, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	changes := s.data.ModelChanges
@@ -27,17 +27,36 @@ func (s *Store) ModelChangeSince(previous appwire.Selection) (appwire.ModelChang
 		return appwire.ModelChange{}, false
 	}
 	latest := changes[len(changes)-1]
-	return latest, latest.Previous == previous && latest.Current == s.data.Meta.Selection()
+	return latest, latest.TurnID == runID
 }
 
-func (s *Store) commitSelection(next sessionData) error {
-	previous, current := s.data.Meta.Selection(), next.Meta.Selection()
-	if previous != current && previous.Model != "" {
-		after := len(next.Turns)
-		next.ModelChanges = append(next.ModelChanges, appwire.ModelChange{
-			AfterTurn: after, AfterFork: next.Meta.ForkPoint != nil && next.Meta.ForkPoint.AfterTurn == after,
-			Previous: previous, Current: current,
-		})
+func (d *sessionData) recordSentSelection() {
+	previous, current := d.LastSent, d.Meta.Selection()
+	d.LastSent = current
+	if previous.Model == "" || previous == current {
+		return
 	}
-	return s.commit(next)
+	after := len(d.Turns)
+	d.ModelChanges = append(d.ModelChanges, appwire.ModelChange{
+		TurnID: d.Active.ID, AfterTurn: after, AfterFork: d.Meta.ForkPoint != nil && d.Meta.ForkPoint.AfterTurn == after,
+		Previous: previous, Current: current,
+	})
+}
+
+// Older sessions recorded every picker adjustment, including unsent ones at the end.
+func sentModelChanges(changes []appwire.ModelChange, count int) []appwire.ModelChange {
+	result := changes[:0]
+	for _, change := range changes {
+		if change.TurnID == "" && (change.AfterTurn == 0 || change.AfterTurn >= count) {
+			continue
+		}
+		if n := len(result); n > 0 && result[n-1].AfterTurn == change.AfterTurn {
+			change.Previous = result[n-1].Previous
+			result = result[:n-1]
+		}
+		if change.Previous != change.Current {
+			result = append(result, change)
+		}
+	}
+	return result
 }

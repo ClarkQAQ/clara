@@ -120,6 +120,18 @@ func (_u *MessageUpdate) ClearComposerContent() *MessageUpdate {
 	return _u
 }
 
+// SetModelSelection sets the "model_selection" field.
+func (_u *MessageUpdate) SetModelSelection(v *composer.ModelSelection) *MessageUpdate {
+	_u.mutation.SetModelSelection(v)
+	return _u
+}
+
+// ClearModelSelection clears the value of the "model_selection" field.
+func (_u *MessageUpdate) ClearModelSelection() *MessageUpdate {
+	_u.mutation.ClearModelSelection()
+	return _u
+}
+
 // SetReplyTo sets the "reply_to" field.
 func (_u *MessageUpdate) SetReplyTo(v string) *MessageUpdate {
 	_u.mutation.SetReplyTo(v)
@@ -628,6 +640,12 @@ func (_u *MessageUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.ComposerContentCleared() {
 		_spec.ClearField(message.FieldComposerContent, field.TypeJSON)
 	}
+	if value, ok := _u.mutation.ModelSelection(); ok {
+		_spec.SetField(message.FieldModelSelection, field.TypeJSON, value)
+	}
+	if _u.mutation.ModelSelectionCleared() {
+		_spec.ClearField(message.FieldModelSelection, field.TypeJSON)
+	}
 	if value, ok := _u.mutation.ReplyTo(); ok {
 		_spec.SetField(message.FieldReplyTo, field.TypeString, value)
 	}
@@ -1012,6 +1030,18 @@ func (_u *MessageUpdateOne) SetComposerContent(v *composer.Content) *MessageUpda
 // ClearComposerContent clears the value of the "composer_content" field.
 func (_u *MessageUpdateOne) ClearComposerContent() *MessageUpdateOne {
 	_u.mutation.ClearComposerContent()
+	return _u
+}
+
+// SetModelSelection sets the "model_selection" field.
+func (_u *MessageUpdateOne) SetModelSelection(v *composer.ModelSelection) *MessageUpdateOne {
+	_u.mutation.SetModelSelection(v)
+	return _u
+}
+
+// ClearModelSelection clears the value of the "model_selection" field.
+func (_u *MessageUpdateOne) ClearModelSelection() *MessageUpdateOne {
+	_u.mutation.ClearModelSelection()
 	return _u
 }
 
@@ -1552,6 +1582,12 @@ func (_u *MessageUpdateOne) sqlSave(ctx context.Context) (_node *Message, err er
 	}
 	if _u.mutation.ComposerContentCleared() {
 		_spec.ClearField(message.FieldComposerContent, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.ModelSelection(); ok {
+		_spec.SetField(message.FieldModelSelection, field.TypeJSON, value)
+	}
+	if _u.mutation.ModelSelectionCleared() {
+		_spec.ClearField(message.FieldModelSelection, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.ReplyTo(); ok {
 		_spec.SetField(message.FieldReplyTo, field.TypeString, value)

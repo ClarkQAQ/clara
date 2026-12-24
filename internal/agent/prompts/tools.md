@@ -114,8 +114,8 @@ create accepts an optional model_alias and reasoning_effort. Use list_models to
 find available aliases and reasoning levels. A nonempty reasoning_effort requires
 a model_alias. Leave both empty to use the default model. configure changes
 model_alias/reasoning_effort on an existing conversation. Model and reasoning
-changes appear in its timeline. Unknown operation outcomes require the user's
-confirmation, never bypass it.
+changes appear above the next user message when it is sent. Unknown operation
+outcomes require the user's confirmation, never bypass it.
 {{end}}
 
 {{define "tool-conversation_search"}}

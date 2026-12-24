@@ -79,6 +79,9 @@ func TestAgentAndPlanEffortsInTmux(t *testing.T) {
 		return ""
 	}
 	await("Ready")
+	call("send-keys", "-t", "cursor", "-l", "First prompt")
+	call("send-keys", "-t", "cursor", "Enter")
+	await("Demo response: First prompt")
 	call("send-keys", "-t", "cursor", "-l", "/model")
 	call("send-keys", "-t", "cursor", "Enter")
 	await("Select model")
@@ -95,6 +98,11 @@ func TestAgentAndPlanEffortsInTmux(t *testing.T) {
 	await("Plan (2/2)")
 	call("send-keys", "-t", "cursor", "Enter")
 	await("Current session only")
+	call("send-keys", "-t", "cursor", "Enter")
+	if text := await("demo low"); strings.Contains(text, "reasoning effort changed") {
+		t.Fatal("divider before send", text)
+	}
+	call("send-keys", "-t", "cursor", "-l", "Next prompt")
 	call("send-keys", "-t", "cursor", "Enter")
 	await("Agent reasoning effort changed from Provider default to Low")
 	await("Plan reasoning effort changed from High to Inherit Agent")
