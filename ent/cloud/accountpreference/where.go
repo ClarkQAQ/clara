@@ -79,6 +79,16 @@ func DeleteConversationFiles(v bool) predicate.AccountPreference {
 	return predicate.AccountPreference(sql.FieldEQ(FieldDeleteConversationFiles, v))
 }
 
+// ChatFolderID applies equality check predicate on the "chat_folder_id" field. It's identical to ChatFolderIDEQ.
+func ChatFolderID(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldEQ(FieldChatFolderID, v))
+}
+
+// ChatFolderVersion applies equality check predicate on the "chat_folder_version" field. It's identical to ChatFolderVersionEQ.
+func ChatFolderVersion(v int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldEQ(FieldChatFolderVersion, v))
+}
+
 // LibraryNotificationsRead applies equality check predicate on the "library_notifications_read" field. It's identical to LibraryNotificationsReadEQ.
 func LibraryNotificationsRead(v int64) predicate.AccountPreference {
 	return predicate.AccountPreference(sql.FieldEQ(FieldLibraryNotificationsRead, v))
@@ -332,6 +342,111 @@ func DeleteConversationFilesEQ(v bool) predicate.AccountPreference {
 // DeleteConversationFilesNEQ applies the NEQ predicate on the "delete_conversation_files" field.
 func DeleteConversationFilesNEQ(v bool) predicate.AccountPreference {
 	return predicate.AccountPreference(sql.FieldNEQ(FieldDeleteConversationFiles, v))
+}
+
+// ChatFolderIDEQ applies the EQ predicate on the "chat_folder_id" field.
+func ChatFolderIDEQ(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldEQ(FieldChatFolderID, v))
+}
+
+// ChatFolderIDNEQ applies the NEQ predicate on the "chat_folder_id" field.
+func ChatFolderIDNEQ(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldNEQ(FieldChatFolderID, v))
+}
+
+// ChatFolderIDIn applies the In predicate on the "chat_folder_id" field.
+func ChatFolderIDIn(vs ...string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldIn(FieldChatFolderID, vs...))
+}
+
+// ChatFolderIDNotIn applies the NotIn predicate on the "chat_folder_id" field.
+func ChatFolderIDNotIn(vs ...string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldNotIn(FieldChatFolderID, vs...))
+}
+
+// ChatFolderIDGT applies the GT predicate on the "chat_folder_id" field.
+func ChatFolderIDGT(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldGT(FieldChatFolderID, v))
+}
+
+// ChatFolderIDGTE applies the GTE predicate on the "chat_folder_id" field.
+func ChatFolderIDGTE(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldGTE(FieldChatFolderID, v))
+}
+
+// ChatFolderIDLT applies the LT predicate on the "chat_folder_id" field.
+func ChatFolderIDLT(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldLT(FieldChatFolderID, v))
+}
+
+// ChatFolderIDLTE applies the LTE predicate on the "chat_folder_id" field.
+func ChatFolderIDLTE(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldLTE(FieldChatFolderID, v))
+}
+
+// ChatFolderIDContains applies the Contains predicate on the "chat_folder_id" field.
+func ChatFolderIDContains(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldContains(FieldChatFolderID, v))
+}
+
+// ChatFolderIDHasPrefix applies the HasPrefix predicate on the "chat_folder_id" field.
+func ChatFolderIDHasPrefix(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldHasPrefix(FieldChatFolderID, v))
+}
+
+// ChatFolderIDHasSuffix applies the HasSuffix predicate on the "chat_folder_id" field.
+func ChatFolderIDHasSuffix(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldHasSuffix(FieldChatFolderID, v))
+}
+
+// ChatFolderIDEqualFold applies the EqualFold predicate on the "chat_folder_id" field.
+func ChatFolderIDEqualFold(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldEqualFold(FieldChatFolderID, v))
+}
+
+// ChatFolderIDContainsFold applies the ContainsFold predicate on the "chat_folder_id" field.
+func ChatFolderIDContainsFold(v string) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldContainsFold(FieldChatFolderID, v))
+}
+
+// ChatFolderVersionEQ applies the EQ predicate on the "chat_folder_version" field.
+func ChatFolderVersionEQ(v int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldEQ(FieldChatFolderVersion, v))
+}
+
+// ChatFolderVersionNEQ applies the NEQ predicate on the "chat_folder_version" field.
+func ChatFolderVersionNEQ(v int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldNEQ(FieldChatFolderVersion, v))
+}
+
+// ChatFolderVersionIn applies the In predicate on the "chat_folder_version" field.
+func ChatFolderVersionIn(vs ...int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldIn(FieldChatFolderVersion, vs...))
+}
+
+// ChatFolderVersionNotIn applies the NotIn predicate on the "chat_folder_version" field.
+func ChatFolderVersionNotIn(vs ...int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldNotIn(FieldChatFolderVersion, vs...))
+}
+
+// ChatFolderVersionGT applies the GT predicate on the "chat_folder_version" field.
+func ChatFolderVersionGT(v int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldGT(FieldChatFolderVersion, v))
+}
+
+// ChatFolderVersionGTE applies the GTE predicate on the "chat_folder_version" field.
+func ChatFolderVersionGTE(v int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldGTE(FieldChatFolderVersion, v))
+}
+
+// ChatFolderVersionLT applies the LT predicate on the "chat_folder_version" field.
+func ChatFolderVersionLT(v int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldLT(FieldChatFolderVersion, v))
+}
+
+// ChatFolderVersionLTE applies the LTE predicate on the "chat_folder_version" field.
+func ChatFolderVersionLTE(v int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldLTE(FieldChatFolderVersion, v))
 }
 
 // LibraryNotificationsReadEQ applies the EQ predicate on the "library_notifications_read" field.

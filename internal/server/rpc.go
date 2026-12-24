@@ -246,6 +246,19 @@ func asKnowledgeReferences(references []agent.KnowledgeReference) []*v1.Knowledg
 
 func asEvent(value *ent.Event) *v1.Event {
 	event := &v1.Event{Sequence: value.ID, TurnId: value.TurnID, Kind: value.Kind, Text: value.Body}
+	if value.Kind == agent.ModelSelectionChanged {
+		event.Text = ""
+		var change agent.ModelChange
+		if json.Unmarshal([]byte(value.Body), &change) == nil {
+			selection := func(item agent.ModelSelection) *v1.ModelSelection {
+				return &v1.ModelSelection{Alias: item.Alias, Effort: item.Effort, RuntimeMode: item.RuntimeMode}
+			}
+			event.ModelChange = &v1.ModelSelectionChange{
+				AfterMessageSequence: value.AfterMessageSequence, CreatedAt: value.CreatedAt,
+				Previous: selection(change.Previous), Current: selection(change.Current), Inherited: change.Inherited,
+			}
+		}
+	}
 	if value.Kind == "tool.call" || value.Kind == "tool.result" {
 		event.Text = ""
 		var activity agent.ToolActivity

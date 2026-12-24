@@ -51,6 +51,7 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 			chat := value.(*acpConversation).chat
 			if err != nil && chat.Store.TurnCount() == 0 {
 				result, err = historyView(chat.Store.Meta(), nil, 0), nil
+				result.ModelChanges = chat.Store.ModelChanges()
 			}
 			if turn := chat.Store.ActiveTurn(); turn != nil {
 				if len(turn.Attachments) > 0 {
@@ -225,7 +226,7 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 		if req.SessionID != "" {
 			meta, _, _, err := session.HistoryPage(ctx, config.Home, req.SessionID, 0)
 			if err == nil {
-				selection = sessionView(meta).Selection
+				selection = meta.Selection()
 			}
 		}
 		config, err = config.ForSession(ctx, selection, true)

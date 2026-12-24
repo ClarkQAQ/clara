@@ -136,7 +136,7 @@ func TestConversationWorkspaceListsAndReadsAuthorizedAttachments(t *testing.T) {
 	if err != nil || result.IsError || result.Content != `{"hits":[]}` {
 		t.Fatalf("attachment search scope = %q, %v", result.Content, err)
 	}
-	if err := s.Blobs.Remove(ctx, "one", "/图片.txt", false); err != nil {
+	if err := s.Blobs.Remove(ctx, "one", blob.DefaultChatFolder+"/图片.txt", false); err != nil {
 		t.Fatal(err)
 	}
 	if rest, err := namespace.List(ctx, group); !errors.Is(err, fs.ErrNotExist) || len(rest) != 0 {

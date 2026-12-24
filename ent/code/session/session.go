@@ -22,6 +22,8 @@ const (
 	FieldMetadata = "metadata"
 	// FieldCheckpoint holds the string denoting the checkpoint field in the database.
 	FieldCheckpoint = "checkpoint"
+	// FieldModelChanges holds the string denoting the model_changes field in the database.
+	FieldModelChanges = "model_changes"
 	// EdgeTurns holds the string denoting the turns edge name in mutations.
 	EdgeTurns = "turns"
 	// EdgeSessionTurns holds the string denoting the session_turns edge name in mutations.
@@ -50,6 +52,7 @@ var Columns = []string{
 	FieldUpdatedKey,
 	FieldMetadata,
 	FieldCheckpoint,
+	FieldModelChanges,
 }
 
 var (

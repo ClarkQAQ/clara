@@ -256,6 +256,9 @@ func (s *Service) sendFileTool(j job, cwd func() string) tool.Tool {
 					}
 				}
 				file.Path = ref.Path
+				if scope == blob.ChatOutputs(j.conversation) {
+					file.Name, name = ref.Name, ref.Name
+				}
 				return publish(tx)
 			})
 			if err != nil {

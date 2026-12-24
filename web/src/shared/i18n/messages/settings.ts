@@ -236,6 +236,7 @@ export default {
   'settings.storageLimit': ['存储配额', 'Storage quota'],
   'settings.storageUsage': ['存储使用率', 'Storage usage'],
   'settings.openFiles': ['打开文件', 'Open files'],
+  'settings.chatFolder': ['对话文件位置', 'Chat file location'],
   'settings.telegram.copyFailed': ['复制失败，请选中配对码后手动复制。', 'Copy failed. Select and copy the pairing code manually.'],
   'settings.telegram.loading': ['正在读取渠道配置…', 'Loading channel settings…'],
   'settings.telegram.unavailable': ['此部署尚未配置 Telegram 机器人。', 'No Telegram bot configured for this deployment.'],

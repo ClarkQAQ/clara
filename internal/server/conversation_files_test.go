@@ -70,7 +70,7 @@ func TestConversationFileTransferAndDeletePreference(t *testing.T) {
 		t.Fatal(err)
 	}
 	fixture.request(t, "one", http.MethodDelete, "/api/transfers/conversation-upload?path="+url.QueryEscape(node.Path), nil, http.StatusNoContent)
-	fixture.request(t, "one", http.MethodGet, "/api/files?path=/test.txt", nil, http.StatusOK)
+	fixture.request(t, "one", http.MethodGet, "/api/files?path="+url.QueryEscape(blob.DefaultChatFolder+"/test.txt"), nil, http.StatusOK)
 	references(1)
 	fixture.request(t, "one", http.MethodGet, "/api/library/references?id="+node.ID, nil, http.StatusOK)
 	transfer := prepareTestDownload(t, fixture, "one", downloadRequest)
@@ -94,13 +94,13 @@ func TestConversationFileTransferAndDeletePreference(t *testing.T) {
 		t.Fatalf("delete preference = %v, %v", prefs, err)
 	}
 	trash, err := app.ListTrash(ctx, wikiRequest(fixture, "one", &v1.ListTrashRequest{}))
-	if err != nil || len(trash.Msg.Items) != 1 || trash.Msg.Items[0].Path != "/test.txt" {
+	if err != nil || len(trash.Msg.Items) != 1 || trash.Msg.Items[0].Path != blob.DefaultChatFolder+"/test.txt" {
 		t.Fatalf("conversation recycle bin = %v, %v", trash, err)
 	}
 	if _, err := app.RestoreTrash(ctx, wikiRequest(fixture, "one", &v1.RestoreTrashRequest{Id: trash.Msg.Items[0].Id})); err != nil {
 		t.Fatal(err)
 	}
-	fixture.request(t, "one", http.MethodGet, "/api/files?path=/test.txt", nil, http.StatusOK)
+	fixture.request(t, "one", http.MethodGet, "/api/files?path="+url.QueryEscape(blob.DefaultChatFolder+"/test.txt"), nil, http.StatusOK)
 
 	retained, err := app.Agents.Create(ctx, "one", "\u4fdd\u7559\u6587\u4ef6", false)
 	if err != nil {
@@ -112,7 +112,7 @@ func TestConversationFileTransferAndDeletePreference(t *testing.T) {
 	if _, err := app.DeleteConversation(ctx, wikiRequest(fixture, "one", &v1.DeleteConversationRequest{Id: retained.ID})); err != nil {
 		t.Fatal(err)
 	}
-	fixture.request(t, "one", http.MethodGet, "/api/files?path=/note.txt", nil, http.StatusOK)
+	fixture.request(t, "one", http.MethodGet, "/api/files?path="+url.QueryEscape(blob.DefaultChatFolder+"/note.txt"), nil, http.StatusOK)
 	prefs, err = app.GetPreferences(ctx, wikiRequest(fixture, "one", &v1.GetPreferencesRequest{}))
 	if err != nil || !prefs.Msg.GetPreferences().GetDeleteConversationFiles() {
 		t.Fatalf("legacy delete changed the remembered choice: %v, %v", prefs, err)

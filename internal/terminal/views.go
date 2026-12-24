@@ -60,7 +60,7 @@ func (a *app) rewindRows() []string {
 	selectedStart, selectedEnd := 0, 0
 	selectedTurn := a.prompts[p.selected].turn
 	count := a.conv.Store.TurnCount()
-	boundary := transcriptBoundaries(a.conv.Store.Meta(), a.conv.Store.Compactions(), a.conv.Store.GoalMarkers())
+	boundary := transcriptBoundaries(a.conv.Store.Meta(), a.conv.Store.Compactions(), a.conv.Store.GoalMarkers(), a.conv.Store.ModelChanges())
 	for i := 0; i <= count; i++ {
 		if p.detail {
 			for _, cell := range boundary(i) {

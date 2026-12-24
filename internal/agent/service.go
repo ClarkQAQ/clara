@@ -716,10 +716,8 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 			if !validRuntime(selection.RuntimeMode, value.Kind == conv.KindClara) {
 				return ErrInvalid
 			}
-			if value.ModelAlias != selection.Alias || value.ReasoningEffort != selection.Effort || value.RuntimeMode != selection.RuntimeMode {
-				if err := tx.Conversation.UpdateOneID(conversation).SetModelAlias(selection.Alias).SetReasoningEffort(selection.Effort).SetRuntimeMode(selection.RuntimeMode).Exec(ctx); err != nil {
-					return err
-				}
+			if err := s.saveSubmittedSelection(ctx, tx, value, *selection); err != nil {
+				return err
 			}
 			value.ReasoningEffort = selection.Effort
 			value.RuntimeMode = selection.RuntimeMode

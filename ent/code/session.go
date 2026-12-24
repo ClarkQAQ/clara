@@ -4,6 +4,8 @@ package code
 
 import (
 	"clara/ent/code/session"
+	"clara/pkg/appwire"
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -26,6 +28,8 @@ type Session struct {
 	Metadata []byte `json:"metadata,omitempty"`
 	// Checkpoint holds the value of the "checkpoint" field.
 	Checkpoint []byte `json:"checkpoint,omitempty"`
+	// ModelChanges holds the value of the "model_changes" field.
+	ModelChanges []appwire.ModelChange `json:"model_changes,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the SessionQuery when eager-loading is set.
 	Edges        SessionEdges `json:"edges"`
@@ -66,7 +70,7 @@ func (*Session) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case session.FieldMetadata, session.FieldCheckpoint:
+		case session.FieldMetadata, session.FieldCheckpoint, session.FieldModelChanges:
 			values[i] = new([]byte)
 		case session.FieldID, session.FieldProject, session.FieldCwd, session.FieldUpdatedKey:
 			values[i] = new(sql.NullString)
@@ -120,6 +124,14 @@ func (_m *Session) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field checkpoint", values[i])
 			} else if value != nil {
 				_m.Checkpoint = *value
+			}
+		case session.FieldModelChanges:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field model_changes", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.ModelChanges); err != nil {
+					return fmt.Errorf("unmarshal field model_changes: %w", err)
+				}
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -181,6 +193,9 @@ func (_m *Session) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("checkpoint=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Checkpoint))
+	builder.WriteString(", ")
+	builder.WriteString("model_changes=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ModelChanges))
 	builder.WriteByte(')')
 	return builder.String()
 }

@@ -22,6 +22,21 @@ import (
 	sdk "github.com/coder/acp-go-sdk"
 )
 
+type modelChangeClient struct {
+	acpContextClient
+	changes chan any
+}
+
+func (c modelChangeClient) SessionUpdate(_ context.Context, n sdk.SessionNotification) error {
+	if info := n.Update.SessionInfoUpdate; info != nil && info.Meta[wire.ModelChangeKey] != nil {
+		select {
+		case c.changes <- info.Meta[wire.ModelChangeKey]:
+		default:
+		}
+	}
+	return nil
+}
+
 func TestACPCloudAuthenticationAndDefaults(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
@@ -79,7 +94,8 @@ func TestACPCloudAuthenticationAndDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = stdin.Close(); cancel(); _ = cmd.Wait() }()
-	client := sdk.NewClientSideConnection(acpContextClient{}, stdin, stdout)
+	updates := modelChangeClient{changes: make(chan any, 1)}
+	client := sdk.NewClientSideConnection(updates, stdin, stdout)
 	init, err := client.Initialize(ctx, sdk.InitializeRequest{ProtocolVersion: sdk.ProtocolVersionNumber, ClientCapabilities: sdk.ClientCapabilities{Meta: map[string]any{wire.Capability: wire.Version}}})
 	if err != nil || len(init.AuthMethods) != 1 || init.AuthMethods[0].Agent == nil || init.AuthMethods[0].Agent.Id != "clara-cloud" || init.AgentCapabilities.Auth.Logout == nil {
 		t.Fatalf("authentication capabilities: %+v %v", init, err)
@@ -158,6 +174,22 @@ func TestACPCloudAuthenticationAndDefaults(t *testing.T) {
 		t.Fatal("missing model alias metadata")
 	}
 	set("agent_effort", "effort:high")
+	set("agent_effort", "effort:high")
+	var live wire.ModelChange
+	select {
+	case value := <-updates.changes:
+		raw, err := json.Marshal(value)
+		if err != nil || json.Unmarshal(raw, &live) != nil || live.Previous != opt.Selection || live.Current.Effort != "high" || live.AfterTurn != 0 {
+			t.Fatalf("unexpected selection update: %s, %v", raw, err)
+		}
+	case <-ctx.Done():
+		t.Fatal("missing selection update")
+	}
+	raw, err := client.CallExtension(ctx, wire.Prefix+"session/history", wire.Request{SessionID: req.SessionID, Before: -1})
+	var history wire.History
+	if err != nil || json.Unmarshal(raw, &history) != nil || len(history.ModelChanges) != 1 || history.ModelChanges[0] != live {
+		t.Fatalf("selection history differs from live update: %s, %v", raw, err)
+	}
 	set("plan_effort", "effort:low")
 	removed.Store(true)
 	if current := get(); !current.Selection.PlanModelDefault || current.Selection.Effort != "high" || current.CloudWarning == "" {

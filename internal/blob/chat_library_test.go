@@ -44,10 +44,10 @@ func TestChatLibrarySharesCurrentContentAndRecyclesLastReference(t *testing.T) {
 	}
 	retry, _, err := store.CreateChatUpload(ctx, "one", "request", "note.txt", strings.NewReader("upload"))
 	check(err)
-	if input != retry || input.Name != "note (1).txt" {
+	if input != retry || input.Name != "note.txt" {
 		t.Fatalf("allocation = %+v, retry = %+v", input, retry)
 	}
-	if _, err := store.Stat(ctx, "one", "/"+input.Name); !errors.Is(err, fs.ErrNotExist) {
+	if _, err := store.Stat(ctx, "one", DefaultChatFolder+"/"+input.Name); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("draft visible: %v", err)
 	}
 	attach := func(chat *ent.Conversation, name string) ChatFile {
@@ -67,7 +67,7 @@ func TestChatLibrarySharesCurrentContentAndRecyclesLastReference(t *testing.T) {
 	if got := attach(second, input.Path); got.ID != input.ID {
 		t.Fatalf("forward copied: %+v", got)
 	}
-	check(store.Rename(ctx, "one", "/"+input.Name, "/renamed.txt"))
+	check(store.Rename(ctx, "one", DefaultChatFolder+"/"+input.Name, "/renamed.txt"))
 	check(store.Write(ctx, "one", "/renamed.txt", []byte("current"), 0600, false, true))
 	updated, _, err := store.CreateChatUpload(ctx, "one", "request", "note.txt", strings.NewReader("upload"))
 	check(err)
@@ -336,5 +336,88 @@ func TestTemporaryAgentWorkspacePublishesGeneratedFiles(t *testing.T) {
 	entry, err := store.LibraryEntry(ctx, "one", handle.ID)
 	if err != nil || entry.Source != "generated" || entry.Hidden {
 		t.Fatalf("published entry: %+v, %v", entry, err)
+	}
+}
+
+func TestChatFolderTemporaryAttachmentsFollowDestination(t *testing.T) {
+	s, db := testLibrary(t, 0)
+	ctx := t.Context()
+	check := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	chat, err := db.Conversation.Create().SetID("tmp").SetAccountID("one").SetKind(conversation.KindOrdinary).
+		SetTitle("draft").SetTemporary(true).SetUpdatedAt(1).Save(ctx)
+	check(err)
+	check(s.Write(ctx, "one", DefaultChatFolder, []byte("existing file"), 0600, false, false))
+	upload, _, err := s.CreateChatUpload(ctx, "one", "manifest", "SKILL.md", strings.NewReader("---\ntype: skill\ntitle: demo\n---\nBody"))
+	check(err)
+	const initial = "/对话文件 (1)"
+	folder, err := s.Stat(ctx, "one", initial)
+	check(err)
+	check(s.Rename(ctx, "one", initial, "/later"))
+	check(db.Write(ctx, func(tx *ent.Tx) error {
+		if _, err := db.LockAccount(ctx, tx, "one"); err != nil {
+			return err
+		}
+		_, err := s.ReferenceChatInput(ctx, tx, chat, upload.Path, "submission")
+		return err
+	}))
+	voice, err := s.CreateChatOutput(ctx, "one", chat.ID, "voice.wav", []byte("voice"), nil)
+	check(err)
+	check(s.ChatWorkspace(chat.ID).Write(ctx, "one", "/project/report.txt", []byte("work"), 0600, true, false))
+	item, err := s.LibraryEntry(ctx, "one", folder.ID)
+	check(err)
+	if item.Kind != "folder" {
+		t.Fatalf("staged attachment changed folder kind to %s", item.Kind)
+	}
+	files, err := s.List(ctx, "one", "/later")
+	check(err)
+	if len(files) != 0 {
+		t.Fatalf("temporary attachments visible: %+v", files)
+	}
+	check(s.Remove(ctx, "one", "/later", true))
+	check(s.Remove(ctx, "one", DefaultChatFolder, false))
+	check(s.Write(ctx, "one", DefaultChatFolder+"/voice.wav", []byte("existing"), 0600, true, false))
+	check(db.Write(ctx, func(tx *ent.Tx) error {
+		if _, err := db.LockAccount(ctx, tx, "one"); err != nil {
+			return err
+		}
+		return s.PublishTemporaryChatFiles(ctx, tx, "one", chat.ID)
+	}))
+	for id, target := range map[string]string{voice.ID: DefaultChatFolder + "/voice (1).wav", upload.ID: DefaultChatFolder + "/SKILL (1).md"} {
+		entry, err := s.LibraryEntry(ctx, "one", id)
+		check(err)
+		if entry.Path != target {
+			t.Errorf("published to %s, want %s", entry.Path, target)
+		}
+	}
+	if _, err := s.Stat(ctx, "one", "/project/report.txt"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestChatFolderReusesExistingDirectory(t *testing.T) {
+	s, _ := testLibrary(t, 0)
+	ctx := t.Context()
+	folder, err := s.CreateLibraryNode(ctx, "one", "folder", "对话文件", "root")
+	if err != nil {
+		t.Fatal(err)
+	}
+	upload, _, err := s.CreateChatUpload(ctx, "one", "cancel", "note.txt", strings.NewReader("note"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DiscardChatUpload(ctx, "one", upload.Path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.UploadedChatFile(ctx, "one", "cancel"); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("canceled upload retained: %v", err)
+	}
+	roots, err := s.List(ctx, "one", "/")
+	if err != nil || len(roots) != 1 || roots[0].ID != folder.ID {
+		t.Fatalf("default folder not reused: %+v, %v", roots, err)
 	}
 }

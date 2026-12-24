@@ -242,6 +242,9 @@ func (s *ScopedStore) createFiles(ctx context.Context, tx *ent.Tx, account strin
 	for batch := range slices.Chunk(entries, fileBatchSize) {
 		var newNodes, restoredNodes []*ent.FileCreate
 		for _, entry := range batch {
+			if s.kind.isChatOutput() {
+				entry.hidden = true
+			}
 			if chat != nil && (chat.Temporary || !entry.Mode.IsDir()) {
 				entry.originConversationID, entry.originConversationTitle = chat.ID, chat.Title
 				entry.librarySource, entry.hidden = "generated", chat.Temporary
@@ -334,6 +337,11 @@ func (s *ScopedStore) deleteTree(ctx context.Context, tx *ent.Tx, account, name 
 		return err
 	}
 	if root != nil {
+		if s.kind == Space {
+			if err := resetDeletedChatFolder(ctx, tx, account, root); err != nil {
+				return err
+			}
+		}
 		if err := s.recordChange(ctx, tx, account, "remove", root, "", true); err != nil {
 			return err
 		}

@@ -9,6 +9,7 @@ import (
 	entsession "clara/ent/code/session"
 	"clara/ent/code/sessionturn"
 	entturn "clara/ent/code/turn"
+	"clara/pkg/appwire"
 	"clara/pkg/util/errs"
 	entsql "entgo.io/ent/dialect/sql"
 )
@@ -35,10 +36,15 @@ func HistoryTurn(ctx context.Context, home, id, runID string) (*Turn, error) {
 	return &turn, nil
 }
 
+type HistoryMeta struct {
+	Meta
+	ModelChanges []appwire.ModelChange
+}
+
 // HistoryPage reads the visible transcript without taking a session writer lock
 // or restoring the model checkpoint and its media.
-func HistoryPage(ctx context.Context, home, id string, before int) (Meta, []Turn, int, error) {
-	var meta Meta
+func HistoryPage(ctx context.Context, home, id string, before int) (HistoryMeta, []Turn, int, error) {
+	var meta HistoryMeta
 	if !ValidID(id) || before < -1 {
 		return meta, nil, 0, errs.ErrNotFound
 	}
@@ -52,14 +58,14 @@ func HistoryPage(ctx context.Context, home, id string, before int) (Meta, []Turn
 		return meta, nil, 0, err
 	}
 	defer tx.Rollback()
-	row, err := tx.Session.Query().Where(entsession.IDEQ(id)).Select(entsession.FieldMetadata).Only(ctx)
+	row, err := tx.Session.Query().Where(entsession.IDEQ(id)).Select(entsession.FieldMetadata, entsession.FieldModelChanges).Only(ctx)
 	if ent.IsNotFound(err) {
 		return meta, nil, 0, errs.ErrNotFound
 	}
 	if err != nil {
 		return meta, nil, 0, err
 	}
-	meta, err = decodeMeta(row.Metadata)
+	meta.Meta, err = decodeMeta(row.Metadata)
 	if err != nil {
 		return meta, nil, 0, err
 	}
@@ -103,5 +109,11 @@ func HistoryPage(ctx context.Context, home, id string, before int) (Meta, []Turn
 	if before == count && len(turns) > 0 && !meta.PlanWorkflowInitialized {
 		meta.adoptLegacyPlan(turns[0])
 	}
-	return meta, turns, before - len(turns), nil
+	start := before - len(turns)
+	for _, change := range row.ModelChanges {
+		if change.AfterTurn <= before && (change.AfterTurn > start || start == 0) {
+			meta.ModelChanges = append(meta.ModelChanges, change)
+		}
+	}
+	return meta, turns, start, nil
 }

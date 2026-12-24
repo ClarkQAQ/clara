@@ -102,7 +102,7 @@ message GetClaraTimelineResponse {
   repeated Turn turns = 2;
   // Current timeline event cursor for resuming WatchClara.
   int64 cursor = 3;
-  // Execution events for the associated turns.
+  // Execution events for the associated turns and model changes in this message range.
   repeated Event process = 4;
   // Whether older messages precede the earliest message on the current page.
   bool has_older = 5;

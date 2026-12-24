@@ -14,6 +14,12 @@ RPC contracts and documentation live in `proto/cloud/v1/`. Run `go generate ./cm
 
 `StorageMember.name` and `StorageShare.ownerName` use effective names. The public invitation preview only includes a name the owner explicitly set.
 
+## Chat file location
+
+`GetPreferences` returns `chatFolderId`, the current library path in `chatFolderPath`, and an independent `chatFolderVersion`. The default path is `/对话文件`. The ID can be empty until the first use. A move or rename changes the displayed path while preserving the selected ID.
+
+Call `UpdateChatFolder` with `{"folderId":"<folder-id>","version":"0"}` using the version you read. Use an owned library folder ID, `"root"` for the library root, or an empty ID to restore the default. The response contains updated `preferences`. Saving or deleting the selected folder increments the version. An invalid target returns `INVALID_ARGUMENT` with `preferences_invalid`. On `ABORTED` with `preferences_conflict`, read the latest preferences before retrying.
+
 ## Account language and home greetings
 
 Read `preferences.locale` and `preferences.localeVersion` with `GetPreferences`. An empty locale means the account has no saved language. The WebUI initializes it from the selection on the sign-in page or the first supported browser language, with Simplified Chinese as the fallback. A saved account language takes precedence on every device.
@@ -23,6 +29,8 @@ Call `UpdateLocale` with the language and the version you read. For example, sen
 `GetHomeGreetings` returns the account’s `greetings` in file order. When `usesDefaults` is true, the client can display the localized built-in greeting at the selected index. Otherwise, display the returned line as written, even if it matches one of the defaults. See [language and greeting storage](storage.md#account-language-and-home-greetings).
 
 ## Messages, search and pages
+
+`GetTimeline` and `GetClaraTimeline` include saved model and reasoning changes in `process`. The event streams deliver the same `model.selection` events with an empty `turn_id`. Place each `model_change` after `after_message_sequence` (zero means before the first message), preserving event sequence order at the same position. At the branch boundary, place `inherited` changes above the branch divider and local changes below it. Compare `previous` and `current` using the model alias and the runtime mode or, when empty, the reasoning effort.
 
 Use `GetClientLimits` for the current account-facing limits. `message_bytes` and `answer_bytes` count UTF-8 bytes after decoding. For plain text in `SendMessage` and `SendClaraMessage`, omit `draft` when it matches `text`. With inline references, send `composer_content` alone. Legacy clients can still include both fields. Message size checks exclude serialized field names, JSON escaping, attachment paths and generated skill instructions. Preserve the same `request_id` when retrying.
 

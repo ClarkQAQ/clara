@@ -22,6 +22,7 @@ import (
 	"clara/ent/code/sessionturn"
 	entturn "clara/ent/code/turn"
 	"clara/internal/filelock"
+	"clara/pkg/appwire"
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	modelapi "clara/pkg/model"
@@ -128,8 +129,9 @@ type checkpoint struct {
 
 type sessionData struct {
 	checkpoint
-	Meta  Meta
-	Turns []string
+	Meta         Meta
+	Turns        []string
+	ModelChanges []appwire.ModelChange
 }
 
 type Store struct {
@@ -188,7 +190,7 @@ func Open(home, sessionID, project string) (*Store, error) {
 
 func (s *Store) restore(ctx context.Context, sessionID, project string) error {
 	row, err := s.db.Session.Query().Where(entsession.IDEQ(sessionID)).
-		Select(entsession.FieldMetadata, entsession.FieldCheckpoint).Only(ctx)
+		Select(entsession.FieldMetadata, entsession.FieldCheckpoint, entsession.FieldModelChanges).Only(ctx)
 	if ent.IsNotFound(err) {
 		return os.ErrNotExist
 	}
@@ -205,7 +207,7 @@ func (s *Store) restore(ctx context.Context, sessionID, project string) error {
 	if meta.Project != project {
 		return ErrProjectMismatch
 	}
-	data := sessionData{Meta: meta}
+	data := sessionData{Meta: meta, ModelChanges: row.ModelChanges}
 	if err := decodePayload(s.home, row.Checkpoint, maxCheckpoint-len(row.Metadata), &data.checkpoint); err != nil {
 		return err
 	}
@@ -662,13 +664,17 @@ func (s *Store) saveCheckpoint(ctx context.Context, next sessionData, first bool
 		}
 	}
 	key := next.Meta.Updated.Format(updatedKey)
+	modelChanges := next.ModelChanges
+	if !first {
+		modelChanges = modelChanges[len(s.data.ModelChanges):]
+	}
 	err = transact(ctx, s.db, func(tx *ent.Tx) error {
 		if changes.transfer != nil {
 			if err := consumeTransferredPlan(ctx, tx, *changes.transfer); err != nil {
 				return err
 			}
 		}
-		if err := saveSessionRow(ctx, tx.Session, next.Meta, key, meta, body, first); err != nil {
+		if err := saveSessionRow(ctx, tx.Session, next.Meta, key, meta, body, modelChanges, first); err != nil {
 			return err
 		}
 		if changes.started != nil {
@@ -701,18 +707,22 @@ func (s *Store) saveCheckpoint(ctx context.Context, next sessionData, first bool
 	return nil
 }
 
-func saveSessionRow(ctx context.Context, sessions *ent.SessionClient, meta Meta, key string, metadata, checkpoint []byte, first bool) error {
+func saveSessionRow(ctx context.Context, sessions *ent.SessionClient, meta Meta, key string, metadata, checkpoint []byte, changes []appwire.ModelChange, first bool) error {
 	if first {
 		err := sessions.Create().SetID(meta.ID).SetProject(meta.Project).SetCwd(meta.Cwd).
-			SetUpdatedKey(key).SetMetadata(metadata).SetCheckpoint(checkpoint).Exec(ctx)
+			SetUpdatedKey(key).SetMetadata(metadata).SetCheckpoint(checkpoint).SetModelChanges(changes).Exec(ctx)
 		var constraint *sqlite.Error
 		if errors.As(err, &constraint) && constraint.Code() == sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY {
 			return errs.ErrConflict
 		}
 		return err
 	}
-	rows, err := sessions.Update().Where(entsession.IDEQ(meta.ID)).SetProject(meta.Project).SetCwd(meta.Cwd).
-		SetUpdatedKey(key).SetMetadata(metadata).SetCheckpoint(checkpoint).Save(ctx)
+	update := sessions.Update().Where(entsession.IDEQ(meta.ID)).SetProject(meta.Project).SetCwd(meta.Cwd).
+		SetUpdatedKey(key).SetMetadata(metadata).SetCheckpoint(checkpoint)
+	if len(changes) > 0 {
+		update.AppendModelChanges(changes)
+	}
+	rows, err := update.Save(ctx)
 	if err == nil && rows != 1 {
 		return errs.ErrConflict
 	}
@@ -735,7 +745,7 @@ func (s *Store) SetModel(model, effort string) error {
 	if model != s.data.Meta.Model || effort != s.data.Meta.Effort {
 		next.Meta.clearContextUsage()
 	}
-	return s.commit(next)
+	return s.commitSelection(next)
 }
 
 func (s *Store) InvalidateContext() error {
@@ -921,6 +931,12 @@ func (s *Store) Fork(ctx context.Context, index int) (*Store, error) {
 		child.draft = true
 	}
 	child.data.Turns = slices.Clone(turns)
+	for _, change := range s.data.ModelChanges {
+		if change.AfterTurn <= len(turns) {
+			change.AfterFork = false
+			child.data.ModelChanges = append(child.data.ModelChanges, change)
+		}
+	}
 	for _, marker := range s.data.Compactions {
 		if marker.AfterTurn <= len(turns) {
 			marker.AfterFork = false

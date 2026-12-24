@@ -364,6 +364,16 @@ func CheckpointLTE(v []byte) predicate.Session {
 	return predicate.Session(sql.FieldLTE(FieldCheckpoint, v))
 }
 
+// ModelChangesIsNil applies the IsNil predicate on the "model_changes" field.
+func ModelChangesIsNil() predicate.Session {
+	return predicate.Session(sql.FieldIsNull(FieldModelChanges))
+}
+
+// ModelChangesNotNil applies the NotNil predicate on the "model_changes" field.
+func ModelChangesNotNil() predicate.Session {
+	return predicate.Session(sql.FieldNotNull(FieldModelChanges))
+}
+
 // HasTurns applies the HasEdge predicate on the "turns" edge.
 func HasTurns() predicate.Session {
 	return predicate.Session(func(s *sql.Selector) {

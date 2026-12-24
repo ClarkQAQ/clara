@@ -5,6 +5,7 @@ package code
 import (
 	"clara/ent/code/session"
 	"clara/ent/code/turn"
+	"clara/pkg/appwire"
 	"context"
 	"errors"
 	"fmt"
@@ -47,6 +48,12 @@ func (_c *SessionCreate) SetMetadata(v []byte) *SessionCreate {
 // SetCheckpoint sets the "checkpoint" field.
 func (_c *SessionCreate) SetCheckpoint(v []byte) *SessionCreate {
 	_c.mutation.SetCheckpoint(v)
+	return _c
+}
+
+// SetModelChanges sets the "model_changes" field.
+func (_c *SessionCreate) SetModelChanges(v []appwire.ModelChange) *SessionCreate {
+	_c.mutation.SetModelChanges(v)
 	return _c
 }
 
@@ -174,6 +181,10 @@ func (_c *SessionCreate) createSpec() (*Session, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Checkpoint(); ok {
 		_spec.SetField(session.FieldCheckpoint, field.TypeBytes, value)
 		_node.Checkpoint = value
+	}
+	if value, ok := _c.mutation.ModelChanges(); ok {
+		_spec.SetField(session.FieldModelChanges, field.TypeJSON, value)
+		_node.ModelChanges = value
 	}
 	if nodes := _c.mutation.TurnsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{

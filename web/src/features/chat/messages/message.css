@@ -56,32 +56,29 @@
 .proposal-card .icon, .plan-prompt .icon { width: 28px; height: 28px; border-radius: 8px; }
 .proposal-card .icon svg, .plan-prompt .icon svg { width: 16px; height: 16px; }
 .ordinary-message .icon[aria-pressed="true"] { color: var(--accent); background: var(--hover); }
-.branch-origin {
+.timeline-divider {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: min(4%, 32px);
   margin-block: 18px 28px;
-  color: var(--text-secondary);
-  font-size: 14px;
+  color: var(--muted);
+  font-size: var(--interface-size);
 }
-.branch-origin::before, .branch-origin::after {
+.timeline-divider::before, .timeline-divider::after {
   content: "";
   flex: 1 0 12px;
   height: 1px;
   background: var(--line);
 }
-.branch-origin-label {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
+.timeline-divider-label {
   min-width: 0;
   overflow-wrap: anywhere;
   text-align: center;
+  text-wrap: balance;
 }
-.branch-origin-label svg { width: 14px; height: 14px; }
-.branch-origin a { color: color-mix(in srgb, var(--accent) 65%, var(--foreground)); text-decoration: none; }
-.branch-origin a:is(:hover, :focus-visible) { text-decoration: underline; }
+.timeline-divider-label svg { width: 1em; height: 1em; vertical-align: -.16em; margin-inline-end: 8px; }
+.timeline-divider a { color: color-mix(in srgb, var(--accent) 65%, var(--foreground)); text-decoration: none; }
+.timeline-divider a:is(:hover, :focus-visible) { text-decoration: underline; }
 .message-menu {
   position: fixed;
   inset: auto;

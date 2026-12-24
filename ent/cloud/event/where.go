@@ -84,6 +84,11 @@ func CreatedAt(v int64) predicate.Event {
 	return predicate.Event(sql.FieldEQ(FieldCreatedAt, v))
 }
 
+// AfterMessageSequence applies equality check predicate on the "after_message_sequence" field. It's identical to AfterMessageSequenceEQ.
+func AfterMessageSequence(v int64) predicate.Event {
+	return predicate.Event(sql.FieldEQ(FieldAfterMessageSequence, v))
+}
+
 // ConversationIDEQ applies the EQ predicate on the "conversation_id" field.
 func ConversationIDEQ(v string) predicate.Event {
 	return predicate.Event(sql.FieldEQ(FieldConversationID, v))
@@ -457,6 +462,56 @@ func CreatedAtLT(v int64) predicate.Event {
 // CreatedAtLTE applies the LTE predicate on the "created_at" field.
 func CreatedAtLTE(v int64) predicate.Event {
 	return predicate.Event(sql.FieldLTE(FieldCreatedAt, v))
+}
+
+// AfterMessageSequenceEQ applies the EQ predicate on the "after_message_sequence" field.
+func AfterMessageSequenceEQ(v int64) predicate.Event {
+	return predicate.Event(sql.FieldEQ(FieldAfterMessageSequence, v))
+}
+
+// AfterMessageSequenceNEQ applies the NEQ predicate on the "after_message_sequence" field.
+func AfterMessageSequenceNEQ(v int64) predicate.Event {
+	return predicate.Event(sql.FieldNEQ(FieldAfterMessageSequence, v))
+}
+
+// AfterMessageSequenceIn applies the In predicate on the "after_message_sequence" field.
+func AfterMessageSequenceIn(vs ...int64) predicate.Event {
+	return predicate.Event(sql.FieldIn(FieldAfterMessageSequence, vs...))
+}
+
+// AfterMessageSequenceNotIn applies the NotIn predicate on the "after_message_sequence" field.
+func AfterMessageSequenceNotIn(vs ...int64) predicate.Event {
+	return predicate.Event(sql.FieldNotIn(FieldAfterMessageSequence, vs...))
+}
+
+// AfterMessageSequenceGT applies the GT predicate on the "after_message_sequence" field.
+func AfterMessageSequenceGT(v int64) predicate.Event {
+	return predicate.Event(sql.FieldGT(FieldAfterMessageSequence, v))
+}
+
+// AfterMessageSequenceGTE applies the GTE predicate on the "after_message_sequence" field.
+func AfterMessageSequenceGTE(v int64) predicate.Event {
+	return predicate.Event(sql.FieldGTE(FieldAfterMessageSequence, v))
+}
+
+// AfterMessageSequenceLT applies the LT predicate on the "after_message_sequence" field.
+func AfterMessageSequenceLT(v int64) predicate.Event {
+	return predicate.Event(sql.FieldLT(FieldAfterMessageSequence, v))
+}
+
+// AfterMessageSequenceLTE applies the LTE predicate on the "after_message_sequence" field.
+func AfterMessageSequenceLTE(v int64) predicate.Event {
+	return predicate.Event(sql.FieldLTE(FieldAfterMessageSequence, v))
+}
+
+// AfterMessageSequenceIsNil applies the IsNil predicate on the "after_message_sequence" field.
+func AfterMessageSequenceIsNil() predicate.Event {
+	return predicate.Event(sql.FieldIsNull(FieldAfterMessageSequence))
+}
+
+// AfterMessageSequenceNotNil applies the NotNil predicate on the "after_message_sequence" field.
+func AfterMessageSequenceNotNil() predicate.Event {
+	return predicate.Event(sql.FieldNotNull(FieldAfterMessageSequence))
 }
 
 // HasConversation applies the HasEdge predicate on the "conversation" edge.

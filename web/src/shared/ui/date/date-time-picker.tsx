@@ -91,7 +91,7 @@ export function DateTimePicker({ mode, label, timezone, name, value, defaultValu
     dismiss(true)
   }
 
-  return <div className="date-time-field" data-mode={mode} ref={root} onBlur={event => {
+  return <div className="date-time-field" data-mode={mode} ref={root} tabIndex={-1} onBlur={event => {
     if (open && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) dismiss()
   }} onKeyDown={event => {
     if (!open || event.nativeEvent.isComposing || event.keyCode === 229) return

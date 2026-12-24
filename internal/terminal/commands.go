@@ -258,14 +258,15 @@ func (a *app) submit(line string) bool {
 	case "/review":
 		a.start(line, true)
 	case "/ultra", "/persistent":
+		previous := a.conv.Store.Meta().Selection()
 		mode := strings.TrimPrefix(command, "/")
-		if a.conv.Store.Meta().RuntimeMode == mode {
+		if previous.RuntimeMode == mode {
 			mode = ""
 		}
 		if err := a.conv.Store.SetRuntimeMode(mode); err != nil {
 			a.notice(err)
 		} else {
-			a.view.message("notice", "Model set to "+modelLabel(a.conv.Store.Meta()))
+			a.showModelChange(previous)
 		}
 	case "/model":
 		a.chooseModel(arg)

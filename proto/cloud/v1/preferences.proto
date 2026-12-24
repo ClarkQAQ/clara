@@ -133,6 +133,25 @@ message Preferences {
   string locale = 10;
   // Current language preference version.
   int64 locale_version = 11;
+  // Stable library folder ID for new chat attachments, root for the library root, or empty before the default is created.
+  string chat_folder_id = 12;
+  // Current library path of the destination for new chat attachments.
+  string chat_folder_path = 13;
+  // Current chat folder preference version.
+  int64 chat_folder_version = 14;
+}
+
+// Selects a destination for new chat attachments.
+message UpdateChatFolderRequest {
+  // Library folder ID, root for the library root, or empty to restore the default.
+  string folder_id = 1;
+  // Chat folder version read by the client. A mismatch returns ABORTED.
+  int64 version = 2;
+}
+
+// Account preferences after changing the chat attachment folder.
+message UpdateChatFolderResponse {
+  Preferences preferences = 1;
 }
 
 // Changes the account language using the current version.

@@ -2,12 +2,89 @@ package code
 
 import (
 	"encoding/json"
+	"slices"
 	"testing"
 	"time"
 
 	"clara/pkg/core"
 	"clara/pkg/model"
 )
+
+func TestModelChangesFollowTurnsAndForks(t *testing.T) {
+	ctx, home := t.Context(), t.TempDir()
+	store := New(home, Meta{Project: "/project", Model: "a"})
+	defer store.Close()
+	state := core.State{ID: "session_selection"}
+	save := func() {
+		t.Helper()
+		state.Revision++
+		if err := store.Save(ctx, state); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save()
+	if err := store.SetRuntimeMode("ultra"); err != nil {
+		t.Fatal(err)
+	}
+	state.ActiveRun = "run_first"
+	state.Messages = []model.Message{model.NewUserMessage("First")}
+	save()
+	state.ActiveRun = ""
+	save()
+	for range 2 {
+		if err := store.SetSelection("", "a", "max", "low", ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := store.SetRuntimeMode("invalid"); err == nil {
+		t.Fatal("invalid runtime accepted")
+	}
+	if err := store.SetModel("b", "max"); err != nil {
+		t.Fatal(err)
+	}
+	changes := store.ModelChanges()
+	if len(changes) != 3 || changes[0].AfterTurn != 0 || changes[1].AfterTurn != 1 ||
+		changes[1].Previous.RuntimeMode != "ultra" || changes[1].Current.Effort != "max" ||
+		changes[1].Current.PlanEffort != "low" || changes[2].Current.Model != "b" {
+		t.Fatalf("unexpected model changes: %+v", changes)
+	}
+	page, turns, _, err := HistoryPage(ctx, home, state.ID, -1)
+	if err != nil || !slices.Equal(page.ModelChanges, changes) || len(turns) != 1 || len(turns[0].Cells) != 0 {
+		t.Fatalf("paged selection history: %+v, %v", page.ModelChanges, err)
+	}
+	if saved, err := store.Load(ctx, state.ID); err != nil || len(saved.Messages) != 1 || Text(saved.Messages[0]) != "First" {
+		t.Fatalf("selection leaked into model input: %v, %v", saved.Messages, err)
+	}
+	rewound, err := store.Fork(ctx, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rewound.Close()
+	if !slices.Equal(rewound.ModelChanges(), changes[:1]) {
+		t.Fatalf("rewind kept later changes: %+v", rewound.ModelChanges())
+	}
+	child, err := store.Fork(ctx, -1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer child.Close()
+	if err := child.SetRuntimeMode("persistent"); err != nil {
+		t.Fatal(err)
+	}
+	id := child.Meta().ID
+	if err := child.Close(); err != nil {
+		t.Fatal(err)
+	}
+	restored, err := Open(home, id, "/project")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer restored.Close()
+	got := restored.ModelChanges()
+	if len(got) != 4 || !slices.Equal(got[:3], changes) || !got[3].AfterFork || got[3].AfterTurn != 1 || !slices.Equal(store.ModelChanges(), changes) {
+		t.Fatalf("model changes around fork: %+v", got)
+	}
+}
 
 func TestTurnArchivesCompactionAndSuccessfulDuration(t *testing.T) {
 	ctx := t.Context()

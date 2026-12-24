@@ -17,6 +17,7 @@ var (
 		{Name: "updated_key", Type: field.TypeString},
 		{Name: "metadata", Type: field.TypeBytes},
 		{Name: "checkpoint", Type: field.TypeBytes},
+		{Name: "model_changes", Type: field.TypeJSON, Nullable: true},
 	}
 	// SessionsTable holds the schema information for the "sessions" table.
 	SessionsTable = &schema.Table{

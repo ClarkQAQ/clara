@@ -11,6 +11,7 @@ const (
 	QuestionResponse      = Namespace + "questionResponse"
 	PlanCapability        = Namespace + "planWorkflow"
 	RuntimeCapability     = Namespace + "runtimeMode"
+	ModelChangeKey        = Namespace + "modelChange"
 	ImageFilenames        = Namespace + "imageFilenames"
 	ApprovePlan           = Namespace + "approvePlan"
 	ResumePlan            = Namespace + "resumePlan"
@@ -33,6 +34,14 @@ type Selection struct {
 	Model            string `json:"model"`
 	Effort           string `json:"effort"`
 	PlanEffort       string `json:"planEffort"`
+}
+
+// ModelChange marks a saved selection between transcript turns.
+type ModelChange struct {
+	AfterTurn int       `json:"afterTurn"`
+	AfterFork bool      `json:"afterFork,omitempty"`
+	Previous  Selection `json:"previous"`
+	Current   Selection `json:"current"`
 }
 
 type Model struct {
@@ -144,6 +153,7 @@ type History struct {
 	Activity       []Cell        `json:"activity,omitempty"`
 	Session        Session       `json:"session"`
 	Turns          []Turn        `json:"turns"`
+	ModelChanges   []ModelChange `json:"modelChanges,omitempty"`
 	Before         int           `json:"before"`
 	Plan           *PlanWorkflow `json:"plan,omitempty"`
 	PendingPlan    *PlanWorkflow `json:"pendingPlan,omitempty"`

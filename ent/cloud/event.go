@@ -30,6 +30,8 @@ type Event struct {
 	Body string `json:"body,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt int64 `json:"created_at,omitempty"`
+	// AfterMessageSequence holds the value of the "after_message_sequence" field.
+	AfterMessageSequence int64 `json:"after_message_sequence,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the EventQuery when eager-loading is set.
 	Edges        EventEdges `json:"edges"`
@@ -74,7 +76,7 @@ func (*Event) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case event.FieldID, event.FieldCreatedAt:
+		case event.FieldID, event.FieldCreatedAt, event.FieldAfterMessageSequence:
 			values[i] = new(sql.NullInt64)
 		case event.FieldConversationID, event.FieldTurnID, event.FieldTaskID, event.FieldKind, event.FieldBody:
 			values[i] = new(sql.NullString)
@@ -134,6 +136,12 @@ func (_m *Event) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field created_at", values[i])
 			} else if value.Valid {
 				_m.CreatedAt = value.Int64
+			}
+		case event.FieldAfterMessageSequence:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field after_message_sequence", values[i])
+			} else if value.Valid {
+				_m.AfterMessageSequence = value.Int64
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -198,6 +206,9 @@ func (_m *Event) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("created_at=")
 	builder.WriteString(fmt.Sprintf("%v", _m.CreatedAt))
+	builder.WriteString(", ")
+	builder.WriteString("after_message_sequence=")
+	builder.WriteString(fmt.Sprintf("%v", _m.AfterMessageSequence))
 	builder.WriteByte(')')
 	return builder.String()
 }

@@ -35,6 +35,10 @@ type AccountPreference struct {
 	ComposerVersion int64 `json:"composer_version,omitempty"`
 	// DeleteConversationFiles holds the value of the "delete_conversation_files" field.
 	DeleteConversationFiles bool `json:"delete_conversation_files,omitempty"`
+	// ChatFolderID holds the value of the "chat_folder_id" field.
+	ChatFolderID string `json:"chat_folder_id,omitempty"`
+	// ChatFolderVersion holds the value of the "chat_folder_version" field.
+	ChatFolderVersion int64 `json:"chat_folder_version,omitempty"`
 	// LibraryNotificationsRead holds the value of the "library_notifications_read" field.
 	LibraryNotificationsRead int64 `json:"library_notifications_read,omitempty"`
 	// Locale holds the value of the "locale" field.
@@ -82,9 +86,9 @@ func (*AccountPreference) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case accountpreference.FieldDeleteConversationFiles, accountpreference.FieldCalendarShowLunar:
 			values[i] = new(sql.NullBool)
-		case accountpreference.FieldID, accountpreference.FieldAppearanceVersion, accountpreference.FieldSidebarVersion, accountpreference.FieldComposerVersion, accountpreference.FieldLibraryNotificationsRead, accountpreference.FieldLocaleVersion, accountpreference.FieldCalendarVersion:
+		case accountpreference.FieldID, accountpreference.FieldAppearanceVersion, accountpreference.FieldSidebarVersion, accountpreference.FieldComposerVersion, accountpreference.FieldChatFolderVersion, accountpreference.FieldLibraryNotificationsRead, accountpreference.FieldLocaleVersion, accountpreference.FieldCalendarVersion:
 			values[i] = new(sql.NullInt64)
-		case accountpreference.FieldAccountID, accountpreference.FieldLocale, accountpreference.FieldCalendarTimezone:
+		case accountpreference.FieldAccountID, accountpreference.FieldChatFolderID, accountpreference.FieldLocale, accountpreference.FieldCalendarTimezone:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -160,6 +164,18 @@ func (_m *AccountPreference) assignValues(columns []string, values []any) error 
 				return fmt.Errorf("unexpected type %T for field delete_conversation_files", values[i])
 			} else if value.Valid {
 				_m.DeleteConversationFiles = value.Bool
+			}
+		case accountpreference.FieldChatFolderID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field chat_folder_id", values[i])
+			} else if value.Valid {
+				_m.ChatFolderID = value.String
+			}
+		case accountpreference.FieldChatFolderVersion:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field chat_folder_version", values[i])
+			} else if value.Valid {
+				_m.ChatFolderVersion = value.Int64
 			}
 		case accountpreference.FieldLibraryNotificationsRead:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -261,6 +277,12 @@ func (_m *AccountPreference) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("delete_conversation_files=")
 	builder.WriteString(fmt.Sprintf("%v", _m.DeleteConversationFiles))
+	builder.WriteString(", ")
+	builder.WriteString("chat_folder_id=")
+	builder.WriteString(_m.ChatFolderID)
+	builder.WriteString(", ")
+	builder.WriteString("chat_folder_version=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ChatFolderVersion))
 	builder.WriteString(", ")
 	builder.WriteString("library_notifications_read=")
 	builder.WriteString(fmt.Sprintf("%v", _m.LibraryNotificationsRead))

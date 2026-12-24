@@ -5303,6 +5303,9 @@ type AccountPreferenceMutation struct {
 	composer_version              *int64
 	addcomposer_version           *int64
 	delete_conversation_files     *bool
+	chat_folder_id                *string
+	chat_folder_version           *int64
+	addchat_folder_version        *int64
 	library_notifications_read    *int64
 	addlibrary_notifications_read *int64
 	locale                        *string
@@ -5859,6 +5862,98 @@ func (m *AccountPreferenceMutation) ResetDeleteConversationFiles() {
 	m.delete_conversation_files = nil
 }
 
+// SetChatFolderID sets the "chat_folder_id" field.
+func (m *AccountPreferenceMutation) SetChatFolderID(s string) {
+	m.chat_folder_id = &s
+}
+
+// ChatFolderID returns the value of the "chat_folder_id" field in the mutation.
+func (m *AccountPreferenceMutation) ChatFolderID() (r string, exists bool) {
+	v := m.chat_folder_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldChatFolderID returns the old "chat_folder_id" field's value of the AccountPreference entity.
+// If the AccountPreference object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AccountPreferenceMutation) OldChatFolderID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldChatFolderID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldChatFolderID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldChatFolderID: %w", err)
+	}
+	return oldValue.ChatFolderID, nil
+}
+
+// ResetChatFolderID resets all changes to the "chat_folder_id" field.
+func (m *AccountPreferenceMutation) ResetChatFolderID() {
+	m.chat_folder_id = nil
+}
+
+// SetChatFolderVersion sets the "chat_folder_version" field.
+func (m *AccountPreferenceMutation) SetChatFolderVersion(i int64) {
+	m.chat_folder_version = &i
+	m.addchat_folder_version = nil
+}
+
+// ChatFolderVersion returns the value of the "chat_folder_version" field in the mutation.
+func (m *AccountPreferenceMutation) ChatFolderVersion() (r int64, exists bool) {
+	v := m.chat_folder_version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldChatFolderVersion returns the old "chat_folder_version" field's value of the AccountPreference entity.
+// If the AccountPreference object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AccountPreferenceMutation) OldChatFolderVersion(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldChatFolderVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldChatFolderVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldChatFolderVersion: %w", err)
+	}
+	return oldValue.ChatFolderVersion, nil
+}
+
+// AddChatFolderVersion adds i to the "chat_folder_version" field.
+func (m *AccountPreferenceMutation) AddChatFolderVersion(i int64) {
+	if m.addchat_folder_version != nil {
+		*m.addchat_folder_version += i
+	} else {
+		m.addchat_folder_version = &i
+	}
+}
+
+// AddedChatFolderVersion returns the value that was added to the "chat_folder_version" field in this mutation.
+func (m *AccountPreferenceMutation) AddedChatFolderVersion() (r int64, exists bool) {
+	v := m.addchat_folder_version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetChatFolderVersion resets all changes to the "chat_folder_version" field.
+func (m *AccountPreferenceMutation) ResetChatFolderVersion() {
+	m.chat_folder_version = nil
+	m.addchat_folder_version = nil
+}
+
 // SetLibraryNotificationsRead sets the "library_notifications_read" field.
 func (m *AccountPreferenceMutation) SetLibraryNotificationsRead(i int64) {
 	m.library_notifications_read = &i
@@ -6196,7 +6291,7 @@ func (m *AccountPreferenceMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *AccountPreferenceMutation) Fields() []string {
-	fields := make([]string, 0, 14)
+	fields := make([]string, 0, 16)
 	if m.account != nil {
 		fields = append(fields, accountpreference.FieldAccountID)
 	}
@@ -6220,6 +6315,12 @@ func (m *AccountPreferenceMutation) Fields() []string {
 	}
 	if m.delete_conversation_files != nil {
 		fields = append(fields, accountpreference.FieldDeleteConversationFiles)
+	}
+	if m.chat_folder_id != nil {
+		fields = append(fields, accountpreference.FieldChatFolderID)
+	}
+	if m.chat_folder_version != nil {
+		fields = append(fields, accountpreference.FieldChatFolderVersion)
 	}
 	if m.library_notifications_read != nil {
 		fields = append(fields, accountpreference.FieldLibraryNotificationsRead)
@@ -6263,6 +6364,10 @@ func (m *AccountPreferenceMutation) Field(name string) (ent.Value, bool) {
 		return m.ComposerVersion()
 	case accountpreference.FieldDeleteConversationFiles:
 		return m.DeleteConversationFiles()
+	case accountpreference.FieldChatFolderID:
+		return m.ChatFolderID()
+	case accountpreference.FieldChatFolderVersion:
+		return m.ChatFolderVersion()
 	case accountpreference.FieldLibraryNotificationsRead:
 		return m.LibraryNotificationsRead()
 	case accountpreference.FieldLocale:
@@ -6300,6 +6405,10 @@ func (m *AccountPreferenceMutation) OldField(ctx context.Context, name string) (
 		return m.OldComposerVersion(ctx)
 	case accountpreference.FieldDeleteConversationFiles:
 		return m.OldDeleteConversationFiles(ctx)
+	case accountpreference.FieldChatFolderID:
+		return m.OldChatFolderID(ctx)
+	case accountpreference.FieldChatFolderVersion:
+		return m.OldChatFolderVersion(ctx)
 	case accountpreference.FieldLibraryNotificationsRead:
 		return m.OldLibraryNotificationsRead(ctx)
 	case accountpreference.FieldLocale:
@@ -6377,6 +6486,20 @@ func (m *AccountPreferenceMutation) SetField(name string, value ent.Value) error
 		}
 		m.SetDeleteConversationFiles(v)
 		return nil
+	case accountpreference.FieldChatFolderID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetChatFolderID(v)
+		return nil
+	case accountpreference.FieldChatFolderVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetChatFolderVersion(v)
+		return nil
 	case accountpreference.FieldLibraryNotificationsRead:
 		v, ok := value.(int64)
 		if !ok {
@@ -6436,6 +6559,9 @@ func (m *AccountPreferenceMutation) AddedFields() []string {
 	if m.addcomposer_version != nil {
 		fields = append(fields, accountpreference.FieldComposerVersion)
 	}
+	if m.addchat_folder_version != nil {
+		fields = append(fields, accountpreference.FieldChatFolderVersion)
+	}
 	if m.addlibrary_notifications_read != nil {
 		fields = append(fields, accountpreference.FieldLibraryNotificationsRead)
 	}
@@ -6459,6 +6585,8 @@ func (m *AccountPreferenceMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedSidebarVersion()
 	case accountpreference.FieldComposerVersion:
 		return m.AddedComposerVersion()
+	case accountpreference.FieldChatFolderVersion:
+		return m.AddedChatFolderVersion()
 	case accountpreference.FieldLibraryNotificationsRead:
 		return m.AddedLibraryNotificationsRead()
 	case accountpreference.FieldLocaleVersion:
@@ -6494,6 +6622,13 @@ func (m *AccountPreferenceMutation) AddField(name string, value ent.Value) error
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddComposerVersion(v)
+		return nil
+	case accountpreference.FieldChatFolderVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddChatFolderVersion(v)
 		return nil
 	case accountpreference.FieldLibraryNotificationsRead:
 		v, ok := value.(int64)
@@ -6587,6 +6722,12 @@ func (m *AccountPreferenceMutation) ResetField(name string) error {
 		return nil
 	case accountpreference.FieldDeleteConversationFiles:
 		m.ResetDeleteConversationFiles()
+		return nil
+	case accountpreference.FieldChatFolderID:
+		m.ResetChatFolderID()
+		return nil
+	case accountpreference.FieldChatFolderVersion:
+		m.ResetChatFolderVersion()
 		return nil
 	case accountpreference.FieldLibraryNotificationsRead:
 		m.ResetLibraryNotificationsRead()
@@ -45401,23 +45542,25 @@ func (m *EmailChangeNoticeMutation) ResetEdge(name string) error {
 // EventMutation represents an operation that mutates the Event nodes in the graph.
 type EventMutation struct {
 	config
-	op                    Op
-	typ                   string
-	id                    *int64
-	turn_id               *string
-	task_id               *string
-	kind                  *string
-	body                  *string
-	created_at            *int64
-	addcreated_at         *int64
-	clearedFields         map[string]struct{}
-	conversation          *string
-	clearedconversation   bool
-	question_waits        *int64
-	clearedquestion_waits bool
-	done                  bool
-	oldValue              func(context.Context) (*Event, error)
-	predicates            []predicate.Event
+	op                        Op
+	typ                       string
+	id                        *int64
+	turn_id                   *string
+	task_id                   *string
+	kind                      *string
+	body                      *string
+	created_at                *int64
+	addcreated_at             *int64
+	after_message_sequence    *int64
+	addafter_message_sequence *int64
+	clearedFields             map[string]struct{}
+	conversation              *string
+	clearedconversation       bool
+	question_waits            *int64
+	clearedquestion_waits     bool
+	done                      bool
+	oldValue                  func(context.Context) (*Event, error)
+	predicates                []predicate.Event
 }
 
 var _ ent.Mutation = (*EventMutation)(nil)
@@ -45773,6 +45916,76 @@ func (m *EventMutation) ResetCreatedAt() {
 	m.addcreated_at = nil
 }
 
+// SetAfterMessageSequence sets the "after_message_sequence" field.
+func (m *EventMutation) SetAfterMessageSequence(i int64) {
+	m.after_message_sequence = &i
+	m.addafter_message_sequence = nil
+}
+
+// AfterMessageSequence returns the value of the "after_message_sequence" field in the mutation.
+func (m *EventMutation) AfterMessageSequence() (r int64, exists bool) {
+	v := m.after_message_sequence
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAfterMessageSequence returns the old "after_message_sequence" field's value of the Event entity.
+// If the Event object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EventMutation) OldAfterMessageSequence(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAfterMessageSequence is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAfterMessageSequence requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAfterMessageSequence: %w", err)
+	}
+	return oldValue.AfterMessageSequence, nil
+}
+
+// AddAfterMessageSequence adds i to the "after_message_sequence" field.
+func (m *EventMutation) AddAfterMessageSequence(i int64) {
+	if m.addafter_message_sequence != nil {
+		*m.addafter_message_sequence += i
+	} else {
+		m.addafter_message_sequence = &i
+	}
+}
+
+// AddedAfterMessageSequence returns the value that was added to the "after_message_sequence" field in this mutation.
+func (m *EventMutation) AddedAfterMessageSequence() (r int64, exists bool) {
+	v := m.addafter_message_sequence
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearAfterMessageSequence clears the value of the "after_message_sequence" field.
+func (m *EventMutation) ClearAfterMessageSequence() {
+	m.after_message_sequence = nil
+	m.addafter_message_sequence = nil
+	m.clearedFields[event.FieldAfterMessageSequence] = struct{}{}
+}
+
+// AfterMessageSequenceCleared returns if the "after_message_sequence" field was cleared in this mutation.
+func (m *EventMutation) AfterMessageSequenceCleared() bool {
+	_, ok := m.clearedFields[event.FieldAfterMessageSequence]
+	return ok
+}
+
+// ResetAfterMessageSequence resets all changes to the "after_message_sequence" field.
+func (m *EventMutation) ResetAfterMessageSequence() {
+	m.after_message_sequence = nil
+	m.addafter_message_sequence = nil
+	delete(m.clearedFields, event.FieldAfterMessageSequence)
+}
+
 // ClearConversation clears the "conversation" edge to the Conversation entity.
 func (m *EventMutation) ClearConversation() {
 	m.clearedconversation = true
@@ -45873,7 +46086,7 @@ func (m *EventMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *EventMutation) Fields() []string {
-	fields := make([]string, 0, 6)
+	fields := make([]string, 0, 7)
 	if m.conversation != nil {
 		fields = append(fields, event.FieldConversationID)
 	}
@@ -45891,6 +46104,9 @@ func (m *EventMutation) Fields() []string {
 	}
 	if m.created_at != nil {
 		fields = append(fields, event.FieldCreatedAt)
+	}
+	if m.after_message_sequence != nil {
+		fields = append(fields, event.FieldAfterMessageSequence)
 	}
 	return fields
 }
@@ -45912,6 +46128,8 @@ func (m *EventMutation) Field(name string) (ent.Value, bool) {
 		return m.Body()
 	case event.FieldCreatedAt:
 		return m.CreatedAt()
+	case event.FieldAfterMessageSequence:
+		return m.AfterMessageSequence()
 	}
 	return nil, false
 }
@@ -45933,6 +46151,8 @@ func (m *EventMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldBody(ctx)
 	case event.FieldCreatedAt:
 		return m.OldCreatedAt(ctx)
+	case event.FieldAfterMessageSequence:
+		return m.OldAfterMessageSequence(ctx)
 	}
 	return nil, fmt.Errorf("unknown Event field %s", name)
 }
@@ -45984,6 +46204,13 @@ func (m *EventMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetCreatedAt(v)
 		return nil
+	case event.FieldAfterMessageSequence:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAfterMessageSequence(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Event field %s", name)
 }
@@ -45995,6 +46222,9 @@ func (m *EventMutation) AddedFields() []string {
 	if m.addcreated_at != nil {
 		fields = append(fields, event.FieldCreatedAt)
 	}
+	if m.addafter_message_sequence != nil {
+		fields = append(fields, event.FieldAfterMessageSequence)
+	}
 	return fields
 }
 
@@ -46005,6 +46235,8 @@ func (m *EventMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
 	case event.FieldCreatedAt:
 		return m.AddedCreatedAt()
+	case event.FieldAfterMessageSequence:
+		return m.AddedAfterMessageSequence()
 	}
 	return nil, false
 }
@@ -46021,6 +46253,13 @@ func (m *EventMutation) AddField(name string, value ent.Value) error {
 		}
 		m.AddCreatedAt(v)
 		return nil
+	case event.FieldAfterMessageSequence:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAfterMessageSequence(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Event numeric field %s", name)
 }
@@ -46031,6 +46270,9 @@ func (m *EventMutation) ClearedFields() []string {
 	var fields []string
 	if m.FieldCleared(event.FieldTaskID) {
 		fields = append(fields, event.FieldTaskID)
+	}
+	if m.FieldCleared(event.FieldAfterMessageSequence) {
+		fields = append(fields, event.FieldAfterMessageSequence)
 	}
 	return fields
 }
@@ -46048,6 +46290,9 @@ func (m *EventMutation) ClearField(name string) error {
 	switch name {
 	case event.FieldTaskID:
 		m.ClearTaskID()
+		return nil
+	case event.FieldAfterMessageSequence:
+		m.ClearAfterMessageSequence()
 		return nil
 	}
 	return fmt.Errorf("unknown Event nullable field %s", name)
@@ -46074,6 +46319,9 @@ func (m *EventMutation) ResetField(name string) error {
 		return nil
 	case event.FieldCreatedAt:
 		m.ResetCreatedAt()
+		return nil
+	case event.FieldAfterMessageSequence:
+		m.ResetAfterMessageSequence()
 		return nil
 	}
 	return fmt.Errorf("unknown Event field %s", name)

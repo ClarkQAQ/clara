@@ -144,7 +144,9 @@ export function useTimeline(id: string, smooth: boolean, resident: boolean, subs
         const freshTurns = new Set(value.turns.map(turn => turn.id))
         const olderTurnIDs = new Set(older.map(message => message.turnId))
         const olderTurns = previous.turns.filter(turn => olderTurnIDs.has(turn.id) && !freshTurns.has(turn.id)).map(historicalTurn)
-        const oldEvents = previous.events.filter(event => olderTurnIDs.has(event.turnId) && !freshTurns.has(event.turnId) && !isDraftEvent(event))
+        const oldEvents = previous.events.filter(event => event.modelChange
+          ? !gap && first !== undefined && event.modelChange.afterMessageSequence < first
+          : olderTurnIDs.has(event.turnId) && !freshTurns.has(event.turnId) && !isDraftEvent(event))
         const oldOperations = first !== undefined && !gap
           ? previous.contextOperations.filter(operation => !isActiveContextOperation(operation) && operation.afterMessageSequence < first)
           : []

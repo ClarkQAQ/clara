@@ -26,6 +26,7 @@ func (Event) Fields() []ent.Field {
 		field.String("kind"),
 		field.String("body"),
 		field.Int64("created_at"),
+		field.Int64("after_message_sequence").Optional(),
 	}
 }
 
@@ -39,6 +40,7 @@ func (Event) Edges() []ent.Edge {
 func (Event) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("conversation_id", "id").StorageKey("events_conversation_regenerated").Annotations(entsql.IndexWhere("kind = 'timeline.regenerated'")),
+		index.Fields("conversation_id", "after_message_sequence", "id").StorageKey("events_message_position").Annotations(entsql.IndexWhere("after_message_sequence IS NOT NULL")),
 		index.Fields("conversation_id", "task_id", "id").Annotations(entsql.IndexWhere("task_id IS NOT NULL")),
 		index.Fields("turn_id", "id").StorageKey("events_turn"),
 		index.Fields("conversation_id", "id").StorageKey("events_conversation"),

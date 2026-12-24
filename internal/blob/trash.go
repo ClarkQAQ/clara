@@ -359,6 +359,15 @@ func (s *Store) PurgeExpiredTrash(ctx context.Context, now time.Time) error {
 	})
 }
 
+func DiscardChatOutputs(ctx context.Context, tx *ent.Tx, account, chat string) error {
+	pending := file.And(file.AccountIDEQ(account), file.NamespaceEQ(string(ChatOutputs(chat))))
+	if _, err := tx.Blob.Update().Where(storedblob.HasFilesWith(pending)).SetTouchedAt(time.Now().UnixMilli()).Save(ctx); err != nil {
+		return err
+	}
+	_, err := tx.File.Delete().Where(pending).Exec(ctx)
+	return err
+}
+
 func (s *Store) purgeTrash(ctx context.Context, tx *ent.Tx, now time.Time, required bool, filters ...predicate.TrashItem) error {
 	if _, err := tx.Blob.Update().Where(storedblob.HasTrashFilesWith(trashfile.HasItemWith(filters...))).
 		SetTouchedAt(now.UnixMilli()).Save(ctx); err != nil {

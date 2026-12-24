@@ -24,6 +24,7 @@
 .clara-chat .mine .clara-message-row { flex-direction: row-reverse; margin-inline-start: auto; }
 .clara-message-row .message-footer[data-placement="side"] { flex: none; align-self: center; }
 .clara-message-row .message-footer:is([data-reaction-open], [data-speech-active]) { opacity: 1; }
+.message-menu-shortcuts { display: none; }
 .clara-chat .message-channel { margin: 4px 6px 0; gap: 4px; font-size: 11px; line-height: 1.4; color: var(--muted); opacity: 1; }
 .clara-chat .mine .message-channel { justify-content: flex-end; }
 .clara-chat .mine .message-content > .bubble { margin-inline-start: auto; }
@@ -278,8 +279,10 @@
 .contact-wechat { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; padding: 16px 0; }
 .contact-wechat > svg { width: 36px; height: 36px; color: var(--accent); }
 .contact-wechat .primary { margin-top: 10px; width: 100%; }
-@media (max-width: 600px), (pointer: coarse) {
-  .clara-message-row .message-footer[data-placement="side"] { gap: 0; flex-direction: column; }
+@media (max-width: 760px), (hover: none), (pointer: coarse) {
+  .clara-message-row .message-footer { opacity: 1; }
+  .clara-message-row .message-footer > .icon { display: none; }
+  .message-menu-shortcuts { display: contents; }
 }
 @media (max-width: 600px) {
   .clara-chat .bubble { border-radius: 21px; }

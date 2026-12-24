@@ -33,6 +33,8 @@ When `DATABASE_URL` is empty, the service uses `DATA_ROOT/db.sqlite3` with WAL e
 
 ## Runtime modes
 
+When you change the model or reasoning effort in an open conversation, a divider shows the previous and new values. If both change, each gets its own divider. These entries stay in the timeline and take up no model context.
+
 Open the model picker in an ordinary conversation. The last slider position selects Ultra. Throughout the task, the Agent checks whether parallel work would save time or improve quality. It can delegate even one independent task while continuing the main work. It handles simple or strictly sequential tasks directly.
 
 Select ∞ or drag past the last slider position and hold for one second to enable Persistent. Persistent keeps Ultra's parallel delegation and adds independent checks and continued execution. If a check finds gaps, the Agent can send fixes back to the original workers and verify the integrated result again. Moving the slider back selects an ordinary reasoning level.

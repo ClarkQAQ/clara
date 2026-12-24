@@ -444,7 +444,7 @@ func (a *app) install(result operationResult) error {
 	if len(goalMarkers) > 0 {
 		a.goalMarkerSequence = goalMarkers[len(goalMarkers)-1].Sequence
 	}
-	boundary := transcriptBoundaries(meta, a.conv.Store.Compactions(), goalMarkers)
+	boundary := transcriptBoundaries(meta, a.conv.Store.Compactions(), goalMarkers, a.conv.Store.ModelChanges())
 	count := a.conv.Store.TurnCount()
 	a.loadedTurns = count
 	for i := 0; i <= count; i++ {
@@ -1045,15 +1045,18 @@ func (a *app) pane() layout {
 	return view
 }
 
-func modelLabel(meta session.Meta) string {
-	effort := meta.Effort
-	switch meta.RuntimeMode {
+func runtimeLabel(mode, effort string) string {
+	switch mode {
 	case core.Ultra:
-		effort = "Ultra"
+		return "Ultra"
 	case core.Persistent:
-		effort = "Persistent ∞"
+		return "Persistent ∞"
 	}
-	return modelWithProvider(meta, effort)
+	return effort
+}
+
+func modelLabel(meta session.Meta) string {
+	return modelWithProvider(meta, runtimeLabel(meta.RuntimeMode, meta.Effort))
 }
 
 func modelWithProvider(meta session.Meta, effort string) string {

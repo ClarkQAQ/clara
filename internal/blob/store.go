@@ -194,12 +194,13 @@ func (s *ScopedStore) clean(name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if s.kind != Space && !utf8.ValidString(name) {
+	if s.kind == Space || s.kind.isChatOutput() {
+		return name, nil
+	}
+	if !utf8.ValidString(name) {
 		return "", fs.ErrInvalid
 	}
 	switch s.kind {
-	case Space:
-		return name, nil
 	case Instructions, ResidentInstructions:
 		if name == "/" || name == InstructionsPath {
 			return name, nil
@@ -504,7 +505,7 @@ func (s *ScopedStore) writeSource(ctx context.Context, account, name string, sou
 	if name == "/" {
 		return "", fs.ErrPermission
 	}
-	if s.kind == Space {
+	if s.kind == Space || s.kind.isChatOutput() {
 		var staged *StagedContent
 		source, staged, err = s.normalizeSource(ctx, name, source)
 		if err != nil {

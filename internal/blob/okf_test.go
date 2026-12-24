@@ -66,7 +66,7 @@ func TestChatUploadNormalizesOKFAtFinalPath(t *testing.T) {
 	s, _ := testLibrary(t, 0)
 	ctx := t.Context()
 	const name = "book.md"
-	if err := s.Write(ctx, "one", "/"+name, []byte("taken"), 0600, false, false); err != nil {
+	if err := s.Write(ctx, "one", DefaultChatFolder+"/"+name, []byte("taken"), 0600, true, false); err != nil {
 		t.Fatal(err)
 	}
 	const raw = "---\ntitle: stale\ntype: memory\n---\nhello"

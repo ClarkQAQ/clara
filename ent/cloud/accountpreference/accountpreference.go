@@ -28,6 +28,10 @@ const (
 	FieldComposerVersion = "composer_version"
 	// FieldDeleteConversationFiles holds the string denoting the delete_conversation_files field in the database.
 	FieldDeleteConversationFiles = "delete_conversation_files"
+	// FieldChatFolderID holds the string denoting the chat_folder_id field in the database.
+	FieldChatFolderID = "chat_folder_id"
+	// FieldChatFolderVersion holds the string denoting the chat_folder_version field in the database.
+	FieldChatFolderVersion = "chat_folder_version"
 	// FieldLibraryNotificationsRead holds the string denoting the library_notifications_read field in the database.
 	FieldLibraryNotificationsRead = "library_notifications_read"
 	// FieldLocale holds the string denoting the locale field in the database.
@@ -64,6 +68,8 @@ var Columns = []string{
 	FieldComposer,
 	FieldComposerVersion,
 	FieldDeleteConversationFiles,
+	FieldChatFolderID,
+	FieldChatFolderVersion,
 	FieldLibraryNotificationsRead,
 	FieldLocale,
 	FieldLocaleVersion,
@@ -91,6 +97,10 @@ var (
 	DefaultComposerVersion int64
 	// DefaultDeleteConversationFiles holds the default value on creation for the "delete_conversation_files" field.
 	DefaultDeleteConversationFiles bool
+	// DefaultChatFolderID holds the default value on creation for the "chat_folder_id" field.
+	DefaultChatFolderID string
+	// DefaultChatFolderVersion holds the default value on creation for the "chat_folder_version" field.
+	DefaultChatFolderVersion int64
 	// DefaultLibraryNotificationsRead holds the default value on creation for the "library_notifications_read" field.
 	DefaultLibraryNotificationsRead int64
 	// DefaultLocale holds the default value on creation for the "locale" field.
@@ -136,6 +146,16 @@ func ByComposerVersion(opts ...sql.OrderTermOption) OrderOption {
 // ByDeleteConversationFiles orders the results by the delete_conversation_files field.
 func ByDeleteConversationFiles(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDeleteConversationFiles, opts...).ToFunc()
+}
+
+// ByChatFolderID orders the results by the chat_folder_id field.
+func ByChatFolderID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldChatFolderID, opts...).ToFunc()
+}
+
+// ByChatFolderVersion orders the results by the chat_folder_version field.
+func ByChatFolderVersion(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldChatFolderVersion, opts...).ToFunc()
 }
 
 // ByLibraryNotificationsRead orders the results by the library_notifications_read field.

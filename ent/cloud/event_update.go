@@ -127,6 +127,33 @@ func (_u *EventUpdate) AddCreatedAt(v int64) *EventUpdate {
 	return _u
 }
 
+// SetAfterMessageSequence sets the "after_message_sequence" field.
+func (_u *EventUpdate) SetAfterMessageSequence(v int64) *EventUpdate {
+	_u.mutation.ResetAfterMessageSequence()
+	_u.mutation.SetAfterMessageSequence(v)
+	return _u
+}
+
+// SetNillableAfterMessageSequence sets the "after_message_sequence" field if the given value is not nil.
+func (_u *EventUpdate) SetNillableAfterMessageSequence(v *int64) *EventUpdate {
+	if v != nil {
+		_u.SetAfterMessageSequence(*v)
+	}
+	return _u
+}
+
+// AddAfterMessageSequence adds value to the "after_message_sequence" field.
+func (_u *EventUpdate) AddAfterMessageSequence(v int64) *EventUpdate {
+	_u.mutation.AddAfterMessageSequence(v)
+	return _u
+}
+
+// ClearAfterMessageSequence clears the value of the "after_message_sequence" field.
+func (_u *EventUpdate) ClearAfterMessageSequence() *EventUpdate {
+	_u.mutation.ClearAfterMessageSequence()
+	return _u
+}
+
 // SetConversation sets the "conversation" edge to the Conversation entity.
 func (_u *EventUpdate) SetConversation(v *Conversation) *EventUpdate {
 	return _u.SetConversationID(v.ID)
@@ -241,6 +268,15 @@ func (_u *EventUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedCreatedAt(); ok {
 		_spec.AddField(event.FieldCreatedAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AfterMessageSequence(); ok {
+		_spec.SetField(event.FieldAfterMessageSequence, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedAfterMessageSequence(); ok {
+		_spec.AddField(event.FieldAfterMessageSequence, field.TypeInt64, value)
+	}
+	if _u.mutation.AfterMessageSequenceCleared() {
+		_spec.ClearField(event.FieldAfterMessageSequence, field.TypeInt64)
 	}
 	if _u.mutation.ConversationCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -419,6 +455,33 @@ func (_u *EventUpdateOne) AddCreatedAt(v int64) *EventUpdateOne {
 	return _u
 }
 
+// SetAfterMessageSequence sets the "after_message_sequence" field.
+func (_u *EventUpdateOne) SetAfterMessageSequence(v int64) *EventUpdateOne {
+	_u.mutation.ResetAfterMessageSequence()
+	_u.mutation.SetAfterMessageSequence(v)
+	return _u
+}
+
+// SetNillableAfterMessageSequence sets the "after_message_sequence" field if the given value is not nil.
+func (_u *EventUpdateOne) SetNillableAfterMessageSequence(v *int64) *EventUpdateOne {
+	if v != nil {
+		_u.SetAfterMessageSequence(*v)
+	}
+	return _u
+}
+
+// AddAfterMessageSequence adds value to the "after_message_sequence" field.
+func (_u *EventUpdateOne) AddAfterMessageSequence(v int64) *EventUpdateOne {
+	_u.mutation.AddAfterMessageSequence(v)
+	return _u
+}
+
+// ClearAfterMessageSequence clears the value of the "after_message_sequence" field.
+func (_u *EventUpdateOne) ClearAfterMessageSequence() *EventUpdateOne {
+	_u.mutation.ClearAfterMessageSequence()
+	return _u
+}
+
 // SetConversation sets the "conversation" edge to the Conversation entity.
 func (_u *EventUpdateOne) SetConversation(v *Conversation) *EventUpdateOne {
 	return _u.SetConversationID(v.ID)
@@ -563,6 +626,15 @@ func (_u *EventUpdateOne) sqlSave(ctx context.Context) (_node *Event, err error)
 	}
 	if value, ok := _u.mutation.AddedCreatedAt(); ok {
 		_spec.AddField(event.FieldCreatedAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AfterMessageSequence(); ok {
+		_spec.SetField(event.FieldAfterMessageSequence, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedAfterMessageSequence(); ok {
+		_spec.AddField(event.FieldAfterMessageSequence, field.TypeInt64, value)
+	}
+	if _u.mutation.AfterMessageSequenceCleared() {
+		_spec.ClearField(event.FieldAfterMessageSequence, field.TypeInt64)
 	}
 	if _u.mutation.ConversationCleared() {
 		edge := &sqlgraph.EdgeSpec{

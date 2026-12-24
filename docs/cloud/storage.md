@@ -24,7 +24,13 @@ The ordinary library uses the empty namespace. The other namespaces isolate acco
 
 Older live and trashed entries have an empty creator ID because their change history only records the owner. The WebUI uses the owner's name for those entries without writing a creator ID. Deleting a collaborator's account leaves the recorded creator ID on the owner's files, so clients can distinguish those files from entries that never recorded a creator.
 
-Chat uploads and generated files use the ordinary library namespace. `library_hidden` hides unfinished uploads and temporary conversation files from ordinary listings. The Agent resolves `/files/<public-id>/<name>` against the live entry and its grants. A reference records the conversation and submission that use the file. Removing a visible attachment moves the original entry to the library trash. A trash row identifies its subtree by item ID and path hash.
+## Chat attachments
+
+`account_preferences.chat_folder_id` stores the public ID of the selected library folder. The account lock serializes folder creation and filename allocation. On first use Clara reuses or creates `/对话文件` and binds it by ID. If a file occupies that path, Clara adds a numeric suffix to the directory name. Deleting the selected folder or an ancestor clears the binding in the same transaction. Changing this setting leaves existing files in place.
+
+The Agent stages new deliverables under `local:///outputs/` in a namespace scoped to the conversation. Sending one with `file_send` or `message_send` publishes the same node in the account's chat folder. Unsent outputs are discarded when the turn ends unless it can be resumed. Files sent from existing library paths retain their IDs and locations, including in projects.
+
+Chat uploads and published files use the ordinary library namespace. `library_hidden` hides unfinished uploads and temporary conversation files from ordinary listings. Clara resolves the destination again when the upload is sent or the temporary conversation is saved. The Agent resolves `/files/<public-id>/<name>` against the live entry and its grants. A reference records the conversation and submission that use the file. Removing a visible attachment moves the original entry to the library trash. A trash row identifies its subtree by item ID and path hash.
 
 ## Account language and home greetings
 

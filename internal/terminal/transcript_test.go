@@ -127,7 +127,7 @@ func TestForkBoundarySeparatesInheritedAndNewMarkers(t *testing.T) {
 	}, []session.CompactionMarker{marker(1, false, 1300), marker(2, false, 2300), marker(2, true, 3300), marker(3, false, 4300)}, []session.GoalMarker{
 		{AfterTurn: 2, Cell: session.Cell{Kind: session.GoalUpdatedKind, Text: "Goal completed"}},
 		{AfterTurn: 2, AfterFork: true, Cell: session.Cell{Kind: session.GoalUpdatedKind, Text: "Goal started"}},
-	})
+	}, nil)
 	for i, want := range [][]string{
 		nil,
 		{"Context compacted · 1s"},
@@ -143,7 +143,7 @@ func TestForkBoundarySeparatesInheritedAndNewMarkers(t *testing.T) {
 			t.Fatalf("boundary %d = %v, want %v", i, labels, want)
 		}
 	}
-	legacy := transcriptBoundaries(session.Meta{Parent: "session_legacy"}, nil, nil)
+	legacy := transcriptBoundaries(session.Meta{Parent: "session_legacy"}, nil, nil, nil)
 	if got := legacy(0); len(got) != 1 || got[0].Kind != threadForkedKind || got[0].Text != "session_legacy" {
 		t.Fatalf("legacy branch lost source: %+v", got)
 	}

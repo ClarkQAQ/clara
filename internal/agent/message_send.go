@@ -175,6 +175,8 @@ func (s *Service) inspectSticker(ctx context.Context, account, owner string, sou
 		})
 	case source.scope == blob.Space:
 		content, err = s.Blobs.ChatWorkspace(owner).DownloadMetadata(ctx, account, source.path)
+	case source.scope == blob.ChatOutputs(owner):
+		content, err = s.Blobs.Scope(source.scope).DownloadMetadata(ctx, account, source.path)
 	default:
 		return ErrInvalid
 	}
@@ -193,7 +195,7 @@ func (s *Service) inspectSticker(ctx context.Context, account, owner string, sou
 	return nil
 }
 
-func outputSource(name string) (outputAttachment, error) {
+func outputSource(owner, name string) (outputAttachment, error) {
 	target, err := agentfs.ResolveWorkspace(name, agentfs.DefaultCwd, "")
 	if err != nil || target.Scheme != "local" || name == "" {
 		return outputAttachment{}, ErrInvalid
@@ -204,7 +206,9 @@ func outputSource(name string) (outputAttachment, error) {
 	if share, relative, ok := agentfs.SharedPath(target.Path); ok {
 		return outputAttachment{scope: blob.Space, path: relative, share: share}, nil
 	}
-	workspace := agentfs.Namespace{WorkspaceOptions: agentfs.WorkspaceOptions{ResidentInstructions: true}}
+	workspace := agentfs.Namespace{WorkspaceOptions: agentfs.WorkspaceOptions{
+		ResidentInstructions: true, ConversationFiles: &agentfs.ConversationFileAccess{ConversationID: owner},
+	}}
 	scope, location, ok := workspace.AccountPath(target.Path)
 	if !ok || location == "/" {
 		return outputAttachment{}, ErrInvalid
@@ -265,7 +269,7 @@ func (r *ResidentRuntime) sendOutput(ctx context.Context, account, owner, run, c
 	sources := make([]outputAttachment, 0, len(in.Attachments))
 	var shares []string
 	for _, attachment := range in.Attachments {
-		source, err := outputSource(attachment.Path)
+		source, err := outputSource(owner, attachment.Path)
 		if err != nil {
 			return result, err
 		}
@@ -374,6 +378,9 @@ func (r *ResidentRuntime) sendOutput(ctx context.Context, account, owner, run, c
 				return err
 			}
 			files[i].Path = ref.Path
+			if source.scope == blob.ChatOutputs(owner) {
+				files[i].Name = ref.Name
+			}
 			if files[i].SendType == wire.AttachmentSticker {
 				if ref.Directory {
 					return fmt.Errorf("%w: sticker source must be an image", ErrInvalid)

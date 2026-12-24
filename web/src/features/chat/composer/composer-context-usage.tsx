@@ -147,7 +147,7 @@ export function ComposerContextUsage({ conversation, choice, homeLimit, revision
           setOpen('pinned')
         }
       }}><span className="composer-context-ring" aria-hidden="true" /></button>
-    <div ref={panel} id={id} role="region" aria-label={label} className="composer-context-popover" popover="manual"
+    <div ref={panel} id={id} role="region" tabIndex={-1} aria-label={label} className="composer-context-popover" popover="manual"
       onPointerEnter={() => window.clearTimeout(timer.current)}>
       <div className="composer-context-heading"><strong>{label}</strong><span>{used === undefined ? '—' : t('chat.usage.approx', { amount: tokens(used) })} / {tokens(limit)}</span></div>
       {ratio !== undefined && <>

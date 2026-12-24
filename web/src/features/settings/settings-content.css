@@ -73,3 +73,10 @@
 .settings-content .setting-row > input {
   max-width: 100%;
 }
+.chat-folder-setting .settings-row-text { flex-basis: auto; }
+.chat-folder-setting .settings-row-controls { max-width: 62%; }
+.chat-folder-setting .dialog-header-actions { display: flex; gap: 4px; }
+.chat-folder-setting .node-crumbs button { white-space: normal; overflow-wrap: anywhere; text-align: start; }
+.chat-folder-path { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+.chat-folder-path svg { flex: none; width: 16px; height: 16px; }
+.chat-folder-path span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

@@ -191,15 +191,20 @@ func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTim
 				turn.ContinueSequence = continueSequence
 			}
 		}
+		changes, err := timelineModelChanges(ctx, tx, req, rows, msg.HasOlder)
+		if err != nil {
+			return err
+		}
 		if includeActive {
 			operations, err := contextRetryEvents(ctx, tx, id, msg.ContextOperations)
 			if err != nil {
 				return err
 			}
-			if len(operations) > 0 {
-				msg.Process = append(msg.Process, operations...)
-				slices.SortFunc(msg.Process, func(a, b *v1.Event) int { return cmp.Compare(a.Sequence, b.Sequence) })
-			}
+			changes = append(changes, operations...)
+		}
+		if len(changes) > 0 {
+			msg.Process = append(msg.Process, changes...)
+			slices.SortFunc(msg.Process, func(a, b *v1.Event) int { return cmp.Compare(a.Sequence, b.Sequence) })
 		}
 		if selected.Kind == conversation.KindOrdinary {
 			for _, turn := range turns {
@@ -210,6 +215,30 @@ func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTim
 		return err
 	})
 	return msg, err
+}
+
+func timelineModelChanges(ctx context.Context, tx *ent.Tx, req *v1.GetTimelineRequest, page []*ent.Message, hasOlder bool) ([]*v1.Event, error) {
+	start := int64(0)
+	if hasOlder || req.After != 0 {
+		if len(page) == 0 {
+			return nil, nil
+		}
+		start = page[0].ID
+	}
+	// Use the next page's boundary, since regenerating a reply can remove the preceding message.
+	query := tx.Event.Query().Where(event.ConversationIDEQ(req.Id), event.KindEQ(agent.ModelSelectionChanged), event.AfterMessageSequenceGTE(start))
+	if req.Before != 0 {
+		query.Where(event.AfterMessageSequenceLT(req.Before))
+	}
+	rows, err := query.All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	changes := make([]*v1.Event, 0, len(rows))
+	for _, row := range rows {
+		changes = append(changes, asEvent(row))
+	}
+	return changes, nil
 }
 
 // Older retries could move the input to a new run while leaving its attachments on the old run.

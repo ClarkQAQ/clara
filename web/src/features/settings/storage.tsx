@@ -1,5 +1,11 @@
+import { useEffect, useState } from 'react'
+import { Code, ConnectError } from '@connectrpc/connect'
+import type { Preferences } from '../../rpc/cloud/v1/preferences_pb'
+import { api } from '../../shared/api/api'
 import { t } from '../../shared/i18n'
 import { SettingRow, SettingsGroup } from '../../shared/ui/forms/settings-components'
+import { ChevronRightIcon, FolderIcon } from '../../shared/ui/openai-icons'
+import { LibraryDestination } from '../library/browser/library-destination'
 import { useStorageUsage } from '../library/storage-usage'
 
 export function Storage({openFiles, report}: {openFiles: () => void; report: (reason: unknown) => void}) {
@@ -17,6 +23,53 @@ export function Storage({openFiles, report}: {openFiles: () => void; report: (re
       <SettingRow label={t('settings.files')}>
         <button type="button" className="chip" aria-label={t('settings.openFiles')} onClick={openFiles}>{t('common.open')}</button>
       </SettingRow>
+      <ChatFolderSetting report={report} />
     </SettingsGroup>
   </div>
+}
+
+function ChatFolderSetting({report}: {report: (reason: unknown) => void}) {
+  const [settings, setSettings] = useState<Preferences>()
+  const [open, setOpen] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [retry, setRetry] = useState(0)
+  const label = t('settings.chatFolder')
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const {signal} = controller
+    setFailed(false)
+    void api.getPreferences({}, {signal}).then(({preferences}) => {
+      if (!signal.aborted) setSettings(preferences)
+    }).catch(reason => {
+      if (signal.aborted) return
+      setFailed(true)
+      report(reason)
+    })
+    return () => controller.abort()
+  }, [report, retry])
+
+  async function select(folderId: string) {
+    if (!settings) return
+    try {
+      const {preferences} = await api.updateChatFolder({folderId, version: settings.chatFolderVersion})
+      setSettings(preferences)
+    } catch (reason) {
+      if (ConnectError.from(reason).code === Code.Aborted) setRetry(value => value + 1)
+      throw reason
+    }
+  }
+
+  const close = () => setOpen(false)
+  return <SettingRow label={label} className="chat-folder-setting">
+    {failed ? <button type="button" className="chip" onClick={() => setRetry(value => value + 1)}>{t('common.retry')}</button> :
+      <button type="button" className="chip chat-folder-path" aria-haspopup="dialog" title={settings?.chatFolderPath}
+        aria-label={[label, settings?.chatFolderPath].join(' ')} disabled={!settings} onClick={() => setOpen(true)}>
+        <FolderIcon aria-hidden="true" />
+        <span>{settings?.chatFolderPath ?? '—'}</span>
+        <ChevronRightIcon aria-hidden="true" />
+      </button>}
+    {open && settings && <LibraryDestination action={{mode: 'choose', title: label, current: settings.chatFolderId, select}}
+      close={close} saved={close} />}
+  </SettingRow>
 }
