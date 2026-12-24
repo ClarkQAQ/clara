@@ -120,9 +120,6 @@ func (s *Service) SetPresentation(ctx context.Context, account, conversation str
 		if err := s.recordPersonalAgentNameChange(ctx, tx, out, previous.Title); err != nil {
 			return err
 		}
-		if err := s.recordModelChange(ctx, tx, &previous, conversationSelection(out), false); err != nil {
-			return err
-		}
 		if previous.Title != out.Title || previous.Color != out.Color || previous.Pinned != out.Pinned ||
 			previous.RuntimeMode != out.RuntimeMode || previous.ModelAlias != out.ModelAlias || previous.ReasoningEffort != out.ReasoningEffort || previous.AvatarPath != out.AvatarPath {
 			store.MarkChangeAfterCommit(ctx, tx)

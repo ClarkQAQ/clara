@@ -16,7 +16,7 @@ The terminal, CLI, ACP and foreground device process share one login per Clara C
 
 Each model option identifies one provider and a complete alias. Treat its option value as opaque. The `dev.claracode/` metadata fields include `provider`, `model`, `contextWindow`, `maxOutputTokens`, `inputModalities` and `images`. Use `session/set_config_option` for session-only changes to `model`, `agent_effort`, `plan_effort` and `runtime_mode`. Choosing a model and saving a default are separate operations.
 
-Clients advertising `dev.claracode/extensions` version 1 receive selection changes in `session_info_update` under `_meta["dev.claracode/modelChange"]`. Each change carries the `previous` and `current` selections and the number of preceding turns in `afterTurn`. At a fork boundary, `afterFork` places a change after the fork divider. The `_dev.claracode/session/history` response includes the page's changes in `modelChanges` in display order.
+Clients advertising `dev.claracode/extensions` version 1 receive a selection change when a new prompt starts with different settings from the previous prompt. The change arrives in `session_info_update` under `_meta["dev.claracode/modelChange"]`. Each change carries the `previous` and `current` selections, the submitted `turnId` and the number of preceding turns in `afterTurn`. At a fork boundary, `afterFork` places a change after the fork divider. The `_dev.claracode/session/history` response includes the page's changes in `modelChanges` in display order.
 
 These clients can use two additional methods.
 

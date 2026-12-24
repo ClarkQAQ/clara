@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	ent "clara/ent/cloud"
+	"clara/ent/cloud/run"
 	"clara/internal/agent"
 	"clara/internal/relay"
 	v1 "clara/internal/rpc/cloud/v1"
@@ -39,6 +40,16 @@ func TestTimelineModelChanges(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
+		send := func(text string) {
+			t.Helper()
+			sent, err := client.SendMessage(ctx, preferenceRequest(&v1.SendMessageRequest{Id: chat.ID, RequestId: text, Text: text}, token))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := db.Run.UpdateOneID(sent.Msg.TurnId).SetState(run.StateCompleted).Exec(ctx); err != nil {
+				t.Fatal(err)
+			}
+		}
 		page := func(before int64) *v1.GetTimelineResponse {
 			t.Helper()
 			result, err := client.GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: chat.ID, Before: before}, token))
@@ -47,67 +58,85 @@ func TestTimelineModelChanges(t *testing.T) {
 			}
 			return result.Msg
 		}
-		update("first", "", "")
 		update("first", "", "ultra")
-		empty := page(0)
-		if len(empty.Messages) != 0 || len(empty.Process) != 1 || empty.Process[0].GetModelChange().GetCurrent().GetRuntimeMode() != "ultra" {
-			t.Fatalf("wrong initial markers: %v", empty)
+		send("start")
+		initial := page(0)
+		// An older session can end with picker changes that the user never sent.
+		legacy := func(after int64, body string) {
+			t.Helper()
+			if err := db.Event.Create().SetConversationID(chat.ID).SetKind(agent.ModelSelectionChanged).
+				SetTurnID("").SetAfterMessageSequence(after).SetCreatedAt(1).SetBody(body).Exec(ctx); err != nil {
+				t.Fatal(err)
+			}
 		}
-		seedUserMessages(t, ctx, db.Message, chat.ID, "early-", "Before", 1, 0)
-		update("first", "max", "")
+		if err := db.Message.UpdateOneID(initial.Messages[0].Sequence).ClearModelSelection().Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		legacy(initial.Messages[0].Sequence, `{"Previous":{"Alias":"first","RuntimeMode":"ultra"},"Current":{"Alias":"second","Effort":"high"}}`)
+		if unsent := page(0); len(unsent.Process) != 0 {
+			t.Fatalf("unsent legacy change: %v", unsent.Process)
+		}
+		update("second", "high", "")
+		update("first", "", "ultra")
+		send("unchanged")
+		before := page(0)
+		if len(initial.Process) != 0 || len(before.Process) != 0 {
+			t.Fatalf("initial or reverted selection was recorded: %v, %v", initial.Process, before.Process)
+		}
+		legacy(before.Messages[1].Sequence, `{"Previous":{"Alias":"first","RuntimeMode":"ultra"},"Current":{"Alias":"first","Effort":"low"}}`)
+		legacy(before.Messages[1].Sequence, `{"Previous":{"Alias":"first","Effort":"low"},"Current":{"Alias":"first","Effort":"medium"}}`)
+		before = page(0)
+		update("first", "low", "")
 		update("first", "max", "")
 		if _, err := app.Agents.SetPresentation(ctx, "one", chat.ID, agent.Presentation{Effort: new("invalid")}); err == nil {
 			t.Fatal("invalid effort was accepted")
 		}
-		seedUserMessages(t, ctx, db.Message, chat.ID, "recent-", "After", timelinePageSize, 1)
+		if _, err := app.Agents.Submit(ctx, "one", chat.ID, agent.SubmitInput{Text: ""}); err == nil {
+			t.Fatal("empty message was accepted")
+		}
+		if unsent := page(0); unsent.Cursor != before.Cursor || len(unsent.Process) != 0 {
+			t.Fatalf("unsent changes reached the timeline: %v", unsent.Process)
+		}
+		send("max")
+		// Put the next change at the start of the newest page.
 		update("second", "", "")
-		update("second", "", "persistent")
+		update("second", "low", "")
+		update("second", "high", "")
+		send("second")
+		seedUserMessages(t, ctx, db.Message, chat.ID, "recent-", "After", timelinePageSize-1, 1)
 		latest := page(0)
-		if len(latest.Messages) != timelinePageSize || !latest.HasOlder || len(latest.Process) != 2 {
-			t.Fatalf("unexpected newest page: %v", latest)
+		if len(latest.Messages) != timelinePageSize || !latest.HasOlder || len(latest.Process) != 1 {
+			t.Fatalf("unexpected newest page: %v", latest.Process)
 		}
 		older := page(latest.Messages[0].Sequence)
-		if len(older.Messages) != 1 || len(older.Process) != 2 || older.HasOlder {
+		if len(older.Messages) != 3 || len(older.Process) != 1 || older.HasOlder {
 			t.Fatalf("unexpected older page: %v", older)
 		}
-		effort := older.Process[1].ModelChange
+		effort := older.Process[0].ModelChange
 		if effort.GetPrevious().GetRuntimeMode() != "ultra" || effort.GetCurrent().GetEffort() != "max" ||
-			effort.AfterMessageSequence != older.Messages[0].Sequence || effort.CreatedAt == 0 {
+			effort.AfterMessageSequence != older.Messages[1].Sequence || effort.CreatedAt == 0 {
 			t.Fatalf("misplaced effort change: %v", effort)
 		}
 		change := latest.Process[0].ModelChange
 		if change.GetPrevious().GetAlias() != "first" || change.GetCurrent().GetAlias() != "second" ||
-			change.AfterMessageSequence != latest.Messages[timelinePageSize-1].Sequence || latest.Process[1].GetModelChange().GetCurrent().GetRuntimeMode() != "persistent" {
-			t.Fatalf("model changes out of order: %v", latest.Process)
+			change.GetPrevious().GetEffort() != "max" || change.GetCurrent().GetEffort() != "high" ||
+			change.AfterMessageSequence != older.Messages[2].Sequence {
+			t.Fatalf("wrong final selection: %v", change)
 		}
-		cursor := empty.Cursor
+		cursor := before.Cursor
 		var streamed []*v1.Event
 		if err := app.drainTimelineEvents(ctx, "one", chat.ID, &cursor, func(e *v1.Event) error {
-			streamed = append(streamed, e)
+			if e.Kind == agent.ModelSelectionChanged {
+				streamed = append(streamed, e)
+			}
 			return nil
-		}); err != nil || cursor != latest.Cursor || len(streamed) != 3 {
+		}); err != nil || cursor != latest.Cursor || len(streamed) != 2 {
 			t.Fatalf("streamed changes: %v, %v", streamed, err)
 		}
-		for i, event := range []*v1.Event{older.Process[1], latest.Process[0], latest.Process[1]} {
-			if event.Kind != agent.ModelSelectionChanged || event.TurnId != "" || !proto.Equal(event, streamed[i]) {
+		for i, event := range []*v1.Event{older.Process[0], latest.Process[0]} {
+			if event.TurnId != "" || !proto.Equal(event, streamed[i]) {
 				t.Fatalf("snapshot %v differs from streamed marker %v", event, streamed[i])
 			}
-		}
-		branch, err := app.Agents.Branch(ctx, "one", chat.ID, "", "")
-		if err != nil {
-			t.Fatal(err)
-		}
-		chat = branch
-		update("first", "", "persistent")
-		tip := page(0)
-		if len(tip.Process) != 3 || !tip.Process[0].GetModelChange().GetInherited() || !tip.Process[1].GetModelChange().GetInherited() ||
-			tip.Process[2].GetModelChange().GetInherited() || tip.Process[0].ModelChange.AfterMessageSequence != branch.BranchAfterMessageSequence {
-			t.Fatalf("invalid branch boundary: %v", tip.Process)
-		}
-		prefix := page(tip.Messages[0].Sequence)
-		if len(prefix.Process) != 2 || prefix.Process[0].GetModelChange().GetAfterMessageSequence() != 0 ||
-			prefix.Process[1].GetModelChange().GetAfterMessageSequence() != prefix.Messages[0].Sequence {
-			t.Fatalf("inherited changes have the wrong positions: %v", prefix.Process)
 		}
 	})
 }

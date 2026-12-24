@@ -19,6 +19,21 @@ type acpContextClient struct{ sdk.Client }
 
 func (acpContextClient) SessionUpdate(context.Context, sdk.SessionNotification) error { return nil }
 
+type modelChangeClient struct {
+	acpContextClient
+	changes chan any
+}
+
+func (c modelChangeClient) SessionUpdate(_ context.Context, n sdk.SessionNotification) error {
+	if info := n.Update.SessionInfoUpdate; info != nil && info.Meta[wire.ModelChangeKey] != nil {
+		select {
+		case c.changes <- info.Meta[wire.ModelChangeKey]:
+		default:
+		}
+	}
+	return nil
+}
+
 func TestACPConversationSearchContextAndFold(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
@@ -42,7 +57,8 @@ func TestACPConversationSearchContextAndFold(t *testing.T) {
 		_ = cmd.Wait()
 	}()
 
-	client := sdk.NewClientSideConnection(acpContextClient{}, input, output)
+	updates := modelChangeClient{changes: make(chan any, 1)}
+	client := sdk.NewClientSideConnection(updates, input, output)
 	initialize, err := client.Initialize(ctx, sdk.InitializeRequest{
 		ProtocolVersion: sdk.ProtocolVersionNumber,
 		ClientCapabilities: sdk.ClientCapabilities{Meta: map[string]any{
@@ -144,8 +160,34 @@ func TestACPConversationSearchContextAndFold(t *testing.T) {
 		t.Fatalf("fold changed the saved transcript: %+v", retained)
 	}
 
+	for _, mode := range []sdk.SessionConfigValueId{"persistent", "ultra"} {
+		_, err := client.SetSessionConfigOption(ctx, sdk.SetSessionConfigOptionRequest{ValueId: &sdk.SetSessionConfigOptionValueId{
+			SessionId: session.SessionId, ConfigId: "runtime_mode", Value: mode,
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	historyReq := wire.Request{SessionID: req.SessionID, Before: -1}
+	var history wire.History
+	extension("session/history", historyReq, &history)
+	if len(history.ModelChanges) != 0 || len(updates.changes) != 0 {
+		t.Fatal("unsent selection appeared in the transcript")
+	}
 	const next = "Continue after folding"
 	prompt(next)
+	extension("session/history", historyReq, &history)
+	select {
+	case value := <-updates.changes:
+		raw, err := json.Marshal(value)
+		var live wire.ModelChange
+		if err != nil || json.Unmarshal(raw, &live) != nil || live.Previous.RuntimeMode != "" || live.Current.RuntimeMode != "ultra" ||
+			live.AfterTurn != 2 || len(history.ModelChanges) != 1 || history.ModelChanges[0] != live || live.TurnID != history.Turns[2].ID {
+			t.Fatalf("unexpected selection update: %s, history: %+v", raw, history.ModelChanges)
+		}
+	case <-ctx.Done():
+		t.Fatal("missing selection update after sending")
+	}
 	var resumed wire.ContextSnapshot
 	extension("session/context", req, &resumed)
 	if !hasText(resumed, "Demo response: "+next) {

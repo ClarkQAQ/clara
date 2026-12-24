@@ -110,8 +110,8 @@ func HistoryPage(ctx context.Context, home, id string, before int) (HistoryMeta,
 		meta.adoptLegacyPlan(turns[0])
 	}
 	start := before - len(turns)
-	for _, change := range row.ModelChanges {
-		if change.AfterTurn <= before && (change.AfterTurn > start || start == 0) {
+	for _, change := range sentModelChanges(row.ModelChanges, count) {
+		if change.AfterTurn >= start && (change.AfterTurn < before || change.AfterTurn == count && before == count) {
 			meta.ModelChanges = append(meta.ModelChanges, change)
 		}
 	}

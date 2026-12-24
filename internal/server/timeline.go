@@ -110,11 +110,14 @@ func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTim
 				messageTurns = append(messageTurns, value.TurnId)
 			}
 		}
+		var preceding int64
 		if len(rows) != 0 {
-			msg.HasOlder, err = tx.Message.Query().Where(message.ConversationIDEQ(id), message.IDLT(rows[0].ID)).Exist(ctx)
-			if err != nil {
+			preceding, err = tx.Message.Query().Where(message.ConversationIDEQ(id), message.IDLT(rows[0].ID)).
+				Order(ent.Desc(message.FieldID)).FirstID(ctx)
+			if err != nil && !ent.IsNotFound(err) {
 				return err
 			}
+			msg.HasOlder = preceding != 0
 		}
 		msg.Cursor, err = latestTimelineSequence(ctx, tx, event.ConversationIDEQ(id))
 		if err != nil {
@@ -191,7 +194,7 @@ func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTim
 				turn.ContinueSequence = continueSequence
 			}
 		}
-		changes, err := timelineModelChanges(ctx, tx, req, rows, msg.HasOlder)
+		changes, err := timelineModelChanges(ctx, tx, id, rows, preceding)
 		if err != nil {
 			return err
 		}
@@ -217,26 +220,31 @@ func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTim
 	return msg, err
 }
 
-func timelineModelChanges(ctx context.Context, tx *ent.Tx, req *v1.GetTimelineRequest, page []*ent.Message, hasOlder bool) ([]*v1.Event, error) {
-	start := int64(0)
-	if hasOlder || req.After != 0 {
-		if len(page) == 0 {
-			return nil, nil
-		}
-		start = page[0].ID
+func timelineModelChanges(ctx context.Context, tx *ent.Tx, id string, page []*ent.Message, preceding int64) ([]*v1.Event, error) {
+	if len(page) == 0 {
+		return nil, nil
 	}
-	// Use the next page's boundary, since regenerating a reply can remove the preceding message.
-	query := tx.Event.Query().Where(event.ConversationIDEQ(req.Id), event.KindEQ(agent.ModelSelectionChanged), event.AfterMessageSequenceGTE(start))
-	if req.Before != 0 {
-		query.Where(event.AfterMessageSequenceLT(req.Before))
-	}
-	rows, err := query.All(ctx)
+	// A divider belongs to the page containing the submitted message, even at a page boundary.
+	rows, err := agent.SentModelChanges(ctx, tx, id, preceding, page[len(page)-1].ID)
 	if err != nil {
 		return nil, err
 	}
 	changes := make([]*v1.Event, 0, len(rows))
 	for _, row := range rows {
-		changes = append(changes, asEvent(row))
+		for page[0].ID <= row.AfterMessageSequence {
+			page = page[1:]
+		}
+		input := page[0]
+		if input.Role != "user" || input.SendKey != "" {
+			continue
+		}
+		// An older picker event can precede a message sent after reverting the choice.
+		change := asEvent(row)
+		current := asModelSelection(change.GetModelChange().GetCurrent())
+		if current == nil || input.ModelSelection != nil && *current != *input.ModelSelection {
+			continue
+		}
+		changes = append(changes, change)
 	}
 	return changes, nil
 }

@@ -3,6 +3,11 @@ package composer
 
 import "strings"
 
+type ModelSelection struct {
+	Alias, Effort string
+	RuntimeMode   string `json:",omitempty"`
+}
+
 type Content struct {
 	Parts []Part `json:"parts"`
 }

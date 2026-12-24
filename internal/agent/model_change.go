@@ -3,15 +3,20 @@ package agent
 import (
 	"cmp"
 	"context"
-	"errors"
+	"encoding/json"
 
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/event"
-	"clara/internal/relay"
+	"clara/ent/cloud/message"
+	"clara/ent/cloud/run"
+	"clara/ent/cloud/submission"
+	"clara/internal/composer"
 	store "clara/internal/store/cloud"
 )
 
 const ModelSelectionChanged = "model.selection"
+
+type ModelSelection = composer.ModelSelection
 
 type ModelChange struct {
 	Previous  ModelSelection
@@ -23,48 +28,99 @@ func conversationSelection(chat *ent.Conversation) ModelSelection {
 	return ModelSelection{Alias: chat.ModelAlias, Effort: chat.ReasoningEffort, RuntimeMode: chat.RuntimeMode}
 }
 
-func (s *Service) recordModelChange(ctx context.Context, tx *ent.Tx, chat *ent.Conversation, next ModelSelection, submitted bool) error {
-	previous := conversationSelection(chat)
-	if previous == next {
-		return nil
-	}
-	sequence, err := latestMessageSequence(ctx, tx.Client(), chat.ID)
-	// A selection sent with the first prompt initializes the conversation.
-	if err != nil || (submitted && sequence == 0) {
-		return err
-	}
-	if s.SelectModel != nil && (previous.Alias == "" || next.Alias == "") {
-		fallback, err := s.SelectModel(ctx, tx, chat.AccountID, "", "")
-		if err != nil && !errors.Is(err, relay.ErrModel) {
-			return err
-		}
-		previous.Alias = cmp.Or(previous.Alias, fallback)
-		next.Alias = cmp.Or(next.Alias, fallback)
-	}
-	if previous.Alias == next.Alias && cmp.Or(previous.RuntimeMode, previous.Effort) == cmp.Or(next.RuntimeMode, next.Effort) {
-		return nil
-	}
-	_, err = s.DB.AppendTimeline(ctx, tx, store.TimelineEvent{
-		ConversationID: chat.ID, Kind: ModelSelectionChanged, AfterMessageSequence: &sequence,
-		Body: promptJSON(ModelChange{Previous: previous, Current: next}), CreatedAt: now(),
-	})
-	return err
-}
-
-func (s *Service) saveSubmittedSelection(ctx context.Context, tx *ent.Tx, chat *ent.Conversation, next ModelSelection) error {
+func saveSubmittedSelection(ctx context.Context, tx *ent.Tx, chat *ent.Conversation, next ModelSelection) error {
 	if conversationSelection(chat) == next {
 		return nil
-	}
-	if err := s.recordModelChange(ctx, tx, chat, next, true); err != nil {
-		return err
 	}
 	return tx.Conversation.UpdateOneID(chat.ID).SetModelAlias(next.Alias).SetReasoningEffort(next.Effort).SetRuntimeMode(next.RuntimeMode).Exec(ctx)
 }
 
-func branchModelChanges(ctx context.Context, tx *ent.Tx, source string, through int64) ([]*ent.Event, error) {
-	query := tx.Event.Query().Where(event.ConversationIDEQ(source), event.KindEQ(ModelSelectionChanged), event.AfterMessageSequenceNotNil())
-	if through != 0 {
-		query.Where(event.AfterMessageSequenceLT(through))
+func lastSentSelection(ctx context.Context, tx *ent.Tx, conversation string) (*ModelSelection, error) {
+	last, err := tx.Message.Query().Where(message.ConversationIDEQ(conversation), message.RoleEQ("user"), message.SendKeyEQ("")).
+		Order(ent.Desc(message.FieldID)).Select(message.FieldModelSelection, message.FieldKey, message.FieldTurnID).First(ctx)
+	if ent.IsNotFound(err) {
+		return nil, nil
 	}
-	return query.Order(ent.Asc(event.FieldAfterMessageSequence, event.FieldID)).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if last.ModelSelection != nil {
+		return last.ModelSelection, nil
+	}
+	// Older messages kept the sent selection only on the submission or run.
+	item, err := tx.Submission.Query().Where(submission.KeyEQ(last.Key)).
+		Select(submission.FieldModelAlias, submission.FieldReasoningEffort, submission.FieldRuntimeMode).Only(ctx)
+	if err == nil {
+		return &ModelSelection{Alias: item.ModelAlias, Effort: item.ReasoningEffort, RuntimeMode: item.RuntimeMode}, nil
+	}
+	if !ent.IsNotFound(err) {
+		return nil, err
+	}
+	if last.TurnID == "" {
+		return nil, nil
+	}
+	turn, err := tx.Run.Query().Where(run.IDEQ(last.TurnID)).Select(run.FieldModelAlias, run.FieldReasoningEffort, run.FieldRuntimeMode).Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &ModelSelection{Alias: turn.ModelAlias, Effort: turn.ReasoningEffort, RuntimeMode: turn.RuntimeMode}, nil
+}
+
+// Compare sent inputs in transcript order, including queued messages when they become visible.
+func (s *Service) prepareUserMessage(ctx context.Context, tx *ent.Tx, create *ent.MessageCreate, conversation string, next ModelSelection) error {
+	create.SetModelSelection(&next)
+	previous, err := lastSentSelection(ctx, tx, conversation)
+	if err != nil || previous == nil {
+		return err
+	}
+	if previous.Alias == next.Alias && cmp.Or(previous.RuntimeMode, previous.Effort) == cmp.Or(next.RuntimeMode, next.Effort) {
+		return nil
+	}
+	sequence, err := latestMessageSequence(ctx, tx.Client(), conversation)
+	if err != nil {
+		return err
+	}
+	_, err = s.DB.AppendTimeline(ctx, tx, store.TimelineEvent{
+		ConversationID: conversation, Kind: ModelSelectionChanged, AfterMessageSequence: &sequence,
+		Body: promptJSON(ModelChange{Previous: *previous, Current: next}), CreatedAt: now(),
+	})
+	return err
+}
+
+// SentModelChanges also folds older picker events at one position into a single change.
+func SentModelChanges(ctx context.Context, tx *ent.Tx, conversation string, preceding, through int64) ([]*ent.Event, error) {
+	rows, err := tx.Event.Query().Where(event.ConversationIDEQ(conversation), event.KindEQ(ModelSelectionChanged),
+		event.AfterMessageSequenceGTE(max(preceding, 1)), event.AfterMessageSequenceLT(through)).
+		Order(ent.Asc(event.FieldAfterMessageSequence, event.FieldID)).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	changes := rows[:0]
+	for i := 0; i < len(rows); {
+		first := rows[i]
+		i++
+		for i < len(rows) && rows[i].AfterMessageSequence == first.AfterMessageSequence {
+			i++
+		}
+		last := rows[i-1]
+		if first != last {
+			var start, end ModelChange
+			if err := json.Unmarshal([]byte(first.Body), &start); err != nil {
+				return nil, err
+			}
+			if err := json.Unmarshal([]byte(last.Body), &end); err != nil {
+				return nil, err
+			}
+			end.Previous = start.Previous
+			if end.Previous == end.Current {
+				continue
+			}
+			last.Body = promptJSON(end)
+		}
+		changes = append(changes, last)
+	}
+	return changes, nil
 }

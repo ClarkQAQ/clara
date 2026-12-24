@@ -33,7 +33,7 @@ When `DATABASE_URL` is empty, the service uses `DATA_ROOT/db.sqlite3` with WAL e
 
 ## Runtime modes
 
-When you change the model or reasoning effort in an open conversation, a divider shows the previous and new values. If both change, each gets its own divider. These entries stay in the timeline and take up no model context.
+When you send a message, a divider above it shows any change in model or reasoning effort since your previous message. The first message establishes the initial selection. Adjusting the picker or switching back before sending adds no divider. If both values change, each gets its own divider. These entries stay in the timeline and take up no model context.
 
 Open the model picker in an ordinary conversation. The last slider position selects Ultra. Throughout the task, the Agent checks whether parallel work would save time or improve quality. It can delegate even one independent task while continuing the main work. It handles simple or strictly sequential tasks directly.
 
