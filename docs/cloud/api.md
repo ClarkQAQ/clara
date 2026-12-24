@@ -1,62 +1,101 @@
-# Cloud HTTP and Connect APIs
+# Build a Clara Cloud client
 
-After starting the service, open [RapiDoc](http://127.0.0.1:8080/api/rpc/swagger/) to inspect the [Swagger JSON](http://127.0.0.1:8080/api/rpc/swagger/api.json) and try unary Connect RPCs. Call `Login` for a session token, then enter the full `Bearer <session-token>` value in the authorization field. Administrative APIs require an administrator session. Each account has one model relay API key. Copy the key and the base URL (`<origin>/api/v1`) from **Settings → Security**. You can also retrieve the key with `GetAPIKey`. By default, `GetAPIKey` replaces a digest-only key and returns the new key. Set `readOnly` to `true` to preserve the existing key and receive only its metadata when the token is unavailable.
+Start [Cloud](README.md) and choose the interface that matches your client. Substitute your server's origin for `http://localhost:8080` throughout.
 
-Open [docs/api.http](../api.http) in an editor that supports HTTP request files. Enter a local test account's email and password, run `Login`, and copy the returned `token` into `@token`. Use `GetAuthMethods` to verify anonymous access and `GetAccount` to verify the session. Use a Connect client for streaming methods. Each method documents its cursors and response events.
+| Interface | Base path | Credential |
+| --- | --- | --- |
+| Web app and administration | `/api/rpc/cloud.v1.<Service>/<Method>` | Session from `Login`, with administrator role for admin calls |
+| Library, transfers and archive jobs | `/api/library` and `/api/transfers` | Account session |
+| Public model gateway | `/api/v1` | Account API key from **Settings → Security** |
+| Clara Code | `/api/desktop` | [Desktop sign-in](#clara-code-sign-in) token |
+| HTTP automations | `/api/automations/<rule-id>/inbox` | [Rule token](usage.md#send-an-http-event) |
 
-Connect errors carry standard status codes and can include a `cloud.v1.ErrorDetail` with a stable reason and public parameters. Browser-facing HTTP errors can carry the stable reason in the `Clara-Error-Code` header. Use these identifiers for handling and localization. English error summaries are intended for diagnostics.
+## Try your first request
 
-RPC contracts live in `proto/cloud/v1/`. Install Buf with `(cd web && bun install --frozen-lockfile)`. Both generators lint the [Buf module](../../buf.yaml) before running local plugins.
+This anonymous Connect request returns the sign-in options enabled on the server.
+
+```sh
+curl -fsS http://localhost:8080/api/rpc/cloud.v1.CloudService/GetAuthMethods \
+  -H 'Content-Type: application/json' \
+  -H 'Connect-Protocol-Version: 1' \
+  -d '{}'
+```
+
+1. Open [RapiDoc](http://localhost:8080/api/rpc/swagger/) or the [Swagger JSON](http://localhost:8080/api/rpc/swagger/api.json). Run `Login` with a local account, enter `Bearer <session-token>` in the authorization field and try `GetAccount`.
+2. Alternatively, open [api.http](../api.http) in an HTTP client. Set the host and test credentials, run `Login` and copy just the token into `@token`. Use a Connect client for streaming responses and resume with the method's documented cursors.
+3. Handle Connect status and `cloud.v1.ErrorDetail` reasons and parameters. For HTTP, check `Clara-Error-Code`. Use stable identifiers for localization and the English summary for diagnostics.
+
+Each account has one public model key. Copy it with the base URL in **Settings → Security**. On a restored digest-only key, `GetAPIKey` with `readOnly: true` preserves the key and returns metadata. Omitting that flag issues a replacement if the secret is unavailable.
+
+### Generate clients
+
+Edit [the Protobuf contracts](../../proto/cloud/v1), then install Buf with `(cd web && bun install --frozen-lockfile)`. Both generators lint [the module](../../buf.yaml) before running local plugins.
 
 - `go generate ./cmd/clara-cloud` uses [buf.gen.yaml](../../buf.gen.yaml) and the plugins pinned in `go.mod` to generate Go Protobuf and Connect code, Swagger JSON and `docs/api.http`.
 - `(cd web && bun run generate:rpc)` uses [web/buf.gen.yaml](../../web/buf.gen.yaml) to generate TypeScript. The frontend `dev` and `build` commands run this step first.
 - `go generate ./...` runs both generators and builds the web assets embedded in the Go binary.
 
+## Reverse proxies and the WebUI
+
+Forward `/api` with the original `Host` and port. When terminating TLS, replace `X-Forwarded-Proto` with the external scheme and route service access through that proxy. Vite uses `CLARA_DEV_BACKEND` (default `http://127.0.0.1:8080`). The frontend, Vite and Go share [the route table](../../web/app-routes.json).
+
+| Traffic | Proxy behavior |
+| --- | --- |
+| Model relay, [devices](#desktop-connections) and [dictation](#live-dictation) | Pass WebSocket upgrades and keep long-lived connections open. |
+| `/api/rpc/cloud.v1.CloudService/StreamMessageSpeech` | Forward chunks and disconnects. For NGINX use `proxy_buffering off`. When the first frame sets `wait_for_completion`, the client buffers PCM until successful completion. |
+| `/manifest.webmanifest` and `/service-worker.js` | Serve from the same origin and build as the app shell and assets. Installation works on HTTPS or localhost. The app checks `/api/health` and offers updates under **Settings → App**. |
+| [`/.well-known/change-password`](https://www.w3.org/TR/change-password-url/) | Forward GET and HEAD. Cloud redirects with 307 to `/settings/security/password`, which opens after sign-in. Keep unknown well-known paths at 404. |
+| [Payment notifications](payments.md) | Preserve the form body and allow callbacks without a browser sign-in redirect. |
+
 ## Account names
 
-`Account.displayName` contains only the name the user saved. Send an empty `displayName` to `UpdateAccountName` to resume using the default. `Account.effectiveDisplayName` returns the saved name or the current [default name](usage.md). Use this value for display and the stable account ID for identity and permissions.
-
-`StorageMember.name` and `StorageShare.ownerName` use effective names. The public invitation preview only includes a name the owner explicitly set.
+Display `Account.effectiveDisplayName`. This resolves the saved `displayName` or the [current default](usage.md#account-and-sessions). Use account IDs for permission checks. Clear `displayName` through `UpdateAccountName` to resume following the default. Storage members and owner labels also use effective names. A public invitation preview includes only a name the owner explicitly set.
 
 ## Chat file location
 
-`GetPreferences` returns `chatFolderId`, the current library path in `chatFolderPath`, and an independent `chatFolderVersion`. The default path is `/对话文件`. The ID can be empty until the first use. A move or rename changes the displayed path while preserving the selected ID.
+Read `chatFolderId`, `chatFolderPath` and `chatFolderVersion` from `GetPreferences`. The initial path is `/对话文件` and the ID can be empty until first use. Renames and moves keep the ID.
 
-Call `UpdateChatFolder` with `{"folderId":"<folder-id>","version":"0"}` using the version you read. Use an owned library folder ID, `"root"` for the library root, or an empty ID to restore the default. The response contains updated `preferences`. Saving or deleting the selected folder increments the version. An invalid target returns `INVALID_ARGUMENT` with `preferences_invalid`. On `ABORTED` with `preferences_conflict`, read the latest preferences before retrying.
+Call `UpdateChatFolder` with `{"folderId":"<folder-id>","version":"0"}`, replacing the version with the one just read. Pass an owned folder ID, `root` for the library root or an empty ID for the default. Saving or deleting that folder increments the folder version.
 
 ## Account language and home greetings
 
-Read `preferences.locale` and `preferences.localeVersion` with `GetPreferences`. An empty locale means the account has no saved language. The WebUI initializes it from the selection on the sign-in page or the first supported browser language, with Simplified Chinese as the fallback. A saved account language takes precedence on every device.
+Read `locale` and `localeVersion` independently from `GetPreferences`. For example, a new account can call `UpdateLocale` with `{"locale":"en","version":"0"}`. Use `en`, `zh-CN` or an empty locale to clear the choice. On first sign-in the [browser selection](usage.md#language) initializes an unset locale. A saved locale applies across devices.
 
-Call `UpdateLocale` with the language and the version you read. For example, send `{"locale":"en","version":"0"}` for a new account. Use `en` for English, `zh-CN` for Simplified Chinese, or an empty string to clear the preference. The response contains the updated `preferences`. Each successful write increments only `localeVersion`. A stale version returns `ABORTED` with `preferences_conflict`. Fetch the latest preferences before retrying. An unsupported language returns `INVALID_ARGUMENT` with `preferences_invalid`.
+Both preference updates return `preferences` and advance only their respective versions. On `ABORTED` with `preferences_conflict`, reread before retrying. An invalid target or language gives `INVALID_ARGUMENT` with `preferences_invalid`.
 
-`GetHomeGreetings` returns the account’s `greetings` in file order. When `usesDefaults` is true, the client can display the localized built-in greeting at the selected index. Otherwise, display the returned line as written, even if it matches one of the defaults. See [language and greeting storage](storage.md#account-language-and-home-greetings).
+`GetHomeGreetings` returns lines in file order. Translate by index only when `usesDefaults` is true. Otherwise show each line as saved, including individual lines matching a built-in greeting. See [greeting storage](storage.md#account-language-and-home-greetings).
 
 ## Messages, search and pages
 
-`GetTimeline` and `GetClaraTimeline` include model and reasoning changes in `process` on the page containing the new user message. The server compares the selections saved with consecutive user messages. Queued inputs produce changes when they enter the timeline. Updating conversation preferences alone emits no change. The event streams deliver the same `model.selection` events with an empty `turn_id`. Place each `model_change` after `after_message_sequence` (zero means before the first message), preserving event sequence order at the same position. At the branch boundary, place `inherited` changes above the branch divider and local changes below it. Compare `previous` and `current` using the model alias and the runtime mode or, when empty, the reasoning effort.
+- **Send.** Reuse `request_id` for retries of `SendMessage` and `SendClaraMessage`. For plain text omit an identical `draft`. For inline references send `composer_content` alone. Older clients may include both. `message_bytes` and `answer_bytes` count decoded UTF-8, excluding JSON overhead, attachment paths and generated skill instructions.
+- **Search.** Set `group_by_conversation=true` on `SearchMessages` for the sidebar. Ungrouped pages contain up to 50 messages, newest first. `ListFiles` searches default to 500 entries. Pass `next_cursor` back as `cursor` until empty. `search_bytes` applies to the query. Page results deduplicate IDs across grants.
+- **Page chats.** In `CreateConversation` set `meta.context.kind` to `knowledge` and `meta.context.pageId` to a page ID. Multiple chats can target a page. Only a proposal creates a plan. Loading message text does not. See [agent decisions](agents.md#collecting-decisions).
+- **Feedback.** Set `SetMessageFeedback.feedback` to positive, negative or `MESSAGE_FEEDBACK_UNSPECIFIED` to clear it. `ListAgentTicks` returns personal run summaries and deliveries linked by turn ID.
+- **Automations.** `inbox_bytes` counts the entire HTTP body (413 on excess) or the combined UTF-8 subject, topic and body in `AddAutomationMessage`. `temporary_ttl` and `tick_retention` use milliseconds.
 
-Use `GetClientLimits` for the current account-facing limits. `message_bytes` and `answer_bytes` count UTF-8 bytes after decoding. For plain text in `SendMessage` and `SendClaraMessage`, omit `draft` when it matches `text`. With inline references, send `composer_content` alone. Legacy clients can still include both fields. Message size checks exclude serialized field names, JSON escaping, attachment paths and generated skill instructions. Preserve the same `request_id` when retrying.
+### Reconstruct a timeline
 
-For the sidebar, call `SearchMessages` with `group_by_conversation=true` and pass `next_cursor` as `cursor` until it is empty. Ungrouped calls return up to 50 messages per page in descending message order. Follow the same cursor pattern for these and for `ListFiles` searches, including the default 500-file search page. `search_bytes` applies to the query. Page search returns each matching ID once across direct and inherited grants.
+Read `process` on the `GetTimeline` or `GetClaraTimeline` page containing the new user message. The stream sends matching `model.selection` events with empty `turn_id`. Changes compare consecutive messages as they enter the timeline, including queued messages. A preference change alone produces no event.
 
-Use `CreateConversation` with `meta.context.kind` set to `knowledge` and `meta.context.pageId` set to the page ID for a page chat. Multiple conversations may reference the same page. A conversation plan is created by a plan proposal. Reading a chat never reconstructs a plan from message text.
+Place `model_change` after `after_message_sequence` (zero goes first). Preserve event order for ties. At a branch, inherited changes go above the divider and local ones below it. Compare `previous` and `current` by alias and runtime mode, falling back to reasoning effort for an empty mode.
 
-Use `SetMessageFeedback.feedback` to select positive or negative feedback, or send `MESSAGE_FEEDBACK_UNSPECIFIED` to clear the rating. For personal Agent activity, `ListAgentTicks` returns the run summary and a list of deliveries linked by turn ID.
+## Library transfers
 
-Pages, memories and skill manifests use the text file limit for the complete document, including frontmatter. See [collaborative library documents](collaboration.md) for the editing protocol, retries, presence, permissions and file-level conflicts.
+Use the returned `libfile_` ID for files and folders in selectors, URLs and transfers. `PagesService` creates documents with a parent folder ID and uses page IDs thereafter. `WatchPage` presence includes the effective role. The text limit includes front matter. See [collaborative editing](collaboration.md).
 
-For an HTTP automation inbox, `inbox_bytes` applies to the full JSON body. A larger request returns HTTP 413. For `AddAutomationMessage` it applies to the combined UTF-8 length of the subject, topic and body. `temporary_ttl` and `tick_retention` are durations in milliseconds.
+| Request | Client behavior |
+| --- | --- |
+| `GET /api/library/entries` | Keep filters and `sort=modified` (default) or `natural` when resuming with `nextCursor` as `cursor`. Continue through pages of up to 50 entries. Use `view=favorites` for saved items. |
+| `GET /api/library/entries?category=folders` | Lists visible folders across the library, including shares. `parentId` restricts results to direct subfolders. Excludes skills and their internal directories. |
+| `GET /api/library/entry?id=<id>&actions=1` | Check `canExtract` for archives. Extraction needs access to the parent directory. |
+| `ListTrash` | Pass `next_page_token` as `page_token` even if the previous last item was purged or restored. |
+| `POST /api/transfers/downloads` with `purpose: "read"` | For `instructions` and `resident_instructions`, `defaultText` holds the new-account template. The URL and revision identify the saved file. To restore defaults, upload the template with that revision. |
 
-### Library transfers
+Use OKF `title` and `description` when present. Entry lists and details return `creatorId` and `creatorName` alongside `ownerId` and `ownerName`. With no creator ID use the owner's name. With a creator ID and no name show an unresolved account. Access still depends on ownership and grants. Folder `sharing` is `outgoing` for owners with a member or active link, `incoming` for direct recipients and absent for inherited access alone. Check `role` and `shareId` for actual access.
 
-For `POST /api/transfers/downloads` with `purpose: "read"`, targets `instructions` (conversation Agent) and `resident_instructions` (personal Agent) include the new-account template in `defaultText`. The download URL and revision refer to the saved file. To restore the template, upload it with the saved file's revision.
+### Archive jobs
 
-Pass the opaque `next_page_token` from `ListTrash` back as `page_token` to continue even if the previous page’s last entry was restored or purged.
-
-`PagesService` takes a parent folder ID on creation and a stable page ID for later operations. `WatchPage` streams changes and the caller's effective role in presence frames. Pages, memories and skill directories use the same grants as ordinary files and folders.
-
-Use `/api/library/archives` with an authenticated session. A job ID belongs to its requesting account.
+Authenticate requests to `/api/library/archives` with the requesting account's session.
 
 | Method | Query | Operation |
 | --- | --- | --- |
@@ -69,27 +108,32 @@ Use `/api/library/archives` with an authenticated session. A job ID belongs to i
 | POST | `id`, `action` | Apply `skip`, `overwrite` or `rename` to all conflicts, `cancel` an unfinished job, `retry` a failed job, or request `download` after export. |
 | POST | `action=clear` | Hide all `done`, `failed` and `cancelled` jobs from the caller’s list across all pages. Returns the number newly hidden. Cached downloads keep their original expiry. Retrying a failed job by ID makes it visible again. |
 
-List requests return up to 50 rows and one lookahead row. A job moves through `uploading` for imports, `queued`, `running`, optionally `waiting` and finally `done`, `failed` or `cancelled`. Check the job after an interrupted response. Import publication and completion commit together. The final direct upload confirmation queues multipart completion. The worker checks the remote object before resuming an interrupted completion.
+Lists use 50 rows plus lookahead. Imports start in `uploading`. Follow `queued`, `running` and optional `waiting` until `done`, `failed` or `cancelled`. Check the job after disconnect. Import publication and completion commit together. Direct upload confirmation queues multipart completion. Recovery checks the remote object first. Extraction skips upload and creates a uniquely named sibling folder.
 
-`GET /api/library/entry?id=<entry-id>&actions=1` includes `canExtract` for supported archives in writable directories. Extraction skips uploading and creates a new sibling folder, adding a number if needed. A grant on the file alone does not grant access to its parent.
+### Library grid previews
 
-`GET /api/library/entries?category=folders` lists visible folders, including shared folders, across the library. Supply `parentId` to list direct subfolders. Search, sort and cursor parameters apply to the filtered set. Skills and their internal directories are excluded.
+Cache by `imageRevision`. Listings, details, covers, trash and `purpose: "preview"` downloads can include `blurhash` with oriented `imageWidth` and `imageHeight` in pixels. All three are absent without a stored hash. Preview grants exclude EXIF fields.
 
-## Payments
+| Request | Result |
+| --- | --- |
+| `POST /api/library/grid-previews` with JSON arrays `ids` (library folder IDs) and/or `trashIds` (IDs from `ListTrash`) | A JSON object keyed by the supplied IDs. Missing or inaccessible items are omitted. A preview contains `id`, `kind`, `name` and optional `title`, `description`, `imageRevision` and `cover`. A folder's `cover` contains up to three immediate image or OKF previews. |
+| `GET /api/library/thumbnail?id=…` | A still image with the response MIME type and a longest edge of at most 512 pixels. For a deleted file or a deleted folder's cover, use the preview's file `id` and include the enclosing `trashId`. |
 
-For administrator requests, `ListBillingOrders` and `ListBalanceEntries` return an `accountReference` with the current label on each row. The original `accountId` remains available for filters and details. Personal lists omit the reference.
+Preview responses use `Cache-Control: private, no-store`. Keep a file icon for a missing image or expired grant (404), invalid data (400) or an oversized source (413). See [preview storage](storage.md#library-grid-previews).
 
-Administrators use `ListPaymentApplications` and `PutPaymentApplication`. Supply the current revision when editing. Omit unchanged keys. The response includes the configured state and the list response includes the notification URL.
+## Runtime limits
 
-Use `PreviewBillingOrder.methods` to select a payment provider for this quote. A nonempty `unavailableReason` explains why a method cannot be used. For zero due, omit the provider. Retry `CreateBillingOrder` with the same purchase, provider and idempotency key. Navigate to `redirectUrl` when present. Pass the original order ID to `ManageBillingPayment` with action `refresh`, `continue` or `cancel`. Read `order.state` and `order.refundState` separately. The payment status on a browser return has no authority to grant credit.
+`GetRuntimeSettings` returns `limit_overrides`, `default_limits` and `effective_limits`. The defaults are resolved without per-feature overrides. The effective map includes inheritance from the current command timeout. See [keys, units and scope](limits.md). Send `UpdateRuntimeSettings` with the current revision and `patch.limit_overrides`. An absent key preserves the stored value, zero clears it and a positive integer sets it. Unknown keys and negative values reject the transaction. Older backups that lack the override map preserve the destination overrides. A present empty map restores inheritance.
 
-Alipay sends a form POST to `/api/payments/alipay_vibe_pay/notify`. Forward it without a login redirect or body rewriting. Cloud verifies the signed fields and acknowledges accepted notifications with HTTP 200 and the exact body `success`. See [payment setup and recovery](payments.md).
+Authenticated clients can call `GetClientLimits` to obtain the subset needed by the UI. Client retention durations use milliseconds. File-size errors return HTTP 413 with `Clara-Error-Code: file_size_limit`, `Clara-File-Kind` and `Clara-File-Limit` in bytes. An optional `kindHint` on upload preparation can improve the rejection message. Only the content determines the final type.
 
 ## Tool channels
 
-Use `ListToolChannels`, `PutToolChannel`, and `DeleteToolChannel` with an administrator session. Omit the ID on create. For updates and deletion, supply the ID and current revision. Omit `secret` on update to retain the saved key. The response reports only `hasSecret`. Each instance has its own `enabled` flag.
+Manage channels with administrator calls to `ListToolChannels`, `PutToolChannel` and `DeleteToolChannel`. Omit ID on creation. Send ID and current revision for an update or deletion. Omit `secret` to keep a key. Responses expose `hasSecret`. Each channel has its own `enabled` flag.
 
-Send the full catalog through `UpdateBillingCatalog` with tiers nested under `plans[].tiers`. Select each tool channel by ID or disable it on that tier. The public catalog and account overviews report effective availability. Tool requests have a separate `kind` and `quantity` in usage records. See [tool pricing](configuration.md#tool-channels) for the units.
+Send the full `UpdateBillingCatalog` with channel IDs or disabled rights in `plans[].tiers`. The public catalog and account overview report effective availability. Usage records separate `kind` and `quantity`. See [billing units](configuration.md#tool-channels).
+
+### Speech recognition and playback
 
 For audio.cpp, set `provider` to `audiocpp`, `kind` to `asr` or `speech`, and `model` to one registered ID. The admin RPC `DiscoverAudioModels` accepts `endpoint` and `kind`. Pass `model` for speech to also fetch `builtinVoices` and `voices`. A `warning` identifies a failed source when the other is available. In `voice.voices[]` set `alias`, `id` and `builtin`. A preset with an empty ID uses the server default. Set `voice.sampleRate` and `voice.channels` together or omit both. See [channel configuration](configuration.md#audiocpp).
 
@@ -105,58 +149,28 @@ When `GetClientLimits.liveDictation` is true, open a same-origin WebSocket at `/
 
 Forward WebSocket upgrades to Cloud. Between Cloud and audio.cpp, allow full-duplex HTTP/1.1 chunked uploads and disable request and response buffering for [live transcription](https://github.com/0xShug0/audio.cpp/blob/main/app/server/api.md#post-v1audiotranscriptionslive). Speech playback uses `StreamMessageSpeech` with mono PCM16 at the returned sample rate.
 
-## Reverse proxies and the WebUI
+## Payments
 
-In development, Vite proxies `/api` requests to `CLARA_DEV_BACKEND`, which defaults to `http://127.0.0.1:8080`. In production, configure the reverse proxy to forward the `/api` path and the browser's original `Host`, including its port, to the Go service. Enable WebSocket upgrades for the model relay. If the proxy terminates HTTPS, configure it to overwrite `X-Forwarded-Proto` with the external request scheme and restrict Go service access to traffic from the proxy.
+1. Administrators use `ListPaymentApplications` for notification URLs and `PutPaymentApplication` with the current revision to edit settings. Omit unchanged keys. The response reports configured state.
+2. Select an available provider from `PreviewBillingOrder.methods`. Inspect `unavailableReason` for disabled options. Omit the provider for zero due.
+3. Retry `CreateBillingOrder` with the same purchase, provider and idempotency key. Follow `redirectUrl` when present. Use the original ID with `ManageBillingPayment` to `refresh`, `continue` or `cancel`.
+4. Read `order.state` and `order.refundState` separately. Browser returns cannot grant credit. Admin lists (`ListBillingOrders` and `ListBalanceEntries`) include the current `accountReference` label alongside the stable `accountId`. Personal lists omit that reference.
 
-Page routes are declared in [`web/app-routes.json`](../../web/app-routes.json). Frontend navigation, Vite development and preview, and the Go service share this route table.
-
-Forward `GET` and `HEAD` requests for [`/.well-known/change-password`](https://www.w3.org/TR/change-password-url/) at the origin root to Clara. It returns a `307` redirect to `/settings/security/password`, which opens the password dialog after sign-in. Keep unknown `/.well-known/` paths returning `404` so password managers can detect support.
-
-File and directory IDs use the `libfile_` prefix. Use the ID returned by the library or workspace APIs in entry selectors, transfers, and file URLs such as `/spaces?file=libfile_01h2xcejqtf2nbrexx3vqjhp41`.
-
-`GET /api/library/entries` accepts `sort=modified` (newest changes first, the default) or `sort=natural` (ascending display name with numeric ordering). Keep the same sort and filters when passing `nextCursor` as `cursor`. Use `view=favorites` to list saved items. Each page contains up to 50 entries. Follow the cursor until it is empty. Entries can include `title` and `description` from the stored OKF header. Images include an opaque `imageRevision` for preview reuse.
-
-Both `/api/library/entries` and `/api/library/entry` return `creatorId` and `creatorName` alongside `ownerId` and `ownerName`. Both names use the account's effective display name. For entries predating creator tracking, both creator fields are empty and clients display `ownerName`. A nonempty `creatorId` with an empty `creatorName` indicates an unresolved creator. Ownership filters and permissions still use the owner.
-
-A folder's optional `sharing` field is `outgoing` for the owner when the folder has a joined member or an active invitation link, and `incoming` for a direct recipient. Folders with inherited access alone omit this field. Use `role` and `shareId` for effective access.
-
-Image results in `/api/library/entries`, `/api/library/entry`, grid covers, trash previews and `POST /api/transfers/downloads` with `purpose: "preview"` can include `blurhash`, `imageWidth` and `imageHeight`. The dimensions in pixels account for EXIF orientation. Use them to fit the placeholder until the image loads. All three fields are omitted when there is no stored hash. Preview grants exclude EXIF fields.
-
-The authenticated grid uses two [preview endpoints](storage.md#library-grid-previews). Neither changes the file download flow.
-
-| Request | Result |
-| --- | --- |
-| `POST /api/library/grid-previews` with JSON arrays `ids` (library folder IDs) and/or `trashIds` (IDs from `ListTrash`) | A JSON object keyed by the supplied IDs. Missing or inaccessible items are omitted. A preview contains `id`, `kind`, `name` and optional `title`, `description`, `imageRevision` and `cover`. A folder's `cover` contains up to three immediate image or OKF previews. |
-| `GET /api/library/thumbnail?id=…` | A still image with the response MIME type and a longest edge of at most 512 pixels. For a deleted file or a deleted folder's cover, use the preview's file `id` and include the enclosing `trashId`. |
-
-Preview responses use `Cache-Control: private, no-store`. A missing image or expired snapshot returns HTTP 404. Invalid image data returns HTTP 400. A source over the configured image byte limit returns HTTP 413. Clients can keep the file icon on failure.
-
-The production web build supports installation over HTTPS and on localhost. Serve `/manifest.webmanifest` and `/service-worker.js` from the same origin as the app, with the app shell and assets from the same build. The app checks connectivity through `/api/health`. Users can manage updates under **Settings → App**.
-
-Conversation speech playback uses a Connect RPC server stream. When the first frame sets `wait_for_completion`, clients buffer the PCM audio and play it only after the stream ends successfully. Reverse proxies should forward each chunk from `/api/rpc/cloud.v1.CloudService/StreamMessageSpeech` and propagate client disconnects. For NGINX, disable buffering on this endpoint with `proxy_buffering off`.
-
-## Runtime limits
-
-`GetRuntimeSettings` returns `limit_overrides`, `default_limits` and `effective_limits`. The defaults are resolved without per-feature overrides. The effective map includes inheritance from the current command timeout. See [keys, units and scope](limits.md). Send `UpdateRuntimeSettings` with the current revision and `patch.limit_overrides`. An absent key preserves the stored value, zero clears it and a positive integer sets it. Unknown keys and negative values reject the transaction. Older backups that lack the override map preserve the destination overrides. A present empty map restores inheritance.
-
-Authenticated clients can call `GetClientLimits` to obtain the subset needed by the UI. Client retention durations use milliseconds. File-size errors return HTTP 413 with `Clara-Error-Code: file_size_limit`, `Clara-File-Kind` and `Clara-File-Limit` in bytes. An optional `kindHint` on upload preparation can improve the rejection message. Only the content determines the final type.
+Alipay sends a form POST to `/api/payments/alipay_vibe_pay/notify`. Forward it without a login redirect or body rewriting. Cloud verifies the signed fields and acknowledges accepted notifications with HTTP 200 and the exact body `success`. See [payment setup and recovery](payments.md).
 
 ## Connection management
 
-`RuntimeAccountSettings.ssh_enabled` controls deployment-wide SSH access. Omit the field in a runtime settings update to preserve its current value. When disabled, `ListDevices` returns only desktop devices and the flag. Account SSH operations and all connection probes return the reason `ssh_disabled`.
-
-Administrators use `AdminListDevices` with `account_id` to read saved configuration and desktop state without generating a key. The `Admin` variants of the SSH key and connection methods accept the same fields as the account methods plus `account_id`. Configuration remains editable while SSH is off.
+Use `RuntimeAccountSettings.ssh_enabled` to switch SSH deployment-wide. Omission preserves the setting. While off, `ListDevices` returns desktop devices and the flag. Account SSH calls and connection probes return `ssh_disabled`. An administrator can still edit settings. `AdminListDevices` with `account_id` reads device state without key creation. Other `Admin` variants also add `account_id`.
 
 To add a host, set `create_only` to true in `PutDevice` or `AdminPutDevice`. An empty `device.key_id` on creation selects the account's first key or creates one in the same transaction if the account has none. Read the list again to get the assigned key ID and public key. An unavailable key or jump host returns `device_key_required` or `device_jump_unavailable`. Deleting a key or jump host that another connection uses returns `device_key_in_use` or `device_jump_in_use`.
 
-Use `AdminSetDesktopDeviceEnabled` with the installation ID to pause or resume access and `AdminRevokeDesktopDevice` with the session ID to end a desktop authorization.
-
 ## Clara Code sign-in
 
-[Clara Code](../device-agent/README.md) checks protocol version 2 at `GET /api/desktop/status`. The authenticated browser approves a loopback redirect URI and PKCE challenge at `POST /api/desktop/authorize`. The client posts the resulting code, verifier, redirect URI, installation ID, platform and device name to `POST /api/desktop/token`. The response contains `account_id` and `token`. Use this token as a bearer credential for the model and device endpoints below. Browser RPCs and the public `/api/v1` model gateway keep their own authentication.
+[Clara Code](../device-agent/README.md) uses protocol version 2.
 
-All sign-ins appear in **Settings → Security → Active sessions**, including those used only for models. Reauthorizing the same installation on the same account replaces the previous session. Replacement, session revocation and `POST /api/desktop/logout` invalidate the old token for model requests and close its device connection.
+1. Check `GET /api/desktop/status`. The signed-in browser approves the loopback redirect URI and PKCE challenge through `POST /api/desktop/authorize`.
+2. Send the code, verifier, redirect URI, installation ID, platform and name to `POST /api/desktop/token`. Save `account_id` and use `token` as the bearer credential for the endpoints below. Browser sessions and the public gateway use separate credentials.
+3. Find the login under **Settings → Security → Active sessions** even for model-only use. Reauthorizing the same account and installation replaces the session. Replacement, revocation or `POST /api/desktop/logout` invalidates the old credential and closes its device connection.
 
 ### Models
 
@@ -166,14 +180,17 @@ All sign-ins appear in **Settings → Security → Active sessions**, including 
 
 The relay buffers JSON to validate and convert each request. Its existing 32 MiB (33,554,432 bytes) per-body limit applies at ingress and to the serialized request entering upstream processing, including expanded or converted input. A body at the limit is accepted at that stage. An oversized body fails with HTTP 413 and `request_too_large` without truncation.
 
-Check the `Clara-Error-Code` header. Only HTTP 401 with `login_required` signals an invalid sign-in. Upstream authentication failures leave the session valid. HTTP 404 with `model_not_found` means the alias is unavailable to this account. HTTP 400 with `unsupported_reasoning_effort` or `unsupported_modality` indicates an incompatible selection or input. HTTP 402 with `insufficient_credit` signals exhausted quota and balance.
+| HTTP status and `Clara-Error-Code` | Meaning |
+| --- | --- |
+| 401 `login_required` | Sign in again. Upstream authentication errors leave the desktop session valid. |
+| 404 `model_not_found` | The alias is unavailable to this account. |
+| 400 `unsupported_reasoning_effort` or `unsupported_modality` | Choose advertised capabilities. |
+| 402 `insufficient_credit` | Quota and balance are exhausted. |
 
 ### Desktop connections
 
-Only `clara-code device` opens `GET /api/desktop/connect?version=2`. Cloud identifies the installation from the session. Forward WebSocket upgrades to the Cloud process running the Agents. Keep the connection open between heartbeats, which run every 25 seconds. Pausing device access or stopping the connector leaves model access available.
+Only `clara-code device` opens `GET /api/desktop/connect?version=2`. Forward WebSocket upgrades to the process running the agents. Keep connections open between 25-second heartbeats. Stopping the foreground connector or pausing the device leaves model access active.
 
 The [device protocol](../../pkg/appwire/desktop.go) starts with the device home and shell, followed by Cloud's enabled state. Cloud sends requests with connection-local IDs for file operations and commands. Reads use byte ranges. Writes use chunks with the same ID until the final chunk. State changes and cancellation travel on the same connection. Only the Cloud Agent dispatches tool requests.
 
-The WebUI uses the browser session for `ListDevices`, `RenameDesktopDevice`, `SetDesktopDeviceEnabled` and `RevokeSession`. The desktop list reports online and enabled states separately. The installation ID identifies a tool target and its enabled setting. The session ID identifies the authorization to revoke.
-
-Send the installation `id` and a `name` of 1 to 80 characters to `RenameDesktopDevice`. Administrators use `AdminRenameDesktopDevice` with the additional `account_id` field. The display name applies to that installation on that account, including after reconnection or reauthorization. Existing `device://` paths stay valid.
+The WebUI uses its browser session for `ListDevices`. Online and enabled are separate. Use the installation ID for `SetDesktopDeviceEnabled` and `RenameDesktopDevice` (`id` and `name` of 1–80 characters). An account's chosen name survives reconnection and reauthorization, and `device://` paths remain valid. Use the session ID with `RevokeSession`. Administrators have `AdminRenameDesktopDevice`, `AdminSetDesktopDeviceEnabled` and `AdminRevokeDesktopDevice` with the target account.

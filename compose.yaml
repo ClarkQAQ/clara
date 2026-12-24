@@ -1,0 +1,26 @@
+services:
+  cloud:
+    image: ghcr.io/clarkqaq/clara-cloud:latest
+    platform: linux/amd64
+    restart: unless-stopped
+    ports:
+      - "${CLARA_PORT:-8080}:8080"
+    environment:
+      LISTEN: 0.0.0.0:8080
+      DATA_ROOT: /data
+      BILLING_CURRENCY: ${BILLING_CURRENCY:-CNY}
+    volumes:
+      - data:/data
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        if [ ! -f /data/.env ]; then
+          clara-cloud keygen > /data/.env.tmp
+          mv /data/.env.tmp /data/.env
+        fi
+        exec clara-cloud server
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/api/health"]
+
+volumes:
+  data:

@@ -1,78 +1,74 @@
 # Install Clara Code
 
-## macOS user install
-
-Run the [installer](../../scripts/deploy-code-macos.sh) from the repository root to install or update Clara Code on Apple Silicon or Intel Macs. It uses macOS tools and requires neither Homebrew nor administrator access.
-
-```sh
-./scripts/deploy-code-macos.sh
-```
-
-The installer checks the latest [Forgejo package](https://forgejo.gulugulu.moe/gulugulu/-/packages/generic/clara-code), verifies the archive's SHA-256 and the executable's version, then replaces `~/.local/bin/clara-code`. It leaves Homebrew and your shell configuration unchanged.
-
-If `command -v clara-code` does not point to this file, add the following line after any Homebrew setup in your shell profile (e.g. `~/.zshrc`) and open a new terminal.
-
-```sh
-export PATH="$HOME/.local/bin:$PATH"
-```
+Clara Code ships as a single executable. Pick a [release archive](#github-releases-and-forgejo-packages), use the [macOS installer](#macos-user-install) from a checkout, or [build with Go](#build-from-source). You can run the CLI without deploying Cloud.
 
 ## GitHub releases and Forgejo packages
 
-Download `SHA256SUMS` and the archive for your platform from the same version on [GitHub Releases](https://github.com/ClarkQAQ/clara/releases) or from the `clara-code` generic package on [Forgejo](https://forgejo.gulugulu.moe/gulugulu/-/packages/generic/clara-code).
+Download the archive and `SHA256SUMS` from the same [GitHub release](https://github.com/ClarkQAQ/clara/releases/latest) or [Forgejo package](https://forgejo.gulugulu.moe/gulugulu/-/packages/generic/clara-code). On macOS or Linux, `uname -m` reports `x86_64` for AMD64 and `arm64` or `aarch64` for ARM64.
 
-| Platform | Archive |
-| --- | --- |
-| Linux x64 | `clara-code-linux-amd64.tar.gz` |
-| Linux ARM64 | `clara-code-linux-arm64.tar.gz` |
-| macOS (Intel) | `clara-code-darwin-amd64.tar.gz` |
-| macOS (Apple Silicon) | `clara-code-darwin-arm64.tar.gz` |
-| Windows 11 x64 | `clara-code-windows-amd64.zip` |
-| Windows 11 ARM64 | `clara-code-windows-arm64.zip` |
+| System | AMD64 | ARM64 |
+| --- | --- | --- |
+| Linux | `clara-code-linux-amd64.tar.gz` | `clara-code-linux-arm64.tar.gz` |
+| macOS | `clara-code-darwin-amd64.tar.gz` | `clara-code-darwin-arm64.tar.gz` |
+| Windows 11 | `clara-code-windows-amd64.zip` | `clara-code-windows-arm64.zip` |
 
-From the download directory, set `archive` to your downloaded filename. This example uses Linux x64.
+### Linux and macOS
+
+In the download directory, set `archive` to the file you chose. This example uses Linux on AMD64. On macOS, use `shasum -a 256 "$archive"` for the checksum.
 
 ```sh
 archive=clara-code-linux-amd64.tar.gz
 sha256sum "$archive"
 ```
 
-On macOS, compute the hash with `shasum -a 256 "$archive"`. Compare the result with the matching entry in `SHA256SUMS` before extracting.
+Compare the hash with the line for your archive in `SHA256SUMS`. Once they match, install the binary for your user.
 
 ```sh
-mkdir clara-code-bin
-tar -xzf "$archive" -C clara-code-bin
-./clara-code-bin/clara-code --version
+mkdir -p "$HOME/.local/bin"
+tar -xzf "$archive" -C "$HOME/.local/bin" clara-code
+export PATH="$HOME/.local/bin:$PATH"
+clara-code --version
 ```
 
-On Windows, open PowerShell in Windows Terminal and check the hash against `SHA256SUMS`.
+Add the `export` line to your shell profile if needed in new terminals. Use `command -v clara-code` to see which installation your shell finds first.
+
+### Windows PowerShell
+
+Start PowerShell in Windows Terminal. From the download folder, choose the file for your architecture and check the printed hash against `SHA256SUMS`.
 
 ```powershell
-Get-FileHash .\clara-code-windows-amd64.zip -Algorithm SHA256
+$archive = "clara-code-windows-amd64.zip"
+Get-FileHash $archive -Algorithm SHA256
 ```
 
-Once the hash matches, extract the archive and check the version.
+Extract the matching archive and check the executable.
 
 ```powershell
-Expand-Archive .\clara-code-windows-amd64.zip -DestinationPath .\clara-code-bin
+Expand-Archive $archive -DestinationPath .\clara-code-bin
 .\clara-code-bin\clara-code.exe --version
 ```
 
-To run Clara Code from other directories, put the executable in a directory on your `PATH`.
+Add the extracted directory to your user `PATH` to call `clara-code` from other projects.
+
+## macOS user install
+
+From the repository root, run [the macOS installer](../../scripts/deploy-code-macos.sh) on an Intel or Apple Silicon Mac.
+
+```sh
+./scripts/deploy-code-macos.sh
+```
+
+The script retrieves the latest Forgejo package, compares the checksum and executable version, and replaces `~/.local/bin/clara-code`. It uses macOS tools and leaves Homebrew and your shell profile unchanged. If another installation takes priority, put the `PATH` line above after Homebrew setup in your profile.
 
 ## Build from source
 
-Install Go 1.27.4 and open a terminal at the repository root. On Linux and macOS, run the following.
+Install Go at or above the version specified by [go.mod](../../go.mod). Run these commands at the repository root on Linux or macOS.
 
 ```sh
 go build -o clara-code ./cmd/clara-code
 ./clara-code --version
 ```
 
-On Windows, run the following in PowerShell.
+On Windows use `go build -o clara-code.exe ./cmd/clara-code` and `.\clara-code.exe --version`. Put the executable on your `PATH` or run it by its full path.
 
-```powershell
-go build -o clara-code.exe ./cmd/clara-code
-.\clara-code.exe --version
-```
-
-Continue with the [quick start](README.md#quick-start) from the directory containing the executable.
+Continue with [your first session](README.md#quick-start). See [configuration locations](configuration.md#configuration-files-and-precedence) to keep your settings and session history when updating.

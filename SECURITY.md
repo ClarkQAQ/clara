@@ -1,5 +1,7 @@
-# Security policy
+# Report a vulnerability
 
-Report potential vulnerabilities in Clara Cloud, Clara Code, and the shared packages privately. On GitHub, open the repository's **Security and quality → Advisories** page and select **Report a vulnerability** when available. If private reporting is unavailable, open an issue asking for the maintainers' preferred private contact and keep the technical details out of the issue. [GitHub private reporting guide](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/report-privately)
+For Clara Cloud, Clara Code or a shared package, open [GitHub security advisories](https://github.com/ClarkQAQ/clara/security/advisories) and choose **Report a vulnerability** if available. See [GitHub's private reporting guide](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/report-privately).
 
-Include the affected product and version or commit, the relevant configuration, what you observed, and the impact. Remove credentials and personal data from any logs or attachments.
+If private reporting is unavailable, [open an issue](https://github.com/ClarkQAQ/clara/issues) asking the maintainers for a private contact. Keep reproduction details in the private conversation.
+
+Include the affected product, version or commit, relevant configuration, reproduction steps, observed behavior and impact. Remove credentials and personal data from example requests, logs and attachments.

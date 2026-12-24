@@ -1,24 +1,35 @@
-# ACP integration
+# Connect an editor with ACP
+
+Clara Code speaks the Agent Client Protocol (ACP) over standard input and output. It can serve an editor or [call another agent](#use-an-external-acp-agent) for delegated work.
 
 ## Run Clara Code in an editor
 
-In an ACP-compatible editor, configure `clara-code acp` as the stdio agent command. It supports session creation, discovery, loading, and resuming, along with prompting, streaming updates, and cancellation.
+1. [Install the CLI](installation.md) and verify `clara-code --version` in the environment your editor uses.
+2. Add an ACP agent with executable `clara-code`, argument `acp` and transport `stdio`. If the editor does not inherit your shell path, supply the full executable path.
+3. Open a project and create a session. Ask Clara to locate a function. The editor should receive text and tool updates as the request runs. Cancel through the editor to interrupt it.
 
-`session/list` lists persisted sessions in the Clara data directory, optionally filtered to an exact working directory. Pass the returned `nextCursor` to fetch the next page. `session/load` replays history. `session/resume` restores the original session in its working directory without replaying it.
+The equivalent command is `clara-code acp`. Standard output carries protocol messages. Check standard error for diagnostics and sign-in links.
 
-Clara exposes Agent, Plan, Git review, model selection, runtime mode and reasoning effort through ACP session configuration options. Local clients may opt in to the versioned `dev.claracode/extensions` capability for rich transcript pages, input steering, local setup, attachments, and diff pages. See [pkg/appwire](../../pkg/appwire) for the Go request and response types.
+## Session lifecycle
 
-### Clara Cloud and model selection
+| Request | When to use it |
+| --- | --- |
+| `session/new` | Start a conversation in the editor's working directory. |
+| `session/list` | Discover stored sessions. Filter by exact working directory and follow `nextCursor` for more. |
+| `session/load` | Restore a session and replay its transcript. |
+| `session/resume` | Reopen the session in its original directory without replay. |
+| `session/prompt` | Supply input and receive streaming updates. |
+| `session/cancel` | Interrupt an active request. |
 
-The agent advertises the `clara-cloud` method and logout capability during initialization. Local providers work without signing in. If no model is configured, a new session can return ACP authentication required (`-32000`). Call `authenticate` with `{"methodId":"clara-cloud"}` and retry. To switch instances, supply the Cloud origin in `_meta["dev.claracode/instance"]`. A browser handles approval and the agent writes a fallback link to stderr. Standard output carries ACP messages only.
+Standard session configuration includes Agent, Plan, Git review, model choice, runtime mode and reasoning effort. The optional version 1 `dev.claracode/extensions` capability adds richer history, local setup, input steering, attachments and diffs. See [the wire types](../../pkg/appwire).
 
-The terminal, CLI, ACP and foreground device process share one login per Clara Code data directory. Authentication leaves the device offline. Calling `logout` revokes that login and disconnects any active device using it. An offline logout clears the local credential and reports the remote failure.
+## Clara Cloud and model selection
 
-Each model option identifies one provider and a complete alias. Treat its option value as opaque. The `dev.claracode/` metadata fields include `provider`, `model`, `contextWindow`, `maxOutputTokens`, `inputModalities` and `images`. Use `session/set_config_option` for session-only changes to `model`, `agent_effort`, `plan_effort` and `runtime_mode`. Choosing a model and saving a default are separate operations.
+A direct provider works without Cloud login. If session creation returns authentication required (`-32000`), call `authenticate` with `{"methodId":"clara-cloud"}` and retry after browser approval. To choose an instance, set `_meta["dev.claracode/instance"]` to its origin. Initialization advertises the method and logout support.
 
-Clients advertising `dev.claracode/extensions` version 1 receive a selection change when a new prompt starts with different settings from the previous prompt. The change arrives in `session_info_update` under `_meta["dev.claracode/modelChange"]`. Each change carries the `previous` and `current` selections, the submitted `turnId` and the number of preceding turns in `afterTurn`. At a fork boundary, `afterFork` places a change after the fork divider. The `_dev.claracode/session/history` response includes the page's changes in `modelChanges` in display order.
+Login is shared with the terminal and device process in the same data directory. Authentication alone leaves the device offline. Logout revokes access and stops an active connector. Offline logout clears the credential locally and reports the remote failure.
 
-These clients can use two additional methods.
+Treat each model option value as opaque. The `dev.claracode/` metadata includes `provider`, `model`, `contextWindow`, `maxOutputTokens`, `inputModalities` and `images`. Use `session/set_config_option` for session-only changes to `model`, `agent_effort`, `plan_effort` and `runtime_mode`.
 
 | Method | Request and result |
 | --- | --- |
@@ -27,17 +38,30 @@ These clients can use two additional methods.
 
 A Cloud selection follows the current login. If its alias disappears, select another model. A removed reasoning level falls back to the model default. A session with `planModelDefault` set uses the model default independently of the Agent effort. Selecting **Same as Agent** restores inheritance.
 
-### Interactive questions
+### Selection changes and activity
 
-All clients receive readable questions and numbered options. Both question tools return immediately. A group with any `request_user_input` call ends the current turn. A group containing only `request_user_input_async` calls lets work continue. Plain text replies remain ordinary prompts.
+Clients advertising `dev.claracode/extensions` version 1 receive a selection change when a new prompt starts with different settings from the previous prompt. The change arrives in `session_info_update` under `_meta["dev.claracode/modelChange"]`. Each change carries the `previous` and `current` selections, the submitted `turnId` and the number of preceding turns in `afterTurn`. At a fork boundary, `afterFork` places a change after the fork divider. The `_dev.claracode/session/history` response includes the page's changes in `modelChanges` in display order.
 
-Clients with form elicitation can send `/answer` as a prompt to open the oldest pending group. Canceling leaves it available. Submitting closes the group, skips blank items and sends the answered items together as one user message. Skipping everything ends the command without calling the model.
+The `runtime_mode` session option accepts `standard`, `ultra` and `persistent`. The Clara extension advertises `dev.claracode/runtimeMode`. Selection and turn snapshots store `runtimeMode` independently of `effort` and `planEffort`. An empty value represents standard execution.
 
-For native cards, advertise `dev.claracode/extensions` version 1 and `dev.claracode/questionGroups` set to `true` in client capability metadata. Read `dev.claracode/questionGroup` from the agent message chunk's `_meta`. Its `id`, `sync` and ordered `items` identify the group. Send `dev.claracode/questionResponse` in `session/prompt` metadata with the group ID and answers keyed by the supplied item `id`. Treat IDs as opaque. For example, the response value can be `{"id":"msg_a","answers":{"language":"Go"}}`. During an active asynchronous turn, send the same object as `question` on `_dev.claracode/session/steer`. Omitted items are skipped. `session/load` replays readable answers and supplies card metadata for groups that are still open.
+Session history includes live `activity` while a turn runs. Completed turns retain the same `team` and `runtime` cells. Team cells carry task identity, timing and status. The Clara extension `session/task_history` reads the selected task’s transcript from the local session store. Pass `sessionId` and `taskId` to fetch the latest page. Use the first sequence as `taskBefore` for older records or the last sequence as `taskAfter` for live updates. Pages return events in ascending sequence order. Each event’s `text` contains a JSON task record. Inline records from older sessions remain readable.
 
-### Conversation search and context
+## Interactive questions
 
-Clara extension methods use the `_dev.claracode/` prefix on the wire. These methods take the `sessionId` of an open session.
+Standard clients receive numbered questions as readable text. A synchronous `request_user_input` in a group ends the turn. A group of only `request_user_input_async` calls allows work to continue. Plain text prompts remain ordinary input.
+
+With form elicitation, send `/answer` to open the oldest pending group. Cancel to keep it pending. Submit to send the nonblank answers as one message. Skipping everything closes the group without invoking the model.
+
+For native cards, use the following sequence.
+
+1. Advertise `dev.claracode/extensions` version 1 and `dev.claracode/questionGroups: true` in client capability metadata.
+2. Read `dev.claracode/questionGroup` in each agent message chunk's `_meta`. Keep the group `id`, `sync` flag and ordered `items`. Treat IDs as opaque.
+3. Set `dev.claracode/questionResponse` in `session/prompt` metadata to a value such as `{"id":"msg_a","answers":{"language":"Go"}}`. Omitted item IDs are skipped. During ongoing asynchronous work, send this object as `question` on `_dev.claracode/session/steer`.
+4. On `session/load`, render readable answers and restore cards from metadata for open groups.
+
+## Conversation search and context
+
+Prefix the methods below with `_dev.claracode/`. Pass the `sessionId` of an open session.
 
 | Extension method | Parameters and result |
 | --- | --- |
@@ -47,20 +71,14 @@ Clara extension methods use the `_dev.claracode/` prefix on the wire. These meth
 | `session/plan_mode` | Pass `planMode` to save the input mode. Turning it off pauses an active approved plan. |
 | `session/discard_plan` | Pass the workflow ID as `runId` to discard the proposal or stop its execution. |
 
-Clients can also advertise `dev.claracode/planWorkflow` for the persisted plan workflow. The history response includes the input mode on the session, the pending proposal, and the last approved plan if they exist. Submit an ACP prompt with `dev.claracode/approvePlan` set to the proposal turn ID or `dev.claracode/resumePlan` set to the workflow ID in `_meta`. The prompt may omit content blocks for these actions. Standard ACP clients keep their session mode selection and can send ordinary prompts without the extension.
+### Approve or resume a plan
 
-With `dev.claracode/approvePlan`, set `dev.claracode/planModeAfterApproval` to `false` for execution follow-ups or `true` for planning follow-ups. Approval saves this choice when execution starts and records the short command `Please implement the plan.` in the transcript. Omit the field to preserve the existing mode and prompt format. A paused plan can resume in either mode.
+Advertise `dev.claracode/planWorkflow` to receive saved input mode, pending proposal and last approved plan in history. Send the proposal turn ID in `_meta["dev.claracode/approvePlan"]` or the workflow ID in `_meta["dev.claracode/resumePlan"]`. These prompts can omit content blocks.
+
+Set `dev.claracode/planModeAfterApproval` to `true` to keep planning follow-ups or `false` for execution follow-ups. Approval saves the choice and records `Please implement the plan.`. Omitting the option preserves the existing mode and prompt format. Resume a paused plan in either mode.
 
 ## Use an external ACP agent
 
-Configure an external ACP role using the [configuration example](../../cmd/clara-code/config.example.toml). Clara can call `list_acp_sessions` with that role to discover sessions in the current working directory. Pass a returned `sessionId` as `resume_session_id` to `spawn_agent` or `subagent_task` with the same role. The tool sends the task brief to that session and returns a Clara task ID for follow-ups. Omitting `resume_session_id` starts a new session. Discovery and resuming require the corresponding capabilities from the external agent. See [Delegated tasks](usage.md#delegated-tasks) for task controls.
+Define a role under `[acp_agents]` in [the example configuration](../../cmd/clara-code/config.example.toml). Call `list_acp_sessions` for that role to discover conversations in the current directory. Supply a selected ID as `resume_session_id` to `spawn_agent` or `subagent_task` with the same role. Omit the ID to start fresh. The returned Clara task ID controls [follow-ups](usage.md#delegated-tasks).
 
-## Integrate from Go
-
-Go hosts can opt into session discovery and resuming through the `core.ACPServerConfig.List` and `Resume` callbacks. `core.ACPExternal.ListSessions` and `ResumeSession` check the negotiated capabilities before sending requests. See [Public Go Packages](core.md) for general host assembly.
-
-## Runtime selection and activity
-
-The `runtime_mode` session option accepts `standard`, `ultra` and `persistent`. The Clara extension advertises `dev.claracode/runtimeMode`. Selection and turn snapshots store `runtimeMode` independently of `effort` and `planEffort`. An empty value represents standard execution.
-
-Session history includes live `activity` while a turn runs. Completed turns retain the same `team` and `runtime` cells. Team cells carry task identity, timing and status. The Clara extension `session/task_history` reads the selected task’s transcript from the local session store. Pass `sessionId` and `taskId` to fetch the latest page. Use the first sequence as `taskBefore` for older records or the last sequence as `taskAfter` for live updates. Pages return events in ascending sequence order. Each event’s `text` contains a JSON task record. Inline records from older sessions remain readable.
+Discovery and resume depend on capabilities advertised by the external agent. In Go, implement `core.ACPServerConfig.List` and `Resume`. Check capability support with `core.ACPExternal.ListSessions` and `ResumeSession`. See [embedding the runtime](core.md).

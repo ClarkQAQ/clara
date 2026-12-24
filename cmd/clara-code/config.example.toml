@@ -131,7 +131,7 @@ grep = 30
 
 [tools.exec_command]
 yield_seconds = 5
-# timeout_seconds = 120 # omit for unlimited total command runtime; maximum 600
+# timeout_seconds = 120 # Omit for no total deadline. Maximum 86400 seconds.
 
 # [tools.web_search]
 # provider = "deepseek" # or "openserp"

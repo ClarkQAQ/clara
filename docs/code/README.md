@@ -1,26 +1,26 @@
 # Clara Code
 
-<img src="images/clara-code-logo.png" alt="Clara Code logo with the pink-haired Clara mascot" width="300">
-
-![Clara Code terminal showing an English conversation and tool output](images/demo.png)
-
-Clara Code is a terminal coding assistant. Use it to explore a codebase, plan changes, and implement them while keeping the conversation in your terminal's native scrollback.
-
-## Installation
-
-Download and extract a [GitHub release](https://github.com/ClarkQAQ/clara/releases) for Linux, macOS, or Windows. See the [installation guide](installation.md) for supported architectures, checksums, Forgejo packages, and source builds with Go 1.27.4.
+Clara Code brings Clara into your terminal or [editor](acp.md). Describe a feature in your own words, review her plan, then follow along as she edits files and runs tests on your machine. Use your own model provider or sign in with a Clara Cloud account.
 
 ## Quick start
 
-From the directory containing the executable, try the demo without a model account or open a project.
+1. [Install Clara Code](installation.md) for your platform and open a terminal in your project.
+2. Run `clara-code`, or pass a directory with `clara-code --cwd /path/to/project`.
+3. Choose **Configure a model provider** to enter a URL, protocol, model ID and any required key. Alternatively, choose **Sign in with Clara Cloud** and approve the login in a browser.
+4. Ask a concrete question such as *“Where does this project validate incoming requests? Show the relevant tests.”* Press Enter to send it.
 
-```sh
-./clara-code --demo
-./clara-code --cwd /path/to/project
-```
+New conversations start in Plan mode by default. Review the proposal before approving changes. After implementation, type `/diff` to inspect the patch or `/review` for a read-only review. The terminal keeps completed output in its normal scrollback.
 
-In Windows PowerShell, use `.\clara-code.exe` and a Windows project path, such as `C:\Projects\Example`.
+![Clara Code looking up a Go function to explain why a queue accepts duplicate jobs](images/demo.png)
 
-On a fresh install, the setup guide asks for your provider's API base URL, protocol, model ID, and an API key if required. Once the composer opens, type a request and press Enter. Use `/help` to see the available commands.
+## Pick a workflow
 
-[Usage guide](usage.md) · [Configuration](configuration.md) · [ACP integration](acp.md) · [Go packages](core.md) · [Development](development.md)
+| Goal | Start here |
+| --- | --- |
+| Reopen a project conversation | [Resume, fork or rewind](usage.md#sessions-and-input-history) |
+| Change the model, reasoning level or shortcuts | [Configuration](configuration.md) |
+| Work in an editor | [Run an ACP agent](acp.md) |
+| Let a Cloud agent use files and commands on this computer | [Start the foreground device connector](../device-agent/README.md) |
+| Build or extend Clara Code | [Development](development.md) · [Go packages](core.md) · [Prompt assembly](prompts.md) |
+
+To explore the terminal without configuring a provider, run `clara-code --demo`. It uses a local test model. Exit with `/quit` and launch `clara-code` for a real session.

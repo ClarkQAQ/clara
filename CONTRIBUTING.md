@@ -1,11 +1,21 @@
-# Contributing to Clara
+# Contribute to Clara
 
-Use the repository's issue tracker for bug reports and feature requests. Include the affected product, version or commit, and any relevant platform or configuration details. For a potential vulnerability, follow the [security policy](SECURITY.md).
+[Open an issue](https://github.com/ClarkQAQ/clara/issues) for a bug or feature request. Include the product and interface, version or commit, operating system and relevant configuration. For a bug, add the smallest steps that reproduce it, the expected result and what happened. For vulnerabilities, use [private reporting](SECURITY.md).
 
-## Develop and test
+## Set up a checkout
 
-- For Clara Code and the shared Go packages, follow the [Code development guide](docs/code/development.md) and run `sh scripts/check-code.sh` from the repository root.
-- For Clara Cloud, follow the [local setup](docs/cloud/README.md#local-setup) and [verification guide](docs/cloud/development.md#verification). Use the demo model when testing flows that need a model response.
-- For Web UI changes, follow the [design and interaction checks](DESIGN.md). Inspect screenshots of the affected areas yourself and describe what you checked in the pull request. Keep screenshots out of the project and pull request.
+Use the Go version in [go.mod](go.mod) or newer. From the repository root, run `sh scripts/verify-go-modules.sh`. For Cloud's web app and RPC generation, also run `(cd web && bun install --frozen-lockfile)`.
 
-Keep pull requests focused. Describe the user-visible behavior, list the checks you ran, and link any related issue. Regenerate and include the affected outputs when changing Protobuf, Ent schemas, or session SQL.
+| Working on | Start here | Check before submitting |
+| --- | --- | --- |
+| Cloud service | [Local setup](docs/cloud/README.md#local-setup) | [Package tests and vet](docs/cloud/development.md#verification) with temporary data |
+| Web app | [Development servers](docs/cloud/development.md#run-the-development-servers) · [Design](DESIGN.md) | Build the app and inspect the affected interactions and viewport sizes in a browser |
+| Code, ACP or shared Go packages | [Code development](docs/code/development.md) | `sh scripts/check-code.sh` and the applicable terminal checks |
+| API or storage | [Contracts](proto/cloud/v1) · [Cloud schema](ent/cloud/schema) · [Code schema](ent/code/schema) | Regenerate affected outputs and test clients and storage paths |
+| Documentation | [Documentation index](docs/README.md) | Check links, anchors and examples. Keep [English](README.md) and [Simplified Chinese](README.zh-CN.md) homepages aligned. |
+
+Cloud and Code share the [agent runtime](docs/code/core.md). Check both clients when a change affects shared behavior. The [repository guidelines](AGENTS.md) describe package ownership and additional checks.
+
+## Open a pull request
+
+Keep the change focused. Explain the user-visible result, link the issue and describe the tests or manual checks you ran. Include matching docs and generated outputs. Keep local configuration, test data and verification screenshots out of the repository and pull request.

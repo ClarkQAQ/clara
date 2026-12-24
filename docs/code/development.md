@@ -1,31 +1,37 @@
-# Developing Clara Code
+# Develop Clara Code
 
-## Repository layout
+Start at [the CLI entry point](../../cmd/clara-code) and follow the layer you need to change. The terminal and ACP host share the runtime and local session store.
 
-`cmd/clara-code` provides the CLI entry point. The CLI, coding host, terminal, settings, and session implementations live in `internal/cli`, `internal/coding`, `internal/terminal`, `internal/setting`, and `internal/store/code`. Reusable mechanisms live in `pkg/core`, `pkg/model`, `pkg/tool`, and `pkg/util`. Public packages are independent of Clara's application layer. See [Public Go Packages](core.md) for assembly details and [examples](../../examples) for runnable programs.
-
-The CLI and shared packages use the `clara` Go module. Build from the repository root with Go 1.27.4. Framework examples continue to use their `CLARA_CORE_*` settings. The [development guide](../../AGENTS.md) defines package placement and verification requirements. The base prompt's source is documented in [Prompt and Context Architecture](prompts.md#local-codex-comparison).
-
-Project graphics include the [mascot icon](images/clara-code-icon.png) and [wordmark](images/clara-code-wordmark.png).
+| Responsibility | Source |
+| --- | --- |
+| Parse commands and start a host | [CLI](../../internal/cli) · [Coding host](../../internal/coding) |
+| Render input and output, load settings | [Terminal](../../internal/terminal) · [Settings](../../internal/setting) |
+| Store and resume conversations | [Code store](../../internal/store/code) · [Ent schema](../../ent/code/schema) |
+| Connect a device and exchange messages | [Device agent](../../internal/deviceagent) · [Wire types](../../pkg/appwire) |
+| Reuse the agent loop, providers and tools | [Go packages](core.md) · [Prompt lifecycle](prompts.md) · [Examples](../../examples) |
 
 ## Build and verify
 
-`sh scripts/check-code.sh` checks the Code application and shared Go packages. To build the CLI and set the reported version, run `go build -o clara-code -ldflags '-X main.version=VERSION' ./cmd/clara-code`.
+Use a toolchain compatible with [go.mod](../../go.mod). Run from the repository root.
 
-Terminal regression tests cover inline image markers, atomic editing, asynchronous insertion anchors, deletion, resize, cursor placement, and native scrollback. Clipboard tests use mocked platform adapters and a private named macOS pasteboard. Verify OS IME and clipboard behavior manually in VS Code and Linux desktop sessions.
+```sh
+sh scripts/verify-go-modules.sh
+go build -o clara-code ./cmd/clara-code
+./clara-code --demo
+```
+
+For CLI and shared Go changes run `sh scripts/check-code.sh`. It covers unit and race tests, vet, lint and builds for the CLI and examples. See the [repository guidelines](../../AGENTS.md) for targeted checks. Example hosts use the separate `CLARA_CORE_*` settings.
+
+- **Terminal changes.** Run the platform PTY or tmux tests for resize, cursor placement, paste, attachments, rewind and native scrollback. Check IME composition and real clipboard behavior in VS Code and a native terminal. The automated clipboard checks use mock adapters and a private named macOS pasteboard.
+- **Session changes.** Use a temporary `CLARA_CODE_HOME`. The database is `sessions.sqlite3`. Edit the schema, then use `go generate ./ent` to regenerate the independent Code and Cloud clients.
+- **Cloud changes.** Test sign-in across CLI, terminal, ACP and the foreground connector with `go test ./internal/setting ./internal/coding ./internal/cli ./internal/server -run 'Cloud|Desktop'`.
 
 ## Cloud integration
 
-`internal/deviceagent` owns the browser authorization flow, the shared login in `<Clara Code home>/cloud/state.json`, and the foreground device connection. The login and device locks are independent. Only `clara-code device` starts the reverse connection. Tests should use a temporary `CLARA_CODE_HOME`.
-
-`internal/setting` resolves the virtual provider and reads the account catalog via `GET /api/desktop/models`. The Responses adapter sends inference requests to `POST /api/desktop/responses`. `pkg/appwire` defines the shared catalog, device and ACP extension types. The coding host keeps tools, context management, attachments and session state local. Run `go test ./internal/setting ./internal/coding ./internal/cli ./internal/server -run 'Cloud|Desktop'` for the integration cases.
-
-## Session storage
-
-Clara Code uses `internal/store/code/` and the `ent/code/` client to store conversation checkpoints, turns, and task records in `sessions.sqlite3`. Edit the [Code schemas](../../ent/code/schema), run `go generate ./ent` to regenerate both independent clients, and include the generated code with schema changes. The module pins Ent and golangci-lint for use through `go tool`.
+The device agent owns authorization, shared credentials in `cloud/state.json` and the login and connector locks. Only `clara-code device` opens the reverse WebSocket. Settings resolve the virtual catalog through `GET /api/desktop/models`. The Responses adapter posts to `/api/desktop/responses`. Files, commands, attachments, compaction and session state stay on the Code host. [Connection protocol](../cloud/api.md#clara-code-sign-in)
 
 ## Publishing
 
-Each push to `master` runs **Publish Clara Code and Cloud**. To publish manually, run the workflow on `master`. Rerun the original jobs to retry a commit. The release tag, package version and CLI version use `r<commit count>.g<12-character commit hash>` from the full history.
+A push to `master` or a manual run on that branch starts **Publish Clara Code and Cloud**. Re-run the original jobs to retry a commit. Full Git history supplies the version `r<commit count>.g<12-character commit hash>`. To set a local build's reported version use `go build -o clara-code -ldflags '-X main.version=VERSION' ./cmd/clara-code`.
 
-The [GitHub workflow](../../.github/workflows/release.yml) builds six targets in parallel and publishes the verified archives together in one release. [Forgejo](../../.forgejo/README.md) builds the same targets on one runner and publishes a generic package. Both use the [shared build script](../../scripts/release/build-code.sh) and publish one `SHA256SUMS` file.
+[GitHub](../../.github/workflows/release.yml) builds six archives in parallel. [Forgejo](../../.forgejo/README.md) builds them on one runner. Both use [build-code.sh](../../scripts/release/build-code.sh) and publish `SHA256SUMS`. The [icon](images/clara-code-icon.png) and [wordmark](images/clara-code-wordmark.png) are in this guide's image directory.

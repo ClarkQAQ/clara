@@ -1,56 +1,104 @@
-# Developing Clara Cloud
+# Develop Clara Cloud
 
-Build from the repository root with Go, Bun and Node.js for Vite. See [go.mod](../../go.mod) for the minimum Go version. Run `(cd web && bun install --frozen-lockfile)` to install Buf and the frontend dependencies before generation. Follow the [local setup guide](README.md#local-setup) before running the service.
+Follow [local setup](README.md#local-setup) to install Go, Bun and Node.js, verify dependencies and generate the first web build. Run Go commands from the repository root. Use a separate data directory and the keys and currency from setup.
 
-The service entry point is `cmd/clara-cloud`. Server code lives in `internal/server`, and `web` contains the React application. Both Cloud and Code use the shared Go packages under `pkg`.
+## Run the development servers
 
-The repository maintains the Cloud shell sandbox in `pkg/go-bash`. The verification script downloads dependencies and uses a temporary module manifest to invoke `go mod verify` with the downloaded names of replacement modules. Running `go mod verify` directly triggers a [known Go verification issue for short module paths](https://github.com/golang/go/issues/49118).
+Start a test server in one terminal. The demo flag selects a deterministic model for local development.
+
+```sh
+DATA_ROOT="$(mktemp -d)" go run ./cmd/clara-cloud server --demo
+```
+
+Start the web app in another terminal and open the URL printed by Vite.
+
+```sh
+(cd web && bun run dev)
+```
+
+Vite forwards `/api` to `http://127.0.0.1:8080`. If that port is in use, set `LISTEN=127.0.0.1:8090` on the server and `CLARA_DEV_BACKEND=http://127.0.0.1:8090` for Vite. To test the embedded UI, build the web app first and open the Go service directly.
+
+## Find the right source
+
+| Responsibility | Start here |
+| --- | --- |
+| Process, routes and RPCs | [Cloud entry point](../../cmd/clara-cloud) · [Server](../../internal/server) · [Contracts](../../proto/cloud/v1) |
+| Agent behavior | [Cloud agent](../../internal/agent) · [Shared runtime](../code/core.md) · [Local shell](../../pkg/go-bash/README.md) |
+| Persistence | [Ent schemas](../../ent/cloud/schema) · [Store and transactions](../../internal/store/cloud) · [File storage](storage.md) |
+| React application | [App and routing](../../web/src/app) · [Features](../../web/src/features) · [Design guide](../../DESIGN.md) |
 
 ## Verification
+
+Start with the packages and flows affected by the change. Model, Telegram MTProto, SSH/SFTP and S3 tests use local fixtures. The [module verification script](../../scripts/verify-go-modules.sh) uses a temporary manifest with resolved replacement names to work around [Go's short-path verification issue](https://github.com/golang/go/issues/49118).
+
+| Change | Regenerate or check |
+| --- | --- |
+| Protobuf | `go generate ./cmd/clara-cloud` for Go, Connect, Swagger and HTTP examples. `(cd web && bun run generate:rpc)` for TypeScript. Both run Buf lint first. See [client generation](api.md#generate-clients). |
+| Ent schema | `go generate ./ent` runs the pinned Ent tool for both independent clients. It works offline with a populated Go cache. |
+| Web | `(cd web && bun run build)` checks translations, types and bundling and updates `web/dist`. Use `go build -o clara-cloud ./cmd/clara-cloud` to embed the result. |
+| Cloud Go package | Run `go test` and `go vet` on affected packages. Add `go test -race` for concurrency changes. |
+| Shared runtime or CLI | Run `sh scripts/check-code.sh` and follow [Code development](../code/development.md). |
+
+For repository-wide changes use the full generation and build path. Add the full race suite for cross-cutting concurrency changes.
 
 ```sh
 go generate ./...
 go build ./...
 go test ./...
-go test -race ./...
 go vet ./...
-bun web/node_modules/.bin/buf lint
-(cd web && bun run build)
+go test -race ./...
 ```
 
-Go tests use local Telegram MTProto, SSH/SFTP, S3-compatible HTTP, and model relay fixtures. Production credentials are unnecessary.
+### Check the web app
 
-The Web build checks types and bundles the application. Whoever changes a page must open the affected area in a browser and inspect a screenshot of it. For interaction changes, exercise the affected flow and inspect screenshots of its key states. Keep screenshots outside the project and discard them after viewing. Follow the [interaction checks in DESIGN.md](../../DESIGN.md#narrow-screens-and-interaction-checks) for relevant scenarios and viewports. Start the service with a temporary data directory. Use `go run ./cmd/clara-cloud server --demo` when checking model interactions.
-
-For avatar changes, open `/debug/clara-face` on the running Cloud or Vite server to check the affected expressions, run states, typing responses, sizes, or reduced motion. The preview is available without signing in.
+Follow the [interaction checks](../../DESIGN.md#narrow-screens-and-interaction-checks). Open the affected area, operate each changed flow and inspect screenshots of the resulting states. Keep verification captures outside the project and discard them after inspection. For avatar changes, visit `/debug/clara-face` without signing in and check expressions, run states, typing, size and reduced motion.
 
 ### Verify interactive replies
 
-In an ordinary chat on the demo server, send `UI_TEST` for a dashboard and form, `HTML_TEST` for a streamed animation, or `HTML_CODE_TEST` for a manual example. Use the Go-served web build to check the preview page at `/api/html-preview` with production response headers. Pause the animation, expand it, switch to code, and return to the preview. The animation should stay paused until you resume or rerun it.
+Use the server started with `--demo`. Send these exact messages in ordinary chat.
 
-Send `HTML_FILE_TEST` with Plan Mode off or in the personal Agent's web chat to create and send an HTML file. In ordinary chats the reply includes an attachment link. Pause the preview and follow the link to verify that the same page expands. Open the filename to check the library viewer and its source editor.
+| Message | What to inspect |
+| --- | --- |
+| `UI_TEST` | A dashboard and form. Confirm controls update the draft. |
+| `HTML_TEST` | A streamed animation. Pause, expand, switch to code and back. It should stay paused until you resume or rerun. |
+| `HTML_CODE_TEST` | A code example with a manual Run action. |
+| `HTML_FILE_TEST` | With Plan mode off, check the attachment link expands the existing preview. Open the filename to inspect the library source editor. Also try personal web chat. |
+
+Use the Go-served build to check `/api/html-preview` with production response headers.
+
+### Maintain translations
+
+Use stable dotted tags such as `library.selection.count`. Keep [browser labels](../../web/src/shared/i18n/messages) and [outbound messages](../../internal/i18n) separate. Named placeholders must match in both languages. Keep stored identifiers, error reasons and user content independent of translated labels.
+
+1. Add English and Simplified Chinese entries in the owning feature. Register new groups in [catalog.ts](../../web/src/shared/i18n/catalog.ts). Use `t(tag, values)` or `rich(tag, values)` for React elements. Use `{count}` with English `one` and `other` forms.
+2. In Go, declare the tag, add both templates and resolve the recipient's language at delivery time.
+3. Run `(cd web && bun run check:i18n)` and `go test ./internal/i18n`. The build also checks tag references and parameters. Try switching with an open draft and reloading offline on desktop and mobile.
 
 ### Verify the Ent persistence layer
 
-Cloud's [Ent schemas](../../ent/cloud/schema) and generated client live under `ent/cloud/`. The database lifecycle and transaction helpers live in `internal/store/cloud/`. Run `go generate ./ent` to regenerate the independent Cloud and Code clients with the pinned `go tool ent`. This works offline after the Go dependency cache is populated, without scripts, the Atlas CLI, or hosted services.
+Run `go test -v ./internal/store/cloud` for temporary SQLite tests. Set `TEST_POSTGRES_DSN` to a dedicated local test database for PostgreSQL cases. The user must be able to create schemas. Tests create and remove temporary schemas and skip PostgreSQL explicitly when the variable is absent.
 
-The `go test -v ./internal/store/cloud` command uses temporary SQLite by default. To run the PostgreSQL cases, set `TEST_POSTGRES_DSN` to a local database dedicated to testing. The test user must be able to create schemas. Tests create and remove a separate temporary schema and explicitly skip PostgreSQL if the DSN is missing. To verify a current installation, stop its service, complete SQLite checkpointing, set `CLARA_INSTALLATION_SNAPSHOT` to the directory, and run `go test ./internal/store/cloud -run TestInstallationSnapshot`. The test modifies only a copy and starts no background work.
+For an installation snapshot, stop Cloud, finish SQLite checkpointing and point `CLARA_INSTALLATION_SNAPSHOT` at the directory. Run `go test ./internal/store/cloud -run TestInstallationSnapshot`. It works on a copy without starting background jobs.
 
 ### Verify the unified file layout
 
-Test fresh initialization and restart on SQLite and PostgreSQL. An installation from before the unified file layout requires [a fresh database and a v1 administration import](upgrades.md). `TestPreviousFileLayoutIsNeverAltered` checks that the incompatible table is left intact. `TestAdminBackupRoundTrip` covers preview, configuration changes and import.
+Exercise fresh initialization and restart on both databases. `TestPreviousFileLayoutIsNeverAltered` checks that incompatible files remain untouched. `TestAdminBackupRoundTrip` covers preview and import for the [administration migration](upgrades.md#start-the-new-release). Check [collaboration](collaboration.md) separately for in-memory editor state.
 
-Run the large catalog and traversal checks with a temporary data directory. The tests create their own fixtures.
+The scale fixtures include a 10,003-file walk using one stored object to isolate traversal, pagination and cancellation from upload cost.
 
 ```sh
 CLARA_WIKI_SCALE_TEST=1 go test -v ./internal/blob ./internal/knowledge ./internal/agentfs -run 'TestAccountStorageSearchScale|TestWikiCatalogScale|TestScanManyMarkdownFiles|TestDirectoryListingsPastTenThousandEntries'
 ```
 
-See [storage](storage.md) for the persisted fields and [collaboration](collaboration.md) for the in-memory state and client protocol.
+### Verify the library grid
 
-### Verifying the library grid
+Run the grid checks on SQLite, then repeat with `TEST_POSTGRES_DSN`. Inspect the parent lookup and partitioned cover query plans.
 
-Run `go test ./internal/blob ./internal/server -run 'TestGrid|TestLibraryGrid|TestImageMetadataIngestion|TestBlurHash|TestTransferPreviewBlurHash|TestS3DirectUploadImageBlurHash'` with SQLite and repeat with `TEST_POSTGRES_DSN` set to a dedicated test database. Check the query plans for the parent lookup and the partitioned cover query. For the browser checks, build the production WebUI and use an isolated data directory. Keep screenshots outside the repository and delete them after inspection.
+```sh
+go test ./internal/blob ./internal/server -run 'TestGrid|TestLibraryGrid|TestImageMetadataIngestion|TestBlurHash|TestTransferPreviewBlurHash|TestS3DirectUploadImageBlurHash'
+```
+
+Use the production build and isolated data for a browser check.
 
 1. Seed a directory with 5,000 OKF entries, 3,000 images, 1,000 folders and 1,001 other files. Copy the first 1,000 entries to a comparison directory. Repeat with 10,001 images, documents and folders in separate directories. Include empty folders, mixed covers, identical timestamps, portrait images, wide images and invalid images.
 2. Record browser, viewport, device scale, refresh rate, storage backend and cache state. Compare five cold and five repeat visits. Measure time to the first usable cards separately from image completion. A suggested regression threshold is a median within 1.2 times the smaller directory's median.
