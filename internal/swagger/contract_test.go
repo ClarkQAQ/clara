@@ -18,7 +18,11 @@ func TestSwaggerMatchesConnectServices(t *testing.T) {
 		t.Fatal(err)
 	}
 	var spec struct {
-		Swagger             string
+		Swagger string
+		Info    struct {
+			Title   string
+			Version string
+		}
 		BasePath            string
 		Security            []map[string][]string
 		SecurityDefinitions map[string]struct {
@@ -54,6 +58,9 @@ func TestSwaggerMatchesConnectServices(t *testing.T) {
 	}
 	if spec.Swagger != "2.0" || spec.BasePath != "/api/rpc" {
 		t.Fatalf("unexpected Swagger version or prefix: %q %q", spec.Swagger, spec.BasePath)
+	}
+	if spec.Info.Title != "Clara Connect API" || spec.Info.Version != "v1" {
+		t.Errorf("unexpected API metadata: %+v", spec.Info)
 	}
 	session := spec.SecurityDefinitions["SessionToken"]
 	if session.Type != "apiKey" || session.Name != "Authorization" || session.In != "header" {

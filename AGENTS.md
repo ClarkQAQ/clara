@@ -16,9 +16,9 @@ Unless the user explicitly limits the scope, apply feature changes to every impl
 
 ## Build and local development
 
-Use Go 1.27.4, Bun, and `protoc`. Run `sh scripts/verify-go-modules.sh` to download dependencies and verify the module cache.
+Use Bun and a Go toolchain that satisfies `go.mod`. Keep the default toolchain when compatible. Reuse the same `GOCACHE` and build flags across comparable runs. Avoid overriding `GOTOOLCHAIN` or toggling `-trimpath` between checks. Run `sh scripts/verify-go-modules.sh` to download dependencies and verify the module cache.
 
-- `(cd web && bun install --frozen-lockfile)` installs the frontend dependencies from the lockfile.
+- `(cd web && bun install --frozen-lockfile)` installs the frontend dependencies and the pinned Buf CLI for RPC generation.
 - `go generate ./cmd/clara-cloud` generates Go Protobuf and Connect code and API documentation. `(cd web && bun run generate:rpc)` generates TypeScript alone. The frontend `dev` and `build` commands run it automatically.
 - `go generate ./...` generates RPC, Ent, and web assets. Run `go generate ./ent` to regenerate both Ent clients.
 - Follow the [Cloud setup guide](docs/cloud/README.md) before first startup. Run `go run ./cmd/clara-cloud keygen` to generate keys and `go run ./cmd/clara-cloud server` to start the service. Pass `--demo` to `server` for the deterministic test model.
@@ -30,7 +30,7 @@ Before adding or changing the web UI, read [DESIGN.md](DESIGN.md) and follow its
 
 Use English for source comments, repository documentation, and server-owned messages. Keep Chinese interface text in the WebUI. Return stable error codes or reason identifiers for the WebUI to localize.
 
-Format Go with `gofmt` and tabs. Use two-space indentation for frontend code, `PascalCase` for component names, and lowercase hyphenated file names such as `form-controls.tsx`. To change an RPC or Ent entity, edit the corresponding `.proto` or Ent schema and regenerate. Application queries must work with both SQLite and PostgreSQL. Check Go with `go vet ./...`. RPC generation checks the Protobuf definitions with `protoc --fatal_warnings`.
+Format Go with `gofmt` and tabs. Use two-space indentation for frontend code, `PascalCase` for component names, and lowercase hyphenated file names such as `form-controls.tsx`. To change an RPC or Ent entity, edit the corresponding `.proto` or Ent schema and regenerate. Application queries must work with both SQLite and PostgreSQL. Both RPC generation commands run `buf lint` before `buf generate`.
 
 ## Limits and completeness
 
@@ -42,11 +42,14 @@ Format Go with `gofmt` and tabs. Use two-space indentation for frontend code, `P
 
 ## Testing
 
-Go tests use the standard library's `testing` package. Place tests beside their implementation, in `*_test.go` files with `TestXxx` functions. Run `go test ./...`, and run `go test -race ./...` for changes involving concurrency. There is no coverage threshold. Cover key paths and regressions when changing behavior.
+- Run Go checks from the root of the assigned checkout and Web checks in its `web/` directory. Do not copy the repository into temporary directories, create extra worktrees, or use sibling projects for routine verification. Isolate test data with `t.TempDir()` or a temporary data directory.
+- For documentation-only edits, check the diff and affected links or commands. For Go changes, start with the affected packages and specific tests. Run `go test` and `go vet` on those packages, adding `go test -race` for concurrency changes.
+- Reserve `go test ./...` and `go vet ./...` for changes with repository-wide impact or explicit requests. Use `go test -race ./...` for cross-cutting concurrency changes or when requested. Run each applicable suite once at final verification. Repeat only checks affected by a subsequent change or needed to investigate a failure.
+- For CLI and shared Go changes, run `sh scripts/check-code.sh` once. It already runs tests, race checks, vet, lint, and builds for its targets. Reuse those results. For terminal changes, run the platform PTY or tmux tests.
 
-Run `sh scripts/check-code.sh` for the CLI and shared Go packages. For terminal changes, run the platform PTY or tmux tests. Use local deterministic model and HTTP fixtures for protocol and tool tests.
+Go tests use the standard library's `testing` package. Place tests beside their implementation, in `*_test.go` files with `TestXxx` functions. Put Cloud RPC integration tests that import `clara/internal/server` in `internal/server/` under `package server_test`. This avoids rebuilding the server for `internal/agent` tests. Use local deterministic model and HTTP fixtures for protocol and tool tests. There is no coverage threshold. Cover key paths and regressions when changing behavior.
 
-For Web changes, run `(cd web && bun run build)` for type checking and bundling. Use the following browser checks in place of automated Web tests.
+For Web changes, use Vite while iterating. Run `(cd web && bun run build)` once for type checking and bundling after the final Web change. Reuse that output for Go checks that embed the WebUI. Use the following browser checks in place of automated Web tests.
 
 - Whoever changes a page must open it in a browser, capture the changed area, and personally inspect the screenshot. For interaction changes, operate the affected flow and inspect screenshots of its key states. For shared components, check the affected uses and viewport sizes as described in [DESIGN.md](DESIGN.md).
 - Screenshots are for immediate inspection only. Keep them out of the project, including ignored directories, commits, and pull requests. View them in memory when possible. If a file is needed, use a temporary directory outside the project and remove it after inspection.

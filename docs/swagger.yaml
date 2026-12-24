@@ -1,6 +1,7 @@
 openapi_options:
   file:
-    - file: cloud/v1/cloud.proto
+    # The merge plugin reads global options from the first file in Buf's input order.
+    - file: cloud/v1/account_mfa.proto
       option:
         info:
           title: Clara Connect API

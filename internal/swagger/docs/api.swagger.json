@@ -7,20 +7,20 @@
   },
   "tags": [
     {
-      "name": "CloudService",
-      "description": "CloudService provides account, conversation, workspace, integration, and administration APIs."
-    },
-    {
-      "name": "PagesService",
-      "description": "Edits file-backed library pages, memories and skill manifests."
-    },
-    {
       "name": "AccountStorageService",
       "description": "AccountStorageService manages access to account storage entries."
     },
     {
       "name": "CalendarService",
       "description": "CalendarService manages the signed-in account's reminders."
+    },
+    {
+      "name": "PagesService",
+      "description": "Edits file-backed library pages, memories and skill manifests."
+    },
+    {
+      "name": "CloudService",
+      "description": "CloudService provides account, conversation, workspace, integration, and administration APIs."
     },
     {
       "name": "SharingService",
