@@ -1,51 +1,176 @@
-# Clara
+<h1 align="center">
+  <img src="docs/images/clara-logo.png" alt="Clara" width="284">
+</h1>
 
-<img src="docs/images/clara-logo.png" alt="Clara logo with the pink-haired mascot" width="300">
+<p align="center">
+  <a href="https://github.com/ClarkQAQ/clara/releases/latest"><img src="https://img.shields.io/github/v/release/ClarkQAQ/clara?sort=date&amp;logo=github&amp;color=dc719b" alt="Latest release"></a>
+  <a href="https://github.com/ClarkQAQ/clara/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/ClarkQAQ/clara/release.yml?label=build" alt="Build status"></a>
+  <a href="https://github.com/ClarkQAQ/clara/stargazers"><img src="https://img.shields.io/github/stars/ClarkQAQ/clara?style=flat&amp;logo=github&amp;label=stars" alt="GitHub Stars"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License"></a>
+  <a href="compose.yaml"><img src="https://img.shields.io/badge/Clara_Cloud-Docker-2584d8?logo=docker&amp;logoColor=white" alt="Clara Cloud · Docker"></a>
+  <a href="docs/code/installation.md"><img src="https://img.shields.io/badge/Clara_Code-macOS_%7C_Windows_%7C_Linux-8566be" alt="Clara Code · macOS, Windows, Linux"></a>
+</p>
 
-Clara Cloud provides a self-hosted workspace for conversations and personal Agents. Clara Code brings coding assistance to the terminal. Both share Go packages for model providers, Agent execution, and tools.
+<p align="center">
+  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>
+  &nbsp; | &nbsp;
+  <a href="#features">Features</a> ·
+  <a href="docs/README.md">Docs</a> ·
+  <a href="https://github.com/ClarkQAQ/clara/issues">Issues</a>
+</p>
 
-## Clara Cloud
+<h2 align="center">A personal AI agent for everyday life, work, and code</h2>
 
-Run conversation and personal Agents in a web workspace with files, collaborative pages, and automations. Clara Cloud runs as a single Go service and uses SQLite by default.
+<p align="center">
+  Clara keeps you company and remembers the little things, like how you take your tea.<br>
+  Ask her to turn notes into a weekly report, track down a bug, or build and test a feature.
+</p>
 
-[Set up Cloud](docs/cloud/README.md) · [Configure a deployment](docs/cloud/configuration.md) · [Use Cloud](docs/cloud/usage.md) · [API](docs/cloud/api.md)
+<h3 align="center">
+  <a href="#deploy-clara-cloud">Deploy Cloud</a> &nbsp;·&nbsp;
+  <a href="#install-clara-code">Install Code →</a>
+</h3>
 
-After setup, run Cloud with the demo model and open `http://127.0.0.1:8080`.
+<p align="center">
+  <a href="docs/images/clara-overview.png"><img src="docs/images/clara-overview.png" width="100%" alt="Clara Cloud charts build times and sends a sunset to your phone while Clara Code runs the player tests"></a>
+</p>
+
+## Features
+
+[Clara Cloud](docs/cloud/README.md) is a self-hosted workspace for conversations, files, and automations. [Clara Code](docs/code/README.md) works in your terminal or editor. Use either on its own, or [connect them](#use-cloud-and-code-together) to work on your computer from Cloud.
+
+<table>
+  <tr>
+    <td width="50%" valign="middle">
+      <h3>A companion who checks in</h3>
+      <p>Tell Clara about tomorrow’s demo. She might check in afterward to ask how it went. Pick up the same conversation on the web, Telegram, or WeChat.</p>
+      <p><a href="docs/cloud/usage.md#heartbeat">Check-ins</a> · <a href="docs/cloud/usage.md#chat-channels">Chat apps →</a></p>
+    </td>
+    <td width="50%" valign="middle">
+      <a href="docs/cloud/images/companion.png"><img src="docs/cloud/images/companion.png" width="100%" alt="Clara asks how the demo went, jokes about the Skip Intro button, and sends a milk tea sticker"></a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="middle">
+      <h3>Personal memory</h3>
+      <p>Strawberry milk tea, 30% sugar, no ice. Clara can remember your preferences and look up past decisions in project notes. Read, edit, or delete either kind of memory.</p>
+      <p><a href="docs/cloud/usage.md#instructions-and-memory">Manage memory →</a></p>
+    </td>
+    <td width="50%" valign="middle">
+      <a href="docs/cloud/images/memory.png"><img src="docs/cloud/images/memory.png" width="100%" alt="The editable memory file with drink preferences, routines, and code review notes"></a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="middle">
+      <h3>Interactive charts and pages</h3>
+      <p>Did caching speed up the build? Give Clara a week of timings and explore the chart in chat. She can also build a small interactive page you can run and download.</p>
+      <p><a href="docs/cloud/usage.md#interactive-replies">Interactive replies</a> · <a href="docs/cloud/usage.md#attach-and-find-files">Files →</a></p>
+    </td>
+    <td width="50%" valign="middle">
+      <a href="docs/cloud/images/demo.png"><img src="docs/cloud/images/demo.png" width="100%" alt="Clara Cloud charts the change in build time after caching was added on Wednesday"></a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="middle">
+      <h3>Write together</h3>
+      <p>Turn a conversation into release notes. Ask Clara to tighten the draft and add a test checklist. Invite your teammates to edit the page with you.</p>
+      <p><a href="docs/cloud/usage.md#sharing-and-document-collaboration">Pages and collaboration →</a></p>
+    </td>
+    <td width="50%" valign="middle">
+      <a href="docs/cloud/images/shared-page.png"><img src="docs/cloud/images/shared-page.png" width="100%" alt="A shared page with release notes, a test results table, and a draft request to Clara"></a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="middle">
+      <h3>Scheduled tasks and inboxes</h3>
+      <p>Ask for a project recap every Friday or a reminder to close the laptop at ten. Clara can also act when an email or webhook arrives.</p>
+      <p><a href="docs/cloud/usage.md#automations">Automations</a> · <a href="docs/cloud/usage.md#send-an-http-event">HTTP events →</a></p>
+    </td>
+    <td width="50%" valign="middle">
+      <a href="docs/cloud/images/automations.png"><img src="docs/cloud/images/automations.png" width="100%" alt="The Friday recap schedule, instructions, and a completed run alongside an inbox for release events"></a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="middle">
+      <h3>Find the bug</h3>
+      <p>Why does the queue accept duplicate jobs? Ask Clara Code in your terminal or editor. She can show you the faulty lookup and suggest a regression test.</p>
+      <p><a href="docs/code/usage.md">Terminal</a> · <a href="docs/code/acp.md">Editor integration →</a></p>
+    </td>
+    <td width="50%" valign="middle">
+      <a href="docs/code/images/demo.png"><img src="docs/code/images/demo.png" width="100%" alt="Clara Code finds a queue that looks up jobs by name but stores them by ID"></a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="middle">
+      <h3>Build and test a feature</h3>
+      <p>Ask Clara to add a Skip Intro button to her own demo. Approve the plan, follow the edits and test run, then review the diff before you commit.</p>
+      <p><a href="docs/code/usage.md#agent-and-plan-modes">Plan mode</a> · <a href="docs/code/usage.md#files-and-git">Review changes →</a></p>
+    </td>
+    <td width="50%" valign="middle">
+      <a href="docs/code/images/skip-intro.png"><img src="docs/code/images/skip-intro.png" width="100%" alt="Clara Code implements Skip Intro and runs three passing playback tests"></a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="middle">
+      <h3>Reach your computer from your phone</h3>
+      <p>“Can you send me that sunset photo from my Mac?” Run <code>clara-code device</code> at home and ask in Cloud. Clara can find the photo and send it back in chat.</p>
+      <p><a href="docs/device-agent/README.md">Connect a computer →</a></p>
+    </td>
+    <td width="50%" valign="middle">
+      <a href="docs/cloud/images/connected-device.jpg"><img src="docs/cloud/images/connected-device.jpg" width="100%" alt="Clara returns the sunset image she retrieved from a connected Mac"></a>
+    </td>
+  </tr>
+</table>
+
+## Quick start
+
+### Deploy Clara Cloud
+
+Use Docker Compose on a host that can run `linux/amd64` images. From the repository root or the directory where you saved [compose.yaml](compose.yaml), start Cloud.
 
 ```sh
-go run ./cmd/clara-cloud server --demo
+docker compose up -d
 ```
 
-![Clara Cloud showing a conversation plan and the approval controls](docs/cloud/images/demo.png)
+Open [localhost:8080](http://localhost:8080). The first account you register becomes the administrator. No model key is needed to start Cloud.
 
-## Clara Code
+The Compose example keeps SQLite, files, and service keys in one named volume. It initializes billing in CNY. To use a different currency, [set it before the first start](docs/cloud/README.md#deploy-with-docker-compose).
 
-Explore a codebase, plan changes, and work on a local project while keeping the conversation in your terminal's native scrollback. Clara Code also runs as an ACP Agent for editor clients.
+[Connect a model](docs/cloud/README.md#connect-your-first-model) · [Configure Cloud](docs/cloud/configuration.md) · [Run from source](docs/cloud/README.md#local-setup)
+
+To [start a personal chat](docs/cloud/README.md#start-a-personal-chat), enable personal agent access for your account and open **Clara** in the sidebar. [Link Telegram or WeChat](docs/cloud/usage.md#chat-channels) to pick up the conversation on your phone.
+
+### Install Clara Code
+
+Download the archive for Linux, macOS, or Windows from [GitHub Releases](https://github.com/ClarkQAQ/clara/releases/latest). [Extract the executable](docs/code/installation.md), add it to your `PATH`, then start Code in a project directory.
 
 ```sh
-go run ./cmd/clara-code --demo
-go run ./cmd/clara-code --cwd /path/to/project
+clara-code
 ```
 
-[Install Code](docs/code/installation.md) · [Use Code](docs/code/usage.md) · [Configure Code](docs/code/configuration.md) · [ACP integration](docs/code/acp.md)
+Choose **Configure a model provider** or **Sign in with Clara Cloud**. Try asking *“Where does this project handle incoming requests? Trace one request from the entry point to storage.”*
 
-![Clara Code showing a conversation and tool output in the terminal](docs/code/images/demo.png)
+[Terminal commands](docs/code/usage.md) · [Configure a provider](docs/code/configuration.md) · [Connect an ACP editor](docs/code/acp.md)
 
-### Connect to Clara Cloud
+### Use Cloud and Code together
 
-Sign in once to use the models available to your Cloud account in Clara Code. To let a Cloud Agent work with files and run commands on this computer, start the foreground device connection in a separate terminal.
+Sign in to use your Cloud models in Code. The second command is optional. It lets Cloud agents work with files and run commands on this computer while the terminal stays open.
 
 ```sh
-clara-code login https://clara.example.com
+clara-code login http://localhost:8080
 clara-code device
 ```
 
-Press Ctrl+C to disconnect the device and keep your login. Run `clara-code logout` to end both Cloud model access and the device connection for this login.
+Use your instance URL for a remote server. Press Ctrl+C to disconnect the device and keep your login. [Manage connected computers](docs/device-agent/README.md)
 
-[Run and manage a device](docs/device-agent/README.md) · [Device protocol](docs/cloud/api.md#desktop-connections)
+Try it from your phone while the device is connected. Mention the computer in Cloud and ask Clara to find a sunset photo in your Pictures folder, or read the Git diff in your project and draft release notes.
 
-## Development
+## Documentation and community
 
-The service and CLI entry points live in `cmd/clara-cloud` and `cmd/clara-code`. Application packages live under `internal`, grouped by responsibility. The shared Go packages live under `pkg`, and the React application lives in `web`.
+- [Cloud guides](docs/cloud/README.md) · [Code guides](docs/code/README.md) · [Upgrade Cloud](docs/cloud/upgrades.md)
+- [HTTP and Connect APIs](docs/cloud/api.md) · [Shared Go packages](docs/code/core.md)
+- [Contribute](CONTRIBUTING.md) · [Report an issue](https://github.com/ClarkQAQ/clara/issues) · [Report a vulnerability](SECURITY.md) · [Changelog](CHANGELOG.md)
 
-[Cloud development](docs/cloud/development.md) · [Code development](docs/code/development.md) · [Shared Go packages](docs/code/core.md) · [Repository guidelines](AGENTS.md)
+## License
+
+Clara is licensed under the [MIT License](LICENSE). Third-party components retain their own licenses.

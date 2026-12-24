@@ -1,12 +1,19 @@
-# Runtime limits and complete results
+# Configure processing limits
 
-Set the common file size in **Administration → System → Runtime settings → Files and storage**. Open **System → Processing limits** (`/admin/limits`) to configure file types and other processing limits. An empty field shows the inherited value as a placeholder. Enter a value to override it or clear the field to resume inheritance. Each page saves its own changes. Both pages share a revision, so a conflicting save leaves the current revision intact.
+Use the narrowest setting that covers the operation you want to change. [Standalone Code sessions](../code/configuration.md) use their own settings.
 
-New installations start at 128 MiB per file. Importing runtime settings restores the exported file size. Pages, memories and skill manifests use the text limit for the complete file. An inherited setting follows its parent on the next save. An explicit setting equal to the parent remains independent. Running tools retain their original deadlines. Reload the page or return focus to refresh the Web client after another administrator changes settings.
+| To change | Open in Administration |
+| --- | --- |
+| General file size, initially 128 MiB | **System → Runtime settings → Files and storage** |
+| A specific file type, command deadline or archive budget | **System → Processing limits** (`/admin/limits`) |
+| Requests to a particular provider instance | **Manage tools →** the channel's **Processing limits** |
+| Image inputs to a managed model | **Manage models →** the model's **Processing limits** |
+
+A blank field inherits the value shown as a placeholder. Enter a value to override it, even if it equals the parent today. Clear it to follow the parent again. Focus a setting name for its scope. Save each page separately. The two System pages share a revision. On conflict, reload the saved revision and reapply the change. Returning focus refreshes client settings. Running tools keep their original deadlines.
 
 ## Defaults and scope
 
-The first table lists settings shared across the deployment. Sizes count bytes, including the UTF-8 encoding of text. KiB and MiB are powers of two. Durations in the administration API use nanoseconds. Expiration timestamps use milliseconds, so heartbeat retention and temporary chat inactivity require at least 1 ms.
+Cloud counts file sizes and UTF-8 text in bytes. KiB and MiB use powers of two. Administrative durations are nanoseconds. Expiration timestamps use milliseconds, so heartbeat retention and idle expiry need at least 1 ms. Client durations are [reported separately](api.md#runtime-limits).
 
 | Keys | Initial value | Scope |
 | --- | --- | --- |
@@ -26,11 +33,15 @@ The first table lists settings shared across the deployment. Sizes count bytes, 
 | `mail_bytes`, `inbox_bytes` | 1 MiB, 512 KiB | Mail processing and HTTP inbox payload |
 | `tick_timeout`, `tick_retention`, `temporary_ttl` | 30 min, 7 days, 24 hours | Heartbeat execution, retained activity and temporary chat inactivity |
 
+### Archive processing
+
+Budget compressed traffic, uncompressed space and directory entries independently in **System → Processing limits → Archive processing**. Clear a value for unlimited processing in that dimension. Actual bytes and entries determine success. An overrun fails the job before publication. File-type and destination account quotas still apply.
+
+ZIP64 supports large offsets and counts. Each entry's versioned user metadata occupies the central directory comment, whose length is a 16-bit field. The writer reports unencodable records. Local upload parts hold up to 8 MiB. S3 uses the larger of 8 MiB and the archive length divided by 10,000, rounded up, to stay within the S3 part count. Processing continues across all parts. See [archive jobs](api.md#archive-jobs).
+
 ## Channel and model limits
 
-MCP connection tests, manual catalog fetches (including all pages), and individual Agent tool calls each use the system `tool_timeout`. The lifetime of an established SSE connection extends across calls in the same run. The system `output_bytes` setting controls each page of search results and text output. The Agent can continue with `read_output` without another remote call. MCP uses no separate channel override.
-
-In **Administration → Tool management**, open a channel and use **Processing limits** where available. Each supported channel has its own overrides, including channels with the same provider. The account's selected channel determines which settings apply. In **Administration → Model management**, configure image inputs in the model's **Processing limits** section. Subtasks use the model selected for that task. Hover over or focus a setting name to see its scope. Clear an override to use the built-in default.
+The account's assigned channel determines the provider limits. Two channels using the same provider can differ. Each child task uses the limits of its own model. Entries start with built-in defaults.
 
 | Editor | Keys | Initial value | Scope |
 | --- | --- | --- | --- |
@@ -41,28 +52,29 @@ In **Administration → Tool management**, open a channel and use **Processing l
 | Model | `input_images` | 32 images | Attachments, image views and rendered PDF pages share the image count per Agent request. |
 | Model | `image_output_pixels`, `image_edge` | 4,000,000 pixels, 3,072 pixels | Image area and longest edge after resizing. The edge also bounds PDF render width. |
 
-On upgrade, existing channels and models receive relevant explicit overrides from runtime settings. New entries start with the built-in defaults. Backups store each override with its owner. When importing an older backup, include the relevant tool channels or models with the runtime settings to transfer their overrides. Cloud no longer caps the number of questions in a batch or choices in each question.
-
-For audio.cpp recognition, the smaller of the channel byte and duration budgets determines each segment. Live dictation counts raw 16 kHz mono PCM16 (32,000 bytes per second). File transcription counts the converted PCM and its 44-byte WAV header. The DeepSeek limits of 8 MiB and 120 seconds apply only to DeepSeek. Each successful segment rounds up to whole seconds for billing. When the server omits duration, Cloud uses the submitted sample count.
-
-For audio.cpp synthesis the audio size setting counts decoded PCM bytes per request before stereo mixing. A value of zero removes this channel limit. Exceeding it interrupts playback or fails file creation. The deployment audio file limit still applies to the complete generated WAV. Telegram converts sample rates unsupported by Opus to 48 kHz for native voice messages.
+- **MCP** uses the system settings. Each connection test, complete manual catalog fetch and tool call uses `tool_timeout`. An established SSE session can span calls within a run. Page through results with `read_output` under `output_bytes` without repeating remote actions.
+- **Recognition** uses whichever byte or duration budget is reached first. Live audio.cpp counts raw mono PCM16 at 16 kHz (32,000 bytes per second). File conversion includes a 44-byte WAV header. DeepSeek adds its own 8 MiB and 120-second constraints. Billing rounds each successful segment up to whole seconds, using the submitted sample count when duration is missing.
+- **Synthesis** on audio.cpp counts decoded PCM before stereo mixing. Zero removes that channel size limit. An overrun stops playback or file generation. The complete WAV still has to fit the deployment audio limit. Telegram converts rates unsupported by Opus to 48 kHz for native voice.
+- **Imports** restore the exported common file size. Existing channel and model overrides move to their owners on upgrade. Include these owners alongside runtime settings to migrate older backups. Newer backups keep overrides with their owners.
 
 ## How work continues
 
-- The composer does not impose an attachment count. Each accepted file keeps its own path. Images can exceed the space available in a single model request even below the image count. The Agent can read remaining content through file, image and PDF tools as needed. An attachment path alone is insufficient evidence of inspection.
-- Pending direct uploads do not consume an attachment count allowance. Unconfirmed staging objects are cleaned up after the signed upload and confirmation window expire.
-- The upload planner only knows the declared size. It uses the largest eligible file size for preflight. The server checks the content against the current setting before publishing. OOXML identification uses the archive directory. Unknown content inherits the common size. Changing a filename preserves the content type. Reducing a limit leaves existing objects stored. A failed direct upload can be completed again while its session is valid.
-- Large skill exports keep the selection in a short-lived server-side manifest when the signed download token would exceed 8,192 bytes. The selection expires with the download link.
-- Continue a long PDF task using the existing task ID. Rendering has no cumulative page budget. The renderer may evict a cached page and render it again. For recognition and speech, the provider can impose a smaller request size or duration. See [speech and documents](usage.md#search-speech-and-documents).
-- Follow search cursors and result offsets until the requested range is complete. For saved tool output, pass the returned reference and UTF-8 byte offset to `read_output`. Cloud keeps that content in the conversation and removes it with the conversation. Repeating a command to retrieve more output can repeat its side effects. Older device connectors can report incomplete output and may require an update.
-- The relay accepts encoded requests up to 32 MiB, including image encoding and framing. The model context can fit less. Cloud budgets a separate 8 MiB for serialized context state and 48 MiB for the run checkpoint. Tools in a large step share the inline output budget and can return references to preserve complete results outside the checkpoint. A stored reference remains usable after restarting the host.
-- Ordinary text reads use `byte_offset` for continuation. Anchored editing requires an intact version of the file. Each snapshot can occupy up to 32 MiB, half of the editor’s 64 MiB cache. Larger files remain readable in pages within the file-type setting.
-- Routine paging and successful recovery need no user alert. If a failure changes the result, identify the affected file, page or range, the cause and how to continue. A successful exit code alone does not establish that every output byte arrived.
+### Uploads and attachments
 
-Independent Clara Code sessions use [local settings](../code/configuration.md). Cloud runtime settings apply to the Cloud deployment.
+The planner initially knows only the declared size and checks the largest eligible file size. Before publication Cloud checks the actual content against current limits, identifying OOXML from the archive directory. Unknown types inherit the common value. Renaming preserves the type. A lower limit leaves existing objects stored. Pages, memories and skill manifests count the complete file.
 
-### Archive processing
+Retry direct confirmation while its session is valid. Unconfirmed staging objects expire after the signed upload and confirmation window. No attachment count applies to pending or accepted uploads. Question groups and choices also have no count cap.
 
-Set independent limits under **System → Processing limits → Archive processing** to budget transfer size, temporary disk use and directory processing. Clear an override to restore unlimited processing. The server checks actual bytes and entry counts. An overrun fails the job without making partial results available. File-type limits and destination account storage quotas still apply.
+A model may run out of context before reaching its image count. Retain paths for file, image or PDF reads and track what was actually inspected. A path alone cannot establish coverage. For a large skill export, a signed token exceeding 8,192 bytes uses a server-side selection manifest with the link's expiry.
 
-The 64-bit extension of the `.zip` format covers large offsets and entry counts. Each central directory record uses a 16-bit length for its comment, which holds versioned user metadata for that entry. The writer reports an error if it cannot encode a record. Local uploads use chunks of up to 8 MiB. S3 multipart uploads use the larger of 8 MiB and the archive length divided by 10,000, rounded up, to fit the S3 part count. A batch or part boundary never truncates the input.
+### Continuing a partial result
+
+| Operation | How to get the rest |
+| --- | --- |
+| Search | Follow each cursor or offset until the requested range is complete. |
+| Commands and tool output | Pass the saved reference and UTF-8 byte offset to `read_output`. References survive restart and last until conversation deletion. Rerunning a command can repeat its effects. Older desktop connectors may require an update. |
+| PDF or OCR | Keep the existing task ID for PDF work. Evicted pages can render again with no cumulative page cap. For recognition, follow [the next page and channel constraints](usage.md#read-a-recording-or-document). |
+| Text | Resume at `byte_offset`. Anchored edits need an intact snapshot, up to 32 MiB per file in a 64 MiB cache. Larger files remain readable in pages within their type limit. |
+| Model request | The encoded body, including image framing, can reach 32 MiB. Context state has 8 MiB and the checkpoint 48 MiB. Tools in a large step share inline space and return references for full results. |
+
+A successful exit alone cannot confirm output coverage. If recovery leaves a gap, identify the affected file, page or range, the cause and the continuation step.

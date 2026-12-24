@@ -1,0 +1,83 @@
+# How Cloud agents work
+
+Use this reference when building a client or debugging a run. For the controls in the browser, see [Using Cloud](usage.md).
+
+| | Conversation agent | Personal agent |
+| --- | --- | --- |
+| Entry point | An ordinary or temporary chat, including a project | The account's personal chat, a linked channel, an event or a heartbeat |
+| Instructions | Coding base prompt and the conversation `AGENTS.md` | Assistant, companion and management prompts and a separate `AGENTS.md` |
+| Planning | Propose a plan and wait for approval | Track work with `get_plan` and `update_plan`, coordinate ordinary chats with `manage_conversations` |
+| Output | Stream a reply | Call `message_send` for each delivery |
+| Recovery | Branch checkpoints | Persistent context between runs, recovery checkpoint released on completion |
+
+Each scheduler starts its own runs. The two agents share the account's models, file access and quotas. The personal agent calls a model when input arrives or a background check is due.
+
+## Choosing a model for a child
+
+Both parents can call `list_models` to see allowed aliases, display names, reasoning levels and the default. A child cannot list the catalog. The optional settings on `spawn_agent` and `subagent_task` carry over to follow-ups.
+
+| Fields supplied | Child selection |
+| --- | --- |
+| Neither | Parent's model and effective reasoning level |
+| `reasoning` | Parent's model with the requested level |
+| `model` | Selected model's default level, or its highest level in Ultra and Persistent |
+| Both | Requested model and level |
+
+An unavailable model or unsupported level fails the tool call before the child starts. In [Plan mode](usage.md#plan-mode), researchers and PDF agents inherit the mode. Each starts in the parent's current directory and tracks subsequent changes independently. The main agent's `pwd` updates the conversation directory. Both modes advertise the same tools. During planning, dispatch blocks dedicated write and publication tools and the instructions restrict shell use to investigation.
+
+## Collecting decisions
+
+In ordinary chats, either question tool takes an ordered `questions` array. Each item has an `id` unique in the call, `text` and optional `options`. Each successful call returns `status` and `question_id` immediately. The UI groups all successful calls in a model response on one card.
+
+- `request_user_input` collects questions and ends the turn. Later non-question actions in that response are skipped. Answering resumes the originating plan if it is still paused.
+- `request_user_input_async` leaves the agent free to continue. The reply joins a turn that accepts input or starts a new one.
+
+The timeline shows one user message quoting each answered question in order. The model receives one `<send_user_message_question_reply>` block with a JSON array of `questionItemId`, `question` and `answer` values. Each `questionItemId` encodes the tool name, receipt ID and original zero-based index within that call. Skipping items preserves the other indices. Ordinary messages keep their original text.
+
+## Delegating work to an ordinary chat
+
+From the personal agent, use `manage_conversations` to find or create an ordinary chat on the same account. It can inspect archived chats, change model or runtime settings, manage the queue, stop work, rename, pin, archive, restore or delete a conversation.
+
+1. Use `send` with `mode=queue` (default) or `mode=steer` for a running turn. Save `dispatch_id`, `message_id`, status and the assigned `turn_id`. Delegated messages show the personal agent's current name. The public send API cannot set that identity.
+2. Call `inspect` independently of timeline pagination, even after completion. A finished turn may still need input.
+3. For each group in `pending_questions`, check `can_answer`. Pass its `turn_id` and `sequence` as `question_sequence` to `answer`. Blocking questions release the slot and notify the delegating agent. Asynchronous questions stay available in the original conversation.
+4. A `pending_plan` blocks the queue. Pass its `message_id` to `approve_plan`, `revise_plan` (with changes in `text`) or `discard_plan`. The `plan` field lists the latest approved plan's state, summary and available `actions`. When no proposal takes precedence, resume paused or blocked work with `resume_plan` or discard it.
+5. If the requested revision is already queued, call `change_queue` with `queue_action=steer`, the existing message ID and current queue version. This delivers the item once.
+
+Receipts and callbacks identify a blocking proposal. A later proposal triggers one `waiting_for_plan` notice unless the result callback already includes it. Completion, failure, stop, interruption with an unknown outcome and cancellation each produce a deduplicated internal callback. Result snapshots survive deletion of the destination chat.
+
+The personal agent processes callbacks when active, within quota and free of pending confirmations. It can decide on the user's behalf when authorized. An unknown outcome still requires confirmation. Stopping an execution cancels unread delegations associated with it and pauses unrelated queued messages. Withdrawing or clearing items, archiving the chat or deleting it cancels the corresponding delegations and emits callbacks.
+
+## Delivering a personal reply
+
+Use `channel_list` to discover destinations and their `attachment_types`. Each `message_send(channel, text?, attachments?, reply_to?)` sends a separate message. Use `reply_to` to choose a message on that channel. Send plain text for conversation and attachments such as `{"path":"report.pdf","type":"file"}` for formatted work. Acknowledged external sends report `delivered_types`. Check an unknown delivery before retrying.
+
+Only explicit sends reach the user. The runtime persists and deduplicates each one. After user or channel input, a text-only result triggers one private reminder to send the message. A second such result fails the run. Internal events and deliberately empty replies may stay silent. Recovery preserves this state and skips completed sends. Web chat aggregates delivery status across channels. Unidentified older messages show an unknown source.
+
+The personal timeline uses `GetClara`, `SendClaraMessage`, `GetClaraTimeline`, `WatchClara`, `StopClaraRun`, `ControlClara` and `RewriteClaraContext`. Earlier RPCs remain available.
+
+### Profile and expressions
+
+Every model step reads the current personal agent name. A `profile.name_changed` event can trigger a short acknowledgment. The default avatar accepts `face_expression` with `gentle`, `happy`, `shy`, `surprised`, `wink`, `concerned`, `love`, `affirm`, `curious` or `refuse`. A four-second expression conveys attitude independently of run status. Navigation and reconnection do not replay it.
+
+## Inspecting context and history
+
+Cloud uses the [shared prompt framework](../code/prompts.md) with [embedded Cloud templates](../../internal/agent/prompts). The server supplies tools, modes and workspace parameters. In Responses requests the first `developer` message in `input` groups the base, role and capability policy. Separate windows hold workspace rules, important memories and task state.
+
+The context panel shows when instructions entered the request. The journal records mode, rules, owned skills, date, time zone and memory changes immediately before the affected input. Task and access updates can reach the next step after current tools finish. Every request rechecks shared resources and removes revoked content, even if the reusable prefix changes. Budget previews use placeholders for transient images. The panel estimates matching prefixes locally. Only provider usage confirms cached tokens.
+
+| Stored state | Purpose |
+| --- | --- |
+| `runs` | Both execution types, identified by run type |
+| `resident_agents` and `resident_events` | Personal identity and inbox events |
+| `delegations` | Links between assignments and executions |
+| `messages` | Permanent message history until conversation or account deletion |
+| `agent_contexts` | Working history and validated prompt windows |
+
+Compressing, folding, restarting or resetting working context leaves message history intact. `compress_context` stores a summary. `fold_context` retains a retrieval hint and the current exchange. A project move or retry without a checkpoint rebuilds history in batches, initially within 4 MiB, with a cursor for older messages. Quotes longer than the configured preview (initially 8,192 Unicode characters) carry a reference and continuation offset.
+
+Use `conversation_search` for recent chats or title and message matches. Pass `owner_id` to `message_search`, or set `scope="all"` to search across saved chats. The tool returns message bodies, segments and neighbors, excluding reasoning and calls. Temporary chats can only retrieve their own history.
+
+## Feedback records
+
+Saved conversations and personal replies accept feedback. The first manual rating in an ordinary chat captures history through that reply, including recorded tool inputs and outputs. Administrators retain the snapshot after edits or withdrawal of the rating, regeneration or conversation deletion. A failed ordinary turn also records execution-error feedback with the structured error and conversation and turn IDs. Deleting the account removes its feedback and snapshots.
