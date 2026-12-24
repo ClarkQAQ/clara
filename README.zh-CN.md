@@ -3,9 +3,9 @@
 </h1>
 
 <p align="center">
-  <a href="https://github.com/ClarkQAQ/clara/releases/latest"><img src="https://img.shields.io/github/v/release/ClarkQAQ/clara?sort=date&amp;logo=github&amp;color=dc719b" alt="最新版本"></a>
+  <a href="https://github.com/ClarkQAQ/clara/releases/latest"><img src="https://img.shields.io/github/v/release/ClarkQAQ/clara?sort=date&amp;label=&amp;logo=github&amp;color=dc719b" alt="最新版本"></a>
   <a href="https://github.com/ClarkQAQ/clara/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/ClarkQAQ/clara/release.yml?label=build" alt="构建状态"></a>
-  <a href="https://github.com/ClarkQAQ/clara/stargazers"><img src="https://img.shields.io/github/stars/ClarkQAQ/clara?style=flat&amp;logo=github&amp;label=stars" alt="GitHub Stars"></a>
+  <a href="https://github.com/ClarkQAQ/clara/stargazers"><img src="https://img.shields.io/github/stars/ClarkQAQ/clara?style=flat&amp;label=%E2%98%85" alt="GitHub Stars"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT 许可证"></a>
   <a href="compose.yaml"><img src="https://img.shields.io/badge/Clara_Cloud-Docker-2584d8?logo=docker&amp;logoColor=white" alt="Clara Cloud · Docker"></a>
   <a href="docs/code/installation.md"><img src="https://img.shields.io/badge/Clara_Code-macOS_%7C_Windows_%7C_Linux-8566be" alt="Clara Code · macOS, Windows, Linux"></a>
