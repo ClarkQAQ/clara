@@ -8,7 +8,7 @@ The [GitHub workflow](../../.github/workflows/release.yml) publishes `ghcr.io/cl
 
 ## Local setup
 
-Install Go 1.27.4, Bun, and the Protocol Buffers compiler `protoc`. Run the commands from the repository root.
+Install Go at or above the version in [go.mod](../../go.mod), Bun and Node.js for Vite. Bun installs the pinned Buf CLI with the frontend dependencies. Run the commands from the repository root.
 
 ```sh
 sh scripts/verify-go-modules.sh

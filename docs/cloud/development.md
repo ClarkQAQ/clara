@@ -1,6 +1,6 @@
 # Developing Clara Cloud
 
-Build from the repository root with Go 1.27.4, Bun, and `protoc`. Follow the [local setup guide](README.md#local-setup) before running the service.
+Build from the repository root with Go, Bun and Node.js for Vite. See [go.mod](../../go.mod) for the minimum Go version. Run `(cd web && bun install --frozen-lockfile)` to install Buf and the frontend dependencies before generation. Follow the [local setup guide](README.md#local-setup) before running the service.
 
 The service entry point is `cmd/clara-cloud`. Server code lives in `internal/server`, and `web` contains the React application. Both Cloud and Code use the shared Go packages under `pkg`.
 
@@ -14,7 +14,7 @@ go build ./...
 go test ./...
 go test -race ./...
 go vet ./...
-protoc --proto_path=proto --fatal_warnings --descriptor_set_out=/dev/null proto/cloud/v1/*.proto
+bun web/node_modules/.bin/buf lint
 (cd web && bun run build)
 ```
 

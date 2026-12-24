@@ -54,27 +54,25 @@ jobs:
 
       - name: Publish Clara Code to Forgejo Generic Packages
         env:
-          PUBLISH_URL: ${{ vars.PUBLISH_URL }}
-          PUBLISH_OWNER: ${{ vars.PUBLISH_OWNER }}
+          PUBLISH_URL: ${{ forgejo.server_url }}
+          PUBLISH_OWNER: ${{ forgejo.repository_owner }}
           PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
         run: bash .forgejo/scripts/publish-packages.sh "$RUNNER_TEMP/code"
 
   cloud:
     needs: metadata
-    runs-on: ${{ vars.RUNNER_LABEL }}
+    runs-on: ${{ vars.RUNNER_LABEL || 'default' }}
     concurrency:
       group: clara-cloud-image-master
       cancel-in-progress: false
     env:
-      BUN_VERSION: ${{ vars.BUN_VERSION }}
-      PROTOC_URL: ${{ vars.PROTOC_URL }}
-      PROTOC_SHA256: ${{ vars.PROTOC_SHA256 }}
+      BUN_VERSION: 1.4.4
     steps:
-      - uses: ${{ vars.CHECKOUT_ACTION }}
+      - uses: actions/checkout@v4
         with:
           persist-credentials: false
 
-      - uses: ${{ vars.SETUP_GO_ACTION }}
+      - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
           cache: true
@@ -88,23 +86,21 @@ jobs:
         uses: actions/cache@v4
         with:
           path: web/dist
-          key: web-${{ env.BUN_VERSION }}-${{ env.PROTOC_SHA256 }}-${{ needs.metadata.outputs.web }}
+          key: web-${{ env.BUN_VERSION }}-${{ needs.metadata.outputs.web }}
 
       - name: Set up Bun
         if: steps.web.outputs.cache-hit != 'true'
-        uses: ${{ vars.SETUP_BUN_ACTION }}
+        uses: https://github.com/oven-sh/setup-bun@v2
         with:
           bun-version: ${{ env.BUN_VERSION }}
 
-      - name: Cache Bun downloads and protoc
+      - name: Cache Bun downloads
         if: steps.web.outputs.cache-hit != 'true'
         uses: actions/cache@v4
         with:
-          path: |
-            ~/.bun/install/cache
-            ~/.cache/clara-protoc
-          key: web-deps-${{ env.BUN_VERSION }}-${{ env.PROTOC_SHA256 }}-${{ needs.metadata.outputs.lock }}
-          restore-keys: web-deps-${{ env.BUN_VERSION }}-${{ env.PROTOC_SHA256 }}-
+          path: ~/.bun/install/cache
+          key: web-deps-${{ env.BUN_VERSION }}-${{ needs.metadata.outputs.lock }}
+          restore-keys: web-deps-${{ env.BUN_VERSION }}-
 
       - name: Build WebUI
         if: steps.web.outputs.cache-hit != 'true'
@@ -117,9 +113,9 @@ jobs:
         env:
           VERSION: ${{ needs.metadata.outputs.version }}
           BASE_IMAGE: ${{ vars.BASE_IMAGE }}
-          REGISTRY: ${{ vars.PUBLISH_URL }}
-          OWNER: ${{ vars.PUBLISH_OWNER }}
-          PUBLISH_USER: ${{ vars.PUBLISH_USER }}
+          REGISTRY: ${{ forgejo.server_url }}
+          OWNER: ${{ forgejo.repository_owner }}
+          PUBLISH_USER: ${{ forgejo.actor }}
           PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
           API_URL: ${{ forgejo.api_url }}
           API_TOKEN: ${{ forgejo.token }}

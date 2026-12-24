@@ -6,7 +6,11 @@ Open [docs/api.http](../api.http) in an editor that supports HTTP request files.
 
 Connect errors carry standard status codes and can include a `cloud.v1.ErrorDetail` with a stable reason and public parameters. Browser-facing HTTP errors can carry the stable reason in the `Clara-Error-Code` header. Use these identifiers for handling and localization. English error summaries are intended for diagnostics.
 
-RPC contracts and documentation live in `proto/cloud/v1/`. Run `go generate ./cmd/clara-cloud` to generate Go Protobuf and Connect code in `internal/rpc/cloud/v1/`, Swagger JSON, and `docs/api.http` with the plugins pinned in `go.mod`. Run `(cd web && bun run generate:rpc)` to generate TypeScript with the pinned frontend plugin. The frontend `dev` and `build` commands run this first. The `go generate ./...` command also builds the web assets embedded in the Go binary.
+RPC contracts live in `proto/cloud/v1/`. Install Buf with `(cd web && bun install --frozen-lockfile)`. Both generators lint the [Buf module](../../buf.yaml) before running local plugins.
+
+- `go generate ./cmd/clara-cloud` uses [buf.gen.yaml](../../buf.gen.yaml) and the plugins pinned in `go.mod` to generate Go Protobuf and Connect code, Swagger JSON and `docs/api.http`.
+- `(cd web && bun run generate:rpc)` uses [web/buf.gen.yaml](../../web/buf.gen.yaml) to generate TypeScript. The frontend `dev` and `build` commands run this step first.
+- `go generate ./...` runs both generators and builds the web assets embedded in the Go binary.
 
 ## Account names
 

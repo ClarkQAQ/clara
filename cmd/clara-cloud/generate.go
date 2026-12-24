@@ -1,3 +1,5 @@
 package main
 
-//go:generate sh ../../scripts/generate-go-rpc.sh
+//go:generate -command buf bun --cwd ../.. web/node_modules/.bin/buf
+//go:generate buf lint
+//go:generate buf generate

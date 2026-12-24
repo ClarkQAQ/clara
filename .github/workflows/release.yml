@@ -106,8 +106,6 @@ jobs:
       cancel-in-progress: false
     env:
       BUN_VERSION: 1.4.4
-      PROTOC_URL: https://github.com/protocolbuffers/protobuf/releases/download/v36.2/protoc-36.2-linux-x86_64.zip
-      PROTOC_SHA256: 121f6c7afe1d4d0e3ea6aab9432038599250134cbf4474cb1167d2c7decd4278
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -127,7 +125,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: web/dist
-          key: web-${{ env.BUN_VERSION }}-${{ env.PROTOC_SHA256 }}-${{ needs.metadata.outputs.web }}
+          key: web-${{ env.BUN_VERSION }}-${{ needs.metadata.outputs.web }}
 
       - name: Set up Bun
         if: steps.web.outputs.cache-hit != 'true'
@@ -135,15 +133,13 @@ jobs:
         with:
           bun-version: ${{ env.BUN_VERSION }}
 
-      - name: Cache Bun downloads and protoc
+      - name: Cache Bun downloads
         if: steps.web.outputs.cache-hit != 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
-            ~/.bun/install/cache
-            ~/.cache/clara-protoc
-          key: web-deps-${{ env.BUN_VERSION }}-${{ env.PROTOC_SHA256 }}-${{ needs.metadata.outputs.lock }}
-          restore-keys: web-deps-${{ env.BUN_VERSION }}-${{ env.PROTOC_SHA256 }}-
+          path: ~/.bun/install/cache
+          key: web-deps-${{ env.BUN_VERSION }}-${{ needs.metadata.outputs.lock }}
+          restore-keys: web-deps-${{ env.BUN_VERSION }}-
 
       - name: Build WebUI
         if: steps.web.outputs.cache-hit != 'true'

@@ -258,6 +258,152 @@ Authorization: Bearer {{token}}
   "showLunar": false
 }
 
+# Edits file-backed library pages, memories and skill manifests.
+
+### SearchPages
+# SearchPages searches pages the account can access.
+# query (string)
+# limit (int32)
+# cursor (string)
+# @name SearchPages
+POST {{host}}/cloud.v1.PagesService/SearchPages
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "query": "<query>",
+  "limit": 0,
+  "cursor": "<cursor>"
+}
+
+### CreatePage
+# CreatePage creates a collaborative Markdown page in a library folder.
+# parentId (string)
+# title (string)
+# description (string)
+# tags (repeated string)
+# markdown (string)
+# kind (string) — Defaults to page. Memory creates a Markdown file and skill creates a directory with SKILL.md.
+# frontmatterJson (optional string)
+# @name CreatePage
+POST {{host}}/cloud.v1.PagesService/CreatePage
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "parentId": "<parentId>",
+  "title": "<title>",
+  "description": "<description>",
+  "tags": [],
+  "markdown": "<markdown>",
+  "kind": "<kind>"
+}
+
+### GetPage
+# GetPage reads a page or memory by file ID, or SKILL.md by its directory ID.
+# pageId (string)
+# @name GetPage
+POST {{host}}/cloud.v1.PagesService/GetPage
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "pageId": "<pageId>"
+}
+
+### UpdatePage
+# UpdatePage commits frontmatter and renames the file or skill directory when its title changes.
+# pageId (string)
+# title (string)
+# description (string)
+# tags (repeated string)
+# baseRevision (int64)
+# baseMetadataRevision (optional int64)
+# sessionId (string)
+# frontmatterJson (optional string) — Omit to keep additional frontmatter unchanged.
+# @name UpdatePage
+POST {{host}}/cloud.v1.PagesService/UpdatePage
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "pageId": "<pageId>",
+  "title": "<title>",
+  "description": "<description>",
+  "tags": [],
+  "baseRevision": "0",
+  "sessionId": "<sessionId>"
+}
+
+### ApplyPageSteps
+# ApplyPageSteps validates and commits idempotent editing steps or raw Markdown against a base version.
+# pageId (string)
+# baseRevision (int64)
+# clientId (string)
+# operationId (string)
+# stepsJson (repeated string)
+# markdown (optional string) — Raw Markdown, mutually exclusive with steps_json. Provide an empty string to clear the body.
+# sessionId (string)
+# @name ApplyPageSteps
+POST {{host}}/cloud.v1.PagesService/ApplyPageSteps
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "pageId": "<pageId>",
+  "baseRevision": "0",
+  "clientId": "<clientId>",
+  "operationId": "<operationId>",
+  "stepsJson": [],
+  "sessionId": "<sessionId>"
+}
+
+### WatchPage (streaming)
+# WatchPage subscribes to page collaboration state.
+# Each WatchKnowledgePageResponse frame carries editing steps, a reset snapshot, or online cursor positions.
+# /api/rpc/cloud.v1.PagesService/WatchPage
+# The request type is cloud.v1.WatchKnowledgePageRequest and the response type is cloud.v1.WatchKnowledgePageResponse.
+# Call with a Connect client. See https://connectrpc.com/docs/protocol/ for the protocol.
+
+### UpdatePagePresence
+# UpdatePagePresence updates the collaboration cursor for an active browser tab.
+# pageId (string)
+# clientId (string)
+# revision (int64)
+# anchor (uint32)
+# head (uint32)
+# mode (string)
+# field (string)
+# draft (optional string)
+# sessionId (string)
+# @name UpdatePagePresence
+POST {{host}}/cloud.v1.PagesService/UpdatePagePresence
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "pageId": "<pageId>",
+  "clientId": "<clientId>",
+  "revision": "0",
+  "anchor": 0,
+  "head": 0,
+  "mode": "<mode>",
+  "field": "<field>",
+  "sessionId": "<sessionId>"
+}
+
 # CloudService provides account, conversation, workspace, integration, and administration APIs.
 
 ### GetClara
@@ -4025,152 +4171,6 @@ Authorization: Bearer {{token}}
     "runtimeMode": "<runtimeMode>"
   },
   "summaryOnly": false
-}
-
-# Edits file-backed library pages, memories and skill manifests.
-
-### SearchPages
-# SearchPages searches pages the account can access.
-# query (string)
-# limit (int32)
-# cursor (string)
-# @name SearchPages
-POST {{host}}/cloud.v1.PagesService/SearchPages
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "query": "<query>",
-  "limit": 0,
-  "cursor": "<cursor>"
-}
-
-### CreatePage
-# CreatePage creates a collaborative Markdown page in a library folder.
-# parentId (string)
-# title (string)
-# description (string)
-# tags (repeated string)
-# markdown (string)
-# kind (string) — Defaults to page. Memory creates a Markdown file and skill creates a directory with SKILL.md.
-# frontmatterJson (optional string)
-# @name CreatePage
-POST {{host}}/cloud.v1.PagesService/CreatePage
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "parentId": "<parentId>",
-  "title": "<title>",
-  "description": "<description>",
-  "tags": [],
-  "markdown": "<markdown>",
-  "kind": "<kind>"
-}
-
-### GetPage
-# GetPage reads a page or memory by file ID, or SKILL.md by its directory ID.
-# pageId (string)
-# @name GetPage
-POST {{host}}/cloud.v1.PagesService/GetPage
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "pageId": "<pageId>"
-}
-
-### UpdatePage
-# UpdatePage commits frontmatter and renames the file or skill directory when its title changes.
-# pageId (string)
-# title (string)
-# description (string)
-# tags (repeated string)
-# baseRevision (int64)
-# baseMetadataRevision (optional int64)
-# sessionId (string)
-# frontmatterJson (optional string) — Omit to keep additional frontmatter unchanged.
-# @name UpdatePage
-POST {{host}}/cloud.v1.PagesService/UpdatePage
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "pageId": "<pageId>",
-  "title": "<title>",
-  "description": "<description>",
-  "tags": [],
-  "baseRevision": "0",
-  "sessionId": "<sessionId>"
-}
-
-### ApplyPageSteps
-# ApplyPageSteps validates and commits idempotent editing steps or raw Markdown against a base version.
-# pageId (string)
-# baseRevision (int64)
-# clientId (string)
-# operationId (string)
-# stepsJson (repeated string)
-# markdown (optional string) — Raw Markdown, mutually exclusive with steps_json. Provide an empty string to clear the body.
-# sessionId (string)
-# @name ApplyPageSteps
-POST {{host}}/cloud.v1.PagesService/ApplyPageSteps
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "pageId": "<pageId>",
-  "baseRevision": "0",
-  "clientId": "<clientId>",
-  "operationId": "<operationId>",
-  "stepsJson": [],
-  "sessionId": "<sessionId>"
-}
-
-### WatchPage (streaming)
-# WatchPage subscribes to page collaboration state.
-# Each WatchKnowledgePageResponse frame carries editing steps, a reset snapshot, or online cursor positions.
-# /api/rpc/cloud.v1.PagesService/WatchPage
-# The request type is cloud.v1.WatchKnowledgePageRequest and the response type is cloud.v1.WatchKnowledgePageResponse.
-# Call with a Connect client. See https://connectrpc.com/docs/protocol/ for the protocol.
-
-### UpdatePagePresence
-# UpdatePagePresence updates the collaboration cursor for an active browser tab.
-# pageId (string)
-# clientId (string)
-# revision (int64)
-# anchor (uint32)
-# head (uint32)
-# mode (string)
-# field (string)
-# draft (optional string)
-# sessionId (string)
-# @name UpdatePagePresence
-POST {{host}}/cloud.v1.PagesService/UpdatePagePresence
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "pageId": "<pageId>",
-  "clientId": "<clientId>",
-  "revision": "0",
-  "anchor": 0,
-  "head": 0,
-  "mode": "<mode>",
-  "field": "<field>",
-  "sessionId": "<sessionId>"
 }
 
 # SharingService manages and redeems invitations to account resources.

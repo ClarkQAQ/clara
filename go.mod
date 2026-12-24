@@ -1,6 +1,6 @@
 module clara
 
-go 1.27.4
+go 1.27.5
 
 replace gluglog => forgejo.gulugulu.moe/gulugulu/gluglog v0.0.0-20260624214356-97999f529a76
 
