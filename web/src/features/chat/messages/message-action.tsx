@@ -8,18 +8,26 @@ export function Action({ label, children, ...props }: React.ButtonHTMLAttributes
   return <TooltipButton className="icon" label={label} side="above" {...props}>{children}</TooltipButton>
 }
 
-export function CopyAction({ text, label, tooltip, report }: {text: string; label: string; tooltip?: string; report: (error: unknown) => void}) {
+export function CopyAction({ text, label, tooltip, report, closeMenu }: {
+  text: string; label: string; tooltip?: string; report: (error: unknown) => void; closeMenu?: () => void
+}) {
   const [copied, setCopied] = useState(false)
   useEffect(() => {
     if (!copied) return
     const timer = window.setTimeout(() => setCopied(false), 1400)
     return () => window.clearTimeout(timer)
   }, [copied])
-  return <TooltipButton className="icon" side="above" label={copied ? t('common.copied') : label} tooltip={copied ? undefined : tooltip} onClick={() => {
+  function copy() {
+    closeMenu?.()
     if (!navigator.clipboard) {
       report(new DisplayError(() => t('chat.message.clipboard')))
       return
     }
-    void navigator.clipboard.writeText(text).then(() => setCopied(true)).catch(report)
-  }}><CopyIcon /></TooltipButton>
+    void navigator.clipboard.writeText(text).then(() => {
+      if (!closeMenu) setCopied(true)
+    }).catch(report)
+  }
+  if (closeMenu) return <button type="button" className="nav-row" onClick={copy}><CopyIcon />{label}</button>
+  return <TooltipButton className="icon" side="above" label={copied ? t('common.copied') : label}
+    tooltip={copied ? undefined : tooltip} onClick={copy}><CopyIcon /></TooltipButton>
 }

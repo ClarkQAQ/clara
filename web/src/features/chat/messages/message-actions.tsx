@@ -47,8 +47,8 @@ function MessageActionMenu({ label, tooltip, menuLabel, icon, alignEnd, pressed,
       panel.style.left = Math.max(left, Math.min(alignEnd ? box.right - panel.offsetWidth : box.left, right - panel.offsetWidth)) + 'px'
       panel.style.top = Math.max(top, Math.min(above >= top ? above : below, bottom - height)) + 'px'
     }
-    const outside = (event: PointerEvent) => {
-      if (!anchor.current?.contains(event.target as Node)) setMenu(false)
+    const outside = (event: PointerEvent | FocusEvent) => {
+      if (event.target instanceof Node && !anchor.current?.contains(event.target)) setMenu(false)
     }
     const escape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -57,10 +57,14 @@ function MessageActionMenu({ label, tooltip, menuLabel, icon, alignEnd, pressed,
       }
     }
     position()
-    if (focusFirst) panel.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({preventScroll: true})
+    if (focusFirst) {
+      const buttons = panel.querySelectorAll<HTMLButtonElement>('button:enabled')
+      Array.from(buttons).find(item => item.getClientRects().length)?.focus({preventScroll: true})
+    }
     const observer = new IntersectionObserver(([entry]) => { if (!entry.isIntersecting) setMenu(false) })
     observer.observe(button)
     document.addEventListener('pointerdown', outside)
+    document.addEventListener('focusin', outside)
     document.addEventListener('keydown', escape)
     window.addEventListener('scroll', position, true)
     window.addEventListener('resize', position)
@@ -70,6 +74,7 @@ function MessageActionMenu({ label, tooltip, menuLabel, icon, alignEnd, pressed,
       panel.hidePopover()
       observer.disconnect()
       document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('focusin', outside)
       document.removeEventListener('keydown', escape)
       window.removeEventListener('scroll', position, true)
       window.removeEventListener('resize', position)
@@ -77,9 +82,8 @@ function MessageActionMenu({ label, tooltip, menuLabel, icon, alignEnd, pressed,
       viewport?.removeEventListener('scroll', position)
     }
   }, [menu, alignEnd, focusFirst, trigger])
-  return <div ref={anchor} data-menu-open={menu || undefined} onBlur={event => {
-    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) close()
-  }}>
+  // WebKit focuses the nearest focusable ancestor on a button tap, before click.
+  return <div ref={anchor} tabIndex={-1} data-menu-open={menu || undefined}>
     <TooltipButton ref={trigger} className="icon" label={label} tooltip={tooltip} side="above" aria-expanded={menu}
       aria-controls={menu ? id : undefined} aria-pressed={pressed} aria-disabled={busy || undefined}
       onClick={() => {
@@ -131,10 +135,18 @@ export function MessageActions({ message, report, reply, branch, speech, reactio
   const moreFirst = side && mine
   const moreTrigger = useRef<HTMLButtonElement>(null)
   const text = message.proposal ? [message.proposal.before, message.proposal.markdown, message.proposal.after].filter(Boolean).join('\n\n') : message.text
+  function shortcuts(closeMenu?: () => void) {
+    return <>
+      {attachment && !attachmentCanvasId(message) && <DownloadFileButton file={attachment} report={report} closeMenu={closeMenu} />}
+      {text && (!attachment || (!side && message.role === 'user')) && <CopyAction text={text} label={t('chat.message.copy')}
+        tooltip={assistant ? t('chat.message.copyReply') : undefined} report={report} closeMenu={closeMenu} />}
+    </>
+  }
   const more = <MessageActionMenu label={t('chat.message.more')} tooltip={t('chat.message.moreLabel')} menuLabel={t('chat.message.actions')} icon={<DotsIcon />} alignEnd={mine}
     triggerRef={moreTrigger} onOpen={() => {if (reaction?.open) reaction.onOpenChange(false)}} focusFirst={side || !!attachment}>
     {close => <>
       <time dateTime={sent.toISOString()}>{formatAccountDateTime(sent, timezone)}</time>
+      {side && <div className="message-menu-shortcuts">{shortcuts(() => close(true))}</div>}
       {!attachment && regenerate && <button type="button" className="nav-row" disabled={retrying} onClick={() => {close(); regenerate()}}><RegenerateIcon />{t('chat.message.regenerate')}</button>}
       {proposePlan && <button type="button" className="nav-row" onClick={() => {close(true); proposePlan()}}><Lightbulb />{t('chat.message.plan')}</button>}
       {reply && <button type="button" className="nav-row" onClick={() => {close(side || !!attachment); reply()}}><ReplyIcon />{t('chat.message.quote')}</button>}
@@ -153,8 +165,7 @@ export function MessageActions({ message, report, reply, branch, speech, reactio
     data-speech-active={side && !!speech && speech.phase !== 'idle' || undefined}>
     {moreFirst && more}
     {edit && <TooltipButton ref={editTrigger} className="icon" side="above" label={t('chat.queue.edit')} onClick={edit}><EditIcon /></TooltipButton>}
-    {attachment && !attachmentCanvasId(message) && <DownloadFileButton file={attachment} report={report} />}
-    {text && (!attachment || (!side && message.role === 'user')) && <CopyAction text={text} label={t('chat.message.copy')} tooltip={assistant ? t('chat.message.copyReply') : undefined} report={report} />}
+    {shortcuts()}
     {!side && !attachment && assistant && !message.proposal && feedback && <FeedbackAction {...feedback} />}
     {!side && !attachment && speech && <MessageSpeechButton {...speech} />}
     {!moreFirst && more}

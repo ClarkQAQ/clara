@@ -1,17 +1,19 @@
 package terminal
 
 import (
-	"clara/pkg/tool"
 	"encoding/json"
 	"strings"
 	"time"
 
 	session "clara/internal/store/code"
+	"clara/pkg/appwire"
+	"clara/pkg/tool"
 )
 
 const (
 	turnCompletedKind  = "turn-completed"
 	threadForkedKind   = "thread-forked"
+	modelChangedKind   = "model-changed"
 	planCompletedKind  = "plan-completed"
 	planCompletedLabel = "✓ Plan completed"
 )
@@ -98,7 +100,47 @@ func transcriptCellText(cell session.Cell) string {
 	return label
 }
 
-func transcriptBoundaries(meta session.Meta, compactions []session.CompactionMarker, goals []session.GoalMarker) func(int) []session.Cell {
+func modelChangeCells(previous, current appwire.Selection) []session.Cell {
+	var cells []session.Cell
+	add := func(label, from, to string) {
+		if from != to {
+			cells = append(cells, session.Cell{Kind: modelChangedKind, Text: label + " changed from " + from + " to " + to})
+		}
+	}
+	from, to := previous.Model, current.Model
+	if previous.Provider != current.Provider {
+		from = modelWithProvider(session.Meta{Model: from, Provider: previous.Provider}, "")
+		to = modelWithProvider(session.Meta{Model: to, Provider: current.Provider}, "")
+	}
+	add("Model", from, to)
+	agent := func(selection appwire.Selection) string {
+		label, _ := reasoningChoice(selection.Effort)
+		if previous.RuntimeMode != current.RuntimeMode {
+			return runtimeLabel(selection.RuntimeMode, label)
+		}
+		return label
+	}
+	plan := func(selection appwire.Selection) string {
+		if selection.PlanEffort == "" && !selection.PlanModelDefault {
+			return "Inherit Agent"
+		}
+		label, _ := reasoningChoice(selection.PlanEffort)
+		return label
+	}
+	add("Agent reasoning effort", agent(previous), agent(current))
+	add("Plan reasoning effort", plan(previous), plan(current))
+	return cells
+}
+
+func (a *app) showModelChange(previous appwire.Selection) {
+	if change, ok := a.conv.Store.ModelChangeSince(previous); ok {
+		for _, cell := range modelChangeCells(change.Previous, change.Current) {
+			a.view.cell(cell)
+		}
+	}
+}
+
+func transcriptBoundaries(meta session.Meta, compactions []session.CompactionMarker, goals []session.GoalMarker, changes []appwire.ModelChange) func(int) []session.Cell {
 	forkAt, source := 0, singleLine(meta.Parent)
 	if source != "" && meta.ForkPoint != nil {
 		forkAt = meta.ForkPoint.AfterTurn
@@ -117,6 +159,10 @@ func transcriptBoundaries(meta session.Meta, compactions []session.CompactionMar
 			for len(goals) > 0 && goals[0].AfterTurn == afterTurn && goals[0].AfterFork == afterFork {
 				cells = append(cells, goals[0].Cell)
 				goals = goals[1:]
+			}
+			for len(changes) > 0 && changes[0].AfterTurn == afterTurn && changes[0].AfterFork == afterFork {
+				cells = append(cells, modelChangeCells(changes[0].Previous, changes[0].Current)...)
+				changes = changes[1:]
 			}
 			if !afterFork && source != "" && forkAt == afterTurn {
 				cells = append(cells, session.Cell{Kind: threadForkedKind, Text: source})
@@ -142,13 +188,11 @@ func (p *painter) transcriptNoteRows(prefix, text string) []string {
 	return append(rows, "")
 }
 
-func (p *painter) forkRows(source string) []string {
-	const label = "Forked from "
-	text := label + singleLine(source)
-	if p.width < len(label)+10 {
-		return []string{p.style(dim, truncate(text, p.width)), ""}
+func (p *painter) dividerRows(text string) []string {
+	text = singleLine(text)
+	if widthOf(text)+6 > p.width {
+		return p.transcriptNoteRows("", text)
 	}
-	text = truncate(text, p.width-6)
 	rule := p.width - widthOf(text) - 2
 	line := strings.Repeat("─", rule/2) + " " + text + " " + strings.Repeat("─", rule-rule/2)
 	return []string{p.style(dim, line), ""}

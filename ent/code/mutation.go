@@ -8,6 +8,7 @@ import (
 	"clara/ent/code/sessionturn"
 	"clara/ent/code/taskrecord"
 	"clara/ent/code/turn"
+	"clara/pkg/appwire"
 	"context"
 	"errors"
 	"fmt"
@@ -35,21 +36,23 @@ const (
 // SessionMutation represents an operation that mutates the Session nodes in the graph.
 type SessionMutation struct {
 	config
-	op            Op
-	typ           string
-	id            *string
-	project       *string
-	cwd           *string
-	updated_key   *string
-	metadata      *[]byte
-	checkpoint    *[]byte
-	clearedFields map[string]struct{}
-	turns         map[string]struct{}
-	removedturns  map[string]struct{}
-	clearedturns  bool
-	done          bool
-	oldValue      func(context.Context) (*Session, error)
-	predicates    []predicate.Session
+	op                  Op
+	typ                 string
+	id                  *string
+	project             *string
+	cwd                 *string
+	updated_key         *string
+	metadata            *[]byte
+	checkpoint          *[]byte
+	model_changes       *[]appwire.ModelChange
+	appendmodel_changes []appwire.ModelChange
+	clearedFields       map[string]struct{}
+	turns               map[string]struct{}
+	removedturns        map[string]struct{}
+	clearedturns        bool
+	done                bool
+	oldValue            func(context.Context) (*Session, error)
+	predicates          []predicate.Session
 }
 
 var _ ent.Mutation = (*SessionMutation)(nil)
@@ -336,6 +339,71 @@ func (m *SessionMutation) ResetCheckpoint() {
 	m.checkpoint = nil
 }
 
+// SetModelChanges sets the "model_changes" field.
+func (m *SessionMutation) SetModelChanges(ac []appwire.ModelChange) {
+	m.model_changes = &ac
+	m.appendmodel_changes = nil
+}
+
+// ModelChanges returns the value of the "model_changes" field in the mutation.
+func (m *SessionMutation) ModelChanges() (r []appwire.ModelChange, exists bool) {
+	v := m.model_changes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldModelChanges returns the old "model_changes" field's value of the Session entity.
+// If the Session object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SessionMutation) OldModelChanges(ctx context.Context) (v []appwire.ModelChange, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldModelChanges is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldModelChanges requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldModelChanges: %w", err)
+	}
+	return oldValue.ModelChanges, nil
+}
+
+// AppendModelChanges adds ac to the "model_changes" field.
+func (m *SessionMutation) AppendModelChanges(ac []appwire.ModelChange) {
+	m.appendmodel_changes = append(m.appendmodel_changes, ac...)
+}
+
+// AppendedModelChanges returns the list of values that were appended to the "model_changes" field in this mutation.
+func (m *SessionMutation) AppendedModelChanges() ([]appwire.ModelChange, bool) {
+	if len(m.appendmodel_changes) == 0 {
+		return nil, false
+	}
+	return m.appendmodel_changes, true
+}
+
+// ClearModelChanges clears the value of the "model_changes" field.
+func (m *SessionMutation) ClearModelChanges() {
+	m.model_changes = nil
+	m.appendmodel_changes = nil
+	m.clearedFields[session.FieldModelChanges] = struct{}{}
+}
+
+// ModelChangesCleared returns if the "model_changes" field was cleared in this mutation.
+func (m *SessionMutation) ModelChangesCleared() bool {
+	_, ok := m.clearedFields[session.FieldModelChanges]
+	return ok
+}
+
+// ResetModelChanges resets all changes to the "model_changes" field.
+func (m *SessionMutation) ResetModelChanges() {
+	m.model_changes = nil
+	m.appendmodel_changes = nil
+	delete(m.clearedFields, session.FieldModelChanges)
+}
+
 // AddTurnIDs adds the "turns" edge to the Turn entity by ids.
 func (m *SessionMutation) AddTurnIDs(ids ...string) {
 	if m.turns == nil {
@@ -424,7 +492,7 @@ func (m *SessionMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *SessionMutation) Fields() []string {
-	fields := make([]string, 0, 5)
+	fields := make([]string, 0, 6)
 	if m.project != nil {
 		fields = append(fields, session.FieldProject)
 	}
@@ -439,6 +507,9 @@ func (m *SessionMutation) Fields() []string {
 	}
 	if m.checkpoint != nil {
 		fields = append(fields, session.FieldCheckpoint)
+	}
+	if m.model_changes != nil {
+		fields = append(fields, session.FieldModelChanges)
 	}
 	return fields
 }
@@ -458,6 +529,8 @@ func (m *SessionMutation) Field(name string) (ent.Value, bool) {
 		return m.Metadata()
 	case session.FieldCheckpoint:
 		return m.Checkpoint()
+	case session.FieldModelChanges:
+		return m.ModelChanges()
 	}
 	return nil, false
 }
@@ -477,6 +550,8 @@ func (m *SessionMutation) OldField(ctx context.Context, name string) (ent.Value,
 		return m.OldMetadata(ctx)
 	case session.FieldCheckpoint:
 		return m.OldCheckpoint(ctx)
+	case session.FieldModelChanges:
+		return m.OldModelChanges(ctx)
 	}
 	return nil, fmt.Errorf("unknown Session field %s", name)
 }
@@ -521,6 +596,13 @@ func (m *SessionMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetCheckpoint(v)
 		return nil
+	case session.FieldModelChanges:
+		v, ok := value.([]appwire.ModelChange)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetModelChanges(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Session field %s", name)
 }
@@ -550,7 +632,11 @@ func (m *SessionMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *SessionMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(session.FieldModelChanges) {
+		fields = append(fields, session.FieldModelChanges)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -563,6 +649,11 @@ func (m *SessionMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *SessionMutation) ClearField(name string) error {
+	switch name {
+	case session.FieldModelChanges:
+		m.ClearModelChanges()
+		return nil
+	}
 	return fmt.Errorf("unknown Session nullable field %s", name)
 }
 
@@ -584,6 +675,9 @@ func (m *SessionMutation) ResetField(name string) error {
 		return nil
 	case session.FieldCheckpoint:
 		m.ResetCheckpoint()
+		return nil
+	case session.FieldModelChanges:
+		m.ResetModelChanges()
 		return nil
 	}
 	return fmt.Errorf("unknown Session field %s", name)

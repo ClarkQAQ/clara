@@ -39,14 +39,19 @@ function FileFacts({file, grant, id}: {file: PreviewFile; grant?: FilePreviewGra
   </span>
 }
 
-function PreviewDownloadButton({name, run, report}: {name: string; run: () => Promise<void>; report: Report}) {
-  return <TooltipButton className="icon" label={t('documents.downloadNamed', { name })} tooltip={t('documents.download')} side="above"
-    onClick={() => void run().catch(report)}><Download aria-hidden="true" /></TooltipButton>
-}
-
-export function DownloadFileButton({file, report}: {file: PreviewFile; report: Report}) {
+export function DownloadFileButton({file, report, closeMenu}: {file: PreviewFile; report: Report; closeMenu?: () => void}) {
   if (file.directory) return null
-  return <PreviewDownloadButton name={file.name} run={() => download(file.path, file.name)} report={report} />
+  const label = t('documents.downloadNamed', { name: file.name })
+  function save() {
+    closeMenu?.()
+    void download(file.path, file.name).catch(report)
+  }
+  if (closeMenu) return <button type="button" className="nav-row" aria-label={label} onClick={save}>
+    <Download aria-hidden="true" />{t('documents.download')}
+  </button>
+  return <TooltipButton className="icon" label={label} tooltip={t('documents.download')} side="above" onClick={save}>
+    <Download aria-hidden="true" />
+  </TooltipButton>
 }
 
 export function ReadOnlyFilePreview({file, load}: {

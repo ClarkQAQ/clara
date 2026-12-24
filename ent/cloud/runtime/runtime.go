@@ -157,28 +157,36 @@ func init() {
 	accountpreferenceDescDeleteConversationFiles := accountpreferenceFields[8].Descriptor()
 	// accountpreference.DefaultDeleteConversationFiles holds the default value on creation for the delete_conversation_files field.
 	accountpreference.DefaultDeleteConversationFiles = accountpreferenceDescDeleteConversationFiles.Default.(bool)
+	// accountpreferenceDescChatFolderID is the schema descriptor for chat_folder_id field.
+	accountpreferenceDescChatFolderID := accountpreferenceFields[9].Descriptor()
+	// accountpreference.DefaultChatFolderID holds the default value on creation for the chat_folder_id field.
+	accountpreference.DefaultChatFolderID = accountpreferenceDescChatFolderID.Default.(string)
+	// accountpreferenceDescChatFolderVersion is the schema descriptor for chat_folder_version field.
+	accountpreferenceDescChatFolderVersion := accountpreferenceFields[10].Descriptor()
+	// accountpreference.DefaultChatFolderVersion holds the default value on creation for the chat_folder_version field.
+	accountpreference.DefaultChatFolderVersion = accountpreferenceDescChatFolderVersion.Default.(int64)
 	// accountpreferenceDescLibraryNotificationsRead is the schema descriptor for library_notifications_read field.
-	accountpreferenceDescLibraryNotificationsRead := accountpreferenceFields[9].Descriptor()
+	accountpreferenceDescLibraryNotificationsRead := accountpreferenceFields[11].Descriptor()
 	// accountpreference.DefaultLibraryNotificationsRead holds the default value on creation for the library_notifications_read field.
 	accountpreference.DefaultLibraryNotificationsRead = accountpreferenceDescLibraryNotificationsRead.Default.(int64)
 	// accountpreferenceDescLocale is the schema descriptor for locale field.
-	accountpreferenceDescLocale := accountpreferenceFields[10].Descriptor()
+	accountpreferenceDescLocale := accountpreferenceFields[12].Descriptor()
 	// accountpreference.DefaultLocale holds the default value on creation for the locale field.
 	accountpreference.DefaultLocale = accountpreferenceDescLocale.Default.(string)
 	// accountpreferenceDescLocaleVersion is the schema descriptor for locale_version field.
-	accountpreferenceDescLocaleVersion := accountpreferenceFields[11].Descriptor()
+	accountpreferenceDescLocaleVersion := accountpreferenceFields[13].Descriptor()
 	// accountpreference.DefaultLocaleVersion holds the default value on creation for the locale_version field.
 	accountpreference.DefaultLocaleVersion = accountpreferenceDescLocaleVersion.Default.(int64)
 	// accountpreferenceDescCalendarTimezone is the schema descriptor for calendar_timezone field.
-	accountpreferenceDescCalendarTimezone := accountpreferenceFields[12].Descriptor()
+	accountpreferenceDescCalendarTimezone := accountpreferenceFields[14].Descriptor()
 	// accountpreference.DefaultCalendarTimezone holds the default value on creation for the calendar_timezone field.
 	accountpreference.DefaultCalendarTimezone = accountpreferenceDescCalendarTimezone.Default.(string)
 	// accountpreferenceDescCalendarShowLunar is the schema descriptor for calendar_show_lunar field.
-	accountpreferenceDescCalendarShowLunar := accountpreferenceFields[13].Descriptor()
+	accountpreferenceDescCalendarShowLunar := accountpreferenceFields[15].Descriptor()
 	// accountpreference.DefaultCalendarShowLunar holds the default value on creation for the calendar_show_lunar field.
 	accountpreference.DefaultCalendarShowLunar = accountpreferenceDescCalendarShowLunar.Default.(bool)
 	// accountpreferenceDescCalendarVersion is the schema descriptor for calendar_version field.
-	accountpreferenceDescCalendarVersion := accountpreferenceFields[14].Descriptor()
+	accountpreferenceDescCalendarVersion := accountpreferenceFields[16].Descriptor()
 	// accountpreference.DefaultCalendarVersion holds the default value on creation for the calendar_version field.
 	accountpreference.DefaultCalendarVersion = accountpreferenceDescCalendarVersion.Default.(int64)
 	agentcontextFields := schema.AgentContext{}.Fields()

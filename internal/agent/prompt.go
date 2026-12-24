@@ -175,6 +175,9 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 		access = "read_only"
 	}
 	roots := []string{"local://" + agentfs.MountRoot}
+	if j.conversation != "" {
+		roots = append(roots, "local://"+agentfs.OutputRoot)
+	}
 	if j.personalizationAllowed() {
 		roots = append(roots, "local://"+agentfs.InstructionsPath)
 	}

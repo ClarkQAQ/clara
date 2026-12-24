@@ -67,6 +67,9 @@ const (
 	// CloudServiceGetPreferencesProcedure is the fully-qualified name of the CloudService's
 	// GetPreferences RPC.
 	CloudServiceGetPreferencesProcedure = "/cloud.v1.CloudService/GetPreferences"
+	// CloudServiceUpdateChatFolderProcedure is the fully-qualified name of the CloudService's
+	// UpdateChatFolder RPC.
+	CloudServiceUpdateChatFolderProcedure = "/cloud.v1.CloudService/UpdateChatFolder"
 	// CloudServiceUpdateLocaleProcedure is the fully-qualified name of the CloudService's UpdateLocale
 	// RPC.
 	CloudServiceUpdateLocaleProcedure = "/cloud.v1.CloudService/UpdateLocale"
@@ -686,8 +689,10 @@ type CloudServiceClient interface {
 	GetMessageQueue(context.Context, *connect.Request[v1.GetMessageQueueRequest]) (*connect.Response[v1.GetMessageQueueResponse], error)
 	// UpdateMessageQueue withdraws, removes, or immediately sends a queued message against the current version, or resumes a paused queue.
 	UpdateMessageQueue(context.Context, *connect.Request[v1.UpdateMessageQueueRequest]) (*connect.Response[v1.UpdateMessageQueueResponse], error)
-	// GetPreferences reads the current account's appearance, sidebar, composer, language, and time zone settings and their versions.
+	// GetPreferences reads account settings and their independent versions.
 	GetPreferences(context.Context, *connect.Request[v1.GetPreferencesRequest]) (*connect.Response[v1.GetPreferencesResponse], error)
+	// UpdateChatFolder selects the library destination for new chat attachments.
+	UpdateChatFolder(context.Context, *connect.Request[v1.UpdateChatFolderRequest]) (*connect.Response[v1.UpdateChatFolderResponse], error)
 	// UpdateLocale updates the current account's language using the current version.
 	UpdateLocale(context.Context, *connect.Request[v1.UpdateLocaleRequest]) (*connect.Response[v1.UpdateLocaleResponse], error)
 	// UpdateTimezone updates the current account's time zone using the current version.
@@ -1290,6 +1295,12 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+CloudServiceGetPreferencesProcedure,
 			connect.WithSchema(cloudServiceMethods.ByName("GetPreferences")),
+			connect.WithClientOptions(opts...),
+		),
+		updateChatFolder: connect.NewClient[v1.UpdateChatFolderRequest, v1.UpdateChatFolderResponse](
+			httpClient,
+			baseURL+CloudServiceUpdateChatFolderProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("UpdateChatFolder")),
 			connect.WithClientOptions(opts...),
 		),
 		updateLocale: connect.NewClient[v1.UpdateLocaleRequest, v1.UpdateLocaleResponse](
@@ -2533,6 +2544,7 @@ type cloudServiceClient struct {
 	getMessageQueue                      *connect.Client[v1.GetMessageQueueRequest, v1.GetMessageQueueResponse]
 	updateMessageQueue                   *connect.Client[v1.UpdateMessageQueueRequest, v1.UpdateMessageQueueResponse]
 	getPreferences                       *connect.Client[v1.GetPreferencesRequest, v1.GetPreferencesResponse]
+	updateChatFolder                     *connect.Client[v1.UpdateChatFolderRequest, v1.UpdateChatFolderResponse]
 	updateLocale                         *connect.Client[v1.UpdateLocaleRequest, v1.UpdateLocaleResponse]
 	updateTimezone                       *connect.Client[v1.UpdateTimezoneRequest, v1.UpdateTimezoneResponse]
 	updateAppearance                     *connect.Client[v1.UpdateAppearanceRequest, v1.UpdateAppearanceResponse]
@@ -2797,6 +2809,11 @@ func (c *cloudServiceClient) UpdateMessageQueue(ctx context.Context, req *connec
 // GetPreferences calls cloud.v1.CloudService.GetPreferences.
 func (c *cloudServiceClient) GetPreferences(ctx context.Context, req *connect.Request[v1.GetPreferencesRequest]) (*connect.Response[v1.GetPreferencesResponse], error) {
 	return c.getPreferences.CallUnary(ctx, req)
+}
+
+// UpdateChatFolder calls cloud.v1.CloudService.UpdateChatFolder.
+func (c *cloudServiceClient) UpdateChatFolder(ctx context.Context, req *connect.Request[v1.UpdateChatFolderRequest]) (*connect.Response[v1.UpdateChatFolderResponse], error) {
+	return c.updateChatFolder.CallUnary(ctx, req)
 }
 
 // UpdateLocale calls cloud.v1.CloudService.UpdateLocale.
@@ -3847,8 +3864,10 @@ type CloudServiceHandler interface {
 	GetMessageQueue(context.Context, *connect.Request[v1.GetMessageQueueRequest]) (*connect.Response[v1.GetMessageQueueResponse], error)
 	// UpdateMessageQueue withdraws, removes, or immediately sends a queued message against the current version, or resumes a paused queue.
 	UpdateMessageQueue(context.Context, *connect.Request[v1.UpdateMessageQueueRequest]) (*connect.Response[v1.UpdateMessageQueueResponse], error)
-	// GetPreferences reads the current account's appearance, sidebar, composer, language, and time zone settings and their versions.
+	// GetPreferences reads account settings and their independent versions.
 	GetPreferences(context.Context, *connect.Request[v1.GetPreferencesRequest]) (*connect.Response[v1.GetPreferencesResponse], error)
+	// UpdateChatFolder selects the library destination for new chat attachments.
+	UpdateChatFolder(context.Context, *connect.Request[v1.UpdateChatFolderRequest]) (*connect.Response[v1.UpdateChatFolderResponse], error)
 	// UpdateLocale updates the current account's language using the current version.
 	UpdateLocale(context.Context, *connect.Request[v1.UpdateLocaleRequest]) (*connect.Response[v1.UpdateLocaleResponse], error)
 	// UpdateTimezone updates the current account's time zone using the current version.
@@ -4447,6 +4466,12 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		CloudServiceGetPreferencesProcedure,
 		svc.GetPreferences,
 		connect.WithSchema(cloudServiceMethods.ByName("GetPreferences")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceUpdateChatFolderHandler := connect.NewUnaryHandler(
+		CloudServiceUpdateChatFolderProcedure,
+		svc.UpdateChatFolder,
+		connect.WithSchema(cloudServiceMethods.ByName("UpdateChatFolder")),
 		connect.WithHandlerOptions(opts...),
 	)
 	cloudServiceUpdateLocaleHandler := connect.NewUnaryHandler(
@@ -5699,6 +5724,8 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceUpdateMessageQueueHandler.ServeHTTP(w, r)
 		case CloudServiceGetPreferencesProcedure:
 			cloudServiceGetPreferencesHandler.ServeHTTP(w, r)
+		case CloudServiceUpdateChatFolderProcedure:
+			cloudServiceUpdateChatFolderHandler.ServeHTTP(w, r)
 		case CloudServiceUpdateLocaleProcedure:
 			cloudServiceUpdateLocaleHandler.ServeHTTP(w, r)
 		case CloudServiceUpdateTimezoneProcedure:
@@ -6162,6 +6189,10 @@ func (UnimplementedCloudServiceHandler) UpdateMessageQueue(context.Context, *con
 
 func (UnimplementedCloudServiceHandler) GetPreferences(context.Context, *connect.Request[v1.GetPreferencesRequest]) (*connect.Response[v1.GetPreferencesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.GetPreferences is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) UpdateChatFolder(context.Context, *connect.Request[v1.UpdateChatFolderRequest]) (*connect.Response[v1.UpdateChatFolderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.UpdateChatFolder is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) UpdateLocale(context.Context, *connect.Request[v1.UpdateLocaleRequest]) (*connect.Response[v1.UpdateLocaleResponse], error) {

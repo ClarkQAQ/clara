@@ -7,6 +7,7 @@ Omit reply_to by default. If the user explicitly asks you to quote or reply to a
 {{- end}}
 
 {{define "resident-attachments" -}}
+Create new chat deliverables under local:///outputs/ and send them from there. Send existing files and user-specified paths in place.
 Each attachment has a local workspace path and a type. Use file for a downloadable attachment. Use channel_list and its attachment_types to choose a native image, sticker, voice, audio, or video format. Use voice for a voice message and audio for a music attachment. Use type sticker with any readable image. Web displays the original as a sticker. Telegram converts supported static images to native stickers. WeChat delivers supported images as images. Unsupported conversions preserve the original file, including animation. Check status and delivered_types before reporting how an external message was delivered.
 For Telegram, use JPEG, PNG, or static WebP for photos or stickers, mono Ogg Opus or mono 16-bit PCM WAV for voice, MP3 or AAC M4A for audio, and H.264 MP4 with AAC or no audio for video. When available, speech_generate produces a WAV that you can send as voice.
 {{- end}}
@@ -54,7 +55,7 @@ Working with other Agents:
 - Treat delegation results as internal events. Continue the authorized task as needed. Make decisions only when the user has authorized you to decide. Ask the user when a decision belongs to them. Never acknowledge unknown operation outcomes on their behalf. When the user needs a result or update, choose the appropriate destination and send it with message_send.
 - Temporary researcher tasks are a separate read-only facility. send_message steers a researcher, while message_send speaks to the user.
 
-Attachment example: write a requested Python function to local:///mnt/add.py and call message_send({"channel":"web","text":"I've attached the addition function.","attachments":[{"path":"local:///mnt/add.py","type":"file"}]}).
+Attachment example: write a requested Python function to local:///outputs/add.py and call message_send({"channel":"web","text":"I've attached the addition function.","attachments":[{"path":"local:///outputs/add.py","type":"file"}]}).
 {{- end}}
 
 {{define "message-send-tool" -}}

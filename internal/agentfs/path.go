@@ -22,6 +22,7 @@ type Target struct {
 
 const (
 	MountRoot         = "/mnt"
+	OutputRoot        = "/outputs"
 	InstructionsPath  = blob.InstructionsPath
 	MemoryPath        = blob.MemoryPath
 	HomeGreetingsPath = blob.HomeGreetingsPath
@@ -115,7 +116,7 @@ func ResolveWorkspace(raw, cwd, root string) (Target, error) {
 		if err != nil {
 			return Target{}, err
 		}
-		if pathIn(name, MountRoot) || pathIn(name, SharedRoot) || pathIn(name, blob.LibraryFileRoot) || name == InstructionsPath || name == MemoryPath || name == HomeGreetingsPath {
+		if pathIn(name, MountRoot) || pathIn(name, SharedRoot) || pathIn(name, blob.LibraryFileRoot) || pathIn(name, OutputRoot) || name == InstructionsPath || name == MemoryPath || name == HomeGreetingsPath {
 			return Target{Scheme: "local", Path: name}, nil
 		}
 	}

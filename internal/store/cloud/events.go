@@ -98,11 +98,12 @@ func (s *Store) notifyAfterCommit(tx *ent.Tx, topic eventTopic) {
 }
 
 type TimelineEvent struct {
-	ConversationID string
-	TurnID         string
-	Kind           string
-	Body           string
-	CreatedAt      int64
+	ConversationID       string
+	TurnID               string
+	Kind                 string
+	Body                 string
+	CreatedAt            int64
+	AfterMessageSequence *int64
 }
 
 func (s *Store) AppendTimeline(ctx context.Context, tx *ent.Tx, event TimelineEvent) (*ent.Event, error) {
@@ -110,6 +111,7 @@ func (s *Store) AppendTimeline(ctx context.Context, tx *ent.Tx, event TimelineEv
 		return nil, err
 	}
 	row, err := tx.Event.Create().SetConversationID(event.ConversationID).SetTurnID(event.TurnID).
+		SetNillableAfterMessageSequence(event.AfterMessageSequence).
 		SetKind(event.Kind).SetBody(event.Body).SetCreatedAt(event.CreatedAt).Save(ctx)
 	if err != nil {
 		return nil, err

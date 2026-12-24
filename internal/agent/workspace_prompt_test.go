@@ -133,7 +133,7 @@ func TestWorkspacePromptOnlyIncludesAuthorizedDeviceAliases(t *testing.T) {
 			}
 			requirePromptText(t, workspace, "<root>sftp://enabled-fixture/</root>")
 			requirePromptText(t, workspace, "<root>sftp://unpinned-fixture/</root>")
-			requirePromptText(t, policy, "BusyBox-style", "which NAME", "Exit N", "/output/report.txt", "temporary shell mounts",
+			requirePromptText(t, policy, "BusyBox-style", "which NAME", "Exit N", "/outputs/report.txt", "temporary shell mounts",
 				"ssh://DEVICE/path", "sftp://DEVICE/path")
 			if test.plan {
 				if strings.Contains(policy, "saved host fingerprint") || strings.Contains(policy, "copy({") {
@@ -145,7 +145,7 @@ func TestWorkspacePromptOnlyIncludesAuthorizedDeviceAliases(t *testing.T) {
 				if test.resident {
 					attachment = "message_send attachments"
 				}
-				requirePromptText(t, policy, "local:///mnt/output/result.txt in "+attachment)
+				requirePromptText(t, policy, "local:///outputs/result.txt in "+attachment)
 			}
 			if err := s.Devices.SetEnabled(ctx, "one", "enabled-fixture", false); err != nil {
 				t.Fatal(err)

@@ -507,7 +507,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 			}
 		}
 		if in.Selection != nil {
-			if err := tx.Conversation.UpdateOneID(conversation).SetModelAlias(in.Selection.Alias).SetReasoningEffort(effort).SetRuntimeMode(runtimeMode).Exec(ctx); err != nil {
+			if err := s.saveSubmittedSelection(ctx, tx, c, *in.Selection); err != nil {
 				return err
 			}
 		}

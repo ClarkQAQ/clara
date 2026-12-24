@@ -67,6 +67,20 @@ func (_c *EventCreate) SetCreatedAt(v int64) *EventCreate {
 	return _c
 }
 
+// SetAfterMessageSequence sets the "after_message_sequence" field.
+func (_c *EventCreate) SetAfterMessageSequence(v int64) *EventCreate {
+	_c.mutation.SetAfterMessageSequence(v)
+	return _c
+}
+
+// SetNillableAfterMessageSequence sets the "after_message_sequence" field if the given value is not nil.
+func (_c *EventCreate) SetNillableAfterMessageSequence(v *int64) *EventCreate {
+	if v != nil {
+		_c.SetAfterMessageSequence(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *EventCreate) SetID(v int64) *EventCreate {
 	_c.mutation.SetID(v)
@@ -201,6 +215,10 @@ func (_c *EventCreate) createSpec() (*Event, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(event.FieldCreatedAt, field.TypeInt64, value)
 		_node.CreatedAt = value
+	}
+	if value, ok := _c.mutation.AfterMessageSequence(); ok {
+		_spec.SetField(event.FieldAfterMessageSequence, field.TypeInt64, value)
+		_node.AfterMessageSequence = value
 	}
 	if nodes := _c.mutation.ConversationIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -371,6 +389,30 @@ func (u *EventUpsert) AddCreatedAt(v int64) *EventUpsert {
 	return u
 }
 
+// SetAfterMessageSequence sets the "after_message_sequence" field.
+func (u *EventUpsert) SetAfterMessageSequence(v int64) *EventUpsert {
+	u.Set(event.FieldAfterMessageSequence, v)
+	return u
+}
+
+// UpdateAfterMessageSequence sets the "after_message_sequence" field to the value that was provided on create.
+func (u *EventUpsert) UpdateAfterMessageSequence() *EventUpsert {
+	u.SetExcluded(event.FieldAfterMessageSequence)
+	return u
+}
+
+// AddAfterMessageSequence adds v to the "after_message_sequence" field.
+func (u *EventUpsert) AddAfterMessageSequence(v int64) *EventUpsert {
+	u.Add(event.FieldAfterMessageSequence, v)
+	return u
+}
+
+// ClearAfterMessageSequence clears the value of the "after_message_sequence" field.
+func (u *EventUpsert) ClearAfterMessageSequence() *EventUpsert {
+	u.SetNull(event.FieldAfterMessageSequence)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
 // Using this option is equivalent to using:
 //
@@ -514,6 +556,34 @@ func (u *EventUpsertOne) AddCreatedAt(v int64) *EventUpsertOne {
 func (u *EventUpsertOne) UpdateCreatedAt() *EventUpsertOne {
 	return u.Update(func(s *EventUpsert) {
 		s.UpdateCreatedAt()
+	})
+}
+
+// SetAfterMessageSequence sets the "after_message_sequence" field.
+func (u *EventUpsertOne) SetAfterMessageSequence(v int64) *EventUpsertOne {
+	return u.Update(func(s *EventUpsert) {
+		s.SetAfterMessageSequence(v)
+	})
+}
+
+// AddAfterMessageSequence adds v to the "after_message_sequence" field.
+func (u *EventUpsertOne) AddAfterMessageSequence(v int64) *EventUpsertOne {
+	return u.Update(func(s *EventUpsert) {
+		s.AddAfterMessageSequence(v)
+	})
+}
+
+// UpdateAfterMessageSequence sets the "after_message_sequence" field to the value that was provided on create.
+func (u *EventUpsertOne) UpdateAfterMessageSequence() *EventUpsertOne {
+	return u.Update(func(s *EventUpsert) {
+		s.UpdateAfterMessageSequence()
+	})
+}
+
+// ClearAfterMessageSequence clears the value of the "after_message_sequence" field.
+func (u *EventUpsertOne) ClearAfterMessageSequence() *EventUpsertOne {
+	return u.Update(func(s *EventUpsert) {
+		s.ClearAfterMessageSequence()
 	})
 }
 
@@ -825,6 +895,34 @@ func (u *EventUpsertBulk) AddCreatedAt(v int64) *EventUpsertBulk {
 func (u *EventUpsertBulk) UpdateCreatedAt() *EventUpsertBulk {
 	return u.Update(func(s *EventUpsert) {
 		s.UpdateCreatedAt()
+	})
+}
+
+// SetAfterMessageSequence sets the "after_message_sequence" field.
+func (u *EventUpsertBulk) SetAfterMessageSequence(v int64) *EventUpsertBulk {
+	return u.Update(func(s *EventUpsert) {
+		s.SetAfterMessageSequence(v)
+	})
+}
+
+// AddAfterMessageSequence adds v to the "after_message_sequence" field.
+func (u *EventUpsertBulk) AddAfterMessageSequence(v int64) *EventUpsertBulk {
+	return u.Update(func(s *EventUpsert) {
+		s.AddAfterMessageSequence(v)
+	})
+}
+
+// UpdateAfterMessageSequence sets the "after_message_sequence" field to the value that was provided on create.
+func (u *EventUpsertBulk) UpdateAfterMessageSequence() *EventUpsertBulk {
+	return u.Update(func(s *EventUpsert) {
+		s.UpdateAfterMessageSequence()
+	})
+}
+
+// ClearAfterMessageSequence clears the value of the "after_message_sequence" field.
+func (u *EventUpsertBulk) ClearAfterMessageSequence() *EventUpsertBulk {
+	return u.Update(func(s *EventUpsert) {
+		s.ClearAfterMessageSequence()
 	})
 }
 

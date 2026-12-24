@@ -222,7 +222,7 @@ func TestListPageUsesMetadataAndPreciseCursor(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := saveSessionRow(ctx, db.Session, meta, meta.Updated.UTC().Format(updatedKey), body, []byte("invalid checkpoint"), true); err != nil {
+		if err := saveSessionRow(ctx, db.Session, meta, meta.Updated.UTC().Format(updatedKey), body, []byte("invalid checkpoint"), nil, true); err != nil {
 			t.Fatal(err)
 		}
 	}

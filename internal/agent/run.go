@@ -1711,6 +1711,11 @@ func finishTurnForState(ctx context.Context, db *store.Store, tx *ent.Tx, j job,
 	}
 	resident := current.Kind == run.KindClara
 	resumable := status == "failed" && state.ModelReplayable != nil && *state.ModelReplayable
+	if !resumable {
+		if err := blob.DiscardChatOutputs(ctx, tx, j.account, j.conversation); err != nil {
+			return err
+		}
+	}
 	if state.Final != "" && !resident && !resumable {
 		var proposal Proposal
 		var isProposal bool

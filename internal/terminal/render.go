@@ -303,7 +303,9 @@ func (p *painter) messageRows(kind, text string) []string {
 	case planCompletedKind:
 		return []string{p.style(accent, truncate("  "+text, p.width)), ""}
 	case threadForkedKind:
-		return p.forkRows(text)
+		return p.dividerRows("Forked from " + text)
+	case modelChangedKind:
+		return p.dividerRows(text)
 	case "assistant":
 		if p.markdown != nil && !*p.markdown {
 			for _, row := range wrap(text, width) {

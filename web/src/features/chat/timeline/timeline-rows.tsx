@@ -6,6 +6,7 @@ import { storedErrorMessage } from '../../../shared/errors/errors'
 import type { ChatMessage, Event, Turn } from '../../../rpc/cloud/v1/conversations_pb'
 import { accountDate, clockTime, formatAccountTime } from '../../../shared/lib/account-time'
 import { ContextOperationStatus } from './scroll/timeline-controls'
+import { ModelChangeDivider, TimelineDivider } from './timeline-divider'
 import { ModelPartialReply, TaskRetryStatus, TurnProcess } from './agent-timeline'
 import { isActiveTurn, modelRetryLabels } from './process/agent-execution'
 import type { MessageSpeechAction } from '../messages/speech/message-speech-button'
@@ -153,33 +154,41 @@ export function TimelineRows({chat, timeline, actions, options, interactions, sc
   const contextRows: ContextRow[] = optimisticContextOperation ? [...contextOperations, optimisticContextOperation] : contextOperations
   const branchSequence = branchAfterMessageSequence
   const firstSequence = messages[0]?.sequence
-  let showBranchOrigin = !!conversation.branchSourceId && (hasOlder
+  const showBranchOrigin = !!conversation.branchSourceId && (hasOlder
     ? firstSequence !== undefined && firstSequence <= branchSequence
     : firstSequence !== undefined || branchSequence === 0n)
-  let nextContextRow = 0
+  const markers = [
+    ...(showBranchOrigin ? [{after: branchSequence, at: 0n, inherited: false, branch: true}] : []),
+    ...contextRows.map(operation => ({after: operation.afterMessageSequence, at: operation.startedAt, inherited: false, operation})),
+    ...(processes.get('') ?? []).flatMap(({sequence, modelChange}) => modelChange
+      ? [{after: modelChange.afterMessageSequence, at: modelChange.createdAt, inherited: modelChange.inherited, sequence, modelChange}] : []),
+  ].sort((a, b) => Number(a.after - b.after) || Number(b.inherited) - Number(a.inherited) || Number(a.at - b.at))
+  let nextMarker = 0
   function timelineMarkersBefore(messageSequence?: bigint) {
     const rows: React.ReactNode[] = []
-    if (showBranchOrigin && (messageSequence === undefined || messageSequence > branchSequence)) {
-      rows.push(<div className="branch-origin" key="branch-origin">
-        <span className="branch-origin-label">
-          <GitBranch aria-hidden="true" />
-          <span>{rich('chat.run.branch', { source: branchSource ? <a href={conversationHash(branchSource.id)} onClick={event => {
+    while (nextMarker < markers.length) {
+      const marker = markers[nextMarker]
+      if (messageSequence !== undefined && marker.after >= messageSequence) break
+      nextMarker++
+      if ('modelChange' in marker) {
+        rows.push(<ModelChangeDivider key={'model:' + marker.sequence} change={marker.modelChange} catalog={chat.catalog} />)
+        continue
+      }
+      previousDate = undefined
+      if ('branch' in marker) {
+        rows.push(<TimelineDivider icon={GitBranch} key="branch-origin">
+          {rich('chat.run.branch', { source: branchSource ? <a href={conversationHash(branchSource.id)} onClick={event => {
             if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
             event.preventDefault()
             openConversation(branchSource.id)
-          }}>{branchSource.title}</a> : conversation.branchSourceTitle })}</span>
-        </span>
-      </div>)
-      showBranchOrigin = false
-    }
-    while (nextContextRow < contextRows.length) {
-      const operation = contextRows[nextContextRow]
-      if (messageSequence !== undefined && operation.afterMessageSequence >= messageSequence) break
+          }}>{branchSource.title}</a> : conversation.branchSourceTitle })}
+        </TimelineDivider>)
+        continue
+      }
+      const {operation} = marker
       const retry = operation.state === 'running' ? modelRetryLabels(processes.get(operation.id) ?? [], 'compaction').get(operation.id) : undefined
       rows.push(<ContextOperationStatus key={'context:' + operation.id} operation={operation} retry={retry} />)
-      nextContextRow++
     }
-    if (rows.length) previousDate = undefined
     return rows
   }
   function renderTimelineMessage(message: ChatMessage, {draft, reveals, retry, live}: {

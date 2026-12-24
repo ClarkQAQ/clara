@@ -3096,7 +3096,7 @@
     },
     "/cloud.v1.CloudService/GetPreferences": {
       "post": {
-        "summary": "GetPreferences reads the current account's appearance, sidebar, composer, language, and time zone settings and their versions.",
+        "summary": "GetPreferences reads account settings and their independent versions.",
         "operationId": "CloudService_GetPreferences",
         "responses": {
           "200": {
@@ -6144,6 +6144,34 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1UpdateBillingPreferencesRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/UpdateChatFolder": {
+      "post": {
+        "summary": "UpdateChatFolder selects the library destination for new chat attachments.",
+        "operationId": "CloudService_UpdateChatFolder",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1UpdateChatFolderResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "Selects a destination for new chat attachments.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1UpdateChatFolderRequest"
             }
           }
         ],
@@ -10988,6 +11016,14 @@
               "$ref": "#/definitions/v1ToolActivity"
             }
           ]
+        },
+        "modelChange": {
+          "description": "A saved change to the conversation's model or reasoning settings.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/v1ModelSelectionChange"
+            }
+          ]
         }
       },
       "description": "A conversation timeline event. Event sequence numbers are independent of message sequence numbers."
@@ -11641,7 +11677,7 @@
             "type": "object",
             "$ref": "#/definitions/v1Event"
           },
-          "description": "Execution events for the associated turns."
+          "description": "Execution events for the associated turns and model changes in this message range."
         },
         "hasOlder": {
           "type": "boolean",
@@ -12147,7 +12183,7 @@
             "type": "object",
             "$ref": "#/definitions/v1Event"
           },
-          "description": "Execution events from the returned turns."
+          "description": "Execution events from the returned turns and model changes in this message range."
         },
         "hasOlder": {
           "type": "boolean",
@@ -14215,6 +14251,32 @@
       },
       "description": "Model and reasoning settings for one request."
     },
+    "v1ModelSelectionChange": {
+      "type": "object",
+      "properties": {
+        "afterMessageSequence": {
+          "type": "string",
+          "format": "int64",
+          "description": "The preceding message, or zero for a change before the first message."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "int64",
+          "description": "Time of the change in Unix milliseconds."
+        },
+        "previous": {
+          "$ref": "#/definitions/v1ModelSelection"
+        },
+        "current": {
+          "$ref": "#/definitions/v1ModelSelection"
+        },
+        "inherited": {
+          "type": "boolean",
+          "description": "Inherited changes precede the branch divider at the same position."
+        }
+      },
+      "description": "A conversation-level marker, independent of the model context and running turns."
+    },
     "v1MoveFileRequest": {
       "type": "object",
       "properties": {
@@ -14534,6 +14596,19 @@
           "type": "string",
           "format": "int64",
           "description": "Current language preference version."
+        },
+        "chatFolderId": {
+          "type": "string",
+          "description": "Stable library folder ID for new chat attachments, root for the library root, or empty before the default is created."
+        },
+        "chatFolderPath": {
+          "type": "string",
+          "description": "Current library path of the destination for new chat attachments."
+        },
+        "chatFolderVersion": {
+          "type": "string",
+          "format": "int64",
+          "description": "Current chat folder preference version."
         }
       },
       "description": "Current account preferences and their independent versions."
@@ -17959,6 +18034,30 @@
           "type": "boolean"
         }
       }
+    },
+    "v1UpdateChatFolderRequest": {
+      "type": "object",
+      "properties": {
+        "folderId": {
+          "type": "string",
+          "description": "Library folder ID, root for the library root, or empty to restore the default."
+        },
+        "version": {
+          "type": "string",
+          "format": "int64",
+          "description": "Chat folder version read by the client. A mismatch returns ABORTED."
+        }
+      },
+      "description": "Selects a destination for new chat attachments."
+    },
+    "v1UpdateChatFolderResponse": {
+      "type": "object",
+      "properties": {
+        "preferences": {
+          "$ref": "#/definitions/v1Preferences"
+        }
+      },
+      "description": "Account preferences after changing the chat attachment folder."
     },
     "v1UpdateComposerSettingsRequest": {
       "type": "object",

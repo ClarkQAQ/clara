@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"path"
 	"slices"
+	"strings"
 	"time"
 
 	"clara/internal/blob"
@@ -78,6 +79,12 @@ func (n Namespace) lookup(name string) (mountEntry, error) {
 	name = clean
 	entry := mountEntry{virtual: name}
 	if n.ConversationFiles != nil {
+		if pathIn(name, OutputRoot) && n.ConversationFiles.ConversationID != "" {
+			entry.scope = blob.ChatOutputs(n.ConversationFiles.ConversationID)
+			entry.physical = path.Join("/", strings.TrimPrefix(name, OutputRoot))
+			entry.protected = name == OutputRoot
+			return entry, nil
+		}
 		directory := blob.IsConversationFileDirectory(name)
 		if directory || blob.IsLibraryAttachmentPath(name) {
 			entry.attachment, entry.protected, entry.synthetic = true, true, directory
@@ -198,6 +205,9 @@ func (n Namespace) List(ctx context.Context, name string) ([]blob.Entry, error) 
 		case "/":
 			if n.ConversationFiles != nil {
 				children = append(children, blob.LibraryFileRoot)
+				if n.ConversationFiles.ConversationID != "" {
+					children = append(children, OutputRoot)
+				}
 			}
 			if n.hasAccountMounts() {
 				children = append(children, SharedRoot)

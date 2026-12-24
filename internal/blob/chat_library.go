@@ -25,6 +25,28 @@ import (
 // LibraryFileRoot exposes stable file handles to conversations and the Agent filesystem.
 const LibraryFileRoot = "/files"
 
+const (
+	chatOutputPrefix  = "outputs:"
+	pendingChatOutput = "pending_output"
+)
+
+// ChatOutputs holds only unpublished deliverables. A send moves the same
+// node into Space, leaving ordinary project files and their paths untouched.
+func ChatOutputs(conversation string) Scope {
+	return Scope(chatOutputPrefix + conversation)
+}
+
+func (scope Scope) isChatOutput() bool {
+	return strings.HasPrefix(string(scope), chatOutputPrefix)
+}
+
+func chatOutputSource(temporary bool) string {
+	if temporary {
+		return pendingChatOutput
+	}
+	return "generated"
+}
+
 type ChatFile struct {
 	ID        string `json:"id"`
 	Name      string `json:"name"`
@@ -58,16 +80,26 @@ func uniqueChatName(ctx context.Context, tx *ent.Tx, account, folder string, par
 	if ext == name {
 		ext = ""
 	}
-	candidate := path.Join(folder, name)
-	for i := 1; ; i++ {
+	for i := 0; ; i++ {
+		label := name
+		if i > 0 {
+			label = fmt.Sprintf("%s (%d)%s", strings.TrimSuffix(name, ext), i, ext)
+		}
+		candidate := path.Join(folder, label)
 		if _, err := Clean(candidate); err != nil {
 			return "", err
 		}
-		used, err := tx.File.Query().Where(file.AccountIDEQ(account), file.IDNEQ(exclude), file.Or(file.And(file.NamespaceEQ(string(Space)), filePath(candidate)), file.And(file.LibraryParentIDEQ(parentID), file.MediaClassNEQ(""), file.LibraryNameEQ(path.Base(candidate))))).Exist(ctx)
+		// A manifest at its reserved path would turn the entire destination into a skill.
+		if folder != "/" && skillManifestPath(candidate) {
+			continue
+		}
+		used, err := tx.File.Query().Where(file.AccountIDEQ(account), file.IDNEQ(exclude), file.Or(
+			file.And(file.NamespaceEQ(string(Space)), filePath(candidate)),
+			file.And(file.LibraryParentIDEQ(parentID), file.MediaClassNEQ(""), file.LibraryNameEQ(label)),
+		)).Exist(ctx)
 		if err != nil || !used {
 			return candidate, err
 		}
-		candidate = path.Join(folder, fmt.Sprintf("%s (%d)%s", strings.TrimSuffix(name, ext), i, ext))
 	}
 }
 
@@ -113,7 +145,7 @@ func (s *Store) CreateChatUpload(ctx context.Context, account, key, name string,
 			}
 			location = string(row.Path)
 		} else {
-			location, err = uniqueChatName(ctx, tx, account, "/", 0, name, 0)
+			location, err = s.chatLocation(ctx, tx, account, name, 0)
 			if err != nil {
 				return err
 			}
@@ -195,6 +227,9 @@ func (s *Store) chatAttachmentNode(ctx context.Context, tx *ent.Tx, actor, chat 
 		return row, nil
 	}
 	if row.LibraryHidden {
+		if Scope(row.Namespace).isChatOutput() && (!writing || Scope(row.Namespace) != ChatOutputs(chat)) {
+			return nil, fs.ErrNotExist
+		}
 		if row.AccountID != actor || (chat != "" && row.OriginConversationID != chat && (!writing || row.OriginConversationID != "")) {
 			return nil, fs.ErrNotExist
 		}
@@ -242,7 +277,7 @@ func (s *Store) referenceChatFile(ctx context.Context, tx *ent.Tx, chat *ent.Con
 			if node.digest == nil {
 				return ChatFile{}, fs.ErrNotExist
 			}
-			location, err := uniqueChatName(ctx, tx, chat.AccountID, "/", 0, path.Base(source), 0)
+			location, err := s.chatLocation(ctx, tx, chat.AccountID, path.Base(source), 0)
 			if err != nil {
 				return ChatFile{}, err
 			}
@@ -251,6 +286,7 @@ func (s *Store) referenceChatFile(ctx context.Context, tx *ent.Tx, chat *ent.Con
 			}
 			node.Path, node.Modified, node.Meta = location, time.Now(), map[string]any{"source": "generated"}
 			node.originConversationID, node.originConversationTitle, node.hidden = chat.ID, chat.Title, chat.Temporary
+			node.librarySource = chatOutputSource(chat.Temporary)
 			if err = s.Scope(Space).createFiles(ctx, tx, chat.AccountID, []fileEntry{node}); err != nil {
 				return ChatFile{}, err
 			}
@@ -266,8 +302,23 @@ func (s *Store) referenceChatFile(ctx context.Context, tx *ent.Tx, chat *ent.Con
 		return ChatFile{}, err
 	}
 	if row.LibraryHidden && row.OriginConversationID == "" {
-		row, err = tx.File.UpdateOneID(row.ID).SetOriginConversationID(chat.ID).SetOriginConversationTitle(chat.Title).SetLibraryHidden(chat.Temporary).Save(ctx)
+		previous := string(row.Path)
+		location, err := s.chatLocation(ctx, tx, chat.AccountID, path.Base(previous), row.ID)
 		if err != nil {
+			return ChatFile{}, err
+		}
+		update := tx.File.UpdateOneID(row.ID).SetOriginConversationID(chat.ID).SetOriginConversationTitle(chat.Title).
+			SetLibraryHidden(chat.Temporary).SetPath([]byte(location))
+		if Scope(row.Namespace) == ChatOutputs(chat.ID) {
+			update.SetNamespace(string(Space)).SetLibrarySource(chatOutputSource(chat.Temporary))
+		} else if Scope(row.Namespace) != Space {
+			return ChatFile{}, fs.ErrNotExist
+		}
+		row, err = update.Save(ctx)
+		if err != nil {
+			return ChatFile{}, err
+		}
+		if err := s.updateNodeIndex(ctx, tx, row, location != previous); err != nil {
 			return ChatFile{}, err
 		}
 		if !chat.Temporary {
@@ -372,6 +423,9 @@ func (s *ScopedStore) purgeChatNode(ctx context.Context, tx *ent.Tx, id int64, d
 
 // Release only nodes created by chat uploads or generation. Previously existing library files stay in place.
 func (s *Store) ReleaseChatFiles(ctx context.Context, tx *ent.Tx, account, chat string, remove bool) error {
+	if err := DiscardChatOutputs(ctx, tx, account, chat); err != nil {
+		return err
+	}
 	query := tx.File.Query().Where(file.AccountIDEQ(account), file.OriginConversationIDNEQ(""), file.Or(file.And(file.OriginConversationIDEQ(chat), file.LibraryHiddenEQ(true)), func(sel *entsql.Selector) {
 		d := entsql.Dialect(sel.Dialect())
 		r := d.Table(ref.Table)
@@ -434,7 +488,7 @@ func (s *Store) CreateChatOutput(ctx context.Context, account, conversation, nam
 		if chat.AccountID != account {
 			return fs.ErrNotExist
 		}
-		location, err := uniqueChatName(ctx, tx, account, "/", 0, name, 0)
+		location, err := s.chatLocation(ctx, tx, account, name, 0)
 		if err != nil {
 			return err
 		}
@@ -460,7 +514,11 @@ func (s *Store) CreateChatOutput(ctx context.Context, account, conversation, nam
 		if err != nil {
 			return err
 		}
-		entry := fileEntry{Entry: Entry{Path: location, Mode: 0600, Modified: now, Meta: map[string]any{"source": "generated"}}, digest: &digest, header: text, hidden: chat.Temporary, originConversationID: chat.ID, originConversationTitle: chat.Title}
+		entry := fileEntry{
+			Entry:  Entry{Path: location, Mode: 0600, Modified: now, Meta: map[string]any{"source": "generated"}},
+			digest: &digest, header: text, hidden: chat.Temporary, librarySource: chatOutputSource(chat.Temporary),
+			originConversationID: chat.ID, originConversationTitle: chat.Title,
+		}
 		if err := s.Scope(Space).createFiles(ctx, tx, account, []fileEntry{entry}); err != nil {
 			return err
 		}
@@ -605,7 +663,16 @@ func (s *Store) PublishTemporaryChatFiles(ctx context.Context, tx *ent.Tx, accou
 	}
 	for _, row := range rows {
 		publish := tx.File.UpdateOneID(row.ID).SetLibraryHidden(false)
-		if row.LibraryParentID != 0 {
+		if row.LibrarySource == "uploaded" || row.LibrarySource == pendingChatOutput {
+			location, err := s.chatLocation(ctx, tx, account, path.Base(string(row.Path)), row.ID)
+			if err != nil {
+				return err
+			}
+			publish.SetPath([]byte(location))
+			if row.LibrarySource == pendingChatOutput {
+				publish.SetLibrarySource("generated")
+			}
+		} else if row.LibraryParentID != 0 {
 			parent, err := tx.File.Get(ctx, row.LibraryParentID)
 			if err != nil && !ent.IsNotFound(err) {
 				return err

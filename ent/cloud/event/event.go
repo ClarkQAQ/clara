@@ -24,6 +24,8 @@ const (
 	FieldBody = "body"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
+	// FieldAfterMessageSequence holds the string denoting the after_message_sequence field in the database.
+	FieldAfterMessageSequence = "after_message_sequence"
 	// EdgeConversation holds the string denoting the conversation edge name in mutations.
 	EdgeConversation = "conversation"
 	// EdgeQuestionWaits holds the string denoting the question_waits edge name in mutations.
@@ -59,6 +61,7 @@ var Columns = []string{
 	FieldKind,
 	FieldBody,
 	FieldCreatedAt,
+	FieldAfterMessageSequence,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -107,6 +110,11 @@ func ByBody(opts ...sql.OrderTermOption) OrderOption {
 // ByCreatedAt orders the results by the created_at field.
 func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// ByAfterMessageSequence orders the results by the after_message_sequence field.
+func ByAfterMessageSequence(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAfterMessageSequence, opts...).ToFunc()
 }
 
 // ByConversationField orders the results by conversation field.

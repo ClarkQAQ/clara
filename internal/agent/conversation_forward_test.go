@@ -82,7 +82,7 @@ func TestResidentFindsViewsAndForwardsHistoricalImage(t *testing.T) {
 			if !ok || json.Unmarshal([]byte(result.Text), &sent) != nil || sent.Status != "delivered" {
 				t.Fatalf("historical picture send = %+v", result)
 			}
-			if err := s.Blobs.Rename(ctx, "one", "/past-photo.png", "/renamed.png"); err != nil {
+			if err := s.Blobs.Rename(ctx, "one", blob.DefaultChatFolder+"/past-photo.png", "/renamed.png"); err != nil {
 				t.Fatal(err)
 			}
 			canonical, err := s.DB.Message.Query().Where(message.ConversationIDEQ(resident.ID), messageReferenceFilter(sent.ID)).Only(ctx)

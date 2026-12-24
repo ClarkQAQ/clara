@@ -6,12 +6,14 @@ import (
 	"clara/ent/code/predicate"
 	"clara/ent/code/session"
 	"clara/ent/code/turn"
+	"clara/pkg/appwire"
 	"context"
 	"errors"
 	"fmt"
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
 )
 
@@ -79,6 +81,24 @@ func (_u *SessionUpdate) SetMetadata(v []byte) *SessionUpdate {
 // SetCheckpoint sets the "checkpoint" field.
 func (_u *SessionUpdate) SetCheckpoint(v []byte) *SessionUpdate {
 	_u.mutation.SetCheckpoint(v)
+	return _u
+}
+
+// SetModelChanges sets the "model_changes" field.
+func (_u *SessionUpdate) SetModelChanges(v []appwire.ModelChange) *SessionUpdate {
+	_u.mutation.SetModelChanges(v)
+	return _u
+}
+
+// AppendModelChanges appends value to the "model_changes" field.
+func (_u *SessionUpdate) AppendModelChanges(v []appwire.ModelChange) *SessionUpdate {
+	_u.mutation.AppendModelChanges(v)
+	return _u
+}
+
+// ClearModelChanges clears the value of the "model_changes" field.
+func (_u *SessionUpdate) ClearModelChanges() *SessionUpdate {
+	_u.mutation.ClearModelChanges()
 	return _u
 }
 
@@ -173,6 +193,17 @@ func (_u *SessionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.Checkpoint(); ok {
 		_spec.SetField(session.FieldCheckpoint, field.TypeBytes, value)
+	}
+	if value, ok := _u.mutation.ModelChanges(); ok {
+		_spec.SetField(session.FieldModelChanges, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedModelChanges(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, session.FieldModelChanges, value)
+		})
+	}
+	if _u.mutation.ModelChangesCleared() {
+		_spec.ClearField(session.FieldModelChanges, field.TypeJSON)
 	}
 	if _u.mutation.TurnsCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -290,6 +321,24 @@ func (_u *SessionUpdateOne) SetMetadata(v []byte) *SessionUpdateOne {
 // SetCheckpoint sets the "checkpoint" field.
 func (_u *SessionUpdateOne) SetCheckpoint(v []byte) *SessionUpdateOne {
 	_u.mutation.SetCheckpoint(v)
+	return _u
+}
+
+// SetModelChanges sets the "model_changes" field.
+func (_u *SessionUpdateOne) SetModelChanges(v []appwire.ModelChange) *SessionUpdateOne {
+	_u.mutation.SetModelChanges(v)
+	return _u
+}
+
+// AppendModelChanges appends value to the "model_changes" field.
+func (_u *SessionUpdateOne) AppendModelChanges(v []appwire.ModelChange) *SessionUpdateOne {
+	_u.mutation.AppendModelChanges(v)
+	return _u
+}
+
+// ClearModelChanges clears the value of the "model_changes" field.
+func (_u *SessionUpdateOne) ClearModelChanges() *SessionUpdateOne {
+	_u.mutation.ClearModelChanges()
 	return _u
 }
 
@@ -414,6 +463,17 @@ func (_u *SessionUpdateOne) sqlSave(ctx context.Context) (_node *Session, err er
 	}
 	if value, ok := _u.mutation.Checkpoint(); ok {
 		_spec.SetField(session.FieldCheckpoint, field.TypeBytes, value)
+	}
+	if value, ok := _u.mutation.ModelChanges(); ok {
+		_spec.SetField(session.FieldModelChanges, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedModelChanges(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, session.FieldModelChanges, value)
+		})
+	}
+	if _u.mutation.ModelChangesCleared() {
+		_spec.ClearField(session.FieldModelChanges, field.TypeJSON)
 	}
 	if _u.mutation.TurnsCleared() {
 		edge := &sqlgraph.EdgeSpec{

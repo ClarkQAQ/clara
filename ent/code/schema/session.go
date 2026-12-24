@@ -1,6 +1,8 @@
 package schema
 
 import (
+	"clara/pkg/appwire"
+
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema/edge"
@@ -20,6 +22,7 @@ func (Session) Fields() []ent.Field {
 		field.String("updated_key"),
 		field.Bytes("metadata"),
 		field.Bytes("checkpoint"),
+		field.JSON("model_changes", []appwire.ModelChange{}).Optional(),
 	}
 }
 

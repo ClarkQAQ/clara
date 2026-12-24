@@ -314,14 +314,38 @@ func branchMessages(client *ent.Client, conversation string, through int64) *ent
 }
 
 func (s *Service) copyBranchMessages(ctx context.Context, tx *ent.Tx, branch *ent.Conversation, source string, through int64, messageRefs map[string]string) error {
+	changes, err := branchModelChanges(ctx, tx, source, through)
+	if err != nil {
+		return err
+	}
+	var after int64
+	copyChangesBefore := func(sequence int64) error {
+		for len(changes) > 0 && (sequence == 0 || changes[0].AfterMessageSequence < sequence) {
+			row := changes[0]
+			changes = changes[1:]
+			var change ModelChange
+			if err := json.Unmarshal([]byte(row.Body), &change); err != nil {
+				return err
+			}
+			change.Inherited = true
+			if err := tx.Event.Create().SetConversationID(branch.ID).SetTurnID("").SetKind(ModelSelectionChanged).
+				SetBody(promptJSON(change)).SetAfterMessageSequence(after).SetCreatedAt(row.CreatedAt).Exec(ctx); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
 	const pageSize = 100
 	query := branchMessages(tx.Client(), source, through).Limit(pageSize)
 	page := query.Clone()
 
 	for {
 		rows, err := page.All(ctx)
-		if err != nil || len(rows) == 0 {
+		if err != nil {
 			return err
+		}
+		if len(rows) == 0 {
+			break
 		}
 		if err := RestoreComposerContent(ctx, tx.Client(), rows); err != nil {
 			return err
@@ -367,11 +391,22 @@ func (s *Service) copyBranchMessages(ctx context.Context, tx *ent.Tx, branch *en
 			}
 			batch = append(batch, create)
 		}
-		if err := tx.Message.CreateBulk(batch...).Exec(ctx); err != nil || len(rows) < pageSize {
+		copied, err := tx.Message.CreateBulk(batch...).Save(ctx)
+		if err != nil {
 			return err
+		}
+		for i, row := range rows {
+			if err := copyChangesBefore(row.ID); err != nil {
+				return err
+			}
+			after = copied[i].ID
+		}
+		if len(rows) < pageSize {
+			break
 		}
 		page = query.Clone().Where(message.IDGT(rows[len(rows)-1].ID))
 	}
+	return copyChangesBefore(0)
 }
 
 func branchHistoryReferences(history []model.Message) map[string]string {

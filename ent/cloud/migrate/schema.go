@@ -97,6 +97,8 @@ var (
 		{Name: "composer", Type: field.TypeJSON, Nullable: true},
 		{Name: "composer_version", Type: field.TypeInt64, Default: 0},
 		{Name: "delete_conversation_files", Type: field.TypeBool, Default: false},
+		{Name: "chat_folder_id", Type: field.TypeString, Default: ""},
+		{Name: "chat_folder_version", Type: field.TypeInt64, Default: 0},
 		{Name: "library_notifications_read", Type: field.TypeInt64, Default: 0},
 		{Name: "locale", Type: field.TypeString, Default: ""},
 		{Name: "locale_version", Type: field.TypeInt64, Default: 0},
@@ -113,7 +115,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "account_preferences_accounts_account_preferences",
-				Columns:    []*schema.Column{AccountPreferencesColumns[14]},
+				Columns:    []*schema.Column{AccountPreferencesColumns[16]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1759,6 +1761,7 @@ var (
 		{Name: "kind", Type: field.TypeString},
 		{Name: "body", Type: field.TypeString},
 		{Name: "created_at", Type: field.TypeInt64},
+		{Name: "after_message_sequence", Type: field.TypeInt64, Nullable: true},
 		{Name: "conversation_id", Type: field.TypeString},
 	}
 	// EventsTable holds the schema information for the "events" table.
@@ -1769,7 +1772,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "events_conversations_events",
-				Columns:    []*schema.Column{EventsColumns[6]},
+				Columns:    []*schema.Column{EventsColumns[7]},
 				RefColumns: []*schema.Column{ConversationsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1778,15 +1781,23 @@ var (
 			{
 				Name:    "events_conversation_regenerated",
 				Unique:  false,
-				Columns: []*schema.Column{EventsColumns[6], EventsColumns[0]},
+				Columns: []*schema.Column{EventsColumns[7], EventsColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "kind = 'timeline.regenerated'",
 				},
 			},
 			{
+				Name:    "events_message_position",
+				Unique:  false,
+				Columns: []*schema.Column{EventsColumns[7], EventsColumns[6], EventsColumns[0]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "after_message_sequence IS NOT NULL",
+				},
+			},
+			{
 				Name:    "event_conversation_id_task_id_sequence",
 				Unique:  false,
-				Columns: []*schema.Column{EventsColumns[6], EventsColumns[2], EventsColumns[0]},
+				Columns: []*schema.Column{EventsColumns[7], EventsColumns[2], EventsColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "task_id IS NOT NULL",
 				},
@@ -1799,7 +1810,7 @@ var (
 			{
 				Name:    "events_conversation",
 				Unique:  false,
-				Columns: []*schema.Column{EventsColumns[6], EventsColumns[0]},
+				Columns: []*schema.Column{EventsColumns[7], EventsColumns[0]},
 			},
 		},
 	}

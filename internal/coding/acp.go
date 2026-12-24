@@ -195,7 +195,17 @@ func (h Host) openACP(ctx context.Context, id, cwd string, servers []acpsdk.McpS
 			}
 			return nil
 		},
-		SetOption: entry.setOption,
+		SetOption: func(ctx context.Context, req acpsdk.SetSessionConfigOptionRequest) error {
+			previous := store.Meta().Selection()
+			if err := entry.setOption(ctx, req); err != nil {
+				return err
+			}
+			if change, ok := store.ModelChangeSince(previous); ok && hasClaraExtension(client) {
+				update := &acpsdk.SessionSessionInfoUpdate{Meta: map[string]any{wire.ModelChangeKey: change}}
+				return server.SendUpdate(ctx, acpsdk.SessionId(id), acpsdk.SessionUpdate{SessionInfoUpdate: update})
+			}
+			return nil
+		},
 		PromptMeta: func(run *core.Run) map[string]any {
 			if !hasClaraExtension(client) {
 				return nil

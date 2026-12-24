@@ -1,7 +1,6 @@
 package terminal
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -49,9 +48,7 @@ func (a *app) modelPicker(arg string) {
 		if effort == "" {
 			effort = string(profile.Effort)
 		}
-		meta := a.conv.Store.Meta()
-		current := appwire.Selection{Provider: meta.Provider, Cloud: meta.Cloud, Model: meta.Model, Effort: meta.Effort,
-			PlanEffort: meta.PlanEffort, PlanModelDefault: meta.PlanModelDefault, RuntimeMode: meta.RuntimeMode}
+		current := a.conv.Store.Meta().Selection()
 		sel, err := config.StageSelection(current, provider, name, effort, a.mode == prompt.Plan)
 		if err != nil {
 			a.notice(err)
@@ -173,7 +170,7 @@ func (a *app) applySelection(sel appwire.Selection, save bool) {
 	if !profile.Allows(model.ReasoningEffort(previous.Effort)) || !profile.Allows(model.ReasoningEffort(previous.PlanEffort)) {
 		a.view.message("notice", "Unsupported reasoning settings were reset for the selected model.")
 	}
-	a.view.message("notice", "Model set to "+modelLabel(a.conv.Store.Meta())+" · Plan "+cmp.Or(a.conv.ModeEffort(prompt.Plan), "model default"))
+	a.showModelChange(previous.Selection())
 	if save {
 		a.operation("Saving user default", func(ctx context.Context) operationResult {
 			if err := c.SaveSelection(ctx, sel); err != nil {

@@ -103,6 +103,34 @@ func (_c *AccountPreferenceCreate) SetNillableDeleteConversationFiles(v *bool) *
 	return _c
 }
 
+// SetChatFolderID sets the "chat_folder_id" field.
+func (_c *AccountPreferenceCreate) SetChatFolderID(v string) *AccountPreferenceCreate {
+	_c.mutation.SetChatFolderID(v)
+	return _c
+}
+
+// SetNillableChatFolderID sets the "chat_folder_id" field if the given value is not nil.
+func (_c *AccountPreferenceCreate) SetNillableChatFolderID(v *string) *AccountPreferenceCreate {
+	if v != nil {
+		_c.SetChatFolderID(*v)
+	}
+	return _c
+}
+
+// SetChatFolderVersion sets the "chat_folder_version" field.
+func (_c *AccountPreferenceCreate) SetChatFolderVersion(v int64) *AccountPreferenceCreate {
+	_c.mutation.SetChatFolderVersion(v)
+	return _c
+}
+
+// SetNillableChatFolderVersion sets the "chat_folder_version" field if the given value is not nil.
+func (_c *AccountPreferenceCreate) SetNillableChatFolderVersion(v *int64) *AccountPreferenceCreate {
+	if v != nil {
+		_c.SetChatFolderVersion(*v)
+	}
+	return _c
+}
+
 // SetLibraryNotificationsRead sets the "library_notifications_read" field.
 func (_c *AccountPreferenceCreate) SetLibraryNotificationsRead(v int64) *AccountPreferenceCreate {
 	_c.mutation.SetLibraryNotificationsRead(v)
@@ -249,6 +277,14 @@ func (_c *AccountPreferenceCreate) defaults() {
 		v := accountpreference.DefaultDeleteConversationFiles
 		_c.mutation.SetDeleteConversationFiles(v)
 	}
+	if _, ok := _c.mutation.ChatFolderID(); !ok {
+		v := accountpreference.DefaultChatFolderID
+		_c.mutation.SetChatFolderID(v)
+	}
+	if _, ok := _c.mutation.ChatFolderVersion(); !ok {
+		v := accountpreference.DefaultChatFolderVersion
+		_c.mutation.SetChatFolderVersion(v)
+	}
 	if _, ok := _c.mutation.LibraryNotificationsRead(); !ok {
 		v := accountpreference.DefaultLibraryNotificationsRead
 		_c.mutation.SetLibraryNotificationsRead(v)
@@ -291,6 +327,12 @@ func (_c *AccountPreferenceCreate) check() error {
 	}
 	if _, ok := _c.mutation.DeleteConversationFiles(); !ok {
 		return &ValidationError{Name: "delete_conversation_files", err: errors.New(`cloud: missing required field "AccountPreference.delete_conversation_files"`)}
+	}
+	if _, ok := _c.mutation.ChatFolderID(); !ok {
+		return &ValidationError{Name: "chat_folder_id", err: errors.New(`cloud: missing required field "AccountPreference.chat_folder_id"`)}
+	}
+	if _, ok := _c.mutation.ChatFolderVersion(); !ok {
+		return &ValidationError{Name: "chat_folder_version", err: errors.New(`cloud: missing required field "AccountPreference.chat_folder_version"`)}
 	}
 	if _, ok := _c.mutation.LibraryNotificationsRead(); !ok {
 		return &ValidationError{Name: "library_notifications_read", err: errors.New(`cloud: missing required field "AccountPreference.library_notifications_read"`)}
@@ -373,6 +415,14 @@ func (_c *AccountPreferenceCreate) createSpec() (*AccountPreference, *sqlgraph.C
 	if value, ok := _c.mutation.DeleteConversationFiles(); ok {
 		_spec.SetField(accountpreference.FieldDeleteConversationFiles, field.TypeBool, value)
 		_node.DeleteConversationFiles = value
+	}
+	if value, ok := _c.mutation.ChatFolderID(); ok {
+		_spec.SetField(accountpreference.FieldChatFolderID, field.TypeString, value)
+		_node.ChatFolderID = value
+	}
+	if value, ok := _c.mutation.ChatFolderVersion(); ok {
+		_spec.SetField(accountpreference.FieldChatFolderVersion, field.TypeInt64, value)
+		_node.ChatFolderVersion = value
 	}
 	if value, ok := _c.mutation.LibraryNotificationsRead(); ok {
 		_spec.SetField(accountpreference.FieldLibraryNotificationsRead, field.TypeInt64, value)
@@ -596,6 +646,36 @@ func (u *AccountPreferenceUpsert) SetDeleteConversationFiles(v bool) *AccountPre
 // UpdateDeleteConversationFiles sets the "delete_conversation_files" field to the value that was provided on create.
 func (u *AccountPreferenceUpsert) UpdateDeleteConversationFiles() *AccountPreferenceUpsert {
 	u.SetExcluded(accountpreference.FieldDeleteConversationFiles)
+	return u
+}
+
+// SetChatFolderID sets the "chat_folder_id" field.
+func (u *AccountPreferenceUpsert) SetChatFolderID(v string) *AccountPreferenceUpsert {
+	u.Set(accountpreference.FieldChatFolderID, v)
+	return u
+}
+
+// UpdateChatFolderID sets the "chat_folder_id" field to the value that was provided on create.
+func (u *AccountPreferenceUpsert) UpdateChatFolderID() *AccountPreferenceUpsert {
+	u.SetExcluded(accountpreference.FieldChatFolderID)
+	return u
+}
+
+// SetChatFolderVersion sets the "chat_folder_version" field.
+func (u *AccountPreferenceUpsert) SetChatFolderVersion(v int64) *AccountPreferenceUpsert {
+	u.Set(accountpreference.FieldChatFolderVersion, v)
+	return u
+}
+
+// UpdateChatFolderVersion sets the "chat_folder_version" field to the value that was provided on create.
+func (u *AccountPreferenceUpsert) UpdateChatFolderVersion() *AccountPreferenceUpsert {
+	u.SetExcluded(accountpreference.FieldChatFolderVersion)
+	return u
+}
+
+// AddChatFolderVersion adds v to the "chat_folder_version" field.
+func (u *AccountPreferenceUpsert) AddChatFolderVersion(v int64) *AccountPreferenceUpsert {
+	u.Add(accountpreference.FieldChatFolderVersion, v)
 	return u
 }
 
@@ -888,6 +968,41 @@ func (u *AccountPreferenceUpsertOne) SetDeleteConversationFiles(v bool) *Account
 func (u *AccountPreferenceUpsertOne) UpdateDeleteConversationFiles() *AccountPreferenceUpsertOne {
 	return u.Update(func(s *AccountPreferenceUpsert) {
 		s.UpdateDeleteConversationFiles()
+	})
+}
+
+// SetChatFolderID sets the "chat_folder_id" field.
+func (u *AccountPreferenceUpsertOne) SetChatFolderID(v string) *AccountPreferenceUpsertOne {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.SetChatFolderID(v)
+	})
+}
+
+// UpdateChatFolderID sets the "chat_folder_id" field to the value that was provided on create.
+func (u *AccountPreferenceUpsertOne) UpdateChatFolderID() *AccountPreferenceUpsertOne {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.UpdateChatFolderID()
+	})
+}
+
+// SetChatFolderVersion sets the "chat_folder_version" field.
+func (u *AccountPreferenceUpsertOne) SetChatFolderVersion(v int64) *AccountPreferenceUpsertOne {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.SetChatFolderVersion(v)
+	})
+}
+
+// AddChatFolderVersion adds v to the "chat_folder_version" field.
+func (u *AccountPreferenceUpsertOne) AddChatFolderVersion(v int64) *AccountPreferenceUpsertOne {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.AddChatFolderVersion(v)
+	})
+}
+
+// UpdateChatFolderVersion sets the "chat_folder_version" field to the value that was provided on create.
+func (u *AccountPreferenceUpsertOne) UpdateChatFolderVersion() *AccountPreferenceUpsertOne {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.UpdateChatFolderVersion()
 	})
 }
 
@@ -1361,6 +1476,41 @@ func (u *AccountPreferenceUpsertBulk) SetDeleteConversationFiles(v bool) *Accoun
 func (u *AccountPreferenceUpsertBulk) UpdateDeleteConversationFiles() *AccountPreferenceUpsertBulk {
 	return u.Update(func(s *AccountPreferenceUpsert) {
 		s.UpdateDeleteConversationFiles()
+	})
+}
+
+// SetChatFolderID sets the "chat_folder_id" field.
+func (u *AccountPreferenceUpsertBulk) SetChatFolderID(v string) *AccountPreferenceUpsertBulk {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.SetChatFolderID(v)
+	})
+}
+
+// UpdateChatFolderID sets the "chat_folder_id" field to the value that was provided on create.
+func (u *AccountPreferenceUpsertBulk) UpdateChatFolderID() *AccountPreferenceUpsertBulk {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.UpdateChatFolderID()
+	})
+}
+
+// SetChatFolderVersion sets the "chat_folder_version" field.
+func (u *AccountPreferenceUpsertBulk) SetChatFolderVersion(v int64) *AccountPreferenceUpsertBulk {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.SetChatFolderVersion(v)
+	})
+}
+
+// AddChatFolderVersion adds v to the "chat_folder_version" field.
+func (u *AccountPreferenceUpsertBulk) AddChatFolderVersion(v int64) *AccountPreferenceUpsertBulk {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.AddChatFolderVersion(v)
+	})
+}
+
+// UpdateChatFolderVersion sets the "chat_folder_version" field to the value that was provided on create.
+func (u *AccountPreferenceUpsertBulk) UpdateChatFolderVersion() *AccountPreferenceUpsertBulk {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.UpdateChatFolderVersion()
 	})
 }
 

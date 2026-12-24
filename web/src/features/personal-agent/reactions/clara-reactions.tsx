@@ -48,9 +48,9 @@ export function ClaraReactionPicker({messageId, anchor, userEmoji, claraEmoji, r
       panel.style.top = `${Math.max(top, Math.min(y, top + height - size.height))}px`
     }
 
-    function outside(event: PointerEvent) {
-      const target = event.target as Node
-      if (!panel?.contains(target) && !trigger?.contains(target)) openChangeRef.current(false)
+    function outside(event: PointerEvent | FocusEvent) {
+      const target = event.target
+      if (target instanceof Node && !panel?.contains(target) && !trigger?.contains(target)) openChangeRef.current(false)
     }
 
     function escape(event: globalThis.KeyboardEvent) {
@@ -74,6 +74,7 @@ export function ClaraReactionPicker({messageId, anchor, userEmoji, claraEmoji, r
     resize.observe(bubble)
     position()
     document.addEventListener('pointerdown', outside, true)
+    document.addEventListener('focusin', outside, true)
     document.addEventListener('keydown', escape, true)
     window.addEventListener('scroll', position, true)
     window.addEventListener('resize', position)
@@ -85,6 +86,7 @@ export function ClaraReactionPicker({messageId, anchor, userEmoji, claraEmoji, r
       resize.disconnect()
       cancelAnimationFrame(resizeFrame)
       document.removeEventListener('pointerdown', outside, true)
+      document.removeEventListener('focusin', outside, true)
       document.removeEventListener('keydown', escape, true)
       window.removeEventListener('scroll', position, true)
       window.removeEventListener('resize', position)
@@ -106,10 +108,8 @@ export function ClaraReactionPicker({messageId, anchor, userEmoji, claraEmoji, r
     onSelect(emoji === userEmoji ? '' : emoji)
   }
 
-  return <div ref={popup} popover="manual" className="clara-reaction-picker" role="dialog" aria-label={t('chat.message.react')}
-    data-reaction-message={messageId} data-expanded={expanded} onBlur={event => {
-      if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget) && !anchor.current?.contains(event.relatedTarget)) onOpenChange(false)
-    }}>
+  return <div ref={popup} tabIndex={-1} popover="manual" className="clara-reaction-picker" role="dialog" aria-label={t('chat.message.react')}
+    data-reaction-message={messageId} data-expanded={expanded}>
     {expanded ? <EmojiLibrary userEmoji={userEmoji} claraEmoji={claraEmoji} recentKey={recentKey} select={choose} back={() => setExpanded(false)} /> :
       <div className="clara-reaction-quick" role="group" aria-label={t('personal.reactions.quick')} onKeyDown={event => moveAmongReactions(event, 0)}>
         {quickReactions.map(entry => <EmojiButton key={entry.emoji} entry={entry} userEmoji={userEmoji} claraEmoji={claraEmoji} select={choose} />)}

@@ -68,7 +68,7 @@ func sessionView(meta session.Meta) wire.Session {
 	return wire.Session{
 		ID: meta.ID, Root: meta.Project, Cwd: meta.Cwd, Title: meta.FirstPrompt,
 		Updated:   meta.Updated.Format(time.RFC3339Nano),
-		Selection: wire.Selection{Cloud: meta.Cloud, PlanModelDefault: meta.PlanModelDefault, RuntimeMode: meta.RuntimeMode, Provider: meta.Provider, Model: meta.Model, Effort: meta.Effort, PlanEffort: meta.PlanEffort},
+		Selection: meta.Selection(),
 		PlanMode:  meta.PlanMode,
 	}
 }
@@ -80,7 +80,8 @@ func (h Host) acpHistory(ctx context.Context, req wire.Request) (wire.History, e
 		return result, err
 	}
 	slices.Reverse(turns)
-	result = historyView(meta, nil, before)
+	result = historyView(meta.Meta, nil, before)
+	result.ModelChanges = meta.ModelChanges
 	for _, turn := range turns {
 		result.Turns = append(result.Turns, turnView(turn, h.Config.Redact))
 	}

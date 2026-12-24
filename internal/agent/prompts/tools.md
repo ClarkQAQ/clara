@@ -14,8 +14,9 @@ Local scripts allow {{.LocalCommandLimit}} commands and {{.LocalTimeout}} per ca
 Output is paged at {{.OutputBytes}} bytes. Follow the read_output cursor for
 more output. Do not rerun a command to retrieve its remaining output.
 
-Use local:///mnt in a tool URI and paths such as /mnt/output/report.txt inside
+Use local:///mnt in a tool URI and paths such as /mnt/project/notes.txt inside
 the script. The shell and file tools share persistent account files.
+For new chat attachments use /outputs/report.txt and send it from there.
 {{.RuntimeDirs}} are temporary shell mounts. Save deliverables outside these
 mounts. Shell variables and cd changes last only for the current call.
 {{if .Remote}}
@@ -112,8 +113,9 @@ delegation with independent verification and continued execution.
 create accepts an optional model_alias and reasoning_effort. Use list_models to
 find available aliases and reasoning levels. A nonempty reasoning_effort requires
 a model_alias. Leave both empty to use the default model. configure changes
-model_alias/reasoning_effort on an existing conversation. Unknown operation
-outcomes require the user's confirmation, never bypass it.
+model_alias/reasoning_effort on an existing conversation. Model and reasoning
+changes appear in its timeline. Unknown operation outcomes require the user's
+confirmation, never bypass it.
 {{end}}
 
 {{define "tool-conversation_search"}}
@@ -158,6 +160,7 @@ leaves a retrieval pointer.
 {{end}}
 
 {{define "tool-file_send"}}
+Create new chat attachments in local:///outputs/ to publish them to the configured chat folder on send. Send existing files and explicitly saved files from their original paths.
 Send a file as its own message in this conversation. Copy the returned Markdown link unchanged when referring to the file. Its `attachment:` target works only in replies from this turn. Use type="sticker" to display any readable image as a sticker.
 {{end}}
 

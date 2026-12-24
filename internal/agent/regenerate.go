@@ -298,7 +298,7 @@ func (s *Service) Regenerate(ctx context.Context, account, conversation, turnID,
 }
 
 func (s *Service) retryModel(ctx context.Context, tx *ent.Tx, chat *ent.Conversation, selection *ModelSelection) (ModelSelection, error) {
-	choice := ModelSelection{Alias: chat.ModelAlias, Effort: chat.ReasoningEffort, RuntimeMode: chat.RuntimeMode}
+	choice := conversationSelection(chat)
 	if selection != nil {
 		choice = *selection
 		if !validRuntime(choice.RuntimeMode, false) {

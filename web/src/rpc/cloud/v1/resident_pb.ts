@@ -362,7 +362,7 @@ export type GetClaraTimelineResponse = Message<"cloud.v1.GetClaraTimelineRespons
   cursor: bigint;
 
   /**
-   * Execution events for the associated turns.
+   * Execution events for the associated turns and model changes in this message range.
    *
    * @generated from field: repeated cloud.v1.Event process = 4;
    */

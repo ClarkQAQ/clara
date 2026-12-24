@@ -176,6 +176,41 @@ func (_u *AccountPreferenceUpdate) SetNillableDeleteConversationFiles(v *bool) *
 	return _u
 }
 
+// SetChatFolderID sets the "chat_folder_id" field.
+func (_u *AccountPreferenceUpdate) SetChatFolderID(v string) *AccountPreferenceUpdate {
+	_u.mutation.SetChatFolderID(v)
+	return _u
+}
+
+// SetNillableChatFolderID sets the "chat_folder_id" field if the given value is not nil.
+func (_u *AccountPreferenceUpdate) SetNillableChatFolderID(v *string) *AccountPreferenceUpdate {
+	if v != nil {
+		_u.SetChatFolderID(*v)
+	}
+	return _u
+}
+
+// SetChatFolderVersion sets the "chat_folder_version" field.
+func (_u *AccountPreferenceUpdate) SetChatFolderVersion(v int64) *AccountPreferenceUpdate {
+	_u.mutation.ResetChatFolderVersion()
+	_u.mutation.SetChatFolderVersion(v)
+	return _u
+}
+
+// SetNillableChatFolderVersion sets the "chat_folder_version" field if the given value is not nil.
+func (_u *AccountPreferenceUpdate) SetNillableChatFolderVersion(v *int64) *AccountPreferenceUpdate {
+	if v != nil {
+		_u.SetChatFolderVersion(*v)
+	}
+	return _u
+}
+
+// AddChatFolderVersion adds value to the "chat_folder_version" field.
+func (_u *AccountPreferenceUpdate) AddChatFolderVersion(v int64) *AccountPreferenceUpdate {
+	_u.mutation.AddChatFolderVersion(v)
+	return _u
+}
+
 // SetLibraryNotificationsRead sets the "library_notifications_read" field.
 func (_u *AccountPreferenceUpdate) SetLibraryNotificationsRead(v int64) *AccountPreferenceUpdate {
 	_u.mutation.ResetLibraryNotificationsRead()
@@ -404,6 +439,15 @@ func (_u *AccountPreferenceUpdate) sqlSave(ctx context.Context) (_node int, err 
 	if value, ok := _u.mutation.DeleteConversationFiles(); ok {
 		_spec.SetField(accountpreference.FieldDeleteConversationFiles, field.TypeBool, value)
 	}
+	if value, ok := _u.mutation.ChatFolderID(); ok {
+		_spec.SetField(accountpreference.FieldChatFolderID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ChatFolderVersion(); ok {
+		_spec.SetField(accountpreference.FieldChatFolderVersion, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedChatFolderVersion(); ok {
+		_spec.AddField(accountpreference.FieldChatFolderVersion, field.TypeInt64, value)
+	}
 	if value, ok := _u.mutation.LibraryNotificationsRead(); ok {
 		_spec.SetField(accountpreference.FieldLibraryNotificationsRead, field.TypeInt64, value)
 	}
@@ -624,6 +668,41 @@ func (_u *AccountPreferenceUpdateOne) SetNillableDeleteConversationFiles(v *bool
 	if v != nil {
 		_u.SetDeleteConversationFiles(*v)
 	}
+	return _u
+}
+
+// SetChatFolderID sets the "chat_folder_id" field.
+func (_u *AccountPreferenceUpdateOne) SetChatFolderID(v string) *AccountPreferenceUpdateOne {
+	_u.mutation.SetChatFolderID(v)
+	return _u
+}
+
+// SetNillableChatFolderID sets the "chat_folder_id" field if the given value is not nil.
+func (_u *AccountPreferenceUpdateOne) SetNillableChatFolderID(v *string) *AccountPreferenceUpdateOne {
+	if v != nil {
+		_u.SetChatFolderID(*v)
+	}
+	return _u
+}
+
+// SetChatFolderVersion sets the "chat_folder_version" field.
+func (_u *AccountPreferenceUpdateOne) SetChatFolderVersion(v int64) *AccountPreferenceUpdateOne {
+	_u.mutation.ResetChatFolderVersion()
+	_u.mutation.SetChatFolderVersion(v)
+	return _u
+}
+
+// SetNillableChatFolderVersion sets the "chat_folder_version" field if the given value is not nil.
+func (_u *AccountPreferenceUpdateOne) SetNillableChatFolderVersion(v *int64) *AccountPreferenceUpdateOne {
+	if v != nil {
+		_u.SetChatFolderVersion(*v)
+	}
+	return _u
+}
+
+// AddChatFolderVersion adds value to the "chat_folder_version" field.
+func (_u *AccountPreferenceUpdateOne) AddChatFolderVersion(v int64) *AccountPreferenceUpdateOne {
+	_u.mutation.AddChatFolderVersion(v)
 	return _u
 }
 
@@ -884,6 +963,15 @@ func (_u *AccountPreferenceUpdateOne) sqlSave(ctx context.Context) (_node *Accou
 	}
 	if value, ok := _u.mutation.DeleteConversationFiles(); ok {
 		_spec.SetField(accountpreference.FieldDeleteConversationFiles, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.ChatFolderID(); ok {
+		_spec.SetField(accountpreference.FieldChatFolderID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ChatFolderVersion(); ok {
+		_spec.SetField(accountpreference.FieldChatFolderVersion, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedChatFolderVersion(); ok {
+		_spec.AddField(accountpreference.FieldChatFolderVersion, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.LibraryNotificationsRead(); ok {
 		_spec.SetField(accountpreference.FieldLibraryNotificationsRead, field.TypeInt64, value)

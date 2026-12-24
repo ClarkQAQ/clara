@@ -5,11 +5,13 @@ import (
 	"errors"
 	"regexp"
 	"slices"
+	"strings"
 
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/accountpreference"
 	"clara/internal/agent"
 	"clara/internal/apperror"
+	"clara/internal/blob"
 	"clara/internal/i18n"
 	v1 "clara/internal/rpc/cloud/v1"
 	store "clara/internal/store/cloud"
@@ -58,12 +60,23 @@ func readPreferences(ctx context.Context, client *ent.Client, account string) (*
 	if err != nil && !ent.IsNotFound(err) {
 		return nil, err
 	}
-	result := &v1.Preferences{Timezone: store.AccountTimezoneName(row)}
+	result := &v1.Preferences{Timezone: store.AccountTimezoneName(row), ChatFolderPath: blob.DefaultChatFolder}
 	if row == nil {
 		return result, nil
 	}
 	result.AppearanceVersion, result.SidebarVersion, result.ComposerVersion = row.AppearanceVersion, row.SidebarVersion, row.ComposerVersion
 	result.DeleteConversationFiles = row.DeleteConversationFiles
+	result.ChatFolderVersion = row.ChatFolderVersion
+	if row.ChatFolderID != "" {
+		folder, err := blob.ChatFolder(ctx, client, account, row.ChatFolderID)
+		if err != nil {
+			return nil, err
+		}
+		if folder != nil {
+			result.ChatFolderId = folder.PublicID
+			result.ChatFolderPath = strings.ToValidUTF8(string(folder.Path), "\uFFFD")
+		}
+	}
 	result.TimezoneVersion = row.CalendarVersion
 	result.Locale, result.LocaleVersion = row.Locale, row.LocaleVersion
 	if len(row.Appearance) > 0 && string(row.Appearance) != "null" {
@@ -112,6 +125,28 @@ func (s *Server) GetPreferences(ctx context.Context, req *connect.Request[v1.Get
 	}
 	result, err := readPreferences(ctx, s.Auth.DB.Client, account.ID)
 	return response(&v1.GetPreferencesResponse{Preferences: result}, s.preferenceError(ctx, err))
+}
+
+func (s *Server) UpdateChatFolder(ctx context.Context, req *connect.Request[v1.UpdateChatFolderRequest]) (*connect.Response[v1.UpdateChatFolderResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	result, err := s.updatePreference(ctx, account.ID, func(tx *ent.Tx, update *ent.AccountPreferenceUpdate) error {
+		id := req.Msg.FolderId
+		folder, err := blob.ChatFolder(ctx, tx.Client(), account.ID, id)
+		if err != nil {
+			return err
+		}
+		if folder != nil {
+			id = folder.PublicID
+		} else if id != "" {
+			return errPreferencesInvalid
+		}
+		update.Where(accountpreference.ChatFolderVersionEQ(req.Msg.Version)).SetChatFolderID(id).AddChatFolderVersion(1)
+		return nil
+	})
+	return response(&v1.UpdateChatFolderResponse{Preferences: result}, err)
 }
 
 func (s *Server) UpdateLocale(ctx context.Context, req *connect.Request[v1.UpdateLocaleRequest]) (*connect.Response[v1.UpdateLocaleResponse], error) {
