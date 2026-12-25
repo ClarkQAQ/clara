@@ -23,6 +23,8 @@ The equivalent command is `clara-code acp`. Standard output carries protocol mes
 
 Standard session configuration includes Agent, Plan, Git review, model choice, runtime mode and reasoning effort. The optional version 1 `dev.claracode/extensions` capability adds richer history, local setup, input steering, attachments and diffs. See [the wire types](../../pkg/appwire).
 
+With version 1, advertise `dev.claracode/pendingSummary: true` to receive `_meta["dev.claracode/pendingSummary"]` on each `session/list` item and `pending` on `_dev.claracode/session/history`. The `plan` flag indicates a proposal awaiting approval. The independent `questions.blocking` and `questions.async` counts represent unresolved groups. Older metadata can return `questions: null`. Open that session and request its latest history to resolve the counts. Listing uses saved metadata and retains the exact working directory filter, ordering and cursor.
+
 ## Clara Cloud and model selection
 
 A direct provider works without Cloud login. If session creation returns authentication required (`-32000`), call `authenticate` with `{"methodId":"clara-cloud"}` and retry after browser approval. To choose an instance, set `_meta["dev.claracode/instance"]` to its origin. Initialization advertises the method and logout support.
@@ -65,11 +67,26 @@ Prefix the methods below with `_dev.claracode/`. Pass the `sessionId` of an open
 
 | Extension method | Parameters and result |
 | --- | --- |
-| `session/search` | Pass `search` with `query`, optional `scope` (`current` or `project`), and optional `cursor`. The default scope is `current`. The result returns matching transcript snippets and an optional `next` cursor for the same query. |
+| `session/search` | Pass `search` with `query`, optional `scope` (`current` or `project`), and optional `cursor`. The default scope is `current`. Each matching turn returns one snippet. Pass `next` as `cursor` to continue with the same query and scope. |
+| `session/message` | With `dev.claracode/messageHistory: true`, pass `message.anchor` to read an original message in the open session's project. The response includes the text range, role, kind, coverage and any related question item IDs and attachment references. |
 | `session/context` | Returns assembled prompt messages, up to 20 recent history messages, tool schemas, and context estimates. |
 | `session/fold` | Retains the latest complete exchange in working context and keeps the saved history available. |
 | `session/plan_mode` | Pass `planMode` to save the input mode. Turning it off pauses an active approved plan. |
 | `session/discard_plan` | Pass the workflow ID as `runId` to discard the proposal or stop its execution. |
+
+Version 1 clients receive one snippet per turn with `sessionId`, `turnId`, `role` and `snippet`. Advertise `dev.claracode/messageHistory: true` in client capability metadata for original messages and occurrence pagination. A search match contains `sessionId`, `turnId`, `sequence` and `offset`. Treat the sequence as a stable identifier. The offset counts Unicode code points from zero. To return every occurrence, including repeated matches within one turn, set `search.occurrences` to `true` and pass `nextOccurrence` as `search.after`. Use one cursor form per request. The case-sensitive query accepts 1–1,024 characters after trimming. Pages contain up to 20 hits.
+
+Copy those four position fields into `message.anchor`. Set the offset to zero for the beginning. Use `message.position.offset`, the length of `message.text` in code points and `message.totalChars` to track coverage. Pages contain up to 8,192 code points to bound rendering and tool output. Send `continue` or `earlier` as the next anchor to read more text. Send `previous` or `next` to walk the selected branch in conversation order without a keyword filter. The outer `sessionId` remains the open session ID, including when the match belongs to another session in the project.
+
+Coverage is `complete` for saved originals, `partial` for unfinished responses, `truncated` for verified legacy cuts and `unknown` when older display text cannot be verified. A search can return `incompleteHistory` even with no hits. Use `questionItemIds` to connect questions and answers. An unavailable attachment keeps its reference with `unavailable: true`.
+
+### Save a workflow as a skill
+
+Advertise `dev.claracode/skillDraft: true` alongside version 1. Use these methods only for user-selected workflows.
+
+1. Call `session/skill_draft` with `turnIds` from the open session. The selected turns need completed replies with original messages. The returned draft contains the source IDs, a stable `requestId`, `scope`, `name`, `description` and `instructions`. Previewing creates no skill. Discard the draft locally to cancel.
+2. Let the user edit the draft and choose `project` or `personal` scope. On confirmation, pass the edited object as `skillDraft` to `session/save_skill`. Keep the source IDs and request ID. New skills start disabled. If a response is lost, retry the same request ID to recover the saved `source` directory and `enabled` state.
+3. On a separate activation choice, call `session/skill_enabled` with the returned directory as `path` and the desired `enabled` boolean. Include the saved `requestId` to bind activation and retries to that exact draft. If the definition has changed, reopen the skill list. The next request refreshes the skill catalog.
 
 ### Approve or resume a plan
 

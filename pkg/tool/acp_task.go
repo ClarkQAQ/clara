@@ -16,12 +16,15 @@ import (
 
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
+	"clara/pkg/model"
 	"clara/pkg/util/errs"
 	"clara/pkg/util/id"
 )
 
 // ACPTaskBackend exposes configured ACP Agents as subagent tasks.
 type ACPTaskBackend struct {
+	History       func() []model.Message
+	ResolveSource SourceResolver
 	Event         func(context.Context, TaskEvent) error
 	Agents        map[string]core.ACPExternalConfig
 	MaxConcurrent int
@@ -47,8 +50,9 @@ type externalTask struct {
 }
 
 type externalInput struct {
-	text string
-	mode prompt.Mode
+	revision int64
+	text     string
+	mode     prompt.Mode
 }
 
 func newExternalInput(ctx context.Context, text string) externalInput {
@@ -112,6 +116,11 @@ func (b *ACPTaskBackend) Spawn(ctx context.Context, request TaskSpec) (TaskInfo,
 	if err := validateTaskSpec(request); err != nil {
 		return TaskInfo{}, err
 	}
+	a, err := taskAssignment(ctx, taskInstruction{Sources: request.Sources}, request.Message, request.Acceptance, b.ResolveSource)
+	if err != nil {
+		return TaskInfo{}, err
+	}
+	a.Revision = 1
 	config, ok := b.Agents[request.Role]
 	if !ok {
 		return TaskInfo{}, fmt.Errorf("acp: no external Agent configured for role %q", request.Role)
@@ -154,6 +163,10 @@ func (b *ACPTaskBackend) Spawn(ctx context.Context, request TaskSpec) (TaskInfo,
 		},
 		agent: agent, session: sessionID, run: true, done: make(chan struct{}),
 	}
+	entry.info.Sources, entry.info.Acceptance = a.Sources, a.Acceptance
+	entry.info.priorChecks = priorChecks(b.History)
+	initial := newExternalInput(ctx, a.Prompt())
+	initial.revision = entry.info.receive()
 	entry.trace = newTaskTrace(lifetime, b.Event, entry.info, "/root")
 	if entry.trace != nil {
 		entry.trace.identity.Path = "/root/" + request.Name
@@ -170,10 +183,10 @@ func (b *ACPTaskBackend) Spawn(ctx context.Context, request TaskSpec) (TaskInfo,
 	}
 	b.tasks[entry.info.ID] = entry
 	b.names[request.Name] = entry
+	info := entry.info
 	b.mu.Unlock()
 	release = false
-	info := entry.info
-	go b.execute(entry, newExternalInput(ctx, request.Message))
+	go b.execute(entry, initial)
 	return info, nil
 }
 
@@ -263,15 +276,17 @@ func (b *ACPTaskBackend) execute(entry *externalTask, input externalInput) {
 			entry.info.Error = err.Error()
 		}
 		if status == "completed" {
+			entry.info.consume(input.revision)
 			entry.mode = input.mode
 		}
 		if entry.info.Status == "completed" && len(entry.pending) > 0 && !entry.closed {
 			input = entry.pending[0]
 			entry.pending = entry.pending[1:]
-			entry.info.Status = "running"
+			entry.info.Status, entry.info.Result, entry.info.paged = "running", "", false
 			b.mu.Unlock()
 			continue
 		}
+		entry.info.finishReport(entry.ctx, text)
 		entry.run = false
 		entry.pending = nil
 		<-b.sem
@@ -289,16 +304,27 @@ func (b *ACPTaskBackend) Send(ctx context.Context, target, text string, follow b
 	if entry == nil {
 		return errs.ErrNotFound
 	}
+	in, _ := ctx.Value(instructionKey{}).(taskInstruction)
+	a, err := taskAssignment(ctx, in, text, nil, b.ResolveSource)
+	if err != nil {
+		return err
+	}
+	prior := priorChecks(b.History)
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if entry.closed {
 		return errs.ErrConflict
 	}
-	input := newExternalInput(ctx, text)
+	next := entry.info
+	next.priorChecks = prior
+	body, err := next.revise(a)
+	if err != nil {
+		return err
+	}
+	input := newExternalInput(ctx, body)
+	input.revision = next.ReceivedRevision
 	if entry.run {
-		if !follow {
-			return errs.ErrUnsupported
-		}
+		entry.info = next
 		entry.pending = append(entry.pending, input)
 		return nil
 	}
@@ -311,7 +337,8 @@ func (b *ACPTaskBackend) Send(ctx context.Context, target, text string, follow b
 		return errs.ErrBusy
 	}
 	entry.run = true
-	entry.info.Status = "running"
+	entry.info = next
+	entry.info.Status, entry.info.Result, entry.info.Error, entry.info.paged = "running", "", "", false
 	entry.done = make(chan struct{})
 	go b.execute(entry, input)
 	return nil
@@ -342,9 +369,11 @@ func (b *ACPTaskBackend) Wait(ctx context.Context, target string, timeout time.D
 		return info, context.DeadlineExceeded
 	case <-done:
 		b.mu.Lock()
-		info = entry.info
-		b.mu.Unlock()
-		return info, nil
+		defer b.mu.Unlock()
+		if entry.done != done || entry.closed {
+			return TaskInfo{}, errs.ErrConflict
+		}
+		return entry.info, nil
 	}
 }
 
@@ -373,6 +402,10 @@ func (b *ACPTaskBackend) CloseTask(ctx context.Context, target string) error {
 		return errors.New("acp: target not found")
 	}
 	b.mu.Lock()
+	if entry.closed {
+		b.mu.Unlock()
+		return errs.ErrNotFound
+	}
 	delete(b.tasks, entry.info.ID)
 	delete(b.names, entry.info.Name)
 	entry.closed = true

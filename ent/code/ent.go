@@ -6,6 +6,7 @@ import (
 	"clara/ent/code/session"
 	"clara/ent/code/sessionturn"
 	"clara/ent/code/taskrecord"
+	"clara/ent/code/transcriptmessage"
 	"clara/ent/code/turn"
 	"context"
 	"errors"
@@ -76,10 +77,11 @@ var (
 func checkColumn(t, c string) error {
 	initCheck.Do(func() {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
-			session.Table:     session.ValidColumn,
-			sessionturn.Table: sessionturn.ValidColumn,
-			taskrecord.Table:  taskrecord.ValidColumn,
-			turn.Table:        turn.ValidColumn,
+			session.Table:           session.ValidColumn,
+			sessionturn.Table:       sessionturn.ValidColumn,
+			taskrecord.Table:        taskrecord.ValidColumn,
+			transcriptmessage.Table: transcriptmessage.ValidColumn,
+			turn.Table:              turn.ValidColumn,
 		})
 	})
 	return columnCheck(t, c)

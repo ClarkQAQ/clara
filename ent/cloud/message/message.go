@@ -52,6 +52,8 @@ const (
 	FieldChannelSource = "channel_source"
 	// FieldDeliveryState holds the string denoting the delivery_state field in the database.
 	FieldDeliveryState = "delivery_state"
+	// FieldDelegationReceipt holds the string denoting the delegation_receipt field in the database.
+	FieldDelegationReceipt = "delegation_receipt"
 	// FieldSourceAgentID holds the string denoting the source_agent_id field in the database.
 	FieldSourceAgentID = "source_agent_id"
 	// FieldSourceName holds the string denoting the source_name field in the database.
@@ -147,6 +149,7 @@ var Columns = []string{
 	FieldChannelLabel,
 	FieldChannelSource,
 	FieldDeliveryState,
+	FieldDelegationReceipt,
 	FieldSourceAgentID,
 	FieldSourceName,
 	FieldCallback,

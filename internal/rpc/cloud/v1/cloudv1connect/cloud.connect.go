@@ -349,6 +349,9 @@ const (
 	// CloudServiceGetTimelineProcedure is the fully-qualified name of the CloudService's GetTimeline
 	// RPC.
 	CloudServiceGetTimelineProcedure = "/cloud.v1.CloudService/GetTimeline"
+	// CloudServiceGetWorkflowInputsProcedure is the fully-qualified name of the CloudService's
+	// GetWorkflowInputs RPC.
+	CloudServiceGetWorkflowInputsProcedure = "/cloud.v1.CloudService/GetWorkflowInputs"
 	// CloudServiceSendMessageProcedure is the fully-qualified name of the CloudService's SendMessage
 	// RPC.
 	CloudServiceSendMessageProcedure = "/cloud.v1.CloudService/SendMessage"
@@ -367,6 +370,9 @@ const (
 	// CloudServiceRetryChannelDeliveryProcedure is the fully-qualified name of the CloudService's
 	// RetryChannelDelivery RPC.
 	CloudServiceRetryChannelDeliveryProcedure = "/cloud.v1.CloudService/RetryChannelDelivery"
+	// CloudServiceConfirmChannelDeliveryProcedure is the fully-qualified name of the CloudService's
+	// ConfirmChannelDelivery RPC.
+	CloudServiceConfirmChannelDeliveryProcedure = "/cloud.v1.CloudService/ConfirmChannelDelivery"
 	// CloudServiceStopTurnProcedure is the fully-qualified name of the CloudService's StopTurn RPC.
 	CloudServiceStopTurnProcedure = "/cloud.v1.CloudService/StopTurn"
 	// CloudServiceWatchConversationProcedure is the fully-qualified name of the CloudService's
@@ -910,6 +916,8 @@ type CloudServiceClient interface {
 	DeleteConversation(context.Context, *connect.Request[v1.DeleteConversationRequest]) (*connect.Response[v1.DeleteConversationResponse], error)
 	// GetTimeline paginates conversation messages, turns, execution events, and queue state.
 	GetTimeline(context.Context, *connect.Request[v1.GetTimelineRequest]) (*connect.Response[v1.GetTimelineResponse], error)
+	// GetWorkflowInputs reads all visible instructions for a selected reply, independent of timeline pagination.
+	GetWorkflowInputs(context.Context, *connect.Request[v1.GetWorkflowInputsRequest]) (*connect.Response[v1.GetWorkflowInputsResponse], error)
 	// SendMessage sends or queues a message in an ordinary conversation or adds it to an active turn.
 	SendMessage(context.Context, *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error)
 	// RegenerateReply regenerates a reply from a turn or reply message that is currently eligible for retry.
@@ -922,6 +930,8 @@ type CloudServiceClient interface {
 	ConfirmInterruptedTurn(context.Context, *connect.Request[v1.ConfirmInterruptedTurnRequest]) (*connect.Response[v1.ConfirmInterruptedTurnResponse], error)
 	// RetryChannelDelivery retries delivery of a turn's reply to an external channel.
 	RetryChannelDelivery(context.Context, *connect.Request[v1.RetryChannelDeliveryRequest]) (*connect.Response[v1.RetryChannelDeliveryResponse], error)
+	// Records user-confirmed receipt of one interrupted batch.
+	ConfirmChannelDelivery(context.Context, *connect.Request[v1.ConfirmChannelDeliveryRequest]) (*connect.Response[v1.ConfirmChannelDeliveryResponse], error)
 	// StopTurn stops an execution turn or context operation in the specified ordinary conversation.
 	StopTurn(context.Context, *connect.Request[v1.StopTurnRequest]) (*connect.Response[v1.StopTurnResponse], error)
 	// WatchConversation resumes the conversation timeline event stream after the given event cursor.
@@ -1879,6 +1889,12 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(cloudServiceMethods.ByName("GetTimeline")),
 			connect.WithClientOptions(opts...),
 		),
+		getWorkflowInputs: connect.NewClient[v1.GetWorkflowInputsRequest, v1.GetWorkflowInputsResponse](
+			httpClient,
+			baseURL+CloudServiceGetWorkflowInputsProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("GetWorkflowInputs")),
+			connect.WithClientOptions(opts...),
+		),
 		sendMessage: connect.NewClient[v1.SendMessageRequest, v1.SendMessageResponse](
 			httpClient,
 			baseURL+CloudServiceSendMessageProcedure,
@@ -1913,6 +1929,12 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+CloudServiceRetryChannelDeliveryProcedure,
 			connect.WithSchema(cloudServiceMethods.ByName("RetryChannelDelivery")),
+			connect.WithClientOptions(opts...),
+		),
+		confirmChannelDelivery: connect.NewClient[v1.ConfirmChannelDeliveryRequest, v1.ConfirmChannelDeliveryResponse](
+			httpClient,
+			baseURL+CloudServiceConfirmChannelDeliveryProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("ConfirmChannelDelivery")),
 			connect.WithClientOptions(opts...),
 		),
 		stopTurn: connect.NewClient[v1.StopTurnRequest, v1.StopTurnResponse](
@@ -2641,12 +2663,14 @@ type cloudServiceClient struct {
 	getToolCallDetails                   *connect.Client[v1.GetToolCallDetailsRequest, v1.GetToolCallDetailsResponse]
 	deleteConversation                   *connect.Client[v1.DeleteConversationRequest, v1.DeleteConversationResponse]
 	getTimeline                          *connect.Client[v1.GetTimelineRequest, v1.GetTimelineResponse]
+	getWorkflowInputs                    *connect.Client[v1.GetWorkflowInputsRequest, v1.GetWorkflowInputsResponse]
 	sendMessage                          *connect.Client[v1.SendMessageRequest, v1.SendMessageResponse]
 	regenerateReply                      *connect.Client[v1.RegenerateReplyRequest, v1.RegenerateReplyResponse]
 	continueTurn                         *connect.Client[v1.ContinueTurnRequest, v1.ContinueTurnResponse]
 	answerQuestion                       *connect.Client[v1.AnswerQuestionRequest, v1.AnswerQuestionResponse]
 	confirmInterruptedTurn               *connect.Client[v1.ConfirmInterruptedTurnRequest, v1.ConfirmInterruptedTurnResponse]
 	retryChannelDelivery                 *connect.Client[v1.RetryChannelDeliveryRequest, v1.RetryChannelDeliveryResponse]
+	confirmChannelDelivery               *connect.Client[v1.ConfirmChannelDeliveryRequest, v1.ConfirmChannelDeliveryResponse]
 	stopTurn                             *connect.Client[v1.StopTurnRequest, v1.StopTurnResponse]
 	watchConversation                    *connect.Client[v1.WatchConversationRequest, v1.WatchConversationResponse]
 	searchMessages                       *connect.Client[v1.SearchMessagesRequest, v1.SearchMessagesResponse]
@@ -3297,6 +3321,11 @@ func (c *cloudServiceClient) GetTimeline(ctx context.Context, req *connect.Reque
 	return c.getTimeline.CallUnary(ctx, req)
 }
 
+// GetWorkflowInputs calls cloud.v1.CloudService.GetWorkflowInputs.
+func (c *cloudServiceClient) GetWorkflowInputs(ctx context.Context, req *connect.Request[v1.GetWorkflowInputsRequest]) (*connect.Response[v1.GetWorkflowInputsResponse], error) {
+	return c.getWorkflowInputs.CallUnary(ctx, req)
+}
+
 // SendMessage calls cloud.v1.CloudService.SendMessage.
 func (c *cloudServiceClient) SendMessage(ctx context.Context, req *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error) {
 	return c.sendMessage.CallUnary(ctx, req)
@@ -3325,6 +3354,11 @@ func (c *cloudServiceClient) ConfirmInterruptedTurn(ctx context.Context, req *co
 // RetryChannelDelivery calls cloud.v1.CloudService.RetryChannelDelivery.
 func (c *cloudServiceClient) RetryChannelDelivery(ctx context.Context, req *connect.Request[v1.RetryChannelDeliveryRequest]) (*connect.Response[v1.RetryChannelDeliveryResponse], error) {
 	return c.retryChannelDelivery.CallUnary(ctx, req)
+}
+
+// ConfirmChannelDelivery calls cloud.v1.CloudService.ConfirmChannelDelivery.
+func (c *cloudServiceClient) ConfirmChannelDelivery(ctx context.Context, req *connect.Request[v1.ConfirmChannelDeliveryRequest]) (*connect.Response[v1.ConfirmChannelDeliveryResponse], error) {
+	return c.confirmChannelDelivery.CallUnary(ctx, req)
 }
 
 // StopTurn calls cloud.v1.CloudService.StopTurn.
@@ -4085,6 +4119,8 @@ type CloudServiceHandler interface {
 	DeleteConversation(context.Context, *connect.Request[v1.DeleteConversationRequest]) (*connect.Response[v1.DeleteConversationResponse], error)
 	// GetTimeline paginates conversation messages, turns, execution events, and queue state.
 	GetTimeline(context.Context, *connect.Request[v1.GetTimelineRequest]) (*connect.Response[v1.GetTimelineResponse], error)
+	// GetWorkflowInputs reads all visible instructions for a selected reply, independent of timeline pagination.
+	GetWorkflowInputs(context.Context, *connect.Request[v1.GetWorkflowInputsRequest]) (*connect.Response[v1.GetWorkflowInputsResponse], error)
 	// SendMessage sends or queues a message in an ordinary conversation or adds it to an active turn.
 	SendMessage(context.Context, *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error)
 	// RegenerateReply regenerates a reply from a turn or reply message that is currently eligible for retry.
@@ -4097,6 +4133,8 @@ type CloudServiceHandler interface {
 	ConfirmInterruptedTurn(context.Context, *connect.Request[v1.ConfirmInterruptedTurnRequest]) (*connect.Response[v1.ConfirmInterruptedTurnResponse], error)
 	// RetryChannelDelivery retries delivery of a turn's reply to an external channel.
 	RetryChannelDelivery(context.Context, *connect.Request[v1.RetryChannelDeliveryRequest]) (*connect.Response[v1.RetryChannelDeliveryResponse], error)
+	// Records user-confirmed receipt of one interrupted batch.
+	ConfirmChannelDelivery(context.Context, *connect.Request[v1.ConfirmChannelDeliveryRequest]) (*connect.Response[v1.ConfirmChannelDeliveryResponse], error)
 	// StopTurn stops an execution turn or context operation in the specified ordinary conversation.
 	StopTurn(context.Context, *connect.Request[v1.StopTurnRequest]) (*connect.Response[v1.StopTurnResponse], error)
 	// WatchConversation resumes the conversation timeline event stream after the given event cursor.
@@ -5050,6 +5088,12 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(cloudServiceMethods.ByName("GetTimeline")),
 		connect.WithHandlerOptions(opts...),
 	)
+	cloudServiceGetWorkflowInputsHandler := connect.NewUnaryHandler(
+		CloudServiceGetWorkflowInputsProcedure,
+		svc.GetWorkflowInputs,
+		connect.WithSchema(cloudServiceMethods.ByName("GetWorkflowInputs")),
+		connect.WithHandlerOptions(opts...),
+	)
 	cloudServiceSendMessageHandler := connect.NewUnaryHandler(
 		CloudServiceSendMessageProcedure,
 		svc.SendMessage,
@@ -5084,6 +5128,12 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		CloudServiceRetryChannelDeliveryProcedure,
 		svc.RetryChannelDelivery,
 		connect.WithSchema(cloudServiceMethods.ByName("RetryChannelDelivery")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceConfirmChannelDeliveryHandler := connect.NewUnaryHandler(
+		CloudServiceConfirmChannelDeliveryProcedure,
+		svc.ConfirmChannelDelivery,
+		connect.WithSchema(cloudServiceMethods.ByName("ConfirmChannelDelivery")),
 		connect.WithHandlerOptions(opts...),
 	)
 	cloudServiceStopTurnHandler := connect.NewUnaryHandler(
@@ -5918,6 +5968,8 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceDeleteConversationHandler.ServeHTTP(w, r)
 		case CloudServiceGetTimelineProcedure:
 			cloudServiceGetTimelineHandler.ServeHTTP(w, r)
+		case CloudServiceGetWorkflowInputsProcedure:
+			cloudServiceGetWorkflowInputsHandler.ServeHTTP(w, r)
 		case CloudServiceSendMessageProcedure:
 			cloudServiceSendMessageHandler.ServeHTTP(w, r)
 		case CloudServiceRegenerateReplyProcedure:
@@ -5930,6 +5982,8 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceConfirmInterruptedTurnHandler.ServeHTTP(w, r)
 		case CloudServiceRetryChannelDeliveryProcedure:
 			cloudServiceRetryChannelDeliveryHandler.ServeHTTP(w, r)
+		case CloudServiceConfirmChannelDeliveryProcedure:
+			cloudServiceConfirmChannelDeliveryHandler.ServeHTTP(w, r)
 		case CloudServiceStopTurnProcedure:
 			cloudServiceStopTurnHandler.ServeHTTP(w, r)
 		case CloudServiceWatchConversationProcedure:
@@ -6579,6 +6633,10 @@ func (UnimplementedCloudServiceHandler) GetTimeline(context.Context, *connect.Re
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.GetTimeline is not implemented"))
 }
 
+func (UnimplementedCloudServiceHandler) GetWorkflowInputs(context.Context, *connect.Request[v1.GetWorkflowInputsRequest]) (*connect.Response[v1.GetWorkflowInputsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.GetWorkflowInputs is not implemented"))
+}
+
 func (UnimplementedCloudServiceHandler) SendMessage(context.Context, *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.SendMessage is not implemented"))
 }
@@ -6601,6 +6659,10 @@ func (UnimplementedCloudServiceHandler) ConfirmInterruptedTurn(context.Context, 
 
 func (UnimplementedCloudServiceHandler) RetryChannelDelivery(context.Context, *connect.Request[v1.RetryChannelDeliveryRequest]) (*connect.Response[v1.RetryChannelDeliveryResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.RetryChannelDelivery is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) ConfirmChannelDelivery(context.Context, *connect.Request[v1.ConfirmChannelDeliveryRequest]) (*connect.Response[v1.ConfirmChannelDeliveryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.ConfirmChannelDelivery is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) StopTurn(context.Context, *connect.Request[v1.StopTurnRequest]) (*connect.Response[v1.StopTurnResponse], error) {

@@ -21,6 +21,9 @@ For new chat attachments use /outputs/report.txt and send it from there.
 mounts. Shell variables and cd changes last only for the current call.
 {{if .Remote}}
 Use workdir device://ID/path to run on a connected desktop with its native shell. Use its listed home directory as a starting point.
+Keep the original device and directory after disconnects. device_not_dispatched
+means the request was never sent. For device_outcome_unknown, verify the actual
+effects before trying anything else. Never replay a command to recover output.
 {{if .SSH}}Use workdir ssh://DEVICE/path to run in the configured device account's real
 shell and permissions. DEVICE must be an enabled alias from the account's
 workspace state.
@@ -76,6 +79,19 @@ message has not been read. If it contains the requested plan changes, use
 change_queue with queue_action=steer, its queued message_id and queue_version
 from the receipt or queue.version from inspect. Do not send it again.
 send, revise_plan and approve_plan deliver results by callback. Do not poll.
+
+With send, select sources from this conversation by message reference and kind
+(proposal, decision, correction, question). Provide acceptance criteria in order.
+When correcting work set supersedes to the specific dispatch_id, even when
+several dispatches share a turn. A callback identifies one result by report_id.
+Use report with report_id for the assignment, observed checks, attachments and
+delivery receipts. Use read_output with its output_ref to recover the answer.
+Use reviews to recover pending judgments. Ignore expired results.
+Use review with review.report_id, verdict and checks after inspecting the work.
+Check every criterion in order against the latest corrections. Cite successful
+call_id values for file, format and test checks. Mark gaps as failed or
+unverified and use needs_work. For one repair, send with both supersedes and
+rework (the reviewed report_id). Return control when waiting for that callback.
 
 Use list_projects to resolve project names to IDs and read the sidebar version.
 If several projects or conversations match a name, ask which one the user means.

@@ -30,7 +30,9 @@ func InPlanMode(ctx context.Context) bool {
 }
 
 type TaskSpec struct {
-	DisplayName  string `json:"display_name,omitempty"`
+	Sources      []DecisionSource `json:"sources,omitempty"`
+	Acceptance   []string         `json:"acceptance,omitempty"`
+	DisplayName  string           `json:"display_name,omitempty"`
 	verification *Verification
 	Name         string `json:"task_name"`
 	Role         string `json:"role"`
@@ -43,15 +45,23 @@ type TaskSpec struct {
 }
 
 type TaskInfo struct {
-	paged       bool
-	DisplayName string `json:"display_name,omitempty"`
-	Path        string `json:"path,omitempty"`
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Role        string `json:"role"`
-	Status      string `json:"status"`
-	Result      string `json:"result,omitempty"`
-	Error       string `json:"error,omitempty"`
+	ReceivedRevision int64           `json:"received_revision,omitempty"`
+	ConsumedRevision int64           `json:"consumed_revision,omitempty"`
+	Unconsumed       []int64         `json:"unconsumed,omitempty"`
+	Unconfirmed      []int64         `json:"prior_unconfirmed,omitempty"`
+	Acceptance       []string        `json:"acceptance,omitempty"`
+	Sources          []DecisionQuote `json:"sources,omitempty"`
+	Report           *TaskReport     `json:"report,omitempty"`
+	priorChecks      map[string]bool
+	paged            bool
+	DisplayName      string `json:"display_name,omitempty"`
+	Path             string `json:"path,omitempty"`
+	ID               string `json:"id"`
+	Name             string `json:"name"`
+	Role             string `json:"role"`
+	Status           string `json:"status"`
+	Result           string `json:"result,omitempty"`
+	Error            string `json:"error,omitempty"`
 }
 
 type TaskBackend interface {
@@ -89,13 +99,14 @@ type TaskManager struct {
 }
 
 type ScopeOptions struct {
-	Event        func(context.Context, TaskEvent) error
-	OnJoin       func(active bool)
-	Usage        func(context.Context, model.Usage) error
-	AllowedTools []string
-	History      func() []model.Message
-	Authorize    core.ToolAuthorizer
-	Publish      func(context.Context, TaskInfo) error
+	ResolveSource SourceResolver
+	Event         func(context.Context, TaskEvent) error
+	OnJoin        func(active bool)
+	Usage         func(context.Context, model.Usage) error
+	AllowedTools  []string
+	History       func() []model.Message
+	Authorize     core.ToolAuthorizer
+	Publish       func(context.Context, TaskInfo) error
 }
 
 type TaskScope struct {
@@ -113,15 +124,18 @@ type TaskScope struct {
 }
 
 type taskEntry struct {
-	verification *Verification
-	parent       string
-	info         TaskInfo
-	child        *TaskScope
-	session      *core.Session
-	run          *core.Run
-	done         chan struct{}
-	call         core.AgentStreamCall
-	publishErr   error
+	inputMu       sync.Mutex
+	startRevision int64
+	evidenceStep  int
+	verification  *Verification
+	parent        string
+	info          TaskInfo
+	child         *TaskScope
+	session       *core.Session
+	run           *core.Run
+	done          chan struct{}
+	call          core.AgentStreamCall
+	publishErr    error
 }
 
 func NewTaskManager(build TaskFactory, concurrency, depth int) *TaskManager {
@@ -156,9 +170,19 @@ func (s *TaskScope) Spawn(ctx context.Context, spec TaskSpec) (TaskInfo, error) 
 	if spec.ResumeSessionID != "" {
 		return TaskInfo{}, errs.New(errs.CodeInvalidArgument, "resume_session_id requires a configured external ACP role")
 	}
+	a, err := taskAssignment(ctx, taskInstruction{Sources: spec.Sources}, spec.Message, spec.Acceptance, s.options.ResolveSource)
+	if err != nil {
+		return TaskInfo{}, err
+	}
+	a.Revision = 1
+	spec.Message = a.Prompt()
 	m := s.manager
 	if m.build == nil {
 		return TaskInfo{}, errs.ErrUnsupported
+	}
+	var prior map[string]bool
+	if len(a.Acceptance) != 0 {
+		prior = priorChecks(s.options.History)
 	}
 	m.mu.Lock()
 	if s.lookupLocked(spec.Name) != nil {
@@ -172,7 +196,9 @@ func (s *TaskScope) Spawn(ctx context.Context, spec TaskSpec) (TaskInfo, error) 
 		return TaskInfo{}, errs.New(errs.CodeBusy, "all child agent slots are occupied; wait_agent for an existing task before spawning another")
 	}
 	info := TaskInfo{DisplayName: strings.TrimSpace(spec.DisplayName), Path: s.path + "/" + spec.Name, ID: id.New("task"), Name: spec.Name, Role: spec.Role, Status: "starting"}
-	entry := &taskEntry{verification: spec.verification, parent: s.id, info: info, done: make(chan struct{})}
+	info.Sources, info.Acceptance, info.priorChecks = a.Sources, a.Acceptance, prior
+	info.receive()
+	entry := &taskEntry{startRevision: 1, verification: spec.verification, parent: s.id, info: info, done: make(chan struct{})}
 	m.tasks[info.ID] = entry
 	m.mu.Unlock()
 
@@ -264,10 +290,30 @@ func (s *TaskScope) Spawn(ctx context.Context, spec TaskSpec) (TaskInfo, error) 
 			}
 			ctx = context.WithValue(ctx, taskChangesKey{}, &child.trace.changes)
 		}
-		if setup.PrepareStep == nil {
-			return ctx, core.PrepareStepResult{}, nil
+		stepCtx := ctx
+		var prepared core.PrepareStepResult
+		var err error
+		if setup.PrepareStep != nil {
+			stepCtx, prepared, err = setup.PrepareStep(ctx, step)
 		}
-		stepCtx, prepared, err := setup.PrepareStep(ctx, step)
+		if err == nil {
+			entry.inputMu.Lock()
+			m.mu.Lock()
+			before := len(entry.info.Unconsumed)
+			if step.StepNumber == 0 {
+				entry.info.consume(entry.startRevision)
+			}
+			for _, msg := range step.Messages {
+				if msg.Metadata != nil && msg.Metadata.TaskRevision != 0 {
+					entry.info.consume(msg.Metadata.TaskRevision)
+				}
+			}
+			if step.StepNumber == 0 || len(entry.info.Unconsumed) < before {
+				entry.evidenceStep = len(step.Steps)
+			}
+			m.mu.Unlock()
+			entry.inputMu.Unlock()
+		}
 		if stepCtx == nil {
 			stepCtx = ctx
 		} else if InPlanMode(stepCtx) != planning {
@@ -322,6 +368,8 @@ func (s *TaskScope) Spawn(ctx context.Context, spec TaskSpec) (TaskInfo, error) 
 	if err := child.trace.begin("started", brief); err != nil {
 		return TaskInfo{}, errors.Join(err, conversation.Close(context.WithoutCancel(ctx)))
 	}
+	entry.inputMu.Lock()
+	defer entry.inputMu.Unlock()
 	run, err := conversation.Start(WithPlanMode(lifetime, InPlanMode(ctx)), input)
 	if err != nil {
 		return TaskInfo{}, errors.Join(err, child.trace.finish("failed", err.Error()), conversation.Close(context.WithoutCancel(ctx)))
@@ -385,6 +433,8 @@ func taskNameValid(name string) bool {
 
 func (s *TaskScope) finish(entry *taskEntry, run *core.Run) {
 	result, err := run.Wait(context.Background())
+	entry.inputMu.Lock()
+	defer entry.inputMu.Unlock()
 	m := s.manager
 	m.mu.Lock()
 	info := entry.info
@@ -411,6 +461,18 @@ func (s *TaskScope) finish(entry *taskEntry, run *core.Run) {
 	if v := entry.verification; v != nil && v.Status != "" {
 		raw, _ := json.Marshal(v)
 		info.Result = string(raw)
+	}
+	if entry.verification == nil {
+		raw := ""
+		if result != nil {
+			raw = result.Response.Content.Text()
+		}
+		info.finishReport(s.lifetime, raw)
+		if result != nil && len(info.Acceptance) > 0 {
+			for _, step := range result.Steps[min(entry.evidenceStep, len(result.Steps)):] {
+				info.Report.Observations = append(info.Report.Observations, ObservedChecks(step.Messages)...)
+			}
+		}
 	}
 	text := info.Result
 	if info.Error != "" {
@@ -474,10 +536,41 @@ func (s *TaskScope) Send(ctx context.Context, target, text string, follow bool) 
 		m.mu.Unlock()
 		return errs.ErrNotFound
 	}
+	m.mu.Unlock()
+	entry.inputMu.Lock()
+	defer entry.inputMu.Unlock()
+	m.mu.Lock()
+	if m.tasks[entry.info.ID] != entry {
+		m.mu.Unlock()
+		return errs.ErrNotFound
+	}
 	info := entry.info
 	if entry.run == nil || entry.verification != nil || entry.child == s {
 		m.mu.Unlock()
 		return errs.ErrBusy
+	}
+	m.mu.Unlock()
+	in, _ := ctx.Value(instructionKey{}).(taskInstruction)
+	a, err := taskAssignment(ctx, in, text, info.Acceptance, s.options.ResolveSource)
+	if err != nil {
+		return err
+	}
+	next := info
+	text, err = next.revise(a)
+	if err != nil {
+		return err
+	}
+	if entry.parent == s.id && len(next.Acceptance) != 0 {
+		next.priorChecks = priorChecks(s.options.History)
+	}
+	m.mu.Lock()
+	if m.tasks[info.ID] != entry {
+		m.mu.Unlock()
+		return errs.ErrNotFound
+	}
+	if entry.info.Report != info.Report {
+		m.mu.Unlock()
+		return errs.ErrConflict
 	}
 	kind := "message"
 	if follow {
@@ -487,7 +580,7 @@ func (s *TaskScope) Send(ctx context.Context, target, text string, follow bool) 
 		run := entry.run
 		m.mu.Unlock()
 		input := model.NewUserMessage(text)
-		input.Metadata = &model.MessageMetadata{PlanMode: new(InPlanMode(ctx))}
+		input.Metadata = &model.MessageMetadata{PlanMode: new(InPlanMode(ctx)), TaskRevision: next.ReceivedRevision}
 		var err error
 		if follow {
 			err = run.FollowUp(input)
@@ -497,6 +590,9 @@ func (s *TaskScope) Send(ctx context.Context, target, text string, follow bool) 
 		if err != nil {
 			return err
 		}
+		m.mu.Lock()
+		entry.info = next
+		m.mu.Unlock()
 		if err := entry.child.trace.message(kind, s.path, text, follow); err != nil {
 			return err
 		}
@@ -520,7 +616,7 @@ func (s *TaskScope) Send(ctx context.Context, target, text string, follow bool) 
 	entry.info.Status = "starting"
 	m.mu.Unlock()
 	var run *core.Run
-	err := entry.child.trace.begin(kind, text)
+	err = entry.child.trace.begin(kind, text)
 	if err == nil {
 		run, err = entry.session.Start(WithPlanMode(entry.child.lifetime, InPlanMode(ctx)), call)
 		if err != nil {
@@ -536,6 +632,8 @@ func (s *TaskScope) Send(ctx context.Context, target, text string, follow bool) 
 	}
 	s.consumeLocked(info.ID)
 	entry.run, entry.done = run, make(chan struct{})
+	entry.startRevision = next.ReceivedRevision
+	entry.info = next
 	entry.info.Status, entry.info.Result, entry.info.Error, entry.info.paged = "running", "", "", false
 	m.mu.Unlock()
 	go s.finish(entry, run)
@@ -582,6 +680,9 @@ func (s *TaskScope) Wait(ctx context.Context, target string, timeout time.Durati
 	case <-done:
 		m.mu.Lock()
 		defer m.mu.Unlock()
+		if entry.done != done || entry.info.Status == "starting" || m.tasks[entry.info.ID] != entry {
+			return TaskInfo{}, errs.ErrConflict
+		}
 		s.consumeLocked(entry.info.ID)
 		return entry.info, entry.publishErr
 	}

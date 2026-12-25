@@ -20,6 +20,10 @@ const (
 	FieldCallID = "call_id"
 	// FieldRequestHash holds the string denoting the request_hash field in the database.
 	FieldRequestHash = "request_hash"
+	// FieldAssignment holds the string denoting the assignment field in the database.
+	FieldAssignment = "assignment"
+	// FieldSupersededBy holds the string denoting the superseded_by field in the database.
+	FieldSupersededBy = "superseded_by"
 	// FieldTargetID holds the string denoting the target_id field in the database.
 	FieldTargetID = "target_id"
 	// FieldTargetTitle holds the string denoting the target_title field in the database.
@@ -38,6 +42,8 @@ const (
 	FieldFinishedAt = "finished_at"
 	// EdgeSourceAgent holds the string denoting the source_agent edge name in mutations.
 	EdgeSourceAgent = "source_agent"
+	// EdgeReports holds the string denoting the reports edge name in mutations.
+	EdgeReports = "reports"
 	// Table holds the table name of the delegation in the database.
 	Table = "delegations"
 	// SourceAgentTable is the table that holds the source_agent relation/edge.
@@ -47,6 +53,13 @@ const (
 	SourceAgentInverseTable = "conversations"
 	// SourceAgentColumn is the table column denoting the source_agent relation/edge.
 	SourceAgentColumn = "source_agent_id"
+	// ReportsTable is the table that holds the reports relation/edge.
+	ReportsTable = "delegation_reports"
+	// ReportsInverseTable is the table name for the DelegationReport entity.
+	// It exists in this package in order to avoid circular dependency with the "delegationreport" package.
+	ReportsInverseTable = "delegation_reports"
+	// ReportsColumn is the table column denoting the reports relation/edge.
+	ReportsColumn = "dispatch_id"
 )
 
 // Columns holds all SQL columns for delegation fields.
@@ -56,6 +69,8 @@ var Columns = []string{
 	FieldSourceRunID,
 	FieldCallID,
 	FieldRequestHash,
+	FieldAssignment,
+	FieldSupersededBy,
 	FieldTargetID,
 	FieldTargetTitle,
 	FieldMessageID,
@@ -77,6 +92,8 @@ func ValidColumn(column string) bool {
 }
 
 var (
+	// DefaultSupersededBy holds the default value on creation for the "superseded_by" field.
+	DefaultSupersededBy string
 	// DefaultTurnID holds the default value on creation for the "turn_id" field.
 	DefaultTurnID string
 	// DefaultStatus holds the default value on creation for the "status" field.
@@ -115,6 +132,11 @@ func ByCallID(opts ...sql.OrderTermOption) OrderOption {
 // ByRequestHash orders the results by the request_hash field.
 func ByRequestHash(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldRequestHash, opts...).ToFunc()
+}
+
+// BySupersededBy orders the results by the superseded_by field.
+func BySupersededBy(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSupersededBy, opts...).ToFunc()
 }
 
 // ByTargetID orders the results by the target_id field.
@@ -163,10 +185,31 @@ func BySourceAgentField(field string, opts ...sql.OrderTermOption) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newSourceAgentStep(), sql.OrderByField(field, opts...))
 	}
 }
+
+// ByReportsCount orders the results by reports count.
+func ByReportsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newReportsStep(), opts...)
+	}
+}
+
+// ByReports orders the results by reports terms.
+func ByReports(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newReportsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newSourceAgentStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(SourceAgentInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.M2O, true, SourceAgentTable, SourceAgentColumn),
+	)
+}
+func newReportsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ReportsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, ReportsTable, ReportsColumn),
 	)
 }

@@ -16,12 +16,33 @@ import (
 )
 
 func (c *Conversation) Search(ctx context.Context, query appwire.SearchQuery) (appwire.SearchPage, error) {
-	return session.Search(ctx, c.Host.Config.Home, c.Workspace.Root, c.Store.Meta().ID, query)
+	return c.Store.Search(ctx, query)
+}
+
+func (c *Conversation) ReadMessages(ctx context.Context, query appwire.MessageQuery) (appwire.MessagePage, error) {
+	return c.Store.ReadMessages(ctx, query)
+}
+
+func (c *Conversation) LatestUserMessage(ctx context.Context) (appwire.MessagePosition, error) {
+	return c.Store.LatestUserMessage(ctx)
+}
+
+func (c *Conversation) messageRead() tool.Tool {
+	return tool.Func(tool.Definition{
+		Name: "message_read", Description: "Read a saved visible message. Pass a message_search hit (sessionId, turnId, sequence and Unicode offset) as anchor. Use offset 0 for the start. Follow continue or earlier for more text, previous or next for adjacent messages in the same branch. Check coverage and unavailable attachments before quoting.",
+		Effects: []tool.Effect{tool.EffectRead}, ParallelSafe: true,
+	}, func(ctx context.Context, query appwire.MessageQuery) (tool.Result, error) {
+		page, err := c.ReadMessages(ctx, query)
+		if err != nil {
+			return tool.ErrorResult(c.Host.Config.Redact(err.Error())), nil
+		}
+		return tool.TextResult(jsonText(page)), nil
+	})
 }
 
 func (c *Conversation) messageSearch() tool.Tool {
 	return tool.Func(tool.Definition{
-		Name: "message_search", Description: "Search saved conversation text. Use project scope to search other conversations in this project.",
+		Name: "message_search", Description: "Search visible conversation text literally, case sensitive. Scope current or project. Follow next with cursor for more turns. Set occurrences=true and pass nextOccurrence as after to find all matches within turns. Use message_read to check originals and subsequent corrections. incompleteHistory means older text may be missing.",
 		Effects: []tool.Effect{tool.EffectRead}, ParallelSafe: true,
 	}, func(ctx context.Context, query appwire.SearchQuery) (tool.Result, error) {
 		page, err := c.Search(ctx, query)

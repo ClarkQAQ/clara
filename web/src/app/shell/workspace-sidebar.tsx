@@ -11,6 +11,7 @@ import { adminNavGroups } from '../../features/admin/admin-route'
 import { SidebarResize } from './sidebar-resize'
 import { WorkspaceDestinations } from './workspace-destinations'
 import { claraBrandName } from '../../features/personal-agent/personal-agent-name'
+import { PendingConversations } from '../../features/chat/sidebar/pending-conversations'
 import { SidebarConversations } from '../../features/chat/sidebar/sidebar-conversations'
 import { conversationIndicator, type useConversationWorkspace, type ConversationIndicator } from '../../features/chat/timeline/conversation-activity'
 import { ClaraAvatar, defaultPersonalAgentAvatarPath } from '../../features/personal-agent/clara-avatar'
@@ -96,6 +97,11 @@ export function WorkspaceSidebar({shell, navigation, routes, workspace, billing,
           visible={sidebar || drawer}>
           <WorkspaceDestinations active={page === 'spaces' ? 'files' : page === 'calendar' ? 'reminders' : page}
             choose={destination} visible={mobile ? drawer : sidebar} />
+          <PendingConversations conversations={viewPlans ? conversations.filter(chat => !chat.clara) : conversations} activities={activities} open={item => {
+            workspace.dismiss(item.id)
+            workspace.setTarget(item)
+            choose('chat', item.id)
+          }} />
         </SidebarConversations>
       </div>
       <AccountMenu account={account} billing={billing} navigation={navigation}

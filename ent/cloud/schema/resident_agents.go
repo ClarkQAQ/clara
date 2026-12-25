@@ -26,6 +26,8 @@ func (ResidentAgent) Fields() []ent.Field {
 		field.Int64("tick_next_at").Default(0),
 		field.Int64("tick_schedule_base").Default(0),
 		field.Int64("tick_last_finished_at").Default(0),
+		field.Int64("tick_local_sequence").Default(0),
+		field.Int64("tick_regular_at").Default(0),
 	}
 }
 

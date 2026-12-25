@@ -108,6 +108,20 @@ func (_c *ChannelDeliveryCreate) SetNillableProgress(v *int64) *ChannelDeliveryC
 	return _c
 }
 
+// SetInterruption sets the "interruption" field.
+func (_c *ChannelDeliveryCreate) SetInterruption(v int64) *ChannelDeliveryCreate {
+	_c.mutation.SetInterruption(v)
+	return _c
+}
+
+// SetNillableInterruption sets the "interruption" field if the given value is not nil.
+func (_c *ChannelDeliveryCreate) SetNillableInterruption(v *int64) *ChannelDeliveryCreate {
+	if v != nil {
+		_c.SetInterruption(*v)
+	}
+	return _c
+}
+
 // SetSequence sets the "sequence" field.
 func (_c *ChannelDeliveryCreate) SetSequence(v int64) *ChannelDeliveryCreate {
 	_c.mutation.SetSequence(v)
@@ -171,6 +185,10 @@ func (_c *ChannelDeliveryCreate) defaults() {
 		v := channeldelivery.DefaultProgress
 		_c.mutation.SetProgress(v)
 	}
+	if _, ok := _c.mutation.Interruption(); !ok {
+		v := channeldelivery.DefaultInterruption
+		_c.mutation.SetInterruption(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -201,6 +219,9 @@ func (_c *ChannelDeliveryCreate) check() error {
 	}
 	if _, ok := _c.mutation.Progress(); !ok {
 		return &ValidationError{Name: "progress", err: errors.New(`cloud: missing required field "ChannelDelivery.progress"`)}
+	}
+	if _, ok := _c.mutation.Interruption(); !ok {
+		return &ValidationError{Name: "interruption", err: errors.New(`cloud: missing required field "ChannelDelivery.interruption"`)}
 	}
 	if _, ok := _c.mutation.Sequence(); !ok {
 		return &ValidationError{Name: "sequence", err: errors.New(`cloud: missing required field "ChannelDelivery.sequence"`)}
@@ -285,6 +306,10 @@ func (_c *ChannelDeliveryCreate) createSpec() (*ChannelDelivery, *sqlgraph.Creat
 	if value, ok := _c.mutation.Progress(); ok {
 		_spec.SetField(channeldelivery.FieldProgress, field.TypeInt64, value)
 		_node.Progress = value
+	}
+	if value, ok := _c.mutation.Interruption(); ok {
+		_spec.SetField(channeldelivery.FieldInterruption, field.TypeInt64, value)
+		_node.Interruption = value
 	}
 	if value, ok := _c.mutation.Sequence(); ok {
 		_spec.SetField(channeldelivery.FieldSequence, field.TypeInt64, value)
@@ -471,6 +496,24 @@ func (u *ChannelDeliveryUpsert) UpdateProgress() *ChannelDeliveryUpsert {
 // AddProgress adds v to the "progress" field.
 func (u *ChannelDeliveryUpsert) AddProgress(v int64) *ChannelDeliveryUpsert {
 	u.Add(channeldelivery.FieldProgress, v)
+	return u
+}
+
+// SetInterruption sets the "interruption" field.
+func (u *ChannelDeliveryUpsert) SetInterruption(v int64) *ChannelDeliveryUpsert {
+	u.Set(channeldelivery.FieldInterruption, v)
+	return u
+}
+
+// UpdateInterruption sets the "interruption" field to the value that was provided on create.
+func (u *ChannelDeliveryUpsert) UpdateInterruption() *ChannelDeliveryUpsert {
+	u.SetExcluded(channeldelivery.FieldInterruption)
+	return u
+}
+
+// AddInterruption adds v to the "interruption" field.
+func (u *ChannelDeliveryUpsert) AddInterruption(v int64) *ChannelDeliveryUpsert {
+	u.Add(channeldelivery.FieldInterruption, v)
 	return u
 }
 
@@ -691,6 +734,27 @@ func (u *ChannelDeliveryUpsertOne) AddProgress(v int64) *ChannelDeliveryUpsertOn
 func (u *ChannelDeliveryUpsertOne) UpdateProgress() *ChannelDeliveryUpsertOne {
 	return u.Update(func(s *ChannelDeliveryUpsert) {
 		s.UpdateProgress()
+	})
+}
+
+// SetInterruption sets the "interruption" field.
+func (u *ChannelDeliveryUpsertOne) SetInterruption(v int64) *ChannelDeliveryUpsertOne {
+	return u.Update(func(s *ChannelDeliveryUpsert) {
+		s.SetInterruption(v)
+	})
+}
+
+// AddInterruption adds v to the "interruption" field.
+func (u *ChannelDeliveryUpsertOne) AddInterruption(v int64) *ChannelDeliveryUpsertOne {
+	return u.Update(func(s *ChannelDeliveryUpsert) {
+		s.AddInterruption(v)
+	})
+}
+
+// UpdateInterruption sets the "interruption" field to the value that was provided on create.
+func (u *ChannelDeliveryUpsertOne) UpdateInterruption() *ChannelDeliveryUpsertOne {
+	return u.Update(func(s *ChannelDeliveryUpsert) {
+		s.UpdateInterruption()
 	})
 }
 
@@ -1081,6 +1145,27 @@ func (u *ChannelDeliveryUpsertBulk) AddProgress(v int64) *ChannelDeliveryUpsertB
 func (u *ChannelDeliveryUpsertBulk) UpdateProgress() *ChannelDeliveryUpsertBulk {
 	return u.Update(func(s *ChannelDeliveryUpsert) {
 		s.UpdateProgress()
+	})
+}
+
+// SetInterruption sets the "interruption" field.
+func (u *ChannelDeliveryUpsertBulk) SetInterruption(v int64) *ChannelDeliveryUpsertBulk {
+	return u.Update(func(s *ChannelDeliveryUpsert) {
+		s.SetInterruption(v)
+	})
+}
+
+// AddInterruption adds v to the "interruption" field.
+func (u *ChannelDeliveryUpsertBulk) AddInterruption(v int64) *ChannelDeliveryUpsertBulk {
+	return u.Update(func(s *ChannelDeliveryUpsert) {
+		s.AddInterruption(v)
+	})
+}
+
+// UpdateInterruption sets the "interruption" field to the value that was provided on create.
+func (u *ChannelDeliveryUpsertBulk) UpdateInterruption() *ChannelDeliveryUpsertBulk {
+	return u.Update(func(s *ChannelDeliveryUpsert) {
+		s.UpdateInterruption()
 	})
 }
 

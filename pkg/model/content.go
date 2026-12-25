@@ -62,6 +62,10 @@ type Message struct {
 
 // MessageMetadata describes transcript boundaries without changing provider wire formats.
 type MessageMetadata struct {
+	// DispatchMessageID identifies the assignment boundary in a worker checkpoint.
+	DispatchMessageID string `json:"dispatch_message_id,omitempty"`
+	// TaskRevision tracks delivery inside a local child session only.
+	TaskRevision int64 `json:"-"`
 	// LoadedTools retains on-demand tool selections across a compaction handoff.
 	LoadedTools []string `json:"loaded_tools,omitempty"`
 	QuestionID  string   `json:"question_id,omitempty"`

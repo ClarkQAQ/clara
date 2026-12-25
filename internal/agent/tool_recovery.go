@@ -237,6 +237,9 @@ func (s *Service) finishStoppedTurn(ctx context.Context, tx *ent.Tx, j job, curr
 	if state.recoverPending() {
 		status, detail = string(run.StateInterrupted), storedStatus("operation_outcome_unknown", "The outcome of an operation is unknown. Verify it before confirming to continue.")
 	}
+	if state.DeviceUnknown {
+		status, detail = string(run.StateInterrupted), desktopUnknownStatus()
+	}
 	state.Rewrite = nil
 	if len(state.PromptWindow) > core.MaxContextStateBytes {
 		state.PromptWindow = nil

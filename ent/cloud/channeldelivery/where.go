@@ -103,6 +103,11 @@ func Progress(v int64) predicate.ChannelDelivery {
 	return predicate.ChannelDelivery(sql.FieldEQ(FieldProgress, v))
 }
 
+// Interruption applies equality check predicate on the "interruption" field. It's identical to InterruptionEQ.
+func Interruption(v int64) predicate.ChannelDelivery {
+	return predicate.ChannelDelivery(sql.FieldEQ(FieldInterruption, v))
+}
+
 // Sequence applies equality check predicate on the "sequence" field. It's identical to SequenceEQ.
 func Sequence(v int64) predicate.ChannelDelivery {
 	return predicate.ChannelDelivery(sql.FieldEQ(FieldSequence, v))
@@ -586,6 +591,46 @@ func ProgressLT(v int64) predicate.ChannelDelivery {
 // ProgressLTE applies the LTE predicate on the "progress" field.
 func ProgressLTE(v int64) predicate.ChannelDelivery {
 	return predicate.ChannelDelivery(sql.FieldLTE(FieldProgress, v))
+}
+
+// InterruptionEQ applies the EQ predicate on the "interruption" field.
+func InterruptionEQ(v int64) predicate.ChannelDelivery {
+	return predicate.ChannelDelivery(sql.FieldEQ(FieldInterruption, v))
+}
+
+// InterruptionNEQ applies the NEQ predicate on the "interruption" field.
+func InterruptionNEQ(v int64) predicate.ChannelDelivery {
+	return predicate.ChannelDelivery(sql.FieldNEQ(FieldInterruption, v))
+}
+
+// InterruptionIn applies the In predicate on the "interruption" field.
+func InterruptionIn(vs ...int64) predicate.ChannelDelivery {
+	return predicate.ChannelDelivery(sql.FieldIn(FieldInterruption, vs...))
+}
+
+// InterruptionNotIn applies the NotIn predicate on the "interruption" field.
+func InterruptionNotIn(vs ...int64) predicate.ChannelDelivery {
+	return predicate.ChannelDelivery(sql.FieldNotIn(FieldInterruption, vs...))
+}
+
+// InterruptionGT applies the GT predicate on the "interruption" field.
+func InterruptionGT(v int64) predicate.ChannelDelivery {
+	return predicate.ChannelDelivery(sql.FieldGT(FieldInterruption, v))
+}
+
+// InterruptionGTE applies the GTE predicate on the "interruption" field.
+func InterruptionGTE(v int64) predicate.ChannelDelivery {
+	return predicate.ChannelDelivery(sql.FieldGTE(FieldInterruption, v))
+}
+
+// InterruptionLT applies the LT predicate on the "interruption" field.
+func InterruptionLT(v int64) predicate.ChannelDelivery {
+	return predicate.ChannelDelivery(sql.FieldLT(FieldInterruption, v))
+}
+
+// InterruptionLTE applies the LTE predicate on the "interruption" field.
+func InterruptionLTE(v int64) predicate.ChannelDelivery {
+	return predicate.ChannelDelivery(sql.FieldLTE(FieldInterruption, v))
 }
 
 // SequenceEQ applies the EQ predicate on the "sequence" field.

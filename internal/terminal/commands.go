@@ -398,17 +398,52 @@ func (a *app) interrupt() {
 	a.cancelTurn()
 }
 
+func resumePriority(meta session.Meta) int {
+	pending := meta.Pending()
+	switch {
+	case pending.Plan || pending.Questions != nil && pending.Questions.Blocking > 0:
+		return 0
+	case pending.Questions != nil && pending.Questions.Async > 0:
+		return 1
+	default:
+		return 2
+	}
+}
+
+func resumeTitle(meta session.Meta) string {
+	parts := []string{localtime.DateTime(meta.Updated)}
+	pending := meta.Pending()
+	if pending.Plan {
+		parts = append(parts, "Plan approval")
+	}
+	if q := pending.Questions; q == nil {
+		parts = append(parts, "Questions unknown")
+	} else {
+		if q.Blocking > 0 {
+			parts = append(parts, fmt.Sprintf("%d blocking", q.Blocking))
+		}
+		if q.Async > 0 {
+			parts = append(parts, fmt.Sprintf("%d async", q.Async))
+		}
+	}
+	if meta.FirstPrompt != "" {
+		parts = append(parts, meta.FirstPrompt)
+	}
+	return strings.Join(append(parts, meta.ID), " · ")
+}
+
 func (a *app) openResume(startup bool) {
 	found, err := session.List(a.host.Config.Home, a.space.Root)
 	if err != nil {
 		a.notice(err)
 	}
 	p := &picker{kind: "resume", title: "Resume a conversation", startup: startup}
+	slices.SortStableFunc(found, func(a, b session.Meta) int { return resumePriority(a) - resumePriority(b) })
 	for _, item := range found {
-		if item.FirstPrompt == "" {
+		if item.FirstPrompt == "" && resumePriority(item) == 2 {
 			continue
 		}
-		p.items = append(p.items, choice{id: item.ID, label: localtime.DateTime(item.Updated) + " · " + item.FirstPrompt + " · " + item.ID})
+		p.items = append(p.items, choice{id: item.ID, label: resumeTitle(item)})
 	}
 	if len(p.items) == 0 {
 		if !startup {

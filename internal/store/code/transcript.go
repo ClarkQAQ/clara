@@ -98,7 +98,8 @@ func Text(message model.Message) string {
 	return out.String()
 }
 
-func (t *Turn) collect(events []core.Event) {
+func (t *Turn) collect(events []core.Event) string {
+	var interrupted string
 	var partial strings.Builder
 	partial.WriteString(t.Partial)
 	for _, event := range events {
@@ -106,6 +107,9 @@ func (t *Turn) collect(events []core.Event) {
 			continue
 		}
 		t.Cursor = event.Sequence
+		if !t.Staged && (event.Kind == "run.cancelled" || event.Kind == "run.failed") {
+			interrupted = t.StreamedText + partial.String()
+		}
 		switch event.Kind {
 		case "team", "runtime":
 			t.append(event.Kind, string(event.Data))
@@ -206,6 +210,7 @@ func (t *Turn) collect(events []core.Event) {
 		}
 	}
 	t.Partial = partial.String()
+	return interrupted
 }
 
 func (t *Turn) discardStreamedCells() {

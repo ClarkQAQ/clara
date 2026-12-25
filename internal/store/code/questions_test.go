@@ -42,6 +42,10 @@ func TestRecoverInterruptedQuestionAndPersistSkip(t *testing.T) {
 	if len(questions) != 1 || !questions[0].Sync || questions[0].Questions[0].Text != "Choose?" {
 		t.Fatalf("pending %+v", questions)
 	}
+	items, err := List(home, "/test")
+	if err != nil || len(items) != 1 || items[0].Questions == nil || items[0].Questions.Blocking != 1 || items[0].Questions.Async != 0 {
+		t.Fatalf("unresolved question summary: %+v, %v", items, err)
+	}
 	if err := first.SkipQuestions(questions[0].ID); err != nil {
 		t.Fatal(err)
 	}
@@ -50,6 +54,10 @@ func TestRecoverInterruptedQuestionAndPersistSkip(t *testing.T) {
 	}
 	second := reopen()
 	defer second.Close()
+	items, err = List(home, "/test")
+	if err != nil || len(items) != 1 || items[0].Questions == nil || items[0].Questions.Blocking != 0 {
+		t.Fatalf("stale question summary: %+v, %v", items, err)
+	}
 	if len(second.PendingQuestions()) != 0 || second.TurnCount() != 1 {
 		t.Fatal("skipped group reopened or created another turn")
 	}

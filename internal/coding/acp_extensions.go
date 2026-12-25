@@ -53,6 +53,7 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 				result, err = historyView(chat.Store.Meta(), nil, 0), nil
 				result.ModelChanges = chat.Store.ModelChanges()
 			}
+			result.Pending = new(chat.Store.Meta().Pending())
 			if turn := chat.Store.ActiveTurn(); turn != nil {
 				if len(turn.Attachments) > 0 {
 					result.ActiveImages = &wire.TurnImages{TurnID: turn.ID, Attachments: attachmentsView(turn.Attachments)}
@@ -74,7 +75,33 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 				result.Activity = append(result.Activity, wire.Cell{Kind: "task.wait"})
 			}
 		}
+		if server.ClientCapabilities().Meta[wire.PendingCapability] != true {
+			result.Pending = nil
+		}
 		return result, err
+	case "session/skill_draft", "session/save_skill", "session/skill_enabled":
+		if server.ClientCapabilities().Meta[wire.SkillDraftCapability] != true {
+			return nil, acp.NewMethodNotFound(method)
+		}
+		value, ok := live.Load(req.SessionID)
+		if !ok {
+			return nil, acpSessionNotFound()
+		}
+		chat := value.(*acpConversation).chat
+		switch method {
+		case wire.Prefix + "session/skill_draft":
+			return chat.DraftSkill(ctx, req.TurnIDs)
+		case wire.Prefix + "session/save_skill":
+			if req.SkillDraft == nil {
+				return nil, acp.NewInvalidParams("skillDraft is required")
+			}
+			return chat.SaveSkillDraft(ctx, *req.SkillDraft)
+		case wire.Prefix + "session/skill_enabled":
+			if req.Enabled == nil {
+				return nil, acp.NewInvalidParams("enabled is required")
+			}
+			return struct{}{}, chat.SetSavedSkillEnabled(ctx, req.Path, req.RequestID, *req.Enabled)
+		}
 	case "session/plan_mode", "session/discard_plan":
 		if !hasClaraPlanExtension(server.ClientCapabilities()) {
 			return nil, acp.NewMethodNotFound(method)
@@ -91,15 +118,21 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 			return nil, acp.NewInvalidParams("planMode is required")
 		}
 		return struct{}{}, entry.setPlanMode(*req.PlanMode)
-	case "session/search", "session/context", "session/fold":
+	case "session/search", "session/message", "session/context", "session/fold":
+		originals := server.ClientCapabilities().Meta[wire.MessageCapability] == true
+		if method == wire.Prefix+"session/message" && !originals {
+			return nil, acp.NewMethodNotFound(method)
+		}
 		value, ok := live.Load(req.SessionID)
 		if !ok {
 			return nil, acpSessionNotFound()
 		}
 		entry := value.(*acpConversation)
 		switch method {
+		case wire.Prefix + "session/message":
+			return entry.chat.ReadMessages(ctx, req.Message)
 		case wire.Prefix + "session/search":
-			return entry.chat.Search(ctx, req.Search)
+			return entry.chat.acpSearch(ctx, req.Search, originals)
 		case wire.Prefix + "session/context":
 			mode := entry.currentMode()
 			inspectMode := prompt.Execute
@@ -324,4 +357,30 @@ func (e *acpConversation) configurePrompt(ctx context.Context, req acp.PromptReq
 		return session.WithPlanning(ctx), e.chat.Call(prompt.Plan, false), nil
 	}
 	return ctx, e.chat.Call(prompt.Execute, mode == "review"), nil
+}
+
+// Keep version 1 search responses unchanged for clients without message history.
+func (c *Conversation) acpSearch(ctx context.Context, query wire.SearchQuery, originals bool) (any, error) {
+	if originals {
+		return c.Search(ctx, query)
+	}
+	query.Occurrences, query.After = false, nil
+	page, err := c.Search(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	type match struct {
+		SessionID string `json:"sessionId"`
+		TurnID    string `json:"turnId"`
+		Role      string `json:"role"`
+		Snippet   string `json:"snippet"`
+	}
+	matches := make([]match, len(page.Matches))
+	for i, hit := range page.Matches {
+		matches[i] = match{hit.SessionID, hit.TurnID, hit.Role, hit.Snippet}
+	}
+	return struct {
+		Matches []match            `json:"matches"`
+		Next    *wire.SearchCursor `json:"next,omitempty"`
+	}{matches, page.Next}, nil
 }

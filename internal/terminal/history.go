@@ -5,41 +5,68 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	"clara/pkg/appwire"
 )
 
 type searchState struct {
 	query string
-	next  *appwire.SearchCursor
+	next  *appwire.MessagePosition
 }
 
 func (a *app) searchConversations(text string) {
-	query := appwire.SearchQuery{Query: text, Scope: "project"}
+	query := appwire.SearchQuery{Query: text, Scope: "project", Occurrences: true}
 	if text == "" {
 		if a.historySearch.next == nil {
 			a.notice(errors.New("usage: /search TEXT"))
 			return
 		}
-		query.Query, query.Cursor = a.historySearch.query, a.historySearch.next
+		query.Query, query.After = a.historySearch.query, a.historySearch.next
 	}
 	a.operation("Searching conversations", func(ctx context.Context) operationResult {
 		page, err := a.conv.Search(ctx, query)
 		if err != nil {
 			return operationResult{err: err}
 		}
-		state := &searchState{query: query.Query, next: page.Next}
+		state := &searchState{query: query.Query, next: page.NextOccurrence}
+		title := "Search"
+		if page.IncompleteHistory {
+			title += " · Incomplete history"
+		}
 		if len(page.Matches) == 0 {
-			return operationResult{label: "No matching messages", search: state}
+			return operationResult{label: title + " · No matching messages", search: state}
 		}
-		var rows []string
-		for _, match := range page.Matches {
-			rows = append(rows, fmt.Sprintf("%s · %s · %s\n%s", match.SessionID, match.TurnID, match.Role, match.Snippet))
+		p := &picker{kind: "search", title: title + " · " + query.Query, matches: page.Matches}
+		for _, hit := range page.Matches {
+			p.items = append(p.items, choice{label: fmt.Sprintf("%s · %d · %s · %s", hit.Role, hit.Offset, hit.Snippet, hit.SessionID)})
 		}
-		if page.Next != nil {
-			rows = append(rows, "/search for the next page")
+		if page.NextOccurrence != nil {
+			p.items = append(p.items, choice{label: "Next page"})
 		}
-		return operationResult{label: strings.Join(rows, "\n\n"), search: state}
+		return operationResult{picker: p, search: state}
+	})
+}
+
+func (a *app) readMessage(results *picker, anchor *appwire.MessagePosition) {
+	if anchor == nil {
+		return
+	}
+	a.operation("Reading message", func(ctx context.Context) operationResult {
+		page, err := a.conv.ReadMessages(ctx, appwire.MessageQuery{Anchor: *anchor})
+		if err != nil {
+			return operationResult{err: err}
+		}
+		m := page.Message
+		title := fmt.Sprintf("%s · %s · %d–%d/%d · %s · %s", m.Role, m.Coverage, anchor.Offset, anchor.Offset+utf8.RuneCountInString(m.Text), m.TotalChars, anchor.SessionID, anchor.TurnID)
+		text := m.Text
+		for _, file := range m.Attachments {
+			text += "\n" + file.Filename + " · " + file.Hash
+			if file.Unavailable {
+				text += " · Unavailable"
+			}
+		}
+		return operationResult{picker: &picker{kind: "message", title: title, message: &page, previous: results, preview: text}}
 	})
 }
 

@@ -25,6 +25,7 @@ import (
 	"clara/internal/agentfs"
 	"clara/internal/blob"
 	"clara/internal/channel/wire"
+	"clara/internal/device"
 	"clara/internal/logging"
 	"clara/internal/relay"
 	store "clara/internal/store/cloud"
@@ -59,17 +60,19 @@ func (j job) privateFilesUsed(images *imageViewSession) bool {
 func (j job) inPlanMode() bool { return j.kind == "ordinary" && j.plan }
 
 type checkpoint struct {
-	Questions                *tool.QuestionBatch    `json:",omitempty"`
-	StagedQuestionUsage      *model.Usage           `json:",omitempty"`
-	Runtime                  *tool.RuntimeState     `json:",omitempty"`
-	PromptWindow             json.RawMessage        `json:"-"`
-	Temporary                bool                   `json:",omitempty"`
-	TemporaryPersonalization *bool                  `json:",omitempty"`
-	PrivateImage             bool                   `json:"Knowledge,omitempty"` // Keep the stored flag for private images on resume.
-	PendingMemory            []memoryChange         `json:",omitempty"`
-	PendingContext           []prompt.InputSnapshot `json:",omitempty"`
-	PendingInputs            int                    `json:",omitempty"` // Unsent messages at the end of History.
-	Rewrite                  *contextRewrite        `json:",omitempty"`
+	DevicePin                *device.DesktopIdentity `json:",omitempty"`
+	DeviceUnknown            bool                    `json:",omitempty"`
+	Questions                *tool.QuestionBatch     `json:",omitempty"`
+	StagedQuestionUsage      *model.Usage            `json:",omitempty"`
+	Runtime                  *tool.RuntimeState      `json:",omitempty"`
+	PromptWindow             json.RawMessage         `json:"-"`
+	Temporary                bool                    `json:",omitempty"`
+	TemporaryPersonalization *bool                   `json:",omitempty"`
+	PrivateImage             bool                    `json:"Knowledge,omitempty"` // Keep the stored flag for private images on resume.
+	PendingMemory            []memoryChange          `json:",omitempty"`
+	PendingContext           []prompt.InputSnapshot  `json:",omitempty"`
+	PendingInputs            int                     `json:",omitempty"` // Unsent messages at the end of History.
+	Rewrite                  *contextRewrite         `json:",omitempty"`
 	ContextVersion           int64
 	StagedFinal              bool
 	History                  []model.Message
@@ -81,6 +84,7 @@ type checkpoint struct {
 	Complete                 bool
 	PlanOutcome              string `json:",omitempty"`
 	PlanSummary              string `json:",omitempty"`
+	ReviewReminder           string `json:",omitempty"`
 	ReplyReminderFor         int64  `json:",omitempty"`
 	ReplyAcceptedFor         *int64 `json:",omitempty"`
 	StagedReplyInputID       int64  `json:",omitempty"`
@@ -148,7 +152,11 @@ func (s *Service) execute(ctx context.Context, j job, stream func(context.Contex
 		return err
 	}
 	start, usage := len(state.History), state.StagedQuestionUsage
-	if state.recoverPending() {
+	unknown := state.recoverPending()
+	if state.DeviceUnknown {
+		return s.finish(ctx, j, state, "interrupted", desktopUnknownStatus())
+	}
+	if unknown {
 		return s.finish(ctx, j, state, "interrupted", storedStatus("execution_interrupted", "An operation started but its outcome is unknown. Check the device or channel before sending a new message."))
 	}
 	if batch := tool.CollectQuestions(state.History[start:]); batch != nil {
@@ -251,7 +259,11 @@ func (s *Service) execute(ctx context.Context, j job, stream func(context.Contex
 			if err := s.recoverToolEffects(ctx, s.DB.Client, j, state); err != nil {
 				return err
 			}
-			if state.recoverPending() {
+			unknown := state.recoverPending()
+			if state.DeviceUnknown {
+				return s.finish(ctx, j, state, "interrupted", desktopUnknownStatus())
+			}
+			if unknown {
 				return s.finish(ctx, j, state, "interrupted", storedStatus("execution_interrupted", "The outcome of an operation is unknown. Verify it before sending a new message."))
 			}
 			if errors.Is(err, ErrPersonalAgent) {
@@ -302,6 +314,13 @@ func (s *Service) begin(ctx context.Context, j job) (*checkpoint, error) {
 			return err
 		}
 
+		if current.WaitingDeviceID != "" {
+			ok, err := s.resumeDesktop(ctx, tx, j, current, state)
+			if !ok || err != nil {
+				state = nil
+				return err
+			}
+		}
 		if chat.Temporary && !state.Temporary {
 			state.Temporary, state.TemporaryPersonalization = true, chat.TemporaryPersonalization
 		}
@@ -569,6 +588,18 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 				break
 			}
 			body := row.Body
+			if row.Role == "delegation" && j.kind == "clara" {
+				body, err = s.delegationInput(ctx, tx, row)
+				if err != nil {
+					return err
+				}
+			}
+			if row.Role == "clara" && j.kind == "ordinary" {
+				body, err = s.assignmentInput(ctx, tx, j, row)
+				if err != nil {
+					return err
+				}
+			}
 			size := len(body) + messageFilesSize(row.Attachments) + len(row.QuestionQuote)
 			if row.ChannelSource != nil {
 				size += len(row.ChannelSource.QuotedText)
@@ -603,6 +634,9 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 			}
 			message := model.NewUserMessage(header.prependAt(body, zone))
 			message.Metadata = &model.MessageMetadata{Kind: "user", TurnID: j.turn}
+			if row.Role == "clara" && j.kind == "ordinary" {
+				message.Metadata.DispatchMessageID = row.MessageKey
+			}
 			if delivered {
 				message.Metadata.Kind = "steering"
 			}
@@ -885,6 +919,10 @@ func appendRunTools(j job, tools []tool.Tool, language model.LanguageModel, view
 
 func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, language model.LanguageModel, tools []tool.Tool, cwd func() string, role agentRole) error {
 	defer j.mcp.close()
+	ctx, desktops := device.MonitorDesktops(ctx, state.DevicePin)
+	if j.tick != nil {
+		desktops.OnMutation = s.tickDesktopMarker(j)
+	}
 	limits := s.Settings.Limits()
 	ctx = core.WithToolLimits(ctx, core.ToolLimits{
 		Timeout: limits.ToolTimeout, Parallel: limits.ParallelTools, TaskWait: limits.TaskWait,
@@ -1097,7 +1135,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				},
 				PrepareStep: prepareChild, CaptureInput: captureChild}, nil
 		}, limits.TaskConcurrency, 1)
-		tasks = manager.Scope(ctx, j.turn, tool.ScopeOptions{AllowedTools: names, History: func() []model.Message {
+		tasks = manager.Scope(ctx, j.turn, tool.ScopeOptions{AllowedTools: names, ResolveSource: conversationSource(s.DB.Client, j.conversation), History: func() []model.Message {
 			return slices.Clone(redactImageCalls(state.History))
 		},
 			OnJoin: func(active bool) {
@@ -1169,6 +1207,9 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 	startAttempt := func(attemptCtx context.Context) (context.Context, error) {
 		stopPreview()
 		reasoning = nil
+		if err := s.checkTickForeground(attemptCtx, j); err != nil {
+			return attemptCtx, err
+		}
 		if err := s.startModelAttempt(attemptCtx, j); err != nil {
 			return attemptCtx, err
 		}
@@ -1362,6 +1403,11 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			return nil
 		},
 		OnChunk: func(part model.StreamPart) error {
+			if j.tick != nil {
+				if _, ok := providerToolPart(part); ok {
+					j.tick.effectStarted = true
+				}
+			}
 			if j.kind == "ordinary" {
 				if id, ok := providerToolPart(part); ok {
 					providerToolIDs[id] = struct{}{}
@@ -1435,6 +1481,11 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				}
 			}
 			progressSaved = progress != ""
+			if j.tick != nil && lastLocalToolCall != "" {
+				if err := s.checkTickTools(ctx, j, stepUsage, true); err != nil {
+					return err
+				}
+			}
 			return s.DB.Write(ctx, func(tx *ent.Tx) error {
 				if err := writeCheckpoint(ctx, s.DB, tx, j, state); err != nil {
 					return err
@@ -1520,6 +1571,9 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 					return err
 				}
 			}
+			if j.tick != nil && info.Effect != tool.EffectRead && tickToolMayNeedRecovery(call) {
+				j.tick.effectStarted = true
+			}
 			if j.planID != "" && info.Name == "update_plan" {
 				return nil
 			}
@@ -1545,6 +1599,14 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			}
 			saved := model.ToolResultPart{ToolCallID: result.ToolCallID, Output: result.Result, ClientMetadata: result.ClientMetadata}
 			state.saveToolResult(saved)
+			if desktops.Failure().Reason == device.DesktopOutcomeUnknown {
+				return s.recordDesktopInterruption(ctx, j, state, toolCalls[result.ToolCallID], result, stepUsage)
+			}
+			if j.tick != nil {
+				if err := s.checkTickTools(ctx, j, stepUsage, false); err != nil {
+					return err
+				}
+			}
 			switch result.ToolName {
 			case "message_send":
 				state.recordAcceptedReply(saved)
@@ -1564,6 +1626,9 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			return s.save(ctx, j, state)
 		},
 		OnStepFinish: func(step core.StepResult) error {
+			failure := desktops.Failure()
+			desktops.ResetBatch()
+			var waiting bool
 			messages := pairedProviderTools(step.Messages)
 			if state.PrivateImage {
 				messages = redactImageReasoning(messages, 0)
@@ -1601,6 +1666,13 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 						return err
 					}
 				}
+				if batch == nil && !state.Complete && (state.Runtime == nil || state.Runtime.WakeAt == 0) {
+					var err error
+					waiting, err = s.waitForDesktop(ctx, tx, j, state, failure)
+					if err != nil {
+						return err
+					}
+				}
 				if err := writeCheckpoint(ctx, s.DB, tx, j, state); err != nil {
 					return err
 				}
@@ -1630,7 +1702,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			if err := s.emitRunning(ctx, j, "step", marker); err != nil {
 				return err
 			}
-			if state.Runtime != nil && state.Runtime.WakeAt > 0 {
+			if waiting || state.Runtime != nil && state.Runtime.WakeAt > 0 {
 				return errSleeping
 			}
 			return nil
@@ -1638,11 +1710,11 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 	}
 	runtime.Bind(&call)
 	tool.BindQuestions(&call)
-	_, err := engine.Stream(ctx, call)
+	result, err := engine.Stream(ctx, call)
 	if steeringErr != nil {
 		state.ModelReplayable = new(false)
 	}
-	return errors.Join(err, steeringErr)
+	return errors.Join(err, steeringErr, result.CompletionError())
 }
 
 func (s *Service) saveReasoningText(ctx context.Context, tx *ent.Tx, j job, text string) error {
@@ -1710,6 +1782,11 @@ func finishTurnForState(ctx context.Context, db *store.Store, tx *ent.Tx, j job,
 		return err
 	}
 	resident := current.Kind == run.KindClara
+	if resident {
+		if err := recoverReviews(ctx, tx, j, status); err != nil {
+			return err
+		}
+	}
 	resumable := status == "failed" && state.ModelReplayable != nil && *state.ModelReplayable
 	if !resumable {
 		if err := blob.DiscardChatOutputs(ctx, tx, j.account, j.conversation); err != nil {
@@ -1771,6 +1848,10 @@ func finishTurnForState(ctx context.Context, db *store.Store, tx *ent.Tx, j job,
 	}
 
 	finish := tx.Run.UpdateOneID(j.turn).SetState(run.State(status)).SetError(detail).SetFinishedAt(now())
+	if current.WaitingDeviceID != "" || state.DeviceUnknown {
+		finish.SetWaitingDeviceID("").SetWaitingDeviceSession("")
+		db.NotifyAccountActivityAfterCommit(tx, j.account)
+	}
 	if status == "completed" && resident {
 		finish.ClearCheckpoint()
 	}
@@ -1814,7 +1895,7 @@ func finishTurnForState(ctx context.Context, db *store.Store, tx *ent.Tx, j job,
 			return err
 		}
 	} else {
-		if err := finishDelegations(ctx, db, tx, j.turn, status, state.Final, detail, state.ContinuationSequence); err != nil {
+		if err := finishDelegations(ctx, db, tx, j.turn, status, state.Final, detail, state.ContinuationSequence, recoveryHistory(state.History, j.turn)...); err != nil {
 			return err
 		}
 		if err := cancelSynchronousQuestions(ctx, db, tx, j); err != nil {

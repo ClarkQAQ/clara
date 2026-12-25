@@ -5,13 +5,16 @@ package cloud
 import (
 	"clara/ent/cloud/conversation"
 	"clara/ent/cloud/delegation"
+	"clara/ent/cloud/delegationreport"
 	"clara/ent/cloud/predicate"
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
 )
 
@@ -81,6 +84,38 @@ func (_u *DelegationUpdate) SetRequestHash(v string) *DelegationUpdate {
 func (_u *DelegationUpdate) SetNillableRequestHash(v *string) *DelegationUpdate {
 	if v != nil {
 		_u.SetRequestHash(*v)
+	}
+	return _u
+}
+
+// SetAssignment sets the "assignment" field.
+func (_u *DelegationUpdate) SetAssignment(v jsontext.Value) *DelegationUpdate {
+	_u.mutation.SetAssignment(v)
+	return _u
+}
+
+// AppendAssignment appends value to the "assignment" field.
+func (_u *DelegationUpdate) AppendAssignment(v jsontext.Value) *DelegationUpdate {
+	_u.mutation.AppendAssignment(v)
+	return _u
+}
+
+// ClearAssignment clears the value of the "assignment" field.
+func (_u *DelegationUpdate) ClearAssignment() *DelegationUpdate {
+	_u.mutation.ClearAssignment()
+	return _u
+}
+
+// SetSupersededBy sets the "superseded_by" field.
+func (_u *DelegationUpdate) SetSupersededBy(v string) *DelegationUpdate {
+	_u.mutation.SetSupersededBy(v)
+	return _u
+}
+
+// SetNillableSupersededBy sets the "superseded_by" field if the given value is not nil.
+func (_u *DelegationUpdate) SetNillableSupersededBy(v *string) *DelegationUpdate {
+	if v != nil {
+		_u.SetSupersededBy(*v)
 	}
 	return _u
 }
@@ -216,6 +251,21 @@ func (_u *DelegationUpdate) SetSourceAgent(v *Conversation) *DelegationUpdate {
 	return _u.SetSourceAgentID(v.ID)
 }
 
+// AddReportIDs adds the "reports" edge to the DelegationReport entity by IDs.
+func (_u *DelegationUpdate) AddReportIDs(ids ...string) *DelegationUpdate {
+	_u.mutation.AddReportIDs(ids...)
+	return _u
+}
+
+// AddReports adds the "reports" edges to the DelegationReport entity.
+func (_u *DelegationUpdate) AddReports(v ...*DelegationReport) *DelegationUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddReportIDs(ids...)
+}
+
 // Mutation returns the DelegationMutation object of the builder.
 func (_u *DelegationUpdate) Mutation() *DelegationMutation {
 	return _u.mutation
@@ -225,6 +275,27 @@ func (_u *DelegationUpdate) Mutation() *DelegationMutation {
 func (_u *DelegationUpdate) ClearSourceAgent() *DelegationUpdate {
 	_u.mutation.ClearSourceAgent()
 	return _u
+}
+
+// ClearReports clears all "reports" edges to the DelegationReport entity.
+func (_u *DelegationUpdate) ClearReports() *DelegationUpdate {
+	_u.mutation.ClearReports()
+	return _u
+}
+
+// RemoveReportIDs removes the "reports" edge to DelegationReport entities by IDs.
+func (_u *DelegationUpdate) RemoveReportIDs(ids ...string) *DelegationUpdate {
+	_u.mutation.RemoveReportIDs(ids...)
+	return _u
+}
+
+// RemoveReports removes "reports" edges to DelegationReport entities.
+func (_u *DelegationUpdate) RemoveReports(v ...*DelegationReport) *DelegationUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveReportIDs(ids...)
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -289,6 +360,20 @@ func (_u *DelegationUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 	if value, ok := _u.mutation.RequestHash(); ok {
 		_spec.SetField(delegation.FieldRequestHash, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.Assignment(); ok {
+		_spec.SetField(delegation.FieldAssignment, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedAssignment(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, delegation.FieldAssignment, value)
+		})
+	}
+	if _u.mutation.AssignmentCleared() {
+		_spec.ClearField(delegation.FieldAssignment, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.SupersededBy(); ok {
+		_spec.SetField(delegation.FieldSupersededBy, field.TypeString, value)
+	}
 	if value, ok := _u.mutation.TargetID(); ok {
 		_spec.SetField(delegation.FieldTargetID, field.TypeString, value)
 	}
@@ -341,6 +426,51 @@ func (_u *DelegationUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(conversation.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ReportsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   delegation.ReportsTable,
+			Columns: []string{delegation.ReportsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(delegationreport.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedReportsIDs(); len(nodes) > 0 && !_u.mutation.ReportsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   delegation.ReportsTable,
+			Columns: []string{delegation.ReportsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(delegationreport.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ReportsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   delegation.ReportsTable,
+			Columns: []string{delegation.ReportsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(delegationreport.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {
@@ -422,6 +552,38 @@ func (_u *DelegationUpdateOne) SetRequestHash(v string) *DelegationUpdateOne {
 func (_u *DelegationUpdateOne) SetNillableRequestHash(v *string) *DelegationUpdateOne {
 	if v != nil {
 		_u.SetRequestHash(*v)
+	}
+	return _u
+}
+
+// SetAssignment sets the "assignment" field.
+func (_u *DelegationUpdateOne) SetAssignment(v jsontext.Value) *DelegationUpdateOne {
+	_u.mutation.SetAssignment(v)
+	return _u
+}
+
+// AppendAssignment appends value to the "assignment" field.
+func (_u *DelegationUpdateOne) AppendAssignment(v jsontext.Value) *DelegationUpdateOne {
+	_u.mutation.AppendAssignment(v)
+	return _u
+}
+
+// ClearAssignment clears the value of the "assignment" field.
+func (_u *DelegationUpdateOne) ClearAssignment() *DelegationUpdateOne {
+	_u.mutation.ClearAssignment()
+	return _u
+}
+
+// SetSupersededBy sets the "superseded_by" field.
+func (_u *DelegationUpdateOne) SetSupersededBy(v string) *DelegationUpdateOne {
+	_u.mutation.SetSupersededBy(v)
+	return _u
+}
+
+// SetNillableSupersededBy sets the "superseded_by" field if the given value is not nil.
+func (_u *DelegationUpdateOne) SetNillableSupersededBy(v *string) *DelegationUpdateOne {
+	if v != nil {
+		_u.SetSupersededBy(*v)
 	}
 	return _u
 }
@@ -557,6 +719,21 @@ func (_u *DelegationUpdateOne) SetSourceAgent(v *Conversation) *DelegationUpdate
 	return _u.SetSourceAgentID(v.ID)
 }
 
+// AddReportIDs adds the "reports" edge to the DelegationReport entity by IDs.
+func (_u *DelegationUpdateOne) AddReportIDs(ids ...string) *DelegationUpdateOne {
+	_u.mutation.AddReportIDs(ids...)
+	return _u
+}
+
+// AddReports adds the "reports" edges to the DelegationReport entity.
+func (_u *DelegationUpdateOne) AddReports(v ...*DelegationReport) *DelegationUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddReportIDs(ids...)
+}
+
 // Mutation returns the DelegationMutation object of the builder.
 func (_u *DelegationUpdateOne) Mutation() *DelegationMutation {
 	return _u.mutation
@@ -566,6 +743,27 @@ func (_u *DelegationUpdateOne) Mutation() *DelegationMutation {
 func (_u *DelegationUpdateOne) ClearSourceAgent() *DelegationUpdateOne {
 	_u.mutation.ClearSourceAgent()
 	return _u
+}
+
+// ClearReports clears all "reports" edges to the DelegationReport entity.
+func (_u *DelegationUpdateOne) ClearReports() *DelegationUpdateOne {
+	_u.mutation.ClearReports()
+	return _u
+}
+
+// RemoveReportIDs removes the "reports" edge to DelegationReport entities by IDs.
+func (_u *DelegationUpdateOne) RemoveReportIDs(ids ...string) *DelegationUpdateOne {
+	_u.mutation.RemoveReportIDs(ids...)
+	return _u
+}
+
+// RemoveReports removes "reports" edges to DelegationReport entities.
+func (_u *DelegationUpdateOne) RemoveReports(v ...*DelegationReport) *DelegationUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveReportIDs(ids...)
 }
 
 // Where appends a list predicates to the DelegationUpdate builder.
@@ -660,6 +858,20 @@ func (_u *DelegationUpdateOne) sqlSave(ctx context.Context) (_node *Delegation, 
 	if value, ok := _u.mutation.RequestHash(); ok {
 		_spec.SetField(delegation.FieldRequestHash, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.Assignment(); ok {
+		_spec.SetField(delegation.FieldAssignment, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedAssignment(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, delegation.FieldAssignment, value)
+		})
+	}
+	if _u.mutation.AssignmentCleared() {
+		_spec.ClearField(delegation.FieldAssignment, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.SupersededBy(); ok {
+		_spec.SetField(delegation.FieldSupersededBy, field.TypeString, value)
+	}
 	if value, ok := _u.mutation.TargetID(); ok {
 		_spec.SetField(delegation.FieldTargetID, field.TypeString, value)
 	}
@@ -712,6 +924,51 @@ func (_u *DelegationUpdateOne) sqlSave(ctx context.Context) (_node *Delegation, 
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(conversation.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ReportsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   delegation.ReportsTable,
+			Columns: []string{delegation.ReportsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(delegationreport.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedReportsIDs(); len(nodes) > 0 && !_u.mutation.ReportsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   delegation.ReportsTable,
+			Columns: []string{delegation.ReportsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(delegationreport.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ReportsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   delegation.ReportsTable,
+			Columns: []string{delegation.ReportsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(delegationreport.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {

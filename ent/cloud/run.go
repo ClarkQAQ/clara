@@ -39,6 +39,10 @@ type Run struct {
 	RuntimeMode string `json:"runtime_mode,omitempty"`
 	// WakeAt holds the value of the "wake_at" field.
 	WakeAt int64 `json:"wake_at,omitempty"`
+	// WaitingDeviceID holds the value of the "waiting_device_id" field.
+	WaitingDeviceID string `json:"waiting_device_id,omitempty"`
+	// WaitingDeviceSession holds the value of the "waiting_device_session" field.
+	WaitingDeviceSession string `json:"waiting_device_session,omitempty"`
 	// PlanMode holds the value of the "plan_mode" field.
 	PlanMode *bool `json:"plan_mode,omitempty"`
 	// PlanID holds the value of the "plan_id" field.
@@ -130,7 +134,7 @@ func (*Run) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case run.FieldStartedAt, run.FieldFinishedAt, run.FieldWakeAt, run.FieldSequence:
 			values[i] = new(sql.NullInt64)
-		case run.FieldID, run.FieldConversationID, run.FieldState, run.FieldError, run.FieldModelAlias, run.FieldReasoningEffort, run.FieldRuntimeMode, run.FieldPlanID, run.FieldKind:
+		case run.FieldID, run.FieldConversationID, run.FieldState, run.FieldError, run.FieldModelAlias, run.FieldReasoningEffort, run.FieldRuntimeMode, run.FieldWaitingDeviceID, run.FieldWaitingDeviceSession, run.FieldPlanID, run.FieldKind:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -218,6 +222,18 @@ func (_m *Run) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field wake_at", values[i])
 			} else if value.Valid {
 				_m.WakeAt = value.Int64
+			}
+		case run.FieldWaitingDeviceID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field waiting_device_id", values[i])
+			} else if value.Valid {
+				_m.WaitingDeviceID = value.String
+			}
+		case run.FieldWaitingDeviceSession:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field waiting_device_session", values[i])
+			} else if value.Valid {
+				_m.WaitingDeviceSession = value.String
 			}
 		case run.FieldPlanMode:
 			if value, ok := values[i].(*sql.NullBool); !ok {
@@ -343,6 +359,12 @@ func (_m *Run) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("wake_at=")
 	builder.WriteString(fmt.Sprintf("%v", _m.WakeAt))
+	builder.WriteString(", ")
+	builder.WriteString("waiting_device_id=")
+	builder.WriteString(_m.WaitingDeviceID)
+	builder.WriteString(", ")
+	builder.WriteString("waiting_device_session=")
+	builder.WriteString(_m.WaitingDeviceSession)
 	builder.WriteString(", ")
 	if v := _m.PlanMode; v != nil {
 		builder.WriteString("plan_mode=")

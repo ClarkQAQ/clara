@@ -1,9 +1,10 @@
 import { t } from '../../shared/i18n'
 import { useEffect, useRef, useState } from 'react'
+import { Code, ConnectError } from '@connectrpc/connect'
 import { api } from '../../shared/api/api'
 import type { ConfirmActionOptions } from '../../shared/ui/dialog'
 import type { Channel } from '../../rpc/cloud/v1/integrations_pb'
-import { ClaraAction } from '../../rpc/cloud/v1/conversations_pb'
+import { ClaraAction, type ChatMessage } from '../../rpc/cloud/v1/conversations_pb'
 import { useDeleteConversationConfirmation } from './conversation-delete'
 import type { useTimeline } from './timeline/use-timeline'
 import type { ChatProps } from './chat-props'
@@ -72,12 +73,24 @@ export function useChatMenu(props: ChatProps, timeline: ReturnType<typeof useTim
     requestConfirmation(action, chatOptions.current)
   }
 
-  function retryDelivery(turnId: string, trigger: HTMLButtonElement, messageId?: string) {
+  function retryDelivery(turnId: string, trigger: HTMLButtonElement, message?: ChatMessage, confirm = false) {
+    const batch = message?.interruption
+    const input = {id: conversation.id, turnId, messageId: message?.id, batchId: batch?.batchId, revision: batch?.revision}
     requestConfirmation({
-      title: messageId ? t('chat.commands.resend') : t('chat.run.resendReply'),
-      description: messageId ? t('chat.commands.checkMessage') : t('chat.commands.checkReply'),
-      label: t('chat.delivery.retry'),
-      run: async () => { await api.retryChannelDelivery({id: conversation.id, turnId, messageId}) },
+      title: confirm ? t('chat.delivery.confirm') : message ? t('chat.commands.resend') : t('chat.run.resendReply'),
+      description: confirm ? t('chat.delivery.confirmAll') : message ? t('chat.commands.checkMessage') : t('chat.commands.checkReply'),
+      label: confirm ? t('chat.delivery.received') : t('chat.delivery.retry'),
+      run: async () => {
+        try {
+          if (confirm) await api.confirmChannelDelivery(input)
+          else await api.retryChannelDelivery(input)
+        } catch (reason) {
+          if (ConnectError.from(reason).code === Code.Aborted) setConfirmation(undefined)
+          throw reason
+        } finally {
+          void refreshTimeline()
+        }
+      },
     }, trigger)
   }
 

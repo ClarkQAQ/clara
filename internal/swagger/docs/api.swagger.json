@@ -1400,6 +1400,34 @@
         ]
       }
     },
+    "/cloud.v1.CloudService/ConfirmChannelDelivery": {
+      "post": {
+        "summary": "Records user-confirmed receipt of one interrupted batch.",
+        "operationId": "CloudService_ConfirmChannelDelivery",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ConfirmChannelDeliveryResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "Records receipt of the entire batch, including all attachments, without resending.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ConfirmChannelDeliveryRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/cloud.v1.CloudService/ConfirmEmailChange": {
       "post": {
         "summary": "ConfirmEmailChange verifies and saves the new email address and keeps the current session.",
@@ -3339,6 +3367,34 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1GetUsageRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/GetWorkflowInputs": {
+      "post": {
+        "summary": "GetWorkflowInputs reads all visible instructions for a selected reply, independent of timeline pagination.",
+        "operationId": "CloudService_GetWorkflowInputs",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetWorkflowInputsResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "Selects a completed reply as the source of a workflow draft.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1GetWorkflowInputsRequest"
             }
           }
         ],
@@ -8989,6 +9045,14 @@
             "$ref": "#/definitions/v1QuestionReply"
           },
           "description": "Submitted question and answer pairs in original order."
+        },
+        "interruption": {
+          "description": "Present for the first message in an interrupted delivery.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/v1DeliveryInterruption"
+            }
+          ]
         }
       },
       "description": "A visible message in the conversation timeline with its associated metadata."
@@ -9265,6 +9329,31 @@
         }
       }
     },
+    "v1ConfirmChannelDeliveryRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "turnId": {
+          "type": "string"
+        },
+        "messageId": {
+          "type": "string"
+        },
+        "batchId": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string",
+          "format": "int64"
+        }
+      },
+      "description": "Records receipt of the entire batch, including all attachments, without resending."
+    },
+    "v1ConfirmChannelDeliveryResponse": {
+      "type": "object"
+    },
     "v1ConfirmEmailChangeRequest": {
       "type": "object",
       "properties": {
@@ -9294,6 +9383,11 @@
         "turnId": {
           "type": "string",
           "description": "ID of the interrupted turn to confirm."
+        },
+        "confirmationSequence": {
+          "type": "string",
+          "format": "int64",
+          "description": "Echo the displayed execution. Older clients omit this field."
         }
       },
       "description": "Confirms review of an interrupted turn's indeterminate external operation."
@@ -9582,6 +9676,44 @@
         },
         "previewIsAttachment": {
           "type": "boolean"
+        },
+        "pendingPlanId": {
+          "type": "string",
+          "description": "Independent of read progress and run status. IDs refer to the original timeline."
+        },
+        "blockingQuestions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "int64"
+          }
+        },
+        "asyncQuestions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "int64"
+          }
+        },
+        "interruptedDeliveries": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "uncertainDeviceTurns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "explicitReply": {
+          "type": "boolean",
+          "description": "The latest eligible reply was explicitly sent to the web channel."
+        },
+        "failedTurnId": {
+          "type": "string",
+          "description": "Latest failed foreground run, cleared by a newer run."
         }
       },
       "description": "Conversation activity, unread progress, and title summary for the sidebar."
@@ -10675,6 +10807,30 @@
     },
     "v1DeleteToolChannelResponse": {
       "type": "object"
+    },
+    "v1DeliveryInterruption": {
+      "type": "object",
+      "properties": {
+        "batchId": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string",
+          "format": "int64"
+        },
+        "bodySent": {
+          "type": "boolean"
+        },
+        "filesSent": {
+          "type": "string",
+          "format": "int64"
+        },
+        "filesTotal": {
+          "type": "string",
+          "format": "int64"
+        }
+      },
+      "description": "A single interrupted batch. Progress counts only adapter acknowledgements."
     },
     "v1DesktopDevice": {
       "type": "object",
@@ -12346,6 +12502,29 @@
         }
       },
       "description": "Current account token and storage usage and quotas."
+    },
+    "v1GetWorkflowInputsRequest": {
+      "type": "object",
+      "properties": {
+        "messageId": {
+          "type": "string",
+          "description": "Assistant message ID."
+        }
+      },
+      "description": "Selects a completed reply as the source of a workflow draft."
+    },
+    "v1GetWorkflowInputsResponse": {
+      "type": "object",
+      "properties": {
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Visible instructions and corrections in chronological order."
+        }
+      },
+      "description": "Text inputs from the selected turn."
     },
     "v1IssueLoginLinkRequest": {
       "type": "object",
@@ -14721,6 +14900,10 @@
         "imapPassword": {
           "type": "string",
           "description": "IMAP password. Required for a new rule or when changing the server, port, or username. For other edits, an empty value preserves the password."
+        },
+        "draftId": {
+          "type": "string",
+          "description": "Stable creation key for a disabled scheduled workflow draft."
         }
       },
       "description": "PutAutomationRequest creates or updates an automation rule."
@@ -15651,6 +15834,14 @@
         "messageId": {
           "type": "string",
           "description": "ID of the reply to redeliver."
+        },
+        "batchId": {
+          "type": "string",
+          "description": "New clients retry exactly the interruption displayed."
+        },
+        "revision": {
+          "type": "string",
+          "format": "int64"
         }
       },
       "description": "Retries delivery of a reply to an external channel."
@@ -17791,6 +17982,11 @@
         "runtimeMode": {
           "type": "string",
           "description": "Local execution strategy: standard, ultra or persistent."
+        },
+        "confirmationSequence": {
+          "type": "string",
+          "format": "int64",
+          "description": "Most recent execution start for an interruption awaiting review."
         }
       },
       "description": "Status and timing of a conversation turn."

@@ -50,7 +50,7 @@ func (r *ResidentRuntime) latestReplyInput(ctx context.Context, j job) (*ent.Mes
 	return nil, nil
 }
 
-var acceptedReplyStates = []string{"delivered", "pending", "sending", "interrupted"}
+var acceptedReplyStates = []string{"delivered", "confirmed", "pending", "sending", "interrupted"}
 
 func acceptedReplyStatus(status string) bool {
 	return slices.Contains(acceptedReplyStates, status)

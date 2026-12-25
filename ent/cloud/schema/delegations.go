@@ -1,6 +1,8 @@
 package schema
 
 import (
+	"encoding/json"
+
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
@@ -24,6 +26,8 @@ func (Delegation) Fields() []ent.Field {
 		field.String("source_run_id"),
 		field.String("call_id"),
 		field.String("request_hash"),
+		field.JSON("assignment", json.RawMessage{}).Optional(),
+		field.String("superseded_by").Default(""),
 		field.String("target_id"),
 		field.String("target_title"),
 		field.String("message_id"),
@@ -38,6 +42,38 @@ func (Delegation) Fields() []ent.Field {
 func (Delegation) Edges() []ent.Edge {
 	return []ent.Edge{
 		edge.From("source_agent", Conversation.Type).Ref("delegations").Field("source_agent_id").Unique().Required(),
+		edge.To("reports", DelegationReport.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+	}
+}
+
+// Each terminal callback has a stable key even when the same turn is continued.
+type DelegationReport struct {
+	ent.Schema
+}
+
+func (DelegationReport) Fields() []ent.Field {
+	return []ent.Field{
+		field.String("id").NotEmpty(),
+		field.String("dispatch_id"),
+		field.String("state"),
+		field.String("evidence").Default(""),
+		field.String("review_run").Default(""),
+		field.String("review_call").Default(""),
+		field.Int64("input_sequence").Default(0),
+		field.JSON("deliveries", json.RawMessage{}).Optional(),
+	}
+}
+
+func (DelegationReport) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("dispatch", Delegation.Type).Ref("reports").Field("dispatch_id").Unique().Required(),
+	}
+}
+
+func (DelegationReport) Indexes() []ent.Index {
+	return []ent.Index{
+		index.Fields("dispatch_id", "state"),
+		index.Fields("review_run", "review_call").Unique().Annotations(entsql.IndexWhere("review_run <> ''")),
 	}
 }
 

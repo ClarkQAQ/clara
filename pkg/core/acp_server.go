@@ -501,6 +501,8 @@ func (s *ACPServer) Prompt(ctx context.Context, req sdk.PromptRequest) (sdk.Prom
 	switch {
 	case errors.Is(err, context.Canceled):
 		return sdk.PromptResponse{Meta: meta, StopReason: sdk.StopReasonCancelled}, nil
+	case errors.Is(err, ErrOutputTruncated):
+		return sdk.PromptResponse{Meta: meta, StopReason: sdk.StopReasonMaxTokens}, nil
 	case err != nil:
 		return sdk.PromptResponse{}, err
 	case result.Response.FinishReason == model.FinishReasonLength:

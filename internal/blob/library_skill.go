@@ -10,6 +10,7 @@ import (
 	"time"
 
 	ent "clara/ent/cloud"
+	"clara/pkg/util/id"
 )
 
 type SkillMember struct {
@@ -47,6 +48,9 @@ func skillManifest(raw string, edit SkillEdit) ([]byte, error) {
 	document, fields := mapFrontmatter(raw, len(raw))
 	if raw == "" {
 		fields["type"] = "skill"
+		if edit.Name != nil {
+			fields["title"] = *edit.Name
+		}
 	}
 	changed := false
 	for key, value := range map[string]*string{"name": edit.Name, "description": edit.Description} {
@@ -157,13 +161,30 @@ func (s *Store) CreateLibrarySkill(ctx context.Context, actor, parentID, name st
 }
 
 func (s *Store) CreateSkill(ctx context.Context, actor, parentID, name string, manifest []byte) (LibraryEntry, error) {
+	return s.createSkill(ctx, actor, parentID, name, "", manifest)
+}
+
+func (s *Store) createSkill(ctx context.Context, actor, parentID, name, publicID string, manifest []byte) (LibraryEntry, error) {
 	if !isSkillHeader(string(manifest)) {
 		return LibraryEntry{}, fs.ErrInvalid
 	}
 	if err := ValidateSkillManifest(ctx, bytes.NewReader(manifest)); err != nil {
 		return LibraryEntry{}, err
 	}
-	return s.createLibraryFolder(ctx, actor, parentID, name, manifest)
+	return s.createLibraryFolder(ctx, actor, parentID, name, publicID, manifest)
+}
+
+func (s *Store) CreateWorkflowSkill(ctx context.Context, actor, parentID, draftID, name, description, body string) (LibraryEntry, error) {
+	name = strings.TrimSpace(name)
+	if draftID == "" || name == "" || strings.TrimSpace(body) == "" {
+		return LibraryEntry{}, fs.ErrInvalid
+	}
+	manifest, err := skillManifest("", SkillEdit{Name: &name, Description: &description, Body: &body})
+	if err != nil {
+		return LibraryEntry{}, err
+	}
+	publicID := id.Derive("libfile", "workflow-draft", actor+"\x00"+draftID)
+	return s.createSkill(ctx, actor, parentID, name, publicID, manifest)
 }
 
 func (edit SkillEdit) matches(current string) bool {

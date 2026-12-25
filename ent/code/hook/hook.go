@@ -44,6 +44,18 @@ func (f TaskRecordFunc) Mutate(ctx context.Context, m code.Mutation) (code.Value
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *code.TaskRecordMutation", m)
 }
 
+// The TranscriptMessageFunc type is an adapter to allow the use of ordinary
+// function as TranscriptMessage mutator.
+type TranscriptMessageFunc func(context.Context, *code.TranscriptMessageMutation) (code.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f TranscriptMessageFunc) Mutate(ctx context.Context, m code.Mutation) (code.Value, error) {
+	if mv, ok := m.(*code.TranscriptMessageMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *code.TranscriptMessageMutation", m)
+}
+
 // The TurnFunc type is an adapter to allow the use of ordinary
 // function as Turn mutator.
 type TurnFunc func(context.Context, *code.TurnMutation) (code.Value, error)

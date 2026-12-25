@@ -2261,6 +2261,20 @@ Authorization: Bearer {{token}}
   "before": "0"
 }
 
+### GetWorkflowInputs
+# GetWorkflowInputs reads all visible instructions for a selected reply, independent of timeline pagination.
+# messageId (string) — Assistant message ID.
+# @name GetWorkflowInputs
+POST {{host}}/cloud.v1.CloudService/GetWorkflowInputs
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "messageId": "<messageId>"
+}
+
 ### SendMessage
 # SendMessage sends or queues a message in an ordinary conversation or adds it to an active turn.
 # id (string) — Target conversation ID.
@@ -2394,6 +2408,7 @@ Authorization: Bearer {{token}}
 # ConfirmInterruptedTurn confirms that uncertain external operations have been reviewed and clears the turn's pending confirmation.
 # id (string) — Target conversation ID.
 # turnId (string) — ID of the interrupted turn to confirm.
+# confirmationSequence (optional int64) — Echo the displayed execution. Older clients omit this field.
 # @name ConfirmInterruptedTurn
 POST {{host}}/cloud.v1.CloudService/ConfirmInterruptedTurn
 Content-Type: application/json
@@ -2411,6 +2426,8 @@ Authorization: Bearer {{token}}
 # id (string) — Conversation ID of the reply.
 # turnId (string) — Turn ID of the reply.
 # messageId (string) — ID of the reply to redeliver.
+# batchId (string) — New clients retry exactly the interruption displayed.
+# revision (int64)
 # @name RetryChannelDelivery
 POST {{host}}/cloud.v1.CloudService/RetryChannelDelivery
 Content-Type: application/json
@@ -2421,7 +2438,31 @@ Authorization: Bearer {{token}}
 {
   "id": "<id>",
   "turnId": "<turnId>",
-  "messageId": "<messageId>"
+  "messageId": "<messageId>",
+  "batchId": "<batchId>",
+  "revision": "0"
+}
+
+### ConfirmChannelDelivery
+# Records user-confirmed receipt of one interrupted batch.
+# id (string)
+# turnId (string)
+# messageId (string)
+# batchId (string)
+# revision (int64)
+# @name ConfirmChannelDelivery
+POST {{host}}/cloud.v1.CloudService/ConfirmChannelDelivery
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "turnId": "<turnId>",
+  "messageId": "<messageId>",
+  "batchId": "<batchId>",
+  "revision": "0"
 }
 
 ### StopTurn
@@ -2915,6 +2956,7 @@ Authorization: Bearer {{token}}
 # PutAutomation creates or updates an automation rule on the current account.
 # automation (cloud.v1.Automation) — Rule to save. Supply its ID when updating an existing rule.
 # imapPassword (string) — IMAP password. Required for a new rule or when changing the server, port, or username. For other edits, an empty value preserves the password.
+# draftId (string) — Stable creation key for a disabled scheduled workflow draft.
 # @name PutAutomation
 POST {{host}}/cloud.v1.CloudService/PutAutomation
 Content-Type: application/json
@@ -2934,7 +2976,8 @@ Authorization: Bearer {{token}}
       "expression": "<expression>"
     }
   },
-  "imapPassword": "<imapPassword>"
+  "imapPassword": "<imapPassword>",
+  "draftId": "<draftId>"
 }
 
 ### DeleteAutomation

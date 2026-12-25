@@ -15,7 +15,7 @@ import (
 )
 
 func attachmentView(a session.Attachment) wire.Attachment {
-	return wire.Attachment{Hash: a.Hash, Filename: a.Filename, MediaType: a.MediaType, Width: a.Width, Height: a.Height, Size: a.Size}
+	return a.Reference()
 }
 
 func attachmentsView(items []session.Attachment) []wire.Attachment {
@@ -93,7 +93,7 @@ func historyView(meta session.Meta, turns []wire.Turn, before int) wire.History 
 		turns = []wire.Turn{}
 	}
 	return wire.History{Session: sessionView(meta), Turns: turns, Before: before, AttachmentRead: true,
-		Plan: planView(meta.Plan), PendingPlan: planView(meta.PendingPlan)}
+		Pending: new(meta.Pending()), Plan: planView(meta.Plan), PendingPlan: planView(meta.PendingPlan)}
 }
 
 func planView(plan *session.Plan) *wire.PlanWorkflow {

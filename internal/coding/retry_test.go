@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"clara/pkg/appwire"
 	"clara/pkg/core/prompt"
 
 	"clara/internal/setting"
@@ -149,6 +150,10 @@ func TestAuthenticationFailureAndInterruptedStream(t *testing.T) {
 			}
 			if test.kind == "stream" {
 				want := fmt.Sprintf("Partial reply from attempt %d.", test.requests)
+				page, err := c.Search(t.Context(), appwire.SearchQuery{Query: "Partial reply from attempt", Occurrences: true})
+				if err != nil || len(page.Matches) != 1 || page.Matches[0].Snippet != want || page.Matches[0].Coverage != "partial" {
+					t.Fatalf("incomplete reply: %+v, %v", page, err)
+				}
 				if got := assistantReplies(turns[0]); !slices.Equal(got, []string{want}) {
 					t.Fatalf("transcript assistant replies %q, want only %q", got, want)
 				}
@@ -220,6 +225,9 @@ func TestInterruptedStreamRetriesSameStep(t *testing.T) {
 			turns, err := c.Store.Turns()
 			if err != nil || len(turns) != 1 {
 				t.Fatalf("turns %d, error %v", len(turns), err)
+			}
+			if draft, err := c.Search(t.Context(), appwire.SearchQuery{Query: partial}); err != nil || len(draft.Matches) != 0 {
+				t.Fatalf("discarded attempt reachable: %+v, %v", draft, err)
 			}
 			if got := assistantReplies(turns[0]); turns[0].Failure != nil || !slices.Equal(got, []string{recovered}) {
 				t.Fatalf("transcript assistant replies %q, failure %+v", got, turns[0].Failure)

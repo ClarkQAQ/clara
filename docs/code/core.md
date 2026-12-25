@@ -210,6 +210,16 @@ A `TaskManager` factory creates child sessions. Propagate the parent mode with `
 
 `tool.SpawnAgent` returns immediately. `tool.RunTask` waits and keeps the child open. Use the returned ID for `send_message`, `followup_task` or `interrupt_agent`. A `wait_agent` timeout leaves the task running. The default wait is ten minutes and `timeout_ms` can shorten it. Use `list_agents` to find existing work. Check the result before `close_agent` releases the child and descendants.
 
+In `ScopeOptions`, set `ResolveSource` to read a source from the active conversation and `History` to provide evidence for parent checks. `TaskSpec.Sources` and `TaskSpec.Acceptance` are optional. A task with criteria yields a pending report. Use `TaskReviewer.Review` to record ordered checks against its ID. `ObservedChecks` extracts paired reads and command outcomes. Missing results and running commands cannot substantiate a passing mechanical check.
+
+Use `AgentResult.CompletionError()` when consuming results directly. An exhausted output budget can retain partial text. `Session.Wait` returns `ErrOutputTruncated` for this outcome, and ACP reports `max_tokens`. Inspect committed work before requesting a shorter continuation.
+
+### Repeatable delegation comparison
+
+Run `go test ./internal/coding -run '^TestDelegationReplay$' -count=1 -v`. Each `delegation_replay` JSON line compares one workspace scenario and strategy. Fixtures exercise a lookup, a cross-module reference, a checked artifact and separate writes in a shared directory. They run through the normal Code tools with direct execution, the same model alias or a second model alias. Delegated shared-directory workers must overlap.
+
+The report counts model calls and repair requests. Side effects count actual appended artifact lines, so duplicate writes are visible. Latency is in microseconds from turn start to the first verified workspace result and to completion. These local fixtures provide no token counts or provider cache data. Those fields stay null. The measurements exercise orchestration and omit provider quality, cost and network latency. They do not select production defaults.
+
 ## ACP and MCP
 
 Import ACP from `clara/pkg/core` and adapt tasks with `tool.NewACPTaskBackend`. Relay lives in `clara/pkg/model/relay`. Use [the ACP guide](acp.md) for editor integration.
@@ -243,3 +253,11 @@ Replace standalone `clara-code/pkg/...` imports with `clara/pkg/...`. For Clara 
 | `clara-core/agent/id` | `clara/pkg/util/id` |
 | `clara-core/models/...` | `clara/pkg/model/...` |
 | `clara-core/tools/...` | `clara/pkg/tool/...` |
+
+## Evaluate background summaries
+
+Cloud and Code keep synchronous compaction by default. The shared `prompt.Compactor` exposes an opt-in offline experiment. Capture the history and window together with `Session.PromptSnapshotWithInputs`. Outside the session lock, set the compactor’s `Scope` to a `prompt.SummaryScope` and call `StartSummary` for the completed prefix. Scope the trial to the conversation, branch generation and source revision. Change the generation on a rollback, even when the resulting text is unchanged. Cancel unused candidates. The trial isolates projection callbacks from the live transcript and checks cancellation again before applying a fitted candidate.
+
+For the next preparation, set `Candidate` and the current scope on the compactor. `Fit` never waits for the trial. It checks both raw and projected history, model identity, instructions and source. A completed candidate must still fit the current budget after remapping the window and retaining every appended message and attachment. The host commits the replacement history and window together through the existing checkpoint path. A stale, incomplete, canceled, still-running or oversized candidate falls back to synchronous generation.
+
+Run `go test ./pkg/core/prompt -run TestSummaryCandidate -bench BenchmarkSummaryCandidate -benchtime=30x` to compare foreground preparation and generated call counts. The fixture measures local processing and checks a known decision. It has no network latency, production billing or real cache data. Evaluate total calls, billed tokens, first-token latency, discarded candidates and decision accuracy with the actual provider before enabling speculation. Use `SummaryCandidate.Result` to obtain background usage. An unreported cache count is unknown.

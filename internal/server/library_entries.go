@@ -209,13 +209,20 @@ func (s *Server) librarySkill(w http.ResponseWriter, r *http.Request, actor stri
 		res, err = s.Blobs.SaveLibrarySkill(ctx, actor, id, edit)
 	case http.MethodPost:
 		var input struct {
-			Name string `json:"name"`
+			Name        string `json:"name"`
+			DraftID     string `json:"draftId"`
+			Description string `json:"description"`
+			Body        string `json:"body"`
 		}
 		if err := decodeTransferJSON(r, &input, false); err != nil {
 			s.transferUploadError(w, r, err)
 			return
 		}
-		res, err = s.Blobs.CreateLibrarySkill(ctx, actor, q.Get("parentId"), input.Name)
+		if input.DraftID == "" && input.Body == "" && input.Description == "" {
+			res, err = s.Blobs.CreateLibrarySkill(ctx, actor, q.Get("parentId"), input.Name)
+		} else {
+			res, err = s.Blobs.CreateWorkflowSkill(ctx, actor, q.Get("parentId"), input.DraftID, input.Name, input.Description, input.Body)
+		}
 		status = 201
 	default:
 		libraryMethod(w, "GET, POST, PUT")

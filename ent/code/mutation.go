@@ -7,6 +7,7 @@ import (
 	"clara/ent/code/session"
 	"clara/ent/code/sessionturn"
 	"clara/ent/code/taskrecord"
+	"clara/ent/code/transcriptmessage"
 	"clara/ent/code/turn"
 	"clara/pkg/appwire"
 	"context"
@@ -27,10 +28,11 @@ const (
 	OpUpdateOne = ent.OpUpdateOne
 
 	// Node types.
-	TypeSession     = "Session"
-	TypeSessionTurn = "SessionTurn"
-	TypeTaskRecord  = "TaskRecord"
-	TypeTurn        = "Turn"
+	TypeSession           = "Session"
+	TypeSessionTurn       = "SessionTurn"
+	TypeTaskRecord        = "TaskRecord"
+	TypeTranscriptMessage = "TranscriptMessage"
+	TypeTurn              = "Turn"
 )
 
 // SessionMutation represents an operation that mutates the Session nodes in the graph.
@@ -1709,6 +1711,791 @@ func (m *TaskRecordMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown TaskRecord edge %s", name)
+}
+
+// TranscriptMessageMutation represents an operation that mutates the TranscriptMessage nodes in the graph.
+type TranscriptMessageMutation struct {
+	config
+	op                      Op
+	typ                     string
+	id                      *int64
+	role                    *string
+	kind                    *string
+	body                    *string
+	coverage                *string
+	question_item_ids       *[]string
+	appendquestion_item_ids []string
+	attachments             *[]appwire.Attachment
+	appendattachments       []appwire.Attachment
+	clearedFields           map[string]struct{}
+	turn                    *string
+	clearedturn             bool
+	done                    bool
+	oldValue                func(context.Context) (*TranscriptMessage, error)
+	predicates              []predicate.TranscriptMessage
+}
+
+var _ ent.Mutation = (*TranscriptMessageMutation)(nil)
+
+// transcriptmessageOption allows management of the mutation configuration using functional options.
+type transcriptmessageOption func(*TranscriptMessageMutation)
+
+// newTranscriptMessageMutation creates new mutation for the TranscriptMessage entity.
+func newTranscriptMessageMutation(c config, op Op, opts ...transcriptmessageOption) *TranscriptMessageMutation {
+	m := &TranscriptMessageMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeTranscriptMessage,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withTranscriptMessageID sets the ID field of the mutation.
+func withTranscriptMessageID(id int64) transcriptmessageOption {
+	return func(m *TranscriptMessageMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *TranscriptMessage
+		)
+		m.oldValue = func(ctx context.Context) (*TranscriptMessage, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().TranscriptMessage.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withTranscriptMessage sets the old TranscriptMessage of the mutation.
+func withTranscriptMessage(node *TranscriptMessage) transcriptmessageOption {
+	return func(m *TranscriptMessageMutation) {
+		m.oldValue = func(context.Context) (*TranscriptMessage, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m TranscriptMessageMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m TranscriptMessageMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("code: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of TranscriptMessage entities.
+func (m *TranscriptMessageMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *TranscriptMessageMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *TranscriptMessageMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().TranscriptMessage.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetTurnID sets the "turn_id" field.
+func (m *TranscriptMessageMutation) SetTurnID(s string) {
+	m.turn = &s
+}
+
+// TurnID returns the value of the "turn_id" field in the mutation.
+func (m *TranscriptMessageMutation) TurnID() (r string, exists bool) {
+	v := m.turn
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTurnID returns the old "turn_id" field's value of the TranscriptMessage entity.
+// If the TranscriptMessage object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TranscriptMessageMutation) OldTurnID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTurnID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTurnID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTurnID: %w", err)
+	}
+	return oldValue.TurnID, nil
+}
+
+// ResetTurnID resets all changes to the "turn_id" field.
+func (m *TranscriptMessageMutation) ResetTurnID() {
+	m.turn = nil
+}
+
+// SetRole sets the "role" field.
+func (m *TranscriptMessageMutation) SetRole(s string) {
+	m.role = &s
+}
+
+// Role returns the value of the "role" field in the mutation.
+func (m *TranscriptMessageMutation) Role() (r string, exists bool) {
+	v := m.role
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRole returns the old "role" field's value of the TranscriptMessage entity.
+// If the TranscriptMessage object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TranscriptMessageMutation) OldRole(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRole is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRole requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRole: %w", err)
+	}
+	return oldValue.Role, nil
+}
+
+// ResetRole resets all changes to the "role" field.
+func (m *TranscriptMessageMutation) ResetRole() {
+	m.role = nil
+}
+
+// SetKind sets the "kind" field.
+func (m *TranscriptMessageMutation) SetKind(s string) {
+	m.kind = &s
+}
+
+// Kind returns the value of the "kind" field in the mutation.
+func (m *TranscriptMessageMutation) Kind() (r string, exists bool) {
+	v := m.kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKind returns the old "kind" field's value of the TranscriptMessage entity.
+// If the TranscriptMessage object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TranscriptMessageMutation) OldKind(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKind: %w", err)
+	}
+	return oldValue.Kind, nil
+}
+
+// ResetKind resets all changes to the "kind" field.
+func (m *TranscriptMessageMutation) ResetKind() {
+	m.kind = nil
+}
+
+// SetBody sets the "body" field.
+func (m *TranscriptMessageMutation) SetBody(s string) {
+	m.body = &s
+}
+
+// Body returns the value of the "body" field in the mutation.
+func (m *TranscriptMessageMutation) Body() (r string, exists bool) {
+	v := m.body
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBody returns the old "body" field's value of the TranscriptMessage entity.
+// If the TranscriptMessage object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TranscriptMessageMutation) OldBody(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBody is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBody requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBody: %w", err)
+	}
+	return oldValue.Body, nil
+}
+
+// ResetBody resets all changes to the "body" field.
+func (m *TranscriptMessageMutation) ResetBody() {
+	m.body = nil
+}
+
+// SetCoverage sets the "coverage" field.
+func (m *TranscriptMessageMutation) SetCoverage(s string) {
+	m.coverage = &s
+}
+
+// Coverage returns the value of the "coverage" field in the mutation.
+func (m *TranscriptMessageMutation) Coverage() (r string, exists bool) {
+	v := m.coverage
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCoverage returns the old "coverage" field's value of the TranscriptMessage entity.
+// If the TranscriptMessage object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TranscriptMessageMutation) OldCoverage(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCoverage is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCoverage requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCoverage: %w", err)
+	}
+	return oldValue.Coverage, nil
+}
+
+// ResetCoverage resets all changes to the "coverage" field.
+func (m *TranscriptMessageMutation) ResetCoverage() {
+	m.coverage = nil
+}
+
+// SetQuestionItemIds sets the "question_item_ids" field.
+func (m *TranscriptMessageMutation) SetQuestionItemIds(s []string) {
+	m.question_item_ids = &s
+	m.appendquestion_item_ids = nil
+}
+
+// QuestionItemIds returns the value of the "question_item_ids" field in the mutation.
+func (m *TranscriptMessageMutation) QuestionItemIds() (r []string, exists bool) {
+	v := m.question_item_ids
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldQuestionItemIds returns the old "question_item_ids" field's value of the TranscriptMessage entity.
+// If the TranscriptMessage object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TranscriptMessageMutation) OldQuestionItemIds(ctx context.Context) (v []string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldQuestionItemIds is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldQuestionItemIds requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldQuestionItemIds: %w", err)
+	}
+	return oldValue.QuestionItemIds, nil
+}
+
+// AppendQuestionItemIds adds s to the "question_item_ids" field.
+func (m *TranscriptMessageMutation) AppendQuestionItemIds(s []string) {
+	m.appendquestion_item_ids = append(m.appendquestion_item_ids, s...)
+}
+
+// AppendedQuestionItemIds returns the list of values that were appended to the "question_item_ids" field in this mutation.
+func (m *TranscriptMessageMutation) AppendedQuestionItemIds() ([]string, bool) {
+	if len(m.appendquestion_item_ids) == 0 {
+		return nil, false
+	}
+	return m.appendquestion_item_ids, true
+}
+
+// ClearQuestionItemIds clears the value of the "question_item_ids" field.
+func (m *TranscriptMessageMutation) ClearQuestionItemIds() {
+	m.question_item_ids = nil
+	m.appendquestion_item_ids = nil
+	m.clearedFields[transcriptmessage.FieldQuestionItemIds] = struct{}{}
+}
+
+// QuestionItemIdsCleared returns if the "question_item_ids" field was cleared in this mutation.
+func (m *TranscriptMessageMutation) QuestionItemIdsCleared() bool {
+	_, ok := m.clearedFields[transcriptmessage.FieldQuestionItemIds]
+	return ok
+}
+
+// ResetQuestionItemIds resets all changes to the "question_item_ids" field.
+func (m *TranscriptMessageMutation) ResetQuestionItemIds() {
+	m.question_item_ids = nil
+	m.appendquestion_item_ids = nil
+	delete(m.clearedFields, transcriptmessage.FieldQuestionItemIds)
+}
+
+// SetAttachments sets the "attachments" field.
+func (m *TranscriptMessageMutation) SetAttachments(a []appwire.Attachment) {
+	m.attachments = &a
+	m.appendattachments = nil
+}
+
+// Attachments returns the value of the "attachments" field in the mutation.
+func (m *TranscriptMessageMutation) Attachments() (r []appwire.Attachment, exists bool) {
+	v := m.attachments
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAttachments returns the old "attachments" field's value of the TranscriptMessage entity.
+// If the TranscriptMessage object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TranscriptMessageMutation) OldAttachments(ctx context.Context) (v []appwire.Attachment, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAttachments is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAttachments requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAttachments: %w", err)
+	}
+	return oldValue.Attachments, nil
+}
+
+// AppendAttachments adds a to the "attachments" field.
+func (m *TranscriptMessageMutation) AppendAttachments(a []appwire.Attachment) {
+	m.appendattachments = append(m.appendattachments, a...)
+}
+
+// AppendedAttachments returns the list of values that were appended to the "attachments" field in this mutation.
+func (m *TranscriptMessageMutation) AppendedAttachments() ([]appwire.Attachment, bool) {
+	if len(m.appendattachments) == 0 {
+		return nil, false
+	}
+	return m.appendattachments, true
+}
+
+// ClearAttachments clears the value of the "attachments" field.
+func (m *TranscriptMessageMutation) ClearAttachments() {
+	m.attachments = nil
+	m.appendattachments = nil
+	m.clearedFields[transcriptmessage.FieldAttachments] = struct{}{}
+}
+
+// AttachmentsCleared returns if the "attachments" field was cleared in this mutation.
+func (m *TranscriptMessageMutation) AttachmentsCleared() bool {
+	_, ok := m.clearedFields[transcriptmessage.FieldAttachments]
+	return ok
+}
+
+// ResetAttachments resets all changes to the "attachments" field.
+func (m *TranscriptMessageMutation) ResetAttachments() {
+	m.attachments = nil
+	m.appendattachments = nil
+	delete(m.clearedFields, transcriptmessage.FieldAttachments)
+}
+
+// ClearTurn clears the "turn" edge to the Turn entity.
+func (m *TranscriptMessageMutation) ClearTurn() {
+	m.clearedturn = true
+	m.clearedFields[transcriptmessage.FieldTurnID] = struct{}{}
+}
+
+// TurnCleared reports if the "turn" edge to the Turn entity was cleared.
+func (m *TranscriptMessageMutation) TurnCleared() bool {
+	return m.clearedturn
+}
+
+// TurnIDs returns the "turn" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// TurnID instead. It exists only for internal usage by the builders.
+func (m *TranscriptMessageMutation) TurnIDs() (ids []string) {
+	if id := m.turn; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetTurn resets all changes to the "turn" edge.
+func (m *TranscriptMessageMutation) ResetTurn() {
+	m.turn = nil
+	m.clearedturn = false
+}
+
+// Where appends a list predicates to the TranscriptMessageMutation builder.
+func (m *TranscriptMessageMutation) Where(ps ...predicate.TranscriptMessage) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the TranscriptMessageMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *TranscriptMessageMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.TranscriptMessage, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *TranscriptMessageMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *TranscriptMessageMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (TranscriptMessage).
+func (m *TranscriptMessageMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *TranscriptMessageMutation) Fields() []string {
+	fields := make([]string, 0, 7)
+	if m.turn != nil {
+		fields = append(fields, transcriptmessage.FieldTurnID)
+	}
+	if m.role != nil {
+		fields = append(fields, transcriptmessage.FieldRole)
+	}
+	if m.kind != nil {
+		fields = append(fields, transcriptmessage.FieldKind)
+	}
+	if m.body != nil {
+		fields = append(fields, transcriptmessage.FieldBody)
+	}
+	if m.coverage != nil {
+		fields = append(fields, transcriptmessage.FieldCoverage)
+	}
+	if m.question_item_ids != nil {
+		fields = append(fields, transcriptmessage.FieldQuestionItemIds)
+	}
+	if m.attachments != nil {
+		fields = append(fields, transcriptmessage.FieldAttachments)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *TranscriptMessageMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case transcriptmessage.FieldTurnID:
+		return m.TurnID()
+	case transcriptmessage.FieldRole:
+		return m.Role()
+	case transcriptmessage.FieldKind:
+		return m.Kind()
+	case transcriptmessage.FieldBody:
+		return m.Body()
+	case transcriptmessage.FieldCoverage:
+		return m.Coverage()
+	case transcriptmessage.FieldQuestionItemIds:
+		return m.QuestionItemIds()
+	case transcriptmessage.FieldAttachments:
+		return m.Attachments()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *TranscriptMessageMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case transcriptmessage.FieldTurnID:
+		return m.OldTurnID(ctx)
+	case transcriptmessage.FieldRole:
+		return m.OldRole(ctx)
+	case transcriptmessage.FieldKind:
+		return m.OldKind(ctx)
+	case transcriptmessage.FieldBody:
+		return m.OldBody(ctx)
+	case transcriptmessage.FieldCoverage:
+		return m.OldCoverage(ctx)
+	case transcriptmessage.FieldQuestionItemIds:
+		return m.OldQuestionItemIds(ctx)
+	case transcriptmessage.FieldAttachments:
+		return m.OldAttachments(ctx)
+	}
+	return nil, fmt.Errorf("unknown TranscriptMessage field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *TranscriptMessageMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case transcriptmessage.FieldTurnID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTurnID(v)
+		return nil
+	case transcriptmessage.FieldRole:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRole(v)
+		return nil
+	case transcriptmessage.FieldKind:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKind(v)
+		return nil
+	case transcriptmessage.FieldBody:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBody(v)
+		return nil
+	case transcriptmessage.FieldCoverage:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCoverage(v)
+		return nil
+	case transcriptmessage.FieldQuestionItemIds:
+		v, ok := value.([]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetQuestionItemIds(v)
+		return nil
+	case transcriptmessage.FieldAttachments:
+		v, ok := value.([]appwire.Attachment)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAttachments(v)
+		return nil
+	}
+	return fmt.Errorf("unknown TranscriptMessage field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *TranscriptMessageMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *TranscriptMessageMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *TranscriptMessageMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown TranscriptMessage numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *TranscriptMessageMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(transcriptmessage.FieldQuestionItemIds) {
+		fields = append(fields, transcriptmessage.FieldQuestionItemIds)
+	}
+	if m.FieldCleared(transcriptmessage.FieldAttachments) {
+		fields = append(fields, transcriptmessage.FieldAttachments)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *TranscriptMessageMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *TranscriptMessageMutation) ClearField(name string) error {
+	switch name {
+	case transcriptmessage.FieldQuestionItemIds:
+		m.ClearQuestionItemIds()
+		return nil
+	case transcriptmessage.FieldAttachments:
+		m.ClearAttachments()
+		return nil
+	}
+	return fmt.Errorf("unknown TranscriptMessage nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *TranscriptMessageMutation) ResetField(name string) error {
+	switch name {
+	case transcriptmessage.FieldTurnID:
+		m.ResetTurnID()
+		return nil
+	case transcriptmessage.FieldRole:
+		m.ResetRole()
+		return nil
+	case transcriptmessage.FieldKind:
+		m.ResetKind()
+		return nil
+	case transcriptmessage.FieldBody:
+		m.ResetBody()
+		return nil
+	case transcriptmessage.FieldCoverage:
+		m.ResetCoverage()
+		return nil
+	case transcriptmessage.FieldQuestionItemIds:
+		m.ResetQuestionItemIds()
+		return nil
+	case transcriptmessage.FieldAttachments:
+		m.ResetAttachments()
+		return nil
+	}
+	return fmt.Errorf("unknown TranscriptMessage field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *TranscriptMessageMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.turn != nil {
+		edges = append(edges, transcriptmessage.EdgeTurn)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *TranscriptMessageMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case transcriptmessage.EdgeTurn:
+		if id := m.turn; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *TranscriptMessageMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *TranscriptMessageMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *TranscriptMessageMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedturn {
+		edges = append(edges, transcriptmessage.EdgeTurn)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *TranscriptMessageMutation) EdgeCleared(name string) bool {
+	switch name {
+	case transcriptmessage.EdgeTurn:
+		return m.clearedturn
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *TranscriptMessageMutation) ClearEdge(name string) error {
+	switch name {
+	case transcriptmessage.EdgeTurn:
+		m.ClearTurn()
+		return nil
+	}
+	return fmt.Errorf("unknown TranscriptMessage unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *TranscriptMessageMutation) ResetEdge(name string) error {
+	switch name {
+	case transcriptmessage.EdgeTurn:
+		m.ResetTurn()
+		return nil
+	}
+	return fmt.Errorf("unknown TranscriptMessage edge %s", name)
 }
 
 // TurnMutation represents an operation that mutates the Turn nodes in the graph.

@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"clara/pkg/appwire"
 	"clara/pkg/core/prompt"
 	modelapi "clara/pkg/model"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -171,6 +172,9 @@ func TestSteeringFollowupAndQuestion(t *testing.T) {
 		if len(pending) != 1 || pending[0].Sync {
 			t.Fatalf("pending: %v", pending)
 		}
+		if counts := c.Store.Meta().Questions; counts == nil || counts.Async != 1 || counts.Blocking != 0 {
+			t.Fatalf("pending summary: %+v", counts)
+		}
 		if err := run.Steer(pending[0].Answer(map[string]string{"first": "option 1"})); err != nil {
 			t.Fatal(err)
 		}
@@ -187,6 +191,28 @@ func TestSteeringFollowupAndQuestion(t *testing.T) {
 	result, err := run.Wait(ctx)
 	if err != nil || result.Response.Content.Text() != "Both inputs accepted." {
 		t.Fatalf("follow-up %v, %v", result, err)
+	}
+	if counts := c.Store.Meta().Questions; counts == nil || counts.Async != 0 {
+		t.Fatalf("stale summary: %+v", counts)
+	}
+	hits, err := c.Search(ctx, appwire.SearchQuery{Query: "Pick an option", Occurrences: true})
+	if err != nil || len(hits.Matches) == 0 {
+		t.Fatalf("missing question: %+v, %v", hits, err)
+	}
+	question, err := c.ReadMessages(ctx, appwire.MessageQuery{Anchor: hits.Matches[0].Position()})
+	if err != nil || question.Message.Kind != "question" || len(question.Message.QuestionItemIDs) != 1 || question.Next == nil {
+		t.Fatalf("question: %+v, %v", question, err)
+	}
+	answer, err := c.ReadMessages(ctx, appwire.MessageQuery{Anchor: *question.Next})
+	if err != nil || answer.Message.Kind != "answer" || !reflect.DeepEqual(answer.Message.QuestionItemIDs, question.Message.QuestionItemIDs) ||
+		!strings.Contains(answer.Message.Text, "option 1") || strings.Contains(answer.Message.Text, "send_user_message_question_reply") {
+		t.Fatalf("answer: %+v, %v", answer, err)
+	}
+	for _, label := range []string{"steer answer", "follow-up answer"} {
+		page, err := c.Search(ctx, appwire.SearchQuery{Query: label, Occurrences: true})
+		if err != nil || len(page.Matches) != 1 || page.Matches[0].Role != "user" {
+			t.Fatalf("queued input: %+v, %v", page, err)
+		}
 	}
 }
 

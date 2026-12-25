@@ -324,7 +324,8 @@ function WorkspaceShell(props: ShellProps & {workspace: ReturnType<typeof useCon
           onMissing={dock ? () => selectDock('') : chat.temporary ? () => choose('chat') : clearActive}
           goHome={() => choose('chat')} openConversation={(id, opening) => choose('chat', id, opening)} openChatSearch={openChatSearch}
           catalog={catalog} choice={modelChoice} changeModel={changeModel} modelSave={modelSave} refreshCatalog={refreshCatalog} report={report}
-          project={dock ? dockProject : project} draft={chat.temporary ? temporaryDraft : drafts.conversation(chat.id)} activity={activities.get(chat.id)} pageActive={chatActive} chatOpen={chatOpen} speechCache={speechCache}
+          project={dock ? dockProject : project} draft={chat.temporary ? temporaryDraft : drafts.conversation(chat.id)} activity={activities.get(chat.id)}
+          pendingTarget={workspace.target?.id === chat.id ? workspace.target : undefined} clearTarget={() => workspace.setTarget(undefined)} pageActive={chatActive} chatOpen={chatOpen} speechCache={speechCache}
           claraTopbar={mobileClara ? claraTopbar : null} viewPlans={chat.clara ? viewPlans : undefined}
           shareFace={shareChatFace} sidebarFaceVisible={sidebarFaceVisible}
           dock={dock} dockPlaceholder={dock ? dockPlaceholder : undefined} filePath={filePath} knowledgeContext={knowledgeContext}
@@ -352,7 +353,10 @@ function WorkspaceShell(props: ShellProps & {workspace: ReturnType<typeof useCon
       </InlineNavigation>
       <WorkspaceUploads accountId={account.id} />
     </main>
-    <ReplyNotices notices={notices} conversations={conversations} open={id => choose('chat', id)} dismiss={dismiss} />
+    <ReplyNotices notices={viewPlans ? notices.filter(item => item.id !== clara?.id) : notices} conversations={conversations} open={(id, target) => {
+      workspace.setTarget(target)
+      choose('chat', id)
+    }} dismiss={dismiss} />
     {renameItem && <Dialog title={t('app.renameChat')} close={()=>setRenameItem(undefined)}><form className="work-form" onSubmit={event=>{
       event.preventDefault()
       const title=String(new FormData(event.currentTarget).get('title'))

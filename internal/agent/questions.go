@@ -62,7 +62,6 @@ func postQuestions(ctx context.Context, db *store.Store, tx *ent.Tx, j job, batc
 	if !batch.Sync {
 		return nil
 	}
-	db.NotifyAccountActivityAfterCommit(tx, j.account)
 	rows, err := tx.Delegation.Query().Where(delegation.TurnIDEQ(j.turn), delegation.StatusEQ("pending")).Order(delegation.ByID()).All(ctx)
 	if err != nil {
 		return err
@@ -201,9 +200,6 @@ func (s *Service) Answer(ctx context.Context, account, conversation, turn string
 		store.MarkChangeAfterCommit(ctx, tx)
 		if err := questionResolutionEvent(ctx, s.DB, tx, conversation, turn, "question.answered", sequence, clean); err != nil {
 			return err
-		}
-		if !async {
-			s.DB.NotifyAccountActivityAfterCommit(tx, account)
 		}
 		if len(clean) == 0 {
 			if !async {

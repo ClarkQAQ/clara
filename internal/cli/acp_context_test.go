@@ -62,10 +62,11 @@ func TestACPConversationSearchContextAndFold(t *testing.T) {
 	initialize, err := client.Initialize(ctx, sdk.InitializeRequest{
 		ProtocolVersion: sdk.ProtocolVersionNumber,
 		ClientCapabilities: sdk.ClientCapabilities{Meta: map[string]any{
-			wire.Capability: wire.Version,
+			wire.Capability: wire.Version, wire.MessageCapability: true, wire.PendingCapability: true, wire.SkillDraftCapability: true,
 		}},
 	})
-	if err != nil || initialize.AgentCapabilities.Meta[wire.Capability] != float64(wire.Version) {
+	if err != nil || initialize.AgentCapabilities.Meta[wire.Capability] != float64(wire.Version) ||
+		initialize.AgentCapabilities.Meta[wire.MessageCapability] != true || initialize.AgentCapabilities.Meta[wire.PendingCapability] != true {
 		t.Fatalf("ACP extension negotiation: %+v, %v", initialize, err)
 	}
 	cwd := t.TempDir()
@@ -159,6 +160,47 @@ func TestACPConversationSearchContextAndFold(t *testing.T) {
 	if len(retained.Matches) != 1 || retained.Matches[0] != match {
 		t.Fatalf("fold changed the saved transcript: %+v", retained)
 	}
+
+	message := req
+	message.Message.Anchor = match.Position()
+	message.Message.Anchor.Offset = 0
+	var original wire.MessagePage
+	extension("session/message", message, &original)
+	if original.Message.Text != first || original.Message.Coverage != "complete" || original.Next == nil {
+		t.Fatalf("original message: %+v", original)
+	}
+	search.Search.Occurrences = true
+	var all wire.SearchPage
+	extension("session/search", search, &all)
+	if len(all.Matches) != 2 || all.Matches[1].Sequence != original.Next.Sequence {
+		t.Fatalf("occurrences: %+v, next: %+v", all, original.Next)
+	}
+	list, err := client.ListSessions(ctx, sdk.ListSessionsRequest{Cwd: &cwd})
+	if err != nil || len(list.Sessions) != 1 {
+		t.Fatalf("list: %+v, %v", list, err)
+	}
+	var pending wire.PendingSummary
+	data, _ := json.Marshal(list.Sessions[0].Meta[wire.PendingCapability])
+	if json.Unmarshal(data, &pending) != nil || pending.Plan || pending.Questions == nil || *pending.Questions != (wire.QuestionCounts{}) {
+		t.Fatalf("pending summary: %s", data)
+	}
+
+	workflow := req
+	workflow.TurnIDs = []string{match.TurnID}
+	var draft wire.SkillDraft
+	extension("session/skill_draft", workflow, &draft)
+	if !strings.Contains(draft.Instructions, first) || draft.RequestID == "" {
+		t.Fatalf("skill draft: %+v", draft)
+	}
+	draft.Name, draft.Scope = "remember-archive", "personal"
+	workflow.SkillDraft = &draft
+	var saved, repeated wire.SavedSkill
+	extension("session/save_skill", workflow, &saved)
+	extension("session/save_skill", workflow, &repeated)
+	if saved.Enabled || saved != repeated || saved.RequestID != draft.RequestID {
+		t.Fatalf("skill confirmation: %+v, %+v", saved, repeated)
+	}
+	extension("session/skill_enabled", wire.Request{SessionID: req.SessionID, Path: saved.Source, Enabled: new(true)}, nil)
 
 	for _, mode := range []sdk.SessionConfigValueId{"persistent", "ultra"} {
 		_, err := client.SetSessionConfigOption(ctx, sdk.SetSessionConfigOptionRequest{ValueId: &sdk.SetSessionConfigOptionValueId{

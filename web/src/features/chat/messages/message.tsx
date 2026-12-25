@@ -22,13 +22,14 @@ import type { ErrorHandler } from '../../../shared/errors/error-handler'
 
 const ProposalCard = lazy(() => import('../proposal-card'))
 
-export function Message({ message, draft, reveals, live, quote, onReply, report, speech, clara, ordinary, timelineTurn, turnTarget, turnFiles, reaction, receipt, retryDelivery, submitFeedback }: {
+export function Message({ message, draft, reveals, live, quote, onReply, report, speech, clara, ordinary, timelineTurn, turnTarget, turnFiles, reaction, receipt, retryDelivery, workflow, submitFeedback }: {
   message: ChatMessage; draft?: string; reveals?: ReplyReveal[]; live?: boolean; quote?: ChatMessage; onReply?: () => void; report: ErrorHandler; speech?: MessageSpeechAction; clara?: boolean
   ordinary?: {branch?: () => void; proposePlan?: () => void; planCompleted?: boolean; regenerate?: () => void; retrying?: boolean; edit?: MessageEdit}
   submitFeedback?: (value: MessageFeedback) => Promise<void>
   timelineTurn?: string; turnTarget?: boolean; turnFiles?: TurnFile[]; receipt?: ReceiptText
+  workflow?: import('./workflow-draft').WorkflowSource
   reaction?: ClaraReactionProps
-  retryDelivery: (turnId: string, trigger: HTMLButtonElement, messageId: string) => void
+  retryDelivery?: (turnId: string, trigger: HTMLButtonElement, message: ChatMessage, confirm?: boolean) => void
 }) {
   const {timezone} = usePreferences()
   const personalAgentName = usePersonalAgentName()
@@ -85,7 +86,7 @@ export function Message({ message, draft, reveals, live, quote, onReply, report,
         reply={ordinary && message.role === 'assistant' ? draft !== undefined ? 'streaming' : live ? 'live' : 'history' : undefined} />}
     {reactionBadges}
   </div>
-  const actions = draft === undefined && <MessageActions message={message} report={report} reply={onReply} branch={ordinary?.branch}
+  const actions = draft === undefined && <MessageActions message={message} workflow={workflow} report={report} reply={onReply} branch={ordinary?.branch}
     speech={speech} reaction={reaction} feedback={feedback} regenerate={ordinary?.regenerate} proposePlan={ordinary?.proposePlan}
     edit={edit?.start} editTrigger={editTrigger} retrying={ordinary?.retrying} placement={clara ? 'side' : 'below'} />
   return <article className={'message ' + (mine ? 'mine' : 'theirs') + (ordinary ? ' ordinary-message' : '') + (manager ? ' manager-message' : '')} data-timeline-message={message.id}
@@ -106,10 +107,20 @@ export function Message({ message, draft, reveals, live, quote, onReply, report,
       {clara && mine && message.channelId === 'web' && message.id === message.sendKey && <ClaraReceipt text={receipt} placement="message" />}
       {!ordinary && message.channelId !== 'web' && <div className="message-channel" data-channel={message.channelId}>
         <span className="channel-name" title={message.channelLabel || t('chat.delivery.unknownChannel')}>{message.channelLabel || t('chat.delivery.unknownChannel')}</span>
-        <span className="message-receipt">{({read:t('chat.delivery.read'),pending:t('chat.delivery.pending'),sending:t('chat.delivery.sending'),delivered:t('chat.delivery.delivered'),interrupted:t('chat.delivery.check'),quote_unavailable:t('chat.delivery.quoteFailed'),attachment_unavailable:t('chat.delivery.attachmentFailed'),canceled:t('chat.state.canceled')} as Record<string,string>)[message.deliveryState] ?? (mine?t('chat.delivery.sent'):message.deliveryState)}</span>
+        <span className="message-receipt">{({read:t('chat.delivery.read'),pending:t('chat.delivery.pending'),sending:t('chat.delivery.sending'),delivered:t('chat.delivery.delivered'),confirmed:t('chat.delivery.confirmed'),interrupted:t('chat.delivery.check'),quote_unavailable:t('chat.delivery.quoteFailed'),attachment_unavailable:t('chat.delivery.attachmentFailed'),canceled:t('chat.state.canceled')} as Record<string,string>)[message.deliveryState] ?? (mine?t('chat.delivery.sent'):message.deliveryState)}</span>
         {mine && !attachment && <time dateTime={new Date(Number(message.createdAt)).toISOString()}>{formatAccountTime(message.createdAt, timezone, {...clockTime, hourCycle: 'h23'})}</time>}
-        {message.deliveryState === 'interrupted' && message.id === message.sendKey && <button className="chip"
-          onClick={event => retryDelivery(message.turnId, event.currentTarget, message.id)}>{t('chat.delivery.retry')}</button>}
+        {retryDelivery && message.deliveryState === 'interrupted' && message.id === message.sendKey && <>
+          {message.interruption?.bodySent && <span>{t('chat.delivery.bodySent')}</span>}
+          {message.interruption && message.interruption.filesTotal > 0n && <span>{t('chat.delivery.filesSent', {
+            sent: String(message.interruption.filesSent), total: String(message.interruption.filesTotal),
+          })}</span>}
+          {message.interruption && <button className="chip" onClick={event => retryDelivery(message.turnId, event.currentTarget, message, true)}>
+            {t('chat.delivery.received')}
+          </button>}
+          <button className="chip" onClick={event => retryDelivery(message.turnId, event.currentTarget, message)}>
+            {message.interruption?.bodySent || message.interruption?.filesSent ? t('chat.delivery.remaining') : t('chat.delivery.retry')}
+          </button>
+        </>}
       </div>}
     </div>
   </article>

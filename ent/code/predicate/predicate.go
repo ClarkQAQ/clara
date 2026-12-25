@@ -15,5 +15,8 @@ type SessionTurn func(*sql.Selector)
 // TaskRecord is the predicate function for taskrecord builders.
 type TaskRecord func(*sql.Selector)
 
+// TranscriptMessage is the predicate function for transcriptmessage builders.
+type TranscriptMessage func(*sql.Selector)
+
 // Turn is the predicate function for turn builders.
 type Turn func(*sql.Selector)

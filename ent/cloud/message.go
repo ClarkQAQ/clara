@@ -62,6 +62,8 @@ type Message struct {
 	ChannelSource *wire.InboundSource `json:"channel_source,omitempty"`
 	// DeliveryState holds the value of the "delivery_state" field.
 	DeliveryState string `json:"delivery_state,omitempty"`
+	// DelegationReceipt holds the value of the "delegation_receipt" field.
+	DelegationReceipt jsontext.Value `json:"delegation_receipt,omitempty"`
 	// SourceAgentID holds the value of the "source_agent_id" field.
 	SourceAgentID string `json:"source_agent_id,omitempty"`
 	// SourceName holds the value of the "source_name" field.
@@ -155,7 +157,7 @@ func (*Message) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case message.FieldComposerContent, message.FieldModelSelection, message.FieldAttachments, message.FieldAttachment, message.FieldKnowledgeReferences, message.FieldKnowledgeContext, message.FieldChannelSource, message.FieldQuestionReplies:
+		case message.FieldComposerContent, message.FieldModelSelection, message.FieldAttachments, message.FieldAttachment, message.FieldKnowledgeReferences, message.FieldKnowledgeContext, message.FieldChannelSource, message.FieldDelegationReceipt, message.FieldQuestionReplies:
 			values[i] = new([]byte)
 		case message.FieldPlanProposal:
 			values[i] = new(sql.NullBool)
@@ -311,6 +313,14 @@ func (_m *Message) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field delivery_state", values[i])
 			} else if value.Valid {
 				_m.DeliveryState = value.String
+			}
+		case message.FieldDelegationReceipt:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field delegation_receipt", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.DelegationReceipt); err != nil {
+					return fmt.Errorf("unmarshal field delegation_receipt: %w", err)
+				}
 			}
 		case message.FieldSourceAgentID:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -473,6 +483,9 @@ func (_m *Message) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("delivery_state=")
 	builder.WriteString(_m.DeliveryState)
+	builder.WriteString(", ")
+	builder.WriteString("delegation_receipt=")
+	builder.WriteString(fmt.Sprintf("%v", _m.DelegationReceipt))
 	builder.WriteString(", ")
 	builder.WriteString("source_agent_id=")
 	builder.WriteString(_m.SourceAgentID)

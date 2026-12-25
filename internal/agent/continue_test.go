@@ -55,8 +55,12 @@ func TestContinueTurnSendsDelegationFollowUp(t *testing.T) {
 	}
 	for i, expected := range []string{"failed", "completed"} {
 		var callback DelegationEvent
+		report, err := s.DB.DelegationReport.Get(ctx, rows[i].Key)
+		if err != nil || report.State != []string{"expired", "recorded"}[i] {
+			t.Fatalf("report %d = %+v, %v", i, report, err)
+		}
 		if err := json.Unmarshal([]byte(rows[i].Callback), &callback); err != nil || callback.Status != expected ||
-			callback.DispatchID != dispatch || callback.TurnID != turn || !callback.Read {
+			callback.ReportID != rows[i].Key || callback.DispatchID != dispatch || callback.TurnID != turn || !callback.Read {
 			t.Fatalf("callback %d = %+v, %v", i, callback, err)
 		}
 	}

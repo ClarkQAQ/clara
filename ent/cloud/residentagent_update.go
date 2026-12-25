@@ -138,6 +138,48 @@ func (_u *ResidentAgentUpdate) AddTickLastFinishedAt(v int64) *ResidentAgentUpda
 	return _u
 }
 
+// SetTickLocalSequence sets the "tick_local_sequence" field.
+func (_u *ResidentAgentUpdate) SetTickLocalSequence(v int64) *ResidentAgentUpdate {
+	_u.mutation.ResetTickLocalSequence()
+	_u.mutation.SetTickLocalSequence(v)
+	return _u
+}
+
+// SetNillableTickLocalSequence sets the "tick_local_sequence" field if the given value is not nil.
+func (_u *ResidentAgentUpdate) SetNillableTickLocalSequence(v *int64) *ResidentAgentUpdate {
+	if v != nil {
+		_u.SetTickLocalSequence(*v)
+	}
+	return _u
+}
+
+// AddTickLocalSequence adds value to the "tick_local_sequence" field.
+func (_u *ResidentAgentUpdate) AddTickLocalSequence(v int64) *ResidentAgentUpdate {
+	_u.mutation.AddTickLocalSequence(v)
+	return _u
+}
+
+// SetTickRegularAt sets the "tick_regular_at" field.
+func (_u *ResidentAgentUpdate) SetTickRegularAt(v int64) *ResidentAgentUpdate {
+	_u.mutation.ResetTickRegularAt()
+	_u.mutation.SetTickRegularAt(v)
+	return _u
+}
+
+// SetNillableTickRegularAt sets the "tick_regular_at" field if the given value is not nil.
+func (_u *ResidentAgentUpdate) SetNillableTickRegularAt(v *int64) *ResidentAgentUpdate {
+	if v != nil {
+		_u.SetTickRegularAt(*v)
+	}
+	return _u
+}
+
+// AddTickRegularAt adds value to the "tick_regular_at" field.
+func (_u *ResidentAgentUpdate) AddTickRegularAt(v int64) *ResidentAgentUpdate {
+	_u.mutation.AddTickRegularAt(v)
+	return _u
+}
+
 // SetAccount sets the "account" edge to the Account entity.
 func (_u *ResidentAgentUpdate) SetAccount(v *Account) *ResidentAgentUpdate {
 	return _u.SetAccountID(v.ID)
@@ -349,6 +391,18 @@ func (_u *ResidentAgentUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	}
 	if value, ok := _u.mutation.AddedTickLastFinishedAt(); ok {
 		_spec.AddField(residentagent.FieldTickLastFinishedAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.TickLocalSequence(); ok {
+		_spec.SetField(residentagent.FieldTickLocalSequence, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedTickLocalSequence(); ok {
+		_spec.AddField(residentagent.FieldTickLocalSequence, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.TickRegularAt(); ok {
+		_spec.SetField(residentagent.FieldTickRegularAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedTickRegularAt(); ok {
+		_spec.AddField(residentagent.FieldTickRegularAt, field.TypeInt64, value)
 	}
 	if _u.mutation.AccountCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -670,6 +724,48 @@ func (_u *ResidentAgentUpdateOne) AddTickLastFinishedAt(v int64) *ResidentAgentU
 	return _u
 }
 
+// SetTickLocalSequence sets the "tick_local_sequence" field.
+func (_u *ResidentAgentUpdateOne) SetTickLocalSequence(v int64) *ResidentAgentUpdateOne {
+	_u.mutation.ResetTickLocalSequence()
+	_u.mutation.SetTickLocalSequence(v)
+	return _u
+}
+
+// SetNillableTickLocalSequence sets the "tick_local_sequence" field if the given value is not nil.
+func (_u *ResidentAgentUpdateOne) SetNillableTickLocalSequence(v *int64) *ResidentAgentUpdateOne {
+	if v != nil {
+		_u.SetTickLocalSequence(*v)
+	}
+	return _u
+}
+
+// AddTickLocalSequence adds value to the "tick_local_sequence" field.
+func (_u *ResidentAgentUpdateOne) AddTickLocalSequence(v int64) *ResidentAgentUpdateOne {
+	_u.mutation.AddTickLocalSequence(v)
+	return _u
+}
+
+// SetTickRegularAt sets the "tick_regular_at" field.
+func (_u *ResidentAgentUpdateOne) SetTickRegularAt(v int64) *ResidentAgentUpdateOne {
+	_u.mutation.ResetTickRegularAt()
+	_u.mutation.SetTickRegularAt(v)
+	return _u
+}
+
+// SetNillableTickRegularAt sets the "tick_regular_at" field if the given value is not nil.
+func (_u *ResidentAgentUpdateOne) SetNillableTickRegularAt(v *int64) *ResidentAgentUpdateOne {
+	if v != nil {
+		_u.SetTickRegularAt(*v)
+	}
+	return _u
+}
+
+// AddTickRegularAt adds value to the "tick_regular_at" field.
+func (_u *ResidentAgentUpdateOne) AddTickRegularAt(v int64) *ResidentAgentUpdateOne {
+	_u.mutation.AddTickRegularAt(v)
+	return _u
+}
+
 // SetAccount sets the "account" edge to the Account entity.
 func (_u *ResidentAgentUpdateOne) SetAccount(v *Account) *ResidentAgentUpdateOne {
 	return _u.SetAccountID(v.ID)
@@ -911,6 +1007,18 @@ func (_u *ResidentAgentUpdateOne) sqlSave(ctx context.Context) (_node *ResidentA
 	}
 	if value, ok := _u.mutation.AddedTickLastFinishedAt(); ok {
 		_spec.AddField(residentagent.FieldTickLastFinishedAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.TickLocalSequence(); ok {
+		_spec.SetField(residentagent.FieldTickLocalSequence, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedTickLocalSequence(); ok {
+		_spec.AddField(residentagent.FieldTickLocalSequence, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.TickRegularAt(); ok {
+		_spec.SetField(residentagent.FieldTickRegularAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedTickRegularAt(); ok {
+		_spec.AddField(residentagent.FieldTickRegularAt, field.TypeInt64, value)
 	}
 	if _u.mutation.AccountCleared() {
 		edge := &sqlgraph.EdgeSpec{

@@ -123,6 +123,38 @@ var (
 			},
 		},
 	}
+	// TranscriptMessagesColumns holds the columns for the "transcript_messages" table.
+	TranscriptMessagesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "role", Type: field.TypeString},
+		{Name: "kind", Type: field.TypeString},
+		{Name: "body", Type: field.TypeString},
+		{Name: "coverage", Type: field.TypeString},
+		{Name: "question_item_ids", Type: field.TypeJSON, Nullable: true},
+		{Name: "attachments", Type: field.TypeJSON, Nullable: true},
+		{Name: "turn_id", Type: field.TypeString},
+	}
+	// TranscriptMessagesTable holds the schema information for the "transcript_messages" table.
+	TranscriptMessagesTable = &schema.Table{
+		Name:       "transcript_messages",
+		Columns:    TranscriptMessagesColumns,
+		PrimaryKey: []*schema.Column{TranscriptMessagesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "transcript_messages_turns_turn",
+				Columns:    []*schema.Column{TranscriptMessagesColumns[7]},
+				RefColumns: []*schema.Column{TurnsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "transcriptmessage_turn_id_id",
+				Unique:  false,
+				Columns: []*schema.Column{TranscriptMessagesColumns[7], TranscriptMessagesColumns[0]},
+			},
+		},
+	}
 	// TurnsColumns holds the columns for the "turns" table.
 	TurnsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -140,6 +172,7 @@ var (
 		SessionsTable,
 		SessionTurnsTable,
 		TaskRecordsTable,
+		TranscriptMessagesTable,
 		TurnsTable,
 	}
 )
@@ -151,4 +184,5 @@ func init() {
 		Check: "position >= 0",
 	}
 	TaskRecordsTable.ForeignKeys[0].RefTable = TurnsTable
+	TranscriptMessagesTable.ForeignKeys[0].RefTable = TurnsTable
 }

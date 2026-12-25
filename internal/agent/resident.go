@@ -216,6 +216,9 @@ type replyReminderPrompt struct {
 }
 
 func (r *ResidentRuntime) checkReply(ctx context.Context, j job, state *checkpoint) error {
+	if prompted, err := r.remindReviews(ctx, j, state); err != nil || prompted {
+		return err
+	}
 	if strings.TrimSpace(state.Final) == "" {
 		return nil
 	}

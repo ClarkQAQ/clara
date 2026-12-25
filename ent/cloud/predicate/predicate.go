@@ -132,6 +132,9 @@ type ConversationTitleJob func(*sql.Selector)
 // Delegation is the predicate function for delegation builders.
 type Delegation func(*sql.Selector)
 
+// DelegationReport is the predicate function for delegationreport builders.
+type DelegationReport func(*sql.Selector)
+
 // DesktopDevice is the predicate function for desktopdevice builders.
 type DesktopDevice func(*sql.Selector)
 

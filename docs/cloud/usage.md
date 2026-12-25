@@ -29,6 +29,18 @@ Start an **ordinary chat** in a project to use its working folder. **New chat** 
 
 For tool behavior, child model selection and what survives a restart, see [How Cloud agents work](agents.md).
 
+### Decisions across chats
+
+**Needs attention** collects blocking questions, proposed plans, uncertain device operations and interrupted channel deliveries. **Answer later** holds asynchronous questions. Expand a chat with several items to select one. Opening a chat only changes its unread indicator. Answer, skip, approve or dismiss the original item to remove it on all connected clients. Restore archived chats or unlock locked chats to handle their items. Temporary chats keep their own controls.
+
+When a continued turn stops again, review its latest execution. The WebUI sends the execution sequence with each confirmation so a stale tab cannot acknowledge a later interruption. Legacy clients that omit the sequence confirm the current interruption.
+
+The notification panel groups new decisions, failed runs and explicit Web messages from the personal agent. Routine intermediate updates stay in the timeline. Dismissing the panel leaves pending work in the sidebar.
+
+### Reuse a completed turn
+
+Open **More → Save as workflow** on a completed text response. Review the proposed instructions and replace one-off details. Opening the draft loads the visible text inputs for the entire turn in order, including corrections on earlier pages. The selected response serves as an example. Cancel to leave storage unchanged. Saving a skill creates its folder and manifest together in the library root. A scheduled task requires a cron expression and starts paused. Enable it separately in **Automations**. Retrying the same save uses its original draft ID.
+
 ## Plan mode
 
 Select **Plan** beside the add button to investigate before editing. New chats start in this mode by default. During planning, the agent can inspect files, run investigative commands locally or on connected hosts and delegate research. Dedicated editing and publication tools are blocked.
@@ -208,6 +220,10 @@ Both channels supply the conversation type and available sender information. The
 
 For a sticker, use `file_send({"path":"local:///mnt/wave.gif","type":"sticker"})` in an ordinary chat or pass the same object in the personal agent's `message_send` attachments. Web chat displays the original as a sticker. Telegram converts compatible static JPEG, PNG or WebP and sends the original when conversion would lose content. WeChat uses an image where possible.
 
+### Resolve interrupted deliveries
+
+A send with an unknown outcome pauses later sends on that channel. Check the actual conversation and all attachments. **Received all** records your confirmation for this batch and resumes the queue without resending it. You can confirm receipt while the channel is paused. Resending requires an enabled channel. This confirmation is separate from a channel acknowledgement. It preserves the last known attachment progress. Use **Resend unconfirmed parts** if a part is missing. The platform may already have received a part whose acknowledgement was lost. A later interruption has its own revision, so an old confirmation cannot resolve it.
+
 ## Automations
 
 Create a rule in **Automations** and describe what the personal agent should do on receipt. Try a cron rule with `0 9 * * 1` to request a Monday summary at 09:00 UTC. Select the rule to review its runs.
@@ -242,6 +258,10 @@ Clara can start a conversation even when you haven't set a reminder. For example
 Open **Activity** in the personal chat. Filter running, needs-attention or completed runs, or hide scheduled checks. Switch to **Follows** to add topics and URLs. You can also ask the agent to manage them. An edit schedules a check. If checks are disabled it waits until they resume. A topic's check time reflects an actual review reported by the agent.
 
 Each heartbeat is a personal run using the same memory, notes and available tools as chat. It can check recent conversations, feedback or follows, send a message, stay silent or request an earlier run. Administrators control [frequency](configuration.md#runtime-settings) and [execution and retention](limits.md). A run initially has 30 minutes and completed records stay available for seven days.
+
+A heartbeat yields to a new Web or linked-channel message before another model call or tool batch while its work is still safe to defer. Paused queues and messages deliberately queued for later keep their ordering. A heartbeat that has already sent a message or started a write finishes handling its result. Follow changes survive a yield, interruption or failed check. The scheduler scans eligible accounts in pages of 64 and starts up to 64 heartbeats per poll, subject to worker availability. Both values use the existing dispatch batch size. A busy page does not block later accounts.
+
+A heartbeat can request an extra early check for new personal chat input with `report_tick`, `next_after_seconds` and `only_if_new_messages`. When no new input arrived and there are no follows, the extra check records `no_new_messages` without calling a model. Only successful runs advance the stored message sequence, up to the sequence seen at the start. The regular check, explicit schedules and external follow checks keep their triggers.
 
 ## Language
 

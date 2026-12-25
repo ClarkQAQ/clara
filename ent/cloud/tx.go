@@ -96,6 +96,8 @@ type Tx struct {
 	ConversationTitleJob *ConversationTitleJobClient
 	// Delegation is the client for interacting with the Delegation builders.
 	Delegation *DelegationClient
+	// DelegationReport is the client for interacting with the DelegationReport builders.
+	DelegationReport *DelegationReportClient
 	// DesktopDevice is the client for interacting with the DesktopDevice builders.
 	DesktopDevice *DesktopDeviceClient
 	// DesktopLoginCode is the client for interacting with the DesktopLoginCode builders.
@@ -371,6 +373,7 @@ func (tx *Tx) init() {
 	tx.ConversationPlan = NewConversationPlanClient(tx.config)
 	tx.ConversationTitleJob = NewConversationTitleJobClient(tx.config)
 	tx.Delegation = NewDelegationClient(tx.config)
+	tx.DelegationReport = NewDelegationReportClient(tx.config)
 	tx.DesktopDevice = NewDesktopDeviceClient(tx.config)
 	tx.DesktopLoginCode = NewDesktopLoginCodeClient(tx.config)
 	tx.Device = NewDeviceClient(tx.config)

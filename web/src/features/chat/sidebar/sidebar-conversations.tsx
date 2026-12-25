@@ -24,7 +24,7 @@ import { useSidebarOrder, shift } from './use-sidebar-order'
 import { sidebarSettingsMenu } from './sidebar-settings-menu'
 import './sidebar-conversations.css'
 
-const conversationStatusLabels = {unread: 'chat.sidebar.unread', queued: 'common.state.queued', running: 'chat.html.generating', waiting_for_input: 'chat.sidebar.waiting'} as const
+const conversationStatusLabels = {unread: 'chat.sidebar.unread', queued: 'common.state.queued', running: 'chat.html.generating', waiting_for_device: 'chat.pending.offline', waiting_for_input: 'chat.sidebar.waiting'} as const
 type Menu = { anchor: HTMLButtonElement } & (
   { kind: 'settings'; section: 'projects' | 'recent' } |
   { kind: 'conversation'; item: string; section: RowSection } |
@@ -224,7 +224,7 @@ export function SidebarConversations({
         </TooltipButton>
         <div className="sidebar-row-trailing">
           {status && <span className="sidebar-row-status" data-status={status} aria-label={t(conversationStatusLabels[status])}
-            role="img">{status === 'running' && <LoaderCircle aria-hidden="true" />}{status === 'waiting_for_input' && <HelpCircle aria-hidden="true" />}</span>}
+            role="img">{status === 'running' && <LoaderCircle aria-hidden="true" />}{(status === 'waiting_for_input' || status === 'waiting_for_device') && <HelpCircle aria-hidden="true" />}</span>}
           {!status && item.locked && <Lock className="sidebar-row-status" role="img" aria-label={t('chat.locked')} />}
           <TooltipButton className="icon sidebar-pin-button" label={t(item.pinned ? 'chat.sidebar.unpinLabel' : 'chat.sidebar.pinLabel', { title: item.title })}
             tooltip={item.pinned ? t('chat.sidebar.unpin') : t('chat.sidebar.pin')} aria-pressed={item.pinned} disabled={busy}

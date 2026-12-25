@@ -192,6 +192,12 @@ func (_c *MessageCreate) SetNillableDeliveryState(v *string) *MessageCreate {
 	return _c
 }
 
+// SetDelegationReceipt sets the "delegation_receipt" field.
+func (_c *MessageCreate) SetDelegationReceipt(v jsontext.Value) *MessageCreate {
+	_c.mutation.SetDelegationReceipt(v)
+	return _c
+}
+
 // SetSourceAgentID sets the "source_agent_id" field.
 func (_c *MessageCreate) SetSourceAgentID(v string) *MessageCreate {
 	_c.mutation.SetSourceAgentID(v)
@@ -625,6 +631,10 @@ func (_c *MessageCreate) createSpec() (*Message, *sqlgraph.CreateSpec) {
 		_spec.SetField(message.FieldDeliveryState, field.TypeString, value)
 		_node.DeliveryState = value
 	}
+	if value, ok := _c.mutation.DelegationReceipt(); ok {
+		_spec.SetField(message.FieldDelegationReceipt, field.TypeJSON, value)
+		_node.DelegationReceipt = value
+	}
 	if value, ok := _c.mutation.SourceAgentID(); ok {
 		_spec.SetField(message.FieldSourceAgentID, field.TypeString, value)
 		_node.SourceAgentID = value
@@ -1053,6 +1063,24 @@ func (u *MessageUpsert) SetDeliveryState(v string) *MessageUpsert {
 // UpdateDeliveryState sets the "delivery_state" field to the value that was provided on create.
 func (u *MessageUpsert) UpdateDeliveryState() *MessageUpsert {
 	u.SetExcluded(message.FieldDeliveryState)
+	return u
+}
+
+// SetDelegationReceipt sets the "delegation_receipt" field.
+func (u *MessageUpsert) SetDelegationReceipt(v jsontext.Value) *MessageUpsert {
+	u.Set(message.FieldDelegationReceipt, v)
+	return u
+}
+
+// UpdateDelegationReceipt sets the "delegation_receipt" field to the value that was provided on create.
+func (u *MessageUpsert) UpdateDelegationReceipt() *MessageUpsert {
+	u.SetExcluded(message.FieldDelegationReceipt)
+	return u
+}
+
+// ClearDelegationReceipt clears the value of the "delegation_receipt" field.
+func (u *MessageUpsert) ClearDelegationReceipt() *MessageUpsert {
+	u.SetNull(message.FieldDelegationReceipt)
 	return u
 }
 
@@ -1518,6 +1546,27 @@ func (u *MessageUpsertOne) SetDeliveryState(v string) *MessageUpsertOne {
 func (u *MessageUpsertOne) UpdateDeliveryState() *MessageUpsertOne {
 	return u.Update(func(s *MessageUpsert) {
 		s.UpdateDeliveryState()
+	})
+}
+
+// SetDelegationReceipt sets the "delegation_receipt" field.
+func (u *MessageUpsertOne) SetDelegationReceipt(v jsontext.Value) *MessageUpsertOne {
+	return u.Update(func(s *MessageUpsert) {
+		s.SetDelegationReceipt(v)
+	})
+}
+
+// UpdateDelegationReceipt sets the "delegation_receipt" field to the value that was provided on create.
+func (u *MessageUpsertOne) UpdateDelegationReceipt() *MessageUpsertOne {
+	return u.Update(func(s *MessageUpsert) {
+		s.UpdateDelegationReceipt()
+	})
+}
+
+// ClearDelegationReceipt clears the value of the "delegation_receipt" field.
+func (u *MessageUpsertOne) ClearDelegationReceipt() *MessageUpsertOne {
+	return u.Update(func(s *MessageUpsert) {
+		s.ClearDelegationReceipt()
 	})
 }
 
@@ -2166,6 +2215,27 @@ func (u *MessageUpsertBulk) SetDeliveryState(v string) *MessageUpsertBulk {
 func (u *MessageUpsertBulk) UpdateDeliveryState() *MessageUpsertBulk {
 	return u.Update(func(s *MessageUpsert) {
 		s.UpdateDeliveryState()
+	})
+}
+
+// SetDelegationReceipt sets the "delegation_receipt" field.
+func (u *MessageUpsertBulk) SetDelegationReceipt(v jsontext.Value) *MessageUpsertBulk {
+	return u.Update(func(s *MessageUpsert) {
+		s.SetDelegationReceipt(v)
+	})
+}
+
+// UpdateDelegationReceipt sets the "delegation_receipt" field to the value that was provided on create.
+func (u *MessageUpsertBulk) UpdateDelegationReceipt() *MessageUpsertBulk {
+	return u.Update(func(s *MessageUpsert) {
+		s.UpdateDelegationReceipt()
+	})
+}
+
+// ClearDelegationReceipt clears the value of the "delegation_receipt" field.
+func (u *MessageUpsertBulk) ClearDelegationReceipt() *MessageUpsertBulk {
+	return u.Update(func(s *MessageUpsert) {
+		s.ClearDelegationReceipt()
 	})
 }
 

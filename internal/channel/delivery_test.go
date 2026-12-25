@@ -20,6 +20,7 @@ import (
 	"clara/ent/cloud/event"
 	"clara/ent/cloud/message"
 	"clara/ent/cloud/run"
+	"clara/internal/apperror"
 	"clara/internal/blob"
 	"clara/internal/channel/wire"
 	"clara/internal/config"
@@ -495,6 +496,11 @@ func testMessageDelivery(t *testing.T, dsn string) {
 		t.Fatal("later send overtook unknown first send")
 	}
 	assertState(first, "interrupted")
+	for _, confirm := range []bool{true, false} {
+		if err := service.ResolveDelivery(ctx, "one", c.ID, runID, first, first, 1, confirm); !ent.IsNotFound(err) {
+			t.Fatalf("accepted a stale interruption: %v", err)
+		}
+	}
 	if err := service.Retry(ctx, "one", c.ID, runID, second); !ent.IsNotFound(err) {
 		t.Fatal("retried a message that was not interrupted")
 	}
@@ -514,6 +520,74 @@ func testMessageDelivery(t *testing.T, dsn string) {
 		t.Fatalf("order %v", adapter.calls)
 	}
 	assertState(firstFile, "delivered")
+	unknown := queue(binding, 21, "uncertain", "batch")
+	head, ownerID, err := service.claimDelivery(ctx, binding)
+	if err != nil || head == nil {
+		t.Fatalf("claim: %v", err)
+	}
+	if err := service.markDeliveryProgress(ctx, unknown, 1, json.RawMessage(`[{"name":"result.csv"}]`)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.saveDelivery(ctx, head, ownerID, "interrupted"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Put(ctx, "one", binding.ID, "", "", "", false); err != nil {
+		t.Fatal(err)
+	}
+	retryErr := service.ResolveDelivery(ctx, "one", c.ID, runID, unknown, unknown, 1, false)
+	if detail, ok := apperror.Details(retryErr); !ok || detail.Reason != "delivery_channel_disabled" {
+		t.Fatalf("retry on paused channel: %v", retryErr)
+	}
+	if err := service.ResolveDelivery(ctx, "one", c.ID, runID, unknown, unknown, 1, true); err != nil {
+		t.Fatal(err)
+	}
+	assertState(unknown, "confirmed")
+	if _, err := service.Put(ctx, "one", binding.ID, "", "", "", true); err != nil {
+		t.Fatal(err)
+	}
+	if row, err := database.ChannelDelivery.Get(ctx, unknown); err != nil || row.Progress != 1 || row.State != "confirmed" {
+		t.Fatalf("manual confirmation changed delivery evidence: %v %v", row, err)
+	}
+	if err := service.ResolveDelivery(ctx, "one", c.ID, runID, unknown, unknown, 1, false); !ent.IsNotFound(err) {
+		t.Fatalf("retried confirmed batch: %v", err)
+	}
+	racing := queue(binding, 22, "race", "confirm or retry")
+	head, ownerID, err = service.claimDelivery(ctx, binding)
+	if err != nil || head == nil || head.ID != racing {
+		t.Fatalf("confirmation did not release the queue: %v %v", head, err)
+	}
+	if _, err := service.saveDelivery(ctx, head, ownerID, "interrupted"); err != nil {
+		t.Fatal(err)
+	}
+	results := make(chan error, 2)
+	for _, confirm := range []bool{true, false} {
+		go func() { results <- service.ResolveDelivery(ctx, "one", c.ID, runID, racing, racing, 1, confirm) }()
+	}
+	winners := 0
+	for range 2 {
+		if err := <-results; err == nil {
+			winners++
+		} else if !ent.IsNotFound(err) {
+			t.Fatal(err)
+		}
+	}
+	if winners != 1 {
+		t.Fatalf("concurrent actions succeeded %d times", winners)
+	}
+	if row, err := database.ChannelDelivery.Get(ctx, racing); err != nil {
+		t.Fatal(err)
+	} else if row.State == "pending" {
+		// Settle the winning retry without invoking an external adapter.
+		retryHead, owner, err := service.claimDelivery(ctx, binding)
+		if err != nil || retryHead == nil || retryHead.ID != racing {
+			t.Fatalf("retry head: %v %v", retryHead, err)
+		}
+		if _, err := service.saveDelivery(ctx, retryHead, owner, "delivered"); err != nil {
+			t.Fatal(err)
+		}
+	} else if row.State != "confirmed" {
+		t.Fatalf("unexpected state %s", row.State)
+	}
 	third := queue(binding, 30, "third", "old target")
 	if err := service.Delete(ctx, "two", binding.ID); err != nil {
 		t.Fatal(err)
@@ -529,8 +603,18 @@ func testMessageDelivery(t *testing.T, dsn string) {
 		t.Error("outbox claim did not log its state update")
 	}
 	fourth := queue(binding, 40, "fourth", "queued on old route")
+	routeChanges, stopWatching := database.WatchTimeline(c.ID)
+	defer stopWatching()
 	if _, err := service.Put(ctx, "one", binding.ID, "wechat", "456", "new-credential", true); err != nil {
 		t.Fatal(err)
+	}
+	select {
+	case <-routeChanges:
+	default:
+		t.Fatal("route replacement did not refresh the canceled message")
+	}
+	if !database.Event.Query().Where(event.ConversationIDEQ(c.ID), event.KindEQ("message"), event.BodyEQ(fourth)).ExistX(ctx) {
+		t.Fatal("missing cancellation event for paged message")
 	}
 	if state, err := service.saveDelivery(ctx, claimed, owner, "pending"); err != nil || state != "canceled" {
 		t.Fatalf("finish the invalidated send: %q %v", state, err)

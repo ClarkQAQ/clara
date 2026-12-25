@@ -129,7 +129,7 @@ func workspaceError(err error) error {
 
 func (t Target) DeviceFiles(ctx context.Context, devices *device.Service, account string) (corefs.FS, func() error, error) {
 	if t.Scheme == "device" {
-		return devices.DesktopFiles(account, t.Alias)
+		return devices.DesktopFiles(ctx, account, t.Alias)
 	}
 	files, close, err := devices.Files(ctx, account, t.Alias)
 	return files, close, workspaceError(err)

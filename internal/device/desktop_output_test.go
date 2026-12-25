@@ -21,3 +21,21 @@ func TestDesktopOutputChecksFinalOffset(t *testing.T) {
 		}
 	}
 }
+
+func TestDesktopOutputMalformedFrames(t *testing.T) {
+	for _, frame := range []appwire.DesktopResponse{
+		{Offset: 3, More: true, Code: "invalid", Data: []byte("more")},
+		{Offset: 3, More: true},
+		{Offset: 3, Output: "silent legacy fallback"},
+		{Offset: 3, Data: []byte("missed data")},
+	} {
+		r := desktopReply{stream: true, done: make(chan appwire.DesktopResponse, 1), output: []byte("abc")}
+		if !r.accept(frame) {
+			t.Fatal("malformed frame did not terminate the request")
+		}
+		got := <-r.done
+		if got.Code == "" || got.Output != "abc" || !r.incomplete || (r.interrupted != nil) != frame.More {
+			t.Fatalf("malformed outcome %+v: %+v", got, r)
+		}
+	}
+}

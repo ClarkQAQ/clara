@@ -50,7 +50,7 @@ func (s *Server) PutAutomation(ctx context.Context, req *connect.Request[v1.PutA
 	if input == nil {
 		return nil, s.rpcError(ctx, agent.ErrInvalid)
 	}
-	value := agent.Automation{ID: input.Id, Title: input.Title, Prompt: input.Prompt, Enabled: input.Enabled}
+	value := agent.Automation{ID: input.Id, DraftID: req.Msg.DraftId, Title: input.Title, Prompt: input.Prompt, Enabled: input.Enabled}
 	switch trigger := input.GetTrigger().(type) {
 	case *v1.Automation_Cron:
 		value.Kind = agent.AutomationCron

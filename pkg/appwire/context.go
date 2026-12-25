@@ -3,9 +3,11 @@ package appwire
 import "encoding/json"
 
 type SearchQuery struct {
-	Query  string        `json:"query" description:"Literal text to find in saved conversation messages."`
-	Scope  string        `json:"scope,omitempty" description:"current or project. Defaults to the current session."`
-	Cursor *SearchCursor `json:"cursor,omitempty" description:"Cursor returned by the previous page."`
+	Query       string           `json:"query" description:"Literal text to find in saved conversation messages."`
+	Scope       string           `json:"scope,omitempty" description:"current or project. Defaults to the current session."`
+	Cursor      *SearchCursor    `json:"cursor,omitempty" description:"Cursor returned by the previous page."`
+	Occurrences bool             `json:"occurrences,omitempty" description:"Return every matching occurrence instead of one match per turn."`
+	After       *MessagePosition `json:"after,omitempty" description:"Pass nextOccurrence here for the next page of occurrences."`
 }
 
 type SearchCursor struct {
@@ -18,11 +20,60 @@ type SearchMatch struct {
 	TurnID    string `json:"turnId"`
 	Role      string `json:"role"`
 	Snippet   string `json:"snippet"`
+	Sequence  int64  `json:"sequence"`
+	Offset    int    `json:"offset"`
+	Coverage  string `json:"coverage"`
 }
 
 type SearchPage struct {
-	Matches []SearchMatch `json:"matches"`
-	Next    *SearchCursor `json:"next,omitempty"`
+	Matches           []SearchMatch    `json:"matches"`
+	Next              *SearchCursor    `json:"next,omitempty"`
+	NextOccurrence    *MessagePosition `json:"nextOccurrence,omitempty"`
+	IncompleteHistory bool             `json:"incompleteHistory,omitempty"`
+}
+
+type MessagePosition struct {
+	SessionID string `json:"sessionId,omitempty" description:"Session returned by message_search. Defaults to this session."`
+	TurnID    string `json:"turnId" description:"Turn ID from the match."`
+	Sequence  int64  `json:"sequence" description:"Stable message sequence from the match."`
+	Offset    int    `json:"offset" description:"Zero-based Unicode character offset within this message."`
+}
+
+func (m SearchMatch) Position() MessagePosition {
+	return MessagePosition{SessionID: m.SessionID, TurnID: m.TurnID, Sequence: m.Sequence, Offset: m.Offset}
+}
+
+type MessageQuery struct {
+	Anchor MessagePosition `json:"anchor" description:"Use a search result position or a previous, next, earlier or continue position."`
+}
+
+type VisibleMessage struct {
+	Position        MessagePosition `json:"position"`
+	Role            string          `json:"role"`
+	Kind            string          `json:"kind"`
+	Text            string          `json:"text"`
+	Coverage        string          `json:"coverage"`
+	TotalChars      int             `json:"totalChars"`
+	QuestionItemIDs []string        `json:"questionItemIds,omitempty"`
+	Attachments     []Attachment    `json:"attachments,omitempty"`
+}
+
+type MessagePage struct {
+	Message  VisibleMessage   `json:"message"`
+	Previous *MessagePosition `json:"previous,omitempty"`
+	Next     *MessagePosition `json:"next,omitempty"`
+	Earlier  *MessagePosition `json:"earlier,omitempty"`
+	Continue *MessagePosition `json:"continue,omitempty"`
+}
+
+type PendingSummary struct {
+	Plan      bool            `json:"plan"`
+	Questions *QuestionCounts `json:"questions"`
+}
+
+type QuestionCounts struct {
+	Blocking int `json:"blocking"`
+	Async    int `json:"async"`
 }
 
 type ContextMessage struct {

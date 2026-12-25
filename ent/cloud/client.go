@@ -53,6 +53,7 @@ import (
 	"clara/ent/cloud/conversationplan"
 	"clara/ent/cloud/conversationtitlejob"
 	"clara/ent/cloud/delegation"
+	"clara/ent/cloud/delegationreport"
 	"clara/ent/cloud/desktopdevice"
 	"clara/ent/cloud/desktoplogincode"
 	"clara/ent/cloud/device"
@@ -200,6 +201,8 @@ type Client struct {
 	ConversationTitleJob *ConversationTitleJobClient
 	// Delegation is the client for interacting with the Delegation builders.
 	Delegation *DelegationClient
+	// DelegationReport is the client for interacting with the DelegationReport builders.
+	DelegationReport *DelegationReportClient
 	// DesktopDevice is the client for interacting with the DesktopDevice builders.
 	DesktopDevice *DesktopDeviceClient
 	// DesktopLoginCode is the client for interacting with the DesktopLoginCode builders.
@@ -355,6 +358,7 @@ func (c *Client) init() {
 	c.ConversationPlan = NewConversationPlanClient(c.config)
 	c.ConversationTitleJob = NewConversationTitleJobClient(c.config)
 	c.Delegation = NewDelegationClient(c.config)
+	c.DelegationReport = NewDelegationReportClient(c.config)
 	c.DesktopDevice = NewDesktopDeviceClient(c.config)
 	c.DesktopLoginCode = NewDesktopLoginCodeClient(c.config)
 	c.Device = NewDeviceClient(c.config)
@@ -540,6 +544,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		ConversationPlan:            NewConversationPlanClient(cfg),
 		ConversationTitleJob:        NewConversationTitleJobClient(cfg),
 		Delegation:                  NewDelegationClient(cfg),
+		DelegationReport:            NewDelegationReportClient(cfg),
 		DesktopDevice:               NewDesktopDeviceClient(cfg),
 		DesktopLoginCode:            NewDesktopLoginCodeClient(cfg),
 		Device:                      NewDeviceClient(cfg),
@@ -652,6 +657,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		ConversationPlan:            NewConversationPlanClient(cfg),
 		ConversationTitleJob:        NewConversationTitleJobClient(cfg),
 		Delegation:                  NewDelegationClient(cfg),
+		DelegationReport:            NewDelegationReportClient(cfg),
 		DesktopDevice:               NewDesktopDeviceClient(cfg),
 		DesktopLoginCode:            NewDesktopLoginCodeClient(cfg),
 		Device:                      NewDeviceClient(cfg),
@@ -742,18 +748,19 @@ func (c *Client) Use(hooks ...Hook) {
 		c.ChannelDelivery, c.ChannelInput, c.ChannelPairing, c.ChatFileUpload,
 		c.ClaraMessageReaction, c.ClaraMessageReactionCall, c.ContextOperation,
 		c.Conversation, c.ConversationCreateRequest, c.ConversationFileReference,
-		c.ConversationPlan, c.ConversationTitleJob, c.Delegation, c.DesktopDevice,
-		c.DesktopLoginCode, c.Device, c.EmailChange, c.EmailChangeNotice, c.Event,
-		c.File, c.Installation, c.LibraryBookmark, c.LoginGrant, c.MFAChallenge,
-		c.ManagedModel, c.Message, c.MessageFeedback, c.MessageFeedbackSnapshotItem,
-		c.ModelChannel, c.ModelPrice, c.NostrAuthEvent, c.NostrChallenge,
-		c.OIDCIdentity, c.Passkey, c.PaymentApplication, c.QuestionWait,
-		c.QueueOperation, c.RedemptionCode, c.RequestBody, c.RequestChange,
-		c.RequestLog, c.RequestSetting, c.ResidentAgent, c.ResidentEvent, c.Run,
-		c.RuntimeSetting, c.SSHKey, c.Session, c.ShareLink, c.ShareLinkClaim,
-		c.ShareLinkRemoval, c.SidebarGroup, c.SidebarVersion, c.StorageChange,
-		c.StorageGrant, c.StorageTerm, c.Submission, c.ToolChannel, c.ToolOutput,
-		c.TrashFile, c.TrashItem, c.TrustedDevice, c.TurnInput, c.UsageMonth,
+		c.ConversationPlan, c.ConversationTitleJob, c.Delegation, c.DelegationReport,
+		c.DesktopDevice, c.DesktopLoginCode, c.Device, c.EmailChange,
+		c.EmailChangeNotice, c.Event, c.File, c.Installation, c.LibraryBookmark,
+		c.LoginGrant, c.MFAChallenge, c.ManagedModel, c.Message, c.MessageFeedback,
+		c.MessageFeedbackSnapshotItem, c.ModelChannel, c.ModelPrice, c.NostrAuthEvent,
+		c.NostrChallenge, c.OIDCIdentity, c.Passkey, c.PaymentApplication,
+		c.QuestionWait, c.QueueOperation, c.RedemptionCode, c.RequestBody,
+		c.RequestChange, c.RequestLog, c.RequestSetting, c.ResidentAgent,
+		c.ResidentEvent, c.Run, c.RuntimeSetting, c.SSHKey, c.Session, c.ShareLink,
+		c.ShareLinkClaim, c.ShareLinkRemoval, c.SidebarGroup, c.SidebarVersion,
+		c.StorageChange, c.StorageGrant, c.StorageTerm, c.Submission, c.ToolChannel,
+		c.ToolOutput, c.TrashFile, c.TrashItem, c.TrustedDevice, c.TurnInput,
+		c.UsageMonth,
 	} {
 		n.Use(hooks...)
 	}
@@ -773,18 +780,19 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.ChannelDelivery, c.ChannelInput, c.ChannelPairing, c.ChatFileUpload,
 		c.ClaraMessageReaction, c.ClaraMessageReactionCall, c.ContextOperation,
 		c.Conversation, c.ConversationCreateRequest, c.ConversationFileReference,
-		c.ConversationPlan, c.ConversationTitleJob, c.Delegation, c.DesktopDevice,
-		c.DesktopLoginCode, c.Device, c.EmailChange, c.EmailChangeNotice, c.Event,
-		c.File, c.Installation, c.LibraryBookmark, c.LoginGrant, c.MFAChallenge,
-		c.ManagedModel, c.Message, c.MessageFeedback, c.MessageFeedbackSnapshotItem,
-		c.ModelChannel, c.ModelPrice, c.NostrAuthEvent, c.NostrChallenge,
-		c.OIDCIdentity, c.Passkey, c.PaymentApplication, c.QuestionWait,
-		c.QueueOperation, c.RedemptionCode, c.RequestBody, c.RequestChange,
-		c.RequestLog, c.RequestSetting, c.ResidentAgent, c.ResidentEvent, c.Run,
-		c.RuntimeSetting, c.SSHKey, c.Session, c.ShareLink, c.ShareLinkClaim,
-		c.ShareLinkRemoval, c.SidebarGroup, c.SidebarVersion, c.StorageChange,
-		c.StorageGrant, c.StorageTerm, c.Submission, c.ToolChannel, c.ToolOutput,
-		c.TrashFile, c.TrashItem, c.TrustedDevice, c.TurnInput, c.UsageMonth,
+		c.ConversationPlan, c.ConversationTitleJob, c.Delegation, c.DelegationReport,
+		c.DesktopDevice, c.DesktopLoginCode, c.Device, c.EmailChange,
+		c.EmailChangeNotice, c.Event, c.File, c.Installation, c.LibraryBookmark,
+		c.LoginGrant, c.MFAChallenge, c.ManagedModel, c.Message, c.MessageFeedback,
+		c.MessageFeedbackSnapshotItem, c.ModelChannel, c.ModelPrice, c.NostrAuthEvent,
+		c.NostrChallenge, c.OIDCIdentity, c.Passkey, c.PaymentApplication,
+		c.QuestionWait, c.QueueOperation, c.RedemptionCode, c.RequestBody,
+		c.RequestChange, c.RequestLog, c.RequestSetting, c.ResidentAgent,
+		c.ResidentEvent, c.Run, c.RuntimeSetting, c.SSHKey, c.Session, c.ShareLink,
+		c.ShareLinkClaim, c.ShareLinkRemoval, c.SidebarGroup, c.SidebarVersion,
+		c.StorageChange, c.StorageGrant, c.StorageTerm, c.Submission, c.ToolChannel,
+		c.ToolOutput, c.TrashFile, c.TrashItem, c.TrustedDevice, c.TurnInput,
+		c.UsageMonth,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -877,6 +885,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.ConversationTitleJob.mutate(ctx, m)
 	case *DelegationMutation:
 		return c.Delegation.mutate(ctx, m)
+	case *DelegationReportMutation:
+		return c.DelegationReport.mutate(ctx, m)
 	case *DesktopDeviceMutation:
 		return c.DesktopDevice.mutate(ctx, m)
 	case *DesktopLoginCodeMutation:
@@ -8081,6 +8091,22 @@ func (c *DelegationClient) QuerySourceAgent(_m *Delegation) *ConversationQuery {
 	return query
 }
 
+// QueryReports queries the reports edge of a Delegation.
+func (c *DelegationClient) QueryReports(_m *Delegation) *DelegationReportQuery {
+	query := (&DelegationReportClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(delegation.Table, delegation.FieldID, id),
+			sqlgraph.To(delegationreport.Table, delegationreport.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, delegation.ReportsTable, delegation.ReportsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *DelegationClient) Hooks() []Hook {
 	return c.hooks.Delegation
@@ -8103,6 +8129,155 @@ func (c *DelegationClient) mutate(ctx context.Context, m *DelegationMutation) (V
 		return (&DelegationDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("cloud: unknown Delegation mutation op: %q", m.Op())
+	}
+}
+
+// DelegationReportClient is a client for the DelegationReport schema.
+type DelegationReportClient struct {
+	config
+}
+
+// NewDelegationReportClient returns a client for the DelegationReport from the given config.
+func NewDelegationReportClient(c config) *DelegationReportClient {
+	return &DelegationReportClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `delegationreport.Hooks(f(g(h())))`.
+func (c *DelegationReportClient) Use(hooks ...Hook) {
+	c.hooks.DelegationReport = append(c.hooks.DelegationReport, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `delegationreport.Intercept(f(g(h())))`.
+func (c *DelegationReportClient) Intercept(interceptors ...Interceptor) {
+	c.inters.DelegationReport = append(c.inters.DelegationReport, interceptors...)
+}
+
+// Create returns a builder for creating a DelegationReport entity.
+func (c *DelegationReportClient) Create() *DelegationReportCreate {
+	mutation := newDelegationReportMutation(c.config, OpCreate)
+	return &DelegationReportCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of DelegationReport entities.
+func (c *DelegationReportClient) CreateBulk(builders ...*DelegationReportCreate) *DelegationReportCreateBulk {
+	return &DelegationReportCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *DelegationReportClient) MapCreateBulk(slice any, setFunc func(*DelegationReportCreate, int)) *DelegationReportCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &DelegationReportCreateBulk{err: fmt.Errorf("calling to DelegationReportClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*DelegationReportCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &DelegationReportCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for DelegationReport.
+func (c *DelegationReportClient) Update() *DelegationReportUpdate {
+	mutation := newDelegationReportMutation(c.config, OpUpdate)
+	return &DelegationReportUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *DelegationReportClient) UpdateOne(_m *DelegationReport) *DelegationReportUpdateOne {
+	mutation := newDelegationReportMutation(c.config, OpUpdateOne, withDelegationReport(_m))
+	return &DelegationReportUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *DelegationReportClient) UpdateOneID(id string) *DelegationReportUpdateOne {
+	mutation := newDelegationReportMutation(c.config, OpUpdateOne, withDelegationReportID(id))
+	return &DelegationReportUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for DelegationReport.
+func (c *DelegationReportClient) Delete() *DelegationReportDelete {
+	mutation := newDelegationReportMutation(c.config, OpDelete)
+	return &DelegationReportDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *DelegationReportClient) DeleteOne(_m *DelegationReport) *DelegationReportDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *DelegationReportClient) DeleteOneID(id string) *DelegationReportDeleteOne {
+	builder := c.Delete().Where(delegationreport.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &DelegationReportDeleteOne{builder}
+}
+
+// Query returns a query builder for DelegationReport.
+func (c *DelegationReportClient) Query() *DelegationReportQuery {
+	return &DelegationReportQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeDelegationReport},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a DelegationReport entity by its id.
+func (c *DelegationReportClient) Get(ctx context.Context, id string) (*DelegationReport, error) {
+	return c.Query().Where(delegationreport.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *DelegationReportClient) GetX(ctx context.Context, id string) *DelegationReport {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryDispatch queries the dispatch edge of a DelegationReport.
+func (c *DelegationReportClient) QueryDispatch(_m *DelegationReport) *DelegationQuery {
+	query := (&DelegationClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(delegationreport.Table, delegationreport.FieldID, id),
+			sqlgraph.To(delegation.Table, delegation.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, delegationreport.DispatchTable, delegationreport.DispatchColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *DelegationReportClient) Hooks() []Hook {
+	return c.hooks.DelegationReport
+}
+
+// Interceptors returns the client interceptors.
+func (c *DelegationReportClient) Interceptors() []Interceptor {
+	return c.inters.DelegationReport
+}
+
+func (c *DelegationReportClient) mutate(ctx context.Context, m *DelegationReportMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&DelegationReportCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&DelegationReportUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&DelegationReportUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&DelegationReportDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("cloud: unknown DelegationReport mutation op: %q", m.Op())
 	}
 }
 
@@ -15927,14 +16102,14 @@ type (
 		ChannelBotState, ChannelDelivery, ChannelInput, ChannelPairing, ChatFileUpload,
 		ClaraMessageReaction, ClaraMessageReactionCall, ContextOperation, Conversation,
 		ConversationCreateRequest, ConversationFileReference, ConversationPlan,
-		ConversationTitleJob, Delegation, DesktopDevice, DesktopLoginCode, Device,
-		EmailChange, EmailChangeNotice, Event, File, Installation, LibraryBookmark,
-		LoginGrant, MFAChallenge, ManagedModel, Message, MessageFeedback,
-		MessageFeedbackSnapshotItem, ModelChannel, ModelPrice, NostrAuthEvent,
-		NostrChallenge, OIDCIdentity, Passkey, PaymentApplication, QuestionWait,
-		QueueOperation, RedemptionCode, RequestBody, RequestChange, RequestLog,
-		RequestSetting, ResidentAgent, ResidentEvent, Run, RuntimeSetting, SSHKey,
-		Session, ShareLink, ShareLinkClaim, ShareLinkRemoval, SidebarGroup,
+		ConversationTitleJob, Delegation, DelegationReport, DesktopDevice,
+		DesktopLoginCode, Device, EmailChange, EmailChangeNotice, Event, File,
+		Installation, LibraryBookmark, LoginGrant, MFAChallenge, ManagedModel, Message,
+		MessageFeedback, MessageFeedbackSnapshotItem, ModelChannel, ModelPrice,
+		NostrAuthEvent, NostrChallenge, OIDCIdentity, Passkey, PaymentApplication,
+		QuestionWait, QueueOperation, RedemptionCode, RequestBody, RequestChange,
+		RequestLog, RequestSetting, ResidentAgent, ResidentEvent, Run, RuntimeSetting,
+		SSHKey, Session, ShareLink, ShareLinkClaim, ShareLinkRemoval, SidebarGroup,
 		SidebarVersion, StorageChange, StorageGrant, StorageTerm, Submission,
 		ToolChannel, ToolOutput, TrashFile, TrashItem, TrustedDevice, TurnInput,
 		UsageMonth []ent.Hook
@@ -15949,14 +16124,14 @@ type (
 		ChannelBotState, ChannelDelivery, ChannelInput, ChannelPairing, ChatFileUpload,
 		ClaraMessageReaction, ClaraMessageReactionCall, ContextOperation, Conversation,
 		ConversationCreateRequest, ConversationFileReference, ConversationPlan,
-		ConversationTitleJob, Delegation, DesktopDevice, DesktopLoginCode, Device,
-		EmailChange, EmailChangeNotice, Event, File, Installation, LibraryBookmark,
-		LoginGrant, MFAChallenge, ManagedModel, Message, MessageFeedback,
-		MessageFeedbackSnapshotItem, ModelChannel, ModelPrice, NostrAuthEvent,
-		NostrChallenge, OIDCIdentity, Passkey, PaymentApplication, QuestionWait,
-		QueueOperation, RedemptionCode, RequestBody, RequestChange, RequestLog,
-		RequestSetting, ResidentAgent, ResidentEvent, Run, RuntimeSetting, SSHKey,
-		Session, ShareLink, ShareLinkClaim, ShareLinkRemoval, SidebarGroup,
+		ConversationTitleJob, Delegation, DelegationReport, DesktopDevice,
+		DesktopLoginCode, Device, EmailChange, EmailChangeNotice, Event, File,
+		Installation, LibraryBookmark, LoginGrant, MFAChallenge, ManagedModel, Message,
+		MessageFeedback, MessageFeedbackSnapshotItem, ModelChannel, ModelPrice,
+		NostrAuthEvent, NostrChallenge, OIDCIdentity, Passkey, PaymentApplication,
+		QuestionWait, QueueOperation, RedemptionCode, RequestBody, RequestChange,
+		RequestLog, RequestSetting, ResidentAgent, ResidentEvent, Run, RuntimeSetting,
+		SSHKey, Session, ShareLink, ShareLinkClaim, ShareLinkRemoval, SidebarGroup,
 		SidebarVersion, StorageChange, StorageGrant, StorageTerm, Submission,
 		ToolChannel, ToolOutput, TrashFile, TrashItem, TrustedDevice, TurnInput,
 		UsageMonth []ent.Interceptor

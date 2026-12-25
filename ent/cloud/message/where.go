@@ -904,6 +904,16 @@ func DeliveryStateContainsFold(v string) predicate.Message {
 	return predicate.Message(sql.FieldContainsFold(FieldDeliveryState, v))
 }
 
+// DelegationReceiptIsNil applies the IsNil predicate on the "delegation_receipt" field.
+func DelegationReceiptIsNil() predicate.Message {
+	return predicate.Message(sql.FieldIsNull(FieldDelegationReceipt))
+}
+
+// DelegationReceiptNotNil applies the NotNil predicate on the "delegation_receipt" field.
+func DelegationReceiptNotNil() predicate.Message {
+	return predicate.Message(sql.FieldNotNull(FieldDelegationReceipt))
+}
+
 // SourceAgentIDEQ applies the EQ predicate on the "source_agent_id" field.
 func SourceAgentIDEQ(v string) predicate.Message {
 	return predicate.Message(sql.FieldEQ(FieldSourceAgentID, v))

@@ -33,6 +33,8 @@ const (
 	FieldFiles = "files"
 	// FieldProgress holds the string denoting the progress field in the database.
 	FieldProgress = "progress"
+	// FieldInterruption holds the string denoting the interruption field in the database.
+	FieldInterruption = "interruption"
 	// FieldSequence holds the string denoting the sequence field in the database.
 	FieldSequence = "sequence"
 	// Table holds the table name of the channeldelivery in the database.
@@ -52,6 +54,7 @@ var Columns = []string{
 	FieldState,
 	FieldFiles,
 	FieldProgress,
+	FieldInterruption,
 	FieldSequence,
 }
 
@@ -74,6 +77,8 @@ var (
 	DefaultFiles jsontext.Value
 	// DefaultProgress holds the default value on creation for the "progress" field.
 	DefaultProgress int64
+	// DefaultInterruption holds the default value on creation for the "interruption" field.
+	DefaultInterruption int64
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
 	IDValidator func(string) error
 )
@@ -119,6 +124,11 @@ func ByState(opts ...sql.OrderTermOption) OrderOption {
 // ByProgress orders the results by the progress field.
 func ByProgress(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldProgress, opts...).ToFunc()
+}
+
+// ByInterruption orders the results by the interruption field.
+func ByInterruption(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldInterruption, opts...).ToFunc()
 }
 
 // BySequence orders the results by the sequence field.

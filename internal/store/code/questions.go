@@ -4,6 +4,7 @@ import (
 	"maps"
 	"slices"
 
+	"clara/pkg/appwire"
 	"clara/pkg/model"
 	"clara/pkg/tool"
 	"clara/pkg/util/errs"
@@ -78,4 +79,20 @@ func (d *sessionData) inputText(input model.Message) (string, error) {
 		return "", err
 	}
 	return replies.Display(), nil
+}
+
+func questionCounts(questions []PendingQuestion) *appwire.QuestionCounts {
+	counts := new(appwire.QuestionCounts)
+	for _, q := range questions {
+		if q.Sync {
+			counts.Blocking++
+		} else {
+			counts.Async++
+		}
+	}
+	return counts
+}
+
+func (m Meta) Pending() appwire.PendingSummary {
+	return appwire.PendingSummary{Plan: m.PendingPlan != nil, Questions: m.Questions}
 }

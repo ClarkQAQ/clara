@@ -34,14 +34,20 @@ func (h Host) ServeACP(ctx context.Context, input io.Reader, output io.Writer, v
 	h.listModels = true
 	config := core.ACPServerConfig{
 		Name: "clara-code", Version: version, LoadSession: true, Images: true, MCPHTTP: true,
-		Meta: map[string]any{wire.Capability: wire.Version, wire.PlanCapability: true, wire.RuntimeCapability: true, wire.QuestionCapability: true},
+		Meta: map[string]any{
+			wire.Capability: wire.Version, wire.PlanCapability: true, wire.RuntimeCapability: true,
+			wire.QuestionCapability: true, wire.MessageCapability: true, wire.PendingCapability: true, wire.SkillDraftCapability: true,
+		},
 		Extension: func(ctx context.Context, method string, params json.RawMessage) (any, error) {
 			return h.acpExtension(ctx, server, &live, method, params)
 		},
 		Open: func(ctx context.Context, id, cwd string, servers []acpsdk.McpServer) (core.ACPBinding, error) {
 			return h.openACP(ctx, id, cwd, servers, false, server, &live)
 		},
-		List: h.listACP,
+		List: func(ctx context.Context, req acpsdk.ListSessionsRequest) (acpsdk.ListSessionsResponse, error) {
+			client := server.ClientCapabilities()
+			return h.listACP(ctx, req, hasClaraExtension(client) && client.Meta[wire.PendingCapability] == true)
+		},
 		Resume: func(ctx context.Context, req acpsdk.ResumeSessionRequest) (core.ACPBinding, acpsdk.ResumeSessionResponse, error) {
 			binding, err := h.openACP(ctx, string(req.SessionId), req.Cwd, req.McpServers, true, server, &live)
 			return binding, acpsdk.ResumeSessionResponse{}, err
@@ -271,7 +277,7 @@ type acpListCursor struct {
 	Updated string
 }
 
-func (h Host) listACP(ctx context.Context, req acpsdk.ListSessionsRequest) (acpsdk.ListSessionsResponse, error) {
+func (h Host) listACP(ctx context.Context, req acpsdk.ListSessionsRequest, pending bool) (acpsdk.ListSessionsResponse, error) {
 	response := acpsdk.ListSessionsResponse{Sessions: []acpsdk.SessionInfo{}}
 	var cwd string
 	if req.Cwd != nil {
@@ -309,6 +315,9 @@ func (h Host) listACP(ctx context.Context, req acpsdk.ListSessionsRequest) (acps
 	pageBytes := 0
 	for _, item := range items {
 		info := acpsdk.SessionInfo{SessionId: acpsdk.SessionId(item.ID), Cwd: item.Cwd}
+		if pending {
+			info.Meta = map[string]any{wire.PendingCapability: item.Pending()}
+		}
 		if strings.TrimSpace(item.FirstPrompt) != "" {
 			info.Title = &item.FirstPrompt
 		}

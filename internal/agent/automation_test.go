@@ -566,3 +566,31 @@ func assertDeletedAutomationMessages(t *testing.T, want int, query *ent.Automati
 		}
 	}
 }
+
+func TestWorkflowScheduleDraft(t *testing.T) {
+	s := testAutomationService(t)
+	ctx := t.Context()
+	value := Automation{DraftID: "draft", Title: "Daily check", Prompt: "Run tests", Expression: "0 9 * * *"}
+	saved, err := s.PutAutomation(ctx, "one", value)
+	if err != nil || saved.Enabled || saved.ID == "" {
+		t.Fatalf("save: %+v %v", saved, err)
+	}
+	enabled := saved
+	enabled.Enabled = true
+	if _, err := s.PutAutomation(ctx, "one", enabled); err != nil {
+		t.Fatal(err)
+	}
+	retry, err := s.PutAutomation(ctx, "one", value)
+	if err != nil || !retry.Enabled || retry.ID != saved.ID {
+		t.Fatalf("replay: %+v %v", retry, err)
+	}
+	value.Prompt = "Other"
+	if _, err := s.PutAutomation(ctx, "one", value); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("conflict: %v", err)
+	}
+	value.Enabled = true
+	value.DraftID = "other"
+	if _, err := s.PutAutomation(ctx, "one", value); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("enabled draft: %v", err)
+	}
+}

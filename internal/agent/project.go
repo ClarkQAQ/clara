@@ -73,6 +73,9 @@ func (j job) workspaceOptions() agentfs.WorkspaceOptions {
 }
 
 func (s *Service) RebaseProjectContext(ctx context.Context, tx *ent.Tx, id string, project *ent.SidebarGroup) error {
+	if err := expireMovedReports(ctx, tx, id); err != nil {
+		return err
+	}
 	chat, err := s.DB.LockConversation(ctx, tx, id)
 	if err != nil {
 		return err

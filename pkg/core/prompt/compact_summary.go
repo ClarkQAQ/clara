@@ -68,6 +68,9 @@ func (c Compactor) summarize(ctx context.Context, m model.LanguageModel, system 
 			return "", ctx.Err()
 		}
 		if overflow != nil {
+			if c.exactSummary {
+				return "", overflow
+			}
 			history = dropOldestSummaryItem(history)
 			if !slices.ContainsFunc(history, summaryHistoryItem) {
 				return "", overflow

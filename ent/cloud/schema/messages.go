@@ -45,6 +45,7 @@ func (Message) Fields() []ent.Field {
 		field.String("channel_label").Default("Web"),
 		field.JSON("channel_source", &wire.InboundSource{}).Optional(),
 		field.String("delivery_state").Default(""),
+		field.JSON("delegation_receipt", json.RawMessage{}).Optional(),
 		field.String("source_agent_id").Default(""),
 		field.String("source_name").Default(""),
 		field.String("callback").Default(""),

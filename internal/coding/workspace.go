@@ -151,21 +151,36 @@ func (w Workspace) instructionFragments(ctx context.Context, home string) ([]pro
 }
 
 type Skill struct {
+	requestID         string
 	Name, Description string
 	Source            string
 	Enabled           bool
 }
 
+const (
+	maxSkillNameBytes        = 80
+	maxSkillDescriptionBytes = 1024
+)
+
 type skillHeader struct {
+	RequestID   string `yaml:"clara_request_id,omitempty" toml:"clara_request_id"`
 	Name        string `yaml:"name" toml:"name"`
 	Description string `yaml:"description" toml:"description"`
 }
 
 func (w Workspace) skills(ctx context.Context, home string) ([]Skill, []model.AgentTool, error) {
-	return w.skillCatalog(ctx, home, false)
+	return w.skillCatalog(ctx, home, enabledSkills)
 }
 
-func (w Workspace) skillCatalog(ctx context.Context, home string, includeDisabled bool) ([]Skill, []model.AgentTool, error) {
+type skillView uint8
+
+const (
+	enabledSkills skillView = iota
+	managedSkills
+	allSkillDefinitions
+)
+
+func (w Workspace) skillCatalog(ctx context.Context, home string, view skillView) ([]Skill, []model.AgentTool, error) {
 	preferences, err := readSkillPreferences(home)
 	if err != nil {
 		return nil, nil, err
@@ -176,6 +191,7 @@ func (w Workspace) skillCatalog(ctx context.Context, home string, includeDisable
 	}
 	mounted := mount.New()
 	paths := map[string]corefs.Path{}
+	var skills []Skill
 	catalog := map[string]Skill{}
 	resources := map[string]*local.FS{}
 	for index, root := range roots {
@@ -222,14 +238,23 @@ func (w Workspace) skillCatalog(ctx context.Context, home string, includeDisable
 			if err != nil {
 				continue
 			}
-			catalog[header.Name] = Skill{Name: header.Name, Description: header.Description, Source: resource.Root(), Enabled: !slices.Contains(preferences.Disabled, file)}
+			enabled := !slices.Contains(preferences.Disabled, file)
+			if header.RequestID != "" {
+				enabled = preferences.EnabledDrafts[file] == header.RequestID
+			}
+			skill := Skill{Name: header.Name, Description: header.Description, Source: resource.Root(), Enabled: enabled, requestID: header.RequestID}
+			// A saved personal draft can later be shadowed by a project skill.
+			if view == allSkillDefinitions {
+				skills = append(skills, skill)
+				continue
+			}
+			catalog[header.Name] = skill
 			resources[header.Name] = resource
 			paths[header.Name] = corefs.Path(prefix + "/" + rel)
 		}
 	}
-	var skills []Skill
 	for _, skill := range catalog {
-		if includeDisabled || skill.Enabled {
+		if view == managedSkills || skill.Enabled {
 			skills = append(skills, skill)
 		}
 		if !skill.Enabled {
@@ -315,7 +340,8 @@ func parseSkill(body io.Reader) (skillHeader, bool) {
 		if err != nil && !errors.Is(err, io.EOF) {
 			return skillHeader{}, false
 		}
-		if strings.TrimSpace(line) == delimiter {
+		// A YAML block scalar can contain an indented delimiter.
+		if strings.TrimRight(line, " \t\r\n") == delimiter {
 			break
 		}
 		if err != nil {
@@ -333,7 +359,7 @@ func parseSkill(body io.Reader) (skillHeader, bool) {
 		return skillHeader{}, false
 	}
 	result.Name, result.Description = strings.TrimSpace(result.Name), strings.TrimSpace(result.Description)
-	return result, result.Name != "" && len(result.Name) <= 80 && result.Description != "" && len(result.Description) <= 1024
+	return result, result.Name != "" && len(result.Name) <= maxSkillNameBytes && result.Description != "" && len(result.Description) <= maxSkillDescriptionBytes
 }
 
 func readRegularFile(path string, limit int64) ([]byte, error) {

@@ -5,6 +5,8 @@ package cloud
 import (
 	"clara/ent/cloud/conversation"
 	"clara/ent/cloud/delegation"
+	"encoding/json"
+	"encoding/json/jsontext"
 	"fmt"
 	"strings"
 
@@ -25,6 +27,10 @@ type Delegation struct {
 	CallID string `json:"call_id,omitempty"`
 	// RequestHash holds the value of the "request_hash" field.
 	RequestHash string `json:"request_hash,omitempty"`
+	// Assignment holds the value of the "assignment" field.
+	Assignment jsontext.Value `json:"assignment,omitempty"`
+	// SupersededBy holds the value of the "superseded_by" field.
+	SupersededBy string `json:"superseded_by,omitempty"`
 	// TargetID holds the value of the "target_id" field.
 	TargetID string `json:"target_id,omitempty"`
 	// TargetTitle holds the value of the "target_title" field.
@@ -51,9 +57,11 @@ type Delegation struct {
 type DelegationEdges struct {
 	// SourceAgent holds the value of the source_agent edge.
 	SourceAgent *Conversation `json:"source_agent,omitempty"`
+	// Reports holds the value of the reports edge.
+	Reports []*DelegationReport `json:"reports,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [1]bool
+	loadedTypes [2]bool
 }
 
 // SourceAgentOrErr returns the SourceAgent value or an error if the edge
@@ -67,14 +75,25 @@ func (e DelegationEdges) SourceAgentOrErr() (*Conversation, error) {
 	return nil, &NotLoadedError{edge: "source_agent"}
 }
 
+// ReportsOrErr returns the Reports value or an error if the edge
+// was not loaded in eager-loading.
+func (e DelegationEdges) ReportsOrErr() ([]*DelegationReport, error) {
+	if e.loadedTypes[1] {
+		return e.Reports, nil
+	}
+	return nil, &NotLoadedError{edge: "reports"}
+}
+
 // scanValues returns the types for scanning values from sql.Rows.
 func (*Delegation) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case delegation.FieldAssignment:
+			values[i] = new([]byte)
 		case delegation.FieldCreatedAt, delegation.FieldFinishedAt:
 			values[i] = new(sql.NullInt64)
-		case delegation.FieldID, delegation.FieldSourceAgentID, delegation.FieldSourceRunID, delegation.FieldCallID, delegation.FieldRequestHash, delegation.FieldTargetID, delegation.FieldTargetTitle, delegation.FieldMessageID, delegation.FieldTurnID, delegation.FieldStatus, delegation.FieldResult:
+		case delegation.FieldID, delegation.FieldSourceAgentID, delegation.FieldSourceRunID, delegation.FieldCallID, delegation.FieldRequestHash, delegation.FieldSupersededBy, delegation.FieldTargetID, delegation.FieldTargetTitle, delegation.FieldMessageID, delegation.FieldTurnID, delegation.FieldStatus, delegation.FieldResult:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -120,6 +139,20 @@ func (_m *Delegation) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field request_hash", values[i])
 			} else if value.Valid {
 				_m.RequestHash = value.String
+			}
+		case delegation.FieldAssignment:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field assignment", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.Assignment); err != nil {
+					return fmt.Errorf("unmarshal field assignment: %w", err)
+				}
+			}
+		case delegation.FieldSupersededBy:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field superseded_by", values[i])
+			} else if value.Valid {
+				_m.SupersededBy = value.String
 			}
 		case delegation.FieldTargetID:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -187,6 +220,11 @@ func (_m *Delegation) QuerySourceAgent() *ConversationQuery {
 	return NewDelegationClient(_m.config).QuerySourceAgent(_m)
 }
 
+// QueryReports queries the "reports" edge of the Delegation entity.
+func (_m *Delegation) QueryReports() *DelegationReportQuery {
+	return NewDelegationClient(_m.config).QueryReports(_m)
+}
+
 // Update returns a builder for updating this Delegation.
 // Note that you need to call Delegation.Unwrap() before calling this method if this Delegation
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -221,6 +259,12 @@ func (_m *Delegation) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("request_hash=")
 	builder.WriteString(_m.RequestHash)
+	builder.WriteString(", ")
+	builder.WriteString("assignment=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Assignment))
+	builder.WriteString(", ")
+	builder.WriteString("superseded_by=")
+	builder.WriteString(_m.SupersededBy)
 	builder.WriteString(", ")
 	builder.WriteString("target_id=")
 	builder.WriteString(_m.TargetID)

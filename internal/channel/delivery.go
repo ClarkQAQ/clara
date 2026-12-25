@@ -16,6 +16,7 @@ import (
 	"clara/ent/cloud/run"
 	"clara/ent/cloud/turninput"
 	"clara/internal/agent"
+	"clara/internal/apperror"
 	"clara/internal/billing"
 	"clara/internal/channel/wire"
 	store "clara/internal/store/cloud"
@@ -24,7 +25,12 @@ import (
 const channelDeliveryTimeout = 30 * time.Second
 
 func setDeliveryState(ctx context.Context, tx *ent.Tx, row *ent.ChannelDelivery, state string) (bool, error) {
-	count, err := tx.ChannelDelivery.Update().Where(channeldelivery.IDEQ(row.ID), channeldelivery.StateEQ(row.State)).SetState(state).Save(ctx)
+	update := tx.ChannelDelivery.Update().Where(channeldelivery.IDEQ(row.ID), channeldelivery.StateEQ(row.State),
+		channeldelivery.InterruptionEQ(row.Interruption)).SetState(state)
+	if state == "interrupted" {
+		update.AddInterruption(1)
+	}
+	count, err := update.Save(ctx)
 	if err != nil || count == 0 {
 		return false, err
 	}
@@ -34,14 +40,29 @@ func setDeliveryState(ctx context.Context, tx *ent.Tx, row *ent.ChannelDelivery,
 	return true, err
 }
 
-func cancelDeliveries(ctx context.Context, tx *ent.Tx, bindingID string) error {
+func (s *Service) cancelDeliveries(ctx context.Context, tx *ent.Tx, bindingID string) error {
 	rows, err := tx.ChannelDelivery.Query().Where(channeldelivery.BindingIDEQ(bindingID), channeldelivery.StateIn("pending", "interrupted")).
 		Order(channeldelivery.BySequence()).All(ctx)
 	if err != nil {
 		return err
 	}
 	for _, row := range rows {
-		if _, err := setDeliveryState(ctx, tx, row, "canceled"); err != nil {
+		updated, err := setDeliveryState(ctx, tx, row, "canceled")
+		if err != nil {
+			return err
+		}
+		if !updated || row.MessageID == "" {
+			continue
+		}
+		owner, err := deliveryConversation(ctx, tx.Client(), row)
+		if ent.IsNotFound(err) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if _, err := s.database.AppendTimeline(ctx, tx, store.TimelineEvent{ConversationID: owner, TurnID: row.TurnID,
+			Kind: "message", Body: row.MessageID, CreatedAt: time.Now().UnixMilli()}); err != nil {
 			return err
 		}
 	}
@@ -350,6 +371,22 @@ func (s *Service) Retry(ctx context.Context, account, conversation, turn string,
 	if len(messages) > 0 {
 		target = messages[0]
 	}
+	return s.resolveDelivery(ctx, account, conversation, turn, target, "", 0, false)
+}
+
+// ResolveDelivery applies an action only to the displayed interruption.
+func (s *Service) ResolveDelivery(ctx context.Context, account, conversation, turn, target, batch string, revision int64, confirm bool) error {
+	if target == "" || batch == "" || revision < 0 {
+		return agent.ErrInvalid
+	}
+	return s.resolveDelivery(ctx, account, conversation, turn, target, batch, revision, confirm)
+}
+
+func (s *Service) resolveDelivery(ctx context.Context, account, conversation, turn, target, batch string, revision int64, confirm bool) error {
+	state, eventKind := "pending", "channel.retry"
+	if confirm {
+		state, eventKind = "confirmed", "channel.confirmed"
+	}
 	return s.database.Write(ctx, func(tx *ent.Tx) error {
 		value, err := s.database.LockConversation(ctx, tx, conversation)
 		if err != nil {
@@ -372,6 +409,9 @@ func (s *Service) Retry(ctx context.Context, account, conversation, turn string,
 			return &ent.NotFoundError{}
 		}
 		query := tx.ChannelDelivery.Query().Where(channeldelivery.TurnIDEQ(turn), channeldelivery.StateEQ("interrupted"))
+		if batch != "" {
+			query.Where(channeldelivery.IDEQ(batch), channeldelivery.InterruptionEQ(revision))
+		}
 		deliveryTarget := target
 		if target != "" {
 			row, err := tx.Message.Query().Where(message.KeyEQ(target), message.ConversationIDEQ(conversation), message.TurnIDEQ(turn)).
@@ -379,7 +419,7 @@ func (s *Service) Retry(ctx context.Context, account, conversation, turn string,
 			if err != nil && !ent.IsNotFound(err) {
 				return err
 			}
-			if row == nil && turn == "" {
+			if row == nil && (turn == "" || batch != "") {
 				return &ent.NotFoundError{}
 			}
 			if row != nil && row.SendKey != "" {
@@ -398,31 +438,37 @@ func (s *Service) Retry(ctx context.Context, account, conversation, turn string,
 		for _, row := range rows {
 			bindingIDs = append(bindingIDs, row.BindingID)
 		}
-		bindings, err := s.bindingForUpdate(tx).Where(channelbinding.IDIn(bindingIDs...), channelbinding.AccountIDEQ(account), channelbinding.EnabledEQ(true)).
+		bindings, err := s.bindingForUpdate(tx).Where(channelbinding.IDIn(bindingIDs...), channelbinding.AccountIDEQ(account)).
 			Order(channelbinding.ByID()).All(ctx)
 		if err != nil {
 			return err
 		}
-		credentials := make(map[string][]byte, len(bindings))
+		routes := make(map[string]*ent.ChannelBinding, len(bindings))
 		for _, binding := range bindings {
-			credentials[binding.ID] = binding.Credential
+			routes[binding.ID] = binding
 		}
-		retried := false
+		resolved := false
 		for _, row := range rows {
-			credential, ok := credentials[row.BindingID]
-			if !ok || !bytes.Equal(credential, row.Credential) {
+			route := routes[row.BindingID]
+			if route == nil || !bytes.Equal(route.Credential, row.Credential) {
 				continue
 			}
-			updated, err := setDeliveryState(ctx, tx, row, "pending")
+			if !confirm && !route.Enabled {
+				if batch != "" {
+					return apperror.Wrap(agent.ErrInvalid, "delivery_channel_disabled", "Enable this channel before resending", nil)
+				}
+				continue
+			}
+			updated, err := setDeliveryState(ctx, tx, row, state)
 			if err != nil {
 				return err
 			}
 			if updated {
-				retried = true
+				resolved = true
 				s.database.NotifyChannelOutboxAfterCommit(tx, row.BindingID)
 			}
 		}
-		if !retried {
+		if !resolved {
 			return &ent.NotFoundError{}
 		}
 		now := time.Now().UnixMilli()
@@ -430,7 +476,7 @@ func (s *Service) Retry(ctx context.Context, account, conversation, turn string,
 			Kind: "message", Body: deliveryTarget, CreatedAt: now}); err != nil {
 			return err
 		}
-		_, err = s.database.AppendTimeline(ctx, tx, store.TimelineEvent{ConversationID: conversation, TurnID: turn, Kind: "channel.retry", CreatedAt: now})
+		_, err = s.database.AppendTimeline(ctx, tx, store.TimelineEvent{ConversationID: conversation, TurnID: turn, Kind: eventKind, Body: batch, CreatedAt: now})
 		return err
 	})
 }

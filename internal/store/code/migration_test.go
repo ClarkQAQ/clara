@@ -49,11 +49,11 @@ func TestMigrateLegacySQLiteSessions(t *testing.T) {
 	}
 	items, err := ListPage(ctx, home, "", nil)
 	if err != nil || len(items) != 2 || items[0].ID != childID || items[1].ID != parentID ||
-		items[0].Parent != parentID || !items[1].Updated.Equal(updated) {
+		items[0].Questions != nil || items[0].Parent != parentID || !items[1].Updated.Equal(updated) {
 		t.Fatalf("migrated listing = %+v, %v", items, err)
 	}
 	search, err := Search(ctx, home, cwd, "", appwire.SearchQuery{Scope: "project", Query: "shared prompt"})
-	if err != nil || len(search.Matches) != 2 || search.Matches[0].SessionID != childID || search.Matches[1].SessionID != parentID {
+	if err != nil || len(search.Matches) != 2 || !search.IncompleteHistory || search.Matches[0].Coverage != "unknown" || search.Matches[0].SessionID != childID || search.Matches[1].SessionID != parentID {
 		t.Fatalf("migrated search = %+v, %v", search, err)
 	}
 	var version int
@@ -137,4 +137,71 @@ func fixtureJSON(t *testing.T, value any) []byte {
 		t.Fatal(err)
 	}
 	return body
+}
+
+func TestArchiveAcrossLegacyWriterRoundTrip(t *testing.T) {
+	ctx, home := t.Context(), t.TempDir()
+	const id, project = "session_compat", "/project"
+	meta := Meta{ID: id, Project: project, Cwd: project, FirstPrompt: "marker old"}
+	state := core.State{ID: id}
+	// A legacy writer knows only the original columns and display transcript.
+	legacyWrite := func(db *sql.DB, position int, turn Turn) {
+		t.Helper()
+		state.Revision++
+		state.Messages = []model.Message{model.NewUserMessage(turn.Prompt)}
+		if _, err := db.ExecContext(ctx, `INSERT INTO sessions (id,project,cwd,updated_key,metadata,checkpoint)
+			VALUES (?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET metadata=excluded.metadata,checkpoint=excluded.checkpoint`,
+			id, project, project, meta.Updated.Format(updatedKey), fixtureJSON(t, meta), fixtureJSON(t, checkpoint{State: state})); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.ExecContext(ctx, "INSERT INTO turns (id,before_messages,transcript) VALUES (?,?,?)", turn.ID, []byte("[]"), fixtureJSON(t, turn)); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.ExecContext(ctx, "INSERT INTO session_turns (session_id,position,turn_id) VALUES (?,?,?)", id, position, turn.ID); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	legacyWrite(legacySessionFixture(t, home), 0, Turn{ID: "run_a", Prompt: meta.FirstPrompt})
+	s, err := Open(home, id, project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	state.ActiveRun = "run_b"
+	state.Messages = append(state.Messages, model.NewUserMessage(strings.Repeat("文", 90000)+"marker new"))
+	saveArchiveState(t, s, &state)
+	state.ActiveRun = ""
+	saveArchiveState(t, s, &state)
+	anchor, err := s.LatestUserMessage(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	db := openFixtureDatabase(t, home)
+	var oldDisplay []byte
+	if err := db.QueryRowContext(ctx, `SELECT t.transcript FROM session_turns st JOIN turns t ON t.id=st.turn_id WHERE st.session_id=? AND st.position=1`, id).Scan(&oldDisplay); err != nil || strings.Contains(string(oldDisplay), "marker new") {
+		t.Fatalf("legacy display read: %v", err)
+	}
+	legacyWrite(db, 2, Turn{ID: "run_c", Prompt: "Follow-up", Cells: []Cell{{Kind: "assistant", Text: "marker clipped" + displayTruncatedSuffix}}})
+	reopened, err := Open(home, id, project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Close()
+	for range 2 {
+		page, err := reopened.Search(ctx, appwire.SearchQuery{Query: "marker", Occurrences: true})
+		if err != nil || !page.IncompleteHistory || len(page.Matches) != 3 || page.Matches[0].Coverage != "truncated" ||
+			page.Matches[1].Coverage != "complete" || page.Matches[1].Sequence != anchor.Sequence || page.Matches[2].Coverage != "unknown" {
+			t.Fatalf("legacy round trip: %+v, %v", page, err)
+		}
+		if got := readOriginal(t, reopened, page.Matches[1].Position()).Message.Text; got != "marker new" {
+			t.Fatalf("original tail: %q", got)
+		}
+	}
 }

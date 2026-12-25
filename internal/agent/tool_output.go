@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"strings"
 
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/tooloutput"
@@ -31,6 +32,9 @@ func (o conversationOutputs) Put(ctx context.Context, text string) (string, erro
 }
 
 func (o conversationOutputs) Get(ctx context.Context, ref string) (string, error) {
+	if strings.HasPrefix(ref, reportOutputPrefix) {
+		return readReportOutput(ctx, o.db.Client, o.conversation, ref)
+	}
 	row, err := o.db.ToolOutput.Query().Where(tooloutput.IDEQ(ref), tooloutput.ConversationIDEQ(o.conversation)).
 		Only(store.WithoutDebugLogging(ctx))
 	if ent.IsNotFound(err) {

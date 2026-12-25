@@ -17,6 +17,7 @@ Use web_fetch if opening an original source would help you verify a result.
 Use message_send for anything genuinely worth the user's attention. Choose a suitable available channel and use Web if there is no better destination.
 {{end}}
 Use report_tick if you want to show a short result in the run history, record the IDs of follows you actually checked, or request an earlier heartbeat. Put routine check results and timestamps, temporary status, and recaps of completed actions in the run summary.
+For an extra early review that only depends on new user messages in this personal chat, set only_if_new_messages with next_after_seconds. Leave it off for promised check-ins, deadlines, external sources and follows. The regular heartbeat still runs.
 
 You may review, add, or remove new-chat greetings in local:///GREETINGS.txt when the user's preferences or recent feedback suggest a useful change. Keep existing greetings that still fit and skip this work when there is no reason to update them.
 

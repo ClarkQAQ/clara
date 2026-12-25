@@ -39,6 +39,8 @@ type ChannelDelivery struct {
 	Files jsontext.Value `json:"files,omitempty"`
 	// Progress holds the value of the "progress" field.
 	Progress int64 `json:"progress,omitempty"`
+	// Interruption holds the value of the "interruption" field.
+	Interruption int64 `json:"interruption,omitempty"`
 	// Sequence holds the value of the "sequence" field.
 	Sequence     int64 `json:"sequence,omitempty"`
 	selectValues sql.SelectValues
@@ -51,7 +53,7 @@ func (*ChannelDelivery) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case channeldelivery.FieldCredential, channeldelivery.FieldMetadata, channeldelivery.FieldFiles:
 			values[i] = new([]byte)
-		case channeldelivery.FieldProgress, channeldelivery.FieldSequence:
+		case channeldelivery.FieldProgress, channeldelivery.FieldInterruption, channeldelivery.FieldSequence:
 			values[i] = new(sql.NullInt64)
 		case channeldelivery.FieldID, channeldelivery.FieldTurnID, channeldelivery.FieldMessageID, channeldelivery.FieldBindingID, channeldelivery.FieldBody, channeldelivery.FieldReplyKey, channeldelivery.FieldState:
 			values[i] = new(sql.NullString)
@@ -140,6 +142,12 @@ func (_m *ChannelDelivery) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Progress = value.Int64
 			}
+		case channeldelivery.FieldInterruption:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field interruption", values[i])
+			} else if value.Valid {
+				_m.Interruption = value.Int64
+			}
 		case channeldelivery.FieldSequence:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
 				return fmt.Errorf("unexpected type %T for field sequence", values[i])
@@ -210,6 +218,9 @@ func (_m *ChannelDelivery) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("progress=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Progress))
+	builder.WriteString(", ")
+	builder.WriteString("interruption=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Interruption))
 	builder.WriteString(", ")
 	builder.WriteString("sequence=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Sequence))

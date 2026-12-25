@@ -38,6 +38,8 @@ var (
 )
 
 type SendOutput struct {
+	ReportIDs   []string         `json:"report_ids,omitempty" description:"Immutable delegation report IDs covered by this send. Aggregate related results in one batch."`
+	Purpose     string           `json:"purpose,omitempty" enum:"result,attention" description:"Result after verification, or attention for an outstanding decision."`
 	Channel     string           `json:"channel"`
 	Text        string           `json:"text,omitempty"`
 	Attachments []SendAttachment `json:"attachments,omitempty"`
@@ -315,7 +317,7 @@ func (r *ResidentRuntime) sendOutput(ctx context.Context, account, owner, run, c
 				return err
 			}
 			if saved.Body != in.Text || saved.ChannelID != in.Channel || saved.ReplyTo != in.ReplyTo ||
-				!matchingOutputAttachments(attached[result.ID], files) {
+				!matchingOutputAttachments(attached[result.ID], files) || !matchingReportReceipt(saved.DelegationReceipt, in) {
 				return ErrInvalid
 			}
 			result.Status = saved.DeliveryState
@@ -323,6 +325,9 @@ func (r *ResidentRuntime) sendOutput(ctx context.Context, account, owner, run, c
 				result.reference = messageReference(saved)
 			}
 			return nil
+		}
+		if err := linkReportDeliveries(ctx, tx, owner, messageID, in); err != nil {
+			return err
 		}
 		// A previously published message remains replayable after source deletion.
 		if inspectErr != nil {
@@ -398,6 +403,9 @@ func (r *ResidentRuntime) sendOutput(ctx context.Context, account, owner, run, c
 		create := tx.Message.Create().SetKey(result.ID).SetConversationID(owner).SetTurnID(run).
 			SetRole("assistant").SetReplyTo(in.ReplyTo).
 			SetCreatedAt(now()).SetChannelID(in.Channel).SetChannelLabel(label).SetDeliveryState(result.Status)
+		if len(in.ReportIDs) > 0 {
+			create.SetDelegationReceipt([]byte(promptJSON(in.reportReceipt())))
+		}
 		output, err := createMessageBatch(ctx, tx, create, in.Text, files)
 		if err != nil {
 			return err

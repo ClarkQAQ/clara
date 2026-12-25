@@ -2,10 +2,28 @@ package core
 
 import (
 	"context"
+	"errors"
 	"slices"
 
 	"clara/pkg/model"
 )
+
+var ErrOutputTruncated = errors.New("model output was truncated at the length limit; verify prior actions before continuing")
+
+// CompletionError checks the terminal step. Response may contain text from an earlier step.
+func (r *AgentResult) CompletionError() error {
+	if r == nil {
+		return nil
+	}
+	reason := r.Response.FinishReason
+	if len(r.Steps) > 0 {
+		reason = r.Steps[len(r.Steps)-1].FinishReason
+	}
+	if reason == model.FinishReasonLength {
+		return ErrOutputTruncated
+	}
+	return nil
+}
 
 const (
 	Ultra      = "ultra"
@@ -44,7 +62,13 @@ func deferredPart(p StreamPart) bool {
 func (a *streamAttempt) review(ctx context.Context, opts AgentStreamCall, history []Message) error {
 	switch a.response.FinishReason {
 	case model.FinishReasonLength:
-		a.feedback = "The previous output reached its length limit. Split the remaining work into smaller steps and complete the delivery."
+		if a.providerTool {
+			return ErrOutputTruncated
+		}
+		a.feedback = "The unpublished draft reached the length limit. Produce a shorter complete answer or split the remaining work. Reuse earlier tool results. Never repeat committed actions or operations with unknown outcomes."
+		if len(a.rawToolCalls) != 0 {
+			a.feedback += " The incomplete local tool calls in this draft were not executed."
+		}
 	case FinishReasonStop:
 		decision, err := opts.BeforeFinish(ctx, history, a.response.Content.Text())
 		if err != nil {

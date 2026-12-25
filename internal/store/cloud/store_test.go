@@ -264,6 +264,10 @@ func exerciseStore(t *testing.T, cfg Config, wantDialect string) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	store.ChannelDelivery.Create().SetID("batch").SetSequence(1).SetBindingID("binding").SetTurnID("completed").
+		SetCredential([]byte("fixture")).SetReplyKey("").SetBody("reply").SetState("interrupted").SetProgress(1).ExecX(ctx)
+	store.Delegation.Create().SetID("dispatch").SetSourceAgentID("resident").SetSourceRunID("source").SetCallID("call").
+		SetRequestHash("request").SetTargetID("ordinary-1").SetTargetTitle("Work").SetMessageID("input").SetCreatedAt(1).ExecX(ctx)
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -275,6 +279,15 @@ func exerciseStore(t *testing.T, cfg Config, wantDialect string) {
 		"ALTER TABLE managed_models DROP COLUMN active",
 		"ALTER TABLE account_preferences DROP COLUMN locale",
 		"ALTER TABLE account_preferences DROP COLUMN locale_version",
+		"ALTER TABLE channel_deliveries DROP COLUMN interruption",
+		"DROP TABLE delegation_reports",
+		"ALTER TABLE delegations DROP COLUMN assignment",
+		"ALTER TABLE delegations DROP COLUMN superseded_by",
+		"ALTER TABLE messages DROP COLUMN delegation_receipt",
+		"ALTER TABLE resident_agents DROP COLUMN tick_local_sequence",
+		"ALTER TABLE resident_agents DROP COLUMN tick_regular_at",
+		"ALTER TABLE runs DROP COLUMN waiting_device_id",
+		"ALTER TABLE runs DROP COLUMN waiting_device_session",
 	} {
 		if _, err := previous.ExecContext(ctx, statement); err != nil {
 			t.Fatalf("prepare previous schema: %v", errors.Join(err, previous.Close()))
@@ -288,6 +301,18 @@ func exerciseStore(t *testing.T, cfg Config, wantDialect string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = restarted.Close() })
+	batch := restarted.ChannelDelivery.GetX(ctx, "batch")
+	if batch.State != "interrupted" || batch.Progress != 1 || batch.Interruption != 0 {
+		t.Fatalf("interrupted batch after migration: %+v", batch)
+	}
+	dispatch := restarted.Delegation.GetX(ctx, "dispatch")
+	if dispatch.Status != "pending" || dispatch.Assignment != nil || dispatch.SupersededBy != "" || dispatch.QueryReports().ExistX(ctx) {
+		t.Fatalf("legacy dispatch after migration: %+v", dispatch)
+	}
+	queued := restarted.Run.GetX(ctx, "queued")
+	if queued.WaitingDeviceID != "" || queued.WaitingDeviceSession != "" {
+		t.Fatalf("unexpected device wait after migration: %+v", queued)
+	}
 	settings, err := restarted.RequestSetting.Get(ctx, 1)
 	if err != nil || settings.Days != 12 {
 		t.Fatalf("settings after restart: %v (%v)", settings, err)

@@ -43,18 +43,26 @@ type Desktop struct {
 }
 
 type desktopReply struct {
-	done   chan appwire.DesktopResponse
-	stream bool
-	output []byte
+	done        chan appwire.DesktopResponse
+	stream      bool
+	interrupted error
+	incomplete  bool
+	output      []byte
 }
 
 // accept is called under desktopLink.mu. The final offset also detects a
 // missing last chunk even when the command itself returned exit code zero.
 func (r *desktopReply) accept(frame appwire.DesktopResponse) bool {
 	if r.stream {
-		if frame.Offset != int64(len(r.output)) || frame.More && len(frame.Data) == 0 {
-			frame.Code, frame.Error = errs.CodeInternal, "Incomplete desktop command output (stream offset mismatch)."
-		} else if frame.More && frame.Code == "" {
+		invalidChunk := frame.More && (len(frame.Data) == 0 || frame.Code != "")
+		invalidFinal := !frame.More && (len(frame.Data) != 0 || frame.Output != "")
+		if frame.Offset != int64(len(r.output)) || invalidChunk || invalidFinal {
+			frame.Code, frame.Error = errs.CodeInternal, "Incomplete desktop command output (invalid stream frame)."
+			r.incomplete = true
+			if frame.More {
+				r.interrupted = errors.New(frame.Error)
+			}
+		} else if frame.More {
 			r.output = append(r.output, frame.Data...)
 			return false
 		}
@@ -65,12 +73,12 @@ func (r *desktopReply) accept(frame appwire.DesktopResponse) bool {
 }
 
 type desktopLink struct {
-	ctx     context.Context
-	cancel  context.CancelFunc
-	conn    *websocket.Conn
-	session string
-	hello   appwire.DesktopHello
-	verify  func(context.Context) error
+	ctx         context.Context
+	cancel      context.CancelFunc
+	conn        *websocket.Conn
+	id, session string
+	hello       appwire.DesktopHello
+	verify      func(context.Context) error
 
 	mu       sync.Mutex
 	enabled  bool
@@ -162,6 +170,7 @@ func (s *Service) SetDesktopEnabled(ctx context.Context, account, id string, ena
 		if link := s.desktops.lookup(desktopKey{account, id}); link != nil {
 			link.setEnabled(enabled)
 		}
+		s.DB.NotifyAccountActivity(account)
 	}
 	return err
 }
@@ -200,6 +209,7 @@ func (s *Service) register(ctx context.Context, key desktopKey, name string, lin
 	if old != nil {
 		old.cancel()
 	}
+	s.DB.NotifyAccountActivity(key.account)
 	return nil
 }
 
@@ -214,6 +224,7 @@ func (s *Service) disconnect(key desktopKey, link *desktopLink) {
 	delete(h.links, key)
 	now := time.Now().UnixMilli()
 	h.mu.Unlock()
+	s.DB.NotifyAccountActivity(key.account)
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(link.ctx), 2*time.Second)
 	defer cancel()
 	_ = s.DB.Write(ctx, func(tx *ent.Tx) error {
@@ -245,7 +256,7 @@ func (s *Service) ServeDesktop(parent context.Context, login *ent.Session, conn 
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
 	key := desktopKey{login.AccountID, login.ClientID}
-	link := &desktopLink{ctx: ctx, cancel: cancel, conn: conn, session: login.ID, verify: verify, pending: make(map[uint64]*desktopReply)}
+	link := &desktopLink{ctx: ctx, cancel: cancel, conn: conn, id: key.id, session: login.ID, verify: verify, pending: make(map[uint64]*desktopReply)}
 	helloCtx, stop := context.WithTimeout(ctx, 10*time.Second)
 	err := wsjson.Read(helloCtx, conn, &link.hello)
 	stop()
@@ -322,7 +333,8 @@ func (l *desktopLink) setEnabled(enabled bool) {
 	if !enabled {
 		for id, reply := range l.pending {
 			delete(l.pending, id)
-			reply.done <- appwire.DesktopResponse{Output: string(reply.output), Code: errs.CodeCancelled, Error: errPaused.Error()}
+			reply.interrupted = errPaused
+			reply.done <- appwire.DesktopResponse{Output: string(reply.output)}
 		}
 	}
 	_ = l.send(appwire.DesktopRequest{Method: "state", Enabled: enabled})
@@ -331,30 +343,44 @@ func (l *desktopLink) setEnabled(enabled bool) {
 func (l *desktopLink) call(ctx context.Context, request appwire.DesktopRequest) (appwire.DesktopResponse, error) {
 	var empty appwire.DesktopResponse
 	if l.ctx.Err() != nil {
-		return empty, errOffline
+		return empty, desktopFailure(ctx, l.id, DesktopNotDispatched, errOffline)
 	}
 	if err := l.check(ctx); err != nil {
-		return empty, err
+		return empty, desktopFailure(ctx, l.id, DesktopNotDispatched, err)
 	}
+	readOnly := request.Method == "read" || request.Method == "stat" || request.Method == "list"
+	monitor, _ := ctx.Value(monitorKey{}).(*DesktopMonitor)
+	if readOnly || monitor == nil || monitor.OnMutation == nil {
+		return l.dispatch(ctx, request, readOnly)
+	}
+	// Persist intent before the first frame, outside the transport lock.
+	if err := monitor.OnMutation(ctx, true); err != nil {
+		return empty, desktopFailure(ctx, l.id, DesktopNotDispatched, err)
+	}
+	response, err := l.dispatch(ctx, request, false)
+	if detail, ok := apperror.Details(err); ok && detail.Reason == DesktopOutcomeUnknown {
+		return response, err
+	}
+	if saveErr := monitor.OnMutation(context.WithoutCancel(ctx), false); saveErr != nil {
+		return response, desktopFailure(ctx, l.id, DesktopOutcomeUnknown, errors.Join(err, saveErr))
+	}
+	return response, err
+}
+
+func (l *desktopLink) dispatch(ctx context.Context, request appwire.DesktopRequest, readOnly bool) (appwire.DesktopResponse, error) {
+	var empty appwire.DesktopResponse
 	reply := &desktopReply{done: make(chan appwire.DesktopResponse, 1), stream: request.OutputChunks}
 	l.mu.Lock()
 	if !l.enabled {
 		l.mu.Unlock()
-		return empty, errPaused
+		return empty, desktopFailure(ctx, l.id, DesktopPaused, errPaused)
 	}
 	l.sequence++
 	request.ID = l.sequence
 	l.pending[request.ID] = reply
 	l.mu.Unlock()
-	defer func() {
-		l.mu.Lock()
-		defer l.mu.Unlock()
-		if l.pending[request.ID] != nil {
-			delete(l.pending, request.ID)
-			_ = l.send(appwire.DesktopRequest{Method: "cancel", ID: request.ID})
-		}
-	}()
-
+	attempted := false
+	var failure error
 	data := request.Data
 	for {
 		n := min(len(data), appwire.DesktopChunkSize)
@@ -365,30 +391,69 @@ func (l *desktopLink) call(ctx context.Context, request appwire.DesktopRequest) 
 			l.mu.Unlock()
 			break
 		}
-		err := ctx.Err()
-		if err == nil {
-			err = l.send(request)
+		switch {
+		case ctx.Err() != nil:
+			failure = ctx.Err()
+		case l.ctx.Err() != nil:
+			failure = errOffline
+		default:
+			// Write failure cannot prove that no frame reached the connector.
+			attempted = true
+			markDesktopAttempt(ctx)
+			failure = l.send(request)
 		}
 		l.mu.Unlock()
-		if err != nil {
-			return empty, err
-		}
-		if !request.More {
+		if failure != nil || !request.More {
 			break
 		}
 	}
-	select {
-	case response := <-reply.done:
-		if response.Code != "" {
-			return response, errs.New(response.Code, response.Error)
+	var response appwire.DesktopResponse
+	if failure == nil {
+		select {
+		case response = <-reply.done:
+			failure = reply.interrupted
+		case <-l.ctx.Done():
+			failure = errOffline
+		case <-ctx.Done():
+			failure = ctx.Err()
 		}
-		return response, nil
-	case <-l.ctx.Done():
-		l.mu.Lock()
-		empty.Output = string(reply.output)
-		l.mu.Unlock()
-		return empty, errOffline
-	case <-ctx.Done():
-		return empty, ctx.Err()
 	}
+	if failure != nil {
+		// A final acknowledgement already accepted by the reader wins a
+		// simultaneous disconnect. Preserve every accepted byte otherwise.
+		l.mu.Lock()
+		select {
+		case response = <-reply.done:
+			failure = reply.interrupted
+		default:
+			response.Output = string(reply.output)
+			if l.pending[request.ID] != nil {
+				delete(l.pending, request.ID)
+				if attempted && l.ctx.Err() == nil {
+					_ = l.send(appwire.DesktopRequest{Method: "cancel", ID: request.ID})
+				}
+			}
+		}
+		l.mu.Unlock()
+	}
+	if failure != nil {
+		reason := DesktopOutcomeUnknown
+		switch {
+		case !attempted && errors.Is(failure, errPaused):
+			reason = DesktopPaused
+		case !attempted:
+			reason = DesktopNotDispatched
+		case readOnly:
+			reason = DesktopReadIncomplete
+		}
+		return response, desktopFailure(ctx, l.id, reason, failure)
+	}
+	if response.Code != "" {
+		err := errs.New(response.Code, response.Error)
+		if reply.incomplete {
+			return response, desktopFailure(ctx, l.id, DesktopOutputIncomplete, err)
+		}
+		return response, err
+	}
+	return response, nil
 }

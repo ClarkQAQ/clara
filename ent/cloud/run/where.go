@@ -114,6 +114,16 @@ func WakeAt(v int64) predicate.Run {
 	return predicate.Run(sql.FieldEQ(FieldWakeAt, v))
 }
 
+// WaitingDeviceID applies equality check predicate on the "waiting_device_id" field. It's identical to WaitingDeviceIDEQ.
+func WaitingDeviceID(v string) predicate.Run {
+	return predicate.Run(sql.FieldEQ(FieldWaitingDeviceID, v))
+}
+
+// WaitingDeviceSession applies equality check predicate on the "waiting_device_session" field. It's identical to WaitingDeviceSessionEQ.
+func WaitingDeviceSession(v string) predicate.Run {
+	return predicate.Run(sql.FieldEQ(FieldWaitingDeviceSession, v))
+}
+
 // PlanMode applies equality check predicate on the "plan_mode" field. It's identical to PlanModeEQ.
 func PlanMode(v bool) predicate.Run {
 	return predicate.Run(sql.FieldEQ(FieldPlanMode, v))
@@ -657,6 +667,136 @@ func WakeAtLT(v int64) predicate.Run {
 // WakeAtLTE applies the LTE predicate on the "wake_at" field.
 func WakeAtLTE(v int64) predicate.Run {
 	return predicate.Run(sql.FieldLTE(FieldWakeAt, v))
+}
+
+// WaitingDeviceIDEQ applies the EQ predicate on the "waiting_device_id" field.
+func WaitingDeviceIDEQ(v string) predicate.Run {
+	return predicate.Run(sql.FieldEQ(FieldWaitingDeviceID, v))
+}
+
+// WaitingDeviceIDNEQ applies the NEQ predicate on the "waiting_device_id" field.
+func WaitingDeviceIDNEQ(v string) predicate.Run {
+	return predicate.Run(sql.FieldNEQ(FieldWaitingDeviceID, v))
+}
+
+// WaitingDeviceIDIn applies the In predicate on the "waiting_device_id" field.
+func WaitingDeviceIDIn(vs ...string) predicate.Run {
+	return predicate.Run(sql.FieldIn(FieldWaitingDeviceID, vs...))
+}
+
+// WaitingDeviceIDNotIn applies the NotIn predicate on the "waiting_device_id" field.
+func WaitingDeviceIDNotIn(vs ...string) predicate.Run {
+	return predicate.Run(sql.FieldNotIn(FieldWaitingDeviceID, vs...))
+}
+
+// WaitingDeviceIDGT applies the GT predicate on the "waiting_device_id" field.
+func WaitingDeviceIDGT(v string) predicate.Run {
+	return predicate.Run(sql.FieldGT(FieldWaitingDeviceID, v))
+}
+
+// WaitingDeviceIDGTE applies the GTE predicate on the "waiting_device_id" field.
+func WaitingDeviceIDGTE(v string) predicate.Run {
+	return predicate.Run(sql.FieldGTE(FieldWaitingDeviceID, v))
+}
+
+// WaitingDeviceIDLT applies the LT predicate on the "waiting_device_id" field.
+func WaitingDeviceIDLT(v string) predicate.Run {
+	return predicate.Run(sql.FieldLT(FieldWaitingDeviceID, v))
+}
+
+// WaitingDeviceIDLTE applies the LTE predicate on the "waiting_device_id" field.
+func WaitingDeviceIDLTE(v string) predicate.Run {
+	return predicate.Run(sql.FieldLTE(FieldWaitingDeviceID, v))
+}
+
+// WaitingDeviceIDContains applies the Contains predicate on the "waiting_device_id" field.
+func WaitingDeviceIDContains(v string) predicate.Run {
+	return predicate.Run(sql.FieldContains(FieldWaitingDeviceID, v))
+}
+
+// WaitingDeviceIDHasPrefix applies the HasPrefix predicate on the "waiting_device_id" field.
+func WaitingDeviceIDHasPrefix(v string) predicate.Run {
+	return predicate.Run(sql.FieldHasPrefix(FieldWaitingDeviceID, v))
+}
+
+// WaitingDeviceIDHasSuffix applies the HasSuffix predicate on the "waiting_device_id" field.
+func WaitingDeviceIDHasSuffix(v string) predicate.Run {
+	return predicate.Run(sql.FieldHasSuffix(FieldWaitingDeviceID, v))
+}
+
+// WaitingDeviceIDEqualFold applies the EqualFold predicate on the "waiting_device_id" field.
+func WaitingDeviceIDEqualFold(v string) predicate.Run {
+	return predicate.Run(sql.FieldEqualFold(FieldWaitingDeviceID, v))
+}
+
+// WaitingDeviceIDContainsFold applies the ContainsFold predicate on the "waiting_device_id" field.
+func WaitingDeviceIDContainsFold(v string) predicate.Run {
+	return predicate.Run(sql.FieldContainsFold(FieldWaitingDeviceID, v))
+}
+
+// WaitingDeviceSessionEQ applies the EQ predicate on the "waiting_device_session" field.
+func WaitingDeviceSessionEQ(v string) predicate.Run {
+	return predicate.Run(sql.FieldEQ(FieldWaitingDeviceSession, v))
+}
+
+// WaitingDeviceSessionNEQ applies the NEQ predicate on the "waiting_device_session" field.
+func WaitingDeviceSessionNEQ(v string) predicate.Run {
+	return predicate.Run(sql.FieldNEQ(FieldWaitingDeviceSession, v))
+}
+
+// WaitingDeviceSessionIn applies the In predicate on the "waiting_device_session" field.
+func WaitingDeviceSessionIn(vs ...string) predicate.Run {
+	return predicate.Run(sql.FieldIn(FieldWaitingDeviceSession, vs...))
+}
+
+// WaitingDeviceSessionNotIn applies the NotIn predicate on the "waiting_device_session" field.
+func WaitingDeviceSessionNotIn(vs ...string) predicate.Run {
+	return predicate.Run(sql.FieldNotIn(FieldWaitingDeviceSession, vs...))
+}
+
+// WaitingDeviceSessionGT applies the GT predicate on the "waiting_device_session" field.
+func WaitingDeviceSessionGT(v string) predicate.Run {
+	return predicate.Run(sql.FieldGT(FieldWaitingDeviceSession, v))
+}
+
+// WaitingDeviceSessionGTE applies the GTE predicate on the "waiting_device_session" field.
+func WaitingDeviceSessionGTE(v string) predicate.Run {
+	return predicate.Run(sql.FieldGTE(FieldWaitingDeviceSession, v))
+}
+
+// WaitingDeviceSessionLT applies the LT predicate on the "waiting_device_session" field.
+func WaitingDeviceSessionLT(v string) predicate.Run {
+	return predicate.Run(sql.FieldLT(FieldWaitingDeviceSession, v))
+}
+
+// WaitingDeviceSessionLTE applies the LTE predicate on the "waiting_device_session" field.
+func WaitingDeviceSessionLTE(v string) predicate.Run {
+	return predicate.Run(sql.FieldLTE(FieldWaitingDeviceSession, v))
+}
+
+// WaitingDeviceSessionContains applies the Contains predicate on the "waiting_device_session" field.
+func WaitingDeviceSessionContains(v string) predicate.Run {
+	return predicate.Run(sql.FieldContains(FieldWaitingDeviceSession, v))
+}
+
+// WaitingDeviceSessionHasPrefix applies the HasPrefix predicate on the "waiting_device_session" field.
+func WaitingDeviceSessionHasPrefix(v string) predicate.Run {
+	return predicate.Run(sql.FieldHasPrefix(FieldWaitingDeviceSession, v))
+}
+
+// WaitingDeviceSessionHasSuffix applies the HasSuffix predicate on the "waiting_device_session" field.
+func WaitingDeviceSessionHasSuffix(v string) predicate.Run {
+	return predicate.Run(sql.FieldHasSuffix(FieldWaitingDeviceSession, v))
+}
+
+// WaitingDeviceSessionEqualFold applies the EqualFold predicate on the "waiting_device_session" field.
+func WaitingDeviceSessionEqualFold(v string) predicate.Run {
+	return predicate.Run(sql.FieldEqualFold(FieldWaitingDeviceSession, v))
+}
+
+// WaitingDeviceSessionContainsFold applies the ContainsFold predicate on the "waiting_device_session" field.
+func WaitingDeviceSessionContainsFold(v string) predicate.Run {
+	return predicate.Run(sql.FieldContainsFold(FieldWaitingDeviceSession, v))
 }
 
 // PlanModeEQ applies the EQ predicate on the "plan_mode" field.

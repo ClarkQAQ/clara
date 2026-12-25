@@ -14,6 +14,7 @@ import (
 	"clara/internal/agent/prompts"
 	"clara/internal/agentfs"
 	"clara/internal/blob"
+	"clara/internal/device"
 	"clara/internal/relay"
 	store "clara/internal/store/cloud"
 	"clara/pkg/core"
@@ -205,6 +206,7 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 		if err != nil {
 			return requestPrompt{}, err
 		}
+		device.ObserveDesktops(ctx, desktops)
 		for _, d := range desktops {
 			if !d.Enabled || !d.Online {
 				continue

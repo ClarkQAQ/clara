@@ -267,6 +267,8 @@ service CloudService {
   rpc DeleteConversation(DeleteConversationRequest) returns (DeleteConversationResponse);
   // GetTimeline paginates conversation messages, turns, execution events, and queue state.
   rpc GetTimeline(GetTimelineRequest) returns (GetTimelineResponse);
+  // GetWorkflowInputs reads all visible instructions for a selected reply, independent of timeline pagination.
+  rpc GetWorkflowInputs(GetWorkflowInputsRequest) returns (GetWorkflowInputsResponse);
   // SendMessage sends or queues a message in an ordinary conversation or adds it to an active turn.
   rpc SendMessage(SendMessageRequest) returns (SendMessageResponse);
   // RegenerateReply regenerates a reply from a turn or reply message that is currently eligible for retry.
@@ -279,6 +281,8 @@ service CloudService {
   rpc ConfirmInterruptedTurn(ConfirmInterruptedTurnRequest) returns (ConfirmInterruptedTurnResponse);
   // RetryChannelDelivery retries delivery of a turn's reply to an external channel.
   rpc RetryChannelDelivery(RetryChannelDeliveryRequest) returns (RetryChannelDeliveryResponse);
+  // Records user-confirmed receipt of one interrupted batch.
+  rpc ConfirmChannelDelivery(ConfirmChannelDeliveryRequest) returns (ConfirmChannelDeliveryResponse);
   // StopTurn stops an execution turn or context operation in the specified ordinary conversation.
   rpc StopTurn(StopTurnRequest) returns (StopTurnResponse);
   // WatchConversation resumes the conversation timeline event stream after the given event cursor.

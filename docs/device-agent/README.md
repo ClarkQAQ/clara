@@ -42,3 +42,18 @@ Cloud identifies devices by name, platform, shell, home directory and stable ID.
 | `local:///mnt` | Return to the Cloud workspace. |
 
 Replace `ID` with the device ID. Set the working directory with `pwd` to keep subsequent tools on the same host, or supply a URI for a single operation. Use `copy` to transfer files between hosts.
+
+## Recover a disconnected task
+
+A persistent Cloud conversation can wait for an enabled device when the tool batch sent no device request. Cloud releases the worker slot and keeps the task, working directory and original login in its checkpoint. The same login must reconnect and the device and conversation must be active. A new instruction can interrupt the wait. Stopping the task or replacing the login ends the wait. Temporary chats and other modes receive the tool result directly.
+
+Cloud checks the final reply and any received output before deciding how to continue. Request IDs are local to a connection. The connector never replays a command or file change after reconnecting. A heartbeat records an outstanding device change before sending a command or write. If Cloud restarts before all final acknowledgements are saved, check the device and confirm the interruption before another heartbeat can run.
+
+| Tool result | How to proceed |
+| --- | --- |
+| `device_not_dispatched` | The request did not reach the transport. Continue the unsent work on the original device. |
+| `device_outcome_unknown` | A command or write may have run. Check partial output and the device, then acknowledge the interruption. Confirmation alone does not replay the operation. |
+| `device_read_incomplete` | A read was interrupted. Check the missing data before using the result. |
+| `device_output_incomplete` | The command returned a final response with incomplete output. Inspect the original result without repeating the command. |
+| `device_paused` | Re-enable the device to use it. |
+| `device_session_changed` | The waiting task ended because its original login was revoked or replaced. |

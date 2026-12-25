@@ -17,6 +17,8 @@ const states: Record<string, string> = {
 }
 
 const reasons: Record<string, string> = {
+  get foreground_input() { return t('chat.tick.foreground') },
+  get no_new_messages() { return t('chat.tick.unchanged') },
   get model_unavailable() { return t('personal.activity.unavailable') },
   get organization_failed() { return t('personal.activity.failed') },
   get execution_interrupted() { return t('chat.state.interrupted') },
@@ -29,6 +31,7 @@ const reasons: Record<string, string> = {
 const deliveryStates: Record<string, string> = {
   get pending() { return t('chat.delivery.pending') },
   get sending() { return t('chat.delivery.sending') },
+  get confirmed() { return t('chat.delivery.confirmed') },
   get delivered() { return t('chat.delivery.delivered') },
   get read() { return t('chat.delivery.read') },
   get interrupted() { return t('chat.delivery.check') },

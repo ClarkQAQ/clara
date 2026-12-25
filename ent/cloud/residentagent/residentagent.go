@@ -24,6 +24,10 @@ const (
 	FieldTickScheduleBase = "tick_schedule_base"
 	// FieldTickLastFinishedAt holds the string denoting the tick_last_finished_at field in the database.
 	FieldTickLastFinishedAt = "tick_last_finished_at"
+	// FieldTickLocalSequence holds the string denoting the tick_local_sequence field in the database.
+	FieldTickLocalSequence = "tick_local_sequence"
+	// FieldTickRegularAt holds the string denoting the tick_regular_at field in the database.
+	FieldTickRegularAt = "tick_regular_at"
 	// EdgeAccount holds the string denoting the account edge name in mutations.
 	EdgeAccount = "account"
 	// EdgeConversation holds the string denoting the conversation edge name in mutations.
@@ -86,6 +90,8 @@ var Columns = []string{
 	FieldTickNextAt,
 	FieldTickScheduleBase,
 	FieldTickLastFinishedAt,
+	FieldTickLocalSequence,
+	FieldTickRegularAt,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -107,6 +113,10 @@ var (
 	DefaultTickScheduleBase int64
 	// DefaultTickLastFinishedAt holds the default value on creation for the "tick_last_finished_at" field.
 	DefaultTickLastFinishedAt int64
+	// DefaultTickLocalSequence holds the default value on creation for the "tick_local_sequence" field.
+	DefaultTickLocalSequence int64
+	// DefaultTickRegularAt holds the default value on creation for the "tick_regular_at" field.
+	DefaultTickRegularAt int64
 )
 
 // OrderOption defines the ordering options for the ResidentAgent queries.
@@ -145,6 +155,16 @@ func ByTickScheduleBase(opts ...sql.OrderTermOption) OrderOption {
 // ByTickLastFinishedAt orders the results by the tick_last_finished_at field.
 func ByTickLastFinishedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldTickLastFinishedAt, opts...).ToFunc()
+}
+
+// ByTickLocalSequence orders the results by the tick_local_sequence field.
+func ByTickLocalSequence(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTickLocalSequence, opts...).ToFunc()
+}
+
+// ByTickRegularAt orders the results by the tick_regular_at field.
+func ByTickRegularAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTickRegularAt, opts...).ToFunc()
 }
 
 // ByAccountField orders the results by account field.

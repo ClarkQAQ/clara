@@ -38,20 +38,20 @@ func TestTickResidentKeepsInteractiveQueueAndContextSeparate(t *testing.T) {
 	const legacy = "legacy input behind Tick"
 	const automation = "automation event behind Tick"
 	language := &capturedPromptModel{reply: func(ctx context.Context, call model.Call, step int) (model.StreamResponse, error) {
-		if step != 1 {
-			return residentTextStream("private model output"), nil
+		if step == 1 {
+			return residentPartsStream(
+				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "create-memory", ToolCallName: "write",
+					ToolCallInput: `{"path":"local:///mnt/tick-test.md","content":"---\ntype: memory\n---\n\nAn authorized memory."}`},
+				model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
+			), nil
 		}
 		close(entered)
 		select {
 		case <-release:
+			return residentTextStream("private model output"), nil
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		}
-		return residentPartsStream(
-			model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "create-memory", ToolCallName: "write",
-				ToolCallInput: `{"path":"local:///mnt/tick-test.md","content":"---\ntype: memory\n---\n\nAn authorized memory."}`},
-			model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
-		), nil
 	}}
 	s.Model = language
 	type outcome struct {
@@ -411,9 +411,17 @@ func TestReportTickRecordsSummaryFollowAndSchedule(t *testing.T) {
 	if err != nil || !legacy.IsError {
 		t.Fatalf("report_tick accepted a legacy memory argument: %+v, %v", legacy, err)
 	}
+	invalid, err := tool.Run(t.Context(), model.ToolCall{Input: `{"only_if_new_messages":true}`})
+	if err != nil || !invalid.IsError || report.OnlyIfNewMessages {
+		t.Fatalf("conditional check without delay %+v, %v", invalid, err)
+	}
+	early, err := tool.Run(t.Context(), model.ToolCall{Input: `{"next_after_seconds":30,"only_if_new_messages":true}`})
+	if err != nil || early.IsError || !report.OnlyIfNewMessages {
+		t.Fatalf("missing conditional check %+v, %v", early, err)
+	}
 	result, err := tool.Run(t.Context(), model.ToolCall{Input: `{"summary":"Routine checks: no changes.","next_after_seconds":90,"checked_follow_ids":["follow-1"]}`})
 	if err != nil || result.IsError || report.Summary != "Routine checks: no changes." ||
-		report.NextAfter != 90*time.Second || len(report.CheckedFollowIDs) != 1 || report.CheckedFollowIDs[0] != "follow-1" {
+		report.OnlyIfNewMessages || report.NextAfter != 90*time.Second || len(report.CheckedFollowIDs) != 1 || report.CheckedFollowIDs[0] != "follow-1" {
 		t.Fatalf("unexpected heartbeat report: %+v, %v", report, err)
 	}
 }

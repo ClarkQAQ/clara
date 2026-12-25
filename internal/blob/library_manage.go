@@ -80,7 +80,7 @@ func (s *Store) CreateLibraryNode(ctx context.Context, actor, kind, name, parent
 	case "skill":
 		return s.CreateLibrarySkill(ctx, actor, parentID, name)
 	case "folder":
-		return s.createLibraryFolder(ctx, actor, parentID, name, nil)
+		return s.createLibraryFolder(ctx, actor, parentID, name, "", nil)
 	case "memory":
 		out, err := s.CreateLibraryMemory(ctx, actor, parentID, LibraryMemoryFields{Title: strings.TrimSuffix(name, ".md")})
 		return out.Entry, err

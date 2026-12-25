@@ -39,15 +39,19 @@ func (a *app) diffPage(section, offset int) {
 	})
 }
 
-func (a *app) diffRows() []string {
+func (a *app) previewRows() []string {
 	p, v := a.picker, &a.view
 	lines := []string{v.style(bold, truncate(p.title, v.width))}
-	rows := v.messageRows("diff", p.preview)
+	rows := v.messageRows(p.kind, p.preview)
 	height := max(1, v.contentHeight()-2)
 	p.scroll = min(max(0, p.scroll), max(0, len(rows)-height))
 	lines = append(lines, rows[p.scroll:min(len(rows), p.scroll+height)]...)
 	help := "↑/↓ Scroll  Tab Section  n/p Page  Esc Back"
-	if p.more {
+	if p.message != nil {
+		help = "↑/↓ Scroll  ←/→ Message  n/p Page  Esc Results"
+	} else if p.kind == "skill-preview" {
+		help = "↑/↓ Scroll   Enter Save disabled   Esc Back"
+	} else if p.more {
 		help = "More changes · " + help
 	}
 	lines = append(lines, v.style(dim, truncate(a.hints(help), v.width)))
@@ -158,6 +162,9 @@ func (a *app) handleTranscriptPicker(input key) bool {
 	p := a.picker
 	if input.code == "escape" || input.code == "ctrl-c" {
 		a.picker = nil
+		if (p.message != nil || p.kind == "skill-preview") && input.code == "escape" {
+			a.picker = p.previous
+		}
 		if p.kind == "rewind" {
 			a.view.rebuild()
 		}
@@ -177,7 +184,13 @@ func (a *app) handleTranscriptPicker(input key) bool {
 	case "end":
 		p.scroll = int(^uint(0) >> 1)
 	case "left", "right":
-		if p.kind == "rewind" || p.kind == checklistPicker {
+		if p.message != nil {
+			anchor := p.message.Next
+			if input.code == "left" {
+				anchor = p.message.Previous
+			}
+			a.readMessage(p.previous, anchor)
+		} else if p.kind == "rewind" || p.kind == checklistPicker {
 			delta := 1
 			if input.code == "left" {
 				delta = -1
@@ -204,7 +217,14 @@ func (a *app) handleTranscriptPicker(input key) bool {
 			a.diffPage(next, 0)
 		}
 	case "text":
-		if p.kind == "diff" {
+		if p.message != nil {
+			switch input.text {
+			case "n":
+				a.readMessage(p.previous, p.message.Continue)
+			case "p":
+				a.readMessage(p.previous, p.message.Earlier)
+			}
+		} else if p.kind == "diff" {
 			if input.text == "n" && p.more {
 				a.diffPage(p.selected, p.nextOffset)
 			}
@@ -213,7 +233,10 @@ func (a *app) handleTranscriptPicker(input key) bool {
 			}
 		}
 	case "enter":
-		if p.kind == "rewind" {
+		switch p.kind {
+		case "skill-preview":
+			a.saveSkill()
+		case "rewind":
 			index := a.prompts[p.selected].turn
 			turn, err := a.conv.Store.ReadTurn(index)
 			if err != nil {

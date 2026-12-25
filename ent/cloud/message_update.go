@@ -315,6 +315,24 @@ func (_u *MessageUpdate) SetNillableDeliveryState(v *string) *MessageUpdate {
 	return _u
 }
 
+// SetDelegationReceipt sets the "delegation_receipt" field.
+func (_u *MessageUpdate) SetDelegationReceipt(v jsontext.Value) *MessageUpdate {
+	_u.mutation.SetDelegationReceipt(v)
+	return _u
+}
+
+// AppendDelegationReceipt appends value to the "delegation_receipt" field.
+func (_u *MessageUpdate) AppendDelegationReceipt(v jsontext.Value) *MessageUpdate {
+	_u.mutation.AppendDelegationReceipt(v)
+	return _u
+}
+
+// ClearDelegationReceipt clears the value of the "delegation_receipt" field.
+func (_u *MessageUpdate) ClearDelegationReceipt() *MessageUpdate {
+	_u.mutation.ClearDelegationReceipt()
+	return _u
+}
+
 // SetSourceAgentID sets the "source_agent_id" field.
 func (_u *MessageUpdate) SetSourceAgentID(v string) *MessageUpdate {
 	_u.mutation.SetSourceAgentID(v)
@@ -716,6 +734,17 @@ func (_u *MessageUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.DeliveryState(); ok {
 		_spec.SetField(message.FieldDeliveryState, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.DelegationReceipt(); ok {
+		_spec.SetField(message.FieldDelegationReceipt, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedDelegationReceipt(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, message.FieldDelegationReceipt, value)
+		})
+	}
+	if _u.mutation.DelegationReceiptCleared() {
+		_spec.ClearField(message.FieldDelegationReceipt, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.SourceAgentID(); ok {
 		_spec.SetField(message.FieldSourceAgentID, field.TypeString, value)
@@ -1228,6 +1257,24 @@ func (_u *MessageUpdateOne) SetNillableDeliveryState(v *string) *MessageUpdateOn
 	return _u
 }
 
+// SetDelegationReceipt sets the "delegation_receipt" field.
+func (_u *MessageUpdateOne) SetDelegationReceipt(v jsontext.Value) *MessageUpdateOne {
+	_u.mutation.SetDelegationReceipt(v)
+	return _u
+}
+
+// AppendDelegationReceipt appends value to the "delegation_receipt" field.
+func (_u *MessageUpdateOne) AppendDelegationReceipt(v jsontext.Value) *MessageUpdateOne {
+	_u.mutation.AppendDelegationReceipt(v)
+	return _u
+}
+
+// ClearDelegationReceipt clears the value of the "delegation_receipt" field.
+func (_u *MessageUpdateOne) ClearDelegationReceipt() *MessageUpdateOne {
+	_u.mutation.ClearDelegationReceipt()
+	return _u
+}
+
 // SetSourceAgentID sets the "source_agent_id" field.
 func (_u *MessageUpdateOne) SetSourceAgentID(v string) *MessageUpdateOne {
 	_u.mutation.SetSourceAgentID(v)
@@ -1659,6 +1706,17 @@ func (_u *MessageUpdateOne) sqlSave(ctx context.Context) (_node *Message, err er
 	}
 	if value, ok := _u.mutation.DeliveryState(); ok {
 		_spec.SetField(message.FieldDeliveryState, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.DelegationReceipt(); ok {
+		_spec.SetField(message.FieldDelegationReceipt, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedDelegationReceipt(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, message.FieldDelegationReceipt, value)
+		})
+	}
+	if _u.mutation.DelegationReceiptCleared() {
+		_spec.ClearField(message.FieldDelegationReceipt, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.SourceAgentID(); ok {
 		_spec.SetField(message.FieldSourceAgentID, field.TypeString, value)

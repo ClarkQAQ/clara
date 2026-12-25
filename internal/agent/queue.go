@@ -535,10 +535,15 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 			}
 		}
 		if source != nil {
-			if err := tx.Delegation.Create().SetID(source.ID()).SetSourceAgentID(owner).SetSourceRunID(source.Run).
+			create := tx.Delegation.Create().SetID(source.ID()).SetSourceAgentID(owner).SetSourceRunID(source.Run).
 				SetCallID(source.Call).SetRequestHash(source.hash(conversation, raw)).
-				SetTargetID(conversation).SetTargetTitle(c.Title).SetMessageID(result.MessageID).SetCreatedAt(created).Exec(ctx); err != nil {
+				SetTargetID(conversation).SetTargetTitle(c.Title).SetMessageID(result.MessageID).SetCreatedAt(created)
+			if err := s.saveAssignment(ctx, tx, source, c, in.Text, create); err != nil {
 				return err
+			}
+			if source.replacedUnread {
+				// Keep the replacement in the run that held the original input.
+				mode = "steer"
 			}
 			store.MarkChangeAfterCommit(ctx, tx)
 		}

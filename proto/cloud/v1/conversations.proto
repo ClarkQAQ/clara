@@ -179,6 +179,17 @@ message ChatMessage {
   ComposerContent composer_content = 24;
   // Submitted question and answer pairs in original order.
   repeated QuestionReply question_replies = 25;
+  // Present for the first message in an interrupted delivery.
+  DeliveryInterruption interruption = 26;
+}
+
+// A single interrupted batch. Progress counts only adapter acknowledgements.
+message DeliveryInterruption {
+  string batch_id = 1;
+  int64 revision = 2;
+  bool body_sent = 3;
+  int64 files_sent = 4;
+  int64 files_total = 5;
 }
 
 // One response in a submitted group.
@@ -229,6 +240,8 @@ message Turn {
   int64 continue_sequence = 9;
   // Local execution strategy: standard, ultra or persistent.
   string runtime_mode = 10;
+  // Most recent execution start for an interruption awaiting review.
+  int64 confirmation_sequence = 11;
 }
 
 // Summary of a tool call in the timeline.
@@ -299,6 +312,16 @@ message ConversationActivity {
   // Whether automatic title generation is pending.
   bool title_pending = 8;
   bool preview_is_attachment = 9;
+  // Independent of read progress and run status. IDs refer to the original timeline.
+  string pending_plan_id = 10;
+  repeated int64 blocking_questions = 11;
+  repeated int64 async_questions = 12;
+  repeated string interrupted_deliveries = 13;
+  repeated string uncertain_device_turns = 14;
+  // The latest eligible reply was explicitly sent to the web channel.
+  bool explicit_reply = 15;
+  // Latest failed foreground run, cleared by a newer run.
+  string failed_turn_id = 16;
 }
 
 // Gets activity for the current account's persistent conversations.
@@ -494,6 +517,18 @@ message DeleteConversationRequest {
 
 // Confirms that the conversation was deleted.
 message DeleteConversationResponse {}
+
+// Selects a completed reply as the source of a workflow draft.
+message GetWorkflowInputsRequest {
+  // Assistant message ID.
+  string message_id = 1;
+}
+
+// Text inputs from the selected turn.
+message GetWorkflowInputsResponse {
+  // Visible instructions and corrections in chronological order.
+  repeated string inputs = 1;
+}
 
 // Selects a conversation message page using sequence numbers. Use the returned event cursor to subscribe separately.
 message GetTimelineRequest {
@@ -1024,6 +1059,8 @@ message ConfirmInterruptedTurnRequest {
   string id = 1;
   // ID of the interrupted turn to confirm.
   string turn_id = 2;
+  // Echo the displayed execution. Older clients omit this field.
+  optional int64 confirmation_sequence = 3;
 }
 
 // Confirms that the interrupted turn was acknowledged.
@@ -1037,7 +1074,21 @@ message RetryChannelDeliveryRequest {
   string turn_id = 2;
   // ID of the reply to redeliver.
   string message_id = 3;
+  // New clients retry exactly the interruption displayed.
+  string batch_id = 4;
+  int64 revision = 5;
 }
+
+// Records receipt of the entire batch, including all attachments, without resending.
+message ConfirmChannelDeliveryRequest {
+  string id = 1;
+  string turn_id = 2;
+  string message_id = 3;
+  string batch_id = 4;
+  int64 revision = 5;
+}
+
+message ConfirmChannelDeliveryResponse {}
 
 // Confirms that the channel delivery retry request was handled.
 message RetryChannelDeliveryResponse {}

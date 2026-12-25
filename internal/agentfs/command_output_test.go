@@ -8,13 +8,19 @@ import (
 	"testing"
 	"time"
 
+	"clara/internal/apperror"
+	"clara/internal/device"
 	"clara/pkg/core"
 	"clara/pkg/model"
+	"clara/pkg/tool"
 )
 
 type savedCommandOutput struct{ text string }
 
-func (o *savedCommandOutput) Put(_ context.Context, text string) (string, error) {
+func (o *savedCommandOutput) Put(ctx context.Context, text string) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	o.text = text
 	return "command", nil
 }
@@ -42,5 +48,17 @@ func TestCommandIncompleteOutputNeverReportsSuccess(t *testing.T) {
 		if runErr != nil || !result.IsError || strings.HasPrefix(result.Content, "Exit 0") || !strings.Contains(result.Content, "partial") {
 			t.Fatalf("lost partial result: %+v %v", result, runErr)
 		}
+	}
+}
+
+func TestDesktopCommandPagesPartialOutputAfterStop(t *testing.T) {
+	out := &savedCommandOutput{}
+	ctx, cancel := context.WithCancel(core.WithToolLimits(t.Context(), core.ToolLimits{Store: out, OutputBytes: 96}))
+	cancel()
+	command := tool.CommandResult{Output: strings.Repeat("partial", 128)}
+	issue := apperror.Wrap(context.Canceled, device.DesktopOutcomeUnknown, "device_outcome_unknown: stopped", nil)
+	result, err := desktopCommandResult(ctx, command, issue)
+	if err != nil || !result.IsError || !result.Paged || !strings.Contains(result.Content, "read_output") || !strings.Contains(result.Content, device.DesktopOutcomeUnknown) || out.text != issue.Error()+"\n"+command.Output {
+		t.Fatalf("lost command evidence %+v %v", result, err)
 	}
 }

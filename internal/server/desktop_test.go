@@ -232,7 +232,7 @@ func TestDesktopReverseConnection(t *testing.T) {
 		if err := rename("two", "foreign"); connect.CodeOf(err) != connect.CodeNotFound {
 			t.Fatalf("another account's connection: %v", err)
 		}
-		if _, _, err := app.Devices.DesktopFiles("two", d.Id); err == nil {
+		if _, _, err := app.Devices.DesktopFiles(ctx, "two", d.Id); err == nil {
 			t.Fatal("another account accessed files")
 		}
 		root := filepath.ToSlash(t.TempDir())
@@ -240,7 +240,7 @@ func TestDesktopReverseConnection(t *testing.T) {
 			// Directory listings must keep the drive spelling used by the caller.
 			root = "/" + strings.ToLower(root[:1]) + root[1:]
 		}
-		files, closeFiles, err := app.Devices.DesktopFiles("one", d.Id)
+		files, closeFiles, err := app.Devices.DesktopFiles(ctx, "one", d.Id)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -134,7 +134,7 @@ func (h Host) open(ctx context.Context, workspace Workspace, store *session.Stor
 	files := workspace.files()
 	c.items = append(hostPathTools(files.All()), c.command(c.commands.ExecCommand(), "main"), c.command(c.commands.WriteStdin(), "main"),
 		toolapi.GetPlan(c.plan), toolapi.UpdatePlan(c.plan))
-	c.items = append(c.items, c.messageSearch(), toolapi.ReadOutput())
+	c.items = append(c.items, c.messageSearch(), c.messageRead(), toolapi.ReadOutput())
 	webSearch, err := h.Config.WebSearchProvider()
 	if err != nil {
 		return cleanup(err)
@@ -165,15 +165,17 @@ func (h Host) open(ctx context.Context, workspace Workspace, store *session.Stor
 		allowed = append(allowed, tool.Info().Name)
 	}
 	allowed = append(allowed, "image_view", "read_skill", "read_skill_resource")
+	taskHistory := func() []modelapi.Message {
+		c.sessionMu.RLock()
+		defer c.sessionMu.RUnlock()
+		return c.Session.Messages()
+	}
 	c.tasks = manager.Scope(lifetime, "", toolapi.ScopeOptions{
-		AllowedTools: allowed,
-		OnJoin:       c.joining.Store,
-		History: func() []modelapi.Message {
-			c.sessionMu.RLock()
-			defer c.sessionMu.RUnlock()
-			return c.Session.Messages()
-		},
-		Event: c.recordTask,
+		AllowedTools:  allowed,
+		ResolveSource: c.taskSource,
+		OnJoin:        c.joining.Store,
+		History:       taskHistory,
+		Event:         c.recordTask,
 		Usage: func(ctx context.Context, usage modelapi.Usage) error {
 			c.sessionMu.RLock()
 			defer c.sessionMu.RUnlock()
@@ -200,6 +202,8 @@ func (h Host) open(ctx context.Context, workspace Workspace, store *session.Stor
 			configs[name] = core.ACPExternalConfig{Command: executable, Args: args, Cwd: workspace.Cwd, Env: config.Env}
 		}
 		c.external = toolapi.NewACPTaskBackend(configs, h.Config.Tools.TaskConcurrency)
+		c.external.ResolveSource = c.taskSource
+		c.external.History = taskHistory
 		c.external.Event = func(ctx context.Context, e toolapi.TaskEvent) error {
 			e.RuntimeMode = c.Store.Meta().RuntimeMode
 			return c.recordTask(ctx, e)
@@ -404,12 +408,15 @@ func (c *Conversation) call(mode prompt.Mode, review bool, tracked *planRun) cor
 			}
 		}
 		switch part.Type {
+		case modelapi.StreamPartTypeTextDelta, modelapi.StreamPartTypeFinish:
+			c.Store.ObserveReply(part)
 		case modelapi.StreamPartTypeTextStart, modelapi.StreamPartTypeTextEnd, modelapi.StreamPartTypeReasoningStart, modelapi.StreamPartTypeReasoningEnd:
 			return c.Session.Emit(context.Background(), string(part.Type), part)
 		}
 		return nil
 	}
 	call.OnStreamReset = func() error {
+		c.Store.ResetReply()
 		responseStarted = false
 		return nil
 	}

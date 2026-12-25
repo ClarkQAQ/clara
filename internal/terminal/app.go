@@ -264,6 +264,9 @@ func Run(ctx context.Context, options Options) (err error) {
 			if result.compaction != nil {
 				a.view.cell(compactionCell(result.compaction))
 			}
+			if result.search != nil {
+				a.historySearch = *result.search
+			}
 			if result.cloudCommand != "" {
 				a.finishCloudCommand(result)
 			} else if result.err != nil {
@@ -294,9 +297,6 @@ func Run(ctx context.Context, options Options) (err error) {
 					a.implementPlan(result.planSource, result.planID)
 				}
 			} else if result.label != "" || result.compaction != nil {
-				if result.search != nil {
-					a.historySearch = *result.search
-				}
 				if result.label != "" {
 					a.view.message("notice", result.label)
 				}
@@ -982,13 +982,22 @@ func (a *app) pane() layout {
 		if a.picker.kind == "skills" || a.picker.kind == "skill-toggle" {
 			return a.skillPickerLayout()
 		}
-		if a.picker.kind == "diff" {
-			return layout{rows: a.diffRows()}
+		if a.picker.kind == "skill-edit" {
+			return a.skillEditLayout()
+		}
+		if a.picker.kind == "workflow" {
+			return layout{rows: a.workflowRows()}
+		}
+		if a.picker.kind == "diff" || a.picker.message != nil || a.picker.kind == "skill-preview" {
+			return layout{rows: a.previewRows()}
 		}
 		if a.picker.kind == "rewind" {
 			return layout{rows: a.rewindRows()}
 		}
 		help := a.hints("↑/↓ Select   Enter Confirm   Esc Back")
+		if a.picker.kind == "search" {
+			help = a.hints("↑/↓ Select   Enter Open   Esc Back")
+		}
 		return layout{rows: a.picker.rows(p, help)}
 	}
 	if a.question != nil {

@@ -254,8 +254,8 @@ func TestAgentTickFollowsSettleAgainstClaimedRevisions(t *testing.T) {
 	}
 
 	third := requireTickClaim(t, s, "follow-3", status.NextAt)
-	if len(third.input.PendingFollows) != 0 {
-		t.Fatalf("completed triggers remained pending: %+v", third.input.PendingFollows)
+	if len(third.input.PendingFollows) != len(ids) {
+		t.Fatalf("failed Tick consumed pending follows: %+v", third.input.PendingFollows)
 	}
 	result.CheckedFollowIDs = []string{skipped.ID}
 	if err := s.finishAgentTick(ctx, third, result, nil, status.NextAt+1); err != nil {

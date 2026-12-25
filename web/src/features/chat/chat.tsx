@@ -29,6 +29,7 @@ import { ChatMenu, ChatDialogs } from './chat-menu'
 import { useMessageInteractions } from './messages/use-message-interactions'
 import { TimelineRows } from './timeline/timeline-rows'
 import { Composer } from './composer/composer'
+import { matchesItem, pendingItems } from './timeline/pending-items'
 import type { ChatProps } from './chat-props'
 
 export function Chat(props: ChatProps) {
@@ -123,6 +124,38 @@ export function Chat(props: ChatProps) {
     busy: stopping || changingPlan || branching || retrying || locking ||
       !!contextRequest || pendingReactions.size > 0,
     autoBlocked: visible && (!!running || !!speakingMessageId || awayFromLatest || menu || rename || !!reactionMenu || questionOpen),
+  })
+  useLayoutEffect(() => {
+    const target = props.pendingTarget
+    if (!target || !visible || !online || !activity) return
+    if (viewPlans || conversation.locked || conversation.archived || !pendingItems(activity).some(item => matchesItem(item, target))) {
+      props.clearTarget()
+      return
+    }
+    const root = scroll.current?.closest('.chat-layout')
+    if (!root || root.closest('[inert]')) return
+    let control: HTMLElement | null
+    if (target.kind === 'question' || target.kind === 'async') {
+      const sequence = BigInt(target.key)
+      if (!pendingQuestionSequences.has(sequence)) return
+      if (!questions.open.has(sequence)) {
+        questions.setOpen(sequence, true)
+        return
+      }
+      control = root.querySelector(`[data-question-id="${sequence}"] textarea`)
+    } else if (target.kind === 'plan') {
+      if (pendingPlan?.id !== target.key) return
+      control = root.querySelector('.plan-prompt button:enabled')
+    } else {
+      const key = CSS.escape(target.key)
+      control = root.querySelector(target.kind === 'device' ? `[data-review-turn="${key}"]` : `[data-timeline-message="${key}"] .message-channel button`)
+      if (!control && target.kind === 'delivery' && hasOlder && !paging && !historyLoadFailed) readOlder()
+    }
+    if (!control) return
+    if (target.kind === 'delivery' || target.kind === 'plan') jumpToMessage(target.key)
+    control.scrollIntoView({block: 'nearest'})
+    control.focus({preventScroll: true})
+    props.clearTarget()
   })
   const submittedQuestion = useRef<string>(undefined)
   useLayoutEffect(() => {

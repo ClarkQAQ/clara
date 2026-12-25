@@ -8,7 +8,7 @@ export type ClaraReactionState = Pick<ClaraMessageReactionState, 'messageId' | '
 
 export type Timeline = Pick<GetTimelineResponse, 'messages' | 'turns' | 'hasOlder' | 'queue' | 'contextOperations' | 'turnFiles' | 'timelineRevision' | 'retryTurnId' | 'retryMessageId' | 'editableInput' | 'plan' | 'pendingPlan'> & {
   events: Event[]; pendingQuestions: Event[]; planMode?: boolean; playbackEpoch: number; liveTurns: Set<string>; liveMessages: Set<string>
-  connectionEpoch: number; branchAfterMessageSequence?: bigint; oldestPagedSequence?: bigint
+  connectionEpoch: number; branchAfterMessageSequence?: bigint
   feedbackUpdates: ReadonlyMap<string, FeedbackState>
   recoveryPending: boolean
   heartbeatRunning: boolean

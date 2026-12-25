@@ -84,6 +84,11 @@ func RequestHash(v string) predicate.Delegation {
 	return predicate.Delegation(sql.FieldEQ(FieldRequestHash, v))
 }
 
+// SupersededBy applies equality check predicate on the "superseded_by" field. It's identical to SupersededByEQ.
+func SupersededBy(v string) predicate.Delegation {
+	return predicate.Delegation(sql.FieldEQ(FieldSupersededBy, v))
+}
+
 // TargetID applies equality check predicate on the "target_id" field. It's identical to TargetIDEQ.
 func TargetID(v string) predicate.Delegation {
 	return predicate.Delegation(sql.FieldEQ(FieldTargetID, v))
@@ -382,6 +387,81 @@ func RequestHashEqualFold(v string) predicate.Delegation {
 // RequestHashContainsFold applies the ContainsFold predicate on the "request_hash" field.
 func RequestHashContainsFold(v string) predicate.Delegation {
 	return predicate.Delegation(sql.FieldContainsFold(FieldRequestHash, v))
+}
+
+// AssignmentIsNil applies the IsNil predicate on the "assignment" field.
+func AssignmentIsNil() predicate.Delegation {
+	return predicate.Delegation(sql.FieldIsNull(FieldAssignment))
+}
+
+// AssignmentNotNil applies the NotNil predicate on the "assignment" field.
+func AssignmentNotNil() predicate.Delegation {
+	return predicate.Delegation(sql.FieldNotNull(FieldAssignment))
+}
+
+// SupersededByEQ applies the EQ predicate on the "superseded_by" field.
+func SupersededByEQ(v string) predicate.Delegation {
+	return predicate.Delegation(sql.FieldEQ(FieldSupersededBy, v))
+}
+
+// SupersededByNEQ applies the NEQ predicate on the "superseded_by" field.
+func SupersededByNEQ(v string) predicate.Delegation {
+	return predicate.Delegation(sql.FieldNEQ(FieldSupersededBy, v))
+}
+
+// SupersededByIn applies the In predicate on the "superseded_by" field.
+func SupersededByIn(vs ...string) predicate.Delegation {
+	return predicate.Delegation(sql.FieldIn(FieldSupersededBy, vs...))
+}
+
+// SupersededByNotIn applies the NotIn predicate on the "superseded_by" field.
+func SupersededByNotIn(vs ...string) predicate.Delegation {
+	return predicate.Delegation(sql.FieldNotIn(FieldSupersededBy, vs...))
+}
+
+// SupersededByGT applies the GT predicate on the "superseded_by" field.
+func SupersededByGT(v string) predicate.Delegation {
+	return predicate.Delegation(sql.FieldGT(FieldSupersededBy, v))
+}
+
+// SupersededByGTE applies the GTE predicate on the "superseded_by" field.
+func SupersededByGTE(v string) predicate.Delegation {
+	return predicate.Delegation(sql.FieldGTE(FieldSupersededBy, v))
+}
+
+// SupersededByLT applies the LT predicate on the "superseded_by" field.
+func SupersededByLT(v string) predicate.Delegation {
+	return predicate.Delegation(sql.FieldLT(FieldSupersededBy, v))
+}
+
+// SupersededByLTE applies the LTE predicate on the "superseded_by" field.
+func SupersededByLTE(v string) predicate.Delegation {
+	return predicate.Delegation(sql.FieldLTE(FieldSupersededBy, v))
+}
+
+// SupersededByContains applies the Contains predicate on the "superseded_by" field.
+func SupersededByContains(v string) predicate.Delegation {
+	return predicate.Delegation(sql.FieldContains(FieldSupersededBy, v))
+}
+
+// SupersededByHasPrefix applies the HasPrefix predicate on the "superseded_by" field.
+func SupersededByHasPrefix(v string) predicate.Delegation {
+	return predicate.Delegation(sql.FieldHasPrefix(FieldSupersededBy, v))
+}
+
+// SupersededByHasSuffix applies the HasSuffix predicate on the "superseded_by" field.
+func SupersededByHasSuffix(v string) predicate.Delegation {
+	return predicate.Delegation(sql.FieldHasSuffix(FieldSupersededBy, v))
+}
+
+// SupersededByEqualFold applies the EqualFold predicate on the "superseded_by" field.
+func SupersededByEqualFold(v string) predicate.Delegation {
+	return predicate.Delegation(sql.FieldEqualFold(FieldSupersededBy, v))
+}
+
+// SupersededByContainsFold applies the ContainsFold predicate on the "superseded_by" field.
+func SupersededByContainsFold(v string) predicate.Delegation {
+	return predicate.Delegation(sql.FieldContainsFold(FieldSupersededBy, v))
 }
 
 // TargetIDEQ applies the EQ predicate on the "target_id" field.
@@ -869,6 +949,29 @@ func HasSourceAgent() predicate.Delegation {
 func HasSourceAgentWith(preds ...predicate.Conversation) predicate.Delegation {
 	return predicate.Delegation(func(s *sql.Selector) {
 		step := newSourceAgentStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasReports applies the HasEdge predicate on the "reports" edge.
+func HasReports() predicate.Delegation {
+	return predicate.Delegation(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, ReportsTable, ReportsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasReportsWith applies the HasEdge predicate on the "reports" edge with a given conditions (other predicates).
+func HasReportsWith(preds ...predicate.DelegationReport) predicate.Delegation {
+	return predicate.Delegation(func(s *sql.Selector) {
+		step := newReportsStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

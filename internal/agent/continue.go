@@ -307,6 +307,9 @@ func (s *Service) ContinueTurn(ctx context.Context, account, conversation, turn 
 			}
 		}
 		if len(candidate.delegations) > 0 {
+			if err := expireReports(ctx, tx, candidate.delegations); err != nil {
+				return err
+			}
 			count, err := tx.Delegation.Update().Where(delegation.IDIn(candidate.delegations...), delegation.TurnIDEQ(turn), delegation.StatusEQ(string(candidate.run.State))).
 				SetStatus("pending").SetResult("").SetFinishedAt(0).Save(ctx)
 			if err != nil {

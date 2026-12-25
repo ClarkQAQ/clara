@@ -13,6 +13,7 @@ import (
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/conversationplan"
 	"clara/ent/cloud/delegation"
+	report "clara/ent/cloud/delegationreport"
 	"clara/ent/cloud/message"
 	"clara/ent/cloud/residentagent"
 	"clara/ent/cloud/residentevent"
@@ -22,12 +23,15 @@ import (
 	"clara/internal/apperror"
 	store "clara/internal/store/cloud"
 	"clara/pkg/model"
+	"clara/pkg/tool"
 	"clara/pkg/util/id"
 )
 
 type dispatchSource struct {
 	Agent, Run, Call string
 	Approve, Revise  bool
+	Request          assignmentRequest
+	replacedUnread   bool
 }
 
 func (d dispatchSource) ID() string {
@@ -44,24 +48,32 @@ type DispatchReceipt struct {
 }
 
 type DelegationEvent struct {
-	DispatchID       string              `json:"dispatch_id"`
-	ConversationID   string              `json:"conversation_id"`
-	Title            string              `json:"title"`
-	TurnID           string              `json:"turn_id,omitempty"`
-	MessageID        string              `json:"message_id"`
-	Status           string              `json:"status"`
-	Read             bool                `json:"read"`
-	PendingPlan      *managedPlan        `json:"pending_plan,omitempty"`
-	Plan             *managedPlan        `json:"plan,omitempty"`
-	Answer           string              `json:"answer,omitempty"`
-	Error            string              `json:"error,omitempty"`
-	Attachments      []MessageAttachment `json:"attachments,omitempty"`
-	QuestionSequence int64               `json:"question_sequence,omitempty"`
-	Questions        json.RawMessage     `json:"questions,omitempty"`
+	Observations     []tool.TaskObservation `json:"observations,omitempty"`
+	ReportID         string                 `json:"report_id,omitempty"`
+	Revision         int64                  `json:"revision,omitempty"`
+	Review           string                 `json:"review,omitempty"`
+	Conclusion       string                 `json:"conclusion,omitempty"`
+	OutputRef        string                 `json:"output_ref,omitempty"`
+	Unverified       []string               `json:"unverified,omitempty"`
+	DispatchID       string                 `json:"dispatch_id"`
+	ConversationID   string                 `json:"conversation_id"`
+	Title            string                 `json:"title"`
+	TurnID           string                 `json:"turn_id,omitempty"`
+	MessageID        string                 `json:"message_id"`
+	Status           string                 `json:"status"`
+	Read             bool                   `json:"read"`
+	PendingPlan      *managedPlan           `json:"pending_plan,omitempty"`
+	Plan             *managedPlan           `json:"plan,omitempty"`
+	Answer           string                 `json:"answer,omitempty"`
+	Error            string                 `json:"error,omitempty"`
+	Attachments      []MessageAttachment    `json:"attachments,omitempty"`
+	QuestionSequence int64                  `json:"question_sequence,omitempty"`
+	Questions        json.RawMessage        `json:"questions,omitempty"`
 }
 
 func (s *Service) dispatchMessage(ctx context.Context, j job, call string, in manageInput) (DispatchReceipt, error) {
 	source := &dispatchSource{Agent: j.conversation, Run: j.turn, Call: call, Approve: in.Action == "approve_plan", Revise: in.Action == "revise_plan"}
+	source.Request = assignmentRequest{Sources: in.Sources, Acceptance: in.Acceptance, Supersedes: in.Supersedes, Rework: in.Rework}
 	result := DispatchReceipt{ID: source.ID()}
 	if call == "" {
 		return result, ErrInvalid
@@ -101,6 +113,9 @@ func (s *Service) dispatchMessage(ctx context.Context, j job, call string, in ma
 }
 
 func (d dispatchSource) hash(conversation string, raw []byte) string {
+	if !d.Request.empty() {
+		raw = append(append(raw, 0), promptJSON(d.Request)...)
+	}
 	kind := strconv.FormatBool(d.Approve)
 	if d.Revise {
 		kind = "revise"
@@ -188,7 +203,7 @@ func notifyQueuedPlan(ctx context.Context, db *store.Store, tx *ent.Tx, reply *e
 	})
 }
 
-func finishDelegations(ctx context.Context, db *store.Store, tx *ent.Tx, turn, status, answer, detail string, continuationSequence int64) error {
+func finishDelegations(ctx context.Context, db *store.Store, tx *ent.Tx, turn, status, answer, detail string, continuationSequence int64, history ...model.Message) error {
 	rows, err := tx.Delegation.Query().Where(delegation.TurnIDEQ(turn), delegation.StatusEQ("pending")).
 		Order(delegation.ByID()).All(ctx)
 	if err != nil || len(rows) == 0 {
@@ -234,6 +249,12 @@ func finishDelegations(ctx context.Context, db *store.Store, tx *ent.Tx, turn, s
 		}
 		if read {
 			event.Attachments = files
+			for i, msg := range history {
+				if msg.Metadata != nil && msg.Metadata.DispatchMessageID == row.MessageID {
+					event.Observations = tool.ObservedChecks(history[i+1:])
+					break
+				}
+			}
 			if plan != nil && plan.State == planPending {
 				event.PendingPlan = plan
 			} else {
@@ -259,6 +280,43 @@ func finishDelegations(ctx context.Context, db *store.Store, tx *ent.Tx, turn, s
 }
 
 func finishDelegation(ctx context.Context, db *store.Store, tx *ent.Tx, owner string, event DelegationEvent, continuationSequence int64) error {
+	key := event.DispatchID + ":terminal"
+	if continuationSequence > 0 {
+		key += ":" + strconv.FormatInt(continuationSequence, 10)
+	}
+	row, err := tx.Delegation.Get(ctx, event.DispatchID)
+	if err != nil {
+		return err
+	}
+	a, err := decodeAssignment(row)
+	if err != nil {
+		return err
+	}
+	event.ReportID = id.Derive("msg", "delegation_event", key)
+	event.Revision = a.Revision
+	valid, err := assignmentSourcesCurrent(ctx, tx.Client(), owner, a)
+	if err != nil {
+		return err
+	}
+	if valid && a.Revision != 0 && event.Read {
+		target, err := tx.Conversation.Get(ctx, row.TargetID)
+		if err != nil && !ent.IsNotFound(err) {
+			return err
+		}
+		valid = target == nil || target.GroupID == a.Project
+	}
+	if event.Answer != "" {
+		event.OutputRef = reportOutputPrefix + event.ReportID
+	}
+	switch {
+	case !valid || !event.Read || row.SupersededBy != "" || event.Status == "stopped" || event.Status == "canceled" || event.Status == "interrupted" || event.PendingPlan != nil:
+		event.Review = "expired"
+	case len(a.Acceptance) != 0:
+		event.Review = "pending"
+		event.Unverified = a.Acceptance
+	default:
+		event.Review = "recorded"
+	}
 	raw, err := json.Marshal(event)
 	if err != nil {
 		return err
@@ -268,9 +326,8 @@ func finishDelegation(ctx context.Context, db *store.Store, tx *ent.Tx, owner st
 	if err != nil || n == 0 {
 		return err
 	}
-	key := event.DispatchID + ":terminal"
-	if continuationSequence > 0 {
-		key += ":" + strconv.FormatInt(continuationSequence, 10)
+	if err := tx.DelegationReport.Create().SetID(event.ReportID).SetDispatchID(row.ID).SetState(event.Review).Exec(ctx); err != nil {
+		return err
 	}
 	return delegationEvent(ctx, db, tx, key, owner, event)
 }
@@ -282,12 +339,21 @@ func continueDelegations(ctx context.Context, tx *ent.Tx, current *ent.Run) ([]s
 		return nil, false, err
 	}
 	var reopen []string
+	previous := make(map[string]string)
+	obsolete := make(map[string]bool)
 	for _, row := range rows {
 		var result DelegationEvent
 		if err := json.Unmarshal([]byte(row.Result), &result); err != nil || result.DispatchID != row.ID ||
 			result.TurnID != current.ID || result.MessageID != row.MessageID || result.Status != row.Status ||
 			result.ConversationID != current.ConversationID || row.TargetID != current.ConversationID {
 			return nil, false, nil
+		}
+		if row.SupersededBy != "" {
+			previous[row.SupersededBy] = row.ID
+			if result.Read {
+				obsolete[row.ID] = true
+			}
+			continue
 		}
 		if row.Status == "canceled" && !result.Read {
 			_, detail := apperror.Decode(result.Error)
@@ -303,9 +369,30 @@ func continueDelegations(ctx context.Context, tx *ent.Tx, current *ent.Run) ([]s
 		if err != nil || !read {
 			return nil, false, err
 		}
+		a, err := decodeAssignment(row)
+		if err != nil {
+			return nil, false, err
+		}
+		if a.Revision > 0 {
+			chat, err := tx.Conversation.Get(ctx, row.TargetID)
+			if err != nil || chat.GroupID != a.Project {
+				return nil, false, err
+			}
+			valid, err := assignmentSourcesCurrent(ctx, tx.Client(), row.SourceAgentID, a)
+			if err != nil || !valid {
+				return nil, false, err
+			}
+		}
 		reopen = append(reopen, row.ID)
 	}
-	return reopen, true, nil
+	// A checkpoint containing a replaced instruction is only usable when it
+	// also contains the correction that superseded it.
+	for _, active := range reopen {
+		for id := previous[active]; id != ""; id = previous[id] {
+			delete(obsolete, id)
+		}
+	}
+	return reopen, len(obsolete) == 0, nil
 }
 
 func cancelDelegations(ctx context.Context, db *store.Store, tx *ent.Tx, conversation, messageID, detail string) error {
@@ -426,7 +513,30 @@ func recoverDispatches(ctx context.Context, reader *ent.Client, run string, stat
 				continue
 			}
 			var in manageInput
-			if json.Unmarshal([]byte(call.Input), &in) != nil || (in.Action != "send" && in.Action != "approve_plan" && in.Action != "revise_plan") {
+			if json.Unmarshal([]byte(call.Input), &in) != nil {
+				continue
+			}
+			switch in.Action {
+			case "report", "reviews":
+				delete(state.Effects, call.ToolCallID)
+				continue
+			case "review":
+				saved, err := reader.DelegationReport.Query().Where(report.ReviewRunEQ(run), report.ReviewCallEQ(call.ToolCallID)).Only(ctx)
+				if ent.IsNotFound(err) {
+					delete(state.Effects, call.ToolCallID)
+					continue
+				}
+				if err != nil {
+					return err
+				}
+				var review tool.TaskReview
+				if err := json.Unmarshal([]byte(saved.Evidence), &review); err != nil {
+					return err
+				}
+				state.saveToolResult(model.ToolResultPart{ToolCallID: call.ToolCallID, Output: model.ToolResultOutputContentText{Text: promptJSON(reviewNotice{saved.ID, saved.DispatchID, review.Verdict})}})
+				continue
+			}
+			if in.Action != "send" && in.Action != "approve_plan" && in.Action != "revise_plan" {
 				continue
 			}
 			saved, err := reader.Delegation.Query().Where(delegation.SourceRunIDEQ(run), delegation.CallIDEQ(call.ToolCallID)).Only(ctx)

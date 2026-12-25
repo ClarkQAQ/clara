@@ -36,6 +36,9 @@ func (s *Service) clearClaraMessages(ctx context.Context, tx *ent.Tx, chat *ent.
 			return err
 		}
 	}
+	if err := clearDelegationReviews(ctx, tx, conversation); err != nil {
+		return err
+	}
 	if err := preserveClearedClaraInputKeys(ctx, tx, conversation); err != nil {
 		return err
 	}

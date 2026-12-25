@@ -85,6 +85,14 @@ func TestACPPlanModeAfterApproval(t *testing.T) {
 			if err != nil || turn.Prompt != wantPrompt {
 				t.Fatalf("approval prompt = %q, %v", turn.Prompt, err)
 			}
+			anchor, err := c.LatestUserMessage(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			page, err := c.ReadMessages(ctx, appwire.MessageQuery{Anchor: anchor})
+			if err != nil || page.Message.Kind != "plan_approval" || page.Message.Text != appwire.PlanApprovalPrompt {
+				t.Fatalf("approval action = %+v, %v", page, err)
+			}
 		})
 	}
 }

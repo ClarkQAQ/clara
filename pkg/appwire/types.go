@@ -7,6 +7,9 @@ const (
 	Prefix                = "_" + Namespace
 	Capability            = Namespace + "extensions"
 	QuestionCapability    = Namespace + "questionGroups"
+	MessageCapability     = Namespace + "messageHistory"
+	PendingCapability     = Namespace + "pendingSummary"
+	SkillDraftCapability  = Namespace + "skillDraft"
 	QuestionGroup         = Namespace + "questionGroup"
 	QuestionResponse      = Namespace + "questionResponse"
 	PlanCapability        = Namespace + "planWorkflow"
@@ -98,12 +101,13 @@ type SessionPage struct {
 }
 
 type Attachment struct {
-	Hash      string `json:"hash"`
-	Filename  string `json:"filename"`
-	MediaType string `json:"mediaType"`
-	Width     int    `json:"width"`
-	Height    int    `json:"height"`
-	Size      int    `json:"size"`
+	Hash        string `json:"hash"`
+	Filename    string `json:"filename"`
+	MediaType   string `json:"mediaType"`
+	Width       int    `json:"width"`
+	Height      int    `json:"height"`
+	Size        int    `json:"size"`
+	Unavailable bool   `json:"unavailable,omitempty"`
 }
 
 type AttachmentChunk struct {
@@ -149,15 +153,16 @@ type Turn struct {
 }
 
 type History struct {
-	AttachmentRead bool          `json:"attachmentRead,omitempty"`
-	ActiveImages   *TurnImages   `json:"activeImages,omitempty"`
-	Activity       []Cell        `json:"activity,omitempty"`
-	Session        Session       `json:"session"`
-	Turns          []Turn        `json:"turns"`
-	ModelChanges   []ModelChange `json:"modelChanges,omitempty"`
-	Before         int           `json:"before"`
-	Plan           *PlanWorkflow `json:"plan,omitempty"`
-	PendingPlan    *PlanWorkflow `json:"pendingPlan,omitempty"`
+	Pending        *PendingSummary `json:"pending,omitempty"`
+	AttachmentRead bool            `json:"attachmentRead,omitempty"`
+	ActiveImages   *TurnImages     `json:"activeImages,omitempty"`
+	Activity       []Cell          `json:"activity,omitempty"`
+	Session        Session         `json:"session"`
+	Turns          []Turn          `json:"turns"`
+	ModelChanges   []ModelChange   `json:"modelChanges,omitempty"`
+	Before         int             `json:"before"`
+	Plan           *PlanWorkflow   `json:"plan,omitempty"`
+	PendingPlan    *PlanWorkflow   `json:"pendingPlan,omitempty"`
 }
 
 type PlanWorkflow struct {
@@ -200,11 +205,16 @@ type DiffPage struct {
 
 // Request contains the parameters shared by the Clara ACP extension methods.
 type Request struct {
+	RequestID   string              `json:"requestId,omitempty"`
+	TurnIDs     []string            `json:"turnIds,omitempty"`
+	SkillDraft  *SkillDraft         `json:"skillDraft,omitempty"`
+	Enabled     *bool               `json:"enabled,omitempty"`
 	Question    *QuestionSubmission `json:"question,omitempty"`
 	TaskID      string              `json:"taskId,omitempty"`
 	TaskBefore  int64               `json:"taskBefore,omitempty"`
 	TaskAfter   int64               `json:"taskAfter,omitempty"`
 	Search      SearchQuery         `json:"search,omitzero"`
+	Message     MessageQuery        `json:"message,omitzero"`
 	Cwd         string              `json:"cwd,omitempty"`
 	SessionID   string              `json:"sessionId,omitempty"`
 	RunID       string              `json:"runId,omitempty"`

@@ -273,7 +273,7 @@ func TestTransientViewsShareOneBottomBlankLine(t *testing.T) {
 	a.host.Config.TUI.ShowTooltips = &tooltips
 	assertBottom("demo")
 	a.skillsMenu()
-	assertBottom("Enable/Disable Skills")
+	assertBottom("Create from conversation")
 	a.picker = nil
 	assertBottom("Ready")
 }

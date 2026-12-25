@@ -5,7 +5,9 @@ package cloud
 import (
 	"clara/ent/cloud/conversation"
 	"clara/ent/cloud/delegation"
+	"clara/ent/cloud/delegationreport"
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 
@@ -44,6 +46,26 @@ func (_c *DelegationCreate) SetCallID(v string) *DelegationCreate {
 // SetRequestHash sets the "request_hash" field.
 func (_c *DelegationCreate) SetRequestHash(v string) *DelegationCreate {
 	_c.mutation.SetRequestHash(v)
+	return _c
+}
+
+// SetAssignment sets the "assignment" field.
+func (_c *DelegationCreate) SetAssignment(v jsontext.Value) *DelegationCreate {
+	_c.mutation.SetAssignment(v)
+	return _c
+}
+
+// SetSupersededBy sets the "superseded_by" field.
+func (_c *DelegationCreate) SetSupersededBy(v string) *DelegationCreate {
+	_c.mutation.SetSupersededBy(v)
+	return _c
+}
+
+// SetNillableSupersededBy sets the "superseded_by" field if the given value is not nil.
+func (_c *DelegationCreate) SetNillableSupersededBy(v *string) *DelegationCreate {
+	if v != nil {
+		_c.SetSupersededBy(*v)
+	}
 	return _c
 }
 
@@ -138,6 +160,21 @@ func (_c *DelegationCreate) SetSourceAgent(v *Conversation) *DelegationCreate {
 	return _c.SetSourceAgentID(v.ID)
 }
 
+// AddReportIDs adds the "reports" edge to the DelegationReport entity by IDs.
+func (_c *DelegationCreate) AddReportIDs(ids ...string) *DelegationCreate {
+	_c.mutation.AddReportIDs(ids...)
+	return _c
+}
+
+// AddReports adds the "reports" edges to the DelegationReport entity.
+func (_c *DelegationCreate) AddReports(v ...*DelegationReport) *DelegationCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddReportIDs(ids...)
+}
+
 // Mutation returns the DelegationMutation object of the builder.
 func (_c *DelegationCreate) Mutation() *DelegationMutation {
 	return _c.mutation
@@ -173,6 +210,10 @@ func (_c *DelegationCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *DelegationCreate) defaults() {
+	if _, ok := _c.mutation.SupersededBy(); !ok {
+		v := delegation.DefaultSupersededBy
+		_c.mutation.SetSupersededBy(v)
+	}
 	if _, ok := _c.mutation.TurnID(); !ok {
 		v := delegation.DefaultTurnID
 		_c.mutation.SetTurnID(v)
@@ -204,6 +245,9 @@ func (_c *DelegationCreate) check() error {
 	}
 	if _, ok := _c.mutation.RequestHash(); !ok {
 		return &ValidationError{Name: "request_hash", err: errors.New(`cloud: missing required field "Delegation.request_hash"`)}
+	}
+	if _, ok := _c.mutation.SupersededBy(); !ok {
+		return &ValidationError{Name: "superseded_by", err: errors.New(`cloud: missing required field "Delegation.superseded_by"`)}
 	}
 	if _, ok := _c.mutation.TargetID(); !ok {
 		return &ValidationError{Name: "target_id", err: errors.New(`cloud: missing required field "Delegation.target_id"`)}
@@ -285,6 +329,14 @@ func (_c *DelegationCreate) createSpec() (*Delegation, *sqlgraph.CreateSpec) {
 		_spec.SetField(delegation.FieldRequestHash, field.TypeString, value)
 		_node.RequestHash = value
 	}
+	if value, ok := _c.mutation.Assignment(); ok {
+		_spec.SetField(delegation.FieldAssignment, field.TypeJSON, value)
+		_node.Assignment = value
+	}
+	if value, ok := _c.mutation.SupersededBy(); ok {
+		_spec.SetField(delegation.FieldSupersededBy, field.TypeString, value)
+		_node.SupersededBy = value
+	}
 	if value, ok := _c.mutation.TargetID(); ok {
 		_spec.SetField(delegation.FieldTargetID, field.TypeString, value)
 		_node.TargetID = value
@@ -332,6 +384,22 @@ func (_c *DelegationCreate) createSpec() (*Delegation, *sqlgraph.CreateSpec) {
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
 		_node.SourceAgentID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ReportsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   delegation.ReportsTable,
+			Columns: []string{delegation.ReportsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(delegationreport.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
 		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
@@ -431,6 +499,36 @@ func (u *DelegationUpsert) SetRequestHash(v string) *DelegationUpsert {
 // UpdateRequestHash sets the "request_hash" field to the value that was provided on create.
 func (u *DelegationUpsert) UpdateRequestHash() *DelegationUpsert {
 	u.SetExcluded(delegation.FieldRequestHash)
+	return u
+}
+
+// SetAssignment sets the "assignment" field.
+func (u *DelegationUpsert) SetAssignment(v jsontext.Value) *DelegationUpsert {
+	u.Set(delegation.FieldAssignment, v)
+	return u
+}
+
+// UpdateAssignment sets the "assignment" field to the value that was provided on create.
+func (u *DelegationUpsert) UpdateAssignment() *DelegationUpsert {
+	u.SetExcluded(delegation.FieldAssignment)
+	return u
+}
+
+// ClearAssignment clears the value of the "assignment" field.
+func (u *DelegationUpsert) ClearAssignment() *DelegationUpsert {
+	u.SetNull(delegation.FieldAssignment)
+	return u
+}
+
+// SetSupersededBy sets the "superseded_by" field.
+func (u *DelegationUpsert) SetSupersededBy(v string) *DelegationUpsert {
+	u.Set(delegation.FieldSupersededBy, v)
+	return u
+}
+
+// UpdateSupersededBy sets the "superseded_by" field to the value that was provided on create.
+func (u *DelegationUpsert) UpdateSupersededBy() *DelegationUpsert {
+	u.SetExcluded(delegation.FieldSupersededBy)
 	return u
 }
 
@@ -643,6 +741,41 @@ func (u *DelegationUpsertOne) SetRequestHash(v string) *DelegationUpsertOne {
 func (u *DelegationUpsertOne) UpdateRequestHash() *DelegationUpsertOne {
 	return u.Update(func(s *DelegationUpsert) {
 		s.UpdateRequestHash()
+	})
+}
+
+// SetAssignment sets the "assignment" field.
+func (u *DelegationUpsertOne) SetAssignment(v jsontext.Value) *DelegationUpsertOne {
+	return u.Update(func(s *DelegationUpsert) {
+		s.SetAssignment(v)
+	})
+}
+
+// UpdateAssignment sets the "assignment" field to the value that was provided on create.
+func (u *DelegationUpsertOne) UpdateAssignment() *DelegationUpsertOne {
+	return u.Update(func(s *DelegationUpsert) {
+		s.UpdateAssignment()
+	})
+}
+
+// ClearAssignment clears the value of the "assignment" field.
+func (u *DelegationUpsertOne) ClearAssignment() *DelegationUpsertOne {
+	return u.Update(func(s *DelegationUpsert) {
+		s.ClearAssignment()
+	})
+}
+
+// SetSupersededBy sets the "superseded_by" field.
+func (u *DelegationUpsertOne) SetSupersededBy(v string) *DelegationUpsertOne {
+	return u.Update(func(s *DelegationUpsert) {
+		s.SetSupersededBy(v)
+	})
+}
+
+// UpdateSupersededBy sets the "superseded_by" field to the value that was provided on create.
+func (u *DelegationUpsertOne) UpdateSupersededBy() *DelegationUpsertOne {
+	return u.Update(func(s *DelegationUpsert) {
+		s.UpdateSupersededBy()
 	})
 }
 
@@ -1040,6 +1173,41 @@ func (u *DelegationUpsertBulk) SetRequestHash(v string) *DelegationUpsertBulk {
 func (u *DelegationUpsertBulk) UpdateRequestHash() *DelegationUpsertBulk {
 	return u.Update(func(s *DelegationUpsert) {
 		s.UpdateRequestHash()
+	})
+}
+
+// SetAssignment sets the "assignment" field.
+func (u *DelegationUpsertBulk) SetAssignment(v jsontext.Value) *DelegationUpsertBulk {
+	return u.Update(func(s *DelegationUpsert) {
+		s.SetAssignment(v)
+	})
+}
+
+// UpdateAssignment sets the "assignment" field to the value that was provided on create.
+func (u *DelegationUpsertBulk) UpdateAssignment() *DelegationUpsertBulk {
+	return u.Update(func(s *DelegationUpsert) {
+		s.UpdateAssignment()
+	})
+}
+
+// ClearAssignment clears the value of the "assignment" field.
+func (u *DelegationUpsertBulk) ClearAssignment() *DelegationUpsertBulk {
+	return u.Update(func(s *DelegationUpsert) {
+		s.ClearAssignment()
+	})
+}
+
+// SetSupersededBy sets the "superseded_by" field.
+func (u *DelegationUpsertBulk) SetSupersededBy(v string) *DelegationUpsertBulk {
+	return u.Update(func(s *DelegationUpsert) {
+		s.SetSupersededBy(v)
+	})
+}
+
+// UpdateSupersededBy sets the "superseded_by" field to the value that was provided on create.
+func (u *DelegationUpsertBulk) UpdateSupersededBy() *DelegationUpsertBulk {
+	return u.Update(func(s *DelegationUpsert) {
+		s.UpdateSupersededBy()
 	})
 }
 

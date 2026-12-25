@@ -139,6 +139,7 @@ func (r *Run) queue(message model.Message, follow bool) error {
 	metadata := &model.MessageMetadata{Kind: "steering", TurnID: r.ID}
 	if message.Metadata != nil {
 		metadata.QuestionID = message.Metadata.QuestionID
+		metadata.TaskRevision = message.Metadata.TaskRevision
 	}
 	if message.Metadata != nil && message.Metadata.PlanMode != nil {
 		metadata.PlanMode = new(*message.Metadata.PlanMode)
@@ -522,7 +523,7 @@ func (s *Session) execute(ctx context.Context, run *Run, call AgentStreamCall) {
 		return nil
 	}
 	result, err := s.engine.Stream(ctx, call)
-	err = errors.Join(err, queueErr)
+	err = errors.Join(err, queueErr, result.CompletionError())
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	run.sealed = true

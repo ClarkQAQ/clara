@@ -84,6 +84,16 @@ func TickLastFinishedAt(v int64) predicate.ResidentAgent {
 	return predicate.ResidentAgent(sql.FieldEQ(FieldTickLastFinishedAt, v))
 }
 
+// TickLocalSequence applies equality check predicate on the "tick_local_sequence" field. It's identical to TickLocalSequenceEQ.
+func TickLocalSequence(v int64) predicate.ResidentAgent {
+	return predicate.ResidentAgent(sql.FieldEQ(FieldTickLocalSequence, v))
+}
+
+// TickRegularAt applies equality check predicate on the "tick_regular_at" field. It's identical to TickRegularAtEQ.
+func TickRegularAt(v int64) predicate.ResidentAgent {
+	return predicate.ResidentAgent(sql.FieldEQ(FieldTickRegularAt, v))
+}
+
 // ConversationIDEQ applies the EQ predicate on the "conversation_id" field.
 func ConversationIDEQ(v string) predicate.ResidentAgent {
 	return predicate.ResidentAgent(sql.FieldEQ(FieldConversationID, v))
@@ -342,6 +352,86 @@ func TickLastFinishedAtLT(v int64) predicate.ResidentAgent {
 // TickLastFinishedAtLTE applies the LTE predicate on the "tick_last_finished_at" field.
 func TickLastFinishedAtLTE(v int64) predicate.ResidentAgent {
 	return predicate.ResidentAgent(sql.FieldLTE(FieldTickLastFinishedAt, v))
+}
+
+// TickLocalSequenceEQ applies the EQ predicate on the "tick_local_sequence" field.
+func TickLocalSequenceEQ(v int64) predicate.ResidentAgent {
+	return predicate.ResidentAgent(sql.FieldEQ(FieldTickLocalSequence, v))
+}
+
+// TickLocalSequenceNEQ applies the NEQ predicate on the "tick_local_sequence" field.
+func TickLocalSequenceNEQ(v int64) predicate.ResidentAgent {
+	return predicate.ResidentAgent(sql.FieldNEQ(FieldTickLocalSequence, v))
+}
+
+// TickLocalSequenceIn applies the In predicate on the "tick_local_sequence" field.
+func TickLocalSequenceIn(vs ...int64) predicate.ResidentAgent {
+	return predicate.ResidentAgent(sql.FieldIn(FieldTickLocalSequence, vs...))
+}
+
+// TickLocalSequenceNotIn applies the NotIn predicate on the "tick_local_sequence" field.
+func TickLocalSequenceNotIn(vs ...int64) predicate.ResidentAgent {
+	return predicate.ResidentAgent(sql.FieldNotIn(FieldTickLocalSequence, vs...))
+}
+
+// TickLocalSequenceGT applies the GT predicate on the "tick_local_sequence" field.
+func TickLocalSequenceGT(v int64) predicate.ResidentAgent {
+	return predicate.ResidentAgent(sql.FieldGT(FieldTickLocalSequence, v))
+}
+
+// TickLocalSequenceGTE applies the GTE predicate on the "tick_local_sequence" field.
+func TickLocalSequenceGTE(v int64) predicate.ResidentAgent {
+	return predicate.ResidentAgent(sql.FieldGTE(FieldTickLocalSequence, v))
+}
+
+// TickLocalSequenceLT applies the LT predicate on the "tick_local_sequence" field.
+func TickLocalSequenceLT(v int64) predicate.ResidentAgent {
+	return predicate.ResidentAgent(sql.FieldLT(FieldTickLocalSequence, v))
+}
+
+// TickLocalSequenceLTE applies the LTE predicate on the "tick_local_sequence" field.
+func TickLocalSequenceLTE(v int64) predicate.ResidentAgent {
+	return predicate.ResidentAgent(sql.FieldLTE(FieldTickLocalSequence, v))
+}
+
+// TickRegularAtEQ applies the EQ predicate on the "tick_regular_at" field.
+func TickRegularAtEQ(v int64) predicate.ResidentAgent {
+	return predicate.ResidentAgent(sql.FieldEQ(FieldTickRegularAt, v))
+}
+
+// TickRegularAtNEQ applies the NEQ predicate on the "tick_regular_at" field.
+func TickRegularAtNEQ(v int64) predicate.ResidentAgent {
+	return predicate.ResidentAgent(sql.FieldNEQ(FieldTickRegularAt, v))
+}
+
+// TickRegularAtIn applies the In predicate on the "tick_regular_at" field.
+func TickRegularAtIn(vs ...int64) predicate.ResidentAgent {
+	return predicate.ResidentAgent(sql.FieldIn(FieldTickRegularAt, vs...))
+}
+
+// TickRegularAtNotIn applies the NotIn predicate on the "tick_regular_at" field.
+func TickRegularAtNotIn(vs ...int64) predicate.ResidentAgent {
+	return predicate.ResidentAgent(sql.FieldNotIn(FieldTickRegularAt, vs...))
+}
+
+// TickRegularAtGT applies the GT predicate on the "tick_regular_at" field.
+func TickRegularAtGT(v int64) predicate.ResidentAgent {
+	return predicate.ResidentAgent(sql.FieldGT(FieldTickRegularAt, v))
+}
+
+// TickRegularAtGTE applies the GTE predicate on the "tick_regular_at" field.
+func TickRegularAtGTE(v int64) predicate.ResidentAgent {
+	return predicate.ResidentAgent(sql.FieldGTE(FieldTickRegularAt, v))
+}
+
+// TickRegularAtLT applies the LT predicate on the "tick_regular_at" field.
+func TickRegularAtLT(v int64) predicate.ResidentAgent {
+	return predicate.ResidentAgent(sql.FieldLT(FieldTickRegularAt, v))
+}
+
+// TickRegularAtLTE applies the LTE predicate on the "tick_regular_at" field.
+func TickRegularAtLTE(v int64) predicate.ResidentAgent {
+	return predicate.ResidentAgent(sql.FieldLTE(FieldTickRegularAt, v))
 }
 
 // HasAccount applies the HasEdge predicate on the "account" edge.

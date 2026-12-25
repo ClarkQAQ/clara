@@ -19,6 +19,7 @@ import (
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/channelbinding"
 	"clara/ent/cloud/channelinput"
+	"clara/ent/cloud/conversation"
 	"clara/ent/cloud/predicate"
 	"clara/internal/agent"
 	"clara/internal/billing"
@@ -146,7 +147,7 @@ func (s *Service) Put(ctx context.Context, account, key, platform, peer, credent
 		if err := agent.RequirePersonalAgent(ctx, tx.Client(), account); err != nil {
 			return err
 		}
-		row, err := s.bindingForUpdate(tx).Where(channelbinding.IDEQ(key)).Only(ctx)
+		row, err := s.lockRoute(ctx, tx, account, key)
 		switch {
 		case ent.IsNotFound(err):
 			err = tx.ChannelBinding.Create().SetID(key).SetAccountID(account).SetPlatform(channelbinding.Platform(platform)).
@@ -167,7 +168,8 @@ func (s *Service) Put(ctx context.Context, account, key, platform, peer, credent
 		if _, err := tx.ChannelInput.Delete().Where(channelinput.BindingIDEQ(key)).Exec(ctx); err != nil {
 			return err
 		}
-		return cancelDeliveries(ctx, tx, key)
+		s.database.NotifyAccountActivityAfterCommit(tx, account)
+		return s.cancelDeliveries(ctx, tx, key)
 	})
 	return value, err
 }
@@ -181,18 +183,30 @@ func (s *Service) Delete(ctx context.Context, account, key string) error {
 		if err != nil {
 			return err
 		}
-		_, err = s.bindingForUpdate(tx).Where(channelbinding.IDEQ(key), channelbinding.AccountIDEQ(account)).OnlyID(ctx)
-		if ent.IsNotFound(err) {
+		row, err := s.lockRoute(ctx, tx, account, key)
+		if ent.IsNotFound(err) || err == nil && row.AccountID != account {
 			return nil
 		}
 		if err != nil {
 			return err
 		}
-		if err := cancelDeliveries(ctx, tx, key); err != nil {
+		if err := s.cancelDeliveries(ctx, tx, key); err != nil {
 			return err
 		}
+		s.database.NotifyAccountActivityAfterCommit(tx, account)
 		return tx.ChannelBinding.DeleteOneID(key).Exec(ctx)
 	})
+}
+
+// Deliveries lock the personal conversation before the binding. Keep that
+// order when changing a route and publishing canceled batches to the timeline.
+func (s *Service) lockRoute(ctx context.Context, tx *ent.Tx, account, key string) (*ent.ChannelBinding, error) {
+	if s.database.Dialect() == dialect.Postgres {
+		if _, err := tx.Conversation.Query().Where(conversation.AccountIDEQ(account), conversation.KindEQ(conversation.KindClara)).ForUpdate().IDs(ctx); err != nil {
+			return nil, err
+		}
+	}
+	return s.bindingForUpdate(tx).Where(channelbinding.IDEQ(key)).Only(ctx)
 }
 
 func (s *Service) bindingForUpdate(tx *ent.Tx) *ent.ChannelBindingQuery {

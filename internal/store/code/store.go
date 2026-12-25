@@ -50,14 +50,15 @@ type Meta struct {
 	LegacyPathContext                     bool   `json:",omitempty"`
 	ID, Project, Cwd, Parent, FirstPrompt string
 	Model, Effort                         string
-	Provider                              string          `json:",omitempty"`
-	PlanEffort                            string          `json:",omitempty"`
-	PlanModelDefault                      bool            `json:",omitempty"`
-	PlanMode                              *bool           `json:",omitempty"`
-	Plan, PendingPlan                     *Plan           `json:",omitempty"`
-	ConvertedPlans                        *convertedPlans `json:",omitempty"`
-	PlanWorkflowInitialized               bool            `json:",omitempty"`
-	ForkPoint                             *ForkPoint      `json:",omitempty"`
+	Provider                              string                  `json:",omitempty"`
+	PlanEffort                            string                  `json:",omitempty"`
+	PlanModelDefault                      bool                    `json:",omitempty"`
+	PlanMode                              *bool                   `json:",omitempty"`
+	Questions                             *appwire.QuestionCounts `json:",omitempty"`
+	Plan, PendingPlan                     *Plan                   `json:",omitempty"`
+	ConvertedPlans                        *convertedPlans         `json:",omitempty"`
+	PlanWorkflowInitialized               bool                    `json:",omitempty"`
+	ForkPoint                             *ForkPoint              `json:",omitempty"`
 	Updated                               time.Time
 	LastUsage                             *modelapi.Usage `json:",omitempty"`
 	ContextTokens                         *int64          `json:",omitempty"`
@@ -100,6 +101,8 @@ type Turn struct {
 	Attachments   []Attachment `json:",omitempty"`
 	Cells         []Cell
 	Cursor        uint64
+	Archived      bool `json:",omitempty"`
+	ReplySaved    bool `json:",omitempty"`
 	Staged        bool
 	Planning      bool    `json:",omitempty"`
 	PlanID        string  `json:",omitempty"`
@@ -144,6 +147,8 @@ type Store struct {
 	draft           bool
 	data            sessionData
 	compactionCount uint64
+	reply           strings.Builder
+	replyTruncated  bool
 }
 
 func New(home string, meta Meta) *Store {
@@ -244,6 +249,7 @@ func (s *Store) restore(ctx context.Context, sessionID, project string) error {
 			data.Meta.clearContextUsage()
 		}
 	}
+	data.Meta.Questions = questionCounts(data.Questions)
 	s.data = data
 	return nil
 }
@@ -307,6 +313,9 @@ func (s *Store) Meta() Meta {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	meta := s.data.Meta
+	if meta.Questions != nil {
+		meta.Questions = new(*meta.Questions)
+	}
 	if meta.ForkPoint != nil {
 		meta.ForkPoint = new(*meta.ForkPoint)
 	}
@@ -381,7 +390,10 @@ func (s *Store) Save(ctx context.Context, state core.State) (err error) {
 	if state.ActiveRun != "" && next.Active != nil && next.Active.ID != state.ActiveRun {
 		previous := *next.Active
 		previous.Cells = slices.Clone(previous.Cells)
-		previous.collect(state.Events)
+		changes.importActive(&previous)
+		changes.collectEvents(&previous, state.Events)
+		partial := previous.collect(state.Events)
+		changes.addInterrupted(&previous, s.reply.String(), partial)
 		if previous.Status == "completed" {
 			previous.Status = "cancelled"
 		}
@@ -396,7 +408,9 @@ func (s *Store) Save(ctx context.Context, state core.State) (err error) {
 			return errors.New("invalid run ID")
 		}
 		before := next.State.Messages
-		inputCount := 1
+		// Core appends the entire input before saving. The event can be
+		// truncated when the submitted batch includes large attachments.
+		inputCount := max(1, len(state.Messages)-len(before))
 		for _, event := range state.Events {
 			if event.RunID == state.ActiveRun && event.Kind == "run.started" {
 				var input []modelapi.Message
@@ -415,32 +429,29 @@ func (s *Store) Save(ctx context.Context, state core.State) (err error) {
 			return err
 		}
 		changes.started = &turnStart{id: state.ActiveRun, beforeMessages: body}
-		next.Active = &Turn{RuntimeMode: next.Meta.RuntimeMode, ID: state.ActiveRun, started: started}
+		next.Active = &Turn{Archived: true, RuntimeMode: next.Meta.RuntimeMode, ID: state.ActiveRun, started: started}
 		next.Active.Planning, _ = ctx.Value(planningKey{}).(bool)
 		if err := next.beginPlan(ctx); err != nil {
 			return err
 		}
-		if exec, ok := ctx.Value(planExecutionKey{}).(PlanExecution); ok && exec.Approval && exec.Plan.Source != next.Meta.ID {
+		exec, _ := PlanExecutionFrom(ctx)
+		if exec.Approval && exec.Plan.Source != next.Meta.ID {
 			changes.transfer = &exec.Plan
 		}
-		if at := len(before); at < len(state.Messages) {
+		// Match Session.Start: an explicit prompt follows supplied history.
+		// Otherwise the trailing user messages are one submitted batch.
+		at := len(state.Messages)
+		for at > len(before) && state.Messages[at-1].Role == modelapi.MessageRoleUser {
+			at--
+		}
+		if len(state.Inputs) > len(next.State.Inputs) {
+			at = max(at, state.Inputs[len(state.Inputs)-1].At)
+		}
+		for ; at < len(state.Messages); at++ {
 			input := state.Messages[at]
-			next.Active.Internal = input.Metadata != nil && input.Metadata.Kind == GoalContinuationKind
-			attachments, err := attachmentsFrom(s.home, input)
-			if err != nil {
+			first := next.Active.Prompt == ""
+			if err := changes.recordInput(s.home, &next, next.Active, input, first, first && exec.Approval); err != nil {
 				return err
-			}
-			next.Active.Attachments = attachments
-			if !next.Active.Internal {
-				next.recordSentSelection()
-				display, err := next.inputText(input)
-				if err != nil {
-					return err
-				}
-				next.Active.Prompt = excerpt(display, 256<<10)
-				if next.Active.Prompt == "" {
-					next.Active.Prompt = "[attachment]"
-				}
 			}
 		}
 	}
@@ -448,24 +459,21 @@ func (s *Store) Save(ctx context.Context, state core.State) (err error) {
 		turn := *next.Active
 		turn.Cells = slices.Clone(turn.Cells)
 		turn.StreamedCells = slices.Clone(turn.StreamedCells)
-		turn.collect(state.Events)
+		changes.importActive(&turn)
+		changes.collectEvents(&turn, state.Events)
+		partial := turn.collect(state.Events)
 		if n := len(s.data.State.Queued); n < len(state.Queued) {
 			for _, queued := range state.Queued[n:] {
-				attachments, err := attachmentsFrom(s.home, queued.Message)
-				if err != nil {
+				if err := changes.recordInput(s.home, &next, &turn, queued.Message, false, false); err != nil {
 					return err
-				}
-				display, err := next.inputText(queued.Message)
-				if err != nil {
-					return err
-				}
-				turn.append("user", display)
-				if len(attachments) > 0 {
-					turn.Cells = append(turn.Cells, Cell{Kind: "attachments", Attachments: attachments})
 				}
 			}
 		}
 		if len(state.Staged) > 0 && !turn.Staged {
+			coverage := "complete"
+			if s.replyTruncated {
+				coverage = "partial"
+			}
 			var text strings.Builder
 			for _, message := range state.Staged {
 				if message.Role == modelapi.MessageRoleAssistant {
@@ -473,6 +481,8 @@ func (s *Store) Save(ctx context.Context, state core.State) (err error) {
 				}
 			}
 			full := text.String()
+			changes.addReply(&turn, full, coverage)
+			turn.ReplySaved = full != ""
 			if turn.Planning {
 				turn.appendAssistant(full)
 			} else if strings.HasPrefix(full, turn.StreamedText) {
@@ -487,6 +497,8 @@ func (s *Store) Save(ctx context.Context, state core.State) (err error) {
 			if batch := tool.CollectQuestions(state.Messages[len(next.State.Messages):]); batch != nil {
 				next.Questions = append(slices.Clone(next.Questions), PendingQuestion{QuestionBatch: *batch, PlanID: turn.PlanID})
 				for _, q := range batch.Questions {
+					m := changes.addMessage(turn.ID, "assistant", "question", q.Display())
+					m.QuestionItemIds = []string{q.ItemID}
 					if cell := turn.append("assistant", q.Display()); cell != nil {
 						cell.QuestionItemID = q.ItemID
 					}
@@ -494,11 +506,17 @@ func (s *Store) Save(ctx context.Context, state core.State) (err error) {
 			}
 		}
 		turn.Staged = len(state.Staged) > 0
+		if !turn.Staged {
+			turn.ReplySaved = false
+		}
 		if next.Meta.FirstPrompt == "" {
 			next.Meta.FirstPrompt = excerpt(turn.Prompt, 240)
 		}
 		next.Active = &turn
 		if state.ActiveRun == "" {
+			if turn.Status == "failed" || turn.Status == "cancelled" {
+				changes.addInterrupted(&turn, s.reply.String(), partial)
+			}
 			next.finishPlan(turn)
 			plan := next.Meta.Plan
 			turn.PlanCompleted = turn.Status == "completed" && turn.PlanID != "" &&
@@ -531,7 +549,14 @@ func (s *Store) Save(ctx context.Context, state core.State) (err error) {
 		}
 		next.Meta.ContextMessageCount = count
 	}
-	return s.saveCheckpoint(ctx, next, first, changes)
+	if err := s.saveCheckpoint(ctx, next, first, changes); err != nil {
+		return err
+	}
+	if len(state.Staged) > 0 || changes.completed != nil {
+		s.reply.Reset()
+		s.replyTruncated = false
+	}
+	return nil
 }
 
 func (m *Meta) clearContextUsage() {
@@ -641,6 +666,8 @@ type turnStart struct {
 }
 
 type turnChanges struct {
+	messages  []*ent.TranscriptMessage
+	truncated string
 	started   *turnStart
 	completed *Turn
 	transfer  *Plan
@@ -658,6 +685,7 @@ func (s *Store) saveCheckpoint(ctx context.Context, next sessionData, first bool
 	if s.db == nil {
 		return errs.ErrConflict
 	}
+	next.Meta.Questions = questionCounts(next.Questions)
 	next.Meta.Updated = time.Now().UTC()
 	meta, err := json.Marshal(next.Meta)
 	if err != nil {
@@ -696,6 +724,9 @@ func (s *Store) saveCheckpoint(ctx context.Context, next sessionData, first bool
 			if err := tx.Turn.Create().SetID(changes.started.id).SetBeforeMessages(changes.started.beforeMessages).Exec(ctx); err != nil {
 				return err
 			}
+		}
+		if err := changes.saveMessages(ctx, tx); err != nil {
+			return err
 		}
 		if changes.completed != nil {
 			if err := updateTranscript(ctx, tx.Turn, changes.completed.ID, transcript); err != nil {
@@ -903,6 +934,7 @@ func (s *Store) Fork(ctx context.Context, index int) (*Store, error) {
 	meta.Parent, meta.ID = meta.ID, ""
 	meta.ForkPoint = nil
 	meta.Plan, meta.PendingPlan = nil, nil
+	meta.Questions = questionCounts(nil)
 	meta.PlanWorkflowInitialized = true
 	if s.draft {
 		meta.Parent = ""
@@ -1031,16 +1063,16 @@ func (s *Store) RecordFiles(runID, text string, attachments []Attachment) error 
 	if s.lock == nil {
 		return errs.ErrConflict
 	}
+	var changes turnChanges
+	changes.addInput(runID, text, modelapi.Message{}, attachments)
 	if s.data.Active != nil && s.data.Active.ID == runID {
 		next := s.data
 		turn := *next.Active
 		turn.Cells = slices.Clone(turn.Cells)
 		turn.append("user", text)
-		if len(attachments) > 0 {
-			turn.Cells = append(turn.Cells, Cell{Kind: "attachments", Attachments: attachments})
-		}
+		turn.appendAttachments(attachments)
 		next.Active = &turn
-		return s.commit(next)
+		return s.saveCheckpoint(context.Background(), next, false, changes)
 	}
 	if !slices.Contains(s.data.Turns, runID) {
 		return errs.ErrNotFound
@@ -1052,11 +1084,17 @@ func (s *Store) RecordFiles(runID, text string, attachments []Attachment) error 
 			return err
 		}
 		turn.append("user", text)
-		if len(attachments) > 0 {
-			turn.Cells = append(turn.Cells, Cell{Kind: "attachments", Attachments: attachments})
-		}
+		turn.appendAttachments(attachments)
 		body, err := encodePayload(s.home, turn, maxTurn)
 		if err != nil {
+			return err
+		}
+		if !turn.Archived {
+			if err := importTranscript(ctx, tx, runID); err != nil {
+				return err
+			}
+		}
+		if err := changes.saveMessages(ctx, tx); err != nil {
 			return err
 		}
 		return updateTranscript(ctx, tx.Turn, runID, body)

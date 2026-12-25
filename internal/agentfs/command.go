@@ -10,9 +10,11 @@ import (
 	"time"
 
 	"clara/internal/agent/prompts"
+	"clara/internal/apperror"
 	"clara/internal/blob"
 	"clara/internal/device"
 	"clara/internal/runtimesettings"
+	"clara/pkg/core"
 	gobash "clara/pkg/go-bash"
 	"clara/pkg/go-bash/builtins/ln"
 	"clara/pkg/go-bash/builtins/mv"
@@ -120,7 +122,7 @@ func CommandToolWithNamespace(namespace Namespace, devices *device.Service, cwd 
 				if target.Scheme == "device" {
 					spec.Timeout = limits.DesktopCommandTimeout
 					result, err := devices.DesktopCommand(ctx, namespace.Account, target.Alias, spec)
-					return commandResult(result.Output, result.ExitCode, result.TimedOut, err)
+					return desktopCommandResult(ctx, result, err)
 				}
 				runner, err := devices.Runner(ctx, namespace.Account, target.Alias)
 				if err != nil {
@@ -147,6 +149,21 @@ func CommandToolWithNamespace(namespace Namespace, devices *device.Service, cwd 
 		return WorkspaceTool{Tool: command, Devices: devices, SSHDescription: renderCommandDescription(true, true, limits)}
 	}
 	return command
+}
+
+func desktopCommandResult(ctx context.Context, result tool.CommandResult, err error) (tool.Result, error) {
+	if _, ok := apperror.Details(err); !ok {
+		return commandResult(result.Output, result.ExitCode, result.TimedOut, err)
+	}
+	header := err.Error() + "\n"
+	out := tool.ErrorResult(header + result.Output)
+	out.StatusBytes = len(header)
+	// Stop may have canceled the request. Persist the received bytes without
+	// reissuing the command or losing the remaining pages.
+	if ctx.Err() != nil && core.ToolLimitsFrom(ctx).Store != nil {
+		out = core.PageToolResult(context.WithoutCancel(ctx), out)
+	}
+	return out, nil
 }
 
 func commandResult(output string, code int, timedOut bool, err error) (tool.Result, error) {

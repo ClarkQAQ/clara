@@ -300,3 +300,73 @@ func TestStreamRetryDispatchesOnlyCompletedTools(t *testing.T) {
 		}
 	})
 }
+
+func TestLengthBoundaryPreservesCommittedWork(t *testing.T) {
+	for _, review := range []bool{false, true} {
+		for _, kind := range []string{"text", "incomplete tool", "provider tool"} {
+			t.Run(fmt.Sprint(review, " ", kind), func(t *testing.T) {
+				opens, writes := 0, 0
+				language := streamAttemptModel{open: func() (StreamResponse, error) {
+					opens++
+					switch opens {
+					case 1:
+						return streamParts(StreamPart{Type: StreamPartTypeToolCall, ID: "first", ToolCallName: "write", ToolCallInput: "{}"}, StreamPart{Type: StreamPartTypeFinish, FinishReason: FinishReasonToolCalls}), nil
+					case 2:
+						part := StreamPart{Type: model.StreamPartTypeContent, Content: model.TextContent{Text: "partial"}}
+						if kind != "text" {
+							part = StreamPart{Type: StreamPartTypeToolCall, ID: "second", ToolCallName: "write", ToolCallInput: "{", ProviderExecuted: kind == "provider tool"}
+						}
+						return streamParts(part, StreamPart{Type: StreamPartTypeFinish, FinishReason: FinishReasonLength}), nil
+					case 3:
+						return streamParts(StreamPart{Type: model.StreamPartTypeContent, Content: model.TextContent{Text: "complete"}}, StreamPart{Type: StreamPartTypeFinish, FinishReason: FinishReasonStop}), nil
+					default:
+						return nil, errors.New("unexpected replay")
+					}
+				}}
+				write := NewAgentTool("write", "", func(context.Context, struct{}, ToolCall) (ToolResponse, error) {
+					writes++
+					return NewTextResponse("saved"), nil
+				})
+				session, err := NewSession(t.Context(), NewAgent(language, WithTools(write)), nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer session.Close(t.Context())
+				call := AgentStreamCall{Prompt: "create the file"}
+				if review {
+					call.BeforeFinish = func(_ context.Context, history []Message, text string) (FinishDecision, error) {
+						if text != "complete" || len(history) < 3 {
+							return FinishDecision{}, errors.New("lost evidence")
+						}
+						return FinishDecision{}, nil
+					}
+				}
+				run, err := session.Start(t.Context(), call)
+				if err != nil {
+					t.Fatal(err)
+				}
+				result, err := run.Wait(t.Context())
+				redrafted := review && kind != "provider tool"
+				if writes != 1 || redrafted && (err != nil || opens != 3 || result.Response.Content.Text() != "complete") ||
+					!redrafted && (!errors.Is(err, ErrOutputTruncated) || opens != 2) {
+					t.Fatalf("writes=%d calls=%d result=%+v err=%v", writes, opens, result, err)
+				}
+			})
+		}
+	}
+}
+
+func TestTruncatedDraftBlockedByStopCondition(t *testing.T) {
+	language := streamAttemptModel{open: func() (StreamResponse, error) {
+		return streamParts(StreamPart{Type: model.StreamPartTypeContent, Content: model.ToolCallContent{ToolCallID: "partial", ToolName: "write", Input: "{"}},
+			StreamPart{Type: StreamPartTypeFinish, FinishReason: FinishReasonLength}), nil
+	}}
+	result, err := NewAgent(language).Stream(t.Context(), AgentStreamCall{
+		Prompt: "write", StopWhen: []StopCondition{StepCountIs(1)},
+		BeforeFinish: func(context.Context, []Message, string) (FinishDecision, error) { return FinishDecision{}, nil },
+		OnToolCall:   func(model.ToolCallContent) error { t.Fatal("announced incomplete call"); return nil },
+	})
+	if err != nil || !errors.Is(result.CompletionError(), ErrOutputTruncated) {
+		t.Fatalf("result=%+v err=%v", result, err)
+	}
+}

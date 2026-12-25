@@ -206,6 +206,34 @@ func (_u *RunUpdate) AddWakeAt(v int64) *RunUpdate {
 	return _u
 }
 
+// SetWaitingDeviceID sets the "waiting_device_id" field.
+func (_u *RunUpdate) SetWaitingDeviceID(v string) *RunUpdate {
+	_u.mutation.SetWaitingDeviceID(v)
+	return _u
+}
+
+// SetNillableWaitingDeviceID sets the "waiting_device_id" field if the given value is not nil.
+func (_u *RunUpdate) SetNillableWaitingDeviceID(v *string) *RunUpdate {
+	if v != nil {
+		_u.SetWaitingDeviceID(*v)
+	}
+	return _u
+}
+
+// SetWaitingDeviceSession sets the "waiting_device_session" field.
+func (_u *RunUpdate) SetWaitingDeviceSession(v string) *RunUpdate {
+	_u.mutation.SetWaitingDeviceSession(v)
+	return _u
+}
+
+// SetNillableWaitingDeviceSession sets the "waiting_device_session" field if the given value is not nil.
+func (_u *RunUpdate) SetNillableWaitingDeviceSession(v *string) *RunUpdate {
+	if v != nil {
+		_u.SetWaitingDeviceSession(*v)
+	}
+	return _u
+}
+
 // SetPlanMode sets the "plan_mode" field.
 func (_u *RunUpdate) SetPlanMode(v bool) *RunUpdate {
 	_u.mutation.SetPlanMode(v)
@@ -532,6 +560,12 @@ func (_u *RunUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedWakeAt(); ok {
 		_spec.AddField(run.FieldWakeAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.WaitingDeviceID(); ok {
+		_spec.SetField(run.FieldWaitingDeviceID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.WaitingDeviceSession(); ok {
+		_spec.SetField(run.FieldWaitingDeviceSession, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.PlanMode(); ok {
 		_spec.SetField(run.FieldPlanMode, field.TypeBool, value)
@@ -952,6 +986,34 @@ func (_u *RunUpdateOne) AddWakeAt(v int64) *RunUpdateOne {
 	return _u
 }
 
+// SetWaitingDeviceID sets the "waiting_device_id" field.
+func (_u *RunUpdateOne) SetWaitingDeviceID(v string) *RunUpdateOne {
+	_u.mutation.SetWaitingDeviceID(v)
+	return _u
+}
+
+// SetNillableWaitingDeviceID sets the "waiting_device_id" field if the given value is not nil.
+func (_u *RunUpdateOne) SetNillableWaitingDeviceID(v *string) *RunUpdateOne {
+	if v != nil {
+		_u.SetWaitingDeviceID(*v)
+	}
+	return _u
+}
+
+// SetWaitingDeviceSession sets the "waiting_device_session" field.
+func (_u *RunUpdateOne) SetWaitingDeviceSession(v string) *RunUpdateOne {
+	_u.mutation.SetWaitingDeviceSession(v)
+	return _u
+}
+
+// SetNillableWaitingDeviceSession sets the "waiting_device_session" field if the given value is not nil.
+func (_u *RunUpdateOne) SetNillableWaitingDeviceSession(v *string) *RunUpdateOne {
+	if v != nil {
+		_u.SetWaitingDeviceSession(*v)
+	}
+	return _u
+}
+
 // SetPlanMode sets the "plan_mode" field.
 func (_u *RunUpdateOne) SetPlanMode(v bool) *RunUpdateOne {
 	_u.mutation.SetPlanMode(v)
@@ -1308,6 +1370,12 @@ func (_u *RunUpdateOne) sqlSave(ctx context.Context) (_node *Run, err error) {
 	}
 	if value, ok := _u.mutation.AddedWakeAt(); ok {
 		_spec.AddField(run.FieldWakeAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.WaitingDeviceID(); ok {
+		_spec.SetField(run.FieldWaitingDeviceID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.WaitingDeviceSession(); ok {
+		_spec.SetField(run.FieldWaitingDeviceSession, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.PlanMode(); ok {
 		_spec.SetField(run.FieldPlanMode, field.TypeBool, value)

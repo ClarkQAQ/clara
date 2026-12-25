@@ -36,6 +36,10 @@ const (
 	FieldRuntimeMode = "runtime_mode"
 	// FieldWakeAt holds the string denoting the wake_at field in the database.
 	FieldWakeAt = "wake_at"
+	// FieldWaitingDeviceID holds the string denoting the waiting_device_id field in the database.
+	FieldWaitingDeviceID = "waiting_device_id"
+	// FieldWaitingDeviceSession holds the string denoting the waiting_device_session field in the database.
+	FieldWaitingDeviceSession = "waiting_device_session"
 	// FieldPlanMode holds the string denoting the plan_mode field in the database.
 	FieldPlanMode = "plan_mode"
 	// FieldPlanID holds the string denoting the plan_id field in the database.
@@ -109,6 +113,8 @@ var Columns = []string{
 	FieldReasoningEffort,
 	FieldRuntimeMode,
 	FieldWakeAt,
+	FieldWaitingDeviceID,
+	FieldWaitingDeviceSession,
 	FieldPlanMode,
 	FieldPlanID,
 	FieldKind,
@@ -141,6 +147,10 @@ var (
 	DefaultRuntimeMode string
 	// DefaultWakeAt holds the default value on creation for the "wake_at" field.
 	DefaultWakeAt int64
+	// DefaultWaitingDeviceID holds the default value on creation for the "waiting_device_id" field.
+	DefaultWaitingDeviceID string
+	// DefaultWaitingDeviceSession holds the default value on creation for the "waiting_device_session" field.
+	DefaultWaitingDeviceSession string
 	// DefaultPlanID holds the default value on creation for the "plan_id" field.
 	DefaultPlanID string
 	// DefaultBackgroundTick holds the default value on creation for the "background_tick" field.
@@ -258,6 +268,16 @@ func ByRuntimeMode(opts ...sql.OrderTermOption) OrderOption {
 // ByWakeAt orders the results by the wake_at field.
 func ByWakeAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldWakeAt, opts...).ToFunc()
+}
+
+// ByWaitingDeviceID orders the results by the waiting_device_id field.
+func ByWaitingDeviceID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldWaitingDeviceID, opts...).ToFunc()
+}
+
+// ByWaitingDeviceSession orders the results by the waiting_device_session field.
+func ByWaitingDeviceSession(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldWaitingDeviceSession, opts...).ToFunc()
 }
 
 // ByPlanMode orders the results by the plan_mode field.

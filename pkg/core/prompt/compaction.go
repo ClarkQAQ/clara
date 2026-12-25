@@ -13,6 +13,10 @@ import (
 // Compactor summarizes the completed model-visible history and installs a handoff.
 // BudgetTokens excludes output reservation. Context contains request-only messages.
 type Compactor struct {
+	// Scope and Candidate participate only in explicit background-summary trials.
+	Scope        SummaryScope
+	Candidate    *SummaryCandidate
+	exactSummary bool
 	Model        modelapi.LanguageModel
 	BudgetBytes  int
 	BudgetTokens int64
@@ -65,6 +69,17 @@ func (c Compactor) Reached(estimate Estimate) bool {
 	return c.Force || c.BudgetBytes > 0 && estimate.Bytes > c.BudgetBytes || trigger > 0 && tokens >= trigger
 }
 
+func (c Compactor) completedPrefix(history []modelapi.Message) (int, error) {
+	end := len(history)
+	if c.PendingFrom != nil {
+		end = *c.PendingFrom
+		if end < 0 || end > len(history) {
+			return 0, errors.New("compaction pending message index is outside history")
+		}
+	}
+	return end, nil
+}
+
 func (c Compactor) Fit(ctx context.Context, model modelapi.LanguageModel, system string, history []modelapi.Message, items []core.AgentTool) ([]modelapi.Message, error) {
 	var definitions []modelapi.ToolInfo
 	measure := func(messages []modelapi.Message, anchors []int) (Estimate, error) {
@@ -85,12 +100,9 @@ func (c Compactor) Fit(ctx context.Context, model modelapi.LanguageModel, system
 		}
 		return Measure(system, append(slices.Clone(c.Context), messages...), definitions)
 	}
-	end := len(history)
-	if c.PendingFrom != nil {
-		end = *c.PendingFrom
-		if end < 0 || end > len(history) {
-			return nil, errors.New("compaction pending message index is outside history")
-		}
+	end, err := c.completedPrefix(history)
+	if err != nil {
+		return nil, err
 	}
 	if !c.Force {
 		var before Estimate
@@ -120,26 +132,41 @@ func (c Compactor) Fit(ctx context.Context, model modelapi.LanguageModel, system
 	if model == nil {
 		return nil, errors.New("compaction model is required")
 	}
-	transcript := history[:end]
-	if c.Transcript != nil {
-		var err error
-		transcript, err = c.Transcript(transcript)
-		if err != nil {
-			return nil, err
-		}
-	}
 	if c.OnCompaction != nil {
 		c.OnCompaction(true)
 		defer c.OnCompaction(false)
-	}
-	summary, err := c.summarize(ctx, model, system, transcript)
-	if err != nil {
-		return nil, err
 	}
 	active := end
 	if c.PendingFrom == nil {
 		active = activeSubmission(history[:end])
 	}
+	if candidate := c.trySummary(model, system, history[:end]); candidate != nil {
+		out, err := c.fitSummary(ctx, history, min(active, candidate.end), candidate.end, candidate.summary, measure)
+		if ctx.Err() != nil {
+			candidate.Cancel()
+			return nil, ctx.Err()
+		}
+		if err == nil && candidate.apply() {
+			candidate.Cancel()
+			return out, nil
+		}
+		candidate.Cancel()
+	}
+	transcript := history[:end]
+	if c.Transcript != nil {
+		transcript, err = c.Transcript(transcript)
+		if err != nil {
+			return nil, err
+		}
+	}
+	summary, err := c.summarize(ctx, model, system, transcript)
+	if err != nil {
+		return nil, err
+	}
+	return c.fitSummary(ctx, history, active, end, summary, measure)
+}
+
+func (c Compactor) fitSummary(ctx context.Context, history []modelapi.Message, active, end int, summary string, measure func([]modelapi.Message, []int) (Estimate, error)) ([]modelapi.Message, error) {
 	// Generic hosts may set a small hard budget. Keep recent user text alongside
 	// the summary, active attachments and pending input.
 	remaining := retainedUserTokens

@@ -166,6 +166,27 @@ func (_u *ChannelDeliveryUpdate) AddProgress(v int64) *ChannelDeliveryUpdate {
 	return _u
 }
 
+// SetInterruption sets the "interruption" field.
+func (_u *ChannelDeliveryUpdate) SetInterruption(v int64) *ChannelDeliveryUpdate {
+	_u.mutation.ResetInterruption()
+	_u.mutation.SetInterruption(v)
+	return _u
+}
+
+// SetNillableInterruption sets the "interruption" field if the given value is not nil.
+func (_u *ChannelDeliveryUpdate) SetNillableInterruption(v *int64) *ChannelDeliveryUpdate {
+	if v != nil {
+		_u.SetInterruption(*v)
+	}
+	return _u
+}
+
+// AddInterruption adds value to the "interruption" field.
+func (_u *ChannelDeliveryUpdate) AddInterruption(v int64) *ChannelDeliveryUpdate {
+	_u.mutation.AddInterruption(v)
+	return _u
+}
+
 // SetSequence sets the "sequence" field.
 func (_u *ChannelDeliveryUpdate) SetSequence(v int64) *ChannelDeliveryUpdate {
 	_u.mutation.ResetSequence()
@@ -274,6 +295,12 @@ func (_u *ChannelDeliveryUpdate) sqlSave(ctx context.Context) (_node int, err er
 	}
 	if value, ok := _u.mutation.AddedProgress(); ok {
 		_spec.AddField(channeldelivery.FieldProgress, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Interruption(); ok {
+		_spec.SetField(channeldelivery.FieldInterruption, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedInterruption(); ok {
+		_spec.AddField(channeldelivery.FieldInterruption, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Sequence(); ok {
 		_spec.SetField(channeldelivery.FieldSequence, field.TypeInt64, value)
@@ -438,6 +465,27 @@ func (_u *ChannelDeliveryUpdateOne) AddProgress(v int64) *ChannelDeliveryUpdateO
 	return _u
 }
 
+// SetInterruption sets the "interruption" field.
+func (_u *ChannelDeliveryUpdateOne) SetInterruption(v int64) *ChannelDeliveryUpdateOne {
+	_u.mutation.ResetInterruption()
+	_u.mutation.SetInterruption(v)
+	return _u
+}
+
+// SetNillableInterruption sets the "interruption" field if the given value is not nil.
+func (_u *ChannelDeliveryUpdateOne) SetNillableInterruption(v *int64) *ChannelDeliveryUpdateOne {
+	if v != nil {
+		_u.SetInterruption(*v)
+	}
+	return _u
+}
+
+// AddInterruption adds value to the "interruption" field.
+func (_u *ChannelDeliveryUpdateOne) AddInterruption(v int64) *ChannelDeliveryUpdateOne {
+	_u.mutation.AddInterruption(v)
+	return _u
+}
+
 // SetSequence sets the "sequence" field.
 func (_u *ChannelDeliveryUpdateOne) SetSequence(v int64) *ChannelDeliveryUpdateOne {
 	_u.mutation.ResetSequence()
@@ -576,6 +624,12 @@ func (_u *ChannelDeliveryUpdateOne) sqlSave(ctx context.Context) (_node *Channel
 	}
 	if value, ok := _u.mutation.AddedProgress(); ok {
 		_spec.AddField(channeldelivery.FieldProgress, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Interruption(); ok {
+		_spec.SetField(channeldelivery.FieldInterruption, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedInterruption(); ok {
+		_spec.AddField(channeldelivery.FieldInterruption, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Sequence(); ok {
 		_spec.SetField(channeldelivery.FieldSequence, field.TypeInt64, value)

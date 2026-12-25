@@ -1060,6 +1060,7 @@ var (
 		{Name: "state", Type: field.TypeString, Default: "pending"},
 		{Name: "files", Type: field.TypeJSON},
 		{Name: "progress", Type: field.TypeInt64, Default: 0},
+		{Name: "interruption", Type: field.TypeInt64, Default: 0},
 		{Name: "sequence", Type: field.TypeInt64},
 	}
 	// ChannelDeliveriesTable holds the schema information for the "channel_deliveries" table.
@@ -1071,7 +1072,7 @@ var (
 			{
 				Name:    "channeldelivery_binding_id_sequence",
 				Unique:  true,
-				Columns: []*schema.Column{ChannelDeliveriesColumns[3], ChannelDeliveriesColumns[11]},
+				Columns: []*schema.Column{ChannelDeliveriesColumns[3], ChannelDeliveriesColumns[12]},
 			},
 			{
 				Name:    "outbox_pending",
@@ -1542,6 +1543,8 @@ var (
 		{Name: "source_run_id", Type: field.TypeString},
 		{Name: "call_id", Type: field.TypeString},
 		{Name: "request_hash", Type: field.TypeString},
+		{Name: "assignment", Type: field.TypeJSON, Nullable: true},
+		{Name: "superseded_by", Type: field.TypeString, Default: ""},
 		{Name: "target_id", Type: field.TypeString},
 		{Name: "target_title", Type: field.TypeString},
 		{Name: "message_id", Type: field.TypeString},
@@ -1560,7 +1563,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "delegations_conversations_delegations",
-				Columns:    []*schema.Column{DelegationsColumns[12]},
+				Columns:    []*schema.Column{DelegationsColumns[14]},
 				RefColumns: []*schema.Column{ConversationsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1569,12 +1572,12 @@ var (
 			{
 				Name:    "delegations_target",
 				Unique:  false,
-				Columns: []*schema.Column{DelegationsColumns[4], DelegationsColumns[8]},
+				Columns: []*schema.Column{DelegationsColumns[6], DelegationsColumns[10]},
 			},
 			{
 				Name:    "delegations_turn",
 				Unique:  false,
-				Columns: []*schema.Column{DelegationsColumns[7], DelegationsColumns[8]},
+				Columns: []*schema.Column{DelegationsColumns[9], DelegationsColumns[10]},
 			},
 			{
 				Name:    "delegation_source_run_id_call_id",
@@ -1584,7 +1587,47 @@ var (
 			{
 				Name:    "delegation_message_id",
 				Unique:  true,
-				Columns: []*schema.Column{DelegationsColumns[6]},
+				Columns: []*schema.Column{DelegationsColumns[8]},
+			},
+		},
+	}
+	// DelegationReportsColumns holds the columns for the "delegation_reports" table.
+	DelegationReportsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "state", Type: field.TypeString},
+		{Name: "evidence", Type: field.TypeString, Default: ""},
+		{Name: "review_run", Type: field.TypeString, Default: ""},
+		{Name: "review_call", Type: field.TypeString, Default: ""},
+		{Name: "input_sequence", Type: field.TypeInt64, Default: 0},
+		{Name: "deliveries", Type: field.TypeJSON, Nullable: true},
+		{Name: "dispatch_id", Type: field.TypeString},
+	}
+	// DelegationReportsTable holds the schema information for the "delegation_reports" table.
+	DelegationReportsTable = &schema.Table{
+		Name:       "delegation_reports",
+		Columns:    DelegationReportsColumns,
+		PrimaryKey: []*schema.Column{DelegationReportsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "delegation_reports_delegations_reports",
+				Columns:    []*schema.Column{DelegationReportsColumns[7]},
+				RefColumns: []*schema.Column{DelegationsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "delegationreport_dispatch_id_state",
+				Unique:  false,
+				Columns: []*schema.Column{DelegationReportsColumns[7], DelegationReportsColumns[1]},
+			},
+			{
+				Name:    "delegationreport_review_run_review_call",
+				Unique:  true,
+				Columns: []*schema.Column{DelegationReportsColumns[3], DelegationReportsColumns[4]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "review_run <> ''",
+				},
 			},
 		},
 	}
@@ -2058,6 +2101,7 @@ var (
 		{Name: "channel_label", Type: field.TypeString, Default: "Web"},
 		{Name: "channel_source", Type: field.TypeJSON, Nullable: true},
 		{Name: "delivery_state", Type: field.TypeString, Default: ""},
+		{Name: "delegation_receipt", Type: field.TypeJSON, Nullable: true},
 		{Name: "source_agent_id", Type: field.TypeString, Default: ""},
 		{Name: "source_name", Type: field.TypeString, Default: ""},
 		{Name: "callback", Type: field.TypeString, Default: ""},
@@ -2075,7 +2119,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "messages_conversations_messages",
-				Columns:    []*schema.Column{MessagesColumns[26]},
+				Columns:    []*schema.Column{MessagesColumns[27]},
 				RefColumns: []*schema.Column{ConversationsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -2084,7 +2128,7 @@ var (
 			{
 				Name:    "messages_conversation_turn_files",
 				Unique:  false,
-				Columns: []*schema.Column{MessagesColumns[26], MessagesColumns[2], MessagesColumns[0]},
+				Columns: []*schema.Column{MessagesColumns[27], MessagesColumns[2], MessagesColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "role IN ('attachment', 'assistant')",
 				},
@@ -2092,7 +2136,7 @@ var (
 			{
 				Name:    "sidebar_assistant_replies",
 				Unique:  false,
-				Columns: []*schema.Column{MessagesColumns[26], MessagesColumns[0]},
+				Columns: []*schema.Column{MessagesColumns[27], MessagesColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					DescColumns: map[string]bool{
 						MessagesColumns[0].Name: true,
@@ -2103,17 +2147,17 @@ var (
 			{
 				Name:    "message_channel",
 				Unique:  false,
-				Columns: []*schema.Column{MessagesColumns[26], MessagesColumns[15], MessagesColumns[0]},
+				Columns: []*schema.Column{MessagesColumns[27], MessagesColumns[15], MessagesColumns[0]},
 			},
 			{
 				Name:    "messages_conversation",
 				Unique:  false,
-				Columns: []*schema.Column{MessagesColumns[26], MessagesColumns[0]},
+				Columns: []*schema.Column{MessagesColumns[27], MessagesColumns[0]},
 			},
 			{
 				Name:    "messages_send",
 				Unique:  false,
-				Columns: []*schema.Column{MessagesColumns[10], MessagesColumns[26], MessagesColumns[0]},
+				Columns: []*schema.Column{MessagesColumns[10], MessagesColumns[27], MessagesColumns[0]},
 			},
 			{
 				Name:    "message_key",
@@ -2588,6 +2632,8 @@ var (
 		{Name: "tick_next_at", Type: field.TypeInt64, Default: 0},
 		{Name: "tick_schedule_base", Type: field.TypeInt64, Default: 0},
 		{Name: "tick_last_finished_at", Type: field.TypeInt64, Default: 0},
+		{Name: "tick_local_sequence", Type: field.TypeInt64, Default: 0},
+		{Name: "tick_regular_at", Type: field.TypeInt64, Default: 0},
 		{Name: "account_id", Type: field.TypeString, Unique: true},
 		{Name: "conversation_id", Type: field.TypeString, Unique: true},
 	}
@@ -2599,13 +2645,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "resident_agents_accounts_resident_agents",
-				Columns:    []*schema.Column{ResidentAgentsColumns[5]},
+				Columns:    []*schema.Column{ResidentAgentsColumns[7]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "resident_agents_conversations_resident_agents",
-				Columns:    []*schema.Column{ResidentAgentsColumns[6]},
+				Columns:    []*schema.Column{ResidentAgentsColumns[8]},
 				RefColumns: []*schema.Column{ConversationsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -2674,6 +2720,8 @@ var (
 		{Name: "reasoning_effort", Type: field.TypeString, Default: ""},
 		{Name: "runtime_mode", Type: field.TypeString, Default: ""},
 		{Name: "wake_at", Type: field.TypeInt64, Default: 0},
+		{Name: "waiting_device_id", Type: field.TypeString, Default: ""},
+		{Name: "waiting_device_session", Type: field.TypeString, Default: ""},
 		{Name: "plan_mode", Type: field.TypeBool, Nullable: true},
 		{Name: "plan_id", Type: field.TypeString, Default: ""},
 		{Name: "kind", Type: field.TypeEnum, Enums: []string{"ordinary", "clara"}},
@@ -2689,7 +2737,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "runs_conversations_runs",
-				Columns:    []*schema.Column{RunsColumns[16]},
+				Columns:    []*schema.Column{RunsColumns[18]},
 				RefColumns: []*schema.Column{ConversationsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -2698,12 +2746,12 @@ var (
 			{
 				Name:    "run_conversation_id_sequence",
 				Unique:  true,
-				Columns: []*schema.Column{RunsColumns[16], RunsColumns[15]},
+				Columns: []*schema.Column{RunsColumns[18], RunsColumns[17]},
 			},
 			{
 				Name:    "active_run",
 				Unique:  true,
-				Columns: []*schema.Column{RunsColumns[16]},
+				Columns: []*schema.Column{RunsColumns[18]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "state IN ('queued', 'running', 'stopping')",
 				},
@@ -2711,7 +2759,7 @@ var (
 			{
 				Name:    "context_finished_runs",
 				Unique:  false,
-				Columns: []*schema.Column{RunsColumns[16], RunsColumns[5]},
+				Columns: []*schema.Column{RunsColumns[18], RunsColumns[5]},
 				Annotation: &entsql.IndexAnnotation{
 					DescColumns: map[string]bool{
 						RunsColumns[5].Name: true,
@@ -3406,6 +3454,7 @@ var (
 		ConversationPlansTable,
 		ConversationTitleJobsTable,
 		DelegationsTable,
+		DelegationReportsTable,
 		DesktopDevicesTable,
 		DesktopLoginCodesTable,
 		DevicesTable,
@@ -3615,6 +3664,7 @@ func init() {
 	DelegationsTable.Annotation = &entsql.Annotation{
 		Table: "delegations",
 	}
+	DelegationReportsTable.ForeignKeys[0].RefTable = DelegationsTable
 	DesktopDevicesTable.ForeignKeys[0].RefTable = AccountsTable
 	DesktopDevicesTable.Annotation = &entsql.Annotation{
 		Table: "desktop_devices",

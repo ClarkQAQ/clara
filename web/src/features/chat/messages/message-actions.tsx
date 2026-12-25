@@ -1,6 +1,7 @@
 import { t } from '../../../shared/i18n'
 import { useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { FaceSlightlySmilingPlus, Lightbulb } from 'lucide-react'
+import { FaceSlightlySmilingPlus, Lightbulb, Workflow } from 'lucide-react'
+import { WorkflowDraft, type WorkflowSource } from './workflow-draft'
 import { CopyAction } from './message-action'
 import { formatAccountDateTime } from '../../../shared/lib/account-time'
 import { attachmentCanvasId } from '../timeline/agent-turn-files'
@@ -121,10 +122,10 @@ export function FeedbackAction({ value, busy, select }: FeedbackActionProps) {
   </MessageActionMenu>
 }
 
-export function MessageActions({ message, report, reply, branch, speech, reaction, feedback, regenerate, proposePlan, edit, editTrigger, retrying, placement }: {
+export function MessageActions({ message, report, reply, branch, speech, reaction, feedback, regenerate, proposePlan, workflow, edit, editTrigger, retrying, placement }: {
   message: ChatMessage; report: Report; reply?: () => void; branch?: () => void; speech?: MessageSpeechAction
   reaction?: ClaraReactionProps; feedback?: FeedbackActionProps; regenerate?: () => void; retrying?: boolean; placement: 'below' | 'side'
-  proposePlan?: () => void; edit?: () => void; editTrigger?: RefObject<HTMLButtonElement | null>
+  workflow?: WorkflowSource; proposePlan?: () => void; edit?: () => void; editTrigger?: RefObject<HTMLButtonElement | null>
 }) {
   const {timezone} = usePreferences()
   const sent = new Date(Number(message.createdAt))
@@ -132,6 +133,7 @@ export function MessageActions({ message, report, reply, branch, speech, reactio
   const assistant = message.role === 'assistant'
   const attachment = message.attachment
   const side = placement === 'side'
+  const [draft, setDraft] = useState<WorkflowSource>()
   const moreFirst = side && mine
   const moreTrigger = useRef<HTMLButtonElement>(null)
   const text = message.proposal ? [message.proposal.before, message.proposal.markdown, message.proposal.after].filter(Boolean).join('\n\n') : message.text
@@ -148,6 +150,7 @@ export function MessageActions({ message, report, reply, branch, speech, reactio
       <time dateTime={sent.toISOString()}>{formatAccountDateTime(sent, timezone)}</time>
       {side && <div className="message-menu-shortcuts">{shortcuts(() => close(true))}</div>}
       {!attachment && regenerate && <button type="button" className="nav-row" disabled={retrying} onClick={() => {close(); regenerate()}}><RegenerateIcon />{t('chat.message.regenerate')}</button>}
+      {workflow && <button type="button" className="nav-row" onClick={() => {close(true); setDraft(workflow)}}><Workflow />{t('chat.workflow.save')}</button>}
       {proposePlan && <button type="button" className="nav-row" onClick={() => {close(true); proposePlan()}}><Lightbulb />{t('chat.message.plan')}</button>}
       {reply && <button type="button" className="nav-row" onClick={() => {close(side || !!attachment); reply()}}><ReplyIcon />{t('chat.message.quote')}</button>}
       {side && speech && !attachment && <MessageSpeechButton inMenu phase={speech.phase} onClick={() => {close(true); speech.onClick()}} />}
@@ -163,6 +166,7 @@ export function MessageActions({ message, report, reply, branch, speech, reactio
   return <div className="message-footer" data-placement={placement}
     data-reaction-open={reaction?.open || undefined}
     data-speech-active={side && !!speech && speech.phase !== 'idle' || undefined}>
+    {draft && <WorkflowDraft source={draft} close={() => setDraft(undefined)} />}
     {moreFirst && more}
     {edit && <TooltipButton ref={editTrigger} className="icon" side="above" label={t('chat.queue.edit')} onClick={edit}><EditIcon /></TooltipButton>}
     {shortcuts()}

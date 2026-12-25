@@ -119,7 +119,7 @@ export function QuestionCard({ event, conversation, disabled, hidden, reopened, 
     view(next < 0 ? questions.findIndex(item => !responseReady(values.get(item.id)) || tooLong(values.get(item.id))) : next)
   }
 
-  return <form className="question-card" hidden={hidden} aria-labelledby={headingID} aria-busy={sending}
+  return <form className="question-card" data-question-id={event.sequence.toString()} hidden={hidden} aria-labelledby={headingID} aria-busy={sending}
     onSubmit={submission => {
       submission.preventDefault()
       if (!blocked && responseReady(response) && !tooLong(response)) advance(responses, true)

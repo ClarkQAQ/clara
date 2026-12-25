@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api } from '../../../shared/api/api'
-import { type Event, type Turn, type MessageQueue, type MessageFeedback } from '../../../rpc/cloud/v1/conversations_pb'
+import { type ChatMessage, type Event, type Turn, type MessageQueue, type MessageFeedback } from '../../../rpc/cloud/v1/conversations_pb'
 import { isActiveContextOperation } from './process/agent-execution'
 import { updatePendingQuestions } from './plan/question-events'
 import { retryAfter, type TimelineSubscriber } from './timeline-subscription'
@@ -20,7 +20,7 @@ export function useTimeline(id: string, smooth: boolean, resident: boolean, subs
   const [reactions, setReactions] = useState<ReadonlyMap<string, ClaraReactionState>>(new Map())
   const [requestedRefresh, setRequestedRefresh] = useState<TimelineRefresh>()
   const pendingRefresh = useRef<TimelineRefresh>(undefined)
-  const committedOldestPagedSequence = useRef<bigint>(undefined)
+  const committedMessages = useRef(timeline.messages)
   const loading = useRef<AbortController>(undefined)
   const timelineRevision = useRef(0n)
   const updateTitle = useRef(onTitle)
@@ -29,8 +29,8 @@ export function useTimeline(id: string, smooth: boolean, resident: boolean, subs
   faceEvents.current = onFace
 
   useLayoutEffect(() => {
-    committedOldestPagedSequence.current = timeline.oldestPagedSequence
-  }, [timeline.oldestPagedSequence])
+    committedMessages.current = timeline.messages
+  }, [timeline.messages])
 
   function markRecoveryPending() {
     if (!resident) setTimeline(previous => previous.recoveryPending ? previous : {...previous, recoveryPending: true})
@@ -85,6 +85,7 @@ export function useTimeline(id: string, smooth: boolean, resident: boolean, subs
     const { signal } = controller
     let cursor = 0n
     let snapshotCursor = 0n
+    let snapshotStart = 0n
     let subscribed = false
     let queued: Event[] = []
     let flushTimer: number | undefined
@@ -101,7 +102,7 @@ export function useTimeline(id: string, smooth: boolean, resident: boolean, subs
       queued = []
       if (!signal.aborted) setTimeline(previous => ({...previous, events: [...previous.events, ...batch]}))
     }
-    async function snapshot(live: boolean, newSubscription = false, cursorExpired = false) {
+    async function snapshot(live: boolean, newSubscription = false, cursorExpired = false, changedBatch?: string) {
       const value = await (resident
         ? api.getClaraTimeline({id, reactionsAfter: subscribed ? snapshotCursor : undefined}, {signal})
         : api.getTimeline({id}, {signal}))
@@ -117,25 +118,35 @@ export function useTimeline(id: string, smooth: boolean, resident: boolean, subs
         if (invalidated) setReactions(new Map())
         mergeReactions(value.reactions)
       }
-      const recoveredFeedback = new Map<string, FeedbackState>()
+      const recovered = new Map<string, ChatMessage>()
       const first = value.messages[0]?.sequence
-      const oldest = committedOldestPagedSequence.current
-      if ((cursorExpired || (resident && !subscribed)) && !invalidated && oldest !== undefined && first !== undefined) {
-        loading.current?.abort()
-        let before = first
-        while (before > oldest) {
-          const page = await (resident ? api.getClaraTimeline : api.getTimeline)({id, before, after: oldest - 1n}, {signal})
-          if (signal.aborted) return
-          if (page.timelineRevision !== revision || !page.messages.length) break
-          for (const message of page.messages) recoveredFeedback.set(message.id, message)
+      const oldest = committedMessages.current[0]?.sequence
+      async function recoverRange(after: bigint, before: bigint) {
+        while (before > after + 1n) {
+          const page = await (resident ? api.getClaraTimeline : api.getTimeline)({id, before, after}, {signal})
+          if (signal.aborted || page.timelineRevision !== revision || !page.messages.length) break
+          for (const message of page.messages) recovered.set(message.id, message)
           before = page.messages[0].sequence
         }
       }
+      if (!invalidated && first !== undefined) {
+        if ((cursorExpired || (resident && !subscribed)) && oldest !== undefined) {
+          loading.current?.abort()
+          await recoverRange(oldest - 1n, first)
+        } else if (resident && changedBatch) {
+          const affected = committedMessages.current.filter(message => message.sequence < first && message.sendKey === changedBatch)
+          if (affected.length) await recoverRange(affected[0].sequence - 1n, affected.at(-1)!.sequence + 1n)
+        }
+      }
+      if (signal.aborted) return
       setTimeline(previous => {
         const previousLast = previous.messages.at(-1)?.sequence
         const gap = invalidated || (value.hasOlder && first !== undefined && previousLast !== undefined && first > previousLast)
         const older = first !== undefined && !gap
-          ? previous.messages.filter(item => item.sequence < first).map(message => mergeMessageFeedback(message, recoveredFeedback.get(message.id)))
+          ? previous.messages.filter(item => item.sequence < first).map(message => {
+            const fresh = recovered.get(message.id)
+            return fresh ? mergeMessageFeedback(fresh, message) : message
+          })
           : []
         const feedbackUpdates = resident && invalidated ? new Map<string, FeedbackState>() : previous.feedbackUpdates
         const previousByID = new Map(previous.messages.map(message => [message.id, message]))
@@ -167,7 +178,6 @@ export function useTimeline(id: string, smooth: boolean, resident: boolean, subs
         const queueAhead = !!(previous.queue && value.queue && previous.queue.version > value.queue.version)
         return {messages: [...older, ...messages], turns: [...value.turns, ...olderTurns], feedbackUpdates,
           events: mergeEvents(oldEvents, value.process), hasOlder: older.length ? previous.hasOlder : value.hasOlder,
-          oldestPagedSequence: gap ? undefined : previous.oldestPagedSequence,
           pendingQuestions: 'pendingQuestions' in value ? value.pendingQuestions : [],
           contextOperations: mergeContextOperations(oldOperations, value.contextOperations),
           queue: queueAhead ? previous.queue : value.queue, planMode: 'planMode' in value && value.planMode,
@@ -180,6 +190,7 @@ export function useTimeline(id: string, smooth: boolean, resident: boolean, subs
           heartbeatRunning: 'heartbeatRunning' in value && value.heartbeatRunning,
           turnFiles: 'turnFiles' in value ? mergeTurnFiles(gap ? [] : previous.turnFiles, value.turnFiles) : []}
       })
+      snapshotStart = first ?? 0n
       snapshotCursor = value.cursor
       if (!subscribed || cursorExpired || invalidated) cursor = snapshotCursor
       return value
@@ -220,7 +231,13 @@ export function useTimeline(id: string, smooth: boolean, resident: boolean, subs
               setFeedback(id, {feedback, feedbackRevision: event.sequence})
               continue
             }
-            if (event.sequence <= snapshotCursor) continue
+            // A newer snapshot may have overtaken this event without covering its older batch.
+            if (event.sequence <= snapshotCursor) {
+              if (resident && event.kind === 'message' && event.text && committedMessages.current.some(
+                message => message.sequence < snapshotStart && message.sendKey === event.text,
+              )) await snapshot(true, false, false, event.text)
+              continue
+            }
             if (smooth && event.kind === 'text.delta') {
               queued.push(event)
               flushTimer ??= window.setTimeout(flush, 33)
@@ -230,7 +247,7 @@ export function useTimeline(id: string, smooth: boolean, resident: boolean, subs
             if ((!resident && event.kind === 'tool.boundary') ||
               ['state', 'message', 'mode', 'queue', 'lock', 'plan.changed', 'context.operation', 'conversation.title', 'timeline.regenerated', 'timeline.cleared'].includes(event.kind)) {
               if (event.kind !== 'conversation.title') markRecoveryPending()
-              if (!resident || event.kind !== 'lock') await snapshot(true)
+              if (!resident || event.kind !== 'lock') await snapshot(true, false, false, event.kind === 'message' ? event.text : undefined)
             } else {
               setTimeline(previous => {
                 const clearsDraft = (event.kind === 'step' && event.text !== 'final') ||
@@ -296,7 +313,6 @@ export function useTimeline(id: string, smooth: boolean, resident: boolean, subs
           const older = value.messages.filter(item => item.sequence < before)
             .map(message => mergeMessageFeedback(message, previous.feedbackUpdates.get(message.id)))
           return {...previous, messages: [...older, ...previous.messages],
-            oldestPagedSequence: older[0]?.sequence ?? previous.oldestPagedSequence,
             turns: [...previous.turns, ...value.turns.filter(turn => !currentTurns.has(turn.id)).map(historicalTurn)],
             events: mergeEvents(value.process.filter(event => !isDraftEvent(event) &&
               !(event.kind === 'turn.user_stop' && currentTurns.has(event.turnId))), previous.events),

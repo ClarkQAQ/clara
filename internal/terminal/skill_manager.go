@@ -18,6 +18,7 @@ type skillManager struct {
 func (a *app) skillsMenu() {
 	a.picker = &picker{kind: "skills", title: "Skills", items: []choice{
 		{id: "list", label: "List skills"}, {id: "toggle", label: "Enable/Disable Skills"},
+		{id: "create", label: "Create from conversation"},
 	}}
 }
 
@@ -53,19 +54,24 @@ func (a *app) handleSkillPicker(input key) bool {
 	}
 	if p.kind == "skills" {
 		switch input.code {
-		case "up", "down":
-			p.selected = 1 - p.selected
+		case "up":
+			p.selected = (p.selected + len(p.items) - 1) % len(p.items)
+		case "down":
+			p.selected = (p.selected + 1) % len(p.items)
 		case "text":
-			if input.text == "1" || input.text == "2" {
+			if input.text == "1" || input.text == "2" || input.text == "3" {
 				p.selected = int(input.text[0] - '1')
 				return a.handleSkillPicker(key{code: "enter"})
 			}
 		case "enter":
-			if p.selected == 0 {
+			switch p.items[p.selected].id {
+			case "list":
 				a.picker = nil
 				a.chooseSkill()
-			} else {
+			case "toggle":
 				a.manageSkills()
+			case "create":
+				a.workflowTurns(p, -1)
 			}
 		}
 		return false
@@ -126,16 +132,14 @@ func (a *app) skillPickerLayout() layout {
 	rows := []string{v.style(bold, truncate("  "+p.title, v.width))}
 	if p.kind == "skills" {
 		rows = append(rows, v.style(dim, truncate("  Choose an action", v.width)), "")
-		labels := []string{"1. List skills", "2. Enable/Disable Skills"}
-		descriptions := []string{"Tip: press $ to open this list directly.", "Enable or disable skills."}
-		for i := range labels {
+		for i, item := range p.items {
 			prefix, style := "  ", ""
 			if i == p.selected {
 				prefix, style = "❯ ", accent+bold
 			}
-			left := prefix + labels[i]
-			if v.width >= 52 {
-				left += strings.Repeat(" ", max(2, 30-widthOf(left))) + descriptions[i]
+			left := fmt.Sprintf("%s%d. %s", prefix, i+1, item.label)
+			if v.width >= 52 && i == 0 {
+				left += strings.Repeat(" ", max(2, 30-widthOf(left))) + "Tip: press $ to open this list directly."
 			}
 			rows = append(rows, v.style(style, truncate(left, v.width)))
 		}

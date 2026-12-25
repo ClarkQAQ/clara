@@ -45,6 +45,7 @@ import (
 	"clara/ent/cloud/conversationplan"
 	"clara/ent/cloud/conversationtitlejob"
 	"clara/ent/cloud/delegation"
+	"clara/ent/cloud/delegationreport"
 	"clara/ent/cloud/desktopdevice"
 	"clara/ent/cloud/desktoplogincode"
 	"clara/ent/cloud/device"
@@ -161,6 +162,7 @@ const (
 	TypeConversationPlan            = "ConversationPlan"
 	TypeConversationTitleJob        = "ConversationTitleJob"
 	TypeDelegation                  = "Delegation"
+	TypeDelegationReport            = "DelegationReport"
 	TypeDesktopDevice               = "DesktopDevice"
 	TypeDesktopLoginCode            = "DesktopLoginCode"
 	TypeDevice                      = "Device"
@@ -29476,27 +29478,29 @@ func (m *ChannelBotStateMutation) ResetEdge(name string) error {
 // ChannelDeliveryMutation represents an operation that mutates the ChannelDelivery nodes in the graph.
 type ChannelDeliveryMutation struct {
 	config
-	op            Op
-	typ           string
-	id            *string
-	turn_id       *string
-	message_id    *string
-	binding_id    *string
-	credential    *[]byte
-	body          *string
-	reply_key     *string
-	metadata      **wire.DeliveryMetadata
-	state         *string
-	files         *jsontext.Value
-	appendfiles   jsontext.Value
-	progress      *int64
-	addprogress   *int64
-	sequence      *int64
-	addsequence   *int64
-	clearedFields map[string]struct{}
-	done          bool
-	oldValue      func(context.Context) (*ChannelDelivery, error)
-	predicates    []predicate.ChannelDelivery
+	op              Op
+	typ             string
+	id              *string
+	turn_id         *string
+	message_id      *string
+	binding_id      *string
+	credential      *[]byte
+	body            *string
+	reply_key       *string
+	metadata        **wire.DeliveryMetadata
+	state           *string
+	files           *jsontext.Value
+	appendfiles     jsontext.Value
+	progress        *int64
+	addprogress     *int64
+	interruption    *int64
+	addinterruption *int64
+	sequence        *int64
+	addsequence     *int64
+	clearedFields   map[string]struct{}
+	done            bool
+	oldValue        func(context.Context) (*ChannelDelivery, error)
+	predicates      []predicate.ChannelDelivery
 }
 
 var _ ent.Mutation = (*ChannelDeliveryMutation)(nil)
@@ -30011,6 +30015,62 @@ func (m *ChannelDeliveryMutation) ResetProgress() {
 	m.addprogress = nil
 }
 
+// SetInterruption sets the "interruption" field.
+func (m *ChannelDeliveryMutation) SetInterruption(i int64) {
+	m.interruption = &i
+	m.addinterruption = nil
+}
+
+// Interruption returns the value of the "interruption" field in the mutation.
+func (m *ChannelDeliveryMutation) Interruption() (r int64, exists bool) {
+	v := m.interruption
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldInterruption returns the old "interruption" field's value of the ChannelDelivery entity.
+// If the ChannelDelivery object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ChannelDeliveryMutation) OldInterruption(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldInterruption is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldInterruption requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldInterruption: %w", err)
+	}
+	return oldValue.Interruption, nil
+}
+
+// AddInterruption adds i to the "interruption" field.
+func (m *ChannelDeliveryMutation) AddInterruption(i int64) {
+	if m.addinterruption != nil {
+		*m.addinterruption += i
+	} else {
+		m.addinterruption = &i
+	}
+}
+
+// AddedInterruption returns the value that was added to the "interruption" field in this mutation.
+func (m *ChannelDeliveryMutation) AddedInterruption() (r int64, exists bool) {
+	v := m.addinterruption
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetInterruption resets all changes to the "interruption" field.
+func (m *ChannelDeliveryMutation) ResetInterruption() {
+	m.interruption = nil
+	m.addinterruption = nil
+}
+
 // SetSequence sets the "sequence" field.
 func (m *ChannelDeliveryMutation) SetSequence(i int64) {
 	m.sequence = &i
@@ -30101,7 +30161,7 @@ func (m *ChannelDeliveryMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ChannelDeliveryMutation) Fields() []string {
-	fields := make([]string, 0, 11)
+	fields := make([]string, 0, 12)
 	if m.turn_id != nil {
 		fields = append(fields, channeldelivery.FieldTurnID)
 	}
@@ -30131,6 +30191,9 @@ func (m *ChannelDeliveryMutation) Fields() []string {
 	}
 	if m.progress != nil {
 		fields = append(fields, channeldelivery.FieldProgress)
+	}
+	if m.interruption != nil {
+		fields = append(fields, channeldelivery.FieldInterruption)
 	}
 	if m.sequence != nil {
 		fields = append(fields, channeldelivery.FieldSequence)
@@ -30163,6 +30226,8 @@ func (m *ChannelDeliveryMutation) Field(name string) (ent.Value, bool) {
 		return m.Files()
 	case channeldelivery.FieldProgress:
 		return m.Progress()
+	case channeldelivery.FieldInterruption:
+		return m.Interruption()
 	case channeldelivery.FieldSequence:
 		return m.Sequence()
 	}
@@ -30194,6 +30259,8 @@ func (m *ChannelDeliveryMutation) OldField(ctx context.Context, name string) (en
 		return m.OldFiles(ctx)
 	case channeldelivery.FieldProgress:
 		return m.OldProgress(ctx)
+	case channeldelivery.FieldInterruption:
+		return m.OldInterruption(ctx)
 	case channeldelivery.FieldSequence:
 		return m.OldSequence(ctx)
 	}
@@ -30275,6 +30342,13 @@ func (m *ChannelDeliveryMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetProgress(v)
 		return nil
+	case channeldelivery.FieldInterruption:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetInterruption(v)
+		return nil
 	case channeldelivery.FieldSequence:
 		v, ok := value.(int64)
 		if !ok {
@@ -30293,6 +30367,9 @@ func (m *ChannelDeliveryMutation) AddedFields() []string {
 	if m.addprogress != nil {
 		fields = append(fields, channeldelivery.FieldProgress)
 	}
+	if m.addinterruption != nil {
+		fields = append(fields, channeldelivery.FieldInterruption)
+	}
 	if m.addsequence != nil {
 		fields = append(fields, channeldelivery.FieldSequence)
 	}
@@ -30306,6 +30383,8 @@ func (m *ChannelDeliveryMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
 	case channeldelivery.FieldProgress:
 		return m.AddedProgress()
+	case channeldelivery.FieldInterruption:
+		return m.AddedInterruption()
 	case channeldelivery.FieldSequence:
 		return m.AddedSequence()
 	}
@@ -30323,6 +30402,13 @@ func (m *ChannelDeliveryMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddProgress(v)
+		return nil
+	case channeldelivery.FieldInterruption:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddInterruption(v)
 		return nil
 	case channeldelivery.FieldSequence:
 		v, ok := value.(int64)
@@ -30396,6 +30482,9 @@ func (m *ChannelDeliveryMutation) ResetField(name string) error {
 		return nil
 	case channeldelivery.FieldProgress:
 		m.ResetProgress()
+		return nil
+	case channeldelivery.FieldInterruption:
+		m.ResetInterruption()
 		return nil
 	case channeldelivery.FieldSequence:
 		m.ResetSequence()
@@ -40624,6 +40713,9 @@ type DelegationMutation struct {
 	source_run_id       *string
 	call_id             *string
 	request_hash        *string
+	assignment          *jsontext.Value
+	appendassignment    jsontext.Value
+	superseded_by       *string
 	target_id           *string
 	target_title        *string
 	message_id          *string
@@ -40637,6 +40729,9 @@ type DelegationMutation struct {
 	clearedFields       map[string]struct{}
 	source_agent        *string
 	clearedsource_agent bool
+	reports             map[string]struct{}
+	removedreports      map[string]struct{}
+	clearedreports      bool
 	done                bool
 	oldValue            func(context.Context) (*Delegation, error)
 	predicates          []predicate.Delegation
@@ -40888,6 +40983,107 @@ func (m *DelegationMutation) OldRequestHash(ctx context.Context) (v string, err 
 // ResetRequestHash resets all changes to the "request_hash" field.
 func (m *DelegationMutation) ResetRequestHash() {
 	m.request_hash = nil
+}
+
+// SetAssignment sets the "assignment" field.
+func (m *DelegationMutation) SetAssignment(j jsontext.Value) {
+	m.assignment = &j
+	m.appendassignment = nil
+}
+
+// Assignment returns the value of the "assignment" field in the mutation.
+func (m *DelegationMutation) Assignment() (r jsontext.Value, exists bool) {
+	v := m.assignment
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAssignment returns the old "assignment" field's value of the Delegation entity.
+// If the Delegation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DelegationMutation) OldAssignment(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAssignment is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAssignment requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAssignment: %w", err)
+	}
+	return oldValue.Assignment, nil
+}
+
+// AppendAssignment adds j to the "assignment" field.
+func (m *DelegationMutation) AppendAssignment(j jsontext.Value) {
+	m.appendassignment = append(m.appendassignment, j...)
+}
+
+// AppendedAssignment returns the list of values that were appended to the "assignment" field in this mutation.
+func (m *DelegationMutation) AppendedAssignment() (jsontext.Value, bool) {
+	if len(m.appendassignment) == 0 {
+		return nil, false
+	}
+	return m.appendassignment, true
+}
+
+// ClearAssignment clears the value of the "assignment" field.
+func (m *DelegationMutation) ClearAssignment() {
+	m.assignment = nil
+	m.appendassignment = nil
+	m.clearedFields[delegation.FieldAssignment] = struct{}{}
+}
+
+// AssignmentCleared returns if the "assignment" field was cleared in this mutation.
+func (m *DelegationMutation) AssignmentCleared() bool {
+	_, ok := m.clearedFields[delegation.FieldAssignment]
+	return ok
+}
+
+// ResetAssignment resets all changes to the "assignment" field.
+func (m *DelegationMutation) ResetAssignment() {
+	m.assignment = nil
+	m.appendassignment = nil
+	delete(m.clearedFields, delegation.FieldAssignment)
+}
+
+// SetSupersededBy sets the "superseded_by" field.
+func (m *DelegationMutation) SetSupersededBy(s string) {
+	m.superseded_by = &s
+}
+
+// SupersededBy returns the value of the "superseded_by" field in the mutation.
+func (m *DelegationMutation) SupersededBy() (r string, exists bool) {
+	v := m.superseded_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSupersededBy returns the old "superseded_by" field's value of the Delegation entity.
+// If the Delegation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DelegationMutation) OldSupersededBy(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSupersededBy is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSupersededBy requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSupersededBy: %w", err)
+	}
+	return oldValue.SupersededBy, nil
+}
+
+// ResetSupersededBy resets all changes to the "superseded_by" field.
+func (m *DelegationMutation) ResetSupersededBy() {
+	m.superseded_by = nil
 }
 
 // SetTargetID sets the "target_id" field.
@@ -41245,6 +41441,60 @@ func (m *DelegationMutation) ResetSourceAgent() {
 	m.clearedsource_agent = false
 }
 
+// AddReportIDs adds the "reports" edge to the DelegationReport entity by ids.
+func (m *DelegationMutation) AddReportIDs(ids ...string) {
+	if m.reports == nil {
+		m.reports = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.reports[ids[i]] = struct{}{}
+	}
+}
+
+// ClearReports clears the "reports" edge to the DelegationReport entity.
+func (m *DelegationMutation) ClearReports() {
+	m.clearedreports = true
+}
+
+// ReportsCleared reports if the "reports" edge to the DelegationReport entity was cleared.
+func (m *DelegationMutation) ReportsCleared() bool {
+	return m.clearedreports
+}
+
+// RemoveReportIDs removes the "reports" edge to the DelegationReport entity by IDs.
+func (m *DelegationMutation) RemoveReportIDs(ids ...string) {
+	if m.removedreports == nil {
+		m.removedreports = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.reports, ids[i])
+		m.removedreports[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedReports returns the removed IDs of the "reports" edge to the DelegationReport entity.
+func (m *DelegationMutation) RemovedReportsIDs() (ids []string) {
+	for id := range m.removedreports {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ReportsIDs returns the "reports" edge IDs in the mutation.
+func (m *DelegationMutation) ReportsIDs() (ids []string) {
+	for id := range m.reports {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetReports resets all changes to the "reports" edge.
+func (m *DelegationMutation) ResetReports() {
+	m.reports = nil
+	m.clearedreports = false
+	m.removedreports = nil
+}
+
 // Where appends a list predicates to the DelegationMutation builder.
 func (m *DelegationMutation) Where(ps ...predicate.Delegation) {
 	m.predicates = append(m.predicates, ps...)
@@ -41279,7 +41529,7 @@ func (m *DelegationMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *DelegationMutation) Fields() []string {
-	fields := make([]string, 0, 12)
+	fields := make([]string, 0, 14)
 	if m.source_agent != nil {
 		fields = append(fields, delegation.FieldSourceAgentID)
 	}
@@ -41291,6 +41541,12 @@ func (m *DelegationMutation) Fields() []string {
 	}
 	if m.request_hash != nil {
 		fields = append(fields, delegation.FieldRequestHash)
+	}
+	if m.assignment != nil {
+		fields = append(fields, delegation.FieldAssignment)
+	}
+	if m.superseded_by != nil {
+		fields = append(fields, delegation.FieldSupersededBy)
 	}
 	if m.target_id != nil {
 		fields = append(fields, delegation.FieldTargetID)
@@ -41332,6 +41588,10 @@ func (m *DelegationMutation) Field(name string) (ent.Value, bool) {
 		return m.CallID()
 	case delegation.FieldRequestHash:
 		return m.RequestHash()
+	case delegation.FieldAssignment:
+		return m.Assignment()
+	case delegation.FieldSupersededBy:
+		return m.SupersededBy()
 	case delegation.FieldTargetID:
 		return m.TargetID()
 	case delegation.FieldTargetTitle:
@@ -41365,6 +41625,10 @@ func (m *DelegationMutation) OldField(ctx context.Context, name string) (ent.Val
 		return m.OldCallID(ctx)
 	case delegation.FieldRequestHash:
 		return m.OldRequestHash(ctx)
+	case delegation.FieldAssignment:
+		return m.OldAssignment(ctx)
+	case delegation.FieldSupersededBy:
+		return m.OldSupersededBy(ctx)
 	case delegation.FieldTargetID:
 		return m.OldTargetID(ctx)
 	case delegation.FieldTargetTitle:
@@ -41417,6 +41681,20 @@ func (m *DelegationMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetRequestHash(v)
+		return nil
+	case delegation.FieldAssignment:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAssignment(v)
+		return nil
+	case delegation.FieldSupersededBy:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSupersededBy(v)
 		return nil
 	case delegation.FieldTargetID:
 		v, ok := value.(string)
@@ -41530,7 +41808,11 @@ func (m *DelegationMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *DelegationMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(delegation.FieldAssignment) {
+		fields = append(fields, delegation.FieldAssignment)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -41543,6 +41825,11 @@ func (m *DelegationMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *DelegationMutation) ClearField(name string) error {
+	switch name {
+	case delegation.FieldAssignment:
+		m.ClearAssignment()
+		return nil
+	}
 	return fmt.Errorf("unknown Delegation nullable field %s", name)
 }
 
@@ -41561,6 +41848,12 @@ func (m *DelegationMutation) ResetField(name string) error {
 		return nil
 	case delegation.FieldRequestHash:
 		m.ResetRequestHash()
+		return nil
+	case delegation.FieldAssignment:
+		m.ResetAssignment()
+		return nil
+	case delegation.FieldSupersededBy:
+		m.ResetSupersededBy()
 		return nil
 	case delegation.FieldTargetID:
 		m.ResetTargetID()
@@ -41592,9 +41885,12 @@ func (m *DelegationMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *DelegationMutation) AddedEdges() []string {
-	edges := make([]string, 0, 1)
+	edges := make([]string, 0, 2)
 	if m.source_agent != nil {
 		edges = append(edges, delegation.EdgeSourceAgent)
+	}
+	if m.reports != nil {
+		edges = append(edges, delegation.EdgeReports)
 	}
 	return edges
 }
@@ -41607,27 +41903,47 @@ func (m *DelegationMutation) AddedIDs(name string) []ent.Value {
 		if id := m.source_agent; id != nil {
 			return []ent.Value{*id}
 		}
+	case delegation.EdgeReports:
+		ids := make([]ent.Value, 0, len(m.reports))
+		for id := range m.reports {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *DelegationMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 1)
+	edges := make([]string, 0, 2)
+	if m.removedreports != nil {
+		edges = append(edges, delegation.EdgeReports)
+	}
 	return edges
 }
 
 // RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
 // the given name in this mutation.
 func (m *DelegationMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case delegation.EdgeReports:
+		ids := make([]ent.Value, 0, len(m.removedreports))
+		for id := range m.removedreports {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *DelegationMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 1)
+	edges := make([]string, 0, 2)
 	if m.clearedsource_agent {
 		edges = append(edges, delegation.EdgeSourceAgent)
+	}
+	if m.clearedreports {
+		edges = append(edges, delegation.EdgeReports)
 	}
 	return edges
 }
@@ -41638,6 +41954,8 @@ func (m *DelegationMutation) EdgeCleared(name string) bool {
 	switch name {
 	case delegation.EdgeSourceAgent:
 		return m.clearedsource_agent
+	case delegation.EdgeReports:
+		return m.clearedreports
 	}
 	return false
 }
@@ -41660,8 +41978,796 @@ func (m *DelegationMutation) ResetEdge(name string) error {
 	case delegation.EdgeSourceAgent:
 		m.ResetSourceAgent()
 		return nil
+	case delegation.EdgeReports:
+		m.ResetReports()
+		return nil
 	}
 	return fmt.Errorf("unknown Delegation edge %s", name)
+}
+
+// DelegationReportMutation represents an operation that mutates the DelegationReport nodes in the graph.
+type DelegationReportMutation struct {
+	config
+	op                Op
+	typ               string
+	id                *string
+	state             *string
+	evidence          *string
+	review_run        *string
+	review_call       *string
+	input_sequence    *int64
+	addinput_sequence *int64
+	deliveries        *jsontext.Value
+	appenddeliveries  jsontext.Value
+	clearedFields     map[string]struct{}
+	dispatch          *string
+	cleareddispatch   bool
+	done              bool
+	oldValue          func(context.Context) (*DelegationReport, error)
+	predicates        []predicate.DelegationReport
+}
+
+var _ ent.Mutation = (*DelegationReportMutation)(nil)
+
+// delegationreportOption allows management of the mutation configuration using functional options.
+type delegationreportOption func(*DelegationReportMutation)
+
+// newDelegationReportMutation creates new mutation for the DelegationReport entity.
+func newDelegationReportMutation(c config, op Op, opts ...delegationreportOption) *DelegationReportMutation {
+	m := &DelegationReportMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeDelegationReport,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withDelegationReportID sets the ID field of the mutation.
+func withDelegationReportID(id string) delegationreportOption {
+	return func(m *DelegationReportMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *DelegationReport
+		)
+		m.oldValue = func(ctx context.Context) (*DelegationReport, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().DelegationReport.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withDelegationReport sets the old DelegationReport of the mutation.
+func withDelegationReport(node *DelegationReport) delegationreportOption {
+	return func(m *DelegationReportMutation) {
+		m.oldValue = func(context.Context) (*DelegationReport, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m DelegationReportMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m DelegationReportMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("cloud: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of DelegationReport entities.
+func (m *DelegationReportMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *DelegationReportMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *DelegationReportMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().DelegationReport.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetDispatchID sets the "dispatch_id" field.
+func (m *DelegationReportMutation) SetDispatchID(s string) {
+	m.dispatch = &s
+}
+
+// DispatchID returns the value of the "dispatch_id" field in the mutation.
+func (m *DelegationReportMutation) DispatchID() (r string, exists bool) {
+	v := m.dispatch
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDispatchID returns the old "dispatch_id" field's value of the DelegationReport entity.
+// If the DelegationReport object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DelegationReportMutation) OldDispatchID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDispatchID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDispatchID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDispatchID: %w", err)
+	}
+	return oldValue.DispatchID, nil
+}
+
+// ResetDispatchID resets all changes to the "dispatch_id" field.
+func (m *DelegationReportMutation) ResetDispatchID() {
+	m.dispatch = nil
+}
+
+// SetState sets the "state" field.
+func (m *DelegationReportMutation) SetState(s string) {
+	m.state = &s
+}
+
+// State returns the value of the "state" field in the mutation.
+func (m *DelegationReportMutation) State() (r string, exists bool) {
+	v := m.state
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldState returns the old "state" field's value of the DelegationReport entity.
+// If the DelegationReport object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DelegationReportMutation) OldState(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldState is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldState requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldState: %w", err)
+	}
+	return oldValue.State, nil
+}
+
+// ResetState resets all changes to the "state" field.
+func (m *DelegationReportMutation) ResetState() {
+	m.state = nil
+}
+
+// SetEvidence sets the "evidence" field.
+func (m *DelegationReportMutation) SetEvidence(s string) {
+	m.evidence = &s
+}
+
+// Evidence returns the value of the "evidence" field in the mutation.
+func (m *DelegationReportMutation) Evidence() (r string, exists bool) {
+	v := m.evidence
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEvidence returns the old "evidence" field's value of the DelegationReport entity.
+// If the DelegationReport object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DelegationReportMutation) OldEvidence(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEvidence is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEvidence requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEvidence: %w", err)
+	}
+	return oldValue.Evidence, nil
+}
+
+// ResetEvidence resets all changes to the "evidence" field.
+func (m *DelegationReportMutation) ResetEvidence() {
+	m.evidence = nil
+}
+
+// SetReviewRun sets the "review_run" field.
+func (m *DelegationReportMutation) SetReviewRun(s string) {
+	m.review_run = &s
+}
+
+// ReviewRun returns the value of the "review_run" field in the mutation.
+func (m *DelegationReportMutation) ReviewRun() (r string, exists bool) {
+	v := m.review_run
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReviewRun returns the old "review_run" field's value of the DelegationReport entity.
+// If the DelegationReport object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DelegationReportMutation) OldReviewRun(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReviewRun is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReviewRun requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReviewRun: %w", err)
+	}
+	return oldValue.ReviewRun, nil
+}
+
+// ResetReviewRun resets all changes to the "review_run" field.
+func (m *DelegationReportMutation) ResetReviewRun() {
+	m.review_run = nil
+}
+
+// SetReviewCall sets the "review_call" field.
+func (m *DelegationReportMutation) SetReviewCall(s string) {
+	m.review_call = &s
+}
+
+// ReviewCall returns the value of the "review_call" field in the mutation.
+func (m *DelegationReportMutation) ReviewCall() (r string, exists bool) {
+	v := m.review_call
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReviewCall returns the old "review_call" field's value of the DelegationReport entity.
+// If the DelegationReport object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DelegationReportMutation) OldReviewCall(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReviewCall is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReviewCall requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReviewCall: %w", err)
+	}
+	return oldValue.ReviewCall, nil
+}
+
+// ResetReviewCall resets all changes to the "review_call" field.
+func (m *DelegationReportMutation) ResetReviewCall() {
+	m.review_call = nil
+}
+
+// SetInputSequence sets the "input_sequence" field.
+func (m *DelegationReportMutation) SetInputSequence(i int64) {
+	m.input_sequence = &i
+	m.addinput_sequence = nil
+}
+
+// InputSequence returns the value of the "input_sequence" field in the mutation.
+func (m *DelegationReportMutation) InputSequence() (r int64, exists bool) {
+	v := m.input_sequence
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldInputSequence returns the old "input_sequence" field's value of the DelegationReport entity.
+// If the DelegationReport object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DelegationReportMutation) OldInputSequence(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldInputSequence is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldInputSequence requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldInputSequence: %w", err)
+	}
+	return oldValue.InputSequence, nil
+}
+
+// AddInputSequence adds i to the "input_sequence" field.
+func (m *DelegationReportMutation) AddInputSequence(i int64) {
+	if m.addinput_sequence != nil {
+		*m.addinput_sequence += i
+	} else {
+		m.addinput_sequence = &i
+	}
+}
+
+// AddedInputSequence returns the value that was added to the "input_sequence" field in this mutation.
+func (m *DelegationReportMutation) AddedInputSequence() (r int64, exists bool) {
+	v := m.addinput_sequence
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetInputSequence resets all changes to the "input_sequence" field.
+func (m *DelegationReportMutation) ResetInputSequence() {
+	m.input_sequence = nil
+	m.addinput_sequence = nil
+}
+
+// SetDeliveries sets the "deliveries" field.
+func (m *DelegationReportMutation) SetDeliveries(j jsontext.Value) {
+	m.deliveries = &j
+	m.appenddeliveries = nil
+}
+
+// Deliveries returns the value of the "deliveries" field in the mutation.
+func (m *DelegationReportMutation) Deliveries() (r jsontext.Value, exists bool) {
+	v := m.deliveries
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeliveries returns the old "deliveries" field's value of the DelegationReport entity.
+// If the DelegationReport object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DelegationReportMutation) OldDeliveries(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeliveries is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeliveries requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeliveries: %w", err)
+	}
+	return oldValue.Deliveries, nil
+}
+
+// AppendDeliveries adds j to the "deliveries" field.
+func (m *DelegationReportMutation) AppendDeliveries(j jsontext.Value) {
+	m.appenddeliveries = append(m.appenddeliveries, j...)
+}
+
+// AppendedDeliveries returns the list of values that were appended to the "deliveries" field in this mutation.
+func (m *DelegationReportMutation) AppendedDeliveries() (jsontext.Value, bool) {
+	if len(m.appenddeliveries) == 0 {
+		return nil, false
+	}
+	return m.appenddeliveries, true
+}
+
+// ClearDeliveries clears the value of the "deliveries" field.
+func (m *DelegationReportMutation) ClearDeliveries() {
+	m.deliveries = nil
+	m.appenddeliveries = nil
+	m.clearedFields[delegationreport.FieldDeliveries] = struct{}{}
+}
+
+// DeliveriesCleared returns if the "deliveries" field was cleared in this mutation.
+func (m *DelegationReportMutation) DeliveriesCleared() bool {
+	_, ok := m.clearedFields[delegationreport.FieldDeliveries]
+	return ok
+}
+
+// ResetDeliveries resets all changes to the "deliveries" field.
+func (m *DelegationReportMutation) ResetDeliveries() {
+	m.deliveries = nil
+	m.appenddeliveries = nil
+	delete(m.clearedFields, delegationreport.FieldDeliveries)
+}
+
+// ClearDispatch clears the "dispatch" edge to the Delegation entity.
+func (m *DelegationReportMutation) ClearDispatch() {
+	m.cleareddispatch = true
+	m.clearedFields[delegationreport.FieldDispatchID] = struct{}{}
+}
+
+// DispatchCleared reports if the "dispatch" edge to the Delegation entity was cleared.
+func (m *DelegationReportMutation) DispatchCleared() bool {
+	return m.cleareddispatch
+}
+
+// DispatchIDs returns the "dispatch" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// DispatchID instead. It exists only for internal usage by the builders.
+func (m *DelegationReportMutation) DispatchIDs() (ids []string) {
+	if id := m.dispatch; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetDispatch resets all changes to the "dispatch" edge.
+func (m *DelegationReportMutation) ResetDispatch() {
+	m.dispatch = nil
+	m.cleareddispatch = false
+}
+
+// Where appends a list predicates to the DelegationReportMutation builder.
+func (m *DelegationReportMutation) Where(ps ...predicate.DelegationReport) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the DelegationReportMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *DelegationReportMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.DelegationReport, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *DelegationReportMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *DelegationReportMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (DelegationReport).
+func (m *DelegationReportMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *DelegationReportMutation) Fields() []string {
+	fields := make([]string, 0, 7)
+	if m.dispatch != nil {
+		fields = append(fields, delegationreport.FieldDispatchID)
+	}
+	if m.state != nil {
+		fields = append(fields, delegationreport.FieldState)
+	}
+	if m.evidence != nil {
+		fields = append(fields, delegationreport.FieldEvidence)
+	}
+	if m.review_run != nil {
+		fields = append(fields, delegationreport.FieldReviewRun)
+	}
+	if m.review_call != nil {
+		fields = append(fields, delegationreport.FieldReviewCall)
+	}
+	if m.input_sequence != nil {
+		fields = append(fields, delegationreport.FieldInputSequence)
+	}
+	if m.deliveries != nil {
+		fields = append(fields, delegationreport.FieldDeliveries)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *DelegationReportMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case delegationreport.FieldDispatchID:
+		return m.DispatchID()
+	case delegationreport.FieldState:
+		return m.State()
+	case delegationreport.FieldEvidence:
+		return m.Evidence()
+	case delegationreport.FieldReviewRun:
+		return m.ReviewRun()
+	case delegationreport.FieldReviewCall:
+		return m.ReviewCall()
+	case delegationreport.FieldInputSequence:
+		return m.InputSequence()
+	case delegationreport.FieldDeliveries:
+		return m.Deliveries()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *DelegationReportMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case delegationreport.FieldDispatchID:
+		return m.OldDispatchID(ctx)
+	case delegationreport.FieldState:
+		return m.OldState(ctx)
+	case delegationreport.FieldEvidence:
+		return m.OldEvidence(ctx)
+	case delegationreport.FieldReviewRun:
+		return m.OldReviewRun(ctx)
+	case delegationreport.FieldReviewCall:
+		return m.OldReviewCall(ctx)
+	case delegationreport.FieldInputSequence:
+		return m.OldInputSequence(ctx)
+	case delegationreport.FieldDeliveries:
+		return m.OldDeliveries(ctx)
+	}
+	return nil, fmt.Errorf("unknown DelegationReport field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DelegationReportMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case delegationreport.FieldDispatchID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDispatchID(v)
+		return nil
+	case delegationreport.FieldState:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetState(v)
+		return nil
+	case delegationreport.FieldEvidence:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEvidence(v)
+		return nil
+	case delegationreport.FieldReviewRun:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReviewRun(v)
+		return nil
+	case delegationreport.FieldReviewCall:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReviewCall(v)
+		return nil
+	case delegationreport.FieldInputSequence:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetInputSequence(v)
+		return nil
+	case delegationreport.FieldDeliveries:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeliveries(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DelegationReport field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *DelegationReportMutation) AddedFields() []string {
+	var fields []string
+	if m.addinput_sequence != nil {
+		fields = append(fields, delegationreport.FieldInputSequence)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *DelegationReportMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case delegationreport.FieldInputSequence:
+		return m.AddedInputSequence()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DelegationReportMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case delegationreport.FieldInputSequence:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddInputSequence(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DelegationReport numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *DelegationReportMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(delegationreport.FieldDeliveries) {
+		fields = append(fields, delegationreport.FieldDeliveries)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *DelegationReportMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *DelegationReportMutation) ClearField(name string) error {
+	switch name {
+	case delegationreport.FieldDeliveries:
+		m.ClearDeliveries()
+		return nil
+	}
+	return fmt.Errorf("unknown DelegationReport nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *DelegationReportMutation) ResetField(name string) error {
+	switch name {
+	case delegationreport.FieldDispatchID:
+		m.ResetDispatchID()
+		return nil
+	case delegationreport.FieldState:
+		m.ResetState()
+		return nil
+	case delegationreport.FieldEvidence:
+		m.ResetEvidence()
+		return nil
+	case delegationreport.FieldReviewRun:
+		m.ResetReviewRun()
+		return nil
+	case delegationreport.FieldReviewCall:
+		m.ResetReviewCall()
+		return nil
+	case delegationreport.FieldInputSequence:
+		m.ResetInputSequence()
+		return nil
+	case delegationreport.FieldDeliveries:
+		m.ResetDeliveries()
+		return nil
+	}
+	return fmt.Errorf("unknown DelegationReport field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *DelegationReportMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.dispatch != nil {
+		edges = append(edges, delegationreport.EdgeDispatch)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *DelegationReportMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case delegationreport.EdgeDispatch:
+		if id := m.dispatch; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *DelegationReportMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *DelegationReportMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *DelegationReportMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.cleareddispatch {
+		edges = append(edges, delegationreport.EdgeDispatch)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *DelegationReportMutation) EdgeCleared(name string) bool {
+	switch name {
+	case delegationreport.EdgeDispatch:
+		return m.cleareddispatch
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *DelegationReportMutation) ClearEdge(name string) error {
+	switch name {
+	case delegationreport.EdgeDispatch:
+		m.ClearDispatch()
+		return nil
+	}
+	return fmt.Errorf("unknown DelegationReport unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *DelegationReportMutation) ResetEdge(name string) error {
+	switch name {
+	case delegationreport.EdgeDispatch:
+		m.ResetDispatch()
+		return nil
+	}
+	return fmt.Errorf("unknown DelegationReport edge %s", name)
 }
 
 // DesktopDeviceMutation represents an operation that mutates the DesktopDevice nodes in the graph.
@@ -51203,6 +52309,8 @@ type MessageMutation struct {
 	channel_label                  *string
 	channel_source                 **wire.InboundSource
 	delivery_state                 *string
+	delegation_receipt             *jsontext.Value
+	appenddelegation_receipt       jsontext.Value
 	source_agent_id                *string
 	source_name                    *string
 	callback                       *string
@@ -52180,6 +53288,71 @@ func (m *MessageMutation) ResetDeliveryState() {
 	m.delivery_state = nil
 }
 
+// SetDelegationReceipt sets the "delegation_receipt" field.
+func (m *MessageMutation) SetDelegationReceipt(j jsontext.Value) {
+	m.delegation_receipt = &j
+	m.appenddelegation_receipt = nil
+}
+
+// DelegationReceipt returns the value of the "delegation_receipt" field in the mutation.
+func (m *MessageMutation) DelegationReceipt() (r jsontext.Value, exists bool) {
+	v := m.delegation_receipt
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDelegationReceipt returns the old "delegation_receipt" field's value of the Message entity.
+// If the Message object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MessageMutation) OldDelegationReceipt(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDelegationReceipt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDelegationReceipt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDelegationReceipt: %w", err)
+	}
+	return oldValue.DelegationReceipt, nil
+}
+
+// AppendDelegationReceipt adds j to the "delegation_receipt" field.
+func (m *MessageMutation) AppendDelegationReceipt(j jsontext.Value) {
+	m.appenddelegation_receipt = append(m.appenddelegation_receipt, j...)
+}
+
+// AppendedDelegationReceipt returns the list of values that were appended to the "delegation_receipt" field in this mutation.
+func (m *MessageMutation) AppendedDelegationReceipt() (jsontext.Value, bool) {
+	if len(m.appenddelegation_receipt) == 0 {
+		return nil, false
+	}
+	return m.appenddelegation_receipt, true
+}
+
+// ClearDelegationReceipt clears the value of the "delegation_receipt" field.
+func (m *MessageMutation) ClearDelegationReceipt() {
+	m.delegation_receipt = nil
+	m.appenddelegation_receipt = nil
+	m.clearedFields[message.FieldDelegationReceipt] = struct{}{}
+}
+
+// DelegationReceiptCleared returns if the "delegation_receipt" field was cleared in this mutation.
+func (m *MessageMutation) DelegationReceiptCleared() bool {
+	_, ok := m.clearedFields[message.FieldDelegationReceipt]
+	return ok
+}
+
+// ResetDelegationReceipt resets all changes to the "delegation_receipt" field.
+func (m *MessageMutation) ResetDelegationReceipt() {
+	m.delegation_receipt = nil
+	m.appenddelegation_receipt = nil
+	delete(m.clearedFields, message.FieldDelegationReceipt)
+}
+
 // SetSourceAgentID sets the "source_agent_id" field.
 func (m *MessageMutation) SetSourceAgentID(s string) {
 	m.source_agent_id = &s
@@ -52748,7 +53921,7 @@ func (m *MessageMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *MessageMutation) Fields() []string {
-	fields := make([]string, 0, 26)
+	fields := make([]string, 0, 27)
 	if m.key != nil {
 		fields = append(fields, message.FieldKey)
 	}
@@ -52805,6 +53978,9 @@ func (m *MessageMutation) Fields() []string {
 	}
 	if m.delivery_state != nil {
 		fields = append(fields, message.FieldDeliveryState)
+	}
+	if m.delegation_receipt != nil {
+		fields = append(fields, message.FieldDelegationReceipt)
 	}
 	if m.source_agent_id != nil {
 		fields = append(fields, message.FieldSourceAgentID)
@@ -52873,6 +54049,8 @@ func (m *MessageMutation) Field(name string) (ent.Value, bool) {
 		return m.ChannelSource()
 	case message.FieldDeliveryState:
 		return m.DeliveryState()
+	case message.FieldDelegationReceipt:
+		return m.DelegationReceipt()
 	case message.FieldSourceAgentID:
 		return m.SourceAgentID()
 	case message.FieldSourceName:
@@ -52934,6 +54112,8 @@ func (m *MessageMutation) OldField(ctx context.Context, name string) (ent.Value,
 		return m.OldChannelSource(ctx)
 	case message.FieldDeliveryState:
 		return m.OldDeliveryState(ctx)
+	case message.FieldDelegationReceipt:
+		return m.OldDelegationReceipt(ctx)
 	case message.FieldSourceAgentID:
 		return m.OldSourceAgentID(ctx)
 	case message.FieldSourceName:
@@ -53090,6 +54270,13 @@ func (m *MessageMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetDeliveryState(v)
 		return nil
+	case message.FieldDelegationReceipt:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDelegationReceipt(v)
+		return nil
 	case message.FieldSourceAgentID:
 		v, ok := value.(string)
 		if !ok {
@@ -53226,6 +54413,9 @@ func (m *MessageMutation) ClearedFields() []string {
 	if m.FieldCleared(message.FieldChannelSource) {
 		fields = append(fields, message.FieldChannelSource)
 	}
+	if m.FieldCleared(message.FieldDelegationReceipt) {
+		fields = append(fields, message.FieldDelegationReceipt)
+	}
 	if m.FieldCleared(message.FieldQuestionReplies) {
 		fields = append(fields, message.FieldQuestionReplies)
 	}
@@ -53260,6 +54450,9 @@ func (m *MessageMutation) ClearField(name string) error {
 		return nil
 	case message.FieldChannelSource:
 		m.ClearChannelSource()
+		return nil
+	case message.FieldDelegationReceipt:
+		m.ClearDelegationReceipt()
 		return nil
 	case message.FieldQuestionReplies:
 		m.ClearQuestionReplies()
@@ -53328,6 +54521,9 @@ func (m *MessageMutation) ResetField(name string) error {
 		return nil
 	case message.FieldDeliveryState:
 		m.ResetDeliveryState()
+		return nil
+	case message.FieldDelegationReceipt:
+		m.ResetDelegationReceipt()
 		return nil
 	case message.FieldSourceAgentID:
 		m.ResetSourceAgentID()
@@ -65513,6 +66709,10 @@ type ResidentAgentMutation struct {
 	addtick_schedule_base     *int64
 	tick_last_finished_at     *int64
 	addtick_last_finished_at  *int64
+	tick_local_sequence       *int64
+	addtick_local_sequence    *int64
+	tick_regular_at           *int64
+	addtick_regular_at        *int64
 	clearedFields             map[string]struct{}
 	account                   *string
 	clearedaccount            bool
@@ -65912,6 +67112,118 @@ func (m *ResidentAgentMutation) ResetTickLastFinishedAt() {
 	m.addtick_last_finished_at = nil
 }
 
+// SetTickLocalSequence sets the "tick_local_sequence" field.
+func (m *ResidentAgentMutation) SetTickLocalSequence(i int64) {
+	m.tick_local_sequence = &i
+	m.addtick_local_sequence = nil
+}
+
+// TickLocalSequence returns the value of the "tick_local_sequence" field in the mutation.
+func (m *ResidentAgentMutation) TickLocalSequence() (r int64, exists bool) {
+	v := m.tick_local_sequence
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTickLocalSequence returns the old "tick_local_sequence" field's value of the ResidentAgent entity.
+// If the ResidentAgent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ResidentAgentMutation) OldTickLocalSequence(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTickLocalSequence is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTickLocalSequence requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTickLocalSequence: %w", err)
+	}
+	return oldValue.TickLocalSequence, nil
+}
+
+// AddTickLocalSequence adds i to the "tick_local_sequence" field.
+func (m *ResidentAgentMutation) AddTickLocalSequence(i int64) {
+	if m.addtick_local_sequence != nil {
+		*m.addtick_local_sequence += i
+	} else {
+		m.addtick_local_sequence = &i
+	}
+}
+
+// AddedTickLocalSequence returns the value that was added to the "tick_local_sequence" field in this mutation.
+func (m *ResidentAgentMutation) AddedTickLocalSequence() (r int64, exists bool) {
+	v := m.addtick_local_sequence
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetTickLocalSequence resets all changes to the "tick_local_sequence" field.
+func (m *ResidentAgentMutation) ResetTickLocalSequence() {
+	m.tick_local_sequence = nil
+	m.addtick_local_sequence = nil
+}
+
+// SetTickRegularAt sets the "tick_regular_at" field.
+func (m *ResidentAgentMutation) SetTickRegularAt(i int64) {
+	m.tick_regular_at = &i
+	m.addtick_regular_at = nil
+}
+
+// TickRegularAt returns the value of the "tick_regular_at" field in the mutation.
+func (m *ResidentAgentMutation) TickRegularAt() (r int64, exists bool) {
+	v := m.tick_regular_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTickRegularAt returns the old "tick_regular_at" field's value of the ResidentAgent entity.
+// If the ResidentAgent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ResidentAgentMutation) OldTickRegularAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTickRegularAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTickRegularAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTickRegularAt: %w", err)
+	}
+	return oldValue.TickRegularAt, nil
+}
+
+// AddTickRegularAt adds i to the "tick_regular_at" field.
+func (m *ResidentAgentMutation) AddTickRegularAt(i int64) {
+	if m.addtick_regular_at != nil {
+		*m.addtick_regular_at += i
+	} else {
+		m.addtick_regular_at = &i
+	}
+}
+
+// AddedTickRegularAt returns the value that was added to the "tick_regular_at" field in this mutation.
+func (m *ResidentAgentMutation) AddedTickRegularAt() (r int64, exists bool) {
+	v := m.addtick_regular_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetTickRegularAt resets all changes to the "tick_regular_at" field.
+func (m *ResidentAgentMutation) ResetTickRegularAt() {
+	m.tick_regular_at = nil
+	m.addtick_regular_at = nil
+}
+
 // ClearAccount clears the "account" edge to the Account entity.
 func (m *ResidentAgentMutation) ClearAccount() {
 	m.clearedaccount = true
@@ -66162,7 +67474,7 @@ func (m *ResidentAgentMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ResidentAgentMutation) Fields() []string {
-	fields := make([]string, 0, 6)
+	fields := make([]string, 0, 8)
 	if m.conversation != nil {
 		fields = append(fields, residentagent.FieldConversationID)
 	}
@@ -66180,6 +67492,12 @@ func (m *ResidentAgentMutation) Fields() []string {
 	}
 	if m.tick_last_finished_at != nil {
 		fields = append(fields, residentagent.FieldTickLastFinishedAt)
+	}
+	if m.tick_local_sequence != nil {
+		fields = append(fields, residentagent.FieldTickLocalSequence)
+	}
+	if m.tick_regular_at != nil {
+		fields = append(fields, residentagent.FieldTickRegularAt)
 	}
 	return fields
 }
@@ -66201,6 +67519,10 @@ func (m *ResidentAgentMutation) Field(name string) (ent.Value, bool) {
 		return m.TickScheduleBase()
 	case residentagent.FieldTickLastFinishedAt:
 		return m.TickLastFinishedAt()
+	case residentagent.FieldTickLocalSequence:
+		return m.TickLocalSequence()
+	case residentagent.FieldTickRegularAt:
+		return m.TickRegularAt()
 	}
 	return nil, false
 }
@@ -66222,6 +67544,10 @@ func (m *ResidentAgentMutation) OldField(ctx context.Context, name string) (ent.
 		return m.OldTickScheduleBase(ctx)
 	case residentagent.FieldTickLastFinishedAt:
 		return m.OldTickLastFinishedAt(ctx)
+	case residentagent.FieldTickLocalSequence:
+		return m.OldTickLocalSequence(ctx)
+	case residentagent.FieldTickRegularAt:
+		return m.OldTickRegularAt(ctx)
 	}
 	return nil, fmt.Errorf("unknown ResidentAgent field %s", name)
 }
@@ -66273,6 +67599,20 @@ func (m *ResidentAgentMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetTickLastFinishedAt(v)
 		return nil
+	case residentagent.FieldTickLocalSequence:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTickLocalSequence(v)
+		return nil
+	case residentagent.FieldTickRegularAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTickRegularAt(v)
+		return nil
 	}
 	return fmt.Errorf("unknown ResidentAgent field %s", name)
 }
@@ -66290,6 +67630,12 @@ func (m *ResidentAgentMutation) AddedFields() []string {
 	if m.addtick_last_finished_at != nil {
 		fields = append(fields, residentagent.FieldTickLastFinishedAt)
 	}
+	if m.addtick_local_sequence != nil {
+		fields = append(fields, residentagent.FieldTickLocalSequence)
+	}
+	if m.addtick_regular_at != nil {
+		fields = append(fields, residentagent.FieldTickRegularAt)
+	}
 	return fields
 }
 
@@ -66304,6 +67650,10 @@ func (m *ResidentAgentMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedTickScheduleBase()
 	case residentagent.FieldTickLastFinishedAt:
 		return m.AddedTickLastFinishedAt()
+	case residentagent.FieldTickLocalSequence:
+		return m.AddedTickLocalSequence()
+	case residentagent.FieldTickRegularAt:
+		return m.AddedTickRegularAt()
 	}
 	return nil, false
 }
@@ -66333,6 +67683,20 @@ func (m *ResidentAgentMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddTickLastFinishedAt(v)
+		return nil
+	case residentagent.FieldTickLocalSequence:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTickLocalSequence(v)
+		return nil
+	case residentagent.FieldTickRegularAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTickRegularAt(v)
 		return nil
 	}
 	return fmt.Errorf("unknown ResidentAgent numeric field %s", name)
@@ -66378,6 +67742,12 @@ func (m *ResidentAgentMutation) ResetField(name string) error {
 		return nil
 	case residentagent.FieldTickLastFinishedAt:
 		m.ResetTickLastFinishedAt()
+		return nil
+	case residentagent.FieldTickLocalSequence:
+		m.ResetTickLocalSequence()
+		return nil
+	case residentagent.FieldTickRegularAt:
+		m.ResetTickRegularAt()
 		return nil
 	}
 	return fmt.Errorf("unknown ResidentAgent field %s", name)
@@ -67374,6 +68744,8 @@ type RunMutation struct {
 	runtime_mode                        *string
 	wake_at                             *int64
 	addwake_at                          *int64
+	waiting_device_id                   *string
+	waiting_device_session              *string
 	plan_mode                           *bool
 	plan_id                             *string
 	kind                                *run.Kind
@@ -67973,6 +69345,78 @@ func (m *RunMutation) ResetWakeAt() {
 	m.addwake_at = nil
 }
 
+// SetWaitingDeviceID sets the "waiting_device_id" field.
+func (m *RunMutation) SetWaitingDeviceID(s string) {
+	m.waiting_device_id = &s
+}
+
+// WaitingDeviceID returns the value of the "waiting_device_id" field in the mutation.
+func (m *RunMutation) WaitingDeviceID() (r string, exists bool) {
+	v := m.waiting_device_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWaitingDeviceID returns the old "waiting_device_id" field's value of the Run entity.
+// If the Run object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RunMutation) OldWaitingDeviceID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWaitingDeviceID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWaitingDeviceID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWaitingDeviceID: %w", err)
+	}
+	return oldValue.WaitingDeviceID, nil
+}
+
+// ResetWaitingDeviceID resets all changes to the "waiting_device_id" field.
+func (m *RunMutation) ResetWaitingDeviceID() {
+	m.waiting_device_id = nil
+}
+
+// SetWaitingDeviceSession sets the "waiting_device_session" field.
+func (m *RunMutation) SetWaitingDeviceSession(s string) {
+	m.waiting_device_session = &s
+}
+
+// WaitingDeviceSession returns the value of the "waiting_device_session" field in the mutation.
+func (m *RunMutation) WaitingDeviceSession() (r string, exists bool) {
+	v := m.waiting_device_session
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWaitingDeviceSession returns the old "waiting_device_session" field's value of the Run entity.
+// If the Run object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RunMutation) OldWaitingDeviceSession(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWaitingDeviceSession is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWaitingDeviceSession requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWaitingDeviceSession: %w", err)
+	}
+	return oldValue.WaitingDeviceSession, nil
+}
+
+// ResetWaitingDeviceSession resets all changes to the "waiting_device_session" field.
+func (m *RunMutation) ResetWaitingDeviceSession() {
+	m.waiting_device_session = nil
+}
+
 // SetPlanMode sets the "plan_mode" field.
 func (m *RunMutation) SetPlanMode(b bool) {
 	m.plan_mode = &b
@@ -68463,7 +69907,7 @@ func (m *RunMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *RunMutation) Fields() []string {
-	fields := make([]string, 0, 16)
+	fields := make([]string, 0, 18)
 	if m.conversation != nil {
 		fields = append(fields, run.FieldConversationID)
 	}
@@ -68496,6 +69940,12 @@ func (m *RunMutation) Fields() []string {
 	}
 	if m.wake_at != nil {
 		fields = append(fields, run.FieldWakeAt)
+	}
+	if m.waiting_device_id != nil {
+		fields = append(fields, run.FieldWaitingDeviceID)
+	}
+	if m.waiting_device_session != nil {
+		fields = append(fields, run.FieldWaitingDeviceSession)
 	}
 	if m.plan_mode != nil {
 		fields = append(fields, run.FieldPlanMode)
@@ -68542,6 +69992,10 @@ func (m *RunMutation) Field(name string) (ent.Value, bool) {
 		return m.RuntimeMode()
 	case run.FieldWakeAt:
 		return m.WakeAt()
+	case run.FieldWaitingDeviceID:
+		return m.WaitingDeviceID()
+	case run.FieldWaitingDeviceSession:
+		return m.WaitingDeviceSession()
 	case run.FieldPlanMode:
 		return m.PlanMode()
 	case run.FieldPlanID:
@@ -68583,6 +70037,10 @@ func (m *RunMutation) OldField(ctx context.Context, name string) (ent.Value, err
 		return m.OldRuntimeMode(ctx)
 	case run.FieldWakeAt:
 		return m.OldWakeAt(ctx)
+	case run.FieldWaitingDeviceID:
+		return m.OldWaitingDeviceID(ctx)
+	case run.FieldWaitingDeviceSession:
+		return m.OldWaitingDeviceSession(ctx)
 	case run.FieldPlanMode:
 		return m.OldPlanMode(ctx)
 	case run.FieldPlanID:
@@ -68678,6 +70136,20 @@ func (m *RunMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetWakeAt(v)
+		return nil
+	case run.FieldWaitingDeviceID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWaitingDeviceID(v)
+		return nil
+	case run.FieldWaitingDeviceSession:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWaitingDeviceSession(v)
 		return nil
 	case run.FieldPlanMode:
 		v, ok := value.(bool)
@@ -68861,6 +70333,12 @@ func (m *RunMutation) ResetField(name string) error {
 		return nil
 	case run.FieldWakeAt:
 		m.ResetWakeAt()
+		return nil
+	case run.FieldWaitingDeviceID:
+		m.ResetWaitingDeviceID()
+		return nil
+	case run.FieldWaitingDeviceSession:
+		m.ResetWaitingDeviceSession()
 		return nil
 	case run.FieldPlanMode:
 		m.ResetPlanMode()

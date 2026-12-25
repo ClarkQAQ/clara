@@ -19,6 +19,7 @@ import (
 	"clara/ent/cloud/conversationplan"
 	"clara/ent/cloud/conversationtitlejob"
 	"clara/ent/cloud/delegation"
+	"clara/ent/cloud/event"
 	"clara/ent/cloud/message"
 	"clara/ent/cloud/predicate"
 	"clara/ent/cloud/questionwait"
@@ -874,7 +875,8 @@ func (s *Service) Stop(ctx context.Context, account, conversation string, manage
 		if c.Archived {
 			return ErrArchived
 		}
-		activeRun, err := tx.Run.Query().Where(run.ConversationIDEQ(conversation), activeRunState(), run.BackgroundTickEQ(false)).Only(ctx)
+		activeRun, err := tx.Run.Query().Where(run.ConversationIDEQ(conversation), activeRunState(), run.BackgroundTickEQ(false)).
+			Select(run.FieldID, run.FieldState, run.FieldPlanID).Only(ctx)
 		if ent.IsNotFound(err) {
 			return nil
 		}
@@ -963,9 +965,11 @@ func (s *Service) cancelStoppingTurn(j job) {
 }
 
 func (s *Service) settleStoppingTurn(j job) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	if err := s.finalizeStoppedTurn(ctx, j); err != nil {
+	wait := time.AfterFunc(5*time.Second, cancel)
+	defer wait.Stop()
+	if err := s.finalizeStoppedTurn(ctx, j, wait); err != nil {
 		s.Log.ErrorContext(logging.WithRunID(ctx, j.turn), "agent stop finalization failed", "conversation_id", j.conversation, "error_type", fmt.Sprintf("%T", err))
 		return
 	}
@@ -975,13 +979,17 @@ func (s *Service) settleStoppingTurn(j job) {
 	s.signal()
 }
 
-func (s *Service) finalizeStoppedTurn(ctx context.Context, j job) error {
+func (s *Service) finalizeStoppedTurn(ctx context.Context, j job, wait *time.Timer) error {
 	return s.DB.Write(ctx, func(tx *ent.Tx) error {
 		if _, err := s.DB.LockAccount(ctx, tx, j.account); err != nil {
 			return ent.MaskNotFound(err)
 		}
 		if _, err := lockOwnedConversation(ctx, s.DB, tx, j.account, j.conversation); err != nil {
 			return ent.MaskNotFound(err)
+		}
+		// Bound lock contention, but let a large checkpoint finish once we own the conversation.
+		if wait != nil {
+			wait.Stop()
 		}
 		current, err := tx.Run.Query().Where(run.IDEQ(j.turn), run.ConversationIDEQ(j.conversation), run.StateEQ(run.StateStopping)).Only(ctx)
 		if err != nil {
@@ -998,7 +1006,7 @@ func (s *Service) RecoverStoppingTurns(ctx context.Context) error {
 	}
 	for _, row := range rows {
 		j := job{turn: row.ID, conversation: row.ConversationID, account: row.Edges.Conversation.AccountID, kind: string(row.Kind)}
-		if err := s.finalizeStoppedTurn(ctx, j); err != nil {
+		if err := s.finalizeStoppedTurn(ctx, j, nil); err != nil {
 			return err
 		}
 	}
@@ -1109,7 +1117,7 @@ func activeRunCount(ctx context.Context, client *ent.Client, account string) (in
 	}
 	return client.Run.Query().Where(run.HasConversationWith(conv.AccountIDEQ(account), conv.Or(
 		conv.KindEQ(conv.KindOrdinary), conv.HasAccountWith(allowed))), activeRunState(),
-		run.Or(run.StateEQ(run.StateStopping), run.And(run.WakeAtLTE(now()), withoutSynchronousQuestion()))).Count(ctx)
+		run.Or(run.StateEQ(run.StateStopping), run.And(run.WakeAtLTE(now()), run.WaitingDeviceIDEQ(""), withoutSynchronousQuestion()))).Count(ctx)
 }
 
 func withoutSynchronousQuestion() predicate.Run {
@@ -1225,6 +1233,15 @@ func (s *Service) dispatch(ctx context.Context) error {
 		if chat == nil {
 			continue
 		}
+		if row.WaitingDeviceID != "" {
+			ready, _, err := s.desktopWake(ctx, s.DB.Client, chat.AccountID, row)
+			if err != nil {
+				return errors.Join(pendingEditErr, err)
+			}
+			if !ready {
+				continue
+			}
+		}
 		plan := chat.PlanMode
 		if row.PlanMode != nil {
 			plan = *row.PlanMode
@@ -1261,19 +1278,35 @@ func (s *Service) languageModel(ctx context.Context, account, alias, effort stri
 }
 
 func (s *Service) ConfirmInterrupted(ctx context.Context, account, conversation, turn string) error {
+	return s.ConfirmInterruptedAt(ctx, account, conversation, turn, nil)
+}
+
+func (s *Service) ConfirmInterruptedAt(ctx context.Context, account, conversation, turn string, sequence *int64) error {
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
 		value, err := mutableConversation(ctx, s.DB, tx, account, conversation)
 		if err != nil {
 			return err
 		}
-		updated, err := tx.Run.Update().Where(run.IDEQ(turn), run.ConversationIDEQ(conversation), run.KindEQ(run.Kind(value.Kind)),
-			run.StateEQ(run.StateInterrupted)).SetAcknowledged(true).Save(ctx)
-		if err != nil {
+		// A continued turn keeps its ID but starts a new execution.
+		if sequence != nil {
+			latest, err := tx.Event.Query().Where(event.ConversationIDEQ(conversation), event.TurnIDEQ(turn),
+				event.KindEQ("state"), event.BodyEQ("running")).Order(ent.Desc(event.FieldID)).FirstID(ctx)
+			if err != nil && !ent.IsNotFound(err) {
+				return err
+			}
+			if *sequence != latest {
+				return apperror.Wrap(ErrBusy, "interruption_changed", "Review the current interruption before confirming", nil)
+			}
+		}
+		row, err := tx.Run.Query().Where(run.IDEQ(turn), run.ConversationIDEQ(conversation), run.KindEQ(run.Kind(value.Kind)),
+			run.StateEQ(run.StateInterrupted)).Select(run.FieldAcknowledged).Only(ctx)
+		if err != nil || row.Acknowledged {
 			return err
 		}
-		if updated == 0 {
-			return &ent.NotFoundError{}
+		if err := tx.Run.UpdateOneID(turn).SetAcknowledged(true).Exec(ctx); err != nil {
+			return err
 		}
+		s.DB.NotifyAccountActivityAfterCommit(tx, account)
 		return insertEvent(ctx, s.DB, tx, conversation, turn, "state", "interrupted")
 	})
 	if err == nil {

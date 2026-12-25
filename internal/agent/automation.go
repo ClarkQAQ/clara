@@ -29,6 +29,7 @@ const (
 
 type Automation struct {
 	ID, Kind, Title, Expression, Prompt string
+	DraftID                             string
 	Next                                int64
 	Enabled                             bool
 	IMAPHost, IMAPUsername, IMAPMailbox string
@@ -85,8 +86,26 @@ func (s *Service) PutAutomationWithCredentials(ctx context.Context, account stri
 		if err := RequirePersonalAgent(ctx, tx.Client(), account); err != nil {
 			return err
 		}
+		if value.DraftID != "" && (value.ID != "" || value.Kind != AutomationCron || value.Enabled) {
+			return ErrInvalid
+		}
 		if value.ID == "" {
-			value.ID = id.New("automation")
+			if value.DraftID == "" {
+				value.ID = id.New("automation")
+			} else {
+				value.ID = id.Derive("automation", "workflow-draft", account+"\x00"+value.DraftID)
+				previous, err := ownedAutomation(ctx, tx.Client(), account, value.ID)
+				if err == nil {
+					if previous.Title != value.Title || previous.Prompt != value.Prompt || previous.Expression != value.Expression {
+						return ErrInvalid
+					}
+					saved = previous
+					return nil
+				}
+				if !ent.IsNotFound(err) {
+					return err
+				}
+			}
 			var err error
 			credential := []byte{}
 			switch value.Kind {

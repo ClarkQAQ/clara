@@ -57,6 +57,11 @@ func (s *Store) WatchAccountActivity(accountID string) (<-chan struct{}, func())
 	return s.watches.subscribe(eventTopic{accountID: accountID})
 }
 
+// NotifyAccountActivity publishes an in-memory transition, such as a desktop link change.
+func (s *Store) NotifyAccountActivity(accountID string) {
+	s.watches.notify(eventTopic{accountID: accountID})
+}
+
 func (s *Store) WatchTimeline(conversationID string) (<-chan struct{}, func()) {
 	return s.watches.subscribe(eventTopic{conversationID: conversationID})
 }
@@ -107,8 +112,13 @@ type TimelineEvent struct {
 }
 
 func (s *Store) AppendTimeline(ctx context.Context, tx *ent.Tx, event TimelineEvent) (*ent.Event, error) {
-	if _, err := s.LockConversation(ctx, tx, event.ConversationID); err != nil {
+	chat, err := s.LockConversation(ctx, tx, event.ConversationID)
+	if err != nil {
 		return nil, err
+	}
+	switch event.Kind {
+	case "plan.changed", "question", "question.async", "question.answered", "question.canceled", "channel.interrupted", "channel.retry", "channel.confirmed":
+		s.NotifyAccountActivityAfterCommit(tx, chat.AccountID)
 	}
 	row, err := tx.Event.Create().SetConversationID(event.ConversationID).SetTurnID(event.TurnID).
 		SetNillableAfterMessageSequence(event.AfterMessageSequence).

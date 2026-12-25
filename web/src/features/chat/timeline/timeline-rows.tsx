@@ -56,7 +56,7 @@ export function TimelineRows({chat, timeline, actions, options, interactions, sc
 
   function process(turn: Turn, final?: ChatMessage, renderFinal?: (draft?: string, reveals?: ReplyReveal[], live?: boolean) => React.ReactNode) {
     const group = processes.get(turn.id) ?? []
-    const latestDelivery = group.findLast(item => item.kind === 'channel.interrupted' || item.kind === 'channel.retry')
+    const latestDelivery = group.findLast(item => item.kind === 'channel.interrupted' || item.kind === 'channel.retry' || item.kind === 'channel.confirmed')
     const delivery = !conversation.clara && latestDelivery?.kind === 'channel.interrupted' ? latestDelivery : undefined
     const error = !conversation.clara || turn.id === latestResidentResult?.id || turn.requiresConfirmation
       ? storedErrorMessage(turn.errorDetail, turn.error, conversation.clara ? t('chat.run.retry') : t('chat.run.incomplete'), turn.state === 'failed' ? turn.id : undefined)
@@ -66,13 +66,16 @@ export function TimelineRows({chat, timeline, actions, options, interactions, sc
       <Play aria-hidden="true" />{continuingTurn === turn.id ? t('chat.run.continuing') : t('common.resume')}</button> : undefined
     const notices = <>
       {error && <p className="error turn-error">{error}</p>}
-      {!viewPlans && turn.requiresConfirmation && <button className="chip" disabled={conversation.locked} onClick={event => requestConfirmation({
+      {!viewPlans && turn.requiresConfirmation && <button data-review-turn={turn.id} className="chip" disabled={conversation.locked} onClick={event => requestConfirmation({
         title: t('chat.run.check'),
         description: conversation.clara ? t('chat.run.confirm') : t('chat.run.verify'),
         label: conversation.clara ? t('chat.run.allow') : t('common.confirm'),
         run: async () => {
-          await api.confirmInterruptedTurn({id: conversation.id, turnId: turn.id})
-          if (!conversation.clara) void refreshTimeline()
+          try {
+            await api.confirmInterruptedTurn({id: conversation.id, turnId: turn.id, confirmationSequence: turn.confirmationSequence})
+          } finally {
+            void refreshTimeline()
+          }
         },
       }, event.currentTarget)}>{conversation.clara ? t('chat.run.reviewedAllow') : t('chat.run.reviewed')}</button>}
       {delivery && <div><p className="error">{t('chat.run.checkChannel')}</p><button className="chip" disabled={conversation.locked}
@@ -211,6 +214,9 @@ export function TimelineRows({chat, timeline, actions, options, interactions, sc
     } : undefined
     const canRate = !conversation.locked && !conversation.temporary && message.role === 'assistant' &&
       !message.attachment && draft === undefined && (!conversation.clara || !!message.turnId)
+    const workflow = canRate && message.text && !message.proposal && byTurn.get(message.turnId)?.state === 'completed'
+      ? {title: conversation.title, result: message.text, messageId: message.id}
+      : undefined
     const edit = editableInput?.messageId === message.id && editTurnId ? {
       initialParts: editableInput.composerContent ? readParts(editableInput.composerContent) : textParts(editableInput.draft),
       hasAttachments: editableInput.hasAttachments,
@@ -222,7 +228,7 @@ export function TimelineRows({chat, timeline, actions, options, interactions, sc
       busy: submittingEdit,
       blocked: !canEditInput,
     } : undefined
-    return <Message key={message.id} message={message} draft={draft} retryDelivery={retryDelivery} clara={conversation.clara}
+    return <Message workflow={workflow} key={message.id} message={message} draft={draft} retryDelivery={conversation.locked || viewPlans ? undefined : retryDelivery} clara={conversation.clara}
       receipt={receipt?.queued ? undefined : receipt?.text}
       submitFeedback={canRate ? async feedback => {
         const result = await api.setMessageFeedback({id: conversation.id, messageId: message.id, feedback})

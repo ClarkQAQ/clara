@@ -39,6 +39,7 @@ import (
 	"clara/ent/cloud/conversationplan"
 	"clara/ent/cloud/conversationtitlejob"
 	"clara/ent/cloud/delegation"
+	"clara/ent/cloud/delegationreport"
 	"clara/ent/cloud/desktopdevice"
 	"clara/ent/cloud/desktoplogincode"
 	"clara/ent/cloud/device"
@@ -697,6 +698,10 @@ func init() {
 	channeldeliveryDescProgress := channeldeliveryFields[10].Descriptor()
 	// channeldelivery.DefaultProgress holds the default value on creation for the progress field.
 	channeldelivery.DefaultProgress = channeldeliveryDescProgress.Default.(int64)
+	// channeldeliveryDescInterruption is the schema descriptor for interruption field.
+	channeldeliveryDescInterruption := channeldeliveryFields[11].Descriptor()
+	// channeldelivery.DefaultInterruption holds the default value on creation for the interruption field.
+	channeldelivery.DefaultInterruption = channeldeliveryDescInterruption.Default.(int64)
 	// channeldeliveryDescID is the schema descriptor for id field.
 	channeldeliveryDescID := channeldeliveryFields[0].Descriptor()
 	// channeldelivery.IDValidator is a validator for the "id" field. It is called by the builders before save.
@@ -887,26 +892,52 @@ func init() {
 	conversationtitlejob.DefaultFallbackSet = conversationtitlejobDescFallbackSet.Default.(bool)
 	delegationFields := schema.Delegation{}.Fields()
 	_ = delegationFields
+	// delegationDescSupersededBy is the schema descriptor for superseded_by field.
+	delegationDescSupersededBy := delegationFields[6].Descriptor()
+	// delegation.DefaultSupersededBy holds the default value on creation for the superseded_by field.
+	delegation.DefaultSupersededBy = delegationDescSupersededBy.Default.(string)
 	// delegationDescTurnID is the schema descriptor for turn_id field.
-	delegationDescTurnID := delegationFields[8].Descriptor()
+	delegationDescTurnID := delegationFields[10].Descriptor()
 	// delegation.DefaultTurnID holds the default value on creation for the turn_id field.
 	delegation.DefaultTurnID = delegationDescTurnID.Default.(string)
 	// delegationDescStatus is the schema descriptor for status field.
-	delegationDescStatus := delegationFields[9].Descriptor()
+	delegationDescStatus := delegationFields[11].Descriptor()
 	// delegation.DefaultStatus holds the default value on creation for the status field.
 	delegation.DefaultStatus = delegationDescStatus.Default.(string)
 	// delegationDescResult is the schema descriptor for result field.
-	delegationDescResult := delegationFields[10].Descriptor()
+	delegationDescResult := delegationFields[12].Descriptor()
 	// delegation.DefaultResult holds the default value on creation for the result field.
 	delegation.DefaultResult = delegationDescResult.Default.(string)
 	// delegationDescFinishedAt is the schema descriptor for finished_at field.
-	delegationDescFinishedAt := delegationFields[12].Descriptor()
+	delegationDescFinishedAt := delegationFields[14].Descriptor()
 	// delegation.DefaultFinishedAt holds the default value on creation for the finished_at field.
 	delegation.DefaultFinishedAt = delegationDescFinishedAt.Default.(int64)
 	// delegationDescID is the schema descriptor for id field.
 	delegationDescID := delegationFields[0].Descriptor()
 	// delegation.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	delegation.IDValidator = delegationDescID.Validators[0].(func(string) error)
+	delegationreportFields := schema.DelegationReport{}.Fields()
+	_ = delegationreportFields
+	// delegationreportDescEvidence is the schema descriptor for evidence field.
+	delegationreportDescEvidence := delegationreportFields[3].Descriptor()
+	// delegationreport.DefaultEvidence holds the default value on creation for the evidence field.
+	delegationreport.DefaultEvidence = delegationreportDescEvidence.Default.(string)
+	// delegationreportDescReviewRun is the schema descriptor for review_run field.
+	delegationreportDescReviewRun := delegationreportFields[4].Descriptor()
+	// delegationreport.DefaultReviewRun holds the default value on creation for the review_run field.
+	delegationreport.DefaultReviewRun = delegationreportDescReviewRun.Default.(string)
+	// delegationreportDescReviewCall is the schema descriptor for review_call field.
+	delegationreportDescReviewCall := delegationreportFields[5].Descriptor()
+	// delegationreport.DefaultReviewCall holds the default value on creation for the review_call field.
+	delegationreport.DefaultReviewCall = delegationreportDescReviewCall.Default.(string)
+	// delegationreportDescInputSequence is the schema descriptor for input_sequence field.
+	delegationreportDescInputSequence := delegationreportFields[6].Descriptor()
+	// delegationreport.DefaultInputSequence holds the default value on creation for the input_sequence field.
+	delegationreport.DefaultInputSequence = delegationreportDescInputSequence.Default.(int64)
+	// delegationreportDescID is the schema descriptor for id field.
+	delegationreportDescID := delegationreportFields[0].Descriptor()
+	// delegationreport.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	delegationreport.IDValidator = delegationreportDescID.Validators[0].(func(string) error)
 	desktopdeviceFields := schema.DesktopDevice{}.Fields()
 	_ = desktopdeviceFields
 	// desktopdeviceDescDeviceID is the schema descriptor for device_id field.
@@ -1174,27 +1205,27 @@ func init() {
 	// message.DefaultDeliveryState holds the default value on creation for the delivery_state field.
 	message.DefaultDeliveryState = messageDescDeliveryState.Default.(string)
 	// messageDescSourceAgentID is the schema descriptor for source_agent_id field.
-	messageDescSourceAgentID := messageFields[20].Descriptor()
+	messageDescSourceAgentID := messageFields[21].Descriptor()
 	// message.DefaultSourceAgentID holds the default value on creation for the source_agent_id field.
 	message.DefaultSourceAgentID = messageDescSourceAgentID.Default.(string)
 	// messageDescSourceName is the schema descriptor for source_name field.
-	messageDescSourceName := messageFields[21].Descriptor()
+	messageDescSourceName := messageFields[22].Descriptor()
 	// message.DefaultSourceName holds the default value on creation for the source_name field.
 	message.DefaultSourceName = messageDescSourceName.Default.(string)
 	// messageDescCallback is the schema descriptor for callback field.
-	messageDescCallback := messageFields[22].Descriptor()
+	messageDescCallback := messageFields[23].Descriptor()
 	// message.DefaultCallback holds the default value on creation for the callback field.
 	message.DefaultCallback = messageDescCallback.Default.(string)
 	// messageDescQuestionQuote is the schema descriptor for question_quote field.
-	messageDescQuestionQuote := messageFields[23].Descriptor()
+	messageDescQuestionQuote := messageFields[24].Descriptor()
 	// message.DefaultQuestionQuote holds the default value on creation for the question_quote field.
 	message.DefaultQuestionQuote = messageDescQuestionQuote.Default.(string)
 	// messageDescFeedback is the schema descriptor for feedback field.
-	messageDescFeedback := messageFields[25].Descriptor()
+	messageDescFeedback := messageFields[26].Descriptor()
 	// message.DefaultFeedback holds the default value on creation for the feedback field.
 	message.DefaultFeedback = messageDescFeedback.Default.(int64)
 	// messageDescFeedbackRevision is the schema descriptor for feedback_revision field.
-	messageDescFeedbackRevision := messageFields[26].Descriptor()
+	messageDescFeedbackRevision := messageFields[27].Descriptor()
 	// message.DefaultFeedbackRevision holds the default value on creation for the feedback_revision field.
 	message.DefaultFeedbackRevision = messageDescFeedbackRevision.Default.(int64)
 	messagefeedbackFields := schema.MessageFeedback{}.Fields()
@@ -1371,6 +1402,14 @@ func init() {
 	residentagentDescTickLastFinishedAt := residentagentFields[6].Descriptor()
 	// residentagent.DefaultTickLastFinishedAt holds the default value on creation for the tick_last_finished_at field.
 	residentagent.DefaultTickLastFinishedAt = residentagentDescTickLastFinishedAt.Default.(int64)
+	// residentagentDescTickLocalSequence is the schema descriptor for tick_local_sequence field.
+	residentagentDescTickLocalSequence := residentagentFields[7].Descriptor()
+	// residentagent.DefaultTickLocalSequence holds the default value on creation for the tick_local_sequence field.
+	residentagent.DefaultTickLocalSequence = residentagentDescTickLocalSequence.Default.(int64)
+	// residentagentDescTickRegularAt is the schema descriptor for tick_regular_at field.
+	residentagentDescTickRegularAt := residentagentFields[8].Descriptor()
+	// residentagent.DefaultTickRegularAt holds the default value on creation for the tick_regular_at field.
+	residentagent.DefaultTickRegularAt = residentagentDescTickRegularAt.Default.(int64)
 	residenteventFields := schema.ResidentEvent{}.Fields()
 	_ = residenteventFields
 	// residenteventDescMessageID is the schema descriptor for message_id field.
@@ -1415,16 +1454,24 @@ func init() {
 	runDescWakeAt := runFields[11].Descriptor()
 	// run.DefaultWakeAt holds the default value on creation for the wake_at field.
 	run.DefaultWakeAt = runDescWakeAt.Default.(int64)
+	// runDescWaitingDeviceID is the schema descriptor for waiting_device_id field.
+	runDescWaitingDeviceID := runFields[12].Descriptor()
+	// run.DefaultWaitingDeviceID holds the default value on creation for the waiting_device_id field.
+	run.DefaultWaitingDeviceID = runDescWaitingDeviceID.Default.(string)
+	// runDescWaitingDeviceSession is the schema descriptor for waiting_device_session field.
+	runDescWaitingDeviceSession := runFields[13].Descriptor()
+	// run.DefaultWaitingDeviceSession holds the default value on creation for the waiting_device_session field.
+	run.DefaultWaitingDeviceSession = runDescWaitingDeviceSession.Default.(string)
 	// runDescPlanID is the schema descriptor for plan_id field.
-	runDescPlanID := runFields[13].Descriptor()
+	runDescPlanID := runFields[15].Descriptor()
 	// run.DefaultPlanID holds the default value on creation for the plan_id field.
 	run.DefaultPlanID = runDescPlanID.Default.(string)
 	// runDescBackgroundTick is the schema descriptor for background_tick field.
-	runDescBackgroundTick := runFields[15].Descriptor()
+	runDescBackgroundTick := runFields[17].Descriptor()
 	// run.DefaultBackgroundTick holds the default value on creation for the background_tick field.
 	run.DefaultBackgroundTick = runDescBackgroundTick.Default.(bool)
 	// runDescSequence is the schema descriptor for sequence field.
-	runDescSequence := runFields[16].Descriptor()
+	runDescSequence := runFields[18].Descriptor()
 	// run.SequenceValidator is a validator for the "sequence" field. It is called by the builders before save.
 	run.SequenceValidator = runDescSequence.Validators[0].(func(int64) error)
 	// runDescID is the schema descriptor for id field.

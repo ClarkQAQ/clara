@@ -14,6 +14,7 @@ import (
 	"clara/ent/code/session"
 	"clara/ent/code/sessionturn"
 	"clara/ent/code/taskrecord"
+	"clara/ent/code/transcriptmessage"
 	"clara/ent/code/turn"
 
 	"entgo.io/ent"
@@ -35,6 +36,8 @@ type Client struct {
 	SessionTurn *SessionTurnClient
 	// TaskRecord is the client for interacting with the TaskRecord builders.
 	TaskRecord *TaskRecordClient
+	// TranscriptMessage is the client for interacting with the TranscriptMessage builders.
+	TranscriptMessage *TranscriptMessageClient
 	// Turn is the client for interacting with the Turn builders.
 	Turn *TurnClient
 }
@@ -51,6 +54,7 @@ func (c *Client) init() {
 	c.Session = NewSessionClient(c.config)
 	c.SessionTurn = NewSessionTurnClient(c.config)
 	c.TaskRecord = NewTaskRecordClient(c.config)
+	c.TranscriptMessage = NewTranscriptMessageClient(c.config)
 	c.Turn = NewTurnClient(c.config)
 }
 
@@ -142,12 +146,13 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 	cfg := c.config
 	cfg.driver = tx
 	return &Tx{
-		ctx:         ctx,
-		config:      cfg,
-		Session:     NewSessionClient(cfg),
-		SessionTurn: NewSessionTurnClient(cfg),
-		TaskRecord:  NewTaskRecordClient(cfg),
-		Turn:        NewTurnClient(cfg),
+		ctx:               ctx,
+		config:            cfg,
+		Session:           NewSessionClient(cfg),
+		SessionTurn:       NewSessionTurnClient(cfg),
+		TaskRecord:        NewTaskRecordClient(cfg),
+		TranscriptMessage: NewTranscriptMessageClient(cfg),
+		Turn:              NewTurnClient(cfg),
 	}, nil
 }
 
@@ -165,12 +170,13 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 	cfg := c.config
 	cfg.driver = &txDriver{tx: tx, drv: c.driver}
 	return &Tx{
-		ctx:         ctx,
-		config:      cfg,
-		Session:     NewSessionClient(cfg),
-		SessionTurn: NewSessionTurnClient(cfg),
-		TaskRecord:  NewTaskRecordClient(cfg),
-		Turn:        NewTurnClient(cfg),
+		ctx:               ctx,
+		config:            cfg,
+		Session:           NewSessionClient(cfg),
+		SessionTurn:       NewSessionTurnClient(cfg),
+		TaskRecord:        NewTaskRecordClient(cfg),
+		TranscriptMessage: NewTranscriptMessageClient(cfg),
+		Turn:              NewTurnClient(cfg),
 	}, nil
 }
 
@@ -202,6 +208,7 @@ func (c *Client) Use(hooks ...Hook) {
 	c.Session.Use(hooks...)
 	c.SessionTurn.Use(hooks...)
 	c.TaskRecord.Use(hooks...)
+	c.TranscriptMessage.Use(hooks...)
 	c.Turn.Use(hooks...)
 }
 
@@ -211,6 +218,7 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 	c.Session.Intercept(interceptors...)
 	c.SessionTurn.Intercept(interceptors...)
 	c.TaskRecord.Intercept(interceptors...)
+	c.TranscriptMessage.Intercept(interceptors...)
 	c.Turn.Intercept(interceptors...)
 }
 
@@ -223,6 +231,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.SessionTurn.mutate(ctx, m)
 	case *TaskRecordMutation:
 		return c.TaskRecord.mutate(ctx, m)
+	case *TranscriptMessageMutation:
+		return c.TranscriptMessage.mutate(ctx, m)
 	case *TurnMutation:
 		return c.Turn.mutate(ctx, m)
 	default:
@@ -660,6 +670,155 @@ func (c *TaskRecordClient) mutate(ctx context.Context, m *TaskRecordMutation) (V
 	}
 }
 
+// TranscriptMessageClient is a client for the TranscriptMessage schema.
+type TranscriptMessageClient struct {
+	config
+}
+
+// NewTranscriptMessageClient returns a client for the TranscriptMessage from the given config.
+func NewTranscriptMessageClient(c config) *TranscriptMessageClient {
+	return &TranscriptMessageClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `transcriptmessage.Hooks(f(g(h())))`.
+func (c *TranscriptMessageClient) Use(hooks ...Hook) {
+	c.hooks.TranscriptMessage = append(c.hooks.TranscriptMessage, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `transcriptmessage.Intercept(f(g(h())))`.
+func (c *TranscriptMessageClient) Intercept(interceptors ...Interceptor) {
+	c.inters.TranscriptMessage = append(c.inters.TranscriptMessage, interceptors...)
+}
+
+// Create returns a builder for creating a TranscriptMessage entity.
+func (c *TranscriptMessageClient) Create() *TranscriptMessageCreate {
+	mutation := newTranscriptMessageMutation(c.config, OpCreate)
+	return &TranscriptMessageCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of TranscriptMessage entities.
+func (c *TranscriptMessageClient) CreateBulk(builders ...*TranscriptMessageCreate) *TranscriptMessageCreateBulk {
+	return &TranscriptMessageCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *TranscriptMessageClient) MapCreateBulk(slice any, setFunc func(*TranscriptMessageCreate, int)) *TranscriptMessageCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &TranscriptMessageCreateBulk{err: fmt.Errorf("calling to TranscriptMessageClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*TranscriptMessageCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &TranscriptMessageCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for TranscriptMessage.
+func (c *TranscriptMessageClient) Update() *TranscriptMessageUpdate {
+	mutation := newTranscriptMessageMutation(c.config, OpUpdate)
+	return &TranscriptMessageUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *TranscriptMessageClient) UpdateOne(_m *TranscriptMessage) *TranscriptMessageUpdateOne {
+	mutation := newTranscriptMessageMutation(c.config, OpUpdateOne, withTranscriptMessage(_m))
+	return &TranscriptMessageUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *TranscriptMessageClient) UpdateOneID(id int64) *TranscriptMessageUpdateOne {
+	mutation := newTranscriptMessageMutation(c.config, OpUpdateOne, withTranscriptMessageID(id))
+	return &TranscriptMessageUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for TranscriptMessage.
+func (c *TranscriptMessageClient) Delete() *TranscriptMessageDelete {
+	mutation := newTranscriptMessageMutation(c.config, OpDelete)
+	return &TranscriptMessageDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *TranscriptMessageClient) DeleteOne(_m *TranscriptMessage) *TranscriptMessageDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *TranscriptMessageClient) DeleteOneID(id int64) *TranscriptMessageDeleteOne {
+	builder := c.Delete().Where(transcriptmessage.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &TranscriptMessageDeleteOne{builder}
+}
+
+// Query returns a query builder for TranscriptMessage.
+func (c *TranscriptMessageClient) Query() *TranscriptMessageQuery {
+	return &TranscriptMessageQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeTranscriptMessage},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a TranscriptMessage entity by its id.
+func (c *TranscriptMessageClient) Get(ctx context.Context, id int64) (*TranscriptMessage, error) {
+	return c.Query().Where(transcriptmessage.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *TranscriptMessageClient) GetX(ctx context.Context, id int64) *TranscriptMessage {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryTurn queries the turn edge of a TranscriptMessage.
+func (c *TranscriptMessageClient) QueryTurn(_m *TranscriptMessage) *TurnQuery {
+	query := (&TurnClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(transcriptmessage.Table, transcriptmessage.FieldID, id),
+			sqlgraph.To(turn.Table, turn.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, transcriptmessage.TurnTable, transcriptmessage.TurnColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *TranscriptMessageClient) Hooks() []Hook {
+	return c.hooks.TranscriptMessage
+}
+
+// Interceptors returns the client interceptors.
+func (c *TranscriptMessageClient) Interceptors() []Interceptor {
+	return c.inters.TranscriptMessage
+}
+
+func (c *TranscriptMessageClient) mutate(ctx context.Context, m *TranscriptMessageMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&TranscriptMessageCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&TranscriptMessageUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&TranscriptMessageUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&TranscriptMessageDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("code: unknown TranscriptMessage mutation op: %q", m.Op())
+	}
+}
+
 // TurnClient is a client for the Turn schema.
 type TurnClient struct {
 	config
@@ -812,10 +971,10 @@ func (c *TurnClient) mutate(ctx context.Context, m *TurnMutation) (Value, error)
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		Session, SessionTurn, TaskRecord, Turn []ent.Hook
+		Session, SessionTurn, TaskRecord, TranscriptMessage, Turn []ent.Hook
 	}
 	inters struct {
-		Session, SessionTurn, TaskRecord, Turn []ent.Interceptor
+		Session, SessionTurn, TaskRecord, TranscriptMessage, Turn []ent.Interceptor
 	}
 )
 

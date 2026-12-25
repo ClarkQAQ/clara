@@ -49,6 +49,33 @@ go vet ./...
 go test -race ./...
 ```
 
+### Replay collaboration and delivery
+
+Run these checks from the repository root. The workspace replay compares the former waiting indicator against pending items from the same snapshot. The four-chat case includes a read proposal, a blocking question, an asynchronous question during execution and an unread reply. Its simulated chat opens count one visit per chat in a full inspection and one per chat requiring an immediate decision with the sidebar. They do not measure human time.
+
+```sh
+go test -v ./internal/server -run 'TestWorkspace(DecisionReplay|TracksOpenDecisionsAfterRead|RequiresReviewForUncertainDeviceTick)'
+go test ./internal/channel -run TestMessageDeliveryOrderingRetryAndRouteInvalidation
+go test -count=1 -v ./internal/coding -run '^TestDelegationReplay$' | go run ./scripts/compare-replays
+go test ./pkg/core/prompt -run TestSummaryCandidate -bench BenchmarkSummaryCandidate
+go test ./internal/store/code -run '^$' -bench '^BenchmarkHistoryArchive$' -benchtime=1x -count=3
+```
+
+The [comparison command](../../scripts/compare-replays/main.go) accepts verbose replay output or one JSON observation per line. Match each scenario and optional trial ID across every strategy and model pair. Each observation needs `scenario`, `strategy` and a boolean `passed`. Include `model` and `worker_model` to distinguish pairings. Missing matches, duplicate trials and mixed currencies fail the comparison. An observed miss, wrong branch, duplicate effect or wrong delivery overrides a passing verdict.
+
+Time fields are sums in microseconds. First useful result and first streamed byte are separate measurements. Count all model calls, workers, checks and rework. Supply `cost_micros` in millionths of the stated `currency` including failures and discarded candidates. Cost per pass divides the whole cost by the number of passing tasks. A null total means at least one observation lacks the metric. Report zero cache reads only when explicitly measured. Deterministic fixture timings and call counts cannot establish production cost or latency. Keep direct execution, model choice and synchronous compaction unchanged until paired observations support a change.
+
+### Local replay results
+
+| Fixture | Observed result |
+| --- | --- |
+| Four Cloud chats on SQLite and PostgreSQL | The waiting indicator identified one chat. Pending links identified both immediate decisions, one deferred question and a separate unread reply. Immediate decisions took two simulated opens with links and four with full inspection. |
+| [Four workspace tasks](../code/core.md#repeatable-delegation-comparison) per strategy | Each strategy passed all four tasks with three file appends and no rework. Direct execution made 13 model calls. Delegation made 28 with either worker alias. |
+| [Background summary](../code/core.md#evaluate-background-summaries) | Synchronous compaction made one foreground call. Reuse moved that call to the background. Invalidating the candidate required both calls. |
+| [Code history](../../internal/store/code/history_bench_test.go) | Ten turns with about 300,000 UTF-8 bytes per request and per reply grew the median closed SQLite file from 6,512,640 to 12,529,664 bytes across three runs with and without original messages. |
+
+The storage comparison used the same workload on the display-only version and the version with originals. The command above measures the checked-out version. The size difference depends on message length and the fraction retained in display excerpts.
+
 ### Check the web app
 
 Follow the [interaction checks](../../DESIGN.md#narrow-screens-and-interaction-checks). Open the affected area, operate each changed flow and inspect screenshots of the resulting states. Keep verification captures outside the project and discard them after inspection. For avatar changes, visit `/debug/clara-face` without signing in and check expressions, run states, typing, size and reduced motion.
@@ -79,6 +106,8 @@ Use stable dotted tags such as `library.selection.count`. Keep [browser labels](
 Run `go test -v ./internal/store/cloud` for temporary SQLite tests. Set `TEST_POSTGRES_DSN` to a dedicated local test database for PostgreSQL cases. The user must be able to create schemas. Tests create and remove temporary schemas and skip PostgreSQL explicitly when the variable is absent.
 
 For an installation snapshot, stop Cloud, finish SQLite checkpointing and point `CLARA_INSTALLATION_SNAPSHOT` at the directory. Run `go test ./internal/store/cloud -run TestInstallationSnapshot`. It works on a copy without starting background jobs.
+
+When testing stop recovery, run `go test -race ./internal/agent -run TestStoppedToolRecoveryDropsOversizeExchangeAsUnit`. The live stop worker allows five seconds per attempt to acquire the transaction, account and conversation locks so contention cannot stall dispatch indefinitely. This fixed wait in `settleStoppingTurn` ends once the locks are held. On timeout the turn stays in `stopping` for a scheduler retry. Rebuilding a large checkpoint can take longer. Startup recovery uses the caller's context.
 
 ### Verify the unified file layout
 

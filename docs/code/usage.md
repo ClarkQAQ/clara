@@ -27,7 +27,7 @@ Type `/` to browse commands. Move with ↑ and ↓, complete with Tab and confir
 | View changes | `/diff`. Use Tab to switch staged, unstaged, and untracked views, and n/p to change pages. |
 | Attach or manage images | Ctrl+V, `/attach <path>`, or Ctrl+G. Delete removes a selected attachment. |
 | Search prompts and slash commands | Ctrl+R, then Up/Down to select and Enter to recall |
-| Search saved conversation messages in the current project | `/search TEXT`, then `/search` for the next page |
+| Find a saved message and read later corrections | `/search TEXT`, Enter, then ←/→ |
 | Sign in to Clara Cloud or switch instances | `/login [INSTANCE]` |
 | Sign out and disconnect the device | `/logout` |
 | Select a provider, model and reasoning effort | `/model`, `/model [--provider ID] NAME [EFFORT]` |
@@ -121,15 +121,22 @@ Use the Agent step of `/model` or repeat the active command to switch back. Ultr
 
 A branch shows its origin in the transcript. Editing an earlier request restores context from before that message. Files and command effects stay as they are on disk.
 
+The project resume list puts plan approvals and blocking question groups first, followed by asynchronous groups. Each count represents open groups, including groups you have already seen. Opening a conversation restores its current questions and plan. **Questions unknown** means the older session lacks saved counts. Code checks the questions on restore and saves counts with the next checkpoint.
+
 ### What gets saved
 
 - **Sessions.** The first submission creates a record in `sessions.sqlite3`. Code upgrades that database in place and leaves legacy `sessions/` and `turns/` JSON files untouched. Each session has its own lock. Different processes can open different sessions in one project. Closing a session ends its children and shell processes.
+- **Original messages.** SQLite stores new submissions, accepted steering and follow-ups, form answers, visible assistant responses, questions and proposed plans alongside their turn. Each submitted message in a batch keeps its own position. Supplied history stays out of the submission. A plan approval records the action. The injected plan, private reasoning, tool arguments and discarded retries stay out of message search. Images retain their references. Forks share earlier turns, including late input. Deleting a turn removes its saved messages.
 - **Recall.** `history.jsonl` holds up to 1,000 entries and 4 MiB across sessions. Records include `session_id`, RFC3339 `ts`, text, kind and optional attachment references. Code expands command abbreviations, collapses adjacent duplicates and omits `/clear`. Writes use a process lock and atomic replacement. Malformed entries produce a warning and valid entries still load.
 - **Search.** Ctrl+R prefers consecutive matches and then recent entries. Enter recalls a draft with available images and skills. A second Enter submits it. Esc or Ctrl+C returns to the original draft. Remap `history_search` under `[tui.keymap.composer]`.
 
 ## Conversation search and context
 
-Use `/search TEXT` for a case-sensitive literal search of saved user and assistant messages in this project. Repeat `/search` to advance. The agent can use `message_search` in the current session or with `scope: "project"`.
+Use `/search TEXT` for a case-sensitive literal search of saved user and assistant messages in this project. Choose a match and press Enter. Use ←/→ to read adjacent messages in that branch, including corrections that omit the search term. Use ↑/↓ to scroll, n/p for more pages of the same message and Esc to return to the selected result. Select **Next page** or repeat `/search` to advance through matches.
+
+The agent can use `message_search` in the current session or with `scope: "project"`, then `message_read` to retrieve originals. These tools can read beyond the terminal's display excerpts. To keep individual results manageable, Code returns up to 20 hits or 8,192 Unicode code points per page. Follow the returned positions for more. See [search positions and coverage](acp.md#conversation-search-and-context).
+
+**Partial** marks a published fragment from an unfinished response. Earlier versions may have kept only a display excerpt. Code identifies a known cut as **truncated** and unverifiable completeness as **unknown**. An incomplete history can omit a match. Missing image files retain their names and references and appear as unavailable.
 
 `/context` displays the prompt, up to 20 recent history messages, tools and estimated usage without a model call. `/fold` keeps the latest complete exchange in working context. `/compact` requests a summary. Both leave earlier messages available for search and replay. [How context works](prompts.md)
 
@@ -138,6 +145,13 @@ Use `/search TEXT` for a case-sensitive literal search of saved user and assista
 Type `$` at a word boundary, filter by name or description and press Enter or Tab to insert a skill. Shell variables such as `$HOME` stay literal. Arrow keys and Delete treat a mention as a unit. The agent reads the selected definition with `read_skill` and supporting files with `read_skill_resource`.
 
 Use **Enable/Disable Skills** in `/skills` to toggle entries with Space or Enter. Code saves the choice by canonical file path in `skills-state.json`. The nearest definition wins even when disabled. The next request refreshes discovery for the main agent, children and ACP. Toggling a definition leaves file access and previous messages unchanged. [Skill locations](configuration.md#rules-and-skills)
+
+### Create a skill from a successful workflow
+
+1. Open `/skills` and choose **Create from conversation**. Select one completed turn or use Space to mark several, then press Enter. Code uses the original visible requests and replies in conversation order. It needs complete replies from this branch. Attachments contribute filenames only.
+2. Use Tab to edit the name, description and instructions. Replace one-off details with reusable steps. The name must be a single directory name. The skill catalog accepts up to 80 bytes for a name and 1,024 bytes for a description.
+3. Press Enter to choose **Project** or **Personal** and review the preview. Esc returns to the previous step. Leaving the draft before confirmation creates no skill.
+4. Press Enter on the preview to save a disabled `SKILL.md` under the project's `.agents/skills/` or the Code home directory's `skills/`. Choose **Enable skill** to make it available or **Close** to keep it disabled. Saving again with the same request ID returns the existing skill and preserves its activation state, even if another definition now shadows it. If the saved definition is replaced before activation, reopen the skills list.
 
 ## Images
 
@@ -202,6 +216,10 @@ Clara delegates only when authorized by the user or applicable instructions. Tas
 The optional `display_name` labels a task in the activity log. Local agents have paths such as `/root/backend`. Send findings to `parent`, address a running sibling by path, or omit the target of `wait_agent` to collect the next local message or completion.
 
 `spawn_agent` returns a task ID for subsequent controls. `subagent_task` waits for one result and keeps the child open. Set `timeout_ms` in milliseconds. After a timeout the child keeps running, so use `list_agents` to check its state and wait again. Use `send_message` to steer running work, `followup_task` to continue finished work, and `interrupt_agent` to interrupt work while keeping the session. Read and verify the result before calling `close_agent`, which ends the task and its descendants. Filesystem changes remain shared.
+
+Assignments can cite a source message with its `turnId:sequence` in the current session. Source kinds separate proposals, user decisions, corrections and questions. A revision goes to the selected task. Task status includes received and consumed revisions. A queued external ACP instruction waits for a subsequent prompt. If the preceding prompt fails, unconsumed revisions remain visible. Reconcile them explicitly before a follow-up. Previously unconfirmed revisions are retained separately.
+
+For an assignment with acceptance criteria, inspect its versioned report. Retrieve long results with `read_output`. Check the files, formats, tests and latest user instructions, then use `wait_agent` with `review` to record evidence in criterion order. A missing check stays unverified. A `needs_work` report can be referenced once as `rework` on the original child's `followup_task`. Inspect the new result separately. Local tasks and external ACP connections are process-scoped. After interruption, inspect recorded activity and files before continuing.
 
 ## Terminal behavior
 

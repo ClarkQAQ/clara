@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"clara/pkg/appwire"
 	"clara/pkg/core"
 	"clara/pkg/model"
 	"clara/pkg/util/errs"
@@ -120,6 +121,14 @@ func TestProposePlanPreservesHistoryAndForks(t *testing.T) {
 		want := ProposedPlanKind
 		if view == sibling {
 			want = "assistant"
+		}
+		hits, err := view.Search(ctx, appwire.SearchQuery{Query: "Verify the output."})
+		if err != nil || len(hits.Matches) != 1 {
+			t.Fatalf("converted plan text: %+v, %v", hits, err)
+		}
+		message := readOriginal(t, view, hits.Matches[0].Position()).Message
+		if (message.Kind == ProposedPlanKind) != (want == ProposedPlanKind) {
+			t.Fatalf("converted plan kind leaked across branches: %v", message.Kind)
 		}
 		turn, err := view.ReadTurn(0)
 		if err != nil || len(turn.Cells) != 1 || turn.Cells[0].Kind != want {

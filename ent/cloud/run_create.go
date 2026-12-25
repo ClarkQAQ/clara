@@ -149,6 +149,34 @@ func (_c *RunCreate) SetNillableWakeAt(v *int64) *RunCreate {
 	return _c
 }
 
+// SetWaitingDeviceID sets the "waiting_device_id" field.
+func (_c *RunCreate) SetWaitingDeviceID(v string) *RunCreate {
+	_c.mutation.SetWaitingDeviceID(v)
+	return _c
+}
+
+// SetNillableWaitingDeviceID sets the "waiting_device_id" field if the given value is not nil.
+func (_c *RunCreate) SetNillableWaitingDeviceID(v *string) *RunCreate {
+	if v != nil {
+		_c.SetWaitingDeviceID(*v)
+	}
+	return _c
+}
+
+// SetWaitingDeviceSession sets the "waiting_device_session" field.
+func (_c *RunCreate) SetWaitingDeviceSession(v string) *RunCreate {
+	_c.mutation.SetWaitingDeviceSession(v)
+	return _c
+}
+
+// SetNillableWaitingDeviceSession sets the "waiting_device_session" field if the given value is not nil.
+func (_c *RunCreate) SetNillableWaitingDeviceSession(v *string) *RunCreate {
+	if v != nil {
+		_c.SetWaitingDeviceSession(*v)
+	}
+	return _c
+}
+
 // SetPlanMode sets the "plan_mode" field.
 func (_c *RunCreate) SetPlanMode(v bool) *RunCreate {
 	_c.mutation.SetPlanMode(v)
@@ -337,6 +365,14 @@ func (_c *RunCreate) defaults() {
 		v := run.DefaultWakeAt
 		_c.mutation.SetWakeAt(v)
 	}
+	if _, ok := _c.mutation.WaitingDeviceID(); !ok {
+		v := run.DefaultWaitingDeviceID
+		_c.mutation.SetWaitingDeviceID(v)
+	}
+	if _, ok := _c.mutation.WaitingDeviceSession(); !ok {
+		v := run.DefaultWaitingDeviceSession
+		_c.mutation.SetWaitingDeviceSession(v)
+	}
 	if _, ok := _c.mutation.PlanID(); !ok {
 		v := run.DefaultPlanID
 		_c.mutation.SetPlanID(v)
@@ -383,6 +419,12 @@ func (_c *RunCreate) check() error {
 	}
 	if _, ok := _c.mutation.WakeAt(); !ok {
 		return &ValidationError{Name: "wake_at", err: errors.New(`cloud: missing required field "Run.wake_at"`)}
+	}
+	if _, ok := _c.mutation.WaitingDeviceID(); !ok {
+		return &ValidationError{Name: "waiting_device_id", err: errors.New(`cloud: missing required field "Run.waiting_device_id"`)}
+	}
+	if _, ok := _c.mutation.WaitingDeviceSession(); !ok {
+		return &ValidationError{Name: "waiting_device_session", err: errors.New(`cloud: missing required field "Run.waiting_device_session"`)}
 	}
 	if _, ok := _c.mutation.PlanID(); !ok {
 		return &ValidationError{Name: "plan_id", err: errors.New(`cloud: missing required field "Run.plan_id"`)}
@@ -489,6 +531,14 @@ func (_c *RunCreate) createSpec() (*Run, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.WakeAt(); ok {
 		_spec.SetField(run.FieldWakeAt, field.TypeInt64, value)
 		_node.WakeAt = value
+	}
+	if value, ok := _c.mutation.WaitingDeviceID(); ok {
+		_spec.SetField(run.FieldWaitingDeviceID, field.TypeString, value)
+		_node.WaitingDeviceID = value
+	}
+	if value, ok := _c.mutation.WaitingDeviceSession(); ok {
+		_spec.SetField(run.FieldWaitingDeviceSession, field.TypeString, value)
+		_node.WaitingDeviceSession = value
 	}
 	if value, ok := _c.mutation.PlanMode(); ok {
 		_spec.SetField(run.FieldPlanMode, field.TypeBool, value)
@@ -799,6 +849,30 @@ func (u *RunUpsert) AddWakeAt(v int64) *RunUpsert {
 	return u
 }
 
+// SetWaitingDeviceID sets the "waiting_device_id" field.
+func (u *RunUpsert) SetWaitingDeviceID(v string) *RunUpsert {
+	u.Set(run.FieldWaitingDeviceID, v)
+	return u
+}
+
+// UpdateWaitingDeviceID sets the "waiting_device_id" field to the value that was provided on create.
+func (u *RunUpsert) UpdateWaitingDeviceID() *RunUpsert {
+	u.SetExcluded(run.FieldWaitingDeviceID)
+	return u
+}
+
+// SetWaitingDeviceSession sets the "waiting_device_session" field.
+func (u *RunUpsert) SetWaitingDeviceSession(v string) *RunUpsert {
+	u.Set(run.FieldWaitingDeviceSession, v)
+	return u
+}
+
+// UpdateWaitingDeviceSession sets the "waiting_device_session" field to the value that was provided on create.
+func (u *RunUpsert) UpdateWaitingDeviceSession() *RunUpsert {
+	u.SetExcluded(run.FieldWaitingDeviceSession)
+	return u
+}
+
 // SetPlanMode sets the "plan_mode" field.
 func (u *RunUpsert) SetPlanMode(v bool) *RunUpsert {
 	u.Set(run.FieldPlanMode, v)
@@ -1083,6 +1157,34 @@ func (u *RunUpsertOne) AddWakeAt(v int64) *RunUpsertOne {
 func (u *RunUpsertOne) UpdateWakeAt() *RunUpsertOne {
 	return u.Update(func(s *RunUpsert) {
 		s.UpdateWakeAt()
+	})
+}
+
+// SetWaitingDeviceID sets the "waiting_device_id" field.
+func (u *RunUpsertOne) SetWaitingDeviceID(v string) *RunUpsertOne {
+	return u.Update(func(s *RunUpsert) {
+		s.SetWaitingDeviceID(v)
+	})
+}
+
+// UpdateWaitingDeviceID sets the "waiting_device_id" field to the value that was provided on create.
+func (u *RunUpsertOne) UpdateWaitingDeviceID() *RunUpsertOne {
+	return u.Update(func(s *RunUpsert) {
+		s.UpdateWaitingDeviceID()
+	})
+}
+
+// SetWaitingDeviceSession sets the "waiting_device_session" field.
+func (u *RunUpsertOne) SetWaitingDeviceSession(v string) *RunUpsertOne {
+	return u.Update(func(s *RunUpsert) {
+		s.SetWaitingDeviceSession(v)
+	})
+}
+
+// UpdateWaitingDeviceSession sets the "waiting_device_session" field to the value that was provided on create.
+func (u *RunUpsertOne) UpdateWaitingDeviceSession() *RunUpsertOne {
+	return u.Update(func(s *RunUpsert) {
+		s.UpdateWaitingDeviceSession()
 	})
 }
 
@@ -1546,6 +1648,34 @@ func (u *RunUpsertBulk) AddWakeAt(v int64) *RunUpsertBulk {
 func (u *RunUpsertBulk) UpdateWakeAt() *RunUpsertBulk {
 	return u.Update(func(s *RunUpsert) {
 		s.UpdateWakeAt()
+	})
+}
+
+// SetWaitingDeviceID sets the "waiting_device_id" field.
+func (u *RunUpsertBulk) SetWaitingDeviceID(v string) *RunUpsertBulk {
+	return u.Update(func(s *RunUpsert) {
+		s.SetWaitingDeviceID(v)
+	})
+}
+
+// UpdateWaitingDeviceID sets the "waiting_device_id" field to the value that was provided on create.
+func (u *RunUpsertBulk) UpdateWaitingDeviceID() *RunUpsertBulk {
+	return u.Update(func(s *RunUpsert) {
+		s.UpdateWaitingDeviceID()
+	})
+}
+
+// SetWaitingDeviceSession sets the "waiting_device_session" field.
+func (u *RunUpsertBulk) SetWaitingDeviceSession(v string) *RunUpsertBulk {
+	return u.Update(func(s *RunUpsert) {
+		s.SetWaitingDeviceSession(v)
+	})
+}
+
+// UpdateWaitingDeviceSession sets the "waiting_device_session" field to the value that was provided on create.
+func (u *RunUpsertBulk) UpdateWaitingDeviceSession() *RunUpsertBulk {
+	return u.Update(func(s *RunUpsert) {
+		s.UpdateWaitingDeviceSession()
 	})
 }
 

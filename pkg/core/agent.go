@@ -940,6 +940,7 @@ func (a *agent) run(ctx context.Context, opts AgentStreamCall, generate bool) (f
 				return nil, err
 			}
 		}
+		truncated := attempt.response.FinishReason == FinishReasonLength
 		result, err := a.completeStep(stepCtx, attempt, opts, stepTools, stepExecProviderTools, stepInputMessages, stepSystemPrompt)
 		if err != nil {
 			return nil, err
@@ -960,7 +961,11 @@ func (a *agent) run(ctx context.Context, opts AgentStreamCall, generate bool) (f
 
 		// Check stop conditions
 		shouldStop := isStopConditionMet(call.StopWhen, steps)
-		if shouldStop {
+		if shouldStop || result.StepResult.FinishReason == FinishReasonLength {
+			// A stop condition can prevent the requested redraft from ever running.
+			if truncated {
+				steps[len(steps)-1].FinishReason = FinishReasonLength
+			}
 			break
 		}
 		if !result.ShouldContinue {
@@ -1311,6 +1316,7 @@ type streamAttempt struct {
 	rawToolCalls []rawToolCall
 	published    bool
 	committed    bool
+	providerTool bool
 	canReplay    bool
 	terminalErr  error
 }
@@ -1362,6 +1368,7 @@ func (attempt *streamAttempt) read(ctx context.Context, stream StreamResponse, o
 		}
 		if part.ProviderExecuted || part.Type == StreamPartTypeFinish {
 			attempt.committed = true
+			attempt.providerTool = attempt.providerTool || part.ProviderExecuted
 		}
 		if opts.BeforeFinish != nil && deferredPart(part) {
 			attempt.deferred = append(attempt.deferred, part)
@@ -1575,9 +1582,11 @@ func (attempt *streamAttempt) read(ctx context.Context, stream StreamResponse, o
 			if part.Content != nil {
 				if tool, ok := modelapi.AsContentType[ToolCallContent](part.Content); ok && tool.ProviderExecuted {
 					attempt.committed = true
+					attempt.providerTool = true
 				}
 				if tool, ok := modelapi.AsContentType[ToolResultContent](part.Content); ok && tool.ProviderExecuted {
 					attempt.committed = true
+					attempt.providerTool = true
 				}
 				stepContent = append(stepContent, part.Content)
 			}
@@ -1641,9 +1650,14 @@ func (a *agent) completeStep(ctx context.Context, attempt *streamAttempt, opts A
 
 	// Process buffered tool calls now that the finish reason is known.
 	// Abnormal finishes — length, content filter, provider error, unknown —
-	// can accompany arguments that were cut short: record the raw call in
-	// the step content, but never repair (repair may be an extra model
-	// call), never fire OnToolCall, and never dispatch (CHARM-2020).
+	// can accompany incomplete arguments. Do not retain, repair, announce
+	// or dispatch those calls (CHARM-2020).
+	if stepFinishReason != FinishReasonStop && stepFinishReason != FinishReasonToolCalls {
+		stepContent = slices.DeleteFunc(stepContent, func(item Content) bool {
+			call, ok := modelapi.AsContentType[ToolCallContent](item)
+			return ok && !call.ProviderExecuted
+		})
+	}
 	// Splice each processed call into the position it was emitted at in the
 	// stream, so step content preserves the provider's ordering. Calls
 	// emitted back-to-back share the same recorded index; track insertions

@@ -24,6 +24,8 @@ export type ChatProps = {
   branchSource?: Conversation
   draft: ComposerDraft
   activity?: ConversationActivity
+  pendingTarget?: import('./timeline/pending-items').PendingItem
+  clearTarget: () => void
   pageActive: boolean
   chatOpen: boolean
   visible: boolean

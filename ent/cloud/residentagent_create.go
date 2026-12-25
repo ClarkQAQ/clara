@@ -94,6 +94,34 @@ func (_c *ResidentAgentCreate) SetNillableTickLastFinishedAt(v *int64) *Resident
 	return _c
 }
 
+// SetTickLocalSequence sets the "tick_local_sequence" field.
+func (_c *ResidentAgentCreate) SetTickLocalSequence(v int64) *ResidentAgentCreate {
+	_c.mutation.SetTickLocalSequence(v)
+	return _c
+}
+
+// SetNillableTickLocalSequence sets the "tick_local_sequence" field if the given value is not nil.
+func (_c *ResidentAgentCreate) SetNillableTickLocalSequence(v *int64) *ResidentAgentCreate {
+	if v != nil {
+		_c.SetTickLocalSequence(*v)
+	}
+	return _c
+}
+
+// SetTickRegularAt sets the "tick_regular_at" field.
+func (_c *ResidentAgentCreate) SetTickRegularAt(v int64) *ResidentAgentCreate {
+	_c.mutation.SetTickRegularAt(v)
+	return _c
+}
+
+// SetNillableTickRegularAt sets the "tick_regular_at" field if the given value is not nil.
+func (_c *ResidentAgentCreate) SetNillableTickRegularAt(v *int64) *ResidentAgentCreate {
+	if v != nil {
+		_c.SetTickRegularAt(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *ResidentAgentCreate) SetID(v int64) *ResidentAgentCreate {
 	_c.mutation.SetID(v)
@@ -206,6 +234,14 @@ func (_c *ResidentAgentCreate) defaults() {
 		v := residentagent.DefaultTickLastFinishedAt
 		_c.mutation.SetTickLastFinishedAt(v)
 	}
+	if _, ok := _c.mutation.TickLocalSequence(); !ok {
+		v := residentagent.DefaultTickLocalSequence
+		_c.mutation.SetTickLocalSequence(v)
+	}
+	if _, ok := _c.mutation.TickRegularAt(); !ok {
+		v := residentagent.DefaultTickRegularAt
+		_c.mutation.SetTickRegularAt(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -227,6 +263,12 @@ func (_c *ResidentAgentCreate) check() error {
 	}
 	if _, ok := _c.mutation.TickLastFinishedAt(); !ok {
 		return &ValidationError{Name: "tick_last_finished_at", err: errors.New(`cloud: missing required field "ResidentAgent.tick_last_finished_at"`)}
+	}
+	if _, ok := _c.mutation.TickLocalSequence(); !ok {
+		return &ValidationError{Name: "tick_local_sequence", err: errors.New(`cloud: missing required field "ResidentAgent.tick_local_sequence"`)}
+	}
+	if _, ok := _c.mutation.TickRegularAt(); !ok {
+		return &ValidationError{Name: "tick_regular_at", err: errors.New(`cloud: missing required field "ResidentAgent.tick_regular_at"`)}
 	}
 	if len(_c.mutation.AccountIDs()) == 0 {
 		return &ValidationError{Name: "account", err: errors.New(`cloud: missing required edge "ResidentAgent.account"`)}
@@ -282,6 +324,14 @@ func (_c *ResidentAgentCreate) createSpec() (*ResidentAgent, *sqlgraph.CreateSpe
 	if value, ok := _c.mutation.TickLastFinishedAt(); ok {
 		_spec.SetField(residentagent.FieldTickLastFinishedAt, field.TypeInt64, value)
 		_node.TickLastFinishedAt = value
+	}
+	if value, ok := _c.mutation.TickLocalSequence(); ok {
+		_spec.SetField(residentagent.FieldTickLocalSequence, field.TypeInt64, value)
+		_node.TickLocalSequence = value
+	}
+	if value, ok := _c.mutation.TickRegularAt(); ok {
+		_spec.SetField(residentagent.FieldTickRegularAt, field.TypeInt64, value)
+		_node.TickRegularAt = value
 	}
 	if nodes := _c.mutation.AccountIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -507,6 +557,42 @@ func (u *ResidentAgentUpsert) AddTickLastFinishedAt(v int64) *ResidentAgentUpser
 	return u
 }
 
+// SetTickLocalSequence sets the "tick_local_sequence" field.
+func (u *ResidentAgentUpsert) SetTickLocalSequence(v int64) *ResidentAgentUpsert {
+	u.Set(residentagent.FieldTickLocalSequence, v)
+	return u
+}
+
+// UpdateTickLocalSequence sets the "tick_local_sequence" field to the value that was provided on create.
+func (u *ResidentAgentUpsert) UpdateTickLocalSequence() *ResidentAgentUpsert {
+	u.SetExcluded(residentagent.FieldTickLocalSequence)
+	return u
+}
+
+// AddTickLocalSequence adds v to the "tick_local_sequence" field.
+func (u *ResidentAgentUpsert) AddTickLocalSequence(v int64) *ResidentAgentUpsert {
+	u.Add(residentagent.FieldTickLocalSequence, v)
+	return u
+}
+
+// SetTickRegularAt sets the "tick_regular_at" field.
+func (u *ResidentAgentUpsert) SetTickRegularAt(v int64) *ResidentAgentUpsert {
+	u.Set(residentagent.FieldTickRegularAt, v)
+	return u
+}
+
+// UpdateTickRegularAt sets the "tick_regular_at" field to the value that was provided on create.
+func (u *ResidentAgentUpsert) UpdateTickRegularAt() *ResidentAgentUpsert {
+	u.SetExcluded(residentagent.FieldTickRegularAt)
+	return u
+}
+
+// AddTickRegularAt adds v to the "tick_regular_at" field.
+func (u *ResidentAgentUpsert) AddTickRegularAt(v int64) *ResidentAgentUpsert {
+	u.Add(residentagent.FieldTickRegularAt, v)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
 // Using this option is equivalent to using:
 //
@@ -657,6 +743,48 @@ func (u *ResidentAgentUpsertOne) AddTickLastFinishedAt(v int64) *ResidentAgentUp
 func (u *ResidentAgentUpsertOne) UpdateTickLastFinishedAt() *ResidentAgentUpsertOne {
 	return u.Update(func(s *ResidentAgentUpsert) {
 		s.UpdateTickLastFinishedAt()
+	})
+}
+
+// SetTickLocalSequence sets the "tick_local_sequence" field.
+func (u *ResidentAgentUpsertOne) SetTickLocalSequence(v int64) *ResidentAgentUpsertOne {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.SetTickLocalSequence(v)
+	})
+}
+
+// AddTickLocalSequence adds v to the "tick_local_sequence" field.
+func (u *ResidentAgentUpsertOne) AddTickLocalSequence(v int64) *ResidentAgentUpsertOne {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.AddTickLocalSequence(v)
+	})
+}
+
+// UpdateTickLocalSequence sets the "tick_local_sequence" field to the value that was provided on create.
+func (u *ResidentAgentUpsertOne) UpdateTickLocalSequence() *ResidentAgentUpsertOne {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.UpdateTickLocalSequence()
+	})
+}
+
+// SetTickRegularAt sets the "tick_regular_at" field.
+func (u *ResidentAgentUpsertOne) SetTickRegularAt(v int64) *ResidentAgentUpsertOne {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.SetTickRegularAt(v)
+	})
+}
+
+// AddTickRegularAt adds v to the "tick_regular_at" field.
+func (u *ResidentAgentUpsertOne) AddTickRegularAt(v int64) *ResidentAgentUpsertOne {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.AddTickRegularAt(v)
+	})
+}
+
+// UpdateTickRegularAt sets the "tick_regular_at" field to the value that was provided on create.
+func (u *ResidentAgentUpsertOne) UpdateTickRegularAt() *ResidentAgentUpsertOne {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.UpdateTickRegularAt()
 	})
 }
 
@@ -976,6 +1104,48 @@ func (u *ResidentAgentUpsertBulk) AddTickLastFinishedAt(v int64) *ResidentAgentU
 func (u *ResidentAgentUpsertBulk) UpdateTickLastFinishedAt() *ResidentAgentUpsertBulk {
 	return u.Update(func(s *ResidentAgentUpsert) {
 		s.UpdateTickLastFinishedAt()
+	})
+}
+
+// SetTickLocalSequence sets the "tick_local_sequence" field.
+func (u *ResidentAgentUpsertBulk) SetTickLocalSequence(v int64) *ResidentAgentUpsertBulk {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.SetTickLocalSequence(v)
+	})
+}
+
+// AddTickLocalSequence adds v to the "tick_local_sequence" field.
+func (u *ResidentAgentUpsertBulk) AddTickLocalSequence(v int64) *ResidentAgentUpsertBulk {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.AddTickLocalSequence(v)
+	})
+}
+
+// UpdateTickLocalSequence sets the "tick_local_sequence" field to the value that was provided on create.
+func (u *ResidentAgentUpsertBulk) UpdateTickLocalSequence() *ResidentAgentUpsertBulk {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.UpdateTickLocalSequence()
+	})
+}
+
+// SetTickRegularAt sets the "tick_regular_at" field.
+func (u *ResidentAgentUpsertBulk) SetTickRegularAt(v int64) *ResidentAgentUpsertBulk {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.SetTickRegularAt(v)
+	})
+}
+
+// AddTickRegularAt adds v to the "tick_regular_at" field.
+func (u *ResidentAgentUpsertBulk) AddTickRegularAt(v int64) *ResidentAgentUpsertBulk {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.AddTickRegularAt(v)
+	})
+}
+
+// UpdateTickRegularAt sets the "tick_regular_at" field to the value that was provided on create.
+func (u *ResidentAgentUpsertBulk) UpdateTickRegularAt() *ResidentAgentUpsertBulk {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.UpdateTickRegularAt()
 	})
 }
 

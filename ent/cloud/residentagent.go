@@ -30,6 +30,10 @@ type ResidentAgent struct {
 	TickScheduleBase int64 `json:"tick_schedule_base,omitempty"`
 	// TickLastFinishedAt holds the value of the "tick_last_finished_at" field.
 	TickLastFinishedAt int64 `json:"tick_last_finished_at,omitempty"`
+	// TickLocalSequence holds the value of the "tick_local_sequence" field.
+	TickLocalSequence int64 `json:"tick_local_sequence,omitempty"`
+	// TickRegularAt holds the value of the "tick_regular_at" field.
+	TickRegularAt int64 `json:"tick_regular_at,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the ResidentAgentQuery when eager-loading is set.
 	Edges        ResidentAgentEdges `json:"edges"`
@@ -109,7 +113,7 @@ func (*ResidentAgent) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case residentagent.FieldPaused:
 			values[i] = new(sql.NullBool)
-		case residentagent.FieldID, residentagent.FieldTickNextAt, residentagent.FieldTickScheduleBase, residentagent.FieldTickLastFinishedAt:
+		case residentagent.FieldID, residentagent.FieldTickNextAt, residentagent.FieldTickScheduleBase, residentagent.FieldTickLastFinishedAt, residentagent.FieldTickLocalSequence, residentagent.FieldTickRegularAt:
 			values[i] = new(sql.NullInt64)
 		case residentagent.FieldConversationID, residentagent.FieldAccountID:
 			values[i] = new(sql.NullString)
@@ -169,6 +173,18 @@ func (_m *ResidentAgent) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field tick_last_finished_at", values[i])
 			} else if value.Valid {
 				_m.TickLastFinishedAt = value.Int64
+			}
+		case residentagent.FieldTickLocalSequence:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field tick_local_sequence", values[i])
+			} else if value.Valid {
+				_m.TickLocalSequence = value.Int64
+			}
+		case residentagent.FieldTickRegularAt:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field tick_regular_at", values[i])
+			} else if value.Valid {
+				_m.TickRegularAt = value.Int64
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -248,6 +264,12 @@ func (_m *ResidentAgent) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("tick_last_finished_at=")
 	builder.WriteString(fmt.Sprintf("%v", _m.TickLastFinishedAt))
+	builder.WriteString(", ")
+	builder.WriteString("tick_local_sequence=")
+	builder.WriteString(fmt.Sprintf("%v", _m.TickLocalSequence))
+	builder.WriteString(", ")
+	builder.WriteString("tick_regular_at=")
+	builder.WriteString(fmt.Sprintf("%v", _m.TickRegularAt))
 	builder.WriteByte(')')
 	return builder.String()
 }

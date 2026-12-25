@@ -2,6 +2,7 @@ package device
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -12,31 +13,34 @@ import (
 	"clara/pkg/util/errs"
 )
 
-func (s *Service) desktop(account, id string) (*desktopLink, error) {
+func (s *Service) desktop(ctx context.Context, account, id string) (*desktopLink, error) {
 	if s != nil {
 		if l := s.desktops.lookup(desktopKey{account, id}); l != nil {
+			if expected := desktopSession(ctx, id); expected != "" && l.session != expected {
+				return nil, desktopFailure(ctx, id, DesktopSessionChanged, errors.New("the original device login changed"))
+			}
 			return l, nil
 		}
 	}
-	return nil, errOffline
+	return nil, desktopFailure(ctx, id, DesktopNotDispatched, errOffline)
 }
 
 func (s *Service) DesktopCommand(ctx context.Context, account, id string, spec tool.Spec) (tool.CommandResult, error) {
-	link, err := s.desktop(account, id)
+	link, err := s.desktop(ctx, account, id)
 	if err != nil {
 		return tool.CommandResult{}, err
 	}
 	r, err := link.call(ctx, appwire.DesktopRequest{Method: "exec", OutputChunks: link.hello.OutputChunks, Path: corefs.Path(spec.Workdir),
 		Command: spec.Command, Env: spec.Env, Timeout: spec.Timeout, MaxOutput: spec.MaxOutput})
 	if err == nil && !link.hello.OutputChunks {
-		err = fmt.Errorf("The command exited with code %d, but this legacy desktop connector cannot confirm output completeness. Update the connector", r.ExitCode)
+		err = desktopFailure(ctx, id, DesktopOutputIncomplete, fmt.Errorf("the command exited with code %d, but this legacy desktop connector cannot confirm output completeness. Update the connector", r.ExitCode))
 	}
 	return tool.CommandResult{Output: r.Output, ExitCode: r.ExitCode, TimedOut: r.TimedOut}, err
 }
 
 // DesktopFiles pins a file operation to one connection, even across a reconnect.
-func (s *Service) DesktopFiles(account, id string) (corefs.FS, func() error, error) {
-	link, err := s.desktop(account, id)
+func (s *Service) DesktopFiles(ctx context.Context, account, id string) (corefs.FS, func() error, error) {
+	link, err := s.desktop(ctx, account, id)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -123,7 +127,7 @@ func (l *desktopLink) ReadAt(ctx context.Context, p corefs.Path, offset, limit i
 		n := min(limit, appwire.DesktopChunkSize)
 		r, err := l.call(ctx, appwire.DesktopRequest{Method: "read", Path: p, Offset: offset, Limit: n})
 		if err != nil {
-			return nil, err
+			return data, err
 		}
 		if int64(len(r.Data)) > n {
 			return nil, fs.ErrInvalid

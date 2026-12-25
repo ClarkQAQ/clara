@@ -33,6 +33,7 @@ func (ChannelDelivery) Fields() []ent.Field {
 		field.String("state").Default("pending"),
 		field.JSON("files", json.RawMessage{}).Default(json.RawMessage("[]")),
 		field.Int64("progress").Default(0),
+		field.Int64("interruption").Default(0),
 		field.Int64("sequence"),
 	}
 }

@@ -3,10 +3,12 @@ package server
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"maps"
 	"slices"
 
 	ent "clara/ent/cloud"
+	"clara/ent/cloud/channeldelivery"
 	"clara/ent/cloud/contextoperation"
 	"clara/ent/cloud/conversation"
 	"clara/ent/cloud/conversationtitlejob"
@@ -109,6 +111,9 @@ func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTim
 			if value.TurnId != "" {
 				messageTurns = append(messageTurns, value.TurnId)
 			}
+		}
+		if err := loadDeliveryInterruptions(ctx, tx, msg.Messages); err != nil {
+			return err
 		}
 		var preceding int64
 		if len(rows) != 0 {
@@ -291,6 +296,35 @@ func latestTimelineSequence(ctx context.Context, tx *ent.Tx, filters ...predicat
 	return id, ent.MaskNotFound(err)
 }
 
+func loadDeliveryInterruptions(ctx context.Context, tx *ent.Tx, page []*v1.ChatMessage) error {
+	anchors := make(map[string]*v1.ChatMessage)
+	for _, m := range page {
+		if m.Role == "assistant" && m.DeliveryState == "interrupted" && m.Id == m.SendKey {
+			anchors[m.Id] = m
+		}
+	}
+	if len(anchors) == 0 {
+		return nil
+	}
+	rows, err := tx.ChannelDelivery.Query().Where(channeldelivery.MessageIDIn(slices.Collect(maps.Keys(anchors))...),
+		channeldelivery.StateEQ("interrupted")).Select(channeldelivery.FieldID, channeldelivery.FieldMessageID,
+		channeldelivery.FieldInterruption, channeldelivery.FieldProgress, channeldelivery.FieldFiles, channeldelivery.FieldBody).All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		var files []json.RawMessage
+		if err := json.Unmarshal(row.Files, &files); err != nil {
+			return err
+		}
+		anchors[row.MessageID].Interruption = &v1.DeliveryInterruption{
+			BatchId: row.ID, Revision: row.Interruption, BodySent: row.Body != "" && row.Progress > 0,
+			FilesSent: max(0, row.Progress-1), FilesTotal: int64(len(files)),
+		}
+	}
+	return nil
+}
+
 func pendingTimelineQuestions(ctx context.Context, tx *ent.Tx, id string) ([]*v1.Event, error) {
 	waiting := questionwait.And(questionwait.ConversationIDEQ(id), questionwait.ResolvedAtEQ(0))
 	rows, err := tx.Event.Query().Where(event.ConversationIDEQ(id), event.HasQuestionWaitsWith(waiting)).
@@ -358,13 +392,16 @@ func contextRetryEvents(ctx context.Context, tx *ent.Tx, conversation string, op
 }
 
 func timelineRuns(ctx context.Context, tx *ent.Tx, id string, turnIDs []string, includeActive bool) ([]*ent.Run, error) {
-	matching := run.IDIn(turnIDs...)
+	matching := run.And(run.BackgroundTickEQ(false), run.IDIn(turnIDs...))
 	if includeActive {
-		matching = run.Or(matching, run.StateIn(run.StateQueued, run.StateRunning, run.StateStopping),
+		matching = run.Or(matching, run.And(run.BackgroundTickEQ(false), run.StateIn(run.StateQueued, run.StateRunning, run.StateStopping)),
 			run.And(run.StateEQ(run.StateInterrupted), run.Acknowledged(false)))
 	}
-	return tx.Run.Query().Where(run.ConversationIDEQ(id), run.BackgroundTickEQ(false), matching).
+	rows, err := tx.Run.Query().Where(run.ConversationIDEQ(id), matching).
 		Order(ent.Desc(run.FieldStartedAt, run.FieldSequence)).All(ctx)
+	return slices.DeleteFunc(rows, func(row *ent.Run) bool {
+		return row.BackgroundTick && !uncertainDeviceOutcome(row)
+	}), err
 }
 
 func timelineProcess(ctx context.Context, tx *ent.Tx, id string, turns []*ent.Run) ([]*v1.Turn, []*v1.Event, error) {
@@ -407,12 +444,16 @@ func timelineProcess(ctx context.Context, tx *ent.Tx, id string, turns []*ent.Ru
 			}
 		}
 		failure, detail := storedError(row.Error)
-		result = append(result, &v1.Turn{Id: row.ID, State: string(row.State), Error: failure, ErrorDetail: detail, Mode: mode, RuntimeMode: row.RuntimeMode,
+		turn := &v1.Turn{Id: row.ID, State: string(row.State), Error: failure, ErrorDetail: detail, Mode: mode, RuntimeMode: row.RuntimeMode,
 			RequiresConfirmation: row.State == run.StateInterrupted && !row.Acknowledged,
-			StartedAt:            started[row.ID].FirstAt, FinishedAt: row.FinishedAt})
+			StartedAt:            started[row.ID].FirstAt, FinishedAt: row.FinishedAt}
+		if turn.RequiresConfirmation {
+			turn.ConfirmationSequence = started[row.ID].LastSequence
+		}
+		result = append(result, turn)
 	}
 	kinds := event.KindIn("tool", "tool.call", "tool.result", "resume", "question", "question.async", "question.answered",
-		"question.canceled", "step", "step.text", "progress", "task", "task.wait", "task.wait_end", "team", "runtime", "plan", "channel.interrupted", "channel.retry",
+		"question.canceled", "step", "step.text", "progress", "task", "task.wait", "task.wait_end", "team", "runtime", "plan", "channel.interrupted", "channel.retry", "channel.confirmed",
 		"model.start", "model.end", agent.ModelRetryEvent, agent.ModelRetryEndEvent, agent.ModelPartialEvent, "reasoning.summary", "reasoning.text")
 	if turns[0].Kind == run.KindOrdinary {
 		kinds = event.Or(kinds, event.KindIn("message", agent.UserStopEvent))

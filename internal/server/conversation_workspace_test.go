@@ -5,13 +5,18 @@ import (
 	"log/slog"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
 	ent "clara/ent/cloud"
+	"clara/ent/cloud/event"
+	"clara/ent/cloud/questionwait"
 	"clara/ent/cloud/run"
 	"clara/internal/agent"
+	"clara/internal/apperror"
 	"clara/internal/config"
+	"clara/internal/device"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
 	store "clara/internal/store/cloud"
@@ -459,4 +464,260 @@ func checkConversationWorkspaceMultiplexesTimeline(t *testing.T, db *store.Store
 		}
 		_ = stale.Close()
 	}
+}
+
+func TestWorkspaceTracksOpenDecisionsAfterRead(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
+		fixture, client := testConversationStreams(t, db)
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		defer cancel()
+		chat, err := fixture.app.Agents.Create(ctx, "one", "Open items", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		stream, err := client.WatchConversationWorkspace(ctx, preferenceRequest(&v1.WatchConversationWorkspaceRequest{}, fixture.token["one"]))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer stream.Close()
+		receiveStream(t, stream)
+		var questions []int64
+		if err := db.Write(ctx, func(tx *ent.Tx) error {
+			if err := tx.Run.Create().SetID("turn").SetConversationID(chat.ID).SetSequence(1).
+				SetKind(run.KindOrdinary).SetState(run.StateRunning).SetStartedAt(1).Exec(ctx); err != nil {
+				return err
+			}
+			if err := tx.ConversationPlan.Create().SetID("proposal").SetConversationID(chat.ID).SetMarkdown("plan").SetState("pending").SetCreatedAt(2).Exec(ctx); err != nil {
+				return err
+			}
+			for _, kind := range []string{"question", "question.async"} {
+				event, err := db.AppendTimeline(ctx, tx, store.TimelineEvent{ConversationID: chat.ID, TurnID: "turn", Kind: kind, CreatedAt: 3})
+				if err != nil {
+					return err
+				}
+				questions = append(questions, event.ID)
+				if err := tx.QuestionWait.Create().SetTurnID("turn").SetConversationID(chat.ID).SetCallID(kind).
+					SetAsynchronous(kind == "question.async").SetEventSequence(event.ID).Exec(ctx); err != nil {
+					return err
+				}
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		activity := receiveStream(t, stream).GetChanges().GetUpserts()[0].Activity
+		if activity.State != "waiting_for_input" || activity.PendingPlanId != "proposal" ||
+			!slices.Equal(activity.BlockingQuestions, questions[:1]) || !slices.Equal(activity.AsyncQuestions, questions[1:]) ||
+			activity.LatestReplySequence != activity.ReadSequence {
+			t.Fatalf("pending: %v", activity)
+		}
+		if err := db.Write(ctx, func(tx *ent.Tx) error {
+			if err := tx.QuestionWait.Update().Where(questionwait.EventSequenceEQ(questions[1])).SetResolvedAt(4).Exec(ctx); err != nil {
+				return err
+			}
+			_, err := db.AppendTimeline(ctx, tx, store.TimelineEvent{ConversationID: chat.ID, TurnID: "turn", Kind: "question.answered", CreatedAt: 4})
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		after := receiveStream(t, stream).GetChanges().GetUpserts()[0].Activity
+		if len(after.AsyncQuestions) != 0 || len(after.BlockingQuestions) != 1 || after.PendingPlanId != "proposal" {
+			t.Fatalf("resolved: %v", after)
+		}
+	})
+}
+
+func TestWorkspaceRequiresReviewForUncertainDeviceTick(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
+		fixture, client := testConversationStreams(t, db)
+		ctx := t.Context()
+		owner := fixture.token["one"]
+		chat, err := fixture.app.Agents.Clara.Ensure(ctx, "one")
+		if err != nil {
+			t.Fatal(err)
+		}
+		reason := apperror.Encode(apperror.Detail{Reason: device.DesktopOutcomeUnknown}, "Check the device")
+		if err := db.Run.Create().SetID("tick").SetConversationID(chat.ID).SetKind(run.KindClara).SetBackgroundTick(true).
+			SetSequence(1).SetState(run.StateInterrupted).SetError(reason).SetStartedAt(1).SetFinishedAt(2).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		start := db.Event.Create().SetConversationID(chat.ID).SetTurnID("tick").SetKind("state").SetBody("running").SetCreatedAt(1).SaveX(ctx)
+		for _, expected := range []int{1, 0} {
+			feed, err := client.ListConversationActivity(ctx, preferenceRequest(&v1.ListConversationActivityRequest{}, owner))
+			if err != nil {
+				t.Fatal(err)
+			}
+			item := feed.Msg.Activities[0]
+			if len(item.UncertainDeviceTurns) != expected || item.State != "" {
+				t.Fatalf("unexpected activity: %v", item)
+			}
+			page, err := client.GetClaraTimeline(ctx, preferenceRequest(&v1.GetClaraTimelineRequest{Id: chat.ID}, owner))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(page.Msg.Turns) != expected || expected == 1 && !page.Msg.Turns[0].RequiresConfirmation {
+				t.Fatalf("unexpected review: %v", page.Msg)
+			}
+			if expected == 1 {
+				sequence := page.Msg.Turns[0].ConfirmationSequence
+				if sequence != start.ID {
+					t.Fatalf("confirmation refers to start %d, want %d", sequence, start.ID)
+				}
+				confirm := func(seen int64) error {
+					_, err := client.ConfirmInterruptedTurn(ctx, preferenceRequest(&v1.ConfirmInterruptedTurnRequest{
+						Id: chat.ID, TurnId: "tick", ConfirmationSequence: &seen,
+					}, owner))
+					return err
+				}
+				if err := confirm(0); err == nil || db.Run.GetX(ctx, "tick").Acknowledged {
+					t.Fatal("stale review acknowledged a newer execution")
+				}
+				for range 2 {
+					if err := confirm(sequence); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if count := db.Event.Query().Where(event.TurnIDEQ("tick"), event.KindEQ("state"), event.BodyEQ("interrupted")).CountX(ctx); count != 1 {
+					t.Fatalf("replaying review produced %d transitions", count)
+				}
+			}
+		}
+	})
+}
+
+func TestWorkspaceDecisionReplay(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
+		fixture, _ := testConversationStreams(t, db)
+		s, ctx := fixture.app, t.Context()
+		ids := make(map[string]string)
+		for _, kind := range []string{"plan", "question", "question.async", "reply"} {
+			chat, err := s.Agents.Create(ctx, "one", kind, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ids[kind] = chat.ID
+			state := run.StateCompleted
+			if kind == "question" || kind == "question.async" {
+				state = run.StateRunning
+			}
+			if err := db.Run.Create().SetID(kind).SetConversationID(chat.ID).SetKind(run.KindOrdinary).
+				SetSequence(1).SetState(state).SetStartedAt(1).Exec(ctx); err != nil {
+				t.Fatal(err)
+			}
+			switch kind {
+			case "plan", "reply":
+				m, err := db.Message.Create().SetConversationID(chat.ID).SetKey(kind).SetTurnID(kind).
+					SetRole("assistant").SetBody(kind).SetCreatedAt(2).Save(ctx)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if kind == "plan" {
+					if err := db.ConversationPlan.Create().SetID(m.Key).SetConversationID(chat.ID).SetState("pending").SetMarkdown("review").SetCreatedAt(2).Exec(ctx); err != nil {
+						t.Fatal(err)
+					}
+					if _, err := s.markConversationRead(ctx, "one", chat.ID, m.ID); err != nil {
+						t.Fatal(err)
+					}
+				}
+			default:
+				e, err := db.Event.Create().SetConversationID(chat.ID).SetTurnID(kind).SetKind(kind).SetBody("[]").SetCreatedAt(2).Save(ctx)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := db.QuestionWait.Create().SetConversationID(chat.ID).SetTurnID(kind).SetCallID(kind).
+					SetEventSequence(e.ID).SetAsynchronous(kind == "question.async").Exec(ctx); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		read := func() *v1.ConversationWorkspaceSnapshot {
+			t.Helper()
+			w, err := s.readConversationWorkspace(ctx, "one")
+			if err != nil {
+				t.Fatal(err)
+			}
+			return w
+		}
+		w := read()
+		if !proto.Equal(w, read()) {
+			t.Fatal("reconnecting changed pending work")
+		}
+		var legacy, now, later, unread []string
+		for _, item := range w.Entries {
+			a := item.Activity
+			if a.State == "waiting_for_input" {
+				legacy = append(legacy, a.Id)
+			}
+			if a.LatestReplySequence > a.ReadSequence {
+				unread = append(unread, a.Id)
+			}
+			if a.ExplicitReply {
+				t.Fatal("an ordinary response requested explicit notification")
+			}
+			if a.PendingPlanId != "" || len(a.BlockingQuestions) > 0 {
+				now = append(now, a.Id)
+			}
+			if len(a.AsyncQuestions) > 0 {
+				if a.State != "running" {
+					t.Fatalf("async question changed state: %v", a)
+				}
+				later = append(later, a.Id)
+			}
+		}
+		if !slices.Equal(legacy, []string{ids["question"]}) || !slices.Equal(unread, []string{ids["reply"]}) ||
+			!slices.Equal(later, []string{ids["question.async"]}) || len(now) != 2 ||
+			!slices.Contains(now, ids["plan"]) || !slices.Contains(now, ids["question"]) {
+			t.Fatalf("unexpected workspace: %v", w)
+		}
+		t.Logf("sidebar replay: %d chats, %d prior waiting indicators, %d actionable chats, %d deferred, %d unread. Simulated opens for immediate decisions: %d by full inspection, %d with pending links.", len(w.Entries), len(legacy), len(now), len(later), len(unread), len(w.Entries), len(now))
+	})
+}
+
+func TestWorkflowInputsAcrossTimelinePages(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
+		fixture, client := testConversationStreams(t, db)
+		ctx := t.Context()
+		chat, err := fixture.app.Agents.Create(ctx, "one", "Workflow", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		other, err := fixture.app.Agents.Create(ctx, "one", "Other", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		testRun(db.Run, chat, "previous", run.StateCompleted, 1, 1).ExecX(ctx)
+		testRun(db.Run, chat, "workflow", run.StateCompleted, 2, 2).ExecX(ctx)
+		var rows []*ent.MessageCreate
+		add := func(id, turn, key, role, body string) {
+			rows = append(rows, db.Message.Create().SetConversationID(id).SetTurnID(turn).SetKey(key).
+				SetRole(role).SetBody(body).SetCreatedAt(2))
+		}
+		add(chat.ID, "previous", "prior", "user", "Other turn")
+		add(chat.ID, "workflow", "original", "user", "Export the report")
+		want := []string{"Export the report"}
+		for i := range timelinePageSize {
+			item := "Include row " + strconv.Itoa(i)
+			add(chat.ID, "workflow", "row-"+strconv.Itoa(i), "user", item)
+			want = append(want, item)
+		}
+		add(other.ID, "workflow", "unrelated", "user", "Other chat")
+		add(chat.ID, "workflow", "partial", "assistant", "Draft")
+		add(chat.ID, "workflow", "blank", "user", "  ")
+		add(chat.ID, "workflow", "correction", "channel", "Use CSV instead")
+		add(chat.ID, "workflow", "clarification", "clara", "Keep the headers")
+		add(chat.ID, "workflow", "answer", "assistant", "Done")
+		db.Message.CreateBulk(rows...).ExecX(ctx)
+		want = append(want, "Use CSV instead", "Keep the headers")
+		read := func(account, key string) (*connect.Response[v1.GetWorkflowInputsResponse], error) {
+			return client.GetWorkflowInputs(ctx, preferenceRequest(&v1.GetWorkflowInputsRequest{MessageId: key}, fixture.token[account]))
+		}
+		if result, err := read("one", "answer"); err != nil || !slices.Equal(result.Msg.Inputs, want) {
+			t.Fatalf("workflow inputs: %v, %v", result, err)
+		}
+		for account, key := range map[string]string{"two": "answer", "one": "original"} {
+			if result, err := read(account, key); err == nil && len(result.Msg.Inputs) != 0 {
+				t.Fatalf("unexpected inputs for %s reading %s: %v", account, key, result.Msg.Inputs)
+			}
+		}
+	})
 }

@@ -512,6 +512,18 @@ func (f DelegationFunc) Mutate(ctx context.Context, m cloud.Mutation) (cloud.Val
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *cloud.DelegationMutation", m)
 }
 
+// The DelegationReportFunc type is an adapter to allow the use of ordinary
+// function as DelegationReport mutator.
+type DelegationReportFunc func(context.Context, *cloud.DelegationReportMutation) (cloud.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f DelegationReportFunc) Mutate(ctx context.Context, m cloud.Mutation) (cloud.Value, error) {
+	if mv, ok := m.(*cloud.DelegationReportMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *cloud.DelegationReportMutation", m)
+}
+
 // The DesktopDeviceFunc type is an adapter to allow the use of ordinary
 // function as DesktopDevice mutator.
 type DesktopDeviceFunc func(context.Context, *cloud.DesktopDeviceMutation) (cloud.Value, error)

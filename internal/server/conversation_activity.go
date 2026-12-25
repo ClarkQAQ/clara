@@ -6,12 +6,15 @@ import (
 
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/conversation"
+	"clara/ent/cloud/conversationplan"
 	"clara/ent/cloud/conversationtitlejob"
 	"clara/ent/cloud/message"
 	"clara/ent/cloud/questionwait"
 	"clara/ent/cloud/residentagent"
 	"clara/ent/cloud/run"
 	"clara/internal/agent"
+	"clara/internal/apperror"
+	"clara/internal/device"
 	v1 "clara/internal/rpc/cloud/v1"
 	"connectrpc.com/connect"
 	entsql "entgo.io/ent/dialect/sql"
@@ -58,39 +61,87 @@ func readConversationActivity(ctx context.Context, tx *ent.Tx, account string, c
 		byID[row.ConversationID].TitlePending = true
 	}
 
-	runs, err := tx.Run.Query().Where(run.HasConversationWith(owned), run.BackgroundTickEQ(false),
-		run.StateIn(run.StateQueued, run.StateRunning, run.StateStopping)).
-		Select(run.FieldID, run.FieldConversationID, run.FieldState).All(ctx)
+	runs, err := tx.Run.Query().Where(run.HasConversationWith(owned),
+		run.Or(run.And(run.BackgroundTickEQ(false), run.StateIn(run.StateQueued, run.StateRunning, run.StateStopping)),
+			run.And(run.BackgroundTickEQ(false), run.StateEQ(run.StateFailed), latestForegroundRun),
+			run.And(run.StateEQ(run.StateInterrupted), run.Acknowledged(false)))).
+		Select(run.FieldID, run.FieldConversationID, run.FieldState, run.FieldWaitingDeviceID, run.FieldError).
+		Order(run.ByID()).All(ctx)
 	if err != nil {
 		return nil, err
 	}
 	running := make(map[string]string)
 	for _, row := range runs {
+		chat := byID[row.ConversationID]
+		if row.State == run.StateFailed {
+			chat.FailedTurnId = row.ID
+			continue
+		}
+		if row.State == run.StateInterrupted {
+			if uncertainDeviceOutcome(row) {
+				chat.UncertainDeviceTurns = append(chat.UncertainDeviceTurns, row.ID)
+			}
+			continue
+		}
+		if row.State == run.StateRunning && row.WaitingDeviceID != "" {
+			chat.State = "waiting_for_device"
+			continue
+		}
 		if row.State == run.StateRunning {
 			running[row.ConversationID] = row.ID
 		}
 		byID[row.ConversationID].State = string(row.State)
 	}
-	waits, err := tx.QuestionWait.Query().Where(questionwait.HasConversationWith(owned), questionwait.Asynchronous(false),
-		questionwait.DeadlineMsEQ(0), questionwait.ResolvedAtEQ(0)).Select(questionwait.FieldConversationID, questionwait.FieldTurnID).All(ctx)
+	plans, err := tx.ConversationPlan.Query().Where(conversationplan.HasConversationWith(owned), conversationplan.StateEQ("pending")).
+		Select(conversationplan.FieldID, conversationplan.FieldConversationID).All(ctx)
 	if err != nil {
 		return nil, err
 	}
+	for _, plan := range plans {
+		byID[plan.ConversationID].PendingPlanId = plan.ID
+	}
+	interrupted, err := tx.Message.Query().Where(message.HasConversationWith(owned), message.RoleEQ("assistant"),
+		message.SendKeyEQ(""), message.DeliveryStateEQ("interrupted")).
+		Select(message.FieldConversationID, message.FieldKey).Order(message.ByID()).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, batch := range interrupted {
+		chat := byID[batch.ConversationID]
+		chat.InterruptedDeliveries = append(chat.InterruptedDeliveries, batch.Key)
+	}
+	waits, err := tx.QuestionWait.Query().Where(questionwait.HasConversationWith(owned), questionwait.ResolvedAtEQ(0)).
+		Order(questionwait.ByEventSequence()).Select(questionwait.FieldConversationID, questionwait.FieldTurnID,
+		questionwait.FieldEventSequence, questionwait.FieldAsynchronous, questionwait.FieldDeadlineMs).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var previousSequence int64
 	for _, row := range waits {
+		if row.EventSequence == previousSequence {
+			continue
+		}
+		previousSequence = row.EventSequence
 		chat := byID[row.ConversationID]
+		if row.Asynchronous || row.DeadlineMs > 0 {
+			chat.AsyncQuestions = append(chat.AsyncQuestions, row.EventSequence)
+			continue
+		}
+		chat.BlockingQuestions = append(chat.BlockingQuestions, row.EventSequence)
 		if chat.State == "" || running[row.ConversationID] == row.TurnID {
 			chat.State = "waiting_for_input"
 		}
 	}
 
 	replies, err := tx.Message.Query().Where(message.RoleEQ("assistant"), message.HasConversationWith(owned, conversation.Archived(false)),
-		latestSidebarReply).Select(message.FieldID, message.FieldConversationID, message.FieldBody, message.FieldAttachment).All(ctx)
+		latestSidebarReply).Select(message.FieldID, message.FieldConversationID, message.FieldBody, message.FieldAttachment, message.FieldChannelID, message.FieldDeliveryState).All(ctx)
 	if err != nil {
 		return nil, err
 	}
 	for _, reply := range replies {
 		row := byID[reply.ConversationID]
 		row.LatestReplySequence = reply.ID
+		row.ExplicitReply = reply.ChannelID == "web" && reply.DeliveryState != ""
 		if !row.Locked && reply.ID > row.ReadSequence {
 			text := reply.Body
 			if len(reply.Attachment) != 0 {
@@ -102,6 +153,22 @@ func readConversationActivity(ctx context.Context, tx *ent.Tx, account string, c
 		}
 	}
 	return result, nil
+}
+
+func uncertainDeviceOutcome(row *ent.Run) bool {
+	_, detail := apperror.Decode(row.Error)
+	return detail.Reason == device.DesktopOutcomeUnknown
+}
+
+func latestForegroundRun(s *entsql.Selector) {
+	candidate := entsql.Dialect(s.Dialect()).Table(run.Table).As("latest")
+	later := s.New().Select(candidate.C(run.FieldID)).From(candidate)
+	later.Where(entsql.And(
+		entsql.ColumnsEQ(candidate.C(run.FieldConversationID), s.C(run.FieldConversationID)),
+		entsql.EQ(candidate.C(run.FieldBackgroundTick), false),
+		entsql.ColumnsGT(candidate.C(run.FieldSequence), s.C(run.FieldSequence)),
+	))
+	s.Where(entsql.NotExists(later))
 }
 
 func latestSidebarReply(s *entsql.Selector) {

@@ -31,6 +31,8 @@ func (Run) Fields() []ent.Field {
 		field.String("reasoning_effort").Default(""),
 		field.String("runtime_mode").Default(""),
 		field.Int64("wake_at").Default(0),
+		field.String("waiting_device_id").Default(""),
+		field.String("waiting_device_session").Default(""),
 		field.Bool("plan_mode").Optional().Nillable(),
 		field.String("plan_id").Default(""),
 		field.Enum("kind").Values("ordinary", "clara"),

@@ -3,10 +3,12 @@ package coding
 import (
 	"context"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"clara/pkg/appwire"
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	modelapi "clara/pkg/model"
@@ -100,7 +102,7 @@ func (r *taskRouter) Spawn(ctx context.Context, spec tool.TaskSpec) (tool.TaskIn
 		return tool.TaskInfo{}, err
 	}
 	for _, task := range tasks {
-		if task.Name == spec.Name && task.Status != "closed" {
+		if (task.Name == spec.Name || task.ID == spec.Name) && task.Status != "closed" {
 			return tool.TaskInfo{}, errs.New(errs.CodeConflict, "task_name is already in use; reuse its existing id with followup_task, or choose a different task_name")
 		}
 	}
@@ -111,12 +113,9 @@ func (r *taskRouter) Spawn(ctx context.Context, spec tool.TaskSpec) (tool.TaskIn
 }
 
 func (r *taskRouter) backend(ctx context.Context, target string) tool.TaskBackend {
-	if strings.HasPrefix(target, "acp_") {
-		return r.external
-	}
 	tasks, _ := r.external.List(ctx)
 	for _, task := range tasks {
-		if task.Name == target {
+		if task.ID == target || task.Name == target {
 			return r.external
 		}
 	}
@@ -146,4 +145,37 @@ func (r *taskRouter) List(ctx context.Context) ([]tool.TaskInfo, error) {
 	}
 	external, err := r.external.List(ctx)
 	return append(slices.Clone(local), external...), err
+}
+
+func (r *taskRouter) Review(ctx context.Context, target string, in tool.TaskReview) (tool.TaskInfo, error) {
+	backend, ok := r.backend(ctx, target).(tool.TaskReviewer)
+	if !ok {
+		return tool.TaskInfo{}, errs.ErrUnsupported
+	}
+	return backend.Review(ctx, target, in)
+}
+
+func (c *Conversation) taskSource(ctx context.Context, ref tool.DecisionSource) (tool.DecisionQuote, error) {
+	var out tool.DecisionQuote
+	turn, seq, ok := strings.Cut(ref.Message, ":")
+	n, err := strconv.ParseInt(seq, 10, 64)
+	if !ok || err != nil || turn == "" || n <= 0 {
+		return out, errs.New(errs.CodeInvalidArgument, "select a message from this session with turnId:sequence")
+	}
+	pos := appwire.MessagePosition{SessionID: c.Store.Meta().ID, TurnID: turn, Sequence: n}
+	var text strings.Builder
+	for {
+		page, err := c.ReadMessages(ctx, appwire.MessageQuery{Anchor: pos})
+		if err != nil {
+			return out, err
+		}
+		if page.Message.Coverage != "complete" {
+			return out, errs.New(errs.CodeInvalidArgument, "the full message is unavailable; check the original instructions before delegating")
+		}
+		text.WriteString(page.Message.Text)
+		if page.Continue == nil {
+			return tool.DecisionQuote{DecisionSource: ref, Owner: pos.SessionID, Role: page.Message.Role, Text: text.String()}, nil
+		}
+		pos = *page.Continue
+	}
 }

@@ -120,6 +120,8 @@ message PutAutomationRequest {
   Automation automation = 1;
   // IMAP password. Required for a new rule or when changing the server, port, or username. For other edits, an empty value preserves the password.
   string imap_password = 2;
+  // Stable creation key for a disabled scheduled workflow draft.
+  string draft_id = 3;
 }
 
 // PutAutomationResponse returns the saved rule and any newly issued token.
