@@ -57,6 +57,7 @@ export function useChatScroll(clara: boolean, contextOperationRunning: boolean, 
   const loadHistory = useRef(history?.load)
   loadHistory.current = history?.load
   const [awayFromLatest, setAwayFromLatest] = useState(false)
+  const [questionStack, setQuestionStack] = useState<HTMLElement | null>(null)
   const [follower] = useState(() => new ScrollFollower(away => {
     if (away) scroll.current?.removeAttribute('data-follow-motion')
     setAwayFromLatest(away)
@@ -79,7 +80,9 @@ export function useChatScroll(clara: boolean, contextOperationRunning: boolean, 
       const top = parseFloat(style.getPropertyValue('--timeline-top-overlap')) || 0
       const bottom = parseFloat(style.getPropertyValue('--timeline-bottom-overlap')) || 0
       const height = Math.max(0, node.clientHeight - top - bottom)
-      const tail = contextOperationRunning ? 48 : Math.max(64, Math.min(height * 0.22, 180))
+      const covered = questionStack && !questionStack.hidden
+        ? node.getBoundingClientRect().bottom - bottom - questionStack.getBoundingClientRect().top : 0
+      const tail = Math.max(covered, contextOperationRunning ? 48 : Math.max(64, Math.min(height * 0.22, 180)))
       const bodyHeight = body.getBoundingClientRect().height
       const lead = Math.max(24, height - tail - bodyHeight)
       const animatePadding = !initial && follower.pinned && !reducedMotion && !anchor
@@ -101,7 +104,7 @@ export function useChatScroll(clara: boolean, contextOperationRunning: boolean, 
     }
 
     follower.follow(node, reducedMotion || initial, {settledLimit})
-  }, [clara, contextOperationRunning, follower, historyReady, reducedMotion])
+  }, [clara, contextOperationRunning, follower, historyReady, questionStack, reducedMotion])
 
   const checkHistory = useCallback(() => {
     const node = scroll.current
@@ -125,6 +128,7 @@ export function useChatScroll(clara: boolean, contextOperationRunning: boolean, 
     if (!node) return
     const observer = new ResizeObserver(followReveal)
     observer.observe(node)
+    if (questionStack) observer.observe(questionStack)
     const body = node.querySelector('.timeline-body')
     if (body) observer.observe(body)
     return () => {
@@ -133,7 +137,7 @@ export function useChatScroll(clara: boolean, contextOperationRunning: boolean, 
       layoutFrame.current = 0
       follower.cancel()
     }
-  }, [followReveal, follower])
+  }, [followReveal, follower, questionStack])
 
   function preservePagePosition(applyPage: () => void) {
     const node = scroll.current
@@ -195,5 +199,5 @@ export function useChatScroll(clara: boolean, contextOperationRunning: boolean, 
       checkHistory()
     }
   }
-  return { scroll, preservePagePosition, followReveal, jumpToLatest, jumpToMessage, onScroll, awayFromLatest }
+  return { scroll, setQuestionStack, preservePagePosition, followReveal, jumpToLatest, jumpToMessage, onScroll, awayFromLatest }
 }

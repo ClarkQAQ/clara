@@ -1,5 +1,5 @@
 import { t } from '../../../shared/i18n'
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { type ChatMessage, MessageFeedback } from '../../../rpc/cloud/v1/conversations_pb'
 import { clockTime, formatAccountTime } from '../../../shared/lib/account-time'
 import { Markdown } from './content/markdown-view'
@@ -24,7 +24,7 @@ const ProposalCard = lazy(() => import('../proposal-card'))
 
 export function Message({ message, draft, reveals, live, quote, onReply, report, speech, clara, ordinary, timelineTurn, turnTarget, turnFiles, reaction, receipt, retryDelivery, submitFeedback }: {
   message: ChatMessage; draft?: string; reveals?: ReplyReveal[]; live?: boolean; quote?: ChatMessage; onReply?: () => void; report: ErrorHandler; speech?: MessageSpeechAction; clara?: boolean
-  ordinary?: {branch?: () => void; proposePlan?: () => void; planCompleted?: boolean; regenerate?: () => void; retrying?: boolean; edit?: MessageEdit}
+  ordinary?: {question?: ReactNode; branch?: () => void; proposePlan?: () => void; planCompleted?: boolean; regenerate?: () => void; retrying?: boolean; edit?: MessageEdit}
   submitFeedback?: (value: MessageFeedback) => Promise<void>
   timelineTurn?: string; turnTarget?: boolean; turnFiles?: TurnFile[]; receipt?: ReceiptText
   reaction?: ClaraReactionProps
@@ -81,7 +81,7 @@ export function Message({ message, draft, reveals, live, quote, onReply, report,
       ordinary && message.proposal ? <Suspense fallback={<div className="proposal-card"><div className="proposal-preview" /></div>}>
         <ProposalCard proposal={message.proposal} report={report} files={turnFiles} feedback={feedback} />
       </Suspense> :
-      <Markdown text={text} reveals={reveals} files={turnFiles} report={report}
+      ordinary?.question ?? <Markdown text={text} reveals={reveals} files={turnFiles} report={report}
         reply={ordinary && message.role === 'assistant' ? draft !== undefined ? 'streaming' : live ? 'live' : 'history' : undefined} />}
     {reactionBadges}
   </div>

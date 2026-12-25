@@ -272,6 +272,9 @@ message Event {
   ToolActivity tool = 5;
   // A saved change to the conversation's model or reasoning settings.
   ModelSelectionChange model_change = 6;
+  // Readable blocking question group. Its ID supports quoting, speech and branching.
+  // This is part of the event and has no separate message sequence.
+  ChatMessage question_message = 7;
 }
 
 // A message search result.

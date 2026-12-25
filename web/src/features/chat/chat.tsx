@@ -309,7 +309,7 @@ export function Chat(props: ChatProps) {
             if (conversation.clara && event.detail === 0) scroll.current?.focus({preventScroll: true})
             jumpToLatest()
           }}>
-          {showQuestions && questions.cards.length > 0 && <section className="question-stack" aria-label={t('chat.questions.pending')} hidden={!questionOpen && !offPageQuestions.length}>
+          {showQuestions && questions.cards.length > 0 && <section ref={scrollState.setQuestionStack} className="question-stack" aria-label={t('chat.questions.pending')} hidden={!questionOpen && !offPageQuestions.length}>
             {questions.cards.map(event => <QuestionCard key={event.sequence.toString()} event={event} conversation={conversation.id}
               hidden={!questions.open.has(event.sequence)} reopened={questions.missed(event)} onOpenChange={open => questions.setOpen(event.sequence, open)}
               disabled={!online || savingModel || stopping} report={report} onSubmit={itemID => {

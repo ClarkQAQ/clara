@@ -246,6 +246,9 @@ func asKnowledgeReferences(references []agent.KnowledgeReference) []*v1.Knowledg
 
 func asEvent(value *ent.Event) *v1.Event {
 	event := &v1.Event{Sequence: value.ID, TurnId: value.TurnID, Kind: value.Kind, Text: value.Body}
+	if prompt := agent.QuestionMessage(value); prompt != nil {
+		event.QuestionMessage = asMessage(prompt)
+	}
 	if value.Kind == agent.ModelSelectionChanged {
 		event.Text = ""
 		var change agent.ModelChange

@@ -86,7 +86,8 @@ Use the server started with `--demo`. Send these exact messages in ordinary chat
 
 | Message | What to inspect |
 | --- | --- |
-| `QUESTION_UI_TEST SYNC` | Select a color and check that the second question opens immediately. Go back, change the color, type a custom response and send. Verify the two answers arrive together. |
+| `QUESTION_UI_TEST SYNC` | Select a color and check that the second question opens immediately. Go back, change the color, type a custom response and send. Verify the two answers arrive together. Reload and copy the original group. Check that it includes the options and excludes the answers. |
+| `PLAN_TEST ASK` | Verify the question toolbar stays above the answer card. Answer and open the original question's menu after the plan appears. Check the quote preview and branch from the question. The branch should end at the question with no answer card or plan. |
 | `QUESTION_UI_TEST GROUP` | Reopen the asynchronous group from the timeline. Verify the same navigation and check that the sidebar has no separate question list. |
 | `UI_TEST` | A dashboard and form. Confirm controls update the draft. |
 | `HTML_TEST` | A streamed animation. Pause, expand, switch to code and back. It should stay paused until you resume or rerun. |

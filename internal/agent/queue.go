@@ -431,12 +431,19 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 		if err := s.validateSubmissionKnowledge(ctx, tx.Client(), c, in); err != nil {
 			return err
 		}
-		if in.ReplyTo != "" {
-			if _, err := replyMessage(ctx, tx.Client(), conversation, in.ReplyTo); err != nil {
+		reply, quote := in.ReplyTo, in.questionQuote
+		if isQuestionMessageID(reply) {
+			question, err := readQuestionMessage(ctx, tx.Client(), account, conversation, reply)
+			if err != nil {
+				return err
+			}
+			// Questions are timeline events. Keep the quote without recording an answer.
+			reply, quote = "", question.Body
+		} else if reply != "" {
+			if _, err := replyMessage(ctx, tx.Client(), conversation, reply); err != nil {
 				return err
 			}
 		}
-		quote := in.questionQuote
 		if in.WithdrawnMessageID != "" {
 			withdrawn, err := tx.Submission.Query().Where(sub.ConversationIDEQ(conversation), sub.KeyEQ(in.WithdrawnMessageID),
 				sub.StatusEQ(sub.StatusRemoved)).Only(ctx)
@@ -521,7 +528,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 			return err
 		}
 		item, err := tx.Submission.Create().SetKey(result.MessageID).SetConversationID(conversation).SetRole(role).
-			SetSourceAgentID(owner).SetSourceName(name).SetBody(in.Text).SetReplyTo(in.ReplyTo).SetQuestionQuote(quote).SetQuestionReplies(in.questionReplies).SetQuestionTurnID(in.questionTurnID).
+			SetSourceAgentID(owner).SetSourceName(name).SetBody(in.Text).SetReplyTo(reply).SetQuestionQuote(quote).SetQuestionReplies(in.questionReplies).SetQuestionTurnID(in.questionTurnID).
 			SetAttachments(attachments).SetDraft(draft).SetComposerContent(in.ComposerContent).SetSkills(skills).SetKnowledgeReferences(encodeKnowledgeReferences(in.KnowledgeReferences)).
 			SetKnowledgeContext(encodeKnowledgeContext(in.KnowledgeContext)).
 			SetMode(sub.Mode(mode)).SetStatus(sub.StatusQueued).

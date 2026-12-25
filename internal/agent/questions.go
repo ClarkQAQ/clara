@@ -9,7 +9,9 @@ import (
 	"strings"
 
 	ent "clara/ent/cloud"
+	"clara/ent/cloud/conversation"
 	"clara/ent/cloud/delegation"
+	"clara/ent/cloud/event"
 	"clara/ent/cloud/message"
 	"clara/ent/cloud/questionwait"
 	"clara/ent/cloud/run"
@@ -23,6 +25,49 @@ import (
 const questionToolName = tool.QuestionTool
 
 type question = tool.Question
+
+const questionMessagePrefix = "question:"
+
+func isQuestionMessageID(key string) bool {
+	return strings.HasPrefix(key, questionMessagePrefix)
+}
+
+// QuestionMessage exposes a blocking prompt for message actions without
+// inserting a second copy into the conversation or the model's history.
+func QuestionMessage(row *ent.Event) *ent.Message {
+	if row.Kind != "question" || row.TaskID != "" {
+		return nil
+	}
+	var batch tool.QuestionBatch
+	if json.Unmarshal([]byte(row.Body), &batch.Questions) != nil || tool.ValidateQuestions(batch.Questions) != nil {
+		return nil
+	}
+	return &ent.Message{
+		Key:            questionMessagePrefix + strconv.FormatInt(row.ID, 10),
+		ConversationID: row.ConversationID,
+		TurnID:         row.TurnID,
+		CreatedAt:      row.CreatedAt,
+		Role:           "assistant",
+		Body:           batch.Display(),
+	}
+}
+
+func readQuestionMessage(ctx context.Context, client *ent.Client, account, chat, key string) (*ent.Message, error) {
+	sequence, err := strconv.ParseInt(strings.TrimPrefix(key, questionMessagePrefix), 10, 64)
+	if err != nil || sequence <= 0 {
+		return nil, ErrInvalid
+	}
+	row, err := client.Event.Query().Where(event.IDEQ(sequence), event.KindEQ("question"),
+		event.ConversationIDEQ(chat), event.HasConversationWith(conversation.AccountIDEQ(account))).Only(ctx)
+	if err != nil {
+		return nil, err
+	}
+	msg := QuestionMessage(row)
+	if msg == nil || msg.Key != key {
+		return nil, ErrInvalid
+	}
+	return msg, nil
+}
 
 // Older versions suspended an active turn on an unanswered synchronous call.
 var errQuestionPending = errors.New("question pending")

@@ -8,7 +8,7 @@ import { useReplyPlayback, type ReplyReveal } from '../messages/reply-playback'
 import { useStreamingScroll } from './scroll/chat-scroll'
 import { QuestionHistory } from './plan/agent-questions'
 import { ChevronRightIcon, ClockIcon } from '../../../shared/ui/openai-icons'
-import { TurnMode, type Event, type GetToolCallDetailsResponse, type Turn } from '../../../rpc/cloud/v1/conversations_pb'
+import { TurnMode, type ChatMessage, type Event, type GetToolCallDetailsResponse, type Turn } from '../../../rpc/cloud/v1/conversations_pb'
 import { Markdown } from '../messages/content/markdown-view'
 import { processItems, type ProcessItem, type ReasoningItem } from './process/process-items'
 import { TurnTime } from './scroll/timeline-controls'
@@ -30,9 +30,10 @@ export function TaskRetryStatus({events, fallback}: {events: Event[]; fallback?:
 }
 
 export type InlineTools = Map<bigint, Pick<GetToolCallDetailsResponse, 'input' | 'output' | 'inputTruncated' | 'outputTruncated' | 'status'>>
-export function TurnProcess({ turn, events, inlineTools, inlineMessages, steeringMessages, finalText, renderFinal, structured, conversation, notices, report, epoch, animateInitial, onReveal, contextOperationRunning, pendingQuestions, files, outputs, action, away }: {
+export function TurnProcess({ turn, events, inlineTools, inlineMessages, steeringMessages, finalText, renderFinal, renderQuestion, structured, conversation, notices, report, epoch, animateInitial, onReveal, contextOperationRunning, pendingQuestions, files, outputs, action, away }: {
   turn: Turn; events: Event[]; inlineTools?: InlineTools; inlineMessages?: Map<bigint, ReactNode>; steeringMessages?: ReadonlyMap<string, ReactNode>
   finalText?: string; renderFinal?: (draft?: string, reveals?: ReplyReveal[], live?: boolean) => ReactNode; structured?: boolean
+  renderQuestion?: (message: ChatMessage, content: ReactNode) => ReactNode
   conversation: string; notices?: ReactNode; report: Report; epoch: number; animateInitial: boolean; onReveal: () => void; contextOperationRunning?: boolean
   pendingQuestions: Set<bigint>; files?: TurnFile[]; outputs?: ReactNode; action?: ReactNode; away?: boolean
 }) {
@@ -90,7 +91,10 @@ export function TurnProcess({ turn, events, inlineTools, inlineMessages, steerin
       return <PlanChecklist key={key} steps={item.steps} current={latest || item.event.sequence === lastFollowedPlan}
         live={latest && running && !waitingForQuestion && item.event.sequence > lastResume} />
     }
-    if (item.kind === 'question') return <QuestionHistory key={key} event={item.event} resolution={item.resolution} pending={pendingQuestions.has(item.event.sequence)} />
+    if (item.kind === 'question') {
+      const content = <QuestionHistory key={key} event={item.event} resolution={item.resolution} pending={pendingQuestions.has(item.event.sequence)} />
+      return item.event.questionMessage && renderQuestion ? renderQuestion(item.event.questionMessage, content) : content
+    }
     if (item.event.kind === 'task.message') return open && inlineMessages?.get(item.event.sequence)
     if (item.event.kind === 'progress' || item.event.kind === 'step.text') return renderMessage(item.event)
     return <div className="turn-activity" key={key}><ClockIcon />{item.event.kind === 'plan' ? t('chat.timeline.update') : item.event.kind === 'resume' ? t('chat.timeline.resumed') : item.event.text}</div>

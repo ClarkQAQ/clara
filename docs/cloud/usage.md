@@ -65,6 +65,8 @@ Question cards appear above the composer. Selecting an option advances to the ne
 
 A blocking question pauses work until answered. Other questions let independent work continue. Reopen a dismissed card from the button below the question while work is running, or expand the completed turn and select the question text later. The timeline quotes answered questions in order. [Processing limits](limits.md) start at 512 KiB per message or draft and 32 KiB per answer in UTF-8. The number of questions and choices is unrestricted.
 
+Use the toolbar under a blocking question to copy the group and its options or read them aloud when speech is available. **Quote reply** leaves the answer card unchanged. **Branch in new chat** includes the questions and stops before the answers. The new chat has no pending answer card. **Regenerate response** is available only when the turn can still be retried.
+
 ## Interactive replies
 
 In a new chat, try *“Our last five builds took 10, 10, 7, 7 and 6 minutes. We added caching on Wednesday. Can you chart the change?”*

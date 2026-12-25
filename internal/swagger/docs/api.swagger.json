@@ -11152,6 +11152,14 @@
               "$ref": "#/definitions/v1ModelSelectionChange"
             }
           ]
+        },
+        "questionMessage": {
+          "description": "Readable blocking question group. Its ID supports quoting, speech and branching.\nThis is part of the event and has no separate message sequence.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/v1ChatMessage"
+            }
+          ]
         }
       },
       "description": "A conversation timeline event. Event sequence numbers are independent of message sequence numbers."

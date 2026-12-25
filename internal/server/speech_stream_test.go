@@ -90,6 +90,42 @@ func TestSpeechStreamForwardsAudioBeforeSynthesisEnds(t *testing.T) {
 	}
 }
 
+func speechQuestionID(t *testing.T, fixture libraryFixture, conversationID string) string {
+	t.Helper()
+	row, err := fixture.app.Auth.DB.Event.Create().SetConversationID(conversationID).SetTurnID("test-turn").
+		SetKind("question").SetCreatedAt(3).
+		SetBody(`[{"id":"color","text":"Color?","options":["Blue","Red"]},{"id":"reason","text":"Why?"}]`).Save(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	prompt := asEvent(row).QuestionMessage
+	if prompt == nil || prompt.Id == "" || !prompt.SpeechEligible {
+		t.Fatalf("missing speech target for question: %v", prompt)
+	}
+	return prompt.Id
+}
+
+func TestSpeechStreamReadsQuestionAndOptions(t *testing.T) {
+	pcm := []byte{1, 0}
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/audio/speech" {
+			http.NotFound(w, r)
+			return
+		}
+		if text := r.FormValue("text"); text != "Color?\n1. Blue\n2. Red\n\nWhy?" {
+			t.Errorf("synthesis text = %q", text)
+		}
+		w.Header().Set("Content-Type", "audio/pcm")
+		_, _ = w.Write(pcm)
+	}))
+	t.Cleanup(upstream.Close)
+	fixture, request, client := speechStreamFixture(t, upstream.URL)
+	request.MessageId = speechQuestionID(t, fixture, request.ConversationId)
+	stream := openSpeechStream(t, t.Context(), client, request, fixture.token["one"])
+	readSpeechFrame(t, stream, pcm)
+	requireSpeechStreamEnd(t, stream, 0)
+}
+
 func TestSpeechStreamChecksSessionAndMessage(t *testing.T) {
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		t.Error("a rejected request reached Breeze")
@@ -97,6 +133,7 @@ func TestSpeechStreamChecksSessionAndMessage(t *testing.T) {
 	}))
 	t.Cleanup(upstream.Close)
 	fixture, valid, client := speechStreamFixture(t, upstream.URL)
+	questionID := speechQuestionID(t, fixture, valid.ConversationId)
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 	otherConversation, err := fixture.app.Agents.Create(ctx, "one", "\u5176\u4ed6\u4f1a\u8bdd", false)
@@ -112,6 +149,8 @@ func TestSpeechStreamChecksSessionAndMessage(t *testing.T) {
 		{"invalid token", strings.Repeat("0", 64), valid.ConversationId, valid.MessageId, connect.CodeUnauthenticated},
 		{"other account", fixture.token["two"], valid.ConversationId, valid.MessageId, connect.CodeNotFound},
 		{"wrong conversation", fixture.token["one"], otherConversation.ID, valid.MessageId, connect.CodeNotFound},
+		{"other account question", fixture.token["two"], valid.ConversationId, questionID, connect.CodeNotFound},
+		{"wrong conversation question", fixture.token["one"], otherConversation.ID, questionID, connect.CodeNotFound},
 		{"wrong role", fixture.token["one"], valid.ConversationId, "user-message", connect.CodeNotFound},
 		{"missing message", fixture.token["one"], valid.ConversationId, "missing-message", connect.CodeNotFound},
 		{"empty message ID", fixture.token["one"], valid.ConversationId, "", connect.CodeInvalidArgument},

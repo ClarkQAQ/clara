@@ -87,12 +87,15 @@ export function TimelineRows({chat, timeline, actions, options, interactions, sc
       for (const [key, batch] of turnGroups?.steering.get(turn.id) ?? []) {
         if (batch.length) steeringMessages.set(key, batch.map(message => renderTimelineMessage(message)))
       }
-      const canRegenerate = canRecover && turn.id === retryTurnId && (turn.state === 'stopped' || turn.state === 'failed' ||
-        (!final && turn.state === 'completed' && !!files?.length))
+      const prompt = !final && turn.state === 'completed' ? group.findLast(event => event.questionMessage)?.questionMessage : undefined
+      const retryTurn = canRecover && turn.id === retryTurnId ? () => void regenerate({case: 'turnId', value: turn.id}) : undefined
+      const canRegenerate = retryTurn && (turn.state === 'stopped' || turn.state === 'failed' ||
+        (!final && !prompt && turn.state === 'completed' && !!files?.length))
       const action = continueAction ?? (canRegenerate && <button type="button" className="chip turn-retry" disabled={retryDisabled || !!editingInput}
-        onClick={() => void regenerate({case: 'turnId', value: turn.id})}>
+        onClick={retryTurn}>
         <RegenerateIcon />{retryRevision === timelineRevision ? t('chat.run.regenerating') : t('chat.message.regenerate')}</button>)
       return <TurnProcess key={turn.id} turn={turn} events={group} finalText={final?.text} structured={!!final?.proposal} away={awayFromLatest}
+        renderQuestion={(message, question) => renderTimelineMessage(message, {question, retry: message === prompt ? retryTurn : undefined})}
         renderFinal={renderFinal} conversation={conversation.id} notices={notices} report={report}
         epoch={playbackEpoch} animateInitial={liveTurns.has(turn.id)} onReveal={followReveal}
         contextOperationRunning={activeContextOperation?.turnId === turn.id} pendingQuestions={pendingQuestionSequences}
@@ -194,10 +197,10 @@ export function TimelineRows({chat, timeline, actions, options, interactions, sc
     }
     return rows
   }
-  function renderTimelineMessage(message: ChatMessage, {draft, reveals, retry, live}: {
-    draft?: string; reveals?: ReplyReveal[]; retry?: () => void; live?: boolean
+  function renderTimelineMessage(message: ChatMessage, {draft, reveals, retry, live, question}: {
+    question?: React.ReactNode; draft?: string; reveals?: ReplyReveal[]; retry?: () => void; live?: boolean
   } = {}) {
-    const groupId = turnGroups?.byMessage.get(message.id)
+    const groupId = question ? message.turnId : turnGroups?.byMessage.get(message.id)
     const files = groupId ? filesByGroup.get(groupId) : undefined
     const reaction = conversation.clara && message.channelId === 'web' && (message.role === 'user' || message.role === 'assistant') ? {
       userEmoji: reactions.get(message.id)?.userEmoji, claraEmoji: reactions.get(message.id)?.claraEmoji,
@@ -212,7 +215,7 @@ export function TimelineRows({chat, timeline, actions, options, interactions, sc
       phase: activeSpeech?.messageId === message.id ? activeSpeech.phase : 'idle',
       onClick: () => toggleSpeech(message.id, message.proposal?.markdown ?? message.text),
     } : undefined
-    const canRate = !conversation.locked && !conversation.temporary && message.role === 'assistant' &&
+    const canRate = !question && !conversation.locked && !conversation.temporary && message.role === 'assistant' &&
       !message.attachment && draft === undefined && (!conversation.clara || !!message.turnId)
     const edit = editableInput?.messageId === message.id && editTurnId ? {
       initialParts: editableInput.composerContent ? readParts(editableInput.composerContent) : textParts(editableInput.draft),
@@ -237,7 +240,7 @@ export function TimelineRows({chat, timeline, actions, options, interactions, sc
       composerDraft.edit({quote: {id: message.id, preview: messageDisplayText(message).slice(0, 120), revision: String(timelineRevision)}})
       if (!conversation.clara) focusComposer()
     }} report={report} speech={speech} ordinary={!conversation.clara ? {
-      planCompleted: message.id === completedPlanMessageId,
+      question, planCompleted: message.id === completedPlanMessageId,
       branch: supportsBranch && !branchDisabled && message.role === 'assistant' && !message.attachment ? () => void branch(message.id) : undefined,
       proposePlan: message.id === planCandidate && finalMessages.get(message.turnId) === message.id ? () => controlPlan(message.id, 'propose') : undefined,
       regenerate: retry, retrying: retryDisabled || !!editingInput, edit,

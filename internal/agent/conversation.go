@@ -190,8 +190,19 @@ func (s *Service) BranchWithTitlePrefix(ctx context.Context, account, conversati
 			return err
 		}
 		prefix := history.history
+		var point *ent.Message
+		question := isQuestionMessageID(messageID)
 		if messageID != "" {
-			prefix, through, err = branchHistory(ctx, tx, conversation, messageID, workspaceRoot(project), s.Blobs.Limits().QuoteChars)
+			if question {
+				point, err = readQuestionMessage(ctx, tx.Client(), account, conversation, messageID)
+			} else {
+				point, err = tx.Message.Query().Where(message.ConversationIDEQ(conversation), message.KeyEQ(messageID),
+					message.RoleEQ("assistant"), message.AttachmentIsNil()).Only(ctx)
+			}
+			if err != nil {
+				return err
+			}
+			prefix, through, err = branchHistory(ctx, tx, point, workspaceRoot(project), s.Blobs.Limits().QuoteChars)
 			if err != nil {
 				return err
 			}
@@ -215,6 +226,13 @@ func (s *Service) BranchWithTitlePrefix(ctx context.Context, account, conversati
 		messageRefs := branchHistoryReferences(history.history)
 		if err := s.copyBranchMessages(ctx, tx, out, conversation, through, messageRefs); err != nil {
 			return err
+		}
+		if question {
+			// Branches inherit visible messages, not the source turn's question wait.
+			if err := tx.Message.Create().SetKey(branchMessageKey(key, point.Key)).SetConversationID(key).SetTurnID("").
+				SetRole("assistant").SetBody(point.Body).SetCreatedAt(point.CreatedAt).Exec(ctx); err != nil {
+				return err
+			}
 		}
 		changed := rewriteBranchHistory(history.history, messageRefs)
 		if changed {
@@ -255,14 +273,18 @@ func (s *Service) BranchWithTitlePrefix(ctx context.Context, account, conversati
 	return out, err
 }
 
-func branchHistory(ctx context.Context, tx *ent.Tx, conversation, messageID, root string, quoteChars int) ([]model.Message, int64, error) {
-	point, err := tx.Message.Query().Where(message.ConversationIDEQ(conversation), message.KeyEQ(messageID),
-		message.RoleEQ("assistant"), message.AttachmentIsNil()).Only(ctx)
-	if err != nil {
-		return nil, 0, err
+func branchHistory(ctx context.Context, tx *ent.Tx, point *ent.Message, root string, quoteChars int) ([]model.Message, int64, error) {
+	conversation := point.ConversationID
+	question := isQuestionMessageID(point.Key)
+	boundary := tx.Message.Query().Where(message.ConversationIDEQ(conversation))
+	if question {
+		// Legacy synchronous calls could resume and produce a final reply in the same turn.
+		boundary.Where(message.TurnIDEQ(point.TurnID), message.CreatedAtLTE(point.CreatedAt),
+			message.Or(message.RoleNEQ("assistant"), message.AttachmentNotNil()))
+	} else {
+		boundary.Where(messageBatchRows(point.Key))
 	}
-	through, err := tx.Message.Query().Where(message.ConversationIDEQ(conversation), messageBatchRows(point.Key)).
-		Order(message.ByID(entsql.OrderDesc())).FirstID(ctx)
+	through, err := boundary.Order(message.ByID(entsql.OrderDesc())).FirstID(ctx)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -276,9 +298,11 @@ func branchHistory(ctx context.Context, tx *ent.Tx, conversation, messageID, roo
 		if err := json.Unmarshal(raw, &state); err != nil {
 			return nil, 0, err
 		}
-		state.recoverPending()
-		if history := removeLegacyPrompt(state.History); len(history) > 0 {
-			return history, through, nil
+		if !question || state.Questions != nil && state.Questions.Display() == point.Body {
+			state.recoverPending()
+			if history := removeLegacyPrompt(state.History); len(history) > 0 {
+				return history, through, nil
+			}
 		}
 	}
 	rows, err := branchMessages(tx.Client(), conversation, through).All(ctx)
@@ -288,6 +312,9 @@ func branchHistory(ctx context.Context, tx *ent.Tx, conversation, messageID, roo
 	files, err := messageBatchFiles(ctx, tx.Client(), conversation, rows...)
 	if err != nil {
 		return nil, 0, err
+	}
+	if question {
+		rows = append(rows, point)
 	}
 	var history []model.Message
 	for _, row := range rows {

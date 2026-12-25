@@ -138,6 +138,8 @@
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+.ordinary-message .question-history { margin-block-end: 0; }
+.ordinary-message .question-history .chip[aria-hidden] { display: none; }
 .question-history[data-pending] {
   padding-inline-start: 12px;
   border-inline-start: 2px solid transparent;
@@ -163,7 +165,7 @@
 .question-history strong { font-weight: 600; }
 .question-history ol { padding-inline-start: 28px; margin: 4px 0 0; }
 .question-history .chip { gap: 4px; min-height: 30px; }
-/* Reserve the reply button's row so reopening a card keeps the transcript still. */
+/* Reserve the reply button's row inside folded process details. */
 .question-history .chip[aria-hidden] { visibility: hidden; }
 .timeline-fold[data-open='true']:has(.question-history:last-child > .chip[aria-hidden]) + .thinking-status {
   translate: 0 -2lh;

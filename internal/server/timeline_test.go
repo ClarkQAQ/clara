@@ -361,6 +361,24 @@ func checkTimelineScopesProcessToMessagePage(t *testing.T, database *store.Store
 	}
 }
 
+func TestTimelineQuestionMessage(t *testing.T) {
+	const body = `[{"id":"x","text":"Which?","options":["A","B"]},{"id":"y","text":"Why?"}]`
+	row := &ent.Event{ID: 42, TurnID: "ask", Kind: "question", Body: body, CreatedAt: 1234}
+	event := asEvent(row)
+	prompt := event.QuestionMessage
+	if event.Text != body || prompt == nil || prompt.Id != "question:42" || prompt.Role != "assistant" ||
+		prompt.TurnId != row.TurnID || prompt.CreatedAt != row.CreatedAt || prompt.Sequence != 0 ||
+		prompt.Text != "Which?\n1. A\n2. B\n\nWhy?" || !prompt.SpeechEligible {
+		t.Fatalf("unexpected question event: %v", event)
+	}
+	for _, kind := range []string{"question.async", "question.answered", "question.canceled"} {
+		row.Kind = kind
+		if asEvent(row).QuestionMessage != nil {
+			t.Fatalf("unexpected message for %s", kind)
+		}
+	}
+}
+
 func TestPendingQuestionSurvivesTimelinePagination(t *testing.T) {
 	forEachServerDatabase(t, checkPendingQuestionSurvivesTimelinePagination)
 }

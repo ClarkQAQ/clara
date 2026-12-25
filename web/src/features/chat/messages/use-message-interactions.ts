@@ -9,7 +9,7 @@ import type { ChatProps } from '../chat-props'
 
 export function useMessageInteractions(props: ChatProps, timeline: ReturnType<typeof useTimeline>, messages: ChatMessage[]) {
   const {conversation, visible, chatOpen, speechCache, report} = props
-  const {online, connectionEpoch, turns, queue, mergeReactions} = timeline
+  const {online, connectionEpoch, turns, events, queue, mergeReactions} = timeline
   const { receipts, startSend } = useClaraReceipts(conversation.clara && visible && online, connectionEpoch, messages, turns, queue)
   const [reactionMenu, setReactionMenu] = useState<string>()
   const [pendingReactions, setPendingReactions] = useState<ReadonlySet<string>>(new Set())
@@ -20,8 +20,11 @@ export function useMessageInteractions(props: ChatProps, timeline: ReturnType<ty
     useMessageSpeech(conversation.id, speechCache, report, chatOpen)
   const speakingMessageId = activeSpeech?.messageId
   useLayoutEffect(() => {
-    if (speakingMessageId && (!chatOpen || !messages.some(message => message.id === speakingMessageId))) stopSpeech()
-  }, [chatOpen, messages, speakingMessageId, stopSpeech])
+    if (!speakingMessageId) return
+    const present = messages.some(message => message.id === speakingMessageId) ||
+      events.some(event => event.questionMessage?.id === speakingMessageId)
+    if (!chatOpen || !present) stopSpeech()
+  }, [chatOpen, events, messages, speakingMessageId, stopSpeech])
 
   async function selectReaction(messageId: string, emoji: string) {
     if (!online || conversation.locked || pendingReactions.has(messageId)) return

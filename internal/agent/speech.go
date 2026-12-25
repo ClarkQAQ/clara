@@ -96,15 +96,22 @@ func (s *Service) Synthesize(ctx context.Context, account, conversation, voice, 
 	return s.synthesize(ctx, account, conversation, "", voice, text)
 }
 
+func (s *SpeechSession) speechMessage(ctx context.Context, conversationID, messageID string) (*ent.Message, error) {
+	if isQuestionMessageID(messageID) {
+		return readQuestionMessage(ctx, s.service.DB.Client, s.account, conversationID, messageID)
+	}
+	return s.service.DB.Message.Query().Where(
+		message.KeyEQ(messageID), message.ConversationIDEQ(conversationID), message.RoleEQ("assistant"),
+		message.HasConversationWith(conversation.AccountIDEQ(s.account)),
+	).Select(message.FieldRole, message.FieldBody, message.FieldPlanProposal, message.FieldAttachment, message.FieldDeliveryState).Only(ctx)
+}
+
 // StreamMessageSpeech relays audio for a saved assistant message without creating a file.
 func (s *SpeechSession) StreamMessageSpeech(ctx context.Context, conversationID, messageID, voice string, emit func(sampleRate int, pcm []byte, waitForCompletion bool) error) error {
 	if conversationID == "" || messageID == "" {
 		return ErrInvalid
 	}
-	row, err := s.service.DB.Message.Query().Where(
-		message.KeyEQ(messageID), message.ConversationIDEQ(conversationID), message.RoleEQ("assistant"),
-		message.HasConversationWith(conversation.AccountIDEQ(s.account)),
-	).Select(message.FieldRole, message.FieldBody, message.FieldPlanProposal, message.FieldAttachment, message.FieldDeliveryState).Only(ctx)
+	row, err := s.speechMessage(ctx, conversationID, messageID)
 	if err != nil {
 		return err
 	}
