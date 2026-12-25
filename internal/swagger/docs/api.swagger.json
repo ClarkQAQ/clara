@@ -3375,34 +3375,6 @@
         ]
       }
     },
-    "/cloud.v1.CloudService/GetWorkflowInputs": {
-      "post": {
-        "summary": "GetWorkflowInputs reads all visible instructions for a selected reply, independent of timeline pagination.",
-        "operationId": "CloudService_GetWorkflowInputs",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1GetWorkflowInputsResponse"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "description": "Selects a completed reply as the source of a workflow draft.",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/v1GetWorkflowInputsRequest"
-            }
-          }
-        ],
-        "tags": [
-          "CloudService"
-        ]
-      }
-    },
     "/cloud.v1.CloudService/IssueLoginLink": {
       "post": {
         "summary": "IssueLoginLink issues short-lived, single-use sign-in authorization for the specified account.",
@@ -12503,29 +12475,6 @@
       },
       "description": "Current account token and storage usage and quotas."
     },
-    "v1GetWorkflowInputsRequest": {
-      "type": "object",
-      "properties": {
-        "messageId": {
-          "type": "string",
-          "description": "Assistant message ID."
-        }
-      },
-      "description": "Selects a completed reply as the source of a workflow draft."
-    },
-    "v1GetWorkflowInputsResponse": {
-      "type": "object",
-      "properties": {
-        "inputs": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "Visible instructions and corrections in chronological order."
-        }
-      },
-      "description": "Text inputs from the selected turn."
-    },
     "v1IssueLoginLinkRequest": {
       "type": "object",
       "properties": {
@@ -14900,10 +14849,6 @@
         "imapPassword": {
           "type": "string",
           "description": "IMAP password. Required for a new rule or when changing the server, port, or username. For other edits, an empty value preserves the password."
-        },
-        "draftId": {
-          "type": "string",
-          "description": "Stable creation key for a disabled scheduled workflow draft."
         }
       },
       "description": "PutAutomationRequest creates or updates an automation rule."

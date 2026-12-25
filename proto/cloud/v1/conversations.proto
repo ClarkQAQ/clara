@@ -518,18 +518,6 @@ message DeleteConversationRequest {
 // Confirms that the conversation was deleted.
 message DeleteConversationResponse {}
 
-// Selects a completed reply as the source of a workflow draft.
-message GetWorkflowInputsRequest {
-  // Assistant message ID.
-  string message_id = 1;
-}
-
-// Text inputs from the selected turn.
-message GetWorkflowInputsResponse {
-  // Visible instructions and corrections in chronological order.
-  repeated string inputs = 1;
-}
-
 // Selects a conversation message page using sequence numbers. Use the returned event cursor to subscribe separately.
 message GetTimelineRequest {
   // Target conversation ID.

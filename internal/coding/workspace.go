@@ -169,18 +169,10 @@ type skillHeader struct {
 }
 
 func (w Workspace) skills(ctx context.Context, home string) ([]Skill, []model.AgentTool, error) {
-	return w.skillCatalog(ctx, home, enabledSkills)
+	return w.skillCatalog(ctx, home, false)
 }
 
-type skillView uint8
-
-const (
-	enabledSkills skillView = iota
-	managedSkills
-	allSkillDefinitions
-)
-
-func (w Workspace) skillCatalog(ctx context.Context, home string, view skillView) ([]Skill, []model.AgentTool, error) {
+func (w Workspace) skillCatalog(ctx context.Context, home string, includeDisabled bool) ([]Skill, []model.AgentTool, error) {
 	preferences, err := readSkillPreferences(home)
 	if err != nil {
 		return nil, nil, err
@@ -191,7 +183,6 @@ func (w Workspace) skillCatalog(ctx context.Context, home string, view skillView
 	}
 	mounted := mount.New()
 	paths := map[string]corefs.Path{}
-	var skills []Skill
 	catalog := map[string]Skill{}
 	resources := map[string]*local.FS{}
 	for index, root := range roots {
@@ -239,22 +230,18 @@ func (w Workspace) skillCatalog(ctx context.Context, home string, view skillView
 				continue
 			}
 			enabled := !slices.Contains(preferences.Disabled, file)
+			// Older exports are disabled unless this exact definition was enabled.
 			if header.RequestID != "" {
 				enabled = preferences.EnabledDrafts[file] == header.RequestID
 			}
-			skill := Skill{Name: header.Name, Description: header.Description, Source: resource.Root(), Enabled: enabled, requestID: header.RequestID}
-			// A saved personal draft can later be shadowed by a project skill.
-			if view == allSkillDefinitions {
-				skills = append(skills, skill)
-				continue
-			}
-			catalog[header.Name] = skill
+			catalog[header.Name] = Skill{Name: header.Name, Description: header.Description, Source: resource.Root(), Enabled: enabled, requestID: header.RequestID}
 			resources[header.Name] = resource
 			paths[header.Name] = corefs.Path(prefix + "/" + rel)
 		}
 	}
+	var skills []Skill
 	for _, skill := range catalog {
-		if view == managedSkills || skill.Enabled {
+		if includeDisabled || skill.Enabled {
 			skills = append(skills, skill)
 		}
 		if !skill.Enabled {

@@ -267,8 +267,6 @@ service CloudService {
   rpc DeleteConversation(DeleteConversationRequest) returns (DeleteConversationResponse);
   // GetTimeline paginates conversation messages, turns, execution events, and queue state.
   rpc GetTimeline(GetTimelineRequest) returns (GetTimelineResponse);
-  // GetWorkflowInputs reads all visible instructions for a selected reply, independent of timeline pagination.
-  rpc GetWorkflowInputs(GetWorkflowInputsRequest) returns (GetWorkflowInputsResponse);
   // SendMessage sends or queues a message in an ordinary conversation or adds it to an active turn.
   rpc SendMessage(SendMessageRequest) returns (SendMessageResponse);
   // RegenerateReply regenerates a reply from a turn or reply message that is currently eligible for retry.

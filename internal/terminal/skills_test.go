@@ -63,8 +63,12 @@ func TestSkillsManagementMenuToggleAndDraft(t *testing.T) {
 	a.editor.replace("keep draft")
 	a.skillsMenu()
 	rows := strings.Join(a.pane().rows, "\n")
-	if !strings.Contains(rows, "List skills") || !strings.Contains(rows, "Enable/Disable Skills") || !strings.Contains(rows, "Tip: press $") || a.pane().cursor != nil {
+	if len(a.picker.items) != 2 || !strings.Contains(rows, "List skills") || !strings.Contains(rows, "Enable/Disable Skills") || !strings.Contains(rows, "Tip: press $") || a.pane().cursor != nil {
 		t.Fatal("management menu mismatch", rows)
+	}
+	a.handle(key{code: "text", text: "3"})
+	if a.picker.kind != "skills" || a.picker.selected != 0 {
+		t.Fatal("unknown action changed the skills menu")
 	}
 	a.handle(key{code: "text", text: "2"})
 	if a.picker.kind != "skill-toggle" || a.pane().cursor == nil {

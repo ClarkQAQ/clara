@@ -49,8 +49,6 @@ func (a *app) previewRows() []string {
 	help := "↑/↓ Scroll  Tab Section  n/p Page  Esc Back"
 	if p.message != nil {
 		help = "↑/↓ Scroll  ←/→ Message  n/p Page  Esc Results"
-	} else if p.kind == "skill-preview" {
-		help = "↑/↓ Scroll   Enter Save disabled   Esc Back"
 	} else if p.more {
 		help = "More changes · " + help
 	}
@@ -162,7 +160,7 @@ func (a *app) handleTranscriptPicker(input key) bool {
 	p := a.picker
 	if input.code == "escape" || input.code == "ctrl-c" {
 		a.picker = nil
-		if (p.message != nil || p.kind == "skill-preview") && input.code == "escape" {
+		if p.message != nil && input.code == "escape" {
 			a.picker = p.previous
 		}
 		if p.kind == "rewind" {
@@ -233,10 +231,7 @@ func (a *app) handleTranscriptPicker(input key) bool {
 			}
 		}
 	case "enter":
-		switch p.kind {
-		case "skill-preview":
-			a.saveSkill()
-		case "rewind":
+		if p.kind == "rewind" {
 			index := a.prompts[p.selected].turn
 			turn, err := a.conv.Store.ReadTurn(index)
 			if err != nil {

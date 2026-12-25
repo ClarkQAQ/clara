@@ -51,7 +51,7 @@ go test -race ./...
 
 ### Replay collaboration and delivery
 
-Run these checks from the repository root. The workspace replay compares the former waiting indicator against pending items from the same snapshot. The four-chat case includes a read proposal, a blocking question, an asynchronous question during execution and an unread reply. Its simulated chat opens count one visit per chat in a full inspection and one per chat requiring an immediate decision with the sidebar. They do not measure human time.
+Run these checks from the repository root. The workspace replay verifies that reconnecting preserves a read proposal, a blocking question, an asynchronous question during execution and an unread reply across four chats.
 
 ```sh
 go test -v ./internal/server -run 'TestWorkspace(DecisionReplay|TracksOpenDecisionsAfterRead|RequiresReviewForUncertainDeviceTick)'
@@ -69,7 +69,7 @@ Time fields are sums in microseconds. First useful result and first streamed byt
 
 | Fixture | Observed result |
 | --- | --- |
-| Four Cloud chats on SQLite and PostgreSQL | The waiting indicator identified one chat. Pending links identified both immediate decisions, one deferred question and a separate unread reply. Immediate decisions took two simulated opens with links and four with full inspection. |
+| Four Cloud chats on SQLite and PostgreSQL | Only the blocking question changed the run state to waiting. The asynchronous question left its run active, and reading the proposal preserved its pending status. |
 | [Four workspace tasks](../code/core.md#repeatable-delegation-comparison) per strategy | Each strategy passed all four tasks with three file appends and no rework. Direct execution made 13 model calls. Delegation made 28 with either worker alias. |
 | [Background summary](../code/core.md#evaluate-background-summaries) | Synchronous compaction made one foreground call. Reuse moved that call to the background. Invalidating the candidate required both calls. |
 | [Code history](../../internal/store/code/history_bench_test.go) | Ten turns with about 300,000 UTF-8 bytes per request and per reply grew the median closed SQLite file from 6,512,640 to 12,529,664 bytes across three runs with and without original messages. |
@@ -86,6 +86,8 @@ Use the server started with `--demo`. Send these exact messages in ordinary chat
 
 | Message | What to inspect |
 | --- | --- |
+| `QUESTION_UI_TEST SYNC` | Select a color and check that the second question opens immediately. Go back, change the color, type a custom response and send. Verify the two answers arrive together. |
+| `QUESTION_UI_TEST GROUP` | Reopen the asynchronous group from the timeline. Verify the same navigation and check that the sidebar has no separate question list. |
 | `UI_TEST` | A dashboard and form. Confirm controls update the draft. |
 | `HTML_TEST` | A streamed animation. Pause, expand, switch to code and back. It should stay paused until you resume or rerun. |
 | `HTML_CODE_TEST` | A code example with a manual Run action. |

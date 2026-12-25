@@ -79,29 +79,6 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 			result.Pending = nil
 		}
 		return result, err
-	case "session/skill_draft", "session/save_skill", "session/skill_enabled":
-		if server.ClientCapabilities().Meta[wire.SkillDraftCapability] != true {
-			return nil, acp.NewMethodNotFound(method)
-		}
-		value, ok := live.Load(req.SessionID)
-		if !ok {
-			return nil, acpSessionNotFound()
-		}
-		chat := value.(*acpConversation).chat
-		switch method {
-		case wire.Prefix + "session/skill_draft":
-			return chat.DraftSkill(ctx, req.TurnIDs)
-		case wire.Prefix + "session/save_skill":
-			if req.SkillDraft == nil {
-				return nil, acp.NewInvalidParams("skillDraft is required")
-			}
-			return chat.SaveSkillDraft(ctx, *req.SkillDraft)
-		case wire.Prefix + "session/skill_enabled":
-			if req.Enabled == nil {
-				return nil, acp.NewInvalidParams("enabled is required")
-			}
-			return struct{}{}, chat.SetSavedSkillEnabled(ctx, req.Path, req.RequestID, *req.Enabled)
-		}
 	case "session/plan_mode", "session/discard_plan":
 		if !hasClaraPlanExtension(server.ClientCapabilities()) {
 			return nil, acp.NewMethodNotFound(method)

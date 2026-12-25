@@ -59,31 +59,37 @@ export function QuestionCard({ event, conversation, disabled, hidden, reopened, 
   const [sending, setSending] = useState(false)
   const lock = useRef(false)
   const heading = useRef<HTMLHeadingElement>(null)
+  const answerField = useRef<HTMLTextAreaElement>(null)
   const headingID = useId()
   const question = questions[index]
   usePwaUpdateGuard({dirty: Array.from(responses.values()).some(responseReady), busy: sending})
 
-  const wasHidden = useRef(hidden || reopened)
+  const previous = useRef({hidden: hidden || reopened, index})
   useLayoutEffect(() => {
-    if (wasHidden.current && !hidden) {
-      heading.current?.focus({preventScroll: true})
-      heading.current?.closest('form')?.scrollIntoView({block: 'nearest'})
+    const changed = previous.current.index !== index
+    if (!hidden && (changed || previous.current.hidden)) {
+      if (changed) heading.current?.parentElement?.scrollTo({top: 0})
+      const target = changed && !question?.options?.length ? answerField.current : heading.current
+      target?.focus({preventScroll: true})
+      if (previous.current.hidden) heading.current?.closest('form')?.scrollIntoView({block: 'nearest'})
     }
-    wasHidden.current = hidden
-  }, [hidden])
+    previous.current = {hidden, index}
+  }, [hidden, index, question])
 
   if (!question) return null
   const response = responses.get(question.id)
   const options = question.options ?? []
   const blocked = disabled || sending
   const tooLong = (value?: Response) => !!value && new TextEncoder().encode(value.answer).length > answer_bytes
-  const complete = (values: Responses) => questions.every(item => responseReady(values.get(item.id)) && !tooLong(values.get(item.id)))
+  const ready = (value?: Response) => responseReady(value) && !tooLong(value)
+  const nextIndex = nextUnanswered()
   const freeform = response && !response.choice ? response.answer : ''
 
-  function view(next: number) {
-    setIndex(next)
-    heading.current?.parentElement?.scrollTo({top: 0})
-    heading.current?.focus({preventScroll: true})
+  function nextUnanswered() {
+    for (let offset = 1; offset < questions.length; offset++) {
+      const candidate = (index + offset) % questions.length
+      if (!ready(responses.get(questions[candidate].id))) return candidate
+    }
   }
 
   function update(value: Response) {
@@ -111,25 +117,22 @@ export function QuestionCard({ event, conversation, disabled, hidden, reopened, 
   }
 
   function advance(values: Responses, sendWhenComplete: boolean) {
-    if (complete(values)) {
-      if (sendWhenComplete) void submit(values)
-      return
-    }
-    const next = questions.findIndex((item, i) => i > index && (!responseReady(values.get(item.id)) || tooLong(values.get(item.id))))
-    view(next < 0 ? questions.findIndex(item => !responseReady(values.get(item.id)) || tooLong(values.get(item.id))) : next)
+    if (!ready(values.get(question.id))) return
+    if (nextIndex !== undefined) setIndex(nextIndex)
+    else if (sendWhenComplete) void submit(values)
   }
 
   return <form className="question-card" data-question-id={event.sequence.toString()} hidden={hidden} aria-labelledby={headingID} aria-busy={sending}
     onSubmit={submission => {
       submission.preventDefault()
-      if (!blocked && responseReady(response) && !tooLong(response)) advance(responses, true)
+      if (!blocked) advance(responses, true)
     }}>
     <header className="question-header">
       <span className="question-label"><HelpCircle aria-hidden="true" />{t('chat.question.label')}</span>
       {questions.length > 1 && <nav className="question-pagination" aria-label={t('chat.question.navigation')}>
-        <TooltipButton className="icon" label={t('chat.question.previous')} disabled={index === 0 || sending} onClick={() => view(index - 1)}><ChevronLeft /></TooltipButton>
+        <TooltipButton className="icon" label={t('chat.question.previous')} disabled={index === 0 || sending} onClick={() => setIndex(index - 1)}><ChevronLeft /></TooltipButton>
         <span aria-live="polite">{index + 1} / {questions.length}</span>
-        <TooltipButton className="icon" label={t('chat.question.next')} disabled={index === questions.length - 1 || sending} onClick={() => view(index + 1)}><ChevronRight /></TooltipButton>
+        <TooltipButton className="icon" label={t('chat.question.next')} disabled={index === questions.length - 1 || sending} onClick={() => setIndex(index + 1)}><ChevronRight /></TooltipButton>
       </nav>}
       <TooltipButton className="icon question-dismiss" label={t('chat.question.hide')} disabled={blocked} onClick={() => onOpenChange(false)}><X /></TooltipButton>
     </header>
@@ -137,7 +140,7 @@ export function QuestionCard({ event, conversation, disabled, hidden, reopened, 
       <h2 id={headingID} ref={heading} tabIndex={-1}>{question.text}</h2>
       {!!options.length && <ol className="question-options">
         {options.map((option, i) => <li key={`${i}:${option}`}>
-          <button type="button" aria-pressed={response?.choice === true && response.answer === option} disabled={blocked} onClick={() => update({answer: option, choice: true})}>
+          <button type="button" aria-pressed={response?.choice === true && response.answer === option} disabled={blocked} onClick={() => advance(update({answer: option, choice: true}), false)}>
             <span className="question-number" aria-hidden="true">{i + 1}</span>
             <span className="question-option-content"><span>{option}{question.recommended === option && <small>{t('common.recommended')}</small>}</span>
               {question.option_descriptions?.[i] && <span className="question-description">{question.option_descriptions[i]}</span>}
@@ -149,7 +152,7 @@ export function QuestionCard({ event, conversation, disabled, hidden, reopened, 
     {tooLong(response) && <p className="error" role="status">{t('chat.question.limit', { limit: answer_bytes })}</p>}
     <div className="question-actions">
       <label className="question-freeform"><Pencil aria-hidden="true" />
-        <RoundedTextarea key={question.id} rows={1} aria-invalid={tooLong(response)} aria-label={t('chat.question.input')} aria-describedby={headingID} placeholder={options.length ? t('chat.question.write') : t('chat.question.placeholder')}
+        <RoundedTextarea key={question.id} ref={answerField} rows={1} aria-invalid={tooLong(response)} aria-label={t('chat.question.input')} aria-describedby={headingID} placeholder={options.length ? t('chat.question.write') : t('chat.question.placeholder')}
           value={freeform} readOnly={sending} onFocus={() => onOpenChange(true)} onChange={input => update({answer: input.target.value})}
           onKeyDown={input => {
             if (input.key === 'Enter' && !input.shiftKey && !input.nativeEvent.isComposing) {
@@ -163,8 +166,8 @@ export function QuestionCard({ event, conversation, disabled, hidden, reopened, 
         const onlySkipped = [...next.values()].every(value => value.skipped || !value.answer.trim())
         advance(next, onlySkipped)
       }}>{t('chat.question.skip')}</button>
-      <button type="submit" className="chip question-send" disabled={blocked || !responseReady(response) || tooLong(response)}>
-        {complete(responses) || questions.length === 1 ? t('chat.message.send') : t('chat.question.nextAction')}
+      <button type="submit" className="chip question-send" disabled={blocked || !ready(response)}>
+        {nextIndex === undefined ? t('chat.message.send') : t('chat.question.nextAction')}
       </button>
     </div>
   </form>

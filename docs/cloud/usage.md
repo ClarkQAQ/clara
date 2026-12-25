@@ -29,17 +29,11 @@ Start an **ordinary chat** in a project to use its working folder. **New chat** 
 
 For tool behavior, child model selection and what survives a restart, see [How Cloud agents work](agents.md).
 
-### Decisions across chats
+### Chat notifications
 
-**Needs attention** collects blocking questions, proposed plans, uncertain device operations and interrupted channel deliveries. **Answer later** holds asynchronous questions. Expand a chat with several items to select one. Opening a chat only changes its unread indicator. Answer, skip, approve or dismiss the original item to remove it on all connected clients. Restore archived chats or unlock locked chats to handle their items. Temporary chats keep their own controls.
+The notification panel groups new decisions, failed runs and explicit Web messages from the personal agent. Select a notification to open the conversation. Dismissing a notification leaves the question, plan or confirmation open in that chat.
 
 When a continued turn stops again, review its latest execution. The WebUI sends the execution sequence with each confirmation so a stale tab cannot acknowledge a later interruption. Legacy clients that omit the sequence confirm the current interruption.
-
-The notification panel groups new decisions, failed runs and explicit Web messages from the personal agent. Routine intermediate updates stay in the timeline. Dismissing the panel leaves pending work in the sidebar.
-
-### Reuse a completed turn
-
-Open **More → Save as workflow** on a completed text response. Review the proposed instructions and replace one-off details. Opening the draft loads the visible text inputs for the entire turn in order, including corrections on earlier pages. The selected response serves as an example. Cancel to leave storage unchanged. Saving a skill creates its folder and manifest together in the library root. A scheduled task requires a cron expression and starts paused. Enable it separately in **Automations**. Retrying the same save uses its original draft ID.
 
 ## Plan mode
 
@@ -67,7 +61,7 @@ Work continues after a browser disconnect. Timed waits and verification progress
 
 ## Interactive questions
 
-Question cards appear above the composer. Pick a choice or write your own answer. Closing a card keeps the draft while the chat stays open. Submitting skips unanswered items. Skipping the entire card sends nothing.
+Question cards appear above the composer. Selecting an option advances to the next unanswered question. For a custom answer, type your response and press Enter or select **Next**. Use the arrows to review or change answers. Once you have answered or skipped every question, select **Send** to submit your answers. Skipping every question closes the card without sending a message. Closing a card keeps the draft while the chat stays open.
 
 A blocking question pauses work until answered. Other questions let independent work continue. Reopen a dismissed card from the button below the question while work is running, or expand the completed turn and select the question text later. The timeline quotes answered questions in order. [Processing limits](limits.md) start at 512 KiB per message or draft and 32 KiB per answer in UTF-8. The number of questions and choices is unrestricted.
 

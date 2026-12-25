@@ -139,13 +139,40 @@ func TestNoneOfTheAboveKeepsNotesOpenOnlyAfterEditing(t *testing.T) {
 	}
 }
 
+func TestQuestionNumbersAdvanceUntilExplicitSubmit(t *testing.T) {
+	options := []wire.QuestionOption{{Label: "A"}, {Label: "B"}}
+	q := newQuestionForm(wire.QuestionSet{Items: []wire.Question{
+		{ID: "first", Options: options},
+		{ID: "second", Options: options},
+		{ID: "third", Options: options},
+	}})
+	q.key(key{code: "right"})
+	q.key(key{code: "ctrl-s"})
+	if q.key(key{code: "text", text: "1"}) || q.index != 0 {
+		t.Fatal("number did not wrap to the earlier unanswered question")
+	}
+	q.key(key{code: "right"})
+	if q.key(key{code: "text", text: "2"}) || q.index != 0 {
+		t.Fatal("replacing a skip did not advance past an answered question")
+	}
+	if q.key(key{code: "text", text: "2"}) || q.index != 0 || q.answers != nil {
+		t.Fatal("last choice must wait for explicit submission")
+	}
+	if !q.key(key{code: "enter"}) || q.answers["first"] != "B" || q.answers["second"] != "B" || q.answers["third"] != "A" {
+		t.Fatalf("submitted %v", q.answers)
+	}
+}
+
 func TestMultipleQuestionsRetainAnswersAndNotes(t *testing.T) {
 	request := wire.QuestionSet{Items: []wire.Question{
 		{ID: "one", Text: "First", Options: []wire.QuestionOption{{Label: "A"}, {Label: "B"}}},
 		{ID: "two", Text: "Second"},
 	}}
 	q := newQuestionForm(request)
-	q.key(key{code: "text", text: "2"})
+	if q.key(key{code: "text", text: "2"}) || q.index != 1 {
+		t.Fatal("number did not advance to the free-text question")
+	}
+	q.key(key{code: "left"})
 	q.key(key{code: "tab"})
 	q.key(key{code: "paste", text: "first note"})
 	if q.key(key{code: "enter"}) {

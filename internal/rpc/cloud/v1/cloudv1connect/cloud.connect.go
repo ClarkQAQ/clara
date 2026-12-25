@@ -349,9 +349,6 @@ const (
 	// CloudServiceGetTimelineProcedure is the fully-qualified name of the CloudService's GetTimeline
 	// RPC.
 	CloudServiceGetTimelineProcedure = "/cloud.v1.CloudService/GetTimeline"
-	// CloudServiceGetWorkflowInputsProcedure is the fully-qualified name of the CloudService's
-	// GetWorkflowInputs RPC.
-	CloudServiceGetWorkflowInputsProcedure = "/cloud.v1.CloudService/GetWorkflowInputs"
 	// CloudServiceSendMessageProcedure is the fully-qualified name of the CloudService's SendMessage
 	// RPC.
 	CloudServiceSendMessageProcedure = "/cloud.v1.CloudService/SendMessage"
@@ -916,8 +913,6 @@ type CloudServiceClient interface {
 	DeleteConversation(context.Context, *connect.Request[v1.DeleteConversationRequest]) (*connect.Response[v1.DeleteConversationResponse], error)
 	// GetTimeline paginates conversation messages, turns, execution events, and queue state.
 	GetTimeline(context.Context, *connect.Request[v1.GetTimelineRequest]) (*connect.Response[v1.GetTimelineResponse], error)
-	// GetWorkflowInputs reads all visible instructions for a selected reply, independent of timeline pagination.
-	GetWorkflowInputs(context.Context, *connect.Request[v1.GetWorkflowInputsRequest]) (*connect.Response[v1.GetWorkflowInputsResponse], error)
 	// SendMessage sends or queues a message in an ordinary conversation or adds it to an active turn.
 	SendMessage(context.Context, *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error)
 	// RegenerateReply regenerates a reply from a turn or reply message that is currently eligible for retry.
@@ -1889,12 +1884,6 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(cloudServiceMethods.ByName("GetTimeline")),
 			connect.WithClientOptions(opts...),
 		),
-		getWorkflowInputs: connect.NewClient[v1.GetWorkflowInputsRequest, v1.GetWorkflowInputsResponse](
-			httpClient,
-			baseURL+CloudServiceGetWorkflowInputsProcedure,
-			connect.WithSchema(cloudServiceMethods.ByName("GetWorkflowInputs")),
-			connect.WithClientOptions(opts...),
-		),
 		sendMessage: connect.NewClient[v1.SendMessageRequest, v1.SendMessageResponse](
 			httpClient,
 			baseURL+CloudServiceSendMessageProcedure,
@@ -2663,7 +2652,6 @@ type cloudServiceClient struct {
 	getToolCallDetails                   *connect.Client[v1.GetToolCallDetailsRequest, v1.GetToolCallDetailsResponse]
 	deleteConversation                   *connect.Client[v1.DeleteConversationRequest, v1.DeleteConversationResponse]
 	getTimeline                          *connect.Client[v1.GetTimelineRequest, v1.GetTimelineResponse]
-	getWorkflowInputs                    *connect.Client[v1.GetWorkflowInputsRequest, v1.GetWorkflowInputsResponse]
 	sendMessage                          *connect.Client[v1.SendMessageRequest, v1.SendMessageResponse]
 	regenerateReply                      *connect.Client[v1.RegenerateReplyRequest, v1.RegenerateReplyResponse]
 	continueTurn                         *connect.Client[v1.ContinueTurnRequest, v1.ContinueTurnResponse]
@@ -3319,11 +3307,6 @@ func (c *cloudServiceClient) DeleteConversation(ctx context.Context, req *connec
 // GetTimeline calls cloud.v1.CloudService.GetTimeline.
 func (c *cloudServiceClient) GetTimeline(ctx context.Context, req *connect.Request[v1.GetTimelineRequest]) (*connect.Response[v1.GetTimelineResponse], error) {
 	return c.getTimeline.CallUnary(ctx, req)
-}
-
-// GetWorkflowInputs calls cloud.v1.CloudService.GetWorkflowInputs.
-func (c *cloudServiceClient) GetWorkflowInputs(ctx context.Context, req *connect.Request[v1.GetWorkflowInputsRequest]) (*connect.Response[v1.GetWorkflowInputsResponse], error) {
-	return c.getWorkflowInputs.CallUnary(ctx, req)
 }
 
 // SendMessage calls cloud.v1.CloudService.SendMessage.
@@ -4119,8 +4102,6 @@ type CloudServiceHandler interface {
 	DeleteConversation(context.Context, *connect.Request[v1.DeleteConversationRequest]) (*connect.Response[v1.DeleteConversationResponse], error)
 	// GetTimeline paginates conversation messages, turns, execution events, and queue state.
 	GetTimeline(context.Context, *connect.Request[v1.GetTimelineRequest]) (*connect.Response[v1.GetTimelineResponse], error)
-	// GetWorkflowInputs reads all visible instructions for a selected reply, independent of timeline pagination.
-	GetWorkflowInputs(context.Context, *connect.Request[v1.GetWorkflowInputsRequest]) (*connect.Response[v1.GetWorkflowInputsResponse], error)
 	// SendMessage sends or queues a message in an ordinary conversation or adds it to an active turn.
 	SendMessage(context.Context, *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error)
 	// RegenerateReply regenerates a reply from a turn or reply message that is currently eligible for retry.
@@ -5088,12 +5069,6 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(cloudServiceMethods.ByName("GetTimeline")),
 		connect.WithHandlerOptions(opts...),
 	)
-	cloudServiceGetWorkflowInputsHandler := connect.NewUnaryHandler(
-		CloudServiceGetWorkflowInputsProcedure,
-		svc.GetWorkflowInputs,
-		connect.WithSchema(cloudServiceMethods.ByName("GetWorkflowInputs")),
-		connect.WithHandlerOptions(opts...),
-	)
 	cloudServiceSendMessageHandler := connect.NewUnaryHandler(
 		CloudServiceSendMessageProcedure,
 		svc.SendMessage,
@@ -5968,8 +5943,6 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceDeleteConversationHandler.ServeHTTP(w, r)
 		case CloudServiceGetTimelineProcedure:
 			cloudServiceGetTimelineHandler.ServeHTTP(w, r)
-		case CloudServiceGetWorkflowInputsProcedure:
-			cloudServiceGetWorkflowInputsHandler.ServeHTTP(w, r)
 		case CloudServiceSendMessageProcedure:
 			cloudServiceSendMessageHandler.ServeHTTP(w, r)
 		case CloudServiceRegenerateReplyProcedure:
@@ -6631,10 +6604,6 @@ func (UnimplementedCloudServiceHandler) DeleteConversation(context.Context, *con
 
 func (UnimplementedCloudServiceHandler) GetTimeline(context.Context, *connect.Request[v1.GetTimelineRequest]) (*connect.Response[v1.GetTimelineResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.GetTimeline is not implemented"))
-}
-
-func (UnimplementedCloudServiceHandler) GetWorkflowInputs(context.Context, *connect.Request[v1.GetWorkflowInputsRequest]) (*connect.Response[v1.GetWorkflowInputsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.GetWorkflowInputs is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) SendMessage(context.Context, *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error) {

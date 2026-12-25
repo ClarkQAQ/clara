@@ -214,9 +214,6 @@ export function TimelineRows({chat, timeline, actions, options, interactions, sc
     } : undefined
     const canRate = !conversation.locked && !conversation.temporary && message.role === 'assistant' &&
       !message.attachment && draft === undefined && (!conversation.clara || !!message.turnId)
-    const workflow = canRate && message.text && !message.proposal && byTurn.get(message.turnId)?.state === 'completed'
-      ? {title: conversation.title, result: message.text, messageId: message.id}
-      : undefined
     const edit = editableInput?.messageId === message.id && editTurnId ? {
       initialParts: editableInput.composerContent ? readParts(editableInput.composerContent) : textParts(editableInput.draft),
       hasAttachments: editableInput.hasAttachments,
@@ -228,7 +225,7 @@ export function TimelineRows({chat, timeline, actions, options, interactions, sc
       busy: submittingEdit,
       blocked: !canEditInput,
     } : undefined
-    return <Message workflow={workflow} key={message.id} message={message} draft={draft} retryDelivery={conversation.locked || viewPlans ? undefined : retryDelivery} clara={conversation.clara}
+    return <Message key={message.id} message={message} draft={draft} retryDelivery={conversation.locked || viewPlans ? undefined : retryDelivery} clara={conversation.clara}
       receipt={receipt?.queued ? undefined : receipt?.text}
       submitFeedback={canRate ? async feedback => {
         const result = await api.setMessageFeedback({id: conversation.id, messageId: message.id, feedback})

@@ -22,12 +22,11 @@ import type { ErrorHandler } from '../../../shared/errors/error-handler'
 
 const ProposalCard = lazy(() => import('../proposal-card'))
 
-export function Message({ message, draft, reveals, live, quote, onReply, report, speech, clara, ordinary, timelineTurn, turnTarget, turnFiles, reaction, receipt, retryDelivery, workflow, submitFeedback }: {
+export function Message({ message, draft, reveals, live, quote, onReply, report, speech, clara, ordinary, timelineTurn, turnTarget, turnFiles, reaction, receipt, retryDelivery, submitFeedback }: {
   message: ChatMessage; draft?: string; reveals?: ReplyReveal[]; live?: boolean; quote?: ChatMessage; onReply?: () => void; report: ErrorHandler; speech?: MessageSpeechAction; clara?: boolean
   ordinary?: {branch?: () => void; proposePlan?: () => void; planCompleted?: boolean; regenerate?: () => void; retrying?: boolean; edit?: MessageEdit}
   submitFeedback?: (value: MessageFeedback) => Promise<void>
   timelineTurn?: string; turnTarget?: boolean; turnFiles?: TurnFile[]; receipt?: ReceiptText
-  workflow?: import('./workflow-draft').WorkflowSource
   reaction?: ClaraReactionProps
   retryDelivery?: (turnId: string, trigger: HTMLButtonElement, message: ChatMessage, confirm?: boolean) => void
 }) {
@@ -86,7 +85,7 @@ export function Message({ message, draft, reveals, live, quote, onReply, report,
         reply={ordinary && message.role === 'assistant' ? draft !== undefined ? 'streaming' : live ? 'live' : 'history' : undefined} />}
     {reactionBadges}
   </div>
-  const actions = draft === undefined && <MessageActions message={message} workflow={workflow} report={report} reply={onReply} branch={ordinary?.branch}
+  const actions = draft === undefined && <MessageActions message={message} report={report} reply={onReply} branch={ordinary?.branch}
     speech={speech} reaction={reaction} feedback={feedback} regenerate={ordinary?.regenerate} proposePlan={ordinary?.proposePlan}
     edit={edit?.start} editTrigger={editTrigger} retrying={ordinary?.retrying} placement={clara ? 'side' : 'below'} />
   return <article className={'message ' + (mine ? 'mine' : 'theirs') + (ordinary ? ' ordinary-message' : '') + (manager ? ' manager-message' : '')} data-timeline-message={message.id}

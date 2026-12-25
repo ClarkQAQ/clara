@@ -39,15 +39,11 @@ func skillFile(source string) (string, error) {
 
 // ManageSkills includes disabled skills; Skills and model tools expose enabled ones.
 func (c *Conversation) ManageSkills(ctx context.Context) ([]Skill, error) {
-	skills, _, err := c.Workspace.skillCatalog(ctx, c.Host.Config.Home, managedSkills)
+	skills, _, err := c.Workspace.skillCatalog(ctx, c.Host.Config.Home, true)
 	return skills, err
 }
 
 func (c *Conversation) SetSkillEnabled(ctx context.Context, source string, enabled bool) error {
-	return c.SetSavedSkillEnabled(ctx, source, "", enabled)
-}
-
-func (c *Conversation) SetSavedSkillEnabled(ctx context.Context, source, requestID string, enabled bool) error {
 	home := c.Host.Config.Home
 	if err := os.MkdirAll(home, 0700); err != nil {
 		return err
@@ -62,7 +58,7 @@ func (c *Conversation) SetSavedSkillEnabled(ctx context.Context, source, request
 		return err
 	}
 	at := slices.IndexFunc(skills, func(skill Skill) bool { return skill.Source == source })
-	if at == -1 || requestID != "" && skills[at].requestID != requestID {
+	if at == -1 {
 		return errors.New("skill is no longer available; reopen the skills list")
 	}
 	path, err := skillFile(source)

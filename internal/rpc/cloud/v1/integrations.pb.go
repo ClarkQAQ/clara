@@ -714,9 +714,7 @@ type PutAutomationRequest struct {
 	// Rule to save. Supply its ID when updating an existing rule.
 	Automation *Automation `protobuf:"bytes,1,opt,name=automation,proto3" json:"automation,omitempty"`
 	// IMAP password. Required for a new rule or when changing the server, port, or username. For other edits, an empty value preserves the password.
-	ImapPassword string `protobuf:"bytes,2,opt,name=imap_password,json=imapPassword,proto3" json:"imap_password,omitempty"`
-	// Stable creation key for a disabled scheduled workflow draft.
-	DraftId       string `protobuf:"bytes,3,opt,name=draft_id,json=draftId,proto3" json:"draft_id,omitempty"`
+	ImapPassword  string `protobuf:"bytes,2,opt,name=imap_password,json=imapPassword,proto3" json:"imap_password,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -761,13 +759,6 @@ func (x *PutAutomationRequest) GetAutomation() *Automation {
 func (x *PutAutomationRequest) GetImapPassword() string {
 	if x != nil {
 		return x.ImapPassword
-	}
-	return ""
-}
-
-func (x *PutAutomationRequest) GetDraftId() string {
-	if x != nil {
-		return x.DraftId
 	}
 	return ""
 }
@@ -3120,13 +3111,12 @@ const file_cloud_v1_integrations_proto_rawDesc = "" +
 	"\busername\x18\x02 \x01(\tR\busername\"\x18\n" +
 	"\x16ListAutomationsRequest\"Q\n" +
 	"\x17ListAutomationsResponse\x126\n" +
-	"\vautomations\x18\x01 \x03(\v2\x14.cloud.v1.AutomationR\vautomations\"\x8c\x01\n" +
+	"\vautomations\x18\x01 \x03(\v2\x14.cloud.v1.AutomationR\vautomations\"\x81\x01\n" +
 	"\x14PutAutomationRequest\x124\n" +
 	"\n" +
 	"automation\x18\x01 \x01(\v2\x14.cloud.v1.AutomationR\n" +
 	"automation\x12#\n" +
-	"\rimap_password\x18\x02 \x01(\tR\fimapPassword\x12\x19\n" +
-	"\bdraft_id\x18\x03 \x01(\tR\adraftId\"n\n" +
+	"\rimap_password\x18\x02 \x01(\tR\fimapPasswordJ\x04\b\x03\x10\x04R\bdraft_id\"n\n" +
 	"\x15PutAutomationResponse\x124\n" +
 	"\n" +
 	"automation\x18\x01 \x01(\v2\x14.cloud.v1.AutomationR\n" +

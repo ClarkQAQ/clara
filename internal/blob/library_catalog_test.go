@@ -455,36 +455,3 @@ func TestLibraryFileActionsAndStableBatchRecycle(t *testing.T) {
 		}
 	}
 }
-
-func TestWorkflowSkillDraft(t *testing.T) {
-	s, _ := testLibrary(t, 0)
-	ctx := t.Context()
-	save := func(body string) (LibraryEntry, error) {
-		return s.CreateWorkflowSkill(ctx, "one", "root", "draft", "weekly-review", "Review changes", body)
-	}
-	if _, err := save(""); !errors.Is(err, fs.ErrInvalid) {
-		t.Fatalf("empty: %v", err)
-	}
-	long := strings.Repeat("x", documentFrontmatterLimit)
-	if _, err := s.CreateWorkflowSkill(ctx, "one", "root", "draft", "weekly-review", long, "Run tests"); !errors.Is(err, fs.ErrInvalid) {
-		t.Fatalf("unreadable manifest was saved as a plain folder: %v", err)
-	}
-	created, err := save("Compare branches\nRun tests")
-	if err != nil {
-		t.Fatal(err)
-	}
-	retry, err := save("Compare branches\nRun tests")
-	if err != nil || retry.ID != created.ID {
-		t.Fatalf("retry: %v %v", retry, err)
-	}
-	if _, err := save("Changed"); !errors.Is(err, ErrVersionConflict) {
-		t.Fatalf("conflict: %v", err)
-	}
-	skill, err := s.GetLibrarySkill(ctx, "one", created.ID)
-	if err != nil || skill.Body != "Compare branches\nRun tests" || skill.Description != "Review changes" {
-		t.Fatalf("skill: %+v %v", skill, err)
-	}
-	if _, err := s.CreateWorkflowSkill(ctx, "one", "root", "large", "large", "Review changes", long); err != nil {
-		t.Fatalf("long body with a valid header: %v", err)
-	}
-}

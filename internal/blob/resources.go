@@ -71,7 +71,7 @@ func (s *Store) FolderTx(ctx context.Context, tx *ent.Tx, actor, id string) (Lib
 	return item, nil
 }
 
-func (w *KnowledgeWriter) createFolder(parent LibraryEntry, name, publicID string) (Entry, error) {
+func (w *KnowledgeWriter) createFolder(parent LibraryEntry, name string) (Entry, error) {
 	if parent.OwnerID != w.account || parent.Kind != "folder" || parent.Role == "viewer" {
 		return Entry{}, fs.ErrPermission
 	}
@@ -83,14 +83,14 @@ func (w *KnowledgeWriter) createFolder(parent LibraryEntry, name, publicID strin
 	if err := w.store.checkMissing(w.ctx, w.tx.Client(), w.account, target); err != nil {
 		return Entry{}, err
 	}
-	e := fileEntry{Entry: Entry{ID: publicID, Path: target, Mode: fs.ModeDir | 0755, Modified: time.Now()}, restore: publicID != ""}
+	e := fileEntry{Entry: Entry{Path: target, Mode: fs.ModeDir | 0755, Modified: time.Now()}}
 	if err := w.store.createFiles(w.ctx, w.tx, w.account, []fileEntry{e}); err != nil {
 		return Entry{}, err
 	}
 	return w.Stat(target)
 }
 
-func (s *Store) createLibraryFolder(ctx context.Context, actor, parentID, name, publicID string, manifest []byte) (LibraryEntry, error) {
+func (s *Store) createLibraryFolder(ctx context.Context, actor, parentID, name string, manifest []byte) (LibraryEntry, error) {
 	parent, err := s.LibraryFolder(ctx, actor, parentID)
 	if err != nil {
 		return LibraryEntry{}, err
@@ -101,20 +101,7 @@ func (s *Store) createLibraryFolder(ctx context.Context, actor, parentID, name, 
 		if err != nil {
 			return err
 		}
-		if publicID != "" {
-			item, _, current, err := s.skillSnapshot(ctx, tx, actor, publicID)
-			if err == nil {
-				if item.OwnerID != folder.OwnerID || item.Path != path.Join(folder.Path, name) || current != string(manifest) {
-					return ErrVersionConflict
-				}
-				result = item
-				return nil
-			}
-			if !errors.Is(err, fs.ErrNotExist) {
-				return err
-			}
-		}
-		entry, err := w.createFolder(folder, name, publicID)
+		entry, err := w.createFolder(folder, name)
 		if err != nil {
 			return err
 		}

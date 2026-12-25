@@ -80,14 +80,6 @@ Copy those four position fields into `message.anchor`. Set the offset to zero fo
 
 Coverage is `complete` for saved originals, `partial` for unfinished responses, `truncated` for verified legacy cuts and `unknown` when older display text cannot be verified. A search can return `incompleteHistory` even with no hits. Use `questionItemIds` to connect questions and answers. An unavailable attachment keeps its reference with `unavailable: true`.
 
-### Save a workflow as a skill
-
-Advertise `dev.claracode/skillDraft: true` alongside version 1. Use these methods only for user-selected workflows.
-
-1. Call `session/skill_draft` with `turnIds` from the open session. The selected turns need completed replies with original messages. The returned draft contains the source IDs, a stable `requestId`, `scope`, `name`, `description` and `instructions`. Previewing creates no skill. Discard the draft locally to cancel.
-2. Let the user edit the draft and choose `project` or `personal` scope. On confirmation, pass the edited object as `skillDraft` to `session/save_skill`. Keep the source IDs and request ID. New skills start disabled. If a response is lost, retry the same request ID to recover the saved `source` directory and `enabled` state.
-3. On a separate activation choice, call `session/skill_enabled` with the returned directory as `path` and the desired `enabled` boolean. Include the saved `requestId` to bind activation and retries to that exact draft. If the definition has changed, reopen the skill list. The next request refreshes the skill catalog.
-
 ### Approve or resume a plan
 
 Advertise `dev.claracode/planWorkflow` to receive saved input mode, pending proposal and last approved plan in history. Send the proposal turn ID in `_meta["dev.claracode/approvePlan"]` or the workflow ID in `_meta["dev.claracode/resumePlan"]`. These prompts can omit content blocks.

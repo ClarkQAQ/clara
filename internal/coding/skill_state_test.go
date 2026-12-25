@@ -80,6 +80,30 @@ func TestSkillDisablePersistsAndDoesNotFallBackToGlobal(t *testing.T) {
 	}
 }
 
+func TestLegacySkillActivation(t *testing.T) {
+	c, host := testHost(t, t.TempDir(), DemoModel{})
+	root := filepath.Join(host.Config.Home, "skills", "report")
+	const header = "---\nname: report\ndescription: |-\n  Export\n  ---\n  Review\nclara_request_id: "
+	writeTestFile(t, root, "SKILL.md", header+"original\n---\nInspect the report.")
+	skills, err := c.ManageSkills(t.Context())
+	if err != nil || len(skills) != 1 || skills[0].Enabled || skills[0].Description != "Export\n---\nReview" {
+		t.Fatalf("legacy definition: %+v, %v", skills, err)
+	}
+	for _, enabled := range []bool{true, false, true} {
+		if err := c.SetSkillEnabled(t.Context(), skills[0].Source, enabled); err != nil {
+			t.Fatal(err)
+		}
+		visible, err := c.Skills(t.Context())
+		if err != nil || (len(visible) == 1) != enabled {
+			t.Fatalf("enabled %t: %+v, %v", enabled, visible, err)
+		}
+	}
+	writeTestFile(t, root, "SKILL.md", header+"replacement\n---\nInspect the report.")
+	if visible, err := c.Skills(t.Context()); err != nil || len(visible) != 0 {
+		t.Fatalf("replacement inherited activation: %+v, %v", visible, err)
+	}
+}
+
 func TestConcurrentSkillPreferencesAndInvalidState(t *testing.T) {
 	c, _ := testHost(t, t.TempDir(), DemoModel{})
 	for _, name := range []string{"first", "second"} {

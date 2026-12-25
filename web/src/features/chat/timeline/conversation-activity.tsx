@@ -122,7 +122,7 @@ export function useConversationWorkspace() {
               if (item.latestReplySequence > observed) observedReplies.set(item.id, item.latestReplySequence)
               if (!previous.ready || item.locked || conversation.archived || item.id === active.current) continue
               const prior = old ? pendingItems(old) : []
-              const targets = pendingItems(item).filter(next => next.kind !== 'async' && !prior.some(last => matchesItem(next, last)))
+              const targets = pendingItems(item).filter(next => !prior.some(last => matchesItem(next, last)))
               const failedTurnId = item.failedTurnId && old?.failedTurnId !== item.failedTurnId ? item.failedTurnId : undefined
               const explicitReply = item.explicitReply && item.latestReplySequence > observed && item.latestReplySequence > item.readSequence
               if (targets.length || failedTurnId || explicitReply) replies.set(item.id, {...item, targets, failedTurnId, explicitReply})

@@ -2261,20 +2261,6 @@ Authorization: Bearer {{token}}
   "before": "0"
 }
 
-### GetWorkflowInputs
-# GetWorkflowInputs reads all visible instructions for a selected reply, independent of timeline pagination.
-# messageId (string) — Assistant message ID.
-# @name GetWorkflowInputs
-POST {{host}}/cloud.v1.CloudService/GetWorkflowInputs
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "messageId": "<messageId>"
-}
-
 ### SendMessage
 # SendMessage sends or queues a message in an ordinary conversation or adds it to an active turn.
 # id (string) — Target conversation ID.
@@ -2956,7 +2942,6 @@ Authorization: Bearer {{token}}
 # PutAutomation creates or updates an automation rule on the current account.
 # automation (cloud.v1.Automation) — Rule to save. Supply its ID when updating an existing rule.
 # imapPassword (string) — IMAP password. Required for a new rule or when changing the server, port, or username. For other edits, an empty value preserves the password.
-# draftId (string) — Stable creation key for a disabled scheduled workflow draft.
 # @name PutAutomation
 POST {{host}}/cloud.v1.CloudService/PutAutomation
 Content-Type: application/json
@@ -2976,8 +2961,7 @@ Authorization: Bearer {{token}}
       "expression": "<expression>"
     }
   },
-  "imapPassword": "<imapPassword>",
-  "draftId": "<draftId>"
+  "imapPassword": "<imapPassword>"
 }
 
 ### DeleteAutomation

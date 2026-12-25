@@ -62,7 +62,7 @@ func TestACPConversationSearchContextAndFold(t *testing.T) {
 	initialize, err := client.Initialize(ctx, sdk.InitializeRequest{
 		ProtocolVersion: sdk.ProtocolVersionNumber,
 		ClientCapabilities: sdk.ClientCapabilities{Meta: map[string]any{
-			wire.Capability: wire.Version, wire.MessageCapability: true, wire.PendingCapability: true, wire.SkillDraftCapability: true,
+			wire.Capability: wire.Version, wire.MessageCapability: true, wire.PendingCapability: true,
 		}},
 	})
 	if err != nil || initialize.AgentCapabilities.Meta[wire.Capability] != float64(wire.Version) ||
@@ -184,23 +184,6 @@ func TestACPConversationSearchContextAndFold(t *testing.T) {
 	if json.Unmarshal(data, &pending) != nil || pending.Plan || pending.Questions == nil || *pending.Questions != (wire.QuestionCounts{}) {
 		t.Fatalf("pending summary: %s", data)
 	}
-
-	workflow := req
-	workflow.TurnIDs = []string{match.TurnID}
-	var draft wire.SkillDraft
-	extension("session/skill_draft", workflow, &draft)
-	if !strings.Contains(draft.Instructions, first) || draft.RequestID == "" {
-		t.Fatalf("skill draft: %+v", draft)
-	}
-	draft.Name, draft.Scope = "remember-archive", "personal"
-	workflow.SkillDraft = &draft
-	var saved, repeated wire.SavedSkill
-	extension("session/save_skill", workflow, &saved)
-	extension("session/save_skill", workflow, &repeated)
-	if saved.Enabled || saved != repeated || saved.RequestID != draft.RequestID {
-		t.Fatalf("skill confirmation: %+v, %+v", saved, repeated)
-	}
-	extension("session/skill_enabled", wire.Request{SessionID: req.SessionID, Path: saved.Source, Enabled: new(true)}, nil)
 
 	for _, mode := range []sdk.SessionConfigValueId{"persistent", "ultra"} {
 		_, err := client.SetSessionConfigOption(ctx, sdk.SetSessionConfigOptionRequest{ValueId: &sdk.SetSessionConfigOptionValueId{

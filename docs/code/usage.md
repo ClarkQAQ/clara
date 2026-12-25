@@ -66,7 +66,8 @@ A group containing `request_user_input` ends the turn and pauses approved work w
 
 | To | Use |
 | --- | --- |
-| Choose an option or supply your own | ↑/↓, a number, or free text |
+| Choose an option and move to the next unanswered question | Press its number. Press Enter to send the completed group. |
+| Browse options or supply your own answer | ↑/↓ or free text. **None of the above** stays open for notes. |
 | Edit the note on an option | Tab to edit, Esc to clear |
 | Move between questions outside a text editor | ←/→ |
 | Accept or skip the current question | Enter or Ctrl+S |
@@ -145,13 +146,6 @@ The agent can use `message_search` in the current session or with `scope: "proje
 Type `$` at a word boundary, filter by name or description and press Enter or Tab to insert a skill. Shell variables such as `$HOME` stay literal. Arrow keys and Delete treat a mention as a unit. The agent reads the selected definition with `read_skill` and supporting files with `read_skill_resource`.
 
 Use **Enable/Disable Skills** in `/skills` to toggle entries with Space or Enter. Code saves the choice by canonical file path in `skills-state.json`. The nearest definition wins even when disabled. The next request refreshes discovery for the main agent, children and ACP. Toggling a definition leaves file access and previous messages unchanged. [Skill locations](configuration.md#rules-and-skills)
-
-### Create a skill from a successful workflow
-
-1. Open `/skills` and choose **Create from conversation**. Select one completed turn or use Space to mark several, then press Enter. Code uses the original visible requests and replies in conversation order. It needs complete replies from this branch. Attachments contribute filenames only.
-2. Use Tab to edit the name, description and instructions. Replace one-off details with reusable steps. The name must be a single directory name. The skill catalog accepts up to 80 bytes for a name and 1,024 bytes for a description.
-3. Press Enter to choose **Project** or **Personal** and review the preview. Esc returns to the previous step. Leaving the draft before confirmation creates no skill.
-4. Press Enter on the preview to save a disabled `SKILL.md` under the project's `.agents/skills/` or the Code home directory's `skills/`. Choose **Enable skill** to make it available or **Close** to keep it disabled. Saving again with the same request ID returns the existing skill and preserves its activation state, even if another definition now shadows it. If the saved definition is replaced before activation, reopen the skills list.
 
 ## Images
 

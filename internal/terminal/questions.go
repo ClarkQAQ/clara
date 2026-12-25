@@ -220,6 +220,20 @@ func (q *questionForm) footer(p *painter, margin string, width, limit int) []str
 	return footer
 }
 
+func (q *questionForm) advance(skipped bool) bool {
+	draft := &q.drafts[q.index]
+	draft.skipped, draft.answered = skipped, !skipped
+	for i := 1; i < len(q.drafts); i++ {
+		next := (q.index + i) % len(q.drafts)
+		if !q.drafts[next].answered && !q.drafts[next].skipped {
+			q.index = next
+			q.notesMode = false
+			return true
+		}
+	}
+	return false
+}
+
 func (q *questionForm) key(input key) bool {
 	draft := &q.drafts[q.index]
 	selected := draft.selected
@@ -260,15 +274,8 @@ func (q *questionForm) key(input key) bool {
 			q.validation = "Type an answer before submitting."
 			return false
 		}
-		draft.skipped = input.code == "ctrl-s"
-		draft.answered = !draft.skipped
-		for i := 1; i <= len(q.drafts); i++ {
-			next := (q.index + i) % len(q.drafts)
-			if !q.drafts[next].answered && !q.drafts[next].skipped {
-				q.index = next
-				q.notesMode = false
-				return false
-			}
+		if q.advance(input.code == "ctrl-s") {
+			return false
 		}
 		answers := make(map[string]string, len(q.drafts))
 		for i, item := range q.request.Items {
@@ -294,6 +301,9 @@ func (q *questionForm) key(input key) bool {
 			if n, err := strconv.Atoi(input.text); err == nil && n >= 1 && n <= len(options) {
 				draft.explicit = true
 				draft.selected = n - 1
+				if !strings.EqualFold(options[draft.selected].Label, noneOfTheAbove) {
+					q.advance(false)
+				}
 				break
 			}
 		}

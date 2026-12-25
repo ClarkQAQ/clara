@@ -36,7 +36,7 @@ func (h Host) ServeACP(ctx context.Context, input io.Reader, output io.Writer, v
 		Name: "clara-code", Version: version, LoadSession: true, Images: true, MCPHTTP: true,
 		Meta: map[string]any{
 			wire.Capability: wire.Version, wire.PlanCapability: true, wire.RuntimeCapability: true,
-			wire.QuestionCapability: true, wire.MessageCapability: true, wire.PendingCapability: true, wire.SkillDraftCapability: true,
+			wire.QuestionCapability: true, wire.MessageCapability: true, wire.PendingCapability: true,
 		},
 		Extension: func(ctx context.Context, method string, params json.RawMessage) (any, error) {
 			return h.acpExtension(ctx, server, &live, method, params)

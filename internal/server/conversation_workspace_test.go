@@ -5,7 +5,6 @@ import (
 	"log/slog"
 	"net/http/httptest"
 	"slices"
-	"strconv"
 	"testing"
 	"time"
 
@@ -642,11 +641,11 @@ func TestWorkspaceDecisionReplay(t *testing.T) {
 		if !proto.Equal(w, read()) {
 			t.Fatal("reconnecting changed pending work")
 		}
-		var legacy, now, later, unread []string
+		var waiting, now, later, unread []string
 		for _, item := range w.Entries {
 			a := item.Activity
 			if a.State == "waiting_for_input" {
-				legacy = append(legacy, a.Id)
+				waiting = append(waiting, a.Id)
 			}
 			if a.LatestReplySequence > a.ReadSequence {
 				unread = append(unread, a.Id)
@@ -664,60 +663,10 @@ func TestWorkspaceDecisionReplay(t *testing.T) {
 				later = append(later, a.Id)
 			}
 		}
-		if !slices.Equal(legacy, []string{ids["question"]}) || !slices.Equal(unread, []string{ids["reply"]}) ||
+		if !slices.Equal(waiting, []string{ids["question"]}) || !slices.Equal(unread, []string{ids["reply"]}) ||
 			!slices.Equal(later, []string{ids["question.async"]}) || len(now) != 2 ||
 			!slices.Contains(now, ids["plan"]) || !slices.Contains(now, ids["question"]) {
 			t.Fatalf("unexpected workspace: %v", w)
-		}
-		t.Logf("sidebar replay: %d chats, %d prior waiting indicators, %d actionable chats, %d deferred, %d unread. Simulated opens for immediate decisions: %d by full inspection, %d with pending links.", len(w.Entries), len(legacy), len(now), len(later), len(unread), len(w.Entries), len(now))
-	})
-}
-
-func TestWorkflowInputsAcrossTimelinePages(t *testing.T) {
-	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
-		fixture, client := testConversationStreams(t, db)
-		ctx := t.Context()
-		chat, err := fixture.app.Agents.Create(ctx, "one", "Workflow", false)
-		if err != nil {
-			t.Fatal(err)
-		}
-		other, err := fixture.app.Agents.Create(ctx, "one", "Other", false)
-		if err != nil {
-			t.Fatal(err)
-		}
-		testRun(db.Run, chat, "previous", run.StateCompleted, 1, 1).ExecX(ctx)
-		testRun(db.Run, chat, "workflow", run.StateCompleted, 2, 2).ExecX(ctx)
-		var rows []*ent.MessageCreate
-		add := func(id, turn, key, role, body string) {
-			rows = append(rows, db.Message.Create().SetConversationID(id).SetTurnID(turn).SetKey(key).
-				SetRole(role).SetBody(body).SetCreatedAt(2))
-		}
-		add(chat.ID, "previous", "prior", "user", "Other turn")
-		add(chat.ID, "workflow", "original", "user", "Export the report")
-		want := []string{"Export the report"}
-		for i := range timelinePageSize {
-			item := "Include row " + strconv.Itoa(i)
-			add(chat.ID, "workflow", "row-"+strconv.Itoa(i), "user", item)
-			want = append(want, item)
-		}
-		add(other.ID, "workflow", "unrelated", "user", "Other chat")
-		add(chat.ID, "workflow", "partial", "assistant", "Draft")
-		add(chat.ID, "workflow", "blank", "user", "  ")
-		add(chat.ID, "workflow", "correction", "channel", "Use CSV instead")
-		add(chat.ID, "workflow", "clarification", "clara", "Keep the headers")
-		add(chat.ID, "workflow", "answer", "assistant", "Done")
-		db.Message.CreateBulk(rows...).ExecX(ctx)
-		want = append(want, "Use CSV instead", "Keep the headers")
-		read := func(account, key string) (*connect.Response[v1.GetWorkflowInputsResponse], error) {
-			return client.GetWorkflowInputs(ctx, preferenceRequest(&v1.GetWorkflowInputsRequest{MessageId: key}, fixture.token[account]))
-		}
-		if result, err := read("one", "answer"); err != nil || !slices.Equal(result.Msg.Inputs, want) {
-			t.Fatalf("workflow inputs: %v, %v", result, err)
-		}
-		for account, key := range map[string]string{"two": "answer", "one": "original"} {
-			if result, err := read(account, key); err == nil && len(result.Msg.Inputs) != 0 {
-				t.Fatalf("unexpected inputs for %s reading %s: %v", account, key, result.Msg.Inputs)
-			}
 		}
 	})
 }

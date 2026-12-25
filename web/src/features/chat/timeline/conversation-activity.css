@@ -83,35 +83,9 @@
   gap: 8px;
 }
 
-.pending-chat small {
-  margin-inline-start: auto;
-  color: var(--muted);
-  white-space: nowrap;
-  font-size: .8rem;
-}
-
-
 .reply-notice-group {
   display: grid;
   gap: 4px;
   flex: 1;
   min-width: 0;
 }
-
-.pending-chat .sidebar-conversation-title {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-summary.pending-chat {
-  cursor: pointer;
-  list-style: none;
-}
-
-summary.pending-chat::-webkit-details-marker { display: none; }
-summary.pending-chat small { display: flex; align-items: center; gap: 2px; }
-summary.pending-chat small svg { width: 14px; height: 14px; }
-details[open] > summary.pending-chat small svg { transform: rotate(90deg); }
-.nav-row.pending-choice { padding-inline-start: 28px; }

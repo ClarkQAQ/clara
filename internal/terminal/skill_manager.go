@@ -18,7 +18,6 @@ type skillManager struct {
 func (a *app) skillsMenu() {
 	a.picker = &picker{kind: "skills", title: "Skills", items: []choice{
 		{id: "list", label: "List skills"}, {id: "toggle", label: "Enable/Disable Skills"},
-		{id: "create", label: "Create from conversation"},
 	}}
 }
 
@@ -54,12 +53,10 @@ func (a *app) handleSkillPicker(input key) bool {
 	}
 	if p.kind == "skills" {
 		switch input.code {
-		case "up":
-			p.selected = (p.selected + len(p.items) - 1) % len(p.items)
-		case "down":
-			p.selected = (p.selected + 1) % len(p.items)
+		case "up", "down":
+			p.selected = 1 - p.selected
 		case "text":
-			if input.text == "1" || input.text == "2" || input.text == "3" {
+			if input.text == "1" || input.text == "2" {
 				p.selected = int(input.text[0] - '1')
 				return a.handleSkillPicker(key{code: "enter"})
 			}
@@ -70,8 +67,6 @@ func (a *app) handleSkillPicker(input key) bool {
 				a.chooseSkill()
 			case "toggle":
 				a.manageSkills()
-			case "create":
-				a.workflowTurns(p, -1)
 			}
 		}
 		return false

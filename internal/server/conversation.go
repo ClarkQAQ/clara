@@ -2,11 +2,8 @@ package server
 
 import (
 	"context"
-	"strings"
 
 	ent "clara/ent/cloud"
-	"clara/ent/cloud/message"
-	"clara/ent/cloud/run"
 	"clara/internal/agent"
 	v1 "clara/internal/rpc/cloud/v1"
 	"connectrpc.com/connect"
@@ -106,42 +103,6 @@ func (s *Server) ControlPlan(ctx context.Context, req *connect.Request[v1.Contro
 	msg := req.Msg
 	plan, turn, err := s.Agents.ControlPlan(ctx, account.ID, msg.Id, msg.PlanId, msg.Action)
 	return response(&v1.ControlPlanResponse{Plan: asConversationPlan(plan), TurnId: turn}, s.rpcError(ctx, err))
-}
-
-func (s *Server) GetWorkflowInputs(ctx context.Context, req *connect.Request[v1.GetWorkflowInputsRequest]) (*connect.Response[v1.GetWorkflowInputsResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	result := &v1.GetWorkflowInputsResponse{}
-	err = s.Auth.DB.Read(ctx, func(tx *ent.Tx) error {
-		reply, err := tx.Message.Query().Where(message.KeyEQ(req.Msg.MessageId), message.RoleEQ("assistant"),
-			message.PlanProposalEQ(false), message.AttachmentIsNil(), message.BodyNEQ(""),
-			message.HasConversationWith(inConversationWorkspace(account.ID))).
-			Select(message.FieldConversationID, message.FieldTurnID).Only(ctx)
-		if err != nil {
-			return err
-		}
-		if _, err := tx.Run.Query().Where(run.IDEQ(reply.TurnID), run.ConversationIDEQ(reply.ConversationID),
-			run.StateEQ(run.StateCompleted)).OnlyID(ctx); err != nil {
-			return err
-		}
-		inputs, err := tx.Message.Query().Where(message.ConversationIDEQ(reply.ConversationID), message.TurnIDEQ(reply.TurnID),
-			message.RoleIn("user", "channel", "clara")).Order(ent.Asc(message.FieldID)).All(ctx)
-		if err != nil {
-			return err
-		}
-		if err := agent.RestoreComposerContent(ctx, tx.Client(), inputs); err != nil {
-			return err
-		}
-		for _, input := range inputs {
-			if text := asMessage(input).Text; strings.TrimSpace(text) != "" {
-				result.Inputs = append(result.Inputs, text)
-			}
-		}
-		return nil
-	})
-	return response(result, s.rpcError(ctx, err))
 }
 
 func (s *Server) SetMessageFeedback(ctx context.Context, req *connect.Request[v1.SetMessageFeedbackRequest]) (*connect.Response[v1.SetMessageFeedbackResponse], error) {

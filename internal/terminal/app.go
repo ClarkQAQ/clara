@@ -982,13 +982,7 @@ func (a *app) pane() layout {
 		if a.picker.kind == "skills" || a.picker.kind == "skill-toggle" {
 			return a.skillPickerLayout()
 		}
-		if a.picker.kind == "skill-edit" {
-			return a.skillEditLayout()
-		}
-		if a.picker.kind == "workflow" {
-			return layout{rows: a.workflowRows()}
-		}
-		if a.picker.kind == "diff" || a.picker.message != nil || a.picker.kind == "skill-preview" {
+		if a.picker.kind == "diff" || a.picker.message != nil {
 			return layout{rows: a.previewRows()}
 		}
 		if a.picker.kind == "rewind" {

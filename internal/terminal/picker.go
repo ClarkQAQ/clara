@@ -18,9 +18,6 @@ type picker struct {
 	previous               *picker
 	selection              appwire.Selection
 	skillState             *skillManager
-	chosen                 map[string]bool
-	edit                   *skillDraftEditor
-	savedSkill             *appwire.SavedSkill
 	history                *historySearch
 	matches                []appwire.SearchMatch
 	message                *appwire.MessagePage
@@ -80,21 +77,7 @@ func (a *app) handlePicker(input key) bool {
 	if p.kind == "skills" || p.kind == "skill-toggle" {
 		return a.handleSkillPicker(input)
 	}
-	if p.kind == "skill-edit" {
-		a.editSkill(input)
-		return false
-	}
-	if p.kind == "workflow" && input.code == "text" && input.text == " " {
-		if id := p.items[p.selected].id; id != "" {
-			if p.chosen[id] {
-				delete(p.chosen, id)
-			} else {
-				p.chosen[id] = true
-			}
-		}
-		return false
-	}
-	if p.message != nil || p.kind == "skill-preview" || p.kind == "rewind" || p.kind == "diff" || p.kind == checklistPicker {
+	if p.message != nil || p.kind == "rewind" || p.kind == "diff" || p.kind == checklistPicker {
 		return a.handleTranscriptPicker(input)
 	}
 	if input.code == "escape" || input.code == "ctrl-c" {
@@ -152,19 +135,6 @@ func (a *app) handlePicker(input key) bool {
 		switch p.kind {
 		case planPicker:
 			a.selectPlanAction(selected.id, p.preview)
-		case "workflow":
-			a.draftSkill(p, selected.id)
-		case "skill-scope":
-			a.previewSkill(p, selected.id)
-		case "skill-saved":
-			if selected.id != "" {
-				if err := a.conv.SetSavedSkillEnabled(a.ctx, selected.id, p.savedSkill.RequestID, true); err != nil {
-					a.notice(err)
-					break
-				}
-				a.skillMenu = skillMenu{}
-			}
-			a.picker = nil
 		case "search":
 			if p.selected == len(p.matches) {
 				a.searchConversations("")

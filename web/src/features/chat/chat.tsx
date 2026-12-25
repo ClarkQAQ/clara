@@ -135,7 +135,7 @@ export function Chat(props: ChatProps) {
     const root = scroll.current?.closest('.chat-layout')
     if (!root || root.closest('[inert]')) return
     let control: HTMLElement | null
-    if (target.kind === 'question' || target.kind === 'async') {
+    if (target.kind === 'question') {
       const sequence = BigInt(target.key)
       if (!pendingQuestionSequences.has(sequence)) return
       if (!questions.open.has(sequence)) {

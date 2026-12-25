@@ -9,7 +9,6 @@ const (
 	QuestionCapability    = Namespace + "questionGroups"
 	MessageCapability     = Namespace + "messageHistory"
 	PendingCapability     = Namespace + "pendingSummary"
-	SkillDraftCapability  = Namespace + "skillDraft"
 	QuestionGroup         = Namespace + "questionGroup"
 	QuestionResponse      = Namespace + "questionResponse"
 	PlanCapability        = Namespace + "planWorkflow"
@@ -205,10 +204,6 @@ type DiffPage struct {
 
 // Request contains the parameters shared by the Clara ACP extension methods.
 type Request struct {
-	RequestID   string              `json:"requestId,omitempty"`
-	TurnIDs     []string            `json:"turnIds,omitempty"`
-	SkillDraft  *SkillDraft         `json:"skillDraft,omitempty"`
-	Enabled     *bool               `json:"enabled,omitempty"`
 	Question    *QuestionSubmission `json:"question,omitempty"`
 	TaskID      string              `json:"taskId,omitempty"`
 	TaskBefore  int64               `json:"taskBefore,omitempty"`

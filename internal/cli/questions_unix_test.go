@@ -65,7 +65,7 @@ func TestQuotedQuestionGroupPTY(t *testing.T) {
 		p.await(t, mark, expect)
 	}
 	send("Ask me a group.\r", "Question 1/3")
-	send("2\r", "Question 2/3")
+	send("2", "Question 2/3")
 	send("\x13", "Question 3/3")
 	send("Custom reason", "Custom reason")
 	send("\x1b", "Plan mode")

@@ -233,9 +233,6 @@ func TestTruncatedReplyCoverage(t *testing.T) {
 	if err != nil || len(page.Matches) != 1 || page.Matches[0].Coverage != "partial" {
 		t.Fatalf("missing truncation marker: %+v, %v", page, err)
 	}
-	if _, err := c.DraftSkill(t.Context(), []string{run.ID}); err == nil {
-		t.Fatal("incomplete turn was eligible for a skill")
-	}
 }
 
 func TestArchiveExplicitPromptAndLegacyACPSearch(t *testing.T) {
