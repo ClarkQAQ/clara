@@ -79,7 +79,7 @@ func TestSubmittedFilesAreIndependentMessagesAndOneModelInput(t *testing.T) {
 	if !ok || !strings.Contains(part.Text, "Replying to the following message:\nsecond.txt\n\n\u8fd9\u4e00\u4efd") {
 		t.Fatalf("model received quote %q", part.Text)
 	}
-	hits, err := s.Search(ctx, "one", "second.txt")
+	hits, _, err := s.SearchMessages(ctx, "one", ConversationSearch{Query: "second.txt"})
 	if err != nil || len(hits) != 1 || hits[0].ID != rows[2].Key || hits[0].Attachment == nil || hits[0].Attachment.Name != "second.txt" {
 		t.Fatalf("file search = %+v, %v", hits, err)
 	}

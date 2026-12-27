@@ -830,22 +830,6 @@ func (s *ScopedStore) moveEntries(ctx context.Context, client *ent.Client, accou
 	return entries, nil
 }
 
-func (s *ScopedStore) Search(ctx context.Context, account, root, term string) ([]Entry, error) {
-	var entries []Entry
-	var cursor string
-	for {
-		page, next, err := s.SearchFiles(ctx, account, root, term, cursor, 0)
-		if err != nil {
-			return nil, err
-		}
-		entries = append(entries, page...)
-		if next == "" {
-			return entries, nil
-		}
-		cursor = next
-	}
-}
-
 type fileSearchCursor struct {
 	Key      string
 	Modified int64

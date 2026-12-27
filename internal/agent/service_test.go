@@ -152,11 +152,11 @@ func TestAccountClaraAndArchivedSearch(t *testing.T) {
 	if _, err := s.Update(ctx, "one", c.ID, nil, &archived, nil, true); err != nil {
 		t.Fatal(err)
 	}
-	hits, err := s.Search(ctx, "one", "needle")
+	hits, _, err := s.SearchMessages(ctx, "one", ConversationSearch{Query: "needle"})
 	if err != nil || len(hits) != 1 {
 		t.Fatalf("archived search: %v %v", hits, err)
 	}
-	if hits, err := s.Search(ctx, "two", "needle"); err != nil || len(hits) != 0 {
+	if hits, _, err := s.SearchMessages(ctx, "two", ConversationSearch{Query: "needle"}); err != nil || len(hits) != 0 {
 		t.Fatalf("cross account search: %v %v", hits, err)
 	}
 	if err := s.Delete(ctx, "one", c.ID, true); !errors.Is(err, ErrArchived) {
@@ -169,7 +169,7 @@ func TestAccountClaraAndArchivedSearch(t *testing.T) {
 	if err := s.Delete(ctx, "one", c.ID, true); err != nil {
 		t.Fatal(err)
 	}
-	if hits, err := s.Search(ctx, "one", "needle"); err != nil || len(hits) != 0 {
+	if hits, _, err := s.SearchMessages(ctx, "one", ConversationSearch{Query: "needle"}); err != nil || len(hits) != 0 {
 		t.Fatalf("deleted search: %v %v", hits, err)
 	}
 }
@@ -363,7 +363,7 @@ func TestClaraLifecycleAndModelSnapshot(t *testing.T) {
 	if err := control("reset"); err != nil {
 		t.Fatal(err)
 	}
-	hits, err := s.Search(ctx, "one", "pre-reset history")
+	hits, _, err := s.SearchMessages(ctx, "one", ConversationSearch{Query: "pre-reset history"})
 	if err != nil || len(hits) == 0 {
 		t.Fatalf("reset removed searchable history: %v, %v", hits, err)
 	}

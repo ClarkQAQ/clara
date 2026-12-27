@@ -95,9 +95,9 @@ func TestSearchConversations(t *testing.T) {
 					t.Fatalf("accepted invalid query or cursor: %v", err)
 				}
 			}
-			legacy, err := s.Search(ctx, "one", term)
-			if err != nil || len(legacy) != 50 || legacy[0].ID != "repeat-200" || legacy[49].ID != "repeat-151" {
-				t.Fatalf("ungrouped message search: %d matches, %v", len(legacy), err)
+			matches, nextPage, err := s.SearchMessages(ctx, "one", ConversationSearch{Query: term})
+			if err != nil || nextPage == "" || len(matches) != 50 || matches[0].ID != "repeat-200" || matches[49].ID != "repeat-151" {
+				t.Fatalf("ungrouped message search: %d matches, %v", len(matches), err)
 			}
 
 			search := s.conversationSearchTool("one", "exact")

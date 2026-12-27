@@ -54,11 +54,6 @@ type SearchHit struct {
 	Sequence, CreatedAt                                    int64
 }
 
-func (s *Service) Search(ctx context.Context, account, term string) ([]SearchHit, error) {
-	hits, _, err := s.SearchMessages(ctx, account, ConversationSearch{Query: term})
-	return hits, err
-}
-
 func (s *Service) SearchMessages(ctx context.Context, account string, in ConversationSearch) ([]SearchHit, string, error) {
 	term := strings.TrimSpace(in.Query)
 	if err := checkInputBytes(len(term), s.Blobs.Limits().SearchBytes, "search"); err != nil {

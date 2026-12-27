@@ -32,17 +32,18 @@ func TestFileSearchPaginationBeyondLegacyLimit(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	legacy, next, err := s.SearchFiles(ctx, "one", "/project", "report", "", 0)
-	if err != nil || len(legacy) != 500 || next == "" {
-		t.Fatalf("legacy search: %d rows, cursor %q, %v", len(legacy), next, err)
+	first, next, err := s.SearchFiles(ctx, "one", "/project", "report", "", 0)
+	if err != nil || len(first) != 500 || next == "" {
+		t.Fatalf("default search: %d rows, cursor %q, %v", len(first), next, err)
 	}
 	end, next, err := s.SearchFiles(ctx, "one", "/project", "report", next, 0)
 	if err != nil || len(end) != count-500 || next != "" || end[0].Path != want[500] {
 		t.Fatalf("default continuation: %d rows, cursor %q, %v", len(end), next, err)
 	}
-	all, err := s.Search(ctx, "one", "/project", "report")
-	if err != nil || len(all) != count || all[count-1].Path != want[count-1] {
-		t.Fatalf("all results: %d rows, %v", len(all), err)
+	for i, entry := range append(first, end...) {
+		if entry.Path != want[i] {
+			t.Fatalf("default result %d = %q, want %q", i, entry.Path, want[i])
+		}
 	}
 	cursor := ""
 	for offset, limit := 0, 3; offset < count; limit = 20 {
@@ -79,14 +80,14 @@ func TestFileSearchDirectoryAndBytePaths(t *testing.T) {
 		}
 	}
 	for _, term := range []string{"", "report"} {
-		legacy, err := s.Search(ctx, "one", "/project", term)
-		if err != nil || len(legacy) == 0 {
-			t.Fatalf("legacy %q search: %+v, %v", term, legacy, err)
+		first, rest, err := s.SearchFiles(ctx, "one", "/project", term, "", 0)
+		if err != nil || rest != "" || len(first) == 0 {
+			t.Fatalf("default %q search: %+v, %v", term, first, err)
 		}
 		var cursor string
-		for i, want := range legacy {
+		for i, want := range first {
 			page, next, err := s.SearchFiles(ctx, "one", "/project", term, cursor, 1)
-			if err != nil || len(page) != 1 || page[0].Path != want.Path || (next == "") != (i == len(legacy)-1) {
+			if err != nil || len(page) != 1 || page[0].Path != want.Path || (next == "") != (i == len(first)-1) {
 				t.Fatalf("page %d for %q: %+v, %q, %v", i, term, page, next, err)
 			}
 			cursor = next

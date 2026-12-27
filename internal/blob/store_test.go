@@ -114,8 +114,8 @@ func TestOrdinaryPathsPreserveBytesAndRenameKeepsIDs(t *testing.T) {
 	if err != nil || len(entries) != 2 || entries[0].Path != root+"/nested" || entries[1].Path != name {
 		t.Fatalf("list: %+v %v", entries, err)
 	}
-	results, err := store.Search(ctx, "one", root, "\xffREPORT")
-	if err != nil || len(results) != 1 || results[0].Path != name {
+	results, cursor, err := store.SearchFiles(ctx, "one", root, "\xffREPORT", "", 0)
+	if err != nil || cursor != "" || len(results) != 1 || results[0].Path != name {
 		t.Fatalf("search: %+v %v", results, err)
 	}
 	getID := func(path string) int64 {

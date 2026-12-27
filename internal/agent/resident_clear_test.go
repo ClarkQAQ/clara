@@ -161,7 +161,7 @@ func checkClearClaraMessages(t *testing.T, s *Service) {
 	if err != nil || len(remaining) != 0 {
 		t.Fatalf("references after clear = %v, %v", remaining, err)
 	}
-	if hits, err := s.Search(ctx, "one", "old conversation needle"); err != nil || len(hits) != 0 {
+	if hits, _, err := s.SearchMessages(ctx, "one", ConversationSearch{Query: "old conversation needle"}); err != nil || len(hits) != 0 {
 		t.Fatalf("search after clear = %v, %v", hits, err)
 	}
 	if result, err := s.Submit(ctx, "one", chat.ID, input); err != nil || result.MessageID != web.MessageID || result.Status != string(submission.StatusRemoved) {
