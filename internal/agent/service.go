@@ -572,6 +572,7 @@ func (s *Service) Send(ctx context.Context, account, conversation, text, reply, 
 }
 
 type MessageAttachment struct {
+	LinkID     string              `json:"-"`
 	Path       string              `json:"path"`
 	Name       string              `json:"name"`
 	SourcePath string              `json:"source_path,omitempty"`

@@ -130,6 +130,9 @@ func open(ctx context.Context, cfg Config, initialize, server bool) (*Store, err
 		if err := store.Schema.Create(ctx); err != nil {
 			return nil, fmt.Errorf("initialize Ent schema: %w", err)
 		}
+		if err := store.backfillBranchGroups(ctx); err != nil {
+			return nil, fmt.Errorf("initialize branch message groups: %w", err)
+		}
 		if err := store.seed(ctx); err != nil {
 			return nil, fmt.Errorf("initialize database defaults: %w", err)
 		}

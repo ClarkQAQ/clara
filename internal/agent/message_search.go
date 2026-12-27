@@ -17,6 +17,7 @@ import (
 	"clara/internal/agentfs"
 	"clara/internal/blob"
 	"clara/internal/channel/wire"
+	store "clara/internal/store/cloud"
 	"clara/pkg/tool"
 	entsql "entgo.io/ent/dialect/sql"
 )
@@ -338,7 +339,7 @@ func recallFeedbackDates(ctx context.Context, client *ent.Client, rows []*ent.Me
 }
 
 func visibleSearchAttachment() predicate.Message {
-	return message.Or(message.AttachmentIsNil(), withoutUndeliveredSubmission())
+	return message.Or(message.AttachmentIsNil(), store.WithoutUndeliveredSubmission())
 }
 
 func recallRows(ctx context.Context, client *ent.Client, account, scope string, temporary bool, in MessageSearch, modelRefs bool) ([]*ent.Message, error) {

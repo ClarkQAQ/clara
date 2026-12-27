@@ -11375,6 +11375,10 @@
         "sendType": {
           "type": "string",
           "description": "Optional display intent. A sticker is rendered inline in the message."
+        },
+        "linkId": {
+          "type": "string",
+          "description": "Original attachment: target in inherited Markdown. Use the message ID when empty."
         }
       },
       "description": "A workspace file or folder associated with a message."
@@ -12380,7 +12384,7 @@
             "type": "object",
             "$ref": "#/definitions/v1TurnFiles"
           },
-          "description": "Turn file index used to resolve attachment: links in message text."
+          "description": "Turn files and inherited message groups, including groups without files."
         },
         "branchAfterMessageSequence": {
           "type": "string",
@@ -17949,7 +17953,7 @@
       "properties": {
         "groupId": {
           "type": "string",
-          "description": "Stable ID of the file message group."
+          "description": "Turn ID or stable display group ID local to this conversation."
         },
         "messages": {
           "type": "array",
@@ -17957,17 +17961,17 @@
             "type": "object",
             "$ref": "#/definitions/v1ChatMessage"
           },
-          "description": "Messages in the file group."
+          "description": "All assistant file messages in this group, including files outside the requested page."
         },
         "messageIds": {
           "type": "array",
           "items": {
             "type": "string"
           },
-          "description": "Message IDs in the file group."
+          "description": "Inherited members on this page. Live messages use their own turn ID."
         }
       },
-      "description": "Turn file messages used to resolve links in message text. Each file message is displayed separately."
+      "description": "Files for a real turn or inherited display group. Each file message is displayed separately."
     },
     "v1TurnInputEdit": {
       "type": "object",

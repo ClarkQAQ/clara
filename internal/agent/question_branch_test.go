@@ -13,8 +13,11 @@ import (
 )
 
 func TestBranchAtQuestion(t *testing.T) {
+	forEachBranchDatabase(t, checkBranchAtQuestion)
+}
+
+func checkBranchAtQuestion(t *testing.T, s *Service) {
 	ctx := t.Context()
-	s := testService(t)
 	chat := ordinaryTest(t, s)
 	const prompt = "QUESTION_UI_TEST SYNC"
 	submitTest(t, s, chat.ID, prompt, "steer")
@@ -51,6 +54,10 @@ func TestBranchAtQuestion(t *testing.T) {
 			t.Fatalf("incorrect history at question: %s", seed)
 		}
 		countTest(t, 0, s.DB.QuestionWait.Query().Where(questionwait.ConversationIDEQ(c.ID)))
+		rows := s.DB.Message.Query().Where(message.ConversationIDEQ(c.ID)).AllX(ctx)
+		if len(rows) != 2 || rows[0].DisplayGroupID == "" || rows[0].DisplayGroupID != rows[1].DisplayGroupID {
+			t.Fatalf("question and input must share an inherited group: %v", rows)
+		}
 	}
 	for _, fallback := range []bool{false, true} {
 		if fallback {

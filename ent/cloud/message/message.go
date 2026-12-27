@@ -20,6 +20,10 @@ const (
 	FieldConversationID = "conversation_id"
 	// FieldTurnID holds the string denoting the turn_id field in the database.
 	FieldTurnID = "turn_id"
+	// FieldDisplayGroupID holds the string denoting the display_group_id field in the database.
+	FieldDisplayGroupID = "display_group_id"
+	// FieldAttachmentLinkID holds the string denoting the attachment_link_id field in the database.
+	FieldAttachmentLinkID = "attachment_link_id"
 	// FieldRole holds the string denoting the role field in the database.
 	FieldRole = "role"
 	// FieldBody holds the string denoting the body field in the database.
@@ -133,6 +137,8 @@ var Columns = []string{
 	FieldKey,
 	FieldConversationID,
 	FieldTurnID,
+	FieldDisplayGroupID,
+	FieldAttachmentLinkID,
 	FieldRole,
 	FieldBody,
 	FieldComposerContent,
@@ -223,6 +229,16 @@ func ByConversationID(opts ...sql.OrderTermOption) OrderOption {
 // ByTurnID orders the results by the turn_id field.
 func ByTurnID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldTurnID, opts...).ToFunc()
+}
+
+// ByDisplayGroupID orders the results by the display_group_id field.
+func ByDisplayGroupID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDisplayGroupID, opts...).ToFunc()
+}
+
+// ByAttachmentLinkID orders the results by the attachment_link_id field.
+func ByAttachmentLinkID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAttachmentLinkID, opts...).ToFunc()
 }
 
 // ByRole orders the results by the role field.

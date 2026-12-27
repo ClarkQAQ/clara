@@ -52288,6 +52288,8 @@ type MessageMutation struct {
 	id                             *int64
 	key                            *string
 	turn_id                        *string
+	display_group_id               *string
+	attachment_link_id             *string
 	role                           *string
 	body                           *string
 	composer_content               **composer.Content
@@ -52549,6 +52551,104 @@ func (m *MessageMutation) OldTurnID(ctx context.Context) (v string, err error) {
 // ResetTurnID resets all changes to the "turn_id" field.
 func (m *MessageMutation) ResetTurnID() {
 	m.turn_id = nil
+}
+
+// SetDisplayGroupID sets the "display_group_id" field.
+func (m *MessageMutation) SetDisplayGroupID(s string) {
+	m.display_group_id = &s
+}
+
+// DisplayGroupID returns the value of the "display_group_id" field in the mutation.
+func (m *MessageMutation) DisplayGroupID() (r string, exists bool) {
+	v := m.display_group_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDisplayGroupID returns the old "display_group_id" field's value of the Message entity.
+// If the Message object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MessageMutation) OldDisplayGroupID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDisplayGroupID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDisplayGroupID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDisplayGroupID: %w", err)
+	}
+	return oldValue.DisplayGroupID, nil
+}
+
+// ClearDisplayGroupID clears the value of the "display_group_id" field.
+func (m *MessageMutation) ClearDisplayGroupID() {
+	m.display_group_id = nil
+	m.clearedFields[message.FieldDisplayGroupID] = struct{}{}
+}
+
+// DisplayGroupIDCleared returns if the "display_group_id" field was cleared in this mutation.
+func (m *MessageMutation) DisplayGroupIDCleared() bool {
+	_, ok := m.clearedFields[message.FieldDisplayGroupID]
+	return ok
+}
+
+// ResetDisplayGroupID resets all changes to the "display_group_id" field.
+func (m *MessageMutation) ResetDisplayGroupID() {
+	m.display_group_id = nil
+	delete(m.clearedFields, message.FieldDisplayGroupID)
+}
+
+// SetAttachmentLinkID sets the "attachment_link_id" field.
+func (m *MessageMutation) SetAttachmentLinkID(s string) {
+	m.attachment_link_id = &s
+}
+
+// AttachmentLinkID returns the value of the "attachment_link_id" field in the mutation.
+func (m *MessageMutation) AttachmentLinkID() (r string, exists bool) {
+	v := m.attachment_link_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAttachmentLinkID returns the old "attachment_link_id" field's value of the Message entity.
+// If the Message object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MessageMutation) OldAttachmentLinkID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAttachmentLinkID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAttachmentLinkID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAttachmentLinkID: %w", err)
+	}
+	return oldValue.AttachmentLinkID, nil
+}
+
+// ClearAttachmentLinkID clears the value of the "attachment_link_id" field.
+func (m *MessageMutation) ClearAttachmentLinkID() {
+	m.attachment_link_id = nil
+	m.clearedFields[message.FieldAttachmentLinkID] = struct{}{}
+}
+
+// AttachmentLinkIDCleared returns if the "attachment_link_id" field was cleared in this mutation.
+func (m *MessageMutation) AttachmentLinkIDCleared() bool {
+	_, ok := m.clearedFields[message.FieldAttachmentLinkID]
+	return ok
+}
+
+// ResetAttachmentLinkID resets all changes to the "attachment_link_id" field.
+func (m *MessageMutation) ResetAttachmentLinkID() {
+	m.attachment_link_id = nil
+	delete(m.clearedFields, message.FieldAttachmentLinkID)
 }
 
 // SetRole sets the "role" field.
@@ -53921,7 +54021,7 @@ func (m *MessageMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *MessageMutation) Fields() []string {
-	fields := make([]string, 0, 27)
+	fields := make([]string, 0, 29)
 	if m.key != nil {
 		fields = append(fields, message.FieldKey)
 	}
@@ -53930,6 +54030,12 @@ func (m *MessageMutation) Fields() []string {
 	}
 	if m.turn_id != nil {
 		fields = append(fields, message.FieldTurnID)
+	}
+	if m.display_group_id != nil {
+		fields = append(fields, message.FieldDisplayGroupID)
+	}
+	if m.attachment_link_id != nil {
+		fields = append(fields, message.FieldAttachmentLinkID)
 	}
 	if m.role != nil {
 		fields = append(fields, message.FieldRole)
@@ -54017,6 +54123,10 @@ func (m *MessageMutation) Field(name string) (ent.Value, bool) {
 		return m.ConversationID()
 	case message.FieldTurnID:
 		return m.TurnID()
+	case message.FieldDisplayGroupID:
+		return m.DisplayGroupID()
+	case message.FieldAttachmentLinkID:
+		return m.AttachmentLinkID()
 	case message.FieldRole:
 		return m.Role()
 	case message.FieldBody:
@@ -54080,6 +54190,10 @@ func (m *MessageMutation) OldField(ctx context.Context, name string) (ent.Value,
 		return m.OldConversationID(ctx)
 	case message.FieldTurnID:
 		return m.OldTurnID(ctx)
+	case message.FieldDisplayGroupID:
+		return m.OldDisplayGroupID(ctx)
+	case message.FieldAttachmentLinkID:
+		return m.OldAttachmentLinkID(ctx)
 	case message.FieldRole:
 		return m.OldRole(ctx)
 	case message.FieldBody:
@@ -54157,6 +54271,20 @@ func (m *MessageMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetTurnID(v)
+		return nil
+	case message.FieldDisplayGroupID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDisplayGroupID(v)
+		return nil
+	case message.FieldAttachmentLinkID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAttachmentLinkID(v)
 		return nil
 	case message.FieldRole:
 		v, ok := value.(string)
@@ -54395,6 +54523,12 @@ func (m *MessageMutation) AddField(name string, value ent.Value) error {
 // mutation.
 func (m *MessageMutation) ClearedFields() []string {
 	var fields []string
+	if m.FieldCleared(message.FieldDisplayGroupID) {
+		fields = append(fields, message.FieldDisplayGroupID)
+	}
+	if m.FieldCleared(message.FieldAttachmentLinkID) {
+		fields = append(fields, message.FieldAttachmentLinkID)
+	}
 	if m.FieldCleared(message.FieldComposerContent) {
 		fields = append(fields, message.FieldComposerContent)
 	}
@@ -54433,6 +54567,12 @@ func (m *MessageMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *MessageMutation) ClearField(name string) error {
 	switch name {
+	case message.FieldDisplayGroupID:
+		m.ClearDisplayGroupID()
+		return nil
+	case message.FieldAttachmentLinkID:
+		m.ClearAttachmentLinkID()
+		return nil
 	case message.FieldComposerContent:
 		m.ClearComposerContent()
 		return nil
@@ -54473,6 +54613,12 @@ func (m *MessageMutation) ResetField(name string) error {
 		return nil
 	case message.FieldTurnID:
 		m.ResetTurnID()
+		return nil
+	case message.FieldDisplayGroupID:
+		m.ResetDisplayGroupID()
+		return nil
+	case message.FieldAttachmentLinkID:
+		m.ResetAttachmentLinkID()
 		return nil
 	case message.FieldRole:
 		m.ResetRole()

@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"slices"
@@ -11,7 +12,6 @@ import (
 	conv "clara/ent/cloud/conversation"
 	"clara/ent/cloud/event"
 	"clara/ent/cloud/message"
-	"clara/ent/cloud/predicate"
 	"clara/ent/cloud/run"
 	"clara/ent/cloud/submission"
 	"clara/internal/blob"
@@ -230,6 +230,7 @@ func (s *Service) BranchWithTitlePrefix(ctx context.Context, account, conversati
 		if question {
 			// Branches inherit visible messages, not the source turn's question wait.
 			if err := tx.Message.Create().SetKey(branchMessageKey(key, point.Key)).SetConversationID(key).SetTurnID("").
+				SetDisplayGroupID(branchDisplayGroup(key, point)).
 				SetRole("assistant").SetBody(point.Body).SetCreatedAt(point.CreatedAt).Exec(ctx); err != nil {
 				return err
 			}
@@ -333,7 +334,7 @@ func branchHistory(ctx context.Context, tx *ent.Tx, point *ent.Message, root str
 }
 
 func branchMessages(client *ent.Client, conversation string, through int64) *ent.MessageQuery {
-	query := client.Message.Query().Where(message.ConversationIDEQ(conversation), withoutUndeliveredSubmission())
+	query := client.Message.Query().Where(message.ConversationIDEQ(conversation), store.WithoutUndeliveredSubmission())
 	if through != 0 {
 		query.Where(message.IDLTE(through))
 	}
@@ -384,6 +385,9 @@ func (s *Service) copyBranchMessages(ctx context.Context, tx *ent.Tx, branch *en
 		if err := RestoreComposerContent(ctx, tx.Client(), rows); err != nil {
 			return err
 		}
+		if err := RestoreInputGroups(ctx, tx, source, rows); err != nil {
+			return err
+		}
 		batch := make([]*ent.MessageCreate, 0, len(rows))
 		for _, row := range rows {
 			key := branchMessageKey(branch.ID, row.Key)
@@ -410,6 +414,7 @@ func (s *Service) copyBranchMessages(ctx context.Context, tx *ent.Tx, branch *en
 				return err
 			}
 			create := tx.Message.Create().SetKey(key).SetConversationID(branch.ID).SetTurnID("").
+				SetDisplayGroupID(branchDisplayGroup(branch.ID, row)).
 				SetRole(row.Role).SetBody(row.Body).SetComposerContent(row.ComposerContent).SetReplyTo(reply).SetQuestionQuote(row.QuestionQuote).SetQuestionReplies(row.QuestionReplies).
 				SetAttachments(row.Attachments).SetKnowledgeReferences(row.KnowledgeReferences).SetKnowledgeContext(row.KnowledgeContext).SetCreatedAt(row.CreatedAt).SetPlanProposal(row.PlanProposal).
 				SetSourceAgentID(row.SourceAgentID).SetSourceName(row.SourceName).
@@ -425,6 +430,9 @@ func (s *Service) copyBranchMessages(ctx context.Context, tx *ent.Tx, branch *en
 			}
 			if len(row.Attachment) != 0 {
 				create.SetAttachment(row.Attachment)
+				if row.Role == "assistant" {
+					create.SetAttachmentLinkID(cmp.Or(row.AttachmentLinkID, row.Key))
+				}
 			}
 			batch = append(batch, create)
 		}
@@ -500,17 +508,6 @@ func (s *Service) referenceBranchFiles(ctx context.Context, tx *ent.Tx, branch *
 		}
 	}
 	return nil
-}
-
-func withoutUndeliveredSubmission() predicate.Message {
-	return func(selector *entsql.Selector) {
-		item := entsql.Table(submission.Table)
-		invisible := entsql.Dialect(selector.Dialect()).Select(item.C(submission.FieldID)).From(item).
-			Where(entsql.And(entsql.Or(entsql.ColumnsEQ(item.C(submission.FieldKey), selector.C(message.FieldKey)),
-				entsql.ColumnsEQ(item.C(submission.FieldKey), selector.C(message.FieldSendKey))),
-				entsql.NEQ(item.C(submission.FieldStatus), submission.StatusDelivered)))
-		selector.Where(entsql.NotExists(invisible))
-	}
 }
 
 func historyMessageBody(ctx context.Context, client *ent.Client, value *ent.Message, root string) (string, error) {

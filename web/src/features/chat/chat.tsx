@@ -44,8 +44,7 @@ export function Chat(props: ChatProps) {
   const timeline = useTimeline(conversation.id, !conversation.clara, conversation.clara, subscribeTimeline, onTitle, conversation.clara ? face.receive : undefined)
   const {messages: timelineMessages, turns, events, pendingQuestions, contextOperations, online, missing, hasOlder, paging,
     loadOlder, queue, setQueue, plan: approvedPlan, pendingPlan, editableInput, heartbeatRunning, oldestSequence,
-    historyLoadFailed, refreshTimeline, connectionEpoch, retryTurnId, retryMessageId, timelineRevision, turnFiles,
-    branchAfterMessageSequence = conversation.branchAfterMessageSequence} = timeline
+    historyLoadFailed, refreshTimeline, connectionEpoch, retryTurnId, retryMessageId, timelineRevision, turnFiles} = timeline
   useFaceCompletion(turns, connectionEpoch, faceVisible && online, face.complete)
   const messages = useMemo(() => conversation.clara
     ? timelineMessages.filter(message => message.role !== 'callback' && !message.callback)
@@ -65,8 +64,8 @@ export function Chat(props: ChatProps) {
     for (const group of turnFiles) {
       for (const id of group.messageIds) knownGroups.set(id, group.groupId)
     }
-    return buildAgentTurnGroups(messages, branchAfterMessageSequence, knownGroups, events)
-  }, [conversation.clara, branchAfterMessageSequence, messages, turnFiles, events])
+    return buildAgentTurnGroups(messages, knownGroups, events)
+  }, [conversation.clara, messages, turnFiles, events])
   const turnNavigation = turnGroups && turnGroups.entries.length > 3 ? turnGroups.entries : undefined
   const [turnTarget, setTurnTarget] = useState<string>()
   const turnTargetTimer = useRef<number>(undefined)

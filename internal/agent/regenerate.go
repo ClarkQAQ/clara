@@ -128,7 +128,7 @@ func latestRetryTarget(ctx context.Context, client *ent.Client, conversation *en
 	if err != nil {
 		return retryTarget{}, err
 	}
-	if reply.TurnID != "" || reply.Role != "assistant" || reply.ID > conversation.BranchAfterMessageSequence {
+	if reply.TurnID != "" || reply.DisplayGroupID == "" || reply.Role != "assistant" || reply.ID > conversation.BranchAfterMessageSequence {
 		return retryTarget{}, nil
 	}
 	queued, err := client.Submission.Query().Where(queuedSubmissions(conversation.ID)...).Exist(ctx)
@@ -145,7 +145,8 @@ func latestRetryTarget(ctx context.Context, client *ent.Client, conversation *en
 		return retryTarget{}, err
 	}
 	inputs, err := client.Message.Query().Where(message.ConversationIDEQ(conversation.ID), message.TurnIDEQ(""),
-		message.IDGT(boundary), message.IDLT(reply.ID), message.RoleIn("user", "channel", "clara"), message.SendKeyEQ("")).
+		message.DisplayGroupIDEQ(reply.DisplayGroupID), message.IDGT(boundary), message.IDLT(reply.ID),
+		message.RoleIn("user", "channel", "clara"), message.SendKeyEQ("")).
 		Order(ent.Asc(message.FieldID)).All(ctx)
 	return retryTarget{reply: reply, input: inputs}, err
 }
@@ -338,7 +339,7 @@ func (s *Service) replaceReply(ctx context.Context, tx *ent.Tx, chat *ent.Conver
 	}
 	for _, input := range target.input {
 		if err := tx.Message.Update().Where(message.ConversationIDEQ(conversation), messageBatchRows(input.Key)).
-			SetTurnID(replacement).Exec(ctx); err != nil {
+			SetTurnID(replacement).ClearDisplayGroupID().Exec(ctx); err != nil {
 			return "", err
 		}
 		if err := addRunInput(ctx, tx, input, replacement); err != nil {
@@ -394,7 +395,7 @@ func (s *Service) retryHistory(ctx context.Context, tx *ent.Tx, conversation *en
 	}
 	root := workspaceRoot(project)
 	prefix := message.IDLT(target.input[0].ID)
-	query := tx.Message.Query().Where(message.ConversationIDEQ(conversation.ID), conversationalMessage(), withoutUndeliveredSubmission())
+	query := tx.Message.Query().Where(message.ConversationIDEQ(conversation.ID), conversationalMessage(), store.WithoutUndeliveredSubmission())
 	if target.run != nil {
 		prefix = message.Or(prefix, earlierRunMessage(target.run.Sequence))
 		query.Where(message.TurnIDNEQ(target.run.ID))
@@ -425,13 +426,9 @@ func discardRetryOutput(ctx context.Context, tx *ent.Tx, conversation string, ta
 		}
 	}
 	if target.run == nil {
-		boundary, err := inheritedInputBoundary(ctx, tx.Client(), target.reply)
-		if err != nil {
-			return err
-		}
 		filter := message.And(message.ConversationIDEQ(conversation), message.TurnIDEQ(""),
-			message.Or(message.IDEQ(target.reply.ID), message.And(message.IDGT(boundary),
-				message.Or(message.RoleEQ("attachment"), message.And(message.RoleEQ("assistant"), message.AttachmentNotNil())))))
+			message.DisplayGroupIDEQ(target.reply.DisplayGroupID), message.IDGT(target.input[0].ID),
+			message.Or(message.IDEQ(target.reply.ID), message.RoleEQ("attachment"), message.And(message.RoleEQ("assistant"), message.AttachmentNotNil())))
 		if err := discardRetryMessages(ctx, tx, conversation, filter); err != nil {
 			return err
 		}
@@ -439,7 +436,7 @@ func discardRetryOutput(ctx context.Context, tx *ent.Tx, conversation string, ta
 			contextoperation.AfterMessageSequenceGTE(target.reply.ID)).Exec(ctx); err != nil {
 			return err
 		}
-		_, err = updateBranchBoundary(ctx, tx, conversation)
+		_, err := updateBranchBoundary(ctx, tx, conversation)
 		return err
 	}
 

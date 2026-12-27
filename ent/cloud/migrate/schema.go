@@ -2085,6 +2085,8 @@ var (
 		{Name: "sequence", Type: field.TypeInt64, Increment: true},
 		{Name: "key", Type: field.TypeString},
 		{Name: "turn_id", Type: field.TypeString},
+		{Name: "display_group_id", Type: field.TypeString, Nullable: true},
+		{Name: "attachment_link_id", Type: field.TypeString, Nullable: true},
 		{Name: "role", Type: field.TypeString},
 		{Name: "body", Type: field.TypeString},
 		{Name: "composer_content", Type: field.TypeJSON, Nullable: true},
@@ -2119,7 +2121,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "messages_conversations_messages",
-				Columns:    []*schema.Column{MessagesColumns[27]},
+				Columns:    []*schema.Column{MessagesColumns[29]},
 				RefColumns: []*schema.Column{ConversationsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -2128,15 +2130,23 @@ var (
 			{
 				Name:    "messages_conversation_turn_files",
 				Unique:  false,
-				Columns: []*schema.Column{MessagesColumns[27], MessagesColumns[2], MessagesColumns[0]},
+				Columns: []*schema.Column{MessagesColumns[29], MessagesColumns[2], MessagesColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "role IN ('attachment', 'assistant')",
 				},
 			},
 			{
+				Name:    "messages_branch_files",
+				Unique:  false,
+				Columns: []*schema.Column{MessagesColumns[29], MessagesColumns[3], MessagesColumns[0]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "display_group_id IS NOT NULL AND attachment IS NOT NULL",
+				},
+			},
+			{
 				Name:    "sidebar_assistant_replies",
 				Unique:  false,
-				Columns: []*schema.Column{MessagesColumns[27], MessagesColumns[0]},
+				Columns: []*schema.Column{MessagesColumns[29], MessagesColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					DescColumns: map[string]bool{
 						MessagesColumns[0].Name: true,
@@ -2147,17 +2157,17 @@ var (
 			{
 				Name:    "message_channel",
 				Unique:  false,
-				Columns: []*schema.Column{MessagesColumns[27], MessagesColumns[15], MessagesColumns[0]},
+				Columns: []*schema.Column{MessagesColumns[29], MessagesColumns[17], MessagesColumns[0]},
 			},
 			{
 				Name:    "messages_conversation",
 				Unique:  false,
-				Columns: []*schema.Column{MessagesColumns[27], MessagesColumns[0]},
+				Columns: []*schema.Column{MessagesColumns[29], MessagesColumns[0]},
 			},
 			{
 				Name:    "messages_send",
 				Unique:  false,
-				Columns: []*schema.Column{MessagesColumns[10], MessagesColumns[27], MessagesColumns[0]},
+				Columns: []*schema.Column{MessagesColumns[12], MessagesColumns[29], MessagesColumns[0]},
 			},
 			{
 				Name:    "message_key",

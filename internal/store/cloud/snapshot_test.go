@@ -42,8 +42,9 @@ func TestInstallationSnapshot(t *testing.T) {
 	}
 	ctx := t.Context()
 	cfg := Config{DataRoot: dst}
-	before := snapshotContents(t, ctx, dst)
-	for range 2 {
+	layout := make(map[string][]string)
+	before := snapshotContents(t, ctx, dst, layout)
+	for pass := range 2 {
 		store, err := Initialize(ctx, cfg)
 		if err != nil {
 			t.Fatal(err)
@@ -55,13 +56,18 @@ func TestInstallationSnapshot(t *testing.T) {
 		if err := store.Close(); err != nil {
 			t.Fatal(err)
 		}
-	}
-	after := snapshotContents(t, ctx, dst)
-	if !maps.Equal(before, after) {
-		for name, original := range before {
-			if after[name] != original {
-				t.Errorf("table %s changed after initialization of the installation snapshot", name)
+		after := snapshotContents(t, ctx, dst, layout)
+		if !maps.Equal(before, after) {
+			for name, original := range before {
+				if after[name] != original {
+					t.Errorf("table %s changed during initialization %d", name, pass+1)
+				}
 			}
+		}
+		if pass == 0 {
+			// Include the newly populated columns in the restart comparison.
+			clear(layout)
+			before = snapshotContents(t, ctx, dst, layout)
 		}
 	}
 }
@@ -85,7 +91,7 @@ type snapshotTable struct {
 	sum  [sha256.Size]byte
 }
 
-func snapshotContents(t *testing.T, ctx context.Context, root string) map[string]snapshotTable {
+func snapshotContents(t *testing.T, ctx context.Context, root string, layout map[string][]string) map[string]snapshotTable {
 	t.Helper()
 	_, pool, err := connect(root, "", false)
 	if err != nil {
@@ -101,12 +107,30 @@ func snapshotContents(t *testing.T, ctx context.Context, root string) map[string
 		t.Fatalf("SQLite foreign key check: %d violations (%v)", violations, err)
 	}
 	contents := make(map[string]snapshotTable)
+	discover := len(layout) == 0
 	for _, table := range migrate.Tables {
-		columns := make([]string, 0, len(table.Columns))
-		order := make([]string, 0, len(table.PrimaryKey))
-		for _, column := range table.Columns {
-			columns = append(columns, snapshotIdentifier(column.Name))
+		if discover {
+			rows, err := pool.QueryContext(ctx, "SELECT name FROM pragma_table_info(?) ORDER BY cid", table.Name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for rows.Next() {
+				var name string
+				if err := rows.Scan(&name); err != nil {
+					rows.Close()
+					t.Fatal(err)
+				}
+				layout[table.Name] = append(layout[table.Name], snapshotIdentifier(name))
+			}
+			if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+				t.Fatal(err)
+			}
 		}
+		columns := layout[table.Name]
+		if len(columns) == 0 {
+			continue
+		}
+		order := make([]string, 0, len(table.PrimaryKey))
 		for _, key := range table.PrimaryKey {
 			order = append(order, snapshotIdentifier(key.Name))
 		}

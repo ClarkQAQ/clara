@@ -453,8 +453,11 @@ func TestEditRegenerateRacesLaterQueue(t *testing.T) {
 }
 
 func TestRegenerateInheritedReplyUsesLocalBranchHistory(t *testing.T) {
+	forEachBranchDatabase(t, checkRegenerateInheritedReplyUsesLocalBranchHistory)
+}
+
+func checkRegenerateInheritedReplyUsesLocalBranchHistory(t *testing.T, s *Service) {
 	ctx := t.Context()
-	s := testService(t)
 	source, err := s.Create(ctx, "one", "\u539f\u804a\u5929", false)
 	if err != nil {
 		t.Fatal(err)
@@ -478,7 +481,7 @@ func TestRegenerateInheritedReplyUsesLocalBranchHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	countTest(t, 1, s.DB.Message.Query().Where(message.KeyEQ(answerMessageKey(inherited.TurnID))))
-	countTest(t, 1, s.DB.Message.Query().Where(message.TurnIDEQ(replacement), message.KeyEQ(input)))
+	countTest(t, 1, s.DB.Message.Query().Where(message.TurnIDEQ(replacement), message.KeyEQ(input), message.DisplayGroupIDIsNil()))
 	countTest(t, 0, s.DB.Message.Query().Where(message.KeyEQ(reply)))
 	current, err := s.Get(ctx, "one", branch.ID)
 	if err != nil {
@@ -497,6 +500,36 @@ func TestRegenerateInheritedReplyUsesLocalBranchHistory(t *testing.T) {
 	if !strings.Contains(text, "prior prompt") || !strings.Contains(text, strconv.Quote("#"+strconv.FormatInt(current.BranchAfterMessageSequence, 10))) || strings.Count(text, "\nbranch prompt\n") != 1 {
 		t.Fatalf("replacement did not use branch messages: %q", text)
 	}
+}
+
+func TestRegenerateInheritedReplyKeepsPriorFileOnlyTurn(t *testing.T) {
+	forEachBranchDatabase(t, func(t *testing.T, s *Service) {
+		ctx := t.Context()
+		source := ordinaryTest(t, s)
+		create := func(key, role, turn string) *ent.MessageCreate {
+			return s.DB.Message.Create().SetConversationID(source.ID).SetKey(key).SetTurnID(turn).
+				SetRole(role).SetBody(key).SetCreatedAt(1)
+		}
+		file := []byte(`{"name":"a.txt","path":"/a.txt"}`)
+		create("prior", "user", "one").ExecX(ctx)
+		create("keep", "assistant", "one").SetBody("").SetAttachment(file).ExecX(ctx)
+		create("current", "user", "two").ExecX(ctx)
+		create("input-file", "user", "two").SetSendKey("current").SetBody("").SetAttachment(file).ExecX(ctx)
+		create("remove", "assistant", "two").SetBody("").SetAttachment(file).ExecX(ctx)
+		create("reply", "assistant", "two").ExecX(ctx)
+		branch, err := s.Branch(ctx, "one", source.ID, "", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		key := func(k string) string { return branchMessageKey(branch.ID, k) }
+		turn, err := s.Regenerate(ctx, "one", branch.ID, "", key("reply"), nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		countTest(t, 2, s.DB.Message.Query().Where(message.KeyIn(key("prior"), key("keep")), message.TurnIDEQ(""), message.DisplayGroupIDNotNil()))
+		countTest(t, 2, s.DB.Message.Query().Where(message.KeyIn(key("current"), key("input-file")), message.TurnIDEQ(turn), message.DisplayGroupIDIsNil()))
+		countTest(t, 0, s.DB.Message.Query().Where(message.KeyIn(key("remove"), key("reply"))))
+	})
 }
 
 func TestRegenerateConcurrentFileOnlyReply(t *testing.T) {

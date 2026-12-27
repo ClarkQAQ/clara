@@ -134,7 +134,7 @@ func captureFeedbackSnapshot(ctx context.Context, tx *ent.Tx, feedback int64, ta
 		return err
 	}
 	rows, err := tx.Message.Query().Where(message.ConversationIDEQ(target.ConversationID),
-		message.IDLTE(through), withoutUndeliveredSubmission()).Order(message.ByID()).All(ctx)
+		message.IDLTE(through), store.WithoutUndeliveredSubmission()).Order(message.ByID()).All(ctx)
 	if err != nil {
 		return err
 	}

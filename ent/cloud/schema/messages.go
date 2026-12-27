@@ -29,6 +29,8 @@ func (Message) Fields() []ent.Field {
 		field.String("key"),
 		field.String("conversation_id"),
 		field.String("turn_id"),
+		field.String("display_group_id").Optional(),
+		field.String("attachment_link_id").Optional(),
 		field.String("role"),
 		field.String("body"),
 		field.JSON("composer_content", &composer.Content{}).Optional(),
@@ -69,6 +71,7 @@ func (Message) Edges() []ent.Edge {
 func (Message) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("conversation_id", "turn_id", "id").StorageKey("messages_conversation_turn_files").Annotations(entsql.IndexWhere("role IN ('attachment', 'assistant')")),
+		index.Fields("conversation_id", "display_group_id", "id").StorageKey("messages_branch_files").Annotations(entsql.IndexWhere("display_group_id IS NOT NULL AND attachment IS NOT NULL")),
 		index.Fields("conversation_id", "id").StorageKey("sidebar_assistant_replies").Annotations(entsql.IndexWhere("role='assistant'"), entsql.DescColumns("sequence")),
 		index.Fields("conversation_id", "channel_id", "id").StorageKey("message_channel"),
 		index.Fields("conversation_id", "id").StorageKey("messages_conversation"),

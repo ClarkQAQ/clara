@@ -91,7 +91,7 @@ func (s *Service) RebaseProjectContext(ctx context.Context, tx *ent.Tx, id strin
 			return err
 		}
 	}
-	query := tx.Message.Query().Where(message.ConversationIDEQ(id), conversationalMessage(), withoutUndeliveredSubmission())
+	query := tx.Message.Query().Where(message.ConversationIDEQ(id), conversationalMessage(), store.WithoutUndeliveredSubmission())
 	history, err := s.rebuildHistory(ctx, tx, query, id, root)
 	if err != nil {
 		return err

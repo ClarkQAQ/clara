@@ -23,6 +23,7 @@ Start an **ordinary chat** in a project to use its working folder. **New chat** 
 
 - Select elapsed time to inspect tool calls and intermediate messages. Collapsing a turn keeps follow-ups, the first response between user messages and the final answer. **Stop reply** keeps the turn expanded across reloads until you continue.
 - Copy a response to keep the original Markdown. Wide tables and code blocks scroll horizontally.
+- Branch from an answer or question to continue in a separate chat. Inherited turns keep their files together as you load older messages. Links in those answers open the same library files, even after you branch again or delete the source chat. If Cloud cannot verify a link in an older branch, open the file from its attachment card.
 - Use **+** or type `@` in a saved or new non-temporary chat to find another conversation by title or message. You can reference archived chats, other projects and the personal chat. The inserted title stays the same after a rename. Open it to visit the source. The agent can read the referenced history as needed.
 - Rate a reply in a saved chat to send feedback. The first manual rating in an ordinary conversation records a [snapshot including tool activity](agents.md#feedback-records). Withdrawing the rating leaves that snapshot available to administrators.
 - Customize the personal agent's name and avatar in its chat. Choose a preset or upload an image. The default avatar responds to clicks, keyboard input and typing. Reduced motion and the sidebar use static expressions. On a phone, open **…** next to a bubble to copy, quote, download, react, rate or use **Read aloud** when available.
@@ -147,6 +148,8 @@ The library heading shows usage and quota. When deleting a conversation, you can
 Run [`clara-code device`](../device-agent/README.md) on the computer and keep it in the foreground. In **Settings → Connections → Local devices**, use the pencil to rename it. Names change for both agents and device search. Existing `device://<id>/path` links still work. Disable it to pause access or press Ctrl+C to disconnect. Both preserve model access. Revoking the login ends both.
 
 When [SSH is enabled](configuration.md#runtime-settings), go to **Settings → Connections** to generate a key. Install the public key for the host's login user, add the alias and port, and enter the host fingerprint or capture it on first connection. Later handshakes check it, including in Plan mode. Use `ssh://<alias>/path` for commands, `sftp://<alias>/path` for file access and `grep` or `glob` to search.
+
+Without a `path`, `glob` and `grep` search the active working directory. Each SFTP search reuses one connection for the entire traversal and closes it when the search finishes or is canceled. To search chat attachments while working on a device, specify `"path":"/files"` or the attachment's exact path.
 
 Without a `path`, `glob` and `grep` search the active working directory. Each SFTP search reuses one connection for the entire traversal and closes it when the search finishes or is canceled. To search chat attachments while working on a device, specify `"path":"/files"` or the attachment's exact path.
 

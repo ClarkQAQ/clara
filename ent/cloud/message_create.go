@@ -48,6 +48,34 @@ func (_c *MessageCreate) SetTurnID(v string) *MessageCreate {
 	return _c
 }
 
+// SetDisplayGroupID sets the "display_group_id" field.
+func (_c *MessageCreate) SetDisplayGroupID(v string) *MessageCreate {
+	_c.mutation.SetDisplayGroupID(v)
+	return _c
+}
+
+// SetNillableDisplayGroupID sets the "display_group_id" field if the given value is not nil.
+func (_c *MessageCreate) SetNillableDisplayGroupID(v *string) *MessageCreate {
+	if v != nil {
+		_c.SetDisplayGroupID(*v)
+	}
+	return _c
+}
+
+// SetAttachmentLinkID sets the "attachment_link_id" field.
+func (_c *MessageCreate) SetAttachmentLinkID(v string) *MessageCreate {
+	_c.mutation.SetAttachmentLinkID(v)
+	return _c
+}
+
+// SetNillableAttachmentLinkID sets the "attachment_link_id" field if the given value is not nil.
+func (_c *MessageCreate) SetNillableAttachmentLinkID(v *string) *MessageCreate {
+	if v != nil {
+		_c.SetAttachmentLinkID(*v)
+	}
+	return _c
+}
+
 // SetRole sets the "role" field.
 func (_c *MessageCreate) SetRole(v string) *MessageCreate {
 	_c.mutation.SetRole(v)
@@ -567,6 +595,14 @@ func (_c *MessageCreate) createSpec() (*Message, *sqlgraph.CreateSpec) {
 		_spec.SetField(message.FieldTurnID, field.TypeString, value)
 		_node.TurnID = value
 	}
+	if value, ok := _c.mutation.DisplayGroupID(); ok {
+		_spec.SetField(message.FieldDisplayGroupID, field.TypeString, value)
+		_node.DisplayGroupID = value
+	}
+	if value, ok := _c.mutation.AttachmentLinkID(); ok {
+		_spec.SetField(message.FieldAttachmentLinkID, field.TypeString, value)
+		_node.AttachmentLinkID = value
+	}
 	if value, ok := _c.mutation.Role(); ok {
 		_spec.SetField(message.FieldRole, field.TypeString, value)
 		_node.Role = value
@@ -829,6 +865,42 @@ func (u *MessageUpsert) SetTurnID(v string) *MessageUpsert {
 // UpdateTurnID sets the "turn_id" field to the value that was provided on create.
 func (u *MessageUpsert) UpdateTurnID() *MessageUpsert {
 	u.SetExcluded(message.FieldTurnID)
+	return u
+}
+
+// SetDisplayGroupID sets the "display_group_id" field.
+func (u *MessageUpsert) SetDisplayGroupID(v string) *MessageUpsert {
+	u.Set(message.FieldDisplayGroupID, v)
+	return u
+}
+
+// UpdateDisplayGroupID sets the "display_group_id" field to the value that was provided on create.
+func (u *MessageUpsert) UpdateDisplayGroupID() *MessageUpsert {
+	u.SetExcluded(message.FieldDisplayGroupID)
+	return u
+}
+
+// ClearDisplayGroupID clears the value of the "display_group_id" field.
+func (u *MessageUpsert) ClearDisplayGroupID() *MessageUpsert {
+	u.SetNull(message.FieldDisplayGroupID)
+	return u
+}
+
+// SetAttachmentLinkID sets the "attachment_link_id" field.
+func (u *MessageUpsert) SetAttachmentLinkID(v string) *MessageUpsert {
+	u.Set(message.FieldAttachmentLinkID, v)
+	return u
+}
+
+// UpdateAttachmentLinkID sets the "attachment_link_id" field to the value that was provided on create.
+func (u *MessageUpsert) UpdateAttachmentLinkID() *MessageUpsert {
+	u.SetExcluded(message.FieldAttachmentLinkID)
+	return u
+}
+
+// ClearAttachmentLinkID clears the value of the "attachment_link_id" field.
+func (u *MessageUpsert) ClearAttachmentLinkID() *MessageUpsert {
+	u.SetNull(message.FieldAttachmentLinkID)
 	return u
 }
 
@@ -1273,6 +1345,48 @@ func (u *MessageUpsertOne) SetTurnID(v string) *MessageUpsertOne {
 func (u *MessageUpsertOne) UpdateTurnID() *MessageUpsertOne {
 	return u.Update(func(s *MessageUpsert) {
 		s.UpdateTurnID()
+	})
+}
+
+// SetDisplayGroupID sets the "display_group_id" field.
+func (u *MessageUpsertOne) SetDisplayGroupID(v string) *MessageUpsertOne {
+	return u.Update(func(s *MessageUpsert) {
+		s.SetDisplayGroupID(v)
+	})
+}
+
+// UpdateDisplayGroupID sets the "display_group_id" field to the value that was provided on create.
+func (u *MessageUpsertOne) UpdateDisplayGroupID() *MessageUpsertOne {
+	return u.Update(func(s *MessageUpsert) {
+		s.UpdateDisplayGroupID()
+	})
+}
+
+// ClearDisplayGroupID clears the value of the "display_group_id" field.
+func (u *MessageUpsertOne) ClearDisplayGroupID() *MessageUpsertOne {
+	return u.Update(func(s *MessageUpsert) {
+		s.ClearDisplayGroupID()
+	})
+}
+
+// SetAttachmentLinkID sets the "attachment_link_id" field.
+func (u *MessageUpsertOne) SetAttachmentLinkID(v string) *MessageUpsertOne {
+	return u.Update(func(s *MessageUpsert) {
+		s.SetAttachmentLinkID(v)
+	})
+}
+
+// UpdateAttachmentLinkID sets the "attachment_link_id" field to the value that was provided on create.
+func (u *MessageUpsertOne) UpdateAttachmentLinkID() *MessageUpsertOne {
+	return u.Update(func(s *MessageUpsert) {
+		s.UpdateAttachmentLinkID()
+	})
+}
+
+// ClearAttachmentLinkID clears the value of the "attachment_link_id" field.
+func (u *MessageUpsertOne) ClearAttachmentLinkID() *MessageUpsertOne {
+	return u.Update(func(s *MessageUpsert) {
+		s.ClearAttachmentLinkID()
 	})
 }
 
@@ -1942,6 +2056,48 @@ func (u *MessageUpsertBulk) SetTurnID(v string) *MessageUpsertBulk {
 func (u *MessageUpsertBulk) UpdateTurnID() *MessageUpsertBulk {
 	return u.Update(func(s *MessageUpsert) {
 		s.UpdateTurnID()
+	})
+}
+
+// SetDisplayGroupID sets the "display_group_id" field.
+func (u *MessageUpsertBulk) SetDisplayGroupID(v string) *MessageUpsertBulk {
+	return u.Update(func(s *MessageUpsert) {
+		s.SetDisplayGroupID(v)
+	})
+}
+
+// UpdateDisplayGroupID sets the "display_group_id" field to the value that was provided on create.
+func (u *MessageUpsertBulk) UpdateDisplayGroupID() *MessageUpsertBulk {
+	return u.Update(func(s *MessageUpsert) {
+		s.UpdateDisplayGroupID()
+	})
+}
+
+// ClearDisplayGroupID clears the value of the "display_group_id" field.
+func (u *MessageUpsertBulk) ClearDisplayGroupID() *MessageUpsertBulk {
+	return u.Update(func(s *MessageUpsert) {
+		s.ClearDisplayGroupID()
+	})
+}
+
+// SetAttachmentLinkID sets the "attachment_link_id" field.
+func (u *MessageUpsertBulk) SetAttachmentLinkID(v string) *MessageUpsertBulk {
+	return u.Update(func(s *MessageUpsert) {
+		s.SetAttachmentLinkID(v)
+	})
+}
+
+// UpdateAttachmentLinkID sets the "attachment_link_id" field to the value that was provided on create.
+func (u *MessageUpsertBulk) UpdateAttachmentLinkID() *MessageUpsertBulk {
+	return u.Update(func(s *MessageUpsert) {
+		s.UpdateAttachmentLinkID()
+	})
+}
+
+// ClearAttachmentLinkID clears the value of the "attachment_link_id" field.
+func (u *MessageUpsertBulk) ClearAttachmentLinkID() *MessageUpsertBulk {
+	return u.Update(func(s *MessageUpsert) {
+		s.ClearAttachmentLinkID()
 	})
 }
 

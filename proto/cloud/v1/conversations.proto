@@ -74,6 +74,8 @@ message FileAttachment {
   string file_id = 5;
   // Optional display intent. A sticker is rendered inline in the message.
   string send_type = 6;
+  // Original attachment: target in inherited Markdown. Use the message ID when empty.
+  string link_id = 7;
 }
 
 // The recorded identity of the Agent that sent a message on behalf of another party.
@@ -561,7 +563,7 @@ message GetTimelineResponse {
   string retry_message_id = 13;
   // Event sequence of the latest reply regeneration or personal Agent message clear.
   int64 timeline_revision = 14;
-  // Turn file index used to resolve attachment: links in message text.
+  // Turn files and inherited message groups, including groups without files.
   repeated TurnFiles turn_files = 15;
   // Sequence number of the last inherited message in the branch. Zero for non-branches or branches without inherited messages.
   int64 branch_after_message_sequence = 16;
@@ -587,13 +589,13 @@ message EditableTurnInput {
   ComposerContent composer_content = 6;
 }
 
-// Turn file messages used to resolve links in message text. Each file message is displayed separately.
+// Files for a real turn or inherited display group. Each file message is displayed separately.
 message TurnFiles {
-  // Stable ID of the file message group.
+  // Turn ID or stable display group ID local to this conversation.
   string group_id = 1;
-  // Messages in the file group.
+  // All assistant file messages in this group, including files outside the requested page.
   repeated ChatMessage messages = 2;
-  // Message IDs in the file group.
+  // Inherited members on this page. Live messages use their own turn ID.
   repeated string message_ids = 3;
 }
 

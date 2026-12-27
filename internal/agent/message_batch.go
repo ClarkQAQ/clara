@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"slices"
 	"strings"
 
@@ -20,6 +21,7 @@ func MessageFile(row *ent.Message) (*MessageAttachment, error) {
 	if err := json.Unmarshal(row.Attachment, &file); err != nil {
 		return nil, err
 	}
+	file.LinkID = row.AttachmentLinkID
 	return &file, nil
 }
 
@@ -145,4 +147,35 @@ func replyMessageText(row *ent.Message) (string, error) {
 		return file.Name, nil
 	}
 	return VisibleMessageText(row), nil
+}
+
+// RestoreInputGroups uses the send root in memory. Older retries could move
+// the input to a new run while leaving its attachments on the old run.
+func RestoreInputGroups(ctx context.Context, tx *ent.Tx, conversation string, page []*ent.Message) error {
+	roots := make(map[string]*ent.Message)
+	missing := make(map[string]struct{})
+	for _, row := range page {
+		if row.SendKey == "" {
+			roots[row.Key] = row
+		} else if row.Role != "assistant" && roots[row.SendKey] == nil {
+			missing[row.SendKey] = struct{}{}
+		}
+	}
+	if len(missing) > 0 {
+		rows, err := tx.Message.Query().Where(message.ConversationIDEQ(conversation), message.SendKeyEQ(""),
+			message.KeyIn(slices.Collect(maps.Keys(missing))...)).
+			Select(message.FieldKey, message.FieldTurnID, message.FieldDisplayGroupID).All(ctx)
+		if err != nil {
+			return err
+		}
+		for _, row := range rows {
+			roots[row.Key] = row
+		}
+	}
+	for _, row := range page {
+		if root := roots[row.SendKey]; root != nil && row.Role != "assistant" {
+			row.TurnID, row.DisplayGroupID = root.TurnID, root.DisplayGroupID
+		}
+	}
+	return nil
 }

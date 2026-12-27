@@ -80,6 +80,46 @@ func (_u *MessageUpdate) SetNillableTurnID(v *string) *MessageUpdate {
 	return _u
 }
 
+// SetDisplayGroupID sets the "display_group_id" field.
+func (_u *MessageUpdate) SetDisplayGroupID(v string) *MessageUpdate {
+	_u.mutation.SetDisplayGroupID(v)
+	return _u
+}
+
+// SetNillableDisplayGroupID sets the "display_group_id" field if the given value is not nil.
+func (_u *MessageUpdate) SetNillableDisplayGroupID(v *string) *MessageUpdate {
+	if v != nil {
+		_u.SetDisplayGroupID(*v)
+	}
+	return _u
+}
+
+// ClearDisplayGroupID clears the value of the "display_group_id" field.
+func (_u *MessageUpdate) ClearDisplayGroupID() *MessageUpdate {
+	_u.mutation.ClearDisplayGroupID()
+	return _u
+}
+
+// SetAttachmentLinkID sets the "attachment_link_id" field.
+func (_u *MessageUpdate) SetAttachmentLinkID(v string) *MessageUpdate {
+	_u.mutation.SetAttachmentLinkID(v)
+	return _u
+}
+
+// SetNillableAttachmentLinkID sets the "attachment_link_id" field if the given value is not nil.
+func (_u *MessageUpdate) SetNillableAttachmentLinkID(v *string) *MessageUpdate {
+	if v != nil {
+		_u.SetAttachmentLinkID(*v)
+	}
+	return _u
+}
+
+// ClearAttachmentLinkID clears the value of the "attachment_link_id" field.
+func (_u *MessageUpdate) ClearAttachmentLinkID() *MessageUpdate {
+	_u.mutation.ClearAttachmentLinkID()
+	return _u
+}
+
 // SetRole sets the "role" field.
 func (_u *MessageUpdate) SetRole(v string) *MessageUpdate {
 	_u.mutation.SetRole(v)
@@ -646,6 +686,18 @@ func (_u *MessageUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.TurnID(); ok {
 		_spec.SetField(message.FieldTurnID, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.DisplayGroupID(); ok {
+		_spec.SetField(message.FieldDisplayGroupID, field.TypeString, value)
+	}
+	if _u.mutation.DisplayGroupIDCleared() {
+		_spec.ClearField(message.FieldDisplayGroupID, field.TypeString)
+	}
+	if value, ok := _u.mutation.AttachmentLinkID(); ok {
+		_spec.SetField(message.FieldAttachmentLinkID, field.TypeString, value)
+	}
+	if _u.mutation.AttachmentLinkIDCleared() {
+		_spec.ClearField(message.FieldAttachmentLinkID, field.TypeString)
+	}
 	if value, ok := _u.mutation.Role(); ok {
 		_spec.SetField(message.FieldRole, field.TypeString, value)
 	}
@@ -1019,6 +1071,46 @@ func (_u *MessageUpdateOne) SetNillableTurnID(v *string) *MessageUpdateOne {
 	if v != nil {
 		_u.SetTurnID(*v)
 	}
+	return _u
+}
+
+// SetDisplayGroupID sets the "display_group_id" field.
+func (_u *MessageUpdateOne) SetDisplayGroupID(v string) *MessageUpdateOne {
+	_u.mutation.SetDisplayGroupID(v)
+	return _u
+}
+
+// SetNillableDisplayGroupID sets the "display_group_id" field if the given value is not nil.
+func (_u *MessageUpdateOne) SetNillableDisplayGroupID(v *string) *MessageUpdateOne {
+	if v != nil {
+		_u.SetDisplayGroupID(*v)
+	}
+	return _u
+}
+
+// ClearDisplayGroupID clears the value of the "display_group_id" field.
+func (_u *MessageUpdateOne) ClearDisplayGroupID() *MessageUpdateOne {
+	_u.mutation.ClearDisplayGroupID()
+	return _u
+}
+
+// SetAttachmentLinkID sets the "attachment_link_id" field.
+func (_u *MessageUpdateOne) SetAttachmentLinkID(v string) *MessageUpdateOne {
+	_u.mutation.SetAttachmentLinkID(v)
+	return _u
+}
+
+// SetNillableAttachmentLinkID sets the "attachment_link_id" field if the given value is not nil.
+func (_u *MessageUpdateOne) SetNillableAttachmentLinkID(v *string) *MessageUpdateOne {
+	if v != nil {
+		_u.SetAttachmentLinkID(*v)
+	}
+	return _u
+}
+
+// ClearAttachmentLinkID clears the value of the "attachment_link_id" field.
+func (_u *MessageUpdateOne) ClearAttachmentLinkID() *MessageUpdateOne {
+	_u.mutation.ClearAttachmentLinkID()
 	return _u
 }
 
@@ -1617,6 +1709,18 @@ func (_u *MessageUpdateOne) sqlSave(ctx context.Context) (_node *Message, err er
 	}
 	if value, ok := _u.mutation.TurnID(); ok {
 		_spec.SetField(message.FieldTurnID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.DisplayGroupID(); ok {
+		_spec.SetField(message.FieldDisplayGroupID, field.TypeString, value)
+	}
+	if _u.mutation.DisplayGroupIDCleared() {
+		_spec.ClearField(message.FieldDisplayGroupID, field.TypeString)
+	}
+	if value, ok := _u.mutation.AttachmentLinkID(); ok {
+		_spec.SetField(message.FieldAttachmentLinkID, field.TypeString, value)
+	}
+	if _u.mutation.AttachmentLinkIDCleared() {
+		_spec.ClearField(message.FieldAttachmentLinkID, field.TypeString)
 	}
 	if value, ok := _u.mutation.Role(); ok {
 		_spec.SetField(message.FieldRole, field.TypeString, value)

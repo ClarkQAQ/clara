@@ -502,7 +502,9 @@ type FileAttachment struct {
 	// Stable libfile_ ID in the account library.
 	FileId string `protobuf:"bytes,5,opt,name=file_id,json=fileId,proto3" json:"file_id,omitempty"`
 	// Optional display intent. A sticker is rendered inline in the message.
-	SendType      string `protobuf:"bytes,6,opt,name=send_type,json=sendType,proto3" json:"send_type,omitempty"`
+	SendType string `protobuf:"bytes,6,opt,name=send_type,json=sendType,proto3" json:"send_type,omitempty"`
+	// Original attachment: target in inherited Markdown. Use the message ID when empty.
+	LinkId        string `protobuf:"bytes,7,opt,name=link_id,json=linkId,proto3" json:"link_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -568,6 +570,13 @@ func (x *FileAttachment) GetFileId() string {
 func (x *FileAttachment) GetSendType() string {
 	if x != nil {
 		return x.SendType
+	}
+	return ""
+}
+
+func (x *FileAttachment) GetLinkId() string {
+	if x != nil {
+		return x.LinkId
 	}
 	return ""
 }
@@ -3294,7 +3303,7 @@ type GetTimelineResponse struct {
 	RetryMessageId string `protobuf:"bytes,13,opt,name=retry_message_id,json=retryMessageId,proto3" json:"retry_message_id,omitempty"`
 	// Event sequence of the latest reply regeneration or personal Agent message clear.
 	TimelineRevision int64 `protobuf:"varint,14,opt,name=timeline_revision,json=timelineRevision,proto3" json:"timeline_revision,omitempty"`
-	// Turn file index used to resolve attachment: links in message text.
+	// Turn files and inherited message groups, including groups without files.
 	TurnFiles []*TurnFiles `protobuf:"bytes,15,rep,name=turn_files,json=turnFiles,proto3" json:"turn_files,omitempty"`
 	// Sequence number of the last inherited message in the branch. Zero for non-branches or branches without inherited messages.
 	BranchAfterMessageSequence int64 `protobuf:"varint,16,opt,name=branch_after_message_sequence,json=branchAfterMessageSequence,proto3" json:"branch_after_message_sequence,omitempty"`
@@ -3560,14 +3569,14 @@ func (x *EditableTurnInput) GetComposerContent() *ComposerContent {
 	return nil
 }
 
-// Turn file messages used to resolve links in message text. Each file message is displayed separately.
+// Files for a real turn or inherited display group. Each file message is displayed separately.
 type TurnFiles struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Stable ID of the file message group.
+	// Turn ID or stable display group ID local to this conversation.
 	GroupId string `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
-	// Messages in the file group.
+	// All assistant file messages in this group, including files outside the requested page.
 	Messages []*ChatMessage `protobuf:"bytes,2,rep,name=messages,proto3" json:"messages,omitempty"`
-	// Message IDs in the file group.
+	// Inherited members on this page. Live messages use their own turn ID.
 	MessageIds    []string `protobuf:"bytes,3,rep,name=message_ids,json=messageIds,proto3" json:"message_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -8468,13 +8477,14 @@ const file_cloud_v1_conversations_proto_rawDesc = "" +
 	"\x04meta\x18\x16 \x01(\v2\x17.google.protobuf.StructR\x04meta\x12@\n" +
 	"\x19temporary_personalization\x18\x17 \x01(\bH\x00R\x18temporaryPersonalization\x88\x01\x01\x12!\n" +
 	"\fruntime_mode\x18\x18 \x01(\tR\vruntimeModeB\x1c\n" +
-	"\x1a_temporary_personalization\"\x92\x01\n" +
+	"\x1a_temporary_personalization\"\xab\x01\n" +
 	"\x0eFileAttachment\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1c\n" +
 	"\tdirectory\x18\x04 \x01(\bR\tdirectory\x12\x17\n" +
 	"\afile_id\x18\x05 \x01(\tR\x06fileId\x12\x1b\n" +
-	"\tsend_type\x18\x06 \x01(\tR\bsendTypeJ\x04\b\x03\x10\x04\">\n" +
+	"\tsend_type\x18\x06 \x01(\tR\bsendType\x12\x17\n" +
+	"\alink_id\x18\a \x01(\tR\x06linkIdJ\x04\b\x03\x10\x04\">\n" +
 	"\rMessageSource\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\"\xf7\x03\n" +

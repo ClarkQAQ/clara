@@ -16,7 +16,7 @@ export function collectTurnFiles(messages: readonly ChatMessage[], timeline: Rea
   const files: TurnFile[] = []
   for (const message of messages) {
     if (!message.attachment) continue
-    const attachmentId = message.id.slice(message.id.lastIndexOf(':') + 1)
+    const attachmentId = message.attachment.linkId || message.id
     const canvasId = timeline.has(message.id) ? attachmentCanvasId(message) : undefined
     files.push({...message.attachment, attachmentId, canvasId})
   }

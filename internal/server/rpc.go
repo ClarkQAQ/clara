@@ -226,7 +226,7 @@ func asFileAttachment(file *agent.MessageAttachment) *v1.FileAttachment {
 	if file == nil {
 		return nil
 	}
-	return &v1.FileAttachment{Path: file.Path, Name: file.Name, FileId: blob.ChatFileID(file.Path), Directory: file.Directory, SendType: string(file.SendType)}
+	return &v1.FileAttachment{Path: file.Path, Name: file.Name, FileId: blob.ChatFileID(file.Path), Directory: file.Directory, SendType: string(file.SendType), LinkId: file.LinkID}
 }
 
 func sendMessageKey(key, sendKey string) string {

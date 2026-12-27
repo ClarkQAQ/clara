@@ -30,6 +30,10 @@ type Message struct {
 	ConversationID string `json:"conversation_id,omitempty"`
 	// TurnID holds the value of the "turn_id" field.
 	TurnID string `json:"turn_id,omitempty"`
+	// DisplayGroupID holds the value of the "display_group_id" field.
+	DisplayGroupID string `json:"display_group_id,omitempty"`
+	// AttachmentLinkID holds the value of the "attachment_link_id" field.
+	AttachmentLinkID string `json:"attachment_link_id,omitempty"`
 	// Role holds the value of the "role" field.
 	Role string `json:"role,omitempty"`
 	// Body holds the value of the "body" field.
@@ -163,7 +167,7 @@ func (*Message) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case message.FieldID, message.FieldCreatedAt, message.FieldFeedback, message.FieldFeedbackRevision:
 			values[i] = new(sql.NullInt64)
-		case message.FieldKey, message.FieldConversationID, message.FieldTurnID, message.FieldRole, message.FieldBody, message.FieldReplyTo, message.FieldSendKey, message.FieldChannelID, message.FieldChannelLabel, message.FieldDeliveryState, message.FieldSourceAgentID, message.FieldSourceName, message.FieldCallback, message.FieldQuestionQuote:
+		case message.FieldKey, message.FieldConversationID, message.FieldTurnID, message.FieldDisplayGroupID, message.FieldAttachmentLinkID, message.FieldRole, message.FieldBody, message.FieldReplyTo, message.FieldSendKey, message.FieldChannelID, message.FieldChannelLabel, message.FieldDeliveryState, message.FieldSourceAgentID, message.FieldSourceName, message.FieldCallback, message.FieldQuestionQuote:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -203,6 +207,18 @@ func (_m *Message) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field turn_id", values[i])
 			} else if value.Valid {
 				_m.TurnID = value.String
+			}
+		case message.FieldDisplayGroupID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field display_group_id", values[i])
+			} else if value.Valid {
+				_m.DisplayGroupID = value.String
+			}
+		case message.FieldAttachmentLinkID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field attachment_link_id", values[i])
+			} else if value.Valid {
+				_m.AttachmentLinkID = value.String
 			}
 		case message.FieldRole:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -435,6 +451,12 @@ func (_m *Message) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("turn_id=")
 	builder.WriteString(_m.TurnID)
+	builder.WriteString(", ")
+	builder.WriteString("display_group_id=")
+	builder.WriteString(_m.DisplayGroupID)
+	builder.WriteString(", ")
+	builder.WriteString("attachment_link_id=")
+	builder.WriteString(_m.AttachmentLinkID)
 	builder.WriteString(", ")
 	builder.WriteString("role=")
 	builder.WriteString(_m.Role)

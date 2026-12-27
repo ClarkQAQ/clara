@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path"
+	"strings"
 	"testing"
 	"time"
 
@@ -17,14 +18,59 @@ import (
 )
 
 func TestBranchSharesConversationAttachments(t *testing.T) {
-	t.Run("SQLite", func(t *testing.T) { checkBranchSharesConversationAttachments(t, testService(t)) })
+	forEachBranchDatabase(t, checkBranchSharesConversationAttachments)
+}
+
+func forEachBranchDatabase(t *testing.T, check func(*testing.T, *Service)) {
+	t.Helper()
+	t.Run("SQLite", func(t *testing.T) { check(t, testService(t)) })
 	t.Run("PostgreSQL", func(t *testing.T) {
 		cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20}
 		database, err := store.Initialize(t.Context(), store.Config{DataRoot: cfg.DataRoot, DatabaseURL: postgresfixture.DSN(t)})
 		if err != nil {
 			t.Fatal(err)
 		}
-		checkBranchSharesConversationAttachments(t, testServiceWithDatabase(t, database, cfg))
+		check(t, testServiceWithDatabase(t, database, cfg))
+	})
+}
+
+func TestBranchAttachmentLinks(t *testing.T) {
+	forEachBranchDatabase(t, func(t *testing.T, s *Service) {
+		ctx := t.Context()
+		source := ordinaryTest(t, s)
+		submitTest(t, s, source.ID, "HTML_FILE_TEST", "steer")
+		if err := s.run(ctx, nextJob(t, s, source.ID)); err != nil {
+			t.Fatal(err)
+		}
+		file := s.DB.Message.Query().Where(message.ConversationIDEQ(source.ID), message.AttachmentNotNil()).OnlyX(ctx)
+		for range 2 {
+			branch, err := s.Branch(ctx, "one", source.ID, "", "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := s.Delete(ctx, "one", source.ID, false); err != nil {
+				t.Fatal(err)
+			}
+			rows := s.DB.Message.Query().Where(message.ConversationIDEQ(branch.ID)).Order(message.ByID()).AllX(ctx)
+			if len(rows) != 3 || rows[1].Key == file.Key || rows[1].AttachmentLinkID != file.Key ||
+				!strings.Contains(rows[2].Body, "(attachment:"+file.Key+")") {
+				t.Fatalf("inherited attachment does not resolve to %q: %v", file.Key, rows)
+			}
+			for _, row := range rows {
+				if row.DisplayGroupID == "" || row.DisplayGroupID != rows[0].DisplayGroupID || row.TurnID != "" {
+					t.Fatalf("unexpected inherited group: %v", rows)
+				}
+			}
+			attachment, err := MessageFile(rows[1])
+			if err != nil || attachment == nil || attachment.LinkID != file.Key {
+				t.Fatalf("missing inherited file or link: %v, %v", attachment, err)
+			}
+			got, err := s.workspaceNamespace(job{account: "one", conversation: branch.ID}).Read(ctx, attachment.Path)
+			if err != nil || string(got) != demoTide {
+				t.Fatalf("inherited HTML: %v", err)
+			}
+			source = branch
+		}
 	})
 }
 

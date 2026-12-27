@@ -9,6 +9,7 @@ import (
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/agentcontext"
 	"clara/ent/cloud/contextoperation"
+	"clara/ent/cloud/message"
 	"clara/ent/cloud/residentagent"
 	"clara/ent/cloud/run"
 	"clara/internal/agent"
@@ -104,6 +105,42 @@ func TestTimelineRestoresActiveContextRetry(t *testing.T) {
 		latest, err := app.getTimeline(ctx, owner.ID, &v1.GetTimelineRequest{Id: chat.ID}, nil)
 		if err != nil || len(latest.Process) != 1 || latest.Process[0].Sequence != retry.ID {
 			t.Fatalf("compaction retry missing after reload: %v, %v", latest, err)
+		}
+	})
+}
+
+func TestBranchCopyUsesSendRootAcrossBatches(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
+		ctx := t.Context()
+		owner := seedServerAccount(t, ctx, db, "branch-send-root@example.test", false)
+		agents := agent.New(db, nil, nil, nil, 1, slog.Default())
+		source, err := agents.Create(ctx, owner.ID, "Source", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		seedUserMessages(t, ctx, db.Message, source.ID, "earlier-", "before retry", 99, 1)
+		db.Message.Create().SetKey("root").SetConversationID(source.ID).SetTurnID("retry").
+			SetRole("user").SetBody("read").SetCreatedAt(101).ExecX(ctx)
+		file := db.Message.Create().SetKey("file").SetSendKey("root").SetConversationID(source.ID).SetTurnID("retired").
+			SetRole("user").SetBody("").SetAttachment(json.RawMessage(`{"name":"a.txt","path":"/a.txt"}`)).SetCreatedAt(101).SaveX(ctx)
+		db.Message.Create().SetKey("reply").SetConversationID(source.ID).SetTurnID("retry").
+			SetRole("assistant").SetBody("done").SetCreatedAt(102).ExecX(ctx)
+
+		branch, err := agents.Branch(ctx, owner.ID, source.ID, "", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows := db.Message.Query().Where(message.ConversationIDEQ(branch.ID)).Order(ent.Desc(message.FieldID)).Limit(3).AllX(ctx)
+		if len(rows) != 3 || rows[1].SendKey != rows[2].Key || rows[0].DisplayGroupID == "" {
+			t.Fatalf("incomplete send in branch: %v", rows)
+		}
+		for _, row := range rows {
+			if row.TurnID != "" || row.DisplayGroupID != rows[0].DisplayGroupID {
+				t.Fatalf("retry split across copy batches: %v", rows)
+			}
+		}
+		if got := db.Message.GetX(ctx, file.ID).TurnID; got != "retired" {
+			t.Fatalf("source attachment turn changed to %q", got)
 		}
 	})
 }

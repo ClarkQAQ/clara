@@ -19,8 +19,7 @@ function isInput(message: ChatMessage) {
   return message.role === 'user' || message.role === 'channel' || message.role === 'clara'
 }
 
-export function buildAgentTurnGroups(messages: ChatMessage[], branchAfterMessageSequence: bigint, knownGroups: ReadonlyMap<string, string>, events: readonly Event[] = []) {
-  const groups: {messages: TurnMessages; id?: string}[] = []
+export function buildAgentTurnGroups(messages: ChatMessage[], knownGroups: ReadonlyMap<string, string>, events: readonly Event[] = []) {
   const linkedTurns = new Map<string, TurnMessages>()
   const byMessage = new Map<string, string>()
   const steering = new Map<string, Map<string, ChatMessage[]>>()
@@ -30,53 +29,29 @@ export function buildAgentTurnGroups(messages: ChatMessage[], branchAfterMessage
     sends.set(event.text, [])
     steering.set(event.turnId, sends)
   }
-  let legacy: { messages: TurnMessages; hasReply: boolean } | undefined
 
   for (const message of messages) {
     const input = isInput(message)
     const assistant = message.role === 'assistant' && !message.attachment
     if (!input && !assistant && !message.attachment) continue
 
-    const groupId = message.turnId || knownGroups.get(message.id)
-    if (groupId) {
-      legacy = undefined
-      const batch = input && steering.get(message.turnId)?.get(message.sendKey)
-      if (batch) {
-        batch.push(message)
-        byMessage.set(message.id, groupId)
-        continue
-      }
-      const group = linkedTurns.get(groupId)
-      if (group) {
-        group.push(message)
-      } else {
-        const first: TurnMessages = [message]
-        linkedTurns.set(groupId, first)
-        groups.push({messages: first, id: groupId})
-      }
+    const id = message.turnId || knownGroups.get(message.id) || message.sendKey || message.id
+    byMessage.set(message.id, id)
+    const batch = input && message.turnId && steering.get(message.turnId)?.get(message.sendKey)
+    if (batch) {
+      batch.push(message)
       continue
     }
-
-    const crossesBranch = legacy && legacy.messages[0].sequence <= branchAfterMessageSequence &&
-      message.sequence > branchAfterMessageSequence
-    const sameSend = message.sendKey && legacy?.messages.at(-1)?.sendKey === message.sendKey
-    if (!legacy || crossesBranch || (legacy.hasReply && !sameSend && (input || assistant))) {
-      const group: TurnMessages = [message]
-      legacy = { messages: group, hasReply: assistant }
-      groups.push({messages: group})
-    } else {
-      legacy.messages.push(message)
-      legacy.hasReply ||= assistant
-    }
+    const group = linkedTurns.get(id)
+    if (group) group.push(message)
+    else linkedTurns.set(id, [message])
   }
 
-  const entries: AgentTurnGroup[] = groups.map(({messages: group, id: groupId}) => {
+  const entries: AgentTurnGroup[] = Array.from(linkedTurns, ([id, group]) => {
     const [first] = group
     const input = group.find(message => message.role === 'user') ?? group.find(isInput)
     const assistant = group.find(message => message.role === 'assistant' && !message.attachment)
     const attachment = group.find(message => message.role === 'assistant' && message.attachment)
-    const id = groupId ?? 'legacy:' + (assistant ?? group.at(-1) ?? first).id
-    for (const message of group) byMessage.set(message.id, id)
     return {
       id,
       targetMessageId: (input ?? assistant ?? first).id,

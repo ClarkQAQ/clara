@@ -69,6 +69,16 @@ func TurnID(v string) predicate.Message {
 	return predicate.Message(sql.FieldEQ(FieldTurnID, v))
 }
 
+// DisplayGroupID applies equality check predicate on the "display_group_id" field. It's identical to DisplayGroupIDEQ.
+func DisplayGroupID(v string) predicate.Message {
+	return predicate.Message(sql.FieldEQ(FieldDisplayGroupID, v))
+}
+
+// AttachmentLinkID applies equality check predicate on the "attachment_link_id" field. It's identical to AttachmentLinkIDEQ.
+func AttachmentLinkID(v string) predicate.Message {
+	return predicate.Message(sql.FieldEQ(FieldAttachmentLinkID, v))
+}
+
 // Role applies equality check predicate on the "role" field. It's identical to RoleEQ.
 func Role(v string) predicate.Message {
 	return predicate.Message(sql.FieldEQ(FieldRole, v))
@@ -337,6 +347,156 @@ func TurnIDEqualFold(v string) predicate.Message {
 // TurnIDContainsFold applies the ContainsFold predicate on the "turn_id" field.
 func TurnIDContainsFold(v string) predicate.Message {
 	return predicate.Message(sql.FieldContainsFold(FieldTurnID, v))
+}
+
+// DisplayGroupIDEQ applies the EQ predicate on the "display_group_id" field.
+func DisplayGroupIDEQ(v string) predicate.Message {
+	return predicate.Message(sql.FieldEQ(FieldDisplayGroupID, v))
+}
+
+// DisplayGroupIDNEQ applies the NEQ predicate on the "display_group_id" field.
+func DisplayGroupIDNEQ(v string) predicate.Message {
+	return predicate.Message(sql.FieldNEQ(FieldDisplayGroupID, v))
+}
+
+// DisplayGroupIDIn applies the In predicate on the "display_group_id" field.
+func DisplayGroupIDIn(vs ...string) predicate.Message {
+	return predicate.Message(sql.FieldIn(FieldDisplayGroupID, vs...))
+}
+
+// DisplayGroupIDNotIn applies the NotIn predicate on the "display_group_id" field.
+func DisplayGroupIDNotIn(vs ...string) predicate.Message {
+	return predicate.Message(sql.FieldNotIn(FieldDisplayGroupID, vs...))
+}
+
+// DisplayGroupIDGT applies the GT predicate on the "display_group_id" field.
+func DisplayGroupIDGT(v string) predicate.Message {
+	return predicate.Message(sql.FieldGT(FieldDisplayGroupID, v))
+}
+
+// DisplayGroupIDGTE applies the GTE predicate on the "display_group_id" field.
+func DisplayGroupIDGTE(v string) predicate.Message {
+	return predicate.Message(sql.FieldGTE(FieldDisplayGroupID, v))
+}
+
+// DisplayGroupIDLT applies the LT predicate on the "display_group_id" field.
+func DisplayGroupIDLT(v string) predicate.Message {
+	return predicate.Message(sql.FieldLT(FieldDisplayGroupID, v))
+}
+
+// DisplayGroupIDLTE applies the LTE predicate on the "display_group_id" field.
+func DisplayGroupIDLTE(v string) predicate.Message {
+	return predicate.Message(sql.FieldLTE(FieldDisplayGroupID, v))
+}
+
+// DisplayGroupIDContains applies the Contains predicate on the "display_group_id" field.
+func DisplayGroupIDContains(v string) predicate.Message {
+	return predicate.Message(sql.FieldContains(FieldDisplayGroupID, v))
+}
+
+// DisplayGroupIDHasPrefix applies the HasPrefix predicate on the "display_group_id" field.
+func DisplayGroupIDHasPrefix(v string) predicate.Message {
+	return predicate.Message(sql.FieldHasPrefix(FieldDisplayGroupID, v))
+}
+
+// DisplayGroupIDHasSuffix applies the HasSuffix predicate on the "display_group_id" field.
+func DisplayGroupIDHasSuffix(v string) predicate.Message {
+	return predicate.Message(sql.FieldHasSuffix(FieldDisplayGroupID, v))
+}
+
+// DisplayGroupIDIsNil applies the IsNil predicate on the "display_group_id" field.
+func DisplayGroupIDIsNil() predicate.Message {
+	return predicate.Message(sql.FieldIsNull(FieldDisplayGroupID))
+}
+
+// DisplayGroupIDNotNil applies the NotNil predicate on the "display_group_id" field.
+func DisplayGroupIDNotNil() predicate.Message {
+	return predicate.Message(sql.FieldNotNull(FieldDisplayGroupID))
+}
+
+// DisplayGroupIDEqualFold applies the EqualFold predicate on the "display_group_id" field.
+func DisplayGroupIDEqualFold(v string) predicate.Message {
+	return predicate.Message(sql.FieldEqualFold(FieldDisplayGroupID, v))
+}
+
+// DisplayGroupIDContainsFold applies the ContainsFold predicate on the "display_group_id" field.
+func DisplayGroupIDContainsFold(v string) predicate.Message {
+	return predicate.Message(sql.FieldContainsFold(FieldDisplayGroupID, v))
+}
+
+// AttachmentLinkIDEQ applies the EQ predicate on the "attachment_link_id" field.
+func AttachmentLinkIDEQ(v string) predicate.Message {
+	return predicate.Message(sql.FieldEQ(FieldAttachmentLinkID, v))
+}
+
+// AttachmentLinkIDNEQ applies the NEQ predicate on the "attachment_link_id" field.
+func AttachmentLinkIDNEQ(v string) predicate.Message {
+	return predicate.Message(sql.FieldNEQ(FieldAttachmentLinkID, v))
+}
+
+// AttachmentLinkIDIn applies the In predicate on the "attachment_link_id" field.
+func AttachmentLinkIDIn(vs ...string) predicate.Message {
+	return predicate.Message(sql.FieldIn(FieldAttachmentLinkID, vs...))
+}
+
+// AttachmentLinkIDNotIn applies the NotIn predicate on the "attachment_link_id" field.
+func AttachmentLinkIDNotIn(vs ...string) predicate.Message {
+	return predicate.Message(sql.FieldNotIn(FieldAttachmentLinkID, vs...))
+}
+
+// AttachmentLinkIDGT applies the GT predicate on the "attachment_link_id" field.
+func AttachmentLinkIDGT(v string) predicate.Message {
+	return predicate.Message(sql.FieldGT(FieldAttachmentLinkID, v))
+}
+
+// AttachmentLinkIDGTE applies the GTE predicate on the "attachment_link_id" field.
+func AttachmentLinkIDGTE(v string) predicate.Message {
+	return predicate.Message(sql.FieldGTE(FieldAttachmentLinkID, v))
+}
+
+// AttachmentLinkIDLT applies the LT predicate on the "attachment_link_id" field.
+func AttachmentLinkIDLT(v string) predicate.Message {
+	return predicate.Message(sql.FieldLT(FieldAttachmentLinkID, v))
+}
+
+// AttachmentLinkIDLTE applies the LTE predicate on the "attachment_link_id" field.
+func AttachmentLinkIDLTE(v string) predicate.Message {
+	return predicate.Message(sql.FieldLTE(FieldAttachmentLinkID, v))
+}
+
+// AttachmentLinkIDContains applies the Contains predicate on the "attachment_link_id" field.
+func AttachmentLinkIDContains(v string) predicate.Message {
+	return predicate.Message(sql.FieldContains(FieldAttachmentLinkID, v))
+}
+
+// AttachmentLinkIDHasPrefix applies the HasPrefix predicate on the "attachment_link_id" field.
+func AttachmentLinkIDHasPrefix(v string) predicate.Message {
+	return predicate.Message(sql.FieldHasPrefix(FieldAttachmentLinkID, v))
+}
+
+// AttachmentLinkIDHasSuffix applies the HasSuffix predicate on the "attachment_link_id" field.
+func AttachmentLinkIDHasSuffix(v string) predicate.Message {
+	return predicate.Message(sql.FieldHasSuffix(FieldAttachmentLinkID, v))
+}
+
+// AttachmentLinkIDIsNil applies the IsNil predicate on the "attachment_link_id" field.
+func AttachmentLinkIDIsNil() predicate.Message {
+	return predicate.Message(sql.FieldIsNull(FieldAttachmentLinkID))
+}
+
+// AttachmentLinkIDNotNil applies the NotNil predicate on the "attachment_link_id" field.
+func AttachmentLinkIDNotNil() predicate.Message {
+	return predicate.Message(sql.FieldNotNull(FieldAttachmentLinkID))
+}
+
+// AttachmentLinkIDEqualFold applies the EqualFold predicate on the "attachment_link_id" field.
+func AttachmentLinkIDEqualFold(v string) predicate.Message {
+	return predicate.Message(sql.FieldEqualFold(FieldAttachmentLinkID, v))
+}
+
+// AttachmentLinkIDContainsFold applies the ContainsFold predicate on the "attachment_link_id" field.
+func AttachmentLinkIDContainsFold(v string) predicate.Message {
+	return predicate.Message(sql.FieldContainsFold(FieldAttachmentLinkID, v))
 }
 
 // RoleEQ applies the EQ predicate on the "role" field.

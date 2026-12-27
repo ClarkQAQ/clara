@@ -1,9 +1,11 @@
 package agent
 
 import (
+	"cmp"
 	"fmt"
 
 	ent "clara/ent/cloud"
+	store "clara/internal/store/cloud"
 	"clara/pkg/util/id"
 )
 
@@ -43,5 +45,10 @@ func answerMessageKey(run string) string {
 }
 
 func branchMessageKey(branch, original string) string {
-	return id.Derive("msg", "branch", branch+"\x00"+original)
+	return store.BranchMessageKey(branch, original)
+}
+
+func branchDisplayGroup(branch string, row *ent.Message) string {
+	source := cmp.Or(row.TurnID, row.DisplayGroupID, messageBatchKey(row))
+	return id.Derive("group", "branch", branch+"\x00"+source)
 }

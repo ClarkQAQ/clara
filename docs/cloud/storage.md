@@ -35,6 +35,12 @@ Ordinary files use the empty namespace. Separate namespaces hold instructions fo
 3. **Publish agent output.** Each conversation stages files under `local:///outputs/`. `file_send` or `message_send` publishes the same node in the chat folder. Existing library files keep their IDs and locations. Unsent outputs are removed at turn end unless the turn is resumable.
 4. **Resolve references.** A reference records the conversation and submission. `/files/<public-id>/<name>` resolves against the live entry and current grants. Removing a visible attachment trashes the original. Item ID and path hash identify the snapshot subtree.
 
+### Branch history
+
+A branch copies messages through its selected boundary. Inherited messages keep an empty `turn_id` and a local `display_group_id` derived from the source turn or group. The group survives pagination and another branch. A retry binds the input and its attachments to the new run. Each copied assistant file stores the original Markdown target in `attachment_link_id`, independently of the local message key and the library file ID.
+
+At startup, Cloud fills missing groups in the inherited part of ordinary chats. It reads 100 conversations or messages per batch to bound query size, continues through every page and commits each conversation separately. A restart skips completed conversations. The upgrade preserves message keys, bodies, attachment data and send relationships. It checks historical links against exact message keys derived from the known branch chain. If the chain is incomplete and the key cannot be verified, the original text and file remain available separately.
+
 ## Recognition and editing
 
 | Library path | Recognition | Title |
