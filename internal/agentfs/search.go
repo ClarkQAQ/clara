@@ -6,9 +6,11 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"sync"
 
 	"clara/pkg/model"
 	"clara/pkg/tool"
+	corefs "clara/pkg/tool/fs"
 )
 
 type fileTools struct {
@@ -99,7 +101,26 @@ type workspaceSearch struct {
 	glob    bool
 }
 
+type searchSessionKey struct{}
+
+// A recursive search owns one SFTP session across Stat, ReadDir and Open.
+type searchSession struct {
+	once           sync.Once
+	account, alias string
+	files          corefs.FS
+	disconnect     func() error
+	err            error
+}
+
 func (s workspaceSearch) Run(ctx context.Context, call model.ToolCall) (tool.Result, error) {
+	var session searchSession
+	ctx = context.WithValue(ctx, searchSessionKey{}, &session)
+	defer func() {
+		if session.disconnect != nil {
+			_ = session.disconnect()
+		}
+	}()
+
 	var input map[string]json.RawMessage
 	if json.Unmarshal([]byte(call.Input), &input) != nil {
 		return s.Tool.Run(ctx, call)

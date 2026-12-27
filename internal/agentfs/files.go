@@ -131,6 +131,15 @@ func (t Target) DeviceFiles(ctx context.Context, devices *device.Service, accoun
 	if t.Scheme == "device" {
 		return devices.DesktopFiles(ctx, account, t.Alias)
 	}
+	if session, ok := ctx.Value(searchSessionKey{}).(*searchSession); ok {
+		session.once.Do(func() {
+			session.account, session.alias = account, t.Alias
+			session.files, session.disconnect, session.err = devices.Files(ctx, account, t.Alias)
+		})
+		if session.account == account && session.alias == t.Alias {
+			return session.files, func() error { return nil }, workspaceError(session.err)
+		}
+	}
 	files, close, err := devices.Files(ctx, account, t.Alias)
 	return files, close, workspaceError(err)
 }

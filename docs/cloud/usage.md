@@ -148,6 +148,8 @@ Run [`clara-code device`](../device-agent/README.md) on the computer and keep it
 
 When [SSH is enabled](configuration.md#runtime-settings), go to **Settings → Connections** to generate a key. Install the public key for the host's login user, add the alias and port, and enter the host fingerprint or capture it on first connection. Later handshakes check it, including in Plan mode. Use `ssh://<alias>/path` for commands, `sftp://<alias>/path` for file access and `grep` or `glob` to search.
 
+Without a `path`, `glob` and `grep` search the active working directory. Each SFTP search reuses one connection for the entire traversal and closes it when the search finishes or is canceled. To search chat attachments while working on a device, specify `"path":"/files"` or the attachment's exact path.
+
 For a jump host, select another connection on the same account. Each hop needs its own enabled login, key and trusted fingerprint. Intermediate hosts must allow forwarding. Disabling a hop pauses dependent paths. If SSH is disabled, switch the working directory to `local:///mnt` or a connected computer.
 
 In the chat picker's **Devices** section, search by SSH alias (terminal icon) or online computer name (monitor icon). Adding a reference passes paths and keeps the working directory unchanged. Click the name to open connection settings. If a device goes offline before sending, reconnect it or remove the reference.

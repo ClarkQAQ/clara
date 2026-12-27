@@ -28,7 +28,8 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
-func TestTopLevelAgentSSHWorkspace(t *testing.T) {
+func setupAgentSSHWorkspace(t *testing.T, onConnect func()) (*Service, string, string) {
+	t.Helper()
 	ctx := t.Context()
 	s := testService(t)
 	box, err := secret.New(base64.StdEncoding.EncodeToString(make([]byte, 32)))
@@ -44,7 +45,7 @@ func TestTopLevelAgentSSHWorkspace(t *testing.T) {
 	if err != nil || len(keys) != 1 {
 		t.Fatalf("device fixture key: %d keys, %v", len(keys), err)
 	}
-	address, fingerprint := startAgentSSHFixture(t, keys[0].Fingerprint)
+	address, fingerprint := startAgentSSHFixture(t, keys[0].Fingerprint, onConnect)
 	remoteRoot, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -62,6 +63,12 @@ func TestTopLevelAgentSSHWorkspace(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	return s, remoteRoot, fingerprint
+}
+
+func TestTopLevelAgentSSHWorkspace(t *testing.T) {
+	ctx := t.Context()
+	s, remoteRoot, fingerprint := setupAgentSSHWorkspace(t, nil)
 	project := testProject(t, s, "ssh-workspace")
 	for name, body := range map[string]string{
 		"/workspace.txt": "account agent fixture\n",
@@ -335,7 +342,7 @@ func TestTopLevelAgentSSHWorkspace(t *testing.T) {
 	})
 }
 
-func startAgentSSHFixture(t *testing.T, clientFingerprint string) (address, fingerprint string) {
+func startAgentSSHFixture(t *testing.T, clientFingerprint string, onConnect func()) (address, fingerprint string) {
 	t.Helper()
 	_, private, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
@@ -362,6 +369,9 @@ func startAgentSSHFixture(t *testing.T, clientFingerprint string) (address, fing
 			conn, err := listener.Accept()
 			if err != nil {
 				return
+			}
+			if onConnect != nil {
+				onConnect()
 			}
 			go serveAgentSSHFixture(conn, config)
 		}

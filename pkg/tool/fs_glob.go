@@ -10,7 +10,7 @@ import (
 func (s *Files) Glob() Tool {
 	type input struct {
 		Offset         int    `json:"offset,omitempty" description:"number of previous results to skip; default 0"`
-		Path           string `json:"path,omitempty" description:"search root; defaults to /"`
+		Path           string `json:"path,omitempty" description:"search root; defaults to the active working directory"`
 		Pattern        string `json:"pattern" description:"glob: *.go matches filenames recursively; **/*.go includes root and nested files; /internal/*.go is rooted at the logical workspace"`
 		Limit          int    `json:"limit,omitempty" description:"maximum file matches; default 500"`
 		IncludeIgnored bool   `json:"include_ignored,omitempty" description:"include files excluded by the host search policy; default false"`

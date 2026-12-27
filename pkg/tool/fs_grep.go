@@ -11,7 +11,7 @@ import (
 func (s *Files) Grep() Tool {
 	type input struct {
 		Offset         int      `json:"offset,omitempty" description:"number of previous results to skip; default 0"`
-		Path           string   `json:"path,omitempty" description:"search root; defaults to /"`
+		Path           string   `json:"path,omitempty" description:"search root; defaults to the active working directory"`
 		Query          string   `json:"query" description:"literal text, not a regex; whitespace is significant"`
 		MatchCase      bool     `json:"match_case,omitempty" description:"case-sensitive search; default false"`
 		Limit          int      `json:"limit,omitempty" description:"maximum matching lines; default 200"`
