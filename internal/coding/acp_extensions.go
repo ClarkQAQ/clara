@@ -149,12 +149,7 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 		if strings.TrimSpace(req.Text) == "" && len(req.Attachments) == 0 {
 			return nil, acp.NewInvalidParams("invalid steering input")
 		}
-		config := chat.CurrentConfig()
-		files, err := AttachmentFiles(config.Home, attachmentRefs(req.Attachments), config.Images)
-		if err != nil {
-			return nil, err
-		}
-		return chat.QueueFiles(ctx, run, req.Text, false, files)
+		return chat.QueueAttachments(ctx, run, req.Text, false, attachmentRefs(req.Attachments))
 	case "session/attachment":
 		var turn *session.Turn
 		if value, ok := live.Load(req.SessionID); ok {
@@ -272,11 +267,16 @@ func (e *acpConversation) preparePrompt(ctx context.Context, req acp.PromptReque
 	if _, tracked := session.PlanExecutionFrom(ctx); tracked {
 		return nil, nil
 	}
-	if extended {
-		names, _ := req.Meta[wire.ImageFilenames].([]any)
-		for i, block := range req.Prompt {
-			switch {
-			case block.Image != nil:
+	cfg := e.chat.CurrentConfig()
+	batch := imageBatch{limits: cfg.Images.Defaults()}
+	names, _ := req.Meta[wire.ImageFilenames].([]any)
+	for i, block := range req.Prompt {
+		var file model.FilePart
+		switch {
+		case block.Image != nil:
+			file, _ = model.AsMessagePart[model.FilePart](messages[0].Content[i])
+			file.Filename = "image"
+			if extended {
 				name, _ := block.Image.Meta[wire.Namespace+"filename"].(string)
 				if len(names) > 0 {
 					if name == "" {
@@ -285,27 +285,33 @@ func (e *acpConversation) preparePrompt(ctx context.Context, req acp.PromptReque
 					names = names[1:]
 				}
 				if name != "" && len(name) <= 255 {
-					part, ok := model.AsMessagePart[model.FilePart](messages[0].Content[i])
-					if ok {
-						part.Filename = filepath.Base(name)
-						messages[0].Content[i] = part
-					}
+					file.Filename = filepath.Base(name)
 				}
-			case block.ResourceLink != nil:
-				link := block.ResourceLink
-				hash, ok := strings.CutPrefix(link.Uri, "clara-attachment:")
-				if !ok || link.Meta[wire.Namespace+"attachment"] != true || link.MimeType == nil {
-					continue
-				}
-				file, err := (session.Attachment{Hash: hash, Filename: filepath.Base(link.Name), MediaType: *link.MimeType}).File(e.chat.Host.Config.Home)
-				if err != nil {
-					return nil, err
-				}
-				messages[0].Content[i] = file
 			}
+		case extended && block.ResourceLink != nil:
+			link := block.ResourceLink
+			hash, ok := strings.CutPrefix(link.Uri, "clara-attachment:")
+			if !ok || link.Meta[wire.Namespace+"attachment"] != true || link.MimeType == nil {
+				continue
+			}
+			var err error
+			file, err = (session.Attachment{Hash: hash, Filename: filepath.Base(link.Name), MediaType: *link.MimeType}).File(cfg.Home)
+			if err != nil {
+				return nil, err
+			}
+		default:
+			continue
 		}
+		if !e.chat.SupportsImages() {
+			return nil, errors.New("this model does not support image inputs; remove images or switch models")
+		}
+		prepared, err := batch.prepare(ctx, file, block.ResourceLink != nil)
+		if err != nil {
+			return nil, err
+		}
+		messages[0].Content[i] = prepared
 	}
-	return e.chat.PrepareImages(ctx, messages)
+	return messages, nil
 }
 
 func (e *acpConversation) configurePrompt(ctx context.Context, req acp.PromptRequest, extended bool) (context.Context, core.AgentStreamCall, error) {
@@ -335,4 +341,3 @@ func (e *acpConversation) configurePrompt(ctx context.Context, req acp.PromptReq
 	}
 	return ctx, e.chat.Call(prompt.Execute, mode == "review"), nil
 }
-

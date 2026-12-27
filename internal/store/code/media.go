@@ -53,8 +53,8 @@ func (a Attachment) File(home string) (model.FilePart, error) {
 	return model.FilePart{Filename: a.Filename, MediaType: a.MediaType, Data: data}, nil
 }
 func putMedia(home string, data []byte) (string, error) {
-	if len(data) == 0 || len(data) > 16<<20 {
-		return "", errors.New("attachment must contain between 1 byte and 16 MiB")
+	if len(data) == 0 {
+		return "", errors.New("attachment is empty")
 	}
 	return putBlob(filepath.Join(home, "attachments"), data)
 }
@@ -106,7 +106,7 @@ func putBlob(dir string, data []byte) (string, error) {
 	return hash, os.Rename(file.Name(), path)
 }
 func getMedia(home, hash string) ([]byte, error) {
-	return getBlob(filepath.Join(home, "attachments"), hash, 16<<20)
+	return getBlob(filepath.Join(home, "attachments"), hash, 0)
 }
 func getBlob(dir, hash string, limit int64) ([]byte, error) {
 	if len(hash) != 64 {

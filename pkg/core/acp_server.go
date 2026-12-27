@@ -1,6 +1,7 @@
 package core
 
 import (
+	"bufio"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -64,6 +65,7 @@ type ACPServer struct {
 	mu       sync.Mutex
 	conn     *sdk.AgentSideConnection
 	sessions map[sdk.SessionId]acpSession
+	prompts  map[string]sdk.PromptRequest
 	closed   bool
 	client   sdk.ClientCapabilities
 	// Serialize lifecycle calls for the same session before acquiring host resources.
@@ -95,7 +97,7 @@ func NewACPServer(config ACPServerConfig) (*ACPServer, error) {
 }
 
 func (s *ACPServer) Serve(ctx context.Context, input io.Reader, output io.Writer) error {
-	conn := sdk.NewAgentSideConnection(s, output, input)
+	conn := sdk.NewAgentSideConnection(s, output, &acpInput{server: s, reader: bufio.NewReader(input)})
 	s.mu.Lock()
 	s.conn = conn
 	s.mu.Unlock()
@@ -108,6 +110,7 @@ func (s *ACPServer) Serve(ctx context.Context, input io.Reader, output io.Writer
 	s.mu.Lock()
 	active := s.sessions
 	s.sessions = nil
+	s.prompts = nil
 	s.closed = true
 	s.mu.Unlock()
 	for _, binding := range active {
@@ -382,6 +385,9 @@ func (s *ACPServer) LoadSession(ctx context.Context, req sdk.LoadSessionRequest)
 }
 
 func (s *ACPServer) Prompt(ctx context.Context, req sdk.PromptRequest) (sdk.PromptResponse, error) {
+	if err := s.restorePrompt(ctx, &req); err != nil {
+		return sdk.PromptResponse{}, err
+	}
 	unlock, lockErr := s.lockSession(ctx, req.SessionId)
 	if lockErr != nil {
 		return sdk.PromptResponse{}, lockErr
@@ -603,9 +609,6 @@ func fromContent(blocks []sdk.ContentBlock, images bool) (model.Message, error) 
 		case block.Text != nil:
 			part = model.TextPart{Text: block.Text.Text}
 		case block.Image != nil && images:
-			if len(block.Image.Data) > 16<<20 {
-				return model.Message{}, errors.New("ACP image exceeds limit")
-			}
 			data, err := base64.StdEncoding.DecodeString(block.Image.Data)
 			if err != nil {
 				return model.Message{}, err

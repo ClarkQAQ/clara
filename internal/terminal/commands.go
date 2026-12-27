@@ -360,13 +360,7 @@ func (a *app) report(title, empty string, lines []string) {
 }
 
 func (a *app) steer(text string, follow bool) {
-	files, fileErr := coding.AttachmentFiles(a.host.Config.Home, a.attachments, a.host.Config.Images)
-	if fileErr != nil {
-		a.notice(fileErr)
-		a.setDraft(text, a.attachments)
-		return
-	}
-	accepted, err := a.conv.QueueFiles(a.ctx, a.run, text, follow, files)
+	accepted, err := a.conv.QueueAttachments(a.ctx, a.run, text, follow, a.attachments)
 	if err != nil && !accepted {
 		if a.conv.Session.Active() == nil {
 			var draft editor

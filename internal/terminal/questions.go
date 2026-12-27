@@ -12,7 +12,6 @@ import (
 	wire "clara/pkg/appwire"
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
-	"clara/pkg/model"
 	"clara/pkg/util/errs"
 )
 
@@ -377,7 +376,7 @@ func (a *app) submitQuestions(form *questionForm) {
 			}
 		} else {
 			tracked := pending.PlanID != ""
-			a.startTurn("", replies.Display(), nil, a.mode == prompt.Plan && !tracked, tracked, func(ctx context.Context, _ []model.FilePart) (*core.Run, error) {
+			a.startTurn("", replies.Display(), nil, a.mode == prompt.Plan && !tracked, tracked, func(ctx context.Context) (*core.Run, error) {
 				return a.conv.StartAnswer(ctx, a.mode, pending, msg)
 			})
 			if a.run == nil {

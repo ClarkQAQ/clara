@@ -3,18 +3,84 @@ package terminal
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"image"
+	"image/color"
 	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"clara/internal/coding"
 	"clara/internal/setting"
 	session "clara/internal/store/code"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 )
+
+func TestSubmitSavedImagesOnce(t *testing.T) {
+	a := testApp(t)
+	a.host.Config.Images.MaxTotalBytes = 1 << 20
+	for i := range 10 {
+		img := image.NewRGBA(image.Rect(0, 0, 48, 32))
+		for y := range 32 {
+			for x := range 48 {
+				img.SetRGBA(x, y, color.RGBA{R: byte(i*20 + x), G: byte(17*x + y), B: byte(45 * y), A: 255})
+			}
+		}
+		var pngData bytes.Buffer
+		if err := png.Encode(&pngData, img); err != nil {
+			t.Fatal(err)
+		}
+		item, err := coding.AttachBytes(t.Context(), a.host.Config.Home, fmt.Sprintf("%d.png", i), pngData.Bytes(), a.host.Config.Images)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a.editor.insertPending("")
+		a.acceptAttachments(attachmentResult{owner: a.conv.Session.ID(), items: []session.Attachment{item}})
+		if len(a.attachments) != i+1 || item.MediaType != "image/jpeg" {
+			t.Fatalf("attachment %d was not added as JPEG: %+v", i, item)
+		}
+	}
+	items := a.attachments
+	a.handle(key{code: "enter"})
+	finishGoalViewTurn(t, a)
+	turn, err := a.conv.Store.ReadTurn(0)
+	if err != nil || len(turn.Attachments) != len(items) {
+		t.Fatalf("submitted turn: %+v, %v", turn, err)
+	}
+	for i, item := range items {
+		if turn.Attachments[i] != item {
+			t.Fatalf("submission changed image %d: %+v => %+v", i, item, turn.Attachments[i])
+		}
+	}
+}
+
+func TestDraftDefersBlobVerificationUntilSubmit(t *testing.T) {
+	a := testApp(t)
+	a.host.Config.Images.MaxTotalBytes = 1 << 20
+	var data bytes.Buffer
+	if err := png.Encode(&data, image.NewRGBA(image.Rect(0, 0, 7, 5))); err != nil {
+		t.Fatal(err)
+	}
+	next, err := coding.AttachBytes(t.Context(), a.host.Config.Home, "new.png", data.Bytes(), a.host.Config.Images)
+	if err != nil {
+		t.Fatal(err)
+	}
+	missing := session.Attachment{Hash: strings.Repeat("0", 64), Size: 1, Filename: "missing.png"}
+	a.setDraft("[Image #1]", []session.Attachment{missing})
+	a.editor.insertPending("")
+	a.acceptAttachments(attachmentResult{owner: a.conv.Session.ID(), items: []session.Attachment{next}})
+	if len(a.attachments) != 2 || a.attachments[1] != next {
+		t.Fatal("adding an image reopened an existing attachment")
+	}
+	text := a.editor.text
+	a.handle(key{code: "enter"})
+	if a.run != nil || a.editor.text != text || len(a.attachments) != 2 || a.attachments[0] != missing {
+		t.Fatal("a failed image submission changed the draft")
+	}
+}
 
 func TestImagePasteDraftDeleteAndCapabilityChange(t *testing.T) {
 	a := testApp(t)

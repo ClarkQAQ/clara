@@ -137,7 +137,10 @@ func (h Host) acpReadImage(req wire.Request, turn *session.Turn) (wire.Attachmen
 		return wire.AttachmentChunk{}, err
 	}
 	if turn != nil && req.Kind == "thumbnail" {
-		view, err := claraimage.Normalize(file.Data, file.Filename, claraimage.Options{MaxDimension: 224})
+		view, err := claraimage.Normalize(file.Data, file.Filename, claraimage.Options{
+			MaxBytes:     max(claraimage.DefaultMaxBytes, int64(len(file.Data))),
+			MaxDimension: 224,
+		})
 		if err != nil {
 			return wire.AttachmentChunk{}, err
 		}

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -500,29 +499,16 @@ func (c *Conversation) call(mode prompt.Mode, review bool, tracked *planRun) cor
 }
 
 func (c *Conversation) Start(ctx context.Context, mode prompt.Mode, text string, review bool) (*core.Run, error) {
-	return c.StartWithFiles(ctx, mode, text, review, nil)
+	return c.StartWithAttachments(ctx, mode, text, review, nil)
 }
-func (c *Conversation) StartWithFiles(ctx context.Context, mode prompt.Mode, text string, review bool, files []modelapi.FilePart) (*core.Run, error) {
+
+func (c *Conversation) StartWithAttachments(ctx context.Context, mode prompt.Mode, text string, review bool, saved []session.Attachment) (*core.Run, error) {
 	c.startMu.Lock()
 	defer c.startMu.Unlock()
 	if err := c.ensureModel(ctx); err != nil {
 		return nil, err
 	}
-	files, err := c.prepareRunFiles(ctx, mode, review, files)
-	if err != nil {
-		return nil, err
-	}
-	call := c.Call(mode, review)
-	if mode == prompt.Plan && !review {
-		ctx = session.WithPlanning(ctx)
-	}
-	call.Prompt = text
-	call.Files = files
-	return c.Session.Start(ctx, call)
-}
-
-func (c *Conversation) prepareRunFiles(ctx context.Context, mode prompt.Mode, review bool, files []modelapi.FilePart) ([]modelapi.FilePart, error) {
-	files, err := c.prepareFiles(ctx, files)
+	files, err := c.prepareAttachments(ctx, saved)
 	if err != nil {
 		return nil, err
 	}
@@ -532,7 +518,13 @@ func (c *Conversation) prepareRunFiles(ctx context.Context, mode prompt.Mode, re
 	if review && !c.Workspace.Git {
 		return nil, errors.New("/review requires a Git working tree")
 	}
-	return files, nil
+	call := c.Call(mode, review)
+	if mode == prompt.Plan && !review {
+		ctx = session.WithPlanning(ctx)
+	}
+	call.Prompt = text
+	call.Files = files
+	return c.Session.Start(ctx, call)
 }
 
 func (c *Conversation) compactRunHistory(ctx context.Context, mode prompt.Mode) error {
@@ -834,15 +826,12 @@ func (c *Conversation) Close() error {
 	return errors.Join(err, c.mcp.Close(), c.Store.Close())
 }
 
-func (c *Conversation) ProjectLabel() string {
-	return filepath.Base(c.Workspace.Root)
+func (c *Conversation) QueueInput(ctx context.Context, run *core.Run, text string, follow bool) (bool, error) {
+	return c.QueueAttachments(ctx, run, text, follow, nil)
 }
 
-func (c *Conversation) QueueInput(ctx context.Context, run *core.Run, text string, follow bool) (bool, error) {
-	return c.QueueFiles(ctx, run, text, follow, nil)
-}
-func (c *Conversation) QueueFiles(ctx context.Context, run *core.Run, text string, follow bool, files []modelapi.FilePart) (bool, error) {
-	files, err := c.prepareFiles(ctx, files)
+func (c *Conversation) QueueAttachments(ctx context.Context, run *core.Run, text string, follow bool, saved []session.Attachment) (bool, error) {
+	files, err := c.prepareAttachments(ctx, saved)
 	if err != nil {
 		return false, err
 	}

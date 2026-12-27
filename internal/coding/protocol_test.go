@@ -178,11 +178,17 @@ func TestSteeringFollowupAndQuestion(t *testing.T) {
 		if err := run.Steer(pending[0].Answer(map[string]string{"first": "option 1"})); err != nil {
 			t.Fatal(err)
 		}
-		if accepted, err := c.QueueFiles(ctx, run, "steer answer", false, []modelapi.FilePart{{Filename: "steer.png", MediaType: "image/png", Data: imageFixture(t)}}); err != nil || !accepted {
-			t.Fatal(err)
-		}
-		if accepted, err := c.QueueFiles(ctx, run, "follow-up answer", true, []modelapi.FilePart{{Filename: "follow.png", MediaType: "image/png", Data: imageFixture(t)}}); err != nil || !accepted {
-			t.Fatal(err)
+		for _, input := range []struct {
+			name, text string
+			follow     bool
+		}{{"steer.png", "steer answer", false}, {"follow.png", "follow-up answer", true}} {
+			item, err := AttachBytes(ctx, c.Host.Config.Home, input.name, imageFixture(t), c.Host.Config.Images)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if accepted, err := c.QueueAttachments(ctx, run, input.text, input.follow, []session.Attachment{item}); err != nil || !accepted {
+				t.Fatal(err)
+			}
 		}
 		close(release)
 	case <-ctx.Done():

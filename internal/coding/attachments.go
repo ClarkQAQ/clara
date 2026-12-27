@@ -1,9 +1,11 @@
 package coding
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"image"
 	"io"
 	"net/url"
 	"os"
@@ -183,94 +185,103 @@ func AttachBytes(ctx context.Context, home, name string, data []byte, limits set
 	}
 	return session.SaveAttachment(home, session.Attachment{Filename: name, MediaType: view.MIME, Width: view.Width, Height: view.Height}, view.Data)
 }
-func AttachmentFiles(home string, attachments []session.Attachment, limits setting.Images) ([]model.FilePart, error) {
-	limits = limits.Defaults()
-	if limits.ExceedsAttachmentCount(len(attachments)) {
-		return nil, errors.New("too many image attachments")
+
+// CheckDraftImages accounts for stored sizes without loading every image on each edit.
+func CheckDraftImages(home string, limits setting.Images, groups ...[]session.Attachment) error {
+	var count, total int
+	for _, items := range groups {
+		count += len(items)
+		if limits.ExceedsAttachmentCount(count) {
+			return errors.New("too many image attachments")
+		}
+		if limits.MaxTotalBytes <= 0 {
+			continue
+		}
+		for _, item := range items {
+			size := item.Size
+			if size <= 0 {
+				file, err := item.File(home)
+				if err != nil {
+					return err
+				}
+				size = len(file.Data)
+			}
+			total += size
+			if limits.ExceedsTotalBytes(total) {
+				return errors.New("images exceed the total attachment byte limit")
+			}
+		}
 	}
-	var files []model.FilePart
-	total := 0
-	for _, a := range attachments {
+	return nil
+}
+
+type imageBatch struct {
+	limits       setting.Images
+	count, total int
+}
+
+func (b *imageBatch) prepare(ctx context.Context, file model.FilePart, stored bool) (model.FilePart, error) {
+	if err := ctx.Err(); err != nil {
+		return model.FilePart{}, err
+	}
+	b.count++
+	if b.limits.ExceedsAttachmentCount(b.count) {
+		return model.FilePart{}, errors.New("too many image attachments")
+	}
+	if stored && int64(len(file.Data)) > b.limits.MaxSourceBytes {
+		return model.FilePart{}, fmt.Errorf("image is larger than %d bytes", b.limits.MaxSourceBytes)
+	}
+	// Only the content-addressed store can supply an already normalized image.
+	// Read its header instead of trusting metadata sent by an ACP client.
+	if stored {
+		cfg, format, err := image.DecodeConfig(bytes.NewReader(file.Data))
+		if err != nil {
+			return model.FilePart{}, err
+		}
+		stored = (format == "jpeg" || format == "png") && max(cfg.Width, cfg.Height) <= b.limits.MaxDimension &&
+			int64(cfg.Width)*int64(cfg.Height) <= b.limits.MaxPixels
+		file.MediaType = "image/" + format
+	}
+	if !stored {
+		view, err := claraimage.Normalize(file.Data, file.Filename, imageOptions(b.limits))
+		if err != nil {
+			return model.FilePart{}, err
+		}
+		file.Data, file.MediaType = view.Data, view.MIME
+	}
+	b.total += len(file.Data)
+	if b.limits.ExceedsTotalBytes(b.total) {
+		return model.FilePart{}, errors.New("images exceed the total attachment byte limit")
+	}
+	return file, ctx.Err()
+}
+
+func attachmentFiles(ctx context.Context, home string, attachments []session.Attachment, limits setting.Images) ([]model.FilePart, error) {
+	batch := imageBatch{limits: limits.Defaults()}
+	files := make([]model.FilePart, len(attachments))
+	for i, a := range attachments {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		file, err := a.File(home)
 		if err != nil {
 			return nil, err
 		}
-		total += len(file.Data)
-		if limits.ExceedsTotalBytes(total) {
-			return nil, errors.New("images exceed the total attachment byte limit")
+		files[i], err = batch.prepare(ctx, file, true)
+		if err != nil {
+			return nil, err
 		}
-		files = append(files, file)
 	}
 	return files, nil
 }
 
-func AttachmentsFromFiles(home string, files []model.FilePart) ([]session.Attachment, error) {
-	var out []session.Attachment
-	for _, f := range files {
-		a, err := session.SaveAttachment(home, session.Attachment{Filename: f.Filename, MediaType: f.MediaType}, f.Data)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, a)
+func (c *Conversation) prepareAttachments(ctx context.Context, saved []session.Attachment) ([]model.FilePart, error) {
+	if len(saved) == 0 {
+		return nil, nil
 	}
-	return out, nil
-}
-func (c *Conversation) PrepareImages(ctx context.Context, messages []model.Message) ([]model.Message, error) {
-	out := make([]model.Message, len(messages))
-	limits := c.Host.Config.Images.Defaults()
-	count, total := 0, 0
-	for i, m := range messages {
-		out[i] = m
-		out[i].Content = append([]model.MessagePart(nil), m.Content...)
-		for j, part := range m.Content {
-			file, ok := model.AsMessagePart[model.FilePart](part)
-			if !ok || !strings.HasPrefix(file.MediaType, "image/") {
-				continue
-			}
-			if !c.SupportsImages() {
-				return nil, errors.New("this model does not support image inputs; remove images or switch models")
-			}
-			a, err := AttachBytes(ctx, c.Host.Config.Home, file.Filename, file.Data, limits)
-			if err != nil {
-				return nil, err
-			}
-			f, err := a.File(c.Host.Config.Home)
-			if err != nil {
-				return nil, err
-			}
-			f.ProviderOptions = file.ProviderOptions
-			count++
-			total += len(f.Data)
-			if limits.ExceedsAttachmentCount(count) || limits.ExceedsTotalBytes(total) {
-				return nil, errors.New("image attachment limits exceeded")
-			}
-			out[i].Content[j] = f
-		}
+	if !c.SupportsImages() {
+		return nil, errors.New("this model does not support image inputs; remove images or switch models")
 	}
-	return out, nil
-}
-
-func fileParts(files []model.FilePart) []model.MessagePart {
-	parts := make([]model.MessagePart, len(files))
-	for i, file := range files {
-		parts[i] = file
-	}
-	return parts
-}
-
-func (c *Conversation) prepareFiles(ctx context.Context, files []model.FilePart) ([]model.FilePart, error) {
-	if len(files) == 0 {
-		return files, nil
-	}
-	prepared, err := c.PrepareImages(ctx, []model.Message{{Role: model.MessageRoleUser, Content: fileParts(files)}})
-	if err != nil {
-		return nil, err
-	}
-	out := make([]model.FilePart, 0, len(files))
-	for _, part := range prepared[0].Content {
-		if file, ok := model.AsMessagePart[model.FilePart](part); ok {
-			out = append(out, file)
-		}
-	}
-	return out, nil
+	cfg := c.CurrentConfig()
+	return attachmentFiles(ctx, cfg.Home, saved, cfg.Images)
 }

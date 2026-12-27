@@ -549,12 +549,12 @@ func (a *app) switchSession(id string, fork bool, at int, draft, label string, a
 }
 
 func (a *app) start(text string, review bool) {
-	a.startTurn(text, text, a.attachments, !review && a.mode == prompt.Plan, false, func(ctx context.Context, files []model.FilePart) (*core.Run, error) {
-		return a.conv.StartWithFiles(ctx, a.mode, text, review, files)
+	a.startTurn(text, text, a.attachments, !review && a.mode == prompt.Plan, false, func(ctx context.Context) (*core.Run, error) {
+		return a.conv.StartWithAttachments(ctx, a.mode, text, review, a.attachments)
 	})
 }
 
-func (a *app) startTurn(input, visiblePrompt string, attachments []session.Attachment, planning, tracked bool, start func(context.Context, []model.FilePart) (*core.Run, error)) {
+func (a *app) startTurn(input, visiblePrompt string, attachments []session.Attachment, planning, tracked bool, start func(context.Context) (*core.Run, error)) {
 	state, err := a.conv.Store.Load(a.ctx, a.conv.Session.ID())
 	if err != nil {
 		a.notice(err)
@@ -569,17 +569,8 @@ func (a *app) startTurn(input, visiblePrompt string, attachments []session.Attac
 	}
 	ctx, cancel := context.WithCancel(a.ctx)
 	userInput := input != "" || len(attachments) > 0
-	files, fileErr := coding.AttachmentFiles(a.host.Config.Home, attachments, a.host.Config.Images)
-	if fileErr != nil {
-		cancel()
-		a.notice(fileErr)
-		if userInput {
-			a.setDraft(input, attachments)
-		}
-		return
-	}
 	compactions := a.conv.Store.CompactionCount()
-	run, err := start(ctx, files)
+	run, err := start(ctx)
 	a.syncModelConfig()
 	if compaction := compactionSince(a.conv.Store, compactions); compaction != nil {
 		a.view.cell(compactionCell(compaction))

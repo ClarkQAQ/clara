@@ -5,9 +5,11 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
+	"image/jpeg"
 	"image/png"
 	"net/http"
 	"net/http/httptest"
@@ -26,6 +28,7 @@ import (
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
+	acp "github.com/coder/acp-go-sdk"
 )
 
 func imageFixture(t *testing.T) []byte {
@@ -69,6 +72,63 @@ func TestACPReadQueuedAttachmentChunks(t *testing.T) {
 	}
 }
 
+func TestACPReadHistoricalImageWithLowerInputLimit(t *testing.T) {
+	h := Host{}
+	h.Config.Home = t.TempDir()
+	h.Config.Images.MaxSourceBytes = 1
+	data := append(imageFixture(t), make([]byte, 16<<20)...)
+	item, err := session.SaveAttachment(h.Config.Home, session.Attachment{Filename: "large.png", MediaType: "image/png"}, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	turn := &session.Turn{Attachments: []session.Attachment{item}}
+	req := appwire.Request{Kind: "thumbnail", Attachments: []appwire.Attachment{{Hash: item.Hash}}}
+	thumbnail, err := h.acpReadImage(req, turn)
+	if err != nil || thumbnail.Next != -1 || thumbnail.MediaType != "image/png" || thumbnail.Data == "" {
+		t.Fatal("failed to read saved image thumbnail", err)
+	}
+}
+
+func TestACPMixedImageSources(t *testing.T) {
+	c, h := testHost(t, t.TempDir(), DemoModel{})
+	entry := acpConversation{chat: c}
+	png := imageFixture(t)
+	saved, err := AttachBytes(t.Context(), h.Config.Home, "pasted.png", png, h.Config.Images)
+	if err != nil {
+		t.Fatal(err)
+	}
+	link := acp.ResourceLinkBlock(saved.Filename, "clara-attachment:"+saved.Hash)
+	link.ResourceLink.Meta = map[string]any{appwire.Namespace + "attachment": true}
+	link.ResourceLink.MimeType = &saved.MediaType
+	inline := acp.ImageBlock(base64.StdEncoding.EncodeToString(png), "image/png")
+	req := acp.PromptRequest{
+		Meta:   map[string]any{appwire.ImageFilenames: []any{"uploaded.png"}},
+		Prompt: []acp.ContentBlock{link, acp.TextBlock("and"), inline},
+	}
+	prepare := func(extended bool) ([]model.Message, error) {
+		return entry.preparePrompt(t.Context(), req, []model.Message{{Content: []model.MessagePart{
+			model.TextPart{Text: "resource"}, model.TextPart{Text: "and"}, model.FilePart{Data: png, MediaType: "image/png"},
+		}}}, extended)
+	}
+	c.Host.Config.Images.MaxAttachments = 1
+	got, err := prepare(false)
+	if err != nil || got[0].Content[0].(model.TextPart).Text != "resource" || got[0].Content[2].(model.FilePart).Filename == "uploaded.png" {
+		t.Fatal("standard input used Clara extension metadata", err)
+	}
+	if _, err := prepare(true); err == nil {
+		t.Fatal("mixed image count was not checked")
+	}
+	c.Host.Config.Images.MaxAttachments = 2
+	got, err = prepare(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts := got[0].Content
+	if parts[0].(model.FilePart).Filename != saved.Filename || parts[1].(model.TextPart).Text != "and" || parts[2].(model.FilePart).Filename != "uploaded.png" {
+		t.Fatal("mixed image prompt lost names or changed order")
+	}
+}
+
 func TestImageAttachmentRecoveryForkAndTextModelProjection(t *testing.T) {
 	data := imageFixture(t)
 	var calls atomic.Int32
@@ -80,11 +140,11 @@ func TestImageAttachmentRecoveryForkAndTextModelProjection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	files, err := AttachmentFiles(h.Config.Home, []session.Attachment{a}, setting.Images{})
+	files, err := attachmentFiles(t.Context(), h.Config.Home, []session.Attachment{a}, setting.Images{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	run, err := c.StartWithFiles(t.Context(), prompt.Execute, "Inspect this image.", false, files)
+	run, err := c.StartWithAttachments(t.Context(), prompt.Execute, "Inspect this image.", false, []session.Attachment{a})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,14 +237,14 @@ func TestImagePathsLimitsAndUnsupportedNewInput(t *testing.T) {
 	cfg := c.Host.Config
 	cfg.Models = map[string]setting.Model{"fixture": {ID: "fixture", InputModalities: []string{"text"}}}
 	c.Host.Config = cfg
-	if _, err := c.StartWithFiles(t.Context(), prompt.Execute, "image", false, []model.FilePart{{MediaType: "image/png", Data: imageFixture(t)}}); err == nil {
-		t.Fatal("new unsupported image accepted")
-	}
 	a, err := LoadAttachment(t.Context(), h.Config.Home, root, imagePath, setting.Images{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := AttachmentFiles(h.Config.Home, []session.Attachment{a, a}, setting.Images{MaxAttachments: 1}); err == nil {
+	if _, err := c.StartWithAttachments(t.Context(), prompt.Execute, "image", false, []session.Attachment{a}); err == nil {
+		t.Fatal("new unsupported image accepted")
+	}
+	if _, err := attachmentFiles(t.Context(), h.Config.Home, []session.Attachment{a, a}, setting.Images{MaxAttachments: 1}); err == nil {
 		t.Fatal("attachment count ignored")
 	}
 	if _, err := AttachBytes(t.Context(), h.Config.Home, "bad.png", []byte("not image"), setting.Images{}); err == nil {
@@ -199,13 +259,93 @@ func TestImageAttachmentsResizeAndRespectOptionalSubmissionLimits(t *testing.T) 
 	}
 	attachments := slices.Repeat([]session.Attachment{item}, 5)
 	for _, limits := range []setting.Images{{}, {MaxAttachments: -1, MaxTotalBytes: -1}} {
-		files, err := AttachmentFiles(home, attachments, limits)
+		files, err := attachmentFiles(t.Context(), home, attachments, limits)
 		if err != nil || len(files) != len(attachments) {
 			t.Fatalf("unlimited submission returned %d files: %v", len(files), err)
 		}
 	}
-	if _, err := AttachmentFiles(home, attachments, setting.Images{MaxTotalBytes: item.Size * 4}); err == nil {
+	if _, err := attachmentFiles(t.Context(), home, attachments, setting.Images{MaxTotalBytes: item.Size * 4}); err == nil {
 		t.Fatal("configured total byte limit was ignored")
+	}
+}
+
+func TestImageDraftAndSubmissionLimits(t *testing.T) {
+	home := t.TempDir()
+	item, err := AttachBytes(t.Context(), home, "image.png", imageFixture(t), setting.Images{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	unknown := item
+	unknown.Size = 0
+	items := []session.Attachment{item, unknown}
+	for _, tc := range []struct {
+		limits  setting.Images
+		allowed bool
+	}{
+		{setting.Images{MaxAttachments: 2, MaxTotalBytes: item.Size * 2}, true},
+		{setting.Images{MaxAttachments: 1}, false},
+		{setting.Images{MaxTotalBytes: item.Size*2 - 1}, false},
+		{setting.Images{MaxAttachments: -1, MaxTotalBytes: -1}, true},
+	} {
+		if err := CheckDraftImages(home, tc.limits, items[:1], items[1:]); (err == nil) != tc.allowed {
+			t.Fatalf("draft with %+v: %v", tc.limits, err)
+		}
+		if _, err := attachmentFiles(t.Context(), home, items, tc.limits); (err == nil) != tc.allowed {
+			t.Fatalf("submission with %+v: %v", tc.limits, err)
+		}
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := attachmentFiles(ctx, home, items, setting.Images{}); !errors.Is(err, context.Canceled) {
+		t.Fatal("canceled submission", err)
+	}
+}
+
+func TestSavedJPEGReusedUntilDimensionsChange(t *testing.T) {
+	home := t.TempDir()
+	var encoded bytes.Buffer
+	if err := jpeg.Encode(&encoded, image.NewRGBA(image.Rect(0, 0, 48, 32)), &jpeg.Options{Quality: 100}); err != nil {
+		t.Fatal(err)
+	}
+	item, err := session.SaveAttachment(home, session.Attachment{Filename: "saved.jpg", MediaType: "image/jpeg"}, encoded.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	items := []session.Attachment{item}
+	limits := setting.Images{MaxSourceBytes: int64(item.Size), MaxDimension: 48, MaxPixels: 48 * 32}
+	files, err := attachmentFiles(t.Context(), home, items, limits)
+	if err != nil || !bytes.Equal(files[0].Data, encoded.Bytes()) {
+		t.Fatal("stored JPEG was re-encoded", err)
+	}
+	limits.MaxSourceBytes--
+	if _, err := attachmentFiles(t.Context(), home, items, limits); err == nil {
+		t.Fatal("accepted oversized resubmission")
+	}
+	items[0].Width, items[0].Height = 1, 1
+	files, err = attachmentFiles(t.Context(), home, items, setting.Images{MaxDimension: 24})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := jpeg.DecodeConfig(bytes.NewReader(files[0].Data))
+	if err != nil || cfg.Width != 24 || cfg.Height != 16 {
+		t.Fatalf("saved image did not adapt to smaller dimensions: %+v, %v", cfg, err)
+	}
+	original, err := item.File(home)
+	if err != nil || !bytes.Equal(original.Data, encoded.Bytes()) {
+		t.Fatal("resubmission changed saved image", err)
+	}
+}
+
+func BenchmarkImageDraft(b *testing.B) {
+	items := slices.Repeat([]session.Attachment{{Size: 256 << 10}}, 10)
+	limits := setting.Images{MaxTotalBytes: 10 * items[0].Size}
+	b.ReportAllocs()
+	for b.Loop() {
+		for i := range items {
+			if err := CheckDraftImages("", limits, items[:i], items[i:i+1]); err != nil {
+				b.Fatal(err)
+			}
+		}
 	}
 }
 
@@ -240,7 +380,11 @@ func TestImagesReachBothProtocols(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			run, err := c.StartWithFiles(t.Context(), prompt.Execute, "", false, []model.FilePart{{Filename: "one.png", MediaType: "image/png", Data: imageFixture(t)}})
+			item, err := AttachBytes(t.Context(), c.Host.Config.Home, "one.png", imageFixture(t), c.Host.Config.Images)
+			if err != nil {
+				t.Fatal(err)
+			}
+			run, err := c.StartWithAttachments(t.Context(), prompt.Execute, "", false, []session.Attachment{item})
 			if err != nil {
 				t.Fatal(err)
 			}

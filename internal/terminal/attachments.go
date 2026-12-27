@@ -110,9 +110,8 @@ func (a *app) acceptAttachments(result attachmentResult) {
 		return
 	}
 	span := a.editor.images[pending]
-	combined := append(append([]session.Attachment(nil), a.attachments...), result.items...)
 	if result.err == nil && len(result.items) > 0 {
-		_, result.err = coding.AttachmentFiles(a.host.Config.Home, combined, a.host.Config.Images)
+		result.err = coding.CheckDraftImages(a.host.Config.Home, a.host.Config.Images, a.attachments, result.items)
 		if result.err == nil && !a.conv.SupportsImages() {
 			result.err = errors.New("this model does not support image inputs; switch models and attach again")
 		}

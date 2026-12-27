@@ -8,7 +8,6 @@ import (
 	session "clara/internal/store/code"
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
-	"clara/pkg/model"
 	"clara/pkg/util/errs"
 )
 
@@ -64,7 +63,7 @@ func (a *app) continuePlan() {
 		}
 		return
 	}
-	a.startTurn("", "", nil, false, true, func(ctx context.Context, _ []model.FilePart) (*core.Run, error) {
+	a.startTurn("", "", nil, false, true, func(ctx context.Context) (*core.Run, error) {
 		return a.conv.ResumePlan(ctx, plan.ID)
 	})
 }

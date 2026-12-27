@@ -25,6 +25,14 @@ Standard session configuration includes Agent, Plan, Git review, model choice, r
 
 With version 1, advertise `dev.claracode/pendingSummary: true` to receive `_meta["dev.claracode/pendingSummary"]` on each `session/list` item and `pending` on `_dev.claracode/session/history`. The `plan` flag indicates a proposal awaiting approval. The independent `questions.blocking` and `questions.async` counts represent unresolved groups. Older metadata can return `questions: null`. Open that session and request its latest history to resolve the counts. Listing uses saved metadata and retains the exact working directory filter, ordering and cursor.
 
+## Image input
+
+Send standard `image` blocks with `mimeType` and Base64 `data` in `session/prompt`. The agent applies [image budgets](usage.md#image-budgets-and-recovery) to the decoded source bytes per image and the combined normalized bytes per prompt. Malformed Base64 or an exceeded budget returns invalid params (`-32602`) for that request. The connection remains usable.
+
+The pinned ACP SDK accepts JSON lines up to 10 MiB, including the line ending. Clara handles large inbound `session/prompt` requests before SDK dispatch, so Base64 expansion and multiple images can cross that boundary. This applies only to input sent to Clara Code. An editor or external agent can impose its own transport limits.
+
+With the Clara extension, use `_dev.claracode/attachment/import` with an absolute `cwd` and a local `path`. Supply the returned image as a resource link with `uri` set to `clara-attachment:<hash>`, its filename and MIME type, and `_meta["dev.claracode/attachment"]` set to `true`. For images already stored in a turn, `_dev.claracode/session/attachment` reads up to 4 MiB of file bytes per response to leave room for Base64. Pass the returned `next` byte offset until it equals `-1`.
+
 ## Clara Cloud and model selection
 
 A direct provider works without Cloud login. If session creation returns authentication required (`-32000`), call `authenticate` with `{"methodId":"clara-cloud"}` and retry after browser approval. To choose an instance, set `_meta["dev.claracode/instance"]` to its origin. Initialization advertises the method and logout support.

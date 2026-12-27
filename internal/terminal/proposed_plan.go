@@ -9,7 +9,6 @@ import (
 	session "clara/internal/store/code"
 	"clara/pkg/appwire"
 	"clara/pkg/core"
-	"clara/pkg/model"
 	"clara/pkg/tool/mcp"
 )
 
@@ -62,7 +61,7 @@ func (a *app) implementPlan(source, id string) {
 	draft := a.editor
 	attachments := a.attachments
 	a.attachments = nil
-	a.startTurn("", appwire.PlanApprovalPrompt, nil, false, true, func(ctx context.Context, _ []model.FilePart) (*core.Run, error) {
+	a.startTurn("", appwire.PlanApprovalPrompt, nil, false, true, func(ctx context.Context) (*core.Run, error) {
 		return a.conv.ApprovePlan(ctx, source, id)
 	})
 	if a.run != nil {

@@ -163,7 +163,9 @@ Clipboard reads run in the background with a four-second timeout and fall back t
 
 ### Image budgets and recovery
 
-By default, each submission allows any number of images and any combined normalized size. Configure positive limits with `[images].max_attachments` and `max_total_bytes`. Omit a limit or use `0` or `-1` to disable it. Clara shrinks decoded images to fit `max_pixels` and `max_dimension`, which default to 64 million pixels and a 2048-pixel longest side. The default source size limit is 16 MiB per image and the decoder accepts up to 64 million source pixels.
+Under `[images]`, `max_source_bytes` applies per input file, including [ACP uploads](acp.md#image-input). It defaults to 16 MiB and can be set up to 64 MiB. The decoder accepts up to 64 million source pixels. Clara resizes the model copy to fit `max_pixels` and `max_dimension`, which default to 64 million pixels and a 2048-pixel longest side.
+
+Set a positive `max_attachments` or `max_total_bytes` to limit the count or combined normalized bytes per submission. Omit either setting or use `0` or `-1` to disable that limit. The composer counts stored sizes as you add images. On submission, steering or follow-up, Clara verifies the files and applies the current settings. It reuses compatible images byte for byte, including JPEGs. Lowering the input limits leaves previously saved images available for recovery and replay. The separate 16 MiB threshold for media in conversation history triggers context compaction.
 
 A model without image support rejects new attachments and blocks submissions with images in the draft. You can still switch to that model with images in your history. Its requests replace historical images, including file and MCP tool images, with an omission notice. Switching back to an image-capable model restores image input from the original history. `image_view` is available only with image-capable models. The same policy applies to main agents, subagents, Plan, Review, and ACP.
 
