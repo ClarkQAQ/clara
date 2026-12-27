@@ -55,65 +55,10 @@ type backupFile struct {
 }
 
 type backupRuntimeSettings struct {
-	Overrides *backupLimitOverrides   `json:"limit_overrides,omitzero"`
-	Account   backupAccountSettings   `json:"account"`
-	Agent     backupAgentSettings     `json:"agent"`
-	Storage   backupStorageSettings   `json:"storage"`
-	Speech    *runtimesettings.Speech `json:"speech,omitzero"`
-	Tools     *legacyToolSettings     `json:"tools,omitzero"`
-	Billing   *billing.Settings       `json:"billing,omitzero"`
-}
-
-type backupLegacyLimits struct {
-	runtimesettings.ToolLimits
-	runtimesettings.ModelLimits
-	WikiBytes           int64 `json:"wiki_bytes,omitzero"`
-	QuestionCount       int64 `json:"question_count,omitzero"`
-	QuestionOptions     int64 `json:"question_options,omitzero"`
-	OfficeExpandedBytes int64 `json:"office_expanded_bytes,omitzero"`
-}
-
-type backupLimitOverrides struct {
-	runtimesettings.Limits
-	backupLegacyLimits
-}
-
-type backupAccountSettings struct {
-	runtimesettings.Account
-	LegacySessionTTL int64 `json:"session_ttl_ns,omitzero"`
-}
-
-// Earlier version 1 exports included deployment-wide tool switches.
-type legacyToolSettings struct {
-	Search   bool `json:"search"`
-	Speech   bool `json:"speech"`
-	Document bool `json:"document"`
-}
-
-// Version 1 exports before the catalog split included billing and quotas in runtime settings.
-type backupAgentSettings struct {
-	MaxConcurrentTurns   int            `json:"max_concurrent_turns"`
-	QuotaConcurrentTurns int            `json:"quota_concurrent_turns"`
-	TickEnabled          *bool          `json:"tick_enabled,omitzero"`
-	TickInterval         *time.Duration `json:"tick_interval_ns,omitzero"`
-	MonthlyQuota         int64          `json:"quota_tokens_per_month,omitzero"`
-}
-
-func (b backupAgentSettings) restore(current runtimesettings.Agent) runtimesettings.Agent {
-	current.MaxConcurrentTurns = b.MaxConcurrentTurns
-	current.QuotaConcurrentTurns = b.QuotaConcurrentTurns
-	if b.TickEnabled != nil {
-		current.TickEnabled = *b.TickEnabled
-	}
-	if b.TickInterval != nil {
-		current.TickInterval = *b.TickInterval
-	}
-	return current
-}
-
-type backupStorageSettings struct {
-	runtimesettings.Storage
-	Quota *int64 `json:"quota_storage_bytes,omitzero"`
+	Overrides *runtimesettings.Limits `json:"limit_overrides,omitzero"`
+	Account   runtimesettings.Account `json:"account"`
+	Agent     runtimesettings.Agent   `json:"agent"`
+	Storage   runtimesettings.Storage `json:"storage"`
 }
 
 func (b backupFile) available() []string {
@@ -167,45 +112,8 @@ func decodeBackupFile(data []byte) (backupFile, error) {
 		return backupFile{}, errBackupVersion
 	}
 	var file backupFile
-	if err := json.Unmarshal(data, &file, json.WithUnmarshalers(json.UnmarshalFromFunc(decodeBackupCatalog)), json.RejectUnknownMembers(true), jsonv1.FormatDurationAsNano(true)); err != nil || file.ExportedAt.IsZero() || len(file.available()) == 0 {
+	if err := json.Unmarshal(data, &file, json.RejectUnknownMembers(true), jsonv1.FormatDurationAsNano(true)); err != nil || file.ExportedAt.IsZero() || len(file.available()) == 0 {
 		return backupFile{}, errBackupFile
-	}
-	if file.Runtime != nil {
-		if file.Runtime.Overrides != nil {
-			legacy := file.Runtime.Overrides.backupLegacyLimits
-			for i := range file.Tools {
-				ch := &file.Tools[i].Channel
-				if ch.Limits == (runtimesettings.ToolLimits{}) {
-					ch.Limits = legacy.ToolLimits.ForKind(ch.Kind)
-				}
-			}
-			for i := range file.Models {
-				if file.Models[i].Limits == (runtimesettings.ModelLimits{}) {
-					file.Models[i].Limits = legacy.ModelLimits
-				}
-			}
-			file.Runtime.Overrides.backupLegacyLimits = backupLegacyLimits{}
-		}
-		file.Runtime.Account.LegacySessionTTL = 0
-		file.Runtime.Tools = nil
-	}
-	if v := file.Runtime; v != nil && file.Catalog == nil && (v.Billing != nil || v.Storage.Quota != nil) {
-		file.Catalog = v.Billing
-		if file.Catalog == nil {
-			file.Catalog = &billing.Settings{}
-		}
-		limit := int64(256 << 20)
-		if v.Storage.Quota != nil {
-			limit = *v.Storage.Quota
-		}
-		for i := range file.Catalog.Tiers {
-			tier := &file.Catalog.Tiers[i]
-			tier.Rights.PersonalAgent = true
-			tier.Rights.StorageBytes = limit
-		}
-		v.Billing = nil
-		v.Storage.Quota = nil
-		v.Agent.MonthlyQuota = 0
 	}
 	return file, nil
 }

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"clara/internal/apperror"
 	"clara/internal/billing"
 	v1 "clara/internal/rpc/cloud/v1"
 	store "clara/internal/store/cloud"
@@ -187,20 +188,23 @@ func TestGroupedCatalogBackup(t *testing.T) {
 		if unchanged := preview(export.Body.Bytes()); unchanged.Sections[0].Skipped != 1 {
 			t.Fatalf("export would change the catalog: %+v", unchanged)
 		}
-		restore := func(data []byte) {
-			t.Helper()
-			result := backupUploadRequest(t, handler, "import", token, data, []string{backupCatalog}, true, preview(data).Fingerprint)
-			readBackupTestPreview(t, result, http.StatusOK, "")
-			current, err := app.GetBillingCatalog(t.Context(), preferenceRequest(&v1.GetBillingCatalogRequest{Admin: true}, token))
-			if err != nil || !proto.Equal(catalog, current.Msg.Catalog) {
-				t.Fatalf("unexpected catalog on restore: %v, %v", current, err)
-			}
-		}
 		saveGroupedCatalog(t, app, token, &v1.BillingCatalog{Revision: catalog.Revision})
 		catalog.Revision += 2
-		restore(export.Body.Bytes())
-		catalog.Plans[0].Tiers[0].Rights.ModelIds = nil
-		catalog.Revision++
-		restore(bytes.ReplaceAll(export.Body.Bytes(), []byte(`"available_model_ids"`), []byte(`"model_ids"`)))
+		data := export.Body.Bytes()
+		fingerprint := preview(data).Fingerprint
+		result := backupUploadRequest(t, handler, "import", token, data, []string{backupCatalog}, true, fingerprint)
+		readBackupTestPreview(t, result, http.StatusOK, "")
+
+		removed := bytes.ReplaceAll(data, []byte(`"available_model_ids"`), []byte(`"model_ids"`))
+		for _, path := range []string{"preview", "import"} {
+			response := backupUploadRequest(t, handler, path, token, removed, []string{backupCatalog}, true, fingerprint)
+			if response.Code != http.StatusBadRequest || response.Header().Get(apperror.HTTPCodeHeader) != "backup_invalid_file" {
+				t.Fatalf("removed model access field in %s: %d, %s", path, response.Code, response.Body)
+			}
+		}
+		current, err := app.GetBillingCatalog(t.Context(), preferenceRequest(&v1.GetBillingCatalogRequest{Admin: true}, token))
+		if err != nil || !proto.Equal(catalog, current.Msg.Catalog) {
+			t.Fatalf("unexpected catalog on restore: %v, %v", current, err)
+		}
 	})
 }

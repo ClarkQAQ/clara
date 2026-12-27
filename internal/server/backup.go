@@ -165,13 +165,7 @@ func (s *Server) readBackupSections(ctx context.Context, tx *ent.Tx, sections []
 			return err
 		}
 		file.Runtime = &backupRuntimeSettings{
-			Overrides: &backupLimitOverrides{Limits: value.Overrides},
-			Account:   backupAccountSettings{Account: value.Account},
-			Agent: backupAgentSettings{
-				MaxConcurrentTurns: value.Agent.MaxConcurrentTurns, QuotaConcurrentTurns: value.Agent.QuotaConcurrentTurns,
-				TickEnabled: &value.Agent.TickEnabled, TickInterval: &value.Agent.TickInterval,
-			},
-			Storage: backupStorageSettings{Storage: value.Storage},
+			Overrides: &value.Overrides, Account: value.Account, Agent: value.Agent, Storage: value.Storage,
 		}
 		*counts = append(*counts, backupCounts{Section: backupRuntime, Total: 1})
 	}
@@ -472,10 +466,10 @@ func (s *Server) planBackup(ctx context.Context, tx *ent.Tx, actor audit.Actor, 
 	if file.Runtime != nil {
 		value := file.Runtime
 		candidate := runtimesettings.Values{Revision: plan.runtimeBefore.Revision,
-			Account: value.Account.Account, Agent: value.Agent.restore(plan.runtimeBefore.Agent), Storage: value.Storage.Storage}
+			Account: value.Account, Agent: value.Agent, Storage: value.Storage}
 		candidate.Overrides = plan.runtimeBefore.Overrides
 		if value.Overrides != nil {
-			candidate.Overrides = value.Overrides.Limits
+			candidate.Overrides = *value.Overrides
 		}
 		plan.runtimeAfter, err = candidate.Normalized()
 		if err != nil {

@@ -58,8 +58,10 @@ Use **Administration → Backup and restore** for a v1 JSON transfer of up to 32
 | Models | Include their channels unless matching channels and keys already exist. |
 | Tools and catalog | Tool channels and catalogs containing tiers or top-ups need a matching currency. Include referenced tools or create them first. |
 | Subscriptions | The catalog includes tiers, offers, the optional default and top-ups. Updated tier IDs affect active subscriptions that reference them. Account imports preserve existing subscriptions. Other accounts use the destination default, including a newly imported default. |
-| Older files | The preview separates the catalog from older subscription settings or storage quotas. Inherited tool and storage values become explicit rights. A former signup grant cannot choose the fallback tier. |
+| File format | Preview and import accept current v1 fields only. A removed field in any section rejects the complete file, even if that section is deselected. |
 | Sign-in | Use the same OIDC issuer and passkey relying party ID. Account imports retain current authenticator enrollment for existing users. New users set it up again. A complete installation restore preserves enrollment and recovery codes. |
+
+Before upgrading, convert older v1 files in an isolated installation of a release that can read them. Preview and import all dependent sections together. Check heartbeat settings, the fallback tier, explicit rights, storage quotas and channel and model limits. Export the updated sections and preview the new file on the destination. Keep the original backup until you have verified the result.
 
 Account exports store API key digests. A restored digest can authenticate existing clients. **Settings → Security** uses `GetAPIKey` with `readOnly` to preserve it. Explicit rotation or a call without that flag replaces a digest-only key. Overwriting an account from an older record without a key also issues a new one.
 
@@ -71,7 +73,7 @@ For an **older, incompatible layout**, export administration data before switchi
 
 1. Stop the previous instance. Keep its database, objects and binary together. Select a fresh `DATA_ROOT`, an empty PostgreSQL database or schema if applicable, and a new S3 prefix if applicable. With Compose, use a new project name for a separate volume.
 2. Start the matching server and web app. Ent creates the [current schema](storage.md#database-layout).
-3. Create the bootstrap administrator and import the selected settings. Confirm currency, accounts, default tier, model and tool assignments and runtime settings. Old page-body limits are discarded. Markdown now uses the text file limit.
+3. Create the bootstrap administrator and import the selected settings. Confirm currency, accounts, default tier, model and tool assignments and runtime settings. Markdown uses the text file limit.
 4. Test sign-in and upload a file. Restart and verify that settings and file persist.
 
 For rollback, restore the prior release, configuration, database and object store together.

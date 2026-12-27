@@ -386,6 +386,28 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 				t.Fatalf("backup audit includes unexpected data: %v", err)
 			}
 		}
+		for _, section := range backupSections {
+			t.Run(section, func(t *testing.T) {
+				selected := []string{section}
+				body, err := json.Marshal(map[string][]string{"sections": selected})
+				if err != nil {
+					t.Fatal(err)
+				}
+				export := func(handler http.Handler, token string) []byte {
+					t.Helper()
+					response := backupPost(t, handler, "export", token, "application/json", body)
+					file, err := decodeBackupFile(response.Body.Bytes())
+					if response.Code != http.StatusOK || err != nil || !slices.Equal(file.available(), selected) {
+						t.Fatalf("single-section export: status %d, sections %v, %v", response.Code, file.available(), err)
+					}
+					return response.Body.Bytes()
+				}
+				data := export(from, sourceToken)
+				preview := readBackupTestPreview(t, backupUploadRequest(t, to, "preview", targetToken, data, selected, false, ""), http.StatusOK, "")
+				readBackupTestPreview(t, backupUploadRequest(t, to, "import", targetToken, data, selected, false, preview.Fingerprint), http.StatusOK, "")
+				export(to, targetToken)
+			})
+		}
 		if err := targetDB.Close(); err != nil {
 			t.Fatal(err)
 		}
@@ -526,11 +548,11 @@ func TestRuntimeLimitBackupInheritance(t *testing.T) {
 		}
 		data := initial.Body.Bytes()
 		file, err := decodeBackupFile(data)
-		if err != nil || file.Runtime.Overrides == nil || *file.Runtime.Overrides != (backupLimitOverrides{}) {
+		if err != nil || file.Runtime.Overrides == nil || *file.Runtime.Overrides != (runtimesettings.Limits{}) {
 			t.Fatalf("missing explicit empty overrides: %s, %v", data, err)
 		}
 		file.Runtime.Overrides = nil
-		legacy, err := encodeBackupFile(file)
+		omitted, err := encodeBackupFile(file)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -546,9 +568,9 @@ func TestRuntimeLimitBackupInheritance(t *testing.T) {
 			preview := readBackupTestPreview(t, backupUploadRequest(t, handler, "preview", token, data, sections, true, ""), http.StatusOK, "")
 			readBackupTestPreview(t, backupUploadRequest(t, handler, "import", token, data, sections, true, preview.Fingerprint), http.StatusOK, "")
 		}
-		restore(legacy)
+		restore(omitted)
 		if app.Blobs.FileLimit("pdf") != 64<<20 || app.Blobs.MaxFileBytes() != 128<<20 {
-			t.Fatal("legacy restore lost the override")
+			t.Fatal("omitted map lost the override")
 		}
 		restore(data)
 		if app.Blobs.FileLimit("pdf") != 128<<20 || app.Auth.Settings.Current().Overrides.PDFBytes != 0 {
@@ -557,124 +579,39 @@ func TestRuntimeLimitBackupInheritance(t *testing.T) {
 	})
 }
 
-func TestLegacyOfficePreviewBackup(t *testing.T) {
-	raw := []byte(`{"format":"clara-cloud-backup","version":1,"exported_at":"2026-12-06T00:00:00Z","runtime_settings":{
-		"limit_overrides":{"office_expanded_bytes":268435456,"office_bytes":33554432}
-	}}`)
-	file, err := decodeBackupFile(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if file.Runtime.Overrides == nil || file.Runtime.Overrides.OfficeBytes != 32<<20 {
-		t.Fatalf("restored overrides = %+v", file.Runtime.Overrides)
-	}
-	result, err := encodeBackupFile(file)
-	if err != nil || bytes.Contains(result, []byte("office_expanded_bytes")) {
-		t.Fatalf("legacy Office limit in export = %s, %v", result, err)
-	}
-	unknown := bytes.Replace(raw, []byte("office_expanded_bytes"), []byte("unknown_limit"), 1)
-	if _, err := decodeBackupFile(unknown); !errors.Is(err, errBackupFile) {
-		t.Fatalf("unknown limit: %v", err)
-	}
-}
-
-func TestLegacySessionLifetimeBackup(t *testing.T) {
-	raw := []byte(`{"format":"clara-cloud-backup","version":1,"exported_at":"2026-12-06T00:00:00Z","runtime_settings":{
-		"account":{"registration":true,"nostr_admission":1,"session_ttl_ns":2592000000000000}
-	}}`)
-	file, err := decodeBackupFile(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := runtimesettings.Account{Registration: true, NostrAdmission: runtimesettings.NostrAdmissionCustodied}
-	if got := file.Runtime.Account.Account; got != want {
-		t.Fatalf("restored account settings = %+v, want %+v", got, want)
-	}
-	result, err := encodeBackupFile(file)
-	if err != nil || bytes.Contains(result, []byte("session_ttl_ns")) {
-		t.Fatalf("legacy session lifetime in export = %s, %v", result, err)
-	}
-}
-
-func TestLegacyAgentTickBackup(t *testing.T) {
-	raw := []byte(`{"format":"clara-cloud-backup","version":1,"exported_at":"2026-12-06T00:00:00Z","runtime_settings":{
-		"agent":{"max_concurrent_turns":11,"quota_concurrent_turns":3}
-	}}`)
-	file, err := decodeBackupFile(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, enabled := range []bool{true, false} {
-		target := runtimesettings.Agent{TickEnabled: enabled, TickInterval: 10 * time.Minute}
-		want := target
-		want.MaxConcurrentTurns, want.QuotaConcurrentTurns = 11, 3
-		if got := file.Runtime.Agent.restore(target); got != want {
-			t.Fatalf("legacy backup changed Tick settings: got %+v, want %+v", got, want)
+func TestAdminBackupRejectsRemovedFieldsBeforeSelection(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
+		app, handler := setupBackupServer(t, db, 3)
+		_, token := registerBackupAccount(t, app, "admin@deprecated-backup.test")
+		for _, field := range []string{
+			`"runtime_settings":{"tools":{}}`,
+			`"runtime_settings":{"speech":{}}`,
+			`"runtime_settings":{"billing":{}}`,
+			`"runtime_settings":{"account":{"session_ttl_ns":1}}`,
+			`"runtime_settings":{"agent":{"quota_tokens_per_month":1}}`,
+			`"runtime_settings":{"storage":{"quota_storage_bytes":1}}`,
+			`"runtime_settings":{"limit_overrides":{"office_expanded_bytes":1}}`,
+			`"runtime_settings":{"limit_overrides":{"wiki_bytes":1}}`,
+			`"runtime_settings":{"limit_overrides":{"question_count":1}}`,
+			`"runtime_settings":{"limit_overrides":{"question_options":1}}`,
+			`"runtime_settings":{"limit_overrides":{"ocr_timeout":1}}`,
+			`"runtime_settings":{"limit_overrides":{"input_images":1}}`,
+			`"billing_catalog":{"base":{}}`,
+			`"billing_catalog":{"default_tier_id":"trial"}`,
+			`"billing_catalog":{"tiers":[{"inherit_storage":false}]}`,
+			`"billing_catalog":{"tiers":[{"rights":{"model_ids":[]}}]}`,
+			`"billing_catalog":{"tiers":[{"rights":{"search":{"inherit":true}}}]}`,
+		} {
+			data := []byte(`{"format":"clara-cloud-backup","version":1,"exported_at":"2026-12-06T00:00:00Z","accounts":[],` + field + `}`)
+			for _, path := range []string{"preview", "import"} {
+				response := backupUploadRequest(t, handler, path, token, data, []string{backupAccounts}, true, "")
+				if response.Code != http.StatusBadRequest || response.Header().Get(apperror.HTTPCodeHeader) != "backup_invalid_file" {
+					t.Errorf("%s accepted %s: %d, %s", path, field, response.Code, response.Header().Get(apperror.HTTPCodeHeader))
+				}
+			}
 		}
-	}
-}
-
-func TestLegacyBillingBackup(t *testing.T) {
-	raw := []byte(`{"format":"clara-cloud-backup","version":1,"exported_at":"2026-12-06T00:00:00Z","billing_currency":"CNY","runtime_settings":{
-		"agent":{"quota_tokens_per_month":400},"storage":{"quota_storage_bytes":12345},
-		"tools":{"search":false,"speech":true,"document":false},
-		"billing":{"default_tier_id":"welcome","tiers":[{"id":"welcome","name":"Welcome","no_expiration":true,"unlimited":true}]}
-	}}`)
-	f, err := decodeBackupFile(raw)
-	if err != nil || !slices.Equal(f.available(), []string{backupRuntime, backupCatalog}) {
-		t.Fatalf("legacy sections = %v, %v", f.available(), err)
-	}
-	if f.Catalog.DefaultTierID != "" || len(f.Catalog.Tiers) != 1 || !f.Catalog.Tiers[0].Rights.PersonalAgent || f.Catalog.Tiers[0].Rights.StorageBytes != 12345 {
-		t.Fatalf("legacy catalog = %+v", f.Catalog)
-	}
-	result, err := encodeBackupFile(f)
-	if err != nil || bytes.Contains(result, []byte("quota_tokens_per_month")) || bytes.Contains(result, []byte("quota_storage_bytes")) ||
-		bytes.Contains(result, []byte(`"billing":`)) || bytes.Contains(result, []byte(`"tools":`)) {
-		t.Fatalf("legacy field in export = %s, %v", result, err)
-	}
-}
-
-func TestLegacyCatalogBackup(t *testing.T) {
-	raw := []byte(`{"format":"clara-cloud-backup","version":1,"exported_at":"2026-12-06T00:00:00Z","billing_currency":"CNY","billing_catalog":{
-		"base":{"storage_bytes":125,"search":{"channel_id":"web"},"asr":{"channel_id":"asr"}},
-		"default_tier_id":"welcome","tiers":[{"id":"welcome","name":"Welcome","no_expiration":true,"unlimited":true,"inherit_storage":true,"rights":{"search":{"inherit":true},"asr":{}}}]
-	}}`)
-	f, err := decodeBackupFile(raw)
-	if err != nil || f.Catalog == nil || len(f.Catalog.Tiers) != 1 || f.Catalog.DefaultTierID != "" {
-		t.Fatalf("legacy catalog: %+v, %v", f.Catalog, err)
-	}
-	rights := f.Catalog.Tiers[0].Rights
-	if rights.StorageBytes != 125 || rights.Search.ChannelID != "web" || rights.ASR == nil || rights.ASR.ChannelID != "" {
-		t.Fatalf("legacy rights: %+v", rights)
-	}
-	f.Catalog.DefaultTierID = "welcome"
-	data, err := encodeBackupFile(f)
-	if err != nil || bytes.Contains(data, []byte("inherit")) || bytes.Contains(data, []byte("default_tier_id")) || bytes.Contains(data, []byte(`"base"`)) {
-		t.Fatalf("legacy configuration in export: %s, %v", data, err)
-	}
-	restored, err := decodeBackupFile(data)
-	if err != nil || restored.Catalog.DefaultTierID != "welcome" {
-		t.Fatalf("new default lost: %v, %v", restored.Catalog, err)
-	}
-}
-
-func TestLegacyScopedLimitsBackup(t *testing.T) {
-	raw := []byte(`{"format":"clara-cloud-backup","version":1,"exported_at":"2026-12-06T00:00:00Z",
- "runtime_settings":{"limit_overrides":{"ocr_timeout":2000000000,"speech_bytes":1024,"input_images":40,"question_count":8,"question_options":16,"wiki_bytes":789}},
- "tool_channels":[{"channel":{"kind":"document"}},{"channel":{"kind":"speech"}}],
- "models":[{"id":"custom","limit_overrides":{"input_images":8}},{"id":"other"}]}`)
-	for range 2 {
-		file, err := decodeBackupFile(raw)
-		if err != nil {
-			t.Fatal(err)
+		if db.AuditEntry.Query().Where(auditentry.ActionEQ("backup.import")).ExistX(t.Context()) {
+			t.Fatal("rejected backup committed an import")
 		}
-		if *file.Runtime.Overrides != (backupLimitOverrides{}) || file.Tools[0].Channel.Limits != (runtimesettings.ToolLimits{OCRTimeout: 2 * time.Second}) ||
-			file.Tools[1].Channel.Limits != (runtimesettings.ToolLimits{SpeechBytes: 1024}) || file.Models[0].Limits.InputImages != 8 || file.Models[1].Limits.InputImages != 40 {
-			t.Fatalf("migrated file: %+v", file)
-		}
-		raw, err = encodeBackupFile(file)
-		if err != nil || bytes.Contains(raw, []byte("question_")) || bytes.Contains(raw, []byte("wiki_bytes")) {
-			t.Fatalf("export: %s, %v", raw, err)
-		}
-	}
+	})
 }

@@ -55,7 +55,7 @@ The account's assigned channel determines the provider limits. Two channels usin
 - **MCP** uses the system settings. Each connection test, complete manual catalog fetch and tool call uses `tool_timeout`. An established SSE session can span calls within a run. Page through results with `read_output` under `output_bytes` without repeating remote actions.
 - **Recognition** uses whichever byte or duration budget is reached first. Live audio.cpp counts raw mono PCM16 at 16 kHz (32,000 bytes per second). File conversion includes a 44-byte WAV header. DeepSeek adds its own 8 MiB and 120-second constraints. Billing rounds each successful segment up to whole seconds, using the submitted sample count when duration is missing.
 - **Synthesis** on audio.cpp counts decoded PCM before stereo mixing. Zero removes that channel size limit. An overrun stops playback or file generation. The complete WAV still has to fit the deployment audio limit. Telegram converts rates unsupported by Opus to 48 kHz for native voice.
-- **Imports** restore the exported common file size. Existing channel and model overrides move to their owners on upgrade. Include these owners alongside runtime settings to migrate older backups. Newer backups keep overrides with their owners.
+- **Imports** restore the exported common file size. Existing channel and model overrides move to their owners on upgrade. Current backups keep overrides with their owners. [Convert older files](upgrades.md) before importing them.
 
 ## How work continues
 

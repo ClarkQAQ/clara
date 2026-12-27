@@ -123,7 +123,7 @@ Preview responses use `Cache-Control: private, no-store`. Keep a file icon for a
 
 ## Runtime limits
 
-`GetRuntimeSettings` returns `limit_overrides`, `default_limits` and `effective_limits`. The defaults are resolved without per-feature overrides. The effective map includes inheritance from the current command timeout. See [keys, units and scope](limits.md). Send `UpdateRuntimeSettings` with the current revision and `patch.limit_overrides`. An absent key preserves the stored value, zero clears it and a positive integer sets it. Unknown keys and negative values reject the transaction. Older backups that lack the override map preserve the destination overrides. A present empty map restores inheritance.
+`GetRuntimeSettings` returns `limit_overrides`, `default_limits` and `effective_limits`. The defaults are resolved without per-feature overrides. The effective map includes inheritance from the current command timeout. See [keys, units and scope](limits.md). Send `UpdateRuntimeSettings` with the current revision and `patch.limit_overrides`. An absent key preserves the stored value, zero clears it and a positive integer sets it. Unknown keys and negative values reject the transaction. Omitting the override map in a current v1 backup preserves the destination overrides. A present empty map restores inheritance.
 
 Authenticated clients can call `GetClientLimits` to obtain the subset needed by the UI. Client retention durations use milliseconds. File-size errors return HTTP 413 with `Clara-Error-Code: file_size_limit`, `Clara-File-Kind` and `Clara-File-Limit` in bytes. An optional `kindHint` on upload preparation can improve the rejection message. Only the content determines the final type.
 
