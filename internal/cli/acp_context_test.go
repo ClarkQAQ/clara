@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -35,6 +36,11 @@ func (c modelChangeClient) SessionUpdate(_ context.Context, n sdk.SessionNotific
 }
 
 func TestACPConversationSearchContextAndFold(t *testing.T) {
+	t.Run("message history", func(t *testing.T) { testACPHistory(t, true) })
+	t.Run("without message history", func(t *testing.T) { testACPHistory(t, false) })
+}
+
+func testACPHistory(t *testing.T, messageHistory bool) {
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, os.Args[0], "acp", "--demo")
@@ -59,11 +65,13 @@ func TestACPConversationSearchContextAndFold(t *testing.T) {
 
 	updates := modelChangeClient{changes: make(chan any, 1)}
 	client := sdk.NewClientSideConnection(updates, input, output)
+	capabilities := map[string]any{wire.Capability: wire.Version, wire.PendingCapability: true}
+	if messageHistory {
+		capabilities[wire.MessageCapability] = true
+	}
 	initialize, err := client.Initialize(ctx, sdk.InitializeRequest{
-		ProtocolVersion: sdk.ProtocolVersionNumber,
-		ClientCapabilities: sdk.ClientCapabilities{Meta: map[string]any{
-			wire.Capability: wire.Version, wire.MessageCapability: true, wire.PendingCapability: true,
-		}},
+		ProtocolVersion:    sdk.ProtocolVersionNumber,
+		ClientCapabilities: sdk.ClientCapabilities{Meta: capabilities},
 	})
 	if err != nil || initialize.AgentCapabilities.Meta[wire.Capability] != float64(wire.Version) ||
 		initialize.AgentCapabilities.Meta[wire.MessageCapability] != true || initialize.AgentCapabilities.Meta[wire.PendingCapability] != true {
@@ -109,6 +117,25 @@ func TestACPConversationSearchContextAndFold(t *testing.T) {
 	prompt(second)
 	search := req
 	search.Search = wire.SearchQuery{Query: "历史验证"}
+	if !messageHistory {
+		for _, method := range []string{"session/search", "session/message"} {
+			_, err := client.CallExtension(ctx, wire.Prefix+method, search)
+			var rpc *sdk.RequestError
+			if !errors.As(err, &rpc) || rpc.Code != sdk.NewMethodNotFound(method).Code {
+				t.Fatalf("%s without message history: %v", method, err)
+			}
+		}
+		extension("session/fold", req, nil)
+		var snapshot wire.ContextSnapshot
+		extension("session/context", req, &snapshot)
+		if len(snapshot.History) == 0 {
+			t.Fatal("missing context after fold")
+		}
+		if _, err := client.CloseSession(ctx, sdk.CloseSessionRequest{SessionId: session.SessionId}); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
 	var hits wire.SearchPage
 	extension("session/search", search, &hits)
 	if len(hits.Matches) != 1 {
@@ -217,6 +244,25 @@ func TestACPConversationSearchContextAndFold(t *testing.T) {
 	extension("session/context", req, &resumed)
 	if !hasText(resumed, "Demo response: "+next) {
 		t.Fatalf("same session did not record the next reply: %+v", resumed.History)
+	}
+	text := strings.Repeat("🙂测", 21)
+	prompt(text)
+	search.Search = wire.SearchQuery{Query: "测", Occurrences: true}
+	var head, tail wire.SearchPage
+	extension("session/search", search, &head)
+	if len(head.Matches) != 20 || head.NextOccurrence == nil || head.Next != nil {
+		t.Fatalf("first occurrence page: %+v", head)
+	}
+	search.Search.After = head.NextOccurrence
+	extension("session/search", search, &tail)
+	if len(tail.Matches) == 0 || tail.Matches[0].Role != "user" || tail.Matches[0].Sequence != head.Matches[0].Sequence || tail.Matches[0].Offset != 41 {
+		t.Fatalf("second occurrence page: %+v", tail)
+	}
+	message.Message.Anchor = tail.Matches[0].Position()
+	var last wire.MessagePage
+	extension("session/message", message, &last)
+	if last.Message.Text != "测" || last.Message.TotalChars != 42 || last.Message.Position != message.Message.Anchor {
+		t.Fatalf("original at Unicode offset: %+v", last)
 	}
 	if _, err := client.CloseSession(ctx, sdk.CloseSessionRequest{SessionId: session.SessionId}); err != nil {
 		t.Fatal(err)

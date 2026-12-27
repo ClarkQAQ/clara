@@ -235,7 +235,7 @@ func TestTruncatedReplyCoverage(t *testing.T) {
 	}
 }
 
-func TestArchiveExplicitPromptAndLegacyACPSearch(t *testing.T) {
+func TestArchiveExplicitPromptAndOccurrences(t *testing.T) {
 	ctx := t.Context()
 	c, _ := testHost(t, t.TempDir(), DemoModel{})
 	call := c.Call(prompt.Execute, false)
@@ -257,19 +257,9 @@ func TestArchiveExplicitPromptAndLegacyACPSearch(t *testing.T) {
 		t.Fatalf("supplied history attributed to user: %+v, %v", page, err)
 	}
 	query := appwire.SearchQuery{Query: "actual input", Occurrences: true}
-	legacy, err := c.acpSearch(ctx, query, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	body, err := json.Marshal(legacy)
-	var results struct {
-		Matches []map[string]any `json:"matches"`
-	}
-	if err != nil || json.Unmarshal(body, &results) != nil || len(results.Matches) != 1 || len(results.Matches[0]) != 4 || results.Matches[0]["role"] != "user" {
-		t.Fatalf("legacy ACP shape: %s, %v", body, err)
-	}
-	rich, err := c.acpSearch(ctx, query, true)
-	if err != nil || len(rich.(appwire.SearchPage).Matches) < 2 {
-		t.Fatalf("occurrence search: %+v, %v", rich, err)
+	hits, err := c.Search(ctx, query)
+	if err != nil || len(hits.Matches) < 2 || hits.Matches[0].Position() != latest ||
+		hits.Matches[1].Sequence != latest.Sequence || hits.Matches[1].Offset != 13 {
+		t.Fatalf("occurrence search: %+v, %v", hits, err)
 	}
 }

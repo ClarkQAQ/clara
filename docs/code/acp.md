@@ -68,13 +68,15 @@ Prefix the methods below with `_dev.claracode/`. Pass the `sessionId` of an open
 | Extension method | Parameters and result |
 | --- | --- |
 | `session/search` | Pass `search` with `query`, optional `scope` (`current` or `project`), and optional `cursor`. The default scope is `current`. Each matching turn returns one snippet. Pass `next` as `cursor` to continue with the same query and scope. |
-| `session/message` | With `dev.claracode/messageHistory: true`, pass `message.anchor` to read an original message in the open session's project. The response includes the text range, role, kind, coverage and any related question item IDs and attachment references. |
+| `session/message` | Pass `message.anchor` to read an original message in the open session's project. The response includes the text range, role, kind, coverage and any related question item IDs and attachment references. |
 | `session/context` | Returns assembled prompt messages, up to 20 recent history messages, tool schemas, and context estimates. |
 | `session/fold` | Retains the latest complete exchange in working context and keeps the saved history available. |
 | `session/plan_mode` | Pass `planMode` to save the input mode. Turning it off pauses an active approved plan. |
 | `session/discard_plan` | Pass the workflow ID as `runId` to discard the proposal or stop its execution. |
 
-Version 1 clients receive one snippet per turn with `sessionId`, `turnId`, `role` and `snippet`. Advertise `dev.claracode/messageHistory: true` in client capability metadata for original messages and occurrence pagination. A search match contains `sessionId`, `turnId`, `sequence` and `offset`. Treat the sequence as a stable identifier. The offset counts Unicode code points from zero. To return every occurrence, including repeated matches within one turn, set `search.occurrences` to `true` and pass `nextOccurrence` as `search.after`. Use one cursor form per request. The case-sensitive query accepts 1–1,024 characters after trimming. Pages contain up to 20 hits.
+To use `session/search` or `session/message`, keep extension version 1, advertise `dev.claracode/messageHistory: true` in client capability metadata during initialization and check for the same capability in the agent response. Without it both methods return JSON-RPC method not found (`-32601`). Context inspection and folding remain available.
+
+A search match includes `role`, `snippet`, `coverage` and four position fields — `sessionId`, `turnId`, `sequence` and `offset`. Treat the sequence as a stable identifier. The offset counts Unicode code points from zero. To return every occurrence, including repeated matches within one turn, set `search.occurrences` to `true` and pass `nextOccurrence` as `search.after`. Use one cursor form per request. The case-sensitive query accepts 1–1,024 characters after trimming. Pages contain up to 20 hits.
 
 Copy those four position fields into `message.anchor`. Set the offset to zero for the beginning. Use `message.position.offset`, the length of `message.text` in code points and `message.totalChars` to track coverage. Pages contain up to 8,192 code points to bound rendering and tool output. Send `continue` or `earlier` as the next anchor to read more text. Send `previous` or `next` to walk the selected branch in conversation order without a keyword filter. The outer `sessionId` remains the open session ID, including when the match belongs to another session in the project.
 

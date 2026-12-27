@@ -96,8 +96,8 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 		}
 		return struct{}{}, entry.setPlanMode(*req.PlanMode)
 	case "session/search", "session/message", "session/context", "session/fold":
-		originals := server.ClientCapabilities().Meta[wire.MessageCapability] == true
-		if method == wire.Prefix+"session/message" && !originals {
+		history := method == wire.Prefix+"session/message" || method == wire.Prefix+"session/search"
+		if history && server.ClientCapabilities().Meta[wire.MessageCapability] != true {
 			return nil, acp.NewMethodNotFound(method)
 		}
 		value, ok := live.Load(req.SessionID)
@@ -109,7 +109,7 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 		case wire.Prefix + "session/message":
 			return entry.chat.ReadMessages(ctx, req.Message)
 		case wire.Prefix + "session/search":
-			return entry.chat.acpSearch(ctx, req.Search, originals)
+			return entry.chat.Search(ctx, req.Search)
 		case wire.Prefix + "session/context":
 			mode := entry.currentMode()
 			inspectMode := prompt.Execute
@@ -336,28 +336,3 @@ func (e *acpConversation) configurePrompt(ctx context.Context, req acp.PromptReq
 	return ctx, e.chat.Call(prompt.Execute, mode == "review"), nil
 }
 
-// Keep version 1 search responses unchanged for clients without message history.
-func (c *Conversation) acpSearch(ctx context.Context, query wire.SearchQuery, originals bool) (any, error) {
-	if originals {
-		return c.Search(ctx, query)
-	}
-	query.Occurrences, query.After = false, nil
-	page, err := c.Search(ctx, query)
-	if err != nil {
-		return nil, err
-	}
-	type match struct {
-		SessionID string `json:"sessionId"`
-		TurnID    string `json:"turnId"`
-		Role      string `json:"role"`
-		Snippet   string `json:"snippet"`
-	}
-	matches := make([]match, len(page.Matches))
-	for i, hit := range page.Matches {
-		matches[i] = match{hit.SessionID, hit.TurnID, hit.Role, hit.Snippet}
-	}
-	return struct {
-		Matches []match            `json:"matches"`
-		Next    *wire.SearchCursor `json:"next,omitempty"`
-	}{matches, page.Next}, nil
-}
