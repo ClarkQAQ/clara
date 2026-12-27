@@ -75,7 +75,7 @@ export function readParts(content: ComposerContent): InlinePart[] {
 
 export function queueParts(item: QueuedMessage) {
   if (item.composerContent) return readParts(item.composerContent)
-  return legacyParts(item.draft, item.skills, item.knowledgeReferences.map(({pageId}) => ({pageId, title: ''})))
+  return textParts(item.draft)
 }
 
 export function composerContent(parts: readonly InlinePart[]) {

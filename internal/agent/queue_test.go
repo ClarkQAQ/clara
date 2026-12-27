@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"reflect"
@@ -15,6 +16,7 @@ import (
 	"clara/ent/cloud/message"
 	"clara/ent/cloud/run"
 	"clara/internal/blob"
+	"clara/internal/composer"
 	"clara/internal/config"
 	store "clara/internal/store/cloud"
 	"clara/pkg/model"
@@ -737,5 +739,47 @@ func TestSubmissionByteLimitPreservesDraft(t *testing.T) {
 				t.Fatalf("draft did not round-trip at %d bytes: %v", size, err)
 			}
 		}
+	}
+}
+
+func TestQueueReplayRestoresStoredComposerContent(t *testing.T) {
+	s := testService(t)
+	ctx := t.Context()
+	c, err := s.Create(ctx, "one", "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := Submission{
+		ID: "withdrawn", Draft: "edit", Text: "instructions\nedit", ReplyTo: "first",
+		Skills:              []ComposerSkill{{Name: "Testing", Path: "/testing/SKILL.md"}},
+		KnowledgeReferences: []KnowledgeReference{{PageID: "wiki"}},
+		Attachments:         []MessageAttachment{{Name: "two"}, {Name: "one"}},
+	}
+	current := old
+	current.ID = "current"
+	current.ComposerContent = &composer.Content{Parts: []composer.Part{{Text: "before"}, {Wiki: &composer.Wiki{PageID: "wiki"}}, {Text: "after"}}}
+	queued := old
+	queued.ID = "queued"
+	want := QueueChange{Queue: Queue{Version: 9, Paused: true, Messages: []Submission{queued, {ID: "plain", Draft: "plain"}, current}}, Withdrawn: &old}
+	raw, err := json.Marshal(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	op := s.DB.QueueOperation.Create().SetConversationID(c.ID).SetRequestID("once").
+		SetFingerprint("withdraw:withdrawn:8").SetResult(string(raw)).SaveX(ctx)
+	content := &composer.Content{Parts: []composer.Part{
+		{Skill: &composer.Skill{Name: "Testing", Path: "/testing/SKILL.md"}},
+		{Wiki: &composer.Wiki{PageID: "wiki"}}, {Text: "edit"},
+	}}
+	want.Queue.Messages[0].ComposerContent = content
+	want.Withdrawn.ComposerContent = content
+	for range 2 {
+		got, err := s.ChangeQueue(ctx, "one", c.ID, old.ID, "withdraw", 8, "once")
+		if err != nil || !reflect.DeepEqual(got, want) {
+			t.Fatalf("replayed withdrawal = %+v, %v", got, err)
+		}
+	}
+	if s.DB.QueueOperation.GetX(ctx, op.ID).Result != string(raw) || queueTest(t, s, c.ID).Version != 0 {
+		t.Fatal("replay mutated stored results or the live queue")
 	}
 }

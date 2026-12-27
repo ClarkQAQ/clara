@@ -19,7 +19,7 @@ Your **personal agent** can follow a conversation across the web, [Telegram and 
 
 ![Clara shares a Markdown file with release notes and chats about a bubble tea break](images/personal-chat.png)
 
-Start an **ordinary chat** in a project to use its working folder. **New chat** leaves the project and keeps your draft and attachments. An unsaved temporary chat expires after the [idle period](configuration.md#runtime-settings), initially 24 hours. Both agents use your account's models, files and quotas. You can [customize their instructions](#instructions-and-memory) separately.
+Start an **ordinary chat** in a project to use its working folder. **New chat** leaves the project and keeps your draft and attachments. Drafts are separate for each account, chat, file and page in this browser. Withdrawing a queued message restores its editable text, references and attachments. Retrying the same withdrawal returns the saved result. An unsaved temporary chat expires after the [idle period](configuration.md#runtime-settings), initially 24 hours. Both agents use your account's models, files and quotas. You can [customize their instructions](#instructions-and-memory) separately.
 
 - Select elapsed time to inspect tool calls and intermediate messages. Collapsing a turn keeps follow-ups, the first response between user messages and the final answer. **Stop reply** keeps the turn expanded across reloads until you continue.
 - Copy a response to keep the original Markdown. Wide tables and code blocks scroll horizontally.
@@ -148,8 +148,6 @@ The library heading shows usage and quota. When deleting a conversation, you can
 Run [`clara-code device`](../device-agent/README.md) on the computer and keep it in the foreground. In **Settings → Connections → Local devices**, use the pencil to rename it. Names change for both agents and device search. Existing `device://<id>/path` links still work. Disable it to pause access or press Ctrl+C to disconnect. Both preserve model access. Revoking the login ends both.
 
 When [SSH is enabled](configuration.md#runtime-settings), go to **Settings → Connections** to generate a key. Install the public key for the host's login user, add the alias and port, and enter the host fingerprint or capture it on first connection. Later handshakes check it, including in Plan mode. Use `ssh://<alias>/path` for commands, `sftp://<alias>/path` for file access and `grep` or `glob` to search.
-
-Without a `path`, `glob` and `grep` search the active working directory. Each SFTP search reuses one connection for the entire traversal and closes it when the search finishes or is canceled. To search chat attachments while working on a device, specify `"path":"/files"` or the attachment's exact path.
 
 Without a `path`, `glob` and `grep` search the active working directory. Each SFTP search reuses one connection for the entire traversal and closes it when the search finishes or is canceled. To search chat attachments while working on a device, specify `"path":"/files"` or the attachment's exact path.
 

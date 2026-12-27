@@ -21,15 +21,29 @@ function readContent(key: string): ComposerContent {
   try {
     const raw = localStorage.getItem(key)
     if (!raw) return emptyContent()
-    const {parts, text, attachments, skills, knowledge, quote, knowledgeContext} = JSON.parse(raw)
+    const saved = JSON.parse(raw)
+    const {parts, text, attachments, skills, knowledge, quote, knowledgeContext} = saved
     const namedPath = (item: ComposerAttachment) => typeof item?.path === 'string' && typeof item.name === 'string'
     const reference = (item: KnowledgeChatReference) => typeof item?.pageId === 'string'
-    return {
-      parts: Array.isArray(parts) ? parts.filter(isInlinePart) : legacyParts(
+    let content: InlinePart[] = []
+    if (Array.isArray(parts)) {
+      content = parts.filter(isInlinePart)
+    } else if (!('parts' in saved) && (typeof text === 'string' || Array.isArray(skills) || Array.isArray(knowledge))) {
+      content = legacyParts(
         typeof text === 'string' ? text : '',
-        Array.isArray(skills) ? skills.filter(namedPath) : [],
-        Array.isArray(knowledge) ? knowledge.filter(item => reference(item) && typeof item.title === 'string') : [],
-      ),
+        Array.isArray(skills) ? skills : [],
+        Array.isArray(knowledge) ? knowledge : [],
+      )
+      if (content.every(isInlinePart) && (text === undefined || typeof text === 'string') &&
+        (skills === undefined || Array.isArray(skills)) && (knowledge === undefined || Array.isArray(knowledge))) {
+        const migrated = {...saved, parts: content, text: undefined, skills: undefined, knowledge: undefined}
+        try { localStorage.setItem(key, JSON.stringify(migrated)) } catch { /* Keep the original draft on disk. */ }
+      } else {
+        content = content.filter(isInlinePart)
+      }
+    }
+    return {
+      parts: content,
       attachments: Array.isArray(attachments) ? attachments.filter(item => namedPath(item) && !item.image &&
         (item.mime === undefined || typeof item.mime === 'string') && (item.failure === undefined || typeof item.failure === 'string')) : [],
       quote: typeof quote?.id === 'string' && typeof quote.preview === 'string' && typeof quote.revision === 'string' ? quote : undefined,

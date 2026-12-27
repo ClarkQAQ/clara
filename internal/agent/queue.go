@@ -88,6 +88,12 @@ func queuedSubmissions(conversation string) []predicate.Submission {
 	return []predicate.Submission{sub.ConversationIDEQ(conversation), sub.StatusEQ(sub.StatusQueued)}
 }
 
+func (item *Submission) restoreComposerContent() {
+	if item.ComposerContent == nil {
+		item.ComposerContent = legacyComposerContent(item.Draft, item.Skills, item.KnowledgeReferences)
+	}
+}
+
 func ReadQueue(ctx context.Context, tx *ent.Tx, conversation string) (Queue, error) {
 	var result Queue
 	chat, err := tx.Conversation.Get(ctx, conversation)
@@ -115,9 +121,7 @@ func ReadQueue(ctx context.Context, tx *ent.Tx, conversation string) (Queue, err
 			return result, err
 		}
 		item.ComposerContent = row.ComposerContent
-		if item.ComposerContent == nil {
-			item.ComposerContent = legacyComposerContent(item.Draft, item.Skills, item.KnowledgeReferences)
-		}
+		item.restoreComposerContent()
 		item.KnowledgeContext, err = DecodeKnowledgeContext(row.KnowledgeContext)
 		if err != nil {
 			return result, err
@@ -919,16 +923,21 @@ func (s *Service) ChangeQueue(ctx context.Context, account, conversation, messag
 			return ErrArchived
 		}
 		if request != "" {
-			var prior, raw string
 			operation, err := tx.QueueOperation.Query().Where(queueoperation.ConversationIDEQ(conversation), queueoperation.RequestIDEQ(request)).Only(ctx)
 			if err == nil {
-				prior, raw = operation.Fingerprint, operation.Result
-			}
-			if err == nil {
-				if prior != fingerprint {
+				if operation.Fingerprint != fingerprint {
 					return ErrInvalid
 				}
-				return json.Unmarshal([]byte(raw), &result)
+				if err := json.Unmarshal([]byte(operation.Result), &result); err != nil {
+					return err
+				}
+				for i := range result.Queue.Messages {
+					result.Queue.Messages[i].restoreComposerContent()
+				}
+				if result.Withdrawn != nil {
+					result.Withdrawn.restoreComposerContent()
+				}
+				return nil
 			}
 			if !ent.IsNotFound(err) {
 				return err

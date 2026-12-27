@@ -46,7 +46,7 @@ export function ComposerQueue({queue, busy, schedulingBlocked, withdrawalBlocked
         {item.questionReplies.length ? item.questionReplies.map(reply => <div className="question-pair" key={reply.questionItemId}>
           <small>{reply.question}</small><span>{reply.answer}</span>
         </div>) : <>{item.questionQuote && <small>{item.questionQuote}</small>}
-        <span>{item.composerContent || item.skills.length || item.knowledgeReferences.length
+        <span>{item.composerContent
           ? <InlineContent parts={queueParts(item)} /> : item.draft || item.text || item.attachments.map(file => file.name).join(locale() === 'en' ? ', ' : '、')}</span></>}
         {!!item.attachments.length && !!(item.draft || item.text) && <small>{item.attachments.map(file => file.name).join(' · ')}</small>}
       </div>
