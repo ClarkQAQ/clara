@@ -18,6 +18,14 @@ Start the web app in another terminal and open the URL printed by Vite.
 
 Vite forwards `/api` to `http://127.0.0.1:8080`. If that port is in use, set `LISTEN=127.0.0.1:8090` on the server and `CLARA_DEV_BACKEND=http://127.0.0.1:8090` for Vite. To test the embedded UI, build the web app first and open the Go service directly.
 
+## Check web chunks
+
+The Vite config and the service worker share the app routes. Keep explicit file extensions and JSON import attributes in the config's import graph. Run `(cd web && bunx vite --configLoader native)` to check native loading.
+
+[The web build](../../web/build-chunks.ts) warns above 500 kB per minified JavaScript chunk before compression (1 kB = 1,000 bytes). This covers both HTML entries, their static dependencies, application code and mixed chunks. Rolldown can only split between modules. A few prebuilt document, diagram and image libraries exceed 500 kB in a single module. Their package budgets apply only to isolated, dynamically loaded modules. Vite reports sizes above the largest budget and the build plugin checks the smaller budgets. Warnings do not truncate output or fail the build.
+
+When upgrading these libraries, check the static imports in `web/dist/.vite/manifest.json` and the precache list in `web/dist/service-worker.js`. Keep the chat module available offline and heavy format readers out of the initial download and precache. The service worker matches same-origin files under `/assets/versioned/` by their content-hashed URLs so that Vite preview's `Vary: Origin` header does not prevent offline module loads.
+
 ## Find the right source
 
 | Responsibility | Start here |

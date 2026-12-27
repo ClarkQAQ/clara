@@ -143,12 +143,13 @@ async function persistAsset(request: Request, response: Response) {
 }
 
 async function findAsset(request: Request, versioned: boolean) {
-  const current = await caches.match(request, {cacheName})
+  // Module requests can carry Origin while precache requests do not. The content hash identifies the asset.
+  const current = await caches.match(request, {cacheName, ignoreVary: versioned})
   if (current || !versioned) return current
 
   const previous = (await caches.keys()).filter(name => isPwaCache(name) && name !== cacheName)
   for (const name of previous.reverse()) {
-    const cached = await caches.match(request, {cacheName: name})
+    const cached = await caches.match(request, {cacheName: name, ignoreVary: true})
     if (cached) return cached
   }
 }

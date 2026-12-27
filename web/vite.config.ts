@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig, type Connect } from 'vite'
 import react from '@vitejs/plugin-react'
 import { isAppPage, settingsPages } from './src/app/routing/app-routes.ts'
+import { buildChunks } from './build-chunks.ts'
 import { officePreviewAssets } from './file-format-office-assets.ts'
 import { pdfPreviewAssets } from './file-format-pdf-assets.ts'
 
@@ -30,6 +31,10 @@ const serveAppPage: Connect.NextHandleFunction = (request, response, next) => {
 const backend = process.env.CLARA_DEV_BACKEND || 'http://127.0.0.1:8080'
 export default defineConfig({
   appType: 'mpa',
+  resolve: {
+    // Video.js only imports c, which ships with React 19.
+    alias: {'react-compiler-runtime': 'react/compiler-runtime'},
+  },
   build: {
     assetsDir: 'assets/versioned',
     manifest: true,
@@ -39,6 +44,7 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    buildChunks(),
     officePreviewAssets(),
     pdfPreviewAssets(),
     {

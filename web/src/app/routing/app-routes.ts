@@ -1,5 +1,5 @@
-import manifest from '../../../app-routes.json'
-import { libraryFileID } from '../../features/library/library-id'
+import manifest from '../../../app-routes.json' with { type: 'json' }
+import { libraryFileID } from '../../features/library/library-id.ts'
 
 export const appPages = manifest.pages
 export const adminPages = manifest.admin

@@ -1,6 +1,6 @@
 import { t } from '../../shared/i18n'
 import { useLimits } from '../../shared/api/limits'
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { Bookmark } from 'lucide-react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api } from '../../shared/api/api'
@@ -45,8 +45,9 @@ import { type ShellProps, type WorkspacePage, useWorkspaceNavigation } from './u
 import { WorkspaceSidebar } from './workspace-sidebar'
 import { useStartConversation } from './use-start-conversation'
 import { WorkspacePages } from './workspace-pages'
-import { Chat } from '../../features/chat/chat'
 import { Composer } from '../../features/chat/composer/composer'
+
+const Chat = lazy(() => import('../../features/chat/chat').then(module => ({default: module.Chat})))
 
 export function Shell(props: ShellProps) {
   const workspace = useConversationWorkspace()
@@ -319,20 +320,22 @@ function WorkspaceShell(props: ShellProps & {workspace: ReturnType<typeof useCon
       <KnowledgeChatWindow accountId={account.id} dock={dock} bubble={dockBubble} visible={page === 'chat' || dock} target={viewer.id ? undefined : dockTarget} fileId={viewer.id}
         conversation={dockConversation} chats={dockChats} expanded={dockChat.expanded} expand={expandDock}
         create={() => selectDock('')} select={selectDockChat} openFull={openDockFull}>{dockKey && !dock ? null : chat ?
-        <Chat key={dock ? 'dock:' + dockChat.revision + ':' + chat.id : chat.id} conversation={chat} branchSource={branchSource}
-          onTitle={dock ? undefined : updateTimelineTitle} subscribeTimeline={subscribeTimeline}
-          onMissing={dock ? () => selectDock('') : chat.temporary ? () => choose('chat') : clearActive}
-          goHome={() => choose('chat')} openConversation={(id, opening) => choose('chat', id, opening)} openChatSearch={openChatSearch}
-          catalog={catalog} choice={modelChoice} changeModel={changeModel} modelSave={modelSave} refreshCatalog={refreshCatalog} report={report}
-          project={dock ? dockProject : project} draft={chat.temporary ? temporaryDraft : drafts.conversation(chat.id)} activity={activities.get(chat.id)}
-          pendingTarget={workspace.target?.id === chat.id ? workspace.target : undefined} clearTarget={() => workspace.setTarget(undefined)} pageActive={chatActive} chatOpen={chatOpen} speechCache={speechCache}
-          claraTopbar={mobileClara ? claraTopbar : null} viewPlans={chat.clara ? viewPlans : undefined}
-          shareFace={shareChatFace} sidebarFaceVisible={sidebarFaceVisible}
-          dock={dock} dockPlaceholder={dock ? dockPlaceholder : undefined} filePath={filePath} knowledgeContext={knowledgeContext}
-          knowledgePending={viewer.id ? !viewer.node || viewer.dirty : dock && !!dockTarget?.dirty}
-          onActivity={dock ? () => expandDock(true) : undefined}
-          onKnowledgeChange={() => refreshKnowledgeDirectory()}
-          visible={foreground && !drawer && !search && chatOpen && (chat.temporary || currentChat === chat.id)} markRead={markRead} /> :
+        <Suspense fallback={<p className={dock ? 'knowledge-chat-loading' : 'empty-main'} role="status">{t('app.loadingChat')}</p>}>
+          <Chat key={dock ? 'dock:' + dockChat.revision + ':' + chat.id : chat.id} conversation={chat} branchSource={branchSource}
+            onTitle={dock ? undefined : updateTimelineTitle} subscribeTimeline={subscribeTimeline}
+            onMissing={dock ? () => selectDock('') : chat.temporary ? () => choose('chat') : clearActive}
+            goHome={() => choose('chat')} openConversation={(id, opening) => choose('chat', id, opening)} openChatSearch={openChatSearch}
+            catalog={catalog} choice={modelChoice} changeModel={changeModel} modelSave={modelSave} refreshCatalog={refreshCatalog} report={report}
+            project={dock ? dockProject : project} draft={chat.temporary ? temporaryDraft : drafts.conversation(chat.id)} activity={activities.get(chat.id)}
+            pendingTarget={workspace.target?.id === chat.id ? workspace.target : undefined} clearTarget={() => workspace.setTarget(undefined)} pageActive={chatActive} chatOpen={chatOpen} speechCache={speechCache}
+            claraTopbar={mobileClara ? claraTopbar : null} viewPlans={chat.clara ? viewPlans : undefined}
+            shareFace={shareChatFace} sidebarFaceVisible={sidebarFaceVisible}
+            dock={dock} dockPlaceholder={dock ? dockPlaceholder : undefined} filePath={filePath} knowledgeContext={knowledgeContext}
+            knowledgePending={viewer.id ? !viewer.node || viewer.dirty : dock && !!dockTarget?.dirty}
+            onActivity={dock ? () => expandDock(true) : undefined}
+            onKnowledgeChange={() => refreshKnowledgeDirectory()}
+            visible={foreground && !drawer && !search && chatOpen && (chat.temporary || currentChat === chat.id)} markRead={markRead} />
+        </Suspense> :
         dock ? <div className="knowledge-chat-draft">{dockChat.selectedId === undefined
           ? <p className="knowledge-chat-loading" role="status">{t('app.loadingChat')}</p>
           : <div className="home-compose">{homeComposer}</div>}</div> :
