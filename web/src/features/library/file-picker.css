@@ -1,4 +1,4 @@
-.picker-search,.library-search { display:flex;align-items:center;gap:8px;border:1px solid var(--edge);border-radius:25px;padding:0 10px;color:var(--muted); }
+.picker-search { display:flex;align-items:center;gap:8px;border:1px solid var(--edge);border-radius:25px;padding:0 10px;color:var(--muted); }
 .file-picker-path { display:flex;align-items:center;gap:5px;margin-block:8px;color:var(--muted); }
 .file-picker-list { max-height:48dvh;overflow:auto; }
 .library-picker-row { display:flex; align-items:center; gap:4px; }
@@ -17,7 +17,6 @@
 .library-heading,.library-actions,.library-toolbar { display:flex;align-items:center;gap:12px; }
 .library-heading { justify-content:space-between; }
 .library-heading h1 { font-size:24px; }
-.library-search { width:min(225px,25vw); }
 .library-toolbar,.library-items { margin-top:18px; }
 .toolbar-spacer { flex:1; }
 .library-empty { display:grid;justify-items:center;gap:10px;text-align:center;padding:58px 12px; }

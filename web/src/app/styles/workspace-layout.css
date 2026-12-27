@@ -14,7 +14,6 @@
   .library-page { padding:12px; }
   .library-heading { flex-wrap:wrap; }
   .library-actions { flex:1;min-width:200px; }
-  .library-search { width:auto;flex:1;min-width:0; }
 }
 
 

@@ -2,7 +2,7 @@
 .sidebar .sidebar-search { margin-inline: 0; min-height: var(--action-height); }
 .sidebar .sidebar-search > svg { width: 18px; height: 18px; }
 .sidebar .sidebar-search > input:not([type='checkbox']) { line-height: var(--sidebar-row-line-height); }
-:is(.sidebar-search, .library-search, .picker-search) > input:not([type=checkbox]) {
+:is(.sidebar-search, .picker-search) > input:not([type=checkbox]) {
   width: 100%;
   padding: 7px 0;
   border: 0;
