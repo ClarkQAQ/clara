@@ -26,6 +26,14 @@ For CLI and shared Go changes run `sh scripts/check-code.sh`. It covers unit and
 - **Session changes.** Use a temporary `CLARA_CODE_HOME`. The database is `sessions.sqlite3`. Edit the schema, then use `go generate ./ent` to regenerate the independent Code and Cloud clients.
 - **Cloud changes.** Test sign-in across CLI, terminal, ACP and the foreground connector with `go test ./internal/setting ./internal/coding ./internal/cli ./internal/server -run 'Cloud|Desktop'`.
 
+## Session history upgrades
+
+The first open of an older `sessions.sqlite3` upgrades the Ent schema and imports missing messages under the migration lock. The importer processes 100 completed turns per transaction to bound each write and loads one display transcript at a time. Forks share the same turn. Existing message positions stay valid. Older text retains `unknown` or `truncated` coverage where the complete original is unavailable. An unreadable transcript stays intact and contributes an empty `unknown` entry so other sessions remain accessible.
+
+A failed upgrade resumes from committed turns on the next open. The store records version 1 in `code_data_migrations` only after it verifies that all completed turns have archive rows. SQLite `user_version` and the former Goose schema version are preserved. Active turns use normal checkpoint recovery. Search and original-message reads no longer import history. Upgrade all writers before continuing to use a shared Code home.
+
+Run `go test ./internal/store/code -run '^$' -bench '^BenchmarkHistoryUpgrade$' -benchtime=1x -count=3 -benchmem` to compare the first open, first search, reopen and subsequent searches on 512 older turns.
+
 ## Cloud integration
 
 The device agent owns authorization, shared credentials in `cloud/state.json` and the login and connector locks. Only `clara-code device` opens the reverse WebSocket. Settings resolve the virtual catalog through `GET /api/desktop/models`. The Responses adapter posts to `/api/desktop/responses`. Files, commands, attachments, compaction and session state stay on the Code host. [Connection protocol](../cloud/api.md#clara-code-sign-in)

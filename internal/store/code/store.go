@@ -783,17 +783,6 @@ func updateTranscript(ctx context.Context, turns *ent.TurnClient, runID string, 
 	return err
 }
 
-func (s *Store) SetModel(model, effort string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	next := s.data
-	next.Meta.Model, next.Meta.Effort = model, effort
-	if model != s.data.Meta.Model || effort != s.data.Meta.Effort {
-		next.Meta.clearContextUsage()
-	}
-	return s.commit(next)
-}
-
 func (s *Store) InvalidateContext() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -1064,11 +1053,12 @@ func (s *Store) RecordFiles(runID, text string, attachments []Attachment) error 
 		return errs.ErrConflict
 	}
 	var changes turnChanges
-	changes.addInput(runID, text, modelapi.Message{}, attachments)
 	if s.data.Active != nil && s.data.Active.ID == runID {
 		next := s.data
 		turn := *next.Active
 		turn.Cells = slices.Clone(turn.Cells)
+		changes.importActive(&turn)
+		changes.addInput(runID, text, modelapi.Message{}, attachments)
 		turn.append("user", text)
 		turn.appendAttachments(attachments)
 		next.Active = &turn
@@ -1089,11 +1079,7 @@ func (s *Store) RecordFiles(runID, text string, attachments []Attachment) error 
 		if err != nil {
 			return err
 		}
-		if !turn.Archived {
-			if err := importTranscript(ctx, tx, runID); err != nil {
-				return err
-			}
-		}
+		changes.addInput(runID, text, modelapi.Message{}, attachments)
 		if err := changes.saveMessages(ctx, tx); err != nil {
 			return err
 		}

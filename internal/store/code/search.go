@@ -57,40 +57,11 @@ func (s messageScope) close(db *ent.Client) error {
 	return nil
 }
 
-// Import only missing rows and never restore historical model windows or media.
-func (s messageScope) open(ctx context.Context, sessionID string) (*ent.Client, error) {
-	db := s.db
-	if db == nil {
-		var err error
-		db, err = openDatabase(ctx, s.home, false)
-		if err != nil {
-			return nil, err
-		}
+func (s messageScope) open(ctx context.Context) (*ent.Client, error) {
+	if s.db != nil {
+		return s.db, nil
 	}
-	rows, err := db.QueryContext(ctx, messageLinks+`
- SELECT DISTINCT l.turn_id FROM links l JOIN turns t ON t.id=l.turn_id
- WHERE t.transcript IS NOT NULL AND NOT EXISTS
-   (SELECT 1 FROM transcript_messages m WHERE m.turn_id=l.turn_id)`, s.args(sessionID)...)
-	if err != nil {
-		return nil, errors.Join(err, s.close(db))
-	}
-	var missing []string
-	for rows.Next() {
-		var id string
-		if err = rows.Scan(&id); err != nil {
-			break
-		}
-		missing = append(missing, id)
-	}
-	if err = errors.Join(err, rows.Err(), rows.Close()); err != nil {
-		return nil, errors.Join(err, s.close(db))
-	}
-	for _, id := range missing {
-		if err = transact(ctx, db, func(tx *ent.Tx) error { return importTranscript(ctx, tx, id) }); err != nil {
-			return nil, errors.Join(err, s.close(db))
-		}
-	}
-	return db, nil
+	return openDatabase(ctx, s.home, false)
 }
 
 func Search(ctx context.Context, home, project, sessionID string, query appwire.SearchQuery) (appwire.SearchPage, error) {
@@ -133,7 +104,7 @@ func (s messageScope) search(ctx context.Context, query appwire.SearchQuery) (ap
 		query.Occurrences = true
 	}
 
-	db, err := s.open(ctx, sessionID)
+	db, err := s.open(ctx)
 	if errors.Is(err, os.ErrNotExist) {
 		return out, nil
 	}
@@ -228,7 +199,7 @@ func (s *Store) ReadMessages(ctx context.Context, query appwire.MessageQuery) (a
 	if !validPosition(anchor) {
 		return out, errs.New(errs.CodeInvalidArgument, "invalid message position")
 	}
-	db, err := scope.open(ctx, anchor.SessionID)
+	db, err := scope.open(ctx)
 	if err != nil {
 		return out, err
 	}
@@ -323,7 +294,7 @@ func (s messageScope) neighbor(ctx context.Context, db *ent.Client, p appwire.Me
 func (s *Store) LatestUserMessage(ctx context.Context) (appwire.MessagePosition, error) {
 	scope := s.messageScope()
 	var p appwire.MessagePosition
-	db, err := scope.open(ctx, scope.sessionID)
+	db, err := scope.open(ctx)
 	if err != nil {
 		return p, err
 	}

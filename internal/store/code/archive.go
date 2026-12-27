@@ -244,19 +244,17 @@ func (c *turnChanges) legacy(turn Turn) {
 	}
 }
 
-// Import a legacy transcript once under the same write lock as a late input.
+// The migration selects only completed turns that lack archive rows.
 func importTranscript(ctx context.Context, tx *ent.Tx, turnID string) error {
-	found, err := tx.TranscriptMessage.Query().Where(transcriptmessage.TurnIDEQ(turnID)).Exist(ctx)
-	if err != nil || found {
-		return err
-	}
 	body, err := tx.Turn.Query().Where(entturn.IDEQ(turnID)).Select(entturn.FieldTranscript).Only(ctx)
 	if err != nil {
 		return err
 	}
 	var turn Turn
 	if err := json.Unmarshal(body.Transcript, &turn); err != nil {
-		return err
+		// Keep the original transcript for display diagnostics. Discard any
+		// fields decoded before the error and record only unknown coverage.
+		turn = Turn{}
 	}
 	turn.ID = turnID
 	var changes turnChanges

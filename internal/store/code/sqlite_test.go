@@ -20,7 +20,7 @@ import (
 	"clara/pkg/util/errs"
 )
 
-func openFixtureDatabase(t *testing.T, home string) *sql.DB {
+func openFixtureDatabase(t testing.TB, home string) *sql.DB {
 	t.Helper()
 	uri := databaseURI(filepath.Join(home, databaseName), url.Values{
 		"mode":    {"rw"},

@@ -231,24 +231,6 @@ func (t *Turn) discardStreamedCells() {
 	t.StreamedText = ""
 }
 
-func ToolLabel(call model.ToolCallContent) string {
-	var args struct{ Command, Path, Query, Input string }
-	_ = json.Unmarshal([]byte(call.Input), &args)
-	if tool.IsQuestion(call.ToolName) {
-		return ""
-	}
-	if call.ToolName == "edit" {
-		header, _, _ := strings.Cut(args.Input, "\n")
-		return "edit " + excerpt(header, 160)
-	}
-	for _, value := range []string{args.Command, args.Path, args.Query} {
-		if value != "" {
-			return call.ToolName + " " + excerpt(strings.Join(strings.Fields(value), " "), 160)
-		}
-	}
-	return call.ToolName
-}
-
 func ToolOutput(result model.ToolResultContent) Cell {
 	if failure, ok := model.AsToolResultOutputType[model.ToolResultOutputContentError](result.Result); ok {
 		detail := result.ToolName + " failed"
