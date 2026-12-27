@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -68,6 +70,19 @@ func TestMCPStdioProcess(t *testing.T) {
 		return
 	}
 	t.Fatal("stdio echo tool was not registered")
+}
+
+func TestInterleavedFlags(t *testing.T) {
+	got, err := parse([]string{"--cwd", "work", "-c", "a=1", "--demo", "resume", "--config=b=2", "-c", "a=3", "-m", "first", "--model=second", "--", "-id"}, io.Discard)
+	if err != nil || got.command != "resume" || got.cwd != "work" || !got.demo || got.id != "-id" ||
+		got.model != "second" || !slices.Equal(got.overrides, []string{"a=1", "b=2", "a=3"}) {
+		t.Fatalf("parsed %+v: %v", got, err)
+	}
+	for _, name := range []string{"-m", "--model", "-c", "--config", "--cwd"} {
+		if _, err := parse([]string{"resume", name}, io.Discard); err == nil {
+			t.Errorf("accepted missing value for %s", name)
+		}
+	}
 }
 
 func TestACPDelegateProcess(t *testing.T) {

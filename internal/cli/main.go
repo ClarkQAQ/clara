@@ -29,10 +29,15 @@ func parse(args []string, stderr io.Writer) (arguments, error) {
 	flags := flag.NewFlagSet("clara-code", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	flags.Usage = func() {}
-	flags.Func("c", "override a config key (repeatable)", func(v string) error { options.overrides = append(options.overrides, v); return nil })
-	flags.Func("config", "override a config key (repeatable)", func(v string) error { options.overrides = append(options.overrides, v); return nil })
-	flags.StringVar(&options.model, "model", "", "model ID")
-	flags.StringVar(&options.model, "m", "", "model ID")
+	for _, name := range []string{"c", "config"} {
+		flags.Func(name, "override a config key (repeatable)", func(v string) error {
+			options.overrides = append(options.overrides, v)
+			return nil
+		})
+	}
+	for _, name := range []string{"m", "model"} {
+		flags.StringVar(&options.model, name, "", "model ID")
+	}
 	flags.StringVar(&options.cwd, "cwd", ".", "working directory")
 	flags.BoolVar(&options.demo, "demo", false, "use the built-in demo model")
 	flags.BoolVar(&options.help, "help", false, "show usage")
@@ -47,9 +52,12 @@ func parse(args []string, stderr io.Writer) (arguments, error) {
 		}
 		if strings.HasPrefix(arg, "-") && arg != "-" {
 			items := []string{arg}
-			if (arg == "--cwd" || arg == "-cwd" || arg == "-c" || arg == "--config" || arg == "--model" || arg == "-m") && len(args) > 0 {
-				items = append(items, args[0])
-				args = args[1:]
+			name, _, assigned := strings.Cut(strings.TrimLeft(arg, "-"), "=")
+			if f := flags.Lookup(name); f != nil && !assigned && len(args) > 0 {
+				if boolean, ok := f.Value.(interface{ IsBoolFlag() bool }); !ok || !boolean.IsBoolFlag() {
+					items = append(items, args[0])
+					args = args[1:]
+				}
 			}
 			if err := flags.Parse(items); errors.Is(err, flag.ErrHelp) {
 				options.help = true

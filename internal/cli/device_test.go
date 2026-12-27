@@ -187,6 +187,10 @@ func TestCloudEntrypoints(t *testing.T) {
 }
 
 func TestCloudCommandArguments(t *testing.T) {
+	got, err := parse([]string{"--demo=false", "login", "-config", "x=y", "--", "--demo"}, io.Discard)
+	if err != nil || got.command != "login" || got.instance != "--demo" || got.demo || len(got.overrides) != 1 || got.overrides[0] != "x=y" {
+		t.Fatalf("login arguments: %+v, %v", got, err)
+	}
 	for _, args := range [][]string{{"--device"}, {"acp", "device"}, {"device", "resume"}, {"login", "a", "b"}, {"logout", "a"}} {
 		if _, err := parse(args, io.Discard); err == nil {
 			t.Fatalf("accepted %q", args)
