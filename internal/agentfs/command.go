@@ -24,6 +24,7 @@ import (
 	"clara/pkg/go-bash/fs/mountfs"
 	"clara/pkg/model"
 	"clara/pkg/tool"
+	"clara/pkg/util/errs"
 )
 
 var shellRuntimeDirs = [...]string{"/tmp", "/proc", "/dev", "/etc", "/bin", "/usr"}
@@ -152,6 +153,9 @@ func CommandToolWithNamespace(namespace Namespace, devices *device.Service, cwd 
 }
 
 func desktopCommandResult(ctx context.Context, result tool.CommandResult, err error) (tool.Result, error) {
+	if errs.IsCode(err, errs.CodeUnsupported) && result.Output == "" {
+		return tool.ErrorResult(err.Error()), nil
+	}
 	if _, ok := apperror.Details(err); !ok {
 		return commandResult(result.Output, result.ExitCode, result.TimedOut, err)
 	}

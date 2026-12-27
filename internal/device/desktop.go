@@ -54,9 +54,9 @@ type desktopReply struct {
 // missing last chunk even when the command itself returned exit code zero.
 func (r *desktopReply) accept(frame appwire.DesktopResponse) bool {
 	if r.stream {
-		invalidChunk := frame.More && (len(frame.Data) == 0 || frame.Code != "")
-		invalidFinal := !frame.More && (len(frame.Data) != 0 || frame.Output != "")
-		if frame.Offset != int64(len(r.output)) || invalidChunk || invalidFinal {
+		invalidChunk := frame.More && (len(frame.Data) == 0 || frame.Code != "" || frame.Error != "")
+		invalidFinal := !frame.More && (len(frame.Data) != 0 || frame.Error != "" && frame.Code == "")
+		if frame.Offset != int64(len(r.output)) || frame.Output != "" || invalidChunk || invalidFinal {
 			frame.Code, frame.Error = errs.CodeInternal, "Incomplete desktop command output (invalid stream frame)."
 			r.incomplete = true
 			if frame.More {

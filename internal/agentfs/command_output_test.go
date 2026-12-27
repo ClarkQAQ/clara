@@ -13,6 +13,7 @@ import (
 	"clara/pkg/core"
 	"clara/pkg/model"
 	"clara/pkg/tool"
+	"clara/pkg/util/errs"
 )
 
 type savedCommandOutput struct{ text string }
@@ -60,5 +61,13 @@ func TestDesktopCommandPagesPartialOutputAfterStop(t *testing.T) {
 	result, err := desktopCommandResult(ctx, command, issue)
 	if err != nil || !result.IsError || !result.Paged || !strings.Contains(result.Content, "read_output") || !strings.Contains(result.Content, device.DesktopOutcomeUnknown) || out.text != issue.Error()+"\n"+command.Output {
 		t.Fatalf("lost command evidence %+v %v", result, err)
+	}
+}
+
+func TestUnsupportedDesktopCommandWasNotDispatched(t *testing.T) {
+	issue := errs.New(errs.CodeUnsupported, "Command not sent. Update Clara Code.")
+	result, err := desktopCommandResult(t.Context(), tool.CommandResult{}, issue)
+	if err != nil || !result.IsError || result.Content != issue.Error() {
+		t.Fatalf("unsupported command: %+v, %v", result, err)
 	}
 }

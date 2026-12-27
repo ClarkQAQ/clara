@@ -31,6 +31,7 @@ import (
 	"clara/pkg/util/errs"
 	"connectrpc.com/connect"
 	"github.com/coder/websocket"
+	"github.com/coder/websocket/wsjson"
 )
 
 func TestDesktopDeviceRename(t *testing.T) {
@@ -198,10 +199,6 @@ func TestDesktopReverseConnection(t *testing.T) {
 		if len(list("one")) != 0 {
 			t.Fatal("sign-in alone registered a device")
 		}
-		stop := start()
-		defer func() { stop(false) }()
-		expect(deviceagent.Connecting)
-		expect(deviceagent.Connected)
 		await := func(online bool) *v1.DesktopDevice {
 			t.Helper()
 			for ctx.Err() == nil {
@@ -214,8 +211,15 @@ func TestDesktopReverseConnection(t *testing.T) {
 			t.Fatalf("waiting for desktop online=%t", online)
 			return nil
 		}
+		checkOlderConnector(t, ctx, app.Devices, session, await)
+		await(false)
+		checkModels()
+		stop := start()
+		defer func() { stop(false) }()
+		expect(deviceagent.Connecting)
+		expect(deviceagent.Connected)
 		d := await(true)
-		if d.Id == "" || d.Name == "" || d.SessionId == "" || d.LastSeenAt == 0 || !d.Enabled || len(list("two")) != 0 {
+		if d.Id != session.Device || d.Name == "" || d.SessionId == "" || d.LastSeenAt == 0 || !d.Enabled || len(list("two")) != 0 {
 			t.Fatalf("unexpected desktop %v", d)
 		}
 		change := func(actor string, on bool) error {
@@ -263,6 +267,17 @@ func TestDesktopReverseConnection(t *testing.T) {
 			t.Fatalf("device command %+v %v", result, err)
 		}
 		if runtime.GOOS != "windows" {
+			body := bytes.Repeat([]byte("中文"), appwire.DesktopChunkSize/6+1)
+			if err := os.WriteFile(filepath.Join(root, "output"), body, 0600); err != nil {
+				t.Fatal(err)
+			}
+			result, err := run(ctx, "echo ran >> executions && cat output")
+			if err != nil || result.ExitCode != 0 || !bytes.Equal([]byte(result.Output), body) {
+				t.Fatalf("received %d of %d output bytes, exit %d: %v", len(result.Output), len(body), result.ExitCode, err)
+			}
+			if count, err := os.ReadFile(filepath.Join(root, "executions")); err != nil || string(count) != "ran\n" {
+				t.Fatalf("command execution log: %q, %v", count, err)
+			}
 			command, abort := context.WithCancel(ctx)
 			wait := make(chan error, 1)
 			go func() { _, err := run(command, "echo $$ > pid && mv pid started && exec sleep 20"); wait <- err }()
@@ -353,6 +368,49 @@ exit 1`
 			t.Fatalf("reauthorized desktop: %v", got)
 		}
 	})
+}
+
+func checkOlderConnector(t *testing.T, ctx context.Context, devices *device.Service, session deviceagent.Session, await func(bool) *v1.DesktopDevice) {
+	t.Helper()
+	//nolint:bodyclose // websocket.Dial owns the handshake body, including on failure.
+	conn, _, err := websocket.Dial(ctx, session.Instance+"/api/desktop/connect?version=2", &websocket.DialOptions{HTTPHeader: http.Header{"Authorization": {"Bearer " + session.Token}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.CloseNow()
+	if err := wsjson.Write(ctx, conn, appwire.DesktopHello{Home: "/home", Shell: "sh"}); err != nil {
+		t.Fatal(err)
+	}
+	var state appwire.DesktopRequest
+	if err := wsjson.Read(ctx, conn, &state); err != nil || state.Method != "state" || !state.Enabled {
+		t.Fatalf("older connector state: %+v, %v", state, err)
+	}
+	d := await(true)
+	files, closeFiles, err := devices.DesktopFiles(ctx, "one", d.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeFiles()
+	done := make(chan error, 1)
+	go func() {
+		_, err := devices.DesktopCommand(ctx, "one", d.Id, tool.Spec{Command: "echo ran"})
+		if !errs.IsCode(err, errs.CodeUnsupported) || !strings.Contains(err.Error(), "Clara Code") {
+			t.Errorf("older connector command: %v", err)
+		}
+		_, err = files.Stat(ctx, "/home")
+		done <- err
+	}()
+	// The failed command must not consume a request ID or reach the wire.
+	var request appwire.DesktopRequest
+	if err := wsjson.Read(ctx, conn, &request); err != nil || request.Method != "stat" || request.ID != 1 || request.OutputChunks {
+		t.Fatalf("first file request: %+v, %v", request, err)
+	}
+	if err := wsjson.Write(ctx, conn, appwire.DesktopResponse{ID: request.ID, Entry: &corefs.Entry{Path: request.Path}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatalf("older connector file access: %v", err)
+	}
 }
 
 func checkDesktopFiles(t *testing.T, ctx context.Context, files corefs.FS, root corefs.Path) {

@@ -1,9 +1,14 @@
 package device
 
 import (
+	"context"
+	"errors"
+	"strings"
 	"testing"
 
 	"clara/pkg/appwire"
+	"clara/pkg/tool"
+	"clara/pkg/util/errs"
 )
 
 func TestDesktopOutputChecksFinalOffset(t *testing.T) {
@@ -25,7 +30,10 @@ func TestDesktopOutputChecksFinalOffset(t *testing.T) {
 func TestDesktopOutputMalformedFrames(t *testing.T) {
 	for _, frame := range []appwire.DesktopResponse{
 		{Offset: 3, More: true, Code: "invalid", Data: []byte("more")},
+		{Offset: 3, More: true, Data: []byte("more"), Error: "interrupted"},
+		{Offset: 3, Error: "missing status"},
 		{Offset: 3, More: true},
+		{Offset: 3, More: true, Data: []byte("more"), Output: "mixed output"},
 		{Offset: 3, Output: "silent legacy fallback"},
 		{Offset: 3, Data: []byte("missed data")},
 	} {
@@ -37,5 +45,21 @@ func TestDesktopOutputMalformedFrames(t *testing.T) {
 		if got.Code == "" || got.Output != "abc" || !r.incomplete || (r.interrupted != nil) != frame.More {
 			t.Fatalf("malformed outcome %+v: %+v", got, r)
 		}
+	}
+}
+
+func TestDesktopCommandRequiresChunkedOutput(t *testing.T) {
+	ctx, monitor := MonitorDesktops(t.Context(), &DesktopIdentity{ID: "device", Session: "login"})
+	link := &desktopLink{ctx: ctx, enabled: true, session: "login", verify: func(context.Context) error { return nil }}
+	var service Service
+	service.desktops.links = map[desktopKey]*desktopLink{{"account", "device"}: link}
+	var intents int
+	monitor.OnMutation = func(context.Context, bool) error {
+		intents++
+		return errors.New("unexpected command dispatch")
+	}
+	_, err := service.DesktopCommand(ctx, "account", "device", tool.Spec{Command: "echo ran"})
+	if !errs.IsCode(err, errs.CodeUnsupported) || !strings.Contains(err.Error(), "Clara Code") || intents != 0 || link.sequence != 0 || monitor.Failure().Reason != "" {
+		t.Fatalf("incompatible command: intents=%d, requests=%d, failure=%+v, err=%v", intents, link.sequence, monitor.Failure(), err)
 	}
 }

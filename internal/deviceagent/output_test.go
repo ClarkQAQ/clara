@@ -2,13 +2,16 @@ package deviceagent
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"clara/pkg/appwire"
 	"clara/pkg/tool/fs/host"
+	"clara/pkg/util/errs"
 )
 
 func TestDesktopBurstIsFramedWithoutLosingBytes(t *testing.T) {
@@ -37,7 +40,11 @@ func TestDesktopBurstIsFramedWithoutLosingBytes(t *testing.T) {
 		t.Fatalf("got %d of %d, status %d: %v", len(got), len(body), result.ExitCode, err)
 	}
 	request.OutputChunks = false
-	if _, err := execute(t.Context(), files, request, nil); err == nil {
-		t.Fatal("unconfirmed output accepted as complete")
+	request.Command = "echo ran > executed"
+	if _, err := execute(t.Context(), files, request, nil); !errs.IsCode(err, errs.CodeUnsupported) || !strings.Contains(err.Error(), "Clara Cloud") {
+		t.Errorf("incompatible command: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "executed")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("command ran before checking output support: %v", err)
 	}
 }

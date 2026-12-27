@@ -193,4 +193,8 @@ Only `clara-code device` opens `GET /api/desktop/connect?version=2`. Forward Web
 
 The [device protocol](../../pkg/appwire/desktop.go) starts with the device home and shell, followed by Cloud's enabled state. Cloud sends requests with connection-local IDs for file operations and commands. Reads use byte ranges. Writes use chunks with the same ID until the final chunk. State changes and cancellation travel on the same connection. Only the Cloud Agent dispatches tool requests.
 
+Commands require `output_chunks: true` in both the connector hello and each `exec` request. Cloud checks the hello before dispatch. The connector checks the request before starting a process. A missing flag returns `unsupported` with an upgrade instruction and leaves file operations and login intact.
+
+Each command output frame carries `more: true`, nonempty `data` and the starting byte `offset`. The final status frame has no data and gives the total byte count in `offset`. An omitted offset means zero. Reassemble bytes before decoding text because frames can split a Unicode character. Preserve partial output if the stream fails. A disconnect without a final acknowledgement leaves the execution outcome unknown. Do not replay the command.
+
 The WebUI uses its browser session for `ListDevices`. Online and enabled are separate. Use the installation ID for `SetDesktopDeviceEnabled` and `RenameDesktopDevice` (`id` and `name` of 1–80 characters). An account's chosen name survives reconnection and reauthorization, and `device://` paths remain valid. Use the session ID with `RevokeSession`. Administrators have `AdminRenameDesktopDevice`, `AdminSetDesktopDeviceEnabled` and `AdminRevokeDesktopDevice` with the target account.

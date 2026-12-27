@@ -158,6 +158,9 @@ func execute(ctx context.Context, files *host.FS, r appwire.DesktopRequest, emit
 	case "rename":
 		err = files.Rename(ctx, path, hostPath(r.To))
 	case "exec":
+		if !r.OutputChunks {
+			return result, errs.New(errs.CodeUnsupported, "Command not started. Update Clara Cloud to support chunked output.")
+		}
 		dir, resolveErr := files.ResolvePath(string(path))
 		if resolveErr != nil {
 			return result, resolveErr
@@ -171,19 +174,13 @@ func execute(ctx context.Context, files *host.FS, r appwire.DesktopRequest, emit
 		defer process.Close()
 		for {
 			poll, pollErr := process.Poll(ctx, time.Second)
-			if r.OutputChunks {
-				for data := []byte(poll.Output); len(data) > 0; {
-					n := min(len(data), appwire.DesktopChunkSize)
-					if err := emit(appwire.DesktopResponse{ID: r.ID, Data: data[:n], Offset: result.Offset, More: true}); err != nil {
-						return result, err
-					}
-					result.Offset += int64(n)
-					data = data[n:]
+			for data := []byte(poll.Output); len(data) > 0; {
+				n := min(len(data), appwire.DesktopChunkSize)
+				if err := emit(appwire.DesktopResponse{ID: r.ID, Data: data[:n], Offset: result.Offset, More: true}); err != nil {
+					return result, err
 				}
-			} else if len(result.Output)+len(poll.Output) > r.MaxOutput {
-				return result, errs.New(errs.CodeLimit, "The command ran but this server cannot receive its complete output.")
-			} else {
-				result.Output += poll.Output
+				result.Offset += int64(n)
+				data = data[n:]
 			}
 			if pollErr != nil {
 				return result, pollErr

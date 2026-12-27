@@ -3,7 +3,6 @@ package device
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"io/fs"
 
@@ -30,11 +29,12 @@ func (s *Service) DesktopCommand(ctx context.Context, account, id string, spec t
 	if err != nil {
 		return tool.CommandResult{}, err
 	}
-	r, err := link.call(ctx, appwire.DesktopRequest{Method: "exec", OutputChunks: link.hello.OutputChunks, Path: corefs.Path(spec.Workdir),
-		Command: spec.Command, Env: spec.Env, Timeout: spec.Timeout, MaxOutput: spec.MaxOutput})
-	if err == nil && !link.hello.OutputChunks {
-		err = desktopFailure(ctx, id, DesktopOutputIncomplete, fmt.Errorf("the command exited with code %d, but this legacy desktop connector cannot confirm output completeness. Update the connector", r.ExitCode))
+	if !link.hello.OutputChunks {
+		// An incompatible connection cannot recover by waiting for the device.
+		return tool.CommandResult{}, errs.New(errs.CodeUnsupported, "Command not sent. Update Clara Code on the device and restart the connector to support chunked output.")
 	}
+	r, err := link.call(ctx, appwire.DesktopRequest{Method: "exec", OutputChunks: true, Path: corefs.Path(spec.Workdir),
+		Command: spec.Command, Env: spec.Env, Timeout: spec.Timeout, MaxOutput: spec.MaxOutput})
 	return tool.CommandResult{Output: r.Output, ExitCode: r.ExitCode, TimedOut: r.TimedOut}, err
 }
 

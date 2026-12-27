@@ -20,6 +20,7 @@ import (
 
 	"clara/internal/filelock"
 	"clara/pkg/appwire"
+	"clara/pkg/util/errs"
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 )
@@ -280,6 +281,57 @@ func storeFixture(t *testing.T, instance string) (string, Session) {
 		t.Fatal(err)
 	}
 	return home, session
+}
+
+func TestOlderCloudCommandKeepsDeviceLogin(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	cloud := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer cancel()
+		conn, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer conn.CloseNow()
+		var hello appwire.DesktopHello
+		if err := wsjson.Read(ctx, conn, &hello); err != nil || !hello.OutputChunks {
+			t.Errorf("invalid hello: %+v, %v", hello, err)
+			return
+		}
+		for _, request := range []appwire.DesktopRequest{
+			{Method: "state", Enabled: true},
+			{Method: "exec", ID: 1, Command: "echo old", Path: ".", MaxOutput: 1024},
+			{Method: "stat", ID: 2, Path: "."},
+		} {
+			if err := wsjson.Write(ctx, conn, request); err != nil {
+				t.Error(err)
+				return
+			}
+			if request.ID == 0 {
+				continue
+			}
+			var response appwire.DesktopResponse
+			if err := wsjson.Read(ctx, conn, &response); err != nil || response.ID != request.ID {
+				t.Errorf("device response: %+v, %v", response, err)
+				return
+			}
+			if request.Method == "exec" && (response.Code != errs.CodeUnsupported || !strings.Contains(response.Error, "Clara Cloud")) {
+				t.Errorf("unsupported command: %+v", response)
+			}
+			if request.Method == "stat" && (response.Code != "" || response.Entry == nil) {
+				t.Errorf("file access: %+v", response)
+			}
+		}
+	}))
+	defer cloud.Close()
+	home, original := storeFixture(t, cloud.URL)
+	if err := Run(ctx, home, nil, nil); err != nil || ctx.Err() != context.Canceled {
+		t.Fatalf("device stopped: %v, %v", err, ctx.Err())
+	}
+	if current, err := ReadSession(home); err != nil || current != original {
+		t.Fatalf("changed shared login: %v", err)
+	}
 }
 
 func TestRevocationAndReconnect(t *testing.T) {

@@ -43,6 +43,8 @@ Cloud identifies devices by name, platform, shell, home directory and stable ID.
 
 Replace `ID` with the device ID. Set the working directory with `pwd` to keep subsequent tools on the same host, or supply a URI for a single operation. Use `copy` to transfer files between hosts.
 
+Commands require chunked output support in both Clara Cloud and Clara Code. An incompatible pair returns `unsupported` before starting the command. Update the product named in the error and restart `clara-code device`. File access, the device ID and the shared login remain available.
+
 ## Recover a disconnected task
 
 A persistent Cloud conversation can wait for an enabled device when the tool batch sent no device request. Cloud releases the worker slot and keeps the task, working directory and original login in its checkpoint. The same login must reconnect and the device and conversation must be active. A new instruction can interrupt the wait. Stopping the task or replacing the login ends the wait. Temporary chats and other modes receive the tool result directly.
