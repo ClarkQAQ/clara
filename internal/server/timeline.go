@@ -99,18 +99,13 @@ func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTim
 			if turn, ok := attachmentTurns[row.Key]; ok {
 				value.TurnId = turn
 			}
-			if value.Callback != nil {
-				exists, err := tx.Conversation.Query().Where(conversation.IDEQ(value.Callback.ConversationId),
-					conversation.AccountIDEQ(account)).Exist(ctx)
-				if err != nil {
-					return err
-				}
-				value.Callback.TargetDeleted = !exists
-			}
 			msg.Messages = append(msg.Messages, value)
 			if value.TurnId != "" {
 				messageTurns = append(messageTurns, value.TurnId)
 			}
+		}
+		if err := loadCallbackTargets(ctx, tx, account, msg.Messages); err != nil {
+			return err
 		}
 		if err := loadDeliveryInterruptions(ctx, tx, msg.Messages); err != nil {
 			return err
@@ -295,6 +290,32 @@ func latestTimelineSequence(ctx context.Context, tx *ent.Tx, filters ...predicat
 	id, err := tx.Event.Query().Where(filters...).Order(ent.Desc(event.FieldID)).FirstID(ctx)
 	return id, ent.MaskNotFound(err)
 }
+
+func loadCallbackTargets(ctx context.Context, tx *ent.Tx, account string, page []*v1.ChatMessage) error {
+	visible := make(map[string]bool)
+	for _, m := range page {
+		if cb := m.Callback; cb != nil && cb.ConversationId != "" {
+			visible[cb.ConversationId] = false
+		}
+	}
+	if len(visible) > 0 {
+		ids, err := tx.Conversation.Query().Where(conversation.AccountIDEQ(account),
+			conversation.IDIn(slices.Collect(maps.Keys(visible))...)).IDs(ctx)
+		if err != nil {
+			return err
+		}
+		for _, id := range ids {
+			visible[id] = true
+		}
+	}
+	for _, m := range page {
+		if cb := m.Callback; cb != nil {
+			cb.TargetDeleted = !visible[cb.ConversationId]
+		}
+	}
+	return nil
+}
+
 
 func loadDeliveryInterruptions(ctx context.Context, tx *ent.Tx, page []*v1.ChatMessage) error {
 	anchors := make(map[string]*v1.ChatMessage)
