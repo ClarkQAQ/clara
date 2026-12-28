@@ -49,12 +49,14 @@ Change the startup and approval preferences independently in **Settings → Pers
 
 ## Runtime modes
 
-Open the model picker in an ordinary chat. Select a reasoning level, move to the last position for **Ultra**, or select **∞** for **Persistent**. You can also drag past the last position and hold for one second.
+In an ordinary chat, open the model picker. **Swarm** and **Persistent** follow the ordinary reasoning levels on the same slider. Select the rightmost tick for Swarm or **∞** for Persistent. With the slider focused, use the arrow keys to change levels or press End for the last visible level.
 
-| Mode | What happens during a task |
+Each selection applies to planning and execution. Swarm and Persistent use the highest advertised reasoning level for the main agent only. The main agent [chooses each child's reasoning level](agents.md#choosing-a-model-for-a-child) to suit its task. If a model advertises no levels, Clara leaves reasoning to the provider. The context panel shows the selected level and the main agent's actual effort.
+
+| Level | What happens during a task |
 | --- | --- |
-| Ultra | Clara looks for independent work to delegate, including a single parallel investigation. It handles simple or sequential tasks directly. |
-| Persistent | Clara also runs independent checks, sends gaps back to the original workers and verifies the combined result. It can wait and resume work. |
+| Swarm | Clara launches independent assignments in parallel as soon as it can, continues its own work and verifies the combined result. It handles trivial requests directly. In Plan mode, agents investigate only. |
+| Persistent | Clara uses the same parallel workflow and adds an independent verifier during execution. It can return gaps to the workers, wait and resume work. |
 
 Return to an ordinary level by moving the slider back. Hide either mode under **Settings → Personalization → Composer**. Hiding the selected mode restores the previous ordinary level or model default for future messages. Running and queued work keeps its selection. A message records changes since the last send as separate model and reasoning dividers. These timeline entries consume no model context.
 

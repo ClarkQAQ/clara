@@ -7781,6 +7781,10 @@
         "separateInitialized": {
           "type": "boolean",
           "description": "Whether separate light and dark theme settings have been initialized."
+        },
+        "expandExecution": {
+          "type": "boolean",
+          "description": "Expand the active execution group while running. Defaults to false. Finished groups start collapsed."
         }
       },
       "description": "Theme and message display preferences for the current account."
@@ -9232,9 +9236,9 @@
           "type": "boolean",
           "description": "Default plan mode for newly created ordinary conversations. Defaults to true when omitted."
         },
-        "showUltraMode": {
+        "showSwarmMode": {
           "type": "boolean",
-          "description": "Whether to show Ultra in the model picker. Defaults to true when omitted."
+          "description": "Whether to show Swarm in the model picker. Defaults to true when omitted."
         },
         "showPersistentMode": {
           "type": "boolean",
@@ -9243,6 +9247,13 @@
         "disablePlanModeOnApproval": {
           "type": "boolean",
           "description": "Whether to turn off plan mode before executing an approved plan. Defaults to true when omitted."
+        },
+        "toolGroups": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "boolean"
+          },
+          "description": "Tool group defaults for this account. Missing groups are enabled."
         }
       },
       "description": "Message composer preferences for the current account."

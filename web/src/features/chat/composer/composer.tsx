@@ -284,7 +284,7 @@ export function Composer(props: ComposerProps) {
             homeLimit={conversationId ? undefined : catalog?.models.find(item => item.alias === (choice.alias || catalog.defaultAlias))?.contextWindow}
             onPin={() => {modelPicker.current?.close();dismissActions()}} />}
         {compactPlanButton && planButton}
-        <ModelPicker key={`${modes.ultra}-${modes.persistent}`} modes={modes} ref={modelPicker} catalog={catalog} choice={choice} change={changeModel} refresh={refreshCatalog}
+        <ModelPicker key={`${modes.swarm}-${modes.persistent}`} modes={modes} ref={modelPicker} catalog={catalog} choice={choice} change={changeModel} refresh={refreshCatalog}
           iconOnly={docked || (compact && environment.mobile && environment.asr)}
           onTriggerOpen={() => dismissActions()} />
         {environment.asr && <TooltipButton className="icon composer-mic" label={t('chat.composer.dictate')} shortcut="Ctrl + Shift + D"

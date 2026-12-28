@@ -12,6 +12,7 @@ import { Dialog } from '../../../shared/ui/dialog'
 import { DiffLines } from '../messages/content/diff-code'
 import { errorMessage } from '../../../shared/errors/errors'
 import { usePreferences } from '../../../shared/preferences/preferences-context'
+import { defaultEffortLabel } from '../composer/models/reasoning'
 import { Mark, OpenTask } from './team-activity'
 import { mergeTaskRows, readTask, taskRounds, type TaskChange, type TaskEntry, type TaskRow } from './task-transcript'
 import './task-thread.css'
@@ -86,7 +87,7 @@ function TaskThread({session,selected,active,fallback,report,close}: Source & {
   const {scroll,onScroll,followReveal,awayFromLatest,jumpToLatest,preservePagePosition}=useChatScroll(true,false,[rounds],undefined,!!data.length)
   const lastRecord = data.at(-1) ?? fallback.at(-1)
   const meta = lastRecord && readTask(lastRecord.text)
-  const mode=meta?.runtime_mode==='ultra' ? 'Ultra' : meta?.runtime_mode==='persistent' ? t('chat.context.persistent') : ''
+  const effort = meta?.reasoning_effort && defaultEffortLabel(meta.reasoning_effort)
 
   useEffect(()=>()=>older.current?.abort(),[])
 
@@ -137,7 +138,7 @@ function TaskThread({session,selected,active,fallback,report,close}: Source & {
   const name=meta?.name || selected.name
   return <Dialog title={t('chat.task.thread', { name })} className="task-thread" hideTitle close={close} headerActions={<>
     <Mark index={selected.index} /><h2>{name}</h2>
-    <small>{[meta?.model,mode].filter(Boolean).join(' · ')}</small>
+    <small>{[meta?.model, effort].filter(Boolean).join(' · ')}</small>
   </>}>
     <div className="timeline-region">
       <div className="timeline" ref={scroll} onScroll={onScroll}>

@@ -8,8 +8,10 @@ export type TaskChange = {
 }
 export type TaskEntry = {
   id: string; name: string; path: string; role: string; from: string; kind: string
-  text?: string; at?: number; round?: number; step?: number; model?: string; runtime_mode?: string
-  call_id?: string; tool?: string; change?: TaskChange; queued?: boolean; truncated?: boolean
+  text?: string; at?: number; round?: number; step?: number; model?: string; reasoning_effort?: string
+  call_id?: string; parent_call_id?: string; tool_script_id?: string; offset?: number
+  bash_output?: {bytes: number; exit_code: number; timed_out?: boolean; incomplete?: boolean; cancelled?: boolean}
+  tool?: string; change?: TaskChange; queued?: boolean; truncated?: boolean
 }
 export type TaskRow = {sequence: bigint; text: string}
 

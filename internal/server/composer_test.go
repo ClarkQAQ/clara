@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"clara/ent/cloud/accountpreference"
 	"clara/internal/agent"
 	"clara/internal/auth"
 	"clara/internal/config"
@@ -44,7 +45,7 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 	if result.Msg.Preferences.ComposerVersion != 1 || result.Msg.Preferences.Composer.FollowupMode != "queue" || result.Msg.Preferences.AppearanceVersion != 0 {
 		t.Fatal("composer setting was not independent")
 	}
-	if settings := result.Msg.Preferences.Composer; settings.ShowContextUsage != nil || settings.ShowUltraMode != nil || settings.ShowPersistentMode != nil {
+	if settings := result.Msg.Preferences.Composer; settings.ShowContextUsage != nil || settings.ShowSwarmMode != nil || settings.ShowPersistentMode != nil {
 		t.Fatal("legacy composer preferences should leave visibility settings at their defaults")
 	}
 	if result.Msg.Preferences.Composer.DisablePlanModeOnApproval != nil {
@@ -64,6 +65,14 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 	}
 	if isolated.Msg.Preferences.Composer != nil {
 		t.Fatal("composer preference leaked across accounts")
+	}
+	for _, field := range []string{"showUltraMode", "show_ultra_mode"} {
+		legacy := []byte(`{"followupMode":"queue","` + field + `":false}`)
+		database.AccountPreference.Update().Where(accountpreference.AccountIDEQ(owner.ID)).SetComposer(legacy).ExecX(ctx)
+		restored, err := app.GetPreferences(ctx, preferenceRequest(&v1.GetPreferencesRequest{}, token))
+		if err != nil || restored.Msg.Preferences.Composer.ShowSwarmMode == nil || restored.Msg.Preferences.Composer.GetShowSwarmMode() {
+			t.Fatalf("lost saved visibility for %s: %v", field, err)
+		}
 	}
 	// Unrelated preference writes preserve the editor mode and its version.
 	updated, err := app.UpdateAppearance(ctx, preferenceRequest(&v1.UpdateAppearanceRequest{Appearance: appearanceFixture()}, token))
@@ -113,7 +122,7 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 	result, err = app.UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{
 		Composer: &v1.ComposerSettings{FollowupMode: "steer", DefaultPlanMode: proto.Bool(false),
 			DisablePlanModeOnApproval: proto.Bool(false),
-			ShowUltraMode:             proto.Bool(false), ShowPersistentMode: proto.Bool(true)}, Version: 4,
+			ShowSwarmMode:             proto.Bool(false), ShowPersistentMode: proto.Bool(true)}, Version: 4,
 	}, token))
 	if err != nil || result.Msg.GetPreferences().GetComposer().DefaultPlanMode == nil {
 		t.Fatalf("explicitly disabled plan default was not saved: %v", err)
@@ -124,7 +133,7 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 	if err != nil || result.Msg.GetPreferences().GetComposer().DefaultPlanMode == nil || result.Msg.GetPreferences().GetComposer().GetDefaultPlanMode() {
 		t.Fatalf("an older client changed the plan default: %v", err)
 	}
-	if settings := result.Msg.Preferences.Composer; settings.ShowUltraMode == nil || settings.GetShowUltraMode() || !settings.GetShowPersistentMode() {
+	if settings := result.Msg.Preferences.Composer; settings.ShowSwarmMode == nil || settings.GetShowSwarmMode() || !settings.GetShowPersistentMode() {
 		t.Fatalf("an older client changed runtime visibility: %v", settings)
 	}
 	if settings := result.Msg.Preferences.Composer; settings.DisablePlanModeOnApproval == nil || settings.GetDisablePlanModeOnApproval() {
@@ -140,7 +149,7 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 	if !result.Msg.Preferences.Composer.GetDisablePlanModeOnApproval() {
 		t.Fatal("re-enabling automatic plan mode exit was not saved")
 	}
-	if settings := result.Msg.Preferences.Composer; settings.ShowUltraMode == nil || settings.GetShowUltraMode() ||
+	if settings := result.Msg.Preferences.Composer; settings.ShowSwarmMode == nil || settings.GetShowSwarmMode() ||
 		settings.ShowPersistentMode == nil || settings.GetShowPersistentMode() || !settings.GetShowContextUsage() {
 		t.Fatalf("independent runtime visibility update failed: %v", settings)
 	}

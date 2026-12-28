@@ -15,7 +15,7 @@ export const defaultSidebar = () =>
   })
 
 export type ComposerChanges = Partial<Pick<ComposerSettings,
-  'followupMode' | 'showContextUsage' | 'defaultPlanMode' | 'disablePlanModeOnApproval' | 'showUltraMode' | 'showPersistentMode'>>
+  'followupMode' | 'showContextUsage' | 'defaultPlanMode' | 'disablePlanModeOnApproval' | 'showSwarmMode' | 'showPersistentMode' | 'toolGroups'>>
 
 export type TimezonePreference = Pick<AccountPreferences, 'timezone' | 'timezoneVersion'>
 type Preferences = {

@@ -171,8 +171,10 @@ type AppearanceSettings struct {
 	DiffStyle string `protobuf:"bytes,9,opt,name=diff_style,json=diffStyle,proto3" json:"diff_style,omitempty"`
 	// Whether separate light and dark theme settings have been initialized.
 	SeparateInitialized bool `protobuf:"varint,10,opt,name=separate_initialized,json=separateInitialized,proto3" json:"separate_initialized,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Expand the active execution group while running. Defaults to false. Finished groups start collapsed.
+	ExpandExecution *bool `protobuf:"varint,11,opt,name=expand_execution,json=expandExecution,proto3,oneof" json:"expand_execution,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *AppearanceSettings) Reset() {
@@ -271,6 +273,13 @@ func (x *AppearanceSettings) GetDiffStyle() string {
 func (x *AppearanceSettings) GetSeparateInitialized() bool {
 	if x != nil {
 		return x.SeparateInitialized
+	}
+	return false
+}
+
+func (x *AppearanceSettings) GetExpandExecution() bool {
+	if x != nil && x.ExpandExecution != nil {
+		return *x.ExpandExecution
 	}
 	return false
 }
@@ -402,14 +411,16 @@ type ComposerSettings struct {
 	ShowContextUsage *bool `protobuf:"varint,2,opt,name=show_context_usage,json=showContextUsage,proto3,oneof" json:"show_context_usage,omitempty"`
 	// Default plan mode for newly created ordinary conversations. Defaults to true when omitted.
 	DefaultPlanMode *bool `protobuf:"varint,3,opt,name=default_plan_mode,json=defaultPlanMode,proto3,oneof" json:"default_plan_mode,omitempty"`
-	// Whether to show Ultra in the model picker. Defaults to true when omitted.
-	ShowUltraMode *bool `protobuf:"varint,4,opt,name=show_ultra_mode,json=showUltraMode,proto3,oneof" json:"show_ultra_mode,omitempty"`
+	// Whether to show Swarm in the model picker. Defaults to true when omitted.
+	ShowSwarmMode *bool `protobuf:"varint,4,opt,name=show_swarm_mode,json=showSwarmMode,proto3,oneof" json:"show_swarm_mode,omitempty"`
 	// Whether to show Persistent in the model picker. Defaults to true when omitted.
 	ShowPersistentMode *bool `protobuf:"varint,5,opt,name=show_persistent_mode,json=showPersistentMode,proto3,oneof" json:"show_persistent_mode,omitempty"`
 	// Whether to turn off plan mode before executing an approved plan. Defaults to true when omitted.
 	DisablePlanModeOnApproval *bool `protobuf:"varint,6,opt,name=disable_plan_mode_on_approval,json=disablePlanModeOnApproval,proto3,oneof" json:"disable_plan_mode_on_approval,omitempty"`
-	unknownFields             protoimpl.UnknownFields
-	sizeCache                 protoimpl.SizeCache
+	// Tool group defaults for this account. Missing groups are enabled.
+	ToolGroups    map[string]bool `protobuf:"bytes,7,rep,name=tool_groups,json=toolGroups,proto3" json:"tool_groups,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ComposerSettings) Reset() {
@@ -463,9 +474,9 @@ func (x *ComposerSettings) GetDefaultPlanMode() bool {
 	return false
 }
 
-func (x *ComposerSettings) GetShowUltraMode() bool {
-	if x != nil && x.ShowUltraMode != nil {
-		return *x.ShowUltraMode
+func (x *ComposerSettings) GetShowSwarmMode() bool {
+	if x != nil && x.ShowSwarmMode != nil {
+		return *x.ShowSwarmMode
 	}
 	return false
 }
@@ -482,6 +493,13 @@ func (x *ComposerSettings) GetDisablePlanModeOnApproval() bool {
 		return *x.DisablePlanModeOnApproval
 	}
 	return false
+}
+
+func (x *ComposerSettings) GetToolGroups() map[string]bool {
+	if x != nil {
+		return x.ToolGroups
+	}
+	return nil
 }
 
 // Replaces composer preferences using the current version.
@@ -2027,7 +2045,7 @@ const file_cloud_v1_preferences_proto_rawDesc = "" +
 	"\fcontent_size\x18\b \x01(\x05R\vcontentSize\x12\x1b\n" +
 	"\tcode_size\x18\t \x01(\x05R\bcodeSize\x12\x1a\n" +
 	"\bcontrast\x18\n" +
-	" \x01(\x05R\bcontrast\"\xad\x03\n" +
+	" \x01(\x05R\bcontrast\"\xf2\x03\n" +
 	"\x12AppearanceSettings\x12\x12\n" +
 	"\x04mode\x18\x01 \x01(\tR\x04mode\x12%\n" +
 	"\x0eseparate_modes\x18\x02 \x01(\bR\rseparateModes\x123\n" +
@@ -2041,7 +2059,9 @@ const file_cloud_v1_preferences_proto_rawDesc = "" +
 	"\n" +
 	"diff_style\x18\t \x01(\tR\tdiffStyle\x121\n" +
 	"\x14separate_initialized\x18\n" +
-	" \x01(\bR\x13separateInitialized\"\xeb\x02\n" +
+	" \x01(\bR\x13separateInitialized\x12.\n" +
+	"\x10expand_execution\x18\v \x01(\bH\x00R\x0fexpandExecution\x88\x01\x01B\x13\n" +
+	"\x11_expand_execution\"\xeb\x02\n" +
 	"\x0fSidebarSettings\x12\x12\n" +
 	"\x04sort\x18\x01 \x01(\tR\x04sort\x12\x1f\n" +
 	"\vshow_pinned\x18\x02 \x01(\bR\n" +
@@ -2053,17 +2073,22 @@ const file_cloud_v1_preferences_proto_rawDesc = "" +
 	"\x12hide_project_chats\x18\x06 \x01(\bR\x10hideProjectChats\x12\x1b\n" +
 	"\tchat_type\x18\a \x01(\tR\bchatType\x12+\n" +
 	"\x11destination_order\x18\b \x03(\tR\x10destinationOrder\x12/\n" +
-	"\x13hidden_destinations\x18\t \x03(\tR\x12hiddenDestinations\"\xc2\x03\n" +
+	"\x13hidden_destinations\x18\t \x03(\tR\x12hiddenDestinations\"\xce\x04\n" +
 	"\x10ComposerSettings\x12#\n" +
 	"\rfollowup_mode\x18\x01 \x01(\tR\ffollowupMode\x121\n" +
 	"\x12show_context_usage\x18\x02 \x01(\bH\x00R\x10showContextUsage\x88\x01\x01\x12/\n" +
 	"\x11default_plan_mode\x18\x03 \x01(\bH\x01R\x0fdefaultPlanMode\x88\x01\x01\x12+\n" +
-	"\x0fshow_ultra_mode\x18\x04 \x01(\bH\x02R\rshowUltraMode\x88\x01\x01\x125\n" +
+	"\x0fshow_swarm_mode\x18\x04 \x01(\bH\x02R\rshowSwarmMode\x88\x01\x01\x125\n" +
 	"\x14show_persistent_mode\x18\x05 \x01(\bH\x03R\x12showPersistentMode\x88\x01\x01\x12E\n" +
-	"\x1ddisable_plan_mode_on_approval\x18\x06 \x01(\bH\x04R\x19disablePlanModeOnApproval\x88\x01\x01B\x15\n" +
+	"\x1ddisable_plan_mode_on_approval\x18\x06 \x01(\bH\x04R\x19disablePlanModeOnApproval\x88\x01\x01\x12K\n" +
+	"\vtool_groups\x18\a \x03(\v2*.cloud.v1.ComposerSettings.ToolGroupsEntryR\n" +
+	"toolGroups\x1a=\n" +
+	"\x0fToolGroupsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\bR\x05value:\x028\x01B\x15\n" +
 	"\x13_show_context_usageB\x14\n" +
 	"\x12_default_plan_modeB\x12\n" +
-	"\x10_show_ultra_modeB\x17\n" +
+	"\x10_show_swarm_modeB\x17\n" +
 	"\x15_show_persistent_modeB \n" +
 	"\x1e_disable_plan_mode_on_approval\"q\n" +
 	"\x1dUpdateComposerSettingsRequest\x126\n" +
@@ -2176,7 +2201,7 @@ func file_cloud_v1_preferences_proto_rawDescGZIP() []byte {
 	return file_cloud_v1_preferences_proto_rawDescData
 }
 
-var file_cloud_v1_preferences_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
+var file_cloud_v1_preferences_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
 var file_cloud_v1_preferences_proto_goTypes = []any{
 	(*AppearanceProfile)(nil),               // 0: cloud.v1.AppearanceProfile
 	(*AppearanceSettings)(nil),              // 1: cloud.v1.AppearanceSettings
@@ -2209,36 +2234,38 @@ var file_cloud_v1_preferences_proto_goTypes = []any{
 	(*DeleteSidebarGroupResponse)(nil),      // 28: cloud.v1.DeleteSidebarGroupResponse
 	(*ReorderSidebarResponse)(nil),          // 29: cloud.v1.ReorderSidebarResponse
 	(*MoveSidebarConversationResponse)(nil), // 30: cloud.v1.MoveSidebarConversationResponse
+	nil,                                     // 31: cloud.v1.ComposerSettings.ToolGroupsEntry
 }
 var file_cloud_v1_preferences_proto_depIdxs = []int32{
 	0,  // 0: cloud.v1.AppearanceSettings.shared:type_name -> cloud.v1.AppearanceProfile
 	0,  // 1: cloud.v1.AppearanceSettings.light:type_name -> cloud.v1.AppearanceProfile
 	0,  // 2: cloud.v1.AppearanceSettings.dark:type_name -> cloud.v1.AppearanceProfile
-	3,  // 3: cloud.v1.UpdateComposerSettingsRequest.composer:type_name -> cloud.v1.ComposerSettings
-	7,  // 4: cloud.v1.UpdateComposerSettingsResponse.preferences:type_name -> cloud.v1.Preferences
-	1,  // 5: cloud.v1.Preferences.appearance:type_name -> cloud.v1.AppearanceSettings
-	2,  // 6: cloud.v1.Preferences.sidebar:type_name -> cloud.v1.SidebarSettings
-	3,  // 7: cloud.v1.Preferences.composer:type_name -> cloud.v1.ComposerSettings
-	7,  // 8: cloud.v1.UpdateChatFolderResponse.preferences:type_name -> cloud.v1.Preferences
-	7,  // 9: cloud.v1.UpdateLocaleResponse.preferences:type_name -> cloud.v1.Preferences
-	7,  // 10: cloud.v1.UpdateTimezoneResponse.preferences:type_name -> cloud.v1.Preferences
-	1,  // 11: cloud.v1.UpdateAppearanceRequest.appearance:type_name -> cloud.v1.AppearanceSettings
-	2,  // 12: cloud.v1.UpdateSidebarSettingsRequest.sidebar:type_name -> cloud.v1.SidebarSettings
-	16, // 13: cloud.v1.SidebarState.groups:type_name -> cloud.v1.SidebarGroup
-	16, // 14: cloud.v1.PutSidebarGroupRequest.group:type_name -> cloud.v1.SidebarGroup
-	7,  // 15: cloud.v1.GetPreferencesResponse.preferences:type_name -> cloud.v1.Preferences
-	7,  // 16: cloud.v1.UpdateAppearanceResponse.preferences:type_name -> cloud.v1.Preferences
-	7,  // 17: cloud.v1.UpdateSidebarSettingsResponse.preferences:type_name -> cloud.v1.Preferences
-	18, // 18: cloud.v1.GetSidebarResponse.sidebar:type_name -> cloud.v1.SidebarState
-	18, // 19: cloud.v1.PutSidebarGroupResponse.sidebar:type_name -> cloud.v1.SidebarState
-	18, // 20: cloud.v1.DeleteSidebarGroupResponse.sidebar:type_name -> cloud.v1.SidebarState
-	18, // 21: cloud.v1.ReorderSidebarResponse.sidebar:type_name -> cloud.v1.SidebarState
-	18, // 22: cloud.v1.MoveSidebarConversationResponse.sidebar:type_name -> cloud.v1.SidebarState
-	23, // [23:23] is the sub-list for method output_type
-	23, // [23:23] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	31, // 3: cloud.v1.ComposerSettings.tool_groups:type_name -> cloud.v1.ComposerSettings.ToolGroupsEntry
+	3,  // 4: cloud.v1.UpdateComposerSettingsRequest.composer:type_name -> cloud.v1.ComposerSettings
+	7,  // 5: cloud.v1.UpdateComposerSettingsResponse.preferences:type_name -> cloud.v1.Preferences
+	1,  // 6: cloud.v1.Preferences.appearance:type_name -> cloud.v1.AppearanceSettings
+	2,  // 7: cloud.v1.Preferences.sidebar:type_name -> cloud.v1.SidebarSettings
+	3,  // 8: cloud.v1.Preferences.composer:type_name -> cloud.v1.ComposerSettings
+	7,  // 9: cloud.v1.UpdateChatFolderResponse.preferences:type_name -> cloud.v1.Preferences
+	7,  // 10: cloud.v1.UpdateLocaleResponse.preferences:type_name -> cloud.v1.Preferences
+	7,  // 11: cloud.v1.UpdateTimezoneResponse.preferences:type_name -> cloud.v1.Preferences
+	1,  // 12: cloud.v1.UpdateAppearanceRequest.appearance:type_name -> cloud.v1.AppearanceSettings
+	2,  // 13: cloud.v1.UpdateSidebarSettingsRequest.sidebar:type_name -> cloud.v1.SidebarSettings
+	16, // 14: cloud.v1.SidebarState.groups:type_name -> cloud.v1.SidebarGroup
+	16, // 15: cloud.v1.PutSidebarGroupRequest.group:type_name -> cloud.v1.SidebarGroup
+	7,  // 16: cloud.v1.GetPreferencesResponse.preferences:type_name -> cloud.v1.Preferences
+	7,  // 17: cloud.v1.UpdateAppearanceResponse.preferences:type_name -> cloud.v1.Preferences
+	7,  // 18: cloud.v1.UpdateSidebarSettingsResponse.preferences:type_name -> cloud.v1.Preferences
+	18, // 19: cloud.v1.GetSidebarResponse.sidebar:type_name -> cloud.v1.SidebarState
+	18, // 20: cloud.v1.PutSidebarGroupResponse.sidebar:type_name -> cloud.v1.SidebarState
+	18, // 21: cloud.v1.DeleteSidebarGroupResponse.sidebar:type_name -> cloud.v1.SidebarState
+	18, // 22: cloud.v1.ReorderSidebarResponse.sidebar:type_name -> cloud.v1.SidebarState
+	18, // 23: cloud.v1.MoveSidebarConversationResponse.sidebar:type_name -> cloud.v1.SidebarState
+	24, // [24:24] is the sub-list for method output_type
+	24, // [24:24] is the sub-list for method input_type
+	24, // [24:24] is the sub-list for extension type_name
+	24, // [24:24] is the sub-list for extension extendee
+	0,  // [0:24] is the sub-list for field type_name
 }
 
 func init() { file_cloud_v1_preferences_proto_init() }
@@ -2246,6 +2273,7 @@ func file_cloud_v1_preferences_proto_init() {
 	if File_cloud_v1_preferences_proto != nil {
 		return
 	}
+	file_cloud_v1_preferences_proto_msgTypes[1].OneofWrappers = []any{}
 	file_cloud_v1_preferences_proto_msgTypes[3].OneofWrappers = []any{}
 	file_cloud_v1_preferences_proto_msgTypes[16].OneofWrappers = []any{}
 	type x struct{}
@@ -2254,7 +2282,7 @@ func file_cloud_v1_preferences_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cloud_v1_preferences_proto_rawDesc), len(file_cloud_v1_preferences_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   31,
+			NumMessages:   32,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

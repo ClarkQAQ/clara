@@ -1,6 +1,6 @@
 import { locale, t } from '../../../shared/i18n'
 import { formatAccountTime } from '../../../shared/lib/account-time'
-import { defaultEffortLabel } from '../composer/models/reasoning'
+import { defaultEffortLabel, runtimeLabel } from '../composer/models/reasoning'
 import type { GetConversationContextResponse } from '../../../rpc/cloud/v1/conversations_pb'
 import { formatBytes } from '../../../shared/lib/format-bytes'
 
@@ -44,11 +44,13 @@ export function runtimeMetrics(snapshot: GetConversationContextResponse, timezon
     run.compactionThresholdBytes === undefined ? '' : formatBytes(run.compactionThresholdBytes),
   ].filter(Boolean)
   const mode = run.mode === 'plan' ? t('chat.composer.plan') : ['execute', 'execution'].includes(run.mode) ? t('chat.context.execution') : run.mode
-  const effort = defaultEffortLabel(run.reasoningEffort)
+  const effort = defaultEffortLabel(run.reasoningEffort) || t('chat.context.default')
+  const selected = runtimeLabel(run.runtimeMode)
+  const label = selected || effort
+  const detail = selected ? run.reasoningEffort || effort : run.reasoningEffort
   return [
     {label: t('chat.context.model'), value: run.model || '—'},
-    ...(run.runtimeMode ? [{label: t('chat.context.mode'), value: run.runtimeMode === 'ultra' ? 'Ultra' : t('chat.context.persistent')}] : []),
-    {label: t('chat.model.effort'), value: !effort ? t('chat.context.default') : effort === run.reasoningEffort ? effort : t('chat.context.detail', { label: effort, detail: run.reasoningEffort })},
+    {label: t('chat.model.effort'), value: detail && label !== detail ? t('chat.context.detail', {label, detail}) : label},
     {label: t('chat.context.chatMode'), value: mode || '—', note: run.running ? t('chat.context.currentSettings') : undefined},
     {label: t('chat.context.limits'), value: pair(run.contextLimit, run.outputLimit)},
     {label: t('chat.context.threshold'), value: thresholds.join(' / ') || '—', note: run.overCompactionThreshold ? t('chat.context.thresholdReached') : undefined},

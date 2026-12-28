@@ -3,7 +3,7 @@ import { Box, Brain, type LucideIcon } from 'lucide-react'
 import type { ModelSelection, ModelSelectionChange } from '../../../rpc/cloud/v1/conversations_pb'
 import type { ListModelsResponse } from '../../../rpc/cloud/v1/models_pb'
 import { t } from '../../../shared/i18n'
-import { defaultEffortLabel, modelReasoningLevels } from '../composer/models/reasoning'
+import { defaultEffortLabel, modelReasoningLevels, runtimeLabel, runtimeMode } from '../composer/models/reasoning'
 
 export function TimelineDivider({icon: Icon, children}: {icon: LucideIcon; children: ReactNode}) {
   return <div className="timeline-divider">
@@ -15,9 +15,10 @@ export function TimelineDivider({icon: Icon, children}: {icon: LucideIcon; child
 
 function selectionLabels(selection: ModelSelection, catalog?: ListModelsResponse) {
   const model = catalog?.models.find(item => item.alias === selection.alias)
-  const level = selection.runtimeMode || selection.effort
-  const effort = level === 'persistent' ? t('chat.model.persistent') : level === 'ultra' ? 'Ultra'
-    : modelReasoningLevels(model).find(item => item.level === level)?.label || defaultEffortLabel(level) || t('chat.model.default')
+  const mode = runtimeMode(selection.runtimeMode)
+  const level = mode || selection.effort
+  const effort = runtimeLabel(mode) || modelReasoningLevels(model).find(item => item.level === level)?.label
+    || defaultEffortLabel(level) || t('chat.model.default')
   return {model: model?.displayName || selection.alias || t('chat.model.defaultModel'), level, effort}
 }
 

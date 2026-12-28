@@ -7,7 +7,7 @@ const composerSwitches = [
   ['showContextUsage', 'chat.composer.showUsage'],
   ['defaultPlanMode', 'chat.composer.defaultPlan'],
   ['disablePlanModeOnApproval', 'chat.composer.disablePlan'],
-  ['showUltraMode', 'chat.composer.showUltra'],
+  ['showSwarmMode', 'chat.composer.showSwarm'],
   ['showPersistentMode', 'chat.composer.showPersistent'],
 ] as const
 

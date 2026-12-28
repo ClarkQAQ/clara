@@ -12,16 +12,28 @@ const effortLabels = {
   max: 'chat.effort.max',
 } as const
 export const effortOrder = Object.keys(effortLabels)
-export type RuntimeMode = '' | 'ultra' | 'persistent'
-export const runtimeMode = (value: unknown): RuntimeMode => value === 'ultra' || value === 'persistent' ? value : ''
+export type RuntimeMode = '' | 'swarm' | 'persistent'
+export function runtimeMode(value: unknown): RuntimeMode {
+  if (value === 'ultra') return 'swarm'
+  return value === 'swarm' || value === 'persistent' ? value : ''
+}
+
+export function runtimeLabel(value: unknown) {
+  switch (runtimeMode(value)) {
+    case 'swarm': return t('chat.model.swarm')
+    case 'persistent': return t('chat.model.persistent')
+    default: return ''
+  }
+}
+
 export type ModelChoice={alias:string;effort:string;runtimeMode?:RuntimeMode}
 export const defaultChoice:ModelChoice={alias:'',effort:''}
 
 export type RuntimeModes = Record<Exclude<RuntimeMode, ''>, boolean>
 
-export function runtimeModes(settings: Pick<ComposerSettings, 'showUltraMode' | 'showPersistentMode'>, personal = false): RuntimeModes {
+export function runtimeModes(settings: Pick<ComposerSettings, 'showSwarmMode' | 'showPersistentMode'>, personal = false): RuntimeModes {
   return {
-    ultra: !personal && settings.showUltraMode !== false,
+    swarm: !personal && settings.showSwarmMode !== false,
     persistent: !personal && settings.showPersistentMode !== false,
   }
 }
@@ -37,8 +49,9 @@ export function modelReasoningLevels(model?:ModelOption) {
 
 export function pickerLevels(model: ModelOption | undefined, modes: RuntimeModes) {
   const levels = modelReasoningLevels(model)
-  if (!levels.length && (modes.ultra || modes.persistent)) levels.push({level: '', label: t('chat.model.default')})
-  if (modes.ultra) levels.push({level: 'ultra', label: 'Ultra'})
+  if (!levels.length && (modes.swarm || modes.persistent)) levels.push({level: '', label: t('chat.model.default')})
+  if (modes.swarm) levels.push({level: 'swarm', label: t('chat.model.swarm')})
+  if (modes.persistent) levels.push({level: 'persistent', label: t('chat.model.persistent')})
   return levels
 }
 

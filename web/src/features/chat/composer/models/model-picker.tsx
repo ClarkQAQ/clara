@@ -11,7 +11,7 @@ export type ModelPickerHandle = {open: () => void; close: () => void}
 type Step = {level: string; label: string}
 type Drag = {pointer: number; left: number; width: number; value: string; end: boolean; hold?: number}
 
-const ultraSparks = Array.from({length: 14}, (_, i) => <i key={i} style={{
+const swarmSparks = Array.from({length: 14}, (_, i) => <i key={i} style={{
   left: (5 + i * 37 % 85) + '%',
   top: (24 + i * 19 % 49) + '%',
   animationDelay: -i * .57 + 's',
@@ -34,10 +34,11 @@ function EffortSlider({steps, value, modes, effort, commit, preview}: {
   const [dragging, setDragging] = useState(false)
   const [position, setPosition] = useState<number>()
   const persistent = value === 'persistent'
-  const togglePersistent = () => commit(persistent ? (modes.ultra ? 'ultra' : effort) : 'persistent')
+  const togglePersistent = () => commit(persistent ? (modes.swarm ? 'swarm' : effort) : 'persistent')
   const last = steps.length - 1
-  const index = persistent ? last : Math.max(0, steps.findIndex(item => item.level === value))
-  const ratio = position ?? (persistent ? 1 : last ? index / last : 0)
+  const railEnd = modes.persistent ? last - 1 : last
+  const index = Math.max(0, steps.findIndex(item => item.level === value))
+  const ratio = position ?? (persistent ? 1 : railEnd ? index / railEnd : 0)
 
   useEffect(() => () => window.clearTimeout(drag.current?.hold), [])
 
@@ -48,7 +49,7 @@ function EffortSlider({steps, value, modes, effort, commit, preview}: {
     if (modes.persistent && x > current.width + 5) {
       if (current.end || current.hold !== undefined || current.value === 'persistent') return
       setPosition(1)
-      current.value = steps[last].level
+      current.value = steps[railEnd].level
       preview(current.value)
       setHolding(true)
       current.hold = window.setTimeout(() => {
@@ -63,8 +64,8 @@ function EffortSlider({steps, value, modes, effort, commit, preview}: {
     current.end = false
     setHolding(false)
     const fraction = Math.max(0, Math.min(1, (x - 14) / (current.width - 28)))
-    if (event.type==='pointermove' && last) setPosition(fraction)
-    current.value = steps[Math.round(fraction * last)].level
+    if (event.type==='pointermove' && railEnd) setPosition(fraction)
+    current.value = steps[Math.round(fraction * railEnd)].level
     preview(current.value)
   }
 
@@ -97,13 +98,13 @@ function EffortSlider({steps, value, modes, effort, commit, preview}: {
     onPointerMove={move} onPointerUp={event => finish(event)}
     onPointerCancel={event => finish(event,true)} onLostPointerCapture={event => finish(event,true)}>
     <div ref={slider} tabIndex={0} role="slider" className="effort-scale" aria-label={t('chat.model.effort')}
-      aria-valuemin={0} aria-valuemax={last} aria-valuenow={index} aria-valuetext={persistent ? t('chat.model.persistent') : steps[index].label}
+      aria-valuemin={0} aria-valuemax={last} aria-valuenow={index} aria-valuetext={value ? steps[index].label : t('chat.model.default')}
       onKeyDown={event => {
         let next = index
         switch (event.key) {
           case 'Home': case 'PageDown': next = 0; break
           case 'End': case 'PageUp': next = last; break
-          case 'ArrowLeft': case 'ArrowDown': next = persistent ? last : Math.max(0, index-1); break
+          case 'ArrowLeft': case 'ArrowDown': next = Math.max(0, index-1); break
           case 'ArrowRight': case 'ArrowUp': next = value || steps[0].level==='' ? Math.min(last, index+1) : 0; break
           case 'Enter': case ' ': break
           default: return
@@ -113,10 +114,10 @@ function EffortSlider({steps, value, modes, effort, commit, preview}: {
       }}>
       <div className="effort-rail" aria-hidden="true">
         <div className="effort-fill">
-          {modes.ultra && <div className="effort-ultra">{ultraSparks}</div>}
+          {modes.swarm && <div className="effort-swarm">{swarmSparks}</div>}
           {modes.persistent && <div className="effort-persistent"><div className="effort-stars">{persistentStars}</div></div>}
         </div>
-        <div className="effort-ticks">{steps.map(item=><i key={item.level} />)}</div>
+        <div className="effort-ticks">{steps.slice(0, railEnd + 1).map(item=><i key={item.level} />)}</div>
       </div>
       <span className="effort-thumb" aria-hidden="true" />
     </div>
@@ -140,7 +141,7 @@ export function ModelPicker({ref,catalog,choice,change,refresh,onTriggerOpen,ico
   const levels = pickerLevels(model, modes)
   const selected = choice.runtimeMode || choice.effort
   const value = draft ?? selected
-  const label = (level:string) => level==='persistent' ? t('chat.model.persistent') : levels.find(item=>item.level===level)?.label
+  const label = (level:string) => levels.find(item=>item.level===level)?.label
   const title = model?.displayName || alias || t('chat.composer.selectModel')
 
   function close() { setOpen(undefined); setDraft(undefined) }
@@ -165,7 +166,7 @@ export function ModelPicker({ref,catalog,choice,change,refresh,onTriggerOpen,ico
   function commit(level:string) {
     setDraft(undefined)
     if (level===selected) return
-    const runtimeMode: RuntimeMode = level==='ultra' || level==='persistent' ? level : ''
+    const runtimeMode: RuntimeMode = level==='swarm' || level==='persistent' ? level : ''
     void change({...choice,runtimeMode,effort:runtimeMode ? choice.effort : level}).catch(()=>{})
   }
   return <div className="model-anchor" ref={anchor} data-mode={choice.runtimeMode}>
@@ -180,7 +181,7 @@ export function ModelPicker({ref,catalog,choice,change,refresh,onTriggerOpen,ico
       </>}
     </TooltipButton>
     {open==='current' && levels.length>0 && <div ref={panel} tabIndex={-1} className="model-popover effort-popover" role="group" aria-label={t('chat.model.effort')}
-      data-level={value} data-special={value==='ultra'||value==='persistent'}>
+      data-level={value} data-special={value==='swarm'||value==='persistent'}>
       <div className="effort-heading">
         <Zap className="effort-mark" aria-hidden="true" />
         <button type="button" className="effort-title" aria-label={t('chat.model.switch', { title })}

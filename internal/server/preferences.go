@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"regexp"
@@ -91,7 +92,10 @@ func readPreferences(ctx context.Context, client *ent.Client, account string) (*
 	}
 	if len(row.Composer) > 0 && string(row.Composer) != "null" {
 		result.Composer = &v1.ComposerSettings{}
-		if err := protojson.Unmarshal(row.Composer, result.Composer); err != nil {
+		// Account preferences store protobuf JSON names, not field numbers.
+		raw := bytes.Replace(row.Composer, []byte(`"showUltraMode"`), []byte(`"showSwarmMode"`), 1)
+		raw = bytes.Replace(raw, []byte(`"show_ultra_mode"`), []byte(`"show_swarm_mode"`), 1)
+		if err := protojson.Unmarshal(raw, result.Composer); err != nil {
 			return nil, err
 		}
 	}

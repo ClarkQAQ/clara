@@ -31,7 +31,7 @@
 .effort-reset.icon { width:26px; height:26px; }
 .effort-reset svg { width:14px; height:14px; }
 .model-trigger span,
-.model-anchor:is([data-mode="ultra"], [data-mode="persistent"]) .model-trigger[data-icon-only] svg {
+.model-anchor:is([data-mode="swarm"], [data-mode="persistent"]) .model-trigger[data-icon-only] svg {
   color: var(--effort-accent-text);
 }
 .model-popover.effort-popover {
@@ -72,24 +72,24 @@
   transition: width var(--slide), opacity 90ms ease-out;
 }
 .effort-popover[data-level=""] .effort-track[data-holding="false"] .effort-fill { opacity: 0; }
-.effort-ultra, .effort-persistent, .effort-stars {
+.effort-swarm, .effort-persistent, .effort-stars {
   position: absolute;
   inset: 0;
 }
-.effort-ultra, .effort-persistent {
+.effort-swarm, .effort-persistent {
   --motion: paused;
   opacity: 0;
   transition: opacity 160ms ease-out;
 }
-.effort-popover[data-special="true"] .effort-ultra { opacity: 1; }
-.effort-popover[data-level="ultra"] .effort-ultra { --motion: running; }
+.effort-popover[data-special="true"] .effort-swarm { opacity: 1; }
+.effort-popover[data-level="swarm"] .effort-swarm { --motion: running; }
 .effort-track[data-persistent="true"] .effort-persistent { --motion: running; opacity: 1; }
-.effort-ultra::before, .effort-persistent::before {
+.effort-swarm::before, .effort-persistent::before {
   content: "";
   position: absolute;
   inset: 0;
 }
-.effort-ultra i, .effort-stars i {
+.effort-swarm i, .effort-stars i {
   position: absolute;
   width: 2px;
   height: 2px;
@@ -97,19 +97,19 @@
   background: white;
 }
 
-.effort-ultra {
+.effort-swarm {
   background: linear-gradient(110deg, var(--accent), var(--effort-bright) 52%, color-mix(in srgb, var(--effort-bright) 90%, white));
 }
-.effort-ultra::before {
+.effort-swarm::before {
   background: radial-gradient(ellipse 48% 140% at center, #ffffff65, #ffffff24 58%, transparent);
   animation: effort-sweep 5s ease-in-out -2.4s infinite alternate var(--motion);
 }
-.effort-ultra i {
+.effort-swarm i {
   opacity: .55;
   box-shadow: 0 0 4px #fff9;
   animation: effort-spark 3.2s ease-in-out infinite alternate var(--motion);
 }
-.effort-ultra i:nth-child(3n) { width: 1px; height: 1px; animation-duration: 2.5s; }
+.effort-swarm i:nth-child(3n) { width: 1px; height: 1px; animation-duration: 2.5s; }
 @keyframes effort-sweep {
   from { transform: translateX(-38%); }
   to { transform: translateX(36%); }
@@ -193,7 +193,7 @@
   transition: background-color 120ms ease-out, color 120ms ease-out, box-shadow 120ms ease-out;
 }
 .effort-infinity svg { width: 18px; height: 18px; }
-.effort-popover[data-level="ultra"] .effort-infinity { background: white; color: var(--effort-symbol); }
+.effort-popover[data-level="swarm"] .effort-infinity { background: white; color: var(--effort-symbol); }
 .effort-infinity[aria-pressed="true"] {
   color: var(--effort-symbol);
   background: transparent;
