@@ -4,7 +4,7 @@ import { List, Brain, Mic, Play, X, Reply, Lightbulb, LoaderCircle } from 'lucid
 import { Code, ConnectError } from '@connectrpc/connect'
 import { useLimits } from '../../../shared/api/limits'
 import { api } from '../../../shared/api/api'
-import { ConfirmAction, Dialog } from '../../../shared/ui/dialog'
+import { Dialog } from '../../../shared/ui/dialog'
 import { errorMessage, errorReason } from '../../../shared/errors/errors'
 import { usePwaUpdateGuard } from '../../../app/pwa/pwa-context'
 import { OpenFilePreview } from '../../documents/file-preview'
@@ -47,7 +47,7 @@ export function Composer(props: ComposerProps) {
   const {
     personal = false, onSend, busy, placeholder, stop, stopLabel = t('chat.composer.stop'), stopping = false, sleeping = false,
     allowFollowups = !!stop, forceQueue = false, catalog, choice, changeModel, refreshCatalog, report, plan,
-    planPrompt, commands = [], openChatSearch, conversationId, queue, setQueue, queueReceipt, project, filePath,
+    planPrompt, commands = [], openChatSearch, conversationId, queue, setQueue, project, filePath,
     knowledgeContext, knowledgePending = false, suspended = false, docked = false,
     planIconOnly = false, onInputActivity, pageActive = true, visible = true, contextUsageRevision,
     draft: composerDraft, draftActions,
@@ -79,17 +79,22 @@ export function Composer(props: ComposerProps) {
     filePicker, setFilePicker, pickedParts, closeActions, dismissActions, pickKnowledge,
   } = controls
   const {
-    acting, actionLock, pendingWithdrawal, setPendingWithdrawal, confirmation, setConfirmation,
-    queueAction, updateQueue, queueSchedulingBlocked,
-  } = useComposerQueue(props, input, content, sendLock, uploadRequest)
+    acting, actionLock, confirmation, setConfirmation,
+    queueAction, queueSchedulingBlocked, reclaimDrafts,
+  } = useComposerQueue(props, input, sendLock, uploadRequest)
   const {uploading, pendingUploads, addLibraryFiles, removeAttachment, addFiles, retryUpload} =
     useComposerUploads(props, controls, attachments, () => canEditAttachments, uploadRequest, sendLock, actionLock)
-  const editAllowed = pageActive && !suspended && !sending && !acting && !confirmation && !pendingWithdrawal && projectReady
+  const editAllowed = pageActive && !suspended && !sending && !acting && !confirmation && projectReady
   const {dictation, dictating, canDictate, startDictation} = useComposerSpeech(props, controls, dictationActive,
     editAllowed && !addMenu && !uploading && !busy && !stopping && !previewedAttachment, sendLock, actionLock, send)
   const folded = props.compact === 'empty' && !dictating && !parts.length && !attachments.length && !quote && !uploading && projectReady
   const compact = props.compact === true || folded
   const draftLocked = sending || acting || dictating
+  const canClaim = pageActive && visible && !suspended && !stopping && !sending && !uploading && !dictating
+  const reclaim = React.useEffectEvent(reclaimDrafts)
+  useEffect(() => {
+    if (canClaim && props.timelineRevision !== undefined) reclaim()
+  }, [canClaim, queue?.version, props.connectionEpoch, props.timelineRevision])
   const canEditAttachments = editAllowed && !dictating
   React.useImperativeHandle<DraftActions | null, DraftActions | null>(draftActions, () => canEditAttachments ? {
     append(text: string) {
@@ -106,7 +111,7 @@ export function Composer(props: ComposerProps) {
   const hasContent = !!value.trim() || attachments.length > 0
   usePwaUpdateGuard({
     dirty: !composerDraft.empty,
-    busy: draftLocked || uploading || !!pendingWithdrawal,
+    busy: draftLocked || uploading,
     autoBlocked: addMenu || draggingFiles,
   })
   const blockedProjectInput = !!projectFolder && attachments.some(file =>
@@ -218,10 +223,18 @@ export function Composer(props: ComposerProps) {
   {previewedAttachment && <OpenFilePreview key={previewedAttachment.path} file={previewedAttachment}
     close={() => setAttachmentPreviewPath(undefined)} report={report} />}
   {!suspended && <>{planPrompt}
-  {queue && <ComposerQueue queue={queue} busy={draftLocked} withdrawalBlocked={uploading} schedulingBlocked={queueSchedulingBlocked} receipt={queueReceipt} action={queueAction} report={report} />}
+  {!!queue?.messages.length && <ComposerQueue queue={queue} report={report} busy={draftLocked} withdrawalBlocked={uploading} schedulingBlocked={queueSchedulingBlocked} action={queueAction} />}
   {conversationId && <span className="composer-stop-status" role="status">{stopping ? buttonLabel : ''}</span>}
   <form ref={composer} className="composer" data-compact={compact && !dictating} data-folded={folded || undefined} data-dictating={dictating || undefined}
     data-actions-open={addMenu} data-file-drag={draggingFiles && canAddAttachments}
+    onKeyDownCapture={event => {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.repeat || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return
+      if (!stop || !composerDraft.empty || uploading || dictating || addMenu || composing.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
+      if (!event.currentTarget.contains(event.target as Node) || event.currentTarget.querySelector('[aria-expanded="true"]')) return
+      event.preventDefault()
+      event.stopPropagation()
+      stopReply()
+    }}
     onSubmit={event => {event.preventDefault(); void send()}}
     onDragOver={event => {
       if (!event.dataTransfer.types.includes('Files')) return
@@ -294,7 +307,7 @@ export function Composer(props: ComposerProps) {
         data-stopping={stopping || undefined}
         data-sync-pending={!stopping && hasContent && knowledgePending ? true : undefined}
         tooltip={sendShortcut ? t('chat.composer.switch', { action: buttonLabel, mode: currentSendMode === 'queue' ? t('chat.composer.steer') : t('chat.composer.queue') }) : buttonLabel}
-        shortcut={sendShortcut ? 'Alt' : undefined}
+        shortcut={sendShortcut ? 'Alt' : stop && composerDraft.empty ? 'Esc' : undefined}
         disabled={stopping || addMenu || sending || acting || (hasContent ? !canSend : !stop && (!queuePaused || queueSchedulingBlocked))}
         onClick={event => {if(hasContent)void send(event.altKey);else if(stop)void stopReply();else if(queuePaused)queueAction('resume')}}>
         {stopping ? <LoaderCircle size={18} aria-hidden="true" /> : !hasContent && stop ? <StopIcon /> : !hasContent && queuePaused ? <Play size={20} fill="currentColor" /> : <ArrowUpIcon />}
@@ -315,13 +328,6 @@ export function Composer(props: ComposerProps) {
     <p>{t('chat.composer.clearWarning', { count: confirmation.count })}</p>
     <footer><button type="button" className="chip danger" disabled={sending} onClick={() => void send(false,'clear')}>{t('chat.composer.clearQueue')}</button><button type="button" className="primary" disabled={sending} onClick={() => void send(false,'keep')}>{t('chat.send')}</button></footer>
   </Dialog>}
-  {pageActive && pendingWithdrawal && <ConfirmAction action={{
-    title: t('chat.composer.replace'),
-    description: t('chat.composer.replaceWarning'),
-    label: t('chat.composer.replace'),
-    danger: true,
-    run: () => updateQueue('withdraw', pendingWithdrawal),
-  }} close={() => setPendingWithdrawal(undefined)} />}
   {filePicker && projectReady && (projectFolder
     ? <FilePicker key={projectFolder} root={projectFolder} includeFolders close={() => setFilePicker(false)} pick={addLibraryFiles} />
     : <LibraryFilePicker close={() => setFilePicker(false)} pick={selection => {

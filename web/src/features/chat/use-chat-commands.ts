@@ -56,7 +56,7 @@ export function useChatCommands(props: ChatProps, timeline: ReturnType<typeof us
   const manualOperation = manualContextAction ? activeContextOperation : undefined
   const startingContext = optimisticContextOperation && contextRequest
   const running = turns.find(isActiveTurn)
-  const stopTurnId = conversation.clara ? undefined : activeContextOperation?.turnId || running?.id
+  const stopTurnId = activeContextOperation?.turnId || running?.id
   const forceQueue = !!contextAction
 
   function matchesStopRequest(request?: StopRequest) {

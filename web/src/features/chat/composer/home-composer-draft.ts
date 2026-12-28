@@ -1,16 +1,19 @@
 import { createContext, useContext } from 'react'
-import { isInlinePart, legacyParts, type InlinePart } from './editor/composer-content'
+import { isInlinePart, legacyParts, textParts, type InlinePart } from './editor/composer-content'
 import type { KnowledgeChatReference } from '../../knowledge/dock/knowledge-chat-context'
 import type { Conversation } from '../../../rpc/cloud/v1/conversations_pb'
 
 export type ComposerAttachment = {path: string; name: string; directory?: boolean; staged?: boolean; mime?: string; image?: File; failure?: string; retryFile?: File}
 export type ChatSource = {fileId: string; path: string} | KnowledgeChatReference
 
+type DraftClaim = {requestId: string; messageId?: string; version: string; revision?: string}
+
 type ComposerContent = {
   parts: InlinePart[]
   attachments: ComposerAttachment[]
   quote?: {id: string; preview: string; revision: string; question?: boolean}
   knowledgeContext?: KnowledgeChatReference
+  deferred?: ComposerContent[]
 }
 
 function emptyContent(): ComposerContent {
@@ -44,6 +47,7 @@ function readContent(key: string): ComposerContent {
     }
     return {
       parts: content,
+      deferred: Array.isArray(saved.deferred) ? saved.deferred : undefined,
       attachments: Array.isArray(attachments) ? attachments.filter(item => namedPath(item) && !item.image &&
         (item.mime === undefined || typeof item.mime === 'string') && (item.failure === undefined || typeof item.failure === 'string')) : [],
       quote: typeof quote?.id === 'string' && typeof quote.preview === 'string' && typeof quote.revision === 'string' ? quote : undefined,
@@ -60,6 +64,7 @@ function hasContent({parts, attachments, quote}: ComposerContent) {
 
 export class ComposerDraft {
   private content: ComposerContent
+  private claim?: DraftClaim
   private listeners = new Set<() => void>()
   restoreFocus = false
   readonly selection: {current: {from: number; to: number} | undefined} = {current: undefined}
@@ -68,6 +73,26 @@ export class ComposerDraft {
 
   constructor(private readonly key?: string) {
     this.content = key ? readContent(key) : emptyContent()
+    if (key) {
+      try {
+        const claim = JSON.parse(sessionStorage.getItem(key + '.claim') ?? 'null')
+        if (typeof claim?.requestId === 'string' && /^\d+$/.test(claim.version)) this.claim = claim
+      } catch { /* A tab without session storage keeps its claim in memory. */ }
+    }
+  }
+
+  // Retry the exact withdrawal if this tab lost the response after the server committed.
+  get pendingClaim() {
+    return this.claim
+  }
+
+  set pendingClaim(value: DraftClaim | undefined) {
+    this.claim = value
+    if (!this.key) return
+    try {
+      if (value) sessionStorage.setItem(this.key + '.claim', JSON.stringify(value))
+      else sessionStorage.removeItem(this.key + '.claim')
+    } catch { /* Keep the in-memory request ID. */ }
   }
 
   getSnapshot = () => this.content
@@ -99,6 +124,25 @@ export class ComposerDraft {
     for (const listener of this.listeners) listener()
   }
 
+  prepend(restored: ComposerContent) {
+    const current = this.content
+    // A send has one reply target and one page context. Keep conflicting
+    // drafts separate so the next send cannot silently change either target.
+    if ((restored.quote && current.quote && restored.quote.id !== current.quote.id) ||
+      (restored.knowledgeContext && current.knowledgeContext && restored.knowledgeContext.pageId !== current.knowledgeContext.pageId)) {
+      const {deferred = [], ...draft} = current
+      this.edit({...restored, deferred: [draft, ...deferred]})
+      return
+    }
+    const gap = restored.parts.length && current.parts.length ? textParts('\n') : []
+    this.edit({
+      parts: [...restored.parts, ...gap, ...current.parts],
+      attachments: [...restored.attachments, ...current.attachments],
+      quote: restored.quote ?? current.quote,
+      knowledgeContext: restored.knowledgeContext ?? current.knowledgeContext,
+    })
+  }
+
   clearQuote(revision?: bigint) {
     if (this.content.quote && this.content.quote.revision !== revision?.toString()) this.edit({quote: undefined})
   }
@@ -107,7 +151,8 @@ export class ComposerDraft {
     if (submitted !== this.content) return
     this.selection.current = undefined
     this.cloudCreation = undefined
-    this.edit({...emptyContent(), quote: undefined, knowledgeContext: undefined})
+    const [next, ...deferred] = this.content.deferred ?? []
+    this.edit({...emptyContent(), quote: undefined, knowledgeContext: undefined, ...next, deferred: deferred.length ? deferred : undefined})
   }
 }
 

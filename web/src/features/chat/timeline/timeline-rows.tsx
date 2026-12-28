@@ -210,7 +210,6 @@ export function TimelineRows({chat, timeline, actions, options, interactions, sc
       open: reactionMenu === message.id,
       onOpenChange: (open: boolean) => setReactionMenu(current => open ? message.id : current === message.id ? undefined : current),
     } : undefined
-    const receipt = receipts.get(message.id)
     const speech: MessageSpeechAction | undefined = speechEnabled && !message.attachment && message.speechEligible ? {
       phase: activeSpeech?.messageId === message.id ? activeSpeech.phase : 'idle',
       onClick: () => toggleSpeech(message.id, message.proposal?.markdown ?? message.text),
@@ -229,7 +228,7 @@ export function TimelineRows({chat, timeline, actions, options, interactions, sc
       blocked: !canEditInput,
     } : undefined
     return <Message key={message.id} message={message} draft={draft} retryDelivery={conversation.locked || viewPlans ? undefined : retryDelivery} clara={conversation.clara}
-      receipt={receipt?.queued ? undefined : receipt?.text}
+      receipt={receipts.get(message.id)}
       submitFeedback={canRate ? async feedback => {
         const result = await api.setMessageFeedback({id: conversation.id, messageId: message.id, feedback})
         setFeedback(message.id, result)

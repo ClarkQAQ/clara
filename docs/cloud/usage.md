@@ -30,6 +30,14 @@ Start an **ordinary chat** in a project to use its working folder. **New chat** 
 
 For tool behavior, child model selection and what survives a restart, see [How Cloud agents work](agents.md).
 
+### While a reply is running
+
+Press Enter or Send to steer the current work. Press Alt+Enter or choose **Queue draft** to send a follow-up. If you changed the default in composer settings, Alt reverses that preference. Shift+Enter adds a line. On a touch screen, Enter adds a line and Send submits.
+
+Pending messages appear above the composer. Select a row to expand its text. **Steer** moves a queued follow-up into the current turn. A tool batch finishes before the agent receives new steering. Remaining follow-ups start the next turn in submission order.
+
+Open a message's **…** menu and choose **Withdraw and edit** to return it to the front of your draft with its attachments and inline references. The same menu lets you change the default send mode. The trash button discards a pending message. Different reply targets or page contexts stay in separate drafts. **Stop reply** returns your pending messages together in submission order, once on one device. Press Escape in an empty composer to stop. An open menu or input method takes Escape first. A failure, a manual pause or an agent stopping delegated work leaves the queue paused for review.
+
 ### Chat notifications
 
 The notification panel groups new decisions, failed runs and explicit Web messages from the personal agent. Select a notification to open the conversation. Dismissing a notification leaves the question, plan or confirmation open in that chat.

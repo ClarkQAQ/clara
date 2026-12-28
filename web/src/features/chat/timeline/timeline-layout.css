@@ -83,6 +83,7 @@
 .chat-layout .chat-input .composer {
   background: linear-gradient(color-mix(in srgb, var(--panel) 83%, transparent), var(--panel));
 }
+.chat-layout .composer-queue ~ .composer { background: var(--panel); }
 .clara-chat .clara-identity { z-index: 2; }
 .chat-layout.clara-chat[data-mobile-topbar] { --timeline-top-overlap: var(--clara-mobile-top-overlap, 72px); }
 .composer[hidden] { display: none; }

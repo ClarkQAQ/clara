@@ -44,22 +44,12 @@
   font-size: 11px;
   line-height: 1.4;
 }
-.clara-receipt[data-placement="message"], .clara-typing-slot {
+.clara-receipt, .clara-typing-slot {
   display: grid;
   grid-template-rows: 0fr;
 }
-.clara-receipt[data-placement="message"][data-receipt], .clara-typing-slot[data-open="true"] {
+.clara-receipt[data-receipt], .clara-typing-slot[data-open="true"] {
   grid-template-rows: 1fr;
-}
-.clara-receipt[data-placement="queue"] {
-  display: grid;
-  flex: none;
-  grid-template-columns: 0fr;
-  margin-inline-start: calc(-1 * var(--queue-item-gap));
-}
-.clara-receipt[data-placement="queue"][data-receipt] {
-  grid-template-columns: 1fr;
-  margin-inline-start: 0;
 }
 .clara-receipt-clip, .clara-typing-clip {
   display: flow-root;
@@ -72,7 +62,7 @@
   white-space: nowrap;
   user-select: none;
 }
-.clara-receipt[data-placement="message"] .clara-receipt-labels {
+.clara-receipt .clara-receipt-labels {
   justify-items: end;
   padding: 4px 6px 0;
 }
@@ -134,24 +124,16 @@
   0%, 60%, 100% { opacity: .55; transform: translateY(0); }
   30% { opacity: 1; transform: translateY(-3px); }
 }
-[data-reduced-motion="false"] :is(.clara-receipt[data-placement="message"], .clara-typing-slot) {
+[data-reduced-motion="false"] :is(.clara-receipt, .clara-typing-slot) {
   transition: grid-template-rows var(--status-duration) var(--status-easing);
-}
-[data-reduced-motion="false"] .clara-receipt[data-placement="queue"] {
-  transition: grid-template-columns var(--status-duration) var(--status-easing),
-    margin-inline-start var(--status-duration) var(--status-easing);
 }
 [data-reduced-motion="false"] :is(.clara-receipt-labels > span, .clara-typing) {
   transition: opacity var(--status-duration) var(--status-easing),
     translate var(--status-duration) var(--status-easing);
 }
 @starting-style {
-  [data-reduced-motion="false"] :is(.clara-receipt[data-placement="message"][data-receipt], .clara-typing-slot[data-open="true"]) {
+  [data-reduced-motion="false"] :is(.clara-receipt[data-receipt], .clara-typing-slot[data-open="true"]) {
     grid-template-rows: 0fr;
-  }
-  [data-reduced-motion="false"] .clara-receipt[data-placement="queue"][data-receipt] {
-    grid-template-columns: 0fr;
-    margin-inline-start: calc(-1 * var(--queue-item-gap));
   }
   [data-reduced-motion="false"] :is(.clara-receipt[data-receipt] .clara-receipt-labels > span, .clara-typing-slot[data-open="true"] .clara-typing) {
     opacity: 0;

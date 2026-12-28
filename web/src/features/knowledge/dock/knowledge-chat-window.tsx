@@ -96,6 +96,7 @@ export function KnowledgeChatWindow({accountId, dock, bubble, visible, target, f
       data-minimized={minimized || undefined} data-expanded={expanded && !minimized} data-anchor={anchor} data-dragging={dragging}
       style={dock ? positionStyle : undefined} onKeyDown={event => {
         if (!dock || minimized || !expanded || menu || dragging || event.key !== 'Escape' || event.defaultPrevented) return
+        if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
         if (event.currentTarget.querySelector('.composer[data-actions-open="true"], .model-popover, .html-slot[data-expanded]')) return
         event.preventDefault()
         event.stopPropagation()

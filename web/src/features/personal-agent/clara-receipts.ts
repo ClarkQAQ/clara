@@ -4,7 +4,6 @@ import type { ChatMessage, MessageQueue, Turn } from '../../rpc/cloud/v1/convers
 
 export type ReceiptText = 'delivered' | 'read'
 type Receipt = { text?: ReceiptText; until: number; missingUntil?: number; earlierReply?: bigint }
-type VisibleReceipt = { text: ReceiptText; queued: boolean }
 type ReceiptSession = { pending: Map<string, Receipt>; timer?: number }
 type Timeline = { messages: ChatMessage[]; turns: Turn[]; queue?: MessageQueue }
 
@@ -29,21 +28,28 @@ function hasReply(message: ChatMessage, messages: ChatMessage[], receipt: Receip
 export function useClaraReceipts(active: boolean, connectionEpoch: number, messages: ChatMessage[], turns: Turn[], queue?: MessageQueue) {
   const session = useRef<ReceiptSession>(undefined)
   const timeline = useRef<Timeline>({ messages, turns, queue })
-  const [receipts, setReceipts] = useState<ReadonlyMap<string, VisibleReceipt>>(() => new Map())
+  const [receipts, setReceipts] = useState<ReadonlyMap<string, ReceiptText>>(() => new Map())
   const subscription = Math.max(1, connectionEpoch)
 
   const update = useCallback(function update() {
     const current = session.current
-    const shown = new Map<string, VisibleReceipt>()
+    const shown = new Map<string, ReceiptText>()
     if (current) {
       window.clearTimeout(current.timer)
       const { messages, turns, queue } = timeline.current
       const now = performance.now()
       let deadline = Infinity
+      const queued = new Set(queue?.messages.filter(item => item.role === 'user').map(item => item.id))
+      for (const id of queued) {
+        if (!current.pending.has(id)) current.pending.set(id, {until: 0})
+      }
       for (const [id, receipt] of current.pending) {
+        if (queued.has(id)) {
+          receipt.missingUntil = undefined
+          continue
+        }
         const message = messages.find(item => item.id === id)
-        const queued = queue?.messages.some(item => item.id === id) ?? false
-        if (!message && !queued) {
+        if (!message) {
           // A queue action can remove its item before the timeline reports the promoted message.
           receipt.missingUntil ??= now + receiptDuration
           if (receipt.missingUntil <= now) current.pending.delete(id)
@@ -51,31 +57,26 @@ export function useClaraReceipts(active: boolean, connectionEpoch: number, messa
           continue
         }
         receipt.missingUntil = undefined
-        if (message && !queued) {
-          const turn = turns.find(turn => turn.id === message.turnId)
-          if ((turn && !isActiveTurn(turn)) || hasReply(message, messages, receipt)) {
-            current.pending.delete(id)
-            continue
-          }
-          if (message.deliveryState === 'read' && receipt.text !== 'read') {
-            receipt.text = 'read'
-            receipt.until = now + receiptDuration
-          }
+        const turn = turns.find(turn => turn.id === message.turnId)
+        if ((turn && !isActiveTurn(turn)) || hasReply(message, messages, receipt)) {
+          current.pending.delete(id)
+          continue
+        }
+        if (!receipt.text || (message.deliveryState === 'read' && receipt.text !== 'read')) {
+          receipt.text = message.deliveryState === 'read' ? 'read' : 'delivered'
+          receipt.until = now + receiptDuration
         }
         if (receipt.until <= now) {
           if (receipt.text === 'read') current.pending.delete(id)
-          else receipt.text = undefined
           continue
         }
-        if (receipt.text) {
-          shown.set(id, { text: receipt.text, queued })
-          deadline = Math.min(deadline, receipt.until)
-        }
+        shown.set(id, receipt.text)
+        deadline = Math.min(deadline, receipt.until)
       }
       if (Number.isFinite(deadline)) current.timer = window.setTimeout(update, deadline - now)
     }
     setReceipts(previous => previous.size === shown.size && [...shown].every(([id, value]) =>
-      previous.get(id)?.text === value.text && previous.get(id)?.queued === value.queued) ? previous : shown)
+      previous.get(id) === value) ? previous : shown)
   }, [])
 
   useLayoutEffect(() => {
@@ -97,7 +98,7 @@ export function useClaraReceipts(active: boolean, connectionEpoch: number, messa
     const current = session.current
     return (id: string) => {
       if (!id || !current || current !== session.current || current.pending.has(id)) return
-      current.pending.set(id, { text: 'delivered', until: performance.now() + receiptDuration })
+      current.pending.set(id, {until: 0})
       update()
     }
   }

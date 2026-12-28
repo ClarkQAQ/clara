@@ -1,95 +1,101 @@
 .composer-queue {
   position: relative;
-  margin: 0 13px -18px;
-  padding-bottom: 18px;
-  border: 1px solid var(--line);
-  border-radius: 22px 22px 0 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
+  margin-inline: 13px;
+  color: var(--muted);
   background: var(--raised);
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 22px 22px 0 0;
+  transition: grid-template-rows 180ms ease, opacity 150ms ease-out;
+}
+@starting-style {
+  .composer-queue { grid-template-rows: 0fr; opacity: 0; }
+}
+/* Two reverse arcs join the tray to the composer's round shoulders. */
+.composer-queue::after {
+  --join: 11px;
+  --arc: transparent 15.5px, var(--line) 16px 16.5px, var(--raised) 17px;
+  content: "";
+  position: absolute;
+  inset: calc(100% - 3px) -6px auto;
+  height: 16px;
+  background:
+    radial-gradient(circle at calc(-1 * var(--join)) 0, var(--arc)) left / 51% 100% no-repeat,
+    radial-gradient(circle at calc(100% + var(--join)) 0, var(--arc)) right / 51% 100% no-repeat;
+  pointer-events: none;
+}
+.queue-panel {
+  min-height: 0;
+  overflow: clip;
+  border-radius: inherit;
 }
 .queue-items {
-  max-height: min(260px, 30vh);
+  max-height: min(260px, calc(var(--visible-height, 100dvh) * .3));
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
-.queue-item {
-  --queue-item-gap: 8px;
+.queue-item, .queue-paused {
   display: flex;
   align-items: center;
-  gap: var(--queue-item-gap);
+  gap: 8px;
   min-height: 48px;
   padding: 6px 12px;
 }
-.queue-symbol,
-.queue-item .icon,
-.queue-steer,
-.queue-paused {
-  color: var(--muted);
+.queue-item:not(:first-child) { transition: opacity 150ms ease-out, translate 180ms ease-out; }
+@starting-style {
+  .queue-item:not(:first-child) { opacity: 0; translate: 0 4px; }
 }
-.queue-item svg,
-.queue-paused svg {
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
-}
+.queue-item svg, .queue-paused svg { width: 18px; height: 18px; flex: none; }
 .queue-text {
   position: relative;
   min-width: 0;
   flex: 1;
-  text-align: left;
+  line-height: 1.5;
+  color: var(--foreground);
 }
 .queue-text > button {
   position: absolute;
-  inset: 0;
+  inset: -6px 0;
   width: 100%;
+  border-radius: 6px;
 }
 .queue-text .inline-reference { position: relative; }
-.queue-text > span,
-.queue-text > small {
+.queue-text small { color: var(--muted); }
+.queue-text > :is(small, span), .queue-text .question-pair > :is(small, span) {
   display: block;
+}
+.queue-item:not([data-expanded]) :is(.queue-text, .question-pair) > :is(small, span) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.queue-text > small {
-  color: var(--muted);
-}
-.queue-text:has([aria-expanded='true']) > span,
-.queue-text:has([aria-expanded='true']) > small {
+.queue-item[data-expanded] .queue-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.queue-steer,
-.queue-paused button {
+.queue-text .question-pair + .question-pair { margin-top: 4px; }
+.queue-steer, .queue-paused button, .queue-note {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  flex-shrink: 0;
-  padding: 6px;
+  min-height: 36px;
+  padding-inline: 6px;
+  border-radius: 8px;
 }
-.queue-paused {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 8px 14px;
-  border-bottom: 1px solid var(--line);
+.queue-steer, .queue-note { max-width: 40%; }
+.queue-note { font-size: .9rem; }
+.queue-paused { border-bottom: 1px solid var(--line); }
+.queue-paused span { flex: 1; }
+.composer-queue :is(.queue-steer, .queue-paused button, .icon) {
+  transition: background-color 150ms ease-out, color 150ms ease-out;
 }
-.queue-paused span {
-  flex: 1;
-}
-.queue-menu {
-  position: fixed;
-  inset: auto;
-  z-index: 30;
-  min-width: 190px;
-  transform: translateX(-100%);
-}
-.queue-menu button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px;
-  width: 100%;
-  white-space: nowrap;
+.composer-queue :is(.queue-steer, .queue-paused button, .icon):is(:hover, [aria-expanded="true"]):enabled {
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
 .send-confirmation {
   width: min(520px, calc(100vw - 32px));
@@ -109,17 +115,18 @@
   padding: 10px 22px;
 }
 @media (max-width: 760px) {
-  .composer-queue {
-    margin-inline: 7px;
+  .composer-queue { margin-inline: 10px; }
+  .composer-queue::after { --join: 12px; inset: 100% -5px auto; }
+  .queue-item, .queue-paused { gap: 4px; padding-inline: 8px; }
+  .queue-item[data-expanded] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+    padding-top: 12px;
   }
-  .queue-item {
-    --queue-item-gap: 4px;
-    padding-inline: 8px;
-  }
-  .queue-paused {
-    font-size: .85rem;
-    padding-inline: 10px;
-  }
+  .queue-item[data-expanded] .queue-symbol { align-self: start; }
+  .queue-item[data-expanded] .queue-text { grid-column: 2 / -1; }
+  .queue-steer, .queue-note { grid-column: 3; max-width: none; }
+  .queue-paused { font-size: .9rem; }
   .composer-model-tools .model-trigger {
     max-width: min(100%, 60vw, 330px);
   }

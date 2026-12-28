@@ -109,11 +109,11 @@ export function mountEditor(dom: HTMLElement, props: {current: ComposerEditorPro
       return true
     },
     handleKeyDown(view, event) {
-      if (event.isComposing || view.composing) return false
+      if (event.isComposing || view.composing || event.keyCode === 229) return false
       if (menu && props.current.onMenuKey?.(event)) return true
       if (substituted && event.key === 'Backspace') return undo(view.state, view.dispatch)
       if (event.key !== 'Enter') return false
-      if (!event.shiftKey && props.current.onSend) props.current.onSend(event.altKey)
+      if (!event.shiftKey && props.current.onSend && (event.altKey || !window.matchMedia('(pointer: coarse)').matches)) props.current.onSend(event.altKey)
       else view.dispatch(view.state.tr.insertText('\n').scrollIntoView())
       return true
     },

@@ -121,7 +121,7 @@ export function Chat(props: ChatProps) {
     finishedTurn?.id, finishedTurn?.finishedAt, lastContextOperation?.id, lastContextOperation?.state, lastModelCall?.sequence].join(':') : undefined
 
   const scrollState = useChatScroll(
-    conversation.clara, forceQueue, [messages, events, turns, contextOperations, optimisticContextOperation, pendingPlan?.id, approvedPlan?.state, receipts, claraTyping],
+    conversation.clara, forceQueue, [messages, events, queue, turns, contextOperations, optimisticContextOperation, pendingPlan?.id, approvedPlan?.state, receipts, claraTyping],
     visible && hasOlder && !paging && !historyLoadFailed && oldestSequence !== undefined ? {before: oldestSequence, load: readOlder} : undefined,
     connectionEpoch > 0)
   const {scroll, preservePagePosition, jumpToLatest, jumpToMessage, onScroll, awayFromLatest} = scrollState
@@ -205,7 +205,8 @@ export function Chat(props: ChatProps) {
       if (!conversation.clara && (editableInput || retryTurnId || retryMessageId || turns.some(turn => turn.continueSequence > 0n))) void refreshTimeline()
     }
     onActivity?.()
-    if (!conversation.clara) jumpToLatest()
+    // Wait for ResizeObserver to measure the cleared composer before pinning the timeline.
+    requestAnimationFrame(() => requestAnimationFrame(jumpToLatest))
   }
 
   const processes = new Map<string, Event[]>()
@@ -344,11 +345,10 @@ export function Chat(props: ChatProps) {
           <div className="context-fallback">
             <button type="button" className="chip" aria-haspopup="dialog" onClick={openContext}>{inspectContext.name}</button>
           </div>}
-        {!viewPlans && !conversation.archived && <Composer personal={conversation.clara} suspended={conversation.locked} compact={compactComposer} onSend={send} conversationId={conversation.id} queue={queue} setQueue={setQueue} catalog={catalog} choice={choice} changeModel={changeModel} refreshCatalog={refreshCatalog} report={report} busy={retrying || changingPlan} placeholder={dockPlaceholder ?? t('chat.send')} focusRequest={focusRequest} project={project} timelineRevision={connectionEpoch ? timelineRevision : undefined} contextUsageRevision={contextUsageRevision}
+        {!viewPlans && !conversation.archived && <Composer personal={conversation.clara} suspended={conversation.locked} compact={compactComposer} onSend={send} conversationId={conversation.id} queue={queue} setQueue={setQueue} catalog={catalog} choice={choice} changeModel={changeModel} refreshCatalog={refreshCatalog} report={report} busy={retrying || changingPlan} placeholder={dockPlaceholder ?? t('chat.send')} focusRequest={focusRequest} project={project} connectionEpoch={connectionEpoch} timelineRevision={connectionEpoch ? timelineRevision : undefined} contextUsageRevision={contextUsageRevision}
           draft={composerDraft} draftActions={conversation.clara ? undefined : setDraftActions} plan={plan} commands={commands} openChatSearch={openChatSearch} filePath={filePath} knowledgeContext={knowledgeContext} knowledgePending={knowledgePending} docked={dock}
           planIconOnly={conversation.temporary}
           onInputActivity={conversation.clara ? setInputActive : undefined} pageActive={pageActive} visible={visible}
-          queueReceipt={conversation.clara ? id => {const receipt = receipts.get(id); return receipt?.queued ? receipt.text : undefined} : undefined}
           planPrompt={planPrompt}
           sleeping={timelineActivity === 'sleeping' && running?.runtimeMode === 'persistent'}
           forceQueue={forceQueue} allowFollowups={forceQueue || !!running}

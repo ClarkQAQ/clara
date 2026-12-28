@@ -4,7 +4,6 @@ import type { SidebarGroup } from '../../../rpc/cloud/v1/preferences_pb'
 import type { ListModelsResponse } from '../../../rpc/cloud/v1/models_pb'
 import type { KnowledgeChatReference } from '../../knowledge/dock/knowledge-chat-context'
 import type { ModelChoice } from './models/reasoning'
-import type { ReceiptText } from '../../personal-agent/clara-receipts'
 import type { ComposerCommand } from './actions/composer-actions'
 import type { ComposerDraft } from './home-composer-draft'
 import type { DraftActions } from '../messages/reply-controls'
@@ -25,7 +24,6 @@ export type ComposerProps = {
   queue?: MessageQueue
   setQueue?: (queue: MessageQueue) => void
   contextUsageRevision?: string
-  queueReceipt?: (id: string) => ReceiptText | undefined
   onSend: (text: string, paths: string[], requestId: string, options: ComposerSubmission) => Promise<void>
   busy?: boolean
   placeholder: string
@@ -57,6 +55,7 @@ export type ComposerProps = {
   onActionsOpenChange?: (open: boolean) => void
   pageActive?: boolean
   visible?: boolean
+  connectionEpoch?: number
   timelineRevision?: bigint
   draft: ComposerDraft
 }

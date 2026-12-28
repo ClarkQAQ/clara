@@ -75,7 +75,7 @@ export function readParts(content: ComposerContent): InlinePart[] {
 
 export function queueParts(item: QueuedMessage) {
   if (item.composerContent) return readParts(item.composerContent)
-  return textParts(item.draft)
+  return textParts(item.draft || item.text)
 }
 
 export function composerContent(parts: readonly InlinePart[]) {

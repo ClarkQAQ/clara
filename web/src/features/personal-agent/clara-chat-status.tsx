@@ -1,10 +1,10 @@
 import { t } from '../../shared/i18n'
 import type { ReceiptText } from './clara-receipts'
 
-export function ClaraReceipt({text, placement}: {text?: ReceiptText; placement: 'message' | 'queue'}) {
+export function ClaraReceipt({text}: {text?: ReceiptText}) {
   const delivered = t('chat.delivery.delivered')
   const read = t('chat.delivery.read')
-  return <span className="clara-receipt" data-placement={placement} data-receipt={text}>
+  return <span className="clara-receipt" data-receipt={text}>
     <span className="clara-receipt-clip" aria-hidden="true">
       <span className="clara-receipt-labels">
         <span data-label="delivered" data-text={delivered} />

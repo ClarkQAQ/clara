@@ -155,6 +155,12 @@
 .knowledge-chat-workspace[data-docked='true'] :is(.chat-input, .home-compose) {
   padding: 0 var(--dock-inset) 2px;
 }
+.knowledge-chat-workspace[data-docked='true'] .composer-queue {
+  margin: 0 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.knowledge-chat-workspace[data-docked='true'] .composer-queue::after { content: none; }
 .knowledge-chat-workspace[data-docked='true'] .composer:is([data-compact='true'], [data-dictating]) {
   padding-inline: 0;
   background: transparent;

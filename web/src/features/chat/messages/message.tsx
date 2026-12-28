@@ -103,7 +103,7 @@ export function Message({ message, draft, reveals, live, quote, onReply, report,
           {ordinary?.planCompleted && draft === undefined && <PlanCompletion />}
           {actions}
         </>}
-      {clara && mine && message.channelId === 'web' && message.id === message.sendKey && <ClaraReceipt text={receipt} placement="message" />}
+      {clara && mine && message.channelId === 'web' && message.id === message.sendKey && <ClaraReceipt text={receipt} />}
       {!ordinary && message.channelId !== 'web' && <div className="message-channel" data-channel={message.channelId}>
         <span className="channel-name" title={message.channelLabel || t('chat.delivery.unknownChannel')}>{message.channelLabel || t('chat.delivery.unknownChannel')}</span>
         <span className="message-receipt">{({read:t('chat.delivery.read'),pending:t('chat.delivery.pending'),sending:t('chat.delivery.sending'),delivered:t('chat.delivery.delivered'),confirmed:t('chat.delivery.confirmed'),interrupted:t('chat.delivery.check'),quote_unavailable:t('chat.delivery.quoteFailed'),attachment_unavailable:t('chat.delivery.attachmentFailed'),canceled:t('chat.state.canceled')} as Record<string,string>)[message.deliveryState] ?? (mine?t('chat.delivery.sent'):message.deliveryState)}</span>
