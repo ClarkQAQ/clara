@@ -94,9 +94,33 @@ A session gives each queued input a stable ID and sequence. Queue mutations adva
 
 ### Question tools
 
-Register `tool.QuestionTools()` in both modes and call `tool.BindQuestions(&call)` after installing host callbacks. Collect each completed step once with `tool.CollectQuestions(step.Messages)`. Save the batch with the step for recovery. Individual calls return posting receipts. A synchronous group ends the turn and an asynchronous group allows it to continue.
+Register `tool.QuestionTools()` and call `tool.BindQuestions(&call)` after installing host callbacks. Collect each completed step once with `tool.CollectQuestions(step.Messages)`. The collector reads nested receipts. Save the batch with the step for recovery. A synchronous question pauses the script until the answer arrives. An asynchronous question returns a posting receipt and lets the script continue.
 
-Use item IDs as answer keys. For example, `/answer {"color":"Blue","style":"Custom"}` submits the oldest pending group. Build one message with `batch.Answer(answers)` and show quoted replies with `batch.Replies(answers).Display()`. If all items were skipped, close the group without calling the model. The examples keep groups in memory. Cloud and Code persist them.
+Use item IDs as answer keys. For example, `/answer {"color":"Blue","style":"Custom"}` submits the oldest pending group. Build one message with `batch.Answer(answers)` and show quoted replies with `batch.Replies(answers).Display()`. If all items were skipped, close the group without calling the model. The examples restore pending groups from session history. Cloud and Code persist them with the turn.
+
+## Code Mode and handoff
+
+The SDK, Clara Code and Cloud use [Code Mode](../../pkg/codemode/README.md) by default. `Generate`, `Stream` and `Session` create the script runtime automatically. The main agent can call `read`, `bash`, `edit`, `write`, `codemode` and `handoff` directly when available. Scripts can call the four file and command tools plus the host's other capabilities, including MCP, questions and [interactive terminals](terminals.md). Use `return await api()` to inspect the current catalog. A child spawned with `wait: true` or `once: true` and an object schema also gets a direct `reply` tool. A validated reply completes the child at the end of its tool round.
+
+```js
+const path = "notes.txt"
+await tools.write({path, content: "Status pending\n"})
+const change = await tools.edit({path, edits: [{oldText: "pending", newText: "ready"}]})
+const check = await tools.bash({command: "cat notes.txt"})
+return {change, text: check.output, exitCode: check.exitCode}
+```
+
+Text reads return the file contents. Edits match all replacements against the same original file. Scripts receive a success message from `edit` or `write`. Direct and nested edits retain `diff`, `patch` and `firstChangedLine` in their activity metadata. Writing creates or overwrites the file. The example assumes an empty workspace.
+
+Set `ToolGroups` on `core.AgentCall` or `core.AgentStreamCall` to select [tool groups](tool-groups.md). For example, `core.ToolGroups{"terminal": false}` disables interactive windows. Use `global.With(session)` to merge explicit choices. `PrepareStepResult.ToolGroups` can further narrow the request. `core.ScriptDefinitions(items, handoff, groups)` returns the provider declarations for the selected tools.
+
+Register local capabilities with `core.WithTools`. `ActiveTools` selects names from this catalog before wrapping. An empty grant exposes no tools. A child granted only `reply` receives that single declaration. In the example above, `read` and `edit` are direct, while `grep` is available as `await tools.grep(args)` in `codemode`. `ToolChoice` selects a model-visible declaration. Selecting a script-only name fails before the model request. `core.HasToolCall` also matches nested receipts.
+
+`core.WithProviderDefinedTools` accepts operations executed by the provider. For local handlers use `model.NewAgentTool` or `tool.Func`. Use `core.CodeModeDefinitions` to measure the visible catalog and `core.NestedMessages` to inspect host events. Only the script's selected output and diagnostics reach the model. `AgentStreamCall.CodeMode` supplies optional per-run state, subagent checkpoints and recovery callbacks.
+
+For durable streams outside a session, persist each `Save` snapshot with its turn, supply it as `Pending` on recovery and reconcile in-flight calls through `Recover`. The session API handles checkpoints and provides `Session.ResumeScript` for reopening an interrupted turn. Recorded calls reuse their receipts. If a side effect cannot be confirmed, execution stops before repeating it. Only successful scripts commit `store` changes. Forks inherit the committed values at the branch point.
+
+When requested, `handoff({text})` starts fresh model context in the same conversation after the current tool round. The next request keeps the system and developer instructions, uses the handoff text as the new starting point and includes subsequent input. If several handoffs succeed in one tool round, the last one supplies the new starting point. Subsequent compaction uses the same boundary. Earlier messages remain in the conversation for inspection.
 
 ## Prepare a request
 

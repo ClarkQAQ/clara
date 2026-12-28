@@ -33,10 +33,10 @@ An unavailable model or unsupported level fails the tool call before the child s
 
 ## Collecting decisions
 
-In ordinary chats, either question tool takes an ordered `questions` array. Each item has an `id` unique in the call, `text` and optional `options`. Each successful call returns `status` and `question_id` immediately. The UI groups all successful calls in a model response on one card.
+In ordinary chats, both question tools run in Code Mode and take an ordered `questions` array. Each item has an `id` unique in the call, `text` and optional `options`. The UI groups all successful calls in a model response on one card.
 
-- `request_user_input` collects questions and ends the turn. Later non-question actions in that response are skipped. Answering resumes the originating plan if it is still paused.
-- `request_user_input_async` leaves the agent free to continue. The reply joins a turn that accepts input or starts a new one.
+- `await tools.request_user_input({questions})` pauses the script and ends the turn. Later non-question actions in that response are skipped. Answering resumes the saved script with an array of answers and resumes the originating plan if it is still paused.
+- `await tools.request_user_input_async({questions})` returns a receipt with `status` and `question_id`. The agent can continue working. The reply joins a turn that accepts input or starts a new one.
 
 The timeline shows one user message quoting each answered question in order. The model receives one `<send_user_message_question_reply>` block with a JSON array of `questionItemId`, `question` and `answer` values. Each `questionItemId` encodes the tool name, receipt ID and original zero-based index within that call. Skipping items preserves the other indices. Ordinary messages keep their original text.
 

@@ -636,6 +636,9 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 			}
 			message := model.NewUserMessage(header.prependAt(body, zone))
 			message.Metadata = &model.MessageMetadata{Kind: "user", TurnID: j.turn}
+			if len(row.QuestionReplies) > 0 {
+				message.Metadata.QuestionID = row.QuestionReplies[0].QuestionItemID
+			}
 			if row.Role == "clara" && j.kind == "ordinary" {
 				message.Metadata.DispatchMessageID = row.MessageKey
 			}

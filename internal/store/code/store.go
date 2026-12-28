@@ -337,19 +337,7 @@ func (s *Store) Load(ctx context.Context, sessionID string) (core.State, error) 
 	if (!s.draft && s.db == nil) || sessionID == "" || sessionID != s.data.Meta.ID {
 		return core.State{}, errs.ErrNotFound
 	}
-	state := cloneState(s.data.State)
-	if state.ActiveRun != "" {
-		for i, pending := range state.Pending {
-			if pending.Result == nil && !pending.Call.ProviderExecuted && tool.IsQuestion(pending.Call.ToolName) {
-				result, err := tool.RecoverQuestionReceipt(ctx, pending.Call)
-				if err != nil {
-					return core.State{}, err
-				}
-				state.Pending[i].Result = &result
-			}
-		}
-	}
-	return state, nil
+	return cloneState(s.data.State), nil
 }
 
 func (s *Store) Save(ctx context.Context, state core.State) (err error) {
@@ -643,6 +631,7 @@ func collectUsage(meta *Meta, events []core.Event) {
 }
 
 func cloneState(state core.State) core.State {
+	state.Script = slices.Clone(state.Script)
 	state.ContextState = slices.Clone(state.ContextState)
 	state.Messages = slices.Clone(state.Messages)
 	state.Queued = slices.Clone(state.Queued)

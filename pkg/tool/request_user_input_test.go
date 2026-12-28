@@ -1,12 +1,81 @@
 package tool
 
 import (
+	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
+	"clara/pkg/core"
 	"clara/pkg/model"
 )
+
+func TestQuestionBatchPausesAndResumesScript(t *testing.T) {
+	const code = `const [answers] = await Promise.all([
+		tools.request_user_input({questions:[{id:"one",text:"Language?"}]}),
+		tools.request_user_input_async({questions:[{id:"two",text:"Anything else?"}]})
+	])
+	await tools.write({answer:answers[0].answer})`
+	var answers []string
+	write := Func(Definition{Name: "write", Effects: []Effect{EffectWrite}}, func(_ context.Context, in struct {
+		Answer string `json:"answer"`
+	}) (Result, error) {
+		answers = append(answers, in.Answer)
+		return TextResult("done"), nil
+	})
+	requests := 0
+	language := subagentModel{stream: func(ctx context.Context, call model.Call) (model.StreamResponse, error) {
+		requests++
+		if requests == 1 {
+			for _, tool := range call.Tools {
+				if IsQuestion(tool.GetName()) {
+					t.Errorf("unexpected direct tool %s", tool.GetName())
+				}
+			}
+			return slices.Values([]model.StreamPart{
+				{Type: model.StreamPartTypeToolCall, ID: "ask", ToolCallName: "codemode", ToolCallInput: code},
+				{Type: model.StreamPartTypeToolCall, ID: "early", ToolCallName: "write", ToolCallInput: `{"answer":"premature"}`},
+				{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
+			}), nil
+		}
+		return runtimeFixture{reply: func(context.Context, model.Call) (string, error) { return "done", nil }}.Stream(ctx, call)
+	}}
+	engine := core.NewAgent(language, core.WithTools(append(QuestionTools(), write)...))
+	var pending json.RawMessage
+	mode := &core.CodeMode{Save: func(_ context.Context, data json.RawMessage) error {
+		pending = data
+		return nil
+	}}
+	call := core.AgentStreamCall{CodeMode: mode, Prompt: "Choose a language.", FollowUp: func() []model.Message {
+		t.Error("continued before an answer")
+		return nil
+	}}
+	BindQuestions(&call)
+	first, err := engine.Stream(t.Context(), call)
+	if err != nil {
+		t.Fatal(err)
+	}
+	batch := CollectQuestions(first.Messages)
+	if batch == nil || !batch.Sync || len(batch.Questions) != 2 || requests != 1 || len(answers) != 0 {
+		t.Fatalf("batch %+v, requests %d, writes %v", batch, requests, answers)
+	}
+	retry := core.AgentStreamCall{Prompt: call.Prompt, CodeMode: &core.CodeMode{Pending: pending}, FollowUp: call.FollowUp}
+	BindQuestions(&retry)
+	restored, err := engine.Stream(t.Context(), retry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := CollectQuestions(restored.Messages); got == nil || got.ID != batch.ID || requests != 1 {
+		t.Fatalf("restored batch %+v, requests %d", got, requests)
+	}
+	reply := batch.Answer(map[string]string{batch.Questions[0].ID: "Go"})
+	next := core.AgentStreamCall{Messages: append(restored.Messages, reply)}
+	BindQuestions(&next)
+	if _, err := engine.Stream(t.Context(), next); err != nil || requests != 2 || !slices.Equal(answers, []string{"Go"}) {
+		t.Fatalf("requests %d, writes %v, err %v", requests, answers, err)
+	}
+}
 
 func TestQuestionReceiptsAndOrderedAnswers(t *testing.T) {
 	for _, ask := range QuestionTools() {

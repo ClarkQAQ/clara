@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync/atomic"
 
 	"clara/pkg/core"
 	"clara/pkg/model"
@@ -137,7 +138,7 @@ type questionReceipt struct {
 }
 
 func QuestionTools() []Tool {
-	const description = " Ask one or more related questions. Use questions with id, text and optional choices. The tool immediately returns a posting receipt. Answers arrive together in a later user message wrapped in <send_user_message_question_reply>. Skipped items are omitted."
+	const description = " Ask one or more related questions. Use questions with id, text and optional choices. Answers arrive together in a user message wrapped in <send_user_message_question_reply>. Skipped items are omitted."
 	makeTool := func(name, usage string) Tool {
 		return Func(Definition{Name: name, Description: usage + description, InputSchema: json.RawMessage(questionSchema), Effects: []Effect{EffectInteraction}}, func(_ context.Context, in questionArgs) (Result, error) {
 			if _, err := in.parse(); err != nil {
@@ -150,40 +151,18 @@ func QuestionTools() []Tool {
 		})
 	}
 	return []Tool{
-		makeTool(QuestionTool, "Ask for a decision required before continuing. This turn ends after all questions in this response are posted. Other subsequent actions will not run."),
-		makeTool(AsyncQuestionTool, "Ask while continuing independent work in the current turn."),
+		makeTool(QuestionTool, "Ask for a decision required before continuing. The script pauses until you receive an array of {questionItemId, question, answer}."),
+		makeTool(AsyncQuestionTool, "Ask while continuing independent work in the current turn. Returns a posting receipt."),
 	}
 }
 
-// RecoverQuestionReceipt reconstructs an interrupted posting without replaying
-// other calls. Publishing the group is part of the host's checkpoint commit.
-func RecoverQuestionReceipt(ctx context.Context, call model.ToolCallPart) (model.ToolResultPart, error) {
-	part := model.ToolResultPart{ToolCallID: call.ToolCallID}
-	for _, question := range QuestionTools() {
-		if call.ProviderExecuted || question.Info().Name != call.ToolName {
-			continue
-		}
-		result, err := question.Run(ctx, model.ToolCall{ID: call.ToolCallID, Name: call.ToolName, Input: call.Input})
-		if err != nil {
-			return part, err
-		}
-		if result.IsError {
-			part.Output = model.ToolResultOutputContentError{Error: errors.New(result.Content)}
-		} else {
-			part.Output = model.ToolResultOutputContentText{Text: result.Content}
-		}
-		return part, nil
-	}
-	return part, errors.New("expected a local question call")
-}
-
-// BindQuestions lets other questions in the same model response finish, then
+// BindQuestions lets other questions in the same script batch finish, then
 // stops before steering or automatic plan continuation can start another step.
 func BindQuestions(call *core.AgentStreamCall) {
-	var stop bool
+	var stop atomic.Bool
 	authorize, record := call.AuthorizeTool, call.OnToolResult
 	call.AuthorizeTool = func(ctx context.Context, info model.ToolInfo, c model.ToolCall) error {
-		if stop && !IsQuestion(info.Name) {
+		if stop.Load() && !IsQuestion(info.Name) {
 			return errors.New("not executed: waiting for a user decision")
 		}
 		if authorize != nil {
@@ -192,15 +171,17 @@ func BindQuestions(call *core.AgentStreamCall) {
 		return nil
 	}
 	call.OnToolResult = func(r model.ToolResultContent) error {
-		if r.ToolName == QuestionTool && !r.ProviderExecuted && r.StopTurn {
-			stop = true
+		// A checkpoint can restore a posted question without invoking it again.
+		if r.StopTurn && !r.ProviderExecuted && (r.ToolName == QuestionTool ||
+			r.ToolName == "codemode" && len(core.ScriptDetails(r.ClientMetadata).Waiting) > 0) {
+			stop.Store(true)
 		}
 		if record != nil {
 			return record(r)
 		}
 		return nil
 	}
-	call.StopWhen = append(call.StopWhen, func([]core.StepResult) bool { return stop })
+	call.StopWhen = append(call.StopWhen, func([]core.StepResult) bool { return stop.Load() })
 }
 
 // CollectQuestions joins local calls with successful receipts for one model step.
@@ -208,7 +189,7 @@ func BindQuestions(call *core.AgentStreamCall) {
 func CollectQuestions(messages []model.Message) *QuestionBatch {
 	var calls []model.ToolCallPart
 	receipts := map[string]string{}
-	for _, m := range messages {
+	for _, m := range core.NestedMessages(messages) {
 		for _, part := range m.Content {
 			if c, ok := model.AsMessagePart[model.ToolCallPart](part); ok && !c.ProviderExecuted && IsQuestion(c.ToolName) {
 				calls = append(calls, c)

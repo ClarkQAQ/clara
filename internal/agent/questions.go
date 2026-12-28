@@ -148,14 +148,6 @@ func (s *Service) recoverQuestions(ctx context.Context, j job, state *checkpoint
 			if _, ok := state.Results[call.ToolCallID]; ok {
 				continue
 			}
-			if state.StagedQuestionUsage != nil && j.kind == "ordinary" {
-				part, err := tool.RecoverQuestionReceipt(ctx, call)
-				if err != nil {
-					return err
-				}
-				state.saveToolResult(part)
-				continue
-			}
 			request, err := readQuestion(ctx, s.DB.Client, j.turn, call.ToolCallID)
 			if ent.IsNotFound(err) {
 				delete(state.Effects, call.ToolCallID)

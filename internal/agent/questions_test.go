@@ -12,6 +12,7 @@ import (
 	"clara/ent/cloud/event"
 	"clara/ent/cloud/questionwait"
 	"clara/ent/cloud/run"
+	"clara/pkg/core"
 	"clara/pkg/model"
 	"clara/pkg/tool"
 )
@@ -28,16 +29,16 @@ func TestQuestionsMergeAndEndTurn(t *testing.T) {
 	language := &capturedPromptModel{reply: func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
 		if step == 1 {
 			return residentPartsStream(
-				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "a", ToolCallName: tool.QuestionTool, ToolCallInput: `{"questions":[{"id":"x","text":"Choose","options":["A","B"]},{"id":"y","text":"Why?"}]}`},
-				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "skip", ToolCallName: "list", ToolCallInput: `{"path":"/"}`},
-				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "b", ToolCallName: tool.QuestionTool, ToolCallInput: `{"questions":[{"id":"x","text":"Other?"}]}`},
-				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "c", ToolCallName: tool.AsyncQuestionTool, ToolCallInput: `{"questions":[{"id":"x","text":"Async?"}]}`},
+				fixtureToolCall("a", tool.QuestionTool, `{"questions":[{"id":"x","text":"Choose","options":["A","B"]},{"id":"y","text":"Why?"}]}`),
+				fixtureToolCall("skip", "list", `{"path":"/"}`),
+				fixtureToolCall("b", tool.QuestionTool, `{"questions":[{"id":"x","text":"Other?"}]}`),
+				fixtureToolCall("c", tool.AsyncQuestionTool, `{"questions":[{"id":"x","text":"Async?"}]}`),
 				model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls, Usage: model.Usage{TotalTokens: 5}},
 			), nil
 		}
 		results := questionTestResults(call)
 		for _, key := range []string{"a", "b", "c"} {
-			if r, ok := results[key].(model.ToolResultOutputContentText); !ok || !strings.Contains(r.Text, `"status":"posted"`) {
+			if r, ok := results[key+"/c1"].(model.ToolResultOutputContentText); !ok || !strings.Contains(r.Text, `"status":"posted"`) {
 				t.Errorf("missing receipt %v", results)
 			}
 		}
@@ -107,7 +108,7 @@ func pendingQuestionsForTest(ctx context.Context, client *ent.Client, conversati
 
 func questionTestResults(call model.Call) map[string]model.ToolResultOutputContent {
 	results := make(map[string]model.ToolResultOutputContent)
-	for _, message := range call.Prompt {
+	for _, message := range core.NestedMessages(call.Prompt) {
 		if message.Role != model.MessageRoleTool {
 			continue
 		}
@@ -131,7 +132,7 @@ func TestAsyncQuestionContinuesWithUserMessageAfterEarlyAnswer(t *testing.T) {
 		switch step {
 		case 1:
 			return residentPartsStream(
-				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "ask", ToolCallName: tool.AsyncQuestionTool, ToolCallInput: `{"questions":[{"id":"text","text":"What?"}]}`},
+				fixtureToolCall("ask", tool.AsyncQuestionTool, `{"questions":[{"id":"text","text":"What?"}]}`),
 				model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls}), nil
 		case 2:
 			pending, err := pendingQuestionsForTest(ctx, s.DB.Client, chat.ID)
@@ -141,7 +142,7 @@ func TestAsyncQuestionContinuesWithUserMessageAfterEarlyAnswer(t *testing.T) {
 			if err := s.Answer(ctx, "one", chat.ID, j.turn, pending[0].ID, map[string]string{"text": "early"}); err != nil {
 				t.Fatal(err)
 			}
-			return residentPartsStream(model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "list", ToolCallName: "list", ToolCallInput: `{"path":"/"}`}, model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls}), nil
+			return residentPartsStream(fixtureToolCall("list", "list", `{"path":"/"}`), model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls}), nil
 		}
 		if !strings.Contains(promptLayerText(call, model.MessageRoleUser), `"question":"What?","answer":"early"`) {
 			t.Error("missing async reply")
@@ -198,7 +199,7 @@ func TestQuestionValidationAcceptsLargeGroupsAndChecksEveryChoice(t *testing.T) 
 	}
 }
 
-func TestRecoverQuestionBatchAndSkipAll(t *testing.T) {
+func TestRecoverOnlyPostedQuestionsAndSkipAll(t *testing.T) {
 	s := testService(t)
 	ctx := t.Context()
 	chat := ordinaryTest(t, s)
@@ -209,8 +210,10 @@ func TestRecoverQuestionBatchAndSkipAll(t *testing.T) {
 	state.Staged = []model.Message{{Role: model.MessageRoleAssistant, Content: []model.MessagePart{
 		model.ToolCallPart{ToolCallID: "first", ToolName: tool.AsyncQuestionTool, Input: `{"questions":[{"id":"a","text":"First"}]}`},
 		model.ToolCallPart{ToolCallID: "second", ToolName: tool.QuestionTool, Input: `{"questions":[{"id":"b","text":"Second"}]}`},
+		model.ToolCallPart{ToolCallID: "unposted", ToolName: tool.QuestionTool, Input: `{"questions":[{"id":"c","text":"Never posted"}]}`},
 	}}}
 	state.saveToolResult(model.ToolResultPart{ToolCallID: "first", Output: model.ToolResultOutputContentText{Text: `{"status":"posted","question_id":"msg_a"}`}})
+	state.saveToolResult(model.ToolResultPart{ToolCallID: "second", Output: model.ToolResultOutputContentText{Text: `{"status":"posted","question_id":"msg_b"}`}})
 	if err := s.save(ctx, j, state); err != nil {
 		t.Fatal(err)
 	}
@@ -223,7 +226,7 @@ func TestRecoverQuestionBatchAndSkipAll(t *testing.T) {
 		t.Fatalf("pending %v %v", pending, err)
 	}
 	var qs []question
-	if err := json.Unmarshal([]byte(pending[0].Body), &qs); err != nil || len(qs) != 2 || qs[0].ItemID != tool.QuestionItemID(tool.AsyncQuestionTool, "msg_a", 0) || qs[1].Text != "Second" {
+	if err := json.Unmarshal([]byte(pending[0].Body), &qs); err != nil || len(qs) != 2 || qs[0].ItemID != tool.QuestionItemID(tool.AsyncQuestionTool, "msg_a", 0) || qs[1].ItemID != tool.QuestionItemID(tool.QuestionTool, "msg_b", 0) {
 		t.Fatalf("restored questions %v %v", qs, err)
 	}
 	for range 2 {
