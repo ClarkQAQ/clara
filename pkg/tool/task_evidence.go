@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 
+	"clara/pkg/core"
 	"clara/pkg/model"
 )
 
@@ -21,10 +22,10 @@ type TaskObservation struct {
 func ObservedChecks(messages []model.Message) []TaskObservation {
 	var observations []TaskObservation
 	calls := make(map[string]model.ToolCallPart)
-	for _, msg := range messages {
+	for _, msg := range core.NestedMessages(messages) {
 		for _, part := range msg.Content {
 			if call, ok := model.AsMessagePart[model.ToolCallPart](part); ok {
-				if msg.Role == model.MessageRoleAssistant && !call.ProviderExecuted && (call.ToolName == "read" || call.ToolName == "exec_command" || call.ToolName == "write_stdin") {
+				if msg.Role == model.MessageRoleAssistant && !call.ProviderExecuted && (call.ToolName == "read" || call.ToolName == "bash") {
 					calls[call.ToolCallID] = call
 				}
 				continue
@@ -50,14 +51,10 @@ func ObservedChecks(messages []model.Message) []TaskObservation {
 			if _, failed := model.AsToolResultOutputType[model.ToolResultOutputContentError](result.Output); failed {
 				obs.Outcome = "failed"
 			} else if text, ok := model.AsToolResultOutputType[model.ToolResultOutputContentText](result.Output); ok {
-				header := text.Text
-				if strings.HasPrefix(header, "session_id: ") {
-					_, header, _ = strings.Cut(header, "\n")
-				}
 				switch {
-				case call.ToolName == "read", strings.HasPrefix(header, "Exit 0\n"), strings.HasPrefix(header, "running: false\nexit_code: 0\n"):
+				case call.ToolName == "read", strings.HasPrefix(text.Text, "Exit 0\n"):
 					obs.Outcome = "passed"
-				case strings.HasPrefix(header, "Exit "), strings.HasPrefix(header, "running: false\nexit_code: "):
+				case strings.HasPrefix(text.Text, "Exit "):
 					obs.Outcome = "failed"
 				}
 			}

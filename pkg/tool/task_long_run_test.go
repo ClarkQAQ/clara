@@ -19,7 +19,7 @@ func (m *researchStepsModel) Stream(_ context.Context, _ model.Call) (model.Stre
 	m.requests++
 	if m.requests <= 101 {
 		return slices.Values([]model.StreamPart{
-			{Type: model.StreamPartTypeToolCall, ID: strconv.Itoa(m.requests), ToolCallName: "inspect", ToolCallInput: "{}"},
+			{Type: model.StreamPartTypeToolCall, ID: strconv.Itoa(m.requests), ToolCallName: "codemode", ToolCallInput: "return await tools.inspect({})"},
 			{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
 		}), nil
 	}

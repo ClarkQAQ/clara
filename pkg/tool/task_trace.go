@@ -225,7 +225,15 @@ func (s *TaskScope) observe(call *core.AgentStreamCall) {
 			}
 		}
 		call.OnToolCall = func(c core.ToolCallContent) error {
-			return t.record("tool", c.Input, c.ToolName, c.ToolCallID)
+			e := t.identity
+			e.Kind, e.Text, e.Tool, e.CallID, e.Step = "tool", c.Input, c.ToolName, c.ToolCallID, t.step
+			e.ToolScriptID, e.ParentCallID = c.ScriptID, c.ParentToolCallID
+			return t.emit(e)
+		}
+		call.OnToolOutput = func(id string, offset int64, text string) error {
+			e := t.identity
+			e.Kind, e.Text, e.Tool, e.CallID, e.Step, e.Offset = "tool.output", text, "bash", id, t.step, offset
+			return t.emit(e)
 		}
 		call.OnToolResult = func(r core.ToolResultContent) error {
 			kind, text := "result", ""
@@ -235,7 +243,10 @@ func (s *TaskScope) observe(call *core.AgentStreamCall) {
 			if out, ok := model.AsToolResultOutputType[model.ToolResultOutputContentError](r.Result); ok && out.Error != nil {
 				kind, text = "error", out.Error.Error()
 			}
-			return t.record(kind, text, r.ToolName, r.ToolCallID)
+			e := t.identity
+			e.Kind, e.Text, e.Tool, e.CallID, e.Step = kind, text, r.ToolName, r.ToolCallID, t.step
+			e.BashOutput = BashOutputDetails(r.ClientMetadata)
+			return t.emit(e)
 		}
 	}
 	call.OnStepFinish = func(step core.StepResult) error {

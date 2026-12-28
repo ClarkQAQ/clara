@@ -153,15 +153,23 @@ func TestTaskMechanicalEvidence(t *testing.T) {
 	}{
 		{"read", "text", "file", true},
 		{"read", "passed", "test", false},
-		{"exec_command", "Exit 0\nverified", "test", true},
-		{"exec_command", "Exit 1\nExit 0\n", "test", false},
-		{"exec_command", "running: true\nrunning: false\nexit_code: 0\n", "test", false},
-		{"write_stdin", "running: false\nexit_code: 0\n", "format", true},
+		{"bash", "Exit 0\nverified", "test", true},
+		{"bash", "Exit 1\nExit 0\n", "test", false},
+		{"bash", "Command timed out. Output may be incomplete.\nExit 0\n", "test", false},
+		{"bash", "Exit 0\n", "format", true},
 	} {
+		receipt := core.ScriptReceipt{ID: "check", Name: test.tool, Text: test.output}
+		meta := model.WithResponseMetadata(Result{}, core.ScriptMetadata{Complete: true, Calls: []core.ScriptReceipt{receipt}})
 		observed := ObservedChecks([]model.Message{
 			{Role: model.MessageRoleAssistant, Content: []model.MessagePart{model.ToolCallPart{ToolName: test.tool, ToolCallID: "check"}}},
 			{Role: model.MessageRoleTool, Content: []model.MessagePart{model.ToolResultPart{ToolCallID: "check", Output: model.ToolResultOutputContentText{Text: test.output}}}},
 		})
+		nested := ObservedChecks([]model.Message{
+			{Role: model.MessageRoleTool, Content: []model.MessagePart{model.ToolResultPart{ToolCallID: "script", ClientMetadata: meta.Metadata}}},
+		})
+		if !slices.Equal(nested, observed) {
+			t.Fatalf("script checks %v differ from direct checks %v", nested, observed)
+		}
 		review := TaskReview{ReportID: "result", Verdict: "passed", Checks: []TaskCheck{{Kind: test.kind, Criterion: "check", CallID: "check", Outcome: "passed", Evidence: "checked"}}}
 		if err := review.Validate([]string{"check"}, true, observed...); (err == nil) != test.pass {
 			t.Fatalf("%+v: %v, %+v", test, err, observed)

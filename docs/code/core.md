@@ -215,9 +215,43 @@ Set `prompt.Config.Subagent` for delegated work. The parent chooses each child's
 
 Core buffers candidate text until review. A finish decision can accept the answer, supply private feedback for the next step, or replace the answer with a blocker. Each independent verifier starts with a fresh task context and reports `passed`, `needs_work`, `waiting` or `blocked` with evidence. The parent can continue without creating a new user turn. The 24-hour work window refreshes every 12 hours. A waiting Cloud turn releases its worker until a saved wake time or steering input. Code uses a cancellable in-process timer.
 
+The verifier sees `codemode` and any granted `read` and `bash` tools directly, without `handoff`. Other granted operations, including `report_verification`, are available through scripts. Inspect the schema with `return await api("report_verification")`. A successful submission ends the verifier's turn.
+
+```js
+return await tools.report_verification({status: "needs_work", evidence: "The empty input case still fails."})
+```
+
+A waiting verdict requires a positive `delay_ms`. The SDK, Cloud and Code accept the verdict only from a completed script's final `tools.report_verification` receipt. A direct tool call or JSON in the final text cannot submit a verdict.
+
 ## Delegated task contracts
 
 A `TaskManager` factory creates child sessions. Propagate the parent mode with `tool.WithPlanMode`, read it via `tool.InPlanMode` and set `prompt.Config.Subagent`. Declare tools added in `PrepareStep` with `TaskSetup.DynamicToolNames`. The parent's allowed tool list and dispatch authorization still apply. A nil `TaskSetup.MaxRetries` inherits the Core retry budget.
+
+### Code Mode subagents
+
+The example hosts, Cloud and Code register `tool.SubagentTools(scope, true)` in the main session. Children receive the smaller catalog from `tool.SubagentTools(child, false)` and run scripts with their own role and tool permissions. A new `codemode` call can run several checks together.
+
+```js
+const checks = await Promise.all(["src", "tests"].map(folder =>
+  tools.clara__subagent__spawn({
+    name: "check-" + folder, task: "Inspect " + folder, tools: ["read", "files"],
+    once: true, schema: {
+      type: "object", required: ["findings"],
+      properties: {findings: {type: "array", items: {type: "string"}}}
+    }
+  })))
+return checks
+```
+
+Without a wait, `spawn` returns the child's `name`, stable `conversation` ID and granted `tools`. Use `(await tools.clara__subagent__list({archived:true})).agents` to inspect current and archived children. The parent also receives a `tools` array of available names and descriptions. Unknown selectors are ignored. The host still applies the child's role and current access.
+
+A child inherits its model or accepts a Clara alias or `{provider, model, thinking}`. Set `reasoning` on `spawn` to choose an effort supported by that model. An explicit level overrides `model.thinking`. Use `update` to change the model, reasoning, location or tool selection on the next model request, including while the child is running. For example, `tools.clara__subagent__update({name: "check-src", reasoning: "high"})` changes only the reasoning level. Pass `null` for an inherited setting. Use `tools: []` for an answer-only task. A nonempty selection enables Code Mode and child messaging. Grant `handoff` explicitly when selecting tools.
+
+Use `wait: true` to await the first answer. `once: true` implies a wait and archives the child afterwards. When requests exceed the available worker slots, waiting spawns queue until a slot opens. An object schema adds the direct `reply` tool to that child for its first assignment. Invalid arguments return validation feedback. A valid reply ends the tool round and resolves the caller with `{result}`. A final text response without a required reply prompts one correction. Another omission, cancellation or execution failure returns `{error}`. Plain waits return `{text}` on success. An asynchronous assignment reports back to its sender. The host still records assignment revisions and evidence.
+
+The host stores the parent call ID and child task ID in a task record at delivery, then saves the answer before settling the Promise. `tool.SubagentRecovery` reads the latest record in the active turn. A completed child returns its saved answer. An interrupted worker returns an error for an acknowledged assignment. An unknown delivery keeps the script suspended. Recovery never starts another worker or resends a message. The host checkpoints changed child transcripts, settings, answers and archive state with script receipts. It moves those changes into the conversation when the parent step finishes. Reopening a conversation restores these records even after context compaction. The next explicit `send` reopens the same child with its saved history and current host capabilities. An interrupted assignment remains stopped until the caller supplies new input.
+
+### Task backend
 
 | Field | Contract |
 | --- | --- |
@@ -226,7 +260,7 @@ A `TaskManager` factory creates child sessions. Propagate the parent mode with `
 | `fork_history` | Defaults to false. A fork carries conversation history only. |
 | Model and reasoning | Omit for host defaults. External ACP roles support neither overrides nor history forks. |
 
-`tool.SpawnAgent` returns immediately. `tool.RunTask` waits and keeps the child open. Use the returned ID for `send_message`, `followup_task` or `interrupt_agent`. A `wait_agent` timeout leaves the task running. The default wait is ten minutes and `timeout_ms` can shorten it. Use `list_agents` to find existing work. Check the result before `close_agent` releases the child and descendants.
+Hosts can also register task controls for specialized backends such as external ACP agents. Scripts discover these operations with `return await api("agents")`. `tool.SpawnAgent` returns immediately. `tool.RunTask` waits and keeps the child open. Use the returned ID for `send_message`, `followup_task` or `interrupt_agent`. A `wait_agent` timeout leaves the task running. The default wait is ten minutes and `timeout_ms` can shorten it. Use `list_agents` to find existing work. Check the result before `close_agent` releases the child and descendants.
 
 In `ScopeOptions`, set `ResolveSource` to read a source from the active conversation and `History` to provide evidence for parent checks. `TaskSpec.Sources` and `TaskSpec.Acceptance` are optional. A task with criteria yields a pending report. Use `TaskReviewer.Review` to record ordered checks against its ID. `ObservedChecks` extracts paired reads and command outcomes. Missing results and running commands cannot substantiate a passing mechanical check.
 

@@ -165,6 +165,9 @@ func PlanExploration(ctx context.Context, info model.ToolInfo, call model.ToolCa
 			return ctx.Err()
 		}
 	case EffectState:
+		if SubagentTool(info.Name) {
+			return ctx.Err()
+		}
 		switch info.Name {
 		case "pwd", "spawn_agent", "subagent_task", "send_message", "followup_task",
 			"wait_agent", "interrupt_agent", "close_agent", "list_acp_sessions":

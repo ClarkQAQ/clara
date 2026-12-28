@@ -132,3 +132,32 @@ func TestTaskChangeVersions(t *testing.T) {
 		t.Fatal("expected deletion and bounded diff with full counts")
 	}
 }
+
+func TestTaskTraceCommandEvents(t *testing.T) {
+	var events []TaskEvent
+	trace := newTaskTrace(t.Context(), func(_ context.Context, e TaskEvent) error {
+		if _, ok := e.Summary(); ok {
+			t.Errorf("unexpected parent entry for %s", e.Kind)
+		}
+		events = append(events, e)
+		return nil
+	}, TaskInfo{ID: "child", Name: "UI"}, "/root")
+	call := core.AgentStreamCall{}
+	scope := TaskScope{trace: trace}
+	scope.observe(&call)
+	if err := call.OnToolCall(core.ToolCallContent{ToolCallID: "child-call", ToolName: "bash", ScriptID: "script", ParentToolCallID: "code", Input: `{"command":"echo 1"}`}); err != nil {
+		t.Fatal(err)
+	}
+	for i, text := range []string{"中", "文"} {
+		if err := call.OnToolOutput("child-call", int64(i*3), text); err != nil {
+			t.Fatal(err)
+		}
+	}
+	result, _ := BashResult(t.Context(), "中文", 0, false, nil)
+	if err := call.OnToolResult(core.ToolResultContent{ToolCallID: "child-call", ToolName: "bash", ClientMetadata: result.Metadata, Result: model.ToolResultOutputContentText{Text: result.Content}}); err != nil {
+		t.Fatal(err)
+	}
+	if len(events) != 4 || events[0].ToolScriptID != "script" || events[0].ParentCallID != "code" || events[1].Kind != "tool.output" || events[2].Offset != 3 || events[3].BashOutput == nil || events[3].BashOutput.Bytes != 6 {
+		t.Fatalf("invalid trace %+v", events)
+	}
+}

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"clara/pkg/core"
+	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 	"clara/pkg/util/errs"
 	"clara/pkg/util/id"
@@ -30,10 +31,12 @@ func InPlanMode(ctx context.Context) bool {
 }
 
 type TaskSpec struct {
+	Location     *TaskLocation `json:"location,omitempty"`
+	script       *subagentSpec
 	Sources      []DecisionSource `json:"sources,omitempty"`
 	Acceptance   []string         `json:"acceptance,omitempty"`
 	DisplayName  string           `json:"display_name,omitempty"`
-	verification *Verification
+	verification bool
 	Name         string `json:"task_name"`
 	Role         string `json:"role"`
 	Message      string `json:"message"`
@@ -45,6 +48,13 @@ type TaskSpec struct {
 }
 
 type TaskInfo struct {
+	choice           *subagentModelChoice
+	inherited        bool
+	Structured       json.RawMessage `json:"result_object,omitempty"`
+	Archived         bool            `json:"archived,omitempty"`
+	Model            string          `json:"model,omitempty"`
+	Location         *TaskLocation   `json:"location,omitempty"`
+	Tools            []string        `json:"tools,omitempty"`
 	ReceivedRevision int64           `json:"received_revision,omitempty"`
 	ConsumedRevision int64           `json:"consumed_revision,omitempty"`
 	Unconsumed       []int64         `json:"unconsumed,omitempty"`
@@ -74,12 +84,12 @@ type TaskBackend interface {
 }
 
 type TaskSetup struct {
-	ModelName, RuntimeMode string
-	Effort                 string
-	MaxRetries             *int
-	OnRetry                func(context.Context, *core.ProviderError, time.Duration)
-	Model                  model.LanguageModel
-	Tools                  []Tool
+	Provider, ModelName, RuntimeMode string
+	Effort                           string
+	MaxRetries                       *int
+	OnRetry                          func(context.Context, *core.ProviderError, time.Duration)
+	Model                            model.LanguageModel
+	Tools                            []Tool
 	// DynamicToolNames permits preparation-time tools, bounded by the parent scope.
 	DynamicToolNames []string
 	Instructions     string
@@ -98,36 +108,61 @@ type TaskManager struct {
 	tasks    map[string]*taskEntry
 }
 
+func (m *TaskManager) setup(ctx context.Context, spec TaskSpec, child *TaskScope) (TaskSetup, error) {
+	setup, err := m.build(ctx, spec, child)
+	if err != nil {
+		return TaskSetup{}, err
+	}
+	if setup.Model == nil {
+		return TaskSetup{}, errs.New(errs.CodeInvalidArgument, "task factory returned no model")
+	}
+	if spec.Reasoning != "" {
+		setup.Effort = spec.Reasoning
+	}
+	return setup, nil
+}
+
 type ScopeOptions struct {
+	DefaultRole   string
 	ResolveSource SourceResolver
 	Event         func(context.Context, TaskEvent) error
 	OnJoin        func(active bool)
 	Usage         func(context.Context, model.Usage) error
 	AllowedTools  []string
-	History       func() []model.Message
-	Authorize     core.ToolAuthorizer
-	Publish       func(context.Context, TaskInfo) error
+	// MCPTools returns the host's current catalog at each model request.
+	MCPTools  func(model.LanguageModel) []Tool
+	History   func() []model.Message
+	Authorize core.ToolAuthorizer
+	Publish   func(context.Context, TaskInfo) error
 }
 
 type TaskScope struct {
-	trace    *taskTrace
-	path     string
-	parent   *TaskScope
-	wake     chan struct{}
-	mail     []TaskInfo
-	manager  *TaskManager
-	lifetime context.Context
-	cancel   context.CancelFunc
-	id       string
-	depth    int
-	options  ScopeOptions
+	extras         []Tool
+	disableHandoff bool
+	trace          *taskTrace
+	path           string
+	parent         *TaskScope
+	wake           chan struct{}
+	mail           []TaskInfo
+	manager        *TaskManager
+	lifetime       context.Context
+	cancel         context.CancelFunc
+	id             string
+	depth          int
+	options        ScopeOptions
 }
 
 type taskEntry struct {
+	reports       map[*TaskScope]bool
+	history       []model.Message
+	dirty         bool
+	quiet         bool
+	spec          TaskSpec
+	configure     func(TaskSpec, TaskSetup) error
+	waiters       []*subagentWait
 	inputMu       sync.Mutex
 	startRevision int64
 	evidenceStep  int
-	verification  *Verification
 	parent        string
 	info          TaskInfo
 	child         *TaskScope
@@ -158,6 +193,10 @@ func (m *TaskManager) Scope(ctx context.Context, parent string, options ScopeOpt
 }
 
 func (s *TaskScope) Spawn(ctx context.Context, spec TaskSpec) (TaskInfo, error) {
+	return s.spawn(ctx, spec, nil)
+}
+
+func (s *TaskScope) spawn(ctx context.Context, spec TaskSpec, priorEntry *taskEntry) (TaskInfo, error) {
 	if err := errors.Join(ctx.Err(), s.lifetime.Err()); err != nil {
 		return TaskInfo{}, err
 	}
@@ -175,6 +214,9 @@ func (s *TaskScope) Spawn(ctx context.Context, spec TaskSpec) (TaskInfo, error) 
 		return TaskInfo{}, err
 	}
 	a.Revision = 1
+	if priorEntry != nil {
+		a.Revision = priorEntry.info.ReceivedRevision + 1
+	}
 	spec.Message = a.Prompt()
 	m := s.manager
 	if m.build == nil {
@@ -184,21 +226,42 @@ func (s *TaskScope) Spawn(ctx context.Context, spec TaskSpec) (TaskInfo, error) 
 	if len(a.Acceptance) != 0 {
 		prior = priorChecks(s.options.History)
 	}
-	m.mu.Lock()
-	if s.lookupLocked(spec.Name) != nil {
-		m.mu.Unlock()
-		return TaskInfo{}, errs.New(errs.CodeConflict, "task_name is already in use; reuse its returned id with followup_task, or choose a different task_name")
+	// A batch of waiting scripts can outnumber available workers. Queue the
+	// excess outside the manager lock so completed children can return slots.
+	if _, waiting := ctx.Value(subagentWaitKey{}).(*subagentWait); waiting && s.parent == nil {
+		select {
+		case m.slots <- struct{}{}:
+		case <-ctx.Done():
+			return TaskInfo{}, ctx.Err()
+		case <-s.lifetime.Done():
+			return TaskInfo{}, s.lifetime.Err()
+		}
+	} else {
+		select {
+		case m.slots <- struct{}{}:
+		default:
+			return TaskInfo{}, errs.New(errs.CodeBusy, "all child agent slots are occupied; wait for an existing task before spawning another")
+		}
 	}
-	select {
-	case m.slots <- struct{}{}:
-	default:
+	m.mu.Lock()
+	if priorEntry != nil && m.tasks[priorEntry.info.ID] != priorEntry {
 		m.mu.Unlock()
-		return TaskInfo{}, errs.New(errs.CodeBusy, "all child agent slots are occupied; wait_agent for an existing task before spawning another")
+		<-m.slots
+		return TaskInfo{}, errs.ErrConflict
+	}
+	if found := s.lookupLocked(spec.Name); found != nil && found != priorEntry && !found.info.Archived {
+		m.mu.Unlock()
+		<-m.slots
+		return TaskInfo{}, errs.New(errs.CodeConflict, "task_name is already in use; reuse its returned id with followup_task, or choose a different task_name")
 	}
 	info := TaskInfo{DisplayName: strings.TrimSpace(spec.DisplayName), Path: s.path + "/" + spec.Name, ID: id.New("task"), Name: spec.Name, Role: spec.Role, Status: "starting"}
 	info.Sources, info.Acceptance, info.priorChecks = a.Sources, a.Acceptance, prior
+	if priorEntry != nil {
+		info.ID = priorEntry.info.ID
+		info.ReceivedRevision = priorEntry.info.ReceivedRevision
+	}
 	info.receive()
-	entry := &taskEntry{startRevision: 1, verification: spec.verification, parent: s.id, info: info, done: make(chan struct{})}
+	entry := &taskEntry{spec: spec, startRevision: info.ReceivedRevision, parent: s.id, info: info, done: make(chan struct{})}
 	m.tasks[info.ID] = entry
 	m.mu.Unlock()
 
@@ -210,30 +273,41 @@ func (s *TaskScope) Spawn(ctx context.Context, spec TaskSpec) (TaskInfo, error) 
 			cancel()
 			m.mu.Lock()
 			delete(m.tasks, info.ID)
+			if priorEntry != nil {
+				m.tasks[info.ID] = priorEntry
+			}
 			close(entry.done)
 			m.mu.Unlock()
 			<-m.slots
 		}
 	}()
-	setup, err := m.build(ctx, spec, child)
+	setup, err := m.setup(ctx, spec, child)
 	if err != nil {
 		return TaskInfo{}, err
 	}
-	if setup.Model == nil {
-		return TaskInfo{}, errs.New(errs.CodeInvalidArgument, "task factory returned no model")
+	permitted, err := s.subagentPermissions(spec, setup)
+	if err != nil {
+		return TaskInfo{}, err
 	}
-	initial := s.filter(setup.Tools)
+	child.options.AllowedTools = permitted
 	var report Tool
-	if spec.verification != nil {
-		report = reportVerification(spec.verification)
-		initial = append(initial, report)
+	if spec.verification {
+		report = reportVerification()
+		spec.Message = verificationInstructions + spec.Message
+	} else if spec.script != nil && spec.script.reply != nil {
+		report = spec.script.reply.tool
+		spec.Message += "\nSubmit the final result using reply with arguments that match its schema."
 	}
-	child.options.AllowedTools = toolNames(initial)
-	for _, name := range setup.DynamicToolNames {
-		if slices.Contains(s.options.AllowedTools, name) && !slices.Contains(child.options.AllowedTools, name) {
-			child.options.AllowedTools = append(child.options.AllowedTools, name)
-		}
+	if report != nil {
+		child.options.AllowedTools = append(child.options.AllowedTools, report.Info().Name)
 	}
+	child.extras = s.subagentMCP(spec.Role, spec.script, setup.Model)
+	if report != nil {
+		child.extras = append(child.extras, report)
+	}
+	child.disableHandoff = spec.disableHandoff()
+	initial := child.PromptTools(setup.Tools)
+	info.applyTaskSettings(spec, setup, permitted)
 	authorize := func(ctx context.Context, tool model.ToolInfo, call model.ToolCall) error {
 		if !slices.Contains(child.options.AllowedTools, tool.Name) {
 			return errs.ErrForbidden
@@ -268,11 +342,38 @@ func (s *TaskScope) Spawn(ctx context.Context, spec TaskSpec) (TaskInfo, error) 
 	child.options.OnJoin = nil
 	if child.trace != nil {
 		child.options.OnJoin = func(active bool) { child.trace.activity("task.wait", active) }
-		child.trace.identity.Model, child.trace.identity.RuntimeMode = setup.ModelName, setup.RuntimeMode
-		child.trace.verifier = spec.verification != nil
+		child.trace.identity.RuntimeMode = setup.RuntimeMode
+		child.trace.identity.Model, child.trace.identity.ReasoningEffort = setup.ModelName, setup.Effort
+		child.trace.verifier = spec.verification
 	}
 	var planning bool
+	// Apply a live reconfiguration at a step boundary. In-flight calls finish
+	// with the model, workspace and permissions that were offered to them.
+	var applySettings func()
 	call := core.AgentStreamCall{AuthorizeTool: authorize, PrepareStep: func(ctx context.Context, step core.PrepareStepFunctionOptions) (context.Context, core.PrepareStepResult, error) {
+		entry.inputMu.Lock()
+		m.mu.Lock()
+		if applySettings != nil {
+			applySettings()
+			applySettings = nil
+		}
+		script := entry.spec.script
+		child.disableHandoff = entry.spec.disableHandoff()
+		m.mu.Unlock()
+		// Sample the host outside the task manager lock, then publish the step catalog.
+		extras := s.subagentMCP(spec.Role, script, setup.Model)
+		m.mu.Lock()
+		child.extras = extras
+		if script != nil && s.options.MCPTools != nil {
+			allowed := slices.DeleteFunc(slices.Clone(child.options.AllowedTools), func(name string) bool { return strings.HasPrefix(name, "mcp__") })
+			child.options.AllowedTools = append(allowed, toolNames(child.extras)...)
+		}
+		withReport := report != nil && (spec.verification || script != nil && script.reply != nil)
+		if withReport {
+			child.extras = append(child.extras, report)
+		}
+		m.mu.Unlock()
+		entry.inputMu.Unlock()
 		// Follow-ups wait until idle. Apply their mode only when the input reaches the model.
 		if step.StepNumber == 0 {
 			planning = InPlanMode(ctx)
@@ -294,6 +395,8 @@ func (s *TaskScope) Spawn(ctx context.Context, spec TaskSpec) (TaskInfo, error) 
 		var prepared core.PrepareStepResult
 		var err error
 		if setup.PrepareStep != nil {
+			step.Tools = child.PromptTools(setup.Tools)
+			step.DisableHandoff = child.disableHandoff
 			stepCtx, prepared, err = setup.PrepareStep(ctx, step)
 		}
 		if err == nil {
@@ -319,50 +422,110 @@ func (s *TaskScope) Spawn(ctx context.Context, spec TaskSpec) (TaskInfo, error) 
 		} else if InPlanMode(stepCtx) != planning {
 			stepCtx = WithPlanMode(stepCtx, planning)
 		}
-		if prepared.Tools != nil {
-			prepared.Tools = child.filter(prepared.Tools)
-			if report != nil {
-				prepared.Tools = append(prepared.Tools, report)
+		if prepared.Model == nil {
+			prepared.Model = setup.Model
+		}
+		if prepared.Tools == nil {
+			prepared.Tools = setup.Tools
+		}
+		prepared.Tools = child.PromptTools(prepared.Tools)
+		prepared.DisableHandoff = prepared.DisableHandoff || child.disableHandoff
+		if script != nil {
+			prepared.ReasoningEffort = new(model.ReasoningEffort(setup.Effort))
+		}
+		if withReport {
+			if prepared.ActiveTools != nil {
+				prepared.ActiveTools = append(slices.Clone(prepared.ActiveTools), report.Info().Name)
 			}
+			prepared.DisableAllTools = false
 		}
 		return stepCtx, prepared, err
 	}}
+	if spec.verification {
+		call.CodeMode = &core.CodeMode{FinalTool: verificationToolName}
+	}
 	if setup.CaptureInput != nil {
 		call.CaptureInput = func(ctx context.Context, input model.Message) (json.RawMessage, error) {
 			if input.Metadata != nil && input.Metadata.PlanMode != nil {
 				ctx = WithPlanMode(ctx, *input.Metadata.PlanMode)
 			}
-			return setup.CaptureInput(ctx, input)
+			m.mu.Lock()
+			capture := setup.CaptureInput
+			m.mu.Unlock()
+			if capture == nil {
+				return nil, nil
+			}
+			return capture(ctx, input)
 		}
 	}
 	// A trace replaces this reset callback when live previews are enabled.
 	call.OnStreamReset = func() error { return nil }
 	if setup.OnRetry != nil {
 		call.OnRetry = func(err *core.ProviderError, delay time.Duration) {
-			setup.OnRetry(lifetime, err, delay)
+			if setup.OnRetry != nil {
+				setup.OnRetry(lifetime, err, delay)
+			}
 		}
 	}
 	if child.trace != nil && setup.MaxRetries != nil && *setup.MaxRetries > 0 {
 		child.trace.observeRetries(&call, *setup.MaxRetries)
 	}
-	if setup.Effort != "" {
-		spec.Reasoning = setup.Effort
-	}
-	if spec.Reasoning != "" {
-		effort := model.ReasoningEffort(spec.Reasoning)
-		call.ProviderOptions.ReasoningEffort = &effort
+	if spec.script == nil && setup.Effort != "" {
+		call.ProviderOptions.ReasoningEffort = new(model.ReasoningEffort(setup.Effort))
 	}
 	child.observe(&call)
-	if spec.Role == "general" {
+	if spec.script != nil {
+		call.Steer = func() []model.Message {
+			if mail := child.takeMail(); mail != "" {
+				return []model.Message{model.NewUserMessage(mail)}
+			}
+			return nil
+		}
+	}
+	if spec.Role == "general" || spec.script != nil {
 		call.BeforeFinish = child.join
 	}
 	input := call
+	if spec.script != nil && spec.script.reply != nil {
+		input.BeforeFinish = requireSubagentReply(call.BeforeFinish)
+	}
+	entry.configure = func(next TaskSpec, config TaskSetup) error {
+		allowed, err := s.subagentPermissions(next, config)
+		if err != nil {
+			return err
+		}
+		entry.spec = next
+		applySettings = func() {
+			setup = config
+			child.options.AllowedTools = allowed
+			if next.script.reply != nil {
+				child.options.AllowedTools = append(slices.Clone(allowed), "reply")
+			}
+			if child.trace != nil {
+				child.trace.identity.Model, child.trace.identity.ReasoningEffort = config.ModelName, config.Effort
+			}
+		}
+		entry.info.applyTaskSettings(next, config, allowed)
+		return nil
+	}
 	input.Prompt = spec.Message
-	if spec.Fork && s.options.History != nil {
+	if priorEntry != nil {
+		input.Messages = priorEntry.history
+	} else if spec.Fork && s.options.History != nil {
 		input.Messages = s.options.History()
+		if spec.script != nil {
+			input.Messages = slices.Clone(input.Messages[:prompt.ActiveTurn(input.Messages)])
+			for i, msg := range input.Messages {
+				if msg.Metadata != nil && len(msg.Metadata.Subagents) > 0 {
+					copy := *msg.Metadata
+					copy.Subagents = nil
+					input.Messages[i].Metadata = &copy
+				}
+			}
+		}
 	}
 	brief := spec.Message
-	if spec.verification != nil {
+	if spec.verification {
 		brief = "Independently check the request, work and evidence."
 	}
 	if err := child.trace.begin("started", brief); err != nil {
@@ -377,17 +540,61 @@ func (s *TaskScope) Spawn(ctx context.Context, spec TaskSpec) (TaskInfo, error) 
 	info.Status = "running"
 	m.mu.Lock()
 	entry.child, entry.session, entry.run, entry.info, entry.call = child, conversation, run, info, call
+	entry.dirty = spec.script != nil
 	m.mu.Unlock()
 	ready = true
-	startErr := s.publish(info)
+	startErr := errors.Join(s.registerWait(ctx, entry, info), s.publish(info))
 	go s.finish(entry, run)
 	return info, startErr
 }
 
-func (s *TaskScope) filter(items []Tool) []Tool {
+func (spec TaskSpec) disableHandoff() bool {
+	return spec.verification || spec.script != nil && spec.script.tools != nil && !slices.Contains(spec.script.tools, "handoff")
+}
+
+// PromptDefinitions measures the declarations actually exposed to the model.
+// Pass the effective catalog returned by PromptTools.
+func (s *TaskScope) PromptDefinitions(items []Tool, settings ...core.ToolGroups) []core.ToolInfo {
+	handoff := true
+	if s != nil && s.parent != nil {
+		s.manager.mu.Lock()
+		handoff = !s.disableHandoff
+		s.manager.mu.Unlock()
+	}
+	return core.ScriptDefinitions(items, handoff, settings...)
+}
+
+// PromptTools returns the same grant, dynamic server tools and result tool
+// that dispatch uses for this child step. A main conversation keeps its catalog.
+func (s *TaskScope) PromptTools(items []Tool) []Tool {
+	if s == nil || s.parent == nil {
+		return items
+	}
+	s.manager.mu.Lock()
+	allowed, extras := s.options.AllowedTools, s.extras
+	s.manager.mu.Unlock()
+	out := permittedTools(items, allowed)
+	if len(extras) == 0 {
+		return out
+	}
+	seen := make(map[string]bool, len(out))
+	for _, item := range out {
+		seen[item.Info().Name] = true
+	}
+	for _, item := range extras {
+		name := item.Info().Name
+		if !seen[name] {
+			seen[name] = true
+			out = append(out, item)
+		}
+	}
+	return out
+}
+
+func permittedTools(items []Tool, allowed []string) []Tool {
 	out := make([]Tool, 0, len(items))
 	for _, tool := range items {
-		if tool != nil && slices.Contains(s.options.AllowedTools, tool.Info().Name) {
+		if tool != nil && slices.Contains(allowed, tool.Info().Name) {
 			out = append(out, tool)
 		}
 	}
@@ -403,7 +610,11 @@ func toolNames(items []Tool) []string {
 }
 
 func validateTaskSpec(spec TaskSpec) error {
-	if !taskNameValid(spec.Name) {
+	if spec.script != nil {
+		if spec.Name == "" || spec.Name == "main" || strings.TrimSpace(spec.Name) != spec.Name || strings.Contains(spec.Name, "/") {
+			return errors.New("choose a nonblank subagent name without slashes, other than main")
+		}
+	} else if !taskNameValid(spec.Name) {
 		return errs.New(errs.CodeInvalidArgument, "task_name must match ^[a-z0-9_]{1,100}$; use repo_survey, not repo-survey. No task was started")
 	}
 	if strings.TrimSpace(spec.Role) == "" {
@@ -446,10 +657,17 @@ func (s *TaskScope) finish(entry *taskEntry, run *core.Run) {
 			info.Status = "cancelled"
 		}
 	}
+	raw := ""
 	if result != nil {
-		info.Result = result.Response.Content.Text()
-		if entry.verification == nil {
-			paged, saveErr := core.PageOutput(s.lifetime, info.Result)
+		if entry.spec.verification {
+			raw = verificationResult(result)
+			info.Result = raw
+			if err == nil && raw == "" {
+				info.Status, info.Error = "failed", "independent verification returned no valid verdict"
+			}
+		} else {
+			raw = result.Response.Content.Text()
+			paged, saveErr := core.PageOutput(s.lifetime, raw)
 			if saveErr != nil {
 				info.Status, info.Error = "failed", saveErr.Error()
 			} else {
@@ -458,15 +676,27 @@ func (s *TaskScope) finish(entry *taskEntry, run *core.Run) {
 			}
 		}
 	}
-	if v := entry.verification; v != nil && v.Status != "" {
-		raw, _ := json.Marshal(v)
-		info.Result = string(raw)
-	}
-	if entry.verification == nil {
-		raw := ""
-		if result != nil {
-			raw = result.Response.Content.Text()
+	if spec := entry.spec.script; spec != nil {
+		if spec.once {
+			info.Archived, spec.once = true, false
 		}
+		if spec.reply != nil {
+			if info.Status == "completed" {
+				info.Structured = spec.reply.value
+				if info.Structured == nil {
+					info.Status, info.Error = "failed", "subagent finished without a valid reply"
+				} else {
+					raw, info.Result = string(info.Structured), string(info.Structured)
+				}
+			}
+			spec.reply = nil
+			m.mu.Lock()
+			entry.child.extras = slices.DeleteFunc(slices.Clone(entry.child.extras), func(t Tool) bool { return t.Info().Name == "reply" })
+			m.mu.Unlock()
+			info.Tools = slices.DeleteFunc(slices.Clone(info.Tools), func(name string) bool { return name == "reply" })
+		}
+	}
+	if !entry.spec.verification {
 		info.finishReport(s.lifetime, raw)
 		if result != nil && len(info.Acceptance) > 0 {
 			for _, step := range result.Steps[min(entry.evidenceStep, len(result.Steps)):] {
@@ -478,14 +708,34 @@ func (s *TaskScope) finish(entry *taskEntry, run *core.Run) {
 	if info.Error != "" {
 		text = info.Error
 	}
-	publishErr := errors.Join(s.publish(info), entry.child.trace.finish(info.Status, text))
+	publishErr := errors.Join(s.finishWaits(entry, info, raw), s.publish(info), entry.child.trace.finish(info.Status, text))
 	m.mu.Lock()
+	info.Archived = info.Archived || entry.info.Archived
 	entry.info, entry.publishErr = info, publishErr
-	if m.tasks[info.ID] == entry && entry.verification == nil {
-		s.notifyLocked(info)
+	if entry.spec.script != nil {
+		entry.dirty = true
+		entry.history = entry.session.Messages()
 	}
+	if m.tasks[info.ID] == entry && !entry.spec.verification && !entry.quiet {
+		if entry.spec.script == nil {
+			s.notifyLocked(info)
+		} else {
+			for to := range entry.reports {
+				to.notifyLocked(info)
+			}
+		}
+	}
+	entry.reports = nil
 	<-m.slots
 	close(entry.done)
+	for _, w := range entry.waiters {
+		close(w.done)
+	}
+	entry.waiters = nil
+	select {
+	case s.wake <- struct{}{}:
+	default:
+	}
 	m.mu.Unlock()
 }
 
@@ -499,12 +749,21 @@ func (s *TaskScope) publish(info TaskInfo) error {
 }
 
 func (s *TaskScope) lookupLocked(target string) *taskEntry {
+	if entry := s.manager.tasks[target]; entry != nil && entry.parent == s.id {
+		return entry
+	}
+	var archived *taskEntry
 	for _, entry := range s.manager.tasks {
-		if entry.parent == s.id && (entry.info.ID == target || entry.info.Name == target || entry.info.Path == target) {
-			return entry
+		if entry.parent == s.id && (entry.info.Name == target || entry.info.Path == target) {
+			if !entry.info.Archived {
+				return entry
+			}
+			if archived == nil || entry.info.ID > archived.info.ID {
+				archived = entry
+			}
 		}
 	}
-	return nil
+	return archived
 }
 
 func (s *TaskScope) Send(ctx context.Context, target, text string, follow bool) error {
@@ -545,7 +804,10 @@ func (s *TaskScope) Send(ctx context.Context, target, text string, follow bool) 
 		return errs.ErrNotFound
 	}
 	info := entry.info
-	if entry.run == nil || entry.verification != nil || entry.child == s {
+	if _, script := ctx.Value(subagentCallKey{}).(string); script {
+		follow = info.Status != "running"
+	}
+	if entry.run == nil || entry.spec.verification || entry.child == s {
 		m.mu.Unlock()
 		return errs.ErrBusy
 	}
@@ -556,6 +818,7 @@ func (s *TaskScope) Send(ctx context.Context, target, text string, follow bool) 
 		return err
 	}
 	next := info
+	next.Archived = false
 	text, err = next.revise(a)
 	if err != nil {
 		return err
@@ -593,6 +856,9 @@ func (s *TaskScope) Send(ctx context.Context, target, text string, follow bool) 
 		m.mu.Lock()
 		entry.info = next
 		m.mu.Unlock()
+		if err := s.registerWait(ctx, entry, next); err != nil {
+			return err
+		}
 		if err := entry.child.trace.message(kind, s.path, text, follow); err != nil {
 			return err
 		}
@@ -635,9 +901,12 @@ func (s *TaskScope) Send(ctx context.Context, target, text string, follow bool) 
 	entry.startRevision = next.ReceivedRevision
 	entry.info = next
 	entry.info.Status, entry.info.Result, entry.info.Error, entry.info.paged = "running", "", "", false
+	entry.info.Structured = nil
+	entry.dirty, entry.quiet = entry.spec.script != nil, false
 	m.mu.Unlock()
+	waitErr := s.registerWait(ctx, entry, next)
 	go s.finish(entry, run)
-	return nil
+	return waitErr
 }
 
 func (s *TaskScope) Wait(ctx context.Context, target string, timeout time.Duration) (TaskInfo, error) {
@@ -730,6 +999,11 @@ func (s *TaskScope) CloseTask(ctx context.Context, target string) error {
 	if entry == nil {
 		m.mu.Unlock()
 		return errs.ErrNotFound
+	}
+	if entry.child == nil && entry.info.Status != "starting" && entry.spec.script != nil {
+		delete(m.tasks, entry.info.ID)
+		m.mu.Unlock()
+		return nil
 	}
 	if entry.child == nil || entry.info.Status == "starting" {
 		m.mu.Unlock()

@@ -30,12 +30,12 @@ func (m *taskModeModel) Stream(ctx context.Context, _ model.Call) (model.StreamR
 	i := len(m.modes)
 	m.modes = append(m.modes, InPlanMode(ctx))
 	if i < len(m.actions) && m.actions[i] != "" {
-		args := "{}"
-		if m.actions[i] == "subagent_task" {
-			args = `{"task_name":"nested","role":"general","message":"Inspect.","fork_history":true}`
+		name, args := m.actions[i], "{}"
+		if name == "codemode" {
+			args = `return await tools.subagent_task({task_name:"nested",role:"general",message:"Inspect.",fork_history:true})`
 		}
 		return slices.Values([]model.StreamPart{
-			{Type: model.StreamPartTypeToolCall, ID: strconv.Itoa(i), ToolCallName: m.actions[i], ToolCallInput: args},
+			{Type: model.StreamPartTypeToolCall, ID: strconv.Itoa(i), ToolCallName: name, ToolCallInput: args},
 			{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
 		}), nil
 	}
@@ -45,7 +45,7 @@ func (m *taskModeModel) Stream(ctx context.Context, _ model.Call) (model.StreamR
 func TestTaskModeFollowsDeliveredInputAndNestedDelegation(t *testing.T) {
 	started, start := make(chan struct{}), make(chan struct{})
 	child := &taskModeModel{start: start, actions: []string{
-		"write", "write", "subagent_task", "", // Execution, then steering into Plan Mode.
+		"write", "write", "codemode", "", // Execution, then steering into Plan Mode.
 		"write", "", // Queued execution follow-up, delivered only when idle.
 		"write", "", "write", "", // Two more turns after completion.
 	}}

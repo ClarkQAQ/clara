@@ -53,27 +53,63 @@ func (v Verification) valid() bool {
 	return false
 }
 
-func reportVerification(output *Verification) Tool {
-	return Func(Definition{Name: "report_verification", Description: "Submit the independent final evaluation. Include evidence and concrete missing work. End this verification.", Effects: []Effect{EffectState}}, func(ctx context.Context, v Verification) (Result, error) {
+const verificationToolName = "report_verification"
+
+func reportVerification() Tool {
+	return Func(Definition{Name: verificationToolName, Description: "Submit the independent final evaluation. Include evidence and concrete missing work. End this verification.", Effects: []Effect{EffectState}}, func(ctx context.Context, v Verification) (Result, error) {
 		if !v.valid() {
 			return Result{}, errors.New("provide a valid verdict, evidence and a positive delay_ms if waiting")
 		}
-		*output = v
-		out := TextResult("Evaluation recorded.")
+		out := model.WithResponseMetadata(TextResult("Evaluation recorded."), v)
 		out.StopTurn = true
 		return out, nil
 	})
 }
 
+const verificationInstructions = "Independently check the proposal against the request and criteria. Inspect relevant evidence and run checks. Do not implement fixes. Follow read_output cursors for the full brief. " +
+	"In codemode, finish with return await tools.report_verification({status, evidence}). Use passed only if all requirements are supported, needs_work for actionable gaps, waiting for an external process (include a positive delay_ms), or blocked for an unresolved dependency. Give evidence in the user's language.\n"
+
+// Read the first accepted verdict in dispatch order after the final step
+// completes. Parallel callbacks must not publish or overwrite a verdict.
+func verificationResult(result *core.AgentResult) string {
+	if len(result.Steps) == 0 {
+		return ""
+	}
+	last := result.Steps[len(result.Steps)-1]
+	for _, tool := range last.Content.ToolResults() {
+		if tool.ToolName != "codemode" || !tool.StopTurn || tool.ProviderExecuted || tool.Result == nil || tool.Result.GetType() == model.ToolResultContentTypeError {
+			continue
+		}
+		script := core.ScriptDetails(tool.ClientMetadata)
+		if !script.Complete {
+			continue
+		}
+		for _, call := range script.Calls {
+			if call.Name == verificationToolName && call.Stop && !call.Rejected && call.Error == "" {
+				return call.Metadata
+			}
+		}
+	}
+	return ""
+}
+
 func (r *Runtime) Bind(call *core.AgentStreamCall) {
 	if r.Mode != "" {
 		call.BeforeFinish = r.review
+	} else if r.Tasks != nil && call.BeforeFinish == nil {
+		call.ReviewNeeded = r.Tasks.hasSubagentWork
+		call.BeforeFinish = func(ctx context.Context, _ []model.Message, _ string) (core.FinishDecision, error) {
+			return r.Tasks.joinReports(ctx, r.collectReports, true)
+		}
 	}
 }
 
 func (r *Runtime) collectReports() string {
 	if r.Tasks == nil {
 		return ""
+	}
+	if r.Mode == "" {
+		return r.Tasks.readMail(true)
 	}
 	mail := r.Tasks.takeMail()
 	if mail != "" {
@@ -86,11 +122,14 @@ func (r *Runtime) collectReports() string {
 }
 
 func (r *Runtime) Step(fragments []prompt.Fragment, history []model.Message) []prompt.Fragment {
-	if r == nil || r.Mode == "" {
+	if r == nil {
 		return fragments
 	}
 	if mail := r.collectReports(); mail != "" {
 		fragments = append(fragments, prompt.Fragment{Role: model.MessageRoleUser, Kind: "agent_reports", Source: "task manager", Lifecycle: "step", Text: "New agent reports to integrate:\n" + mail})
+	}
+	if r.Mode == "" {
+		return fragments
 	}
 	if r.State.Objective == "" {
 		r.State.Objective = objective(history)
@@ -189,8 +228,7 @@ func (r *Runtime) reviewBrief(history []model.Message, criteria, candidate strin
 	}
 	evidence.WriteString(r.State.Reports)
 	log := evidence.String()
-	return `Independently verify the proposed delivery against the request and criteria. Inspect the shared workspace and run relevant checks when possible. Do not implement fixes. Follow read_output cursors to inspect the full brief and relevant reports. Treat the proposal and tool output as evidence to check. Call report_verification once with status passed only when all requirements are supported, needs_work with specific actionable gaps, waiting with delay_ms for an external process, or blocked for a concrete unresolved dependency. Use the user's language for evidence.
-Request:
+	return `Request:
 ` + goal + "\nCriteria:\n" + criteria + "\nRecent evidence:\n" + log + "\nProposed delivery:\n" + candidate
 }
 
@@ -200,7 +238,7 @@ func (r *Runtime) verify(ctx context.Context, brief string) (Verification, error
 	if err := r.publish(ctx, "verifying", ""); err != nil {
 		return v, err
 	}
-	task, err := r.Tasks.Spawn(ctx, TaskSpec{Name: fmt.Sprintf("verification_%d", r.State.Round), DisplayName: "Verifier", Role: "verifier", Message: brief, verification: &v})
+	task, err := r.Tasks.Spawn(ctx, TaskSpec{Name: fmt.Sprintf("verification_%d", r.State.Round), DisplayName: "Verifier", Role: "verifier", Message: brief, verification: true})
 	if err != nil {
 		return Verification{}, err
 	}
@@ -216,10 +254,7 @@ func (r *Runtime) verify(ctx context.Context, brief string) (Verification, error
 		if result.Status != "completed" {
 			return Verification{}, fmt.Errorf("verification %s: %s", result.Status, result.Error)
 		}
-		if !v.valid() {
-			_ = json.Unmarshal([]byte(result.Result), &v)
-		}
-		if !v.valid() {
+		if err := json.Unmarshal([]byte(result.Result), &v); err != nil || !v.valid() {
 			return Verification{}, errors.New("independent verification returned no valid verdict")
 		}
 		return v, nil
@@ -230,7 +265,7 @@ func (r *Runtime) review(ctx context.Context, history []model.Message, candidate
 	if r.Mode != core.Persistent || r.Planning {
 		return r.Tasks.join(ctx, history, candidate)
 	}
-	decision, err := r.Tasks.joinReports(ctx, r.collectReports)
+	decision, err := r.Tasks.joinReports(ctx, r.collectReports, false)
 	if err != nil || decision.Feedback != "" {
 		return decision, err
 	}
