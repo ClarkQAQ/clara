@@ -1,6 +1,7 @@
 package schema
 
 import (
+	"encoding/json"
 	"reflect"
 	"testing"
 
@@ -420,7 +421,7 @@ func TestGenerateSchemaComplexTypes(t *testing.T) {
 	// Check interface
 	interfaceSchema := schema.Properties["interface"]
 	require.NotNil(t, interfaceSchema, "Expected interface property to exist")
-	require.Equal(t, "object", interfaceSchema.Type)
+	require.Empty(t, interfaceSchema.Type)
 }
 
 func TestToSnakeCase(t *testing.T) {
@@ -636,4 +637,31 @@ func TestNormalize_NestedProperties(t *testing.T) {
 	val := node["properties"].(map[string]any)["config"].(map[string]any)["properties"].(map[string]any)["val"].(map[string]any)
 	require.Nil(t, val["type"])
 	require.NotNil(t, val["anyOf"])
+}
+
+func TestToolInputConstraintsAndFreeFormValues(t *testing.T) {
+	type input struct {
+		Page   int               `json:"page" minimum:"0" maximum:"100"`
+		Filter string            `json:"filter,omitzero" minLength:"1" maxLength:"8"`
+		Keys   []string          `json:"keys" minItems:"1" maxItems:"2"`
+		Labels map[string]string `json:"labels"`
+		Value  json.RawMessage   `json:"value" jsonschema:"Any JSON value."`
+	}
+	s := Generate(reflect.TypeFor[input]())
+	require.Equal(t, []string{"page", "keys", "labels", "value"}, s.Required)
+	props := ToParameters(s)
+	require.Equal(t, map[string]any{"type": "integer", "minimum": 0.0, "maximum": 100.0}, props["page"])
+	require.Equal(t, map[string]any{"type": "string", "minLength": 1, "maxLength": 8}, props["filter"])
+	require.Equal(t, map[string]any{"type": "array", "minItems": 1, "maxItems": 2, "items": map[string]any{"type": "string"}}, props["keys"])
+	require.Equal(t, map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "string"}}, props["labels"])
+	require.Equal(t, map[string]any{"description": "Any JSON value."}, props["value"])
+}
+
+func TestNormalizeRetainsVariantShapesAndLiteralData(t *testing.T) {
+	var raw map[string]any
+	require.NoError(t, json.Unmarshal([]byte(`{"type":["object","null"],"properties":{"type":{"type":["array","null"],"items":{"type":"integer"}}},"default":{"type":["literal"]}}`), &raw))
+	Normalize(raw)
+	body, err := json.Marshal(raw)
+	require.NoError(t, err)
+	require.JSONEq(t, `{"anyOf":[{"type":"object","properties":{"type":{"anyOf":[{"type":"array","items":{"type":"integer"}},{"type":"null"}]}}},{"type":"null"}],"default":{"type":["literal"]}}`, string(body))
 }

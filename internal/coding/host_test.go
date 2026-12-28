@@ -131,7 +131,7 @@ func (m fixtureModel) Stream(_ context.Context, call modelapi.Call) (modelapi.St
 func toolReply(name string, args any, step int) *modelapi.Response {
 	body, _ := json.Marshal(args)
 	switch name {
-	case "read", "bash", "edit", "write", "codemode", "handoff", "reply":
+	case "read", "view", "bash", "edit", "write", "codemode", "handoff", "reply":
 	default:
 		body, _ = json.Marshal(map[string]string{"code": fmt.Sprintf("return await tools[%q](%s)", name, body)})
 		name = "codemode"

@@ -4,12 +4,55 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"clara/internal/coding"
+	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 )
+
+func TestExecutionTimersStayInFooter(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		a := testApp(t)
+		for _, tc := range []struct {
+			mode    string
+			tracked bool
+			label   string
+		}{
+			{"", true, "Implementing plan"},
+			{core.Persistent, true, "Implementing plan"},
+			{core.Persistent, false, "Persistent"},
+		} {
+			if err := a.conv.Store.SetRuntimeMode(tc.mode); err != nil {
+				t.Fatal(err)
+			}
+			a.run, a.runHasPlan = &core.Run{ID: "active"}, tc.tracked
+			a.activity.start()
+			a.view.width = 110
+			time.Sleep(65 * time.Second)
+			a.onRunEvent(runEvent{event: core.Event{Kind: "model.started"}})
+			rows := a.pane().rows
+			line := rows[len(rows)-1]
+			if !strings.HasSuffix(line, tc.label+" · 1m 05s") || widthOf(line) != a.view.width ||
+				strings.Count(strings.Join(rows, "\n"), tc.label) != 1 || strings.ContainsAny(strings.Join(rows, "\n"), "💡∞") {
+				t.Fatalf("execution footer: %q", rows)
+			}
+			for _, width := range []int{1, 7, 16, 23, 40} {
+				a.view.width = width
+				line := a.statusLine()
+				if widthOf(line) != width || strings.Contains(line, "∞") || width >= 7 && !strings.HasSuffix(line, "1m 05s") {
+					t.Fatalf("width %d: %q", width, line)
+				}
+			}
+			a.run = nil
+			if line := a.statusLine(); strings.Contains(line, "1m 05s") || strings.Contains(line, "Implementing plan") {
+				t.Fatalf("idle timer: %q", line)
+			}
+		}
+	})
+}
 
 type cacheStatusModel struct {
 	coding.DemoModel

@@ -312,7 +312,7 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 			}
 			for _, direct := range call.Tools {
 				switch direct.GetName() {
-				case "read", "edit", "write", "bash", "codemode", "handoff":
+				case "read", "view", "edit", "write", "bash", "codemode", "handoff":
 				default:
 					t.Errorf("unexpected direct tool: %s", direct.GetName())
 				}
@@ -475,7 +475,12 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 							t.Fatalf("message_send reply_to must be an optional string: %+v", function.InputSchema)
 						}
 						attachments, _ := properties["attachments"].(map[string]any)
-						item, _ := attachments["items"].(map[string]any)
+						items, _ := attachments["items"].(map[string]any)
+						alternatives, _ := items["anyOf"].([]any)
+						if len(alternatives) != 2 {
+							t.Fatalf("message_send must accept typed attachments and paths: %+v", items)
+						}
+						item, _ := alternatives[0].(map[string]any)
 						fields, _ := item["properties"].(map[string]any)
 						kind, _ := fields["type"].(map[string]any)
 						kinds, _ := kind["enum"].([]any)
@@ -1201,7 +1206,7 @@ func TestCloudPromptHonorsSubagentToolGrant(t *testing.T) {
 					t.Fatal("missing granted read")
 				}
 			}
-			for _, hidden := range []string{"<knowledge_updates>", "<memory_updates>", "Search with type=page", "tools.search", "# Command workflow", "go-bash", "# File search", "# File edits", "# Delegation", "tools.pwd(", "tools.read_output(", "tools.image_view(", "calendar_create", "tools.pdf_read(", "tools.copy(", "clara__terminal"} {
+			for _, hidden := range []string{"<knowledge_updates>", "<memory_updates>", "Search with type=page", "tools.search", "# Command workflow", "go-bash", "# File search", "# File edits", "# Delegation", "tools.pwd(", "tools.read_output(", "tools.view(", "calendar_create", "tools.pdf_read(", "tools.copy(", "clara__terminal"} {
 				if strings.Contains(policy, hidden) {
 					t.Errorf("restricted child received %q", hidden)
 				}

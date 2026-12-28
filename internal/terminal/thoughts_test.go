@@ -33,7 +33,7 @@ func TestVisibleThoughtStreamAndTranscript(t *testing.T) {
 	emit("reasoning_delta", "visible ")
 	emit("reasoning_delta", "paragraph")
 	screen := strings.Join(a.pane().rows, "\n")
-	if !strings.Contains(screen, dim+"\x1b[3mvisible paragraph") || strings.Contains(screen, "private payload") || len(a.view.history) != 0 {
+	if strings.Contains(screen, "Thinking") || strings.Count(screen, "to interrupt)") != 1 || !strings.Contains(screen, dim+"\x1b[3mvisible paragraph") || strings.Contains(screen, "private payload") || len(a.view.history) != 0 {
 		t.Fatalf("live paragraph: %q", screen)
 	}
 	emit("reasoning_delta", "overlap", "Updated summary")
@@ -44,6 +44,9 @@ func TestVisibleThoughtStreamAndTranscript(t *testing.T) {
 	// Some providers batch a text token and the last reasoning chunk.
 	emit("text_start", "")
 	emit("text_delta", "answer")
+	if strings.Contains(strings.Join(a.pane().rows, "\n"), "Updated summary") {
+		t.Fatal("stream preview stayed visible after answer text started")
+	}
 	at = at.Add(83 * time.Millisecond)
 	emit("reasoning_end", "", "Updated summary")
 	emit("reasoning_end", "", "Updated summary")
@@ -52,6 +55,10 @@ func TestVisibleThoughtStreamAndTranscript(t *testing.T) {
 		a.view.history[1].Kind != "assistant" || a.view.history[1].Text != "answer" {
 		t.Fatalf("wrong stream ordering: %+v", a.view.history)
 	}
+	if rows := a.view.cellRows(a.view.history[0]); len(rows) != 0 {
+		t.Fatalf("thought remained visible in compact history: %q", rows)
+	}
+	a.view.outputsExpanded = true
 	screen = stripStyles(strings.Join(a.view.cellRows(a.view.history[0]), "\n"))
 	if strings.TrimSpace(screen) != "Updated summary" {
 		t.Fatalf("committed thought: %q", screen)
@@ -72,17 +79,14 @@ func TestThoughtRowsRespectTerminalWidthAndColor(t *testing.T) {
 	for _, color := range []bool{true, false} {
 		for _, width := range []int{1, 4, 16, 120} {
 			p := painter{color: color, width: width}
-			rows := p.cellRows(cell)
+			rows := []string{p.thoughtPreview(cell.Text, time.Unix(10, 0), " (esc to interrupt)")}
 			for _, row := range rows {
 				if widthOf(stripStyles(row)) > width || strings.Contains(row, "\x1b[2J") || (!color && strings.Contains(row, "\x1b")) {
 					t.Fatalf("width %d, color %t: %q", width, color, row)
 				}
 			}
-			if len(rows) != 3 || rows[2] != "" {
-				t.Fatalf("expected two preview lines and a separator, got %q", rows)
-			}
-			if width >= 16 && stripStyles(strings.Join(rows, "\n")) != "  段落一\n  paragraph two…\n" {
-				t.Fatalf("preview should skip blank lines: %q", rows)
+			if width >= 16 && !strings.Contains(stripStyles(rows[0]), "last line") {
+				t.Fatalf("preview should follow the stream: %q", rows)
 			}
 			p.outputsExpanded = true
 			rows = p.cellRows(cell)
@@ -93,20 +97,28 @@ func TestThoughtRowsRespectTerminalWidthAndColor(t *testing.T) {
 	}
 }
 
-func TestThoughtPreviewCountsWrappedRows(t *testing.T) {
+func TestThoughtPreviewFollowsLatestLine(t *testing.T) {
 	p := painter{width: 8}
+	now := time.Unix(100, 0)
 	for _, tc := range []struct{ text, want string }{
-		{"**short**", "  short\n"},
-		{"abcdefghi", "  abcdef\n  ghi\n"},
-		{"一二三四五六", "  一二三\n  四五六\n"},
-		{"一二三四五六七", "  一二三\n  四五…\n"},
-		{"first\n\n**two**\nthird", "  first\n  two…\n"},
-		{"abcdefghi\nthird", "  abcdef\n  ghi…\n"},
+		{"**short**", "⠋ short"},
+		{"abcdefghi", "⠋ …efghi"},
+		{"一二三四五六", "⠋ …五六"},
+		{"一二三四五六七", "⠋ …六七"},
+		{"first\n\n**two**\nthird\n\n", "⠋ third"},
+		{"abcdefghi\nthird", "⠋ third"},
+		{"1234567👩‍💻abc", "⠋ …👩‍💻abc"},
 	} {
-		cell := session.Cell{Kind: session.ThoughtKind, Text: tc.text}
-		if got := strings.Join(p.thoughtRows(cell), "\n"); got != tc.want {
+		if got := p.thoughtPreview(tc.text, now, ""); got != tc.want {
 			t.Errorf("%q: got %q, want %q", tc.text, got, tc.want)
 		}
+	}
+	if got := p.thoughtPreview("text", now.Add(100*time.Millisecond), ""); got != "⠙ text" {
+		t.Fatalf("spinner did not advance: %q", got)
+	}
+	p.animate = new(false)
+	if got := p.thoughtPreview("text", now, ""); got != "• text" {
+		t.Fatalf("disabled animations: %q", got)
 	}
 }
 
@@ -116,30 +128,84 @@ func TestThoughtToggleWithoutTools(t *testing.T) {
 	var out bytes.Buffer
 	a.view.output, a.view.width = &out, 46
 	start := time.Unix(100, 0)
-	a.thoughts.Observe(core.Event{Kind: "reasoning_start", At: start}, model.StreamPart{})
-	a.thoughts.Observe(core.Event{Kind: "reasoning_delta"}, model.StreamPart{Delta: "First **line**\nSecond line\n\nFurther detail."})
-	draw := func(expanded bool) {
+	a.onRunEvent(runEvent{event: core.Event{Kind: "reasoning_start", At: start, Data: []byte(`{}`)}})
+	body, _ := json.Marshal(model.StreamPart{Delta: "First **line**\nSecond line\n\nFurther detail."})
+	a.onRunEvent(runEvent{event: core.Event{Kind: "reasoning_delta", Data: body}})
+	draw := func(live, expanded bool) {
 		t.Helper()
 		out.Reset()
 		if err := a.draw(); err != nil {
 			t.Fatal(err)
 		}
 		screen := stripStyles(out.String())
-		if !strings.Contains(screen, "Second line") || strings.Contains(screen, "Further detail.") != expanded ||
-			strings.Contains(screen, "Second line…") == expanded || strings.Contains(screen, "83ms") {
-			t.Fatalf("expanded=%t, got %q", expanded, screen)
+		if strings.Contains(screen, "Second line") != expanded || strings.Contains(screen, "Further detail.") != (live || expanded) ||
+			strings.Contains(screen, "First line") != expanded || strings.Contains(screen, "83ms") {
+			t.Fatalf("live=%t, expanded=%t, got %q", live, expanded, screen)
 		}
 	}
-	draw(false)
+	draw(true, false)
 	a.handle(key{code: "ctrl-o"})
-	draw(true)
+	draw(true, true)
 	a.finishThoughts(start.Add(83 * time.Millisecond))
-	draw(true)
+	draw(false, true)
 	a.handle(key{code: "ctrl-o"})
-	draw(false)
+	draw(false, false)
+	a.chooseSteps()
+	if a.picker != nil {
+		t.Fatal("thought-only history appeared in /run steps")
+	}
 	a.handle(key{code: "ctrl-o"})
-	draw(true)
+	draw(false, true)
 	if folded := strings.Join(a.view.sectionSummary(a.view.history), ""); strings.Contains(folded, "83ms") {
 		t.Fatalf("unexpected thought duration in %q", folded)
+	}
+}
+
+func TestResumedThoughtOnlyAppearsInExpandedHistory(t *testing.T) {
+	a := testApp(t)
+	turn := session.Turn{Prompt: "Inspect", Cells: []session.Cell{
+		{Kind: session.ThoughtKind, Text: "Saved summary", ThoughtAt: time.Unix(100, 0)},
+		{Kind: "assistant", Text: "Done"},
+	}}
+	for _, cell := range savedTurnCells(turn, true) {
+		a.view.rememberCell(cell)
+	}
+	a.view.rebuild()
+	if screen := a.view.buf.String(); strings.Contains(screen, "Saved summary") || !strings.Contains(screen, "Done") {
+		t.Fatalf("resumed transcript: %q", screen)
+	}
+	a.toggleOutputs()
+	a.view.rebuild()
+	if screen := a.view.buf.String(); strings.Count(screen, "Saved summary") != 1 {
+		t.Fatalf("expanded transcript: %q", screen)
+	}
+	a.toggleSteps(stepKey(turn.Cells[0]))
+	a.view.rebuild()
+	if !strings.Contains(a.view.buf.String(), "Thought") {
+		t.Fatal("missing folded thought in expanded history")
+	}
+	a.toggleOutputs()
+	a.view.rebuild()
+	if screen := a.view.buf.String(); strings.Contains(screen, "Thought") || strings.Contains(screen, "Saved summary") {
+		t.Fatalf("folded summary leaked into compact history: %q", screen)
+	}
+}
+
+func TestLiveThoughtStopsAtToolOrRetry(t *testing.T) {
+	for _, kind := range []string{"tool.activity", "model.retry", "model.error"} {
+		t.Run(kind, func(t *testing.T) {
+			a := testApp(t)
+			a.run = &core.Run{ID: "run"}
+			turn := session.Turn{Prompt: "Inspect"}
+			turn.Thoughts.Observe(core.Event{Kind: "reasoning_delta"}, model.StreamPart{Delta: "Still streaming"})
+			a.reloadRunDisplay(&turn)
+			if !strings.Contains(strings.Join(a.pane().rows, "\n"), "Still streaming") {
+				t.Fatal("missing live preview after stream recovery")
+			}
+			a.onRunEvent(runEvent{event: core.Event{Kind: kind, Data: []byte(`{}`)}})
+			if strings.Contains(strings.Join(a.pane().rows, "\n"), "Still streaming") {
+				t.Fatal("stale reasoning remained in the live pane")
+			}
+		})
 	}
 }

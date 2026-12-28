@@ -789,3 +789,105 @@ func TestReplay_DoneWithoutFinishReason_NoFabricatedEnd(t *testing.T) {
 	}
 	require.True(t, sawError, "types: %v", partTypes(parts))
 }
+
+func TestReplay_ChoicesKeepSeparateToolIndices(t *testing.T) {
+	const payload = `{"choices":[{"index":1,"delta":{"tool_calls":[{"index":0,"id":"b","type":"function","function":{"name":"fb","arguments":"{\"b\":"}}]}},{"index":0,"delta":{"tool_calls":[{"index":0,"id":"a","type":"function","function":{"name":"fa","arguments":"{\"a\":"}}]}}]}
+{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"1}"}}]},"finish_reason":"tool_calls"},{"index":1,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"2}"}}]},"finish_reason":"tool_calls"}]}`
+	server, _ := serveSSE(t, payload)
+	client, err := New(WithBaseURL(server.URL), WithAPIKey("x"))
+	require.NoError(t, err)
+	model, err := client.LanguageModel(t.Context(), "m")
+	require.NoError(t, err)
+	parts := streamParts(t, model, prompt())
+	var calls []string
+	for _, p := range parts {
+		if p.Type == yuzu.StreamPartTypeToolCall {
+			calls = append(calls, p.ID+p.ToolCallInput)
+		}
+	}
+	require.Equal(t, []string{`a{"a":1}`, `b{"b":2}`}, calls)
+}
+
+func TestReplay_ResponsesIndexedOutputAndPhases(t *testing.T) {
+	const events = `{"type":"response.output_item.added","output_index":0,"item":{"id":"rs","type":"reasoning"}}
+{"type":"response.output_item.done","output_index":0,"item":{"id":"rs","type":"reasoning","encrypted_content":"opaque","summary":[{"type":"summary_text","text":"think"}]}}
+{"type":"response.output_item.added","output_index":1,"item":{"id":"m","type":"message","phase":"commentary"}}
+{"type":"response.output_text.delta","output_index":1,"item_id":"m","delta":"one"}
+{"type":"response.output_item.done","output_index":1,"item":{"id":"m","type":"message","content":[{"type":"output_text","text":"one!"}]}}
+{"type":"response.done","response":{"id":"resp","status":"completed","output":[{"type":"reasoning","id":"rs"},{"type":"message","id":"m"},{"type":"reasoning","id":"rs2","encrypted_content":"last"},{"type":"message","id":"n","phase":"final_answer","content":[{"type":"output_text","text":"two"}]}]}}`
+	server, _ := serveSSE(t, events)
+	parts := streamParts(t, reasoningProvider(t, server), prompt())
+	var text, reasoning string
+	var phases, encrypted []string
+	for _, p := range parts {
+		switch p.Type {
+		case yuzu.StreamPartTypeTextDelta:
+			text += p.Delta
+		case yuzu.StreamPartTypeReasoningDelta:
+			reasoning += p.Delta
+		case yuzu.StreamPartTypeTextEnd:
+			phases = append(phases, p.ProviderMetadata.Phase)
+		case yuzu.StreamPartTypeReasoningEnd:
+			require.NotNil(t, p.ProviderMetadata.EncryptedReasoning)
+			encrypted = append(encrypted, *p.ProviderMetadata.EncryptedReasoning)
+		case yuzu.StreamPartTypeError:
+			t.Fatal(p.Error)
+		}
+	}
+	require.Equal(t, "one!two", text)
+	require.Equal(t, "think", reasoning)
+	require.Equal(t, []string{"opaque", "last"}, encrypted)
+	require.Equal(t, []string{"commentary", "final_answer"}, phases)
+	history := yuzu.Prompt{{Role: yuzu.MessageRoleAssistant, Content: []yuzu.MessagePart{yuzu.TextPart{Text: "one!", Phase: "commentary"}, yuzu.TextPart{Text: "two", Phase: "final_answer"}}}}
+	input, warnings := toResponsesPrompt(history, responsesPromptOptions{})
+	require.Empty(t, warnings)
+	require.Len(t, input, 2)
+	require.Equal(t, "commentary", string(input[0].OfMessage.Phase))
+	require.Equal(t, "final_answer", string(input[1].OfMessage.Phase))
+}
+
+func TestReplay_ResponsesDeltasWithoutIndices(t *testing.T) {
+	const summary = `{"type":"response.reasoning_summary_text.delta","sequence_number":1,"item_id":"rs","delta":"summary"}`
+	const inline = `{"type":"response.reasoning_text.delta","item_id":"rs","delta":"raw"}`
+	const reasoning = `{"type":"reasoning","id":"rs","summary":[{"type":"summary_text","text":"summary"}],"content":[{"type":"reasoning_text","text":"raw"}]}`
+	const added = `{"type":"response.output_item.added","output_index":1,"item":{"type":"message","id":"msg","content":[]}}`
+	const text = `{"type":"response.output_text.delta","item_id":"msg","delta":"answer"}`
+	const message = `{"type":"message","id":"msg","content":[{"type":"output_text","text":"answer"}]}`
+	const done = `{"type":"response.output_item.done","output_index":1,"item":` + message + "}"
+	const reasonDone = `{"type":"response.output_item.done","output_index":0,"item":` + reasoning + "}"
+	const terminal = `{"type":"response.completed","response":{"status":"completed","output":[` + message + "]}}"
+	const full = `{"type":"response.completed","response":{"status":"completed","output":[` + reasoning + "," + message + "]}}"
+	for _, tc := range []struct {
+		name   string
+		events []string
+		want   string
+	}{
+		{"summary preview", []string{summary, text, terminal}, "summary"},
+		{"inline preview", []string{inline, text, terminal}, "raw"},
+		{"no reasoning", []string{added, text, done, terminal}, ""},
+		{"duplicate", []string{summary, summary, reasonDone, added, text, done, full}, "summary"},
+		{"summary first", []string{summary, summary, inline, added, text, done, full}, "summary"},
+		{"inline first", []string{inline, summary, added, text, done, full}, "raw"},
+		{"done only", []string{`{"type":"response.reasoning_text.done","item_id":"rs","text":"raw"}`, added, text, done, terminal}, "raw"},
+		{"incomplete terminal array", []string{reasonDone, added, text, done, terminal}, "summary"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server, _ := serveSSE(t, strings.Join(tc.events, "\n"))
+			parts := streamParts(t, reasoningProvider(t, server), prompt())
+			var result, thought string
+			for _, p := range parts {
+				switch p.Type {
+				case yuzu.StreamPartTypeError:
+					t.Fatal(p.Error)
+				case yuzu.StreamPartTypeTextDelta:
+					result += p.Delta
+				case yuzu.StreamPartTypeReasoningDelta:
+					thought += p.Delta
+				}
+			}
+			require.Equal(t, 1, countType(parts, yuzu.StreamPartTypeFinish))
+			require.Equal(t, "answer", result)
+			require.Equal(t, tc.want, thought)
+		})
+	}
+}

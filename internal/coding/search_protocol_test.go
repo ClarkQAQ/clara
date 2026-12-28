@@ -47,6 +47,9 @@ func TestSearchContractAndCorrectionThroughProtocols(t *testing.T) {
 					if name == "" {
 						name, parameters = tool.Function.Name, tool.Function.Parameters
 					}
+					if strings.Contains(string(raw), "output_schema") || strings.Contains(string(raw), "outputSchema") {
+						t.Error("script result schema leaked into provider request")
+					}
 					if name == "grep" {
 						t.Error("grep leaked into the direct provider catalog")
 					}
@@ -58,9 +61,10 @@ func TestSearchContractAndCorrectionThroughProtocols(t *testing.T) {
 					t.Errorf("wire contract or prompt missing: found Code Mode=%v", found)
 				}
 				if step == 2 {
-					for _, field := range []string{"query", "include", "include_ignored"} {
-						if !strings.Contains(string(body), field) {
-							t.Errorf("discovered grep schema lacks %s", field)
+					discovery := strings.NewReplacer(`\u003c`, "<", `\u003e`, ">").Replace(string(body))
+					for _, field := range []string{"query", "include", "include_ignored", "newline-separated text", "Promise<string>", "byte_offset", "omit offset"} {
+						if !strings.Contains(discovery, field) {
+							t.Errorf("discovered tool schemas lack %s", field)
 						}
 					}
 				}
@@ -81,7 +85,7 @@ func TestSearchContractAndCorrectionThroughProtocols(t *testing.T) {
 					}
 					return
 				}
-				code := `text(await describeTool("grep")); return await tools.grep({pattern:"cursorPosition"})`
+				code := `text(await api("glob", "read")); text(await describeTool("grep")); return await tools.grep({pattern:"cursorPosition"})`
 				if step == 2 {
 					code = `return await tools.grep({path:"internal",query:"cursorPosition",include:["*.go"]})`
 				}

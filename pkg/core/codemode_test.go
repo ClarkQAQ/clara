@@ -70,7 +70,7 @@ func TestCodeModeContractAndHandoff(t *testing.T) {
 		{ToolName: "handoff", ToolCallID: "two", Input: `{"text":"fresh target"}`},
 		scriptCall("three", `{"code":"return load('n')"}`),
 	}}
-	engine := NewAgent(language, WithTools(scriptProbe("edit"), scriptProbe("read"), scriptProbe("write"), scriptProbe("bash"), scriptProbe("lookup")))
+	engine := NewAgent(language, WithTools(scriptProbe("edit"), scriptProbe("read"), scriptProbe("view"), scriptProbe("write"), scriptProbe("bash"), scriptProbe("lookup")))
 	var nested int
 	result, err := engine.Stream(t.Context(), AgentStreamCall{Messages: []Message{NewDeveloperMessage("host policy"), NewUserMessage("private history")}, AuthorizeTool: func(_ context.Context, _ ToolInfo, c ToolCall) error {
 		if c.Name != "lookup" || c.ID != "one/c1" {
@@ -89,7 +89,7 @@ func TestCodeModeContractAndHandoff(t *testing.T) {
 	for _, v := range language.calls[0].Tools {
 		names = append(names, v.GetName())
 	}
-	if !slices.Equal(names, []string{"bash", "codemode", "edit", "handoff", "read", "write"}) {
+	if !slices.Equal(names, []string{"bash", "codemode", "edit", "handoff", "read", "view", "write"}) {
 		t.Fatal(names)
 	}
 	if raw := string(scriptJSON(language.calls[0])); strings.Contains(raw, "lookup") {
@@ -531,5 +531,56 @@ func TestScriptOnlyToolCannotBeForcedDirectly(t *testing.T) {
 	_, err := engine.Generate(t.Context(), AgentCall{Prompt: "find"})
 	if err == nil || !strings.Contains(err.Error(), "codemode") || len(m.calls) != 0 {
 		t.Fatalf("unexpected tool choice error %v, requests %d", err, len(m.calls))
+	}
+}
+
+type scriptTextTool struct{ AgentTool }
+
+func (t scriptTextTool) Info() ToolInfo {
+	info := t.AgentTool.Info()
+	info.OutputSchema = json.RawMessage(`{"type":"string"}`)
+	return info
+}
+
+func TestCodeModeHonorsTextAndPagedObjectResults(t *testing.T) {
+	text := scriptTextTool{model.NewAgentTool("lookup", "test", func(context.Context, struct{}, ToolCall) (ToolResponse, error) {
+		return NewTextResponse(`{"count":42}`), nil
+	})}
+	bad := scriptTextTool{model.NewAgentTool("problem", "test", func(context.Context, struct{}, ToolCall) (ToolResponse, error) {
+		result := NewTextErrorResponse("bad input")
+		result.ScriptValue = "details"
+		return result, nil
+	})}
+	value := scriptStructuredTool{model.NewAgentTool("page", "test", func(context.Context, struct{}, ToolCall) (ToolResponse, error) {
+		return NewTextResponse(`{"large":"` + strings.Repeat("x", 1024) + `","count":42}`), nil
+	})}
+	language := &scriptModel{steps: []ToolCallContent{scriptCall("typed", `
+		if (await tools.lookup({}) !== '{"count":42}') throw Error("parsed text")
+		if ((await tools.page({})).count !== 42) throw Error("truncated object")
+		const [bad] = await Promise.allSettled([tools.problem({})])
+		if (bad.status !== "rejected") throw Error("resolved text error")
+		return "typed results"
+	`)}}
+	store := &outputFixture{contents: make(map[string]string)}
+	ctx := WithToolLimits(t.Context(), ToolLimits{OutputBytes: 256, Store: store})
+	if _, err := NewAgent(language, WithTools(text, bad, value)).Stream(ctx, AgentStreamCall{Prompt: "inspect"}); err != nil {
+		t.Fatal(err)
+	}
+	scriptResult(t, language.calls[1].Prompt, "typed results")
+	if len(store.contents) == 0 {
+		t.Fatal("large result never paged")
+	}
+}
+
+func TestCodeModeScalarResults(t *testing.T) {
+	for _, tc := range []struct{ schema, content string }{
+		{`{"type":"boolean"}`, "false"},
+		{`{"type":"integer"}`, "42"},
+		{`{"type":["array","null"],"items":{"type":"string"}}`, "null"},
+	} {
+		value, err := scriptValue(NewTextResponse(tc.content), ToolResultContent{}, scriptOutput(json.RawMessage(tc.schema)))
+		if err != nil || string(scriptJSON(value)) != tc.content {
+			t.Errorf("schema %s returned %#v, %v", tc.schema, value, err)
+		}
 	}
 }

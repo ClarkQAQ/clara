@@ -152,7 +152,8 @@ func TestRemoteCancellationAndRecovery(t *testing.T) {
 			if !ok || strings.Count(string(raw), "image/png") != 2 {
 				t.Fatalf("media receipt: %s", raw)
 			}
-			if err != nil || result.IsError || strings.Count(result.Content, "image/png") != 2 || calls.Load() != 2 {
+			if err != nil || result.IsError || result.Content != "" || calls.Load() != 2 ||
+				string(result.Data) != "first" || len(result.AdditionalImages) != 1 || string(result.AdditionalImages[0].Data) != "second" {
 				t.Fatalf("recovery %+v, %v", result, err)
 			}
 		})

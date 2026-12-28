@@ -38,6 +38,9 @@ func TestNativePathsAndSymlinkOperations(t *testing.T) {
 	if err != nil || string(body) != "original" {
 		t.Fatalf("outside read %q %v", body, err)
 	}
+	if tail, err := storage.ReadAt(t.Context(), target, 1, 64<<20+1); err != nil || string(tail) != "riginal" {
+		t.Fatalf("large native range: %q, %v", tail, err)
+	}
 	link := filepath.Join(project, "link.txt")
 	if err := os.Symlink(filepath.FromSlash(target.String()), link); err != nil {
 		t.Fatal(err)

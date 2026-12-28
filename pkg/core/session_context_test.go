@@ -1,6 +1,7 @@
 package core_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -334,5 +335,53 @@ func TestFinalBoundaryPollsEachInputCallbackOnce(t *testing.T) {
 				t.Fatalf("users %q, callbacks %q", users, polled)
 			}
 		})
+	}
+}
+
+func TestLargeInputAndHostStateReachTheNextRevision(t *testing.T) {
+	ctx := t.Context()
+	store := core.NewMemoryStore()
+	session, err := core.NewSession(ctx, core.NewAgent(&checkpointModel{}), store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close(ctx)
+	snapshot := json.RawMessage(`{"body":"` + strings.Repeat("a", 8<<20) + `尾"}`)
+	call := core.AgentStreamCall{
+		Prompt: "large context",
+		CaptureInput: func(context.Context, model.Message) (json.RawMessage, error) {
+			return snapshot, nil
+		},
+		PrepareStep: func(ctx context.Context, step core.PrepareStepFunctionOptions) (context.Context, core.PrepareStepResult, error) {
+			if len(step.Inputs) != 1 || !bytes.Equal(step.Inputs[0].Data, snapshot) {
+				t.Error("missing input snapshot")
+			}
+			return ctx, core.PrepareStepResult{ContextState: snapshot}, nil
+		},
+	}
+	run, err := session.Start(ctx, call)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := run.Wait(ctx); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := store.Load(ctx, session.ID())
+	if err != nil || len(saved.Inputs) != 0 || !bytes.Equal(saved.ContextState, snapshot) {
+		t.Fatalf("lost host context on save: %v", err)
+	}
+
+	large := strings.Repeat("x", 4<<20)
+	if err := session.Emit(ctx, "large", large); err != nil {
+		t.Fatal(err)
+	}
+	var gap *core.GapError
+	if _, err := session.NextEvent(ctx, 0); !errors.As(err, &gap) {
+		t.Fatalf("expected expired cursor, got %v", err)
+	}
+	event, err := session.NextEvent(ctx, gap.Earliest-1)
+	var text string
+	if err != nil || event.Truncated || json.Unmarshal(event.Data, &text) != nil || text != large {
+		t.Fatalf("lost latest event: %v", err)
 	}
 }

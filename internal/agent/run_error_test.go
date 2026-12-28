@@ -52,7 +52,6 @@ func TestRunUnknownFailureOmitsInternalDetails(t *testing.T) {
 	}{
 		{err: errors.New(private), want: "run_failed"},
 		{err: &checkpointError{cause: errors.New(private)}, want: "checkpoint_write_failed"},
-		{err: &checkpointError{cause: errAgentContextLimit}, want: "agent_context_limit"},
 	} {
 		got := runFailureDetail(turn, tc.err)
 		summary, detail := apperror.Decode(got)

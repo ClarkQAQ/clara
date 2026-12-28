@@ -204,6 +204,13 @@ func TestCodeModePromptFollowsGrants(t *testing.T) {
 	}
 }
 
+func TestQuestionsPreferExistingInformation(t *testing.T) {
+	body := prompt.System(prompt.Config{Mode: prompt.Execute, Tools: []core.AgentTool{namedTool("read")}})
+	if !strings.Contains(body, "Answer questions directly when you have enough information") || strings.Contains(body, "Inspect each namespace") {
+		t.Fatal("the prompt should allow a direct answer without probing tools")
+	}
+}
+
 func TestCodeModeDescriptionIndependentOfCatalog(t *testing.T) {
 	var previous string
 	for _, tool := range []string{"read", "mcp__repo__inspect"} {
@@ -213,7 +220,7 @@ func TestCodeModeDescriptionIndependentOfCatalog(t *testing.T) {
 				description = item.Description
 			}
 		}
-		for _, text := range []string{"async function", "return await api(", "await tools.name(args)", "fetch", "timers", "timeout_ms", "max_output_tokens"} {
+		for _, text := range []string{"async function", "return await api(", "arguments or return types", "await tools.name(args)", "fetch", "timers", "timeout_ms", "max_output_tokens"} {
 			if !strings.Contains(description, text) {
 				t.Errorf("codemode omitted %q", text)
 			}

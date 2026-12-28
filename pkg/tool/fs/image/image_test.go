@@ -5,10 +5,26 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"strings"
 	"testing"
 
 	claraimage "clara/pkg/tool/fs/image"
+	"golang.org/x/image/tiff"
 )
+
+func TestImageHeaderWithoutFileExtension(t *testing.T) {
+	var buffer bytes.Buffer
+	if err := tiff.Encode(&buffer, image.NewRGBA(image.Rect(0, 0, 3, 2)), nil); err != nil {
+		t.Fatal(err)
+	}
+	if !claraimage.HasImageHeader(buffer.Bytes()) {
+		t.Fatal("missing TIFF signature")
+	}
+	view, err := claraimage.Normalize(buffer.Bytes(), "scan", claraimage.Options{})
+	if err != nil || view.SourceMIME != "image/tiff" {
+		t.Fatalf("TIFF view: %s, %v", view.SourceMIME, err)
+	}
+}
 
 func TestNormalizeScalesAndPreservesTransparency(t *testing.T) {
 	source := image.NewRGBA(image.Rect(0, 0, 512, 256))
@@ -27,14 +43,31 @@ func TestNormalizeScalesAndPreservesTransparency(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if view.Width > 128 || view.Height > 128 {
-		t.Fatalf("size = %dx%d", view.Width, view.Height)
+	if !strings.Contains(view.Dimensions(), "displayed 128x64, original 512x256") || !strings.Contains(view.Dimensions(), "x*512/128 and y*256/64") {
+		t.Fatal(view.Dimensions())
 	}
 	if view.MIME != "image/png" {
 		t.Fatalf("mime = %s", view.MIME)
 	}
 	if _, err := png.Decode(bytes.NewReader(view.Data)); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestDimensionsAfterByteBudgetAndOrientation(t *testing.T) {
+	var buffer bytes.Buffer
+	if err := png.Encode(&buffer, image.NewRGBA(image.Rect(0, 0, 512, 256))); err != nil {
+		t.Fatal(err)
+	}
+	view, err := claraimage.Normalize(buffer.Bytes(), "test.png", claraimage.Options{
+		MaxEncodedBytes: int64(buffer.Len() / 2), Orientation: 6,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := png.DecodeConfig(bytes.NewReader(view.Data))
+	if err != nil || view.SourceWidth != 256 || view.SourceHeight != 512 || view.Width != got.Width || view.Height != got.Height || view.Height >= 512 {
+		t.Fatalf("note %q, decoded %dx%d, %v", view.Dimensions(), got.Width, got.Height, err)
 	}
 }
 

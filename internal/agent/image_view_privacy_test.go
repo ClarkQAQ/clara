@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"image"
 	"path"
 	"strings"
@@ -95,7 +96,7 @@ func requireImageViewPrivacy(t *testing.T, s *Service, conversation, turn, sourc
 		if err := json.Unmarshal([]byte(row.Body), &activity); err != nil {
 			t.Fatal(err)
 		}
-		if row.Kind == "tool.call" && activity.Name == "image_view" {
+		if row.Kind == "tool.call" && activity.Name == "view" {
 			imageCall = row.ID
 		} else if row.Kind == "tool.result" {
 			results[activity.Call] = true
@@ -109,11 +110,12 @@ func requireImageViewPrivacy(t *testing.T, s *Service, conversation, turn, sourc
 func TestImageViewStopsReplayingAfterAccessOrContentChanges(t *testing.T) {
 	for _, test := range []struct {
 		name  string
+		tool  string
 		setup func(*testing.T) (*Service, string, func() error)
 	}{
-		{"wiki_revoked", imageViewWikiFixture},
-		{"share_revoked", func(t *testing.T) (*Service, string, func() error) { return imageViewSharedFixture(t, false) }},
-		{"share_replaced", func(t *testing.T) (*Service, string, func() error) { return imageViewSharedFixture(t, true) }},
+		{"wiki_revoked", "view", imageViewWikiFixture},
+		{"share_revoked", "codemode", func(t *testing.T) (*Service, string, func() error) { return imageViewSharedFixture(t, false) }},
+		{"share_replaced", "view", func(t *testing.T) (*Service, string, func() error) { return imageViewSharedFixture(t, true) }},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			ctx := t.Context()
@@ -131,11 +133,14 @@ func TestImageViewStopsReplayingAfterAccessOrContentChanges(t *testing.T) {
 			capture.reply = func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
 				switch step {
 				case 1:
-					if !promptTool(call, "image_view") {
-						t.Fatal("vision model was not offered image_view")
+					if !promptTool(call, "view") {
+						t.Fatal("vision model was not offered view")
 					}
 					uri := agentfs.Target{Scheme: "local", Path: source}
-					return knowledgeFixtureCall(t, "image_view", map[string]any{"path": uri.String()}), nil
+					if test.tool == "codemode" {
+						return knowledgeFixtureCall(t, "codemode", map[string]any{"code": fmt.Sprintf("image(await tools.view({path:%q}))", uri.String())}), nil
+					}
+					return knowledgeFixtureCall(t, "view", map[string]any{"path": uri.String()}), nil
 				case 2:
 					parts := imageParts(call.Prompt)
 					if len(parts) != 1 || !strings.HasPrefix(parts[0].MediaType, "image/") || len(parts[0].Data) == 0 {
@@ -151,9 +156,9 @@ func TestImageViewStopsReplayingAfterAccessOrContentChanges(t *testing.T) {
 					if parts := imageParts(call.Prompt); len(parts) != 0 {
 						t.Fatalf("model received %d stale image parts", len(parts))
 					}
-					result := questionTestResults(call)["image_view-fixture"]
+					result := questionTestResults(call)[test.tool+"-fixture"]
 					unavailable, ok := model.AsToolResultOutputType[model.ToolResultOutputContentError](result)
-					if !ok || unavailable.Error == nil || !strings.Contains(unavailable.Error.Error(), "Call image_view again") {
+					if !ok || unavailable.Error == nil || !strings.Contains(unavailable.Error.Error(), "Call view again") {
 						t.Fatalf("model was not told to reopen the unavailable image: %v", result)
 					}
 					return residentTextStream("Image no longer available."), nil

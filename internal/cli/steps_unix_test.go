@@ -14,13 +14,21 @@ import (
 	"time"
 )
 
-func scriptStepsServer(t *testing.T) *atomic.Int32 {
+func scriptStepsServer(t *testing.T, continueStream <-chan struct{}) *atomic.Int32 {
 	t.Helper()
 	var requests atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
 		if requests.Add(1) == 1 {
 			fmt.Fprint(w, "data: "+`{"id":"steps","choices":[{"index":0,"delta":{"reasoning_content":"First thought.\n\nSecond thought.\nFurther detail."}}]}`+"\n\n")
+			if continueStream != nil {
+				w.(http.Flusher).Flush()
+				select {
+				case <-continueStream:
+				case <-r.Context().Done():
+					return
+				}
+			}
 			fmt.Fprint(w, "data: "+`{"id":"steps","choices":[{"index":0,"delta":{"content":"Before the command."}}]}`+"\n\n")
 			code := `await tools.bash({command:"printf 'live%s\\n' FIRST; while [ ! -f gate ]; do sleep 0.04; done; for ((i=1;i<=1100;i++)); do printf 'line%s%04d\\n' - $i; done; printf 'step%s\\n' 1 2 3 4 5 6 7 8 9 10 11",timeout:15}); return "short" + " result"`
 			fmt.Fprintf(w, "data: "+`{"id":"steps","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"script","type":"function","function":{"name":"codemode","arguments":%q}}]},"finish_reason":"tool_calls"}]}`+"\n\ndata: [DONE]\n\n", scriptArguments(code))
@@ -38,15 +46,15 @@ func scriptStepsServer(t *testing.T) *atomic.Int32 {
 }
 
 func TestInlineScriptStepsPTY(t *testing.T) {
-	requests := scriptStepsServer(t)
+	requests := scriptStepsServer(t, nil)
 	cwd := t.TempDir()
 	p := startConfiguredPTY(t, t.TempDir(), "--cwd", cwd, "-c", "tui.expand_steps=true")
 	p.await(t, 0, "Ready")
 	p.send(t, "Check the steps.\r")
 	p.await(t, 0, "liveFIRST")
-	p.await(t, 0, "Second thought.…")
 	mark := len(p.output())
 	p.send(t, "\x0f")
+	p.await(t, mark, "First thought.")
 	p.await(t, mark, "liveFIRST")
 	mark = len(p.output())
 	p.send(t, "\x0f")
@@ -62,12 +70,14 @@ func TestInlineScriptStepsPTY(t *testing.T) {
 	p.await(t, mark, "    bash ")
 	p.await(t, mark, "step11")
 	mark = len(p.output())
-	p.send(t, "/steps\r")
+	p.send(t, "/run\r")
+	p.await(t, mark, "/run steps")
+	p.send(t, "st\t\r")
 	p.await(t, mark, "Script · await tools.bash")
 	p.send(t, "\r")
 	p.await(t, mark, "↳ Script · 1 call")
 	mark = len(p.output())
-	p.send(t, "/output\r")
+	p.send(t, "/run output\r")
 	p.await(t, mark, "Command output")
 	mark = len(p.output())
 	p.send(t, "\r")
@@ -79,7 +89,8 @@ func TestInlineScriptStepsPTY(t *testing.T) {
 }
 
 func TestInlineScriptSteeringInTmux(t *testing.T) {
-	requests := scriptStepsServer(t)
+	continueStream := make(chan struct{})
+	requests := scriptStepsServer(t, continueStream)
 	cwd := t.TempDir()
 	call := startTmux(t, t.TempDir(), "--cwd", cwd, "-c", "tui.expand_steps=true")
 	wait := func(needle string) string {
@@ -96,15 +107,23 @@ func TestInlineScriptSteeringInTmux(t *testing.T) {
 		t.Fatalf("missing %q in %s", needle, screen)
 		return ""
 	}
-	const preview = "First thought.\n  Second thought.…"
 	const full = "First thought.\n\n  Second thought.\n  Further detail."
+	checkHidden := func(screen string) {
+		t.Helper()
+		for _, hidden := range []string{"First thought.", "Second thought.", "Further detail."} {
+			if strings.Contains(screen, hidden) {
+				t.Fatalf("reasoning left in compact transcript:\n%s", screen)
+			}
+		}
+	}
 	checkPreview := func(screen string) {
 		t.Helper()
-		if strings.Count(screen, preview) != 1 || strings.Count(screen, "  └ short result") != 1 ||
+		checkHidden(screen)
+		if strings.Count(screen, "  └ short result") != 1 ||
 			strings.Count(screen, "● Tools(await tools.bash(") != 1 || !strings.Contains(screen, "…)\n  1 call") {
 			t.Fatalf("missing or repeated preview:\n%s", screen)
 		}
-		for _, hidden := range []string{"Further detail.", "Ctrl+O", "┌ Tools", "│ bash ", "    bash ", "liveFIRST", "step11"} {
+		for _, hidden := range []string{"Ctrl+O", "┌ Tools", "│ bash ", "    bash ", "liveFIRST", "step11"} {
 			if strings.Contains(screen, hidden) {
 				t.Fatalf("unexpected %q in preview:\n%s", hidden, screen)
 			}
@@ -112,10 +131,16 @@ func TestInlineScriptSteeringInTmux(t *testing.T) {
 	}
 	wait("Ready")
 	call("send-keys", "-t", "cursor", "Inspect", "Enter")
-	if live := wait("  └ liveFIRST"); !strings.Contains(live, "Tools(await tools.bash(") || strings.Contains(live, "    bash ") || strings.Contains(live, "Ctrl+O") {
+	if live := wait("Further detail."); strings.Contains(live, "First thought.") || strings.Contains(live, "Second thought.") || strings.Contains(live, "Thinking") || strings.Count(live, "(esc to interrupt)") != 1 {
+		t.Fatalf("live reasoning was not limited to the latest line:\n%s", live)
+	}
+	close(continueStream)
+	live := wait("  └ liveFIRST")
+	if !strings.Contains(live, "Tools(await tools.bash(") || strings.Contains(live, "    bash ") || strings.Contains(live, "Ctrl+O") ||
+		strings.Contains(live, "Running Tools") || strings.Count(live, "(esc to interrupt)") != 1 {
 		t.Fatalf("unexpected tool details while running:\n%s", live)
 	}
-	wait("Running Tools")
+	checkHidden(live)
 	call("send-keys", "-t", "cursor", "Steer-here", "Enter")
 	wait("Pending steering")
 	if err := os.WriteFile(filepath.Join(cwd, "gate"), nil, 0600); err != nil {
@@ -127,7 +152,7 @@ func TestInlineScriptSteeringInTmux(t *testing.T) {
 	if strings.Contains(screen, "Pending steering") || strings.Count(screen, "tools.bash") != 1 || strings.Count(screen, "Steer-here") != 1 {
 		t.Fatalf("expanded steps or duplicate steering:\n%s", screen)
 	}
-	for _, part := range []string{preview, "Before the command.", "● Tools(await tools.bash(", "short result", "Steer-here", "All recorded."} {
+	for _, part := range []string{"Before the command.", "● Tools(await tools.bash(", "short result", "Steer-here", "All recorded."} {
 		_, after, found := strings.Cut(screen, part)
 		if !found {
 			t.Fatalf("missing %q after prior content:\n%s", part, screen)

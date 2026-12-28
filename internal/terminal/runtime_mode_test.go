@@ -18,7 +18,7 @@ func TestModelDividersMatchSavedTranscript(t *testing.T) {
 			a.onRunEvent(<-a.events)
 		}
 	}
-	a.submit("/swarm")
+	a.submit("/model swarm")
 	send("first")
 	start := len(a.view.history)
 	a.applySelection(appwire.Selection{Model: "demo", Effort: "low"}, false)
@@ -42,7 +42,7 @@ func TestModelDividersMatchSavedTranscript(t *testing.T) {
 func TestRuntimeCommands(t *testing.T) {
 	a := testApp(t)
 	for _, step := range []struct{ cmd, mode, label string }{
-		{"/swarm", "swarm", "Swarm"}, {"/persistent", "persistent", "Persistent ∞"}, {"/persistent", "", ""}, {"/swarm", "swarm", "Swarm"}, {"/swarm", "", ""},
+		{"/model swarm", "swarm", "Swarm"}, {"/model persistent", "persistent", "Persistent"}, {"/model persistent", "", ""}, {"/model swarm", "swarm", "Swarm"}, {"/model swarm", "", ""},
 	} {
 		a.submit(step.cmd)
 		meta := a.conv.Store.Meta()
@@ -58,7 +58,7 @@ func TestModelCommandSelectsSwarmAndRestoresProviderEffort(t *testing.T) {
 	if err := a.conv.Store.SetSelection("", "demo", "low", "low"); err != nil {
 		t.Fatal(err)
 	}
-	a.submit("/model demo swarm")
+	a.submit("/model set demo swarm")
 	a.handle(key{code: "enter"})
 	if !strings.Contains(a.status(), "demo Swarm") {
 		t.Fatal(a.status())
@@ -67,12 +67,12 @@ func TestModelCommandSelectsSwarmAndRestoresProviderEffort(t *testing.T) {
 	if text := a.view.history[len(a.view.history)-1].Text; !strings.Contains(text, "Agent effort  high") || !strings.Contains(text, "Plan effort  high") {
 		t.Fatal(text)
 	}
-	a.submit("/swarm")
+	a.submit("/model swarm")
 	if !strings.Contains(a.status(), "demo low") {
 		t.Fatal(a.status())
 	}
-	a.submit("/persistent")
-	a.submit("/model demo low")
+	a.submit("/model persistent")
+	a.submit("/model set demo low")
 	a.handle(key{code: "enter"})
 	if meta := a.conv.Store.Meta(); meta.RuntimeMode != "" || meta.Effort != "low" || meta.PlanEffort != "low" {
 		t.Fatalf("ordinary effort did not replace Persistent: %+v", meta)

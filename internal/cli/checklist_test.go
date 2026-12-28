@@ -77,9 +77,12 @@ func TestChecklistPTY(t *testing.T) {
 	if strings.Contains(p.output(), "Implement this plan?") {
 		t.Fatal("plain reply opened approval before conversion")
 	}
-	press("/propose-plan\r", "Proposed Plan", "Implement this plan?")
-	const activity = "💡 Implementing plan"
+	press("/pl\tpro\t\r", "Proposed Plan", "Implement this plan?")
+	const activity = "Implementing plan · "
 	press("\r", "Please implement the plan.", activity, "✓ Inspect files", "Verify changes")
+	if strings.Contains(p.output(), "💡") {
+		t.Fatal("unexpected plan icon")
+	}
 	mark := len(p.output())
 	close(next)
 	p.await(t, mark, "▸ Checklist 1/2")
@@ -89,7 +92,7 @@ func TestChecklistPTY(t *testing.T) {
 	}
 	const latest = "Checklist 2/2 · Version 2/2"
 	const earlier = "Checklist 1/2 · Version 1/2"
-	press("/checklist\r", latest)
+	press("/plan checklist\r", latest)
 	press("\x1b[D", earlier, "◌ Verify changes")
 	press("\x1b[C", latest, "✓ Verify changes")
 	press("\x1b", activity)
@@ -113,6 +116,6 @@ func TestChecklistPTY(t *testing.T) {
 	if replay := p.output()[mark:]; strings.Contains(replay, activity) || strings.Contains(replay, "Implement this plan?") {
 		t.Fatal("resuming a completed plan reopened approval or showed an active plan")
 	}
-	press("/checklist\r", latest)
+	press("/plan checklist\r", latest)
 	press("\x1b[D", earlier, "◌ Verify changes")
 }

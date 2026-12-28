@@ -101,7 +101,7 @@ func TestCloudFirstRunPTY(t *testing.T) {
 	}
 	resp.Body.Close()
 	p.await(t, mark, "no Clara Cloud models available")
-	p.send(t, "/login\r")
+	p.send(t, "/cloud login\r")
 	p.await(t, mark, "Signed in to "+cloud.URL)
 	p.send(t, "/status\r")
 	p.await(t, mark, "Cloud input window  112000")
@@ -111,7 +111,7 @@ func TestCloudFirstRunPTY(t *testing.T) {
 	p.await(t, mark, "Select model · clara-cloud · Clara Cloud · "+strings.TrimPrefix(cloud.URL, "http://"))
 	p.send(t, "\x03")
 	p.await(t, mark, "Ready")
-	p.send(t, "/logout\r")
+	p.send(t, "/cloud logout\r")
 	p.await(t, mark, "Signed out of Clara Cloud")
 	if tokens.Load() != 1 || reads.Load() != 3 || logouts.Load() != 1 || strings.Contains(p.output(), "cloud-fixture") {
 		t.Fatalf("unexpected login flow: tokens=%d, catalogs=%d, sign-outs=%d", tokens.Load(), reads.Load(), logouts.Load())
@@ -176,11 +176,11 @@ id = "deployment"
 	if body, err := os.ReadFile(path); err != nil || string(body) != initial {
 		t.Fatal("canceled selection modified user file", err)
 	}
-	step("/model --provider @clara-cloud test/model:v1 high\r", "Save model selection")
+	step("/model set --provider @clara-cloud test/model:v1 high\r", "Save model selection")
 	step("\x1b[B\r", "User default saved")
 	step("/new\r", "test/model:v1 · @clara-cloud")
 	step("/status\r", "Plan effort  high")
-	step("/model --provider clara-cloud test/model:v1 low\r", "Save model selection")
+	step("/model set --provider clara-cloud test/model:v1 low\r", "Save model selection")
 	step("\r", "test/model:v1 low · clara-cloud")
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -220,13 +220,13 @@ id = "second"
 	}
 	p := startConfiguredPTY(t, home, "--cwd", cwd)
 	p.await(t, 0, "Ready")
-	p.send(t, "/model one low\r")
+	p.send(t, "/model set one low\r")
 	p.await(t, 0, "Set as user default (unavailable)")
 	p.await(t, 0, "user configuration maps this model to another ID")
 	p.send(t, "\r")
 	p.await(t, 0, "one low · gateway")
 	mark := len(p.output())
-	p.send(t, "/model two high\r")
+	p.send(t, "/model set two high\r")
 	p.await(t, mark, "Set as user default")
 	changed := strings.Replace(user, "second", "different", 1)
 	if err := os.WriteFile(path, []byte(changed), 0600); err != nil {

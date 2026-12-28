@@ -132,7 +132,7 @@ func TestEditRejectsInvalidBatchWithoutWriting(t *testing.T) {
 	}
 }
 
-func TestReadSeparatesTextAndImageDiagnostics(t *testing.T) {
+func TestReadRedirectsImagesToView(t *testing.T) {
 	storage := memory.New()
 	files := toolapi.NewFiles(storage)
 	path := "/Capture 1.00\u202fPM.png"
@@ -140,13 +140,34 @@ func TestReadSeparatesTextAndImageDiagnostics(t *testing.T) {
 	if err := png.Encode(&data, image.NewRGBA(image.Rect(0, 0, 2, 1))); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := storage.WriteFile(t.Context(), fs.Path(path), data.Bytes(), fs.WriteOptions{}); err != nil {
-		t.Fatal(err)
+	for _, name := range []fs.Path{fs.Path(path), "/no-extension"} {
+		if _, err := storage.WriteFile(t.Context(), name, data.Bytes(), fs.WriteOptions{}); err != nil {
+			t.Fatal(err)
+		}
 	}
-	imageResult := callTool(t, files.Read(), map[string]string{"path": "/Capture 1.00 PM.png"})
-	if imageResult.Type != "image" || len(imageResult.Data) == 0 || imageResult.MediaType != "image/png" || !strings.Contains(imageResult.ScriptDiagnostic, path) {
-		t.Fatal(imageResult)
+	for _, args := range []map[string]any{
+		{"path": "/Capture 1.00 PM.png"},
+		{"path": "/no-extension", "byte_offset": 12},
+		{"path": "/no-extension", "offset": 2, "limit": 0},
+	} {
+		got := callTool(t, files.Read(), args)
+		if !got.IsError || !strings.Contains(got.Content, "Use view") || len(got.Data) != 0 || got.ScriptValue != nil {
+			t.Fatalf("read(%v): %+v", args, got)
+		}
 	}
+	callTool(t, files.Write(), map[string]string{"path": "/text.png", "content": "BMP header notes"})
+	if got := callTool(t, files.Read(), map[string]string{"path": "/text.png"}); got.ScriptValue != "BMP header notes" {
+		t.Fatalf("misidentified text as an image: %+v", got)
+	}
+	files.ImageOptions.MaxDimension = 1
+	view := callTool(t, files.View(), map[string]string{"path": "file:///Capture%201.00%20PM.png"})
+	if view.IsError || view.MediaType != "image/png" || len(view.Data) == 0 || !strings.Contains(view.Content, path) || !strings.Contains(view.Content, "displayed 1x1, original 2x1") {
+		t.Fatalf("unexpected view output: %s", view.Content)
+	}
+}
+
+func TestReadSeparatesTextAndPagingDiagnostics(t *testing.T) {
+	files := toolapi.NewFiles(memory.New())
 	for _, text := range []string{"", "\ufeffa\nb\nc\n"} {
 		write := callTool(t, files.Write(), map[string]string{"path": "/file", "content": text})
 		if write.IsError {

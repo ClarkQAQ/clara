@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"clara/internal/clipboard"
 	"clara/internal/coding"
 	"clara/internal/setting"
 	session "clara/internal/store/code"
@@ -82,8 +83,8 @@ func TestDraftDefersBlobVerificationUntilSubmit(t *testing.T) {
 	}
 }
 
-func TestImagePasteDraftDeleteAndCapabilityChange(t *testing.T) {
-	a := testApp(t)
+func writeTestImage(t *testing.T, a *app) string {
+	t.Helper()
 	var data bytes.Buffer
 	if err := png.Encode(&data, image.NewRGBA(image.Rect(0, 0, 7, 5))); err != nil {
 		t.Fatal(err)
@@ -92,12 +93,45 @@ func TestImagePasteDraftDeleteAndCapabilityChange(t *testing.T) {
 	if err := os.WriteFile(path, data.Bytes(), 0600); err != nil {
 		t.Fatal(err)
 	}
-	a.editor.replace("Explain this: ")
-	a.handle(key{code: "paste", text: "\"" + path + "\""})
+	return path
+}
+
+func TestPastedImagePathsStayText(t *testing.T) {
+	a := testApp(t)
+	path := writeTestImage(t, a)
+	for _, text := range []string{
+		path, `"` + path + `"`, `two\ words.png`, "file://" + strings.ReplaceAll(path, " ", "%20"),
+		"first.png second.jpg", "missing.webp", "file://%zz",
+	} {
+		a.editor.replace("前后")
+		a.editor.at = len("前")
+		a.handle(key{code: "paste", text: text})
+		if a.attachmentResults != nil || len(a.editor.images) != 0 || len(a.attachments) != 0 ||
+			a.editor.text != "前"+text+"后" || a.editor.at != len("前"+text) || len(a.view.history) != 0 {
+			t.Fatalf("path paste %q changed the draft or started loading: %+v", text, a.editor)
+		}
+	}
+	a.editor.replace("")
+	a.handle(key{code: "paste", text: path})
+	a.handle(key{code: "enter"})
+	finishGoalViewTurn(t, a)
+	turn, err := a.conv.Store.ReadTurn(0)
+	if err != nil || turn.Prompt != path || len(turn.Attachments) != 0 {
+		t.Fatalf("submitted path: %+v, %v", turn, err)
+	}
+}
+
+func TestAttachDraftDeleteAndCapabilityChange(t *testing.T) {
+	a := testApp(t)
+	path := writeTestImage(t, a)
+	a.editor.replace(`/attach "` + path + `"`)
+	a.handle(key{code: "enter"})
 	if a.attachmentResults == nil {
-		t.Fatal("path paste did not start loading")
+		t.Fatal("/attach did not start loading")
 	}
 	a.handle(key{code: "text", text: "after"})
+	a.handle(key{code: "home"})
+	a.handle(key{code: "text", text: "Explain this: "})
 	select {
 	case result := <-a.attachmentResults:
 		a.acceptAttachments(result)
@@ -169,13 +203,27 @@ func TestNoReasoningModelStillHasSelectableDefault(t *testing.T) {
 	}
 }
 
-func TestInvalidClipboardPathKeepsOriginalText(t *testing.T) {
+func TestClipboardOnlyAttachesImageData(t *testing.T) {
 	a := testApp(t)
+	path := writeTestImage(t, a)
+	paste := func(content clipboard.Content) {
+		a.editor.insertPending("")
+		result := attachmentResult{owner: a.conv.Session.ID()}
+		result.paste(t.Context(), a.host.Config.Home, a.host.Config.Images, content)
+		a.acceptAttachments(result)
+	}
 	a.editor.replace("existing ")
-	a.editor.insertPending("")
-	a.acceptAttachments(attachmentResult{owner: a.conv.Session.ID(), fallback: "/missing/image.png", err: errors.New("missing image")})
-	if a.editor.text != "existing /missing/image.png" {
-		t.Fatal("invalid clipboard path was discarded", a.editor.text)
+	paste(clipboard.Content{Text: path})
+	if a.editor.text != "existing "+path || len(a.editor.images) != 0 || len(a.view.history) != 0 {
+		t.Fatal("clipboard path changed the draft", a.editor.text)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	paste(clipboard.Content{Image: data})
+	if a.editor.text != "existing "+path+"[Image #1]" || len(a.attachments) != 1 || a.attachments[0].Filename != "clipboard.png" {
+		t.Fatal("clipboard image not attached", a.editor.text, a.attachments)
 	}
 }
 

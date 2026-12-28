@@ -113,7 +113,7 @@ func TestMixedToolBatchRetainsOrderAndCompleteResults(t *testing.T) {
 		}
 	}
 	data, err := json.Marshal(result.Steps[0].Messages)
-	if err != nil || len(data) >= 48<<20 || strings.Count(string(data), "read_output") != 129 {
+	if err != nil || len(data) >= 2*ToolLimitsFrom(ctx).OutputBytes || strings.Count(string(data), "read_output") != 129 {
 		t.Fatalf("checkpoint %d bytes: %v", len(data), err)
 	}
 }
@@ -168,9 +168,9 @@ func TestAgentPreservesStatusWhenOutputSaveFails(t *testing.T) {
 	}
 }
 
-func TestOriginalOutputSurvivesCheckpointPaging(t *testing.T) {
+func TestOriginalOutputSurvivesBatchPaging(t *testing.T) {
 	store := &outputFixture{contents: map[string]string{}}
-	ctx := WithToolLimits(t.Context(), ToolLimits{OutputBytes: 32, checkpointBytes: 64, Store: store})
+	ctx := WithToolLimits(t.Context(), ToolLimits{OutputBytes: 64, Store: store}.forBatch(2))
 	text := strings.Repeat("检查", 1024)
 	item := model.NewAgentTool("inspect", "Inspect", func(ctx context.Context, _ struct{}, _ model.ToolCall) (model.ToolResponse, error) {
 		return PageToolResult(ctx, model.NewTextResponse(text)), nil
@@ -188,5 +188,26 @@ func TestOriginalOutputSurvivesCheckpointPaging(t *testing.T) {
 		if err != nil || strings.Contains(string(body), "OriginalOutput") || strings.Contains(string(body), text) {
 			t.Fatalf("unexpected serialized output %s: %v", body, err)
 		}
+	}
+}
+
+func TestBatchUsesConfiguredPageSizeAndKeepsReadOutputCursor(t *testing.T) {
+	store := &outputFixture{contents: map[string]string{}}
+	limits := ToolLimits{OutputBytes: 32 << 20, Store: store}.forBatch(2)
+	if limits.OutputBytes != 16<<20 {
+		t.Fatalf("unexpected page size: %d", limits.OutputBytes)
+	}
+	ctx := WithToolLimits(t.Context(), ToolLimits{OutputBytes: 8, Store: store}.forBatch(2))
+	page, err := OutputPage("界界界", "first", 0, ToolLimitsFrom(ctx).OutputBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	item := model.NewAgentTool("read_output", "Read", func(context.Context, struct{}, model.ToolCall) (ToolResponse, error) {
+		return ToolResponse{Content: page, Type: "text", Paged: true}, nil
+	})
+	got := new(agent).dispatchTool(ctx, map[string]AgentTool{"read_output": item}, model.ToolCallContent{ToolName: "read_output", Input: "{}"}, nil, nil)
+	body, ok := model.AsToolResultOutputType[model.ToolResultOutputContentText](got.Result)
+	if !ok || body.Text != page || len(store.contents) != 0 {
+		t.Fatal("a continuation was wrapped in a second continuation")
 	}
 }

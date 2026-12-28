@@ -74,15 +74,16 @@ func TestInputHistoryRetentionAndAttachmentReferences(t *testing.T) {
 		t.Fatal(err)
 	}
 	entries, err := ReadInputHistory(home)
-	if err != nil || len(entries) != 1000 || entries[0].Text != "100" {
+	if err != nil || len(entries) != 1100 || entries[0].Text != "0" {
 		t.Fatal("entry retention failed", len(entries), err)
 	}
 	image := Attachment{Filename: "fixture.png", Hash: strings.Repeat("a", 64)}
-	if err := AppendInputHistory(t.Context(), home, InputHistoryEntry{Text: "[Image #1]", Attachments: []Attachment{image}}); err != nil {
+	prompt := strings.Repeat("x", 4<<20) + "[Image #1]"
+	if err := AppendInputHistory(t.Context(), home, InputHistoryEntry{Text: prompt, Attachments: []Attachment{image}}); err != nil {
 		t.Fatal(err)
 	}
 	entries, err = ReadInputHistory(home)
-	if err != nil || len(entries) != 1000 || entries[999].Attachments[0].Filename != "fixture.png" {
+	if err != nil || len(entries) != 1101 || entries[0].Text != "0" || entries[1100].Text != prompt || entries[1100].Attachments[0].Filename != "fixture.png" {
 		t.Fatal("attachment reference lost", err)
 	}
 }

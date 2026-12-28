@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -107,6 +108,49 @@ func TestScriptOutputReferenceTracksWholeText(t *testing.T) {
 				t.Fatalf("stored=%d metadata=%+v", len(store.contents), meta)
 			}
 			scriptResult(t, provider.calls[1].Prompt, "read_output")
+		})
+	}
+}
+
+func TestScriptImagesFollowPagedText(t *testing.T) {
+	const script = `
+text("甲")
+image({type:"image", data:"iVBORw0KGgo="})
+text("乙".repeat(100))
+image({type:"image", reference:"sealed"})
+text("尾")
+`
+	for _, tc := range []struct {
+		name, options string
+		size          int
+	}{
+		{"bytes", "", 54},
+		{"tokens", "// @options: {\"max_output_tokens\":12}\n", 1024},
+		{"both", "// @options: {\"max_output_tokens\":22}\n", 54},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &outputFixture{contents: map[string]string{}}
+			ctx := WithToolLimits(t.Context(), ToolLimits{Store: store, OutputBytes: tc.size})
+			provider := &scriptModel{steps: []ToolCallContent{scriptCall("script", tc.options+script)}}
+			var output ToolResultContent
+			_, err := NewAgent(provider, WithTools(scriptProbe("lookup"))).Stream(ctx, AgentStreamCall{Prompt: "test", OnToolResult: func(result ToolResultContent) error {
+				output = result
+				return nil
+			}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			media, ok := model.AsToolResultOutputType[model.ToolResultOutputContentMedia](output.Result)
+			meta := ScriptDetails(output.ClientMetadata)
+			if !ok || !slices.Equal(meta.InlineIndices, []int{0}) || !slices.Equal(meta.Images, []string{"sealed"}) ||
+				!strings.Contains(store.contents[meta.OutputRef], strings.Repeat("乙", 100)) {
+				t.Fatalf("lost selected images or full output: %+v", output)
+			}
+			parts := model.SplitImageText(media.Text, meta.ImageOffsets, 2)
+			if !strings.HasSuffix(parts[0], "甲") || parts[0] != media.TextSegments()[0] ||
+				!strings.Contains(parts[1], "乙") || !strings.Contains(parts[2], "read_output") {
+				t.Fatalf("misplaced images in paged result: %q", parts)
+			}
 		})
 	}
 }

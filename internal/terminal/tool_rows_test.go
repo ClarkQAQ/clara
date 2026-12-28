@@ -123,7 +123,7 @@ func TestToolRowsKeepDurationTogether(t *testing.T) {
 }
 
 func TestToolRowsLimitCommandAndOutputPreviews(t *testing.T) {
-	for _, name := range []string{"bash", "exec_command", "read", "edit", "write", "grep"} {
+	for _, name := range []string{"bash", "exec_command", "read", "view", "edit", "write", "grep"} {
 		tool := session.ToolActivity{
 			Name: name, Status: "succeeded", DurationMS: 142,
 			Detail: "demo --flag " + strings.Repeat("长路径📁/", 18) + "end",

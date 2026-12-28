@@ -171,7 +171,7 @@ func fixtureToolCall(id, name, input string) model.StreamPart {
 	switch name {
 	case "codemode", "handoff":
 		call = model.ToolCallContent{ToolCallID: id, ToolName: name, Input: input}
-	case imageViewToolName, pdfPageToolName:
+	case pdfPageToolName:
 		call = demoScriptCall(id, fmt.Sprintf("const view = await tools[%q](%s); image(view); text(view.text)", name, input))
 	default:
 		call = demoToolCall(id, name, input)

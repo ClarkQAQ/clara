@@ -413,6 +413,41 @@ image(second)
 	}
 }
 
+func TestImageOffsetsSurvivePreviewAndReplay(t *testing.T) {
+	var journal Journal
+	const script = `// @options: {"max_output_tokens":12}
+const pic = {type:"image", data:"iVBORw0KGgo="}
+image({type:"image", reference:"first"})
+text("甲")
+image(pic)
+text("中".repeat(80))
+image([pic, {type:"image", reference:"middle"}])
+text("乙")
+image({type:"image", reference:"last"})
+`
+	result, err := Run(t.Context(), Options{Code: script, Journal: &journal})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, output := range []struct {
+		text    string
+		offsets []int
+	}{
+		{result.Text, result.ImageOffsets},
+		{result.Preview, result.PreviewImageOffsets},
+	} {
+		want := []int{0, strings.Index(output.text, "甲") + len("甲"), strings.Index(output.text, "\n==> text 3/3"), len(output.text)}
+		if !reflect.DeepEqual(output.offsets, want) || len(result.Images) != len(want) {
+			t.Fatalf("offsets %v, want %v in %q", output.offsets, want, output.text)
+		}
+	}
+	restored, err := Run(t.Context(), Options{Journal: checkpoint(t, &journal)})
+	if err != nil || !reflect.DeepEqual(restored.ImageOffsets, result.ImageOffsets) ||
+		!reflect.DeepEqual(restored.PreviewImageOffsets, result.PreviewImageOffsets) {
+		t.Fatalf("replayed positions: %+v, %v", restored, err)
+	}
+}
+
 func TestOrderedFinalToolSurvivesResume(t *testing.T) {
 	interrupted := errors.New("checkpoint")
 	var saved *Journal
@@ -446,5 +481,35 @@ func TestOrderedFinalToolSurvivesResume(t *testing.T) {
 	got, err := Run(t.Context(), Options{Journal: saved, Call: opts.Call})
 	if err != nil || !got.Stopped || reads.Load() != 1 || reports.Load() != 2 || !got.Calls[2].Stopped || got.Calls[3].Status != "cancelled" {
 		t.Fatalf("read=%d reports=%d result=%+v err=%v", reads.Load(), reports.Load(), got, err)
+	}
+}
+
+func TestImageOutputChannels(t *testing.T) {
+	const data = "iVBORw0KGgo="
+	const setup = `const pic={type:"image",data:"iVBORw0KGgo=",mimeType:"image/png",note:"scan"}
+const ref={type:"image",reference:"sealed-value",text:"opened"}
+const url="data:image/png;base64,"+pic.data
+`
+	inline := Image{Data: data, MimeType: "image/png", Note: "scan"}
+	cloud := Image{Reference: "sealed-value"}
+	for _, tc := range []struct {
+		code string
+		want []Image
+		text string
+	}{
+		{`return pic`, []Image{inline}, ""},
+		{`return ref`, []Image{cloud}, ""},
+		{`return {image_url:url}`, []Image{{Data: data, MimeType: "image/png"}}, ""},
+		{`image([pic,ref,url,{...pic,note:"duplicate"}])`, []Image{inline, cloud}, ""},
+		{`return {content:[{type:"text",text:"summary"},pic,ref,pic]}`, []Image{inline, cloud}, "summary"},
+		{`image(ref); text(pic.note); image(pic); return pic`, []Image{cloud, inline}, "scan"},
+		{`console.log(pic,ref); text({inner:[pic,ref,url]})`, nil, "image(block)"},
+		{`store("pic",pic); return load("pic")`, []Image{inline}, ""},
+		{`return {type:"image",title:"metadata only"}`, nil, "metadata only"},
+	} {
+		got, err := Run(t.Context(), Options{Code: setup + tc.code})
+		if err != nil || !reflect.DeepEqual(got.Images, tc.want) || !strings.Contains(got.Text, tc.text) || strings.Contains(got.Text, data) || strings.Contains(got.Text, "sealed-value") {
+			t.Errorf("%s: %v, images=%+v output=%q", tc.code, err, got.Images, got.Text)
+		}
 	}
 }

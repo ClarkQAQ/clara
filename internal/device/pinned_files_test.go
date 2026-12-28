@@ -44,6 +44,9 @@ func TestSFTPLearnsBothHostFingerprintsThroughJump(t *testing.T) {
 	if err != nil || string(data) != "remote plan fixture" {
 		t.Fatalf("read through SFTP route: %q, %v", data, err)
 	}
+	if tail, err := files.ReadAt(ctx, corefs.Path(name), 7, 64<<20+1); err != nil || string(tail) != "plan fixture" {
+		t.Fatalf("large SFTP range: %q, %v", tail, err)
+	}
 	assertHostFingerprint(t, service, "one", jump.Alias, jumpPin)
 	assertHostFingerprint(t, service, "one", target.Alias, targetPin)
 	if _, _, err := service.Files(ctx, "two", target.Alias); !ent.IsNotFound(err) {

@@ -108,3 +108,17 @@ func TestQueueDeliveryRollback(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestMemoryStoreKeepsAllSessions(t *testing.T) {
+	store := NewMemoryStore()
+	for i := range 1025 {
+		if err := store.Save(t.Context(), State{ID: fmt.Sprint(i), Revision: 1}); err != nil {
+			t.Fatalf("session %d: %v", i, err)
+		}
+	}
+	for _, id := range []string{"0", "1024"} {
+		if state, err := store.Load(t.Context(), id); err != nil || state.ID != id {
+			t.Fatalf("missing session %s: %v", id, err)
+		}
+	}
+}

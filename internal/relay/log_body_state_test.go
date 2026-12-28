@@ -59,14 +59,14 @@ func TestRequestLogBodyMissingReasons(t *testing.T) {
 			assertRequestBody(t, service.logs, seq, "output", requestlog.StateSaved, out.Body.String())
 		})
 	}
-	t.Run("finished stream without final JSON", func(t *testing.T) {
+	t.Run("marker without terminal event", func(t *testing.T) {
 		const input = `{"model":"fixture","input":"hello","stream":true}`
 		out, seq := execute(t, strings.NewReader(input))
-		if out.Code != http.StatusOK || out.Body.String() != "data: [DONE]\n\n" {
-			t.Fatalf("HTTP response = %d %q, want unmodified event stream", out.Code, out.Body.Bytes())
+		if out.Code != http.StatusBadGateway || !json.Valid(out.Body.Bytes()) {
+			t.Fatalf("HTTP response = %d %q, want an interruption error", out.Code, out.Body.Bytes())
 		}
 		assertRequestBody(t, service.logs, seq, "input", requestlog.StateSaved, input)
-		assertRequestBody(t, service.logs, seq, "output", requestlog.StateNoFinal, "")
+		assertRequestBody(t, service.logs, seq, "output", requestlog.StateSaved, out.Body.String())
 	})
 	for _, tt := range []struct{ event, body string }{
 		{"incomplete", `{"incomplete_details":{"reason":"max_output_tokens"},"output":[],"status":"incomplete"}`},

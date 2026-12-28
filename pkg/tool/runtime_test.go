@@ -224,7 +224,7 @@ func TestCodeModeVerificationRequiresSuccessfulReport(t *testing.T) {
 			}, nil)
 			r := Runtime{Mode: core.Persistent, State: &RuntimeState{}, Tasks: scope}
 			got, err := r.verify(t.Context(), "inspect")
-			if got != tc.want || (err == nil) != tc.want.valid() || calls != max(1, len(tc.scripts)) || submissions != len(tc.scripts) {
+			if got != tc.want || (err == nil) != (tc.want.validate() == nil) || calls != max(1, len(tc.scripts)) || submissions != len(tc.scripts) {
 				t.Fatalf("got %+v, err=%v, calls=%d, submissions=%d", got, err, calls, submissions)
 			}
 		})

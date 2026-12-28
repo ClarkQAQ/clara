@@ -11,6 +11,42 @@ import (
 	"time"
 )
 
+func TestSubmittedHighlightsAndPathPastePTY(t *testing.T) {
+	home, cwd := t.TempDir(), t.TempDir()
+	skill := filepath.Join(cwd, ".agents", "skills", "git-commit")
+	if err := os.MkdirAll(skill, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(skill, "SKILL.md"), []byte("---\nname: git-commit\ndescription: Commit changes\n---\nReview first."), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cwd, "test image.png"), imagePNG(t), 0600); err != nil {
+		t.Fatal(err)
+	}
+	p := startPTY(t, home, cwd, "-c", "tui.color=always")
+	p.await(t, 0, "Ready")
+	p.send(t, "/attach \"test image.png\"\r")
+	const marker = "\x1b[36m[Image #1]\x1b[0m"
+	p.await(t, 0, marker)
+	p.send(t, " $git\t\x1b[200~\"test image.png\"\x1b[201~")
+	const styled = marker + " \x1b[36m$git-commit\x1b[0m \"test image.png\""
+	p.await(t, 0, styled)
+	mark := len(p.output())
+	p.send(t, "\r")
+	p.await(t, mark, styled+"\r\n")
+	p.await(t, mark, `Demo response: [Image #1] $git-commit "test image.png"`)
+	p.await(t, strings.LastIndex(p.output(), "Demo response:"), "Ready")
+
+	mark = len(p.output())
+	p.send(t, "/new\r")
+	p.await(t, mark, "New conversation · session_")
+	p.send(t, "/resume\r")
+	p.await(t, mark, "Resume a conversation")
+	mark = len(p.output())
+	p.send(t, "\r")
+	p.await(t, mark, styled+"\r\n")
+}
+
 func TestAttachmentCardsAndConfigOverridesInTmux(t *testing.T) {
 	home, cwd := t.TempDir(), t.TempDir()
 	path := filepath.Join(cwd, "test image.png")

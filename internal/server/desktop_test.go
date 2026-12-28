@@ -430,6 +430,11 @@ func checkDesktopFiles(t *testing.T, ctx context.Context, files corefs.FS, root 
 	if rows, err := files.ReadDir(ctx, folder); err != nil || len(rows) != 1 || rows[0].Path != name || rows[0].Size != int64(len(data)) {
 		t.Fatalf("listing %v %v", rows, err)
 	}
+	for _, limit := range []int64{0, 64<<20 + 1} {
+		if got, err := files.ReadFile(ctx, name, limit); err != nil || !bytes.Equal(got, data) {
+			t.Fatalf("read file with limit %d: %d bytes, %v", limit, len(got), err)
+		}
+	}
 	if got, err := files.ReadAt(ctx, name, 2, appwire.DesktopChunkSize+1); err != nil || !bytes.Equal(got, data[2:appwire.DesktopChunkSize+3]) {
 		t.Fatalf("read range %d %v", len(got), err)
 	}

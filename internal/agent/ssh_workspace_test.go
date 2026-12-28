@@ -303,7 +303,7 @@ func TestTopLevelAgentSSHWorkspace(t *testing.T) {
 			switch step {
 			case 1:
 				if !promptTool(call, imageViewToolName) {
-					t.Fatal("planning did not advertise image_view")
+					t.Fatal("planning did not advertise view")
 				}
 				return knowledgeFixtureCall(t, imageViewToolName, map[string]any{"path": remote("foreign", name)}), nil
 			case 2:

@@ -126,13 +126,18 @@ func TestStepDetailsSurviveCompletionAndSteering(t *testing.T) {
 	a.view.message("user", "Delivered steering")
 	a.view.rebuild()
 	screen = stripStyles(a.view.buf.String())
-	if strings.Count(screen, "Checking files") != 1 || strings.Count(screen, "Tools") != 1 || !strings.Contains(screen, "└ bash · failed") || !strings.Contains(screen, "Delivered steering") {
+	if strings.Contains(screen, "Checking files") || strings.Count(screen, "Tools") != 1 || !strings.Contains(screen, "└ bash · failed") || !strings.Contains(screen, "Delivered steering") {
 		t.Fatalf("settled steps: %q", screen)
 	}
+	a.chooseSteps()
+	if a.picker == nil || !strings.Contains(a.picker.items[0].label, "Tools") || strings.Contains(a.picker.items[0].label, "Checking files") {
+		t.Fatal("hidden reasoning replaced the tool title in /run steps")
+	}
+	a.picker = nil
 	a.toggleSteps("cmd")
 	a.view.rebuild()
 	screen = stripStyles(a.view.buf.String())
-	if !strings.Contains(screen, "↳ Ran 1 script, 1 command · 1 failed · 3 steps · 3.0s ▸") ||
+	if !strings.Contains(screen, "↳ Ran 1 script, 1 command · 1 failed · 2 steps · 3.0s ▸") ||
 		strings.Count(screen, "▸") != 1 || strings.Contains(screen, "nested text") || !strings.Contains(screen, "Delivered steering") {
 		t.Fatalf("manual fold: %q", screen)
 	}

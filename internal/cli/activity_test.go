@@ -52,8 +52,14 @@ func TestInlineToolActivityAndRetry(t *testing.T) {
 	p.send(t, "Check the command.\r")
 	p.await(t, mark, "Reconnecting… 1/3")
 	p.await(t, mark, "I will check the command.")
-	p.await(t, mark, "Running Bash")
+	p.await(t, mark, "Bash(printf")
 	p.await(t, mark, "└ tool preview")
+	live := p.output()[mark:]
+	_, bash, found := strings.Cut(live, "Bash(printf")
+	heading, _, _ := strings.Cut(bash, "\r")
+	if !found || !strings.Contains(heading, "(esc to interrupt)") || strings.Contains(live, "Running Bash") {
+		t.Fatalf("unexpected Bash activity: %q", live)
+	}
 	p.send(t, "\x0f")
 	if err := pty.Setsize(p.file, &pty.Winsize{Rows: 18, Cols: 77}); err != nil {
 		t.Fatal(err)

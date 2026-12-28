@@ -114,6 +114,7 @@ func TestStreamTimingStartsWithDeliveredContent(t *testing.T) {
 		{`{"choices":[{"delta":{},"finish_reason":"stop"}]}`, false},
 	} {
 		out := newAttemptWriter(httptest.NewRecorder(), "test")
+		out.chat = strings.HasPrefix(tc.frame, `{"choices":`)
 		out.Header().Set("Content-Type", "text/event-stream")
 		var output bool
 		out.chunk = func() { output = true }

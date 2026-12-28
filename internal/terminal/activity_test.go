@@ -58,6 +58,64 @@ func TestToolGroupUpdatesInPlaceAndCommitsOnce(t *testing.T) {
 	}
 }
 
+func TestLiveToolSharesInterruptHint(t *testing.T) {
+	a := testApp(t)
+	a.run = &core.Run{ID: "run"}
+	a.view.color = true
+	a.host.Config.TUI.Keymap = map[string]map[string]string{"composer": {"cancel": "ctrl-x"}}
+	start := time.Now().Add(-time.Second)
+	first := session.NewToolActivity(model.ToolCallContent{ToolCallID: "read", ToolName: "read", Input: `{"path":"file.go"}`}, start)
+	last := session.NewToolActivity(model.ToolCallContent{ToolCallID: "shell", ToolName: "bash", Input: `{"command":"sleep 15 && echo waited"}`}, start)
+	last.Output = "live output"
+	a.onToolActivity(first)
+	a.onToolActivity(last)
+	screen := func() string { return stripStyles(strings.Join(a.pane().rows, "\n")) }
+	for _, expanded := range []bool{false, true} {
+		a.view.outputsExpanded = expanded
+		live := screen()
+		if strings.Count(live, "to interrupt)") != 1 || !strings.Contains(live, "s (ctrl+x to interrupt)\n  └ live output") || strings.Contains(live, "Running ") {
+			t.Fatalf("expanded=%v, unexpected parallel activity:\n%s", expanded, live)
+		}
+	}
+	a.view.outputsExpanded = false
+	a.host.Config.TUI.ShowTooltips = new(false)
+	if live := screen(); strings.Contains(live, "to interrupt") || strings.Contains(live, "Running ") {
+		t.Fatalf("hidden tooltip left an extra activity:\n%s", live)
+	}
+	a.host.Config.TUI.ShowTooltips = nil
+	last.Status = "succeeded"
+	a.onToolActivity(last)
+	if live := screen(); strings.Count(live, "to interrupt)") != 1 || !strings.Contains(strings.Split(live, "\n")[0], "(ctrl+x to interrupt)") {
+		t.Fatalf("hint did not move to the remaining call:\n%s", live)
+	}
+	first.Status = "succeeded"
+	a.onToolActivity(first)
+	if history := stripStyles(a.view.buf.String()); strings.Contains(history, "to interrupt") || !strings.Contains(history, "Bash(") {
+		t.Fatalf("unexpected committed activity:\n%s", history)
+	}
+}
+
+func TestLiveToolHintWithinWidth(t *testing.T) {
+	now := time.Unix(70, 0)
+	for _, name := range []string{"bash", "codemode"} {
+		command := strings.Repeat("echo 检查 && ", 25)
+		group := []session.ToolActivity{{Name: name, Status: "running", CallID: name, Started: now.Add(-time.Second), Detail: command, Arguments: command}}
+		for _, width := range []int{1, 4, 16, 26, 48, 80} {
+			p := painter{width: width, color: true}
+			rows, active := p.toolGroupRows(group, now, " (esc to interrupt)")
+			live := stripStyles(strings.Join(rows, "\n"))
+			if !active || width >= 48 && strings.Count(live, "1.0s (esc to interrupt)") != 1 {
+				t.Fatalf("%s, width %d: %q", name, width, live)
+			}
+			for _, row := range rows {
+				if widthOf(stripStyles(row)) > width {
+					t.Fatalf("%s, width %d: overflowed %q", name, width, row)
+				}
+			}
+		}
+	}
+}
+
 func TestSkillToolActivity(t *testing.T) {
 	a := testApp(t)
 	a.run = &core.Run{ID: "run"}
@@ -72,8 +130,8 @@ func TestSkillToolActivity(t *testing.T) {
 	if !strings.Contains(rows, "Skill(git-commit)") {
 		t.Fatalf("running tool rows %q", rows)
 	}
-	summary := stripStyles(strings.Join(a.activityRows(now), "\n"))
-	if !strings.Contains(summary, "Running Skill (") {
+	summary := stripStyles(strings.Join(a.pane().rows, "\n"))
+	if !strings.Contains(summary, "Skill(git-commit)") || strings.Contains(summary, "Running Skill") || strings.Count(summary, "(esc to interrupt)") != 1 {
 		t.Fatalf("running tool summary %q", summary)
 	}
 	activity.Status = "succeeded"
@@ -157,8 +215,8 @@ func TestStandardToolActivityLabels(t *testing.T) {
 		t.Run(test.tool, func(t *testing.T) {
 			activity := session.NewToolActivity(model.ToolCallContent{ToolName: test.tool, Input: test.input}, now)
 			a.toolGroup = []session.ToolActivity{activity}
-			summary := stripStyles(strings.Join(a.activityRows(now), "\n"))
-			if !strings.Contains(summary, "Running "+test.title+" (") {
+			summary := stripStyles(strings.Join(a.pane().rows, "\n"))
+			if !strings.Contains(summary, test.title+"(") || strings.Contains(summary, "Running "+test.title) || strings.Count(summary, "(esc to interrupt)") != 1 {
 				t.Fatalf("running tool summary %q", summary)
 			}
 			activity.Status = "succeeded"
@@ -192,9 +250,14 @@ func TestActivityHintRetryAndPublicSummary(t *testing.T) {
 	summary := model.StreamPart{ID: "reasoning", ProviderMetadata: model.ProviderMetadata{ReasoningSummary: []string{"**Inspecting the workspace**\nCheck the project layout."}}}
 	body, _ = json.Marshal(summary)
 	a.onRunEvent(runEvent{event: core.Event{Kind: "reasoning_delta", Data: body}})
-	rows = strings.Join(a.activityRows(now), "\n")
-	if a.activity.retry != nil || !strings.Contains(rows, "Inspecting the workspace") {
+	rows = strings.Join(a.pane().rows, "\n")
+	if a.activity.retry != nil || strings.Count(rows, "Check the project layout.") != 1 || strings.Contains(rows, "Inspecting the workspace") {
 		t.Fatalf("summary did not restore activity: %q", rows)
+	}
+	a.onRunEvent(runEvent{event: core.Event{Kind: "reasoning_end", Data: body}})
+	a.onRunEvent(runEvent{event: core.Event{Kind: "reasoning_end", Data: body}})
+	if rows = strings.Join(a.pane().rows, "\n"); strings.Contains(rows, "Check the project layout.") {
+		t.Fatalf("summary remained after the stream ended: %q", rows)
 	}
 	if elapsedCompact(2*time.Hour+3*time.Minute+4*time.Second) != "2h 03m 04s" {
 		t.Fatal("elapsed time format differs")

@@ -84,11 +84,11 @@ return await tools.clara__terminal__open({name:"watch",command:"printf '%s%s\\n'
 		return strings.Contains(text, "2 terminal windows · /terminal to view") && strings.Contains(text, "Ready")
 	})
 	checkCursor()
-	send("/ps")
+	send("/terminal list")
 	await("agent windows", func(text string) bool {
 		return strings.Contains(text, "#1 build · running") && strings.Contains(text, "#2 watch · running") && strings.Contains(text, "agent")
 	})
-	send("/terminal build")
+	send("/terminal attach build")
 	await("attached to agent", func(text string) bool {
 		return strings.Contains(text, "Ctrl+] detach") && strings.Contains(text, "first-marker")
 	})
@@ -107,7 +107,10 @@ return await tools.clara__terminal__open({name:"watch",command:"printf '%s%s\\n'
 		t.Fatalf("terminal interaction started an Agent turn: %d", requests.Load())
 	}
 	send("wait for second background probe")
-	await("waiting", func(text string) bool { return requests.Load() == 3 && strings.Contains(text, "Running") })
+	await("waiting", func(text string) bool {
+		return requests.Load() == 3 && strings.Contains(text, "Tools(return await tools.clara__terminal__read(") &&
+			strings.Count(text, "(esc to interrupt)") == 1 && !strings.Contains(text, "Running Tools")
+	})
 	call("send-keys", "-t", "cursor", "Escape")
 	await("Esc retains windows", func(text string) bool {
 		return strings.Contains(text, "2 terminal windows") && strings.Contains(text, "Ready")
@@ -119,9 +122,9 @@ return await tools.clara__terminal__open({name:"watch",command:"printf '%s%s\\n'
 	await("one window", func(text string) bool {
 		return strings.Contains(text, "Closed terminal #2") && strings.Contains(text, "1 terminal window")
 	})
-	send("/terminal close build")
+	send("/terminal close-all")
 	await("closed", func(text string) bool {
-		return strings.Contains(text, "Closed terminal #1") && !strings.Contains(text, "/terminal to view")
+		return strings.Contains(text, "Terminal windows stopped") && !strings.Contains(text, "/terminal to view")
 	})
 	checkCursor()
 	send("/terminal")

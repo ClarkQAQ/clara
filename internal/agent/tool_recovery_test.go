@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"clara/ent/cloud/run"
-	"clara/pkg/core"
 	"clara/pkg/model"
 	"clara/pkg/tool"
 )
@@ -248,7 +247,7 @@ func TestStoppedParallelReadResultsDoNotRequireConfirmation(t *testing.T) {
 	}
 }
 
-func TestStoppedToolRecoveryDropsOversizeExchangeAsUnit(t *testing.T) {
+func TestStoppedToolRecoveryKeepsLargeExchangeAndPromptWindow(t *testing.T) {
 	s := testService(t)
 	ctx := t.Context()
 	chat, err := s.Create(ctx, "one", "", false)
@@ -264,15 +263,10 @@ func TestStoppedToolRecoveryDropsOversizeExchangeAsUnit(t *testing.T) {
 	if _, err := s.receive(ctx, j, state); err != nil {
 		t.Fatal(err)
 	}
-	call := model.ToolCallPart{ToolCallID: "oversize", ToolName: "bash", Input: "{}"}
+	call := model.ToolCallPart{ToolCallID: "oversize", ToolName: "bash", Input: `{"command":"` + strings.Repeat("x", 48<<20) + `"}`}
+	state.PromptWindow = []byte(`{"Version":2,"Entries":[],"RequestSignature":"` + strings.Repeat("y", 8<<20) + `"}`)
 	state.Staged = []model.Message{{Role: model.MessageRoleAssistant, Content: []model.MessagePart{call}}}
 	state.Effects = map[string]bool{call.ToolCallID: true}
-	_, raw, err := marshalCheckpoint(state)
-	if err != nil {
-		t.Fatal(err)
-	}
-	call.Input = `{"command":"` + strings.Repeat("x", core.MaxStateBytes-len(raw)-32) + `"}`
-	state.Staged[0].Content[0] = call
 	if err := s.save(ctx, j, state); err != nil {
 		t.Fatal(err)
 	}
@@ -290,12 +284,16 @@ func TestStoppedToolRecoveryDropsOversizeExchangeAsUnit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(recovered.Staged) != 0 || len(recovered.History) != len(state.History) {
-		t.Fatalf("partial staged exchange survived: %d staged, %d history", len(recovered.Staged), len(recovered.History))
+	if len(recovered.Staged) != 0 || len(recovered.History) != len(state.History)+2 || !bytes.Equal(recovered.PromptWindow, state.PromptWindow) {
+		t.Fatalf("incomplete recovery: %d staged, %d history, %d window bytes", len(recovered.Staged), len(recovered.History), len(recovered.PromptWindow))
 	}
-	calls, ids, _ := recoveredToolExchange(t, recovered.History)
-	if len(calls) != 0 || len(ids) != 0 || recovered.History[0].Role != model.MessageRoleUser {
-		t.Fatalf("committed history was not preserved: calls %v, results %v", calls, ids)
+	calls, ids, results := recoveredToolExchange(t, recovered.History)
+	if !slices.Equal(calls, []string{call.ToolCallID}) || !slices.Equal(ids, calls) || results[call.ToolCallID] != toolOutcomeUnknown {
+		t.Fatalf("lost interrupted call: %v, %v, %v", calls, ids, results)
+	}
+	got, ok := model.AsMessagePart[model.ToolCallPart](recovered.History[len(state.History)].Content[0])
+	if !ok || got.Input != call.Input {
+		t.Fatal("recovered tool arguments changed")
 	}
 }
 

@@ -64,7 +64,7 @@ func TestResidentFindsViewsAndForwardsHistoricalImage(t *testing.T) {
 				t.Fatalf("historical picture search = %+v", result)
 			}
 			input.Attachments = []SendAttachment{{Path: page.Hits[0].Path, Type: wire.AttachmentFile}}
-			return knowledgeFixtureCall(t, "image_view", map[string]any{"path": page.Hits[0].Path}), nil
+			return knowledgeFixtureCall(t, "view", map[string]any{"path": page.Hits[0].Path}), nil
 		case 3:
 			pictures := imageParts(call.Prompt)
 			if len(pictures) != 1 {

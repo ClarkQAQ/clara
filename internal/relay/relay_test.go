@@ -336,7 +336,6 @@ func TestCoreRelayContinuationAndAgentTransport(t *testing.T) {
 			texts := []string{developerPrompt, contextText, userText}
 			if r.URL.Path == "/v1/chat/completions" {
 				body = input.Messages
-				roles[0] = "system"
 			}
 			if input.Instructions != nil {
 				t.Errorf("%s unexpectedly sent top-level instructions %s", r.URL.Path, input.Instructions)
@@ -383,7 +382,11 @@ func TestCoreRelayContinuationAndAgentTransport(t *testing.T) {
 			return
 		}
 		if r.URL.Path == "/v1/responses/compact" {
-			w.WriteHeader(404)
+			if string(input.Input) == `"unsupported"` {
+				w.WriteHeader(404)
+				return
+			}
+			_, _ = io.WriteString(w, `{"object":"response.compaction","output":[{"type":"compaction","encrypted_content":"opaque"}]}`)
 			return
 		}
 		if input.Model != "target" && input.Model != "replacement" {
@@ -459,8 +462,13 @@ func TestCoreRelayContinuationAndAgentTransport(t *testing.T) {
 	compact := waitRequestLog(t, ctx, service.logs, func(e requestlog.Entry) bool { return e.Alias == "fixture" })
 	var compactAttempts []requestlog.Attempt
 	if err := json.Unmarshal(compact.Attempts, &compactAttempts); err != nil || len(compactAttempts) != 1 ||
-		len(compactAttempts[0].Errors) != 1 || compactAttempts[0].Errors[0].Status != 404 || compact.State != "succeeded" {
-		t.Fatalf("compact fallback: %s %v", compact.Attempts, err)
+		len(compactAttempts[0].Errors) != 0 || compact.State != "succeeded" {
+		t.Fatalf("native compact: %s %v", compact.Attempts, err)
+	}
+	for _, alias := range []string{"fixture", "completions-only"} {
+		if out := send("one", "/v1/responses/compact", `{"model":"`+alias+`","input":"unsupported"}`); out.Code != 400 || !strings.Contains(out.Body.String(), "conversion_error") {
+			t.Fatalf("unsupported compact: %d %s", out.Code, out.Body)
+		}
 	}
 	if out := send("one", "/v1/responses", `{"model":"fixture","input":"public explicit input","instructions":`+strconv.Quote(explicitInstructions)+`}`); out.Code != 200 {
 		t.Fatalf("explicit public instructions: %d %s", out.Code, out.Body)

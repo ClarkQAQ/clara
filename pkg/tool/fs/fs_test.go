@@ -104,6 +104,16 @@ func testProvider(t *testing.T, storage clarafs.FS, root clarafs.Path, writable 
 	if err != nil || string(offset) != "world" {
 		t.Fatalf("readAt = %q, %v", offset, err)
 	}
+	for _, limit := range []int64{0, 64<<20 + 1} {
+		body, err := storage.ReadFile(ctx, file, limit)
+		if err != nil || string(body) != "hello\nworld\n" {
+			t.Fatalf("read file with limit %d: %q, %v", limit, body, err)
+		}
+	}
+	tail, err := storage.ReadAt(ctx, file, 6, 64<<20+1)
+	if err != nil || string(tail) != "world\n" {
+		t.Fatalf("large range: %q, %v", tail, err)
+	}
 	dir := file.Dir()
 	entries, err := storage.ReadDir(ctx, dir)
 	if err != nil || len(entries) != 1 || entries[0].Name != "hello.txt" {
@@ -127,6 +137,39 @@ func testProvider(t *testing.T, storage clarafs.FS, root clarafs.Path, writable 
 	}
 	if _, err := storage.ReadFile(ctx, copied, 1024); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestWholeFileOperationsKeepTheTail(t *testing.T) {
+	ctx := t.Context()
+	storage := memory.New()
+	service := clarafs.New(storage)
+	nested := clarafs.Path(strings.Repeat("/dir", 65) + "/file")
+	if _, err := service.Create(ctx, "/src"+nested, []byte(strings.Repeat("x", 16<<20)+"tail"), 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Replace(ctx, "/src"+nested, "tail", "last", false); err != nil {
+		t.Fatal(err)
+	}
+	if walk, err := service.Walk(ctx, "/src", clarafs.WalkOptions{MaxDepth: 64}); err != nil || !walk.Truncated {
+		t.Fatalf("explicit depth: %v, %v", walk.Truncated, err)
+	}
+	if err := service.Copy(ctx, "/src", "/dst"); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := storage.ReadAt(ctx, "/dst"+nested, 16<<20, 4); err != nil || string(data) != "last" {
+		t.Fatalf("lost tail after replacement and copy: %q, %v", data, err)
+	}
+	body := make([]byte, 64<<20+1)
+	body[len(body)-1] = 1
+	if _, err := service.Create(ctx, "/large", body, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.CopyFile(ctx, "/large", "/copy"); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := storage.ReadAt(ctx, "/copy", 64<<20, 1); err != nil || len(data) != 1 || data[0] != 1 {
+		t.Fatalf("lost tail of large copy: %v, %v", data, err)
 	}
 }
 

@@ -2266,7 +2266,7 @@ func (sms *streamingMockServer) prepareStreamResponse(opts map[string]any) {
 			"system_fingerprint": nil,
 			"choices": []map[string]any{
 				{
-					"index": 1,
+					"index": 0,
 					"delta": map[string]any{
 						"content": text,
 					},
@@ -2288,7 +2288,7 @@ func (sms *streamingMockServer) prepareStreamResponse(opts map[string]any) {
 					"system_fingerprint": nil,
 					"choices": []map[string]any{
 						{
-							"index": 1,
+							"index": 0,
 							"delta": map[string]any{
 								"annotations": annotations,
 							},

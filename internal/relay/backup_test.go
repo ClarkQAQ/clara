@@ -13,12 +13,17 @@ import (
 	"clara/internal/audit"
 	"clara/internal/auth"
 	"clara/internal/config"
-	"clara/internal/testutil"
+	store "clara/internal/store/cloud"
 )
 
 func backupRelay(t *testing.T, key byte, currency string) *Service {
 	t.Helper()
-	db, err := testutil.Open(t.Context(), t.TempDir())
+	return backupRelayDB(t, key, currency, "")
+}
+
+func backupRelayDB(t *testing.T, key byte, currency, dsn string) *Service {
+	t.Helper()
+	db, err := store.Initialize(t.Context(), store.Config{DataRoot: t.TempDir(), DatabaseURL: dsn})
 	if err != nil {
 		t.Fatal(err)
 	}

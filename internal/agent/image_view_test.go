@@ -20,10 +20,11 @@ import (
 	"clara/internal/agentfs"
 	"clara/internal/requestlog"
 	"clara/internal/secret"
+	"clara/pkg/core"
 	"clara/pkg/model"
 )
 
-const imageViewTestName = "image_view"
+const imageViewTestName = "view"
 
 func TestImageProjectionPreservesCodeModeResume(t *testing.T) {
 	history := []model.Message{
@@ -101,7 +102,7 @@ func (m imageViewWireMessage) pictures(t *testing.T) []image.Point {
 		}
 		encoded, ok := strings.CutPrefix(url, "data:image/png;base64,")
 		if !ok {
-			t.Fatal("expected a PNG data URL from image_view")
+			t.Fatal("expected a PNG data URL from view")
 		}
 		bitmap, err := png.Decode(base64.NewDecoder(base64.StdEncoding, strings.NewReader(encoded)))
 		if err != nil {
@@ -127,15 +128,18 @@ func writeImageViewFixtureResponse(t *testing.T, w http.ResponseWriter, completi
 	var calls []map[string]any
 	for i, path := range paths {
 		arguments, _ := json.Marshal(map[string]string{"path": path})
-		action := fixtureToolCall("", imageViewTestName, string(arguments))
+		action := demoToolCall("", imageViewTestName, string(arguments))
+		if i == 1 {
+			action = demoScriptCall("", fmt.Sprintf("image(await tools.view(%s))", arguments))
+		}
 		callID := fmt.Sprintf("call_view_%d", i)
 		if completions {
 			calls = append(calls, map[string]any{"index": i, "id": callID, "type": "function",
-				"function": map[string]any{"name": action.ToolCallName, "arguments": action.ToolCallInput}})
+				"function": map[string]any{"name": action.ToolName, "arguments": action.Input}})
 			continue
 		}
 		item := map[string]any{"type": "function_call", "id": "fc_" + callID,
-			"call_id": callID, "name": action.ToolCallName, "arguments": action.ToolCallInput}
+			"call_id": callID, "name": action.ToolName, "arguments": action.Input}
 		emit(map[string]any{"type": "response.output_item.added", "output_index": i, "item": item})
 		emit(map[string]any{"type": "response.output_item.done", "output_index": i, "item": item})
 		responses = append(responses, item)
@@ -211,8 +215,8 @@ func TestImageViewSendsHistoricalAndRelativePicturesThroughRelay(t *testing.T) {
 				t.Fatalf("expected two upstream requests, got %d", len(requests))
 			}
 			first := <-requests
-			if !strings.Contains(string(first.Tools), `"name":"codemode"`) || strings.Contains(string(first.Tools), `"name":"image_view"`) {
-				t.Fatal("image_view must be script-only")
+			if !strings.Contains(string(first.Tools), `"name":"codemode"`) || !strings.Contains(string(first.Tools), `"name":"view"`) {
+				t.Fatal("vision requests must expose view and codemode directly")
 			}
 			for _, message := range append(first.Input, first.Messages...) {
 				if len(message.pictures(t)) > 0 {
@@ -231,7 +235,7 @@ func TestImageViewSendsHistoricalAndRelativePicturesThroughRelay(t *testing.T) {
 				}
 				if images := message.pictures(t); len(images) != 0 {
 					if message.Role != "user" || len(outputs) != 2 {
-						t.Fatal("image_view pixels arrived before the paired tool replies")
+						t.Fatal("view pixels arrived before the paired tool replies")
 					}
 					pictures = append(pictures, images...)
 				}
@@ -348,12 +352,12 @@ func TestImageViewLifetimes(t *testing.T) {
 					return knowledgeFixtureCall(t, imageViewTestName, map[string]any{"path": path, "lifetime": lifetime}), nil
 				case 2:
 					if got := len(imageParts(call.Prompt)); got != 1 {
-						t.Fatalf("first request after image_view contains %d images", got)
+						t.Fatalf("first request after view contains %d images", got)
 					}
 					value, ok := model.AsToolResultOutputType[model.ToolResultOutputContentText](questionTestResults(call)[imageViewTestName+"-fixture"])
 					_, reference, _ = strings.Cut(value.Text, imageViewURI)
 					if !ok || reference == "" || strings.Contains(value.Text, path) {
-						t.Fatal("image_view did not return an opaque reference")
+						t.Fatal("view did not return an opaque reference")
 					}
 					return knowledgeFixtureCall(t, "stat", map[string]any{"path": "local:///mnt"}), nil
 				case 3:
@@ -361,7 +365,7 @@ func TestImageViewLifetimes(t *testing.T) {
 						requireStableRequestPrefix(t, capture.calls[1], call)
 					}
 					if got := len(imageParts(call.Prompt)); (got == 1) != (lifetime != imageTurn) {
-						t.Fatalf("second request after image_view contains %d images", got)
+						t.Fatalf("second request after view contains %d images", got)
 					}
 					return residentTextStream("Read the picture."), nil
 				default:
@@ -436,14 +440,17 @@ func TestImageViewAvailabilityMatchesModelAndMode(t *testing.T) {
 				capture.modalities = append(capture.modalities, "image")
 			}
 			capture.reply = func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
-				if promptTool(call, imageViewTestName) != test.vision {
-					t.Fatalf("image_view availability does not match the selected model")
+				isView := func(tool model.Tool) bool { return tool.GetName() == imageViewTestName }
+				policy := promptLayerText(call, model.MessageRoleDeveloper)
+				if slices.ContainsFunc(call.Tools, isView) != test.vision || slices.ContainsFunc(call.ScriptTools, isView) != test.vision ||
+					strings.Contains(policy, "Use `view` for images") != test.vision || strings.Contains(policy, "tools.view(") != test.vision {
+					t.Fatal("view catalog or instructions do not match the selected model")
 				}
 				if test.vision && step == 1 {
 					return knowledgeFixtureCall(t, imageViewTestName, map[string]any{"path": "mode-view.png"}), nil
 				}
 				if test.vision && len(imageParts(call.Prompt)) != 1 {
-					t.Fatal("image_view did not deliver the image")
+					t.Fatal("view did not deliver the image")
 				}
 				return residentTextStream(""), nil
 			}
@@ -452,9 +459,9 @@ func TestImageViewAvailabilityMatchesModelAndMode(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if slices.ContainsFunc(inspection.Tools, func(tool ContextTool) bool { return tool.Name == imageViewTestName }) ||
+			if slices.ContainsFunc(inspection.Tools, func(tool ContextTool) bool { return tool.Name == imageViewTestName }) != test.vision ||
 				!slices.ContainsFunc(inspection.Tools, func(tool ContextTool) bool { return tool.Name == "codemode" }) {
-				t.Fatal("context inspection should list only the direct Code Mode entry for image_view")
+				t.Fatal("context inspection must match the selected model's direct tools")
 			}
 			sent := submitTest(t, s, chat.ID, "Inspect a workspace image", "steer")
 			j := nextJob(t, s, chat.ID)
@@ -486,8 +493,8 @@ func TestResearcherImageViewKeepsImagesWithinTheTask(t *testing.T) {
 	capture := &inputImageCapture{modalities: []string{"text", "image"}}
 	capture.reply = func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
 		if !promptTool(call, imageViewTestName) {
-			t.Error("vision model was not offered image_view")
-			return nil, errors.New("expected image_view in the model request")
+			t.Error("vision model was not offered view")
+			return nil, errors.New("expected view in the model request")
 		}
 		count := len(imageParts(call.Prompt))
 		if step == 3 && count != 1 || step != 3 && count != 0 {
@@ -496,8 +503,8 @@ func TestResearcherImageViewKeepsImagesWithinTheTask(t *testing.T) {
 		}
 		switch step {
 		case 1:
-			return knowledgeFixtureCall(t, "subagent_task", map[string]any{
-				"task_name": "research_picture", "role": "researcher", "message": "Read researcher-view.png",
+			return knowledgeFixtureCall(t, "clara__subagent__spawn", map[string]any{
+				"name": "research_picture", "role": "researcher", "task": "Inspect researcher-view.png", "once": true, "tools": []string{"view"},
 			}), nil
 		case 2:
 			return knowledgeFixtureCall(t, imageViewTestName, map[string]any{"path": "researcher-view.png"}), nil
@@ -513,10 +520,40 @@ func TestResearcherImageViewKeepsImagesWithinTheTask(t *testing.T) {
 	if len(capture.calls) != 4 {
 		t.Fatalf("expected two parent and two task requests, got %d", len(capture.calls))
 	}
+	child := capture.calls[1]
+	checkDirectTools(t, child, "codemode", "view")
+	requirePromptText(t, requireDeveloperPrefix(t, child), "tools.view(", "Relative paths use cwd")
 	requireNoPersistedInputImages(t, s, sent.TurnID)
 }
 
-func TestImageViewScriptOnlyProjectsSelectedImages(t *testing.T) {
+func requireScriptSequence(t *testing.T, messages []model.Message, want ...string) {
+	t.Helper()
+	var sequence []string
+	for _, message := range messages {
+		if message.Role != model.MessageRoleUser || len(imageParts([]model.Message{message})) == 0 {
+			continue
+		}
+		for _, part := range message.Content {
+			switch p := part.(type) {
+			case model.TextPart:
+				if !strings.HasPrefix(p.Text, "Result of view call ") {
+					sequence = append(sequence, p.Text)
+				}
+			case model.FilePart:
+				cfg, err := png.DecodeConfig(bytes.NewReader(p.Data))
+				if err != nil {
+					t.Fatal(err)
+				}
+				sequence = append(sequence, fmt.Sprintf("png(%d)", cfg.Width))
+			}
+		}
+	}
+	if !slices.EqualFunc(sequence, want, strings.Contains) {
+		t.Fatalf("expected %q, got %q", want, sequence)
+	}
+}
+
+func TestImageViewScriptProjectsOnlySelectedImages(t *testing.T) {
 	s := testService(t)
 	setTestImageReferenceSecrets(t, s)
 	chat := ordinaryTest(t, s)
@@ -527,25 +564,17 @@ func TestImageViewScriptOnlyProjectsSelectedImages(t *testing.T) {
 	capture.reply = func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
 		if step == 1 {
 			return knowledgeFixtureCall(t, "codemode", map[string]any{"code": `
-await tools.image_view({path:"skip.png"})
-const first = await tools.image_view({path:"first.png"})
+await tools.view({path:"skip.png"})
+const [first, last] = await Promise.all(["first.png", "last.png"].map(path => tools.view({path})))
+text("图一")
 image(first)
-image(first)
-image(await tools.image_view({path:"last.png"}))
+text("图二")
+image([first, last])
 text("comparison complete")`}), nil
 		}
-		pictures := imageParts(call.Prompt)
-		if len(pictures) != 2 {
-			t.Fatalf("expected two selected pictures, got %d", len(pictures))
-		}
-		for i, picture := range pictures {
-			cfg, err := png.DecodeConfig(bytes.NewReader(picture.Data))
-			if err != nil || cfg.Width != 3+i {
-				t.Fatalf("picture %d width %d: %v", i, cfg.Width, err)
-			}
-		}
+		requireScriptSequence(t, call.Prompt, "图一", "png(3)", "图二", "png(4)", "comparison complete")
 		result, ok := questionTestResults(call)["codemode-fixture"].(model.ToolResultOutputContentText)
-		if !ok || !strings.Contains(result.Text, "comparison complete") || strings.Count(result.Text, imageViewURI) != 2 {
+		if !ok || strings.Contains(result.Text, "comparison complete") || strings.Contains(result.Text, "图") || strings.Count(result.Text, imageViewURI) != 2 {
 			t.Fatalf("script result: %v", result)
 		}
 		return residentTextStream("Done."), nil
@@ -557,6 +586,141 @@ text("comparison complete")`}), nil
 	}
 	if len(capture.calls) != 2 {
 		t.Fatal("missing model continuation")
+	}
+	requireNoPersistedInputImages(t, s, sent.TurnID)
+}
+
+func TestImageViewScriptBudgetFollowsSelectionOrder(t *testing.T) {
+	s := testService(t)
+	files := agentfs.Files{Store: s.Blobs, Account: "one", Cwd: agentfs.DefaultCwd}
+	views := newImageViewSession(files, nil, "", "", imageModelLimits(&inputImageCapture{modalities: []string{"text", "image"}}))
+	var refs []string
+	for _, path := range []string{"first.png", "second.png"} {
+		writeInputImage(t, s, "/"+path, image.Pt(3, 2))
+		result, err := views.open(t.Context(), path, imageLoop)
+		if err != nil || result.IsError {
+			t.Fatalf("view %s: %v %s", path, err, result.Content)
+		}
+		refs = append(refs, result.Metadata)
+	}
+	history := []model.Message{{Role: model.MessageRoleTool, Content: []model.MessagePart{
+		model.ToolResultPart{ToolCallID: "script", Output: model.ToolResultOutputContentText{Text: "compare"},
+			ClientMetadata: promptJSON(map[string][]string{"script_images": refs})},
+	}}}
+	views.limits.InputImages = 1
+	projected, _ := views.project(t.Context(), requestPrompt{}, 1, history)
+	pictures := imageParts(projected)
+	failure, ok := model.AsToolResultOutputType[model.ToolResultOutputContentError](projected[0].Content[0].(model.ToolResultPart).Output)
+	if len(pictures) != 1 || pictures[0].Filename != "first.png" || !ok || failure.Error == nil || !strings.Contains(failure.Error.Error(), imageOverBudget) {
+		t.Fatal("expected the first picture and an omission notice")
+	}
+	views.limits.InputImages = 2
+	projected, _ = views.project(t.Context(), requestPrompt{}, 2, history)
+	pictures = imageParts(projected)
+	if len(pictures) != 2 || pictures[0].Filename != "first.png" || pictures[1].Filename != "second.png" {
+		t.Fatal("both pictures must be restored in selection order")
+	}
+}
+
+func TestImageViewScriptInterleavedLifetimes(t *testing.T) {
+	s := testService(t)
+	setTestImageReferenceSecrets(t, s)
+	files := agentfs.Files{Store: s.Blobs, Account: "one", Cwd: agentfs.DefaultCwd}
+	views := newImageViewSession(files, s.ImageReferenceSecrets, "", "", imageModelLimits(&inputImageCapture{modalities: []string{"text", "image"}}))
+	meta := core.ScriptMetadata{ImageOffsets: []int{1, 2, 3}}
+	for i, lifetime := range []imageLifetime{imageTurn, imageLoop, imagePersistent} {
+		name := string(lifetime) + ".png"
+		writeInputImage(t, s, "/"+name, image.Pt(i+2, 1))
+		result, err := views.open(t.Context(), name, lifetime)
+		if err != nil || result.IsError {
+			t.Fatalf("view %s: %v %s", name, err, result.Content)
+		}
+		meta.Images = append(meta.Images, result.Metadata)
+	}
+	history := []model.Message{{Role: model.MessageRoleTool, Content: []model.MessagePart{
+		model.ToolResultPart{ToolCallID: "script", Output: model.ToolResultOutputContentText{Text: "ABCD"}, ClientMetadata: promptJSON(meta)},
+	}}}
+	original := promptHistoryJSON(t, history)
+	check := func(step, limit int, sequence ...string) {
+		t.Helper()
+		views.limits.InputImages = limit
+		projected, viewed := views.project(t.Context(), requestPrompt{}, step, history)
+		requireScriptSequence(t, projected, sequence...)
+		if reply := promptHistoryJSON(t, projected[:1]); strings.Contains(reply, "omitted.") || strings.Count(reply, imageViewURI) != 3 {
+			t.Fatal("duplicated omission notices or lost image references")
+		}
+		if len(viewed) != len(imageParts(projected)) || promptHistoryJSON(t, history) != original {
+			t.Fatal("incorrect attachment deduplication or mutated history")
+		}
+	}
+	check(1, 1, "A", "png(2)", "B", imageOverBudget, "C", imageOverBudget, "D")
+	check(1, 3, "A", "png(2)", "B", "png(3)", "C", "png(4)", "D")
+	check(2, 3, "A", imageViewExpired, "B", "png(3)", "C", "png(4)", "D")
+	check(0, 3, "A", imageViewExpired, "B", imageViewExpired, "C", "png(4)", "D")
+
+	meta.Images, meta.ImageOffsets = meta.Images[:2], meta.ImageOffsets[:2]
+	history[0].Content[0] = model.ToolResultPart{ToolCallID: "script", Output: model.ToolResultOutputContentText{Text: "ABC"}, ClientMetadata: promptJSON(meta)}
+	projected, viewed := views.project(t.Context(), requestPrompt{}, 0, history)
+	reply := projected[0].Content[0].(model.ToolResultPart)
+	output, ok := model.AsToolResultOutputType[model.ToolResultOutputContentText](reply.Output)
+	want := "A\nTool image 1 omitted. " + imageViewExpired + "\nB\nTool image 2 omitted. " + imageViewExpired + "\nC"
+	if !ok || viewed != nil || len(projected) != 1 || !strings.HasPrefix(output.Text, want) || strings.Count(output.Text, imageViewURI) != 2 {
+		t.Fatal("expired images lost their position or reference")
+	}
+}
+
+func TestReadRedirectsImagesToViewAndScriptReferencesFollowSelection(t *testing.T) {
+	s := testService(t)
+	setTestImageReferenceSecrets(t, s)
+	chat := ordinaryTest(t, s)
+	writeInputImage(t, s, "/before.png", image.Pt(2, 1))
+	writeInputImage(t, s, "/after.png", image.Pt(3, 1))
+	capture := &inputImageCapture{modalities: []string{"text", "image"}}
+	capture.reply = func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
+		results := questionTestResults(call)
+		pictures := imageParts(call.Prompt)
+		switch step {
+		case 1:
+			return knowledgeFixtureCall(t, "read", map[string]any{"path": "before.png"}), nil
+		case 2:
+			failure, ok := model.AsToolResultOutputType[model.ToolResultOutputContentError](results["read-fixture"])
+			if !ok || failure.Error == nil || !strings.Contains(failure.Error.Error(), "Use view") || len(pictures) != 0 {
+				t.Fatalf("read must direct images to view: %v", results["read-fixture"])
+			}
+			return knowledgeFixtureCall(t, "codemode", map[string]any{"code": `
+const paths = ["before.png", "after.png"]
+const images = await Promise.all(paths.map(path => tools.view({path, lifetime:"turn"})))
+text("after, before")
+return images.reverse()`}), nil
+		case 3:
+			output, ok := model.AsToolResultOutputType[model.ToolResultOutputContentText](results["codemode-fixture"])
+			requireScriptSequence(t, call.Prompt, "after, before", "png(3)", "png(2)", `["[image]","[image]"]`)
+			if !ok || strings.Contains(output.Text, "after, before") || strings.Count(output.Text, imageViewURI) != 2 ||
+				len(pictures) != 2 || pictures[0].Filename != "after.png" || pictures[1].Filename != "before.png" {
+				t.Fatalf("script did not select both images in return order: %v", output)
+			}
+			_, refs, _ := strings.Cut(output.Text, imageViewURI)
+			path := imageViewURI + strings.Fields(refs)[0]
+			return knowledgeFixtureCall(t, imageViewTestName, map[string]any{"path": path},
+				fixtureToolCall("read-ref", "read", promptJSON(map[string]string{"path": path}))), nil
+		case 4:
+			failure, ok := model.AsToolResultOutputType[model.ToolResultOutputContentError](results["read-ref"])
+			if !ok || failure.Error == nil || !strings.Contains(failure.Error.Error(), "Use view") {
+				t.Fatalf("read must direct references to view: %v", results["read-ref"])
+			}
+			if len(pictures) != 1 || pictures[0].Filename != "after.png" {
+				t.Fatal("the first reference must reopen the first selected picture")
+			}
+		}
+		return residentTextStream("Done."), nil
+	}
+	s.Model = capture
+	sent := submitTest(t, s, chat.ID, "Compare the two pictures", "steer")
+	if err := s.run(t.Context(), nextJob(t, s, chat.ID)); err != nil {
+		t.Fatal(err)
+	}
+	if len(capture.calls) != 4 {
+		t.Fatalf("model calls = %d, want 4", len(capture.calls))
 	}
 	requireNoPersistedInputImages(t, s, sent.TurnID)
 }

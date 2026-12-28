@@ -2,6 +2,7 @@ package tool_test
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"strings"
 	"testing"
@@ -9,7 +10,139 @@ import (
 	"clara/pkg/tool"
 	"clara/pkg/tool/fs"
 	"clara/pkg/tool/fs/memory"
+	"github.com/google/jsonschema-go/jsonschema"
 )
+
+func TestSharedScriptResultSchemas(t *testing.T) {
+	storage := memory.New()
+	files := tool.NewFiles(storage)
+	items := append(files.All(), tool.NewDocuments(storage).All()...)
+	web := tool.NewSearch(nil)
+	items = append(items, tool.Bash(nil), tool.ReadOutput(), tool.ReadSkill(storage, nil), web.WebSearch(), web.Fetch())
+	block := map[string]any{"type": "image", "data": "AA==", "mimeType": "image/png", "note": "example.png"}
+	for _, item := range items {
+		info := item.Info()
+		var schema jsonschema.Schema
+		if err := json.Unmarshal(info.OutputSchema, &schema); err != nil {
+			t.Fatalf("%s schema: %v", info.Name, err)
+		}
+		validator, err := schema.Resolve(nil)
+		if err != nil {
+			t.Fatalf("%s schema: %v", info.Name, err)
+		}
+		results := []any{"text"}
+		switch info.Name {
+		case "read":
+			if validator.Validate(block) == nil || string(info.OutputSchema) != string(tool.TextSchema()) {
+				t.Fatalf("read must return only text: %s", info.OutputSchema)
+			}
+		case "view":
+			results = []any{block}
+		case "bash":
+			results = []any{
+				map[string]any{"output": "data", "exitCode": 0.0, "truncated": false},
+				map[string]any{"output": "partial", "exitCode": 1.0, "truncated": true, "fullOutputPath": "ref"},
+			}
+		}
+		for _, value := range results {
+			if err := validator.Validate(value); err != nil {
+				t.Errorf("%s result %v: %v", info.Name, value, err)
+			}
+		}
+		if validator.Validate([]any{"a", "b"}) == nil {
+			t.Errorf("%s should not declare an array result", info.Name)
+		}
+	}
+}
+
+func TestReadPositionConstraints(t *testing.T) {
+	files := tool.NewFiles(memory.New())
+	if written := callTool(t, files.Write(), map[string]string{"path": "/file", "content": "α\nlast"}); written.IsError {
+		t.Fatal(written.Content)
+	}
+	read := files.Read()
+	for _, tc := range []struct {
+		line, position int
+		want, failure  string
+	}{
+		{2, 0, "last", ""},
+		{0, 0, "α\nlast", ""},
+		{0, 3, "last", ""},
+		{2, 3, "", "offset and byte_offset cannot both be nonzero"},
+		{2, -1, "", "minimum"},
+		{0, 1, "", "UTF-8 character"},
+		{0, 7, "", "end of file"},
+		{0, 8, "", "end of file"},
+	} {
+		got := callTool(t, read, map[string]any{"path": "/file", "offset": tc.line, "byte_offset": tc.position})
+		if tc.failure == "" {
+			if got.IsError || got.ScriptValue != tc.want {
+				t.Errorf("%+v: %+v", tc, got)
+			}
+		} else if !got.IsError || !strings.Contains(got.Content, "byte_offset") || !strings.Contains(got.Content, tc.failure) {
+			t.Errorf("%+v: %+v", tc, got)
+		}
+	}
+	page := callTool(t, read, map[string]any{"path": "/file", "byte_offset": 3, "limit": 0})
+	if page.IsError || page.ScriptValue != "" || !strings.Contains(page.ScriptDiagnostic, "byte_offset=3") {
+		t.Fatalf("empty byte range: %+v", page)
+	}
+}
+
+func TestEditMalformedPairsDoNotWrite(t *testing.T) {
+	files := tool.NewFiles(memory.New())
+	if written := callTool(t, files.Write(), map[string]string{"path": "/file", "content": "first last"}); written.IsError {
+		t.Fatal(written.Content)
+	}
+	for _, tc := range []struct {
+		edits any
+		want  string
+	}{
+		{"not an array", "edits must be an array"},
+		{[]any{map[string]string{"oldText": "first", "newText": "one"}, map[string]string{"oldText": "last"}}, "edits[1]"},
+	} {
+		bad := callTool(t, files.Edit(), map[string]any{"path": "/file", "edits": tc.edits, "oldText": "first", "newText": "other"})
+		if !bad.IsError || !strings.Contains(bad.Content, tc.want) {
+			t.Fatalf("accepted malformed edit: %+v", bad)
+		}
+		got := callTool(t, files.Read(), map[string]any{"path": "/file"})
+		if got.ScriptValue != "first last" {
+			t.Fatalf("file changed: %+v", got)
+		}
+	}
+}
+
+func TestFileSearchTextAndPageConstraints(t *testing.T) {
+	files := tool.NewFiles(memory.New())
+	for _, path := range []string{"/a.go", "/b.go"} {
+		if written := callTool(t, files.Write(), map[string]string{"path": path, "content": "needle"}); written.IsError {
+			t.Fatal(written.Content)
+		}
+	}
+	for _, tc := range []struct {
+		item tool.Tool
+		args map[string]any
+		want string
+	}{
+		{files.Glob(), map[string]any{"pattern": "**/*.go"}, "/a.go\n/b.go"},
+		{files.Grep(), map[string]any{"query": "needle"}, "/a.go:1:needle\n/b.go:1:needle"},
+		{files.List(), map[string]any{}, "/a.go\tfile\t6\n/b.go\tfile\t6"},
+	} {
+		tc.args["limit"] = 0
+		got := callTool(t, tc.item, tc.args)
+		if got.IsError || got.Content != tc.want {
+			t.Errorf("%s output: %+v", tc.item.Info().Name, got)
+		}
+		for _, name := range []string{"offset", "limit"} {
+			tc.args[name] = -1
+			bad := callTool(t, tc.item, tc.args)
+			if !bad.IsError || !strings.Contains(bad.Content, name) || !strings.Contains(bad.Content, "minimum") {
+				t.Errorf("%s invalid %s: %+v", tc.item.Info().Name, name, bad)
+			}
+			delete(tc.args, name)
+		}
+	}
+}
 
 func TestFileToolsURIAndScriptValues(t *testing.T) {
 	storage := memory.New()

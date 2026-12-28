@@ -56,8 +56,8 @@ func TestChecklistTranscriptBudget(t *testing.T) {
 	for range 2 {
 		turn.appendChecklist([]byte(`{"plan":[{"step":"Check result","status":"completed"}]}`))
 	}
-	if len(turn.Cells) != 2 || turn.Cells[1].Kind != "notice" || turn.Bytes >= maxDisplayBytes {
-		t.Fatal("oversized snapshots should leave a single truncation notice")
+	if len(turn.Cells) != 2 || turn.Cells[1].Kind != ChecklistKind || turn.Bytes <= maxDisplayBytes {
+		t.Fatal("a long turn lost its final checklist")
 	}
 }
 

@@ -1,6 +1,7 @@
 package openai
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 	"strings"
@@ -120,4 +121,64 @@ func TestStreamLifecycle(t *testing.T) {
 		require.False(t, stream.Next())
 		require.ErrorIs(t, stream.Err(), io.ErrUnexpectedEOF)
 	})
+}
+
+func TestResponsesDecoderTerminalWithoutSentinel(t *testing.T) {
+	const completed = `{"type":"response.completed","response":{"status":"completed","output":[]}}`
+	decoder := NewResponsesDecoder(io.NopCloser(strings.NewReader("data: " + completed + "\n\ndata: malformed\n\n")))
+	defer decoder.Close()
+	require.True(t, decoder.Next())
+	require.JSONEq(t, completed, string(decoder.Event().Data))
+	require.False(t, decoder.Next())
+	require.NoError(t, decoder.Err())
+
+	for _, data := range []string{`{"type":"response.done"}`, `{"type":"response.completed","response":{"status":"incomplete"}}`, `{"type":"response.output_item.done","output_index":-1,"item":{}}`} {
+		decoder := NewResponsesDecoder(io.NopCloser(strings.NewReader("data: " + data + "\n\n")))
+		require.False(t, decoder.Next())
+		require.Error(t, decoder.Err())
+		require.NoError(t, decoder.Close())
+	}
+}
+
+func TestChatStreamRequiresExactSentinel(t *testing.T) {
+	for _, end := range []string{"", "data: [DONE] extra\n\n"} {
+		response := &http.Response{Body: io.NopCloser(strings.NewReader("data: {\"choices\":[{\"index\":0,\"finish_reason\":\"stop\"}]}\n\n" + end))}
+		stream := newStream[ChatCompletionChunk](response, nil)
+		require.True(t, stream.Next())
+		require.False(t, stream.Next())
+		require.Error(t, stream.Err())
+	}
+}
+
+func TestResponseEventsMatchCompactedOutputByID(t *testing.T) {
+	const message = `{"type":"message","id":"msg","content":[],"phase":"final_answer"}`
+	const reasoning = `{"type":"reasoning","id":"rs","summary":[],"encrypted_content":"opaque"}`
+	for _, tc := range []struct {
+		name           string
+		done           map[int]string
+		terminal, want string
+	}{
+		{"omitted reasoning", map[int]string{0: reasoning, 1: message}, `[{"id":"msg","type":"message"}]`, "[" + reasoning + "," + message + "]"},
+		{"message only", map[int]string{1: message}, `[{"id":"msg","type":"message"}]`, "[" + message + "]"},
+		{"unresolved gap", map[int]string{2: message}, "[" + reasoning + "]", ""},
+		{"missing ID gap", map[int]string{2: `{"type":"message","content":[]}`}, `[{"type":"message"}]`, ""},
+		{"conflicting ID", map[int]string{0: reasoning}, "[" + message + "]", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var events ResponseEvents
+			for index, item := range tc.done {
+				rawIndex, err := json.Marshal(index)
+				require.NoError(t, err)
+				require.NoError(t, events.Observe(fields{"type": json.RawMessage(`"response.output_item.done"`), "output_index": rawIndex, "item": json.RawMessage(item)}))
+			}
+			frame := fields{"type": json.RawMessage(`"response.completed"`), "response": json.RawMessage(`{"output":` + tc.terminal + "}")}
+			err := events.Observe(frame)
+			if tc.want == "" {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+			require.JSONEq(t, `{"status":"completed","output":`+tc.want+"}", string(frame["response"]))
+		})
+	}
 }

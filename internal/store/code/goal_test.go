@@ -153,14 +153,14 @@ func TestInternalGoalTurnPreservesAttachments(t *testing.T) {
 	}
 }
 
-func TestGoalMarkersRemainBoundedWithStableSequence(t *testing.T) {
+func TestGoalMarkersKeepFullSequence(t *testing.T) {
 	var data sessionData
 	cell := Cell{Kind: GoalUpdatedKind, Text: "Goal paused"}
-	for range maxGoalMarkers + 2 {
+	for range 130 {
 		data.recordGoalTransition(cell)
 	}
 	markers := data.GoalMarkers
-	if len(markers) != maxGoalMarkers || markers[0].Sequence != 3 || markers[len(markers)-1].Sequence != maxGoalMarkers+2 {
+	if len(markers) != 130 || markers[0].Sequence != 1 || markers[len(markers)-1].Sequence != 130 {
 		t.Fatalf("unexpected marker retention: len=%d, first=%+v, last=%+v", len(markers), markers[0], markers[len(markers)-1])
 	}
 }
@@ -196,14 +196,10 @@ func TestGoalMarkersFollowForkBoundary(t *testing.T) {
 	}
 }
 
-func TestGoalMarkerFallsBackAfterFullTurn(t *testing.T) {
+func TestGoalMarkerRetainedInLongTurn(t *testing.T) {
 	d := sessionData{checkpoint: checkpoint{Active: &Turn{Bytes: 1 << 20}}}
 	cell := Cell{Kind: GoalUpdatedKind, Text: "Goal completed"}
-	if live := d.recordGoalTransition(cell); live.Kind != "" {
-		t.Fatalf("boundary marker was also returned for live display: %+v", live)
-	}
-	markers := d.GoalMarkers
-	if len(markers) != 1 || markers[0].AfterTurn != 1 || markers[0].Cell.Text != cell.Text {
-		t.Fatalf("transition was not saved at the full turn's boundary: %+v", markers)
+	if live := d.recordGoalTransition(cell); live.Text != cell.Text || len(d.GoalMarkers) != 0 || len(d.Active.Cells) != 1 || d.Active.Cells[0].Text != cell.Text {
+		t.Fatal("goal transition missing or duplicated")
 	}
 }

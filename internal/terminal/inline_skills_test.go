@@ -46,6 +46,36 @@ func TestSelectedSkillHighlightAndAtomicEditing(t *testing.T) {
 	}
 }
 
+func TestSubmittedSkillKeepsComposerHighlight(t *testing.T) {
+	a := testApp(t)
+	terminalSkill(t, a, "git-commit", "Commit changes")
+	a.view.color = true
+	a.editor.replace("  前面 $git")
+	a.handle(key{code: "enter"})
+	a.handle(key{code: "text", text: "qwq $HOME $git-commit-extra [Image #1]"})
+	a.handle(key{code: "enter"})
+	finishGoalViewTurn(t, a)
+
+	const prompt = "前面 $git-commit qwq $HOME $git-commit-extra [Image #1]"
+	const styled = "前面 " + accent + "$git-commit" + reset + " qwq $HOME $git-commit-extra [Image #1]"
+	if out := a.view.buf.String(); !strings.Contains(out, styled) || strings.Count(out, accent+"$git-commit") != 1 {
+		t.Fatalf("unexpected submitted skill or assistant echo: %q", out)
+	}
+	if a.view.history[0].Text != prompt {
+		t.Fatalf("highlight changed the stored prompt: %q", a.view.history[0].Text)
+	}
+	a.view.width = 12
+	a.view.rebuild()
+	if out := a.view.buf.String(); !strings.Contains(out, accent+"$git-"+reset+"\r\n  "+accent+"commit"+reset) {
+		t.Fatalf("wrapped skill lost its highlight: %q", out)
+	}
+	a.view.color = false
+	a.view.width = 100
+	if got := a.view.cellRows(a.view.history[0])[0]; got != "❯ "+prompt {
+		t.Fatalf("plain prompt: %q", got)
+	}
+}
+
 func TestSkillsMoveWithImagesAndRestoredDrafts(t *testing.T) {
 	a := testApp(t)
 	terminalSkill(t, a, "alpha", "First skill")

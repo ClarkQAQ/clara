@@ -18,7 +18,9 @@ func TestInputHistoryJSONLSurvivesRestart(t *testing.T) {
 	p := startPTY(t, home, cwd)
 	p.await(t, 0, "Ready")
 	mark := len(p.output())
-	p.send(t, "/status\r")
+	p.send(t, "/sta")
+	p.await(t, mark, "/status")
+	p.send(t, "\t\r")
 	p.await(t, mark, "Session  ")
 	p.send(t, "/exit\r")
 	p.await(t, mark, "\x1b[?2004l\x1b[?25h")
@@ -111,12 +113,14 @@ func TestAgentAndPlanEffortsInTmux(t *testing.T) {
 	await("Agent effort  low")
 	await("Plan effort  low")
 	for _, step := range []struct{ command, status string }{
-		{"/swarm", "demo Swarm"},
-		{"/persistent", "demo Persistent ∞"},
-		{"/persistent", "demo low"},
+		{"/model swarm", "demo Swarm"},
+		{"/model persistent", "demo Persistent"},
+		{"/model persistent", "demo low"},
 	} {
 		call("send-keys", "-t", "cursor", "-l", step.command)
 		call("send-keys", "-t", "cursor", "Enter")
-		await(step.status)
+		if screen := await(step.status); strings.Contains(screen, "∞") {
+			t.Fatal("unexpected mode icon", screen)
+		}
 	}
 }

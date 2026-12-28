@@ -251,25 +251,50 @@ func TestSwarmReactivationReusesWorkflow(t *testing.T) {
 	}
 }
 
-func TestWindowPressureAndReplacementDoNotRepeatLargeBodies(t *testing.T) {
+func TestWindowRestoresLargeJournalAndWithdrawsWithoutRepeatingBodies(t *testing.T) {
 	history := []model.Message{submission("old")}
 	f := prompt.Fragment{Kind: "workspace_instructions", Source: "host", Role: model.MessageRoleUser, Text: strings.Repeat("a", 4<<20)}
 	_, w, err := (prompt.Window{}).Prepare(history, []prompt.Fragment{f})
-	if err != nil || w.NeedsCompaction() {
+	if err != nil {
 		t.Fatal(err)
 	}
 	history = append(history, submission("changed"))
 	f.Text = strings.Repeat("b", 4<<20)
 	_, w, err = w.Prepare(history, []prompt.Fragment{f})
-	if err != nil || !w.NeedsCompaction() {
-		t.Fatal("window pressure was ignored", err)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if _, err = w.Marshal(); err == nil {
-		t.Fatal("oversized checkpoint accepted")
+	w.Projection = &prompt.Projection{Route: "test"}
+	w = restored(t, w)
+	if len(w.Entries) != 2 || w.Snapshot[0].Text != f.Text || w.Projection == nil || w.Projection.Route != "test" {
+		t.Fatal("large journal or projection did not round trip")
 	}
 	_, next, err := w.Prepare(append(history, submission("deleted")), nil)
 	if err != nil || next.Entries[len(next.Entries)-1].Changes[0].Fragment.Text != "" {
 		t.Fatal("withdrawal re-stored a large fragment", err)
+	}
+}
+
+func TestWindowKeepsAllChangesAcrossLongSessions(t *testing.T) {
+	history := []model.Message{submission("old")}
+	_, w, err := (prompt.Window{}).Prepare(history, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := prompt.Fragment{Kind: "skills", Source: "host", Role: model.MessageRoleUser, Text: "first"}
+	w.Entries = make([]prompt.ContextEntry, 8192)
+	for i := range w.Entries {
+		w.Entries[i] = prompt.ContextEntry{Changes: []prompt.Change{{Fragment: f}}}
+	}
+	f.Text = "last"
+	history = append(history, submission("new"))
+	_, w, err = w.Prepare(history, []prompt.Fragment{f})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w = restored(t, w)
+	if len(w.Entries) != 8193 || w.Entries[0].Changes[0].Fragment.Text != "first" || w.Snapshot[0].Text != "last" {
+		t.Fatal("lost context journal entries")
 	}
 }
 

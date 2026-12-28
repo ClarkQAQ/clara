@@ -689,3 +689,30 @@ func TestSubagentEffortFollowsParentChoice(t *testing.T) {
 		})
 	}
 }
+
+func TestSubagentSnapshotCompressionAndCompatibility(t *testing.T) {
+	text := strings.Repeat("worker output\n", 10000) + "尾"
+	state := savedSubagent{Info: TaskInfo{ID: "id", Name: "worker"}, Messages: []model.Message{model.NewUserMessage(text)}}
+	legacy, err := json.Marshal(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot, err := state.encode()
+	if err != nil || len(snapshot) >= len(legacy) {
+		t.Fatalf("compression: %d vs %d bytes, %v", len(snapshot), len(legacy), err)
+	}
+	for _, data := range [][]byte{legacy, snapshot} {
+		var restored savedSubagent
+		if err := restored.decode(data); err != nil || len(restored.Messages) != 1 {
+			t.Fatalf("failed to restore child transcript: %v", err)
+		}
+		part, ok := model.AsMessagePart[model.TextPart](restored.Messages[0].Content[0])
+		if !ok || part.Text != text {
+			t.Fatal("lost child transcript")
+		}
+	}
+	var broken savedSubagent
+	if err := broken.decode(snapshot[:len(snapshot)-1]); err == nil {
+		t.Fatal("silently accepted a torn snapshot")
+	}
+}

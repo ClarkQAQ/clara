@@ -69,7 +69,7 @@ func TestQuotedQuestionGroupPTY(t *testing.T) {
 	send("\x13", "Question 3/3")
 	send("Custom reason", "Custom reason")
 	send("\x1b", "Plan mode")
-	send("/answer\r", "Custom reason")
+	send("/run answer\r", "Custom reason")
 	if got := calls.Load(); got != 1 {
 		t.Fatalf("extra model calls before submission %d", got)
 	}

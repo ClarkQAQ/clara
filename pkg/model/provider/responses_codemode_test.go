@@ -26,7 +26,10 @@ func TestResponsesCodeModeRequestAndReplay(t *testing.T) {
 				yuzu.ToolCallPart{ToolCallID: "other", ToolName: "read", Input: "{}"},
 			}},
 			{Role: yuzu.MessageRoleTool, Content: []yuzu.MessagePart{
-				yuzu.ToolResultPart{ToolCallID: "script", Output: yuzu.ToolResultOutputContentMedia{Data: "YQ==", MediaType: "image/png", Text: "image"}},
+				yuzu.ToolResultPart{ToolCallID: "script", Output: yuzu.ToolResultOutputContentMedia{
+					Data: "YQ==", MediaType: "image/png", Text: "image",
+					AdditionalImages: []yuzu.ToolImage{{Data: "Yg==", MediaType: "image/jpeg"}},
+				}},
 				yuzu.ToolResultPart{ToolCallID: "other", Output: yuzu.ToolResultOutputContentText{Text: "ordinary"}},
 			}},
 		},
@@ -51,6 +54,15 @@ func TestResponsesCodeModeRequestAndReplay(t *testing.T) {
 			require.Equal(t, "function", wire.Tools[1]["type"])
 			require.Equal(t, "function_call", wire.Input[1]["type"])
 			require.Equal(t, "function_call_output", wire.Input[3]["type"])
+			require.Equal(t, "script", wire.Input[2]["call_id"])
+			items := wire.Input[2]["output"].([]any)
+			require.Len(t, items, 3)
+			require.Equal(t, "image", items[0].(map[string]any)["text"])
+			for i, url := range []string{"data:image/png;base64,YQ==", "data:image/jpeg;base64,Yg=="} {
+				part := items[i+1].(map[string]any)
+				require.Equal(t, "input_image", part["type"])
+				require.Equal(t, url, part["image_url"])
+			}
 			if custom {
 				require.Equal(t, "custom", wire.Tools[0]["type"])
 				require.Equal(t, "custom", wire.Choice["type"])
@@ -59,10 +71,6 @@ func TestResponsesCodeModeRequestAndReplay(t *testing.T) {
 				require.Equal(t, "custom_tool_call", wire.Input[0]["type"])
 				require.Equal(t, source, wire.Input[0]["input"])
 				require.Equal(t, "custom_tool_call_output", wire.Input[2]["type"])
-				require.Equal(t, "script", wire.Input[2]["call_id"])
-				items := wire.Input[2]["output"].([]any)
-				require.Equal(t, "image", items[0].(map[string]any)["text"])
-				require.Equal(t, "data:image/png;base64,YQ==", items[1].(map[string]any)["image_url"])
 			} else {
 				require.Equal(t, "function", wire.Tools[0]["type"])
 				require.Equal(t, "function", wire.Choice["type"])

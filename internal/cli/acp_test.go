@@ -118,6 +118,19 @@ func TestACPListSessions(t *testing.T) {
 	requireACPCode(t, err, -32602)
 	_, err = client.ResumeSession(ctx, sdk.ResumeSessionRequest{SessionId: want[0], Cwd: second})
 	requireACPCode(t, err, -32002)
+	title := strings.Repeat("x", 512<<10) + " end"
+	large := session.New(home, session.Meta{Project: first.Root, Cwd: second, FirstPrompt: title})
+	if err := errors.Join(large.Save(ctx, core.State{ID: "session_large", Revision: 1}), large.Close()); err != nil {
+		t.Fatal(err)
+	}
+	largePage, err := client.ListSessions(ctx, sdk.ListSessionsRequest{Cwd: &second})
+	if err != nil || len(largePage.Sessions) != 1 || largePage.Sessions[0].Title == nil || *largePage.Sessions[0].Title != title || largePage.NextCursor == nil {
+		t.Fatalf("large entry failed to advance: %d sessions, %v", len(largePage.Sessions), err)
+	}
+	afterLarge, err := client.ListSessions(ctx, sdk.ListSessionsRequest{Cwd: &second, Cursor: largePage.NextCursor})
+	if err != nil || len(afterLarge.Sessions) != 1 || afterLarge.Sessions[0].SessionId != other || afterLarge.NextCursor != nil {
+		t.Fatalf("lost entry after large page: %d sessions, %v", len(afterLarge.Sessions), err)
+	}
 }
 
 func TestACPResumeAcrossProcesses(t *testing.T) {

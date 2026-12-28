@@ -107,6 +107,7 @@ func TestACPStreamRetryBeforeAndAfterPreview(t *testing.T) {
 func acpStreamTestClient(t *testing.T, binding ACPBinding) (*ACPExternal, sdk.SessionId) {
 	t.Helper()
 	server, err := NewACPServer(ACPServerConfig{
+		LoadSession: true,
 		Open: func(context.Context, string, string, []sdk.McpServer) (ACPBinding, error) {
 			return binding, nil
 		},

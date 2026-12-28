@@ -370,3 +370,56 @@ func TestTruncatedDraftBlockedByStopCondition(t *testing.T) {
 		t.Fatalf("result=%+v err=%v", result, err)
 	}
 }
+
+func TestStreamCheckpointsAssistantPhases(t *testing.T) {
+	language := streamAttemptModel{open: func() (StreamResponse, error) {
+		return streamParts(
+			StreamPart{Type: StreamPartTypeTextStart, ID: "one", ProviderMetadata: ProviderMetadata{Phase: "commentary"}},
+			StreamPart{Type: StreamPartTypeTextDelta, ID: "one", Delta: "working"},
+			StreamPart{Type: StreamPartTypeTextEnd, ID: "one"},
+			StreamPart{Type: StreamPartTypeTextStart, ID: "two"},
+			StreamPart{Type: StreamPartTypeTextDelta, ID: "two", Delta: "done"},
+			StreamPart{Type: StreamPartTypeTextEnd, ID: "two", ProviderMetadata: ProviderMetadata{Phase: "final_answer"}},
+			StreamPart{Type: StreamPartTypeFinish, FinishReason: FinishReasonStop},
+		), nil
+	}}
+	var saved []Message
+	_, err := NewAgent(language).Stream(t.Context(), AgentStreamCall{Prompt: "hello", OnModelMessages: func(messages []Message) error {
+		saved = messages
+		return nil
+	}})
+	if err != nil || len(saved) != 1 || len(saved[0].Content) != 2 {
+		t.Fatalf("saved %v, error %v", saved, err)
+	}
+	for i, phase := range []string{"commentary", "final_answer"} {
+		text, ok := model.AsMessagePart[TextPart](saved[0].Content[i])
+		if !ok || text.Phase != phase {
+			t.Fatalf("part %d: %+v", i, text)
+		}
+	}
+}
+
+func TestLargeStreamKeepsEveryDelta(t *testing.T) {
+	const count = 1<<18 + 1
+	delta := strings.Repeat("a", 128)
+	stream := func(yield func(StreamPart) bool) {
+		if !yield(StreamPart{Type: StreamPartTypeTextStart, ID: "text"}) {
+			return
+		}
+		for range count {
+			if !yield(StreamPart{Type: StreamPartTypeTextDelta, ID: "text", Delta: delta}) {
+				return
+			}
+		}
+		if yield(StreamPart{Type: StreamPartTypeTextEnd, ID: "text"}) {
+			yield(StreamPart{Type: StreamPartTypeFinish, FinishReason: FinishReasonStop})
+		}
+	}
+	var attempt streamAttempt
+	if err := attempt.read(t.Context(), stream, AgentStreamCall{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(attempt.response.Content.Text()); got != count*len(delta) {
+		t.Fatalf("got %d bytes, want %d", got, count*len(delta))
+	}
+}

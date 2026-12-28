@@ -16,7 +16,7 @@ func TestCompactionDescribesMediaAndKeepsPendingInput(t *testing.T) {
 	const imageData = "media-bytes"
 	old := model.NewUserMessage("old input", model.FilePart{Filename: "old.png", Data: []byte(imageData), MediaType: "image/png"})
 	assistant := model.Message{Role: model.MessageRoleAssistant, Content: []model.MessagePart{
-		model.ToolCallPart{ToolCallID: "preview", ToolName: "image_view", Input: "{}"},
+		model.ToolCallPart{ToolCallID: "preview", ToolName: "view", Input: "{}"},
 	}}
 	result := model.Message{Role: model.MessageRoleTool, Content: []model.MessagePart{
 		model.ToolResultPart{ToolCallID: "preview", Output: model.ToolResultOutputContentMedia{Data: imageData, MediaType: "image/png", Text: "image result"}},

@@ -83,6 +83,7 @@ func TestToolViewAndErrors(t *testing.T) {
 		{`text(Infinity); return NaN`, "Infinity\n==> text 2/2 <==\nnull", false},
 		{`image("https://example.com/a")`, "remote image", true},
 		{`image({type:"text",data:"hello"})`, "image blocks", true},
+		{`image([{type:"text",data:"hello"}])`, "image blocks", true},
 		{`image("data:image/jpeg;base64;charset=binary,iVBORw0KGgo=");return "ok"`, "ok", false},
 	} {
 		result, err := Run(t.Context(), Options{Code: tc.code, Tools: tools, Call: call})
@@ -140,5 +141,25 @@ catch (err) { return [err instanceof Error,err.message,err.structuredOutput] }`,
 	again, err := Run(t.Context(), Options{Journal: receipt})
 	if err != nil || again.Text != first.Text {
 		t.Fatalf("replayed rejection: %v, %s", err, again.Text)
+	}
+}
+
+func TestDiscoveryRetainsRelationshipsAndNullableResults(t *testing.T) {
+	tools := []Tool{{
+		Name: "inspect",
+		Schema: json.RawMessage(`{"type":"object","properties":{
+			"line":{"type":"integer","minimum":1},"byte":{"type":"integer","minimum":0},
+			"ref":{"type":"string"},"limit":{"anyOf":[{"type":"integer","minimum":1},{"type":"null"}]}
+		},"oneOf":[{"required":["line"]},{"required":["byte"]}],"dependentRequired":{"limit":["ref"]}}`),
+		OutputSchema: json.RawMessage(`{"type":["array","null"],"items":{"type":["object","null"],"properties":{"row":{"type":"string"}}}}`),
+	}}
+	out, err := Run(t.Context(), Options{Tools: tools, Code: `return [await api("inspect"), await describeTool("inspect")].join("\n")`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"line?: number /* minimum 1 */", "byte?: number /* minimum 0 */", "exactly one of line, byte", "limit requires ref", "limit?: number /* minimum 1 */ | null", "Promise<({ row?: string } | null)[] | null>"} {
+		if strings.Count(out.Text, want) != 2 {
+			t.Errorf("missing %q in declarations: %s", want, out.Text)
+		}
 	}
 }

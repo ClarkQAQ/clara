@@ -268,7 +268,7 @@ func TestCommandMenuAndClearKeepSavedSession(t *testing.T) {
 	}
 	a.handle(key{code: "down"})
 	a.handle(key{code: "tab"})
-	if a.editor.text != "/skills" {
+	if a.editor.text != "/status" {
 		t.Fatalf("completion %q", a.editor.text)
 	}
 	a.editor.replace("/res")

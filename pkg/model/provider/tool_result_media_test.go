@@ -4,6 +4,7 @@ import (
 	yuzu "clara/pkg/model"
 	openai "clara/pkg/model/internal/wire"
 	"encoding/base64"
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -130,6 +131,102 @@ func TestDefaultToPrompt_MediaToolResults_KeepToolMessagesContiguous(t *testing.
 	require.Equal(t, "img-b", messages[2].OfTool.ToolCallID)
 	require.NotNil(t, messages[3].OfUser)
 	require.NotNil(t, messages[4].OfUser)
+}
+
+func TestDefaultToPrompt_MediaToolResult_CodeModeImagesAfterParallelReplies(t *testing.T) {
+	t.Parallel()
+	prompt := yuzu.Prompt{
+		{Role: yuzu.MessageRoleAssistant, Content: []yuzu.MessagePart{
+			yuzu.ToolCallPart{ToolCallID: "script", ToolName: "codemode", Input: "{}"},
+			yuzu.ToolCallPart{ToolCallID: "other", ToolName: "read", Input: "{}"},
+		}},
+		{Role: yuzu.MessageRoleTool, Content: []yuzu.MessagePart{
+			yuzu.ToolResultPart{ToolCallID: "script", Output: yuzu.ToolResultOutputContentMedia{
+				Data: "YQ==", MediaType: "image/png", Text: "two images",
+				AdditionalImages: []yuzu.ToolImage{{Data: "Yg==", MediaType: "image/jpeg"}},
+			}},
+		}},
+		{Role: yuzu.MessageRoleTool, Content: []yuzu.MessagePart{
+			yuzu.ToolResultPart{ToolCallID: "other", Output: yuzu.ToolResultOutputContentText{Text: "ordinary"}},
+		}},
+		yuzu.NewUserMessage("next"),
+	}
+	messages, warnings := DefaultToPrompt(prompt, Name, "gpt-5")
+	require.Empty(t, warnings)
+	require.Len(t, messages, 5)
+	wire, err := json.Marshal(messages[1:])
+	require.NoError(t, err)
+	require.JSONEq(t, `[
+		{"role":"tool","tool_call_id":"script","content":"two images"},
+		{"role":"tool","tool_call_id":"other","content":"ordinary"},
+		{"role":"user","content":[
+			{"type":"image_url","image_url":{"url":"data:image/png;base64,YQ=="}},
+			{"type":"image_url","image_url":{"url":"data:image/jpeg;base64,Yg=="}}
+		]},
+		{"role":"user","content":"next"}
+	]`, string(wire))
+}
+
+func TestInterleavedToolOutput(t *testing.T) {
+	t.Parallel()
+	prompt := yuzu.Prompt{
+		{Role: yuzu.MessageRoleAssistant, Content: []yuzu.MessagePart{
+			yuzu.ToolCallPart{ToolCallID: "script", ToolName: "codemode", Input: "{}"},
+			yuzu.ToolCallPart{ToolCallID: "other", ToolName: "read", Input: "{}"},
+		}},
+		{Role: yuzu.MessageRoleTool, Content: []yuzu.MessagePart{
+			yuzu.ToolResultPart{ToolCallID: "script", Output: yuzu.ToolResultOutputContentMedia{
+				Data: "YQ==", MediaType: "image/png", Text: "ABend", ImageOffsets: []int{1, 2},
+				AdditionalImages: []yuzu.ToolImage{{Data: "Yg==", MediaType: "image/jpeg"}},
+			}},
+			yuzu.ToolResultPart{ToolCallID: "other", Output: yuzu.ToolResultOutputContentText{Text: "ordinary"}},
+		}},
+	}
+	messages, warnings := DefaultToPrompt(prompt, Name, "gpt-5")
+	require.Empty(t, warnings)
+	wire, err := json.Marshal(messages[1:])
+	require.NoError(t, err)
+	require.JSONEq(t, `[
+		{"role":"tool","tool_call_id":"script","content":"See the following tool output."},
+		{"role":"tool","tool_call_id":"other","content":"ordinary"},
+		{"role":"user","content":[
+			{"type":"text","text":"Result of tool call \"script\".\nA"},
+			{"type":"image_url","image_url":{"url":"data:image/png;base64,YQ=="}},
+			{"type":"text","text":"B"},
+			{"type":"image_url","image_url":{"url":"data:image/jpeg;base64,Yg=="}},
+			{"type":"text","text":"end"}
+		]}
+	]`, string(wire))
+
+	for _, custom := range []bool{false, true} {
+		input, warnings := toResponsesPrompt(prompt, responsesPromptOptions{customCodeMode: custom})
+		require.Empty(t, warnings)
+		require.Len(t, input, 4)
+		require.Equal(t, "other", input[3].OfFunctionCallOutput.CallID.Value)
+		wire, err := json.Marshal(input[2])
+		require.NoError(t, err)
+		type part struct {
+			Type, Text string
+			ImageURL   string `json:"image_url"`
+		}
+		var result struct {
+			Type   string
+			Output []part
+		}
+		require.NoError(t, json.Unmarshal(wire, &result))
+		if custom {
+			require.Equal(t, "custom_tool_call_output", result.Type)
+		} else {
+			require.Equal(t, "function_call_output", result.Type)
+		}
+		require.Equal(t, []part{
+			{Type: "input_text", Text: "A"},
+			{Type: "input_image", ImageURL: "data:image/png;base64,YQ=="},
+			{Type: "input_text", Text: "B"},
+			{Type: "input_image", ImageURL: "data:image/jpeg;base64,Yg=="},
+			{Type: "input_text", Text: "end"},
+		}, result.Output)
+	}
 }
 
 func TestDefaultToPrompt_MediaToolResult_AudioWAV(t *testing.T) {

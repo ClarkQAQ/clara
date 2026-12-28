@@ -552,7 +552,7 @@ func TestInputImageReadBeyondFirstBatch(t *testing.T) {
 		omitted := "Image attachment " + late + " was omitted."
 		text := promptLayerText(call, model.MessageRoleUser)
 		if step == 1 {
-			requirePromptText(t, text, omitted, "image_view")
+			requirePromptText(t, text, omitted, "view")
 			return knowledgeFixtureCall(t, imageViewToolName, map[string]any{"path": late}), nil
 		}
 		if step != 2 || strings.Contains(text, omitted) {

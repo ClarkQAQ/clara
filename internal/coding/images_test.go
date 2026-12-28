@@ -531,3 +531,110 @@ func TestBashDefaultsChangeInstructionsWithoutChangingTools(t *testing.T) {
 		t.Fatal("host command defaults missing from the command workflow")
 	}
 }
+
+func TestViewAndScriptImagesSurviveRecovery(t *testing.T) {
+	cwd := t.TempDir()
+	var small bytes.Buffer
+	if err := png.Encode(&small, image.NewRGBA(image.Rect(0, 0, 3, 2))); err != nil {
+		t.Fatal(err)
+	}
+	writeTestFile(t, cwd, "one.png", string(imageFixture(t)))
+	writeTestFile(t, cwd, "two.png", small.String())
+	writeTestFile(t, cwd, "skip.png", small.String())
+	const script = `const [a,b] = await Promise.all(["one.png","two.png","skip.png"].map(path => tools.view({path})))
+text("Compare B to A")
+console.log({a})
+image(b)
+text("Next is A")
+image([b,a])
+text("End of comparison")
+return [a,b]`
+	var last []model.Message
+	var step atomic.Int32
+	c, h := testHost(t, cwd, fixtureModel{reply: func(call model.Call) (*model.Response, error) {
+		switch step.Add(1) {
+		case 1:
+			return toolReply("view", map[string]string{"path": "one.png"}, 1), nil
+		case 2:
+			return toolReply("codemode", map[string]string{"code": script}, 2), nil
+		default:
+			last = call.Prompt
+			return demoText("done"), nil
+		}
+	}})
+	finish(t, c, prompt.Execute, "Compare both images.")
+	check := func(messages []model.Message) {
+		t.Helper()
+		var widths []int
+		for _, msg := range messages {
+			for _, part := range msg.Content {
+				result, ok := model.AsMessagePart[model.ToolResultPart](part)
+				if !ok {
+					continue
+				}
+				media, ok := model.AsToolResultOutputType[model.ToolResultOutputContentMedia](result.Output)
+				if !ok {
+					t.Fatalf("expected image from %s: %v", result.ToolCallID, result.Output)
+				}
+				if strings.Contains(media.Text, "iVBOR") || strings.Count(media.Text, "8x6") != 1 {
+					t.Fatalf("unexpected caption from %s: %q", result.ToolCallID, media.Text)
+				}
+				if len(media.AdditionalImages) > 0 {
+					first, second := strings.Index(media.Text, "two.png"), strings.Index(media.Text, "one.png")
+					if first < 0 || second <= first || strings.Contains(media.Text, "skip.png") || !strings.Contains(media.Text, "Compare B to A") {
+						t.Fatalf("captions must follow the selected images: %q", media.Text)
+					}
+					segments := media.TextSegments()
+					if !strings.Contains(segments[0], "Compare B to A") || !strings.Contains(segments[0], "two.png") ||
+						!strings.Contains(segments[1], "Next is A") || !strings.Contains(segments[1], "one.png") ||
+						!strings.Contains(segments[2], "End of comparison") {
+						t.Fatalf("lost script image positions: %q", segments)
+					}
+				}
+				for _, pic := range media.Parts() {
+					cfg, err := png.DecodeConfig(base64.NewDecoder(base64.StdEncoding, strings.NewReader(pic.Data)))
+					if err != nil {
+						t.Fatal(err)
+					}
+					widths = append(widths, cfg.Width)
+				}
+			}
+		}
+		if !slices.Equal(widths, []int{8, 3, 8}) {
+			t.Fatalf("direct and script image widths %v", widths)
+		}
+	}
+	check(last)
+	plain := withoutImages(last)
+	encoded, err := json.Marshal(plain)
+	if err != nil || session.MediaBytes(plain) != 0 || bytes.Count(encoded, []byte(omittedImage)) != 3 || bytes.Contains(encoded, []byte("iVBOR")) {
+		t.Fatal("text projection retained images or missed omission notices")
+	}
+	segments := strings.Split(string(encoded), omittedImage)
+	if !strings.Contains(segments[1], "Compare B to A") || !strings.Contains(segments[2], "Next is A") || !strings.Contains(segments[3], "End of comparison") {
+		t.Fatal("text model omission notices no longer match the captions")
+	}
+	check(last)
+	db := sessionFixtureDB(t, h.Config.Home)
+	var raw []byte
+	if err := db.QueryRowContext(t.Context(), "SELECT checkpoint FROM sessions WHERE id = ?", c.Session.ID()).Scan(&raw); err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Count(raw, []byte("clara-blob:")) < 3 || bytes.Contains(raw, []byte("iVBOR")) {
+		t.Fatal("checkpoint did not store all images as blobs")
+	}
+	id := c.Session.ID()
+	if err := c.Close(); err != nil {
+		t.Fatal(err)
+	}
+	store, err := session.Open(h.Config.Home, id, c.Workspace.Root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored, err := h.Open(t.Context(), c.Workspace, store, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer restored.Close()
+	check(restored.Session.Messages())
+}

@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"clara/pkg/core"
@@ -37,6 +38,39 @@ func TestBashPreservesFailureAndFullOutput(t *testing.T) {
 	}
 }
 
+func TestBashPlainCallbackReturnsScriptObject(t *testing.T) {
+	const output = `{"ready":true}`
+	const args = `{"command":"demo"}`
+	run := func(context.Context, string) (Result, error) { return TextResult(output), nil }
+	bash := Bash(run)
+	got, err := bash.Run(t.Context(), model.ToolCall{Input: args})
+	if err != nil || got.IsError || got.Content != output || got.ScriptValue != (BashOutput{Output: output}) {
+		t.Fatalf("plain text callback: %+v, %v", got, err)
+	}
+	store := savedResults{}
+	ctx := core.WithToolLimits(t.Context(), core.ToolLimits{Store: store, OutputBytes: 8})
+	custom := BashWithOptions("", 0, func(ctx context.Context, command string, timeout time.Duration) (Result, error) {
+		return run(ctx, command)
+	})
+	got, err = custom.Run(ctx, model.ToolCall{Input: args})
+	value, ok := got.ScriptValue.(BashOutput)
+	if err != nil || got.IsError || !ok || !value.Truncated || value.ExitCode != 0 || store[value.FullOutputPath] != output || !strings.Contains(value.Output, "bytes omitted") {
+		t.Fatalf("paged text callback: %+v, %v", got, err)
+	}
+	for _, fail := range []func(context.Context, string) (Result, error){
+		func(context.Context, string) (Result, error) { return ErrorResult("launch failed"), nil },
+		func(ctx context.Context, _ string) (Result, error) {
+			<-ctx.Done()
+			return TextResult("partial"), nil
+		},
+	} {
+		got, err := Bash(fail).Run(t.Context(), model.ToolCall{Input: `{"command":"demo","timeout":0.001}`})
+		if err == nil && !got.IsError || got.ScriptValue != nil {
+			t.Fatalf("incomplete callback accepted: %+v, %v", got, err)
+		}
+	}
+}
+
 func TestBashTimeoutAndLaunchAreExceptions(t *testing.T) {
 	bash := Bash(func(ctx context.Context, command string) (Result, error) {
 		if command == "wait" {
@@ -48,7 +82,9 @@ func TestBashTimeoutAndLaunchAreExceptions(t *testing.T) {
 	for input, want := range map[string]string{
 		`{"command":"wait","timeout":0.001}`: "timed out",
 		`{"command":"start"}`:                "failed to launch",
-		`{"command":"wait","timeout":0}`:     "positive",
+		`{"command":"wait","timeout":0}`:     "minimum",
+		`{"command":"wait","timeout":1e-10}`: "minimum",
+		`{"command":"wait","timeout":1e12}`:  "less than",
 	} {
 		r, err := bash.Run(t.Context(), model.ToolCall{Input: input})
 		if err != nil || !r.IsError || r.ScriptValue != nil || !strings.Contains(r.Content, want) {
