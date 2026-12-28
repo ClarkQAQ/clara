@@ -83,7 +83,7 @@
 .step-summary, .step-title, .step-lines {
   position: relative;
   isolation: isolate;
-  border-radius: 4px;
+  border-radius: 8px;
   transition: color 150ms ease-out;
   display: flex;
   align-items: center;
@@ -168,7 +168,7 @@
   overflow: auto;
   margin: 3px 0 0;
   padding: 8px 16px;
-  border-radius: 4px;
+  border-radius: 12px;
   background: var(--panel);
   color: var(--foreground);
   font-size: var(--code-size);
