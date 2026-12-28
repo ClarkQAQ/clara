@@ -133,6 +133,7 @@ export function MessageActions({ message, report, reply, branch, speech, reactio
   const attachment = message.attachment
   const side = placement === 'side'
   const moreFirst = side && mine
+  const showReply = !side && !attachment && assistant
   const moreTrigger = useRef<HTMLButtonElement>(null)
   const text = message.proposal ? [message.proposal.before, message.proposal.markdown, message.proposal.after].filter(Boolean).join('\n\n') : message.text
   function shortcuts(closeMenu?: () => void) {
@@ -149,7 +150,7 @@ export function MessageActions({ message, report, reply, branch, speech, reactio
       {side && <div className="message-menu-shortcuts">{shortcuts(() => close(true))}</div>}
       {!attachment && regenerate && <button type="button" className="nav-row" disabled={retrying} onClick={() => {close(); regenerate()}}><RegenerateIcon />{t('chat.message.regenerate')}</button>}
       {proposePlan && <button type="button" className="nav-row" onClick={() => {close(true); proposePlan()}}><Lightbulb />{t('chat.message.plan')}</button>}
-      {reply && <button type="button" className="nav-row" onClick={() => {close(side || !!attachment); reply()}}><ReplyIcon />{t('chat.message.quote')}</button>}
+      {reply && !showReply && <button type="button" className="nav-row" onClick={() => {close(side || !!attachment); reply()}}><ReplyIcon />{t('chat.message.quote')}</button>}
       {side && speech && !attachment && <MessageSpeechButton inMenu phase={speech.phase} onClick={() => {close(true); speech.onClick()}} />}
       {side && reaction && <button type="button" className="nav-row" aria-haspopup="dialog" disabled={reaction.disabled} onClick={() => {
         close()
@@ -166,7 +167,8 @@ export function MessageActions({ message, report, reply, branch, speech, reactio
     {moreFirst && more}
     {edit && <TooltipButton ref={editTrigger} className="icon" side="above" label={t('chat.queue.edit')} onClick={edit}><EditIcon /></TooltipButton>}
     {shortcuts()}
-    {!side && !attachment && assistant && !message.proposal && feedback && <FeedbackAction {...feedback} />}
+    {showReply && reply && <TooltipButton className="icon" side="above" label={t('chat.message.quote')} onClick={reply}><ReplyIcon /></TooltipButton>}
+    {showReply && !message.proposal && feedback && <FeedbackAction {...feedback} />}
     {!side && !attachment && speech && <MessageSpeechButton {...speech} />}
     {!moreFirst && more}
     {side && reaction?.open && <ClaraReactionPicker messageId={message.id} anchor={moreTrigger} {...reaction} />}

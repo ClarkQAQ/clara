@@ -25,10 +25,6 @@
 .plan-prompt-actions .plan-revise:hover { color: var(--foreground); }
 .plan-prompt-actions .plan-discard { margin-inline-start: auto; }
 .plan-prompt-actions svg { width: 14px; height: 14px; }
-@media (hover: none), (pointer: coarse) {
-  .message-footer { opacity: 1; }
-  .message .message-footer .icon { width: 36px; height: 36px; }
-}
 @media (max-width: 640px) {
   .ordinary-message.mine :is(.bubble, .message-file-bubble) { max-width: 88%; }
   .proposal-card { padding-inline: 10px; }
