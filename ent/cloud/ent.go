@@ -53,6 +53,7 @@ import (
 	"clara/ent/cloud/emailchangenotice"
 	"clara/ent/cloud/event"
 	"clara/ent/cloud/file"
+	"clara/ent/cloud/hostedterminal"
 	"clara/ent/cloud/installation"
 	"clara/ent/cloud/librarybookmark"
 	"clara/ent/cloud/logingrant"
@@ -90,6 +91,7 @@ import (
 	"clara/ent/cloud/storagegrant"
 	"clara/ent/cloud/storageterm"
 	"clara/ent/cloud/submission"
+	"clara/ent/cloud/terminalsession"
 	"clara/ent/cloud/toolchannel"
 	"clara/ent/cloud/tooloutput"
 	"clara/ent/cloud/trashfile"
@@ -216,6 +218,7 @@ func checkColumn(t, c string) error {
 			emailchangenotice.Table:           emailchangenotice.ValidColumn,
 			event.Table:                       event.ValidColumn,
 			file.Table:                        file.ValidColumn,
+			hostedterminal.Table:              hostedterminal.ValidColumn,
 			installation.Table:                installation.ValidColumn,
 			librarybookmark.Table:             librarybookmark.ValidColumn,
 			logingrant.Table:                  logingrant.ValidColumn,
@@ -253,6 +256,7 @@ func checkColumn(t, c string) error {
 			storagegrant.Table:                storagegrant.ValidColumn,
 			storageterm.Table:                 storageterm.ValidColumn,
 			submission.Table:                  submission.ValidColumn,
+			terminalsession.Table:             terminalsession.ValidColumn,
 			toolchannel.Table:                 toolchannel.ValidColumn,
 			tooloutput.Table:                  tooloutput.ValidColumn,
 			trashfile.Table:                   trashfile.ValidColumn,

@@ -1402,6 +1402,52 @@ func HasAccountWith(preds ...predicate.Account) predicate.Conversation {
 	})
 }
 
+// HasHostedTerminals applies the HasEdge predicate on the "hosted_terminals" edge.
+func HasHostedTerminals() predicate.Conversation {
+	return predicate.Conversation(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, HostedTerminalsTable, HostedTerminalsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasHostedTerminalsWith applies the HasEdge predicate on the "hosted_terminals" edge with a given conditions (other predicates).
+func HasHostedTerminalsWith(preds ...predicate.HostedTerminal) predicate.Conversation {
+	return predicate.Conversation(func(s *sql.Selector) {
+		step := newHostedTerminalsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasTerminalSession applies the HasEdge predicate on the "terminal_session" edge.
+func HasTerminalSession() predicate.Conversation {
+	return predicate.Conversation(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, TerminalSessionTable, TerminalSessionColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasTerminalSessionWith applies the HasEdge predicate on the "terminal_session" edge with a given conditions (other predicates).
+func HasTerminalSessionWith(preds ...predicate.TerminalSession) predicate.Conversation {
+	return predicate.Conversation(func(s *sql.Selector) {
+		step := newTerminalSessionStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // HasToolOutputs applies the HasEdge predicate on the "tool_outputs" edge.
 func HasToolOutputs() predicate.Conversation {
 	return predicate.Conversation(func(s *sql.Selector) {

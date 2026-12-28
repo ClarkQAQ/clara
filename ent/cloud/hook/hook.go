@@ -608,6 +608,18 @@ func (f FileFunc) Mutate(ctx context.Context, m cloud.Mutation) (cloud.Value, er
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *cloud.FileMutation", m)
 }
 
+// The HostedTerminalFunc type is an adapter to allow the use of ordinary
+// function as HostedTerminal mutator.
+type HostedTerminalFunc func(context.Context, *cloud.HostedTerminalMutation) (cloud.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f HostedTerminalFunc) Mutate(ctx context.Context, m cloud.Mutation) (cloud.Value, error) {
+	if mv, ok := m.(*cloud.HostedTerminalMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *cloud.HostedTerminalMutation", m)
+}
+
 // The InstallationFunc type is an adapter to allow the use of ordinary
 // function as Installation mutator.
 type InstallationFunc func(context.Context, *cloud.InstallationMutation) (cloud.Value, error)
@@ -1050,6 +1062,18 @@ func (f SubmissionFunc) Mutate(ctx context.Context, m cloud.Mutation) (cloud.Val
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *cloud.SubmissionMutation", m)
+}
+
+// The TerminalSessionFunc type is an adapter to allow the use of ordinary
+// function as TerminalSession mutator.
+type TerminalSessionFunc func(context.Context, *cloud.TerminalSessionMutation) (cloud.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f TerminalSessionFunc) Mutate(ctx context.Context, m cloud.Mutation) (cloud.Value, error) {
+	if mv, ok := m.(*cloud.TerminalSessionMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *cloud.TerminalSessionMutation", m)
 }
 
 // The ToolChannelFunc type is an adapter to allow the use of ordinary

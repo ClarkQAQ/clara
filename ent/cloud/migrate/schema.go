@@ -1950,6 +1950,49 @@ var (
 			},
 		},
 	}
+	// HostedTerminalsColumns holds the columns for the "hosted_terminals" table.
+	HostedTerminalsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "scheme", Type: field.TypeString},
+		{Name: "alias", Type: field.TypeString},
+		{Name: "number", Type: field.TypeInt},
+		{Name: "name", Type: field.TypeString},
+		{Name: "status", Type: field.TypeString},
+		{Name: "account_id", Type: field.TypeString},
+		{Name: "conversation_id", Type: field.TypeString, Nullable: true},
+	}
+	// HostedTerminalsTable holds the schema information for the "hosted_terminals" table.
+	HostedTerminalsTable = &schema.Table{
+		Name:       "hosted_terminals",
+		Columns:    HostedTerminalsColumns,
+		PrimaryKey: []*schema.Column{HostedTerminalsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "hosted_terminals_accounts_hosted_terminals",
+				Columns:    []*schema.Column{HostedTerminalsColumns[6]},
+				RefColumns: []*schema.Column{AccountsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "hosted_terminals_conversations_hosted_terminals",
+				Columns:    []*schema.Column{HostedTerminalsColumns[7]},
+				RefColumns: []*schema.Column{ConversationsColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "hostedterminal_account_id",
+				Unique:  false,
+				Columns: []*schema.Column{HostedTerminalsColumns[6]},
+			},
+			{
+				Name:    "hostedterminal_conversation_id",
+				Unique:  false,
+				Columns: []*schema.Column{HostedTerminalsColumns[7]},
+			},
+		},
+	}
 	// InstallationsColumns holds the columns for the "installations" table.
 	InstallationsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -3200,6 +3243,26 @@ var (
 			},
 		},
 	}
+	// TerminalSessionsColumns holds the columns for the "terminal_sessions" table.
+	TerminalSessionsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "state", Type: field.TypeBytes},
+		{Name: "conversation_id", Type: field.TypeString, Unique: true},
+	}
+	// TerminalSessionsTable holds the schema information for the "terminal_sessions" table.
+	TerminalSessionsTable = &schema.Table{
+		Name:       "terminal_sessions",
+		Columns:    TerminalSessionsColumns,
+		PrimaryKey: []*schema.Column{TerminalSessionsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "terminal_sessions_conversations_terminal_session",
+				Columns:    []*schema.Column{TerminalSessionsColumns[2]},
+				RefColumns: []*schema.Column{ConversationsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+	}
 	// ToolChannelsColumns holds the columns for the "tool_channels" table.
 	ToolChannelsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -3472,6 +3535,7 @@ var (
 		EmailChangeNoticesTable,
 		EventsTable,
 		FilesTable,
+		HostedTerminalsTable,
 		InstallationsTable,
 		LibraryBookmarksTable,
 		LoginGrantsTable,
@@ -3509,6 +3573,7 @@ var (
 		StorageGrantsTable,
 		StorageTermsTable,
 		SubmissionsTable,
+		TerminalSessionsTable,
 		ToolChannelsTable,
 		ToolOutputsTable,
 		TrashFilesTable,
@@ -3704,6 +3769,8 @@ func init() {
 	FilesTable.Annotation = &entsql.Annotation{
 		Table: "files",
 	}
+	HostedTerminalsTable.ForeignKeys[0].RefTable = AccountsTable
+	HostedTerminalsTable.ForeignKeys[1].RefTable = ConversationsTable
 	LibraryBookmarksTable.ForeignKeys[0].RefTable = AccountsTable
 	LoginGrantsTable.ForeignKeys[0].RefTable = AccountsTable
 	LoginGrantsTable.ForeignKeys[1].RefTable = SessionsTable
@@ -3827,6 +3894,7 @@ func init() {
 	SubmissionsTable.Annotation = &entsql.Annotation{
 		Table: "submissions",
 	}
+	TerminalSessionsTable.ForeignKeys[0].RefTable = ConversationsTable
 	ToolOutputsTable.ForeignKeys[0].RefTable = ConversationsTable
 	TrashFilesTable.ForeignKeys[0].RefTable = BlobsTable
 	TrashFilesTable.ForeignKeys[1].RefTable = TrashItemsTable

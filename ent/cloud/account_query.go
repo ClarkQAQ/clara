@@ -26,6 +26,7 @@ import (
 	"clara/ent/cloud/emailchange"
 	"clara/ent/cloud/emailchangenotice"
 	"clara/ent/cloud/file"
+	"clara/ent/cloud/hostedterminal"
 	"clara/ent/cloud/logingrant"
 	"clara/ent/cloud/messagefeedback"
 	"clara/ent/cloud/mfachallenge"
@@ -75,6 +76,7 @@ type AccountQuery struct {
 	withChannelPairings            *ChannelPairingQuery
 	withConversationCreateRequests *ConversationCreateRequestQuery
 	withConversations              *ConversationQuery
+	withHostedTerminals            *HostedTerminalQuery
 	withDesktopDevices             *DesktopDeviceQuery
 	withDevices                    *DeviceQuery
 	withFiles                      *FileQuery
@@ -476,6 +478,28 @@ func (_q *AccountQuery) QueryConversations() *ConversationQuery {
 			sqlgraph.From(account.Table, account.FieldID, selector),
 			sqlgraph.To(conversation.Table, conversation.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, account.ConversationsTable, account.ConversationsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryHostedTerminals chains the current query on the "hosted_terminals" edge.
+func (_q *AccountQuery) QueryHostedTerminals() *HostedTerminalQuery {
+	query := (&HostedTerminalClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, selector),
+			sqlgraph.To(hostedterminal.Table, hostedterminal.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.HostedTerminalsTable, account.HostedTerminalsColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -1109,6 +1133,7 @@ func (_q *AccountQuery) Clone() *AccountQuery {
 		withChannelPairings:            _q.withChannelPairings.Clone(),
 		withConversationCreateRequests: _q.withConversationCreateRequests.Clone(),
 		withConversations:              _q.withConversations.Clone(),
+		withHostedTerminals:            _q.withHostedTerminals.Clone(),
 		withDesktopDevices:             _q.withDesktopDevices.Clone(),
 		withDevices:                    _q.withDevices.Clone(),
 		withFiles:                      _q.withFiles.Clone(),
@@ -1308,6 +1333,17 @@ func (_q *AccountQuery) WithConversations(opts ...func(*ConversationQuery)) *Acc
 		opt(query)
 	}
 	_q.withConversations = query
+	return _q
+}
+
+// WithHostedTerminals tells the query-builder to eager-load the nodes that are connected to
+// the "hosted_terminals" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AccountQuery) WithHostedTerminals(opts ...func(*HostedTerminalQuery)) *AccountQuery {
+	query := (&HostedTerminalClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withHostedTerminals = query
 	return _q
 }
 
@@ -1598,7 +1634,7 @@ func (_q *AccountQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Acco
 	var (
 		nodes       = []*Account{}
 		_spec       = _q.querySpec()
-		loadedTypes = [35]bool{
+		loadedTypes = [36]bool{
 			_q.withAccountPreferences != nil,
 			_q.withAPIKeys != nil,
 			_q.withAutomationRuns != nil,
@@ -1615,6 +1651,7 @@ func (_q *AccountQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Acco
 			_q.withChannelPairings != nil,
 			_q.withConversationCreateRequests != nil,
 			_q.withConversations != nil,
+			_q.withHostedTerminals != nil,
 			_q.withDesktopDevices != nil,
 			_q.withDevices != nil,
 			_q.withFiles != nil,
@@ -1776,6 +1813,13 @@ func (_q *AccountQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Acco
 		if err := _q.loadConversations(ctx, query, nodes,
 			func(n *Account) { n.Edges.Conversations = []*Conversation{} },
 			func(n *Account, e *Conversation) { n.Edges.Conversations = append(n.Edges.Conversations, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withHostedTerminals; query != nil {
+		if err := _q.loadHostedTerminals(ctx, query, nodes,
+			func(n *Account) { n.Edges.HostedTerminals = []*HostedTerminal{} },
+			func(n *Account, e *HostedTerminal) { n.Edges.HostedTerminals = append(n.Edges.HostedTerminals, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -2373,6 +2417,36 @@ func (_q *AccountQuery) loadConversations(ctx context.Context, query *Conversati
 	}
 	query.Where(predicate.Conversation(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(account.ConversationsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.AccountID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "account_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *AccountQuery) loadHostedTerminals(ctx context.Context, query *HostedTerminalQuery, nodes []*Account, init func(*Account), assign func(*Account, *HostedTerminal)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Account)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(hostedterminal.FieldAccountID)
+	}
+	query.Where(predicate.HostedTerminal(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(account.HostedTerminalsColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

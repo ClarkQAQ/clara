@@ -488,6 +488,34 @@
         ]
       }
     },
+    "/cloud.v1.CloudService/AdminCloseHostedTerminal": {
+      "post": {
+        "summary": "AdminCloseHostedTerminal stops a managed window on the specified account.",
+        "description": "Requires administrator privileges.",
+        "operationId": "CloudService_AdminCloseHostedTerminal",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CloseHostedTerminalResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1AdminCloseHostedTerminalRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/cloud.v1.CloudService/AdminCreateBlobDownload": {
       "post": {
         "summary": "AdminCreateBlobDownload prepares a preview or original download. Requires administrator privileges.",
@@ -1310,6 +1338,33 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1ClearTrashRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/CloseHostedTerminal": {
+      "post": {
+        "summary": "CloseHostedTerminal stops a managed window on the current account.",
+        "operationId": "CloudService_CloseHostedTerminal",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CloseHostedTerminalResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CloseHostedTerminalRequest"
             }
           }
         ],
@@ -5988,6 +6043,34 @@
         ]
       }
     },
+    "/cloud.v1.CloudService/TerminalAction": {
+      "post": {
+        "summary": "TerminalAction controls a shared terminal or reads its output at a byte offset.",
+        "operationId": "CloudService_TerminalAction",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TerminalActionResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "TerminalActionRequest addresses a window in the current conversation.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1TerminalActionRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/cloud.v1.CloudService/TrustCurrentDevice": {
       "post": {
         "summary": "TrustCurrentDevice verifies an authenticator code and trusts the current device.",
@@ -6294,7 +6377,7 @@
     },
     "/cloud.v1.CloudService/UpdateMessageQueue": {
       "post": {
-        "summary": "UpdateMessageQueue withdraws, removes, or immediately sends a queued message against the current version, or resumes a paused queue.",
+        "summary": "UpdateMessageQueue changes pending messages, resumes a paused queue, or claims draft inputs returned by Stop.",
         "operationId": "CloudService_UpdateMessageQueue",
         "responses": {
           "200": {
@@ -7184,6 +7267,17 @@
         "ADMIN_BLOB_SORT_SIZE"
       ],
       "default": "ADMIN_BLOB_SORT_TOUCHED_AT"
+    },
+    "v1AdminCloseHostedTerminalRequest": {
+      "type": "object",
+      "properties": {
+        "accountId": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      }
     },
     "v1AdminCreateBlobDownloadRequest": {
       "type": "object",
@@ -9147,6 +9241,17 @@
       "type": "object",
       "description": "ClearTrashResponse confirms that the trash was emptied."
     },
+    "v1CloseHostedTerminalRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      }
+    },
+    "v1CloseHostedTerminalResponse": {
+      "type": "object"
+    },
     "v1CompleteMFALoginRequest": {
       "type": "object",
       "properties": {
@@ -9615,7 +9720,7 @@
         },
         "runtimeMode": {
           "type": "string",
-          "description": "Local execution strategy: standard, ultra or persistent."
+          "description": "Special reasoning level: swarm or persistent. Empty uses ordinary model effort. Both maximize only the main agent's effort. The main agent selects child effort per task."
         }
       },
       "description": "A conversation on the current account, with its display and execution settings."
@@ -9923,7 +10028,7 @@
         },
         "runtimeMode": {
           "type": "string",
-          "description": "Local execution strategy: standard, ultra or persistent."
+          "description": "Special reasoning level: swarm or persistent. Empty uses ordinary model effort. Both maximize only the main agent's effort. The main agent selects child effort per task."
         }
       },
       "description": "Current model, context capacity, and estimated input tokens."
@@ -11171,6 +11276,11 @@
               "$ref": "#/definitions/v1ChatMessage"
             }
           ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "int64",
+          "description": "Time of the event in Unix milliseconds."
         }
       },
       "description": "A conversation timeline event. Event sequence numbers are independent of message sequence numbers."
@@ -12440,6 +12550,11 @@
           "type": "string",
           "format": "int64",
           "description": "Sequence number of the event that started the tool call."
+        },
+        "offset": {
+          "type": "string",
+          "format": "int64",
+          "description": "UTF-8 byte offset to continue reading the saved output."
         }
       },
       "description": "Gets details of one tool call."
@@ -12466,6 +12581,19 @@
         "outputTruncated": {
           "type": "boolean",
           "description": "Whether the full output was truncated."
+        },
+        "nextOffset": {
+          "type": "string",
+          "format": "int64",
+          "description": "Next byte offset in the saved result."
+        },
+        "hasMore": {
+          "type": "boolean",
+          "description": "More saved output follows this page."
+        },
+        "incomplete": {
+          "type": "boolean",
+          "description": "Whether output capture stopped before completion."
         }
       },
       "description": "Tool call input, output, and status."
@@ -12497,6 +12625,41 @@
         }
       },
       "description": "Current account token and storage usage and quotas."
+    },
+    "v1HostedTerminal": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "scheme": {
+          "type": "string",
+          "description": "One of local, device, ssh."
+        },
+        "alias": {
+          "type": "string",
+          "description": "Desktop device ID or SSH alias. Empty for the virtual shell."
+        },
+        "number": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "name": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "description": "Last reported shell state, or closing if the chat was removed."
+        },
+        "conversationTitle": {
+          "type": "string",
+          "description": "Visible to the chat owner only."
+        },
+        "locked": {
+          "type": "boolean"
+        }
+      },
+      "description": "HostedTerminal identifies a window by its persistent ID on its original host."
     },
     "v1IssueLoginLinkRequest": {
       "type": "object",
@@ -13259,6 +13422,14 @@
         "sshEnabled": {
           "type": "boolean",
           "description": "Whether the deployment allows live SSH connections."
+        },
+        "terminals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1HostedTerminal"
+          },
+          "description": "Managed windows, excluding shell input, output and environment."
         }
       },
       "description": "ListDevicesResponse returns SSH connections, public keys and desktop devices."
@@ -14142,6 +14313,13 @@
           "type": "string",
           "format": "int64",
           "description": "Current queue version for updates based on this state."
+        },
+        "returned": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "IDs of unsent inputs returned by Stop, in submission order. Claim together with take_all or individually with take."
         }
       },
       "description": "Current queue for a conversation."
@@ -14400,7 +14578,7 @@
         },
         "runtimeMode": {
           "type": "string",
-          "description": "Local execution strategy: standard, ultra or persistent."
+          "description": "Special reasoning level: swarm or persistent. Empty uses ordinary model effort. Both maximize only the main agent's effort. The main agent selects child effort per task."
         }
       },
       "description": "Model and reasoning settings for one request."
@@ -15200,6 +15378,15 @@
             "$ref": "#/definitions/v1QuestionReply"
           },
           "description": "Submitted question and answer pairs in original order."
+        },
+        "mode": {
+          "type": "string",
+          "description": "Delivery mode: steer at the next tool boundary or queue for the next turn."
+        },
+        "submissionSequence": {
+          "type": "string",
+          "format": "int64",
+          "description": "Monotonic submission order, independent of message delivery."
         }
       },
       "description": "A queued message with its editing data."
@@ -16784,7 +16971,7 @@
         },
         "runtimeMode": {
           "type": "string",
-          "description": "Local execution strategy: standard, ultra or persistent."
+          "description": "Special reasoning level: swarm or persistent. Empty uses ordinary model effort. Both maximize only the main agent's effort. The main agent selects child effort per task."
         }
       },
       "description": "Updates conversation appearance or model preferences. Only supplied fields are updated."
@@ -17662,6 +17849,34 @@
       },
       "description": "SynthesizeSpeechResponse returns the workspace location of the synthesized audio."
     },
+    "v1TerminalActionRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Conversation ID."
+        },
+        "actor": {
+          "type": "string",
+          "description": "Viewing window ID used for unread state and resize ownership."
+        },
+        "actionJson": {
+          "type": "string",
+          "description": "Terminal action, including op and the request ID for a mutation."
+        }
+      },
+      "description": "TerminalActionRequest addresses a window in the current conversation."
+    },
+    "v1TerminalActionResponse": {
+      "type": "object",
+      "properties": {
+        "resultJson": {
+          "type": "string",
+          "description": "Terminal result using the same contract as the Code ACP extension."
+        }
+      },
+      "description": "TerminalActionResponse returns a window, its output range, or the list of windows."
+    },
     "v1TickSubscription": {
       "type": "object",
       "properties": {
@@ -17728,6 +17943,49 @@
         "status": {
           "type": "string",
           "description": "Tool call status."
+        },
+        "callId": {
+          "type": "string",
+          "description": "Host call identity within a generation."
+        },
+        "parentCallId": {
+          "type": "string",
+          "description": "Enclosing Code Mode call, empty for a top-level step."
+        },
+        "scriptId": {
+          "type": "string",
+          "description": "Stable identity of the script across resumptions."
+        },
+        "offset": {
+          "type": "string",
+          "format": "int64",
+          "description": "UTF-8 byte position of this tool.output delta."
+        },
+        "delta": {
+          "type": "string",
+          "description": "Incremental command text, never part of a model request."
+        },
+        "preview": {
+          "type": "string",
+          "description": "One-line display preview, separate from the on-demand result."
+        },
+        "incomplete": {
+          "type": "boolean",
+          "description": "Whether output capture stopped before completion."
+        },
+        "group": {
+          "type": "string",
+          "description": "Capability group of the named action."
+        },
+        "outputBytes": {
+          "type": "string",
+          "format": "int64",
+          "description": "Captured command output length in UTF-8 bytes."
+        },
+        "exitCode": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Process exit status when known."
         }
       },
       "description": "Summary of a tool call in the timeline."
@@ -17952,7 +18210,7 @@
         },
         "runtimeMode": {
           "type": "string",
-          "description": "Local execution strategy: standard, ultra or persistent."
+          "description": "Special reasoning level: swarm or persistent. Empty uses ordinary model effort. Both maximize only the main agent's effort. The main agent selects child effort per task."
         },
         "confirmationSequence": {
           "type": "string",
@@ -18402,11 +18660,11 @@
         },
         "messageId": {
           "type": "string",
-          "description": "ID of the queued message to send immediately, remove, or withdraw. May be empty when resuming."
+          "description": "Target input ID. Omit for resume and take_all."
         },
         "action": {
           "type": "string",
-          "description": "Queue action, one of steer, remove, withdraw, or resume."
+          "description": "Queue action, one of steer, remove, withdraw, take, take_all, or resume."
         },
         "version": {
           "type": "string",
@@ -18432,12 +18690,20 @@
           ]
         },
         "withdrawn": {
-          "description": "Message withdrawn by a withdraw action. Omitted for other actions.",
+          "description": "Input withdrawn or claimed by the current sender.",
           "allOf": [
             {
               "$ref": "#/definitions/v1QueuedMessage"
             }
           ]
+        },
+        "returned": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1QueuedMessage"
+          },
+          "description": "Inputs claimed atomically by take_all, oldest first. Retry with the same request ID to replay the claim."
         }
       },
       "description": "Queue state after the action and any withdrawn message."

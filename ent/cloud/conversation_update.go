@@ -12,6 +12,7 @@ import (
 	"clara/ent/cloud/conversationtitlejob"
 	"clara/ent/cloud/delegation"
 	"clara/ent/cloud/event"
+	"clara/ent/cloud/hostedterminal"
 	"clara/ent/cloud/message"
 	"clara/ent/cloud/predicate"
 	"clara/ent/cloud/questionwait"
@@ -19,6 +20,7 @@ import (
 	"clara/ent/cloud/residentagent"
 	"clara/ent/cloud/run"
 	"clara/ent/cloud/submission"
+	"clara/ent/cloud/terminalsession"
 	"clara/ent/cloud/tooloutput"
 	"context"
 	"encoding/json/jsontext"
@@ -507,6 +509,40 @@ func (_u *ConversationUpdate) SetAccount(v *Account) *ConversationUpdate {
 	return _u.SetAccountID(v.ID)
 }
 
+// AddHostedTerminalIDs adds the "hosted_terminals" edge to the HostedTerminal entity by IDs.
+func (_u *ConversationUpdate) AddHostedTerminalIDs(ids ...string) *ConversationUpdate {
+	_u.mutation.AddHostedTerminalIDs(ids...)
+	return _u
+}
+
+// AddHostedTerminals adds the "hosted_terminals" edges to the HostedTerminal entity.
+func (_u *ConversationUpdate) AddHostedTerminals(v ...*HostedTerminal) *ConversationUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddHostedTerminalIDs(ids...)
+}
+
+// SetTerminalSessionID sets the "terminal_session" edge to the TerminalSession entity by ID.
+func (_u *ConversationUpdate) SetTerminalSessionID(id string) *ConversationUpdate {
+	_u.mutation.SetTerminalSessionID(id)
+	return _u
+}
+
+// SetNillableTerminalSessionID sets the "terminal_session" edge to the TerminalSession entity by ID if the given value is not nil.
+func (_u *ConversationUpdate) SetNillableTerminalSessionID(id *string) *ConversationUpdate {
+	if id != nil {
+		_u = _u.SetTerminalSessionID(*id)
+	}
+	return _u
+}
+
+// SetTerminalSession sets the "terminal_session" edge to the TerminalSession entity.
+func (_u *ConversationUpdate) SetTerminalSession(v *TerminalSession) *ConversationUpdate {
+	return _u.SetTerminalSessionID(v.ID)
+}
+
 // AddToolOutputIDs adds the "tool_outputs" edge to the ToolOutput entity by IDs.
 func (_u *ConversationUpdate) AddToolOutputIDs(ids ...string) *ConversationUpdate {
 	_u.mutation.AddToolOutputIDs(ids...)
@@ -737,6 +773,33 @@ func (_u *ConversationUpdate) Mutation() *ConversationMutation {
 // ClearAccount clears the "account" edge to the Account entity.
 func (_u *ConversationUpdate) ClearAccount() *ConversationUpdate {
 	_u.mutation.ClearAccount()
+	return _u
+}
+
+// ClearHostedTerminals clears all "hosted_terminals" edges to the HostedTerminal entity.
+func (_u *ConversationUpdate) ClearHostedTerminals() *ConversationUpdate {
+	_u.mutation.ClearHostedTerminals()
+	return _u
+}
+
+// RemoveHostedTerminalIDs removes the "hosted_terminals" edge to HostedTerminal entities by IDs.
+func (_u *ConversationUpdate) RemoveHostedTerminalIDs(ids ...string) *ConversationUpdate {
+	_u.mutation.RemoveHostedTerminalIDs(ids...)
+	return _u
+}
+
+// RemoveHostedTerminals removes "hosted_terminals" edges to HostedTerminal entities.
+func (_u *ConversationUpdate) RemoveHostedTerminals(v ...*HostedTerminal) *ConversationUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveHostedTerminalIDs(ids...)
+}
+
+// ClearTerminalSession clears the "terminal_session" edge to the TerminalSession entity.
+func (_u *ConversationUpdate) ClearTerminalSession() *ConversationUpdate {
+	_u.mutation.ClearTerminalSession()
 	return _u
 }
 
@@ -1188,6 +1251,80 @@ func (_u *ConversationUpdate) sqlSave(ctx context.Context) (_node int, err error
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(account.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.HostedTerminalsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   conversation.HostedTerminalsTable,
+			Columns: []string{conversation.HostedTerminalsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(hostedterminal.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedHostedTerminalsIDs(); len(nodes) > 0 && !_u.mutation.HostedTerminalsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   conversation.HostedTerminalsTable,
+			Columns: []string{conversation.HostedTerminalsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(hostedterminal.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.HostedTerminalsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   conversation.HostedTerminalsTable,
+			Columns: []string{conversation.HostedTerminalsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(hostedterminal.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.TerminalSessionCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   conversation.TerminalSessionTable,
+			Columns: []string{conversation.TerminalSessionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(terminalsession.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.TerminalSessionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   conversation.TerminalSessionTable,
+			Columns: []string{conversation.TerminalSessionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(terminalsession.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {
@@ -2261,6 +2398,40 @@ func (_u *ConversationUpdateOne) SetAccount(v *Account) *ConversationUpdateOne {
 	return _u.SetAccountID(v.ID)
 }
 
+// AddHostedTerminalIDs adds the "hosted_terminals" edge to the HostedTerminal entity by IDs.
+func (_u *ConversationUpdateOne) AddHostedTerminalIDs(ids ...string) *ConversationUpdateOne {
+	_u.mutation.AddHostedTerminalIDs(ids...)
+	return _u
+}
+
+// AddHostedTerminals adds the "hosted_terminals" edges to the HostedTerminal entity.
+func (_u *ConversationUpdateOne) AddHostedTerminals(v ...*HostedTerminal) *ConversationUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddHostedTerminalIDs(ids...)
+}
+
+// SetTerminalSessionID sets the "terminal_session" edge to the TerminalSession entity by ID.
+func (_u *ConversationUpdateOne) SetTerminalSessionID(id string) *ConversationUpdateOne {
+	_u.mutation.SetTerminalSessionID(id)
+	return _u
+}
+
+// SetNillableTerminalSessionID sets the "terminal_session" edge to the TerminalSession entity by ID if the given value is not nil.
+func (_u *ConversationUpdateOne) SetNillableTerminalSessionID(id *string) *ConversationUpdateOne {
+	if id != nil {
+		_u = _u.SetTerminalSessionID(*id)
+	}
+	return _u
+}
+
+// SetTerminalSession sets the "terminal_session" edge to the TerminalSession entity.
+func (_u *ConversationUpdateOne) SetTerminalSession(v *TerminalSession) *ConversationUpdateOne {
+	return _u.SetTerminalSessionID(v.ID)
+}
+
 // AddToolOutputIDs adds the "tool_outputs" edge to the ToolOutput entity by IDs.
 func (_u *ConversationUpdateOne) AddToolOutputIDs(ids ...string) *ConversationUpdateOne {
 	_u.mutation.AddToolOutputIDs(ids...)
@@ -2491,6 +2662,33 @@ func (_u *ConversationUpdateOne) Mutation() *ConversationMutation {
 // ClearAccount clears the "account" edge to the Account entity.
 func (_u *ConversationUpdateOne) ClearAccount() *ConversationUpdateOne {
 	_u.mutation.ClearAccount()
+	return _u
+}
+
+// ClearHostedTerminals clears all "hosted_terminals" edges to the HostedTerminal entity.
+func (_u *ConversationUpdateOne) ClearHostedTerminals() *ConversationUpdateOne {
+	_u.mutation.ClearHostedTerminals()
+	return _u
+}
+
+// RemoveHostedTerminalIDs removes the "hosted_terminals" edge to HostedTerminal entities by IDs.
+func (_u *ConversationUpdateOne) RemoveHostedTerminalIDs(ids ...string) *ConversationUpdateOne {
+	_u.mutation.RemoveHostedTerminalIDs(ids...)
+	return _u
+}
+
+// RemoveHostedTerminals removes "hosted_terminals" edges to HostedTerminal entities.
+func (_u *ConversationUpdateOne) RemoveHostedTerminals(v ...*HostedTerminal) *ConversationUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveHostedTerminalIDs(ids...)
+}
+
+// ClearTerminalSession clears the "terminal_session" edge to the TerminalSession entity.
+func (_u *ConversationUpdateOne) ClearTerminalSession() *ConversationUpdateOne {
+	_u.mutation.ClearTerminalSession()
 	return _u
 }
 
@@ -2972,6 +3170,80 @@ func (_u *ConversationUpdateOne) sqlSave(ctx context.Context) (_node *Conversati
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(account.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.HostedTerminalsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   conversation.HostedTerminalsTable,
+			Columns: []string{conversation.HostedTerminalsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(hostedterminal.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedHostedTerminalsIDs(); len(nodes) > 0 && !_u.mutation.HostedTerminalsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   conversation.HostedTerminalsTable,
+			Columns: []string{conversation.HostedTerminalsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(hostedterminal.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.HostedTerminalsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   conversation.HostedTerminalsTable,
+			Columns: []string{conversation.HostedTerminalsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(hostedterminal.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.TerminalSessionCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   conversation.TerminalSessionTable,
+			Columns: []string{conversation.TerminalSessionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(terminalsession.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.TerminalSessionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   conversation.TerminalSessionTable,
+			Columns: []string{conversation.TerminalSessionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(terminalsession.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {

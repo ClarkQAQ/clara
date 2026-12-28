@@ -2,10 +2,13 @@ package server
 
 import (
 	"context"
+	"errors"
 
 	ent "clara/ent/cloud"
 	"clara/internal/agent"
 	v1 "clara/internal/rpc/cloud/v1"
+	"clara/pkg/tool"
+	"clara/pkg/util/errs"
 	"connectrpc.com/connect"
 )
 
@@ -194,4 +197,19 @@ func (s *Server) ControlClara(ctx context.Context, req *connect.Request[v1.Contr
 	}[req.Msg.Action]
 	item, err := s.Agents.ControlClara(ctx, account.ID, req.Msg.Id, action)
 	return response(&v1.ControlClaraResponse{Conversation: asConversation(item)}, s.rpcError(ctx, err))
+}
+
+func (s *Server) TerminalAction(ctx context.Context, req *connect.Request[v1.TerminalActionRequest]) (*connect.Response[v1.TerminalActionResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	raw, err := s.Agents.TerminalAction(ctx, account.ID, req.Msg.Id, req.Msg.Actor, []byte(req.Msg.ActionJson))
+	switch {
+	case errors.Is(err, tool.ErrTerminalNameExists):
+		return nil, connectError(connect.CodeAlreadyExists, err)
+	case errors.Is(err, errs.ErrNotFound):
+		return nil, connectError(connect.CodeNotFound, err)
+	}
+	return response(&v1.TerminalActionResponse{ResultJson: string(raw)}, s.rpcError(ctx, err))
 }

@@ -100,6 +100,7 @@ func (s *Service) DiscardTemporaryConversation(ctx context.Context, account, id 
 	})
 	if err == nil && deleted {
 		s.cancelConversationTitle(id)
+		s.destroyTerminals(ctx, account, id)
 	}
 	if err == nil && turn != "" {
 		s.cancelTemporaryTurns([]string{turn})
@@ -128,6 +129,9 @@ func (s *Service) deleteTemporaryConversation(ctx context.Context, tx *ent.Tx, v
 		return err
 	}
 	if err := s.Blobs.ReleaseChatFiles(ctx, tx, value.AccountID, value.ID, true); err != nil {
+		return err
+	}
+	if err := retireWindows(ctx, tx, value.ID); err != nil {
 		return err
 	}
 	return tx.Conversation.DeleteOneID(value.ID).Exec(ctx)
@@ -182,6 +186,7 @@ func (s *Service) PruneTemporaryConversations(ctx context.Context) error {
 		}
 		if deleted {
 			s.cancelConversationTitle(item.ID)
+			s.destroyTerminals(ctx, item.AccountID, item.ID)
 		}
 		if turn != "" {
 			s.cancelTemporaryTurns([]string{turn})

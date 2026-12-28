@@ -26,6 +26,7 @@ import (
 	"clara/ent/cloud/emailchange"
 	"clara/ent/cloud/emailchangenotice"
 	"clara/ent/cloud/file"
+	"clara/ent/cloud/hostedterminal"
 	"clara/ent/cloud/logingrant"
 	"clara/ent/cloud/messagefeedback"
 	"clara/ent/cloud/mfachallenge"
@@ -468,6 +469,21 @@ func (_u *AccountUpdate) AddConversations(v ...*Conversation) *AccountUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.AddConversationIDs(ids...)
+}
+
+// AddHostedTerminalIDs adds the "hosted_terminals" edge to the HostedTerminal entity by IDs.
+func (_u *AccountUpdate) AddHostedTerminalIDs(ids ...string) *AccountUpdate {
+	_u.mutation.AddHostedTerminalIDs(ids...)
+	return _u
+}
+
+// AddHostedTerminals adds the "hosted_terminals" edges to the HostedTerminal entity.
+func (_u *AccountUpdate) AddHostedTerminals(v ...*HostedTerminal) *AccountUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddHostedTerminalIDs(ids...)
 }
 
 // AddDesktopDeviceIDs adds the "desktop_devices" edge to the DesktopDevice entity by IDs.
@@ -1076,6 +1092,27 @@ func (_u *AccountUpdate) RemoveConversations(v ...*Conversation) *AccountUpdate 
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveConversationIDs(ids...)
+}
+
+// ClearHostedTerminals clears all "hosted_terminals" edges to the HostedTerminal entity.
+func (_u *AccountUpdate) ClearHostedTerminals() *AccountUpdate {
+	_u.mutation.ClearHostedTerminals()
+	return _u
+}
+
+// RemoveHostedTerminalIDs removes the "hosted_terminals" edge to HostedTerminal entities by IDs.
+func (_u *AccountUpdate) RemoveHostedTerminalIDs(ids ...string) *AccountUpdate {
+	_u.mutation.RemoveHostedTerminalIDs(ids...)
+	return _u
+}
+
+// RemoveHostedTerminals removes "hosted_terminals" edges to HostedTerminal entities.
+func (_u *AccountUpdate) RemoveHostedTerminals(v ...*HostedTerminal) *AccountUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveHostedTerminalIDs(ids...)
 }
 
 // ClearDesktopDevices clears all "desktop_devices" edges to the DesktopDevice entity.
@@ -2194,6 +2231,51 @@ func (_u *AccountUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(conversation.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.HostedTerminalsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.HostedTerminalsTable,
+			Columns: []string{account.HostedTerminalsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(hostedterminal.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedHostedTerminalsIDs(); len(nodes) > 0 && !_u.mutation.HostedTerminalsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.HostedTerminalsTable,
+			Columns: []string{account.HostedTerminalsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(hostedterminal.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.HostedTerminalsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.HostedTerminalsTable,
+			Columns: []string{account.HostedTerminalsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(hostedterminal.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {
@@ -3437,6 +3519,21 @@ func (_u *AccountUpdateOne) AddConversations(v ...*Conversation) *AccountUpdateO
 	return _u.AddConversationIDs(ids...)
 }
 
+// AddHostedTerminalIDs adds the "hosted_terminals" edge to the HostedTerminal entity by IDs.
+func (_u *AccountUpdateOne) AddHostedTerminalIDs(ids ...string) *AccountUpdateOne {
+	_u.mutation.AddHostedTerminalIDs(ids...)
+	return _u
+}
+
+// AddHostedTerminals adds the "hosted_terminals" edges to the HostedTerminal entity.
+func (_u *AccountUpdateOne) AddHostedTerminals(v ...*HostedTerminal) *AccountUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddHostedTerminalIDs(ids...)
+}
+
 // AddDesktopDeviceIDs adds the "desktop_devices" edge to the DesktopDevice entity by IDs.
 func (_u *AccountUpdateOne) AddDesktopDeviceIDs(ids ...int64) *AccountUpdateOne {
 	_u.mutation.AddDesktopDeviceIDs(ids...)
@@ -4043,6 +4140,27 @@ func (_u *AccountUpdateOne) RemoveConversations(v ...*Conversation) *AccountUpda
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveConversationIDs(ids...)
+}
+
+// ClearHostedTerminals clears all "hosted_terminals" edges to the HostedTerminal entity.
+func (_u *AccountUpdateOne) ClearHostedTerminals() *AccountUpdateOne {
+	_u.mutation.ClearHostedTerminals()
+	return _u
+}
+
+// RemoveHostedTerminalIDs removes the "hosted_terminals" edge to HostedTerminal entities by IDs.
+func (_u *AccountUpdateOne) RemoveHostedTerminalIDs(ids ...string) *AccountUpdateOne {
+	_u.mutation.RemoveHostedTerminalIDs(ids...)
+	return _u
+}
+
+// RemoveHostedTerminals removes "hosted_terminals" edges to HostedTerminal entities.
+func (_u *AccountUpdateOne) RemoveHostedTerminals(v ...*HostedTerminal) *AccountUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveHostedTerminalIDs(ids...)
 }
 
 // ClearDesktopDevices clears all "desktop_devices" edges to the DesktopDevice entity.
@@ -5191,6 +5309,51 @@ func (_u *AccountUpdateOne) sqlSave(ctx context.Context) (_node *Account, err er
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(conversation.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.HostedTerminalsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.HostedTerminalsTable,
+			Columns: []string{account.HostedTerminalsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(hostedterminal.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedHostedTerminalsIDs(); len(nodes) > 0 && !_u.mutation.HostedTerminalsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.HostedTerminalsTable,
+			Columns: []string{account.HostedTerminalsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(hostedterminal.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.HostedTerminalsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.HostedTerminalsTable,
+			Columns: []string{account.HostedTerminalsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(hostedterminal.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {

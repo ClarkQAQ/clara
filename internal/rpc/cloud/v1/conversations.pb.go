@@ -293,7 +293,7 @@ type Conversation struct {
 	Meta *structpb.Struct `protobuf:"bytes,22,opt,name=meta,proto3" json:"meta,omitempty"`
 	// The personalization choice for this temporary conversation. Absent for legacy and saved chats.
 	TemporaryPersonalization *bool `protobuf:"varint,23,opt,name=temporary_personalization,json=temporaryPersonalization,proto3,oneof" json:"temporary_personalization,omitempty"`
-	// Local execution strategy: standard, ultra or persistent.
+	// Special reasoning level: swarm or persistent. Empty uses ordinary model effort. Both maximize only the main agent's effort. The main agent selects child effort per task.
 	RuntimeMode   string `protobuf:"bytes,24,opt,name=runtime_mode,json=runtimeMode,proto3" json:"runtime_mode,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1272,7 +1272,7 @@ type Turn struct {
 	ErrorDetail *ErrorDetail `protobuf:"bytes,8,opt,name=error_detail,json=errorDetail,proto3" json:"error_detail,omitempty"`
 	// Terminal event sequence required to continue this turn. Zero when continuation is unavailable.
 	ContinueSequence int64 `protobuf:"varint,9,opt,name=continue_sequence,json=continueSequence,proto3" json:"continue_sequence,omitempty"`
-	// Local execution strategy: standard, ultra or persistent.
+	// Special reasoning level: swarm or persistent. Empty uses ordinary model effort. Both maximize only the main agent's effort. The main agent selects child effort per task.
 	RuntimeMode string `protobuf:"bytes,10,opt,name=runtime_mode,json=runtimeMode,proto3" json:"runtime_mode,omitempty"`
 	// Most recent execution start for an interruption awaiting review.
 	ConfirmationSequence int64 `protobuf:"varint,11,opt,name=confirmation_sequence,json=confirmationSequence,proto3" json:"confirmation_sequence,omitempty"`
@@ -1399,7 +1399,27 @@ type ToolActivity struct {
 	// Tool call summary for display.
 	Label string `protobuf:"bytes,4,opt,name=label,proto3" json:"label,omitempty"`
 	// Tool call status.
-	Status        string `protobuf:"bytes,5,opt,name=status,proto3" json:"status,omitempty"`
+	Status string `protobuf:"bytes,5,opt,name=status,proto3" json:"status,omitempty"`
+	// Host call identity within a generation.
+	CallId string `protobuf:"bytes,6,opt,name=call_id,json=callId,proto3" json:"call_id,omitempty"`
+	// Enclosing Code Mode call, empty for a top-level step.
+	ParentCallId string `protobuf:"bytes,7,opt,name=parent_call_id,json=parentCallId,proto3" json:"parent_call_id,omitempty"`
+	// Stable identity of the script across resumptions.
+	ScriptId string `protobuf:"bytes,8,opt,name=script_id,json=scriptId,proto3" json:"script_id,omitempty"`
+	// UTF-8 byte position of this tool.output delta.
+	Offset int64 `protobuf:"varint,9,opt,name=offset,proto3" json:"offset,omitempty"`
+	// Incremental command text, never part of a model request.
+	Delta string `protobuf:"bytes,10,opt,name=delta,proto3" json:"delta,omitempty"`
+	// One-line display preview, separate from the on-demand result.
+	Preview string `protobuf:"bytes,11,opt,name=preview,proto3" json:"preview,omitempty"`
+	// Whether output capture stopped before completion.
+	Incomplete bool `protobuf:"varint,12,opt,name=incomplete,proto3" json:"incomplete,omitempty"`
+	// Capability group of the named action.
+	Group string `protobuf:"bytes,13,opt,name=group,proto3" json:"group,omitempty"`
+	// Captured command output length in UTF-8 bytes.
+	OutputBytes int64 `protobuf:"varint,14,opt,name=output_bytes,json=outputBytes,proto3" json:"output_bytes,omitempty"`
+	// Process exit status when known.
+	ExitCode      *int32 `protobuf:"varint,15,opt,name=exit_code,json=exitCode,proto3,oneof" json:"exit_code,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1469,6 +1489,76 @@ func (x *ToolActivity) GetStatus() string {
 	return ""
 }
 
+func (x *ToolActivity) GetCallId() string {
+	if x != nil {
+		return x.CallId
+	}
+	return ""
+}
+
+func (x *ToolActivity) GetParentCallId() string {
+	if x != nil {
+		return x.ParentCallId
+	}
+	return ""
+}
+
+func (x *ToolActivity) GetScriptId() string {
+	if x != nil {
+		return x.ScriptId
+	}
+	return ""
+}
+
+func (x *ToolActivity) GetOffset() int64 {
+	if x != nil {
+		return x.Offset
+	}
+	return 0
+}
+
+func (x *ToolActivity) GetDelta() string {
+	if x != nil {
+		return x.Delta
+	}
+	return ""
+}
+
+func (x *ToolActivity) GetPreview() string {
+	if x != nil {
+		return x.Preview
+	}
+	return ""
+}
+
+func (x *ToolActivity) GetIncomplete() bool {
+	if x != nil {
+		return x.Incomplete
+	}
+	return false
+}
+
+func (x *ToolActivity) GetGroup() string {
+	if x != nil {
+		return x.Group
+	}
+	return ""
+}
+
+func (x *ToolActivity) GetOutputBytes() int64 {
+	if x != nil {
+		return x.OutputBytes
+	}
+	return 0
+}
+
+func (x *ToolActivity) GetExitCode() int32 {
+	if x != nil && x.ExitCode != nil {
+		return *x.ExitCode
+	}
+	return 0
+}
+
 // A conversation timeline event. Event sequence numbers are independent of message sequence numbers.
 type Event struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1487,8 +1577,10 @@ type Event struct {
 	// Readable blocking question group. Its ID supports quoting, speech and branching.
 	// This is part of the event and has no separate message sequence.
 	QuestionMessage *ChatMessage `protobuf:"bytes,7,opt,name=question_message,json=questionMessage,proto3" json:"question_message,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Time of the event in Unix milliseconds.
+	CreatedAt     int64 `protobuf:"varint,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Event) Reset() {
@@ -1568,6 +1660,13 @@ func (x *Event) GetQuestionMessage() *ChatMessage {
 		return x.QuestionMessage
 	}
 	return nil
+}
+
+func (x *Event) GetCreatedAt() int64 {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return 0
 }
 
 // A message search result.
@@ -3749,7 +3848,7 @@ type ModelSelection struct {
 	Alias string `protobuf:"bytes,1,opt,name=alias,proto3" json:"alias,omitempty"`
 	// Reasoning effort for the selected model.
 	Effort string `protobuf:"bytes,2,opt,name=effort,proto3" json:"effort,omitempty"`
-	// Local execution strategy: standard, ultra or persistent.
+	// Special reasoning level: swarm or persistent. Empty uses ordinary model effort. Both maximize only the main agent's effort. The main agent selects child effort per task.
 	RuntimeMode   string `protobuf:"bytes,3,opt,name=runtime_mode,json=runtimeMode,proto3" json:"runtime_mode,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4882,8 +4981,12 @@ type QueuedMessage struct {
 	ComposerContent *ComposerContent `protobuf:"bytes,14,opt,name=composer_content,json=composerContent,proto3" json:"composer_content,omitempty"`
 	// Submitted question and answer pairs in original order.
 	QuestionReplies []*QuestionReply `protobuf:"bytes,15,rep,name=question_replies,json=questionReplies,proto3" json:"question_replies,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Delivery mode: steer at the next tool boundary or queue for the next turn.
+	Mode string `protobuf:"bytes,16,opt,name=mode,proto3" json:"mode,omitempty"`
+	// Monotonic submission order, independent of message delivery.
+	SubmissionSequence int64 `protobuf:"varint,17,opt,name=submission_sequence,json=submissionSequence,proto3" json:"submission_sequence,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *QueuedMessage) Reset() {
@@ -5014,6 +5117,20 @@ func (x *QueuedMessage) GetQuestionReplies() []*QuestionReply {
 	return nil
 }
 
+func (x *QueuedMessage) GetMode() string {
+	if x != nil {
+		return x.Mode
+	}
+	return ""
+}
+
+func (x *QueuedMessage) GetSubmissionSequence() int64 {
+	if x != nil {
+		return x.SubmissionSequence
+	}
+	return 0
+}
+
 // Current queue for a conversation.
 type MessageQueue struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -5022,7 +5139,9 @@ type MessageQueue struct {
 	// Whether progression of the queue is paused.
 	Paused bool `protobuf:"varint,2,opt,name=paused,proto3" json:"paused,omitempty"`
 	// Current queue version for updates based on this state.
-	Version       int64 `protobuf:"varint,3,opt,name=version,proto3" json:"version,omitempty"`
+	Version int64 `protobuf:"varint,3,opt,name=version,proto3" json:"version,omitempty"`
+	// IDs of unsent inputs returned by Stop, in submission order. Claim together with take_all or individually with take.
+	Returned      []string `protobuf:"bytes,4,rep,name=returned,proto3" json:"returned,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5076,6 +5195,13 @@ func (x *MessageQueue) GetVersion() int64 {
 		return x.Version
 	}
 	return 0
+}
+
+func (x *MessageQueue) GetReturned() []string {
+	if x != nil {
+		return x.Returned
+	}
+	return nil
 }
 
 // Gets the current queue for the specified conversation.
@@ -5175,9 +5301,9 @@ type UpdateMessageQueueRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Target conversation ID.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// ID of the queued message to send immediately, remove, or withdraw. May be empty when resuming.
+	// Target input ID. Omit for resume and take_all.
 	MessageId string `protobuf:"bytes,2,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
-	// Queue action, one of steer, remove, withdraw, or resume.
+	// Queue action, one of steer, remove, withdraw, take, take_all, or resume.
 	Action string `protobuf:"bytes,3,opt,name=action,proto3" json:"action,omitempty"`
 	// Queue version read before this action. A mismatch returns ABORTED.
 	Version int64 `protobuf:"varint,4,opt,name=version,proto3" json:"version,omitempty"`
@@ -5257,8 +5383,10 @@ type UpdateMessageQueueResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Queue after the action.
 	Queue *MessageQueue `protobuf:"bytes,1,opt,name=queue,proto3" json:"queue,omitempty"`
-	// Message withdrawn by a withdraw action. Omitted for other actions.
-	Withdrawn     *QueuedMessage `protobuf:"bytes,2,opt,name=withdrawn,proto3" json:"withdrawn,omitempty"`
+	// Input withdrawn or claimed by the current sender.
+	Withdrawn *QueuedMessage `protobuf:"bytes,2,opt,name=withdrawn,proto3" json:"withdrawn,omitempty"`
+	// Inputs claimed atomically by take_all, oldest first. Retry with the same request ID to replay the claim.
+	Returned      []*QueuedMessage `protobuf:"bytes,3,rep,name=returned,proto3" json:"returned,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5303,6 +5431,13 @@ func (x *UpdateMessageQueueResponse) GetQueue() *MessageQueue {
 func (x *UpdateMessageQueueResponse) GetWithdrawn() *QueuedMessage {
 	if x != nil {
 		return x.Withdrawn
+	}
+	return nil
+}
+
+func (x *UpdateMessageQueueResponse) GetReturned() []*QueuedMessage {
+	if x != nil {
+		return x.Returned
 	}
 	return nil
 }
@@ -6500,7 +6635,9 @@ type GetToolCallDetailsRequest struct {
 	// Target conversation ID.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// Sequence number of the event that started the tool call.
-	CallSequence  int64 `protobuf:"varint,2,opt,name=call_sequence,json=callSequence,proto3" json:"call_sequence,omitempty"`
+	CallSequence int64 `protobuf:"varint,2,opt,name=call_sequence,json=callSequence,proto3" json:"call_sequence,omitempty"`
+	// UTF-8 byte offset to continue reading the saved output.
+	Offset        int64 `protobuf:"varint,3,opt,name=offset,proto3" json:"offset,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6549,6 +6686,13 @@ func (x *GetToolCallDetailsRequest) GetCallSequence() int64 {
 	return 0
 }
 
+func (x *GetToolCallDetailsRequest) GetOffset() int64 {
+	if x != nil {
+		return x.Offset
+	}
+	return 0
+}
+
 // Tool call input, output, and status.
 type GetToolCallDetailsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -6562,8 +6706,14 @@ type GetToolCallDetailsResponse struct {
 	InputTruncated bool `protobuf:"varint,4,opt,name=input_truncated,json=inputTruncated,proto3" json:"input_truncated,omitempty"`
 	// Whether the full output was truncated.
 	OutputTruncated bool `protobuf:"varint,5,opt,name=output_truncated,json=outputTruncated,proto3" json:"output_truncated,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Next byte offset in the saved result.
+	NextOffset int64 `protobuf:"varint,6,opt,name=next_offset,json=nextOffset,proto3" json:"next_offset,omitempty"`
+	// More saved output follows this page.
+	HasMore bool `protobuf:"varint,7,opt,name=has_more,json=hasMore,proto3" json:"has_more,omitempty"`
+	// Whether output capture stopped before completion.
+	Incomplete    bool `protobuf:"varint,8,opt,name=incomplete,proto3" json:"incomplete,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetToolCallDetailsResponse) Reset() {
@@ -6627,6 +6777,27 @@ func (x *GetToolCallDetailsResponse) GetInputTruncated() bool {
 func (x *GetToolCallDetailsResponse) GetOutputTruncated() bool {
 	if x != nil {
 		return x.OutputTruncated
+	}
+	return false
+}
+
+func (x *GetToolCallDetailsResponse) GetNextOffset() int64 {
+	if x != nil {
+		return x.NextOffset
+	}
+	return 0
+}
+
+func (x *GetToolCallDetailsResponse) GetHasMore() bool {
+	if x != nil {
+		return x.HasMore
+	}
+	return false
+}
+
+func (x *GetToolCallDetailsResponse) GetIncomplete() bool {
+	if x != nil {
+		return x.Incomplete
 	}
 	return false
 }
@@ -6980,7 +7151,7 @@ type SetConversationPresentationRequest struct {
 	ReasoningEffort *string `protobuf:"bytes,6,opt,name=reasoning_effort,json=reasoningEffort,proto3,oneof" json:"reasoning_effort,omitempty"`
 	// Personal Agent avatar file path or preset ID. An empty string clears it.
 	AvatarPath *string `protobuf:"bytes,7,opt,name=avatar_path,json=avatarPath,proto3,oneof" json:"avatar_path,omitempty"`
-	// Local execution strategy: standard, ultra or persistent.
+	// Special reasoning level: swarm or persistent. Empty uses ordinary model effort. Both maximize only the main agent's effort. The main agent selects child effort per task.
 	RuntimeMode   *string `protobuf:"bytes,8,opt,name=runtime_mode,json=runtimeMode,proto3,oneof" json:"runtime_mode,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -7584,7 +7755,7 @@ type ConversationContextRuntime struct {
 	Running bool `protobuf:"varint,12,opt,name=running,proto3" json:"running,omitempty"`
 	// Whether the estimated request already exceeds the compression threshold.
 	OverCompactionThreshold bool `protobuf:"varint,13,opt,name=over_compaction_threshold,json=overCompactionThreshold,proto3" json:"over_compaction_threshold,omitempty"`
-	// Local execution strategy: standard, ultra or persistent.
+	// Special reasoning level: swarm or persistent. Empty uses ordinary model effort. Both maximize only the main agent's effort. The main agent selects child effort per task.
 	RuntimeMode   string `protobuf:"bytes,14,opt,name=runtime_mode,json=runtimeMode,proto3" json:"runtime_mode,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -8444,6 +8615,116 @@ func (x *ModelSelectionChange) GetInherited() bool {
 	return false
 }
 
+// TerminalActionRequest addresses a window in the current conversation.
+type TerminalActionRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Conversation ID.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Viewing window ID used for unread state and resize ownership.
+	Actor string `protobuf:"bytes,2,opt,name=actor,proto3" json:"actor,omitempty"`
+	// Terminal action, including op and the request ID for a mutation.
+	ActionJson    string `protobuf:"bytes,3,opt,name=action_json,json=actionJson,proto3" json:"action_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TerminalActionRequest) Reset() {
+	*x = TerminalActionRequest{}
+	mi := &file_cloud_v1_conversations_proto_msgTypes[109]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TerminalActionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TerminalActionRequest) ProtoMessage() {}
+
+func (x *TerminalActionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_conversations_proto_msgTypes[109]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TerminalActionRequest.ProtoReflect.Descriptor instead.
+func (*TerminalActionRequest) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{109}
+}
+
+func (x *TerminalActionRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *TerminalActionRequest) GetActor() string {
+	if x != nil {
+		return x.Actor
+	}
+	return ""
+}
+
+func (x *TerminalActionRequest) GetActionJson() string {
+	if x != nil {
+		return x.ActionJson
+	}
+	return ""
+}
+
+// TerminalActionResponse returns a window, its output range, or the list of windows.
+type TerminalActionResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Terminal result using the same contract as the Code ACP extension.
+	ResultJson    string `protobuf:"bytes,1,opt,name=result_json,json=resultJson,proto3" json:"result_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TerminalActionResponse) Reset() {
+	*x = TerminalActionResponse{}
+	mi := &file_cloud_v1_conversations_proto_msgTypes[110]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TerminalActionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TerminalActionResponse) ProtoMessage() {}
+
+func (x *TerminalActionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_conversations_proto_msgTypes[110]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TerminalActionResponse.ProtoReflect.Descriptor instead.
+func (*TerminalActionResponse) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{110}
+}
+
+func (x *TerminalActionResponse) GetResultJson() string {
+	if x != nil {
+		return x.ResultJson
+	}
+	return ""
+}
+
 var File_cloud_v1_conversations_proto protoreflect.FileDescriptor
 
 const file_cloud_v1_conversations_proto_rawDesc = "" +
@@ -8567,13 +8848,28 @@ const file_cloud_v1_conversations_proto_rawDesc = "" +
 	"\x11continue_sequence\x18\t \x01(\x03R\x10continueSequence\x12!\n" +
 	"\fruntime_mode\x18\n" +
 	" \x01(\tR\vruntimeMode\x123\n" +
-	"\x15confirmation_sequence\x18\v \x01(\x03R\x14confirmationSequence\"\x91\x01\n" +
+	"\x15confirmation_sequence\x18\v \x01(\x03R\x14confirmationSequence\"\xbe\x03\n" +
 	"\fToolActivity\x12#\n" +
 	"\rcall_sequence\x18\x01 \x01(\x03R\fcallSequence\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
 	"\bcategory\x18\x03 \x01(\tR\bcategory\x12\x14\n" +
 	"\x05label\x18\x04 \x01(\tR\x05label\x12\x16\n" +
-	"\x06status\x18\x05 \x01(\tR\x06status\"\x95\x02\n" +
+	"\x06status\x18\x05 \x01(\tR\x06status\x12\x17\n" +
+	"\acall_id\x18\x06 \x01(\tR\x06callId\x12$\n" +
+	"\x0eparent_call_id\x18\a \x01(\tR\fparentCallId\x12\x1b\n" +
+	"\tscript_id\x18\b \x01(\tR\bscriptId\x12\x16\n" +
+	"\x06offset\x18\t \x01(\x03R\x06offset\x12\x14\n" +
+	"\x05delta\x18\n" +
+	" \x01(\tR\x05delta\x12\x18\n" +
+	"\apreview\x18\v \x01(\tR\apreview\x12\x1e\n" +
+	"\n" +
+	"incomplete\x18\f \x01(\bR\n" +
+	"incomplete\x12\x14\n" +
+	"\x05group\x18\r \x01(\tR\x05group\x12!\n" +
+	"\foutput_bytes\x18\x0e \x01(\x03R\voutputBytes\x12 \n" +
+	"\texit_code\x18\x0f \x01(\x05H\x00R\bexitCode\x88\x01\x01B\f\n" +
+	"\n" +
+	"_exit_code\"\xb4\x02\n" +
 	"\x05Event\x12\x1a\n" +
 	"\bsequence\x18\x01 \x01(\x03R\bsequence\x12\x17\n" +
 	"\aturn_id\x18\x02 \x01(\tR\x06turnId\x12\x12\n" +
@@ -8581,7 +8877,9 @@ const file_cloud_v1_conversations_proto_rawDesc = "" +
 	"\x04text\x18\x04 \x01(\tR\x04text\x12*\n" +
 	"\x04tool\x18\x05 \x01(\v2\x16.cloud.v1.ToolActivityR\x04tool\x12A\n" +
 	"\fmodel_change\x18\x06 \x01(\v2\x1e.cloud.v1.ModelSelectionChangeR\vmodelChange\x12@\n" +
-	"\x10question_message\x18\a \x01(\v2\x15.cloud.v1.ChatMessageR\x0fquestionMessage\"{\n" +
+	"\x10question_message\x18\a \x01(\v2\x15.cloud.v1.ChatMessageR\x0fquestionMessage\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\b \x01(\x03R\tcreatedAt\"{\n" +
 	"\tSearchHit\x12'\n" +
 	"\x0fconversation_id\x18\x01 \x01(\tR\x0econversationId\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12/\n" +
@@ -8820,7 +9118,7 @@ const file_cloud_v1_conversations_proto_rawDesc = "" +
 	"\x10failure_sequence\x18\x03 \x01(\x03R\x0ffailureSequence\x12A\n" +
 	"\x0fmodel_selection\x18\x04 \x01(\v2\x18.cloud.v1.ModelSelectionR\x0emodelSelection\"/\n" +
 	"\x14ContinueTurnResponse\x12\x17\n" +
-	"\aturn_id\x18\x01 \x01(\tR\x06turnId\"\x98\x05\n" +
+	"\aturn_id\x18\x01 \x01(\tR\x06turnId\"\xdd\x05\n" +
 	"\rQueuedMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12\x19\n" +
@@ -8837,11 +9135,14 @@ const file_cloud_v1_conversations_proto_rawDesc = "" +
 	"\x14knowledge_references\x18\v \x03(\v2\x1c.cloud.v1.KnowledgeReferenceR\x13knowledgeReferences\x12I\n" +
 	"\x11knowledge_context\x18\r \x01(\v2\x1c.cloud.v1.KnowledgeReferenceR\x10knowledgeContext\x12D\n" +
 	"\x10composer_content\x18\x0e \x01(\v2\x19.cloud.v1.ComposerContentR\x0fcomposerContent\x12B\n" +
-	"\x10question_replies\x18\x0f \x03(\v2\x17.cloud.v1.QuestionReplyR\x0fquestionRepliesJ\x04\b\f\x10\rR\x0eknowledge_edit\"u\n" +
+	"\x10question_replies\x18\x0f \x03(\v2\x17.cloud.v1.QuestionReplyR\x0fquestionReplies\x12\x12\n" +
+	"\x04mode\x18\x10 \x01(\tR\x04mode\x12/\n" +
+	"\x13submission_sequence\x18\x11 \x01(\x03R\x12submissionSequenceJ\x04\b\f\x10\rR\x0eknowledge_edit\"\x91\x01\n" +
 	"\fMessageQueue\x123\n" +
 	"\bmessages\x18\x01 \x03(\v2\x17.cloud.v1.QueuedMessageR\bmessages\x12\x16\n" +
 	"\x06paused\x18\x02 \x01(\bR\x06paused\x12\x18\n" +
-	"\aversion\x18\x03 \x01(\x03R\aversion\"(\n" +
+	"\aversion\x18\x03 \x01(\x03R\aversion\x12\x1a\n" +
+	"\breturned\x18\x04 \x03(\tR\breturned\"(\n" +
 	"\x16GetMessageQueueRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"G\n" +
 	"\x17GetMessageQueueResponse\x12,\n" +
@@ -8853,10 +9154,11 @@ const file_cloud_v1_conversations_proto_rawDesc = "" +
 	"\x06action\x18\x03 \x01(\tR\x06action\x12\x18\n" +
 	"\aversion\x18\x04 \x01(\x03R\aversion\x12\x1d\n" +
 	"\n" +
-	"request_id\x18\x05 \x01(\tR\trequestId\"\x81\x01\n" +
+	"request_id\x18\x05 \x01(\tR\trequestId\"\xb6\x01\n" +
 	"\x1aUpdateMessageQueueResponse\x12,\n" +
 	"\x05queue\x18\x01 \x01(\v2\x16.cloud.v1.MessageQueueR\x05queue\x125\n" +
-	"\twithdrawn\x18\x02 \x01(\v2\x17.cloud.v1.QueuedMessageR\twithdrawn\"l\n" +
+	"\twithdrawn\x18\x02 \x01(\v2\x17.cloud.v1.QueuedMessageR\twithdrawn\x123\n" +
+	"\breturned\x18\x03 \x03(\v2\x17.cloud.v1.QueuedMessageR\breturned\"l\n" +
 	"\x0fStopTurnRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\aturn_id\x18\x02 \x01(\tR\x06turnId\x120\n" +
@@ -8931,16 +9233,23 @@ const file_cloud_v1_conversations_proto_rawDesc = "" +
 	"\t_feedbackJ\x04\b\x03\x10\x04R\bdisliked\"\x80\x01\n" +
 	"\x1aSetMessageFeedbackResponse\x125\n" +
 	"\bfeedback\x18\x01 \x01(\x0e2\x19.cloud.v1.MessageFeedbackR\bfeedback\x12+\n" +
-	"\x11feedback_revision\x18\x02 \x01(\x03R\x10feedbackRevision\"P\n" +
+	"\x11feedback_revision\x18\x02 \x01(\x03R\x10feedbackRevision\"h\n" +
 	"\x19GetToolCallDetailsRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12#\n" +
-	"\rcall_sequence\x18\x02 \x01(\x03R\fcallSequence\"\xb6\x01\n" +
+	"\rcall_sequence\x18\x02 \x01(\x03R\fcallSequence\x12\x16\n" +
+	"\x06offset\x18\x03 \x01(\x03R\x06offset\"\x92\x02\n" +
 	"\x1aGetToolCallDetailsResponse\x12\x14\n" +
 	"\x05input\x18\x01 \x01(\tR\x05input\x12\x16\n" +
 	"\x06output\x18\x02 \x01(\tR\x06output\x12\x16\n" +
 	"\x06status\x18\x03 \x01(\tR\x06status\x12'\n" +
 	"\x0finput_truncated\x18\x04 \x01(\bR\x0einputTruncated\x12)\n" +
-	"\x10output_truncated\x18\x05 \x01(\bR\x0foutputTruncated\"\x9c\x01\n" +
+	"\x10output_truncated\x18\x05 \x01(\bR\x0foutputTruncated\x12\x1f\n" +
+	"\vnext_offset\x18\x06 \x01(\x03R\n" +
+	"nextOffset\x12\x19\n" +
+	"\bhas_more\x18\a \x01(\bR\ahasMore\x12\x1e\n" +
+	"\n" +
+	"incomplete\x18\b \x01(\bR\n" +
+	"incomplete\"\x9c\x01\n" +
 	"\x1dConfirmInterruptedTurnRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\aturn_id\x18\x02 \x01(\tR\x06turnId\x128\n" +
@@ -9114,7 +9423,15 @@ const file_cloud_v1_conversations_proto_rawDesc = "" +
 	"created_at\x18\x02 \x01(\x03R\tcreatedAt\x124\n" +
 	"\bprevious\x18\x03 \x01(\v2\x18.cloud.v1.ModelSelectionR\bprevious\x122\n" +
 	"\acurrent\x18\x04 \x01(\v2\x18.cloud.v1.ModelSelectionR\acurrent\x12\x1c\n" +
-	"\tinherited\x18\x05 \x01(\bR\tinherited*\x97\x01\n" +
+	"\tinherited\x18\x05 \x01(\bR\tinherited\"^\n" +
+	"\x15TerminalActionRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05actor\x18\x02 \x01(\tR\x05actor\x12\x1f\n" +
+	"\vaction_json\x18\x03 \x01(\tR\n" +
+	"actionJson\"9\n" +
+	"\x16TerminalActionResponse\x12\x1f\n" +
+	"\vresult_json\x18\x01 \x01(\tR\n" +
+	"resultJson*\x97\x01\n" +
 	"\x0fMessageFeedback\x12 \n" +
 	"\x1cMESSAGE_FEEDBACK_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19MESSAGE_FEEDBACK_POSITIVE\x10\x01\x12\x1d\n" +
@@ -9148,7 +9465,7 @@ func file_cloud_v1_conversations_proto_rawDescGZIP() []byte {
 }
 
 var file_cloud_v1_conversations_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_cloud_v1_conversations_proto_msgTypes = make([]protoimpl.MessageInfo, 110)
+var file_cloud_v1_conversations_proto_msgTypes = make([]protoimpl.MessageInfo, 112)
 var file_cloud_v1_conversations_proto_goTypes = []any{
 	(MessageFeedback)(0),                         // 0: cloud.v1.MessageFeedback
 	(TurnMode)(0),                                // 1: cloud.v1.TurnMode
@@ -9263,31 +9580,33 @@ var file_cloud_v1_conversations_proto_goTypes = []any{
 	(*GetTaskHistoryRequest)(nil),                // 110: cloud.v1.GetTaskHistoryRequest
 	(*GetTaskHistoryResponse)(nil),               // 111: cloud.v1.GetTaskHistoryResponse
 	(*ModelSelectionChange)(nil),                 // 112: cloud.v1.ModelSelectionChange
-	nil,                                          // 113: cloud.v1.AnswerQuestionRequest.AnswersEntry
-	(*structpb.Struct)(nil),                      // 114: google.protobuf.Struct
-	(*ErrorDetail)(nil),                          // 115: cloud.v1.ErrorDetail
-	(*KnowledgeReference)(nil),                   // 116: cloud.v1.KnowledgeReference
-	(*SidebarSettings)(nil),                      // 117: cloud.v1.SidebarSettings
-	(*SidebarState)(nil),                         // 118: cloud.v1.SidebarState
-	(*Skill)(nil),                                // 119: cloud.v1.Skill
-	(*ComposerDevice)(nil),                       // 120: cloud.v1.ComposerDevice
+	(*TerminalActionRequest)(nil),                // 113: cloud.v1.TerminalActionRequest
+	(*TerminalActionResponse)(nil),               // 114: cloud.v1.TerminalActionResponse
+	nil,                                          // 115: cloud.v1.AnswerQuestionRequest.AnswersEntry
+	(*structpb.Struct)(nil),                      // 116: google.protobuf.Struct
+	(*ErrorDetail)(nil),                          // 117: cloud.v1.ErrorDetail
+	(*KnowledgeReference)(nil),                   // 118: cloud.v1.KnowledgeReference
+	(*SidebarSettings)(nil),                      // 119: cloud.v1.SidebarSettings
+	(*SidebarState)(nil),                         // 120: cloud.v1.SidebarState
+	(*Skill)(nil),                                // 121: cloud.v1.Skill
+	(*ComposerDevice)(nil),                       // 122: cloud.v1.ComposerDevice
 }
 var file_cloud_v1_conversations_proto_depIdxs = []int32{
-	114, // 0: cloud.v1.Conversation.meta:type_name -> google.protobuf.Struct
+	116, // 0: cloud.v1.Conversation.meta:type_name -> google.protobuf.Struct
 	5,   // 1: cloud.v1.DelegationCallback.attachments:type_name -> cloud.v1.FileAttachment
-	115, // 2: cloud.v1.DelegationCallback.error_detail:type_name -> cloud.v1.ErrorDetail
+	117, // 2: cloud.v1.DelegationCallback.error_detail:type_name -> cloud.v1.ErrorDetail
 	11,  // 3: cloud.v1.ChatMessage.proposal:type_name -> cloud.v1.ProposedPlan
 	6,   // 4: cloud.v1.ChatMessage.source:type_name -> cloud.v1.MessageSource
 	7,   // 5: cloud.v1.ChatMessage.callback:type_name -> cloud.v1.DelegationCallback
 	0,   // 6: cloud.v1.ChatMessage.feedback:type_name -> cloud.v1.MessageFeedback
-	116, // 7: cloud.v1.ChatMessage.knowledge_references:type_name -> cloud.v1.KnowledgeReference
-	116, // 8: cloud.v1.ChatMessage.knowledge_context:type_name -> cloud.v1.KnowledgeReference
+	118, // 7: cloud.v1.ChatMessage.knowledge_references:type_name -> cloud.v1.KnowledgeReference
+	118, // 8: cloud.v1.ChatMessage.knowledge_context:type_name -> cloud.v1.KnowledgeReference
 	5,   // 9: cloud.v1.ChatMessage.attachment:type_name -> cloud.v1.FileAttachment
 	48,  // 10: cloud.v1.ChatMessage.composer_content:type_name -> cloud.v1.ComposerContent
 	10,  // 11: cloud.v1.ChatMessage.question_replies:type_name -> cloud.v1.QuestionReply
 	9,   // 12: cloud.v1.ChatMessage.interruption:type_name -> cloud.v1.DeliveryInterruption
 	1,   // 13: cloud.v1.Turn.mode:type_name -> cloud.v1.TurnMode
-	115, // 14: cloud.v1.Turn.error_detail:type_name -> cloud.v1.ErrorDetail
+	117, // 14: cloud.v1.Turn.error_detail:type_name -> cloud.v1.ErrorDetail
 	13,  // 15: cloud.v1.Event.tool:type_name -> cloud.v1.ToolActivity
 	112, // 16: cloud.v1.Event.model_change:type_name -> cloud.v1.ModelSelectionChange
 	8,   // 17: cloud.v1.Event.question_message:type_name -> cloud.v1.ChatMessage
@@ -9296,12 +9615,12 @@ var file_cloud_v1_conversations_proto_depIdxs = []int32{
 	18,  // 20: cloud.v1.ListConversationActivityResponse.activities:type_name -> cloud.v1.ConversationActivity
 	4,   // 21: cloud.v1.ConversationWorkspaceEntry.conversation:type_name -> cloud.v1.Conversation
 	18,  // 22: cloud.v1.ConversationWorkspaceEntry.activity:type_name -> cloud.v1.ConversationActivity
-	117, // 23: cloud.v1.ConversationWorkspaceSidebarSettings.settings:type_name -> cloud.v1.SidebarSettings
+	119, // 23: cloud.v1.ConversationWorkspaceSidebarSettings.settings:type_name -> cloud.v1.SidebarSettings
 	22,  // 24: cloud.v1.ConversationWorkspaceSnapshot.entries:type_name -> cloud.v1.ConversationWorkspaceEntry
-	118, // 25: cloud.v1.ConversationWorkspaceSnapshot.sidebar:type_name -> cloud.v1.SidebarState
+	120, // 25: cloud.v1.ConversationWorkspaceSnapshot.sidebar:type_name -> cloud.v1.SidebarState
 	23,  // 26: cloud.v1.ConversationWorkspaceSnapshot.sidebar_settings:type_name -> cloud.v1.ConversationWorkspaceSidebarSettings
 	22,  // 27: cloud.v1.ConversationWorkspaceChanges.upserts:type_name -> cloud.v1.ConversationWorkspaceEntry
-	118, // 28: cloud.v1.ConversationWorkspaceChanges.sidebar:type_name -> cloud.v1.SidebarState
+	120, // 28: cloud.v1.ConversationWorkspaceChanges.sidebar:type_name -> cloud.v1.SidebarState
 	23,  // 29: cloud.v1.ConversationWorkspaceChanges.sidebar_settings:type_name -> cloud.v1.ConversationWorkspaceSidebarSettings
 	2,   // 30: cloud.v1.TimelineSubscriptionError.code:type_name -> cloud.v1.TimelineSubscriptionCode
 	24,  // 31: cloud.v1.WatchConversationWorkspaceResponse.snapshot:type_name -> cloud.v1.ConversationWorkspaceSnapshot
@@ -9309,10 +9628,10 @@ var file_cloud_v1_conversations_proto_depIdxs = []int32{
 	14,  // 33: cloud.v1.WatchConversationWorkspaceResponse.timeline_event:type_name -> cloud.v1.Event
 	26,  // 34: cloud.v1.WatchConversationWorkspaceResponse.timeline_error:type_name -> cloud.v1.TimelineSubscriptionError
 	4,   // 35: cloud.v1.SetConversationLockedResponse.conversation:type_name -> cloud.v1.Conversation
-	114, // 36: cloud.v1.CreateConversationRequest.meta:type_name -> google.protobuf.Struct
+	116, // 36: cloud.v1.CreateConversationRequest.meta:type_name -> google.protobuf.Struct
 	4,   // 37: cloud.v1.CreateConversationResponse.conversation:type_name -> cloud.v1.Conversation
 	4,   // 38: cloud.v1.SaveTemporaryConversationResponse.conversation:type_name -> cloud.v1.Conversation
-	114, // 39: cloud.v1.UpdateConversationRequest.meta_patch:type_name -> google.protobuf.Struct
+	116, // 39: cloud.v1.UpdateConversationRequest.meta_patch:type_name -> google.protobuf.Struct
 	4,   // 40: cloud.v1.UpdateConversationResponse.conversation:type_name -> cloud.v1.Conversation
 	8,   // 41: cloud.v1.GetTimelineResponse.messages:type_name -> cloud.v1.ChatMessage
 	12,  // 42: cloud.v1.GetTimelineResponse.turns:type_name -> cloud.v1.Turn
@@ -9327,16 +9646,16 @@ var file_cloud_v1_conversations_proto_depIdxs = []int32{
 	48,  // 51: cloud.v1.EditableTurnInput.composer_content:type_name -> cloud.v1.ComposerContent
 	8,   // 52: cloud.v1.TurnFiles.messages:type_name -> cloud.v1.ChatMessage
 	49,  // 53: cloud.v1.ComposerContent.parts:type_name -> cloud.v1.ComposerPart
-	119, // 54: cloud.v1.ComposerPart.skill:type_name -> cloud.v1.Skill
+	121, // 54: cloud.v1.ComposerPart.skill:type_name -> cloud.v1.Skill
 	51,  // 55: cloud.v1.ComposerPart.wiki:type_name -> cloud.v1.ComposerWiki
 	50,  // 56: cloud.v1.ComposerPart.chat:type_name -> cloud.v1.ComposerChat
-	120, // 57: cloud.v1.ComposerPart.device:type_name -> cloud.v1.ComposerDevice
-	119, // 58: cloud.v1.ResolveComposerReferencesResponse.skills:type_name -> cloud.v1.Skill
+	122, // 57: cloud.v1.ComposerPart.device:type_name -> cloud.v1.ComposerDevice
+	121, // 58: cloud.v1.ResolveComposerReferencesResponse.skills:type_name -> cloud.v1.Skill
 	51,  // 59: cloud.v1.ResolveComposerReferencesResponse.wiki:type_name -> cloud.v1.ComposerWiki
 	47,  // 60: cloud.v1.SendMessageRequest.model_selection:type_name -> cloud.v1.ModelSelection
 	54,  // 61: cloud.v1.SendMessageRequest.skills:type_name -> cloud.v1.ComposerSkill
-	116, // 62: cloud.v1.SendMessageRequest.knowledge_references:type_name -> cloud.v1.KnowledgeReference
-	116, // 63: cloud.v1.SendMessageRequest.knowledge_context:type_name -> cloud.v1.KnowledgeReference
+	118, // 62: cloud.v1.SendMessageRequest.knowledge_references:type_name -> cloud.v1.KnowledgeReference
+	118, // 63: cloud.v1.SendMessageRequest.knowledge_context:type_name -> cloud.v1.KnowledgeReference
 	48,  // 64: cloud.v1.SendMessageRequest.composer_content:type_name -> cloud.v1.ComposerContent
 	47,  // 65: cloud.v1.RegenerateReplyRequest.model_selection:type_name -> cloud.v1.ModelSelection
 	58,  // 66: cloud.v1.RegenerateReplyRequest.edit:type_name -> cloud.v1.TurnInputEdit
@@ -9345,42 +9664,43 @@ var file_cloud_v1_conversations_proto_depIdxs = []int32{
 	5,   // 69: cloud.v1.QueuedMessage.attachments:type_name -> cloud.v1.FileAttachment
 	54,  // 70: cloud.v1.QueuedMessage.skills:type_name -> cloud.v1.ComposerSkill
 	6,   // 71: cloud.v1.QueuedMessage.source:type_name -> cloud.v1.MessageSource
-	116, // 72: cloud.v1.QueuedMessage.knowledge_references:type_name -> cloud.v1.KnowledgeReference
-	116, // 73: cloud.v1.QueuedMessage.knowledge_context:type_name -> cloud.v1.KnowledgeReference
+	118, // 72: cloud.v1.QueuedMessage.knowledge_references:type_name -> cloud.v1.KnowledgeReference
+	118, // 73: cloud.v1.QueuedMessage.knowledge_context:type_name -> cloud.v1.KnowledgeReference
 	48,  // 74: cloud.v1.QueuedMessage.composer_content:type_name -> cloud.v1.ComposerContent
 	10,  // 75: cloud.v1.QueuedMessage.question_replies:type_name -> cloud.v1.QuestionReply
 	62,  // 76: cloud.v1.MessageQueue.messages:type_name -> cloud.v1.QueuedMessage
 	63,  // 77: cloud.v1.GetMessageQueueResponse.queue:type_name -> cloud.v1.MessageQueue
 	63,  // 78: cloud.v1.UpdateMessageQueueResponse.queue:type_name -> cloud.v1.MessageQueue
 	62,  // 79: cloud.v1.UpdateMessageQueueResponse.withdrawn:type_name -> cloud.v1.QueuedMessage
-	14,  // 80: cloud.v1.WatchConversationResponse.event:type_name -> cloud.v1.Event
-	15,  // 81: cloud.v1.SearchMessagesResponse.hits:type_name -> cloud.v1.SearchHit
-	113, // 82: cloud.v1.AnswerQuestionRequest.answers:type_name -> cloud.v1.AnswerQuestionRequest.AnswersEntry
-	4,   // 83: cloud.v1.BranchConversationResponse.conversation:type_name -> cloud.v1.Conversation
-	47,  // 84: cloud.v1.ApprovePlanRequest.model_selection:type_name -> cloud.v1.ModelSelection
-	84,  // 85: cloud.v1.ControlPlanResponse.plan:type_name -> cloud.v1.ConversationPlan
-	0,   // 86: cloud.v1.SetMessageFeedbackRequest.feedback:type_name -> cloud.v1.MessageFeedback
-	0,   // 87: cloud.v1.SetMessageFeedbackResponse.feedback:type_name -> cloud.v1.MessageFeedback
-	4,   // 88: cloud.v1.SetConversationPresentationResponse.conversation:type_name -> cloud.v1.Conversation
-	3,   // 89: cloud.v1.ControlClaraRequest.action:type_name -> cloud.v1.ClaraAction
-	4,   // 90: cloud.v1.ControlClaraResponse.conversation:type_name -> cloud.v1.Conversation
-	47,  // 91: cloud.v1.GetConversationContextRequest.model_selection:type_name -> cloud.v1.ModelSelection
-	104, // 92: cloud.v1.GetConversationContextResponse.runtime:type_name -> cloud.v1.ConversationContextRuntime
-	105, // 93: cloud.v1.GetConversationContextResponse.recent_usage:type_name -> cloud.v1.ConversationContextUsage
-	106, // 94: cloud.v1.GetConversationContextResponse.prompts:type_name -> cloud.v1.ConversationContextPrompt
-	107, // 95: cloud.v1.GetConversationContextResponse.messages:type_name -> cloud.v1.ConversationContextMessage
-	109, // 96: cloud.v1.GetConversationContextResponse.tools:type_name -> cloud.v1.ConversationContextTool
-	106, // 97: cloud.v1.GetConversationContextResponse.injections:type_name -> cloud.v1.ConversationContextPrompt
-	103, // 98: cloud.v1.GetConversationContextResponse.last_prefix:type_name -> cloud.v1.ConversationContextPrefix
-	108, // 99: cloud.v1.ConversationContextMessage.parts:type_name -> cloud.v1.ConversationContextPart
-	14,  // 100: cloud.v1.GetTaskHistoryResponse.events:type_name -> cloud.v1.Event
-	47,  // 101: cloud.v1.ModelSelectionChange.previous:type_name -> cloud.v1.ModelSelection
-	47,  // 102: cloud.v1.ModelSelectionChange.current:type_name -> cloud.v1.ModelSelection
-	103, // [103:103] is the sub-list for method output_type
-	103, // [103:103] is the sub-list for method input_type
-	103, // [103:103] is the sub-list for extension type_name
-	103, // [103:103] is the sub-list for extension extendee
-	0,   // [0:103] is the sub-list for field type_name
+	62,  // 80: cloud.v1.UpdateMessageQueueResponse.returned:type_name -> cloud.v1.QueuedMessage
+	14,  // 81: cloud.v1.WatchConversationResponse.event:type_name -> cloud.v1.Event
+	15,  // 82: cloud.v1.SearchMessagesResponse.hits:type_name -> cloud.v1.SearchHit
+	115, // 83: cloud.v1.AnswerQuestionRequest.answers:type_name -> cloud.v1.AnswerQuestionRequest.AnswersEntry
+	4,   // 84: cloud.v1.BranchConversationResponse.conversation:type_name -> cloud.v1.Conversation
+	47,  // 85: cloud.v1.ApprovePlanRequest.model_selection:type_name -> cloud.v1.ModelSelection
+	84,  // 86: cloud.v1.ControlPlanResponse.plan:type_name -> cloud.v1.ConversationPlan
+	0,   // 87: cloud.v1.SetMessageFeedbackRequest.feedback:type_name -> cloud.v1.MessageFeedback
+	0,   // 88: cloud.v1.SetMessageFeedbackResponse.feedback:type_name -> cloud.v1.MessageFeedback
+	4,   // 89: cloud.v1.SetConversationPresentationResponse.conversation:type_name -> cloud.v1.Conversation
+	3,   // 90: cloud.v1.ControlClaraRequest.action:type_name -> cloud.v1.ClaraAction
+	4,   // 91: cloud.v1.ControlClaraResponse.conversation:type_name -> cloud.v1.Conversation
+	47,  // 92: cloud.v1.GetConversationContextRequest.model_selection:type_name -> cloud.v1.ModelSelection
+	104, // 93: cloud.v1.GetConversationContextResponse.runtime:type_name -> cloud.v1.ConversationContextRuntime
+	105, // 94: cloud.v1.GetConversationContextResponse.recent_usage:type_name -> cloud.v1.ConversationContextUsage
+	106, // 95: cloud.v1.GetConversationContextResponse.prompts:type_name -> cloud.v1.ConversationContextPrompt
+	107, // 96: cloud.v1.GetConversationContextResponse.messages:type_name -> cloud.v1.ConversationContextMessage
+	109, // 97: cloud.v1.GetConversationContextResponse.tools:type_name -> cloud.v1.ConversationContextTool
+	106, // 98: cloud.v1.GetConversationContextResponse.injections:type_name -> cloud.v1.ConversationContextPrompt
+	103, // 99: cloud.v1.GetConversationContextResponse.last_prefix:type_name -> cloud.v1.ConversationContextPrefix
+	108, // 100: cloud.v1.ConversationContextMessage.parts:type_name -> cloud.v1.ConversationContextPart
+	14,  // 101: cloud.v1.GetTaskHistoryResponse.events:type_name -> cloud.v1.Event
+	47,  // 102: cloud.v1.ModelSelectionChange.previous:type_name -> cloud.v1.ModelSelection
+	47,  // 103: cloud.v1.ModelSelectionChange.current:type_name -> cloud.v1.ModelSelection
+	104, // [104:104] is the sub-list for method output_type
+	104, // [104:104] is the sub-list for method input_type
+	104, // [104:104] is the sub-list for extension type_name
+	104, // [104:104] is the sub-list for extension extendee
+	0,   // [0:104] is the sub-list for field type_name
 }
 
 func init() { file_cloud_v1_conversations_proto_init() }
@@ -9393,6 +9713,7 @@ func file_cloud_v1_conversations_proto_init() {
 	file_cloud_v1_workspace_proto_init()
 	file_cloud_v1_errors_proto_init()
 	file_cloud_v1_conversations_proto_msgTypes[0].OneofWrappers = []any{}
+	file_cloud_v1_conversations_proto_msgTypes[9].OneofWrappers = []any{}
 	file_cloud_v1_conversations_proto_msgTypes[23].OneofWrappers = []any{
 		(*WatchConversationWorkspaceResponse_Snapshot)(nil),
 		(*WatchConversationWorkspaceResponse_Changes)(nil),
@@ -9427,7 +9748,7 @@ func file_cloud_v1_conversations_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cloud_v1_conversations_proto_rawDesc), len(file_cloud_v1_conversations_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   110,
+			NumMessages:   112,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

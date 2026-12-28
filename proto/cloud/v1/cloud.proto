@@ -21,6 +21,8 @@ import "cloud/v1/workspace.proto";
 
 // CloudService provides account, conversation, workspace, integration, and administration APIs.
 service CloudService {
+  // TerminalAction controls a shared terminal or reads its output at a byte offset.
+  rpc TerminalAction(TerminalActionRequest) returns (TerminalActionResponse);
   // GetClara reads the current account's personal Agent state and initializes its resident conversation on first access.
   rpc GetClara(GetClaraRequest) returns (GetClaraResponse);
   // SendClaraMessage sends or queues a message for the personal Agent and returns the message and execution state.
@@ -44,7 +46,7 @@ service CloudService {
   rpc UpdateComposerSettings(UpdateComposerSettingsRequest) returns (UpdateComposerSettingsResponse);
   // GetMessageQueue reads the specified conversation's queued messages, pause flag, and queue version.
   rpc GetMessageQueue(GetMessageQueueRequest) returns (GetMessageQueueResponse);
-  // UpdateMessageQueue withdraws, removes, or immediately sends a queued message against the current version, or resumes a paused queue.
+  // UpdateMessageQueue changes pending messages, resumes a paused queue, or claims draft inputs returned by Stop.
   rpc UpdateMessageQueue(UpdateMessageQueueRequest) returns (UpdateMessageQueueResponse);
   // GetPreferences reads account settings and their independent versions.
   rpc GetPreferences(GetPreferencesRequest) returns (GetPreferencesResponse);
@@ -326,6 +328,8 @@ service CloudService {
   rpc SearchDevices(SearchDevicesRequest) returns (SearchDevicesResponse);
   // ListDevices lists the current account's SSH connections, public keys and desktop devices.
   rpc ListDevices(ListDevicesRequest) returns (ListDevicesResponse);
+  // CloseHostedTerminal stops a managed window on the current account.
+  rpc CloseHostedTerminal(CloseHostedTerminalRequest) returns (CloseHostedTerminalResponse);
   // PutDevice saves an SSH device configuration on the current account.
   rpc PutDevice(PutDeviceRequest) returns (PutDeviceResponse);
   // SetDeviceEnabled enables or disables an SSH connection on the current account.
@@ -428,6 +432,10 @@ service CloudService {
   //
   // Requires administrator privileges.
   rpc AdminListDevices(AdminListDevicesRequest) returns (ListDevicesResponse);
+  // AdminCloseHostedTerminal stops a managed window on the specified account.
+  //
+  // Requires administrator privileges.
+  rpc AdminCloseHostedTerminal(AdminCloseHostedTerminalRequest) returns (CloseHostedTerminalResponse);
   // AdminPutDevice saves an SSH configuration for the specified account.
   //
   // Requires administrator privileges.

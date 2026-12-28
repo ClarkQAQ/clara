@@ -29,6 +29,15 @@ func (s *Server) deviceAdmin(ctx context.Context, header http.Header) (context.C
 	return device.WithAdminActor(ctx, actor), nil
 }
 
+func (s *Server) AdminCloseHostedTerminal(ctx context.Context, req *connect.Request[v1.AdminCloseHostedTerminalRequest]) (*connect.Response[v1.CloseHostedTerminalResponse], error) {
+	ctx, err := s.deviceAdmin(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	err = s.Agents.CloseHostedTerminal(ctx, req.Msg.AccountId, req.Msg.Id)
+	return response(&v1.CloseHostedTerminalResponse{}, s.rpcError(ctx, err))
+}
+
 func (s *Server) AdminPutDevice(ctx context.Context, req *connect.Request[v1.AdminPutDeviceRequest]) (*connect.Response[v1.PutDeviceResponse], error) {
 	ctx, err := s.deviceAdmin(ctx, req.Header())
 	if err != nil {

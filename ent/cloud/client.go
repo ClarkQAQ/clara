@@ -61,6 +61,7 @@ import (
 	"clara/ent/cloud/emailchangenotice"
 	"clara/ent/cloud/event"
 	"clara/ent/cloud/file"
+	"clara/ent/cloud/hostedterminal"
 	"clara/ent/cloud/installation"
 	"clara/ent/cloud/librarybookmark"
 	"clara/ent/cloud/logingrant"
@@ -98,6 +99,7 @@ import (
 	"clara/ent/cloud/storagegrant"
 	"clara/ent/cloud/storageterm"
 	"clara/ent/cloud/submission"
+	"clara/ent/cloud/terminalsession"
 	"clara/ent/cloud/toolchannel"
 	"clara/ent/cloud/tooloutput"
 	"clara/ent/cloud/trashfile"
@@ -217,6 +219,8 @@ type Client struct {
 	Event *EventClient
 	// File is the client for interacting with the File builders.
 	File *FileClient
+	// HostedTerminal is the client for interacting with the HostedTerminal builders.
+	HostedTerminal *HostedTerminalClient
 	// Installation is the client for interacting with the Installation builders.
 	Installation *InstallationClient
 	// LibraryBookmark is the client for interacting with the LibraryBookmark builders.
@@ -291,6 +295,8 @@ type Client struct {
 	StorageTerm *StorageTermClient
 	// Submission is the client for interacting with the Submission builders.
 	Submission *SubmissionClient
+	// TerminalSession is the client for interacting with the TerminalSession builders.
+	TerminalSession *TerminalSessionClient
 	// ToolChannel is the client for interacting with the ToolChannel builders.
 	ToolChannel *ToolChannelClient
 	// ToolOutput is the client for interacting with the ToolOutput builders.
@@ -366,6 +372,7 @@ func (c *Client) init() {
 	c.EmailChangeNotice = NewEmailChangeNoticeClient(c.config)
 	c.Event = NewEventClient(c.config)
 	c.File = NewFileClient(c.config)
+	c.HostedTerminal = NewHostedTerminalClient(c.config)
 	c.Installation = NewInstallationClient(c.config)
 	c.LibraryBookmark = NewLibraryBookmarkClient(c.config)
 	c.LoginGrant = NewLoginGrantClient(c.config)
@@ -403,6 +410,7 @@ func (c *Client) init() {
 	c.StorageGrant = NewStorageGrantClient(c.config)
 	c.StorageTerm = NewStorageTermClient(c.config)
 	c.Submission = NewSubmissionClient(c.config)
+	c.TerminalSession = NewTerminalSessionClient(c.config)
 	c.ToolChannel = NewToolChannelClient(c.config)
 	c.ToolOutput = NewToolOutputClient(c.config)
 	c.TrashFile = NewTrashFileClient(c.config)
@@ -552,6 +560,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		EmailChangeNotice:           NewEmailChangeNoticeClient(cfg),
 		Event:                       NewEventClient(cfg),
 		File:                        NewFileClient(cfg),
+		HostedTerminal:              NewHostedTerminalClient(cfg),
 		Installation:                NewInstallationClient(cfg),
 		LibraryBookmark:             NewLibraryBookmarkClient(cfg),
 		LoginGrant:                  NewLoginGrantClient(cfg),
@@ -589,6 +598,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		StorageGrant:                NewStorageGrantClient(cfg),
 		StorageTerm:                 NewStorageTermClient(cfg),
 		Submission:                  NewSubmissionClient(cfg),
+		TerminalSession:             NewTerminalSessionClient(cfg),
 		ToolChannel:                 NewToolChannelClient(cfg),
 		ToolOutput:                  NewToolOutputClient(cfg),
 		TrashFile:                   NewTrashFileClient(cfg),
@@ -665,6 +675,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		EmailChangeNotice:           NewEmailChangeNoticeClient(cfg),
 		Event:                       NewEventClient(cfg),
 		File:                        NewFileClient(cfg),
+		HostedTerminal:              NewHostedTerminalClient(cfg),
 		Installation:                NewInstallationClient(cfg),
 		LibraryBookmark:             NewLibraryBookmarkClient(cfg),
 		LoginGrant:                  NewLoginGrantClient(cfg),
@@ -702,6 +713,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		StorageGrant:                NewStorageGrantClient(cfg),
 		StorageTerm:                 NewStorageTermClient(cfg),
 		Submission:                  NewSubmissionClient(cfg),
+		TerminalSession:             NewTerminalSessionClient(cfg),
 		ToolChannel:                 NewToolChannelClient(cfg),
 		ToolOutput:                  NewToolOutputClient(cfg),
 		TrashFile:                   NewTrashFileClient(cfg),
@@ -750,17 +762,17 @@ func (c *Client) Use(hooks ...Hook) {
 		c.Conversation, c.ConversationCreateRequest, c.ConversationFileReference,
 		c.ConversationPlan, c.ConversationTitleJob, c.Delegation, c.DelegationReport,
 		c.DesktopDevice, c.DesktopLoginCode, c.Device, c.EmailChange,
-		c.EmailChangeNotice, c.Event, c.File, c.Installation, c.LibraryBookmark,
-		c.LoginGrant, c.MFAChallenge, c.ManagedModel, c.Message, c.MessageFeedback,
-		c.MessageFeedbackSnapshotItem, c.ModelChannel, c.ModelPrice, c.NostrAuthEvent,
-		c.NostrChallenge, c.OIDCIdentity, c.Passkey, c.PaymentApplication,
-		c.QuestionWait, c.QueueOperation, c.RedemptionCode, c.RequestBody,
-		c.RequestChange, c.RequestLog, c.RequestSetting, c.ResidentAgent,
-		c.ResidentEvent, c.Run, c.RuntimeSetting, c.SSHKey, c.Session, c.ShareLink,
-		c.ShareLinkClaim, c.ShareLinkRemoval, c.SidebarGroup, c.SidebarVersion,
-		c.StorageChange, c.StorageGrant, c.StorageTerm, c.Submission, c.ToolChannel,
-		c.ToolOutput, c.TrashFile, c.TrashItem, c.TrustedDevice, c.TurnInput,
-		c.UsageMonth,
+		c.EmailChangeNotice, c.Event, c.File, c.HostedTerminal, c.Installation,
+		c.LibraryBookmark, c.LoginGrant, c.MFAChallenge, c.ManagedModel, c.Message,
+		c.MessageFeedback, c.MessageFeedbackSnapshotItem, c.ModelChannel, c.ModelPrice,
+		c.NostrAuthEvent, c.NostrChallenge, c.OIDCIdentity, c.Passkey,
+		c.PaymentApplication, c.QuestionWait, c.QueueOperation, c.RedemptionCode,
+		c.RequestBody, c.RequestChange, c.RequestLog, c.RequestSetting,
+		c.ResidentAgent, c.ResidentEvent, c.Run, c.RuntimeSetting, c.SSHKey, c.Session,
+		c.ShareLink, c.ShareLinkClaim, c.ShareLinkRemoval, c.SidebarGroup,
+		c.SidebarVersion, c.StorageChange, c.StorageGrant, c.StorageTerm, c.Submission,
+		c.TerminalSession, c.ToolChannel, c.ToolOutput, c.TrashFile, c.TrashItem,
+		c.TrustedDevice, c.TurnInput, c.UsageMonth,
 	} {
 		n.Use(hooks...)
 	}
@@ -782,17 +794,17 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.Conversation, c.ConversationCreateRequest, c.ConversationFileReference,
 		c.ConversationPlan, c.ConversationTitleJob, c.Delegation, c.DelegationReport,
 		c.DesktopDevice, c.DesktopLoginCode, c.Device, c.EmailChange,
-		c.EmailChangeNotice, c.Event, c.File, c.Installation, c.LibraryBookmark,
-		c.LoginGrant, c.MFAChallenge, c.ManagedModel, c.Message, c.MessageFeedback,
-		c.MessageFeedbackSnapshotItem, c.ModelChannel, c.ModelPrice, c.NostrAuthEvent,
-		c.NostrChallenge, c.OIDCIdentity, c.Passkey, c.PaymentApplication,
-		c.QuestionWait, c.QueueOperation, c.RedemptionCode, c.RequestBody,
-		c.RequestChange, c.RequestLog, c.RequestSetting, c.ResidentAgent,
-		c.ResidentEvent, c.Run, c.RuntimeSetting, c.SSHKey, c.Session, c.ShareLink,
-		c.ShareLinkClaim, c.ShareLinkRemoval, c.SidebarGroup, c.SidebarVersion,
-		c.StorageChange, c.StorageGrant, c.StorageTerm, c.Submission, c.ToolChannel,
-		c.ToolOutput, c.TrashFile, c.TrashItem, c.TrustedDevice, c.TurnInput,
-		c.UsageMonth,
+		c.EmailChangeNotice, c.Event, c.File, c.HostedTerminal, c.Installation,
+		c.LibraryBookmark, c.LoginGrant, c.MFAChallenge, c.ManagedModel, c.Message,
+		c.MessageFeedback, c.MessageFeedbackSnapshotItem, c.ModelChannel, c.ModelPrice,
+		c.NostrAuthEvent, c.NostrChallenge, c.OIDCIdentity, c.Passkey,
+		c.PaymentApplication, c.QuestionWait, c.QueueOperation, c.RedemptionCode,
+		c.RequestBody, c.RequestChange, c.RequestLog, c.RequestSetting,
+		c.ResidentAgent, c.ResidentEvent, c.Run, c.RuntimeSetting, c.SSHKey, c.Session,
+		c.ShareLink, c.ShareLinkClaim, c.ShareLinkRemoval, c.SidebarGroup,
+		c.SidebarVersion, c.StorageChange, c.StorageGrant, c.StorageTerm, c.Submission,
+		c.TerminalSession, c.ToolChannel, c.ToolOutput, c.TrashFile, c.TrashItem,
+		c.TrustedDevice, c.TurnInput, c.UsageMonth,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -901,6 +913,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Event.mutate(ctx, m)
 	case *FileMutation:
 		return c.File.mutate(ctx, m)
+	case *HostedTerminalMutation:
+		return c.HostedTerminal.mutate(ctx, m)
 	case *InstallationMutation:
 		return c.Installation.mutate(ctx, m)
 	case *LibraryBookmarkMutation:
@@ -975,6 +989,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.StorageTerm.mutate(ctx, m)
 	case *SubmissionMutation:
 		return c.Submission.mutate(ctx, m)
+	case *TerminalSessionMutation:
+		return c.TerminalSession.mutate(ctx, m)
 	case *ToolChannelMutation:
 		return c.ToolChannel.mutate(ctx, m)
 	case *ToolOutputMutation:
@@ -1500,6 +1516,22 @@ func (c *AccountClient) QueryConversations(_m *Account) *ConversationQuery {
 			sqlgraph.From(account.Table, account.FieldID, id),
 			sqlgraph.To(conversation.Table, conversation.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, account.ConversationsTable, account.ConversationsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryHostedTerminals queries the hosted_terminals edge of a Account.
+func (c *AccountClient) QueryHostedTerminals(_m *Account) *HostedTerminalQuery {
+	query := (&HostedTerminalClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, id),
+			sqlgraph.To(hostedterminal.Table, hostedterminal.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.HostedTerminalsTable, account.HostedTerminalsColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -7090,6 +7122,38 @@ func (c *ConversationClient) QueryAccount(_m *Conversation) *AccountQuery {
 	return query
 }
 
+// QueryHostedTerminals queries the hosted_terminals edge of a Conversation.
+func (c *ConversationClient) QueryHostedTerminals(_m *Conversation) *HostedTerminalQuery {
+	query := (&HostedTerminalClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(conversation.Table, conversation.FieldID, id),
+			sqlgraph.To(hostedterminal.Table, hostedterminal.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, conversation.HostedTerminalsTable, conversation.HostedTerminalsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryTerminalSession queries the terminal_session edge of a Conversation.
+func (c *ConversationClient) QueryTerminalSession(_m *Conversation) *TerminalSessionQuery {
+	query := (&TerminalSessionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(conversation.Table, conversation.FieldID, id),
+			sqlgraph.To(terminalsession.Table, terminalsession.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, conversation.TerminalSessionTable, conversation.TerminalSessionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // QueryToolOutputs queries the tool_outputs edge of a Conversation.
 func (c *ConversationClient) QueryToolOutputs(_m *Conversation) *ToolOutputQuery {
 	query := (&ToolOutputClient{config: c.config}).Query()
@@ -9354,6 +9418,171 @@ func (c *FileClient) mutate(ctx context.Context, m *FileMutation) (Value, error)
 		return (&FileDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("cloud: unknown File mutation op: %q", m.Op())
+	}
+}
+
+// HostedTerminalClient is a client for the HostedTerminal schema.
+type HostedTerminalClient struct {
+	config
+}
+
+// NewHostedTerminalClient returns a client for the HostedTerminal from the given config.
+func NewHostedTerminalClient(c config) *HostedTerminalClient {
+	return &HostedTerminalClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `hostedterminal.Hooks(f(g(h())))`.
+func (c *HostedTerminalClient) Use(hooks ...Hook) {
+	c.hooks.HostedTerminal = append(c.hooks.HostedTerminal, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `hostedterminal.Intercept(f(g(h())))`.
+func (c *HostedTerminalClient) Intercept(interceptors ...Interceptor) {
+	c.inters.HostedTerminal = append(c.inters.HostedTerminal, interceptors...)
+}
+
+// Create returns a builder for creating a HostedTerminal entity.
+func (c *HostedTerminalClient) Create() *HostedTerminalCreate {
+	mutation := newHostedTerminalMutation(c.config, OpCreate)
+	return &HostedTerminalCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of HostedTerminal entities.
+func (c *HostedTerminalClient) CreateBulk(builders ...*HostedTerminalCreate) *HostedTerminalCreateBulk {
+	return &HostedTerminalCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *HostedTerminalClient) MapCreateBulk(slice any, setFunc func(*HostedTerminalCreate, int)) *HostedTerminalCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &HostedTerminalCreateBulk{err: fmt.Errorf("calling to HostedTerminalClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*HostedTerminalCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &HostedTerminalCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for HostedTerminal.
+func (c *HostedTerminalClient) Update() *HostedTerminalUpdate {
+	mutation := newHostedTerminalMutation(c.config, OpUpdate)
+	return &HostedTerminalUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *HostedTerminalClient) UpdateOne(_m *HostedTerminal) *HostedTerminalUpdateOne {
+	mutation := newHostedTerminalMutation(c.config, OpUpdateOne, withHostedTerminal(_m))
+	return &HostedTerminalUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *HostedTerminalClient) UpdateOneID(id string) *HostedTerminalUpdateOne {
+	mutation := newHostedTerminalMutation(c.config, OpUpdateOne, withHostedTerminalID(id))
+	return &HostedTerminalUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for HostedTerminal.
+func (c *HostedTerminalClient) Delete() *HostedTerminalDelete {
+	mutation := newHostedTerminalMutation(c.config, OpDelete)
+	return &HostedTerminalDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *HostedTerminalClient) DeleteOne(_m *HostedTerminal) *HostedTerminalDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *HostedTerminalClient) DeleteOneID(id string) *HostedTerminalDeleteOne {
+	builder := c.Delete().Where(hostedterminal.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &HostedTerminalDeleteOne{builder}
+}
+
+// Query returns a query builder for HostedTerminal.
+func (c *HostedTerminalClient) Query() *HostedTerminalQuery {
+	return &HostedTerminalQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeHostedTerminal},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a HostedTerminal entity by its id.
+func (c *HostedTerminalClient) Get(ctx context.Context, id string) (*HostedTerminal, error) {
+	return c.Query().Where(hostedterminal.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *HostedTerminalClient) GetX(ctx context.Context, id string) *HostedTerminal {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryAccount queries the account edge of a HostedTerminal.
+func (c *HostedTerminalClient) QueryAccount(_m *HostedTerminal) *AccountQuery {
+	query := (&AccountClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(hostedterminal.Table, hostedterminal.FieldID, id),
+			sqlgraph.To(account.Table, account.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, hostedterminal.AccountTable, hostedterminal.AccountColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryConversation queries the conversation edge of a HostedTerminal.
+func (c *HostedTerminalClient) QueryConversation(_m *HostedTerminal) *ConversationQuery {
+	query := (&ConversationClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(hostedterminal.Table, hostedterminal.FieldID, id),
+			sqlgraph.To(conversation.Table, conversation.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, hostedterminal.ConversationTable, hostedterminal.ConversationColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *HostedTerminalClient) Hooks() []Hook {
+	return c.hooks.HostedTerminal
+}
+
+// Interceptors returns the client interceptors.
+func (c *HostedTerminalClient) Interceptors() []Interceptor {
+	return c.inters.HostedTerminal
+}
+
+func (c *HostedTerminalClient) mutate(ctx context.Context, m *HostedTerminalMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&HostedTerminalCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&HostedTerminalUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&HostedTerminalUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&HostedTerminalDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("cloud: unknown HostedTerminal mutation op: %q", m.Op())
 	}
 }
 
@@ -15014,6 +15243,155 @@ func (c *SubmissionClient) mutate(ctx context.Context, m *SubmissionMutation) (V
 	}
 }
 
+// TerminalSessionClient is a client for the TerminalSession schema.
+type TerminalSessionClient struct {
+	config
+}
+
+// NewTerminalSessionClient returns a client for the TerminalSession from the given config.
+func NewTerminalSessionClient(c config) *TerminalSessionClient {
+	return &TerminalSessionClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `terminalsession.Hooks(f(g(h())))`.
+func (c *TerminalSessionClient) Use(hooks ...Hook) {
+	c.hooks.TerminalSession = append(c.hooks.TerminalSession, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `terminalsession.Intercept(f(g(h())))`.
+func (c *TerminalSessionClient) Intercept(interceptors ...Interceptor) {
+	c.inters.TerminalSession = append(c.inters.TerminalSession, interceptors...)
+}
+
+// Create returns a builder for creating a TerminalSession entity.
+func (c *TerminalSessionClient) Create() *TerminalSessionCreate {
+	mutation := newTerminalSessionMutation(c.config, OpCreate)
+	return &TerminalSessionCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of TerminalSession entities.
+func (c *TerminalSessionClient) CreateBulk(builders ...*TerminalSessionCreate) *TerminalSessionCreateBulk {
+	return &TerminalSessionCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *TerminalSessionClient) MapCreateBulk(slice any, setFunc func(*TerminalSessionCreate, int)) *TerminalSessionCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &TerminalSessionCreateBulk{err: fmt.Errorf("calling to TerminalSessionClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*TerminalSessionCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &TerminalSessionCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for TerminalSession.
+func (c *TerminalSessionClient) Update() *TerminalSessionUpdate {
+	mutation := newTerminalSessionMutation(c.config, OpUpdate)
+	return &TerminalSessionUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *TerminalSessionClient) UpdateOne(_m *TerminalSession) *TerminalSessionUpdateOne {
+	mutation := newTerminalSessionMutation(c.config, OpUpdateOne, withTerminalSession(_m))
+	return &TerminalSessionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *TerminalSessionClient) UpdateOneID(id string) *TerminalSessionUpdateOne {
+	mutation := newTerminalSessionMutation(c.config, OpUpdateOne, withTerminalSessionID(id))
+	return &TerminalSessionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for TerminalSession.
+func (c *TerminalSessionClient) Delete() *TerminalSessionDelete {
+	mutation := newTerminalSessionMutation(c.config, OpDelete)
+	return &TerminalSessionDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *TerminalSessionClient) DeleteOne(_m *TerminalSession) *TerminalSessionDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *TerminalSessionClient) DeleteOneID(id string) *TerminalSessionDeleteOne {
+	builder := c.Delete().Where(terminalsession.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &TerminalSessionDeleteOne{builder}
+}
+
+// Query returns a query builder for TerminalSession.
+func (c *TerminalSessionClient) Query() *TerminalSessionQuery {
+	return &TerminalSessionQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeTerminalSession},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a TerminalSession entity by its id.
+func (c *TerminalSessionClient) Get(ctx context.Context, id string) (*TerminalSession, error) {
+	return c.Query().Where(terminalsession.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *TerminalSessionClient) GetX(ctx context.Context, id string) *TerminalSession {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryConversation queries the conversation edge of a TerminalSession.
+func (c *TerminalSessionClient) QueryConversation(_m *TerminalSession) *ConversationQuery {
+	query := (&ConversationClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(terminalsession.Table, terminalsession.FieldID, id),
+			sqlgraph.To(conversation.Table, conversation.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, true, terminalsession.ConversationTable, terminalsession.ConversationColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *TerminalSessionClient) Hooks() []Hook {
+	return c.hooks.TerminalSession
+}
+
+// Interceptors returns the client interceptors.
+func (c *TerminalSessionClient) Interceptors() []Interceptor {
+	return c.inters.TerminalSession
+}
+
+func (c *TerminalSessionClient) mutate(ctx context.Context, m *TerminalSessionMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&TerminalSessionCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&TerminalSessionUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&TerminalSessionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&TerminalSessionDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("cloud: unknown TerminalSession mutation op: %q", m.Op())
+	}
+}
+
 // ToolChannelClient is a client for the ToolChannel schema.
 type ToolChannelClient struct {
 	config
@@ -16104,15 +16482,15 @@ type (
 		ConversationCreateRequest, ConversationFileReference, ConversationPlan,
 		ConversationTitleJob, Delegation, DelegationReport, DesktopDevice,
 		DesktopLoginCode, Device, EmailChange, EmailChangeNotice, Event, File,
-		Installation, LibraryBookmark, LoginGrant, MFAChallenge, ManagedModel, Message,
-		MessageFeedback, MessageFeedbackSnapshotItem, ModelChannel, ModelPrice,
-		NostrAuthEvent, NostrChallenge, OIDCIdentity, Passkey, PaymentApplication,
-		QuestionWait, QueueOperation, RedemptionCode, RequestBody, RequestChange,
-		RequestLog, RequestSetting, ResidentAgent, ResidentEvent, Run, RuntimeSetting,
-		SSHKey, Session, ShareLink, ShareLinkClaim, ShareLinkRemoval, SidebarGroup,
-		SidebarVersion, StorageChange, StorageGrant, StorageTerm, Submission,
-		ToolChannel, ToolOutput, TrashFile, TrashItem, TrustedDevice, TurnInput,
-		UsageMonth []ent.Hook
+		HostedTerminal, Installation, LibraryBookmark, LoginGrant, MFAChallenge,
+		ManagedModel, Message, MessageFeedback, MessageFeedbackSnapshotItem,
+		ModelChannel, ModelPrice, NostrAuthEvent, NostrChallenge, OIDCIdentity,
+		Passkey, PaymentApplication, QuestionWait, QueueOperation, RedemptionCode,
+		RequestBody, RequestChange, RequestLog, RequestSetting, ResidentAgent,
+		ResidentEvent, Run, RuntimeSetting, SSHKey, Session, ShareLink, ShareLinkClaim,
+		ShareLinkRemoval, SidebarGroup, SidebarVersion, StorageChange, StorageGrant,
+		StorageTerm, Submission, TerminalSession, ToolChannel, ToolOutput, TrashFile,
+		TrashItem, TrustedDevice, TurnInput, UsageMonth []ent.Hook
 	}
 	inters struct {
 		APIKey, Account, AccountMFA, AccountPreference, AgentContext,
@@ -16126,14 +16504,14 @@ type (
 		ConversationCreateRequest, ConversationFileReference, ConversationPlan,
 		ConversationTitleJob, Delegation, DelegationReport, DesktopDevice,
 		DesktopLoginCode, Device, EmailChange, EmailChangeNotice, Event, File,
-		Installation, LibraryBookmark, LoginGrant, MFAChallenge, ManagedModel, Message,
-		MessageFeedback, MessageFeedbackSnapshotItem, ModelChannel, ModelPrice,
-		NostrAuthEvent, NostrChallenge, OIDCIdentity, Passkey, PaymentApplication,
-		QuestionWait, QueueOperation, RedemptionCode, RequestBody, RequestChange,
-		RequestLog, RequestSetting, ResidentAgent, ResidentEvent, Run, RuntimeSetting,
-		SSHKey, Session, ShareLink, ShareLinkClaim, ShareLinkRemoval, SidebarGroup,
-		SidebarVersion, StorageChange, StorageGrant, StorageTerm, Submission,
-		ToolChannel, ToolOutput, TrashFile, TrashItem, TrustedDevice, TurnInput,
-		UsageMonth []ent.Interceptor
+		HostedTerminal, Installation, LibraryBookmark, LoginGrant, MFAChallenge,
+		ManagedModel, Message, MessageFeedback, MessageFeedbackSnapshotItem,
+		ModelChannel, ModelPrice, NostrAuthEvent, NostrChallenge, OIDCIdentity,
+		Passkey, PaymentApplication, QuestionWait, QueueOperation, RedemptionCode,
+		RequestBody, RequestChange, RequestLog, RequestSetting, ResidentAgent,
+		ResidentEvent, Run, RuntimeSetting, SSHKey, Session, ShareLink, ShareLinkClaim,
+		ShareLinkRemoval, SidebarGroup, SidebarVersion, StorageChange, StorageGrant,
+		StorageTerm, Submission, TerminalSession, ToolChannel, ToolOutput, TrashFile,
+		TrashItem, TrustedDevice, TurnInput, UsageMonth []ent.Interceptor
 	}
 )

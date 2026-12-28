@@ -156,6 +156,9 @@ type Event func(*sql.Selector)
 // File is the predicate function for file builders.
 type File func(*sql.Selector)
 
+// HostedTerminal is the predicate function for hostedterminal builders.
+type HostedTerminal func(*sql.Selector)
+
 // Installation is the predicate function for installation builders.
 type Installation func(*sql.Selector)
 
@@ -266,6 +269,9 @@ type StorageTerm func(*sql.Selector)
 
 // Submission is the predicate function for submission builders.
 type Submission func(*sql.Selector)
+
+// TerminalSession is the predicate function for terminalsession builders.
+type TerminalSession func(*sql.Selector)
 
 // ToolChannel is the predicate function for toolchannel builders.
 type ToolChannel func(*sql.Selector)

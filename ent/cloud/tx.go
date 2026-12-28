@@ -112,6 +112,8 @@ type Tx struct {
 	Event *EventClient
 	// File is the client for interacting with the File builders.
 	File *FileClient
+	// HostedTerminal is the client for interacting with the HostedTerminal builders.
+	HostedTerminal *HostedTerminalClient
 	// Installation is the client for interacting with the Installation builders.
 	Installation *InstallationClient
 	// LibraryBookmark is the client for interacting with the LibraryBookmark builders.
@@ -186,6 +188,8 @@ type Tx struct {
 	StorageTerm *StorageTermClient
 	// Submission is the client for interacting with the Submission builders.
 	Submission *SubmissionClient
+	// TerminalSession is the client for interacting with the TerminalSession builders.
+	TerminalSession *TerminalSessionClient
 	// ToolChannel is the client for interacting with the ToolChannel builders.
 	ToolChannel *ToolChannelClient
 	// ToolOutput is the client for interacting with the ToolOutput builders.
@@ -381,6 +385,7 @@ func (tx *Tx) init() {
 	tx.EmailChangeNotice = NewEmailChangeNoticeClient(tx.config)
 	tx.Event = NewEventClient(tx.config)
 	tx.File = NewFileClient(tx.config)
+	tx.HostedTerminal = NewHostedTerminalClient(tx.config)
 	tx.Installation = NewInstallationClient(tx.config)
 	tx.LibraryBookmark = NewLibraryBookmarkClient(tx.config)
 	tx.LoginGrant = NewLoginGrantClient(tx.config)
@@ -418,6 +423,7 @@ func (tx *Tx) init() {
 	tx.StorageGrant = NewStorageGrantClient(tx.config)
 	tx.StorageTerm = NewStorageTermClient(tx.config)
 	tx.Submission = NewSubmissionClient(tx.config)
+	tx.TerminalSession = NewTerminalSessionClient(tx.config)
 	tx.ToolChannel = NewToolChannelClient(tx.config)
 	tx.ToolOutput = NewToolOutputClient(tx.config)
 	tx.TrashFile = NewTrashFileClient(tx.config)

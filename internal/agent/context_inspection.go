@@ -108,7 +108,8 @@ func (s *Service) inspectContext(ctx context.Context, account, conversation stri
 	if err != nil {
 		return ContextInspection{}, err
 	}
-	inspection.ModelAlias, inspection.ReasoningEffort, inspection.RuntimeMode = j.modelAlias, j.effort, j.runtimeMode
+	inspection.ModelAlias, inspection.RuntimeMode = j.modelAlias, j.runtimeMode
+	inspection.ReasoningEffort = core.RuntimeEffort(language, j.runtimeMode, j.effort)
 	role := codingRole
 	inspection.Mode = string(prompt.Execute)
 	if j.kind == "clara" {

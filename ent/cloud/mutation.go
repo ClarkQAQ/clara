@@ -53,6 +53,7 @@ import (
 	"clara/ent/cloud/emailchangenotice"
 	"clara/ent/cloud/event"
 	"clara/ent/cloud/file"
+	"clara/ent/cloud/hostedterminal"
 	"clara/ent/cloud/installation"
 	"clara/ent/cloud/librarybookmark"
 	"clara/ent/cloud/logingrant"
@@ -91,6 +92,7 @@ import (
 	"clara/ent/cloud/storagegrant"
 	"clara/ent/cloud/storageterm"
 	"clara/ent/cloud/submission"
+	"clara/ent/cloud/terminalsession"
 	"clara/ent/cloud/toolchannel"
 	"clara/ent/cloud/tooloutput"
 	"clara/ent/cloud/trashfile"
@@ -170,6 +172,7 @@ const (
 	TypeEmailChangeNotice           = "EmailChangeNotice"
 	TypeEvent                       = "Event"
 	TypeFile                        = "File"
+	TypeHostedTerminal              = "HostedTerminal"
 	TypeInstallation                = "Installation"
 	TypeLibraryBookmark             = "LibraryBookmark"
 	TypeLoginGrant                  = "LoginGrant"
@@ -207,6 +210,7 @@ const (
 	TypeStorageGrant                = "StorageGrant"
 	TypeStorageTerm                 = "StorageTerm"
 	TypeSubmission                  = "Submission"
+	TypeTerminalSession             = "TerminalSession"
 	TypeToolChannel                 = "ToolChannel"
 	TypeToolOutput                  = "ToolOutput"
 	TypeTrashFile                   = "TrashFile"
@@ -886,6 +890,9 @@ type AccountMutation struct {
 	conversations                       map[string]struct{}
 	removedconversations                map[string]struct{}
 	clearedconversations                bool
+	hosted_terminals                    map[string]struct{}
+	removedhosted_terminals             map[string]struct{}
+	clearedhosted_terminals             bool
 	desktop_devices                     map[int64]struct{}
 	removeddesktop_devices              map[int64]struct{}
 	cleareddesktop_devices              bool
@@ -2289,6 +2296,60 @@ func (m *AccountMutation) ResetConversations() {
 	m.removedconversations = nil
 }
 
+// AddHostedTerminalIDs adds the "hosted_terminals" edge to the HostedTerminal entity by ids.
+func (m *AccountMutation) AddHostedTerminalIDs(ids ...string) {
+	if m.hosted_terminals == nil {
+		m.hosted_terminals = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.hosted_terminals[ids[i]] = struct{}{}
+	}
+}
+
+// ClearHostedTerminals clears the "hosted_terminals" edge to the HostedTerminal entity.
+func (m *AccountMutation) ClearHostedTerminals() {
+	m.clearedhosted_terminals = true
+}
+
+// HostedTerminalsCleared reports if the "hosted_terminals" edge to the HostedTerminal entity was cleared.
+func (m *AccountMutation) HostedTerminalsCleared() bool {
+	return m.clearedhosted_terminals
+}
+
+// RemoveHostedTerminalIDs removes the "hosted_terminals" edge to the HostedTerminal entity by IDs.
+func (m *AccountMutation) RemoveHostedTerminalIDs(ids ...string) {
+	if m.removedhosted_terminals == nil {
+		m.removedhosted_terminals = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.hosted_terminals, ids[i])
+		m.removedhosted_terminals[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedHostedTerminals returns the removed IDs of the "hosted_terminals" edge to the HostedTerminal entity.
+func (m *AccountMutation) RemovedHostedTerminalsIDs() (ids []string) {
+	for id := range m.removedhosted_terminals {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// HostedTerminalsIDs returns the "hosted_terminals" edge IDs in the mutation.
+func (m *AccountMutation) HostedTerminalsIDs() (ids []string) {
+	for id := range m.hosted_terminals {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetHostedTerminals resets all changes to the "hosted_terminals" edge.
+func (m *AccountMutation) ResetHostedTerminals() {
+	m.hosted_terminals = nil
+	m.clearedhosted_terminals = false
+	m.removedhosted_terminals = nil
+}
+
 // AddDesktopDeviceIDs adds the "desktop_devices" edge to the DesktopDevice entity by ids.
 func (m *AccountMutation) AddDesktopDeviceIDs(ids ...int64) {
 	if m.desktop_devices == nil {
@@ -3586,7 +3647,7 @@ func (m *AccountMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *AccountMutation) AddedEdges() []string {
-	edges := make([]string, 0, 35)
+	edges := make([]string, 0, 36)
 	if m.account_preferences != nil {
 		edges = append(edges, account.EdgeAccountPreferences)
 	}
@@ -3634,6 +3695,9 @@ func (m *AccountMutation) AddedEdges() []string {
 	}
 	if m.conversations != nil {
 		edges = append(edges, account.EdgeConversations)
+	}
+	if m.hosted_terminals != nil {
+		edges = append(edges, account.EdgeHostedTerminals)
 	}
 	if m.desktop_devices != nil {
 		edges = append(edges, account.EdgeDesktopDevices)
@@ -3791,6 +3855,12 @@ func (m *AccountMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case account.EdgeHostedTerminals:
+		ids := make([]ent.Value, 0, len(m.hosted_terminals))
+		for id := range m.hosted_terminals {
+			ids = append(ids, id)
+		}
+		return ids
 	case account.EdgeDesktopDevices:
 		ids := make([]ent.Value, 0, len(m.desktop_devices))
 		for id := range m.desktop_devices {
@@ -3905,7 +3975,7 @@ func (m *AccountMutation) AddedIDs(name string) []ent.Value {
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *AccountMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 35)
+	edges := make([]string, 0, 36)
 	if m.removedautomation_runs != nil {
 		edges = append(edges, account.EdgeAutomationRuns)
 	}
@@ -3947,6 +4017,9 @@ func (m *AccountMutation) RemovedEdges() []string {
 	}
 	if m.removedconversations != nil {
 		edges = append(edges, account.EdgeConversations)
+	}
+	if m.removedhosted_terminals != nil {
+		edges = append(edges, account.EdgeHostedTerminals)
 	}
 	if m.removeddesktop_devices != nil {
 		edges = append(edges, account.EdgeDesktopDevices)
@@ -4087,6 +4160,12 @@ func (m *AccountMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case account.EdgeHostedTerminals:
+		ids := make([]ent.Value, 0, len(m.removedhosted_terminals))
+		for id := range m.removedhosted_terminals {
+			ids = append(ids, id)
+		}
+		return ids
 	case account.EdgeDesktopDevices:
 		ids := make([]ent.Value, 0, len(m.removeddesktop_devices))
 		for id := range m.removeddesktop_devices {
@@ -4189,7 +4268,7 @@ func (m *AccountMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *AccountMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 35)
+	edges := make([]string, 0, 36)
 	if m.clearedaccount_preferences {
 		edges = append(edges, account.EdgeAccountPreferences)
 	}
@@ -4237,6 +4316,9 @@ func (m *AccountMutation) ClearedEdges() []string {
 	}
 	if m.clearedconversations {
 		edges = append(edges, account.EdgeConversations)
+	}
+	if m.clearedhosted_terminals {
+		edges = append(edges, account.EdgeHostedTerminals)
 	}
 	if m.cleareddesktop_devices {
 		edges = append(edges, account.EdgeDesktopDevices)
@@ -4334,6 +4416,8 @@ func (m *AccountMutation) EdgeCleared(name string) bool {
 		return m.clearedconversation_create_requests
 	case account.EdgeConversations:
 		return m.clearedconversations
+	case account.EdgeHostedTerminals:
+		return m.clearedhosted_terminals
 	case account.EdgeDesktopDevices:
 		return m.cleareddesktop_devices
 	case account.EdgeDevices:
@@ -4450,6 +4534,9 @@ func (m *AccountMutation) ResetEdge(name string) error {
 		return nil
 	case account.EdgeConversations:
 		m.ResetConversations()
+		return nil
+	case account.EdgeHostedTerminals:
+		m.ResetHostedTerminals()
 		return nil
 	case account.EdgeDesktopDevices:
 		m.ResetDesktopDevices()
@@ -34453,6 +34540,11 @@ type ConversationMutation struct {
 	clearedFields                    map[string]struct{}
 	account                          *string
 	clearedaccount                   bool
+	hosted_terminals                 map[string]struct{}
+	removedhosted_terminals          map[string]struct{}
+	clearedhosted_terminals          bool
+	terminal_session                 *string
+	clearedterminal_session          bool
 	tool_outputs                     map[string]struct{}
 	removedtool_outputs              map[string]struct{}
 	clearedtool_outputs              bool
@@ -35903,6 +35995,99 @@ func (m *ConversationMutation) ResetAccount() {
 	m.clearedaccount = false
 }
 
+// AddHostedTerminalIDs adds the "hosted_terminals" edge to the HostedTerminal entity by ids.
+func (m *ConversationMutation) AddHostedTerminalIDs(ids ...string) {
+	if m.hosted_terminals == nil {
+		m.hosted_terminals = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.hosted_terminals[ids[i]] = struct{}{}
+	}
+}
+
+// ClearHostedTerminals clears the "hosted_terminals" edge to the HostedTerminal entity.
+func (m *ConversationMutation) ClearHostedTerminals() {
+	m.clearedhosted_terminals = true
+}
+
+// HostedTerminalsCleared reports if the "hosted_terminals" edge to the HostedTerminal entity was cleared.
+func (m *ConversationMutation) HostedTerminalsCleared() bool {
+	return m.clearedhosted_terminals
+}
+
+// RemoveHostedTerminalIDs removes the "hosted_terminals" edge to the HostedTerminal entity by IDs.
+func (m *ConversationMutation) RemoveHostedTerminalIDs(ids ...string) {
+	if m.removedhosted_terminals == nil {
+		m.removedhosted_terminals = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.hosted_terminals, ids[i])
+		m.removedhosted_terminals[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedHostedTerminals returns the removed IDs of the "hosted_terminals" edge to the HostedTerminal entity.
+func (m *ConversationMutation) RemovedHostedTerminalsIDs() (ids []string) {
+	for id := range m.removedhosted_terminals {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// HostedTerminalsIDs returns the "hosted_terminals" edge IDs in the mutation.
+func (m *ConversationMutation) HostedTerminalsIDs() (ids []string) {
+	for id := range m.hosted_terminals {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetHostedTerminals resets all changes to the "hosted_terminals" edge.
+func (m *ConversationMutation) ResetHostedTerminals() {
+	m.hosted_terminals = nil
+	m.clearedhosted_terminals = false
+	m.removedhosted_terminals = nil
+}
+
+// SetTerminalSessionID sets the "terminal_session" edge to the TerminalSession entity by id.
+func (m *ConversationMutation) SetTerminalSessionID(id string) {
+	m.terminal_session = &id
+}
+
+// ClearTerminalSession clears the "terminal_session" edge to the TerminalSession entity.
+func (m *ConversationMutation) ClearTerminalSession() {
+	m.clearedterminal_session = true
+}
+
+// TerminalSessionCleared reports if the "terminal_session" edge to the TerminalSession entity was cleared.
+func (m *ConversationMutation) TerminalSessionCleared() bool {
+	return m.clearedterminal_session
+}
+
+// TerminalSessionID returns the "terminal_session" edge ID in the mutation.
+func (m *ConversationMutation) TerminalSessionID() (id string, exists bool) {
+	if m.terminal_session != nil {
+		return *m.terminal_session, true
+	}
+	return
+}
+
+// TerminalSessionIDs returns the "terminal_session" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// TerminalSessionID instead. It exists only for internal usage by the builders.
+func (m *ConversationMutation) TerminalSessionIDs() (ids []string) {
+	if id := m.terminal_session; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetTerminalSession resets all changes to the "terminal_session" edge.
+func (m *ConversationMutation) ResetTerminalSession() {
+	m.terminal_session = nil
+	m.clearedterminal_session = false
+}
+
 // AddToolOutputIDs adds the "tool_outputs" edge to the ToolOutput entity by ids.
 func (m *ConversationMutation) AddToolOutputIDs(ids ...string) {
 	if m.tool_outputs == nil {
@@ -37348,9 +37533,15 @@ func (m *ConversationMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *ConversationMutation) AddedEdges() []string {
-	edges := make([]string, 0, 15)
+	edges := make([]string, 0, 17)
 	if m.account != nil {
 		edges = append(edges, conversation.EdgeAccount)
+	}
+	if m.hosted_terminals != nil {
+		edges = append(edges, conversation.EdgeHostedTerminals)
+	}
+	if m.terminal_session != nil {
+		edges = append(edges, conversation.EdgeTerminalSession)
 	}
 	if m.tool_outputs != nil {
 		edges = append(edges, conversation.EdgeToolOutputs)
@@ -37403,6 +37594,16 @@ func (m *ConversationMutation) AddedIDs(name string) []ent.Value {
 	switch name {
 	case conversation.EdgeAccount:
 		if id := m.account; id != nil {
+			return []ent.Value{*id}
+		}
+	case conversation.EdgeHostedTerminals:
+		ids := make([]ent.Value, 0, len(m.hosted_terminals))
+		for id := range m.hosted_terminals {
+			ids = append(ids, id)
+		}
+		return ids
+	case conversation.EdgeTerminalSession:
+		if id := m.terminal_session; id != nil {
 			return []ent.Value{*id}
 		}
 	case conversation.EdgeToolOutputs:
@@ -37489,7 +37690,10 @@ func (m *ConversationMutation) AddedIDs(name string) []ent.Value {
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *ConversationMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 15)
+	edges := make([]string, 0, 17)
+	if m.removedhosted_terminals != nil {
+		edges = append(edges, conversation.EdgeHostedTerminals)
+	}
 	if m.removedtool_outputs != nil {
 		edges = append(edges, conversation.EdgeToolOutputs)
 	}
@@ -37530,6 +37734,12 @@ func (m *ConversationMutation) RemovedEdges() []string {
 // the given name in this mutation.
 func (m *ConversationMutation) RemovedIDs(name string) []ent.Value {
 	switch name {
+	case conversation.EdgeHostedTerminals:
+		ids := make([]ent.Value, 0, len(m.removedhosted_terminals))
+		for id := range m.removedhosted_terminals {
+			ids = append(ids, id)
+		}
+		return ids
 	case conversation.EdgeToolOutputs:
 		ids := make([]ent.Value, 0, len(m.removedtool_outputs))
 		for id := range m.removedtool_outputs {
@@ -37602,9 +37812,15 @@ func (m *ConversationMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *ConversationMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 15)
+	edges := make([]string, 0, 17)
 	if m.clearedaccount {
 		edges = append(edges, conversation.EdgeAccount)
+	}
+	if m.clearedhosted_terminals {
+		edges = append(edges, conversation.EdgeHostedTerminals)
+	}
+	if m.clearedterminal_session {
+		edges = append(edges, conversation.EdgeTerminalSession)
 	}
 	if m.clearedtool_outputs {
 		edges = append(edges, conversation.EdgeToolOutputs)
@@ -37657,6 +37873,10 @@ func (m *ConversationMutation) EdgeCleared(name string) bool {
 	switch name {
 	case conversation.EdgeAccount:
 		return m.clearedaccount
+	case conversation.EdgeHostedTerminals:
+		return m.clearedhosted_terminals
+	case conversation.EdgeTerminalSession:
+		return m.clearedterminal_session
 	case conversation.EdgeToolOutputs:
 		return m.clearedtool_outputs
 	case conversation.EdgeRunUsage:
@@ -37696,6 +37916,9 @@ func (m *ConversationMutation) ClearEdge(name string) error {
 	case conversation.EdgeAccount:
 		m.ClearAccount()
 		return nil
+	case conversation.EdgeTerminalSession:
+		m.ClearTerminalSession()
+		return nil
 	case conversation.EdgeAgentContexts:
 		m.ClearAgentContexts()
 		return nil
@@ -37715,6 +37938,12 @@ func (m *ConversationMutation) ResetEdge(name string) error {
 	switch name {
 	case conversation.EdgeAccount:
 		m.ResetAccount()
+		return nil
+	case conversation.EdgeHostedTerminals:
+		m.ResetHostedTerminals()
+		return nil
+	case conversation.EdgeTerminalSession:
+		m.ResetTerminalSession()
 		return nil
 	case conversation.EdgeToolOutputs:
 		m.ResetToolOutputs()
@@ -49366,6 +49595,820 @@ func (m *FileMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown File edge %s", name)
+}
+
+// HostedTerminalMutation represents an operation that mutates the HostedTerminal nodes in the graph.
+type HostedTerminalMutation struct {
+	config
+	op                  Op
+	typ                 string
+	id                  *string
+	scheme              *string
+	alias               *string
+	number              *int
+	addnumber           *int
+	name                *string
+	status              *string
+	clearedFields       map[string]struct{}
+	account             *string
+	clearedaccount      bool
+	conversation        *string
+	clearedconversation bool
+	done                bool
+	oldValue            func(context.Context) (*HostedTerminal, error)
+	predicates          []predicate.HostedTerminal
+}
+
+var _ ent.Mutation = (*HostedTerminalMutation)(nil)
+
+// hostedterminalOption allows management of the mutation configuration using functional options.
+type hostedterminalOption func(*HostedTerminalMutation)
+
+// newHostedTerminalMutation creates new mutation for the HostedTerminal entity.
+func newHostedTerminalMutation(c config, op Op, opts ...hostedterminalOption) *HostedTerminalMutation {
+	m := &HostedTerminalMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeHostedTerminal,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withHostedTerminalID sets the ID field of the mutation.
+func withHostedTerminalID(id string) hostedterminalOption {
+	return func(m *HostedTerminalMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *HostedTerminal
+		)
+		m.oldValue = func(ctx context.Context) (*HostedTerminal, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().HostedTerminal.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withHostedTerminal sets the old HostedTerminal of the mutation.
+func withHostedTerminal(node *HostedTerminal) hostedterminalOption {
+	return func(m *HostedTerminalMutation) {
+		m.oldValue = func(context.Context) (*HostedTerminal, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m HostedTerminalMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m HostedTerminalMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("cloud: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of HostedTerminal entities.
+func (m *HostedTerminalMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *HostedTerminalMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *HostedTerminalMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().HostedTerminal.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetAccountID sets the "account_id" field.
+func (m *HostedTerminalMutation) SetAccountID(s string) {
+	m.account = &s
+}
+
+// AccountID returns the value of the "account_id" field in the mutation.
+func (m *HostedTerminalMutation) AccountID() (r string, exists bool) {
+	v := m.account
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAccountID returns the old "account_id" field's value of the HostedTerminal entity.
+// If the HostedTerminal object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HostedTerminalMutation) OldAccountID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAccountID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAccountID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAccountID: %w", err)
+	}
+	return oldValue.AccountID, nil
+}
+
+// ResetAccountID resets all changes to the "account_id" field.
+func (m *HostedTerminalMutation) ResetAccountID() {
+	m.account = nil
+}
+
+// SetConversationID sets the "conversation_id" field.
+func (m *HostedTerminalMutation) SetConversationID(s string) {
+	m.conversation = &s
+}
+
+// ConversationID returns the value of the "conversation_id" field in the mutation.
+func (m *HostedTerminalMutation) ConversationID() (r string, exists bool) {
+	v := m.conversation
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldConversationID returns the old "conversation_id" field's value of the HostedTerminal entity.
+// If the HostedTerminal object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HostedTerminalMutation) OldConversationID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldConversationID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldConversationID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldConversationID: %w", err)
+	}
+	return oldValue.ConversationID, nil
+}
+
+// ClearConversationID clears the value of the "conversation_id" field.
+func (m *HostedTerminalMutation) ClearConversationID() {
+	m.conversation = nil
+	m.clearedFields[hostedterminal.FieldConversationID] = struct{}{}
+}
+
+// ConversationIDCleared returns if the "conversation_id" field was cleared in this mutation.
+func (m *HostedTerminalMutation) ConversationIDCleared() bool {
+	_, ok := m.clearedFields[hostedterminal.FieldConversationID]
+	return ok
+}
+
+// ResetConversationID resets all changes to the "conversation_id" field.
+func (m *HostedTerminalMutation) ResetConversationID() {
+	m.conversation = nil
+	delete(m.clearedFields, hostedterminal.FieldConversationID)
+}
+
+// SetScheme sets the "scheme" field.
+func (m *HostedTerminalMutation) SetScheme(s string) {
+	m.scheme = &s
+}
+
+// Scheme returns the value of the "scheme" field in the mutation.
+func (m *HostedTerminalMutation) Scheme() (r string, exists bool) {
+	v := m.scheme
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldScheme returns the old "scheme" field's value of the HostedTerminal entity.
+// If the HostedTerminal object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HostedTerminalMutation) OldScheme(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldScheme is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldScheme requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldScheme: %w", err)
+	}
+	return oldValue.Scheme, nil
+}
+
+// ResetScheme resets all changes to the "scheme" field.
+func (m *HostedTerminalMutation) ResetScheme() {
+	m.scheme = nil
+}
+
+// SetAlias sets the "alias" field.
+func (m *HostedTerminalMutation) SetAlias(s string) {
+	m.alias = &s
+}
+
+// Alias returns the value of the "alias" field in the mutation.
+func (m *HostedTerminalMutation) Alias() (r string, exists bool) {
+	v := m.alias
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAlias returns the old "alias" field's value of the HostedTerminal entity.
+// If the HostedTerminal object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HostedTerminalMutation) OldAlias(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAlias is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAlias requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAlias: %w", err)
+	}
+	return oldValue.Alias, nil
+}
+
+// ResetAlias resets all changes to the "alias" field.
+func (m *HostedTerminalMutation) ResetAlias() {
+	m.alias = nil
+}
+
+// SetNumber sets the "number" field.
+func (m *HostedTerminalMutation) SetNumber(i int) {
+	m.number = &i
+	m.addnumber = nil
+}
+
+// Number returns the value of the "number" field in the mutation.
+func (m *HostedTerminalMutation) Number() (r int, exists bool) {
+	v := m.number
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNumber returns the old "number" field's value of the HostedTerminal entity.
+// If the HostedTerminal object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HostedTerminalMutation) OldNumber(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNumber is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNumber requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNumber: %w", err)
+	}
+	return oldValue.Number, nil
+}
+
+// AddNumber adds i to the "number" field.
+func (m *HostedTerminalMutation) AddNumber(i int) {
+	if m.addnumber != nil {
+		*m.addnumber += i
+	} else {
+		m.addnumber = &i
+	}
+}
+
+// AddedNumber returns the value that was added to the "number" field in this mutation.
+func (m *HostedTerminalMutation) AddedNumber() (r int, exists bool) {
+	v := m.addnumber
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetNumber resets all changes to the "number" field.
+func (m *HostedTerminalMutation) ResetNumber() {
+	m.number = nil
+	m.addnumber = nil
+}
+
+// SetName sets the "name" field.
+func (m *HostedTerminalMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *HostedTerminalMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the HostedTerminal entity.
+// If the HostedTerminal object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HostedTerminalMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *HostedTerminalMutation) ResetName() {
+	m.name = nil
+}
+
+// SetStatus sets the "status" field.
+func (m *HostedTerminalMutation) SetStatus(s string) {
+	m.status = &s
+}
+
+// Status returns the value of the "status" field in the mutation.
+func (m *HostedTerminalMutation) Status() (r string, exists bool) {
+	v := m.status
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatus returns the old "status" field's value of the HostedTerminal entity.
+// If the HostedTerminal object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HostedTerminalMutation) OldStatus(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatus is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatus requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatus: %w", err)
+	}
+	return oldValue.Status, nil
+}
+
+// ResetStatus resets all changes to the "status" field.
+func (m *HostedTerminalMutation) ResetStatus() {
+	m.status = nil
+}
+
+// ClearAccount clears the "account" edge to the Account entity.
+func (m *HostedTerminalMutation) ClearAccount() {
+	m.clearedaccount = true
+	m.clearedFields[hostedterminal.FieldAccountID] = struct{}{}
+}
+
+// AccountCleared reports if the "account" edge to the Account entity was cleared.
+func (m *HostedTerminalMutation) AccountCleared() bool {
+	return m.clearedaccount
+}
+
+// AccountIDs returns the "account" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// AccountID instead. It exists only for internal usage by the builders.
+func (m *HostedTerminalMutation) AccountIDs() (ids []string) {
+	if id := m.account; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetAccount resets all changes to the "account" edge.
+func (m *HostedTerminalMutation) ResetAccount() {
+	m.account = nil
+	m.clearedaccount = false
+}
+
+// ClearConversation clears the "conversation" edge to the Conversation entity.
+func (m *HostedTerminalMutation) ClearConversation() {
+	m.clearedconversation = true
+	m.clearedFields[hostedterminal.FieldConversationID] = struct{}{}
+}
+
+// ConversationCleared reports if the "conversation" edge to the Conversation entity was cleared.
+func (m *HostedTerminalMutation) ConversationCleared() bool {
+	return m.ConversationIDCleared() || m.clearedconversation
+}
+
+// ConversationIDs returns the "conversation" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ConversationID instead. It exists only for internal usage by the builders.
+func (m *HostedTerminalMutation) ConversationIDs() (ids []string) {
+	if id := m.conversation; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetConversation resets all changes to the "conversation" edge.
+func (m *HostedTerminalMutation) ResetConversation() {
+	m.conversation = nil
+	m.clearedconversation = false
+}
+
+// Where appends a list predicates to the HostedTerminalMutation builder.
+func (m *HostedTerminalMutation) Where(ps ...predicate.HostedTerminal) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the HostedTerminalMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *HostedTerminalMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.HostedTerminal, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *HostedTerminalMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *HostedTerminalMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (HostedTerminal).
+func (m *HostedTerminalMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *HostedTerminalMutation) Fields() []string {
+	fields := make([]string, 0, 7)
+	if m.account != nil {
+		fields = append(fields, hostedterminal.FieldAccountID)
+	}
+	if m.conversation != nil {
+		fields = append(fields, hostedterminal.FieldConversationID)
+	}
+	if m.scheme != nil {
+		fields = append(fields, hostedterminal.FieldScheme)
+	}
+	if m.alias != nil {
+		fields = append(fields, hostedterminal.FieldAlias)
+	}
+	if m.number != nil {
+		fields = append(fields, hostedterminal.FieldNumber)
+	}
+	if m.name != nil {
+		fields = append(fields, hostedterminal.FieldName)
+	}
+	if m.status != nil {
+		fields = append(fields, hostedterminal.FieldStatus)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *HostedTerminalMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case hostedterminal.FieldAccountID:
+		return m.AccountID()
+	case hostedterminal.FieldConversationID:
+		return m.ConversationID()
+	case hostedterminal.FieldScheme:
+		return m.Scheme()
+	case hostedterminal.FieldAlias:
+		return m.Alias()
+	case hostedterminal.FieldNumber:
+		return m.Number()
+	case hostedterminal.FieldName:
+		return m.Name()
+	case hostedterminal.FieldStatus:
+		return m.Status()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *HostedTerminalMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case hostedterminal.FieldAccountID:
+		return m.OldAccountID(ctx)
+	case hostedterminal.FieldConversationID:
+		return m.OldConversationID(ctx)
+	case hostedterminal.FieldScheme:
+		return m.OldScheme(ctx)
+	case hostedterminal.FieldAlias:
+		return m.OldAlias(ctx)
+	case hostedterminal.FieldNumber:
+		return m.OldNumber(ctx)
+	case hostedterminal.FieldName:
+		return m.OldName(ctx)
+	case hostedterminal.FieldStatus:
+		return m.OldStatus(ctx)
+	}
+	return nil, fmt.Errorf("unknown HostedTerminal field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *HostedTerminalMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case hostedterminal.FieldAccountID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAccountID(v)
+		return nil
+	case hostedterminal.FieldConversationID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetConversationID(v)
+		return nil
+	case hostedterminal.FieldScheme:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetScheme(v)
+		return nil
+	case hostedterminal.FieldAlias:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAlias(v)
+		return nil
+	case hostedterminal.FieldNumber:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNumber(v)
+		return nil
+	case hostedterminal.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case hostedterminal.FieldStatus:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatus(v)
+		return nil
+	}
+	return fmt.Errorf("unknown HostedTerminal field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *HostedTerminalMutation) AddedFields() []string {
+	var fields []string
+	if m.addnumber != nil {
+		fields = append(fields, hostedterminal.FieldNumber)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *HostedTerminalMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case hostedterminal.FieldNumber:
+		return m.AddedNumber()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *HostedTerminalMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case hostedterminal.FieldNumber:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddNumber(v)
+		return nil
+	}
+	return fmt.Errorf("unknown HostedTerminal numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *HostedTerminalMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(hostedterminal.FieldConversationID) {
+		fields = append(fields, hostedterminal.FieldConversationID)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *HostedTerminalMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *HostedTerminalMutation) ClearField(name string) error {
+	switch name {
+	case hostedterminal.FieldConversationID:
+		m.ClearConversationID()
+		return nil
+	}
+	return fmt.Errorf("unknown HostedTerminal nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *HostedTerminalMutation) ResetField(name string) error {
+	switch name {
+	case hostedterminal.FieldAccountID:
+		m.ResetAccountID()
+		return nil
+	case hostedterminal.FieldConversationID:
+		m.ResetConversationID()
+		return nil
+	case hostedterminal.FieldScheme:
+		m.ResetScheme()
+		return nil
+	case hostedterminal.FieldAlias:
+		m.ResetAlias()
+		return nil
+	case hostedterminal.FieldNumber:
+		m.ResetNumber()
+		return nil
+	case hostedterminal.FieldName:
+		m.ResetName()
+		return nil
+	case hostedterminal.FieldStatus:
+		m.ResetStatus()
+		return nil
+	}
+	return fmt.Errorf("unknown HostedTerminal field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *HostedTerminalMutation) AddedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.account != nil {
+		edges = append(edges, hostedterminal.EdgeAccount)
+	}
+	if m.conversation != nil {
+		edges = append(edges, hostedterminal.EdgeConversation)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *HostedTerminalMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case hostedterminal.EdgeAccount:
+		if id := m.account; id != nil {
+			return []ent.Value{*id}
+		}
+	case hostedterminal.EdgeConversation:
+		if id := m.conversation; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *HostedTerminalMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 2)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *HostedTerminalMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *HostedTerminalMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.clearedaccount {
+		edges = append(edges, hostedterminal.EdgeAccount)
+	}
+	if m.clearedconversation {
+		edges = append(edges, hostedterminal.EdgeConversation)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *HostedTerminalMutation) EdgeCleared(name string) bool {
+	switch name {
+	case hostedterminal.EdgeAccount:
+		return m.clearedaccount
+	case hostedterminal.EdgeConversation:
+		return m.clearedconversation
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *HostedTerminalMutation) ClearEdge(name string) error {
+	switch name {
+	case hostedterminal.EdgeAccount:
+		m.ClearAccount()
+		return nil
+	case hostedterminal.EdgeConversation:
+		m.ClearConversation()
+		return nil
+	}
+	return fmt.Errorf("unknown HostedTerminal unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *HostedTerminalMutation) ResetEdge(name string) error {
+	switch name {
+	case hostedterminal.EdgeAccount:
+		m.ResetAccount()
+		return nil
+	case hostedterminal.EdgeConversation:
+		m.ResetConversation()
+		return nil
+	}
+	return fmt.Errorf("unknown HostedTerminal edge %s", name)
 }
 
 // InstallationMutation represents an operation that mutates the Installation nodes in the graph.
@@ -81395,6 +82438,446 @@ func (m *SubmissionMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown Submission edge %s", name)
+}
+
+// TerminalSessionMutation represents an operation that mutates the TerminalSession nodes in the graph.
+type TerminalSessionMutation struct {
+	config
+	op                  Op
+	typ                 string
+	id                  *string
+	state               *[]byte
+	clearedFields       map[string]struct{}
+	conversation        *string
+	clearedconversation bool
+	done                bool
+	oldValue            func(context.Context) (*TerminalSession, error)
+	predicates          []predicate.TerminalSession
+}
+
+var _ ent.Mutation = (*TerminalSessionMutation)(nil)
+
+// terminalsessionOption allows management of the mutation configuration using functional options.
+type terminalsessionOption func(*TerminalSessionMutation)
+
+// newTerminalSessionMutation creates new mutation for the TerminalSession entity.
+func newTerminalSessionMutation(c config, op Op, opts ...terminalsessionOption) *TerminalSessionMutation {
+	m := &TerminalSessionMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeTerminalSession,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withTerminalSessionID sets the ID field of the mutation.
+func withTerminalSessionID(id string) terminalsessionOption {
+	return func(m *TerminalSessionMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *TerminalSession
+		)
+		m.oldValue = func(ctx context.Context) (*TerminalSession, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().TerminalSession.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withTerminalSession sets the old TerminalSession of the mutation.
+func withTerminalSession(node *TerminalSession) terminalsessionOption {
+	return func(m *TerminalSessionMutation) {
+		m.oldValue = func(context.Context) (*TerminalSession, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m TerminalSessionMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m TerminalSessionMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("cloud: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of TerminalSession entities.
+func (m *TerminalSessionMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *TerminalSessionMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *TerminalSessionMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().TerminalSession.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetConversationID sets the "conversation_id" field.
+func (m *TerminalSessionMutation) SetConversationID(s string) {
+	m.conversation = &s
+}
+
+// ConversationID returns the value of the "conversation_id" field in the mutation.
+func (m *TerminalSessionMutation) ConversationID() (r string, exists bool) {
+	v := m.conversation
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldConversationID returns the old "conversation_id" field's value of the TerminalSession entity.
+// If the TerminalSession object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TerminalSessionMutation) OldConversationID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldConversationID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldConversationID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldConversationID: %w", err)
+	}
+	return oldValue.ConversationID, nil
+}
+
+// ResetConversationID resets all changes to the "conversation_id" field.
+func (m *TerminalSessionMutation) ResetConversationID() {
+	m.conversation = nil
+}
+
+// SetState sets the "state" field.
+func (m *TerminalSessionMutation) SetState(b []byte) {
+	m.state = &b
+}
+
+// State returns the value of the "state" field in the mutation.
+func (m *TerminalSessionMutation) State() (r []byte, exists bool) {
+	v := m.state
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldState returns the old "state" field's value of the TerminalSession entity.
+// If the TerminalSession object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TerminalSessionMutation) OldState(ctx context.Context) (v []byte, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldState is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldState requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldState: %w", err)
+	}
+	return oldValue.State, nil
+}
+
+// ResetState resets all changes to the "state" field.
+func (m *TerminalSessionMutation) ResetState() {
+	m.state = nil
+}
+
+// ClearConversation clears the "conversation" edge to the Conversation entity.
+func (m *TerminalSessionMutation) ClearConversation() {
+	m.clearedconversation = true
+	m.clearedFields[terminalsession.FieldConversationID] = struct{}{}
+}
+
+// ConversationCleared reports if the "conversation" edge to the Conversation entity was cleared.
+func (m *TerminalSessionMutation) ConversationCleared() bool {
+	return m.clearedconversation
+}
+
+// ConversationIDs returns the "conversation" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ConversationID instead. It exists only for internal usage by the builders.
+func (m *TerminalSessionMutation) ConversationIDs() (ids []string) {
+	if id := m.conversation; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetConversation resets all changes to the "conversation" edge.
+func (m *TerminalSessionMutation) ResetConversation() {
+	m.conversation = nil
+	m.clearedconversation = false
+}
+
+// Where appends a list predicates to the TerminalSessionMutation builder.
+func (m *TerminalSessionMutation) Where(ps ...predicate.TerminalSession) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the TerminalSessionMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *TerminalSessionMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.TerminalSession, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *TerminalSessionMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *TerminalSessionMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (TerminalSession).
+func (m *TerminalSessionMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *TerminalSessionMutation) Fields() []string {
+	fields := make([]string, 0, 2)
+	if m.conversation != nil {
+		fields = append(fields, terminalsession.FieldConversationID)
+	}
+	if m.state != nil {
+		fields = append(fields, terminalsession.FieldState)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *TerminalSessionMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case terminalsession.FieldConversationID:
+		return m.ConversationID()
+	case terminalsession.FieldState:
+		return m.State()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *TerminalSessionMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case terminalsession.FieldConversationID:
+		return m.OldConversationID(ctx)
+	case terminalsession.FieldState:
+		return m.OldState(ctx)
+	}
+	return nil, fmt.Errorf("unknown TerminalSession field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *TerminalSessionMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case terminalsession.FieldConversationID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetConversationID(v)
+		return nil
+	case terminalsession.FieldState:
+		v, ok := value.([]byte)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetState(v)
+		return nil
+	}
+	return fmt.Errorf("unknown TerminalSession field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *TerminalSessionMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *TerminalSessionMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *TerminalSessionMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown TerminalSession numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *TerminalSessionMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *TerminalSessionMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *TerminalSessionMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown TerminalSession nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *TerminalSessionMutation) ResetField(name string) error {
+	switch name {
+	case terminalsession.FieldConversationID:
+		m.ResetConversationID()
+		return nil
+	case terminalsession.FieldState:
+		m.ResetState()
+		return nil
+	}
+	return fmt.Errorf("unknown TerminalSession field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *TerminalSessionMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.conversation != nil {
+		edges = append(edges, terminalsession.EdgeConversation)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *TerminalSessionMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case terminalsession.EdgeConversation:
+		if id := m.conversation; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *TerminalSessionMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *TerminalSessionMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *TerminalSessionMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedconversation {
+		edges = append(edges, terminalsession.EdgeConversation)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *TerminalSessionMutation) EdgeCleared(name string) bool {
+	switch name {
+	case terminalsession.EdgeConversation:
+		return m.clearedconversation
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *TerminalSessionMutation) ClearEdge(name string) error {
+	switch name {
+	case terminalsession.EdgeConversation:
+		m.ClearConversation()
+		return nil
+	}
+	return fmt.Errorf("unknown TerminalSession unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *TerminalSessionMutation) ResetEdge(name string) error {
+	switch name {
+	case terminalsession.EdgeConversation:
+		m.ResetConversation()
+		return nil
+	}
+	return fmt.Errorf("unknown TerminalSession edge %s", name)
 }
 
 // ToolChannelMutation represents an operation that mutates the ToolChannel nodes in the graph.

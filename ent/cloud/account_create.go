@@ -26,6 +26,7 @@ import (
 	"clara/ent/cloud/emailchange"
 	"clara/ent/cloud/emailchangenotice"
 	"clara/ent/cloud/file"
+	"clara/ent/cloud/hostedterminal"
 	"clara/ent/cloud/logingrant"
 	"clara/ent/cloud/messagefeedback"
 	"clara/ent/cloud/mfachallenge"
@@ -433,6 +434,21 @@ func (_c *AccountCreate) AddConversations(v ...*Conversation) *AccountCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddConversationIDs(ids...)
+}
+
+// AddHostedTerminalIDs adds the "hosted_terminals" edge to the HostedTerminal entity by IDs.
+func (_c *AccountCreate) AddHostedTerminalIDs(ids ...string) *AccountCreate {
+	_c.mutation.AddHostedTerminalIDs(ids...)
+	return _c
+}
+
+// AddHostedTerminals adds the "hosted_terminals" edges to the HostedTerminal entity.
+func (_c *AccountCreate) AddHostedTerminals(v ...*HostedTerminal) *AccountCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddHostedTerminalIDs(ids...)
 }
 
 // AddDesktopDeviceIDs adds the "desktop_devices" edge to the DesktopDevice entity by IDs.
@@ -1149,6 +1165,22 @@ func (_c *AccountCreate) createSpec() (*Account, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(conversation.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.HostedTerminalsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.HostedTerminalsTable,
+			Columns: []string{account.HostedTerminalsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(hostedterminal.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {

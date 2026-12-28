@@ -962,6 +962,29 @@ func HasConversationsWith(preds ...predicate.Conversation) predicate.Account {
 	})
 }
 
+// HasHostedTerminals applies the HasEdge predicate on the "hosted_terminals" edge.
+func HasHostedTerminals() predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, HostedTerminalsTable, HostedTerminalsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasHostedTerminalsWith applies the HasEdge predicate on the "hosted_terminals" edge with a given conditions (other predicates).
+func HasHostedTerminalsWith(preds ...predicate.HostedTerminal) predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := newHostedTerminalsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // HasDesktopDevices applies the HasEdge predicate on the "desktop_devices" edge.
 func HasDesktopDevices() predicate.Account {
 	return predicate.Account(func(s *sql.Selector) {

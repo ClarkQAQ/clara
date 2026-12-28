@@ -1,0 +1,80 @@
+package server
+
+import (
+	"testing"
+
+	"clara/internal/agent"
+	v1 "clara/internal/rpc/cloud/v1"
+	store "clara/internal/store/cloud"
+	"connectrpc.com/connect"
+)
+
+func TestHostedTerminalSettings(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
+		ctx := t.Context()
+		f := adminDeviceFixture(t, db)
+		app, admin, owner := f.app, f.token["one"], f.token["two"]
+		app.Agents = agent.New(db, app.Blobs, app.Devices, nil, 1, app.Log)
+		chat, err := app.Agents.Create(ctx, "two", "staging project", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		action := func(input string) error {
+			_, err := app.TerminalAction(ctx, preferenceRequest(&v1.TerminalActionRequest{Id: chat.ID, Actor: "web", ActionJson: input}, owner))
+			return err
+		}
+		open := func() string {
+			t.Helper()
+			if err := action(`{"op":"open","wait":"none"}`); err != nil {
+				t.Fatal(err)
+			}
+			if err := action(`{"op":"rename","window":1,"name":"build"}`); err != nil {
+				t.Fatal(err)
+			}
+			response, err := app.ListDevices(ctx, preferenceRequest(&v1.ListDevicesRequest{}, owner))
+			if err != nil || len(response.Msg.Terminals) != 1 {
+				t.Fatalf("list: %v %v", response, err)
+			}
+			w := response.Msg.Terminals[0]
+			if w.Name != "build" || w.Scheme != "local" || w.ConversationTitle != chat.Title || w.Status != "running" {
+				t.Fatalf("window %v", w)
+			}
+			return w.Id
+		}
+		id := open()
+		if err := action(`{"op":"open","name":"build","wait":"none"}`); connect.CodeOf(err) != connect.CodeAlreadyExists {
+			t.Fatalf("duplicate name: %v", err)
+		}
+		if err := action(`{"op":"rename","window":2,"name":"missing"}`); connect.CodeOf(err) != connect.CodeNotFound {
+			t.Fatalf("missing terminal: %v", err)
+		}
+		if got := f.adminDevices(t, "two").Terminals; len(got) != 1 || got[0].ConversationTitle != "" || got[0].Name != "" || got[0].Id != id {
+			t.Fatalf("admin metadata: %v", got)
+		}
+		if _, err := app.CloseHostedTerminal(ctx, preferenceRequest(&v1.CloseHostedTerminalRequest{Id: id}, admin)); connect.CodeOf(err) != connect.CodeNotFound {
+			t.Fatalf("cross-account close: %v", err)
+		}
+		if _, err := app.AdminCloseHostedTerminal(ctx, preferenceRequest(&v1.AdminCloseHostedTerminalRequest{Id: id, AccountId: "two"}, owner)); connect.CodeOf(err) != connect.CodePermissionDenied {
+			t.Fatalf("admin required: %v", err)
+		}
+		if _, err := app.Agents.SetLocked(ctx, "two", chat.ID, true); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := app.CloseHostedTerminal(ctx, preferenceRequest(&v1.CloseHostedTerminalRequest{Id: id}, owner)); err == nil {
+			t.Fatal("closed a locked chat")
+		}
+		if _, err := app.Agents.SetLocked(ctx, "two", chat.ID, false); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := app.CloseHostedTerminal(ctx, preferenceRequest(&v1.CloseHostedTerminalRequest{Id: id}, owner)); err != nil {
+			t.Fatal(err)
+		}
+		id = open()
+		if _, err := app.AdminCloseHostedTerminal(ctx, preferenceRequest(&v1.AdminCloseHostedTerminalRequest{Id: id, AccountId: "two"}, admin)); err != nil {
+			t.Fatal(err)
+		}
+		if got := f.adminDevices(t, "two").Terminals; len(got) > 0 {
+			t.Fatalf("closed windows still listed: %v", got)
+		}
+	})
+}

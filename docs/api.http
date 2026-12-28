@@ -406,6 +406,24 @@ Authorization: Bearer {{token}}
 
 # CloudService provides account, conversation, workspace, integration, and administration APIs.
 
+### TerminalAction
+# TerminalAction controls a shared terminal or reads its output at a byte offset.
+# id (string) — Conversation ID.
+# actor (string) — Viewing window ID used for unread state and resize ownership.
+# actionJson (string) — Terminal action, including op and the request ID for a mutation.
+# @name TerminalAction
+POST {{host}}/cloud.v1.CloudService/TerminalAction
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "actor": "<actor>",
+  "actionJson": "<actionJson>"
+}
+
 ### GetClara
 # GetClara reads the current account's personal Agent state and initializes its resident conversation on first access.
 # @name GetClara
@@ -591,10 +609,10 @@ Authorization: Bearer {{token}}
 }
 
 ### UpdateMessageQueue
-# UpdateMessageQueue withdraws, removes, or immediately sends a queued message against the current version, or resumes a paused queue.
+# UpdateMessageQueue changes pending messages, resumes a paused queue, or claims draft inputs returned by Stop.
 # id (string) — Target conversation ID.
-# messageId (string) — ID of the queued message to send immediately, remove, or withdraw. May be empty when resuming.
-# action (string) — Queue action, one of steer, remove, withdraw, or resume.
+# messageId (string) — Target input ID. Omit for resume and take_all.
+# action (string) — Queue action, one of steer, remove, withdraw, take, take_all, or resume.
 # version (int64) — Queue version read before this action. A mismatch returns ABORTED.
 # requestId (string) — Client idempotency key. Reuse it when retrying the same action.
 # @name UpdateMessageQueue
@@ -1880,7 +1898,7 @@ Authorization: Bearer {{token}}
 # modelAlias (optional string) — Default model alias. Omit to keep the existing value.
 # reasoningEffort (optional string) — Default reasoning effort. Omit to keep the existing value.
 # avatarPath (optional string) — Personal Agent avatar file path or preset ID. An empty string clears it.
-# runtimeMode (optional string) — Local execution strategy: standard, ultra or persistent.
+# runtimeMode (optional string) — Special reasoning level: swarm or persistent. Empty uses ordinary model effort. Both maximize only the main agent's effort. The main agent selects child effort per task.
 # @name SetConversationPresentation
 POST {{host}}/cloud.v1.CloudService/SetConversationPresentation
 Content-Type: application/json
@@ -2217,6 +2235,7 @@ Authorization: Bearer {{token}}
 # GetToolCallDetails reads tool call arguments, results, and truncation information in the current conversation.
 # id (string) — Target conversation ID.
 # callSequence (int64) — Sequence number of the event that started the tool call.
+# offset (int64) — UTF-8 byte offset to continue reading the saved output.
 # @name GetToolCallDetails
 POST {{host}}/cloud.v1.CloudService/GetToolCallDetails
 Content-Type: application/json
@@ -2226,7 +2245,8 @@ Authorization: Bearer {{token}}
 
 {
   "id": "<id>",
-  "callSequence": "0"
+  "callSequence": "0",
+  "offset": "0"
 }
 
 ### DeleteConversation
@@ -2746,6 +2766,20 @@ Connect-Protocol-Version: 1
 Authorization: Bearer {{token}}
 
 {}
+
+### CloseHostedTerminal
+# CloseHostedTerminal stops a managed window on the current account.
+# id (string)
+# @name CloseHostedTerminal
+POST {{host}}/cloud.v1.CloudService/CloseHostedTerminal
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
+}
 
 ### PutDevice
 # PutDevice saves an SSH device configuration on the current account.
@@ -3423,6 +3457,23 @@ Authorization: Bearer {{token}}
 
 {
   "accountId": "<accountId>"
+}
+
+### AdminCloseHostedTerminal
+# AdminCloseHostedTerminal stops a managed window on the specified account.
+# Requires administrator privileges.
+# accountId (string)
+# id (string)
+# @name AdminCloseHostedTerminal
+POST {{host}}/cloud.v1.CloudService/AdminCloseHostedTerminal
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "accountId": "<accountId>",
+  "id": "<id>"
 }
 
 ### AdminPutDevice

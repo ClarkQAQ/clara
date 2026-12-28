@@ -936,6 +936,11 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 	details := role == codingRole
 	imageViews := newImageViewSession(s.runWorkspaceFiles(j, cwd), s.ImageReferenceSecrets, j.conversation, "", imageModelLimits(language))
 	tools = imageViews.appendTool(tools)
+	terminals, terminalErr := s.terminalsFor(ctx, j, cwd)
+	if terminalErr != nil {
+		return terminalErr
+	}
+	tools = append(tools, terminals.Tools()...)
 	var stepUsage model.Usage
 	var currentPrompt requestPrompt
 	var nextWindow json.RawMessage
@@ -1580,7 +1585,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			if j.planID != "" && info.Name == "update_plan" {
 				return nil
 			}
-			if info.Effect == tool.EffectRead || localTaskTool(info.Name) || tool.IsQuestion(info.Name) || info.Name == "compress_context" || info.Name == "fold_context" ||
+			if info.Effect == tool.EffectRead || tool.TerminalTool(info.Name) || localTaskTool(info.Name) || tool.IsQuestion(info.Name) || info.Name == "compress_context" || info.Name == "fold_context" ||
 				(info.Name == faceExpressionToolName && info.Effect == tool.EffectInteraction) {
 				return nil
 			}

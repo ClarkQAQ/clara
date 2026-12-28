@@ -77,6 +77,10 @@ const (
 	FieldMeta = "meta"
 	// EdgeAccount holds the string denoting the account edge name in mutations.
 	EdgeAccount = "account"
+	// EdgeHostedTerminals holds the string denoting the hosted_terminals edge name in mutations.
+	EdgeHostedTerminals = "hosted_terminals"
+	// EdgeTerminalSession holds the string denoting the terminal_session edge name in mutations.
+	EdgeTerminalSession = "terminal_session"
 	// EdgeToolOutputs holds the string denoting the tool_outputs edge name in mutations.
 	EdgeToolOutputs = "tool_outputs"
 	// EdgeRunUsage holds the string denoting the run_usage edge name in mutations.
@@ -122,6 +126,20 @@ const (
 	AccountInverseTable = "accounts"
 	// AccountColumn is the table column denoting the account relation/edge.
 	AccountColumn = "account_id"
+	// HostedTerminalsTable is the table that holds the hosted_terminals relation/edge.
+	HostedTerminalsTable = "hosted_terminals"
+	// HostedTerminalsInverseTable is the table name for the HostedTerminal entity.
+	// It exists in this package in order to avoid circular dependency with the "hostedterminal" package.
+	HostedTerminalsInverseTable = "hosted_terminals"
+	// HostedTerminalsColumn is the table column denoting the hosted_terminals relation/edge.
+	HostedTerminalsColumn = "conversation_id"
+	// TerminalSessionTable is the table that holds the terminal_session relation/edge.
+	TerminalSessionTable = "terminal_sessions"
+	// TerminalSessionInverseTable is the table name for the TerminalSession entity.
+	// It exists in this package in order to avoid circular dependency with the "terminalsession" package.
+	TerminalSessionInverseTable = "terminal_sessions"
+	// TerminalSessionColumn is the table column denoting the terminal_session relation/edge.
+	TerminalSessionColumn = "conversation_id"
 	// ToolOutputsTable is the table that holds the tool_outputs relation/edge.
 	ToolOutputsTable = "tool_outputs"
 	// ToolOutputsInverseTable is the table name for the ToolOutput entity.
@@ -498,6 +516,27 @@ func ByAccountField(field string, opts ...sql.OrderTermOption) OrderOption {
 	}
 }
 
+// ByHostedTerminalsCount orders the results by hosted_terminals count.
+func ByHostedTerminalsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newHostedTerminalsStep(), opts...)
+	}
+}
+
+// ByHostedTerminals orders the results by hosted_terminals terms.
+func ByHostedTerminals(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newHostedTerminalsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByTerminalSessionField orders the results by terminal_session field.
+func ByTerminalSessionField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newTerminalSessionStep(), sql.OrderByField(field, opts...))
+	}
+}
+
 // ByToolOutputsCount orders the results by tool_outputs count.
 func ByToolOutputsCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -677,6 +716,20 @@ func newAccountStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(AccountInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.M2O, true, AccountTable, AccountColumn),
+	)
+}
+func newHostedTerminalsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(HostedTerminalsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, HostedTerminalsTable, HostedTerminalsColumn),
+	)
+}
+func newTerminalSessionStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(TerminalSessionInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2O, false, TerminalSessionTable, TerminalSessionColumn),
 	)
 }
 func newToolOutputsStep() *sqlgraph.Step {

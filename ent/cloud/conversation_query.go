@@ -12,6 +12,7 @@ import (
 	"clara/ent/cloud/conversationtitlejob"
 	"clara/ent/cloud/delegation"
 	"clara/ent/cloud/event"
+	"clara/ent/cloud/hostedterminal"
 	"clara/ent/cloud/message"
 	"clara/ent/cloud/predicate"
 	"clara/ent/cloud/questionwait"
@@ -19,6 +20,7 @@ import (
 	"clara/ent/cloud/residentagent"
 	"clara/ent/cloud/run"
 	"clara/ent/cloud/submission"
+	"clara/ent/cloud/terminalsession"
 	"clara/ent/cloud/tooloutput"
 	"context"
 	"database/sql/driver"
@@ -40,6 +42,8 @@ type ConversationQuery struct {
 	inters                    []Interceptor
 	predicates                []predicate.Conversation
 	withAccount               *AccountQuery
+	withHostedTerminals       *HostedTerminalQuery
+	withTerminalSession       *TerminalSessionQuery
 	withToolOutputs           *ToolOutputQuery
 	withRunUsage              *AgentContextRunUsageQuery
 	withAgentContexts         *AgentContextQuery
@@ -106,6 +110,50 @@ func (_q *ConversationQuery) QueryAccount() *AccountQuery {
 			sqlgraph.From(conversation.Table, conversation.FieldID, selector),
 			sqlgraph.To(account.Table, account.FieldID),
 			sqlgraph.Edge(sqlgraph.M2O, true, conversation.AccountTable, conversation.AccountColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryHostedTerminals chains the current query on the "hosted_terminals" edge.
+func (_q *ConversationQuery) QueryHostedTerminals() *HostedTerminalQuery {
+	query := (&HostedTerminalClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(conversation.Table, conversation.FieldID, selector),
+			sqlgraph.To(hostedterminal.Table, hostedterminal.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, conversation.HostedTerminalsTable, conversation.HostedTerminalsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryTerminalSession chains the current query on the "terminal_session" edge.
+func (_q *ConversationQuery) QueryTerminalSession() *TerminalSessionQuery {
+	query := (&TerminalSessionClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(conversation.Table, conversation.FieldID, selector),
+			sqlgraph.To(terminalsession.Table, terminalsession.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, conversation.TerminalSessionTable, conversation.TerminalSessionColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -614,6 +662,8 @@ func (_q *ConversationQuery) Clone() *ConversationQuery {
 		inters:                    append([]Interceptor{}, _q.inters...),
 		predicates:                append([]predicate.Conversation{}, _q.predicates...),
 		withAccount:               _q.withAccount.Clone(),
+		withHostedTerminals:       _q.withHostedTerminals.Clone(),
+		withTerminalSession:       _q.withTerminalSession.Clone(),
 		withToolOutputs:           _q.withToolOutputs.Clone(),
 		withRunUsage:              _q.withRunUsage.Clone(),
 		withAgentContexts:         _q.withAgentContexts.Clone(),
@@ -643,6 +693,28 @@ func (_q *ConversationQuery) WithAccount(opts ...func(*AccountQuery)) *Conversat
 		opt(query)
 	}
 	_q.withAccount = query
+	return _q
+}
+
+// WithHostedTerminals tells the query-builder to eager-load the nodes that are connected to
+// the "hosted_terminals" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ConversationQuery) WithHostedTerminals(opts ...func(*HostedTerminalQuery)) *ConversationQuery {
+	query := (&HostedTerminalClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withHostedTerminals = query
+	return _q
+}
+
+// WithTerminalSession tells the query-builder to eager-load the nodes that are connected to
+// the "terminal_session" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ConversationQuery) WithTerminalSession(opts ...func(*TerminalSessionQuery)) *ConversationQuery {
+	query := (&TerminalSessionClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withTerminalSession = query
 	return _q
 }
 
@@ -878,8 +950,10 @@ func (_q *ConversationQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]
 	var (
 		nodes       = []*Conversation{}
 		_spec       = _q.querySpec()
-		loadedTypes = [15]bool{
+		loadedTypes = [17]bool{
 			_q.withAccount != nil,
+			_q.withHostedTerminals != nil,
+			_q.withTerminalSession != nil,
 			_q.withToolOutputs != nil,
 			_q.withRunUsage != nil,
 			_q.withAgentContexts != nil,
@@ -920,6 +994,19 @@ func (_q *ConversationQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]
 	if query := _q.withAccount; query != nil {
 		if err := _q.loadAccount(ctx, query, nodes, nil,
 			func(n *Conversation, e *Account) { n.Edges.Account = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withHostedTerminals; query != nil {
+		if err := _q.loadHostedTerminals(ctx, query, nodes,
+			func(n *Conversation) { n.Edges.HostedTerminals = []*HostedTerminal{} },
+			func(n *Conversation, e *HostedTerminal) { n.Edges.HostedTerminals = append(n.Edges.HostedTerminals, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withTerminalSession; query != nil {
+		if err := _q.loadTerminalSession(ctx, query, nodes, nil,
+			func(n *Conversation, e *TerminalSession) { n.Edges.TerminalSession = e }); err != nil {
 			return nil, err
 		}
 	}
@@ -1049,6 +1136,63 @@ func (_q *ConversationQuery) loadAccount(ctx context.Context, query *AccountQuer
 		for i := range nodes {
 			assign(nodes[i], n)
 		}
+	}
+	return nil
+}
+func (_q *ConversationQuery) loadHostedTerminals(ctx context.Context, query *HostedTerminalQuery, nodes []*Conversation, init func(*Conversation), assign func(*Conversation, *HostedTerminal)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Conversation)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(hostedterminal.FieldConversationID)
+	}
+	query.Where(predicate.HostedTerminal(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(conversation.HostedTerminalsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.ConversationID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "conversation_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *ConversationQuery) loadTerminalSession(ctx context.Context, query *TerminalSessionQuery, nodes []*Conversation, init func(*Conversation), assign func(*Conversation, *TerminalSession)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Conversation)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(terminalsession.FieldConversationID)
+	}
+	query.Where(predicate.TerminalSession(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(conversation.TerminalSessionColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.ConversationID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "conversation_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
 	}
 	return nil
 }

@@ -199,7 +199,36 @@ message ListDevicesResponse {
   repeated DesktopDevice desktop_devices = 4;
   // Whether the deployment allows live SSH connections.
   bool ssh_enabled = 5;
+  // Managed windows, excluding shell input, output and environment.
+  repeated HostedTerminal terminals = 6;
 }
+
+// HostedTerminal identifies a window by its persistent ID on its original host.
+message HostedTerminal {
+  string id = 1;
+  // One of local, device, ssh.
+  string scheme = 2;
+  // Desktop device ID or SSH alias. Empty for the virtual shell.
+  string alias = 3;
+  int32 number = 4;
+  string name = 5;
+  // Last reported shell state, or closing if the chat was removed.
+  string status = 6;
+  // Visible to the chat owner only.
+  string conversation_title = 7;
+  bool locked = 8;
+}
+
+message CloseHostedTerminalRequest {
+  string id = 1;
+}
+
+message AdminCloseHostedTerminalRequest {
+  string account_id = 1;
+  string id = 2;
+}
+
+message CloseHostedTerminalResponse {}
 
 // PutDeviceRequest creates, updates, or disables a device by alias.
 message PutDeviceRequest {

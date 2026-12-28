@@ -56,6 +56,7 @@ var (
 )
 
 type Service struct {
+	terminals             terminalSessions
 	Settings              *runtimesettings.Store
 	Clara                 *ResidentRuntime
 	AutomationSecrets     *secret.Box
@@ -391,6 +392,9 @@ func (s *Service) Update(ctx context.Context, account, conversation string, titl
 				return ErrTemporaryConversation
 			}
 			if *archived {
+				if err := retireWindows(ctx, tx, conversation); err != nil {
+					return err
+				}
 				if err := ensureIdle(ctx, tx, conversation); err != nil {
 					return err
 				}
@@ -435,6 +439,9 @@ func (s *Service) Update(ctx context.Context, account, conversation string, titl
 		}
 		return nil
 	})
+	if err == nil && archived != nil && *archived {
+		s.destroyTerminals(ctx, account, conversation)
+	}
 	return value, err
 }
 
@@ -522,6 +529,9 @@ func (s *Service) deleteConversation(ctx context.Context, account, conversation 
 		if err := store.DeleteConversationDeliveries(ctx, tx, conversation); err != nil {
 			return err
 		}
+		if err := retireWindows(ctx, tx, conversation); err != nil {
+			return err
+		}
 		if err := tx.Conversation.DeleteOneID(conversation).Exec(ctx); err != nil {
 			return err
 		}
@@ -553,6 +563,7 @@ func (s *Service) deleteConversation(ctx context.Context, account, conversation 
 	})
 	if err == nil {
 		s.cancelConversationTitle(conversation)
+		s.destroyTerminals(ctx, account, conversation)
 	}
 	return err
 }
@@ -1182,6 +1193,8 @@ func replyMessage(ctx context.Context, client *ent.Client, conversation, key str
 }
 
 func (s *Service) Run(ctx context.Context) {
+	defer s.closeTerminals()
+	s.workers.Go(func() { s.retryTerminalClosures(ctx) })
 	defer s.closeContextWork()
 	titlesDone := make(chan struct{})
 	go func() {

@@ -56,7 +56,7 @@ message Conversation {
   google.protobuf.Struct meta = 22;
   // The personalization choice for this temporary conversation. Absent for legacy and saved chats.
   optional bool temporary_personalization = 23;
-  // Local execution strategy: standard, ultra or persistent.
+  // Special reasoning level: swarm or persistent. Empty uses ordinary model effort. Both maximize only the main agent's effort. The main agent selects child effort per task.
   string runtime_mode = 24;
 }
 
@@ -240,7 +240,7 @@ message Turn {
   ErrorDetail error_detail = 8;
   // Terminal event sequence required to continue this turn. Zero when continuation is unavailable.
   int64 continue_sequence = 9;
-  // Local execution strategy: standard, ultra or persistent.
+  // Special reasoning level: swarm or persistent. Empty uses ordinary model effort. Both maximize only the main agent's effort. The main agent selects child effort per task.
   string runtime_mode = 10;
   // Most recent execution start for an interruption awaiting review.
   int64 confirmation_sequence = 11;
@@ -258,6 +258,26 @@ message ToolActivity {
   string label = 4;
   // Tool call status.
   string status = 5;
+  // Host call identity within a generation.
+  string call_id = 6;
+  // Enclosing Code Mode call, empty for a top-level step.
+  string parent_call_id = 7;
+  // Stable identity of the script across resumptions.
+  string script_id = 8;
+  // UTF-8 byte position of this tool.output delta.
+  int64 offset = 9;
+  // Incremental command text, never part of a model request.
+  string delta = 10;
+  // One-line display preview, separate from the on-demand result.
+  string preview = 11;
+  // Whether output capture stopped before completion.
+  bool incomplete = 12;
+  // Capability group of the named action.
+  string group = 13;
+  // Captured command output length in UTF-8 bytes.
+  int64 output_bytes = 14;
+  // Process exit status when known.
+  optional int32 exit_code = 15;
 }
 
 // A conversation timeline event. Event sequence numbers are independent of message sequence numbers.
@@ -277,6 +297,8 @@ message Event {
   // Readable blocking question group. Its ID supports quoting, speech and branching.
   // This is part of the event and has no separate message sequence.
   ChatMessage question_message = 7;
+  // Time of the event in Unix milliseconds.
+  int64 created_at = 8;
 }
 
 // A message search result.
@@ -625,7 +647,7 @@ message ModelSelection {
   string alias = 1;
   // Reasoning effort for the selected model.
   string effort = 2;
-  // Local execution strategy: standard, ultra or persistent.
+  // Special reasoning level: swarm or persistent. Empty uses ordinary model effort. Both maximize only the main agent's effort. The main agent selects child effort per task.
   string runtime_mode = 3;
 }
 
@@ -808,6 +830,10 @@ message QueuedMessage {
   ComposerContent composer_content = 14;
   // Submitted question and answer pairs in original order.
   repeated QuestionReply question_replies = 15;
+  // Delivery mode: steer at the next tool boundary or queue for the next turn.
+  string mode = 16;
+  // Monotonic submission order, independent of message delivery.
+  int64 submission_sequence = 17;
 }
 
 // Current queue for a conversation.
@@ -818,6 +844,8 @@ message MessageQueue {
   bool paused = 2;
   // Current queue version for updates based on this state.
   int64 version = 3;
+  // IDs of unsent inputs returned by Stop, in submission order. Claim together with take_all or individually with take.
+  repeated string returned = 4;
 }
 
 // Gets the current queue for the specified conversation.
@@ -836,9 +864,9 @@ message GetMessageQueueResponse {
 message UpdateMessageQueueRequest {
   // Target conversation ID.
   string id = 1;
-  // ID of the queued message to send immediately, remove, or withdraw. May be empty when resuming.
+  // Target input ID. Omit for resume and take_all.
   string message_id = 2;
-  // Queue action, one of steer, remove, withdraw, or resume.
+  // Queue action, one of steer, remove, withdraw, take, take_all, or resume.
   string action = 3;
   // Queue version read before this action. A mismatch returns ABORTED.
   int64 version = 4;
@@ -850,8 +878,10 @@ message UpdateMessageQueueRequest {
 message UpdateMessageQueueResponse {
   // Queue after the action.
   MessageQueue queue = 1;
-  // Message withdrawn by a withdraw action. Omitted for other actions.
+  // Input withdrawn or claimed by the current sender.
   QueuedMessage withdrawn = 2;
+  // Inputs claimed atomically by take_all, oldest first. Retry with the same request ID to replay the claim.
+  repeated QueuedMessage returned = 3;
 }
 
 // Stops an active turn or a specified context operation.
@@ -1030,6 +1060,8 @@ message GetToolCallDetailsRequest {
   string id = 1;
   // Sequence number of the event that started the tool call.
   int64 call_sequence = 2;
+  // UTF-8 byte offset to continue reading the saved output.
+  int64 offset = 3;
 }
 
 // Tool call input, output, and status.
@@ -1044,6 +1076,12 @@ message GetToolCallDetailsResponse {
   bool input_truncated = 4;
   // Whether the full output was truncated.
   bool output_truncated = 5;
+  // Next byte offset in the saved result.
+  int64 next_offset = 6;
+  // More saved output follows this page.
+  bool has_more = 7;
+  // Whether output capture stopped before completion.
+  bool incomplete = 8;
 }
 
 // Confirms review of an interrupted turn's indeterminate external operation.
@@ -1102,7 +1140,7 @@ message SetConversationPresentationRequest {
   optional string reasoning_effort = 6;
   // Personal Agent avatar file path or preset ID. An empty string clears it.
   optional string avatar_path = 7;
-  // Local execution strategy: standard, ultra or persistent.
+  // Special reasoning level: swarm or persistent. Empty uses ordinary model effort. Both maximize only the main agent's effort. The main agent selects child effort per task.
   optional string runtime_mode = 8;
 }
 
@@ -1230,7 +1268,7 @@ message ConversationContextRuntime {
   bool running = 12;
   // Whether the estimated request already exceeds the compression threshold.
   bool over_compaction_threshold = 13;
-  // Local execution strategy: standard, ultra or persistent.
+  // Special reasoning level: swarm or persistent. Empty uses ordinary model effort. Both maximize only the main agent's effort. The main agent selects child effort per task.
   string runtime_mode = 14;
 }
 
@@ -1358,4 +1396,20 @@ message ModelSelectionChange {
   ModelSelection current = 4;
   // Inherited changes precede the branch divider at the same position.
   bool inherited = 5;
+}
+
+// TerminalActionRequest addresses a window in the current conversation.
+message TerminalActionRequest {
+  // Conversation ID.
+  string id = 1;
+  // Viewing window ID used for unread state and resize ownership.
+  string actor = 2;
+  // Terminal action, including op and the request ID for a mutation.
+  string action_json = 3;
+}
+
+// TerminalActionResponse returns a window, its output range, or the list of windows.
+message TerminalActionResponse {
+  // Terminal result using the same contract as the Code ACP extension.
+  string result_json = 1;
 }

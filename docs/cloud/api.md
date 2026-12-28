@@ -160,7 +160,13 @@ Alipay sends a form POST to `/api/payments/alipay_vibe_pay/notify`. Forward it w
 
 ## Connection management
 
-Use `RuntimeAccountSettings.ssh_enabled` to switch SSH deployment-wide. Omission preserves the setting. While off, `ListDevices` returns desktop devices and the flag. Account SSH calls and connection probes return `ssh_disabled`. An administrator can still edit settings. `AdminListDevices` with `account_id` reads device state without key creation. Other `Admin` variants also add `account_id`.
+Use `RuntimeAccountSettings.ssh_enabled` to switch SSH deployment-wide. Omission preserves the setting. While off, `ListDevices` returns desktop devices, managed terminal metadata and the flag. Account SSH calls and connection probes return `ssh_disabled`. An administrator can still edit settings. `AdminListDevices` with `account_id` reads device state without key creation. Other `Admin` variants also add `account_id`.
+
+`TerminalAction` takes a conversation ID, a viewer `actor` and an `actionJson` string using the [shared terminal operations](../code/terminals.md#clients-and-recovery). Use `{"op":"rename","window":1,"name":"build"}` to change a window name. An empty name restores the localized label. A duplicate name returns `AlreadyExists` and a missing window returns `NotFound`.
+
+`ListDevices.terminals` identifies each window by its terminal ID, host scheme, device ID or SSH alias, window number and last reported status. An unlocked chat also supplies its title and window name to the owner. `AdminListDevices` omits names and chat titles. To stop a window, pass `id` to `CloseHostedTerminal` or `account_id` and `id` to `AdminCloseHostedTerminal`. For interactive access, `TerminalAction` takes a conversation `id`, a stable viewer `actor` and `action_json` using the [terminal operations](../code/terminals.md#clients-and-recovery). Parse `result_json` as the operation result.
+
+Archiving or removing a chat deletes its terminal checkpoint in the same transaction. Cloud retains the host and terminal identifiers until the remote host confirms closure. It attempts closure on removal and at startup. A background worker checks outstanding closures every 15 seconds, independently of browser activity. Retrying a closure sends only a close request for that terminal ID.
 
 To add a host, set `create_only` to true in `PutDevice` or `AdminPutDevice`. An empty `device.key_id` on creation selects the account's first key or creates one in the same transaction if the account has none. Read the list again to get the assigned key ID and public key. An unavailable key or jump host returns `device_key_required` or `device_jump_unavailable`. Deleting a key or jump host that another connection uses returns `device_key_in_use` or `device_jump_in_use`.
 

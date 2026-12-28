@@ -67,7 +67,34 @@ func (s *Server) listDevices(ctx context.Context, accountID string, admin bool) 
 	for _, d := range desktops {
 		msg.DesktopDevices = append(msg.DesktopDevices, &v1.DesktopDevice{Id: d.ID, Name: d.Name, Platform: d.Platform, Online: d.Online, Enabled: d.Enabled, LastSeenAt: d.LastSeenAt, SessionId: d.SessionID})
 	}
+	if s.Agents != nil {
+		windows, err := s.Agents.HostedTerminals(ctx, accountID)
+		if err != nil {
+			return nil, s.rpcError(ctx, err)
+		}
+		for _, w := range windows {
+			item := &v1.HostedTerminal{Id: w.ID, Scheme: w.Scheme, Alias: w.Alias, Number: int32(w.Number), Status: w.Status}
+			if chat := w.Edges.Conversation; chat != nil {
+				item.Locked = chat.Locked
+				if !admin && !chat.Locked {
+					item.Name, item.ConversationTitle = w.Name, chat.Title
+				}
+			} else {
+				item.Status = "closing"
+			}
+			msg.Terminals = append(msg.Terminals, item)
+		}
+	}
 	return connect.NewResponse(msg), nil
+}
+
+func (s *Server) CloseHostedTerminal(ctx context.Context, req *connect.Request[v1.CloseHostedTerminalRequest]) (*connect.Response[v1.CloseHostedTerminalResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	err = s.Agents.CloseHostedTerminal(ctx, account.ID, req.Msg.Id)
+	return response(&v1.CloseHostedTerminalResponse{}, s.rpcError(ctx, err))
 }
 
 func (s *Server) sshAccount(ctx context.Context, header http.Header) (string, error) {

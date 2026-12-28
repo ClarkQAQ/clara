@@ -59,6 +59,8 @@ func (Conversation) Fields() []ent.Field {
 func (Conversation) Edges() []ent.Edge {
 	return []ent.Edge{
 		edge.From("account", Account.Type).Ref("conversations").Field("account_id").Unique().Required(),
+		edge.To("hosted_terminals", HostedTerminal.Type).Annotations(entsql.OnDelete(entsql.SetNull)),
+		edge.To("terminal_session", TerminalSession.Type).Unique().Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("tool_outputs", ToolOutput.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("run_usage", AgentContextRunUsage.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("agent_contexts", AgentContext.Type).Unique().Annotations(entsql.OnDelete(entsql.Cascade)),

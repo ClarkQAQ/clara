@@ -12,12 +12,14 @@ import (
 	"clara/ent/cloud/conversationtitlejob"
 	"clara/ent/cloud/delegation"
 	"clara/ent/cloud/event"
+	"clara/ent/cloud/hostedterminal"
 	"clara/ent/cloud/message"
 	"clara/ent/cloud/questionwait"
 	"clara/ent/cloud/queueoperation"
 	"clara/ent/cloud/residentagent"
 	"clara/ent/cloud/run"
 	"clara/ent/cloud/submission"
+	"clara/ent/cloud/terminalsession"
 	"clara/ent/cloud/tooloutput"
 	"context"
 	"encoding/json/jsontext"
@@ -419,6 +421,40 @@ func (_c *ConversationCreate) SetID(v string) *ConversationCreate {
 // SetAccount sets the "account" edge to the Account entity.
 func (_c *ConversationCreate) SetAccount(v *Account) *ConversationCreate {
 	return _c.SetAccountID(v.ID)
+}
+
+// AddHostedTerminalIDs adds the "hosted_terminals" edge to the HostedTerminal entity by IDs.
+func (_c *ConversationCreate) AddHostedTerminalIDs(ids ...string) *ConversationCreate {
+	_c.mutation.AddHostedTerminalIDs(ids...)
+	return _c
+}
+
+// AddHostedTerminals adds the "hosted_terminals" edges to the HostedTerminal entity.
+func (_c *ConversationCreate) AddHostedTerminals(v ...*HostedTerminal) *ConversationCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddHostedTerminalIDs(ids...)
+}
+
+// SetTerminalSessionID sets the "terminal_session" edge to the TerminalSession entity by ID.
+func (_c *ConversationCreate) SetTerminalSessionID(id string) *ConversationCreate {
+	_c.mutation.SetTerminalSessionID(id)
+	return _c
+}
+
+// SetNillableTerminalSessionID sets the "terminal_session" edge to the TerminalSession entity by ID if the given value is not nil.
+func (_c *ConversationCreate) SetNillableTerminalSessionID(id *string) *ConversationCreate {
+	if id != nil {
+		_c = _c.SetTerminalSessionID(*id)
+	}
+	return _c
+}
+
+// SetTerminalSession sets the "terminal_session" edge to the TerminalSession entity.
+func (_c *ConversationCreate) SetTerminalSession(v *TerminalSession) *ConversationCreate {
+	return _c.SetTerminalSessionID(v.ID)
 }
 
 // AddToolOutputIDs adds the "tool_outputs" edge to the ToolOutput entity by IDs.
@@ -1039,6 +1075,38 @@ func (_c *ConversationCreate) createSpec() (*Conversation, *sqlgraph.CreateSpec)
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
 		_node.AccountID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.HostedTerminalsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   conversation.HostedTerminalsTable,
+			Columns: []string{conversation.HostedTerminalsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(hostedterminal.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.TerminalSessionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   conversation.TerminalSessionTable,
+			Columns: []string{conversation.TerminalSessionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(terminalsession.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
 		_spec.Edges = append(_spec.Edges, edge)
 	}
 	if nodes := _c.mutation.ToolOutputsIDs(); len(nodes) > 0 {

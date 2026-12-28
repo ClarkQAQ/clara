@@ -64,6 +64,8 @@ const (
 	EdgeConversationCreateRequests = "conversation_create_requests"
 	// EdgeConversations holds the string denoting the conversations edge name in mutations.
 	EdgeConversations = "conversations"
+	// EdgeHostedTerminals holds the string denoting the hosted_terminals edge name in mutations.
+	EdgeHostedTerminals = "hosted_terminals"
 	// EdgeDesktopDevices holds the string denoting the desktop_devices edge name in mutations.
 	EdgeDesktopDevices = "desktop_devices"
 	// EdgeDevices holds the string denoting the devices edge name in mutations.
@@ -226,6 +228,13 @@ const (
 	ConversationsInverseTable = "conversations"
 	// ConversationsColumn is the table column denoting the conversations relation/edge.
 	ConversationsColumn = "account_id"
+	// HostedTerminalsTable is the table that holds the hosted_terminals relation/edge.
+	HostedTerminalsTable = "hosted_terminals"
+	// HostedTerminalsInverseTable is the table name for the HostedTerminal entity.
+	// It exists in this package in order to avoid circular dependency with the "hostedterminal" package.
+	HostedTerminalsInverseTable = "hosted_terminals"
+	// HostedTerminalsColumn is the table column denoting the hosted_terminals relation/edge.
+	HostedTerminalsColumn = "account_id"
 	// DesktopDevicesTable is the table that holds the desktop_devices relation/edge.
 	DesktopDevicesTable = "desktop_devices"
 	// DesktopDevicesInverseTable is the table name for the DesktopDevice entity.
@@ -671,6 +680,20 @@ func ByConversations(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	}
 }
 
+// ByHostedTerminalsCount orders the results by hosted_terminals count.
+func ByHostedTerminalsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newHostedTerminalsStep(), opts...)
+	}
+}
+
+// ByHostedTerminals orders the results by hosted_terminals terms.
+func ByHostedTerminals(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newHostedTerminalsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
 // ByDesktopDevicesCount orders the results by desktop_devices count.
 func ByDesktopDevicesCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -1025,6 +1048,13 @@ func newConversationsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(ConversationsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, ConversationsTable, ConversationsColumn),
+	)
+}
+func newHostedTerminalsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(HostedTerminalsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, HostedTerminalsTable, HostedTerminalsColumn),
 	)
 }
 func newDesktopDevicesStep() *sqlgraph.Step {
