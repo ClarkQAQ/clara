@@ -12,7 +12,7 @@ import (
 
 func TestTranscriptMarkersInTmux(t *testing.T) {
 	call := startTmux(t, t.TempDir(), "--demo", "--cwd", t.TempDir())
-	const compacted = "Context compacted · "
+	const compacted = "· Context compacted\n"
 	const forked = "Forked from timeline source"
 	const childResponse = "Demo response: timeline child"
 	await := func(label string, accept func(string) bool) {
@@ -38,7 +38,7 @@ func TestTranscriptMarkersInTmux(t *testing.T) {
 		await(prompt, func(history string) bool { return strings.Contains(history, "Demo response: "+prompt) })
 	}
 	submit("/compact")
-	await("compaction duration", func(history string) bool { return strings.Contains(history, compacted) })
+	await("compaction marker", func(history string) bool { return strings.Contains(history, compacted) })
 	submit("/fork")
 	await("fork divider", func(history string) bool { return strings.Contains(history, forked) })
 	submit("timeline child")

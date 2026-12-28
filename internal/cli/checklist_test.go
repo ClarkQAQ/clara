@@ -78,8 +78,8 @@ func TestChecklistPTY(t *testing.T) {
 		t.Fatal("plain reply opened approval before conversion")
 	}
 	press("/propose-plan\r", "Proposed Plan", "Implement this plan?")
-	const timer = "💡 Implementing plan · "
-	press("\r", "Please implement the plan.", timer, "✓ Inspect files", "Verify changes")
+	const activity = "💡 Implementing plan"
+	press("\r", "Please implement the plan.", activity, "✓ Inspect files", "Verify changes")
 	mark := len(p.output())
 	close(next)
 	p.await(t, mark, "▸ Checklist 1/2")
@@ -92,7 +92,7 @@ func TestChecklistPTY(t *testing.T) {
 	press("/checklist\r", latest)
 	press("\x1b[D", earlier, "◌ Verify changes")
 	press("\x1b[C", latest, "✓ Verify changes")
-	press("\x1b", timer)
+	press("\x1b", activity)
 	mark = len(p.output())
 	close(finish)
 	p.await(t, mark, reply)
@@ -110,8 +110,8 @@ func TestChecklistPTY(t *testing.T) {
 	press("/new\r", "New conversation ·")
 	mark = len(p.output())
 	press("/resume "+items[0].ID+"\r", "Proposed Plan", "▸ Checklist 1/2", "✓ Verify changes", "✓ Plan completed", "Ready")
-	if replay := p.output()[mark:]; strings.Contains(replay, timer) || strings.Contains(replay, "Implement this plan?") {
-		t.Fatal("resuming a completed plan reopened approval or restarted the timer")
+	if replay := p.output()[mark:]; strings.Contains(replay, activity) || strings.Contains(replay, "Implement this plan?") {
+		t.Fatal("resuming a completed plan reopened approval or showed an active plan")
 	}
 	press("/checklist\r", latest)
 	press("\x1b[D", earlier, "◌ Verify changes")

@@ -53,7 +53,7 @@ func TestInlineToolActivityAndRetry(t *testing.T) {
 	p.await(t, mark, "Reconnecting… 1/3")
 	p.await(t, mark, "I will check the command.")
 	p.await(t, mark, "Running Bash")
-	p.await(t, mark, "↳ Bash ▸")
+	p.await(t, mark, "└ tool preview")
 	p.send(t, "\x0f")
 	if err := pty.Setsize(p.file, &pty.Winsize{Rows: 18, Cols: 77}); err != nil {
 		t.Fatal(err)
