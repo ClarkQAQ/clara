@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { t } from '../../../shared/i18n'
 import { Switch } from '../../../shared/ui/form-controls'
 import { usePreferences } from '../../../shared/preferences/preferences-context'
@@ -12,7 +13,8 @@ const composerSwitches = [
 ] as const
 
 export function ComposerSettings({report}: {report: (reason: unknown) => void}) {
-  const {composer, setComposer, composerSaving, ready} = usePreferences()
+  const {composer, setComposer, composerSaving, appearance, setAppearance, ready} = usePreferences()
+  const expandId = useId()
   return <SettingsGroup title={t('chat.composer.settings')}>
     <SettingRow label={t('chat.composer.followUp')} description={t('chat.composer.followUpHint')}>
       <div className="segments" role="group" aria-label={t('chat.composer.followUp')}>
@@ -25,5 +27,10 @@ export function ComposerSettings({report}: {report: (reason: unknown) => void}) 
       <Switch label={t(label)} visuallyHiddenLabel checked={composer[field] !== false}
         disabled={!ready || composerSaving} onChange={event => void setComposer({[field]: event.currentTarget.checked}).catch(report)} />
     </SettingRow>)}
+    <SettingRow label={t('settings.expandExecution')} controlId={expandId}>
+      <Switch id={expandId} label={t('settings.expandExecution')} visuallyHiddenLabel
+        checked={appearance.expandExecution === true} disabled={!ready}
+        onChange={event => setAppearance({...appearance, expandExecution: event.currentTarget.checked})} />
+    </SettingRow>
   </SettingsGroup>
 }
