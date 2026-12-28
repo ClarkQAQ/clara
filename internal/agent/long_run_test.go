@@ -42,19 +42,20 @@ func (m *longRunFixture) Stream(ctx context.Context, call model.Call) (model.Str
 	}
 	command := "true"
 	if m.summaries == 0 {
-		command = "printf " + strings.Repeat("a", 1024)
+		// Leave room for two compactions even with only the six direct tools.
+		command = "printf " + strings.Repeat("a", 2048)
 	}
 	if m.steps == 1 {
 		command = "printf once >> long-task-probe.txt"
 	}
-	input, err := json.Marshal(map[string]string{"cmd": command, "workdir": "local:///mnt"})
+	input, err := json.Marshal(map[string]string{"command": command})
 	if err != nil {
 		return nil, err
 	}
 	return residentPartsStream(
 		model.StreamPart{
 			Type: model.StreamPartTypeToolCall, ID: fmt.Sprintf("long-%d", m.steps),
-			ToolCallName: "exec_command", ToolCallInput: string(input),
+			ToolCallName: "bash", ToolCallInput: string(input),
 		},
 		model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
 	), nil
@@ -88,7 +89,7 @@ func TestLongRunCompactsAndResumes(t *testing.T) {
 	}
 	after, err := s.DB.Run.Get(ctx, input.TurnID)
 	if err != nil || after.State != run.StateCompleted || restarted.steps != 105 || restarted.summaries < 1 {
-		t.Fatalf("resumed run did not complete after further compaction: %v", err)
+		t.Fatalf("resumed after %d steps, reached %d steps and %d more summaries: %v", first.steps, restarted.steps, restarted.summaries, err)
 	}
 	data, err := s.Blobs.Read(ctx, "one", "/long-task-probe.txt")
 	if err != nil || string(data) != "once" {

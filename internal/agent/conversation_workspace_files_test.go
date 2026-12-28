@@ -118,8 +118,8 @@ func TestConversationWorkspaceListsAndReadsAuthorizedAttachments(t *testing.T) {
 	if err := namespace.Mkdir(ctx, group, 0755, true); err != nil {
 		t.Fatalf("mkdir -p on an existing attachment group = %v", err)
 	}
-	shell := agentfs.CommandToolWithNamespace(namespace, nil, func() string { return agentfs.DefaultCwd }, agentfs.CommandOptions{})
-	input, err := json.Marshal(agentfs.Command{Script: "cd " + group + " && ls -la && cat '\u56fe\u7247.txt'"})
+	shell := agentfs.BashTool(namespace, nil, func() string { return agentfs.DefaultCwd }, agentfs.CommandOptions{})
+	input, err := json.Marshal(map[string]string{"command": "cd " + group + " && ls -la && cat '\u56fe\u7247.txt'"})
 	if err != nil {
 		t.Fatal(err)
 	}

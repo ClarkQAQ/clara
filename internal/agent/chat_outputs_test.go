@@ -50,8 +50,8 @@ func TestProjectChatOutputs(t *testing.T) {
 	copyNode, err := n.Stat(ctx, "/outputs/notes.txt")
 	check(err)
 	check(s.Blobs.Write(ctx, "one", "/inbox/notes.txt", []byte("original"), 0600, false, false))
-	shell := agentfs.CommandToolWithNamespace(n, nil, cwd, agentfs.CommandOptions{})
-	result, err := shell.Run(ctx, model.ToolCall{Input: `{"cmd":"echo report > /outputs/report.txt"}`})
+	shell := agentfs.BashTool(n, nil, cwd, agentfs.CommandOptions{})
+	result, err := shell.Run(ctx, model.ToolCall{Input: `{"command":"echo report > /outputs/report.txt"}`})
 	check(err)
 	if !strings.HasPrefix(result.Content, "Exit 0") {
 		t.Fatal(result.Content)

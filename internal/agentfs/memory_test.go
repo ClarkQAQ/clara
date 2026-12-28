@@ -63,8 +63,8 @@ func TestMemoryMountsAndProjectRules(t *testing.T) {
 		t.Fatalf("project rules from fs_instructions: %+v", rules)
 	}
 
-	shell := CommandToolWithNamespace(namespace, nil, func() string { return DefaultCwd }, CommandOptions{})
-	result := invoke(t, shell, Command{Script: `printf '%s\n' '---' 'type: memory' '---' 'needle-text' > /mnt/project/note.md && cat /mnt/project/AGENTS.md`})
+	shell := BashTool(namespace, nil, func() string { return DefaultCwd }, CommandOptions{})
+	result := invoke(t, shell, map[string]string{"command": `printf '%s\n' '---' 'type: memory' '---' 'needle-text' > /mnt/project/note.md && cat /mnt/project/AGENTS.md`})
 	if result.IsError || !strings.HasPrefix(result.Content, "Exit 0\nupdated-project-rule") {
 		t.Fatalf("shell: %+v", result)
 	}

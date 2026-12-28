@@ -842,9 +842,7 @@ func (s *Service) shellWorkspace(j job, initial string, persist bool) (agentfs.F
 	files := s.runWorkspaceFiles(j, cwd)
 	namespace := agentfs.Namespace{Store: s.Blobs, Account: j.account, Root: root, WorkspaceOptions: files.WorkspaceOptions}
 	return files, []tool.Tool{
-		agentfs.CommandToolWithNamespace(namespace, s.Devices, cwd, agentfs.CommandOptions{
-			Remote: files.RemoteAllowed, FFmpegEnabled: s.FFmpegEnabled,
-		}),
+		agentfs.BashTool(namespace, s.Devices, cwd, agentfs.CommandOptions{Remote: files.RemoteAllowed, FFmpegEnabled: s.FFmpegEnabled}),
 		s.workspaceTool(j, cwd, func(value string) { workspace.Store(value) }, persist),
 	}
 }

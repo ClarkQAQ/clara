@@ -93,7 +93,7 @@ func (s *Service) validateComposerReferences(ctx context.Context, client *ent.Cl
 }
 
 const conversationLookupPrompt = "\n\nThe user referenced these conversations. Use message_search with scope=\"all\" and the corresponding owner_id to read relevant messages as needed.\n"
-const deviceLookupPrompt = "\n\nThe user referenced these devices. Match them to the currently available workspace roots. Use path for file paths and exec_command workdir, unless a separate workdir prefix is listed.\n"
+const deviceLookupPrompt = "\n\nThe user referenced these devices. Match them to the currently available workspace roots. Use the listed file path with await tools.pwd({path}) in codemode before running bash on a device.\n"
 
 type deviceReference struct {
 	Kind    string `json:"kind"`

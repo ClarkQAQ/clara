@@ -2,7 +2,9 @@ package agentfs
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"slices"
 	"strings"
@@ -49,11 +51,6 @@ type CommandOptions struct {
 	FFmpegEnabled bool
 }
 
-type Command struct {
-	Script  string `json:"cmd" description:"Shell script. Use regular filesystem paths inside the script."`
-	Workdir string `json:"workdir,omitempty" description:"Working directory, defaulting to the active workspace and directory."`
-}
-
 type commandPromptData struct {
 	Remote, SSH                              bool
 	LocalCommandLimit, OutputBytes           int
@@ -62,7 +59,7 @@ type commandPromptData struct {
 }
 
 func renderCommandDescription(remote, ssh bool, limits runtimesettings.Limits) string {
-	return prompts.MustRender("tool-exec_command", commandPromptData{
+	return prompts.MustRender("tool-bash", commandPromptData{
 		Remote: remote, SSH: ssh, LocalCommandLimit: limits.CommandCount, OutputBytes: limits.OutputBytes,
 		LocalTimeout: limits.LocalCommandTimeout, SSHTimeout: limits.SSHCommandTimeout, DesktopTimeout: limits.DesktopCommandTimeout,
 		RuntimeDirs: strings.Join(shellRuntimeDirs[:], ", "),
@@ -83,73 +80,60 @@ func (opts CommandOptions) localCommands() []command.Name {
 	return names
 }
 
-func CommandTool(store *blob.Store, devices *device.Service, account string, cwd func() string, remote bool) tool.Tool {
-	return CommandToolInWorkspace(store, devices, account, "", cwd, remote)
-}
-
-func CommandToolInWorkspace(store *blob.Store, devices *device.Service, account, root string, cwd func() string, remote bool) tool.Tool {
-	return CommandToolWithNamespace(Namespace{Store: store, Account: account, Root: root}, devices, cwd, CommandOptions{Remote: remote, FFmpegEnabled: true})
-}
-
-func CommandToolWithNamespace(namespace Namespace, devices *device.Service, cwd func() string, opts CommandOptions) tool.Tool {
+func BashTool(namespace Namespace, devices *device.Service, cwd func() string, opts CommandOptions) tool.Tool {
 	limits := namespace.Store.Limits()
-	description := renderCommandDescription(opts.Remote, false, limits)
-	timeout := max(limits.LocalCommandTimeout, limits.SSHCommandTimeout, limits.DesktopCommandTimeout) + time.Minute
 	commands := opts.localCommands()
-	command := tool.Func(tool.Definition{Name: "exec_command", Description: description, Effects: []tool.Effect{tool.EffectExecute}, Timeout: timeout},
-		func(ctx context.Context, in Command) (tool.Result, error) {
-			workdir := cwd()
-			if strings.HasPrefix(workdir, "sftp://") {
-				workdir = "ssh://" + strings.TrimPrefix(workdir, "sftp://")
-			}
-			target, err := ResolveWorkspace(in.Workdir, workdir, namespace.Root)
-			if err != nil {
-				return tool.Result{}, err
-			}
-			var env map[string]string
-			if zone := timezone(ctx); zone != nil {
-				env = map[string]string{"TZ": zone.String()}
-			}
-			switch target.Scheme {
-			case "local":
-				ctx, cancel := context.WithTimeout(ctx, limits.LocalCommandTimeout)
-				defer cancel()
-				return runBash(ctx, namespace, target.Path, in.Script, env, commands, limits.CommandCount)
-			case "ssh", "device":
-				if !opts.Remote {
-					return tool.Result{}, fmt.Errorf("remote commands are unavailable in this workspace")
-				}
-				spec := tool.Spec{Command: in.Script, Workdir: target.Path, Env: env, Timeout: limits.SSHCommandTimeout, MaxOutput: limits.OutputBytes}
-				if target.Scheme == "device" {
-					spec.Timeout = limits.DesktopCommandTimeout
-					result, err := devices.DesktopCommand(ctx, namespace.Account, target.Alias, spec)
-					return desktopCommandResult(ctx, result, err)
-				}
-				runner, err := devices.Runner(ctx, namespace.Account, target.Alias)
-				if err != nil {
-					return tool.Result{}, workspaceError(err)
-				}
-				process, err := runner.Start(ctx, spec)
-				if err != nil {
-					return tool.Result{}, workspaceError(err)
-				}
-				defer process.Close()
-				var output strings.Builder
-				for {
-					poll, err := process.Poll(ctx, time.Second)
-					output.WriteString(poll.Output)
-					if err != nil || !poll.Running {
-						return commandResult(output.String(), poll.ExitCode, poll.TimedOut, err)
-					}
-				}
-			default:
-				return tool.Result{}, fmt.Errorf("unsupported command workspace")
-			}
-		})
-	if opts.Remote {
-		return WorkspaceTool{Tool: command, Devices: devices, SSHDescription: renderCommandDescription(true, true, limits)}
+	run := func(ctx context.Context, script string, requested time.Duration) (tool.Result, error) {
+		target, err := ResolveWorkspace("", cwd(), namespace.Root)
+		if err != nil {
+			return tool.Result{}, err
+		}
+		timeout := limits.LocalCommandTimeout
+		switch target.Scheme {
+		case "ssh", "sftp":
+			timeout = limits.SSHCommandTimeout
+		case "device":
+			timeout = limits.DesktopCommandTimeout
+		}
+		if requested > 0 {
+			timeout = min(timeout, requested)
+		}
+		spec := tool.Spec{Command: script, OneShot: true, Workdir: target.Path, Timeout: timeout, MaxOutput: limits.OutputBytes}
+		if zone := timezone(ctx); zone != nil {
+			spec.Env = map[string]string{"TZ": zone.String()}
+		}
+		if target.Scheme == "local" {
+			return runBash(ctx, namespace, spec, commands, limits.CommandCount)
+		}
+		if !opts.Remote {
+			return tool.Result{}, fmt.Errorf("remote commands are unavailable in this workspace")
+		}
+		if target.Scheme == "device" {
+			result, err := devices.DesktopCommand(ctx, namespace.Account, target.Alias, spec)
+			result.Timeout = timeout
+			return desktopCommandResult(ctx, result, err)
+		}
+		if requested > 0 {
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithTimeout(ctx, timeout)
+			defer cancel()
+		}
+		runner, err := devices.Runner(ctx, namespace.Account, target.Alias)
+		if err != nil {
+			return tool.Result{}, workspaceError(err)
+		}
+		process, err := runner.Start(ctx, spec)
+		if err != nil {
+			return tool.Result{}, workspaceError(err)
+		}
+		return tool.WaitBash(ctx, process, timeout)
 	}
-	return command
+	timeout := max(limits.LocalCommandTimeout, limits.SSHCommandTimeout, limits.DesktopCommandTimeout) + time.Minute
+	bash := tool.BashWithOptions(renderCommandDescription(opts.Remote, false, limits), timeout, run)
+	if opts.Remote {
+		return WorkspaceTool{Tool: bash, Devices: devices, SSHDescription: renderCommandDescription(true, true, limits)}
+	}
+	return bash
 }
 
 func desktopCommandResult(ctx context.Context, result tool.CommandResult, err error) (tool.Result, error) {
@@ -157,10 +141,12 @@ func desktopCommandResult(ctx context.Context, result tool.CommandResult, err er
 		return tool.ErrorResult(err.Error()), nil
 	}
 	if _, ok := apperror.Details(err); !ok {
-		return commandResult(result.Output, result.ExitCode, result.TimedOut, err)
+		return result.BashResult(ctx, err)
 	}
 	header := err.Error() + "\n"
-	out := tool.ErrorResult(header + result.Output)
+	details := tool.BashDetails{ExitCode: result.ExitCode, Incomplete: true, Cancelled: errors.Is(ctx.Err(), context.Canceled), TimedOut: result.TimedOut, StreamError: result.StreamError}
+	output := result.PlainOutput()
+	out := details.Attach(ctx, tool.ErrorResult(header+output), output)
 	out.StatusBytes = len(header)
 	// Stop may have canceled the request. Persist the received bytes without
 	// reissuing the command or losing the remaining pages.
@@ -170,37 +156,58 @@ func desktopCommandResult(ctx context.Context, result tool.CommandResult, err er
 	return out, nil
 }
 
-func commandResult(output string, code int, timedOut bool, err error) (tool.Result, error) {
-	if timedOut {
-		return tool.ErrorResult("Command timed out. Output may be incomplete.\n" + output), nil
-	}
-	if err != nil {
-		return tool.ErrorResult("Command output may be incomplete: " + err.Error() + "\n" + output), nil
-	}
-	return tool.TextResult(fmt.Sprintf("Exit %d\n%s", code, output)), nil
+// Pipelines can write stdout and stderr concurrently. Keep both destinations
+// in the same order so the saved text exactly matches the live stream.
+type workspaceCommandOutput struct {
+	mu       sync.Mutex
+	combined io.Writer
 }
 
-func runBash(ctx context.Context, namespace Namespace, cwd, script string, env map[string]string, commands []command.Name, commandLimit int) (tool.Result, error) {
-	base := BashFS{Context: ctx, Namespace: namespace, versions: new(sync.Map)}
-	workspace, err := mountfs.New(mountfs.Options{Base: base})
+func (o *workspaceCommandOutput) Write(p []byte) (int, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.combined.Write(p)
+}
+
+func runBash(ctx context.Context, namespace Namespace, spec tool.Spec, commands []command.Name, commandLimit int) (tool.Result, error) {
+	ctx, cancel := context.WithTimeout(ctx, spec.Timeout)
+	defer cancel()
+	runner, err := workspaceBash(ctx, namespace, spec.Workdir, spec.Env, commands, commandLimit)
 	if err != nil {
 		return tool.Result{}, err
 	}
+	var output strings.Builder
+	stream := tool.NewBashStream(ctx)
+	writer := &workspaceCommandOutput{combined: io.MultiWriter(&output, stream)}
+	result, err := runner.Exec(ctx, spec.Command, gobash.ExecOptions{Cwd: spec.Workdir, Stdout: writer, Stderr: writer})
+	command := tool.CommandResult{Output: output.String(), ExitCode: result.ExitCode, TimedOut: ctx.Err() == context.DeadlineExceeded, Timeout: spec.Timeout}
+	if streamErr := stream.Close(); streamErr != nil {
+		command.StreamError = streamErr.Error()
+	}
+	return command.BashResult(ctx, err)
+}
+
+func workspaceBash(ctx context.Context, namespace Namespace, cwd string, env map[string]string, commands []command.Name, commandLimit int) (*gobash.Bash, error) {
+	base := BashFS{Context: ctx, Namespace: namespace, versions: new(sync.Map)}
+	workspace, err := mountfs.New(mountfs.Options{Base: base})
+	if err != nil {
+		return nil, err
+	}
 	for _, name := range shellRuntimeDirs {
 		if err := workspace.Mount(name, memfs.New()); err != nil {
-			return tool.Result{}, err
+			return nil, err
 		}
 	}
 	stat, err := workspace.Stat(cwd)
 	if err != nil || !stat.IsDir() {
-		return tool.Result{}, fmt.Errorf("workdir does not exist or is not a directory")
+		return nil, fmt.Errorf("workdir does not exist or is not a directory")
 	}
 	// The host pages the complete output, so disable go-bash's cumulative output cap.
 	outputLimit := 0
 	// Let go-bash seed its runtime-only directories without writing its home
 	// skeleton into the account workspace.
 	if err := workspace.Mount("/home", memfs.New()); err != nil {
-		return tool.Result{}, err
+		return nil, err
 	}
 	shellEnv := map[string]string{"HOME": namespace.workspacePath(), "PATH": "/bin:/usr/bin"}
 	for name, value := range env {
@@ -212,13 +219,12 @@ func runBash(ctx context.Context, namespace Namespace, cwd, script string, env m
 		CustomCommands:  []command.Command{safeMove(), safeLink()},
 		ExecutionLimits: &gobash.ExecutionLimits{MaxOutputSize: &outputLimit, MaxCommandCount: &commandLimit, MaxLoopIterations: &commandLimit}})
 	if err != nil {
-		return tool.Result{}, err
+		return nil, err
 	}
 	if err := workspace.Unmount("/home"); err != nil {
-		return tool.Result{}, err
+		return nil, err
 	}
-	result, err := runner.Exec(ctx, script, gobash.ExecOptions{Cwd: cwd})
-	return commandResult(result.Stdout+result.Stderr, result.ExitCode, ctx.Err() == context.DeadlineExceeded, err)
+	return runner, nil
 }
 
 type shellWorkspace struct {

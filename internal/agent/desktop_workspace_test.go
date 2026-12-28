@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -69,12 +68,12 @@ func TestTopLevelAgentDesktopWorkspace(t *testing.T) {
 				case 1:
 					return knowledgeFixtureCall(t, "pwd", map[string]any{"path": location}), nil
 				case 2:
-					return knowledgeFixtureCall(t, "read", map[string]any{"path": "sample.txt", "anchored": true}), nil
+					return knowledgeFixtureCall(t, "read", map[string]any{"path": "sample.txt"}), nil
 				case 3:
-					header, _, _ := strings.Cut(memoryToolResult(t, call, "read"), "\n")
-					return knowledgeFixtureCall(t, "edit", map[string]any{"input": header + "\nPUT 1.=1:\n+" + role}), nil
+					requirePromptText(t, memoryToolResult(t, call, "read"), "sample")
+					return knowledgeFixtureCall(t, "edit", map[string]any{"path": "sample.txt", "edits": []map[string]string{{"oldText": "sample", "newText": role}}}), nil
 				case 4:
-					return knowledgeFixtureCall(t, "exec_command", map[string]any{"cmd": command}), nil
+					return knowledgeFixtureCall(t, "bash", map[string]any{"command": command}), nil
 				case 5:
 					return knowledgeFixtureCall(t, "copy", map[string]any{"from": location + "/sample.txt", "to": "local:///mnt" + destination}), nil
 				default:
@@ -96,9 +95,9 @@ func TestTopLevelAgentDesktopWorkspace(t *testing.T) {
 			requirePromptText(t, requireDeveloperPrefix(t, capture.calls[0]), "Device fixture", runtime.GOOS, tool.LocalShellName(), homeURL, otherURL)
 			requirePromptText(t, promptLayerText(capture.calls[0], model.MessageRoleUser), "<root>device://"+id+"/</root>", "<root>device://"+other+"/</root>")
 			requirePromptText(t, memoryToolResult(t, capture.calls[1], "pwd"), location)
-			requirePromptText(t, memoryToolResult(t, capture.calls[2], "read"), "1:sample")
-			requirePromptText(t, memoryToolResult(t, capture.calls[3], "edit"), "1:"+role)
-			requirePromptText(t, memoryToolResult(t, capture.calls[4], "exec_command"), "Exit 0", role)
+			requirePromptText(t, memoryToolResult(t, capture.calls[2], "read"), "sample")
+			requirePromptText(t, memoryToolResult(t, capture.calls[3], "edit"), "Successfully replaced", "sample.txt")
+			requirePromptText(t, memoryToolResult(t, capture.calls[4], "bash"), "Exit 0", role)
 			requirePromptText(t, memoryToolResult(t, capture.calls[5], "copy"), "Copied ")
 			if saved, err := s.Get(ctx, "one", chat.ID); err != nil || saved.Cwd != location {
 				t.Fatalf("device cwd not persisted: %+v, %v", saved, err)

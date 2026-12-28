@@ -1,36 +1,11 @@
-{{define "tool-exec_command"}}
-Run a shell script with `{"cmd":"…","workdir":"local:///mnt/directory"}`. Omit workdir
-to use the active workspace and directory. The call waits for completion and
-returns Exit N followed by captured output. Check the exit status before
-claiming success. There is no interactive terminal or process ID.
-
-Local commands run in go-bash, a fresh account-scoped Bash sandbox with a
-BusyBox-style collection of built-in commands. Use which NAME to find a sandbox
-command and NAME --help or a small run to verify its behavior.
-The sandbox has no host binaries or network. Git, Go, Python, Node, and package
-managers are unavailable. curl cannot access the network and the sqlite3 runtime
-is disabled.
-Local scripts allow {{.LocalCommandLimit}} commands and {{.LocalTimeout}} per call.
-Output is paged at {{.OutputBytes}} bytes. Follow the read_output cursor for
-more output. Do not rerun a command to retrieve its remaining output.
-
-Use local:///mnt in a tool URI and paths such as /mnt/project/notes.txt inside
-the script. The shell and file tools share persistent account files.
-For new chat attachments use /outputs/report.txt and send it from there.
-{{.RuntimeDirs}} are temporary shell mounts. Save deliverables outside these
-mounts. Shell variables and cd changes last only for the current call.
-{{if .Remote}}
-Use workdir device://ID/path to run on a connected desktop with its native shell. Use its listed home directory as a starting point.
-Keep the original device and directory after disconnects. device_not_dispatched
-means the request was never sent. For device_outcome_unknown, verify the actual
-effects before trying anything else. Never replay a command to recover output.
-{{if .SSH}}Use workdir ssh://DEVICE/path to run in the configured device account's real
-shell and permissions. DEVICE must be an enabled alias from the account's
-workspace state.
-{{end}}The active device workspace also selects that device for shell
-calls when workdir is relative or omitted. Probe dependencies on the device
-before using them. The desktop timeout is {{.DesktopTimeout}}.{{if .SSH}} The SSH timeout is {{.SSHTimeout}}.{{end}}
-{{end}}
+{{define "tool-bash"}}
+Run one bash script in the active workspace. Optional timeout in seconds. Check Exit N. Nonzero exits return the command result in scripts. Timeouts can include partial output.
+Local go-bash is a fresh BusyBox-style sandbox without host binaries or network. Check which NAME or NAME --help. Git, Go, Python, Node, package managers and sqlite3 are unavailable. Local scripts allow {{.LocalCommandLimit}} commands and {{.LocalTimeout}} per call. Background jobs run synchronously. Variables and cd last one call.
+Use /mnt paths in scripts, local:///mnt in file tools and /outputs/report.txt for new chat attachments. {{.RuntimeDirs}} are temporary shell mounts. Save files elsewhere.
+Direct previews keep the last {{.OutputBytes}} bytes. Follow fullOutputPath for saved output without repeating a command.
+{{- if .Remote}}
+Change cwd to device://ID/path for the native desktop shell ({{.DesktopTimeout}} timeout){{if .SSH}} or sftp://DEVICE/path for SSH ({{.SSHTimeout}} timeout){{end}}. Keep the original device and directory on disconnect. device_not_dispatched means unsent. Verify effects after device_outcome_unknown before retrying.
+{{- end}}
 {{end}}
 
 {{define "local-commands"}}
@@ -38,9 +13,8 @@ Local go-bash commands include ls, cat, find, rg, grep, sed, awk, jq, {{if .}}ff
 {{end}}
 
 {{define "tool-pwd"}}
-Call pwd with {} to inspect the active workspace and working directory. Set it
-for later tool calls with {"path":"local:///mnt/directory"}. The path must be an
-existing directory. A cd inside exec_command affects only that script.
+Inspect the active workspace and working directory. Pass {"path":"local:///mnt/directory"} to set it for later calls. The path must be an
+existing directory. A cd inside bash affects only that script.
 {{if .Remote}}
 Use {"path":"device://ID/path"}{{if .SSH}} or {"path":"sftp://DEVICE/path"}{{end}} to switch to an enabled device directory and
 {"path":"local:///mnt"} to switch back to the local workspace.

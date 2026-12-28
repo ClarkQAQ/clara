@@ -159,31 +159,31 @@ func TestTopLevelAgentSSHWorkspace(t *testing.T) {
 			}
 			check("read", map[string]any{"path": "workspace.txt"}, "remote agent fixture")
 			if test.name == "ordinary" {
-				file := filepath.Join(remoteRoot, "anchor-fixture.txt")
+				file := filepath.Join(remoteRoot, "edit-fixture.txt")
 				if err := os.WriteFile(file, []byte("first\n"), 0600); err != nil {
 					t.Fatal(err)
 				}
-				initial := check("read", map[string]any{"path": "anchor-fixture.txt", "anchored": true}, "\n1:first")
-				header, _, _ := strings.Cut(initial, "\n")
-				added := check("edit", map[string]any{"input": header + "\nPUT >1:\n+added"}, "\n2:added")
-				header, _, _ = strings.Cut(added, "\n")
-				check("edit", map[string]any{"input": header + "\nPUT 1.=1:\n+updated"}, "\n1:updated")
+				check("read", map[string]any{"path": "edit-fixture.txt"}, "first")
+				check("edit", map[string]any{"path": "edit-fixture.txt", "edits": []map[string]string{{"oldText": "first", "newText": "first\nadded"}}}, "Successfully replaced")
+				check("edit", map[string]any{"path": "edit-fixture.txt", "edits": []map[string]string{{"oldText": "first", "newText": "updated"}}}, "Successfully replaced")
 				if body, err := os.ReadFile(file); err != nil || string(body) != "updated\nadded\n" {
 					t.Fatalf("unexpected remote file body: %q, %v", body, err)
 				}
 			}
-			check("exec_command", map[string]any{"cmd": "echo fixture"}, "fixture SSH exec")
+			check("bash", map[string]any{"command": "echo fixture"}, "fixture SSH exec")
 			local := agentfs.ProjectPath(workspaceRoot(j.project))
 			locationURI := "local://" + local
-			check("exec_command", map[string]any{"workdir": locationURI, "cmd": "cat workspace.txt"}, test.localText)
+			check("pwd", map[string]any{"path": locationURI}, local)
+			check("bash", map[string]any{"command": "cat workspace.txt"}, test.localText)
+			check("pwd", map[string]any{"path": location}, location)
 			if !test.resident && !test.plan {
 				destination := locationURI + "/copied-" + test.name + ".txt"
 				check("copy", map[string]any{"from": remote("fixture", name), "to": destination}, "Copied ")
 				check("read", map[string]any{"path": destination}, "remote agent fixture")
 			}
-			text := check("read", map[string]any{"path": local + "/workspace.txt", "anchored": true}, test.localText)
-			if !test.resident && !strings.HasPrefix(text, "["+local+"/workspace.txt#") {
-				t.Fatalf("ordinary local read changed anchor format: %s", text)
+			text := check("read", map[string]any{"path": local + "/workspace.txt"}, test.localText)
+			if !strings.HasPrefix(text, test.localText) {
+				t.Fatalf("local read included non-file content: %s", text)
 			}
 			s.Devices.SetSSHEnabled(false)
 			t.Cleanup(func() { s.Devices.SetSSHEnabled(true) })
@@ -194,7 +194,7 @@ func TestTopLevelAgentSSHWorkspace(t *testing.T) {
 				{"pwd", map[string]any{}},
 				{"pwd", map[string]any{"path": location}},
 				{"read", map[string]any{"path": "workspace.txt"}},
-				{"exec_command", map[string]any{"cmd": "cat workspace.txt"}},
+				{"bash", map[string]any{"command": "cat workspace.txt"}},
 			} {
 				result, err := invoke(blocked.name, blocked.input)
 				if err == nil && !result.IsError {
@@ -209,7 +209,7 @@ func TestTopLevelAgentSSHWorkspace(t *testing.T) {
 			}
 			check("pwd", map[string]any{"path": locationURI}, locationURI)
 			check("read", map[string]any{"path": "workspace.txt"}, test.localText)
-			check("exec_command", map[string]any{"cmd": "cat workspace.txt"}, test.localText)
+			check("bash", map[string]any{"command": "cat workspace.txt"}, test.localText)
 		})
 	}
 	t.Run("delegated-exploration-in-plan", func(t *testing.T) {
@@ -238,13 +238,13 @@ func TestTopLevelAgentSSHWorkspace(t *testing.T) {
 				requirePromptText(t, promptLayerText(call, model.MessageRoleUser), "<cwd>"+location+"</cwd>")
 				return knowledgeFixtureCall(t, "read", map[string]any{"path": "workspace.txt"}), nil
 			case 5:
-				return knowledgeFixtureCall(t, "exec_command", map[string]any{"cmd": "echo fixture"}), nil
+				return knowledgeFixtureCall(t, "bash", map[string]any{"command": "echo fixture"}), nil
 			case 6:
 				return knowledgeFixtureCall(t, "pwd", map[string]any{"path": "local:///mnt"}), nil
 			case 7:
 				return residentTextStream("Research finished."), nil
 			case 8:
-				return knowledgeFixtureCall(t, "exec_command", map[string]any{"cmd": "echo fixture"}), nil
+				return knowledgeFixtureCall(t, "bash", map[string]any{"command": "echo fixture"}), nil
 			case 9:
 				return knowledgeFixtureCall(t, "write", map[string]any{"path": "blocked.txt", "content": "blocked"}), nil
 			case 10:
@@ -265,10 +265,10 @@ func TestTopLevelAgentSSHWorkspace(t *testing.T) {
 			t.Fatalf("model received %d calls, want 10", len(capture.calls))
 		}
 		requirePromptText(t, memoryToolResult(t, capture.calls[4], "read"), "remote agent fixture")
-		requirePromptText(t, memoryToolResult(t, capture.calls[5], "exec_command"), "fixture SSH exec")
+		requirePromptText(t, memoryToolResult(t, capture.calls[5], "bash"), "fixture SSH exec")
 		requirePromptText(t, memoryToolResult(t, capture.calls[6], "pwd"), "local:///mnt")
 		requirePromptText(t, memoryToolResult(t, capture.calls[7], "subagent_task"), "Research finished.")
-		requirePromptText(t, memoryToolResult(t, capture.calls[8], "exec_command"), "fixture SSH exec")
+		requirePromptText(t, memoryToolResult(t, capture.calls[8], "bash"), "fixture SSH exec")
 		saved, err := s.Get(ctx, "one", chat.ID)
 		if err != nil || saved.Cwd != location {
 			t.Fatalf("delegation lost the parent's persistent working directory: %+v, %v", saved, err)
@@ -312,7 +312,7 @@ func TestTopLevelAgentSSHWorkspace(t *testing.T) {
 					t.Fatal("planning opened an image from a foreign device")
 				}
 				return residentPartsStream(
-					model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "pinned-fixture", ToolCallName: imageViewToolName, ToolCallInput: `{"path":"` + filename + `"}`},
+					fixtureToolCall("pinned-fixture", imageViewToolName, `{"path":"`+filename+`"}`),
 					model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
 				), nil
 			case 3:

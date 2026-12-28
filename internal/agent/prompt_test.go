@@ -179,9 +179,9 @@ func TestAgentAccountTimezone(t *testing.T) {
 		case 1:
 			requirePromptText(t, user, "<timezone>America/Los_Angeles</timezone>", "timestamp=2026-06-30T18:00:00-07:00")
 			requirePromptText(t, promptLayerText(call, model.MessageRoleDeveloper), "latest current_date and timezone from environment_context")
-			return calendarFixtureCall("exec_command", `{"cmd":"date -d '2026-07-01T01:00:00Z' -Iseconds; date -u -d '2026-07-01T01:00:00Z' -Iseconds"}`), nil
+			return calendarFixtureCall("bash", `{"command":"date -d '2026-07-01T01:00:00Z' -Iseconds; date -u -d '2026-07-01T01:00:00Z' -Iseconds"}`), nil
 		case 2:
-			requirePromptText(t, memoryToolResult(t, call, "exec_command"), "2026-06-30T18:00:00-0700", "2026-07-01T01:00:00+0000")
+			requirePromptText(t, memoryToolResult(t, call, "bash"), "2026-06-30T18:00:00-0700", "2026-07-01T01:00:00+0000")
 			if _, err := s.Calendar.UpdateSettings(ctx, "one", settings.Version, "Asia/Shanghai", false); err != nil {
 				return nil, err
 			}

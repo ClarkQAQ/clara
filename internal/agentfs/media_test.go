@@ -13,36 +13,36 @@ import (
 func TestBashMediaCommandSelection(t *testing.T) {
 	store, _ := workspaceStore(t)
 	cwd := func() string { return DefaultCwd }
-	disabled := CommandToolWithNamespace(Namespace{Store: store, Account: "one"}, nil, cwd, CommandOptions{Remote: true})
+	disabled := BashTool(Namespace{Store: store, Account: "one"}, nil, cwd, CommandOptions{Remote: true})
 	description := disabled.Info().Description
 	if strings.Contains(description, "ffmpeg") || strings.Contains(description, "ffprobe") || strings.Contains(description, "ssh://") || !strings.Contains(description, "device://") {
 		t.Fatalf("unexpected command description: %s", description)
 	}
 	for _, script := range []string{"ffmpeg -version", "ffprobe -version", "/bin/ffmpeg -version", "/usr/bin/ffprobe -version", "(ffmpeg -version)", "bash -c 'ffprobe -version'"} {
-		result := invoke(t, disabled, Command{Script: script})
-		if result.IsError || !strings.HasPrefix(result.Content, "Exit 127\n") || !strings.Contains(result.Content, "command not found") {
+		result := invoke(t, disabled, map[string]string{"command": script})
+		if !result.IsError || !strings.HasPrefix(result.Content, "Exit 127\n") || !strings.Contains(result.Content, "command not found") {
 			t.Errorf("%s: %+v", script, result)
 		}
 	}
-	if result := invoke(t, disabled, Command{Script: "which ffmpeg ffprobe"}); result.IsError || result.Content != "Exit 1\n" {
+	if result := invoke(t, disabled, map[string]string{"command": "which ffmpeg ffprobe"}); !result.IsError || result.Content != "Exit 1\n" {
 		t.Errorf("disabled commands: %+v", result)
 	}
-	if result := invoke(t, disabled, Command{Script: "which cat mv ln"}); result.IsError || result.Content != "Exit 0\n/bin/cat\n/bin/mv\n/bin/ln\n" {
+	if result := invoke(t, disabled, map[string]string{"command": "which cat mv ln"}); result.IsError || result.Content != "Exit 0\n/bin/cat\n/bin/mv\n/bin/ln\n" {
 		t.Errorf("other commands: %+v", result)
 	}
-	enabled := CommandTool(store, nil, "one", cwd, true)
+	enabled := BashTool(Namespace{Store: store, Account: "one"}, nil, cwd, CommandOptions{Remote: true, FFmpegEnabled: true})
 	if enabled.Info().Description != description {
-		t.Error("media availability changed the exec_command tool definition")
+		t.Error("media availability changed the bash tool definition")
 	}
-	if result := invoke(t, enabled, Command{Script: "which ffmpeg ffprobe"}); result.IsError || result.Content != "Exit 0\n/bin/ffmpeg\n/bin/ffprobe\n" {
+	if result := invoke(t, enabled, map[string]string{"command": "which ffmpeg ffprobe"}); result.IsError || result.Content != "Exit 0\n/bin/ffmpeg\n/bin/ffprobe\n" {
 		t.Errorf("default commands: %+v", result)
 	}
 }
 
 func TestBashMediaFastStart(t *testing.T) {
 	store, _ := workspaceStore(t)
-	shell := CommandTool(store, nil, "one", func() string { return DefaultCwd }, false)
-	result := invoke(t, shell, Command{Script: `ffmpeg -v error -f lavfi -i testsrc2=duration=0.4:size=64x64 -c:v libx264 -movflags +faststart clip.mp4 &&
+	shell := BashTool(Namespace{Store: store, Account: "one"}, nil, func() string { return DefaultCwd }, CommandOptions{FFmpegEnabled: true})
+	result := invoke(t, shell, map[string]string{"command": `ffmpeg -v error -f lavfi -i testsrc2=duration=0.4:size=64x64 -c:v libx264 -movflags +faststart clip.mp4 &&
 		ffprobe -v error -count_frames -show_entries stream=nb_read_frames -of csv=p=0 clip.mp4`})
 	if result.IsError || result.Content != "Exit 0\n10\n" {
 		t.Fatalf("read faststart MP4: %+v", result)
@@ -69,13 +69,13 @@ func TestBashMediaWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	cwd := func() string { return WorkspaceCwd("", files.LocalRoot) }
-	shell := CommandToolWithNamespace(files.namespace(), nil, cwd, CommandOptions{FFmpegEnabled: true})
-	result := invoke(t, shell, Command{Script: `ffmpeg -v error -ss 1 -i /mnt/recording.wav -t 0.5 -vn -ac 1 -ar 16000 -c:a pcm_s16le /tmp/part.wav &&
+	shell := BashTool(files.namespace(), nil, cwd, CommandOptions{FFmpegEnabled: true})
+	result := invoke(t, shell, map[string]string{"command": `ffmpeg -v error -ss 1 -i /mnt/recording.wav -t 0.5 -vn -ac 1 -ar 16000 -c:a pcm_s16le /tmp/part.wav &&
 		ffmpeg -v error -i /tmp/part.wav -c:a copy clip.wav`})
 	if result.IsError || result.Content != "Exit 0\n" {
 		t.Fatalf("extract audio: %+v", result)
 	}
-	result = invoke(t, shell, Command{Script: `test ! -e /tmp/part.wav &&
+	result = invoke(t, shell, map[string]string{"command": `test ! -e /tmp/part.wav &&
 		ffprobe -v error -show_entries stream=sample_rate -of csv=p=0 clip.wav`})
 	if result.IsError || result.Content != "Exit 0\n16000\n" {
 		t.Fatalf("probe saved clip: %+v", result)
@@ -96,16 +96,16 @@ func TestBashMediaWorkspace(t *testing.T) {
 		t.Fatal("seek returned the silent first second")
 	}
 
-	result = invoke(t, shell, Command{Script: `ffmpeg -v error -y -i clip.wav /mnt/recording.wav`})
-	if result.IsError || !strings.HasPrefix(result.Content, "Exit 1\n") {
+	result = invoke(t, shell, map[string]string{"command": `ffmpeg -v error -y -i clip.wav /mnt/recording.wav`})
+	if !result.IsError || !strings.HasPrefix(result.Content, "Exit 1\n") {
 		t.Fatalf("expected read-only mount to reject overwrite: %+v", result)
 	}
 	if data, err := store.Read(ctx, "one", "/recording.wav"); err != nil || !bytes.Equal(data, recording) {
 		t.Fatalf("read-only input changed: %v", err)
 	}
-	other := CommandTool(store, nil, "two", func() string { return DefaultCwd }, false)
-	result = invoke(t, other, Command{Script: `ffprobe -v error /mnt/project/clip.wav`})
-	if result.IsError || !strings.HasPrefix(result.Content, "Exit 1\n") {
+	other := BashTool(Namespace{Store: store, Account: "two"}, nil, func() string { return DefaultCwd }, CommandOptions{FFmpegEnabled: true})
+	result = invoke(t, other, map[string]string{"command": `ffprobe -v error /mnt/project/clip.wav`})
+	if !result.IsError || !strings.HasPrefix(result.Content, "Exit 1\n") {
 		t.Fatalf("expected clip to be unavailable to another account: %+v", result)
 	}
 }

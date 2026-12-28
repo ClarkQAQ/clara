@@ -76,8 +76,8 @@ func (m *continueModel) Stream(_ context.Context, call model.Call) (model.Stream
 	switch m.calls {
 	case 1:
 		return residentPartsStream(
-			model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "write-once", ToolCallName: "exec_command",
-				ToolCallInput: `{"cmd":"printf once >> continue.txt","workdir":"local:///mnt"}`},
+			model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "write-once", ToolCallName: "bash",
+				ToolCallInput: `{"command":"printf once >> continue.txt"}`},
 			model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
 		), nil
 	case 2:
