@@ -40,6 +40,8 @@ Type `/` to browse commands. Move with ↑ and ↓, complete with Tab and confir
 | Inspect, compact, or fold model context | `/context`, `/compact`, or `/fold` |
 | Turn the latest Plan mode reply into a proposal | `/propose-plan` |
 | Browse execution checklist updates | `/checklist` |
+| Toggle the latest execution section or choose a section or script | Ctrl+O or `/steps` |
+| Follow a command or copy a saved command or script result | [`/output`](terminals.md#single-commands-and-execution-steps) |
 | Pause, resume, or discard a plan | `/pause`, `/continue`, or `/discard-plan` |
 | Queue follow-up instructions | `/follow TEXT` |
 | Show pending messages and select one to edit | `/queue` |

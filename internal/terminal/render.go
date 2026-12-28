@@ -16,6 +16,10 @@ import (
 )
 
 type painter struct {
+	expandSteps  bool
+	liveSteps    map[string]bool
+	stepIDs      map[string]string
+	folds        map[string]bool
 	output       io.Writer
 	buf          bytes.Buffer
 	width        int
@@ -66,7 +70,16 @@ func (p *painter) paintHistory() {
 	start := len(rows)
 	truncated := p.dropped
 	for i := len(p.history) - 1; i >= 0; i-- {
-		rendered := p.cellRows(p.history[i])
+		var rendered []string
+		if key := stepKey(p.history[i]); key != "" && p.folded(key) {
+			end := i + 1
+			for i > 0 && p.section(stepKey(p.history[i-1])) == p.section(key) {
+				i--
+			}
+			rendered = p.sectionSummary(p.history[i:end])
+		} else {
+			rendered = p.cellRows(p.history[i])
+		}
 		keep := min(start, len(rendered))
 		start -= keep
 		copy(rows[start:], rendered[len(rendered)-keep:])
@@ -86,6 +99,9 @@ func (p *painter) paintHistory() {
 }
 
 func (p *painter) resetHistory() {
+	p.liveSteps = nil
+	p.stepIDs = nil
+	p.folds = nil
 	p.history = nil
 	p.header = nil
 	p.sourceBytes = 0
@@ -139,7 +155,11 @@ func (p *painter) erase() {
 	if p.cursorRow > 0 {
 		fmt.Fprintf(&p.buf, "\x1b[%dA", min(p.cursorRow, max(p.height-1, 0)))
 	}
-	p.buf.WriteString("\x1b[J")
+	// Erasing from the top-left sends the whole live frame to tmux scrollback.
+	p.buf.WriteString("\x1b[K")
+	if p.rows > 1 && p.height > 1 {
+		p.buf.WriteString("\x1b[B\x1b[J\x1b[A")
+	}
 	p.rows = 0
 	p.cursorRow = 0
 }
@@ -665,7 +685,10 @@ func (p *painter) cellRows(cell session.Cell) []string {
 		return p.attachmentHistory(cell.Attachments)
 	}
 	if cell.Tool != nil {
-		return p.toolRows(*cell.Tool, time.Now())
+		return p.stepDetail(*cell.Tool, time.Now())
+	}
+	if cell.Kind == session.ThoughtKind {
+		return p.messageRows("activity", "Thought · "+cell.Text)
 	}
 	return p.messageRows(cell.Kind, transcriptCellText(cell))
 }
@@ -681,7 +704,10 @@ func (p *painter) cell(cell session.Cell) bool {
 }
 
 func (p *painter) rememberCell(cell session.Cell) bool {
-	if len(cell.Attachments) > 0 || cell.Checklist != nil {
+	if cell.Kind == session.ThoughtKind {
+		p.rememberStep(stepKey(cell), nil)
+	}
+	if len(cell.Attachments) > 0 || cell.Checklist != nil || cell.Kind == session.ThoughtKind {
 		p.history = append(p.history, cell)
 		p.sourceBytes += cell.DisplayBytes()
 		p.trimHistory()
@@ -692,6 +718,7 @@ func (p *painter) rememberCell(cell session.Cell) bool {
 		return false
 	}
 	activity := *cell.Tool
+	p.rememberStep(activity.Key(), nil)
 	for i, old := range p.history {
 		if old.Tool != nil && old.Tool.Key() == activity.Key() {
 			p.sourceBytes += activity.DisplayBytes() - old.Tool.DisplayBytes()

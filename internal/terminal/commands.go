@@ -150,6 +150,9 @@ func (a *app) handle(input key) bool {
 		}
 		a.recall(input.code)
 		return false
+	case "ctrl-o":
+		a.toggleSteps("")
+		return false
 	case "ctrl-l":
 		return false
 	}
@@ -183,6 +186,7 @@ func (a *app) submit(line string) bool {
 			}
 		}
 		keys := a.host.Config.TUI
+		lines = append(lines, keys.Hint("composer", "toggle_steps")+" toggles the latest execution steps.")
 		lines = append(lines, a.hints("Shift+Tab switches Agent/Plan. Esc interrupts. Esc Esc previews previous prompts. Alt+Enter adds a line."),
 			keys.Hint("composer", "paste_image")+" pastes an image; "+keys.Hint("composer", "attachments")+" manages attachments.")
 		if search := keys.Hint("composer", "history_search"); search != "" {
@@ -255,6 +259,10 @@ func (a *app) submit(line string) bool {
 		a.setPlanMode(true)
 	case "/propose-plan":
 		a.proposePlan()
+	case "/steps":
+		a.chooseSteps()
+	case "/output":
+		a.chooseOutput()
 	case "/checklist":
 		a.openChecklist()
 	case "/agent":

@@ -29,6 +29,8 @@ var commands = []commandSpec{
 	{name: "/answer", description: "answer pending questions", busy: true},
 	{name: "/plan", description: "switch to Plan mode"},
 	{name: "/propose-plan", description: "turn the latest Plan mode reply into a proposal"},
+	{name: "/steps", description: "expand or collapse an execution section", busy: true},
+	{name: "/output", description: "inspect or copy command and script output", busy: true},
 	{name: "/checklist", description: "browse execution checklist updates", busy: true},
 	{name: "/agent", description: "turn off Plan mode", busy: true},
 	{name: "/status", description: "show session configuration and token usage", busy: true},

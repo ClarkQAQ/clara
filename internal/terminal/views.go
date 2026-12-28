@@ -44,10 +44,15 @@ func (a *app) previewRows() []string {
 	lines := []string{v.style(bold, truncate(p.title, v.width))}
 	rows := v.messageRows(p.kind, p.preview)
 	height := max(1, v.contentHeight()-2)
+	if p.followOutput {
+		p.scroll = len(rows)
+	}
 	p.scroll = min(max(0, p.scroll), max(0, len(rows)-height))
 	lines = append(lines, rows[p.scroll:min(len(rows), p.scroll+height)]...)
 	help := "↑/↓ Scroll  Tab Section  n/p Page  Esc Back"
-	if p.message != nil {
+	if p.kind == "output" {
+		help = "↑/↓ Scroll  y Copy  Esc Back"
+	} else if p.message != nil {
 		help = "↑/↓ Scroll  ←/→ Message  n/p Page  Esc Results"
 	} else if p.more {
 		help = "More changes · " + help
@@ -119,6 +124,8 @@ func (a *app) rewindRows() []string {
 }
 
 func (a *app) reloadRunDisplay(turn *session.Turn) {
+	a.toolGroup = nil
+	clear(a.view.liveSteps)
 	start := max(0, a.runHistoryStart-a.view.droppedCells)
 	if start <= len(a.view.history) {
 		a.view.history = a.view.history[:start]
@@ -139,7 +146,15 @@ func (a *app) reloadRunDisplay(turn *session.Turn) {
 			a.checklist = cell.Checklist
 			cell.Kind = checklistLiveKind
 		}
-		a.view.cell(cell)
+		if cell.Tool != nil {
+			a.refreshOutput(*cell.Tool)
+			if cell.Tool.Active() || len(a.toolGroup) > 0 {
+				a.view.liveStep(*cell.Tool, a.toolGroup)
+				a.toolGroup = append(a.toolGroup, *cell.Tool)
+				continue
+			}
+		}
+		a.view.rememberCell(cell)
 		if cell.Kind == session.GoalUpdatedKind {
 			a.runGoalMarkers = append(a.runGoalMarkers, cell.Text)
 		}
@@ -158,9 +173,17 @@ func (a *app) reloadRunDisplay(turn *session.Turn) {
 
 func (a *app) handleTranscriptPicker(input key) bool {
 	p := a.picker
+	if p.kind == "output" {
+		switch input.code {
+		case "end":
+			p.followOutput = true
+		case "up", "page-up", "home":
+			p.followOutput = false
+		}
+	}
 	if input.code == "escape" || input.code == "ctrl-c" {
 		a.picker = nil
-		if p.message != nil && input.code == "escape" {
+		if (p.message != nil || p.kind == "output") && input.code == "escape" {
 			a.picker = p.previous
 		}
 		if p.kind == "rewind" {
@@ -215,6 +238,10 @@ func (a *app) handleTranscriptPicker(input key) bool {
 			a.diffPage(next, 0)
 		}
 	case "text":
+		if p.kind == "output" && input.text == "y" {
+			a.copyOutput(p.preview)
+			break
+		}
 		if p.message != nil {
 			switch input.text {
 			case "n":

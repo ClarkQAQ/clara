@@ -3,6 +3,7 @@ package terminal
 import (
 	"errors"
 
+	session "clara/internal/store/code"
 	"clara/pkg/appwire"
 	"clara/pkg/core/prompt"
 	"clara/pkg/tool"
@@ -15,6 +16,7 @@ type choice struct {
 }
 
 type picker struct {
+	outputs                []session.ToolActivity
 	previous               *picker
 	selection              appwire.Selection
 	skillState             *skillManager
@@ -32,6 +34,7 @@ type picker struct {
 	pageOffset, nextOffset int
 	previousPages          []int
 	more, followSelection  bool
+	followOutput           bool
 }
 
 func (p *picker) rows(view *painter, help string) []string {
@@ -77,7 +80,7 @@ func (a *app) handlePicker(input key) bool {
 	if p.kind == "skills" || p.kind == "skill-toggle" {
 		return a.handleSkillPicker(input)
 	}
-	if p.message != nil || p.kind == "rewind" || p.kind == "diff" || p.kind == checklistPicker {
+	if p.message != nil || p.kind == "output" || p.kind == "rewind" || p.kind == "diff" || p.kind == checklistPicker {
 		return a.handleTranscriptPicker(input)
 	}
 	if input.code == "escape" || input.code == "ctrl-c" {
@@ -143,6 +146,11 @@ func (a *app) handlePicker(input key) bool {
 				}
 			}
 			a.hint = "Message already delivered or withdrawn"
+		case "steps":
+			a.picker = nil
+			a.toggleSteps(selected.id)
+		case "outputs":
+			a.openOutput(p)
 		case planPicker:
 			a.selectPlanAction(selected.id, p.preview)
 		case "search":

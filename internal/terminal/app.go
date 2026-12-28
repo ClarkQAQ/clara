@@ -799,9 +799,17 @@ func (a *app) onRunEvent(update runEvent) {
 	case "reasoning_delta", "reasoning_end":
 		var part model.StreamPart
 		if json.Unmarshal(event.Data, &part) == nil && len(part.ProviderMetadata.ReasoningSummary) > 0 {
-			title := summaryTitle(strings.Join(part.ProviderMetadata.ReasoningSummary, "\n"))
+			summary := strings.TrimSpace(strings.Join(part.ProviderMetadata.ReasoningSummary, "\n"))
+			title := summaryTitle(summary)
 			if title != "" {
 				a.activity.header = title
+			}
+			if event.Kind == "reasoning_end" && summary != "" {
+				start := max(0, a.stepHistoryStart-a.view.droppedCells)
+				if !slices.ContainsFunc(a.view.history[start:], func(c session.Cell) bool { return c.Kind == session.ThoughtKind }) {
+					a.flushStream()
+					a.commitSteps([]session.Cell{{Kind: session.ThoughtKind, ThoughtAt: event.At, Text: summary}})
+				}
 			}
 			a.activity.retry = nil
 		}
@@ -871,7 +879,7 @@ func (a *app) discardStream() {
 	history := a.view.history
 	start := min(len(history), max(0, a.stepHistoryStart-a.view.droppedCells))
 	retained := slices.DeleteFunc(history[start:], func(cell session.Cell) bool {
-		if cell.Kind != "assistant" && cell.Kind != session.ProposedPlanKind {
+		if cell.Kind != "assistant" && cell.Kind != session.ProposedPlanKind && cell.Kind != session.ThoughtKind {
 			return false
 		}
 		a.view.sourceBytes -= len(cell.Text)
@@ -969,7 +977,7 @@ func (a *app) pane() layout {
 		if a.picker.kind == "skills" || a.picker.kind == "skill-toggle" {
 			return a.skillPickerLayout()
 		}
-		if a.picker.kind == "diff" || a.picker.message != nil {
+		if a.picker.kind == "diff" || a.picker.kind == "output" || a.picker.message != nil {
 			return layout{rows: a.previewRows()}
 		}
 		if a.picker.kind == "rewind" {
@@ -1012,7 +1020,7 @@ func (a *app) pane() layout {
 	now := time.Now()
 	if a.stream == "" || a.activity.retry != nil {
 		for _, tool := range a.toolGroup {
-			lines = append(lines, p.toolRows(tool, now)...)
+			lines = append(lines, p.stepRows(tool, now)...)
 		}
 	}
 	if a.stream == "" || a.activity.retry != nil || a.runHasPlan {

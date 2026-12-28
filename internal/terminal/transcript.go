@@ -22,13 +22,16 @@ func resumeTranscriptCell(cell session.Cell) bool {
 	if cell.Checklist != nil || (isChecklistTool(cell.Tool) && cell.Tool.Status == "failed") {
 		return true
 	}
+	if t := cell.Tool; t != nil && (t.Group != "" || t.ScriptID != "" || t.OutputKnown || t.Name == "codemode") {
+		return true
+	}
 	if cell.Tool != nil || len(cell.Attachments) > 0 {
 		return false
 	}
 	switch cell.Kind {
 	case "runtime", "team":
 		return activityLabel(cell.Kind, cell.Text) != ""
-	case "user", "assistant", "error", session.ProposedPlanKind, session.ContextCompactedKind, session.GoalUpdatedKind:
+	case "user", "assistant", "error", session.ThoughtKind, session.ProposedPlanKind, session.ContextCompactedKind, session.GoalUpdatedKind:
 		return true
 	case "notice":
 		switch cell.Text {

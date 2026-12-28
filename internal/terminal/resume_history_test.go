@@ -99,7 +99,7 @@ func TestResumeHistoryReplaysOnlyRecentText(t *testing.T) {
 			if err := a.conv.Store.UpdateCommand(command); err != nil {
 				t.Fatal(err)
 			}
-			a.syncBackground()
+			a.onToolActivity(command)
 			a.view.width = 100
 			a.reflow = true
 			output.Reset()
@@ -107,6 +107,14 @@ func TestResumeHistoryReplaysOnlyRecentText(t *testing.T) {
 				t.Fatal(err)
 			}
 			assertTextHistory(output.String())
+			if !strings.Contains(stripStyles(output.String()), "↳ Ran 1 command ▸") || strings.Contains(output.String(), command.Output) {
+				t.Fatalf("newly completed command did not collapse: %q", output.String())
+			}
+			a.handle(key{code: "ctrl-o"})
+			output.Reset()
+			if err := a.draw(); err != nil {
+				t.Fatal(err)
+			}
 			if !strings.Contains(output.String(), command.Output) {
 				t.Fatalf("new tool activity was hidden: %q", output.String())
 			}

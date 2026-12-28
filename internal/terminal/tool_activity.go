@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"regexp"
@@ -66,7 +67,7 @@ func toolTitle(activity session.ToolActivity) string {
 	case "read_skill", "read_skill_resource":
 		return "Skill"
 	default:
-		return activity.Title
+		return cmp.Or(activity.Title, activity.Name)
 	}
 }
 
@@ -122,7 +123,8 @@ func (p *painter) toolRows(activity session.ToolActivity, now time.Time) []strin
 	case "cancelled":
 		marker, color = "○", dim
 	}
-	width := max(1, p.width-2)
+	available := p.width - len(p.toolIndent(activity))
+	width := max(1, available-2)
 	if activity.Interaction != "" {
 		title := singleLine(activity.Title)
 		header := "• " + title
@@ -133,32 +135,32 @@ func (p *painter) toolRows(activity session.ToolActivity, now time.Time) []strin
 			header += " · " + singleLine(activity.Detail)
 		}
 		var lines []string
-		for _, row := range wrap(header, max(1, p.width)) {
+		for _, row := range wrap(header, max(1, available)) {
 			lines = append(lines, p.style(dim, row.text))
 		}
 		if activity.Input != "" {
-			lines = append(lines, p.style(dim, truncate("  └ "+singleLine(activity.Input), p.width)))
+			lines = append(lines, p.style(dim, truncate("  └ "+singleLine(activity.Input), available)))
 		}
 		if activity.Error != "" {
-			lines = append(lines, p.style(dim, truncate("  └ "+singleLine(activity.Error), p.width)))
+			lines = append(lines, p.style(dim, truncate("  └ "+singleLine(activity.Error), available)))
 		}
 		return append(lines, "")
 	}
 	title := toolTitle(activity)
-	if title == "" {
-		title = activity.Name
-	}
 	var heading []span
 	heading = append(heading, span{text: singleLine(title), style: bold})
 	_, showEmptyParens := toolPresentations[activity.Name]
 	if detail := toolDetail(activity); detail != "" || showEmptyParens {
 		heading = append(heading, span{text: "(", style: dim})
-		if activity.Name == "exec_command" {
+		if activity.Name == "bash" || activity.Name == "exec_command" {
 			heading = append(heading, shellSpans(clean(detail))...)
 		} else {
 			heading = append(heading, span{text: clean(detail)})
 		}
 		heading = append(heading, span{text: ")", style: dim})
+	}
+	if activity.Name == "codemode" {
+		heading = append(heading, span{text: " · " + stepCount(activity.CallCount, "call"), style: dim})
 	}
 	switch activity.Status {
 	case "failed":
@@ -172,18 +174,27 @@ func (p *painter) toolRows(activity session.ToolActivity, now time.Time) []strin
 	case "background":
 		heading = append(heading, span{text: " · background", style: dim})
 	}
+	if !activity.Active() && (activity.ScriptID != "" || !activity.Finished.IsZero()) {
+		heading = append(heading, span{text: fmt.Sprintf(" · %d ms", activity.DurationMS), style: dim})
+	}
 	rows := p.spanRows(heading, width)
 	for i := range rows {
 		prefix := "  "
 		if i == 0 {
 			prefix = p.style(color, marker) + " "
 		}
-		if p.width < 4 {
+		if available < 4 {
 			prefix = ""
 		}
 		rows[i] = prefix + rows[i]
 	}
-	output := strings.TrimRight(clean(activity.Output), "\n")
+	if code := activity.Code(); code != "" {
+		indent := strings.Repeat(" ", min(4, max(0, available-1)))
+		for _, line := range wrap(clean(code), max(1, available-len(indent))) {
+			rows = append(rows, p.style(dim, indent+line.text))
+		}
+	}
+	output := strings.TrimSuffix(clean(activity.Output), "\n")
 	var lines []string
 	if output != "" {
 		lines = strings.Split(output, "\n")
@@ -196,6 +207,18 @@ func (p *painter) toolRows(activity session.ToolActivity, now time.Time) []strin
 	}
 	if p.previewLines != nil && *p.previewLines == 0 {
 		lines = nil
+	} else if activity.Name == "bash" {
+		count := 10
+		if p.previewLines != nil {
+			count = *p.previewLines
+		}
+		if len(lines) > count || activity.OutputBytes > int64(len(activity.Output)) || omitted > 0 {
+			hint := "… /output"
+			if activity.OutputBytes == int64(len(activity.Output)) && omitted == 0 {
+				hint += " · " + stepCount(len(lines), "line")
+			}
+			lines = append([]string{hint}, lines[max(0, len(lines)-count):]...)
+		}
 	} else if len(lines) > head+tail+1 {
 		omitted += len(lines) - head - tail
 		preview := append([]string{}, lines[:head]...)
@@ -203,6 +226,15 @@ func (p *painter) toolRows(activity session.ToolActivity, now time.Time) []strin
 		lines = append(preview, lines[len(lines)-tail:]...)
 	} else if omitted > 0 {
 		lines = append(lines, fmt.Sprintf("… %d lines omitted from retained output", omitted))
+	}
+	if activity.Name == "codemode" && activity.OutputKnown && omitted > 0 {
+		lines = append(lines, "… /output")
+	}
+	if activity.OutputIncomplete {
+		lines = append(lines, "Output may be incomplete.")
+	}
+	if activity.OutputSaveError != "" {
+		lines = append(lines, "Saving output failed: "+activity.OutputSaveError)
 	}
 	redundantExit := activity.ExitCode != nil && activity.Error == fmt.Sprintf("exit %d", *activity.ExitCode)
 	if activity.Error != "" && (!redundantExit || output == "") {
@@ -216,10 +248,10 @@ func (p *painter) toolRows(activity session.ToolActivity, now time.Time) []strin
 		if i == 0 {
 			prefix = "  └ "
 		}
-		if p.width < 6 {
+		if available < 6 {
 			prefix = ""
 		}
-		rows = append(rows, p.style(dim, prefix+truncate(line, max(1, p.width-widthOf(prefix)))))
+		rows = append(rows, p.style(dim, prefix+truncate(line, max(1, available-widthOf(prefix)))))
 	}
 	return append(rows, "")
 }
@@ -231,7 +263,8 @@ func (a *app) onToolActivity(activity session.ToolActivity) {
 	if isChecklistTool(&activity) && (activity.Active() || activity.Status == "succeeded") {
 		return
 	}
-	if a.conv != nil {
+	a.refreshOutput(activity)
+	if a.conv != nil && (activity.Name == "exec_command" || activity.Name == "write_stdin") {
 		for _, latest := range a.conv.Store.Commands() {
 			if latest.Key() == activity.Key() {
 				activity = latest
@@ -254,10 +287,14 @@ func (a *app) onToolActivity(activity session.ToolActivity) {
 	for i, tool := range a.toolGroup {
 		if tool.Key() == activity.Key() {
 			a.toolGroup[i] = activity
+			if activity.Name == "codemode" {
+				a.view.liveStep(activity, a.toolGroup)
+			}
 			a.flushTools()
 			return
 		}
 	}
+	a.view.liveStep(activity, a.toolGroup)
 	a.toolGroup = append(a.toolGroup, activity)
 	a.flushTools()
 }
@@ -268,12 +305,11 @@ func (a *app) flushTools() {
 			return
 		}
 	}
+	cells := make([]session.Cell, len(a.toolGroup))
 	for i := range a.toolGroup {
-		snapshot := a.toolGroup[i]
-		if a.view.cell(session.Cell{Kind: "tool", Tool: &snapshot}) {
-			a.reflow = true
-		}
+		cells[i] = session.Cell{Kind: "tool", Tool: &a.toolGroup[i]}
 	}
+	a.commitSteps(cells)
 	a.toolGroup = nil
 }
 

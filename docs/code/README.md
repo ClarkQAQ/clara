@@ -18,6 +18,8 @@ New conversations start in Plan mode by default. Review the proposal before appr
 | Goal | Start here |
 | --- | --- |
 | Reopen a project conversation | [Resume, fork or rewind](usage.md#sessions-and-input-history) |
+| Work in the same shell as Clara | [Shared terminal windows](terminals.md) |
+| Combine tools in JavaScript or resume a script | [Code Mode and handoff](core.md#code-mode-and-handoff) |
 | Change the model, reasoning level or shortcuts | [Configuration](configuration.md) |
 | Work in an editor | [Run an ACP agent](acp.md) |
 | Let a Cloud agent use files and commands on this computer | [Start the foreground device connector](../device-agent/README.md) |

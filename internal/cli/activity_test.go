@@ -28,7 +28,7 @@ func TestInlineToolActivityAndRetry(t *testing.T) {
 			w.Header().Set("Content-Type", "text/event-stream")
 			chunk := map[string]any{"id": "tool-reply", "model": "fixture", "choices": []any{map[string]any{
 				"index": 0, "delta": map[string]any{"role": "assistant", "content": "I will check the command.", "tool_calls": []any{map[string]any{
-					"index": 0, "id": "shell", "type": "function", "function": map[string]any{"name": "exec_command", "arguments": `{"command":"printf 'tool preview\\n'; sleep 0.7; exit 7"}`},
+					"index": 0, "id": "shell", "type": "function", "function": map[string]any{"name": "bash", "arguments": `{"command":"printf 'tool preview\\n'; sleep 0.7; exit 7"}`},
 				}}}, "finish_reason": nil,
 			}}}
 			body, _ := json.Marshal(chunk)
@@ -44,6 +44,7 @@ func TestInlineToolActivityAndRetry(t *testing.T) {
 	t.Setenv("CLARA_CODE_PROTOCOL", "completions")
 	t.Setenv("CLARA_CODE_MODEL", "fixture")
 	t.Setenv("CLARA_CODE_API_KEY", "fixture")
+	t.Setenv("NO_COLOR", "1")
 	home, cwd := t.TempDir(), t.TempDir()
 	p := startConfiguredPTY(t, home, "--cwd", cwd)
 	p.await(t, 0, "Ready")
@@ -52,6 +53,8 @@ func TestInlineToolActivityAndRetry(t *testing.T) {
 	p.await(t, mark, "Reconnecting… 1/3")
 	p.await(t, mark, "I will check the command.")
 	p.await(t, mark, "Running Bash")
+	p.await(t, mark, "↳ Bash ▸")
+	p.send(t, "\x0f")
 	if err := pty.Setsize(p.file, &pty.Winsize{Rows: 18, Cols: 77}); err != nil {
 		t.Fatal(err)
 	}
