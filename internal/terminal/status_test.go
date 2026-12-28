@@ -34,6 +34,9 @@ func TestExecutionTimersStayInFooter(t *testing.T) {
 			time.Sleep(65 * time.Second)
 			a.onRunEvent(runEvent{event: core.Event{Kind: "model.started"}})
 			rows := a.pane().rows
+			if !strings.Contains(rows[0], a.activity.header+" (esc to interrupt)") {
+				t.Fatalf("missing activity while waiting for the model: %q", rows)
+			}
 			line := rows[len(rows)-1]
 			if !strings.HasSuffix(line, tc.label+" · 1m 05s") || widthOf(line) != a.view.width ||
 				strings.Count(strings.Join(rows, "\n"), tc.label) != 1 || strings.ContainsAny(strings.Join(rows, "\n"), "💡∞") {

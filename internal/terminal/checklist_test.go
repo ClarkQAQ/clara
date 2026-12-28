@@ -155,10 +155,11 @@ func TestChecklistStaysAboveComposer(t *testing.T) {
 		}
 	}
 	frame("Earlier work.")
+	frame(a.activity.header + " (esc to interrupt)")
 	a.onRunEvent(runEvent{event: core.Event{Kind: "reasoning_delta", Data: []byte(`{"delta":"Checking inputs"}`)}})
 	frame("Checking inputs")
 	a.onRunEvent(runEvent{event: core.Event{Kind: "reasoning_end", Data: []byte(`{}`)}})
-	frame("Earlier work.")
+	frame(a.activity.header + " (esc to interrupt)")
 	a.stream = "Short progress update"
 	frame("Short progress update")
 	a.stream = ""
@@ -184,6 +185,7 @@ func TestChecklistStaysAboveComposer(t *testing.T) {
 	bash.Status = "succeeded"
 	a.onToolActivity(bash)
 	frame("last output")
+	frame(a.activity.header + " (esc to interrupt)")
 	a.stream = "Final reply"
 	frame("Final reply")
 }

@@ -263,6 +263,8 @@ Clara requests the Kitty keyboard protocol. For Shift+Enter in tmux, use `set -s
 
 ### Progress and tool output
 
+While Clara waits for the model, an animated indicator and a short activity label appear above the composer or live checklist, including during plan execution. Streaming reasoning, tool calls and reply text take its place.
+
 While a tool runs, the interrupt shortcut appears next to its elapsed time when space permits. Parallel calls share one shortcut on the last running tool. Approved plan execution and Persistent turns show one elapsed timer at the right end of the status line below the composer. The timer starts with each run, including a run started with `/plan continue` or `/run continue`, and disappears when the run ends.
 
 While reasoning streams, a single animated line above the composer follows the newest text. Press **Ctrl+O** to show saved reasoning and expand [tool executions](terminals.md#single-commands-and-execution-steps) across the conversation. Press it again to hide past reasoning and return to compact tool previews. Code Mode previews use up to four lines. Green indicates success and red indicates failure. Shell records show nonzero exit codes.
