@@ -59,7 +59,7 @@ func TestHistoryAndReviewToolArguments(t *testing.T) {
 		{c.messageSearch(), `{"query":"x","cursor":{"turnId":"t","sessionId":"s"},"after":{"turnId":"t","sequence":1,"offset":0}}`, "cursor cannot be used"},
 		{c.messageSearch(), `{"query":"x","after":{"turnId":"t","sequence":1,"offset":0}}`, "nextOccurrence"},
 		{c.messageRead(), `{"anchor":{"turnId":"t","sequence":1,"offset":-1}}`, "offset"},
-		{c.Workspace.reviewTool(), `{"kind":"staged","offset":16777217}`, "maximum"},
+		{c.Workspace.reviewTool(), `{"kind":"staged","offset":-1}`, "minimum"},
 	} {
 		got := runSearchTool(t, tc.item, tc.input)
 		if !got.IsError || !strings.Contains(got.Content, tc.problem) {

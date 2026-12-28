@@ -3,6 +3,7 @@ package coding
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -62,6 +63,59 @@ func reviewText(t *testing.T, space Workspace, kind string) string {
 		if !more {
 			return text.String()
 		}
+	}
+}
+
+func TestGitReviewPagesPastFormerLimits(t *testing.T) {
+	root := t.TempDir()
+	initTestGit(t, root)
+	space, err := ResolveWorkspace(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var expected strings.Builder
+	expected.Grow(17 << 20)
+	body := strings.Repeat("x", (128<<10)-1) + "\n"
+	for i := range 128 {
+		name := fmt.Sprintf("part-%03d.txt", i)
+		writeTestFile(t, root, name, body)
+		fmt.Fprintf(&expected, "diff --git a/%[1]s b/%[1]s\nnew file\n--- /dev/null\n+++ b/%[1]s\n+%[2]s", name, body)
+	}
+	writeTestFile(t, root, "tail.txt", "最后一行\n")
+	expected.WriteString("diff --git a/tail.txt b/tail.txt\nnew file\n--- /dev/null\n+++ b/tail.txt\n+最后一行\n")
+	want := expected.String()
+	for _, boundary := range []int{2 << 20, 16 << 20} {
+		offset := boundary + 1 - reviewPageSize
+		page, more, err := space.DiffPage(t.Context(), "untracked", offset)
+		if err != nil || !more || page != want[offset:offset+reviewPageSize] {
+			t.Fatalf("page across %d: got %d bytes, more %v, error %v", boundary, len(page), more, err)
+		}
+		offset += len(page)
+		next := runSearchTool(t, space.reviewTool(), fmt.Sprintf(`{"kind":"untracked","offset":%d}`, offset))
+		end := min(offset+reviewPageSize, len(want))
+		text := want[offset:end]
+		if end < len(want) {
+			text += fmt.Sprintf("\n[More changes. Request offset %d.]", end)
+		}
+		if next.IsError || next.Content != text {
+			t.Fatalf("incorrect continuation at %d, got %d bytes, error %v", offset, len(next.Content), next.IsError)
+		}
+	}
+}
+
+func TestGitReviewAppliesLateIgnoreRules(t *testing.T) {
+	root := t.TempDir()
+	initTestGit(t, root)
+	writeTestFile(t, root, ".git/info/exclude", strings.Repeat("unrelated\n", 20000)+"hidden.txt\n")
+	writeTestFile(t, root, "hidden.txt", "hidden\n")
+	writeTestFile(t, root, "visible.txt", "visible\n")
+	space, err := ResolveWorkspace(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := reviewText(t, space, "untracked")
+	if strings.Contains(text, "hidden.txt") || !strings.Contains(text, "+visible\n") {
+		t.Fatalf("unexpected untracked files: %q", text)
 	}
 }
 
