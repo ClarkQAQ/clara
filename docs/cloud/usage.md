@@ -159,6 +159,16 @@ For a jump host, select another connection on the same account. Each hop needs i
 
 In the chat picker's **Devices** section, search by SSH alias (terminal icon) or online computer name (monitor icon). Adding a reference passes paths and keeps the working directory unchanged. Click the name to open connection settings. If a device goes offline before sending, reconnect it or remove the reference.
 
+### Manage terminal windows
+
+Choose **Terminal** in the chat menu to open the panel below the composer. If the chat has no windows, Clara starts a shell. Select **+** to open another window or **More → New in directory** to choose its working directory. Hiding the panel leaves the shells running.
+
+Windows start with a numbered name such as **Terminal 1** in the interface language. Select a window and choose **More → Rename**, or double-click its name in the desktop list. Clear the name and save to restore the numbered label.
+
+Open **Settings → Connections → Managed terminals** to find a [shared terminal window](../code/terminals.md) by its host and chat. Choose **Close** to stop the shell and its running program. Unlock a locked chat first. Under **Accounts → Manage connections**, administrators can stop a window by its number and ID suffix.
+
+Archiving, deleting or discarding the chat removes the terminal history and requests shutdown of its windows. If a host is unavailable, **Pending close** remains visible. Reconnect the original computer or SSH connection, then choose **Retry** to request shutdown immediately. Restoring an archived chat starts with no terminal windows.
+
 ## Sharing and document collaboration
 
 1. Choose **Share** on a folder or file, including pages, memories and skills. Choose viewer or editor access, recipient count and expiration. Send the link. Recipients sign in, accept and find the entry under **Shared with me**.

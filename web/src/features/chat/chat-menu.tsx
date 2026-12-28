@@ -1,3 +1,5 @@
+import { useContext } from 'react'
+import { OpenTerminal } from './terminals/terminal-context'
 import { rich, t } from '../../shared/i18n'
 import { RotateCcw, SquarePen, Lock, LockOpen, ListTree } from 'lucide-react'
 import { api } from '../../shared/api/api'
@@ -11,7 +13,7 @@ import { ClaraAvatar } from '../personal-agent/clara-avatar'
 import { PersonalAgentCustomize } from '../personal-agent/personal-agent-customize'
 import type { ComposerCommand } from './composer/actions/composer-actions'
 import { ConversationContext } from './context/conversation-context'
-import { ArchiveIcon, ClockIcon, ComposeIcon, DotsIcon, FolderIcon, PauseIcon, SettingsSliderIcon, TrashIcon } from '../../shared/ui/openai-icons'
+import { TerminalIcon, ArchiveIcon, ClockIcon, ComposeIcon, DotsIcon, FolderIcon, PauseIcon, SettingsSliderIcon, TrashIcon } from '../../shared/ui/openai-icons'
 import { AgentConnections } from '../connections/agent-connections'
 import { IconButton } from '../../shared/ui/icon-button'
 import type { useChatCommands } from './use-chat-commands'
@@ -27,6 +29,7 @@ export function ChatMenu({chat, actions, options, residentStatus, messages, queu
   queue?: MessageQueue
   inspectContext: ComposerCommand
 }) {
+  const openTerminal = useContext(OpenTerminal)
   const {conversation, goHome, report} = chat
   const {running, forceQueue, canEditChat} = actions
   const {
@@ -44,6 +47,9 @@ export function ChatMenu({chat, actions, options, residentStatus, messages, queu
           setMenu(!menu)
         }}><DotsIcon /></IconButton>
         {menu && <div className="popup">
+          {openTerminal && <button className="nav-row" onClick={() => {setMenu(false); openTerminal()}}>
+            <TerminalIcon />{t('chat.terminal.title')}
+          </button>}
           <button className="nav-row" disabled={conversation.locked} onClick={() => {
             setMenu(false)
             if (conversation.clara) {

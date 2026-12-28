@@ -1,6 +1,13 @@
 export default {
   'connections.reload': ['重新读取', 'Reload'],
   'connections.loading': ['正在读取连接…', 'Loading connections…'],
+  'connections.terminals': ['托管终端', 'Managed terminals'],
+  'connections.terminalCloud': ['云端工作区', 'Cloud workspace'],
+  'connections.terminalClose': ['关闭「{name}」', 'Close “{name}”'],
+  'connections.terminalOpening': ['正在启动', 'Starting'],
+  'connections.terminalExited': ['已退出', 'Exited'],
+  'connections.terminalClosing': ['等待关闭', 'Pending close'],
+  'connections.terminalLocked': ['聊天已锁定', 'Chat locked'],
   'connections.local': ['本地设备', 'Local devices'],
   'connections.empty': ['暂无本地设备', 'No local devices'],
   'connections.disabled': ['未启用 · ', 'Disabled · '],

@@ -1,7 +1,7 @@
 import { t } from '../../shared/i18n'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronRight, Lock, GitBranch, ListTree, MessageSquarePlus, Minimize2 } from 'lucide-react'
+import { SquareTerminal, ChevronRight, Lock, GitBranch, ListTree, MessageSquarePlus, Minimize2 } from 'lucide-react'
 import { api } from '../../shared/api/api'
 import { DisplayError } from '../../shared/errors/errors'
 import type { Event, Turn } from '../../rpc/cloud/v1/conversations_pb'
@@ -32,12 +32,19 @@ import { Composer } from './composer/composer'
 import { matchesItem, pendingItems } from './timeline/pending-items'
 import type { ChatProps } from './chat-props'
 
+import { OpenTerminal } from './terminals/terminal-context'
+
+const TerminalPanel = lazy(() => import('./terminals/terminal-panel'))
+
 export function Chat(props: ChatProps) {
   const {conversation, viewPlans, onTitle, goHome, openChatSearch, catalog, choice, changeModel, modelSave,
     refreshCatalog, report, project, draft: composerDraft, activity, pageActive, chatOpen, visible, markRead,
     subscribeTimeline, onMissing, claraTopbar, shareFace, sidebarFaceVisible, dock = false, dockPlaceholder,
     filePath, knowledgeContext, knowledgePending, onActivity, onKnowledgeChange} = props
   const {reducedMotion} = usePreferences()
+  const [terminal, setTerminal] = useState<string>()
+  const canOpenTerminal = !viewPlans && !conversation.archived && !conversation.locked
+  const openTerminal = canOpenTerminal ? (id = '') => setTerminal(id) : null
   const [inputActive, setInputActive] = useState(false)
   const faceVisible = conversation.clara && (visible || shareFace && sidebarFaceVisible && conversation.avatarPath === defaultPersonalAgentAvatarPath)
   const face = useFaceFeedback(faceVisible)
@@ -253,7 +260,9 @@ export function Chat(props: ChatProps) {
     {id: 'fork', name: t('chat.action.branch'), icon: GitBranch, aliases: [t('chat.action.branchDescription'), '/fork'],
       disabled: branchDisabled, run: () => void branch()},
   ] : []
-  const commands: ComposerCommand[] = [...branchCommand, inspectContext, ...contextCommands,
+  const terminalCommands: ComposerCommand[] = openTerminal
+    ? [{id: 'terminal', name: t('chat.terminal.title'), icon: SquareTerminal, aliases: ['/terminal'], run: () => openTerminal()}] : []
+  const commands: ComposerCommand[] = [...terminalCommands, ...branchCommand, inspectContext, ...contextCommands,
     {id: 'new-chat', name: t('chat.action.new'), icon: MessageSquarePlus, aliases: [t('chat.action.newDescription'), '/new'], run: goHome},
   ]
 
@@ -270,7 +279,7 @@ export function Chat(props: ChatProps) {
       : <button type="button" className="clara-caption" onClick={()=>setCustomize(true)} aria-label={t('chat.menu.customize', { title: conversation.title })}>{claraCaption}</button>}
   </div>
 
-  return <div className={'chat-layout ' + (conversation.clara ? 'clara-chat' : 'ordinary-chat')}
+  return <OpenTerminal.Provider value={openTerminal}><div className={'chat-layout ' + (conversation.clara ? 'clara-chat' : 'ordinary-chat')}
     data-color={conversation.color} data-start-at-top={startAtTop || undefined} data-mobile-topbar={!!claraTopbar || undefined}>
     {claraTopbar ? createPortal(<>{claraIdentity}{chatActions}</>, claraTopbar) : chatActions}
     <TaskThreadHost key={conversation.id} session={conversation.id} active={!!running} events={events} report={report}>
@@ -346,8 +355,11 @@ export function Chat(props: ChatProps) {
           stop={manualContextAction || stopTurnId ? stopChat : undefined} stopping={stopping}
           stopLabel={manualContextAction ? manualContextAction === 'fold' ? t('chat.stopFolding') : t('chat.stopCompacting') : undefined} />}
       </div>
+      {canOpenTerminal && visible && terminal !== undefined && <Suspense fallback={null}>
+        <TerminalPanel key={conversation.id + terminal} id={conversation.id} target={terminal} close={() => setTerminal(undefined)} report={report} />
+      </Suspense>}
     </div>
     </TaskThreadHost>
     <ChatDialogs chat={props} options={options} />
-  </div>
+  </div></OpenTerminal.Provider>
 }

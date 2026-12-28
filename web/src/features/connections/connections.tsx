@@ -15,6 +15,7 @@ import { claraBrandName } from '../personal-agent/personal-agent-name'
 import { deviceSettingsTarget } from '../settings/settings-route'
 import { ConnectionNameForm } from './desktop-device'
 import { DeviceForm } from './device-form'
+import { HostedTerminals } from './hosted-terminals'
 import { revokeCodeDescription } from './device-labels'
 import { DeviceList, views, type Overlay, type View } from './device-list'
 import {
@@ -95,10 +96,11 @@ export function Connections({report, heading, admin}: ConnectionsProps) {
       opener.current = button
       setOverlay(target)
     }} />
-  const panel = showSSH ? <SettingsTabPanels label={t('connections.type')} tabs={views} active={view} select={setView}>
+  const devicesPanel = showSSH ? <SettingsTabPanels label={t('connections.type')} tabs={views} active={view} select={setView}>
     {view === 'ssh' && probeUnavailable && <p className="connection-notice" role="status">{t('connections.cannotTest', { reason: probeUnavailable })}</p>}
     {rows}
   </SettingsTabPanels> : rows
+  const panel = <>{devicesPanel}<HostedTerminals connections={connections} blocked={blocked} /></>
 
   return <>
     {admin ? <Dialog className="account-connections-dialog" title={t('connections.manage')} description={accountNameWithIdentity(admin.account)}
