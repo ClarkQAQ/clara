@@ -45,10 +45,13 @@ func (a *app) modelPicker(arg string) {
 			a.notice(fmt.Errorf("model %q is not configured for %q", name, provider))
 			return
 		}
+		current := a.conv.Store.Meta().Selection()
+		if effort == "" {
+			effort = current.RuntimeMode
+		}
 		if effort == "" {
 			effort = string(profile.Effort)
 		}
-		current := a.conv.Store.Meta().Selection()
 		sel, err := config.StageSelection(current, provider, name, effort, a.mode == prompt.Plan)
 		if err != nil {
 			a.notice(err)

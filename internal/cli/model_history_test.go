@@ -110,4 +110,13 @@ func TestAgentAndPlanEffortsInTmux(t *testing.T) {
 	call("send-keys", "-t", "cursor", "Enter")
 	await("Agent effort  low")
 	await("Plan effort  low")
+	for _, step := range []struct{ command, status string }{
+		{"/swarm", "demo Swarm"},
+		{"/persistent", "demo Persistent ∞"},
+		{"/persistent", "demo low"},
+	} {
+		call("send-keys", "-t", "cursor", "-l", step.command)
+		call("send-keys", "-t", "cursor", "Enter")
+		await(step.status)
+	}
 }

@@ -4,7 +4,9 @@ import (
 	"strings"
 	"testing"
 
+	"clara/internal/setting"
 	"clara/pkg/appwire"
+	"clara/pkg/model"
 )
 
 func TestModelDividersMatchSavedTranscript(t *testing.T) {
@@ -16,7 +18,7 @@ func TestModelDividersMatchSavedTranscript(t *testing.T) {
 			a.onRunEvent(<-a.events)
 		}
 	}
-	a.submit("/ultra")
+	a.submit("/swarm")
 	send("first")
 	start := len(a.view.history)
 	a.applySelection(appwire.Selection{Model: "demo", Effort: "low"}, false)
@@ -32,7 +34,7 @@ func TestModelDividersMatchSavedTranscript(t *testing.T) {
 		t.Fatalf("saved %+v, live %+v", saved, live)
 	}
 	if row := a.view.cellRows(saved[0])[0]; !strings.HasPrefix(row, "──") || !strings.HasSuffix(row, "──") ||
-		!strings.Contains(row, "Agent reasoning effort changed from Ultra to Max") {
+		!strings.Contains(row, "Agent reasoning effort changed from Swarm to Max") {
 		t.Fatalf("missing divider: %q", row)
 	}
 }
@@ -40,12 +42,39 @@ func TestModelDividersMatchSavedTranscript(t *testing.T) {
 func TestRuntimeCommands(t *testing.T) {
 	a := testApp(t)
 	for _, step := range []struct{ cmd, mode, label string }{
-		{"/ultra", "ultra", "Ultra"}, {"/persistent", "persistent", "Persistent ∞"}, {"/persistent", "", ""}, {"/ultra", "ultra", "Ultra"}, {"/ultra", "", ""},
+		{"/swarm", "swarm", "Swarm"}, {"/persistent", "persistent", "Persistent ∞"}, {"/persistent", "", ""}, {"/swarm", "swarm", "Swarm"}, {"/swarm", "", ""},
 	} {
 		a.submit(step.cmd)
 		meta := a.conv.Store.Meta()
 		if meta.RuntimeMode != step.mode || !strings.Contains(modelLabel(meta), step.label) {
 			t.Fatalf("%s: mode %s, label %s", step.cmd, meta.RuntimeMode, modelLabel(meta))
 		}
+	}
+}
+
+func TestModelCommandSelectsSwarmAndRestoresProviderEffort(t *testing.T) {
+	a := testApp(t)
+	a.host.Config.Models["demo"] = setting.Model{ID: "demo", SupportedReasoningLevels: []model.ReasoningEffort{"high", "low"}}
+	if err := a.conv.Store.SetSelection("", "demo", "low", "low"); err != nil {
+		t.Fatal(err)
+	}
+	a.submit("/model demo swarm")
+	a.handle(key{code: "enter"})
+	if !strings.Contains(a.status(), "demo Swarm") {
+		t.Fatal(a.status())
+	}
+	a.showStatus()
+	if text := a.view.history[len(a.view.history)-1].Text; !strings.Contains(text, "Agent effort  high") || !strings.Contains(text, "Plan effort  high") {
+		t.Fatal(text)
+	}
+	a.submit("/swarm")
+	if !strings.Contains(a.status(), "demo low") {
+		t.Fatal(a.status())
+	}
+	a.submit("/persistent")
+	a.submit("/model demo low")
+	a.handle(key{code: "enter"})
+	if meta := a.conv.Store.Meta(); meta.RuntimeMode != "" || meta.Effort != "low" || meta.PlanEffort != "low" {
+		t.Fatalf("ordinary effort did not replace Persistent: %+v", meta)
 	}
 }

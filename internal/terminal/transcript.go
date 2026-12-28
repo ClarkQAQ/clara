@@ -115,10 +115,7 @@ func modelChangeCells(previous, current appwire.Selection) []session.Cell {
 	add("Model", from, to)
 	agent := func(selection appwire.Selection) string {
 		label, _ := reasoningChoice(selection.Effort)
-		if previous.RuntimeMode != current.RuntimeMode {
-			return runtimeLabel(selection.RuntimeMode, label)
-		}
-		return label
+		return runtimeLabel(selection.RuntimeMode, label)
 	}
 	plan := func(selection appwire.Selection) string {
 		if selection.PlanEffort == "" && !selection.PlanModelDefault {

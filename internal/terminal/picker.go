@@ -162,14 +162,18 @@ func (a *app) handlePicker(input key) bool {
 			a.showEfforts(sel, prompt.Execute)
 		case "effort":
 			sel := p.selection
-			if p.effortMode != prompt.Plan {
-				if selected.runtime {
-					sel.RuntimeMode = selected.id
-				} else {
-					sel.Effort = selected.id
+			switch {
+			case selected.runtime:
+				staged, err := a.host.Config.StageSelection(a.conv.Store.Meta().Selection(), sel.Provider, sel.Model, selected.id, false)
+				if err != nil {
+					a.notice(err)
+					break
 				}
+				a.confirmSelection(staged, p)
+			case p.effortMode != prompt.Plan:
+				sel.Effort, sel.RuntimeMode = selected.id, ""
 				a.showEfforts(sel, prompt.Plan)
-			} else {
+			default:
 				sel.PlanEffort = selected.id
 				a.confirmSelection(sel, p)
 			}

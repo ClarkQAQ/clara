@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"clara/pkg/appwire"
+	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 )
@@ -54,7 +55,7 @@ func (a *app) showEfforts(sel appwire.Selection, mode prompt.Mode) {
 	if markCurrent && profile.Allows(model.ReasoningEffort(current)) {
 		selected = current
 	}
-	if mode == prompt.Execute && meta.RuntimeMode != "" {
+	if mode == prompt.Execute && core.UsesHighestEffort(meta.RuntimeMode) {
 		markCurrent = false
 	}
 	p := &picker{previous: a.picker, kind: "effort", title: "Select Reasoning Level for " + name + " · " + label, selection: sel, effortMode: mode}
@@ -65,6 +66,9 @@ func (a *app) showEfforts(sel appwire.Selection, mode prompt.Mode) {
 			if display != string(level) {
 				text += " · " + string(level)
 			}
+		}
+		if core.UsesHighestEffort(string(level)) {
+			text += " (provider)"
 		}
 		if level == "" && mode == prompt.Plan {
 			text = "Inherit Agent"
@@ -86,12 +90,9 @@ func (a *app) showEfforts(sel appwire.Selection, mode prompt.Mode) {
 		p.items = append(p.items, choice{id: string(level), label: text, description: description})
 	}
 	if mode == prompt.Execute {
-		if same {
-			p.selection.Effort = meta.Effort
-		}
 		for _, item := range []choice{
-			{id: "ultra", runtime: true, label: "Ultra", description: "Parallel delegation"},
-			{id: "persistent", runtime: true, label: "Persistent ∞", description: "Ultra + checks and fixes"},
+			{id: core.Swarm, runtime: true, label: "Swarm", description: "Highest reasoning with parallel agents"},
+			{id: core.Persistent, runtime: true, label: "Persistent ∞", description: "Swarm with independent checks and fixes"},
 		} {
 			if item.id == meta.RuntimeMode {
 				item.label += " (current)"

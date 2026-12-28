@@ -257,7 +257,7 @@ func (a *app) submit(line string) bool {
 		a.setPlanMode(false)
 	case "/review":
 		a.start(line, true)
-	case "/ultra", "/persistent":
+	case "/swarm", "/persistent":
 		mode := strings.TrimPrefix(command, "/")
 		if a.conv.Store.Meta().RuntimeMode == mode {
 			mode = ""
@@ -317,6 +317,8 @@ func (a *app) submit(line string) bool {
 		a.discardPlan()
 	case "/continue":
 		a.continuePlan()
+	case "/tools":
+		a.toolGroups(arg)
 	case "/mcp":
 		var lines []string
 		for _, status := range a.conv.MCPStatuses() {

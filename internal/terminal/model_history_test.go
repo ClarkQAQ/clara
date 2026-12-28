@@ -147,17 +147,22 @@ func TestPlanFallbackIsIndependentOfAgentUntilReselected(t *testing.T) {
 
 func TestRuntimeAndProviderLevelAreSeparateChoices(t *testing.T) {
 	a := testApp(t)
-	a.host.Config.Models["demo"] = setting.Model{ID: "demo", SupportedReasoningLevels: []model.ReasoningEffort{"ultra"}}
+	a.host.Config.Models["demo"] = setting.Model{ID: "demo", SupportedReasoningLevels: []model.ReasoningEffort{"swarm"}}
 	for _, tc := range []struct {
 		idx     int
 		runtime string
-	}{{1, ""}, {2, "ultra"}} {
+	}{{1, ""}, {2, "swarm"}, {3, "persistent"}, {1, ""}} {
 		a.showEfforts(appwire.Selection{Model: "demo"}, prompt.Execute)
 		a.picker.selected = tc.idx
 		a.handle(key{code: "enter"})
+		if tc.runtime == "" {
+			a.handle(key{code: "enter"})
+		}
+		if a.picker.kind != "save-model" {
+			t.Fatalf("expected save confirmation for %q", tc.runtime)
+		}
 		a.handle(key{code: "enter"})
-		a.handle(key{code: "enter"})
-		if meta := a.conv.Store.Meta(); meta.Effort != "ultra" || meta.RuntimeMode != tc.runtime {
+		if meta := a.conv.Store.Meta(); meta.Effort != "swarm" || meta.RuntimeMode != tc.runtime {
 			t.Fatalf("reasoning level %q, runtime %q", meta.Effort, meta.RuntimeMode)
 		}
 	}

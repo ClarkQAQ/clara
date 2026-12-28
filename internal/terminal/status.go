@@ -91,7 +91,7 @@ func (a *app) status() string {
 	if fields == nil {
 		fields = []string{"state", "model", "context", "directory", "git_branch"}
 	}
-	labels := map[string]string{"state": state, "model": modelWithProvider(meta, a.conv.ModeEffort(a.mode)), "context": a.contextLabel(), "directory": filepath.Base(a.space.Root), "git_branch": a.branch}
+	labels := map[string]string{"state": state, "model": modelWithProvider(meta, runtimeLabel(meta.RuntimeMode, a.conv.ModeEffort(a.mode))), "context": a.contextLabel(), "directory": filepath.Base(a.space.Root), "git_branch": a.branch}
 	labels["session_cache_efficiency"] = cacheLabel("Session cache", meta.SessionCache)
 	round := "Last round cache"
 	if a.run != nil {
@@ -208,7 +208,7 @@ func (a *app) showStatus() {
 		mode = "Plan"
 	}
 	if meta.RuntimeMode != "" {
-		mode += " · " + meta.RuntimeMode
+		mode += " · " + runtimeLabel(meta.RuntimeMode, "")
 	}
 	compaction := fmt.Sprintf("Auto-compaction  %d%% of raw context window (capped by effective context window)", a.host.Config.CompactionPercent(profile))
 	if profile.EffectiveWindow() <= 0 {
@@ -233,7 +233,7 @@ func (a *app) showStatus() {
 	}
 	lines = append(lines,
 		"Configuration sources  "+strings.Join(a.host.Config.Sources, " → "), "Mode  "+mode,
-		"Agent effort  "+cmp.Or(meta.Effort, "model default"), "Plan effort  "+cmp.Or(a.conv.ModeEffort(prompt.Plan), "model default"),
+		"Agent effort  "+cmp.Or(a.conv.ModeEffort(prompt.Execute), "model default"), "Plan effort  "+cmp.Or(a.conv.ModeEffort(prompt.Plan), "model default"),
 		fmt.Sprintf("Disable Plan mode on approval  %t", setting.Enabled(a.host.Config.DisablePlanModeOnApproval)),
 		"Context  "+a.contextLabel(), "Total usage  "+total+" tokens",
 		cacheLabel("Session cache", meta.SessionCache), cacheLabel("Round / last round cache", meta.RoundCache),

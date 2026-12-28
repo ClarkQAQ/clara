@@ -19,7 +19,10 @@ Type `/` to browse commands. Move with ↑ and ↓, complete with Tab and confir
 | Insert a newline | Shift+Enter in terminals that support extended keys, or Alt+Enter / Ctrl+J |
 | Switch between Agent and Plan | Shift+Tab, or `/agent` and `/plan` |
 | Interrupt a turn | Esc or `/cancel` |
-| View or stop background terminals, including during a turn | `/ps` or `/stop [ID]`. Omit the ID to stop all terminals present when called. |
+| Inspect or change [tool groups](tool-groups.md) | `/tools`, `/tools global terminal off`, `/tools session terminal inherit` |
+| List terminal windows, including during a turn | `/terminal` or `/ps` |
+| Attach to a window or start a shell | `/terminal NUMBER` or `/terminal open` |
+| Detach or close a window | Ctrl+] to detach, `/terminal close NUMBER` to terminate |
 | Edit a previous message and create a branch | Press Esc twice with empty input. Use Left/Right to select, Up/Down to scroll, Ctrl+T to toggle details, and Enter to confirm. |
 | Create, resume, or fork a conversation | `/new`, `/resume [ID]`, or `/fork` |
 | Clear the terminal and start a new conversation | `/clear`. The old session remains resumable. |
@@ -31,8 +34,8 @@ Type `/` to browse commands. Move with ↑ and ↓, complete with Tab and confir
 | Sign in to Clara Cloud or switch instances | `/login [INSTANCE]` |
 | Sign out and disconnect the device | `/logout` |
 | Select a provider, model and reasoning effort | `/model`, `/model [--provider ID] NAME [EFFORT]` |
-| Toggle proactive parallel delegation | `/ultra` |
-| Toggle Ultra with verification and continued execution | `/persistent` |
+| Toggle Swarm reasoning | `/swarm` |
+| Toggle Persistent reasoning with verification and continued execution | `/persistent` |
 | Review current Git changes without writing | `/review` |
 | Inspect, compact, or fold model context | `/context`, `/compact`, or `/fold` |
 | Turn the latest Plan mode reply into a proposal | `/propose-plan` |
@@ -86,12 +89,13 @@ The terminal, CLI, ACP and device process share a login per data directory. Sign
 
 ## Model and reasoning selection
 
-Open `/model` to refresh the catalog. Choose a provider and model, then pick reasoning levels for Agent and Plan. Plan can inherit the Agent level. Esc returns to the previous screen and Ctrl+C cancels.
+Open `/model` to refresh the catalog. Choose a provider, model and Agent reasoning level. With ordinary levels, choose a separate Plan level or inherit the Agent level. **Swarm** and **Persistent ∞** apply to both Agent and Plan. Esc returns to the previous screen and Ctrl+C cancels.
 
-To select directly, supply the complete catalog key or Cloud alias. Without `--provider` Clara keeps the current provider. An optional effort applies to the active mode.
+To select directly, supply the complete catalog key or Cloud alias. Without `--provider` Clara keeps the current provider. An ordinary effort applies to the active mode and exits Swarm or Persistent. Switching models without specifying an effort keeps Swarm or Persistent active.
 
 ```text
 /model coding high
+/model coding swarm
 /model --provider gateway coding
 /model --provider clara-cloud test/model:v1 high
 ```
@@ -105,10 +109,12 @@ Use `/status` to check login, capabilities and reasoning. Reopen `/model` to ret
 | Mode | What changes |
 | --- | --- |
 | Standard | Uses the saved reasoning settings and follows the active delegation instructions. |
-| `/ultra` | Authorizes independent tasks to run in parallel when useful. The parent continues its own work and integrates results. |
-| `/persistent` | Adds acceptance checks, independent verification and follow-up work until completion, a required decision or a blocker. |
+| `/swarm` | Launches independent work in parallel as soon as it is identified. The parent continues its own work, integrates results and checks the outcome. |
+| `/persistent` | Adds independent verification to Swarm and continues work until completion, a required decision or a blocker. |
 
-Use the Agent step of `/model` or repeat the active command to switch back. Ultra and Persistent use the highest advertised reasoning level or the model default. Planning still requires approval. Keep Code running during timed waits. After a restart, reopen the session and use `/continue` in Persistent mode. A paused or blocked approved plan takes priority.
+Swarm and Persistent use the [highest advertised reasoning level](configuration.md#model-providers) for the main agent only. The main agent chooses a level for each [delegated task](#delegated-tasks). Persistent's automatic verifier uses the saved ordinary Agent level.
+
+Select an ordinary level in `/model` or repeat the active command to return to your saved Agent and Plan levels. Planning still requires approval. Keep Code running during timed waits. After a restart, reopen the session and use `/continue` in Persistent mode. A paused or blocked approved plan takes priority.
 
 ## Sessions and input history
 
