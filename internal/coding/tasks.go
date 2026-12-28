@@ -2,6 +2,8 @@ package coding
 
 import (
 	"context"
+	"errors"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -9,38 +11,53 @@ import (
 	"time"
 
 	"clara/pkg/appwire"
-	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	modelapi "clara/pkg/model"
 	"clara/pkg/tool"
 	"clara/pkg/util/errs"
 )
 
-func taskTools(backend tool.TaskBackend) []modelapi.AgentTool {
-	return []modelapi.AgentTool{tool.SpawnAgent(backend), tool.RunTask(backend), tool.ListAgents(backend),
+func taskTools(backend tool.TaskBackend, main bool) []modelapi.AgentTool {
+	items := []modelapi.AgentTool{tool.SpawnAgent(backend), tool.RunTask(backend), tool.ListAgents(backend),
 		tool.SendMessage(backend), tool.FollowupTask(backend), tool.WaitAgent(backend),
 		tool.InterruptAgent(backend), tool.CloseAgent(backend)}
+	if router, ok := backend.(*taskRouter); ok {
+		backend = router.local
+	}
+	scope, _ := backend.(*tool.TaskScope)
+	return append(items, tool.SubagentTools(scope, main)...)
 }
 
 func readOnlyRole(role string) bool {
 	return role == "explorer" || role == "reviewer"
 }
 
+func authorizeReadOnlyTask(ctx context.Context, info modelapi.ToolInfo, call modelapi.ToolCall) error {
+	if info.Name == "send_message" || tool.SubagentTool(info.Name) {
+		return nil
+	}
+	return tool.PlanOnly(ctx, info, call)
+}
+
 func (c *Conversation) buildTask(ctx context.Context, spec tool.TaskSpec, scope *tool.TaskScope) (tool.TaskSetup, error) {
 	meta := c.Store.Meta()
-	name, effort := meta.Model, meta.Effort
+	name := meta.Model
 	if spec.Model != "" {
-		name, effort = spec.Model, string(c.CurrentConfig().Models[spec.Model].Effort)
-	}
-	if spec.Reasoning != "" {
-		effort = spec.Reasoning
+		name = spec.Model
 	}
 	role := strings.ToLower(spec.Role)
-	if spec.Reasoning == "" && (readOnlyRole(role) || tool.InPlanMode(ctx) && spec.Model == "") {
-		effort = c.ModeEffort(prompt.Plan)
-	}
-	if meta.RuntimeMode != "" && spec.Reasoning == "" {
-		effort = core.HighestEffort(c.CurrentConfig().Models[name].SupportedReasoningLevels)
+	profile := c.CurrentConfig().Models[name]
+	effort := meta.Effort
+	switch {
+	case spec.Reasoning != "":
+		effort = spec.Reasoning
+	case readOnlyRole(role) || tool.InPlanMode(ctx) && spec.Model == "":
+		effort = savedPlanEffort(meta)
+		if spec.Model != "" && !profile.Allows(modelapi.ReasoningEffort(effort)) {
+			effort = string(profile.Effort)
+		}
+	case spec.Model != "":
+		effort = string(profile.Effort)
 	}
 	model, err := c.currentModel(ctx, name, effort)
 	if err != nil {
@@ -49,36 +66,53 @@ func (c *Conversation) buildTask(ctx context.Context, spec tool.TaskSpec, scope 
 	if name == "" {
 		name = model.Model()
 	}
-	files := c.Workspace.files()
+	workspace := c.Workspace
+	if loc := spec.Location; loc != nil {
+		if loc.Folder == "" || loc.Machine != "" && loc.Machine != "local" {
+			return tool.TaskSetup{}, errors.New("use a local folder for a Clara Code subagent")
+		}
+		folder := loc.Folder
+		if !filepath.IsAbs(folder) {
+			folder = filepath.Join(workspace.Cwd, folder)
+		}
+		workspace, err = ResolveWorkspace(folder)
+		if err != nil {
+			return tool.TaskSetup{}, err
+		}
+	}
+	files := workspace.files()
+	files.ImageOptions = imageOptions(c.CurrentConfig().Images.Defaults())
 	var items []modelapi.AgentTool
 	switch {
 	case readOnlyRole(role) || role == "verifier":
 		items = []modelapi.AgentTool{files.List(), files.Stat(), files.Instructions(), files.Read(), files.Glob(), files.Grep()}
 		if scope != nil && readOnlyRole(role) {
 			items = append(items, tool.SendMessage(scope))
+			items = append(items, tool.SubagentTools(scope, false)...)
 		}
 	case role == "" || role == "general":
-		items = append(files.All(), taskTools(scope)...)
+		items = append(files.All(), taskTools(scope, false)...)
 	default:
 		return tool.TaskSetup{}, errs.New(errs.CodeInvalidArgument, "use general, explorer, reviewer or a configured external ACP role")
 	}
-	items = append(items, tool.ReadOutput(), c.command(c.commands.ExecCommand(), "task:"+spec.Name), c.command(c.commands.WriteStdin(), "task:"+spec.Name))
+	items = append(items, tool.ReadOutput(), c.bashTool(workspace))
+	items = append(items, c.TerminalManager.Tools()...)
 	items = hostPathTools(items)
 	assignment := prompt.Fragment{Kind: "task_assignment", Source: "host task manager", Scope: spec.Name, Lifecycle: "session", Role: modelapi.MessageRoleUser, Text: jsonText(struct {
 		Name, Role    string
 		ForkedHistory bool
 	}{spec.Name, role, spec.Fork})}
-	options := preparation{assignment: &assignment, task: scope}
-	result := tool.TaskSetup{ModelName: name, RuntimeMode: meta.RuntimeMode, MaxRetries: c.CurrentConfig().Connection().RequestMaxRetries, Model: model, Tools: items,
+	options := preparation{workspace: &workspace, assignment: &assignment, task: scope}
+	result := tool.TaskSetup{Provider: model.Provider(), Effort: effort, ModelName: name, RuntimeMode: meta.RuntimeMode, MaxRetries: c.CurrentConfig().Connection().RequestMaxRetries, Model: model, Tools: items,
 		CaptureInput: c.captureInput(prompt.Execute, role, model, items, false, options),
 		PrepareStep:  c.prepare(prompt.Execute, role, model, items, nil, false, options)}
 	result.DynamicToolNames = []string{"image_view", "read_skill", "read_skill_resource"}
 	if readOnlyRole(role) {
 		result.Authorize = func(ctx context.Context, info modelapi.ToolInfo, call modelapi.ToolCall) error {
-			if tool.InPlanMode(ctx) || info.Name == "send_message" {
+			if tool.InPlanMode(ctx) {
 				return nil
 			}
-			err := tool.PlanOnly(ctx, info, call)
+			err := authorizeReadOnlyTask(ctx, info, call)
 			if errs.IsCode(err, errs.CodeForbidden) {
 				return errs.New(errs.CodeForbidden, "This tool is unavailable to the read-only "+role+" role during execution.")
 			}

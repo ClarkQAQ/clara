@@ -39,14 +39,11 @@ type Config struct {
 
 // Parameters describe the host's actual tool semantics.
 type Parameters struct {
-	PlanInterface    string
-	ExternalTools    bool // A remote agent supplies its own tool catalog.
-	OmitSSH          bool
-	Paths            string
-	ExamplePath      string
-	ExampleHeader    string
-	ExecYieldSeconds int
-	ExecTimeout      string
+	PlanInterface string
+	ExternalTools bool // A remote agent supplies its own tool catalog.
+	OmitSSH       bool
+	Paths         string
+	ExamplePath   string
 }
 
 func (config Config) parameters() Parameters {

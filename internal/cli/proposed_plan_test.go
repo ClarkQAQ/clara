@@ -57,7 +57,7 @@ func TestPlanImplementationPTY(t *testing.T) {
 				case strings.Contains(string(body), "fixture_plan_completion") && strings.Contains(string(body), `"role":"tool"`):
 					send("Implementation started.")
 				case strings.Contains(string(body), "Please implement the plan."):
-					fmt.Fprint(w, "data: "+`{"id":"plan","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"fixture_plan_completion","type":"function","function":{"name":"update_plan","arguments":"{\"status\":\"completed\",\"summary\":\"Verification passed\",\"plan\":[{\"step\":\"Run verification\",\"status\":\"completed\"}]}"} }]},"finish_reason":"tool_calls"}]}`+"\n\ndata: [DONE]\n\n")
+					fmt.Fprint(w, "data: "+`{"id":"plan","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"fixture_plan_completion","type":"function","function":{"name":"codemode","arguments":"{\"code\":\"return await tools.update_plan({\\\"status\\\":\\\"completed\\\",\\\"summary\\\":\\\"Verification passed\\\",\\\"plan\\\":[{\\\"step\\\":\\\"Run verification\\\",\\\"status\\\":\\\"completed\\\"}]})\"}"}}]},"finish_reason":"tool_calls"}]}`+"\n\ndata: [DONE]\n\n")
 					flush.Flush()
 					return
 				case strings.Contains(string(body), "Refine the approach"):
@@ -105,9 +105,14 @@ func TestPlanImplementationPTY(t *testing.T) {
 			p.await(t, 0, "Plan mode (Shift+Tab to cycle)")
 			p.send(t, "Original planning context\r")
 			planRequest := nextRequest()
-			for _, name := range []string{"exec_command", "write_stdin", "spawn_agent", "subagent_task"} {
+			for _, name := range []string{"bash", "read", "codemode", "handoff"} {
 				if !strings.Contains(planRequest, `"name":"`+name+`"`) {
 					t.Errorf("Plan mode omitted %s", name)
+				}
+			}
+			for _, name := range []string{"exec_command", "write_stdin", "spawn_agent", "subagent_task"} {
+				if strings.Contains(planRequest, `"name":"`+name+`"`) {
+					t.Errorf("Plan mode exposed %s directly", name)
 				}
 			}
 			if !strings.Contains(planRequest, "Current mode: plan") {

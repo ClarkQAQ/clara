@@ -153,7 +153,7 @@ func TestApprovedPlanWaitPauseAndRestore(t *testing.T) {
 				"questions": []tool.Question{{ID: "check", Text: "Has the result been verified?"}},
 			}, step), nil
 		case 3:
-			if !strings.Contains(session.Text(call.Prompt[len(call.Prompt)-1]), "send_user_message_question_reply") {
+			if !strings.Contains(contextText(call.Prompt), "send_user_message_question_reply") {
 				return nil, errors.New("missing user answer")
 			}
 			return demoText("Still verifying."), nil

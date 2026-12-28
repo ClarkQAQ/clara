@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"clara/internal/setting"
 	session "clara/internal/store/code"
 	"clara/pkg/appwire"
 	"clara/pkg/core"
@@ -22,24 +23,55 @@ func TestPersistentParallelRevision(t *testing.T) {
 	bothStarted := make(chan struct{})
 	m := fixtureModel{reply: func(call model.Call) (*model.Response, error) {
 		body := contextText(call.Prompt)
+		checkEffort := func(want model.ReasoningEffort) {
+			t.Helper()
+			if level := call.ProviderOptions.ReasoningEffort; level == nil || *level != want {
+				t.Errorf("expected effort %q, got %v", want, level)
+			}
+		}
 		if strings.Contains(body, "<task_assignment>") {
-			if strings.Contains(body, "Active workflows: ultra") {
+			if strings.Contains(body, "Active workflows: swarm") {
 				t.Error("child inherited proactive delegation")
 			}
 			if strings.Contains(body, "Current role: verifier") {
+				checkEffort("low")
+				var direct []string
+				for _, item := range call.Tools {
+					direct = append(direct, item.GetName())
+				}
+				if strings.Join(direct, ",") != "bash,codemode,read" {
+					t.Errorf("unexpected verifier tools: %v", direct)
+				}
+				hasReport := false
+				for _, item := range call.ScriptTools {
+					switch item.GetName() {
+					case "report_verification":
+						hasReport = true
+					case "handoff", "edit", "write":
+						t.Errorf("verifier exposed %s", item.GetName())
+					}
+				}
 				brief := session.Text(call.Prompt[len(call.Prompt)-1])
+				if !hasReport || !strings.Contains(body, "<codemode>") || !strings.Contains(brief, "tools.report_verification") {
+					t.Error("verifier is missing the script tool or its instructions")
+				}
 				if !strings.Contains(brief, "Build API done") || !strings.Contains(brief, "Build UI done") {
 					t.Error("verifier did not receive both worker reports")
 				}
 				if reviews.Add(1) == 1 {
-					return demoText(`{"status":"needs_work","evidence":"Missing API test"}`), nil
+					return toolReply("report_verification", tool.Verification{Status: "needs_work", Evidence: "Missing API test"}, 1), nil
 				}
 				if !strings.Contains(brief, "Regression covered") {
 					t.Error("verifier did not receive the follow-up report")
 				}
-				return demoText(`{"status":"passed","evidence":"API test passed"}`), nil
+				return toolReply("report_verification", tool.Verification{Status: "passed", Evidence: "API test passed"}, 2), nil
 			}
 			task := session.Text(call.Prompt[len(call.Prompt)-1])
+			if task == "Build UI" {
+				checkEffort("high")
+			} else {
+				checkEffort("medium")
+			}
 			if task == "Add API test" {
 				return demoText("Regression covered"), nil
 			}
@@ -53,24 +85,22 @@ func TestPersistentParallelRevision(t *testing.T) {
 				return nil, fmt.Errorf("workers did not run concurrently")
 			}
 		}
-		if !strings.Contains(body, "Active workflows: ultra, persistent") {
+		checkEffort("xhigh")
+		if !strings.Contains(body, "Active workflows: swarm, persistent") || !strings.Contains(body, `Subagent reasoning levels on the current model: ["low","medium","high","xhigh"]`) {
 			return nil, fmt.Errorf("missing parallel or persistent workflow")
 		}
 		switch len(taskToolOutputs(call.Prompt)) {
 		case 0:
-			return &model.Response{Content: model.ResponseContent{
-				model.ToolCallContent{ToolCallID: "api", ToolName: "spawn_agent", Input: `{"task_name":"api","role":"general","message":"Build API"}`},
-				model.ToolCallContent{ToolCallID: "ui", ToolName: "spawn_agent", Input: `{"task_name":"ui","role":"general","message":"Build UI"}`},
-			}, FinishReason: model.FinishReasonToolCalls}, nil
-		case 2:
+			return toolReply("codemode", map[string]string{"code": `return await Promise.all(["API","UI"].map(job => tools.clara__subagent__spawn({name:job.toLowerCase(),task:"Build "+job,reasoning:job==="API"?"medium":"high"})))`}, 1), nil
+		case 1:
 			if strings.Contains(body, "Missing API test") {
 				if !strings.Contains(body, "Build API done") || !strings.Contains(body, "Build UI done") {
 					t.Error("first review did not follow both worker reports")
 				}
-				return toolReply("followup_task", map[string]string{"target": "api", "message": "Add API test"}, 3), nil
+				return toolReply("clara__subagent__send", map[string]string{"to": "api", "message": "Add API test"}, 2), nil
 			}
 			return demoText("First candidate"), nil
-		case 3:
+		case 2:
 			if strings.Contains(body, "Regression covered") {
 				return demoText("Verified revision"), nil
 			}
@@ -80,7 +110,8 @@ func TestPersistentParallelRevision(t *testing.T) {
 		}
 	}}
 	c, _ := testHost(t, t.TempDir(), m)
-	if err := c.Store.SetRuntimeMode(core.Persistent); err != nil {
+	c.Host.Config.Models["fixture"] = setting.Model{ID: "fixture", SupportedReasoningLevels: []model.ReasoningEffort{"low", "medium", "high", "xhigh"}}
+	if err := c.ChangeReasoningSelection(t.Context(), "", "fixture", "low", "low", core.Persistent); err != nil {
 		t.Fatal(err)
 	}
 	got := finish(t, c, prompt.Execute, "Build the API and UI").Response.Content.Text()

@@ -5,6 +5,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"unicode/utf8"
 )
 
@@ -25,6 +26,7 @@ func keyboardMode() (enable, restore string) {
 }
 
 type decoder struct {
+	raw     *atomic.Bool
 	buffer  []byte
 	paste   []byte
 	pasting bool
@@ -32,6 +34,32 @@ type decoder struct {
 
 func (d *decoder) feed(data []byte, timeout bool, emit func(key)) {
 	d.buffer = append(d.buffer, data...)
+	if d.raw != nil && d.raw.Load() {
+		// Forward control bytes and escape sequences unchanged to the attached PTY.
+		end := len(d.buffer)
+		detach := bytes.IndexByte(d.buffer, 0x1d)
+		if detach >= 0 {
+			end = detach
+		} else if !timeout && end > 0 {
+			start := end - 1
+			for start > 0 && !utf8.RuneStart(d.buffer[start]) {
+				start--
+			}
+			if !utf8.FullRune(d.buffer[start:]) {
+				end = start
+			}
+		}
+		if end > 0 {
+			emit(key{"terminal", string(d.buffer[:end])})
+		}
+		d.buffer = d.buffer[end:]
+		if detach < 0 {
+			return
+		}
+		d.raw.Store(false)
+		emit(key{code: "detach"})
+		d.buffer = d.buffer[1:]
+	}
 	for len(d.buffer) > 0 {
 		if d.pasting {
 			if end := bytes.Index(d.buffer, pasteEnd); end >= 0 {

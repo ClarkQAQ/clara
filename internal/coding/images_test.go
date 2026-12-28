@@ -423,7 +423,7 @@ func TestProviderRoutingAndModeSpecificEffort(t *testing.T) {
 		t.Fatal("mode-specific efforts not applied", requests)
 	}
 }
-func TestConfiguredToolTimeoutAndExecDefaults(t *testing.T) {
+func TestConfiguredToolTimeoutAndBashDefaults(t *testing.T) {
 	c, _ := testHost(t, t.TempDir(), DemoModel{})
 	slow := model.NewAgentTool("slow", "wait", func(ctx context.Context, _ struct{}, _ model.ToolCall) (model.ToolResponse, error) {
 		<-ctx.Done()
@@ -434,17 +434,26 @@ func TestConfiguredToolTimeoutAndExecDefaults(t *testing.T) {
 		t.Fatal("tool timeout did not execute")
 	}
 	var input string
-	capture := model.NewAgentTool("exec_command", "capture", func(_ context.Context, args map[string]any, _ model.ToolCall) (model.ToolResponse, error) {
+	capture := model.NewAgentTool("bash", "capture", func(_ context.Context, args map[string]any, _ model.ToolCall) (model.ToolResponse, error) {
 		bytes, _ := json.Marshal(args)
 		input = string(bytes)
 		return model.NewTextResponse("ok"), nil
 	})
-	c.Host.Config.Tools.Exec = setting.Exec{YieldSeconds: 2, TimeoutSeconds: new(10)}
+	c.Host.Config.Tools.Bash = setting.Bash{TimeoutSeconds: new(10)}
+	c.Host.Config.Tools.DefaultTimeoutSeconds = 20
+	c.Host.Config.Tools.Timeouts = map[string]int{"exec_command": 5}
 	tools := c.configureTools([]model.AgentTool{capture}, setting.Model{})
+	if deadline := tools[0].Info().Timeout; deadline != 20*time.Second {
+		t.Fatalf("unexpected default bash deadline: %v", deadline)
+	}
+	c.Host.Config.Tools.Timeouts["bash"] = 15
+	tools = c.configureTools([]model.AgentTool{capture}, setting.Model{})
+	if deadline := tools[0].Info().Timeout; deadline != 15*time.Second {
+		t.Fatalf("unexpected named bash deadline: %v", deadline)
+	}
 	for _, tc := range []struct{ input, expected string }{
-		{`{"command":"test"}`, `{"command":"test","timeout_seconds":10,"yield_time_ms":2000}`},
-		{`{"command":"test","yield_time_ms":125}`, `{"command":"test","timeout_seconds":10,"yield_time_ms":125}`},
-		{`{"command":"test","yield_time_ms":0}`, `{"command":"test","timeout_seconds":10,"yield_time_ms":0}`},
+		{`{"command":"test"}`, `{"command":"test","timeout":10}`},
+		{`{"command":"test","timeout":1.25}`, `{"command":"test","timeout":1.25}`},
 	} {
 		if _, err := tools[0].Run(t.Context(), model.ToolCall{Input: tc.input}); err != nil {
 			t.Fatal(err)
@@ -505,11 +514,11 @@ func TestSameModelAcrossProvidersAndRequestCapabilities(t *testing.T) {
 	}
 }
 
-func TestExecDefaultsChangeInstructionsWithoutChangingTools(t *testing.T) {
+func TestBashDefaultsChangeInstructionsWithoutChangingTools(t *testing.T) {
 	c, _ := testHost(t, t.TempDir(), DemoModel{})
-	before := core.ToolDefinitions(c.configureTools(c.items, setting.Model{}))
-	c.Host.Config.Tools.Exec = setting.Exec{YieldSeconds: 2, TimeoutSeconds: new(15)}
-	after := core.ToolDefinitions(c.configureTools(c.items, setting.Model{}))
+	before := core.CodeModeDefinitions(c.configureTools(c.items, setting.Model{}))
+	c.Host.Config.Tools.Bash = setting.Bash{TimeoutSeconds: new(15)}
+	after := core.CodeModeDefinitions(c.configureTools(c.items, setting.Model{}))
 	if !reflect.DeepEqual(before, after) {
 		t.Fatal("host command defaults changed the wire declaration")
 	}
@@ -518,7 +527,7 @@ func TestExecDefaultsChangeInstructionsWithoutChangingTools(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := contextText(result.Messages)
-	if !strings.Contains(text, "defaults to 2000 for exec_command") || !strings.Contains(text, "defaults to 15 seconds") {
+	if strings.Contains(text, "yield_time_ms") || !strings.Contains(text, "defaults to 15 seconds") {
 		t.Fatal("host command defaults missing from the command workflow")
 	}
 }

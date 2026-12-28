@@ -71,7 +71,7 @@ func TestConversationContextAndSearchAfterFold(t *testing.T) {
 	}
 	if len(snapshot.Prompt) == 0 || len(snapshot.History) < 4 ||
 		!slices.ContainsFunc(snapshot.Tools, func(tool appwire.ContextTool) bool {
-			return tool.Name == "message_search" && json.Valid(tool.InputSchema)
+			return tool.Name == "codemode" && json.Valid(tool.InputSchema)
 		}) {
 		t.Fatalf("incomplete context: %d prompt sections, %d history messages, %d tools", len(snapshot.Prompt), len(snapshot.History), len(snapshot.Tools))
 	}

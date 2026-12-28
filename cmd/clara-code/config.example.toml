@@ -5,7 +5,9 @@ model = "coding"
 model_provider = "gateway"
 model_reasoning_effort = "high"
 plan_mode_reasoning_effort = "high"
+runtime_mode = "" # "swarm" or "persistent" uses the highest advertised level for Agent and Plan
 default_plan_mode = true
+# disabled_tool_groups = "terminal, mcp"
 disable_plan_mode_on_approval = true
 auto_compact_context_percent = 90 # 1-100; fraction of the raw token window, capped at 90% like Codex
 
@@ -56,7 +58,8 @@ color = "auto" # auto (respects NO_COLOR), always, never
 markdown = true
 animations = true
 show_tooltips = true
-tool_output_lines = 12 # head/tail preview; 0 hides output
+expand_steps = false
+tool_output_lines = 10 # bash tail or other tool preview; 0 hides output
 status_line = ["state", "model", "context", "directory", "git_branch"]
 # Optional fields: "session_cache_efficiency", "round_cache_efficiency".
 # The latter sums the current agent run, or the most recent run while idle.
@@ -75,6 +78,7 @@ history_previous = "up"
 history_next = "down"
 history_search = "ctrl-r"
 clear_screen = "ctrl-l"
+toggle_steps = "ctrl-o"
 complete_command = "tab"
 cursor_left = "left"
 cursor_right = "right"
@@ -129,9 +133,9 @@ default_timeout_seconds = 0 # 0 retains each tool's native call timeout
 # Overrides apply to named tools, including MCP tool names.
 grep = 30
 
-[tools.exec_command]
-yield_seconds = 5
-# timeout_seconds = 120 # Omit for no total deadline. Maximum 86400 seconds.
+[tools.bash]
+# timeout_seconds = 120 # Command deadline in seconds (1-86400). Omit for only the tool deadline.
+# buffer_bytes = 1048576 # Process output retained after polling. Unread output is preserved.
 
 # [tools.web_search]
 # provider = "deepseek" # or "openserp"

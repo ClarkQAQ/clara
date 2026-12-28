@@ -101,6 +101,7 @@ type ACP struct {
 	Env     map[string]string `toml:"env"`
 }
 type TUI struct {
+	ExpandSteps     bool                         `toml:"expand_steps"`
 	InputBytes      int                          `toml:"input_bytes"`
 	Color           string                       `toml:"color"`
 	Markdown        *bool                        `toml:"markdown"`
@@ -110,9 +111,8 @@ type TUI struct {
 	StatusLine      []string                     `toml:"status_line"`
 	Keymap          map[string]map[string]string `toml:"keymap"`
 }
-type Exec struct {
+type Bash struct {
 	BufferBytes    int  `toml:"buffer_bytes"`
-	YieldSeconds   int  `toml:"yield_seconds"`
 	TimeoutSeconds *int `toml:"timeout_seconds"`
 }
 type Tools struct {
@@ -122,7 +122,7 @@ type Tools struct {
 	TaskConcurrency       int            `toml:"task_concurrency"`
 	DefaultTimeoutSeconds int            `toml:"default_timeout_seconds"`
 	Timeouts              map[string]int `toml:"timeouts"`
-	Exec                  Exec           `toml:"exec_command"`
+	Bash                  Bash           `toml:"bash"`
 	WebSearch             WebSearch      `toml:"web_search"`
 }
 type Images struct {
@@ -156,6 +156,7 @@ func (i Images) ExceedsTotalBytes(size int) bool {
 func Enabled(value *bool) bool { return value == nil || *value }
 
 type Config struct {
+	DisabledToolGroups        string `toml:"disabled_tool_groups"`
 	CloudProvider             string `toml:"-"`
 	CloudError                error  `toml:"-"`
 	CloudWarning              string `toml:"-"`

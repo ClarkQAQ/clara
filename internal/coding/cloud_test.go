@@ -83,7 +83,7 @@ func TestCloudCatalogConversation(t *testing.T) {
 			}
 			switch request := calls.Add(1); request {
 			case 1:
-				sendSearchCall(w, "responses", `{"path":"src","query":"fixtureMarker","include":["*.go"]}`, request)
+				sendCodeModeCall(w, "responses", `return await tools.grep({path:"src",query:"fixtureMarker",include:["*.go"]})`, request)
 				return
 			case 2:
 				if strings.Count(string(body.Input), "fixture.go:1:") != 1 {

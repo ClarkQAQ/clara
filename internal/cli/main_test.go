@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -24,6 +25,9 @@ import (
 const childEnv = "CLARA_CODE_TEST_CHILD"
 
 func TestMain(m *testing.M) {
+	if toolapi.RunTerminalHost() {
+		return
+	}
 	if os.Getenv(childEnv) == "1" {
 		if len(os.Args) > 1 && os.Args[1] == "__mcp_fixture" {
 			server := mcpsdk.NewServer(&mcpsdk.Implementation{Name: "fixture", Version: "1"}, nil)
@@ -181,4 +185,33 @@ func TestACPProcess(t *testing.T) {
 	if err != nil || len(page) != 1 || page[0].ID != string(id) {
 		t.Fatalf("ACP session was not persisted: %+v, %v", page, err)
 	}
+}
+
+func scriptArguments(code string) string {
+	body, _ := json.Marshal(map[string]string{"code": code})
+	return string(body)
+}
+
+func isolateTerminalHosts(t *testing.T) {
+	t.Helper()
+	dir := t.TempDir()
+	for _, name := range []string{"HOME", "XDG_CACHE_HOME", "LocalAppData"} {
+		t.Setenv(name, dir)
+	}
+	root, err := os.UserCacheDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(root, dir) {
+		t.Fatal("terminal cache is not isolated")
+	}
+	t.Cleanup(func() {
+		backend := toolapi.LocalTerminals(dir)
+		entries, _ := os.ReadDir(filepath.Join(root, "clara", "terminals"))
+		for _, item := range entries {
+			if strings.HasPrefix(item.Name(), "term_") {
+				_, _ = backend(context.Background(), toolapi.TerminalRequest{Op: "close", ID: item.Name()})
+			}
+		}
+	})
 }

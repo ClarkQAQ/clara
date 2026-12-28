@@ -192,7 +192,7 @@ func TestUsageSignatureChangesWithProjection(t *testing.T) {
 
 func TestHostTemplateUsesConfiguredToolDefaults(t *testing.T) {
 	c, _ := testHost(t, t.TempDir(), DemoModel{})
-	config := []byte("[tools.exec_command]\nyield_seconds = 2\ntimeout_seconds = 42\n")
+	config := []byte("[tools.bash]\ntimeout_seconds = 42\n")
 	if err := toml.Unmarshal(config, &c.Host.Config); err != nil {
 		t.Fatal(err)
 	}
@@ -200,8 +200,8 @@ func TestHostTemplateUsesConfiguredToolDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	policy := session.Text(prepared.Messages[0])
-	for _, text := range []string{"defaults to 2000 for exec_command", "defaults to 42 seconds", "[/absolute/path/main.go#ABCD]", "Current mode: execute"} {
+	policy := contextText(prepared.Messages)
+	for _, text := range []string{"defaults to 42 seconds", "native absolute paths", "oldText", "Current mode: execute"} {
 		if !strings.Contains(policy, text) {
 			t.Fatalf("missing tool semantics %s", text)
 		}
@@ -229,7 +229,7 @@ func TestChildReceivesAssignmentAndCanReadCataloguedSkill(t *testing.T) {
 				return demoText("Skill read successfully."), nil
 			}
 		}
-		for _, item := range call.Tools {
+		for _, item := range call.ScriptTools {
 			if item.GetName() == "read_skill" {
 				return toolReply("read_skill", map[string]any{"name": "example"}, 1), nil
 			}
@@ -328,12 +328,12 @@ func TestQueuedInputPinsRuleRevisionsBeforeTheirMessages(t *testing.T) {
 			steer = append(steer, cell.Text)
 		}
 	}
-	if strings.Join(steer, ",") != "task-later,task-one,task-two" {
+	if strings.Join(steer, ",") != "task-one,task-two,task-later" {
 		t.Fatalf("UI input order or count changed: %v", steer)
 	}
 }
 
-func TestQueuedInputSnapshotsRestoreAfterCancellation(t *testing.T) {
+func TestQueuedInputsReturnToDraftAfterCancellation(t *testing.T) {
 	entered, release := make(chan struct{}), make(chan struct{})
 	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
 	defer cancel()
@@ -391,15 +391,11 @@ func TestQueuedInputSnapshotsRestoreAfterCancellation(t *testing.T) {
 	for _, m := range requests[1] {
 		body.WriteString(session.Text(m))
 	}
-	rest := body.String()
-	for _, marker := range []string{"Current mode: plan", "start-planning", "saved-rule-now", "queued-task-now", "saved-rule-later", "queued-task-later", "Current mode: execute", "resume-execution"} {
-		var ok bool
-		_, rest, ok = strings.Cut(rest, marker)
-		if !ok || strings.Count(body.String(), marker) != 1 {
-			t.Fatalf("resumed prompt lost, duplicated or reordered %q", marker)
-		}
+	q := resumed.Session.InputQueue()
+	if len(q.Pending) != 0 || len(q.Returned) != 2 || session.Text(q.Returned[0].Message) != "queued-task-later" || session.Text(q.Returned[1].Message) != "queued-task-now" {
+		t.Fatalf("returned inputs: %+v", q)
 	}
-	if strings.Count(body.String(), "latest-rule") != 1 || strings.Index(body.String(), "latest-rule") < strings.Index(body.String(), "queued-task-later") {
-		t.Fatal("current workspace rules overwrote queued input snapshots")
+	if strings.Contains(body.String(), "queued-task-") || strings.Contains(body.String(), "saved-rule-") || strings.Count(body.String(), "latest-rule") != 1 {
+		t.Fatal("cancelled input leaked into new model request")
 	}
 }

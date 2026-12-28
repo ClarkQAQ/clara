@@ -15,6 +15,30 @@ import (
 	session "clara/internal/store/code"
 )
 
+func TestNativePathToolsRetainScriptResultSchema(t *testing.T) {
+	c, _ := testHost(t, t.TempDir(), DemoModel{})
+	for _, name := range []string{"edit", "write"} {
+		found := false
+		for _, item := range c.items {
+			info := item.Info()
+			if info.Name != name {
+				continue
+			}
+			found = true
+			var result struct{ Type string }
+			if err := json.Unmarshal(info.OutputSchema, &result); err != nil || result.Type != "string" {
+				t.Errorf("%s script schema %s: %v", name, info.OutputSchema, err)
+			}
+			if !strings.Contains(info.Parameters["path"].(map[string]any)["description"].(string), "Real host path") {
+				t.Errorf("%s lost the native path schema", name)
+			}
+		}
+		if !found {
+			t.Errorf("missing %s", name)
+		}
+	}
+}
+
 func TestFileToolsOperateOutsideTheProject(t *testing.T) {
 	base := t.TempDir()
 	project, other := filepath.Join(base, "project"), filepath.Join(base, "other")
@@ -51,15 +75,11 @@ func TestFileToolsOperateOutsideTheProject(t *testing.T) {
 	if created.IsError {
 		t.Fatal(created.Content)
 	}
-	read := invoke("read", map[string]any{"path": "../other/new.go", "anchored": true})
+	read := invoke("read", map[string]any{"path": "../other/new.go"})
 	if read.IsError || !strings.Contains(read.Content, "package old") {
 		t.Fatal(read.Content)
 	}
-	header, _, _ := strings.Cut(read.Content, "\n")
-	if !strings.Contains(header, "/other/new.go#") || !strings.HasPrefix(header, "[/") {
-		t.Fatal(header)
-	}
-	edited := invoke("edit", map[string]any{"input": header + "\nPUT 1.=1:\n+package changed"})
+	edited := invoke("edit", map[string]any{"path": "../other/new.go", "edits": []map[string]string{{"oldText": "package old", "newText": "package changed"}}})
 	if edited.IsError {
 		t.Fatal(edited.Content)
 	}

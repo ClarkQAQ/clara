@@ -42,7 +42,7 @@ func TestPlanDelegationAndExecutionFollowup(t *testing.T) {
 			var planningTools []model.Tool
 			m := fixtureModel{reply: func(call model.Call) (*model.Response, error) {
 				body := contextText(call.Prompt)
-				hasShell := slices.ContainsFunc(call.Tools, func(item model.Tool) bool { return item.GetName() == "exec_command" })
+				hasShell := slices.ContainsFunc(call.Tools, func(item model.Tool) bool { return item.GetName() == "bash" })
 				var output string
 				if outputs := taskToolOutputs(call.Prompt); len(outputs) > 0 {
 					output = outputs[len(outputs)-1]
@@ -60,9 +60,9 @@ func TestPlanDelegationAndExecutionFollowup(t *testing.T) {
 						!strings.Contains(body, "SSH") || strings.Contains(body, "<proposed_plan>") {
 						t.Error("child did not receive the planning role and command policy")
 					}
-					return toolReply("exec_command", map[string]string{"command": "printf plan-diagnostic"}, 2), nil
+					return toolReply("bash", map[string]string{"command": "printf plan-diagnostic"}, 2), nil
 				case 3:
-					if !strings.Contains(output, "plan-diagnostic") || !strings.Contains(output, "exit_code: 0") {
+					if !strings.Contains(output, "plan-diagnostic") || !strings.Contains(output, "Exit 0") {
 						t.Errorf("child command failed: %s", output)
 					}
 					return demoText("Survey complete."), nil
@@ -77,17 +77,21 @@ func TestPlanDelegationAndExecutionFollowup(t *testing.T) {
 					}
 					return demoText("Planning complete."), nil
 				case 6:
-					if !reflect.DeepEqual(call.Tools, planningTools) || strings.LastIndex(body, "Current mode: execute") <= strings.LastIndex(body, "Current mode: plan") {
-						t.Error("execution follow-up changed the tool catalog or missed the mode update")
+					if strings.LastIndex(body, "Current mode: execute") <= strings.LastIndex(body, "Current mode: plan") {
+						t.Error("execution follow-up missed the mode update")
 					}
-					if strings.Contains(body, "Shell and mutation tools are unavailable") != (role != "general") {
-						t.Error("execution follow-up misstated the role's permissions")
+					if role == "general" {
+						if !reflect.DeepEqual(call.Tools, planningTools) || strings.Contains(body, "Shell and mutation tools are unavailable") {
+							t.Error("general follow-up lost its command tools")
+						}
+					} else {
+						checkReadOnlyCatalog(t, call)
 					}
-					return toolReply("exec_command", map[string]string{"command": "printf execution-diagnostic"}, 6), nil
+					return toolReply("bash", map[string]string{"command": "printf execution-diagnostic"}, 6), nil
 				case 7:
 					expected := "execution-diagnostic"
 					if role != "general" {
-						expected = "read-only " + role
+						expected = "tool not found: bash"
 					}
 					if !strings.Contains(output, expected) {
 						t.Errorf("execution follow-up did not restore the role's default permissions: %s", output)
@@ -113,6 +117,26 @@ func TestPlanDelegationAndExecutionFollowup(t *testing.T) {
 	}
 }
 
+func checkReadOnlyCatalog(t *testing.T, call model.Call) {
+	t.Helper()
+	if !strings.Contains(contextText(call.Prompt), "Shell and mutation tools are unavailable") {
+		t.Error("read-only command policy missing")
+	}
+	for _, items := range [][]model.Tool{call.Tools, call.ScriptTools} {
+		for _, item := range items {
+			switch item.GetName() {
+			case "bash", "edit", "write", "clara__terminal__open", "clara__terminal__send", "clara__terminal__close":
+				t.Errorf("read-only request exposed %q", item.GetName())
+			}
+		}
+	}
+	for _, name := range []string{"read", "clara__terminal__list", "clara__terminal__capture"} {
+		if !slices.ContainsFunc(call.ScriptTools, func(item model.Tool) bool { return item.GetName() == name }) {
+			t.Errorf("read-only request lost %q", name)
+		}
+	}
+}
+
 func TestDelegationContractReachesModelAndInvalidNameCanBeCorrected(t *testing.T) {
 	var children atomic.Int32
 	m := fixtureModel{reply: func(call model.Call) (*model.Response, error) {
@@ -122,24 +146,26 @@ func TestDelegationContractReachesModelAndInvalidNameCanBeCorrected(t *testing.T
 			if !strings.Contains(body, "Current role: explorer") || !strings.Contains(body, "<access>read_only</access>") {
 				return nil, fmt.Errorf("child lost role or read-only boundary")
 			}
-			if !strings.Contains(body, "Shell and mutation tools are unavailable") {
-				return nil, fmt.Errorf("read-only child missing Shell policy")
-			}
+			checkReadOnlyCatalog(t, call)
 			return demoText("Inspection complete."), nil
 		}
 		for _, expected := range []string{
-			"^[a-z0-9_]{1,100}$", "repo_survey", "fork_history defaults to false", "timeout_ms",
-			"explorer and reviewer are read-only", "Inspect list_agents",
-			"continue work outside the child's assignment", "when you need the pending result",
+			"tools.clara__subagent__spawn", `api("clara__subagent")`,
+			"explorer and reviewer roles are read-only", "location:", "general can implement",
 		} {
 			if !strings.Contains(body, expected) {
 				return nil, fmt.Errorf("missing delegation guidance: %s", expected)
 			}
 		}
+		for _, stale := range []string{"spawn_agent", "wait_agent", "fork_history", "list_acp_sessions"} {
+			if strings.Contains(body, stale) {
+				return nil, fmt.Errorf("stale delegation guidance: %s", stale)
+			}
+		}
 		outputs := taskToolOutputs(call.Prompt)
 		switch len(outputs) {
 		case 0:
-			for _, item := range call.Tools {
+			for _, item := range call.ScriptTools {
 				if item.GetName() == "spawn_agent" {
 					schema := item.(model.FunctionTool).InputSchema
 					property := schema["properties"].(map[string]any)["task_name"].(map[string]any)
@@ -172,8 +198,12 @@ func TestDelegationContractReachesModelAndInvalidNameCanBeCorrected(t *testing.T
 func TestDelegationSchemaReachesBothProtocols(t *testing.T) {
 	for _, protocol := range []string{"responses", "completions"} {
 		t.Run(protocol, func(t *testing.T) {
+			var requests atomic.Int32
 			c, _ := remoteFixture(t, func(w http.ResponseWriter, r *http.Request) {
-				var payload struct{ Tools []map[string]any }
+				var payload struct {
+					Tools           []map[string]any
+					Input, Messages json.RawMessage
+				}
 				if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 					t.Error(err)
 				}
@@ -182,19 +212,31 @@ func TestDelegationSchemaReachesBothProtocols(t *testing.T) {
 					if protocol == "completions" {
 						item, _ = item["function"].(map[string]any)
 					}
-					if item["name"] != "spawn_agent" && item["name"] != "subagent_task" {
-						continue
-					}
-					found++
-					parameters, _ := item["parameters"].(map[string]any)
-					properties, _ := parameters["properties"].(map[string]any)
-					name, _ := properties["task_name"].(map[string]any)
-					if name["pattern"] != "^[a-z0-9_]{1,100}$" || !strings.Contains(fmt.Sprint(name["description"]), "repo_survey") {
-						t.Error("provider lost task naming contract", name)
+					switch item["name"] {
+					case "spawn_agent", "subagent_task", "clara__subagent__spawn", "reply":
+						t.Errorf("unexpected direct delegation tool %s", item["name"])
+					case "codemode":
+						found++
+						if !strings.Contains(fmt.Sprint(item["description"]), "api(") {
+							t.Error("missing script discovery instructions")
+						}
 					}
 				}
-				if found != 2 {
-					t.Error("delegation tools missing from wire request", found)
+				if found != 1 {
+					t.Error("expected one Code Mode tool", found)
+				}
+				body := string(payload.Input) + string(payload.Messages)
+				if !strings.Contains(body, "clara__subagent") || !strings.Contains(body, "tools.clara__subagent__spawn") {
+					t.Error("missing delegation namespace or script example in the model prompt")
+				}
+				if requests.Add(1) == 1 {
+					sendCodeModeCall(w, protocol, `return await describeTool("clara__subagent__spawn")`, 1)
+					return
+				}
+				for _, field := range []string{"name: string", "task: string", "schema?", "once?", "wait?"} {
+					if !strings.Contains(body, field) {
+						t.Errorf("discovered subagent schema lacks %s", field)
+					}
 				}
 				if protocol == "responses" {
 					sendResponseText(w)
@@ -212,6 +254,9 @@ func TestDelegationSchemaReachesBothProtocols(t *testing.T) {
 				t.Fatal(err)
 			}
 			finish(t, c, prompt.Execute, "Describe the available delegation contract.")
+			if requests.Load() != 2 {
+				t.Fatalf("requests: %d", requests.Load())
+			}
 		})
 	}
 }

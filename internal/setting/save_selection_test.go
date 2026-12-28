@@ -83,7 +83,7 @@ func TestSaveCloudSelectionWritesOnlyFiveKeys(t *testing.T) {
 	for _, initial := range []string{"", "# preserve\r\n[tui]\r\ncolor = 'always'", "# preserve a final comment"} {
 		c, path, _ := selectionFixture(t, initial, "")
 		c.CloudProvider = "clara-cloud"
-		sel := appwire.Selection{Provider: c.CloudProvider, Model: "test/model:v1", Effort: "high", PlanEffort: "low", RuntimeMode: "ultra"}
+		sel := appwire.Selection{Provider: c.CloudProvider, Model: "test/model:v1", Effort: "high", PlanEffort: "low", RuntimeMode: "swarm"}
 		c.Providers[c.CloudProvider] = Provider{APIKey: "cloud-secret", Models: map[string]Model{sel.Model: {ID: sel.Model}}}
 		if err := c.SaveSelection(t.Context(), sel); err != nil {
 			t.Fatal(err)
@@ -142,6 +142,14 @@ func TestStageSelectionRetainsPlanFallbackOnlyForSameCloudModel(t *testing.T) {
 		if err != nil || next.Cloud != (tc.provider == c.CloudProvider) || next.PlanModelDefault != tc.keepDefault {
 			t.Fatal(tc, next, err)
 		}
+	}
+}
+
+func TestStoredReasoningModeUpgradesWithoutRenamingModelEffort(t *testing.T) {
+	body := "runtime_mode='ultra'\n" + strings.ReplaceAll(exampleConfig, "low", "ultra")
+	c, _, _ := selectionFixture(t, body, "")
+	if c.RuntimeMode != "swarm" || c.Models["same"].Effort != "ultra" {
+		t.Fatalf("mode=%q, provider effort=%q", c.RuntimeMode, c.Models["same"].Effort)
 	}
 }
 

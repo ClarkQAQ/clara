@@ -91,7 +91,7 @@ func replayAssignment(t *testing.T, scenario, strategy string) {
 		step := len(outputs)
 		read := func(path string) *model.Response { return toolReply("read", map[string]string{"path": path}, step+1) }
 		shell := func(command string) *model.Response {
-			return toolReply("exec_command", map[string]string{"command": command}, step+1)
+			return toolReply("bash", map[string]string{"command": command}, step+1)
 		}
 		switch scenario {
 		case "lookup":
@@ -119,7 +119,7 @@ func replayAssignment(t *testing.T, scenario, strategy string) {
 			if child && scenario == "shared_dir" {
 				work = []string{name + ".json"}
 			}
-			if step > 0 && !strings.Contains(outputs[step-1], "exit_code: 0") {
+			if step > 0 && !strings.Contains(outputs[step-1], "Exit 0") {
 				return nil, fmt.Errorf("command: %s", outputs[step-1])
 			}
 			if step < len(work)*2 {

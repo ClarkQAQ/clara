@@ -103,7 +103,7 @@ func TestRequestWindowPrefixSurvivesTurnsRuleChangesAndResume(t *testing.T) {
 					if !strings.HasPrefix(text, prompt.Default("base")) || strings.Contains(text, "RULE-FULL-CONTENT") || strings.Contains(text, "<environment_context>") {
 						t.Fatal("developer prefix has the wrong base or contains contextual user data")
 					}
-					for _, section := range []string{"<permissions_instructions>", "<collaboration_mode>", "# File search", "# Anchored file edits"} {
+					for _, section := range []string{"<permissions_instructions>", "<collaboration_mode>", "# File search", "# File edits"} {
 						if !strings.Contains(text, section) {
 							t.Fatal("merged policy lost section", section)
 						}

@@ -44,8 +44,13 @@ func TestACPDiscoveryToolScope(t *testing.T) {
 	for _, mode := range []prompt.Mode{prompt.Execute, prompt.Plan} {
 		call := withACP.Call(mode, false)
 		_, prepared, err := call.PrepareStep(t.Context(), core.PrepareStepFunctionOptions{})
-		if err != nil || !hasDiscovery(prepared.Tools) || !strings.Contains(contextText(prepared.Messages), "helper") {
+		if err != nil || !hasDiscovery(prepared.Tools) {
 			t.Fatalf("ACP discovery unavailable in %s: %v", mode, err)
+		}
+		for _, marker := range []string{"helper", "tools.list_acp_sessions", "tools.spawn_agent", "resume_session_id", "tools.clara__subagent__spawn"} {
+			if !strings.Contains(contextText(prepared.Messages), marker) {
+				t.Errorf("missing %s in %s ACP policy", marker, mode)
+			}
 		}
 	}
 	_, err = withACP.backend.Spawn(t.Context(), toolapi.TaskSpec{
@@ -125,12 +130,18 @@ func (m fixtureModel) Stream(_ context.Context, call modelapi.Call) (modelapi.St
 
 func toolReply(name string, args any, step int) *modelapi.Response {
 	body, _ := json.Marshal(args)
+	switch name {
+	case "read", "bash", "edit", "write", "codemode", "handoff", "reply":
+	default:
+		body, _ = json.Marshal(map[string]string{"code": fmt.Sprintf("return await tools[%q](%s)", name, body)})
+		name = "codemode"
+	}
 	return &modelapi.Response{Content: modelapi.ResponseContent{modelapi.ToolCallContent{
 		ToolCallID: fmt.Sprintf("call_%d", step), ToolName: name, Input: string(body),
 	}}, FinishReason: modelapi.FinishReasonToolCalls}
 }
 
-func TestCodingLoopUsesRealHashlineAndShell(t *testing.T) {
+func TestCodingLoopUsesRealEditAndShell(t *testing.T) {
 	cwd := t.TempDir()
 	writeTestFile(t, cwd, "test.txt", "old\n")
 	model := fixtureModel{reply: func(call modelapi.Call) (*modelapi.Response, error) {
@@ -145,29 +156,26 @@ func TestCodingLoopUsesRealHashlineAndShell(t *testing.T) {
 		}
 		switch len(outputs) {
 		case 0:
-			return toolReply("read", map[string]any{"path": "test.txt", "anchored": true}, 1), nil
+			return toolReply("read", map[string]any{"path": "test.txt"}, 1), nil
 		case 1:
-			header, _, _ := strings.Cut(outputs[0], "\n")
-			if !strings.HasPrefix(header, "[") || !strings.Contains(header, "/test.txt#") {
-				return nil, fmt.Errorf("no anchored snapshot: %s", outputs[0])
+			if outputs[0] != "old\n" {
+				return nil, fmt.Errorf("unexpected read: %q", outputs[0])
 			}
-			return toolReply("edit", map[string]any{"input": header + "\nPUT <1:\n+inserted"}, 2), nil
+			return toolReply("edit", map[string]any{"path": "test.txt", "edits": []map[string]string{{"oldText": "old", "newText": "inserted\nold"}}}, 2), nil
 		case 2:
-			header, _, _ := strings.Cut(outputs[1], "\n")
-			if !strings.Contains(outputs[1], "\n1:inserted\n2:old") {
-				return nil, fmt.Errorf("no inserted and shifted line anchors: %s", outputs[1])
+			if !strings.Contains(outputs[1], "Successfully replaced") {
+				return nil, fmt.Errorf("insert failed: %s", outputs[1])
 			}
-			return toolReply("edit", map[string]any{"input": header + "\nCUT 2.=2"}, 3), nil
+			return toolReply("edit", map[string]any{"path": "test.txt", "edits": []map[string]string{{"oldText": "old\n", "newText": ""}}}, 3), nil
 		case 3:
-			header, _, _ := strings.Cut(outputs[2], "\n")
-			if !strings.Contains(outputs[2], "\n1:inserted") {
-				return nil, fmt.Errorf("no current line anchor after deletion: %s", outputs[2])
+			if !strings.Contains(outputs[2], "Successfully replaced") {
+				return nil, fmt.Errorf("delete failed: %s", outputs[2])
 			}
-			return toolReply("edit", map[string]any{"input": header + "\nPUT 1.=1:\n+new"}, 4), nil
+			return toolReply("edit", map[string]any{"path": "test.txt", "edits": []map[string]string{{"oldText": "inserted", "newText": "new"}}}, 4), nil
 		case 4:
-			return toolReply("exec_command", map[string]any{"command": "grep -x new test.txt"}, 5), nil
+			return toolReply("bash", map[string]any{"command": "grep -x new test.txt"}, 5), nil
 		case 5:
-			if !strings.Contains(outputs[4], "exit_code: 0") || !strings.Contains(outputs[4], "new") {
+			if !strings.Contains(outputs[4], "new") {
 				return nil, fmt.Errorf("shell did not see edited file: %s", outputs[4])
 			}
 			return demoText("Verified edit."), nil
@@ -215,7 +223,7 @@ func TestPlanToolsAndProjectInstructions(t *testing.T) {
 				return nil, fmt.Errorf("unexpected context %s", hidden)
 			}
 		}
-		for _, expected := range []string{"# Command workflow", "without an additional read-only sandbox", "Current mode: plan", "SSH", "# Delegation"} {
+		for _, expected := range []string{"# Command workflow", "Bash runs as the current user", "Current mode: plan", "SSH", "# Delegation"} {
 			if !strings.Contains(dynamic, expected) {
 				return nil, fmt.Errorf("missing Plan Mode guidance: %s", expected)
 			}
@@ -245,7 +253,7 @@ func TestPlanToolsAndProjectInstructions(t *testing.T) {
 			if err := plan.AuthorizeTool(t.Context(), info, modelapi.ToolCall{}); !errs.IsCode(err, errs.CodeForbidden) {
 				t.Errorf("Plan Mode authorization for %s: %v", info.Name, err)
 			}
-		case "exec_command", "write_stdin", "spawn_agent", "subagent_task", "followup_task", "send_message", "wait_agent", "interrupt_agent", "close_agent":
+		case "bash", "spawn_agent", "subagent_task", "followup_task", "send_message", "wait_agent", "interrupt_agent", "close_agent":
 			if err := plan.AuthorizeTool(t.Context(), info, modelapi.ToolCall{}); err != nil {
 				t.Errorf("Plan Mode authorization for %s: %v", info.Name, err)
 			}
@@ -681,7 +689,7 @@ func TestActiveTurnCompactionContinuesWithoutReplayingTools(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	estimate, err := prompt.Measure("", prepared.Messages, core.ToolDefinitions(prepared.Tools))
+	estimate, err := prompt.Measure("", prepared.Messages, core.CodeModeDefinitions(prepared.Tools))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -270,7 +270,7 @@ parallel=8
 output_bytes=700000
 task_wait_seconds=1200
 task_concurrency=6
-[tools.exec_command]
+[tools.bash]
 timeout_seconds=1800
 buffer_bytes=2000000
 [tools.web_search]
@@ -283,7 +283,16 @@ results=100
 	}
 	c := cfg.Tools
 	if cfg.TUI.InputBytes != 800000 || c.Parallel != 8 || c.OutputBytes != 700000 || c.TaskWaitSeconds != 1200 || c.TaskConcurrency != 6 ||
-		c.Exec.TimeoutSeconds == nil || *c.Exec.TimeoutSeconds != 1800 || c.Exec.BufferBytes != 2000000 || c.WebSearch.QueryRunes != 2000 || c.WebSearch.Results != 100 {
+		c.Bash.TimeoutSeconds == nil || *c.Bash.TimeoutSeconds != 1800 || c.Bash.BufferBytes != 2000000 || c.WebSearch.QueryRunes != 2000 || c.WebSearch.Results != 100 {
 		t.Fatal("local tool settings were not applied")
+	}
+	for _, override := range []string{
+		"tools.exec_command.timeout_seconds=10", "tools.bash.yield_seconds=1",
+		"tools.bash.timeout_seconds=0", "tools.bash.timeout_seconds=86401", "tools.bash.buffer_bytes=-1",
+	} {
+		_, err := LoadWith(t.Context(), LoadOptions{Cwd: root, Root: root, Overrides: []string{override}})
+		if err == nil || !strings.Contains(err.Error(), strings.SplitN(override, "=", 2)[0]) {
+			t.Fatalf("expected a configuration error for %s, got %v", override, err)
+		}
 	}
 }

@@ -7,8 +7,10 @@ import (
 	"testing"
 
 	"clara/internal/setting"
+	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
+	"clara/pkg/tool"
 )
 
 func TestCustomDeploymentEffortReachesBothProtocols(t *testing.T) {
@@ -47,6 +49,9 @@ func TestCustomDeploymentEffortReachesBothProtocols(t *testing.T) {
 			})
 			c.Host.Config.Protocol = protocol
 			c.Host.Config.Models["fixture"] = setting.Model{ID: "custom-deployment", SupportedReasoningLevels: []model.ReasoningEffort{"low", "high"}, DefaultReasoningSummary: "none"}
+			c.Host.Config.Models["custom"] = setting.Model{ID: "custom-deployment", SupportedReasoningLevels: []model.ReasoningEffort{"quick", "thorough"}}
+			c.Host.Config.Models["plain"] = setting.Model{ID: "custom-deployment", SupportedReasoningLevels: []model.ReasoningEffort{}}
+			c.Host.Config.Models["unspecified"] = setting.Model{ID: "custom-deployment"}
 			factory, err := c.Host.Config.Factory()
 			if err != nil {
 				t.Fatal(err)
@@ -63,10 +68,10 @@ func TestCustomDeploymentEffortReachesBothProtocols(t *testing.T) {
 			finish(t, c, prompt.Plan, "Plan effort")
 			expected.Store("high")
 			finish(t, c, prompt.Execute, "Agent effort still high")
-			if err := c.ChangeReasoningSelection(t.Context(), "", "fixture", "low", "low", "ultra"); err != nil {
+			if err := c.ChangeReasoningSelection(t.Context(), "", "fixture", "low", "low", "swarm"); err != nil {
 				t.Fatal(err)
 			}
-			finish(t, c, prompt.Execute, "Ultra effort")
+			finish(t, c, prompt.Execute, "Swarm effort")
 			if err := c.Store.SetRuntimeMode("persistent"); err != nil {
 				t.Fatal(err)
 			}
@@ -76,7 +81,101 @@ func TestCustomDeploymentEffortReachesBothProtocols(t *testing.T) {
 			}
 			expected.Store("low")
 			finish(t, c, prompt.Execute, "Restored effort")
+			for _, tc := range []struct{ name, agent, mode, want string }{
+				{"custom", "quick", core.Swarm, "thorough"},
+				{"custom", "quick", core.Persistent, "thorough"},
+				{"plain", "", core.Swarm, ""},
+				{"unspecified", "low", core.Persistent, ""},
+			} {
+				if err := c.ChangeReasoningSelection(t.Context(), "", tc.name, tc.agent, tc.agent, tc.mode); err != nil {
+					t.Fatal(err)
+				}
+				expected.Store(tc.want)
+				finish(t, c, prompt.Plan, "Plan with "+tc.name+" in "+tc.mode)
+			}
 		})
+	}
+}
+
+func TestSwarmTaskEffortReachesBothProtocols(t *testing.T) {
+	for _, protocol := range []string{"responses", "completions"} {
+		t.Run(protocol, func(t *testing.T) {
+			var step atomic.Int32
+			want := []string{"high", "low", "medium", "high"}
+			c, _ := remoteProtocolFixture(t, protocol, nil, func(w http.ResponseWriter, r *http.Request) {
+				var body struct {
+					Effort    string `json:"reasoning_effort"`
+					Reasoning struct{ Effort string }
+				}
+				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+					t.Error(err)
+					return
+				}
+				if protocol == "responses" {
+					body.Effort = body.Reasoning.Effort
+				}
+				n := step.Add(1)
+				if int(n) > len(want) || body.Effort != want[n-1] {
+					t.Errorf("request %d used %q, expected sequence %v", n, body.Effort, want)
+				}
+				if n == 1 {
+					sendCodeModeCall(w, protocol, `
+await tools.clara__subagent__spawn({name:"check",task:"Inspect.",reasoning:"low",wait:true})
+await tools.clara__subagent__update({name:"check",model:null})
+return await tools.clara__subagent__send({to:"check",message:"Follow up.",wait:true})`, n)
+				} else if protocol == "responses" {
+					sendResponseText(w)
+				} else {
+					sendTextSSE(w, "Done.", true)
+				}
+			})
+			c.Host.Config.Models["fixture"] = setting.Model{ID: "fixture", SupportedReasoningLevels: []model.ReasoningEffort{"low", "medium", "high"}}
+			if err := c.ChangeReasoningSelection(t.Context(), "", "fixture", "medium", "low", core.Swarm); err != nil {
+				t.Fatal(err)
+			}
+			finish(t, c, prompt.Execute, "Delegate and follow up.")
+			if int(step.Load()) != len(want) {
+				t.Fatalf("got %d requests, want %d", step.Load(), len(want))
+			}
+		})
+	}
+}
+
+func TestSpecialEffortOnlyAppliesToMainAgent(t *testing.T) {
+	c, _ := testHost(t, t.TempDir(), DemoModel{})
+	c.Host.Config.Models["fixture"] = setting.Model{ID: "fixture", SupportedReasoningLevels: []model.ReasoningEffort{"low", "xhigh", "high"}}
+	c.Host.Config.Models["second"] = setting.Model{ID: "second", SupportedReasoningLevels: []model.ReasoningEffort{"low", "medium", "high"}, Effort: "medium"}
+	c.Host.Config.Models["plain"] = setting.Model{ID: "plain", SupportedReasoningLevels: []model.ReasoningEffort{}}
+	for _, mode := range []string{core.Swarm, core.Persistent} {
+		if err := c.ChangeReasoningSelection(t.Context(), "", "fixture", "low", "high", mode); err != nil {
+			t.Fatal(err)
+		}
+		if level := c.Call(prompt.Plan, true).ProviderOptions.ReasoningEffort; level == nil || *level != "xhigh" {
+			t.Fatalf("%s review effort %v", mode, level)
+		}
+		for _, tc := range []struct {
+			model, role, reasoning, want string
+			plan                         bool
+		}{
+			{"", "verifier", "", "low", false},
+			{"", "general", "", "low", false},
+			{"", "general", "", "high", true},
+			{"", "explorer", "", "high", false},
+			{"", "reviewer", "low", "low", true},
+			{"second", "general", "", "medium", false},
+			{"second", "general", "low", "low", false},
+			{"second", "explorer", "low", "low", false},
+			{"plain", "reviewer", "", "", false},
+		} {
+			ctx := tool.WithPlanMode(t.Context(), tc.plan)
+			setup, err := c.buildTask(ctx, tool.TaskSpec{Model: tc.model, Role: tc.role, Reasoning: tc.reasoning}, nil)
+			if err != nil || setup.Effort != tc.want || setup.RuntimeMode != mode {
+				t.Fatalf("%s %+v effort=%q mode=%q: %v", mode, tc, setup.Effort, setup.RuntimeMode, err)
+			}
+		}
+		if _, err := c.buildTask(t.Context(), tool.TaskSpec{Model: "plain", Role: "reviewer", Reasoning: "low"}, nil); err == nil {
+			t.Fatal("unsupported explicit child effort accepted")
+		}
 	}
 }
 

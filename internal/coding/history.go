@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"slices"
 	"unicode/utf8"
 
 	session "clara/internal/store/code"
@@ -79,22 +78,19 @@ func (c *Conversation) InspectContext(ctx context.Context, mode prompt.Mode, rev
 	history, window, inputs := c.Session.PromptSnapshotWithInputs()
 	c.sessionMu.RUnlock()
 	options.runtime = c.turnRuntime(mode, review, options.tracked)
-	items := c.items
-	if options.runtime.Mode == core.Persistent && !options.runtime.Planning {
-		items = append(slices.Clone(items), options.runtime.Sleep())
-	}
-	prepare := c.prepare(mode, role, c.model, items, c.plan, true, options)
+	items, checklist := c.turnTools(options.tracked, options.runtime)
+	prepare := c.prepare(mode, role, c.model, items, checklist, true, options)
 	_, prepared, err := prepare(ctx, core.PrepareStepFunctionOptions{Messages: history, ContextState: window, Inputs: inputs})
 	if err != nil {
 		return appwire.ContextSnapshot{}, err
 	}
-	definitions := core.ToolDefinitions(prepared.Tools)
+	definitions := core.CodeModeDefinitions(prepared.Tools)
 	tokens, err := prompt.MeasureBreakdown(prepared.Messages, definitions)
 	if err != nil {
 		return appwire.ContextSnapshot{}, err
 	}
 	budget := c.compactor(profileOf(c.model))
-	active, injections := preview.Inspect(prompt.Default("base"))
+	active, injections := preview.Inspect(prompt.Base(prompt.Config{Role: role}))
 	snapshot := appwire.ContextSnapshot{
 		Model: c.model.Model(), Mode: string(mode), RuntimeMode: options.runtime.Mode, ContextWindow: budget.BudgetTokens,
 		CompactionThreshold: budget.TriggerTokens, Tokens: appwire.ContextTokens(tokens),

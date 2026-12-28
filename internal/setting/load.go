@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"clara/pkg/core"
 	"github.com/pelletier/go-toml/v2"
 )
 
@@ -205,6 +206,7 @@ func loadWith(ctx context.Context, o LoadOptions, home string, initial map[strin
 		return Config{}, errors.New("configuration contains an invalid field or type")
 	}
 	c.Home = home
+	c.RuntimeMode = core.NormalizeRuntime(c.RuntimeMode)
 	c.hasConfigFile = hasConfigFile || initial != nil
 	c.Sources = sources
 	c.Origins = origins

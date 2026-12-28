@@ -4,13 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"maps"
 	"strings"
 	"time"
 
 	"clara/internal/setting"
 	session "clara/internal/store/code"
 	"clara/pkg/appwire"
+	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 	"clara/pkg/tool"
@@ -77,8 +77,8 @@ func withoutImages(messages []model.Message) []model.Message {
 func (c *Conversation) SupportsImages() bool {
 	return c.CurrentConfig().Models[c.Store.Meta().Model].Images()
 }
-func (c *Conversation) imageTool(profile setting.Model) model.AgentTool {
-	inner := tool.NewImages(c.Workspace.toolFS(), imageOptions(c.Host.Config.Images.Defaults())).View()
+func (c *Conversation) imageTool(profile setting.Model, workspace Workspace) model.AgentTool {
+	inner := tool.NewImages(workspace.toolFS(), imageOptions(c.Host.Config.Images.Defaults())).View()
 	return imageCapability{AgentTool: inner, enabled: profile.Images()}
 }
 
@@ -96,9 +96,10 @@ func (t imageCapability) Run(ctx context.Context, call model.ToolCall) (model.To
 
 type configuredTool struct {
 	model.AgentTool
-	timeout  time.Duration
-	parallel bool
-	exec     setting.Exec
+	timeout     time.Duration
+	parallel    bool
+	bashTimeout *int
+	allowImages bool
 }
 
 func (t configuredTool) Info() model.ToolInfo {
@@ -109,25 +110,6 @@ func (t configuredTool) Info() model.ToolInfo {
 	if !t.parallel {
 		info.Parallel = false
 	}
-	if info.Name == "exec_command" {
-		info.Description = "Run a shell command. A command still running after yield_time_ms returns a session_id. Use write_stdin to read more output, send input, or wait. See the command workflow for host defaults."
-		info.Parameters = maps.Clone(info.Parameters)
-		parameters := map[string]string{
-			"timeout_seconds": "total runtime limit in seconds; maximum 86400",
-			"yield_time_ms":   "wait in milliseconds before returning a session_id; maximum 30000",
-		}
-		for key, description := range parameters {
-			if property, ok := info.Parameters[key].(map[string]any); ok {
-				property = maps.Clone(property)
-				property["description"] = description
-				info.Parameters[key] = property
-			}
-		}
-		if info.InputSchema != nil {
-			info.InputSchema = maps.Clone(info.InputSchema)
-			info.InputSchema["properties"] = info.Parameters
-		}
-	}
 	return info
 }
 func (t configuredTool) Run(ctx context.Context, call model.ToolCall) (model.ToolResponse, error) {
@@ -136,15 +118,10 @@ func (t configuredTool) Run(ctx context.Context, call model.ToolCall) (model.Too
 		ctx, cancel = context.WithTimeout(ctx, t.timeout)
 		defer cancel()
 	}
-	if t.Info().Name == "exec_command" && (t.exec.YieldSeconds > 0 || t.exec.TimeoutSeconds != nil) {
+	if t.bashTimeout != nil && t.Info().Name == "bash" {
 		var args map[string]json.RawMessage
-		if json.Unmarshal([]byte(call.Input), &args) == nil && args != nil {
-			if _, ok := args["yield_time_ms"]; !ok && t.exec.YieldSeconds > 0 {
-				args["yield_time_ms"], _ = json.Marshal(t.exec.YieldSeconds * 1000)
-			}
-			if _, ok := args["timeout_seconds"]; !ok && t.exec.TimeoutSeconds != nil {
-				args["timeout_seconds"], _ = json.Marshal(*t.exec.TimeoutSeconds)
-			}
+		if json.Unmarshal([]byte(call.Input), &args) == nil && args != nil && args["timeout"] == nil {
+			args["timeout"], _ = json.Marshal(*t.bashTimeout)
 			data, err := json.Marshal(args)
 			if err != nil {
 				return model.ToolResponse{}, err
@@ -152,36 +129,53 @@ func (t configuredTool) Run(ctx context.Context, call model.ToolCall) (model.Too
 			call.Input = string(data)
 		}
 	}
-	return t.AgentTool.Run(ctx, call)
+	result, err := t.AgentTool.Run(ctx, call)
+	if !t.allowImages && t.Info().Name == "read" && result.Type == "image" {
+		return model.NewTextErrorResponse("The selected model does not support image input."), nil
+	}
+	return result, err
 }
 func (c *Conversation) configureTools(items []model.AgentTool, profile setting.Model) []model.AgentTool {
 	out := make([]model.AgentTool, 0, len(items))
+	settings := c.Host.Config.Tools
+	parallel := profile.SupportsParallelToolCalls == nil || *profile.SupportsParallelToolCalls
 	for _, item := range items {
 		info := item.Info()
 		if info.Name == "image_view" && !profile.Images() {
 			continue
 		}
-		n := c.Host.Config.Tools.DefaultTimeoutSeconds
-		if value, ok := c.Host.Config.Tools.Timeouts[info.Name]; ok {
+		n := settings.DefaultTimeoutSeconds
+		if value, ok := settings.Timeouts[info.Name]; ok {
 			n = value
 		}
-		for name, m := range c.Host.Config.MCP {
-			if strings.HasPrefix(info.Name, "mcp__"+name+"__") && m.ToolTimeoutSec > 0 {
-				n = m.ToolTimeoutSec
+		if remote, ok := item.(interface{ MCPServer() string }); ok {
+			if server := c.Host.Config.MCP[remote.MCPServer()]; server.ToolTimeoutSec > 0 {
+				n = server.ToolTimeoutSec
 			}
 		}
-		parallel := profile.SupportsParallelToolCalls == nil || *profile.SupportsParallelToolCalls
-		out = append(out, configuredTool{AgentTool: item, timeout: time.Duration(n) * time.Second, parallel: parallel, exec: c.Host.Config.Tools.Exec})
+		out = append(out, configuredTool{AgentTool: item, timeout: time.Duration(n) * time.Second,
+			parallel: parallel, bashTimeout: settings.Bash.TimeoutSeconds, allowImages: profile.Images()})
 	}
 	return out
 }
 func (c *Conversation) ModeEffort(mode prompt.Mode) string {
 	meta := c.Store.Meta()
-	if mode == prompt.Plan && (meta.PlanEffort != "" || meta.PlanModelDefault) {
+	if core.UsesHighestEffort(meta.RuntimeMode) {
+		return core.HighestEffort(c.CurrentConfig().Models[meta.Model].SupportedReasoningLevels)
+	}
+	if mode == prompt.Plan {
+		return savedPlanEffort(meta)
+	}
+	return meta.Effort
+}
+
+func savedPlanEffort(meta session.Meta) string {
+	if meta.PlanEffort != "" || meta.PlanModelDefault {
 		return meta.PlanEffort
 	}
 	return meta.Effort
 }
+
 func (c *Conversation) ChangeSelection(ctx context.Context, provider, name, effort string, mode prompt.Mode) error {
 	c.startMu.Lock()
 	defer c.startMu.Unlock()
@@ -189,7 +183,7 @@ func (c *Conversation) ChangeSelection(ctx context.Context, provider, name, effo
 	if err != nil {
 		return err
 	}
-	return c.setReasoningSelection(ctx, staged)
+	return c.setReasoningSelection(ctx, staged, staged.RuntimeMode)
 }
 
 // ChangeReasoningSelection commits Agent and Plan settings together.

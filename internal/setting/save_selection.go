@@ -211,11 +211,12 @@ func (c Config) StageSelection(meta appwire.Selection, provider, name, effort st
 	if !ok {
 		return meta, errors.New("model is not configured")
 	}
-	if !profile.Allows(model.ReasoningEffort(effort)) {
+	special := core.UsesHighestEffort(effort)
+	if !special && !profile.Allows(model.ReasoningEffort(effort)) {
 		return meta, errors.New("reasoning effort is not supported by this model")
 	}
 	cloud := c.UsingCloud()
-	if planMode || meta.Model != name || meta.Provider != c.ModelProvider || meta.Cloud != cloud {
+	if planMode && !special || meta.Model != name || meta.Provider != c.ModelProvider || meta.Cloud != cloud {
 		meta.PlanModelDefault = false
 	}
 	meta.Provider, meta.Model, meta.Cloud = c.ModelProvider, name, cloud
@@ -228,6 +229,11 @@ func (c Config) StageSelection(meta appwire.Selection, provider, name, effort st
 			meta.PlanEffort = string(profile.Effort)
 		}
 	}
+	if special {
+		meta.RuntimeMode = effort
+		return meta, nil
+	}
+	meta.RuntimeMode = ""
 	if planMode {
 		meta.PlanEffort = effort
 	} else {

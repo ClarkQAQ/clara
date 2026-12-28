@@ -185,10 +185,11 @@ func (h Host) openACP(ctx context.Context, id, cwd string, servers []acpsdk.McpS
 			if conversation.Session.Active() != nil {
 				return errors.New("session still has a running turn")
 			}
-			for _, terminal := range conversation.Terminals() {
-				if terminal.Poll.Running {
-					return errors.New("session still has a running terminal")
-				}
+			if _, err := conversation.TerminalManager.Action(ctx, "view/acp", true, []byte(`{"op":"list"}`)); err != nil {
+				return err
+			}
+			if conversation.TerminalManager.RunningWindows() > 0 {
+				return errors.New("session still has a running terminal")
 			}
 			tasks, err := conversation.backend.List(ctx)
 			if err != nil {

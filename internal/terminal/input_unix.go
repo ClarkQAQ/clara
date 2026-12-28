@@ -6,16 +6,17 @@ import (
 	"context"
 	"errors"
 	"os"
+	"sync/atomic"
 
 	"golang.org/x/sys/unix"
 )
 
-func readInput(ctx context.Context, file *os.File, keys chan<- key, failure chan<- error, _ chan<- os.Signal) {
+func readInput(ctx context.Context, file *os.File, keys chan<- key, failure chan<- error, _ chan<- os.Signal, raw *atomic.Bool) {
 	defer close(keys)
 	fd := int(file.Fd())
 	fds := []unix.PollFd{{Fd: int32(fd), Events: unix.POLLIN}}
 	var data [8192]byte
-	var parser decoder
+	parser := decoder{raw: raw}
 	for ctx.Err() == nil {
 		wait := 100
 		if len(parser.buffer) > 0 && !parser.pasting {

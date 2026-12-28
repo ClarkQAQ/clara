@@ -52,17 +52,6 @@ func cloneSchema(input map[string]any) map[string]any {
 	return out
 }
 
-// ToolDefinitions returns exactly the function declarations used for model
-// requests, without local dispatch properties such as parallelism and timeout.
-func ToolDefinitions(items []AgentTool) []ToolInfo {
-	tools := filterAgentTools(items, nil, false)
-	out := make([]ToolInfo, 0, len(tools))
-	for _, t := range tools {
-		out = append(out, toolDefinition(t))
-	}
-	return out
-}
-
 func toolDefinition(t AgentTool) ToolInfo {
 	info := t.Info()
 	input := info.InputSchema

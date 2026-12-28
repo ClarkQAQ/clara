@@ -18,9 +18,11 @@ func (DemoModel) Provider() string { return "demo" }
 func (DemoModel) Model() string    { return "demo" }
 
 func (DemoModel) Generate(ctx context.Context, call model.Call) (*model.Response, error) {
-	for _, item := range call.Tools {
+	for _, item := range call.ScriptTools {
 		if item.GetName() == "report_verification" {
-			return demoText(`{"status":"passed","evidence":"Demo delivery checked."}`), nil
+			report := model.ToolCallContent{ToolCallID: "demo-verification", ToolName: "codemode",
+				Input: `{"code":"return await tools.report_verification({status:'passed', evidence:'Demo delivery checked.'})"}`}
+			return demoResponse(report, model.FinishReasonToolCalls), nil
 		}
 	}
 	var last string
@@ -53,8 +55,12 @@ func (DemoModel) Generate(ctx context.Context, call model.Call) (*model.Response
 }
 
 func demoText(text string) *model.Response {
-	return &model.Response{Content: model.ResponseContent{model.TextContent{Text: text}},
-		FinishReason: model.FinishReasonStop, Usage: model.Usage{InputTokens: 10, OutputTokens: 5, TotalTokens: 15}}
+	return demoResponse(model.TextContent{Text: text}, model.FinishReasonStop)
+}
+
+func demoResponse(content model.Content, reason model.FinishReason) *model.Response {
+	return &model.Response{Content: model.ResponseContent{content}, FinishReason: reason,
+		Usage: model.Usage{InputTokens: 10, OutputTokens: 5, TotalTokens: 15}}
 }
 
 func (d DemoModel) Stream(ctx context.Context, call model.Call) (model.StreamResponse, error) {
@@ -64,16 +70,26 @@ func (d DemoModel) Stream(ctx context.Context, call model.Call) (model.StreamRes
 	}
 	return func(yield func(model.StreamPart) bool) {
 		const id = "demo"
-		if !yield(model.StreamPart{Type: model.StreamPartTypeTextStart, ID: id}) {
-			return
-		}
-		for _, r := range response.Content.Text() {
-			if ctx.Err() != nil || !yield(model.StreamPart{Type: model.StreamPartTypeTextDelta, ID: id, Delta: string(r)}) {
-				return
+		for _, item := range response.Content {
+			switch content := item.(type) {
+			case model.ToolCallContent:
+				if !yield(model.StreamPart{Type: model.StreamPartTypeToolCall, ID: content.ToolCallID,
+					ToolCallName: content.ToolName, ToolCallInput: content.Input}) {
+					return
+				}
+			case model.TextContent:
+				if !yield(model.StreamPart{Type: model.StreamPartTypeTextStart, ID: id}) {
+					return
+				}
+				for _, r := range content.Text {
+					if ctx.Err() != nil || !yield(model.StreamPart{Type: model.StreamPartTypeTextDelta, ID: id, Delta: string(r)}) {
+						return
+					}
+				}
+				if !yield(model.StreamPart{Type: model.StreamPartTypeTextEnd, ID: id}) {
+					return
+				}
 			}
-		}
-		if !yield(model.StreamPart{Type: model.StreamPartTypeTextEnd, ID: id}) {
-			return
 		}
 		yield(model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: response.FinishReason, Usage: response.Usage})
 	}, nil

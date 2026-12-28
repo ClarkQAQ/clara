@@ -48,16 +48,21 @@ func TestSearchContractAndCorrectionThroughProtocols(t *testing.T) {
 						name, parameters = tool.Function.Name, tool.Function.Parameters
 					}
 					if name == "grep" {
+						t.Error("grep leaked into the direct provider catalog")
+					}
+					if name == "codemode" && strings.Contains(string(parameters), "code") {
 						found = true
-						for _, field := range []string{"query", "include", "include_ignored"} {
-							if !strings.Contains(string(parameters), field) {
-								t.Errorf("wire schema lacks %s: %s", field, parameters)
-							}
-						}
 					}
 				}
-				if !found || !strings.Contains(string(body), "File search") || !strings.Contains(string(body), "yield_time_ms") || !strings.Contains(string(body), "global instructions") {
-					t.Errorf("wire contract or prompt missing: found grep=%v", found)
+				if !found || !strings.Contains(string(body), "File search") || !strings.Contains(string(body), "global instructions") {
+					t.Errorf("wire contract or prompt missing: found Code Mode=%v", found)
+				}
+				if step == 2 {
+					for _, field := range []string{"query", "include", "include_ignored"} {
+						if !strings.Contains(string(body), field) {
+							t.Errorf("discovered grep schema lacks %s", field)
+						}
+					}
 				}
 				if step == 2 && (!strings.Contains(string(body), "grep: invalid arguments") || !strings.Contains(string(body), "Allowed fields:")) {
 					t.Errorf("failed call did not return actionable error")
@@ -76,11 +81,11 @@ func TestSearchContractAndCorrectionThroughProtocols(t *testing.T) {
 					}
 					return
 				}
-				args := `{"pattern":"cursorPosition"}`
+				code := `text(await describeTool("grep")); return await tools.grep({pattern:"cursorPosition"})`
 				if step == 2 {
-					args = `{"path":"internal","query":"cursorPosition","include":["*.go"]}`
+					code = `return await tools.grep({path:"internal",query:"cursorPosition",include:["*.go"]})`
 				}
-				sendSearchCall(w, protocol, args, step)
+				sendCodeModeCall(w, protocol, code, step)
 			})
 			writeTestFile(t, c.Workspace.Cwd, "internal/layout.go", "type cursorPosition struct{}\n")
 			if protocol == "responses" {
@@ -108,15 +113,16 @@ func responseEvent(w http.ResponseWriter, name string, value map[string]any) {
 	fmt.Fprintf(w, "event: %s\ndata: %s\n\n", name, body)
 }
 
-func sendSearchCall(w http.ResponseWriter, protocol, args string, step int32) {
+func sendCodeModeCall(w http.ResponseWriter, protocol, code string, step int32) {
+	args := jsonText(map[string]string{"code": code})
 	w.Header().Set("Content-Type", "text/event-stream")
-	id := fmt.Sprintf("search_%d", step)
+	id := fmt.Sprintf("script_%d", step)
 	if protocol == "completions" {
-		body, _ := json.Marshal(map[string]any{"id": id, "choices": []any{map[string]any{"index": 0, "delta": map[string]any{"tool_calls": []any{map[string]any{"index": 0, "id": id, "type": "function", "function": map[string]any{"name": "grep", "arguments": args}}}}, "finish_reason": "tool_calls"}}})
+		body, _ := json.Marshal(map[string]any{"id": id, "choices": []any{map[string]any{"index": 0, "delta": map[string]any{"tool_calls": []any{map[string]any{"index": 0, "id": id, "type": "function", "function": map[string]any{"name": "codemode", "arguments": args}}}}, "finish_reason": "tool_calls"}}})
 		fmt.Fprintf(w, "data: %s\n\ndata: [DONE]\n\n", body)
 		return
 	}
-	item := map[string]any{"id": "fc_" + id, "call_id": id, "type": "function_call", "name": "grep", "arguments": "", "status": "in_progress"}
+	item := map[string]any{"id": "fc_" + id, "call_id": id, "type": "function_call", "name": "codemode", "arguments": "", "status": "in_progress"}
 	responseEvent(w, "response.created", map[string]any{"response": map[string]any{"id": id, "status": "in_progress", "output": []any{}}})
 	responseEvent(w, "response.output_item.added", map[string]any{"output_index": 0, "item": item})
 	responseEvent(w, "response.function_call_arguments.delta", map[string]any{"output_index": 0, "delta": args})

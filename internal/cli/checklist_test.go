@@ -30,7 +30,7 @@ func TestChecklistPTY(t *testing.T) {
 			fmt.Fprintf(w, "data: "+`{"id":"fixture","choices":[{"index":0,"delta":{"content":%q},"finish_reason":"stop"}]}`+"\n\n", content)
 		}
 		update := func(id, args string) {
-			fmt.Fprintf(w, "data: "+`{"id":"fixture","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":%q,"type":"function","function":{"name":"update_plan","arguments":%q}}]},"finish_reason":"tool_calls"}]}`+"\n\n", id, args)
+			fmt.Fprintf(w, "data: "+`{"id":"fixture","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":%q,"type":"function","function":{"name":"codemode","arguments":%q}}]},"finish_reason":"tool_calls"}]}`+"\n\n", id, scriptArguments("return await tools.update_plan("+args+")"))
 		}
 		switch {
 		case strings.Contains(body, "fixture_checklist_v2"):

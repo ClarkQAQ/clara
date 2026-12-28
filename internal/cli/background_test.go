@@ -7,9 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
-	"regexp"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -17,22 +14,10 @@ import (
 )
 
 func TestBackgroundTerminalsInTmux(t *testing.T) {
+	isolateTerminalHosts(t)
 	home, cwd := t.TempDir(), t.TempDir()
 	var requests atomic.Int32
-	ids := map[string]string{}
-	ready := make(chan map[string]string, 1)
-	terminalID := regexp.MustCompile(`\bexec_[a-z0-9]{26}\b`)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var body struct {
-			Messages []struct {
-				ToolCallID string          `json:"tool_call_id"`
-				Content    json.RawMessage `json:"content"`
-			}
-		}
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			t.Error(err)
-			return
-		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		tool := func(index int, id, name string, args map[string]any) map[string]any {
 			encoded, _ := json.Marshal(args)
@@ -40,33 +25,19 @@ func TestBackgroundTerminalsInTmux(t *testing.T) {
 		}
 		var delta map[string]any
 		finish := "stop"
-		switch step := requests.Add(1); step {
+		switch requests.Add(1) {
 		case 1:
-			delta = map[string]any{"tool_calls": []any{
-				tool(0, "job_one", "exec_command", map[string]any{"command": "printf first-marker; while [ ! -f release ]; do sleep 0.05; done; printf final-marker", "yield_time_ms": 1000}),
-				tool(1, "job_two", "exec_command", map[string]any{"command": "printf second-marker; sleep 30", "yield_time_ms": 1000}),
-			}}
+			delta = map[string]any{"tool_calls": []any{tool(0, "start", "codemode", map[string]any{"code": `
+await tools.clara__terminal__open({name:"build",command:"printf '%s%s\\n' first -marker; read value; echo received-$value",wait:"none"})
+return await tools.clara__terminal__open({name:"watch",command:"printf '%s%s\\n' second -marker",wait:"none"})`})}}
 			finish = "tool_calls"
 		case 2:
-			for _, message := range body.Messages {
-				if message.ToolCallID != "" {
-					ids[message.ToolCallID] = terminalID.FindString(string(message.Content))
-				}
-			}
-			ready <- map[string]string{"one": ids["job_one"], "two": ids["job_two"]}
 			delta = map[string]any{"content": "Background jobs started."}
-		case 3, 5:
-			id := ids["job_one"]
-			if step == 5 {
-				id = ids["job_two"]
-			}
-			delta = map[string]any{"tool_calls": []any{tool(0, fmt.Sprintf("wait_%d", step), "write_stdin", map[string]any{"session_id": id, "yield_time_ms": 30000})}}
+		case 3:
+			delta = map[string]any{"tool_calls": []any{tool(0, "wait", "codemode", map[string]any{"code": `return await tools.clara__terminal__read({window:"watch",match:"end-of-background-wait",timeout:45})`})}}
 			finish = "tool_calls"
-		case 4:
-			delta = map[string]any{"content": "The first background job finished."}
 		default:
-			t.Errorf("unexpected automatic model request %d", step)
-			delta = map[string]any{"content": "Unexpected request."}
+			delta = map[string]any{"content": "Finished."}
 		}
 		encoded, _ := json.Marshal(map[string]any{"id": "background-fixture", "choices": []any{map[string]any{"index": 0, "delta": delta, "finish_reason": finish}}})
 		fmt.Fprintf(w, "data: %s\n\ndata: [DONE]\n\n", encoded)
@@ -110,72 +81,52 @@ func TestBackgroundTerminalsInTmux(t *testing.T) {
 	await("startup", func(text string) bool { return strings.Contains(text, "Ready") })
 	send("start background probes")
 	await("two running terminals", func(text string) bool {
-		return strings.Contains(text, "2 background terminals running · /ps to view · /stop to close") && strings.Contains(text, "Ready")
+		return strings.Contains(text, "2 terminal windows · /terminal to view") && strings.Contains(text, "Ready")
 	})
-	var terminalIDs map[string]string
-	select {
-	case terminalIDs = <-ready:
-	case <-time.After(8 * time.Second):
-		t.Fatal("missing session IDs")
-	}
-	if terminalIDs["one"] == "" || terminalIDs["two"] == "" {
-		t.Fatal("missing real terminal IDs", terminalIDs)
-	}
 	checkCursor()
 	send("/ps")
-	await("snapshot", func(text string) bool {
-		return strings.Contains(text, "directory: ") && strings.Contains(text, "second-marker")
+	await("agent windows", func(text string) bool {
+		return strings.Contains(text, "#1 build · running") && strings.Contains(text, "#2 watch · running") && strings.Contains(text, "agent")
 	})
-	if requests.Load() != 2 {
-		t.Fatal("/ps started an Agent turn")
-	}
-	send("wait for first background probe")
-	await("waiting", func(text string) bool { return strings.Contains(text, "Waiting for background terminal") })
+	send("/terminal build")
+	await("attached to agent", func(text string) bool {
+		return strings.Contains(text, "Ctrl+] detach") && strings.Contains(text, "first-marker")
+	})
+	send("human-input")
+	await("user input reached shell", func(text string) bool { return strings.Contains(text, "received-human-input") })
 	for _, width := range []string{"58", "100"} {
 		call("resize-window", "-t", "cursor", "-x", width, "-y", "32")
-		await("reflow", func(text string) bool {
-			if !strings.Contains(text, "Waiting for background terminal") || !strings.Contains(text, "2 background terminals running") {
-				return false
-			}
-			columns := 58
-			if width == "100" {
-				columns = 100
-			}
-			lines := strings.Split(text, "\n")
-			for i, line := range lines {
-				if strings.HasPrefix(line, "❯ Run /review") && i > 1 {
-					return lines[i-1] == strings.Repeat("─", columns) && lines[i-2] == ""
-				}
-			}
-			return false
-		})
-		checkCursor()
+		await("resized window", func(text string) bool { return strings.Contains(text, width+"×30") })
+		send("stty size")
+		await("resized terminal", func(text string) bool { return strings.Contains(text, "30 "+width) })
 	}
-	if err := os.WriteFile(filepath.Join(cwd, "release"), []byte("finish"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	await("completed wait", func(text string) bool {
-		return strings.Contains(text, "Waited for background terminal") && strings.Contains(text, "first background job finished") && strings.Contains(text, "1 background terminal running") && strings.Contains(text, "Ready")
-	})
+	call("send-keys", "-t", "cursor", "-H", "1d")
+	await("detached", func(text string) bool { return strings.Contains(text, "Ready") })
 	checkCursor()
+	if requests.Load() != 2 {
+		t.Fatalf("terminal interaction started an Agent turn: %d", requests.Load())
+	}
 	send("wait for second background probe")
-	await("second wait", func(text string) bool {
-		return strings.Contains(text, "Waiting for background terminal") && requests.Load() == 5
-	})
+	await("waiting", func(text string) bool { return requests.Load() == 3 && strings.Contains(text, "Running") })
 	call("send-keys", "-t", "cursor", "Escape")
-	await("Esc retains detached terminal", func(text string) bool {
-		return strings.Contains(text, "Interrupted waiting") && strings.Contains(text, "1 background terminal running") && strings.Contains(text, "Ready")
+	await("Esc retains windows", func(text string) bool {
+		return strings.Contains(text, "2 terminal windows") && strings.Contains(text, "Ready")
 	})
-	// Cancelled prompts are restored as drafts; clear the draft before a command.
 	call("send-keys", "-t", "cursor", "C-u")
-	send("/stop " + terminalIDs["two"])
-	await("stop completed", func(text string) bool {
-		return strings.Contains(text, "Background terminal stop completed") && !strings.Contains(text, "background terminal running")
+	send("/terminal capture watch")
+	await("captured output", func(text string) bool { return strings.Contains(text, "second-marker") })
+	send("/terminal close watch")
+	await("one window", func(text string) bool {
+		return strings.Contains(text, "Closed terminal #2") && strings.Contains(text, "1 terminal window")
+	})
+	send("/terminal close build")
+	await("closed", func(text string) bool {
+		return strings.Contains(text, "Closed terminal #1") && !strings.Contains(text, "/terminal to view")
 	})
 	checkCursor()
-	send("/ps")
-	await("no running terminals", func(text string) bool { return strings.Contains(text, "No background terminals running.") })
-	if requests.Load() != 5 {
-		t.Fatal("background state changes started an Agent turn", requests.Load())
+	send("/terminal")
+	await("no windows", func(text string) bool { return strings.Contains(text, "No terminal windows") })
+	if requests.Load() != 3 {
+		t.Fatalf("terminal operations started an Agent turn: %d", requests.Load())
 	}
 }

@@ -15,7 +15,7 @@ func (c Config) invalid(path, reason string) error {
 }
 func (c Config) validate() error {
 	if !core.ValidRuntime(c.RuntimeMode) {
-		return c.invalid("runtime_mode", "expected ultra, persistent or an empty string")
+		return c.invalid("runtime_mode", "expected swarm, persistent or an empty string")
 	}
 	if c.AutoCompactContextPercent < 1 || c.AutoCompactContextPercent > 100 {
 		return c.invalid("auto_compact_context_percent", "must be between 1 and 100")
@@ -102,7 +102,7 @@ func (c Config) validate() error {
 	for name, value := range map[string]int{
 		"tui.input_bytes": c.TUI.InputBytes, "tools.output_bytes": c.Tools.OutputBytes,
 		"tools.parallel": c.Tools.Parallel, "tools.task_concurrency": c.Tools.TaskConcurrency,
-		"tools.exec_command.buffer_bytes": c.Tools.Exec.BufferBytes, "tools.web_search.query_runes": c.Tools.WebSearch.QueryRunes,
+		"tools.bash.buffer_bytes": c.Tools.Bash.BufferBytes, "tools.web_search.query_runes": c.Tools.WebSearch.QueryRunes,
 		"tools.web_search.results": c.Tools.WebSearch.Results,
 	} {
 		if value < 0 {
@@ -120,11 +120,8 @@ func (c Config) validate() error {
 			return c.invalid("tools.timeouts."+name, "must be between 0 and 86400")
 		}
 	}
-	if c.Tools.Exec.YieldSeconds < 0 || c.Tools.Exec.YieldSeconds > 30 {
-		return c.invalid("tools.exec_command.yield_seconds", "must be between 0 and 30")
-	}
-	if c.Tools.Exec.TimeoutSeconds != nil && (*c.Tools.Exec.TimeoutSeconds < 1 || *c.Tools.Exec.TimeoutSeconds > 86400) {
-		return c.invalid("tools.exec_command.timeout_seconds", "must be between 1 and 86400; omit for no deadline")
+	if timeout := c.Tools.Bash.TimeoutSeconds; timeout != nil && (*timeout < 1 || *timeout > 86400) {
+		return c.invalid("tools.bash.timeout_seconds", "must be between 1 and 86400 seconds or omitted")
 	}
 	if _, err := c.WebSearchProvider(); err != nil {
 		return err

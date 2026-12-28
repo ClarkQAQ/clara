@@ -151,7 +151,7 @@ Use **Enable/Disable Skills** in `/skills` to toggle entries with Space or Enter
 
 Paste an image with Ctrl+V, drag a file, or run `/attach PATH`. Complete paths can be quoted, escaped, multiple, or `file://` URLs. Paths inside a sentence stay text. An invalid paste leaves your draft intact.
 
-Move across an inline `[Image #1]` marker with the arrow keys or delete it as a unit. Ctrl+G shows filenames and dimensions. Submit images alone, alongside a prompt, as steering or in `/follow`. A failed submission preserves the draft.
+Move across an inline `[Image #1]` marker with the arrow keys or delete it as a unit. Ctrl+G shows filenames and dimensions. Submit images alone, alongside a prompt, as steering or in `/follow`. A failed submission preserves the draft. Steering waits for the whole tool batch. At the end of a reply, remaining messages enter the next turn in submission order. Interrupting a turn with Esc returns pending inputs to the editor before the current draft.
 
 | Platform | Clipboard support |
 | --- | --- |
@@ -167,13 +167,13 @@ Under `[images]`, `max_source_bytes` applies per input file, including [ACP uplo
 
 Set a positive `max_attachments` or `max_total_bytes` to limit the count or combined normalized bytes per submission. Omit either setting or use `0` or `-1` to disable that limit. The composer counts stored sizes as you add images. On submission, steering or follow-up, Clara verifies the files and applies the current settings. It reuses compatible images byte for byte, including JPEGs. Lowering the input limits leaves previously saved images available for recovery and replay. The separate 16 MiB threshold for media in conversation history triggers context compaction.
 
-A model without image support rejects new attachments and blocks submissions with images in the draft. You can still switch to that model with images in your history. Its requests replace historical images, including file and MCP tool images, with an omission notice. Switching back to an image-capable model restores image input from the original history. `image_view` is available only with image-capable models. The same policy applies to main agents, subagents, Plan, Review, and ACP.
+A model without image support rejects new attachments and blocks submissions with images in the draft. You can still switch to that model with images in your history. Its requests replace historical images, including file and MCP tool images, with an omission notice. Switching back to an image-capable model restores image input from the original history. `read` returns image blocks for supported image files. `image_view` is available in Code Mode only with image-capable models. The same policy applies to main agents, subagents, Plan, Review, and ACP.
 
 Clara stores normalized images by content hash under `attachments/` in the application data directory. SQLite checkpoints and transcripts store attachment references. Recovery, forks, and prompt rewind use the stored copies. Missing or corrupt blobs produce explicit errors. Clara reconstructs standard model media parts for requests. Public Go packages use these media parts independently of the storage layout. Compaction uses image descriptions and findings while retaining original transcript attachments for replay and branching. For a file-copy backup, exit all Clara processes first, then copy `sessions.sqlite3` and `attachments/` together.
 
 ## Files and Git
 
-Paths resolve from the current directory. `..` reaches the parent, `/` is the system root and `~/` expands to your home. Results and Hashline headers use absolute paths. Reads, edits and overwrites follow symlinks. Moves and deletes act on the link. Creating a new file requires an unused path.
+Paths resolve from the current directory. `..` reaches the parent, `/` is the system root and `~/` expands to your home. Reads, edits and overwrites follow symlinks. Moves and deletes act on the link. Use `edit` to replace unique text and `write` to create or fully overwrite a file. In a [batch edit](core.md#read-and-edit-files), every `oldText` must identify a separate region of the same original file. If any match is ambiguous or missing, the whole file stays unchanged.
 
 `/diff`, `/review` and the branch indicator use go-git. Staged and unstaged files over 1 MiB display a notice in place of a patch. For the full content, open the file directly.
 
@@ -181,15 +181,21 @@ Search includes ignored files and nested worktrees. Recursive walks skip `.git` 
 
 ## Background commands
 
-`/ps` shows commands owned by this session, including commands launched by children. `/stop ID` closes one. With no ID, it stops the terminals present when the command begins. Esc interrupts the turn or wait. Detached work lasts until stopped, until the session closes or changes, or until the process exits.
+Use `bash` for a command that should finish before the agent continues. For interactive work the agent can open a [shared terminal](terminals.md) in [Code Mode](../../pkg/codemode/README.md). You and the agent can use the same shell, including its working directory, exported variables and running programs.
 
-| Setting | Meaning |
+| Command | Action |
 | --- | --- |
-| `yield_time_ms` | Milliseconds to wait for the next batch of output |
-| `[tools.exec_command].yield_seconds` | Default wait in seconds |
-| `timeout_seconds` | Optional total runtime, up to 86,400 seconds. Code has no total deadline when omitted. |
+| `/terminal` or `/ps` | List windows, their openers, directories, status and unread output. |
+| `/terminal open` | Start a shell and attach to it as `Terminal N`. |
+| `/terminal rename WINDOW [NAME...]` | Set a custom name. Omit the name to restore the numbered label. |
+| `/terminal attach WINDOW` or `/terminal WINDOW` | View the live terminal and send keyboard input, including Ctrl+C, to the foreground program. |
+| Ctrl+] | Return to the conversation and leave the shell running. |
+| `/terminal capture WINDOW` | Show the visible screen without taking control. |
+| `/terminal restart WINDOW` | Replace an ended shell with a fresh one. |
+| `/terminal close WINDOW` or `/stop WINDOW` | Terminate the shell and its foreground program and remove the window. |
+| `/stop` | Terminate all running windows in this session. |
 
-The terminal checks status every 500 ms without consuming output. The original command records the final state. Poll with `write_stdin` for unread data. The completion cache keeps up to 32 recent terminals and 1 MiB per terminal with head and tail previews. Recovery marks unfinished commands interrupted. Backends without `SnapshotProcess` require explicit polling and report that in `/ps`.
+Use the displayed number, name or terminal ID for `WINDOW`. When renaming a window whose current name contains spaces, use its number or ID. A live window follows the attached terminal size. Detaching or interrupting a model turn leaves the shell running. Use `clara-code resume ID` and attach again after restarting Clara Code. The local PTY host must still be running to resume a live process. A machine restart ends it.
 
 ### Windows shell selection
 
@@ -199,6 +205,8 @@ The local command tool looks for PowerShell 7 on PATH, then Windows PowerShell 5
 
 Watch the startup line for the server name and attempt count. An optional failure produces a warning. Failure of a `required = true` server prevents the session from opening. Use `/mcp` to inspect connection results and tool counts. [Configure MCP](configuration.md#mcp-servers)
 
+In [Code Mode](../../pkg/codemode/README.md), use `return await api()` to find server namespaces. Grant a child a specific service with a selector such as `tools: ["mcp__repo"]`. A script sees a fixed catalog. The next model request picks up changes advertised by the server.
+
 ## Web search and fetch
 
 [Configure a search provider](configuration.md#web-search-and-fetch) to give the agent `web_search`. Enable `web_fetch` separately to open an individual result.
@@ -207,15 +215,23 @@ Watch the startup line for the server name and attempt count. An optional failur
 
 The following controls apply to an agent managing children. In ordinary use, ask Clara to delegate a specific investigation and inspect the activity log.
 
-Clara delegates only when authorized by the user or applicable instructions. Task names use up to 100 lowercase ASCII letters, digits, or underscores, as in `repo_survey`. Each task needs a role and a complete brief. Children start with an empty conversation unless a history fork is requested. In Agent mode, `general` can implement changes and run commands. `explorer` and `reviewer` inspect files read-only without Shell. Plan mode authorizes investigative delegation. All three roles inherit the current mode on assignment and follow-up and can use Shell and SSH during planning. Standalone `/review` stays read-only. External ACP agents receive the mode instructions as text and enforce their own tool permissions.
+Code Mode exposes `clara__subagent` in both clients. Use `return await api("clara__subagent")` to inspect its current tools. The main agent can spawn, send, read an answer, list agents, update a running or idle agent and stop or archive it. Changes apply at the next model request. Children can send, inspect answers and list agents. A waiting `send` or `spawn` returns the answer to its caller. An asynchronous assignment reports back by message. `once` waits and archives the child. Sending to an archived agent restores it. Child history and answers remain available when reopening a session. See [structured replies and recovery](core.md#code-mode-subagents).
 
-The optional `display_name` labels a task in the activity log. Local agents have paths such as `/root/backend`. Send findings to `parent`, address a running sibling by path, or omit the target of `wait_agent` to collect the next local message or completion.
+A child inherits the applicable role permissions. Select direct tools or namespaces with `tools`, use `["codemode"]` for messaging and discovery, or `[]` for an answer-only task. `context: "fork"` copies the conversation before the current turn. `location.folder` selects a working directory in the host workspace. Use `null` on update to restore inherited settings.
 
-`spawn_agent` returns a task ID for subsequent controls. `subagent_task` waits for one result and keeps the child open. Set `timeout_ms` in milliseconds. After a timeout the child keeps running, so use `list_agents` to check its state and wait again. Use `send_message` to steer running work, `followup_task` to continue finished work, and `interrupt_agent` to interrupt work while keeping the session. Read and verify the result before calling `close_agent`, which ends the task and its descendants. Filesystem changes remain shared.
+For local tasks, set `reasoning` on `tools.clara__subagent__spawn` to a level supported by the child's model. Use `tools.clara__subagent__update` to change the level for the next request or set `reasoning: null` to restore the ordinary selection.
+
+Without an explicit level, general tasks use the saved ordinary Agent or Plan level for the current mode. Selecting a model explicitly uses its configured default for general tasks. Explorers and reviewers use the saved Plan level when supported, otherwise the selected model's default.
+
+Clara delegates only when authorized by the user or applicable instructions. For [external ACP roles](acp.md#use-an-external-acp-agent), scripts use the `agents` namespace. Task names in that backend allow up to 100 lowercase ASCII letters, digits, or underscores, as in `repo_survey`. Each task needs a role and a complete brief. Children start with an empty conversation unless a history fork is requested. In Agent mode, `general` can implement changes and run commands. `explorer` and `reviewer` inspect files read-only without Shell. Plan mode authorizes investigative delegation. All three roles inherit the current mode on assignment and follow-up and can use Shell and SSH during planning. Standalone `/review` stays read-only. External ACP agents receive the mode instructions as text and enforce their own tool permissions.
+
+For task controls available through `return await api("agents")`, the optional `display_name` labels a task in the activity log. Local agents have paths such as `/root/backend`. Send findings to `parent`, address a running sibling by path, or omit the target of `tools.wait_agent` to collect the next local message or completion.
+
+`tools.spawn_agent` returns a task ID for subsequent controls. `tools.subagent_task` waits for one result and keeps the child open. Set `timeout_ms` in milliseconds. After a timeout the child keeps running, so use `tools.list_agents` to check its state and wait again. Use `tools.send_message` to steer running work, `tools.followup_task` to continue finished work, and `tools.interrupt_agent` to interrupt work while keeping the session. Read and verify the result before calling `tools.close_agent`, which ends the task and its descendants. Filesystem changes remain shared.
 
 Assignments can cite a source message with its `turnId:sequence` in the current session. Source kinds separate proposals, user decisions, corrections and questions. A revision goes to the selected task. Task status includes received and consumed revisions. A queued external ACP instruction waits for a subsequent prompt. If the preceding prompt fails, unconsumed revisions remain visible. Reconcile them explicitly before a follow-up. Previously unconfirmed revisions are retained separately.
 
-For an assignment with acceptance criteria, inspect its versioned report. Retrieve long results with `read_output`. Check the files, formats, tests and latest user instructions, then use `wait_agent` with `review` to record evidence in criterion order. A missing check stays unverified. A `needs_work` report can be referenced once as `rework` on the original child's `followup_task`. Inspect the new result separately. Local tasks and external ACP connections are process-scoped. After interruption, inspect recorded activity and files before continuing.
+For an assignment with acceptance criteria, inspect its versioned report. Retrieve long results with `read_output`. Check the files, formats, tests and latest user instructions, then use `tools.wait_agent` with `review` to record evidence in criterion order. A missing check stays unverified. A `needs_work` report can be referenced once as `rework` on the original child's `tools.followup_task`. Inspect the new result separately. Local tasks and external ACP connections are process-scoped. After interruption, inspect recorded activity and files before continuing.
 
 ## Terminal behavior
 

@@ -291,10 +291,16 @@ func (a *app) submit(line string) bool {
 		a.switchSession("", false, -1, "", "Cleared conversation")
 	case "/status":
 		a.showStatus()
+	case "/terminal":
+		a.terminalCommand(arg)
 	case "/ps":
-		a.showTerminals()
+		a.terminalCommand("list")
 	case "/stop":
-		a.stopTerminals(arg)
+		if arg != "" {
+			a.terminalCommand("close " + arg)
+		} else if a.windowUpdates == nil {
+			a.requestWindow(windowAction{Op: "stop"})
+		}
 	case "/pwd":
 		a.view.message("notice", a.space.Cwd)
 	case "/diff":

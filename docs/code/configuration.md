@@ -76,7 +76,9 @@ Choose **Current session only** in [`/model`](usage.md#model-and-reasoning-selec
 | `model_provider`, `model` | Select the source and catalog entry. |
 | `model_reasoning_effort` | Pick an advertised Agent level. Explicitly unsupported levels fail. |
 | `plan_mode_reasoning_effort` | Set Plan separately or leave empty to inherit Agent effort. |
-| `runtime_mode` | Use `"ultra"`, `"persistent"` or `""` for [standard execution](usage.md#runtime-modes). |
+| `runtime_mode` | Choose `"swarm"` or `"persistent"` for both Agent and Plan. Use `""` to apply the saved ordinary levels. See [runtime modes](usage.md#runtime-modes). |
+
+Swarm and Persistent select the highest level in `supported_reasoning_levels` for the main agent only. The main agent chooses reasoning levels for [local subagents](usage.md#delegated-tasks) by assignment. Clara ranks standard levels from `none` through `minimal`, `low`, `medium`, `high`, `xhigh` and `max`. If the list includes custom levels, list all levels from lowest to highest. With an empty or omitted list, these modes leave the main agent's effort to the provider.
 
 Two other top-level settings control the workflow. `default_plan_mode` starts new sessions in Plan by default. `disable_plan_mode_on_approval` switches subsequent messages to Agent after approval by default. Set it to `false` to keep planning follow-ups. Approved work always executes in Agent mode.
 
@@ -130,13 +132,20 @@ Set `[tui]` options for color, Markdown, animation, hints and previews. Under `[
 
 ```toml
 [tui]
+expand_steps = false
 status_line = ["state", "model", "context", "session_cache_efficiency", "round_cache_efficiency"]
 ```
+
+Set `expand_steps = true` to open [execution steps](terminals.md#single-commands-and-execution-steps) while tools run in the TUI and compatible ACP clients.
 
 Add `directory` or `git_branch` to the list or use `[]` to hide the left fields. The order is the display order.
 
 - **Context** shows the latest measured request or an estimate marked `≈` after compaction. Percentages subtract a 12,000-token baseline. Cumulative usage appears in `/status`.
 - **Cache efficiency** divides cached input tokens by all input tokens over the session or the current run, including tool continuations and steering. While idle, the round field shows the last run. Counters survive recovery, model changes and compaction. New sessions and forks start fresh. Incomplete data or no input shows `unknown`. A reported zero shows `0.0%`.
+
+## Tool groups
+
+Set the root string `disabled_tool_groups = "terminal, mcp"` in the user `config.toml` to turn off the listed groups. Omit it or use an empty string to enable every group globally. Only the user file and the current session participate. Run `/tools` for this host's keys or see [tool groups](tool-groups.md) for inheritance and availability.
 
 ## Tool deadlines
 
@@ -146,10 +155,13 @@ Add `directory` or `git_branch` to the list or use `[]` to hide the left fields.
 | `tools.parallel` | Concurrent independent reads |
 | `tools.task_concurrency` and `tools.task_wait_seconds` | Number of child tasks and one wait interval. Children continue after a wait expires. |
 | `tools.output_bytes` | Output page size. Use `read_output` for the rest, even after reopening the session. |
-| `tools.exec_command.buffer_bytes` | Tail retained in a command snapshot. Polling still collects unread output. |
+| `tools.bash.timeout_seconds` | Default command deadline in seconds, from 1 to 86400. The `bash` argument `timeout` overrides it. Omit for no separate command deadline. |
+| `tools.bash.buffer_bytes` | Bytes of already-read process output retained after polling. Zero or omission retains 1 MiB. Unread output remains available. |
 | `tui.input_bytes` | Local submission size. Rejected drafts remain editable. |
 
-See [background commands](usage.md#background-commands) for separate yield and runtime settings. Explicit command arguments take precedence.
+`tools.timeouts.bash` overrides `tools.default_timeout_seconds` for the entire tool call. The earlier of the tool and command deadlines applies. [Interactive terminals](usage.md#background-commands) run separately.
+
+When upgrading, move `timeout_seconds` and `buffer_bytes` from `[tools.exec_command]` to `[tools.bash]`. Remove `yield_seconds` and rename `tools.timeouts.exec_command` to `tools.timeouts.bash`. The old section and the yield setting fail configuration validation. Use the current MCP identifier for each named timeout.
 
 ## Web search and fetch
 
@@ -167,6 +179,8 @@ Choose `deepseek` with a key environment variable (default endpoint `https://api
 ## MCP servers
 
 Set `enabled` on each `[mcp_servers.<name>]` entry. Code supports stdio and HTTP transports, headers, environment variables and separate connection and tool deadlines. Use `[acp_agents]` for external ACP roles.
+
+A positive `tool_timeout_sec` on a server applies to every call to that server, including calls by subagents. Otherwise Code uses the tool's [Code Mode identifier](../../pkg/codemode/README.md) in `tools.timeouts`, falling back to `tools.default_timeout_seconds`. Keep the original server name in `[mcp_servers.<name>]` even when its script identifier contains a hash.
 
 Leave `protocol_version` empty for automatic negotiation. To pin a version for a single launch of an existing `auv` server, use `clara-code -c 'mcp_servers.auv.protocol_version="2025-03-26"'`. This starts the handshake with `initialize`. [Diagnose startup](usage.md#mcp-connections)
 

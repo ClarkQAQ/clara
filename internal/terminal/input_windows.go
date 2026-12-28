@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"runtime"
+	"sync/atomic"
 	"time"
 	"unicode/utf16"
 	"unsafe"
@@ -67,7 +68,7 @@ func takeConsoleText(data []uint16, final bool) (string, []uint16) {
 	return text, data[:len(data)-count]
 }
 
-func readInput(ctx context.Context, file *os.File, keys chan<- key, failure chan<- error, resizes chan<- os.Signal) {
+func readInput(ctx context.Context, file *os.File, keys chan<- key, failure chan<- error, resizes chan<- os.Signal, raw *atomic.Bool) {
 	defer close(keys)
 	type chunk struct {
 		data []byte
@@ -167,7 +168,7 @@ func readInput(ctx context.Context, file *os.File, keys chan<- key, failure chan
 		}
 	}()
 
-	var parser decoder
+	parser := decoder{raw: raw}
 	emit := func(input key) {
 		select {
 		case keys <- input:

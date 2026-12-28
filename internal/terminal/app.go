@@ -9,6 +9,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"clara/pkg/core"
@@ -63,10 +64,9 @@ type app struct {
 	question             *questionForm
 	questionForms        map[string]*questionForm
 	retryAnswer          *questionForm
-	backgroundEvents     <-chan struct{}
-	savedCommandStarts   map[string]time.Time
-	stopTerminalResults  chan error
-	stoppingTerminals    bool
+	window               *terminalPane
+	windowUpdates        <-chan windowUpdate
+	windowRaw            atomic.Bool
 	attachments          []session.Attachment
 	submittedAttachments []session.Attachment
 	pendingDraft         editor
@@ -182,7 +182,7 @@ func Run(ctx context.Context, options Options) (err error) {
 	inputDone := make(chan struct{})
 	go func() {
 		defer close(inputDone)
-		readInput(ctx, in, keys, inputErr, resizes)
+		readInput(ctx, in, keys, inputErr, resizes, &a.windowRaw)
 	}()
 	defer func() {
 		cancel()
@@ -209,7 +209,9 @@ func Run(ctx context.Context, options Options) (err error) {
 					return nil
 				}
 			}
-			if a.setup != nil {
+			if a.window != nil {
+				a.windowKey(input)
+			} else if a.setup != nil {
 				if a.handleSetup(input) {
 					return nil
 				}
@@ -227,20 +229,9 @@ func Run(ctx context.Context, options Options) (err error) {
 		case result := <-a.attachmentResults:
 			a.acceptAttachments(result)
 			a.dirty = true
-		case <-a.backgroundEvents:
-			a.syncBackground()
-			a.dirty = true
-		case err := <-a.stopTerminalResults:
-			a.stopTerminalResults = nil
-			a.stoppingTerminals = false
-			if err != nil {
-				a.notice(err)
-			} else {
-				a.flushStream()
-				a.view.message("notice", "Background terminal stop completed")
-			}
-			a.syncBackground()
-			a.dirty = true
+		case update := <-a.windowUpdates:
+			a.windowUpdates = nil
+			a.acceptWindow(update)
 		case event := <-a.events:
 			a.onRunEvent(event)
 			a.dirty = true
@@ -306,6 +297,7 @@ func Run(ctx context.Context, options Options) (err error) {
 			a.dirty = true
 		case <-ticks.C:
 			now := time.Now()
+			a.pollWindow(now)
 			if (a.run != nil || a.op != nil || len(a.toolGroup) > 0) && a.question == nil && now.Sub(a.lastAnimation) >= a.animationInterval() {
 				a.lastAnimation = now
 				a.dirty = true
@@ -414,9 +406,7 @@ func (a *app) install(result operationResult) error {
 	a.host = a.conv.Host
 	a.host.Config = a.conv.CurrentConfig()
 	a.configureUI()
-	a.backgroundEvents = a.conv.BackgroundUpdates()
-	a.stopTerminalResults = nil
-	a.stoppingTerminals = false
+	a.windowUpdates = nil
 	a.toolGroup = nil
 	a.branch = a.space.Branch(a.ctx)
 	a.historyAt = -1
@@ -496,7 +486,6 @@ func (a *app) install(result operationResult) error {
 	if a.host.Config.CloudError != nil {
 		a.notice(a.host.Config.CloudError)
 	}
-	a.syncBackground()
 	a.editor.insert(a.operationDraft.text)
 	a.operationDraft.replace("")
 	a.question, a.retryAnswer, a.questionForms = nil, nil, nil
@@ -927,6 +916,9 @@ func (a *app) draw() error {
 		}
 		a.committedRows = nil
 		a.reflow = false
+	}
+	if a.window != nil {
+		return p.frame(a.windowLayout())
 	}
 	pane := a.pane()
 	height := p.contentHeight()
