@@ -104,3 +104,40 @@ func TestStreamResetReplacesOnlySupersededText(t *testing.T) {
 		t.Fatalf("missing final attempt or failure: %+v", turn)
 	}
 }
+
+func TestEditActivityShowsCurrentAndHistoricalPaths(t *testing.T) {
+	for input, want := range map[string]string{`{"path":"main.go","edits":[{"oldText":"old","newText":"new"}]}`: "main.go", `{"input":"[/legacy.go#1234]\n..."}`: "[/legacy.go#1234]"} {
+		got := NewToolActivity(model.ToolCallContent{ToolName: "edit", Input: input}, time.Now())
+		if got.Title != "Edit" || got.Detail != want {
+			t.Fatalf("edit activity: %+v", got)
+		}
+	}
+}
+
+func TestPublicThoughtCountAndStreamReset(t *testing.T) {
+	turn := Turn{ID: "run"}
+	at := time.Now()
+	emit := func(kind string, summary ...string) {
+		data, err := json.Marshal(model.StreamPart{Delta: "raw delta", ProviderMetadata: model.ProviderMetadata{ReasoningSummary: summary}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		turn.collect([]core.Event{{Sequence: turn.Cursor + 1, RunID: turn.ID, At: at, Kind: kind, Data: data}})
+	}
+	emit("reasoning_end")
+	emit("reasoning_end", "First summary")
+	emit("reasoning_end", "Second summary")
+	if len(turn.Cells) != 1 || turn.Cells[0].Text != "First summary" || turn.Cells[0].Kind != ThoughtKind || !turn.Cells[0].ThoughtAt.Equal(at) {
+		t.Fatalf("invalid thought step: %+v", turn.Cells)
+	}
+	emit("model.stream_reset")
+	if len(turn.Cells) != 0 || turn.Bytes != 0 {
+		t.Fatal("failed attempt left a thought step")
+	}
+	emit("reasoning_end", "Replacement")
+	emit("step.completed")
+	emit("reasoning_end", "Follow-up")
+	if len(turn.Cells) != 2 || turn.Cells[0].Text != "Replacement" || turn.Cells[1].Text != "Follow-up" {
+		t.Fatal("thought steps merged across responses")
+	}
+}

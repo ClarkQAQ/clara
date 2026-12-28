@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"clara/pkg/appwire"
+	"clara/pkg/core"
 )
 
 func (m Meta) Selection() appwire.Selection {
@@ -47,6 +48,8 @@ func (d *sessionData) recordSentSelection() {
 func sentModelChanges(changes []appwire.ModelChange, count int) []appwire.ModelChange {
 	result := changes[:0]
 	for _, change := range changes {
+		change.Previous.RuntimeMode = core.NormalizeRuntime(change.Previous.RuntimeMode)
+		change.Current.RuntimeMode = core.NormalizeRuntime(change.Current.RuntimeMode)
 		if change.TurnID == "" && (change.AfterTurn == 0 || change.AfterTurn >= count) {
 			continue
 		}

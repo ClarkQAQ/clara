@@ -14,6 +14,7 @@ import (
 	ent "clara/ent/code"
 	entsession "clara/ent/code/session"
 	"clara/internal/filelock"
+	"clara/pkg/core"
 	"clara/pkg/util/errs"
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
@@ -139,6 +140,7 @@ func decodeMeta(body []byte) (Meta, error) {
 		return meta, errors.New("session metadata exceeds the size limit")
 	}
 	err := json.Unmarshal(body, &meta)
+	meta.RuntimeMode = core.NormalizeRuntime(meta.RuntimeMode)
 	return meta, err
 }
 

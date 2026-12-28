@@ -6,29 +6,41 @@ import (
 	"strings"
 	"time"
 
+	"clara/pkg/core"
 	"clara/pkg/model"
+	"clara/pkg/tool"
 )
 
 type ToolActivity struct {
-	Owner           string    `json:"owner,omitempty"`
-	Interaction     string    `json:"interaction,omitempty"`
-	Input           string    `json:"input,omitempty"`
-	CommandRevision uint64    `json:"command_revision,omitempty"`
-	ID              string    `json:"id,omitempty"`
-	CallID          string    `json:"call_id"`
-	Name            string    `json:"name"`
-	Arguments       string    `json:"arguments,omitempty"`
-	Title           string    `json:"title"`
-	Detail          string    `json:"detail,omitempty"`
-	Status          string    `json:"status"`
-	Started         time.Time `json:"started"`
-	Finished        time.Time `json:"finished,omitempty"`
-	SessionID       string    `json:"session_id,omitempty"`
-	ExitCode        *int      `json:"exit_code,omitempty"`
-	DurationMS      int64     `json:"duration_ms,omitempty"`
-	Output          string    `json:"output,omitempty"`
-	Omitted         int       `json:"omitted,omitempty"`
-	Error           string    `json:"error,omitempty"`
+	Group             string    `json:"group,omitempty"`
+	ParentToolCallID  string    `json:"parent_tool_call_id,omitempty"`
+	ScriptID          string    `json:"script_id,omitempty"`
+	CallCount         int       `json:"call_count,omitempty"`
+	OutputRef         string    `json:"output_ref,omitempty"`
+	OutputBytes       int64     `json:"output_bytes,omitempty"`
+	OutputKnown       bool      `json:"output_known,omitempty"`
+	OutputIncomplete  bool      `json:"output_incomplete,omitempty"`
+	OutputSaveError   string    `json:"output_save_error,omitempty"`
+	OutputStreamError string    `json:"output_stream_error,omitempty"`
+	Owner             string    `json:"owner,omitempty"`
+	Interaction       string    `json:"interaction,omitempty"`
+	Input             string    `json:"input,omitempty"`
+	CommandRevision   uint64    `json:"command_revision,omitempty"`
+	ID                string    `json:"id,omitempty"`
+	CallID            string    `json:"call_id"`
+	Name              string    `json:"name"`
+	Arguments         string    `json:"arguments,omitempty"`
+	Title             string    `json:"title"`
+	Detail            string    `json:"detail,omitempty"`
+	Status            string    `json:"status"`
+	Started           time.Time `json:"started"`
+	Finished          time.Time `json:"finished,omitempty"`
+	SessionID         string    `json:"session_id,omitempty"`
+	ExitCode          *int      `json:"exit_code,omitempty"`
+	DurationMS        int64     `json:"duration_ms,omitempty"`
+	Output            string    `json:"output,omitempty"`
+	Omitted           int       `json:"omitted,omitempty"`
+	Error             string    `json:"error,omitempty"`
 }
 
 type CommandOutcome struct {
@@ -53,14 +65,25 @@ type RetryStatus struct {
 }
 
 func NewToolActivity(call model.ToolCallContent, now time.Time) ToolActivity {
-	activity := ToolActivity{CallID: call.ToolCallID, Name: call.ToolName, Arguments: excerpt(call.Input, 16<<10), Status: "running", Started: now}
+	activity := ToolActivity{Group: core.ToolGroup(call.ToolName), CallID: call.ToolCallID, ParentToolCallID: call.ParentToolCallID, ScriptID: call.ScriptID, Name: call.ToolName, Arguments: excerpt(call.Input, 16<<10), Status: "running", Started: now}
 	var args struct {
 		Command, Path, Query, Pattern, Input, Name, From, To string
 	}
 	_ = json.Unmarshal([]byte(call.Input), &args)
 	switch call.ToolName {
-	case "exec_command":
+	case "exec_command", "bash":
 		activity.Title, activity.Detail = "Bash", args.Command
+	case "codemode":
+		activity.Title = "Code Mode"
+	case "clara__terminal__open", "clara__terminal__read", "clara__terminal__send", "clara__terminal__capture", "clara__terminal__close", "clara__terminal__list":
+		var terminal struct{ Window any }
+		_ = json.Unmarshal([]byte(call.Input), &terminal)
+		activity.Title = "Terminal " + strings.TrimPrefix(call.ToolName, "clara__terminal__")
+		if terminal.Window != nil {
+			activity.Detail = fmt.Sprint(terminal.Window)
+		} else {
+			activity.Detail = args.Name
+		}
 	case "write_stdin":
 		activity.Title = "Background terminal"
 	case "read", "document_read", "image_view":
@@ -69,8 +92,10 @@ func NewToolActivity(call model.ToolCallContent, now time.Time) ToolActivity {
 		activity.Title = "Search"
 		activity.Detail = strings.TrimSpace(strings.Join([]string{args.Query, args.Pattern, args.Path}, " "))
 	case "edit":
-		activity.Title = "Edit"
-		activity.Detail, _, _ = strings.Cut(args.Input, "\n")
+		activity.Title, activity.Detail = "Edit", args.Path
+		if activity.Detail == "" {
+			activity.Detail, _, _ = strings.Cut(args.Input, "\n")
+		}
 	case "move", "copy":
 		activity.Title = strings.ToUpper(call.ToolName[:1]) + call.ToolName[1:]
 		activity.Detail = strings.TrimSpace(args.From + " → " + args.To)
@@ -153,6 +178,31 @@ func (t ToolActivity) WithResult(result model.ToolResultContent, now time.Time) 
 		if failure.Error != nil {
 			t.Error = excerpt(failure.Error.Error(), 1000)
 		}
+	}
+	if detail := tool.BashOutputDetails(result.ClientMetadata); detail != nil {
+		t.OutputRef, t.OutputBytes, t.OutputKnown = detail.Ref, detail.Bytes, true
+		t.OutputIncomplete, t.OutputSaveError = detail.Incomplete, detail.SaveError
+		t.OutputStreamError = detail.StreamError
+		t.ExitCode = &detail.ExitCode
+		if t.Output == "" || detail.StreamError != "" {
+			text := output
+			if failure, ok := model.AsToolResultOutputType[model.ToolResultOutputContentError](result.Result); ok && failure.Error != nil {
+				text = failure.Error.Error()
+			}
+			_, body, _ := strings.Cut(text, "\n")
+			t.Output = CommandPreview(body)
+		}
+		switch {
+		case detail.TimedOut:
+			t.Status, t.Error = "failed", "Command timed out"
+		case detail.Cancelled:
+			t.Status, t.Error = "cancelled", "Command stopped"
+		case detail.Incomplete:
+			t.Status = "failed"
+		case detail.ExitCode != 0:
+			t.Status, t.Error = "failed", fmt.Sprintf("exit %d", detail.ExitCode)
+		}
+		return t
 	}
 	var metadata struct {
 		Command *CommandOutcome `json:"clara_command"`

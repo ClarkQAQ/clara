@@ -86,8 +86,16 @@ func (c *turnChanges) recordInput(home string, data *sessionData, turn *Turn, in
 			turn.Prompt = "[attachment]"
 		}
 	} else {
+		start := len(turn.Cells)
 		turn.append("user", display)
 		turn.appendAttachments(attachments)
+		if meta := input.Metadata; meta != nil && meta.SubmissionID != "" {
+			for i := start; i < len(turn.Cells); i++ {
+				turn.Cells[i].SubmissionID = meta.SubmissionID
+				turn.Cells[i].SubmissionMode = meta.SubmissionMode
+				turn.Cells[i].InputTurnID = meta.TurnID
+			}
+		}
 	}
 	return nil
 }

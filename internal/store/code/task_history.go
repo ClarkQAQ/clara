@@ -3,11 +3,13 @@ package code
 import (
 	"context"
 	"encoding/json"
+	"strings"
 
 	ent "clara/ent/code"
 	"clara/ent/code/sessionturn"
 	"clara/ent/code/taskrecord"
 	"clara/pkg/appwire"
+	"clara/pkg/core"
 	"clara/pkg/tool"
 	"clara/pkg/util/errs"
 	entsql "entgo.io/ent/dialect/sql"
@@ -82,6 +84,48 @@ func readTaskHistory(ctx context.Context, db *ent.Client, req appwire.Request, a
 		return appwire.TaskPage{}, err
 	}
 	return appwire.TaskHistory(rows, req.TaskAfter > 0, func(row *ent.TaskRecord) appwire.TaskRecord {
-		return appwire.TaskRecord{Sequence: row.ID, Text: row.Body}
+		return appwire.TaskRecord{Sequence: row.ID, Text: taskEventText(row.Body)}
 	}), nil
+}
+
+func taskEventText(body string) string {
+	if !strings.Contains(body, `"runtime_mode":"ultra"`) {
+		return body
+	}
+	var event map[string]json.RawMessage
+	if json.Unmarshal([]byte(body), &event) != nil || string(event["runtime_mode"]) != `"ultra"` {
+		return body
+	}
+	event["runtime_mode"], _ = json.Marshal(core.Swarm)
+	updated, err := json.Marshal(event)
+	if err != nil {
+		return body
+	}
+	return string(updated)
+}
+
+func (t *Turn) normalizeRuntime() {
+	t.RuntimeMode = core.NormalizeRuntime(t.RuntimeMode)
+	for i, cell := range t.Cells {
+		if cell.Kind == "team" {
+			t.Cells[i].Text = taskEventText(cell.Text)
+		}
+	}
+}
+
+// SubagentReceipt looks up the latest delivery marker or result of this turn.
+func (s *Store) SubagentReceipt(ctx context.Context, callID string) (tool.TaskEvent, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.db == nil || s.data.Active == nil {
+		return tool.TaskEvent{}, errs.ErrNotFound
+	}
+	body, err := s.db.TaskRecord.Query().Where(taskrecord.TurnIDEQ(s.data.Active.ID), taskrecord.BodyHasPrefix(tool.SubagentRecordPrefix(callID))).
+		Order(ent.Desc(taskrecord.FieldID)).Select(taskrecord.FieldBody).First(ctx)
+	if err != nil {
+		return tool.TaskEvent{}, err
+	}
+	var e tool.TaskEvent
+	err = json.Unmarshal([]byte(body.Body), &e)
+	return e, err
 }

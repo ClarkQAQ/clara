@@ -1,8 +1,11 @@
 // Package appwire defines the Clara Code ACP extensions and the device protocol.
 package appwire
 
+import "encoding/json"
+
 const (
 	Version               = 1
+	ExecutionCapability   = Namespace + "executionSteps"
 	Namespace             = "dev.claracode/"
 	Prefix                = "_" + Namespace
 	Capability            = Namespace + "extensions"
@@ -121,23 +124,39 @@ type TurnImages struct {
 }
 
 type Activity struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Title    string `json:"title"`
-	Detail   string `json:"detail"`
-	Args     string `json:"args"`
-	Output   string `json:"output"`
-	Error    string `json:"error"`
-	Status   string `json:"status"`
-	Omitted  int    `json:"omitted"`
-	ExitCode *int   `json:"exitCode,omitempty"`
+	Group             string `json:"group,omitempty"`
+	CallID            string `json:"callId,omitempty"`
+	ParentToolCallID  string `json:"parentToolCallId,omitempty"`
+	ScriptID          string `json:"scriptId,omitempty"`
+	CallCount         int    `json:"callCount,omitempty"`
+	StartedAt         int64  `json:"startedAt,omitempty"`
+	FinishedAt        int64  `json:"finishedAt,omitempty"`
+	DurationMS        int64  `json:"durationMs,omitempty"`
+	OutputKnown       bool   `json:"outputKnown,omitempty"`
+	OutputBytes       int64  `json:"outputBytes,omitempty"`
+	OutputIncomplete  bool   `json:"outputIncomplete,omitempty"`
+	OutputSaveError   string `json:"outputSaveError,omitempty"`
+	OutputStreamError string `json:"outputStreamError,omitempty"`
+	ID                string `json:"id"`
+	Name              string `json:"name"`
+	Title             string `json:"title"`
+	Detail            string `json:"detail"`
+	Args              string `json:"args"`
+	Output            string `json:"output"`
+	Error             string `json:"error"`
+	Status            string `json:"status"`
+	Omitted           int    `json:"omitted"`
+	ExitCode          *int   `json:"exitCode,omitempty"`
 }
 
 type Cell struct {
-	Kind        string       `json:"kind"`
-	Text        string       `json:"text"`
-	Attachments []Attachment `json:"attachments,omitempty"`
-	Tool        *Activity    `json:"tool,omitempty"`
+	SubmissionID   string       `json:"submissionId,omitempty"`
+	SubmissionMode string       `json:"submissionMode,omitempty"`
+	InputTurnID    string       `json:"inputTurnId,omitempty"`
+	Kind           string       `json:"kind"`
+	Text           string       `json:"text"`
+	Attachments    []Attachment `json:"attachments,omitempty"`
+	Tool           *Activity    `json:"tool,omitempty"`
 }
 
 type Turn struct {
@@ -151,7 +170,34 @@ type Turn struct {
 	DurationMS  *int64       `json:"durationMs,omitempty"`
 }
 
+type CommandOutput struct {
+	Offset     int    `json:"offset"`
+	NextOffset int    `json:"nextOffset"`
+	Bytes      int    `json:"bytes"`
+	Text       string `json:"text"`
+	Running    bool   `json:"running"`
+	Incomplete bool   `json:"incomplete"`
+}
+
+type QueuedInput struct {
+	ID          string       `json:"id"`
+	Sequence    uint64       `json:"sequence"`
+	Mode        string       `json:"mode"`
+	Text        string       `json:"text"`
+	QuestionID  string       `json:"questionId,omitempty"`
+	Attachments []Attachment `json:"attachments,omitempty"`
+}
+
+type InputQueue struct {
+	Version   uint64        `json:"version"`
+	Pending   []QueuedInput `json:"pending,omitempty"`
+	Returned  []QueuedInput `json:"returned,omitempty"`
+	Withdrawn *QueuedInput  `json:"withdrawn,omitempty"`
+}
+
 type History struct {
+	Queue          *InputQueue     `json:"queue,omitempty"`
+	ExpandSteps    *bool           `json:"expandSteps,omitempty"`
 	Pending        *PendingSummary `json:"pending,omitempty"`
 	AttachmentRead bool            `json:"attachmentRead,omitempty"`
 	ActiveImages   *TurnImages     `json:"activeImages,omitempty"`
@@ -204,21 +250,41 @@ type DiffPage struct {
 
 // Request contains the parameters shared by the Clara ACP extension methods.
 type Request struct {
-	Question    *QuestionSubmission `json:"question,omitempty"`
-	TaskID      string              `json:"taskId,omitempty"`
-	TaskBefore  int64               `json:"taskBefore,omitempty"`
-	TaskAfter   int64               `json:"taskAfter,omitempty"`
-	Search      SearchQuery         `json:"search,omitzero"`
-	Message     MessageQuery        `json:"message,omitzero"`
-	Cwd         string              `json:"cwd,omitempty"`
-	SessionID   string              `json:"sessionId,omitempty"`
-	RunID       string              `json:"runId,omitempty"`
-	PlanMode    *bool               `json:"planMode,omitempty"`
-	Before      int                 `json:"before,omitempty"`
-	Text        string              `json:"text,omitempty"`
-	Kind        string              `json:"kind,omitempty"`
-	Path        string              `json:"path,omitempty"`
-	Offset      int                 `json:"offset,omitempty"`
-	Setup       Setup               `json:"setup,omitzero"`
-	Attachments []Attachment        `json:"attachments,omitempty"`
+	SubmissionID string              `json:"submissionId,omitempty"`
+	QueueVersion uint64              `json:"queueVersion,omitempty"`
+	FollowUp     bool                `json:"followUp,omitempty"`
+	CallID       string              `json:"callId,omitempty"`
+	ToolGroup    *ToolGroupChange    `json:"toolGroup,omitempty"`
+	Terminal     json.RawMessage     `json:"terminal,omitempty"`
+	Actor        string              `json:"actor,omitempty"`
+	Question     *QuestionSubmission `json:"question,omitempty"`
+	TaskID       string              `json:"taskId,omitempty"`
+	TaskBefore   int64               `json:"taskBefore,omitempty"`
+	TaskAfter    int64               `json:"taskAfter,omitempty"`
+	Search       SearchQuery         `json:"search,omitzero"`
+	Message      MessageQuery        `json:"message,omitzero"`
+	Cwd          string              `json:"cwd,omitempty"`
+	SessionID    string              `json:"sessionId,omitempty"`
+	RunID        string              `json:"runId,omitempty"`
+	PlanMode     *bool               `json:"planMode,omitempty"`
+	Before       int                 `json:"before,omitempty"`
+	Text         string              `json:"text,omitempty"`
+	Kind         string              `json:"kind,omitempty"`
+	Path         string              `json:"path,omitempty"`
+	Offset       int                 `json:"offset,omitempty"`
+	Setup        Setup               `json:"setup,omitzero"`
+	Attachments  []Attachment        `json:"attachments,omitempty"`
+}
+
+// A missing Enabled value resets a session group to its current global default.
+type ToolGroupChange struct {
+	Scope   string `json:"scope"`
+	Name    string `json:"name"`
+	Enabled *bool  `json:"enabled,omitempty"`
+}
+
+type ToolGroupSettings struct {
+	Global    map[string]bool `json:"global"`
+	Session   map[string]bool `json:"session"`
+	Effective map[string]bool `json:"effective"`
 }

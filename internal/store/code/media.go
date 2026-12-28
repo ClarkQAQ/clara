@@ -274,6 +274,11 @@ func (s *Store) SetPendingSelection(sel appwire.Selection) {
 	s.data.Meta.PlanModelDefault = sel.PlanModelDefault
 }
 
+// InputAttachments restores the attachments of an undelivered draft.
+func (s *Store) InputAttachments(message model.Message) ([]Attachment, error) {
+	return attachmentsFrom(s.home, message)
+}
+
 func attachmentsFrom(home string, message model.Message) ([]Attachment, error) {
 	var out []Attachment
 	for _, part := range message.Content {

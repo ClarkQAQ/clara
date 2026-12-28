@@ -76,3 +76,17 @@ func (s *Store) InterruptCommands() error {
 	}
 	return s.commit(next)
 }
+
+func (s *Store) TerminalState() []byte {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.data.Terminals
+}
+
+func (s *Store) SaveTerminals(data []byte) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next := s.data
+	next.Terminals = data
+	return s.commit(next)
+}

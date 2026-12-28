@@ -28,6 +28,40 @@ func TestLegacyModelChangesBetweenPrompts(t *testing.T) {
 	}
 }
 
+func TestStoredRuntimeSelectionUpgradesAcrossHistoryAndResume(t *testing.T) {
+	ctx, home := t.Context(), t.TempDir()
+	store := New(home, Meta{Project: "/project", Model: "a", Effort: "ultra", RuntimeMode: "ultra"})
+	state := core.State{ID: "session_legacy_mode", ActiveRun: "run_old", Revision: 1, Messages: []model.Message{model.NewUserMessage("First")}}
+	if err := store.Save(ctx, state); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	resumed, err := Open(home, state.ID, "/project")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resumed.Close()
+	if meta := resumed.Meta(); meta.RuntimeMode != core.Swarm || meta.Effort != "ultra" || resumed.data.LastSent.RuntimeMode != core.Swarm || resumed.ActiveTurn().RuntimeMode != core.Swarm {
+		t.Fatalf("legacy mode in resumed selection: %+v", meta.Selection())
+	}
+	changes := sentModelChanges([]appwire.ModelChange{{
+		AfterTurn: 1, Previous: appwire.Selection{RuntimeMode: "ultra"}, Current: appwire.Selection{RuntimeMode: core.Swarm},
+	}}, 2)
+	if len(changes) != 0 {
+		t.Fatalf("migration created a false reasoning change: %+v", changes)
+	}
+	const record = `{"runtime_mode":"ultra","model":"ultra","text":"ultra","payload":{"runtime_mode":"ultra"}}`
+	turn := Turn{RuntimeMode: "ultra", Cells: []Cell{{Kind: "team", Text: record}, {Kind: "user", Text: record}}}
+	turn.normalizeRuntime()
+	var event map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(turn.Cells[0].Text), &event); err != nil || string(event["runtime_mode"]) != `"swarm"` ||
+		string(event["model"]) != `"ultra"` || string(event["payload"]) != `{"runtime_mode":"ultra"}` || turn.Cells[1].Text != record {
+		t.Fatalf("incorrect task metadata upgrade: %+v", turn.Cells)
+	}
+}
+
 func TestModelChangesFollowTurnsAndForks(t *testing.T) {
 	ctx, home := t.Context(), t.TempDir()
 	store := New(home, Meta{Project: "/project", Model: "a"})
@@ -49,7 +83,7 @@ func TestModelChangesFollowTurnsAndForks(t *testing.T) {
 		save()
 	}
 	save()
-	if err := store.SetRuntimeMode("ultra"); err != nil {
+	if err := store.SetRuntimeMode("swarm"); err != nil {
 		t.Fatal(err)
 	}
 	send("run_first", "First")
@@ -80,7 +114,7 @@ func TestModelChangesFollowTurnsAndForks(t *testing.T) {
 	send("run_third", "Third")
 	changes := store.ModelChanges()
 	if len(changes) != 1 || changes[0].AfterTurn != 1 || changes[0].TurnID != "run_second" ||
-		changes[0].Previous.RuntimeMode != "ultra" || changes[0].Current.Effort != "max" ||
+		changes[0].Previous.RuntimeMode != "swarm" || changes[0].Current.Effort != "max" ||
 		changes[0].Current.PlanEffort != "low" || changes[0].Current.Model != "b" {
 		t.Fatalf("unexpected model changes: %+v", changes)
 	}

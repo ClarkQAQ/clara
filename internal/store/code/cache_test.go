@@ -3,6 +3,7 @@ package code
 import (
 	"encoding/json"
 	"math"
+	"reflect"
 	"testing"
 
 	"clara/pkg/core"
@@ -45,7 +46,7 @@ func TestCacheUsageAggregatesWeightedRoundsAndResumes(t *testing.T) {
 	}
 	before := meta
 	collectUsage(&meta, first)
-	if meta != before {
+	if !reflect.DeepEqual(meta, before) {
 		t.Fatal("replayed events counted twice")
 	}
 	collectUsage(&meta, []core.Event{{Sequence: 4, RunID: "run_two", Kind: "run.started"}})

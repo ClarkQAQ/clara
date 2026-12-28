@@ -13,6 +13,7 @@ import (
 
 const (
 	ContextCompactedKind   = "context.compacted"
+	ThoughtKind            = "thought"
 	ChecklistKind          = "plan.updated"
 	maxDisplayCells        = 4096
 	maxDisplayBytes        = 1 << 20
@@ -127,6 +128,16 @@ func (t *Turn) collect(events []core.Event) string {
 			if cell := t.append(ContextCompactedKind, "Context compacted"); cell != nil {
 				cell.Compaction = &compaction
 			}
+		case "reasoning_end":
+			var part model.StreamPart
+			if !t.Staged && json.Unmarshal(event.Data, &part) == nil &&
+				!slices.ContainsFunc(t.StreamedCells, func(i int) bool { return t.Cells[i].Kind == ThoughtKind }) {
+				summary := strings.TrimSpace(strings.Join(part.ProviderMetadata.ReasoningSummary, "\n"))
+				if cell := t.append(ThoughtKind, summary); cell != nil {
+					cell.ThoughtAt = event.At
+					t.StreamedCells = append(t.StreamedCells, len(t.Cells)-1)
+				}
+			}
 		case "text_delta":
 			var part model.StreamPart
 			if !t.Staged && partial.Len() < 256<<10 && json.Unmarshal(event.Data, &part) == nil {
@@ -218,7 +229,7 @@ func (t *Turn) discardStreamedCells() {
 	for i, cell := range t.Cells {
 		if len(t.StreamedCells) > 0 && i == t.StreamedCells[0] {
 			t.StreamedCells = t.StreamedCells[1:]
-			if cell.Kind == "assistant" {
+			if cell.Kind == "assistant" || cell.Kind == ThoughtKind {
 				t.Bytes -= len(cell.Text)
 				continue
 			}
@@ -274,7 +285,7 @@ func ToolOutput(result model.ToolResultContent) Cell {
 			}
 		}
 	}
-	if result.ToolName == "exec_command" || result.ToolName == "write_stdin" || result.ToolName == "edit" || result.ToolName == "write" || result.ToolName == "remove" || result.ToolName == "move" || result.ToolName == "copy" {
+	if result.ToolName == "bash" || result.ToolName == "exec_command" || result.ToolName == "write_stdin" || result.ToolName == "edit" || result.ToolName == "write" || result.ToolName == "remove" || result.ToolName == "move" || result.ToolName == "copy" {
 		if text, ok := model.AsToolResultOutputType[model.ToolResultOutputContentText](result.Result); ok {
 			lines := strings.SplitN(excerpt(strings.TrimSpace(text.Text), 1200), "\n", 9)
 			if len(lines) == 9 {
@@ -352,10 +363,7 @@ func (t *Turn) upsertTool(activity ToolActivity) {
 			return
 		}
 	}
-	if len(t.Cells) >= maxDisplayCells || t.Bytes >= maxDisplayBytes {
-		t.markTruncated()
-		return
-	}
+	// Keep the call identity and output reference independently of display previews.
 	activity = activity.Bounded(max(512, maxDisplayBytes-t.Bytes))
 	t.Cells = append(t.Cells, Cell{Kind: "tool", Tool: &activity})
 	t.Bytes += activity.DisplayBytes()
@@ -368,6 +376,7 @@ func (t *Turn) finishTools(status string, at time.Time) {
 		}
 		activity := *cell.Tool
 		activity.Status = status
+		activity.OutputIncomplete = activity.Name == "bash"
 		activity.Finished = at
 		activity.DurationMS = max(0, at.Sub(activity.Started).Milliseconds())
 		if activity.Error == "" {

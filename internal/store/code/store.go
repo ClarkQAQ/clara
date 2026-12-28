@@ -44,10 +44,11 @@ var (
 )
 
 type Meta struct {
-	Cloud                                 bool   `json:",omitempty"`
-	RuntimeMode                           string `json:",omitempty"`
-	PathMode                              int    `json:",omitempty"`
-	LegacyPathContext                     bool   `json:",omitempty"`
+	ToolGroups                            core.ToolGroups `json:",omitempty"`
+	Cloud                                 bool            `json:",omitempty"`
+	RuntimeMode                           string          `json:",omitempty"`
+	PathMode                              int             `json:",omitempty"`
+	LegacyPathContext                     bool            `json:",omitempty"`
 	ID, Project, Cwd, Parent, FirstPrompt string
 	Model, Effort                         string
 	Provider                              string                  `json:",omitempty"`
@@ -83,6 +84,10 @@ type CompactionMarker struct {
 }
 
 type Cell struct {
+	ThoughtAt      time.Time `json:",omitzero"`
+	SubmissionID   string    `json:",omitempty"`
+	SubmissionMode string    `json:",omitempty"`
+	InputTurnID    string    `json:",omitempty"`
 	Kind, Text     string
 	QuestionItemID string          `json:",omitempty"`
 	Attachments    []Attachment    `json:",omitempty"`
@@ -119,6 +124,7 @@ type Turn struct {
 }
 
 type checkpoint struct {
+	Terminals        json.RawMessage   `json:",omitempty"`
 	LastSent         appwire.Selection `json:",omitzero"`
 	Questions        []PendingQuestion `json:",omitempty"`
 	SkippedQuestions map[string]bool   `json:",omitempty"`
@@ -235,6 +241,10 @@ func (s *Store) restore(ctx context.Context, sessionID, project string) error {
 			}
 		}
 	}
+	data.LastSent.RuntimeMode = core.NormalizeRuntime(data.LastSent.RuntimeMode)
+	if data.Active != nil {
+		data.Active.normalizeRuntime()
+	}
 	data.ModelChanges = sentModelChanges(data.ModelChanges, len(data.Turns))
 	data.rewriteModelChanges = len(data.ModelChanges) != len(row.ModelChanges)
 	if !data.Meta.PlanWorkflowInitialized && len(data.Turns) > 0 {
@@ -313,6 +323,9 @@ func (s *Store) Meta() Meta {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	meta := s.data.Meta
+	if meta.ToolGroups != nil {
+		meta.ToolGroups = meta.ToolGroups.With(nil)
+	}
 	if meta.Questions != nil {
 		meta.Questions = new(*meta.Questions)
 	}
@@ -432,7 +445,10 @@ func (s *Store) Save(ctx context.Context, state core.State) (err error) {
 		for at > len(before) && state.Messages[at-1].Role == modelapi.MessageRoleUser {
 			at--
 		}
-		if len(state.Inputs) > len(next.State.Inputs) {
+		if len(next.State.Queued) != 0 {
+			// A recovered queue precedes this new prompt in the same save.
+			at = len(before)
+		} else if len(state.Inputs) > len(next.State.Inputs) {
 			at = max(at, state.Inputs[len(state.Inputs)-1].At)
 		}
 		for ; at < len(state.Messages); at++ {
@@ -450,9 +466,14 @@ func (s *Store) Save(ctx context.Context, state core.State) (err error) {
 		changes.importActive(&turn)
 		changes.collectEvents(&turn, state.Events)
 		partial := turn.collect(state.Events)
-		if n := len(s.data.State.Queued); n < len(state.Queued) {
-			for _, queued := range state.Queued[n:] {
-				if err := changes.recordInput(s.home, &next, &turn, queued.Message, false, false); err != nil {
+		// Queue operations do not add transcript entries. A drain appends
+		// messages and removes their IDs in the same store revision.
+		if changes.started == nil && len(state.Queued) < len(next.State.Queued) && len(state.Messages) > len(next.State.Messages) {
+			for _, input := range state.Messages[len(next.State.Messages):] {
+				if input.Metadata == nil || input.Metadata.SubmissionID == "" {
+					continue
+				}
+				if err := changes.recordInput(s.home, &next, &turn, input, false, false); err != nil {
 					return err
 				}
 			}
@@ -635,6 +656,7 @@ func cloneState(state core.State) core.State {
 	state.ContextState = slices.Clone(state.ContextState)
 	state.Messages = slices.Clone(state.Messages)
 	state.Queued = slices.Clone(state.Queued)
+	state.Returned = slices.Clone(state.Returned)
 	state.Inputs = slices.Clone(state.Inputs)
 	state.Events = slices.Clone(state.Events)
 	state.Pending = slices.Clone(state.Pending)
@@ -894,6 +916,7 @@ func (s *Store) readTurn(ctx context.Context, turns *ent.TurnClient, runID strin
 		return turn, err
 	}
 	err = decodePayload(s.home, row.Transcript, maxTurn, &turn)
+	turn.normalizeRuntime()
 	return turn, err
 }
 
@@ -1110,5 +1133,18 @@ func (s *Store) MarkHostPaths() error {
 	next := s.data
 	next.Meta.PathMode = 2
 	next.Meta.LegacyPathContext = len(next.State.Messages) > 0 || len(next.Turns) > 0
+	return s.commit(next)
+}
+
+func (s *Store) SetToolGroup(name string, enabled *bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next := s.data
+	next.Meta.ToolGroups = next.Meta.ToolGroups.With(nil)
+	if enabled == nil {
+		delete(next.Meta.ToolGroups, name)
+	} else {
+		next.Meta.ToolGroups[name] = *enabled
+	}
 	return s.commit(next)
 }

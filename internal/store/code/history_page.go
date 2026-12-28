@@ -33,6 +33,7 @@ func HistoryTurn(ctx context.Context, home, id, runID string) (*Turn, error) {
 	if err := json.Unmarshal(row.Transcript, &turn); err != nil {
 		return nil, err
 	}
+	turn.normalizeRuntime()
 	return &turn, nil
 }
 
@@ -102,6 +103,7 @@ func HistoryPage(ctx context.Context, home, id string, before int) (HistoryMeta,
 		if err := json.Unmarshal(body, &turn); err != nil {
 			return meta, nil, 0, err
 		}
+		turn.normalizeRuntime()
 		meta.applyConvertedPlan(&turn, before-len(turns)-1)
 		turns = append(turns, turn)
 		total += len(body)
