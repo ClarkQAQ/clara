@@ -84,7 +84,7 @@ func (a ToolActivity) Code() string {
 		return ""
 	}
 	var in struct{ Code string }
-	if strings.HasPrefix(a.Arguments, "{") && json.Unmarshal([]byte(a.Arguments), &in) == nil {
+	if strings.HasPrefix(strings.TrimSpace(a.Arguments), "{") && json.Unmarshal([]byte(a.Arguments), &in) == nil {
 		return in.Code
 	}
 	return a.Arguments

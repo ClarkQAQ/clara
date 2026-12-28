@@ -101,6 +101,10 @@ func TestLiveCommandOutputAndHistory(t *testing.T) {
 						t.Fatalf("unlinked call %+v", child)
 					}
 				}
+				selected := session.DisplayToolActivity(host.Config.Home, *calls[1], true)
+				if selected.Name != "read" || strings.Count(selected.Output, "末尾🙂") != 1 || !strings.Contains(selected.Output, "offset=2") {
+					t.Fatal("read(limit) did not retain exactly the returned page")
+				}
 			} else if len(calls) != 1 {
 				t.Fatalf("got %d direct calls", len(calls))
 			}

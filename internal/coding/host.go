@@ -421,9 +421,12 @@ func (c *Conversation) call(mode prompt.Mode, review bool, tracked *planRun) cor
 			}
 		}
 		switch part.Type {
-		case modelapi.StreamPartTypeTextDelta, modelapi.StreamPartTypeFinish:
+		case modelapi.StreamPartTypeTextDelta, modelapi.StreamPartTypeFinish, modelapi.StreamPartTypeReasoningDelta:
 			c.Store.ObserveReply(part)
-		case modelapi.StreamPartTypeTextStart, modelapi.StreamPartTypeTextEnd, modelapi.StreamPartTypeReasoningStart, modelapi.StreamPartTypeReasoningEnd:
+		case modelapi.StreamPartTypeReasoningStart, modelapi.StreamPartTypeReasoningEnd:
+			c.Store.ObserveReply(part)
+			fallthrough
+		case modelapi.StreamPartTypeTextStart, modelapi.StreamPartTypeTextEnd:
 			return c.Session.Emit(context.Background(), string(part.Type), part)
 		}
 		return nil

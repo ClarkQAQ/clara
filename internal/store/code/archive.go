@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
+	"time"
 
 	ent "clara/ent/code"
 	"clara/ent/code/transcriptmessage"
@@ -21,6 +22,11 @@ func (s *Store) ObserveReply(part model.StreamPart) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	switch part.Type {
+	case model.StreamPartTypeReasoningStart, model.StreamPartTypeReasoningDelta, model.StreamPartTypeReasoningEnd:
+		event := core.Event{At: time.Now().UTC(), Kind: string(part.Type)}
+		if cell := s.observedThoughts.Observe(event, part); cell.Text != "" {
+			s.pendingThoughts = append(s.pendingThoughts, cell)
+		}
 	case model.StreamPartTypeTextDelta:
 		s.reply.WriteString(part.Delta)
 	case model.StreamPartTypeFinish:
@@ -31,6 +37,8 @@ func (s *Store) ObserveReply(part model.StreamPart) {
 func (s *Store) ResetReply() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.observedThoughts = nil
+	s.pendingThoughts = nil
 	s.reply.Reset()
 	s.replyTruncated = false
 }

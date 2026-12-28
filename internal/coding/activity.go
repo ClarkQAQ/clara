@@ -33,6 +33,7 @@ func (l *activityLog) start(call model.ToolCallContent) error {
 	defer l.mu.Unlock()
 	activity := session.NewToolActivity(call, time.Now())
 	activity.ID = l.currentRun() + ":" + call.ToolCallID
+	l.store.SaveToolArguments(&activity, call.Input)
 	if call.ParentToolCallID != "" {
 		parentID := l.currentRun() + ":" + call.ParentToolCallID
 		if parent, ok := l.calls[parentID]; ok {
@@ -78,6 +79,8 @@ func (l *activityLog) complete(result model.ToolResultContent) error {
 	activity = activity.WithResult(result, time.Now())
 	if activity.Name == "codemode" && l.store != nil {
 		l.saveScriptOutput(&activity, result)
+	} else if !activity.OutputKnown {
+		l.store.SaveToolResult(&activity, result)
 	}
 	if err := l.publish(activity); err != nil {
 		return err

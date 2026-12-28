@@ -83,7 +83,10 @@ type CompactionMarker struct {
 }
 
 type Cell struct {
+	ThoughtStarted time.Time `json:",omitzero"`
 	ThoughtAt      time.Time `json:",omitzero"`
+	ThoughtLocal   bool      `json:",omitempty"`
+	ThoughtRef     string    `json:",omitempty"`
 	SubmissionID   string    `json:",omitempty"`
 	SubmissionMode string    `json:",omitempty"`
 	InputTurnID    string    `json:",omitempty"`
@@ -118,6 +121,7 @@ type Turn struct {
 	Bytes         int
 	StreamedText  string   `json:",omitempty"`
 	StreamedCells []int    `json:",omitempty"`
+	Thoughts      Thoughts `json:",omitempty"`
 	Failure       *Failure `json:",omitempty"`
 	started       time.Time
 }
@@ -145,15 +149,17 @@ type sessionData struct {
 }
 
 type Store struct {
-	home            string
-	mu              sync.Mutex
-	lock            *os.File
-	db              *ent.Client
-	draft           bool
-	data            sessionData
-	compactionCount uint64
-	reply           strings.Builder
-	replyTruncated  bool
+	home             string
+	mu               sync.Mutex
+	lock             *os.File
+	db               *ent.Client
+	draft            bool
+	data             sessionData
+	compactionCount  uint64
+	reply            strings.Builder
+	replyTruncated   bool
+	observedThoughts Thoughts
+	pendingThoughts  []Cell
 }
 
 func New(home string, meta Meta) *Store {
@@ -389,7 +395,7 @@ func (s *Store) Save(ctx context.Context, state core.State) (err error) {
 		previous.Cells = slices.Clone(previous.Cells)
 		changes.importActive(&previous)
 		changes.collectEvents(&previous, state.Events)
-		partial := previous.collect(state.Events)
+		partial := previous.collectStored(state.Events, s)
 		changes.addInterrupted(&previous, s.reply.String(), partial)
 		if previous.Status == "completed" {
 			previous.Status = "cancelled"
@@ -461,7 +467,7 @@ func (s *Store) Save(ctx context.Context, state core.State) (err error) {
 		turn.StreamedCells = slices.Clone(turn.StreamedCells)
 		changes.importActive(&turn)
 		changes.collectEvents(&turn, state.Events)
-		partial := turn.collect(state.Events)
+		partial := turn.collectStored(state.Events, s)
 		// Queue operations do not add transcript entries. A drain appends
 		// messages and removes their IDs in the same store revision.
 		if changes.started == nil && len(state.Queued) < len(next.State.Queued) && len(state.Messages) > len(next.State.Messages) {
@@ -493,6 +499,10 @@ func (s *Store) Save(ctx context.Context, state core.State) (err error) {
 			} else if strings.HasPrefix(full, turn.StreamedText) {
 				turn.append("assistant", strings.TrimPrefix(full, turn.StreamedText))
 			} else {
+				// A missing text prefix does not invalidate visible reasoning.
+				turn.StreamedCells = slices.DeleteFunc(turn.StreamedCells, func(i int) bool {
+					return turn.Cells[i].Kind == ThoughtKind
+				})
 				turn.discardStreamedCells()
 				turn.append("assistant", full)
 			}
@@ -557,7 +567,9 @@ func (s *Store) Save(ctx context.Context, state core.State) (err error) {
 	if err := s.saveCheckpoint(ctx, next, first, changes); err != nil {
 		return err
 	}
+	s.pendingThoughts = nil
 	if len(state.Staged) > 0 || changes.completed != nil {
+		s.observedThoughts = nil
 		s.reply.Reset()
 		s.replyTruncated = false
 	}
@@ -1103,6 +1115,7 @@ func (s *Store) ActiveTurn() *Turn {
 	}
 	turn := *s.data.Active
 	turn.Cells = slices.Clone(turn.Cells)
+	turn.Thoughts = turn.Thoughts.Clone()
 	if turn.PlanCandidate != nil {
 		turn.PlanCandidate = new(*turn.PlanCandidate)
 	}

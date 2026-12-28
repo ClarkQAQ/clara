@@ -86,7 +86,7 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 						expand = expand || cell.Tool.Active()
 						result.Activity = append(result.Activity, wire.Cell{Kind: "tool", Tool: activityView(*cell.Tool)})
 					}
-					if steps && (cell.Kind == "assistant" || cell.Kind == session.ThoughtKind) {
+					if steps && (cell.Kind == "assistant" || cell.Kind == session.ThoughtKind && !cell.ThoughtLocal) {
 						result.Activity = append(result.Activity, wire.Cell{Kind: cell.Kind, Text: cell.Text})
 					}
 					if cell.Kind == "team" || cell.Kind == "runtime" {

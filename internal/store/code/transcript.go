@@ -100,6 +100,23 @@ func Text(message model.Message) string {
 }
 
 func (t *Turn) collect(events []core.Event) string {
+	return t.collectStored(events, nil)
+}
+
+func (t *Turn) collectStored(events []core.Event, store *Store) string {
+	// The replay window may have lost the first deltas or an entire block.
+	recovered := store != nil && !t.Staged && len(store.observedThoughts) != 0 &&
+		(len(events) > 0 && events[0].Sequence > t.Cursor+1 || slices.ContainsFunc(events, func(e core.Event) bool {
+			return e.Sequence > t.Cursor && e.Truncated && strings.HasPrefix(e.Kind, "reasoning_")
+		}))
+	if recovered {
+		t.Thoughts = store.observedThoughts.Clone()
+		for _, cell := range store.pendingThoughts {
+			t.appendThought(cell, store)
+		}
+	} else {
+		t.Thoughts = t.Thoughts.Clone()
+	}
 	var interrupted string
 	var partial strings.Builder
 	partial.WriteString(t.Partial)
@@ -110,6 +127,13 @@ func (t *Turn) collect(events []core.Event) string {
 		t.Cursor = event.Sequence
 		if !t.Staged && (event.Kind == "run.cancelled" || event.Kind == "run.failed") {
 			interrupted = t.StreamedText + partial.String()
+		}
+		switch event.Kind {
+		case "run.cancelled", "run.failed", "run.completed", "step.completed":
+			for _, cell := range t.Thoughts.Pending(event.At) {
+				t.appendThought(cell, store)
+			}
+			t.Thoughts = nil
 		}
 		switch event.Kind {
 		case "team", "runtime":
@@ -128,15 +152,14 @@ func (t *Turn) collect(events []core.Event) string {
 			if cell := t.append(ContextCompactedKind, "Context compacted"); cell != nil {
 				cell.Compaction = &compaction
 			}
-		case "reasoning_end":
+		case "model.started":
+			if !recovered {
+				t.Thoughts = nil
+			}
+		case "reasoning_start", "reasoning_delta", "reasoning_end":
 			var part model.StreamPart
-			if !t.Staged && json.Unmarshal(event.Data, &part) == nil &&
-				!slices.ContainsFunc(t.StreamedCells, func(i int) bool { return t.Cells[i].Kind == ThoughtKind }) {
-				summary := strings.TrimSpace(strings.Join(part.ProviderMetadata.ReasoningSummary, "\n"))
-				if cell := t.append(ThoughtKind, summary); cell != nil {
-					cell.ThoughtAt = event.At
-					t.StreamedCells = append(t.StreamedCells, len(t.Cells)-1)
-				}
+			if !t.Staged && !recovered && json.Unmarshal(event.Data, &part) == nil {
+				t.appendThought(t.Thoughts.Observe(event, part), store)
 			}
 		case "text_delta":
 			var part model.StreamPart
@@ -174,7 +197,7 @@ func (t *Turn) collect(events []core.Event) string {
 		case "tool.activity":
 			var activity ToolActivity
 			if json.Unmarshal(event.Data, &activity) == nil {
-				t.upsertTool(activity)
+				t.upsertTool(activity, store)
 			}
 		case "tool.result":
 			var result model.ToolResultContent
@@ -225,6 +248,7 @@ func (t *Turn) collect(events []core.Event) string {
 }
 
 func (t *Turn) discardStreamedCells() {
+	t.Thoughts = nil
 	kept := t.Cells[:0]
 	for i, cell := range t.Cells {
 		if len(t.StreamedCells) > 0 && i == t.StreamedCells[0] {
@@ -350,21 +374,21 @@ func excerpt(text string, limit int) string {
 	return text[:limit]
 }
 
-func (t *Turn) upsertTool(activity ToolActivity) {
+func (t *Turn) upsertTool(activity ToolActivity, store *Store) {
 	if activity.CallID == "" {
 		return
 	}
 	for i, cell := range t.Cells {
 		if cell.Tool != nil && cell.Tool.Key() == activity.Key() {
 			budget := max(512, maxDisplayBytes-t.Bytes+cell.Tool.DisplayBytes())
-			activity = activity.Bounded(budget)
+			activity = store.boundedTool(activity, budget)
 			t.Bytes += activity.DisplayBytes() - cell.Tool.DisplayBytes()
 			t.Cells[i].Tool = &activity
 			return
 		}
 	}
 	// Keep the call identity and output reference independently of display previews.
-	activity = activity.Bounded(max(512, maxDisplayBytes-t.Bytes))
+	activity = store.boundedTool(activity, max(512, maxDisplayBytes-t.Bytes))
 	t.Cells = append(t.Cells, Cell{Kind: "tool", Tool: &activity})
 	t.Bytes += activity.DisplayBytes()
 }

@@ -16,6 +16,10 @@ type ToolActivity struct {
 	ParentToolCallID  string    `json:"parent_tool_call_id,omitempty"`
 	ScriptID          string    `json:"script_id,omitempty"`
 	CallCount         int       `json:"call_count,omitempty"`
+	ArgumentsRef      string    `json:"arguments_ref,omitempty"`
+	ErrorRef          string    `json:"error_ref,omitempty"`
+	ResultBytes       int64     `json:"result_bytes,omitempty"`
+	DetailSaveError   string    `json:"detail_save_error,omitempty"`
 	OutputRef         string    `json:"output_ref,omitempty"`
 	OutputBytes       int64     `json:"output_bytes,omitempty"`
 	OutputKnown       bool      `json:"output_known,omitempty"`
