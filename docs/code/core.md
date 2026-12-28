@@ -11,7 +11,7 @@ Cloud and Code share the agent loop, protocols and tool implementations under [p
 
 ## Running a coding agent
 
-From the repository root, run `go run ./examples/coding` for a deterministic exercise. It reproduces a failure in a temporary Go project, searches files, edits with Hashline and reruns the test. The terminal and web hosts also take `-demo`.
+From the repository root, run `go run ./examples/coding` for a deterministic exercise. It reproduces a failure in a temporary Go project, searches files, replaces a block of text and reruns the test. The terminal and web hosts also take `-demo`.
 
 For a real provider, replace the sample values and choose one of the two hosts.
 
@@ -26,7 +26,7 @@ go run ./examples/web -root /path/to/workspace -store .clara-core/sessions
 ```
 
 - **Provider.** Choose `responses` or `completions`. The examples fall back from `CLARA_CORE_*` to matching `CLARY_*` variables. The [CLI configuration](configuration.md) is separate.
-- **Workspace.** With `-root examples/web`, `/main.go` identifies `examples/web/main.go`. File tools and `exec_command.workdir` use that namespace. Shell output can show host paths. Commands run with host-user permissions unless the host supplies a different runner or authorization callback.
+- **Workspace.** With `-root examples/web`, `/main.go` identifies `examples/web/main.go`. File tools use that namespace. The host sets the working directory for `bash`. Shell output can show host paths. Commands run with host-user permissions unless the host supplies a different runner or authorization callback.
 - **Storage.** The examples create missing parents for `-store`. Reuse the directory and pass `-resume SESSION_ID` in the terminal or paste the ID into the web example.
 - **Controls.** The terminal accepts `/plan`, `/agent`, `/cancel`, `/follow TEXT`, `/answer JSON`, `/goal TEXT`, `/pause`, `/resume` and `/wait`. Input during a turn steers it. The single-user web example listens on loopback and streams events over SSE.
 
@@ -41,7 +41,7 @@ go mod tidy
 
 Go only applies replacements in the main module or workspace. Check the repository's [replacement directives](../../go.mod) and include the ones needed by your host.
 
-The following function wires a Responses provider to a confined local filesystem. Share one `Files` instance across reads and edits so they see the same snapshots.
+The following function wires a Responses provider to a confined local filesystem. Share one `Files` instance across reads and edits so they use the same path rules.
 
 ```go
 package example
@@ -50,6 +50,7 @@ import (
 	"context"
 
 	"clara/pkg/core"
+	"clara/pkg/core/prompt"
 	"clara/pkg/model/provider"
 	"clara/pkg/tool"
 	"clara/pkg/tool/fs/local"
@@ -69,8 +70,11 @@ func Inspect(ctx context.Context, endpoint, apiKey, modelID, root string) (*core
 	if err != nil {
 		return nil, err
 	}
-	files := tool.NewFiles(workspace, nil)
-	agent := core.NewAgent(model, core.WithTools(files.Read(), files.Grep(), files.Edit()))
+	files := tool.NewFiles(workspace)
+	agent := core.NewAgent(model,
+		core.WithTools(files.Read(), files.Grep(), files.Edit()),
+		core.WithPrepareStep(prompt.Prepare(prompt.Config{Mode: prompt.Execute}, nil)),
+	)
 	return agent.Generate(ctx, core.AgentCall{Prompt: "Find and correct a typo in README.md."})
 }
 ```

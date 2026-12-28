@@ -22,7 +22,7 @@ func Local(root string) (Config, error) {
 	return Config{
 		FS: workspace,
 		Workspace: "The workspace root in file tools is /. Use paths like /main.go or ./main.go. " +
-			"Use the same workspace paths for the exec workdir. Shell output may show native paths. " +
+			"Commands start in the workspace root. Shell output may show native paths. " +
 			"Translate a native path under the workspace into a workspace-relative path before passing it to a tool.",
 		Runner: localRunner{workspace: workspace, runner: tool.NewLocal()},
 	}, nil

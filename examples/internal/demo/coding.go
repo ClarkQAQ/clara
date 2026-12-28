@@ -107,31 +107,29 @@ func codingReply(_ context.Context, call model.Call) (model.Response, error) {
 	var input map[string]any
 	switch len(outputs) {
 	case 0, 5:
-		tool, input = "exec_command", map[string]any{"command": "go test ./...", "yield_time_ms": 30000}
+		tool, input = "bash", map[string]any{"command": "go test ./..."}
 	case 1:
 		if !strings.Contains(outputs[0], "incorrect sum") {
 			return model.Response{}, errors.New("expected the fixture test to fail")
 		}
-		tool, input = "grep", map[string]any{"query": "return a - b"}
+		tool, input = "codemode", map[string]any{"code": `return await tools.grep({query: "return a - b"})`}
 	case 2:
 		if !strings.Contains(outputs[1], "calc.go") {
 			return model.Response{}, errors.New("expected grep to find calc.go")
 		}
-		tool, input = "read", map[string]any{"path": "calc.go", "anchored": true}
+		tool, input = "read", map[string]any{"path": "calc.go"}
 	case 3:
-		header, _, _ := strings.Cut(outputs[2], "\n")
-		if !strings.HasPrefix(header, "[/calc.go#") {
-			return model.Response{}, errors.New("expected an anchored snapshot")
+		if !strings.Contains(outputs[2], "return a - b") {
+			return model.Response{}, errors.New("expected a subtraction in calc.go")
 		}
-		tool, input = "edit", map[string]any{"input": header + "\nPUT 3.=3:\n+func Add(a, b int) int { return a + b }"}
+		tool, input = "edit", map[string]any{"path": "calc.go", "edits": []map[string]string{{"oldText": "return a - b", "newText": "return a + b"}}}
 	case 4:
-		header, _, _ := strings.Cut(outputs[3], "\n")
-		if !strings.HasPrefix(header, "[/calc.go#") || !strings.Contains(outputs[3], "\n3:func Add(a, b int) int { return a + b }") {
-			return model.Response{}, errors.New("expected an edit result with the updated anchor")
+		if !strings.Contains(outputs[3], "Successfully replaced") {
+			return model.Response{}, errors.New("expected the first edit to succeed")
 		}
-		tool, input = "edit", map[string]any{"input": header + "\nPUT 3.=3:\n+func Add(a, b int) int {\n+\treturn a + b\n+}"}
+		tool, input = "edit", map[string]any{"path": "calc.go", "edits": []map[string]string{{"oldText": "func Add(a, b int) int { return a + b }", "newText": "func Add(a, b int) int {\n\treturn a + b\n}"}}}
 	case 6:
-		if !strings.Contains(outputs[5], "exit_code: 0") {
+		if !strings.HasPrefix(outputs[5], "Exit 0\n") {
 			return model.Response{}, errors.New("the test did not pass after the edits")
 		}
 		return Text("Fixed Add in calc.go. go test ./... passed."), nil

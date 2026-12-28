@@ -21,8 +21,12 @@ func main() {
 			log.Print(err)
 		}
 	}()
-	engine := core.NewAgent(demo.Model{Reply: demo.ToolThenText("subagent_task", `{"task_name":"check","role":"reviewer","message":"Check the result."}`)},
-		core.WithTools(tool.RunTask(scope)))
+	model := demo.Model{Reply: demo.ScriptThenText(`
+const review = await tools.clara__subagent__spawn({
+  name: "check", role: "reviewer", task: "Check the result.", tools: [], once: true
+})
+return review.text ?? review.error`)}
+	engine := core.NewAgent(model, core.WithTools(tool.SubagentTools(scope, true)...))
 	result, err := engine.Generate(ctx, core.AgentCall{Prompt: "Delegate the review."})
 	if err != nil {
 		log.Fatal(err)

@@ -2,6 +2,7 @@ package demo
 
 import (
 	"context"
+	"encoding/json"
 
 	"clara/pkg/model"
 )
@@ -10,6 +11,11 @@ func Static(text string) func(context.Context, model.Call) (model.Response, erro
 	return func(context.Context, model.Call) (model.Response, error) {
 		return Text(text), nil
 	}
+}
+
+func ScriptThenText(code string) func(context.Context, model.Call) (model.Response, error) {
+	input, _ := json.Marshal(map[string]string{"code": code})
+	return ToolThenText("codemode", string(input))
 }
 
 func ToolThenText(name, input string) func(context.Context, model.Call) (model.Response, error) {

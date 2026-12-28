@@ -45,18 +45,18 @@ func TestLocalWorkspaceUsesLogicalPaths(t *testing.T) {
 				}
 			}
 		}
-		if !strings.Contains(state.String(), "workspace root in file tools is /") ||
+		if !strings.Contains(state.String(), "<codemode>") || !strings.Contains(state.String(), "workspace root in file tools is /") ||
 			!strings.Contains(state.String(), "Follow the root rules.") || strings.Contains(state.String(), root) {
 			return model.Response{}, fmt.Errorf("unexpected workspace context: %s", state.String())
 		}
-		return model.Response{
-			FinishReason: model.FinishReasonToolCalls,
-			Content: model.ResponseContent{
-				model.ToolCallContent{ToolCallID: "list", ToolName: "list", Input: `{"path":"/"}`},
-				model.ToolCallContent{ToolCallID: "rules", ToolName: "fs_instructions", Input: `{"path":"/nested"}`},
-				model.ToolCallContent{ToolCallID: "new-file", ToolName: "fs_instructions", Input: `{"path":"/nested/future.go"}`},
-			},
-		}, nil
+		return ScriptThenText(`
+const [list, rules, future] = await Promise.all([
+  tools.list({path:"/"}),
+  tools.fs_instructions({path:"/nested"}),
+  tools.fs_instructions({path:"/nested/future.go"})
+])
+if (future !== rules) throw Error("New files must inherit the directory rules.")
+return {list, rules}`)(ctx, call)
 	}}
 	conversation, err := host.Open(ctx, config, "")
 	if err != nil {
@@ -79,15 +79,13 @@ func TestLocalWorkspaceUsesLogicalPaths(t *testing.T) {
 		t.Fatal(err)
 	}
 	items := result.Steps[0].Content.ToolResults()
-	if len(items) != 3 {
+	if len(items) != 1 || items[0].ToolName != "codemode" {
 		t.Fatalf("unexpected tool results: %+v", items)
 	}
-	list := toolOutput(items[0].Result)
-	rules := toolOutput(items[1].Result)
-	if !strings.Contains(list, "/main.go") ||
-		!strings.Contains(rules, "Follow the root rules.") ||
-		!strings.Contains(rules, "Follow the nested rules.") ||
-		toolOutput(items[2].Result) != rules {
-		t.Fatalf("list: %q, rules: %q", list, rules)
+	output := toolOutput(items[0].Result)
+	if !strings.Contains(output, "/main.go") ||
+		!strings.Contains(output, "Follow the root rules.") ||
+		!strings.Contains(output, "Follow the nested rules.") {
+		t.Fatalf("unexpected workspace result: %s", output)
 	}
 }

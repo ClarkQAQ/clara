@@ -2,16 +2,67 @@ package demo
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
 
+	"clara/examples/internal/host"
 	"clara/pkg/core"
+	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 	"clara/pkg/tool"
 	"clara/pkg/tool/fs/memory"
 	"clara/pkg/util/errs"
 )
+
+func TestScriptSubagentUsesOnlyGrantedTools(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	config, err := host.Local(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	delegate := ScriptThenText(`
+const review = await tools.clara__subagent__spawn({
+  name:"review", role:"reviewer", task:"Confirm the result.", once:true, tools:[],
+  schema:{type:"object", required:["answer"], properties:{answer:{type:"string"}}}
+})
+return review.result.answer`)
+	config.Model = Model{Reply: func(ctx context.Context, call model.Call) (model.Response, error) {
+		if len(call.Tools) != 1 || call.Tools[0].GetName() != "reply" {
+			return delegate(ctx, call)
+		}
+		var policy strings.Builder
+		for _, message := range call.Prompt {
+			if message.Role == model.MessageRoleDeveloper {
+				for _, part := range message.Content {
+					if text, ok := model.AsMessagePart[model.TextPart](part); ok {
+						policy.WriteString(text.Text)
+					}
+				}
+			}
+		}
+		if len(call.ScriptTools) != 0 || strings.Contains(policy.String(), "<codemode>") ||
+			strings.Contains(policy.String(), "# Command workflow") || !strings.Contains(policy.String(), "# Structured result") {
+			return model.Response{}, errors.New("reply-only policy does not match the granted tools")
+		}
+		return ToolThenText("reply", `{"answer":"checked"}`)(ctx, call)
+	}}
+	chat, err := host.Open(ctx, config, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer chat.Close(ctx)
+	run, err := chat.Start(ctx, prompt.Execute, "Request a structured review.")
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := run.Wait(ctx)
+	if err != nil || result.Response.Content.Text() != "checked" {
+		t.Fatalf("structured review: %+v, %v", result, err)
+	}
+}
 
 func TestTaskScopeClampsToolsAndVisibility(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)

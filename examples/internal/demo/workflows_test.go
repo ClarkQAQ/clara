@@ -44,26 +44,30 @@ func TestPlanAndGoalUseHostHooks(t *testing.T) {
 		for _, message := range call.Prompt {
 			for _, part := range message.Content {
 				if text, ok := modelapi.AsMessagePart[modelapi.TextPart](part); ok && strings.Contains(text.Text, "Current mode: plan") {
-					for _, name := range []string{"write", "update_plan", "spawn_agent"} {
+					for _, name := range []string{"write", "codemode"} {
 						if !slices.ContainsFunc(call.Tools, func(item modelapi.Tool) bool { return item.GetName() == name }) {
 							return modelapi.Response{}, errors.New("missing Plan Mode tool definition: " + name)
 						}
 					}
-					return ToolThenText("request_user_input", `{"questions":[{"id":"choice","text":"Choose scope","options":["Small","Large"]}]}`)(ctx, call)
+					for _, name := range []string{"update_plan", "clara__subagent__spawn", "request_user_input"} {
+						matches := func(item modelapi.Tool) bool { return item.GetName() == name }
+						if slices.ContainsFunc(call.Tools, matches) || !slices.ContainsFunc(call.ScriptTools, matches) {
+							return modelapi.Response{}, errors.New("expected script-only tool: " + name)
+						}
+					}
+					return ScriptThenText(`
+const answers = await tools.request_user_input({questions:[{id:"choice",text:"Choose scope",options:["Small","Large"]}]})
+return answers[0].answer`)(ctx, call)
 				}
 			}
 		}
 		return Text("continue"), nil
 	}}
-	conversation, err := host.Open(ctx, host.Config{Model: model, FS: storage, Questions: true}, "")
+	config := host.Config{Model: model, FS: storage, Questions: true, Store: core.NewMemoryStore()}
+	conversation, err := host.Open(ctx, config, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		if err := conversation.Close(context.Background()); err != nil {
-			t.Error(err)
-		}
-	})
 	run, err := conversation.Start(ctx, prompt.Plan, "Plan an implementation.")
 	if err != nil {
 		t.Fatal(err)
@@ -72,12 +76,26 @@ func TestPlanAndGoalUseHostHooks(t *testing.T) {
 	if err != nil || len(result.Steps) != 1 {
 		t.Fatalf("question turn: %v %v", result, err)
 	}
+	id := conversation.Session.ID()
+	if err := conversation.Close(ctx); err != nil {
+		t.Fatal(err)
+	}
+	conversation, err = host.Open(ctx, config, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conversation.Close(ctx)
 	run, err = conversation.Answer(ctx, prompt.Plan, map[string]string{"choice": "Small"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = run.Wait(ctx); err != nil {
+	result, err = run.Wait(ctx)
+	if err != nil {
 		t.Fatal(err)
+	}
+	resumed := result.Steps[0].Content.ToolResults()
+	if len(resumed) != 1 || !core.ScriptDetails(resumed[0].ClientMetadata).Resumed || toolOutput(resumed[0].Result) != "Small" {
+		t.Fatalf("script did not resume with the answer: %+v", resumed)
 	}
 	found := false
 	for _, msg := range conversation.Session.Messages() {
@@ -115,11 +133,29 @@ func TestPlanAndGoalUseHostHooks(t *testing.T) {
 	}
 }
 
+type scriptCheckpointStore struct {
+	core.Store
+	interrupted core.Store
+}
+
+func (s *scriptCheckpointStore) Save(ctx context.Context, state core.State) error {
+	if err := s.Store.Save(ctx, state); err != nil {
+		return err
+	}
+	if len(state.Script) > 0 && s.interrupted == nil {
+		s.interrupted = core.NewMemoryStore()
+		state.Revision = 1
+		return s.interrupted.Save(ctx, state)
+	}
+	return nil
+}
+
 func TestPlanDenialDoesNotPublishAnUpdate(t *testing.T) {
 	ctx := t.Context()
-	store := core.NewMemoryStore()
-	model := Model{Reply: ToolThenText("update_plan", `{"plan":[]}`)}
-	chat, err := host.Open(ctx, host.Config{Model: model, FS: memory.New(), Store: store}, "")
+	store := &scriptCheckpointStore{Store: core.NewMemoryStore()}
+	model := Model{Reply: ScriptThenText(`return await tools.update_plan({plan:[]})`)}
+	config := host.Config{Model: model, FS: memory.New(), Store: store}
+	chat, err := host.Open(ctx, config, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,13 +167,31 @@ func TestPlanDenialDoesNotPublishAnUpdate(t *testing.T) {
 	if result, err := run.Wait(ctx); err != nil || !strings.Contains(result.Response.Content.Text(), "Plan Mode") {
 		t.Fatalf("expected a planning denial, got %+v, %v", result, err)
 	}
-	state, err := store.Load(ctx, chat.Session.ID())
+	config.Store = store.interrupted
+	restored, err := host.Open(ctx, config, chat.Session.ID())
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, event := range state.Events {
-		if event.Kind == "plan.updated" {
-			t.Fatal("denied tool published a checklist update")
+	defer restored.Close(ctx)
+	if active := restored.Session.Active(); active != nil {
+		if _, err := active.Wait(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, check := range []core.Store{store, store.interrupted} {
+		state, err := check.Load(ctx, chat.Session.ID())
+		if err != nil {
+			t.Fatal(err)
+		}
+		last := state.Messages[len(state.Messages)-1]
+		text, _ := modelapi.AsMessagePart[modelapi.TextPart](last.Content[0])
+		if state.ActiveRun != "" || !strings.Contains(text.Text, "Plan Mode") {
+			t.Fatalf("plan restriction did not survive resume: %v", last)
+		}
+		for _, event := range state.Events {
+			if event.Kind == "plan.updated" {
+				t.Fatal("denied tool published a checklist update")
+			}
 		}
 	}
 }

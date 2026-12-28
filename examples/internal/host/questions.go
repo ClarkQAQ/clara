@@ -16,6 +16,23 @@ type questionQueue struct {
 	pending []*tool.QuestionBatch
 }
 
+// Script receipts contain both the question and its ID. Never replay a call.
+func (q *questionQueue) restore(history []model.Message) {
+	answered := map[string]bool{}
+	for _, msg := range history {
+		if msg.Metadata != nil && msg.Metadata.QuestionID != "" {
+			answered[msg.Metadata.QuestionID] = true
+		}
+	}
+	for _, msg := range history {
+		if msg.Role == model.MessageRoleTool {
+			if batch := tool.CollectQuestions([]model.Message{msg}); batch != nil && !answered[batch.ID] {
+				q.pending = append(q.pending, batch)
+			}
+		}
+	}
+}
+
 func (h *Conversation) postQuestions(step core.StepResult) error {
 	batch := tool.CollectQuestions(step.Messages)
 	if batch == nil {
