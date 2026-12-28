@@ -1,5 +1,5 @@
 import { type ReactNode } from 'react'
-import { Mic, ScanText, Volume2, Wrench } from 'lucide-react'
+import { Code, Mic, ScanText, Volume2, Wrench } from 'lucide-react'
 import { teamControl } from '../../tasks/team-activity'
 import { isQuestionEvent, readQuestionResolution } from '../plan/question-events'
 import { BookOpenIcon, GlobeIcon, SearchIcon, TerminalIcon } from '../../../../shared/ui/openai-icons'
@@ -13,6 +13,7 @@ export const toolCategories = {
   pdf: {icon: BookOpenIcon, label: 'chat.tool.pdf', item: 'chat.tool.pdfItem'},
   asr: {icon: Mic, label: 'chat.tool.asr', item: 'chat.tool.asrItem'},
   speech: {icon: Volume2, label: 'chat.tool.speech', item: 'chat.tool.speechItem'},
+  script: {icon: Code, label: 'chat.tool.script', item: 'chat.tool.script'},
   shell: {icon: TerminalIcon, label: 'chat.tool.shell', item: 'chat.tool.shellItem'},
   mcp: {icon: Wrench, label: 'chat.tool.mcp', item: 'chat.tool.called'},
   tool: {icon: Wrench, label: 'chat.tool.generic', item: 'chat.tool.called'},
@@ -20,13 +21,15 @@ export const toolCategories = {
 
 type Category = keyof typeof toolCategories
 export function toolCategory(event: Event): Category {
+  if (event.tool?.name === 'codemode') return 'script'
   const name = event.tool?.category
   return name && Object.hasOwn(toolCategories, name) ? name as Category : 'tool'
 }
 
-export type ReasoningItem = {kind: 'reasoning'; step: bigint; text: string; streaming: boolean; revision?: number}
+export type ReasoningItem = {kind: 'reasoning'; step: bigint; startedAt: bigint; finishedAt: bigint; text: string; streaming: boolean; revision?: number}
 export const stepLabels = {pending: 'chat.step.pending', in_progress: 'chat.step.active', completed: 'common.state.completed'} as const
 export type PlanStep = {step: string; status: keyof typeof stepLabels}
+const byteLengths = new WeakMap<Event, bigint>()
 const planSnapshots = new WeakMap<Event, PlanStep[]>()
 function readPlanSteps(event: Event): PlanStep[] | undefined {
   const cached = planSnapshots.get(event)
@@ -52,31 +55,25 @@ function isProgress(event: Event) {
   return event.kind === 'progress' || event.kind === 'step.text'
 }
 
-type ProcessSection = {key: string; message?: Event; question?: Extract<ProcessItem, {kind: 'question'}>; details: ProcessItem[]}
+type ProcessSection = {key: string; message?: Event; lead?: ProcessItem; details: ProcessItem[]}
 
 function processSections(items: ProcessItem[], beforePage: bigint) {
   let section: ProcessSection = {key: 'start', details: []}
   const sections = [section]
-  let awaitingProgress = true
-  const lastSteer = items.findLastIndex(item => item.kind === 'activity' && item.event.kind === 'steer')
-  for (const [index, item] of items.entries()) {
-    if (item.kind === 'question' && item.event.kind === 'question') {
-      section = {key: String(item.event.sequence), question: item, details: []}
+  for (const item of items) {
+    if (item.kind === 'question' || item.kind === 'plan' || item.kind === 'team') {
+      const event = item.kind === 'team' ? item.events[0] : item.event
+      section = {key: String(event.sequence), lead: item, details: []}
       sections.push(section)
       continue
     }
     if (item.kind === 'activity') {
       const {event} = item
-      const steer = event.kind === 'steer'
-      if (steer || (awaitingProgress && event.sequence > beforePage && isProgress(event) && event.text.trim())) {
-        // Anchor details to the preceding message so new input keeps open tools mounted.
-        section = {key: String(event.sequence), details: []}
+      if (event.kind === 'steer' || event.kind === 'task.message' ||
+          (event.sequence > beforePage && isProgress(event) && event.text.trim())) {
+        section = {key: String(event.sequence), message: event, details: []}
         sections.push(section)
-        awaitingProgress = steer
-        if (steer || index < lastSteer) {
-          section.message = event
-          continue
-        }
+        continue
       }
     }
     section.details.push(item)
@@ -87,6 +84,10 @@ function processSections(items: ProcessItem[], beforePage: bigint) {
 export function processItems(events: Event[], active: boolean, finalText?: string, steeringMessages?: ReadonlyMap<string, ReactNode>, userStopped = false) {
   const ordered: Event[] = []
   const results = new Map<bigint, Event>()
+  const nested = new Map<bigint, Event[]>()
+  const scripts = new Map<string, Event>()
+  const streams = new Map<bigint, {text: string; offset: bigint; next: bigint}>()
+  const starts = new Map<bigint, bigint>()
   const pendingTools = new Map<bigint, NonNullable<Event['tool']>>()
   const reasoningSteps = new Map<bigint, bigint>()
   let preview: ReasoningItem | undefined
@@ -102,6 +103,7 @@ export function processItems(events: Event[], active: boolean, finalText?: strin
         break
       case 'model.start':
         modelStep = event.sequence
+        starts.set(modelStep, event.createdAt)
         preview = undefined
         stepStart = ordered.length
         liveText = ''
@@ -117,6 +119,7 @@ export function processItems(events: Event[], active: boolean, finalText?: strin
         break
       case 'step.text':
         // Older turns recorded progress at the end of the step.
+        while (ordered[stepStart]?.kind === 'reasoning.text' || ordered[stepStart]?.kind === 'reasoning.summary') stepStart++
         ordered.splice(stepStart, 0, event)
         liveText = ''
         break
@@ -138,14 +141,53 @@ export function processItems(events: Event[], active: boolean, finalText?: strin
         if (event.kind === 'resume') pendingTools.clear()
         ordered.push(event)
         break
-      case 'tool.call':
-        if (active && event.tool) pendingTools.set(event.sequence, event.tool)
+      case 'tool.call': {
+        const tool = event.tool
+        if (active && tool?.status === 'running') pendingTools.set(event.sequence, tool)
+        if (tool?.scriptId) {
+          const root = scripts.get(tool.scriptId)
+          if (tool.parentCallId && root) {
+            const calls = nested.get(root.sequence) ?? []
+            const index = calls.findIndex(call => call.tool?.callId === tool.callId)
+            if (index === -1) calls.push(event)
+            else calls[index] = event
+            nested.set(root.sequence, calls)
+            break
+          }
+          if (tool.name === 'codemode') {
+            scripts.set(tool.scriptId, event)
+            if (root) {
+              // Retain the original position but read status, output and timing
+              // from the new invocation. Completed children keep their receipts.
+              ordered[ordered.indexOf(root)] = event
+              nested.set(event.sequence, nested.get(root.sequence) ?? [])
+              nested.delete(root.sequence)
+              break
+            }
+          }
+        }
         ordered.push(event)
         break
+      }
+      case 'tool.output': {
+        if (!event.tool) break
+        const {callSequence, offset, delta} = event.tool
+        const previous = streams.get(callSequence)
+        if (previous && offset < previous.next) break
+        // Keep only a contiguous suffix. The details request supplies any missing prefix.
+        const stream = previous?.next === offset ? previous : {text: '', offset, next: offset}
+        stream.text += delta
+        const size = byteLengths.get(event) ?? BigInt(new TextEncoder().encode(delta).length)
+        byteLengths.set(event, size)
+        stream.next = offset + size
+        streams.set(callSequence, stream)
+        break
+      }
       case 'tool.result':
         if (event.tool) {
-          results.set(event.tool.callSequence, event)
-          pendingTools.delete(event.tool.callSequence)
+          const id = event.tool.callSequence
+          results.set(id, event)
+          pendingTools.delete(id)
         }
         break
       case 'reasoning.preview':
@@ -153,7 +195,7 @@ export function processItems(events: Event[], active: boolean, finalText?: strin
           try {
             const value = JSON.parse(event.text)
             if (typeof value?.text === 'string' && value.text) {
-              preview = {kind: 'reasoning', step: modelStep || event.sequence, text: value.text, streaming: value.active === true, revision: Number.isSafeInteger(value.revision) ? value.revision : 0}
+              preview = {kind: 'reasoning', step: modelStep || event.sequence, startedAt: starts.get(modelStep) || event.createdAt, finishedAt: 0n, text: value.text, streaming: value.active === true, revision: Number.isSafeInteger(value.revision) ? value.revision : 0}
             }
           } catch { /* Ignore incomplete previews. */ }
         }
@@ -233,16 +275,18 @@ export function processItems(events: Event[], active: boolean, finalText?: strin
     } else if (event.kind === 'reasoning.summary' || event.kind === 'reasoning.text') {
       const step = reasoningSteps.get(event.sequence) ?? event.sequence
       const last = items.at(-1)
-      if (last?.kind === 'reasoning' && last.step === step) last.text += event.text
-      else items.push({kind: 'reasoning', step, text: event.text, streaming: false})
+      if (last?.kind === 'reasoning' && last.step === step) {
+        last.text += event.text
+        last.finishedAt = event.createdAt
+      } else items.push({kind: 'reasoning', step, startedAt: starts.get(step) || event.createdAt, finishedAt: event.createdAt, text: event.text, streaming: false})
     } else {
       items.push({kind: 'activity', event})
     }
   }
-  const streamingReasoning = !!preview?.streaming && !liveText
+  const streamingReasoning = !!preview?.streaming && !liveText.trim()
   if (preview) items.push({...preview, streaming: streamingReasoning})
   return {
     sections: processSections(items, beforePage), inlineFinal: userStopped ? repeatedFinal : undefined,
-    results, liveText, streamingReasoning, pendingTools, modelStep, latestPlan,
+    results, nested, streams, liveText, streamingReasoning, pendingTools, modelStep, latestPlan,
   }
 }

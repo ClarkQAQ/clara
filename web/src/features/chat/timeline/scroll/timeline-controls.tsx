@@ -7,14 +7,14 @@ import { usePreferences } from '../../../../shared/preferences/preferences-conte
 import { ArrowDownIcon, ChevronRightIcon } from '../../../../shared/ui/openai-icons'
 import { type ContextOperation, type Turn } from '../../../../rpc/cloud/v1/conversations_pb'
 
-function elapsedTime(milliseconds: number) {
+export function elapsedTime(milliseconds: number) {
   const seconds = Math.max(0, Math.floor(milliseconds / 1000))
   const hours = Math.floor(seconds / 3600)
   const minutes = Math.floor(seconds / 60) % 60
   return [hours ? t('chat.time.hours', { amount: hours }) : '', minutes ? t('chat.time.minutes', { amount: minutes }) : '', t('chat.time.seconds', { amount: seconds % 60 })].filter(Boolean).join(' ')
 }
 
-function useElapsedTime(startedAt: bigint | number, finishedAt: bigint, running: boolean) {
+export function useElapsedTime(startedAt: bigint | number, finishedAt: bigint, running: boolean) {
   const [now, setNow] = useState(Date.now)
   const ticking = running && !!startedAt
   useEffect(() => {

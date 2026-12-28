@@ -253,8 +253,10 @@ export function useTimeline(id: string, smooth: boolean, resident: boolean, subs
                 const clearsDraft = (event.kind === 'step' && event.text !== 'final') ||
                   event.kind === 'progress' || event.kind === 'resume' || event.kind === 'model.start'
                 const clearsPreview = ['reasoning.preview', 'reasoning.summary', 'reasoning.text', 'model.start', 'model.end', 'resume'].includes(event.kind)
-                const events = clearsDraft || clearsPreview ? previous.events.filter(item => item.turnId !== event.turnId ||
-                  !((clearsDraft && item.kind === 'text.delta') || (clearsPreview && item.kind === 'reasoning.preview'))) : previous.events
+                const finished = event.kind === 'tool.result' && event.tool?.callSequence
+                const events = clearsDraft || clearsPreview || finished ? previous.events.filter(item => item.turnId !== event.turnId ||
+                  !((clearsDraft && item.kind === 'text.delta') || (clearsPreview && item.kind === 'reasoning.preview') ||
+                  (finished && item.kind === 'tool.output' && item.tool?.callSequence === finished))) : previous.events
                 return {...previous, events: [...events, event], pendingQuestions: updatePendingQuestions(previous.pendingQuestions, event)}
               })
             }

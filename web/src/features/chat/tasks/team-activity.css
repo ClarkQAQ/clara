@@ -17,7 +17,18 @@
 .team-activity summary > svg, .runtime-state summary > svg:last-child { width: 13px; transition: transform 140ms ease-out; }
 .team-activity details[open] summary > svg, .runtime-state[open] summary > svg:last-child { transform: rotate(90deg); }
 .team-activity summary span { flex: none; }
-.team-activity summary .team-names { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-activity summary .team-names {
+  position: relative;
+  flex: 0 1 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: clip;
+}
+.team-names > span { grid-area: 1 / 1; align-self: center; }
+.team-name-list, .team-name-total { width: max-content; white-space: nowrap; }
+.team-name-list { display: flex; }
+.team-names [aria-hidden="true"] { visibility: hidden; }
+.team-name-total[aria-hidden="true"] { position: absolute; }
 .team-marks { display: inline-flex; margin-right: 4px; }
 .agent-mark[data-tone="0"] { color: #cca839; }
 .agent-mark[data-tone="1"] { color: #4296a4; }

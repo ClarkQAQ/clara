@@ -16,20 +16,17 @@ function findMessage(node: HTMLElement, id: string) {
   return node.querySelector<HTMLElement>(`[data-timeline-message="${CSS.escape(id)}"]`)
 }
 
-export function useStreamingScroll(open: boolean, streaming: boolean) {
+export function useStreamingScroll<T extends HTMLElement = HTMLDivElement>(open: boolean, streaming: boolean) {
   const {reducedMotion} = usePreferences()
-  const scroll = useRef<HTMLDivElement>(null)
-  const follow = useEffectEvent((node: HTMLDivElement, follower: ScrollFollower) => {
+  const scroll = useRef<T>(null)
+  const follow = useEffectEvent((node: T, follower: ScrollFollower) => {
     const maxLag = parseFloat(getComputedStyle(node).lineHeight)
     follower.follow(node, reducedMotion, {maxLag})
   })
   useLayoutEffect(() => {
     const node = scroll.current
     if (!node || !open) return
-    if (!streaming) {
-      node.scrollTop = 0
-      return
-    }
+    if (!streaming) return
     const follower = new ScrollFollower()
     const onScroll = () => follower.onScroll(node)
     const observer = new ResizeObserver(() => follow(node, follower))
@@ -52,6 +49,7 @@ export function useChatScroll(clara: boolean, contextOperationRunning: boolean, 
   const {reducedMotion} = usePreferences()
   const scroll = useRef<HTMLDivElement>(null)
   const anchoredScroll = useRef(false)
+  const openingStep = useRef<Element | null>(null)
   const pageAnchor = useRef<{ id: string; offset: number }>(null)
   const historyTopReached = useRef(false)
   const loadHistory = useRef(history?.load)
@@ -103,6 +101,18 @@ export function useChatScroll(clara: boolean, contextOperationRunning: boolean, 
       return
     }
 
+    // A manual disclosure grows below its heading. Leave the reader there
+    // once the extra height no longer fits in the conversation viewport.
+    const step = openingStep.current
+    if (step) {
+      if (!follower.pinned || !node.contains(step) || step.getAttribute('aria-expanded') !== 'true') {
+        openingStep.current = null
+      } else if ((settledLimit ?? node.scrollHeight - node.clientHeight) > node.scrollTop + 1) {
+        openingStep.current = null
+        follower.reset(node, false)
+        return
+      }
+    }
     follower.follow(node, reducedMotion || initial, {settledLimit})
   }, [clara, contextOperationRunning, follower, historyReady, questionStack, reducedMotion])
 
@@ -128,10 +138,17 @@ export function useChatScroll(clara: boolean, contextOperationRunning: boolean, 
     if (!node) return
     const observer = new ResizeObserver(followReveal)
     observer.observe(node)
+    function inspectStep(event: MouseEvent) {
+      if (!(event.target instanceof Element)) return
+      const button = event.target.closest('.step-title, .step-summary, .step-lines')
+      if (button) openingStep.current = button.getAttribute('aria-expanded') === 'false' ? button : null
+    }
+    node.addEventListener('click', inspectStep, true)
     if (questionStack) observer.observe(questionStack)
     const body = node.querySelector('.timeline-body')
     if (body) observer.observe(body)
     return () => {
+      node.removeEventListener('click', inspectStep, true)
       observer.disconnect()
       cancelAnimationFrame(layoutFrame.current)
       layoutFrame.current = 0
@@ -166,6 +183,7 @@ export function useChatScroll(clara: boolean, contextOperationRunning: boolean, 
 
   function jumpToLatest() {
     const node = scroll.current
+    openingStep.current = null
     if (node) follower.reset(node)
     historyTopReached.current = false
     pageAnchor.current = null

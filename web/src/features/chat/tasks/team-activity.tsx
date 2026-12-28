@@ -1,5 +1,5 @@
 import { locale, t } from '../../../shared/i18n'
-import { createContext, useContext } from 'react'
+import { createContext, useCallback, useContext, useState } from 'react'
 import { ChevronRight, Infinity as InfinityIcon, MessageCircle } from 'lucide-react'
 import type { ExecutionStatus } from '../timeline/process/agent-execution'
 import type { TaskEntry as Entry } from './task-transcript'
@@ -64,6 +64,52 @@ export function LiveStatus({status}: {status?: ExecutionStatus}) {
   return <p className="thinking-status" role="status">{status.label}</p>
 }
 
+function TeamNames({agents, openTask}: {agents: Entry[]; openTask: OpenTaskHandler}) {
+  const [prefix, setPrefix] = useState<{count: number; width: number}>()
+  const measure = useCallback((list: HTMLSpanElement | null) => {
+    const slot = list?.parentElement
+    const total = list?.nextElementSibling
+    if (!list || !slot || !total) return
+    const observer = new ResizeObserver(() => {
+      const available = slot.getBoundingClientRect().width
+      const bounds = list.getBoundingClientRect()
+      if (bounds.width <= available) {
+        setPrefix(undefined)
+        return
+      }
+      const limit = available - total.getBoundingClientRect().width
+      let count = 0
+      let width = 0
+      for (const name of list.children) {
+        const end = name.getBoundingClientRect().right - bounds.left
+        if (end > limit) break
+        count++
+        width = end
+      }
+      setPrefix(previous => previous?.count === count && previous.width === width ? previous : {count, width})
+    })
+    observer.observe(slot)
+    observer.observe(list)
+    observer.observe(total)
+    return () => observer.disconnect()
+  }, [])
+
+  const total = t('chat.team.count', {count: agents.length})
+  return <span className="team-names">
+    <span ref={measure} className="team-name-list">
+      {agents.map((agent, index) => <span key={agent.id} aria-hidden={prefix && index >= prefix.count}>
+        {index > 0 && (index === agents.length - 1 ? t('chat.team.and') : locale() === 'en' ? ', ' : '、')}
+        <button type="button" onClick={event => {
+          event.preventDefault()
+          openTask(agent, index, event.currentTarget)
+        }}>{agent.name}</button>
+      </span>)}
+    </span>
+    <span className="team-name-total" aria-hidden={!prefix?.count} style={{marginInlineStart: prefix?.width}}>… {total}</span>
+    {prefix?.count === 0 && <span>{total}</span>}
+  </span>
+}
+
 function Team({items,active,openTask}:{items:Entry[];active:boolean;openTask:OpenTaskHandler}) {
   const agents = new Map<string,Entry>()
   for (const item of items) {
@@ -82,12 +128,8 @@ function Team({items,active,openTask}:{items:Entry[];active:boolean;openTask:Ope
     <details>
       <summary>
         <span className="team-marks">{all.slice(0,5).map((item,i)=><Mark key={item.id} index={i} />)}</span>
-        <span className="team-names">{all.map((agent,index)=><span key={agent.id}>
-          {index>0 && (index===all.length-1?t('chat.team.and'):locale() === 'en' ? ', ' : '、')}<button type="button" onClick={event=>{
-            event.preventDefault()
-            openTask(agent,index,event.currentTarget)
-          }}>{agent.name}</button>
-        </span>)}</span><span>{status}</span><ChevronRight />
+        <TeamNames agents={all} openTask={openTask} />
+        <span>{status}</span><ChevronRight />
       </summary>
       <div className="team-log">
         {rows.map((item,i)=><button key={i} type="button" onClick={event=>openTask(item,all.findIndex(agent=>agent.id===item.id),event.currentTarget)}>

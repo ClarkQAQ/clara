@@ -7,7 +7,7 @@ import type { ChatMessage, Event, Turn } from '../../../rpc/cloud/v1/conversatio
 import { accountDate, clockTime, formatAccountTime } from '../../../shared/lib/account-time'
 import { ContextOperationStatus } from './scroll/timeline-controls'
 import { ModelChangeDivider, TimelineDivider } from './timeline-divider'
-import { ModelPartialReply, TaskRetryStatus, TurnProcess } from './agent-timeline'
+import { TurnProcess } from './agent-timeline'
 import { isActiveTurn, modelRetryLabels } from './process/agent-execution'
 import type { MessageSpeechAction } from '../messages/speech/message-speech-button'
 import { type buildAgentTurnGroups, messageDisplayText } from './process/agent-turn-groups'
@@ -102,9 +102,8 @@ export function TimelineRows({chat, timeline, actions, options, interactions, sc
         files={files} steeringMessages={steeringMessages} outputs={outputMessagesByTurn.get(turn.id)?.map(message => renderTimelineMessage(message))}
         action={action} />
     }
-    if (turn.state === 'running') return <TaskRetryStatus key={turn.id} events={group} />
     if (!error && !turn.requiresConfirmation && !continueAction) return null
-    return <div className="resident-notice" key={turn.id}><ModelPartialReply turn={turn} events={group} report={report} />{notices}{continueAction}</div>
+    return <div className="resident-notice" key={turn.id}>{notices}{continueAction}</div>
   }
 
   const byTurn = new Map(turns.map(turn => [turn.id, turn]))
@@ -268,6 +267,6 @@ export function TimelineRows({chat, timeline, actions, options, interactions, sc
 
   return <>
     {timelineRows}
-    {[...turns].reverse().filter(turn => (conversation.clara || !finalMessages.has(turn.id)) && (conversation.clara || !lastMessages.has(turn.id) || (isActiveTurn(turn) && messages.at(-1)?.turnId !== turn.id))).map(turn => process(turn))}
+    {[...turns].reverse().filter(turn => conversation.clara || (!finalMessages.has(turn.id) && (!lastMessages.has(turn.id) || isActiveTurn(turn) && messages.at(-1)?.turnId !== turn.id))).map(turn => process(turn))}
   </>
 }

@@ -1,6 +1,7 @@
 import { t } from '../../../shared/i18n'
 import { create } from '@bufbuild/protobuf'
 import type { InlineTools } from '../timeline/agent-timeline'
+import { actionName, isTerminalTool } from '../timeline/process/tool-format'
 import { EventSchema, TurnSchema, type Event } from '../../../rpc/cloud/v1/conversations_pb'
 
 export type TaskChange = {
@@ -31,7 +32,8 @@ export function mergeTaskRows(previous: TaskRow[], next: TaskRow[]) {
 
 function toolInfo(entry: TaskEntry) {
   const name = entry.tool || t('chat.role.tool')
-  const category = ['exec_command','write_stdin','shell'].includes(name) ? 'shell'
+  const terminal = isTerminalTool(name)
+  const category = name === 'codemode' ? 'script' : terminal || ['bash','exec_command','write_stdin','shell'].includes(name) ? 'shell'
     : name === 'document_ocr' ? 'document'
     : name === 'pdf_read' ? 'pdf'
     : name === 'speech_recognize' ? 'asr'
@@ -39,13 +41,15 @@ function toolInfo(entry: TaskEntry) {
     : ['read','list','stat','image_view','pdf_info','pdf_page'].includes(name) ? 'read'
     : ['grep','glob','search'].includes(name) ? 'search'
     : name.startsWith('web_') ? 'web' : 'tool'
-  let label = name
+  const named = !!actionName(name)
+  let label = named ? '' : name
   try {
     const args = JSON.parse(entry.text || '{}')
-    const value = args.cmd || args.path || args.query || args.input?.split('\n')[0]
-    if (typeof value === 'string') label = (category === 'tool' ? name+' ' : '') + value.slice(0,160)
+    const value = terminal ? args.command || [name.split('__').at(-1), args.name || args.window].join(' ').trim()
+      : args.code?.trim().split('\n')[0] || args.command || args.cmd || args.path || args.query || args.input?.split('\n')[0]
+    if (typeof value === 'string') label = (category === 'tool' && !named ? name+' ' : '') + value.slice(0,160)
   } catch { /* Truncated input is still available in the details. */ }
-  return {name, category, label}
+  return {name, category, label, callId: entry.call_id, parentCallId: entry.parent_call_id, scriptId: entry.tool_script_id}
 }
 
 function verificationText(text: string) {
@@ -73,6 +77,8 @@ function buildRound(entries: RecordEntry[], index: number, running: boolean, nex
   const events: Event[] = []
   const tools: InlineTools = new Map()
   const calls = new Map<string, bigint[]>()
+  const commands = new Map<bigint, {text: string; next: number; gap: boolean}>()
+  const encoder = new TextEncoder()
   const files: TaskChange[] = []
   const messages: RecordEntry[] = []
   const streams = new Map<number, {sequence: bigint; text: string}>()
@@ -81,7 +87,7 @@ function buildRound(entries: RecordEntry[], index: number, running: boolean, nex
   const firstTool = new Map<number,number>()
   function modelText(kind: string, e: RecordEntry) {
     if (!e.text) return
-    const item = create(EventSchema,{kind,sequence:e.sequence,text:e.text})
+    const item = create(EventSchema,{kind,sequence:e.sequence,text:e.text,createdAt:BigInt(e.at || 0)})
     const step = e.step ?? 0
     const index = firstTool.get(step)
     if (index === undefined) events.push(item)
@@ -94,6 +100,7 @@ function buildRound(entries: RecordEntry[], index: number, running: boolean, nex
     const content = e.text || ''
     const step = e.step ?? 0
     const key = step+':'+(e.call_id || e.tool)
+    const createdAt = BigInt(e.at || 0)
     switch (e.kind) {
       case 'context.compact':
       case 'context.compact_end':
@@ -125,21 +132,49 @@ function buildRound(entries: RecordEntry[], index: number, running: boolean, nex
       case 'tool':
         if (step && !firstTool.has(step)) firstTool.set(step,events.length)
         calls.set(key,[...calls.get(key) ?? [], e.sequence])
-        events.push(create(EventSchema,{kind:'tool.call',sequence:e.sequence,tool:{...toolInfo(e),callSequence:e.sequence,status:'running'}}))
+        events.push(create(EventSchema,{kind:'tool.call',sequence:e.sequence,createdAt,tool:{...toolInfo(e),callSequence:e.sequence,status:'running'}}))
         tools.set(e.sequence,{input:content,output:'',inputTruncated:!!e.truncated,outputTruncated:false,status:'running'})
         break
+      case 'tool.output': {
+        let callSequence = calls.get(key)?.[0]
+        if (callSequence === undefined) {
+          // A page may start in the middle of a command. Rebuild with the real call when it arrives.
+          callSequence = e.sequence
+          calls.set(key, [callSequence])
+          events.push(create(EventSchema,{kind:'tool.call',sequence:e.sequence,createdAt,
+            tool:{...toolInfo({...e,text:''}),callSequence,status:'running'}}))
+          tools.set(callSequence,{input:'',output:'',inputTruncated:true,outputTruncated:false,status:'running'})
+        }
+        const offset = e.offset ?? 0
+        const command = commands.get(callSequence) ?? {text:'',next:0,gap:false}
+        if (offset < command.next) break
+        command.gap ||= command.next !== offset
+        command.text += content
+        command.next = offset + encoder.encode(content).length
+        commands.set(callSequence,command)
+        events.push(create(EventSchema,{kind:'tool.output',sequence:e.sequence,createdAt,
+          tool:{callSequence,callId:e.call_id,offset:BigInt(offset),delta:content}}))
+        break
+      }
       case 'result': case 'error': {
-        const status = e.kind==='error' ? 'failed' : 'completed'
+        const bash = e.bash_output
+        const exitCode = bash?.cancelled || bash?.timed_out ? undefined : bash?.exit_code
+        const status = bash?.cancelled ? 'cancelled' : e.kind==='error' || exitCode || bash?.timed_out ? 'failed' : 'completed'
         const callSequence = calls.get(key)?.shift()
-        const result = {status,output:content,outputTruncated:!!e.truncated}
+        const command = callSequence !== undefined ? commands.get(callSequence) : undefined
+        const incomplete = !!(bash?.incomplete || bash?.timed_out || bash?.cancelled || command?.gap ||
+          bash && (command?.next ?? 0) !== bash.bytes)
+        const output = command?.text ?? (bash?.bytes === 0 ? '' : content)
+        const preview = status === 'failed' ? output.trim().split('\n', 1)[0] : undefined
+        const result = {status,output,outputTruncated:!!e.truncated || incomplete}
         if (callSequence === undefined) {
           // The input can still be on an earlier page.
           const info = toolInfo({...e,text:''})
-          events.push(create(EventSchema,{kind:'tool.call',sequence:e.sequence,tool:{...info,callSequence:e.sequence,status}}))
+          events.push(create(EventSchema,{kind:'tool.call',sequence:e.sequence,createdAt,tool:{...info,callSequence:e.sequence,status,incomplete,exitCode,preview}}))
           tools.set(e.sequence,{input:'',inputTruncated:false,...result})
         } else {
           Object.assign(tools.get(callSequence)!,result)
-          events.push(create(EventSchema,{kind:'tool.result',sequence:e.sequence,tool:{callSequence,status}}))
+          events.push(create(EventSchema,{kind:'tool.result',sequence:e.sequence,createdAt,tool:{callSequence,callId:e.call_id,status,incomplete,exitCode,preview}}))
         }
         break
       }

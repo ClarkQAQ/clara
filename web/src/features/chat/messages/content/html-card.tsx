@@ -1,5 +1,6 @@
+import { HighlightedCode } from './highlighted-code'
 import { t } from '../../../../shared/i18n'
-import { useContext, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { CodeXml, Download, FileCode2, Layers, Maximize2, Monitor, Play, RotateCw, X } from 'lucide-react'
 import { Action, CopyAction } from '../message-action'
@@ -39,23 +40,8 @@ export function GeneratingCard({source, title, ui}: {source: string; title?: str
   </section>
 }
 
-export function highlightedHTML(source: string, highlight: typeof import('../../../documents/editor/markdown-highlight').highlight) {
-  const parts: ReactNode[] = []
-  let cursor = 0
-  for (const {from, to, style} of highlight('xml', source)) {
-    if (cursor < from) parts.push(source.slice(cursor, from))
-    parts.push(<span key={from} className={style}>{source.slice(from, to)}</span>)
-    cursor = to
-  }
-  parts.push(source.slice(cursor))
-  return parts
-}
-
 function Source({source}: {source: string}) {
-  const [syntax, setSyntax] = useState<typeof import('../../../documents/editor/markdown-highlight')>()
-  useEffect(() => { void import('../../../documents/editor/markdown-highlight').then(setSyntax).catch(() => {}) }, [])
-  const code = useMemo(() => syntax ? highlightedHTML(source, syntax.highlight) : source, [syntax, source])
-  return <pre className="html-source" tabIndex={0}><code>{code}</code></pre>
+  return <pre className="html-source" tabIndex={0}><HighlightedCode language="xml" source={source} /></pre>
 }
 
 export function HTMLLoading() {

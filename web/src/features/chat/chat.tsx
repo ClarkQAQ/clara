@@ -220,11 +220,11 @@ export function Chat(props: ChatProps) {
   const live = online && !conversation.paused && !stopping &&
     (running?.state === 'running' || activeContextOperation?.state === 'running' || (conversation.clara && heartbeatRunning))
   const timelineActivity = live ? turnActivity(currentEvents, !!synchronousQuestion) : undefined
-  const progressEvent = currentEvents.findLast(event => ['tool','step','resume','task','plan'].includes(event.kind))
+  const progressEvent = currentEvents.findLast(event => ['tool','tool.call','step','resume','task','plan'].includes(event.kind))
   const residentRetry = conversation.clara && running?.state === 'running' ? modelRetryLabels(currentEvents, 'main').get('') : undefined
   const toolStatus: Record<string,string> = {
     message_send:t('chat.activity.writing'), channel_list:t('chat.activity.channels'), inbox_read:t('chat.activity.inbox'), message_search:t('chat.activity.history'), conversation_search:t('chat.activity.chats'),
-    compress_context:t('chat.activity.memory'), fold_context:t('chat.activity.memory'), exec_command:t('chat.activity.tasks'),
+    compress_context:t('chat.activity.memory'), fold_context:t('chat.activity.memory'), bash:t('chat.activity.tasks'), codemode:t('chat.activity.tasks'),
     read:t('chat.activity.reference'), list:t('chat.activity.files'), grep:t('chat.activity.searchResources'), glob:t('chat.activity.searchFiles'),
   }
   const faceState = conversation.clara
@@ -236,7 +236,7 @@ export function Chat(props: ChatProps) {
     : heartbeatRunning ? t('chat.activity.tick')
     : faceState === 'waiting' ? faceStatus
     : residentRetry ?? (forceQueue ? faceStatusLabels.organizing : running?.state === 'running'
-      ? progressEvent?.kind === 'tool' ? toolStatus[progressEvent.text] ?? t('chat.activity.busy')
+      ? progressEvent?.kind === 'tool' || progressEvent?.kind === 'tool.call' ? toolStatus[progressEvent.tool?.name || progressEvent.text] ?? t('chat.activity.busy')
         : progressEvent?.kind === 'task' ? t('chat.activity.team') : progressEvent?.kind === 'plan' ? t('chat.activity.planning') : faceStatusLabels.thinking
       : running?.state === 'queued' || faceState === 'error' ? faceStatus : '')
   const residentActive = !viewPlans && online && !conversation.paused && !stopping && (heartbeatRunning || forceQueue || !!running)
