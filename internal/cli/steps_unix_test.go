@@ -55,10 +55,11 @@ func TestInlineScriptStepsPTY(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.await(t, mark, "All recorded.")
-	p.await(t, mark, "short result")
+	p.await(t, mark, "● Tools(await tools.bash(")
+	p.await(t, mark, "  └ short result")
 	mark = len(p.output())
 	p.send(t, "\x0f")
-	p.await(t, mark, "│ bash ")
+	p.await(t, mark, "    bash ")
 	p.await(t, mark, "step11")
 	mark = len(p.output())
 	p.send(t, "/steps\r")
@@ -99,10 +100,11 @@ func TestInlineScriptSteeringInTmux(t *testing.T) {
 	const full = "First thought.\n\n  Second thought.\n  Further detail."
 	checkPreview := func(screen string) {
 		t.Helper()
-		if strings.Count(screen, preview) != 1 || strings.Count(screen, "short result") != 1 {
+		if strings.Count(screen, preview) != 1 || strings.Count(screen, "  └ short result") != 1 ||
+			strings.Count(screen, "● Tools(await tools.bash(") != 1 || !strings.Contains(screen, "…)\n  1 call") {
 			t.Fatalf("missing or repeated preview:\n%s", screen)
 		}
-		for _, hidden := range []string{"Further detail.", "Ctrl+O", "│ bash ", "liveFIRST", "step11"} {
+		for _, hidden := range []string{"Further detail.", "Ctrl+O", "┌ Tools", "│ bash ", "    bash ", "liveFIRST", "step11"} {
 			if strings.Contains(screen, hidden) {
 				t.Fatalf("unexpected %q in preview:\n%s", hidden, screen)
 			}
@@ -110,7 +112,7 @@ func TestInlineScriptSteeringInTmux(t *testing.T) {
 	}
 	wait("Ready")
 	call("send-keys", "-t", "cursor", "Inspect", "Enter")
-	if live := wait("liveFIRST"); strings.Contains(live, "│ bash ") || strings.Contains(live, "Ctrl+O") {
+	if live := wait("  └ liveFIRST"); !strings.Contains(live, "Tools(await tools.bash(") || strings.Contains(live, "    bash ") || strings.Contains(live, "Ctrl+O") {
 		t.Fatalf("unexpected tool details while running:\n%s", live)
 	}
 	wait("Running Tools")
@@ -125,7 +127,7 @@ func TestInlineScriptSteeringInTmux(t *testing.T) {
 	if strings.Contains(screen, "Pending steering") || strings.Count(screen, "tools.bash") != 1 || strings.Count(screen, "Steer-here") != 1 {
 		t.Fatalf("expanded steps or duplicate steering:\n%s", screen)
 	}
-	for _, part := range []string{preview, "Before the command.", "┌ Tools · 1 call", "short result", "Steer-here", "All recorded."} {
+	for _, part := range []string{preview, "Before the command.", "● Tools(await tools.bash(", "short result", "Steer-here", "All recorded."} {
 		_, after, found := strings.Cut(screen, part)
 		if !found {
 			t.Fatalf("missing %q after prior content:\n%s", part, screen)
@@ -138,7 +140,7 @@ func TestInlineScriptSteeringInTmux(t *testing.T) {
 	if strings.Count(screen, "line-") != 1100 {
 		t.Fatalf("missing scrollback rows, found %d", strings.Count(screen, "line-"))
 	}
-	for _, part := range []string{full, "Before the command.", "┌ Tools · 1 call", "│ bash ", "liveFIRST", "line-1100", "step11", "short result", "Steer-here", "All recorded.", "draft"} {
+	for _, part := range []string{full, "Before the command.", "● Tools(await tools.bash(", "    bash ", "      └ liveFIRST", "line-1100", "step11", "  └ short result", "Steer-here", "All recorded.", "draft"} {
 		if strings.Count(screen, part) != 1 {
 			t.Fatalf("missing or repeated %q after expansion:\n%s", part, screen)
 		}

@@ -66,12 +66,12 @@ func TestSessionOutputsAndManualFolds(t *testing.T) {
 		t.Helper()
 		v.rebuild()
 		screen := stripStyles(v.buf.String())
-		for _, want := range []string{"first result", "After inspecting", "Tools · 1 call", "tools.bash", "short result"} {
+		for _, want := range []string{"first result", "After inspecting", "● Tools(return await tools.bash({command:'pwd'})) · 1 call", "tools.bash", "  └ short result"} {
 			if strings.Count(screen, want) != 1 {
 				t.Fatalf("missing or duplicated %q in %q", want, screen)
 			}
 		}
-		if v.outputsExpanded != expanded || strings.Contains(screen, "│ bash") != expanded ||
+		if v.outputsExpanded != expanded || strings.Contains(screen, "    bash") != expanded ||
 			strings.Contains(screen, "marker") != expanded || strings.Contains(screen, "sixth result") != expanded {
 			t.Fatalf("expanded=%v: %q", expanded, screen)
 		}
@@ -118,7 +118,7 @@ func TestStepDetailsSurviveCompletionAndSteering(t *testing.T) {
 	a.onToolActivity(child)
 	a.onToolActivity(parent)
 	screen := stripStyles(strings.Join(a.pane().rows, "\n"))
-	if strings.Contains(screen, "nested text") || !strings.Contains(screen, "Tools · 1 call") || !strings.Contains(screen, "└ bash · failed") {
+	if strings.Contains(screen, "nested text") || !strings.Contains(screen, "● Tools() · 1 call") || !strings.Contains(screen, "└ bash · failed") {
 		t.Fatalf("completed sibling did not retain its call: %q", screen)
 	}
 	direct.Status, direct.Finished = "failed", start.Add(3*time.Second)
@@ -177,14 +177,14 @@ func TestOutputViewerFollowsActiveCallUntilScrolled(t *testing.T) {
 
 func TestBashOutputTailAndCopy(t *testing.T) {
 	a := testApp(t)
-	for _, n := range []int{9, 10, 11, 14} {
+	for _, n := range []int{1, 2, 3, 14} {
 		var body strings.Builder
 		for i := 1; i <= n; i++ {
 			fmt.Fprintf(&body, "entry%02d\n", i)
 		}
 		tool := session.ToolActivity{ID: "command", CallID: "cmd", Name: "bash", Status: "running", Output: body.String(), OutputBytes: int64(body.Len())}
 		rows := strings.Join(a.view.toolRows(tool, time.Now()), "\n")
-		if strings.Count(rows, "entry") != min(10, n) || !strings.Contains(rows, fmt.Sprintf("entry%02d", n)) || strings.Contains(rows, "entry01") != (n <= 10) || strings.Contains(rows, fmt.Sprintf("%d more line", n-10)) != (n > 10) {
+		if strings.Count(rows, "entry") != min(2, n) || !strings.Contains(rows, fmt.Sprintf("entry%02d", n)) || strings.Contains(rows, "entry01") != (n <= 2) || strings.Contains(rows, fmt.Sprintf("%d more line", n-2)) != (n > 2) {
 			t.Fatalf("tail %d: %s", n, rows)
 		}
 	}

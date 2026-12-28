@@ -23,31 +23,33 @@ func TestScriptRowsGroupCodeCallsAndResult(t *testing.T) {
 		return stripStyles(strings.Join(p.scriptRows(parent, children, start.Add(1200*time.Millisecond)), "\n"))
 	}
 	live := render()
-	if !strings.Contains(live, "Tools · 2 calls · 1.2s\n") || !strings.Contains(live, "└ live") ||
-		strings.Contains(live, "200ms") || strings.Contains(live, "read 3ms") {
+	if !strings.HasPrefix(live, p.indicator(start.Add(1200*time.Millisecond))+" Tools(const s = await tools.bash(") ||
+		!strings.HasSuffix(live, "\n  return s.output) · 2 calls · 1.2s\n  └ live\n") {
 		t.Fatalf("live preview:\n%s", live)
 	}
 	parent.Status, parent.Output, parent.DurationMS = "succeeded", "done", 1294
 	children[0].Status, children[0].Output, children[0].DurationMS = "succeeded", "child log", 285
-	const preview = `  ┌ Tools · 2 calls · 1.3s
-  │ const s = await tools.bash({command: 'pwd'})
-  │ return s.output
-  └ done
+	const heading = `● Tools(const s = await tools.bash({command: 'pwd'})
+  return s.output) · 2 calls · 1.3s
 `
+	const preview = heading + "  └ done\n"
 	if got := render(); got != preview {
 		t.Fatalf("script preview:\n%q", got)
 	}
 	p.outputsExpanded = true
 	full := render()
 	for _, token := range []string{
-		"┌ Tools · 2 calls · 1.3s\n",
-		"│ bash pwd · 285ms\n  │   └ child log",
-		"│ read file.txt · 3ms\n  │   └ private to script",
-		"│ done\n  └",
+		heading,
+		"\n    bash pwd · 285ms\n      └ child log",
+		"\n    read file.txt · 3ms\n      └ private to script",
+		"\n  └ done\n",
 	} {
 		if !strings.Contains(full, token) {
 			t.Fatalf("missing %q in expanded output:\n%s", token, full)
 		}
+	}
+	if strings.ContainsAny(full, "┌│") || !strings.HasSuffix(full, "  └ done\n") {
+		t.Fatalf("unexpected script borders: %q", full)
 	}
 	p.outputsExpanded = false
 	if got := render(); got != preview {
@@ -64,12 +66,12 @@ func TestScriptRowsColorNamesByStatus(t *testing.T) {
 	}
 	p := painter{width: 80, color: true}
 	preview := strings.Join(p.scriptRows(parent, children, time.Time{}), "\n")
-	if !strings.Contains(preview, accent+"Tools") || stripStyles(preview) != "  ┌ Tools · 3 calls\n  └ grep · invalid argument\n" {
+	if !strings.Contains(preview, bold+"Tools") || stripStyles(preview) != p.indicator(time.Time{})+" Tools() · 3 calls\n  └ grep · invalid argument\n" {
 		t.Fatalf("expected only the heading and error: %q", preview)
 	}
 	p.outputsExpanded = true
 	raw := strings.Join(p.scriptRows(parent, children, time.Time{}), "\n")
-	for _, name := range []string{accent + "Tools", "\x1b[32mbash", red + "grep", accent + "read"} {
+	for _, name := range []string{bold + "Tools", "\x1b[32mbash", red + "grep", accent + "read"} {
 		if !strings.Contains(raw, name) {
 			t.Fatalf("missing colored name %q in %q", name, raw)
 		}
@@ -77,6 +79,118 @@ func TestScriptRowsColorNamesByStatus(t *testing.T) {
 	body := stripStyles(raw)
 	if !strings.Contains(body, "grep · failed · 16ms") || strings.Contains(body, "running") || strings.Contains(body, "ok") || strings.Contains(body, " · js") {
 		t.Fatalf("unexpected script labels: %q", body)
+	}
+}
+
+func TestScriptUsesBashMarkerAndTitleStyle(t *testing.T) {
+	now := time.Unix(70, 0)
+	for _, status := range []string{"running", "succeeded", "failed"} {
+		script := session.ToolActivity{Name: "codemode", Arguments: "pwd", Status: status, Output: "result"}
+		bash := session.ToolActivity{Name: "bash", Title: "Bash", Detail: "pwd", Status: status, Output: "result"}
+		for _, expanded := range []bool{false, true} {
+			p := painter{width: 64, color: true, outputsExpanded: expanded}
+			heading := p.toolRows(script, now)[0]
+			marker, _, found := strings.Cut(p.toolRows(bash, now)[0], bold+"Bash"+reset)
+			if !found || !strings.HasPrefix(heading, marker+bold+"Tools"+reset) {
+				t.Fatalf("%s, expanded=%t: unexpected marker or title in %q", status, expanded, heading)
+			}
+		}
+	}
+}
+
+func TestToolRowsKeepDurationTogether(t *testing.T) {
+	for _, name := range []string{"codemode", "bash"} {
+		tool := session.ToolActivity{Name: name, Status: "succeeded", Arguments: "echo example", Detail: "echo example", DurationMS: 142, CallCount: 1}
+		want := "142ms"
+		if name == "codemode" {
+			want = "1 call · 142ms"
+		}
+		for _, expanded := range []bool{false, true} {
+			for _, width := range []int{26, 36} {
+				p := painter{width: width, color: true, outputsExpanded: expanded}
+				rows := p.toolRows(tool, time.Time{})
+				if got := stripStyles(strings.Join(rows, "\n")); !strings.Contains(got, want) {
+					t.Fatalf("%s, expanded=%t: split duration in %q", name, expanded, got)
+				}
+				for _, row := range rows {
+					if widthOf(stripStyles(row)) > p.width {
+						t.Fatalf("%s overflowed: %q", name, row)
+					}
+				}
+			}
+		}
+	}
+}
+
+func TestToolRowsLimitCommandAndOutputPreviews(t *testing.T) {
+	for _, name := range []string{"bash", "exec_command", "read", "edit", "write", "grep"} {
+		tool := session.ToolActivity{
+			Name: name, Status: "succeeded", DurationMS: 142,
+			Detail: "demo --flag " + strings.Repeat("长路径📁/", 18) + "end",
+			Output: "first\nsecond\nthird\nlast",
+		}
+		for _, color := range []bool{false, true} {
+			p := painter{width: 48, color: color}
+			render := func() string {
+				return stripStyles(strings.Join(p.toolRows(tool, time.Time{}), "\n"))
+			}
+			preview := render()
+			if strings.Count(preview, "\n") != 4 || !strings.Contains(preview, "…) · 142ms\n  └ ") || !strings.Contains(preview, "2 more lines") {
+				t.Fatalf("%s preview: %q", name, preview)
+			}
+			tail := name == "bash" || name == "exec_command"
+			if strings.Contains(preview, "first") == tail || strings.Contains(preview, "last") != tail {
+				t.Fatalf("%s output order: %q", name, preview)
+			}
+			p.outputsExpanded = true
+			full := render()
+			if !strings.Contains(strings.ReplaceAll(full, "\n  ", ""), tool.Detail) || !strings.Contains(full, "first\n    second\n    third\n    last") {
+				t.Fatalf("%s expansion: %q", name, full)
+			}
+			p.outputsExpanded = false
+			if got := render(); got != preview {
+				t.Fatalf("%s collapse: %q", name, got)
+			}
+		}
+	}
+}
+
+func TestToolRowsCompactHeadingFitsTerminal(t *testing.T) {
+	exit := 7
+	tool := session.ToolActivity{Name: "bash", Title: "Bash", Detail: "echo --color " + strings.Repeat("文件🙂", 12), Status: "failed", ExitCode: &exit, DurationMS: 123}
+	for width := 1; width <= 120; width++ {
+		p := painter{width: width, color: true}
+		rows := p.callRows(tool, time.Time{}, width, false)
+		if len(rows) > 2 {
+			t.Fatalf("too many rows at %d: %q", width, rows)
+		}
+		for _, row := range rows {
+			if widthOf(stripStyles(row)) > width {
+				t.Fatalf("overflow at %d: %q", width, row)
+			}
+		}
+		plain := stripStyles(strings.Join(rows, "\n"))
+		if width >= 8 && !strings.Contains(plain, "exit 7") || width >= 16 && !strings.Contains(plain, "exit 7 · 123ms") {
+			t.Fatalf("missing status at %d: %q", width, plain)
+		}
+	}
+}
+
+func TestToolRowsReservePreviewSpaceForErrors(t *testing.T) {
+	p := painter{width: 44}
+	tool := session.ToolActivity{Name: "bash", Status: "failed", Output: "first\nsecond\nlast", Error: "Command timed out"}
+	rows := p.toolOutputRows(tool, p.width)
+	if len(rows) != 2 || !strings.Contains(rows[0], "last") || !strings.Contains(rows[1], tool.Error) {
+		t.Fatalf("missing result or failure: %q", rows)
+	}
+	tool.Error = "failure\nexplanation\nfull details"
+	rows = p.toolOutputRows(tool, p.width)
+	if len(rows) != 2 || !strings.Contains(rows[0], "failure") || !strings.Contains(rows[1], "explanation") {
+		t.Fatalf("long failure: %q", rows)
+	}
+	p.outputsExpanded = true
+	if rows := p.toolOutputRows(tool, p.width); len(rows) != 6 || !strings.Contains(rows[5], "full details") {
+		t.Fatalf("expanded failure: %q", rows)
 	}
 }
 
@@ -122,7 +236,7 @@ func TestLiveToolRowsRecoverLongOutputAndRefresh(t *testing.T) {
 		}
 		return strings.Join(rows, "\n")
 	}
-	if got := render(time.Second); got != "  ┌ Tools · 1 call · 1.0s\n  └ last\n" {
+	if got := render(time.Second); got != p.indicator(start.Add(time.Second))+" Tools() · 1 call · 1.0s\n  └ last\n" {
 		t.Fatalf("unexpected live preview: %.400s", got)
 	}
 	p.outputsExpanded = true
@@ -150,7 +264,7 @@ func TestScriptRowsErrorsAndNarrowTerminals(t *testing.T) {
 	for _, color := range []bool{false, true} {
 		for _, expanded := range []bool{false, true} {
 			p := painter{color: color, outputsExpanded: expanded}
-			for p.width = 1; p.width <= 48; p.width++ {
+			for p.width = 1; p.width <= 64; p.width++ {
 				rows := p.scriptRows(parent, children, time.Time{})
 				for _, line := range rows {
 					if widthOf(stripStyles(line)) > p.width || !color && strings.Contains(line, "\x1b") {
@@ -160,12 +274,12 @@ func TestScriptRowsErrorsAndNarrowTerminals(t *testing.T) {
 				if !expanded && len(rows) > 5 {
 					t.Fatalf("preview too long at width %d: %q", p.width, rows)
 				}
-				if p.width == 48 {
+				if p.width == 64 {
 					body := stripStyles(strings.Join(rows, "\n"))
 					if strings.Count(body, parent.Error) != 1 || strings.ContainsAny(body, "✓✗○") || strings.Contains(body, "cancelled") {
 						t.Fatalf("script errors lost or duplicated:\n%s", body)
 					}
-					if !strings.Contains(body, "2 calls · failed") {
+					if !strings.Contains(body, "● Tools("+parent.Arguments+") · 2 calls · failed") {
 						t.Fatalf("missing script failure: %q", body)
 					}
 					if !expanded && (strings.Contains(body, "read") || strings.Contains(body, "bash")) {
@@ -195,7 +309,7 @@ func TestScriptRowsOnlyLabelFailuresWithoutColor(t *testing.T) {
 		body := strings.Join(p.scriptRows(parent, children, time.Time{}), "\n")
 		want := "└ bash · exit 7"
 		if expanded {
-			want = "│ bash · failed · exit 7"
+			want = "    bash · failed · exit 7"
 		}
 		if !strings.Contains(body, want) || strings.Contains(body, "exec_command") != expanded || strings.Contains(body, "background") || strings.Contains(body, "ok") {
 			t.Fatalf("unexpected script status: %q", body)
@@ -247,9 +361,9 @@ func TestScriptPreviewFitsFourRowsAndPreservesFullDetails(t *testing.T) {
 		return stripStyles(strings.Join(p.scriptRows(parent, calls, time.Time{}), "\n"))
 	}
 	preview := render()
-	if strings.Count(preview, "\n") != 4 || !strings.Contains(preview, "20 calls · 742ms\n") ||
-		!strings.Contains(preview, "1,…") || !strings.Contains(preview, "└ first result…") ||
-		strings.Contains(preview, "read") || strings.Contains(preview, "raw output") || strings.Contains(preview, "last result") {
+	if strings.Count(preview, "\n") > 4 || !strings.HasPrefix(preview, "● Tools(const data = [\n") ||
+		!strings.HasSuffix(preview, "1,…) · 20 calls · 742ms\n  └ first result…\n") ||
+		strings.Contains(preview, "read") || strings.Contains(preview, "raw output") || strings.Contains(preview, "Ctrl+G") {
 		t.Fatalf("preview: %q", preview)
 	}
 	p.outputsExpanded = true
@@ -259,7 +373,7 @@ func TestScriptPreviewFitsFourRowsAndPreservesFullDetails(t *testing.T) {
 	}
 	p.outputsExpanded = false
 	p.previewLines = new(int)
-	if got := render(); strings.Contains(got, "first result") {
+	if got := render(); strings.Contains(got, "first result") || strings.Contains(got, "└") {
 		t.Fatalf("preview disabled: %q", got)
 	}
 	calls[19].OutputIncomplete = true

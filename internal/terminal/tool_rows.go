@@ -3,8 +3,11 @@ package terminal
 import (
 	"cmp"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
+
+	"github.com/charmbracelet/x/ansi"
 
 	session "clara/internal/store/code"
 )
@@ -41,18 +44,18 @@ func toolStatus(t session.ToolActivity, now time.Time, script bool) []span {
 	case "failed":
 		hasExit := t.ExitCode != nil && *t.ExitCode != 0
 		if script || !hasExit {
-			spans = append(spans, span{" · ", dim}, span{"failed", red})
+			spans = append(spans, span{"failed", red})
 		}
 		if hasExit {
-			spans = append(spans, span{fmt.Sprintf(" · exit %d", *t.ExitCode), red})
+			spans = append(spans, span{fmt.Sprintf("exit %d", *t.ExitCode), red})
 		}
 	case "background", "cancelled":
 		if !script {
-			spans = append(spans, span{" · " + t.Status, dim})
+			spans = append(spans, span{t.Status, dim})
 		}
 	}
 	if duration := toolTime(t, now); duration != "" {
-		spans = append(spans, span{" · " + duration, dim})
+		spans = append(spans, span{duration, dim})
 	}
 	return spans
 }
@@ -80,17 +83,12 @@ func (p *painter) toolBody(t session.ToolActivity, width int, live bool) liveToo
 	body := liveToolRows{source: t, width: width, expanded: p.outputsExpanded}
 	t = session.DisplayToolActivity(p.home, t, p.outputsExpanded)
 	body.arguments = t.Arguments
-	code := strings.TrimSuffix(clean(t.Code()), "\n")
-	if t.Name == "codemode" && !p.outputsExpanded {
-		body.code = p.scriptSourcePreview(code, width)
+	if t.Name == "codemode" {
+		code := strings.TrimSuffix(clean(t.Code()), "\n")
+		body.code = p.scriptSourceRows(code, callWidth(width))
 		body.incomplete = t.OutputIncomplete
-	} else {
-		if code != "" {
-			body.code = p.appendCodeRows(nil, code, width)
-		}
-		if t.Name == "codemode" && width >= 3 {
-			width -= 2
-		}
+	}
+	if t.Name != "codemode" || p.outputsExpanded {
 		body.output = p.toolOutputRows(t, width)
 	}
 	if cache {
@@ -103,52 +101,42 @@ func (p *painter) toolBody(t session.ToolActivity, width int, live bool) liveToo
 }
 
 func (p *painter) scriptRows(parent session.ToolActivity, children []session.ToolActivity, now time.Time) []string {
-	margin, rail := "  ", "│ "
-	if p.width < 6 {
-		margin = ""
-	}
-	width := p.width - len(margin)
-	if width < 3 {
-		rail = ""
-	}
-	inner := max(1, width-widthOf(rail))
+	width := p.width - len(p.toolIndent(parent))
 	script := p.toolBody(parent, width, parent.Active())
 	count := max(parent.CallCount, len(children))
-	rows := p.scriptHeading(parent, count, width, now)
-	rows = append(rows, script.code...)
-	bodyStart := len(rows)
-	end := p.style(dim, "└")
-	if p.outputsExpanded {
-		if len(children) != 0 {
-			rows = append(rows, "")
+	status := []span{{stepCount(count, "call"), dim}}
+	status = append(status, toolStatus(parent, now, true)...)
+	rows := p.appendCallStatus(slices.Clone(script.code), status, callWidth(width))
+	if !p.outputsExpanded && len(rows) > 3 {
+		label := status[0]
+		if parent.Status == "failed" {
+			label = span{"failed", red}
 		}
-		for _, child := range children {
-			call := p.toolBody(child, inner, parent.Active())
-			child.Arguments = call.arguments
-			rows = append(rows, p.callRows(child, now, inner, true)...)
-			rows = append(rows, call.output...)
-		}
-		if len(script.output) != 0 {
-			rows = append(rows, "")
-			rows = append(rows, script.output...)
-		}
-	} else {
+		rows = append(slices.Clone(script.code), p.style(label.style, truncate(label.text, callWidth(width))))
+	}
+	p.markCall(rows, parent, width, now)
+	if !p.outputsExpanded {
 		parent.OutputIncomplete = script.incomplete
-		if result, style := p.scriptResultPreview(parent, children); result != "" && width >= 3 {
-			end += " " + p.style(style, truncate(result, inner))
+		if result, style := p.scriptResultPreview(parent, children); result != "" {
+			prefix := outputPrefix(width)
+			rows = append(rows, p.style(style, prefix+truncate(result, width-widthOf(prefix))))
+		}
+		return append(rows, "")
+	}
+	indent := strings.Repeat(" ", widthOf(outputPrefix(width)))
+	inner := width - len(indent)
+	for _, child := range children {
+		call := p.toolBody(child, inner, parent.Active())
+		child.Arguments = call.arguments
+		for _, line := range p.callRows(child, now, inner, true) {
+			rows = append(rows, indent+line)
+		}
+		for _, line := range call.output {
+			rows = append(rows, indent+line)
 		}
 	}
-	for i, line := range rows {
-		if i >= bodyStart {
-			if line == "" {
-				line = p.style(dim, strings.TrimSpace(rail))
-			} else {
-				line = p.style(dim, rail) + line
-			}
-		}
-		rows[i] = margin + line
-	}
-	return append(rows, margin+end, "")
+	rows = append(rows, script.output...)
+	return append(rows, "")
 }
 
 func (p *painter) toolRows(activity session.ToolActivity, now time.Time) []string {
@@ -193,10 +181,86 @@ func (p *painter) callRows(t session.ToolActivity, now time.Time, width int, nes
 			heading = append(heading, span{detail, ""})
 		}
 		heading = append(heading, span{close, dim})
+	} else {
+		close = ""
 	}
-	heading = append(heading, toolStatus(t, now, nested)...)
-	if nested || width < 4 {
-		return p.spanRows(heading, width)
+	inner := width
+	if !nested {
+		inner = callWidth(width)
+	}
+	rows := p.spanRows(heading, inner)
+	status := toolStatus(t, now, nested)
+	if !p.outputsExpanded && !nested && t.Interaction == "" {
+		rows = p.callPreview(rows, status, close, inner)
+	} else {
+		rows = p.appendCallStatus(rows, status, inner)
+	}
+	if !nested {
+		p.markCall(rows, t, width, now)
+	}
+	return rows
+}
+
+func callStatusWidth(status []span) int {
+	needed := 0
+	for _, item := range status {
+		needed += 3 + widthOf(item.text)
+	}
+	return needed
+}
+
+// Keep the status inside the two-row command preview, even on narrow screens.
+func (p *painter) callPreview(rows []string, status []span, close string, width int) []string {
+	if callStatusWidth(status) > width+3 {
+		status = status[:1]
+		status[0].text = truncate(status[0].text, width)
+	}
+	room := width - callStatusWidth(status)
+	if len(rows) > 2 || len(rows) == 2 && widthOf(stripStyles(rows[1])) > room {
+		suffix := "…" + close
+		rows = rows[:2]
+		if room < widthOf(suffix) {
+			rows = rows[:1]
+			room = width
+		}
+		last := len(rows) - 1
+		rows[last] = ansi.Truncate(rows[last], room-widthOf(suffix), "") + p.style(dim, truncate(suffix, room))
+	}
+	return p.appendCallStatus(rows, status, width)
+}
+
+// Move the whole summary to the next row if it won't fit after the arguments.
+func (p *painter) appendCallStatus(rows []string, status []span, width int) []string {
+	if len(status) == 0 {
+		return rows
+	}
+	room := width - widthOf(stripStyles(rows[len(rows)-1]))
+	if room < callStatusWidth(status) {
+		room = 0
+	}
+	for _, item := range status {
+		size := widthOf(item.text)
+		if size+3 > room {
+			rows = append(rows, p.spanRows([]span{item}, width)...)
+			room = width - size
+			continue
+		}
+		rows[len(rows)-1] += p.style(dim, " · ") + p.style(item.style, item.text)
+		room -= 3 + size
+	}
+	return rows
+}
+
+func callWidth(width int) int {
+	if width < 4 {
+		return width
+	}
+	return width - 2
+}
+
+func (p *painter) markCall(rows []string, t session.ToolActivity, width int, now time.Time) {
+	if width < 4 {
+		return
 	}
 	marker, color := "●", toolColor(t)
 	switch {
@@ -209,37 +273,31 @@ func (p *painter) callRows(t session.ToolActivity, now time.Time, width int, nes
 	case t.Status == "cancelled":
 		marker = "○"
 	}
-	rows := p.spanRows(heading, width-2)
 	rows[0] = p.style(color, marker) + " " + rows[0]
 	for i := 1; i < len(rows); i++ {
 		rows[i] = "  " + rows[i]
 	}
-	return rows
+}
+
+func outputPrefix(width int) string {
+	if width < 6 {
+		return ""
+	}
+	return "  └ "
 }
 
 func (p *painter) toolOutputRows(t session.ToolActivity, width int) []string {
-	prefix := ""
-	if t.Name != "codemode" && width >= 6 {
-		prefix = "  └ "
-	}
+	prefix := outputPrefix(width)
 	width -= widthOf(prefix)
-	var lines []string
-	add := func(text string) {
-		for _, line := range wrap(clean(text), width) {
-			lines = append(lines, line.text)
-		}
-	}
-	if t.Interaction != "" && t.Input != "" {
-		add(t.Input)
-	}
-	tail := t.Name == "bash"
+	tail := t.Name == "bash" || t.Name == "exec_command"
 	unseen := t.Omitted > 0 || tail && t.OutputBytes > int64(len(t.Output))
-	lines = append(lines, p.outputPreview(t.Output, width, tail, unseen)...)
+	output := outputLines(strings.TrimSuffix(t.Output, "\n"), width)
+	var notes []string
 	if t.OutputIncomplete {
-		add("Output may be incomplete.")
+		notes = append(notes, outputLines("Output may be incomplete.", width)...)
 	}
 	if t.OutputSaveError != "" {
-		add("Saving output failed: " + t.OutputSaveError)
+		notes = append(notes, outputLines("Saving output failed: "+t.OutputSaveError, width)...)
 	}
 	failure := strings.TrimRight(t.Error, "\r\n")
 	redundantExit := t.ExitCode != nil && failure == fmt.Sprintf("exit %d", *t.ExitCode)
@@ -247,13 +305,29 @@ func (p *painter) toolOutputRows(t session.ToolActivity, width int) []string {
 	redundantCancel := t.Status == "cancelled" && (failure == "Interrupted" || failure == "Command stopped")
 	shownInOutput := visible && strings.HasPrefix(t.Output, failure)
 	if failure != "" && !redundantCancel && !redundantExit && !shownInOutput {
-		add(failure)
-		if !p.outputsExpanded && t.ErrorRef != "" {
-			lines = append(lines, p.outputHint(width, 0))
+		notes = append(notes, outputLines(failure, width)...)
+		if !p.outputsExpanded && p.previewLines != nil && t.ErrorRef != "" {
+			notes = append(notes, p.outputHint(width, 0))
 		}
 	}
-	if len(lines) == 0 && t.Output == "" && t.Status == "succeeded" && t.Interaction == "" {
-		add("(no output)")
+	if len(notes) == 0 && t.Output == "" && !unseen && t.Status == "succeeded" && t.Interaction == "" {
+		notes = outputLines("(no output)", width)
+	}
+	if !p.outputsExpanded {
+		const previewRows = 2
+		if p.previewLines != nil {
+			output = p.outputPreview(output, width, *p.previewLines, tail, unseen)
+		} else if len(notes) >= previewRows || t.ErrorRef != "" && len(notes) > 0 {
+			// Keep errors visible even when the command also produced output.
+			notes = p.outputPreview(notes, width, previewRows, false, unseen || len(output) > 0 || t.ErrorRef != "")
+			output = nil
+		} else {
+			output = p.outputPreview(output, width, previewRows-len(notes), tail, unseen)
+		}
+	}
+	lines := append(output, notes...)
+	if t.Interaction != "" && t.Input != "" {
+		lines = append(outputLines(t.Input, width), lines...)
 	}
 	indent := strings.Repeat(" ", widthOf(prefix))
 	for i, line := range lines {
@@ -266,24 +340,17 @@ func (p *painter) toolOutputRows(t session.ToolActivity, width int) []string {
 	return lines
 }
 
-func (p *painter) outputPreview(text string, width int, tail, unseen bool) []string {
-	text = strings.TrimSuffix(clean(text), "\n")
+func outputLines(text string, width int) []string {
 	var lines []string
 	if text != "" {
-		for _, r := range wrap(text, width) {
+		for _, r := range wrap(clean(text), width) {
 			lines = append(lines, r.text)
 		}
 	}
-	if p.outputsExpanded {
-		return lines
-	}
-	limit := 5
-	if tail {
-		limit = 10
-	}
-	if p.previewLines != nil {
-		limit = *p.previewLines
-	}
+	return lines
+}
+
+func (p *painter) outputPreview(lines []string, width, limit int, tail, unseen bool) []string {
 	if !unseen && len(lines) <= limit {
 		return lines
 	}
@@ -291,11 +358,29 @@ func (p *painter) outputPreview(text string, width int, tail, unseen bool) []str
 	if !unseen {
 		hidden = len(lines) - limit
 	}
+	if tail {
+		lines = lines[max(0, len(lines)-limit):]
+	} else {
+		lines = lines[:min(limit, len(lines))]
+	}
+	if p.previewLines == nil && len(lines) != 0 {
+		// Keep the expansion hint inside the default preview.
+		edge := len(lines) - 1
+		if tail {
+			edge = 0
+		}
+		if room := width - widthOf(lines[edge]) - 2; room > 0 {
+			lines[edge] += "  " + p.outputHint(room, hidden)
+		} else {
+			lines[edge] = truncate(lines[edge]+"…", width)
+		}
+		return lines
+	}
 	hint := p.outputHint(width, hidden)
 	if tail {
-		return append([]string{hint}, lines[max(0, len(lines)-limit):]...)
+		return append([]string{hint}, lines...)
 	}
-	return append(lines[:min(limit, len(lines))], hint)
+	return append(lines, hint)
 }
 
 func (p *painter) outputHint(width, hidden int) string {

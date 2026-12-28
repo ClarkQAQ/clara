@@ -2,50 +2,60 @@ package terminal
 
 import (
 	"cmp"
-	"strconv"
 	"strings"
-	"time"
 
 	session "clara/internal/store/code"
 )
 
-// Keep the preview to a heading, two source rows and a result.
-// The full script and every nested output remain available in the expanded view.
-func (p *painter) scriptSourcePreview(code string, width int) []string {
+// Cache the formatted source separately from the changing count and elapsed time.
+func (p *painter) scriptSourceRows(code string, width int) []string {
+	var lines []string
+	if p.outputsExpanded {
+		lines = strings.Split(code, "\n")
+	} else {
+		room := width - widthOf(scriptTitle) - 1
+		if room < 2 {
+			return []string{p.style(bold, truncate(scriptTitle, width))}
+		}
+		lines = scriptPreviewLines(code, room, width)
+	}
+	heading := []span{{scriptTitle, bold}, {"(", dim}}
 	var rows []string
-	inner := max(1, width-2)
+	for i, line := range lines {
+		heading = append(heading, span{line, accent})
+		if i == len(lines)-1 {
+			heading = append(heading, span{")", dim})
+		}
+		rows = append(rows, p.spanRows(heading, width)...)
+		heading = nil
+	}
+	return rows
+}
+
+func scriptPreviewLines(code string, first, width int) []string {
+	var lines []string
 	for line := range strings.SplitSeq(strings.TrimSpace(code), "\n") {
 		if strings.TrimSpace(line) == "" {
 			continue
 		}
-		if len(rows) == 2 {
-			rows[1] = truncate(rows[1]+"…", inner)
+		if len(lines) == 2 {
+			lines[1] = truncate(lines[1]+"…", width-1)
 			break
 		}
-		rows = append(rows, truncate(line, inner))
-	}
-	if len(rows) == 0 {
-		return nil
-	}
-	return p.appendCodeRows(nil, strings.Join(rows, "\n"), width)
-}
-
-func (p *painter) scriptHeading(parent session.ToolActivity, count, width int, now time.Time) []string {
-	status := toolStatus(parent, now, true)
-	color := toolColor(parent)
-	for _, label := range []string{stepCount(count, "call"), strconv.Itoa(count)} {
-		heading := []span{{"┌ ", dim}, {scriptTitle, bold + color}, {" · " + label, dim}}
-		rows := p.spanRows(append(heading, status...), width)
-		if p.outputsExpanded || len(rows) == 1 {
-			return rows
+		if len(lines) == 0 {
+			// Leave room for ')' if the script fits on a single row.
+			line = truncate(line, first+width)
+			if end := wrap(line, first-1)[0].end; end < len(line) {
+				lines = append(lines, line[:end])
+				line = line[end:]
+			}
 		}
+		lines = append(lines, truncate(line, width-1))
 	}
-	title := scriptTitle
-	if parent.Status == "failed" {
-		title = "failed"
+	if len(lines) == 0 {
+		return []string{""}
 	}
-	text := strings.TrimSpace(title + " " + toolTime(parent, now))
-	return []string{p.style(color, truncate(text, width))}
+	return lines
 }
 
 func (p *painter) scriptResultPreview(parent session.ToolActivity, calls []session.ToolActivity) (string, string) {
