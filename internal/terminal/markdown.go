@@ -84,6 +84,17 @@ func headingLevel(line string) int {
 	return len(line) - len(text)
 }
 
+func (p *painter) appendCodeRows(rows []string, text string, width int) []string {
+	prefix := ""
+	if width >= 3 {
+		prefix = "│ "
+	}
+	for _, line := range wrap(text, max(1, width-2)) {
+		rows = append(rows, p.style(dim, prefix)+p.style(accent, truncate(line.text, width-widthOf(prefix))))
+	}
+	return rows
+}
+
 func (p *painter) markdownRowsWithSyntax(text string, width int, keepSyntax bool) []string {
 	var rows []string
 	var fence string
@@ -97,13 +108,7 @@ func (p *painter) markdownRowsWithSyntax(text string, width int, keepSyntax bool
 				rows = append(rows, p.style(dim, truncate("└", width)))
 				continue
 			}
-			for _, row := range wrap(line, max(1, width-2)) {
-				prefix := ""
-				if width >= 3 {
-					prefix = "│ "
-				}
-				rows = append(rows, p.style(dim, prefix)+p.style(accent, truncate(row.text, width-widthOf(prefix))))
-			}
+			rows = p.appendCodeRows(rows, line, width)
 			continue
 		}
 		if startsFence(trim) {

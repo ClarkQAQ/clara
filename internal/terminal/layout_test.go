@@ -98,7 +98,7 @@ func TestComposerCursorSurvivesActivityMenuAndStreaming(t *testing.T) {
 	var output bytes.Buffer
 	a.view.output = &output
 	a.run = &core.Run{ID: "cursor-test"}
-	a.activity.start(time.Now())
+	a.activity.start()
 	a.editor.replace("ni hao")
 	tool := session.NewToolActivity(model.ToolCallContent{ToolCallID: "call", ToolName: "read", Input: `{"path":"file.go"}`}, time.Now())
 	a.toolGroup = []session.ToolActivity{tool}

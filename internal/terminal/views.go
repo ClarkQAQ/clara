@@ -3,6 +3,7 @@ package terminal
 import (
 	"context"
 	"fmt"
+	"time"
 
 	session "clara/internal/store/code"
 )
@@ -93,16 +94,17 @@ func (a *app) rewindRows() []string {
 				lines[j] = v.style(accent+bold, stripStyles(lines[j]))
 			}
 		}
+		var cells []session.Cell
 		for _, cell := range displayCells(turn) {
 			if p.detail || cell.Kind == "assistant" || cell.Kind == "user" || cell.Kind == session.ProposedPlanKind {
-				lines = append(lines, v.cellRows(cell)...)
+				cells = append(cells, cell)
 			}
+		}
+		for b := range v.blocks(cells) {
+			lines = append(lines, b.rows(v, time.Now())...)
 		}
 		if turn.PlanCompleted {
 			lines = append(lines, v.messageRows(planCompletedKind, planCompletedLabel)...)
-		}
-		if p.detail {
-			lines = append(lines, v.messageRows(turnCompletedKind, turnCompletion(turn))...)
 		}
 		if i == selectedTurn {
 			selectedEnd = len(lines)
@@ -125,7 +127,6 @@ func (a *app) rewindRows() []string {
 
 func (a *app) reloadRunDisplay(turn *session.Turn) {
 	a.toolGroup = nil
-	clear(a.view.liveSteps)
 	start := max(0, a.runHistoryStart-a.view.droppedCells)
 	if start <= len(a.view.history) {
 		a.view.history = a.view.history[:start]
@@ -149,7 +150,7 @@ func (a *app) reloadRunDisplay(turn *session.Turn) {
 		if cell.Tool != nil {
 			a.refreshOutput(*cell.Tool)
 			if cell.Tool.Active() || len(a.toolGroup) > 0 {
-				a.view.liveStep(*cell.Tool, a.toolGroup)
+				a.view.rememberStep(cell.Tool.Key(), a.toolGroup)
 				a.toolGroup = append(a.toolGroup, *cell.Tool)
 				continue
 			}
@@ -165,9 +166,10 @@ func (a *app) reloadRunDisplay(turn *session.Turn) {
 	if a.picker != nil && a.picker.kind == checklistPicker {
 		a.openChecklist()
 	}
+	a.thoughts = turn.Thoughts.Clone()
 	a.stream, a.committedRows = turn.Partial, nil
 	a.streamID = ""
-	a.sawText = turn.Staged || turn.Partial != "" || len(turn.StreamedCells) > 0
+	a.sawText = turn.Staged || turn.Partial != "" || turn.StreamedText != ""
 	a.view.rebuild()
 }
 

@@ -98,20 +98,19 @@ func TestChecklistRecoveryAndToolVisibility(t *testing.T) {
 	t.Fatal("legacy tool record hidden without a checklist")
 }
 
-func TestPlanTimerAndChecklistLayout(t *testing.T) {
+func TestPlanActivityAndChecklistLayout(t *testing.T) {
 	a := testApp(t)
 	a.run, a.runHasPlan = &core.Run{ID: "approved"}, true
 	now := time.Now()
-	a.activity.start(now.Add(-90 * time.Second))
-	a.activity.pause(now.Add(-7 * time.Second))
+	a.activity.start()
 	for mode, icon := range map[string]string{"": "💡", core.Persistent: "∞"} {
 		if err := a.conv.Store.SetRuntimeMode(mode); err != nil {
 			t.Fatal(err)
 		}
 		rows := a.activityRows(now)
-		label := icon + " Implementing plan · 1m 23s"
+		label := icon + " Implementing plan"
 		if len(rows) != 2 || rows[0] != strings.Repeat(" ", (a.view.width-widthOf(label))/2)+label || rows[1] != "" {
-			t.Fatalf("timer %q", rows)
+			t.Fatalf("plan activity %q", rows)
 		}
 	}
 	a.updateChecklist(&tool.PlanState{Steps: []tool.PlanStep{

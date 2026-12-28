@@ -172,21 +172,21 @@ func TestStandardToolActivityLabels(t *testing.T) {
 	}
 }
 
-func TestIndependentActivityClockRetryAndPublicSummary(t *testing.T) {
+func TestActivityHintRetryAndPublicSummary(t *testing.T) {
 	a := testApp(t)
 	a.run = &core.Run{ID: "run"}
 	now := time.Now()
-	a.activity.start(now.Add(-65 * time.Second))
+	a.activity.start()
 	a.activity.header = "Proofing"
 	rows := strings.Join(a.activityRows(now), "\n")
-	if !strings.Contains(stripStyles(rows), "Proofing (1m 05s · esc to interrupt)") {
+	if !strings.Contains(stripStyles(rows), "Proofing (esc to interrupt)") {
 		t.Fatalf("activity row %q", rows)
 	}
 	retry := session.RetryStatus{Attempt: 2, Limit: 3, DelayMS: 3000, Kind: "server", Message: "HTTP 503"}
 	body, _ := json.Marshal(retry)
 	a.onRunEvent(runEvent{event: core.Event{Kind: "model.retry", Data: body}})
-	rows = strings.Join(a.activityRows(now), "\n")
-	if !strings.Contains(rows, "Reconnecting… 2/3") || !strings.Contains(rows, "HTTP 503") {
+	rows = strings.Join(a.activityRows(a.activity.retryUntil.Add(-2500*time.Millisecond)), "\n")
+	if !strings.Contains(rows, "Reconnecting… 2/3") || !strings.Contains(rows, "HTTP 503 · retry in 3s") {
 		t.Fatalf("retry activity %q", rows)
 	}
 	summary := model.StreamPart{ID: "reasoning", ProviderMetadata: model.ProviderMetadata{ReasoningSummary: []string{"**Inspecting the workspace**\nCheck the project layout."}}}
@@ -199,11 +199,10 @@ func TestIndependentActivityClockRetryAndPublicSummary(t *testing.T) {
 	if elapsedCompact(2*time.Hour+3*time.Minute+4*time.Second) != "2h 03m 04s" {
 		t.Fatal("elapsed time format differs")
 	}
-	a.activity.pause(now)
-	a.activity.resume(now.Add(30 * time.Second))
-	rows = strings.Join(a.activityRows(now.Add(30*time.Second)), "\n")
-	if !strings.Contains(rows, "1m 05s") {
-		t.Fatal("answering a question advanced the activity timer")
+	a.host.Config.TUI.ShowTooltips = new(false)
+	a.activity.header = "Proofing"
+	if got := stripStyles(a.activityRows(now.Add(65 * time.Second))[0]); !strings.HasSuffix(got, " Proofing") {
+		t.Fatalf("activity with hints disabled: %q", got)
 	}
 	a.run = nil
 	if a.activityRows(now) != nil {
@@ -219,7 +218,7 @@ func TestRetryClearsOnResponseAndFinalFailurePreservesDraft(t *testing.T) {
 			a.stopRun = func() {}
 			a.submitted = "Retry this prompt"
 			a.editor.replace(draft)
-			a.activity.start(time.Now())
+			a.activity.start()
 			a.activity.retry = &session.RetryStatus{Attempt: 1, Limit: 3}
 			a.onRunEvent(runEvent{event: core.Event{Kind: "model.responding"}})
 			if a.activity.retry != nil {

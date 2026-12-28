@@ -57,8 +57,8 @@ color = "auto" # auto (respects NO_COLOR), always, never
 markdown = true
 animations = true
 show_tooltips = true
-expand_steps = false
-tool_output_lines = 10 # bash tail or other tool preview; 0 hides output
+expand_steps = false # Active steps in compatible ACP clients only
+tool_output_lines = 10 # Wrapped lines for direct tools. Zero hides output previews.
 status_line = ["state", "model", "context", "directory", "git_branch"]
 # Optional fields: "session_cache_efficiency", "round_cache_efficiency".
 # The latter sums the current agent run, or the most recent run while idle.

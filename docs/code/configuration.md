@@ -136,7 +136,7 @@ expand_steps = false
 status_line = ["state", "model", "context", "session_cache_efficiency", "round_cache_efficiency"]
 ```
 
-Set `expand_steps = true` to open [execution steps](terminals.md#single-commands-and-execution-steps) while tools run in the TUI and compatible ACP clients.
+The `expand_steps` preference applies only to compatible ACP clients. In the TUI, [execution steps](terminals.md#single-commands-and-execution-steps) stay visible. Positive `tool_output_lines` values set the preview length in wrapped lines for direct calls. Zero hides output previews for direct calls and scripts. Errors remain visible. Remap **Ctrl+O** with `toggle_steps` under `[tui.keymap.composer]`.
 
 Add `directory` or `git_branch` to the list or use `[]` to hide the left fields. The order is the display order.
 

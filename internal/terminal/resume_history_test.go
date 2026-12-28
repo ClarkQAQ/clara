@@ -18,7 +18,7 @@ import (
 	"clara/pkg/util/id"
 )
 
-func TestResumeHistoryReplaysOnlyRecentText(t *testing.T) {
+func TestResumeHistoryReplaysAllTurns(t *testing.T) {
 	for _, entry := range []string{"startup", "slash command"} {
 		t.Run(entry, func(t *testing.T) {
 			a := testApp(t)
@@ -36,6 +36,8 @@ func TestResumeHistoryReplaysOnlyRecentText(t *testing.T) {
 					}
 				})
 				a.conv = nil
+				// Force eviction after the first saved turn, before the next boundary.
+				a.view.sourceBytes = 32 << 20
 				a.view.buf.WriteString("\x1b[?2004h")
 				a.options.Resume = sessionID
 				a.startup()
@@ -64,17 +66,17 @@ func TestResumeHistoryReplaysOnlyRecentText(t *testing.T) {
 			}
 
 			hidden := []string{
-				"Earlier prompt sentinel", "Earlier reply sentinel", "historical command output", "saved background output",
+				"Earlier display history omitted", "historical command output", "saved background output",
 				"stored questions output", "request_user_input failed", "resume-fixture.png",
 			}
 			assertTextHistory := func(output string) {
 				t.Helper()
 				for _, text := range []string{
-					"Earlier display history omitted", "Long reply tail", "Saved prompt", "Extra direction", "Saved reply",
+					"Earlier prompt sentinel", "Earlier reply sentinel", "Long reply tail", "Saved prompt", "Extra direction", "Saved reply",
 					"Proposed Plan", "Saved plan", "Context compacted", "· Goal paused",
 				} {
-					if !strings.Contains(output, text) {
-						t.Errorf("resume lost %q", text)
+					if strings.Count(output, text) != 1 {
+						t.Errorf("resume lost or repeated %q", text)
 					}
 				}
 				for _, text := range hidden {
@@ -93,6 +95,9 @@ func TestResumeHistoryReplaysOnlyRecentText(t *testing.T) {
 				}
 			}
 
+			if (entry == "startup" && a.view.archivedTurns != 1) || (entry == "slash command" && a.view.archivedTurns != 0) {
+				t.Fatalf("unexpected archived turn count %d", a.view.archivedTurns)
+			}
 			// A new command may reuse a saved task command's key.
 			command.Started = command.Started.Add(time.Second)
 			command.Output = "new command output"
@@ -107,14 +112,6 @@ func TestResumeHistoryReplaysOnlyRecentText(t *testing.T) {
 				t.Fatal(err)
 			}
 			assertTextHistory(output.String())
-			if !strings.Contains(stripStyles(output.String()), "↳ Ran 1 command ▸") || strings.Contains(output.String(), command.Output) {
-				t.Fatalf("newly completed command did not collapse: %q", output.String())
-			}
-			a.handle(key{code: "ctrl-o"})
-			output.Reset()
-			if err := a.draw(); err != nil {
-				t.Fatal(err)
-			}
 			if !strings.Contains(output.String(), command.Output) {
 				t.Fatalf("new tool activity was hidden: %q", output.String())
 			}
@@ -185,7 +182,7 @@ func saveResumeHistory(t *testing.T, a *app) (string, session.ToolActivity) {
 		save(t.Context())
 	}
 	startTurn(t.Context(), model.NewUserMessage("Earlier prompt sentinel"))
-	// This reply exceeds both the replay row cap and the old 64 KiB flush threshold.
+	// This reply spans more than 1,000 rows and multiple terminal writes.
 	longReply := "Earlier reply sentinel\n" + strings.Repeat(strings.Repeat("x", 64)+"\n", 1_100) + "Long reply tail"
 	completeTurn(model.Message{Role: model.MessageRoleAssistant, Content: []model.MessagePart{model.TextPart{Text: longReply}}})
 

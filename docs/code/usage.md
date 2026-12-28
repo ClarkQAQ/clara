@@ -39,7 +39,8 @@ Type `/` to browse commands. Move with ↑ and ↓, complete with Tab and confir
 | Inspect, compact, or fold model context | `/context`, `/compact`, or `/fold` |
 | Turn the latest Plan mode reply into a proposal | `/propose-plan` |
 | Browse execution checklist updates | `/checklist` |
-| Toggle the latest execution section or choose a section or script | Ctrl+O or `/steps` |
+| Expand or collapse reasoning, scripts and tool output across the conversation | Ctrl+O |
+| Fold or reopen a section or script | `/steps` |
 | Follow a command or copy a saved command or script result | [`/output`](terminals.md#single-commands-and-execution-steps) |
 | Pause, resume, or discard a plan | `/pause`, `/continue`, or `/discard-plan` |
 | Queue follow-up instructions | `/follow TEXT` |
@@ -244,13 +245,13 @@ For an assignment with acceptance criteria, inspect its versioned report. Retrie
 
 ## Terminal behavior
 
-Clara keeps output on the main terminal screen. On a resize it reflows messages, questions, menus and drafts. When rebuilding scrollback, it restores up to 1,000 wrapped rows. A narrow Markdown table switches to labeled records if a column would have fewer than eight cells. Use `markdown = false` under `[tui]` for raw markup.
+Clara keeps output on the main terminal screen. On a resize it reflows messages, questions, menus and drafts. If a change reaches into scrollback, Clara clears the screen and replays the conversation. The terminal controls how much scrollback it retains. A narrow Markdown table switches to labeled records if a column would have fewer than eight cells. Use `markdown = false` under `[tui]` for raw markup.
 
 Clara requests the Kitty keyboard protocol. For Shift+Enter in tmux, use `set -s extended-keys on` in a terminal that reports extended keys. The native cursor follows edits and IME composition, including wide characters and emoji. The terminal title shows the project, activity and `Action Required` when waiting for input. For VS Code tabs, set `terminal.integrated.tabs.title` to `${sequence}`.
 
 ### Progress and tool output
 
-The activity line shows elapsed time, the current operation and how to interrupt it. A tool record updates in place with output and status. Green means success and red means failure. Shell records include exit codes. Long previews show the beginning and end. Completed runs over 60 whole seconds and compactions report their duration.
+The activity line shows the current operation and how to interrupt it. The TUI previews each visible reasoning block in up to two lines and each Code Mode script in up to four lines. Only [tool executions](terminals.md#single-commands-and-execution-steps) show elapsed time. Press **Ctrl+O** to expand reasoning, source, timed calls and their saved output across the conversation. Press it again to return to previews. Green indicates success and red indicates failure. Shell records show nonzero exit codes.
 
 If a stream ends early, Clara shows the retry count, delay and redacted reason. A retry replaces only the interrupted step's partial reply. Earlier steps and tool results remain. If retries run out, the partial reply stays visible and Clara restores the failed prompt to an empty composer.
 

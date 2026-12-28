@@ -16,27 +16,34 @@ import (
 )
 
 type painter struct {
-	expandSteps  bool
-	liveSteps    map[string]bool
-	stepIDs      map[string]string
-	folds        map[string]bool
-	output       io.Writer
-	buf          bytes.Buffer
-	width        int
-	height       int
-	rows         int
-	cursorRow    int
-	cursorHidden bool
-	lastFrame    paintedFrame
-	color        bool
-	markdown     *bool
-	previewLines *int
-	animate      *bool
-	history      []session.Cell
-	header       *banner
-	sourceBytes  int
-	dropped      bool
-	droppedCells int
+	outputsExpanded bool
+	outputKey       string
+	home            string
+	visible         int
+	livePrefix      int
+	liveTools       map[string]liveToolRows
+	writeErr        error
+	stepIDs         map[string]string
+	folds           map[string]bool
+	output          io.Writer
+	buf             bytes.Buffer
+	width           int
+	height          int
+	rows            int
+	cursorRow       int
+	cursorHidden    bool
+	lastFrame       paintedFrame
+	color           bool
+	markdown        *bool
+	previewLines    *int
+	animate         *bool
+	history         []session.Cell
+	header          *banner
+	sourceBytes     int
+	archive         *session.Store
+	archivedTurns   int
+	resumedTurns    int
+	droppedCells    int
 }
 
 type paintedFrame struct {
@@ -51,6 +58,9 @@ func (p *painter) clearScreen() {
 	p.buf.Reset()
 	p.buf.WriteString("\x1b[0m\x1b[r\x1b[H\x1b[2J\x1b[3J")
 	p.rows = 0
+	p.visible = 0
+	p.livePrefix = 0
+	p.liveTools = nil
 	p.cursorRow = 0
 	p.lastFrame = paintedFrame{}
 }
@@ -63,49 +73,16 @@ func (p *painter) rebuild() {
 	p.paintHistory()
 }
 
-const maxHistoryRows = 1000
-
-func (p *painter) paintHistory() {
-	var rows [maxHistoryRows]string
-	start := len(rows)
-	truncated := p.dropped
-	for i := len(p.history) - 1; i >= 0; i-- {
-		var rendered []string
-		if key := stepKey(p.history[i]); key != "" && p.folded(key) {
-			end := i + 1
-			for i > 0 && p.section(stepKey(p.history[i-1])) == p.section(key) {
-				i--
-			}
-			rendered = p.sectionSummary(p.history[i:end])
-		} else {
-			rendered = p.cellRows(p.history[i])
-		}
-		keep := min(start, len(rendered))
-		start -= keep
-		copy(rows[start:], rendered[len(rendered)-keep:])
-		if keep < len(rendered) || (start == 0 && i > 0) {
-			truncated = true
-			break
-		}
-	}
-	if truncated {
-		notice := p.messageRows("notice", "Earlier display history omitted. Saved conversations remain available.")
-		p.commit(notice...)
-		start = max(start, len(notice))
-	}
-	if start < len(rows) {
-		p.commit(rows[start:]...)
-	}
-}
-
 func (p *painter) resetHistory() {
-	p.liveSteps = nil
+	p.outputsExpanded = false
 	p.stepIDs = nil
 	p.folds = nil
 	p.history = nil
 	p.header = nil
 	p.sourceBytes = 0
-	p.dropped = false
+	p.archivedTurns = 0
+	p.resumedTurns = 0
+	p.archive = nil
 	p.droppedCells = 0
 	p.clearScreen()
 }
@@ -116,17 +93,6 @@ func (p *painter) remember(kind, text string) {
 	}
 	p.history = append(p.history, session.Cell{Kind: kind, Text: text})
 	p.sourceBytes += len(text)
-	p.trimHistory()
-}
-
-func (p *painter) trimHistory() {
-	for p.sourceBytes > 32<<20 && len(p.history) > 1 {
-		p.sourceBytes -= p.history[0].DisplayBytes()
-		p.history[0] = session.Cell{}
-		p.history = p.history[1:]
-		p.droppedCells++
-		p.dropped = true
-	}
 }
 
 const (
@@ -166,9 +132,17 @@ func (p *painter) erase() {
 
 func (p *painter) commit(lines ...string) {
 	p.erase()
+	p.visible = min(p.visible+len(lines), p.contentHeight())
 	for _, line := range lines {
 		p.buf.WriteString(line)
 		p.buf.WriteString("\r\n")
+		// Stream long replays in batches. The size is a flush threshold, not a row or output limit.
+		if p.buf.Len() >= 64<<10 && p.output != nil {
+			if p.writeErr != nil {
+				return
+			}
+			_, p.writeErr = p.buf.WriteTo(p.output)
+		}
 	}
 }
 
@@ -189,6 +163,9 @@ func (p *painter) contentHeight() int {
 }
 
 func (p *painter) frame(view layout) error {
+	if p.writeErr != nil {
+		return p.writeErr
+	}
 	view = view.slice(0, p.contentHeight())
 	if p.height > 1 {
 		minRows := 0
@@ -218,6 +195,7 @@ func (p *painter) frame(view layout) error {
 		p.buf.WriteString("\x1b[K")
 	}
 	p.rows = len(view.rows)
+	p.visible = min(p.visible, max(0, p.height-p.rows))
 	p.cursorRow = max(0, p.rows-1)
 	if visible {
 		p.buf.WriteByte('\r')
@@ -318,8 +296,6 @@ func (p *painter) messageRows(kind, text string) []string {
 		return p.proposedPlanRows(text)
 	case session.ContextCompactedKind, session.GoalUpdatedKind:
 		return p.transcriptNoteRows("· ", text)
-	case turnCompletedKind:
-		return p.transcriptNoteRows("  ", text)
 	case planCompletedKind:
 		return []string{p.style(accent, truncate("  "+text, p.width)), ""}
 	case threadForkedKind:
@@ -688,7 +664,7 @@ func (p *painter) cellRows(cell session.Cell) []string {
 		return p.stepDetail(*cell.Tool, time.Now())
 	}
 	if cell.Kind == session.ThoughtKind {
-		return p.messageRows("activity", "Thought · "+cell.Text)
+		return p.thoughtRows(cell)
 	}
 	return p.messageRows(cell.Kind, transcriptCellText(cell))
 }
@@ -710,7 +686,6 @@ func (p *painter) rememberCell(cell session.Cell) bool {
 	if len(cell.Attachments) > 0 || cell.Checklist != nil || cell.Kind == session.ThoughtKind {
 		p.history = append(p.history, cell)
 		p.sourceBytes += cell.DisplayBytes()
-		p.trimHistory()
 		return false
 	}
 	if cell.Tool == nil {
@@ -723,12 +698,10 @@ func (p *painter) rememberCell(cell session.Cell) bool {
 		if old.Tool != nil && old.Tool.Key() == activity.Key() {
 			p.sourceBytes += activity.DisplayBytes() - old.Tool.DisplayBytes()
 			p.history[i].Tool = &activity
-			p.trimHistory()
 			return true
 		}
 	}
 	p.history = append(p.history, session.Cell{Kind: "tool", Tool: &activity})
 	p.sourceBytes += activity.DisplayBytes()
-	p.trimHistory()
 	return false
 }

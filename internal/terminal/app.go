@@ -90,6 +90,7 @@ type app struct {
 	pendingInput   []string
 	operationDraft editor
 	activity       activityState
+	thoughts       session.Thoughts
 	toolGroup      []session.ToolActivity
 	lastAnimation  time.Time
 	streamID       string
@@ -118,7 +119,7 @@ type operationResult struct {
 	picker       *picker
 	conv         *coding.Conversation
 	resumed      bool
-	compaction   *session.Compaction
+	compacted    bool
 	draft        string
 	label        string
 	err          error
@@ -252,8 +253,8 @@ func Run(ctx context.Context, options Options) (err error) {
 			a.stopOp()
 			a.stopOp = nil
 			a.opLabel = ""
-			if result.compaction != nil {
-				a.view.cell(compactionCell(result.compaction))
+			if result.compacted {
+				a.view.cell(compactionCell())
 			}
 			if result.search != nil {
 				a.historySearch = *result.search
@@ -287,7 +288,7 @@ func Run(ctx context.Context, options Options) (err error) {
 				if result.planID != "" {
 					a.implementPlan(result.planSource, result.planID)
 				}
-			} else if result.label != "" || result.compaction != nil {
+			} else if result.label != "" || result.compacted {
 				if result.label != "" {
 					a.view.message("notice", result.label)
 				}
@@ -438,6 +439,10 @@ func (a *app) install(result operationResult) error {
 	boundary := transcriptBoundaries(meta, a.conv.Store.Compactions(), goalMarkers, a.conv.Store.ModelChanges())
 	count := a.conv.Store.TurnCount()
 	a.loadedTurns = count
+	a.view.archive = a.conv.Store
+	if result.resumed {
+		a.view.resumedTurns = count
+	}
 	for i := 0; i <= count; i++ {
 		if err := a.ctx.Err(); err != nil {
 			return err
@@ -458,20 +463,11 @@ func (a *app) install(result operationResult) error {
 			if seedHistory && i >= count-1000 {
 				a.inputHistory = append(a.inputHistory, session.InputHistoryEntry{SessionID: a.conv.Session.ID(), Text: turn.Prompt, Attachments: turn.Attachments})
 			}
-			a.view.rememberCell(session.Cell{Kind: "user", Text: turn.Prompt})
 		}
-		if !result.resumed && len(turn.Attachments) > 0 {
-			a.view.rememberCell(session.Cell{Kind: "attachments", Attachments: slices.Clone(turn.Attachments)})
+		for _, cell := range savedTurnCells(turn, result.resumed) {
+			a.view.rememberCell(cell)
 		}
-		for _, cell := range displayCells(turn) {
-			if !result.resumed || resumeTranscriptCell(cell) {
-				a.view.rememberCell(cell)
-			}
-		}
-		if turn.PlanCompleted {
-			a.view.remember(planCompletedKind, planCompletedLabel)
-		}
-		a.view.remember(turnCompletedKind, turnCompletion(turn))
+		a.view.archiveThrough(i + 1)
 	}
 	a.restoreCommands(result.resumed)
 	a.view.paintHistory()
@@ -505,7 +501,7 @@ func (a *app) operation(label string, work func(context.Context) operationResult
 	ctx, cancel := context.WithCancel(a.ctx)
 	out := make(chan operationResult, 1)
 	a.operationDraft.replace("")
-	a.activity.start(time.Now())
+	a.activity.start()
 	a.op, a.stopOp, a.opLabel = out, cancel, label
 	go func() { out <- work(ctx) }()
 }
@@ -562,8 +558,8 @@ func (a *app) startTurn(input, visiblePrompt string, attachments []session.Attac
 	compactions := a.conv.Store.CompactionCount()
 	run, err := start(ctx)
 	a.syncModelConfig()
-	if compaction := compactionSince(a.conv.Store, compactions); compaction != nil {
-		a.view.cell(compactionCell(compaction))
+	if a.conv.Store.CompactionCount() != compactions {
+		a.view.cell(compactionCell())
 	}
 	a.syncGoalMarkers()
 	if err != nil {
@@ -581,7 +577,7 @@ func (a *app) startTurn(input, visiblePrompt string, attachments []session.Attac
 	if userInput {
 		a.attachments = nil
 	}
-	a.activity.start(time.Now())
+	a.activity.start()
 	a.toolGroup = nil
 	a.runGoalMarkers = nil
 	a.streamID = ""
@@ -643,7 +639,7 @@ func watch(ctx context.Context, conversation *core.Session, store *session.Store
 			}
 			send(update)
 			return
-		case "input.delivered", "text_start", "text_delta", "text_end", "reasoning_delta", "reasoning_end", "tool.activity", "tool.result", "step.completed", session.ChecklistKind, "team", "runtime", "model.started", "model.responding", "model.retry", "model.stream_reset", "model.error", session.ContextCompactedKind, session.GoalUpdatedKind:
+		case "input.delivered", "text_start", "text_delta", "text_end", "reasoning_start", "reasoning_delta", "reasoning_end", "tool.activity", "tool.result", "step.completed", session.ChecklistKind, "team", "runtime", "model.started", "model.responding", "model.retry", "model.stream_reset", "model.error", session.ContextCompactedKind, session.GoalUpdatedKind:
 			if !send(runEvent{event: event}) {
 				return
 			}
@@ -673,6 +669,7 @@ func (a *app) onRunEvent(update runEvent) {
 			}
 			a.resyncNeeded = false
 		}
+		a.finishThoughts(update.event.At)
 		a.flushStream()
 		a.commitChecklist(session.ChecklistKind)
 		a.sawText = false
@@ -681,7 +678,6 @@ func (a *app) onRunEvent(update runEvent) {
 		a.events, a.stopRun, a.run = nil, nil, nil
 		a.restoreReturnedInputs()
 		a.runHasPlan, a.runPlanning = false, false
-		var completion string
 		for ; a.loadedTurns < a.conv.Store.TurnCount(); a.loadedTurns++ {
 			turn, err := a.conv.Store.ReadTurn(a.loadedTurns)
 			if err != nil {
@@ -699,11 +695,8 @@ func (a *app) onRunEvent(update runEvent) {
 					a.showRunGoalMarker(cell)
 				}
 			}
-			if update.event.Kind == "run.completed" && update.err == nil {
-				if turn.PlanCompleted {
-					a.view.message(planCompletedKind, planCompletedLabel)
-				}
-				completion = turnCompletion(turn)
+			if update.event.Kind == "run.completed" && update.err == nil && turn.PlanCompleted {
+				a.view.message(planCompletedKind, planCompletedLabel)
 			}
 		}
 		switch {
@@ -718,7 +711,7 @@ func (a *app) onRunEvent(update runEvent) {
 		a.submitted = ""
 		a.submittedAttachments = nil
 		a.activity = activityState{}
-		a.view.message(turnCompletedKind, completion)
+		a.view.archiveThrough(a.loadedTurns)
 		a.syncGoalMarkers()
 		a.branch = a.space.Branch(a.ctx)
 		if form := a.retryAnswer; form != nil {
@@ -756,6 +749,7 @@ func (a *app) onRunEvent(update runEvent) {
 	case "model.responding":
 		a.activity.retry = nil
 	case "model.started":
+		a.thoughts = nil
 		a.stepHistoryStart = a.view.droppedCells + len(a.view.history)
 		a.activity.quiet = false
 		a.streamID = ""
@@ -796,20 +790,19 @@ func (a *app) onRunEvent(update runEvent) {
 			}
 			a.streamID = ""
 		}
-	case "reasoning_delta", "reasoning_end":
+	case "reasoning_start", "reasoning_delta", "reasoning_end":
+		if event.Truncated {
+			a.resyncNeeded = true
+			break
+		}
 		var part model.StreamPart
-		if json.Unmarshal(event.Data, &part) == nil && len(part.ProviderMetadata.ReasoningSummary) > 0 {
-			summary := strings.TrimSpace(strings.Join(part.ProviderMetadata.ReasoningSummary, "\n"))
-			title := summaryTitle(summary)
-			if title != "" {
+		if json.Unmarshal(event.Data, &part) == nil {
+			if title := summaryTitle(strings.Join(part.ProviderMetadata.ReasoningSummary, "\n")); title != "" {
 				a.activity.header = title
 			}
-			if event.Kind == "reasoning_end" && summary != "" {
-				start := max(0, a.stepHistoryStart-a.view.droppedCells)
-				if !slices.ContainsFunc(a.view.history[start:], func(c session.Cell) bool { return c.Kind == session.ThoughtKind }) {
-					a.flushStream()
-					a.commitSteps([]session.Cell{{Kind: session.ThoughtKind, ThoughtAt: event.At, Text: summary}})
-				}
+			if cell := a.thoughts.Observe(event, part); cell.Text != "" {
+				a.commitSteps([]session.Cell{cell})
+				a.activity.header = ""
 			}
 			a.activity.retry = nil
 		}
@@ -833,12 +826,9 @@ func (a *app) onRunEvent(update runEvent) {
 		}
 	case session.ContextCompactedKind:
 		a.flushStream()
-		var compaction session.Compaction
-		if json.Unmarshal(event.Data, &compaction) != nil {
-			compaction = session.Compaction{}
-		}
-		a.view.cell(compactionCell(&compaction))
+		a.view.cell(compactionCell())
 	case "step.completed":
+		a.finishThoughts(event.At)
 		a.activity.retry = nil
 		var response model.Response
 		if json.Unmarshal(event.Data, &response) == nil {
@@ -876,6 +866,7 @@ func (a *app) onRunEvent(update runEvent) {
 }
 
 func (a *app) discardStream() {
+	a.thoughts = nil
 	history := a.view.history
 	start := min(len(history), max(0, a.stepHistoryStart-a.view.droppedCells))
 	retained := slices.DeleteFunc(history[start:], func(cell session.Cell) bool {
@@ -886,7 +877,7 @@ func (a *app) discardStream() {
 		return true
 	})
 	a.view.history = history[:start+len(retained)]
-	a.reflow = a.reflow || len(a.committedRows) > 0 || len(a.view.history) != len(history)
+	a.reflow = a.reflow || a.view.livePrefix > 0 || len(a.committedRows) > 0 || len(a.view.history) != len(history)
 	a.stream, a.streamID, a.sawText = "", "", false
 	a.committedRows = nil
 	a.activity.quiet, a.activity.header = false, ""
@@ -1018,13 +1009,19 @@ func (a *app) pane() layout {
 	var lines []string
 	hasActivity := false
 	now := time.Now()
-	if a.stream == "" || a.activity.retry != nil {
-		for _, tool := range a.toolGroup {
-			lines = append(lines, p.stepRows(tool, now)...)
+	header := a.activity.header
+	if n := len(p.history); n == 0 || !p.folded(stepKey(p.history[n-1])) {
+		for _, cell := range a.thoughts.Pending(now) {
+			lines = append(lines, p.thoughtRows(cell)...)
+			header = "Thinking"
 		}
 	}
+	if a.stream == "" || a.activity.retry != nil {
+		lines = append(lines, p.toolGroupRows(a.toolGroup, now)...)
+	}
+	detailRows := len(lines)
 	if a.stream == "" || a.activity.retry != nil || a.runHasPlan {
-		activity := a.activityRows(now)
+		activity := a.activityRowsWithHeader(now, header)
 		hasActivity = len(activity) > 0
 		lines = append(lines, activity...)
 	}
@@ -1033,6 +1030,16 @@ func (a *app) pane() layout {
 	}
 	lines = append(lines, a.queueRows()...)
 	maxRows := max(0, height-len(input.rows)-len(footer))
+	if p.outputsExpanded && detailRows > 0 {
+		// Spill only the stable transcript prefix into native scrollback.
+		// Activity, pending steering and the editor always stay in the live frame.
+		prefix := min(detailRows, max(0, len(lines)-maxRows))
+		if prefix > p.livePrefix {
+			p.commit(lines[p.livePrefix:prefix]...)
+			p.livePrefix = prefix
+		}
+		lines = lines[min(detailRows, p.livePrefix):]
+	}
 	if len(lines) > maxRows {
 		lines = lines[len(lines)-maxRows:]
 	}

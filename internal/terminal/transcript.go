@@ -3,7 +3,6 @@ package terminal
 import (
 	"encoding/json"
 	"strings"
-	"time"
 
 	session "clara/internal/store/code"
 	"clara/pkg/appwire"
@@ -11,7 +10,6 @@ import (
 )
 
 const (
-	turnCompletedKind  = "turn-completed"
 	threadForkedKind   = "thread-forked"
 	modelChangedKind   = "model-changed"
 	planCompletedKind  = "plan-completed"
@@ -43,35 +41,8 @@ func resumeTranscriptCell(cell session.Cell) bool {
 	return false
 }
 
-func turnCompletion(turn session.Turn) string {
-	if turn.Status != "completed" {
-		return ""
-	}
-	var seconds int64
-	if turn.DurationMS != nil {
-		seconds = *turn.DurationMS / 1000
-	} else if !turn.StartedAt.IsZero() && !turn.FinishedAt.IsZero() {
-		seconds = int64(turn.FinishedAt.Sub(turn.StartedAt) / time.Second)
-	}
-	if seconds <= 60 {
-		return ""
-	}
-	return "Worked for " + elapsedSeconds(seconds)
-}
-
-func compactionCell(compaction *session.Compaction) session.Cell {
-	return session.Cell{Kind: session.ContextCompactedKind, Compaction: compaction}
-}
-
-func compactionSince(store *session.Store, count uint64) *session.Compaction {
-	if store.CompactionCount() == count {
-		return nil
-	}
-	markers := store.Compactions()
-	if len(markers) == 0 {
-		return nil
-	}
-	return &markers[len(markers)-1].Compaction
+func compactionCell() session.Cell {
+	return session.Cell{Kind: session.ContextCompactedKind}
 }
 
 func activityLabel(kind, text string) string {
@@ -93,14 +64,10 @@ func transcriptCellText(cell session.Cell) string {
 	if cell.Kind == "team" || cell.Kind == "runtime" {
 		return activityLabel(cell.Kind, cell.Text)
 	}
-	if cell.Kind != session.ContextCompactedKind || (cell.Compaction == nil && cell.Text != "") {
-		return cell.Text
+	if cell.Kind == session.ContextCompactedKind {
+		return "Context compacted"
 	}
-	label := "Context compacted"
-	if cell.Compaction != nil && cell.Compaction.DurationMS != nil && *cell.Compaction.DurationMS >= 0 {
-		label += " · " + elapsedSeconds(*cell.Compaction.DurationMS/1000)
-	}
-	return label
+	return cell.Text
 }
 
 func modelChangeCells(previous, current appwire.Selection) []session.Cell {
@@ -144,8 +111,7 @@ func transcriptBoundaries(meta session.Meta, compactions []session.CompactionMar
 		var cells []session.Cell
 		for _, afterFork := range [...]bool{false, true} {
 			for len(compactions) > 0 && compactions[0].AfterTurn == afterTurn && compactions[0].AfterFork == afterFork {
-				marker := compactions[0]
-				cells = append(cells, compactionCell(&marker.Compaction))
+				cells = append(cells, compactionCell())
 				compactions = compactions[1:]
 			}
 			for len(goals) > 0 && goals[0].AfterTurn == afterTurn && goals[0].AfterFork == afterFork {

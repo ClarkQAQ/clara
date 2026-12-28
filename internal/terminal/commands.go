@@ -151,7 +151,7 @@ func (a *app) handle(input key) bool {
 		a.recall(input.code)
 		return false
 	case "ctrl-o":
-		a.toggleSteps("")
+		a.toggleOutputs()
 		return false
 	case "ctrl-l":
 		return false
@@ -186,7 +186,7 @@ func (a *app) submit(line string) bool {
 			}
 		}
 		keys := a.host.Config.TUI
-		lines = append(lines, keys.Hint("composer", "toggle_steps")+" toggles the latest execution steps.")
+		lines = append(lines, keys.Hint("composer", "toggle_steps")+" expands or collapses reasoning, scripts and tool output throughout the conversation.")
 		lines = append(lines, a.hints("Shift+Tab switches Agent/Plan. Esc interrupts. Esc Esc previews previous prompts. Alt+Enter adds a line."),
 			keys.Hint("composer", "paste_image")+" pastes an image; "+keys.Hint("composer", "attachments")+" manages attachments.")
 		if search := keys.Hint("composer", "history_search"); search != "" {
@@ -295,7 +295,7 @@ func (a *app) submit(line string) bool {
 		count := a.conv.Store.CompactionCount()
 		a.operation("Compacting context", func(ctx context.Context) operationResult {
 			err := a.conv.Compact(ctx, mode)
-			return operationResult{err: err, compaction: compactionSince(a.conv.Store, count)}
+			return operationResult{err: err, compacted: a.conv.Store.CompactionCount() != count}
 		})
 	case "/new":
 		a.switchSession("", false, -1, "", "New conversation")

@@ -29,13 +29,13 @@ func TestFoldedStepsUseActivityLayout(t *testing.T) {
 			}
 		}
 		first.Status = "running"
-		check(p.stepRows(first, start), "Code Mode", " · 2 calls")
+		p.folds = map[string]bool{scriptKey(first): true}
 		first.Status, first.Finished, first.DurationMS = "succeeded", start.Add(18*time.Millisecond), 18
-		check(p.stepDetail(first, start), "Script", " · 2 calls · 18 ms")
-		check(p.sectionSummary(cells[:1]), "Code Mode", " · 1 script · 18 ms")
-		check(p.sectionSummary(cells), "Code Mode", " · 2 scripts · 2s")
+		check(p.stepDetail(first, start), "Script", " · 2 calls · 18ms")
+		check(p.sectionSummary(cells[:1]), "Tools", " · 1 script · 18ms")
+		check(p.sectionSummary(cells), "Tools", " · 2 scripts · 2.0s")
 		first.Status = "cancelled"
-		check(p.sectionSummary(cells), "Code Mode", " · 1 cancelled · 2 scripts · 2s")
+		check(p.sectionSummary(cells), "Tools", " · 1 cancelled · 2 scripts · 2.0s")
 		for width := 1; width <= 40; width++ {
 			p.width = width
 			row := stripStyles(p.sectionSummary(cells)[0])
@@ -46,53 +46,56 @@ func TestFoldedStepsUseActivityLayout(t *testing.T) {
 	}
 }
 
-func TestExecutionSectionPreferenceAndCompletion(t *testing.T) {
+func TestSessionOutputsAndManualFolds(t *testing.T) {
 	a := testApp(t)
 	a.configureUI()
-	first := session.ToolActivity{ID: "first", CallID: "one", Name: "read", Title: "Read", Status: "succeeded"}
-	a.onToolActivity(first)
+	v := &a.view
+	a.onToolActivity(session.ToolActivity{ID: "first", CallID: "one", Name: "read", Title: "Read", Status: "succeeded", Output: "first result\n2\n3\n4\n5\nsixth result"})
 	a.view.message("assistant", "After inspecting the file.")
 	parent := session.ToolActivity{ID: "second", CallID: "two", Name: "codemode", Title: "Code Mode", Arguments: `{"code":"return await tools.bash({command:'pwd'})"}`, CallCount: 1, ScriptID: "script", Status: "running"}
 	child := session.ToolActivity{ID: "child", CallID: "three", Name: "bash", Title: "Bash", ParentToolCallID: "two", ScriptID: "script", Status: "running", Output: "marker"}
 	a.onToolActivity(parent)
 	a.onToolActivity(child)
-	v := &a.view
-	if !v.folded("second") || !v.folded(scriptKey(parent)) || strings.Contains(strings.Join(a.pane().rows, "\n"), "marker") {
-		t.Fatal("running section and script should start collapsed")
+	if v.folded("second") || v.folded(scriptKey(parent)) || !strings.Contains(strings.Join(a.pane().rows, "\n"), "marker") {
+		t.Fatal("running script missing")
+	}
+	child.Status, parent.Status, parent.Output = "succeeded", "succeeded", "short result"
+	a.onToolActivity(child)
+	a.onToolActivity(parent)
+	check := func(expanded bool) {
+		t.Helper()
+		v.rebuild()
+		screen := stripStyles(v.buf.String())
+		for _, want := range []string{"first result", "After inspecting", "Tools · 1 call", "tools.bash", "short result"} {
+			if strings.Count(screen, want) != 1 {
+				t.Fatalf("missing or duplicated %q in %q", want, screen)
+			}
+		}
+		if v.outputsExpanded != expanded || strings.Contains(screen, "│ bash") != expanded ||
+			strings.Contains(screen, "marker") != expanded || strings.Contains(screen, "sixth result") != expanded {
+			t.Fatalf("expanded=%v: %q", expanded, screen)
+		}
+	}
+	check(false)
+	a.handle(key{code: "ctrl-o"})
+	check(true)
+	a.handle(key{code: "ctrl-o"})
+	check(false)
+	a.chooseSteps()
+	a.handle(key{code: "enter"})
+	if v.folded("child") || !v.folded(scriptKey(parent)) || len(v.stepDetail(child, time.Now())) != 0 {
+		t.Fatal("manual script fold affected the section")
 	}
 	a.host.Config.TUI.ExpandSteps = true
 	a.configureUI()
-	if !v.folded("first") || v.folded("second") || v.section("child") != "second" {
-		t.Fatal("automatic expansion should only open the live section")
+	if !v.folded(scriptKey(parent)) || v.folded("first") {
+		t.Fatal("ACP preference reset manual choice")
 	}
-	a.handle(key{code: "ctrl-o"})
-	if !v.folded("first") || !v.folded("second") || len(v.stepRows(child, time.Now())) != 0 {
-		t.Fatal("toggle crossed an assistant message")
-	}
-	child.Status = "failed"
-	parent.Status = "succeeded"
-	a.onToolActivity(child)
-	a.onToolActivity(parent)
-	if !v.folded("child") || len(a.toolGroup) != 0 {
-		t.Fatal("completion reset explicit fold")
-	}
-	a.handle(key{code: "ctrl-o"})
-	if v.folded("child") || !v.folded(scriptKey(parent)) || len(v.stepRows(child, time.Now())) != 0 {
-		t.Fatal("opening the section also opened the completed script")
-	}
-	a.chooseSteps()
-	a.handle(key{code: "enter"})
-	if v.folded("child") || !strings.Contains(strings.Join(v.stepRows(parent, time.Now()), ""), "tools.bash") {
-		t.Fatal("could not reopen script")
-	}
-	a.host.Config.TUI.ExpandSteps = false
-	a.configureUI()
-	if !v.folded("first") || v.folded("second") {
-		t.Fatal("preference replaced manual choice")
-	}
+	a.toggleSteps(scriptKey(parent))
+	check(false)
 }
 
-func TestStepsCloseToOneSummaryAtMessageBoundary(t *testing.T) {
+func TestStepDetailsSurviveCompletionAndSteering(t *testing.T) {
 	a := testApp(t)
 	a.host.Config.TUI.ExpandSteps = true
 	a.configureUI()
@@ -114,18 +117,24 @@ func TestStepsCloseToOneSummaryAtMessageBoundary(t *testing.T) {
 	parent.Status, parent.Finished = "succeeded", start.Add(time.Second)
 	a.onToolActivity(child)
 	a.onToolActivity(parent)
-	screen := strings.Join(a.pane().rows, "\n")
-	if strings.Contains(screen, "nested text") || !strings.Contains(screen, "Script · 1 call") {
-		t.Fatalf("completed sibling did not close: %q", screen)
+	screen := stripStyles(strings.Join(a.pane().rows, "\n"))
+	if strings.Contains(screen, "nested text") || !strings.Contains(screen, "Tools · 1 call") || !strings.Contains(screen, "└ bash · failed") {
+		t.Fatalf("completed sibling did not retain its call: %q", screen)
 	}
 	direct.Status, direct.Finished = "failed", start.Add(3*time.Second)
 	a.onToolActivity(direct)
 	a.view.message("user", "Delivered steering")
 	a.view.rebuild()
 	screen = stripStyles(a.view.buf.String())
-	if !strings.Contains(screen, "↳ Ran 1 script, 1 command · 1 failed · 3 steps · 3s ▸") ||
-		strings.Count(screen, "▸") != 1 || strings.Contains(screen, "nested text") || !strings.Contains(screen, "Delivered steering") {
+	if strings.Count(screen, "Checking files") != 1 || strings.Count(screen, "Tools") != 1 || !strings.Contains(screen, "└ bash · failed") || !strings.Contains(screen, "Delivered steering") {
 		t.Fatalf("settled steps: %q", screen)
+	}
+	a.toggleSteps("cmd")
+	a.view.rebuild()
+	screen = stripStyles(a.view.buf.String())
+	if !strings.Contains(screen, "↳ Ran 1 script, 1 command · 1 failed · 3 steps · 3.0s ▸") ||
+		strings.Count(screen, "▸") != 1 || strings.Contains(screen, "nested text") || !strings.Contains(screen, "Delivered steering") {
+		t.Fatalf("manual fold: %q", screen)
 	}
 	a.onToolActivity(session.ToolActivity{CallID: "next", Name: "bash", Status: "running"})
 	if a.view.folded("next") || !a.view.folded("cmd") {
@@ -175,7 +184,7 @@ func TestBashOutputTailAndCopy(t *testing.T) {
 		}
 		tool := session.ToolActivity{ID: "command", CallID: "cmd", Name: "bash", Status: "running", Output: body.String(), OutputBytes: int64(body.Len())}
 		rows := strings.Join(a.view.toolRows(tool, time.Now()), "\n")
-		if strings.Count(rows, "entry") != min(10, n) || !strings.Contains(rows, fmt.Sprintf("entry%02d", n)) || strings.Contains(rows, "entry01") != (n <= 10) || strings.Contains(rows, fmt.Sprintf("%d lines", n)) != (n > 10) {
+		if strings.Count(rows, "entry") != min(10, n) || !strings.Contains(rows, fmt.Sprintf("entry%02d", n)) || strings.Contains(rows, "entry01") != (n <= 10) || strings.Contains(rows, fmt.Sprintf("%d more line", n-10)) != (n > 10) {
 			t.Fatalf("tail %d: %s", n, rows)
 		}
 	}
@@ -186,5 +195,67 @@ func TestBashOutputTailAndCopy(t *testing.T) {
 	a.handle(key{code: "text", text: "y"})
 	if !strings.Contains(out.String(), base64.StdEncoding.EncodeToString([]byte(text))) {
 		t.Fatal("copy did not use complete data")
+	}
+}
+
+func TestOverlappingScriptsAndRepeatedCallIDs(t *testing.T) {
+	p := painter{width: 96, outputsExpanded: true}
+	parent := func(run, call string) session.ToolActivity {
+		return session.ToolActivity{ID: run + ":" + call, CallID: call, ScriptID: "same", Name: "codemode", Arguments: "source-" + run + call, Status: "succeeded"}
+	}
+	child := func(run, call, name string) session.ToolActivity {
+		return session.ToolActivity{ID: run + ":" + name, CallID: name, ParentToolCallID: call, ScriptID: "same", Name: name, Status: "succeeded", Output: "result-" + run + name}
+	}
+	calls := []session.ToolActivity{
+		parent("one", "A"), parent("one", "B"), child("one", "B", "read"),
+		child("one", "A", "update_plan"), child("one", "A", "list"),
+		parent("two", "A"), child("two", "A", "read"),
+	}
+	p.paintCells(toolCells(calls))
+	body := p.buf.String()
+	for _, want := range []string{"source-oneA", "result-oneupdate_plan", "result-onelist", "source-oneB", "result-oneread", "source-twoA", "result-tworead"} {
+		_, tail, ok := strings.Cut(body, want)
+		if !ok || strings.Count(p.buf.String(), want) != 1 {
+			t.Fatalf("missing or duplicate %q in %s", want, p.buf.String())
+		}
+		body = tail
+	}
+}
+
+func TestRunningOutputSpillsToNativeHistoryOnce(t *testing.T) {
+	a := testApp(t)
+	var out bytes.Buffer
+	a.view.output = &out
+	a.view.height = 12
+	a.editor.replace("unsent")
+	a.handle(key{code: "ctrl-o"})
+	cmd := session.ToolActivity{CallID: "cmd", Name: "bash", Status: "running", Output: "start\n" + strings.Repeat("line\n", 40) + "tail"}
+	draw := func() {
+		t.Helper()
+		if err := a.draw(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a.onToolActivity(cmd)
+	draw()
+	draw()
+	cmd.Output += "\nmore"
+	a.onToolActivity(cmd)
+	draw()
+	if strings.Count(out.String(), "start") != 1 || !strings.Contains(out.String(), "more") || strings.Contains(out.String(), "\x1b[3J") {
+		t.Fatalf("unstable live history: %s", out.String())
+	}
+	cmd.Status = "succeeded"
+	a.onToolActivity(cmd)
+	out.Reset()
+	draw()
+	if strings.Count(out.String(), "start") != 1 || strings.Count(out.String(), "line") != 40 || !strings.Contains(out.String(), "unsent") {
+		t.Fatalf("completion: %q", out.String())
+	}
+	a.handle(key{code: "ctrl-o"})
+	out.Reset()
+	draw()
+	if strings.Contains(out.String(), "start") || !strings.Contains(out.String(), "Ctrl+O to expand") || !strings.Contains(out.String(), "more") {
+		t.Fatalf("collapse: %q", out.String())
 	}
 }

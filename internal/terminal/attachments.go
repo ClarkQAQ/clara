@@ -190,7 +190,8 @@ func (a *app) keyContext() string {
 }
 func (a *app) configureUI() {
 	t := a.host.Config.TUI
-	a.view.expandSteps = t.ExpandSteps
+	a.view.home = a.host.Config.Home
+	a.view.outputKey = t.Hint("composer", "toggle_steps")
 	a.view.markdown = t.Markdown
 	a.view.previewLines = t.ToolOutputLines
 	a.view.animate = t.Animations

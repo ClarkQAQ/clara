@@ -19,7 +19,7 @@ const (
 )
 
 func isChecklistTool(activity *session.ToolActivity) bool {
-	return activity != nil && activity.Name == "update_plan" && (activity.Owner == "" || activity.Owner == "main")
+	return activity != nil && activity.ParentToolCallID == "" && activity.Name == "update_plan" && (activity.Owner == "" || activity.Owner == "main")
 }
 
 // Preserve source indices for stream recovery. Older turns have only tool records.

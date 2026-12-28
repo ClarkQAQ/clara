@@ -151,7 +151,7 @@ func TestStreamingFramesKeepExactlyOneComposerGap(t *testing.T) {
 	a.view.width, a.view.height = 70, 24
 	a.run = &core.Run{ID: "spacing"}
 	a.stopRun = func() {}
-	a.activity.start(time.Now())
+	a.activity.start()
 	emit := func(kind string, value any) {
 		data, _ := json.Marshal(value)
 		a.onRunEvent(runEvent{event: core.Event{Kind: kind, Data: data}})
@@ -199,7 +199,7 @@ func TestLongStreamGapSurvivesResizeToolAndInterruption(t *testing.T) {
 	a := testApp(t)
 	a.run = &core.Run{ID: "long"}
 	a.stopRun = func() {}
-	a.activity.start(time.Now())
+	a.activity.start()
 	a.activity.quiet = true
 	for _, size := range [][2]int{{60, 24}, {22, 12}, {60, 24}, {10, 6}, {3, 2}} {
 		screen := newScreen(size[0], size[1])

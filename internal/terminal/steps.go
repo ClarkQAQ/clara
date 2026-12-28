@@ -2,7 +2,6 @@ package terminal
 
 import (
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -28,18 +27,11 @@ func scriptKey(t session.ToolActivity) string {
 	if parent == "" {
 		parent = t.CallID
 	}
-	return "script:" + t.ScriptID + ":" + parent
-}
-
-func (p *painter) liveStep(t session.ToolActivity, group []session.ToolActivity) {
-	p.rememberStep(t.Key(), group)
-	if p.liveSteps == nil {
-		p.liveSteps = map[string]bool{}
+	run, _, ok := strings.Cut(t.ID, ":")
+	if !ok {
+		run = ""
 	}
-	p.liveSteps[p.section(t.Key())] = true
-	if t.Name == "codemode" && t.ScriptID != "" {
-		p.liveSteps[scriptKey(t)] = t.Active()
-	}
+	return "script:" + run + ":" + t.ScriptID + ":" + parent
 }
 
 // Each uninterrupted group between messages has its own fold state. Use the first
@@ -70,28 +62,11 @@ func (p *painter) rememberStep(key string, active []session.ToolActivity) {
 }
 
 func (p *painter) folded(key string) bool {
-	if folded, ok := p.folds[p.section(key)]; ok {
-		return folded
-	}
-	return !p.expandSteps || !p.liveSteps[p.section(key)]
+	return p.folds[p.section(key)]
 }
 
 func (a *app) toggleSteps(id string) {
 	p := &a.view
-	if id == "" {
-		if n := len(a.toolGroup); n > 0 {
-			id = a.toolGroup[n-1].Key()
-		} else {
-			for _, cell := range slices.Backward(p.history) {
-				if id = stepKey(cell); id != "" {
-					break
-				}
-			}
-		}
-	}
-	if id == "" {
-		return
-	}
 	if p.folds == nil {
 		p.folds = map[string]bool{}
 	}
@@ -126,9 +101,11 @@ func (a *app) chooseSteps() {
 			add(scriptKey(*t), "  ", "Script · "+singleLine(t.Code()))
 		}
 	}
-	for _, cell := range a.view.history {
-		visit(cell)
-	}
+	a.view.eachHistory(func(cells []session.Cell) {
+		for _, cell := range cells {
+			visit(cell)
+		}
+	})
 	for _, t := range a.toolGroup {
 		visit(session.Cell{Tool: &t})
 	}
@@ -184,26 +161,15 @@ func stepDuration(d time.Duration) string {
 		return ""
 	}
 	if d < time.Millisecond {
-		return "<1 ms"
+		return "<1ms"
 	}
 	if d < time.Second {
-		return fmt.Sprintf("%d ms", d.Milliseconds())
+		return fmt.Sprintf("%dms", d.Milliseconds())
+	}
+	if d < time.Minute {
+		return fmt.Sprintf("%.1fs", d.Seconds())
 	}
 	return elapsedCompact(d)
-}
-
-func (p *painter) stepRows(activity session.ToolActivity, now time.Time) []string {
-	if p.folded(activity.Key()) {
-		if p.section(activity.Key()) != activity.Key() {
-			return nil
-		}
-		var calls string
-		if activity.Name == "codemode" && activity.CallCount > 0 {
-			calls = stepCount(activity.CallCount, "call")
-		}
-		return p.foldedStepRows(toolTitle(activity), "", calls)
-	}
-	return p.stepDetail(activity, now)
 }
 
 func (p *painter) stepDetail(activity session.ToolActivity, now time.Time) []string {
@@ -215,8 +181,7 @@ func (p *painter) stepDetail(activity session.ToolActivity, now time.Time) []str
 		if status == "succeeded" {
 			status = ""
 		}
-		duration := time.Duration(activity.DurationMS) * time.Millisecond
-		return p.foldedStepRows("Script", status, stepCount(activity.CallCount, "call"), stepDuration(duration))
+		return p.foldedStepRows("Script", status, stepCount(activity.CallCount, "call"), toolTime(activity, now))
 	}
 	rows := p.toolRows(activity, now)
 	if indent := p.toolIndent(activity); indent != "" {
@@ -231,11 +196,10 @@ func (p *painter) stepDetail(activity session.ToolActivity, now time.Time) []str
 
 func (a *app) commitSteps(cells []session.Cell) {
 	p := &a.view
-	clear(p.liveSteps)
 	if len(cells) == 0 {
 		return
 	}
-	if n := len(p.history); n > 0 && stepKey(p.history[n-1]) != "" {
+	if n := len(p.history); p.livePrefix > 0 || n > 0 && p.folded(stepKey(p.history[n-1])) {
 		a.reflow = true
 	}
 	for _, cell := range cells {
@@ -246,20 +210,13 @@ func (a *app) commitSteps(cells []session.Cell) {
 	if a.reflow {
 		return
 	}
-	if p.folded(stepKey(cells[0])) {
-		p.commit(p.sectionSummary(cells)...)
-		return
-	}
-	for _, cell := range cells {
-		p.commit(p.cellRows(cell)...)
-	}
+	p.paintCells(cells)
 }
 
 func (p *painter) sectionSummary(cells []session.Cell) []string {
 	var steps, scripts, commands, others, failed, cancelled int
 	var start, end time.Time
 	for _, cell := range cells {
-		from, to := cell.ThoughtAt, cell.ThoughtAt
 		if t := cell.Tool; t != nil {
 			if t.ParentToolCallID != "" {
 				continue
@@ -278,13 +235,12 @@ func (p *painter) sectionSummary(cells []session.Cell) []string {
 			case "cancelled":
 				cancelled++
 			}
-			from, to = t.Started, t.Finished
-		}
-		if start.IsZero() || !from.IsZero() && from.Before(start) {
-			start = from
-		}
-		if to.After(end) {
-			end = to
+			if !t.Started.IsZero() && (start.IsZero() || t.Started.Before(start)) {
+				start = t.Started
+			}
+			if t.Finished.After(end) {
+				end = t.Finished
+			}
 		}
 		steps++
 	}
@@ -310,7 +266,7 @@ func (p *painter) sectionSummary(cells []session.Cell) []string {
 	title := "Thought"
 	var details []string
 	if scripts > 0 && len(words) == 1 {
-		title = "Code Mode"
+		title = scriptTitle
 		details = append(details, words[0])
 	} else if len(words) > 0 {
 		title = "Ran " + strings.Join(words, ", ")
