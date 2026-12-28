@@ -56,9 +56,6 @@ func (a *app) interruptHint() string {
 
 func (a *app) activityRows(now time.Time) []string {
 	p := &a.view
-	if a.runHasPlan && a.run != nil && a.activity.retry == nil && a.activity.failure == nil {
-		return nil
-	}
 	if (a.run == nil && a.op == nil) || (a.op == nil && a.activity.quiet && a.activity.retry == nil && a.activity.failure == nil) {
 		return nil
 	}
