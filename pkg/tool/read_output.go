@@ -9,11 +9,12 @@ import (
 // ReadOutput retrieves saved text without repeating the originating operation.
 func ReadOutput() Tool {
 	return Func(Definition{
-		Name: "read_output", Description: "Continue a saved result from its exact UTF-8 byte offset. Reuse the same ref. Omit offset to start over. Never rerun a command to recover its output.",
-		Effects: []Effect{EffectRead}, ParallelSafe: true,
+		Name: "read_output", Description: "Read one page of saved text. Reuse the same ref and the reported byte offset. Never rerun a command to recover output.",
+		OutputSchema: TextSchema(),
+		Effects:      []Effect{EffectRead}, ParallelSafe: true,
 	}, func(ctx context.Context, in struct {
-		Ref    string `json:"ref"`
-		Offset int    `json:"offset,omitempty"`
+		Ref    string `json:"ref" description:"Exact saved output reference, e.g. fullOutputPath from bash."`
+		Offset int    `json:"offset,omitempty" minimum:"0" description:"Zero-based UTF-8 byte position. Omit to start over."`
 	}) (Result, error) {
 		limits := core.ToolLimitsFrom(ctx)
 		if limits.Store == nil {

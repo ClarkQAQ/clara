@@ -12,8 +12,9 @@ func (s *Files) Stat() Tool {
 		Path string `json:"path" description:"file or directory path"`
 	}
 	return Func(Definition{
-		Name: "stat", Description: "Show metadata for one path. modified is an RFC3339 timestamp with a time-zone offset or Z, preserving fractional seconds.",
-		Effects: []Effect{EffectRead}, ParallelSafe: true,
+		Name: "stat", Description: "Return path, byte size, mode, modified time (RFC3339 with fractional seconds) and kind as text.",
+		OutputSchema: TextSchema(),
+		Effects:      []Effect{EffectRead}, ParallelSafe: true,
 	}, func(ctx context.Context, in input) (Result, error) {
 		target, err := s.cleanPath(in.Path)
 		if err != nil {

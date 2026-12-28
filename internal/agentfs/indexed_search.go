@@ -19,7 +19,7 @@ import (
 
 type searchInput struct {
 	Path   string `json:"path,omitempty" description:"An account search root. Omit to search all available account roots."`
-	Query  string `json:"query,omitempty" description:"A short keyword or phrase for file names, paths, and metadata."`
+	Query  string `json:"query,omitempty" description:"A keyword or phrase for file names, paths and metadata. Required when searching conversation attachments."`
 	Type   string `json:"type,omitempty" description:"Filter by OKF type, e.g. page, memory or skill. Omit query to list all matching documents."`
 	Cursor string `json:"cursor,omitempty" description:"The next_cursor from a result with the same root, query, and type."`
 }
@@ -35,8 +35,13 @@ type searchResultHit struct {
 	Snippet     string   `json:"snippet,omitempty"`
 }
 
+type searchResults struct {
+	Hits       []searchResultHit `json:"hits"`
+	NextCursor string            `json:"next_cursor,omitempty"`
+}
+
 func (f *fileTools) Search() tool.Tool {
-	return f.describePaths(tool.Func(tool.Definition{Name: "search",
+	return f.describePaths(tool.Func(tool.Definition{Name: "search", OutputSchema: tool.ResultSchema[searchResults](),
 		Description: "Search account file names, paths, and metadata, including titles, descriptions and tags. File bodies are excluded. Filter by OKF type with or without keywords. Use grep to match body text. Use read or stat on matching paths. A skill directory contains its SKILL.md. Continue with next_cursor.",
 		Effects:     []tool.Effect{tool.EffectRead}, ParallelSafe: true}, f.storage.indexedSearch))
 }
@@ -77,10 +82,7 @@ func (f Files) indexedSearch(ctx context.Context, in searchInput) (tool.Result, 
 			Tags: searchTags(hit.Entry.Meta["tags"]), Snippet: searchTextLimit(hit.Snippet, 480),
 		})
 	}
-	encoded, err := json.Marshal(struct {
-		Hits       []searchResultHit `json:"hits"`
-		NextCursor string            `json:"next_cursor,omitempty"`
-	}{hits, page.NextCursor})
+	encoded, err := json.Marshal(searchResults{hits, page.NextCursor})
 	if err != nil {
 		return tool.Result{}, err
 	}
@@ -157,6 +159,9 @@ func (n Namespace) search(ctx context.Context, name, query, docType, cursor stri
 		})
 	}
 	if docType == "" && conversationPath != "" && n.ConversationFiles != nil && n.ConversationFiles.Search != nil {
+		if query == "" {
+			return blob.SearchPage{}, fmt.Errorf("%w: provide query to search conversation attachments, type for indexed documents, or use list to browse", fs.ErrInvalid)
+		}
 		conversationID = n.ConversationFiles.ConversationID
 		sources = append(sources, func(cursor string, limit int) (blob.SearchPage, error) {
 			return n.ConversationFiles.Search(ctx, conversationPath, query, cursor, limit)
@@ -170,11 +175,11 @@ func (n Namespace) search(ctx context.Context, name, query, docType, cursor stri
 	position := searchCursor{Key: key}
 	if cursor != "" {
 		if len(cursor) > 32<<10 {
-			return blob.SearchPage{}, fs.ErrInvalid
+			return blob.SearchPage{}, fmt.Errorf("%w: cursor exceeds 32768 bytes", fs.ErrInvalid)
 		}
 		data, err := base64.RawURLEncoding.DecodeString(cursor)
 		if err != nil || json.Unmarshal(data, &position) != nil || position.Key != key || position.Source < 0 || position.Source >= len(sources) {
-			return blob.SearchPage{}, fs.ErrInvalid
+			return blob.SearchPage{}, fmt.Errorf("%w: use next_cursor from the same path, query and type", fs.ErrInvalid)
 		}
 	}
 	var result blob.SearchPage

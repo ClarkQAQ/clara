@@ -56,14 +56,20 @@ func readStorageFile(ctx context.Context, storage Reader, p Path, limit int64) (
 	}); ok {
 		return reader.ReadFile(ctx, p, limit)
 	}
+	return ReadStream(ctx, storage, p, limit)
+}
+
+// ReadStream reads a file through Open. A positive limit requests a prefix in bytes.
+func ReadStream(ctx context.Context, storage Reader, p Path, limit int64) ([]byte, error) {
 	file, err := storage.Open(ctx, p)
 	if err != nil {
 		return nil, err
 	}
-	if limit <= 0 || limit > 64<<20 {
-		limit = 64 << 20
+	var reader io.Reader = file
+	if limit > 0 {
+		reader = io.LimitReader(reader, limit)
 	}
-	data, err := io.ReadAll(io.LimitReader(file, limit))
+	data, err := io.ReadAll(reader)
 	return data, errors.Join(err, file.Close())
 }
 
@@ -81,18 +87,16 @@ func (s scoped) ReadAt(ctx context.Context, value Path, offset, limit int64) ([]
 	if err != nil {
 		return nil, err
 	}
-	if offset < 0 || limit < 0 || limit > 64<<20 {
+	if offset < 0 || limit < 0 {
 		return nil, errors.Join(errs.ErrUnsupported, file.Close())
 	}
 	if seeker, ok := file.(io.Seeker); ok {
 		_, err = seeker.Seek(offset, io.SeekStart)
-	} else if offset <= 64<<20 {
+	} else {
 		_, err = io.CopyN(io.Discard, file, offset)
 		if errors.Is(err, io.EOF) {
 			return nil, file.Close()
 		}
-	} else {
-		err = errs.ErrUnsupported
 	}
 	if err != nil {
 		return nil, errors.Join(err, file.Close())

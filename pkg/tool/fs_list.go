@@ -28,17 +28,15 @@ func (s *Files) listPage(ctx context.Context, path clarafs.Path, offset, limit i
 
 func (s *Files) List() Tool {
 	type input struct {
-		Offset int    `json:"offset,omitempty" description:"number of previous results to skip; default 0"`
-		Path   string `json:"path,omitempty" description:"directory path inside the workspace. / is the workspace root"`
-		Limit  int    `json:"limit,omitempty" description:"maximum entries, default 200"`
+		Offset int    `json:"offset,omitempty" minimum:"0" description:"Number of previous results to skip."`
+		Path   string `json:"path,omitempty" description:"Directory to list. Omit for the working directory."`
+		Limit  int    `json:"limit,omitempty" minimum:"0" description:"Entries per page. Zero or omitted uses 200."`
 	}
 	return Func(Definition{
-		Name: "list", Description: "List one directory with names, types, and sizes.",
-		Effects: []Effect{EffectRead}, ParallelSafe: true,
+		Name: "list", Description: "List one directory as text with tab-separated path, type and byte size per entry. Follow the reported offset for more entries.",
+		OutputSchema: TextSchema(),
+		Effects:      []Effect{EffectRead}, ParallelSafe: true,
 	}, func(ctx context.Context, in input) (Result, error) {
-		if in.Offset < 0 || in.Limit < 0 {
-			return ErrorResult("offset and limit must be nonnegative."), nil
-		}
 		target, err := s.cleanPath(in.Path)
 		if err != nil {
 			return ErrorResult(err.Error()), nil

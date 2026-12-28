@@ -35,7 +35,7 @@ func NewFiles(reader clarafs.Reader) *Files {
 // All returns every filesystem tool.
 func (s *Files) All() []Tool {
 	return []Tool{
-		s.List(), s.Stat(), s.Instructions(), s.Read(), s.Write(), s.Edit(),
+		s.List(), s.Stat(), s.Instructions(), s.Read(), s.View(), s.Write(), s.Edit(),
 		s.Remove(), s.Move(), s.Copy(), s.Glob(), s.Grep(),
 	}
 }

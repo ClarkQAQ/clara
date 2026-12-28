@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"clara/pkg/model"
 	toolapi "clara/pkg/tool"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -371,9 +372,7 @@ func toolResult(name string, result *sdkmcp.CallToolResult) (toolapi.Result, err
 	}
 	converted, err := modelResult(result)
 	if err != nil {
-		// A single media response cannot represent mixed or repeated blocks.
-		converted = toolapi.TextResult(string(raw))
-		converted.IsError = result.IsError
+		return toolapi.Result{}, err
 	}
 	if result.IsError && strings.TrimSpace(converted.Content) == "" {
 		converted.Content = "The MCP tool " + name + " failed."
@@ -384,17 +383,13 @@ func toolResult(name string, result *sdkmcp.CallToolResult) (toolapi.Result, err
 
 func modelResult(result *sdkmcp.CallToolResult) (toolapi.Result, error) {
 	var lines []string
-	var data []byte
-	var mime string
+	var images []model.FilePart
 	for _, content := range result.Content {
 		switch item := content.(type) {
 		case *sdkmcp.TextContent:
 			lines = append(lines, item.Text)
 		case *sdkmcp.ImageContent:
-			if data != nil {
-				return toolapi.Result{}, errors.New("MCP result has more than one media part")
-			}
-			data, mime = item.Data, item.MIMEType
+			images = append(images, model.FilePart{Data: item.Data, MediaType: item.MIMEType})
 		case *sdkmcp.ResourceLink:
 			lines = append(lines, "[resource] "+item.URI)
 		case *sdkmcp.EmbeddedResource:
@@ -402,7 +397,12 @@ func modelResult(result *sdkmcp.CallToolResult) (toolapi.Result, error) {
 				lines = append(lines, item.Resource.Text)
 			}
 		default:
-			return toolapi.Result{}, fmt.Errorf("unsupported MCP result type %T", item)
+			// Keep other blocks without serializing the image payloads beside them.
+			raw, err := json.Marshal(item)
+			if err != nil {
+				return toolapi.Result{}, err
+			}
+			lines = append(lines, string(raw))
 		}
 	}
 	if result.StructuredContent != nil {
@@ -413,8 +413,9 @@ func modelResult(result *sdkmcp.CallToolResult) (toolapi.Result, error) {
 		lines = append(lines, string(raw))
 	}
 	converted := toolapi.TextResult(strings.Join(lines, "\n"))
-	if data != nil {
-		converted = toolapi.MediaResult(converted.Content, data, mime)
+	if len(images) != 0 {
+		converted = toolapi.MediaResult(converted.Content, images[0].Data, images[0].MediaType)
+		converted.AdditionalImages = images[1:]
 	}
 	converted.IsError = result.IsError
 	return converted, nil

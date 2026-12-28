@@ -12,7 +12,8 @@ func (s *Files) Move() Tool {
 	}
 	return Func(Definition{
 		Name: "move", Description: "Move or rename a file or directory.",
-		Effects: []Effect{EffectWrite},
+		OutputSchema: TextSchema(),
+		Effects:      []Effect{EffectWrite},
 	}, func(ctx context.Context, in input) (Result, error) {
 		from, err := s.cleanPath(in.From)
 		if err != nil {

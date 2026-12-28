@@ -3,11 +3,11 @@ package appwire
 import "encoding/json"
 
 type SearchQuery struct {
-	Query       string           `json:"query" description:"Literal text to find in saved conversation messages."`
-	Scope       string           `json:"scope,omitempty" description:"current or project. Defaults to the current session."`
-	Cursor      *SearchCursor    `json:"cursor,omitempty" description:"Cursor returned by the previous page."`
+	Query       string           `json:"query" minLength:"1" description:"Case-sensitive literal text, 1 to 1024 Unicode characters after trimming."`
+	Scope       string           `json:"scope,omitempty" enum:"current,project," description:"Omit for the current session."`
+	Cursor      *SearchCursor    `json:"cursor,omitempty" description:"Pass next here to page by turn. Omit with after or occurrences=true."`
 	Occurrences bool             `json:"occurrences,omitempty" description:"Return every matching occurrence instead of one match per turn."`
-	After       *MessagePosition `json:"after,omitempty" description:"Pass nextOccurrence here for the next page of occurrences."`
+	After       *MessagePosition `json:"after,omitempty" description:"Pass nextOccurrence unchanged, including sessionId. Implies occurrences=true. Omit cursor."`
 }
 
 type SearchCursor struct {
@@ -35,8 +35,8 @@ type SearchPage struct {
 type MessagePosition struct {
 	SessionID string `json:"sessionId,omitempty" description:"Session returned by message_search. Defaults to this session."`
 	TurnID    string `json:"turnId" description:"Turn ID from the match."`
-	Sequence  int64  `json:"sequence" description:"Stable message sequence from the match."`
-	Offset    int    `json:"offset" description:"Zero-based Unicode character offset within this message."`
+	Sequence  int64  `json:"sequence" minimum:"1" description:"Stable message sequence from the match."`
+	Offset    int    `json:"offset" minimum:"0" description:"Zero-based Unicode character offset within this message."`
 }
 
 func (m SearchMatch) Position() MessagePosition {

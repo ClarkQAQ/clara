@@ -238,26 +238,11 @@ func (s *FS) Open(ctx context.Context, value clarafs.Path) (io.ReadCloser, error
 }
 
 func (s *FS) ReadFile(ctx context.Context, value clarafs.Path, max int64) ([]byte, error) {
-	file, err := s.Open(ctx, value)
-	if err != nil {
-		return nil, err
-	}
-	defer file.Close()
-	if max <= 0 || max > 64<<20 {
-		max = 64 << 20
-	}
-	data, err := io.ReadAll(io.LimitReader(file, max+1))
-	if err != nil {
-		return nil, err
-	}
-	if int64(len(data)) > max {
-		data = data[:max]
-	}
-	return data, nil
+	return clarafs.ReadStream(ctx, s, value, max)
 }
 
 func (s *FS) ReadAt(ctx context.Context, value clarafs.Path, offset, limit int64) ([]byte, error) {
-	if offset < 0 || limit < 0 || limit > 64<<20 {
+	if offset < 0 || limit < 0 {
 		return nil, errs.New(errs.CodeInvalidArgument, "negative read range")
 	}
 	target, err := s.remote(ctx, value, false)
@@ -269,15 +254,7 @@ func (s *FS) ReadAt(ctx context.Context, value clarafs.Path, offset, limit int64
 		return nil, mapError(err)
 	}
 	defer file.Close()
-	buffer := make([]byte, limit)
-	read, err := file.ReadAt(buffer, offset)
-	if errors.Is(err, io.EOF) {
-		err = nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return buffer[:read], nil
+	return io.ReadAll(io.NewSectionReader(file, offset, limit))
 }
 
 func (s *FS) WriteFile(ctx context.Context, value clarafs.Path, data []byte, options clarafs.WriteOptions) (clarafs.Entry, error) {

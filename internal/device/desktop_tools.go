@@ -115,8 +115,8 @@ func (l *desktopLink) Open(ctx context.Context, p corefs.Path) (io.ReadCloser, e
 }
 
 func (l *desktopLink) ReadFile(ctx context.Context, p corefs.Path, limit int64) ([]byte, error) {
-	if limit <= 0 || limit > 64<<20 {
-		limit = 64 << 20
+	if limit <= 0 {
+		return io.ReadAll(&desktopReader{ctx: ctx, link: l, path: p})
 	}
 	return l.ReadAt(ctx, p, 0, limit)
 }

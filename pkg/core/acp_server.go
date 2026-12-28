@@ -356,7 +356,13 @@ func (s *ACPServer) LoadSession(ctx context.Context, req sdk.LoadSessionRequest)
 		}
 		history = nil
 	}
-	for _, msg := range history {
+	for i, msg := range history {
+		if msg.Role == model.MessageRoleTool && i > 0 {
+			if err := s.ReplayToolImages(ctx, req.SessionId, history[i-1], msg); err != nil {
+				return sdk.LoadSessionResponse{}, err
+			}
+			continue
+		}
 		if msg.Role == model.MessageRoleUser && msg.Metadata != nil && msg.Metadata.Kind == model.MessageKindInternalTurn {
 			continue
 		}
@@ -492,9 +498,13 @@ func (s *ACPServer) Prompt(ctx context.Context, req sdk.PromptRequest) (sdk.Prom
 		if _, failed := item.Result.(model.ToolResultOutputContentError); failed {
 			status = sdk.ToolCallStatusFailed
 		}
-		body, _ := json.Marshal(item.Result)
+		content := acpImageContent(item.Result)
+		if content == nil {
+			body, _ := json.Marshal(item.Result)
+			content = []sdk.ToolCallContent{sdk.ToolContent(sdk.TextBlock(string(body)))}
+		}
 		update := sdk.UpdateToolCall(sdk.ToolCallId(item.ToolCallID), sdk.WithUpdateStatus(status),
-			sdk.WithUpdateContent([]sdk.ToolCallContent{sdk.ToolContent(sdk.TextBlock(string(body)))}))
+			sdk.WithUpdateContent(content))
 		if binding.ToolResultMeta != nil {
 			update.ToolCallUpdate.Meta = binding.ToolResultMeta(item)
 		}
@@ -650,10 +660,62 @@ func fromContent(blocks []sdk.ContentBlock, images bool) (model.Message, error) 
 	return message, nil
 }
 
+func acpImageContent(output model.ToolResultOutputContent) []sdk.ToolCallContent {
+	media, ok := model.AsToolResultOutputType[model.ToolResultOutputContentMedia](output)
+	if !ok || !strings.HasPrefix(media.MediaType, "image/") {
+		return nil
+	}
+	blocks := make([]sdk.ToolCallContent, 0, 2+len(media.AdditionalImages))
+	images := media.Parts()
+	for i, text := range media.TextSegments() {
+		if text != "" {
+			blocks = append(blocks, sdk.ToolContent(sdk.TextBlock(text)))
+		}
+		if i < len(images) {
+			blocks = append(blocks, sdk.ToolContent(sdk.ImageBlock(images[i].Data, images[i].MediaType)))
+		}
+	}
+	return blocks
+}
+
+// ReplayToolImages restores completed image calls alongside messages on session/load.
+func (s *ACPServer) ReplayToolImages(ctx context.Context, id sdk.SessionId, calls, results model.Message) error {
+	byID := make(map[string]model.ToolCallPart)
+	for _, part := range calls.Content {
+		if call, ok := model.AsMessagePart[model.ToolCallPart](part); ok {
+			byID[call.ToolCallID] = call
+		}
+	}
+	for _, part := range results.Content {
+		result, ok := model.AsMessagePart[model.ToolResultPart](part)
+		if !ok {
+			continue
+		}
+		content := acpImageContent(result.Output)
+		if content == nil {
+			continue
+		}
+		call, ok := byID[result.ToolCallID]
+		if !ok {
+			continue
+		}
+		update := sdk.StartToolCall(sdk.ToolCallId(result.ToolCallID), call.ToolName,
+			sdk.WithStartKind(toolKind(call.ToolName)), sdk.WithStartStatus(sdk.ToolCallStatusCompleted),
+			sdk.WithStartContent(content))
+		if json.Valid([]byte(call.Input)) {
+			update.ToolCall.RawInput = json.RawMessage(call.Input)
+		}
+		if err := s.SendUpdate(ctx, id, update); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func toolKind(name string) sdk.ToolKind {
 	name = strings.ToLower(name)
 	switch {
-	case strings.Contains(name, "read"), strings.Contains(name, "list"), strings.Contains(name, "grep"), strings.Contains(name, "glob"):
+	case name == "view", strings.Contains(name, "read"), strings.Contains(name, "list"), strings.Contains(name, "grep"), strings.Contains(name, "glob"):
 		return sdk.ToolKindRead
 	case strings.Contains(name, "write"), strings.Contains(name, "edit"), strings.Contains(name, "copy"):
 		return sdk.ToolKindEdit

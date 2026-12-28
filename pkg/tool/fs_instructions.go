@@ -21,13 +21,13 @@ func (s *Files) rulesFor(ctx context.Context, path fs.Path, reading bool) (strin
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !reading && text != "" && s.rules[path] != text {
-		return "", errors.New("Read the applicable project instructions before changing " + path.String() + ".")
+		return "", errors.New("Read the applicable project instructions before changing " + path.String() + ". Call fs_instructions with this path.")
 	}
 	return text, nil
 }
 
 func (s *Files) rememberRules(ctx context.Context, path fs.Path, rules, output string) {
-	if !core.ToolLimitsFrom(ctx).FitsCheckpoint(len(output)) {
+	if !core.ToolLimitsFrom(ctx).FitsBatch(len(output)) {
 		return
 	}
 	s.mu.Lock()
@@ -37,9 +37,13 @@ func (s *Files) rememberRules(ctx context.Context, path fs.Path, rules, output s
 
 // Instructions shows the project rules that apply to a target path.
 func (s *Files) Instructions() Tool {
-	return Func(Definition{Name: "fs_instructions", Description: "Read project AGENTS.md or AGENTS.override.md rules for a file or directory. This does not query global rules supplied by the host. Before creating a new file, query its destination path.", Effects: []Effect{EffectRead}, ParallelSafe: true},
+	return Func(Definition{
+		Name: "fs_instructions", Description: "Read project AGENTS.md or AGENTS.override.md rules for one path. This excludes global instructions supplied by the host.",
+		OutputSchema: TextSchema(),
+		Effects:      []Effect{EffectRead}, ParallelSafe: true,
+	},
 		func(ctx context.Context, input struct {
-			Path string `json:"path"`
+			Path string `json:"path" description:"File or directory to check. For a new file use its destination path."`
 		}) (Result, error) {
 			path, err := s.cleanPath(input.Path)
 			if err != nil {

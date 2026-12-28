@@ -74,13 +74,16 @@ type TaskCheck struct {
 }
 
 type TaskReview struct {
-	ReportID string      `json:"report_id"`
+	ReportID string      `json:"report_id" description:"Exact pending report.id from the target."`
 	Verdict  string      `json:"verdict" enum:"passed,needs_work"`
-	Checks   []TaskCheck `json:"checks"`
+	Checks   []TaskCheck `json:"checks" minItems:"1" description:"One check per assigned acceptance criterion, in order."`
 }
 
 func (r TaskReview) Validate(criteria []string, completed bool, observed ...TaskObservation) error {
-	if r.ReportID == "" || len(criteria) == 0 || len(criteria) != len(r.Checks) {
+	if r.ReportID == "" {
+		return errors.New("review.report_id must match the pending report.id")
+	}
+	if len(criteria) == 0 || len(criteria) != len(r.Checks) {
 		return errors.New("provide exactly one check per acceptance criterion")
 	}
 	missing := false
@@ -171,7 +174,7 @@ func priorChecks(history func() []model.Message) map[string]bool {
 
 func (i *TaskInfo) review(r TaskReview, observed []TaskObservation) error {
 	if i.Status == "starting" || i.Report == nil || i.Report.ID != r.ReportID || i.Report.Review != "pending" {
-		return errs.ErrConflict
+		return errs.Wrap(errs.CodeConflict, "review.report_id must match the current pending report.id from list_agents", errs.ErrConflict)
 	}
 	observed = slices.DeleteFunc(observed, func(obs TaskObservation) bool { return i.priorChecks[obs.CallID] })
 	if err := r.Validate(i.Acceptance, i.Status == "completed" && len(i.Unconsumed) == 0, append(observed, i.Report.Observations...)...); err != nil {
@@ -229,8 +232,8 @@ func (b *ACPTaskBackend) Review(ctx context.Context, target string, r TaskReview
 }
 
 type taskInstruction struct {
-	Target     string           `json:"target" jsonschema:"Existing child task id or name."`
-	Message    string           `json:"message" jsonschema:"Non-empty instruction."`
+	Target     string           `json:"target" minLength:"1" description:"Existing task ID or name, or a supported recipient path."`
+	Message    string           `json:"message" minLength:"1" description:"Non-empty instruction."`
 	Sources    []DecisionSource `json:"sources,omitempty"`
 	Acceptance []string         `json:"acceptance,omitempty" description:"Replace the acceptance criteria for this revision."`
 	Rework     string           `json:"rework,omitempty" description:"Exact needs_work report ID for a single follow-up."`
@@ -262,7 +265,7 @@ func (i *TaskInfo) revise(a Assignment) (string, error) {
 		a.Acceptance = i.Acceptance
 	}
 	if a.Supersedes != "" && (i.Report == nil || i.Report.ID != a.Supersedes || i.Report.Review != "needs_work") {
-		return "", errs.ErrConflict
+		return "", errs.Wrap(errs.CodeConflict, "rework must match the current needs_work report.id from list_agents", errs.ErrConflict)
 	}
 	if (i.Status == "failed" || i.Status == "cancelled") && len(i.Unconsumed) > 0 {
 		i.Unconfirmed = append(slices.Clone(i.Unconfirmed), i.Unconsumed...)

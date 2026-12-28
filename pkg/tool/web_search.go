@@ -86,7 +86,7 @@ func (s *Search) WebSearch() Tool {
 }
 
 func (s *Search) searchTool(fetch bool) Tool {
-	description := "Search the web and return ranked results with source links and summaries. Cite the source URLs that support your answer."
+	description := "Search the web and return ranked results as text with source links and summaries. Cite the source URLs that support your answer."
 	if fetch {
 		description += " Use web_fetch when you need the source page to verify a claim or read beyond the summary."
 	}
@@ -98,7 +98,7 @@ func (s *Search) searchTool(fetch bool) Tool {
 	schema := fmt.Sprintf(`{
 		"type": "object",
 		"properties": {
-			"query": {"type": "string", "description": "Question or keywords to search for."},
+			"query": {"type": "string", "minLength": 1, "description": "Question or keywords to search for."},
 			"count": {"type": "integer", "minimum": 1, "description": "Maximum number of results. Omit to request up to %d within the provider's limit."}
 		},
 		"required": ["query"],
@@ -110,7 +110,8 @@ func (s *Search) searchTool(fetch bool) Tool {
 	}
 	return Func(Definition{
 		Name: "web_search", Description: description, InputSchema: []byte(schema),
-		Effects: []Effect{EffectRead, EffectNetwork}, ParallelSafe: true,
+		OutputSchema: TextSchema(),
+		Effects:      []Effect{EffectRead, EffectNetwork}, ParallelSafe: true,
 	}, func(ctx context.Context, in input) (Result, error) {
 		request, err := normalizeWebSearchRequest(ctx, Request(in))
 		if err != nil {
@@ -131,11 +132,12 @@ func (s *Search) Fetch() Tool {
 
 func fetchTool(fetcher Fetcher) Tool {
 	type input struct {
-		URL string `json:"url" description:"Absolute HTTP or HTTPS URL of the page to read."`
+		URL string `json:"url" minLength:"1" description:"Absolute HTTP or HTTPS URL without credentials, up to 8192 bytes."`
 	}
 	return Func(Definition{
 		Name: "web_fetch", Description: "Fetch one web page and return its title, source URL, and Markdown content. Cite the source URL when using the page.",
-		Effects: []Effect{EffectRead, EffectNetwork}, ParallelSafe: true,
+		OutputSchema: TextSchema(),
+		Effects:      []Effect{EffectRead, EffectNetwork}, ParallelSafe: true,
 	}, func(ctx context.Context, in input) (Result, error) {
 		if fetcher == nil {
 			return ErrorResult("web fetch is unavailable"), nil

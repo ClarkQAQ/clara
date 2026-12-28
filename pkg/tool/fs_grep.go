@@ -10,21 +10,19 @@ import (
 
 func (s *Files) Grep() Tool {
 	type input struct {
-		Offset         int      `json:"offset,omitempty" description:"number of previous results to skip; default 0"`
+		Offset         int      `json:"offset,omitempty" minimum:"0" description:"Number of previous results to skip."`
 		Path           string   `json:"path,omitempty" description:"search root; defaults to the active working directory"`
-		Query          string   `json:"query" description:"literal text, not a regex; whitespace is significant"`
+		Query          string   `json:"query" minLength:"1" description:"Literal text, whitespace is significant."`
 		MatchCase      bool     `json:"match_case,omitempty" description:"case-sensitive search; default false"`
-		Limit          int      `json:"limit,omitempty" description:"maximum matching lines; default 200"`
+		Limit          int      `json:"limit,omitempty" minimum:"0" description:"Matching lines per page. Zero or omitted uses 200."`
 		Include        []string `json:"include,omitempty" description:"glob filters with the same semantics as glob; *.go matches Go filenames at any depth"`
 		IncludeIgnored bool     `json:"include_ignored,omitempty" description:"include files excluded by the host search policy; default false"`
 	}
 	return Func(Definition{
-		Name: "grep", Description: `Search ordinary text files and return path:line:text. Use query for the literal text, include for file globs. Example: {"path":"internal","query":"cursorPosition","include":["*.go"]}. Binary and special files are skipped. Check incomplete-search warnings before concluding text is absent.`,
-		Effects: []Effect{EffectRead}, ParallelSafe: true,
+		Name: "grep", Description: `Search text files for a literal query and return newline-separated path:line:text rows. Empty searches return "No matches." Filter files with include globs. Check trailing search warnings for incomplete or skipped results.`,
+		OutputSchema: TextSchema(),
+		Effects:      []Effect{EffectRead}, ParallelSafe: true,
 	}, func(ctx context.Context, in input) (Result, error) {
-		if in.Offset < 0 || in.Limit < 0 {
-			return ErrorResult("offset and limit must be nonnegative."), nil
-		}
 		root, err := s.cleanPath(in.Path)
 		if err != nil {
 			return ErrorResult(err.Error()), nil

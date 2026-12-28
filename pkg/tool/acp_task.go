@@ -81,7 +81,7 @@ func ListACPSessions(backend *ACPTaskBackend) Tool {
 		Cursor *string `json:"cursor,omitempty"`
 	}
 	return Func(Definition{
-		Name:        "list_acp_sessions",
+		Name: "list_acp_sessions", OutputSchema: ResultSchema[acpsdk.ListSessionsResponse](),
 		Description: "List one page of existing ACP sessions for a configured external role in this working directory. Pass nextCursor as cursor for the next page. To continue a session, use its sessionId as resume_session_id with the same role.",
 		InputSchema: json.RawMessage(`{
 			"type":"object",
@@ -113,11 +113,11 @@ func NewACPTaskBackend(agents map[string]core.ACPExternalConfig, maxConcurrent i
 }
 
 func (b *ACPTaskBackend) Spawn(ctx context.Context, request TaskSpec) (TaskInfo, error) {
-	if strings.TrimSpace(request.Name) == "" || strings.TrimSpace(request.Message) == "" || request.Fork || request.Model != "" || request.Reasoning != "" {
-		return TaskInfo{}, errs.New(errs.CodeInvalidArgument, "invalid external task or unsupported model or history override")
-	}
 	if err := validateTaskSpec(request); err != nil {
 		return TaskInfo{}, err
+	}
+	if request.Fork || request.Model != "" || request.Reasoning != "" {
+		return TaskInfo{}, errs.New(errs.CodeInvalidArgument, "external ACP roles do not support model, reasoning or fork_history=true. Omit these fields")
 	}
 	a, err := taskAssignment(ctx, taskInstruction{Sources: request.Sources}, request.Message, request.Acceptance, b.ResolveSource)
 	if err != nil {
@@ -182,7 +182,8 @@ func (b *ACPTaskBackend) Spawn(ctx context.Context, request TaskSpec) (TaskInfo,
 	if b.names[request.Name] != nil {
 		b.mu.Unlock()
 		stop()
-		return TaskInfo{}, errors.Join(errs.ErrConflict, agent.Close(context.WithoutCancel(ctx), sessionID))
+		err := errs.Wrap(errs.CodeConflict, "task_name is already in use. Use followup_task or choose another name", errs.ErrConflict)
+		return TaskInfo{}, errors.Join(err, agent.Close(context.WithoutCancel(ctx), sessionID))
 	}
 	b.tasks[entry.info.ID] = entry
 	b.names[request.Name] = entry
@@ -316,7 +317,7 @@ func (b *ACPTaskBackend) Send(ctx context.Context, target, text string, follow b
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if entry.closed {
-		return errs.ErrConflict
+		return errs.Wrap(errs.CodeConflict, "target is closed and cannot receive messages", errs.ErrConflict)
 	}
 	next := entry.info
 	next.priorChecks = prior
@@ -332,7 +333,7 @@ func (b *ACPTaskBackend) Send(ctx context.Context, target, text string, follow b
 		return nil
 	}
 	if !follow {
-		return errs.ErrConflict
+		return errs.Wrap(errs.CodeConflict, "the target has finished. Use followup_task for another turn", errs.ErrConflict)
 	}
 	select {
 	case b.sem <- struct{}{}:

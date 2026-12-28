@@ -18,6 +18,7 @@ import (
 type output struct {
 	text, logs []string
 	images     []Image
+	afterText  []int
 }
 
 var sourceLocation = regexp.MustCompile(`codemode\.js:([0-9]+):`)
@@ -62,13 +63,15 @@ func (o *output) emit(_ *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.
 			if err != nil {
 				return moejs.Undefined(), err
 			}
+			img.Note = moejs.Arg(args, 2).String()
 		}
 		for _, seen := range o.images {
-			if seen == img {
+			if seen.Reference == img.Reference && seen.Data == img.Data {
 				return moejs.Undefined(), nil
 			}
 		}
 		o.images = append(o.images, img)
+		o.afterText = append(o.afterText, len(o.text))
 	}
 	return moejs.Undefined(), nil
 }
@@ -101,14 +104,21 @@ func parseImage(uri string) (Image, error) {
 func (o *output) result(maxTokens *int, calls []Call, err error) Result {
 	r := Result{MaxOutputTokens: maxTokens, Images: o.images, Calls: calls}
 	var b strings.Builder
-	for i, s := range o.text {
+	for i := 0; i <= len(o.text); i++ {
+		// Formatting depends on the final number of text() calls.
+		for j := len(r.ImageOffsets); j < len(o.images) && o.afterText[j] == i; j++ {
+			r.ImageOffsets = append(r.ImageOffsets, b.Len())
+		}
+		if i == len(o.text) {
+			break
+		}
 		if i > 0 && !strings.HasSuffix(o.text[i-1], "\n") {
 			b.WriteByte('\n')
 		}
 		if len(o.text) > 1 {
 			fmt.Fprintf(&b, "==> text %d/%d <==\n", i+1, len(o.text))
 		}
-		b.WriteString(s)
+		b.WriteString(o.text[i])
 	}
 	if len(o.logs) > 0 {
 		if b.Len() > 0 {
@@ -138,7 +148,14 @@ func (o *output) result(maxTokens *int, calls []Call, err error) Result {
 		if *maxTokens < (n+3)/4 {
 			half := *maxTokens * 2
 			runes := []rune(r.Text)
-			r.Preview = fmt.Sprintf("%s…[%d characters omitted]…%s", string(runes[:half]), n-2*half, string(runes[n-half:]))
+			head, tail := string(runes[:half]), string(runes[n-half:])
+			r.Preview = fmt.Sprintf("%s…[%d characters omitted]…%s", head, n-2*half, tail)
+			for _, offset := range r.ImageOffsets {
+				if offset > len(head) {
+					offset = len(r.Preview) - min(len(tail), len(r.Text)-offset)
+				}
+				r.PreviewImageOffsets = append(r.PreviewImageOffsets, offset)
+			}
 		}
 	}
 	return r

@@ -73,11 +73,11 @@ func subagentInput(update bool) json.RawMessage {
 	}
 	choice := subagentSchemaFor[subagentModelChoice]()
 	if update {
-		fields["reasoning"] = nullable(map[string]any{"type": "string", "description": "A supported reasoning level for the new assignment."})
+		fields["reasoning"] = nullable(map[string]any{"type": "string", "description": "Overrides model.thinking. Null restores the default."})
 	}
-	fields["model"] = map[string]any{"anyOf": []any{choice, map[string]any{"type": "string"}, map[string]any{"type": "null"}}}
+	fields["model"] = map[string]any{"description": "Model name, full provider choice or null to inherit.", "anyOf": []any{choice, map[string]any{"type": "string"}, map[string]any{"type": "null"}}}
 	fields["location"] = nullable(subagentSchemaFor[TaskLocation]())
-	fields["tools"] = nullable(map[string]any{"type": "array", "items": map[string]string{"type": "string"}, "description": "Direct tools or namespaces from list. Null inherits. An empty list allows only an answer."})
+	fields["tools"] = map[string]any{"type": []string{"array", "null"}, "items": map[string]string{"type": "string"}, "description": "Direct tools or namespaces from list. Unknown names are ignored. Null inherits. An empty list allows only an answer."}
 	params["additionalProperties"] = false
 	raw, _ := json.Marshal(params)
 	return raw
@@ -95,7 +95,8 @@ func subagentOutput(action string) json.RawMessage {
 	text := output{"type": "string"}
 	ok := output{"type": "boolean", "const": true}
 	array := func(item output) output { return output{"type": "array", "items": item} }
-	waited := object(output{"text": text, "result": output{}, "error": text})
+	reply := output{"type": "object"}
+	waited := output{"anyOf": []any{object(output{"text": text}, "text"), object(output{"result": reply}, "result"), object(output{"error": text}, "error")}}
 	var shape output
 	switch action {
 	case "list":
@@ -111,7 +112,7 @@ func subagentOutput(action string) json.RawMessage {
 	case "send":
 		shape = output{"anyOf": []any{waited, object(output{"sent": ok}, "sent")}}
 	case "answer":
-		shape = object(output{"state": output{"type": "string", "enum": []string{"working", "idle", "failed", "stopped"}}, "text": text, "result": output{}}, "state")
+		shape = object(output{"state": output{"type": "string", "enum": []string{"working", "idle", "failed", "stopped"}}, "text": text, "result": reply}, "state")
 	case "update":
 		shape = object(output{"updated": ok, "tools": array(text), "note": text}, "updated", "note")
 	case "stop":
@@ -127,7 +128,9 @@ func subagentOffers(names []string) []subagentOffer {
 		var about string
 		switch name {
 		case "read":
-			about = "Read file contents."
+			about = "Read UTF-8 text files."
+		case "view":
+			about = "Inspect an image."
 		case "write":
 			about = "Create or overwrite a file."
 		case "edit":

@@ -3,6 +3,7 @@ package tool
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 
@@ -17,13 +18,17 @@ func ReadSkill(storage fs.Reader, catalog map[string]fs.Path) Tool {
 		paths[name] = path
 	}
 	reader := fs.At(storage, "/")
-	return Func(Definition{Name: "read_skill", Description: "Load the instructions for one available skill.", Effects: []Effect{EffectRead}, ParallelSafe: true},
+	return Func(Definition{
+		Name: "read_skill", Description: "Return the instructions for one available skill as text.",
+		OutputSchema: TextSchema(),
+		Effects:      []Effect{EffectRead}, ParallelSafe: true,
+	},
 		func(ctx context.Context, input struct {
-			Name string `json:"name"`
+			Name string `json:"name" description:"Exact skill name from the available skills list."`
 		}) (Result, error) {
 			path, ok := paths[strings.TrimSpace(input.Name)]
 			if !ok {
-				return Result{}, errs.ErrNotFound
+				return Result{}, fmt.Errorf("unknown skill %q (%w). Use a name from the available skills list", input.Name, errs.ErrNotFound)
 			}
 			file, err := reader.Open(ctx, path)
 			if err != nil {

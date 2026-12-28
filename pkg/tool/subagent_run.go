@@ -57,7 +57,7 @@ func newSubagentReply(schema map[string]any) (*subagentReply, error) {
 		return nil, fmt.Errorf("invalid reply schema: %v", validation.DetailedErrors())
 	}
 	reply := &subagentReply{}
-	reply.tool = Func(Definition{Name: "reply", Description: "Submit the final structured result as the arguments to this tool. A valid reply ends this task.", Effects: []Effect{EffectInteraction}, InputSchema: body}, func(_ context.Context, in json.RawMessage) (Result, error) {
+	reply.tool = Func(Definition{Name: "reply", Description: "Submit the final structured result as the arguments to this tool. A valid reply ends this task.", Effects: []Effect{EffectInteraction}, InputSchema: body, OutputSchema: TextSchema()}, func(_ context.Context, in json.RawMessage) (Result, error) {
 		reply.mu.Lock()
 		defer reply.mu.Unlock()
 		if reply.value != nil {

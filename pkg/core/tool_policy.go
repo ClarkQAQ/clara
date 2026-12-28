@@ -60,5 +60,5 @@ func toolDefinition(t AgentTool) ToolInfo {
 	}
 	input = cloneSchema(input)
 	schema.Normalize(input)
-	return ToolInfo{Name: info.Name, Description: info.Description, InputSchema: input}
+	return ToolInfo{Name: info.Name, Description: info.Description, InputSchema: input, OutputSchema: info.OutputSchema}
 }

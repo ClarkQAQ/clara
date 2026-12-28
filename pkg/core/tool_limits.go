@@ -2,7 +2,9 @@ package core
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -23,7 +25,7 @@ type ToolLimits struct {
 	Parallel, OutputBytes     int
 	WebQueryRunes, WebResults int
 	Store                     OutputStore
-	checkpointBytes           int
+	batchBytes                int
 }
 
 type toolLimitsKey struct{}
@@ -55,21 +57,19 @@ func ToolLimitsFrom(ctx context.Context) ToolLimits {
 	return limits
 }
 
-// A batch may contain previously paged task reports or file rules whose size
-// is independent of this step's page size. Reserve room for the prompt window
-// and account for the largest JSON escape for one byte.
+// Share the configured page budget. Allow an extra page for instructions
+// and continuation notes before re-paging independent ranges.
 func (l ToolLimits) forBatch(count int) ToolLimits {
 	if count > 1 && l.Store != nil {
-		const jsonEscapeBytes = len(`\u0000`)
-		l.checkpointBytes = max(utf8.UTFMax, (MaxStateBytes-MaxContextStateBytes)/count/jsonEscapeBytes)
-		l.OutputBytes = max(utf8.UTFMax, min(l.OutputBytes/count, l.checkpointBytes/2))
+		l.OutputBytes = max(utf8.UTFMax, l.OutputBytes/count)
+		l.batchBytes = 2 * l.OutputBytes
 	}
 	return l
 }
 
-// FitsCheckpoint reports whether a self-paged tool result fits this batch.
-func (l ToolLimits) FitsCheckpoint(n int) bool {
-	return l.checkpointBytes == 0 || n <= l.checkpointBytes
+// FitsBatch reports whether an independently paged result can stay inline.
+func (l ToolLimits) FitsBatch(n int) bool {
+	return l.batchBytes == 0 || n <= l.batchBytes
 }
 
 // OutputPage uses absolute UTF-8 byte offsets so a change of page size is safe.
@@ -77,10 +77,7 @@ func OutputPage(text, ref string, offset, size int) (string, error) {
 	if offset < 0 || offset > len(text) || offset < len(text) && !utf8.RuneStart(text[offset]) {
 		return "", fmt.Errorf("invalid UTF-8 byte offset %d for %d bytes", offset, len(text))
 	}
-	end := offset + min(len(text)-offset, max(utf8.UTFMax, size))
-	for end > offset && end < len(text) && !utf8.RuneStart(text[end]) {
-		end--
-	}
+	end := offset + pagePrefixBytes(text[offset:], size)
 	if end == offset && end < len(text) {
 		return "", fmt.Errorf("invalid UTF-8 at offset %d", offset)
 	}
@@ -89,6 +86,27 @@ func OutputPage(text, ref string, offset, size int) (string, error) {
 		return fmt.Sprintf("%s\n[bytes %d..%d of %d, exclusive end. Continue with read_output {\"ref\":%q,\"offset\":%d}]", page, offset, end, len(text), ref, end), nil
 	}
 	return page, nil
+}
+
+func pagePrefixBytes(text string, size int) int {
+	end := min(len(text), max(utf8.UTFMax, size))
+	for end > 0 && end < len(text) && !utf8.RuneStart(text[end]) {
+		end--
+	}
+	return end
+}
+
+// Images beyond the visible prefix stay in order before the continuation note.
+func pageImageOffsets(text string, offsets []int, size int) []int {
+	if len(offsets) == 0 {
+		return nil
+	}
+	end := pagePrefixBytes(text, size)
+	page := slices.Clone(offsets)
+	for i, offset := range page {
+		page[i] = min(offset, end)
+	}
+	return page
 }
 
 func PageOutput(ctx context.Context, text string) (string, error) {
@@ -117,18 +135,22 @@ func pageOutput(ctx context.Context, text string) (string, model.ToolOutputRefer
 // even if the completed operation's output cannot be saved for continuation.
 func PageToolResult(ctx context.Context, result ToolResponse) ToolResponse {
 	page, original, err := pageOutput(ctx, result.Content)
-	// A smaller batch checkpoint can page an already paged response.
+	// A smaller batch budget can page an already paged response.
 	if result.OriginalOutput.Bytes == 0 {
 		result.OriginalOutput = original
 	}
 	if err != nil {
-		end := min(len(result.Content), max(result.StatusBytes, ToolLimitsFrom(ctx).OutputBytes, utf8.UTFMax))
-		for end > 0 && end < len(result.Content) && !utf8.RuneStart(result.Content[end]) {
-			end--
-		}
+		end := pagePrefixBytes(result.Content, max(result.StatusBytes, ToolLimitsFrom(ctx).OutputBytes))
 		page = strings.ToValidUTF8(result.Content[:end], "\uFFFD")
 		page += fmt.Sprintf("\n[%v. %d bytes unavailable. Do not repeat the operation to recover output.]", err, len(result.Content)-end)
 		result.IsError = true
+	}
+	if original.Ref != "" {
+		result.ImageOffsets = pageImageOffsets(result.Content, result.ImageOffsets, ToolLimitsFrom(ctx).OutputBytes)
+	}
+	// Page only the transcript. A partial JSON document cannot be used by the script.
+	if original.Ref != "" && !result.IsError && result.ScriptValue == nil && len(result.Data) == 0 && ctx.Value(scriptOutputKey{}) == scriptStructured && json.Valid([]byte(result.Content)) {
+		result.ScriptValue = json.RawMessage(result.Content)
 	}
 	result.Content, result.Paged = page, true
 	return result

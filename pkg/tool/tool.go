@@ -4,7 +4,6 @@ package tool
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -51,21 +50,15 @@ type optionalTool struct {
 	limit     int
 }
 
-// Func adapts a typed handler to a Yuzu-style AgentTool.
+// Func validates arguments against the explicit input schema or the typed handler.
 func Func[Input any](def Definition, handler func(context.Context, Input) (Result, error)) Tool {
-	return funcWithCall(def, func(ctx context.Context, input Input, _ model.ToolCall) (Result, error) {
+	return FuncWithCall(def, func(ctx context.Context, input Input, _ model.ToolCall) (Result, error) {
 		return handler(ctx, input)
 	})
 }
 
-func funcWithCall[Input any](def Definition, handler func(context.Context, Input, model.ToolCall) (Result, error)) Tool {
-	run := func(ctx context.Context, call model.ToolCall) (Result, error) {
-		var input Input
-		if err := json.Unmarshal([]byte(call.Input), &input); err != nil {
-			return ErrorResult(err.Error()), nil
-		}
-		return handler(ctx, input, call)
-	}
+// FuncWithCall also passes invocation metadata to the validated handler.
+func FuncWithCall[Input any](def Definition, handler func(context.Context, Input, model.ToolCall) (Result, error)) Tool {
 	base := model.NewAgentTool(def.Name, def.Description, handler)
 	info := base.Info()
 	info.OutputSchema = def.OutputSchema
@@ -80,7 +73,11 @@ func funcWithCall[Input any](def Definition, handler func(context.Context, Input
 		}
 	}
 	if len(def.InputSchema) == 0 {
-		def.InputSchema, _ = json.Marshal(map[string]any{"type": "object", "properties": info.Parameters, "required": info.Required, "additionalProperties": false})
+		input := info.InputSchema
+		if input == nil {
+			input = map[string]any{"type": "object", "properties": info.Parameters, "required": info.Required, "additionalProperties": false}
+		}
+		def.InputSchema, _ = json.Marshal(input)
 	}
 	var schema jsonschema.Schema
 	var validator *jsonschema.Resolved
@@ -95,9 +92,17 @@ func funcWithCall[Input any](def Definition, handler func(context.Context, Input
 			err = json.Unmarshal(def.InputSchema, &fields)
 			info.Parameters, info.Required = fields.Properties, fields.Required
 			if err == nil {
+				info.InputSchema = nil
 				err = json.Unmarshal(def.InputSchema, &info.InputSchema)
 			}
 		}
+	}
+	run := func(ctx context.Context, call model.ToolCall) (Result, error) {
+		var input Input
+		if err := json.Unmarshal([]byte(call.Input), &input); err != nil {
+			return invalidInput(info, err), nil
+		}
+		return handler(ctx, input, call)
 	}
 	return &optionalTool{base: base, info: info, run: run, validator: validator, schemaErr: err, limit: def.OutputLimit}
 }
@@ -118,28 +123,22 @@ func (tool *optionalTool) Run(ctx context.Context, call model.ToolCall) (Result,
 	if tool.schemaErr != nil {
 		return Result{}, tool.schemaErr
 	}
-	if len(call.Input) > 8<<20 {
-		return Result{}, errors.New("tool input limit reached")
-	}
 	if call.Input == "" {
 		call.Input = "{}"
 	}
 	var data any
 	if err := json.Unmarshal([]byte(call.Input), &data); err != nil {
-		return tool.invalidInput(err), nil
+		return invalidInput(tool.info, err), nil
 	}
 	if err := tool.validator.Validate(data); err != nil {
-		return tool.invalidInput(err), nil
+		return invalidInput(tool.info, err), nil
 	}
 	result, err := tool.run(ctx, call)
 	limit := tool.limit
-	if limit <= 0 || limit > 16<<20 {
-		limit = 16 << 20
-	}
-	if len(result.Data) > limit {
+	if limit > 0 && result.MediaExceeds(limit) {
 		return ErrorResult("Tool media exceeds its size limit."), err
 	}
-	if len(result.Content) > limit && !result.Paged && core.ToolLimitsFrom(ctx).Store == nil {
+	if limit > 0 && len(result.Content) > limit && !result.Paged && core.ToolLimitsFrom(ctx).Store == nil {
 		return ErrorResult(fmt.Sprintf("The tool ran but its %d-byte output exceeded %d bytes and the host has no output store.", len(result.Content), limit)), err
 	}
 	if err == nil && !result.Paged && core.ToolLimitsFrom(ctx).Store != nil {
@@ -156,11 +155,22 @@ func MediaResult(text string, data []byte, mime string) Result {
 	return result
 }
 
-func (tool *optionalTool) invalidInput(err error) Result {
-	names := make([]string, 0, len(tool.info.Parameters))
-	for name := range tool.info.Parameters {
+func invalidInput(info model.ToolInfo, err error) Result {
+	names := make([]string, 0, len(info.Parameters))
+	for name := range info.Parameters {
 		names = append(names, name)
 	}
 	slices.Sort(names)
-	return ErrorResult(fmt.Sprintf("%s: invalid arguments: %v\nAllowed fields: %s. Required: %s. Use the tool schema; no arguments were executed", tool.info.Name, err, strings.Join(names, ", "), strings.Join(tool.info.Required, ", ")))
+	message := fmt.Sprintf("%s: invalid arguments: %v", info.Name, err)
+	if info.InputSchema["additionalProperties"] == false {
+		if len(names) == 0 {
+			message += "\nPass an empty object {}."
+		} else {
+			message += "\nAllowed fields: " + strings.Join(names, ", ") + "."
+		}
+	}
+	if len(info.Required) > 0 {
+		message += " Required: " + strings.Join(info.Required, ", ") + "."
+	}
+	return ErrorResult(message + " Tool did not run.")
 }

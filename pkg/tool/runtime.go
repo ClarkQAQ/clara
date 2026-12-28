@@ -35,30 +35,33 @@ type Runtime struct {
 }
 
 type Verification struct {
-	Status   string `json:"status" jsonschema:"One of passed, needs_work, blocked or waiting."`
-	Evidence string `json:"evidence" jsonschema:"Concrete verification evidence, remaining gap, blocker or reason to wait. Use the user's language."`
-	DelayMS  int64  `json:"delay_ms,omitempty" jsonschema:"Time until recheck in milliseconds for waiting."`
+	Status   string `json:"status" enum:"passed,needs_work,blocked,waiting"`
+	Evidence string `json:"evidence" description:"Nonblank evidence, gap, blocker or reason to wait in the user's language."`
+	DelayMS  int64  `json:"delay_ms,omitempty" description:"Required and positive for waiting. Milliseconds until recheck, ignored otherwise."`
 }
 
-func (v Verification) valid() bool {
+func (v Verification) validate() error {
 	if strings.TrimSpace(v.Evidence) == "" {
-		return false
+		return errors.New("evidence must include the verification result or blocker")
 	}
 	switch v.Status {
 	case "passed", "needs_work", "blocked":
-		return true
 	case "waiting":
-		return v.DelayMS > 0
+		if v.DelayMS <= 0 {
+			return errors.New("status waiting requires a positive delay_ms in milliseconds")
+		}
+	default:
+		return errors.New("status must be passed, needs_work, blocked or waiting")
 	}
-	return false
+	return nil
 }
 
 const verificationToolName = "report_verification"
 
 func reportVerification() Tool {
-	return Func(Definition{Name: verificationToolName, Description: "Submit the independent final evaluation. Include evidence and concrete missing work. End this verification.", Effects: []Effect{EffectState}}, func(ctx context.Context, v Verification) (Result, error) {
-		if !v.valid() {
-			return Result{}, errors.New("provide a valid verdict, evidence and a positive delay_ms if waiting")
+	return Func(Definition{Name: verificationToolName, OutputSchema: TextSchema(), Description: "Submit the independent final evaluation. Include evidence and concrete missing work. End this verification.", Effects: []Effect{EffectState}}, func(ctx context.Context, v Verification) (Result, error) {
+		if err := v.validate(); err != nil {
+			return Result{}, err
 		}
 		out := model.WithResponseMetadata(TextResult("Evaluation recorded."), v)
 		out.StopTurn = true
@@ -179,9 +182,9 @@ func (r *Runtime) schedule(ctx context.Context, ms int64, reason string) error {
 }
 
 func (r *Runtime) Sleep() Tool {
-	return Func(Definition{Name: "sleep", Description: "Suspend this task until the requested interval elapses or new input arrives. Finish the step with this call.", Effects: []Effect{EffectState}}, func(ctx context.Context, in struct {
-		DurationMS int64  `json:"duration_ms"`
-		Reason     string `json:"reason"`
+	return Func(Definition{Name: "sleep", OutputSchema: TextSchema(), Description: "Collect active agents first. End the step and wait for the interval or new input.", Effects: []Effect{EffectState}}, func(ctx context.Context, in struct {
+		DurationMS int64  `json:"duration_ms" minimum:"1" description:"Wait duration in milliseconds."`
+		Reason     string `json:"reason" description:"Reason for waiting."`
 	}) (Result, error) {
 		if err := r.schedule(ctx, in.DurationMS, in.Reason); err != nil {
 			return Result{}, err
@@ -254,7 +257,7 @@ func (r *Runtime) verify(ctx context.Context, brief string) (Verification, error
 		if result.Status != "completed" {
 			return Verification{}, fmt.Errorf("verification %s: %s", result.Status, result.Error)
 		}
-		if err := json.Unmarshal([]byte(result.Result), &v); err != nil || !v.valid() {
+		if err := json.Unmarshal([]byte(result.Result), &v); err != nil || v.validate() != nil {
 			return Verification{}, errors.New("independent verification returned no valid verdict")
 		}
 		return v, nil

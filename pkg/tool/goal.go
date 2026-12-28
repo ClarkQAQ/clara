@@ -192,7 +192,7 @@ func (g *Goal) commit(next GoalState) error {
 }
 
 func (g *Goal) Get() Tool {
-	return Func(Definition{Name: "get_goal", Description: "Read the active objective and its remaining budget.", Effects: []Effect{EffectRead}, ParallelSafe: true},
+	return Func(Definition{Name: "get_goal", OutputSchema: ResultSchema[GoalState](), Description: "Read the objective, status, token and turn budgets and usage. A zero budget is unlimited.", Effects: []Effect{EffectRead}, ParallelSafe: true},
 		func(context.Context, struct{}) (Result, error) {
 			raw, err := json.Marshal(g.State())
 			return TextResult(string(raw)), err
@@ -200,20 +200,20 @@ func (g *Goal) Get() Tool {
 }
 
 func (g *Goal) Update() Tool {
-	return Func(Definition{Name: "update_goal", Description: "Record verified completion or report a concrete blocker.", Effects: []Effect{EffectState}},
+	return Func(Definition{Name: "update_goal", OutputSchema: TextSchema(), Description: "Record verified completion or a concrete blocker for the active goal.", Effects: []Effect{EffectState}},
 		func(_ context.Context, input struct {
 			Status  string `json:"status" enum:"completed,blocked"`
-			Summary string `json:"summary"`
+			Summary string `json:"summary" description:"Outcome or blocker, 1 to 4096 UTF-8 bytes after trimming."`
 		}) (Result, error) {
 			summary := strings.TrimSpace(input.Summary)
 			if summary == "" || len(summary) > 4096 {
-				return Result{}, errs.ErrConflict
+				return Result{}, errs.New(errs.CodeInvalidArgument, "summary must contain 1 to 4096 UTF-8 bytes after trimming")
 			}
 			g.mu.Lock()
 			defer g.mu.Unlock()
 			next := g.state
 			if next.Status != GoalActive {
-				return Result{}, errs.ErrConflict
+				return Result{}, errs.Wrap(errs.CodeConflict, "update_goal requires an active goal. Check get_goal first", errs.ErrConflict)
 			}
 			next.Summary = summary
 			message := "Blocker recorded. Continue any independent work."

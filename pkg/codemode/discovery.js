@@ -27,6 +27,23 @@ function fieldNote(field, summary) {
   return note ? " /* " + comment(note) + " */" : ""
 }
 
+function objectRules(schema) {
+  const notes = []
+  const fields = node => Array.isArray(node?.required) && node.required.join(" + ")
+  if (fields(schema.not) && Object.keys(schema.not).length === 1) notes.push("cannot combine " + fields(schema.not))
+  for (const [key, deps] of Object.entries(schema.dependentRequired ?? {})) {
+    if (Array.isArray(deps)) notes.push(key + " requires " + deps.join(", "))
+  }
+  for (const key of ["oneOf","anyOf"]) {
+    const parts = schema[key]
+    if (Array.isArray(parts) && parts.length && parts.every(part => fields(part) && Object.keys(part).length === 1)) {
+      notes.push((key === "oneOf" ? "exactly one of " : "at least one of ") + parts.map(fields).join(", "))
+    }
+  }
+  if (fields(schema.if?.not) && fields(schema.then)) notes.push("without " + fields(schema.if.not) + " require " + fields(schema.then))
+  return notes.length ? " /* " + comment(notes.join(". ")) + " */" : ""
+}
+
 function schemaType(root, types, summary, output) {
   const refs = new Set()
   const union = parts => parts.includes("unknown") ? "unknown" : [...new Set(parts)].join(" | ") || "never"
@@ -43,18 +60,25 @@ function schemaType(root, types, summary, output) {
     const sub = part => render(part, depth)
     if ("const" in schema) return encode(schema.const)
     if (Array.isArray(schema.enum)) return union(schema.enum.map(v => encode(v)))
-    const alternatives = schema.anyOf ?? schema.oneOf
-    if (Array.isArray(alternatives)) return union(alternatives.map(sub))
-    if (Array.isArray(schema.allOf)) return schema.allOf.map(sub).filter(v => v !== "unknown")
-      .map(s => s.includes(" | ") ? "(" + s + ")" : s).join(" & ") || "unknown"
+    const {anyOf, oneOf, allOf, ...base} = schema
+    const alternatives = anyOf ?? oneOf
+    if (Array.isArray(alternatives) || Array.isArray(allOf)) {
+      const parts = []
+      if (schema.properties) parts.push(sub(base) + objectRules({anyOf, oneOf}))
+      if (Array.isArray(alternatives)) parts.push(union(alternatives.map(part => sub(part) + fieldNote(part, summary))))
+      if (Array.isArray(allOf)) parts.push(...allOf.map(sub))
+      const known = parts.filter(v => v !== "unknown")
+      if (known.length < 2) return known[0] ?? "unknown"
+      return known.map(s => s.includes(" | ") ? "(" + s + ")" : s).join(" & ")
+    }
     if (Array.isArray(schema.type)) return union(schema.type.map(type => sub({...schema, type})))
-    if (schema.type === "array" || schema.items || schema.prefixItems) {
+    if (schema.type === "array" || !schema.type && (schema.items || schema.prefixItems)) {
       const tuple = schema.prefixItems ?? (Array.isArray(schema.items) ? schema.items : null)
       if (Array.isArray(tuple)) return "[" + tuple.map(sub).join(", ") + "]"
       const element = sub(schema.items)
-      return (element[0] !== "{" && / [|&] /.test(element) ? "(" + element + ")" : element) + "[]"
+      return (/ [|&] /.test(element) ? "(" + element + ")" : element) + "[]"
     }
-    if (schema.type === "object" || schema.properties || "additionalProperties" in schema) {
+    if (schema.type === "object" || !schema.type && (schema.properties || "additionalProperties" in schema)) {
       const fields = Object.entries(schema.properties ?? {})
       if (!fields.length) {
         if (isRecord(schema.additionalProperties)) return "Record<string, " + render(schema.additionalProperties, depth + 1) + ">"
@@ -66,7 +90,7 @@ function schemaType(root, types, summary, output) {
         const note = summary && output ? "" : fieldNote(value, summary)
         return name + (schema.required?.includes(key) ? "" : "?") + ": " + render(value, depth + 1) + note
       })
-      const literal = "{ " + props.join("; ") + " }"
+      const literal = "{ " + props.join("; ") + " }" + objectRules(schema)
       const title = schema.title
       if (depth > 0 && types && !summary && typeof title === "string" && identifier.test(title)) {
         if (!types.has(title)) types.set(title, literal)
@@ -82,12 +106,7 @@ function schemaType(root, types, summary, output) {
 
 function declaration(t, types, summary) {
   const input = schemaType(t.schema, types, summary, false)
-  let output = schemaType(t.outputSchema, types, summary, true)
-  if (t.outputSchema === undefined) {
-    if (t.name === "bash") output = "{ output: string; exitCode: number; truncated: boolean; fullOutputPath?: string }"
-    else if (t.name === "read") output = 'string | { type: "image"; data: string; mimeType: string }'
-    else if (t.name === "image_view" || t.name === "pdf_page") output = '{ type: "image"; reference: string; text: string } | { type: "image"; data: string; mimeType: string }'
-  }
+  const output = schemaType(t.outputSchema, types, summary, true)
   return t.js + "(args: " + input + "): Promise<" + output + ">;"
 }
 

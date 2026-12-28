@@ -3,6 +3,7 @@ package agentfs
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"time"
 
@@ -47,8 +48,12 @@ type accountStat struct {
 }
 
 func (f *fileTools) stat() tool.Tool {
-	definition := tool.Definition{Name: "stat", Description: "Show a file or directory's metadata, including account metadata and its revision.",
+	definition := tool.Definition{Name: "stat", OutputSchema: tool.ResultSchema[statResult](), Description: "Show a file or directory's metadata, including account metadata and its revision.",
 		Effects: []tool.Effect{tool.EffectRead}, ParallelSafe: true}
+	if f.storage.RemoteAllowed {
+		definition.Description += " Remote paths return text."
+		definition.OutputSchema = tool.UnionSchema(definition.OutputSchema, tool.TextSchema())
+	}
 	return accountStat{Tool: tool.Func(definition, f.storage.stat), remote: f.Files.Stat(), storage: f.storage}
 }
 
@@ -73,7 +78,7 @@ func (f *fileTools) SetMeta() tool.Tool {
 		Meta         map[string]any `json:"meta" description:"Metadata keys to update. Use null to remove a key."`
 		BaseRevision *int64         `json:"base_revision" description:"Current meta_revision from stat."`
 	}
-	return f.describePaths(tool.Func(tool.Definition{Name: "set_meta", Description: "Update metadata of an account file or directory. Read stat first and supply its meta_revision.", Effects: []tool.Effect{tool.EffectWrite}},
+	return f.describePaths(tool.Func(tool.Definition{Name: "set_meta", OutputSchema: tool.ResultSchema[statResult](), Description: "Update metadata of an account file or directory. Read stat first and supply its meta_revision.", Effects: []tool.Effect{tool.EffectWrite}},
 		func(ctx context.Context, in input) (tool.Result, error) {
 			if in.BaseRevision == nil {
 				return tool.ErrorResult("A base_revision from stat is required."), nil
@@ -90,7 +95,7 @@ func (f *fileTools) Mkdir() tool.Tool {
 		Path    string `json:"path" description:"Account directory path."`
 		Parents bool   `json:"parents,omitempty" description:"Create any missing parent directories."`
 	}
-	base := tool.Func(tool.Definition{Name: "mkdir", Description: "Create a directory in account storage.", Effects: []tool.Effect{tool.EffectWrite}},
+	base := tool.Func(tool.Definition{Name: "mkdir", OutputSchema: tool.ResultSchema[statResult](), Description: "Create a directory in account storage.", Effects: []tool.Effect{tool.EffectWrite}},
 		func(ctx context.Context, in input) (tool.Result, error) {
 			namespace := f.storage.namespace()
 			entry, err := f.storage.localEntry(ctx, in.Path, func(ctx context.Context, name string) (blob.Entry, error) {
@@ -110,7 +115,7 @@ func (f Files) localEntry(ctx context.Context, raw string, run func(context.Cont
 		return blob.Entry{}, err
 	}
 	if target.Scheme != "local" {
-		return blob.Entry{}, fs.ErrInvalid
+		return blob.Entry{}, fmt.Errorf("%w: path must be in local account storage", fs.ErrInvalid)
 	}
 	return run(ctx, target.Path)
 }

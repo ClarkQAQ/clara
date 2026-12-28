@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"math"
-	"net/http"
 	"net/url"
 	"regexp"
 	"runtime"
@@ -16,7 +15,6 @@ import (
 	"unicode/utf8"
 
 	"clara/pkg/core"
-	"clara/pkg/model"
 	"clara/pkg/tool/fs"
 	imagefile "clara/pkg/tool/fs/image"
 	"golang.org/x/text/unicode/norm"
@@ -24,30 +22,24 @@ import (
 
 type readInput struct {
 	Path       string   `json:"path" description:"file path"`
-	Offset     float64  `json:"offset,omitempty" description:"1-based first line to show"`
-	Limit      *float64 `json:"limit,omitempty" description:"maximum lines to show"`
-	ByteOffset int64    `json:"byte_offset,omitempty" description:"resume a long line at this zero-based UTF-8 byte position instead of a line offset"`
-}
-
-type readImageOptionsKey struct{}
-
-// WithReadImageOptions supplies model-specific image limits for the current call.
-func WithReadImageOptions(ctx context.Context, options imagefile.Options) context.Context {
-	return context.WithValue(ctx, readImageOptionsKey{}, options)
+	Offset     float64  `json:"offset,omitempty" description:"First text line, starting at 1. Omit when resuming with byte_offset."`
+	Limit      *float64 `json:"limit,omitempty" description:"Text lines to read from the selected position. Omit for a full page. Zero returns no lines."`
+	ByteOffset int64    `json:"byte_offset,omitempty" minimum:"0" description:"Zero-based UTF-8 byte position in the file. Zero is equivalent to omitting byte_offset. For nonzero positions omit offset."`
 }
 
 func (s *Files) Read() Tool {
 	return Func(Definition{
-		Name:        "read",
-		Description: "Read text or an image. Use offset (one-based line number) and limit (line count). Continue with the reported offset for large files or byte_offset for long lines. Scripts receive the page text or an image block.",
-		Effects:     []Effect{EffectRead}, ParallelSafe: true,
+		Name:         "read",
+		Description:  "Read a page of UTF-8 text. Use offset for lines or byte_offset for bytes. Continue with the position in the separate paging note.",
+		OutputSchema: TextSchema(),
+		Effects:      []Effect{EffectRead}, ParallelSafe: true,
 	}, func(ctx context.Context, in readInput) (Result, error) {
+		if in.ByteOffset != 0 && in.Offset != 0 {
+			return ErrorResult("offset and byte_offset cannot both be nonzero. Use offset for lines or byte_offset for bytes."), nil
+		}
 		target, path, err := s.existingPath(ctx, in.Path)
 		if err != nil {
 			return ErrorResult(err.Error()), nil
-		}
-		if in.ByteOffset < 0 || in.ByteOffset != 0 && in.Offset != 0 {
-			return ErrorResult("byte_offset requires a non-negative position without offset."), nil
 		}
 		result, err := s.readPage(ctx, target, path, in)
 		if err != nil {
@@ -86,7 +78,7 @@ func (s *Files) readPage(ctx context.Context, target fs.Path, path string, in re
 			return Result{}, err
 		}
 		unchanged := entry.Size == after.Size && entry.ModTime.Equal(after.ModTime)
-		if unchanged || (after.Size > entry.Size && readErr == nil && result.Type == "text") {
+		if unchanged || (after.Size > entry.Size && readErr == nil) {
 			return result, readErr
 		}
 		if attempt > 0 {
@@ -98,7 +90,7 @@ func (s *Files) readPage(ctx context.Context, target fs.Path, path string, in re
 
 func (s *Files) readSnapshot(ctx context.Context, target fs.Path, path string, in readInput, entry fs.Entry) (Result, error) {
 	if entry.IsDir {
-		return Result{}, errors.New("path is a directory. Use list")
+		return Result{}, fmt.Errorf("path %q is a directory. Use list for entries or read a file path", path)
 	}
 	if !entry.Mode.IsRegular() && !entry.IsLink {
 		return Result{}, errors.New("path is not a file")
@@ -108,48 +100,28 @@ func (s *Files) readSnapshot(ctx context.Context, target fs.Path, path string, i
 		return Result{}, err
 	}
 	defer file.Close()
+	reader := bufio.NewReader(file)
+	head, _ := reader.Peek(512)
+	if imagefile.HasImageHeader(head) {
+		return Result{}, errors.New("file is an image. Use view with the same path on an image-capable model")
+	}
 	start := in.ByteOffset
 	if start > 0 {
 		if seeker, ok := file.(io.Seeker); ok {
 			_, err = seeker.Seek(start, io.SeekStart)
+			reader.Reset(file)
 		} else {
-			_, err = io.CopyN(io.Discard, file, start)
+			_, err = io.CopyN(io.Discard, reader, start)
+		}
+		if errors.Is(err, io.EOF) {
+			return Result{}, fmt.Errorf("byte_offset %d is beyond end of file (%d bytes)", in.ByteOffset, entry.Size)
 		}
 		if err != nil {
 			return Result{}, err
 		}
-	}
-	reader := bufio.NewReader(file)
-	if start == 0 {
-		head, _ := reader.Peek(512)
-		if strings.HasPrefix(http.DetectContentType(head), "image/") || bytes.HasPrefix(head, []byte("II*\x00")) || bytes.HasPrefix(head, []byte("MM\x00*")) {
-			options, ok := ctx.Value(readImageOptionsKey{}).(imagefile.Options)
-			if !ok {
-				options = s.ImageOptions
-			}
-			if options.MaxBytes <= 0 {
-				options.MaxBytes = imagefile.DefaultMaxBytes
-			}
-			if entry.Size > options.MaxBytes {
-				return Result{}, fmt.Errorf("image is larger than %d bytes", options.MaxBytes)
-			}
-			data, err := io.ReadAll(io.LimitReader(reader, options.MaxBytes+1))
-			if err != nil {
-				return Result{}, err
-			}
-			view, err := imagefile.Normalize(data, entry.Name, options)
-			if err != nil {
-				return Result{}, err
-			}
-			result := model.NewImageResponse(view.Data, view.MIME)
-			result.ScriptDiagnostic = fmt.Sprintf("Read image file %s [%s].", path, view.MIME)
-			result.Content = result.ScriptDiagnostic
-			return result, nil
-		}
-		if bytes.HasPrefix(head, []byte("\ufeff")) {
-			_, _ = reader.Discard(3)
-			start = 3
-		}
+	} else if bytes.HasPrefix(head, []byte("\ufeff")) {
+		_, _ = reader.Discard(3)
+		start = 3
 	}
 	startIndex := math.Max(0, in.Offset-1)
 	for line := 1; float64(line) <= math.Trunc(startIndex); {
@@ -174,8 +146,13 @@ func (s *Files) readSnapshot(ctx context.Context, target fs.Path, path string, i
 	if err != nil {
 		return Result{}, err
 	}
-	if len(data) == 0 && in.ByteOffset > 0 {
-		return Result{}, errors.New("byte_offset is beyond the file")
+	if in.ByteOffset > 0 {
+		if len(data) == 0 {
+			return Result{}, fmt.Errorf("byte_offset %d is at or beyond end of file (%d bytes)", in.ByteOffset, entry.Size)
+		}
+		if !utf8.RuneStart(data[0]) {
+			return Result{}, fmt.Errorf("byte_offset %d splits a UTF-8 character. Use a byte_offset at a character boundary", in.ByteOffset)
+		}
 	}
 	lineStart := int(math.Trunc(startIndex)) + 1
 	selected := math.Inf(1)
@@ -209,6 +186,9 @@ func (s *Files) readSnapshot(ctx context.Context, target fs.Path, path string, i
 		}
 	}
 	if selected <= 0 {
+		if in.ByteOffset != 0 {
+			return readText("", fmt.Sprintf("[No lines selected. Omit limit and continue with byte_offset=%d.]", in.ByteOffset)), nil
+		}
 		return readText("", fmt.Sprintf("[%d more lines in file. Use offset=%d to continue.]", total, lineStart)), nil
 	}
 	lines, last := 0, -1
@@ -244,7 +224,7 @@ func (s *Files) readSnapshot(ctx context.Context, target fs.Path, path string, i
 		}
 	}
 	if !utf8.Valid(data[:end]) || bytes.IndexByte(data[:end], 0) >= 0 || end == 0 && len(data) > 0 && data[0] != '\n' {
-		return Result{}, errors.New("file is binary or the offset splits a UTF-8 character. Use document tools for office files")
+		return Result{}, errors.New("file is binary or invalid UTF-8. Use document tools for office files")
 	}
 	return readText(string(data[:end]), note), ctx.Err()
 }
@@ -262,7 +242,7 @@ func readText(body, note string) Result {
 var screenshotTime = regexp.MustCompile(`(?i) (am|pm)\.`)
 var unicodeSpaces = regexp.MustCompile("[\u00a0\u2000-\u200a\u202f\u205f\u3000]")
 
-// Only read and edit look up alternative macOS and Unicode spellings. Writes
+// Read, view and edit look up alternative macOS and Unicode spellings. Writes
 // always name the supplied path, even when another spelling already exists.
 func (s *Files) existingPath(ctx context.Context, raw string) (fs.Path, string, error) {
 	written, err := s.filePath(raw)

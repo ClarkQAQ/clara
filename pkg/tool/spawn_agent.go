@@ -31,17 +31,17 @@ const taskInputSchema = `{
   "message":{"type":"string","minLength":1,"pattern":"\\S","description":"Required self-contained task brief. Include objective, paths, boundaries and expected result. Whitespace-only is invalid."},
   "sources":{"type":"array","description":"Selected visible messages from this conversation, in chronological order. Mark proposals and unanswered questions separately from explicit user decisions and later corrections.","items":{"type":"object","properties":{"message":{"type":"string","description":"Cloud #42 or Code turnId:sequence from message_search."},"kind":{"type":"string","enum":["proposal","decision","correction","question"]}},"required":["message","kind"],"additionalProperties":false}},
   "acceptance":{"type":"array","description":"Concrete deliverable criteria. Inspect the returned work and record a review with wait_agent.","items":{"type":"string","minLength":1}},
-  "model":{"type":"string","description":"Optional host model override. Omit to use the host default; only override when explicitly requested or instructed."},
-  "reasoning":{"type":"string","description":"Optional reasoning effort override, using a level supported by the selected model. Omit to use the host default."},
+  "model":{"type":"string","description":"Override the host model only when instructed. Omit for ACP roles."},
+  "reasoning":{"type":"string","description":"Reasoning effort supported by the selected model. Omit for ACP roles."},
   "fork_history":{"type":"boolean","default":false,"description":"Copy parent conversation when true; default false starts without parent conversation. Always supply a complete message. Does not copy tools, permissions or live processes. External ACP agents do not support this override."},
-  "resume_session_id":{"type":"string","minLength":1,"maxLength":4096,"pattern":"\\S","description":"Only for a configured external ACP role. Explicitly continue this remote session before sending message. Use its exact sessionId from list_acp_sessions or the user."}
+  "resume_session_id":{"type":"string","minLength":1,"maxLength":4096,"pattern":"\\S","description":"External ACP roles only. Resume the exact sessionId from list_acp_sessions or the user (up to 4096 bytes)."}
  },
  "required":["task_name","role","message"],
  "additionalProperties":false
 }`
 
 func taskDefinition(name, description string) Definition {
-	return Definition{Name: name, Description: description, InputSchema: json.RawMessage(taskInputSchema), Effects: []Effect{EffectState}}
+	return Definition{Name: name, Description: description, InputSchema: json.RawMessage(taskInputSchema), OutputSchema: ResultSchema[TaskInfo](), Effects: []Effect{EffectState}}
 }
 
 func SpawnAgent(backend TaskBackend) Tool {
@@ -57,6 +57,7 @@ func SpawnAgent(backend TaskBackend) Tool {
 func RunTask(backend TaskBackend) Tool {
 	definition := taskDefinition("subagent_task", "Start one focused delegated task and wait for its result within the configured task wait interval. Same arguments as spawn_agent: task_name uses lowercase letters, digits and underscores only; role and a complete message are required. Does not close the child. If waiting times out, use list_agents to find the existing child and wait_agent; do not spawn the same task again.")
 	definition.TaskWait = true
+	definition.OutputSchema = UnionSchema(definition.OutputSchema, TextSchema())
 	return Func(definition,
 		func(ctx context.Context, spec TaskSpec) (Result, error) {
 			if err := validateTaskSpec(spec); err != nil {

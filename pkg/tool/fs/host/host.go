@@ -130,20 +130,12 @@ func (f *FS) Open(ctx context.Context, p corefs.Path) (io.ReadCloser, error) {
 }
 
 func (f *FS) ReadFile(ctx context.Context, p corefs.Path, limit int64) ([]byte, error) {
-	file, err := f.Open(ctx, p)
-	if err != nil {
-		return nil, err
-	}
-	defer file.Close()
-	if limit <= 0 || limit > 64<<20 {
-		limit = 64 << 20
-	}
-	data, err := io.ReadAll(io.LimitReader(file, limit))
+	data, err := corefs.ReadStream(ctx, f, p, limit)
 	return data, mapError(err)
 }
 
 func (f *FS) ReadAt(ctx context.Context, p corefs.Path, offset, limit int64) ([]byte, error) {
-	if offset < 0 || limit < 0 || limit > 64<<20 {
+	if offset < 0 || limit < 0 {
 		return nil, errs.New(errs.CodeInvalidArgument, "invalid read range")
 	}
 	value, err := f.native(ctx, p)

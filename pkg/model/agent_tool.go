@@ -61,7 +61,10 @@ type ToolResponse struct {
 	Type             string `json:"type"`
 	Content          string `json:"content"`
 	// Data contains binary data for image/media responses (e.g., image bytes, audio data).
-	Data []byte `json:"data,omitempty"`
+	Data             []byte     `json:"data,omitempty"`
+	AdditionalImages []FilePart `json:"additional_images,omitempty"`
+	// ImageOffsets records each image's byte position in Content, primary first.
+	ImageOffsets []int `json:"image_offsets,omitempty"`
 	// MediaType specifies the MIME type of the media (e.g., "image/png", "audio/wav").
 	MediaType      string              `json:"media_type,omitempty"`
 	Metadata       string              `json:"metadata,omitempty"`
@@ -70,6 +73,19 @@ type ToolResponse struct {
 	Paged          bool                `json:"-"` // The handler already supplied a range and continuation.
 	StatusBytes    int                 `json:"-"` // Leading execution status to retain if output persistence fails.
 	OriginalOutput ToolOutputReference `json:"-"`
+}
+
+// MediaExceeds checks the host's existing per-item limit for every media part.
+func (r ToolResponse) MediaExceeds(limit int) bool {
+	if len(r.Data) > limit {
+		return true
+	}
+	for _, part := range r.AdditionalImages {
+		if len(part.Data) > limit {
+			return true
+		}
+	}
+	return false
 }
 
 // NewTextResponse creates a text response.
@@ -135,8 +151,7 @@ func NewAgentTool[TInput any](
 	description string,
 	fn func(ctx context.Context, input TInput, call ToolCall) (ToolResponse, error),
 ) AgentTool {
-	var input TInput
-	schema := schema.Generate(reflect.TypeOf(input))
+	schema := schema.Generate(reflect.TypeFor[TInput]())
 
 	return &funcToolWrapper[TInput]{
 		name:        name,
@@ -185,14 +200,20 @@ func (w *funcToolWrapper[TInput]) SetParallel(parallel bool) {
 }
 
 func (w *funcToolWrapper[TInput]) Info() ToolInfo {
-	if w.schema.Required == nil {
-		w.schema.Required = []string{}
+	required := w.schema.Required
+	if required == nil {
+		required = []string{}
+	}
+	var input map[string]any
+	if w.schema.AdditionalProperties != nil {
+		input = schema.ToMap(w.schema)
 	}
 	return ToolInfo{
+		InputSchema: input,
 		Name:        w.name,
 		Description: w.description,
 		Parameters:  schema.ToParameters(w.schema),
-		Required:    w.schema.Required,
+		Required:    required,
 		Parallel:    w.parallel,
 	}
 }

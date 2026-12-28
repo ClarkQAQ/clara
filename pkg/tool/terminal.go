@@ -827,10 +827,12 @@ func newTerminalWait(a terminalAction) (terminalWait, error) {
 		if a.IgnoreCase || pattern != a.Match {
 			flags |= regexp2.IgnoreCase
 		}
-		var err error
-		wait.mode = "match"
-		wait.pattern, err = regexp2.Compile(pattern, flags)
-		return wait, err
+		compiled, err := regexp2.Compile(pattern, flags)
+		if err != nil {
+			return wait, fmt.Errorf("invalid match pattern: %w", err)
+		}
+		wait.mode, wait.pattern = "match", compiled
+		return wait, nil
 	}
 	if wait.mode == "" {
 		wait.mode = "none"

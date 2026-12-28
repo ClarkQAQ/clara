@@ -19,6 +19,8 @@ type BashOutput struct {
 	FullOutputPath string `json:"fullOutputPath,omitempty"`
 }
 
+// Bash treats a successful plain text callback result as stdout with exit code zero.
+// Return BashResult to report a nonzero exit or incomplete output.
 func Bash(run func(context.Context, string) (Result, error)) Tool {
 	return BashWithOptions("", 0, func(ctx context.Context, command string, timeout time.Duration) (Result, error) {
 		if timeout > 0 {
@@ -30,6 +32,9 @@ func Bash(run func(context.Context, string) (Result, error)) Tool {
 		if ctx.Err() == context.DeadlineExceeded {
 			reportBashTimeout(&result, timeout)
 		}
+		if err == nil && !result.IsError && result.ScriptValue == nil && ctx.Err() != nil {
+			return result, ctx.Err()
+		}
 		return result, err
 	})
 }
@@ -38,25 +43,62 @@ func Bash(run func(context.Context, string) (Result, error)) Tool {
 // Remote runners must be able to return the last output after a timeout.
 func BashWithOptions(description string, timeout time.Duration, run func(context.Context, string, time.Duration) (Result, error)) Tool {
 	type input struct {
-		Command string   `json:"command" description:"Shell command in the current working directory."`
-		Timeout *float64 `json:"timeout,omitempty" description:"Timeout in seconds."`
+		Command string   `json:"command" minLength:"1" description:"Shell command in the current working directory. To change directories use cd inside the command."`
+		Timeout *float64 `json:"timeout,omitempty" minimum:"1e-9" description:"Positive timeout in seconds, including fractional seconds. Omit to use the host default."`
 	}
 	if description == "" {
-		description = "Run a single shell command and wait for completion. Returns combined stdout and stderr. A long result shows the tail. Scripts receive {output, exitCode, truncated, fullOutputPath?} even on nonzero exit. A truncated script result keeps the beginning and end. Use fullOutputPath as the reference for read_output."
+		description = "Run one shell command and wait for completion. Scripts receive combined stdout and stderr in output, plus exitCode even on nonzero exit. If truncated, use fullOutputPath as the ref for read_output."
 	}
-	return Func(Definition{Name: "bash", Description: description, Timeout: timeout, Effects: []Effect{EffectExecute}}, func(ctx context.Context, in input) (Result, error) {
+	return Func(Definition{
+		Name: "bash", Description: description, Timeout: timeout,
+		OutputSchema: ResultSchema[BashOutput](),
+		Effects:      []Effect{EffectExecute},
+	}, func(ctx context.Context, in input) (Result, error) {
 		if strings.TrimSpace(in.Command) == "" {
 			return ErrorResult("command is required"), nil
 		}
 		var requested time.Duration
 		if in.Timeout != nil {
+			const maxSeconds = float64(math.MaxInt64) / float64(time.Second)
 			requested = time.Duration(*in.Timeout * float64(time.Second))
-			if requested <= 0 || *in.Timeout >= float64(math.MaxInt64)/float64(time.Second) {
-				return ErrorResult("timeout must be positive seconds representable as a duration"), nil
+			if requested <= 0 || *in.Timeout >= maxSeconds {
+				return ErrorResult(fmt.Sprintf("timeout must be at least 1 ns and less than %g seconds.", maxSeconds)), nil
 			}
 		}
-		return run(ctx, in.Command, requested)
+		result, err := run(ctx, in.Command, requested)
+		if err != nil || result.IsError || result.ScriptValue != nil || result.Type != "text" {
+			return result, err
+		}
+		if err := ctx.Err(); err != nil {
+			return result, err
+		}
+		value := BashOutput{Output: result.Content}
+		limits := core.ToolLimitsFrom(ctx)
+		if !result.Paged && limits.Store != nil && len(result.Content) > limits.OutputBytes {
+			result = core.PageToolResult(ctx, result)
+			if result.IsError {
+				return result, nil
+			}
+			value.truncate(limits.OutputBytes, result.OriginalOutput.Ref)
+		}
+		result.ScriptValue = value
+		return result, nil
 	})
+}
+
+func (value *BashOutput) truncate(n int, ref string) {
+	output := value.Output
+	end := n / 2
+	for end > 0 && !utf8.RuneStart(output[end]) {
+		end--
+	}
+	tail := len(output) - n/2
+	for tail < len(output) && !utf8.RuneStart(output[tail]) {
+		tail++
+	}
+	value.Truncated = true
+	value.FullOutputPath = ref
+	value.Output = fmt.Sprintf("%s\n\n[... %d bytes omitted ...]\n\n%s", output[:end], tail-end, output[tail:])
 }
 
 func reportBashTimeout(result *Result, timeout time.Duration) {
@@ -134,7 +176,7 @@ func (r CommandResult) BashResult(ctx context.Context, err error) (Result, error
 			result.ScriptDiagnostic = fmt.Sprintf("Saving full output failed: %v. Do not repeat the command to recover output.", details.SaveError)
 			text = result.ScriptDiagnostic + "\n" + output
 		} else {
-			value.FullOutputPath = ref
+			value.truncate(n, ref)
 			start := len(output) - n
 			// Keep whole lines unless the last line alone exceeds the preview.
 			if next := strings.IndexByte(output[start-1:], '\n'); next >= 0 && start+next < len(output) {
@@ -146,16 +188,6 @@ func (r CommandResult) BashResult(ctx context.Context, err error) (Result, error
 			}
 			result.ScriptDiagnostic = fmt.Sprintf("Full output: tools.read_output({ref:%q,offset:0})", ref)
 			text = fmt.Sprintf("[First %d bytes omitted. %s]\n%s", start, result.ScriptDiagnostic, output[start:])
-			end := n / 2
-			for end > 0 && !utf8.RuneStart(output[end]) {
-				end--
-			}
-			tail := len(output) - n/2
-			for tail < len(output) && !utf8.RuneStart(output[tail]) {
-				tail++
-			}
-			value.Truncated = true
-			value.Output = fmt.Sprintf("%s\n\n[... %d bytes omitted ...]\n\n%s", output[:end], tail-end, output[tail:])
 		}
 	}
 	result.Content = header + "\n" + text

@@ -6,13 +6,33 @@ delete globalThis.WeakRef
 delete globalThis.FinalizationRegistry
 
 const encode = JSON.stringify
-const format = value => {
-  if (value === null || typeof value !== "object" && typeof value !== "function") return String(value)
-  return encode(value) ?? String(value)
+const imageURL = value => typeof value === "string" && /^data:image\/[^,]*;base64,/i.test(value)
+function picture(value) {
+  if (typeof value === "string") return imageURL(value)
+  if (!value || typeof value !== "object") return false
+  return value.type === "image" && (typeof value.data === "string" || typeof value.reference === "string") || imageURL(value.image_url)
 }
 
-function returned(value) {
-  const json = encode(value)
+// Keep real blocks available to tools and store(). Only format model-visible output.
+const imageHint = "[image omitted from text — use image(block)]"
+const printable = (_, value) => picture(value) ? imageHint : value
+const format = value => {
+  if (picture(value)) return imageHint
+  if (value === null || typeof value !== "object" && typeof value !== "function") return String(value)
+  return encode(value, printable) ?? String(value)
+}
+
+function returned(value, rejected) {
+  if (rejected) return format(value)
+  if (picture(value)) {
+    image(value)
+    return
+  }
+  const json = encode(value, (_, part) => {
+    if (!picture(part)) return part
+    image(part)
+    return "[image]"
+  })
   if (json !== undefined) return typeof value === "string" ? value : json
   return ""
 }
@@ -26,10 +46,15 @@ for (const level of ["log", "info", "warn", "error", "debug"]) {
 }
 
 function image(value) {
+  if (Array.isArray(value)) {
+    for (const block of value) image(block)
+    return
+  }
   if (value?.type === "image" && typeof value.reference === "string" && value.reference) {
     emit("imageReference", value.reference)
     return
   }
+  const note = typeof value?.note === "string" ? value.note : ""
   if (value?.image_url !== undefined) value = value.image_url
   else if (value?.type === "image" && typeof value.data === "string" && value.data) {
     value = /^data:/i.test(value.data) ? value.data : "data:;base64," + value.data
@@ -38,7 +63,7 @@ function image(value) {
   }
   if (typeof value !== "string" || !value) throw new TypeError("image expects an image block or a base64 data URL")
   if (/^https?:/i.test(value)) throw new TypeError("remote image URLs are not supported. Pass a base64 data URL instead")
-  emit("image", value)
+  emit("image", value, note)
 }
 
 function keyOf(key) {

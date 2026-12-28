@@ -148,6 +148,8 @@ func Resolve(raw, cwd string) (Target, error) {
 		return Target{}, fmt.Errorf("invalid workspace URI")
 	}
 	switch value.Scheme {
+	case "image":
+		return Target{}, fmt.Errorf("image:// identifies an image. Use view with the same path on an image-capable model")
 	case "local":
 		if value.Host != "" {
 			return Target{}, fmt.Errorf("local URI must use local:///path")

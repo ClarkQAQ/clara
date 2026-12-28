@@ -164,26 +164,11 @@ func (l *FS) Open(ctx context.Context, value clarafs.Path) (io.ReadCloser, error
 }
 
 func (l *FS) ReadFile(ctx context.Context, value clarafs.Path, max int64) ([]byte, error) {
-	file, err := l.Open(ctx, value)
-	if err != nil {
-		return nil, err
-	}
-	defer file.Close()
-	if max <= 0 || max > 64<<20 {
-		max = 64 << 20
-	}
-	data, err := io.ReadAll(io.LimitReader(file, max+1))
-	if err != nil {
-		return nil, err
-	}
-	if int64(len(data)) > max {
-		data = data[:max]
-	}
-	return data, nil
+	return clarafs.ReadStream(ctx, l, value, max)
 }
 
 func (l *FS) ReadAt(ctx context.Context, value clarafs.Path, offset, limit int64) ([]byte, error) {
-	if offset < 0 || limit < 0 || limit > 64<<20 {
+	if offset < 0 || limit < 0 {
 		return nil, errs.New(errs.CodeInvalidArgument, "offset and limit must not be negative")
 	}
 	file, err := l.Open(ctx, value)

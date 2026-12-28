@@ -19,7 +19,8 @@ type fileTools struct {
 }
 
 func (f *fileTools) All() []tool.Tool {
-	items := f.Files.All()
+	// Cloud provides its own view tool with model-specific image lifetimes.
+	items := slices.DeleteFunc(f.Files.All(), func(item tool.Tool) bool { return item.Info().Name == "view" })
 	for i, item := range items {
 		switch item.Info().Name {
 		case "stat":

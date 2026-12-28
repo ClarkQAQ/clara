@@ -49,13 +49,14 @@ const questionSchema = `{
  "type":"object","additionalProperties":false,"required":["questions"],
  "properties":{"questions":{"type":"array","minItems":1,"items":{
   "type":"object","additionalProperties":false,"required":["id"],
+  "if":{"not":{"required":["question"]}},"then":{"required":["text"]},
   "properties":{
-   "id":{"type":"string","description":"Unique within this call."},
-   "text":{"type":"string","description":"Full question to display."},
+   "id":{"type":"string","description":"Nonblank and unique within this call."},
+   "text":{"type":"string","description":"Nonblank question. Required unless question is supplied."},
    "question":{"type":"string","description":"Alternative to text."},
    "header":{"type":"string"},
-   "recommended":{"type":"string","description":"Label of a recommended option."},
-   "option_descriptions":{"type":"array","items":{"type":"string"}},
+   "recommended":{"type":"string","description":"Must match an option label."},
+   "option_descriptions":{"type":"array","description":"One per option, in order. Inline descriptions take precedence.","items":{"type":"string"}},
    "options":{"type":"array","description":"Omit for free text. Custom answers are always allowed.","items":{"anyOf":[
      {"type":"string"},{"type":"object","additionalProperties":false,"required":["label"],
       "properties":{"label":{"type":"string"},"description":{"type":"string"}}}
@@ -70,7 +71,7 @@ type questionArgs struct {
 
 func (in questionArgs) parse() ([]Question, error) {
 	var questions []Question
-	for _, raw := range in.Questions {
+	for index, raw := range in.Questions {
 		var q Question
 		var fields struct {
 			*Question
@@ -97,7 +98,7 @@ func (in questionArgs) parse() ([]Question, error) {
 					q.OptionDescriptions = make([]string, len(fields.Choices))
 				}
 				if len(q.OptionDescriptions) != len(fields.Choices) {
-					return nil, errors.New("option_descriptions must match options by position")
+					return nil, fmt.Errorf("questions[%d].option_descriptions must match options by position", index)
 				}
 				q.OptionDescriptions[i] = option.Description
 			}
@@ -112,21 +113,27 @@ func ValidateQuestions(questions []Question) error {
 		return errors.New("provide at least one question")
 	}
 	seen := make(map[string]bool, len(questions))
-	for _, q := range questions {
-		if strings.TrimSpace(q.ID) == "" || seen[q.ID] || strings.TrimSpace(q.Text) == "" {
-			return errors.New("invalid question")
+	for i, q := range questions {
+		if strings.TrimSpace(q.ID) == "" {
+			return fmt.Errorf("questions[%d].id must be nonblank", i)
+		}
+		if seen[q.ID] {
+			return fmt.Errorf("questions[%d].id must be unique within this call", i)
+		}
+		if strings.TrimSpace(q.Text) == "" {
+			return fmt.Errorf("questions[%d] requires nonblank text or question", i)
 		}
 		seen[q.ID] = true
-		for _, option := range q.Options {
+		for j, option := range q.Options {
 			if strings.TrimSpace(option) == "" {
-				return errors.New("invalid question option")
+				return fmt.Errorf("questions[%d].options[%d] requires a nonblank label", i, j)
 			}
 		}
 		if q.Recommended != "" && !slices.Contains(q.Options, q.Recommended) {
-			return errors.New("recommended must name one of the options")
+			return fmt.Errorf("questions[%d].recommended must match an option label", i)
 		}
 		if len(q.OptionDescriptions) != 0 && len(q.OptionDescriptions) != len(q.Options) {
-			return errors.New("option_descriptions must match options by position")
+			return fmt.Errorf("questions[%d].option_descriptions must match options by position", i)
 		}
 	}
 	return nil
@@ -138,9 +145,9 @@ type questionReceipt struct {
 }
 
 func QuestionTools() []Tool {
-	const description = " Ask one or more related questions. Use questions with id, text and optional choices. Answers arrive together in a user message wrapped in <send_user_message_question_reply>. Skipped items are omitted."
-	makeTool := func(name, usage string) Tool {
-		return Func(Definition{Name: name, Description: usage + description, InputSchema: json.RawMessage(questionSchema), Effects: []Effect{EffectInteraction}}, func(_ context.Context, in questionArgs) (Result, error) {
+	const description = " Group related questions. Provide id and text for each, plus options if needed. Answers arrive in <send_user_message_question_reply>. Skipped items are omitted."
+	makeTool := func(name, usage string, output json.RawMessage) Tool {
+		return Func(Definition{Name: name, Description: usage + description, InputSchema: json.RawMessage(questionSchema), OutputSchema: output, Effects: []Effect{EffectInteraction}}, func(_ context.Context, in questionArgs) (Result, error) {
 			if _, err := in.parse(); err != nil {
 				return ErrorResult(err.Error()), nil
 			}
@@ -151,8 +158,8 @@ func QuestionTools() []Tool {
 		})
 	}
 	return []Tool{
-		makeTool(QuestionTool, "Ask for a decision required before continuing. The script pauses until you receive an array of {questionItemId, question, answer}."),
-		makeTool(AsyncQuestionTool, "Ask while continuing independent work in the current turn. Returns a posting receipt."),
+		makeTool(QuestionTool, "Ask for a decision required before continuing. The script pauses until you receive an array of {questionItemId, question, answer}.", ResultSchema[QuestionReplies]()),
+		makeTool(AsyncQuestionTool, "Ask while continuing independent work in the current turn. Returns a posting receipt.", ResultSchema[questionReceipt]()),
 	}
 }
 

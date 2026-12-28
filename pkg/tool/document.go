@@ -23,13 +23,14 @@ func (s *Documents) All() []Tool {
 
 func (s *Documents) Read() Tool {
 	type input struct {
-		Path string `json:"path" description:"path to a PDF or DOCX file"`
+		Path string `json:"path" description:"PDF or DOCX file up to 64 MiB."`
 	}
 	return Func(Definition{
 		Name: "document_read",
 		Description: "Read text from a PDF or DOCX file. PDF extraction is best effort. " +
 			"DOCX paragraphs and tables are returned as text.",
-		Effects: []Effect{EffectRead}, ParallelSafe: true, OutputLimit: 512 << 10,
+		OutputSchema: TextSchema(),
+		Effects:      []Effect{EffectRead}, ParallelSafe: true, OutputLimit: 512 << 10,
 	}, func(ctx context.Context, in input) (Result, error) {
 		target, err := clarafs.ResolvePath(s.FS, in.Path)
 		if err != nil {
@@ -59,7 +60,8 @@ func (s *Documents) Create() Tool {
 		Name: "document_create",
 		Description: "Create a PDF or DOCX document from plain text. " +
 			"Read an existing document before replacing it and set read_existing_first.",
-		Effects: []Effect{EffectWrite},
+		OutputSchema: TextSchema(),
+		Effects:      []Effect{EffectWrite},
 	}, func(ctx context.Context, in input) (Result, error) {
 		target, err := clarafs.ResolvePath(s.FS, in.Path)
 		if err != nil {

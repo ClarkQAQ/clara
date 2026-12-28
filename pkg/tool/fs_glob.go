@@ -9,19 +9,17 @@ import (
 
 func (s *Files) Glob() Tool {
 	type input struct {
-		Offset         int    `json:"offset,omitempty" description:"number of previous results to skip; default 0"`
+		Offset         int    `json:"offset,omitempty" minimum:"0" description:"Number of previous results to skip."`
 		Path           string `json:"path,omitempty" description:"search root; defaults to the active working directory"`
-		Pattern        string `json:"pattern" description:"glob: *.go matches filenames recursively; **/*.go includes root and nested files; /internal/*.go is rooted at the logical workspace"`
-		Limit          int    `json:"limit,omitempty" description:"maximum file matches; default 500"`
+		Pattern        string `json:"pattern" minLength:"1" description:"glob: *.go matches filenames recursively; **/*.go includes root and nested files; /internal/*.go is rooted at the logical workspace"`
+		Limit          int    `json:"limit,omitempty" minimum:"0" description:"File matches per page. Zero or omitted uses 500."`
 		IncludeIgnored bool   `json:"include_ignored,omitempty" description:"include files excluded by the host search policy; default false"`
 	}
 	return Func(Definition{
-		Name: "glob", Description: `Find ordinary files. * and ? match within a component, [abc] matches characters, and a whole ** component matches zero or more directories. Relative patterns with / start at path. Example: {"path":"internal","pattern":"**/*.go"}. Check incomplete-search warnings before concluding a file does not exist.`,
-		Effects: []Effect{EffectRead}, ParallelSafe: true,
+		Name: "glob", Description: `Return matching file paths as newline-separated text. Empty searches return "No matching files." Relative patterns with / start at path. * and ? match within a component, [abc] matches characters and ** matches zero or more directories. Check trailing search warnings.`,
+		OutputSchema: TextSchema(),
+		Effects:      []Effect{EffectRead}, ParallelSafe: true,
 	}, func(ctx context.Context, in input) (Result, error) {
-		if in.Offset < 0 || in.Limit < 0 {
-			return ErrorResult("offset and limit must be nonnegative."), nil
-		}
 		root, err := s.cleanPath(in.Path)
 		if err != nil {
 			return ErrorResult(err.Error()), nil

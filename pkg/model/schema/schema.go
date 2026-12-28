@@ -28,17 +28,20 @@ type ParseError struct {
 
 // Schema represents a JSON schema for tool input validation.
 type Schema struct {
-	Type        string             `json:"type,omitempty"`
-	Properties  map[string]*Schema `json:"properties,omitempty"`
-	Required    []string           `json:"required,omitempty"`
-	Items       *Schema            `json:"items,omitempty"`
-	Description string             `json:"description,omitempty"`
-	Enum        []any              `json:"enum,omitempty"`
-	Format      string             `json:"format,omitempty"`
-	Minimum     *float64           `json:"minimum,omitempty"`
-	Maximum     *float64           `json:"maximum,omitempty"`
-	MinLength   *int               `json:"minLength,omitempty"`
-	MaxLength   *int               `json:"maxLength,omitempty"`
+	Type                 string             `json:"type,omitempty"`
+	Properties           map[string]*Schema `json:"properties,omitempty"`
+	Required             []string           `json:"required,omitempty"`
+	Items                *Schema            `json:"items,omitempty"`
+	Description          string             `json:"description,omitempty"`
+	Enum                 []any              `json:"enum,omitempty"`
+	Format               string             `json:"format,omitempty"`
+	Minimum              *float64           `json:"minimum,omitempty"`
+	Maximum              *float64           `json:"maximum,omitempty"`
+	MinLength            *int               `json:"minLength,omitempty"`
+	MaxLength            *int               `json:"maxLength,omitempty"`
+	MinItems             *int               `json:"minItems,omitempty"`
+	MaxItems             *int               `json:"maxItems,omitempty"`
+	AdditionalProperties *Schema            `json:"additionalProperties,omitempty"`
 }
 
 // ToParameters converts a Schema to the parameters map format expected by ToolInfo.
@@ -61,8 +64,14 @@ func Generate(t reflect.Type) Schema {
 }
 
 func generateSchemaRecursive(t reflect.Type, visited map[reflect.Type]bool) Schema {
-	if t.Kind() == reflect.Pointer {
+	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
+	}
+	if t == reflect.TypeFor[json.RawMessage]() {
+		return Schema{}
+	}
+	if t == reflect.TypeFor[[]byte]() {
+		return Schema{Type: "string", Format: "byte"}
 	}
 
 	if visited[t] {
@@ -90,13 +99,7 @@ func generateSchemaRecursive(t reflect.Type, visited map[reflect.Type]bool) Sche
 	case reflect.Map:
 		if t.Key().Kind() == reflect.String {
 			valueSchema := generateSchemaRecursive(t.Elem(), visited)
-			schema := Schema{
-				Type: "object",
-				Properties: map[string]*Schema{
-					"*": &valueSchema,
-				},
-			}
-			return schema
+			return Schema{Type: "object", AdditionalProperties: &valueSchema}
 		}
 		return Schema{Type: "object"}
 	case reflect.Struct:
@@ -125,7 +128,7 @@ func generateSchemaRecursive(t reflect.Type, visited map[reflect.Type]bool) Sche
 					fieldName = parts[0]
 				}
 
-				if slices.Contains(parts[1:], "omitempty") {
+				if slices.Contains(parts[1:], "omitempty") || slices.Contains(parts[1:], "omitzero") {
 					required = false
 				}
 			} else {
@@ -136,7 +139,15 @@ func generateSchemaRecursive(t reflect.Type, visited map[reflect.Type]bool) Sche
 
 			if desc := field.Tag.Get("description"); desc != "" {
 				fieldSchema.Description = desc
+			} else {
+				fieldSchema.Description = field.Tag.Get("jsonschema")
 			}
+			fieldSchema.Minimum = numberTag[float64](field, "minimum")
+			fieldSchema.Maximum = numberTag[float64](field, "maximum")
+			fieldSchema.MinLength = numberTag[int](field, "minLength")
+			fieldSchema.MaxLength = numberTag[int](field, "maxLength")
+			fieldSchema.MinItems = numberTag[int](field, "minItems")
+			fieldSchema.MaxItems = numberTag[int](field, "maxItems")
 
 			if enumTag := field.Tag.Get("enum"); enumTag != "" {
 				enumValues := strings.Split(enumTag, ",")
@@ -155,10 +166,22 @@ func generateSchemaRecursive(t reflect.Type, visited map[reflect.Type]bool) Sche
 
 		return schema
 	case reflect.Interface:
-		return Schema{Type: "object"}
+		return Schema{}
 	default:
 		return Schema{Type: "object"}
 	}
+}
+
+func numberTag[T int | float64](field reflect.StructField, name string) *T {
+	tag, ok := field.Tag.Lookup(name)
+	if !ok {
+		return nil
+	}
+	var value T
+	if err := json.Unmarshal([]byte(tag), &value); err != nil {
+		panic(fmt.Errorf("%s: invalid %s tag: %w", field.Name, name, err))
+	}
+	return &value
 }
 
 // ToMap converts a Schema to a map representation suitable for JSON Schema.
@@ -195,6 +218,15 @@ func ToMap(schema Schema) map[string]any {
 
 	if schema.MaxLength != nil {
 		result["maxLength"] = *schema.MaxLength
+	}
+	if schema.MinItems != nil {
+		result["minItems"] = *schema.MinItems
+	}
+	if schema.MaxItems != nil {
+		result["maxItems"] = *schema.MaxItems
+	}
+	if schema.AdditionalProperties != nil {
+		result["additionalProperties"] = ToMap(*schema.AdditionalProperties)
 	}
 
 	if schema.Properties != nil {
@@ -317,7 +349,19 @@ func toSnakeCase(s string) string {
 // compatible with providers that reject type-arrays (e.g. OpenAI). Type
 // arrays are converted to anyOf and bare "array" types get "items":{}.
 func Normalize(node map[string]any) {
-	for _, child := range node {
+	for keyword, child := range node {
+		switch keyword {
+		case "const", "enum", "default", "examples", "example":
+			continue
+		case "properties", "patternProperties", "dependentSchemas", "$defs", "definitions":
+			fields, _ := child.(map[string]any)
+			for _, field := range fields {
+				if v, ok := field.(map[string]any); ok {
+					Normalize(v)
+				}
+			}
+			continue
+		}
 		switch v := child.(type) {
 		case map[string]any:
 			Normalize(v)
@@ -343,11 +387,27 @@ func Normalize(node map[string]any) {
 	anyOf := make([]any, 0, len(typeArr))
 	for _, t := range typeArr {
 		variant := map[string]any{"type": t}
-		if t == "array" {
+		var keys []string
+		switch t {
+		case "array":
 			variant["items"] = map[string]any{}
+			keys = []string{"items", "prefixItems"}
+		case "object":
+			keys = []string{"properties", "additionalProperties", "required"}
+		}
+		for _, key := range keys {
+			if value, ok := node[key]; ok {
+				variant[key] = value
+				delete(node, key)
+			}
 		}
 		anyOf = append(anyOf, variant)
 	}
 	delete(node, "type")
+	if _, exists := node["anyOf"]; exists {
+		allOf, _ := node["allOf"].([]any)
+		node["allOf"] = append(allOf, map[string]any{"anyOf": anyOf})
+		return
+	}
 	node["anyOf"] = anyOf
 }

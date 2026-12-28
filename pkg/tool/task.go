@@ -252,6 +252,9 @@ func (s *TaskScope) spawn(ctx context.Context, spec TaskSpec, priorEntry *taskEn
 	if found := s.lookupLocked(spec.Name); found != nil && found != priorEntry && !found.info.Archived {
 		m.mu.Unlock()
 		<-m.slots
+		if spec.script != nil {
+			return TaskInfo{}, errs.New(errs.CodeConflict, "name is already in use. Continue with clara__subagent__send or choose another name")
+		}
 		return TaskInfo{}, errs.New(errs.CodeConflict, "task_name is already in use; reuse its returned id with followup_task, or choose a different task_name")
 	}
 	info := TaskInfo{DisplayName: strings.TrimSpace(spec.DisplayName), Path: s.path + "/" + spec.Name, ID: id.New("task"), Name: spec.Name, Role: spec.Role, Status: "starting"}
@@ -612,7 +615,7 @@ func toolNames(items []Tool) []string {
 func validateTaskSpec(spec TaskSpec) error {
 	if spec.script != nil {
 		if spec.Name == "" || spec.Name == "main" || strings.TrimSpace(spec.Name) != spec.Name || strings.Contains(spec.Name, "/") {
-			return errors.New("choose a nonblank subagent name without slashes, other than main")
+			return errors.New("name must be nonblank, without slashes or surrounding spaces. The name main is reserved")
 		}
 	} else if !taskNameValid(spec.Name) {
 		return errs.New(errs.CodeInvalidArgument, "task_name must match ^[a-z0-9_]{1,100}$; use repo_survey, not repo-survey. No task was started")
@@ -621,6 +624,9 @@ func validateTaskSpec(spec TaskSpec) error {
 		return errs.New(errs.CodeInvalidArgument, "role must be a non-empty host-supported role; consult the host's available roles. No task was started")
 	}
 	if strings.TrimSpace(spec.Message) == "" {
+		if spec.script != nil {
+			return errs.New(errs.CodeInvalidArgument, "task must contain a nonblank brief")
+		}
 		return errs.New(errs.CodeInvalidArgument, "message must contain a complete, non-blank task brief. No task was started")
 	}
 	if spec.ResumeSessionID != "" && (strings.TrimSpace(spec.ResumeSessionID) == "" || len(spec.ResumeSessionID) > 4096) {
@@ -771,7 +777,7 @@ func (s *TaskScope) Send(ctx context.Context, target, text string, follow bool) 
 		return err
 	}
 	if len(text) == 0 {
-		return errs.ErrConflict
+		return errs.Wrap(errs.CodeConflict, "message must be nonempty", errs.ErrConflict)
 	}
 	m := s.manager
 	m.mu.Lock()
@@ -869,7 +875,10 @@ func (s *TaskScope) Send(ctx context.Context, target, text string, follow bool) 
 	}
 	if !follow || info.Status == "starting" {
 		m.mu.Unlock()
-		return errs.ErrConflict
+		if info.Status == "starting" {
+			return errs.Wrap(errs.CodeConflict, "the target is still starting. Send the message once it is running", errs.ErrConflict)
+		}
+		return errs.Wrap(errs.CodeConflict, "the target has finished. Use followup_task for another turn", errs.ErrConflict)
 	}
 	select {
 	case m.slots <- struct{}{}:

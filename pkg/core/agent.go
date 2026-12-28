@@ -538,7 +538,7 @@ func toResponseMessages(content []Content) []Message {
 				continue
 			}
 			assistantParts = append(assistantParts, TextPart{
-				Text: text.Text,
+				Text: text.Text, Phase: text.ProviderMetadata.Phase,
 			})
 		case ContentTypeReasoning:
 			reasoning, ok := modelapi.AsContentType[ReasoningContent](c)
@@ -668,10 +668,7 @@ func (a *agent) dispatchTool(ctx context.Context, toolMap map[string]AgentTool, 
 		result.StopTurn = toolResult.StopTurn
 		return result
 	}
-	if len(toolResult.Data) > 16<<20 {
-		toolResult = modelapi.NewTextErrorResponse("tool media exceeds its size limit")
-	}
-	if !toolResult.Paged || !ToolLimitsFrom(ctx).FitsCheckpoint(len(toolResult.Content)) {
+	if !toolResult.Paged || toolCall.ToolName != "read_output" && !ToolLimitsFrom(ctx).FitsBatch(len(toolResult.Content)) {
 		toolResult = PageToolResult(ctx, toolResult)
 	}
 
@@ -686,11 +683,18 @@ func (a *agent) dispatchTool(ctx context.Context, toolMap map[string]AgentTool, 
 			Error: errors.New(toolResult.Content),
 		}
 	} else if toolResult.Type == "image" || toolResult.Type == "media" {
-		result.Result = ToolResultOutputContentMedia{
-			Data:      base64.StdEncoding.EncodeToString(toolResult.Data),
-			MediaType: toolResult.MediaType,
-			Text:      toolResult.Content,
+		media := ToolResultOutputContentMedia{
+			Data:         base64.StdEncoding.EncodeToString(toolResult.Data),
+			MediaType:    toolResult.MediaType,
+			Text:         toolResult.Content,
+			ImageOffsets: toolResult.ImageOffsets,
 		}
+		for _, image := range toolResult.AdditionalImages {
+			media.AdditionalImages = append(media.AdditionalImages, modelapi.ToolImage{
+				Data: base64.StdEncoding.EncodeToString(image.Data), MediaType: image.MediaType,
+			})
+		}
+		result.Result = media
 	} else {
 		result.Result = ToolResultOutputContentText{
 			Text: toolResult.Content,
@@ -822,8 +826,8 @@ func (a *agent) run(ctx context.Context, opts AgentStreamCall, generate bool) (f
 				}
 			}
 
-			if prepared.ContextState != nil && (len(prepared.ContextState) > MaxContextStateBytes || !json.Valid(prepared.ContextState)) {
-				return nil, errors.New("invalid or oversized host context state")
+			if prepared.ContextState != nil && !json.Valid(prepared.ContextState) {
+				return nil, errors.New("invalid host context state")
 			}
 			if prepared.History != nil {
 				initialPrompt, responseMessages = slices.Clone(prepared.History), nil
@@ -1084,6 +1088,7 @@ func prepareTools(tools []AgentTool, providerDefinedTools []ProviderDefinedTool,
 			Name:            info.Name,
 			Description:     info.Description,
 			InputSchema:     info.InputSchema,
+			OutputSchema:    info.OutputSchema,
 			ProviderOptions: tool.ProviderOptions(),
 		})
 	}
@@ -1166,7 +1171,7 @@ func (a *agent) validateToolCall(toolCall ToolCallContent, availableTools []Agen
 	toolInfo := tool.Info()
 	for _, required := range toolInfo.Required {
 		if _, exists := input[required]; !exists {
-			return fmt.Errorf("missing required parameter: %s", required)
+			return fmt.Errorf("%s: missing required parameter: %s", toolInfo.Name, required)
 		}
 	}
 	return nil
@@ -1365,25 +1370,17 @@ func (attempt *streamAttempt) read(ctx context.Context, stream StreamResponse, o
 	var stepWarnings []CallWarning
 	var stepProviderMetadata ProviderMetadata
 
-	activeToolCalls := make(map[string]*ToolCallContent)
-	activeTextContent := make(map[string]string)
-	type reasoningContent struct {
-		content string
+	type streamText struct {
+		text    strings.Builder
 		options ProviderMetadata
 	}
-	activeReasoningContent := make(map[string]reasoningContent)
+	activeTextContent := make(map[string]*streamText)
+	activeReasoningContent := make(map[string]*streamText)
 
-	// Process stream parts
 	seenFinish := false
-	parts, bytes := 0, 0
 	for part := range stream {
 		if err := ctx.Err(); err != nil {
 			return err
-		}
-		parts++
-		bytes += len(part.Delta) + len(part.ToolCallInput)
-		if parts > 1<<18 || bytes > 32<<20 {
-			return errors.New("model output limit reached")
 		}
 		if part.ProviderExecuted || part.Type == StreamPartTypeFinish {
 			attempt.committed = true
@@ -1412,7 +1409,7 @@ func (attempt *streamAttempt) read(ctx context.Context, stream StreamResponse, o
 			}
 
 		case StreamPartTypeTextStart:
-			activeTextContent[part.ID] = ""
+			activeTextContent[part.ID] = &streamText{options: part.ProviderMetadata}
 			if opts.BeforeFinish == nil && opts.OnTextStart != nil {
 				attempt.published = true
 				err := opts.OnTextStart(part.ID)
@@ -1422,8 +1419,8 @@ func (attempt *streamAttempt) read(ctx context.Context, stream StreamResponse, o
 			}
 
 		case StreamPartTypeTextDelta:
-			if _, exists := activeTextContent[part.ID]; exists {
-				activeTextContent[part.ID] += part.Delta
+			if active := activeTextContent[part.ID]; active != nil {
+				active.text.WriteString(part.Delta)
 			}
 			if opts.BeforeFinish != nil && opts.OnTextPreview != nil {
 				if err := opts.OnTextPreview(part.Delta); err != nil {
@@ -1439,11 +1436,9 @@ func (attempt *streamAttempt) read(ctx context.Context, stream StreamResponse, o
 			}
 
 		case StreamPartTypeTextEnd:
-			if text, exists := activeTextContent[part.ID]; exists {
-				stepContent = append(stepContent, TextContent{
-					Text:             text,
-					ProviderMetadata: part.ProviderMetadata,
-				})
+			if active := activeTextContent[part.ID]; active != nil {
+				part.ProviderMetadata.Phase = cmp.Or(part.ProviderMetadata.Phase, active.options.Phase)
+				stepContent = append(stepContent, TextContent{Text: active.text.String(), ProviderMetadata: part.ProviderMetadata})
 				delete(activeTextContent, part.ID)
 			}
 			if opts.BeforeFinish == nil && opts.OnTextEnd != nil {
@@ -1455,7 +1450,9 @@ func (attempt *streamAttempt) read(ctx context.Context, stream StreamResponse, o
 			}
 
 		case StreamPartTypeReasoningStart:
-			activeReasoningContent[part.ID] = reasoningContent{content: part.Delta, options: part.ProviderMetadata}
+			active := &streamText{options: part.ProviderMetadata}
+			active.text.WriteString(part.Delta)
+			activeReasoningContent[part.ID] = active
 			if opts.OnReasoningStart != nil {
 				attempt.published = true
 				content := ReasoningContent{
@@ -1469,12 +1466,11 @@ func (attempt *streamAttempt) read(ctx context.Context, stream StreamResponse, o
 			}
 
 		case StreamPartTypeReasoningDelta:
-			if active, exists := activeReasoningContent[part.ID]; exists {
-				active.content += part.Delta
+			if active := activeReasoningContent[part.ID]; active != nil {
+				active.text.WriteString(part.Delta)
 				if !part.ProviderMetadata.IsZero() {
 					active.options = part.ProviderMetadata
 				}
-				activeReasoningContent[part.ID] = active
 			}
 			if opts.OnReasoningDelta != nil {
 				attempt.published = true
@@ -1485,12 +1481,12 @@ func (attempt *streamAttempt) read(ctx context.Context, stream StreamResponse, o
 			}
 
 		case StreamPartTypeReasoningEnd:
-			if active, exists := activeReasoningContent[part.ID]; exists {
+			if active := activeReasoningContent[part.ID]; active != nil {
 				if !part.ProviderMetadata.IsZero() {
 					active.options = part.ProviderMetadata
 				}
 				content := ReasoningContent{
-					Text:             active.content,
+					Text:             active.text.String(),
 					ProviderMetadata: active.options,
 				}
 				stepContent = append(stepContent, content)
@@ -1505,12 +1501,6 @@ func (attempt *streamAttempt) read(ctx context.Context, stream StreamResponse, o
 			}
 
 		case StreamPartTypeToolInputStart:
-			activeToolCalls[part.ID] = &ToolCallContent{
-				ToolCallID:       part.ID,
-				ToolName:         part.ToolCallName,
-				Input:            "",
-				ProviderExecuted: part.ProviderExecuted,
-			}
 			if opts.OnToolInputStart != nil {
 				attempt.published = true
 				err := opts.OnToolInputStart(part.ID, part.ToolCallName)
@@ -1520,9 +1510,6 @@ func (attempt *streamAttempt) read(ctx context.Context, stream StreamResponse, o
 			}
 
 		case StreamPartTypeToolInputDelta:
-			if toolCall, exists := activeToolCalls[part.ID]; exists {
-				toolCall.Input += part.Delta
-			}
 			if opts.OnToolInputDelta != nil {
 				attempt.published = true
 				err := opts.OnToolInputDelta(part.ID, part.Delta)
@@ -1558,7 +1545,6 @@ func (attempt *streamAttempt) read(ctx context.Context, stream StreamResponse, o
 			// provider may run them, but consumers hear about them only for
 			// completed turns (CHARM-2020).
 			attempt.rawToolCalls = append(attempt.rawToolCalls, rawToolCall{contentIndex: len(stepContent), toolCall: toolCall})
-			delete(activeToolCalls, part.ID)
 
 		case StreamPartTypeToolResult:
 			// Provider-executed tool results (e.g. web search)

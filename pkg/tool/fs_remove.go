@@ -12,7 +12,8 @@ func (s *Files) Remove() Tool {
 	}
 	return Func(Definition{
 		Name: "remove", Description: "Delete a file or directory.",
-		Effects: []Effect{EffectDelete},
+		OutputSchema: TextSchema(),
+		Effects:      []Effect{EffectDelete},
 	}, func(ctx context.Context, in input) (Result, error) {
 		target, err := s.cleanPath(in.Path)
 		if err != nil {

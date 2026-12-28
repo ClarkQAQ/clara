@@ -22,7 +22,7 @@ func ToolGroup(name string) string {
 	switch name {
 	case "codemode":
 		return "codemode"
-	case "read", "edit", "write", "bash", "glob", "grep", "list", "stat", "move", "remove", "copy", "mkdir", "set_meta", "pwd", "read_output":
+	case "read", "view", "edit", "write", "bash", "glob", "grep", "list", "stat", "move", "remove", "copy", "mkdir", "set_meta", "pwd", "read_output":
 		return "coding"
 	case "message_search", "message_read", "conversation_search", "fold_context", "compress_context", "handoff":
 		return "context"
@@ -50,7 +50,7 @@ func ToolGroup(name string) string {
 		return "web"
 	case "message_send", "message_react", "file_send", "channel_list", "inbox_read", "face_expression", "skip_reply", "manage_tick_subscriptions":
 		return "messages"
-	case "speech_generate", "speech_recognize", "image_view":
+	case "speech_generate", "speech_recognize":
 		return "media"
 	case "list_trash", "restore_trash":
 		return "trash"

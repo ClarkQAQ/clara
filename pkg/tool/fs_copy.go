@@ -8,11 +8,12 @@ import (
 func (s *Files) Copy() Tool {
 	type input struct {
 		From string `json:"from" description:"source path"`
-		To   string `json:"to" description:"destination path"`
+		To   string `json:"to" description:"Destination path. Existing files are not overwritten."`
 	}
 	return Func(Definition{
-		Name: "copy", Description: "Copy a file or directory tree.",
-		Effects: []Effect{EffectRead, EffectWrite},
+		Name: "copy", Description: "Copy a file or directory tree. Symlinks are unsupported.",
+		OutputSchema: TextSchema(),
+		Effects:      []Effect{EffectRead, EffectWrite},
 	}, func(ctx context.Context, in input) (Result, error) {
 		from, err := s.cleanPath(in.From)
 		if err != nil {

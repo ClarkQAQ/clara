@@ -15,7 +15,7 @@ import (
 )
 
 type textEdit struct {
-	OldText string `json:"oldText" description:"Exact, unique text in the original file."`
+	OldText string `json:"oldText" minLength:"1" description:"Exact, unique text in the original file."`
 	NewText string `json:"newText" description:"Replacement text, or an empty string to delete the match."`
 }
 
@@ -25,22 +25,41 @@ type editTool struct{ Tool }
 func (t editTool) Run(ctx context.Context, call model.ToolCall) (Result, error) {
 	var args map[string]any
 	if json.Unmarshal([]byte(call.Input), &args) == nil && args != nil {
-		edits := args["edits"]
+		edits, hasEdits := args["edits"]
 		if raw, ok := edits.(string); ok {
 			_ = json.Unmarshal([]byte(raw), &edits)
 		}
 		if one, ok := edits.(map[string]any); ok {
 			edits = []any{one}
 		}
-		oldText, oldOK := args["oldText"].(string)
-		newText, newOK := args["newText"].(string)
-		if oldOK && newOK {
-			list, _ := edits.([]any)
-			edits = append(list, textEdit{OldText: oldText, NewText: newText})
+		oldText, oldOK := args["oldText"]
+		newText, newOK := args["newText"]
+		if oldOK || newOK {
+			list, ok := edits.([]any)
+			if hasEdits && !ok {
+				return ErrorResult("edit: invalid arguments: edits must be an array of oldText and newText pairs."), nil
+			}
+			edits = append(list, map[string]any{"oldText": oldText, "newText": newText})
 			delete(args, "oldText")
 			delete(args, "newText")
 		}
-		if _, canonical := args["edits"].([]any); !canonical || oldOK && newOK {
+		if list, ok := edits.([]any); ok {
+			if len(list) == 0 {
+				return ErrorResult("edit: invalid arguments: edits must contain at least one replacement."), nil
+			}
+			for i, value := range list {
+				pair, _ := value.(map[string]any)
+				old, hasOld := pair["oldText"].(string)
+				_, hasNew := pair["newText"].(string)
+				if !hasOld || !hasNew {
+					return ErrorResult(fmt.Sprintf("edit: invalid arguments: edits[%d] requires oldText and newText strings. Use an empty newText to delete.", i)), nil
+				}
+				if old == "" {
+					return ErrorResult(fmt.Sprintf("edit: invalid arguments: edits[%d].oldText must not be empty.", i)), nil
+				}
+			}
+		}
+		if _, canonical := args["edits"].([]any); hasEdits && !canonical || oldOK || newOK {
 			args["edits"] = edits
 			raw, err := json.Marshal(args)
 			if err != nil {
@@ -55,16 +74,13 @@ func (t editTool) Run(ctx context.Context, call model.ToolCall) (Result, error) 
 func (s *Files) Edit() Tool {
 	type input struct {
 		Path  string     `json:"path" description:"file path"`
-		Edits []textEdit `json:"edits" description:"One or more replacements matched against the same original file. Merge overlapping or nested changes into a single replacement."`
+		Edits []textEdit `json:"edits" minItems:"1" description:"Replacements matched against the same original file. Merge overlapping or nested changes into a single replacement."`
 	}
 	return editTool{Func(Definition{
 		Name:        "edit",
-		Description: "Edit one file by exact text replacement. Batch non-overlapping changes against the same original file. Include enough surrounding text to make each oldText unique. Merge nearby or overlapping changes and keep distant replacements separate.",
-		Effects:     []Effect{EffectWrite}, OutputSchema: []byte(`{"type":"string"}`),
+		Description: "Edit one file by exact text replacement. Include enough context to make each oldText unique.",
+		Effects:     []Effect{EffectWrite}, OutputSchema: TextSchema(),
 	}, func(ctx context.Context, in input) (Result, error) {
-		if len(in.Edits) == 0 {
-			return ErrorResult("edits must contain at least one replacement."), nil
-		}
 		target, path, err := s.existingPath(ctx, in.Path)
 		if err != nil {
 			return ErrorResult(err.Error()), nil
@@ -157,9 +173,6 @@ func applyTextEdits(original string, edits []textEdit, path string) (string, err
 	fuzzy := fuzzyText(original)
 	base := original
 	for i, edit := range edits {
-		if edit.OldText == "" {
-			return "", fmt.Errorf("edits[%d].oldText must not be empty in %s", i, path)
-		}
 		edits[i].OldText = normalizeLF(edit.OldText)
 		if !strings.Contains(original, edits[i].OldText) && strings.Contains(fuzzy, fuzzyText(edits[i].OldText)) {
 			base = fuzzy

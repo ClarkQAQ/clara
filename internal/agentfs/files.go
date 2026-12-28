@@ -40,12 +40,6 @@ var _ corefs.FS = Files{}
 
 func (f Files) Tools() *fileTools {
 	items := tool.NewFiles(f)
-	if f.Store != nil {
-		limits := f.Store.Limits()
-		items.ImageOptions.MaxBytes = limits.ImageBytes
-		items.ImageOptions.MaxPixels = int64(limits.ImagePixels)
-		items.ImageOptions.FirstFrame = true
-	}
 	items.InstructionsSource = f.instructionRules
 	return &fileTools{Files: items, storage: f}
 }
@@ -345,16 +339,18 @@ func (f Files) readLocalFile(ctx context.Context, name string) ([]byte, error) {
 }
 
 func (f Files) ReadFile(ctx context.Context, value corefs.Path, limit int64) ([]byte, error) {
-	if limit <= 0 || limit > f.Store.MaxUploadBytes() {
-		limit = f.Store.MaxUploadBytes()
-	}
+	maxBytes := f.Store.MaxUploadBytes()
 	return access(ctx, f, value, func(name string) ([]byte, error) {
 		body, err := f.readLocalFile(ctx, name)
-		if int64(len(body)) > limit {
+		if int64(len(body)) > maxBytes || limit > 0 && int64(len(body)) > limit {
 			return nil, fmt.Errorf("file exceeds read limit")
 		}
 		return body, err
 	}, func(files corefs.FS, target Target) ([]byte, error) {
+		if limit <= 0 || limit > maxBytes {
+			// CheckFile needs the first excess byte to distinguish a full file from a prefix.
+			limit = maxBytes + 1
+		}
 		body, err := files.ReadFile(ctx, corefs.Path(target.Path), limit)
 		if err == nil {
 			if err := f.Store.CheckFile(body); err != nil {

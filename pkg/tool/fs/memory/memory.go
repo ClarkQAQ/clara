@@ -131,10 +131,7 @@ func (m *FS) ReadAt(ctx context.Context, value clarafs.Path, offset, limit int64
 	if offset < 0 || limit < 0 || offset > int64(len(data)) {
 		return nil, errs.New(errs.CodeInvalidArgument, "invalid read range")
 	}
-	end := offset + limit
-	if end > int64(len(data)) {
-		end = int64(len(data))
-	}
+	end := offset + min(limit, int64(len(data))-offset)
 	return append([]byte(nil), data[offset:end]...), nil
 }
 

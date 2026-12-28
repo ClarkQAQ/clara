@@ -13,7 +13,6 @@ import (
 	modelapi "clara/pkg/model"
 	"clara/pkg/tool"
 	"clara/pkg/tool/fs"
-	"clara/pkg/tool/fs/image"
 )
 
 type Config struct {
@@ -50,7 +49,7 @@ func Open(ctx context.Context, config Config, id string) (*Conversation, error) 
 	lifetime, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	host := &Conversation{config: config, storage: config.FS, Goal: &tool.Goal{}, plan: &tool.MemoryPlan{}, cancel: cancel}
 	files := tool.NewFiles(config.FS)
-	host.items = append(files.All(), tool.NewImages(config.FS, image.Options{}).View(),
+	host.items = append(files.All(),
 		tool.NewDocuments(config.FS).Read(), tool.NewDocuments(config.FS).Create(),
 		tool.UpdatePlan(host.plan), tool.GetPlan(host.plan), host.Goal.Get(), host.Goal.Update())
 	if config.Runner != nil {
@@ -240,7 +239,6 @@ func (h *Conversation) prepare(inputMode prompt.Mode, role string, registered []
 		}
 		compactor := h.config.Compact
 		compactor.Definitions = scope.PromptDefinitions(items)
-		compactor.Force = compactor.Force || next.NeedsCompaction()
 		if !compactor.Force && step.StepNumber == 0 && len(step.Messages) > 0 {
 			compactor.PendingFrom = new(prompt.ActiveTurn(step.Messages))
 		}
@@ -283,9 +281,8 @@ func (h *Conversation) buildTask(ctx context.Context, spec tool.TaskSpec, scope 
 	items := []core.AgentTool{files.List(), files.Read(), files.Stat(), files.Grep(), files.Glob(), files.Instructions()}
 	role := strings.ToLower(spec.Role)
 	switch role {
-	case "explorer", "reviewer":
-	case "image":
-		items = append(items, tool.NewImages(h.storage, image.Options{}).View())
+	case "explorer", "reviewer", "image":
+		items = append(items, files.View())
 	case "search":
 		for _, item := range h.config.ExtraTools {
 			if name := item.Info().Name; name == "web_search" || name == "web_fetch" {

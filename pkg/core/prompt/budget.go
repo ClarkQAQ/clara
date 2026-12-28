@@ -9,17 +9,27 @@ import (
 	"clara/pkg/model"
 )
 
-// Estimate reports serialized transcript bytes and approximate model-visible tokens.
+// Estimate reports projected request bytes and approximate model-visible tokens.
 type Estimate struct {
 	Bytes  int
 	Tokens int64
 }
 
 // Measure estimates one token per four visible UTF-8 bytes, and 1844 per image.
-// Bytes keeps the serialized transcript size with media replaced by descriptions.
+// The byte budget excludes local recovery data and uses descriptions for media.
 func Measure(system string, messages []model.Message, tools []model.ToolInfo) (Estimate, error) {
 	messages = core.HandoffMessages(messages)
-	body, err := json.Marshal([]any{system, DescribeMedia(messages), tools})
+	projected := DescribeMedia(messages)
+	for i := range projected {
+		projected[i].Metadata = nil
+		for j, part := range projected[i].Content {
+			if result, ok := model.AsMessagePart[model.ToolResultPart](part); ok && result.ClientMetadata != "" {
+				result.ClientMetadata = ""
+				projected[i].Content[j] = result
+			}
+		}
+	}
+	body, err := json.Marshal([]any{system, projected, tools})
 	if err != nil {
 		return Estimate{}, err
 	}
@@ -49,10 +59,10 @@ func tokensForBytes(n int) int64 {
 	return int64(n/4) + int64((n%4+3)/4)
 }
 
-const imageEstimateBytes = 7373
+const imageEstimateBytes = ImageTokenEstimate * 4
 
 // ImageTokenEstimate uses the same per-image estimate as Measure.
-const ImageTokenEstimate = (imageEstimateBytes + 3) / 4
+const ImageTokenEstimate = 1844
 
 func visiblePartBytes(part model.MessagePart) int {
 	if text, ok := model.AsMessagePart[model.TextPart](part); ok {
@@ -83,7 +93,7 @@ func visiblePartBytes(part model.MessagePart) int {
 			return size + len(failure.Error.Error())
 		}
 		if media, ok := model.AsToolResultOutputType[model.ToolResultOutputContentMedia](result.Output); ok {
-			size += len(media.Text)
+			size += len(media.Text) + len(media.AdditionalImages)*imageEstimateBytes
 			if strings.HasPrefix(media.MediaType, "image/") {
 				return size + imageEstimateBytes
 			}
@@ -106,7 +116,7 @@ func DescribeMedia(messages []model.Message) []model.Message {
 			}
 			if result, ok := model.AsMessagePart[model.ToolResultPart](part); ok {
 				if media, ok := model.AsToolResultOutputType[model.ToolResultOutputContentMedia](result.Output); ok {
-					result.Output = model.ToolResultOutputContentText{Text: "[Media: " + media.MediaType + "] " + media.Text}
+					result.Output = model.ToolResultOutputContentText{Text: media.TextWithPlaceholder("[Media: " + media.MediaType + "]")}
 					part = result
 				}
 			}

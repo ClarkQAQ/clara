@@ -49,13 +49,25 @@ type Options struct {
 
 // View is one image normalized for a model.
 type View struct {
-	Path       clarafs.Path
-	Data       []byte
-	MIME       string
-	SourceMIME string
-	Width      int
-	Height     int
-	SourceSize int64
+	Path         clarafs.Path
+	Data         []byte
+	MIME         string
+	SourceMIME   string
+	Width        int
+	Height       int
+	SourceWidth  int
+	SourceHeight int
+	SourceSize   int64
+}
+
+// Dimensions reports the mapping from displayed pixels to the source file.
+func (v View) Dimensions() string {
+	size := fmt.Sprintf("%dx%d", v.Width, v.Height)
+	if v.Width == v.SourceWidth && v.Height == v.SourceHeight {
+		return size
+	}
+	return fmt.Sprintf("displayed %s, original %dx%d. Map to original pixels with x*%d/%d and y*%d/%d",
+		size, v.SourceWidth, v.SourceHeight, v.SourceWidth, v.Width, v.SourceHeight, v.Height)
 }
 
 // Load reads one image from storage.
@@ -116,19 +128,19 @@ func Normalize(data []byte, filename string, options Options) (View, error) {
 			return View{}, errors.New("animated GIF images are not supported")
 		}
 	}
+	original := source.Bounds().Size()
 	source = scale(source, options.MaxDimension, options.MaxOutputPixels)
 	source = Orient(source, options.Orientation)
-	width := source.Bounds().Dx()
-	height := source.Bounds().Dy()
-	hasAlpha := imageHasAlpha(source)
-	encoded, outputMIME, err := encode(source, hasAlpha, options.MaxEncodedBytes)
+	if options.Orientation >= 5 && options.Orientation <= 8 {
+		original.X, original.Y = original.Y, original.X
+	}
+	view, err := encode(source, imageHasAlpha(source), options.MaxEncodedBytes)
 	if err != nil {
 		return View{}, err
 	}
-	return View{
-		Data: encoded, MIME: outputMIME, SourceMIME: mime,
-		Width: width, Height: height,
-	}, nil
+	view.SourceMIME = mime
+	view.SourceWidth, view.SourceHeight = original.X, original.Y
+	return view, nil
 }
 
 // DecodeFrame checks the pixel budget before decoding a single still or animation frame.
@@ -179,9 +191,23 @@ func withDefaults(options Options) Options {
 	return options
 }
 
+// HasImageHeader identifies image content without relying on the file name.
+func HasImageHeader(head []byte) bool {
+	mime := detectMIME(head, "")
+	// The HTTP sniffer matches any text beginning with BM. A bitmap header
+	// also has zero bytes in its reserved fields.
+	if mime == "image/bmp" {
+		return bytes.IndexByte(head, 0) >= 0
+	}
+	return strings.HasPrefix(mime, "image/")
+}
+
 func detectMIME(data []byte, filename string) string {
-	mime := strings.ToLower(strings.TrimSpace(strings.Split(http.DetectContentType(data), ";")[0]))
-	if mime != "application/octet-stream" && strings.HasPrefix(mime, "image/") {
+	if bytes.HasPrefix(data, []byte("II*\x00")) || bytes.HasPrefix(data, []byte("MM\x00*")) {
+		return "image/tiff"
+	}
+	mime, _, _ := strings.Cut(http.DetectContentType(data), ";")
+	if strings.HasPrefix(mime, "image/") {
 		return mime
 	}
 	switch strings.ToLower(path.Ext(filename)) {
@@ -277,7 +303,7 @@ func imageHasAlpha(source image.Image) bool {
 	return false
 }
 
-func encode(source image.Image, alpha bool, maxBytes int64) ([]byte, string, error) {
+func encode(source image.Image, alpha bool, maxBytes int64) (View, error) {
 	dimension := max(source.Bounds().Dx(), source.Bounds().Dy())
 	current := source
 	for {
@@ -291,13 +317,14 @@ func encode(source image.Image, alpha bool, maxBytes int64) ([]byte, string, err
 			err = jpeg.Encode(&buffer, current, &jpeg.Options{Quality: 85})
 		}
 		if err != nil {
-			return nil, "", err
+			return View{}, err
 		}
 		if int64(buffer.Len()) <= maxBytes {
-			return buffer.Bytes(), mime, nil
+			size := current.Bounds().Size()
+			return View{Data: buffer.Bytes(), MIME: mime, Width: size.X, Height: size.Y}, nil
 		}
 		if dimension <= 64 {
-			return nil, "", fmt.Errorf("image cannot fit within %d bytes", maxBytes)
+			return View{}, fmt.Errorf("image cannot fit within %d bytes", maxBytes)
 		}
 		dimension = int(float64(dimension) * 0.8)
 		current = scale(current, dimension, 0)

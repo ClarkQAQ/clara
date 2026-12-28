@@ -152,7 +152,21 @@ func MCPResultSchema(raw json.RawMessage) json.RawMessage {
 	}
 	relocateMCPRefs(schema)
 	structured, _ := json.Marshal(schema)
-	return json.RawMessage(fmt.Sprintf(`{"type":"object","properties":{"content":{"type":"array","items":{"title":"McpContent","type":"object","properties":{"type":{"enum":["text","image","audio","resource_link","resource"]},"text":{"type":"string"},"data":{"type":"string"},"mimeType":{"type":"string"}},"required":["type"],"additionalProperties":true}},"structuredContent":%s,"isError":{"type":"boolean"}},"required":["content"],"additionalProperties":true}`, structured))
+	return json.RawMessage(fmt.Sprintf(`{
+		"type":"object","required":["content"],"properties":{
+			"content":{"type":"array","items":{"title":"McpContent","type":"object","required":["type"],"properties":{
+				"type":{"enum":["text","image","audio","resource_link","resource","tool_use","tool_result"]},
+				"text":{"type":"string"},"data":{"type":"string","description":"For images, pass the whole content block to image(block)."},"mimeType":{"type":"string"},
+				"uri":{"type":"string"},"name":{"type":"string"},"title":{"type":"string"},"description":{"type":"string"},"size":{"type":"integer"},
+				"resource":{"type":"object","required":["uri"],"properties":{
+					"uri":{"type":"string"},"mimeType":{"type":"string"},"text":{"type":"string"},"blob":{"type":"string","description":"Base64 bytes."}
+				}},
+				"id":{"type":"string"},"input":{"type":"object"},"toolUseId":{"type":"string"},
+				"content":{"type":"array","items":{"type":"object"}},"structuredContent":{},"isError":{"type":"boolean"}
+			}}},
+			"structuredContent":%s,"isError":{"type":"boolean","description":"True for a tool error. Check content for details."}
+		}
+	}`, structured))
 }
 
 func relocateMCPRefs(schema any) {
@@ -305,9 +319,9 @@ func (s *MCPTools) remoteTool(remote MCPTool, name string) Tool {
 func (s *MCPTools) resourceTools(serverName string, helper func(string) string) []Tool {
 	return []Tool{
 		Func(Definition{
-			Name:        helper("list_resources"),
-			Description: "List resources published by the " + serverName + " MCP server.",
-			Effects:     []Effect{EffectNetwork, EffectRead}, ParallelSafe: true,
+			Name:         helper("list_resources"),
+			Description:  "List tab-separated resource URI, name and MIME type from the " + serverName + " MCP server.",
+			OutputSchema: TextSchema(), Effects: []Effect{EffectNetwork, EffectRead}, ParallelSafe: true,
 		}, func(ctx context.Context, _ struct{}) (Result, error) {
 			resources, err := s.Caller.ListResources(ctx, serverName)
 			if err != nil {
@@ -316,9 +330,9 @@ func (s *MCPTools) resourceTools(serverName string, helper func(string) string) 
 			return TextResult(renderResources(resources)), nil
 		}),
 		Func(Definition{
-			Name:        helper("read_resource"),
-			Description: "Read one resource by URI from the " + serverName + " MCP server.",
-			Effects:     []Effect{EffectNetwork, EffectRead}, ParallelSafe: true,
+			Name:         helper("read_resource"),
+			Description:  "Read resource text or a binary size summary by URI from the " + serverName + " MCP server.",
+			OutputSchema: TextSchema(), Effects: []Effect{EffectNetwork, EffectRead}, ParallelSafe: true,
 		}, func(ctx context.Context, in struct {
 			URI string `json:"uri" description:"resource URI"`
 		}) (Result, error) {
@@ -332,9 +346,9 @@ func (s *MCPTools) resourceTools(serverName string, helper func(string) string) 
 			return TextResult(fmt.Sprintf("resource %s contains %d bytes of %s", content.URI, len(content.Blob), content.MIMEType)), nil
 		}),
 		Func(Definition{
-			Name:        helper("list_prompts"),
-			Description: "List prompt templates published by the " + serverName + " MCP server.",
-			Effects:     []Effect{EffectNetwork, EffectRead}, ParallelSafe: true,
+			Name:         helper("list_prompts"),
+			Description:  "List tab-separated prompt names and descriptions from the " + serverName + " MCP server.",
+			OutputSchema: TextSchema(), Effects: []Effect{EffectNetwork, EffectRead}, ParallelSafe: true,
 		}, func(ctx context.Context, _ struct{}) (Result, error) {
 			prompts, err := s.Caller.ListPrompts(ctx, serverName)
 			if err != nil {
@@ -343,12 +357,12 @@ func (s *MCPTools) resourceTools(serverName string, helper func(string) string) 
 			return TextResult(renderPrompts(prompts)), nil
 		}),
 		Func(Definition{
-			Name:        helper("get_prompt"),
-			Description: "Resolve one prompt template from the " + serverName + " MCP server.",
-			Effects:     []Effect{EffectNetwork, EffectRead}, ParallelSafe: true,
+			Name:         helper("get_prompt"),
+			Description:  "Resolve one prompt template from the " + serverName + " MCP server.",
+			OutputSchema: TextSchema(), Effects: []Effect{EffectNetwork, EffectRead}, ParallelSafe: true,
 		}, func(ctx context.Context, in struct {
 			Name      string            `json:"name" description:"prompt name"`
-			Arguments map[string]string `json:"arguments,omitempty" description:"prompt arguments"`
+			Arguments map[string]string `json:"arguments,omitempty" description:"Map of argument names to string values."`
 		}) (Result, error) {
 			text, err := s.Caller.GetPrompt(ctx, serverName, in.Name, in.Arguments)
 			if err != nil {

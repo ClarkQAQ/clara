@@ -210,12 +210,12 @@ func (s *Service) Write(ctx context.Context, value Path, data []byte, mode fs.Fi
 	return s.FS.WriteFile(ctx, value, data, WriteOptions{Mode: mode, CreateDirs: true, Overwrite: true})
 }
 
-// Replace performs a bounded literal text replacement.
+// Replace performs a literal text replacement in the complete file.
 func (s *Service) Replace(ctx context.Context, value Path, oldText, newText string, replaceAll bool) (Entry, error) {
 	if oldText == "" {
 		return Entry{}, errs.New(errs.CodeInvalidArgument, "old text is empty")
 	}
-	data, err := s.FS.ReadFile(ctx, value, 16<<20)
+	data, err := s.FS.ReadFile(ctx, value, 0)
 	if err != nil {
 		return Entry{}, err
 	}
@@ -237,12 +237,6 @@ func (s *Service) Replace(ctx context.Context, value Path, oldText, newText stri
 
 // Walk traverses a tree in lexical order.
 func (s *Service) Walk(ctx context.Context, root Path, options WalkOptions) (WalkResult, error) {
-	if options.MaxDepth <= 0 || options.MaxDepth > 64 {
-		options.MaxDepth = 64
-	}
-	if options.MaxEntries <= 0 || options.MaxEntries > 20000 {
-		options.MaxEntries = 10_000
-	}
 	entry, err := s.FS.Stat(ctx, root)
 	if err != nil {
 		return WalkResult{}, err
@@ -262,7 +256,7 @@ func (s *Service) Walk(ctx context.Context, root Path, options WalkOptions) (Wal
 		if !current.IsDir {
 			continue
 		}
-		if current.Depth >= options.MaxDepth {
+		if options.MaxDepth > 0 && current.Depth >= options.MaxDepth {
 			result.Truncated = true
 			continue
 		}
@@ -277,7 +271,7 @@ func (s *Service) Walk(ctx context.Context, root Path, options WalkOptions) (Wal
 			return children[i].Name < children[j].Name
 		})
 		for _, child := range children {
-			if len(result.Entries)+len(queue) >= options.MaxEntries {
+			if options.MaxEntries > 0 && len(result.Entries)+len(queue) >= options.MaxEntries {
 				result.Truncated = true
 				break
 			}
@@ -318,15 +312,7 @@ func (s *Service) copy(ctx context.Context, source, destination Path, recursive 
 		return errs.ErrForbidden
 	}
 	if !entry.IsDir {
-		if entry.Size > 64<<20 {
-			return errs.New(errs.CodeLimit, "file is too large to copy")
-		}
-		data, err := s.FS.ReadFile(ctx, source, 64<<20)
-		if err != nil {
-			return err
-		}
-		_, err = s.Create(ctx, destination, data, entry.Mode.Perm())
-		return err
+		return s.copyFile(ctx, source, destination, entry)
 	}
 	if !recursive {
 		return errs.New(errs.CodeInvalidArgument, "copy requires a single file")
@@ -340,12 +326,9 @@ func (s *Service) copy(ctx context.Context, source, destination Path, recursive 
 	if err != nil {
 		return err
 	}
-	if walk.Truncated {
-		return errs.New(errs.CodeLimit, "copy walk exceeds its limits")
-	}
 	for _, item := range walk.Entries {
-		if item.IsLink || item.Size > 64<<20 {
-			return errs.New(errs.CodeUnsupported, "cannot copy symlinks or oversized files")
+		if item.IsLink {
+			return errs.New(errs.CodeUnsupported, "cannot copy symlinks")
 		}
 	}
 	for _, item := range walk.Entries {
@@ -361,15 +344,23 @@ func (s *Service) copy(ctx context.Context, source, destination Path, recursive 
 			}
 			continue
 		}
-		data, err := s.FS.ReadFile(ctx, item.Path, 64<<20)
-		if err != nil {
-			return err
-		}
-		if _, err := s.Create(ctx, target, data, item.Mode.Perm()); err != nil {
+		if err := s.copyFile(ctx, item.Path, target, item.Entry); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func (s *Service) copyFile(ctx context.Context, source, target Path, entry Entry) error {
+	data, err := s.FS.ReadFile(ctx, source, 0)
+	if err != nil {
+		return err
+	}
+	if int64(len(data)) != entry.Size {
+		return errs.New(errs.CodeConflict, "source file size changed while copying")
+	}
+	_, err = s.Create(ctx, target, data, entry.Mode.Perm())
+	return err
 }
 
 // EnsureNotRoot rejects destructive operations on the namespace root.

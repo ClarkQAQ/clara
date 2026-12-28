@@ -6,7 +6,24 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"unicode"
 )
+
+// ScriptMentionsTool matches whole names in either raw source or JSON arguments.
+// In particular, "review" and "preview" do not refer to the "view" tool.
+func ScriptMentionsTool(input, name string) bool {
+	if name == "" || !strings.Contains(input, name) {
+		return false
+	}
+	for token := range strings.FieldsFuncSeq(input, func(r rune) bool {
+		return r != '_' && r != '$' && !unicode.IsLetter(r) && !unicode.IsDigit(r)
+	}) {
+		if token == name {
+			return true
+		}
+	}
+	return false
+}
 
 // ProjectScriptResumes keeps local Code Mode continuations out of the model's
 // tool calls. They have no provider-issued call ID or reasoning item. Preserve
@@ -48,24 +65,35 @@ func ProjectScriptResumes(messages []Message) []Message {
 }
 
 func scriptResumeContext(call ToolCallPart, result ToolResultPart) (Message, bool) {
-	var output string
-	var files []FilePart
+	var segments []string
+	var parts []ToolImage
+	end := 0
 	if text, ok := AsToolResultOutputType[ToolResultOutputContentText](result.Output); ok {
-		output = text.Text
+		segments = []string{text.Text}
 	} else if failure, ok := AsToolResultOutputType[ToolResultOutputContentError](result.Output); ok && failure.Error != nil {
-		output = "Error: " + failure.Error.Error()
+		segments = []string{"Error: " + failure.Error.Error()}
 	} else if media, ok := AsToolResultOutputType[ToolResultOutputContentMedia](result.Output); ok {
-		data, err := base64.StdEncoding.DecodeString(media.Data)
-		if err != nil {
-			return Message{}, false
+		parts = media.Parts()
+		segments = media.TextSegments()
+		if segments[0] != media.Text {
+			end = len(parts)
 		}
-		files = append(files, FilePart{Data: data, MediaType: media.MediaType})
-		output = media.Text
 	} else {
 		return Message{}, false
 	}
-	message := NewUserMessage("<codemode_resume>\n"+call.Input+"\nOutput:\n"+output+"\n</codemode_resume>", files...)
+	segments[end] += "\n</codemode_resume>"
+	message := NewUserMessage("<codemode_resume>\n" + call.Input + "\nOutput:\n" + segments[0])
 	message.Metadata = &MessageMetadata{Kind: "context"}
+	for i, part := range parts {
+		data, err := base64.StdEncoding.DecodeString(part.Data)
+		if err != nil {
+			return Message{}, false
+		}
+		message.Content = append(message.Content, FilePart{Data: data, MediaType: part.MediaType})
+		if text := segments[i+1]; text != "" {
+			message.Content = append(message.Content, TextPart{Text: text})
+		}
+	}
 	return message, true
 }
 

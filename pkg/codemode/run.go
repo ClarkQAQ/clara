@@ -276,7 +276,7 @@ func (e *execution) schedule(ctx context.Context, main, format moejs.Value) erro
 				if stack := e.rt.StackTrace(ex); stack != "" {
 					return errors.New(scriptStack(stack))
 				}
-				if text, err := e.rt.CallFunction(format, moejs.Undefined(), value); err == nil && text.String() != "" {
+				if text, err := e.rt.CallFunction(format, moejs.Undefined(), value, moejs.Bool(true)); err == nil && text.String() != "" {
 					return errors.New(text.String())
 				}
 				return ex
@@ -286,7 +286,9 @@ func (e *execution) schedule(ctx context.Context, main, format moejs.Value) erro
 				if err != nil {
 					return err
 				}
-				e.output.text = append(e.output.text, text.String())
+				if !text.IsUndefined() {
+					e.output.text = append(e.output.text, text.String())
+				}
 			}
 			return nil
 		}

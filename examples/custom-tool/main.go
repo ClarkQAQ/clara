@@ -7,15 +7,15 @@ import (
 
 	"clara/examples/internal/demo"
 	"clara/pkg/core"
-	modelapi "clara/pkg/model"
+	"clara/pkg/tool"
 )
 
 func main() {
 	type input struct {
 		Name string `json:"name"`
 	}
-	hello := modelapi.NewAgentTool("hello", "Greet the named person.", func(_ context.Context, in input, _ modelapi.ToolCall) (modelapi.ToolResponse, error) {
-		return modelapi.NewTextResponse("Hello " + in.Name), nil
+	hello := tool.Func(tool.Definition{Name: "hello", Description: "Greet the named person.", OutputSchema: tool.TextSchema()}, func(_ context.Context, in input) (tool.Result, error) {
+		return tool.TextResult("Hello " + in.Name), nil
 	})
 	model := demo.Model{Reply: demo.ScriptThenText(`return await tools.hello({name: "Clara Core"})`)}
 	result, err := core.NewAgent(model, core.WithTools(hello)).Generate(context.Background(), core.AgentCall{Prompt: "Use hello"})

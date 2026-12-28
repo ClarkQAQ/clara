@@ -62,6 +62,7 @@ type Options struct {
 type Image struct {
 	Data      string `json:"data,omitempty"`
 	MimeType  string `json:"mimeType,omitempty"`
+	Note      string `json:"note,omitempty"`
 	Reference string `json:"reference,omitempty"`
 }
 
@@ -70,6 +71,10 @@ type Result struct {
 	Preview         string  `json:"preview"`
 	MaxOutputTokens *int    `json:"max_output_tokens,omitempty"`
 	Images          []Image `json:"images,omitempty"`
+	// ImageOffsets gives each image's UTF-8 byte position in Text. A shortened
+	// Preview has its own offsets. Missing offsets put images after the text.
+	ImageOffsets        []int `json:"image_offsets,omitempty"`
+	PreviewImageOffsets []int `json:"preview_image_offsets,omitempty"`
 	// Store is the successful script's full snapshot. A nil write deletes a key.
 	Store   map[string]json.RawMessage `json:"store"`
 	Writes  map[string]json.RawMessage `json:"writes,omitempty"`

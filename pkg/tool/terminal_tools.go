@@ -9,6 +9,7 @@ import (
 	"clara/pkg/codemode"
 	"clara/pkg/core"
 	"clara/pkg/model"
+	"clara/pkg/util/errs"
 )
 
 const terminalPrefix = "clara__terminal__"
@@ -90,13 +91,13 @@ func (m *TerminalManager) Tools() []Tool {
 		"window":     map[string]any{"anyOf": []any{map[string]any{"type": "string", "pattern": `^[^\n\r]+$`}, map[string]any{"type": "integer", "minimum": 1}}, "description": "Window name, terminal ID, or window number."},
 		"name":       map[string]any{"type": "string", "pattern": `^[^\n\r]+$`, "description": "Optional unique window name."},
 		"cwd":        map[string]any{"type": "string", "pattern": "^[^~]", "description": "Working directory, absolute or relative to the active workspace. Do not use ~."},
-		"command":    map[string]any{"type": "string", "minLength": 1},
-		"keys":       map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "minItems": 1},
+		"command":    map[string]any{"type": "string", "minLength": 1, "description": "Initial command. Enter is appended."},
+		"keys":       map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "minItems": 1, "description": "Text and key names in order. Include Enter to submit."},
 		"wait":       map[string]any{"type": "string", "enum": []string{"quiet", "exit", "none"}, "description": "Wait for 500 ms without new output, shell exit, or return immediately. Ignored when match is present."},
 		"match":      map[string]any{"type": "string", "minLength": 1, "description": "Multiline JavaScript regular expression, instead of wait."},
-		"ignoreCase": map[string]any{"type": "boolean"},
-		"timeout":    map[string]any{"type": "number", "minimum": 0, "description": "Wait in seconds. A timeout does not stop the shell."},
-		"scrollback": map[string]any{"type": "integer", "minimum": 0},
+		"ignoreCase": map[string]any{"type": "boolean", "description": "Applies only to match."},
+		"timeout":    map[string]any{"type": "number", "minimum": 0, "description": "Wait in seconds for match, quiet or exit. A timeout leaves the shell running."},
+		"scrollback": map[string]any{"type": "integer", "minimum": 0, "description": "Preceding lines to include outside the alternate screen."},
 		"offset":     map[string]any{"type": "integer", "minimum": 0, "description": "Raw byte offset returned by an earlier read, for retrieving skipped text."},
 	}
 	tools := make([]Tool, 0, len(terminalDefinitions))
@@ -107,7 +108,7 @@ func (m *TerminalManager) Tools() []Tool {
 		}
 		schema, _ := json.Marshal(map[string]any{"type": "object", "properties": props, "required": strings.Fields(d.required), "additionalProperties": false})
 		def := Definition{Name: terminalPrefix + d.op, Description: d.description, Effects: []Effect{d.effect}, InputSchema: schema, OutputSchema: terminalOutputSchema(d.op)}
-		item := funcWithCall(def, func(ctx context.Context, a terminalAction, call model.ToolCall) (Result, error) {
+		item := FuncWithCall(def, func(ctx context.Context, a terminalAction, call model.ToolCall) (Result, error) {
 			a.Op, a.RequestID = d.op, core.ScriptRequestID(ctx, call.ID)
 			output, err := m.action(ctx, "", a)
 			if err != nil {
@@ -116,6 +117,9 @@ func (m *TerminalManager) Tools() []Tool {
 				}
 				if ctx.Err() != nil {
 					return Result{}, ctx.Err()
+				}
+				if errors.Is(err, errs.ErrNotFound) && d.op != "open" && d.op != "list" {
+					return ErrorResult("Terminal window not found. Check clara__terminal__list for a window name, ID or number."), nil
 				}
 				return ErrorResult(err.Error()), nil
 			}

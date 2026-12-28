@@ -13,7 +13,7 @@ import (
 )
 
 type PlanStep struct {
-	Step   string `json:"step"`
+	Step   string `json:"step" description:"Nonblank action to perform."`
 	Status string `json:"status" enum:"pending,in_progress,completed"`
 }
 
@@ -25,10 +25,10 @@ type PlanState struct {
 // PlanUpdate can update a checklist and record the outcome of an approved plan.
 type PlanUpdate struct {
 	Explanation string     `json:"explanation,omitempty"`
-	Steps       []PlanStep `json:"plan,omitempty"`
+	Steps       []PlanStep `json:"plan,omitempty" description:"Replace the checklist, or omit to keep it."`
 	Append      bool       `json:"append,omitempty" description:"Append this batch of steps to the existing checklist."`
-	Status      string     `json:"status,omitempty" enum:"completed,blocked"`
-	Summary     string     `json:"summary,omitempty"`
+	Status      string     `json:"status,omitempty" enum:"completed,blocked" description:"Requires summary. Complete only after verifying every step."`
+	Summary     string     `json:"summary,omitempty" description:"Nonblank outcome or blocker when reporting status."`
 }
 
 type PlanStore interface {
@@ -60,33 +60,37 @@ func (p *MemoryPlan) SetPlan(_ context.Context, state PlanState) error {
 const GetPlanDescription = "Read the execution checklist and any active approved plan."
 
 func UpdatePlan(store PlanStore) Tool {
-	return UpdateTrackedPlan(func(ctx context.Context, update PlanUpdate) error {
-		if update.Status != "" || update.Summary != "" {
-			return errs.New(errs.CodeInvalidArgument, "status and summary require an active approved plan")
-		}
-		if update.Steps == nil {
-			return errs.New(errs.CodeInvalidArgument, "provide the execution checklist in plan")
-		}
+	return Func(Definition{
+		Name: "update_plan", Effects: []Effect{EffectState}, OutputSchema: TextSchema(),
+		Description: "Replace the checklist or append steps. Keep at most one step in progress.",
+	}, func(ctx context.Context, input struct {
+		Explanation string     `json:"explanation,omitempty"`
+		Steps       []PlanStep `json:"plan"`
+		Append      bool       `json:"append,omitempty" description:"Append instead of replacing the checklist."`
+	}) (Result, error) {
 		var state PlanState
 		var err error
-		if update.Append {
+		if input.Append {
 			state, err = store.GetPlan(ctx)
 			if err != nil {
-				return err
+				return Result{}, err
 			}
 		}
-		state, err = ValidatePlanUpdate(state, update)
+		state, err = ValidatePlanUpdate(state, PlanUpdate{Explanation: input.Explanation, Steps: input.Steps, Append: input.Append})
 		if err != nil {
-			return err
+			return Result{}, err
 		}
-		return store.SetPlan(ctx, state)
+		if err := store.SetPlan(ctx, state); err != nil {
+			return Result{}, err
+		}
+		return TextResult("Plan updated."), nil
 	})
 }
 
 func UpdateTrackedPlan(apply func(context.Context, PlanUpdate) error) Tool {
 	return Func(Definition{
-		Name: "update_plan", Effects: []Effect{EffectState},
-		Description: "Update the execution checklist in plan. Use append=true to add a batch without replacing previous steps. Keep at most one step in progress. Only during approved plan execution, you may omit plan to keep the current checklist and report status with a summary. Use completed after verifying every step or blocked when progress needs input or an external change.",
+		Name: "update_plan", Effects: []Effect{EffectState}, OutputSchema: TextSchema(),
+		Description: "Update the approved plan checklist or report its outcome. Keep at most one step in progress. Use blocked when progress needs input or an external change.",
 	}, func(ctx context.Context, update PlanUpdate) (Result, error) {
 		if err := apply(ctx, update); err != nil {
 			return Result{}, err
@@ -119,7 +123,7 @@ func ValidatePlanUpdate(current PlanState, update PlanUpdate) (PlanState, error)
 		return current, nil
 	case "completed", "blocked":
 		if strings.TrimSpace(update.Summary) == "" {
-			return PlanState{}, errs.New(errs.CodeInvalidArgument, "provide an outcome summary")
+			return PlanState{}, errs.New(errs.CodeInvalidArgument, "status requires a nonblank summary")
 		}
 	default:
 		return PlanState{}, errs.New(errs.CodeInvalidArgument, "invalid plan outcome")
@@ -136,7 +140,7 @@ func validateChecklist(state PlanState) (int, error) {
 	progress := 0
 	for _, step := range state.Steps {
 		if strings.TrimSpace(step.Step) == "" {
-			return 0, errs.New(errs.CodeInvalidArgument, "invalid plan step")
+			return 0, errs.New(errs.CodeInvalidArgument, "plan[].step must be nonblank")
 		}
 		if step.Status == "in_progress" {
 			progress++
@@ -146,7 +150,7 @@ func validateChecklist(state PlanState) (int, error) {
 }
 
 func GetPlan(store PlanStore) Tool {
-	return Func(Definition{Name: "get_plan", Description: GetPlanDescription, Effects: []Effect{EffectRead}, ParallelSafe: true},
+	return Func(Definition{Name: "get_plan", Description: "Read the execution checklist.", OutputSchema: ResultSchema[PlanState](), Effects: []Effect{EffectRead}, ParallelSafe: true},
 		func(ctx context.Context, _ struct{}) (Result, error) {
 			state, err := store.GetPlan(ctx)
 			if err != nil {

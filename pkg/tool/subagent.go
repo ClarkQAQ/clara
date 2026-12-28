@@ -24,25 +24,25 @@ type TaskLocation struct {
 }
 
 type subagentSpawn struct {
-	Name       string           `json:"name"`
-	Task       string           `json:"task"`
+	Name       string           `json:"name" description:"Unique name without slashes or surrounding spaces. The name main is reserved."`
+	Task       string           `json:"task" description:"Nonblank task brief."`
 	Context    string           `json:"context,omitempty" enum:"fresh,fork"`
 	Role       string           `json:"role,omitempty" description:"Optional host role, such as general, explorer or reviewer."`
 	Model      json.RawMessage  `json:"model,omitempty"`
-	Reasoning  string           `json:"reasoning,omitempty" description:"Choose a reasoning level supported by the child's model for this assignment. Omit for the ordinary host default."`
+	Reasoning  string           `json:"reasoning,omitempty" description:"Supported reasoning level. Overrides model.thinking."`
 	Location   *TaskLocation    `json:"location,omitempty"`
 	Tools      []string         `json:"tools,omitempty" description:"Direct tools or Code Mode namespaces. An empty list allows only the answer."`
-	Wait       bool             `json:"wait,omitempty"`
-	Once       bool             `json:"once,omitempty"`
-	Schema     map[string]any   `json:"schema,omitempty" description:"JSON Schema of an object for reply, with wait or once."`
+	Wait       bool             `json:"wait,omitempty" description:"Wait for the answer instead of a later report."`
+	Once       bool             `json:"once,omitempty" description:"Wait for the answer and archive the subagent."`
+	Schema     map[string]any   `json:"schema,omitempty" description:"Reply JSON Schema with type object. Requires wait=true or once=true."`
 	Sources    []DecisionSource `json:"sources,omitempty"`
 	Acceptance []string         `json:"acceptance,omitempty"`
 }
 
 type subagentSend struct {
-	To      string `json:"to"`
-	Message string `json:"message"`
-	Wait    bool   `json:"wait,omitempty"`
+	To      string `json:"to" minLength:"1" description:"Target name. Only a subagent may send to main."`
+	Message string `json:"message" minLength:"1"`
+	Wait    bool   `json:"wait,omitempty" description:"Wait for the answer. Omit or use false when sending to main."`
 }
 
 type subagentUpdate struct {
@@ -79,8 +79,12 @@ func SubagentTools(s *TaskScope, main bool) []Tool {
 	def := func(action, description string, effect Effect) Definition {
 		return Definition{Name: subagentPrefix + action, Description: description, Effects: []Effect{effect}, OutputSchema: subagentOutput(action), TaskWait: action == "spawn" || action == "send"}
 	}
+	send := "Send a message to main or a different, unarchived subagent."
+	if main {
+		send = "Send a message to a named subagent, restoring it if archived."
+	}
 	items := []Tool{
-		subagentCall{Func(def("send", "Send a message to a named subagent or main. A main-agent send restores an archived agent. With wait, return its answer instead of sending a report.", EffectState), s.sendSubagent)},
+		subagentCall{Func(def("send", send, EffectState), s.sendSubagent)},
 		Func(def("answer", "Read the latest state and answer of a named subagent immediately.", EffectRead), s.answerSubagent),
 		Func(def("list", "List subagents and their tools. Set archived to include archived agents.", EffectRead), s.listSubagents),
 	}
@@ -89,7 +93,7 @@ func SubagentTools(s *TaskScope, main bool) []Tool {
 	}
 	update := def("update", "Change an agent's model, reasoning level, folder or tools for its next request. Use null to inherit again.", EffectState)
 	update.InputSchema = subagentInput(true)
-	spawn := def("spawn", "Start a named agent. With wait or once, receive {text}, {result} or {error}. Once also archives the agent. A waiting spawn accepts an object schema for reply. Otherwise receive {name, conversation, tools} and a subsequent report.", EffectState)
+	spawn := def("spawn", "Start a named agent. With wait or once, receive {text}, {result} or {error}. Otherwise receive {name, conversation, tools} and a subsequent report.", EffectState)
 	spawn.InputSchema = subagentInput(false)
 	return append(items,
 		subagentCall{Func(spawn, s.spawnSubagent)},
@@ -106,7 +110,7 @@ func subagentResult(value any) (Result, error) {
 
 func (s *TaskScope) spawnSubagent(ctx context.Context, in subagentSpawn) (Result, error) {
 	if in.Schema != nil && !in.Once && !in.Wait {
-		return Result{}, errors.New("schema requires wait or once")
+		return Result{}, errors.New("schema requires wait=true or once=true")
 	}
 	if in.Context != "" && in.Context != "fresh" && in.Context != "fork" {
 		return Result{}, errors.New("context must be fresh or fork")
@@ -156,7 +160,7 @@ func (s *TaskScope) sendSubagent(ctx context.Context, in subagentSend) (Result, 
 	entry := owner.lookupLocked(in.To)
 	if entry == nil || entry.child == s || s.parent != nil && entry.info.Archived {
 		owner.manager.mu.Unlock()
-		return Result{}, errs.ErrNotFound
+		return Result{}, errs.Wrap(errs.CodeNotFound, "to must identify another available subagent. Check clara__subagent__list", errs.ErrNotFound)
 	}
 	info := entry.info
 	restored := entry.child == nil && info.Status != "starting"
@@ -185,6 +189,10 @@ func (s *TaskScope) subagentOwner() *TaskScope {
 	return s
 }
 
+func subagentNotFound() error {
+	return errs.Wrap(errs.CodeNotFound, "unknown subagent name. Check clara__subagent__list with archived=true", errs.ErrNotFound)
+}
+
 func subagentState(info TaskInfo) string {
 	switch info.Status {
 	case "running", "starting":
@@ -202,7 +210,7 @@ func (s *TaskScope) answerSubagent(_ context.Context, in subagentAnswer) (Result
 	entry := s.subagentOwner().lookupLocked(in.Name)
 	if entry == nil {
 		s.manager.mu.Unlock()
-		return Result{}, errs.ErrNotFound
+		return Result{}, subagentNotFound()
 	}
 	info := entry.info
 	s.manager.mu.Unlock()
@@ -243,7 +251,7 @@ func (s *TaskScope) stopSubagent(ctx context.Context, in subagentStop) (Result, 
 	entry := s.lookupLocked(in.Name)
 	if entry == nil {
 		m.mu.Unlock()
-		return Result{}, errs.ErrNotFound
+		return Result{}, subagentNotFound()
 	}
 	if entry.info.Status == "starting" {
 		m.mu.Unlock()
@@ -276,14 +284,14 @@ func (s *TaskScope) updateSubagent(ctx context.Context, in subagentUpdate) (Resu
 	entry := s.lookupLocked(in.Name)
 	m.mu.Unlock()
 	if entry == nil {
-		return Result{}, errs.ErrNotFound
+		return Result{}, subagentNotFound()
 	}
 	entry.inputMu.Lock()
 	defer entry.inputMu.Unlock()
 	m.mu.Lock()
 	if m.tasks[entry.info.ID] != entry || entry.spec.script == nil {
 		m.mu.Unlock()
-		return Result{}, errs.ErrNotFound
+		return Result{}, subagentNotFound()
 	}
 	if entry.info.Status == "starting" {
 		m.mu.Unlock()
@@ -345,7 +353,7 @@ func (s *TaskScope) updateSubagent(ctx context.Context, in subagentUpdate) (Resu
 
 func subagentNamespace(name string) string {
 	switch name {
-	case "read", "write", "edit", "bash", "handoff":
+	case "read", "view", "write", "edit", "bash", "handoff":
 		return name
 	case "exec_command", "write_stdin", "spawn_agent", "subagent_task", "send_message", "followup_task", "wait_agent", "list_agents", "close_agent", "interrupt_agent":
 		return ""

@@ -21,7 +21,7 @@ func (s *Files) Write() Tool {
 	}
 	return Func(Definition{
 		Name: "write", Description: "Write a complete file, creating parent directories and overwriting any existing content. Use for new files and complete rewrites.",
-		Effects: []Effect{EffectWrite}, OutputSchema: []byte(`{"type":"string"}`),
+		Effects: []Effect{EffectWrite}, OutputSchema: TextSchema(),
 	}, func(ctx context.Context, in input) (Result, error) {
 		target, err := s.filePath(in.Path)
 		if err != nil {

@@ -72,18 +72,21 @@ type scriptRun struct {
 }
 
 type ScriptMetadata struct {
-	OutputRef        string                     `json:"script_output_ref,omitempty"`
-	OutputBytes      int64                      `json:"script_output_bytes,omitempty"`
-	OutputIncomplete bool                       `json:"script_output_incomplete,omitempty"`
-	ID               string                     `json:"script_id,omitempty"`
-	Blocked          json.RawMessage            `json:"script_blocked,omitempty"`
-	Images           []string                   `json:"script_images,omitempty"`
-	Resumed          bool                       `json:"script_resumed,omitempty"`
-	Complete         bool                       `json:"script_complete,omitempty"`
-	Calls            []ScriptReceipt            `json:"script_calls,omitempty"`
-	Store            map[string]json.RawMessage `json:"script_store"`
-	Waiting          json.RawMessage            `json:"script_waiting,omitempty"`
-	Handoff          string                     `json:"handoff,omitempty"`
+	OutputRef        string          `json:"script_output_ref,omitempty"`
+	OutputBytes      int64           `json:"script_output_bytes,omitempty"`
+	OutputIncomplete bool            `json:"script_output_incomplete,omitempty"`
+	ID               string          `json:"script_id,omitempty"`
+	Blocked          json.RawMessage `json:"script_blocked,omitempty"`
+	Images           []string        `json:"script_images,omitempty"`
+	// When a host resolves references, keep their positions relative to inline images.
+	ImageOffsets  []int                      `json:"script_image_offsets,omitempty"`
+	InlineIndices []int                      `json:"script_inline_indices,omitempty"`
+	Resumed       bool                       `json:"script_resumed,omitempty"`
+	Complete      bool                       `json:"script_complete,omitempty"`
+	Calls         []ScriptReceipt            `json:"script_calls,omitempty"`
+	Store         map[string]json.RawMessage `json:"script_store"`
+	Waiting       json.RawMessage            `json:"script_waiting,omitempty"`
+	Handoff       string                     `json:"handoff,omitempty"`
 }
 
 // SavedScriptReceipts covers a crash between the durable receipt and host activity update.
@@ -265,9 +268,15 @@ type scriptTool struct {
 	callable map[string]AgentTool
 }
 
+func (t scriptTool) Info() ToolInfo {
+	info := t.AgentTool.Info()
+	info.OutputSchema = json.RawMessage(`{"type":"string"}`)
+	return info
+}
+
 func handoffTool() AgentTool {
 	type input struct {
-		Text string `json:"text"`
+		Text string `json:"text" minLength:"1" description:"Nonblank handoff summary."`
 	}
 	return model.NewAgentTool("handoff", "Call directly only when the user requests a handoff. After this tool round, the conversation continues in fresh context with your text as its first message. The transcript remains available. Include the goal, progress, decisions, open work and relevant paths.", func(_ context.Context, in input, _ ToolCall) (ToolResponse, error) {
 		if strings.TrimSpace(in.Text) == "" {
@@ -288,7 +297,7 @@ func ScriptNamespace(name string) string {
 		return name[:i]
 	}
 	switch name {
-	case "read", "write", "edit", "bash", "reply":
+	case "read", "view", "write", "edit", "bash", "reply":
 		return ""
 	case "mcp_search":
 		return "mcp"
@@ -386,13 +395,16 @@ func CodeModeSection(items []AgentTool) string {
 	}
 	lines := []string{"<codemode>", "Use scripts for tools not offered directly. Batch independent calls with Promise.allSettled."}
 	if direct["read"] {
-		lines = append(lines, "tools.read returns page text or an image block. Display images with image(await tools.read({path})).")
+		lines = append(lines, "tools.read returns page text.")
+	}
+	if direct["view"] {
+		lines = append(lines, "Inspect images with image(await tools.view({path})) or image(blocks) for an array.")
 	}
 	if direct["bash"] {
 		lines = append(lines, "tools.bash returns {output, exitCode, truncated, fullOutputPath?}. Check exitCode even when the call resolves.")
 	}
 	if len(namespaces) != 0 {
-		lines = append(lines, "Inspect each namespace with return await api(namespace).")
+		lines = append(lines, "Available namespaces:")
 		// Pi Roam shares 4096 UTF-16 units across these lines. Always keep every name.
 		remaining := 4096
 		for ns := range namespaces {
@@ -414,8 +426,8 @@ func CodeModeSection(items []AgentTool) string {
 }
 
 const codeModeDescription = `Run JavaScript in a sandbox. Supply the body of an async function without code fences. Top-level await and return are supported. There are no Node or browser APIs, filesystem globals, fetch or timers. Use await tools.name(args) for host operations.
-Discover available APIs with return await api() or request several tools, namespaces and searches together with return await api("name", {query:"task", namespace:"group"}). Use ALL_TOOLS, searchTools, describeTool and describeNamespace for programmatic discovery. Calls return text or structured values. Failures reject unless a structured value reports the failure. Check the returned fields.
-Use return, text(value), image(block) or console.log(value) to show selected results. Use exit() to finish and store(key,value) and load(key) across scripts. An optional first line // @options: {"timeout_ms":60000,"max_output_tokens":2000} sets a deadline in milliseconds and an output preview budget.`
+Use return await api("name") to check uncertain arguments or return types before calling or retrying. Combine names, namespaces and {query:"task", namespace:"group"} in api(). For programmatic discovery use ALL_TOOLS, searchTools, describeTool or describeNamespace. Failures reject unless reported in the returned value.
+Use return, text(value) or console.log(value) for text. Interleave text() and image() in display order. Pass image(block) or image(dataURL), including image blocks in MCP content. Never print base64. Use exit() to finish and store(key,value) and load(key) across scripts. An optional first line // @options: {"timeout_ms":60000,"max_output_tokens":2000} sets a deadline in milliseconds and an output preview budget.`
 
 func (s *CodeMode) tools(a *agent, tools []AgentTool, opts AgentStreamCall, disableHandoff bool) []AgentTool {
 	var direct []AgentTool
@@ -429,7 +441,7 @@ func (s *CodeMode) tools(a *agent, tools []AgentTool, opts AgentStreamCall, disa
 			direct = append(direct, t)
 		}
 		byName[info.Name] = t
-		item := codemode.Tool{Name: info.Name, Group: ToolGroup(info.Name), Direct: ns == "", Namespace: ns, Description: info.Description, Schema: scriptJSON(info.InputSchema), OutputSchema: t.Info().OutputSchema}
+		item := codemode.Tool{Name: info.Name, Group: ToolGroup(info.Name), Direct: ns == "", Namespace: ns, Description: info.Description, Schema: scriptJSON(info.InputSchema), OutputSchema: info.OutputSchema}
 		if _, seen := first[ns]; ns != "" && !seen {
 			first[ns] = len(catalog)
 		}
@@ -481,9 +493,28 @@ func (s *CodeMode) tools(a *agent, tools []AgentTool, opts AgentStreamCall, disa
 	return filterAgentTools(direct, nil, false)
 }
 
-func scriptValue(r ToolResponse, result ToolResultContent, structured bool) (any, error) {
+type outputKind uint8
+
+const (
+	scriptUnspecified outputKind = iota
+	scriptText
+	scriptStructured
+)
+
+func scriptOutput(raw json.RawMessage) outputKind {
+	if len(raw) == 0 {
+		return scriptUnspecified
+	}
+	var schema struct{ Type string }
+	if json.Unmarshal(raw, &schema) == nil && schema.Type == "string" {
+		return scriptText
+	}
+	return scriptStructured
+}
+
+func scriptValue(r ToolResponse, result ToolResultContent, kind outputKind) (any, error) {
 	if r.ScriptValue != nil {
-		if failure, ok := model.AsToolResultOutputType[ToolResultOutputContentError](result.Result); ok && !structured {
+		if failure, ok := model.AsToolResultOutputType[ToolResultOutputContentError](result.Result); ok && kind != scriptStructured {
 			return r.ScriptValue, failure.Error
 		}
 		return r.ScriptValue, nil
@@ -494,14 +525,27 @@ func scriptValue(r ToolResponse, result ToolResultContent, structured bool) (any
 		}
 		return nil, failure.Error
 	}
-	if len(r.Data) > 0 {
-		return map[string]any{"type": "image", "data": base64.StdEncoding.EncodeToString(r.Data), "mimeType": r.MediaType}, nil
+	if media, ok := model.AsToolResultOutputType[ToolResultOutputContentMedia](result.Result); ok {
+		blocks := make([]map[string]string, 0, 1+len(media.AdditionalImages))
+		for _, part := range media.Parts() {
+			blocks = append(blocks, map[string]string{"type": "image", "data": part.Data, "mimeType": part.MediaType, "note": media.Text})
+		}
+		if len(blocks) == 1 {
+			return blocks[0], nil
+		}
+		return blocks, nil
 	}
-	if result.ToolName != "read" && (strings.HasPrefix(r.Content, "{") || strings.HasPrefix(r.Content, "[")) && json.Valid([]byte(r.Content)) {
+	if kind == scriptStructured && json.Valid([]byte(r.Content)) {
+		return json.RawMessage(r.Content), nil
+	}
+	// A host without a result declaration can still return a JSON object or array.
+	if kind == scriptUnspecified && result.ToolName != "read" && (strings.HasPrefix(r.Content, "{") || strings.HasPrefix(r.Content, "[")) && json.Valid([]byte(r.Content)) {
 		return json.RawMessage(r.Content), nil
 	}
 	return r.Content, nil
 }
+
+type scriptOutputKey struct{}
 
 func (s *CodeMode) execute(ctx context.Context, a *agent, opts AgentStreamCall, parent, code string, catalog []codemode.Tool, tools map[string]AgentTool) (ToolResponse, error) {
 	invocation := parent
@@ -547,11 +591,9 @@ func (s *CodeMode) execute(ctx context.Context, a *agent, opts AgentStreamCall, 
 		failure = err
 		return err
 	}
-	structured := map[string]bool{"bash": true}
+	outputs := make(map[string]json.RawMessage, len(catalog))
 	for _, item := range catalog {
-		if len(item.OutputSchema) != 0 {
-			structured[item.Name] = true
-		}
+		outputs[item.Name] = item.OutputSchema
 	}
 	// Only the runtime goroutine mutates active. Receipts can checkpoint
 	// concurrently against the last immutable snapshot of dispatch intent.
@@ -595,8 +637,13 @@ func (s *CodeMode) execute(ctx context.Context, a *agent, opts AgentStreamCall, 
 			return nil
 		}
 		var raw ToolResponse
+		kind := scriptOutput(outputs[name])
+		if kind == scriptUnspecified && name == "bash" {
+			kind = scriptStructured
+		}
+		ctx = context.WithValue(ctx, scriptOutputKey{}, kind)
 		result := a.dispatchTool(opts.outputContext(ctx, key), tools, item, authorize, &raw)
-		value, err := scriptValue(raw, result, structured[name])
+		value, err := scriptValue(raw, result, kind)
 		// An uncertain call is still running. A concurrent checkpoint must
 		// leave it available for reconciliation instead of saving a rejection.
 		if errors.Is(err, codemode.ErrUncertain) {
@@ -698,12 +745,13 @@ func (s *CodeMode) execute(ctx context.Context, a *agent, opts AgentStreamCall, 
 		meta.Blocked = scriptJSON(run)
 		s.failure = errors.Join(ErrScriptInterrupted, err, failure)
 	}
-	text := result.Text
+	text, offsets := result.Text, result.ImageOffsets
 	if result.Preview != result.Text && result.MaxOutputTokens != nil && limits.Store != nil {
 		ref, saveErr := limits.Store.Put(context.WithoutCancel(ctx), text)
 		if saveErr == nil {
 			meta.OutputRef, meta.OutputBytes = ref, int64(len(text))
 			text = result.Preview + fmt.Sprintf("\n[Full output: tools.read_output({ref:%q,offset:0})]", ref)
+			offsets = result.PreviewImageOffsets
 		}
 	}
 	for _, c := range run.Journal.Calls {
@@ -712,7 +760,7 @@ func (s *CodeMode) execute(ctx context.Context, a *agent, opts AgentStreamCall, 
 			continue
 		}
 		meta.Calls = append(meta.Calls, receipt)
-		if receipt.Diagnostic != "" {
+		if receipt.Diagnostic != "" && !strings.Contains(text, receipt.Diagnostic) {
 			text += "\n" + receipt.Diagnostic
 		}
 		run.Posted[c.ID] = true
@@ -734,32 +782,69 @@ func (s *CodeMode) execute(ctx context.Context, a *agent, opts AgentStreamCall, 
 	case result.Stopped:
 		response.StopTurn = true
 	}
-	for _, im := range result.Images {
-		if im.Reference != "" {
-			meta.Images = append(meta.Images, im.Reference)
-			continue
-		}
-		if len(response.Data) == 0 {
-			response.Data, _ = base64.StdEncoding.DecodeString(im.Data)
-			response.Type = "image"
-			response.MediaType = im.MimeType
-		} else if limits.Store != nil {
-			ref, e := limits.Store.Put(ctx, "data:"+im.MimeType+";base64,"+im.Data)
-			if e != nil {
-				return ToolResponse{}, e
-			}
-			response.Content += "\nImage: " + ref
+	if len(result.Images) != 0 {
+		if err := attachScriptImages(&response, &meta, result.Images, offsets); err != nil {
+			return ToolResponse{}, err
 		}
 	}
 	// Keep the original output available to the host even when the model
 	// receives only a page. Reuse the immutable copy created for read_output.
-	if meta.OutputRef == "" && limits.Store != nil && len(response.Content) > limits.OutputBytes {
-		meta.OutputBytes = int64(len(response.Content))
-		response = PageToolResult(context.WithoutCancel(ctx), response)
-		meta.OutputRef = response.OriginalOutput.Ref
-		meta.OutputIncomplete = meta.OutputRef == ""
+	if limits.Store != nil && len(response.Content) > limits.OutputBytes {
+		meta.ImageOffsets = pageImageOffsets(response.Content, meta.ImageOffsets, limits.OutputBytes)
+		if meta.OutputRef == "" {
+			meta.OutputBytes = int64(len(response.Content))
+			response = PageToolResult(context.WithoutCancel(ctx), response)
+			meta.OutputRef = response.OriginalOutput.Ref
+			meta.OutputIncomplete = meta.OutputRef == ""
+		}
 	}
 	return model.WithResponseMetadata(response, meta), nil
+}
+
+func attachScriptImages(response *ToolResponse, meta *ScriptMetadata, images []codemode.Image, offsets []int) error {
+	segments := model.SplitImageText(response.Content, offsets, len(images))
+	var text strings.Builder
+	text.Grow(len(response.Content))
+	for i, im := range images {
+		text.WriteString(segments[i])
+		if im.Reference != "" {
+			meta.Images = append(meta.Images, im.Reference)
+			meta.ImageOffsets = append(meta.ImageOffsets, text.Len())
+			continue
+		}
+		data, err := base64.StdEncoding.DecodeString(im.Data)
+		if err != nil {
+			return fmt.Errorf("decode script image: %w", err)
+		}
+		if len(response.Data) == 0 {
+			response.Data = data
+			response.Type = "image"
+			response.MediaType = im.MimeType
+		} else {
+			response.AdditionalImages = append(response.AdditionalImages, model.FilePart{Data: data, MediaType: im.MimeType})
+		}
+		if im.Note != "" && !strings.Contains(response.Content, im.Note) {
+			if text.Len() > 0 && !strings.HasSuffix(text.String(), "\n") {
+				text.WriteByte('\n')
+			}
+			if len(images) > 1 {
+				fmt.Fprintf(&text, "Image %d: ", i+1)
+			}
+			text.WriteString(im.Note)
+			if next := segments[i+1]; next != "" && !strings.HasPrefix(next, "\n") {
+				text.WriteByte('\n')
+			}
+		}
+		response.ImageOffsets = append(response.ImageOffsets, text.Len())
+		meta.InlineIndices = append(meta.InlineIndices, i)
+		meta.ImageOffsets = append(meta.ImageOffsets, text.Len())
+	}
+	text.WriteString(segments[len(images)])
+	response.Content = text.String()
+	if len(meta.Images) == 0 {
+		meta.InlineIndices, meta.ImageOffsets = nil, nil
+	}
+	return nil
 }
 
 // NestedMessages is for host observers. Nested calls never enter provider history.
