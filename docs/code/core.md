@@ -84,9 +84,13 @@ Use `Generate` for one result or `Stream` for incremental callbacks. `PrepareSte
 | Create or reopen | `core.NewSession` or `core.OpenSession` with a store |
 | Run work | `Session.Start`, then `Run.Wait` or `Run.Cancel` |
 | Deliver input | `Run.Steer` for the current run, `Run.FollowUp` for subsequent work |
+| Read pending submissions and inputs returned by Stop | `Session.InputQueue()` |
+| Withdraw an input or claim a returned draft | `Session.Withdraw(ctx, id, version)` |
 | Replay events | `Session.NextEvent` from a sequence number. An expired cursor returns `GapError` with the earliest available sequence. |
 
 Sessions start in memory. Supply `core.Blobs` for file persistence. The examples write checkpoints through a confined local filesystem. A shared store detects version conflicts. Provide mutual exclusion in the store for cross-process access. Treat IDs as opaque. New IDs from `clara/pkg/util/id` use TypeID with a 26-character UUIDv7 suffix. Older sessions keep their IDs.
+
+A session gives each queued input a stable ID and sequence. Queue mutations advance the queue version. The next tool boundary consumes all steering in order. At a final answer, remaining submissions share one new turn ID in their original order. A successful checkpoint emits `input.delivered` with the submitted IDs. A stale withdrawal fails with `errs.ErrConflict`. `Run.Cancel` returns undelivered inputs to `InputQueue().Returned`. Interrupted sessions keep pending inputs separate from history until the next submission or script resume.
 
 ### Question tools
 

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"clara/pkg/model"
@@ -50,17 +51,31 @@ func OpenSession(ctx context.Context, engine Agent, store Store, sessionID strin
 		return nil, err
 	}
 	s := &Session{engine: engine, store: store, state: state, changed: make(chan struct{})}
+	// Assign stable IDs once to pre-versioned queues before allowing a withdrawal.
+	upgraded := false
+	for i, input := range s.state.Queued {
+		if input.ID == "" {
+			s.state.QueueVersion++
+			input.ID = id.New("input")
+			input.Sequence = s.state.QueueVersion
+			input.FollowUp = input.Message.Metadata != nil && input.Message.Metadata.Kind == "followup"
+			s.state.Queued[i] = input
+			upgraded = true
+		}
+	}
 	for _, event := range state.Events {
 		s.sequence = event.Sequence
 		s.eventBytes += len(event.Data)
 	}
 	if state.ActiveRun != "" && len(state.Script) == 0 {
 		s.resolvePending()
-		s.takeInputs(true)
 		if err := s.emitLocked("run.cancelled", map[string]string{"reason": "recovered interrupted run"}); err != nil {
 			return nil, err
 		}
 		s.state.ActiveRun = ""
+		upgraded = true
+	}
+	if upgraded {
 		if err := s.saveLocked(ctx); err != nil {
 			return nil, err
 		}
@@ -98,6 +113,7 @@ type Run struct {
 	ctx     context.Context
 	capture func(context.Context, model.Message) (json.RawMessage, error)
 	sealed  bool
+	stopped atomic.Bool
 	result  *AgentResult
 	err     error
 }
@@ -111,7 +127,10 @@ func (r *Run) Wait(ctx context.Context) (*AgentResult, error) {
 	}
 }
 
-func (r *Run) Cancel()                              { r.cancel() }
+func (r *Run) Cancel() {
+	r.stopped.Store(true)
+	r.cancel()
+}
 func (r *Run) Steer(message model.Message) error    { return r.queue(message, false) }
 func (r *Run) FollowUp(message model.Message) error { return r.queue(message, true) }
 
@@ -145,7 +164,7 @@ func (r *Run) queue(message model.Message, follow bool) error {
 		metadata.PlanMode = new(*message.Metadata.PlanMode)
 	}
 	if follow {
-		metadata.Kind, metadata.TurnID = "followup", id.New("turn")
+		metadata.Kind, metadata.TurnID = "followup", ""
 	}
 	message.Metadata = metadata
 	data, err := r.sample(message)
@@ -155,18 +174,17 @@ func (r *Run) queue(message model.Message, follow bool) error {
 	s := r.session
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if r.sealed || s.active != r {
+	if r.sealed || s.active != r || r.ctx.Err() != nil {
 		return errs.ErrConflict
 	}
-	if len(s.state.Queued) >= 32 {
-		return errs.New(errs.CodeLimit, "turn input queue is full")
-	}
-	previous := s.state.Queued
-	s.state.Queued = append(previous, QueuedInput{Message: message, Data: data, PlanMode: metadata.PlanMode})
+	previous := s.state
+	s.state.QueueVersion++
+	input := QueuedInput{ID: id.New("input"), Sequence: s.state.QueueVersion, FollowUp: follow, Message: message, Data: data, PlanMode: metadata.PlanMode}
+	s.state.Queued = append(previous.Queued, input)
 	persist, cancel := context.WithTimeout(context.WithoutCancel(r.ctx), 10*time.Second)
 	defer cancel()
 	if err := s.saveLocked(persist); err != nil {
-		s.state.Queued = previous
+		s.state = previous
 		return err
 	}
 	select {
@@ -188,23 +206,40 @@ func (s *Session) appendInput(input QueuedInput) {
 	s.state.Messages = append(s.state.Messages, input.Message)
 }
 
-// Steering precedes follow-ups, even when both queues drain in the same step.
-func (s *Session) takeInputs(idle bool) {
-	var follow []QueuedInput
+// At a tool boundary only steering is eligible. At a final boundary the
+// entire remaining queue becomes one new turn in its original order.
+func (s *Session) takeInputs(idle bool) []string {
+	var kept []QueuedInput
+	var ids []string
+	var turn string
 	for _, input := range s.state.Queued {
-		if input.Message.Metadata != nil && input.Message.Metadata.Kind == "followup" {
-			follow = append(follow, input)
-		} else {
-			s.appendInput(input)
+		if input.FollowUp && !idle {
+			kept = append(kept, input)
+			continue
 		}
-	}
-	if idle {
-		for _, input := range follow {
-			s.appendInput(input)
+		var meta model.MessageMetadata
+		if input.Message.Metadata != nil {
+			meta = *input.Message.Metadata
 		}
-		follow = nil
+		meta.SubmissionID, meta.SubmissionMode = input.ID, "steer"
+		if input.FollowUp {
+			meta.SubmissionMode = "followup"
+		}
+		if idle {
+			if turn == "" {
+				turn = id.New("turn")
+			}
+			meta.Kind, meta.TurnID = "followup", turn
+		}
+		input.Message.Metadata = &meta
+		s.appendInput(input)
+		ids = append(ids, input.ID)
 	}
-	s.state.Queued = follow
+	if len(ids) > 0 {
+		s.state.QueueVersion++
+		s.state.Queued = kept
+	}
+	return ids
 }
 
 func (r *Run) drain(items []model.Message, idle bool) ([]model.Message, error) {
@@ -223,11 +258,14 @@ func (r *Run) drain(items []model.Message, idle bool) ([]model.Message, error) {
 	s := r.session
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if r.ctx.Err() != nil {
+		return nil, r.ctx.Err()
+	}
 	previous := s.state
 	for _, input := range inputs {
 		s.appendInput(input)
 	}
-	s.takeInputs(idle)
+	ids := s.takeInputs(idle)
 	drained := s.state.Messages[len(previous.Messages):]
 	if len(drained) == 0 {
 		if idle {
@@ -237,7 +275,13 @@ func (r *Run) drain(items []model.Message, idle bool) ([]model.Message, error) {
 	}
 	persist, cancel := context.WithTimeout(context.WithoutCancel(r.ctx), 10*time.Second)
 	defer cancel()
-	if err := s.saveLocked(persist); err != nil {
+	var err error
+	if len(ids) > 0 {
+		err = s.checkpointEventLocked(persist, "input.delivered", ids)
+	} else {
+		err = s.saveLocked(persist)
+	}
+	if err != nil {
 		s.state = previous
 		return nil, err
 	}
@@ -297,16 +341,17 @@ func (s *Session) Start(ctx context.Context, call AgentStreamCall) (*Run, error)
 	if s.active != nil {
 		return nil, errs.ErrBusy
 	}
-	call.Messages = append(slices.Clone(s.state.Messages), input...)
 	previous := s.state
+	s.takeInputs(true)
+	call.Messages = append(slices.Clone(s.state.Messages), input...)
 	if data != nil {
-		s.state.Inputs = append(s.state.Inputs, InputSnapshot{At: len(previous.Messages) + at, Data: data})
+		s.state.Inputs = append(s.state.Inputs, InputSnapshot{At: len(s.state.Messages) + at, Data: data})
 	}
 	s.state.Messages = slices.Clone(call.Messages)
 	runCtx, cancel := context.WithCancel(ctx)
 	run.cancel, run.ctx = cancel, runCtx
 	s.state.ActiveRun = run.ID
-	if err := s.checkpointEventLocked(ctx, "run.started", input); err != nil {
+	if err := s.checkpointEventLocked(ctx, "run.started", s.state.Messages[len(previous.Messages):]); err != nil {
 		cancel()
 		s.state = previous
 		return nil, err
@@ -433,11 +478,11 @@ func (s *Session) execute(ctx context.Context, run *Run, call AgentStreamCall) {
 	var queueErr error
 	drain := func(idle bool) []model.Message {
 		var items []model.Message
-		if idle && hostFollow != nil {
-			items = hostFollow()
-		}
-		if !idle && hostSteer != nil {
+		if hostSteer != nil {
 			items = hostSteer()
+		}
+		if idle && hostFollow != nil {
+			items = append(items, hostFollow()...)
 		}
 		if queueErr != nil {
 			return nil
@@ -468,6 +513,7 @@ func (s *Session) execute(ctx context.Context, run *Run, call AgentStreamCall) {
 		return drain(false)
 	}
 	call.FollowUp = func() []model.Message { return drain(true) }
+	call.followUpDrainsSteering = true
 	hostChunk, hostDelivery := call.OnChunk, call.deliveredChunk
 	call.chunkDelivery = func(part model.StreamPart) chunkDelivery {
 		delivery := hostDelivery(part)
@@ -571,7 +617,11 @@ func (s *Session) execute(ctx context.Context, run *Run, call AgentStreamCall) {
 	run.sealed = true
 	s.state.Script = nil
 	s.resolvePending()
-	s.takeInputs(true)
+	if run.stopped.Load() && len(s.state.Queued) > 0 {
+		s.state.Returned = append(s.state.Returned, s.state.Queued...)
+		s.state.Queued = nil
+		s.state.QueueVersion++
+	}
 	kind, detail := "run.completed", ""
 	if err != nil {
 		kind, detail = "run.failed", err.Error()
@@ -750,7 +800,7 @@ func (s *Session) Close(ctx context.Context) error {
 	if run == nil {
 		return nil
 	}
-	run.Cancel()
+	run.cancel()
 	_, err := run.Wait(ctx)
 	if errors.Is(err, context.Canceled) && ctx.Err() == nil {
 		return nil

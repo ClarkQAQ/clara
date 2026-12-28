@@ -58,7 +58,9 @@ type Message struct {
 
 // MessageMetadata describes transcript boundaries without changing provider wire formats.
 type MessageMetadata struct {
-	Subagents map[string][]byte `json:"subagents,omitempty"`
+	SubmissionID   string            `json:"submission_id,omitempty"`
+	SubmissionMode string            `json:"submission_mode,omitempty"`
+	Subagents      map[string][]byte `json:"subagents,omitempty"`
 	// ScriptState keeps the JS property order intact through storage codecs.
 	ScriptState []byte `json:"script_state,omitempty"`
 	// DispatchMessageID identifies the assignment boundary in a worker checkpoint.

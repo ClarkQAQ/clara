@@ -339,8 +339,12 @@ type AgentStreamCall struct {
 
 	// CaptureInput samples host context when a Session accepts a user input.
 	CaptureInput func(context.Context, Message) (json.RawMessage, error)
-	Steer        func() []Message
-	FollowUp     func() []Message
+	// Steer is polled before each step and once more before the agent finishes.
+	Steer func() []Message
+	// FollowUp supplies additional messages at a final answer boundary.
+	FollowUp func() []Message
+	// A Session drains both queues atomically to preserve submission order.
+	followUpDrainsSteering bool
 
 	// Agent-level callbacks
 	OnAgentStart    OnAgentStartFunc      // Called when agent starts
@@ -1051,7 +1055,7 @@ func (a *agent) run(ctx context.Context, opts AgentStreamCall, generate bool) (f
 		}
 		if !result.ShouldContinue {
 			var next []Message
-			if opts.Steer != nil {
+			if opts.Steer != nil && !opts.followUpDrainsSteering {
 				next = append(next, opts.Steer()...)
 			}
 			if opts.FollowUp != nil {

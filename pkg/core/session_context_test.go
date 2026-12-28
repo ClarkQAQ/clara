@@ -223,20 +223,17 @@ func TestAcceptedInputSnapshotsSurviveInterruptionInDeliveryOrder(t *testing.T) 
 	}
 	defer restored.Close(ctx)
 	history, _, inputs := restored.PromptSnapshotWithInputs()
-	if len(history) != 6 || history[3].Role != model.MessageRoleTool || history[4].Metadata.Kind != "steering" || history[5].Metadata.Kind != "followup" {
-		t.Fatalf("recovery broke tool pairing or input order: %+v", history)
+	if len(history) != 4 || history[3].Role != model.MessageRoleTool || len(inputs) != 1 {
+		t.Fatal("recovery broke tool pairing or prematurely delivered a pending input")
 	}
-	if mode := history[4].Metadata.PlanMode; mode == nil || !*mode {
-		t.Fatal("queued mode was lost during recovery")
+	q := restored.InputQueue()
+	if len(q.Pending) != 2 || q.Pending[0].ID != saved.Queued[0].ID || q.Pending[1].ID != saved.Queued[1].ID || q.Pending[1].PlanMode == nil || !*q.Pending[1].PlanMode {
+		t.Fatalf("lost pending input identity or mode: %+v", q)
 	}
-	if len(inputs) != 3 || inputs[1].At != 4 || inputs[2].At != 5 || string(inputs[1].Data) != `"steer"` || string(inputs[2].Data) != `"follow"` {
-		t.Fatalf("snapshots lost their input positions: %+v", inputs)
-	}
-	inputs[1].Data[0] = 'x'
 	call.Messages = nil
 	call.Prompt = "next"
 	call.PrepareStep = func(ctx context.Context, step core.PrepareStepFunctionOptions) (context.Context, core.PrepareStepResult, error) {
-		if len(step.Inputs) != 4 || string(step.Inputs[1].Data) != `"steer"` || step.Inputs[3].At != 6 {
+		if len(step.Inputs) != 4 || string(step.Inputs[1].Data) != `"follow"` || string(step.Inputs[2].Data) != `"steer"` || step.Inputs[3].At != 6 {
 			return ctx, core.PrepareStepResult{}, errors.New("recovered input snapshots missing or mutable")
 		}
 		return ctx, core.PrepareStepResult{ContextState: json.RawMessage(`{"ready":true}`)}, nil
@@ -286,5 +283,56 @@ func TestRejectedQueueCheckpointDoesNotDeliverInput(t *testing.T) {
 		if m.Role == model.MessageRoleUser {
 			t.Fatal("unsaved input entered the history")
 		}
+	}
+}
+
+func TestFinalBoundaryPollsEachInputCallbackOnce(t *testing.T) {
+	for _, mode := range []string{"stream", "session"} {
+		t.Run(mode, func(t *testing.T) {
+			ctx := t.Context()
+			m := &checkpointModel{}
+			engine := core.NewAgent(m)
+			var polled []string
+			poll := func(kind string) func() []model.Message {
+				sent := false
+				return func() []model.Message {
+					polled = append(polled, kind)
+					if m.calls.Load() == 1 && !sent {
+						sent = true
+						return []model.Message{model.NewUserMessage(kind)}
+					}
+					return nil
+				}
+			}
+			call := core.AgentStreamCall{Prompt: "start", Steer: poll("steer"), FollowUp: poll("follow")}
+			var result *core.AgentResult
+			var err error
+			if mode == "stream" {
+				result, err = engine.Stream(ctx, call)
+			} else {
+				session, e := core.NewSession(ctx, engine, core.NewMemoryStore())
+				if e != nil {
+					t.Fatal(e)
+				}
+				defer session.Close(ctx)
+				run, e := session.Start(ctx, call)
+				if e != nil {
+					t.Fatal(e)
+				}
+				result, err = run.Wait(ctx)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			var users []string
+			for _, m := range result.Messages {
+				if m.Role == model.MessageRoleUser {
+					users = append(users, m.Content[0].(model.TextPart).Text)
+				}
+			}
+			if strings.Join(users, " ") != "start steer follow" || strings.Join(polled, " ") != "steer steer follow steer steer follow" {
+				t.Fatalf("users %q, callbacks %q", users, polled)
+			}
+		})
 	}
 }

@@ -24,7 +24,10 @@ type InputSnapshot struct {
 
 // QueuedInput retains a steering message or follow-up before its transcript position is known.
 type QueuedInput struct {
-	Message model.Message
+	ID       string
+	Sequence uint64
+	FollowUp bool
+	Message  model.Message
 	// Mode belongs to the delivered input, not to serialized model messages.
 	PlanMode *bool           `json:",omitempty"`
 	Data     json.RawMessage `json:",omitempty"`
@@ -32,16 +35,18 @@ type QueuedInput struct {
 
 type State struct {
 	// Keep the journal opaque to codecs that rewrite JSON object order.
-	Script    []byte `json:",omitempty"`
-	ID        string
-	Revision  uint64
-	Messages  []model.Message
-	Events    []Event
-	Pending   []Pending
-	Staged    []model.Message
-	ActiveRun string
-	Queued    []QueuedInput   `json:",omitempty"`
-	Inputs    []InputSnapshot `json:",omitempty"`
+	Script       []byte `json:",omitempty"`
+	ID           string
+	Revision     uint64
+	Messages     []model.Message
+	Events       []Event
+	Pending      []Pending
+	Staged       []model.Message
+	ActiveRun    string
+	QueueVersion uint64          `json:",omitempty"`
+	Returned     []QueuedInput   `json:",omitempty"`
+	Queued       []QueuedInput   `json:",omitempty"`
+	Inputs       []InputSnapshot `json:",omitempty"`
 	// ContextState is optional host-owned model-window state, separate from Messages.
 	ContextState json.RawMessage `json:",omitempty"`
 }
