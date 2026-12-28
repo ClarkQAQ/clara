@@ -29,14 +29,18 @@ func TestTurnRuntimeSnapshot(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	set(core.Ultra)
-	submitTest(t, s, chat.ID, "ULTRA_TEAM_TEST", "steer")
+	set(core.Swarm)
+	submitTest(t, s, chat.ID, "SWARM_TEAM_TEST", "steer")
 	set(core.Persistent)
-	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "ULTRA_TEAM_TEST", Mode: "queue", RequestID: "persistent-team"}); err != nil {
+	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "SWARM_TEAM_TEST", Mode: "queue", RequestID: "persistent-team"}); err != nil {
+		t.Fatal(err)
+	}
+	set(core.Swarm)
+	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "SWARM_TEAM_TEST", Mode: "queue", RequestID: "second-swarm-team"}); err != nil {
 		t.Fatal(err)
 	}
 	set("")
-	for _, mode := range []string{core.Ultra, core.Persistent} {
+	for _, mode := range []string{core.Swarm, core.Persistent, core.Swarm} {
 		if err := s.promoteQueues(ctx); err != nil {
 			t.Fatal(err)
 		}
@@ -56,7 +60,7 @@ func TestTurnRuntimeSnapshot(t *testing.T) {
 			t.Fatal(err)
 		}
 		workers := 0
-		sent, output, verified := false, false, false
+		sent, output, reported, verified := false, false, false, false
 		for _, row := range events {
 			var e tool.TaskEvent
 			if err := json.Unmarshal([]byte(row.Body), &e); err != nil {
@@ -65,6 +69,9 @@ func TestTurnRuntimeSnapshot(t *testing.T) {
 			if e.Role == "verifier" {
 				if mode != core.Persistent || workers != 3 {
 					t.Fatalf("%s started verification after %d workers", mode, workers)
+				}
+				if e.Kind == "tool" && e.Tool == "codemode" && strings.Contains(e.Text, "tools.report_verification(") {
+					reported = true
 				}
 				verified = verified || e.Kind == "completed"
 				continue
@@ -75,8 +82,8 @@ func TestTurnRuntimeSnapshot(t *testing.T) {
 				workers++
 			}
 		}
-		if workers != 3 || !sent || !output || verified != (mode == core.Persistent) {
-			t.Fatalf("%s: workers=%d, message=%t, output=%t, verified=%t", mode, workers, sent, output, verified)
+		if workers != 3 || !sent || !output || reported != (mode == core.Persistent) || verified != reported {
+			t.Fatalf("%s: workers=%d, message=%t, output=%t, reported=%t, verified=%t", mode, workers, sent, output, reported, verified)
 		}
 	}
 }
@@ -96,27 +103,46 @@ func TestPersistentRevisionAndSleep(t *testing.T) {
 	j := nextJob(t, s, chat.ID)
 	s.Model = &capturedPromptModel{reply: func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
 		policy := promptLayerText(call, model.MessageRoleDeveloper)
-		if promptTool(call, "report_verification") {
-			if strings.Contains(policy, `name="ultra"`) || strings.Contains(policy, `name="persistent"`) {
+		effort := call.ProviderOptions.ReasoningEffort
+		if step == 2 || step == 5 {
+			if effort != nil {
+				t.Errorf("verifier request %d overrode default effort with %q", step, *effort)
+			}
+			checkDirectTools(t, call, "bash", "codemode", "read")
+			if !promptTool(call, "report_verification") || promptTool(call, "handoff") {
+				t.Error("verifier needs a script-only verdict tool and no handoff")
+			}
+			requirePromptText(t, policy, "Independently verify", "<codemode>", "tools.pwd(")
+			requirePromptText(t, promptLayerText(call, model.MessageRoleUser), "tools.report_verification(")
+			if strings.Contains(policy, "Active workflows:") {
 				t.Error("verifier inherited the parent workflows")
 			}
 		} else {
-			requirePromptText(t, policy, "Active workflows: ultra, persistent")
+			if effort == nil || *effort != "high" {
+				t.Errorf("main request %d did not use maximum effort: %v", step, effort)
+			}
+			requirePromptText(t, policy, "Active workflows: swarm, persistent")
+			if promptTool(call, "report_verification") {
+				t.Error("parent received the verifier's verdict tool")
+			}
 		}
 		switch step {
 		case 1:
 			return residentTextStream("unverified answer"), nil
 		case 2:
-			return residentTextStream(`{"status":"needs_work","evidence":"test the edge case"}`), nil
+			input, _ := json.Marshal(map[string]string{"code": `const schema = JSON.stringify(await api("report_verification"))
+if (!schema.includes("delay_ms") || !schema.includes("evidence")) throw new Error("missing verdict contract")
+return await tools.report_verification({status:"needs_work", evidence:"test the edge case"})`})
+			return webFixtureCall("codemode", string(input)), nil
 		case 3:
 			if !strings.Contains(promptJSON(call.Prompt), "test the edge case") {
 				t.Error("feedback missing")
 			}
-			return residentPartsStream(model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "wait", ToolCallName: "sleep", ToolCallInput: `{"duration_ms":50000,"reason":"test"}`}, model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls}), nil
+			return residentPartsStream(fixtureToolCall("wait", "sleep", `{"duration_ms":50000,"reason":"test"}`), model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls}), nil
 		case 4:
 			return residentTextStream("verified answer"), nil
 		case 5:
-			return residentPartsStream(model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "report", ToolCallName: "report_verification", ToolCallInput: `{"status":"passed","evidence":"verified"}`}, model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls}), nil
+			return webFixtureCall("report_verification", `{"status":"passed","evidence":"verified"}`), nil
 		default:
 			return nil, context.Canceled
 		}
@@ -195,10 +221,10 @@ func TestTaskThreadHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = s.SetPresentation(ctx, "one", chat.ID, Presentation{RuntimeMode: new(core.Ultra)}); err != nil {
+	if _, err = s.SetPresentation(ctx, "one", chat.ID, Presentation{RuntimeMode: new(core.Swarm)}); err != nil {
 		t.Fatal(err)
 	}
-	submitTest(t, s, chat.ID, "ULTRA_THREAD_TEST", "steer")
+	submitTest(t, s, chat.ID, "SWARM_THREAD_TEST", "steer")
 	j := nextJob(t, s, chat.ID)
 	if err = s.run(ctx, j); err != nil {
 		t.Fatal(err)
@@ -221,7 +247,7 @@ func TestTaskThreadHistory(t *testing.T) {
 		if id == "" {
 			id = e.ID
 		}
-		if e.ID != id || e.Name != "Client" || e.Model != "demo" || e.At == 0 || e.RuntimeMode != core.Ultra {
+		if e.ID != id || e.Name != "Client" || e.Model != "demo" || e.At == 0 || e.RuntimeMode != core.Swarm {
 			t.Fatalf("incorrect metadata: %+v", e)
 		}
 		if row.Kind == "team" {

@@ -16,9 +16,13 @@ import (
 
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/auditsetting"
+	"clara/ent/cloud/conversation"
 	"clara/ent/cloud/installation"
 	"clara/ent/cloud/requestsetting"
+	"clara/ent/cloud/run"
 	_ "clara/ent/cloud/runtime"
+	"clara/ent/cloud/submission"
+	"clara/pkg/core"
 
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
@@ -246,8 +250,22 @@ func connect(root, databaseURL string, initialize bool) (string, *sql.DB, error)
 
 func (s *Store) Dialect() string { return s.dialect }
 
+func migrateSwarmMode(ctx context.Context, tx *ent.Tx) error {
+	const previous = "ultra"
+	if err := tx.Conversation.Update().Where(conversation.RuntimeModeEQ(previous)).SetRuntimeMode(core.Swarm).Exec(ctx); err != nil {
+		return err
+	}
+	if err := tx.Submission.Update().Where(submission.RuntimeModeEQ(previous)).SetRuntimeMode(core.Swarm).Exec(ctx); err != nil {
+		return err
+	}
+	return tx.Run.Update().Where(run.RuntimeModeEQ(previous)).SetRuntimeMode(core.Swarm).Exec(ctx)
+}
+
 func (s *Store) seed(ctx context.Context) error {
 	return s.Write(ctx, func(tx *ent.Tx) error {
+		if err := migrateSwarmMode(ctx, tx); err != nil {
+			return fmt.Errorf("migrate swarm reasoning selections: %w", err)
+		}
 		if err := tx.Installation.Create().SetID(installationID).OnConflictColumns(installation.FieldID).Ignore().Exec(ctx); err != nil {
 			return err
 		}

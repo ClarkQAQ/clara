@@ -125,26 +125,23 @@ func TestTaskModelSelection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, mode := range []string{"", core.Ultra, core.Persistent} {
+	for _, mode := range []string{"", core.Swarm, core.Persistent} {
 		j := job{account: "one", runtimeMode: mode, effort: "medium"}
-		for _, tc := range []struct{ alias, effort, wantAlias, standard, enhanced string }{
-			{"", "", "parent", "medium", "high"},
-			{"", "low", "parent", "low", "low"},
-			{"child", "", "child", "", "max"},
-			{"child", "none", "child", "none", "none"},
-			{"plain", "", "plain", "", ""},
-			{"parent", "", "parent", "", "high"},
+		for _, tc := range []struct{ alias, effort, wantAlias, wantEffort string }{
+			{"", "", "parent", "medium"},
+			{"", "low", "parent", "low"},
+			{"child", "", "child", ""},
+			{"child", "none", "child", "none"},
+			{"child", "max", "child", "max"},
+			{"plain", "", "plain", ""},
+			{"parent", "", "parent", ""},
 		} {
-			want := tc.standard
-			if mode != "" {
-				want = tc.enhanced
-			}
 			language, effort, err := s.selectTaskModel(ctx, j, parent, tool.TaskSpec{Model: tc.alias, Reasoning: tc.effort})
 			if err != nil {
 				t.Fatal(err)
 			}
-			if language.Model() != tc.wantAlias || effort != want {
-				t.Errorf("mode %q, requested %q/%q, got %q/%q, want %q/%q", mode, tc.alias, tc.effort, language.Model(), effort, tc.wantAlias, want)
+			if language.Model() != tc.wantAlias || effort != tc.wantEffort {
+				t.Errorf("mode %q, requested %q/%q, got %q/%q, want %q/%q", mode, tc.alias, tc.effort, language.Model(), effort, tc.wantAlias, tc.wantEffort)
 			}
 		}
 	}
@@ -160,22 +157,23 @@ func TestTaskOverrideRefreshesSameModelCapabilities(t *testing.T) {
 	s := testService(t)
 	parent := &taskModelFixture{entry: relay.Model{ID: "main", Efforts: []string{"high"}}}
 	useModelCatalog(t, s, relay.Model{ID: "main", InternalEnabled: true, Efforts: []string{"low", "high", "max"}})
-	j := job{account: "one", runtimeMode: core.Ultra}
+	j := job{account: "one", runtimeMode: core.Swarm, effort: "high"}
 	for _, tc := range []struct {
-		spec tool.TaskSpec
-		want string
+		spec   tool.TaskSpec
+		want   string
+		levels []string
 	}{
-		{tool.TaskSpec{}, "high"},
-		{tool.TaskSpec{Model: "main"}, "max"},
-		{tool.TaskSpec{Reasoning: "low"}, "low"},
+		{tool.TaskSpec{}, "high", []string{"high"}},
+		{tool.TaskSpec{Model: "main"}, "", []string{"low", "high", "max"}},
+		{tool.TaskSpec{Reasoning: "low"}, "low", []string{"low", "high", "max"}},
 	} {
 		language, effort, err := s.selectTaskModel(t.Context(), j, parent, tc.spec)
 		if err != nil {
 			t.Fatal(err)
 		}
 		levels := language.(interface{ ReasoningLevels() []string }).ReasoningLevels()
-		if effort != tc.want || !slices.Contains(levels, effort) {
-			t.Errorf("got %q with levels %v, want support for %q", effort, levels, tc.want)
+		if effort != tc.want || !slices.Equal(levels, tc.levels) {
+			t.Errorf("got %q with levels %v, want %q with levels %v", effort, levels, tc.want, tc.levels)
 		}
 	}
 }
@@ -198,10 +196,8 @@ func TestParallelTaskModelsAndFollowup(t *testing.T) {
 			}), nil
 		case 2:
 			return residentPartsStream(
-				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "lookup", ToolCallName: "spawn_agent",
-					ToolCallInput: `{"task_name":"lookup","role":"researcher","message":"Look up the data.","model":"fast","reasoning":"low"}`},
-				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "review", ToolCallName: "spawn_agent",
-					ToolCallInput: `{"task_name":"audit","role":"reviewer","message":"Audit the report.","model":"review"}`},
+				fixtureToolCall("lookup", "spawn_agent", `{"task_name":"lookup","role":"researcher","message":"Look up the data.","model":"fast","reasoning":"low"}`),
+				fixtureToolCall("review", "spawn_agent", `{"task_name":"audit","role":"reviewer","message":"Audit the report.","model":"review","reasoning":"max"}`),
 				model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
 			), nil
 		case 3:
@@ -226,7 +222,7 @@ func TestParallelTaskModelsAndFollowup(t *testing.T) {
 		}
 	}
 	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{
-		Text: "Delegate two checks", Selection: &ModelSelection{Alias: "parent", RuntimeMode: core.Ultra},
+		Text: "Delegate two checks", Selection: &ModelSelection{Alias: "parent", RuntimeMode: core.Swarm},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -331,7 +327,7 @@ func TestListModelsForMainAgentsOnly(t *testing.T) {
 					t.Fatalf("unexpected catalog visibility on request %d", i)
 				}
 			}
-			requirePromptText(t, requireDeveloperPrefix(t, capture.calls[0]), "consult list_models only when needed", "Explicit reasoning takes precedence")
+			requirePromptText(t, requireDeveloperPrefix(t, capture.calls[0]), "await tools.list_models({})", "Set reasoning per task", "Omit model and reasoning to inherit")
 			requirePromptText(t, memoryToolResult(t, capture.calls[1], "list_models"), `"alias":"demo"`, `"level":"low"`)
 			if effort := capture.calls[2].ProviderOptions.ReasoningEffort; effort == nil || *effort != "low" {
 				t.Fatalf("child did not receive requested reasoning level: %v", effort)

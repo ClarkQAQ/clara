@@ -99,6 +99,9 @@ func (s *Service) inspectContext(ctx context.Context, account, conversation stri
 
 	explicitChoice := choice != nil && !inspection.Active
 	if explicitChoice {
+		if !validRuntime(choice.RuntimeMode, j.kind == "clara") {
+			return ContextInspection{}, ErrInvalid
+		}
 		j.modelAlias, j.effort, j.runtimeMode = choice.Alias, choice.Effort, choice.RuntimeMode
 	}
 	language, err := s.inspectionModel(ctx, &j, explicitChoice)

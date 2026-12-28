@@ -13,6 +13,7 @@ import (
 	"clara/ent/cloud/submission"
 	"clara/ent/cloud/turninput"
 	"clara/internal/relay"
+	"clara/pkg/core"
 	"clara/pkg/model"
 )
 
@@ -129,8 +130,11 @@ func TestContinueTurnResumesLegacyCheckpoint(t *testing.T) {
 	if err := s.ContinueTurn(ctx, "one", chat.ID, turn, sequence+1, nil); !errors.Is(err, ErrStaleContinue) {
 		t.Fatalf("wrong failure sequence accepted: %v", err)
 	}
-	if err := s.ContinueTurn(ctx, "one", chat.ID, turn, sequence, nil); err != nil {
+	if err := s.ContinueTurn(ctx, "one", chat.ID, turn, sequence, &ModelSelection{RuntimeMode: core.Swarm}); err != nil {
 		t.Fatal(err)
+	}
+	if resumed := nextJob(t, s, chat.ID); resumed.runtimeMode != core.Swarm {
+		t.Fatalf("continued in %q instead of Swarm", resumed.runtimeMode)
 	}
 	if err := s.ContinueTurn(ctx, "one", chat.ID, turn, sequence, nil); !errors.Is(err, ErrBusy) {
 		t.Fatalf("continued twice: %v", err)

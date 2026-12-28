@@ -186,18 +186,18 @@ func TestLazyProviderScheduling(t *testing.T) {
 
 func TestRemapReinstatesRulesReferencedByAPendingMode(t *testing.T) {
 	modes := []prompt.Mode{prompt.Plan, prompt.Execute, prompt.Plan, prompt.Execute}
-	runtimes := []string{core.Persistent, core.Ultra, core.Persistent, ""}
+	runtimes := []string{core.Persistent, core.Swarm, core.Persistent, ""}
 	var history []model.Message
 	var w prompt.Window
 	for i, mode := range modes {
 		history = append(history, submission("input "+string(mode)))
-		config := prompt.Config{Mode: mode, RuntimeMode: runtimes[i], Tools: []core.AgentTool{namedTool("read"), namedTool("spawn_agent")}}
+		config := prompt.Config{Mode: mode, RuntimeMode: runtimes[i], Tools: []core.AgentTool{namedTool("read"), namedTool("clara__subagent__spawn")}}
 		msg, next, err := w.Prepare(history, prompt.Policy(config))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if strings.Count(windowText(msg), prompt.Default(core.Ultra)) != 1 {
-			t.Fatal("Ultra policy missing or repeated after a runtime switch")
+		if strings.Count(windowText(msg), prompt.Default(core.Swarm)) != 1 {
+			t.Fatal("Swarm policy missing or repeated after a runtime switch")
 		}
 		w = restored(t, next)
 	}
@@ -218,22 +218,22 @@ func TestRemapReinstatesRulesReferencedByAPendingMode(t *testing.T) {
 		strings.Count(text, "# Coding workflow") != 1 || strings.Count(after, "# Plan Mode") != 1 || strings.Index(after, "# Plan Mode") > strings.Index(after, "input plan") {
 		t.Fatal("missing or misplaced workflow in remapped window")
 	}
-	if strings.Count(before, prompt.Default(core.Ultra)) != 1 || strings.Contains(after, prompt.Default(core.Ultra)) ||
+	if strings.Count(before, prompt.Default(core.Swarm)) != 1 || strings.Contains(after, prompt.Default(core.Swarm)) ||
 		strings.Contains(before, prompt.Default(core.Persistent)) || strings.Count(after, prompt.Default(core.Persistent)) != 1 {
-		t.Fatal("remapping lost the shared Ultra policy or restored Persistent at the wrong input")
+		t.Fatal("remapping lost the shared Swarm policy or restored Persistent at the wrong input")
 	}
 	if strings.Count(before, proactiveNotice) != 1 || strings.Count(after, proactiveNotice) != 1 ||
 		strings.Index(after, proactiveNotice) > strings.Index(after, "input plan") {
-		t.Fatal("remapping misplaced the Ultra or Persistent delegation notice")
+		t.Fatal("remapping misplaced the Swarm or Persistent delegation notice")
 	}
 }
 
-func TestUltraReactivationReusesWorkflow(t *testing.T) {
+func TestSwarmReactivationReusesWorkflow(t *testing.T) {
 	var history, previous []model.Message
 	var w prompt.Window
-	config := prompt.Config{Mode: prompt.Execute, Tools: []core.AgentTool{namedTool("spawn_agent")}}
-	for i, runtime := range []string{core.Ultra, core.Ultra, "", core.Ultra} {
-		activated := runtime == core.Ultra && config.RuntimeMode != core.Ultra
+	config := prompt.Config{Mode: prompt.Execute, Tools: []core.AgentTool{namedTool("clara__subagent__spawn")}}
+	for i, runtime := range []string{core.Swarm, core.Swarm, "", core.Swarm} {
+		activated := runtime == core.Swarm && config.RuntimeMode != core.Swarm
 		config.RuntimeMode = runtime
 		history = append(history, submission("continue"))
 		messages, next, err := w.Prepare(history, prompt.Policy(config))
@@ -244,8 +244,8 @@ func TestUltraReactivationReusesWorkflow(t *testing.T) {
 		if strings.Contains(delta, proactiveNotice) != activated {
 			t.Fatalf("unexpected delegation notice at input %d", i)
 		}
-		if strings.Count(windowText(messages), prompt.Default(core.Ultra)) != 1 {
-			t.Fatal("reactivation dropped or repeated the Ultra workflow")
+		if strings.Count(windowText(messages), prompt.Default(core.Swarm)) != 1 {
+			t.Fatal("reactivation dropped or repeated the Swarm workflow")
 		}
 		previous, w = messages, restored(t, next)
 	}
@@ -320,4 +320,200 @@ func BenchmarkWindowModeSwitch(b *testing.B) {
 	b.ReportMetric(float64(report.MatchingTokens), "prefix-tokens")
 	b.ReportMetric(float64(report.AdditionalTokens), "delta-tokens")
 	b.ReportMetric(float64(checkpointSize), "checkpoint-bytes")
+}
+
+func TestUpgradeToolGuidancePreservesUserContent(t *testing.T) {
+	rule := prompt.Fragment{Role: model.MessageRoleUser, Kind: "workspace_instructions", Source: "AGENTS.md", Text: "Keep the old exec_command fixture."}
+	old := []prompt.Fragment{
+		{Role: model.MessageRoleDeveloper, Source: "host", Kind: "permissions_instructions", Text: "Invoke exec_command"},
+		{Role: model.MessageRoleDeveloper, Source: "clara-cloud", Kind: "tool_workflow", Text: "Call write_stdin"},
+		{Role: model.MessageRoleDeveloper, Source: "prompt", Kind: "tasks", Text: "Use spawn_agent"},
+		{Role: model.MessageRoleDeveloper, Source: "prompt", Kind: "mode_workflow", Scope: "hashline", Text: "Anchored file edits"},
+		{Role: model.MessageRoleDeveloper, Source: "prompt", Kind: "collaboration_mode", Lifecycle: "input", Text: "<collaboration_mode>\nCurrent mode: execute. Only the host changes modes. Follow the latest mode and its instructions.\nActive workflows: coding, hashline.\n</collaboration_mode>", Workflows: "coding, hashline"},
+		{Role: model.MessageRoleDeveloper, Source: "clara-cloud", Kind: "memory_updates", Text: "Use read with anchored=true to inspect a relevant match."},
+		rule,
+	}
+	history := []model.Message{model.NewUserMessage("Explain the old write_stdin command.")}
+	_, oldWindow, err := (prompt.Window{}).Prepare(history, old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	current := append(prompt.Policy(prompt.Config{Mode: prompt.Execute, Tools: []core.AgentTool{namedTool("read"), namedTool("edit")}}), rule)
+	inputs := []prompt.InputSnapshot{{At: len(history), Fragments: old}}
+	history = append(history, model.NewUserMessage("Continue"))
+	messages, next, err := restored(t, oldWindow).PrepareInputs(history, current, "", inputs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := windowText(messages)
+	for _, obsolete := range []string{"Invoke exec_command", "Call write_stdin", "Use spawn_agent", "Anchored file edits", "hashline", "anchored=true"} {
+		if strings.Contains(body, obsolete) {
+			t.Errorf("obsolete developer instructions survived: %s", obsolete)
+		}
+	}
+	for _, keep := range []string{rule.Text, "Explain the old write_stdin command.", "Continue", "Current mode: execute", "Batch non-overlapping"} {
+		if strings.Count(body, keep) != 1 {
+			t.Errorf("lost or repeated %q", keep)
+		}
+	}
+	replayed, _, err := restored(t, next).Prepare(history, current)
+	if err != nil || windowText(replayed) != body || old[4].Workflows != "coding, hashline" {
+		t.Fatalf("upgrade changed a prior checkpoint or was not stable: %v", err)
+	}
+}
+
+func TestAddingToolsPreservesToolFreeContext(t *testing.T) {
+	role := prompt.Fragment{Role: model.MessageRoleDeveloper, Kind: "agent_role", Source: "host", Text: "Answer from context."}
+	history := []model.Message{submission("Inspect the supplied evidence.")}
+	first, w, err := (prompt.Window{}).Prepare(history, []prompt.Fragment{role})
+	if err != nil {
+		t.Fatal(err)
+	}
+	history = append(history, submission("Read the project file."))
+	current := prompt.Policy(prompt.Config{Mode: prompt.Execute, Subagent: true, Tools: []core.AgentTool{namedTool("read")}})
+	next, _, err := restored(t, w).Prepare(history, current)
+	if err != nil || !strings.HasPrefix(windowText(next), windowText(first)) || !strings.Contains(windowText(next), "<codemode>") {
+		t.Fatalf("enabling tools rewrote the direct-only step: %v", err)
+	}
+}
+
+func TestCompactPolicyReplacesGeneratedContextOnce(t *testing.T) {
+	cfg := prompt.Config{Mode: prompt.Execute, Tools: []core.AgentTool{namedTool("read")}}
+	const oldText = "<codemode>\nUse codemode to batch independent calls with Promise.allSettled, chain dependent calls and filter large results.\n</codemode>"
+	rule := prompt.Fragment{Role: model.MessageRoleUser, Source: "AGENTS.md", Kind: "workspace_instructions", Lifecycle: "window", Text: oldText}
+	custom := prompt.Fragment{Role: model.MessageRoleDeveloper, Source: "host", Kind: "custom", Lifecycle: "window", Text: "custom contract"}
+	current := append(prompt.Policy(cfg), rule, custom)
+	old := slices.Clone(current)
+	old[0].Text = oldText
+	old = append(old,
+		prompt.Fragment{Role: model.MessageRoleDeveloper, Source: "clara-cloud", Kind: "tool_workflow", Lifecycle: "window", Text: "old workflow"},
+		prompt.Fragment{Role: model.MessageRoleDeveloper, Source: "host", Scope: "current agent", Kind: "permissions_instructions", Lifecycle: "window", Text: "old permissions"},
+	)
+	history := []model.Message{submission("user record")}
+	_, w, err := (prompt.Window{}).Prepare(history, old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	history = append(history, submission("next request"))
+	inputs := []prompt.InputSnapshot{{At: 1, Fragments: old}}
+	first, next, err := restored(t, w).PrepareInputs(history, current, "short base", inputs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := windowText(first)
+	for _, want := range []string{oldText, "custom contract", "user record", "short base", "Use scripts for tools", "Current mode: execute."} {
+		if strings.Count(text, want) != 1 {
+			t.Fatalf("expected one %q in %s", want, text)
+		}
+	}
+	if strings.Contains(text, "old workflow") || strings.Contains(text, "old permissions") || inputs[0].Fragments[0].Text != oldText {
+		t.Fatal("obsolete host policy replayed or input mutated")
+	}
+	again, _, err := restored(t, next).PrepareWithBase(history, current, "short base")
+	if err != nil || !reflect.DeepEqual(first, again) {
+		t.Fatalf("migrated window was not stable: %v", err)
+	}
+}
+
+func TestToolNamespaceRefreshAfterGrantChange(t *testing.T) {
+	cfg := prompt.Config{Mode: prompt.Execute, Tools: []core.AgentTool{namedTool("clara__terminal__open"), namedTool("clara__subagent__spawn")}}
+	const previous = "pi__"
+	const userText = "user recorded " + previous + "example"
+	rule := prompt.Fragment{Role: model.MessageRoleUser, Source: "AGENTS.md", Kind: "workspace_instructions", Lifecycle: "window", Text: "Custom rule\n- " + previous + "example"}
+	old := prompt.Policy(cfg)
+	legacy := strings.NewReplacer("clara__terminal", previous+"terminals__tools", "clara__subagent", previous+"subagents__tools")
+	for i := range old {
+		old[i].Text = legacy.Replace(old[i].Text)
+	}
+	history := []model.Message{submission(userText)}
+	_, w, err := (prompt.Window{}).Prepare(history, append(old, rule))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Tools = cfg.Tools[1:]
+	current := append(prompt.Policy(cfg), rule)
+	history = append(history, submission("next request"))
+	inputs := []prompt.InputSnapshot{{At: 1, Fragments: old}}
+	first, next, err := restored(t, w).PrepareInputs(history, current, "", inputs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := windowText(first)
+	if strings.Count(text, previous) != 2 || !strings.Contains(text, rule.Text) || !strings.Contains(text, userText) ||
+		strings.Contains(text, "clara__terminal") || strings.Count(text, "tools.clara__subagent__spawn") != 1 {
+		t.Fatalf("unexpected tool guidance after namespace refresh: %s", text)
+	}
+	again, _, err := restored(t, next).Prepare(history, current)
+	if err != nil || !reflect.DeepEqual(first, again) {
+		t.Fatalf("repeated tool guidance after reload: %v", err)
+	}
+}
+
+func TestSwarmUpgradesSavedAndQueuedWorkflows(t *testing.T) {
+	cfg := prompt.Config{Mode: prompt.Execute, RuntimeMode: core.Swarm, Tools: []core.AgentTool{namedTool("clara__subagent__spawn")}}
+	current := prompt.Policy(cfg)
+	old := slices.Clone(current)
+	for i, f := range old {
+		switch f.Kind {
+		case "mode_workflow":
+			old[i].Scope = "ultra"
+			old[i].Text = "<mode_workflow name=\"ultra\">\n# Ultra\n\nUltra authorizes delegation.\n</mode_workflow>"
+		case "collaboration_mode":
+			old[i].Workflows = "ultra"
+			old[i].Text = strings.NewReplacer("swarm", "ultra", "Swarm delegation", "Proactive delegation").Replace(f.Text)
+		}
+	}
+	history := []model.Message{submission("keep the user's ultra example")}
+	_, window, err := (prompt.Window{}).Prepare(history, old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	queue := []prompt.InputSnapshot{{At: 1, Fragments: old}}
+	history = append(history, submission("continue"))
+	msg, next, err := restored(t, window).PrepareInputs(history, current, "", queue)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := windowText(msg)
+	if strings.Count(body, "ultra") != 1 || !strings.Contains(body, "keep the user's ultra example") ||
+		strings.Contains(body, "# Ultra") || strings.Count(body, "# Swarm") != 1 ||
+		strings.Count(body, "Swarm delegation is active") != 1 || !strings.Contains(body, "start independent work in parallel immediately") {
+		t.Fatalf("unexpected upgraded request %q", body)
+	}
+	again, _, err := restored(t, next).Prepare(history, current)
+	if err != nil || !reflect.DeepEqual(again, msg) || queue[0].Fragments[len(old)-1].Workflows != "ultra" {
+		t.Fatal("unstable upgrade or mutated queued inputs", err)
+	}
+}
+
+func TestSwarmReplacesObsoleteChildEffortInSavedAndQueuedPrompts(t *testing.T) {
+	const oldRule = "Leave reasoning unset. Each model runs at its highest supported effort."
+	cfg := prompt.Config{Mode: prompt.Execute, RuntimeMode: core.Persistent, Tools: []core.AgentTool{namedTool("clara__subagent__spawn")}}
+	current := prompt.Policy(cfg)
+	old := slices.Clone(current)
+	for i, f := range old {
+		if f.Kind == "mode_workflow" && f.Scope == core.Swarm {
+			old[i].Text = "<mode_workflow name=\"swarm\">\n# Swarm\n\n" + oldRule + "\n</mode_workflow>"
+		}
+	}
+	history := []model.Message{submission("User quote: " + oldRule)}
+	_, w, err := (prompt.Window{}).Prepare(history, old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	queue := []prompt.InputSnapshot{{At: 1, Fragments: old}}
+	history = append(history, submission("Continue"))
+	request, next, err := restored(t, w).PrepareInputs(history, current, "", queue)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := windowText(request)
+	if strings.Count(body, oldRule) != 1 || !strings.Contains(body, "User quote: "+oldRule) ||
+		strings.Count(body, prompt.Default(core.Swarm)) != 1 || strings.Count(body, proactiveNotice) != 1 {
+		t.Fatalf("unexpected swarm guidance: %s", body)
+	}
+	again, _, err := restored(t, next).Prepare(history, current)
+	if err != nil || !reflect.DeepEqual(again, request) {
+		t.Fatalf("unstable swarm upgrade: %v", err)
+	}
 }

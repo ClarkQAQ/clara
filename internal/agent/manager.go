@@ -37,7 +37,7 @@ type manageInput struct {
 	Attachments        []string              `json:"attachments,omitempty"`
 	Pinned             *bool                 `json:"pinned,omitempty"`
 	ModelAlias         *string               `json:"model_alias,omitempty"`
-	RuntimeMode        *string               `json:"runtime_mode,omitempty" enum:"standard,ultra,persistent"`
+	RuntimeMode        *string               `json:"runtime_mode,omitempty" enum:"standard,swarm,persistent" description:"Standard uses reasoning_effort. Swarm maximizes main agent effort and chooses child effort per task. Persistent adds independent review and continued execution."`
 	Effort             *string               `json:"reasoning_effort,omitempty"`
 	Enabled            *bool                 `json:"enabled,omitempty"`
 	TurnID             string                `json:"turn_id,omitempty"`

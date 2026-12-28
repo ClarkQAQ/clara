@@ -21,6 +21,7 @@ import (
 	"clara/ent/cloud/account"
 	"clara/ent/cloud/conversation"
 	"clara/ent/cloud/run"
+	"clara/ent/cloud/submission"
 	"clara/internal/testutil/postgresfixture"
 
 	"entgo.io/ent/dialect"
@@ -229,13 +230,17 @@ func exerciseStore(t *testing.T, cfg Config, wantDialect string) {
 			t.Fatal(err)
 		}
 	}
+	store.Conversation.UpdateOneID("ordinary-1").SetRuntimeMode("ultra").SetReasoningEffort("low").ExecX(ctx)
+	store.Conversation.UpdateOneID("ordinary-2").SetRuntimeMode("persistent").ExecX(ctx)
+	store.Submission.Create().SetKey("queued-input").SetConversationID("ordinary-1").SetMode(submission.ModeQueue).
+		SetStatus(submission.StatusQueued).SetRuntimeMode("ultra").SetBody("queued").SetCreatedAt(1).ExecX(ctx)
 	exerciseCommitOrder(t, store)
 	if err := store.Conversation.Create().SetID("duplicate").SetAccountID("owner").SetKind(conversation.KindClara).SetTitle("duplicate").SetUpdatedAt(1).Exec(ctx); !ent.IsConstraintError(err) {
 		t.Fatalf("second resident conversation: %v", err)
 	}
 	for offset, state := range []run.State{run.StateCompleted, run.StateStopped, run.StateQueued} {
 		if err := store.Run.Create().SetID(string(state)).SetConversationID("ordinary-1").SetSequence(int64(offset + 1)).SetKind(run.KindOrdinary).
-			SetState(state).SetStartedAt(1).Exec(ctx); err != nil {
+			SetState(state).SetStartedAt(1).SetRuntimeMode("ultra").Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -308,6 +313,11 @@ func exerciseStore(t *testing.T, cfg Config, wantDialect string) {
 	dispatch := restarted.Delegation.GetX(ctx, "dispatch")
 	if dispatch.Status != "pending" || dispatch.Assignment != nil || dispatch.SupersededBy != "" || dispatch.QueryReports().ExistX(ctx) {
 		t.Fatalf("legacy dispatch after migration: %+v", dispatch)
+	}
+	swarm := restarted.Conversation.GetX(ctx, "ordinary-1")
+	if swarm.RuntimeMode != "swarm" || swarm.ReasoningEffort != "low" || restarted.Conversation.GetX(ctx, "ordinary-2").RuntimeMode != "persistent" ||
+		restarted.Submission.Query().OnlyX(ctx).RuntimeMode != "swarm" || restarted.Run.Query().Where(run.RuntimeModeNEQ("swarm")).ExistX(ctx) {
+		t.Fatal("reasoning mode migration lost saved, queued or historical selections")
 	}
 	queued := restarted.Run.GetX(ctx, "queued")
 	if queued.WaitingDeviceID != "" || queued.WaitingDeviceSession != "" {

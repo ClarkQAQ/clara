@@ -11,7 +11,6 @@ import (
 	"unicode/utf8"
 
 	"clara/internal/relay"
-	"clara/pkg/core"
 	"clara/pkg/model"
 	"clara/pkg/tool"
 )
@@ -36,7 +35,7 @@ type modelCatalogPage struct {
 func (s *Service) listModelsTool(account string) tool.Tool {
 	return tool.Func(tool.Definition{
 		Name:        "list_models",
-		Description: "List this account's available models and reasoning levels. Use alias as model and level as reasoning in spawn_agent or subagent_task. Pass next_cursor as cursor for the next page.",
+		Description: "List this account's available models and reasoning levels. Use alias as model and level as reasoning in tools.clara__subagent__spawn. Pass next_cursor as cursor for the next page.",
 		Effects:     []tool.Effect{tool.EffectRead}, ParallelSafe: true,
 	}, func(ctx context.Context, in struct {
 		Limit  int    `json:"limit,omitempty" jsonschema:"Models per page. Defaults to 10 and caps at 30."`
@@ -82,19 +81,9 @@ func (s *Service) listModelsTool(account string) tool.Tool {
 	})
 }
 
-func runtimeEffort(language model.LanguageModel, mode, effort string) string {
-	if mode == "" {
-		return effort
-	}
-	if levels, ok := language.(interface{ ReasoningLevels() []string }); ok {
-		return core.HighestEffort(levels.ReasoningLevels())
-	}
-	return ""
-}
-
 func (s *Service) selectTaskModel(ctx context.Context, j job, parent model.LanguageModel, spec tool.TaskSpec) (model.LanguageModel, string, error) {
-	if spec.Model == "" && spec.Reasoning == "" {
-		return parent, runtimeEffort(parent, j.runtimeMode, j.effort), nil
+	if (spec.Model == "" || spec.Model == parent.Model() && s.SelectModel == nil) && spec.Reasoning == "" {
+		return parent, j.effort, nil
 	}
 	if s.SelectModel == nil {
 		return nil, "", errors.New("subagent model selection is unavailable")
@@ -118,9 +107,5 @@ func (s *Service) selectTaskModel(ctx context.Context, j job, parent model.Langu
 	if language == nil || language.Model() != alias {
 		return nil, "", relay.ErrModel
 	}
-	effort := spec.Reasoning
-	if effort == "" {
-		effort = runtimeEffort(language, j.runtimeMode, "")
-	}
-	return language, effort, nil
+	return language, spec.Reasoning, nil
 }

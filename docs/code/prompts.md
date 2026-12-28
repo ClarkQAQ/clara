@@ -12,7 +12,13 @@ For example, a user changes from Plan to Agent halfway through a conversation. T
 
 ## Request composition
 
-The first developer message combines the base instructions, role, capabilities and applicable workflows. A mode notice activates workflows. A window loads a workflow's body the first time it is needed and again after a revision. Returning to an unchanged workflow takes only the notice.
+The first developer message combines a short base, the current role, capabilities and applicable workflows. Ordinary Cloud conversations and Clara Code share the base with different product names. The resident assistant has its own channel and delivery rules. A delegate or verifier gets a short assignment contract and its specific role. A structured reply can be the delegate’s only tool.
+
+The host computes the effective catalog before building the prompt. Code omits shell execution and terminal mutations from read-only explorer and reviewer requests during execution. Plan keeps permitted diagnostics and omits editing guidance. The host continues to check calls against the active mode.
+
+A mode notice activates workflows. A window loads a workflow's body the first time it is needed and again after a revision. Returning to an unchanged workflow takes only the notice. On resuming a window with the previous verbose Code Mode, workflow or reply templates, Clara refreshes generated instructions once. Prior mode decisions, user rules, live sources and conversation messages keep their own lifecycles.
+
+Swarm and Persistent authorize proactive delegation when the main agent has the spawn tool. The workflow asks the agent to launch independent assignments immediately in one Code Mode batch using `Promise.allSettled` and `tools.clara__subagent__spawn`, keep working locally and verify the combined result. Only the main agent automatically uses the highest supported reasoning level. It selects effort per assignment, using lighter reasoning for routine checks and deeper reasoning for complex work, and can adjust it on follow-up. Plan mode limits delegation to investigation. Persistent adds independent verification during execution.
 
 Next come contextual user messages with scoped `AGENTS.md` rules, skills and knowledge sources, environment, task state and memory. An actual user submission always gets its own message. A fragment's role, kind, source and scope identify what it replaces. Changes at the same new boundary can share a message. Clara keeps tool calls adjacent to outstanding results.
 
@@ -25,6 +31,16 @@ Next come contextual user messages with scoped `AGENTS.md` rules, skills and kno
 | Prepare the wire request | Current identity, shared sources and media |
 
 Cloud checks live sources against saved digests. Unchanged content keeps its place. Revocation or replacement removes it from the old position and may shorten the reusable prefix. The checkpoint omits live bodies. Cloud preserves the delivery time zone and associates media with its input or tool batch.
+
+### Code Mode tools
+
+The SDK, Code and Cloud build the tool guidance from the current step's catalog. The fixed `codemode` description explains the JavaScript environment, discovery and output. The separate `<codemode>` section describes the script results of available direct tools and lists the enabled namespaces. It also works in a session without a shell. For example, `return await api("clara__subagent")` shows the current delegation API. Spawn options, structured returns and terminal cursor behavior are described during discovery for agents with the corresponding grants. A reply-only child receives no Code Mode section. Use `return`, `text` or `image` to include a value in the model response.
+
+Independent verification follows the same discovery rules. The assignment supplies the status values and the submission call. Only a verifier receives `tools.report_verification`. Its catalog and context estimate omit `handoff`. The parent receives the verdict through [the runtime review](core.md#runtime-modes).
+
+The namespace list uses Pi Roam's 4,096 UTF-16 code unit presentation budget for the combined lines. Names always remain visible, even when the names alone exceed that budget. Descriptions share the remaining space and may become shorter or disappear. Use `return await describeNamespace(name)` for the full details. This does not limit tools or calls.
+
+The SDK applies [Code Mode](../../pkg/codemode/README.md) when a step has callable tools. `prompt.Prepare` and `prompt.PrepareProviders` use the step's active catalog for guidance and prefix tracking. When building prompts manually, pass the granted local tools to `prompt.Config.Tools`. For a child use `TaskScope.PromptTools` and measure that catalog with `TaskScope.PromptDefinitions`. This accounts for live grants, MCP tools, structured replies and handoff availability. The default compactor measures only the declarations sent to the model.
 
 ### Environment and authority
 
@@ -56,6 +72,7 @@ Window v2 reconstructs active state from ordered changes. The journal holds up t
 
 - Use `Window.Cut` at a verified branch point. A different transcript starts a new window. After folding or compaction, `Window.Remap` transfers effective state and pending input boundaries.
 - Older sessions without checkpoints rebuild a prefix. Restoring a legacy window removes obsolete `project_root`, `model`, `image_input`, `effective_context_window`, `local_datetime` and `timestamp` fields from a copy. Empty entries drop out. Other changes keep their anchors. The next atomic checkpoint saves the result without rewriting the transcript.
+- On the first Code Mode request after a tool namespace upgrade, Clara refreshes generated tool guidance using the active grants, including for queued input. It keeps mode decisions, project rules, user messages and historical tool exchanges. The same refresh applies to legacy instructions for line-anchored edits, command sessions and delegation.
 - Recheck live terminal, goal and task state after recovery. A recorded process ID alone cannot restore a running process.
 
 ## Window budgets and compaction

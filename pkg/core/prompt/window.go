@@ -1,6 +1,7 @@
 package prompt
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -21,6 +22,7 @@ type Window struct {
 	Fingerprint  string
 	// RequestSignature identifies the model, base instructions and tools used for this request.
 	RequestSignature string `json:",omitempty"`
+	DisabledGroups   string `json:",omitempty"`
 	// CompactedTokens records the estimated footprint of a newly replaced history.
 	CompactedTokens *int64     `json:",omitempty"`
 	Snapshot        []Fragment `json:",omitempty"`
@@ -61,6 +63,11 @@ func LoadWindow(raw json.RawMessage) (Window, error) {
 	}
 	if err := window.validate(); err != nil {
 		return Window{}, err
+	}
+	if bytes.Contains(raw, []byte("ultra")) || bytes.Contains(raw, []byte(previousSwarmEffort)) {
+		window = window.transform(func(f Fragment) (Fragment, bool) {
+			return upgradeReasoningPolicy(f), true
+		})
 	}
 	if window.Version == windowVersion {
 		window.Snapshot = window.active()
@@ -118,7 +125,7 @@ func (w Window) PrepareWithBase(history []model.Message, current []Fragment, bas
 
 // PrepareInputs replays previously committed changes verbatim. Only new
 // boundaries participate in ordering, even when two updates share an anchor.
-func (w Window) PrepareInputs(history []model.Message, current []Fragment, base string, inputs []InputSnapshot) ([]model.Message, Window, error) {
+func (w Window) PrepareInputs(history []model.Message, current []Fragment, base string, inputs []InputSnapshot, settings ...core.ToolGroups) ([]model.Message, Window, error) {
 	if w.Version != 0 {
 		if err := w.validate(); err != nil {
 			return nil, w, err
@@ -127,6 +134,18 @@ func (w Window) PrepareInputs(history []model.Message, current []Fragment, base 
 			w = Window{}
 		}
 	}
+	if len(settings) > 0 {
+		w, inputs = w.refreshGroups(settings[0], current, inputs)
+	}
+	refresh := slices.ContainsFunc(current, generatedPolicy) && !slices.ContainsFunc(current, obsoletePolicy)
+	if refresh && slices.ContainsFunc(w.Snapshot, obsoletePolicy) {
+		w = w.Without(generatedPolicy)
+	}
+	codeMode := slices.ContainsFunc(current, codeModePolicy)
+	if codeMode {
+		w = w.upgradeToolGuidance()
+	}
+	inputs = upgradeToolInputs(inputs, refresh, codeMode)
 	w = w.resolveLive(current)
 	w.CompactedTokens = nil
 	loaded := make(map[fragmentKey]Fragment)
@@ -400,7 +419,8 @@ func renderChange(change Change) string {
 		"collaboration_mode": "collaboration mode instructions", "permissions_instructions": "permissions instructions",
 		"workspace_updates": "workspace update guidance", "knowledge_updates": "knowledge update guidance", "memory_updates": "memory update guidance",
 		"approved_plan": "approved plan",
-		"agent_role":    "agent role instructions", "context_instructions": "context guidance", "tool_workflow": "tool workflow guidance",
+		"codemode":      "Code Mode catalog", "subagents": "delegation instructions", "child_messages": "agent messaging instructions",
+		"agent_role": "agent role instructions", "context_instructions": "context guidance", "tool_workflow": "tool workflow guidance",
 		"plan": "execution plan", "goal": "goal state", "tasks": "child task state", "background_terminals": "background terminal state", "skills": "skill catalog",
 	}[f.Kind]
 	if label == "" {

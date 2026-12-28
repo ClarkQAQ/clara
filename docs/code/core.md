@@ -100,8 +100,8 @@ Use item IDs as answer keys. For example, `/answer {"color":"Blue","style":"Cust
 
 ## Prepare a request
 
-1. Build the stable text with `prompt.Instructions` and capability sections with `prompt.Policy`. Set `prompt.Config.Mode` and `Approved` for the current turn. A mode change adds a notice before the first affected input.
-2. Load `prompt.LoadWindow(step.ContextState)`. Supply history, current fragments and base text to `Window.PrepareWithBase`. The `prompt.Prepare` helper implements this flow. For independently refreshed sources use `prompt.PrepareProviders` with `ContextProvider` version lookups.
+1. Use `prompt.Base(config)` for the stable text and `prompt.Policy(config)` for the current fragments. Set `Identity`, `Subagent` and `Role` for the agent and supply the current `Mode`, `Approved` state and granted `Tools`. To render a single request without a journal, `prompt.Instructions` returns the base and a developer message containing the policy. A mode change adds a notice before the first affected input.
+2. Load `prompt.LoadWindow(step.ContextState)`. Supply history, current fragments and base text to `Window.PrepareWithBase`. The `prompt.Prepare` helper takes the active catalog from `PrepareStepFunctionOptions.Tools` and implements this flow. For independently refreshed sources use `prompt.PrepareProviders` with `ContextProvider` version lookups.
 3. Return prepared messages in `PrepareStepResult.Messages` and the marshalled candidate in `ContextState`. Use `History` only for durable replacement. Core saves up to 8 MiB of JSON separately from messages before dispatch. Failure leaves the previous state intact. JSON `null` resets it. Read a copy with `Session.ContextState()`.
 4. For queued input, capture opaque JSON through `AgentStreamCall.CaptureInput`. Convert `PrepareStepFunctionOptions.Inputs` to `prompt.InputSnapshot` entries for `Window.PrepareInputs`. Each entry identifies a zero-based boundary, optional role-scoped replacement kinds and changed fragments.
 
@@ -205,7 +205,11 @@ For a host-managed SSH transport, set the same `DialContext` function on `tool.S
 
 Use `tool.PlanExploration` for planning with a stable catalog. `tool.PlanOnly` and `tool.PlanTools` support stricter read-only roles. Supply checklists via `PlanStore`. For in-memory goals call `Start`, `NextTurn` and `Charge`. A persistent host passes its restored snapshot and save callback to `tool.NewGoal` and handles errors from `Advance` and `RecordUsage` before publishing changes.
 
-`prompt.Config.RuntimeMode` selects workflows independently of the model provider. The main agent loads the `ultra` workflow for parallel delegation in both Ultra and Persistent. Persistent also loads the `persistent` workflow for continued execution and independent verification. Child agents and standalone reviewers do not load either workflow.
+Set `prompt.Config.RuntimeMode` to `core.Swarm` or `core.Persistent` to select a special reasoning level. Both load the `swarm` workflow for a main agent with permission to spawn agents. Persistent also loads the `persistent` workflow for continued execution and independent verification. Children and standalone reviewers use their own instructions.
+
+`prompt.Prepare` and `prompt.PrepareProviders` select the highest supported effort for the main agent using the step model's optional `ReasoningLevels() []string` method. Without advertised levels the request uses the provider default. `core.HighestEffort` ranks standard levels from `none` through `max` regardless of order. Catalogs with custom IDs must list levels from lowest to highest.
+
+Set `prompt.Config.Subagent` for delegated work. The parent chooses each child's effort through `TaskSpec.Reasoning`. If omitted, the task factory supplies the ordinary `TaskSetup.Effort` for the child's model and role. This also applies to automatic verification. Task events record the parent's workflow in `runtime_mode` and the child's selected level in `reasoning_effort`.
 
 `tool.Runtime.Bind` installs a finish review on `core.AgentStreamCall`. Both modes collect local child results before delivery. Persistent then runs independent verification during execution. Hosts include `Runtime.Step` in prompt preparation, expose `Runtime.Sleep` during persistent execution and checkpoint `RuntimeState` with the turn.
 

@@ -282,6 +282,9 @@ func (s *Service) ContinueTurn(ctx context.Context, account, conversation, turn 
 		update := tx.Run.Update().Where(run.IDEQ(turn), run.StateEQ(candidate.run.State)).SetState(run.StateRunning).
 			SetError("").SetFinishedAt(0).SetWakeAt(0).SetAcknowledged(false).SetCheckpoint(rawCheckpoint)
 		if selection != nil {
+			if !validRuntime(selection.RuntimeMode, chat.Kind == "clara") {
+				return ErrInvalid
+			}
 			alias := selection.Alias
 			if s.SelectModel != nil {
 				alias, err = s.SelectModel(ctx, tx, account, alias, selection.Effort)
@@ -289,7 +292,7 @@ func (s *Service) ContinueTurn(ctx context.Context, account, conversation, turn 
 					return err
 				}
 			}
-			update.SetModelAlias(alias).SetReasoningEffort(selection.Effort)
+			update.SetModelAlias(alias).SetReasoningEffort(selection.Effort).SetRuntimeMode(selection.RuntimeMode)
 		}
 		count, err := update.Save(ctx)
 		if err != nil {

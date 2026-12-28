@@ -27,15 +27,17 @@ func TestCloudPlanAfterSynchronousQuestion(t *testing.T) {
 			}
 			markdown := "# Offline page\n\n" + strings.Repeat("- Draw a frame.\n", 300) + "\nVerify touch controls."
 			fixture := &capturedPromptModel{reply: func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
+				if effort := call.ProviderOptions.ReasoningEffort; effort == nil || *effort != "high" {
+					t.Errorf("planning request %d did not use maximum effort: %v", step, effort)
+				}
 				if step == 1 {
 					return residentPartsStream(
-						model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "ask", ToolCallName: questionToolName,
-							ToolCallInput: `{"questions":[{"id":"target","text":"Which device?"},{"id":"color","text":"Which color?"}]}`},
+						fixtureToolCall("ask", questionToolName, `{"questions":[{"id":"target","text":"Which device?"},{"id":"color","text":"Which color?"}]}`),
 						model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
 					), nil
 				}
-				requirePromptText(t, promptLayerText(call, model.MessageRoleDeveloper), "Current mode: plan", "# Ultra", "<proposed_plan>", "</proposed_plan>")
-				if result, ok := questionTestResults(call)["ask"].(model.ToolResultOutputContentText); !ok || !strings.Contains(result.Text, `"status":"posted"`) || !strings.Contains(promptLayerText(call, model.MessageRoleUser), `"answer":"Phone"`) {
+				requirePromptText(t, promptLayerText(call, model.MessageRoleDeveloper), "Current mode: plan", "# Swarm", "<proposed_plan>", "</proposed_plan>")
+				if result, ok := questionTestResults(call)["ask/c1"].(model.ToolResultOutputContentText); !ok || !strings.Contains(result.Text, `"status":"posted"`) || !strings.Contains(promptLayerText(call, model.MessageRoleUser), `"answer":"Phone"`) {
 					t.Errorf("recovered answer = %+v", result)
 				}
 				if format == "plain" {
@@ -51,7 +53,7 @@ func TestCloudPlanAfterSynchronousQuestion(t *testing.T) {
 				), nil
 			}}
 			s.Model = fixture
-			input, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "Plan a page", Selection: &ModelSelection{RuntimeMode: core.Ultra}})
+			input, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "Plan a page", Selection: &ModelSelection{RuntimeMode: core.Swarm}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -107,16 +109,19 @@ func TestCloudPlanAfterSynchronousQuestion(t *testing.T) {
 			if len(execution.calls) == 0 {
 				t.Fatal("execution never reached the model")
 			}
+			if effort := execution.calls[0].ProviderOptions.ReasoningEffort; effort == nil || *effort != "high" {
+				t.Errorf("plan execution did not use maximum effort: %v", effort)
+			}
 			policy := promptLayerText(execution.calls[0], model.MessageRoleDeveloper)
-			if strings.Count(policy, "# Ultra") != 1 {
-				t.Fatal("approval dropped or repeated the Ultra workflow")
+			if strings.Count(policy, "# Swarm") != 1 {
+				t.Fatal("approval dropped or repeated the Swarm workflow")
 			}
 			start := strings.LastIndex(policy, "<collaboration_mode>")
 			if start < 0 {
 				t.Fatal("approval omitted the mode notice")
 			}
 			notice, _, _ := strings.Cut(policy[start:], "</collaboration_mode>")
-			requirePromptText(t, notice, "Current mode: execute", "Active workflows: ultra", "Proactive delegation is active")
+			requirePromptText(t, notice, "Current mode: execute", "Active workflows: swarm", "Swarm delegation is active")
 			prompt := promptLayerText(execution.calls[0], model.MessageRoleUser)
 			if strings.Count(prompt, markdown) != 1 || strings.Count(prompt, approvalCommand) != 1 {
 				t.Fatal("execution did not receive the full approved Markdown exactly once")

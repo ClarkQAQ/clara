@@ -26,20 +26,51 @@ func (r *AgentResult) CompletionError() error {
 }
 
 const (
-	Ultra      = "ultra"
+	Swarm      = "swarm"
 	Persistent = "persistent"
 )
 
-func ValidRuntime(mode string) bool { return mode == "" || mode == Ultra || mode == Persistent }
+func ValidRuntime(mode string) bool { return mode == "" || UsesHighestEffort(mode) }
 
+// NormalizeRuntime upgrades persisted selections without renaming provider effort IDs.
+func NormalizeRuntime(mode string) string {
+	if mode == "ultra" {
+		return Swarm
+	}
+	return mode
+}
+
+// HighestEffort ranks standard levels independently of order. Catalogs with
+// provider-specific levels define their own order from lowest to highest.
 func HighestEffort[T ~string](levels []T) string {
-	for _, level := range []string{"max", "xhigh", "high", "medium", "low", "minimal", "none"} {
-		if slices.Contains(levels, T(level)) {
-			return level
+	order := []string{"", "none", "minimal", "low", "medium", "high", "xhigh", "max"}
+	highest := 0
+	var last string
+	for _, level := range slices.Backward(levels) {
+		if last == "" {
+			last = string(level)
 		}
+		rank := slices.Index(order, string(level))
+		if rank < 0 {
+			return last
+		}
+		highest = max(highest, rank)
+	}
+	return order[highest]
+}
+
+// RuntimeEffort resolves the main agent's reasoning selection to the model's wire value.
+func RuntimeEffort(language model.LanguageModel, mode, effort string) string {
+	if !UsesHighestEffort(mode) {
+		return effort
+	}
+	if levels, ok := language.(interface{ ReasoningLevels() []string }); ok {
+		return HighestEffort(levels.ReasoningLevels())
 	}
 	return ""
 }
+
+func UsesHighestEffort(mode string) bool { return mode == Swarm || mode == Persistent }
 
 type FinishDecision struct {
 	Feedback    string

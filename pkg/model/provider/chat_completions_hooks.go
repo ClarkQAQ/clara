@@ -108,24 +108,7 @@ func DefaultPrepareCallFunc(model yuzu.LanguageModel, params *openai.ChatComplet
 	}
 
 	if providerOptions.ReasoningEffort != nil {
-		switch *providerOptions.ReasoningEffort {
-		case yuzu.ReasoningEffortNone:
-			params.ReasoningEffort = openai.ReasoningEffortNone
-		case yuzu.ReasoningEffortMinimal:
-			params.ReasoningEffort = openai.ReasoningEffortMinimal
-		case yuzu.ReasoningEffortLow:
-			params.ReasoningEffort = openai.ReasoningEffortLow
-		case yuzu.ReasoningEffortMedium:
-			params.ReasoningEffort = openai.ReasoningEffortMedium
-		case yuzu.ReasoningEffortHigh:
-			params.ReasoningEffort = openai.ReasoningEffortHigh
-		case yuzu.ReasoningEffortXHigh:
-			params.ReasoningEffort = openai.ReasoningEffortXhigh
-		case yuzu.ReasoningEffortMax:
-			params.ReasoningEffort = openai.ReasoningEffortMax
-		default:
-			return nil, fmt.Errorf("reasoning model `%s` not supported", *providerOptions.ReasoningEffort)
-		}
+		params.ReasoningEffort = openai.ReasoningEffort(*providerOptions.ReasoningEffort)
 	}
 
 	if isReasoningModel(model.Model()) {

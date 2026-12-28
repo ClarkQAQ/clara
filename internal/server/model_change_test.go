@@ -58,7 +58,7 @@ func TestTimelineModelChanges(t *testing.T) {
 			}
 			return result.Msg
 		}
-		update("first", "", "ultra")
+		update("first", "", "swarm")
 		send("start")
 		initial := page(0)
 		// An older session can end with picker changes that the user never sent.
@@ -77,7 +77,7 @@ func TestTimelineModelChanges(t *testing.T) {
 			t.Fatalf("unsent legacy change: %v", unsent.Process)
 		}
 		update("second", "high", "")
-		update("first", "", "ultra")
+		update("first", "", "swarm")
 		send("unchanged")
 		before := page(0)
 		if len(initial.Process) != 0 || len(before.Process) != 0 {
@@ -113,7 +113,7 @@ func TestTimelineModelChanges(t *testing.T) {
 			t.Fatalf("unexpected older page: %v", older)
 		}
 		effort := older.Process[0].ModelChange
-		if effort.GetPrevious().GetRuntimeMode() != "ultra" || effort.GetCurrent().GetEffort() != "max" ||
+		if effort.GetPrevious().GetRuntimeMode() != "swarm" || effort.GetCurrent().GetEffort() != "max" ||
 			effort.AfterMessageSequence != older.Messages[1].Sequence || effort.CreatedAt == 0 {
 			t.Fatalf("misplaced effort change: %v", effort)
 		}

@@ -236,7 +236,7 @@ func timelineModelChanges(ctx context.Context, tx *ent.Tx, id string, page []*en
 		// An older picker event can precede a message sent after reverting the choice.
 		change := asEvent(row)
 		current := asModelSelection(change.GetModelChange().GetCurrent())
-		if current == nil || input.ModelSelection != nil && *current != *input.ModelSelection {
+		if current == nil || input.ModelSelection != nil && *current != agent.NormalizeSelection(*input.ModelSelection) {
 			continue
 		}
 		changes = append(changes, change)

@@ -1046,8 +1046,8 @@ func (a *app) pane() layout {
 
 func runtimeLabel(mode, effort string) string {
 	switch mode {
-	case core.Ultra:
-		return "Ultra"
+	case core.Swarm:
+		return "Swarm"
 	case core.Persistent:
 		return "Persistent ∞"
 	}

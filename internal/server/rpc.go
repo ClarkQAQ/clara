@@ -254,6 +254,7 @@ func asEvent(value *ent.Event) *v1.Event {
 		var change agent.ModelChange
 		if json.Unmarshal([]byte(value.Body), &change) == nil {
 			selection := func(item agent.ModelSelection) *v1.ModelSelection {
+				item = agent.NormalizeSelection(item)
 				return &v1.ModelSelection{Alias: item.Alias, Effort: item.Effort, RuntimeMode: item.RuntimeMode}
 			}
 			event.ModelChange = &v1.ModelSelectionChange{

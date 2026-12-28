@@ -2,6 +2,7 @@ package prompt_test
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -14,27 +15,27 @@ func TestSystemSelectsOnlyAvailableCapabilities(t *testing.T) {
 	const ask = "request_user_input"
 	const instructions = "fs_instructions"
 	const skill = "read_skill"
-	const stdin = "write_stdin"
+	const codeMode = "codemode"
 	const checklist = "update_plan"
 	const goal = "update_goal"
 	items := []core.AgentTool{
-		namedTool(ask), namedTool(instructions), namedTool(skill), namedTool("exec_command"),
-		namedTool(stdin), namedTool(checklist), namedTool(goal), namedTool("spawn_agent"),
+		namedTool(ask), namedTool(instructions), namedTool(skill), namedTool("bash"),
+		namedTool(checklist), namedTool(goal), namedTool("clara__subagent__spawn"),
 		namedTool("read"), namedTool("edit"),
 	}
 	minimal := prompt.System(prompt.Config{Mode: prompt.Plan})
-	for _, name := range []string{ask, instructions, skill, "exec_command", stdin, checklist, goal} {
+	for _, name := range []string{ask, instructions, skill, "bash", codeMode, checklist, goal} {
 		if strings.Contains(minimal, name) {
 			t.Errorf("minimal prompt references %q", name)
 		}
 	}
 	plan := prompt.System(prompt.Config{Mode: prompt.Plan, Tools: items})
-	for _, name := range []string{ask, instructions, skill, "exec_command", stdin, "# Command workflow", "# Delegation", "Current mode: plan", "SSH", "SFTP"} {
+	for _, name := range []string{ask, instructions, skill, "bash", codeMode, "# Command workflow", "# Delegation", "Current mode: plan", "SSH", "SFTP"} {
 		if !strings.Contains(plan, name) {
 			t.Errorf("Plan Mode omitted %q", name)
 		}
 	}
-	for _, text := range []string{checklist, goal, "# Anchored file edits", "# Coding workflow"} {
+	for _, text := range []string{checklist, goal, "# File edits", "# Coding workflow"} {
 		if strings.Contains(plan, text) {
 			t.Errorf("Plan Mode enables %q", text)
 		}
@@ -46,7 +47,7 @@ func TestSystemSelectsOnlyAvailableCapabilities(t *testing.T) {
 		}
 	}
 	execute := prompt.System(prompt.Config{Mode: prompt.Execute, Tools: items, Overrides: map[string]string{"coding": "Custom workflow."}})
-	for _, text := range []string{stdin, checklist, goal, "# Anchored file edits", "# Delegation", "Custom workflow."} {
+	for _, text := range []string{codeMode, checklist, goal, "# File edits", "# Delegation", "Custom workflow."} {
 		if !strings.Contains(execute, text) {
 			t.Errorf("execution prompt omitted %q", text)
 		}
@@ -81,7 +82,7 @@ func TestPlanProposalInstructions(t *testing.T) {
 	}
 }
 
-const proactiveNotice = "Proactive delegation is active"
+const proactiveNotice = "Swarm delegation is active"
 
 func TestRuntimeWorkflows(t *testing.T) {
 	for _, tc := range []struct {
@@ -89,14 +90,14 @@ func TestRuntimeWorkflows(t *testing.T) {
 		want   string
 	}{
 		{prompt.Config{Mode: prompt.Execute}, ""},
-		{prompt.Config{Mode: prompt.Execute, RuntimeMode: core.Ultra}, "ultra"},
-		{prompt.Config{Mode: prompt.Execute, RuntimeMode: core.Persistent}, "ultra, persistent"},
-		{prompt.Config{Mode: prompt.Plan, RuntimeMode: core.Persistent}, "ultra, persistent, exploration, plan"},
+		{prompt.Config{Mode: prompt.Execute, RuntimeMode: core.Swarm}, "swarm"},
+		{prompt.Config{Mode: prompt.Execute, RuntimeMode: core.Persistent}, "swarm, persistent"},
+		{prompt.Config{Mode: prompt.Plan, RuntimeMode: core.Persistent}, "swarm, persistent, exploration, plan"},
 		{prompt.Config{Mode: prompt.Execute, RuntimeMode: core.Persistent, Subagent: true}, ""},
 		{prompt.Config{Mode: prompt.Plan, RuntimeMode: core.Persistent, Subagent: true}, "exploration, plan_child"},
 		{prompt.Config{Mode: prompt.Execute, RuntimeMode: core.Persistent, Role: "reviewer"}, ""},
 	} {
-		tc.config.Tools = []core.AgentTool{namedTool("spawn_agent")}
+		tc.config.Tools = []core.AgentTool{namedTool("clara__subagent__spawn")}
 		fragments := prompt.Policy(tc.config)
 		var names []string
 		for _, f := range fragments {
@@ -109,14 +110,17 @@ func TestRuntimeWorkflows(t *testing.T) {
 		if got := strings.Join(names, ", "); got != tc.want || active != tc.want {
 			t.Errorf("%+v: loaded %q, active %q, want %q", tc.config, got, active, tc.want)
 		}
-		if strings.Contains(notice.Text, proactiveNotice) != strings.Contains(tc.want, core.Ultra) {
+		if strings.Contains(notice.Text, proactiveNotice) != strings.Contains(tc.want, core.Swarm) {
 			t.Errorf("unexpected delegation policy in %q", notice.Text)
+		}
+		if strings.Contains(tc.want, core.Swarm) && !strings.Contains(prompt.System(tc.config), "Choose `reasoning` for each child") {
+			t.Errorf("missing per-assignment reasoning guidance in %s", tc.want)
 		}
 	}
 }
 
-func TestUltraNoticeRequiresBuiltInPolicyAndSpawnAgent(t *testing.T) {
-	config := prompt.Config{Mode: prompt.Execute, RuntimeMode: core.Ultra}
+func TestSwarmNoticeRequiresBuiltInPolicyAndSpawnAgent(t *testing.T) {
+	config := prompt.Config{Mode: prompt.Execute, RuntimeMode: core.Swarm}
 	if strings.Contains(prompt.System(config), proactiveNotice) {
 		t.Fatal("unexpected delegation notice without task tools")
 	}
@@ -124,8 +128,8 @@ func TestUltraNoticeRequiresBuiltInPolicyAndSpawnAgent(t *testing.T) {
 	if strings.Contains(prompt.System(config), proactiveNotice) {
 		t.Fatal("advertised parallel delegation with only a blocking task tool")
 	}
-	config.Tools = []core.AgentTool{namedTool("spawn_agent")}
-	config.Overrides = map[string]string{core.Ultra: "Custom workflow."}
+	config.Tools = []core.AgentTool{namedTool("clara__subagent__spawn")}
+	config.Overrides = map[string]string{core.Swarm: "Custom workflow."}
 	if text := prompt.System(config); !strings.Contains(text, "Custom workflow.") || strings.Contains(text, proactiveNotice) {
 		t.Fatal("built-in delegation notice leaked into the custom workflow")
 	}
@@ -161,4 +165,173 @@ func namedTool(name string) core.AgentTool {
 	return model.NewAgentTool(name, "", func(context.Context, struct{}, model.ToolCall) (model.ToolResponse, error) {
 		return model.NewTextResponse(""), nil
 	})
+}
+
+func TestCodeModePromptFollowsGrants(t *testing.T) {
+	for _, tc := range []struct {
+		name                string
+		tools, want, absent []string
+		child               bool
+	}{
+		{"empty", nil, []string{"# Persistent execution"}, []string{"<codemode>", "tools.sleep", "tools.request_user_input", "Swarm delegation"}, false},
+		{"async only", []string{"request_user_input_async"}, []string{"tools.request_user_input_async"}, []string{"tools.request_user_input ", "tools.sleep", "# File edits"}, false},
+		{"main", []string{"bash", "read", "edit", "write", "glob", "read_output", "clara__terminal__open", "clara__subagent__spawn", "spawn_agent", "wait_agent", "request_user_input", "request_user_input_async"},
+			[]string{"<codemode>", "Promise.allSettled", "exitCode", "tools.glob", "return await api(\"clara__terminal\")", "tools.clara__subagent__spawn", "Swarm delegation", "tools.request_user_input", "intentional full overwrite"},
+			[]string{"spawn_agent", "wait_agent", "followup_task", "display_name", "task_name", "go test ./...", "tools.grep("}, false},
+		{"services without shell", []string{"mcp__repo__search", "clara__subagent__send", "clara__subagent__answer", "clara__subagent__list"},
+			[]string{"<codemode>", "mcp__repo", "tools.clara__subagent__send", "to:\"main\""},
+			[]string{"mcp__repo__search", "tools.bash", "Command workflow", "clara__terminal", "clara__subagent__spawn", "tools.read", "tools.write"}, true},
+		{"edit only", []string{"edit"}, []string{"# File edits", "oldText", "Batch non-overlapping"}, []string{"Use read", "tools.write", "Use write", "tools.bash"}, true},
+		{"return only", []string{"reply"}, []string{"# Structured result"}, []string{"<codemode>", "clara__terminal", "# Delegation", "Use read", "Use glob", "tools.bash"}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := prompt.Config{Mode: prompt.Execute, Subagent: tc.child, RuntimeMode: core.Persistent}
+			for _, name := range tc.tools {
+				cfg.Tools = append(cfg.Tools, namedTool(name))
+			}
+			body := prompt.System(cfg)
+			for _, text := range tc.want {
+				if !strings.Contains(body, text) {
+					t.Errorf("missing %q", text)
+				}
+			}
+			for _, text := range tc.absent {
+				if strings.Contains(body, text) {
+					t.Errorf("unexpected %q", text)
+				}
+			}
+		})
+	}
+}
+
+func TestCodeModeDescriptionIndependentOfCatalog(t *testing.T) {
+	var previous string
+	for _, tool := range []string{"read", "mcp__repo__inspect"} {
+		var description string
+		for _, item := range core.CodeModeDefinitions([]core.AgentTool{namedTool(tool)}) {
+			if item.Name == "codemode" {
+				description = item.Description
+			}
+		}
+		for _, text := range []string{"async function", "return await api(", "await tools.name(args)", "fetch", "timers", "timeout_ms", "max_output_tokens"} {
+			if !strings.Contains(description, text) {
+				t.Errorf("codemode omitted %q", text)
+			}
+		}
+		if previous != "" && previous != description {
+			t.Error("the catalog changed the tool's declaration")
+		}
+		previous = description
+	}
+}
+
+func TestCodeModeNamespacePresentation(t *testing.T) {
+	for _, count := range []int{1, 100, 400} {
+		var items []core.AgentTool
+		for i := range count {
+			items = append(items, namedTool(fmt.Sprintf("mcp__service%03d__search", i)))
+		}
+		section := core.CodeModeSection(items)
+		if strings.Count(section, "- mcp__service") != count || strings.Contains(section, "__search") {
+			t.Errorf("expected every namespace and no member declarations for %d services", count)
+		}
+		if strings.Contains(section, "Call tools on this MCP server.") != (count == 1) || strings.Contains(section, "…") != (count == 100) {
+			t.Errorf("unexpected namespace descriptions for %d services", count)
+		}
+	}
+}
+
+func TestRoleBaseAndConditionalPolicies(t *testing.T) {
+	cfg := prompt.Config{Identity: "Clara", Approved: true, Mode: prompt.Execute}
+	main := prompt.Base(cfg)
+	if !strings.HasPrefix(main, "You are Clara. ") || strings.Replace(main, "Clara.", "Clara Code.", 1) != prompt.Default("base") {
+		t.Fatal("host identity changed the shared instructions")
+	}
+	if strings.Contains(prompt.System(cfg), "approved_plan") {
+		t.Fatal("checklist instructions without update_plan")
+	}
+	cfg.Tools = []core.AgentTool{namedTool("request_user_input"), namedTool("write")}
+	cfg.Mode = prompt.Plan
+	body := prompt.System(cfg)
+	if strings.Count(body, "# Structured questions") != 1 || strings.Contains(body, "request_user_input_async") || strings.Contains(body, "# File edits") {
+		t.Fatal(body)
+	}
+	cfg.Subagent = true
+	child := prompt.System(cfg)
+	if !strings.HasPrefix(child, "You are a subagent of Clara.") || strings.Contains(child, "progress updates") || strings.Contains(child, "Structured questions") || strings.Contains(child, "<proposed_plan>") {
+		t.Fatal(child)
+	}
+	for _, base := range []string{"alternate", ""} {
+		cfg.Overrides = map[string]string{"base": base}
+		if got, _ := prompt.Instructions(cfg); got != base {
+			t.Fatalf("base override = %q, want %q", got, base)
+		}
+	}
+}
+
+func TestPrepareUsesEffectiveCatalog(t *testing.T) {
+	var request model.Call
+	m := summaryModel{input: &request, response: &model.Response{Content: model.ResponseContent{model.TextContent{Text: "done"}}, FinishReason: model.FinishReasonStop}}
+	engine := core.NewAgent(m, core.WithTools(namedTool("grep"), namedTool("request_user_input")))
+	config := prompt.Config{Mode: prompt.Execute, Tools: []core.AgentTool{namedTool("bash")}}
+	for _, prepare := range []core.PrepareStepFunction{prompt.Prepare(config, nil), prompt.PrepareProviders(config)} {
+		for _, active := range [][]string{{"grep"}, {}} {
+			_, err := engine.Generate(t.Context(), core.AgentCall{Prompt: "find", PrepareStep: prepare, ActiveTools: active})
+			if err != nil {
+				t.Fatal(err)
+			}
+			body := windowText(request.Prompt)
+			for _, text := range []string{"<codemode>", "tools.grep"} {
+				if strings.Contains(body, text) != (len(active) > 0) {
+					t.Fatalf("expected %q to follow %v in %s", text, active, body)
+				}
+			}
+			if strings.Contains(body, "tools.bash") || strings.Contains(body, "tools.request_user_input") {
+				t.Fatalf("inactive tool guidance: %s", body)
+			}
+		}
+	}
+}
+
+type effortModel struct {
+	summaryModel
+	levels []string
+}
+
+func (m effortModel) ReasoningLevels() []string { return m.levels }
+
+func TestSpecialLevelsResolveAtDispatch(t *testing.T) {
+	for _, tc := range []struct {
+		mode   string
+		child  bool
+		levels []string
+		want   string
+	}{
+		{"", false, []string{"max", "low"}, "low"},
+		{core.Swarm, false, []string{"high", "low", "medium"}, "high"},
+		{core.Persistent, false, []string{"xhigh", "low", "max", "high"}, "max"},
+		{core.Swarm, false, []string{"quick", "deep"}, "deep"},
+		{core.Persistent, false, []string{"none"}, "none"},
+		{core.Swarm, false, nil, ""},
+		{core.Swarm, true, []string{"high", "low"}, "low"},
+		{core.Persistent, true, []string{"low", "max"}, "low"},
+	} {
+		var request model.Call
+		m := effortModel{summaryModel: summaryModel{input: &request, response: &model.Response{
+			Content: model.ResponseContent{model.TextContent{Text: "done"}}, FinishReason: model.FinishReasonStop,
+		}}, levels: tc.levels}
+		engine := core.NewAgent(m, core.WithProviderOptions(model.ProviderOptions{ReasoningEffort: new(model.ReasoningEffortLow)}))
+		config := prompt.Config{Mode: prompt.Execute, RuntimeMode: tc.mode, Subagent: tc.child}
+		_, err := engine.Generate(t.Context(), core.AgentCall{Prompt: "Check the result", PrepareStep: prompt.Prepare(config, nil)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := request.ProviderOptions.ReasoningEffort
+		if tc.want == "" && got != nil || tc.want != "" && (got == nil || string(*got) != tc.want) {
+			t.Errorf("mode %q levels %v got %v, want %q", tc.mode, tc.levels, got, tc.want)
+		}
+		if strings.Contains(windowText(request.Prompt), "# Swarm") {
+			t.Error("delegation guidance leaked into a request without subagent tools")
+		}
+	}
 }

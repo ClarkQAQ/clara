@@ -19,6 +19,77 @@ import (
 	"clara/pkg/tool"
 )
 
+func TestCloudReasoningSelectionThroughRelay(t *testing.T) {
+	for _, protocol := range []string{"responses", "completions"} {
+		t.Run(protocol, func(t *testing.T) {
+			ctx := t.Context()
+			s := testService(t)
+			chat := ordinaryTest(t, s)
+			var requests atomic.Int32
+			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				var body struct {
+					Reasoning       struct{ Effort string }
+					Effort          string `json:"reasoning_effort"`
+					Input, Messages json.RawMessage
+				}
+				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+					t.Error(err)
+					w.WriteHeader(http.StatusBadRequest)
+					return
+				}
+				step := requests.Add(1)
+				effort, policy := body.Effort, string(body.Messages)
+				if protocol == "responses" {
+					effort, policy = body.Reasoning.Effort, string(body.Input)
+				}
+				want := "xhigh"
+				if step == 3 || step == 4 {
+					want = "low"
+				}
+				if effort != want {
+					t.Errorf("request %d used %q effort, want %q", step, effort, want)
+				}
+				switch step {
+				case 1:
+					requirePromptText(t, policy, "Swarm delegation is active")
+				case 2:
+					requirePromptText(t, policy, "Active workflows: swarm, persistent")
+				case 3:
+					requirePromptText(t, policy, "Independently verify")
+					writeToolStep(w, protocol, step, "codemode", `{"code":"return await tools.report_verification({status:'passed', evidence:'Verified.'})"}`)
+					return
+				case 4:
+					last := strings.LastIndex(policy, "Current mode:")
+					if last < 0 || strings.Contains(policy[last:], "Swarm delegation is active") {
+						t.Error("switching back to low left Swarm active")
+					}
+				default:
+					t.Errorf("unexpected request %d", step)
+					w.WriteHeader(http.StatusBadRequest)
+					return
+				}
+				writeToolStep(w, protocol, step, "", "")
+			}))
+			defer upstream.Close()
+			useTestModelRelay(t, s, upstream.URL, protocol, "low", "xhigh", "high")
+			for i, mode := range []string{core.Swarm, core.Persistent, ""} {
+				_, err := s.Submit(ctx, "one", chat.ID, SubmitInput{
+					Text: fmt.Sprintf("Task %d", i), Selection: &ModelSelection{Alias: "fixture", Effort: "low", RuntimeMode: mode},
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if requests.Load() != 4 {
+				t.Fatalf("got %d requests, want swarm, persistent, verifier and restored low", requests.Load())
+			}
+		})
+	}
+}
+
 func TestCloudSubagentModelThroughRelay(t *testing.T) {
 	ctx := t.Context()
 	s := testService(t)
@@ -40,9 +111,10 @@ func TestCloudSubagentModelThroughRelay(t *testing.T) {
 		var delta string
 		switch step {
 		case 1:
-			const args = `{"task_name":"sources","role":"researcher","model":"child","reasoning":"low","message":"Check the sources."}`
+			requirePromptText(t, string(input.Messages), "Swarm delegation is active", "Set reasoning per task")
+			args := promptJSON(map[string]string{"code": `return await tools.clara__subagent__spawn({name:"sources",role:"researcher",model:"child",reasoning:"low",task:"Check the sources.",wait:true})`})
 			finish = "tool_calls"
-			delta = fmt.Sprintf(`{"tool_calls":[{"index":0,"id":"call_sources","type":"function","function":{"name":"subagent_task","arguments":%q}}]}`, args)
+			delta = fmt.Sprintf(`{"tool_calls":[{"index":0,"id":"call_sources","type":"function","function":{"name":"codemode","arguments":%q}}]}`, args)
 		case 2, 3:
 			target, effort, tokens = "child-target", "low", 17
 			delta = `{"content":"Sources verified."}`
@@ -94,7 +166,7 @@ func TestCloudSubagentModelThroughRelay(t *testing.T) {
 	chat := ordinaryTest(t, s)
 	sent, err := s.Submit(ctx, "one", chat.ID, SubmitInput{
 		Text:      "Delegate source verification to child with low effort.",
-		Selection: &ModelSelection{Alias: "parent", Effort: "medium", RuntimeMode: core.Ultra},
+		Selection: &ModelSelection{Alias: "parent", Effort: "medium", RuntimeMode: core.Swarm},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -106,7 +178,7 @@ func TestCloudSubagentModelThroughRelay(t *testing.T) {
 		t.Fatalf("got %d requests, want parent, child, retried child, parent", requests.Load())
 	}
 	saved := s.DB.Conversation.GetX(ctx, chat.ID)
-	if saved.ModelAlias != "parent" || saved.ReasoningEffort != "medium" || saved.RuntimeMode != core.Ultra {
+	if saved.ModelAlias != "parent" || saved.ReasoningEffort != "medium" || saved.RuntimeMode != core.Swarm {
 		t.Fatal("delegation changed the conversation's model selection")
 	}
 	events := s.DB.Event.Query().Where(event.TurnIDEQ(sent.TurnID), event.KindEQ("team")).AllX(ctx)
@@ -115,7 +187,7 @@ func TestCloudSubagentModelThroughRelay(t *testing.T) {
 	}
 	for _, row := range events {
 		var e tool.TaskEvent
-		if err := json.Unmarshal([]byte(row.Body), &e); err != nil || e.Model != "child" {
+		if err := json.Unmarshal([]byte(row.Body), &e); err != nil || e.Model != "child" || e.ReasoningEffort != "low" || e.RuntimeMode != core.Swarm {
 			t.Fatalf("child event = %+v, error = %v", e, err)
 		}
 	}

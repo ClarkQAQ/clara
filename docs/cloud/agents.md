@@ -14,13 +14,19 @@ Each scheduler starts its own runs. The two agents share the account's models, f
 
 ## Choosing a model for a child
 
-Both parents can call `list_models` to see allowed aliases, display names, reasoning levels and the default. A child cannot list the catalog. The optional settings on `spawn_agent` and `subagent_task` carry over to follow-ups.
+In Code Mode, use [the subagent tools](../code/core.md#code-mode-subagents) to list children, send follow-ups and collect structured answers. The parent can change the model, reasoning level, working folder or granted tools for the next request. Child records survive a conversation restart. The first explicit follow-up reopens the saved history.
+
+Both parents can call `list_models` to see allowed aliases, display names, reasoning levels and the default. A child cannot list the catalog. Settings on `tools.clara__subagent__spawn` carry over to follow-ups. Use `tools.clara__subagent__update` with `reasoning` to adjust the level or `reasoning: null` to clear the override. Open a child's activity to see its model and recorded reasoning level.
+
+Swarm and Persistent raise only the main agent to the highest supported reasoning level during planning and execution. The main agent chooses a supported `reasoning` level per child based on its assignment. The automatic Persistent verifier and background title generation use the turn's ordinary effort. If no effort is set, the provider chooses.
+
+Child selection follows the same rules in every mode.
 
 | Fields supplied | Child selection |
 | --- | --- |
-| Neither | Parent's model and effective reasoning level |
+| Neither | Conversation model and saved ordinary reasoning level |
 | `reasoning` | Parent's model with the requested level |
-| `model` | Selected model's default level, or its highest level in Ultra and Persistent |
+| `model` | Selected model's default level |
 | Both | Requested model and level |
 
 An unavailable model or unsupported level fails the tool call before the child starts. In [Plan mode](usage.md#plan-mode), researchers and PDF agents inherit the mode. Each starts in the parent's current directory and tracks subsequent changes independently. The main agent's `pwd` updates the conversation directory. Both modes advertise the same tools. During planning, dispatch blocks dedicated write and publication tools and the instructions restrict shell use to investigation.

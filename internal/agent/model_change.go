@@ -12,6 +12,7 @@ import (
 	"clara/ent/cloud/submission"
 	"clara/internal/composer"
 	store "clara/internal/store/cloud"
+	"clara/pkg/core"
 )
 
 const ModelSelectionChanged = "model.selection"
@@ -22,6 +23,12 @@ type ModelChange struct {
 	Previous  ModelSelection
 	Current   ModelSelection
 	Inherited bool `json:",omitempty"`
+}
+
+// Stored messages and timeline events retain their original JSON.
+func NormalizeSelection(choice ModelSelection) ModelSelection {
+	choice.RuntimeMode = core.NormalizeRuntime(choice.RuntimeMode)
+	return choice
 }
 
 func conversationSelection(chat *ent.Conversation) ModelSelection {
@@ -76,7 +83,8 @@ func (s *Service) prepareUserMessage(ctx context.Context, tx *ent.Tx, create *en
 	if err != nil || previous == nil {
 		return err
 	}
-	if previous.Alias == next.Alias && cmp.Or(previous.RuntimeMode, previous.Effort) == cmp.Or(next.RuntimeMode, next.Effort) {
+	prior := NormalizeSelection(*previous)
+	if prior.Alias == next.Alias && cmp.Or(prior.RuntimeMode, prior.Effort) == cmp.Or(next.RuntimeMode, next.Effort) {
 		return nil
 	}
 	sequence, err := latestMessageSequence(ctx, tx.Client(), conversation)
@@ -85,7 +93,7 @@ func (s *Service) prepareUserMessage(ctx context.Context, tx *ent.Tx, create *en
 	}
 	_, err = s.DB.AppendTimeline(ctx, tx, store.TimelineEvent{
 		ConversationID: conversation, Kind: ModelSelectionChanged, AfterMessageSequence: &sequence,
-		Body: promptJSON(ModelChange{Previous: *previous, Current: next}), CreatedAt: now(),
+		Body: promptJSON(ModelChange{Previous: prior, Current: next}), CreatedAt: now(),
 	})
 	return err
 }
@@ -114,7 +122,8 @@ func SentModelChanges(ctx context.Context, tx *ent.Tx, conversation string, prec
 			if err := json.Unmarshal([]byte(last.Body), &end); err != nil {
 				return nil, err
 			}
-			end.Previous = start.Previous
+			end.Previous = NormalizeSelection(start.Previous)
+			end.Current = NormalizeSelection(end.Current)
 			if end.Previous == end.Current {
 				continue
 			}

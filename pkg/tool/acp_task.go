@@ -67,7 +67,10 @@ func (in externalInput) prompt(previous prompt.Mode) string {
 	if in.mode == previous {
 		return in.text
 	}
-	policy := prompt.System(prompt.Config{Mode: in.mode, Subagent: true, Overrides: map[string]string{"base": ""}})
+	policy := prompt.System(prompt.Config{
+		Mode: in.mode, Subagent: true, Parameters: &prompt.Parameters{ExternalTools: true},
+		Overrides: map[string]string{"base": ""},
+	})
 	return policy + "\n\n" + in.text
 }
 

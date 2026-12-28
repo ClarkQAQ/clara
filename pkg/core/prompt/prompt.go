@@ -24,11 +24,14 @@ const (
 )
 
 type Config struct {
+	Identity string // Product name in the default base, e.g. Clara Code.
+
 	RuntimeMode string
 	Mode        Mode
 	Subagent    bool
 	Approved    bool
 	Role        string
+	ToolGroups  core.ToolGroups
 	Tools       []core.AgentTool
 	Overrides   map[string]string
 	Parameters  *Parameters
@@ -37,6 +40,7 @@ type Config struct {
 // Parameters describe the host's actual tool semantics.
 type Parameters struct {
 	PlanInterface    string
+	ExternalTools    bool // A remote agent supplies its own tool catalog.
 	OmitSSH          bool
 	Paths            string
 	ExamplePath      string
@@ -46,7 +50,7 @@ type Parameters struct {
 }
 
 func (config Config) parameters() Parameters {
-	p := Parameters{Paths: "logical workspace paths", ExamplePath: "/main.go", ExampleHeader: "/main.go", ExecYieldSeconds: 5, ExecTimeout: "defaults to 600 and has a maximum of 600"}
+	p := Parameters{Paths: "logical workspace paths", ExamplePath: "/main.go"}
 	if config.Parameters != nil {
 		p = *config.Parameters
 	}
@@ -57,18 +61,29 @@ func (config Config) parameters() Parameters {
 }
 
 func render(name string, config Config) string {
+	return renderSection(name, config, nil)
+}
+
+func renderSection(name string, config Config, tools map[string]bool) string {
 	if body, ok := config.Overrides[name]; ok {
 		return body
 	}
 	var out strings.Builder
-	functions := template.FuncMap{
-		"milliseconds": func(seconds int) int { return seconds * 1000 },
+	t := template.Must(template.New(name).Parse(templateText(name)))
+	identity := config.Identity
+	if identity == "" {
+		identity = "Clara Code"
 	}
-	t := template.Must(template.New(name).Funcs(functions).Parse(templateText(name)))
-	if err := t.Execute(&out, config.parameters()); err != nil {
+	data := struct {
+		Parameters
+		Identity string
+
+		Has map[string]bool
+	}{config.parameters(), identity, tools}
+	if err := t.Execute(&out, data); err != nil {
 		panic(err)
 	}
-	return out.String()
+	return strings.TrimSpace(out.String())
 }
 
 func Default(name string) string {
@@ -80,10 +95,21 @@ func templateText(name string) string {
 	return strings.TrimSpace(string(body))
 }
 
+// Base returns the fixed instructions for this role, outside the window journal.
+func Base(config Config) string {
+	if base, ok := config.Overrides["base"]; ok {
+		return base
+	}
+	if config.Subagent {
+		return render("subagent", config)
+	}
+	return render("base", config)
+}
+
 // System renders the base and current policy for a single request.
 func System(config Config) string {
 	var out []string
-	if base := render("base", config); base != "" {
+	if base := Base(config); base != "" {
 		out = append(out, base)
 	}
 	for _, fragment := range Policy(config) {
@@ -102,11 +128,19 @@ func sections(config Config, has map[string]bool) (stable, workflow []string) {
 	if has["read_skill"] {
 		stable = append(stable, "skills")
 	}
-	if has["exec_command"] && has["write_stdin"] {
+	if has["bash"] {
 		stable = append(stable, "commands")
 	}
-	if has["spawn_agent"] || has["subagent_task"] {
-		stable = append(stable, "tasks")
+	if has["clara__terminal__open"] {
+		stable = append(stable, "terminals")
+	}
+	if !config.Subagent && has["clara__subagent__spawn"] {
+		stable = append(stable, "subagents")
+	} else if config.Subagent && has["clara__subagent__send"] {
+		stable = append(stable, "child_messages")
+	}
+	if has["reply"] {
+		stable = append(stable, "reply")
 	}
 	if strings.EqualFold(config.Role, "reviewer") {
 		stable = append(stable, "review")
@@ -114,13 +148,15 @@ func sections(config Config, has map[string]bool) (stable, workflow []string) {
 			return stable, nil
 		}
 	}
-	if !config.Subagent && (config.RuntimeMode == core.Ultra || config.RuntimeMode == core.Persistent) {
-		workflow = append(workflow, core.Ultra)
+	if !config.Subagent && core.UsesHighestEffort(config.RuntimeMode) {
+		if has["clara__subagent__spawn"] {
+			workflow = append(workflow, core.Swarm)
+		}
 		if config.RuntimeMode == core.Persistent {
 			workflow = append(workflow, core.Persistent)
 		}
 	}
-	if !config.Subagent && has["request_user_input"] && has["request_user_input_async"] {
+	if !config.Subagent && (has["request_user_input"] || has["request_user_input_async"]) {
 		workflow = append(workflow, "questions")
 	}
 	if config.Mode == Plan {
@@ -128,25 +164,21 @@ func sections(config Config, has map[string]bool) (stable, workflow []string) {
 		if config.Subagent {
 			return stable, append(workflow, "plan_child")
 		}
-		workflow = append(workflow, "plan")
-		if has["request_user_input"] && !has["request_user_input_async"] {
-			workflow = append(workflow, "plan_questions")
-		}
-		return stable, workflow
+		return stable, append(workflow, "plan")
 	}
-	if (has["read"] || has["exec_command"]) && (!config.Subagent || has["edit"]) {
+	if (has["read"] || has["bash"]) && (!config.Subagent || has["edit"]) {
 		workflow = append(workflow, "coding")
 	}
-	if has["read"] && has["edit"] {
-		workflow = append(workflow, "hashline")
+	if has["edit"] || has["write"] {
+		workflow = append(workflow, "editing")
 	}
-	if has["update_plan"] {
+	if !config.Subagent && has["update_plan"] && !config.Approved {
 		workflow = append(workflow, "checklist")
 	}
-	if has["update_goal"] {
+	if !config.Subagent && has["update_goal"] {
 		workflow = append(workflow, "goal")
 	}
-	if config.Approved {
+	if !config.Subagent && config.Approved && has["update_plan"] {
 		workflow = append(workflow, "approved_plan")
 	}
 	return stable, workflow
@@ -212,10 +244,18 @@ func PrepareProviders(config Config, providers ...ContextProvider) core.PrepareS
 }
 
 func prepare(config Config, current func(context.Context) (Context, error), providers []ContextProvider) core.PrepareStepFunction {
-	base := render("base", config)
-	policy := Policy(config)
+	base := Base(config)
 	return func(ctx context.Context, step core.PrepareStepFunctionOptions) (context.Context, core.PrepareStepResult, error) {
-		result := core.PrepareStepResult{System: new("")}
+		currentConfig := config
+		if step.Tools != nil {
+			currentConfig.Tools = step.Tools
+		}
+		currentConfig.ToolGroups = step.ToolGroups.Restrict(config.ToolGroups)
+		policy := Policy(currentConfig)
+		result := core.PrepareStepResult{System: new(""), ToolGroups: currentConfig.ToolGroups}
+		if !config.Subagent && core.UsesHighestEffort(config.RuntimeMode) {
+			result.ReasoningEffort = new(model.ReasoningEffort(core.RuntimeEffort(step.Model, config.RuntimeMode, "")))
+		}
 		window, err := LoadWindow(step.ContextState)
 		if err != nil {
 			return ctx, result, err
@@ -259,11 +299,11 @@ func prepare(config Config, current func(context.Context) (Context, error), prov
 				}
 			}
 		}
-		messages, next, err := window.PrepareWithBase(step.Messages, fragments, base)
+		messages, next, err := window.PrepareInputs(step.Messages, fragments, base, nil, currentConfig.ToolGroups)
 		if err != nil {
 			return ctx, result, err
 		}
-		next.Observe(messages, core.ToolDefinitions(config.Tools), base)
+		next.Observe(messages, core.ScriptDefinitions(currentConfig.Tools, !step.DisableHandoff, currentConfig.ToolGroups), base)
 		result.Messages = messages
 		result.ContextState, err = next.Marshal()
 		return ctx, result, err

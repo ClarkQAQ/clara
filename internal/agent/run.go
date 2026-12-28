@@ -993,7 +993,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 		input, steeringErr = s.receive(ctx, stepJob, state)
 		return input
 	}
-	effort := runtimeEffort(language, j.runtimeMode, j.effort)
+	effort := core.RuntimeEffort(language, j.runtimeMode, j.effort)
 	var tasks *tool.TaskScope
 	{
 		names := make([]string, 0, len(tools))

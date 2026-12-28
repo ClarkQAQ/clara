@@ -27,7 +27,7 @@ func (f Fragment) Message() model.Message {
 
 // Instructions returns the base text and the capability policy separately.
 func Instructions(config Config) (string, model.Message) {
-	base := render("base", config)
+	base := Base(config)
 	policy := model.NewDeveloperMessage()
 	for _, fragment := range Policy(config) {
 		policy.Content = append(policy.Content, model.TextPart{Text: fragment.Text})
@@ -37,6 +37,7 @@ func Instructions(config Config) (string, model.Message) {
 
 // Policy returns independently replaceable capability instructions below the base.
 func Policy(config Config) []Fragment {
+	config.Tools = config.ToolGroups.Filter(config.Tools)
 	var fragments []Fragment
 	add := func(kind, text string) {
 		if text != "" {
@@ -49,12 +50,19 @@ func Policy(config Config) []Fragment {
 			has[tool.Info().Name] = true
 		}
 	}
+	if config.ToolGroups.Enabled("codemode") && core.CodeModeAvailable(config.Tools) {
+		body, custom := config.Overrides["codemode"]
+		if !custom {
+			body = core.CodeModeSection(config.Tools)
+		}
+		add("codemode", body)
+	}
 	stable, workflow := sections(config, has)
 	if config.Mode == "" {
 		stable = append(stable, workflow...)
 	}
 	for _, name := range stable {
-		add(name, render(name, config))
+		add(name, renderSection(name, config, has))
 	}
 	if config.Mode != "" {
 		mode := config.Mode
@@ -63,16 +71,16 @@ func Policy(config Config) []Fragment {
 		}
 		var names []string
 		for _, name := range workflow {
-			if body := render(name, config); body != "" {
+			if body := renderSection(name, config, has); body != "" {
 				names = append(names, name)
-				add("mode_workflow", "<mode_workflow name=\""+name+"\">\nApply only while listed in the latest collaboration mode.\n"+body+"\n</mode_workflow>")
+				add("mode_workflow", "<mode_workflow name=\""+name+"\">\n"+body+"\n</mode_workflow>")
 				fragments[len(fragments)-1].Scope = name
 			}
 		}
 		active := strings.Join(names, ", ")
 		notice := "Current mode: " + string(mode) + ". Only the host changes modes. Follow the latest mode and its instructions."
-		if _, custom := config.Overrides[core.Ultra]; !custom && has["spawn_agent"] && slices.Contains(names, core.Ultra) {
-			notice += "\nProactive delegation is active. Use spawn_agent early for independent work that can save time or improve quality in parallel."
+		if _, custom := config.Overrides[core.Swarm]; !custom && slices.Contains(names, core.Swarm) {
+			notice += "\nSwarm delegation is active."
 		}
 		if active != "" {
 			notice += "\nActive workflows: " + active + "."

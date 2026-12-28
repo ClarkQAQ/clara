@@ -15,7 +15,7 @@ func TestSubmittedModelChange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	first := ModelSelection{Alias: "a", RuntimeMode: "ultra"}
+	first := ModelSelection{Alias: "a", RuntimeMode: "swarm"}
 	second := ModelSelection{Alias: "b", Effort: "max"}
 	submit := func(text string, selection ModelSelection) {
 		t.Helper()
