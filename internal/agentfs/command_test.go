@@ -96,7 +96,7 @@ func TestBashPersistsToAccountFiles(t *testing.T) {
 		t.Fatalf("command: %+v", result)
 	}
 	read := invoke(t, files.Read(), map[string]any{"path": "local:///mnt/output/response.txt"})
-	if read.IsError || read.Content != "hello world" {
+	if read.IsError || read.Content != "hello world\n" {
 		t.Fatalf("file tool: %+v", read)
 	}
 	if write := invoke(t, files.Write(), map[string]any{"path": "/mnt/root-note.txt", "content": "from file tool"}); write.IsError {
@@ -303,16 +303,15 @@ func TestLocalFileToolsWithAndWithoutRules(t *testing.T) {
 			if created := invoke(t, files.Write(), write); created.IsError {
 				t.Fatal(created.Content)
 			}
-			conflict := invoke(t, files.Write(), write)
-			if !conflict.IsError || !strings.Contains(conflict.Content, "anchored=true") {
-				t.Fatalf("write conflict: %+v", conflict)
+			write["content"] = "overwritten\n"
+			if result := invoke(t, files.Write(), write); result.IsError {
+				t.Fatal(result.Content)
 			}
-			read := invoke(t, files.Read(), map[string]any{"path": "notes/message.txt", "anchored": true})
-			header, _, _ := strings.Cut(read.Content, "\n")
-			if read.IsError || !strings.HasPrefix(header, "[/mnt/project/notes/message.txt#") {
-				t.Fatalf("anchored read: %+v", read)
+			read := invoke(t, files.Read(), path)
+			if read.IsError || read.ScriptValue != "overwritten\n" {
+				t.Fatalf("overwrite not visible: %+v", read)
 			}
-			edit := invoke(t, files.Edit(), map[string]any{"input": header + "\nPUT 1.=1:\n+edited"})
+			edit := invoke(t, files.Edit(), map[string]any{"path": "notes/message.txt", "edits": []map[string]string{{"oldText": "overwritten", "newText": "edited"}}})
 			if edit.IsError {
 				t.Fatal(edit.Content)
 			}
@@ -370,18 +369,17 @@ func TestProtectedMountsAndAccountIsolation(t *testing.T) {
 		t.Errorf("rename over instructions: %v", err)
 	}
 	items := fileSystem.Tools()
-	read := invoke(t, items.Read(), map[string]any{"path": InstructionsPath, "anchored": true})
-	header, _, _ := strings.Cut(read.Content, "\n")
-	if read.IsError || !strings.HasPrefix(header, "["+localNamespace+InstructionsPath+"#") {
+	read := invoke(t, items.Read(), map[string]any{"path": InstructionsPath})
+	if read.IsError || read.ScriptValue != "global rules" {
 		t.Fatalf("read instructions for edit: %+v", read)
 	}
-	if edit := invoke(t, items.Edit(), map[string]string{"input": header + "\nPUT 1.=1:\n+changed\n" + header + "\nMV /mnt/copied.md"}); !edit.IsError || !strings.Contains(edit.Content, "permission denied") {
-		t.Fatalf("protected edit and move: %+v", edit)
+	if moved := invoke(t, items.Move(), map[string]string{"from": InstructionsPath, "to": "/mnt/copied.md"}); !moved.IsError || !strings.Contains(moved.Content, "permission denied") {
+		t.Fatalf("protected move: %+v", moved)
 	}
 	if _, err := space.Stat(ctx, MountRoot+"/copied.md"); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("protected edit and move wrote a copy: %v", err)
+		t.Fatalf("protected move wrote a copy: %v", err)
 	}
-	if edit := invoke(t, items.Edit(), map[string]string{"input": header + "\nPUT 1.=1:\n+edited by file tool"}); edit.IsError {
+	if edit := invoke(t, items.Edit(), map[string]any{"path": InstructionsPath, "edits": []map[string]string{{"oldText": "global rules", "newText": "edited by file tool"}}}); edit.IsError {
 		t.Fatalf("normal instructions edit: %+v", edit)
 	}
 	if body, err := fileSystem.ReadFile(ctx, corefs.Path(MountRoot+"/writing/example/SKILL.md"), 32); err != nil || string(body) != "skill" {

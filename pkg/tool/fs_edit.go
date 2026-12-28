@@ -2,71 +2,238 @@ package tool
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"unicode"
+	"unicode/utf8"
 
-	"clara/pkg/tool/fs/hashline"
+	"clara/pkg/model"
+	"golang.org/x/text/unicode/norm"
 )
 
-const editOutputLimit = 16 << 20
+type textEdit struct {
+	OldText string `json:"oldText" description:"Exact, unique text in the original file."`
+	NewText string `json:"newText" description:"Replacement text, or an empty string to delete the match."`
+}
+
+type editTool struct{ Tool }
+
+// Accept common model spellings before validating the canonical schema.
+func (t editTool) Run(ctx context.Context, call model.ToolCall) (Result, error) {
+	var args map[string]any
+	if json.Unmarshal([]byte(call.Input), &args) == nil && args != nil {
+		edits := args["edits"]
+		if raw, ok := edits.(string); ok {
+			_ = json.Unmarshal([]byte(raw), &edits)
+		}
+		if one, ok := edits.(map[string]any); ok {
+			edits = []any{one}
+		}
+		oldText, oldOK := args["oldText"].(string)
+		newText, newOK := args["newText"].(string)
+		if oldOK && newOK {
+			list, _ := edits.([]any)
+			edits = append(list, textEdit{OldText: oldText, NewText: newText})
+			delete(args, "oldText")
+			delete(args, "newText")
+		}
+		if _, canonical := args["edits"].([]any); !canonical || oldOK && newOK {
+			args["edits"] = edits
+			raw, err := json.Marshal(args)
+			if err != nil {
+				return Result{}, err
+			}
+			call.Input = string(raw)
+		}
+	}
+	return t.Tool.Run(ctx, call)
+}
 
 func (s *Files) Edit() Tool {
 	type input struct {
-		Input string `json:"input" description:"newline-separated Hashline sections, each starting with the exact [path#TAG] header from an anchored read or edit result"`
+		Path  string     `json:"path" description:"file path"`
+		Edits []textEdit `json:"edits" description:"One or more replacements matched against the same original file. Merge overlapping or nested changes into a single replacement."`
 	}
-	return Func(Definition{
-		Name: "edit",
-		Description: `Edit existing text with Hashline. Start with an anchored read for the target lines, then copy its first line ([path#TAG]) verbatim into input. ` +
-			`Use visible line numbers without the trailing colon. Ranges are inclusive: PUT 12.=12: replaces line 12; PUT 12.=14: replaces lines 12 through 14. ` +
-			`PUT <12: inserts before line 12, PUT >12: inserts after it, and PUT >$: appends. Follow each literal PUT with one + prefixed row per new line (a lone + inserts a blank line). ` +
-			`Delete line 12 with CUT 12.=12 or lines 12 through 14 with CUT 12.=14. CUT has no trailing colon or body. REM deletes the file; MV destination moves it. ` +
-			`For follow-up edits, use the latest header and the returned line numbers or mappings for previously seen lines. When an error returns a current snapshot, rebuild the edit from it. Call read with anchored=true for any missing target lines.`,
-		Effects: []Effect{EffectWrite}, OutputLimit: editOutputLimit,
+	return editTool{Func(Definition{
+		Name:        "edit",
+		Description: "Edit one file by exact text replacement. Batch non-overlapping changes against the same original file. Include enough surrounding text to make each oldText unique. Merge nearby or overlapping changes and keep distant replacements separate.",
+		Effects:     []Effect{EffectWrite}, OutputSchema: []byte(`{"type":"string"}`),
 	}, func(ctx context.Context, in input) (Result, error) {
-		patch, err := hashline.Parse(in.Input)
+		if len(in.Edits) == 0 {
+			return ErrorResult("edits must contain at least one replacement."), nil
+		}
+		target, path, err := s.existingPath(ctx, in.Path)
 		if err != nil {
 			return ErrorResult(err.Error()), nil
 		}
-		for _, section := range patch.Sections {
-			for _, raw := range []string{section.Path, section.File.MoveTo} {
-				if raw == "" {
-					continue
-				}
-				target, err := s.cleanPath(raw)
-				if err != nil {
-					return Result{}, err
-				}
-				if _, err := s.rulesFor(ctx, target, false); err != nil {
-					return ErrorResult(err.Error()), nil
-				}
-			}
-		}
-		result, err := s.editor.Apply(ctx, in.Input)
-		for _, f := range result.Files {
-			change := taskEdit{from: string(f.Path), to: string(f.Path), before: f.Original, after: f.Text}
-			switch {
-			case f.Remove:
-				change.to, change.after = "", ""
-			case f.MoveTo != "":
-				change.to = string(f.MoveTo)
-			case f.NoChange:
-				continue
-			}
-			trackTaskEdit(ctx, change)
-		}
-		rendered := hashline.Render(result)
+		unlock, err := s.lockFile(ctx, target)
 		if err != nil {
-			message := err.Error()
-			if rendered != "" {
-				message += "\n" + rendered
-			}
-			var anchor *hashline.AnchorError
-			if errors.As(err, &anchor) {
-				rows := max(0, hashline.MaxPreviewLines-result.PreviewLines)
-				bytes := min(hashline.MaxPreviewBytes-result.PreviewBytes, editOutputLimit-len(message))
-				message += s.editRecovery(ctx, anchor, rows, bytes)
-			}
-			return ErrorResult(message), nil
+			return ErrorResult(err.Error()), nil
 		}
-		return TextResult(rendered), nil
-	})
+		defer unlock()
+		if _, err := s.rulesFor(ctx, target, false); err != nil {
+			return ErrorResult(err.Error()), nil
+		}
+		entry, err := s.service.FS.Stat(ctx, target)
+		if err != nil {
+			return ErrorResult(err.Error()), nil
+		}
+		if !entry.Mode.IsRegular() && !entry.IsLink || entry.IsDir {
+			return ErrorResult("Path is not a file."), nil
+		}
+		raw, err := s.readFile(ctx, target)
+		if err != nil {
+			return ErrorResult(err.Error()), nil
+		}
+		if !utf8.ValidString(raw) || strings.IndexByte(raw, 0) != -1 {
+			return ErrorResult("Cannot edit a binary file."), nil
+		}
+		body, bom := strings.CutPrefix(raw, "\ufeff")
+		before := normalizeLF(body)
+		after, err := applyTextEdits(before, in.Edits, path)
+		if err != nil {
+			return ErrorResult(err.Error()), nil
+		}
+		content := after
+		if i := strings.IndexByte(body, '\n'); i > 0 && body[i-1] == '\r' {
+			content = strings.ReplaceAll(content, "\n", "\r\n")
+		}
+		if bom {
+			content = "\ufeff" + content
+		}
+		if err := ctx.Err(); err != nil {
+			return Result{}, err
+		}
+		if _, err := s.service.Write(ctx, target, []byte(content), entry.Mode.Perm()); err != nil {
+			return ErrorResult(err.Error()), nil
+		}
+		if err := ctx.Err(); err != nil {
+			return Result{}, err
+		}
+		trackTaskEdit(ctx, taskEdit{from: target.String(), to: target.String(), before: before, after: after})
+		result := TextResult(fmt.Sprintf("Successfully replaced %d block(s) in %s.", len(in.Edits), path))
+		details := editDetails(path, before, after)
+		result.ScriptValue = result.Content
+		return model.WithResponseMetadata(result, details), nil
+	})}
+}
+
+func normalizeLF(text string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\r", "\n")
+}
+
+func fuzzyText(text string) string {
+	text = norm.NFKC.String(text)
+	var out strings.Builder
+	for line := range strings.SplitAfterSeq(text, "\n") {
+		body, newline := strings.CutSuffix(line, "\n")
+		out.WriteString(strings.TrimRightFunc(body, func(r rune) bool { return unicode.IsSpace(r) || r == '\ufeff' }))
+		if newline {
+			out.WriteByte('\n')
+		}
+	}
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r >= '\u2018' && r <= '\u201b':
+			return '\''
+		case r >= '\u201c' && r <= '\u201f':
+			return '"'
+		case r >= '\u2010' && r <= '\u2015' || r == '\u2212':
+			return '-'
+		}
+		return r
+	}, out.String())
+}
+
+type textMatch struct {
+	index, start, end int
+	replacement       string
+}
+
+func applyTextEdits(original string, edits []textEdit, path string) (string, error) {
+	fuzzy := fuzzyText(original)
+	base := original
+	for i, edit := range edits {
+		if edit.OldText == "" {
+			return "", fmt.Errorf("edits[%d].oldText must not be empty in %s", i, path)
+		}
+		edits[i].OldText = normalizeLF(edit.OldText)
+		if !strings.Contains(original, edits[i].OldText) && strings.Contains(fuzzy, fuzzyText(edits[i].OldText)) {
+			base = fuzzy
+		}
+	}
+	if base != original && strings.HasSuffix(base, "\n") && !strings.HasSuffix(original, "\n") {
+		return "", errors.New("cannot preserve unchanged lines after normalization")
+	}
+	matches := make([]textMatch, len(edits))
+	for i, edit := range edits {
+		old := edit.OldText
+		normalized := fuzzyText(old)
+		start := strings.Index(base, old)
+		if start < 0 && normalized != "" {
+			old = normalized
+			start = strings.Index(base, old)
+		}
+		if start < 0 {
+			return "", fmt.Errorf("could not find edits[%d] in %s. Read the current file and match the exact text including whitespace and newlines", i, path)
+		}
+		if count := strings.Count(fuzzy, normalized); count > 1 {
+			return "", fmt.Errorf("found %d occurrences of edits[%d] in %s. Each oldText must be unique. Please provide more context", count, i, path)
+		}
+		matches[i] = textMatch{i, start, start + len(old), normalizeLF(edit.NewText)}
+	}
+	slices.SortStableFunc(matches, func(a, b textMatch) int { return a.start - b.start })
+	for i := 1; i < len(matches); i++ {
+		if matches[i-1].end > matches[i].start {
+			return "", fmt.Errorf("edits[%d] and edits[%d] overlap in %s. Merge them into one edit or target disjoint regions", matches[i-1].index, matches[i].index, path)
+		}
+	}
+	updated := replaceMatches(original, base, matches)
+	if updated == original {
+		return "", fmt.Errorf("no changes made to %s. The replacements produced identical content", path)
+	}
+	return updated, nil
+}
+
+// Only rewrite lines touched by a match. Unmatched lines retain the original
+// punctuation, compatibility characters and trailing whitespace.
+func replaceMatches(original, base string, matches []textMatch) string {
+	var out strings.Builder
+	offset := 0
+	fuzzy := base != original
+	for line := range strings.SplitAfterSeq(original, "\n") {
+		length := len(line)
+		if fuzzy {
+			length = len(base) - offset
+			if n := strings.IndexByte(base[offset:], '\n'); n >= 0 {
+				length = n + 1
+			}
+		}
+		end := offset + length
+		if len(matches) == 0 || matches[0].start >= end {
+			out.WriteString(line)
+		} else {
+			cursor := offset
+			for len(matches) > 0 && matches[0].start < end {
+				match := matches[0]
+				if match.start >= offset {
+					out.WriteString(base[cursor:match.start])
+					out.WriteString(match.replacement)
+				}
+				cursor = match.end
+				if cursor > end {
+					break
+				}
+				matches = matches[1:]
+			}
+			if cursor < end {
+				out.WriteString(base[cursor:end])
+			}
+		}
+		offset = end
+	}
+	return out.String()
 }

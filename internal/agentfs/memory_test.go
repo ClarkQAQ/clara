@@ -39,7 +39,7 @@ func TestMemoryMountsAndProjectRules(t *testing.T) {
 	for _, tool := range []struct {
 		name, field string
 	}{
-		{"read", "path"}, {"edit", "input"}, {"write", "path"},
+		{"read", "path"}, {"edit", "path"}, {"write", "path"},
 	} {
 		for _, item := range files.All() {
 			if info := item.Info(); info.Name == tool.name {
@@ -50,9 +50,11 @@ func TestMemoryMountsAndProjectRules(t *testing.T) {
 			}
 		}
 	}
-	read := invoke(t, files.Read(), map[string]any{"path": rulesPath, "anchored": true})
-	header, _, _ := strings.Cut(read.Content, "\n")
-	edit := invoke(t, files.Edit(), map[string]any{"input": header + "\nPUT 1.=1:\n+updated-project-rule"})
+	read := invoke(t, files.Read(), map[string]any{"path": rulesPath})
+	if read.IsError || read.ScriptValue != "own-project-rule" {
+		t.Fatal(read.Content)
+	}
+	edit := invoke(t, files.Edit(), map[string]any{"path": rulesPath, "edits": []map[string]string{{"oldText": "own-project-rule", "newText": "updated-project-rule"}}})
 	if edit.IsError {
 		t.Fatal(edit.Content)
 	}

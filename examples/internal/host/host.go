@@ -48,7 +48,7 @@ func Open(ctx context.Context, config Config, id string) (*Conversation, error) 
 	}
 	lifetime, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	host := &Conversation{config: config, storage: config.FS, Goal: &tool.Goal{}, plan: &tool.MemoryPlan{}, cancel: cancel}
-	files := tool.NewFiles(config.FS, nil)
+	files := tool.NewFiles(config.FS)
 	host.items = append(files.All(), tool.NewImages(config.FS, image.Options{}).View(),
 		tool.NewDocuments(config.FS).Read(), tool.NewDocuments(config.FS).Create(),
 		tool.UpdatePlan(host.plan), tool.GetPlan(host.plan), host.Goal.Get(), host.Goal.Update())
@@ -252,7 +252,7 @@ func (h *Conversation) buildTask(ctx context.Context, spec tool.TaskSpec, scope 
 			return tool.TaskSetup{}, err
 		}
 	}
-	files := tool.NewFiles(h.storage, nil)
+	files := tool.NewFiles(h.storage)
 	plan := &tool.MemoryPlan{}
 	items := []core.AgentTool{files.List(), files.Read(), files.Stat(), files.Grep(), files.Glob(), files.Instructions()}
 	role := strings.ToLower(spec.Role)

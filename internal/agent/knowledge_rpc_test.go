@@ -39,7 +39,7 @@ type wikiRPCModel struct {
 func (m wikiRPCModel) Stream(_ context.Context, call model.Call) (model.StreamResponse, error) {
 	const readID = "fixture-page-read"
 	const editID = "fixture-page-edit"
-	var header string
+	var body string
 	var edited, editAllowed, editRequested bool
 	for _, tool := range call.Tools {
 		editAllowed = editAllowed || tool.GetName() == "edit"
@@ -54,8 +54,8 @@ func (m wikiRPCModel) Stream(_ context.Context, call model.Call) (model.StreamRe
 				continue
 			}
 			text, _ := model.AsToolResultOutputType[model.ToolResultOutputContentText](result.Output)
-			if result.ToolCallID == readID && strings.Contains(text.Text, "\u53d1\u5e03") && strings.HasPrefix(text.Text, "[") {
-				header, _, _ = strings.Cut(text.Text, "\n")
+			if result.ToolCallID == readID && strings.Contains(text.Text, "\u53d1\u5e03") {
+				body, _, _ = strings.Cut(text.Text, "\n\nApplicable project instructions:")
 			}
 			edited = edited || result.ToolCallID == editID && text.Text != ""
 		}
@@ -68,11 +68,11 @@ func (m wikiRPCModel) Stream(_ context.Context, call model.Call) (model.StreamRe
 		}
 	}
 	location := "local:///mnt/发布手册.md"
-	if header == "" {
-		return toolStream(readID, "read", fmt.Sprintf(`{"path":%q,"anchored":true}`, location)), nil
+	if body == "" {
+		return toolStream(readID, "read", fmt.Sprintf(`{"path":%q}`, location)), nil
 	}
 	if editAllowed && editRequested && !edited {
-		return toolStream(editID, "edit", fmt.Sprintf(`{"input":%q}`, header+"\nPUT >$:\n+\n+"+wikiRPCEdit)), nil
+		return toolStream(editID, "edit", fmt.Sprintf(`{"path":%q,"edits":[{"oldText":%q,"newText":%q}]}`, location, body, body+"\n"+wikiRPCEdit+"\n")), nil
 	}
 	return func(yield func(model.StreamPart) bool) {
 		citation := fmt.Sprintf("[\u53d1\u5e03\u624b\u518c](/pages/%s)", m.page)

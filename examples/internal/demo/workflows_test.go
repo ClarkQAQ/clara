@@ -90,7 +90,7 @@ func TestPlanAndGoalUseHostHooks(t *testing.T) {
 	if !found {
 		t.Fatal("missing answer")
 	}
-	guarded := tool.NewFiles(storage, nil).Write()
+	guarded := tool.NewFiles(storage).Write()
 	result, err = core.NewAgent(Model{Reply: ToolThenText("write", `{"path":"blocked","content":"test"}`)}, core.WithTools(guarded)).
 		Generate(ctx, core.AgentCall{Prompt: "try mutation", AuthorizeTool: tool.PlanExploration})
 	if err != nil || !strings.Contains(result.Response.Content.Text(), "Plan Mode") {

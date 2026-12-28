@@ -574,7 +574,7 @@ func TestWorkspacePathsAndSkillResources(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	files := toolapi.NewFiles(space.toolFS(), nil)
+	files := toolapi.NewFiles(space.toolFS())
 	body, _ := json.Marshal(map[string]string{"path": filepath.Join(space.Root, "target.txt")})
 	reply, err := files.Read().Run(t.Context(), modelapi.ToolCall{Input: string(body)})
 	if err != nil || reply.IsError || reply.Content != "root content" {

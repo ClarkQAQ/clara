@@ -125,13 +125,13 @@ func TestKnowledgeCrossFolderEdit(t *testing.T) {
 	file := wikiPageFixturePath(t, s, "one", other.ID, page.ID)
 	tools, _ := s.assembleTools(j)
 
-	readInput, _ := json.Marshal(map[string]any{"path": file, "anchored": true})
+	readInput, _ := json.Marshal(map[string]any{"path": file})
 	read, err := knowledgeFixtureTool(t, tools, "read").Run(ctx, model.ToolCall{ID: "read", Name: "read", Input: string(readInput)})
 	if err != nil || read.IsError {
 		t.Fatalf("cross-space read rejected: %+v, %v", read, err)
 	}
-	header, _, _ := strings.Cut(read.Content, "\n")
-	input, _ := json.Marshal(map[string]any{"input": header + "\nPUT >$:\n+\u65b0\u589e\u5185\u5bb9"})
+	body := read.ScriptValue.(string)
+	input, _ := json.Marshal(map[string]any{"path": file, "edits": []map[string]string{{"oldText": body, "newText": body + "\n\u65b0\u589e\u5185\u5bb9"}}})
 	result, err := knowledgeFixtureTool(t, tools, "edit").Run(ctx, model.ToolCall{ID: "cross-edit", Name: "edit", Input: string(input)})
 	if err != nil || result.IsError {
 		t.Fatalf("cross-space edit rejected: %+v, %v", result, err)

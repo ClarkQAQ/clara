@@ -1,12 +1,13 @@
 package tool_test
 
 import (
-	"context"
+	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"strconv"
+	"image"
+	"image/png"
 	"strings"
+	"sync"
 	"testing"
 
 	"clara/pkg/model"
@@ -28,24 +29,23 @@ func callTool(t *testing.T, tool model.AgentTool, input any) model.ToolResponse 
 	return result
 }
 
-func TestSearchAndHashlineExamplesExecute(t *testing.T) {
+func TestSearchAndEditExamplesExecute(t *testing.T) {
 	storage := memory.New()
 	for _, name := range []fs.Path{"/internal/main.go", "/main.go"} {
 		if _, err := storage.WriteFile(t.Context(), name, []byte("package old\n// cursorPosition\n"), fs.WriteOptions{CreateDirs: true}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	files := toolapi.NewFiles(storage, nil)
+	files := toolapi.NewFiles(storage)
 	glob := callTool(t, files.Glob(), map[string]any{"path": "/", "pattern": "**/*.go"})
 	grep := callTool(t, files.Grep(), map[string]any{"path": "/internal", "query": "cursorPosition", "include": []string{"*.go"}})
 	if glob.IsError || grep.IsError || !strings.Contains(glob.Content, "/main.go") || !strings.Contains(grep.Content, "/internal/main.go:2:") {
 		t.Fatalf("examples: %s %s", glob.Content, grep.Content)
 	}
-	read := callTool(t, files.Read(), map[string]any{"path": "/main.go", "anchored": true})
-	header, _, _ := strings.Cut(read.Content, "\n")
-	edit := callTool(t, files.Edit(), map[string]any{"input": header + "\nPUT 1.=1:\n+package main"})
-	if read.IsError || edit.IsError {
-		t.Fatalf("anchored example: %s %s", read.Content, edit.Content)
+	read := callTool(t, files.Read(), map[string]any{"path": "/main.go"})
+	edit := callTool(t, files.Edit(), map[string]any{"path": "/main.go", "edits": []map[string]string{{"oldText": "package old", "newText": "package main"}}})
+	if read.IsError || read.Content != "package old\n// cursorPosition\n" || edit.IsError {
+		t.Fatalf("file example: %s %s", read.Content, edit.Content)
 	}
 	body, err := storage.ReadFile(t.Context(), "/main.go", 100)
 	if err != nil || !strings.HasPrefix(string(body), "package main\n") {
@@ -63,214 +63,106 @@ func TestSearchAndHashlineExamplesExecute(t *testing.T) {
 	}
 }
 
-func TestHashlineDeletionSyntaxAndStaleTag(t *testing.T) {
-	const path = "/main.go"
-	storage := memory.New()
-	if _, err := storage.WriteFile(t.Context(), path, []byte("package main\n// remove me\n// keep me\n"), fs.WriteOptions{}); err != nil {
-		t.Fatal(err)
-	}
-
-	files := toolapi.NewFiles(storage, nil)
-	readLine := func(line int) string {
-		t.Helper()
-		read := callTool(t, files.Read(), map[string]any{"path": path, "anchored": true, "offset": line, "limit": 1})
-		header, _, _ := strings.Cut(read.Content, "\n")
-		if read.IsError || !strings.HasPrefix(header, "["+path+"#") {
-			t.Fatalf("expected snapshot header, got %q", read.Content)
-		}
-		return header
-	}
-	header := readLine(2)
-	edit := func(operation string) model.ToolResponse {
-		return callTool(t, files.Edit(), map[string]any{"input": header + "\n" + operation})
-	}
-	assertError := func(operation, hint string) {
-		t.Helper()
-		result := edit(operation)
-		if !result.IsError || !strings.Contains(result.Content, hint) {
-			t.Fatalf("%q: expected error with %q, got %+v", operation, hint, result)
-		}
-	}
-
-	assertError("CUT 2", "Use CUT 12.=12")
-	assertError("CUT 2.=2:", "no colon or body")
-	assertError("PUT 2.=2:", "use a lone + for a blank line")
-	if result := edit("CUT 2.=2"); result.IsError {
-		t.Fatal(result.Content)
-	}
-	stale := edit("CUT 2.=2")
-	if !stale.IsError || !strings.Contains(stale.Content, "\n2:// keep me") {
-		t.Fatalf("stale deletion did not return the current line: %q", stale.Content)
-	}
-	body, err := storage.ReadFile(t.Context(), path, 100)
-	if err != nil || string(body) != "package main\n// keep me\n" {
-		t.Fatalf("unexpected file after deletion: %q, %v", body, err)
-	}
-}
-
-func hashlineHeader(t *testing.T, result model.ToolResponse, path fs.Path) string {
-	t.Helper()
-	prefix := "[" + path.String() + "#"
-	for row := range strings.SplitSeq(result.Content, "\n") {
-		if strings.HasPrefix(row, prefix) && strings.HasSuffix(row, "]") && len(row) == len(prefix)+5 {
-			return row
-		}
-	}
-	t.Fatalf("no anchor for %s in %q", path, result.Content)
-	return ""
-}
-
-func TestHashlineRefreshesUnusableAnchors(t *testing.T) {
-	const path fs.Path = "/target"
-	const source = "\ufeffone\r\ntwo\rthree\n"
-	for _, reason := range []string{"unseen", "evicted", "external change"} {
-		t.Run(reason, func(t *testing.T) {
-			storage := memory.New()
-			files := toolapi.NewFiles(storage, nil)
-			if _, err := storage.WriteFile(t.Context(), path, []byte(source), fs.WriteOptions{}); err != nil {
-				t.Fatal(err)
-			}
-			offset := 2
-			if reason == "unseen" {
-				offset = 1
-			}
-			initial := callTool(t, files.Read(), map[string]any{"path": path, "anchored": true, "offset": offset, "limit": 1})
-			if row := []string{"\n1:one", "\n2:two"}[offset-1]; initial.IsError || !strings.HasSuffix(initial.Content, row) {
-				t.Fatalf("expected a normalized anchored row, got %q", initial.Content)
-			}
-			header := hashlineHeader(t, initial, path)
-			current := source
-			wantRow := "\n2:two"
-			switch reason {
-			case "evicted":
-				for index := range 300 {
-					files.Store().Record(fmt.Sprintf("/recent-%d", index), "other text\n", nil)
-				}
-			case "external change":
-				current = "one\nchanged externally\nthree\n"
-				wantRow = "\n2:changed externally"
-				if _, err := storage.WriteFile(t.Context(), path, []byte(current), fs.WriteOptions{Overwrite: true}); err != nil {
-					t.Fatal(err)
-				}
-			}
-			const operation = "\nPUT 2.=2:\n+replacement"
-			failed := callTool(t, files.Edit(), map[string]any{"input": header + operation})
-			if !failed.IsError || !strings.Contains(failed.Content, wantRow) {
-				t.Fatalf("expected failure with current line anchor, got %q", failed.Content)
-			}
-			if body, err := storage.ReadFile(t.Context(), path, 100); err != nil || string(body) != current {
-				t.Fatalf("failed edit wrote %q, %v", body, err)
-			}
-			retry := callTool(t, files.Edit(), map[string]any{"input": hashlineHeader(t, failed, path) + operation})
-			if retry.IsError || !strings.Contains(retry.Content, "\n2:replacement") {
-				t.Fatalf("retry with current anchor failed: %q", retry.Content)
-			}
-		})
-	}
-}
-
-func TestHashlinePreviewGrantsAnchorsOnlyForCompleteRows(t *testing.T) {
-	const path fs.Path = "/target"
-	for _, test := range []struct {
-		name, body string
-		hiddenLine int
+func TestEditMatchesOriginalAndPreservesUntouchedLines(t *testing.T) {
+	files := toolapi.NewFiles(memory.New())
+	for _, tc := range []struct {
+		original, want string
+		edits          any
 	}{
-		{name: "rows", body: strings.Repeat("\n+new row", 101), hiddenLine: 101},
-		{name: "bytes", body: "\n+new row\n+" + strings.Repeat("x", 40<<10), hiddenLine: 2},
+		{"\ufeffone\r\ntwo\nthree\r\n", "\ufefftwo\r\nlast\r\nthree\r\n", []any{map[string]string{"oldText": "two", "newText": "last"}, map[string]string{"oldText": "one", "newText": "two"}}},
+		{"one\ntwo\r\nthree\r\n", "one\nthree\n", `{"oldText":"two\r\n","newText":""}`},
+		{"“same”  \nA\u00a0Ｂ — ‘old’  \n“same”\t\n", "“same”  \nA B - new\n“same”\t\n", map[string]string{"oldText": "'old'", "newText": "new"}},
+		{"keep\t\n“quoted” and abc\nＣＤ  \nend  ", "keep\t\none + two\nend  ", []any{map[string]string{"oldText": "\"quoted\"", "newText": "one"}, map[string]string{"oldText": " and abc\nCD\n", "newText": " + two\n"}}},
 	} {
-		t.Run(test.name, func(t *testing.T) {
-			storage := memory.New()
-			if _, err := storage.WriteFile(t.Context(), path, []byte("source\n"), fs.WriteOptions{}); err != nil {
-				t.Fatal(err)
+		written := callTool(t, files.Write(), map[string]string{"path": "/sub/file", "content": tc.original})
+		if written.IsError {
+			t.Fatal(written.Content)
+		}
+		result := callTool(t, files.Edit(), map[string]any{"path": "/sub/file", "edits": tc.edits})
+		if result.IsError || !strings.Contains(result.Content, "Successfully replaced") {
+			t.Fatal(result.Content)
+		}
+		for _, field := range []string{`"firstChangedLine":`, `"diff":`, `"patch":"--- /sub/file\n+++ /sub/file\n@@ `} {
+			if !strings.Contains(result.Metadata, field) {
+				t.Fatal(result.Metadata)
 			}
-			files := toolapi.NewFiles(storage, nil)
-			initial := callTool(t, files.Read(), map[string]any{"path": path, "anchored": true})
-			header := hashlineHeader(t, initial, path)
-			applied := callTool(t, files.Edit(), map[string]any{"input": header + "\nPUT 1.=1:" + test.body})
-			if applied.IsError || !strings.Contains(applied.Content, "\n1:new row") {
-				t.Fatalf("expected the first edited row, got %.200q", applied.Content)
-			}
-			var rows, size int
-			for row := range strings.SplitSeq(applied.Content, "\n") {
-				prefix, _, _ := strings.Cut(row, ":")
-				if number, err := strconv.Atoi(prefix); err == nil {
-					rows++
-					size += len(row) + 1
-					if number == test.hiddenLine {
-						t.Fatalf("hidden line %d was emitted", number)
-					}
-				}
-			}
-			if rows > 80 || size > 32<<10 {
-				t.Fatalf("preview contains %d rows and %d bytes", rows, size)
-			}
-			cut := fmt.Sprintf("\nCUT %d.=%d", test.hiddenLine, test.hiddenLine)
-			failed := callTool(t, files.Edit(), map[string]any{"input": hashlineHeader(t, applied, path) + cut})
-			if !failed.IsError || !strings.Contains(failed.Content, "not visible") {
-				t.Fatalf("unshown row was accepted: %.200q", failed.Content)
-			}
-		})
+		}
+		read := callTool(t, files.Read(), map[string]string{"path": "/sub/file"})
+		if read.Content != strings.TrimPrefix(tc.want, "\ufeff") {
+			t.Errorf("got %q, want %q", read.Content, tc.want)
+		}
 	}
 }
 
-func TestHashlineReusesShiftedAnchorsOutsidePreview(t *testing.T) {
-	const path fs.Path = "/target"
+func TestEditRejectsInvalidBatchWithoutWriting(t *testing.T) {
 	storage := memory.New()
-	source := "first\n" + strings.Repeat("middle\n", 20) + "last\n"
-	if _, err := storage.WriteFile(t.Context(), path, []byte(source), fs.WriteOptions{}); err != nil {
+	files := toolapi.NewFiles(storage)
+	const original = "\ufefffirst, “x” or \"x\"\r\nlast\r\n"
+	if _, err := storage.WriteFile(t.Context(), "/file", []byte(original), fs.WriteOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	files := toolapi.NewFiles(storage, nil)
-	first := callTool(t, files.Read(), map[string]any{"path": path, "anchored": true, "offset": 1, "limit": 1})
-	last := callTool(t, files.Read(), map[string]any{"path": path, "anchored": true, "offset": 22, "limit": 1})
-	header := hashlineHeader(t, first, path)
-	if hashlineHeader(t, last, path) != header {
-		t.Fatal("reads of the same version should merge their visible lines")
-	}
-	insert := callTool(t, files.Edit(), map[string]any{"input": header + "\nPUT >1:\n+added"})
-	if insert.IsError || strings.Contains(insert.Content, "\n23:last") {
-		t.Fatalf("last line was expected outside the edit preview: %q", insert.Content)
-	}
-	apply := callTool(t, files.Edit(), map[string]any{"input": hashlineHeader(t, insert, path) + "\nPUT 23.=23:\n+updated \t"})
-	if apply.IsError || !strings.Contains(apply.Content+"\n", "\n23:updated \t\n") {
-		t.Fatalf("previously read line could not be edited at its shifted number: %q", apply.Content)
-	}
-}
-
-type failingHashlineFS struct {
-	fs.FS
-	path fs.Path
-}
-
-func (f failingHashlineFS) WriteFile(ctx context.Context, path fs.Path, data []byte, opts fs.WriteOptions) (fs.Entry, error) {
-	if path == f.path {
-		return fs.Entry{}, errors.New("fixture write failure")
-	}
-	return f.FS.WriteFile(ctx, path, data, opts)
-}
-
-func TestHashlinePartialWritePublishesLandedAnchors(t *testing.T) {
-	const first, second fs.Path = "/first", "/second"
-	storage := memory.New()
-	files := toolapi.NewFiles(failingHashlineFS{FS: storage, path: second}, nil)
-	var sections []string
-	for _, path := range []fs.Path{first, second} {
-		if _, err := storage.WriteFile(t.Context(), path, []byte("original\n"), fs.WriteOptions{}); err != nil {
-			t.Fatal(err)
+	for _, test := range []struct {
+		edits  string
+		reason string
+	}{
+		{`[]`, "at least one"},
+		{`[{"oldText":"first"}]`, "invalid arguments"},
+		{`[{"oldText":"","newText":"x"}]`, "empty"},
+		{`[{"oldText":"first","newText":"new"},{"oldText":"new","newText":"next"}]`, "could not find"},
+		{`[{"oldText":"first","newText":"a"},{"oldText":"st,","newText":"b"}]`, "overlap"},
+		{`[{"oldText":"\"x\"","newText":"a"}]`, "unique"},
+		{`[{"oldText":"first","newText":"first"}]`, "no changes"},
+	} {
+		result, err := files.Edit().Run(t.Context(), model.ToolCall{Input: fmt.Sprintf(`{"path":"/file","edits":%s}`, test.edits)})
+		if err != nil || !result.IsError || !strings.Contains(result.Content, test.reason) {
+			t.Errorf("expected %s, got %+v, %v", test.reason, result, err)
 		}
-		read := callTool(t, files.Read(), map[string]any{"path": path, "anchored": true})
-		sections = append(sections, hashlineHeader(t, read, path)+"\nPUT 1.=1:\n+landed")
+		body, err := storage.ReadFile(t.Context(), "/file", 100)
+		if err != nil || string(body) != original {
+			t.Fatalf("changed on error: %q %v", body, err)
+		}
 	}
-	result := callTool(t, files.Edit(), map[string]any{"input": strings.Join(sections, "\n")})
-	if !result.IsError || !strings.Contains(result.Content, "1 earlier file(s) landed") || !strings.Contains(result.Content, "\n1:landed") || strings.Contains(result.Content, "[/second#") {
-		t.Fatalf("expected only the landed anchor with the error, got %q", result.Content)
+	if r := callTool(t, files.Edit(), map[string]any{"path": "/file", "oldText": "first", "newText": "start", "edits": `[{"oldText":"last","newText":"end"}]`}); r.IsError {
+		t.Fatal(r.Content)
 	}
-	if body, err := storage.ReadFile(t.Context(), second, 100); err != nil || string(body) != "original\n" {
-		t.Fatalf("failed file contains %q, %v", body, err)
+	body, err := storage.ReadFile(t.Context(), "/file", 100)
+	if err != nil || string(body) != "\ufeffstart, “x” or \"x\"\r\nend\r\n" {
+		t.Fatalf("top-level replacement and BOM: %q %v", body, err)
 	}
-	retry := callTool(t, files.Edit(), map[string]any{"input": hashlineHeader(t, result, first) + "\nPUT 1.=1:\n+next"})
-	if retry.IsError || !strings.Contains(retry.Content, "\n1:next") {
-		t.Fatalf("landed file's anchor cannot be reused: %q", retry.Content)
+}
+
+func TestReadSeparatesTextAndImageDiagnostics(t *testing.T) {
+	storage := memory.New()
+	files := toolapi.NewFiles(storage)
+	path := "/Capture 1.00\u202fPM.png"
+	var data bytes.Buffer
+	if err := png.Encode(&data, image.NewRGBA(image.Rect(0, 0, 2, 1))); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := storage.WriteFile(t.Context(), fs.Path(path), data.Bytes(), fs.WriteOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	imageResult := callTool(t, files.Read(), map[string]string{"path": "/Capture 1.00 PM.png"})
+	if imageResult.Type != "image" || len(imageResult.Data) == 0 || imageResult.MediaType != "image/png" || !strings.Contains(imageResult.ScriptDiagnostic, path) {
+		t.Fatal(imageResult)
+	}
+	for _, text := range []string{"", "\ufeffa\nb\nc\n"} {
+		write := callTool(t, files.Write(), map[string]string{"path": "/file", "content": text})
+		if write.IsError {
+			t.Fatal(write.Content)
+		}
+		full := callTool(t, files.Read(), map[string]string{"path": "/file"})
+		if full.IsError || full.Content != strings.TrimPrefix(text, "\ufeff") || full.ScriptValue != full.Content || full.ScriptDiagnostic != "" {
+			t.Fatalf("read: %+v", full)
+		}
+	}
+	page := callTool(t, files.Read(), map[string]any{"path": "/file", "offset": 2, "limit": 1})
+	if page.IsError || page.ScriptValue != "b" || !strings.Contains(page.ScriptDiagnostic, "offset=3") {
+		t.Fatalf("page: %+v", page)
+	}
+	out := callTool(t, files.Read(), map[string]any{"path": "/file", "offset": 5})
+	if !out.IsError || !strings.Contains(out.Content, "beyond") {
+		t.Fatal(out.Content)
 	}
 }
 
@@ -302,8 +194,34 @@ func TestGrepMatchesPastOldFileAndLineLimits(t *testing.T) {
 	if _, err := storage.WriteFile(t.Context(), "/large", []byte(strings.Repeat("a", (8<<20)-2)+"needle尾\nneedle2"), fs.WriteOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	result := callTool(t, toolapi.NewFiles(storage, nil).Grep(), map[string]any{"query": "needle"})
+	result := callTool(t, toolapi.NewFiles(storage).Grep(), map[string]any{"query": "needle"})
 	if result.IsError || !strings.HasSuffix(result.Content, "needle尾\n/large:2:needle2") || strings.Contains(result.Content, "Search incomplete") {
 		t.Fatal(result.Content)
+	}
+}
+
+func TestConcurrentEditsUseLatestFile(t *testing.T) {
+	storage := memory.New()
+	var original, expected strings.Builder
+	var wait sync.WaitGroup
+	for i := range 16 {
+		fmt.Fprintf(&original, "old-%02d\n", i)
+		fmt.Fprintf(&expected, "new-%02d\n", i)
+	}
+	if _, err := storage.WriteFile(t.Context(), "/file", []byte(original.String()), fs.WriteOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 16 {
+		wait.Go(func() {
+			input := fmt.Sprintf(`{"path":"/file","edits":[{"oldText":"old-%02d","newText":"new-%02d"}]}`, i, i)
+			r, err := toolapi.NewFiles(storage).Edit().Run(t.Context(), model.ToolCall{Input: input})
+			if err != nil || r.IsError {
+				t.Errorf("edit %d: %s %v", i, r.Content, err)
+			}
+		})
+	}
+	wait.Wait()
+	if got, err := storage.ReadFile(t.Context(), "/file", 1000); err != nil || string(got) != expected.String() {
+		t.Fatalf("lost update: %q, %v", got, err)
 	}
 }

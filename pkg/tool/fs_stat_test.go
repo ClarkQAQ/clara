@@ -31,7 +31,7 @@ func TestStatTimePreservesInstantOffsetAndPrecision(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		tool := toolapi.NewFiles(timestampReader{Reader: storage, modified: modified}, nil).Stat()
+		tool := toolapi.NewFiles(timestampReader{Reader: storage, modified: modified}).Stat()
 		result := callTool(t, tool, map[string]any{"path": "/sample"})
 		if result.IsError {
 			t.Fatal(result.Content)

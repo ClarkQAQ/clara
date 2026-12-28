@@ -156,13 +156,17 @@ Use `model.FilePart` and media tool results for bytes and MIME types. `ACPBindin
 
 ## Native host paths
 
-Choose `local.New(root)` to confine paths or `host.New(cwd)` for native absolute paths, `..` and `~/` under OS permissions. Reads and overwrites follow symlinks. Deletes and renames operate on links. Creating a file requires an unused destination. Customize rule lookup with `Files.InstructionsSource` and the starting ancestor with `fs.InstructionsFrom`.
+Choose `local.New(root)` to confine paths or `host.New(cwd)` for native absolute paths, `..` and `~/` under OS permissions. Reads and overwrites follow symlinks. Deletes and renames operate on links. The `write` tool creates parent directories and overwrites existing files. Customize rule lookup with `Files.InstructionsSource` and the starting ancestor with `fs.InstructionsFrom`.
 
-### Edit an anchored line
+### Read and edit files
 
-Use Read and Edit from the same `Files` instance so they share snapshots and project instruction state. Read with `{"path":"/main.go","anchored":true,"offset":2,"limit":1}`, then copy the returned first line into Edit's `input`. If the header is `[/main.go#ABCD]`, delete line 2 with `{"input":"[/main.go#ABCD]\nCUT 2.=2"}` or replace it with `{"input":"[/main.go#ABCD]\nPUT 2.=2:\n+// replacement"}`. Ranges include both endpoints. A CUT has no colon or body. A literal PUT takes one `+` row per new line.
+Share a `Files` instance across tools to retain project instruction state. Read with `{"path":"/main.go","offset":2,"limit":1}` for one line, or omit both selectors to start at the beginning. The file tools also accept local `file://` URLs. Reads and edits try alternate Unicode path spellings when the requested path is missing. Writes use the exact requested spelling. Text keeps its original line separators and omits the initial UTF-8 BOM. Image reads return a model image block. In scripts the text value excludes project instructions and continuation diagnostics. Continue with the indicated 1-based `offset` or a zero-based UTF-8 `byte_offset` for an oversized line.
 
-Edit returns an updated header and a preview for follow-up edits. Previously read lines with unchanged text and line numbers remain usable. Use the returned mappings for lines that moved. A single edit returns up to 80 numbered preview rows, with a 32 KiB budget for previews and line mappings. If a snapshot is unknown or stale, or a target line was unseen, the error can include a fresh anchored preview to use when rebuilding the edit. Call Read with `anchored: true` whenever you still need target lines. The snapshot cache lives in memory for the lifetime of `Files`.
+Line selections use JavaScript slice semantics for fractional indices and negative end positions. A text read can return the snapshot before an append. If the file shrinks or its timestamp changes at the same size, the tool retries once and reports a conflict if the file changes again.
+
+Call `edit` with `{"path":"/main.go","edits":[{"oldText":"package old","newText":"package main"}]}`. An empty replacement deletes the match. Each nonempty target must uniquely identify a disjoint region of the same original file. Include surrounding context for repeated text. The whole batch fails without writing if any match is missing, ambiguous or overlapping, or if the result is unchanged.
+
+Matching tries literal text first and checks uniqueness after Unicode compatibility normalization, punctuation folding and trimming trailing whitespace on each line. When a normalized match is needed, lines outside the selected regions keep their original text. Edits preserve the BOM and use the first LF or CRLF line ending throughout the file. Results include a numbered diff, unified patch and first changed line. Edits and writes to the same resolved path run serially within one process. After a conflict, read the current file and rebuild the replacements.
 
 ## File search contract
 

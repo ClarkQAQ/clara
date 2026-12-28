@@ -13,7 +13,7 @@ import (
 
 func (w Workspace) files() *tool.Files {
 	storage := w.toolFS()
-	files := tool.NewFiles(storage, nil)
+	files := tool.NewFiles(storage)
 	files.SearchSource = func(context.Context, corefs.Path, bool) (corefs.FS, error) {
 		return searchFS{FS: storage}, nil
 	}

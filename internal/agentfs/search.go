@@ -24,7 +24,7 @@ func (f *fileTools) All() []tool.Tool {
 		switch item.Info().Name {
 		case "stat":
 			items[i] = f.stat()
-		case "edit":
+		case "edit", "write":
 			items[i] = f.scopeEdit(item)
 		case "glob", "grep":
 			items[i] = f.scopeSearch(item)
@@ -34,7 +34,7 @@ func (f *fileTools) All() []tool.Tool {
 	return append(items, f.Mkdir(), f.SetMeta(), f.Search())
 }
 
-func (f *fileTools) Write() tool.Tool        { return f.describePaths(f.Files.Write()) }
+func (f *fileTools) Write() tool.Tool        { return f.describePaths(f.scopeEdit(f.Files.Write())) }
 func (f *fileTools) Copy() tool.Tool         { return f.describePaths(f.Files.Copy()) }
 func (f *fileTools) Read() tool.Tool         { return f.describePaths(f.Files.Read()) }
 func (f *fileTools) List() tool.Tool         { return f.describePaths(f.Files.List()) }
@@ -65,9 +65,9 @@ func (f *fileTools) describePaths(item tool.Tool) tool.Tool {
 func (p workspacePaths) Info() model.ToolInfo {
 	info := p.Tool.Info()
 	var updated map[string]any
-	for _, field := range []string{"path", "from", "to", "input"} {
+	for _, field := range []string{"path", "from", "to"} {
 		property, ok := info.Parameters[field].(map[string]any)
-		if !ok || field == "input" && info.Name != "edit" {
+		if !ok {
 			continue
 		}
 		if updated == nil {

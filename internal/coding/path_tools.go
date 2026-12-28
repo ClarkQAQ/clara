@@ -1,7 +1,7 @@
 package coding
 
 import (
-	"encoding/json"
+	"maps"
 
 	"clara/pkg/model"
 )
@@ -25,12 +25,14 @@ func hostPathTools(items []model.AgentTool) []model.AgentTool {
 			out = append(out, tool)
 			continue
 		}
-		data, _ := json.Marshal(info)
-		var copy model.ToolInfo
-		_ = json.Unmarshal(data, &copy)
+		copy := info
+		copy.Parameters = maps.Clone(info.Parameters)
+		copy.InputSchema = maps.Clone(info.InputSchema)
 		copy.Description = "Use real host paths: absolute paths are native, relative paths start at the current working directory, ~/ starts at home. " + info.Description
 		for _, name := range []string{"path", "from", "to"} {
 			if property, ok := copy.Parameters[name].(map[string]any); ok {
+				property = maps.Clone(property)
+				copy.Parameters[name] = property
 				property["description"] = "Real host path. Absolute paths, ../ and ~/ are allowed; relative paths start at the current working directory."
 				if name == "path" {
 					required := false
@@ -45,6 +47,8 @@ func hostPathTools(items []model.AgentTool) []model.AgentTool {
 		}
 		if copy.Name == "glob" {
 			if pattern, ok := copy.Parameters["pattern"].(map[string]any); ok {
+				pattern = maps.Clone(pattern)
+				copy.Parameters["pattern"] = pattern
 				pattern["description"] = "Glob filter: *.go matches filenames recursively; **/*.go includes root files; patterns starting / match real absolute paths, relative patterns with / start at the search root."
 			}
 		}

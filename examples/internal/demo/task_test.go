@@ -17,7 +17,7 @@ func TestTaskScopeClampsToolsAndVisibility(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 	storage := memory.New()
-	write := tool.NewFiles(storage, nil).Write()
+	write := tool.NewFiles(storage).Write()
 	manager := tool.NewTaskManager(func(context.Context, tool.TaskSpec, *tool.TaskScope) (tool.TaskSetup, error) {
 		return tool.TaskSetup{
 			Model:            Model{Reply: ToolThenText("write", `{"path":"escaped","content":"data"}`)},

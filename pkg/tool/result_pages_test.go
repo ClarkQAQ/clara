@@ -74,7 +74,7 @@ func TestReadOutputReconstructsUTF8AcrossPageSizeChanges(t *testing.T) {
 
 func TestLargeFileAndInstructionsAtPageBoundary(t *testing.T) {
 	storage := memory.New()
-	files := NewFiles(storage, nil)
+	files := NewFiles(storage)
 	files.InstructionsSource = func(context.Context, fs.Path) (string, error) { return "Follow the build rules.", nil }
 	ctx := t.Context()
 	for _, text := range []string{strings.Repeat("x", 512<<10), strings.Repeat("x", 512<<10-1) + "界" + strings.Repeat("y", 8<<20) + "尾\n"} {
@@ -93,6 +93,9 @@ func TestLargeFileAndInstructionsAtPageBoundary(t *testing.T) {
 				t.Fatal("missing instructions or broken character")
 			}
 			chunk, marker, more := strings.Cut(page, "\n[bytes ")
+			if result.ScriptValue != chunk || !strings.Contains(result.ScriptDiagnostic, rules) {
+				t.Fatal("incorrect script value or missing rules")
+			}
 			body.WriteString(chunk)
 			if !more {
 				break
@@ -118,7 +121,7 @@ func TestSearchAndListResumeAfterSparseMatch(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	files := NewFiles(store, nil)
+	files := NewFiles(store)
 	for _, tc := range []struct {
 		item                Tool
 		params, first, next string
@@ -319,20 +322,29 @@ func TestHalfMiBHandoffPreservesTaskMessagesAndEvents(t *testing.T) {
 	}
 }
 
-func TestAnchoredSnapshotFitsCache(t *testing.T) {
+func TestReadByteOffsetAndLimitAtPageBoundary(t *testing.T) {
+	storage := memory.New()
+	ctx := core.WithToolLimits(t.Context(), core.ToolLimits{OutputBytes: 4})
+	if _, err := storage.WriteFile(ctx, "/file", []byte("x1234\nrest"), fs.WriteOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	read := NewFiles(storage).Read()
+	page, err := read.Run(ctx, model.ToolCall{Input: `{"path":"/file","byte_offset":1,"limit":1}`})
+	if err != nil || page.ScriptValue != "1234" || !strings.Contains(page.ScriptDiagnostic, "byte_offset=5]") {
+		t.Fatalf("read: %+v %v", page, err)
+	}
+}
+
+func TestReadOffsetPastLargeLine(t *testing.T) {
 	ctx := t.Context()
 	storage := memory.New()
-	read := NewFiles(storage, nil).Read()
-	const tail = "\nlast line\n"
-	for _, size := range []int{readLimit - 1, readLimit, readLimit + 1} {
-		text := strings.Repeat("x", size-len(tail)) + tail
-		if _, err := storage.WriteFile(ctx, "/large", []byte(text), fs.WriteOptions{Overwrite: true}); err != nil {
-			t.Fatal(err)
-		}
-		result, err := read.Run(ctx, model.ToolCall{Input: `{"path":"/large","anchored":true,"offset":2}`})
-		if err != nil || result.IsError != (size > readLimit) || !result.IsError && !strings.Contains(result.Content, "last line") {
-			t.Fatalf("anchored %d bytes: %.200s, %v", size, result.Content, err)
-		}
+	text := strings.Repeat("x", 32<<20) + "\nlast line\n"
+	if _, err := storage.WriteFile(ctx, "/large", []byte(text), fs.WriteOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	result, err := NewFiles(storage).Read().Run(ctx, model.ToolCall{Input: `{"path":"/large","offset":2}`})
+	if err != nil || result.IsError || result.Content != "last line\n" {
+		t.Fatalf("read offset: %.200s, %v", result.Content, err)
 	}
 }
 

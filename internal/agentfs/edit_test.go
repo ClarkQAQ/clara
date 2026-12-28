@@ -45,56 +45,36 @@ func TestScriptChecksTheRevisionItRead(t *testing.T) {
 	}
 }
 
-func TestWorkspaceEditReusesAndRecoversAnchors(t *testing.T) {
+func TestWorkspaceEditUsesLatestContent(t *testing.T) {
 	ctx := t.Context()
 	store, _ := workspaceStore(t)
-	const name = MountRoot + "/anchors.txt"
+	const name = MountRoot + "/notes.txt"
 	space := Namespace{Store: store, Account: "one"}
 	files := (Files{Store: store, Account: "one", Cwd: "local:///mnt"}).Tools()
-	middle := strings.Repeat("middle\n", 20)
-	if err := space.Write(ctx, name, []byte("first\n"+middle+"last\n"), 0600, true, false); err != nil {
+	if err := space.Write(ctx, name, []byte("first\nmiddle\nlast\n"), 0600, true, false); err != nil {
 		t.Fatal(err)
 	}
-	header := func(output string) string {
-		t.Helper()
-		for line := range strings.SplitSeq(output, "\n") {
-			if strings.HasPrefix(line, "["+name+"#") && strings.HasSuffix(line, "]") {
-				return line
-			}
-		}
-		t.Fatalf("missing workspace snapshot header: %q", output)
-		return ""
+	first := invoke(t, files.Read(), map[string]any{"path": "notes.txt", "offset": 1, "limit": 1})
+	if first.IsError || first.ScriptValue != "first" || !strings.Contains(first.ScriptDiagnostic, "offset=2") {
+		t.Fatalf("expected the first line: %+v", first)
 	}
-	first := invoke(t, files.Read(), map[string]any{"path": "anchors.txt", "anchored": true, "offset": 1, "limit": 1})
-	last := invoke(t, files.Read(), map[string]any{"path": name, "anchored": true, "offset": 22, "limit": 1})
-	if first.IsError || last.IsError || header(first.Content) != header(last.Content) {
-		t.Fatalf("workspace reads did not share the same snapshot: %+v %+v", first, last)
-	}
-	insert := invoke(t, files.Edit(), map[string]string{"input": header(first.Content) + "\nPUT >1:\n+added"})
-	if insert.IsError || !strings.Contains(insert.Content, "Previously read lines 22-22 are now 23-23.") {
-		t.Fatalf("workspace edit did not return the shifted line: %+v", insert)
-	}
-	updated := invoke(t, files.Edit(), map[string]string{"input": header(insert.Content) + "\nPUT 23.=23:\n+updated"})
-	if updated.IsError || !strings.Contains(updated.Content, "\n23:updated") {
-		t.Fatalf("workspace edit did not accept the shifted line: %+v", updated)
-	}
-	external := "external\nadded\n" + middle + "updated\n"
-	if err := space.Write(ctx, name, []byte(external), 0600, false, true); err != nil {
+	if err := space.Write(ctx, name, []byte("first\nexternal\nlast\n"), 0600, false, true); err != nil {
 		t.Fatal(err)
 	}
-	const replacement = "\nPUT 1.=1:\n+retried"
-	conflict := invoke(t, files.Edit(), map[string]string{"input": header(updated.Content) + replacement})
-	if !conflict.IsError || !strings.Contains(conflict.Content, "\n1:external") {
-		t.Fatalf("workspace conflict did not return the current snapshot: %+v", conflict)
+	replacements := []map[string]string{{"oldText": "first", "newText": "first\nadded"}, {"oldText": "middle", "newText": "updated"}}
+	input := map[string]any{"path": name, "edits": replacements}
+	if conflict := invoke(t, files.Edit(), input); !conflict.IsError || !strings.Contains(conflict.Content, "edits[1]") {
+		t.Fatalf("expected conflict: %+v", conflict)
 	}
-	if untouched, err := space.Read(ctx, name); err != nil || string(untouched) != external {
-		t.Fatalf("conflicting edit changed the workspace: %q, %v", untouched, err)
+	if untouched, err := space.Read(ctx, name); err != nil || string(untouched) != "first\nexternal\nlast\n" {
+		t.Fatalf("changed on conflict: %q, %v", untouched, err)
 	}
-	if retried := invoke(t, files.Edit(), map[string]string{"input": header(conflict.Content) + replacement}); retried.IsError {
-		t.Fatal(retried.Content)
+	replacements[1]["oldText"] = "last"
+	if result := invoke(t, files.Edit(), input); result.IsError {
+		t.Fatal(result.Content)
 	}
-	if body, err := space.Read(ctx, name); err != nil || string(body) != "retried\nadded\n"+middle+"updated\n" {
-		t.Fatalf("unexpected final workspace body: %q, %v", body, err)
+	if body, err := space.Read(ctx, name); err != nil || string(body) != "first\nadded\nexternal\nupdated\n" {
+		t.Fatalf("changed unrelated text: %q, %v", body, err)
 	}
 }
 
@@ -109,13 +89,12 @@ func TestWorkspaceEditChecksRevisionAtWrite(t *testing.T) {
 	}
 	files := fileTools{storage: storage, Files: tool.NewFiles(concurrentEditFS{Files: storage, beforeWrite: func(ctx context.Context) error {
 		return space.Write(ctx, name, []byte("concurrent change\n"), 0600, false, true)
-	}}, nil)}
-	read := invoke(t, files.Read(), map[string]any{"path": name, "anchored": true})
+	}})}
+	read := invoke(t, files.Read(), map[string]any{"path": name})
 	if read.IsError {
 		t.Fatal(read.Content)
 	}
-	header, _, _ := strings.Cut(read.Content, "\n")
-	edit := invoke(t, files.Edit(), map[string]string{"input": header + "\nPUT 1.=1:\n+lost edit"})
+	edit := invoke(t, files.Edit(), map[string]any{"path": name, "edits": []map[string]string{{"oldText": "first", "newText": "lost edit"}}})
 	if !edit.IsError || !strings.Contains(edit.Content, "file changed after it was read") {
 		t.Fatalf("write accepted a stale revision: %+v", edit)
 	}
@@ -175,9 +154,7 @@ func TestAgentEditReportsUTF16AndChecksConcurrentWrites(t *testing.T) {
 	})
 	files := Files{Store: store, Account: "one", WorkspaceOptions: WorkspaceOptions{Collaboration: watch, AgentName: "Agent"}}
 	tools := files.Tools()
-	read := invoke(t, tools.Read(), map[string]any{"path": name, "anchored": true})
-	header, _, _ := strings.Cut(read.Content, "\n")
-	if result := invoke(t, tools.Edit(), map[string]string{"input": header + "\nPUT 5.=5:\n+📚new text"}); result.IsError {
+	if result := invoke(t, tools.Edit(), map[string]any{"path": name, "edits": []map[string]string{{"oldText": "old", "newText": "new"}}}); result.IsError {
 		t.Fatal(result.Content)
 	}
 	if err := files.namespace().Write(ctx, name, []byte("blind overwrite"), 0600, false, true); !errors.Is(err, blob.ErrVersionConflict) {

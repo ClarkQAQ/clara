@@ -7,7 +7,6 @@ import (
 	"sync"
 	"time"
 
-	"clara/pkg/tool/fs/hashline"
 	gitdiff "github.com/go-git/go-git/v5/utils/diff"
 	"github.com/sergi/go-diff/diffmatchpatch"
 )
@@ -35,8 +34,8 @@ func trackTaskEdit(ctx context.Context, change taskEdit) {
 	if c == nil {
 		return
 	}
-	change.before = hashline.Normalize(change.before)
-	change.after = hashline.Normalize(change.after)
+	change.before = normalizeLF(strings.TrimPrefix(change.before, "\ufeff"))
+	change.after = normalizeLF(strings.TrimPrefix(change.after, "\ufeff"))
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	// Join only contiguous versions. A different before-image belongs to another writer.

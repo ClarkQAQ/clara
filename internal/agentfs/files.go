@@ -39,7 +39,13 @@ type Files struct {
 var _ corefs.FS = Files{}
 
 func (f Files) Tools() *fileTools {
-	items := tool.NewFiles(f, nil)
+	items := tool.NewFiles(f)
+	if f.Store != nil {
+		limits := f.Store.Limits()
+		items.ImageOptions.MaxBytes = limits.ImageBytes
+		items.ImageOptions.MaxPixels = int64(limits.ImagePixels)
+		items.ImageOptions.FirstFrame = true
+	}
 	items.InstructionsSource = f.instructionRules
 	return &fileTools{Files: items, storage: f}
 }
@@ -177,6 +183,15 @@ func (f Files) target(value corefs.Path) (Target, error) {
 		return remoteTarget(alias, "/"+name), nil
 	}
 	return Target{Scheme: "local", Path: canonical.String()}, nil
+}
+
+// MutationKey keeps local aliases for the same account in a single queue.
+func (f Files) MutationKey(value corefs.Path) (string, error) {
+	target, err := f.target(value)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%p\x00%s\x00%s", f.Store, f.Account, target.String()), nil
 }
 
 func (f Files) instructionRules(ctx context.Context, name corefs.Path) (string, error) {

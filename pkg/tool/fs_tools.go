@@ -5,12 +5,10 @@ import (
 	"sync"
 
 	clarafs "clara/pkg/tool/fs"
-	"clara/pkg/tool/fs/hashline"
+	imagefile "clara/pkg/tool/fs/image"
 )
 
-const readLimit = hashline.MaxFileBytes
-
-// Files owns one session's filesystem tools and edit snapshots.
+// Files owns one session's filesystem tools and project instructions.
 type Files struct {
 	// SearchSource is an optional host policy, set before tools are used.
 	// It applies only to glob and grep, not direct reads or file mutations.
@@ -18,31 +16,21 @@ type Files struct {
 	// InstructionsSource optionally resolves rules in the host path namespace.
 	InstructionsSource func(context.Context, clarafs.Path) (string, error)
 
+	ImageOptions imagefile.Options
+
 	service *clarafs.Service
-	store   *hashline.Store
-	editor  *hashline.Editor
 	mu      sync.Mutex
 	rules   map[clarafs.Path]string
 }
 
-// New creates a filesystem tool set.
-func NewFiles(reader clarafs.Reader, store *hashline.Store) *Files {
-	if store == nil {
-		store = hashline.NewStore()
-	}
+// NewFiles creates a filesystem tool set.
+func NewFiles(reader clarafs.Reader) *Files {
 	storage, ok := reader.(clarafs.FS)
 	if !ok {
 		storage = clarafs.At(reader, "/")
 	}
-	service := clarafs.New(storage)
-	return &Files{
-		service: service, store: store, rules: map[clarafs.Path]string{},
-		editor: &hashline.Editor{FS: storage, Store: store, Resolver: hashline.DefaultResolver{}},
-	}
+	return &Files{service: clarafs.New(storage), rules: map[clarafs.Path]string{}}
 }
-
-// Store returns the shared Hashline store.
-func (s *Files) Store() *hashline.Store { return s.store }
 
 // All returns every filesystem tool.
 func (s *Files) All() []Tool {

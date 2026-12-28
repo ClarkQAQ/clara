@@ -111,23 +111,12 @@ func exerciseKnowledgePageChatEdit(t *testing.T, s *Service) {
 		}
 		switch step {
 		case 1:
-			return knowledgeFixtureCall(t, "read", map[string]any{"path": file, "anchored": true}), nil
+			return knowledgeFixtureCall(t, "read", map[string]any{"path": file}), nil
 		case 2:
 			read := memoryToolResult(t, call, "read")
 			requirePromptText(t, read, rawSource)
 			requirePromptText(t, promptLayerText(call, model.MessageRoleUser), knowledgePageURL(page.ID))
-			header, rest, _ := strings.Cut(read, "\n")
-			var line string
-			for row := range strings.SplitSeq(rest, "\n") {
-				if strings.Contains(row, rawSource) {
-					line, _, _ = strings.Cut(row, ":")
-					break
-				}
-			}
-			if line == "" {
-				t.Fatalf("no anchor in %q", read)
-			}
-			return knowledgeFixtureCall(t, "edit", map[string]any{"input": header + "\nPUT " + line + ".=" + line + ":\n+\u6b64\u9875\u542b\u6709 " + newText + "\u3002"},
+			return knowledgeFixtureCall(t, "edit", map[string]any{"path": file, "edits": []map[string]string{{"oldText": rawSource, "newText": newText}}},
 				model.StreamPart{Type: model.StreamPartTypeReasoningStart, ID: "thought"},
 				model.StreamPart{Type: model.StreamPartTypeReasoningDelta, ID: "thought", Delta: rawReasoning},
 				model.StreamPart{Type: model.StreamPartTypeReasoningEnd, ID: "thought"}), nil
