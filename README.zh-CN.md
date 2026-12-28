@@ -154,14 +154,14 @@ clara-code
 
 ### 让 Cloud 和 Code 协同工作
 
-第一条命令让 Code 使用 Cloud 账号下的模型。第二条命令按需运行，保持终端开启即可让 Cloud 中的 Agent 读写本机文件、执行命令。
+第一条命令让 Code 使用 Cloud 账号下的模型。远程部署时，请换成你的实例地址。第二条命令按需运行，保持终端开启即可让 Cloud 中的 Agent 读写本机文件、执行命令。
 
 ```sh
 clara-code login http://localhost:8080
 clara-code device
 ```
 
-远程部署时，请换成你的实例地址。按 Ctrl+C 可断开设备连接并保留登录状态。[管理已连接的电脑](docs/device-agent/README.md)
+在 Windows 上，也可以直接在文件资源管理器中双击 `clara-code.exe`，无需打开终端。要断开设备连接并保留登录状态，在托盘菜单中选择「退出」，或在终端按 Ctrl+C。[管理已连接的电脑](docs/device-agent/README.md)
 
 趁电脑还连着，试试用手机打开 Cloud，在对话里 `@` 这台电脑。你可以让 Clara 找出相册里那张晚霞，也可以让她看看项目里的 Git 改动，写一份更新说明。
 

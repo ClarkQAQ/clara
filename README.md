@@ -154,14 +154,14 @@ Choose **Configure a model provider** or **Sign in with Clara Cloud**. Try askin
 
 ### Use Cloud and Code together
 
-Sign in to use your Cloud models in Code. The second command is optional. It lets Cloud agents work with files and run commands on this computer while the terminal stays open.
+Sign in to use your Cloud models in Code. For a remote server, use your instance URL. The optional second command lets Cloud agents work with files and run commands on this computer while the terminal stays open.
 
 ```sh
 clara-code login http://localhost:8080
 clara-code device
 ```
 
-Use your instance URL for a remote server. Press Ctrl+C to disconnect the device and keep your login. [Manage connected computers](docs/device-agent/README.md)
+On Windows, you can also double-click `clara-code.exe` in File Explorer to connect from the system tray without opening a terminal. To disconnect and keep your login, quit from the tray or press Ctrl+C in the terminal. [Manage connected computers](docs/device-agent/README.md)
 
 Try it from your phone while the device is connected. Mention the computer in Cloud and ask Clara to find a sunset photo in your Pictures folder, or read the Git diff in your project and draft release notes.
 

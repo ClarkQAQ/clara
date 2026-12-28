@@ -44,4 +44,8 @@ Settings resolve the virtual catalog through `GET /api/desktop/models`. The Resp
 
 A push to `master` or a manual run on that branch starts **Publish Clara Code and Cloud**. Re-run the original jobs to retry a commit. Full Git history supplies the version `r<commit count>.g<12-character commit hash>`. To set a local build's reported version use `go build -o clara-code -ldflags '-X main.version=VERSION' ./cmd/clara-code`.
 
-[GitHub](../../.github/workflows/release.yml) builds six archives in parallel. [Forgejo](../../.forgejo/README.md) builds them on one runner. Both use [build-code.sh](../../scripts/release/build-code.sh) and publish `SHA256SUMS`. The [icon](images/clara-code-icon.png) and [wordmark](images/clara-code-wordmark.png) are in this guide's image directory.
+[GitHub](../../.github/workflows/release.yml) builds six archives in parallel. [Forgejo](../../.forgejo/README.md) builds them on one runner. Both use [build-code.sh](../../scripts/release/build-code.sh) and publish `SHA256SUMS`.
+
+The tray ships in the same executable on Windows, macOS and Linux. To cross-compile, set `CGO_ENABLED=0`, `GOOS` and `GOARCH`, for example `CGO_ENABLED=0 GOOS=windows GOARCH=arm64 go build -o clara-code.exe ./cmd/clara-code`. Keep the Windows console subsystem for terminal use. After editing the [Windows manifest](../../cmd/clara-code/clara-code.exe.manifest), run `go generate ./cmd/clara-code` to refresh the embedded resources for both architectures.
+
+The [icon](images/clara-code-icon.png) and [wordmark](images/clara-code-wordmark.png) are in this guide's image directory.

@@ -32,9 +32,11 @@ clara-code --version
 
 Add the `export` line to your shell profile if needed in new terminals. Use `command -v clara-code` to see which installation your shell finds first.
 
-### Windows PowerShell
+### Windows
 
-Start PowerShell in Windows Terminal. From the download folder, choose the file for your architecture and check the printed hash against `SHA256SUMS`.
+To [connect this computer to Cloud](../device-agent/README.md) without a terminal, extract the ZIP and double-click `clara-code.exe` in File Explorer. The connector runs in the system tray. On Windows 11 version 24H2 and later, the embedded [console allocation policy](https://learn.microsoft.com/en-us/windows/console/console-allocation-policy) suppresses the console window. Earlier versions may briefly show one.
+
+To install from the command line, start PowerShell in Windows Terminal. From the download folder, choose the file for your architecture and check the printed hash against `SHA256SUMS`.
 
 ```powershell
 $archive = "clara-code-windows-amd64.zip"
@@ -48,7 +50,7 @@ Expand-Archive $archive -DestinationPath .\clara-code-bin
 .\clara-code-bin\clara-code.exe --version
 ```
 
-Add the extracted directory to your user `PATH` to call `clara-code` from other projects.
+Add the extracted directory to your user `PATH` to call `clara-code` from other projects. In a terminal, `clara-code` opens the terminal UI and `clara-code device` starts the connector in the foreground.
 
 ## macOS user install
 
