@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 
+	"clara/pkg/core"
 	"clara/pkg/model"
 )
 
@@ -45,6 +46,7 @@ func projectionDigest(value any) string {
 // Observe compares the already projected request with its predecessor.
 // Local-only message metadata and tool execution settings do not affect it.
 func (w *Window) Observe(messages []model.Message, definitions []model.ToolInfo, route string) PrefixReport {
+	messages = core.HandoffMessages(messages)
 	previous := w.Projection
 	next := &Projection{Route: digest(route), Tools: projectionDigest(definitions), Messages: make([]string, 0, len(messages))}
 	report := PrefixReport{Reason: "initial"}

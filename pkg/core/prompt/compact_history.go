@@ -4,6 +4,7 @@ import (
 	"slices"
 	"unicode/utf8"
 
+	"clara/pkg/core"
 	"clara/pkg/model"
 )
 
@@ -11,17 +12,21 @@ const retainedUserTokens int64 = 20_000
 
 // compactedHistory keeps durable policy, recent user messages, and their original
 // order. The handoff closes the old window before any unsent input is appended.
-func compactedHistory(history []model.Message, active, end int, historicalTokens int64, summary string) ([]model.Message, []int, int64) {
+func compactedHistory(history []model.Message, active, end int, historicalTokens int64, summary string, script []byte) ([]model.Message, []int, int64) {
 	var historicalUsed int64
 	retained := make([]model.Message, end)
 	remaining := retainedUserTokens
+	boundary, note := core.HandoffBoundary(history[:end])
+	if boundary != 0 {
+		retained[boundary-1] = model.NewUserMessage(note)
+	}
 	for i := end - 1; i >= 0; i-- {
 		msg := history[i]
 		switch msg.Role {
 		case model.MessageRoleDeveloper, model.MessageRoleSystem:
 			retained[i] = msg
 		case model.MessageRoleUser:
-			if handoffMessage(msg) || msg.Metadata != nil && msg.Metadata.Kind == "context" {
+			if i < boundary || handoffMessage(msg) || msg.Metadata != nil && msg.Metadata.Kind == "context" {
 				continue
 			}
 			if i < active {
@@ -47,7 +52,7 @@ func compactedHistory(history []model.Message, active, end int, historicalTokens
 		}
 	}
 	handoff := model.NewUserMessage("Prior conversation handoff:\n" + summary)
-	handoff.Metadata = &model.MessageMetadata{Kind: "handoff"}
+	handoff.Metadata = &model.MessageMetadata{Kind: "handoff", ScriptState: script, Subagents: core.SubagentHistory(history[:end])}
 	out = append(out, handoff)
 	for i := end; i < len(history); i++ {
 		anchors[i] = len(out)

@@ -24,6 +24,8 @@ type Compactor struct {
 	// Zero uses BudgetTokens as the trigger. The final replacement must fit BudgetTokens.
 	TriggerTokens int64
 	Context       []modelapi.Message
+	// Definitions lets the host measure only the declarations sent to the model.
+	Definitions []modelapi.ToolInfo
 	// Project applies the model's modality filtering to both budgeting and the summary request.
 	Project func([]modelapi.Message) []modelapi.Message
 	// Assemble measures the exact request layout, including anchored context.
@@ -81,10 +83,10 @@ func (c Compactor) completedPrefix(history []modelapi.Message) (int, error) {
 }
 
 func (c Compactor) Fit(ctx context.Context, model modelapi.LanguageModel, system string, history []modelapi.Message, items []core.AgentTool) ([]modelapi.Message, error) {
-	var definitions []modelapi.ToolInfo
+	definitions := c.Definitions
 	measure := func(messages []modelapi.Message, anchors []int) (Estimate, error) {
 		if definitions == nil {
-			definitions = core.ToolDefinitions(items)
+			definitions = core.CodeModeDefinitions(items)
 		}
 		var err error
 		if anchors != nil && c.AssembleCompacted != nil {
@@ -140,6 +142,10 @@ func (c Compactor) Fit(ctx context.Context, model modelapi.LanguageModel, system
 	if c.PendingFrom == nil {
 		active = activeSubmission(history[:end])
 	}
+	if boundary, _ := core.HandoffBoundary(history[:end]); boundary != 0 && c.Candidate != nil && c.Candidate.end < boundary {
+		c.Candidate.Cancel()
+		c.Candidate = nil
+	}
 	if candidate := c.trySummary(model, system, history[:end]); candidate != nil {
 		out, err := c.fitSummary(ctx, history, min(active, candidate.end), candidate.end, candidate.summary, measure)
 		if ctx.Err() != nil {
@@ -159,7 +165,7 @@ func (c Compactor) Fit(ctx context.Context, model modelapi.LanguageModel, system
 			return nil, err
 		}
 	}
-	summary, err := c.summarize(ctx, model, system, transcript)
+	summary, err := c.summarize(ctx, model, system, core.HandoffMessages(transcript))
 	if err != nil {
 		return nil, err
 	}
@@ -170,8 +176,12 @@ func (c Compactor) fitSummary(ctx context.Context, history []modelapi.Message, a
 	// Generic hosts may set a small hard budget. Keep recent user text alongside
 	// the summary, active attachments and pending input.
 	remaining := retainedUserTokens
+	script, err := core.ScriptCheckpoint(history[:end])
+	if err != nil {
+		return nil, err
+	}
 	for {
-		out, anchors, historicalUsed := compactedHistory(history, active, end, remaining, summary)
+		out, anchors, historicalUsed := compactedHistory(history, active, end, remaining, summary, script)
 		after, err := measure(out, anchors)
 		if err != nil {
 			return nil, err

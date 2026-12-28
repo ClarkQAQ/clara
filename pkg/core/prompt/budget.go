@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"clara/pkg/core"
 	"clara/pkg/model"
 )
 
@@ -17,6 +18,7 @@ type Estimate struct {
 // Measure estimates one token per four visible UTF-8 bytes, and 1844 per image.
 // Bytes keeps the serialized transcript size with media replaced by descriptions.
 func Measure(system string, messages []model.Message, tools []model.ToolInfo) (Estimate, error) {
+	messages = core.HandoffMessages(messages)
 	body, err := json.Marshal([]any{system, DescribeMedia(messages), tools})
 	if err != nil {
 		return Estimate{}, err
@@ -123,6 +125,7 @@ type TokenBreakdown struct {
 }
 
 func MeasureBreakdown(request []model.Message, tools []model.ToolInfo) (TokenBreakdown, error) {
+	request = core.HandoffMessages(request)
 	var history, context []model.Message
 	for _, message := range request {
 		if message.Metadata != nil && message.Metadata.Kind == "context" {

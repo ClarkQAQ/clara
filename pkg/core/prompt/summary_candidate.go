@@ -6,6 +6,7 @@ import (
 	"errors"
 	"sync/atomic"
 
+	"clara/pkg/core"
 	"clara/pkg/model"
 )
 
@@ -114,6 +115,7 @@ func (c Compactor) summarySnapshot(m model.LanguageModel, system string, history
 	if c.Project != nil {
 		transcript = c.Project(transcript)
 	}
+	transcript = core.HandoffMessages(transcript)
 	projected, err := fingerprint(transcript)
 	if err != nil {
 		return "", nil, err
