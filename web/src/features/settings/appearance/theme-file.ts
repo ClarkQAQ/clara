@@ -5,8 +5,9 @@ import { DisplayError } from '../../../shared/errors/errors'
 import { parseAppearance } from '../../../shared/preferences/appearance'
 
 export function exportTheme(appearance: AppearanceSettings) {
+  const theme = toJson(AppearanceSettingsSchema, { ...appearance, expandExecution: undefined })
   const url = URL.createObjectURL(
-    new Blob([JSON.stringify({ version: 1, appearance: toJson(AppearanceSettingsSchema, appearance) }, null, 2)], {
+    new Blob([JSON.stringify({ version: 1, appearance: theme }, null, 2)], {
       type: 'application/json',
     }),
   )

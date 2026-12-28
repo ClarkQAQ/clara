@@ -24,6 +24,10 @@ export function Appearance() {
   function change(values: Partial<AppearanceSettings>) {
     setAppearance(create(AppearanceSettingsSchema, { ...appearance, ...values }))
   }
+  function applyTheme(theme: AppearanceSettings) {
+    setAppearance({ ...theme, expandExecution: appearance.expandExecution })
+    setIssue(undefined)
+  }
   function patch(values: Partial<AppearanceProfile>) {
     const key = appearance.separateModes ? target : 'shared'
     change({ [key]: { ...profile, ...values } })
@@ -129,10 +133,7 @@ export function Appearance() {
       <button
         type="button"
         className="plain appearance-reset"
-        onClick={() => {
-          setAppearance(defaultAppearance())
-          setIssue(undefined)
-        }}
+        onClick={() => applyTheme(defaultAppearance())}
       >
         <RotateCcw />
         {t('settings.resetAppearance')}
@@ -153,8 +154,7 @@ export function Appearance() {
           event.target.value = ''
           if (!file) return
           try {
-            setAppearance(await importTheme(file))
-            setIssue(undefined)
+            applyTheme(await importTheme(file))
           } catch (reason) {
             setIssue(reason instanceof DisplayError ? reason : new DisplayError(() => t('settings.importError')))
           }

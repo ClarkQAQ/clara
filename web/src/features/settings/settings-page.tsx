@@ -15,6 +15,7 @@ import { Appearance } from './appearance/appearance'
 import { Storage } from './storage'
 import { GlobalInstructions, ImportantMemory } from './global-instructions'
 import { GeneralSettings } from './general-settings'
+import { GlobalToolGroups } from '../chat/tool-groups'
 import { ComposerSettings } from '../chat/composer/composer-settings'
 import { Connections } from '../connections/connections'
 import type { ErrorHandler } from '../../shared/errors/error-handler'
@@ -44,6 +45,7 @@ export function SettingsPage({ report, section, openFiles, openSetting, account,
       <GlobalInstructions />
       <ImportantMemory />
       <ComposerSettings report={report} />
+      <GlobalToolGroups report={report} />
       <VoiceSettings report={report} />
     </>}
     {section==='appearance' && <Appearance />}
