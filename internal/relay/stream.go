@@ -301,9 +301,19 @@ func (w *attemptWriter) streamLogBody() requestlog.Body {
 }
 
 func hasResponseTool(item, output json.RawMessage, names []string) bool {
-	type call struct{ Type, Name string }
+	type call struct{ Type, Name, Arguments, Input string }
 	var entry call
-	isPrivate := func(entry call) bool { return entry.Type == "function_call" && slices.Contains(names, entry.Name) }
+	isPrivate := func(entry call) bool {
+		if entry.Type != "function_call" && entry.Type != "custom_tool_call" {
+			return false
+		}
+		if entry.Name == "codemode" {
+			return slices.ContainsFunc(names, func(name string) bool {
+				return strings.Contains(entry.Arguments, name) || strings.Contains(entry.Input, name)
+			})
+		}
+		return slices.Contains(names, entry.Name)
+	}
 	if len(item) > 0 && json.Unmarshal(item, &entry) == nil && isPrivate(entry) {
 		return true
 	}
@@ -475,7 +485,7 @@ func makeContinuation(body map[string]json.RawMessage, prior continuation, bindi
 			return value
 		}
 		switch kind {
-		case "message", "function_call":
+		case "message", "function_call", "custom_tool_call":
 			delete(part, "id")
 			raw, err := json.Marshal(part)
 			if err != nil {

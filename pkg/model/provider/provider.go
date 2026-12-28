@@ -33,6 +33,7 @@ type Provider struct {
 }
 
 type options struct {
+	customCodeMode       *bool
 	api                  API
 	baseURL              string
 	apiKey               string
@@ -99,6 +100,11 @@ func WithAPI(api API) Option {
 	return func(o *options) {
 		o.api = api
 	}
+}
+
+// WithCodeModeSource overrides Responses custom-tool detection for model aliases.
+func WithCodeModeSource(enabled bool) Option {
+	return func(o *options) { o.customCodeMode = &enabled }
 }
 
 // WithSystemInstructions maps leading Responses system messages to instructions.
@@ -240,6 +246,10 @@ func (p *Provider) LanguageModel(_ context.Context, modelID string) (yuzu.Langua
 			languageModelHeaderFunc(p.options.languageModelOptions),
 		)
 		model.systemInstructions = p.options.systemInstructions
+		model.customCodeMode = p.options.customCodeMode
+		if model.customCodeMode == nil {
+			model.customCodeMode = new(yuzu.SupportsCodeModeSource(modelID, p.options.baseURL))
+		}
 		return model, nil
 	}
 

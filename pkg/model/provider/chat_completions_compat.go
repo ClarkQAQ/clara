@@ -418,7 +418,7 @@ func DefaultToPrompt(prompt yuzu.Prompt, _, _ string) ([]openai.ChatCompletionMe
 								Type: "function",
 								Function: openai.ChatCompletionMessageFunctionToolCallFunctionParam{
 									Name:      toolCallPart.ToolName,
-									Arguments: toolCallPart.Input,
+									Arguments: openai.FunctionArguments(toolCallPart.ToolName, toolCallPart.Input),
 								},
 							},
 						})

@@ -89,3 +89,55 @@ func TestResponsesRequiresBaseURL(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestCodeModeCompletedItems(t *testing.T) {
+	const added = `{"type":"response.output_item.added","output_index":0,"item":{"type":"custom_tool_call","name":"codemode","id":"ctc_1","call_id":"call_1","input":"text("}}`
+	const delta = `{"type":"response.custom_tool_call_input.delta","output_index":0,"item_id":"ctc_1","delta":"1)"}`
+	const final = `{"type":"response.custom_tool_call_input.done","output_index":0,"item_id":"ctc_1","input":"text(1)"}`
+	const item = `{"type":"response.output_item.done","output_index":0,"item":{"type":"custom_tool_call","name":"codemode","id":"ctc_1","call_id":"call_1"}}`
+	const changed = `{"type":"response.output_item.done","output_index":0,"item":{"type":"custom_tool_call","name":"codemode","id":"ctc_1","call_id":"call_1","input":"text(2)"}}`
+	const terminal = `{"type":"response.completed","response":{"status":"completed","output":[]}}`
+	for _, tc := range []struct {
+		name   string
+		events []string
+		fail   bool
+	}{
+		{"terminal without output", []string{added, delta, final, item, terminal}, false},
+		{"changed", []string{added, delta, final, changed, terminal}, true},
+		{"incomplete", []string{added, delta, final, terminal}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "text/event-stream")
+				for _, event := range tc.events {
+					_, _ = io.WriteString(w, "data: "+event+"\n\n")
+				}
+			}))
+			defer server.Close()
+			client, err := responses.New(responses.Config{BaseURL: server.URL, Model: "gpt-5"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var streamed string
+			out, err := models.Consume(t.Context(), client, models.Request{Messages: []message.Message{message.UserText("run")}}, func(event models.StreamEvent) error {
+				if event.Type == models.StreamToolCallDelta {
+					streamed += event.Delta
+				}
+				return nil
+			})
+			if tc.fail {
+				if err == nil {
+					t.Fatal("accepted inconsistent output")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			calls := out.Message.ToolCalls()
+			if streamed != "text(1)" || len(calls) != 1 || calls[0].Arguments != `{"code":"text(1)"}` {
+				t.Fatalf("source %q, calls %+v", streamed, calls)
+			}
+		})
+	}
+}

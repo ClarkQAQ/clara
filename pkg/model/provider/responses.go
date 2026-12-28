@@ -9,6 +9,7 @@ import (
 	"io"
 	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"uuid"
 
@@ -30,6 +31,7 @@ type responsesLanguageModel struct {
 	// reasoningModel marks a model this deployment declared as one that takes a
 	// reasoning setting, whatever its name looks like.
 	reasoningModel     bool
+	customCodeMode     *bool
 	systemInstructions bool
 	headerFunc         LanguageModelHeaderFunc
 }
@@ -231,7 +233,15 @@ func (o responsesLanguageModel) prepareParams(call yuzu.Call) (*openai.ResponseN
 	}
 
 	storeEnabled := providerOptions.Store != nil && *providerOptions.Store
+	customCodeMode := yuzu.SupportsCodeModeSource(o.modelID, "")
+	if o.customCodeMode != nil {
+		customCodeMode = *o.customCodeMode
+	}
+	customCodeMode = customCodeMode && slices.ContainsFunc(call.Tools, func(tool yuzu.Tool) bool {
+		return tool.GetType() == yuzu.ToolTypeFunction && tool.GetName() == "codemode"
+	})
 	input, inputWarnings := toResponsesPrompt(call.Prompt, responsesPromptOptions{
+		customCodeMode:    customCodeMode,
 		systemMessageMode: modelConfig.systemMessageMode,
 		store:             storeEnabled,
 		replayReasoning:   o.replayReasoning,
@@ -388,7 +398,7 @@ func (o responsesLanguageModel) prepareParams(call yuzu.Call) (*openai.ResponseN
 		}
 	}
 
-	tools, toolChoice, toolWarnings := toResponsesTools(call.Tools, call.ToolChoice, providerOptions)
+	tools, toolChoice, toolWarnings := toResponsesTools(call.Tools, call.ToolChoice, providerOptions, customCodeMode)
 	warnings = append(warnings, toolWarnings...)
 
 	if len(tools) > 0 {
@@ -436,6 +446,7 @@ func responsesUsage(resp openai.Response) yuzu.Usage {
 // responsesPromptOptions configures how a prompt is rendered as Responses API
 // input items.
 type responsesPromptOptions struct {
+	customCodeMode bool
 	// systemMessageMode is "system" or "developer", or "remove" to drop the
 	// system message for models that reject it.
 	systemMessageMode string
@@ -449,6 +460,7 @@ type responsesPromptOptions struct {
 
 func toResponsesPrompt(prompt yuzu.Prompt, options responsesPromptOptions) (openai.ResponseInputParam, []yuzu.CallWarning) {
 	var input openai.ResponseInputParam
+	customCalls := map[string]bool{}
 	var warnings []yuzu.CallWarning
 	systemMessageMode := options.systemMessageMode
 
@@ -615,7 +627,19 @@ func toResponsesPrompt(prompt yuzu.Prompt, options responsesPromptOptions) (open
 						continue
 					}
 
-					input = append(input, openai.ResponseInputItemParamOfFunctionCall(toolCallPart.Input, toolCallPart.ToolCallID, toolCallPart.ToolName))
+					customCalls[toolCallPart.ToolCallID] = options.customCodeMode && toolCallPart.ToolName == "codemode"
+					if customCalls[toolCallPart.ToolCallID] {
+						item := &openai.ResponseCustomToolCallParam{
+							Type: "custom_tool_call", CallID: toolCallPart.ToolCallID, Name: toolCallPart.ToolName, Input: openai.CodeModeSource(toolCallPart.Input),
+						}
+						item.SetExtraFields(map[string]any{"status": "completed"})
+						input = append(input, openai.ResponseInputItemUnionParam{OfCustomToolCall: item})
+						continue
+					}
+					args := openai.FunctionArguments(toolCallPart.ToolName, toolCallPart.Input)
+					item := openai.ResponseInputItemParamOfFunctionCall(args, toolCallPart.ToolCallID, toolCallPart.ToolName)
+					item.OfFunctionCall.Status = "completed"
+					input = append(input, item)
 				case yuzu.ContentTypeSource:
 					// Source citations from web search are not a
 					// recognised Responses API input type; skip.
@@ -706,7 +730,7 @@ func toResponsesPrompt(prompt yuzu.Prompt, options responsesPromptOptions) (open
 						})
 						continue
 					}
-					input = append(input, functionCallOutputItem(toolResultPart.ToolCallID, output.Text))
+					input = append(input, responsesOutput(functionCallOutputItem(toolResultPart.ToolCallID, output.Text), customCalls[toolResultPart.ToolCallID]))
 				case yuzu.ToolResultContentTypeError:
 					output, ok := yuzu.AsToolResultOutputType[yuzu.ToolResultOutputContentError](toolResultPart.Output)
 					if !ok {
@@ -716,7 +740,7 @@ func toResponsesPrompt(prompt yuzu.Prompt, options responsesPromptOptions) (open
 						})
 						continue
 					}
-					input = append(input, functionCallOutputItem(toolResultPart.ToolCallID, output.Error.Error()))
+					input = append(input, responsesOutput(functionCallOutputItem(toolResultPart.ToolCallID, output.Error.Error()), customCalls[toolResultPart.ToolCallID]))
 				case yuzu.ToolResultContentTypeMedia:
 					output, ok := yuzu.AsToolResultOutputType[yuzu.ToolResultOutputContentMedia](toolResultPart.Output)
 					if !ok {
@@ -735,7 +759,7 @@ func toResponsesPrompt(prompt yuzu.Prompt, options responsesPromptOptions) (open
 					// and its output whenever a step returns more than one
 					// media result, which strict providers (DeepSeek) reject
 					// with "No tool output found for tool call ...".
-					input = append(input, functionCallOutputContentItems(toolResultPart.ToolCallID, contentItems))
+					input = append(input, responsesOutput(functionCallOutputContentItems(toolResultPart.ToolCallID, contentItems), customCalls[toolResultPart.ToolCallID]))
 				default:
 					warnings = append(warnings, yuzu.CallWarning{
 						Type:    yuzu.CallWarningTypeOther,
@@ -811,7 +835,7 @@ func hasVisibleResponsesUserContent(content openai.ResponseInputMessageContentLi
 func hasVisibleResponsesAssistantContent(items []openai.ResponseInputItemUnionParam, startIdx int) bool {
 	// Check if we added any assistant content parts from this message
 	for i := startIdx; i < len(items); i++ {
-		if items[i].OfMessage != nil || items[i].OfFunctionCall != nil || items[i].OfItemReference != nil {
+		if items[i].OfMessage != nil || items[i].OfFunctionCall != nil || items[i].OfCustomToolCall != nil || items[i].OfItemReference != nil {
 			return true
 		}
 		if item := items[i].OfReasoning; item != nil && item.ID != "" {
@@ -821,7 +845,7 @@ func hasVisibleResponsesAssistantContent(items []openai.ResponseInputItemUnionPa
 	return false
 }
 
-func toResponsesTools(tools []yuzu.Tool, toolChoice *yuzu.ToolChoice, options yuzu.ProviderOptions) ([]openai.ToolUnionParam, openai.ResponseNewParamsToolChoiceUnion, []yuzu.CallWarning) {
+func toResponsesTools(tools []yuzu.Tool, toolChoice *yuzu.ToolChoice, options yuzu.ProviderOptions, customCodeMode bool) ([]openai.ToolUnionParam, openai.ResponseNewParamsToolChoiceUnion, []yuzu.CallWarning) {
 	warnings := make([]yuzu.CallWarning, 0)
 	var openaiTools []openai.ToolUnionParam
 
@@ -838,6 +862,10 @@ func toResponsesTools(tools []yuzu.Tool, toolChoice *yuzu.ToolChoice, options yu
 		if tool.GetType() == yuzu.ToolTypeFunction {
 			ft, ok := tool.(yuzu.FunctionTool)
 			if !ok {
+				continue
+			}
+			if customCodeMode && ft.Name == "codemode" {
+				openaiTools = append(openaiTools, codeModeTool(ft.Description))
 				continue
 			}
 			openaiTools = append(openaiTools, openai.ToolUnionParam{
@@ -890,6 +918,10 @@ func toResponsesTools(tools []yuzu.Tool, toolChoice *yuzu.ToolChoice, options yu
 			OfToolChoiceMode: openai.NewOpt(openai.ToolChoiceOptionsRequired),
 		}
 	default:
+		if customCodeMode && *toolChoice == "codemode" {
+			openaiToolChoice.OfCustomTool = &openai.ToolChoiceCustomParam{Type: "custom", Name: "codemode"}
+			break
+		}
 		openaiToolChoice = openai.ResponseNewParamsToolChoiceUnion{
 			OfFunctionTool: &openai.ToolChoiceFunctionParam{
 				Type: "function",
@@ -964,13 +996,13 @@ func (o responsesLanguageModel) Generate(ctx context.Context, call yuzu.Call) (*
 				}
 			}
 
-		case "function_call":
+		case "function_call", "custom_tool_call":
 			hasFunctionCall = true
 			pendingFunctionCalls = append(pendingFunctionCalls, yuzu.ToolCallContent{
 				ProviderExecuted: false,
 				ToolCallID:       outputItem.CallID,
 				ToolName:         outputItem.Name,
-				Input:            outputItem.Arguments.OfString,
+				Input:            responsesCallArguments(outputItem),
 			})
 
 		case "web_search_call":
@@ -1115,18 +1147,16 @@ func (o responsesLanguageModel) Stream(ctx context.Context, call yuzu.Call) (yuz
 			case "response.output_item.added":
 				added := event.AsResponseOutputItemAdded()
 				switch added.Item.Type {
-				case "function_call":
-					ongoingToolCalls[added.OutputIndex] = &ongoingToolCall{
-						toolName:   added.Item.Name,
-						toolCallID: added.Item.CallID,
-					}
-					if !yield(yuzu.StreamPart{
-						Type:         yuzu.StreamPartTypeToolInputStart,
-						ID:           added.Item.CallID,
-						ToolCallName: added.Item.Name,
-					}) {
+				case "function_call", "custom_tool_call":
+					if ongoingToolCalls[added.OutputIndex] != nil {
+						yield(yuzu.StreamPart{Type: yuzu.StreamPartTypeError, Error: yuzu.NewIncompleteStreamError()})
 						return
 					}
+					tc, ok := startToolCall(added.Item, yield)
+					if !ok || !tc.input(tc.itemInput(added.Item), false, yield) {
+						return
+					}
+					ongoingToolCalls[added.OutputIndex] = tc
 
 				case "web_search_call":
 					// Provider-executed web search; emit start.
@@ -1171,26 +1201,31 @@ func (o responsesLanguageModel) Stream(ctx context.Context, call yuzu.Call) (yuz
 			case "response.output_item.done":
 				done := event.AsResponseOutputItemDone()
 				switch done.Item.Type {
-				case "function_call":
+				case "function_call", "custom_tool_call":
 					tc := ongoingToolCalls[done.OutputIndex]
-					if tc != nil {
-						delete(ongoingToolCalls, done.OutputIndex)
-						hasFunctionCall = true
-
-						if !yield(yuzu.StreamPart{
-							Type: yuzu.StreamPartTypeToolInputEnd,
-							ID:   done.Item.CallID,
-						}) {
+					if tc == nil {
+						var ok bool
+						tc, ok = startToolCall(done.Item, yield)
+						if !ok {
 							return
 						}
-						if !yield(yuzu.StreamPart{
-							Type:          yuzu.StreamPartTypeToolCall,
-							ID:            done.Item.CallID,
-							ToolCallName:  done.Item.Name,
-							ToolCallInput: done.Item.Arguments.OfString,
-						}) {
-							return
-						}
+					}
+					if tc.custom != (done.Item.Type == "custom_tool_call") || done.Item.CallID != "" && done.Item.CallID != tc.toolCallID || done.Item.Name != "" && done.Item.Name != tc.toolName {
+						yield(yuzu.StreamPart{Type: yuzu.StreamPartTypeError, Error: yuzu.NewIncompleteStreamError()})
+						return
+					}
+					if !tc.input(tc.itemInput(done.Item), true, yield) {
+						return
+					}
+					delete(ongoingToolCalls, done.OutputIndex)
+					hasFunctionCall = true
+					args := tc.source.String()
+					if tc.custom {
+						args = openai.CodeModeArguments(args)
+					}
+					if !yield(yuzu.StreamPart{Type: yuzu.StreamPartTypeToolInputEnd, ID: tc.toolCallID}) ||
+						!yield(yuzu.StreamPart{Type: yuzu.StreamPartTypeToolCall, ID: tc.toolCallID, ToolCallName: tc.toolName, ToolCallInput: args}) {
+						return
 					}
 
 				case "web_search_call":
@@ -1244,17 +1279,25 @@ func (o responsesLanguageModel) Stream(ctx context.Context, call yuzu.Call) (yuz
 					}
 				}
 
+			case "response.custom_tool_call_input.delta":
+				delta := event.AsResponseCustomToolCallInputDelta()
+				if tc := ongoingToolCalls[delta.OutputIndex]; tc != nil && tc.custom && !tc.input(delta.Delta, false, yield) {
+					return
+				}
+			case "response.custom_tool_call_input.done":
+				done := event.AsResponseCustomToolCallInputDone()
+				if tc := ongoingToolCalls[done.OutputIndex]; tc != nil && tc.custom && !tc.input(done.Input, true, yield) {
+					return
+				}
 			case "response.function_call_arguments.delta":
 				delta := event.AsResponseFunctionCallArgumentsDelta()
-				tc := ongoingToolCalls[delta.OutputIndex]
-				if tc != nil {
-					if !yield(yuzu.StreamPart{
-						Type:  yuzu.StreamPartTypeToolInputDelta,
-						ID:    tc.toolCallID,
-						Delta: delta.Delta,
-					}) {
-						return
-					}
+				if tc := ongoingToolCalls[delta.OutputIndex]; tc != nil && !tc.custom && !tc.input(delta.Delta, false, yield) {
+					return
+				}
+			case "response.function_call_arguments.done":
+				done := event.AsResponseFunctionCallArgumentsDone()
+				if tc := ongoingToolCalls[done.OutputIndex]; tc != nil && !tc.custom && !tc.input(done.Arguments, true, yield) {
+					return
 				}
 
 			case "response.output_text.delta":
@@ -1394,7 +1437,7 @@ func (o responsesLanguageModel) Stream(ctx context.Context, call yuzu.Call) (yuz
 			return
 		}
 
-		if !sawTerminalEvent {
+		if !sawTerminalEvent || len(ongoingToolCalls) > 0 && (finishReason == yuzu.FinishReasonStop || finishReason == yuzu.FinishReasonToolCalls) {
 			err := ctx.Err()
 			if err == nil {
 				err = yuzu.NewIncompleteStreamError()
@@ -1505,11 +1548,6 @@ func webSearchCallToMetadata(itemID string, action openai.ResponseOutputItemUnio
 		meta.Action = a
 	}
 	return meta
-}
-
-type ongoingToolCall struct {
-	toolName   string
-	toolCallID string
 }
 
 type reasoningState struct {

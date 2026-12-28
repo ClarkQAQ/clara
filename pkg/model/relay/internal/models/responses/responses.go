@@ -17,6 +17,8 @@ import (
 	"sync"
 	"time"
 
+	"clara/pkg/model"
+	openai "clara/pkg/model/internal/wire"
 	"clara/pkg/model/relay/internal/message"
 	"clara/pkg/model/relay/internal/models"
 	wire "clara/pkg/model/relay/internal/models/protocol/responses"
@@ -110,7 +112,8 @@ func (c *Client) requestBody(request models.Request) ([]byte, error) {
 	if request.Model == "" {
 		request.Model = c.config.Model
 	}
-	input, include, err := toInput(request.Messages)
+	custom := len(request.CodeModeFormat) != 0 && model.SupportsCodeModeSource(request.Model, c.config.BaseURL)
+	input, include, err := toInput(request.Messages, custom)
 	if err != nil {
 		return nil, err
 	}
@@ -127,6 +130,10 @@ func (c *Client) requestBody(request models.Request) ([]byte, error) {
 	}
 	tools := make([]wire.Tool, 0, len(request.Tools))
 	for _, tool := range request.Tools {
+		if custom && tool.Name == "codemode" {
+			tools = append(tools, wire.Tool{Type: "custom", Name: tool.Name, Description: tool.Description + openai.CodeModeSourceHint, Format: request.CodeModeFormat})
+			continue
+		}
 		parameters := tool.Parameters
 		if len(parameters) == 0 {
 			parameters = json.RawMessage(`{"type":"object","properties":{}}`)
@@ -148,7 +155,11 @@ func (c *Client) requestBody(request models.Request) ([]byte, error) {
 	if request.ToolChoice != nil {
 		switch request.ToolChoice.Mode {
 		case "specific":
-			toolChoice = map[string]string{"type": "function", "name": request.ToolChoice.Name}
+			kind := "function"
+			if custom && request.ToolChoice.Name == "codemode" {
+				kind = "custom"
+			}
+			toolChoice = map[string]string{"type": kind, "name": request.ToolChoice.Name}
 		default:
 			toolChoice = request.ToolChoice.Mode
 		}
@@ -185,8 +196,9 @@ func (c *Client) requestBody(request models.Request) ([]byte, error) {
 	return json.Marshal(payload)
 }
 
-func toInput(messages []message.Message) ([]any, []string, error) {
+func toInput(messages []message.Message, custom bool) ([]any, []string, error) {
 	var items []any
+	customCalls := map[string]bool{}
 	var include []string
 	for _, msg := range messages {
 		switch msg.Role {
@@ -236,10 +248,15 @@ func toInput(messages []message.Message) ([]any, []string, error) {
 					content = append(content, wire.Refusal{Type: "refusal", Refusal: part.Refusal})
 				case message.PartToolCall:
 					if part.ToolCall != nil {
+						call := part.ToolCall
+						customCalls[call.ID] = custom && call.Name == "codemode"
+						if customCalls[call.ID] {
+							items = append(items, map[string]string{"type": "custom_tool_call", "call_id": call.ID, "name": call.Name, "input": openai.CodeModeSource(call.Arguments), "status": "completed"})
+							continue
+						}
 						items = append(items, wire.FunctionCall{
-							Type: "function_call", ID: part.ToolCall.ID,
-							CallID: part.ToolCall.ID, Name: part.ToolCall.Name,
-							Arguments: part.ToolCall.Arguments, Status: "completed",
+							Type: "function_call", CallID: call.ID, Name: call.Name,
+							Arguments: openai.FunctionArguments(call.Name, call.Arguments), Status: "completed",
 						})
 					}
 				case message.PartReasoning:
@@ -271,6 +288,10 @@ func toInput(messages []message.Message) ([]any, []string, error) {
 				}
 				result := part.ToolResult
 				output := toolOutput(result)
+				if customCalls[result.CallID] {
+					items = append(items, wire.FunctionCallOutput{Type: "custom_tool_call_output", CallID: result.CallID, Output: output})
+					continue
+				}
 				items = append(items, wire.FunctionCallOutput{
 					Type: "function_call_output", CallID: result.CallID,
 					Output: output, Status: "completed",
@@ -432,6 +453,7 @@ type stream struct {
 	pendingErr error
 	bytes      int
 	itemCalls  map[string]wire.FunctionCall
+	doneItems  []json.RawMessage
 }
 
 func (s *stream) Next(ctx context.Context) (models.StreamEvent, error) {
@@ -484,19 +506,12 @@ func (s *stream) Next(ctx context.Context) (models.StreamEvent, error) {
 				Type: models.StreamCreated, ProviderType: event.Type, ProviderData: raw,
 			}, nil
 		case "response.output_item.added":
-			var item struct {
-				Type   string `json:"type"`
-				ID     string `json:"id"`
-				CallID string `json:"call_id"`
-				Name   string `json:"name"`
-			}
+			var item wire.FunctionCall
 			if err := json.Unmarshal(event.Item, &item); err != nil {
 				return s.complete(err)
 			}
-			if item.Type == "function_call" {
-				s.itemCalls[item.ID] = wire.FunctionCall{
-					Type: "function_call", ID: item.ID, CallID: item.CallID, Name: item.Name,
-				}
+			if item.Type == "function_call" || item.Type == "custom_tool_call" {
+				s.itemCalls[item.ID] = item
 				return models.StreamEvent{
 					Type: models.StreamToolCallStart, Index: event.OutputIndex,
 					ItemID: item.ID, CallID: item.CallID, ToolName: item.Name,
@@ -533,15 +548,25 @@ func (s *stream) Next(ctx context.Context) (models.StreamEvent, error) {
 				ItemID: event.ItemID, Delta: event.Text,
 				ProviderType: event.Type, ProviderData: raw,
 			}, nil
-		case "response.function_call_arguments.delta":
+		case "response.function_call_arguments.delta", "response.custom_tool_call_input.delta":
 			call := s.itemCalls[event.ItemID]
+			// A provider may put the first fragment on output_item.added.
+			if call.Input != "" && call.Type == "custom_tool_call" {
+				event.Delta = call.Input + event.Delta
+				call.Input = ""
+				s.itemCalls[event.ItemID] = call
+			}
 			return models.StreamEvent{
 				Type: models.StreamToolCallDelta, Index: event.OutputIndex,
 				ItemID: event.ItemID, CallID: call.CallID, ToolName: call.Name, Delta: event.Delta,
 				ProviderType: event.Type, ProviderData: raw,
 			}, nil
-		case "response.function_call_arguments.done":
+		case "response.function_call_arguments.done", "response.custom_tool_call_input.done":
 			call := s.itemCalls[event.ItemID]
+			if call.Type == "custom_tool_call" {
+				call.Input = event.Input
+				event.Arguments = openai.CodeModeArguments(event.Input)
+			}
 			call.Arguments = event.Arguments
 			s.itemCalls[event.ItemID] = call
 			return models.StreamEvent{
@@ -550,28 +575,38 @@ func (s *stream) Next(ctx context.Context) (models.StreamEvent, error) {
 				Arguments: event.Arguments, ProviderType: event.Type, ProviderData: raw,
 			}, nil
 		case "response.output_item.done":
-			var item struct {
-				Type      string `json:"type"`
-				ID        string `json:"id"`
-				CallID    string `json:"call_id"`
-				Name      string `json:"name"`
-				Arguments string `json:"arguments"`
-			}
+			var item wire.FunctionCall
 			if err := json.Unmarshal(event.Item, &item); err != nil {
 				return s.complete(err)
 			}
-			if item.Type == "function_call" {
-				call := wire.FunctionCall{
-					Type: "function_call", ID: item.ID, CallID: item.CallID,
-					Name: item.Name, Arguments: item.Arguments,
+			if item.Type == "function_call" || item.Type == "custom_tool_call" {
+				previous := s.itemCalls[item.ID]
+				if item.Type == "custom_tool_call" {
+					if item.Input == "" {
+						item.Input = previous.Input
+					} else if previous.Arguments != "" && item.Input != previous.Input {
+						return s.complete(errors.New("responses: custom tool input changed after completion"))
+					}
+				} else if item.Arguments == "" {
+					item.Arguments = previous.Arguments
 				}
-				s.itemCalls[item.ID] = call
+				body, err := json.Marshal(item)
+				if err != nil {
+					return s.complete(err)
+				}
+				s.doneItems = append(s.doneItems, body)
+				delete(s.itemCalls, item.ID)
+				args := item.Arguments
+				if item.Type == "custom_tool_call" {
+					args = openai.CodeModeArguments(item.Input)
+				}
 				return models.StreamEvent{
 					Type: models.StreamToolCallDone, Index: event.OutputIndex,
-					ItemID: item.ID, CallID: call.CallID, ToolName: call.Name,
-					Arguments: call.Arguments, ProviderType: event.Type, ProviderData: raw,
+					ItemID: item.ID, CallID: item.CallID, ToolName: item.Name,
+					Arguments: args, ProviderType: event.Type, ProviderData: raw,
 				}, nil
 			}
+			s.doneItems = append(s.doneItems, event.Item)
 			return models.StreamEvent{
 				Type: models.StreamProviderEvent, Index: event.OutputIndex,
 				ItemID: item.ID, ProviderType: event.Type, ProviderData: raw,
@@ -589,6 +624,16 @@ func (s *stream) Next(ctx context.Context) (models.StreamEvent, error) {
 			}
 			if event.Type == "response.incomplete" {
 				resource.Status = "incomplete"
+			}
+			if event.Type == "response.completed" {
+				for _, call := range s.itemCalls {
+					if call.Name == "codemode" {
+						return s.complete(errors.New("responses: unfinished code mode call"))
+					}
+				}
+				if len(resource.Output) == 0 {
+					resource.Output = s.doneItems
+				}
 			}
 			rendered, err := fromResponse(resource)
 			if err != nil {
@@ -698,10 +743,13 @@ func fromResponse(resource wire.ResponseResource) (*models.Response, error) {
 				return nil, err
 			}
 			assistant.Parts = append(assistant.Parts, parts...)
-		case "function_call":
+		case "function_call", "custom_tool_call":
 			var call wire.FunctionCall
 			if err := json.Unmarshal(raw, &call); err != nil {
 				return nil, err
+			}
+			if call.Type == "custom_tool_call" {
+				call.Arguments = openai.CodeModeArguments(call.Input)
 			}
 			callID := call.CallID
 			if callID == "" {

@@ -170,7 +170,7 @@ func (s *responseReasoning) observe(kind string, frame map[string]json.RawMessag
 				s.beginAnswer()
 			}
 		}
-	case "response.output_text.delta", "response.refusal.delta", "response.function_call_arguments.delta":
+	case "response.output_text.delta", "response.refusal.delta", "response.function_call_arguments.delta", "response.custom_tool_call_input.delta":
 		var delta string
 		if json.Unmarshal(frame["delta"], &delta) == nil && delta != "" {
 			s.beginAnswer()

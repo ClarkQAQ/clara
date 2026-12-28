@@ -21,3 +21,18 @@ func TestPrivateResponseToolsAccumulateAndMatch(t *testing.T) {
 		t.Fatal("an unrelated response was marked private")
 	}
 }
+
+func TestPrivateToolsInsideCodeMode(t *testing.T) {
+	names := []string{"image_view"}
+	for _, item := range []string{
+		`{"type":"function_call","name":"codemode","arguments":"{\"code\":\"image(await tools.image_view(...))\"}"}`,
+		`{"type":"custom_tool_call","name":"codemode","input":"image(await tools.image_view(...))"}`,
+	} {
+		if !hasResponseTool(json.RawMessage(item), nil, names) {
+			t.Fatalf("missed private script: %s", item)
+		}
+	}
+	if hasResponseTool(json.RawMessage(`{"type":"custom_tool_call","name":"codemode","input":"return 1"}`), nil, names) {
+		t.Fatal("unrelated script marked private")
+	}
+}

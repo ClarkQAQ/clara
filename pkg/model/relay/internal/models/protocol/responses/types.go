@@ -50,6 +50,7 @@ func (r CreateRequest) MarshalJSON() ([]byte, error) {
 // Tool is one function tool.
 type Tool struct {
 	Type        string          `json:"type"`
+	Format      json.RawMessage `json:"format,omitempty"`
 	Name        string          `json:"name"`
 	Description string          `json:"description,omitempty"`
 	Parameters  json.RawMessage `json:"parameters,omitempty"`
@@ -113,6 +114,7 @@ type FunctionCall struct {
 	CallID    string `json:"call_id"`
 	Name      string `json:"name"`
 	Arguments string `json:"arguments"`
+	Input     string `json:"input,omitempty"`
 	Status    string `json:"status,omitempty"`
 }
 
@@ -200,6 +202,7 @@ type StreamEvent struct {
 	Delta          string          `json:"delta,omitempty"`
 	Text           string          `json:"text,omitempty"`
 	Arguments      string          `json:"arguments,omitempty"`
+	Input          string          `json:"input,omitempty"`
 	Part           json.RawMessage `json:"part,omitempty"`
 	Error          *APIError       `json:"error,omitempty"`
 }

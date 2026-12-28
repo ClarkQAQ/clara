@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	openai "clara/pkg/model/internal/wire"
 	"clara/pkg/model/relay/internal/message"
 	"clara/pkg/model/relay/internal/models"
 	compwire "clara/pkg/model/relay/internal/models/protocol/completions"
@@ -31,7 +32,14 @@ func requestFromResponses(body respwire.CreateRequest) (models.Request, error) {
 		request.PreviousResponseID = *body.PreviousResponseID
 	}
 	for _, tool := range body.Tools {
-		if tool.Type != "" && tool.Type != "function" {
+		if tool.Type == "custom" && tool.Name == "codemode" {
+			request.CodeModeFormat = tool.Format
+			if len(request.CodeModeFormat) == 0 {
+				request.CodeModeFormat = json.RawMessage(`{"type":"text"}`)
+			}
+			tool.Parameters = json.RawMessage(`{"type":"object","properties":{"code":{"type":"string"}},"required":["code"],"additionalProperties":false}`)
+			tool.Description = strings.TrimSuffix(tool.Description, openai.CodeModeSourceHint)
+		} else if tool.Type != "" && tool.Type != "function" {
 			return models.Request{}, fmt.Errorf("unsupported Responses tool %q", tool.Type)
 		}
 		request.Tools = append(request.Tools, models.ToolDefinition{
@@ -113,7 +121,19 @@ func parseResponsesInput(input any) ([]message.Message, error) {
 				return nil, err
 			}
 			out = appendAssistantPart(out, message.ToolCallPart(message.ToolCall{ID: value.CallID, Name: value.Name, Arguments: value.Arguments}))
-		case "function_call_output":
+		case "custom_tool_call":
+			var value struct {
+				Name, Input string
+				CallID      string `json:"call_id"`
+			}
+			if err := json.Unmarshal(item, &value); err != nil {
+				return nil, err
+			}
+			if value.Name != "codemode" {
+				return nil, fmt.Errorf("unsupported Responses custom tool %q", value.Name)
+			}
+			out = appendAssistantPart(out, message.ToolCallPart(message.ToolCall{ID: value.CallID, Name: value.Name, Arguments: openai.CodeModeArguments(value.Input)}))
+		case "function_call_output", "custom_tool_call_output":
 			var value respwire.FunctionCallOutput
 			if err := json.Unmarshal(item, &value); err != nil {
 				return nil, err
@@ -350,7 +370,16 @@ func completionContent(value any) ([]message.Part, error) {
 	return out, nil
 }
 
-func responseItems(msg message.Message) []any {
+func customCodeMode(tools []respwire.Tool) bool {
+	for _, tool := range tools {
+		if tool.Name == "codemode" && tool.Type == "custom" {
+			return true
+		}
+	}
+	return false
+}
+
+func responseItems(msg message.Message, custom bool) []any {
 	output := []any{}
 	var text, refusal, reasoning strings.Builder
 	encrypted := ""
@@ -369,6 +398,10 @@ func responseItems(msg message.Message) []any {
 			}
 		case message.PartToolCall:
 			if call := part.ToolCall; call != nil {
+				if custom && call.Name == "codemode" {
+					output = append(output, map[string]any{"type": "custom_tool_call", "id": id.New("ctc"), "call_id": call.ID, "name": call.Name, "input": openai.CodeModeSource(call.Arguments), "status": "completed"})
+					continue
+				}
 				output = append(output, map[string]any{"type": "function_call", "id": id.New("fc"), "call_id": call.ID, "name": call.Name, "arguments": call.Arguments, "status": "completed"})
 			}
 		}
@@ -400,7 +433,7 @@ func assistantItem(phase string, part map[string]any) map[string]any {
 }
 
 func responseResource(response *models.Response, requested respwire.CreateRequest) map[string]any {
-	output := responseItems(response.Message)
+	output := responseItems(response.Message, customCodeMode(requested.Tools))
 	now := timeNowUnix()
 	status := "completed"
 	var details any
@@ -444,6 +477,10 @@ func responseResource(response *models.Response, requested respwire.CreateReques
 func toolsResource(tools []respwire.Tool) []any {
 	out := make([]any, 0, len(tools))
 	for _, tool := range tools {
+		if tool.Type == "custom" {
+			out = append(out, tool)
+			continue
+		}
 		out = append(out, map[string]any{
 			"type": "function", "name": tool.Name,
 			"description": nullableString(tool.Description),

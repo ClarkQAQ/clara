@@ -20,6 +20,7 @@ import (
 	"clara/internal/apperror"
 	"clara/internal/billing"
 	"clara/internal/requestlog"
+	"clara/pkg/model"
 	corerelay "clara/pkg/model/relay"
 )
 
@@ -141,7 +142,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 	var effectivePrice *Price
 	var price json.RawMessage
 	if valid && desktop && s.ModelDemo {
-		value = demoModel()
+		value = DemoModel()
 		if alias != value.ID {
 			err = ErrModel
 		}
@@ -474,6 +475,9 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			return
 		}
 		native := string(dest.upstream.Protocol) == family
+		if native && family == "responses" && !model.SupportsCodeModeSource(candidate.Model, dest.upstream.BaseURL) && requestsCodeModeSource(payload) {
+			native = false
+		}
 		binding := dest.binding()
 		body := clonePayload(payload)
 		if prevID != "" && (!native || binding != previous.binding || !previous.native) {
@@ -626,6 +630,19 @@ func hasDeveloperPrefix(input json.RawMessage) bool {
 	}
 	var message struct{ Role string }
 	return decoder.Decode(&message) == nil && message.Role == "developer"
+}
+
+func requestsCodeModeSource(payload map[string]json.RawMessage) bool {
+	var tools []struct{ Type, Name string }
+	if !bytes.Contains(payload["tools"], []byte("codemode")) || json.Unmarshal(payload["tools"], &tools) != nil {
+		return false
+	}
+	for _, tool := range tools {
+		if tool.Type == "custom" && tool.Name == "codemode" {
+			return true
+		}
+	}
+	return false
 }
 
 func clonePayload(input map[string]json.RawMessage) map[string]json.RawMessage {

@@ -12,11 +12,12 @@ import (
 )
 
 type responseWriter struct {
-	emit     func(map[string]any) error
-	sequence int
-	items    []*responseSlot
-	byKey    map[string]*responseSlot
-	writeErr error
+	customCodeMode bool
+	emit           func(map[string]any) error
+	sequence       int
+	items          []*responseSlot
+	byKey          map[string]*responseSlot
+	writeErr       error
 }
 
 type responseSlot struct {
@@ -27,7 +28,7 @@ type responseSlot struct {
 
 func streamResponses(ctx context.Context, model models.Model, request models.Request, body wire.CreateRequest, emit func(map[string]any) error) (*models.Response, error) {
 	responseID := id.New("resp")
-	writer := &responseWriter{emit: emit, byKey: map[string]*responseSlot{}}
+	writer := &responseWriter{emit: emit, byKey: map[string]*responseSlot{}, customCodeMode: customCodeMode(body.Tools)}
 	created := responseResource(&models.Response{ID: responseID, Model: model.Info().ID}, body)
 	created["status"], created["output"], created["completed_at"], created["usage"] = "in_progress", []any{}, nil, nil
 	if err := writer.send("response.created", map[string]any{"response": created}); err != nil {
@@ -79,10 +80,18 @@ func (w *responseWriter) observe(event models.StreamEvent) error {
 	case models.StreamReasoningDelta:
 		key = "reasoning"
 	case models.StreamToolCallStart, models.StreamToolCallDelta:
+		// A Completions upstream streams an incomplete JSON envelope.
+		// Wait for the complete call before emitting the JavaScript source.
 		if event.CallID == "" || event.ToolName == "" {
 			return nil
 		}
 		key = "call:" + event.CallID
+		if w.customCodeMode && event.ToolName == "codemode" {
+			if event.ProviderType != "response.custom_tool_call_input.delta" {
+				return nil
+			}
+			key = "custom:" + event.CallID
+		}
 	default:
 		return nil
 	}
@@ -95,7 +104,11 @@ func (w *responseWriter) observe(event models.StreamEvent) error {
 		case "reasoning":
 			item = map[string]any{"type": "reasoning", "id": id.New("rs"), "summary": []any{}}
 		default:
-			item = map[string]any{"type": "function_call", "id": id.New("fc"), "name": event.ToolName, "call_id": event.CallID, "arguments": "", "status": "in_progress"}
+			if strings.HasPrefix(key, "custom:") {
+				item = map[string]any{"type": "custom_tool_call", "id": id.New("ctc"), "name": event.ToolName, "call_id": event.CallID, "input": ""}
+			} else {
+				item = map[string]any{"type": "function_call", "id": id.New("fc"), "name": event.ToolName, "call_id": event.CallID, "arguments": "", "status": "in_progress"}
+			}
 		}
 		var err error
 		slot, err = w.open(key, item)
@@ -120,7 +133,11 @@ func (w *responseWriter) open(key string, item map[string]any) (*responseSlot, e
 	case "reasoning":
 		start["summary"] = []any{}
 	default:
-		start["arguments"], start["status"] = "", "in_progress"
+		if item["type"] == "custom_tool_call" {
+			start["input"], start["status"] = "", "in_progress"
+		} else {
+			start["arguments"], start["status"] = "", "in_progress"
+		}
 	}
 	if err := w.send("response.output_item.added", map[string]any{"output_index": slot.index, "item": start}); err != nil {
 		return nil, err
@@ -156,6 +173,9 @@ func (w *responseWriter) delta(slot *responseSlot, text string) error {
 		data["summary_index"] = 0
 		return w.send("response.reasoning_summary_text.delta", data)
 	default:
+		if strings.HasPrefix(slot.key, "custom:") {
+			return w.send("response.custom_tool_call_input.delta", data)
+		}
 		return w.send("response.function_call_arguments.delta", data)
 	}
 }
@@ -208,6 +228,8 @@ func slotValue(item map[string]any) (string, string) {
 		return "reasoning", ""
 	case "function_call":
 		return "call:" + item["call_id"].(string), item["arguments"].(string)
+	case "custom_tool_call":
+		return "custom:" + item["call_id"].(string), item["input"].(string)
 	default:
 		part := item["content"].([]any)[0].(map[string]any)
 		if part["type"] == "refusal" {
@@ -251,8 +273,12 @@ func (w *responseWriter) done(slot *responseSlot, item map[string]any, text stri
 		}
 	default:
 		args := data()
-		args["arguments"] = text
-		if err := w.send("response.function_call_arguments.done", args); err != nil {
+		kind, field := "response.function_call_arguments.done", "arguments"
+		if item["type"] == "custom_tool_call" {
+			kind, field = "response.custom_tool_call_input.done", "input"
+		}
+		args[field] = text
+		if err := w.send(kind, args); err != nil {
 			return err
 		}
 	}

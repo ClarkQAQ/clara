@@ -42,6 +42,7 @@ func (o RequestOptions) Apply(r *Request) {
 
 // Request is one model inference request.
 type Request struct {
+	CodeModeFormat     json.RawMessage
 	Model              string
 	Instructions       string
 	Messages           []message.Message

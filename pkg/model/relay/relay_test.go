@@ -207,3 +207,86 @@ func TestResponsesRelayPreservesChatToolCallsAndContinuation(t *testing.T) {
 		t.Fatalf("continuation: %s", raw)
 	}
 }
+
+func TestRelayCodeModeAcrossChatProtocol(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		data, _ := io.ReadAll(r.Body)
+		if !bytes.Contains(data, []byte(`"code":{"type":"string"}`)) || !bytes.Contains(data, []byte(`"arguments":"{\"code\":\"text(1)\"}"`)) ||
+			!bytes.Contains(data, []byte(`"tool_choice":{"function":{"name":"codemode"},"type":"function"}`)) ||
+			!bytes.Contains(data, []byte(`"tool_call_id":"prev"`)) {
+			t.Errorf("missing Code Mode schema or history: %s", data)
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = io.WriteString(w, `data: {"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_a","type":"function","function":{"name":"codemode","arguments":"{\"code\":\"text(2)\"}"}}]},"finish_reason":null}]}
+
+data: {"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}
+
+data: [DONE]
+
+`)
+	}))
+	defer upstream.Close()
+	handler, err := relayconnector.New(relayconnector.Config{Upstreams: map[string]relayconnector.Upstream{
+		"test": {BaseURL: upstream.URL, Protocol: relayconnector.ProtocolCompletions},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, stream := range []string{"true", "false"} {
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/v1/responses", strings.NewReader(`{"model":"test","tools":[{"type":"custom","name":"codemode","format":{"type":"text"}}],"tool_choice":{"type":"custom","name":"codemode"},"input":[{"type":"custom_tool_call","name":"codemode","input":"text(1)","call_id":"prev"},{"type":"custom_tool_call_output","call_id":"prev","output":"1"}],"stream":`+stream+`}`))
+		result := httptest.NewRecorder()
+		handler.ServeHTTP(result, req)
+		data := result.Body.String()
+		if !strings.Contains(data, `"type":"custom_tool_call"`) || !strings.Contains(data, `"input":"text(2)"`) ||
+			(stream == "true" && (!strings.Contains(data, "response.custom_tool_call_input.delta") || !strings.Contains(data, "response.custom_tool_call_input.done") || !strings.Contains(data, "response.completed"))) {
+			t.Fatalf("invalid custom call: %s", data)
+		}
+	}
+}
+
+func TestRelayCodeModePreservesResponsesSource(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Tools []struct {
+				Type   string
+				Format json.RawMessage
+			}
+			Input  []struct{ Type, Input, Status, ID string }
+			Choice struct{ Type string } `json:"tool_choice"`
+		}
+		err := json.NewDecoder(r.Body).Decode(&req)
+		if err != nil || len(req.Tools) != 1 || req.Tools[0].Type != "custom" || string(req.Tools[0].Format) != `{"type":"text"}` || req.Choice.Type != "custom" ||
+			len(req.Input) != 4 || req.Input[0].Type != "custom_tool_call" || req.Input[0].Input != "text(1)" || req.Input[1].Type != "custom_tool_call_output" ||
+			req.Input[0].Status != "completed" || req.Input[2].ID != "" || req.Input[3].Type != "function_call_output" {
+			t.Errorf("raw program changed on replay: %+v, %v", req, err)
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = io.WriteString(w, `data: {"type":"response.output_item.added","item":{"type":"custom_tool_call","id":"ctc_x","name":"codemode","call_id":"call_x","input":""}}
+
+data: {"type":"response.custom_tool_call_input.delta","item_id":"ctc_x","delta":"text("}
+
+data: {"type":"response.custom_tool_call_input.delta","item_id":"ctc_x","delta":"2)"}
+
+data: {"type":"response.custom_tool_call_input.done","item_id":"ctc_x","input":"text(2)"}
+
+data: {"type":"response.output_item.done","item":{"type":"custom_tool_call","id":"ctc_x","name":"codemode","call_id":"call_x","input":"text(2)"}}
+
+data: {"type":"response.completed","response":{"id":"resp_1","status":"completed","model":"gpt-5","output":[{"type":"custom_tool_call","id":"ctc_x","name":"codemode","call_id":"call_x","input":"text(2)"}]}}
+
+`)
+	}))
+	defer upstream.Close()
+	handler, err := relayconnector.New(relayconnector.Config{Upstreams: map[string]relayconnector.Upstream{
+		"alias": {BaseURL: upstream.URL, Model: "gpt-5", Protocol: relayconnector.ProtocolResponses},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/v1/responses", strings.NewReader(`{"model":"alias","tools":[{"type":"custom","name":"codemode","format":{"type":"text"}}],"tool_choice":{"type":"custom","name":"codemode"},"stream":true,"input":[{"type":"custom_tool_call","name":"codemode","input":"text(1)","call_id":"a"},{"type":"custom_tool_call_output","call_id":"a","output":"1"},{"type":"function_call","name":"read","arguments":"{}","call_id":"a"},{"type":"function_call_output","call_id":"a","output":"ok"}]}`))
+	out := httptest.NewRecorder()
+	handler.ServeHTTP(out, req)
+	body := out.Body.String()
+	if strings.Count(body, "event: response.custom_tool_call_input.delta") != 2 || !strings.Contains(body, `"input":"text(2)"`) || !strings.Contains(body, "event: response.completed") || strings.Contains(body, `"type":"function_call"`) {
+		t.Fatalf("stream: %s", body)
+	}
+}

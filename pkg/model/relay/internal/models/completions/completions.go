@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	openai "clara/pkg/model/internal/wire"
 	"clara/pkg/model/relay/internal/message"
 	"clara/pkg/model/relay/internal/models"
 	wire "clara/pkg/model/relay/internal/models/protocol/completions"
@@ -173,7 +174,7 @@ func toMessages(request models.Request) ([]wire.Message, error) {
 					calls = append(calls, wire.ToolCall{
 						ID: part.ToolCall.ID, Type: "function",
 						Function: wire.FunctionCall{
-							Name: part.ToolCall.Name, Arguments: part.ToolCall.Arguments,
+							Name: part.ToolCall.Name, Arguments: openai.FunctionArguments(part.ToolCall.Name, part.ToolCall.Arguments),
 						},
 					})
 				}

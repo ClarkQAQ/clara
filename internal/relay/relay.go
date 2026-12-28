@@ -82,14 +82,14 @@ func (m Model) allowedByTier(hasTier bool, modelIDs []string) bool {
 	return len(modelIDs) == 0 || slices.Contains(modelIDs, m.ID)
 }
 
-func demoModel() Model {
+func DemoModel() Model {
 	return Model{ID: "demo", DisplayName: "demo", Efforts: []string{"low", "medium", "high"}, Modalities: []string{"text", "image"}}
 }
 
 func (s *Service) visible(ctx context.Context, client *ent.Client, audience catalogAudience) ([]Model, error) {
 	internal := audience == catalogAgent
 	if internal && s.ModelDemo {
-		return []Model{demoModel()}, nil
+		return []Model{DemoModel()}, nil
 	}
 	if client == nil {
 		client = s.DB.Client
@@ -171,6 +171,9 @@ func (s *Service) AgentModel(ctx context.Context, account, alias, _ string) (mod
 	options := []provider.Option{
 		provider.WithBaseURL("http://clara-gateway.internal/v1"),
 		provider.WithAPI(provider.APIResponses),
+		provider.WithCodeModeSource(slices.ContainsFunc(value.Candidates, func(c Candidate) bool {
+			return model.SupportsCodeModeSource(c.Model, "")
+		})),
 		provider.WithHTTPClient(&http.Client{Transport: handlerTransport{http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			s.execute(w, r, account, true, nil)
 		})}}),
