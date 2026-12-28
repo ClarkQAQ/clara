@@ -16,6 +16,7 @@ import (
 	"clara/internal/apperror"
 	"clara/internal/auth"
 	"clara/pkg/appwire"
+	"clara/pkg/tool"
 	"clara/pkg/util/errs"
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
@@ -44,6 +45,7 @@ type Desktop struct {
 
 type desktopReply struct {
 	done        chan appwire.DesktopResponse
+	ready       chan struct{}
 	stream      bool
 	interrupted error
 	incomplete  bool
@@ -64,6 +66,10 @@ func (r *desktopReply) accept(frame appwire.DesktopResponse) bool {
 			}
 		} else if frame.More {
 			r.output = append(r.output, frame.Data...)
+			select {
+			case r.ready <- struct{}{}:
+			default:
+			}
 			return false
 		}
 		frame.Output = string(r.output)
@@ -348,7 +354,7 @@ func (l *desktopLink) call(ctx context.Context, request appwire.DesktopRequest) 
 	if err := l.check(ctx); err != nil {
 		return empty, desktopFailure(ctx, l.id, DesktopNotDispatched, err)
 	}
-	readOnly := request.Method == "read" || request.Method == "stat" || request.Method == "list"
+	readOnly := request.Method == "read" || request.Method == "stat" || request.Method == "list" || request.Method == "terminal.read"
 	monitor, _ := ctx.Value(monitorKey{}).(*DesktopMonitor)
 	if readOnly || monitor == nil || monitor.OnMutation == nil {
 		return l.dispatch(ctx, request, readOnly)
@@ -370,6 +376,9 @@ func (l *desktopLink) call(ctx context.Context, request appwire.DesktopRequest) 
 func (l *desktopLink) dispatch(ctx context.Context, request appwire.DesktopRequest, readOnly bool) (appwire.DesktopResponse, error) {
 	var empty appwire.DesktopResponse
 	reply := &desktopReply{done: make(chan appwire.DesktopResponse, 1), stream: request.OutputChunks}
+	if request.Method == "exec" && reply.stream {
+		reply.ready = make(chan struct{}, 1)
+	}
 	l.mu.Lock()
 	if !l.enabled {
 		l.mu.Unlock()
@@ -408,10 +417,21 @@ func (l *desktopLink) dispatch(ctx context.Context, request appwire.DesktopReque
 		}
 	}
 	var response appwire.DesktopResponse
-	if failure == nil {
+	stream := tool.NewBashStream(ctx)
+	sent := 0
+wait:
+	for failure == nil {
 		select {
+		case <-reply.ready:
+			// The transport only appends. Publish outside the socket lock.
+			l.mu.Lock()
+			data := reply.output[sent:]
+			sent += len(data)
+			l.mu.Unlock()
+			_, _ = stream.Write(data)
 		case response = <-reply.done:
 			failure = reply.interrupted
+			break wait
 		case <-l.ctx.Done():
 			failure = errOffline
 		case <-ctx.Done():
@@ -435,6 +455,14 @@ func (l *desktopLink) dispatch(ctx context.Context, request appwire.DesktopReque
 			}
 		}
 		l.mu.Unlock()
+	}
+	if reply.ready != nil {
+		if sent < len(response.Output) {
+			_, _ = stream.Write([]byte(response.Output[sent:]))
+		}
+		if err := stream.Close(); err != nil {
+			response.StreamError = err.Error()
+		}
 	}
 	if failure != nil {
 		reason := DesktopOutcomeUnknown

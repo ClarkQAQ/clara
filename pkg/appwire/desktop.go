@@ -15,6 +15,7 @@ const (
 
 // DesktopHello is sent once by a connector after the authenticated upgrade.
 type DesktopHello struct {
+	Terminals    bool   `json:"terminals,omitempty"`
 	OutputChunks bool   `json:"output_chunks,omitempty"`
 	Home         string `json:"home"`
 	Shell        string `json:"shell"`
@@ -46,15 +47,17 @@ type DesktopRequest struct {
 // Each negotiated command frame starts at Offset and has More set.
 // The final status frame carries the total byte count in Offset.
 type DesktopResponse struct {
-	More     bool           `json:"more,omitempty"`
-	Offset   int64          `json:"offset,omitempty"`
-	ID       uint64         `json:"id"`
-	Code     errs.Code      `json:"code,omitempty"`
-	Error    string         `json:"error,omitempty"`
-	Entry    *corefs.Entry  `json:"entry,omitempty"`
-	Entries  []corefs.Entry `json:"entries,omitempty"`
-	Data     []byte         `json:"data,omitempty"`
-	Output   string         `json:"output,omitempty"`
-	ExitCode int            `json:"exit_code,omitempty"`
-	TimedOut bool           `json:"timed_out,omitempty"`
+	StreamError    string         `json:"-"` // Only observed by the receiving host.
+	More           bool           `json:"more,omitempty"`
+	Offset         int64          `json:"offset,omitempty"`
+	ID             uint64         `json:"id"`
+	Code           errs.Code      `json:"code,omitempty"`
+	Error          string         `json:"error,omitempty"`
+	Entry          *corefs.Entry  `json:"entry,omitempty"`
+	Entries        []corefs.Entry `json:"entries,omitempty"`
+	Data           []byte         `json:"data,omitempty"`
+	Output         string         `json:"output,omitempty"`
+	ExitCode       int            `json:"exit_code,omitempty"`
+	TimedOut       bool           `json:"timed_out,omitempty"`
+	ShellExitAfter time.Duration  `json:"shell_exit_after,omitempty"`
 }

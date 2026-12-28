@@ -63,3 +63,13 @@ func TestDesktopCommandRequiresChunkedOutput(t *testing.T) {
 		t.Fatalf("incompatible command: intents=%d, requests=%d, failure=%+v, err=%v", intents, link.sequence, monitor.Failure(), err)
 	}
 }
+
+func TestDesktopTerminalNegotiation(t *testing.T) {
+	link := &desktopLink{ctx: t.Context(), enabled: true, session: "login", hello: appwire.DesktopHello{OutputChunks: true}}
+	var service Service
+	service.desktops.links = map[desktopKey]*desktopLink{{"one", "dev"}: link}
+	_, err := service.DesktopTerminal(t.Context(), "one", "dev", tool.TerminalRequest{Op: "open"})
+	if !errs.IsCode(err, errs.CodeUnsupported) || link.sequence != 0 {
+		t.Fatalf("legacy connection received terminal request: %v", err)
+	}
+}

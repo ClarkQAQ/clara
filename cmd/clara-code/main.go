@@ -10,11 +10,15 @@ import (
 	"syscall"
 
 	"clara/internal/cli"
+	"clara/pkg/tool"
 )
 
 var version = "dev"
 
 func main() {
+	if tool.RunTerminalHost() {
+		return
+	}
 	signals := []os.Signal{os.Interrupt, syscall.SIGTERM}
 	if runtime.GOOS != "windows" {
 		signals = append(signals, syscall.SIGHUP)

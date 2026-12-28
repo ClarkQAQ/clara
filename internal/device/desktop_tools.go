@@ -2,11 +2,14 @@ package device
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"io/fs"
 
+	"clara/internal/apperror"
 	"clara/pkg/appwire"
+	"clara/pkg/codemode"
 	"clara/pkg/tool"
 	corefs "clara/pkg/tool/fs"
 	"clara/pkg/util/errs"
@@ -35,7 +38,7 @@ func (s *Service) DesktopCommand(ctx context.Context, account, id string, spec t
 	}
 	r, err := link.call(ctx, appwire.DesktopRequest{Method: "exec", OutputChunks: true, Path: corefs.Path(spec.Workdir),
 		Command: spec.Command, Env: spec.Env, Timeout: spec.Timeout, MaxOutput: spec.MaxOutput})
-	return tool.CommandResult{Output: r.Output, ExitCode: r.ExitCode, TimedOut: r.TimedOut}, err
+	return tool.CommandResult{Output: r.Output, ExitCode: r.ExitCode, TimedOut: r.TimedOut, ShellExitAfter: r.ShellExitAfter, StreamError: r.StreamError}, err
 }
 
 // DesktopFiles pins a file operation to one connection, even across a reconnect.
@@ -159,4 +162,35 @@ func (l *desktopLink) Remove(ctx context.Context, p corefs.Path, o corefs.Remove
 func (l *desktopLink) Rename(ctx context.Context, from, to corefs.Path) error {
 	_, err := l.call(ctx, appwire.DesktopRequest{Method: "rename", Path: from, To: to})
 	return err
+}
+
+func (s *Service) DesktopTerminal(ctx context.Context, account, id string, req tool.TerminalRequest) (tool.TerminalFrame, error) {
+	var reply tool.TerminalFrame
+	if req.Op == "detach" {
+		return reply, nil
+	}
+	link, err := s.desktop(ctx, account, id)
+	if err != nil {
+		return reply, err
+	}
+	if !link.hello.Terminals || !link.hello.OutputChunks {
+		return reply, errs.New(errs.CodeUnsupported, "Interactive terminals require a newer Clara Code connector. Single commands remain available.")
+	}
+	method := "terminal"
+	if req.Op == "read" {
+		method = "terminal.read"
+	}
+	data, err := json.Marshal(req)
+	if err != nil {
+		return reply, err
+	}
+	response, err := link.call(ctx, appwire.DesktopRequest{Method: method, OutputChunks: true, Data: data})
+	if err != nil {
+		if detail, ok := apperror.Details(err); ok && detail.Reason == DesktopOutcomeUnknown {
+			err = errors.Join(codemode.ErrUncertain, err)
+		}
+		return reply, err
+	}
+	err = json.Unmarshal([]byte(response.Output), &reply)
+	return reply, err
 }

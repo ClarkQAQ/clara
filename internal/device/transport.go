@@ -55,11 +55,7 @@ func (r deviceRunner) Start(ctx context.Context, spec tool.Spec) (tool.Process, 
 	if err != nil {
 		return nil, err
 	}
-	host := r.route[len(r.route)-1]
-	runner, err := tool.NewSSH(tool.SSHConfig{
-		Address: host.Address, User: host.Username, PrivateKey: host.PrivateKey,
-		HostKeyCallback: host.hostKeyCallback(ctx), Timeout: sshTimeout, DialContext: routeDialer(r.route),
-	})
+	runner, err := r.ssh(ctx)
 	if err != nil {
 		release()
 		return nil, err
@@ -229,4 +225,34 @@ type jumpConnection struct {
 func (c *jumpConnection) Close() error {
 	c.closeOnce.Do(func() { c.closeErr = c.jump.Close() })
 	return c.closeErr
+}
+
+func (r deviceRunner) ssh(ctx context.Context) (*tool.SSH, error) {
+	host := r.route[len(r.route)-1]
+	return tool.NewSSH(tool.SSHConfig{
+		Address: host.Address, User: host.Username, PrivateKey: host.PrivateKey,
+		HostKeyCallback: host.hostKeyCallback(ctx), Timeout: sshTimeout, DialContext: routeDialer(r.route),
+	})
+}
+
+func (s *Service) SSHTerminal(ctx context.Context, account, alias string, req tool.TerminalRequest) (tool.TerminalFrame, error) {
+	var frame tool.TerminalFrame
+	if req.Op == "detach" {
+		return frame, nil
+	}
+	runner, err := s.Runner(ctx, account, alias)
+	if err != nil {
+		return frame, err
+	}
+	route := runner.(deviceRunner)
+	ctx, release, err := beginSSH(ctx, route.access)
+	if err != nil {
+		return frame, err
+	}
+	defer release()
+	ssh, err := route.ssh(ctx)
+	if err != nil {
+		return frame, err
+	}
+	return ssh.Terminal(ctx, req)
 }

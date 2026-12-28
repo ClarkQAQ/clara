@@ -33,7 +33,7 @@ If logout cannot reach Cloud, revoke the session in the browser. Migrating from 
 
 ## Tool behavior
 
-Cloud identifies devices by name, platform, shell, home directory and stable ID. A device path chooses where file tools and `exec_command` operate. There is no folder registration step.
+Cloud identifies devices by name, platform, shell, home directory and stable ID. Choose a device path with `tools.pwd({path})` to select the working directory for `bash` and relative file paths. Open a [shared terminal](../code/terminals.md) for interactive commands. There is no folder registration step.
 
 | Path | Example use |
 | --- | --- |

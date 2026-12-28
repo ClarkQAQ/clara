@@ -135,29 +135,29 @@ func TestPinnedDeviceAndSFTP(t *testing.T) {
 		}
 		return item.Run(ctx, model.ToolCall{Input: string(raw)})
 	}
-	localCwd := func() string { return "local:///" }
-	remoteCwd := func() string { return remoteDirectory }
 	for _, test := range []struct {
-		name, account, workdir string
-		cwd                    func() string
-		remote                 bool
-		want                   string
+		name, account, cwd string
+		remote             bool
+		want               string
 	}{
-		{name: "explicit SSH", account: "one", workdir: remoteWorkdir, cwd: localCwd, remote: true, want: root + "' || exit\necho device"},
-		{name: "active SFTP routes the shell", account: "one", cwd: remoteCwd, remote: true, want: root + "' || exit\necho device"},
-		{name: "explicit local stays local", account: "one", workdir: "local:///", cwd: remoteCwd, remote: true, want: "Exit 0\ndevice\n"},
-		{name: "ordinary agent cannot use SSH", account: "one", workdir: remoteWorkdir, cwd: localCwd},
-		{name: "other account cannot use SSH", account: "two", workdir: remoteWorkdir, cwd: localCwd, remote: true},
+		{name: "active SSH", account: "one", cwd: remoteWorkdir, remote: true, want: root + "' || exit\necho device"},
+		{name: "active SFTP routes the shell", account: "one", cwd: remoteDirectory, remote: true, want: root + "' || exit\necho device"},
+		{name: "local stays local", account: "one", cwd: "local:///", remote: true, want: "Exit 0\ndevice\n"},
+		{name: "ordinary agent cannot use SSH", account: "one", cwd: remoteWorkdir},
+		{name: "other account cannot use SSH", account: "two", cwd: remoteWorkdir, remote: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			shell := agentfs.CommandTool(store, devices, test.account, test.cwd, test.remote)
-			output, err := runTool(shell, agentfs.Command{Script: "echo device", Workdir: test.workdir})
+			namespace := agentfs.Namespace{Store: store, Account: test.account}
+			shell := agentfs.BashTool(namespace, devices, func() string { return test.cwd }, agentfs.CommandOptions{Remote: test.remote})
+			output, err := runTool(shell, map[string]string{"command": "echo device"})
 			if test.want == "" {
 				if err == nil && !output.IsError {
 					t.Fatalf("unexpected command access: %+v", output)
 				}
 			} else if err != nil || output.IsError || !strings.Contains(output.Content, test.want) {
 				t.Fatalf("command output %+v: %v", output, err)
+			} else if value, ok := output.ScriptValue.(tool.BashOutput); !ok || value.ExitCode != 0 || output.Content != "Exit 0\n"+value.Output {
+				t.Fatalf("unexpected bash script result %+v", output.ScriptValue)
 			}
 		})
 	}
@@ -207,7 +207,7 @@ func TestPinnedDeviceAndSFTP(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "AGENTS.md"), []byte(remoteRules), 0600); err != nil {
 		t.Fatal(err)
 	}
-	read, err := runTool(fileTools.Read(), map[string]any{"path": "local:///mnt/output/fixture.txt", "anchored": true})
+	read, err := runTool(fileTools.Read(), map[string]any{"path": "local:///mnt/output/fixture.txt"})
 	if err != nil || read.IsError || !strings.Contains(read.Content, "account workspace rules") || strings.Contains(read.Content, "device workspace rules") {
 		t.Fatalf("local read through a remote working directory %+v: %v", read, err)
 	}
@@ -215,8 +215,7 @@ func TestPinnedDeviceAndSFTP(t *testing.T) {
 		t.Fatalf("device file instructions: read %d bytes (want at least %d), tool error: %t, %v", len(output.Content), len(remoteRules), output.IsError, err)
 	}
 	active = "local:///"
-	header, _, _ := strings.Cut(read.Content, "\n")
-	if output, err := runTool(fileTools.Edit(), map[string]string{"input": header + "\nPUT 1.=1:\n+edited"}); err != nil || output.IsError {
+	if output, err := runTool(fileTools.Edit(), map[string]any{"path": "local:///mnt/output/fixture.txt", "edits": []map[string]any{{"oldText": read.ScriptValue, "newText": "edited"}}}); err != nil || output.IsError {
 		t.Fatalf("edit after switching workspace %+v: %v", output, err)
 	}
 	if output, err := store.Read(ctx, "one", "/output/fixture.txt"); err != nil || string(output) != "edited" {

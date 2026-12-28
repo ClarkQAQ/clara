@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"clara/pkg/appwire"
 	"clara/pkg/tool/fs/host"
@@ -46,5 +47,56 @@ func TestDesktopBurstIsFramedWithoutLosingBytes(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(root, "executed")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("command ran before checking output support: %v", err)
+	}
+}
+
+func TestDesktopExecClosesInputAndReturnsBackgroundStatus(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX shell fixture")
+	}
+	t.Setenv("SHELL", "/bin/sh")
+	files, err := host.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		command string
+		timeout bool
+	}{
+		{"cat; printf ready; exit 5", false},
+		{"printf ready; sleep 12 & exit 5", true},
+	} {
+		var got strings.Builder
+		request := appwire.DesktopRequest{ID: 1, Method: "exec", Path: ".", Command: tc.command, OutputChunks: true, Timeout: time.Second}
+		result, err := execute(t.Context(), files, request, func(frame appwire.DesktopResponse) error { got.Write(frame.Data); return nil })
+		if err != nil || got.String() != "ready" || result.ExitCode != 5 || result.TimedOut != tc.timeout || (result.ShellExitAfter > 0) != tc.timeout {
+			t.Errorf("%s: %+v, output=%q, err=%v", tc.command, result, got.String(), err)
+		}
+	}
+}
+
+func TestDesktopExecStreamsBeforeExit(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX fixture")
+	}
+	root := t.TempDir()
+	files, err := host.New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := appwire.DesktopRequest{ID: 2, Method: "exec", Command: "echo first; while [ ! -e ready ]; do sleep .05; done; printf last", Path: ".", Timeout: 5 * time.Second, OutputChunks: true}
+	var output bytes.Buffer
+	result, err := execute(t.Context(), files, request, func(frame appwire.DesktopResponse) error {
+		if frame.Offset != int64(output.Len()) {
+			t.Errorf("offset %d after %d bytes", frame.Offset, output.Len())
+		}
+		output.Write(frame.Data)
+		if output.String() == "first\n" {
+			return os.WriteFile(filepath.Join(root, "ready"), nil, 0600)
+		}
+		return nil
+	})
+	if err != nil || result.TimedOut || result.ExitCode != 0 || output.String() != "first\nlast" {
+		t.Fatalf("desktop command: %+v %q %v", result, output.String(), err)
 	}
 }

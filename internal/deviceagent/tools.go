@@ -2,6 +2,7 @@ package deviceagent
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -33,7 +34,7 @@ func serveConnection(parent context.Context, conn *websocket.Conn, enabled func(
 	defer calls.Wait()
 	defer stop()
 	conn.SetReadLimit(2 * appwire.DesktopChunkSize)
-	hello := appwire.DesktopHello{OutputChunks: true, Home: devicePath(corefs.Path(filepath.ToSlash(home))), Shell: tool.LocalShellName()}
+	hello := appwire.DesktopHello{Terminals: true, OutputChunks: true, Home: devicePath(corefs.Path(filepath.ToSlash(home))), Shell: tool.LocalShellName()}
 	if err := wsjson.Write(ctx, conn, hello); err != nil {
 		return err
 	}
@@ -71,7 +72,7 @@ func serveConnection(parent context.Context, conn *websocket.Conn, enabled func(
 		if !ready || r.ID == 0 {
 			return errors.New("unexpected device request")
 		}
-		if r.Method == "write" {
+		if r.Method == "write" || r.Method == "terminal" || r.Method == "terminal.read" {
 			if r.More {
 				uploads[r.ID] = append(uploads[r.ID], r.Data...)
 				continue
@@ -157,6 +158,32 @@ func execute(ctx context.Context, files *host.FS, r appwire.DesktopRequest, emit
 		err = files.Remove(ctx, path, corefs.RemoveOptions{Recursive: r.Recursive})
 	case "rename":
 		err = files.Rename(ctx, path, hostPath(r.To))
+	case "terminal", "terminal.read":
+		var req tool.TerminalRequest
+		if err := json.Unmarshal(r.Data, &req); err != nil {
+			return result, err
+		}
+		if r.Method == "terminal.read" && req.Op != "read" {
+			return result, errs.New(errs.CodeInvalidArgument, "invalid terminal request")
+		}
+		if req.Op == "open" {
+			dir, err := files.ResolvePath(string(hostPath(corefs.Path(req.Cwd))))
+			if err != nil {
+				return result, err
+			}
+			req.Cwd = filepath.FromSlash(string(dir))
+		}
+		reply, err := tool.LocalTerminals("")(ctx, req)
+		if err != nil {
+			return result, err
+		}
+		data, err := json.Marshal(reply)
+		if err != nil {
+			return result, err
+		}
+		if err := streamDesktopOutput(r.ID, &result, data, emit); err != nil {
+			return result, err
+		}
 	case "exec":
 		if !r.OutputChunks {
 			return result, errs.New(errs.CodeUnsupported, "Command not started. Update Clara Cloud to support chunked output.")
@@ -166,7 +193,7 @@ func execute(ctx context.Context, files *host.FS, r appwire.DesktopRequest, emit
 			return result, resolveErr
 		}
 		process, startErr := tool.NewLocal().Start(ctx, tool.Spec{
-			Command: r.Command, Workdir: filepath.FromSlash(string(dir)), Env: r.Env, Timeout: r.Timeout, MaxOutput: r.MaxOutput,
+			Command: r.Command, OneShot: true, Workdir: filepath.FromSlash(string(dir)), Env: r.Env, Timeout: r.Timeout, MaxOutput: r.MaxOutput,
 		})
 		if startErr != nil {
 			return result, startErr
@@ -174,19 +201,17 @@ func execute(ctx context.Context, files *host.FS, r appwire.DesktopRequest, emit
 		defer process.Close()
 		for {
 			poll, pollErr := process.Poll(ctx, time.Second)
-			for data := []byte(poll.Output); len(data) > 0; {
-				n := min(len(data), appwire.DesktopChunkSize)
-				if err := emit(appwire.DesktopResponse{ID: r.ID, Data: data[:n], Offset: result.Offset, More: true}); err != nil {
-					return result, err
-				}
-				result.Offset += int64(n)
-				data = data[n:]
+			if err := streamDesktopOutput(r.ID, &result, []byte(poll.Output), emit); err != nil {
+				return result, err
 			}
 			if pollErr != nil {
 				return result, pollErr
 			}
 			if !poll.Running {
 				result.ExitCode, result.TimedOut = poll.ExitCode, poll.TimedOut
+				if poll.TimedOut {
+					result.ShellExitAfter = poll.ShellExitAfter
+				}
 				break
 			}
 		}
@@ -194,4 +219,16 @@ func execute(ctx context.Context, files *host.FS, r appwire.DesktopRequest, emit
 		err = errs.ErrUnsupported
 	}
 	return result, err
+}
+
+func streamDesktopOutput(id uint64, result *appwire.DesktopResponse, data []byte, emit func(appwire.DesktopResponse) error) error {
+	for len(data) > 0 {
+		n := min(len(data), appwire.DesktopChunkSize)
+		if err := emit(appwire.DesktopResponse{ID: id, Data: data[:n], Offset: result.Offset, More: true}); err != nil {
+			return err
+		}
+		result.Offset += int64(n)
+		data = data[n:]
+	}
+	return nil
 }
