@@ -281,64 +281,54 @@ func toChatTokenLogprobs(logprobs []openai.ChatCompletionTokenLogprob) []yuzu.Ch
 	return out
 }
 
-// ToolResultMediaMessages maps a tool-result media output to the chat
-// completions messages that convey it. OpenAI tool messages can only carry
-// text, so this emits a text tool message (using any accompanying text, or a
-// placeholder describing the media) to keep the tool_call/tool_result pairing
-// valid, followed by a synthetic user message holding the actual image or
-// audio content part so vision- and audio-capable models can see it.
-//
-// Unsupported media types produce only the text tool message plus a warning.
-// This is shared with OpenAI-compatible providers, which face the same
-// constraint.
+// ToolResultMediaMessages always returns a text tool reply first. Chat
+// Completions accepts images and audio in a follow-up user message.
 func ToolResultMediaMessages(output yuzu.ToolResultOutputContentMedia, toolCallID string) ([]openai.ChatCompletionMessageParamUnion, []yuzu.CallWarning) {
-	messages := []openai.ChatCompletionMessageParamUnion{toolResultMediaPlaceholderMessage(output, toolCallID)}
-
-	userMessage, warning, emit := toolResultMediaUserMessage(output)
-	if warning != nil {
-		return messages, []yuzu.CallWarning{*warning}
-	}
-	if emit {
-		messages = append(messages, userMessage)
-	}
-	return messages, nil
-}
-
-// toolResultMediaPlaceholderMessage is the text tool message that answers a
-// tool call whose output is media. Chat completions tool messages cannot carry
-// image or audio content, so the media itself travels in the user message
-// built by toolResultMediaUserMessage.
-func toolResultMediaPlaceholderMessage(output yuzu.ToolResultOutputContentMedia, toolCallID string) openai.ChatCompletionMessageParamUnion {
 	placeholder := output.Text
-	if placeholder == "" {
-		placeholder = fmt.Sprintf("The tool returned %s content; see the following user message.", output.MediaType)
+	segments := output.TextSegments()
+	if segments[0] == output.Text {
+		segments[0] = ""
+		if placeholder == "" {
+			placeholder = fmt.Sprintf("The tool returned %s content; see the following user message.", output.MediaType)
+		}
+	} else {
+		// Keep interleaved text with its images and identify the call after
+		// the whole batch of parallel tool replies.
+		placeholder = "See the following tool output."
+		segments[0] = fmt.Sprintf("Result of tool call %q.\n", toolCallID) + segments[0]
 	}
-	return openai.ToolMessage(placeholder, toolCallID)
+	messages := []openai.ChatCompletionMessageParamUnion{openai.ToolMessage(placeholder, toolCallID)}
+	var warnings []yuzu.CallWarning
+	var content []openai.ChatCompletionContentPartUnionParam
+	parts := output.Parts()
+	for i, text := range segments {
+		if text != "" {
+			content = append(content, openai.ChatCompletionContentPartUnionParam{OfText: &openai.ChatCompletionContentPartTextParam{Text: text}})
+		}
+		if i == len(parts) {
+			break
+		}
+		part, warning := toolResultMediaUserPart(parts[i])
+		if warning != nil {
+			warnings = append(warnings, *warning)
+			continue
+		}
+		content = append(content, part)
+	}
+	if len(content) != 0 {
+		messages = append(messages, openai.UserMessage(content))
+	}
+	return messages, warnings
 }
 
-// toolResultMediaUserMessage wraps the media content part of a tool result in
-// the synthetic user message a vision- or audio-capable model can read. It
-// returns the message, an optional warning, and whether the caller should emit
-// the returned message.
-func toolResultMediaUserMessage(output yuzu.ToolResultOutputContentMedia) (openai.ChatCompletionMessageParamUnion, *yuzu.CallWarning, bool) {
-	mediaPart, warning, emit := toolResultMediaUserPart(output)
-	if warning != nil || !emit {
-		return openai.ChatCompletionMessageParamUnion{}, warning, false
-	}
-	return openai.UserMessage([]openai.ChatCompletionContentPartUnionParam{mediaPart}), nil, true
-}
-
-// toolResultMediaUserPart maps a tool-result media output to an OpenAI chat
-// completions user content part. It returns the content part, an optional
-// warning, and whether the caller should emit the returned part.
-func toolResultMediaUserPart(output yuzu.ToolResultOutputContentMedia) (openai.ChatCompletionContentPartUnionParam, *yuzu.CallWarning, bool) {
+func toolResultMediaUserPart(output yuzu.ToolImage) (openai.ChatCompletionContentPartUnionParam, *yuzu.CallWarning) {
 	switch {
 	case strings.HasPrefix(output.MediaType, "image/"):
 		data := "data:" + output.MediaType + ";base64," + output.Data
 		imageBlock := openai.ChatCompletionContentPartImageParam{
 			ImageURL: openai.ChatCompletionContentPartImageImageURLParam{URL: data},
 		}
-		return openai.ChatCompletionContentPartUnionParam{OfImageURL: &imageBlock}, nil, true
+		return openai.ChatCompletionContentPartUnionParam{OfImageURL: &imageBlock}, nil
 	case output.MediaType == "audio/wav", output.MediaType == "audio/mpeg", output.MediaType == "audio/mp3":
 		format := "wav"
 		if output.MediaType != "audio/wav" {
@@ -350,11 +340,11 @@ func toolResultMediaUserPart(output yuzu.ToolResultOutputContentMedia) (openai.C
 				Format: format,
 			},
 		}
-		return openai.ChatCompletionContentPartUnionParam{OfInputAudio: &audioBlock}, nil, true
+		return openai.ChatCompletionContentPartUnionParam{OfInputAudio: &audioBlock}, nil
 	default:
 		return openai.ChatCompletionContentPartUnionParam{}, &yuzu.CallWarning{
 			Type:    yuzu.CallWarningTypeOther,
 			Message: fmt.Sprintf("tool result media type %s not supported, sending text placeholder only", output.MediaType),
-		}, false
+		}
 	}
 }

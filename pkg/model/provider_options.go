@@ -146,6 +146,7 @@ type ProviderMetadata struct {
 	RejectedPredictionTokens int64              `json:"rejected_prediction_tokens,omitempty"`
 
 	// Responses.
+	Phase      string `json:"phase,omitempty"`
 	ResponseID string `json:"response_id,omitempty"`
 	// ReasoningItemID and EncryptedReasoning identify a reasoning item so it
 	// can be round-tripped when response storage is enabled.
@@ -191,7 +192,7 @@ func (m *ProviderMetadata) ExtraField(key string, target any) bool {
 
 // IsZero reports whether the metadata carries no values.
 func (m ProviderMetadata) IsZero() bool {
-	return m.ResponseID == "" &&
+	return m.ResponseID == "" && m.Phase == "" &&
 		m.ReasoningItemID == "" &&
 		m.EncryptedReasoning == nil &&
 		len(m.ReasoningSummary) == 0 &&

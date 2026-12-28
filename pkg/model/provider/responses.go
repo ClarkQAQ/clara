@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -601,7 +602,9 @@ func toResponsesPrompt(prompt yuzu.Prompt, options responsesPromptOptions) (open
 						})
 						continue
 					}
-					input = append(input, openai.ResponseInputItemParamOfMessage(textPart.Text, openai.EasyInputMessageRoleAssistant))
+					item := openai.ResponseInputItemParamOfMessage(textPart.Text, openai.EasyInputMessageRoleAssistant)
+					item.OfMessage.Phase = openai.EasyInputMessagePhase(textPart.Phase)
+					input = append(input, item)
 
 				case yuzu.ContentTypeToolCall:
 					toolCallPart, ok := yuzu.AsContentType[yuzu.ToolCallPart](c)
@@ -750,10 +753,8 @@ func toResponsesPrompt(prompt yuzu.Prompt, options responsesPromptOptions) (open
 						})
 						continue
 					}
-					contentItems, mediaWarning := responsesToolResultContentItems(output)
-					if mediaWarning != nil {
-						warnings = append(warnings, *mediaWarning)
-					}
+					contentItems, mediaWarnings := responsesToolResultContentItems(output)
+					warnings = append(warnings, mediaWarnings...)
 					// The media travels inside the tool result. Emitting it as
 					// a separate user message instead would sit between a call
 					// and its output whenever a step returns more than one
@@ -789,34 +790,38 @@ func functionCallOutputContentItems(callID string, content openai.ResponseFuncti
 	return item
 }
 
-// responsesToolResultContentItems maps a media tool result to the content items
-// of its function_call_output: the accompanying text when the tool reported
-// any, followed by the media itself. Images become input_image items; other
-// media types are not part of the API and degrade to text with a warning.
-func responsesToolResultContentItems(output yuzu.ToolResultOutputContentMedia) (openai.ResponseFunctionCallOutputItemListParam, *yuzu.CallWarning) {
-	items := make(openai.ResponseFunctionCallOutputItemListParam, 0, 2)
-	if output.Text != "" {
-		items = append(items, inputTextContentItem(output.Text))
-	}
-
-	if strings.HasPrefix(output.MediaType, "image/") {
+// Keep text and images in emission order within the same tool output.
+func responsesToolResultContentItems(output yuzu.ToolResultOutputContentMedia) (openai.ResponseFunctionCallOutputItemListParam, []yuzu.CallWarning) {
+	var warnings []yuzu.CallWarning
+	parts := output.Parts()
+	items := make(openai.ResponseFunctionCallOutputItemListParam, 0, len(parts)+1)
+	for i, text := range output.TextSegments() {
+		if text != "" {
+			items = append(items, inputTextContentItem(text))
+		}
+		if i == len(parts) {
+			break
+		}
+		media := parts[i]
+		if !strings.HasPrefix(media.MediaType, "image/") {
+			warnings = append(warnings, yuzu.CallWarning{
+				Type:    yuzu.CallWarningTypeOther,
+				Message: fmt.Sprintf("tool result media type %s not supported, sending text placeholder only", media.MediaType),
+			})
+			continue
+		}
 		items = append(items, openai.ResponseFunctionCallOutputItemUnionParam{
 			OfInputImage: &openai.ResponseInputImageContentParam{
 				Type:     "input_image",
-				ImageURL: openai.NewOpt(fmt.Sprintf("data:%s;base64,%s", output.MediaType, output.Data)),
+				ImageURL: openai.NewOpt(fmt.Sprintf("data:%s;base64,%s", media.MediaType, media.Data)),
 			},
 		})
-		return items, nil
 	}
 
-	warning := yuzu.CallWarning{
-		Type:    yuzu.CallWarningTypeOther,
-		Message: fmt.Sprintf("tool result media type %s not supported, sending text placeholder only", output.MediaType),
-	}
 	if len(items) == 0 {
 		items = append(items, inputTextContentItem(fmt.Sprintf("The tool returned %s content.", output.MediaType)))
 	}
-	return items, &warning
+	return items, warnings
 }
 
 func inputTextContentItem(text string) openai.ResponseFunctionCallOutputItemUnionParam {
@@ -949,7 +954,7 @@ func (o responsesLanguageModel) Generate(ctx context.Context, call yuzu.Call) (*
 		return nil, &yuzu.Error{Title: "no response", Message: "provider returned nil response"}
 	}
 
-	if response.Error.Message != "" {
+	if response.Status == "failed" || response.Error.Message != "" {
 		return nil, responsesFailureError("provider error", response.Error.Message, string(response.Error.Code))
 	}
 
@@ -961,9 +966,13 @@ func (o responsesLanguageModel) Generate(ctx context.Context, call yuzu.Call) (*
 		switch outputItem.Type {
 		case "message":
 			for _, contentPart := range outputItem.Content {
-				if contentPart.Type == "output_text" {
+				if contentPart.Type == "output_text" || contentPart.Type == "refusal" {
+					text := contentPart.Text
+					if contentPart.Type == "refusal" {
+						text = contentPart.Refusal
+					}
 					content = append(content, yuzu.TextContent{
-						Text: contentPart.Text,
+						Text: text, ProviderMetadata: yuzu.ProviderMetadata{Phase: string(outputItem.Phase)},
 					})
 
 					for _, annotation := range contentPart.Annotations {
@@ -997,6 +1006,9 @@ func (o responsesLanguageModel) Generate(ctx context.Context, call yuzu.Call) (*
 			}
 
 		case "function_call", "custom_tool_call":
+			if response.Status != "incomplete" && outputItem.Status != "" && outputItem.Status != "completed" {
+				return nil, yuzu.NewIncompleteStreamError()
+			}
 			hasFunctionCall = true
 			pendingFunctionCalls = append(pendingFunctionCalls, yuzu.ToolCallContent{
 				ProviderExecuted: false,
@@ -1026,25 +1038,7 @@ func (o responsesLanguageModel) Generate(ctx context.Context, call yuzu.Call) (*
 				ProviderMetadata: yuzu.ProviderMetadata{WebSearch: wsMeta},
 			})
 		case "reasoning":
-			metadata := yuzu.ProviderMetadata{
-				ReasoningItemID: outputItem.ID,
-			}
-			if outputItem.EncryptedContent != "" {
-				metadata.EncryptedReasoning = &outputItem.EncryptedContent
-			}
-
-			for _, s := range outputItem.Summary {
-				metadata.ReasoningSummary = append(metadata.ReasoningSummary, s.Text)
-			}
-
-			// Models that report reasoning as inline content parts instead
-			// of a summary keep the text there.
-			if len(metadata.ReasoningSummary) == 0 {
-				for _, c := range outputItem.Content {
-					metadata.ReasoningSummary = append(metadata.ReasoningSummary, c.Text)
-				}
-			}
-
+			metadata := reasoningMetadata(outputItem)
 			if len(metadata.ReasoningSummary) == 0 && metadata.EncryptedReasoning == nil {
 				continue
 			}
@@ -1061,7 +1055,7 @@ func (o responsesLanguageModel) Generate(ctx context.Context, call yuzu.Call) (*
 	if response.Status == "incomplete" && response.IncompleteDetails.Reason == "" {
 		finishReason = yuzu.FinishReasonOther
 	}
-	truncatedWithToolCalls := hasFunctionCall && finishReason == yuzu.FinishReasonLength
+	truncatedWithToolCalls := hasFunctionCall && (response.Status == "incomplete" || finishReason == yuzu.FinishReasonLength)
 	if truncatedWithToolCalls {
 		warnings = append(warnings, yuzu.CallWarning{
 			Type:    yuzu.CallWarningTypeOther,
@@ -1124,9 +1118,11 @@ func (o responsesLanguageModel) Stream(ctx context.Context, call yuzu.Call) (yuz
 	sawTerminalEvent := false
 	ongoingToolCalls := make(map[int64]*ongoingToolCall)
 	hasFunctionCall := false
-	activeReasoning := make(map[string]*reasoningState)
 
 	return func(yield func(yuzu.StreamPart) bool) {
+		defer stream.Close()
+		parts := responseParts{active: make(map[int64]*responsePart), byID: make(map[string]int64), yield: yield}
+		var last openai.StreamEvent
 		if len(warnings) > 0 {
 			if !yield(yuzu.StreamPart{
 				Type:     yuzu.StreamPartTypeWarnings,
@@ -1138,7 +1134,10 @@ func (o responsesLanguageModel) Stream(ctx context.Context, call yuzu.Call) (yuz
 
 		for stream.Next() {
 			event := stream.Current()
-
+			if event.SequenceNumber != 0 && event.SequenceNumber == last.SequenceNumber && bytes.Equal(event.Raw, last.Raw) {
+				continue
+			}
+			last = event
 			switch event.Type {
 			case "response.created":
 				created := event.AsResponseCreated()
@@ -1169,31 +1168,8 @@ func (o responsesLanguageModel) Stream(ctx context.Context, call yuzu.Call) (yuz
 						return
 					}
 
-				case "message":
-					if !yield(yuzu.StreamPart{
-						Type: yuzu.StreamPartTypeTextStart,
-						ID:   added.Item.ID,
-					}) {
-						return
-					}
-
-				case "reasoning":
-					metadata := yuzu.ProviderMetadata{
-						ReasoningItemID:  added.Item.ID,
-						ReasoningSummary: []string{},
-					}
-					if added.Item.EncryptedContent != "" {
-						metadata.EncryptedReasoning = &added.Item.EncryptedContent
-					}
-
-					activeReasoning[added.Item.ID] = &reasoningState{
-						metadata: metadata,
-					}
-					if !yield(yuzu.StreamPart{
-						Type:             yuzu.StreamPartTypeReasoningStart,
-						ID:               added.Item.ID,
-						ProviderMetadata: metadata,
-					}) {
+				case "message", "reasoning":
+					if !parts.start(added.OutputIndex, added.Item) {
 						return
 					}
 				}
@@ -1201,33 +1177,6 @@ func (o responsesLanguageModel) Stream(ctx context.Context, call yuzu.Call) (yuz
 			case "response.output_item.done":
 				done := event.AsResponseOutputItemDone()
 				switch done.Item.Type {
-				case "function_call", "custom_tool_call":
-					tc := ongoingToolCalls[done.OutputIndex]
-					if tc == nil {
-						var ok bool
-						tc, ok = startToolCall(done.Item, yield)
-						if !ok {
-							return
-						}
-					}
-					if tc.custom != (done.Item.Type == "custom_tool_call") || done.Item.CallID != "" && done.Item.CallID != tc.toolCallID || done.Item.Name != "" && done.Item.Name != tc.toolName {
-						yield(yuzu.StreamPart{Type: yuzu.StreamPartTypeError, Error: yuzu.NewIncompleteStreamError()})
-						return
-					}
-					if !tc.input(tc.itemInput(done.Item), true, yield) {
-						return
-					}
-					delete(ongoingToolCalls, done.OutputIndex)
-					hasFunctionCall = true
-					args := tc.source.String()
-					if tc.custom {
-						args = openai.CodeModeArguments(args)
-					}
-					if !yield(yuzu.StreamPart{Type: yuzu.StreamPartTypeToolInputEnd, ID: tc.toolCallID}) ||
-						!yield(yuzu.StreamPart{Type: yuzu.StreamPartTypeToolCall, ID: tc.toolCallID, ToolCallName: tc.toolName, ToolCallInput: args}) {
-						return
-					}
-
 				case "web_search_call":
 					// Provider-executed web search completed.
 					// Source citations come from url_citation annotations
@@ -1257,26 +1206,6 @@ func (o responsesLanguageModel) Stream(ctx context.Context, call yuzu.Call) (yuz
 					}) {
 						return
 					}
-				case "message":
-					if !yield(yuzu.StreamPart{
-						Type: yuzu.StreamPartTypeTextEnd,
-						ID:   done.Item.ID,
-					}) {
-						return
-					}
-
-				case "reasoning":
-					state := activeReasoning[done.Item.ID]
-					if state != nil {
-						if !yield(yuzu.StreamPart{
-							Type:             yuzu.StreamPartTypeReasoningEnd,
-							ID:               done.Item.ID,
-							ProviderMetadata: state.metadata,
-						}) {
-							return
-						}
-						delete(activeReasoning, done.Item.ID)
-					}
 				}
 
 			case "response.custom_tool_call_input.delta":
@@ -1300,13 +1229,9 @@ func (o responsesLanguageModel) Stream(ctx context.Context, call yuzu.Call) (yuz
 					return
 				}
 
-			case "response.output_text.delta":
-				textDelta := event.AsResponseOutputTextDelta()
-				if !yield(yuzu.StreamPart{
-					Type:  yuzu.StreamPartTypeTextDelta,
-					ID:    textDelta.ItemID,
-					Delta: textDelta.Delta,
-				}) {
+			case "response.output_text.delta", "response.refusal.delta":
+				delta := event.AsResponseOutputTextDelta()
+				if !parts.delta(delta.OutputIndex, delta.ItemID, delta.Delta, false) {
 					return
 				}
 
@@ -1341,70 +1266,81 @@ func (o responsesLanguageModel) Stream(ctx context.Context, call yuzu.Call) (yuz
 
 			case "response.reasoning_summary_part.added":
 				added := event.AsResponseReasoningSummaryPartAdded()
-				state := activeReasoning[added.ItemID]
-				if state != nil {
-					state.metadata.ReasoningSummary = append(state.metadata.ReasoningSummary, "")
-					activeReasoning[added.ItemID] = state
-					if !yield(yuzu.StreamPart{
-						Type:             yuzu.StreamPartTypeReasoningDelta,
-						ID:               added.ItemID,
-						Delta:            "\n",
-						ProviderMetadata: state.metadata,
-					}) {
-						return
-					}
+				if added.SummaryIndex > 0 && !parts.reasoningDelta(added.OutputIndex, added.ItemID, "\n", "response.reasoning_summary_text", false) {
+					return
 				}
 
-			case "response.reasoning_summary_text.delta":
-				textDelta := event.AsResponseReasoningSummaryTextDelta()
-				state := activeReasoning[textDelta.ItemID]
-				if state != nil {
-					if len(state.metadata.ReasoningSummary)-1 >= int(textDelta.SummaryIndex) {
-						state.metadata.ReasoningSummary[textDelta.SummaryIndex] += textDelta.Delta
-					}
-					activeReasoning[textDelta.ItemID] = state
-					if !yield(yuzu.StreamPart{
-						Type:             yuzu.StreamPartTypeReasoningDelta,
-						ID:               textDelta.ItemID,
-						Delta:            textDelta.Delta,
-						ProviderMetadata: state.metadata,
-					}) {
-						return
-					}
+			case "response.reasoning_summary_text.delta", "response.reasoning_text.delta":
+				delta := event.AsResponseReasoningSummaryTextDelta()
+				if !parts.reasoningDelta(delta.OutputIndex, delta.ItemID, delta.Delta, strings.TrimSuffix(event.Type, ".delta"), false) {
+					return
 				}
 
-			case "response.reasoning_text.delta":
-				// Models that report reasoning as inline content parts
-				// instead of a summary stream these events.
-				textDelta := event.AsResponseReasoningTextDelta()
-				state := activeReasoning[textDelta.ItemID]
-				if state != nil {
-					if !yield(yuzu.StreamPart{
-						Type:             yuzu.StreamPartTypeReasoningDelta,
-						ID:               textDelta.ItemID,
-						Delta:            textDelta.Delta,
-						ProviderMetadata: state.metadata,
-					}) {
-						return
-					}
+			case "response.reasoning_summary_text.done", "response.reasoning_text.done":
+				done := event.AsResponseReasoningSummaryTextDone()
+				if !parts.reasoningDelta(done.OutputIndex, done.ItemID, done.Text, strings.TrimSuffix(event.Type, ".done"), true) {
+					return
 				}
 
-			case "response.completed":
+			case "response.completed", "response.incomplete":
 				sawTerminalEvent = true
-				completed := event.AsResponseCompleted()
-				responseID = completed.Response.ID
-				finishReason = mapResponsesFinishReason(completed.Response.IncompleteDetails.Reason, hasFunctionCall)
-				usage = responsesUsage(completed.Response)
+				completed := event.AsResponseCompleted().Response
+				if completed.ID != "" {
+					responseID = completed.ID
+				}
+				usage = responsesUsage(completed)
+				for index, item := range completed.Output {
+					switch item.Type {
+					case "message", "reasoning":
+						if !parts.finish(int64(index), item) {
+							return
+						}
+					case "function_call", "custom_tool_call":
+						hasFunctionCall = true
+						if event.Type == "response.incomplete" {
+							continue
+						}
+						if item.Status != "" && item.Status != "completed" {
+							yield(yuzu.StreamPart{Type: yuzu.StreamPartTypeError, Error: yuzu.NewIncompleteStreamError()})
+							return
+						}
+						tc := ongoingToolCalls[int64(index)]
+						if tc == nil {
+							var ok bool
+							tc, ok = startToolCall(item, yield)
+							if !ok {
+								return
+							}
+						}
+						if tc.custom != (item.Type == "custom_tool_call") || item.CallID != "" && item.CallID != tc.toolCallID || item.Name != "" && item.Name != tc.toolName {
+							yield(yuzu.StreamPart{Type: yuzu.StreamPartTypeError, Error: yuzu.NewIncompleteStreamError()})
+							return
+						}
+						if !tc.input(tc.itemInput(item), true, yield) {
+							return
+						}
+						delete(ongoingToolCalls, int64(index))
 
-			case "response.incomplete":
-				sawTerminalEvent = true
-				incomplete := event.AsResponseIncomplete()
-				responseID = incomplete.Response.ID
-				finishReason = mapResponsesFinishReason(incomplete.Response.IncompleteDetails.Reason, hasFunctionCall)
-				if incomplete.Response.IncompleteDetails.Reason == "" {
+						args := tc.source.String()
+						if tc.custom {
+							args = openai.CodeModeArguments(args)
+						}
+						if !yield(yuzu.StreamPart{Type: yuzu.StreamPartTypeToolInputEnd, ID: tc.toolCallID}) ||
+							!yield(yuzu.StreamPart{Type: yuzu.StreamPartTypeToolCall, ID: tc.toolCallID, ToolCallName: tc.toolName, ToolCallInput: args}) {
+							return
+						}
+
+					}
+				}
+				for _, index := range slices.Sorted(maps.Keys(parts.active)) {
+					if !parts.finish(index, openai.ResponseOutputItemUnion{}) {
+						return
+					}
+				}
+				finishReason = mapResponsesFinishReason(completed.IncompleteDetails.Reason, hasFunctionCall)
+				if event.Type == "response.incomplete" && completed.IncompleteDetails.Reason == "" {
 					finishReason = yuzu.FinishReasonOther
 				}
-				usage = responsesUsage(incomplete.Response)
 
 			case "response.failed":
 				failed := event.AsResponseFailed()
@@ -1548,10 +1484,6 @@ func webSearchCallToMetadata(itemID string, action openai.ResponseOutputItemUnio
 		meta.Action = a
 	}
 	return meta
-}
-
-type reasoningState struct {
-	metadata yuzu.ProviderMetadata
 }
 
 // GenerateObject implements LanguageModel.

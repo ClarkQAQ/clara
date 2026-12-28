@@ -54,7 +54,7 @@ type Tool struct {
 	Name        string          `json:"name"`
 	Description string          `json:"description,omitempty"`
 	Parameters  json.RawMessage `json:"parameters,omitempty"`
-	Strict      bool            `json:"strict,omitempty"`
+	Strict      *bool           `json:"strict,omitempty"`
 }
 
 // Reasoning controls reasoning output.
@@ -132,7 +132,7 @@ type ReasoningItem struct {
 	Type             string    `json:"type"`
 	ID               string    `json:"id,omitempty"`
 	Summary          []Summary `json:"summary"`
-	Content          any       `json:"content,omitempty"`
+	Content          []Summary `json:"content,omitempty"`
 	EncryptedContent string    `json:"encrypted_content,omitempty"`
 	Status           string    `json:"status,omitempty"`
 }
@@ -205,10 +205,4 @@ type StreamEvent struct {
 	Input          string          `json:"input,omitempty"`
 	Part           json.RawMessage `json:"part,omitempty"`
 	Error          *APIError       `json:"error,omitempty"`
-}
-
-// SSEEvent is one parsed server-sent event.
-type SSEEvent struct {
-	Type string
-	Data []byte
 }

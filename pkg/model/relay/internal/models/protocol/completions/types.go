@@ -50,6 +50,7 @@ type StreamOptions struct {
 }
 
 type Message struct {
+	Refusal          string     `json:"refusal,omitempty"`
 	Role             string     `json:"role"`
 	Content          any        `json:"content,omitempty"`
 	Name             string     `json:"name,omitempty"`
@@ -59,6 +60,7 @@ type Message struct {
 }
 
 type ContentPart struct {
+	Refusal  string    `json:"refusal,omitempty"`
 	Type     string    `json:"type"`
 	Text     string    `json:"text,omitempty"`
 	ImageURL *ImageURL `json:"image_url,omitempty"`
@@ -78,7 +80,7 @@ type ToolFunction struct {
 	Name        string          `json:"name"`
 	Description string          `json:"description,omitempty"`
 	Parameters  json.RawMessage `json:"parameters,omitempty"`
-	Strict      bool            `json:"strict,omitempty"`
+	Strict      *bool           `json:"strict,omitempty"`
 }
 
 type ToolCall struct {

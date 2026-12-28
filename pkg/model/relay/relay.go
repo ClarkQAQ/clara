@@ -2,7 +2,7 @@
 package relay
 
 import (
-	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,10 +14,10 @@ import (
 	"sync"
 	"time"
 
-	"clara/pkg/model/relay/internal/message"
 	"clara/pkg/model/relay/internal/models"
 	"clara/pkg/model/relay/internal/models/completions"
 	"clara/pkg/model/relay/internal/models/responses"
+	"github.com/klauspost/compress/zstd"
 )
 
 // Protocol is an upstream wire protocol.
@@ -102,9 +102,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			h.serveWebSocket(w, r)
 			return
 		}
-		h.handleResponses(w, r)
+		h.handleResponses(w, r, nil)
 	case "/v1/responses/compact":
-		h.handleCompact(w, r)
+		h.handleResponses(w, r, nil)
 	case "/v1/chat/completions":
 		h.handleCompletions(w, r)
 	default:
@@ -150,82 +150,45 @@ func (h *Handler) model(modelName string) (models.Model, Upstream, error) {
 	}
 }
 
-func (h *Handler) resolveChain(
-	request models.Request,
-	local *chainStore,
-) (models.Request, error) {
-	if request.PreviousResponseID == "" {
-		return request, nil
-	}
-	chain, ok := local.get(request.PreviousResponseID)
-	if !ok {
-		chain, ok = h.chains.get(request.PreviousResponseID)
-	}
-	if !ok {
-		return models.Request{}, previousNotFound(request.PreviousResponseID)
-	}
-	if err := validateContinuation(chain.output, request.Messages); err != nil {
-		return models.Request{}, err
-	}
-	next := request.Messages
-	request.Messages = append(append([]message.Message{}, chain.input...), chain.output)
-	request.Messages = append(request.Messages, chain.newInput...)
-	request.Messages = append(request.Messages, next...)
-	request.PreviousResponseID = ""
-	return request, nil
+type chainKey struct {
+	owner [32]byte
+	model string
+	id    string
 }
 
-func validateContinuation(previousOutput message.Message, next []message.Message) error {
-	callIDs := map[string]bool{}
-	for _, call := range previousOutput.ToolCalls() {
-		callIDs[call.ID] = true
-	}
-	for _, msg := range next {
-		for _, part := range msg.Parts {
-			if part.Type == message.PartToolResult && part.ToolResult != nil && !callIDs[part.ToolResult.CallID] {
-				return fmt.Errorf("function_call_output %q has no matching tool call", part.ToolResult.CallID)
-			}
-		}
-	}
-	return nil
+func requestChainKey(r *http.Request, model, id string) chainKey {
+	return chainKey{sha256.Sum256([]byte(r.Header.Get("Authorization") + "\x00" + r.Header.Get("X-API-Key"))), model, id}
 }
 
 type chainEntry struct {
-	input    []message.Message
-	newInput []message.Message
-	output   message.Message
-	store    bool
-	bytes    int
+	items []json.RawMessage
+	bytes int
 }
 
 type chainStore struct {
 	mu      sync.Mutex
 	max     int
-	entries map[string]chainEntry
-	order   []string
+	entries map[chainKey]chainEntry
+	order   []chainKey
 	bytes   int
 }
 
 func newChainStore(max int) *chainStore {
-	return &chainStore{max: max, entries: map[string]chainEntry{}}
+	return &chainStore{max: max, entries: map[chainKey]chainEntry{}}
 }
 
-func (s *chainStore) get(id string) (chainEntry, bool) {
+func (s *chainStore) get(id chainKey) (chainEntry, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	entry, ok := s.entries[id]
 	return entry, ok
 }
 
-func (s *chainStore) put(id string, entry chainEntry) {
-	raw, err := json.Marshal(struct {
-		Input, NewInput []message.Message
-		Output          message.Message
-	}{entry.input, entry.newInput, entry.output})
-	if err != nil || len(raw) > 32<<20 {
-		return
+func (s *chainStore) put(id chainKey, items []json.RawMessage) {
+	entry := chainEntry{items: items}
+	for _, item := range items {
+		entry.bytes += len(item)
 	}
-	entry.bytes = len(raw)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if old, ok := s.entries[id]; ok {
@@ -243,26 +206,24 @@ func (s *chainStore) put(id string, entry chainEntry) {
 	}
 }
 
-func readBody(r *http.Request) ([]byte, error) {
-	defer r.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(r.Body, (32<<20)+1))
-	if len(data) > 32<<20 {
-		return nil, errors.New("request exceeds the size limit")
-	}
-	return data, err
-}
+// MaxRequestBodyBytes is the decoded size limit for an individual model request.
+const MaxRequestBodyBytes = 32 << 20
 
-func decodeBody(r *http.Request, target any) error {
-	raw, err := readBody(r)
-	if err != nil {
-		return err
+// ReadRequestBody decodes and closes the incoming JSON body. Converters receive
+// uncompressed JSON, so a second pass must not decode the same request again.
+func ReadRequestBody(w http.ResponseWriter, r *http.Request) ([]byte, error) {
+	defer r.Body.Close()
+	body := r.Body
+	if strings.EqualFold(r.Header.Get("Content-Encoding"), "zstd") {
+		decoder, err := zstd.NewReader(body)
+		if err != nil {
+			return nil, err
+		}
+		defer decoder.Close()
+		body = io.NopCloser(decoder)
+		r.Header.Del("Content-Encoding")
 	}
-	if !json.Valid(raw) {
-		return errors.New("invalid JSON request")
-	}
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.UseNumber()
-	return decoder.Decode(target)
+	return io.ReadAll(http.MaxBytesReader(w, body, MaxRequestBodyBytes))
 }
 
 func writeJSONError(w http.ResponseWriter, status int, code, message string) {
@@ -274,12 +235,6 @@ func writeJSONError(w http.ResponseWriter, status int, code, message string) {
 		},
 	})
 }
-
-type previousResponseError struct{ id string }
-
-func (e previousResponseError) Error() string { return "previous response not found: " + e.id }
-
-func previousNotFound(id string) error { return previousResponseError{id: id} }
 
 const previousNotFoundCode = "previous_response_not_found"
 

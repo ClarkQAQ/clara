@@ -148,9 +148,16 @@ func DefaultStreamExtraFunc(chunk openai.ChatCompletionChunk, yield func(yuzu.St
 // the non-standard reasoning_content field.
 func DefaultToPrompt(prompt yuzu.Prompt, _, _ string) ([]openai.ChatCompletionMessageParamUnion, []yuzu.CallWarning) {
 	var messages []openai.ChatCompletionMessageParamUnion
+	var mediaMessages []openai.ChatCompletionMessageParamUnion
 	var warnings []yuzu.CallWarning
 
 	for _, msg := range yuzu.ProjectScriptResumes(prompt) {
+		// A parallel tool round can span consecutive tool messages. Keep all
+		// of its replies together before sending any images or audio.
+		if msg.Role != yuzu.MessageRoleTool && len(mediaMessages) != 0 {
+			messages = append(messages, mediaMessages...)
+			mediaMessages = nil
+		}
 		switch msg.Role {
 		case yuzu.MessageRoleSystem, yuzu.MessageRoleDeveloper:
 			var blocks []openai.ChatCompletionContentPartTextParam
@@ -461,10 +468,6 @@ func DefaultToPrompt(prompt yuzu.Prompt, _, _ string) ([]openai.ChatCompletionMe
 				OfAssistant: &assistantMsg,
 			})
 		case yuzu.MessageRoleTool:
-			// Tool messages must stay contiguous right after the assistant turn
-			// that requested them, so the media user messages of every result
-			// are held back until the whole tool message has been emitted.
-			var mediaMessages []openai.ChatCompletionMessageParamUnion
 			for _, c := range msg.Content {
 				if c.GetType() != yuzu.ContentTypeToolResult {
 					warnings = append(warnings, yuzu.CallWarning{
@@ -513,18 +516,10 @@ func DefaultToPrompt(prompt yuzu.Prompt, _, _ string) ([]openai.ChatCompletionMe
 						})
 						continue
 					}
-					// OpenAI-compatible chat completions tool messages cannot
-					// carry image or audio content directly; the SDK's content
-					// union only accepts text. Answer the call with a text tool
-					// message and queue the media itself as a user message.
-					messages = append(messages, toolResultMediaPlaceholderMessage(output, toolResultPart.ToolCallID))
-					userMessage, mediaWarning, emit := toolResultMediaUserMessage(output)
-					if mediaWarning != nil {
-						warnings = append(warnings, *mediaWarning)
-					}
-					if emit {
-						mediaMessages = append(mediaMessages, userMessage)
-					}
+					reply, mediaWarnings := ToolResultMediaMessages(output, toolResultPart.ToolCallID)
+					messages = append(messages, reply[0])
+					mediaMessages = append(mediaMessages, reply[1:]...)
+					warnings = append(warnings, mediaWarnings...)
 				default:
 					warnings = append(warnings, yuzu.CallWarning{
 						Type:    yuzu.CallWarningTypeOther,
@@ -532,10 +527,9 @@ func DefaultToPrompt(prompt yuzu.Prompt, _, _ string) ([]openai.ChatCompletionMe
 					})
 				}
 			}
-			messages = append(messages, mediaMessages...)
 		}
 	}
-	return messages, warnings
+	return append(messages, mediaMessages...), warnings
 }
 
 func hasVisibleUserContent(content []openai.ChatCompletionContentPartUnionParam) bool {

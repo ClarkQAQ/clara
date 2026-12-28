@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"sync"
 	"sync/atomic"
@@ -31,9 +32,14 @@ func newDecoder(response *http.Response) Decoder {
 	if response == nil || response.Body == nil {
 		return nil
 	}
-	scanner := bufio.NewScanner(response.Body)
-	scanner.Buffer(nil, bufio.MaxScanTokenSize<<9)
-	return &eventStreamDecoder{body: response.Body, scanner: scanner}
+	return NewEventDecoder(response.Body)
+}
+
+// NewEventDecoder decodes SSE without imposing a cumulative stream or per-line limit.
+func NewEventDecoder(body io.ReadCloser) Decoder {
+	scanner := bufio.NewScanner(body)
+	scanner.Buffer(nil, math.MaxInt)
+	return &eventStreamDecoder{body: body, scanner: scanner}
 }
 
 type eventStreamDecoder struct {
@@ -56,7 +62,7 @@ func (d *eventStreamDecoder) Next() bool {
 				eventType = ""
 				continue
 			}
-			d.event = Event{Type: eventType, Data: data}
+			d.event = Event{Type: eventType, Data: bytes.TrimSpace(data)}
 			return true
 		}
 		name, value, _ := bytes.Cut(line, []byte(":"))
@@ -105,10 +111,13 @@ func (s *Stream[T]) Next() bool {
 		return false
 	}
 	if !s.decoder.Next() {
+		if _, chat := any(&s.current).(*ChatCompletionChunk); chat && s.decoder.Err() == nil {
+			return s.finish(io.ErrUnexpectedEOF)
+		}
 		return s.finish(s.decoder.Err())
 	}
 	event := s.decoder.Event()
-	if bytes.HasPrefix(event.Data, []byte("[DONE]")) {
+	if bytes.Equal(event.Data, []byte("[DONE]")) {
 		return s.finish(nil)
 	}
 	if errField := jsonField(event.Data, "error"); errField != nil && !bytes.Equal(bytes.TrimSpace(errField), []byte("null")) {

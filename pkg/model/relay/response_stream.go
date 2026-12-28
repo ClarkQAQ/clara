@@ -29,7 +29,7 @@ type responseSlot struct {
 func streamResponses(ctx context.Context, model models.Model, request models.Request, body wire.CreateRequest, emit func(map[string]any) error) (*models.Response, error) {
 	responseID := id.New("resp")
 	writer := &responseWriter{emit: emit, byKey: map[string]*responseSlot{}, customCodeMode: customCodeMode(body.Tools)}
-	created := responseResource(&models.Response{ID: responseID, Model: model.Info().ID}, body)
+	created := responseResource(&models.Response{ID: responseID, Model: body.Model}, body)
 	created["status"], created["output"], created["completed_at"], created["usage"] = "in_progress", []any{}, nil, nil
 	if err := writer.send("response.created", map[string]any{"response": created}); err != nil {
 		return nil, err
@@ -45,6 +45,7 @@ func streamResponses(ctx context.Context, model models.Model, request models.Req
 		return nil, writer.fail(created, err)
 	}
 	response.ID = responseID
+	response.Model = body.Model
 	resource := responseResource(response, body)
 	resource["created_at"] = created["created_at"]
 	if err := writer.complete(resource); err != nil {

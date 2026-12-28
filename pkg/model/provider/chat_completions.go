@@ -131,11 +131,11 @@ func newLanguageModel(modelID string, provider string, client openai.Client, opt
 }
 
 type streamToolCall struct {
-	id          string
-	name        string
-	arguments   string
-	hasFinished bool
+	id, name  string
+	arguments strings.Builder
 }
+
+type toolIndex struct{ choice, call int64 }
 
 // responseCapture holds the raw HTTP response of a call so response headers
 // can be surfaced through provider metadata. Capturing is only enabled when
@@ -358,7 +358,7 @@ func (o languageModel) Generate(ctx context.Context, call yuzu.Call) (*yuzu.Resp
 	}
 	choice := response.Choices[0]
 	content := make([]yuzu.Content, 0, 1+len(choice.Message.ToolCalls)+len(choice.Message.Annotations))
-	text := choice.Message.Content
+	text := choice.Message.Content + choice.Message.Refusal
 	if text != "" {
 		content = append(content, yuzu.TextContent{
 			Text: text,
@@ -437,15 +437,15 @@ func (o languageModel) Stream(ctx context.Context, call yuzu.Call) (yuzu.StreamR
 	}
 
 	stream := o.client.ChatCompletionsStream(ctx, *params, capture.requestOptions(o.headerFunc, append(callUARequestOptions(call), callHeadersRequestOptions(call)...))...)
-	isActiveText := false
-	toolCalls := make(map[int64]streamToolCall)
+	activeText := map[int64]bool{}
+	toolCalls := make(map[toolIndex]*streamToolCall)
 
 	var providerMetadata yuzu.ProviderMetadata
 	acc := openai.ChatCompletionAccumulator{}
 	extraContext := make(map[string]any)
 	var usage yuzu.Usage
-	var finishReason string
 	return func(yield func(yuzu.StreamPart) bool) {
+		defer stream.Close()
 		if len(warnings) > 0 {
 			if !yield(yuzu.StreamPart{
 				Type:     yuzu.StreamPartTypeWarnings,
@@ -456,97 +456,63 @@ func (o languageModel) Stream(ctx context.Context, call yuzu.Call) (yuzu.StreamR
 		}
 		for stream.Next() {
 			chunk := stream.Current()
+			for _, choice := range chunk.Choices {
+				if choice.Index < 0 || slices.ContainsFunc(choice.Delta.ToolCalls, func(tc openai.ChatCompletionChunkChoiceDeltaToolCall) bool { return tc.Index < 0 }) {
+					yield(yuzu.StreamPart{Type: yuzu.StreamPartTypeError, Error: fmt.Errorf("invalid choice or tool index")})
+					return
+				}
+			}
 			acc.AddChunk(chunk)
 			usage, providerMetadata = o.updateStreamUsage(chunk, extraContext, usage, providerMetadata)
 			if len(chunk.Choices) == 0 {
 				continue
 			}
 			for _, choice := range chunk.Choices {
-				if choice.FinishReason != "" {
-					finishReason = choice.FinishReason
-				}
-				if choice.Delta.Content != "" {
-					if !isActiveText {
-						isActiveText = true
-						if !yield(yuzu.StreamPart{
-							Type: yuzu.StreamPartTypeTextStart,
-							ID:   "0",
-						}) {
+				id := fmt.Sprint(choice.Index)
+				if text := choice.Delta.Content + choice.Delta.Refusal; text != "" {
+					if !activeText[choice.Index] {
+						activeText[choice.Index] = true
+						if !yield(yuzu.StreamPart{Type: yuzu.StreamPartTypeTextStart, ID: id}) {
 							return
 						}
 					}
-					if !yield(yuzu.StreamPart{
-						Type:  yuzu.StreamPartTypeTextDelta,
-						ID:    "0",
-						Delta: choice.Delta.Content,
-					}) {
+					if !yield(yuzu.StreamPart{Type: yuzu.StreamPartTypeTextDelta, ID: id, Delta: text}) {
 						return
 					}
 				}
-				if len(choice.Delta.ToolCalls) > 0 {
-					if isActiveText {
-						isActiveText = false
-						if !yield(yuzu.StreamPart{
-							Type: yuzu.StreamPartTypeTextEnd,
-							ID:   "0",
-						}) {
+				if len(choice.Delta.ToolCalls) > 0 && activeText[choice.Index] {
+					delete(activeText, choice.Index)
+					if !yield(yuzu.StreamPart{Type: yuzu.StreamPartTypeTextEnd, ID: id}) {
+						return
+					}
+				}
+				for _, fragment := range choice.Delta.ToolCalls {
+					key := toolIndex{choice.Index, fragment.Index}
+					tc := toolCalls[key]
+					if tc == nil {
+						if fragment.Function.Name == "" && fragment.Function.Arguments == "" {
+							continue
+						}
+						if fragment.Type != "" && fragment.Type != "function" {
+							yield(yuzu.StreamPart{Type: yuzu.StreamPartTypeError, Error: &yuzu.Error{Title: "invalid provider response", Message: "expected 'function' type."}})
 							return
 						}
+						fallback := fmt.Sprintf("tool-call-%d", fragment.Index)
+						if choice.Index != 0 {
+							fallback = id + "-" + fallback
+						}
+						tc = &streamToolCall{id: cmp.Or(fragment.ID, fallback), name: fragment.Function.Name}
+						toolCalls[key] = tc
+						if !yield(yuzu.StreamPart{Type: yuzu.StreamPartTypeToolInputStart, ID: tc.id, ToolCallName: tc.name}) {
+							return
+						}
+					} else if fragment.Function.Name != "" && tc.name != fragment.Function.Name {
+						tc.name += fragment.Function.Name
 					}
-
-					for _, toolCallDelta := range choice.Delta.ToolCalls {
-						if existingToolCall, ok := toolCalls[toolCallDelta.Index]; ok {
-							if toolCallDelta.Function.Arguments != "" {
-								existingToolCall.arguments += toolCallDelta.Function.Arguments
-								if !yield(yuzu.StreamPart{
-									Type:  yuzu.StreamPartTypeToolInputDelta,
-									ID:    existingToolCall.id,
-									Delta: toolCallDelta.Function.Arguments,
-								}) {
-									return
-								}
-							}
-							toolCalls[toolCallDelta.Index] = existingToolCall
-						} else {
-							// Some provider like Ollama may send empty tool calls or miss some fields.
-							// We'll skip when we don't have enough info and also assume sane defaults.
-							if toolCallDelta.Function.Name == "" && toolCallDelta.Function.Arguments == "" {
-								continue
-							}
-							toolCallDelta.Type = cmp.Or(toolCallDelta.Type, "function")
-							toolCallDelta.ID = cmp.Or(toolCallDelta.ID, fmt.Sprintf("tool-call-%d", toolCallDelta.Index))
-
-							if toolCallDelta.Type != "function" {
-								yield(yuzu.StreamPart{
-									Type:  yuzu.StreamPartTypeError,
-									Error: &yuzu.Error{Title: "invalid provider response", Message: "expected 'function' type."},
-								})
-								return
-							}
-
-							if !yield(yuzu.StreamPart{
-								Type:         yuzu.StreamPartTypeToolInputStart,
-								ID:           toolCallDelta.ID,
-								ToolCallName: toolCallDelta.Function.Name,
-							}) {
-								return
-							}
-							toolCalls[toolCallDelta.Index] = streamToolCall{
-								id:        toolCallDelta.ID,
-								name:      toolCallDelta.Function.Name,
-								arguments: toolCallDelta.Function.Arguments,
-							}
-
-							if toolCallDelta.Function.Arguments != "" {
-								if !yield(yuzu.StreamPart{
-									Type:  yuzu.StreamPartTypeToolInputDelta,
-									ID:    toolCallDelta.ID,
-									Delta: toolCallDelta.Function.Arguments,
-								}) {
-									return
-								}
-							}
-							continue
+					if args := fragment.Function.Arguments; args != "" {
+						tc.arguments.WriteString(args)
+						if !yield(yuzu.StreamPart{Type: yuzu.StreamPartTypeToolInputDelta, ID: tc.id, Delta: args}) {
+							return
 						}
 					}
 				}
@@ -582,96 +548,57 @@ func (o languageModel) Stream(ctx context.Context, call yuzu.Call) (yuzu.StreamR
 		}
 		err := stream.Err()
 		if err == nil || errors.Is(err, io.EOF) {
-			if isActiveText {
-				isActiveText = false
-				if !yield(yuzu.StreamPart{
-					Type: yuzu.StreamPartTypeTextEnd,
-					ID:   "0",
-				}) {
+			for _, index := range slices.Sorted(maps.Keys(activeText)) {
+				if !yield(yuzu.StreamPart{Type: yuzu.StreamPartTypeTextEnd, ID: fmt.Sprint(index)}) {
 					return
 				}
 			}
 
-			// Evaluate the finish reason before emitting tool calls so we can
-			// suppress them when the response was truncated (finish_reason=length).
-			// Emitting partial tool calls causes agents to dispatch them with
-			// invalid arguments before seeing the terminal reason.
-			mappedFinishReason := o.mapFinishReasonFunc(finishReason)
-
-			// "Tool calls were seen" is not proof of a complete turn. Infer a
-			// tool-call turn only when the upstream said tool_calls/function_call
-			// explicitly (kept verbatim by the mapper) or sent no finish reason
-			// at all and every accumulated call's arguments parse as complete
-			// JSON. Terminal reasons that can cut output mid-call — length,
-			// content_filter, provider errors — must never be rewritten into a
-			// tool-call turn: dispatching their partial calls executes truncated
-			// input (CHARM-2020).
-			var missingFinishWithBadArgs bool
-			var missingFinish bool
-			if finishReason == "" && len(toolCalls) > 0 {
-				missingFinish = true
-				for _, tc := range toolCalls {
-					// A call with no arguments was cut before any argument
-					// arrived; filling in "{}" would invent arguments the model
-					// never sent.
-					if tc.arguments == "" || !json.Valid([]byte(tc.arguments)) {
-						missingFinishWithBadArgs = true
-						break
-					}
-				}
+			// A model call has one finish reason. Keep choice zero's reason,
+			// but check and finalize each choice's calls independently.
+			var finishReason string
+			if len(acc.Choices) > 0 {
+				finishReason = acc.Choices[0].FinishReason
 			}
-
-			if finishReason == "" && len(acc.Choices) > 0 && !missingFinishWithBadArgs {
-				if len(acc.Choices[0].Message.ToolCalls) > 0 {
+			mappedFinishReason := o.mapFinishReasonFunc(finishReason)
+			missingFinish, suppressedWithToolCalls := false, false
+			for _, choice := range acc.Choices {
+				if choice.FinishReason != "" {
+					continue
+				}
+				// Some compatible providers omit the reason for complete,
+				// valid calls. Never infer it for a partial argument stream.
+				if len(choice.Message.ToolCalls) == 0 || slices.ContainsFunc(choice.Message.ToolCalls, func(tc openai.ChatCompletionMessageToolCallUnion) bool {
+					return !json.Valid([]byte(tc.Function.Arguments))
+				}) {
+					err := ctx.Err()
+					if err == nil {
+						err = yuzu.NewIncompleteStreamError()
+					}
+					yield(yuzu.StreamPart{Type: yuzu.StreamPartTypeError, Error: err})
+					return
+				}
+				missingFinish = true
+				if choice.Index == 0 {
 					mappedFinishReason = yuzu.FinishReasonToolCalls
 				}
 			}
-			suppressedWithToolCalls := (mappedFinishReason == yuzu.FinishReasonLength ||
-				mappedFinishReason == yuzu.FinishReasonError ||
-				mappedFinishReason == yuzu.FinishReasonContentFilter ||
-				missingFinishWithBadArgs) && len(toolCalls) > 0
-
-			// A cut stream with unusable partial calls errors out before the
-			// finalizer runs: emitting ToolInputEnd after backfilling "{}" would
-			// present fabricated completed input to consumers (CHARM-2020).
-			if missingFinishWithBadArgs {
-				err := ctx.Err()
-				if err == nil {
-					err = yuzu.NewIncompleteStreamError()
+			indices := slices.SortedFunc(maps.Keys(toolCalls), func(a, b toolIndex) int {
+				return cmp.Or(cmp.Compare(a.choice, b.choice), cmp.Compare(a.call, b.call))
+			})
+			for _, index := range indices {
+				tc := toolCalls[index]
+				if !yield(yuzu.StreamPart{Type: yuzu.StreamPartTypeToolInputEnd, ID: tc.id}) {
+					return
 				}
-				yield(yuzu.StreamPart{
-					Type:  yuzu.StreamPartTypeError,
-					Error: err,
-				})
-				return
-			}
-
-			// Finalize tool calls in index order after the stream completes.
-			// When truncated, skip ToolCall parts to prevent agents from
-			// dispatching calls with incomplete arguments.
-			indices := make([]int64, 0, len(toolCalls))
-			for idx := range toolCalls {
-				indices = append(indices, idx)
-			}
-			slices.Sort(indices)
-			for _, idx := range indices {
-				tc := toolCalls[idx]
-				if !tc.hasFinished {
-					if tc.arguments == "" {
-						tc.arguments = "{}"
-						toolCalls[idx] = tc
-					}
-					if !yield(yuzu.StreamPart{Type: yuzu.StreamPartTypeToolInputEnd, ID: tc.id}) {
-						return
-					}
+				switch o.mapFinishReasonFunc(acc.Choices[index.choice].FinishReason) {
+				case yuzu.FinishReasonLength, yuzu.FinishReasonError, yuzu.FinishReasonContentFilter:
+					suppressedWithToolCalls = true
+					continue
 				}
-				if !suppressedWithToolCalls {
-					if !yield(yuzu.StreamPart{Type: yuzu.StreamPartTypeToolCall, ID: tc.id, ToolCallName: tc.name, ToolCallInput: tc.arguments}) {
-						return
-					}
+				if !yield(yuzu.StreamPart{Type: yuzu.StreamPartTypeToolCall, ID: tc.id, ToolCallName: tc.name, ToolCallInput: cmp.Or(tc.arguments.String(), "{}")}) {
+					return
 				}
-				tc.hasFinished = true
-				toolCalls[idx] = tc
 			}
 
 			if len(acc.Choices) > 0 {
@@ -706,7 +633,7 @@ func (o languageModel) Stream(ctx context.Context, call yuzu.Call) (yuzu.StreamR
 				})
 				return
 			}
-			if missingFinish && !missingFinishWithBadArgs {
+			if missingFinish {
 				yield(yuzu.StreamPart{
 					Type: yuzu.StreamPartTypeWarnings,
 					Warnings: []yuzu.CallWarning{{
@@ -715,7 +642,7 @@ func (o languageModel) Stream(ctx context.Context, call yuzu.Call) (yuzu.StreamR
 					}},
 				})
 			}
-			if suppressedWithToolCalls && !missingFinishWithBadArgs {
+			if suppressedWithToolCalls {
 				yield(yuzu.StreamPart{
 					Type: yuzu.StreamPartTypeWarnings,
 					Warnings: []yuzu.CallWarning{{

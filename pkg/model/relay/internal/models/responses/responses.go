@@ -100,7 +100,7 @@ func (c *Client) Stream(ctx context.Context, request models.Request) (models.Str
 	if err != nil {
 		return nil, err
 	}
-	decoder := wire.NewSSEDecoder(response.Body)
+	decoder := openai.NewResponsesDecoder(response.Body)
 	return &stream{
 		decoder:   decoder,
 		response:  &models.Response{Model: c.config.Model},
@@ -240,6 +240,15 @@ func toInput(messages []message.Message, custom bool) ([]any, []string, error) {
 			})
 		case message.RoleAssistant:
 			content := make([]any, 0, len(msg.Parts))
+			flush := func() {
+				if len(content) > 0 {
+					items = append(items, wire.InputMessage{
+						Type: "message", ID: msg.ID, Role: "assistant",
+						Status: string(msg.Status), Phase: msg.Phase, Content: content,
+					})
+				}
+				content = nil
+			}
 			for _, part := range msg.Parts {
 				switch part.Type {
 				case message.PartText:
@@ -247,6 +256,7 @@ func toInput(messages []message.Message, custom bool) ([]any, []string, error) {
 				case message.PartRefusal:
 					content = append(content, wire.Refusal{Type: "refusal", Refusal: part.Refusal})
 				case message.PartToolCall:
+					flush()
 					if part.ToolCall != nil {
 						call := part.ToolCall
 						customCalls[call.ID] = custom && call.Name == "codemode"
@@ -260,6 +270,7 @@ func toInput(messages []message.Message, custom bool) ([]any, []string, error) {
 						})
 					}
 				case message.PartReasoning:
+					flush()
 					if part.Reasoning != nil {
 						summary := []wire.Summary{}
 						if part.Reasoning.Text != "" {
@@ -275,12 +286,7 @@ func toInput(messages []message.Message, custom bool) ([]any, []string, error) {
 					}
 				}
 			}
-			if len(content) > 0 {
-				items = append(items, wire.InputMessage{
-					Type: "message", ID: msg.ID, Role: "assistant",
-					Status: string(msg.Status), Phase: msg.Phase, Content: content,
-				})
-			}
+			flush()
 		case message.RoleTool:
 			for _, part := range msg.Parts {
 				if part.Type != message.PartToolResult || part.ToolResult == nil {
@@ -444,16 +450,14 @@ func wait(ctx context.Context, delay time.Duration) error {
 }
 
 type stream struct {
-	decoder  *wire.SSEDecoder
+	decoder  openai.Decoder
 	response *models.Response
 
 	mu         sync.Mutex
 	closed     bool
 	terminal   bool
 	pendingErr error
-	bytes      int
 	itemCalls  map[string]wire.FunctionCall
-	doneItems  []json.RawMessage
 }
 
 func (s *stream) Next(ctx context.Context) (models.StreamEvent, error) {
@@ -485,10 +489,6 @@ func (s *stream) Next(ctx context.Context) (models.StreamEvent, error) {
 			return models.StreamEvent{}, err
 		}
 		raw := s.decoder.Event().Data
-		s.bytes += len(raw)
-		if s.bytes > 64<<20 {
-			return s.complete(errs.New(errs.CodeLimit, "model stream exceeds the size limit"))
-		}
 		if bytes.Equal(raw, []byte("[DONE]")) {
 			return s.complete(errs.New(errs.CodeInternal, "Responses stream ended before a terminal event"))
 		}
@@ -536,13 +536,13 @@ func (s *stream) Next(ctx context.Context) (models.StreamEvent, error) {
 				ItemID: event.ItemID, Delta: event.Text,
 				ProviderType: event.Type, ProviderData: raw,
 			}, nil
-		case "response.reasoning.delta", "response.reasoning_summary_text.delta":
+		case "response.reasoning.delta", "response.reasoning_text.delta", "response.reasoning_summary_text.delta":
 			return models.StreamEvent{
 				Type: models.StreamReasoningDelta, Index: event.OutputIndex,
 				ItemID: event.ItemID, Delta: event.Delta,
 				ProviderType: event.Type, ProviderData: raw,
 			}, nil
-		case "response.reasoning.done", "response.reasoning_summary_text.done":
+		case "response.reasoning.done", "response.reasoning_text.done", "response.reasoning_summary_text.done":
 			return models.StreamEvent{
 				Type: models.StreamReasoningDone, Index: event.OutputIndex,
 				ItemID: event.ItemID, Delta: event.Text,
@@ -590,11 +590,6 @@ func (s *stream) Next(ctx context.Context) (models.StreamEvent, error) {
 				} else if item.Arguments == "" {
 					item.Arguments = previous.Arguments
 				}
-				body, err := json.Marshal(item)
-				if err != nil {
-					return s.complete(err)
-				}
-				s.doneItems = append(s.doneItems, body)
 				delete(s.itemCalls, item.ID)
 				args := item.Arguments
 				if item.Type == "custom_tool_call" {
@@ -606,7 +601,7 @@ func (s *stream) Next(ctx context.Context) (models.StreamEvent, error) {
 					Arguments: args, ProviderType: event.Type, ProviderData: raw,
 				}, nil
 			}
-			s.doneItems = append(s.doneItems, event.Item)
+
 			return models.StreamEvent{
 				Type: models.StreamProviderEvent, Index: event.OutputIndex,
 				ItemID: item.ID, ProviderType: event.Type, ProviderData: raw,
@@ -626,13 +621,20 @@ func (s *stream) Next(ctx context.Context) (models.StreamEvent, error) {
 				resource.Status = "incomplete"
 			}
 			if event.Type == "response.completed" {
-				for _, call := range s.itemCalls {
-					if call.Name == "codemode" {
-						return s.complete(errors.New("responses: unfinished code mode call"))
+				for _, rawItem := range resource.Output {
+					var item wire.FunctionCall
+					if err := json.Unmarshal(rawItem, &item); err != nil {
+						return s.complete(err)
+					}
+					if item.Type == "function_call" || item.Type == "custom_tool_call" {
+						if item.Status != "" && item.Status != "completed" {
+							return s.complete(errors.New("responses: unfinished tool call"))
+						}
+						delete(s.itemCalls, item.ID)
 					}
 				}
-				if len(resource.Output) == 0 {
-					resource.Output = s.doneItems
+				if len(s.itemCalls) > 0 {
+					return s.complete(errors.New("responses: unfinished tool call"))
 				}
 			}
 			rendered, err := fromResponse(resource)
@@ -765,6 +767,9 @@ func fromResponse(resource wire.ResponseResource) (*models.Response, error) {
 				return nil, err
 			}
 			var text strings.Builder
+			if len(item.Summary) == 0 {
+				item.Summary = item.Content
+			}
 			for _, summary := range item.Summary {
 				text.WriteString(summary.Text)
 			}

@@ -96,7 +96,7 @@ func (c *Client) Stream(ctx context.Context, request models.Request) (models.Str
 		return nil, err
 	}
 	return &stream{
-		decoder:  wire.NewSSEDecoder(response.Body),
+		decoder:  openai.NewEventDecoder(response.Body),
 		response: &models.Response{Model: c.config.Model},
 		calls:    map[int]*toolCallState{},
 	}, nil
@@ -155,22 +155,25 @@ func toMessages(request models.Request) ([]wire.Message, error) {
 	}
 	for _, msg := range request.Messages {
 		switch msg.Role {
-		case message.RoleSystem, message.RoleDeveloper:
-			text := msg.Text()
-			if text != "" {
-				out = append(out, wire.Message{Role: "system", Content: text})
-			}
-		case message.RoleUser:
+		case message.RoleSystem, message.RoleDeveloper, message.RoleUser:
 			content, err := userContent(msg)
 			if err != nil {
 				return nil, err
 			}
-			out = append(out, wire.Message{Role: "user", Content: content})
+			out = append(out, wire.Message{Role: string(msg.Role), Content: content})
 		case message.RoleAssistant:
-			text := msg.Text()
+			var content []wire.ContentPart
 			var calls []wire.ToolCall
 			for _, part := range msg.Parts {
-				if part.Type == message.PartToolCall && part.ToolCall != nil {
+				switch part.Type {
+				case message.PartText:
+					content = append(content, wire.ContentPart{Type: "text", Text: part.Text})
+				case message.PartRefusal:
+					content = append(content, wire.ContentPart{Type: "refusal", Refusal: part.Refusal})
+				case message.PartToolCall:
+					if part.ToolCall == nil {
+						continue
+					}
 					calls = append(calls, wire.ToolCall{
 						ID: part.ToolCall.ID, Type: "function",
 						Function: wire.FunctionCall{
@@ -179,13 +182,13 @@ func toMessages(request models.Request) ([]wire.Message, error) {
 					})
 				}
 			}
-			reasoning := msg.ReasoningText()
-			if text != "" || len(calls) > 0 || reasoning != "" {
-				out = append(out, wire.Message{
-					Role: "assistant", Content: nullableText(text),
-					ToolCalls: calls, ReasoningContent: reasoning,
-				})
+			item := wire.Message{Role: "assistant", ToolCalls: calls, ReasoningContent: msg.ReasoningText()}
+			if len(content) == 1 && content[0].Type == "text" {
+				item.Content = content[0].Text
+			} else if len(content) > 0 {
+				item.Content = content
 			}
+			out = append(out, item)
 		case message.RoleTool:
 			for _, part := range msg.Parts {
 				if part.Type != message.PartToolResult || part.ToolResult == nil {
@@ -233,13 +236,6 @@ func completionToolContent(result *message.ToolResult) any {
 		}
 	}
 	return parts
-}
-
-func nullableText(text string) any {
-	if text == "" {
-		return nil
-	}
-	return text
 }
 
 func userContent(msg message.Message) (any, error) {
@@ -318,7 +314,7 @@ type toolCallState struct {
 }
 
 type stream struct {
-	decoder                  *wire.SSEDecoder
+	decoder                  openai.Decoder
 	mu                       sync.Mutex
 	closed, terminal         bool
 	response                 *models.Response
@@ -327,7 +323,6 @@ type stream struct {
 	usage                    models.Usage
 	finishReason             string
 	pending                  []models.StreamEvent
-	bytes                    int
 }
 
 func (s *stream) Next(ctx context.Context) (models.StreamEvent, error) {
@@ -356,15 +351,11 @@ func (s *stream) Next(ctx context.Context) (models.StreamEvent, error) {
 			if err != nil && !errors.Is(err, io.EOF) {
 				return s.finish(err)
 			}
-			return s.finish(nil)
+			return s.finish(io.ErrUnexpectedEOF)
 		}
-		if s.decoder.Done() {
+		raw := s.decoder.Event().Data
+		if bytes.Equal(raw, []byte("[DONE]")) {
 			return s.finish(nil)
-		}
-		raw := s.decoder.Data()
-		s.bytes += len(raw)
-		if s.bytes > 64<<20 {
-			return s.finish(errs.New(errs.CodeLimit, "model stream exceeds the size limit"))
 		}
 		var chunk wire.StreamChunk
 		if err := json.Unmarshal(raw, &chunk); err != nil {
@@ -427,9 +418,6 @@ func (s *stream) accept(chunk wire.StreamChunk) error {
 			}
 			if fragment.Function.Arguments != "" {
 				call.arguments.WriteString(fragment.Function.Arguments)
-				if call.arguments.Len() > 8<<20 {
-					return errs.New(errs.CodeLimit, "tool arguments exceed the size limit")
-				}
 				s.pending = append(s.pending, models.StreamEvent{Type: models.StreamToolCallDelta, Index: fragment.Index, CallID: call.id, ToolName: call.name, Delta: fragment.Function.Arguments})
 			}
 		}

@@ -141,7 +141,10 @@ func (c Client) Responses(ctx context.Context, params ResponseNewParams, opts ..
 func (c Client) ResponsesStream(ctx context.Context, params ResponseNewParams, opts ...RequestOption) *Stream[StreamEvent] {
 	// The returned stream owns the response body and closes it.
 	response, err := c.doRequest(ctx, "responses", params, true, opts) //nolint:bodyclose
-	return newStream[StreamEvent](response, err)
+	if err != nil {
+		return newStream[StreamEvent](nil, err)
+	}
+	return &Stream[StreamEvent]{decoder: NewResponsesDecoder(response.Body)}
 }
 
 func (c Client) execute(ctx context.Context, path string, params any, stream bool, opts []RequestOption, out any) error {

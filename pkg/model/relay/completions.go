@@ -14,30 +14,48 @@ import (
 )
 
 func (h *Handler) handleCompletions(w http.ResponseWriter, r *http.Request) {
-	var body compwire.Request
-	if err := decodeBody(r, &body); err != nil {
-		writeJSONError(w, http.StatusBadRequest, "invalid_request", err.Error())
+	raw, err := ReadRequestBody(w, r)
+	var data fields
+	if err != nil || json.Unmarshal(raw, &data) != nil {
+		writeJSONError(w, 400, "invalid_request", "Invalid Chat Completions request")
 		return
 	}
-	if body.Model == "" {
-		writeJSONError(w, http.StatusBadRequest, "model_required", "model is required")
+	alias := stringField(data["model"])
+	if alias == "" {
+		writeJSONError(w, 400, "model_required", "model is required")
+		return
+	}
+	model, upstream, err := h.model(alias)
+	if err != nil {
+		writeJSONError(w, 502, "upstream_error", err.Error())
+		return
+	}
+	if upstream.Protocol == ProtocolCompletions {
+		data["model"], _ = json.Marshal(model.Info().ID)
+		upstream.chat(w, r, data, alias)
+		return
+	}
+	if err := validateFields(data, upstream.Protocol); err != nil {
+		writeJSONError(w, 400, "conversion_error", err.Error())
+		return
+	}
+	var body compwire.Request
+	if err := decodeJSON(raw, &body); err != nil {
+		writeJSONError(w, 400, "conversion_error", err.Error())
 		return
 	}
 	request, err := requestFromCompletions(body)
 	if err != nil {
-		writeJSONError(w, http.StatusBadRequest, "conversion_error", err.Error())
+		writeJSONError(w, 400, "conversion_error", err.Error())
 		return
 	}
-	model, _, err := h.model(body.Model)
-	if err != nil {
-		writeJSONError(w, http.StatusBadGateway, "upstream_error", err.Error())
-		return
-	}
+	request.Extra = forwardOptions(data)
+	request.TextVerbosity = stringField(data["verbosity"])
 	request.Model = model.Info().ID
 	completionID := id.New("chatcmpl")
 	if body.Stream {
 		includeUsage := body.StreamOptions != nil && body.StreamOptions.IncludeUsage
-		streamChat(r.Context(), w, model, request, completionID, includeUsage)
+		streamChat(r.Context(), w, model, request, completionID, alias, includeUsage)
 		return
 	}
 	response, err := models.Generate(r.Context(), model, request)
@@ -45,13 +63,14 @@ func (h *Handler) handleCompletions(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusBadGateway, "upstream_error", err.Error())
 		return
 	}
+	response.Model = alias
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(chatCompletion(completionID, response)); err != nil {
 		return
 	}
 }
 
-func streamChat(ctx context.Context, w http.ResponseWriter, model models.Model, request models.Request, id string, includeUsage bool) {
+func streamChat(ctx context.Context, w http.ResponseWriter, model models.Model, request models.Request, id, alias string, includeUsage bool) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	flusher, _ := w.(http.Flusher)
@@ -69,7 +88,7 @@ func streamChat(ctx context.Context, w http.ResponseWriter, model models.Model, 
 		return writeErr
 	}
 	chunk := func(choices []any, usage any) map[string]any {
-		value := map[string]any{"id": id, "object": "chat.completion.chunk", "created": created, "model": model.Info().ID, "choices": choices}
+		value := map[string]any{"id": id, "object": "chat.completion.chunk", "created": created, "model": alias, "choices": choices}
 		if includeUsage {
 			value["usage"] = usage
 		}
@@ -83,10 +102,10 @@ func streamChat(ctx context.Context, w http.ResponseWriter, model models.Model, 
 	}
 	type callState struct {
 		index int
-		args  string
+		args  strings.Builder
 	}
 	calls := map[string]*callState{}
-	content, reasoning, refusal := "", "", ""
+	var content, reasoning, refusal strings.Builder
 	emitCall := func(callID, name, args string) error {
 		state := calls[callID]
 		function := map[string]any{}
@@ -96,7 +115,7 @@ func streamChat(ctx context.Context, w http.ResponseWriter, model models.Model, 
 			calls[callID] = state
 			fragment["id"], fragment["type"], function["name"] = callID, "function", name
 		}
-		state.args += args
+		state.args.WriteString(args)
 		function["arguments"] = args
 		fragment["index"] = state.index
 		return delta(map[string]any{"tool_calls": []any{fragment}}, nil)
@@ -104,13 +123,13 @@ func streamChat(ctx context.Context, w http.ResponseWriter, model models.Model, 
 	response, err := models.Consume(ctx, model, request, func(event models.StreamEvent) error {
 		switch event.Type {
 		case models.StreamTextDelta:
-			content += event.Delta
+			content.WriteString(event.Delta)
 			return delta(map[string]any{"content": event.Delta}, nil)
 		case models.StreamReasoningDelta:
-			reasoning += event.Delta
+			reasoning.WriteString(event.Delta)
 			return delta(map[string]any{"reasoning_content": event.Delta}, nil)
 		case models.StreamRefusalDelta:
-			refusal += event.Delta
+			refusal.WriteString(event.Delta)
 			return delta(map[string]any{"refusal": event.Delta}, nil)
 		case models.StreamToolCallStart, models.StreamToolCallDelta:
 			if event.CallID != "" && event.ToolName != "" {
@@ -128,7 +147,7 @@ func streamChat(ctx context.Context, w http.ResponseWriter, model models.Model, 
 	}
 	text, denial := answerParts(response.Message)
 	for _, part := range []struct{ field, value, observed string }{
-		{"reasoning_content", response.Message.ReasoningText(), reasoning}, {"content", text, content}, {"refusal", denial, refusal},
+		{"reasoning_content", response.Message.ReasoningText(), reasoning.String()}, {"content", text, content.String()}, {"refusal", denial, refusal.String()},
 	} {
 		if len(part.value) > len(part.observed) && strings.HasPrefix(part.value, part.observed) {
 			if err := delta(map[string]any{part.field: part.value[len(part.observed):]}, nil); err != nil {
@@ -139,7 +158,7 @@ func streamChat(ctx context.Context, w http.ResponseWriter, model models.Model, 
 	for _, call := range response.Message.ToolCalls() {
 		args := call.Arguments
 		if state := calls[call.ID]; state != nil {
-			args = strings.TrimPrefix(args, state.args)
+			args = strings.TrimPrefix(args, state.args.String())
 			if args == "" {
 				continue
 			}

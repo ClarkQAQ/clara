@@ -1,5 +1,11 @@
 package model
 
+import (
+	"encoding/json"
+	"strings"
+	"unicode/utf8"
+)
+
 // FinishReason represents why a language model finished generating a response.
 //
 // Can be one of the following:
@@ -119,6 +125,7 @@ type MessagePart interface {
 
 // TextPart represents text content in a message.
 type TextPart struct {
+	Phase           string          `json:"phase,omitempty"`
 	Text            string          `json:"text"`
 	ProviderOptions ProviderOptions `json:"provider_options"`
 }
@@ -244,11 +251,64 @@ func (t ToolResultOutputContentError) GetType() ToolResultContentType {
 	return ToolResultContentTypeError
 }
 
-// ToolResultOutputContentMedia represents media output content of a tool result.
+// ToolImage holds a base64-encoded media part of a tool result.
+type ToolImage struct {
+	Data      string `json:"data"`
+	MediaType string `json:"media_type"`
+}
+
+// ToolResultOutputContentMedia keeps the first item inline for single-media results.
 type ToolResultOutputContentMedia struct {
-	Data      string `json:"data"`           // for media type (base64)
-	MediaType string `json:"media_type"`     // for media type
-	Text      string `json:"text,omitempty"` // optional text content accompanying the media
+	Data             string      `json:"data"`           // for media type (base64)
+	MediaType        string      `json:"media_type"`     // for media type
+	Text             string      `json:"text,omitempty"` // optional text content accompanying the media
+	AdditionalImages []ToolImage `json:"additional_images,omitempty"`
+	// ImageOffsets records each image's byte position in Text, primary first.
+	ImageOffsets []int `json:"image_offsets,omitempty"`
+}
+
+// Parts returns the primary media and any additional images in output order.
+func (t ToolResultOutputContentMedia) Parts() []ToolImage {
+	parts := make([]ToolImage, 1, 1+len(t.AdditionalImages))
+	parts[0] = ToolImage{Data: t.Data, MediaType: t.MediaType}
+	return append(parts, t.AdditionalImages...)
+}
+
+// TextSegments returns the text before, between and after the media parts.
+func (t ToolResultOutputContentMedia) TextSegments() []string {
+	return SplitImageText(t.Text, t.ImageOffsets, 1+len(t.AdditionalImages))
+}
+
+// TextWithPlaceholder preserves image positions when a projection omits pixels.
+func (t ToolResultOutputContentMedia) TextWithPlaceholder(placeholder string) string {
+	if len(t.ImageOffsets) == 0 {
+		return placeholder + " " + t.Text
+	}
+	return strings.Join(t.TextSegments(), "\n"+placeholder+"\n")
+}
+
+// SplitImageText splits text at UTF-8 byte offsets. Missing or invalid positions
+// keep the full text before all images, as in histories saved without offsets.
+func SplitImageText(text string, offsets []int, count int) []string {
+	segments := make([]string, count+1)
+	segments[0] = text
+	if len(offsets) != count {
+		return segments
+	}
+	prev := 0
+	for _, offset := range offsets {
+		if offset < prev || offset > len(text) || offset < len(text) && !utf8.RuneStart(text[offset]) {
+			return segments
+		}
+		prev = offset
+	}
+	start := 0
+	for i, offset := range offsets {
+		segments[i] = text[start:offset]
+		start = offset
+	}
+	segments[count] = text[start:]
+	return segments
 }
 
 // GetType returns the type of the tool result output content media.
@@ -447,6 +507,8 @@ type FunctionTool struct {
 	// InputSchema - the parameters that the tool expects. The language model uses this to
 	// understand the tool's input requirements and to provide matching suggestions.
 	InputSchema map[string]any `json:"input_schema"` // JSON Schema
+	// OutputSchema describes the script value for SDK consumers. Providers receive only the input.
+	OutputSchema json.RawMessage `json:"-"`
 	// ProviderOptions are provider-specific options for the tool.
 	ProviderOptions ProviderOptions `json:"provider_options"`
 }

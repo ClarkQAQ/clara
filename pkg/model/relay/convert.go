@@ -157,10 +157,6 @@ func parseResponsesInput(input any) ([]message.Message, error) {
 				text.WriteString(summary.Text)
 			}
 			out = appendAssistantPart(out, message.ReasoningPart(message.Reasoning{Text: text.String(), EncryptedContent: value.EncryptedContent}))
-		case "compaction":
-			var value respwire.ReasoningItem
-			_ = json.Unmarshal(item, &value)
-			out = append(out, message.UserText("[Previous compacted context]\n"+value.EncryptedContent))
 		default:
 			return nil, fmt.Errorf("unsupported Responses input item %q", head.Type)
 		}
@@ -277,21 +273,16 @@ func parseToolChoice(value any) *models.ToolChoice {
 func requestFromCompletions(body compwire.Request) (models.Request, error) {
 	var messages []message.Message
 	for _, item := range body.Messages {
+		parts, err := completionContent(item.Content)
+		if err != nil {
+			return models.Request{}, err
+		}
 		switch item.Role {
-		case "system", "developer":
-			if text, ok := item.Content.(string); ok {
-				messages = append(messages, message.System(text))
-			}
-		case "user":
-			parts, err := completionContent(item.Content)
-			if err != nil {
-				return models.Request{}, err
-			}
-			messages = append(messages, message.User(parts...))
+		case "system", "developer", "user":
+			messages = append(messages, message.Message{Role: message.Role(item.Role), Parts: parts})
 		case "assistant":
-			var parts []message.Part
-			if text, _ := item.Content.(string); text != "" {
-				parts = append(parts, message.Text(text))
+			if item.Refusal != "" {
+				parts = append(parts, message.Refusal(item.Refusal))
 			}
 			if item.ReasoningContent != "" {
 				parts = append(parts, message.ReasoningPart(message.Reasoning{Text: item.ReasoningContent}))
@@ -303,10 +294,6 @@ func requestFromCompletions(body compwire.Request) (models.Request, error) {
 			}
 			messages = append(messages, message.Assistant(parts...))
 		case "tool":
-			parts, err := completionContent(item.Content)
-			if err != nil {
-				return models.Request{}, err
-			}
 			messages = append(messages, message.ToolMessage(message.ToolResult{CallID: item.ToolCallID, Content: parts}))
 		}
 	}
@@ -356,6 +343,8 @@ func completionContent(value any) ([]message.Part, error) {
 		switch part.Type {
 		case "text":
 			out = append(out, message.Text(part.Text))
+		case "refusal":
+			out = append(out, message.Refusal(part.Refusal))
 		case "image_url":
 			if part.ImageURL == nil {
 				continue
@@ -444,8 +433,8 @@ func responseResource(response *models.Response, requested respwire.CreateReques
 			reason = "content_filter"
 		}
 		details = map[string]any{"reason": reason}
-		for _, value := range output {
-			item := value.(map[string]any)
+		if len(output) > 0 {
+			item := output[len(output)-1].(map[string]any)
 			if _, ok := item["status"]; ok {
 				item["status"] = "incomplete"
 			}
@@ -459,7 +448,7 @@ func responseResource(response *models.Response, requested respwire.CreateReques
 	if requested.Reasoning == nil {
 		reasoning = map[string]any{"effort": nil, "summary": nil}
 	}
-	return map[string]any{
+	resource := map[string]any{
 		"id": response.ID, "object": "response", "created_at": now, "completed_at": now, "status": status,
 		"incomplete_details": details, "model": response.Model, "previous_response_id": requested.PreviousResponseID,
 		"instructions": requested.Instructions, "output": output, "error": nil,
@@ -472,6 +461,12 @@ func responseResource(response *models.Response, requested respwire.CreateReques
 		"background": false, "service_tier": "default", "metadata": requested.Metadata,
 		"safety_identifier": nil, "prompt_cache_key": emptyStringPointer(requested.PromptCacheKey),
 	}
+	for key, raw := range requested.Extra {
+		if _, ok := resource[key]; ok {
+			resource[key] = raw
+		}
+	}
+	return resource
 }
 
 func toolsResource(tools []respwire.Tool) []any {
@@ -485,7 +480,7 @@ func toolsResource(tools []respwire.Tool) []any {
 			"type": "function", "name": tool.Name,
 			"description": nullableString(tool.Description),
 			"parameters":  nullableJSON(tool.Parameters),
-			"strict":      tool.Strict,
+			"strict":      boolValue(tool.Strict, false),
 		})
 	}
 	return out
