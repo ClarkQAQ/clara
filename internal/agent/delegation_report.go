@@ -385,7 +385,7 @@ func (r *ResidentRuntime) remindReviews(ctx context.Context, j job, state *check
 		return false, nil
 	}
 	state.ReviewReminder = current
-	reminder := model.NewUserMessage("These reports have unchecked acceptance criteria. Use manage_conversations report and review to verify them against the latest user instructions. Mark any missing evidence unverified. For an unresolved decision ask the user and keep the review open. Report IDs: " + current)
+	reminder := model.NewUserMessage("These reports have unchecked acceptance criteria. Use clara__review__report and clara__review__submit to verify them against the latest user instructions. Mark any missing evidence unverified. For an unresolved decision ask the user and keep the review open. Report IDs: " + current)
 	reminder.Metadata = &model.MessageMetadata{Kind: "review_reminder", TurnID: j.turn}
 	state.Complete = false
 	state.appendPendingInputs(reminder)

@@ -166,6 +166,19 @@ func residentTextStream(text string) model.StreamResponse {
 	)
 }
 
+func fixtureToolCall(id, name, input string) model.StreamPart {
+	var call model.ToolCallContent
+	switch name {
+	case "codemode", "handoff":
+		call = model.ToolCallContent{ToolCallID: id, ToolName: name, Input: input}
+	case imageViewToolName, pdfPageToolName:
+		call = demoScriptCall(id, fmt.Sprintf("const view = await tools[%q](%s); image(view); text(view.text)", name, input))
+	default:
+		call = demoToolCall(id, name, input)
+	}
+	return model.StreamPart{Type: model.StreamPartTypeToolCall, ID: id, ToolCallName: call.ToolName, ToolCallInput: call.Input}
+}
+
 func residentPartsStream(parts ...model.StreamPart) model.StreamResponse {
 	return func(yield func(model.StreamPart) bool) {
 		for _, part := range parts {

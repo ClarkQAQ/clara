@@ -50,7 +50,7 @@ func knowledgeFixtureCall(t *testing.T, name string, input map[string]any, prefi
 		t.Fatal(err)
 	}
 	return residentPartsStream(append(prefix,
-		model.StreamPart{Type: model.StreamPartTypeToolCall, ID: name + "-fixture", ToolCallName: name, ToolCallInput: string(raw)},
+		fixtureToolCall(name+"-fixture", name, string(raw)),
 		model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
 	)...)
 }

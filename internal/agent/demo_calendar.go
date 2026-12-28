@@ -18,7 +18,7 @@ func demoCalendar(tools []model.Tool, body, channel, output string, results map[
 	}
 	invoke := func(id, name, input string) *model.Response {
 		return &model.Response{Content: model.ResponseContent{
-			model.ToolCallContent{ToolCallID: id, ToolName: name, Input: input},
+			demoToolCall(id, name, input),
 		}, FinishReason: model.FinishReasonToolCalls}
 	}
 	const callID, replyID = "demo-calendar-tool", "demo-calendar-reply"

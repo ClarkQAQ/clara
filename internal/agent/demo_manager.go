@@ -10,7 +10,7 @@ import (
 
 func demoManagement(call model.Call) (*model.Response, bool) {
 	resident := false
-	for _, t := range call.Tools {
+	for _, t := range call.ScriptTools {
 		if t.GetName() == "manage_conversations" {
 			resident = true
 		}
@@ -43,7 +43,7 @@ func demoManagement(call model.Call) (*model.Response, bool) {
 	}
 	invoke := func(id, name string, in any) (*model.Response, bool) {
 		raw, _ := json.Marshal(in)
-		return &model.Response{Content: model.ResponseContent{model.ToolCallContent{ToolCallID: id, ToolName: name, Input: string(raw)}}, FinishReason: model.FinishReasonToolCalls}, true
+		return &model.Response{Content: model.ResponseContent{demoToolCall(id, name, string(raw))}, FinishReason: model.FinishReasonToolCalls}, true
 	}
 	reply := func(text string) (*model.Response, bool) {
 		if _, sent := results["demo-manager-reply"]; sent {
@@ -90,9 +90,7 @@ func demoManagement(call model.Call) (*model.Response, bool) {
 		if result, ok := results["demo-manager-tool"]; ok {
 			return reply("Management operation receipt: " + result)
 		}
-		return &model.Response{Content: model.ResponseContent{model.ToolCallContent{
-			ToolCallID: "demo-manager-tool", ToolName: "manage_conversations", Input: input,
-		}}, FinishReason: model.FinishReasonToolCalls}, true
+		return &model.Response{Content: model.ResponseContent{demoToolCall("demo-manager-tool", "manage_conversations", input)}, FinishReason: model.FinishReasonToolCalls}, true
 	}
 	if !strings.HasPrefix(body, "DELEGATION_TEST") {
 		return nil, false

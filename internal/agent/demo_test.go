@@ -13,6 +13,28 @@ import (
 	"clara/pkg/model"
 )
 
+func TestDemoGeneratesScriptCallsOnlyWithTools(t *testing.T) {
+	call := model.Call{Prompt: model.Prompt{model.NewUserMessage("PLAN_TEST")}}
+	reply, err := (Demo{}).Generate(t.Context(), call)
+	if err != nil || len(reply.Content.ToolCalls()) != 0 {
+		t.Fatalf("tool-free reply = %+v, err = %v", reply, err)
+	}
+	call.Tools = []model.Tool{model.FunctionTool{Name: "codemode"}}
+	call.ScriptTools = []model.Tool{model.FunctionTool{Name: "list"}, model.FunctionTool{Name: "stat"}}
+	reply, err = (Demo{}).Generate(t.Context(), call)
+	if err != nil || len(reply.Content.ToolCalls()) != 2 {
+		t.Fatalf("plan reply = %+v, err = %v", reply, err)
+	}
+	for i, action := range reply.Content.ToolCalls() {
+		var input struct{ Code string }
+		name := call.ScriptTools[i].GetName()
+		if action.ToolName != "codemode" || json.Unmarshal([]byte(action.Input), &input) != nil ||
+			!strings.Contains(input.Code, `tools["`+name+`"]`) {
+			t.Errorf("expected a script for %s, got %+v", name, action)
+		}
+	}
+}
+
 func TestDemoHTMLFile(t *testing.T) {
 	ctx := t.Context()
 	s := testService(t)
@@ -93,8 +115,9 @@ func TestDemoInteractiveReplies(t *testing.T) {
 func TestDemoHTMLStream(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		call := model.Call{
-			Prompt: model.Prompt{model.NewUserMessage("HTML_TEST")},
-			Tools:  []model.Tool{model.FunctionTool{Name: questionToolName}},
+			Prompt:      model.Prompt{model.NewUserMessage("HTML_TEST")},
+			Tools:       []model.Tool{model.FunctionTool{Name: "codemode"}},
+			ScriptTools: []model.Tool{model.FunctionTool{Name: questionToolName}},
 		}
 		stream, err := (Demo{}).Stream(t.Context(), call)
 		if err != nil {

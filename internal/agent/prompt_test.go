@@ -58,8 +58,28 @@ func promptLayerText(call model.Call, role model.MessageRole) string {
 	return text.String()
 }
 
+func availableTools(call model.Call) []model.Tool {
+	if call.ScriptTools != nil {
+		return call.ScriptTools
+	}
+	return call.Tools
+}
+
 func promptTool(call model.Call, name string) bool {
-	return slices.ContainsFunc(call.Tools, func(tool model.Tool) bool { return tool.GetName() == name })
+	return slices.ContainsFunc(availableTools(call), func(tool model.Tool) bool { return tool.GetName() == name })
+}
+
+func checkDirectTools(t *testing.T, call model.Call, want ...string) {
+	t.Helper()
+	got := make([]string, len(call.Tools))
+	for i, item := range call.Tools {
+		got[i] = item.GetName()
+	}
+	slices.Sort(got)
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Errorf("direct tools = %v, want %v", got, want)
+	}
 }
 
 func requirePromptText(t *testing.T, layer string, texts ...string) {

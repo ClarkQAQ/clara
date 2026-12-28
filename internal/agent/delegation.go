@@ -506,7 +506,7 @@ func recoverDispatches(ctx context.Context, reader *ent.Client, run string, stat
 	for _, item := range state.Staged {
 		for _, part := range item.Content {
 			call, ok := model.AsMessagePart[model.ToolCallPart](part)
-			if !ok || call.ProviderExecuted || call.ToolName != "manage_conversations" {
+			if !ok || call.ProviderExecuted || call.ToolName != "manage_conversations" && managementActionName(call.ToolName) == "" {
 				continue
 			}
 			if state.savedToolResult(call.ToolCallID).Output != nil {
@@ -515,6 +515,9 @@ func recoverDispatches(ctx context.Context, reader *ent.Client, run string, stat
 			var in manageInput
 			if json.Unmarshal([]byte(call.Input), &in) != nil {
 				continue
+			}
+			if action := managementActionName(call.ToolName); action != "" {
+				in.Action = action
 			}
 			switch in.Action {
 			case "report", "reviews":
