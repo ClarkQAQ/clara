@@ -127,10 +127,10 @@ func (s *Server) GetToolCallDetails(ctx context.Context, req *connect.Request[v1
 	if err != nil {
 		return nil, err
 	}
-	input, output, err := s.Agents.ToolCallDetails(ctx, account.ID, req.Msg.Id, req.Msg.CallSequence)
+	input, output, more, err := s.Agents.ToolCallPage(ctx, account.ID, req.Msg.Id, req.Msg.CallSequence, req.Msg.Offset)
 	return response(&v1.GetToolCallDetailsResponse{
 		Input: input.Detail, Output: output.Detail, Status: output.Status,
-		InputTruncated: input.Clipped, OutputTruncated: output.Clipped,
+		InputTruncated: input.Clipped, OutputTruncated: output.Clipped, NextOffset: output.Offset, HasMore: more, Incomplete: output.Incomplete,
 	}, s.rpcError(ctx, err))
 }
 

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 	"unicode/utf8"
@@ -327,6 +328,9 @@ func (s *Service) begin(ctx context.Context, j job) (*checkpoint, error) {
 			state.Temporary, state.TemporaryPersonalization = true, chat.TemporaryPersonalization
 		}
 		if current.State == run.StateRunning {
+			if err := s.settleOpenActivities(ctx, tx, j, state); err != nil {
+				return err
+			}
 			if j.kind == "ordinary" && current.WakeAt == 0 {
 				if err := s.recoverTeam(ctx, tx, j, state); err != nil {
 					return err
@@ -1174,7 +1178,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				_ = s.emitRunning(ctx, j, kind, "")
 			},
 			Event: func(ctx context.Context, e tool.TaskEvent) error {
-				if !details {
+				if !details && e.ScriptID == "" {
 					return nil
 				}
 				return s.emitRunning(ctx, j, "team", promptJSON(e))
@@ -1219,7 +1223,12 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 	if effort != "" {
 		options.ReasoningEffort = model.ReasoningEffortOption(model.ReasoningEffort(effort))
 	}
-	toolCalls := make(map[string]int64)
+	var toolCalls sync.Map
+	sequenceFor := func(id string) int64 {
+		value, _ := toolCalls.Load(id)
+		sequence, _ := value.(int64)
+		return sequence
+	}
 	progressSaved := false
 	var reasoning *relay.ReasoningCapture
 	var stepNumber int
@@ -1500,7 +1509,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				messages = redactImageReasoning(messages, 0)
 			}
 			state.Staged, state.Results, state.Effects = messages, make(map[string]model.Message), make(map[string]bool)
-			clear(toolCalls)
+			toolCalls.Clear()
 			var progress string
 			if details {
 				stopPreview()
@@ -1546,19 +1555,23 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				return nil
 			})
 		},
+		OnToolOutput: func(id string, offset int64, chunk string) error {
+			sequence := sequenceFor(id)
+			if sequence == 0 {
+				return nil
+			}
+			return s.emitRunning(context.WithoutCancel(ctx), j, "tool.output", promptJSON(ToolActivity{Call: sequence, Offset: offset, Delta: chunk}))
+		},
 		OnToolCall: func(call model.ToolCallContent) error {
 			if call.ToolName == faceExpressionToolName || call.ToolName == skipReplyToolName {
 				return nil
 			}
-			if !details {
-				return s.emitRunning(ctx, j, "tool", call.ToolName)
-			}
-			if tool.IsQuestion(call.ToolName) {
+			if j.tick != nil || tool.IsQuestion(call.ToolName) {
 				return nil
 			}
 			sequence, err := s.recordToolCall(ctx, j, call)
 			if err == nil {
-				toolCalls[call.ToolCallID] = sequence
+				toolCalls.Store(call.ToolCallID, sequence)
 			}
 			return err
 		},
@@ -1628,7 +1641,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			saved := model.ToolResultPart{ToolCallID: result.ToolCallID, Output: result.Result, ClientMetadata: result.ClientMetadata}
 			state.saveToolResult(saved)
 			if desktops.Failure().Reason == device.DesktopOutcomeUnknown {
-				return s.recordDesktopInterruption(ctx, j, state, toolCalls[result.ToolCallID], result, stepUsage)
+				return s.recordDesktopInterruption(ctx, j, state, sequenceFor(result.ToolCallID), result, stepUsage)
 			}
 			if j.tick != nil {
 				if err := s.checkTickTools(ctx, j, stepUsage, false); err != nil {
@@ -1643,7 +1656,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 					state.Complete, state.Final = true, ""
 				}
 			}
-			if sequence := toolCalls[result.ToolCallID]; details && sequence != 0 {
+			if sequence := sequenceFor(result.ToolCallID); sequence != 0 {
 				return s.DB.Write(ctx, func(tx *ent.Tx) error {
 					if err := writeCheckpoint(ctx, s.DB, tx, j, state); err != nil {
 						return err

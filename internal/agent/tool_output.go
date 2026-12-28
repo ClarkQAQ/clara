@@ -68,5 +68,5 @@ func (s *Service) attachmentDetails(ctx context.Context, tx *ent.Tx, conversatio
 	if err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("\n%s (%d bytes). Read the complete list with read_output {\"ref\":%q,\"offset\":0}.", label, len(text), ref), nil
+	return fmt.Sprintf("\n%s (%d bytes). In codemode, use return await tools.read_output({\"ref\":%q,\"offset\":0}) to read the complete list.", label, len(text), ref), nil
 }

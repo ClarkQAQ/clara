@@ -218,6 +218,47 @@ func TestTimelineUsesSendRootTurnAcrossPageBoundary(t *testing.T) {
 	})
 }
 
+func TestPersonalTimelineKeepsDeliveriesInMessageOrder(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, database *store.Store) {
+		ctx := t.Context()
+		billingfixture.Enable(t, database, 0)
+		owner := seedServerAccount(t, ctx, database, "delivery@example.test", false)
+		agents := agent.New(database, nil, nil, nil, 1, slog.Default())
+		app := Server{Auth: auth.Service{DB: database}, Agents: agents, Log: slog.Default()}
+		chat, err := agents.Clara.Ensure(ctx, owner.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		const turn = "personal-delivery"
+		if err := testRun(database.Run, chat, turn, run.StateCompleted, 10, 1).SetFinishedAt(20).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		for i, role := range []string{"user", "assistant", "user", "assistant"} {
+			key := fmt.Sprintf("message-%d", i)
+			if err := database.Message.Create().SetConversationID(chat.ID).SetTurnID(turn).SetKey(key).
+				SetRole(role).SetBody(key).SetCreatedAt(10 + int64(i)).Exec(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if err := database.Event.Create().SetConversationID(chat.ID).SetTurnID(turn).
+				SetKind("message").SetBody(key).SetCreatedAt(10 + int64(i)).Exec(ctx); err != nil {
+				t.Fatal(err)
+			}
+		}
+		page, err := app.getTimeline(ctx, owner.ID, &v1.GetTimelineRequest{Id: chat.ID}, &claraTimeline{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(page.Messages) != 4 || len(page.Turns) != 1 || len(page.Process) != 0 {
+			t.Fatalf("personal deliveries should appear only as messages: %v", page)
+		}
+		for i, msg := range page.Messages {
+			if msg.Id != fmt.Sprintf("message-%d", i) {
+				t.Fatalf("unexpected delivery order: %v", page.Messages)
+			}
+		}
+	})
+}
+
 func TestTimelineSteeringOrderAcrossPages(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, database *store.Store) {
 		ctx := t.Context()

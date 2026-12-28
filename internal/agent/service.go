@@ -1088,7 +1088,11 @@ func (s *Service) emitRunning(ctx context.Context, j job, kind, body string) err
 		if _, err := s.DB.LockConversation(ctx, tx, j.conversation); err != nil {
 			return ent.MaskNotFound(err)
 		}
-		running, err := tx.Run.Query().Where(run.IDEQ(j.turn), run.ConversationIDEQ(j.conversation), run.StateEQ(run.StateRunning)).Exist(ctx)
+		states := run.StateEQ(run.StateRunning)
+		if kind == "tool.output" {
+			states = run.StateIn(run.StateRunning, run.StateStopping)
+		}
+		running, err := tx.Run.Query().Where(run.IDEQ(j.turn), run.ConversationIDEQ(j.conversation), states).Exist(ctx)
 		if err != nil || !running {
 			return err
 		}

@@ -430,7 +430,7 @@ func timelineProcess(ctx context.Context, tx *ent.Tx, id string, turns []*ent.Ru
 		}
 		result = append(result, turn)
 	}
-	kinds := event.KindIn("tool", "tool.call", "tool.result", "resume", "question", "question.async", "question.answered",
+	kinds := event.KindIn("tool", "tool.call", "tool.output", "tool.result", "resume", "question", "question.async", "question.answered",
 		"question.canceled", "step", "step.text", "progress", "task", "task.wait", "task.wait_end", "team", "runtime", "plan", "channel.interrupted", "channel.retry", "channel.confirmed",
 		"model.start", "model.end", agent.ModelRetryEvent, agent.ModelRetryEndEvent, agent.ModelPartialEvent, "reasoning.summary", "reasoning.text")
 	if turns[0].Kind == run.KindOrdinary {
@@ -453,7 +453,7 @@ func timelineProcess(ctx context.Context, tx *ent.Tx, id string, turns []*ent.Ru
 		}
 		if row.Kind == "message" {
 			if row.Body != "" {
-				process = append(process, &v1.Event{Sequence: row.ID, TurnId: row.TurnID, Kind: "steer", Text: row.Body})
+				process = append(process, &v1.Event{Sequence: row.ID, TurnId: row.TurnID, Kind: "steer", Text: row.Body, CreatedAt: row.CreatedAt})
 			}
 			continue
 		}

@@ -28,8 +28,8 @@ func TestStoppedAndFailedTurnsKeepToolDetails(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			const input = `{"cmd":"exit 1"}`
-			call, err := s.recordToolCall(ctx, j, model.ToolCallContent{ToolName: "exec_command", Input: input})
+			const input = `{"command":"exit 1"}`
+			call, err := s.recordToolCall(ctx, j, model.ToolCallContent{ToolName: "bash", Input: input})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -61,7 +61,7 @@ func TestStoppedAndFailedTurnsKeepToolDetails(t *testing.T) {
 				t.Fatalf("unexpected terminal time: %q [%d, %d]", current.State, started.CreatedAt, current.FinishedAt)
 			}
 			args, result, err := s.ToolCallDetails(ctx, "one", chat.ID, call)
-			if err != nil || args.Detail != input || result.Status != "failed" || result.Detail != "\u547d\u4ee4\u51fa\u9519" {
+			if err != nil || args.Category != "shell" || args.Label != "exit 1" || args.Detail != input || result.Status != "failed" || result.Detail != "\u547d\u4ee4\u51fa\u9519" {
 				t.Fatalf("unexpected tool details: %+v %+v %v", args, result, err)
 			}
 		})

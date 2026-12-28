@@ -55,7 +55,7 @@ func TestLongAttachmentListContinuesAfterRetry(t *testing.T) {
 		t.Fatal(err)
 	}
 	retry, err := s.attachmentDetails(ctx, nil, chat.ID, "Attachment paths", full)
-	if err != nil || retry != delivered || !strings.Contains(retry, "read_output") {
+	if err != nil || retry != delivered || !strings.Contains(retry, "return await tools.read_output(") {
 		t.Fatalf("manifest after retry: %.200s, %v", retry, err)
 	}
 	ref, err := s.DB.ToolOutput.Query().OnlyID(ctx)

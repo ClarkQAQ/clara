@@ -12,6 +12,7 @@ import (
 	"clara/ent/cloud/message"
 	"clara/ent/cloud/messagefeedback"
 	"clara/ent/cloud/messagefeedbacksnapshotitem"
+	"clara/ent/cloud/tooloutput"
 	store "clara/internal/store/cloud"
 	entsql "entgo.io/ent/dialect/sql"
 )
@@ -172,6 +173,16 @@ func captureFeedbackSnapshot(ctx context.Context, tx *ent.Tx, feedback int64, ta
 			if json.Unmarshal([]byte(row.Body), &result) != nil || result.Call == 0 {
 				continue
 			}
+			if result.OutputRef != "" {
+				output, err := tx.ToolOutput.Query().Where(tooloutput.IDEQ(result.OutputRef), tooloutput.ConversationIDEQ(target.ConversationID)).Only(store.WithoutDebugLogging(ctx))
+				if ent.IsNotFound(err) {
+					result.Incomplete = true
+				} else if err != nil {
+					return err
+				} else {
+					result.Detail = string(output.Content)
+				}
+			}
 			if results[row.TurnID] == nil {
 				results[row.TurnID] = make(map[int64]ToolActivity)
 			}
@@ -256,8 +267,12 @@ func feedbackToolSnapshot(row *ent.Event, result ToolActivity) feedbackSnapshotT
 	if status == "" {
 		status = call.Status
 	}
+	// Keep the existing feedback preview size independent of command history.
+	const previewBytes = 16 << 10
+	input, inputClipped := clipActivity(call.Detail, previewBytes)
+	output, outputClipped := clipActivity(result.Detail, previewBytes)
 	return feedbackSnapshotTool{
 		Name: call.Name, Category: call.Category, Label: call.Label, Status: status,
-		Input: call.Detail, Output: result.Detail, InputTruncated: call.Clipped, OutputTruncated: result.Clipped,
+		Input: input, Output: output, InputTruncated: call.Clipped || inputClipped, OutputTruncated: result.Clipped || outputClipped || result.Incomplete,
 	}
 }

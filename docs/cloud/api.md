@@ -85,6 +85,12 @@ Read `process` on the `GetTimeline` or `GetClaraTimeline` page containing the ne
 
 Place `model_change` after `after_message_sequence` (zero goes first). Preserve event order for ties. At a branch, inherited changes go above the divider and local ones below it. Compare `previous` and `current` by alias and runtime mode, falling back to reasoning effort for an empty mode.
 
+A timeline section starts after visible assistant text or a delivered message. Keep the message outside its section's disclosure. Use `steer` in ordinary conversations and `delivery` in personal conversations to place the corresponding message batch. A pending queue item has no delivered position yet.
+
+- Order events by sequence. `created_at` is in Unix milliseconds. Match a result to the call at `tool.call_sequence`. Resolve nested calls using the enclosing `parent_call_id` and `script_id`. A resumed script may acquire a new call ID while retaining the same script ID. A missing parent on an old event does not imply a relationship.
+- `tool.output` carries a UTF-8 `delta` at a byte `offset` for one call. Deduplicate repeated events after reconnect. A completed result replaces those provisional events with a durable reference. `output_bytes` reports the captured length. An exit code and capture completeness are independent.
+- Fetch `GetToolCallDetails` with the conversation ID and call sequence. Start at offset zero and concatenate output pages until `has_more` is false, passing `next_offset` unchanged. The first page includes the input. The server uses the configured tool output byte budget per page and ends on a UTF-8 boundary. The ten-line Web preview is independent of that budget. An `incomplete` capture or an older truncated result can still be inspected. Do not repeat the tool to fill it.
+
 ## Library transfers
 
 Use the returned `libfile_` ID for files and folders in selectors, URLs and transfers. `PagesService` creates documents with a parent folder ID and uses page IDs thereafter. `WatchPage` presence includes the effective role. The text limit includes front matter. See [collaborative editing](collaboration.md).

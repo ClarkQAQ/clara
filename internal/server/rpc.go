@@ -245,7 +245,7 @@ func asKnowledgeReferences(references []agent.KnowledgeReference) []*v1.Knowledg
 }
 
 func asEvent(value *ent.Event) *v1.Event {
-	event := &v1.Event{Sequence: value.ID, TurnId: value.TurnID, Kind: value.Kind, Text: value.Body}
+	event := &v1.Event{Sequence: value.ID, CreatedAt: value.CreatedAt, TurnId: value.TurnID, Kind: value.Kind, Text: value.Body}
 	if prompt := agent.QuestionMessage(value); prompt != nil {
 		event.QuestionMessage = asMessage(prompt)
 	}
@@ -263,7 +263,7 @@ func asEvent(value *ent.Event) *v1.Event {
 			}
 		}
 	}
-	if value.Kind == "tool.call" || value.Kind == "tool.result" {
+	if value.Kind == "tool.call" || value.Kind == "tool.result" || value.Kind == "tool.output" {
 		event.Text = ""
 		var activity agent.ToolActivity
 		if json.Unmarshal([]byte(value.Body), &activity) == nil {
@@ -271,7 +271,8 @@ func asEvent(value *ent.Event) *v1.Event {
 				activity.Call = value.ID
 			}
 			event.Tool = &v1.ToolActivity{CallSequence: activity.Call, Name: activity.Name, Category: activity.Category,
-				Label: activity.Label, Status: activity.Status}
+				Label: activity.Label, Status: activity.Status, CallId: activity.CallID, ParentCallId: activity.ParentCallID,
+				ScriptId: activity.ScriptID, Preview: activity.Preview, Offset: activity.Offset, Delta: activity.Delta, Incomplete: activity.Incomplete, Group: activity.Group, OutputBytes: activity.OutputBytes, ExitCode: activity.ExitCode}
 		}
 	}
 	return event

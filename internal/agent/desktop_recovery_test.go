@@ -54,7 +54,7 @@ func desktopSocket(t *testing.T, s *Service, login *ent.Session) *websocket.Conn
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { conn.CloseNow(); <-done })
-	if err := wsjson.Write(ctx, conn, appwire.DesktopHello{OutputChunks: true, Home: "/home/work", Shell: "sh"}); err != nil {
+	if err := wsjson.Write(ctx, conn, appwire.DesktopHello{Terminals: true, OutputChunks: true, Home: "/home/work", Shell: "sh"}); err != nil {
 		t.Fatal(err)
 	}
 	var state appwire.DesktopRequest
@@ -81,12 +81,13 @@ func desktopJob(t *testing.T, s *Service, persistent bool) job {
 			t.Fatal(err)
 		}
 	}
+	s.DB.Conversation.UpdateOneID(chat.ID).SetCwd("device://" + desktopFixtureID + "/home/work").ExecX(t.Context())
 	submitTest(t, s, chat.ID, "write on the device", "steer")
 	return nextJob(t, s, chat.ID)
 }
 
 func desktopCall(t *testing.T) model.StreamResponse {
-	return knowledgeFixtureCall(t, "exec_command", map[string]any{"cmd": "echo once >> log", "workdir": "device://" + desktopFixtureID + "/home/work"})
+	return knowledgeFixtureCall(t, "bash", map[string]any{"command": "echo once >> log"})
 }
 
 func TestDesktopPersistentWait(t *testing.T) {
@@ -243,8 +244,11 @@ func TestDesktopUnknownPreservesEvidence(t *testing.T) {
 				t.Fatalf("lost uncertainty %+v %v", row, detail)
 			}
 			if mode == "disconnect" {
-				body := s.DB.Event.Query().Where(event.TurnIDEQ(j.turn), event.KindEQ("tool.result")).OnlyX(ctx).Body
-				requirePromptText(t, body, "partial output", device.DesktopOutcomeUnknown)
+				seq := s.DB.Event.Query().Where(event.TurnIDEQ(j.turn), event.KindEQ("tool.call")).OnlyIDX(ctx)
+				_, out, more, err := s.ToolCallPage(ctx, j.account, j.conversation, seq, 0)
+				if err != nil || more || !out.Incomplete || out.Detail != "partial output" || !strings.Contains(out.Preview, device.DesktopOutcomeUnknown) {
+					t.Fatalf("lost partial command evidence: %+v, %v", out, err)
+				}
 			}
 			desktopSocket(t, s, login)
 			if err := s.run(ctx, j); err != nil || len(language.calls) != 1 {
@@ -321,6 +325,7 @@ func TestDesktopFileDispatchEvidence(t *testing.T) {
 
 func TestDesktopHeartbeatUnknownRequiresConfirmation(t *testing.T) {
 	s, chat, at := testAgentTickOwner(t)
+	s.DB.Conversation.UpdateOneID(chat.ID).SetCwd("device://" + desktopFixtureID + "/home/work").ExecX(t.Context())
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	login := offlineDesktop(t, s)
@@ -369,7 +374,8 @@ func TestDesktopHeartbeatRecoveryKeepsUnknownOutcome(t *testing.T) {
 }
 
 func TestDesktopHeartbeatAcknowledgementClearsMarker(t *testing.T) {
-	s, _, at := testAgentTickOwner(t)
+	s, chat, at := testAgentTickOwner(t)
+	s.DB.Conversation.UpdateOneID(chat.ID).SetCwd("device://" + desktopFixtureID + "/home/work").ExecX(t.Context())
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	login := offlineDesktop(t, s)

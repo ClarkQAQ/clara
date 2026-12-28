@@ -232,6 +232,9 @@ func (s *Service) finishStoppedTurn(ctx context.Context, tx *ent.Tx, j job, curr
 	if err := recoverStoppedQuestions(ctx, tx.Client(), j.turn, state); err != nil {
 		return err
 	}
+	if err := s.settleOpenActivities(ctx, tx, j, state); err != nil {
+		return err
+	}
 	previous := *state
 	status, detail := string(run.StateStopped), ""
 	if state.recoverPending() {
