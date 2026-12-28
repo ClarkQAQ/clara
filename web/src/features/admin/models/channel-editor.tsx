@@ -10,27 +10,33 @@ import { CredentialLine, type CredentialDraft } from '../../../shared/ui/forms/c
 import { EditDialog } from '../../../shared/ui/forms/edit-dialog'
 import { field } from '../../../shared/ui/forms/form-data'
 import { usePanel } from '../../../shared/ui/forms/panels'
-import { SettingsDisclosure, SettingsGroup } from '../../../shared/ui/forms/settings-components'
+import { SettingsDisclosure, SettingsGroup, StatusLabel } from '../../../shared/ui/forms/settings-components'
 import { DownloadIcon, PlusIcon, TrashIcon } from '../../../shared/ui/openai-icons'
 import { TooltipButton } from '../../../shared/ui/tooltip'
-import { channelCredentials, channelModels } from './admin-channel-values'
+import { channelCredentials, channelModels, needsCodexLogin, type ChannelKeyDraft } from './admin-channel-values'
 import { ChannelModelPicker } from './channel-model-picker'
+import { codexKind, CodexLoginDialog, discardCodexLogin, useCodexLoginCleanup } from './codex-login'
 import { channelModelLimit, pageSize, rowID } from './routing-options'
 
 export const protocols=[['responses','Responses'],['completions','Chat Completions']] as const
 const protocolOptions=protocols.map(([value,label])=>({value,label}))
 
 export function ChannelEditor({value, close, refresh}: {value?: ModelChannel; close: () => void; refresh: () => Promise<void>}) {
-  const [keys, setKeys] = useState<(CredentialDraft & {row: string; id: string; hasSecret: boolean})[]>(() =>
-    (value?.keys ?? []).map(key => ({row: rowID(), id: key.id, name: key.name, enabled: key.enabled, stored: true, hasSecret: key.hasSecret})))
+  const [kind, setKind] = useState(value?.kind ?? '')
+  const codex = kind === codexKind
+  const [keys, setKeys] = useState<ChannelKeyDraft[]>(() =>
+    (value?.keys ?? []).map(({id, name, enabled, hasSecret, accountId, reauthRequired}) =>
+      ({row: rowID(), id, name, enabled, stored: true, hasSecret, accountId, reauthRequired})))
+  const [authorizing, setAuthorizing] = useState<ChannelKeyDraft | 'new'>()
+  const drafts = useRef(new Set<string>())
   const [headers, setHeaders] = useState<(CredentialDraft & {row: string})[]>(() =>
     (value?.headers ?? []).map(header => ({row: rowID(), name: header.name, stored: true})))
   const [parameters, setParameters] = useState(!value?.hasParameters)
-  const needsValues = value && (value.keys.some(key => key.hasSecret) || value.headers.length > 0)
+  const needsValues = value && ((!codex && value.keys.some(key => key.hasSecret)) || value.headers.length > 0)
   const credentials = usePanel(async signal => {
     if (!needsValues) return
     const stored = await api.revealModelChannelValues({channelId: value.id}, {signal})
-    if (value.keys.some(key => key.hasSecret && !Object.hasOwn(stored.keys, key.id)) ||
+    if ((!codex && value.keys.some(key => key.hasSecret && !Object.hasOwn(stored.keys, key.id))) ||
         value.headers.some(header => !Object.hasOwn(stored.headers, header.name))) {
       throw new DisplayError(() => t('admin.channel.missingCredentials'))
     }
@@ -54,6 +60,17 @@ export function ChannelEditor({value, close, refresh}: {value?: ModelChannel; cl
   const [loading, setLoading] = useState(false)
   const pending = useRef<AbortController>(null)
   useEffect(() => () => pending.current?.abort(), [])
+  useCodexLoginCleanup(() => drafts.current.forEach(discardCodexLogin))
+
+  function discardKey(key: ChannelKeyDraft) {
+    if (key.oauthDraft && drafts.current.delete(key.oauthDraft)) discardCodexLogin(key.oauthDraft)
+  }
+
+  function changeKey(key: ChannelKeyDraft, change?: Partial<ChannelKeyDraft>) {
+    invalidateDiscovery()
+    if (!change || change.oauthDraft) discardKey(key)
+    setKeys(change ? keys.map(item => item === key ? {...item, ...change} : item) : keys.filter(item => item !== key))
+  }
 
   function invalidateDiscovery() {
     pending.current?.abort()
@@ -75,7 +92,7 @@ export function ChannelEditor({value, close, refresh}: {value?: ModelChannel; cl
 
   function draft(data: FormData) {
     return {
-      id: value?.id, name: field(data, 'name'), endpoint: field(data, 'endpoint'), enabled: data.has('enabled'),
+      id: value?.id, kind, name: field(data, 'name'), endpoint: field(data, 'endpoint'), enabled: data.has('enabled'),
       ...selection, ...channelCredentials(keys, headers),
       parametersJson: parameters ? field(data, 'parameters') : undefined,
     }
@@ -84,7 +101,7 @@ export function ChannelEditor({value, close, refresh}: {value?: ModelChannel; cl
   async function discover(form: HTMLFormElement | null) {
     if (!form || loading) return
     const channel = draft(new FormData(form))
-    if (!channel.endpoint) {
+    if (!codex && !channel.endpoint) {
       setCatalogError(new DisplayError(() => t('admin.channel.apiRequired')))
       return
     }
@@ -112,39 +129,63 @@ export function ChannelEditor({value, close, refresh}: {value?: ModelChannel; cl
       if (!selectedProtocols.length) throw new DisplayError(() => t('admin.channel.protocolRequired'))
       if (!models.length) throw new DisplayError(() => t('admin.channel.modelRequired'))
       await api.putModelChannel({channel: draft(data)})
+      drafts.current.clear()
       await refresh()
     }}>
       <SettingsGroup className="config-section admin-form-group" title={t('admin.connection')} headingLevel="h3"
         actions={<Switch label={t('admin.channel.enable')} name="enabled" defaultChecked={value?.enabled ?? true} />}>
         <div className="config-grid">
           <label>{t('admin.channel.name')}<input name="name" required maxLength={120} defaultValue={value?.name} /></label>
+          <label>{t('admin.channel.kind')}<select value={kind} disabled={!!value} onChange={event => {
+            keys.forEach(discardKey)
+            setKeys([])
+            setHeaders([])
+            setKind(event.target.value)
+            changeModels(models, ['responses'])
+          }}>
+            <option value="">{t('admin.channel.key')}</option>
+            <option value={codexKind}>{t('admin.codex.subscription')}</option>
+          </select></label>
+        </div>
+        {!codex && <>
           <label>{t('admin.channel.api')}<input name="endpoint" type="url" required defaultValue={value?.endpoint}
             placeholder="https://upstream.example/v1" onChange={invalidateDiscovery} /></label>
-        </div>
-        <ChipSelect label={t('admin.channel.protocol')} options={protocolOptions} value={selectedProtocols} change={next => changeModels(models, next)} />
+          <ChipSelect label={t('admin.channel.protocol')} options={protocolOptions} value={selectedProtocols} change={next => changeModels(models, next)} />
+        </>}
       </SettingsGroup>
       {credentials.error && <div className="panel-actions" role="alert">
         {t('admin.channel.loadError')}<button type="button" className="chip" onClick={() => void credentials.refresh()}>{t('common.retry')}</button>
       </div>}
-      <SettingsGroup className="config-section admin-form-group" title={t('admin.channel.keys', {count: keys.length})} headingLevel="h3" actions={
-        <TooltipButton className="icon" label={t('admin.channel.addKey')} onClick={() => {
+      <SettingsGroup className="config-section admin-form-group" headingLevel="h3"
+        title={codex ? t('admin.codex.accounts', {count: keys.length}) : t('admin.channel.keys', {count: keys.length})} actions={
+        <TooltipButton className="icon" label={codex ? t('admin.codex.authorize') : t('admin.channel.addKey')} onClick={() => {
           invalidateDiscovery()
+          if (codex) return setAuthorizing('new')
           setKeys([...keys, {id: '', name: '', stored: false, hasSecret: false, enabled: true, row: rowID()}])
         }}><PlusIcon /></TooltipButton>
       }>
-        {keys.map(key => <CredentialLine key={key.row} kind="key" draft={key}
+        {keys.map(key => codex ? <div className="credential-line codex-credential" key={key.row}>
+          <input aria-label={t('admin.codex.name')} placeholder={t('admin.codex.name')} required maxLength={120}
+            value={key.name} onChange={event => changeKey(key, {name: event.target.value})} />
+          <div className="credential-value">
+            {needsCodexLogin(key)
+              ? <StatusLabel tone="warning">{t('admin.codex.required')}</StatusLabel>
+              : <StatusLabel tone="success">{t('admin.codex.authorized')}</StatusLabel>}
+            <small>{key.accountId}</small>
+          </div>
+          <div className="credential-actions">
+            <Switch label={t('shared.enable', {label: key.name || key.accountId || ''})} visuallyHiddenLabel checked={key.enabled}
+              onChange={event => changeKey(key, {enabled: event.target.checked})} />
+            <button type="button" className="chip" onClick={() => setAuthorizing(key)}>{t('admin.codex.reauthorize')}</button>
+            <TooltipButton className="icon danger" label={t('shared.removeItem', {label: key.name || key.accountId || ''})}
+              onClick={() => changeKey(key)}><TrashIcon /></TooltipButton>
+          </div>
+        </div> : <CredentialLine key={key.row} kind="key" draft={key}
           storedValue={key.hasSecret ? credentials.data?.keys[key.id] : undefined} status={key.hasSecret ? status : undefined}
-          change={next => {
-            invalidateDiscovery()
-            setKeys(keys.map(item => item === key ? {...item, ...next} : item))
-          }}
-          remove={() => {
-            invalidateDiscovery()
-            setKeys(keys.filter(item => item !== key))
-          }} />)}
+          change={next => changeKey(key, next)} remove={() => changeKey(key)} />)}
         {removedKey && !removedModel && removalNotice}
       </SettingsGroup>
-      <SettingsDisclosure title={t('admin.channel.custom')} open={headers.length > 0 || !!value?.hasParameters || undefined}>
+      <SettingsDisclosure key={kind} title={t('admin.channel.custom')} open={headers.length > 0 || !!value?.hasParameters || undefined}>
         <div className="config-advanced-fields">
           <button type="button" className="chip" onClick={() => {
             invalidateDiscovery()
@@ -166,7 +207,7 @@ export function ChannelEditor({value, close, refresh}: {value?: ModelChannel; cl
       </SettingsDisclosure>
       <SettingsGroup className="config-section admin-form-group" title={t('admin.channel.models', {count: models.length})} headingLevel="h3" actions={
         <button type="button" className="chip" disabled={loading || full} onClick={event => void discover(event.currentTarget.form)}>
-          <DownloadIcon aria-hidden="true" />{loading ? t('admin.channel.fetching') : t('admin.channel.fetchModels')}
+          <DownloadIcon aria-hidden="true" />{loading ? t('admin.channel.fetching') : codex ? t('admin.codex.catalog') : t('admin.channel.fetchModels')}
         </button>
       }>
         {catalogError && <p className="error" role="alert">{catalogError}</p>}
@@ -200,6 +241,16 @@ export function ChannelEditor({value, close, refresh}: {value?: ModelChannel; cl
         </ul>}
       </SettingsGroup>
     </EditDialog>
+    {authorizing && <CodexLoginDialog close={() => setAuthorizing(undefined)} authorized={login => {
+      drafts.current.add(login.draftId)
+      const authorization = {oauthDraft: login.draftId, accountId: login.accountId, reauthRequired: false}
+      if (authorizing === 'new') {
+        setKeys([...keys, {id: '', name: '', stored: false, hasSecret: false, enabled: true, row: rowID(), ...authorization}])
+      } else {
+        changeKey(authorizing, authorization)
+      }
+      setAuthorizing(undefined)
+    }} />}
     {catalog && <ChannelModelPicker catalog={catalog} excluded={models} close={() => setCatalog(undefined)}
       add={selected => {
         if (selected.has(modelId)) setManual('')

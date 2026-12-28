@@ -10,9 +10,22 @@ export function channelModels(models: string[], protocols: string[], overrides: 
   return {models: [...selected], protocols, modelProtocols: {overrides: Object.fromEntries(valid)}}
 }
 
-export function channelCredentials(keys: (CredentialDraft & {id: string})[], headers: CredentialDraft[]) {
+export type ChannelKeyDraft = CredentialDraft & {
+  row: string
+  id: string
+  hasSecret: boolean
+  oauthDraft?: string
+  accountId?: string
+  reauthRequired?: boolean
+}
+
+export function needsCodexLogin(key: Pick<ChannelKeyDraft, 'hasSecret' | 'oauthDraft' | 'reauthRequired'>) {
+  return key.reauthRequired || (!key.hasSecret && !key.oauthDraft)
+}
+
+export function channelCredentials(keys: ChannelKeyDraft[], headers: CredentialDraft[]) {
   return {
-    keys: keys.map(key => ({id: key.id, name: key.name.trim(), enabled: !!key.enabled, secret: key.value})),
+    keys: keys.map(key => ({id: key.id, name: key.name.trim(), enabled: !!key.enabled, secret: key.value, oauthDraft: key.oauthDraft})),
     headers: headers.map(header => ({name: header.name.trim(), value: header.value ?? (header.stored ? undefined : '')})),
   }
 }

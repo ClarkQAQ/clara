@@ -19,22 +19,24 @@ import (
 	ent "clara/ent/cloud"
 	"clara/internal/apperror"
 	"clara/internal/billing"
+	"clara/internal/logging"
 	"clara/internal/requestlog"
 	"clara/pkg/model"
 	corerelay "clara/pkg/model/relay"
 )
 
-const MaxRequestBodyBytes = 32 << 20
+const MaxRequestBodyBytes = corerelay.MaxRequestBodyBytes
 
 type destination struct {
-	candidate            Candidate
-	channelName, keyName string
-	upstream             corerelay.Upstream
-	params               map[string]json.RawMessage
+	candidate                             Candidate
+	channelName, keyName                  string
+	codexAccount, account, alias, session string
+	upstream                              corerelay.Upstream
+	params                                map[string]json.RawMessage
 }
 
 func (d destination) binding() [32]byte {
-	raw, _ := json.Marshal([]any{d.candidate, d.upstream.BaseURL, d.upstream.Protocol, d.upstream.APIKey, d.upstream.Headers, d.params})
+	raw, _ := json.Marshal([]any{d.candidate, d.upstream.BaseURL, d.upstream.Protocol, d.upstream.APIKey, d.codexAccount, d.upstream.Headers, d.params})
 	return sha256.Sum256(raw)
 }
 
@@ -53,20 +55,53 @@ func (s *Service) destination(ctx context.Context, candidate Candidate, family s
 	if !channel.Enabled || !slices.Contains(channel.Models, candidate.Model) {
 		return out, ErrRoute
 	}
-	protocol := channel.Protocols[0]
-	if selected := channel.ModelProtocols[candidate.Model]; selected != "" {
-		protocol = selected
-	} else if slices.Contains(channel.Protocols, family) {
-		protocol = family
-	}
 	keys := enabledKeys(channel, candidate.KeyID)
 	if len(keys) == 0 || (candidate.KeyID == "" && len(channel.Keys) > 0) {
 		return out, ErrUpstreamUnavailable
 	}
 	key, headers := secrets.Keys[candidate.KeyID], upstreamHeaders(secrets)
-	out.upstream = corerelay.Upstream{BaseURL: baseURL(channel.Endpoint), Protocol: corerelay.Protocol(protocol), Model: candidate.Model, APIKey: key, Headers: headers}
+	out.upstream = corerelay.Upstream{BaseURL: baseURL(channel.Endpoint), Protocol: channelProtocol(channel, candidate.Model, family), Model: candidate.Model, APIKey: key, Headers: headers}
+	if channel.Kind == ChannelKindCodex {
+		out.codexAccount = secrets.Codex[candidate.KeyID].AccountID
+		if out.codexAccount == "" {
+			return out, ErrUpstreamUnavailable
+		}
+		out.upstream.BaseURL = s.codexEndpoint()
+	}
 	out.params = secrets.Parameters
 	return out, nil
+}
+
+func channelProtocol(channel Channel, name, family string) corerelay.Protocol {
+	if selected := channel.ModelProtocols[name]; selected != "" {
+		return corerelay.Protocol(selected)
+	}
+	if slices.Contains(channel.Protocols, family) {
+		return corerelay.Protocol(family)
+	}
+	return corerelay.Protocol(channel.Protocols[0])
+}
+
+func (s *Service) preflight(ctx context.Context, order []routeTarget, path, family string, raw []byte, payload map[string]json.RawMessage, previous continuation) error {
+	for _, target := range order {
+		snapshot, err := s.cachedChannel(ctx, target.ChannelID)
+		if err != nil {
+			continue
+		}
+		channel := snapshot.config
+		if !channel.Enabled || !slices.Contains(channel.Models, target.Model) || len(enabledKeys(channel, target.KeyID)) == 0 {
+			continue
+		}
+		protocol := channelProtocol(channel, target.Model, family)
+		if family != string(protocol) && previous.replayable {
+			body := clonePayload(payload)
+			if replay(body, previous) {
+				raw, _ = json.Marshal(body)
+			}
+		}
+		return corerelay.ValidateConversion(path, raw, protocol)
+	}
+	return nil
 }
 
 func upstreamCredentials(channel Channel, secrets credentials) (string, http.Header) {
@@ -101,7 +136,11 @@ func applyHeaders(request *http.Request, headers http.Header) {
 func writeError(w http.ResponseWriter, status int, code, message string) error {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	return json.NewEncoder(w).Encode(map[string]any{"error": map[string]string{"type": "gateway_error", "code": code, "message": message}})
+	kind := "gateway_error"
+	if code == "conversion_error" || code == "invalid_request" || code == "previous_response_not_found" {
+		kind = "invalid_request_error"
+	}
+	return json.NewEncoder(w).Encode(map[string]any{"error": map[string]string{"type": kind, "code": code, "message": message}})
 }
 
 func newRequest(r *http.Request, raw []byte) *http.Request {
@@ -120,8 +159,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 	started := time.Now()
 	startedAt := started.UnixMilli()
 	retryStartedAt, priorFailedMs, finishRequest := beginModelRequest(ctx, startedAt)
-	defer r.Body.Close()
-	raw, readErr := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxRequestBodyBytes))
+	raw, readErr := corerelay.ReadRequestBody(w, r)
 	var err error
 	var payload map[string]json.RawMessage
 	var alias string
@@ -155,6 +193,43 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			price, _ = json.Marshal(current)
 		}
 	}
+	socketOut, _ := w.(*socketWriter)
+	warmup := socketOut != nil && socketOut.warm
+	var order []routeTarget
+	var prevID, invalidCode, invalidMessage string
+	var previous continuation
+	if valid && err == nil && len(value.Candidates) > 0 {
+		order, err = s.targets(ctx, value)
+		if prior := payload["previous_response_id"]; family == "responses" && len(prior) > 0 && string(prior) != "null" {
+			if json.Unmarshal(prior, &prevID) != nil || prevID == "" {
+				invalidCode, invalidMessage = "invalid_request", "Invalid previous_response_id"
+			} else {
+				key := chainKey{account, alias, prevID}
+				var ok bool
+				if socket != nil {
+					previous, ok = socket.get(key)
+				}
+				if !ok {
+					previous, ok = s.chains.get(key)
+				}
+				if !ok {
+					invalidCode, invalidMessage = "previous_response_not_found", "Resumed context is unavailable. Send the complete context again."
+				} else if previous.replayable {
+					items, valid := inputItems(payload["input"])
+					if !valid {
+						invalidCode, invalidMessage = "invalid_request", "Invalid Responses input"
+					} else if check := corerelay.ValidateContinuation(previous.items, items); check != nil {
+						invalidCode, invalidMessage = "invalid_request", check.Error()
+					}
+				}
+			}
+		}
+		if !warmup && invalidCode == "" {
+			if check := s.preflight(ctx, order, r.URL.Path, family, raw, payload, previous); check != nil {
+				invalidCode, invalidMessage = "conversion_error", check.Error()
+			}
+		}
+	}
 	recordAlias := alias
 	if !valid {
 		recordAlias = ""
@@ -163,7 +238,6 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 	if identity, lookupErr := s.DB.AccountProfile(ctx, account); lookupErr == nil {
 		accountName = identity.Label()
 	}
-	socketOut, _ := w.(*socketWriter)
 	omitBodies := ctx.Value(omitRequestBodies{}) != nil
 	var input requestlog.Body
 	switch {
@@ -197,7 +271,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 	var logID int64
 	var bodyLimit int
 	var logErr error
-	if effectivePrice != nil && effectivePrice.positive() && err == nil && len(value.Candidates) > 0 {
+	if !warmup && invalidCode == "" && effectivePrice != nil && effectivePrice.positive() && err == nil && len(order) > 0 {
 		wallet = &billing.Service{DB: s.DB, Currency: effectivePrice.Currency}
 		logID, bodyLimit, logErr = s.logs.StartBilled(ctx, entry, input, !omitBodies, *wallet)
 	} else {
@@ -237,7 +311,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 	}
 	status, state := 500, "failed"
 	var failureCode string
-	var titleResponseDelivered bool
+	var responseDelivered bool
 	var candidateAttempts int
 	var attempts []requestlog.Attempt
 	var usage *requestlog.Usage
@@ -251,9 +325,9 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		finished := time.Now()
 		finishedAt := finished.UnixMilli()
 		finishRequest(finishedAt)
-		// Reading and closing a complete title response can cancel the in-process
-		// request before its log is finalized.
-		if titleRequest && !titleResponseDelivered && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		// Closing a fully delivered in-process response can cancel its context
+		// before its log is finalized.
+		if titleRequest && !responseDelivered && errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			status, state, successful, tps = http.StatusGatewayTimeout, "failed", nil, nil
 			failureCode = "conversation_title_timeout"
 			if len(attempts) == 0 || attempts[len(attempts)-1].Result != "canceled" {
@@ -265,8 +339,11 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 				At: finishedAt, DurationMs: attempt.DurationMs, Status: status,
 				Code: "conversation_title_timeout", Message: "Conversation title generation timed out",
 			})
-		} else if (!titleResponseDelivered && ctx.Err() != nil) || (socketOut != nil && socketOut.err != nil) {
+		} else if (!responseDelivered && ctx.Err() != nil) || (socketOut != nil && socketOut.err != nil) {
 			state, successful, tps = "canceled", nil, nil
+		}
+		if socket != nil && state != "succeeded" && prevID != "" {
+			socket.remove(chainKey{account, alias, prevID})
 		}
 		level := slog.LevelDebug
 		if state == "failed" && status >= 500 {
@@ -303,7 +380,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		}
 		var amount *string
 		if state == "succeeded" {
-			if effectivePrice != nil {
+			if effectivePrice != nil && !warmup {
 				amount = effectivePrice.amount(usage)
 			} else {
 				zero := "0"
@@ -346,7 +423,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			attempts = append(attempts, requestlog.Attempt{Status: code, Result: "failed", Errors: []requestlog.AttemptError{{At: time.Now().UnixMilli(), Status: code, Code: key, Message: message}}})
 		}
 		if err := writeError(w, code, key, message); titleRequest && err == nil {
-			titleResponseDelivered = true
+			responseDelivered = true
 		}
 	}
 	if !valid {
@@ -386,6 +463,10 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		fail(503, "upstream_unavailable", "The model has no configured upstream")
 		return
 	}
+	if invalidCode != "" {
+		fail(400, invalidCode, invalidMessage)
+		return
+	}
 	if wallet != nil && logErr != nil {
 		if errors.Is(logErr, billing.ErrInsufficient) {
 			fail(http.StatusPaymentRequired, "insufficient_credit", "Insufficient quota and balance")
@@ -394,29 +475,12 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		}
 		return
 	}
-	var prevID string
-	var previous continuation
-	if family == "responses" && len(payload["previous_response_id"]) > 0 && string(payload["previous_response_id"]) != "null" {
-		if json.Unmarshal(payload["previous_response_id"], &prevID) != nil || prevID == "" {
-			fail(400, "invalid_request", "Invalid previous_response_id")
+	if warmup {
+		if !socketOut.warmup(socket, account, alias, payload, previous) {
+			fail(400, "invalid_request", "A valid input is required to warm up a response")
 			return
 		}
-		var ok bool
-		key := chainKey{account, alias, prevID}
-		if socket != nil {
-			previous, ok = socket.get(key)
-		}
-		if !ok {
-			previous, ok = s.chains.get(key)
-		}
-		if !ok {
-			fail(400, "previous_response_not_found", "Resumed context is unavailable. Send the complete context again.")
-			return
-		}
-	}
-	order, err := s.targets(ctx, value)
-	if err != nil {
-		fail(503, "catalog_error", "Could not read the model route")
+		status, state = http.StatusOK, "succeeded"
 		return
 	}
 	expectedRevision := value.Revision
@@ -478,10 +542,25 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		if native && family == "responses" && !model.SupportsCodeModeSource(candidate.Model, dest.upstream.BaseURL) && requestsCodeModeSource(payload) {
 			native = false
 		}
+		if dest.codexAccount != "" {
+			dest.account, dest.alias = account, alias
+			dest.session = r.Header.Get("Session-Id")
+			if dest.session == "" {
+				dest.session = r.Header.Get("Session_id")
+			}
+			if socket != nil {
+				dest.session = socket.session
+			} else if dest.session == "" {
+				_ = json.Unmarshal(payload["prompt_cache_key"], &dest.session)
+				if dest.session == "" && internal {
+					dest.session = logging.RunID(ctx)
+				}
+			}
+		}
 		binding := dest.binding()
 		body := clonePayload(payload)
-		if prevID != "" && (!native || binding != previous.binding || !previous.native) {
-			if !previous.replayable || !replay(body, previous) {
+		if prevID != "" && (!native || binding != previous.binding || !previous.native || dest.codexAccount != "") {
+			if !previous.replayable || previous.opaque && binding != previous.binding || !replay(body, previous) {
 				recordError(400, "previous_response_not_found", "The fallback provider could not resume the context")
 				attempt.Status, attempt.Result, attempt.DurationMs = 400, "failed", time.Since(started).Milliseconds()
 				attempts = append(attempts, attempt)
@@ -490,7 +569,21 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 				return
 			}
 		}
+		if !native {
+			check, _ := json.Marshal(body)
+			if err := corerelay.ValidateConversion(r.URL.Path, check, dest.upstream.Protocol); err != nil {
+				fail(400, "conversion_error", err.Error())
+				return
+			}
+		}
 		tap := newAttemptWriter(w, alias)
+		if r.URL.Path == "/v1/responses" {
+			tap.previousID = prevID
+		}
+		tap.chat = family == "completions"
+		if tap.chat {
+			_ = json.Unmarshal(body["n"], &tap.choices)
+		}
 		tap.logLimit = bodyLimit
 		if bodyLimit > 0 && family == "completions" {
 			tap.logCompletion = newChatLogCompletion(bodyLimit)
@@ -498,8 +591,16 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		if bodyLimit > 0 && internal && family == "responses" {
 			tap.privateResponseTools = privateResponseTools
 		}
-		if wallet != nil && family == "completions" && native && streaming {
-			tap.hideBillingUsage = requestBillingUsage(body)
+		if tap.chat && native && streaming {
+			if wallet != nil {
+				tap.hideBillingUsage = requestBillingUsage(body)
+			} else {
+				var options struct {
+					IncludeUsage bool `json:"include_usage"`
+				}
+				_ = json.Unmarshal(body["stream_options"], &options)
+				tap.hideBillingUsage = !options.IncludeUsage
+			}
 		}
 		if internal && family == "responses" {
 			if capture, ok := ctx.Value(reasoningKey{}).(*ReasoningCapture); ok {
@@ -518,7 +619,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			markChunk(now)
 		}
 		tap.reportError = recordError
-		result := s.try(r, body, previous, value, dest, native, titleRequest, skipDefaultInstructions, tap, requestFailure)
+		result := s.try(r, body, value, dest, native, titleRequest, skipDefaultInstructions, tap, requestFailure)
 		privateResponse = privateResponse || tap.privateResponse
 		if titleRequest && ctx.Err() != nil {
 			result.state, result.retry = "canceled", false
@@ -572,13 +673,20 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			}
 			return
 		}
-		if result.retry && tap.committed && !tap.failed && tap.stream() {
+		if result.state == "failed" && tap.committed && !tap.failed && tap.stream() {
 			tap.emitFailure(family)
 		}
 		if !tap.committed && (result.retry || (result.status >= 400 && result.status != tap.status)) {
 			message := "The upstream rejected the model request"
 			if result.retry {
 				message = "The model provider is unavailable"
+			}
+			if errors := attempt.Errors; len(errors) > 0 {
+				switch code := errors[len(errors)-1].Code; code {
+				case "context_length_exceeded", "previous_response_not_found", "content_policy_violation":
+					fail(status, code, describeFailure(status, code).Message)
+					return
+				}
 			}
 			fail(status, "upstream_error", message)
 			return
@@ -587,14 +695,14 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		tap.commit()
 		if tap.writeErr != nil {
 			state, successful, tps = "canceled", nil, nil
-		} else if titleRequest && !tap.stream() {
-			titleResponseDelivered = true
+		} else if titleRequest && !tap.stream() || state == "succeeded" && tap.terminal {
+			responseDelivered = true
 		}
 		if !omitBodies && state == "succeeded" && family == "responses" && tap.responseID != "" && r.URL.Path != "/v1/responses/compact" {
 			key := chainKey{account, alias, tap.responseID}
 			storeFlag := string(body["store"])
 			if socket != nil && storeFlag != "true" {
-				socket.put(key, makeContinuation(body, previous, binding, native, tap.output))
+				socket.put(key, makeContinuation(body, previous, binding, false, tap.output))
 			} else if storeFlag != "false" {
 				s.chains.put(key, makeContinuation(body, previous, binding, native, tap.output))
 			}
@@ -663,9 +771,9 @@ func retryable(status int) bool {
 	return status == 401 || status == 403 || status == 429 || status >= 500
 }
 
-func (s *Service) try(r *http.Request, body map[string]json.RawMessage, previous continuation, value Model, dest destination, native, titleRequest, skipDefaultInstructions bool, out *attemptWriter, requestFailure *failureRequest) attemptResult {
+func (s *Service) try(r *http.Request, body map[string]json.RawMessage, value Model, dest destination, native, titleRequest, skipDefaultInstructions bool, out *attemptWriter, requestFailure *failureRequest) attemptResult {
 	upstream := dest.upstream
-	doer := &attemptClient{client: s.client, upstreamIdle: s.upstreamIdle, dest: dest, cap: value.MaxOutput,
+	doer := &attemptClient{service: s, client: s.client, upstreamIdle: s.upstreamIdle, dest: dest, cap: value.MaxOutput,
 		skipDefaultInstructions: skipDefaultInstructions, reportError: out.reportError, requestFailure: requestFailure}
 	if titleRequest {
 		doer.client, doer.upstreamIdle = s.titleClient, 0
@@ -693,24 +801,17 @@ func (s *Service) try(r *http.Request, body map[string]json.RawMessage, previous
 		}
 		response, err := doer.Do(request)
 		if err != nil {
-			return attemptResult{502, "failed", true}
+			return doer.interrupted()
 		}
 		if r.URL.Path == "/v1/responses/compact" && slices.Contains([]int{404, 405, 501}, response.StatusCode) {
 			response.Body.Close()
-			doer.status, doer.failed = 0, false
 			if requestFailure != nil {
 				requestFailure.reset()
+				requestFailure.record(400, "conversion_error")
 			}
-			if string(body["previous_response_id"]) != "" && string(body["previous_response_id"]) != "null" && (!previous.replayable || !replay(body, previous)) {
-				if requestFailure != nil {
-					requestFailure.record(http.StatusBadRequest, "previous_response_not_found")
-				}
-				writeError(out, 400, "previous_response_not_found", "Send the complete context to compact it")
-				out.finish()
-				return attemptResult{400, "failed", false}
-			}
-			raw, _ := json.Marshal(body)
-			corerelay.Converter{}.ServeHTTP(out, newRequest(r, raw), out.alias, upstream)
+			writeError(out, 400, "conversion_error", "The upstream does not support responses/compact")
+			out.finish()
+			return attemptResult{400, "failed", false}
 		} else {
 			defer response.Body.Close()
 			contentType := response.Header.Get("Content-Type")
@@ -724,7 +825,7 @@ func (s *Service) try(r *http.Request, body map[string]json.RawMessage, previous
 			if response.StatusCode < 200 || response.StatusCode >= 300 {
 				writeError(out, response.StatusCode, "upstream_error", "The upstream rejected the model request")
 			} else if strings.Contains(contentType, "text/event-stream") {
-				if _, err := io.Copy(out, response.Body); err != nil {
+				if err := out.readStream(response.Body); err != nil {
 					doer.failed = true
 				}
 			} else {
@@ -754,14 +855,14 @@ func (s *Service) try(r *http.Request, body map[string]json.RawMessage, previous
 	if status == 0 {
 		status = 200
 	}
-	if r.Context().Err() != nil || out.writeErr != nil {
+	if r.Context().Err() != nil && (!out.terminal || !out.committed) || out.writeErr != nil {
 		return attemptResult{status, "canceled", false}
 	}
 	if doer.failed || out.streamBroken() {
 		if !doer.failed && out.streamBroken() && out.reportError != nil {
 			out.reportError(502, "upstream_stream_interrupted", "The upstream response stream was interrupted")
 		}
-		return attemptResult{502, "failed", true}
+		return doer.interrupted()
 	}
 	if doer.status >= 400 {
 		return attemptResult{doer.status, "failed", retryable(doer.status)}
@@ -773,7 +874,10 @@ func (s *Service) try(r *http.Request, body map[string]json.RawMessage, previous
 				status = 502
 			}
 		}
-		return attemptResult{status, "failed", out.retryStream}
+		if doer.streamFailure.status != 0 {
+			return doer.interrupted()
+		}
+		return attemptResult{status, "failed", out.retryStream && !doer.started}
 	}
 	if status < 200 || status >= 300 {
 		return attemptResult{status, "failed", false}
@@ -781,7 +885,18 @@ func (s *Service) try(r *http.Request, body map[string]json.RawMessage, previous
 	return attemptResult{status, "succeeded", false}
 }
 
+func (c *attemptClient) interrupted() attemptResult {
+	status := c.streamFailure.status
+	if status == 0 {
+		status = http.StatusBadGateway
+	}
+	return attemptResult{status, "failed", !c.started && retryable(status)}
+}
+
 type attemptClient struct {
+	streamFailure           upstreamFailure
+	service                 *Service
+	started                 bool
 	client                  *http.Client
 	upstreamIdle            time.Duration
 	dest                    destination
@@ -819,7 +934,7 @@ func (c *attemptClient) Do(r *http.Request) (*http.Response, error) {
 		}
 		input[key] = value
 	}
-	if c.cap > 0 {
+	if c.cap > 0 && !strings.HasSuffix(r.URL.Path, "/responses/compact") {
 		if c.dest.upstream.Protocol == corerelay.ProtocolResponses {
 			capField(input, "max_output_tokens", c.cap, true)
 		} else {
@@ -840,7 +955,14 @@ func (c *attemptClient) Do(r *http.Request) (*http.Response, error) {
 	request.Header.Del("Content-Length")
 	applyHeaders(request, c.dest.upstream.Headers)
 	ctx, cancel := context.WithCancel(request.Context())
-	response, err := c.client.Do(request.WithContext(ctx))
+	var response *http.Response
+	codex := c.dest.codexAccount != ""
+	aggregate := codex && !strings.HasSuffix(request.URL.Path, "/compact") && string(input["stream"]) != "true"
+	if codex {
+		response, err = c.doCodex(request.WithContext(ctx), input)
+	} else {
+		response, err = c.client.Do(request.WithContext(ctx))
+	}
 	c.failed = err != nil
 	if err != nil {
 		cancel()
@@ -881,6 +1003,24 @@ func (c *attemptClient) Do(r *http.Request) (*http.Response, error) {
 		body.timer = time.AfterFunc(c.upstreamIdle, cancel)
 	}
 	response.Body = body
+	if aggregate && response.StatusCode == http.StatusOK {
+		data, err := corerelay.AggregateResponses(body)
+		_ = body.Close()
+		if err != nil {
+			c.failed = true
+			if c.reportError != nil {
+				if failure := c.streamFailure; failure.status != 0 {
+					c.reportError(failure.status, failure.code, describeFailure(failure.status, failure.code).Message)
+				} else {
+					c.reportError(502, "upstream_stream_interrupted", "Invalid or interrupted Codex response")
+				}
+			}
+			return nil, err
+		}
+		response.Header.Set("Content-Type", "application/json")
+		response.Body = io.NopCloser(bytes.NewReader(data))
+		response.ContentLength = int64(len(data))
+	}
 	return response, nil
 }
 
@@ -930,6 +1070,7 @@ type watchedBody struct {
 	sse      bool
 	buffer   bytes.Buffer
 	finished bool
+	terminal bool
 }
 
 func (b *watchedBody) Read(p []byte) (int, error) {
@@ -976,7 +1117,14 @@ func (b *watchedBody) Read(p []byte) (int, error) {
 }
 
 func (b *watchedBody) observe(raw []byte) {
+	if b.terminal {
+		return
+	}
+	if b.client.dest.codexAccount != "" {
+		b.client.started = true
+	}
 	if bytes.Equal(raw, []byte("[DONE]")) {
+		b.terminal = true
 		b.recordIncompleteCompletion()
 		return
 	}
@@ -997,16 +1145,16 @@ func (b *watchedBody) observe(raw []byte) {
 	if json.Unmarshal(raw, &data) != nil {
 		return
 	}
+	switch data.Type {
+	case "response.completed", "response.incomplete", "response.failed", "response.done", "error":
+		b.terminal = true
+	}
 	usage := parseUsage(data.Usage)
 	if usage == nil {
 		usage = parseUsage(data.Response.Usage)
 	}
 	if usage != nil {
 		b.client.usage = usage
-	}
-	request := b.client.requestFailure
-	if request == nil || request.upstream.code != "" {
-		return
 	}
 	for _, choice := range data.Choices {
 		b.finished = b.finished || choice.FinishReason != ""
@@ -1015,7 +1163,7 @@ func (b *watchedBody) observe(raw []byte) {
 	if data.Type == "response.failed" || data.Response.Status == "failed" {
 		failure = data.Response.Error
 	}
-	if failure == nil && (data.Type == "error" || data.Type == "response.failed") {
+	if failure == nil && (data.Type == "error" || data.Type == "response.failed" || data.Response.Status == "failed") {
 		failure = &upstreamErrorBody{Code: data.Code}
 	}
 	if failure == nil {
@@ -1023,11 +1171,14 @@ func (b *watchedBody) observe(raw []byte) {
 	}
 	var status int
 	_ = json.Unmarshal(data.Status, &status)
-	code := failure.code()
-	if code == "" {
-		code = "upstream_stream_error"
+	b.client.streamFailure = classifyStreamFailure(status, *failure)
+	if request := b.client.requestFailure; request != nil && request.upstream.code == "" {
+		request.upstream = b.client.streamFailure
+		// The SDK distinguishes an explicit HTTP status from an unclassified stream error.
+		if status == 0 && request.upstream.status == http.StatusBadGateway {
+			request.upstream.status = 0
+		}
 	}
-	request.upstream = upstreamFailure{status: status, code: code, kind: failure.Type}
 }
 
 func (b *watchedBody) recordIncompleteCompletion() {

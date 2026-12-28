@@ -16,6 +16,18 @@ import (
 var ErrDiscovery = apperror.New("model_discovery_failed", "Could not fetch upstream models")
 
 func (s *Service) DiscoverModels(ctx context.Context, channel Channel) ([]string, error) {
+	switch channel.Kind {
+	case ChannelKindCodex:
+		// Pi 295ba95e, packages/ai/catalog/providers/openai-codex.ts.
+		return []string{
+			"gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol",
+			"gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-astra", "gpt-6-sol",
+			"gpt-6-luna", "gpt-5.6-luna", "gpt-5.6-sol", "gpt-5.6-terra",
+		}, nil
+	case "":
+	default:
+		return nil, ErrRoute
+	}
 	target, err := endpoint(channel.Endpoint)
 	if err != nil {
 		return nil, err

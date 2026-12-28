@@ -127,9 +127,9 @@ func discoverOIDC(ctx context.Context, item providerConfig, redirectURI string) 
 }
 
 const (
-	oidcPath    = apipath.Prefix + "/oidc/"
-	stateCookie = "clara_oidc_state"
-	oidcTTL     = 5 * time.Minute
+	oidcPath     = apipath.Prefix + "/oidc/"
+	stateCookie  = "clara_oidc_state"
+	OIDCLoginTTL = 5 * time.Minute
 )
 
 var (
@@ -210,7 +210,7 @@ func (o *OIDC) begin(ctx context.Context, item providerConfig, flow attempt) (st
 	}
 	now := time.Now()
 	flow.name, flow.nonce, flow.verifier = item.name, nonce, oauth2.GenerateVerifier()
-	flow.started, flow.expires = now, now.Add(oidcTTL)
+	flow.started, flow.expires = now, now.Add(OIDCLoginTTL)
 	o.mu.Lock()
 	for key, attempt := range o.attempts {
 		if !attempt.expires.After(now) {
@@ -230,7 +230,7 @@ func (o *OIDC) begin(ctx context.Context, item providerConfig, flow attempt) (st
 	case oidcReauth:
 		options = append(options, oauth2.SetAuthURLParam("max_age", "0"), oauth2.SetAuthURLParam("prompt", "login"))
 	}
-	return cfg.AuthCodeURL(state, options...), oidcStateCookie(state, int(oidcTTL/time.Second), flow.origin), nil
+	return cfg.AuthCodeURL(state, options...), oidcStateCookie(state, int(OIDCLoginTTL/time.Second), flow.origin), nil
 }
 
 func oidcStateCookie(value string, maxAge int, origin string) *http.Cookie {

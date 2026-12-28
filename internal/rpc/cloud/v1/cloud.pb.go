@@ -24,7 +24,7 @@ var File_cloud_v1_cloud_proto protoreflect.FileDescriptor
 
 const file_cloud_v1_cloud_proto_rawDesc = "" +
 	"\n" +
-	"\x14cloud/v1/cloud.proto\x12\bcloud.v1\x1a\x1acloud/v1/account_mfa.proto\x1a\x1fcloud/v1/account_security.proto\x1a\x17cloud/v1/accounts.proto\x1a\x1acloud/v1/admin_blobs.proto\x1a\x16cloud/v1/billing.proto\x1a\x17cloud/v1/resident.proto\x1a\x1acloud/v1/preferences.proto\x1a\x1ccloud/v1/conversations.proto\x1a\x17cloud/v1/feedback.proto\x1a\x1bcloud/v1/integrations.proto\x1a\x15cloud/v1/models.proto\x1a\x1ccloud/v1/observability.proto\x1a\x1fcloud/v1/runtime_settings.proto\x1a\x18cloud/v1/workspace.proto2\x86\xa0\x01\n" +
+	"\x14cloud/v1/cloud.proto\x12\bcloud.v1\x1a\x1acloud/v1/account_mfa.proto\x1a\x1fcloud/v1/account_security.proto\x1a\x17cloud/v1/accounts.proto\x1a\x1acloud/v1/admin_blobs.proto\x1a\x16cloud/v1/billing.proto\x1a\x17cloud/v1/resident.proto\x1a\x1acloud/v1/preferences.proto\x1a\x1ccloud/v1/conversations.proto\x1a\x17cloud/v1/feedback.proto\x1a\x1bcloud/v1/integrations.proto\x1a\x15cloud/v1/models.proto\x1a\x1ccloud/v1/observability.proto\x1a\x1fcloud/v1/runtime_settings.proto\x1a\x18cloud/v1/workspace.proto2\xf9\xa1\x01\n" +
 	"\fCloudService\x12S\n" +
 	"\x0eTerminalAction\x12\x1f.cloud.v1.TerminalActionRequest\x1a .cloud.v1.TerminalActionResponse\x12A\n" +
 	"\bGetClara\x12\x19.cloud.v1.GetClaraRequest\x1a\x1a.cloud.v1.GetClaraResponse\x12Y\n" +
@@ -229,7 +229,10 @@ const file_cloud_v1_cloud_proto_rawDesc = "" +
 	"\x18AdminRevokeDesktopDevice\x12).cloud.v1.AdminRevokeDesktopDeviceRequest\x1a\x1f.cloud.v1.RevokeSessionResponse\x12J\n" +
 	"\vEditAccount\x12\x1c.cloud.v1.EditAccountRequest\x1a\x1d.cloud.v1.EditAccountResponse\x12S\n" +
 	"\x0eIssueLoginLink\x12\x1f.cloud.v1.IssueLoginLinkRequest\x1a .cloud.v1.IssueLoginLinkResponse\x12V\n" +
-	"\x0fRedeemLoginLink\x12 .cloud.v1.RedeemLoginLinkRequest\x1a!.cloud.v1.RedeemLoginLinkResponse\x12n\n" +
+	"\x0fRedeemLoginLink\x12 .cloud.v1.RedeemLoginLinkRequest\x1a!.cloud.v1.RedeemLoginLinkResponse\x12I\n" +
+	"\x0fStartCodexLogin\x12 .cloud.v1.StartCodexLoginRequest\x1a\x14.cloud.v1.CodexLogin\x12K\n" +
+	"\x10FinishCodexLogin\x12!.cloud.v1.FinishCodexLoginRequest\x1a\x14.cloud.v1.CodexLogin\x12Y\n" +
+	"\x10CancelCodexLogin\x12!.cloud.v1.CancelCodexLoginRequest\x1a\".cloud.v1.CancelCodexLoginResponse\x12n\n" +
 	"\x17RevealModelChannelValue\x12(.cloud.v1.RevealModelChannelValueRequest\x1a).cloud.v1.RevealModelChannelValueResponse\x12q\n" +
 	"\x18RevealModelChannelValues\x12).cloud.v1.RevealModelChannelValuesRequest\x1a*.cloud.v1.RevealModelChannelValuesResponse\x12w\n" +
 	"\x1aSwitchManagedModelUpstream\x12+.cloud.v1.SwitchManagedModelUpstreamRequest\x1a,.cloud.v1.SwitchManagedModelUpstreamResponse\x12_\n" +
@@ -453,236 +456,241 @@ var file_cloud_v1_cloud_proto_goTypes = []any{
 	(*EditAccountRequest)(nil),                          // 192: cloud.v1.EditAccountRequest
 	(*IssueLoginLinkRequest)(nil),                       // 193: cloud.v1.IssueLoginLinkRequest
 	(*RedeemLoginLinkRequest)(nil),                      // 194: cloud.v1.RedeemLoginLinkRequest
-	(*RevealModelChannelValueRequest)(nil),              // 195: cloud.v1.RevealModelChannelValueRequest
-	(*RevealModelChannelValuesRequest)(nil),             // 196: cloud.v1.RevealModelChannelValuesRequest
-	(*SwitchManagedModelUpstreamRequest)(nil),           // 197: cloud.v1.SwitchManagedModelUpstreamRequest
-	(*ListRoutingOptionsRequest)(nil),                   // 198: cloud.v1.ListRoutingOptionsRequest
-	(*DiscoverChannelModelsRequest)(nil),                // 199: cloud.v1.DiscoverChannelModelsRequest
-	(*DiscoverAudioModelsRequest)(nil),                  // 200: cloud.v1.DiscoverAudioModelsRequest
-	(*DiscoverMCPToolsRequest)(nil),                     // 201: cloud.v1.DiscoverMCPToolsRequest
-	(*ListToolChannelsRequest)(nil),                     // 202: cloud.v1.ListToolChannelsRequest
-	(*PutToolChannelRequest)(nil),                       // 203: cloud.v1.PutToolChannelRequest
-	(*DeleteToolChannelRequest)(nil),                    // 204: cloud.v1.DeleteToolChannelRequest
-	(*ListModelChannelsRequest)(nil),                    // 205: cloud.v1.ListModelChannelsRequest
-	(*PutModelChannelRequest)(nil),                      // 206: cloud.v1.PutModelChannelRequest
-	(*DeleteModelChannelRequest)(nil),                   // 207: cloud.v1.DeleteModelChannelRequest
-	(*ListManagedModelsRequest)(nil),                    // 208: cloud.v1.ListManagedModelsRequest
-	(*PutManagedModelRequest)(nil),                      // 209: cloud.v1.PutManagedModelRequest
-	(*DeleteManagedModelRequest)(nil),                   // 210: cloud.v1.DeleteManagedModelRequest
-	(*GetRequestLogBodyRequest)(nil),                    // 211: cloud.v1.GetRequestLogBodyRequest
-	(*CreateRequestLogExportRequest)(nil),               // 212: cloud.v1.CreateRequestLogExportRequest
-	(*ListRequestLogsRequest)(nil),                      // 213: cloud.v1.ListRequestLogsRequest
-	(*WatchRequestLogsRequest)(nil),                     // 214: cloud.v1.WatchRequestLogsRequest
-	(*ClearRequestLogsRequest)(nil),                     // 215: cloud.v1.ClearRequestLogsRequest
-	(*GetLogRetentionRequest)(nil),                      // 216: cloud.v1.GetLogRetentionRequest
-	(*SetLogRetentionRequest)(nil),                      // 217: cloud.v1.SetLogRetentionRequest
-	(*ExportRequestLogsRequest)(nil),                    // 218: cloud.v1.ExportRequestLogsRequest
-	(*ExportAuditRequest)(nil),                          // 219: cloud.v1.ExportAuditRequest
-	(*GetConversationContextRequest)(nil),               // 220: cloud.v1.GetConversationContextRequest
-	(*TerminalActionResponse)(nil),                      // 221: cloud.v1.TerminalActionResponse
-	(*GetClaraResponse)(nil),                            // 222: cloud.v1.GetClaraResponse
-	(*SendClaraMessageResponse)(nil),                    // 223: cloud.v1.SendClaraMessageResponse
-	(*GetClaraTimelineResponse)(nil),                    // 224: cloud.v1.GetClaraTimelineResponse
-	(*SetClaraMessageReactionResponse)(nil),             // 225: cloud.v1.SetClaraMessageReactionResponse
-	(*WatchClaraResponse)(nil),                          // 226: cloud.v1.WatchClaraResponse
-	(*StopClaraRunResponse)(nil),                        // 227: cloud.v1.StopClaraRunResponse
-	(*RewriteClaraContextResponse)(nil),                 // 228: cloud.v1.RewriteClaraContextResponse
-	(*FoldConversationResponse)(nil),                    // 229: cloud.v1.FoldConversationResponse
-	(*UpdateComposerSettingsResponse)(nil),              // 230: cloud.v1.UpdateComposerSettingsResponse
-	(*GetMessageQueueResponse)(nil),                     // 231: cloud.v1.GetMessageQueueResponse
-	(*UpdateMessageQueueResponse)(nil),                  // 232: cloud.v1.UpdateMessageQueueResponse
-	(*GetPreferencesResponse)(nil),                      // 233: cloud.v1.GetPreferencesResponse
-	(*UpdateChatFolderResponse)(nil),                    // 234: cloud.v1.UpdateChatFolderResponse
-	(*UpdateLocaleResponse)(nil),                        // 235: cloud.v1.UpdateLocaleResponse
-	(*UpdateTimezoneResponse)(nil),                      // 236: cloud.v1.UpdateTimezoneResponse
-	(*UpdateAppearanceResponse)(nil),                    // 237: cloud.v1.UpdateAppearanceResponse
-	(*UpdateSidebarSettingsResponse)(nil),               // 238: cloud.v1.UpdateSidebarSettingsResponse
-	(*GetSidebarResponse)(nil),                          // 239: cloud.v1.GetSidebarResponse
-	(*PutSidebarGroupResponse)(nil),                     // 240: cloud.v1.PutSidebarGroupResponse
-	(*DeleteSidebarGroupResponse)(nil),                  // 241: cloud.v1.DeleteSidebarGroupResponse
-	(*ReorderSidebarResponse)(nil),                      // 242: cloud.v1.ReorderSidebarResponse
-	(*MoveSidebarConversationResponse)(nil),             // 243: cloud.v1.MoveSidebarConversationResponse
-	(*GetAuthMethodsResponse)(nil),                      // 244: cloud.v1.GetAuthMethodsResponse
-	(*GetAccountSecurityResponse)(nil),                  // 245: cloud.v1.GetAccountSecurityResponse
-	(*VerifySecurityPasswordResponse)(nil),              // 246: cloud.v1.VerifySecurityPasswordResponse
-	(*PasskeyOptions)(nil),                              // 247: cloud.v1.PasskeyOptions
-	(*FinishPasskeyRegistrationResponse)(nil),           // 248: cloud.v1.FinishPasskeyRegistrationResponse
-	(*LoginResponse)(nil),                               // 249: cloud.v1.LoginResponse
-	(*FinishPasskeyReauthResponse)(nil),                 // 250: cloud.v1.FinishPasskeyReauthResponse
-	(*RenamePasskeyResponse)(nil),                       // 251: cloud.v1.RenamePasskeyResponse
-	(*RemovePasskeyResponse)(nil),                       // 252: cloud.v1.RemovePasskeyResponse
-	(*BeginEmailChangeResponse)(nil),                    // 253: cloud.v1.BeginEmailChangeResponse
-	(*ConfirmEmailChangeResponse)(nil),                  // 254: cloud.v1.ConfirmEmailChangeResponse
-	(*OIDCAuthorization)(nil),                           // 255: cloud.v1.OIDCAuthorization
-	(*RemoveOIDCIdentityResponse)(nil),                  // 256: cloud.v1.RemoveOIDCIdentityResponse
-	(*ChangePasswordResponse)(nil),                      // 257: cloud.v1.ChangePasswordResponse
-	(*BeginAuthenticatorSetupResponse)(nil),             // 258: cloud.v1.BeginAuthenticatorSetupResponse
-	(*AuthenticatorRecoveryCodesResponse)(nil),          // 259: cloud.v1.AuthenticatorRecoveryCodesResponse
-	(*DisableAuthenticatorResponse)(nil),                // 260: cloud.v1.DisableAuthenticatorResponse
-	(*VerifySessionAuthenticatorResponse)(nil),          // 261: cloud.v1.VerifySessionAuthenticatorResponse
-	(*ListSessionsResponse)(nil),                        // 262: cloud.v1.ListSessionsResponse
-	(*RevokeSessionResponse)(nil),                       // 263: cloud.v1.RevokeSessionResponse
-	(*RevokeAllSessionsResponse)(nil),                   // 264: cloud.v1.RevokeAllSessionsResponse
-	(*TrustCurrentDeviceResponse)(nil),                  // 265: cloud.v1.TrustCurrentDeviceResponse
-	(*RemoveTrustedDeviceResponse)(nil),                 // 266: cloud.v1.RemoveTrustedDeviceResponse
-	(*ListSecurityHistoryResponse)(nil),                 // 267: cloud.v1.ListSecurityHistoryResponse
-	(*GetAPIKeyResponse)(nil),                           // 268: cloud.v1.GetAPIKeyResponse
-	(*RotateAPIKeyResponse)(nil),                        // 269: cloud.v1.RotateAPIKeyResponse
-	(*ListAccountsResponse)(nil),                        // 270: cloud.v1.ListAccountsResponse
-	(*CreateAccountResponse)(nil),                       // 271: cloud.v1.CreateAccountResponse
-	(*DeleteAccountResponse)(nil),                       // 272: cloud.v1.DeleteAccountResponse
-	(*ListAuditResponse)(nil),                           // 273: cloud.v1.ListAuditResponse
-	(*RegisterResponse)(nil),                            // 274: cloud.v1.RegisterResponse
-	(*LogoutResponse)(nil),                              // 275: cloud.v1.LogoutResponse
-	(*GetUsageResponse)(nil),                            // 276: cloud.v1.GetUsageResponse
-	(*GetBillingCatalogResponse)(nil),                   // 277: cloud.v1.GetBillingCatalogResponse
-	(*UpdateBillingCatalogResponse)(nil),                // 278: cloud.v1.UpdateBillingCatalogResponse
-	(*ListBalanceEntriesResponse)(nil),                  // 279: cloud.v1.ListBalanceEntriesResponse
-	(*CreateRedemptionCodeResponse)(nil),                // 280: cloud.v1.CreateRedemptionCodeResponse
-	(*SetRedemptionCodeStatusResponse)(nil),             // 281: cloud.v1.SetRedemptionCodeStatusResponse
-	(*ListRedemptionCodesResponse)(nil),                 // 282: cloud.v1.ListRedemptionCodesResponse
-	(*ListBillingOrdersResponse)(nil),                   // 283: cloud.v1.ListBillingOrdersResponse
-	(*PreviewBillingOrderResponse)(nil),                 // 284: cloud.v1.PreviewBillingOrderResponse
-	(*CreateBillingOrderResponse)(nil),                  // 285: cloud.v1.CreateBillingOrderResponse
-	(*ListPaymentApplicationsResponse)(nil),             // 286: cloud.v1.ListPaymentApplicationsResponse
-	(*PutPaymentApplicationResponse)(nil),               // 287: cloud.v1.PutPaymentApplicationResponse
-	(*ManageBillingPaymentResponse)(nil),                // 288: cloud.v1.ManageBillingPaymentResponse
-	(*ResolveDebugPaymentResponse)(nil),                 // 289: cloud.v1.ResolveDebugPaymentResponse
-	(*GetBillingPreferencesResponse)(nil),               // 290: cloud.v1.GetBillingPreferencesResponse
-	(*UpdateBillingPreferencesResponse)(nil),            // 291: cloud.v1.UpdateBillingPreferencesResponse
-	(*GetMyBillingOverviewResponse)(nil),                // 292: cloud.v1.GetMyBillingOverviewResponse
-	(*ListMyRequestLogsResponse)(nil),                   // 293: cloud.v1.ListMyRequestLogsResponse
-	(*GetAccountBillingResponse)(nil),                   // 294: cloud.v1.GetAccountBillingResponse
-	(*UpdateAccountBillingResponse)(nil),                // 295: cloud.v1.UpdateAccountBillingResponse
-	(*GetAccountResponse)(nil),                          // 296: cloud.v1.GetAccountResponse
-	(*GetHomeGreetingsResponse)(nil),                    // 297: cloud.v1.GetHomeGreetingsResponse
-	(*UpdateAccountResponse)(nil),                       // 298: cloud.v1.UpdateAccountResponse
-	(*UpdateAccountNameResponse)(nil),                   // 299: cloud.v1.UpdateAccountNameResponse
-	(*DeleteOwnAccountResponse)(nil),                    // 300: cloud.v1.DeleteOwnAccountResponse
-	(*ListModelsResponse)(nil),                          // 301: cloud.v1.ListModelsResponse
-	(*SetConversationPresentationResponse)(nil),         // 302: cloud.v1.SetConversationPresentationResponse
-	(*ControlClaraResponse)(nil),                        // 303: cloud.v1.ControlClaraResponse
-	(*ListConversationsResponse)(nil),                   // 304: cloud.v1.ListConversationsResponse
-	(*ListConversationActivityResponse)(nil),            // 305: cloud.v1.ListConversationActivityResponse
-	(*WatchConversationWorkspaceResponse)(nil),          // 306: cloud.v1.WatchConversationWorkspaceResponse
-	(*MarkConversationReadResponse)(nil),                // 307: cloud.v1.MarkConversationReadResponse
-	(*CreateConversationResponse)(nil),                  // 308: cloud.v1.CreateConversationResponse
-	(*SaveTemporaryConversationResponse)(nil),           // 309: cloud.v1.SaveTemporaryConversationResponse
-	(*DiscardTemporaryConversationResponse)(nil),        // 310: cloud.v1.DiscardTemporaryConversationResponse
-	(*UpdateConversationResponse)(nil),                  // 311: cloud.v1.UpdateConversationResponse
-	(*SetConversationLockedResponse)(nil),               // 312: cloud.v1.SetConversationLockedResponse
-	(*BranchConversationResponse)(nil),                  // 313: cloud.v1.BranchConversationResponse
-	(*CompressConversationResponse)(nil),                // 314: cloud.v1.CompressConversationResponse
-	(*SetPlanModeResponse)(nil),                         // 315: cloud.v1.SetPlanModeResponse
-	(*ApprovePlanResponse)(nil),                         // 316: cloud.v1.ApprovePlanResponse
-	(*ControlPlanResponse)(nil),                         // 317: cloud.v1.ControlPlanResponse
-	(*SetMessageFeedbackResponse)(nil),                  // 318: cloud.v1.SetMessageFeedbackResponse
-	(*ListAdminMessageFeedbackResponse)(nil),            // 319: cloud.v1.ListAdminMessageFeedbackResponse
-	(*GetAdminMessageFeedbackResponse)(nil),             // 320: cloud.v1.GetAdminMessageFeedbackResponse
-	(*GetTaskHistoryResponse)(nil),                      // 321: cloud.v1.GetTaskHistoryResponse
-	(*GetToolCallDetailsResponse)(nil),                  // 322: cloud.v1.GetToolCallDetailsResponse
-	(*DeleteConversationResponse)(nil),                  // 323: cloud.v1.DeleteConversationResponse
-	(*GetTimelineResponse)(nil),                         // 324: cloud.v1.GetTimelineResponse
-	(*SendMessageResponse)(nil),                         // 325: cloud.v1.SendMessageResponse
-	(*RegenerateReplyResponse)(nil),                     // 326: cloud.v1.RegenerateReplyResponse
-	(*ContinueTurnResponse)(nil),                        // 327: cloud.v1.ContinueTurnResponse
-	(*AnswerQuestionResponse)(nil),                      // 328: cloud.v1.AnswerQuestionResponse
-	(*ConfirmInterruptedTurnResponse)(nil),              // 329: cloud.v1.ConfirmInterruptedTurnResponse
-	(*RetryChannelDeliveryResponse)(nil),                // 330: cloud.v1.RetryChannelDeliveryResponse
-	(*ConfirmChannelDeliveryResponse)(nil),              // 331: cloud.v1.ConfirmChannelDeliveryResponse
-	(*StopTurnResponse)(nil),                            // 332: cloud.v1.StopTurnResponse
-	(*WatchConversationResponse)(nil),                   // 333: cloud.v1.WatchConversationResponse
-	(*SearchMessagesResponse)(nil),                      // 334: cloud.v1.SearchMessagesResponse
-	(*CreateDownloadResponse)(nil),                      // 335: cloud.v1.CreateDownloadResponse
-	(*MakeDirectoryResponse)(nil),                       // 336: cloud.v1.MakeDirectoryResponse
-	(*MoveFileResponse)(nil),                            // 337: cloud.v1.MoveFileResponse
-	(*CopyFileResponse)(nil),                            // 338: cloud.v1.CopyFileResponse
-	(*DeleteFileResponse)(nil),                          // 339: cloud.v1.DeleteFileResponse
-	(*DeleteFilesResponse)(nil),                         // 340: cloud.v1.DeleteFilesResponse
-	(*ListTrashResponse)(nil),                           // 341: cloud.v1.ListTrashResponse
-	(*RestoreTrashResponse)(nil),                        // 342: cloud.v1.RestoreTrashResponse
-	(*PurgeTrashResponse)(nil),                          // 343: cloud.v1.PurgeTrashResponse
-	(*ClearTrashResponse)(nil),                          // 344: cloud.v1.ClearTrashResponse
-	(*ProbeDeviceResponse)(nil),                         // 345: cloud.v1.ProbeDeviceResponse
-	(*ListFilesResponse)(nil),                           // 346: cloud.v1.ListFilesResponse
-	(*ListConversationFilesResponse)(nil),               // 347: cloud.v1.ListConversationFilesResponse
-	(*ListSkillsResponse)(nil),                          // 348: cloud.v1.ListSkillsResponse
-	(*ResolveComposerReferencesResponse)(nil),           // 349: cloud.v1.ResolveComposerReferencesResponse
-	(*SearchDevicesResponse)(nil),                       // 350: cloud.v1.SearchDevicesResponse
-	(*ListDevicesResponse)(nil),                         // 351: cloud.v1.ListDevicesResponse
-	(*CloseHostedTerminalResponse)(nil),                 // 352: cloud.v1.CloseHostedTerminalResponse
-	(*PutDeviceResponse)(nil),                           // 353: cloud.v1.PutDeviceResponse
-	(*SetDeviceEnabledResponse)(nil),                    // 354: cloud.v1.SetDeviceEnabledResponse
-	(*RenameDesktopDeviceResponse)(nil),                 // 355: cloud.v1.RenameDesktopDeviceResponse
-	(*SetDesktopDeviceEnabledResponse)(nil),             // 356: cloud.v1.SetDesktopDeviceEnabledResponse
-	(*DeleteDeviceResponse)(nil),                        // 357: cloud.v1.DeleteDeviceResponse
-	(*CreateSSHKeyResponse)(nil),                        // 358: cloud.v1.CreateSSHKeyResponse
-	(*DeleteSSHKeyResponse)(nil),                        // 359: cloud.v1.DeleteSSHKeyResponse
-	(*GetSpeechResponse)(nil),                           // 360: cloud.v1.GetSpeechResponse
-	(*SetSpeechResponse)(nil),                           // 361: cloud.v1.SetSpeechResponse
-	(*StreamMessageSpeechResponse)(nil),                 // 362: cloud.v1.StreamMessageSpeechResponse
-	(*SynthesizeSpeechResponse)(nil),                    // 363: cloud.v1.SynthesizeSpeechResponse
-	(*RecognizeSpeechResponse)(nil),                     // 364: cloud.v1.RecognizeSpeechResponse
-	(*ListAutomationsResponse)(nil),                     // 365: cloud.v1.ListAutomationsResponse
-	(*PutAutomationResponse)(nil),                       // 366: cloud.v1.PutAutomationResponse
-	(*DeleteAutomationResponse)(nil),                    // 367: cloud.v1.DeleteAutomationResponse
-	(*ListAutomationRunsResponse)(nil),                  // 368: cloud.v1.ListAutomationRunsResponse
-	(*ListAutomationMessagesResponse)(nil),              // 369: cloud.v1.ListAutomationMessagesResponse
-	(*AddAutomationMessageResponse)(nil),                // 370: cloud.v1.AddAutomationMessageResponse
-	(*DeleteAutomationMessageResponse)(nil),             // 371: cloud.v1.DeleteAutomationMessageResponse
-	(*RunAutomationNowResponse)(nil),                    // 372: cloud.v1.RunAutomationNowResponse
-	(*GetAutomationInboxTokenResponse)(nil),             // 373: cloud.v1.GetAutomationInboxTokenResponse
-	(*RotateAutomationInboxTokenResponse)(nil),          // 374: cloud.v1.RotateAutomationInboxTokenResponse
-	(*ListAgentTicksResponse)(nil),                      // 375: cloud.v1.ListAgentTicksResponse
-	(*ListTickSubscriptionsResponse)(nil),               // 376: cloud.v1.ListTickSubscriptionsResponse
-	(*PutTickSubscriptionResponse)(nil),                 // 377: cloud.v1.PutTickSubscriptionResponse
-	(*DeleteTickSubscriptionResponse)(nil),              // 378: cloud.v1.DeleteTickSubscriptionResponse
-	(*ListChannelsResponse)(nil),                        // 379: cloud.v1.ListChannelsResponse
-	(*PutChannelResponse)(nil),                          // 380: cloud.v1.PutChannelResponse
-	(*DeleteChannelResponse)(nil),                       // 381: cloud.v1.DeleteChannelResponse
-	(*CreateChannelPairingResponse)(nil),                // 382: cloud.v1.CreateChannelPairingResponse
-	(*CheckChannelPairingResponse)(nil),                 // 383: cloud.v1.CheckChannelPairingResponse
-	(*StartWeChatResponse)(nil),                         // 384: cloud.v1.StartWeChatResponse
-	(*CheckWeChatResponse)(nil),                         // 385: cloud.v1.CheckWeChatResponse
-	(*GetDiagnosticsResponse)(nil),                      // 386: cloud.v1.GetDiagnosticsResponse
-	(*AdminListBlobsResponse)(nil),                      // 387: cloud.v1.AdminListBlobsResponse
-	(*AdminListBlobReferencesResponse)(nil),             // 388: cloud.v1.AdminListBlobReferencesResponse
-	(*AdminCreateBlobDownloadResponse)(nil),             // 389: cloud.v1.AdminCreateBlobDownloadResponse
-	(*AdminPreviewBlobDeletionResponse)(nil),            // 390: cloud.v1.AdminPreviewBlobDeletionResponse
-	(*AdminDeleteBlobsResponse)(nil),                    // 391: cloud.v1.AdminDeleteBlobsResponse
-	(*GetClientLimitsResponse)(nil),                     // 392: cloud.v1.GetClientLimitsResponse
-	(*GetRuntimeSettingsResponse)(nil),                  // 393: cloud.v1.GetRuntimeSettingsResponse
-	(*UpdateRuntimeSettingsResponse)(nil),               // 394: cloud.v1.UpdateRuntimeSettingsResponse
-	(*GetAdminAccountResponse)(nil),                     // 395: cloud.v1.GetAdminAccountResponse
-	(*EditAccountResponse)(nil),                         // 396: cloud.v1.EditAccountResponse
-	(*IssueLoginLinkResponse)(nil),                      // 397: cloud.v1.IssueLoginLinkResponse
-	(*RedeemLoginLinkResponse)(nil),                     // 398: cloud.v1.RedeemLoginLinkResponse
-	(*RevealModelChannelValueResponse)(nil),             // 399: cloud.v1.RevealModelChannelValueResponse
-	(*RevealModelChannelValuesResponse)(nil),            // 400: cloud.v1.RevealModelChannelValuesResponse
-	(*SwitchManagedModelUpstreamResponse)(nil),          // 401: cloud.v1.SwitchManagedModelUpstreamResponse
-	(*ListRoutingOptionsResponse)(nil),                  // 402: cloud.v1.ListRoutingOptionsResponse
-	(*DiscoverChannelModelsResponse)(nil),               // 403: cloud.v1.DiscoverChannelModelsResponse
-	(*DiscoverAudioModelsResponse)(nil),                 // 404: cloud.v1.DiscoverAudioModelsResponse
-	(*DiscoverMCPToolsResponse)(nil),                    // 405: cloud.v1.DiscoverMCPToolsResponse
-	(*ListToolChannelsResponse)(nil),                    // 406: cloud.v1.ListToolChannelsResponse
-	(*PutToolChannelResponse)(nil),                      // 407: cloud.v1.PutToolChannelResponse
-	(*DeleteToolChannelResponse)(nil),                   // 408: cloud.v1.DeleteToolChannelResponse
-	(*ListModelChannelsResponse)(nil),                   // 409: cloud.v1.ListModelChannelsResponse
-	(*PutModelChannelResponse)(nil),                     // 410: cloud.v1.PutModelChannelResponse
-	(*DeleteModelChannelResponse)(nil),                  // 411: cloud.v1.DeleteModelChannelResponse
-	(*ListManagedModelsResponse)(nil),                   // 412: cloud.v1.ListManagedModelsResponse
-	(*PutManagedModelResponse)(nil),                     // 413: cloud.v1.PutManagedModelResponse
-	(*DeleteManagedModelResponse)(nil),                  // 414: cloud.v1.DeleteManagedModelResponse
-	(*GetRequestLogBodyResponse)(nil),                   // 415: cloud.v1.GetRequestLogBodyResponse
-	(*CreateRequestLogExportResponse)(nil),              // 416: cloud.v1.CreateRequestLogExportResponse
-	(*ListRequestLogsResponse)(nil),                     // 417: cloud.v1.ListRequestLogsResponse
-	(*WatchRequestLogsResponse)(nil),                    // 418: cloud.v1.WatchRequestLogsResponse
-	(*ClearRequestLogsResponse)(nil),                    // 419: cloud.v1.ClearRequestLogsResponse
-	(*GetLogRetentionResponse)(nil),                     // 420: cloud.v1.GetLogRetentionResponse
-	(*SetLogRetentionResponse)(nil),                     // 421: cloud.v1.SetLogRetentionResponse
-	(*ExportRequestLogsResponse)(nil),                   // 422: cloud.v1.ExportRequestLogsResponse
-	(*ExportAuditResponse)(nil),                         // 423: cloud.v1.ExportAuditResponse
-	(*GetConversationContextResponse)(nil),              // 424: cloud.v1.GetConversationContextResponse
+	(*StartCodexLoginRequest)(nil),                      // 195: cloud.v1.StartCodexLoginRequest
+	(*FinishCodexLoginRequest)(nil),                     // 196: cloud.v1.FinishCodexLoginRequest
+	(*CancelCodexLoginRequest)(nil),                     // 197: cloud.v1.CancelCodexLoginRequest
+	(*RevealModelChannelValueRequest)(nil),              // 198: cloud.v1.RevealModelChannelValueRequest
+	(*RevealModelChannelValuesRequest)(nil),             // 199: cloud.v1.RevealModelChannelValuesRequest
+	(*SwitchManagedModelUpstreamRequest)(nil),           // 200: cloud.v1.SwitchManagedModelUpstreamRequest
+	(*ListRoutingOptionsRequest)(nil),                   // 201: cloud.v1.ListRoutingOptionsRequest
+	(*DiscoverChannelModelsRequest)(nil),                // 202: cloud.v1.DiscoverChannelModelsRequest
+	(*DiscoverAudioModelsRequest)(nil),                  // 203: cloud.v1.DiscoverAudioModelsRequest
+	(*DiscoverMCPToolsRequest)(nil),                     // 204: cloud.v1.DiscoverMCPToolsRequest
+	(*ListToolChannelsRequest)(nil),                     // 205: cloud.v1.ListToolChannelsRequest
+	(*PutToolChannelRequest)(nil),                       // 206: cloud.v1.PutToolChannelRequest
+	(*DeleteToolChannelRequest)(nil),                    // 207: cloud.v1.DeleteToolChannelRequest
+	(*ListModelChannelsRequest)(nil),                    // 208: cloud.v1.ListModelChannelsRequest
+	(*PutModelChannelRequest)(nil),                      // 209: cloud.v1.PutModelChannelRequest
+	(*DeleteModelChannelRequest)(nil),                   // 210: cloud.v1.DeleteModelChannelRequest
+	(*ListManagedModelsRequest)(nil),                    // 211: cloud.v1.ListManagedModelsRequest
+	(*PutManagedModelRequest)(nil),                      // 212: cloud.v1.PutManagedModelRequest
+	(*DeleteManagedModelRequest)(nil),                   // 213: cloud.v1.DeleteManagedModelRequest
+	(*GetRequestLogBodyRequest)(nil),                    // 214: cloud.v1.GetRequestLogBodyRequest
+	(*CreateRequestLogExportRequest)(nil),               // 215: cloud.v1.CreateRequestLogExportRequest
+	(*ListRequestLogsRequest)(nil),                      // 216: cloud.v1.ListRequestLogsRequest
+	(*WatchRequestLogsRequest)(nil),                     // 217: cloud.v1.WatchRequestLogsRequest
+	(*ClearRequestLogsRequest)(nil),                     // 218: cloud.v1.ClearRequestLogsRequest
+	(*GetLogRetentionRequest)(nil),                      // 219: cloud.v1.GetLogRetentionRequest
+	(*SetLogRetentionRequest)(nil),                      // 220: cloud.v1.SetLogRetentionRequest
+	(*ExportRequestLogsRequest)(nil),                    // 221: cloud.v1.ExportRequestLogsRequest
+	(*ExportAuditRequest)(nil),                          // 222: cloud.v1.ExportAuditRequest
+	(*GetConversationContextRequest)(nil),               // 223: cloud.v1.GetConversationContextRequest
+	(*TerminalActionResponse)(nil),                      // 224: cloud.v1.TerminalActionResponse
+	(*GetClaraResponse)(nil),                            // 225: cloud.v1.GetClaraResponse
+	(*SendClaraMessageResponse)(nil),                    // 226: cloud.v1.SendClaraMessageResponse
+	(*GetClaraTimelineResponse)(nil),                    // 227: cloud.v1.GetClaraTimelineResponse
+	(*SetClaraMessageReactionResponse)(nil),             // 228: cloud.v1.SetClaraMessageReactionResponse
+	(*WatchClaraResponse)(nil),                          // 229: cloud.v1.WatchClaraResponse
+	(*StopClaraRunResponse)(nil),                        // 230: cloud.v1.StopClaraRunResponse
+	(*RewriteClaraContextResponse)(nil),                 // 231: cloud.v1.RewriteClaraContextResponse
+	(*FoldConversationResponse)(nil),                    // 232: cloud.v1.FoldConversationResponse
+	(*UpdateComposerSettingsResponse)(nil),              // 233: cloud.v1.UpdateComposerSettingsResponse
+	(*GetMessageQueueResponse)(nil),                     // 234: cloud.v1.GetMessageQueueResponse
+	(*UpdateMessageQueueResponse)(nil),                  // 235: cloud.v1.UpdateMessageQueueResponse
+	(*GetPreferencesResponse)(nil),                      // 236: cloud.v1.GetPreferencesResponse
+	(*UpdateChatFolderResponse)(nil),                    // 237: cloud.v1.UpdateChatFolderResponse
+	(*UpdateLocaleResponse)(nil),                        // 238: cloud.v1.UpdateLocaleResponse
+	(*UpdateTimezoneResponse)(nil),                      // 239: cloud.v1.UpdateTimezoneResponse
+	(*UpdateAppearanceResponse)(nil),                    // 240: cloud.v1.UpdateAppearanceResponse
+	(*UpdateSidebarSettingsResponse)(nil),               // 241: cloud.v1.UpdateSidebarSettingsResponse
+	(*GetSidebarResponse)(nil),                          // 242: cloud.v1.GetSidebarResponse
+	(*PutSidebarGroupResponse)(nil),                     // 243: cloud.v1.PutSidebarGroupResponse
+	(*DeleteSidebarGroupResponse)(nil),                  // 244: cloud.v1.DeleteSidebarGroupResponse
+	(*ReorderSidebarResponse)(nil),                      // 245: cloud.v1.ReorderSidebarResponse
+	(*MoveSidebarConversationResponse)(nil),             // 246: cloud.v1.MoveSidebarConversationResponse
+	(*GetAuthMethodsResponse)(nil),                      // 247: cloud.v1.GetAuthMethodsResponse
+	(*GetAccountSecurityResponse)(nil),                  // 248: cloud.v1.GetAccountSecurityResponse
+	(*VerifySecurityPasswordResponse)(nil),              // 249: cloud.v1.VerifySecurityPasswordResponse
+	(*PasskeyOptions)(nil),                              // 250: cloud.v1.PasskeyOptions
+	(*FinishPasskeyRegistrationResponse)(nil),           // 251: cloud.v1.FinishPasskeyRegistrationResponse
+	(*LoginResponse)(nil),                               // 252: cloud.v1.LoginResponse
+	(*FinishPasskeyReauthResponse)(nil),                 // 253: cloud.v1.FinishPasskeyReauthResponse
+	(*RenamePasskeyResponse)(nil),                       // 254: cloud.v1.RenamePasskeyResponse
+	(*RemovePasskeyResponse)(nil),                       // 255: cloud.v1.RemovePasskeyResponse
+	(*BeginEmailChangeResponse)(nil),                    // 256: cloud.v1.BeginEmailChangeResponse
+	(*ConfirmEmailChangeResponse)(nil),                  // 257: cloud.v1.ConfirmEmailChangeResponse
+	(*OIDCAuthorization)(nil),                           // 258: cloud.v1.OIDCAuthorization
+	(*RemoveOIDCIdentityResponse)(nil),                  // 259: cloud.v1.RemoveOIDCIdentityResponse
+	(*ChangePasswordResponse)(nil),                      // 260: cloud.v1.ChangePasswordResponse
+	(*BeginAuthenticatorSetupResponse)(nil),             // 261: cloud.v1.BeginAuthenticatorSetupResponse
+	(*AuthenticatorRecoveryCodesResponse)(nil),          // 262: cloud.v1.AuthenticatorRecoveryCodesResponse
+	(*DisableAuthenticatorResponse)(nil),                // 263: cloud.v1.DisableAuthenticatorResponse
+	(*VerifySessionAuthenticatorResponse)(nil),          // 264: cloud.v1.VerifySessionAuthenticatorResponse
+	(*ListSessionsResponse)(nil),                        // 265: cloud.v1.ListSessionsResponse
+	(*RevokeSessionResponse)(nil),                       // 266: cloud.v1.RevokeSessionResponse
+	(*RevokeAllSessionsResponse)(nil),                   // 267: cloud.v1.RevokeAllSessionsResponse
+	(*TrustCurrentDeviceResponse)(nil),                  // 268: cloud.v1.TrustCurrentDeviceResponse
+	(*RemoveTrustedDeviceResponse)(nil),                 // 269: cloud.v1.RemoveTrustedDeviceResponse
+	(*ListSecurityHistoryResponse)(nil),                 // 270: cloud.v1.ListSecurityHistoryResponse
+	(*GetAPIKeyResponse)(nil),                           // 271: cloud.v1.GetAPIKeyResponse
+	(*RotateAPIKeyResponse)(nil),                        // 272: cloud.v1.RotateAPIKeyResponse
+	(*ListAccountsResponse)(nil),                        // 273: cloud.v1.ListAccountsResponse
+	(*CreateAccountResponse)(nil),                       // 274: cloud.v1.CreateAccountResponse
+	(*DeleteAccountResponse)(nil),                       // 275: cloud.v1.DeleteAccountResponse
+	(*ListAuditResponse)(nil),                           // 276: cloud.v1.ListAuditResponse
+	(*RegisterResponse)(nil),                            // 277: cloud.v1.RegisterResponse
+	(*LogoutResponse)(nil),                              // 278: cloud.v1.LogoutResponse
+	(*GetUsageResponse)(nil),                            // 279: cloud.v1.GetUsageResponse
+	(*GetBillingCatalogResponse)(nil),                   // 280: cloud.v1.GetBillingCatalogResponse
+	(*UpdateBillingCatalogResponse)(nil),                // 281: cloud.v1.UpdateBillingCatalogResponse
+	(*ListBalanceEntriesResponse)(nil),                  // 282: cloud.v1.ListBalanceEntriesResponse
+	(*CreateRedemptionCodeResponse)(nil),                // 283: cloud.v1.CreateRedemptionCodeResponse
+	(*SetRedemptionCodeStatusResponse)(nil),             // 284: cloud.v1.SetRedemptionCodeStatusResponse
+	(*ListRedemptionCodesResponse)(nil),                 // 285: cloud.v1.ListRedemptionCodesResponse
+	(*ListBillingOrdersResponse)(nil),                   // 286: cloud.v1.ListBillingOrdersResponse
+	(*PreviewBillingOrderResponse)(nil),                 // 287: cloud.v1.PreviewBillingOrderResponse
+	(*CreateBillingOrderResponse)(nil),                  // 288: cloud.v1.CreateBillingOrderResponse
+	(*ListPaymentApplicationsResponse)(nil),             // 289: cloud.v1.ListPaymentApplicationsResponse
+	(*PutPaymentApplicationResponse)(nil),               // 290: cloud.v1.PutPaymentApplicationResponse
+	(*ManageBillingPaymentResponse)(nil),                // 291: cloud.v1.ManageBillingPaymentResponse
+	(*ResolveDebugPaymentResponse)(nil),                 // 292: cloud.v1.ResolveDebugPaymentResponse
+	(*GetBillingPreferencesResponse)(nil),               // 293: cloud.v1.GetBillingPreferencesResponse
+	(*UpdateBillingPreferencesResponse)(nil),            // 294: cloud.v1.UpdateBillingPreferencesResponse
+	(*GetMyBillingOverviewResponse)(nil),                // 295: cloud.v1.GetMyBillingOverviewResponse
+	(*ListMyRequestLogsResponse)(nil),                   // 296: cloud.v1.ListMyRequestLogsResponse
+	(*GetAccountBillingResponse)(nil),                   // 297: cloud.v1.GetAccountBillingResponse
+	(*UpdateAccountBillingResponse)(nil),                // 298: cloud.v1.UpdateAccountBillingResponse
+	(*GetAccountResponse)(nil),                          // 299: cloud.v1.GetAccountResponse
+	(*GetHomeGreetingsResponse)(nil),                    // 300: cloud.v1.GetHomeGreetingsResponse
+	(*UpdateAccountResponse)(nil),                       // 301: cloud.v1.UpdateAccountResponse
+	(*UpdateAccountNameResponse)(nil),                   // 302: cloud.v1.UpdateAccountNameResponse
+	(*DeleteOwnAccountResponse)(nil),                    // 303: cloud.v1.DeleteOwnAccountResponse
+	(*ListModelsResponse)(nil),                          // 304: cloud.v1.ListModelsResponse
+	(*SetConversationPresentationResponse)(nil),         // 305: cloud.v1.SetConversationPresentationResponse
+	(*ControlClaraResponse)(nil),                        // 306: cloud.v1.ControlClaraResponse
+	(*ListConversationsResponse)(nil),                   // 307: cloud.v1.ListConversationsResponse
+	(*ListConversationActivityResponse)(nil),            // 308: cloud.v1.ListConversationActivityResponse
+	(*WatchConversationWorkspaceResponse)(nil),          // 309: cloud.v1.WatchConversationWorkspaceResponse
+	(*MarkConversationReadResponse)(nil),                // 310: cloud.v1.MarkConversationReadResponse
+	(*CreateConversationResponse)(nil),                  // 311: cloud.v1.CreateConversationResponse
+	(*SaveTemporaryConversationResponse)(nil),           // 312: cloud.v1.SaveTemporaryConversationResponse
+	(*DiscardTemporaryConversationResponse)(nil),        // 313: cloud.v1.DiscardTemporaryConversationResponse
+	(*UpdateConversationResponse)(nil),                  // 314: cloud.v1.UpdateConversationResponse
+	(*SetConversationLockedResponse)(nil),               // 315: cloud.v1.SetConversationLockedResponse
+	(*BranchConversationResponse)(nil),                  // 316: cloud.v1.BranchConversationResponse
+	(*CompressConversationResponse)(nil),                // 317: cloud.v1.CompressConversationResponse
+	(*SetPlanModeResponse)(nil),                         // 318: cloud.v1.SetPlanModeResponse
+	(*ApprovePlanResponse)(nil),                         // 319: cloud.v1.ApprovePlanResponse
+	(*ControlPlanResponse)(nil),                         // 320: cloud.v1.ControlPlanResponse
+	(*SetMessageFeedbackResponse)(nil),                  // 321: cloud.v1.SetMessageFeedbackResponse
+	(*ListAdminMessageFeedbackResponse)(nil),            // 322: cloud.v1.ListAdminMessageFeedbackResponse
+	(*GetAdminMessageFeedbackResponse)(nil),             // 323: cloud.v1.GetAdminMessageFeedbackResponse
+	(*GetTaskHistoryResponse)(nil),                      // 324: cloud.v1.GetTaskHistoryResponse
+	(*GetToolCallDetailsResponse)(nil),                  // 325: cloud.v1.GetToolCallDetailsResponse
+	(*DeleteConversationResponse)(nil),                  // 326: cloud.v1.DeleteConversationResponse
+	(*GetTimelineResponse)(nil),                         // 327: cloud.v1.GetTimelineResponse
+	(*SendMessageResponse)(nil),                         // 328: cloud.v1.SendMessageResponse
+	(*RegenerateReplyResponse)(nil),                     // 329: cloud.v1.RegenerateReplyResponse
+	(*ContinueTurnResponse)(nil),                        // 330: cloud.v1.ContinueTurnResponse
+	(*AnswerQuestionResponse)(nil),                      // 331: cloud.v1.AnswerQuestionResponse
+	(*ConfirmInterruptedTurnResponse)(nil),              // 332: cloud.v1.ConfirmInterruptedTurnResponse
+	(*RetryChannelDeliveryResponse)(nil),                // 333: cloud.v1.RetryChannelDeliveryResponse
+	(*ConfirmChannelDeliveryResponse)(nil),              // 334: cloud.v1.ConfirmChannelDeliveryResponse
+	(*StopTurnResponse)(nil),                            // 335: cloud.v1.StopTurnResponse
+	(*WatchConversationResponse)(nil),                   // 336: cloud.v1.WatchConversationResponse
+	(*SearchMessagesResponse)(nil),                      // 337: cloud.v1.SearchMessagesResponse
+	(*CreateDownloadResponse)(nil),                      // 338: cloud.v1.CreateDownloadResponse
+	(*MakeDirectoryResponse)(nil),                       // 339: cloud.v1.MakeDirectoryResponse
+	(*MoveFileResponse)(nil),                            // 340: cloud.v1.MoveFileResponse
+	(*CopyFileResponse)(nil),                            // 341: cloud.v1.CopyFileResponse
+	(*DeleteFileResponse)(nil),                          // 342: cloud.v1.DeleteFileResponse
+	(*DeleteFilesResponse)(nil),                         // 343: cloud.v1.DeleteFilesResponse
+	(*ListTrashResponse)(nil),                           // 344: cloud.v1.ListTrashResponse
+	(*RestoreTrashResponse)(nil),                        // 345: cloud.v1.RestoreTrashResponse
+	(*PurgeTrashResponse)(nil),                          // 346: cloud.v1.PurgeTrashResponse
+	(*ClearTrashResponse)(nil),                          // 347: cloud.v1.ClearTrashResponse
+	(*ProbeDeviceResponse)(nil),                         // 348: cloud.v1.ProbeDeviceResponse
+	(*ListFilesResponse)(nil),                           // 349: cloud.v1.ListFilesResponse
+	(*ListConversationFilesResponse)(nil),               // 350: cloud.v1.ListConversationFilesResponse
+	(*ListSkillsResponse)(nil),                          // 351: cloud.v1.ListSkillsResponse
+	(*ResolveComposerReferencesResponse)(nil),           // 352: cloud.v1.ResolveComposerReferencesResponse
+	(*SearchDevicesResponse)(nil),                       // 353: cloud.v1.SearchDevicesResponse
+	(*ListDevicesResponse)(nil),                         // 354: cloud.v1.ListDevicesResponse
+	(*CloseHostedTerminalResponse)(nil),                 // 355: cloud.v1.CloseHostedTerminalResponse
+	(*PutDeviceResponse)(nil),                           // 356: cloud.v1.PutDeviceResponse
+	(*SetDeviceEnabledResponse)(nil),                    // 357: cloud.v1.SetDeviceEnabledResponse
+	(*RenameDesktopDeviceResponse)(nil),                 // 358: cloud.v1.RenameDesktopDeviceResponse
+	(*SetDesktopDeviceEnabledResponse)(nil),             // 359: cloud.v1.SetDesktopDeviceEnabledResponse
+	(*DeleteDeviceResponse)(nil),                        // 360: cloud.v1.DeleteDeviceResponse
+	(*CreateSSHKeyResponse)(nil),                        // 361: cloud.v1.CreateSSHKeyResponse
+	(*DeleteSSHKeyResponse)(nil),                        // 362: cloud.v1.DeleteSSHKeyResponse
+	(*GetSpeechResponse)(nil),                           // 363: cloud.v1.GetSpeechResponse
+	(*SetSpeechResponse)(nil),                           // 364: cloud.v1.SetSpeechResponse
+	(*StreamMessageSpeechResponse)(nil),                 // 365: cloud.v1.StreamMessageSpeechResponse
+	(*SynthesizeSpeechResponse)(nil),                    // 366: cloud.v1.SynthesizeSpeechResponse
+	(*RecognizeSpeechResponse)(nil),                     // 367: cloud.v1.RecognizeSpeechResponse
+	(*ListAutomationsResponse)(nil),                     // 368: cloud.v1.ListAutomationsResponse
+	(*PutAutomationResponse)(nil),                       // 369: cloud.v1.PutAutomationResponse
+	(*DeleteAutomationResponse)(nil),                    // 370: cloud.v1.DeleteAutomationResponse
+	(*ListAutomationRunsResponse)(nil),                  // 371: cloud.v1.ListAutomationRunsResponse
+	(*ListAutomationMessagesResponse)(nil),              // 372: cloud.v1.ListAutomationMessagesResponse
+	(*AddAutomationMessageResponse)(nil),                // 373: cloud.v1.AddAutomationMessageResponse
+	(*DeleteAutomationMessageResponse)(nil),             // 374: cloud.v1.DeleteAutomationMessageResponse
+	(*RunAutomationNowResponse)(nil),                    // 375: cloud.v1.RunAutomationNowResponse
+	(*GetAutomationInboxTokenResponse)(nil),             // 376: cloud.v1.GetAutomationInboxTokenResponse
+	(*RotateAutomationInboxTokenResponse)(nil),          // 377: cloud.v1.RotateAutomationInboxTokenResponse
+	(*ListAgentTicksResponse)(nil),                      // 378: cloud.v1.ListAgentTicksResponse
+	(*ListTickSubscriptionsResponse)(nil),               // 379: cloud.v1.ListTickSubscriptionsResponse
+	(*PutTickSubscriptionResponse)(nil),                 // 380: cloud.v1.PutTickSubscriptionResponse
+	(*DeleteTickSubscriptionResponse)(nil),              // 381: cloud.v1.DeleteTickSubscriptionResponse
+	(*ListChannelsResponse)(nil),                        // 382: cloud.v1.ListChannelsResponse
+	(*PutChannelResponse)(nil),                          // 383: cloud.v1.PutChannelResponse
+	(*DeleteChannelResponse)(nil),                       // 384: cloud.v1.DeleteChannelResponse
+	(*CreateChannelPairingResponse)(nil),                // 385: cloud.v1.CreateChannelPairingResponse
+	(*CheckChannelPairingResponse)(nil),                 // 386: cloud.v1.CheckChannelPairingResponse
+	(*StartWeChatResponse)(nil),                         // 387: cloud.v1.StartWeChatResponse
+	(*CheckWeChatResponse)(nil),                         // 388: cloud.v1.CheckWeChatResponse
+	(*GetDiagnosticsResponse)(nil),                      // 389: cloud.v1.GetDiagnosticsResponse
+	(*AdminListBlobsResponse)(nil),                      // 390: cloud.v1.AdminListBlobsResponse
+	(*AdminListBlobReferencesResponse)(nil),             // 391: cloud.v1.AdminListBlobReferencesResponse
+	(*AdminCreateBlobDownloadResponse)(nil),             // 392: cloud.v1.AdminCreateBlobDownloadResponse
+	(*AdminPreviewBlobDeletionResponse)(nil),            // 393: cloud.v1.AdminPreviewBlobDeletionResponse
+	(*AdminDeleteBlobsResponse)(nil),                    // 394: cloud.v1.AdminDeleteBlobsResponse
+	(*GetClientLimitsResponse)(nil),                     // 395: cloud.v1.GetClientLimitsResponse
+	(*GetRuntimeSettingsResponse)(nil),                  // 396: cloud.v1.GetRuntimeSettingsResponse
+	(*UpdateRuntimeSettingsResponse)(nil),               // 397: cloud.v1.UpdateRuntimeSettingsResponse
+	(*GetAdminAccountResponse)(nil),                     // 398: cloud.v1.GetAdminAccountResponse
+	(*EditAccountResponse)(nil),                         // 399: cloud.v1.EditAccountResponse
+	(*IssueLoginLinkResponse)(nil),                      // 400: cloud.v1.IssueLoginLinkResponse
+	(*RedeemLoginLinkResponse)(nil),                     // 401: cloud.v1.RedeemLoginLinkResponse
+	(*CodexLogin)(nil),                                  // 402: cloud.v1.CodexLogin
+	(*CancelCodexLoginResponse)(nil),                    // 403: cloud.v1.CancelCodexLoginResponse
+	(*RevealModelChannelValueResponse)(nil),             // 404: cloud.v1.RevealModelChannelValueResponse
+	(*RevealModelChannelValuesResponse)(nil),            // 405: cloud.v1.RevealModelChannelValuesResponse
+	(*SwitchManagedModelUpstreamResponse)(nil),          // 406: cloud.v1.SwitchManagedModelUpstreamResponse
+	(*ListRoutingOptionsResponse)(nil),                  // 407: cloud.v1.ListRoutingOptionsResponse
+	(*DiscoverChannelModelsResponse)(nil),               // 408: cloud.v1.DiscoverChannelModelsResponse
+	(*DiscoverAudioModelsResponse)(nil),                 // 409: cloud.v1.DiscoverAudioModelsResponse
+	(*DiscoverMCPToolsResponse)(nil),                    // 410: cloud.v1.DiscoverMCPToolsResponse
+	(*ListToolChannelsResponse)(nil),                    // 411: cloud.v1.ListToolChannelsResponse
+	(*PutToolChannelResponse)(nil),                      // 412: cloud.v1.PutToolChannelResponse
+	(*DeleteToolChannelResponse)(nil),                   // 413: cloud.v1.DeleteToolChannelResponse
+	(*ListModelChannelsResponse)(nil),                   // 414: cloud.v1.ListModelChannelsResponse
+	(*PutModelChannelResponse)(nil),                     // 415: cloud.v1.PutModelChannelResponse
+	(*DeleteModelChannelResponse)(nil),                  // 416: cloud.v1.DeleteModelChannelResponse
+	(*ListManagedModelsResponse)(nil),                   // 417: cloud.v1.ListManagedModelsResponse
+	(*PutManagedModelResponse)(nil),                     // 418: cloud.v1.PutManagedModelResponse
+	(*DeleteManagedModelResponse)(nil),                  // 419: cloud.v1.DeleteManagedModelResponse
+	(*GetRequestLogBodyResponse)(nil),                   // 420: cloud.v1.GetRequestLogBodyResponse
+	(*CreateRequestLogExportResponse)(nil),              // 421: cloud.v1.CreateRequestLogExportResponse
+	(*ListRequestLogsResponse)(nil),                     // 422: cloud.v1.ListRequestLogsResponse
+	(*WatchRequestLogsResponse)(nil),                    // 423: cloud.v1.WatchRequestLogsResponse
+	(*ClearRequestLogsResponse)(nil),                    // 424: cloud.v1.ClearRequestLogsResponse
+	(*GetLogRetentionResponse)(nil),                     // 425: cloud.v1.GetLogRetentionResponse
+	(*SetLogRetentionResponse)(nil),                     // 426: cloud.v1.SetLogRetentionResponse
+	(*ExportRequestLogsResponse)(nil),                   // 427: cloud.v1.ExportRequestLogsResponse
+	(*ExportAuditResponse)(nil),                         // 428: cloud.v1.ExportAuditResponse
+	(*GetConversationContextResponse)(nil),              // 429: cloud.v1.GetConversationContextResponse
 }
 var file_cloud_v1_cloud_proto_depIdxs = []int32{
 	0,   // 0: cloud.v1.CloudService.TerminalAction:input_type -> cloud.v1.TerminalActionRequest
@@ -880,255 +888,261 @@ var file_cloud_v1_cloud_proto_depIdxs = []int32{
 	192, // 192: cloud.v1.CloudService.EditAccount:input_type -> cloud.v1.EditAccountRequest
 	193, // 193: cloud.v1.CloudService.IssueLoginLink:input_type -> cloud.v1.IssueLoginLinkRequest
 	194, // 194: cloud.v1.CloudService.RedeemLoginLink:input_type -> cloud.v1.RedeemLoginLinkRequest
-	195, // 195: cloud.v1.CloudService.RevealModelChannelValue:input_type -> cloud.v1.RevealModelChannelValueRequest
-	196, // 196: cloud.v1.CloudService.RevealModelChannelValues:input_type -> cloud.v1.RevealModelChannelValuesRequest
-	197, // 197: cloud.v1.CloudService.SwitchManagedModelUpstream:input_type -> cloud.v1.SwitchManagedModelUpstreamRequest
-	198, // 198: cloud.v1.CloudService.ListRoutingOptions:input_type -> cloud.v1.ListRoutingOptionsRequest
-	199, // 199: cloud.v1.CloudService.DiscoverChannelModels:input_type -> cloud.v1.DiscoverChannelModelsRequest
-	200, // 200: cloud.v1.CloudService.DiscoverAudioModels:input_type -> cloud.v1.DiscoverAudioModelsRequest
-	201, // 201: cloud.v1.CloudService.DiscoverMCPTools:input_type -> cloud.v1.DiscoverMCPToolsRequest
-	202, // 202: cloud.v1.CloudService.ListToolChannels:input_type -> cloud.v1.ListToolChannelsRequest
-	203, // 203: cloud.v1.CloudService.PutToolChannel:input_type -> cloud.v1.PutToolChannelRequest
-	204, // 204: cloud.v1.CloudService.DeleteToolChannel:input_type -> cloud.v1.DeleteToolChannelRequest
-	205, // 205: cloud.v1.CloudService.ListModelChannels:input_type -> cloud.v1.ListModelChannelsRequest
-	206, // 206: cloud.v1.CloudService.PutModelChannel:input_type -> cloud.v1.PutModelChannelRequest
-	207, // 207: cloud.v1.CloudService.DeleteModelChannel:input_type -> cloud.v1.DeleteModelChannelRequest
-	208, // 208: cloud.v1.CloudService.ListManagedModels:input_type -> cloud.v1.ListManagedModelsRequest
-	209, // 209: cloud.v1.CloudService.PutManagedModel:input_type -> cloud.v1.PutManagedModelRequest
-	210, // 210: cloud.v1.CloudService.DeleteManagedModel:input_type -> cloud.v1.DeleteManagedModelRequest
-	211, // 211: cloud.v1.CloudService.GetRequestLogBody:input_type -> cloud.v1.GetRequestLogBodyRequest
-	212, // 212: cloud.v1.CloudService.CreateRequestLogExport:input_type -> cloud.v1.CreateRequestLogExportRequest
-	213, // 213: cloud.v1.CloudService.ListRequestLogs:input_type -> cloud.v1.ListRequestLogsRequest
-	214, // 214: cloud.v1.CloudService.WatchRequestLogs:input_type -> cloud.v1.WatchRequestLogsRequest
-	215, // 215: cloud.v1.CloudService.ClearRequestLogs:input_type -> cloud.v1.ClearRequestLogsRequest
-	216, // 216: cloud.v1.CloudService.GetLogRetention:input_type -> cloud.v1.GetLogRetentionRequest
-	217, // 217: cloud.v1.CloudService.SetLogRetention:input_type -> cloud.v1.SetLogRetentionRequest
-	218, // 218: cloud.v1.CloudService.ExportRequestLogs:input_type -> cloud.v1.ExportRequestLogsRequest
-	219, // 219: cloud.v1.CloudService.ExportAudit:input_type -> cloud.v1.ExportAuditRequest
-	220, // 220: cloud.v1.CloudService.GetConversationContext:input_type -> cloud.v1.GetConversationContextRequest
-	221, // 221: cloud.v1.CloudService.TerminalAction:output_type -> cloud.v1.TerminalActionResponse
-	222, // 222: cloud.v1.CloudService.GetClara:output_type -> cloud.v1.GetClaraResponse
-	223, // 223: cloud.v1.CloudService.SendClaraMessage:output_type -> cloud.v1.SendClaraMessageResponse
-	224, // 224: cloud.v1.CloudService.GetClaraTimeline:output_type -> cloud.v1.GetClaraTimelineResponse
-	225, // 225: cloud.v1.CloudService.SetClaraMessageReaction:output_type -> cloud.v1.SetClaraMessageReactionResponse
-	226, // 226: cloud.v1.CloudService.WatchClara:output_type -> cloud.v1.WatchClaraResponse
-	227, // 227: cloud.v1.CloudService.StopClaraRun:output_type -> cloud.v1.StopClaraRunResponse
-	228, // 228: cloud.v1.CloudService.RewriteClaraContext:output_type -> cloud.v1.RewriteClaraContextResponse
-	229, // 229: cloud.v1.CloudService.FoldConversation:output_type -> cloud.v1.FoldConversationResponse
-	230, // 230: cloud.v1.CloudService.UpdateComposerSettings:output_type -> cloud.v1.UpdateComposerSettingsResponse
-	231, // 231: cloud.v1.CloudService.GetMessageQueue:output_type -> cloud.v1.GetMessageQueueResponse
-	232, // 232: cloud.v1.CloudService.UpdateMessageQueue:output_type -> cloud.v1.UpdateMessageQueueResponse
-	233, // 233: cloud.v1.CloudService.GetPreferences:output_type -> cloud.v1.GetPreferencesResponse
-	234, // 234: cloud.v1.CloudService.UpdateChatFolder:output_type -> cloud.v1.UpdateChatFolderResponse
-	235, // 235: cloud.v1.CloudService.UpdateLocale:output_type -> cloud.v1.UpdateLocaleResponse
-	236, // 236: cloud.v1.CloudService.UpdateTimezone:output_type -> cloud.v1.UpdateTimezoneResponse
-	237, // 237: cloud.v1.CloudService.UpdateAppearance:output_type -> cloud.v1.UpdateAppearanceResponse
-	238, // 238: cloud.v1.CloudService.UpdateSidebarSettings:output_type -> cloud.v1.UpdateSidebarSettingsResponse
-	239, // 239: cloud.v1.CloudService.GetSidebar:output_type -> cloud.v1.GetSidebarResponse
-	240, // 240: cloud.v1.CloudService.PutSidebarGroup:output_type -> cloud.v1.PutSidebarGroupResponse
-	241, // 241: cloud.v1.CloudService.DeleteSidebarGroup:output_type -> cloud.v1.DeleteSidebarGroupResponse
-	242, // 242: cloud.v1.CloudService.ReorderSidebar:output_type -> cloud.v1.ReorderSidebarResponse
-	243, // 243: cloud.v1.CloudService.MoveSidebarConversation:output_type -> cloud.v1.MoveSidebarConversationResponse
-	244, // 244: cloud.v1.CloudService.GetAuthMethods:output_type -> cloud.v1.GetAuthMethodsResponse
-	245, // 245: cloud.v1.CloudService.GetAccountSecurity:output_type -> cloud.v1.GetAccountSecurityResponse
-	246, // 246: cloud.v1.CloudService.VerifySecurityPassword:output_type -> cloud.v1.VerifySecurityPasswordResponse
-	247, // 247: cloud.v1.CloudService.BeginPasskeyRegistration:output_type -> cloud.v1.PasskeyOptions
-	248, // 248: cloud.v1.CloudService.FinishPasskeyRegistration:output_type -> cloud.v1.FinishPasskeyRegistrationResponse
-	247, // 249: cloud.v1.CloudService.BeginPasskeyLogin:output_type -> cloud.v1.PasskeyOptions
-	249, // 250: cloud.v1.CloudService.FinishPasskeyLogin:output_type -> cloud.v1.LoginResponse
-	247, // 251: cloud.v1.CloudService.BeginPasskeyReauth:output_type -> cloud.v1.PasskeyOptions
-	250, // 252: cloud.v1.CloudService.FinishPasskeyReauth:output_type -> cloud.v1.FinishPasskeyReauthResponse
-	251, // 253: cloud.v1.CloudService.RenamePasskey:output_type -> cloud.v1.RenamePasskeyResponse
-	252, // 254: cloud.v1.CloudService.RemovePasskey:output_type -> cloud.v1.RemovePasskeyResponse
-	253, // 255: cloud.v1.CloudService.BeginEmailChange:output_type -> cloud.v1.BeginEmailChangeResponse
-	254, // 256: cloud.v1.CloudService.ConfirmEmailChange:output_type -> cloud.v1.ConfirmEmailChangeResponse
-	255, // 257: cloud.v1.CloudService.BeginOIDCLink:output_type -> cloud.v1.OIDCAuthorization
-	255, // 258: cloud.v1.CloudService.BeginOIDCReauth:output_type -> cloud.v1.OIDCAuthorization
-	256, // 259: cloud.v1.CloudService.RemoveOIDCIdentity:output_type -> cloud.v1.RemoveOIDCIdentityResponse
-	257, // 260: cloud.v1.CloudService.ChangePassword:output_type -> cloud.v1.ChangePasswordResponse
-	258, // 261: cloud.v1.CloudService.BeginAuthenticatorSetup:output_type -> cloud.v1.BeginAuthenticatorSetupResponse
-	259, // 262: cloud.v1.CloudService.ConfirmAuthenticatorSetup:output_type -> cloud.v1.AuthenticatorRecoveryCodesResponse
-	260, // 263: cloud.v1.CloudService.DisableAuthenticator:output_type -> cloud.v1.DisableAuthenticatorResponse
-	259, // 264: cloud.v1.CloudService.RegenerateAuthenticatorRecoveryCodes:output_type -> cloud.v1.AuthenticatorRecoveryCodesResponse
-	249, // 265: cloud.v1.CloudService.CompleteMFALogin:output_type -> cloud.v1.LoginResponse
-	261, // 266: cloud.v1.CloudService.VerifySessionAuthenticator:output_type -> cloud.v1.VerifySessionAuthenticatorResponse
-	262, // 267: cloud.v1.CloudService.ListSessions:output_type -> cloud.v1.ListSessionsResponse
-	263, // 268: cloud.v1.CloudService.RevokeSession:output_type -> cloud.v1.RevokeSessionResponse
-	264, // 269: cloud.v1.CloudService.RevokeAllSessions:output_type -> cloud.v1.RevokeAllSessionsResponse
-	265, // 270: cloud.v1.CloudService.TrustCurrentDevice:output_type -> cloud.v1.TrustCurrentDeviceResponse
-	266, // 271: cloud.v1.CloudService.RemoveTrustedDevice:output_type -> cloud.v1.RemoveTrustedDeviceResponse
-	267, // 272: cloud.v1.CloudService.ListSecurityHistory:output_type -> cloud.v1.ListSecurityHistoryResponse
-	268, // 273: cloud.v1.CloudService.GetAPIKey:output_type -> cloud.v1.GetAPIKeyResponse
-	269, // 274: cloud.v1.CloudService.RotateAPIKey:output_type -> cloud.v1.RotateAPIKeyResponse
-	270, // 275: cloud.v1.CloudService.ListAccounts:output_type -> cloud.v1.ListAccountsResponse
-	271, // 276: cloud.v1.CloudService.CreateAccount:output_type -> cloud.v1.CreateAccountResponse
-	272, // 277: cloud.v1.CloudService.DeleteAccount:output_type -> cloud.v1.DeleteAccountResponse
-	273, // 278: cloud.v1.CloudService.ListAudit:output_type -> cloud.v1.ListAuditResponse
-	274, // 279: cloud.v1.CloudService.Register:output_type -> cloud.v1.RegisterResponse
-	249, // 280: cloud.v1.CloudService.Login:output_type -> cloud.v1.LoginResponse
-	275, // 281: cloud.v1.CloudService.Logout:output_type -> cloud.v1.LogoutResponse
-	276, // 282: cloud.v1.CloudService.GetUsage:output_type -> cloud.v1.GetUsageResponse
-	277, // 283: cloud.v1.CloudService.GetBillingCatalog:output_type -> cloud.v1.GetBillingCatalogResponse
-	278, // 284: cloud.v1.CloudService.UpdateBillingCatalog:output_type -> cloud.v1.UpdateBillingCatalogResponse
-	279, // 285: cloud.v1.CloudService.ListBalanceEntries:output_type -> cloud.v1.ListBalanceEntriesResponse
-	280, // 286: cloud.v1.CloudService.CreateRedemptionCode:output_type -> cloud.v1.CreateRedemptionCodeResponse
-	281, // 287: cloud.v1.CloudService.SetRedemptionCodeStatus:output_type -> cloud.v1.SetRedemptionCodeStatusResponse
-	282, // 288: cloud.v1.CloudService.ListRedemptionCodes:output_type -> cloud.v1.ListRedemptionCodesResponse
-	283, // 289: cloud.v1.CloudService.ListBillingOrders:output_type -> cloud.v1.ListBillingOrdersResponse
-	284, // 290: cloud.v1.CloudService.PreviewBillingOrder:output_type -> cloud.v1.PreviewBillingOrderResponse
-	285, // 291: cloud.v1.CloudService.CreateBillingOrder:output_type -> cloud.v1.CreateBillingOrderResponse
-	286, // 292: cloud.v1.CloudService.ListPaymentApplications:output_type -> cloud.v1.ListPaymentApplicationsResponse
-	287, // 293: cloud.v1.CloudService.PutPaymentApplication:output_type -> cloud.v1.PutPaymentApplicationResponse
-	288, // 294: cloud.v1.CloudService.ManageBillingPayment:output_type -> cloud.v1.ManageBillingPaymentResponse
-	289, // 295: cloud.v1.CloudService.ResolveDebugPayment:output_type -> cloud.v1.ResolveDebugPaymentResponse
-	290, // 296: cloud.v1.CloudService.GetBillingPreferences:output_type -> cloud.v1.GetBillingPreferencesResponse
-	291, // 297: cloud.v1.CloudService.UpdateBillingPreferences:output_type -> cloud.v1.UpdateBillingPreferencesResponse
-	292, // 298: cloud.v1.CloudService.GetMyBillingOverview:output_type -> cloud.v1.GetMyBillingOverviewResponse
-	293, // 299: cloud.v1.CloudService.ListMyRequestLogs:output_type -> cloud.v1.ListMyRequestLogsResponse
-	294, // 300: cloud.v1.CloudService.GetAccountBilling:output_type -> cloud.v1.GetAccountBillingResponse
-	295, // 301: cloud.v1.CloudService.UpdateAccountBilling:output_type -> cloud.v1.UpdateAccountBillingResponse
-	296, // 302: cloud.v1.CloudService.GetAccount:output_type -> cloud.v1.GetAccountResponse
-	297, // 303: cloud.v1.CloudService.GetHomeGreetings:output_type -> cloud.v1.GetHomeGreetingsResponse
-	298, // 304: cloud.v1.CloudService.UpdateAccount:output_type -> cloud.v1.UpdateAccountResponse
-	299, // 305: cloud.v1.CloudService.UpdateAccountName:output_type -> cloud.v1.UpdateAccountNameResponse
-	300, // 306: cloud.v1.CloudService.DeleteOwnAccount:output_type -> cloud.v1.DeleteOwnAccountResponse
-	301, // 307: cloud.v1.CloudService.ListModels:output_type -> cloud.v1.ListModelsResponse
-	302, // 308: cloud.v1.CloudService.SetConversationPresentation:output_type -> cloud.v1.SetConversationPresentationResponse
-	303, // 309: cloud.v1.CloudService.ControlClara:output_type -> cloud.v1.ControlClaraResponse
-	304, // 310: cloud.v1.CloudService.ListConversations:output_type -> cloud.v1.ListConversationsResponse
-	305, // 311: cloud.v1.CloudService.ListConversationActivity:output_type -> cloud.v1.ListConversationActivityResponse
-	306, // 312: cloud.v1.CloudService.WatchConversationWorkspace:output_type -> cloud.v1.WatchConversationWorkspaceResponse
-	307, // 313: cloud.v1.CloudService.MarkConversationRead:output_type -> cloud.v1.MarkConversationReadResponse
-	308, // 314: cloud.v1.CloudService.CreateConversation:output_type -> cloud.v1.CreateConversationResponse
-	309, // 315: cloud.v1.CloudService.SaveTemporaryConversation:output_type -> cloud.v1.SaveTemporaryConversationResponse
-	310, // 316: cloud.v1.CloudService.DiscardTemporaryConversation:output_type -> cloud.v1.DiscardTemporaryConversationResponse
-	311, // 317: cloud.v1.CloudService.UpdateConversation:output_type -> cloud.v1.UpdateConversationResponse
-	312, // 318: cloud.v1.CloudService.SetConversationLocked:output_type -> cloud.v1.SetConversationLockedResponse
-	313, // 319: cloud.v1.CloudService.BranchConversation:output_type -> cloud.v1.BranchConversationResponse
-	314, // 320: cloud.v1.CloudService.CompressConversation:output_type -> cloud.v1.CompressConversationResponse
-	315, // 321: cloud.v1.CloudService.SetPlanMode:output_type -> cloud.v1.SetPlanModeResponse
-	316, // 322: cloud.v1.CloudService.ApprovePlan:output_type -> cloud.v1.ApprovePlanResponse
-	317, // 323: cloud.v1.CloudService.ControlPlan:output_type -> cloud.v1.ControlPlanResponse
-	318, // 324: cloud.v1.CloudService.SetMessageFeedback:output_type -> cloud.v1.SetMessageFeedbackResponse
-	319, // 325: cloud.v1.CloudService.ListAdminMessageFeedback:output_type -> cloud.v1.ListAdminMessageFeedbackResponse
-	320, // 326: cloud.v1.CloudService.GetAdminMessageFeedback:output_type -> cloud.v1.GetAdminMessageFeedbackResponse
-	321, // 327: cloud.v1.CloudService.GetTaskHistory:output_type -> cloud.v1.GetTaskHistoryResponse
-	322, // 328: cloud.v1.CloudService.GetToolCallDetails:output_type -> cloud.v1.GetToolCallDetailsResponse
-	323, // 329: cloud.v1.CloudService.DeleteConversation:output_type -> cloud.v1.DeleteConversationResponse
-	324, // 330: cloud.v1.CloudService.GetTimeline:output_type -> cloud.v1.GetTimelineResponse
-	325, // 331: cloud.v1.CloudService.SendMessage:output_type -> cloud.v1.SendMessageResponse
-	326, // 332: cloud.v1.CloudService.RegenerateReply:output_type -> cloud.v1.RegenerateReplyResponse
-	327, // 333: cloud.v1.CloudService.ContinueTurn:output_type -> cloud.v1.ContinueTurnResponse
-	328, // 334: cloud.v1.CloudService.AnswerQuestion:output_type -> cloud.v1.AnswerQuestionResponse
-	329, // 335: cloud.v1.CloudService.ConfirmInterruptedTurn:output_type -> cloud.v1.ConfirmInterruptedTurnResponse
-	330, // 336: cloud.v1.CloudService.RetryChannelDelivery:output_type -> cloud.v1.RetryChannelDeliveryResponse
-	331, // 337: cloud.v1.CloudService.ConfirmChannelDelivery:output_type -> cloud.v1.ConfirmChannelDeliveryResponse
-	332, // 338: cloud.v1.CloudService.StopTurn:output_type -> cloud.v1.StopTurnResponse
-	333, // 339: cloud.v1.CloudService.WatchConversation:output_type -> cloud.v1.WatchConversationResponse
-	334, // 340: cloud.v1.CloudService.SearchMessages:output_type -> cloud.v1.SearchMessagesResponse
-	335, // 341: cloud.v1.CloudService.CreateDownload:output_type -> cloud.v1.CreateDownloadResponse
-	336, // 342: cloud.v1.CloudService.MakeDirectory:output_type -> cloud.v1.MakeDirectoryResponse
-	337, // 343: cloud.v1.CloudService.MoveFile:output_type -> cloud.v1.MoveFileResponse
-	338, // 344: cloud.v1.CloudService.CopyFile:output_type -> cloud.v1.CopyFileResponse
-	339, // 345: cloud.v1.CloudService.DeleteFile:output_type -> cloud.v1.DeleteFileResponse
-	340, // 346: cloud.v1.CloudService.DeleteFiles:output_type -> cloud.v1.DeleteFilesResponse
-	341, // 347: cloud.v1.CloudService.ListTrash:output_type -> cloud.v1.ListTrashResponse
-	342, // 348: cloud.v1.CloudService.RestoreTrash:output_type -> cloud.v1.RestoreTrashResponse
-	343, // 349: cloud.v1.CloudService.PurgeTrash:output_type -> cloud.v1.PurgeTrashResponse
-	344, // 350: cloud.v1.CloudService.ClearTrash:output_type -> cloud.v1.ClearTrashResponse
-	345, // 351: cloud.v1.CloudService.ProbeDevice:output_type -> cloud.v1.ProbeDeviceResponse
-	346, // 352: cloud.v1.CloudService.ListFiles:output_type -> cloud.v1.ListFilesResponse
-	347, // 353: cloud.v1.CloudService.ListConversationFiles:output_type -> cloud.v1.ListConversationFilesResponse
-	348, // 354: cloud.v1.CloudService.ListSkills:output_type -> cloud.v1.ListSkillsResponse
-	349, // 355: cloud.v1.CloudService.ResolveComposerReferences:output_type -> cloud.v1.ResolveComposerReferencesResponse
-	350, // 356: cloud.v1.CloudService.SearchDevices:output_type -> cloud.v1.SearchDevicesResponse
-	351, // 357: cloud.v1.CloudService.ListDevices:output_type -> cloud.v1.ListDevicesResponse
-	352, // 358: cloud.v1.CloudService.CloseHostedTerminal:output_type -> cloud.v1.CloseHostedTerminalResponse
-	353, // 359: cloud.v1.CloudService.PutDevice:output_type -> cloud.v1.PutDeviceResponse
-	354, // 360: cloud.v1.CloudService.SetDeviceEnabled:output_type -> cloud.v1.SetDeviceEnabledResponse
-	355, // 361: cloud.v1.CloudService.RenameDesktopDevice:output_type -> cloud.v1.RenameDesktopDeviceResponse
-	356, // 362: cloud.v1.CloudService.SetDesktopDeviceEnabled:output_type -> cloud.v1.SetDesktopDeviceEnabledResponse
-	357, // 363: cloud.v1.CloudService.DeleteDevice:output_type -> cloud.v1.DeleteDeviceResponse
-	358, // 364: cloud.v1.CloudService.CreateSSHKey:output_type -> cloud.v1.CreateSSHKeyResponse
-	359, // 365: cloud.v1.CloudService.DeleteSSHKey:output_type -> cloud.v1.DeleteSSHKeyResponse
-	360, // 366: cloud.v1.CloudService.GetSpeech:output_type -> cloud.v1.GetSpeechResponse
-	361, // 367: cloud.v1.CloudService.SetSpeech:output_type -> cloud.v1.SetSpeechResponse
-	362, // 368: cloud.v1.CloudService.StreamMessageSpeech:output_type -> cloud.v1.StreamMessageSpeechResponse
-	363, // 369: cloud.v1.CloudService.SynthesizeSpeech:output_type -> cloud.v1.SynthesizeSpeechResponse
-	364, // 370: cloud.v1.CloudService.RecognizeSpeech:output_type -> cloud.v1.RecognizeSpeechResponse
-	365, // 371: cloud.v1.CloudService.ListAutomations:output_type -> cloud.v1.ListAutomationsResponse
-	366, // 372: cloud.v1.CloudService.PutAutomation:output_type -> cloud.v1.PutAutomationResponse
-	367, // 373: cloud.v1.CloudService.DeleteAutomation:output_type -> cloud.v1.DeleteAutomationResponse
-	368, // 374: cloud.v1.CloudService.ListAutomationRuns:output_type -> cloud.v1.ListAutomationRunsResponse
-	369, // 375: cloud.v1.CloudService.ListAutomationMessages:output_type -> cloud.v1.ListAutomationMessagesResponse
-	370, // 376: cloud.v1.CloudService.AddAutomationMessage:output_type -> cloud.v1.AddAutomationMessageResponse
-	371, // 377: cloud.v1.CloudService.DeleteAutomationMessage:output_type -> cloud.v1.DeleteAutomationMessageResponse
-	372, // 378: cloud.v1.CloudService.RunAutomationNow:output_type -> cloud.v1.RunAutomationNowResponse
-	373, // 379: cloud.v1.CloudService.GetAutomationInboxToken:output_type -> cloud.v1.GetAutomationInboxTokenResponse
-	374, // 380: cloud.v1.CloudService.RotateAutomationInboxToken:output_type -> cloud.v1.RotateAutomationInboxTokenResponse
-	375, // 381: cloud.v1.CloudService.ListAgentTicks:output_type -> cloud.v1.ListAgentTicksResponse
-	376, // 382: cloud.v1.CloudService.ListTickSubscriptions:output_type -> cloud.v1.ListTickSubscriptionsResponse
-	377, // 383: cloud.v1.CloudService.PutTickSubscription:output_type -> cloud.v1.PutTickSubscriptionResponse
-	378, // 384: cloud.v1.CloudService.DeleteTickSubscription:output_type -> cloud.v1.DeleteTickSubscriptionResponse
-	379, // 385: cloud.v1.CloudService.ListChannels:output_type -> cloud.v1.ListChannelsResponse
-	380, // 386: cloud.v1.CloudService.PutChannel:output_type -> cloud.v1.PutChannelResponse
-	381, // 387: cloud.v1.CloudService.DeleteChannel:output_type -> cloud.v1.DeleteChannelResponse
-	382, // 388: cloud.v1.CloudService.CreateChannelPairing:output_type -> cloud.v1.CreateChannelPairingResponse
-	383, // 389: cloud.v1.CloudService.CheckChannelPairing:output_type -> cloud.v1.CheckChannelPairingResponse
-	384, // 390: cloud.v1.CloudService.StartWeChat:output_type -> cloud.v1.StartWeChatResponse
-	385, // 391: cloud.v1.CloudService.CheckWeChat:output_type -> cloud.v1.CheckWeChatResponse
-	386, // 392: cloud.v1.CloudService.GetDiagnostics:output_type -> cloud.v1.GetDiagnosticsResponse
-	387, // 393: cloud.v1.CloudService.AdminListBlobs:output_type -> cloud.v1.AdminListBlobsResponse
-	388, // 394: cloud.v1.CloudService.AdminListBlobReferences:output_type -> cloud.v1.AdminListBlobReferencesResponse
-	389, // 395: cloud.v1.CloudService.AdminCreateBlobDownload:output_type -> cloud.v1.AdminCreateBlobDownloadResponse
-	390, // 396: cloud.v1.CloudService.AdminPreviewBlobDeletion:output_type -> cloud.v1.AdminPreviewBlobDeletionResponse
-	391, // 397: cloud.v1.CloudService.AdminDeleteBlobs:output_type -> cloud.v1.AdminDeleteBlobsResponse
-	392, // 398: cloud.v1.CloudService.GetClientLimits:output_type -> cloud.v1.GetClientLimitsResponse
-	393, // 399: cloud.v1.CloudService.GetRuntimeSettings:output_type -> cloud.v1.GetRuntimeSettingsResponse
-	394, // 400: cloud.v1.CloudService.UpdateRuntimeSettings:output_type -> cloud.v1.UpdateRuntimeSettingsResponse
-	395, // 401: cloud.v1.CloudService.GetAdminAccount:output_type -> cloud.v1.GetAdminAccountResponse
-	351, // 402: cloud.v1.CloudService.AdminListDevices:output_type -> cloud.v1.ListDevicesResponse
-	352, // 403: cloud.v1.CloudService.AdminCloseHostedTerminal:output_type -> cloud.v1.CloseHostedTerminalResponse
-	353, // 404: cloud.v1.CloudService.AdminPutDevice:output_type -> cloud.v1.PutDeviceResponse
-	354, // 405: cloud.v1.CloudService.AdminSetDeviceEnabled:output_type -> cloud.v1.SetDeviceEnabledResponse
-	357, // 406: cloud.v1.CloudService.AdminDeleteDevice:output_type -> cloud.v1.DeleteDeviceResponse
-	345, // 407: cloud.v1.CloudService.AdminProbeDevice:output_type -> cloud.v1.ProbeDeviceResponse
-	358, // 408: cloud.v1.CloudService.AdminCreateSSHKey:output_type -> cloud.v1.CreateSSHKeyResponse
-	359, // 409: cloud.v1.CloudService.AdminDeleteSSHKey:output_type -> cloud.v1.DeleteSSHKeyResponse
-	355, // 410: cloud.v1.CloudService.AdminRenameDesktopDevice:output_type -> cloud.v1.RenameDesktopDeviceResponse
-	356, // 411: cloud.v1.CloudService.AdminSetDesktopDeviceEnabled:output_type -> cloud.v1.SetDesktopDeviceEnabledResponse
-	263, // 412: cloud.v1.CloudService.AdminRevokeDesktopDevice:output_type -> cloud.v1.RevokeSessionResponse
-	396, // 413: cloud.v1.CloudService.EditAccount:output_type -> cloud.v1.EditAccountResponse
-	397, // 414: cloud.v1.CloudService.IssueLoginLink:output_type -> cloud.v1.IssueLoginLinkResponse
-	398, // 415: cloud.v1.CloudService.RedeemLoginLink:output_type -> cloud.v1.RedeemLoginLinkResponse
-	399, // 416: cloud.v1.CloudService.RevealModelChannelValue:output_type -> cloud.v1.RevealModelChannelValueResponse
-	400, // 417: cloud.v1.CloudService.RevealModelChannelValues:output_type -> cloud.v1.RevealModelChannelValuesResponse
-	401, // 418: cloud.v1.CloudService.SwitchManagedModelUpstream:output_type -> cloud.v1.SwitchManagedModelUpstreamResponse
-	402, // 419: cloud.v1.CloudService.ListRoutingOptions:output_type -> cloud.v1.ListRoutingOptionsResponse
-	403, // 420: cloud.v1.CloudService.DiscoverChannelModels:output_type -> cloud.v1.DiscoverChannelModelsResponse
-	404, // 421: cloud.v1.CloudService.DiscoverAudioModels:output_type -> cloud.v1.DiscoverAudioModelsResponse
-	405, // 422: cloud.v1.CloudService.DiscoverMCPTools:output_type -> cloud.v1.DiscoverMCPToolsResponse
-	406, // 423: cloud.v1.CloudService.ListToolChannels:output_type -> cloud.v1.ListToolChannelsResponse
-	407, // 424: cloud.v1.CloudService.PutToolChannel:output_type -> cloud.v1.PutToolChannelResponse
-	408, // 425: cloud.v1.CloudService.DeleteToolChannel:output_type -> cloud.v1.DeleteToolChannelResponse
-	409, // 426: cloud.v1.CloudService.ListModelChannels:output_type -> cloud.v1.ListModelChannelsResponse
-	410, // 427: cloud.v1.CloudService.PutModelChannel:output_type -> cloud.v1.PutModelChannelResponse
-	411, // 428: cloud.v1.CloudService.DeleteModelChannel:output_type -> cloud.v1.DeleteModelChannelResponse
-	412, // 429: cloud.v1.CloudService.ListManagedModels:output_type -> cloud.v1.ListManagedModelsResponse
-	413, // 430: cloud.v1.CloudService.PutManagedModel:output_type -> cloud.v1.PutManagedModelResponse
-	414, // 431: cloud.v1.CloudService.DeleteManagedModel:output_type -> cloud.v1.DeleteManagedModelResponse
-	415, // 432: cloud.v1.CloudService.GetRequestLogBody:output_type -> cloud.v1.GetRequestLogBodyResponse
-	416, // 433: cloud.v1.CloudService.CreateRequestLogExport:output_type -> cloud.v1.CreateRequestLogExportResponse
-	417, // 434: cloud.v1.CloudService.ListRequestLogs:output_type -> cloud.v1.ListRequestLogsResponse
-	418, // 435: cloud.v1.CloudService.WatchRequestLogs:output_type -> cloud.v1.WatchRequestLogsResponse
-	419, // 436: cloud.v1.CloudService.ClearRequestLogs:output_type -> cloud.v1.ClearRequestLogsResponse
-	420, // 437: cloud.v1.CloudService.GetLogRetention:output_type -> cloud.v1.GetLogRetentionResponse
-	421, // 438: cloud.v1.CloudService.SetLogRetention:output_type -> cloud.v1.SetLogRetentionResponse
-	422, // 439: cloud.v1.CloudService.ExportRequestLogs:output_type -> cloud.v1.ExportRequestLogsResponse
-	423, // 440: cloud.v1.CloudService.ExportAudit:output_type -> cloud.v1.ExportAuditResponse
-	424, // 441: cloud.v1.CloudService.GetConversationContext:output_type -> cloud.v1.GetConversationContextResponse
-	221, // [221:442] is the sub-list for method output_type
-	0,   // [0:221] is the sub-list for method input_type
+	195, // 195: cloud.v1.CloudService.StartCodexLogin:input_type -> cloud.v1.StartCodexLoginRequest
+	196, // 196: cloud.v1.CloudService.FinishCodexLogin:input_type -> cloud.v1.FinishCodexLoginRequest
+	197, // 197: cloud.v1.CloudService.CancelCodexLogin:input_type -> cloud.v1.CancelCodexLoginRequest
+	198, // 198: cloud.v1.CloudService.RevealModelChannelValue:input_type -> cloud.v1.RevealModelChannelValueRequest
+	199, // 199: cloud.v1.CloudService.RevealModelChannelValues:input_type -> cloud.v1.RevealModelChannelValuesRequest
+	200, // 200: cloud.v1.CloudService.SwitchManagedModelUpstream:input_type -> cloud.v1.SwitchManagedModelUpstreamRequest
+	201, // 201: cloud.v1.CloudService.ListRoutingOptions:input_type -> cloud.v1.ListRoutingOptionsRequest
+	202, // 202: cloud.v1.CloudService.DiscoverChannelModels:input_type -> cloud.v1.DiscoverChannelModelsRequest
+	203, // 203: cloud.v1.CloudService.DiscoverAudioModels:input_type -> cloud.v1.DiscoverAudioModelsRequest
+	204, // 204: cloud.v1.CloudService.DiscoverMCPTools:input_type -> cloud.v1.DiscoverMCPToolsRequest
+	205, // 205: cloud.v1.CloudService.ListToolChannels:input_type -> cloud.v1.ListToolChannelsRequest
+	206, // 206: cloud.v1.CloudService.PutToolChannel:input_type -> cloud.v1.PutToolChannelRequest
+	207, // 207: cloud.v1.CloudService.DeleteToolChannel:input_type -> cloud.v1.DeleteToolChannelRequest
+	208, // 208: cloud.v1.CloudService.ListModelChannels:input_type -> cloud.v1.ListModelChannelsRequest
+	209, // 209: cloud.v1.CloudService.PutModelChannel:input_type -> cloud.v1.PutModelChannelRequest
+	210, // 210: cloud.v1.CloudService.DeleteModelChannel:input_type -> cloud.v1.DeleteModelChannelRequest
+	211, // 211: cloud.v1.CloudService.ListManagedModels:input_type -> cloud.v1.ListManagedModelsRequest
+	212, // 212: cloud.v1.CloudService.PutManagedModel:input_type -> cloud.v1.PutManagedModelRequest
+	213, // 213: cloud.v1.CloudService.DeleteManagedModel:input_type -> cloud.v1.DeleteManagedModelRequest
+	214, // 214: cloud.v1.CloudService.GetRequestLogBody:input_type -> cloud.v1.GetRequestLogBodyRequest
+	215, // 215: cloud.v1.CloudService.CreateRequestLogExport:input_type -> cloud.v1.CreateRequestLogExportRequest
+	216, // 216: cloud.v1.CloudService.ListRequestLogs:input_type -> cloud.v1.ListRequestLogsRequest
+	217, // 217: cloud.v1.CloudService.WatchRequestLogs:input_type -> cloud.v1.WatchRequestLogsRequest
+	218, // 218: cloud.v1.CloudService.ClearRequestLogs:input_type -> cloud.v1.ClearRequestLogsRequest
+	219, // 219: cloud.v1.CloudService.GetLogRetention:input_type -> cloud.v1.GetLogRetentionRequest
+	220, // 220: cloud.v1.CloudService.SetLogRetention:input_type -> cloud.v1.SetLogRetentionRequest
+	221, // 221: cloud.v1.CloudService.ExportRequestLogs:input_type -> cloud.v1.ExportRequestLogsRequest
+	222, // 222: cloud.v1.CloudService.ExportAudit:input_type -> cloud.v1.ExportAuditRequest
+	223, // 223: cloud.v1.CloudService.GetConversationContext:input_type -> cloud.v1.GetConversationContextRequest
+	224, // 224: cloud.v1.CloudService.TerminalAction:output_type -> cloud.v1.TerminalActionResponse
+	225, // 225: cloud.v1.CloudService.GetClara:output_type -> cloud.v1.GetClaraResponse
+	226, // 226: cloud.v1.CloudService.SendClaraMessage:output_type -> cloud.v1.SendClaraMessageResponse
+	227, // 227: cloud.v1.CloudService.GetClaraTimeline:output_type -> cloud.v1.GetClaraTimelineResponse
+	228, // 228: cloud.v1.CloudService.SetClaraMessageReaction:output_type -> cloud.v1.SetClaraMessageReactionResponse
+	229, // 229: cloud.v1.CloudService.WatchClara:output_type -> cloud.v1.WatchClaraResponse
+	230, // 230: cloud.v1.CloudService.StopClaraRun:output_type -> cloud.v1.StopClaraRunResponse
+	231, // 231: cloud.v1.CloudService.RewriteClaraContext:output_type -> cloud.v1.RewriteClaraContextResponse
+	232, // 232: cloud.v1.CloudService.FoldConversation:output_type -> cloud.v1.FoldConversationResponse
+	233, // 233: cloud.v1.CloudService.UpdateComposerSettings:output_type -> cloud.v1.UpdateComposerSettingsResponse
+	234, // 234: cloud.v1.CloudService.GetMessageQueue:output_type -> cloud.v1.GetMessageQueueResponse
+	235, // 235: cloud.v1.CloudService.UpdateMessageQueue:output_type -> cloud.v1.UpdateMessageQueueResponse
+	236, // 236: cloud.v1.CloudService.GetPreferences:output_type -> cloud.v1.GetPreferencesResponse
+	237, // 237: cloud.v1.CloudService.UpdateChatFolder:output_type -> cloud.v1.UpdateChatFolderResponse
+	238, // 238: cloud.v1.CloudService.UpdateLocale:output_type -> cloud.v1.UpdateLocaleResponse
+	239, // 239: cloud.v1.CloudService.UpdateTimezone:output_type -> cloud.v1.UpdateTimezoneResponse
+	240, // 240: cloud.v1.CloudService.UpdateAppearance:output_type -> cloud.v1.UpdateAppearanceResponse
+	241, // 241: cloud.v1.CloudService.UpdateSidebarSettings:output_type -> cloud.v1.UpdateSidebarSettingsResponse
+	242, // 242: cloud.v1.CloudService.GetSidebar:output_type -> cloud.v1.GetSidebarResponse
+	243, // 243: cloud.v1.CloudService.PutSidebarGroup:output_type -> cloud.v1.PutSidebarGroupResponse
+	244, // 244: cloud.v1.CloudService.DeleteSidebarGroup:output_type -> cloud.v1.DeleteSidebarGroupResponse
+	245, // 245: cloud.v1.CloudService.ReorderSidebar:output_type -> cloud.v1.ReorderSidebarResponse
+	246, // 246: cloud.v1.CloudService.MoveSidebarConversation:output_type -> cloud.v1.MoveSidebarConversationResponse
+	247, // 247: cloud.v1.CloudService.GetAuthMethods:output_type -> cloud.v1.GetAuthMethodsResponse
+	248, // 248: cloud.v1.CloudService.GetAccountSecurity:output_type -> cloud.v1.GetAccountSecurityResponse
+	249, // 249: cloud.v1.CloudService.VerifySecurityPassword:output_type -> cloud.v1.VerifySecurityPasswordResponse
+	250, // 250: cloud.v1.CloudService.BeginPasskeyRegistration:output_type -> cloud.v1.PasskeyOptions
+	251, // 251: cloud.v1.CloudService.FinishPasskeyRegistration:output_type -> cloud.v1.FinishPasskeyRegistrationResponse
+	250, // 252: cloud.v1.CloudService.BeginPasskeyLogin:output_type -> cloud.v1.PasskeyOptions
+	252, // 253: cloud.v1.CloudService.FinishPasskeyLogin:output_type -> cloud.v1.LoginResponse
+	250, // 254: cloud.v1.CloudService.BeginPasskeyReauth:output_type -> cloud.v1.PasskeyOptions
+	253, // 255: cloud.v1.CloudService.FinishPasskeyReauth:output_type -> cloud.v1.FinishPasskeyReauthResponse
+	254, // 256: cloud.v1.CloudService.RenamePasskey:output_type -> cloud.v1.RenamePasskeyResponse
+	255, // 257: cloud.v1.CloudService.RemovePasskey:output_type -> cloud.v1.RemovePasskeyResponse
+	256, // 258: cloud.v1.CloudService.BeginEmailChange:output_type -> cloud.v1.BeginEmailChangeResponse
+	257, // 259: cloud.v1.CloudService.ConfirmEmailChange:output_type -> cloud.v1.ConfirmEmailChangeResponse
+	258, // 260: cloud.v1.CloudService.BeginOIDCLink:output_type -> cloud.v1.OIDCAuthorization
+	258, // 261: cloud.v1.CloudService.BeginOIDCReauth:output_type -> cloud.v1.OIDCAuthorization
+	259, // 262: cloud.v1.CloudService.RemoveOIDCIdentity:output_type -> cloud.v1.RemoveOIDCIdentityResponse
+	260, // 263: cloud.v1.CloudService.ChangePassword:output_type -> cloud.v1.ChangePasswordResponse
+	261, // 264: cloud.v1.CloudService.BeginAuthenticatorSetup:output_type -> cloud.v1.BeginAuthenticatorSetupResponse
+	262, // 265: cloud.v1.CloudService.ConfirmAuthenticatorSetup:output_type -> cloud.v1.AuthenticatorRecoveryCodesResponse
+	263, // 266: cloud.v1.CloudService.DisableAuthenticator:output_type -> cloud.v1.DisableAuthenticatorResponse
+	262, // 267: cloud.v1.CloudService.RegenerateAuthenticatorRecoveryCodes:output_type -> cloud.v1.AuthenticatorRecoveryCodesResponse
+	252, // 268: cloud.v1.CloudService.CompleteMFALogin:output_type -> cloud.v1.LoginResponse
+	264, // 269: cloud.v1.CloudService.VerifySessionAuthenticator:output_type -> cloud.v1.VerifySessionAuthenticatorResponse
+	265, // 270: cloud.v1.CloudService.ListSessions:output_type -> cloud.v1.ListSessionsResponse
+	266, // 271: cloud.v1.CloudService.RevokeSession:output_type -> cloud.v1.RevokeSessionResponse
+	267, // 272: cloud.v1.CloudService.RevokeAllSessions:output_type -> cloud.v1.RevokeAllSessionsResponse
+	268, // 273: cloud.v1.CloudService.TrustCurrentDevice:output_type -> cloud.v1.TrustCurrentDeviceResponse
+	269, // 274: cloud.v1.CloudService.RemoveTrustedDevice:output_type -> cloud.v1.RemoveTrustedDeviceResponse
+	270, // 275: cloud.v1.CloudService.ListSecurityHistory:output_type -> cloud.v1.ListSecurityHistoryResponse
+	271, // 276: cloud.v1.CloudService.GetAPIKey:output_type -> cloud.v1.GetAPIKeyResponse
+	272, // 277: cloud.v1.CloudService.RotateAPIKey:output_type -> cloud.v1.RotateAPIKeyResponse
+	273, // 278: cloud.v1.CloudService.ListAccounts:output_type -> cloud.v1.ListAccountsResponse
+	274, // 279: cloud.v1.CloudService.CreateAccount:output_type -> cloud.v1.CreateAccountResponse
+	275, // 280: cloud.v1.CloudService.DeleteAccount:output_type -> cloud.v1.DeleteAccountResponse
+	276, // 281: cloud.v1.CloudService.ListAudit:output_type -> cloud.v1.ListAuditResponse
+	277, // 282: cloud.v1.CloudService.Register:output_type -> cloud.v1.RegisterResponse
+	252, // 283: cloud.v1.CloudService.Login:output_type -> cloud.v1.LoginResponse
+	278, // 284: cloud.v1.CloudService.Logout:output_type -> cloud.v1.LogoutResponse
+	279, // 285: cloud.v1.CloudService.GetUsage:output_type -> cloud.v1.GetUsageResponse
+	280, // 286: cloud.v1.CloudService.GetBillingCatalog:output_type -> cloud.v1.GetBillingCatalogResponse
+	281, // 287: cloud.v1.CloudService.UpdateBillingCatalog:output_type -> cloud.v1.UpdateBillingCatalogResponse
+	282, // 288: cloud.v1.CloudService.ListBalanceEntries:output_type -> cloud.v1.ListBalanceEntriesResponse
+	283, // 289: cloud.v1.CloudService.CreateRedemptionCode:output_type -> cloud.v1.CreateRedemptionCodeResponse
+	284, // 290: cloud.v1.CloudService.SetRedemptionCodeStatus:output_type -> cloud.v1.SetRedemptionCodeStatusResponse
+	285, // 291: cloud.v1.CloudService.ListRedemptionCodes:output_type -> cloud.v1.ListRedemptionCodesResponse
+	286, // 292: cloud.v1.CloudService.ListBillingOrders:output_type -> cloud.v1.ListBillingOrdersResponse
+	287, // 293: cloud.v1.CloudService.PreviewBillingOrder:output_type -> cloud.v1.PreviewBillingOrderResponse
+	288, // 294: cloud.v1.CloudService.CreateBillingOrder:output_type -> cloud.v1.CreateBillingOrderResponse
+	289, // 295: cloud.v1.CloudService.ListPaymentApplications:output_type -> cloud.v1.ListPaymentApplicationsResponse
+	290, // 296: cloud.v1.CloudService.PutPaymentApplication:output_type -> cloud.v1.PutPaymentApplicationResponse
+	291, // 297: cloud.v1.CloudService.ManageBillingPayment:output_type -> cloud.v1.ManageBillingPaymentResponse
+	292, // 298: cloud.v1.CloudService.ResolveDebugPayment:output_type -> cloud.v1.ResolveDebugPaymentResponse
+	293, // 299: cloud.v1.CloudService.GetBillingPreferences:output_type -> cloud.v1.GetBillingPreferencesResponse
+	294, // 300: cloud.v1.CloudService.UpdateBillingPreferences:output_type -> cloud.v1.UpdateBillingPreferencesResponse
+	295, // 301: cloud.v1.CloudService.GetMyBillingOverview:output_type -> cloud.v1.GetMyBillingOverviewResponse
+	296, // 302: cloud.v1.CloudService.ListMyRequestLogs:output_type -> cloud.v1.ListMyRequestLogsResponse
+	297, // 303: cloud.v1.CloudService.GetAccountBilling:output_type -> cloud.v1.GetAccountBillingResponse
+	298, // 304: cloud.v1.CloudService.UpdateAccountBilling:output_type -> cloud.v1.UpdateAccountBillingResponse
+	299, // 305: cloud.v1.CloudService.GetAccount:output_type -> cloud.v1.GetAccountResponse
+	300, // 306: cloud.v1.CloudService.GetHomeGreetings:output_type -> cloud.v1.GetHomeGreetingsResponse
+	301, // 307: cloud.v1.CloudService.UpdateAccount:output_type -> cloud.v1.UpdateAccountResponse
+	302, // 308: cloud.v1.CloudService.UpdateAccountName:output_type -> cloud.v1.UpdateAccountNameResponse
+	303, // 309: cloud.v1.CloudService.DeleteOwnAccount:output_type -> cloud.v1.DeleteOwnAccountResponse
+	304, // 310: cloud.v1.CloudService.ListModels:output_type -> cloud.v1.ListModelsResponse
+	305, // 311: cloud.v1.CloudService.SetConversationPresentation:output_type -> cloud.v1.SetConversationPresentationResponse
+	306, // 312: cloud.v1.CloudService.ControlClara:output_type -> cloud.v1.ControlClaraResponse
+	307, // 313: cloud.v1.CloudService.ListConversations:output_type -> cloud.v1.ListConversationsResponse
+	308, // 314: cloud.v1.CloudService.ListConversationActivity:output_type -> cloud.v1.ListConversationActivityResponse
+	309, // 315: cloud.v1.CloudService.WatchConversationWorkspace:output_type -> cloud.v1.WatchConversationWorkspaceResponse
+	310, // 316: cloud.v1.CloudService.MarkConversationRead:output_type -> cloud.v1.MarkConversationReadResponse
+	311, // 317: cloud.v1.CloudService.CreateConversation:output_type -> cloud.v1.CreateConversationResponse
+	312, // 318: cloud.v1.CloudService.SaveTemporaryConversation:output_type -> cloud.v1.SaveTemporaryConversationResponse
+	313, // 319: cloud.v1.CloudService.DiscardTemporaryConversation:output_type -> cloud.v1.DiscardTemporaryConversationResponse
+	314, // 320: cloud.v1.CloudService.UpdateConversation:output_type -> cloud.v1.UpdateConversationResponse
+	315, // 321: cloud.v1.CloudService.SetConversationLocked:output_type -> cloud.v1.SetConversationLockedResponse
+	316, // 322: cloud.v1.CloudService.BranchConversation:output_type -> cloud.v1.BranchConversationResponse
+	317, // 323: cloud.v1.CloudService.CompressConversation:output_type -> cloud.v1.CompressConversationResponse
+	318, // 324: cloud.v1.CloudService.SetPlanMode:output_type -> cloud.v1.SetPlanModeResponse
+	319, // 325: cloud.v1.CloudService.ApprovePlan:output_type -> cloud.v1.ApprovePlanResponse
+	320, // 326: cloud.v1.CloudService.ControlPlan:output_type -> cloud.v1.ControlPlanResponse
+	321, // 327: cloud.v1.CloudService.SetMessageFeedback:output_type -> cloud.v1.SetMessageFeedbackResponse
+	322, // 328: cloud.v1.CloudService.ListAdminMessageFeedback:output_type -> cloud.v1.ListAdminMessageFeedbackResponse
+	323, // 329: cloud.v1.CloudService.GetAdminMessageFeedback:output_type -> cloud.v1.GetAdminMessageFeedbackResponse
+	324, // 330: cloud.v1.CloudService.GetTaskHistory:output_type -> cloud.v1.GetTaskHistoryResponse
+	325, // 331: cloud.v1.CloudService.GetToolCallDetails:output_type -> cloud.v1.GetToolCallDetailsResponse
+	326, // 332: cloud.v1.CloudService.DeleteConversation:output_type -> cloud.v1.DeleteConversationResponse
+	327, // 333: cloud.v1.CloudService.GetTimeline:output_type -> cloud.v1.GetTimelineResponse
+	328, // 334: cloud.v1.CloudService.SendMessage:output_type -> cloud.v1.SendMessageResponse
+	329, // 335: cloud.v1.CloudService.RegenerateReply:output_type -> cloud.v1.RegenerateReplyResponse
+	330, // 336: cloud.v1.CloudService.ContinueTurn:output_type -> cloud.v1.ContinueTurnResponse
+	331, // 337: cloud.v1.CloudService.AnswerQuestion:output_type -> cloud.v1.AnswerQuestionResponse
+	332, // 338: cloud.v1.CloudService.ConfirmInterruptedTurn:output_type -> cloud.v1.ConfirmInterruptedTurnResponse
+	333, // 339: cloud.v1.CloudService.RetryChannelDelivery:output_type -> cloud.v1.RetryChannelDeliveryResponse
+	334, // 340: cloud.v1.CloudService.ConfirmChannelDelivery:output_type -> cloud.v1.ConfirmChannelDeliveryResponse
+	335, // 341: cloud.v1.CloudService.StopTurn:output_type -> cloud.v1.StopTurnResponse
+	336, // 342: cloud.v1.CloudService.WatchConversation:output_type -> cloud.v1.WatchConversationResponse
+	337, // 343: cloud.v1.CloudService.SearchMessages:output_type -> cloud.v1.SearchMessagesResponse
+	338, // 344: cloud.v1.CloudService.CreateDownload:output_type -> cloud.v1.CreateDownloadResponse
+	339, // 345: cloud.v1.CloudService.MakeDirectory:output_type -> cloud.v1.MakeDirectoryResponse
+	340, // 346: cloud.v1.CloudService.MoveFile:output_type -> cloud.v1.MoveFileResponse
+	341, // 347: cloud.v1.CloudService.CopyFile:output_type -> cloud.v1.CopyFileResponse
+	342, // 348: cloud.v1.CloudService.DeleteFile:output_type -> cloud.v1.DeleteFileResponse
+	343, // 349: cloud.v1.CloudService.DeleteFiles:output_type -> cloud.v1.DeleteFilesResponse
+	344, // 350: cloud.v1.CloudService.ListTrash:output_type -> cloud.v1.ListTrashResponse
+	345, // 351: cloud.v1.CloudService.RestoreTrash:output_type -> cloud.v1.RestoreTrashResponse
+	346, // 352: cloud.v1.CloudService.PurgeTrash:output_type -> cloud.v1.PurgeTrashResponse
+	347, // 353: cloud.v1.CloudService.ClearTrash:output_type -> cloud.v1.ClearTrashResponse
+	348, // 354: cloud.v1.CloudService.ProbeDevice:output_type -> cloud.v1.ProbeDeviceResponse
+	349, // 355: cloud.v1.CloudService.ListFiles:output_type -> cloud.v1.ListFilesResponse
+	350, // 356: cloud.v1.CloudService.ListConversationFiles:output_type -> cloud.v1.ListConversationFilesResponse
+	351, // 357: cloud.v1.CloudService.ListSkills:output_type -> cloud.v1.ListSkillsResponse
+	352, // 358: cloud.v1.CloudService.ResolveComposerReferences:output_type -> cloud.v1.ResolveComposerReferencesResponse
+	353, // 359: cloud.v1.CloudService.SearchDevices:output_type -> cloud.v1.SearchDevicesResponse
+	354, // 360: cloud.v1.CloudService.ListDevices:output_type -> cloud.v1.ListDevicesResponse
+	355, // 361: cloud.v1.CloudService.CloseHostedTerminal:output_type -> cloud.v1.CloseHostedTerminalResponse
+	356, // 362: cloud.v1.CloudService.PutDevice:output_type -> cloud.v1.PutDeviceResponse
+	357, // 363: cloud.v1.CloudService.SetDeviceEnabled:output_type -> cloud.v1.SetDeviceEnabledResponse
+	358, // 364: cloud.v1.CloudService.RenameDesktopDevice:output_type -> cloud.v1.RenameDesktopDeviceResponse
+	359, // 365: cloud.v1.CloudService.SetDesktopDeviceEnabled:output_type -> cloud.v1.SetDesktopDeviceEnabledResponse
+	360, // 366: cloud.v1.CloudService.DeleteDevice:output_type -> cloud.v1.DeleteDeviceResponse
+	361, // 367: cloud.v1.CloudService.CreateSSHKey:output_type -> cloud.v1.CreateSSHKeyResponse
+	362, // 368: cloud.v1.CloudService.DeleteSSHKey:output_type -> cloud.v1.DeleteSSHKeyResponse
+	363, // 369: cloud.v1.CloudService.GetSpeech:output_type -> cloud.v1.GetSpeechResponse
+	364, // 370: cloud.v1.CloudService.SetSpeech:output_type -> cloud.v1.SetSpeechResponse
+	365, // 371: cloud.v1.CloudService.StreamMessageSpeech:output_type -> cloud.v1.StreamMessageSpeechResponse
+	366, // 372: cloud.v1.CloudService.SynthesizeSpeech:output_type -> cloud.v1.SynthesizeSpeechResponse
+	367, // 373: cloud.v1.CloudService.RecognizeSpeech:output_type -> cloud.v1.RecognizeSpeechResponse
+	368, // 374: cloud.v1.CloudService.ListAutomations:output_type -> cloud.v1.ListAutomationsResponse
+	369, // 375: cloud.v1.CloudService.PutAutomation:output_type -> cloud.v1.PutAutomationResponse
+	370, // 376: cloud.v1.CloudService.DeleteAutomation:output_type -> cloud.v1.DeleteAutomationResponse
+	371, // 377: cloud.v1.CloudService.ListAutomationRuns:output_type -> cloud.v1.ListAutomationRunsResponse
+	372, // 378: cloud.v1.CloudService.ListAutomationMessages:output_type -> cloud.v1.ListAutomationMessagesResponse
+	373, // 379: cloud.v1.CloudService.AddAutomationMessage:output_type -> cloud.v1.AddAutomationMessageResponse
+	374, // 380: cloud.v1.CloudService.DeleteAutomationMessage:output_type -> cloud.v1.DeleteAutomationMessageResponse
+	375, // 381: cloud.v1.CloudService.RunAutomationNow:output_type -> cloud.v1.RunAutomationNowResponse
+	376, // 382: cloud.v1.CloudService.GetAutomationInboxToken:output_type -> cloud.v1.GetAutomationInboxTokenResponse
+	377, // 383: cloud.v1.CloudService.RotateAutomationInboxToken:output_type -> cloud.v1.RotateAutomationInboxTokenResponse
+	378, // 384: cloud.v1.CloudService.ListAgentTicks:output_type -> cloud.v1.ListAgentTicksResponse
+	379, // 385: cloud.v1.CloudService.ListTickSubscriptions:output_type -> cloud.v1.ListTickSubscriptionsResponse
+	380, // 386: cloud.v1.CloudService.PutTickSubscription:output_type -> cloud.v1.PutTickSubscriptionResponse
+	381, // 387: cloud.v1.CloudService.DeleteTickSubscription:output_type -> cloud.v1.DeleteTickSubscriptionResponse
+	382, // 388: cloud.v1.CloudService.ListChannels:output_type -> cloud.v1.ListChannelsResponse
+	383, // 389: cloud.v1.CloudService.PutChannel:output_type -> cloud.v1.PutChannelResponse
+	384, // 390: cloud.v1.CloudService.DeleteChannel:output_type -> cloud.v1.DeleteChannelResponse
+	385, // 391: cloud.v1.CloudService.CreateChannelPairing:output_type -> cloud.v1.CreateChannelPairingResponse
+	386, // 392: cloud.v1.CloudService.CheckChannelPairing:output_type -> cloud.v1.CheckChannelPairingResponse
+	387, // 393: cloud.v1.CloudService.StartWeChat:output_type -> cloud.v1.StartWeChatResponse
+	388, // 394: cloud.v1.CloudService.CheckWeChat:output_type -> cloud.v1.CheckWeChatResponse
+	389, // 395: cloud.v1.CloudService.GetDiagnostics:output_type -> cloud.v1.GetDiagnosticsResponse
+	390, // 396: cloud.v1.CloudService.AdminListBlobs:output_type -> cloud.v1.AdminListBlobsResponse
+	391, // 397: cloud.v1.CloudService.AdminListBlobReferences:output_type -> cloud.v1.AdminListBlobReferencesResponse
+	392, // 398: cloud.v1.CloudService.AdminCreateBlobDownload:output_type -> cloud.v1.AdminCreateBlobDownloadResponse
+	393, // 399: cloud.v1.CloudService.AdminPreviewBlobDeletion:output_type -> cloud.v1.AdminPreviewBlobDeletionResponse
+	394, // 400: cloud.v1.CloudService.AdminDeleteBlobs:output_type -> cloud.v1.AdminDeleteBlobsResponse
+	395, // 401: cloud.v1.CloudService.GetClientLimits:output_type -> cloud.v1.GetClientLimitsResponse
+	396, // 402: cloud.v1.CloudService.GetRuntimeSettings:output_type -> cloud.v1.GetRuntimeSettingsResponse
+	397, // 403: cloud.v1.CloudService.UpdateRuntimeSettings:output_type -> cloud.v1.UpdateRuntimeSettingsResponse
+	398, // 404: cloud.v1.CloudService.GetAdminAccount:output_type -> cloud.v1.GetAdminAccountResponse
+	354, // 405: cloud.v1.CloudService.AdminListDevices:output_type -> cloud.v1.ListDevicesResponse
+	355, // 406: cloud.v1.CloudService.AdminCloseHostedTerminal:output_type -> cloud.v1.CloseHostedTerminalResponse
+	356, // 407: cloud.v1.CloudService.AdminPutDevice:output_type -> cloud.v1.PutDeviceResponse
+	357, // 408: cloud.v1.CloudService.AdminSetDeviceEnabled:output_type -> cloud.v1.SetDeviceEnabledResponse
+	360, // 409: cloud.v1.CloudService.AdminDeleteDevice:output_type -> cloud.v1.DeleteDeviceResponse
+	348, // 410: cloud.v1.CloudService.AdminProbeDevice:output_type -> cloud.v1.ProbeDeviceResponse
+	361, // 411: cloud.v1.CloudService.AdminCreateSSHKey:output_type -> cloud.v1.CreateSSHKeyResponse
+	362, // 412: cloud.v1.CloudService.AdminDeleteSSHKey:output_type -> cloud.v1.DeleteSSHKeyResponse
+	358, // 413: cloud.v1.CloudService.AdminRenameDesktopDevice:output_type -> cloud.v1.RenameDesktopDeviceResponse
+	359, // 414: cloud.v1.CloudService.AdminSetDesktopDeviceEnabled:output_type -> cloud.v1.SetDesktopDeviceEnabledResponse
+	266, // 415: cloud.v1.CloudService.AdminRevokeDesktopDevice:output_type -> cloud.v1.RevokeSessionResponse
+	399, // 416: cloud.v1.CloudService.EditAccount:output_type -> cloud.v1.EditAccountResponse
+	400, // 417: cloud.v1.CloudService.IssueLoginLink:output_type -> cloud.v1.IssueLoginLinkResponse
+	401, // 418: cloud.v1.CloudService.RedeemLoginLink:output_type -> cloud.v1.RedeemLoginLinkResponse
+	402, // 419: cloud.v1.CloudService.StartCodexLogin:output_type -> cloud.v1.CodexLogin
+	402, // 420: cloud.v1.CloudService.FinishCodexLogin:output_type -> cloud.v1.CodexLogin
+	403, // 421: cloud.v1.CloudService.CancelCodexLogin:output_type -> cloud.v1.CancelCodexLoginResponse
+	404, // 422: cloud.v1.CloudService.RevealModelChannelValue:output_type -> cloud.v1.RevealModelChannelValueResponse
+	405, // 423: cloud.v1.CloudService.RevealModelChannelValues:output_type -> cloud.v1.RevealModelChannelValuesResponse
+	406, // 424: cloud.v1.CloudService.SwitchManagedModelUpstream:output_type -> cloud.v1.SwitchManagedModelUpstreamResponse
+	407, // 425: cloud.v1.CloudService.ListRoutingOptions:output_type -> cloud.v1.ListRoutingOptionsResponse
+	408, // 426: cloud.v1.CloudService.DiscoverChannelModels:output_type -> cloud.v1.DiscoverChannelModelsResponse
+	409, // 427: cloud.v1.CloudService.DiscoverAudioModels:output_type -> cloud.v1.DiscoverAudioModelsResponse
+	410, // 428: cloud.v1.CloudService.DiscoverMCPTools:output_type -> cloud.v1.DiscoverMCPToolsResponse
+	411, // 429: cloud.v1.CloudService.ListToolChannels:output_type -> cloud.v1.ListToolChannelsResponse
+	412, // 430: cloud.v1.CloudService.PutToolChannel:output_type -> cloud.v1.PutToolChannelResponse
+	413, // 431: cloud.v1.CloudService.DeleteToolChannel:output_type -> cloud.v1.DeleteToolChannelResponse
+	414, // 432: cloud.v1.CloudService.ListModelChannels:output_type -> cloud.v1.ListModelChannelsResponse
+	415, // 433: cloud.v1.CloudService.PutModelChannel:output_type -> cloud.v1.PutModelChannelResponse
+	416, // 434: cloud.v1.CloudService.DeleteModelChannel:output_type -> cloud.v1.DeleteModelChannelResponse
+	417, // 435: cloud.v1.CloudService.ListManagedModels:output_type -> cloud.v1.ListManagedModelsResponse
+	418, // 436: cloud.v1.CloudService.PutManagedModel:output_type -> cloud.v1.PutManagedModelResponse
+	419, // 437: cloud.v1.CloudService.DeleteManagedModel:output_type -> cloud.v1.DeleteManagedModelResponse
+	420, // 438: cloud.v1.CloudService.GetRequestLogBody:output_type -> cloud.v1.GetRequestLogBodyResponse
+	421, // 439: cloud.v1.CloudService.CreateRequestLogExport:output_type -> cloud.v1.CreateRequestLogExportResponse
+	422, // 440: cloud.v1.CloudService.ListRequestLogs:output_type -> cloud.v1.ListRequestLogsResponse
+	423, // 441: cloud.v1.CloudService.WatchRequestLogs:output_type -> cloud.v1.WatchRequestLogsResponse
+	424, // 442: cloud.v1.CloudService.ClearRequestLogs:output_type -> cloud.v1.ClearRequestLogsResponse
+	425, // 443: cloud.v1.CloudService.GetLogRetention:output_type -> cloud.v1.GetLogRetentionResponse
+	426, // 444: cloud.v1.CloudService.SetLogRetention:output_type -> cloud.v1.SetLogRetentionResponse
+	427, // 445: cloud.v1.CloudService.ExportRequestLogs:output_type -> cloud.v1.ExportRequestLogsResponse
+	428, // 446: cloud.v1.CloudService.ExportAudit:output_type -> cloud.v1.ExportAuditResponse
+	429, // 447: cloud.v1.CloudService.GetConversationContext:output_type -> cloud.v1.GetConversationContextResponse
+	224, // [224:448] is the sub-list for method output_type
+	0,   // [0:224] is the sub-list for method input_type
 	0,   // [0:0] is the sub-list for extension type_name
 	0,   // [0:0] is the sub-list for extension extendee
 	0,   // [0:0] is the sub-list for field type_name

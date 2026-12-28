@@ -484,6 +484,18 @@ service CloudService {
   //
   // This method requires no session token.
   rpc RedeemLoginLink(RedeemLoginLinkRequest) returns (RedeemLoginLinkResponse);
+  // StartCodexLogin begins an administrator's Codex channel authorization.
+  //
+  // Requires administrator privileges.
+  rpc StartCodexLogin(StartCodexLoginRequest) returns (CodexLogin);
+  // FinishCodexLogin polls or completes an administrator's Codex authorization.
+  //
+  // Requires administrator privileges.
+  rpc FinishCodexLogin(FinishCodexLoginRequest) returns (CodexLogin);
+  // CancelCodexLogin discards an administrator's unsaved Codex authorization.
+  //
+  // Requires administrator privileges.
+  rpc CancelCodexLogin(CancelCodexLoginRequest) returns (CancelCodexLoginResponse);
   // RevealModelChannelValue reads a protected configuration value for a model channel.
   //
   // Requires administrator privileges.

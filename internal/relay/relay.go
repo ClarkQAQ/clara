@@ -41,6 +41,8 @@ type Service struct {
 	titleClient   *http.Client
 	upstreamIdle  time.Duration
 	chains        continuationStore
+	codex         codexState
+	sockets       codexSockets
 }
 
 func New(database *store.Store, authentication auth.Service, cfg config.Env, logger *slog.Logger) (*Service, error) {
@@ -349,8 +351,13 @@ func (s *Service) socket(w http.ResponseWriter, r *http.Request, account, header
 	}
 	defer conn.CloseNow()
 	conn.SetReadLimit(MaxRequestBodyBytes)
-	ctx, cancel := context.WithTimeout(r.Context(), time.Hour)
+	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
+	expiry := time.AfterFunc(time.Hour, func() {
+		_ = sendSocketError(ctx, conn, 400, "websocket_connection_limit_reached", "Reconnect to continue this session")
+		cancel()
+	})
+	defer expiry.Stop()
 	frames := make(chan []byte, 1)
 	go func() {
 		defer cancel()
@@ -366,7 +373,8 @@ func (s *Service) socket(w http.ResponseWriter, r *http.Request, account, header
 			}
 		}
 	}()
-	local := &continuationStore{entries: map[chainKey]continuation{}}
+	local := &continuationStore{session: newCodexSessionID(), entries: map[chainKey]continuation{}}
+	defer s.sockets.forget(local.session)
 	for {
 		var raw []byte
 		select {
@@ -384,7 +392,21 @@ func (s *Service) socket(w http.ResponseWriter, r *http.Request, account, header
 			_ = sendSocketError(ctx, conn, 400, "invalid_request", "A response.create message is required")
 			continue
 		}
+		if v := string(payload["generate"]); v != "" && v != "true" && v != "false" {
+			_ = sendSocketError(ctx, conn, 400, "invalid_request", "generate must be a boolean")
+			continue
+		}
+		if string(payload["background"]) == "true" || payload["stream_options"] != nil {
+			_ = sendSocketError(ctx, conn, 400, "invalid_request", "background and stream_options are unavailable over WebSocket")
+			continue
+		}
+		warm := string(payload["generate"]) == "false"
+		delete(payload, "generate")
+		delete(payload, "background")
 		delete(payload, "type")
+		if payload["store"] == nil {
+			payload["store"] = json.RawMessage("false")
+		}
 		payload["stream"] = json.RawMessage("true")
 		body, err := json.Marshal(payload)
 		if err != nil {
@@ -394,7 +416,7 @@ func (s *Service) socket(w http.ResponseWriter, r *http.Request, account, header
 		request.Method = http.MethodPost
 		request.Header.Del("Upgrade")
 		out := newSocketWriter(ctx, conn)
-		out.input = raw
+		out.input, out.warm = raw, warm
 		s.execute(out, request, account, false, local)
 		if out.err != nil {
 			return

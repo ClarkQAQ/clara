@@ -224,10 +224,18 @@ type ModelChannelKey struct {
 	Enabled bool `protobuf:"varint,3,opt,name=enabled,proto3" json:"enabled,omitempty"`
 	// Whether the service has a key value saved for this entry.
 	HasSecret bool `protobuf:"varint,4,opt,name=has_secret,json=hasSecret,proto3" json:"has_secret,omitempty"`
-	// New key value on write. Omit to keep the value, or use an empty string to clear it.
-	Secret        *string `protobuf:"bytes,5,opt,name=secret,proto3,oneof" json:"secret,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// API key channels only. Omit to keep the value, or use an empty string to clear it.
+	Secret *string `protobuf:"bytes,5,opt,name=secret,proto3,oneof" json:"secret,omitempty"`
+	// Authorized draft ID from FinishCodexLogin. Omit to keep the saved authorization.
+	OauthDraft string `protobuf:"bytes,6,opt,name=oauth_draft,json=oauthDraft,proto3" json:"oauth_draft,omitempty"`
+	// Codex account identifier returned by the service.
+	AccountId string `protobuf:"bytes,7,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// Current access token expiration in Unix milliseconds, before any automatic refresh.
+	ExpiresAt int64 `protobuf:"varint,8,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	// Whether an administrator must authorize the account again.
+	ReauthRequired bool `protobuf:"varint,9,opt,name=reauth_required,json=reauthRequired,proto3" json:"reauth_required,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ModelChannelKey) Reset() {
@@ -295,6 +303,34 @@ func (x *ModelChannelKey) GetSecret() string {
 	return ""
 }
 
+func (x *ModelChannelKey) GetOauthDraft() string {
+	if x != nil {
+		return x.OauthDraft
+	}
+	return ""
+}
+
+func (x *ModelChannelKey) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *ModelChannelKey) GetExpiresAt() int64 {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return 0
+}
+
+func (x *ModelChannelKey) GetReauthRequired() bool {
+	if x != nil {
+		return x.ReauthRequired
+	}
+	return false
+}
+
 // ModelChannelHeader describes a custom request header sent upstream.
 type ModelChannelHeader struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -357,9 +393,9 @@ type ModelChannel struct {
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// Channel display name.
 	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	// Upstream HTTP or HTTPS API base URL.
+	// Upstream HTTP or HTTPS API base URL. The service sets the endpoint for openai-codex.
 	Endpoint string `protobuf:"bytes,3,opt,name=endpoint,proto3" json:"endpoint,omitempty"`
-	// API protocols the channel supports, which can include responses and completions.
+	// Supported upstream protocols, responses and/or completions. Codex uses responses.
 	Protocols []string `protobuf:"bytes,4,rep,name=protocols,proto3" json:"protocols,omitempty"`
 	// Upstream model names allowed for routing through this channel.
 	Models []string `protobuf:"bytes,5,rep,name=models,proto3" json:"models,omitempty"`
@@ -375,8 +411,10 @@ type ModelChannel struct {
 	HasParameters bool `protobuf:"varint,10,opt,name=has_parameters,json=hasParameters,proto3" json:"has_parameters,omitempty"`
 	// Omit on update to keep valid overrides. Send an empty message to clear them.
 	ModelProtocols *ModelChannelProtocols `protobuf:"bytes,11,opt,name=model_protocols,json=modelProtocols,proto3" json:"model_protocols,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Empty for a standard API channel or openai-codex for a Codex subscription.
+	Kind          string `protobuf:"bytes,12,opt,name=kind,proto3" json:"kind,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ModelChannel) Reset() {
@@ -486,6 +524,306 @@ func (x *ModelChannel) GetModelProtocols() *ModelChannelProtocols {
 	return nil
 }
 
+func (x *ModelChannel) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+// StartCodexLoginRequest begins a new authorization before saving a channel.
+type StartCodexLoginRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Authorization method: browser or device_code.
+	Method        string `protobuf:"bytes,1,opt,name=method,proto3" json:"method,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartCodexLoginRequest) Reset() {
+	*x = StartCodexLoginRequest{}
+	mi := &file_cloud_v1_models_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartCodexLoginRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartCodexLoginRequest) ProtoMessage() {}
+
+func (x *StartCodexLoginRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_models_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartCodexLoginRequest.ProtoReflect.Descriptor instead.
+func (*StartCodexLoginRequest) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *StartCodexLoginRequest) GetMethod() string {
+	if x != nil {
+		return x.Method
+	}
+	return ""
+}
+
+// FinishCodexLoginRequest polls an authorization or supplies the browser redirect.
+type FinishCodexLoginRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Draft ID returned by StartCodexLogin.
+	DraftId string `protobuf:"bytes,1,opt,name=draft_id,json=draftId,proto3" json:"draft_id,omitempty"`
+	// Browser callback URL or authorization code for remote sign-in. Leave empty to poll.
+	CallbackUrl   string `protobuf:"bytes,2,opt,name=callback_url,json=callbackUrl,proto3" json:"callback_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FinishCodexLoginRequest) Reset() {
+	*x = FinishCodexLoginRequest{}
+	mi := &file_cloud_v1_models_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FinishCodexLoginRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FinishCodexLoginRequest) ProtoMessage() {}
+
+func (x *FinishCodexLoginRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_models_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FinishCodexLoginRequest.ProtoReflect.Descriptor instead.
+func (*FinishCodexLoginRequest) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *FinishCodexLoginRequest) GetDraftId() string {
+	if x != nil {
+		return x.DraftId
+	}
+	return ""
+}
+
+func (x *FinishCodexLoginRequest) GetCallbackUrl() string {
+	if x != nil {
+		return x.CallbackUrl
+	}
+	return ""
+}
+
+// CodexLogin describes an administrator's unsaved authorization.
+type CodexLogin struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Reference for polling, cancellation or saving as ModelChannelKey.oauth_draft.
+	DraftId string `protobuf:"bytes,1,opt,name=draft_id,json=draftId,proto3" json:"draft_id,omitempty"`
+	// Authorization state: pending or authorized.
+	Status string `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
+	// Sign-in link for browser authorization.
+	AuthorizationUrl string `protobuf:"bytes,3,opt,name=authorization_url,json=authorizationUrl,proto3" json:"authorization_url,omitempty"`
+	// Verification link for device authorization.
+	VerificationUrl string `protobuf:"bytes,4,opt,name=verification_url,json=verificationUrl,proto3" json:"verification_url,omitempty"`
+	// Code to enter at the verification URL.
+	UserCode string `protobuf:"bytes,5,opt,name=user_code,json=userCode,proto3" json:"user_code,omitempty"`
+	// Seconds to wait before polling again.
+	Interval int32 `protobuf:"varint,6,opt,name=interval,proto3" json:"interval,omitempty"`
+	// Expiration in Unix milliseconds.
+	ExpiresAt int64 `protobuf:"varint,7,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	// Authorized account identifier once sign-in succeeds.
+	AccountId     string `protobuf:"bytes,8,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CodexLogin) Reset() {
+	*x = CodexLogin{}
+	mi := &file_cloud_v1_models_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CodexLogin) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CodexLogin) ProtoMessage() {}
+
+func (x *CodexLogin) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_models_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CodexLogin.ProtoReflect.Descriptor instead.
+func (*CodexLogin) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *CodexLogin) GetDraftId() string {
+	if x != nil {
+		return x.DraftId
+	}
+	return ""
+}
+
+func (x *CodexLogin) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *CodexLogin) GetAuthorizationUrl() string {
+	if x != nil {
+		return x.AuthorizationUrl
+	}
+	return ""
+}
+
+func (x *CodexLogin) GetVerificationUrl() string {
+	if x != nil {
+		return x.VerificationUrl
+	}
+	return ""
+}
+
+func (x *CodexLogin) GetUserCode() string {
+	if x != nil {
+		return x.UserCode
+	}
+	return ""
+}
+
+func (x *CodexLogin) GetInterval() int32 {
+	if x != nil {
+		return x.Interval
+	}
+	return 0
+}
+
+func (x *CodexLogin) GetExpiresAt() int64 {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return 0
+}
+
+func (x *CodexLogin) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+// CancelCodexLoginRequest discards a pending or authorized draft.
+type CancelCodexLoginRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Draft ID returned by StartCodexLogin.
+	DraftId       string `protobuf:"bytes,1,opt,name=draft_id,json=draftId,proto3" json:"draft_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CancelCodexLoginRequest) Reset() {
+	*x = CancelCodexLoginRequest{}
+	mi := &file_cloud_v1_models_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CancelCodexLoginRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CancelCodexLoginRequest) ProtoMessage() {}
+
+func (x *CancelCodexLoginRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_models_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CancelCodexLoginRequest.ProtoReflect.Descriptor instead.
+func (*CancelCodexLoginRequest) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *CancelCodexLoginRequest) GetDraftId() string {
+	if x != nil {
+		return x.DraftId
+	}
+	return ""
+}
+
+// CancelCodexLoginResponse confirms the draft was discarded.
+type CancelCodexLoginResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CancelCodexLoginResponse) Reset() {
+	*x = CancelCodexLoginResponse{}
+	mi := &file_cloud_v1_models_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CancelCodexLoginResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CancelCodexLoginResponse) ProtoMessage() {}
+
+func (x *CancelCodexLoginResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_models_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CancelCodexLoginResponse.ProtoReflect.Descriptor instead.
+func (*CancelCodexLoginResponse) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{10}
+}
+
 // Missing models follow the channel's protocol negotiation.
 type ModelChannelProtocols struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -497,7 +835,7 @@ type ModelChannelProtocols struct {
 
 func (x *ModelChannelProtocols) Reset() {
 	*x = ModelChannelProtocols{}
-	mi := &file_cloud_v1_models_proto_msgTypes[6]
+	mi := &file_cloud_v1_models_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -509,7 +847,7 @@ func (x *ModelChannelProtocols) String() string {
 func (*ModelChannelProtocols) ProtoMessage() {}
 
 func (x *ModelChannelProtocols) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_models_proto_msgTypes[6]
+	mi := &file_cloud_v1_models_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -522,7 +860,7 @@ func (x *ModelChannelProtocols) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelChannelProtocols.ProtoReflect.Descriptor instead.
 func (*ModelChannelProtocols) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_models_proto_rawDescGZIP(), []int{6}
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ModelChannelProtocols) GetOverrides() map[string]string {
@@ -551,7 +889,7 @@ type ModelCandidate struct {
 
 func (x *ModelCandidate) Reset() {
 	*x = ModelCandidate{}
-	mi := &file_cloud_v1_models_proto_msgTypes[7]
+	mi := &file_cloud_v1_models_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -563,7 +901,7 @@ func (x *ModelCandidate) String() string {
 func (*ModelCandidate) ProtoMessage() {}
 
 func (x *ModelCandidate) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_models_proto_msgTypes[7]
+	mi := &file_cloud_v1_models_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -576,7 +914,7 @@ func (x *ModelCandidate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelCandidate.ProtoReflect.Descriptor instead.
 func (*ModelCandidate) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_models_proto_rawDescGZIP(), []int{7}
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ModelCandidate) GetChannelId() string {
@@ -627,7 +965,7 @@ type ReasoningLevel struct {
 
 func (x *ReasoningLevel) Reset() {
 	*x = ReasoningLevel{}
-	mi := &file_cloud_v1_models_proto_msgTypes[8]
+	mi := &file_cloud_v1_models_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -639,7 +977,7 @@ func (x *ReasoningLevel) String() string {
 func (*ReasoningLevel) ProtoMessage() {}
 
 func (x *ReasoningLevel) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_models_proto_msgTypes[8]
+	mi := &file_cloud_v1_models_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -652,7 +990,7 @@ func (x *ReasoningLevel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReasoningLevel.ProtoReflect.Descriptor instead.
 func (*ReasoningLevel) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_models_proto_rawDescGZIP(), []int{8}
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ReasoningLevel) GetLevel() string {
@@ -682,7 +1020,7 @@ type WeeklyModelPriceTimeRange struct {
 
 func (x *WeeklyModelPriceTimeRange) Reset() {
 	*x = WeeklyModelPriceTimeRange{}
-	mi := &file_cloud_v1_models_proto_msgTypes[9]
+	mi := &file_cloud_v1_models_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -694,7 +1032,7 @@ func (x *WeeklyModelPriceTimeRange) String() string {
 func (*WeeklyModelPriceTimeRange) ProtoMessage() {}
 
 func (x *WeeklyModelPriceTimeRange) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_models_proto_msgTypes[9]
+	mi := &file_cloud_v1_models_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -707,7 +1045,7 @@ func (x *WeeklyModelPriceTimeRange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WeeklyModelPriceTimeRange.ProtoReflect.Descriptor instead.
 func (*WeeklyModelPriceTimeRange) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_models_proto_rawDescGZIP(), []int{9}
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *WeeklyModelPriceTimeRange) GetStartTime() string {
@@ -751,7 +1089,7 @@ type WeeklyModelPriceRule struct {
 
 func (x *WeeklyModelPriceRule) Reset() {
 	*x = WeeklyModelPriceRule{}
-	mi := &file_cloud_v1_models_proto_msgTypes[10]
+	mi := &file_cloud_v1_models_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -763,7 +1101,7 @@ func (x *WeeklyModelPriceRule) String() string {
 func (*WeeklyModelPriceRule) ProtoMessage() {}
 
 func (x *WeeklyModelPriceRule) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_models_proto_msgTypes[10]
+	mi := &file_cloud_v1_models_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -776,7 +1114,7 @@ func (x *WeeklyModelPriceRule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WeeklyModelPriceRule.ProtoReflect.Descriptor instead.
 func (*WeeklyModelPriceRule) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_models_proto_rawDescGZIP(), []int{10}
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *WeeklyModelPriceRule) GetWeekdays() []int32 {
@@ -855,7 +1193,7 @@ type WeeklyModelPriceSchedule struct {
 
 func (x *WeeklyModelPriceSchedule) Reset() {
 	*x = WeeklyModelPriceSchedule{}
-	mi := &file_cloud_v1_models_proto_msgTypes[11]
+	mi := &file_cloud_v1_models_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -867,7 +1205,7 @@ func (x *WeeklyModelPriceSchedule) String() string {
 func (*WeeklyModelPriceSchedule) ProtoMessage() {}
 
 func (x *WeeklyModelPriceSchedule) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_models_proto_msgTypes[11]
+	mi := &file_cloud_v1_models_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -880,7 +1218,7 @@ func (x *WeeklyModelPriceSchedule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WeeklyModelPriceSchedule.ProtoReflect.Descriptor instead.
 func (*WeeklyModelPriceSchedule) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_models_proto_rawDescGZIP(), []int{11}
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *WeeklyModelPriceSchedule) GetTimezone() string {
@@ -918,7 +1256,7 @@ type ModelPrice struct {
 
 func (x *ModelPrice) Reset() {
 	*x = ModelPrice{}
-	mi := &file_cloud_v1_models_proto_msgTypes[12]
+	mi := &file_cloud_v1_models_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -930,7 +1268,7 @@ func (x *ModelPrice) String() string {
 func (*ModelPrice) ProtoMessage() {}
 
 func (x *ModelPrice) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_models_proto_msgTypes[12]
+	mi := &file_cloud_v1_models_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -943,7 +1281,7 @@ func (x *ModelPrice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelPrice.ProtoReflect.Descriptor instead.
 func (*ModelPrice) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_models_proto_rawDescGZIP(), []int{12}
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ModelPrice) GetCurrency() string {
@@ -1033,7 +1371,7 @@ type ManagedModel struct {
 
 func (x *ManagedModel) Reset() {
 	*x = ManagedModel{}
-	mi := &file_cloud_v1_models_proto_msgTypes[13]
+	mi := &file_cloud_v1_models_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1045,7 +1383,7 @@ func (x *ManagedModel) String() string {
 func (*ManagedModel) ProtoMessage() {}
 
 func (x *ManagedModel) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_models_proto_msgTypes[13]
+	mi := &file_cloud_v1_models_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1058,7 +1396,7 @@ func (x *ManagedModel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ManagedModel.ProtoReflect.Descriptor instead.
 func (*ManagedModel) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_models_proto_rawDescGZIP(), []int{13}
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ManagedModel) GetId() string {
@@ -1196,7 +1534,7 @@ type ListModelChannelsRequest struct {
 
 func (x *ListModelChannelsRequest) Reset() {
 	*x = ListModelChannelsRequest{}
-	mi := &file_cloud_v1_models_proto_msgTypes[14]
+	mi := &file_cloud_v1_models_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1208,7 +1546,7 @@ func (x *ListModelChannelsRequest) String() string {
 func (*ListModelChannelsRequest) ProtoMessage() {}
 
 func (x *ListModelChannelsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_models_proto_msgTypes[14]
+	mi := &file_cloud_v1_models_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1221,7 +1559,7 @@ func (x *ListModelChannelsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListModelChannelsRequest.ProtoReflect.Descriptor instead.
 func (*ListModelChannelsRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_models_proto_rawDescGZIP(), []int{14}
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{19}
 }
 
 // ListModelChannelsResponse returns the current model channel configurations.
@@ -1235,7 +1573,7 @@ type ListModelChannelsResponse struct {
 
 func (x *ListModelChannelsResponse) Reset() {
 	*x = ListModelChannelsResponse{}
-	mi := &file_cloud_v1_models_proto_msgTypes[15]
+	mi := &file_cloud_v1_models_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1247,7 +1585,7 @@ func (x *ListModelChannelsResponse) String() string {
 func (*ListModelChannelsResponse) ProtoMessage() {}
 
 func (x *ListModelChannelsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_models_proto_msgTypes[15]
+	mi := &file_cloud_v1_models_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1260,7 +1598,7 @@ func (x *ListModelChannelsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListModelChannelsResponse.ProtoReflect.Descriptor instead.
 func (*ListModelChannelsResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_models_proto_rawDescGZIP(), []int{15}
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ListModelChannelsResponse) GetChannels() []*ModelChannel {
@@ -1281,7 +1619,7 @@ type PutModelChannelRequest struct {
 
 func (x *PutModelChannelRequest) Reset() {
 	*x = PutModelChannelRequest{}
-	mi := &file_cloud_v1_models_proto_msgTypes[16]
+	mi := &file_cloud_v1_models_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1293,7 +1631,7 @@ func (x *PutModelChannelRequest) String() string {
 func (*PutModelChannelRequest) ProtoMessage() {}
 
 func (x *PutModelChannelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_models_proto_msgTypes[16]
+	mi := &file_cloud_v1_models_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1306,7 +1644,7 @@ func (x *PutModelChannelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutModelChannelRequest.ProtoReflect.Descriptor instead.
 func (*PutModelChannelRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_models_proto_rawDescGZIP(), []int{16}
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *PutModelChannelRequest) GetChannel() *ModelChannel {
@@ -1327,7 +1665,7 @@ type PutModelChannelResponse struct {
 
 func (x *PutModelChannelResponse) Reset() {
 	*x = PutModelChannelResponse{}
-	mi := &file_cloud_v1_models_proto_msgTypes[17]
+	mi := &file_cloud_v1_models_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1339,7 +1677,7 @@ func (x *PutModelChannelResponse) String() string {
 func (*PutModelChannelResponse) ProtoMessage() {}
 
 func (x *PutModelChannelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_models_proto_msgTypes[17]
+	mi := &file_cloud_v1_models_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1352,7 +1690,7 @@ func (x *PutModelChannelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutModelChannelResponse.ProtoReflect.Descriptor instead.
 func (*PutModelChannelResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_models_proto_rawDescGZIP(), []int{17}
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *PutModelChannelResponse) GetChannel() *ModelChannel {
@@ -1373,7 +1711,7 @@ type DeleteModelChannelRequest struct {
 
 func (x *DeleteModelChannelRequest) Reset() {
 	*x = DeleteModelChannelRequest{}
-	mi := &file_cloud_v1_models_proto_msgTypes[18]
+	mi := &file_cloud_v1_models_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1385,7 +1723,7 @@ func (x *DeleteModelChannelRequest) String() string {
 func (*DeleteModelChannelRequest) ProtoMessage() {}
 
 func (x *DeleteModelChannelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_models_proto_msgTypes[18]
+	mi := &file_cloud_v1_models_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1398,7 +1736,7 @@ func (x *DeleteModelChannelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteModelChannelRequest.ProtoReflect.Descriptor instead.
 func (*DeleteModelChannelRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_models_proto_rawDescGZIP(), []int{18}
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *DeleteModelChannelRequest) GetId() string {
@@ -1417,7 +1755,7 @@ type DeleteModelChannelResponse struct {
 
 func (x *DeleteModelChannelResponse) Reset() {
 	*x = DeleteModelChannelResponse{}
-	mi := &file_cloud_v1_models_proto_msgTypes[19]
+	mi := &file_cloud_v1_models_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1429,7 +1767,7 @@ func (x *DeleteModelChannelResponse) String() string {
 func (*DeleteModelChannelResponse) ProtoMessage() {}
 
 func (x *DeleteModelChannelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_models_proto_msgTypes[19]
+	mi := &file_cloud_v1_models_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1442,7 +1780,7 @@ func (x *DeleteModelChannelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteModelChannelResponse.ProtoReflect.Descriptor instead.
 func (*DeleteModelChannelResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_models_proto_rawDescGZIP(), []int{19}
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{24}
 }
 
 // ListManagedModelsRequest lists managed models as an administrator.
@@ -1454,7 +1792,7 @@ type ListManagedModelsRequest struct {
 
 func (x *ListManagedModelsRequest) Reset() {
 	*x = ListManagedModelsRequest{}
-	mi := &file_cloud_v1_models_proto_msgTypes[20]
+	mi := &file_cloud_v1_models_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1466,7 +1804,7 @@ func (x *ListManagedModelsRequest) String() string {
 func (*ListManagedModelsRequest) ProtoMessage() {}
 
 func (x *ListManagedModelsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_models_proto_msgTypes[20]
+	mi := &file_cloud_v1_models_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1479,7 +1817,7 @@ func (x *ListManagedModelsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListManagedModelsRequest.ProtoReflect.Descriptor instead.
 func (*ListManagedModelsRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_models_proto_rawDescGZIP(), []int{20}
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{25}
 }
 
 // ListManagedModelsResponse returns managed models and the deployment's billing currency.
@@ -1497,7 +1835,7 @@ type ListManagedModelsResponse struct {
 
 func (x *ListManagedModelsResponse) Reset() {
 	*x = ListManagedModelsResponse{}
-	mi := &file_cloud_v1_models_proto_msgTypes[21]
+	mi := &file_cloud_v1_models_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1509,7 +1847,7 @@ func (x *ListManagedModelsResponse) String() string {
 func (*ListManagedModelsResponse) ProtoMessage() {}
 
 func (x *ListManagedModelsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_models_proto_msgTypes[21]
+	mi := &file_cloud_v1_models_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1522,7 +1860,7 @@ func (x *ListManagedModelsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListManagedModelsResponse.ProtoReflect.Descriptor instead.
 func (*ListManagedModelsResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_models_proto_rawDescGZIP(), []int{21}
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ListManagedModelsResponse) GetModels() []*ManagedModel {
@@ -1557,7 +1895,7 @@ type PutManagedModelRequest struct {
 
 func (x *PutManagedModelRequest) Reset() {
 	*x = PutManagedModelRequest{}
-	mi := &file_cloud_v1_models_proto_msgTypes[22]
+	mi := &file_cloud_v1_models_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1569,7 +1907,7 @@ func (x *PutManagedModelRequest) String() string {
 func (*PutManagedModelRequest) ProtoMessage() {}
 
 func (x *PutManagedModelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_models_proto_msgTypes[22]
+	mi := &file_cloud_v1_models_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1582,7 +1920,7 @@ func (x *PutManagedModelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutManagedModelRequest.ProtoReflect.Descriptor instead.
 func (*PutManagedModelRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_models_proto_rawDescGZIP(), []int{22}
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *PutManagedModelRequest) GetModel() *ManagedModel {
@@ -1603,7 +1941,7 @@ type PutManagedModelResponse struct {
 
 func (x *PutManagedModelResponse) Reset() {
 	*x = PutManagedModelResponse{}
-	mi := &file_cloud_v1_models_proto_msgTypes[23]
+	mi := &file_cloud_v1_models_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1615,7 +1953,7 @@ func (x *PutManagedModelResponse) String() string {
 func (*PutManagedModelResponse) ProtoMessage() {}
 
 func (x *PutManagedModelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_models_proto_msgTypes[23]
+	mi := &file_cloud_v1_models_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1628,7 +1966,7 @@ func (x *PutManagedModelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutManagedModelResponse.ProtoReflect.Descriptor instead.
 func (*PutManagedModelResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_models_proto_rawDescGZIP(), []int{23}
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *PutManagedModelResponse) GetModel() *ManagedModel {
@@ -1649,7 +1987,7 @@ type DeleteManagedModelRequest struct {
 
 func (x *DeleteManagedModelRequest) Reset() {
 	*x = DeleteManagedModelRequest{}
-	mi := &file_cloud_v1_models_proto_msgTypes[24]
+	mi := &file_cloud_v1_models_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1661,7 +1999,7 @@ func (x *DeleteManagedModelRequest) String() string {
 func (*DeleteManagedModelRequest) ProtoMessage() {}
 
 func (x *DeleteManagedModelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_models_proto_msgTypes[24]
+	mi := &file_cloud_v1_models_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1674,7 +2012,7 @@ func (x *DeleteManagedModelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteManagedModelRequest.ProtoReflect.Descriptor instead.
 func (*DeleteManagedModelRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_models_proto_rawDescGZIP(), []int{24}
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *DeleteManagedModelRequest) GetId() string {
@@ -1693,7 +2031,7 @@ type DeleteManagedModelResponse struct {
 
 func (x *DeleteManagedModelResponse) Reset() {
 	*x = DeleteManagedModelResponse{}
-	mi := &file_cloud_v1_models_proto_msgTypes[25]
+	mi := &file_cloud_v1_models_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1705,7 +2043,7 @@ func (x *DeleteManagedModelResponse) String() string {
 func (*DeleteManagedModelResponse) ProtoMessage() {}
 
 func (x *DeleteManagedModelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_models_proto_msgTypes[25]
+	mi := &file_cloud_v1_models_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1718,7 +2056,7 @@ func (x *DeleteManagedModelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteManagedModelResponse.ProtoReflect.Descriptor instead.
 func (*DeleteManagedModelResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_models_proto_rawDescGZIP(), []int{25}
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{30}
 }
 
 // DiscoverChannelModelsRequest queries an upstream model catalog using a channel configuration.
@@ -1734,7 +2072,7 @@ type DiscoverChannelModelsRequest struct {
 
 func (x *DiscoverChannelModelsRequest) Reset() {
 	*x = DiscoverChannelModelsRequest{}
-	mi := &file_cloud_v1_models_proto_msgTypes[26]
+	mi := &file_cloud_v1_models_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1746,7 +2084,7 @@ func (x *DiscoverChannelModelsRequest) String() string {
 func (*DiscoverChannelModelsRequest) ProtoMessage() {}
 
 func (x *DiscoverChannelModelsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_models_proto_msgTypes[26]
+	mi := &file_cloud_v1_models_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1759,7 +2097,7 @@ func (x *DiscoverChannelModelsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiscoverChannelModelsRequest.ProtoReflect.Descriptor instead.
 func (*DiscoverChannelModelsRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_models_proto_rawDescGZIP(), []int{26}
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *DiscoverChannelModelsRequest) GetChannel() *ModelChannel {
@@ -1791,7 +2129,7 @@ type DiscoverChannelModelsResponse struct {
 
 func (x *DiscoverChannelModelsResponse) Reset() {
 	*x = DiscoverChannelModelsResponse{}
-	mi := &file_cloud_v1_models_proto_msgTypes[27]
+	mi := &file_cloud_v1_models_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1803,7 +2141,7 @@ func (x *DiscoverChannelModelsResponse) String() string {
 func (*DiscoverChannelModelsResponse) ProtoMessage() {}
 
 func (x *DiscoverChannelModelsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_models_proto_msgTypes[27]
+	mi := &file_cloud_v1_models_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1816,7 +2154,7 @@ func (x *DiscoverChannelModelsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiscoverChannelModelsResponse.ProtoReflect.Descriptor instead.
 func (*DiscoverChannelModelsResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_models_proto_rawDescGZIP(), []int{27}
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *DiscoverChannelModelsResponse) GetModels() []string {
@@ -1863,7 +2201,7 @@ type RoutingOption struct {
 
 func (x *RoutingOption) Reset() {
 	*x = RoutingOption{}
-	mi := &file_cloud_v1_models_proto_msgTypes[28]
+	mi := &file_cloud_v1_models_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1875,7 +2213,7 @@ func (x *RoutingOption) String() string {
 func (*RoutingOption) ProtoMessage() {}
 
 func (x *RoutingOption) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_models_proto_msgTypes[28]
+	mi := &file_cloud_v1_models_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1888,7 +2226,7 @@ func (x *RoutingOption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RoutingOption.ProtoReflect.Descriptor instead.
 func (*RoutingOption) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_models_proto_rawDescGZIP(), []int{28}
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *RoutingOption) GetValue() string {
@@ -1961,7 +2299,7 @@ type ListRoutingOptionsRequest struct {
 
 func (x *ListRoutingOptionsRequest) Reset() {
 	*x = ListRoutingOptionsRequest{}
-	mi := &file_cloud_v1_models_proto_msgTypes[29]
+	mi := &file_cloud_v1_models_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1973,7 +2311,7 @@ func (x *ListRoutingOptionsRequest) String() string {
 func (*ListRoutingOptionsRequest) ProtoMessage() {}
 
 func (x *ListRoutingOptionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_models_proto_msgTypes[29]
+	mi := &file_cloud_v1_models_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1986,7 +2324,7 @@ func (x *ListRoutingOptionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRoutingOptionsRequest.ProtoReflect.Descriptor instead.
 func (*ListRoutingOptionsRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_models_proto_rawDescGZIP(), []int{29}
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ListRoutingOptionsRequest) GetKind() string {
@@ -2046,7 +2384,7 @@ type ListRoutingOptionsResponse struct {
 
 func (x *ListRoutingOptionsResponse) Reset() {
 	*x = ListRoutingOptionsResponse{}
-	mi := &file_cloud_v1_models_proto_msgTypes[30]
+	mi := &file_cloud_v1_models_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2058,7 +2396,7 @@ func (x *ListRoutingOptionsResponse) String() string {
 func (*ListRoutingOptionsResponse) ProtoMessage() {}
 
 func (x *ListRoutingOptionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_models_proto_msgTypes[30]
+	mi := &file_cloud_v1_models_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2071,7 +2409,7 @@ func (x *ListRoutingOptionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRoutingOptionsResponse.ProtoReflect.Descriptor instead.
 func (*ListRoutingOptionsResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_models_proto_rawDescGZIP(), []int{30}
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ListRoutingOptionsResponse) GetOptions() []*RoutingOption {
@@ -2095,7 +2433,7 @@ func (x *ListRoutingOptionsResponse) GetTotal() int32 {
 	return 0
 }
 
-// RevealModelChannelValueRequest reads a saved channel credential as an administrator.
+// RevealModelChannelValueRequest reads an API key or custom header as an administrator.
 type RevealModelChannelValueRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Channel ID.
@@ -2113,7 +2451,7 @@ type RevealModelChannelValueRequest struct {
 
 func (x *RevealModelChannelValueRequest) Reset() {
 	*x = RevealModelChannelValueRequest{}
-	mi := &file_cloud_v1_models_proto_msgTypes[31]
+	mi := &file_cloud_v1_models_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2125,7 +2463,7 @@ func (x *RevealModelChannelValueRequest) String() string {
 func (*RevealModelChannelValueRequest) ProtoMessage() {}
 
 func (x *RevealModelChannelValueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_models_proto_msgTypes[31]
+	mi := &file_cloud_v1_models_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2138,7 +2476,7 @@ func (x *RevealModelChannelValueRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevealModelChannelValueRequest.ProtoReflect.Descriptor instead.
 func (*RevealModelChannelValueRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_models_proto_rawDescGZIP(), []int{31}
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *RevealModelChannelValueRequest) GetChannelId() string {
@@ -2202,7 +2540,7 @@ type RevealModelChannelValueResponse struct {
 
 func (x *RevealModelChannelValueResponse) Reset() {
 	*x = RevealModelChannelValueResponse{}
-	mi := &file_cloud_v1_models_proto_msgTypes[32]
+	mi := &file_cloud_v1_models_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2214,7 +2552,7 @@ func (x *RevealModelChannelValueResponse) String() string {
 func (*RevealModelChannelValueResponse) ProtoMessage() {}
 
 func (x *RevealModelChannelValueResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_models_proto_msgTypes[32]
+	mi := &file_cloud_v1_models_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2227,7 +2565,7 @@ func (x *RevealModelChannelValueResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevealModelChannelValueResponse.ProtoReflect.Descriptor instead.
 func (*RevealModelChannelValueResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_models_proto_rawDescGZIP(), []int{32}
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *RevealModelChannelValueResponse) GetValue() string {
@@ -2246,7 +2584,7 @@ type RevealModelChannelValuesRequest struct {
 
 func (x *RevealModelChannelValuesRequest) Reset() {
 	*x = RevealModelChannelValuesRequest{}
-	mi := &file_cloud_v1_models_proto_msgTypes[33]
+	mi := &file_cloud_v1_models_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2258,7 +2596,7 @@ func (x *RevealModelChannelValuesRequest) String() string {
 func (*RevealModelChannelValuesRequest) ProtoMessage() {}
 
 func (x *RevealModelChannelValuesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_models_proto_msgTypes[33]
+	mi := &file_cloud_v1_models_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2271,7 +2609,7 @@ func (x *RevealModelChannelValuesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevealModelChannelValuesRequest.ProtoReflect.Descriptor instead.
 func (*RevealModelChannelValuesRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_models_proto_rawDescGZIP(), []int{33}
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *RevealModelChannelValuesRequest) GetChannelId() string {
@@ -2284,7 +2622,7 @@ func (x *RevealModelChannelValuesRequest) GetChannelId() string {
 // Saved values for one model channel editor.
 type RevealModelChannelValuesResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Key ID to original credential value.
+	// Key ID to original API key. Subscription credentials are omitted.
 	Keys map[string]string `protobuf:"bytes,1,rep,name=keys,proto3" json:"keys,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// Canonical request header name to original value.
 	Headers       map[string]string `protobuf:"bytes,2,rep,name=headers,proto3" json:"headers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
@@ -2294,7 +2632,7 @@ type RevealModelChannelValuesResponse struct {
 
 func (x *RevealModelChannelValuesResponse) Reset() {
 	*x = RevealModelChannelValuesResponse{}
-	mi := &file_cloud_v1_models_proto_msgTypes[34]
+	mi := &file_cloud_v1_models_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2306,7 +2644,7 @@ func (x *RevealModelChannelValuesResponse) String() string {
 func (*RevealModelChannelValuesResponse) ProtoMessage() {}
 
 func (x *RevealModelChannelValuesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_models_proto_msgTypes[34]
+	mi := &file_cloud_v1_models_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2319,7 +2657,7 @@ func (x *RevealModelChannelValuesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevealModelChannelValuesResponse.ProtoReflect.Descriptor instead.
 func (*RevealModelChannelValuesResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_models_proto_rawDescGZIP(), []int{34}
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *RevealModelChannelValuesResponse) GetKeys() map[string]string {
@@ -2353,7 +2691,7 @@ type SwitchManagedModelUpstreamRequest struct {
 
 func (x *SwitchManagedModelUpstreamRequest) Reset() {
 	*x = SwitchManagedModelUpstreamRequest{}
-	mi := &file_cloud_v1_models_proto_msgTypes[35]
+	mi := &file_cloud_v1_models_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2365,7 +2703,7 @@ func (x *SwitchManagedModelUpstreamRequest) String() string {
 func (*SwitchManagedModelUpstreamRequest) ProtoMessage() {}
 
 func (x *SwitchManagedModelUpstreamRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_models_proto_msgTypes[35]
+	mi := &file_cloud_v1_models_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2378,7 +2716,7 @@ func (x *SwitchManagedModelUpstreamRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use SwitchManagedModelUpstreamRequest.ProtoReflect.Descriptor instead.
 func (*SwitchManagedModelUpstreamRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_models_proto_rawDescGZIP(), []int{35}
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *SwitchManagedModelUpstreamRequest) GetModelId() string {
@@ -2420,7 +2758,7 @@ type SwitchManagedModelUpstreamResponse struct {
 
 func (x *SwitchManagedModelUpstreamResponse) Reset() {
 	*x = SwitchManagedModelUpstreamResponse{}
-	mi := &file_cloud_v1_models_proto_msgTypes[36]
+	mi := &file_cloud_v1_models_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2432,7 +2770,7 @@ func (x *SwitchManagedModelUpstreamResponse) String() string {
 func (*SwitchManagedModelUpstreamResponse) ProtoMessage() {}
 
 func (x *SwitchManagedModelUpstreamResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_models_proto_msgTypes[36]
+	mi := &file_cloud_v1_models_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2445,7 +2783,7 @@ func (x *SwitchManagedModelUpstreamResponse) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use SwitchManagedModelUpstreamResponse.ProtoReflect.Descriptor instead.
 func (*SwitchManagedModelUpstreamResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_models_proto_rawDescGZIP(), []int{36}
+	return file_cloud_v1_models_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *SwitchManagedModelUpstreamResponse) GetModel() *ManagedModel {
@@ -2473,19 +2811,26 @@ const file_cloud_v1_models_proto_rawDesc = "" +
 	"\x11ListModelsRequest\"h\n" +
 	"\x12ListModelsResponse\x12-\n" +
 	"\x06models\x18\x01 \x03(\v2\x15.cloud.v1.ModelOptionR\x06models\x12#\n" +
-	"\rdefault_alias\x18\x02 \x01(\tR\fdefaultAlias\"\x96\x01\n" +
+	"\rdefault_alias\x18\x02 \x01(\tR\fdefaultAlias\"\x9e\x02\n" +
 	"\x0fModelChannelKey\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
 	"\aenabled\x18\x03 \x01(\bR\aenabled\x12\x1d\n" +
 	"\n" +
 	"has_secret\x18\x04 \x01(\bR\thasSecret\x12\x1b\n" +
-	"\x06secret\x18\x05 \x01(\tH\x00R\x06secret\x88\x01\x01B\t\n" +
+	"\x06secret\x18\x05 \x01(\tH\x00R\x06secret\x88\x01\x01\x12\x1f\n" +
+	"\voauth_draft\x18\x06 \x01(\tR\n" +
+	"oauthDraft\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\a \x01(\tR\taccountId\x12\x1d\n" +
+	"\n" +
+	"expires_at\x18\b \x01(\x03R\texpiresAt\x12'\n" +
+	"\x0freauth_required\x18\t \x01(\bR\x0ereauthRequiredB\t\n" +
 	"\a_secret\"M\n" +
 	"\x12ModelChannelHeader\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x19\n" +
 	"\x05value\x18\x02 \x01(\tH\x00R\x05value\x88\x01\x01B\b\n" +
-	"\x06_value\"\xb8\x03\n" +
+	"\x06_value\"\xcc\x03\n" +
 	"\fModelChannel\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
@@ -2498,8 +2843,29 @@ const file_cloud_v1_models_proto_rawDesc = "" +
 	"\x0fparameters_json\x18\t \x01(\tH\x00R\x0eparametersJson\x88\x01\x01\x12%\n" +
 	"\x0ehas_parameters\x18\n" +
 	" \x01(\bR\rhasParameters\x12H\n" +
-	"\x0fmodel_protocols\x18\v \x01(\v2\x1f.cloud.v1.ModelChannelProtocolsR\x0emodelProtocolsB\x12\n" +
-	"\x10_parameters_json\"\xa3\x01\n" +
+	"\x0fmodel_protocols\x18\v \x01(\v2\x1f.cloud.v1.ModelChannelProtocolsR\x0emodelProtocols\x12\x12\n" +
+	"\x04kind\x18\f \x01(\tR\x04kindB\x12\n" +
+	"\x10_parameters_json\"0\n" +
+	"\x16StartCodexLoginRequest\x12\x16\n" +
+	"\x06method\x18\x01 \x01(\tR\x06method\"W\n" +
+	"\x17FinishCodexLoginRequest\x12\x19\n" +
+	"\bdraft_id\x18\x01 \x01(\tR\adraftId\x12!\n" +
+	"\fcallback_url\x18\x02 \x01(\tR\vcallbackUrl\"\x8e\x02\n" +
+	"\n" +
+	"CodexLogin\x12\x19\n" +
+	"\bdraft_id\x18\x01 \x01(\tR\adraftId\x12\x16\n" +
+	"\x06status\x18\x02 \x01(\tR\x06status\x12+\n" +
+	"\x11authorization_url\x18\x03 \x01(\tR\x10authorizationUrl\x12)\n" +
+	"\x10verification_url\x18\x04 \x01(\tR\x0fverificationUrl\x12\x1b\n" +
+	"\tuser_code\x18\x05 \x01(\tR\buserCode\x12\x1a\n" +
+	"\binterval\x18\x06 \x01(\x05R\binterval\x12\x1d\n" +
+	"\n" +
+	"expires_at\x18\a \x01(\x03R\texpiresAt\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\b \x01(\tR\taccountId\"4\n" +
+	"\x17CancelCodexLoginRequest\x12\x19\n" +
+	"\bdraft_id\x18\x01 \x01(\tR\adraftId\"\x1a\n" +
+	"\x18CancelCodexLoginResponse\"\xa3\x01\n" +
 	"\x15ModelChannelProtocols\x12L\n" +
 	"\toverrides\x18\x01 \x03(\v2..cloud.v1.ModelChannelProtocols.OverridesEntryR\toverrides\x1a<\n" +
 	"\x0eOverridesEntry\x12\x10\n" +
@@ -2667,7 +3033,7 @@ func file_cloud_v1_models_proto_rawDescGZIP() []byte {
 	return file_cloud_v1_models_proto_rawDescData
 }
 
-var file_cloud_v1_models_proto_msgTypes = make([]protoimpl.MessageInfo, 42)
+var file_cloud_v1_models_proto_msgTypes = make([]protoimpl.MessageInfo, 47)
 var file_cloud_v1_models_proto_goTypes = []any{
 	(*ModelOption)(nil),                        // 0: cloud.v1.ModelOption
 	(*ListModelsRequest)(nil),                  // 1: cloud.v1.ListModelsRequest
@@ -2675,70 +3041,75 @@ var file_cloud_v1_models_proto_goTypes = []any{
 	(*ModelChannelKey)(nil),                    // 3: cloud.v1.ModelChannelKey
 	(*ModelChannelHeader)(nil),                 // 4: cloud.v1.ModelChannelHeader
 	(*ModelChannel)(nil),                       // 5: cloud.v1.ModelChannel
-	(*ModelChannelProtocols)(nil),              // 6: cloud.v1.ModelChannelProtocols
-	(*ModelCandidate)(nil),                     // 7: cloud.v1.ModelCandidate
-	(*ReasoningLevel)(nil),                     // 8: cloud.v1.ReasoningLevel
-	(*WeeklyModelPriceTimeRange)(nil),          // 9: cloud.v1.WeeklyModelPriceTimeRange
-	(*WeeklyModelPriceRule)(nil),               // 10: cloud.v1.WeeklyModelPriceRule
-	(*WeeklyModelPriceSchedule)(nil),           // 11: cloud.v1.WeeklyModelPriceSchedule
-	(*ModelPrice)(nil),                         // 12: cloud.v1.ModelPrice
-	(*ManagedModel)(nil),                       // 13: cloud.v1.ManagedModel
-	(*ListModelChannelsRequest)(nil),           // 14: cloud.v1.ListModelChannelsRequest
-	(*ListModelChannelsResponse)(nil),          // 15: cloud.v1.ListModelChannelsResponse
-	(*PutModelChannelRequest)(nil),             // 16: cloud.v1.PutModelChannelRequest
-	(*PutModelChannelResponse)(nil),            // 17: cloud.v1.PutModelChannelResponse
-	(*DeleteModelChannelRequest)(nil),          // 18: cloud.v1.DeleteModelChannelRequest
-	(*DeleteModelChannelResponse)(nil),         // 19: cloud.v1.DeleteModelChannelResponse
-	(*ListManagedModelsRequest)(nil),           // 20: cloud.v1.ListManagedModelsRequest
-	(*ListManagedModelsResponse)(nil),          // 21: cloud.v1.ListManagedModelsResponse
-	(*PutManagedModelRequest)(nil),             // 22: cloud.v1.PutManagedModelRequest
-	(*PutManagedModelResponse)(nil),            // 23: cloud.v1.PutManagedModelResponse
-	(*DeleteManagedModelRequest)(nil),          // 24: cloud.v1.DeleteManagedModelRequest
-	(*DeleteManagedModelResponse)(nil),         // 25: cloud.v1.DeleteManagedModelResponse
-	(*DiscoverChannelModelsRequest)(nil),       // 26: cloud.v1.DiscoverChannelModelsRequest
-	(*DiscoverChannelModelsResponse)(nil),      // 27: cloud.v1.DiscoverChannelModelsResponse
-	(*RoutingOption)(nil),                      // 28: cloud.v1.RoutingOption
-	(*ListRoutingOptionsRequest)(nil),          // 29: cloud.v1.ListRoutingOptionsRequest
-	(*ListRoutingOptionsResponse)(nil),         // 30: cloud.v1.ListRoutingOptionsResponse
-	(*RevealModelChannelValueRequest)(nil),     // 31: cloud.v1.RevealModelChannelValueRequest
-	(*RevealModelChannelValueResponse)(nil),    // 32: cloud.v1.RevealModelChannelValueResponse
-	(*RevealModelChannelValuesRequest)(nil),    // 33: cloud.v1.RevealModelChannelValuesRequest
-	(*RevealModelChannelValuesResponse)(nil),   // 34: cloud.v1.RevealModelChannelValuesResponse
-	(*SwitchManagedModelUpstreamRequest)(nil),  // 35: cloud.v1.SwitchManagedModelUpstreamRequest
-	(*SwitchManagedModelUpstreamResponse)(nil), // 36: cloud.v1.SwitchManagedModelUpstreamResponse
-	nil, // 37: cloud.v1.ModelChannelProtocols.OverridesEntry
-	nil, // 38: cloud.v1.ManagedModel.LimitOverridesEntry
-	nil, // 39: cloud.v1.ListManagedModelsResponse.DefaultLimitsEntry
-	nil, // 40: cloud.v1.RevealModelChannelValuesResponse.KeysEntry
-	nil, // 41: cloud.v1.RevealModelChannelValuesResponse.HeadersEntry
+	(*StartCodexLoginRequest)(nil),             // 6: cloud.v1.StartCodexLoginRequest
+	(*FinishCodexLoginRequest)(nil),            // 7: cloud.v1.FinishCodexLoginRequest
+	(*CodexLogin)(nil),                         // 8: cloud.v1.CodexLogin
+	(*CancelCodexLoginRequest)(nil),            // 9: cloud.v1.CancelCodexLoginRequest
+	(*CancelCodexLoginResponse)(nil),           // 10: cloud.v1.CancelCodexLoginResponse
+	(*ModelChannelProtocols)(nil),              // 11: cloud.v1.ModelChannelProtocols
+	(*ModelCandidate)(nil),                     // 12: cloud.v1.ModelCandidate
+	(*ReasoningLevel)(nil),                     // 13: cloud.v1.ReasoningLevel
+	(*WeeklyModelPriceTimeRange)(nil),          // 14: cloud.v1.WeeklyModelPriceTimeRange
+	(*WeeklyModelPriceRule)(nil),               // 15: cloud.v1.WeeklyModelPriceRule
+	(*WeeklyModelPriceSchedule)(nil),           // 16: cloud.v1.WeeklyModelPriceSchedule
+	(*ModelPrice)(nil),                         // 17: cloud.v1.ModelPrice
+	(*ManagedModel)(nil),                       // 18: cloud.v1.ManagedModel
+	(*ListModelChannelsRequest)(nil),           // 19: cloud.v1.ListModelChannelsRequest
+	(*ListModelChannelsResponse)(nil),          // 20: cloud.v1.ListModelChannelsResponse
+	(*PutModelChannelRequest)(nil),             // 21: cloud.v1.PutModelChannelRequest
+	(*PutModelChannelResponse)(nil),            // 22: cloud.v1.PutModelChannelResponse
+	(*DeleteModelChannelRequest)(nil),          // 23: cloud.v1.DeleteModelChannelRequest
+	(*DeleteModelChannelResponse)(nil),         // 24: cloud.v1.DeleteModelChannelResponse
+	(*ListManagedModelsRequest)(nil),           // 25: cloud.v1.ListManagedModelsRequest
+	(*ListManagedModelsResponse)(nil),          // 26: cloud.v1.ListManagedModelsResponse
+	(*PutManagedModelRequest)(nil),             // 27: cloud.v1.PutManagedModelRequest
+	(*PutManagedModelResponse)(nil),            // 28: cloud.v1.PutManagedModelResponse
+	(*DeleteManagedModelRequest)(nil),          // 29: cloud.v1.DeleteManagedModelRequest
+	(*DeleteManagedModelResponse)(nil),         // 30: cloud.v1.DeleteManagedModelResponse
+	(*DiscoverChannelModelsRequest)(nil),       // 31: cloud.v1.DiscoverChannelModelsRequest
+	(*DiscoverChannelModelsResponse)(nil),      // 32: cloud.v1.DiscoverChannelModelsResponse
+	(*RoutingOption)(nil),                      // 33: cloud.v1.RoutingOption
+	(*ListRoutingOptionsRequest)(nil),          // 34: cloud.v1.ListRoutingOptionsRequest
+	(*ListRoutingOptionsResponse)(nil),         // 35: cloud.v1.ListRoutingOptionsResponse
+	(*RevealModelChannelValueRequest)(nil),     // 36: cloud.v1.RevealModelChannelValueRequest
+	(*RevealModelChannelValueResponse)(nil),    // 37: cloud.v1.RevealModelChannelValueResponse
+	(*RevealModelChannelValuesRequest)(nil),    // 38: cloud.v1.RevealModelChannelValuesRequest
+	(*RevealModelChannelValuesResponse)(nil),   // 39: cloud.v1.RevealModelChannelValuesResponse
+	(*SwitchManagedModelUpstreamRequest)(nil),  // 40: cloud.v1.SwitchManagedModelUpstreamRequest
+	(*SwitchManagedModelUpstreamResponse)(nil), // 41: cloud.v1.SwitchManagedModelUpstreamResponse
+	nil, // 42: cloud.v1.ModelChannelProtocols.OverridesEntry
+	nil, // 43: cloud.v1.ManagedModel.LimitOverridesEntry
+	nil, // 44: cloud.v1.ListManagedModelsResponse.DefaultLimitsEntry
+	nil, // 45: cloud.v1.RevealModelChannelValuesResponse.KeysEntry
+	nil, // 46: cloud.v1.RevealModelChannelValuesResponse.HeadersEntry
 }
 var file_cloud_v1_models_proto_depIdxs = []int32{
-	8,  // 0: cloud.v1.ModelOption.reasoning_levels:type_name -> cloud.v1.ReasoningLevel
+	13, // 0: cloud.v1.ModelOption.reasoning_levels:type_name -> cloud.v1.ReasoningLevel
 	0,  // 1: cloud.v1.ListModelsResponse.models:type_name -> cloud.v1.ModelOption
 	3,  // 2: cloud.v1.ModelChannel.keys:type_name -> cloud.v1.ModelChannelKey
 	4,  // 3: cloud.v1.ModelChannel.headers:type_name -> cloud.v1.ModelChannelHeader
-	6,  // 4: cloud.v1.ModelChannel.model_protocols:type_name -> cloud.v1.ModelChannelProtocols
-	37, // 5: cloud.v1.ModelChannelProtocols.overrides:type_name -> cloud.v1.ModelChannelProtocols.OverridesEntry
-	9,  // 6: cloud.v1.WeeklyModelPriceRule.time_ranges:type_name -> cloud.v1.WeeklyModelPriceTimeRange
-	10, // 7: cloud.v1.WeeklyModelPriceSchedule.rules:type_name -> cloud.v1.WeeklyModelPriceRule
-	11, // 8: cloud.v1.ModelPrice.weekly_schedule:type_name -> cloud.v1.WeeklyModelPriceSchedule
-	7,  // 9: cloud.v1.ManagedModel.candidates:type_name -> cloud.v1.ModelCandidate
-	12, // 10: cloud.v1.ManagedModel.price:type_name -> cloud.v1.ModelPrice
-	8,  // 11: cloud.v1.ManagedModel.reasoning_levels:type_name -> cloud.v1.ReasoningLevel
-	28, // 12: cloud.v1.ManagedModel.active_target:type_name -> cloud.v1.RoutingOption
-	38, // 13: cloud.v1.ManagedModel.limit_overrides:type_name -> cloud.v1.ManagedModel.LimitOverridesEntry
+	11, // 4: cloud.v1.ModelChannel.model_protocols:type_name -> cloud.v1.ModelChannelProtocols
+	42, // 5: cloud.v1.ModelChannelProtocols.overrides:type_name -> cloud.v1.ModelChannelProtocols.OverridesEntry
+	14, // 6: cloud.v1.WeeklyModelPriceRule.time_ranges:type_name -> cloud.v1.WeeklyModelPriceTimeRange
+	15, // 7: cloud.v1.WeeklyModelPriceSchedule.rules:type_name -> cloud.v1.WeeklyModelPriceRule
+	16, // 8: cloud.v1.ModelPrice.weekly_schedule:type_name -> cloud.v1.WeeklyModelPriceSchedule
+	12, // 9: cloud.v1.ManagedModel.candidates:type_name -> cloud.v1.ModelCandidate
+	17, // 10: cloud.v1.ManagedModel.price:type_name -> cloud.v1.ModelPrice
+	13, // 11: cloud.v1.ManagedModel.reasoning_levels:type_name -> cloud.v1.ReasoningLevel
+	33, // 12: cloud.v1.ManagedModel.active_target:type_name -> cloud.v1.RoutingOption
+	43, // 13: cloud.v1.ManagedModel.limit_overrides:type_name -> cloud.v1.ManagedModel.LimitOverridesEntry
 	5,  // 14: cloud.v1.ListModelChannelsResponse.channels:type_name -> cloud.v1.ModelChannel
 	5,  // 15: cloud.v1.PutModelChannelRequest.channel:type_name -> cloud.v1.ModelChannel
 	5,  // 16: cloud.v1.PutModelChannelResponse.channel:type_name -> cloud.v1.ModelChannel
-	13, // 17: cloud.v1.ListManagedModelsResponse.models:type_name -> cloud.v1.ManagedModel
-	39, // 18: cloud.v1.ListManagedModelsResponse.default_limits:type_name -> cloud.v1.ListManagedModelsResponse.DefaultLimitsEntry
-	13, // 19: cloud.v1.PutManagedModelRequest.model:type_name -> cloud.v1.ManagedModel
-	13, // 20: cloud.v1.PutManagedModelResponse.model:type_name -> cloud.v1.ManagedModel
+	18, // 17: cloud.v1.ListManagedModelsResponse.models:type_name -> cloud.v1.ManagedModel
+	44, // 18: cloud.v1.ListManagedModelsResponse.default_limits:type_name -> cloud.v1.ListManagedModelsResponse.DefaultLimitsEntry
+	18, // 19: cloud.v1.PutManagedModelRequest.model:type_name -> cloud.v1.ManagedModel
+	18, // 20: cloud.v1.PutManagedModelResponse.model:type_name -> cloud.v1.ManagedModel
 	5,  // 21: cloud.v1.DiscoverChannelModelsRequest.channel:type_name -> cloud.v1.ModelChannel
-	28, // 22: cloud.v1.ListRoutingOptionsResponse.options:type_name -> cloud.v1.RoutingOption
-	40, // 23: cloud.v1.RevealModelChannelValuesResponse.keys:type_name -> cloud.v1.RevealModelChannelValuesResponse.KeysEntry
-	41, // 24: cloud.v1.RevealModelChannelValuesResponse.headers:type_name -> cloud.v1.RevealModelChannelValuesResponse.HeadersEntry
-	13, // 25: cloud.v1.SwitchManagedModelUpstreamResponse.model:type_name -> cloud.v1.ManagedModel
+	33, // 22: cloud.v1.ListRoutingOptionsResponse.options:type_name -> cloud.v1.RoutingOption
+	45, // 23: cloud.v1.RevealModelChannelValuesResponse.keys:type_name -> cloud.v1.RevealModelChannelValuesResponse.KeysEntry
+	46, // 24: cloud.v1.RevealModelChannelValuesResponse.headers:type_name -> cloud.v1.RevealModelChannelValuesResponse.HeadersEntry
+	18, // 25: cloud.v1.SwitchManagedModelUpstreamResponse.model:type_name -> cloud.v1.ManagedModel
 	26, // [26:26] is the sub-list for method output_type
 	26, // [26:26] is the sub-list for method input_type
 	26, // [26:26] is the sub-list for extension type_name
@@ -2754,8 +3125,8 @@ func file_cloud_v1_models_proto_init() {
 	file_cloud_v1_models_proto_msgTypes[3].OneofWrappers = []any{}
 	file_cloud_v1_models_proto_msgTypes[4].OneofWrappers = []any{}
 	file_cloud_v1_models_proto_msgTypes[5].OneofWrappers = []any{}
-	file_cloud_v1_models_proto_msgTypes[30].OneofWrappers = []any{}
-	file_cloud_v1_models_proto_msgTypes[31].OneofWrappers = []any{
+	file_cloud_v1_models_proto_msgTypes[35].OneofWrappers = []any{}
+	file_cloud_v1_models_proto_msgTypes[36].OneofWrappers = []any{
 		(*RevealModelChannelValueRequest_KeyId)(nil),
 		(*RevealModelChannelValueRequest_HeaderName)(nil),
 	}
@@ -2765,7 +3136,7 @@ func file_cloud_v1_models_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cloud_v1_models_proto_rawDesc), len(file_cloud_v1_models_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   42,
+			NumMessages:   47,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

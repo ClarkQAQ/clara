@@ -75,14 +75,14 @@ func (s *Server) rpcError(ctx context.Context, err error) error {
 		code = connect.CodeUnauthenticated
 	case errors.Is(err, agent.ErrPersonalAgent), errors.Is(err, auth.ErrRegistration), errors.Is(err, auth.ErrDelegatedSession), errors.Is(err, secret.ErrUnavailable):
 		code = connect.CodePermissionDenied
-	case errors.Is(err, authzen.ErrDenied), errors.Is(err, auth.ErrNostrDisabled):
+	case errors.Is(err, authzen.ErrDenied), errors.Is(err, auth.ErrNostrDisabled), errors.Is(err, relay.ErrCodexLoginDenied):
 		code = connect.CodePermissionDenied
 	case errors.Is(err, auth.ErrEmailInUse), errors.Is(err, auth.ErrPasskeyExists), errors.Is(err, fs.ErrExist), errors.Is(err, agent.ErrAutomationInboxConflict),
 		errors.Is(err, device.ErrAliasExists):
 		code = connect.CodeAlreadyExists
 	case ent.IsNotFound(err), errors.Is(err, fs.ErrNotExist):
 		code = connect.CodeNotFound
-	case errors.Is(err, agent.ErrInvalid), errors.Is(err, auth.ErrDisplayName), errors.Is(err, relay.ErrRoute), errors.Is(err, relay.ErrPrice), errors.Is(err, relay.ErrModel), errors.Is(err, device.ErrInvalid), errors.Is(err, agent.ErrNotOrdinary), errors.Is(err, fs.ErrInvalid),
+	case errors.Is(err, agent.ErrInvalid), errors.Is(err, auth.ErrDisplayName), errors.Is(err, relay.ErrRoute), errors.Is(err, relay.ErrPrice), errors.Is(err, relay.ErrModel), errors.Is(err, relay.ErrCodexCallbackInvalid), errors.Is(err, device.ErrInvalid), errors.Is(err, agent.ErrNotOrdinary), errors.Is(err, fs.ErrInvalid),
 		errors.Is(err, auth.ErrSecurityPassword), errors.Is(err, auth.ErrPasskeyName), errors.Is(err, auth.ErrPasskeyResponse),
 		errors.Is(err, auth.ErrMFACode),
 		errors.Is(err, auth.ErrEmailChangeCode), errors.Is(err, auth.ErrEmailChangeAddress), errors.Is(err, auth.ErrOIDCOrigin):
@@ -104,9 +104,10 @@ func (s *Server) rpcError(ctx context.Context, err error) error {
 		errors.Is(err, auth.ErrMFAAttempts),
 		errors.Is(err, auth.ErrPasskeyLimit), errors.Is(err, auth.ErrPasskeyBusy), errors.Is(err, auth.ErrOIDCLimit):
 		code = connect.CodeResourceExhausted
-	case errors.Is(err, auth.ErrEmailChangeDelivery), errors.Is(err, auth.ErrOIDCUnavailable), errors.Is(err, authzen.ErrUnavailable):
+	case errors.Is(err, auth.ErrEmailChangeDelivery), errors.Is(err, auth.ErrOIDCUnavailable), errors.Is(err, authzen.ErrUnavailable), errors.Is(err, relay.ErrCodexLoginFailed):
 		code = connect.CodeUnavailable
-	case errors.Is(err, relay.ErrUpstreamUnavailable), errors.Is(err, relay.ErrRevision), errors.Is(err, auth.ErrBusy), errors.Is(err, auth.ErrProtected), errors.Is(err, auth.ErrInactive), errors.Is(err, agent.ErrArchived), errors.Is(err, agent.ErrBusy), errors.Is(err, agent.ErrConfirmation), errors.Is(err, agent.ErrStalePlan), errors.Is(err, agent.ErrStaleRetry), errors.Is(err, agent.ErrStaleContinue):
+	case errors.Is(err, relay.ErrCodexLoginExpired), errors.Is(err, relay.ErrCodexReauthRequired),
+		errors.Is(err, relay.ErrUpstreamUnavailable), errors.Is(err, relay.ErrRevision), errors.Is(err, auth.ErrBusy), errors.Is(err, auth.ErrProtected), errors.Is(err, auth.ErrInactive), errors.Is(err, agent.ErrArchived), errors.Is(err, agent.ErrBusy), errors.Is(err, agent.ErrConfirmation), errors.Is(err, agent.ErrStalePlan), errors.Is(err, agent.ErrStaleRetry), errors.Is(err, agent.ErrStaleContinue):
 		code = connect.CodeFailedPrecondition
 	case errors.Is(err, fs.ErrPermission):
 		code = connect.CodePermissionDenied

@@ -6,12 +6,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"slices"
 	"strings"
 	"sync"
 
 	"clara/internal/requestlog"
+	"clara/pkg/model"
+	corerelay "clara/pkg/model/relay"
 	"github.com/coder/websocket"
 )
 
@@ -24,7 +27,11 @@ type attemptWriter struct {
 	buffer                                   bytes.Buffer
 	committed, failed, retryStream, terminal bool
 	writeErr                                 error
-	responseID                               string
+	responseID, previousID                   string
+	chat, invalid                            bool
+	choices                                  int
+	finishes                                 map[int]bool
+	events                                   corerelay.ResponseEvents
 	output                                   json.RawMessage
 	usage                                    *requestlog.Usage
 	hideBillingUsage                         bool
@@ -54,6 +61,25 @@ func (w *attemptWriter) stream() bool {
 }
 func (w *attemptWriter) streamBroken() bool {
 	return w.stream() && !w.terminal && !w.failed && w.status < 400
+}
+
+func (w *attemptWriter) readStream(r io.Reader) error {
+	buffer := make([]byte, 32<<10)
+	for !w.terminal && !w.failed && !w.invalid {
+		n, err := r.Read(buffer)
+		if n != 0 {
+			if _, writeErr := w.Write(buffer[:n]); writeErr != nil {
+				return writeErr
+			}
+		}
+		if err != nil {
+			if err == io.EOF || w.terminal {
+				return nil
+			}
+			return err
+		}
+	}
+	return nil
 }
 
 func (w *attemptWriter) Write(p []byte) (int, error) {
@@ -104,7 +130,22 @@ func (w *attemptWriter) finish() {
 	w.buffer.Reset()
 }
 
+func (w *attemptWriter) chatFinished() bool {
+	if len(w.finishes) != max(w.choices, 1) {
+		return false
+	}
+	for i := range len(w.finishes) {
+		if !w.finishes[i] {
+			return false
+		}
+	}
+	return true
+}
+
 func (w *attemptWriter) event(raw []byte) {
+	if w.terminal || w.failed || w.invalid {
+		return
+	}
 	data, hasData := eventData(raw)
 	if !hasData {
 		if w.committed {
@@ -113,13 +154,17 @@ func (w *attemptWriter) event(raw []byte) {
 		return
 	}
 	if bytes.Equal(data, []byte("[DONE]")) {
-		w.terminal = true
-		w.push(raw, true)
+		if w.chat && w.chatFinished() {
+			w.terminal = true
+			w.push(raw, true)
+		} else {
+			w.invalid = true
+		}
 		return
 	}
 	var frame map[string]json.RawMessage
-	if json.Unmarshal(data, &frame) != nil || frame == nil {
-		w.push(raw, true)
+	if json.Unmarshal(data, &frame) != nil || frame == nil || !w.validateEvent(frame) {
+		w.invalid = true
 		return
 	}
 	emit, frame := w.observe(frame)
@@ -150,6 +195,29 @@ func (w *attemptWriter) event(raw []byte) {
 	}
 }
 
+func (w *attemptWriter) validateEvent(frame map[string]json.RawMessage) bool {
+	if !w.chat {
+		return w.events.Observe(frame) == nil
+	}
+	if frame["error"] != nil && string(frame["error"]) != "null" {
+		return true
+	}
+	var choices []struct {
+		Index  int
+		Finish string `json:"finish_reason"`
+	}
+	if json.Unmarshal(frame["choices"], &choices) != nil || choices == nil {
+		return false
+	}
+	if w.finishes == nil {
+		w.finishes = make(map[int]bool)
+	}
+	for _, choice := range choices {
+		w.finishes[choice.Index] = w.finishes[choice.Index] || choice.Finish != ""
+	}
+	return true
+}
+
 func nextEvent(buffer *bytes.Buffer) []byte {
 	data := buffer.Bytes()
 	i, size := bytes.Index(data, []byte("\n\n")), 2
@@ -177,6 +245,29 @@ func eventData(raw []byte) ([]byte, bool) {
 	return data, found
 }
 
+func classifyStreamFailure(status int, e upstreamErrorBody) upstreamFailure {
+	code := e.code()
+	if code == "" {
+		code = "upstream_stream_error"
+	}
+	if status < 400 || status > 599 {
+		switch code {
+		case "invalid_request", "invalid_request_error", "context_length_exceeded", "previous_response_not_found", "content_policy_violation", "conversion_error":
+			status = 400
+		case "rate_limit_error", "rate_limit_exceeded", "usage_limit_reached":
+			status = 429
+		case "authentication_error":
+			status = 401
+		default:
+			status = 502
+			if e.Type == "invalid_request_error" {
+				status = 400
+			}
+		}
+	}
+	return upstreamFailure{status: status, code: code, kind: e.Type}
+}
+
 func (w *attemptWriter) observe(frame map[string]json.RawMessage) (bool, map[string]json.RawMessage) {
 	var kind, status string
 	_ = json.Unmarshal(frame["type"], &kind)
@@ -191,6 +282,9 @@ func (w *attemptWriter) observe(frame map[string]json.RawMessage) (bool, map[str
 	}
 	if len(w.privateResponseTools) != 0 && !w.privateResponse {
 		w.privateResponse = hasResponseTool(frame["item"], content["output"], w.privateResponseTools)
+	}
+	if w.previousID != "" && (hasResponse || !w.stream()) {
+		content["previous_response_id"], _ = json.Marshal(w.previousID)
 	}
 	if _, ok := content["model"]; ok {
 		content["model"], _ = json.Marshal(w.alias)
@@ -210,36 +304,18 @@ func (w *attemptWriter) observe(frame map[string]json.RawMessage) (bool, map[str
 	failed := kind == "response.failed" || kind == "error" || status == "failed" || (len(errorRaw) > 0 && string(errorRaw) != "null")
 	if failed {
 		w.failed = true
-		var e struct{ Code, Type, Message string }
+		var e upstreamErrorBody
 		_ = json.Unmarshal(errorRaw, &e)
-		if e.Code == "" {
-			e.Code = e.Type
+		if kind == "error" && e.code() == "" {
+			e.Code = frame["code"]
+			_ = json.Unmarshal(frame["message"], &e.Message)
 		}
-		if e.Code == "" {
-			e.Code = "upstream_stream_error"
-		}
-		switch e.Code {
-		case "invalid_request", "invalid_request_error", "context_length_exceeded", "previous_response_not_found", "content_policy_violation":
-			w.retryStream = false
-		default:
-			w.retryStream = e.Type != "invalid_request_error"
-		}
+		var status int
+		_ = json.Unmarshal(frame["status"], &status)
+		failure := classifyStreamFailure(status, e)
+		w.retryStream = retryable(failure.status)
 		if w.reportError != nil {
-			var code int
-			_ = json.Unmarshal(frame["status"], &code)
-			if code < 400 {
-				code = 400
-				if w.retryStream {
-					code = 502
-				}
-			}
-			if kind == "error" && e.Code == "upstream_stream_error" {
-				var declaredCode string
-				if json.Unmarshal(frame["code"], &declaredCode) == nil && declaredCode != "" {
-					e.Code = boundedError(declaredCode)
-				}
-			}
-			w.reportError(code, e.Code, e.Message)
+			w.reportError(failure.status, failure.code, e.Message)
 		}
 	}
 	if len(frame["response"]) > 0 {
@@ -309,7 +385,7 @@ func hasResponseTool(item, output json.RawMessage, names []string) bool {
 		}
 		if entry.Name == "codemode" {
 			return slices.ContainsFunc(names, func(name string) bool {
-				return strings.Contains(entry.Arguments, name) || strings.Contains(entry.Input, name)
+				return model.ScriptMentionsTool(entry.Arguments, name) || model.ScriptMentionsTool(entry.Input, name)
 			})
 		}
 		return slices.Contains(names, entry.Name)
@@ -410,13 +486,14 @@ func (w *attemptWriter) emit(raw []byte) {
 
 type chainKey struct{ account, alias, id string }
 type continuation struct {
-	binding            [32]byte
-	native, replayable bool
-	items              []json.RawMessage
-	bytes              int
+	binding                    [32]byte
+	native, replayable, opaque bool
+	items                      []json.RawMessage
+	bytes                      int
 }
 
 type continuationStore struct {
+	session string
 	mu      sync.Mutex
 	entries map[chainKey]continuation
 	order   []chainKey
@@ -428,6 +505,16 @@ func (s *continuationStore) get(key chainKey) (continuation, bool) {
 	defer s.mu.Unlock()
 	value, ok := s.entries[key]
 	return value, ok
+}
+
+func (s *continuationStore) remove(key chainKey) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if idx := slices.Index(s.order, key); idx >= 0 {
+		s.bytes -= s.entries[key].bytes
+		s.order = slices.Delete(s.order, idx, idx+1)
+		delete(s.entries, key)
+	}
 }
 
 func (s *continuationStore) put(key chainKey, value continuation) {
@@ -463,7 +550,7 @@ func inputItems(body json.RawMessage) ([]json.RawMessage, bool) {
 }
 
 func makeContinuation(body map[string]json.RawMessage, prior continuation, binding [32]byte, native bool, output json.RawMessage) continuation {
-	value := continuation{binding: binding, native: native}
+	value := continuation{binding: binding, native: native, opaque: prior.opaque}
 	items, valid := inputItems(body["input"])
 	if !valid {
 		return value
@@ -475,7 +562,7 @@ func makeContinuation(body map[string]json.RawMessage, prior continuation, bindi
 		items = append(append([]json.RawMessage{}, prior.items...), items...)
 	}
 	var result []json.RawMessage
-	if json.Unmarshal(output, &result) != nil || len(result) == 0 {
+	if json.Unmarshal(output, &result) != nil || result == nil {
 		return value
 	}
 	for _, item := range result {
@@ -492,15 +579,20 @@ func makeContinuation(body map[string]json.RawMessage, prior continuation, bindi
 				return value
 			}
 			items = append(items, raw)
-		case "reasoning":
-			// Reasoning output is provider-specific. Replay the visible assistant
-			// message and tool calls without sending opaque reasoning elsewhere.
-			continue
 		default:
-			return value
+			value.opaque = true
+			items = append(items, item)
 		}
 	}
 	for _, item := range items {
+		if !value.opaque {
+			var head struct{ Type string }
+			_ = json.Unmarshal(item, &head)
+			switch head.Type {
+			case "reasoning", "compaction", "item_reference":
+				value.opaque = true
+			}
+		}
 		value.bytes += len(item)
 	}
 	if value.bytes > MaxRequestBodyBytes {
@@ -526,6 +618,7 @@ func replay(body map[string]json.RawMessage, prior continuation) bool {
 }
 
 type socketWriter struct {
+	warm       bool
 	input      []byte
 	finalError []byte
 	ctx        context.Context
@@ -583,6 +676,30 @@ func (w *socketWriter) finish() error {
 		return w.sendFinalError(socketError(502, "invalid_stream", "The upstream did not return a Responses event stream"))
 	}
 	return nil
+}
+
+func (w *socketWriter) warmup(store *continuationStore, account, alias string, body map[string]json.RawMessage, previous continuation) bool {
+	next := makeContinuation(body, previous, previous.binding, false, json.RawMessage("[]"))
+	if !next.replayable {
+		return false
+	}
+	resource := corerelay.Prewarm(alias, body)
+	var responseID string
+	_ = json.Unmarshal(resource["id"], &responseID)
+	key := chainKey{account, alias, responseID}
+	for seq, kind := range []string{"response.created", "response.completed"} {
+		if seq == 1 {
+			resource["status"] = json.RawMessage(`"completed"`)
+			resource["completed_at"] = resource["created_at"]
+			resource["usage"] = json.RawMessage(`{"input_tokens":0,"output_tokens":0,"total_tokens":0,"input_tokens_details":{"cached_tokens":0},"output_tokens_details":{"reasoning_tokens":0}}`)
+		}
+		raw, _ := json.Marshal(map[string]any{"type": kind, "sequence_number": seq, "response": resource})
+		if w.err = w.send(raw); w.err != nil {
+			return true
+		}
+	}
+	store.put(key, next)
+	return true
 }
 
 func (w *socketWriter) send(data []byte) error {

@@ -11,12 +11,15 @@ import (
 )
 
 func asModelChannel(c relay.Channel) *v1.ModelChannel {
-	out := &v1.ModelChannel{Id: c.ID, Name: c.Name, Endpoint: c.Endpoint, Protocols: c.Protocols, Models: c.Models, Enabled: c.Enabled, HasParameters: c.HasParameters}
+	out := &v1.ModelChannel{Id: c.ID, Kind: c.Kind, Name: c.Name, Endpoint: c.Endpoint, Protocols: c.Protocols, Models: c.Models, Enabled: c.Enabled, HasParameters: c.HasParameters}
 	if len(c.ModelProtocols) > 0 {
 		out.ModelProtocols = &v1.ModelChannelProtocols{Overrides: c.ModelProtocols}
 	}
 	for _, k := range c.Keys {
-		out.Keys = append(out.Keys, &v1.ModelChannelKey{Id: k.ID, Name: k.Name, Enabled: k.Enabled, HasSecret: k.HasSecret})
+		out.Keys = append(out.Keys, &v1.ModelChannelKey{
+			Id: k.ID, Name: k.Name, Enabled: k.Enabled, HasSecret: k.HasSecret,
+			AccountId: k.AccountID, ExpiresAt: k.ExpiresAt, ReauthRequired: k.ReauthRequired,
+		})
 	}
 	for _, h := range c.Headers {
 		out.Headers = append(out.Headers, &v1.ModelChannelHeader{Name: h.Name})
@@ -40,7 +43,7 @@ func modelChannelInput(c *v1.ModelChannel) relay.Channel {
 	if c == nil {
 		return relay.Channel{}
 	}
-	value := relay.Channel{ID: c.Id, Name: c.Name, Endpoint: c.Endpoint, Protocols: c.Protocols, Models: c.Models, Enabled: c.Enabled, Parameters: c.ParametersJson}
+	value := relay.Channel{ID: c.Id, Kind: c.Kind, Name: c.Name, Endpoint: c.Endpoint, Protocols: c.Protocols, Models: c.Models, Enabled: c.Enabled, Parameters: c.ParametersJson}
 	if c.ModelProtocols != nil {
 		value.ModelProtocols = c.ModelProtocols.Overrides
 		if value.ModelProtocols == nil {
@@ -48,12 +51,46 @@ func modelChannelInput(c *v1.ModelChannel) relay.Channel {
 		}
 	}
 	for _, k := range c.Keys {
-		value.Keys = append(value.Keys, relay.Key{ID: k.GetId(), Name: k.GetName(), Enabled: k.GetEnabled(), Secret: k.Secret})
+		value.Keys = append(value.Keys, relay.Key{ID: k.GetId(), Name: k.GetName(), Enabled: k.GetEnabled(), Secret: k.Secret, OAuthDraft: k.GetOauthDraft()})
 	}
 	for _, h := range c.Headers {
 		value.Headers = append(value.Headers, relay.Header{Name: h.GetName(), Value: h.Value})
 	}
 	return value
+}
+
+func codexLoginResponse(login relay.CodexLogin, err error) (*connect.Response[v1.CodexLogin], error) {
+	return securityResponse(&v1.CodexLogin{
+		DraftId: login.DraftID, Status: login.Status, Interval: int32(login.Interval), ExpiresAt: login.ExpiresAt,
+		AuthorizationUrl: login.AuthorizationURL, VerificationUrl: login.VerificationURL, UserCode: login.UserCode, AccountId: login.AccountID,
+	}, err)
+}
+
+func (s *Server) StartCodexLogin(ctx context.Context, req *connect.Request[v1.StartCodexLoginRequest]) (*connect.Response[v1.CodexLogin], error) {
+	account, err := s.admin(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	login, err := s.Relay.StartCodexLogin(ctx, account.ID, req.Msg.Method)
+	return codexLoginResponse(login, s.rpcError(ctx, err))
+}
+
+func (s *Server) FinishCodexLogin(ctx context.Context, req *connect.Request[v1.FinishCodexLoginRequest]) (*connect.Response[v1.CodexLogin], error) {
+	account, err := s.admin(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	login, err := s.Relay.FinishCodexLogin(ctx, account.ID, req.Msg.DraftId, req.Msg.CallbackUrl)
+	return codexLoginResponse(login, s.rpcError(ctx, err))
+}
+
+func (s *Server) CancelCodexLogin(ctx context.Context, req *connect.Request[v1.CancelCodexLoginRequest]) (*connect.Response[v1.CancelCodexLoginResponse], error) {
+	account, err := s.admin(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	err = s.Relay.CancelCodexLogin(account.ID, req.Msg.DraftId)
+	return securityResponse(&v1.CancelCodexLoginResponse{}, s.rpcError(ctx, err))
 }
 
 func (s *Server) DiscoverChannelModels(ctx context.Context, req *connect.Request[v1.DiscoverChannelModelsRequest]) (*connect.Response[v1.DiscoverChannelModelsResponse], error) {

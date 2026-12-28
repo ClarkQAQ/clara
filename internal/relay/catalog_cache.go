@@ -33,6 +33,8 @@ func newRoutingCache() routingCache {
 }
 
 func (s *Service) Close() {
+	s.closeCodexAuthorizations()
+	s.sockets.close()
 	if s.routing.catalog != nil {
 		s.routing.catalog.Close()
 		s.routing.models.Close()

@@ -8,7 +8,7 @@ import { apiURL } from './requests'
 
 const rpcOptions: ConnectTransportOptions = {
   baseUrl: apiURL('/rpc').href,
-  fetch: (input, options) => typeof input === 'string' && input.endsWith('/DiscardTemporaryConversation')
+  fetch: (input, options) => typeof input === 'string' && (input.endsWith('/DiscardTemporaryConversation') || input.endsWith('/CancelCodexLogin'))
     ? fetch(input, { ...options, keepalive: true })
     : fetch(input, options),
   interceptors: [next => async request => {

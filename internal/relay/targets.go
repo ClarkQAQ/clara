@@ -15,13 +15,17 @@ type routeTarget struct {
 	index int
 }
 
+func (key Key) available(kind string) bool {
+	return key.Enabled && (kind != ChannelKindCodex || key.HasSecret && !key.ReauthRequired)
+}
+
 func enabledKeys(channel Channel, selected string) []string {
-	if len(channel.Keys) == 0 && selected == "" {
+	if len(channel.Keys) == 0 && selected == "" && channel.Kind != ChannelKindCodex {
 		return []string{""}
 	}
 	var ids []string
 	for _, key := range channel.Keys {
-		if key.Enabled && (selected == "" || key.ID == selected) {
+		if key.available(channel.Kind) && (selected == "" || key.ID == selected) {
 			ids = append(ids, key.ID)
 		}
 	}

@@ -43,8 +43,16 @@ message ModelChannelKey {
   bool enabled = 3;
   // Whether the service has a key value saved for this entry.
   bool has_secret = 4;
-  // New key value on write. Omit to keep the value, or use an empty string to clear it.
+  // API key channels only. Omit to keep the value, or use an empty string to clear it.
   optional string secret = 5;
+  // Authorized draft ID from FinishCodexLogin. Omit to keep the saved authorization.
+  string oauth_draft = 6;
+  // Codex account identifier returned by the service.
+  string account_id = 7;
+  // Current access token expiration in Unix milliseconds, before any automatic refresh.
+  int64 expires_at = 8;
+  // Whether an administrator must authorize the account again.
+  bool reauth_required = 9;
 }
 
 // ModelChannelHeader describes a custom request header sent upstream.
@@ -61,9 +69,9 @@ message ModelChannel {
   string id = 1;
   // Channel display name.
   string name = 2;
-  // Upstream HTTP or HTTPS API base URL.
+  // Upstream HTTP or HTTPS API base URL. The service sets the endpoint for openai-codex.
   string endpoint = 3;
-  // API protocols the channel supports, which can include responses and completions.
+  // Supported upstream protocols, responses and/or completions. Codex uses responses.
   repeated string protocols = 4;
   // Upstream model names allowed for routing through this channel.
   repeated string models = 5;
@@ -79,7 +87,52 @@ message ModelChannel {
   bool has_parameters = 10;
   // Omit on update to keep valid overrides. Send an empty message to clear them.
   ModelChannelProtocols model_protocols = 11;
+  // Empty for a standard API channel or openai-codex for a Codex subscription.
+  string kind = 12;
 }
+
+// StartCodexLoginRequest begins a new authorization before saving a channel.
+message StartCodexLoginRequest {
+  // Authorization method: browser or device_code.
+  string method = 1;
+}
+
+// FinishCodexLoginRequest polls an authorization or supplies the browser redirect.
+message FinishCodexLoginRequest {
+  // Draft ID returned by StartCodexLogin.
+  string draft_id = 1;
+  // Browser callback URL or authorization code for remote sign-in. Leave empty to poll.
+  string callback_url = 2;
+}
+
+// CodexLogin describes an administrator's unsaved authorization.
+message CodexLogin {
+  // Reference for polling, cancellation or saving as ModelChannelKey.oauth_draft.
+  string draft_id = 1;
+  // Authorization state: pending or authorized.
+  string status = 2;
+  // Sign-in link for browser authorization.
+  string authorization_url = 3;
+  // Verification link for device authorization.
+  string verification_url = 4;
+  // Code to enter at the verification URL.
+  string user_code = 5;
+  // Seconds to wait before polling again.
+  int32 interval = 6;
+  // Expiration in Unix milliseconds.
+  int64 expires_at = 7;
+  // Authorized account identifier once sign-in succeeds.
+  string account_id = 8;
+}
+
+// CancelCodexLoginRequest discards a pending or authorized draft.
+message CancelCodexLoginRequest {
+  // Draft ID returned by StartCodexLogin.
+  string draft_id = 1;
+}
+
+// CancelCodexLoginResponse confirms the draft was discarded.
+message CancelCodexLoginResponse {}
 
 // Missing models follow the channel's protocol negotiation.
 message ModelChannelProtocols {
@@ -329,7 +382,7 @@ message ListRoutingOptionsResponse {
   int32 total = 3;
 }
 
-// RevealModelChannelValueRequest reads a saved channel credential as an administrator.
+// RevealModelChannelValueRequest reads an API key or custom header as an administrator.
 message RevealModelChannelValueRequest {
   // Channel ID.
   string channel_id = 1;
@@ -354,7 +407,7 @@ message RevealModelChannelValuesRequest {
 
 // Saved values for one model channel editor.
 message RevealModelChannelValuesResponse {
-  // Key ID to original credential value.
+  // Key ID to original API key. Subscription credentials are omitted.
   map<string, string> keys = 1;
   // Canonical request header name to original value.
   map<string, string> headers = 2;

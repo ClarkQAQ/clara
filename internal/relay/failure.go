@@ -77,7 +77,7 @@ func (r *failureRequest) record(status int, code string) {
 		ContextTooLargeErr: diagnostic.Code == "context_length_exceeded",
 	}
 	switch {
-	case code == "invalid_request" || code == "invalid_request_error" || upstream.kind == "invalid_request_error" ||
+	case code == "conversion_error" || code == "invalid_request" || code == "invalid_request_error" || upstream.kind == "invalid_request_error" ||
 		diagnostic.Code == "context_length_exceeded" || diagnostic.Code == "content_policy_violation" || diagnostic.Code == "previous_response_not_found":
 		provider.StatusCode = http.StatusBadRequest
 		provider.ResponseHeaders = nil

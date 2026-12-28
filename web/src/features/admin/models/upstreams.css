@@ -26,6 +26,10 @@
 .credential-line .credential-actions { gap:4px; }
 .credential-line .credential-actions .icon { width:36px; height:36px; }
 .credential-line .credential-actions .icon svg { width:16px; height:16px; }
+.codex-credential { grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) auto; }
+.codex-credential .credential-value { min-width:0; overflow-wrap:anywhere; }
+.codex-login .config-grid .chip { justify-content:center; white-space:normal; }
+.codex-login a { justify-self:start; }
 .upstream-candidates { border-top:1px solid var(--line); }
 .upstream-candidate { grid-template-columns:repeat(3,minmax(0,1fr)) auto; border-bottom:1px solid var(--line); }
 .upstream-candidates>.chip { margin:7px; }

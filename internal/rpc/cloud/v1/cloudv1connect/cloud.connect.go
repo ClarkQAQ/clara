@@ -594,6 +594,15 @@ const (
 	// CloudServiceRedeemLoginLinkProcedure is the fully-qualified name of the CloudService's
 	// RedeemLoginLink RPC.
 	CloudServiceRedeemLoginLinkProcedure = "/cloud.v1.CloudService/RedeemLoginLink"
+	// CloudServiceStartCodexLoginProcedure is the fully-qualified name of the CloudService's
+	// StartCodexLogin RPC.
+	CloudServiceStartCodexLoginProcedure = "/cloud.v1.CloudService/StartCodexLogin"
+	// CloudServiceFinishCodexLoginProcedure is the fully-qualified name of the CloudService's
+	// FinishCodexLogin RPC.
+	CloudServiceFinishCodexLoginProcedure = "/cloud.v1.CloudService/FinishCodexLogin"
+	// CloudServiceCancelCodexLoginProcedure is the fully-qualified name of the CloudService's
+	// CancelCodexLogin RPC.
+	CloudServiceCancelCodexLoginProcedure = "/cloud.v1.CloudService/CancelCodexLogin"
 	// CloudServiceRevealModelChannelValueProcedure is the fully-qualified name of the CloudService's
 	// RevealModelChannelValue RPC.
 	CloudServiceRevealModelChannelValueProcedure = "/cloud.v1.CloudService/RevealModelChannelValue"
@@ -1139,6 +1148,18 @@ type CloudServiceClient interface {
 	//
 	// This method requires no session token.
 	RedeemLoginLink(context.Context, *connect.Request[v1.RedeemLoginLinkRequest]) (*connect.Response[v1.RedeemLoginLinkResponse], error)
+	// StartCodexLogin begins an administrator's Codex channel authorization.
+	//
+	// Requires administrator privileges.
+	StartCodexLogin(context.Context, *connect.Request[v1.StartCodexLoginRequest]) (*connect.Response[v1.CodexLogin], error)
+	// FinishCodexLogin polls or completes an administrator's Codex authorization.
+	//
+	// Requires administrator privileges.
+	FinishCodexLogin(context.Context, *connect.Request[v1.FinishCodexLoginRequest]) (*connect.Response[v1.CodexLogin], error)
+	// CancelCodexLogin discards an administrator's unsaved Codex authorization.
+	//
+	// Requires administrator privileges.
+	CancelCodexLogin(context.Context, *connect.Request[v1.CancelCodexLoginRequest]) (*connect.Response[v1.CancelCodexLoginResponse], error)
 	// RevealModelChannelValue reads a protected configuration value for a model channel.
 	//
 	// Requires administrator privileges.
@@ -2417,6 +2438,24 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(cloudServiceMethods.ByName("RedeemLoginLink")),
 			connect.WithClientOptions(opts...),
 		),
+		startCodexLogin: connect.NewClient[v1.StartCodexLoginRequest, v1.CodexLogin](
+			httpClient,
+			baseURL+CloudServiceStartCodexLoginProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("StartCodexLogin")),
+			connect.WithClientOptions(opts...),
+		),
+		finishCodexLogin: connect.NewClient[v1.FinishCodexLoginRequest, v1.CodexLogin](
+			httpClient,
+			baseURL+CloudServiceFinishCodexLoginProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("FinishCodexLogin")),
+			connect.WithClientOptions(opts...),
+		),
+		cancelCodexLogin: connect.NewClient[v1.CancelCodexLoginRequest, v1.CancelCodexLoginResponse](
+			httpClient,
+			baseURL+CloudServiceCancelCodexLoginProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("CancelCodexLogin")),
+			connect.WithClientOptions(opts...),
+		),
 		revealModelChannelValue: connect.NewClient[v1.RevealModelChannelValueRequest, v1.RevealModelChannelValueResponse](
 			httpClient,
 			baseURL+CloudServiceRevealModelChannelValueProcedure,
@@ -2773,6 +2812,9 @@ type cloudServiceClient struct {
 	editAccount                          *connect.Client[v1.EditAccountRequest, v1.EditAccountResponse]
 	issueLoginLink                       *connect.Client[v1.IssueLoginLinkRequest, v1.IssueLoginLinkResponse]
 	redeemLoginLink                      *connect.Client[v1.RedeemLoginLinkRequest, v1.RedeemLoginLinkResponse]
+	startCodexLogin                      *connect.Client[v1.StartCodexLoginRequest, v1.CodexLogin]
+	finishCodexLogin                     *connect.Client[v1.FinishCodexLoginRequest, v1.CodexLogin]
+	cancelCodexLogin                     *connect.Client[v1.CancelCodexLoginRequest, v1.CancelCodexLoginResponse]
 	revealModelChannelValue              *connect.Client[v1.RevealModelChannelValueRequest, v1.RevealModelChannelValueResponse]
 	revealModelChannelValues             *connect.Client[v1.RevealModelChannelValuesRequest, v1.RevealModelChannelValuesResponse]
 	switchManagedModelUpstream           *connect.Client[v1.SwitchManagedModelUpstreamRequest, v1.SwitchManagedModelUpstreamResponse]
@@ -3777,6 +3819,21 @@ func (c *cloudServiceClient) RedeemLoginLink(ctx context.Context, req *connect.R
 	return c.redeemLoginLink.CallUnary(ctx, req)
 }
 
+// StartCodexLogin calls cloud.v1.CloudService.StartCodexLogin.
+func (c *cloudServiceClient) StartCodexLogin(ctx context.Context, req *connect.Request[v1.StartCodexLoginRequest]) (*connect.Response[v1.CodexLogin], error) {
+	return c.startCodexLogin.CallUnary(ctx, req)
+}
+
+// FinishCodexLogin calls cloud.v1.CloudService.FinishCodexLogin.
+func (c *cloudServiceClient) FinishCodexLogin(ctx context.Context, req *connect.Request[v1.FinishCodexLoginRequest]) (*connect.Response[v1.CodexLogin], error) {
+	return c.finishCodexLogin.CallUnary(ctx, req)
+}
+
+// CancelCodexLogin calls cloud.v1.CloudService.CancelCodexLogin.
+func (c *cloudServiceClient) CancelCodexLogin(ctx context.Context, req *connect.Request[v1.CancelCodexLoginRequest]) (*connect.Response[v1.CancelCodexLoginResponse], error) {
+	return c.cancelCodexLogin.CallUnary(ctx, req)
+}
+
 // RevealModelChannelValue calls cloud.v1.CloudService.RevealModelChannelValue.
 func (c *cloudServiceClient) RevealModelChannelValue(ctx context.Context, req *connect.Request[v1.RevealModelChannelValueRequest]) (*connect.Response[v1.RevealModelChannelValueResponse], error) {
 	return c.revealModelChannelValue.CallUnary(ctx, req)
@@ -4372,6 +4429,18 @@ type CloudServiceHandler interface {
 	//
 	// This method requires no session token.
 	RedeemLoginLink(context.Context, *connect.Request[v1.RedeemLoginLinkRequest]) (*connect.Response[v1.RedeemLoginLinkResponse], error)
+	// StartCodexLogin begins an administrator's Codex channel authorization.
+	//
+	// Requires administrator privileges.
+	StartCodexLogin(context.Context, *connect.Request[v1.StartCodexLoginRequest]) (*connect.Response[v1.CodexLogin], error)
+	// FinishCodexLogin polls or completes an administrator's Codex authorization.
+	//
+	// Requires administrator privileges.
+	FinishCodexLogin(context.Context, *connect.Request[v1.FinishCodexLoginRequest]) (*connect.Response[v1.CodexLogin], error)
+	// CancelCodexLogin discards an administrator's unsaved Codex authorization.
+	//
+	// Requires administrator privileges.
+	CancelCodexLogin(context.Context, *connect.Request[v1.CancelCodexLoginRequest]) (*connect.Response[v1.CancelCodexLoginResponse], error)
 	// RevealModelChannelValue reads a protected configuration value for a model channel.
 	//
 	// Requires administrator privileges.
@@ -5646,6 +5715,24 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(cloudServiceMethods.ByName("RedeemLoginLink")),
 		connect.WithHandlerOptions(opts...),
 	)
+	cloudServiceStartCodexLoginHandler := connect.NewUnaryHandler(
+		CloudServiceStartCodexLoginProcedure,
+		svc.StartCodexLogin,
+		connect.WithSchema(cloudServiceMethods.ByName("StartCodexLogin")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceFinishCodexLoginHandler := connect.NewUnaryHandler(
+		CloudServiceFinishCodexLoginProcedure,
+		svc.FinishCodexLogin,
+		connect.WithSchema(cloudServiceMethods.ByName("FinishCodexLogin")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceCancelCodexLoginHandler := connect.NewUnaryHandler(
+		CloudServiceCancelCodexLoginProcedure,
+		svc.CancelCodexLogin,
+		connect.WithSchema(cloudServiceMethods.ByName("CancelCodexLogin")),
+		connect.WithHandlerOptions(opts...),
+	)
 	cloudServiceRevealModelChannelValueHandler := connect.NewUnaryHandler(
 		CloudServiceRevealModelChannelValueProcedure,
 		svc.RevealModelChannelValue,
@@ -6194,6 +6281,12 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceIssueLoginLinkHandler.ServeHTTP(w, r)
 		case CloudServiceRedeemLoginLinkProcedure:
 			cloudServiceRedeemLoginLinkHandler.ServeHTTP(w, r)
+		case CloudServiceStartCodexLoginProcedure:
+			cloudServiceStartCodexLoginHandler.ServeHTTP(w, r)
+		case CloudServiceFinishCodexLoginProcedure:
+			cloudServiceFinishCodexLoginHandler.ServeHTTP(w, r)
+		case CloudServiceCancelCodexLoginProcedure:
+			cloudServiceCancelCodexLoginHandler.ServeHTTP(w, r)
 		case CloudServiceRevealModelChannelValueProcedure:
 			cloudServiceRevealModelChannelValueHandler.ServeHTTP(w, r)
 		case CloudServiceRevealModelChannelValuesProcedure:
@@ -7033,6 +7126,18 @@ func (UnimplementedCloudServiceHandler) IssueLoginLink(context.Context, *connect
 
 func (UnimplementedCloudServiceHandler) RedeemLoginLink(context.Context, *connect.Request[v1.RedeemLoginLinkRequest]) (*connect.Response[v1.RedeemLoginLinkResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.RedeemLoginLink is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) StartCodexLogin(context.Context, *connect.Request[v1.StartCodexLoginRequest]) (*connect.Response[v1.CodexLogin], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.StartCodexLogin is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) FinishCodexLogin(context.Context, *connect.Request[v1.FinishCodexLoginRequest]) (*connect.Response[v1.CodexLogin], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.FinishCodexLogin is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) CancelCodexLogin(context.Context, *connect.Request[v1.CancelCodexLoginRequest]) (*connect.Response[v1.CancelCodexLoginResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.CancelCodexLogin is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) RevealModelChannelValue(context.Context, *connect.Request[v1.RevealModelChannelValueRequest]) (*connect.Response[v1.RevealModelChannelValueResponse], error) {

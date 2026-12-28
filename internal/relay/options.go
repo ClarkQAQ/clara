@@ -82,12 +82,12 @@ func (s *Service) RoutingOptions(ctx context.Context, owner, kind, key, search s
 			}
 		} else {
 			option := RoutingOption{Label: "All enabled keys", LabelKind: "all_enabled_keys"}
-			if len(channel.Keys) == 0 {
+			if len(channel.Keys) == 0 && channel.Kind != ChannelKindCodex {
 				option = RoutingOption{Label: "No key required", LabelKind: "no_key_required"}
 			}
 			options = append(options, option)
 			for _, key := range channel.Keys {
-				if key.Enabled {
+				if key.available(channel.Kind) {
 					options = append(options, RoutingOption{Value: key.ID, Label: key.Name})
 				}
 			}

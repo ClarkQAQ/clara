@@ -33,6 +33,11 @@ type Key struct {
 	ID, Name           string
 	Enabled, HasSecret bool
 	Secret             *string `json:"-"`
+	OAuthDraft         string  `json:"-"`
+	AccountID          string  `json:"account_id,omitempty"`
+	ExpiresAt          int64   `json:"expires_at,omitempty"`
+	ReauthRequired     bool    `json:"reauth_required,omitempty"`
+	authorization      *CodexAuthorization
 }
 
 type Header struct {
@@ -42,6 +47,7 @@ type Header struct {
 
 type Channel struct {
 	ID, Name, Endpoint     string
+	Kind                   string `json:"kind,omitempty"`
 	Protocols, Models      []string
 	ModelProtocols         map[string]string `json:"model_protocols,omitempty"`
 	Enabled, HasParameters bool
@@ -52,6 +58,7 @@ type Channel struct {
 
 type credentials struct {
 	Keys       map[string]string
+	Codex      map[string]CodexAuthorization `json:"codex,omitempty"`
 	Headers    map[string]string
 	Parameters map[string]json.RawMessage
 }
@@ -249,6 +256,8 @@ func (s *Service) decryptChannelCredentials(key string, ciphertext []byte) (cred
 }
 
 func (s *Service) PutChannel(ctx context.Context, actor audit.Actor, value Channel) (Channel, error) {
+	value.Keys = slices.Clone(value.Keys)
+	value.Headers = slices.Clone(value.Headers)
 	if err := normalizeChannel(&value); err != nil {
 		return Channel{}, err
 	}
@@ -256,7 +265,11 @@ func (s *Service) PutChannel(ctx context.Context, actor audit.Actor, value Chann
 		value.ID = id.New("model_channel")
 	}
 	changed := routingChange{channel: value.ID}
-	err := s.writeRouting(ctx, &changed, func(tx *ent.Tx) error {
+	drafts, err := s.claimCodexDrafts(actor.Identity, &value)
+	if err != nil {
+		return Channel{}, err
+	}
+	err = s.writeRouting(ctx, &changed, func(tx *ent.Tx) error {
 		old, previous, err := s.channel(ctx, tx.Client(), value.ID)
 		if err != nil && !ent.IsNotFound(err) {
 			return err
@@ -264,6 +277,9 @@ func (s *Service) PutChannel(ctx context.Context, actor audit.Actor, value Chann
 		found := err == nil
 		var before any
 		if found {
+			if old.Kind != value.Kind {
+				return ErrRoute
+			}
 			before = old
 			// Clients predating per-model protocols omit the map. An empty map clears it.
 			if value.ModelProtocols == nil && len(value.Protocols) > 1 {
@@ -288,15 +304,24 @@ func (s *Service) PutChannel(ctx context.Context, actor audit.Actor, value Chann
 			}
 		}
 		return audit.Record(ctx, tx, actor, "model_channel.put", value.ID, before, value, map[string]bool{
-			"keys_changed": !equalJSON(previous.Keys, next.Keys), "headers_changed": !equalJSON(previous.Headers, next.Headers),
+			"keys_changed": !equalJSON(previous.Keys, next.Keys) || !maps.Equal(previous.Codex, next.Codex), "headers_changed": !equalJSON(previous.Headers, next.Headers),
 			"parameters_changed": !equalJSON(previous.Parameters, next.Parameters),
 		})
 	})
+	s.releaseCodexDrafts(drafts, err == nil)
 	return value, err
 }
 
 func normalizeChannel(value *Channel) error {
 	value.Name = strings.TrimSpace(value.Name)
+	switch value.Kind {
+	case ChannelKindCodex:
+		value.Endpoint = CodexEndpoint
+		value.Protocols = []string{"responses"}
+	case "":
+	default:
+		return ErrRoute
+	}
 	if _, err := endpoint(value.Endpoint); err != nil {
 		return err
 	}
@@ -349,7 +374,7 @@ func prepareChannelCredentials(value *Channel, previous credentials) (credential
 }
 
 func (c credentials) hasValues() bool {
-	return len(c.Keys)+len(c.Headers)+len(c.Parameters) > 0
+	return len(c.Keys)+len(c.Codex)+len(c.Headers)+len(c.Parameters) > 0
 }
 
 func (s *Service) saveChannel(ctx context.Context, tx *ent.Tx, value Channel, next credentials, exists bool) error {
@@ -383,6 +408,9 @@ func channelCredentials(value *Channel, previous credentials) (credentials, erro
 		return credentials{}, ErrRoute
 	}
 	next := credentials{Keys: map[string]string{}, Headers: map[string]string{}, Parameters: previous.Parameters}
+	if value.Kind == ChannelKindCodex {
+		next.Codex = make(map[string]CodexAuthorization)
+	}
 	for i := range value.Keys {
 		entry := &value.Keys[i]
 		if entry.ID == "" {
@@ -391,6 +419,25 @@ func channelCredentials(value *Channel, previous credentials) (credentials, erro
 		if len(entry.ID) > 120 || len(entry.Name) > 120 || strings.TrimSpace(entry.Name) == "" {
 			return credentials{}, ErrRoute
 		}
+		if value.Kind == ChannelKindCodex {
+			if _, duplicate := next.Codex[entry.ID]; duplicate || entry.Secret != nil {
+				return credentials{}, ErrRoute
+			}
+			grant := previous.Codex[entry.ID]
+			if entry.authorization != nil {
+				grant = *entry.authorization
+			}
+			if !grant.valid() {
+				return credentials{}, ErrCodexReauthRequired
+			}
+			entry.setCodex(grant)
+			next.Codex[entry.ID] = grant
+			continue
+		}
+		if entry.OAuthDraft != "" || entry.authorization != nil {
+			return credentials{}, ErrRoute
+		}
+		entry.AccountID, entry.ExpiresAt, entry.ReauthRequired = "", 0, false
 		if _, ok := next.Keys[entry.ID]; ok {
 			return credentials{}, ErrRoute
 		}

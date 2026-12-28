@@ -16,6 +16,7 @@ import (
 
 type BackupChannel struct {
 	ID             string            `json:"id"`
+	Kind           string            `json:"kind,omitempty"`
 	Name           string            `json:"name"`
 	Endpoint       string            `json:"endpoint"`
 	Protocols      []string          `json:"protocols"`
@@ -28,10 +29,11 @@ type BackupChannel struct {
 }
 
 type BackupKey struct {
-	ID      string `json:"id"`
-	Name    string `json:"name"`
-	Enabled bool   `json:"enabled"`
-	Secret  string `json:"secret,omitempty"`
+	ID      string              `json:"id"`
+	Name    string              `json:"name"`
+	Enabled bool                `json:"enabled"`
+	Secret  string              `json:"secret,omitempty"`
+	Codex   *CodexAuthorization `json:"codex,omitempty"`
 }
 
 type BackupHeader struct {
@@ -132,11 +134,19 @@ func (s *Service) ExportBackupRouting(ctx context.Context, tx *ent.Tx, channels,
 				return nil, nil, err
 			}
 			backup := BackupChannel{
-				ID: row.ID, Name: value.Name, Endpoint: value.Endpoint, Protocols: value.Protocols,
+				ID: row.ID, Kind: value.Kind, Name: value.Name, Endpoint: value.Endpoint, Protocols: value.Protocols,
 				Models: value.Models, ModelProtocols: value.ModelProtocols, Enabled: value.Enabled,
 			}
 			for _, key := range value.Keys {
-				backup.Keys = append(backup.Keys, BackupKey{ID: key.ID, Name: key.Name, Enabled: key.Enabled, Secret: secrets.Keys[key.ID]})
+				entry := BackupKey{ID: key.ID, Name: key.Name, Enabled: key.Enabled, Secret: secrets.Keys[key.ID]}
+				if value.Kind == ChannelKindCodex {
+					grant := secrets.Codex[key.ID]
+					if !grant.valid() {
+						return nil, nil, ErrCodexReauthRequired
+					}
+					entry.Codex = &grant
+				}
+				backup.Keys = append(backup.Keys, entry)
 			}
 			for _, header := range value.Headers {
 				backup.Headers = append(backup.Headers, BackupHeader{Name: header.Name, Value: secrets.Headers[header.Name]})
@@ -304,14 +314,18 @@ func prepareBackupChannel(backup BackupChannel) (Channel, credentials, error) {
 		return Channel{}, credentials{}, ErrRoute
 	}
 	channel := Channel{
-		ID: backup.ID, Name: backup.Name, Endpoint: backup.Endpoint, Protocols: backup.Protocols,
+		ID: backup.ID, Kind: backup.Kind, Name: backup.Name, Endpoint: backup.Endpoint, Protocols: backup.Protocols,
 		Models: backup.Models, ModelProtocols: backup.ModelProtocols, Enabled: backup.Enabled,
 	}
 	for _, key := range backup.Keys {
 		if key.ID == "" {
 			return Channel{}, credentials{}, ErrRoute
 		}
-		channel.Keys = append(channel.Keys, Key{ID: key.ID, Name: key.Name, Enabled: key.Enabled, Secret: &key.Secret})
+		entry := Key{ID: key.ID, Name: key.Name, Enabled: key.Enabled, authorization: key.Codex}
+		if backup.Kind != ChannelKindCodex || key.Secret != "" {
+			entry.Secret = &key.Secret
+		}
+		channel.Keys = append(channel.Keys, entry)
 	}
 	for _, header := range backup.Headers {
 		channel.Headers = append(channel.Headers, Header{Name: header.Name, Value: &header.Value})

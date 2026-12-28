@@ -53,7 +53,7 @@ export default {
   'column.due': ['应付', 'Amount due'],
   'column.protocol': ['上游协议', 'Upstream protocol'],
   'column.models': ['可用模型', 'Available models'],
-  'column.keys': ['密钥', 'Keys'],
+  'column.keys': ['凭据', 'Credentials'],
   'column.action': ['动作', 'Action'],
   'column.actor': ['操作人', 'Actor'],
   'column.target': ['目标', 'Target'],
