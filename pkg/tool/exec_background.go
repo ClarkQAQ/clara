@@ -2,7 +2,6 @@ package tool
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"reflect"
 	"sort"
@@ -169,7 +168,7 @@ func (s *Commands) update(id string, poll Poll, err error, stopped bool) {
 	}
 }
 
-// Refresh observes detached processes without consuming write_stdin output.
+// Refresh observes detached processes without consuming their output.
 func (s *Commands) Refresh(ctx context.Context) error {
 	s.mu.Lock()
 	processes := make(map[string]Process, len(s.sessions))
@@ -247,38 +246,13 @@ func (s *Commands) stopProcess(ctx context.Context, id string, process Process) 
 	return err
 }
 
-func (s *Commands) result(result Result, id string) Result {
-	info, ok := s.terminal(id)
-	if ok {
-		data, _ := json.Marshal(map[string]any{"terminal": info})
-		result.Metadata = string(data)
-	}
-	return result
-}
-
-func (s *Commands) consumeCompleted(id string) (Result, bool) {
+func (s *Commands) takeCompleted(id string) (TerminalInfo, Process) {
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	record, ok := s.records[id]
 	if !ok || record.info.Status == "running" {
-		s.mu.Unlock()
-		return Result{}, false
+		return TerminalInfo{}, nil
 	}
-	info := record.info
-	process := record.process
 	delete(s.records, id)
-	s.mu.Unlock()
-	// Completed processes retain their unread capture cursor until collected.
-	poll, err := process.Poll(context.Background(), time.Nanosecond)
-	result := pollResult("session completed\n", poll, err)
-	if info.Status == "stopped" {
-		result = pollResult("Command stopped\n", poll, nil)
-		result.IsError = false
-	}
-	result.Metadata = infoMetadata(info)
-	return result, true
-}
-
-func infoMetadata(info TerminalInfo) string {
-	data, _ := json.Marshal(map[string]any{"terminal": info})
-	return string(data)
+	return record.info, record.process
 }

@@ -2,7 +2,7 @@ package tool_test
 
 import (
 	"context"
-	"encoding/json"
+	"errors"
 	"math"
 	"strings"
 	"sync"
@@ -10,28 +10,16 @@ import (
 	"testing"
 	"time"
 
-	"clara/pkg/model"
 	"clara/pkg/tool"
 )
-
-func backgroundID(t *testing.T, result model.ToolResponse) string {
-	t.Helper()
-	var info struct {
-		Terminal tool.TerminalInfo `json:"terminal"`
-	}
-	if err := json.Unmarshal([]byte(result.Metadata), &info); err != nil || info.Terminal.ID == "" {
-		t.Fatalf("missing terminal metadata: %+v %v", result, err)
-	}
-	return info.Terminal.ID
-}
 
 func TestBackgroundSnapshotsDoNotConsumeAndExitIsRetained(t *testing.T) {
 	commands := tool.NewCommands(tool.NewLocal())
 	defer commands.Close()
-	result := callTool(t, commands.ExecCommand(), map[string]any{"command": "printf first; sleep 1.3; printf last; exit 7", "yield_time_ms": 1000})
-	id := backgroundID(t, result)
-	if !strings.Contains(result.Content, "first") {
-		t.Fatal(result.Content)
+	result, err := commands.Start(t.Context(), tool.Spec{Command: "printf first; sleep 1.3; printf last; exit 7"}, time.Second)
+	id := result.Terminal.ID
+	if err != nil || id == "" || !strings.Contains(result.Content, "first") {
+		t.Fatalf("start: %+v %v", result, err)
 	}
 	deadline := time.Now().Add(3 * time.Second)
 	var info tool.TerminalInfo
@@ -52,9 +40,9 @@ func TestBackgroundSnapshotsDoNotConsumeAndExitIsRetained(t *testing.T) {
 	if info.Status != "failed" || info.Poll.ExitCode != 7 || !strings.Contains(info.Poll.Output, "firstlast") {
 		t.Fatalf("snapshot %+v", info)
 	}
-	final := callTool(t, commands.WriteStdin(), map[string]any{"session_id": id, "yield_time_ms": 1000})
-	if !final.IsError || !strings.Contains(final.Content, "last") || strings.Contains(final.Content, "first") {
-		t.Fatalf("monitor stole or duplicated output: %s", final.Content)
+	final, err := commands.Poll(t.Context(), id, "", time.Second)
+	if err != nil || !final.IsError || final.Terminal != info || !strings.Contains(final.Content, "last") || strings.Contains(final.Content, "first") {
+		t.Fatalf("monitor stole or duplicated output: %+v %v", final, err)
 	}
 	if len(commands.Terminals()) != 0 {
 		t.Fatal("completed cursor not retired")
@@ -65,14 +53,17 @@ func TestCanceledWaitAndConcurrentStopKeepCorrectState(t *testing.T) {
 	commands := tool.NewCommands(tool.NewLocal())
 	defer commands.Close()
 	commands.NoDefaultTimeout = true
-	id := backgroundID(t, callTool(t, commands.ExecCommand(), map[string]any{"command": "printf ready; sleep 30", "yield_time_ms": 1000}))
+	start, err := commands.Start(t.Context(), tool.Spec{Command: "printf ready; sleep 30"}, time.Second)
+	id := start.Terminal.ID
+	if err != nil || id == "" {
+		t.Fatalf("start: %+v %v", start, err)
+	}
 	ctx, cancel := context.WithCancel(t.Context())
-	input, _ := json.Marshal(map[string]any{"session_id": id, "yield_time_ms": 30000})
 	done := make(chan error, 1)
-	go func() { _, err := commands.WriteStdin().Run(ctx, model.ToolCall{Input: string(input)}); done <- err }()
+	go func() { _, err := commands.Poll(ctx, id, "", 30*time.Second); done <- err }()
 	cancel()
-	if err := <-done; err == nil {
-		t.Fatal("wait not canceled")
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Fatalf("wait not canceled: %v", err)
 	}
 	if err := commands.Refresh(t.Context()); err != nil {
 		t.Fatal(err)
@@ -84,7 +75,7 @@ func TestCanceledWaitAndConcurrentStopKeepCorrectState(t *testing.T) {
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
-		result, err := commands.WriteStdin().Run(t.Context(), model.ToolCall{Input: string(input)})
+		result, err := commands.Poll(t.Context(), id, "", 30*time.Second)
 		if err != nil || result.IsError || !strings.Contains(result.Content, "Command stopped") {
 			t.Errorf("concurrent stop lost its reason: %+v %v", result, err)
 		}
@@ -125,9 +116,13 @@ func TestNoTimeoutIsExplicitOptInForRunners(t *testing.T) {
 	}
 }
 
-type snapshotFixtureRunner struct{ process *snapshotFixtureProcess }
+type snapshotFixtureRunner struct {
+	process *snapshotFixtureProcess
+	spec    tool.Spec
+}
 
-func (r *snapshotFixtureRunner) Start(context.Context, tool.Spec) (tool.Process, error) {
+func (r *snapshotFixtureRunner) Start(_ context.Context, spec tool.Spec) (tool.Process, error) {
+	r.spec = spec
 	r.process = &snapshotFixtureProcess{}
 	return r.process, nil
 }
@@ -151,53 +146,56 @@ func (p *snapshotFixtureProcess) Snapshot(context.Context) (tool.Poll, error) {
 	return tool.Poll{Running: !p.finished.Load(), Output: "retained output"}, nil
 }
 
-func TestCommandWaitMilliseconds(t *testing.T) {
+func TestCommandWaitDuration(t *testing.T) {
 	for _, tc := range []struct {
-		name      string
-		input     map[string]any
-		execWait  time.Duration
-		stdinWait time.Duration
+		name                      string
+		wait, startWait, pollWait time.Duration
 	}{
-		{"omitted", nil, 5 * time.Second, 10 * time.Second},
-		{"zero", map[string]any{"yield_time_ms": 0}, 5 * time.Second, 10 * time.Second},
-		{"negative", map[string]any{"yield_time_ms": -1}, 5 * time.Second, 10 * time.Second},
-		{"subsecond", map[string]any{"yield_time_ms": 125}, 125 * time.Millisecond, 125 * time.Millisecond},
-		{"capped", map[string]any{"yield_time_ms": math.MaxInt}, 30 * time.Second, 30 * time.Second},
+		{"zero", 0, 5 * time.Second, 10 * time.Second},
+		{"negative", -1, 5 * time.Second, 10 * time.Second},
+		{"subsecond", 125 * time.Millisecond, 125 * time.Millisecond, 125 * time.Millisecond},
+		{"capped", math.MaxInt64, 30 * time.Second, 30 * time.Second},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			runner := &snapshotFixtureRunner{}
 			commands := tool.NewCommands(runner)
 			defer commands.Close()
-			start := map[string]any{"command": "fixture"}
-			wait := map[string]any{}
-			for key, value := range tc.input {
-				start[key], wait[key] = value, value
+			start, err := commands.Start(t.Context(), tool.Spec{Command: "fixture"}, tc.wait)
+			if err != nil || start.Terminal.ID == "" || runner.process.lastWait != tc.startWait {
+				t.Fatalf("start wait %s: %+v %v", tc.startWait, start, err)
 			}
-			wait["session_id"] = backgroundID(t, callTool(t, commands.ExecCommand(), start))
-			if got := runner.process.lastWait; got != tc.execWait {
-				t.Fatalf("exec_command waited %s, want %s", got, tc.execWait)
-			}
-			result := callTool(t, commands.WriteStdin(), wait)
-			if got := runner.process.lastWait; result.IsError || got != tc.stdinWait {
-				t.Fatalf("write_stdin waited %s, want %s: %s", got, tc.stdinWait, result.Content)
+			result, err := commands.Poll(t.Context(), start.Terminal.ID, "", tc.wait)
+			if err != nil || result.IsError || runner.process.lastWait != tc.pollWait {
+				t.Fatalf("poll wait %s: %+v %v", tc.pollWait, result, err)
 			}
 		})
 	}
 }
 
-func TestLegacyCommandWaitRejectedBeforeExecution(t *testing.T) {
+func TestCommandRuntimeLimit(t *testing.T) {
 	runner := &snapshotFixtureRunner{}
 	commands := tool.NewCommands(runner)
 	defer commands.Close()
-	start := callTool(t, commands.ExecCommand(), map[string]any{"command": "fixture", "yield_seconds": 1})
-	if !start.IsError || runner.process != nil {
-		t.Fatalf("legacy exec_command was not rejected: %s", start.Content)
+	for _, timeout := range []time.Duration{-1, 24*time.Hour + 1} {
+		result, err := commands.Start(t.Context(), tool.Spec{Command: "fixture", Timeout: timeout}, 0)
+		if err != nil || !result.IsError || runner.process != nil {
+			t.Fatalf("invalid timeout %s: %+v %v", timeout, result, err)
+		}
 	}
-	id := backgroundID(t, callTool(t, commands.ExecCommand(), map[string]any{"command": "fixture"}))
-	runner.process.lastWait = 0
-	wait := callTool(t, commands.WriteStdin(), map[string]any{"session_id": id, "yield_seconds": 1})
-	if !wait.IsError || runner.process.lastWait != 0 {
-		t.Fatalf("legacy write_stdin was not rejected: %s", wait.Content)
+	for _, tc := range []struct {
+		unlimited     bool
+		timeout, want time.Duration
+		noTimeout     bool
+	}{
+		{false, 0, 10 * time.Minute, false},
+		{true, 0, 10 * time.Minute, true},
+		{true, 24 * time.Hour, 24 * time.Hour, false},
+	} {
+		commands.NoDefaultTimeout = tc.unlimited
+		result, err := commands.Start(t.Context(), tool.Spec{Command: "fixture", Timeout: tc.timeout}, 0)
+		if err != nil || result.IsError || runner.spec.Timeout != tc.want || runner.spec.NoTimeout != tc.noTimeout {
+			t.Fatalf("runtime limit %+v: %+v %v", tc, runner.spec, err)
+		}
 	}
 }
 
@@ -209,7 +207,11 @@ func TestCompletedTerminalKeepsUnreadOutputAndNotifiesOnlyChanges(t *testing.T) 
 	commands.OnChange = func(tool.TerminalInfo) { notifications.Add(1) }
 	var oldest, latest string
 	for i := range 34 {
-		id := backgroundID(t, callTool(t, commands.ExecCommand(), map[string]any{"command": "fixture", "yield_time_ms": 1000}))
+		start, err := commands.Start(t.Context(), tool.Spec{Command: "fixture"}, time.Second)
+		id := start.Terminal.ID
+		if err != nil || id == "" {
+			t.Fatalf("start: %+v %v", start, err)
+		}
 		if i == 0 {
 			oldest = id
 		}
@@ -229,13 +231,11 @@ func TestCompletedTerminalKeepsUnreadOutputAndNotifiesOnlyChanges(t *testing.T) 
 	if len(commands.Terminals()) != 34 || notifications.Load() != 34 {
 		t.Fatalf("cache %d, notifications %d", len(commands.Terminals()), notifications.Load())
 	}
-	first := callTool(t, commands.WriteStdin(), map[string]any{"session_id": oldest})
-	if first.IsError || !strings.Contains(first.Content, "retained output") {
-		t.Fatal(first)
-	}
-	retained := callTool(t, commands.WriteStdin(), map[string]any{"session_id": latest})
-	if retained.IsError || !strings.Contains(retained.Content, "retained output") {
-		t.Fatal(retained)
+	for _, id := range []string{oldest, latest} {
+		retained, err := commands.Poll(t.Context(), id, "", 0)
+		if err != nil || retained.IsError || !strings.Contains(retained.Content, "retained output") {
+			t.Fatalf("retained: %+v %v", retained, err)
+		}
 	}
 }
 
@@ -244,7 +244,9 @@ func TestStopAllAndExplicitBackgroundTimeout(t *testing.T) {
 	commands.NoDefaultTimeout = true
 	defer commands.Close()
 	for range 2 {
-		callTool(t, commands.ExecCommand(), map[string]any{"command": "sleep 30", "yield_time_ms": 1000})
+		if start, err := commands.Start(t.Context(), tool.Spec{Command: "sleep 30"}, time.Second); err != nil || start.Terminal.ID == "" {
+			t.Fatalf("start: %+v %v", start, err)
+		}
 	}
 	if err := commands.Stop(t.Context(), ""); err != nil {
 		t.Fatal(err)
@@ -253,12 +255,16 @@ func TestStopAllAndExplicitBackgroundTimeout(t *testing.T) {
 		if info.Status != "stopped" {
 			t.Fatalf("stop all: %+v", info)
 		}
-		result := callTool(t, commands.WriteStdin(), map[string]any{"session_id": info.ID})
-		if result.IsError || !strings.Contains(result.Content, "Command stopped") {
-			t.Fatalf("user stop was not explicit: %+v", result)
+		result, err := commands.Poll(t.Context(), info.ID, "", 0)
+		if err != nil || result.IsError || !strings.Contains(result.Content, "Command stopped") {
+			t.Fatalf("user stop was not explicit: %+v %v", result, err)
 		}
 	}
-	id := backgroundID(t, callTool(t, commands.ExecCommand(), map[string]any{"command": "sleep 30", "yield_time_ms": 1000, "timeout_seconds": 2}))
+	start, err := commands.Start(t.Context(), tool.Spec{Command: "sleep 30", Timeout: 2 * time.Second}, time.Second)
+	id := start.Terminal.ID
+	if err != nil || id == "" {
+		t.Fatalf("start: %+v %v", start, err)
+	}
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
 		if err := commands.Refresh(t.Context()); err != nil {
@@ -278,12 +284,14 @@ func TestStopAllAndExplicitBackgroundTimeout(t *testing.T) {
 func TestCanceledStdinWriteDoesNotKillTerminal(t *testing.T) {
 	commands := tool.NewCommands(tool.NewLocal())
 	defer commands.Close()
-	id := backgroundID(t, callTool(t, commands.ExecCommand(), map[string]any{"command": "sleep 30", "yield_time_ms": 1000}))
+	start, err := commands.Start(t.Context(), tool.Spec{Command: "sleep 30"}, time.Second)
+	if err != nil || start.Terminal.ID == "" {
+		t.Fatalf("start: %+v %v", start, err)
+	}
 	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 	defer cancel()
-	input, _ := json.Marshal(map[string]any{"session_id": id, "chars": strings.Repeat("x", 1<<20)})
-	if _, err := commands.WriteStdin().Run(ctx, model.ToolCall{Input: string(input)}); err == nil {
-		t.Fatal("blocked stdin write did not cancel")
+	if _, err := commands.Poll(ctx, start.Terminal.ID, strings.Repeat("x", 1<<20), 0); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("blocked stdin write did not cancel: %v", err)
 	}
 	if err := commands.Refresh(t.Context()); err != nil {
 		t.Fatal(err)
@@ -295,7 +303,11 @@ func TestCanceledStdinWriteDoesNotKillTerminal(t *testing.T) {
 
 func TestConcurrentStopAndSessionCloseReapTheProcess(t *testing.T) {
 	commands := tool.NewCommands(tool.NewLocal())
-	id := backgroundID(t, callTool(t, commands.ExecCommand(), map[string]any{"command": "sleep 30", "yield_time_ms": 1000}))
+	start, err := commands.Start(t.Context(), tool.Spec{Command: "sleep 30"}, time.Second)
+	id := start.Terminal.ID
+	if err != nil || id == "" {
+		t.Fatalf("start: %+v %v", start, err)
+	}
 	var group sync.WaitGroup
 	for _, close := range []func() error{func() error { return commands.Stop(t.Context(), id) }, commands.Close} {
 		group.Go(func() {

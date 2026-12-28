@@ -211,15 +211,23 @@ Matching tries literal text first and checks uniqueness after Unicode compatibil
 
 ## Background commands
 
-Register Shell independently of the filesystem. Set `Commands.Context` to the session lifetime, refresh snapshots with `Refresh(ctx)` and read `Commands.Terminals`. `OnChange` reports changes to status or retained output. Local and SSH backends implement `SnapshotProcess` to avoid consuming unread bytes. Other runners need explicit polling.
+`Commands.All()` registers only `bash` for a single blocking command. Scripts receive `output`, `exitCode`, `truncated` and an optional `fullOutputPath` for `read_output`. A nonzero exit is still a completed command. Standard input starts at EOF. The command collects stdout and stderr together, removes terminal escapes and reports a timeout with any available output. A local or connected device shell may finish before a background child closes its output. In this case Clara waits for the remaining output and includes the shell exit status if the wait times out.
 
-| Control | Behavior |
+When output exceeds the host's configured preview size in bytes, a direct call keeps the tail. Scripts receive the beginning and end plus a reference to recover the full output without repeating the command. If the host cannot store the output, Clara keeps it inline.
+
+Use [shared terminal windows](terminals.md) for persistent shells. A host can provide its own `tool.TerminalBackend` and checkpoint callback to `tool.NewTerminalManager`, then share the manager across agents and clients. Use `Restore` before accepting calls and `Close` when detaching. `Destroy` stops all windows.
+
+For host-managed processes, create `commands := tool.NewCommands(runner)` and set `commands.Context` to the session lifetime. These Go methods run outside the model catalog. A `Commands` instance accepts up to 32 simultaneous starts and running processes. A further start returns a limit error. Each wait is capped at 30 seconds to return control while the process continues.
+
+| Host operation | Behavior |
 | --- | --- |
-| `timeout_seconds` | Core defaults to 600 seconds. Set `Commands.NoDefaultTimeout=true` or `Spec.NoTimeout` for no implicit deadline. An explicit value may be up to 86,400 seconds. |
-| `yield_time_ms` | One wait, default 5,000 ms on launch and 10,000 ms when polling, maximum 30,000 ms. Multiply legacy `yield_seconds` by 1,000. |
-| `write_stdin` | Returns unread data even after exit. Canceling a wait leaves the process running. Already delivered bytes stay delivered. |
-| `Stop(ctx, id)` | Stops one process, or all current terminals for an empty ID. A concurrent poll reports the stop. |
-| `Commands.Close` | Releases live terminals. Saved sessions cannot restore a process. |
+| `commands.Start(ctx, spec, wait)` | Starts a process and returns a `CommandOutput`. A nonpositive wait defaults to 5 seconds. `out.Terminal.ID` identifies a detached process. |
+| `commands.Poll(ctx, id, input, wait)` | Writes nonempty input and reads unread output, including output retained after exit. A nonpositive wait defaults to 10 seconds. Canceling a wait leaves the process running. |
+| `commands.Refresh(ctx)` | Updates `commands.Terminals()` and `OnChange`. Local and SSH runners implement `SnapshotProcess` to inspect output without consuming it. |
+| `commands.Stop(ctx, id)` | Stops one process or all processes for an empty ID. |
+| `commands.Close()` | Releases live processes. Saved sessions cannot restore a native process. |
+
+`Spec.Timeout` defaults to 10 minutes and accepts durations up to 24 hours. Set `Commands.NoDefaultTimeout` to omit the default or `Spec.NoTimeout` to run without a deadline.
 
 Snapshots include a byte offset and a configurable tail (1 MiB by default). Exit, nonzero status, explicit stop and timeout remain distinct. `tool.NewLocal` on Windows tries PowerShell 7, Windows PowerShell 5.1 and cmd.exe in order. `tool.LocalShellName()` reports the selection.
 
@@ -320,6 +328,14 @@ For `clara/pkg/tool/mcp`, `mcp.ConnectWithProgress(ctx, configs, report)` synchr
 | `go run ./examples/acp` | ACP stdio, session recovery, and MCP injection |
 
 Run `sh scripts/check-code.sh` for CLI and shared-package changes.
+
+## Migrating a host to Code Mode
+
+- Remove the `prompt.Config.CodeMode`, `TaskSetup.CodeMode` and `PrepareStepResult.DisableCodeMode` switches. Omit an empty `AgentStreamCall.CodeMode`. Keep a per-run value when supplying callbacks.
+- Replace `core.ToolDefinitions` with `core.CodeModeDefinitions` for a main agent. Use `scope.PromptDefinitions(scope.PromptTools(items))` for a child.
+- Register every client-side handler with `core.WithTools`. Migrate `NewExecutableProviderTool` handlers to `model.NewAgentTool` with an explicit input type. To require a script, select `codemode` in `ToolChoice` and name the desired operation in the prompt.
+- Replace `Commands.ExecCommand` and `Commands.WriteStdin` tool registration with `commands.Bash()` and [terminal tools](terminals.md). For Go process control use [Start and Poll](#background-commands).
+- Submit independent reviews with `tools.report_verification`. Recover pending script questions from the saved session and committed receipts. Missing receipts cannot establish that a direct call completed.
 
 ## Migrating from Clara Core
 

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"clara/pkg/model"
 	toolapi "clara/pkg/tool"
@@ -166,26 +167,20 @@ func TestReadSeparatesTextAndImageDiagnostics(t *testing.T) {
 	}
 }
 
-func TestCommandUnitsAndStrictArguments(t *testing.T) {
+func TestCommandDetachesAndCompletesOnce(t *testing.T) {
 	commands := toolapi.NewCommands(toolapi.NewLocal())
 	defer commands.Close()
-	wrong := callTool(t, commands.ExecCommand(), map[string]any{"command": "exit 0", "yield_seconds": 1})
-	if !wrong.IsError || !strings.Contains(wrong.Content, "exec_command: invalid arguments") || !strings.Contains(wrong.Content, "yield_time_ms") {
-		t.Fatal(wrong.Content)
+	run, err := commands.Start(t.Context(), toolapi.Spec{Command: "sleep 1.2; printf example-ok", Timeout: 2 * time.Minute}, time.Second)
+	if err != nil || run.IsError || run.Terminal.ID == "" {
+		t.Fatalf("start: %+v %v", run, err)
 	}
-	run := callTool(t, commands.ExecCommand(), map[string]any{"command": "sleep 1.2; printf example-ok", "yield_time_ms": 1000, "timeout_seconds": 120})
-	if run.IsError || !strings.HasPrefix(run.Content, "session_id: ") {
-		t.Fatal(run.Content)
+	poll, err := commands.Poll(t.Context(), run.Terminal.ID, "", time.Second)
+	if err != nil || poll.IsError || poll.Terminal.Status != "succeeded" || !strings.Contains(poll.Content, "example-ok") {
+		t.Fatalf("poll: %+v %v", poll, err)
 	}
-	first, _, _ := strings.Cut(run.Content, "\n")
-	id := strings.TrimPrefix(first, "session_id: ")
-	poll := callTool(t, commands.WriteStdin(), map[string]any{"session_id": id, "yield_time_ms": 1000})
-	if poll.IsError || !strings.Contains(poll.Content, "example-ok") {
-		t.Fatal(poll.Content)
-	}
-	completed := callTool(t, commands.WriteStdin(), map[string]any{"session_id": id, "yield_time_ms": 1000})
-	if !completed.IsError || !strings.Contains(completed.Content, "completed") {
-		t.Fatal(completed.Content)
+	completed, err := commands.Poll(t.Context(), run.Terminal.ID, "", time.Second)
+	if err != nil || !completed.IsError || !strings.Contains(completed.Content, "completed") {
+		t.Fatalf("second poll: %+v %v", completed, err)
 	}
 }
 

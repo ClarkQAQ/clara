@@ -238,7 +238,7 @@ func TestSessionCheckpointsAndReplays(t *testing.T) {
 	}
 }
 
-func TestExecSurvivesToolReturn(t *testing.T) {
+func TestDetachedCommandSurvivesStartContext(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
 	defer cancel()
 	commands := tool.NewCommands(tool.NewLocal())
@@ -247,20 +247,13 @@ func TestExecSurvivesToolReturn(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	toolCtx, finishTool := context.WithCancel(ctx)
-	result, err := commands.ExecCommand().Run(toolCtx, modelapi.ToolCall{
-		Input: `{"command":"read line; printf '%s' \"$line\"","yield_time_ms":1000}`,
-	})
-	finishTool()
-	if err != nil || result.IsError {
+	startCtx, finishStart := context.WithCancel(ctx)
+	result, err := commands.Start(startCtx, tool.Spec{Command: `read line; printf '%s' "$line"`}, time.Second)
+	finishStart()
+	if err != nil || result.IsError || result.Terminal.ID == "" {
 		t.Fatalf("start background command: %+v %v", result, err)
 	}
-	line, _, _ := strings.Cut(result.Content, "\n")
-	id, ok := strings.CutPrefix(line, "session_id: ")
-	if !ok {
-		t.Fatalf("missing process ID: %s", result.Content)
-	}
-	result, err = commands.WriteStdin().Run(ctx, modelapi.ToolCall{Input: `{"session_id":"` + id + `","chars":"still alive\n","yield_time_ms":2000}`})
+	result, err = commands.Poll(ctx, result.Terminal.ID, "still alive\n", 2*time.Second)
 	if err != nil || result.IsError || !strings.Contains(result.Content, "still alive") {
 		t.Fatalf("wait background command: %+v %v", result, err)
 	}

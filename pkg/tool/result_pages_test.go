@@ -360,22 +360,22 @@ func (p *outputRunner) Start(context.Context, Spec) (Process, error) {
 
 func (p *outputRunner) Close() error { return nil }
 
-func TestCommandToolsRetainOutputOnDisconnect(t *testing.T) {
-	for _, phase := range []string{"exec", "write_stdin", "completed"} {
+func TestCommandsRetainOutputOnDisconnect(t *testing.T) {
+	for _, phase := range []string{"start", "poll", "completed"} {
 		t.Run(phase, func(t *testing.T) {
 			store := savedResults{}
 			ctx := core.WithToolLimits(t.Context(), core.ToolLimits{Store: store, OutputBytes: 512 << 10})
 			p := &outputRunner{sshProcess: &sshProcess{output: newCapture(1024), done: make(chan struct{}), started: time.Now()}}
 			commands := NewCommands(p)
 			defer commands.Close()
-			action := commands.ExecCommand()
-			call := model.ToolCall{Input: `{"command":"fixture","yield_time_ms":1}`}
-			if phase != "exec" {
-				if start, err := action.Run(ctx, call); err != nil || start.IsError {
+			spec := Spec{Command: "fixture"}
+			var id string
+			if phase != "start" {
+				start, err := commands.Start(ctx, spec, time.Millisecond)
+				if err != nil || start.IsError || start.Terminal.ID == "" {
 					t.Fatalf("start: %s %v", start.Content, err)
 				}
-				call.Input = fmt.Sprintf(`{"session_id":%q}`, commands.Terminals()[0].ID)
-				action = commands.WriteStdin()
+				id = start.Terminal.ID
 			}
 			text := strings.Repeat("文", 400000)
 			_, _ = p.output.Write([]byte(text))
@@ -386,7 +386,13 @@ func TestCommandToolsRetainOutputOnDisconnect(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			result, err := action.Run(ctx, call)
+			var result CommandOutput
+			var err error
+			if phase == "start" {
+				result, err = commands.Start(ctx, spec, time.Millisecond)
+			} else {
+				result, err = commands.Poll(ctx, id, "", 0)
+			}
 			if err != nil || !result.IsError || !strings.Contains(result.Content, "transport disconnected") ||
 				strings.Contains(result.Content, "exit_code: 0") || !strings.Contains(result.Content, "read_output") {
 				t.Fatalf("disconnect: %.120s %v", result.Content, err)
@@ -407,15 +413,15 @@ func (failedOutputStore) Put(context.Context, string) (string, error) {
 	return "", errors.New("disk full")
 }
 
-func TestCommandToolPreservesStatusOnSaveFailure(t *testing.T) {
+func TestCommandsPreserveStatusOnSaveFailure(t *testing.T) {
 	ctx := core.WithToolLimits(t.Context(), core.ToolLimits{Store: failedOutputStore{}, OutputBytes: 8})
 	p := &outputRunner{sshProcess: &sshProcess{output: newCapture(1024), done: make(chan struct{}), started: time.Now()}}
 	commands := NewCommands(p)
 	defer commands.Close()
 	_, _ = p.output.Write([]byte(strings.Repeat("文", 100)))
-	start, err := commands.ExecCommand().Run(ctx, model.ToolCall{Input: `{"command":"fixture","yield_time_ms":1}`})
-	id := commands.Terminals()[0].ID
-	if err != nil || !start.IsError || !strings.Contains(start.Content, "session_id: "+id) ||
+	start, err := commands.Start(ctx, Spec{Command: "fixture"}, time.Millisecond)
+	id := start.Terminal.ID
+	if err != nil || !start.IsError || id == "" || start.Terminal.Status != "running" ||
 		!strings.Contains(start.Content, "running: true") || !strings.Contains(start.Content, "disk full") || strings.Contains(start.Content, "read_output") {
 		t.Fatalf("failed to keep command status: %s %v", start.Content, err)
 	}
@@ -423,7 +429,7 @@ func TestCommandToolPreservesStatusOnSaveFailure(t *testing.T) {
 	p.markTimedOut()
 	p.finish(nil)
 	close(p.done)
-	end, err := commands.WriteStdin().Run(ctx, model.ToolCall{Input: fmt.Sprintf(`{"session_id":%q}`, id)})
+	end, err := commands.Poll(ctx, id, "", 0)
 	if err != nil || !end.IsError || !strings.Contains(end.Content, "timed_out: true") || !strings.Contains(end.Content, "exit_code:") ||
 		!strings.Contains(end.Content, "disk full") || !strings.Contains(end.Content, "bytes unavailable") || p.starts != 1 {
 		t.Fatalf("failed to keep exit status: %s %v", end.Content, err)
