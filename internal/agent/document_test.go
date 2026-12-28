@@ -65,7 +65,7 @@ func TestDocumentRecognitionSharesPagesWithChild(t *testing.T) {
 			if !promptTool(call, documentToolName) || promptTool(call, pdfReadToolName) {
 				t.Fatal("OCR should work independently of vision")
 			}
-			requirePromptText(t, promptLayerText(call, model.MessageRoleDeveloper), "Prefer document_ocr")
+			requirePromptText(t, promptLayerText(call, model.MessageRoleDeveloper), "await tools.document_ocr(")
 			return knowledgeFixtureCall(t, documentToolName, map[string]any{"path": path, "limit": 100}), nil
 		case 2:
 			requirePromptText(t, memoryToolResult(t, call, documentToolName), `"page_count":2`, `"page":1`, "First", `"next_page":2`)

@@ -94,7 +94,7 @@ func TestPersonalAgentNameRefreshesDuringActiveTurn(t *testing.T) {
 	requirePromptText(t, requireDeveloperPrefix(t, first), promptJSON(oldName))
 	policy := promptLayerText(second, model.MessageRoleDeveloper)
 	requirePromptText(t, policy, promptJSON(newName), "A `profile.name_changed` event",
-		`You may briefly and naturally acknowledge the change`, `message_send to channel="web"`, `omit reply_to`)
+		`one acknowledgement of the current name`, `message_send to channel="web"`, `omit reply_to`)
 	if strings.Contains(policy, promptJSON(oldName)) || strings.Contains(policy, "</identity>") {
 		t.Fatal("developer prompt contained stale or unescaped name data")
 	}

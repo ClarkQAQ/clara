@@ -97,7 +97,13 @@ func translateMemoryChanges(changes []memoryChange, removed int) []memoryChange 
 // share one timeline. Never move a revision across a delivery boundary.
 func (p requestPrompt) inputSnapshots() []prompt.InputSnapshot {
 	inputs := slices.Clone(p.inputs)
-	if !p.noMemory {
+	if p.noMemory {
+		for i, input := range inputs {
+			inputs[i].Fragments = slices.DeleteFunc(slices.Clone(input.Fragments), func(f prompt.Fragment) bool {
+				return f.Kind == memoryFragmentKind
+			})
+		}
+	} else {
 		for _, change := range p.memory {
 			inputs = append(inputs, prompt.InputSnapshot{At: change.At, Role: model.MessageRoleUser, Fragments: []prompt.Fragment{change.fragment()}})
 		}
@@ -117,11 +123,14 @@ func (p requestPrompt) inputSnapshots() []prompt.InputSnapshot {
 }
 
 func (p requestPrompt) pruneWindow(window prompt.Window) prompt.Window {
-	var currentFS string
+	var currentFS, currentRole string
 	var face, global bool
 	for _, f := range p.fragments {
 		if f.Kind == "environment" && f.Source == "filesystem" {
 			currentFS = f.Text
+		}
+		if f.Kind == "agent_role" && f.Source == "clara-cloud" {
+			currentRole = f.Text
 		}
 		face = face || f.Kind == "face_expression"
 	}
@@ -137,8 +146,14 @@ func (p requestPrompt) pruneWindow(window prompt.Window) prompt.Window {
 			return true
 		}
 		switch f.Kind {
-		case memoryFragmentKind:
+		case "agent_role":
+			return f.Source == "clara-cloud" && f.Role == model.MessageRoleDeveloper && f.Text != currentRole
+		case memoryFragmentKind, "account_memory", "memory_updates":
 			return p.noMemory
+		case "knowledge_policy", "knowledge_sources":
+			return !p.has["read"]
+		case "knowledge_updates":
+			return !p.has["write"]
 		case "face_expression":
 			return !face
 		case "workspace_instructions":
@@ -208,7 +223,7 @@ func (p requestPrompt) prepareWindow(history []model.Message, window prompt.Wind
 	for _, input := range inputs {
 		fragments = input.Apply(fragments)
 	}
-	return window.PrepareInputs(history, fragments, p.base, inputs)
+	return window.PrepareInputs(history, fragments, p.base, inputs, p.groups)
 }
 
 func (p requestPrompt) prepareCompactedWindow(history []model.Message, anchors []int, window prompt.Window) ([]model.Message, prompt.Window, error) {

@@ -51,7 +51,10 @@ type requestPrompt struct {
 	noMemory                 bool
 	privateImage             bool
 	conversation, approvedID string
+	groups                   core.ToolGroups
 	tools                    []tool.Tool
+	has                      promptToolSet
+	scope                    *tool.TaskScope
 	startCompaction          func(context.Context) error
 	onCompaction             func(bool)
 	compactionRetry          func(context.Context, int, *core.ProviderError, time.Duration)
@@ -126,9 +129,15 @@ func (s *Service) captureInputContext(ctx context.Context, j job, cwd string, at
 }
 
 func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd string, tools []tool.Tool, tasks *tool.TaskScope, previous ...[]prompt.Fragment) (requestPrompt, error) {
+	groups, groupErr := s.effectiveToolGroups(ctx, j, role)
+	if groupErr != nil {
+		return requestPrompt{}, groupErr
+	}
+	tools = groupedTools(tools, groups)
 	root := workspaceRoot(j.project)
 	cwd = agentfs.WorkspaceCwd(cwd, root)
 	restricted := root != ""
+	has := newPromptToolSet(tools)
 	var fragments []prompt.Fragment
 	var err error
 	var zone *time.Location
@@ -188,9 +197,9 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 	if !j.temporary {
 		roots = append(roots, "local://"+agentfs.MemoryPath)
 	}
-	remote := (!role.subagent() || role == generalRole || role == verifierRole || mode == prompt.Plan) && j.remoteWorkspaceAllowed()
+	remote := has.workspace() && (!role.subagent() || role == generalRole || role == verifierRole || mode == prompt.Plan) && j.remoteWorkspaceAllowed()
 	ssh := remote && s.Devices.SSHEnabled()
-	hasDevices := false
+	hasSSH := false
 	if ssh {
 		aliases, err := s.Devices.EnabledAliases(ctx, j.account)
 		if err != nil {
@@ -199,8 +208,9 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 		for _, alias := range aliases {
 			roots = append(roots, "sftp://"+alias+"/")
 		}
-		hasDevices = len(aliases) > 0
+		hasSSH = len(aliases) > 0
 	}
+	hasDevices := hasSSH
 	if remote {
 		desktops, err := s.Devices.Desktops(ctx, j.account)
 		if err != nil {
@@ -224,9 +234,8 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 			access += "_and_authorized_devices"
 		}
 	}
-	command := promptToolDescription(tools, "exec_command")
 	var shell string
-	if command != "" {
+	if has["bash"] {
 		// Journal command availability separately so tool definitions stay stable.
 		commands, err := prompts.Render("local-commands", s.FFmpegEnabled)
 		if err != nil {
@@ -245,16 +254,18 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 		// Keep the real cwd for tool resolution until an explicit directory change.
 		cwd = agentfs.ErrWorkspaceUnavailable.Error()
 	}
-	environment := prompt.Environment{Cwd: cwd, Shell: shell, WorkspaceRoots: roots, FileSystemAccess: access}
-	fragments = append(fragments, environment.Fragments()...)
-	if s.Calendar != nil && promptToolDescription(tools, calendarListToolName) != "" {
-		policy, err := prompts.Render("calendar-policy", nil)
+	if has.workspace() {
+		environment := prompt.Environment{Cwd: cwd, Shell: shell, WorkspaceRoots: roots, FileSystemAccess: access}
+		fragments = append(fragments, environment.Fragments()...)
+	}
+	if s.Calendar != nil && has[calendarListToolName] {
+		policy, err := prompts.Render("calendar-policy", !j.inPlanMode() && has[calendarCreateToolName])
 		if err != nil {
 			return requestPrompt{}, err
 		}
 		fragments = append(fragments, developerPolicy("calendar_instructions", policy))
 	}
-	result, err := assemblePrompt(j, role, mode, command, tools, fragments, remote, ssh)
+	result, err := assemblePrompt(j, role, mode, has, tools, fragments, hasDevices, hasSSH, groups)
 	if err != nil {
 		return requestPrompt{}, err
 	}
@@ -265,8 +276,10 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 	if identity != "" {
 		result.fragments = append(result.fragments, liveFragment(developerPolicy("agent_identity", identity)))
 	}
+	result.ssh = ssh
+	result.scope = tasks
 	result.resident = role == residentRole
-	result.noMemory = !j.importantMemoryAllowed()
+	result.noMemory = !j.importantMemoryAllowed() || role.subagent() && !has["read"]
 	result.conversation, result.approvedID = j.conversation, j.planID
 	result.timezone = zone
 	result.messageReferences = func(ctx context.Context, history []model.Message) (modelMessageReferences, error) {
@@ -316,55 +329,65 @@ func promptToolDescription(tools []tool.Tool, name string) string {
 	return ""
 }
 
-func assemblePrompt(j job, role agentRole, mode prompt.Mode, command string, tools []tool.Tool, fragments []prompt.Fragment, remote, ssh bool) (requestPrompt, error) {
+type promptToolSet map[string]bool
+
+func newPromptToolSet(tools []tool.Tool) promptToolSet {
+	has := make(promptToolSet, len(tools))
+	for _, item := range tools {
+		has[item.Info().Name] = true
+	}
+	return has
+}
+
+func (has promptToolSet) workspace() bool {
+	return has["read"] || has["write"] || has["edit"] || has["list"] || has["stat"] ||
+		has["bash"] || has["pwd"] || has["clara__terminal__open"]
+}
+
+func assemblePrompt(j job, role agentRole, mode prompt.Mode, has promptToolSet, tools []tool.Tool, fragments []prompt.Fragment, remote, ssh bool, settings ...core.ToolGroups) (requestPrompt, error) {
+	var groups core.ToolGroups
+	if len(settings) > 0 {
+		groups = settings[0]
+	}
 	data := struct {
-		Resident          bool
-		Remote, SSH       bool
-		ReadOnly, CanCopy bool
-		ProjectWorkspace  bool
-		WorkspacePath     string
-		Project           bool
-		Personalized      bool
-		MemoryFiles       bool
-		Command, Pwd      string
+		Role                          agentRole
+		Tools                         promptToolSet
+		Resident, Remote, SSH         bool
+		ReadOnly, Write, Read, Search bool
+		ProjectWorkspace, Project     bool
+		WorkspacePath                 string
+		Personalized, MemoryFiles     bool
 	}{
-		Resident: role == residentRole, Remote: remote, SSH: ssh,
-		ReadOnly: role.subagent() && role != generalRole && mode != prompt.Plan, CanCopy: promptToolDescription(tools, "copy") != "",
-		ProjectWorkspace: workspaceRoot(j.project) != "", WorkspacePath: agentfs.ProjectPath(workspaceRoot(j.project)), Project: j.project != nil && j.project.ID != "",
-		Personalized: j.personalizationAllowed(), MemoryFiles: !j.temporary,
-		Command: command, Pwd: promptToolDescription(tools, "pwd"),
+		Role: role, Tools: has, Resident: role == residentRole, Remote: remote, SSH: ssh,
+		ReadOnly: role.subagent() && role != generalRole && mode != prompt.Plan,
+		Write:    has["write"] && mode != prompt.Plan, Read: has["read"], Search: has["search"],
+		ProjectWorkspace: workspaceRoot(j.project) != "", Project: j.project != nil && j.project.ID != "",
+		WorkspacePath: agentfs.ProjectPath(workspaceRoot(j.project)),
+		Personalized:  j.personalizationAllowed(), MemoryFiles: !j.temporary,
 	}
 	paths, err := prompts.Render("workspace-paths", data)
 	if err != nil {
 		return requestPrompt{}, err
 	}
-	params := &prompt.Parameters{PlanInterface: "chat interface", OmitSSH: !ssh, Paths: paths, ExamplePath: (agentfs.Target{Scheme: "local", Path: data.WorkspacePath + "/main.go"}).String(), ExampleHeader: data.WorkspacePath + "/main.go"}
-	if data.Resident {
-		files := agentfs.Files{RemoteAllowed: true}
-		header, _ := files.ResolvePath(params.ExamplePath)
-		params.ExampleHeader = header.String()
-	}
+	params := &prompt.Parameters{PlanInterface: "chat interface", OmitSSH: !ssh, Paths: paths, ExamplePath: (agentfs.Target{Scheme: "local", Path: data.WorkspacePath + "/main.go"}).String()}
 	overrides := map[string]string{}
 	if data.Resident {
-		overrides["base"], err = prompts.Render("resident-base", nil)
+		overrides["base"], err = prompts.Render("resident-base", data)
 		if err != nil {
 			return requestPrompt{}, err
 		}
 		mode = ""
 		overrides["coding"] = ""
 	}
-	if !role.subagent() {
-		overrides["tasks"], err = prompts.Render("framework-child-tasks", struct {
-			Default  string
-			PDF, OCR bool
-		}{Default: prompt.Default("tasks"), PDF: promptToolDescription(tools, pdfReadToolName) != "", OCR: promptToolDescription(tools, documentToolName) != ""})
+	if !role.subagent() && has["clara__subagent__spawn"] {
+		extra, err := prompts.Render("framework-child-tasks", data)
 		if err != nil {
 			return requestPrompt{}, err
 		}
+		overrides["subagents"] = prompt.Default("subagents") + "\n\n" + extra
 	}
-	config := prompt.Config{RuntimeMode: j.runtimeMode, Mode: mode, Role: string(role), Subagent: role.subagent(), Approved: role == codingRole && j.planID != "",
-		Tools: tools, Overrides: overrides, Parameters: params}
-	base, _ := prompt.Instructions(config)
+	config := prompt.Config{Identity: "Clara", RuntimeMode: j.runtimeMode, Mode: mode, Role: string(role), Subagent: role.subagent(), Approved: role == codingRole && j.planID != "",
+		ToolGroups: groups, Tools: tools, Overrides: overrides, Parameters: params}
 	roleTemplate := "coding-agent-role"
 	switch role {
 	case residentRole:
@@ -373,40 +396,42 @@ func assemblePrompt(j job, role agentRole, mode prompt.Mode, command string, too
 		roleTemplate = "pdf-agent-role"
 	case generalRole:
 		roleTemplate = "worker-agent-role"
-	case researcherRole, verifierRole, "explorer", "reviewer":
-		researcher, err := prompts.Render("researcher-system", data)
-		if err != nil {
-			return requestPrompt{}, err
-		}
-		base += "\n\n" + researcher
+	case verifierRole:
+		roleTemplate = "verifier-agent-role"
+	case researcherRole, "explorer", "reviewer":
 		roleTemplate = "researcher-agent-role"
 	}
 	type policyTemplate struct {
 		kind, name string
 	}
-	selected := []policyTemplate{
-		{"permissions_instructions", "workspace-permissions"},
-		{"agent_role", roleTemplate},
-		{"context_instructions", "context-instructions"},
+	selected := []policyTemplate{{"agent_role", roleTemplate}}
+	if role.subagent() && j.kind == "clara" {
+		selected = append(selected, policyTemplate{"context_instructions", "child-delivery"})
+	}
+	if has.workspace() {
+		selected = append(selected, policyTemplate{"permissions_instructions", "workspace-permissions"})
+	}
+	if !role.subagent() {
+		selected = append(selected, policyTemplate{"context_instructions", "context-instructions"}, policyTemplate{"communication_style", "emoji-policy"})
+		if has["message_search"] {
+			selected = append(selected, policyTemplate{"message_history", "message-history"})
+		}
 	}
 	if role == codingRole {
 		selected = append(selected, policyTemplate{"interactive_replies", "interactive-replies"})
 	}
-	if command != "" {
+	if has["pwd"] || has["read_output"] {
 		selected = append(selected, policyTemplate{"tool_workflow", "tool-workflow"})
 	}
-	if !role.subagent() {
-		selected = append(selected, policyTemplate{"message_history", "message-history"}, policyTemplate{"communication_style", "emoji-policy"})
-	}
-	if promptToolDescription(tools, faceExpressionToolName) != "" {
+	if has[faceExpressionToolName] {
 		selected = append(selected, policyTemplate{"face_expression", "face-expression-policy"})
 	}
-	if j.importantMemoryAllowed() {
+	if j.importantMemoryAllowed() && has["read"] {
 		selected = append(selected, policyTemplate{"account_memory", "account-memory"})
 	}
-	if mode != prompt.Plan && !role.subagent() {
+	if data.Write && !role.subagent() {
 		selected = append(selected, policyTemplate{"workspace_updates", "workspace-updates"})
-		if j.importantMemoryAllowed() && data.MemoryFiles {
+		if j.importantMemoryAllowed() && data.MemoryFiles && data.Read && data.Search && has["edit"] {
 			selected = append(selected, policyTemplate{"memory_updates", "memory-updates"})
 		}
 	}
@@ -416,9 +441,11 @@ func assemblePrompt(j job, role agentRole, mode prompt.Mode, command string, too
 		if err != nil {
 			return requestPrompt{}, err
 		}
-		policies = append(policies, developerPolicy(selection.kind, text))
+		if text != "" {
+			policies = append(policies, developerPolicy(selection.kind, text))
+		}
 	}
-	return requestPrompt{base: base, fragments: append(append(policies, prompt.Policy(config)...), fragments...), tools: tools, ssh: ssh}, nil
+	return requestPrompt{base: prompt.Base(config), fragments: append(append(policies, prompt.Policy(config)...), fragments...), tools: tools, groups: groups, has: has}, nil
 }
 
 func (s *Service) accountPromptContext(ctx context.Context, j job, cwd string) ([]prompt.Fragment, error) {
@@ -488,9 +515,10 @@ func (s *Service) appendRunContext(ctx context.Context, j job, role agentRole, t
 		if err != nil {
 			return nil, err
 		}
+		items = slices.DeleteFunc(items, func(task tool.TaskInfo) bool { return task.Archived })
 		if len(items) > 0 {
 			for i := range items {
-				items[i].Result, items[i].Error = "", ""
+				items[i].Result, items[i].Error, items[i].Structured = "", "", nil
 			}
 			fragments = append(fragments, requestContext("tasks", "agent runtime", "", promptJSON(items)))
 		}
@@ -534,6 +562,7 @@ func (p requestPrompt) prepare(ctx context.Context, language model.LanguageModel
 	}
 	request = project(request)
 	compact := modelCompactor(language)
+	compact.Definitions = p.scope.PromptDefinitions(p.tools, p.groups)
 	compact.Force = forceCompact || next.NeedsCompaction()
 	compact.OnCompaction = p.onCompaction
 	compact.OnRetry = p.compactionRetry
@@ -582,9 +611,9 @@ func (p requestPrompt) prepare(ctx context.Context, language model.LanguageModel
 	if compact.Project != nil {
 		projected = compact.Project(projected)
 	}
-	next.Observe(projected, core.ToolDefinitions(p.tools), promptRoute(language))
+	next.Observe(projected, compact.Definitions, promptRoute(language))
 	state, err := next.Marshal()
-	return core.PrepareStepResult{Messages: request, Tools: p.tools, History: compacted, ContextState: state}, err
+	return core.PrepareStepResult{Messages: request, Tools: p.tools, ToolGroups: p.groups, History: compacted, ContextState: state}, err
 }
 
 func (p requestPrompt) withBase(request []model.Message) []model.Message {

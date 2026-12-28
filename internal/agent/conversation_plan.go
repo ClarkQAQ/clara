@@ -357,7 +357,7 @@ func (s *Service) continueTrackedPlan(ctx context.Context, j job, state *checkpo
 }
 
 func (state *checkpoint) appendPlanContinuation(turn string) {
-	continuation := model.NewUserMessage("Continue executing the approved plan. Make concrete progress on the remaining steps. Use update_plan to report verified completion or a concrete blocker.")
+	continuation := model.NewUserMessage("Continue executing the approved plan. Make concrete progress on the remaining steps. Report verified completion or a concrete blocker in codemode with await tools.update_plan(args).")
 	continuation.Metadata = &model.MessageMetadata{Kind: model.MessageKindInternalTurn, TurnID: turn}
 	state.appendPendingInputs(continuation)
 }

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	ent "clara/ent/cloud"
+	"clara/ent/cloud/event"
 	"clara/ent/cloud/message"
 	"clara/internal/agentfs"
 	"clara/internal/blob"
@@ -89,7 +90,16 @@ func TestResidentFindsViewsAndForwardsHistoricalImage(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if retry, err := s.Clara.SendOutput(ctx, "one", resident.ID, j.turn, "message_send-fixture", input); err != nil || retry.ID != canonical.Key || retry.Status != sent.Status {
+			row, err := s.DB.Event.Query().Where(event.TurnIDEQ(j.turn), event.KindEQ("tool.call")).Order(ent.Desc(event.FieldID)).First(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var activity ToolActivity
+			if err := json.Unmarshal([]byte(row.Body), &activity); err != nil || activity.Name != "message_send" || activity.ScriptID == "" {
+				t.Fatalf("missing delivery identity: %v", err)
+			}
+			key := activity.ScriptID + "/" + activity.CallID
+			if retry, err := s.Clara.SendOutput(ctx, "one", resident.ID, j.turn, key, input); err != nil || retry.ID != canonical.Key || retry.Status != sent.Status {
 				t.Fatalf("retry after source was removed = %+v, %v", retry, err)
 			}
 			return residentTextStream(""), nil

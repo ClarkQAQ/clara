@@ -35,8 +35,8 @@ func TestStoppedToolResultsReachNextModelCall(t *testing.T) {
 		model.ToolCallPart{ToolCallID: "wiki", ToolName: "write", Input: `{"content":"private-wiki-arguments"}`},
 		model.ToolCallPart{ToolCallID: "saved", ToolName: "read", Input: "{}"},
 		model.ToolCallPart{ToolCallID: "lost", ToolName: "read", Input: "{}"},
-		model.ToolCallPart{ToolCallID: "not-started", ToolName: "exec_command", Input: "{}"},
-		model.ToolCallPart{ToolCallID: "unknown", ToolName: "exec_command", Input: "{}"},
+		model.ToolCallPart{ToolCallID: "not-started", ToolName: "bash", Input: "{}"},
+		model.ToolCallPart{ToolCallID: "unknown", ToolName: "bash", Input: "{}"},
 		model.ToolCallPart{ToolCallID: "provider", ToolName: "web_search", ProviderExecuted: true},
 		model.ToolResultPart{ToolCallID: "provider", ProviderExecuted: true},
 		model.ToolResultPart{ToolCallID: "orphan-provider", ProviderExecuted: true},
@@ -128,7 +128,7 @@ func TestPlanCommandCheckpointsBeforeDispatch(t *testing.T) {
 	work, cancel := context.WithCancel(ctx)
 	defer cancel()
 	tools, cwd := s.assembleTools(j)
-	shell := knowledgeFixtureTool(t, tools, "exec_command")
+	shell := knowledgeFixtureTool(t, tools, "bash")
 	interrupted := callTool{Tool: shell, invoke: func(ctx context.Context, call model.ToolCall) (tool.Result, error) {
 		result, err := shell.Run(ctx, call)
 		if err != nil || !strings.Contains(result.Content, "Exit 0") || !strings.Contains(result.Content, "fixture") {
@@ -141,7 +141,7 @@ func TestPlanCommandCheckpointsBeforeDispatch(t *testing.T) {
 		if step > 1 {
 			return nil, errors.New("plan shell never started")
 		}
-		return knowledgeFixtureCall(t, "exec_command", map[string]any{"cmd": "printf fixture"}), nil
+		return knowledgeFixtureCall(t, "bash", map[string]any{"command": "printf fixture"}), nil
 	}}
 	if err := s.streamModel(work, j, state, language, []tool.Tool{interrupted}, cwd, codingRole); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected interruption before saving the result: %v", err)
@@ -150,7 +150,7 @@ func TestPlanCommandCheckpointsBeforeDispatch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !recovered.Effects["exec_command-fixture"] || !recovered.recoverPending() {
+	if !recovered.Effects["bash-fixture"] || !recovered.recoverPending() {
 		t.Fatal("lost plan command outcome was treated as an undispatched tool")
 	}
 }
@@ -171,7 +171,7 @@ func TestStoppedParallelReadResultsDoNotRequireConfirmation(t *testing.T) {
 	}
 	defer cancel()
 	fast, slow := make(chan struct{}), make(chan struct{})
-	read := tool.Func(tool.Definition{Name: "test_read", Effects: []tool.Effect{tool.EffectRead}, ParallelSafe: true},
+	read := tool.Func(tool.Definition{Name: "read", Effects: []tool.Effect{tool.EffectRead}, ParallelSafe: true},
 		func(ctx context.Context, input struct {
 			Slow bool `json:"slow"`
 		}) (tool.Result, error) {
@@ -185,8 +185,8 @@ func TestStoppedParallelReadResultsDoNotRequireConfirmation(t *testing.T) {
 		})
 	language := &capturedPromptModel{reply: func(context.Context, model.Call, int) (model.StreamResponse, error) {
 		return residentPartsStream(
-			model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "slow", ToolCallName: "test_read", ToolCallInput: `{"slow":true}`},
-			model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "fast", ToolCallName: "test_read", ToolCallInput: `{"slow":false}`},
+			model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "slow", ToolCallName: "read", ToolCallInput: `{"slow":true}`},
+			model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "fast", ToolCallName: "read", ToolCallInput: `{"slow":false}`},
 			model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
 		), nil
 	}}
@@ -264,14 +264,14 @@ func TestStoppedToolRecoveryDropsOversizeExchangeAsUnit(t *testing.T) {
 	if _, err := s.receive(ctx, j, state); err != nil {
 		t.Fatal(err)
 	}
-	call := model.ToolCallPart{ToolCallID: "oversize", ToolName: "exec_command", Input: "{}"}
+	call := model.ToolCallPart{ToolCallID: "oversize", ToolName: "bash", Input: "{}"}
 	state.Staged = []model.Message{{Role: model.MessageRoleAssistant, Content: []model.MessagePart{call}}}
 	state.Effects = map[string]bool{call.ToolCallID: true}
 	_, raw, err := marshalCheckpoint(state)
 	if err != nil {
 		t.Fatal(err)
 	}
-	call.Input = `{"cmd":"` + strings.Repeat("x", core.MaxStateBytes-len(raw)-32) + `"}`
+	call.Input = `{"command":"` + strings.Repeat("x", core.MaxStateBytes-len(raw)-32) + `"}`
 	state.Staged[0].Content[0] = call
 	if err := s.save(ctx, j, state); err != nil {
 		t.Fatal(err)

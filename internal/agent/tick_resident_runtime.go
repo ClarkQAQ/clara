@@ -81,7 +81,16 @@ func (s *Service) runTickResident(ctx context.Context, input tickResidentInput) 
 		return result, err
 	}
 	state.PendingContext = append(state.PendingContext, snapshot)
-	instruction, err := renderTickPrompt(input, tools, zone)
+	groups, err := s.effectiveToolGroups(ctx, j, residentRole)
+	if err != nil {
+		return result, err
+	}
+	// All heartbeat hints, including the optional report, describe script tools.
+	var hints []tool.Tool
+	if groups.Enabled("codemode") {
+		hints = groups.Filter(tools)
+	}
+	instruction, err := renderTickPrompt(input, hints, zone)
 	if err != nil {
 		return result, err
 	}
@@ -117,8 +126,8 @@ func (s *Service) runTickResident(ctx context.Context, input tickResidentInput) 
 
 func renderTickPrompt(input tickResidentInput, tools []tool.Tool, zone *time.Location) (string, error) {
 	data := struct {
-		Trigger, StartedAt, PreviousAt, PendingFollows              string
-		MessageSearch, WebSearch, WebFetch, MessageSend, FollowList bool
+		Trigger, StartedAt, PreviousAt, PendingFollows                      string
+		MessageSearch, WebSearch, WebFetch, MessageSend, FollowList, Report bool
 	}{
 		Trigger: "scheduled", StartedAt: time.UnixMilli(input.StartedAt).In(zone).Format(time.RFC3339),
 		MessageSearch: promptToolDescription(tools, "message_search") != "",
@@ -126,6 +135,7 @@ func renderTickPrompt(input tickResidentInput, tools []tool.Tool, zone *time.Loc
 		WebFetch:      promptToolDescription(tools, "web_fetch") != "",
 		MessageSend:   promptToolDescription(tools, "message_send") != "",
 		FollowList:    promptToolDescription(tools, "manage_tick_subscriptions") != "",
+		Report:        promptToolDescription(tools, reportTickToolName) != "",
 	}
 	if input.Trigger == agenttickrun.TriggerSubscription {
 		data.Trigger = "follow updated"

@@ -103,3 +103,16 @@ func (s *Service) wakeRuntime(ctx context.Context, tx *ent.Tx, j job, current *t
 	event := tool.RuntimeState{Phase: current.Phase, Round: current.Round}
 	return insertEvent(ctx, s.DB, tx, j.conversation, j.turn, "runtime", promptJSON(event))
 }
+
+func (s *Service) recoverSubagent(j job) func(context.Context, model.ToolCall) (any, error) {
+	return tool.SubagentRecovery(func(ctx context.Context, callID string) (tool.TaskEvent, error) {
+		record, err := s.DB.Event.Query().Where(event.ConversationIDEQ(j.conversation), event.TurnIDEQ(j.turn), event.KindEQ("team.detail"),
+			event.BodyHasPrefix(tool.SubagentRecordPrefix(callID))).Order(ent.Desc(event.FieldID)).Select(event.FieldBody).First(ctx)
+		if err != nil {
+			return tool.TaskEvent{}, err
+		}
+		var e tool.TaskEvent
+		err = json.Unmarshal([]byte(record.Body), &e)
+		return e, err
+	})
+}

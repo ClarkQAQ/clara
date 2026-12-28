@@ -16,6 +16,7 @@ import (
 	"clara/ent/cloud/conversationtitlejob"
 	"clara/ent/cloud/event"
 	"clara/ent/cloud/message"
+	"clara/pkg/core"
 	"clara/pkg/model"
 )
 
@@ -325,7 +326,7 @@ func TestConversationTitleRestartsAndRespectsManualTitle(t *testing.T) {
 	}
 	fallback := "\u540e\u53f0\u8fd0\u884c\u4e4b\u524d\u7684\u6d88\u606f"
 	_, err = s.Submit(ctx, "one", chat.ID, SubmitInput{
-		Text: fallback, Mode: "steer", Selection: &ModelSelection{Alias: "first-model", Effort: "high"},
+		Text: fallback, Mode: "steer", Selection: &ModelSelection{Alias: "first-model", Effort: "medium", RuntimeMode: core.Swarm},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -345,7 +346,7 @@ func TestConversationTitleRestartsAndRespectsManualTitle(t *testing.T) {
 	restarted.ResolveModel = titleTestResolver(calls, release, generated)
 	startTitleTestWorker(t, restarted.runConversationTitles)
 	got := receiveTitleTestCall(t, calls)
-	assertTitleTestPrompt(t, got, "first-model", "high", fallback)
+	assertTitleTestPrompt(t, got, "first-model", "medium", fallback)
 	if _, err := s.SetPresentation(ctx, "one", chat.ID, Presentation{Title: &fallback}); err != nil {
 		t.Fatal(err)
 	}

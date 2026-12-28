@@ -73,7 +73,11 @@ func TestCalendarToolsByAgentRole(t *testing.T) {
 					t.Errorf("researcher %s advertised = %t, want %t", name, got, want)
 				}
 			}
-			requirePromptText(t, promptLayerText(call, model.MessageRoleDeveloper), `scope="tasks"`, `kind="task"`)
+			guidance := promptLayerText(call, model.MessageRoleDeveloper)
+			requirePromptText(t, guidance, `scope="tasks"`, `kind="task"`)
+			if strings.Contains(guidance, calendarCreateToolName) {
+				t.Error("researcher received calendar write instructions")
+			}
 			return calendarFixtureCall(calendarListToolName, `{"scope":"tasks","task_state":"overdue"}`), nil
 		case 3:
 			requirePromptText(t, memoryToolResult(t, call, calendarListToolName), reminder.ID, `"kind":"task"`, `"timezone":`, `"today":`)
@@ -142,7 +146,7 @@ func TestCalendarAgentWritesAndReadsAccountEntries(t *testing.T) {
 		t.Fatalf("cross-account deletion: %+v, %v", result, err)
 	}
 	activities, err := s.DB.Event.Query().Where(event.TurnIDEQ(j.turn), event.KindIn("tool.call", "tool.result")).All(ctx)
-	if err != nil || len(activities) != 4 {
+	if err != nil || len(activities) != 8 {
 		t.Fatalf("calendar activity count = %d, %v", len(activities), err)
 	}
 	var activityText strings.Builder
@@ -168,8 +172,9 @@ func TestCalendarToolRequestBodiesFollowConversationPolicy(t *testing.T) {
 				w.Header().Set("Content-Type", "text/event-stream")
 				switch requests.Add(1) {
 				case 1:
-					arguments, _ := json.Marshal(calendarToolRef{ID: entry.ID})
-					fmt.Fprintf(w, "data: "+`{"id":"chatcmpl_get","model":"fixture","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_get","type":"function","function":{"name":"calendar_get","arguments":%q}}]},"finish_reason":"tool_calls"}]}`+"\n\n", arguments)
+					args, _ := json.Marshal(calendarToolRef{ID: entry.ID})
+					arguments, _ := json.Marshal(map[string]string{"code": "return await tools.calendar_get(" + string(args) + ")"})
+					fmt.Fprintf(w, "data: "+`{"id":"chatcmpl_get","model":"fixture","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_get","type":"function","function":{"name":"codemode","arguments":%q}}]},"finish_reason":"tool_calls"}]}`+"\n\n", arguments)
 				case 2:
 					fmt.Fprint(w, "data: "+`{"id":"chatcmpl_reply","model":"fixture","choices":[{"index":0,"delta":{"content":"Read."},"finish_reason":"stop"}]}`+"\n\n")
 				default:
@@ -278,7 +283,7 @@ func TestCalendarToolReceiptIsRecoveredWhenStopping(t *testing.T) {
 
 func calendarFixtureCall(name, input string) model.StreamResponse {
 	return residentPartsStream(
-		model.StreamPart{Type: model.StreamPartTypeToolCall, ID: name + "-fixture", ToolCallName: name, ToolCallInput: input},
+		fixtureToolCall(name+"-fixture", name, input),
 		model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
 	)
 }

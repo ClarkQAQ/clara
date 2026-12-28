@@ -3,7 +3,6 @@ package agent
 import (
 	"context"
 	"slices"
-	"strings"
 	"testing"
 
 	"clara/internal/agentfs"
@@ -28,7 +27,7 @@ func TestResidentMaintainsHomeGreetingsOnRequest(t *testing.T) {
 			requirePromptText(t, promptLayerText(call, model.MessageRoleUser), request)
 			return webFixtureCall("write", promptJSON(map[string]string{"path": homeGreetingsURI, "content": greeting + "\n"})), nil
 		}
-		requirePromptText(t, memoryToolResult(t, call, "write"), "Wrote", agentfs.HomeGreetingsPath)
+		requirePromptText(t, memoryToolResult(t, call, "write"), "Successfully wrote", agentfs.HomeGreetingsPath)
 		return residentTextStream(""), nil
 	}}
 	submitTest(t, s, chat.ID, request, "steer")
@@ -62,13 +61,12 @@ func TestTickResidentMaintainsHomeGreetingsWhenUseful(t *testing.T) {
 			switch step {
 			case 1:
 				requirePromptText(t, promptLayerText(call, model.MessageRoleUser), homeGreetingsURI, "You may review, add, or remove")
-				return webFixtureCall("read", promptJSON(map[string]any{"path": homeGreetingsURI, "anchored": true})), nil
+				return webFixtureCall("read", promptJSON(map[string]any{"path": homeGreetingsURI})), nil
 			case 2:
 				result := memoryToolResult(t, call, "read")
 				requirePromptText(t, result, previous, keep)
 				if tick.edit {
-					header, _, _ := strings.Cut(result, "\n")
-					return webFixtureCall("edit", promptJSON(map[string]string{"input": header + "\nCUT 1.=1\nPUT >$:\n+" + added})), nil
+					return webFixtureCall("edit", promptJSON(map[string]any{"path": homeGreetingsURI, "edits": []map[string]string{{"oldText": previous + "\n", "newText": ""}, {"oldText": keep, "newText": keep + "\n" + added}}})), nil
 				}
 			}
 			return residentTextStream(""), nil

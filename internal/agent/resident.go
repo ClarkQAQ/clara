@@ -216,8 +216,14 @@ type replyReminderPrompt struct {
 }
 
 func (r *ResidentRuntime) checkReply(ctx context.Context, j job, state *checkpoint) error {
-	if prompted, err := r.remindReviews(ctx, j, state); err != nil || prompted {
+	groups, err := r.service.effectiveToolGroups(ctx, j, residentRole)
+	if err != nil {
 		return err
+	}
+	if groups.Allows("clara__review__submit") {
+		if prompted, err := r.remindReviews(ctx, j, state); err != nil || prompted {
+			return err
+		}
 	}
 	if strings.TrimSpace(state.Final) == "" {
 		return nil
@@ -233,7 +239,7 @@ func (r *ResidentRuntime) checkReply(ctx context.Context, j job, state *checkpoi
 	if sent {
 		return nil
 	}
-	if state.ReplyReminderFor == input.ID {
+	if state.ReplyReminderFor == input.ID || !groups.Allows("message_send") {
 		state.Complete = false
 		return errMessageNotSent
 	}

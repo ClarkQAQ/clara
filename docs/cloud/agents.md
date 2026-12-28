@@ -12,6 +12,16 @@ Use this reference when building a client or debugging a run. For the controls i
 
 Each scheduler starts its own runs. The two agents share the account's models, file access and quotas. The personal agent calls a model when input arrives or a background check is due.
 
+In ordinary chats, `channel` identifies the source of a message. The conversation agent replies in assistant text. Its `send_message` tool coordinates agent tasks using `target` and `message`. Only the personal agent can use `message_send` for delivery to a channel. Naming a tool in either custom instructions file does not grant access to it.
+
+## Tool group preferences
+
+Set [tool groups](../code/tool-groups.md) under **Settings → Personalization** for the current account. Use the conversation options to override a group or restore inheritance. The settings apply to model requests, including resumed work and child tasks. A global preference is stored in `composer.toolGroups`. For a single chat, send `metaPatch: {"toolGroups":{"terminal":false}}` to `UpdateConversation`. Send `null` instead of `false` to remove that override. Existing chats with no preference inherit all groups.
+
+Under **Settings → Personalization**, **Expand execution while running** controls whether the active group opens automatically in ordinary chats. The optional `appearance.expandExecution` defaults to false. Theme imports and appearance resets preserve this preference. Finished groups start collapsed. Manual choices apply to the selected group or step. The personal chat hides execution groups regardless of this preference.
+
+`GetToolCallDetails` reads running commands and saved results with the same UTF-8 byte cursor. Start at offset zero and advance by `nextOffset`. While status is `running`, `hasMore` only describes the current snapshot. More output may arrive after the last page. Match live chunks by call sequence and byte offset, and read any missing range before appending newer output. A finished call can be inspected without rerunning it.
+
 ## Choosing a model for a child
 
 In Code Mode, use [the subagent tools](../code/core.md#code-mode-subagents) to list children, send follow-ups and collect structured answers. The parent can change the model, reasoning level, working folder or granted tools for the next request. Child records survive a conversation restart. The first explicit follow-up reopens the saved history.
@@ -82,7 +92,15 @@ Every model step reads the current personal agent name. A `profile.name_changed`
 
 Cloud uses the [shared prompt framework](../code/prompts.md) with [embedded Cloud templates](../../internal/agent/prompts). The server supplies tools, modes and workspace parameters. In Responses requests the first `developer` message in `input` groups the base, role and capability policy. Separate windows hold workspace rules, important memories and task state.
 
-The context panel shows when instructions entered the request. The journal records mode, rules, owned skills, date, time zone and memory changes immediately before the affected input. Task and access updates can reach the next step after current tools finish. Every request rechecks shared resources and removes revoked content, even if the reusable prefix changes. Budget previews use placeholders for transient images. The panel estimates matching prefixes locally. Only provider usage confirms cached tokens.
+Ordinary chats use the shared base with the Clara identity. The personal Agent uses its own base and delivery rules. Workspace guidance lists remote paths only when a device or SSH alias is available.
+
+Cloud agents use Code Mode by default. The model can call granted `read`, `bash`, `write`, `edit` and `reply` tools directly, plus `codemode` and `handoff` when available. Other tools run inside scripts. For example, `return await api("message_send", "manage_conversations")` retrieves delivery formats and conversation management contracts. The context panel and token budget use the same declarations as the model request. A task with no tools receives no tool declarations.
+
+Subagents receive their role and the policies for their granted tools. A read-only researcher can use available memory and knowledge sources without maintenance instructions. A delegate granted only `reply` receives its assignment, applicable workspace rules and structured result contract without a workspace catalog, Code Mode, account memory or knowledge tools.
+
+Persistent mode uses an independent verifier. It can call granted `read` and `bash` tools directly. In Code Mode it can inspect `api("report_verification")` and submit its verdict with `return await tools.report_verification({status, evidence})`. A `waiting` verdict also requires a positive `delay_ms`. The verifier has no `handoff` tool.
+
+The context panel shows when instructions entered the request. It lists [Code Mode guidance](../code/prompts.md#code-mode-tools), shared terminals, delegation, child messages and structured replies separately when available. The journal records mode, rules, owned skills, date, time zone and memory changes immediately before the affected input. Task and access updates can reach the next step after current tools finish. Every request rechecks shared resources and removes revoked content, even if the reusable prefix changes. Budget previews use placeholders for transient images. The panel estimates matching prefixes locally. Only provider usage confirms cached tokens.
 
 | Stored state | Purpose |
 | --- | --- |

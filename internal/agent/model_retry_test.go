@@ -156,7 +156,8 @@ func TestCloudModelStepRetriesAndContinuesThroughRelay(t *testing.T) {
 				w.Header().Set("Retry-After-Ms", "1")
 				step := int(requests.Add(1))
 				if step == 1 {
-					fmt.Fprint(w, "data: "+`{"id":"cmpl_tool","model":"fixture","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_fixture","type":"function","function":{"name":"count_fixture","arguments":"{}"}}]},"finish_reason":"tool_calls"}]}`+"\n\ndata: [DONE]\n\n")
+					args := promptJSON(map[string]string{"code": "return await tools.count_fixture({})"})
+					fmt.Fprintf(w, "data: "+`{"id":"cmpl_tool","model":"fixture","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_fixture","type":"function","function":{"name":"codemode","arguments":%q}}]},"finish_reason":"tool_calls"}]}`+"\n\ndata: [DONE]\n\n", args)
 					return
 				}
 				body, err := io.ReadAll(r.Body)
@@ -237,7 +238,8 @@ func TestCloudModelStepRetriesAndContinuesThroughRelay(t *testing.T) {
 			if toolCalls.Load() != 1 || int(requests.Load()) != interruptions+2 {
 				t.Fatalf("tool calls = %d, requests = %d", toolCalls.Load(), requests.Load())
 			}
-			countTest(t, 1, s.DB.Event.Query().Where(event.TurnIDEQ(turn), event.KindEQ("tool.result")))
+			// One script result and one nested tool result survive all model retries.
+			countTest(t, 2, s.DB.Event.Query().Where(event.TurnIDEQ(turn), event.KindEQ("tool.result")))
 			countTest(t, 1, s.DB.Event.Query().Where(event.TurnIDEQ(turn), event.KindEQ(ToolBoundaryEvent)))
 		})
 	}

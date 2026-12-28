@@ -8,7 +8,6 @@ import (
 	"clara/internal/agentfs"
 	"clara/internal/device"
 	"clara/internal/secret"
-	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 )
@@ -31,7 +30,8 @@ func TestLibraryCreationPrompt(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			j := job{temporary: test.temporary}
 			files := agentfs.Files{WorkspaceOptions: j.workspaceOptions()}
-			p, err := assemblePrompt(j, test.role, test.mode, "", files.Tools().All(), nil, false, false)
+			items := files.Tools().All()
+			p, err := assemblePrompt(j, test.role, test.mode, newPromptToolSet(items), items, nil, false, false)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -133,8 +133,16 @@ func TestWorkspacePromptOnlyIncludesAuthorizedDeviceAliases(t *testing.T) {
 			}
 			requirePromptText(t, workspace, "<root>sftp://enabled-fixture/</root>")
 			requirePromptText(t, workspace, "<root>sftp://unpinned-fixture/</root>")
-			requirePromptText(t, policy, "BusyBox-style", "which NAME", "Exit N", "/outputs/report.txt", "temporary shell mounts",
-				"ssh://DEVICE/path", "sftp://DEVICE/path")
+			requirePromptText(t, policy, "tools.pwd(", "sftp://DEVICE/path")
+			for _, item := range call.Tools {
+				if item.GetName() == "bash" {
+					command := item.(model.FunctionTool).Description
+					requirePromptText(t, command, "BusyBox-style", "which NAME", "Exit N", "/outputs/report.txt", "temporary shell mounts", "sftp://DEVICE/path")
+					if strings.Contains(policy, command) {
+						t.Error("developer policy duplicated the entire bash definition")
+					}
+				}
+			}
 			if test.plan {
 				if strings.Contains(policy, "saved host fingerprint") || strings.Contains(policy, "copy({") {
 					t.Fatal("planning advertised a stale connection requirement or file transfer instructions")
@@ -207,8 +215,8 @@ func TestWorkspaceAccessChangesDuringRun(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				text := p.base + promptJSON(p.fragments) + promptJSON(core.ToolDefinitions(tools))
-				for _, marker := range []string{"ssh://old-host/path", "ssh://DEVICE/path", "sftp://DEVICE/path"} {
+				text := p.base + promptJSON(p.fragments) + promptJSON(p.scope.PromptDefinitions(p.tools))
+				for _, marker := range []string{"ssh://old-host/path", "sftp://DEVICE/path"} {
 					if strings.Contains(text, marker) != enabled {
 						t.Errorf("enabled=%v: unexpected visibility of %s", enabled, marker)
 					}

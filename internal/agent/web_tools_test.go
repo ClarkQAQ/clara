@@ -145,11 +145,11 @@ func TestWebSearchAndFetchReachAgent(t *testing.T) {
 	requirePromptText(t, memoryToolResult(t, language.calls[1], "web_search"), "Clara tools", resultURL, searchSummary)
 	requirePromptText(t, memoryToolResult(t, language.calls[2], "web_fetch"), "Clara tools", resultURL, pageMarkdown)
 	rows, err := s.DB.Event.Query().Where(event.TurnIDEQ(j.turn), event.KindEQ("tool.call")).Order(event.ByID()).All(ctx)
-	if err != nil || len(rows) != 2 {
-		t.Fatalf("expected two tool calls, got %d: %v", len(rows), err)
+	if err != nil || len(rows) != 4 {
+		t.Fatalf("expected two scripts and two nested calls, got %d: %v", len(rows), err)
 	}
 	for i, want := range []struct{ name, label, output string }{{"web_search", query, searchSummary}, {"web_fetch", resultURL, pageMarkdown}} {
-		input, output, err := s.ToolCallDetails(ctx, "one", chat.ID, rows[i].ID)
+		input, output, err := s.ToolCallDetails(ctx, "one", chat.ID, rows[i*2+1].ID)
 		if err != nil || input.Name != want.name || input.Category != "web" || input.Label != want.label || output.Status != "completed" || !strings.Contains(output.Detail, want.output) {
 			t.Errorf("unexpected %s timeline details: %+v %+v %v", want.name, input, output, err)
 		}
@@ -321,7 +321,7 @@ func TestWebFetchPreservesMarkdownPastOldLimit(t *testing.T) {
 
 func webFixtureCall(name, input string) model.StreamResponse {
 	return residentPartsStream(
-		model.StreamPart{Type: model.StreamPartTypeToolCall, ID: name + "-fixture", ToolCallName: name, ToolCallInput: input},
+		fixtureToolCall(name+"-fixture", name, input),
 		model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
 	)
 }

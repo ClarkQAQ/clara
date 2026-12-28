@@ -122,6 +122,11 @@ func (s *Service) inspectContext(ctx context.Context, account, conversation stri
 		return ContextInspection{}, err
 	}
 	views := newImageViewSession(s.runWorkspaceFiles(j, cwd), s.ImageReferenceSecrets, j.conversation, "", imageModelLimits(language))
+	manager, err := s.terminalsFor(ctx, j, cwd)
+	if err != nil {
+		return ContextInspection{}, err
+	}
+	tools = append(tools, manager.Tools()...)
 	tools = views.appendTool(tools)
 	tools = appendRunTools(j, tools, language, views, &contextEditor{}, nil)
 	runtime := s.turnRuntime(ctx, j, state, nil)
@@ -171,7 +176,7 @@ func (s *Service) inspectContext(ctx context.Context, account, conversation stri
 	if err != nil {
 		return ContextInspection{}, err
 	}
-	definitions := core.ToolDefinitions(p.tools)
+	definitions := p.scope.PromptDefinitions(p.tools, p.groups)
 	if !summaryOnly {
 		inspection.LastPrefix = window.LastPrefix()
 		if err := inspection.setMessagePage(refs.project(state.History), nil); err != nil {

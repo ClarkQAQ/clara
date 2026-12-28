@@ -11,6 +11,7 @@ import (
 	ent "clara/ent/cloud"
 	"clara/internal/blob"
 	"clara/internal/relay"
+	"clara/pkg/core"
 	"clara/pkg/model"
 )
 
@@ -82,7 +83,7 @@ func TestContextInspectionMatchesConversationTools(t *testing.T) {
 			if err != nil || working.Version != initial.Version || len(language.calls) != 0 {
 				t.Fatalf("inspection changed working context or called model: versions=%d/%d model calls=%d error=%v", initial.Version, working.Version, len(language.calls), err)
 			}
-			if slices.ContainsFunc(preview.Tools, func(item ContextTool) bool { return item.Name == skipReplyToolName }) != scenario.clara {
+			if !slices.ContainsFunc(preview.Tools, func(item ContextTool) bool { return item.Name == "codemode" }) || slices.ContainsFunc(preview.Tools, func(item ContextTool) bool { return item.Name == skipReplyToolName }) {
 				t.Fatal("idle preview changed the resident tool catalog")
 			}
 
@@ -107,6 +108,9 @@ func TestContextInspectionMatchesConversationTools(t *testing.T) {
 				t.Fatalf("run calls=%d: %v", len(language.calls), err)
 			}
 			first := language.calls[0]
+			if promptTool(first, skipReplyToolName) != scenario.clara {
+				t.Error("resident script catalog changed")
+			}
 			if len(first.Tools) != len(preview.Tools) {
 				t.Fatalf("preview tools=%d model tools=%d", len(preview.Tools), len(first.Tools))
 			}
@@ -240,6 +244,13 @@ func TestContextInspectionUsesComposerModelUntilRunIsQueued(t *testing.T) {
 	preview, err := s.InspectContext(ctx, "one", c.ID, composer, nil, nil)
 	if err != nil || preview.Active || preview.ModelAlias != composer.Alias || preview.ReasoningEffort != composer.Effort {
 		t.Fatalf("idle context ignored the composer: model=%q effort=%q active=%t err=%v", preview.ModelAlias, preview.ReasoningEffort, preview.Active, err)
+	}
+	for _, mode := range []string{core.Swarm, core.Persistent} {
+		choice := &ModelSelection{Alias: "composer", Effort: "low", RuntimeMode: mode}
+		preview, err = s.InspectContext(ctx, "one", c.ID, choice, nil, nil)
+		if err != nil || preview.RuntimeMode != mode || preview.ReasoningEffort != "high" {
+			t.Fatalf("expected effective %q reasoning, got mode=%q effort=%q err=%v", mode, preview.RuntimeMode, preview.ReasoningEffort, err)
+		}
 	}
 	submitTest(t, s, c.ID, "\u4f60\u597d", "steer")
 	preview, err = s.InspectContext(ctx, "one", c.ID, composer, nil, nil)

@@ -92,8 +92,7 @@ func TestApprovedPlanContinuesInTheSameTurnUntilVerified(t *testing.T) {
 		}
 		return func(yield func(model.StreamPart) bool) {
 			if step == 2 {
-				if !yield(model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "verified", ToolCallName: "update_plan",
-					ToolCallInput: `{"plan":[{"step":"Verify delivery","status":"completed"}],"status":"completed","summary":"Checked the delivered fixture."}`}) {
+				if !yield(fixtureToolCall("verified", "update_plan", `{"plan":[{"step":"Verify delivery","status":"completed"}],"status":"completed","summary":"Checked the delivered fixture."}`)) {
 					return
 				}
 				yield(model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls})
@@ -461,14 +460,14 @@ func TestQuestionResumesOnlyTheOriginatingPlan(t *testing.T) {
 		switch step {
 		case 1:
 			return residentPartsStream(
-				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "ask", ToolCallName: tool.QuestionTool, ToolCallInput: `{"questions":[{"id":"target","text":"Which target?"}]}`},
+				fixtureToolCall("ask", tool.QuestionTool, `{"questions":[{"id":"target","text":"Which target?"}]}`),
 				model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls}), nil
 		case 2:
 			if !strings.Contains(promptLayerText(call, model.MessageRoleUser), `"question":"Which target?","answer":"mobile"`) {
 				t.Error("answer missing from resumed plan")
 			}
 			return residentPartsStream(
-				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "done", ToolCallName: "update_plan", ToolCallInput: `{"plan":[{"step":"Pick a target","status":"completed"}],"status":"completed","summary":"Picked mobile."}`},
+				fixtureToolCall("done", "update_plan", `{"plan":[{"step":"Pick a target","status":"completed"}],"status":"completed","summary":"Picked mobile."}`),
 				model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls}), nil
 		}
 		return residentTextStream("Done."), nil

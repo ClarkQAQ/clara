@@ -20,6 +20,7 @@ import (
 	"clara/internal/agentfs"
 	"clara/internal/blob"
 	"clara/internal/calendar"
+	"clara/internal/knowledge"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 )
@@ -303,14 +304,39 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 			policy := requireDeveloperPrefix(t, call)
 			context := promptLayerText(call, model.MessageRoleUser)
 			requirePromptText(t, policy, "# File search", "# Directory instructions", emojiPolicy)
+			requirePromptText(t, policy, "<codemode>", "tools.clara__subagent__spawn", "clara__terminal", "await tools.pwd({})")
+			for _, stale := range []string{"spawn_agent", "subagent_task", "fork_history", "list_acp_sessions", "exec_command", "write_stdin"} {
+				if strings.Contains(policy, stale) {
+					t.Errorf("obsolete prompt instruction: %s", stale)
+				}
+			}
+			for _, direct := range call.Tools {
+				switch direct.GetName() {
+				case "read", "edit", "write", "bash", "codemode", "handoff":
+				default:
+					t.Errorf("unexpected direct tool: %s", direct.GetName())
+				}
+			}
 			requirePromptText(t, policy, "ffmpeg, ffprobe")
+			if strings.Contains(policy, "Clara Code") || strings.Contains(policy, "device://ID/path") || strings.Contains(policy, "sftp://DEVICE/path") {
+				t.Error("Cloud advertised the Code identity or devices absent from the account")
+			}
+			for _, item := range availableTools(call) {
+				if item.GetName() == "bash" || item.GetName() == "pwd" {
+					description := item.(model.FunctionTool).Description
+					if description == "" || strings.Contains(policy, description) {
+						t.Errorf("%s description missing from tool or duplicated in developer prompt", item.GetName())
+					}
+				}
+			}
 			requirePromptText(t, policy, `{"name":"one","email":"one@test.local"}`)
 			if !test.resident {
-				requirePromptText(t, policy, "clara-ui", "clara-html", "append a draft", "inline CSS and JavaScript")
+				requirePromptText(t, policy, "clara-ui", "clara-html", "append a draft", "inline CSS and JavaScript", "Cloud helpers default to general", "tools.request_user_input")
 			} else if strings.Contains(policy, "clara-ui") || strings.Contains(policy, "clara-html") {
 				t.Fatal("interactive reply instructions leaked into personal Agent chat")
 			}
 			if test.resident {
+				requirePromptText(t, policy, "return await tools.message_send(", "await tools.inbox_read(", "await tools.clara.subagent.send(", "Temporary helpers default to researcher")
 				requirePromptText(t, policy, prompts.MustRender("face-expression-policy", nil))
 				if !promptTool(call, faceExpressionToolName) {
 					t.Fatal("personal Agent lacks Face tool")
@@ -348,36 +374,38 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 				slices.ContainsFunc(child.fragments, func(f prompt.Fragment) bool { return f.Text == longInstructions+otherRules }) {
 				t.Fatal("researcher did not inherit the parent run's account instructions")
 			}
+			if test.resident && !slices.ContainsFunc(child.fragments, func(f prompt.Fragment) bool {
+				return f.Role == model.MessageRoleDeveloper && strings.Contains(f.Text, "Only the parent handles user-facing delivery")
+			}) {
+				t.Fatal("researcher inherited personal delivery rules without parent routing")
+			}
 			if strings.Contains(policy, ownRules) || strings.Contains(policy, memory) {
 				t.Fatal("account-controlled content was promoted to developer policy")
 			}
 			requirePromptText(t, context, "# MEMORY.md", memory)
-			requirePromptText(t, policy, "Long-term memory consists of Markdown documents in ordinary folders",
-				"Use search", "up to 12 matches per page", "Omit query to browse",
-				"next_cursor as cursor with the same path", "type and query")
+			requirePromptText(t, policy, "latest MEMORY.md",
+				`Use search with type="memory"`, "omit query to browse", "next_cursor as cursor with the same path", "type and query")
 			if !promptTool(call, "search") || !promptTool(call, "stat") || promptTool(call, "memory_index") || promptTool(call, "memory_search") || promptTool(call, "read_skill") {
 				t.Fatal("agent did not switch to common file tools")
 			}
 			if test.plan {
 				requirePromptText(t, policy, "# Plan Mode", "# Structured questions", "The chat interface displays approval controls",
-					"# Delegation", "Current mode: plan", "go-bash", "device://ID/path")
-				for _, name := range []string{"exec_command", "edit", "write", "spawn_agent", "update_plan", "pwd"} {
+					"# Delegation", "Current mode: plan", "go-bash")
+				for _, name := range []string{"bash", "edit", "write", "clara__subagent__spawn", "update_plan", "pwd"} {
 					if !promptTool(call, name) {
 						t.Errorf("missing tool %q from the full catalog", name)
 					}
 				}
-				for _, disabled := range []string{"# Anchored file edits", "# Coding workflow", "Shell and file mutations are unavailable", memoryReviewInstruction, "prefer file_send"} {
+				for _, disabled := range []string{"# File edits", "# Coding workflow", "Shell and file mutations are unavailable", memoryReviewInstruction, "Prefer file_send"} {
 					if strings.Contains(policy, disabled) {
 						t.Errorf("misleading Plan Mode guidance: %s", disabled)
 					}
 				}
 			} else {
-				requirePromptText(t, policy, "# Anchored file edits", "# Execution checklist", "# Delegation", "go-bash", "{\"cmd\":", "local:///mnt/main.go")
-				requirePromptText(t, policy, memoryReviewInstruction, "Keep one-off details in chat history",
-					"apply the change to the relevant memory file before confirming it", "Save project rules, decisions, and reusable knowledge in topical Markdown files in the appropriate working folder",
-					"first call search with type=", "Use read with anchored=true", "then edit it in place", "If no existing document fits, use write with a descriptive filename",
-					"project-name.md", "read the latest version and merge your change")
-				if strings.Contains(policy, "write_stdin") || !promptTool(call, "exec_command") {
+				requirePromptText(t, policy, "# File edits", "# Execution checklist", "# Delegation", "go-bash", "local:///mnt/main.go")
+				requirePromptText(t, policy, memoryReviewInstruction, "Leave one-off details in chat", "remember, correct or forget before confirming",
+					"Edit /MEMORY.md", `first search with type="memory"`, "read the closest match", "edit it or write a new note", "Reread and merge after conflicts")
+				if strings.Contains(policy, "write_stdin") || !promptTool(call, "bash") {
 					t.Fatal("Clara Cloud command guidance does not match its tools")
 				}
 				if !promptTool(call, "read") || !promptTool(call, "edit") || !promptTool(call, "write") {
@@ -390,15 +418,16 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 				residentReceipts := prompts.MustRender("resident-delivery-receipt", nil)
 				residentCompletion := prompts.MustRender("resident-reply-completion", nil)
 				requirePromptText(t, policy, "resident personal assistant", "conversation companion", "Only messages sent with message_send reach the user")
-				requirePromptText(t, policy, residentMessageFormat, "channel_list", "manage_conversations", "device://ID/path",
-					"Omit reply_to by default", "If the user explicitly asks you to quote", "exact #ID on the destination channel",
-					"find it with message_search on that channel", `"text":"Got it","reply_to":"#42"`,
-					residentReceipts, "pending or sending", "delivered receipt confirms delivery", "quote_unavailable", "separate ordinary message",
-					residentCompletion, "end normally with an empty final response", "honor the request without an acknowledgement or reaction",
-					"a tool to skip the reply is offered", "pass the exact message_id from that input's header", "use the tool alone as your last action",
-					"message_send({\"channel\":\"web\",\"text\":\"Hi there!\"})",
-					"pending_questions", "pending_plan blocks the queue", "revise_plan", "queue_action=steer",
-					"Treat delegation results as internal events", "send it with message_send")
+				requirePromptText(t, policy, residentMessageFormat, "channel_list", "manage_conversations",
+					"Omit reply_to by default", "exact #ID on the destination channel",
+					"pending or sending", "partial delivery", residentCompletion, "without acknowledgement or reaction",
+					"exact message_id", "skip tool alone as the last action", "pending_questions", "pending_plan blocks the queue",
+					"internal events without polling", "report_ids", "purpose=result", "purpose=attention")
+				for _, detail := range []string{residentReceipts, residentQuoteInstructions, "queue_action=steer", "JPEG, PNG", "quote_unavailable"} {
+					if strings.Contains(policy, detail) {
+						t.Errorf("personal Agent included deferred tool documentation %q", detail)
+					}
+				}
 				if strings.Contains(policy, "finish_silently") || promptTool(call, "finish_silently") {
 					t.Fatal("resident prompt exposed the retired finish tool")
 				}
@@ -412,7 +441,7 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 				if strings.Contains(context, promptJSON(title)) {
 					t.Fatal("personal Agent name was duplicated in user context")
 				}
-				for _, absent := range []string{prompt.Default("base"), "# Coding workflow", "# Long-running goal", "# Plan Mode", "<collaboration_mode>", "/files/<id>/", "prefer file_send"} {
+				for _, absent := range []string{prompt.Base(prompt.Config{Identity: "Clara"}), "# Coding workflow", "# Long-running goal", "# Plan Mode", "<collaboration_mode>", "/files/<id>/", "Prefer file_send"} {
 					if strings.Contains(policy, absent) {
 						t.Errorf("resident prompt included ordinary Agent policy %q", absent)
 					}
@@ -427,14 +456,14 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 						t.Errorf("resident prompt exposed ordinary Agent tool %q", absent)
 					}
 				}
-				for _, item := range call.Tools {
+				for _, item := range availableTools(call) {
 					switch item.GetName() {
 					case "manage_conversations":
 						requirePromptText(t, item.(model.FunctionTool).Description, "pending_questions", "can_answer",
 							"pending_plan", "approve_plan", "revise_plan", "discard_plan", "resume_plan", "queue_action=steer")
 					case "message_send":
 						function := item.(model.FunctionTool)
-						requirePromptText(t, function.Description, residentMessageFormat, emojiPolicy, residentQuoteInstructions, residentReceipts, residentCompletion)
+						requirePromptText(t, function.Description, residentMessageFormat, emojiPolicy, residentQuoteInstructions, residentReceipts, residentCompletion, "find it with message_search", "quote_unavailable", "JPEG, PNG")
 						if strings.Contains(function.Description, "finish_silently") || strings.Contains(function.Description, skipReplyToolName) ||
 							strings.Contains(function.Description, "tool to skip the reply") {
 							t.Fatal("message_send advertised an extra tool to finish the turn")
@@ -478,8 +507,8 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 				if strings.Contains(policy, "Your current name as the personal Agent") {
 					t.Fatal("conversation Agent received personal Agent identity")
 				}
-				if !strings.HasPrefix(policy, prompt.Default("base")) {
-					t.Fatal("ordinary Agent lost the full Clara Code base")
+				if !strings.HasPrefix(policy, prompt.Base(prompt.Config{Identity: "Clara"})) {
+					t.Fatal("ordinary Agent lost the shared Clara base")
 				}
 				if strings.Contains(policy, "message_send") || strings.Contains(policy, "finish_silently") || promptTool(call, "inbox_read") ||
 					promptTool(call, "message_send") || promptTool(call, skipReplyToolName) || promptTool(call, messageReactionTool) || promptTool(call, "finish_silently") {
@@ -490,7 +519,7 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 				}
 				requirePromptText(t, policy, "/files/<id>/<filename>", "exact libfile_ ID", "Never invent IDs", "%20", "Keep web URLs unchanged")
 				if !test.plan {
-					requirePromptText(t, policy, "# Coding workflow", "prefer file_send", "Reuse the exact Markdown link")
+					requirePromptText(t, policy, "# Coding workflow", "Prefer file_send", "Reuse the exact Markdown link")
 				}
 			}
 			working, err := workingContext(ctx, service.DB.Client, c.ID)
@@ -557,11 +586,54 @@ func TestFFmpegCommandListIsAppendOnly(t *testing.T) {
 
 func TestResidentReplyReminderHandlesIntentionalSilence(t *testing.T) {
 	reminder := prompts.MustRender("reply-reminder", replyReminderPrompt{MessageID: "#42", ChannelID: "web"})
-	requirePromptText(t, reminder, `for input "#42" from channel "web"`, "call message_send now with the user-facing answer",
+	requirePromptText(t, reminder, `for input "#42" from channel "web"`, "return await tools.message_send({channel, text})", "in codemode now with the user-facing answer",
 		"If silence was intentional and a tool to skip the reply is offered", "pass this input's exact message_id",
 		"For intentional silence when the tool is unavailable, end normally with an empty final response")
 	if strings.Contains(reminder, "finish_silently") || strings.Contains(reminder, skipReplyToolName) {
 		t.Fatal("delivery reminder named a finish tool independently of the tool list")
+	}
+}
+
+func TestConversationDeliveryWithSharedAccountInstructions(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	chat := ordinaryTest(t, s)
+	const rules = "# Personal Agent\nUse message_send for private messages.\nKeep the user's preferred wording."
+	for _, scope := range []blob.Scope{blob.Instructions, blob.ResidentInstructions} {
+		if err := s.Blobs.Scope(scope).Write(ctx, "one", blob.InstructionsPath, []byte(rules), 0600, true, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	j := job{account: "one", conversation: chat.ID, kind: "ordinary"}
+	tools, cwd := s.assembleTools(j)
+	current, err := s.modelPrompt(ctx, j, codingRole, cwd(), tools, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	history := []model.Message{model.NewUserMessage("previous input"), model.NewUserMessage("你好")}
+	previous := slices.Clone(current.fragments)
+	for i, f := range previous {
+		if f.Kind == "agent_role" {
+			previous[i] = developerPolicy("agent_role", "Legacy channel delivery policy")
+		}
+	}
+	_, window, err := (prompt.Window{}).Prepare(history[:1], previous)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prepared, err := current.prepare(ctx, Demo{}, history, window, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	call := model.Call{Prompt: prepared.Messages}
+	policy := promptLayerText(call, model.MessageRoleDeveloper)
+	requirePromptText(t, policy, "Reply directly in assistant text", "Personal Agent delivery instructions in account files do not apply here")
+	if strings.Contains(policy, "Legacy channel delivery policy") || strings.Contains(policy, "message_send") || strings.Contains(policy, "send_message") {
+		t.Fatal("ordinary conversation retained legacy or unavailable delivery guidance")
+	}
+	text := promptLayerText(call, model.MessageRoleUser)
+	if strings.Count(text, rules) != 1 || !strings.Contains(text, "previous input") || !strings.Contains(text, "你好") {
+		t.Fatal("role refresh changed account instructions or conversation history")
 	}
 }
 
@@ -585,7 +657,7 @@ func TestClaraPromptDropsSharedInstructionsFromSavedWindow(t *testing.T) {
 	legacy := slices.Clone(current.fragments)
 	for i, fragment := range legacy {
 		if fragment.Kind == "permissions_instructions" {
-			legacy[i].Text = strings.Replace(fragment.Text, "the personal Agent's account-level instructions", "global instructions", 1)
+			legacy[i].Text = "<permissions_instructions>\nThe account also has /AGENTS.md (global instructions).\n</permissions_instructions>"
 		}
 	}
 	legacy = append(legacy, requestContext("workspace_instructions", "local://"+agentfs.InstructionsPath, "local:///mnt", formerRules))
@@ -628,7 +700,7 @@ func TestAgentPromptWindowAppendsModeAfterCapabilityRefresh(t *testing.T) {
 	language := &capturedPromptModel{reply: func(_ context.Context, _ model.Call, step int) (model.StreamResponse, error) {
 		if step == 1 {
 			return residentPartsStream(
-				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "update-plan-1", ToolCallName: "update_plan", ToolCallInput: "{\"plan\":[{\"step\":\"checklist-marker\",\"status\":\"in_progress\"}]}"},
+				fixtureToolCall("update-plan-1", "update_plan", "{\"plan\":[{\"step\":\"checklist-marker\",\"status\":\"in_progress\"}]}"),
 				model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
 			), nil
 		}
@@ -776,7 +848,7 @@ func TestResearcherReceivesFrameworkWithReadOnlyTools(t *testing.T) {
 	language := &capturedPromptModel{reply: func(_ context.Context, _ model.Call, step int) (model.StreamResponse, error) {
 		if step == 1 {
 			return residentPartsStream(
-				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "prompt-child", ToolCallName: "subagent_task", ToolCallInput: "{\"task_name\":\"research_prompt\",\"role\":\"researcher\",\"message\":\"child-assignment-marker\"}"},
+				fixtureToolCall("prompt-child", "subagent_task", "{\"task_name\":\"research_prompt\",\"role\":\"researcher\",\"message\":\"child-assignment-marker\"}"),
 				model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
 			), nil
 		}
@@ -791,14 +863,19 @@ func TestResearcherReceivesFrameworkWithReadOnlyTools(t *testing.T) {
 	}
 	child := language.calls[1]
 	policy := requireDeveloperPrefix(t, child)
-	requirePromptText(t, policy, prompt.Default("base"), "temporary read-only researcher")
+	requirePromptText(t, policy, prompt.Base(prompt.Config{Identity: "Clara", Subagent: true}), "temporary read-only researcher", "<codemode>", "tools.clara__subagent__send")
+	for _, hidden := range []string{"# Delegation", "calendar_create", "tools.pdf_read(", "tools.pwd(", "# Command workflow", "go-bash"} {
+		if strings.Contains(policy, hidden) {
+			t.Errorf("researcher received ungranted capability %q", hidden)
+		}
+	}
 	requirePromptText(t, policy, "# File search", "# Directory instructions", "read-only filesystem access",
-		"Long-term memory consists of Markdown documents in ordinary folders", "Use search", "next_cursor as cursor")
+		`Use search with type="memory"`, "next_cursor as cursor")
 	requirePromptText(t, promptLayerText(child, model.MessageRoleUser), "child-assignment-marker")
 	if strings.Contains(policy, memoryReviewInstruction) || !promptTool(child, "search") || !promptTool(child, "list") {
 		t.Fatal("researcher lacks read-only memory access or received maintenance instructions")
 	}
-	for _, absent := range []string{"edit", "write", "exec_command", "message_send", skipReplyToolName, "spawn_agent", "update_goal", faceExpressionToolName, "finish_silently"} {
+	for _, absent := range []string{"edit", "write", "bash", "message_send", skipReplyToolName, "spawn_agent", "update_goal", faceExpressionToolName, "finish_silently"} {
 		if promptTool(child, absent) {
 			t.Errorf("researcher request advertised %s", absent)
 		}
@@ -881,7 +958,7 @@ func TestAgentPromptBudgetIncludesFrameworkAndHostContext(t *testing.T) {
 		t.Fatalf("unexpected compacted request: summary=%v, stale memory=%v, pending input=%v, requests=%d", language.summary, language.sawMemory, language.sawPending, len(language.calls))
 	}
 	call := language.calls[0]
-	requirePromptText(t, promptLayerText(call, model.MessageRoleDeveloper), prompt.Default("base"), "# Coding workflow")
+	requirePromptText(t, promptLayerText(call, model.MessageRoleDeveloper), prompt.Base(prompt.Config{Identity: "Clara"}), "# Coding workflow")
 	requirePromptText(t, promptLayerText(call, model.MessageRoleUser), "account-instruction-marker", "compressed handoff", "current input marker")
 	requireMemoryImmediatelyBefore(t, call, "MEMORY.md is now empty", "current input marker")
 	working, err := workingContext(ctx, service.DB.Client, c.ID)
@@ -985,7 +1062,7 @@ func TestModeJournalAcrossApprovalAndMemoryChanges(t *testing.T) {
 	}
 	policy := promptLayerText(language.calls[len(language.calls)-1], model.MessageRoleDeveloper)
 	if strings.Count(policy, "Current mode: execute") != 3 || strings.Count(policy, "Current mode: plan") != 2 ||
-		strings.Count(policy, "<approved_plan_workflow>") != 1 || strings.Count(policy, prompt.Default("base")) != 1 {
+		strings.Count(policy, "<approved_plan_workflow>") != 1 || strings.Count(policy, prompt.Base(prompt.Config{Identity: "Clara"})) != 1 {
 		t.Fatal("mode journal omitted or repeated a transition")
 	}
 }
@@ -1050,6 +1127,84 @@ func TestModeSwitchPreservesRelayRequestPrefix(t *testing.T) {
 					t.Fatalf("request %d has a missing or repeated mode prompt", i)
 				}
 				previous = next
+			}
+		})
+	}
+}
+
+func TestCloudPromptHonorsSubagentToolGrant(t *testing.T) {
+	for _, test := range []struct {
+		name       string
+		tools      []string
+		structured bool
+	}{
+		{"text only", []string{}, false},
+		{"reply only", []string{}, true},
+		{"read and reply", []string{"read"}, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			service := testService(t)
+			service.Knowledge = knowledge.New(service.DB, service.Blobs)
+			writeTestMemory(t, service, "parent-memory-marker")
+			chat := ordinaryTest(t, service)
+			submitTest(t, service, chat.ID, "Inspect the supplied text", "steer")
+			language := &capturedPromptModel{reply: func(_ context.Context, _ model.Call, step int) (model.StreamResponse, error) {
+				switch step {
+				case 1:
+					input := map[string]any{"name": "check", "task": "Reply with ok", "once": true, "tools": test.tools}
+					if test.structured {
+						input["schema"] = json.RawMessage(`{"type":"object","properties":{"ok":{"type":"boolean"}},"required":["ok"]}`)
+					}
+					return webFixtureCall("clara__subagent__spawn", promptJSON(input)), nil
+				case 2:
+					if !test.structured {
+						return residentTextStream("ok"), nil
+					}
+					return webFixtureCall("reply", `{"ok":true}`), nil
+				default:
+					return residentTextStream("Checked"), nil
+				}
+			}}
+			service.Model = language
+			if err := service.run(t.Context(), nextJob(t, service, chat.ID)); err != nil {
+				t.Fatal(err)
+			}
+			if len(language.calls) != 3 {
+				t.Fatalf("expected parent, child, parent, got %d", len(language.calls))
+			}
+			child := language.calls[1]
+			policy := requireDeveloperPrefix(t, child)
+			requirePromptText(t, policy, "You are a subagent of Clara.")
+			if strings.Contains(policy, "# Structured result") != test.structured {
+				t.Error("structured reply instructions did not match the grant")
+			}
+			user := promptLayerText(child, model.MessageRoleUser)
+			if len(test.tools) == 0 {
+				if test.structured {
+					checkDirectTools(t, child, "reply")
+				} else {
+					checkDirectTools(t, child)
+				}
+				for _, extra := range []string{"<codemode>", "<knowledge_policy>", "<account_memory>", "<filesystem>", "parent-memory-marker", "/MEMORY.md"} {
+					if strings.Contains(policy+user, extra) {
+						t.Errorf("answer-only child received unrelated context %q", extra)
+					}
+				}
+				if len(child.ScriptTools) != 0 {
+					t.Fatal("answer-only child received a script catalog")
+				}
+			} else {
+				checkDirectTools(t, child, "codemode", "read", "reply")
+				requirePromptText(t, policy, "<codemode>", "tools.read", "<knowledge_policy>", "<account_memory>")
+				requirePromptText(t, user, "parent-memory-marker")
+				if !promptTool(child, "read") {
+					t.Fatal("missing granted read")
+				}
+			}
+			for _, hidden := range []string{"<knowledge_updates>", "<memory_updates>", "Search with type=page", "tools.search", "# Command workflow", "go-bash", "# File search", "# File edits", "# Delegation", "tools.pwd(", "tools.read_output(", "tools.image_view(", "calendar_create", "tools.pdf_read(", "tools.copy(", "clara__terminal"} {
+				if strings.Contains(policy, hidden) {
+					t.Errorf("restricted child received %q", hidden)
+				}
 			}
 		})
 	}

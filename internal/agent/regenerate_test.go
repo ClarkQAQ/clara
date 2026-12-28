@@ -243,7 +243,7 @@ func TestRegenerateStoppedAndFailedRunRejectsLaterQueue(t *testing.T) {
 			if terminal == "failed" {
 				err = s.finish(ctx, j, state, "failed", "\u6d4b\u8bd5\u5931\u8d25")
 			} else {
-				err = s.Stop(ctx, "one", c.ID, false)
+				err = s.Stop(ctx, "one", c.ID, true)
 			}
 			if err != nil {
 				t.Fatal(err)

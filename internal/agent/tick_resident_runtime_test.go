@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"clara/ent/cloud/accountpreference"
 	"clara/ent/cloud/channelbinding"
 	"clara/ent/cloud/event"
 	"clara/ent/cloud/message"
@@ -126,12 +127,31 @@ func TestTickResidentKeepsInteractiveQueueAndContextSeparate(t *testing.T) {
 	if turn.turn == claim.input.ID {
 		t.Fatal("the queue promoted the completed Tick")
 	}
-	inputs, err := pendingRunInputs(ctx, s.DB.Client, turn, "")
-	if err != nil || len(inputs) != 2 || inputs[0].Body != foreground || inputs[1].Body != automation {
-		t.Fatalf("interactive inputs were not promoted normally: %+v, %v", inputs, err)
+	if q := queueTest(t, s, chat.ID); len(q.Messages) != 2 || q.Messages[0].Text != foreground || q.Messages[1].Text != legacy {
+		t.Fatalf("interactive queue was promoted prematurely: %+v", q)
 	}
-	if q := queueTest(t, s, chat.ID); len(q.Messages) != 1 || q.Messages[0].Text != legacy {
-		t.Fatalf("legacy input disappeared from the queue: %+v", q.Messages)
+	state, err := s.begin(ctx, turn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inputs, err := s.receive(ctx, turn, state)
+	if err != nil || len(inputs) != 3 {
+		t.Fatalf("interactive inputs: %d %v", len(inputs), err)
+	}
+	for _, text := range []string{foreground, legacy, automation} {
+		found := false
+		for _, input := range inputs {
+			part, ok := model.AsMessagePart[model.TextPart](input.Content[0])
+			if ok && strings.Contains(part.Text, text) {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("missing input %q", text)
+		}
+	}
+	if q := queueTest(t, s, chat.ID); len(q.Messages) != 0 {
+		t.Fatalf("queue after delivery: %+v", q)
 	}
 }
 
@@ -139,11 +159,15 @@ func TestTickResidentHeartbeatToolHints(t *testing.T) {
 	const sourceURL = "https://example.com/heartbeat-release"
 	const sourceText = "The latest release adds a workspace tool."
 	for _, test := range []struct {
-		name   string
-		search bool
-		fetch  bool
-		skip   bool
+		name     string
+		search   bool
+		fetch    bool
+		skip     bool
+		disabled string
 	}{
+		{name: "messages disabled", disabled: "messages"},
+		{name: "context disabled", disabled: "context"},
+		{name: "scripts disabled", disabled: "codemode"},
 		{name: "no web tools"},
 		{name: "search only", search: true},
 		{name: "search and fetch", search: true, fetch: true},
@@ -152,6 +176,12 @@ func TestTickResidentHeartbeatToolHints(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			s, _, _ := testAgentTickOwner(t)
 			ctx := t.Context()
+			if test.disabled != "" {
+				if err := s.DB.AccountPreference.Update().Where(accountpreference.AccountIDEQ("one")).
+					SetComposer([]byte(`{"toolGroups":{"` + test.disabled + `":false}}`)).Exec(ctx); err != nil {
+					t.Fatal(err)
+				}
+			}
 			var searches, fetches atomic.Int32
 			if test.search {
 				upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -205,8 +235,13 @@ func TestTickResidentHeartbeatToolHints(t *testing.T) {
 			}
 			call := language.calls[0]
 			prompt := promptLayerText(call, model.MessageRoleUser)
-			for name, want := range map[string]bool{"web_search": test.search, "web_fetch": test.fetch,
-				"message_search": true, "message_send": true, reportTickToolName: true} {
+			scripts := test.disabled != "codemode"
+			messages := scripts && test.disabled != "messages"
+			for name, want := range map[string]bool{
+				"web_search": test.search, "web_fetch": test.fetch,
+				"message_search": scripts && test.disabled != "context",
+				"message_send":   messages, "manage_tick_subscriptions": messages, reportTickToolName: scripts,
+			} {
 				if gotTool, gotHint := promptTool(call, name), strings.Contains(prompt, name); gotTool != want || gotHint != want {
 					t.Errorf("%s registered = %t, hint rendered = %t, want %t", name, gotTool, gotHint, want)
 				}
@@ -253,7 +288,7 @@ func TestTickResidentHeartbeatUsesNormalMessageSendAndReportsFollow(t *testing.T
 		case 2:
 			input, _ := json.Marshal(SendOutput{Channel: modelChannelReference(binding), Text: body})
 			return residentPartsStream(
-				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "telegram-message-fixture", ToolCallName: "message_send", ToolCallInput: string(input)},
+				fixtureToolCall("telegram-message-fixture", "message_send", string(input)),
 				model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
 			), nil
 		case 3:
@@ -295,17 +330,17 @@ func TestTickResidentUsesCommittedChangesForRunStatus(t *testing.T) {
 	for _, test := range []struct {
 		name, tool, input, output, state, reason, contents string
 	}{
-		{name: "read shell", tool: "exec_command", input: `{"cmd":"cat /mnt/heartbeat.txt"}`, output: "original",
+		{name: "read shell", tool: "bash", input: `{"command":"cat /mnt/heartbeat.txt"}`, output: "original",
 			state: "discarded", reason: "no_update", contents: "original"},
-		{name: "temporary shell file", tool: "exec_command", input: `{"cmd":"printf scratch > /tmp/heartbeat.txt"}`, output: "Exit 0",
+		{name: "temporary shell file", tool: "bash", input: `{"command":"printf scratch > /tmp/heartbeat.txt"}`, output: "Exit 0",
 			state: "discarded", reason: "no_update", contents: "original"},
-		{name: "unchanged durable file", tool: "exec_command", input: `{"cmd":"printf original > /mnt/heartbeat.txt"}`, output: "Exit 0",
+		{name: "unchanged durable file", tool: "bash", input: `{"command":"printf original > /mnt/heartbeat.txt"}`, output: "Exit 0",
 			state: "discarded", reason: "no_update", contents: "original"},
-		{name: "failed shell", tool: "exec_command", input: `{"cmd":"exit 1"}`, output: "Exit 1",
+		{name: "failed shell", tool: "bash", input: `{"command":"exit 1"}`, output: "Exit 1",
 			state: "discarded", reason: "no_update", contents: "original"},
 		{name: "brief expression", tool: faceExpressionToolName, input: `{"expression":"gentle"}`, output: `"emitted"`,
 			state: "discarded", reason: "no_update", contents: "original"},
-		{name: "durable shell write", tool: "exec_command", input: `{"cmd":"printf updated > /mnt/heartbeat.txt"}`, output: "Exit 0",
+		{name: "durable shell write", tool: "bash", input: `{"command":"printf updated > /mnt/heartbeat.txt"}`, output: "Exit 0",
 			state: "committed", reason: "organization_completed", contents: "updated"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -321,7 +356,14 @@ func TestTickResidentUsesCommittedChangesForRunStatus(t *testing.T) {
 				case 1:
 					return webFixtureCall(test.tool, test.input), nil
 				case 2:
-					requirePromptText(t, memoryToolResult(t, call, test.tool), test.output)
+					if test.name == "failed shell" {
+						value, ok := questionTestResults(call)[test.tool+"-fixture"].(model.ToolResultOutputContentError)
+						if !ok || !strings.Contains(value.Error.Error(), test.output) {
+							t.Errorf("failed shell result %+v", value)
+						}
+					} else {
+						requirePromptText(t, memoryToolResult(t, call, test.tool), test.output)
+					}
 					return webFixtureCall(reportTickToolName, `{"summary":"`+summary+`"}`), nil
 				default:
 					return residentTextStream(""), nil
@@ -359,12 +401,11 @@ func TestTickResidentUpdatesAccountMemory(t *testing.T) {
 		switch step {
 		case 1:
 			requireMemoryImmediatelyBefore(t, call, previous, "This is your heartbeat")
-			return webFixtureCall("read", `{"path":"local:///MEMORY.md","anchored":true}`), nil
+			return webFixtureCall("read", `{"path":"local:///MEMORY.md"}`), nil
 		case 2:
 			result := memoryToolResult(t, call, "read")
 			requirePromptText(t, result, previous)
-			header, _, _ := strings.Cut(result, "\n")
-			input := promptJSON(map[string]string{"input": header + "\nPUT 1.=1:\n+" + updated})
+			input := promptJSON(map[string]any{"path": "local:///MEMORY.md", "edits": []map[string]string{{"oldText": previous, "newText": updated}}})
 			return webFixtureCall("edit", input), nil
 		default:
 			return residentTextStream(""), nil

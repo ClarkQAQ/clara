@@ -140,6 +140,9 @@ func ConversationKnowledgeContext(chat *ent.Conversation) (*KnowledgeReference, 
 }
 
 func (s *Service) validateConversationMeta(ctx context.Context, client *ent.Client, chat *ent.Conversation) error {
+	if len(chat.Meta) > 0 && json.Unmarshal(chat.Meta, &groupPreferences{}) != nil {
+		return ErrInvalid
+	}
 	ref, err := ConversationKnowledgeContext(chat)
 	if err != nil || ref == nil {
 		return err

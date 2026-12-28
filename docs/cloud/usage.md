@@ -174,7 +174,7 @@ Available tools depend on the [channels and tier](configuration.md#tool-channels
 
 ### Search the web or use an MCP service
 
-Ask Clara to look something up with `web_search`. When page fetching is enabled, `web_fetch` can read an individual URL. For [MCP](configuration.md#mcp-services), `mcp_search` matches service names, tool names and descriptions. An empty query lists accessible tools. Narrow multiple results with a returned ID. A unique match loads the schema on the next step. Use `read_output` for long results.
+Ask Clara to look something up with `web_search`. When page fetching is enabled, `web_fetch` can read an individual URL. For [MCP](configuration.md#mcp-services), use `return await api()` in Code Mode to find the available server namespaces and `return await api(namespace)` to inspect the tools. The compatibility tool `mcp_search` matches service names, tool names and descriptions. An empty query lists accessible tools. Narrow multiple results with a returned ID. Use `read_output` for long results.
 
 Each agent connects on demand and reuses its session within the run. Plan mode and read-only research use tools the provider marks read-only. The timeline names the service and original tool. Check interrupted calls before retrying. Cloud does not repeat a remote action to retrieve missing output.
 
@@ -196,7 +196,7 @@ With a vision model, `pdf_read` is a separate built-in fallback for PDFs only. I
 
 ## Audio and video in local Bash
 
-The [embedded shell](../../pkg/go-bash/README.md#media-commands) includes [local media commands](configuration.md#local-media-commands) by default. Use a workspace or attachment path. Files under `/mnt` persist. Local `/tmp` lasts for one `exec_command` call. On SSH hosts the commands must be installed remotely.
+The [embedded shell](../../pkg/go-bash/README.md#media-commands) includes [local media commands](configuration.md#local-media-commands) by default. Use a workspace or attachment path. Files under `/mnt` persist. Local `/tmp` lasts for one `bash` call or one live virtual shell. On SSH hosts the commands must be installed remotely.
 
 Inspect a recording, save a thumbnail and extract two minutes of audio for transcription.
 

@@ -129,7 +129,7 @@ func TestFaceExpressionDoesNotBlockRecovery(t *testing.T) {
 			}}
 			language := &capturedPromptModel{reply: func(context.Context, model.Call, int) (model.StreamResponse, error) {
 				return residentPartsStream(
-					model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "lost-face", ToolCallName: faceExpressionToolName, ToolCallInput: `{"expression":"wink"}`},
+					fixtureToolCall("lost-face", faceExpressionToolName, `{"expression":"wink"}`),
 					model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
 				), nil
 			}}
@@ -151,7 +151,17 @@ func TestFaceExpressionDoesNotBlockRecovery(t *testing.T) {
 			if unknown := recovered.recoverPending(); unknown != mixed {
 				t.Fatalf("recovery unknown=%v, mixed=%v", unknown, mixed)
 			}
-			countTest(t, 0, s.DB.Event.Query().Where(event.TurnIDEQ(j.turn), event.KindIn("tool", "tool.call", "tool.result")))
+			// Only the enclosing script is visible. Recovery settles that call
+			// without publishing the transient expression as a separate step.
+			call, err := s.DB.Event.Query().Where(event.TurnIDEQ(j.turn), event.KindIn("tool", "tool.call")).Only(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			input, output, err := s.ToolCallDetails(ctx, "one", chat.ID, call.ID)
+			if err != nil || input.Name != "codemode" || output.Status != "interrupted" {
+				t.Fatalf("unexpected recovered script: %+v %+v %v", input, output, err)
+			}
+			countTest(t, 1, s.DB.Event.Query().Where(event.TurnIDEQ(j.turn), event.KindEQ("tool.result")))
 		})
 	}
 }

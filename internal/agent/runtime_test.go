@@ -207,11 +207,10 @@ func (m *residentReplyModel) Stream(_ context.Context, call model.Call) (model.S
 	if reminder != m.wantReminder {
 		m.t.Fatalf("reminder=%v, want %v", reminder, m.wantReminder)
 	}
-	if !strings.Contains(string(raw), "Every answer, acknowledgement") {
-		m.t.Fatal("missing communication instructions")
-	}
+	requirePromptText(m.t, promptLayerText(call, model.MessageRoleDeveloper),
+		"Only messages sent with message_send reach the user", "return await tools.message_send({channel, text})")
 	found := false
-	for _, info := range call.Tools {
+	for _, info := range availableTools(call) {
 		if info.GetName() == "finish_silently" {
 			m.t.Fatal("retired finish tool was exposed to the model")
 		}
@@ -240,7 +239,7 @@ func (m *residentReplyModel) Stream(_ context.Context, call model.Call) (model.S
 				return nil, err
 			}
 			return residentPartsStream(
-				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "react", ToolCallName: messageReactionTool, ToolCallInput: string(input)},
+				fixtureToolCall("react", messageReactionTool, string(input)),
 				model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
 			), nil
 		}
@@ -248,7 +247,7 @@ func (m *residentReplyModel) Stream(_ context.Context, call model.Call) (model.S
 	default:
 		input, _ := json.Marshal(SendOutput{Channel: step, Text: fmt.Sprintf("visible answer %d", m.calls)})
 		return residentPartsStream(
-			model.StreamPart{Type: model.StreamPartTypeToolCall, ID: fmt.Sprintf("send-%d", m.calls), ToolCallName: "message_send", ToolCallInput: string(input)},
+			fixtureToolCall(fmt.Sprintf("send-%d", m.calls), "message_send", string(input)),
 			model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
 		), nil
 	}
@@ -315,7 +314,7 @@ func TestResidentReplyCorrection(t *testing.T) {
 				t.Fatalf("multiple sends were not preserved in order: %v", messages)
 			}
 			if slices.Contains(test.script, "react") {
-				receipt, err := readMessageReactionCall(ctx, s.DB.Client, j.turn, "react")
+				receipt, err := readMessageReactionCall(ctx, s.DB.Client, j.turn, "react/c1")
 				if err != nil || receipt.MessageID != incoming.MessageID || receipt.Emoji != "👍" {
 					t.Fatalf("reaction was not saved: %v, %v", receipt, err)
 				}
@@ -369,7 +368,7 @@ func TestResidentExternalQuotedReplyFinishesNormally(t *testing.T) {
 					t.Fatal(err)
 				}
 				return residentPartsStream(
-					model.StreamPart{Type: model.StreamPartTypeToolCall, ID: callID, ToolCallName: "message_send", ToolCallInput: string(input)},
+					fixtureToolCall(callID, "message_send", string(input)),
 					model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
 				), nil
 			}

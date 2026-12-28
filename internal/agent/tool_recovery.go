@@ -90,6 +90,9 @@ func (state *checkpoint) saveToolResult(result model.ToolResultPart) {
 }
 
 func localTaskTool(name string) bool {
+	if tool.SubagentTool(name) {
+		return true
+	}
 	switch name {
 	case "spawn_agent", "subagent_task", "send_message", "followup_task", "wait_agent", "list_agents", "close_agent", "interrupt_agent":
 		return true
@@ -146,6 +149,9 @@ func (state *checkpoint) recoverPending() bool {
 					continue
 				}
 				seen[call.ToolCallID] = true
+				if call.ToolName == "codemode" && len(state.Script) > 0 && state.savedToolResult(call.ToolCallID).Output == nil {
+					continue
+				}
 				hasLocalCalls = true
 				result, uncertain := state.interruptedToolResult(call)
 				if call.ToolName == "message_send" {
@@ -166,7 +172,14 @@ func (state *checkpoint) recoverPending() bool {
 			state.History = append(state.History, results)
 		}
 	}
+	var confirmed map[string]core.ScriptReceipt
+	if len(state.Script) > 0 && len(state.Effects) > 0 {
+		confirmed = core.SavedScriptReceipts(state.Script)
+	}
 	for id, effect := range state.Effects {
+		if _, ok := confirmed[id]; ok {
+			continue
+		}
 		if effect && !seen[id] && !providerCalls[id] && state.savedToolResult(id).Output == nil {
 			unknown = true
 		}
@@ -236,6 +249,7 @@ func (s *Service) finishStoppedTurn(ctx context.Context, tx *ent.Tx, j job, curr
 		return err
 	}
 	previous := *state
+	state.Script = nil
 	status, detail := string(run.StateStopped), ""
 	if state.recoverPending() {
 		status, detail = string(run.StateInterrupted), storedStatus("operation_outcome_unknown", "The outcome of an operation is unknown. Verify it before confirming to continue.")

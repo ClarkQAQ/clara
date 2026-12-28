@@ -45,12 +45,12 @@ func TestContextUsageLatestFinishedRun(t *testing.T) {
 				switch step {
 				case 1:
 					return residentPartsStream(
-						model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "cwd", ToolCallName: "pwd", ToolCallInput: "{}"},
+						fixtureToolCall("cwd", "pwd", "{}"),
 						model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls, Usage: model.Usage{InputTokens: 10, OutputTokens: 2, TotalTokens: 17, CacheReadTokens: 5, CacheReadReported: true}},
 					), nil
 				case 2:
 					return residentPartsStream(
-						model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "cwd-again", ToolCallName: "pwd", ToolCallInput: "{}"},
+						fixtureToolCall("cwd-again", "pwd", "{}"),
 						model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls, Usage: model.Usage{InputTokens: 5, OutputTokens: 1, CacheReadReported: true}},
 					), nil
 				case 3:

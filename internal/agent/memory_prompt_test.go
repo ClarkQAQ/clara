@@ -50,7 +50,7 @@ func TestImportantMemoryOnlyChangesAtInputBoundaries(t *testing.T) {
 		if step == 1 {
 			writeTestMemory(t, s, "remember-second")
 			return residentPartsStream(
-				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "memory-test-plan", ToolCallName: "update_plan", ToolCallInput: `{"plan":[{"step":"look around","status":"in_progress"}]}`},
+				fixtureToolCall("memory-test-plan", "update_plan", `{"plan":[{"step":"look around","status":"in_progress"}]}`),
 				model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
 			), nil
 		}
@@ -357,7 +357,7 @@ func TestMemoryMaintenanceThroughFileTools(t *testing.T) {
 			t.Fatal(err)
 		}
 		return residentPartsStream(
-			model.StreamPart{Type: model.StreamPartTypeToolCall, ID: name + "-fixture", ToolCallName: name, ToolCallInput: string(input)},
+			fixtureToolCall(name+"-fixture", name, string(input)),
 			model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
 		)
 	}
@@ -390,12 +390,11 @@ func TestMemoryMaintenanceThroughFileTools(t *testing.T) {
 			return toolCall("search", map[string]any{"query": "Orion", "type": "memory"})
 		case 2:
 			requirePromptText(t, memoryToolResult(t, call, "search"), "local:///mnt/orion.md")
-			return toolCall("read", map[string]any{"path": "local:///mnt/orion.md", "anchored": true})
+			return toolCall("read", map[string]any{"path": "local:///mnt/orion.md"})
 		case 3:
 			result := memoryToolResult(t, call, "read")
-			requirePromptText(t, result, "5:Orion \u6bcf\u5468\u4e00\u5907\u4efd")
-			header, _, _ := strings.Cut(result, "\n")
-			return toolCall("edit", map[string]any{"input": header + "\nPUT 5.=5:\n+Orion \u6bcf\u5468\u56db\u5907\u4efd"})
+			requirePromptText(t, result, "Orion \u6bcf\u5468\u4e00\u5907\u4efd")
+			return toolCall("edit", map[string]any{"path": "local:///mnt/orion.md", "edits": []map[string]string{{"oldText": "Orion \u6bcf\u5468\u4e00\u5907\u4efd", "newText": "Orion \u6bcf\u5468\u56db\u5907\u4efd"}}})
 		default:
 			return residentTextStream("\u5df2\u66f4\u6b63\u5907\u4efd\u65e5\u3002")
 		}

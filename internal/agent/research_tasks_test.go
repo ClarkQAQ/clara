@@ -41,8 +41,7 @@ func TestStopWaitsForResearchTaskAlreadyClosing(t *testing.T) {
 		}
 		if len(questionTestResults(call)) == 0 {
 			return residentPartsStream(
-				model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "launch", ToolCallName: "spawn_agent",
-					ToolCallInput: `{"task_name":"controlled_child","role":"researcher","message":"controlled child investigation"}`},
+				fixtureToolCall("launch", "spawn_agent", `{"task_name":"controlled_child","role":"researcher","message":"controlled child investigation"}`),
 				model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
 			), nil
 		}

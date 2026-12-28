@@ -266,7 +266,7 @@ func (s *Service) execute(ctx context.Context, j job, stream func(context.Contex
 			if state.DeviceUnknown {
 				return s.finish(ctx, j, state, "interrupted", desktopUnknownStatus())
 			}
-			if unknown {
+			if unknown || errors.Is(err, core.ErrScriptInterrupted) {
 				return s.finish(ctx, j, state, "interrupted", storedStatus("execution_interrupted", "The outcome of an operation is unknown. Verify it before sending a new message."))
 			}
 			if errors.Is(err, ErrPersonalAgent) {
@@ -940,6 +940,7 @@ func appendRunTools(j job, tools []tool.Tool, language model.LanguageModel, view
 	if j.researchCleanup != nil {
 		closeAgent = j.researchCleanup.closeAgent(tasks)
 	}
+	tools = append(tools, tool.SubagentTools(tasks, true)...)
 	return append(tools, tool.SpawnAgent(tasks), tool.RunTask(tasks), tool.SendMessage(tasks), tool.FollowupTask(tasks),
 		tool.WaitAgent(tasks), tool.ListAgents(tasks), closeAgent, tool.InterruptAgent(tasks))
 }
@@ -1036,8 +1037,14 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 		if !imageViews.limits.supported {
 			names = append(names, imageViewToolName)
 		}
-		names = append(names, j.mcp.allowed(role)...)
 		names = append(names, pdfInfoToolName, pdfPageToolName, "send_message")
+		for _, t := range tool.SubagentTools(nil, false) {
+			names = append(names, t.Info().Name)
+		}
+		defaultRole := generalRole
+		if j.kind != "ordinary" {
+			defaultRole = researcherRole
+		}
 		manager := tool.NewTaskManager(func(ctx context.Context, spec tool.TaskSpec, scope *tool.TaskScope) (tool.TaskSetup, error) {
 			childRole := agentRole(spec.Role)
 			if !childRole.subagent() || (childRole == generalRole && j.kind != "ordinary") || spec.ResumeSessionID != "" {
@@ -1053,11 +1060,29 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			}
 			var taskTools []tool.Tool
 			var childWorkspace agentfs.Files
+			childCwd := cwd()
+			if loc := spec.Location; loc != nil {
+				if loc.Folder == "" {
+					return tool.TaskSetup{}, errors.New("location requires a folder")
+				}
+				target, err := agentfs.ResolveWorkspace(loc.Folder, childCwd, workspaceRoot(j.project))
+				if err != nil {
+					return tool.TaskSetup{}, err
+				}
+				if loc.Machine != "" && loc.Machine != target.Alias && loc.Machine != target.Scheme {
+					return tool.TaskSetup{}, errors.New("select a workspace folder on the requested machine")
+				}
+				childCwd = target.String()
+			}
 			if j.inPlanMode() || childRole == generalRole || childRole == verifierRole {
-				childWorkspace, taskTools = s.shellWorkspace(j, cwd(), false)
+				childWorkspace, taskTools = s.shellWorkspace(j, childCwd, false)
+				taskTools = append(taskTools, terminals.Tools()...)
 			} else {
+				if spec.Location == nil {
+					childCwd = agentfs.DefaultCwd
+				}
 				childWorkspace = agentfs.Files{Store: s.Blobs, Devices: s.Devices, Account: j.account, LocalRoot: workspaceRoot(j.project),
-					CwdSource: func() string { return agentfs.DefaultCwd }, WorkspaceOptions: s.workspaceOptions(j)}
+					CwdSource: func() string { return childCwd }, WorkspaceOptions: s.workspaceOptions(j)}
 			}
 			if childRole == generalRole && !j.inPlanMode() {
 				childJob := j
@@ -1070,6 +1095,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			childImages := newImageViewSession(childWorkspace, s.ImageReferenceSecrets, j.conversation, id.New("image"), childLimits)
 			if childRole != verifierRole && childRole != pdfRole {
 				taskTools = append(taskTools, tool.SendMessage(scope))
+				taskTools = append(taskTools, tool.SubagentTools(scope, false)...)
 			}
 			var privateTools []string
 			if childRole == pdfRole {
@@ -1134,7 +1160,8 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 					inputs[i].At = saved.At
 					frozen = inputs[i].Fragments
 				}
-				childPrompt, err := s.modelPrompt(ctx, j, childRole, childWorkspace.CwdSource(), j.mcp.loaded(taskTools, history, childRole), nil, frozen)
+				available := scope.PromptTools(j.mcp.loaded(taskTools, history, childRole))
+				childPrompt, err := s.modelPrompt(ctx, j, childRole, childWorkspace.CwdSource(), available, scope, frozen)
 				if err != nil {
 					return ctx, core.PrepareStepResult{}, err
 				}
@@ -1157,7 +1184,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				result, err := childPrompt.prepare(ctx, childLanguage, history, window, false)
 				return agentfs.WithTimezone(relay.WithModelCall(ctx), childPrompt.timezone), result, err
 			}
-			return tool.TaskSetup{ModelName: childLanguage.Model(), RuntimeMode: j.runtimeMode, Effort: childEffort, Model: childModel, Tools: taskTools, DynamicToolNames: j.mcp.allowed(childRole), MaxRetries: new(modelRetryLimit),
+			return tool.TaskSetup{Provider: childLanguage.Provider(), ModelName: childLanguage.Model(), RuntimeMode: j.runtimeMode, Effort: childEffort, Model: childModel, Tools: taskTools, MaxRetries: new(modelRetryLimit),
 				OnRetry: func(ctx context.Context, err *core.ProviderError, delay time.Duration) {
 					retryAttempt++
 					waitingToRetry = true
@@ -1167,7 +1194,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				},
 				PrepareStep: prepareChild, CaptureInput: captureChild}, nil
 		}, limits.TaskConcurrency, 1)
-		tasks = manager.Scope(ctx, j.turn, tool.ScopeOptions{AllowedTools: names, ResolveSource: conversationSource(s.DB.Client, j.conversation), History: func() []model.Message {
+		tasks = manager.Scope(ctx, j.turn, tool.ScopeOptions{DefaultRole: string(defaultRole), AllowedTools: names, ResolveSource: conversationSource(s.DB.Client, j.conversation), History: func() []model.Message {
 			return slices.Clone(redactImageCalls(state.History))
 		},
 			OnJoin: func(active bool) {
@@ -1258,6 +1285,10 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 	}
 	engine := core.NewAgent(runModel{LanguageModel: language, start: startAttempt}, core.WithTools(tools...))
 	call := core.AgentStreamCall{
+		CodeMode: &core.CodeMode{Subagents: tasks, Recover: s.recoverSubagent(j), Pending: state.Script, Save: func(_ context.Context, raw json.RawMessage) error {
+			state.Script = raw
+			return s.save(ctx, j, state)
+		}},
 		ProviderOptions: options,
 		Messages:        state.History,
 		Steer:           drain,
@@ -1645,6 +1676,9 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			}
 			saved := model.ToolResultPart{ToolCallID: result.ToolCallID, Output: result.Result, ClientMetadata: result.ClientMetadata}
 			state.saveToolResult(saved)
+			if result.ToolName == "codemode" {
+				state.Script = nil
+			}
 			if desktops.Failure().Reason == device.DesktopOutcomeUnknown {
 				return s.recordDesktopInterruption(ctx, j, state, sequenceFor(result.ToolCallID), result, stepUsage)
 			}
