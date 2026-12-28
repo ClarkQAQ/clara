@@ -416,6 +416,7 @@ func (a *app) install(result operationResult) error {
 	a.activity.retry = nil
 	if result.plan == "" {
 		a.setDraft(result.draft, result.attachments)
+		a.restoreReturnedInputs()
 	}
 	meta := a.conv.Store.Meta()
 	a.syncPlanMode(meta)
@@ -642,7 +643,7 @@ func watch(ctx context.Context, conversation *core.Session, store *session.Store
 			}
 			send(update)
 			return
-		case "text_start", "text_delta", "text_end", "reasoning_delta", "reasoning_end", "tool.activity", "tool.result", "step.completed", session.ChecklistKind, "team", "runtime", "model.started", "model.responding", "model.retry", "model.stream_reset", "model.error", session.ContextCompactedKind, session.GoalUpdatedKind:
+		case "input.delivered", "text_start", "text_delta", "text_end", "reasoning_delta", "reasoning_end", "tool.activity", "tool.result", "step.completed", session.ChecklistKind, "team", "runtime", "model.started", "model.responding", "model.retry", "model.stream_reset", "model.error", session.ContextCompactedKind, session.GoalUpdatedKind:
 			if !send(runEvent{event: event}) {
 				return
 			}
@@ -678,6 +679,7 @@ func (a *app) onRunEvent(update runEvent) {
 		a.activity.retry = nil
 		a.stopRun()
 		a.events, a.stopRun, a.run = nil, nil, nil
+		a.restoreReturnedInputs()
 		a.runHasPlan, a.runPlanning = false, false
 		var completion string
 		for ; a.loadedTurns < a.conv.Store.TurnCount(); a.loadedTurns++ {
@@ -749,6 +751,8 @@ func (a *app) onRunEvent(update runEvent) {
 	event := update.event
 	planning := a.runPlanning
 	switch event.Kind {
+	case "input.delivered":
+		a.showDeliveredInputs(event)
 	case "model.responding":
 		a.activity.retry = nil
 	case "model.started":
@@ -1019,6 +1023,7 @@ func (a *app) pane() layout {
 	if summary := a.backgroundSummary(); summary != "" && !hasActivity {
 		lines = append(lines, p.style(dim, truncate("  "+summary, p.width)), "")
 	}
+	lines = append(lines, a.queueRows()...)
 	maxRows := max(0, height-len(input.rows)-len(footer))
 	if len(lines) > maxRows {
 		lines = lines[len(lines)-maxRows:]

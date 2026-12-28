@@ -195,6 +195,10 @@ func (a *app) submit(line string) bool {
 		a.pausePlan()
 		return false
 	}
+	if command == "/queue" || command == "/withdraw" || command == "/edit-queued" {
+		a.queueCommand(command, arg)
+		return false
+	}
 	if command == "/follow" {
 		if arg == "" && len(a.attachments) == 0 {
 			a.notice(errors.New("usage: /follow TEXT or attach an image"))
@@ -382,11 +386,6 @@ func (a *app) steer(text string, follow bool) {
 		a.notice(err)
 		return
 	}
-	if !a.runPlanning {
-		a.flushStream()
-	}
-	a.view.message("user", text)
-	a.replayAttachments(a.attachments)
 	a.attachments = nil
 	if err != nil {
 		a.notice(fmt.Errorf("input accepted, but saving its display record failed: %w", err))

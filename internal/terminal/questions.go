@@ -330,7 +330,18 @@ func (a *app) syncQuestions(reopen, display bool) {
 	if a.questionForms == nil {
 		a.questionForms = map[string]*questionForm{}
 	}
+	queued := map[string]bool{}
+	if a.conv.Session != nil {
+		for _, item := range a.conv.Session.InputQueue().Pending {
+			if meta := item.Message.Metadata; meta != nil {
+				queued[meta.QuestionID] = true
+			}
+		}
+	}
 	for _, pending := range a.conv.Store.PendingQuestions() {
+		if queued[pending.ID] {
+			continue
+		}
 		if pending.Sync && a.run != nil {
 			continue
 		}
@@ -369,10 +380,6 @@ func (a *app) submitQuestions(form *questionForm) {
 			if errors.Is(err, errs.ErrConflict) {
 				a.retryAnswer = form
 				return
-			}
-			if err == nil {
-				a.flushStream()
-				a.view.message("user", replies.Display())
 			}
 		} else {
 			tracked := pending.PlanID != ""

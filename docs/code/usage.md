@@ -42,6 +42,8 @@ Type `/` to browse commands. Move with ↑ and ↓, complete with Tab and confir
 | Browse execution checklist updates | `/checklist` |
 | Pause, resume, or discard a plan | `/pause`, `/continue`, or `/discard-plan` |
 | Queue follow-up instructions | `/follow TEXT` |
+| Show pending messages and select one to edit | `/queue` |
+| Return a pending message to the editor | `/withdraw NUMBER` or `/edit-queued NUMBER` |
 | View connections or manage skills | `/mcp` or `/skills` |
 | Show help or exit | `/help`, `/exit`, or `/quit` |
 

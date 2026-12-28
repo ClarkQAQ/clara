@@ -133,6 +133,16 @@ func (a *app) handlePicker(input key) bool {
 	case "enter":
 		selected := p.items[p.selected]
 		switch p.kind {
+		case "queue":
+			a.picker = nil
+			queue := a.conv.Session.InputQueue()
+			for _, item := range queue.Pending {
+				if item.ID == selected.id {
+					a.restoreInput(item, queue.Version)
+					return false
+				}
+			}
+			a.hint = "Message already delivered or withdrawn"
 		case planPicker:
 			a.selectPlanAction(selected.id, p.preview)
 		case "search":

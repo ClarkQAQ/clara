@@ -20,7 +20,7 @@ func TestQuotedQuestionGroupPTY(t *testing.T) {
 		w.Header().Set("Content-Type", "text/event-stream")
 		switch calls.Add(1) {
 		case 1:
-			fmt.Fprint(w, "data: "+`{"id":"question","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"ask","type":"function","function":{"name":"request_user_input","arguments":"{\"questions\":[{\"id\":\"a\",\"question\":\"Pick a color\",\"options\":[\"Blue\",\"Green\"]},{\"id\":\"b\",\"text\":\"Pick a shape\"},{\"id\":\"c\",\"text\":\"Why?\"}]}"}}]},"finish_reason":null}]}`+"\n\n")
+			fmt.Fprint(w, "data: "+`{"id":"question","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"ask","type":"function","function":{"name":"codemode","arguments":"{\"code\":\"return await tools.request_user_input({\\\"questions\\\":[{\\\"id\\\":\\\"a\\\",\\\"question\\\":\\\"Pick a color\\\",\\\"options\\\":[\\\"Blue\\\",\\\"Green\\\"]},{\\\"id\\\":\\\"b\\\",\\\"text\\\":\\\"Pick a shape\\\"},{\\\"id\\\":\\\"c\\\",\\\"text\\\":\\\"Why?\\\"}]})\"}"}}]},"finish_reason":null}]}`+"\n\n")
 			fmt.Fprint(w, "data: "+`{"id":"question","choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}`+"\n\n")
 		default:
 			var request struct {
