@@ -14,9 +14,9 @@ Each scheduler starts its own runs. The two agents share the account's models, f
 
 In ordinary chats, `channel` identifies the source of a message. The conversation agent replies in assistant text. Its `send_message` tool coordinates agent tasks using `target` and `message`. Only the personal agent can use `message_send` for delivery to a channel. Naming a tool in either custom instructions file does not grant access to it.
 
-## Tool group preferences
+## Tools and execution details
 
-Set [tool groups](../code/tool-groups.md) under **Settings → Personalization** for the current account. Use the conversation options to override a group or restore inheritance. The settings apply to model requests, including resumed work and child tasks. A global preference is stored in `composer.toolGroups`. For a single chat, send `metaPatch: {"toolGroups":{"terminal":false}}` to `UpdateConversation`. Send `null` instead of `false` to remove that override. Existing chats with no preference inherit all groups.
+Cloud enables all [tool groups](../code/tool-groups.md) available to the current role and task. This also applies to resumed work and child tasks. Older account and conversation settings that disabled groups have no effect.
 
 Under **Settings → Personalization**, **Expand execution while running** controls whether the active group opens automatically in ordinary chats. The optional `appearance.expandExecution` defaults to false. Theme imports and appearance resets preserve this preference. Finished groups start collapsed. Manual choices apply to the selected group or step. The personal chat hides execution groups regardless of this preference.
 

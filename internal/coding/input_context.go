@@ -43,7 +43,7 @@ func (c *Conversation) requestTools(ctx context.Context, registered []modelapi.A
 			return authorizeReadOnlyTask(ctx, item.Info(), modelapi.ToolCall{}) != nil
 		})
 	}
-	return options.groups.Filter(options.task.PromptTools(c.configureTools(items, profile)))
+	return options.task.PromptTools(c.configureTools(items, profile))
 }
 
 type requestPolicy struct {
@@ -77,7 +77,7 @@ For external_agents only, call tools.spawn_agent({task_name,role,message}) witho
 Inspect staged, unstaged and untracked files with tools.review_changes({kind}). Follow offsets. Use read for untracked text.`
 	}
 	config := prompt.Config{Mode: mode, Role: role, Subagent: !foreground, Approved: options.tracked != nil,
-		ToolGroups: options.groups, Tools: items, Overrides: overrides, Parameters: &prompt.Parameters{Paths: "relative to cwd or native absolute paths"}}
+		Tools: items, Overrides: overrides, Parameters: &prompt.Parameters{Paths: "relative to cwd or native absolute paths"}}
 	if options.runtime != nil {
 		config.RuntimeMode = options.runtime.Mode
 	}
@@ -168,12 +168,6 @@ func (c *Conversation) captureInput(mode prompt.Mode, role string, model modelap
 			selected = prompt.Plan
 		}
 		readOnly := readOnlyRole(role) && (foreground || selected != prompt.Plan)
-		options := options
-		groups, err := c.effectiveGroups(role)
-		if err != nil {
-			return nil, err
-		}
-		options.groups = groups
 		items := c.requestTools(ctx, registered, foreground, readOnly, profileOf(model), options)
 		policy := c.requestPolicy(selected, role, items, foreground, readOnly, options)
 		fragments, err := c.inputFragments(ctx, policy, options)

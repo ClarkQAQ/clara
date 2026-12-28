@@ -1,37 +1,9 @@
 package core
 
-import (
-	"context"
-	"maps"
-	"strings"
-)
-
-type groupKey struct{}
-
-// RequestToolGroups returns the choices captured when the model received its tools.
-func RequestToolGroups(ctx context.Context) ToolGroups {
-	groups, _ := ctx.Value(groupKey{}).(ToolGroups)
-	return groups
-}
-
-// ToolGroups contains explicit choices only. Missing groups are enabled.
-// A nil overlay inherits every choice, including the default for new groups.
-type ToolGroups map[string]bool
-
-func (g ToolGroups) Enabled(group string) bool {
-	enabled, found := g[group]
-	return !found || enabled
-}
-
-func (g ToolGroups) With(overrides ToolGroups) ToolGroups {
-	out := make(ToolGroups, len(g)+len(overrides))
-	maps.Copy(out, g)
-	maps.Copy(out, overrides)
-	return out
-}
+import "strings"
 
 // ToolGroup identifies a capability independent of the host's script spelling.
-// Internal result channels are not user-selectable capabilities.
+// Internal result channels have no discovery group.
 func ToolGroup(name string) string {
 	if rest, ok := strings.CutPrefix(name, "clara__"); ok {
 		if group, _, found := strings.Cut(rest, "__"); found {
@@ -89,46 +61,4 @@ func ToolGroup(name string) string {
 	default:
 		return "custom"
 	}
-}
-
-func (g ToolGroups) Allows(name string) bool {
-	group := ToolGroup(name)
-	return group == "" || g.Enabled(group) && (g.Enabled("codemode") || ScriptNamespace(name) == "" || name == "handoff")
-}
-
-// Filter retains the role's own tools only. A script-only tool never becomes
-// a direct provider tool when code mode is switched off.
-func (g ToolGroups) Filter(items []AgentTool) []AgentTool {
-	out := make([]AgentTool, 0, len(items))
-	for _, item := range items {
-		if item != nil && g.Allows(item.Info().Name) {
-			out = append(out, item)
-		}
-	}
-	return out
-}
-
-// Restrict applies a narrower runtime grant without widening an explicit denial.
-func (g ToolGroups) Restrict(other ToolGroups) ToolGroups {
-	if len(other) == 0 {
-		return g
-	}
-	out := g.With(nil)
-	for group, on := range other {
-		out[group] = g.Enabled(group) && on
-	}
-	return out
-}
-
-func directTools(items []AgentTool, disableHandoff bool) []AgentTool {
-	var tools []AgentTool
-	for _, item := range items {
-		if ScriptNamespace(item.Info().Name) == "" {
-			tools = append(tools, item)
-		}
-	}
-	if !disableHandoff && CodeModeAvailable(tools) {
-		tools = append(tools, handoffTool())
-	}
-	return filterAgentTools(tools, nil, false)
 }

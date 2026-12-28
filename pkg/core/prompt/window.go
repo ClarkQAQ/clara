@@ -22,7 +22,6 @@ type Window struct {
 	Fingerprint  string
 	// RequestSignature identifies the model, base instructions and tools used for this request.
 	RequestSignature string `json:",omitempty"`
-	DisabledGroups   string `json:",omitempty"`
 	// CompactedTokens records the estimated footprint of a newly replaced history.
 	CompactedTokens *int64     `json:",omitempty"`
 	Snapshot        []Fragment `json:",omitempty"`
@@ -51,18 +50,26 @@ func key(fragment Fragment) fragmentKey {
 }
 
 func LoadWindow(raw json.RawMessage) (Window, error) {
-	var window Window
 	if len(raw) == 0 || string(raw) == "null" {
-		return window, nil
+		return Window{}, nil
 	}
 	if len(raw) > core.MaxContextStateBytes {
-		return window, errors.New("context window checkpoint exceeds limit")
+		return Window{}, errors.New("context window checkpoint exceeds limit")
 	}
-	if err := json.Unmarshal(raw, &window); err != nil {
+	var saved struct {
+		Window
+		DisabledGroups string
+	}
+	if err := json.Unmarshal(raw, &saved); err != nil {
 		return Window{}, fmt.Errorf("invalid context window checkpoint: %w", err)
 	}
+	window := saved.Window
 	if err := window.validate(); err != nil {
 		return Window{}, err
+	}
+	// Rebuild guidance generated under the retired tool preferences.
+	if saved.DisabledGroups != "" {
+		window = window.Without(toolPolicy)
 	}
 	if bytes.Contains(raw, []byte("ultra")) || bytes.Contains(raw, []byte(previousSwarmEffort)) {
 		window = window.transform(func(f Fragment) (Fragment, bool) {
@@ -125,7 +132,7 @@ func (w Window) PrepareWithBase(history []model.Message, current []Fragment, bas
 
 // PrepareInputs replays previously committed changes verbatim. Only new
 // boundaries participate in ordering, even when two updates share an anchor.
-func (w Window) PrepareInputs(history []model.Message, current []Fragment, base string, inputs []InputSnapshot, settings ...core.ToolGroups) ([]model.Message, Window, error) {
+func (w Window) PrepareInputs(history []model.Message, current []Fragment, base string, inputs []InputSnapshot) ([]model.Message, Window, error) {
 	if w.Version != 0 {
 		if err := w.validate(); err != nil {
 			return nil, w, err
@@ -133,9 +140,6 @@ func (w Window) PrepareInputs(history []model.Message, current []Fragment, base 
 		if !w.Matches(history) {
 			w = Window{}
 		}
-	}
-	if len(settings) > 0 {
-		w, inputs = w.refreshGroups(settings[0], current, inputs)
 	}
 	refresh := slices.ContainsFunc(current, generatedPolicy) && !slices.ContainsFunc(current, obsoletePolicy)
 	if refresh && slices.ContainsFunc(w.Snapshot, obsoletePolicy) {
@@ -145,7 +149,7 @@ func (w Window) PrepareInputs(history []model.Message, current []Fragment, base 
 	if codeMode {
 		w = w.upgradeToolGuidance()
 	}
-	inputs = upgradeToolInputs(inputs, refresh, codeMode)
+	inputs = upgradeToolInputs(inputs, current, refresh, codeMode)
 	w = w.resolveLive(current)
 	w.CompactedTokens = nil
 	loaded := make(map[fragmentKey]Fragment)

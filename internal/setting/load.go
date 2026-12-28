@@ -111,6 +111,7 @@ func loadWith(ctx context.Context, o LoadOptions, home string, initial map[strin
 		if _, exists := layer["context_bytes"]; exists {
 			return Config{}, fmt.Errorf("configuration %s: context_bytes was removed; use auto_compact_context_percent and model context_window", path)
 		}
+		delete(layer, "disabled_tool_groups")
 		if path == paths[0] {
 			id, _ := layer["model_provider"].(string)
 			providers, _ := layer["model_providers"].(map[string]any)

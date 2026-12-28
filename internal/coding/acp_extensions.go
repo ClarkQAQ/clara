@@ -40,12 +40,6 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 		return nil, acp.NewInvalidParams("invalid extension request")
 	}
 	switch strings.TrimPrefix(method, wire.Prefix) {
-	case "session/tool_groups":
-		value, ok := live.Load(req.SessionID)
-		if !ok {
-			return nil, acpSessionNotFound()
-		}
-		return value.(*acpConversation).chat.ToolGroups(ctx, req.ToolGroup)
 	case "session/terminal":
 		value, ok := live.Load(req.SessionID)
 		if !ok {

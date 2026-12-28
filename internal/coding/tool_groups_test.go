@@ -1,72 +1,44 @@
 package coding
 
 import (
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
 	session "clara/internal/store/code"
-	"clara/pkg/appwire"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 )
 
-func TestCodeToolGroupInheritance(t *testing.T) {
-	var requests []model.Call
+func TestCodeIgnoresLegacyToolGroups(t *testing.T) {
+	var request model.Call
 	c, host := testHost(t, t.TempDir(), fixtureModel{reply: func(call model.Call) (*model.Response, error) {
-		requests = append(requests, call)
+		request = call
 		return demoText("Done"), nil
 	}})
-	check := func(scope string, enabled *bool, want bool) {
-		t.Helper()
-		var change *appwire.ToolGroupChange
-		if scope != "" {
-			change = &appwire.ToolGroupChange{Scope: scope, Name: "terminal", Enabled: enabled}
-		}
-		view, err := c.ToolGroups(t.Context(), change)
-		if err != nil || view.Effective["terminal"] != want {
-			t.Fatal(view, err)
-		}
-		finish(t, c, prompt.Execute, "inspect")
-		call := requests[len(requests)-1]
-		terminal := slices.ContainsFunc(call.ScriptTools, func(t model.Tool) bool { return t.GetName() == "clara__terminal__open" })
-		if terminal != want || strings.Contains(contextText(call.Prompt), "clara__terminal") != want {
-			t.Fatalf("got terminal=%t want=%t, settings=%+v", terminal, want, view)
-		}
-	}
-	check("", nil, true)
-	check("session", new(true), true)
-	check("global", new(false), true)
-	workspace, id := c.Workspace, c.Store.Meta().ID
-	if err := c.Close(); err != nil {
+	if err := os.WriteFile(filepath.Join(host.Config.Home, "config.toml"), []byte(`disabled_tool_groups = "terminal"`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	store, err := session.Open(host.Config.Home, id, workspace.Root)
+	meta := session.Meta{Project: c.Workspace.Root, Cwd: c.Workspace.Cwd, Model: "fixture"}
+	if err := json.Unmarshal([]byte(`{"ToolGroups":{"codemode":false,"coding":false}}`), &meta); err != nil {
+		t.Fatal(err)
+	}
+	chat, err := host.Open(t.Context(), c.Workspace, session.New(host.Config.Home, meta), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, err = host.Open(t.Context(), workspace, store, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer c.Close()
-	check("", nil, true)
-	check("session", nil, false)
-	check("global", new(true), true)
-	check("session", new(false), false)
-	if _, err = c.ToolGroups(t.Context(), &appwire.ToolGroupChange{Name: "codemode", Scope: "session", Enabled: new(false)}); err != nil {
-		t.Fatal(err)
-	}
-	finish(t, c, prompt.Execute, "direct only")
-	call := requests[len(requests)-1]
-	if len(call.ScriptTools) > 0 || strings.Contains(contextText(call.Prompt), "<codemode>") {
-		t.Fatal("stale script catalog")
-	}
-	for _, item := range call.Tools {
-		switch item.GetName() {
-		case "bash", "read", "write", "edit", "handoff":
-		default:
-			t.Fatalf("script tool escaped: %s", item.GetName())
+	defer chat.Close()
+	finish(t, chat, prompt.Execute, "inspect")
+	for _, name := range []string{"codemode", "bash", "read", "write", "edit"} {
+		if !slices.ContainsFunc(request.Tools, func(tool model.Tool) bool { return tool.GetName() == name }) {
+			t.Errorf("missing direct tool %s", name)
 		}
+	}
+	if !slices.ContainsFunc(request.ScriptTools, func(tool model.Tool) bool { return tool.GetName() == "clara__terminal__open" }) ||
+		!strings.Contains(contextText(request.Prompt), "clara__terminal") {
+		t.Fatal("terminal missing from the script catalog or prompt")
 	}
 }

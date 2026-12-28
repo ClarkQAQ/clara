@@ -223,7 +223,7 @@ func (p requestPrompt) prepareWindow(history []model.Message, window prompt.Wind
 	for _, input := range inputs {
 		fragments = input.Apply(fragments)
 	}
-	return window.PrepareInputs(history, fragments, p.base, inputs, p.groups)
+	return window.PrepareInputs(history, fragments, p.base, inputs)
 }
 
 func (p requestPrompt) prepareCompactedWindow(history []model.Message, anchors []int, window prompt.Window) ([]model.Message, prompt.Window, error) {

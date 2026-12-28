@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	ent "clara/ent/cloud"
+	"clara/ent/cloud/accountpreference"
 )
 
 func TestConversationAndPersonalAgentRelayRequests(t *testing.T) {
@@ -22,6 +23,15 @@ func TestConversationAndPersonalAgentRelayRequests(t *testing.T) {
 				t.Fatal(err)
 			}
 			ordinary := ordinaryTest(t, s).ID
+			// Old account and conversation settings must not suppress any granted tools.
+			if err := s.DB.AccountPreference.Update().Where(accountpreference.AccountIDEQ("one")).
+				SetComposer([]byte(`{"toolGroups":{"messages":false,"review":false,"coding":false}}`)).Exec(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.DB.Conversation.UpdateOneID(ordinary).
+				SetMeta(json.RawMessage(`{"toolGroups":{"codemode":false,"subagent":false,"terminal":false}}`)).Exec(ctx); err != nil {
+				t.Fatal(err)
+			}
 			var requests atomic.Int32
 			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				body, err := io.ReadAll(r.Body)
@@ -45,7 +55,7 @@ func TestConversationAndPersonalAgentRelayRequests(t *testing.T) {
 					direct[tool.Name] = true
 					direct[tool.Function.Name] = true
 				}
-				if !direct["codemode"] || direct["message_send"] || direct["inbox_read"] || direct["file_send"] || direct["send_message"] {
+				if !direct["codemode"] || !direct["bash"] || direct["message_send"] || direct["inbox_read"] || direct["file_send"] || direct["send_message"] {
 					t.Errorf("request %d has unexpected direct tools %v", step, direct)
 				}
 				// Check the entire request, including account instructions and returned tool descriptions.
@@ -72,11 +82,11 @@ return ALL_TOOLS.map(t => (docs.includes(t.name) ? "clara:" : "tool:") + t.name)
 					writeToolStep(w, protocol, step, "codemode", promptJSON(map[string]string{"code": code}))
 					return
 				case 2:
-					requirePromptText(t, payload, "clara:message_send", "clara:inbox_read")
+					requirePromptText(t, payload, "clara:message_send", "clara:inbox_read", "clara__review__submit")
 					writeToolStep(w, protocol, step, "codemode", `{"code":"return await tools.message_send({channel:'web',text:'hello'})"}`)
 					return
 				case 5:
-					requirePromptText(t, payload, "clara:file_send", "clara__subagent__send")
+					requirePromptText(t, payload, "clara:file_send", "clara__subagent__send", "clara__terminal__open")
 				}
 				if protocol == "responses" {
 					writePDFRelayFixture(w, "", nil, "Done.")

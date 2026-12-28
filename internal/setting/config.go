@@ -156,7 +156,6 @@ func (i Images) ExceedsTotalBytes(size int) bool {
 func Enabled(value *bool) bool { return value == nil || *value }
 
 type Config struct {
-	DisabledToolGroups        string `toml:"disabled_tool_groups"`
 	CloudProvider             string `toml:"-"`
 	CloudError                error  `toml:"-"`
 	CloudWarning              string `toml:"-"`

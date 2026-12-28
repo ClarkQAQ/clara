@@ -254,7 +254,6 @@ type Request struct {
 	QueueVersion uint64              `json:"queueVersion,omitempty"`
 	FollowUp     bool                `json:"followUp,omitempty"`
 	CallID       string              `json:"callId,omitempty"`
-	ToolGroup    *ToolGroupChange    `json:"toolGroup,omitempty"`
 	Terminal     json.RawMessage     `json:"terminal,omitempty"`
 	Actor        string              `json:"actor,omitempty"`
 	Question     *QuestionSubmission `json:"question,omitempty"`
@@ -274,17 +273,4 @@ type Request struct {
 	Offset       int                 `json:"offset,omitempty"`
 	Setup        Setup               `json:"setup,omitzero"`
 	Attachments  []Attachment        `json:"attachments,omitempty"`
-}
-
-// A missing Enabled value resets a session group to its current global default.
-type ToolGroupChange struct {
-	Scope   string `json:"scope"`
-	Name    string `json:"name"`
-	Enabled *bool  `json:"enabled,omitempty"`
-}
-
-type ToolGroupSettings struct {
-	Global    map[string]bool `json:"global"`
-	Session   map[string]bool `json:"session"`
-	Effective map[string]bool `json:"effective"`
 }

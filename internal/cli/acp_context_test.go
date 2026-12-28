@@ -114,6 +114,15 @@ func testACPHistory(t *testing.T, messageHistory bool) {
 		}
 	}
 
+	const removed = wire.Prefix + "session/tool_groups"
+	_, err = client.CallExtension(ctx, removed, map[string]any{
+		"sessionId": req.SessionID, "toolGroup": map[string]any{"scope": "session", "name": "codemode", "enabled": false},
+	})
+	var rpc *sdk.RequestError
+	if !errors.As(err, &rpc) || rpc.Code != sdk.NewMethodNotFound(removed).Code {
+		t.Fatalf("removed tool group method: %v", err)
+	}
+
 	const first = "Remember the archive marker 历史验证"
 	const second = "Keep this recent exchange"
 	prompt(first)
@@ -335,43 +344,5 @@ func TestACPInteractiveTerminal(t *testing.T) {
 	}
 	if closed := call("first", `{"op":"close","window":1}`); closed.Terminal != open.Terminal {
 		t.Fatal(closed)
-	}
-}
-
-func TestACPToolGroupOverrides(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
-	defer cancel()
-	client, closeClient := startACPContextClient(t, ctx, acpContextClient{})
-	defer closeClient()
-	if _, err := client.Initialize(ctx, sdk.InitializeRequest{ProtocolVersion: sdk.ProtocolVersionNumber, ClientCapabilities: sdk.ClientCapabilities{Meta: map[string]any{wire.Capability: wire.Version}}}); err != nil {
-		t.Fatal(err)
-	}
-	s, err := client.NewSession(ctx, sdk.NewSessionRequest{Cwd: t.TempDir(), McpServers: []sdk.McpServer{}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	request := func(change *wire.ToolGroupChange) wire.ToolGroupSettings {
-		t.Helper()
-		raw, err := client.CallExtension(ctx, wire.Prefix+"session/tool_groups", wire.Request{SessionID: string(s.SessionId), ToolGroup: change})
-		if err != nil {
-			t.Fatal(err)
-		}
-		var view wire.ToolGroupSettings
-		if err := json.Unmarshal(raw, &view); err != nil {
-			t.Fatal(err)
-		}
-		return view
-	}
-	if initial := request(nil); !initial.Effective["terminal"] || len(initial.Session) > 0 {
-		t.Fatal(initial)
-	}
-	if off := request(&wire.ToolGroupChange{Scope: "global", Name: "terminal", Enabled: new(false)}); off.Effective["terminal"] {
-		t.Fatal(off)
-	}
-	if on := request(&wire.ToolGroupChange{Scope: "session", Name: "terminal", Enabled: new(true)}); !on.Effective["terminal"] || on.Global["terminal"] {
-		t.Fatal(on)
-	}
-	if inherited := request(&wire.ToolGroupChange{Scope: "session", Name: "terminal"}); inherited.Effective["terminal"] || len(inherited.Session) > 0 {
-		t.Fatal(inherited)
 	}
 }

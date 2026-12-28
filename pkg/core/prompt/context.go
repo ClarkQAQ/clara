@@ -37,7 +37,6 @@ func Instructions(config Config) (string, model.Message) {
 
 // Policy returns independently replaceable capability instructions below the base.
 func Policy(config Config) []Fragment {
-	config.Tools = config.ToolGroups.Filter(config.Tools)
 	var fragments []Fragment
 	add := func(kind, text string) {
 		if text != "" {
@@ -50,7 +49,7 @@ func Policy(config Config) []Fragment {
 			has[tool.Info().Name] = true
 		}
 	}
-	if config.ToolGroups.Enabled("codemode") && core.CodeModeAvailable(config.Tools) {
+	if core.CodeModeAvailable(config.Tools) {
 		body, custom := config.Overrides["codemode"]
 		if !custom {
 			body = core.CodeModeSection(config.Tools)

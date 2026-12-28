@@ -554,14 +554,14 @@ func (spec TaskSpec) disableHandoff() bool {
 
 // PromptDefinitions measures the declarations actually exposed to the model.
 // Pass the effective catalog returned by PromptTools.
-func (s *TaskScope) PromptDefinitions(items []Tool, settings ...core.ToolGroups) []core.ToolInfo {
+func (s *TaskScope) PromptDefinitions(items []Tool) []core.ToolInfo {
 	handoff := true
 	if s != nil && s.parent != nil {
 		s.manager.mu.Lock()
 		handoff = !s.disableHandoff
 		s.manager.mu.Unlock()
 	}
-	return core.ScriptDefinitions(items, handoff, settings...)
+	return core.ScriptDefinitions(items, handoff)
 }
 
 // PromptTools returns the same grant, dynamic server tools and result tool

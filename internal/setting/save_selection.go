@@ -19,16 +19,23 @@ import (
 	"github.com/pelletier/go-toml/v2/unstable"
 )
 
+// Older user files can still contain disabled_tool_groups. Preserve the original
+// TOML when editing other keys and discard the obsolete value at decode time.
+type userConfigFile struct {
+	Config
+	LegacyToolGroups string `toml:"disabled_tool_groups"`
+}
+
 func readUserConfig(home string) ([]byte, Config, error) {
 	body, err := os.ReadFile(filepath.Join(home, "config.toml"))
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, Config{}, err
 	}
-	var user Config
+	var user userConfigFile
 	if err := toml.NewDecoder(bytes.NewReader(body)).DisallowUnknownFields().Decode(&user); err != nil {
 		return nil, Config{}, errors.New("invalid user config.toml")
 	}
-	return body, user, nil
+	return body, user.Config, nil
 }
 
 // CanSaveSelection checks the user file independently of project and launch overrides.
@@ -106,7 +113,7 @@ func editUserConfig(ctx context.Context, home string, edit func(Config, []byte) 
 	if len(next) > maxConfigBytes {
 		return errors.New("user config.toml would exceed 1 MiB")
 	}
-	check := Config{AutoCompactContextPercent: 90}
+	check := userConfigFile{Config: Config{AutoCompactContextPercent: 90}}
 	if err := toml.NewDecoder(bytes.NewReader(next)).DisallowUnknownFields().Decode(&check); err != nil {
 		return errors.New("could not update user config.toml")
 	}

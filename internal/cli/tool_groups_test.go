@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-func TestToolGroupsInTmux(t *testing.T) {
+func TestToolGroupCommandRemovedInTmux(t *testing.T) {
 	isolateTerminalHosts(t)
 	call := startTmux(t, t.TempDir(), "--demo", "--cwd", t.TempDir())
 	call("resize-window", "-t", "cursor", "-x", "100", "-y", "28")
@@ -26,14 +26,7 @@ func TestToolGroupsInTmux(t *testing.T) {
 		t.Fatalf("missing %q in pane:\n%s", want, text)
 	}
 	await("Ready")
-	for _, step := range []struct{ command, row string }{
-		{"/tools", "terminal on inherit on"},
-		{"/tools global terminal off", "terminal off inherit off"},
-		{"/tools session terminal on", "terminal off on on"},
-		{"/tools session terminal inherit", "terminal off inherit off"},
-	} {
-		call("send-keys", "-t", "cursor", "-l", step.command)
-		call("send-keys", "-t", "cursor", "Enter")
-		await(step.row)
-	}
+	call("send-keys", "-t", "cursor", "-l", "/tools session codemode off")
+	call("send-keys", "-t", "cursor", "Enter")
+	await("unknown command /tools")
 }

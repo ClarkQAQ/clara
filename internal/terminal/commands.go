@@ -329,8 +329,6 @@ func (a *app) submit(line string) bool {
 		a.discardPlan()
 	case "/continue":
 		a.continuePlan()
-	case "/tools":
-		a.toolGroups(arg)
 	case "/mcp":
 		var lines []string
 		for _, status := range a.conv.MCPStatuses() {

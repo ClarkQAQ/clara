@@ -31,7 +31,6 @@ type Config struct {
 	Subagent    bool
 	Approved    bool
 	Role        string
-	ToolGroups  core.ToolGroups
 	Tools       []core.AgentTool
 	Overrides   map[string]string
 	Parameters  *Parameters
@@ -247,9 +246,8 @@ func prepare(config Config, current func(context.Context) (Context, error), prov
 		if step.Tools != nil {
 			currentConfig.Tools = step.Tools
 		}
-		currentConfig.ToolGroups = step.ToolGroups.Restrict(config.ToolGroups)
 		policy := Policy(currentConfig)
-		result := core.PrepareStepResult{System: new(""), ToolGroups: currentConfig.ToolGroups}
+		result := core.PrepareStepResult{System: new("")}
 		if !config.Subagent && core.UsesHighestEffort(config.RuntimeMode) {
 			result.ReasoningEffort = new(model.ReasoningEffort(core.RuntimeEffort(step.Model, config.RuntimeMode, "")))
 		}
@@ -296,11 +294,11 @@ func prepare(config Config, current func(context.Context) (Context, error), prov
 				}
 			}
 		}
-		messages, next, err := window.PrepareInputs(step.Messages, fragments, base, nil, currentConfig.ToolGroups)
+		messages, next, err := window.PrepareInputs(step.Messages, fragments, base, nil)
 		if err != nil {
 			return ctx, result, err
 		}
-		next.Observe(messages, core.ScriptDefinitions(currentConfig.Tools, !step.DisableHandoff, currentConfig.ToolGroups), base)
+		next.Observe(messages, core.ScriptDefinitions(currentConfig.Tools, !step.DisableHandoff), base)
 		result.Messages = messages
 		result.ContextState, err = next.Marshal()
 		return ctx, result, err

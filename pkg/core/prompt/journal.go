@@ -248,7 +248,6 @@ func (w Window) Remap(history []model.Message, anchors []int) (Window, error) {
 	if err != nil {
 		return Window{}, err
 	}
-	next.DisabledGroups = w.DisabledGroups
 	_, next, err = next.PrepareInputs(history, w.Snapshot, "", inputs)
 	return next, err
 }
@@ -396,9 +395,41 @@ func (w Window) upgradeToolGuidance() Window {
 	return w
 }
 
-func upgradeToolInputs(inputs []InputSnapshot, refresh, codeMode bool) []InputSnapshot {
+func toolPolicy(f Fragment) bool {
+	if f.Kind == "mode_workflow" && (f.Scope == "plan" || f.Scope == "execute") {
+		return false
+	}
+	return generatedPolicy(f)
+}
+
+func upgradeToolInputs(inputs []InputSnapshot, current []Fragment, refresh, codeMode bool) []InputSnapshot {
+	if len(inputs) == 0 {
+		return inputs
+	}
+	// Queued inputs can carry superseded tool guidance. Keep their mode and user content.
+	latest := make(map[fragmentKey]string)
+	for _, f := range current {
+		if toolPolicy(f) {
+			latest[key(f)] = f.Text
+		}
+	}
+	stale := func(f Fragment) bool {
+		if !toolPolicy(f) {
+			return false
+		}
+		text, ok := latest[key(f)]
+		if !ok {
+			// A remapped input can reference a workflow inactive in the latest mode.
+			return f.Kind != "mode_workflow"
+		}
+		return text != f.Text
+	}
 	out := slices.Clone(inputs)
 	for i, input := range inputs {
+		if slices.ContainsFunc(input.Fragments, stale) {
+			input.Fragments = slices.DeleteFunc(slices.Clone(input.Fragments), stale)
+			out[i].Fragments = input.Fragments
+		}
 		var upgraded []Fragment
 		for j, f := range input.Fragments {
 			if next := upgradeReasoningPolicy(f); next != f {
@@ -427,49 +458,4 @@ func upgradeToolInputs(inputs []InputSnapshot, refresh, codeMode bool) []InputSn
 		out[i].Fragments = fragments
 	}
 	return out
-}
-
-// A settings change invalidates superseded host tool instructions, even when
-// an older input was queued before the change. Keep user text and mode history.
-func (w Window) refreshGroups(groups core.ToolGroups, current []Fragment, inputs []InputSnapshot) (Window, []InputSnapshot) {
-	var disabled []string
-	for group, enabled := range groups {
-		if !enabled {
-			disabled = append(disabled, group)
-		}
-	}
-	slices.Sort(disabled)
-	signature := strings.Join(disabled, ",")
-	if signature == w.DisabledGroups && len(inputs) == 0 {
-		return w, inputs
-	}
-	latest := map[fragmentKey]string{}
-	for _, f := range current {
-		if generatedPolicy(f) {
-			latest[key(f)] = f.Text
-		}
-	}
-	stale := func(f Fragment) bool {
-		if !generatedPolicy(f) {
-			return false
-		}
-		if f.Kind == "mode_workflow" && (f.Scope == "plan" || f.Scope == "execute") {
-			return false
-		}
-		text, ok := latest[key(f)]
-		return !ok || text != f.Text
-	}
-	if signature != w.DisabledGroups {
-		w = w.Without(stale)
-		w.DisabledGroups = signature
-	}
-	if len(inputs) > 0 {
-		inputs = slices.Clone(inputs)
-		for i, input := range inputs {
-			if slices.ContainsFunc(input.Fragments, stale) {
-				inputs[i].Fragments = slices.DeleteFunc(slices.Clone(input.Fragments), stale)
-			}
-		}
-	}
-	return w, inputs
 }

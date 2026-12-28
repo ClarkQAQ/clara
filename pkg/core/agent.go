@@ -106,7 +106,6 @@ func MaxTokensUsed(maxTokens int64) StopCondition {
 type PrepareStepFunctionOptions struct {
 	// Tools is the local catalog after the call's ActiveTools selection.
 	Tools          []AgentTool
-	ToolGroups     ToolGroups
 	DisableHandoff bool
 	Steps          []StepResult
 	StepNumber     int
@@ -126,7 +125,6 @@ type PrepareStepResult struct {
 	System          *string
 	ToolChoice      *ToolChoice
 	ActiveTools     []string
-	ToolGroups      ToolGroups
 	DisableAllTools bool
 	DisableHandoff  bool
 	// Nil inherits the call effort. An empty value restores the model default.
@@ -193,7 +191,6 @@ type AgentCall struct {
 	TopK             *int64      `json:"top_k"`
 	PresencePenalty  *float64    `json:"presence_penalty"`
 	FrequencyPenalty *float64    `json:"frequency_penalty"`
-	ToolGroups       ToolGroups  `json:"tool_groups,omitempty"`
 	ActiveTools      []string    `json:"active_tools"`
 	ToolChoice       *ToolChoice `json:"tool_choice"`
 	Headers          map[string]string
@@ -317,7 +314,6 @@ type AgentStreamCall struct {
 	TopK             *int64      `json:"top_k"`
 	PresencePenalty  *float64    `json:"presence_penalty"`
 	FrequencyPenalty *float64    `json:"frequency_penalty"`
-	ToolGroups       ToolGroups  `json:"tool_groups,omitempty"`
 	ActiveTools      []string    `json:"active_tools"`
 	ToolChoice       *ToolChoice `json:"tool_choice"`
 	Headers          map[string]string
@@ -500,7 +496,7 @@ func (a *agent) Generate(ctx context.Context, opts AgentCall) (*AgentResult, err
 		Prompt: opts.Prompt, Files: opts.Files, Messages: opts.Messages,
 		MaxOutputTokens: opts.MaxOutputTokens, Temperature: opts.Temperature, TopP: opts.TopP, TopK: opts.TopK,
 		PresencePenalty: opts.PresencePenalty, FrequencyPenalty: opts.FrequencyPenalty,
-		ToolGroups: opts.ToolGroups, ActiveTools: opts.ActiveTools, ToolChoice: opts.ToolChoice, Headers: opts.Headers, ProviderOptions: opts.ProviderOptions,
+		ActiveTools: opts.ActiveTools, ToolChoice: opts.ToolChoice, Headers: opts.Headers, ProviderOptions: opts.ProviderOptions,
 		MaxRetries: opts.MaxRetries, OnRetry: opts.OnRetry, OnAuthRefresh: opts.OnAuthRefresh,
 		ModelProvider: opts.ModelProvider, StopWhen: opts.StopWhen, PrepareStep: opts.PrepareStep,
 		RepairToolCall: opts.RepairToolCall, AuthorizeTool: opts.AuthorizeTool,
@@ -793,7 +789,6 @@ func (a *agent) run(ctx context.Context, opts AgentStreamCall, generate bool) (f
 		stepCtx := ctx
 		stepModel := a.settings.model
 		stepSystemPrompt := a.settings.systemPrompt
-		groups := opts.ToolGroups
 		stepActiveTools := call.ActiveTools
 		stepToolChoice := ToolChoiceAuto
 		if call.ToolChoice != nil {
@@ -806,8 +801,7 @@ func (a *agent) run(ctx context.Context, opts AgentStreamCall, generate bool) (f
 		if call.PrepareStep != nil {
 			updatedCtx, prepared, err := call.PrepareStep(ctx, PrepareStepFunctionOptions{
 				Model:        stepModel,
-				Tools:        groups.Filter(stepTools),
-				ToolGroups:   groups,
+				Tools:        slices.Clone(stepTools),
 				Steps:        steps,
 				StepNumber:   stepNumber,
 				Messages:     stepInputMessages,
@@ -862,7 +856,6 @@ func (a *agent) run(ctx context.Context, opts AgentStreamCall, generate bool) (f
 			if prepared.ActiveTools != nil {
 				stepActiveTools = prepared.ActiveTools
 			}
-			groups = groups.Restrict(prepared.ToolGroups)
 			disableAllTools = prepared.DisableAllTools
 			disableHandoff = prepared.DisableHandoff
 			if prepared.ReasoningEffort != nil {
@@ -889,19 +882,11 @@ func (a *agent) run(ctx context.Context, opts AgentStreamCall, generate bool) (f
 			}
 		}
 		stepInputMessages = HandoffMessages(stepInputMessages)
-		stepCtx = context.WithValue(stepCtx, groupKey{}, groups)
-		stepTools = groups.Filter(stepTools)
-		disableHandoff = disableHandoff || !groups.Enabled("context")
 		var scriptTools []Tool
-		if opts.CodeMode.resume != nil && (disableAllTools || !groups.Enabled("codemode")) {
-			return nil, fmt.Errorf("%w: code mode is disabled for the pending script", ErrScriptInterrupted)
+		if opts.CodeMode.resume != nil && disableAllTools {
+			return nil, fmt.Errorf("%w: the pending script cannot resume without tool access", ErrScriptInterrupted)
 		}
-		if !groups.Enabled("codemode") {
-			if stepToolChoice == "codemode" {
-				return nil, errors.New("code mode is disabled")
-			}
-			stepTools = directTools(stepTools, disableHandoff)
-		} else if CodeModeAvailable(stepTools) || opts.CodeMode.resume != nil {
+		if CodeModeAvailable(stepTools) || opts.CodeMode.resume != nil {
 			switch stepToolChoice {
 			case "", ToolChoiceAuto, modelapi.ToolChoiceNone, modelapi.ToolChoiceRequired:
 			default:

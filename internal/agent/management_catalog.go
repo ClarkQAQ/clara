@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 
-	"clara/pkg/core"
 	"clara/pkg/model"
 	"clara/pkg/tool"
 )
@@ -52,53 +51,38 @@ type managementBinding struct {
 	tool.Tool
 	info   model.ToolInfo
 	action string
-	groups core.ToolGroups
 }
 
 func (b managementBinding) Info() model.ToolInfo { return b.info }
 
 func (b managementBinding) Run(ctx context.Context, call model.ToolCall) (tool.Result, error) {
+	if b.action == "" {
+		return b.Tool.Run(ctx, call)
+	}
 	var in manageInput
 	if json.Unmarshal([]byte(call.Input), &in) != nil {
 		return tool.ErrorResult("Invalid conversation management parameters"), nil
 	}
-	if b.action != "" {
-		in.Action = b.action
-		raw, err := json.Marshal(in)
-		if err != nil {
-			return tool.Result{}, err
-		}
-		call.Input = string(raw)
-	} else {
-		for _, op := range managementActions {
-			if in.Action == op.action && !b.groups.Allows(op.name) {
-				return tool.ErrorResult("This action is disabled"), nil
-			}
-		}
+	in.Action = b.action
+	raw, err := json.Marshal(in)
+	if err != nil {
+		return tool.Result{}, err
 	}
+	call.Input = string(raw)
 	return b.Tool.Run(ctx, call)
 }
 
-func managementCatalog(base tool.Tool, groups core.ToolGroups) []tool.Tool {
-	var result []tool.Tool
+func managementCatalog(base tool.Tool) []tool.Tool {
 	original := base.Info()
-	if groups.Allows(original.Name) {
-		info := original
-		actions := []string{"list", "rename", "pin", "restore", "delete", "plan_mode", "approve_plan", "revise_plan", "discard_plan", "resume_plan", "queue", "change_queue"}
-		info.Description = "Use this tool only for actions in its enum. Separate tools in the session, project, instructions, delegation and review namespaces implement the other operations described below.\n" + info.Description
-		info.Parameters = maps.Clone(original.Parameters)
-		info.Parameters["action"] = map[string]any{"type": "string", "enum": actions}
-		info.InputSchema = maps.Clone(original.InputSchema)
-		info.InputSchema["properties"] = info.Parameters
-		if !groups.Enabled("project") || !groups.Enabled("review") || !groups.Enabled("instructions") || !groups.Enabled("agent_to_agent") {
-			info.Description = "List ordinary conversations and manage titles, pinning, restoration, deletion, plans and queues. Use only the listed actions."
-		}
-		result = append(result, managementBinding{base, info, "", groups})
-	}
+	info := original
+	actions := []string{"list", "rename", "pin", "restore", "delete", "plan_mode", "approve_plan", "revise_plan", "discard_plan", "resume_plan", "queue", "change_queue"}
+	info.Description = "Use this tool only for actions in its enum. Separate tools in the session, project, instructions, delegation and review namespaces implement the other operations described below.\n" + info.Description
+	info.Parameters = maps.Clone(original.Parameters)
+	info.Parameters["action"] = map[string]any{"type": "string", "enum": actions}
+	info.InputSchema = maps.Clone(original.InputSchema)
+	info.InputSchema["properties"] = info.Parameters
+	result := []tool.Tool{managementBinding{Tool: base, info: info}}
 	for _, op := range managementActions {
-		if !groups.Allows(op.name) {
-			continue
-		}
 		info := original
 		info.Name, info.Description = op.name, op.description
 		info.Parameters = make(map[string]any)
@@ -110,7 +94,7 @@ func managementCatalog(base tool.Tool, groups core.ToolGroups) []tool.Tool {
 		if slices.Contains([]string{"list_projects", "get_project_instructions", "reviews", "report", "inspect"}, op.action) {
 			info.Effect = model.EffectRead
 		}
-		result = append(result, managementBinding{base, info, op.action, groups})
+		result = append(result, managementBinding{Tool: base, info: info, action: op.action})
 	}
 	return result
 }

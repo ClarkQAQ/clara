@@ -9352,13 +9352,6 @@
         "disablePlanModeOnApproval": {
           "type": "boolean",
           "description": "Whether to turn off plan mode before executing an approved plan. Defaults to true when omitted."
-        },
-        "toolGroups": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "boolean"
-          },
-          "description": "Tool group defaults for this account. Missing groups are enabled."
         }
       },
       "description": "Message composer preferences for the current account."

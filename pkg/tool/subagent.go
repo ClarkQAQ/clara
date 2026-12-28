@@ -123,7 +123,7 @@ func (s *TaskScope) spawnSubagent(ctx context.Context, in subagentSpawn) (Result
 	}
 	spec := TaskSpec{Name: in.Name, Role: in.Role, Message: in.Task, Fork: in.Context == "fork",
 		Location: in.Location, Sources: in.Sources, Acceptance: in.Acceptance,
-		script: &subagentSpec{tools: recognizedSubagentTools(in.Tools, s.requestCapabilities(ctx)), reply: reply, once: in.Once}}
+		script: &subagentSpec{tools: recognizedSubagentTools(in.Tools, s.availableCapabilities()), reply: reply, once: in.Once}}
 	if err := spec.selectModel(in.Model); err != nil {
 		return Result{}, err
 	}
@@ -232,7 +232,7 @@ func (s *TaskScope) listSubagents(ctx context.Context, in subagentList) (Result,
 	}
 	response := map[string]any{"agents": list}
 	if s.parent == nil {
-		response["tools"] = subagentOffers(s.requestCapabilities(ctx))
+		response["tools"] = subagentOffers(s.availableCapabilities())
 	}
 	return subagentResult(response)
 }
@@ -313,7 +313,7 @@ func (s *TaskScope) updateSubagent(ctx context.Context, in subagentUpdate) (Resu
 		if err := json.Unmarshal(in.Tools, &options.tools); err != nil {
 			return Result{}, err
 		}
-		options.tools = recognizedSubagentTools(options.tools, s.requestCapabilities(ctx))
+		options.tools = recognizedSubagentTools(options.tools, s.availableCapabilities())
 	}
 	child := entry.child
 	if child == nil {
@@ -365,21 +365,12 @@ func subagentCapabilities(names []string) []string {
 	return available
 }
 
-func (s *TaskScope) requestCapabilities(ctx context.Context) []string {
-	groups := core.RequestToolGroups(ctx)
-	available := slices.DeleteFunc(slices.Clone(s.availableSubagentTools()), func(name string) bool {
-		return !groups.Allows(name)
-	})
-	return slices.DeleteFunc(subagentCapabilities(available), func(name string) bool {
-		return name == "handoff" && !groups.Enabled("context") || name == "codemode" && !groups.Enabled("codemode")
-	})
-}
-
-func (s *TaskScope) availableSubagentTools() []string {
-	if s.options.MCPTools == nil {
-		return s.options.AllowedTools
+func (s *TaskScope) availableCapabilities() []string {
+	tools := s.options.AllowedTools
+	if s.options.MCPTools != nil {
+		tools = append(slices.Clone(tools), toolNames(s.options.MCPTools(nil))...)
 	}
-	return append(slices.Clone(s.options.AllowedTools), toolNames(s.options.MCPTools(nil))...)
+	return subagentCapabilities(tools)
 }
 
 func (s *TaskScope) subagentPermissions(spec TaskSpec, setup TaskSetup) ([]string, error) {

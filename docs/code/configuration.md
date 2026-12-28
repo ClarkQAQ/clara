@@ -143,10 +143,6 @@ Add `directory` or `git_branch` to the list or use `[]` to hide the left fields.
 - **Context** shows the latest measured request or an estimate marked `≈` after compaction. Percentages subtract a 12,000-token baseline. Cumulative usage appears in `/status`.
 - **Cache efficiency** divides cached input tokens by all input tokens over the session or the current run, including tool continuations and steering. While idle, the round field shows the last run. Counters survive recovery, model changes and compaction. New sessions and forks start fresh. Incomplete data or no input shows `unknown`. A reported zero shows `0.0%`.
 
-## Tool groups
-
-Set the root string `disabled_tool_groups = "terminal, mcp"` in the user `config.toml` to turn off the listed groups. Omit it or use an empty string to enable every group globally. Only the user file and the current session participate. Run `/tools` for this host's keys or see [tool groups](tool-groups.md) for inheritance and availability.
-
 ## Tool deadlines
 
 | Setting | What it controls |

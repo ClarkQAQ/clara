@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"clara/ent/cloud/accountpreference"
 	"clara/ent/cloud/channelbinding"
 	"clara/ent/cloud/event"
 	"clara/ent/cloud/message"
@@ -159,15 +158,11 @@ func TestTickResidentHeartbeatToolHints(t *testing.T) {
 	const sourceURL = "https://example.com/heartbeat-release"
 	const sourceText = "The latest release adds a workspace tool."
 	for _, test := range []struct {
-		name     string
-		search   bool
-		fetch    bool
-		skip     bool
-		disabled string
+		name   string
+		search bool
+		fetch  bool
+		skip   bool
 	}{
-		{name: "messages disabled", disabled: "messages"},
-		{name: "context disabled", disabled: "context"},
-		{name: "scripts disabled", disabled: "codemode"},
 		{name: "no web tools"},
 		{name: "search only", search: true},
 		{name: "search and fetch", search: true, fetch: true},
@@ -176,12 +171,6 @@ func TestTickResidentHeartbeatToolHints(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			s, _, _ := testAgentTickOwner(t)
 			ctx := t.Context()
-			if test.disabled != "" {
-				if err := s.DB.AccountPreference.Update().Where(accountpreference.AccountIDEQ("one")).
-					SetComposer([]byte(`{"toolGroups":{"` + test.disabled + `":false}}`)).Exec(ctx); err != nil {
-					t.Fatal(err)
-				}
-			}
 			var searches, fetches atomic.Int32
 			if test.search {
 				upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -235,12 +224,9 @@ func TestTickResidentHeartbeatToolHints(t *testing.T) {
 			}
 			call := language.calls[0]
 			prompt := promptLayerText(call, model.MessageRoleUser)
-			scripts := test.disabled != "codemode"
-			messages := scripts && test.disabled != "messages"
 			for name, want := range map[string]bool{
 				"web_search": test.search, "web_fetch": test.fetch,
-				"message_search": scripts && test.disabled != "context",
-				"message_send":   messages, "manage_tick_subscriptions": messages, reportTickToolName: scripts,
+				"message_search": true, "message_send": true, "manage_tick_subscriptions": true, reportTickToolName: true,
 			} {
 				if gotTool, gotHint := promptTool(call, name), strings.Contains(prompt, name); gotTool != want || gotHint != want {
 					t.Errorf("%s registered = %t, hint rendered = %t, want %t", name, gotTool, gotHint, want)

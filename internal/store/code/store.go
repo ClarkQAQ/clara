@@ -44,11 +44,10 @@ var (
 )
 
 type Meta struct {
-	ToolGroups                            core.ToolGroups `json:",omitempty"`
-	Cloud                                 bool            `json:",omitempty"`
-	RuntimeMode                           string          `json:",omitempty"`
-	PathMode                              int             `json:",omitempty"`
-	LegacyPathContext                     bool            `json:",omitempty"`
+	Cloud                                 bool   `json:",omitempty"`
+	RuntimeMode                           string `json:",omitempty"`
+	PathMode                              int    `json:",omitempty"`
+	LegacyPathContext                     bool   `json:",omitempty"`
 	ID, Project, Cwd, Parent, FirstPrompt string
 	Model, Effort                         string
 	Provider                              string                  `json:",omitempty"`
@@ -323,9 +322,6 @@ func (s *Store) Meta() Meta {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	meta := s.data.Meta
-	if meta.ToolGroups != nil {
-		meta.ToolGroups = meta.ToolGroups.With(nil)
-	}
 	if meta.Questions != nil {
 		meta.Questions = new(*meta.Questions)
 	}
@@ -1133,18 +1129,5 @@ func (s *Store) MarkHostPaths() error {
 	next := s.data
 	next.Meta.PathMode = 2
 	next.Meta.LegacyPathContext = len(next.State.Messages) > 0 || len(next.Turns) > 0
-	return s.commit(next)
-}
-
-func (s *Store) SetToolGroup(name string, enabled *bool) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	next := s.data
-	next.Meta.ToolGroups = next.Meta.ToolGroups.With(nil)
-	if enabled == nil {
-		delete(next.Meta.ToolGroups, name)
-	} else {
-		next.Meta.ToolGroups[name] = *enabled
-	}
 	return s.commit(next)
 }

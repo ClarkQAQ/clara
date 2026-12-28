@@ -324,16 +324,9 @@ func CodeModeDefinitions(items []AgentTool) []ToolInfo {
 }
 
 // ScriptDefinitions excludes handoff when the child was not granted it.
-func ScriptDefinitions(items []AgentTool, handoff bool, settings ...ToolGroups) []ToolInfo {
-	var groups ToolGroups
-	if len(settings) != 0 {
-		groups = settings[0]
-	}
-	handoff = handoff && groups.Enabled("context")
-	tools := callableTools(groups.Filter(items), nil, false)
-	if !groups.Enabled("codemode") {
-		tools = directTools(tools, !handoff)
-	} else if CodeModeAvailable(tools) {
+func ScriptDefinitions(items []AgentTool, handoff bool) []ToolInfo {
+	tools := callableTools(items, nil, false)
+	if CodeModeAvailable(tools) {
 		tools = (&CodeMode{}).tools(nil, tools, AgentStreamCall{}, !handoff)
 	}
 	var definitions []ToolInfo

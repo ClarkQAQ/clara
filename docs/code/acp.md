@@ -60,16 +60,6 @@ The Clara extension advertises `dev.claracode/runtimeMode`. Selection and turn s
 
 Session history includes live `activity` while a turn runs. Completed turns retain the same `team` and `runtime` cells. Team cells carry task identity, timing and status. The Clara extension `session/task_history` reads the selected task’s transcript from the local session store. Pass `sessionId` and `taskId` to fetch the latest page. Use the first sequence as `taskBefore` for older records or the last sequence as `taskAfter` for live updates. Pages return events in ascending sequence order. Each event’s `text` contains a JSON task record. Inline records from older sessions remain readable.
 
-## Tool groups
-
-Call `_dev.claracode/session/tool_groups` with `{"sessionId":"SESSION"}` to read the [group settings](tool-groups.md). The response contains `global` and `effective` maps of booleans and a `session` map of explicit choices. An empty or null session map inherits all groups.
-
-```json
-{"sessionId":"SESSION","toolGroup":{"scope":"session","name":"terminal","enabled":true}}
-```
-
-Use `scope: "global"` with a boolean to edit the Code user file. Omit `enabled` with `scope: "session"` to restore inheritance. Each edit returns the updated settings.
-
 ## Interactive terminals
 
 With extension version 1, call `_dev.claracode/session/terminal` on an open session. Give each editor view a stable `actor` so that its reads and the agent’s reads advance independently.

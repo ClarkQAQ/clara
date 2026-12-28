@@ -588,8 +588,7 @@ Authorization: Bearer {{token}}
 
 {
   "composer": {
-    "followupMode": "<followupMode>",
-    "toolGroups": {}
+    "followupMode": "<followupMode>"
   },
   "version": "0"
 }

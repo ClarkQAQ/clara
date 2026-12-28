@@ -1,5 +1,4 @@
-import { useContext, useState } from 'react'
-import { SessionToolGroups } from './tool-groups'
+import { useContext } from 'react'
 import { OpenTerminal } from './terminals/terminal-context'
 import { rich, t } from '../../shared/i18n'
 import { RotateCcw, SquarePen, Lock, LockOpen, ListTree } from 'lucide-react'
@@ -30,7 +29,6 @@ export function ChatMenu({chat, actions, options, residentStatus, messages, queu
   queue?: MessageQueue
   inspectContext: ComposerCommand
 }) {
-  const [toolsOpen, setToolsOpen] = useState(false)
   const openTerminal = useContext(OpenTerminal)
   const {conversation, goHome, report} = chat
   const {running, forceQueue, canEditChat} = actions
@@ -43,18 +41,12 @@ export function ChatMenu({chat, actions, options, residentStatus, messages, queu
 
   return (
     <div className="floating-actions">
-      {toolsOpen && <SessionToolGroups key={conversation.id} chat={conversation} close={() => setToolsOpen(false)} report={report} />}
       <div className="menu-anchor chat-options">
         <IconButton ref={chatOptions} label={t('chat.menu.title')} onClick={() => {
           if (conversation.clara) setPanel(false)
           setMenu(!menu)
         }}><DotsIcon /></IconButton>
         {menu && <div className="popup">
-          <button className="nav-row" disabled={conversation.locked} onClick={() => {
-            setMenu(false)
-            chatOptions.current?.focus({preventScroll: true})
-            setToolsOpen(true)
-          }}><SettingsSliderIcon />{t('settings.toolGroups')}</button>
           {openTerminal && <button className="nav-row" onClick={() => {setMenu(false); openTerminal()}}>
             <TerminalIcon />{t('chat.terminal.title')}
           </button>}

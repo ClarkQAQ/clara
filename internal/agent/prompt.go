@@ -51,7 +51,6 @@ type requestPrompt struct {
 	noMemory                 bool
 	privateImage             bool
 	conversation, approvedID string
-	groups                   core.ToolGroups
 	tools                    []tool.Tool
 	has                      promptToolSet
 	scope                    *tool.TaskScope
@@ -129,11 +128,6 @@ func (s *Service) captureInputContext(ctx context.Context, j job, cwd string, at
 }
 
 func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd string, tools []tool.Tool, tasks *tool.TaskScope, previous ...[]prompt.Fragment) (requestPrompt, error) {
-	groups, groupErr := s.effectiveToolGroups(ctx, j, role)
-	if groupErr != nil {
-		return requestPrompt{}, groupErr
-	}
-	tools = groupedTools(tools, groups)
 	root := workspaceRoot(j.project)
 	cwd = agentfs.WorkspaceCwd(cwd, root)
 	restricted := root != ""
@@ -265,7 +259,7 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 		}
 		fragments = append(fragments, developerPolicy("calendar_instructions", policy))
 	}
-	result, err := assemblePrompt(j, role, mode, has, tools, fragments, hasDevices, hasSSH, groups)
+	result, err := assemblePrompt(j, role, mode, has, tools, fragments, hasDevices, hasSSH)
 	if err != nil {
 		return requestPrompt{}, err
 	}
@@ -344,11 +338,7 @@ func (has promptToolSet) workspace() bool {
 		has["bash"] || has["pwd"] || has["clara__terminal__open"]
 }
 
-func assemblePrompt(j job, role agentRole, mode prompt.Mode, has promptToolSet, tools []tool.Tool, fragments []prompt.Fragment, remote, ssh bool, settings ...core.ToolGroups) (requestPrompt, error) {
-	var groups core.ToolGroups
-	if len(settings) > 0 {
-		groups = settings[0]
-	}
+func assemblePrompt(j job, role agentRole, mode prompt.Mode, has promptToolSet, tools []tool.Tool, fragments []prompt.Fragment, remote, ssh bool) (requestPrompt, error) {
 	data := struct {
 		Role                          agentRole
 		Tools                         promptToolSet
@@ -387,7 +377,7 @@ func assemblePrompt(j job, role agentRole, mode prompt.Mode, has promptToolSet, 
 		overrides["subagents"] = prompt.Default("subagents") + "\n\n" + extra
 	}
 	config := prompt.Config{Identity: "Clara", RuntimeMode: j.runtimeMode, Mode: mode, Role: string(role), Subagent: role.subagent(), Approved: role == codingRole && j.planID != "",
-		ToolGroups: groups, Tools: tools, Overrides: overrides, Parameters: params}
+		Tools: tools, Overrides: overrides, Parameters: params}
 	roleTemplate := "coding-agent-role"
 	switch role {
 	case residentRole:
@@ -445,7 +435,7 @@ func assemblePrompt(j job, role agentRole, mode prompt.Mode, has promptToolSet, 
 			policies = append(policies, developerPolicy(selection.kind, text))
 		}
 	}
-	return requestPrompt{base: prompt.Base(config), fragments: append(append(policies, prompt.Policy(config)...), fragments...), tools: tools, groups: groups, has: has}, nil
+	return requestPrompt{base: prompt.Base(config), fragments: append(append(policies, prompt.Policy(config)...), fragments...), tools: tools, has: has}, nil
 }
 
 func (s *Service) accountPromptContext(ctx context.Context, j job, cwd string) ([]prompt.Fragment, error) {
@@ -562,7 +552,7 @@ func (p requestPrompt) prepare(ctx context.Context, language model.LanguageModel
 	}
 	request = project(request)
 	compact := modelCompactor(language)
-	compact.Definitions = p.scope.PromptDefinitions(p.tools, p.groups)
+	compact.Definitions = p.scope.PromptDefinitions(p.tools)
 	compact.Force = forceCompact || next.NeedsCompaction()
 	compact.OnCompaction = p.onCompaction
 	compact.OnRetry = p.compactionRetry
@@ -613,7 +603,7 @@ func (p requestPrompt) prepare(ctx context.Context, language model.LanguageModel
 	}
 	next.Observe(projected, compact.Definitions, promptRoute(language))
 	state, err := next.Marshal()
-	return core.PrepareStepResult{Messages: request, Tools: p.tools, ToolGroups: p.groups, History: compacted, ContextState: state}, err
+	return core.PrepareStepResult{Messages: request, Tools: p.tools, History: compacted, ContextState: state}, err
 }
 
 func (p requestPrompt) withBase(request []model.Message) []model.Message {

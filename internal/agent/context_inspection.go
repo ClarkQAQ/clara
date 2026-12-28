@@ -176,7 +176,7 @@ func (s *Service) inspectContext(ctx context.Context, account, conversation stri
 	if err != nil {
 		return ContextInspection{}, err
 	}
-	definitions := p.scope.PromptDefinitions(p.tools, p.groups)
+	definitions := p.scope.PromptDefinitions(p.tools)
 	if !summaryOnly {
 		inspection.LastPrefix = window.LastPrefix()
 		if err := inspection.setMessagePage(refs.project(state.History), nil); err != nil {

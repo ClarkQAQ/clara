@@ -81,16 +81,7 @@ func (s *Service) runTickResident(ctx context.Context, input tickResidentInput) 
 		return result, err
 	}
 	state.PendingContext = append(state.PendingContext, snapshot)
-	groups, err := s.effectiveToolGroups(ctx, j, residentRole)
-	if err != nil {
-		return result, err
-	}
-	// All heartbeat hints, including the optional report, describe script tools.
-	var hints []tool.Tool
-	if groups.Enabled("codemode") {
-		hints = groups.Filter(tools)
-	}
-	instruction, err := renderTickPrompt(input, hints, zone)
+	instruction, err := renderTickPrompt(input, tools, zone)
 	if err != nil {
 		return result, err
 	}

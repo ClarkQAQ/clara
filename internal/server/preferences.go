@@ -95,7 +95,9 @@ func readPreferences(ctx context.Context, client *ent.Client, account string) (*
 		// Account preferences store protobuf JSON names, not field numbers.
 		raw := bytes.Replace(row.Composer, []byte(`"showUltraMode"`), []byte(`"showSwarmMode"`), 1)
 		raw = bytes.Replace(raw, []byte(`"show_ultra_mode"`), []byte(`"show_swarm_mode"`), 1)
-		if err := protojson.Unmarshal(raw, result.Composer); err != nil {
+		// Stored settings can still include retired fields such as toolGroups.
+		decoder := protojson.UnmarshalOptions{DiscardUnknown: true}
+		if err := decoder.Unmarshal(raw, result.Composer); err != nil {
 			return nil, err
 		}
 	}

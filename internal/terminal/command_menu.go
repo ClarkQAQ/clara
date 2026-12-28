@@ -39,7 +39,6 @@ var commands = []commandSpec{
 	{name: "/ps", description: "list terminal windows", busy: true},
 	{name: "/stop", description: "close a window or stop all running terminals", args: true, busy: true},
 	{name: "/pwd", description: "show the current working directory", busy: true},
-	{name: "/tools", description: "tool groups · [global|session GROUP on|off|inherit]", args: true, busy: true},
 	{name: "/mcp", description: "list MCP servers and connection status", busy: true},
 	{name: "/discard-plan", description: "discard the proposal or stop its execution", busy: true},
 	{name: "/pause", description: "pause the active plan", busy: true},

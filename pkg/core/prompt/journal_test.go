@@ -517,3 +517,45 @@ func TestSwarmReplacesObsoleteChildEffortInSavedAndQueuedPrompts(t *testing.T) {
 		t.Fatalf("unstable swarm upgrade: %v", err)
 	}
 }
+
+func TestRetiredToolGroupsRefreshSavedAndQueuedGuidance(t *testing.T) {
+	cfg := prompt.Config{Mode: prompt.Execute, Tools: []core.AgentTool{namedTool("read")}}
+	rule := prompt.Fragment{Kind: "workspace_instructions", Source: "AGENTS.md", Lifecycle: "window", Role: model.MessageRoleUser, Text: "Keep my rules"}
+	old := append(prompt.Policy(cfg), rule)
+	history := []model.Message{submission("before")}
+	_, window, err := (prompt.Window{}).Prepare(history, old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := window.Marshal()
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy := bytes.Replace(raw, []byte("{"), []byte(`{"DisabledGroups":"terminal",`), 1)
+	loaded, err := prompt.LoadWindow(legacy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Tools = append(cfg.Tools, namedTool("clara__terminal__open"))
+	current := append(prompt.Policy(cfg), rule)
+	queue := []prompt.InputSnapshot{{At: 1, Fragments: old}}
+	history = append(history, submission("after"))
+	first, next, err := loaded.PrepareInputs(history, current, "", queue)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := windowText(first)
+	for _, want := range []string{"<codemode>", "- clara__terminal", "Current mode: execute.", rule.Text} {
+		if strings.Count(body, want) != 1 {
+			t.Fatalf("expected one %q in %s", want, body)
+		}
+	}
+	saved, err := next.Marshal()
+	if err != nil || bytes.Contains(saved, []byte("DisabledGroups")) {
+		t.Fatalf("checkpoint retained tool preferences: %v", err)
+	}
+	replayed, _, err := restored(t, next).Prepare(history, current)
+	if err != nil || !reflect.DeepEqual(first, replayed) || len(queue[0].Fragments) != len(old) {
+		t.Fatalf("tool refresh was not stable or mutated queued input: %v", err)
+	}
+}

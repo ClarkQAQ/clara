@@ -7,7 +7,6 @@ model_reasoning_effort = "high"
 plan_mode_reasoning_effort = "high"
 runtime_mode = "" # "swarm" or "persistent" uses the highest advertised level for Agent and Plan
 default_plan_mode = true
-# disabled_tool_groups = "terminal, mcp"
 disable_plan_mode_on_approval = true
 auto_compact_context_percent = 90 # 1-100; fraction of the raw token window, capped at 90% like Codex
 

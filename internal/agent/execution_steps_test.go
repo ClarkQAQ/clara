@@ -44,7 +44,7 @@ func TestScriptCommandTranscript(t *testing.T) {
 					names[entry.Name] = true
 					names[entry.Function.Name] = true
 				}
-				if !names["bash"] || names["codemode"] != (step < 3) || names["list"] || names["grep"] || names["clara__terminal__open"] {
+				if !names["bash"] || !names["codemode"] || names["list"] || names["grep"] || names["clara__terminal__open"] {
 					t.Errorf("request %d declared %v", step, names)
 				}
 				if step == 1 {
@@ -63,9 +63,6 @@ func TestScriptCommandTranscript(t *testing.T) {
 			submitTest(t, s, chat.ID, "Inspect the workspace", "steer")
 			j := nextJob(t, s, chat.ID)
 			if err := s.run(ctx, j); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := s.Update(ctx, "one", chat.ID, nil, nil, nil, false, json.RawMessage(`{"toolGroups":{"codemode":false}}`)); err != nil {
 				t.Fatal(err)
 			}
 			submitTest(t, s, chat.ID, "Read the result without running a script", "steer")

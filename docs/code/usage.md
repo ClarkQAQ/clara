@@ -19,7 +19,6 @@ Type `/` to browse commands. Move with ↑ and ↓, complete with Tab and confir
 | Insert a newline | Shift+Enter in terminals that support extended keys, or Alt+Enter / Ctrl+J |
 | Switch between Agent and Plan | Shift+Tab, or `/agent` and `/plan` |
 | Interrupt a turn | Esc or `/cancel` |
-| Inspect or change [tool groups](tool-groups.md) | `/tools`, `/tools global terminal off`, `/tools session terminal inherit` |
 | List terminal windows, including during a turn | `/terminal` or `/ps` |
 | Attach to a window or start a shell | `/terminal NUMBER` or `/terminal open` |
 | Detach or close a window | Ctrl+] to detach, `/terminal close NUMBER` to terminate |

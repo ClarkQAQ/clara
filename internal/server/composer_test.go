@@ -66,8 +66,8 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 	if isolated.Msg.Preferences.Composer != nil {
 		t.Fatal("composer preference leaked across accounts")
 	}
-	for _, field := range []string{"showUltraMode", "show_ultra_mode"} {
-		legacy := []byte(`{"followupMode":"queue","` + field + `":false}`)
+	for field, groups := range map[string]string{"showUltraMode": "toolGroups", "show_ultra_mode": "tool_groups"} {
+		legacy := []byte(`{"followupMode":"queue","` + field + `":false,"` + groups + `":{"codemode":false,"terminal":false}}`)
 		database.AccountPreference.Update().Where(accountpreference.AccountIDEQ(owner.ID)).SetComposer(legacy).ExecX(ctx)
 		restored, err := app.GetPreferences(ctx, preferenceRequest(&v1.GetPreferencesRequest{}, token))
 		if err != nil || restored.Msg.Preferences.Composer.ShowSwarmMode == nil || restored.Msg.Preferences.Composer.GetShowSwarmMode() {
@@ -90,6 +90,10 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 	}
 	if settings := result.Msg.Preferences.Composer; settings.ShowContextUsage == nil || settings.GetShowContextUsage() || settings.FollowupMode != "queue" {
 		t.Fatalf("disabling context usage changed other composer preferences: %v", settings)
+	}
+	saved := database.AccountPreference.Query().Where(accountpreference.AccountIDEQ(owner.ID)).OnlyX(ctx)
+	if strings.Contains(string(saved.Composer), "toolGroups") || strings.Contains(string(saved.Composer), "tool_groups") {
+		t.Fatal("saving preferences retained obsolete tool switches")
 	}
 	_, err = app.UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{
 		Composer: &v1.ComposerSettings{FollowupMode: "queue", ShowContextUsage: proto.Bool(true)}, Version: 1,

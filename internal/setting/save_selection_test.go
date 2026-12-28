@@ -57,6 +57,25 @@ func TestSaveSelectionPreservesUserTOMLAndPrecedence(t *testing.T) {
 	}
 }
 
+func TestLegacyDisabledGroupsAreIgnored(t *testing.T) {
+	const legacy = "disabled_tool_groups = 'terminal, codemode'\n"
+	cfg, path, _ := selectionFixture(t, legacy+exampleConfig, legacy)
+	if _, ok := cfg.Origins["disabled_tool_groups"]; ok {
+		t.Fatal("removed tool group setting is still active")
+	}
+	if err := cfg.SaveSelection(t.Context(), appwire.Selection{Provider: "two", Model: "same"}); err != nil {
+		t.Fatal(err)
+	}
+	if body, err := os.ReadFile(path); err != nil || !strings.HasPrefix(string(body), legacy) {
+		t.Fatal("saving a model changed unrelated settings", err)
+	}
+	options := cfg.Options
+	options.Overrides = []string{`disabled_tool_groups="coding"`}
+	if _, err := LoadWith(t.Context(), options); err == nil || !strings.Contains(err.Error(), "unknown key disabled_tool_groups") {
+		t.Fatalf("obsolete command line setting was accepted: %v", err)
+	}
+}
+
 func TestSaveSelectionModelIdentity(t *testing.T) {
 	for _, tc := range []struct {
 		name, project, provider, model string

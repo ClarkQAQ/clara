@@ -543,7 +543,6 @@ func (c *Conversation) compactRunHistory(ctx context.Context, mode prompt.Mode) 
 }
 
 type preparation struct {
-	groups     core.ToolGroups
 	workspace  *Workspace
 	runtime    *toolapi.Runtime
 	inspect    bool
@@ -581,11 +580,6 @@ func (c *Conversation) prepare(inputMode prompt.Mode, role string, model modelap
 		}
 		profile := profileOf(model)
 		workspace := options.workdir(c)
-		options := options
-		options.groups, err = c.effectiveGroups(role)
-		if err != nil {
-			return ctx, core.PrepareStepResult{}, err
-		}
 		items := c.requestTools(ctx, registered, foreground, readOnly, profile, options)
 		policy := c.requestPolicy(mode, role, items, foreground, readOnly, options)
 		var previous []prompt.Fragment
@@ -653,7 +647,7 @@ func (c *Conversation) prepare(inputMode prompt.Mode, role string, model modelap
 		}
 		fragments = options.withApprovedPlan(history, fragments)
 		compactor := c.compactor(profile)
-		request, nextWindow, err := window.PrepareInputs(history, fragments, base, inputs, options.groups)
+		request, nextWindow, err := window.PrepareInputs(history, fragments, base, inputs)
 		if err != nil {
 			return ctx, core.PrepareStepResult{}, err
 		}
@@ -664,7 +658,7 @@ func (c *Conversation) prepare(inputMode prompt.Mode, role string, model modelap
 			if compactor.Project != nil {
 				request = compactor.Project(request)
 			}
-			return ctx, core.PrepareStepResult{Model: model, ToolGroups: options.groups, Tools: items, Messages: request}, nil
+			return ctx, core.PrepareStepResult{Model: model, Tools: items, Messages: request}, nil
 		}
 		compactor.Force = options.compact || nextWindow.NeedsCompaction()
 		if foreground {
@@ -685,7 +679,7 @@ func (c *Conversation) prepare(inputMode prompt.Mode, role string, model modelap
 			assembled, compactedWindow, err = mapped.Prepare(messages, current)
 			return assembled, err
 		}
-		definitions := options.task.PromptDefinitions(items, options.groups)
+		definitions := options.task.PromptDefinitions(items)
 		compactor.Definitions = definitions
 		config := c.CurrentConfig()
 		connection := config.Connection()
@@ -762,7 +756,7 @@ func (c *Conversation) prepare(inputMode prompt.Mode, role string, model modelap
 		if compacted != nil && options.compaction != nil {
 			options.compaction.DurationMS = new(elapsed.Milliseconds())
 		}
-		return ctx, core.PrepareStepResult{Model: model, ToolGroups: options.groups, Tools: items, Messages: request, History: compacted, ContextState: checkpoint}, nil
+		return ctx, core.PrepareStepResult{Model: model, Tools: items, Messages: request, History: compacted, ContextState: checkpoint}, nil
 	}
 }
 

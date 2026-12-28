@@ -8,7 +8,6 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"clara/pkg/appwire"
 	"clara/pkg/core/prompt"
 )
 
@@ -37,7 +36,7 @@ func TestCommandOutputStaysInScriptHistory(t *testing.T) {
 					names[entry.Name] = true
 					names[entry.Function.Name] = true
 				}
-				if !names["bash"] || names["codemode"] != (step < 3) || names["list"] || names["grep"] || names["clara__terminal__open"] {
+				if !names["bash"] || !names["codemode"] || names["list"] || names["grep"] || names["clara__terminal__open"] {
 					t.Errorf("request %d declared %v", step, names)
 				}
 				if step == 1 {
@@ -66,9 +65,6 @@ func TestCommandOutputStaysInScriptHistory(t *testing.T) {
 				}
 			}
 			finish(t, c, prompt.Execute, "Inspect command")
-			if _, err := c.ToolGroups(t.Context(), &appwire.ToolGroupChange{Scope: "session", Name: "codemode", Enabled: new(false)}); err != nil {
-				t.Fatal(err)
-			}
 			finish(t, c, prompt.Execute, "Read the result without running a script")
 			if requests.Load() != 3 {
 				t.Fatalf("unexpected requests %d", requests.Load())

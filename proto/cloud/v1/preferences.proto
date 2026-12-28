@@ -92,8 +92,8 @@ message ComposerSettings {
   optional bool show_persistent_mode = 5;
   // Whether to turn off plan mode before executing an approved plan. Defaults to true when omitted.
   optional bool disable_plan_mode_on_approval = 6;
-  // Tool group defaults for this account. Missing groups are enabled.
-  map<string, bool> tool_groups = 7;
+  reserved 7;
+  reserved "tool_groups";
 }
 
 // Replaces composer preferences using the current version.

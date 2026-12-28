@@ -116,7 +116,7 @@ return {change, text: check.output, exitCode: check.exitCode}
 
 Text reads return the file contents. Edits match all replacements against the same original file. Scripts receive a success message from `edit` or `write`. Direct and nested edits retain `diff`, `patch` and `firstChangedLine` in their activity metadata. Writing creates or overwrites the file. The example assumes an empty workspace.
 
-Set `ToolGroups` on `core.AgentCall` or `core.AgentStreamCall` to select [tool groups](tool-groups.md). For example, `core.ToolGroups{"terminal": false}` disables interactive windows. Use `global.With(session)` to merge explicit choices. `PrepareStepResult.ToolGroups` can further narrow the request. `core.ScriptDefinitions(items, handoff, groups)` returns the provider declarations for the selected tools.
+[Tool groups](tool-groups.md) classify the available tools for discovery and activity reporting. All groups are enabled. Use `core.ScriptDefinitions(items, handoff)` to inspect the provider declarations for a task's granted tools.
 
 Register local capabilities with `core.WithTools`. `ActiveTools` selects names from this catalog before wrapping. An empty grant exposes no tools. A child granted only `reply` receives that single declaration. In the example above, `read` and `edit` are direct, while `grep` is available as `await tools.grep(args)` in `codemode`. `ToolChoice` selects a model-visible declaration. Selecting a script-only name fails before the model request. `core.HasToolCall` also matches nested receipts.
 
