@@ -55,15 +55,26 @@ Use **Administration → Backup and restore** for a v1 JSON transfer of up to 32
 
 | Section | Check before import |
 | --- | --- |
-| Models | Include their channels unless matching channels and keys already exist. |
+| Models | Include their channels unless matching channels and credentials already exist. |
 | Tools and catalog | Tool channels and catalogs containing tiers or top-ups need a matching currency. Include referenced tools or create them first. |
 | Subscriptions | The catalog includes tiers, offers, the optional default and top-ups. Updated tier IDs affect active subscriptions that reference them. Account imports preserve existing subscriptions. Other accounts use the destination default, including a newly imported default. |
 | File format | Preview and import accept current v1 fields only. A removed field in any section rejects the complete file, even if that section is deselected. |
 | Sign-in | Use the same OIDC issuer and passkey relying party ID. Account imports retain current authenticator enrollment for existing users. New users set it up again. A complete installation restore preserves enrollment and recovery codes. |
 
-Before upgrading, convert older v1 files in an isolated installation of a release that can read them. Preview and import all dependent sections together. Check heartbeat settings, the fallback tier, explicit rights, storage quotas and channel and model limits. Export the updated sections and preview the new file on the destination. Keep the original backup until you have verified the result.
+Older v1 channels that omit `kind` still use API keys in `keys[].secret`. If a file contains removed fields, convert it before upgrading using an isolated installation of a release that can read it. Preview and import all dependent sections together. Check heartbeat settings, the fallback tier, explicit rights, storage quotas and channel and model limits. Export the updated sections and preview the new file on the destination. Keep the original backup until you have verified the result.
 
 Account exports store API key digests. A restored digest can authenticate existing clients. **Settings → Security** uses `GetAPIKey` with `readOnly` to preserve it. Explicit rotation or a call without that flag replaces a digest-only key. Overwriting an account from an older record without a key also issues a new one.
+
+### Transfer Codex authorizations
+
+Select **Model channels** and **Model** together to move [Codex OAuth channels](configuration.md#codex-oauth-channels) with their managed models and prices. Use a destination release that understands Codex channels. The format remains v1.
+
+- Each `model_channels[]` entry with `kind` set to `openai-codex` contains all saved credentials, even disabled ones. Each `keys[]` row keeps its ID, name and enabled state. Its `codex` object contains `account_id`, plaintext `access_token` and `refresh_token`, `expires_at` in Unix milliseconds and `reauth_required` when set. The export excludes unsaved login drafts.
+- The channel retains its model IDs, custom headers and parameters. The `models` section preserves candidate order, credential references, active selection, failover mode, access switches and prices.
+
+Preview and import work without contacting OpenAI. By default, matching IDs are skipped. Select **Overwrite existing records** to replace them. A destination change after preview, including an automatic credential refresh, can invalidate the preview. Cloud returns HTTP 409 with `backup_changed` and an updated preview. Review it and confirm again.
+
+The destination encrypts imported credentials with its own `SECRETS_CONFIG_KEY`. Test the managed model after import. Cloud refreshes an expired access token on first use. Rotation on the source after export can invalidate the saved refresh token. If the credential shows **Reauthorization needed**, use **Reauthorize** on the existing row and save the channel.
 
 ## Start the new release
 

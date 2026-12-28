@@ -57,6 +57,18 @@ go vet ./...
 go test -race ./...
 ```
 
+### Check the model gateway
+
+Run `go test ./internal/relay ./internal/server -run '^TestCodex'` for local OAuth, credential transfer, routing, billing and streaming fixtures.
+
+To check a running [model gateway](api.md#model-gateway), set `BASE_URL` to the Cloud URL ending in `/api/v1` or a standalone relay URL ending in `/v1`. Set `OPENRESPONSES_API_KEY` to a test client key. From the [Open Responses checkout](https://github.com/openresponses/openresponses/blob/dce9ddb91921427c2ba06901c7dfaf0cc7056799/bin/compliance-test.ts), run the following command with your model alias in place of `coding`.
+
+```sh
+bun bin/compliance-test.ts --base-url "$BASE_URL" --model coding
+```
+
+The pinned suite covers 10 HTTP and schema cases and 7 WebSocket cases. The local interoperability checks used Codex CLI 0.180.0 with `wire_api = "responses"` and `supports_websockets = true`, plus the `openai` JavaScript SDK 7.82.1 for streaming and non-streaming Chat Completions. The fixtures simulate the upstream. Verifying live sign-in, token renewal, model access and quotas requires a Codex subscription.
+
 ### Replay collaboration and delivery
 
 Run these checks from the repository root. The workspace replay verifies that reconnecting preserves a read proposal, a blocking question, an asynchronous question during execution and an unread reply across four chats.

@@ -27,9 +27,13 @@ For [execution steps and output](terminals.md#single-commands-and-execution-step
 
 With version 1, advertise `dev.claracode/pendingSummary: true` to receive `_meta["dev.claracode/pendingSummary"]` on each `session/list` item and `pending` on `_dev.claracode/session/history`. The `plan` flag indicates a proposal awaiting approval. The independent `questions.blocking` and `questions.async` counts represent unresolved groups. Older metadata can return `questions: null`. Open that session and request its latest history to resolve the counts. Listing uses saved metadata and retains the exact working directory filter, ordering and cursor.
 
+`session/list` returns up to 100 sessions per page with a target of 512 KiB of encoded entries. `_dev.claracode/session/history` returns up to 20 turns with a target of 2 MiB of stored transcripts. Both methods return an oversized first item on its own to advance the cursor. Follow the cursor to retrieve the remaining items.
+
 ## Image input
 
 Send standard `image` blocks with `mimeType` and Base64 `data` in `session/prompt`. The agent applies [image budgets](usage.md#image-budgets-and-recovery) to the decoded source bytes per image and the combined normalized bytes per prompt. Malformed Base64 or an exceeded budget returns invalid params (`-32602`) for that request. The connection remains usable.
+
+Image results from `view` and Code Mode use native ACP text and image blocks in script output order. `session/load` restores the completed tool call with its images when both the call and result are present in history.
 
 The pinned ACP SDK accepts JSON lines up to 10 MiB, including the line ending. Clara handles large inbound `session/prompt` requests before SDK dispatch, so Base64 expansion and multiple images can cross that boundary. This applies only to input sent to Clara Code. An editor or external agent can impose its own transport limits.
 
@@ -108,7 +112,7 @@ Prefix the methods below with `_dev.claracode/`. Pass the `sessionId` of an open
 
 To use `session/search` or `session/message`, keep extension version 1, advertise `dev.claracode/messageHistory: true` in client capability metadata during initialization and check for the same capability in the agent response. Without it both methods return JSON-RPC method not found (`-32601`). Context inspection and folding remain available.
 
-A search match includes `role`, `snippet`, `coverage` and four position fields — `sessionId`, `turnId`, `sequence` and `offset`. Treat the sequence as a stable identifier. The offset counts Unicode code points from zero. To return every occurrence, including repeated matches within one turn, set `search.occurrences` to `true` and pass `nextOccurrence` as `search.after`. Use one cursor form per request. The case-sensitive query accepts 1–1,024 characters after trimming. Pages contain up to 20 hits.
+A search match includes `role`, `snippet`, `coverage` and four position fields — `sessionId`, `turnId`, `sequence` and `offset`. Treat the sequence as a stable identifier. The offset counts Unicode code points from zero. To return every occurrence, including repeated matches within one turn, set `search.occurrences` to `true` and pass `nextOccurrence` as `search.after`. Passing `after` selects occurrence mode. Omit `cursor` whenever `after` is present or `occurrences` is true. The case-sensitive query accepts 1–1,024 characters after trimming. Pages contain up to 20 hits.
 
 Copy those four position fields into `message.anchor`. Set the offset to zero for the beginning. Use `message.position.offset`, the length of `message.text` in code points and `message.totalChars` to track coverage. Pages contain up to 8,192 code points to bound rendering and tool output. Send `continue` or `earlier` as the next anchor to read more text. Send `previous` or `next` to walk the selected branch in conversation order without a keyword filter. The outer `sessionId` remains the open session ID, including when the match belongs to another session in the project.
 

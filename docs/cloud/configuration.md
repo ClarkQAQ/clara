@@ -7,6 +7,7 @@ Start with [deployment and your first model](README.md). Use the account menu to
 | Choose a port, database, currency or storage backend | [Startup settings](#startup-settings) |
 | Control registration, SSH and agent schedules | [Runtime settings](#runtime-settings) |
 | Connect a provider or change failover | [Model channels and managed models](#model-gateway-and-billing) |
+| Authorize a Codex subscription | [Codex OAuth channels](#codex-oauth-channels) |
 | Grant access to files, personal agents and automations | [Subscriptions and balances](#subscriptions-and-balances) |
 | Add web search, transcription, OCR or MCP | [Tool channels](#tool-channels) |
 | Diagnose missing results or rejected uploads | [Processing limits](limits.md) · [Request logs](#request-and-audit-logs) |
@@ -52,20 +53,41 @@ Turning heartbeats off suspends new scheduled and follow-triggered checks. Activ
 
 ### Route a request
 
-A **channel** holds an upstream URL, protocols, keys and available model IDs. A **managed model** is a user-facing API ID backed by an ordered list of candidates. Each candidate connects that ID to a channel, an upstream ID and either a particular key or all enabled keys.
+A **channel** holds an upstream URL, protocols, credentials and available model IDs. A **managed model** is a user-facing API ID backed by an ordered list of candidates. Each candidate connects that ID to a channel, an upstream ID and either a particular credential or **All enabled credentials**.
 
-1. Under **Model channels**, add the provider's Responses or Chat Completions endpoint. Add model IDs manually or select them after **Fetch models**.
-2. Leave a model on the channel's protocols or pin its outbound protocol. Refreshing the catalog preserves these choices. Older configurations use the channel defaults.
-3. Under **Manage models**, add and order candidates. **Automatic failover** walks them in order. **Manual selection** tries keys only on the selected candidate. Enable access via API, in the app, or both.
+1. Under **Model channels**, choose **New model channel**. For **API key**, enter the provider's endpoint and select Responses, Chat Completions or both. Add model IDs manually or select them after **Fetch models**. For **Codex subscription**, [authorize the account](#codex-oauth-channels). The channel type is fixed on creation.
+2. On channels with both protocols, leave a model on the channel defaults or pin its outbound protocol. Refreshing the catalog preserves these choices. Older configurations use the channel defaults.
+3. Under **Manage models**, add and order candidates. **Automatic failover** walks them in order from the active selection. **Manual selection** tries credentials only on the selected candidate. Enable **Available in the app**, **Available via API** or both.
 4. Test in chat and inspect **Request logs**. The gateway passes through matching protocols and converts others with [the relay](../../pkg/model/relay). Responses supports compaction and WebSockets. Cached continuation state belongs to the account. Resend context if the cache is lost.
 
-Removing a channel removes all of its candidates. Removing a model ID or key removes the candidates tied to that ID or explicit key. All-key candidates survive a single key removal. If the selected candidate disappears, the first remaining one takes over. A model with none keeps its pricing and loses both access switches.
+Removing a channel removes all of its candidates. Removing a model ID or credential removes candidates tied to that ID or explicit credential. Candidates using **All enabled credentials** survive a single credential removal. If the selected candidate disappears, the first remaining one takes over. A model with none keeps its pricing and loses both access switches.
+
+### Codex OAuth channels
+
+An administrator authorizes each upstream account for Cloud. Built-in agents and connected Clara Code clients use their Clara login. Public Responses and Chat Completions clients use the managed model ID and their Clara API key. Clara's access switches, subscription tiers, pricing, usage accounting and request logs still apply. The upstream Codex subscription is separate from a Clara billing plan.
+
+1. In **New model channel**, set **Channel type** to **Codex subscription**. Cloud uses Responses at `https://chatgpt.com/backend-api/codex`.
+2. Select **Authorize Codex account** and keep the dialog open while you sign in.
+   - **Browser sign-in** uses OAuth with PKCE. Select **Authorize at OpenAI**. On the Cloud host, the browser can return to `http://localhost:1455/auth/callback`. If Cloud is remote, runs in a container or cannot bind the port, paste the full redirect URL or authorization code into Clara and confirm.
+   - **Device code** shows a code. Open **Authorize at OpenAI**, enter the code and approve the request. Clara polls for completion.
+3. Check the account ID, name the credential and repeat for any additional accounts. Each has its own enable switch.
+4. Select IDs from **Built-in catalog** or enter IDs manually. The catalog ships with Cloud and reflects Pi's `openai-codex` list at `295ba95e`. It makes no upstream request and cannot verify account access. Save the channel, then [configure and test a managed model](#route-a-request).
+
+Cloud uses the Pi 1.12.0 binary's client headers for Codex model requests, including WebSocket handshakes, HTTP fallback and compaction. The defaults are `Originator: pi` and `User-Agent: pi/1.12.0 (<platform>; bun/1.4.4; <arch>)`. Platform and architecture come from the Cloud host. Channel headers override either default. Browser authorization uses `originator=pi`. Device login, token exchange and refresh use `User-Agent: Bun/1.4.4`.
+
+Cloud keeps each login draft in memory for the initiating administrator. While browser sign-in is pending, the dialog polls once per second. Each poll renews Clara's five-minute OIDC login window. If polling stops, the draft expires and Cloud releases the local port after that window.
+
+Device codes follow the provider's expiry and polling interval. When the provider omits either value, Cloud uses the Codex default lifetime of 15 minutes or the RFC 8628 polling interval of 5 seconds. Each `slow_down` response adds 5 seconds to the interval. Start a new sign-in if the code expires.
+
+Once the row shows **Authorized**, save the channel before the access token expires. A failed save can be retried while the draft is valid. Canceling the edit or restarting Cloud discards unsaved authorizations and leaves saved credentials unchanged.
+
+On use, Cloud refreshes expired access tokens and retries once after an upstream 401. Within one Cloud process, concurrent requests for the same authorization share the refresh. If the refresh grant is invalid or the account ID changes during refresh, choose **Reauthorize** on the existing row and save to preserve candidate bindings. A Codex channel with no usable credentials is unavailable. See [Transfer Codex authorizations](upgrades.md#transfer-codex-authorizations) when moving deployments.
 
 ### Credentials and parameters
 
 Users copy their relay URL and key from **Settings → Security**. An account has one relay key. A digest-only record shows its suffix. Rotating issues a copyable key and invalidates the old one immediately.
 
-Cloud encrypts readable keys, custom headers and JSON parameters with `SECRETS_CONFIG_KEY`. Opening a channel for editing retrieves the keys and headers in an audited administrator request. Custom headers override default authorization and also apply to catalog requests. A model can set a display name and fixed reasoning effort. Request-level reasoning takes priority over channel parameters.
+Cloud encrypts channel credentials, custom headers and JSON parameters with `SECRETS_CONFIG_KEY`. Opening a channel for editing retrieves API keys and headers in an audited administrator request. The editor shows Codex account IDs and authorization status without exposing OAuth tokens. On API key channels, custom headers override default authorization and also apply to catalog requests. On Codex channels, Cloud sets `Authorization` and `ChatGPT-Account-Id` from the selected credential. A model can set a display name and fixed reasoning effort. Request-level reasoning takes priority over channel parameters.
 
 ### Price a model
 

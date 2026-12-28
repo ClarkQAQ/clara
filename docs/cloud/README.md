@@ -40,7 +40,7 @@ The [GitHub workflow](../../.github/workflows/release.yml) publishes `ghcr.io/cl
 
 Cloud can run without a model. The first account created on a fresh instance becomes the administrator, including when created through an identity provider. Sign in with that account and open **Administration** from the account menu.
 
-1. In **Model channels**, choose **New model channel**. Enter the provider's API URL and credentials, then select Responses or Chat Completions to match the provider. Add an upstream model ID by hand or select one from the provider's catalog. Save the channel.
+1. In **Model channels**, choose **New model channel**. For an API key channel, enter the provider's API URL and credentials and select the supported protocols. For a [Codex subscription](configuration.md#codex-oauth-channels), authorize the account in Cloud. Add an upstream model ID by hand or select one from the provider's catalog. Save the channel.
 2. In **Manage models**, choose **New model**. Give it a model API ID, select **Add candidate**, and choose the channel and upstream model. Enable **Available in the app** and save.
 3. Open **New chat**, choose the model and send a short question. If the model has a price, the account needs an allowance or balance to cover the request.
 

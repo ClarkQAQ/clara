@@ -19,13 +19,35 @@ return contents.map((s, i) => [paths[i], s.split("\n")[0]])
 - To keep discovery readable, `api` tries full documentation for each namespace, then a summary, then an index naming every tool if the group exceeds 6,000 UTF-16 code units. Summaries outline output objects two levels deep and show up to 120 units per parameter note. Search hits summarize tool descriptions longer than 600 units. Namespace instructions beyond 400 units link to `describeNamespace`. These presentation thresholds follow the Pi Roam discovery format. Full declarations and instructions remain available through the description helpers.
 - A namespace can be written with dots or double underscores, for example `tools.files.grep` or `tools.files__grep`. A bare tool name like `tools.grep` stays callable when the host assigns it to a namespace. The host receives the original tool name, compact JSON arguments and a stable child ID like `parent/c1`. Host errors reject the Promise. When the host also returns JSON data with the error, the caught Error exposes it as `structuredOutput`. `Promise.allSettled` retains other results when a call fails.
 - MCP servers use the namespace `mcp__<server>`. Use `return await api()` to discover it, then `return await api("mcp__repo")` for a server named `repo`. The server part uses ASCII letters and digits separated by single underscores, with a 30-character base and a hash suffix on name collisions. A missing base becomes `server`. Tool identifiers use Pi's 64-character provider format. Long or colliding names get a hash suffix. Only the script identifier changes. Calls still use the original server and tool names.
-- A tool with an output schema can resolve with a structured result even when the activity is marked as failed. Check `exitCode` for Bash and `isError` for MCP. An MCP call returns the server result including `content` and any `structuredContent`, with the top-level `_meta` removed. A transport error without a result rejects the Promise.
-- `text(value)` and a returned value produce text. `console.log`, `info`, `warn`, `error` and `debug` produce a console block. `image(value)` accepts an image block, a base64 data URL or an object with an `image_url` data URL. PNG, JPEG, GIF and WebP images are identified by content and deduplicated. `exit()` ends a successful script. Failure keeps partial output and completed effects.
-- Use `image(await tools.image_view({path}))` to select a workspace image. Cloud image and PDF page tools return opaque references. The host checks source access, revision, lifetime and request budget each time it sends a selected picture to a model. Calling the tool alone leaves the picture out of the model request.
+- Use `return await api("read", "glob")` or `return await describeTool("read")` to check parameters and return types without executing a tool. Declarations include field bounds, alternatives and nullable values. Check the specific tool's notes for related fields. `read` returns text only. Use a line `offset` or a UTF-8 `byte_offset` to continue a page.
+- A declared string stays a string even when it contains valid JSON. The host can page a JSON result for the transcript while supplying the original object to the script. A rejected argument check runs no handler. Earlier calls in the script may already have completed.
+- A tool returning a structured failure value can resolve even when the activity is marked as failed. Check `exitCode` for Bash and `isError` for MCP. An MCP call returns the server result including `content` and any `structuredContent`, with the top-level `_meta` removed. A transport error without a result rejects the Promise.
+- `text(value)` and ordinary return values produce text. `console.log`, `info`, `warn`, `error` and `debug` produce a console block. `image(value)` accepts an image block, a base64 data URL, an object with an `image_url` data URL or an array of these values. PNG, JPEG, GIF and WebP images are identified by content and deduplicated. `exit()` ends a successful script. Failure keeps partial output and completed effects.
+- Use `image(await tools.view({path}))` to select a workspace image. Vision models can also call `view` directly. In Code and the SDK, `tools.view` returns an image block with a `note` describing the source and size. For MCP results, pass each selected image block from `content` to `image`.
+- Returning an image block also displays it. Objects and arrays preserve surrounding text and replace each displayed block with `[image]`. `text` and console calls use placeholders for image blocks and do not display the pictures. Keep blocks intact. Extracting or stringifying Base64 turns it into ordinary text.
+- Cloud image and PDF page tools return opaque references. The host checks source access, revision, lifetime and request budget each time it sends a selected picture to a model. Calling the tool alone leaves the picture out of the model request.
 - In Clara, `await tools.request_user_input({questions})` pauses the script. Each synchronous call receives its own array of `{questionItemId, question, answer}` when the user replies. Skipped items are omitted. Skipping the entire batch leaves the script stopped. `tools.request_user_input_async` returns a posting receipt and lets the script continue.
 - The [terminal tools](../../docs/code/terminals.md) share interactive windows with the user and retain the incremental read position between scripts.
 - `store(key, value)` saves JSON. `load(key)` reads an independent copy. Storing `undefined` deletes the key. Return values and changes appear in `Result`. Only a successful result includes the new `Store` snapshot and `Writes` delta. A nil delta entry means deletion.
 - The optional first-line `timeout_ms` sets a positive script deadline in milliseconds, including tool waits. The earlier host deadline applies if present. The journal stores an absolute signed 64-bit millisecond timestamp and rejects an overflowing duration. An explicit non-negative `max_output_tokens` budgets the preview at four Unicode characters per estimated token. `Result.Text` always contains the complete text. Hosts persist that text and append retrieval instructions when showing a shorter `Preview`. With no directive there is no extra preview or time limit. Host processing settings still apply.
+
+## Compare images
+
+Call `view` once per file. Collect the results before calling `image` to keep the comparison order independent of completion time.
+
+```js
+const pictures = await Promise.all(["before.png", "after.png"].map(path => tools.view({path})))
+text("Before")
+image(pictures[0])
+text("After")
+image(pictures[1])
+```
+
+The model receives the output in `text()` and `image()` call order. Each picture keeps its position on replay. A repeated selection keeps its first position. Console output stays in a separate block at the end. Use `image(pictures)` or return `pictures` to show both images together.
+
+For hosts calling `Run`, `Result.ImageOffsets[i]` gives the UTF-8 byte position of `Result.Images[i]` in `Result.Text`. Use `PreviewImageOffsets` when `Preview` is shorter. Images inside omitted text appear after the omission marker in selection order. Older checkpoints without positions keep their original text-first layout.
+
+Each selected image remains a separate model input, subject to the host's image budget and lifetime rules. To handle missing files individually, use `Promise.allSettled` and select the fulfilled values.
 
 ## Ordered submission
 

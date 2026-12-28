@@ -75,6 +75,8 @@ A model may run out of context before reaching its image count. Retain paths for
 | Commands and tool output | Pass the saved reference and UTF-8 byte offset to `read_output`. References survive restart and last until conversation deletion. Rerunning a command can repeat its effects. Older desktop connectors may require an update. |
 | PDF or OCR | Keep the existing task ID for PDF work. Evicted pages can render again with no cumulative page cap. For recognition, follow [the next page and channel constraints](usage.md#read-a-recording-or-document). |
 | Text | Resume with the returned line `offset`, or `byte_offset` for a long line. Editing uses the current file within the configured file-type limit. |
-| Model request | The encoded body, including image framing, can reach 32 MiB. Context state has 8 MiB and the checkpoint 48 MiB. Tools in a large step share inline space and return references for full results. |
+| Model request | The relay accepts an encoded body of up to 32 MiB, including image framing. Tools in a batch share the configured output page and return references for full results. |
+
+Cloud stores the prompt window and turn checkpoint separately from the model request. Their size depends on database capacity. Stopping a large turn preserves the window and tool exchange, including any unknown outcome.
 
 A successful exit alone cannot confirm output coverage. If recovery leaves a gap, identify the affected file, page or range, the cause and the continuation step.

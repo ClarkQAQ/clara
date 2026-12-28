@@ -101,7 +101,7 @@ Ask for a chart, form or runnable example in an ordinary, temporary or project c
 
 Create a project from the sidebar and select a working folder in **Library → Files**. For example, choosing `Design` starts the agent in `local:///mnt/Design` with instructions at `/mnt/Design/AGENTS.md`. Other files you own remain accessible under `/mnt`. Accepted shares appear at `/shared/<entry-id>` with the permissions their owner granted.
 
-Ask the agent to use `read` to inspect text or supported images. It can combine reads in [Code Mode](../../pkg/codemode/README.md) and use `edit` to replace unique text in one file. Repeated blocks need enough surrounding text to identify the target. `write` creates or fully overwrites a file.
+Ask the agent to use `read` for UTF-8 text and `view` for images. It can combine text and multiple images in [Code Mode](../../pkg/codemode/README.md#compare-images) and use `edit` to replace unique text in one file. Repeated blocks need enough surrounding text to identify the target. `write` creates or fully overwrites a file.
 
 ### Attach and find files
 
@@ -115,7 +115,7 @@ Use **Add → Add from Library** to search for files, pages or skills. Project c
 | Browse the library | **Folders** finds owned and shared folders at any depth, or immediate children inside a folder. Opening one switches to **All**. Going back restores the filter. **Skills** lists skill folders. |
 | Sort files | **Filter → Sort by** offers newest changes first or natural ordering such as File 2 before File 10. The browser remembers category and sort per account. |
 
-The agent can retrieve attachments with `message_search` or `/files/libfile_…/<name>`. Model context, image count and request size determine which images fit. Others keep their paths and load status. On a vision model, `image_view` opens a path or `image://` reference. Set `lifetime` to `turn` for the next step, `loop` for the current execution (default) or `persistent` while the reference remains in context. History stores references. Animated images supply a still frame without changing the file.
+The agent can retrieve attachments with `message_search` or `/files/libfile_…/<name>`. Model context, image count and request size determine which images fit. Others keep their paths and load status. On a vision model, call `view` directly with a path or `image://` reference. In Code Mode, use `image(await tools.view({path, lifetime:"turn"}))`. Alternate `text()` and `image()` to [label each picture](../../pkg/codemode/README.md#compare-images) in order. Cloud keeps the references in the tool result and sends interleaved text and pictures together after the batch of tool replies. Set `lifetime` to `turn` for the next step, `loop` for the current execution (default) or `persistent` while the reference remains in context. Both forms of `view` keep the same reference in history and recheck access and revision on reuse. Animated images supply a still frame without changing the file. Inline tool pictures, selected references and input attachments share the model's image and request budgets. The model receives an explanation for omitted pictures.
 
 ### Instructions and memory
 

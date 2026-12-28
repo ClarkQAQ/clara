@@ -25,4 +25,4 @@ New conversations start in Plan mode by default. Review the proposal before appr
 | Let a Cloud agent use files and commands on this computer | [Start the device connector](../device-agent/README.md) |
 | Build or extend Clara Code | [Development](development.md) · [Go packages](core.md) · [Prompt assembly](prompts.md) |
 
-To explore the terminal without configuring a provider, run `clara-code --demo`. It uses a local test model. Exit with `/quit` and launch `clara-code` for a real session.
+To explore the terminal without configuring a provider, run `clara-code --demo`. It uses a local test model. Exit with `/exit` and launch `clara-code` for a real session.

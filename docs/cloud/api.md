@@ -139,6 +139,39 @@ Preview responses use `Cache-Control: private, no-store`. Keep a file icon for a
 
 Authenticated clients can call `GetClientLimits` to obtain the subset needed by the UI. Client retention durations use milliseconds. File-size errors return HTTP 413 with `Clara-Error-Code: file_size_limit`, `Clara-File-Kind` and `Clara-File-Limit` in bytes. An optional `kindHint` on upload preparation can improve the rejection message. Only the content determines the final type.
 
+## Model gateway
+
+Send a Clara account API key as `Authorization: Bearer <key>`. Use `GET /api/v1/models` to list managed aliases enabled for the API and available to the account. An administrator can connect a [Codex subscription](configuration.md#codex-oauth-channels) to the same alias used by the built-in agents and Clara Code.
+
+| Path under `/api/v1` | Request | Result |
+| --- | --- | --- |
+| `POST /responses` | `{"model":"coding","input":"Hello"}` | A response object, or Responses events with `stream:true` |
+| `POST /chat/completions` | `{"model":"coding","messages":[{"role":"user","content":"Hello"}]}` | Chat choices, or chunks with `stream:true` |
+| `GET /responses` with WebSocket upgrade | One `response.create` JSON frame per turn | One JSON event per frame |
+| `POST /responses/compact` | Model and input for a provider supporting native compaction | A `response.compaction` with opaque output items |
+
+Cloud accepts JSON and zstd-encoded JSON. The 32 MiB request limit applies to the decoded body. In a matching protocol, the gateway passes through provider options, applies the channel parameters and model output limit, and returns the managed alias. For a Codex channel, Cloud requests streaming Responses with `store:false`, includes encrypted reasoning and assembles non-streaming results from the terminal response. The upstream uses JSON over WebSocket or zstd-compressed JSON over HTTP with SSE. A transport failure before the first event can switch to HTTP. The gateway does not request a second generation after receiving an upstream Codex event.
+
+### Conversion and errors
+
+Cloud translates text, developer messages, supported media, structured output and function calls when the destination can express them. A request requiring a lossy conversion returns HTTP 400 with `error.code` set to `conversion_error` and the affected field in `error.message`. For example, Chat `n:2` needs a Chat upstream. Known incompatibilities fail before balance reservation and leave the active route unchanged. A rejection of native compaction never triggers a summary model call.
+
+A Responses stream ends with `response.completed`, `response.incomplete`, `response.failed` or an error. Inspect `incomplete_details` before using a truncated result. A bare `[DONE]` cannot finish a Responses turn. For Chat streams, check the finish reason on every choice and request `stream_options.include_usage` to receive the final usage chunk. Once output has been sent, a subsequent failure is reported in the stream.
+
+### Continuation and compaction
+
+Send `previous_response_id` with only the new input. Cloud scopes history to the account and alias. The existing in-memory history holds up to 512 entries and 64 MiB per store, with up to 32 MiB of replayable items per turn. Oldest entries are evicted first. A missing or nonportable context returns `previous_response_not_found`. Resend the complete input without the ID. There is no persistent response lookup API.
+
+On WebSocket, send `{"type":"response.create","model":"coding","input":"Hello"}`. Omit HTTP streaming options. Cloud handles turns serially. A `generate:false` frame warms the connection locally and returns an empty result with zero usage. The default WebSocket history and explicit `store:false` are connection-local. A failed continuation evicts the referenced local entry. Reconnect after `websocket_connection_limit_reached` at the one-hour connection boundary and supply full history. HTTP `store:false` creates no reusable response ID.
+
+The Codex transport may reuse an idle upstream socket for the same account, alias, channel credential and session. It sends a delta only when the request settings and complete history prefix match. The two-minute upstream idle timeout also retires unused sockets. A later turn can send its full input on a fresh connection.
+
+After compaction, start a new chain with the returned `output` items followed by the next input. Omit the old response ID. Local context management in Clara Code and the built-in agents is independent of this endpoint.
+
+### Administrator authorization
+
+Call `StartCodexLogin` with `method` set to `browser` or `device_code`. Keep the returned `draftId` and poll `FinishCodexLogin` at the returned `interval` in seconds. For remote browser login, pass the callback URL in `callbackUrl`. When the status is `authorized`, send the draft ID as `keys[].oauthDraft` in `PutModelChannel` with `kind: "openai-codex"`. Keep an existing key ID when reauthorizing. Omit the draft to retain a saved grant. Use `CancelCodexLogin` to discard an unsaved authorization. The administrator editor reads status and account identifiers. The [v1 transfer](upgrades.md#transfer-codex-authorizations) carries the complete credentials.
+
 ## Tool channels
 
 Manage channels with administrator calls to `ListToolChannels`, `PutToolChannel` and `DeleteToolChannel`. Omit ID on creation. Send ID and current revision for an update or deletion. Omit `secret` to keep a key. Responses expose `hasSecret`. Each channel has its own `enabled` flag.

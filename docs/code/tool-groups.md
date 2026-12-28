@@ -11,6 +11,8 @@ return ALL_TOOLS.map(({name, group, namespace, direct, inputSchema, outputSchema
   ({name, group, namespace, direct, inputSchema, outputSchema}))
 ```
 
+Inspect only the tools needed for the task. `return await api("message_search")` shows the current host's search fields and return type. Code uses turn and occurrence cursors. Cloud exposes conversation, sequence and feedback filters according to the active role. In a personal Cloud session, use the individual `clara__project`, `clara__session`, `clara__agent_to_agent`, `clara__instructions` and `clara__review` tools for those operations. Each accepts its own fields, with the action determined by its name.
+
 The group identifies a capability in the catalog and execution history. The namespace is the discovery and task selector. For example, the `terminal` group exposes `clara__terminal__list`. Call it as `tools.clara__terminal__list({})` or `tools.clara.terminal.list({})`. Use `clara__terminal` to grant that namespace to a child. The separate `clara` namespace covers host tools such as `list_models` where available.
 
 A tool marked `direct` is also available outside scripts. Provider-only declarations such as `handoff` are visible through [the Go SDK](core.md#code-mode-and-handoff). For a particular task, use its filtered tools and handoff grant with `core.ScriptDefinitions(items, handoff)`. See [the group mapping](../../pkg/core/tool_groups.go) and [Cloud action schemas](../../internal/agent/management_catalog.go).
@@ -24,7 +26,7 @@ Names below identify Clara's existing operations. Inspect the live schema before
 | Agent to agent | `agent_to_agent` | Cloud personal agent, `clara__agent_to_agent__send`, `answer`, `stop` for ordinary conversations. |
 | Board | — | No board service. |
 | Code mode | `codemode` | `codemode`, `api()`, `ALL_TOOLS`, `tools` and the script store. |
-| Coding | `coding` | `read`, `edit`, `write`, `bash`, search, filesystem helpers and retained output where available. |
+| Coding | `coding` | `read`, `view`, `edit`, `write`, `bash`, search, filesystem helpers and retained output where available. |
 | Context | `context` | Conversation or message search, context operations and handoff. |
 | Document | `document` | Cloud document creation, reading, PDF and OCR operations where configured. |
 | Documentation | — | No built-in product documentation service. |

@@ -34,7 +34,7 @@ Cloud checks live sources against saved digests. Unchanged content keeps its pla
 
 ### Code Mode tools
 
-The SDK, Code and Cloud build the tool guidance from the current step's catalog. The fixed `codemode` description explains the JavaScript environment, discovery and output. The separate `<codemode>` section describes the script results of available direct tools and lists the enabled namespaces. It also works in a session without a shell. For example, `return await api("clara__subagent")` shows the current delegation API. Spawn options, structured returns and terminal cursor behavior are described during discovery for agents with the corresponding grants. A reply-only child receives no Code Mode section. Use `return`, `text` or `image` to include a value in the model response.
+The SDK, Code and Cloud build the tool guidance from the current step's catalog. The fixed `codemode` description explains the JavaScript environment, discovery and output. The separate `<codemode>` section describes the script results of available direct tools and lists the enabled namespaces. It also works in a session without a shell. For example, `return await api("clara__subagent")` shows the current delegation API. Spawn options, structured returns and terminal cursor behavior are described during discovery for agents with the corresponding grants. A reply-only child receives no Code Mode section. When `view` is granted, the script guidance includes `image(await tools.view({path}))`. The tool description covers image output for MCP blocks as well.
 
 Independent verification follows the same discovery rules. The assignment supplies the status values and the submission call. Only a verifier receives `tools.report_verification`. Its catalog and context estimate omit `handoff`. The parent receives the verdict through [the runtime review](core.md#runtime-modes).
 
@@ -68,7 +68,7 @@ Each call carries the full prepared request. Stable placement allows a provider 
 2. A non-nil `PrepareStepResult.ContextState` replaces the optional JSON in `core.State.ContextState`. JSON `null` resets it. Clara commits pending input and journal changes before dispatch. Failed persistence retains the previous window and prevents the model call.
 3. `AgentStreamCall.OnContextState` observes the checkpoint. `Session.ContextState()` returns a copy.
 
-Window v2 reconstructs active state from ordered changes. The journal holds up to 8,192 entries within `core.MaxContextStateBytes` (8 MiB). Hosts check pressure before dispatch. Version 1 upgrades at the next preparation. Invalid anchors and unsupported versions fail validation.
+Window v2 reconstructs active state from ordered changes. Journal length and serialized size do not trigger compaction. The host retains changes until a rewind, fold or compaction remaps the window. Version 1 upgrades at the next preparation. Invalid anchors and unsupported versions fail validation.
 
 ### Recovery, rewind and migration
 
@@ -81,7 +81,7 @@ Window v2 reconstructs active state from ordered changes. The journal holds up t
 
 Before a new submission or model continuation, Clara compares established history with the smaller of the effective window and `auto_compact_context_percent` of the raw window. The default and maximum trigger are 90%. Without a declared window, Clara estimates 256K tokens. A final answer ends the turn even at the threshold.
 
-The most recent applicable provider count covers that response. Add subsequent input, tool results and steering. Without a matching count Clara estimates roughly four UTF-8 bytes per token and 1,844 tokens per standard image. Text-only models use their text projection. The status line shows measured usage or the new estimate just after compaction. Cumulative and cache metrics use provider reports.
+The most recent applicable provider count covers that response. Add subsequent input, tool results and steering. Without a matching count Clara estimates roughly four UTF-8 bytes per token and 1,844 tokens per standard image. Text-only models use their text projection. Byte estimates exclude local recovery data such as subagent snapshots, script state and client-only tool metadata. The status line shows measured usage or the new estimate just after compaction. Cumulative and cache metrics use provider reports.
 
 ### Replace working history
 

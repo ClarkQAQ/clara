@@ -3700,6 +3700,53 @@ Connect-Protocol-Version: 1
   "grant": "<grant>"
 }
 
+### StartCodexLogin
+# StartCodexLogin begins an administrator's Codex channel authorization.
+# Requires administrator privileges.
+# method (string) — Authorization method: browser or device_code.
+# @name StartCodexLogin
+POST {{host}}/cloud.v1.CloudService/StartCodexLogin
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "method": "<method>"
+}
+
+### FinishCodexLogin
+# FinishCodexLogin polls or completes an administrator's Codex authorization.
+# Requires administrator privileges.
+# draftId (string) — Draft ID returned by StartCodexLogin.
+# callbackUrl (string) — Browser callback URL or authorization code for remote sign-in. Leave empty to poll.
+# @name FinishCodexLogin
+POST {{host}}/cloud.v1.CloudService/FinishCodexLogin
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "draftId": "<draftId>",
+  "callbackUrl": "<callbackUrl>"
+}
+
+### CancelCodexLogin
+# CancelCodexLogin discards an administrator's unsaved Codex authorization.
+# Requires administrator privileges.
+# draftId (string) — Draft ID returned by StartCodexLogin.
+# @name CancelCodexLogin
+POST {{host}}/cloud.v1.CloudService/CancelCodexLogin
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "draftId": "<draftId>"
+}
+
 ### RevealModelChannelValue
 # RevealModelChannelValue reads a protected configuration value for a model channel.
 # Requires administrator privileges.
@@ -3804,7 +3851,8 @@ Authorization: Bearer {{token}}
     "hasParameters": false,
     "modelProtocols": {
       "overrides": {}
-    }
+    },
+    "kind": "<kind>"
   },
   "limit": 0
 }
@@ -3984,7 +4032,8 @@ Authorization: Bearer {{token}}
     "hasParameters": false,
     "modelProtocols": {
       "overrides": {}
-    }
+    },
+    "kind": "<kind>"
   }
 }
 

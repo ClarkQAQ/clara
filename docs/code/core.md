@@ -92,9 +92,17 @@ Use `Generate` for one result or `Stream` for incremental callbacks. `PrepareSte
 | Withdraw an input or claim a returned draft | `Session.Withdraw(ctx, id, version)` |
 | Replay events | `Session.NextEvent` from a sequence number. An expired cursor returns `GapError` with the earliest available sequence. |
 
-Sessions start in memory. Supply `core.Blobs` for file persistence. The examples write checkpoints through a confined local filesystem. A shared store detects version conflicts. Provide mutual exclusion in the store for cross-process access. Treat IDs as opaque. New IDs from `clara/pkg/util/id` use TypeID with a 26-character UUIDv7 suffix. Older sessions keep their IDs.
+Sessions start in memory. Supply `core.Blobs` for file persistence. The examples write checkpoints through a confined local filesystem. The built-in stores impose no fixed checkpoint size or session count. Implement `Blobs.Read` with a zero limit for the entire file and a positive limit for a byte prefix. A shared store detects version conflicts. Provide mutual exclusion in the store for cross-process access. Treat IDs as opaque. New IDs from `clara/pkg/util/id` use TypeID with a 26-character UUIDv7 suffix. Older sessions keep their IDs.
+
+The replay cache evicts older events after 4,096 entries or 4 MiB of payloads while always keeping the newest event intact. After a `GapError`, recover durable history from the session and request events from `Earliest - 1`.
 
 A session gives each queued input a stable ID and sequence. Queue mutations advance the queue version. The next tool boundary consumes all steering in order. At a final answer, remaining submissions share one new turn ID in their original order. A successful checkpoint emits `input.delivered` with the submitted IDs. A stale withdrawal fails with `errs.ErrConflict`. `Run.Cancel` returns undelivered inputs to `InputQueue().Returned`. Interrupted sessions keep pending inputs separate from history until the next submission or script resume.
+
+### Declaring local tools
+
+Use [`tool.Func`](../../examples/custom-tool/main.go) for a typed handler, or `tool.FuncWithCall` when the handler also needs the call ID. Both validate the arguments before invoking the handler. An explicit `Definition.InputSchema` takes precedence over the inferred schema. Use field tags such as `description`, `enum`, `minimum`, `maximum`, `minLength`, `maxLength`, `minItems` and `maxItems` to describe the accepted values. Put related-field rules in the declaration and check them before performing the operation.
+
+`Definition.OutputSchema` describes the value received by a script. Use `tool.TextSchema()` for plain text, `tool.ResultSchema[T]()` for the JSON representation of a Go type and `tool.UnionSchema(...)` for alternative results. For recursive types and custom JSON encodings, provide an explicit schema. Set `Result.ScriptValue` when the script needs a different value from the displayed text. SDK clients can inspect `model.FunctionTool.OutputSchema` on the local catalog. The provider request omits this field.
 
 ### Question tools
 
@@ -104,7 +112,7 @@ Use item IDs as answer keys. For example, `/answer {"color":"Blue","style":"Cust
 
 ## Code Mode and handoff
 
-The SDK, Clara Code and Cloud use [Code Mode](../../pkg/codemode/README.md) by default. `Generate`, `Stream` and `Session` create the script runtime automatically. The main agent can call `read`, `bash`, `edit`, `write`, `codemode` and `handoff` directly when available. Scripts can call the four file and command tools plus the host's other capabilities, including MCP, questions and [interactive terminals](terminals.md). Use `return await api()` to inspect the current catalog. A child spawned with `wait: true` or `once: true` and an object schema also gets a direct `reply` tool. A validated reply completes the child at the end of its tool round.
+The SDK, Clara Code and Cloud use [Code Mode](../../pkg/codemode/README.md) by default. `Generate`, `Stream` and `Session` create the script runtime automatically. The main agent can call `read`, `view`, `bash`, `edit`, `write`, `codemode` and `handoff` directly when available. Scripts can call these file and command tools plus the host's other capabilities, including MCP, questions and [interactive terminals](terminals.md). Use `return await api()` to inspect the current catalog. A child spawned with `wait: true` or `once: true` and an object schema also gets a direct `reply` tool. A validated reply completes the child at the end of its tool round.
 
 ```js
 const path = "notes.txt"
@@ -130,7 +138,7 @@ When requested, `handoff({text})` starts fresh model context in the same convers
 
 1. Use `prompt.Base(config)` for the stable text and `prompt.Policy(config)` for the current fragments. Set `Identity`, `Subagent` and `Role` for the agent and supply the current `Mode`, `Approved` state and granted `Tools`. To render a single request without a journal, `prompt.Instructions` returns the base and a developer message containing the policy. A mode change adds a notice before the first affected input.
 2. Load `prompt.LoadWindow(step.ContextState)`. Supply history, current fragments and base text to `Window.PrepareWithBase`. The `prompt.Prepare` helper takes the active catalog from `PrepareStepFunctionOptions.Tools` and implements this flow. For independently refreshed sources use `prompt.PrepareProviders` with `ContextProvider` version lookups.
-3. Return prepared messages in `PrepareStepResult.Messages` and the marshalled candidate in `ContextState`. Use `History` only for durable replacement. Core saves up to 8 MiB of JSON separately from messages before dispatch. Failure leaves the previous state intact. JSON `null` resets it. Read a copy with `Session.ContextState()`.
+3. Return prepared messages in `PrepareStepResult.Messages` and the marshalled candidate in `ContextState`. Use `History` only for durable replacement. Core validates and saves the complete JSON separately from messages before dispatch. Failure leaves the previous state intact. JSON `null` resets it. Read a copy with `Session.ContextState()`.
 4. For queued input, capture opaque JSON through `AgentStreamCall.CaptureInput`. Convert `PrepareStepFunctionOptions.Inputs` to `prompt.InputSnapshot` entries for `Window.PrepareInputs`. Each entry identifies a zero-based boundary, optional role-scoped replacement kinds and changed fragments.
 
 ### Environment and compaction
@@ -156,6 +164,10 @@ Use `-context-bytes` in the terminal and web examples. For protocol mapping, rep
 ## Stream results and recover from errors
 
 Set `OnToolCall`, `OnToolOutput` and `OnToolResult` on `core.AgentCall` or `core.AgentStreamCall` to track execution. Session runs use the same callbacks. A nested call carries the current `ParentToolCallID` and a stable `ScriptID`. Group by the script ID across resumptions and scope provider call IDs to the current step.
+
+Core consumes model output until the provider finishes, the run stops or an error occurs. It imposes no cumulative stream byte or part count limit.
+
+With an output store, calls in a batch share `ToolLimits.OutputBytes` (512 KiB by default). Each share allows at least four bytes for one UTF-8 character. Independently paged results can use twice their share to include instructions and continuation details before Core pages them again. `read_output` keeps its original reference and absolute byte offset.
 
 A command can emit UTF-8 chunks before it returns. Index each by call ID and byte offset. Different calls may emit concurrently. Keep the display stream separate from model messages. A script that returns just an exit code still produces its own command transcript. The host can read `tool.BashOutputDetails(result.ClientMetadata)` and retrieve the stored bytes through the conversation's `core.OutputStore`. See [command history and terminal windows](terminals.md).
 
@@ -186,6 +198,12 @@ For total input, add `model.Usage.InputTokens` and `CacheReadTokens`. Check `Cac
 
 ### Media
 
+`tool.NewFiles(fs).All()` includes `view`. Register `files.View()` individually for a narrower grant. Configure image processing for `view` with `files.ImageOptions`. A scaled image reports its original and displayed dimensions and how to map pixel coordinates back to the source. Hosts should omit `view` when the model cannot accept images. A [Code Mode script](../../pkg/codemode/README.md#compare-images) can select several images for one model request.
+
+For a tool that returns several pictures, use `model.NewImageResponse` for the first and append `model.FilePart` values to `AdditionalImages`. Core imposes no fixed tool input or media size limit. A positive `tool.Definition.OutputLimit` applies in bytes to each media item and to unpaged text when the host has no output store. An oversized item fails the call. `ToolResultOutputContentMedia.Parts()` returns the media in order.
+
+To interleave text and images, supply one UTF-8 byte offset into `ToolResponse.Content` per image in `ImageOffsets`. Offsets start at zero and may repeat for adjacent images. `ToolResultOutputContentMedia.TextSegments()` returns the text before, between and after the media. Missing or invalid offsets place all text first. Responses carries the sequence in the function or custom tool output. Chat Completions sends a text tool acknowledgement and then the ordered content in a user message after all parallel tool replies.
+
 Use `model.FilePart` and media tool results for bytes and MIME types. `ACPBinding.PrepareInput` can normalize new input, including image-only prompts. Reject unsupported new media and project historical media into text-only copies without mutating saved history. The host owns persistence and capability selection. Providers take output, reasoning, summary, verbosity and parallel-call options via `model.Call`.
 
 ## Native host paths
@@ -194,7 +212,9 @@ Choose `local.New(root)` to confine paths or `host.New(cwd)` for native absolute
 
 ### Read and edit files
 
-Share a `Files` instance across tools to retain project instruction state. Read with `{"path":"/main.go","offset":2,"limit":1}` for one line, or omit both selectors to start at the beginning. The file tools also accept local `file://` URLs. Reads and edits try alternate Unicode path spellings when the requested path is missing. Writes use the exact requested spelling. Text keeps its original line separators and omits the initial UTF-8 BOM. Image reads return a model image block. In scripts the text value excludes project instructions and continuation diagnostics. Continue with the indicated 1-based `offset` or a zero-based UTF-8 `byte_offset` for an oversized line.
+The local, host, memory, SFTP and desktop adapters read to EOF for `ReadFile` with a zero limit. A positive byte limit requests a prefix. `ReadAt` reads the requested byte range up to EOF. Literal replacement and copy use the complete file, subject to host storage settings. Directory copies traverse the full tree and reject symlinks. Direct `Walk` callers can set positive `MaxDepth` and `MaxEntries` values and check `Truncated`.
+
+Share a `Files` instance across tools to retain project instruction state. Read with `{"path":"/main.go","offset":2,"limit":1}` for one line, or omit both selectors to start at the beginning. The file tools also accept local `file://` URLs. `read`, `view` and `edit` try alternate Unicode path spellings when the requested path is missing. Writes use the exact requested spelling. Text keeps its original line separators and omits the initial UTF-8 BOM. `read` returns only text. An image header produces a tool error directing the caller to `view`, including when reading at a byte offset. In scripts the text value excludes project instructions and continuation diagnostics. Continue with the indicated 1-based `offset` or a zero-based UTF-8 `byte_offset` for an oversized line. Use one position at a time. Zero selects the default position. A nonzero byte offset must point to the beginning of a UTF-8 character inside the file.
 
 Line selections use JavaScript slice semantics for fractional indices and negative end positions. A text read can return the snapshot before an append. If the file shrinks or its timestamp changes at the same size, the tool retries once and reports a conflict if the file changes again.
 
@@ -203,6 +223,8 @@ Call `edit` with `{"path":"/main.go","edits":[{"oldText":"package old","newText"
 Matching tries literal text first and checks uniqueness after Unicode compatibility normalization, punctuation folding and trimming trailing whitespace on each line. When a normalized match is needed, lines outside the selected regions keep their original text. Edits preserve the BOM and use the first LF or CRLF line ending throughout the file. Results include a numbered diff, unified patch and first changed line. Edits and writes to the same resolved path run serially within one process. After a conflict, read the current file and rebuild the replacements.
 
 ## File search contract
+
+`glob` returns newline-separated paths, `grep` returns lines of the form `path:line:text`, and `list` returns tab-separated paths, kinds and byte sizes. These are strings. Check for empty-result messages, warnings and continuation instructions before interpreting a line as a path.
 
 - **Patterns.** `glob` and `grep.include` share `*`, `?` and character classes. A whole `**` component spans zero or more directories. `*.go` matches at any depth. A slash makes a relative pattern start at `path` and a leading slash starts at the logical root. Invalid patterns fail. Brace expansion is unsupported. `grep.query` is a whitespace-preserving literal, case-insensitive by default.
 - **Coverage.** Walk regular text files, skipping links, sockets, FIFOs, devices and binary content. `GlobDetailed` and `GrepDetailed` return entries and `SearchDiagnostics`. The compatibility wrappers return entries only. Follow the offset after each page of 500 files or 200 lines by default. Unreadable files and incomplete searches produce diagnostics. Traversal and file sizes have no default cap.
@@ -214,6 +236,8 @@ Matching tries literal text first and checks uniqueness after Unicode compatibil
 `Commands.All()` registers only `bash` for a single blocking command. Scripts receive `output`, `exitCode`, `truncated` and an optional `fullOutputPath` for `read_output`. A nonzero exit is still a completed command. Standard input starts at EOF. The command collects stdout and stderr together, removes terminal escapes and reports a timeout with any available output. A local or connected device shell may finish before a background child closes its output. In this case Clara waits for the remaining output and includes the shell exit status if the wait times out.
 
 When output exceeds the host's configured preview size in bytes, a direct call keeps the tail. Scripts receive the beginning and end plus a reference to recover the full output without repeating the command. If the host cannot store the output, Clara keeps it inline.
+
+A successful plain `tool.TextResult` from a custom `tool.Bash` or `tool.BashWithOptions` handler becomes a script result with exit code zero. Return `CommandResult.BashResult` to supply an exit status and partial output. An execution error without a command result rejects the call.
 
 Use [shared terminal windows](terminals.md) for persistent shells. A host can provide its own `tool.TerminalBackend` and checkpoint callback to `tool.NewTerminalManager`, then share the manager across agents and clients. Use `Restore` before accepting calls and `Close` when detaching. `Destroy` stops all windows.
 
@@ -251,7 +275,7 @@ Set `prompt.Config.Subagent` for delegated work. The parent chooses each child's
 
 Core buffers candidate text until review. A finish decision can accept the answer, supply private feedback for the next step, or replace the answer with a blocker. Each independent verifier starts with a fresh task context and reports `passed`, `needs_work`, `waiting` or `blocked` with evidence. The parent can continue without creating a new user turn. The 24-hour work window refreshes every 12 hours. A waiting Cloud turn releases its worker until a saved wake time or steering input. Code uses a cancellable in-process timer.
 
-The verifier sees `codemode` and any granted `read` and `bash` tools directly, without `handoff`. Other granted operations, including `report_verification`, are available through scripts. Inspect the schema with `return await api("report_verification")`. A successful submission ends the verifier's turn.
+The verifier sees `codemode` and any granted `read`, `view` and `bash` tools directly, without `handoff`. Other granted operations, including `report_verification`, are available through scripts. Inspect the schema with `return await api("report_verification")`. A successful submission ends the verifier's turn.
 
 ```js
 return await tools.report_verification({status: "needs_work", evidence: "The empty input case still fails."})
@@ -285,7 +309,7 @@ A child inherits its model or accepts a Clara alias or `{provider, model, thinki
 
 Use `wait: true` to await the first answer. `once: true` implies a wait and archives the child afterwards. When requests exceed the available worker slots, waiting spawns queue until a slot opens. An object schema adds the direct `reply` tool to that child for its first assignment. Invalid arguments return validation feedback. A valid reply ends the tool round and resolves the caller with `{result}`. A final text response without a required reply prompts one correction. Another omission, cancellation or execution failure returns `{error}`. Plain waits return `{text}` on success. An asynchronous assignment reports back to its sender. The host still records assignment revisions and evidence.
 
-The host stores the parent call ID and child task ID in a task record at delivery, then saves the answer before settling the Promise. `tool.SubagentRecovery` reads the latest record in the active turn. A completed child returns its saved answer. An interrupted worker returns an error for an acknowledged assignment. An unknown delivery keeps the script suspended. Recovery never starts another worker or resends a message. The host checkpoints changed child transcripts, settings, answers and archive state with script receipts. It moves those changes into the conversation when the parent step finishes. Reopening a conversation restores these records even after context compaction. The next explicit `send` reopens the same child with its saved history and current host capabilities. An interrupted assignment remains stopped until the caller supplies new input.
+The host stores the parent call ID and child task ID in a task record at delivery, then saves the answer before settling the Promise. `tool.SubagentRecovery` reads the latest record in the active turn. A completed child returns its saved answer. An interrupted worker returns an error for an acknowledged assignment. An unknown delivery keeps the script suspended. Recovery never starts another worker or resends a message. The host checkpoints changed child transcripts, settings, answers and archive state with script receipts. Each changed child snapshot is gzip-compressed once. Readers accept both compressed snapshots and older plain JSON. Older binaries that only accept JSON cannot restore newly compressed snapshots. The host moves those changes into the conversation when the parent step finishes. Reopening a conversation restores these records even after context compaction. The next explicit `send` reopens the same child with its saved history and current host capabilities. An interrupted assignment remains stopped until the caller supplies new input.
 
 ### Task backend
 

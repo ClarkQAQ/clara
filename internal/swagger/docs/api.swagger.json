@@ -1205,6 +1205,35 @@
         ]
       }
     },
+    "/cloud.v1.CloudService/CancelCodexLogin": {
+      "post": {
+        "summary": "CancelCodexLogin discards an administrator's unsaved Codex authorization.",
+        "description": "Requires administrator privileges.",
+        "operationId": "CloudService_CancelCodexLogin",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CancelCodexLoginResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "CancelCodexLoginRequest discards a pending or authorized draft.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CancelCodexLoginRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/cloud.v1.CloudService/ChangePassword": {
       "post": {
         "summary": "ChangePassword verifies the old password or uses a recently verified session to set the first password.",
@@ -2531,6 +2560,35 @@
         "produces": [
           "application/connect+json",
           "application/connect+proto"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/FinishCodexLogin": {
+      "post": {
+        "summary": "FinishCodexLogin polls or completes an administrator's Codex authorization.",
+        "description": "Requires administrator privileges.",
+        "operationId": "CloudService_FinishCodexLogin",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CodexLogin"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "FinishCodexLoginRequest polls an authorization or supplies the browser redirect.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1FinishCodexLoginRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
         ]
       }
     },
@@ -5239,7 +5297,7 @@
         "parameters": [
           {
             "name": "body",
-            "description": "RevealModelChannelValueRequest reads a saved channel credential as an administrator.",
+            "description": "RevealModelChannelValueRequest reads an API key or custom header as an administrator.",
             "in": "body",
             "required": true,
             "schema": {
@@ -5856,6 +5914,35 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1SetSpeechRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/StartCodexLogin": {
+      "post": {
+        "summary": "StartCodexLogin begins an administrator's Codex channel authorization.",
+        "description": "Requires administrator privileges.",
+        "operationId": "CloudService_StartCodexLogin",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CodexLogin"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "StartCodexLoginRequest begins a new authorization before saving a channel.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1StartCodexLoginRequest"
             }
           }
         ],
@@ -8929,6 +9016,20 @@
         }
       }
     },
+    "v1CancelCodexLoginRequest": {
+      "type": "object",
+      "properties": {
+        "draftId": {
+          "type": "string",
+          "description": "Draft ID returned by StartCodexLogin."
+        }
+      },
+      "description": "CancelCodexLoginRequest discards a pending or authorized draft."
+    },
+    "v1CancelCodexLoginResponse": {
+      "type": "object",
+      "description": "CancelCodexLoginResponse confirms the draft was discarded."
+    },
     "v1ChangePasswordRequest": {
       "type": "object",
       "properties": {
@@ -9251,6 +9352,46 @@
     },
     "v1CloseHostedTerminalResponse": {
       "type": "object"
+    },
+    "v1CodexLogin": {
+      "type": "object",
+      "properties": {
+        "draftId": {
+          "type": "string",
+          "description": "Reference for polling, cancellation or saving as ModelChannelKey.oauth_draft."
+        },
+        "status": {
+          "type": "string",
+          "description": "Authorization state: pending or authorized."
+        },
+        "authorizationUrl": {
+          "type": "string",
+          "description": "Sign-in link for browser authorization."
+        },
+        "verificationUrl": {
+          "type": "string",
+          "description": "Verification link for device authorization."
+        },
+        "userCode": {
+          "type": "string",
+          "description": "Code to enter at the verification URL."
+        },
+        "interval": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Seconds to wait before polling again."
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "int64",
+          "description": "Expiration in Unix milliseconds."
+        },
+        "accountId": {
+          "type": "string",
+          "description": "Authorized account identifier once sign-in succeeds."
+        }
+      },
+      "description": "CodexLogin describes an administrator's unsaved authorization."
     },
     "v1CompleteMFALoginRequest": {
       "type": "object",
@@ -11496,6 +11637,20 @@
         }
       },
       "description": "A workspace file or folder associated with a message."
+    },
+    "v1FinishCodexLoginRequest": {
+      "type": "object",
+      "properties": {
+        "draftId": {
+          "type": "string",
+          "description": "Draft ID returned by StartCodexLogin."
+        },
+        "callbackUrl": {
+          "type": "string",
+          "description": "Browser callback URL or authorization code for remote sign-in. Leave empty to poll."
+        }
+      },
+      "description": "FinishCodexLoginRequest polls an authorization or supplies the browser redirect."
     },
     "v1FinishPasskeyLoginRequest": {
       "type": "object",
@@ -14370,14 +14525,14 @@
         },
         "endpoint": {
           "type": "string",
-          "description": "Upstream HTTP or HTTPS API base URL."
+          "description": "Upstream HTTP or HTTPS API base URL. The service sets the endpoint for openai-codex."
         },
         "protocols": {
           "type": "array",
           "items": {
             "type": "string"
           },
-          "description": "API protocols the channel supports, which can include responses and completions."
+          "description": "Supported upstream protocols, responses and/or completions. Codex uses responses."
         },
         "models": {
           "type": "array",
@@ -14421,6 +14576,10 @@
               "$ref": "#/definitions/v1ModelChannelProtocols"
             }
           ]
+        },
+        "kind": {
+          "type": "string",
+          "description": "Empty for a standard API channel or openai-codex for a Codex subscription."
         }
       },
       "description": "ModelChannel configures an upstream channel available for model requests."
@@ -14460,7 +14619,24 @@
         },
         "secret": {
           "type": "string",
-          "description": "New key value on write. Omit to keep the value, or use an empty string to clear it."
+          "description": "API key channels only. Omit to keep the value, or use an empty string to clear it."
+        },
+        "oauthDraft": {
+          "type": "string",
+          "description": "Authorized draft ID from FinishCodexLogin. Omit to keep the saved authorization."
+        },
+        "accountId": {
+          "type": "string",
+          "description": "Codex account identifier returned by the service."
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "int64",
+          "description": "Current access token expiration in Unix milliseconds, before any automatic refresh."
+        },
+        "reauthRequired": {
+          "type": "boolean",
+          "description": "Whether an administrator must authorize the account again."
         }
       },
       "description": "ModelChannelKey describes an upstream credential entry for a model channel."
@@ -16017,7 +16193,7 @@
           "description": "Name of the custom request header to disclose."
         }
       },
-      "description": "RevealModelChannelValueRequest reads a saved channel credential as an administrator."
+      "description": "RevealModelChannelValueRequest reads an API key or custom header as an administrator."
     },
     "v1RevealModelChannelValueResponse": {
       "type": "object",
@@ -16045,7 +16221,7 @@
           "additionalProperties": {
             "type": "string"
           },
-          "description": "Key ID to original credential value."
+          "description": "Key ID to original API key. Subscription credentials are omitted."
         },
         "headers": {
           "type": "object",
@@ -17395,6 +17571,16 @@
         }
       },
       "description": "Skill describes an available skill."
+    },
+    "v1StartCodexLoginRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "description": "Authorization method: browser or device_code."
+        }
+      },
+      "description": "StartCodexLoginRequest begins a new authorization before saving a channel."
     },
     "v1StartWeChatRequest": {
       "type": "object",

@@ -4,7 +4,7 @@ Start [Clara Code](README.md#quick-start) in the repository you want to change. 
 
 1. Ask *“Which code paths would need to change to add a new export format?”* in Plan mode.
 2. Answer any questions and review the **Proposed Plan**. Approve it in the current conversation or start a fresh one for the work.
-3. Run `/checklist` to see progress. Send an instruction with Enter to steer work in progress, or use `/follow TEXT` to queue it.
+3. Run `/plan checklist` to see progress. Send an instruction with Enter to steer work in progress, or use `/queue follow TEXT` to queue it.
 4. Inspect `/diff` and ask for a read-only `/review`. Return later with `clara-code resume`.
 
 [Shortcuts](#commands-and-shortcuts) · [Models](#model-and-reasoning-selection) · [Sessions](#sessions-and-input-history) · [Files](#files-and-git) · [Background commands](#background-commands)
@@ -13,57 +13,65 @@ Start [Clara Code](README.md#quick-start) in the repository you want to change. 
 
 Type `/` to browse commands. Move with ↑ and ↓, complete with Tab and confirm with Enter. Esc dismisses the menu without losing your draft.
 
+Press Tab or type a space after a group marked `›` to browse its subcommands. Enter opens the menu for `/run`, switches to Plan mode for `/plan` and opens the model picker for `/model`.
+
+To view the execution checklist, type `/pl`, press Tab, type `ch` and press Tab again. Press Enter to run `/plan checklist`.
+
 | Action | Key or command |
 | --- | --- |
 | Submit input or steer an active turn | Enter |
 | Insert a newline | Shift+Enter in terminals that support extended keys, or Alt+Enter / Ctrl+J |
-| Switch between Agent and Plan | Shift+Tab, or `/agent` and `/plan` |
-| Interrupt a turn | Esc or `/cancel` |
-| List terminal windows, including during a turn | `/terminal` or `/ps` |
-| Attach to a window or start a shell | `/terminal NUMBER` or `/terminal open` |
-| Detach or close a window | Ctrl+] to detach, `/terminal close NUMBER` to terminate |
+| Attach or manage images | Ctrl+V, `/attach PATH`, or Ctrl+G. Delete removes a selected attachment. |
+| Search prompts and slash commands | Ctrl+R, then Up/Down to select and Enter to recall |
 | Edit a previous message and create a branch | Press Esc twice with empty input. Use Left/Right to select, Up/Down to scroll, Ctrl+T to toggle details, and Enter to confirm. |
 | Create, resume, or fork a conversation | `/new`, `/resume [ID]`, or `/fork` |
 | Clear the terminal and start a new conversation | `/clear`. The old session remains resumable. |
-| View usage, configuration, or the working directory | `/status` or `/pwd` |
-| View changes | `/diff`. Use Tab to switch staged, unstaged, and untracked views, and n/p to change pages. |
-| Attach or manage images | Ctrl+V, `/attach <path>`, or Ctrl+G. Delete removes a selected attachment. |
-| Search prompts and slash commands | Ctrl+R, then Up/Down to select and Enter to recall |
 | Find a saved message and read later corrections | `/search TEXT`, Enter, then ←/→ |
-| Sign in to Clara Cloud or switch instances | `/login [INSTANCE]` |
-| Sign out and disconnect the device | `/logout` |
-| Select a provider, model and reasoning effort | `/model`, `/model [--provider ID] NAME [EFFORT]` |
-| Toggle Swarm reasoning | `/swarm` |
-| Toggle Persistent reasoning with verification and continued execution | `/persistent` |
-| Review current Git changes without writing | `/review` |
-| Inspect, compact, or fold model context | `/context`, `/compact`, or `/fold` |
-| Turn the latest Plan mode reply into a proposal | `/propose-plan` |
-| Browse execution checklist updates | `/checklist` |
+| View usage and configuration | `/status` |
+| Select a provider, model and reasoning effort | `/model` or `/model set [--provider ID] MODEL [EFFORT]` |
+| Toggle Swarm or Persistent reasoning | `/model swarm` or `/model persistent` |
+| Switch between Agent and Plan | Shift+Tab, or `/plan off` and `/plan` |
+| Turn the latest Plan mode reply into a proposal | `/plan propose` |
+| Browse execution checklist updates | `/plan checklist` |
+| Pause, resume, or discard a plan | `/plan pause`, `/plan continue`, or `/plan discard` |
+| Interrupt a turn | Esc or `/run cancel` |
+| Resume unfinished Persistent work | `/run continue` |
+| Reopen pending questions | `/run answer` |
 | Expand or collapse reasoning, scripts and tool output across the conversation | Ctrl+O |
-| Fold or reopen a section or script | `/steps` |
-| Follow a command or copy a saved command or script result | [`/output`](terminals.md#single-commands-and-execution-steps) |
-| Pause, resume, or discard a plan | `/pause`, `/continue`, or `/discard-plan` |
-| Queue follow-up instructions | `/follow TEXT` |
+| Fold or reopen a section or script | `/run steps` |
+| Follow a command or copy a saved command or script result | [`/run output`](terminals.md#single-commands-and-execution-steps) |
+| Queue follow-up instructions | `/queue follow TEXT` |
 | Show pending messages and select one to edit | `/queue` |
-| Return a pending message to the editor | `/withdraw NUMBER` or `/edit-queued NUMBER` |
-| View connections or manage skills | `/mcp` or `/skills` |
-| Show help or exit | `/help`, `/exit`, or `/quit` |
+| Return a pending message to the editor | `/queue edit NUMBER` |
+| Inspect, compact, or fold model context | `/context`, `/compact`, or `/fold` |
+| View the working directory | `/pwd` |
+| View changes | `/diff`. Use Tab to switch staged, unstaged, and untracked views, and n/p to change pages. |
+| Review current Git changes without writing | `/review [TEXT]` |
+| List terminal windows, including during a turn | `/terminal` or `/terminal list` |
+| Attach to a window or start a shell | `/terminal attach WINDOW` or `/terminal open` |
+| Detach or close a window | Ctrl+] to detach, `/terminal close WINDOW` to terminate |
+| View MCP connections or manage skills | `/mcp` or `/skills` |
+| Sign in to Clara Cloud or switch instances | `/cloud login [INSTANCE]` |
+| Sign out and disconnect the device | `/cloud logout` |
+| Show help or exit | `/help` or `/exit` |
 
 ## Agent and Plan modes
 
-New conversations default to Plan. Press Shift+Tab or use `/agent` and `/plan` to switch. Both modes see the same tool catalog. During planning, Clara can search files, consult read-only MCP tools, delegate research and investigate with Shell or SSH. Plan instructions allow diagnostics, tests and builds that preserve source and task state. The host blocks dedicated write tools. File and shell operations use your OS permissions.
+New conversations default to Plan. Press Shift+Tab or use `/plan off` and `/plan` to switch. Both modes see the same tool catalog. During planning, Clara can search files, consult read-only MCP tools, delegate research and investigate with Shell or SSH. Plan instructions allow diagnostics, tests and builds that preserve source and task state. The host blocks dedicated write tools. File and shell operations use your OS permissions.
 
 ### Approve or revise a plan
 
-If the last Plan reply is plain text, `/propose-plan` turns it into a proposal without another model call. Use ↑/↓ and Enter or keys 1–3 to choose where to run the plan or to keep planning. Esc leaves the proposal available.
+If the last Plan reply is plain text, `/plan propose` turns it into a proposal without another model call. Use ↑/↓ and Enter or keys 1–3 to choose where to run the plan or to keep planning. Esc leaves the proposal available.
 
 Approval records `Please implement the plan.` and passes the full plan to the executing agent. Execution runs in Agent mode. To keep planning follow-ups, set [`disable_plan_mode_on_approval`](configuration.md#model-providers) to `false`.
 
-Use `/checklist` during or after a run. Switch revisions with ←/→ and scroll with ↑/↓. Only the latest checklist expands in the transcript.
+During execution the latest checklist stays directly above the composer. Reasoning, live tool output and queued messages appear above it. The checklist uses at most half the available terminal height so live work stays visible. If the list is longer, the view follows the active step.
+
+Use `/plan checklist` during or after a run to see the full list. Switch revisions with ←/→ and scroll with ↑/↓. Only the latest checklist expands in the transcript.
 
 ### Pause and resume
 
-Use Esc or `/pause` to pause approved work. Switching off Plan mode manually during execution also pauses the workflow. Type `/continue` in either mode to resume after a pause or a blocker. If a newer proposal is waiting, approve it to replace the paused plan or discard it with `/discard-plan` first.
+Use Esc or `/plan pause` to pause approved work. Switching off Plan mode manually during execution also pauses the workflow. Type `/plan continue` in either mode to resume after a pause or a blocker. If a newer proposal is waiting, approve it to replace the paused plan or discard it with `/plan discard` first.
 
 The mode, proposal and execution state survive a restart. A fork inherits the transcript and has its own workflow.
 
@@ -79,13 +87,15 @@ A group containing `request_user_input` ends the turn and pauses approved work w
 | Move between questions outside a text editor | ←/→ |
 | Accept or skip the current question | Enter or Ctrl+S |
 | Hide the group and keep the draft | Esc outside the note editor |
-| Reopen pending questions | `/answer` |
+| Reopen pending questions | `/run answer` |
 
 Finishing the group sends one message containing the questions you answered. Skipping every question ends the group without starting a turn. You can send ordinary messages while the group is hidden.
 
 ## Using Clara Cloud
 
-Run `/login cloud.example` and approve the request in your browser. Use the printed link if needed. The browser must reach the local callback. Esc cancels sign-in. Running `/login` again reuses the current login. A failed switch to another server leaves the previous login intact.
+Run `/cloud login cloud.example` and approve the request in your browser. Use the printed link if needed. The browser must reach the local callback. Esc cancels sign-in. Running `/cloud login` again reuses the current login. A failed switch to another server leaves the previous login intact.
+
+For a [Codex subscription managed by Cloud](../cloud/configuration.md#codex-oauth-channels), select the Cloud alias in `/model` or run `/model set --provider clara-cloud coding` if the alias is `coding`. The administrator manages the upstream login. CLI, TUI and ACP use the same Cloud session.
 
 Code sends model inputs and tool results to Cloud and runs tools locally. Signing in alone leaves the computer offline in Cloud. To let Cloud agents access the machine, [run the device connector](../device-agent/README.md).
 
@@ -93,32 +103,32 @@ The terminal, CLI, ACP and device process share a login per data directory. Sign
 
 ## Model and reasoning selection
 
-Open `/model` to refresh the catalog. Choose a provider, model and Agent reasoning level. With ordinary levels, choose a separate Plan level or inherit the Agent level. **Swarm** and **Persistent ∞** apply to both Agent and Plan. Esc returns to the previous screen and Ctrl+C cancels.
+Open `/model` to refresh the catalog. Choose a provider, model and Agent reasoning level. With ordinary levels, choose a separate Plan level or inherit the Agent level. **Swarm** and **Persistent** apply to both Agent and Plan. Esc returns to the previous screen and Ctrl+C cancels.
 
-To select directly, supply the complete catalog key or Cloud alias. Without `--provider` Clara keeps the current provider. An ordinary effort applies to the active mode and exits Swarm or Persistent. Switching models without specifying an effort keeps Swarm or Persistent active.
+To select directly, use `/model set` with the complete catalog key or Cloud alias. Without `--provider` Clara keeps the current provider. An ordinary effort applies to the active mode and exits Swarm or Persistent. Switching models without specifying an effort keeps Swarm or Persistent active.
 
 ```text
-/model coding high
-/model coding swarm
-/model --provider gateway coding
-/model --provider clara-cloud test/model:v1 high
+/model set coding high
+/model set coding swarm
+/model set --provider gateway coding
+/model set --provider clara-cloud test/model:v1 high
 ```
 
 Choose **Current session only** to retain the selection on resume. **Set as user default** also writes [user settings](configuration.md#model-providers) for new sessions. Project-only mappings stay local to the session. If saving the default fails, the session keeps the choice.
 
-Use `/status` to check login, capabilities and reasoning. Reopen `/model` to retry a missing catalog or `/login` to renew an expired login. Changes to models and reasoning appear as dividers when you send a prompt. The dividers survive resume and use no context tokens.
+Use `/status` to check login, capabilities and reasoning. Reopen `/model` to retry a missing catalog or `/cloud login` to renew an expired login. Changes to models and reasoning appear as dividers when you send a prompt. The dividers survive resume and use no context tokens.
 
 ## Runtime modes
 
 | Mode | What changes |
 | --- | --- |
 | Standard | Uses the saved reasoning settings and follows the active delegation instructions. |
-| `/swarm` | Launches independent work in parallel as soon as it is identified. The parent continues its own work, integrates results and checks the outcome. |
-| `/persistent` | Adds independent verification to Swarm and continues work until completion, a required decision or a blocker. |
+| `/model swarm` | Launches independent work in parallel as soon as it is identified. The parent continues its own work, integrates results and checks the outcome. |
+| `/model persistent` | Adds independent verification to Swarm and continues work until completion, a required decision or a blocker. |
 
 Swarm and Persistent use the [highest advertised reasoning level](configuration.md#model-providers) for the main agent only. The main agent chooses a level for each [delegated task](#delegated-tasks). Persistent's automatic verifier uses the saved ordinary Agent level.
 
-Select an ordinary level in `/model` or repeat the active command to return to your saved Agent and Plan levels. Planning still requires approval. Keep Code running during timed waits. After a restart, reopen the session and use `/continue` in Persistent mode. A paused or blocked approved plan takes priority.
+Select an ordinary level in `/model` or repeat the active command to return to your saved Agent and Plan levels. Planning still requires approval. Keep Code running during timed waits. After a restart, reopen the session and use `/run continue` for unfinished Persistent work. An unfinished approved plan takes priority. Use `/plan continue` to resume only the plan.
 
 ## Sessions and input history
 
@@ -136,9 +146,9 @@ The project resume list puts plan approvals and blocking question groups first, 
 
 ### What gets saved
 
-- **Sessions.** The first submission creates a record in `sessions.sqlite3`. Code upgrades that database in place and leaves legacy `sessions/` and `turns/` JSON files untouched. Each session has its own lock. Different processes can open different sessions in one project. Closing a session ends its children and shell processes.
+- **Sessions.** The first submission creates a record in `sessions.sqlite3`. Code upgrades that database in place and leaves legacy `sessions/` and `turns/` JSON files untouched. Each session has its own lock. Different processes can open different sessions in one project. Closing a session ends its children and shell processes. The context meter tracks model input. Code saves checkpoints, rewind snapshots, turn transcripts and session metadata independently of that meter. Their size and the number of sessions in a project depend on available storage and database capacity.
 - **Original messages.** SQLite stores new submissions, accepted steering and follow-ups, form answers, visible assistant responses, questions and proposed plans alongside their turn. Each submitted message in a batch keeps its own position. Supplied history stays out of the submission. A plan approval records the action. The injected plan, private reasoning, tool arguments and discarded retries stay out of message search. Images retain their references. Forks share earlier turns, including late input. Deleting a turn removes its saved messages.
-- **Recall.** `history.jsonl` holds up to 1,000 entries and 4 MiB across sessions. Records include `session_id`, RFC3339 `ts`, text, kind and optional attachment references. Code expands command abbreviations, collapses adjacent duplicates and omits `/clear`. Writes use a process lock and atomic replacement. Malformed entries produce a warning and valid entries still load.
+- **Recall.** `history.jsonl` keeps input history across sessions without evicting older entries by count or file size. Records include `session_id`, RFC3339 `ts`, text, kind and optional attachment references. Code expands command abbreviations, collapses adjacent duplicates and omits `/clear`. Writers append under a process lock. A read reports malformed entries and retains valid ones. If the final record lacks a newline, the next write atomically replaces the file with the valid records and the new entry.
 - **Search.** Ctrl+R prefers consecutive matches and then recent entries. Enter recalls a draft with available images and skills. A second Enter submits it. Esc or Ctrl+C returns to the original draft. Remap `history_search` under `[tui.keymap.composer]`.
 
 ## Conversation search and context
@@ -153,15 +163,15 @@ The agent can use `message_search` in the current session or with `scope: "proje
 
 ## Skills
 
-Type `$` at a word boundary, filter by name or description and press Enter or Tab to insert a skill. Shell variables such as `$HOME` stay literal. Arrow keys and Delete treat a mention as a unit. The agent reads the selected definition with `read_skill` and supporting files with `read_skill_resource`.
+Type `$` at a word boundary, filter by name or description and press Enter or Tab to insert a skill. Shell variables such as `$HOME` stay literal. Arrow keys and Delete treat a mention as a unit. With color enabled, skill mentions and inline image markers stay highlighted in queued and sent messages. The agent reads the selected definition with `read_skill` and supporting files with `read_skill_resource`.
 
 Use **Enable/Disable Skills** in `/skills` to toggle entries with Space or Enter. Code saves the choice by canonical file path in `skills-state.json`. The nearest definition wins even when disabled. The next request refreshes discovery for the main agent, children and ACP. Toggling a definition leaves file access and previous messages unchanged. [Skill locations](configuration.md#rules-and-skills)
 
 ## Images
 
-Paste an image with Ctrl+V, drag a file, or run `/attach PATH`. Complete paths can be quoted, escaped, multiple, or `file://` URLs. Paths inside a sentence stay text. An invalid paste leaves your draft intact.
+Press Ctrl+V to paste image data from the clipboard. Paths typed, pasted or dragged into the terminal stay as text. To attach a file, run `/attach PATH`. The command accepts multiple paths, quoted or escaped spaces and `file://` URLs.
 
-Move across an inline `[Image #1]` marker with the arrow keys or delete it as a unit. Ctrl+G shows filenames and dimensions. Submit images alone, alongside a prompt, as steering or in `/follow`. A failed submission preserves the draft. Steering waits for the whole tool batch. At the end of a reply, remaining messages enter the next turn in submission order. Interrupting a turn with Esc returns pending inputs to the editor before the current draft.
+Move across an inline `[Image #1]` marker with the arrow keys or delete it as a unit. Ctrl+G shows filenames and dimensions. Submit images alone, alongside a prompt, as steering or in `/queue follow`. A failed submission preserves the draft. Steering waits for the whole tool batch. At the end of a reply, remaining messages enter the next turn in submission order. Interrupting a turn with Esc returns pending inputs to the editor before the current draft.
 
 | Platform | Clipboard support |
 | --- | --- |
@@ -177,7 +187,7 @@ Under `[images]`, `max_source_bytes` applies per input file, including [ACP uplo
 
 Set a positive `max_attachments` or `max_total_bytes` to limit the count or combined normalized bytes per submission. Omit either setting or use `0` or `-1` to disable that limit. The composer counts stored sizes as you add images. On submission, steering or follow-up, Clara verifies the files and applies the current settings. It reuses compatible images byte for byte, including JPEGs. Lowering the input limits leaves previously saved images available for recovery and replay. The separate 16 MiB threshold for media in conversation history triggers context compaction.
 
-A model without image support rejects new attachments and blocks submissions with images in the draft. You can still switch to that model with images in your history. Its requests replace historical images, including file and MCP tool images, with an omission notice. Switching back to an image-capable model restores image input from the original history. `read` returns image blocks for supported image files. `image_view` is available in Code Mode only with image-capable models. The same policy applies to main agents, subagents, Plan, Review, and ACP.
+A model without image support rejects new attachments and blocks submissions with images in the draft. You can still switch to that model with images in your history. Its requests replace historical images, including file and MCP tool images, with an omission notice. Switching back to an image-capable model restores image input from the original history. On a vision model, call `view` directly with `{"path":"shot.png"}` or run `image(await tools.view({path:"shot.png"}))` in Code Mode. Each call opens one image. Alternate `text()` and `image()` to [compare several images](../../pkg/codemode/README.md#compare-images) with individual labels. Resuming the session preserves that order. `read` only returns text and directs image requests to `view`. The same policy applies to main agents, subagents, Plan, Review, and ACP.
 
 Clara stores normalized images by content hash under `attachments/` in the application data directory. SQLite checkpoints and transcripts store attachment references. Recovery, forks, and prompt rewind use the stored copies. Missing or corrupt blobs produce explicit errors. Clara reconstructs standard model media parts for requests. Public Go packages use these media parts independently of the storage layout. Compaction uses image descriptions and findings while retaining original transcript attachments for replay and branching. For a file-copy backup, exit all Clara processes first, then copy `sessions.sqlite3` and `attachments/` together.
 
@@ -195,15 +205,15 @@ Use `bash` for a command that should finish before the agent continues. For inte
 
 | Command | Action |
 | --- | --- |
-| `/terminal` or `/ps` | List windows, their openers, directories, status and unread output. |
+| `/terminal` or `/terminal list` | List windows, their openers, directories, status and unread output. |
 | `/terminal open` | Start a shell and attach to it as `Terminal N`. |
 | `/terminal rename WINDOW [NAME...]` | Set a custom name. Omit the name to restore the numbered label. |
-| `/terminal attach WINDOW` or `/terminal WINDOW` | View the live terminal and send keyboard input, including Ctrl+C, to the foreground program. |
+| `/terminal attach WINDOW` | View the live terminal and send keyboard input, including Ctrl+C, to the foreground program. |
 | Ctrl+] | Return to the conversation and leave the shell running. |
 | `/terminal capture WINDOW` | Show the visible screen without taking control. |
 | `/terminal restart WINDOW` | Replace an ended shell with a fresh one. |
-| `/terminal close WINDOW` or `/stop WINDOW` | Terminate the shell and its foreground program and remove the window. |
-| `/stop` | Terminate all running windows in this session. |
+| `/terminal close WINDOW` | Terminate the shell and its foreground program and remove the window. |
+| `/terminal close-all` | Terminate all running windows in this session. |
 
 Use the displayed number, name or terminal ID for `WINDOW`. When renaming a window whose current name contains spaces, use its number or ID. A live window follows the attached terminal size. Detaching or interrupting a model turn leaves the shell running. Use `clara-code resume ID` and attach again after restarting Clara Code. The local PTY host must still be running to resume a live process. A machine restart ends it.
 
@@ -233,7 +243,7 @@ For local tasks, set `reasoning` on `tools.clara__subagent__spawn` to a level su
 
 Without an explicit level, general tasks use the saved ordinary Agent or Plan level for the current mode. Selecting a model explicitly uses its configured default for general tasks. Explorers and reviewers use the saved Plan level when supported, otherwise the selected model's default.
 
-Clara delegates only when authorized by the user or applicable instructions. For [external ACP roles](acp.md#use-an-external-acp-agent), scripts use the `agents` namespace. Task names in that backend allow up to 100 lowercase ASCII letters, digits, or underscores, as in `repo_survey`. Each task needs a role and a complete brief. Children start with an empty conversation unless a history fork is requested. In Agent mode, `general` can implement changes and run commands. `explorer` and `reviewer` inspect files read-only without Shell. Plan mode authorizes investigative delegation. All three roles inherit the current mode on assignment and follow-up and can use Shell and SSH during planning. Standalone `/review` stays read-only. External ACP agents receive the mode instructions as text and enforce their own tool permissions.
+Clara delegates only when authorized by the user or applicable instructions. For [external ACP roles](acp.md#use-an-external-acp-agent), scripts use the `agents` namespace. Task names in that backend allow up to 100 lowercase ASCII letters, digits, or underscores, as in `repo_survey`. Each task needs a role and a complete brief. Children start with an empty conversation unless a history fork is requested. In Agent mode, `general` can implement changes and run commands. `explorer` and `reviewer` inspect files read-only without Shell. Plan mode authorizes investigative delegation. All three roles inherit the current mode on assignment and follow-up and can use Shell and SSH during planning. `/review` stays read-only. External ACP agents receive the mode instructions as text and enforce their own tool permissions.
 
 For task controls available through `return await api("agents")`, the optional `display_name` labels a task in the activity log. Local agents have paths such as `/root/backend`. Send findings to `parent`, address a running sibling by path, or omit the target of `tools.wait_agent` to collect the next local message or completion.
 
@@ -251,7 +261,9 @@ Clara requests the Kitty keyboard protocol. For Shift+Enter in tmux, use `set -s
 
 ### Progress and tool output
 
-The activity line shows the current operation and how to interrupt it. The TUI previews each visible reasoning block in up to two lines and each Code Mode script in up to four lines. Only [tool executions](terminals.md#single-commands-and-execution-steps) show elapsed time. Press **Ctrl+O** to expand reasoning, source, timed calls and their saved output across the conversation. Press it again to return to previews. Green indicates success and red indicates failure. Shell records show nonzero exit codes.
+While a tool runs, the interrupt shortcut appears next to its elapsed time when space permits. Parallel calls share one shortcut on the last running tool. Approved plan execution and Persistent turns show one elapsed timer at the right end of the status line below the composer. The timer starts with each run, including a run started with `/plan continue` or `/run continue`, and disappears when the run ends.
+
+While reasoning streams, a single animated line above the composer follows the newest text. Press **Ctrl+O** to show saved reasoning and expand [tool executions](terminals.md#single-commands-and-execution-steps) across the conversation. Press it again to hide past reasoning and return to compact tool previews. Code Mode previews use up to four lines. Green indicates success and red indicates failure. Shell records show nonzero exit codes.
 
 If a stream ends early, Clara shows the retry count, delay and redacted reason. A retry replaces only the interrupted step's partial reply. Earlier steps and tool results remain. If retries run out, the partial reply stays visible and Clara restores the failed prompt to an empty composer.
 
