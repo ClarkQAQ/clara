@@ -229,11 +229,14 @@ func (s *Service) speechTool(j job, channel toolchannel.Channel) tool.Tool {
 		Voices      string
 		SpeechBytes int
 	}{strings.Join(aliases, ", "), channel.Limits.Effective().SpeechBytes})
-	return tool.Func(tool.Definition{Name: "speech_generate", Description: description, Effects: []tool.Effect{tool.EffectNetwork}, Timeout: max(s.Settings.Limits().ToolTimeout, config.RequestTimeout)},
+	return tool.Func(tool.Definition{Name: "speech_generate", OutputSchema: tool.TextSchema(), Description: description, Effects: []tool.Effect{tool.EffectNetwork}, Timeout: max(s.Settings.Limits().ToolTimeout, config.RequestTimeout)},
 		func(ctx context.Context, in struct {
-			Text  string `json:"text"`
-			Voice string `json:"voice,omitempty"`
+			Text  string `json:"text" minLength:"1"`
+			Voice string `json:"voice,omitempty" description:"Configured voice alias."`
 		}) (tool.Result, error) {
+			if strings.TrimSpace(in.Text) == "" {
+				return tool.ErrorResult("text must contain speech to synthesize."), nil
+			}
 			name, err := s.synthesize(ctx, j.account, j.conversation, j.turn, in.Voice, in.Text)
 			return tool.TextResult((agentfs.Target{Scheme: "local", Path: name}).String()), err
 		})

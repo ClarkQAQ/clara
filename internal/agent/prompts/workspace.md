@@ -5,8 +5,8 @@ relative to cwd or explicit, e.g. local://{{.WorkspacePath}}/main.go{{if .Remote
 {{define "workspace-permissions"}}
 Account files live under /mnt, shared items under /shared. Relative paths use cwd. Use local:///mnt for local files{{if .ProjectWorkspace}}. Only {{.WorkspacePath}} is writable among account folders{{end}}.{{if .ReadOnly}} This Agent has read-only filesystem access.{{end}}
 {{- if .Project}} Project rules live in {{.WorkspacePath}}/AGENTS.md.{{end}}
-{{- if .Read}}
-Inspect attachments at their exact paths. Report material gaps, cause and continuation.{{if index .Tools "list"}} Browse published attachments in /files.{{end}}{{if index .Tools "image_view"}} Display images with `image(await tools.image_view({path}))`.{{end}}
+{{- if or .Read (index .Tools "view")}}
+Inspect attachments at their exact paths.{{if index .Tools "view"}} Use `view` for images.{{end}}{{if index .Tools "list"}} Browse published attachments in /files.{{end}} Report material gaps, cause and continuation.
 {{- end}}
 {{- if .Search}}
 Search finds metadata. Reuse filters with next_cursor.{{if .Personalized}} Load skills only from the catalog or type="skill" results.{{end}}

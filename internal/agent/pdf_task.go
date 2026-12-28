@@ -29,7 +29,7 @@ func (v *imageViewSession) pdfReadTool(tasks tool.TaskBackend) tool.Tool {
 		Question string `json:"question,omitempty" description:"What to inspect, including any requested page numbers or ranges."`
 	}
 	return tool.Func(tool.Definition{
-		Name: pdfReadToolName, Description: "Built-in PDF-only visual fallback. Read a PDF when document recognition is unavailable, incomplete or fails, or inspect figures and layout. Returns a report with page references or a running PDF task ID to resume in codemode with await tools.wait_agent({target: id}).",
+		Name: pdfReadToolName, OutputSchema: tool.TextSchema(), Description: "Built-in PDF-only visual fallback. Read a PDF when document recognition is unavailable, incomplete or fails, or inspect figures and layout. Returns a report with page references or a running PDF task ID to resume in codemode with await tools.wait_agent({target: id}).",
 		Effects: []tool.Effect{tool.EffectRead}, TaskWait: true,
 	}, func(ctx context.Context, in input) (tool.Result, error) {
 		source, err := v.readPDFSource(ctx, in.Path)
@@ -76,7 +76,7 @@ func (v *imageViewSession) pdfTools() []tool.Tool {
 		Path string `json:"path" description:"Path of the PDF in the Cloud workspace."`
 	}
 	info := tool.Func(tool.Definition{
-		Name: pdfInfoToolName, Description: "Get the total page count of a PDF before choosing which pages to inspect.",
+		Name: pdfInfoToolName, OutputSchema: tool.TextSchema(), Description: "Get the total page count of a PDF before choosing which pages to inspect.",
 		Effects: []tool.Effect{tool.EffectRead},
 	}, func(ctx context.Context, in infoInput) (tool.Result, error) {
 		source, err := v.readPDFSource(ctx, in.Path)
@@ -91,11 +91,11 @@ func (v *imageViewSession) pdfTools() []tool.Tool {
 	})
 	type pageInput struct {
 		Path  string `json:"path" description:"Path of the PDF in the Cloud workspace."`
-		Page  int    `json:"page" description:"Page number to inspect, starting at 1."`
-		Width int    `json:"width,omitempty" description:"Requested maximum width in pixels. Omit to use the default."`
+		Page  int    `json:"page" minimum:"1" description:"Page number to inspect, starting at 1."`
+		Width int    `json:"width,omitempty" minimum:"0" description:"Requested maximum width in pixels. Omit to use the default."`
 	}
 	page := tool.Func(tool.Definition{
-		Name: pdfPageToolName, Description: "Render one PDF page for visual inspection. Use pdf_info to find the page count. Call image(await tools.pdf_page({path, page})) for each page needed." + v.limits.description(),
+		Name: pdfPageToolName, OutputSchema: imageReferenceSchema, Description: "Render one PDF page for visual inspection. Use pdf_info to find the page count. Call image(await tools.pdf_page({path, page})) for each page needed." + v.limits.description(),
 		Effects: []tool.Effect{tool.EffectRead},
 	}, func(ctx context.Context, in pageInput) (tool.Result, error) {
 		if in.Page < 1 {
@@ -138,7 +138,7 @@ func (v *imageViewSession) renderPDFPage(ctx context.Context, source agentfs.Fil
 	}
 	source.Data = nil
 	view := imageViewResult{
-		source: source, page: page, width: rendered.Width, height: rendered.Height,
+		source: source, page: page, dimensions: fmt.Sprintf("%dx%d", rendered.Width, rendered.Height),
 		part: model.FilePart{Filename: fmt.Sprintf("page-%d.jpg", page), MediaType: "image/jpeg", Data: rendered.JPEG},
 	}
 	if rendered.Width*rendered.Height > v.limits.ImageOutputPixels {
@@ -147,7 +147,7 @@ func (v *imageViewSession) renderPDFPage(ctx context.Context, source agentfs.Fil
 			return tool.ErrorResult("The rendered PDF page could not fit within the image limits."), nil
 		}
 		view.part.Data, view.part.MediaType = image.Data, image.MIME
-		view.width, view.height = image.Width, image.Height
+		view.dimensions = image.Dimensions()
 	}
 	if err := ctx.Err(); err != nil {
 		return tool.Result{}, err

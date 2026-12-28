@@ -116,6 +116,9 @@ func scriptText(result model.ToolResultContent) string {
 	if text, ok := model.AsToolResultOutputType[model.ToolResultOutputContentText](result.Result); ok {
 		return text.Text
 	}
+	if media, ok := model.AsToolResultOutputType[model.ToolResultOutputContentMedia](result.Result); ok {
+		return media.Text
+	}
 	if failure, ok := model.AsToolResultOutputType[model.ToolResultOutputContentError](result.Result); ok && failure.Error != nil {
 		return failure.Error.Error()
 	}

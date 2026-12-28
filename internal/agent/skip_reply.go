@@ -40,7 +40,7 @@ type skipReplyInput struct {
 
 func skipReplyTool() tool.Tool {
 	return tool.Func(tool.Definition{
-		Name:        skipReplyToolName,
+		Name: skipReplyToolName, OutputSchema: tool.TextSchema(),
 		Description: prompts.MustRender("skip-reply-tool", nil),
 		Effects:     []tool.Effect{tool.EffectRead},
 	}, func(context.Context, skipReplyInput) (tool.Result, error) {

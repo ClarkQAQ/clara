@@ -275,10 +275,10 @@ func (r skillReader) Run(ctx context.Context, call model.ToolCall) (model.ToolRe
 }
 
 func skillReaders(mounted corefs.Reader, paths map[string]corefs.Path, resources map[string]*local.FS) []model.AgentTool {
-	resourceTool := tool.Func(tool.Definition{Name: "read_skill_resource", Description: "Read a text resource relative to an available skill directory. Use name and path from the skill instructions.", Effects: []tool.Effect{tool.EffectRead}, ParallelSafe: true},
+	resourceTool := tool.Func(tool.Definition{Name: "read_skill_resource", OutputSchema: tool.TextSchema(), Description: "Read a text file of at most 256 KiB from an available skill.", Effects: []tool.Effect{tool.EffectRead}, ParallelSafe: true},
 		func(ctx context.Context, in struct {
-			Name string `json:"name"`
-			Path string `json:"path"`
+			Name string `json:"name" description:"Available skill name."`
+			Path string `json:"path" description:"File path relative to that skill directory."`
 		},
 		) (tool.Result, error) {
 			storage, ok := resources[in.Name]
@@ -297,7 +297,7 @@ func skillReaders(mounted corefs.Reader, paths map[string]corefs.Path, resources
 				return tool.ErrorResult(err.Error()), nil
 			}
 			if !info.Mode.IsRegular() || info.Size > 256<<10 {
-				return tool.ErrorResult("resource must be a text file smaller than 256 KiB"), nil
+				return tool.ErrorResult("resource must be a text file of at most 256 KiB"), nil
 			}
 			body, err := storage.ReadFile(ctx, path, 256<<10)
 			if err != nil {

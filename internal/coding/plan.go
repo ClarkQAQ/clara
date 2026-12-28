@@ -134,7 +134,7 @@ func continuePlan(text string) model.Message {
 }
 
 func (c *Conversation) trackedPlanTools(id string) (model.AgentTool, model.AgentTool) {
-	read := tool.Func(tool.Definition{Name: "get_plan", Description: tool.GetPlanDescription,
+	read := tool.Func(tool.Definition{Name: "get_plan", OutputSchema: tool.ResultSchema[trackedPlanContext](), Description: tool.GetPlanDescription,
 		Effects: []tool.Effect{tool.EffectRead}, ParallelSafe: true}, func(context.Context, struct{}) (tool.Result, error) {
 		plan, checklist, ok := c.Store.TrackedPlan(id)
 		if !ok {
@@ -148,11 +148,13 @@ func (c *Conversation) trackedPlanTools(id string) (model.AgentTool, model.Agent
 	return read, update
 }
 
-func planContext(plan session.Plan, checklist tool.PlanState) any {
-	return struct {
-		Status    string         `json:"status"`
-		Objective string         `json:"objective,omitempty"`
-		Summary   string         `json:"summary,omitempty"`
-		Checklist tool.PlanState `json:"checklist"`
-	}{plan.Status, strings.TrimSpace(plan.Objective), plan.Summary, checklist}
+type trackedPlanContext struct {
+	Status    string         `json:"status"`
+	Objective string         `json:"objective,omitempty"`
+	Summary   string         `json:"summary,omitempty"`
+	Checklist tool.PlanState `json:"checklist"`
+}
+
+func planContext(plan session.Plan, checklist tool.PlanState) trackedPlanContext {
+	return trackedPlanContext{plan.Status, strings.TrimSpace(plan.Objective), plan.Summary, checklist}
 }

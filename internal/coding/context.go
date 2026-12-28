@@ -25,7 +25,7 @@ func (c *Conversation) hostPolicies(role string, readOnly bool, has map[string]b
 	if role != "" {
 		agent = "Current role: " + role + "."
 	}
-	if has["read"] || has["write"] || has["edit"] || has["bash"] || has["list"] || has["clara__terminal__open"] {
+	if has["read"] || has["view"] || has["write"] || has["edit"] || has["bash"] || has["list"] || has["clara__terminal__open"] {
 		permissions = "Native host paths resolve from cwd. ~/ expands to home."
 		if runtime.GOOS == "windows" {
 			permissions += " / is the root of the current drive or UNC share."
@@ -83,7 +83,7 @@ func (w Workspace) environment(readOnly bool, has map[string]bool) []prompt.Frag
 		env.FileSystemAccess = "read_only"
 	case env.Shell != "" || has["write"] || has["edit"] || has["remove"]:
 		env.FileSystemAccess = "unrestricted"
-	case has["read"] || has["list"]:
+	case has["read"] || has["view"] || has["list"]:
 		env.FileSystemAccess = "read_only"
 	}
 	return env.Fragments()

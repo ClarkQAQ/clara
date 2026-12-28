@@ -26,9 +26,6 @@ func (p preparation) workdir(c *Conversation) Workspace {
 func (c *Conversation) requestTools(ctx context.Context, registered []modelapi.AgentTool, foreground, readOnly bool, profile setting.Model, options preparation) []modelapi.AgentTool {
 	workspace := options.workdir(c)
 	items := slices.Clone(registered)
-	if profile.Images() {
-		items = append(items, c.imageTool(profile, workspace))
-	}
 	for _, reader := range skillReaders(mount.New(), nil, nil) {
 		items = append(items, skillReader{reader, workspace, c.Host.Config.Home})
 	}

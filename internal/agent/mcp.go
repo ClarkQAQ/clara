@@ -142,7 +142,7 @@ func (r *mcpRun) appendSearch(items []tool.Tool, role agentRole) []tool.Tool {
 	if len(names) == 0 {
 		return items
 	}
-	search := tool.Func(tool.Definition{Name: mcpSearchName, Effects: []tool.Effect{tool.EffectRead}, ParallelSafe: true,
+	search := tool.Func(tool.Definition{Name: mcpSearchName, OutputSchema: tool.TextSchema(), Effects: []tool.Effect{tool.EffectRead}, ParallelSafe: true,
 		Description: "Find available MCP tools by service, tool name, or description. Use an empty query to browse. Use the returned names directly in Code Mode. You can also browse each service with api(namespace). Continue large lists with read_output. Search does not invoke the service."},
 		func(ctx context.Context, in struct {
 			Query string `json:"query"`

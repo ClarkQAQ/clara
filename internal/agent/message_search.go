@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -33,20 +34,20 @@ var messageSearchDescription = prompts.MustRender("tool-message_search", struct{
 
 type MessageSearch struct {
 	Query                  string `json:"query,omitempty"`
-	Term                   string `json:"term,omitempty"`
-	Scope                  string `json:"scope,omitempty"`
+	Term                   string `json:"term,omitempty" description:"Alias used only when query is absent."`
+	Scope                  string `json:"scope,omitempty" enum:"current,all"`
 	Owner                  string `json:"owner_id,omitempty"`
 	Channel                string `json:"channel,omitempty"`
 	Message                string `json:"message_id,omitempty"`
-	Around                 int64  `json:"around_seq,omitempty"`
-	Before                 int64  `json:"before_seq,omitempty"`
-	After                  int64  `json:"after_seq,omitempty"`
-	Feedback               string `json:"feedback,omitempty"`
-	FeedbackBeforeRevision int64  `json:"feedback_before_revision,omitempty"`
-	FeedbackAfterRevision  int64  `json:"feedback_after_revision,omitempty"`
-	Offset                 int    `json:"offset,omitempty"`
-	QuoteOffset            int    `json:"quote_offset,omitempty"`
-	Limit                  int    `json:"limit,omitempty"`
+	Around                 int64  `json:"around_seq,omitempty" minimum:"0" description:"Use only one of around_seq, before_seq, after_seq."`
+	Before                 int64  `json:"before_seq,omitempty" minimum:"0" description:"Omit after_seq and around_seq."`
+	After                  int64  `json:"after_seq,omitempty" minimum:"0" description:"Omit before_seq and around_seq."`
+	Feedback               string `json:"feedback,omitempty" enum:"rated,positive,negative,cleared,changed"`
+	FeedbackBeforeRevision int64  `json:"feedback_before_revision,omitempty" minimum:"0" description:"Exclusive upper bound, greater than feedback_after_revision."`
+	FeedbackAfterRevision  int64  `json:"feedback_after_revision,omitempty" minimum:"0"`
+	Offset                 int    `json:"offset,omitempty" minimum:"0" description:"Use next_offset with the same message_id."`
+	QuoteOffset            int    `json:"quote_offset,omitempty" minimum:"0" description:"Use next_quote_offset with the same message_id."`
+	Limit                  int    `json:"limit,omitempty" description:"Page size, default 10, capped at 30."`
 }
 
 type RecalledMessage struct {
@@ -89,20 +90,23 @@ func (s *Service) recall(ctx context.Context, account, current string, in Messag
 	if in.Scope == "" {
 		in.Scope = "current"
 	}
-	if in.Scope != "current" && in.Scope != "all" || in.Offset < 0 || in.QuoteOffset < 0 || in.Before < 0 || in.After < 0 || in.Around < 0 {
-		return page, ErrInvalid
+	if in.Scope != "current" && in.Scope != "all" {
+		return page, fmt.Errorf("%w: scope must be current or all", ErrInvalid)
+	}
+	if in.Offset < 0 || in.QuoteOffset < 0 || in.Before < 0 || in.After < 0 || in.Around < 0 {
+		return page, fmt.Errorf("%w: offset, quote_offset and sequence numbers cannot be negative", ErrInvalid)
 	}
 	if (in.Offset > 0 || in.QuoteOffset > 0) && in.Message == "" {
-		return page, ErrInvalid
+		return page, fmt.Errorf("%w: offset and quote_offset require message_id", ErrInvalid)
 	}
 	switch in.Feedback {
 	case "", "rated", "positive", "negative", "cleared", "changed":
 	default:
-		return page, ErrInvalid
+		return page, fmt.Errorf("%w: feedback must be rated, positive, negative, cleared or changed", ErrInvalid)
 	}
 	if in.FeedbackAfterRevision < 0 || in.FeedbackBeforeRevision < 0 ||
 		(in.FeedbackBeforeRevision > 0 && in.FeedbackAfterRevision >= in.FeedbackBeforeRevision) {
-		return page, ErrInvalid
+		return page, fmt.Errorf("%w: feedback revisions must be nonnegative and feedback_after_revision must precede feedback_before_revision", ErrInvalid)
 	}
 	windows := 0
 	for _, v := range []int64{in.Before, in.After, in.Around} {
@@ -111,13 +115,13 @@ func (s *Service) recall(ctx context.Context, account, current string, in Messag
 		}
 	}
 	if windows > 1 {
-		return page, ErrInvalid
+		return page, fmt.Errorf("%w: use only one of before_seq, after_seq or around_seq", ErrInvalid)
 	}
 	if in.Owner == "" && in.Scope == "current" {
 		in.Owner = current
 	}
 	if in.Scope == "current" && in.Owner == "" {
-		return page, ErrInvalid
+		return page, fmt.Errorf("%w: provide owner_id or use scope=all when there is no current conversation", ErrInvalid)
 	}
 	if in.Limit <= 0 {
 		in.Limit = defaultMessageSearchLimit
@@ -432,7 +436,7 @@ func messageSearchMatch(keyword string) predicate.Message {
 }
 
 func (s *Service) searchTool(account, current string) tool.Tool {
-	return tool.Func(tool.Definition{Name: "message_search", Description: messageSearchDescription, Effects: []tool.Effect{tool.EffectRead}, ParallelSafe: true}, func(ctx context.Context, in MessageSearch) (tool.Result, error) {
+	return tool.Func(tool.Definition{Name: "message_search", OutputSchema: tool.ResultSchema[SearchPage](), Description: messageSearchDescription, Effects: []tool.Effect{tool.EffectRead}, ParallelSafe: true}, func(ctx context.Context, in MessageSearch) (tool.Result, error) {
 		page, err := s.recall(ctx, account, current, in, true)
 		if err != nil {
 			return tool.Result{}, err

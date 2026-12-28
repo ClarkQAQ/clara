@@ -118,14 +118,12 @@ func (r *ResidentRuntime) setMessageReaction(ctx context.Context, tx *ent.Tx, ac
 }
 
 func (r *ResidentRuntime) reactionTool(j job) tool.Tool {
-	base := tool.Func(tool.Definition{
-		Name: messageReactionTool, Description: prompts.MustRender("message-reaction-tool", nil),
+	return tool.FuncWithCall(tool.Definition{
+		Name: messageReactionTool, OutputSchema: tool.ResultSchema[messageReactionReceipt](), Description: prompts.MustRender("message-reaction-tool", nil),
 		InputSchema: json.RawMessage(`{"type":"object","properties":{"message_id":{"type":"string"},"emoji":{"type":"string"}},"required":["message_id","emoji"],"additionalProperties":false}`),
 		Effects:     []tool.Effect{tool.EffectInteraction},
-	}, func(context.Context, messageReactionInput) (tool.Result, error) { return tool.Result{}, nil })
-	return callTool{Tool: base, invoke: func(ctx context.Context, call model.ToolCall) (tool.Result, error) {
-		var input messageReactionInput
-		if err := json.Unmarshal([]byte(call.Input), &input); err != nil || input.Emoji == nil || input.MessageID == "" || call.ID == "" {
+	}, func(ctx context.Context, input messageReactionInput, call model.ToolCall) (tool.Result, error) {
+		if input.Emoji == nil || input.MessageID == "" || call.ID == "" {
 			return tool.ErrorResult("message_id and emoji are required"), nil
 		}
 		canonical, err := canonicalReaction(*input.Emoji)
@@ -170,5 +168,5 @@ func (r *ResidentRuntime) reactionTool(j job) tool.Tool {
 		}
 		receipt.MessageID = input.MessageID
 		return resultJSON(receipt)
-	}}
+	})
 }

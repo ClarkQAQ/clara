@@ -334,7 +334,7 @@ func newPromptToolSet(tools []tool.Tool) promptToolSet {
 }
 
 func (has promptToolSet) workspace() bool {
-	return has["read"] || has["write"] || has["edit"] || has["list"] || has["stat"] ||
+	return has["read"] || has[imageViewToolName] || has["write"] || has["edit"] || has["list"] || has["stat"] ||
 		has["bash"] || has["pwd"] || has["clara__terminal__open"]
 }
 
@@ -553,7 +553,7 @@ func (p requestPrompt) prepare(ctx context.Context, language model.LanguageModel
 	request = project(request)
 	compact := modelCompactor(language)
 	compact.Definitions = p.scope.PromptDefinitions(p.tools)
-	compact.Force = forceCompact || next.NeedsCompaction()
+	compact.Force = forceCompact
 	compact.OnCompaction = p.onCompaction
 	compact.OnRetry = p.compactionRetry
 	if p.pendingInputs > 0 {

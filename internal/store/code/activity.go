@@ -90,7 +90,7 @@ func NewToolActivity(call model.ToolCallContent, now time.Time) ToolActivity {
 		}
 	case "write_stdin":
 		activity.Title = "Background terminal"
-	case "read", "document_read", "image_view":
+	case "read", "document_read":
 		activity.Title, activity.Detail = "Read", args.Path
 	case "list", "glob", "grep":
 		activity.Title = "Search"
@@ -103,7 +103,7 @@ func NewToolActivity(call model.ToolCallContent, now time.Time) ToolActivity {
 	case "move", "copy":
 		activity.Title = strings.ToUpper(call.ToolName[:1]) + call.ToolName[1:]
 		activity.Detail = strings.TrimSpace(args.From + " → " + args.To)
-	case "write", "remove":
+	case "view", "write", "remove":
 		activity.Title = strings.ToUpper(call.ToolName[:1]) + call.ToolName[1:]
 		activity.Detail = args.Path
 	default:
@@ -176,6 +176,8 @@ func (t ToolActivity) WithResult(result model.ToolResultContent, now time.Time) 
 	var output string
 	if text, ok := model.AsToolResultOutputType[model.ToolResultOutputContentText](result.Result); ok {
 		output = text.Text
+	} else if media, ok := model.AsToolResultOutputType[model.ToolResultOutputContentMedia](result.Result); ok {
+		output = media.Text
 	}
 	if failure, ok := model.AsToolResultOutputType[model.ToolResultOutputContentError](result.Result); ok {
 		t.Status = "failed"

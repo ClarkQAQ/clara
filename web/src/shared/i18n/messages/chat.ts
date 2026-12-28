@@ -689,6 +689,7 @@ export default {
   'chat.actionName.message_react': ['已回应消息', 'Reacted to message'],
   'chat.actionName.message_search': ['已搜索消息', 'Searched messages'],
   'chat.actionName.conversation_search': ['已搜索会话', 'Searched conversations'],
+  'chat.actionName.view': ['已查看图片', 'Viewed image'],
   'chat.actionName.message_read': ['已读取消息', 'Read message'],
   'chat.actionName.get_plan': ['已读取计划', 'Read plan'],
   'chat.actionName.update_plan': ['已更新计划', 'Updated plan'],

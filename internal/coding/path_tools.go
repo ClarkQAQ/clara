@@ -20,7 +20,7 @@ func hostPathTools(items []model.AgentTool) []model.AgentTool {
 	for _, tool := range items {
 		info := tool.Info()
 		switch info.Name {
-		case "list", "stat", "fs_instructions", "read", "write", "edit", "remove", "move", "copy", "glob", "grep":
+		case "list", "stat", "fs_instructions", "read", "view", "write", "edit", "remove", "move", "copy", "glob", "grep":
 		default:
 			out = append(out, tool)
 			continue
@@ -28,21 +28,13 @@ func hostPathTools(items []model.AgentTool) []model.AgentTool {
 		copy := info
 		copy.Parameters = maps.Clone(info.Parameters)
 		copy.InputSchema = maps.Clone(info.InputSchema)
-		copy.Description = "Use real host paths: absolute paths are native, relative paths start at the current working directory, ~/ starts at home. " + info.Description
+		copy.Description += " Host paths may be absolute, relative to the working directory or prefixed with ~/."
 		for _, name := range []string{"path", "from", "to"} {
 			if property, ok := copy.Parameters[name].(map[string]any); ok {
 				property = maps.Clone(property)
 				copy.Parameters[name] = property
-				property["description"] = "Real host path. Absolute paths, ../ and ~/ are allowed; relative paths start at the current working directory."
-				if name == "path" {
-					required := false
-					for _, field := range info.Required {
-						required = required || field == name
-					}
-					if !required {
-						property["description"] = property["description"].(string) + " Omitted path means the current working directory."
-					}
-				}
+				description, _ := property["description"].(string)
+				property["description"] = "Real host path. " + description
 			}
 		}
 		if copy.Name == "glob" {

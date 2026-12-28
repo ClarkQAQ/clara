@@ -20,7 +20,7 @@ import (
 type ConversationSearch struct {
 	Query  string `json:"query,omitempty"`
 	Cursor string `json:"cursor,omitempty"`
-	Limit  int    `json:"limit,omitempty" jsonschema:"Conversations per page. Defaults to 20 and caps at 50."`
+	Limit  int    `json:"limit,omitempty" description:"Conversations per page. Defaults to 20 and caps at 50."`
 }
 
 type conversationSearchCursor struct {
@@ -83,7 +83,7 @@ func (in ConversationSearch) page(ctx context.Context, tx *ent.Tx, account, excl
 	if in.Cursor != "" {
 		raw, err := base64.RawURLEncoding.DecodeString(in.Cursor)
 		if err != nil || json.Unmarshal(raw, &after) != nil || after.Key != key || after.ID == "" || after.Rank < 0 || after.Rank > 3 {
-			return page, ErrInvalid
+			return page, fmt.Errorf("%w: use next_cursor from the same conversation search", ErrInvalid)
 		}
 	}
 	err := tx.Conversation.Query().Modify(func(sel *sql.Selector) {
@@ -179,7 +179,7 @@ var conversationSearchDescription = prompts.MustRender("tool-conversation_search
 
 func (s *Service) conversationSearchTool(account, current string) tool.Tool {
 	return tool.Func(tool.Definition{
-		Name: "conversation_search", Description: conversationSearchDescription,
+		Name: "conversation_search", OutputSchema: tool.ResultSchema[conversationSearchPage](), Description: conversationSearchDescription,
 		Effects: []tool.Effect{tool.EffectRead}, ParallelSafe: true,
 	}, func(ctx context.Context, in ConversationSearch) (tool.Result, error) {
 		var page conversationSearchPage

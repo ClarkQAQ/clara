@@ -41,6 +41,11 @@ type faceExpressionEvent struct {
 	ExpiresAt  int64  `json:"expires_at"`
 }
 
+type faceExpressionReceipt struct {
+	Status string `json:"status"`
+	faceExpressionEvent
+}
+
 func ActiveFaceExpressionEvent(body string, at int64) bool {
 	var event faceExpressionEvent
 	return json.Unmarshal([]byte(body), &event) == nil &&
@@ -49,7 +54,7 @@ func ActiveFaceExpressionEvent(body string, at int64) bool {
 
 func (s *Service) faceExpressionTool(j job) tool.Tool {
 	return tool.Func(tool.Definition{
-		Name:        faceExpressionToolName,
+		Name: faceExpressionToolName, OutputSchema: tool.ResultSchema[faceExpressionReceipt](),
 		Description: prompts.MustRender("tool-face_expression", nil),
 		InputSchema: faceExpressionSchema,
 		Effects:     []tool.Effect{tool.EffectInteraction},
@@ -82,9 +87,6 @@ func (s *Service) faceExpressionTool(j job) tool.Tool {
 		if err != nil {
 			return tool.Result{}, err
 		}
-		return resultJSON(struct {
-			Status string `json:"status"`
-			faceExpressionEvent
-		}{Status: "emitted", faceExpressionEvent: event})
+		return resultJSON(faceExpressionReceipt{Status: "emitted", faceExpressionEvent: event})
 	})
 }

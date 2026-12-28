@@ -115,6 +115,16 @@ func (limits imageLimits) budget(request requestPrompt, messages []model.Message
 				budget.count--
 				budget.wireBytes -= imageWireSize(file)
 			}
+			if result, ok := model.AsMessagePart[model.ToolResultPart](part); ok {
+				if media, ok := model.AsToolResultOutputType[model.ToolResultOutputContentMedia](result.Output); ok {
+					for _, item := range media.Parts() {
+						if strings.HasPrefix(item.MediaType, "image/") {
+							budget.count--
+							budget.wireBytes -= encodedImageWireSize(len(item.Data), item.MediaType)
+						}
+					}
+				}
+			}
 		}
 	}
 	// Measure already includes images projected from tools in previous steps.
@@ -125,11 +135,18 @@ func (limits imageLimits) budget(request requestPrompt, messages []model.Message
 }
 
 func imageWireSize(file model.FilePart) int {
-	return base64.StdEncoding.EncodedLen(len(file.Data)) + len(file.MediaType) + 128
+	return encodedImageWireSize(base64.StdEncoding.EncodedLen(len(file.Data)), file.MediaType)
+}
+
+func encodedImageWireSize(size int, mime string) int {
+	return size + len(mime) + 128
 }
 
 func (b *inputImageBudget) take(file model.FilePart) bool {
-	size := imageWireSize(file)
+	return b.takeSize(imageWireSize(file))
+}
+
+func (b *inputImageBudget) takeSize(size int) bool {
 	if !b.supported || b.count <= 0 || size > b.wireBytes {
 		return false
 	}
@@ -258,7 +275,7 @@ func (s *Service) loadInputImage(ctx context.Context, namespace agentfs.Namespac
 		return model.FilePart{}, "The current model does not accept image inputs."
 	}
 	if budget.count <= 0 || budget.wireBytes <= 0 {
-		return model.FilePart{}, "The image exceeds the remaining model request budget. Use image_view with this path if needed."
+		return model.FilePart{}, "The image exceeds the remaining model request budget. Use view with this path if needed."
 	}
 	maxBytes := s.Blobs.FileLimit("image")
 	if content.Size > maxBytes {
@@ -274,7 +291,7 @@ func (s *Service) loadInputImage(ctx context.Context, namespace agentfs.Namespac
 	}
 	part := model.FilePart{Filename: file.Name, MediaType: image.MIME, Data: image.Data}
 	if !budget.take(part) {
-		return model.FilePart{}, "The image exceeds the remaining model request budget. Use image_view with this path if needed."
+		return model.FilePart{}, "The image exceeds the remaining model request budget. Use view with this path if needed."
 	}
 	return part, ""
 }

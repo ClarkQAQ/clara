@@ -14,8 +14,8 @@ import (
 type manageProject struct {
 	Title         *string `json:"title,omitempty"`
 	Icon          *string `json:"icon,omitempty"`
-	Color         *string `json:"color,omitempty" jsonschema:"Six-digit hex color; use an empty string to clear it."`
-	FolderEntryID *string `json:"folder_entry_id,omitempty" jsonschema:"ID of a directory in the account workspace returned by stat or mkdir."`
+	Color         *string `json:"color,omitempty" description:"Six-digit hex color; use an empty string to clear it."`
+	FolderEntryID *string `json:"folder_entry_id,omitempty" description:"ID of a directory in the account workspace returned by stat or mkdir."`
 	Pinned        *bool   `json:"pinned,omitempty"`
 	Collapsed     *bool   `json:"collapsed,omitempty"`
 }

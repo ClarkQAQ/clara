@@ -96,7 +96,7 @@ var contextRewriteDescription = prompts.MustRender("tool-context_rewrite", nil)
 func (e *contextEditor) tools(language model.LanguageModel) []tool.Tool {
 	var tools []tool.Tool
 	for _, action := range []string{"compress", "fold"} {
-		tools = append(tools, tool.Func(tool.Definition{Name: action + "_context", Description: contextRewriteDescription, Effects: []tool.Effect{tool.EffectInteraction}}, func(ctx context.Context, _ struct{}) (result tool.Result, err error) {
+		tools = append(tools, tool.Func(tool.Definition{Name: action + "_context", OutputSchema: tool.TextSchema(), Description: contextRewriteDescription, Effects: []tool.Effect{tool.EffectInteraction}}, func(ctx context.Context, _ struct{}) (result tool.Result, err error) {
 			e.mu.Lock()
 			defer e.mu.Unlock()
 			if e.replacement != nil {

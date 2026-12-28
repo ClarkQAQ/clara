@@ -89,17 +89,20 @@ func (s messageScope) search(ctx context.Context, query appwire.SearchQuery) (ap
 	default:
 		return out, errs.New(errs.CodeInvalidArgument, "search scope must be current or project")
 	}
+	if query.Cursor != nil && (query.After != nil || query.Occurrences) {
+		return out, errs.New(errs.CodeInvalidArgument, "cursor cannot be used with after or occurrences=true. Use next for cursor or nextOccurrence for after")
+	}
 	var cursor appwire.MessagePosition
 	if query.Cursor != nil {
 		cursor.SessionID, cursor.TurnID = query.Cursor.SessionID, query.Cursor.TurnID
-		if query.Occurrences || !ValidID(cursor.SessionID) || !validRunID(cursor.TurnID) {
-			return out, errs.New(errs.CodeInvalidArgument, "invalid search cursor")
+		if !ValidID(cursor.SessionID) || !validRunID(cursor.TurnID) {
+			return out, errs.New(errs.CodeInvalidArgument, "invalid search cursor. Copy sessionId and turnId from next")
 		}
 	}
 	if query.After != nil {
 		cursor = *query.After
-		if query.Cursor != nil || !validPosition(cursor) {
-			return out, errs.New(errs.CodeInvalidArgument, "invalid occurrence cursor")
+		if !validPosition(cursor) {
+			return out, errs.New(errs.CodeInvalidArgument, "invalid occurrence cursor. Copy nextOccurrence including sessionId, turnId, sequence and offset into after")
 		}
 		query.Occurrences = true
 	}
@@ -197,7 +200,7 @@ func (s *Store) ReadMessages(ctx context.Context, query appwire.MessageQuery) (a
 		anchor.SessionID = scope.sessionID
 	}
 	if !validPosition(anchor) {
-		return out, errs.New(errs.CodeInvalidArgument, "invalid message position")
+		return out, errs.New(errs.CodeInvalidArgument, "invalid message position. Use a valid sessionId and turnId, sequence >= 1 and offset >= 0")
 	}
 	db, err := scope.open(ctx)
 	if err != nil {

@@ -367,10 +367,7 @@ func (h Host) listACP(ctx context.Context, req acpsdk.ListSessionsRequest, pendi
 		if err != nil {
 			return response, err
 		}
-		if len(response.Sessions) == session.SessionPageSize || pageBytes+len(raw)+1 > maxPageBytes {
-			if len(response.Sessions) == 0 {
-				return response, errors.New("session metadata exceeds the ACP page size limit")
-			}
+		if len(response.Sessions) == session.SessionPageSize || len(response.Sessions) > 0 && pageBytes+len(raw)+1 > maxPageBytes {
 			raw, err := json.Marshal(token)
 			if err != nil {
 				return response, err

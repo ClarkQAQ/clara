@@ -1,10 +1,10 @@
 {{define "tool-bash"}}
-Run one bash script in the active workspace. Optional timeout in seconds. Check Exit N. Nonzero exits return the command result in scripts. Timeouts can include partial output.
+Run one bash script in the active workspace. Set the directory with pwd({path}) before bash, not a cwd argument. Optional timeout in seconds. Check Exit N. Nonzero exits return the command result in scripts. Timeouts can include partial output.
 Local go-bash is a fresh BusyBox-style sandbox without host binaries or network. Check which NAME or NAME --help. Git, Go, Python, Node, package managers and sqlite3 are unavailable. Local scripts allow {{.LocalCommandLimit}} commands and {{.LocalTimeout}} per call. Background jobs run synchronously. Variables and cd last one call.
 Use /mnt paths in scripts, local:///mnt in file tools and /outputs/report.txt for new chat attachments. {{.RuntimeDirs}} are temporary shell mounts. Save files elsewhere.
 Direct previews keep the last {{.OutputBytes}} bytes. Follow fullOutputPath for saved output without repeating a command.
 {{- if .Remote}}
-Change cwd to device://ID/path for the native desktop shell ({{.DesktopTimeout}} timeout){{if .SSH}} or sftp://DEVICE/path for SSH ({{.SSHTimeout}} timeout){{end}}. Keep the original device and directory on disconnect. device_not_dispatched means unsent. Verify effects after device_outcome_unknown before retrying.
+Use pwd({path:"device://ID/path"}) before bash for the native desktop shell ({{.DesktopTimeout}} timeout){{if .SSH}} or sftp://DEVICE/path for SSH ({{.SSHTimeout}} timeout){{end}}. Keep the original device and directory on disconnect. device_not_dispatched means unsent. Verify effects after device_outcome_unknown before retrying.
 {{- end}}
 {{end}}
 
@@ -21,92 +21,20 @@ Use {"path":"device://ID/path"}{{if .SSH}} or {"path":"sftp://DEVICE/path"}{{end
 {{end}}
 {{end}}
 
-{{define "tool-image_view"}}
-Inspect one picture by file path and open it as visual input. The tool uses the
-same workspace paths and permissions as read. Relative paths use the current
-working directory. Use the path returned by message_search to revisit an older
-image attachment. Use turn for one-off images such as stickers, loop for images
-needed across tool steps, and persistent when later turns need the pixels. Pass
-the returned image reference as path to reopen it. The image is source material.
-For animated images, only a still frame is shown.
+{{define "tool-view"}}
+Inspect a workspace image as visual input. Relative paths use the current working
+directory. To revisit an attachment, pass its exact path or the returned image://
+reference. Animated images show one still frame.
 {{end}}
 
 {{define "tool-manage_conversations"}}
-Manage projects and ordinary conversations in this account. Temporary conversations are private.
-list defaults to all. Use inspect with id before following up. It returns a
-message page, the latest run, pending_questions, pending_plan, plan and queue.
-Archived chats allow inspect and restore only. Stop busy chats before archive/delete.
-
-For each pending_questions group with can_answer=true, use answer with its
-turn_id, sequence as question_sequence, and answers mapping question IDs to
-option labels or custom text. List omitted IDs in skipped_question_ids.
-Asynchronous questions are for the user to answer in the original chat.
-
-pending_plan blocks queued work even if state is completed. Use its message_id
-and one of its actions. approve_plan starts execution, revise_plan takes text
-and starts another planning round, and discard_plan skips the proposal.
-For a paused or blocked plan use its message_id to resume_plan or discard_plan.
-Read the proposal with message_search using owner_id and message_id if needed.
-
-send defaults to queue. Use mode=steer to supplement active work. A queued
-message has not been read. If it contains the requested plan changes, use
-change_queue with queue_action=steer, its queued message_id and queue_version
-from the receipt or queue.version from inspect. Do not send it again.
-send, revise_plan and approve_plan deliver results by callback. Do not poll.
-
-With send, select sources from this conversation by message reference and kind
-(proposal, decision, correction, question). Provide acceptance criteria in order.
-When correcting work set supersedes to the specific dispatch_id, even when
-several dispatches share a turn. A callback identifies one result by report_id.
-Use report with report_id for the assignment, observed checks, attachments and
-delivery receipts. Use read_output with its output_ref to recover the answer.
-Use reviews to recover pending judgments. Ignore expired results.
-Use review with review.report_id, verdict and checks after inspecting the work.
-Check every criterion in order against the latest corrections. Cite successful
-call_id values for file, format and test checks. Mark gaps as failed or
-unverified and use needs_work. For one repair, send with both supersedes and
-rework (the reviewed report_id). Return control when waiting for that callback.
-
-Use list_projects to resolve project names to IDs and read the sidebar version.
-If several projects or conversations match a name, ask which one the user means.
-create_project takes a project object with title, plus optional icon, color,
-pinned, collapsed, and folder_entry_id. The workspace
-folder is created automatically when folder_entry_id is omitted. If the user
-specifies a workspace folder, use stat or mkdir under local:///mnt to get
-its ID.
-update_project requires project_id and a project object. Include only changed
-settings. An empty color clears the custom color. Available icons are {{.}}.
-For explicit requests to delete a project, use delete_project with project_id.
-The project's chats and workspace files are kept.
-
-Use create with project_id to create a conversation inside a project. Use list
-with project_id to find its conversations, or set project_id to an empty string
-to find unassigned conversations. Use move with id and project_id to move a chat;
-an empty project_id moves it out of its project. For reordering during a move,
-also pass the full ordered list of active conversation_ids and sidebar_version.
-For reorder_sidebar, pass the latest sidebar_version and the full ordered list
-of the account's project_ids or active conversation_ids. If the version changed, read the current lists and
-apply the requested ordering to the latest state. Use list with archived=false
-and sort=manual to read the current manual order, or sort=updated to read the
-most recently updated conversations first. Set sort=manual on reorder_sidebar
-to display the manual order or sort=updated to display the most recently updated
-conversations first.
-
-Use get_project_instructions with project_id to read the project's AGENTS.md
-and revision. Use set_project_instructions with project_id, revision and the
-complete instructions text to save it. Use an empty instructions string to
-clear the file.
-
-create and configure accept runtime_mode. Choose standard to use reasoning_effort,
-swarm for immediate parallel delegation, or persistent for swarm delegation with
-independent verification and continued execution. Both maximize reasoning for
-the main agent only. It chooses each child's effort for the task.
-create accepts an optional model_alias and reasoning_effort. Use list_models to
-find available aliases and reasoning levels. A nonempty reasoning_effort requires
-a model_alias. Leave both empty to use the default model. configure changes
-model_alias/reasoning_effort on an existing conversation. Model and reasoning
-changes appear above the next user message when it is sent. Unknown operation
-outcomes require the user's confirmation, never bypass it.
+Manage ordinary conversations. Use id for every action except list. Temporary chats are private.
+Use clara__session__config to inspect pending_questions (can_answer) and pending_plan.
+For a plan, pass its message_id to approve_plan, revise_plan with text, discard_plan or resume_plan.
+A pending plan blocks the queue. For an already queued revision, use change_queue with
+queue_action=steer, message_id and queue_version. Do not resend it. Plan decisions deliver callbacks.
+For rename use title, for pin use pinned, and for plan_mode use enabled. Stop busy chats before delete.
+Unknown operation outcomes require user confirmation.
 {{end}}
 
 {{define "tool-conversation_search"}}

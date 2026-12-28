@@ -160,7 +160,7 @@ func (h Host) open(ctx context.Context, workspace Workspace, store *session.Stor
 	for _, tool := range append(slices.Clone(c.items), taskTools(&toolapi.TaskScope{}, true)...) {
 		allowed = append(allowed, tool.Info().Name)
 	}
-	allowed = append(allowed, "image_view", "read_skill", "read_skill_resource")
+	allowed = append(allowed, "read_skill", "read_skill_resource")
 	taskHistory := func() []modelapi.Message {
 		c.sessionMu.RLock()
 		defer c.sessionMu.RUnlock()
@@ -663,7 +663,7 @@ func (c *Conversation) prepare(inputMode prompt.Mode, role string, model modelap
 			}
 			return ctx, core.PrepareStepResult{Model: model, Tools: items, Messages: request}, nil
 		}
-		compactor.Force = options.compact || nextWindow.NeedsCompaction()
+		compactor.Force = options.compact
 		if foreground {
 			compactor.OnCompaction = c.compacting.Store
 		} else {

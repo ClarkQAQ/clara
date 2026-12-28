@@ -6,9 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"path"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -28,6 +28,7 @@ import (
 	store "clara/internal/store/cloud"
 	"clara/pkg/core"
 	"clara/pkg/model"
+	"clara/pkg/model/schema"
 	"clara/pkg/tool"
 
 	entsql "entgo.io/ent/dialect/sql"
@@ -40,16 +41,21 @@ var (
 
 type SendOutput struct {
 	ReportIDs   []string         `json:"report_ids,omitempty" description:"Immutable delegation report IDs covered by this send. Aggregate related results in one batch."`
-	Purpose     string           `json:"purpose,omitempty" enum:"result,attention" description:"Result after verification, or attention for an outstanding decision."`
-	Channel     string           `json:"channel"`
-	Text        string           `json:"text,omitempty"`
+	Purpose     string           `json:"purpose,omitempty" enum:"result,attention" description:"Requires report_ids. Result after verification, or attention for an outstanding decision."`
+	Channel     string           `json:"channel" minLength:"1"`
+	Text        string           `json:"text,omitempty" description:"Required when no attachments are sent."`
 	Attachments []SendAttachment `json:"attachments,omitempty"`
 	ReplyTo     string           `json:"reply_to,omitempty" description:"Optional message ID such as #42 from the same channel. Set this to quote a specific message in the channel."`
 }
 
 type SendAttachment struct {
-	Path string              `json:"path" description:"Local workspace file path."`
+	Path string              `json:"path" minLength:"1" description:"Local workspace file path."`
 	Type wire.AttachmentType `json:"type" enum:"file,image,sticker,voice,audio,video" description:"Delivery format supported by the destination channel."`
+}
+
+type deliveryResponse struct {
+	SentMessage
+	Types []wire.AttachmentType `json:"delivered_types,omitempty"`
 }
 
 func (a *SendAttachment) UnmarshalJSON(raw []byte) error {
@@ -69,7 +75,7 @@ func (a *SendAttachment) UnmarshalJSON(raw []byte) error {
 		return err
 	}
 	if item.Path == "" || item.Type == "" {
-		return ErrInvalid
+		return fmt.Errorf("%w: each attachment needs path and type", ErrInvalid)
 	}
 	*a = SendAttachment(item)
 	return nil
@@ -102,10 +108,7 @@ func deliveryReceipt(ctx context.Context, client *ent.Client, id string, result 
 			types[i] = wire.AttachmentFile
 		}
 	}
-	return struct {
-		SentMessage
-		Types []wire.AttachmentType `json:"delivered_types"`
-	}{result, types}
+	return deliveryResponse{result, types}
 }
 
 type callTool struct {
@@ -117,17 +120,30 @@ func (t callTool) Run(ctx context.Context, call model.ToolCall) (tool.Result, er
 	return t.invoke(ctx, call)
 }
 
+var messageSendSchema = func() json.RawMessage {
+	input := schema.ToMap(schema.Generate(reflect.TypeFor[SendOutput]()))
+	input["additionalProperties"] = false
+	attachments := input["properties"].(map[string]any)["attachments"].(map[string]any)
+	item := attachments["items"].(map[string]any)
+	item["additionalProperties"] = false
+	attachments["items"] = map[string]any{"anyOf": []any{item, map[string]any{"type": "string", "minLength": 1, "description": "Local path sent as a file."}}}
+	raw, err := json.Marshal(input)
+	if err != nil {
+		panic(err)
+	}
+	return raw
+}()
+
 func (r *ResidentRuntime) sendTool(j job, cwd func() string) tool.Tool {
-	base := tool.Func(tool.Definition{
-		Name: "message_send", Description: messageSendDescription,
+	return tool.FuncWithCall(tool.Definition{
+		Name: "message_send", InputSchema: messageSendSchema, OutputSchema: tool.ResultSchema[deliveryResponse](), Description: messageSendDescription,
 		Effects: []tool.Effect{tool.EffectInteraction},
-	}, func(context.Context, SendOutput) (tool.Result, error) { return tool.Result{}, nil })
-	return callTool{Tool: base, invoke: func(ctx context.Context, call model.ToolCall) (tool.Result, error) {
-		var in SendOutput
-		decoder := json.NewDecoder(strings.NewReader(call.Input))
-		decoder.DisallowUnknownFields()
-		if err := decoder.Decode(&in); err != nil || decoder.Decode(new(json.RawMessage)) != io.EOF {
-			return tool.ErrorResult("Invalid message parameters"), nil
+	}, func(ctx context.Context, in SendOutput, call model.ToolCall) (tool.Result, error) {
+		if strings.TrimSpace(in.Text) == "" && len(in.Attachments) == 0 {
+			return tool.ErrorResult("Provide nonempty text or at least one attachment."), nil
+		}
+		if in.Purpose != "" && len(in.ReportIDs) == 0 {
+			return tool.ErrorResult("purpose requires report_ids."), nil
 		}
 		for i, attachment := range in.Attachments {
 			target, err := agentfs.ResolveWorkspace(attachment.Path, cwd(), "")
@@ -152,7 +168,7 @@ func (r *ResidentRuntime) sendTool(j job, cwd func() string) tool.Tool {
 		id := result.ID
 		result.ID = result.reference
 		return resultJSON(deliveryReceipt(ctx, r.service.DB.Client, id, result))
-	}}
+	})
 }
 
 type outputAttachment struct {
@@ -545,18 +561,18 @@ func readMessageReactionCall(ctx context.Context, client *ent.Client, run, call 
 }
 
 func (r *ResidentRuntime) channelsTool(account string) tool.Tool {
+	type channel struct {
+		ID                      string                `json:"channel"`
+		Label                   string                `json:"label"`
+		DeliveryContextRequired bool                  `json:"delivery_context_required"`
+		CanSend                 bool                  `json:"can_send"`
+		Attachments             bool                  `json:"attachments"`
+		AttachmentTypes         []wire.AttachmentType `json:"attachment_types"`
+	}
 	return tool.Func(tool.Definition{
-		Name: "channel_list", Description: channelListDescription,
+		Name: "channel_list", OutputSchema: tool.ResultSchema[[]channel](), Description: channelListDescription,
 		Effects: []tool.Effect{tool.EffectRead}, ParallelSafe: true,
 	}, func(ctx context.Context, _ struct{}) (tool.Result, error) {
-		type channel struct {
-			ID                      string                `json:"channel"`
-			Label                   string                `json:"label"`
-			DeliveryContextRequired bool                  `json:"delivery_context_required"`
-			CanSend                 bool                  `json:"can_send"`
-			Attachments             bool                  `json:"attachments"`
-			AttachmentTypes         []wire.AttachmentType `json:"attachment_types"`
-		}
 		items := []channel{{ID: "web", Label: "Web", CanSend: true, Attachments: true, AttachmentTypes: wire.AttachmentTypes("web")}}
 		err := r.service.DB.Read(ctx, func(tx *ent.Tx) error {
 			bindings := tx.ChannelBinding.Query().Where(channelbinding.AccountIDEQ(account), channelbinding.EnabledEQ(true),

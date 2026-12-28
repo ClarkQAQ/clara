@@ -16,13 +16,10 @@ import (
 func (w Workspace) reviewTool() model.AgentTool {
 	type input struct {
 		Kind   string `json:"kind" enum:"staged,unstaged,untracked"`
-		Offset int    `json:"offset,omitempty" description:"byte offset from the previous result"`
+		Offset int    `json:"offset,omitempty" minimum:"0" maximum:"16777216" description:"Byte offset from the previous page of the same kind."`
 	}
-	return tool.Func(tool.Definition{Name: "review_changes", Description: "Read a page of staged, unstaged or untracked Git changes.", Effects: []tool.Effect{tool.EffectRead}},
+	return tool.Func(tool.Definition{Name: "review_changes", OutputSchema: tool.TextSchema(), Description: "Read a page of staged, unstaged or untracked Git changes.", Effects: []tool.Effect{tool.EffectRead}},
 		func(ctx context.Context, in input) (tool.Result, error) {
-			if in.Offset < 0 || in.Offset > 16<<20 {
-				return tool.ErrorResult("invalid diff offset"), nil
-			}
 			text, more, err := w.DiffPage(ctx, in.Kind, in.Offset)
 			if err != nil {
 				return tool.ErrorResult(err.Error()), nil
@@ -63,12 +60,12 @@ func (w Workspace) DiffPage(ctx context.Context, kind string, offset int) (strin
 		return "", false, errors.New("/diff requires a Git working tree")
 	}
 	if offset < 0 || offset > 16<<20 {
-		return "", false, errors.New("invalid diff offset")
+		return "", false, errors.New("invalid diff offset: expected 0 to 16777216 bytes")
 	}
 	switch kind {
 	case "staged", "unstaged", "untracked":
 	default:
-		return "", false, errors.New("unknown diff section")
+		return "", false, errors.New("unknown diff section: choose staged, unstaged or untracked")
 	}
 	if err := ctx.Err(); err != nil {
 		return "", false, err

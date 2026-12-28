@@ -140,22 +140,22 @@ func (s *Service) attachmentPrefix(ctx context.Context, content blob.DownloadCon
 }
 
 func (s *Service) sendFileTool(j job, cwd func() string) tool.Tool {
-	return tool.Func(tool.Definition{Name: "file_send", Description: fileSendDescription, Effects: []tool.Effect{tool.EffectState}},
+	return tool.Func(tool.Definition{Name: "file_send", OutputSchema: tool.TextSchema(), Description: fileSendDescription, Effects: []tool.Effect{tool.EffectState}},
 		func(ctx context.Context, in struct {
 			Path string              `json:"path"`
 			Type wire.AttachmentType `json:"type,omitempty" enum:"file,sticker" description:"Use sticker to display an image as a sticker in this message."`
 		}) (tool.Result, error) {
 			if in.Type != "" && in.Type != wire.AttachmentFile && in.Type != wire.AttachmentSticker {
-				return tool.Result{}, ErrInvalid
+				return tool.Result{}, fmt.Errorf("%w: type must be file or sticker", ErrInvalid)
 			}
 			root := workspaceRoot(j.project)
 			target, err := agentfs.ResolveWorkspace(in.Path, cwd(), root)
 			if err != nil || target.Scheme != "local" || target.Path == "/" {
-				return tool.Result{}, ErrInvalid
+				return tool.Result{}, fmt.Errorf("%w: path must name a local workspace file", ErrInvalid)
 			}
 			share, sharedFile, shared := agentfs.SharedPath(target.Path)
 			if !shared && sensitiveWorkspacePath(target.Path) {
-				return tool.Result{}, ErrInvalid
+				return tool.Result{}, fmt.Errorf("%w: path cannot be shared as an attachment", ErrInvalid)
 			}
 			namespace := s.workspaceNamespace(j)
 			var body []byte
@@ -179,7 +179,7 @@ func (s *Service) sendFileTool(j job, cwd func() string) tool.Tool {
 			} else {
 				scope, source, ok := namespace.AccountPath(target.Path)
 				if !ok {
-					return tool.Result{}, ErrInvalid
+					return tool.Result{}, fmt.Errorf("%w: path must name a local workspace file", ErrInvalid)
 				}
 				store := s.Blobs.Scope(scope)
 				if scope == blob.Space {
@@ -273,7 +273,7 @@ func (s *Service) workspaceTool(j job, cwd func() string, set func(string), pers
 	if remote {
 		description = remoteWorkspaceDescription
 	}
-	pwd := tool.Func(tool.Definition{Name: "pwd", Description: description, Effects: []tool.Effect{tool.EffectState}},
+	pwd := tool.Func(tool.Definition{Name: "pwd", OutputSchema: tool.TextSchema(), Description: description, Effects: []tool.Effect{tool.EffectState}},
 		func(ctx context.Context, in struct {
 			Path string `json:"path,omitempty"`
 		}) (tool.Result, error) {
@@ -295,7 +295,7 @@ func (s *Service) workspaceTool(j job, cwd func() string, set func(string), pers
 				fallthrough
 			case "sftp", "device":
 				if !remote {
-					return tool.Result{}, ErrInvalid
+					return tool.Result{}, fmt.Errorf("%w: remote paths are unavailable in this workspace", ErrInvalid)
 				}
 				files, close, err := target.DeviceFiles(ctx, s.Devices, j.account)
 				if err != nil {
@@ -307,7 +307,7 @@ func (s *Service) workspaceTool(j job, cwd func() string, set func(string), pers
 					return tool.Result{}, err
 				}
 				if !entry.IsDir {
-					return tool.Result{}, ErrInvalid
+					return tool.Result{}, fmt.Errorf("%w: path must name a directory", ErrInvalid)
 				}
 			case "local":
 				entry, err := s.workspaceNamespace(j).Stat(ctx, target.Path)
@@ -315,10 +315,10 @@ func (s *Service) workspaceTool(j job, cwd func() string, set func(string), pers
 					return tool.Result{}, err
 				}
 				if !entry.Mode.IsDir() {
-					return tool.Result{}, ErrInvalid
+					return tool.Result{}, fmt.Errorf("%w: path must name a directory", ErrInvalid)
 				}
 			default:
-				return tool.Result{}, ErrInvalid
+				return tool.Result{}, fmt.Errorf("%w: unsupported workspace path scheme", ErrInvalid)
 			}
 			value := target.String()
 			if persist {

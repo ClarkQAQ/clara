@@ -133,6 +133,10 @@ func getBlob(dir, hash string, limit int64) ([]byte, error) {
 
 // The disk codec replaces image payloads only; Core and provider types stay unchanged.
 func mediaJSON(home string, body []byte, restore bool) ([]byte, error) {
+	// Text and opaque worker snapshots need no second JSON round trip.
+	if !bytes.Contains(body, []byte(`"media_type"`)) {
+		return body, nil
+	}
 	var tree any
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	decoder.UseNumber()
@@ -195,7 +199,7 @@ func SummaryMessages(messages []model.Message) []model.Message {
 			}
 			if result, ok := model.AsMessagePart[model.ToolResultPart](part); ok {
 				if media, ok := model.AsToolResultOutputType[model.ToolResultOutputContentMedia](result.Output); ok && strings.HasPrefix(media.MediaType, "image/") {
-					result.Output = model.ToolResultOutputContentText{Text: "[Image tool output] " + media.Text}
+					result.Output = model.ToolResultOutputContentText{Text: media.TextWithPlaceholder("[Image tool output]")}
 					part = result
 				}
 			}
@@ -213,7 +217,9 @@ func MediaBytes(messages []model.Message) int {
 			}
 			if result, ok := model.AsMessagePart[model.ToolResultPart](part); ok {
 				if media, ok := model.AsToolResultOutputType[model.ToolResultOutputContentMedia](result.Output); ok {
-					n += len(media.Data)
+					for _, part := range media.Parts() {
+						n += len(part.Data)
+					}
 				}
 			}
 		}

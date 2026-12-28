@@ -80,7 +80,7 @@ func newASRSession(channels *toolchannel.Service, account string, limits runtime
 
 func (s *asrSession) tool(files agentfs.Files) tool.Tool {
 	return tool.Func(tool.Definition{
-		Name:        asrToolName,
+		Name: asrToolName, OutputSchema: tool.ResultSchema[asr.Result](),
 		Description: prompts.MustRender("tool-speech_recognize", s.advertised),
 		Effects:     []tool.Effect{tool.EffectRead, tool.EffectNetwork}, ParallelSafe: true,
 	}, func(ctx context.Context, in struct {

@@ -39,7 +39,7 @@ func inboxSource(key string) string {
 
 func (s *Service) inboxReadTool(account string) tool.Tool {
 	return tool.Func(tool.Definition{
-		Name: inboxReadToolName, Description: prompts.MustRender("tool-inbox_read", nil),
+		Name: inboxReadToolName, OutputSchema: tool.TextSchema(), Description: prompts.MustRender("tool-inbox_read", nil),
 		Effects: []tool.Effect{tool.EffectRead},
 	}, func(ctx context.Context, in inboxReadInput) (tool.Result, error) {
 		var result tool.Result

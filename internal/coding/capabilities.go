@@ -13,7 +13,6 @@ import (
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
-	"clara/pkg/tool"
 )
 
 const omittedImage = "[Image content omitted because this model does not support image input.]"
@@ -66,7 +65,7 @@ func withoutImages(messages []model.Message) []model.Message {
 			}
 			if result, ok := model.AsMessagePart[model.ToolResultPart](part); ok {
 				if media, ok := model.AsToolResultOutputType[model.ToolResultOutputContentMedia](result.Output); ok && strings.HasPrefix(media.MediaType, "image/") {
-					result.Output = model.ToolResultOutputContentText{Text: omittedImage + " " + media.Text}
+					result.Output = model.ToolResultOutputContentText{Text: media.TextWithPlaceholder(omittedImage)}
 					out[i].Content[j] = result
 				}
 			}
@@ -77,29 +76,12 @@ func withoutImages(messages []model.Message) []model.Message {
 func (c *Conversation) SupportsImages() bool {
 	return c.CurrentConfig().Models[c.Store.Meta().Model].Images()
 }
-func (c *Conversation) imageTool(profile setting.Model, workspace Workspace) model.AgentTool {
-	inner := tool.NewImages(workspace.toolFS(), imageOptions(c.Host.Config.Images.Defaults())).View()
-	return imageCapability{AgentTool: inner, enabled: profile.Images()}
-}
-
-type imageCapability struct {
-	model.AgentTool
-	enabled bool
-}
-
-func (t imageCapability) Run(ctx context.Context, call model.ToolCall) (model.ToolResponse, error) {
-	if !t.enabled {
-		return model.NewTextErrorResponse("image_view is not available because this model does not support images"), nil
-	}
-	return t.AgentTool.Run(ctx, call)
-}
 
 type configuredTool struct {
 	model.AgentTool
 	timeout     time.Duration
 	parallel    bool
 	bashTimeout *int
-	allowImages bool
 }
 
 func (t configuredTool) Info() model.ToolInfo {
@@ -129,11 +111,7 @@ func (t configuredTool) Run(ctx context.Context, call model.ToolCall) (model.Too
 			call.Input = string(data)
 		}
 	}
-	result, err := t.AgentTool.Run(ctx, call)
-	if !t.allowImages && t.Info().Name == "read" && result.Type == "image" {
-		return model.NewTextErrorResponse("The selected model does not support image input."), nil
-	}
-	return result, err
+	return t.AgentTool.Run(ctx, call)
 }
 func (c *Conversation) configureTools(items []model.AgentTool, profile setting.Model) []model.AgentTool {
 	out := make([]model.AgentTool, 0, len(items))
@@ -141,7 +119,7 @@ func (c *Conversation) configureTools(items []model.AgentTool, profile setting.M
 	parallel := profile.SupportsParallelToolCalls == nil || *profile.SupportsParallelToolCalls
 	for _, item := range items {
 		info := item.Info()
-		if info.Name == "image_view" && !profile.Images() {
+		if info.Name == "view" && !profile.Images() {
 			continue
 		}
 		n := settings.DefaultTimeoutSeconds
@@ -154,7 +132,7 @@ func (c *Conversation) configureTools(items []model.AgentTool, profile setting.M
 			}
 		}
 		out = append(out, configuredTool{AgentTool: item, timeout: time.Duration(n) * time.Second,
-			parallel: parallel, bashTimeout: settings.Bash.TimeoutSeconds, allowImages: profile.Images()})
+			parallel: parallel, bashTimeout: settings.Bash.TimeoutSeconds})
 	}
 	return out
 }

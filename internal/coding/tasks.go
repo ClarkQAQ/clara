@@ -85,7 +85,7 @@ func (c *Conversation) buildTask(ctx context.Context, spec tool.TaskSpec, scope 
 	var items []modelapi.AgentTool
 	switch {
 	case readOnlyRole(role) || role == "verifier":
-		items = []modelapi.AgentTool{files.List(), files.Stat(), files.Instructions(), files.Read(), files.Glob(), files.Grep()}
+		items = []modelapi.AgentTool{files.List(), files.Stat(), files.Instructions(), files.Read(), files.View(), files.Glob(), files.Grep()}
 		if scope != nil && readOnlyRole(role) {
 			items = append(items, tool.SendMessage(scope))
 			items = append(items, tool.SubagentTools(scope, false)...)
@@ -94,6 +94,9 @@ func (c *Conversation) buildTask(ctx context.Context, spec tool.TaskSpec, scope 
 		items = append(files.All(), taskTools(scope, false)...)
 	default:
 		return tool.TaskSetup{}, errs.New(errs.CodeInvalidArgument, "use general, explorer, reviewer or a configured external ACP role")
+	}
+	if !profile.Images() {
+		items = slices.DeleteFunc(items, func(item modelapi.AgentTool) bool { return item.Info().Name == "view" })
 	}
 	items = append(items, tool.ReadOutput(), c.bashTool(workspace))
 	items = append(items, c.TerminalManager.Tools()...)
@@ -106,7 +109,7 @@ func (c *Conversation) buildTask(ctx context.Context, spec tool.TaskSpec, scope 
 	result := tool.TaskSetup{Provider: model.Provider(), Effort: effort, ModelName: name, RuntimeMode: meta.RuntimeMode, MaxRetries: c.CurrentConfig().Connection().RequestMaxRetries, Model: model, Tools: items,
 		CaptureInput: c.captureInput(prompt.Execute, role, model, items, false, options),
 		PrepareStep:  c.prepare(prompt.Execute, role, model, items, nil, false, options)}
-	result.DynamicToolNames = []string{"image_view", "read_skill", "read_skill_resource"}
+	result.DynamicToolNames = []string{"read_skill", "read_skill_resource"}
 	if readOnlyRole(role) {
 		result.Authorize = func(ctx context.Context, info modelapi.ToolInfo, call modelapi.ToolCall) error {
 			if tool.InPlanMode(ctx) {

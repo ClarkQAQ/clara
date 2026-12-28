@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	ent "clara/ent/cloud"
@@ -29,15 +30,25 @@ var calendarToolNames = []string{
 }
 
 type calendarToolEntryData struct {
-	Kind    string `json:"kind"`
-	Title   string `json:"title"`
-	Notes   string `json:"notes,omitempty"`
-	DueDate string `json:"due_date,omitempty"`
-	DueAt   string `json:"due_at,omitempty"`
+	Kind    string `json:"kind" enum:"task"`
+	Title   string `json:"title" minLength:"1" description:"One line, at most 200 characters after trimming."`
+	Notes   string `json:"notes,omitempty" maxLength:"16000"`
+	DueDate string `json:"due_date,omitempty" description:"YYYY-MM-DD. Omit due_at."`
+	DueAt   string `json:"due_at,omitempty" description:"RFC 3339 with offset. Omit due_date."`
+}
+
+type calendarToolPage struct {
+	Entries    []calendarToolEntry `json:"entries"`
+	NextCursor string              `json:"next_cursor,omitempty"`
+	Timezone   string              `json:"timezone"`
+	Today      string              `json:"today"`
 }
 
 func (in calendarToolEntryData) entryData() (calendar.EntryData, error) {
 	data := calendar.EntryData{Kind: calendar.Kind(in.Kind), Title: in.Title, Notes: in.Notes, DueDate: in.DueDate}
+	if in.DueDate != "" && in.DueAt != "" {
+		return data, fmt.Errorf("%w: choose either due_date or due_at, not both", calendar.ErrInvalid)
+	}
 	if in.DueAt != "" {
 		at, err := time.Parse(time.RFC3339Nano, in.DueAt)
 		if err != nil {
@@ -79,14 +90,14 @@ func calendarEntryForTool(entry calendar.Entry, zone *time.Location, includeNote
 }
 
 type calendarToolListInput struct {
-	Scope     string `json:"scope,omitempty"`
-	FromDate  string `json:"from_date,omitempty"`
-	UntilDate string `json:"until_date,omitempty"`
-	Query     string `json:"query,omitempty"`
-	Kind      string `json:"kind,omitempty"`
-	TaskState string `json:"task_state,omitempty"`
+	Scope     string `json:"scope,omitempty" enum:"tasks,unscheduled,completed,range,search" description:"range requires both dates. search requires query."`
+	FromDate  string `json:"from_date,omitempty" description:"Inclusive YYYY-MM-DD. Requires until_date."`
+	UntilDate string `json:"until_date,omitempty" description:"Exclusive YYYY-MM-DD. Requires from_date, at most 380 days earlier."`
+	Query     string `json:"query,omitempty" description:"Single line, at most 200 characters after trimming."`
+	Kind      string `json:"kind,omitempty" enum:"task"`
+	TaskState string `json:"task_state,omitempty" enum:"open,completed,overdue"`
 	Cursor    string `json:"cursor,omitempty"`
-	Limit     int    `json:"limit,omitempty"`
+	Limit     int    `json:"limit,omitempty" minimum:"0" description:"Page size, default 20, capped at 30."`
 }
 
 type calendarToolRef struct {
@@ -140,9 +151,15 @@ func calendarToolTimezone(settings calendar.Settings) *time.Location {
 
 func (s *Service) calendarReadTools(account string) []tool.Tool {
 	list := tool.Func(tool.Definition{
-		Name: calendarListToolName, Description: prompts.MustRender("calendar-list-tool", nil),
+		Name: calendarListToolName, OutputSchema: tool.ResultSchema[calendarToolPage](), Description: prompts.MustRender("calendar-list-tool", nil),
 		Effects: []tool.Effect{tool.EffectRead}, ParallelSafe: true,
 	}, func(ctx context.Context, in calendarToolListInput) (tool.Result, error) {
+		if (in.Scope == "range" || in.FromDate != "" || in.UntilDate != "") && (in.FromDate == "" || in.UntilDate == "") {
+			return tool.ErrorResult("Provide both from_date and until_date (exclusive) for a date range."), nil
+		}
+		if in.Scope == "search" && strings.TrimSpace(in.Query) == "" {
+			return tool.ErrorResult("scope=search requires a nonempty query."), nil
+		}
 		limit := in.Limit
 		if limit == 0 {
 			limit = 20
@@ -160,15 +177,10 @@ func (s *Service) calendarReadTools(account string) []tool.Tool {
 		for _, entry := range page.Entries {
 			entries = append(entries, calendarEntryForTool(entry, zone, false))
 		}
-		return resultJSON(struct {
-			Entries    []calendarToolEntry `json:"entries"`
-			NextCursor string              `json:"next_cursor,omitempty"`
-			Timezone   string              `json:"timezone"`
-			Today      string              `json:"today"`
-		}{Entries: entries, NextCursor: page.NextCursor, Timezone: page.Settings.Timezone, Today: page.Settings.Today})
+		return resultJSON(calendarToolPage{Entries: entries, NextCursor: page.NextCursor, Timezone: page.Settings.Timezone, Today: page.Settings.Today})
 	})
 	get := tool.Func(tool.Definition{
-		Name: calendarGetToolName, Description: prompts.MustRender("calendar-get-tool", nil),
+		Name: calendarGetToolName, OutputSchema: tool.ResultSchema[calendarToolEntry](), Description: prompts.MustRender("calendar-get-tool", nil),
 		Effects: []tool.Effect{tool.EffectRead}, ParallelSafe: true,
 	}, func(ctx context.Context, in calendarToolRef) (tool.Result, error) {
 		entry, err := s.Calendar.Get(ctx, account, in.ID)
@@ -184,8 +196,6 @@ func (s *Service) calendarReadTools(account string) []tool.Tool {
 	return []tool.Tool{list, get}
 }
 
-type calendarOperationKey struct{}
-
 type calendarMutationCall struct {
 	operationID string
 }
@@ -197,20 +207,16 @@ func calendarMutationOperation(turn, callID string) string {
 func calendarMutationTool[Input any](j job, name, description string, effect tool.Effect,
 	mutate func(context.Context, calendarMutationCall, Input) (calendar.Mutation, error),
 ) tool.Tool {
-	base := tool.Func(tool.Definition{
-		Name: name, Description: description, Effects: []tool.Effect{effect},
-	}, func(ctx context.Context, in Input) (tool.Result, error) {
-		operation, _ := ctx.Value(calendarOperationKey{}).(calendarMutationCall)
-		result, err := mutate(ctx, operation, in)
-		return calendarToolResult(calendarToolMutation(result), err)
-	})
-	return callTool{Tool: base, invoke: func(ctx context.Context, call model.ToolCall) (tool.Result, error) {
+	return tool.FuncWithCall(tool.Definition{
+		Name: name, OutputSchema: tool.ResultSchema[calendarToolMutation](), Description: description, Effects: []tool.Effect{effect},
+	}, func(ctx context.Context, in Input, call model.ToolCall) (tool.Result, error) {
 		if call.ID == "" || j.turn == "" {
 			return tool.ErrorResult("Calendar mutations require a live tool call."), nil
 		}
 		operation := calendarMutationCall{operationID: calendarMutationOperation(j.turn, call.ID)}
-		return base.Run(context.WithValue(ctx, calendarOperationKey{}, operation), call)
-	}}
+		result, err := mutate(ctx, operation, in)
+		return calendarToolResult(calendarToolMutation(result), err)
+	})
 }
 
 func (s *Service) calendarWriteTools(j job) []tool.Tool {

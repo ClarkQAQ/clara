@@ -28,7 +28,7 @@ func (c *Conversation) LatestUserMessage(ctx context.Context) (appwire.MessagePo
 
 func (c *Conversation) messageRead() tool.Tool {
 	return tool.Func(tool.Definition{
-		Name: "message_read", Description: "Read a saved visible message. Pass a message_search hit (sessionId, turnId, sequence and Unicode offset) as anchor. Use offset 0 for the start. Follow continue or earlier for more text, previous or next for adjacent messages in the same branch. Check coverage and unavailable attachments before quoting.",
+		Name: "message_read", OutputSchema: tool.ResultSchema[appwire.MessagePage](), Description: "Read a saved visible message. Copy sessionId, turnId, sequence and Unicode offset from a message_search hit into anchor. Use offset 0 for the start. Follow continue or earlier for more text, previous or next for adjacent messages in the same branch. Check coverage and unavailable attachments before quoting.",
 		Effects: []tool.Effect{tool.EffectRead}, ParallelSafe: true,
 	}, func(ctx context.Context, query appwire.MessageQuery) (tool.Result, error) {
 		page, err := c.ReadMessages(ctx, query)
@@ -41,7 +41,7 @@ func (c *Conversation) messageRead() tool.Tool {
 
 func (c *Conversation) messageSearch() tool.Tool {
 	return tool.Func(tool.Definition{
-		Name: "message_search", Description: "Search visible conversation text literally, case sensitive. Scope current or project. Follow next with cursor for more turns. Set occurrences=true and pass nextOccurrence as after to find all matches within turns. Use message_read to check originals and subsequent corrections. incompleteHistory means older text may be missing.",
+		Name: "message_search", OutputSchema: tool.ResultSchema[appwire.SearchPage](), Description: "Search visible conversation text literally, case sensitive. Page by turn with cursor or by occurrence with after. Use message_read to check originals and subsequent corrections. incompleteHistory means older text may be missing.",
 		Effects: []tool.Effect{tool.EffectRead}, ParallelSafe: true,
 	}, func(ctx context.Context, query appwire.SearchQuery) (tool.Result, error) {
 		page, err := c.Search(ctx, query)

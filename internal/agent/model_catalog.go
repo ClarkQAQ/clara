@@ -34,12 +34,12 @@ type modelCatalogPage struct {
 
 func (s *Service) listModelsTool(account string) tool.Tool {
 	return tool.Func(tool.Definition{
-		Name:        "list_models",
+		Name: "list_models", OutputSchema: tool.ResultSchema[modelCatalogPage](),
 		Description: "List this account's available models and reasoning levels. Use alias as model and level as reasoning in tools.clara__subagent__spawn. Pass next_cursor as cursor for the next page.",
 		Effects:     []tool.Effect{tool.EffectRead}, ParallelSafe: true,
 	}, func(ctx context.Context, in struct {
-		Limit  int    `json:"limit,omitempty" jsonschema:"Models per page. Defaults to 10 and caps at 30."`
-		Cursor string `json:"cursor,omitempty" jsonschema:"The next_cursor from a previous page. Omit for the first page."`
+		Limit  int    `json:"limit,omitempty" description:"Models per page. Defaults to 10 and caps at 30."`
+		Cursor string `json:"cursor,omitempty" description:"The next_cursor from a previous page. Omit for the first page."`
 	}) (tool.Result, error) {
 		var after string
 		if in.Cursor != "" {

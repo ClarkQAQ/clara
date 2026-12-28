@@ -38,7 +38,7 @@ function toolInfo(entry: TaskEntry) {
     : name === 'pdf_read' ? 'pdf'
     : name === 'speech_recognize' ? 'asr'
     : name === 'speech_generate' ? 'speech'
-    : ['read','list','stat','image_view','pdf_info','pdf_page'].includes(name) ? 'read'
+    : ['read','list','stat','view','pdf_info','pdf_page'].includes(name) ? 'read'
     : ['grep','glob','search'].includes(name) ? 'search'
     : name.startsWith('web_') ? 'web' : 'tool'
   const named = !!actionName(name)

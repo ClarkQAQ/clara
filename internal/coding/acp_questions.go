@@ -128,6 +128,9 @@ func (a acpQuestions) replay(ctx context.Context, history []model.Message) error
 	}
 	for i, m := range history {
 		if m.Role == model.MessageRoleTool && i > 0 {
+			if err := a.server.ReplayToolImages(ctx, a.sid, history[i-1], m); err != nil {
+				return err
+			}
 			if batch := tool.CollectQuestions(history[i-1 : i+1]); batch != nil {
 				_, open := pending[batch.ID]
 				if err := a.post(ctx, *batch, open); err != nil {
