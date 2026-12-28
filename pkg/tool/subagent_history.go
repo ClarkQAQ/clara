@@ -1,9 +1,12 @@
 package tool
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"slices"
 
 	"clara/pkg/model"
@@ -20,6 +23,38 @@ type savedSubagent struct {
 	Messages  []model.Message      `json:"messages,omitempty"`
 }
 
+// A snapshot travels through the script journal and later parent checkpoints.
+// Compress it once, while it is dirty. Older snapshots contain plain JSON.
+func (state savedSubagent) encode() ([]byte, error) {
+	var body bytes.Buffer
+	writer, err := gzip.NewWriterLevel(&body, gzip.BestSpeed)
+	if err != nil {
+		return nil, err
+	}
+	if err := json.NewEncoder(writer).Encode(state); err != nil {
+		return nil, err
+	}
+	if err := writer.Close(); err != nil {
+		return nil, err
+	}
+	return body.Bytes(), nil
+}
+
+func (state *savedSubagent) decode(raw []byte) error {
+	if bytes.HasPrefix(raw, []byte{0x1f, 0x8b}) {
+		reader, err := gzip.NewReader(bytes.NewReader(raw))
+		if err != nil {
+			return err
+		}
+		defer reader.Close()
+		raw, err = io.ReadAll(reader)
+		if err != nil {
+			return err
+		}
+	}
+	return json.Unmarshal(raw, state)
+}
+
 func (s *TaskScope) CheckpointSubagents() (map[string][]byte, error) {
 	if s == nil {
 		return nil, nil
@@ -33,7 +68,7 @@ func (s *TaskScope) CheckpointSubagents() (map[string][]byte, error) {
 			continue
 		}
 		state := savedSubagent{Info: e.info, Choice: e.info.choice, Reasoning: e.spec.Reasoning, Selectors: e.spec.script.tools, Messages: e.history}
-		raw, err := json.Marshal(state)
+		raw, err := state.encode()
 		if err != nil {
 			return nil, err
 		}
@@ -60,7 +95,7 @@ func (s *TaskScope) RestoreSubagents(snapshots map[string][]byte) error {
 			continue
 		}
 		var state savedSubagent
-		if err := json.Unmarshal(raw, &state); err != nil {
+		if err := state.decode(raw); err != nil {
 			return err
 		}
 		info := state.Info
