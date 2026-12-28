@@ -1,0 +1,872 @@
+package tool
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"math"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"clara/pkg/codemode"
+	"clara/pkg/util/errs"
+	"clara/pkg/util/id"
+	"github.com/dlclark/regexp2/v2"
+)
+
+// TerminalBackend exchanges offset-addressed frames with a machine. Only "open"
+// creates a shell. All later operations attach by terminal ID, even after restart.
+type TerminalBackend func(context.Context, TerminalRequest) (TerminalFrame, error)
+
+type TerminalRequest struct {
+	actor            string
+	follow           bool
+	Op, ID, Cwd, Key string
+	Input            string `json:",omitempty"`
+	Pauses           []int  `json:",omitempty"`
+	Cols, Rows       int
+	Offset           int64
+	State            json.RawMessage `json:",omitempty"`
+}
+
+type TerminalFrame struct {
+	Cwd                                  string          `json:",omitempty"`
+	Output                               []byte          `json:",omitempty"`
+	State                                json.RawMessage `json:",omitempty"`
+	Foreground                           string          `json:",omitempty"`
+	ExitCode                             *int            `json:",omitempty"`
+	Running, Busy, Interrupted, Accepted bool
+	ForegroundUnknown                    bool
+}
+
+type terminalAction struct {
+	IfIdle     bool     `json:"ifIdle,omitempty"`
+	Follow     bool     `json:"follow,omitempty"`
+	Op         string   `json:"op"`
+	Window     any      `json:"window,omitempty"`
+	Name       string   `json:"name,omitempty"`
+	Cwd        string   `json:"cwd,omitempty"`
+	Command    string   `json:"command,omitempty"`
+	Keys       []string `json:"keys,omitempty"`
+	Text       string   `json:"text,omitempty"`
+	Cols       int      `json:"cols,omitempty"`
+	Rows       int      `json:"rows,omitempty"`
+	Offset     *int64   `json:"offset,omitempty"`
+	RequestID  string   `json:"requestId,omitempty"`
+	Wait       string   `json:"wait,omitempty"`
+	Timeout    *float64 `json:"timeout,omitempty"`
+	Match      string   `json:"match,omitempty"`
+	IgnoreCase bool     `json:"ignoreCase,omitempty"`
+	Scrollback int      `json:"scrollback,omitempty"`
+}
+
+type terminalLocation struct {
+	Machine string `json:"machine"`
+	Folder  string `json:"folder"`
+}
+
+func openedLocation(cwd string) terminalLocation {
+	if uri, err := url.Parse(cwd); err == nil && strings.Contains(cwd, "://") {
+		machine := uri.Scheme
+		if uri.Host != "" {
+			machine += "://" + uri.Host
+		}
+		return terminalLocation{Machine: machine, Folder: uri.Path}
+	}
+	return terminalLocation{Machine: "local", Folder: cwd}
+}
+
+type terminalSummary struct {
+	Location          terminalLocation `json:"location"`
+	Number            int              `json:"window"`
+	ID                string           `json:"terminal"`
+	Name              string           `json:"name"`
+	Cwd               string           `json:"cwd"`
+	Opener            string           `json:"opener"`
+	Running           bool             `json:"running"`
+	Status            string           `json:"status"`
+	Cols              int              `json:"cols"`
+	Rows              int              `json:"rows"`
+	Size              int64            `json:"size"`
+	ExitCode          *int             `json:"exitCode,omitempty"`
+	Foreground        string           `json:"foreground,omitempty"`
+	ForegroundUnknown bool             `json:"foregroundUnknown,omitempty"`
+	Unread            bool             `json:"unread"`
+	Error             string           `json:"error,omitempty"`
+}
+
+type terminalAnswer struct {
+	Control string `json:"control,omitempty"`
+	terminalSummary
+	Output     string `json:"output"`
+	Offset     int64  `json:"offset"`
+	NextOffset int64  `json:"nextOffset"`
+	Screen     bool   `json:"screen"`
+	Skipped    int    `json:"skipped"`
+	Waited     string `json:"waited,omitempty"`
+}
+
+type terminalWindow struct {
+	terminalSummary
+	History  []byte
+	Shell    json.RawMessage `json:",omitempty"`
+	Cursor   int64
+	Busy     bool
+	Driver   string
+	seen     map[string]int64
+	io       sync.Mutex
+	screen   terminalScreen
+	watching bool
+}
+
+type terminalReceipt struct {
+	Input    json.RawMessage
+	Terminal string
+	Start    int64
+	Deadline time.Time
+	Accepted bool
+	Result   json.RawMessage `json:",omitempty"`
+	Error    string
+}
+
+type terminalState struct {
+	Windows map[string]*terminalWindow
+	Calls   map[string]*terminalReceipt
+}
+
+// TerminalManager owns a single conversation's windows. UI reads never advance
+// the shared agent cursor. Calls persist their intent before any remote input.
+type TerminalManager struct {
+	mu sync.Mutex
+	terminalState
+	backend TerminalBackend
+	save    func([]byte) error
+	ctx     context.Context
+	cancel  context.CancelFunc
+	pending map[string]chan struct{}
+}
+
+func NewTerminalManager(backend TerminalBackend, save func([]byte) error) *TerminalManager {
+	ctx, cancel := context.WithCancel(context.Background())
+	return &TerminalManager{terminalState: terminalState{Windows: map[string]*terminalWindow{}, Calls: map[string]*terminalReceipt{}}, backend: backend, save: save, ctx: ctx, cancel: cancel, pending: map[string]chan struct{}{}}
+}
+
+// TerminalListing identifies a hosted process without retaining input or output.
+type TerminalListing struct {
+	ID, Cwd, Name, Status string
+	Number                int
+}
+
+// NewHostedTerminalManager checkpoints a separate directory of hosted processes
+// in the same transaction as their session state.
+func NewHostedTerminalManager(backend TerminalBackend, save func([]byte, map[string]TerminalListing) error) *TerminalManager {
+	m := NewTerminalManager(backend, nil)
+	m.save = func(data []byte) error {
+		list := make(map[string]TerminalListing, len(m.Windows))
+		for id, w := range m.Windows {
+			list[id] = TerminalListing{ID: id, Cwd: w.Cwd, Name: w.Name, Status: w.Status, Number: w.Number}
+		}
+		return save(data, list)
+	}
+	return m
+}
+
+func (m *TerminalManager) Restore(data []byte) error {
+	if len(data) == 0 {
+		return nil
+	}
+	var state terminalState
+	if err := json.Unmarshal(data, &state); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if len(m.Windows) != 0 || len(m.pending) != 0 {
+		return errs.ErrConflict
+	}
+	if state.Windows != nil {
+		m.Windows = state.Windows
+	}
+	if state.Calls != nil {
+		m.Calls = state.Calls
+	}
+	for _, w := range m.Windows {
+		if w.Location.Machine == "" {
+			w.Location = openedLocation(w.Cwd)
+		}
+		if w.Status == "opening" {
+			w.Status = "reconnecting"
+		}
+		w.Driver = ""
+		w.seen = map[string]int64{}
+	}
+	return nil
+}
+
+func (m *TerminalManager) checkpoint() error {
+	if m.save == nil {
+		return nil
+	}
+	data, err := json.Marshal(m.terminalState)
+	if err != nil {
+		return err
+	}
+	return m.save(data)
+}
+
+// Close releases the host's connection. Hosted processes survive a client close.
+func (m *TerminalManager) Close() error {
+	m.cancel()
+	m.mu.Lock()
+	windows := slices.Collect(maps.Values(m.Windows))
+	m.mu.Unlock()
+	var err error
+	for _, w := range windows {
+		err = errors.Join(err, m.exchange(context.Background(), w, TerminalRequest{Op: "detach"}))
+	}
+	return err
+}
+
+// Forget releases local resources after the session was removed. Persistent
+// hosts are stopped separately using their saved routing information.
+func (m *TerminalManager) Forget() error {
+	m.mu.Lock()
+	m.save = nil
+	m.mu.Unlock()
+	return m.Close()
+}
+
+// Destroy closes every window, including the ones whose shells have ended.
+func (m *TerminalManager) Destroy(ctx context.Context) error {
+	m.cancel()
+	m.mu.Lock()
+	windows := slices.Collect(maps.Values(m.Windows))
+	m.mu.Unlock()
+	var err error
+	for _, w := range windows {
+		err = errors.Join(err, m.exchange(ctx, w, TerminalRequest{Op: "close"}))
+	}
+	return err
+}
+
+func (m *TerminalManager) lookup(window any) *terminalWindow {
+	ref := fmt.Sprint(window)
+	if w := m.Windows[ref]; w != nil {
+		return w
+	}
+	if _, named := window.(string); named {
+		for _, w := range m.Windows {
+			if ref != "" && w.Name == ref {
+				return w
+			}
+		}
+	}
+	for _, w := range m.Windows {
+		if strconv.Itoa(w.Number) == ref {
+			return w
+		}
+	}
+	return nil
+}
+
+var ErrTerminalNameExists = errs.New(errs.CodeConflict, "terminal window name already exists")
+
+func (m *TerminalManager) nameTaken(name string) bool {
+	w := m.lookup(name)
+	return name != "" && w != nil && (w.Name == name || w.ID == name)
+}
+
+func (m *TerminalManager) create(a terminalAction, person bool) (*terminalWindow, error) {
+	if m.nameTaken(a.Name) {
+		return nil, ErrTerminalNameExists
+	}
+	n := 1
+	for m.lookup(n) != nil {
+		n++
+	}
+	if a.Cols == 0 {
+		a.Cols = 120
+	}
+	if a.Rows == 0 {
+		a.Rows = 40
+	}
+	opener := "agent"
+	if person {
+		opener = "person"
+	}
+	w := &terminalWindow{terminalSummary: terminalSummary{Location: openedLocation(a.Cwd), Number: n, ID: id.New("term"), Name: a.Name, Cwd: a.Cwd, Opener: opener, Cols: a.Cols, Rows: a.Rows, Running: true, Status: "opening"}, seen: map[string]int64{}}
+	m.Windows[w.ID] = w
+	return w, nil
+}
+
+// A rename changes only session metadata. Save it and its replay result together.
+func (m *TerminalManager) renameLocked(w *terminalWindow, a terminalAction, actor, key string, receipt *terminalReceipt) ([]byte, error) {
+	name := strings.TrimSpace(a.Name)
+	if name != w.Name && m.nameTaken(name) {
+		return nil, ErrTerminalNameExists
+	}
+	answer := w.answer(actor, a, w.position(actor), "")
+	answer.Name = name
+	body, err := json.Marshal(answer)
+	if err != nil || name == w.Name && key == "" {
+		return body, err
+	}
+	if key != "" {
+		receipt.Result = slices.Clone(body)
+		m.Calls[key] = receipt
+	}
+	previous := w.Name
+	w.Name = name
+	if err := m.checkpoint(); err != nil {
+		w.Name = previous
+		delete(m.Calls, key)
+		return nil, err
+	}
+	return body, nil
+}
+
+func (m *TerminalManager) exchange(ctx context.Context, w *terminalWindow, r TerminalRequest) error {
+	w.io.Lock()
+	defer w.io.Unlock()
+	return m.exchangeLocked(ctx, w, r)
+}
+
+func (m *TerminalManager) exchangeLocked(ctx context.Context, w *terminalWindow, r TerminalRequest) error {
+	m.mu.Lock()
+	if m.Windows[w.ID] != w {
+		m.mu.Unlock()
+		return errs.ErrNotFound
+	}
+	if m.ctx.Err() != nil && r.Op != "close" && r.Op != "detach" {
+		m.mu.Unlock()
+		return context.Canceled
+	}
+	if r.Op == "resize" && w.Driver != "" && w.Driver != r.actor {
+		m.mu.Unlock()
+		if r.follow {
+			return nil
+		}
+		return errors.New("another viewer controls the terminal size")
+	}
+	if !w.Running && r.Op == "send" {
+		m.mu.Unlock()
+		return errors.New("terminal has exited")
+	}
+	if (!w.Running || w.Status == "opening") && r.Op == "read" {
+		m.mu.Unlock()
+		return nil
+	}
+	r.ID, r.Cwd, r.Offset, r.State = w.ID, w.Cwd, w.Size, w.Shell
+	if r.Cols == 0 {
+		r.Cols, r.Rows = w.Cols, w.Rows
+	}
+	m.mu.Unlock()
+	frame, err := m.backend(ctx, r)
+	m.mu.Lock()
+	if frame.Cwd != "" {
+		w.Cwd = frame.Cwd
+		if r.Op == "open" {
+			w.Location = openedLocation(frame.Cwd)
+		}
+	}
+	if err != nil {
+		if r.Op == "open" && !frame.Accepted && !errors.Is(err, codemode.ErrUncertain) && ctx.Err() == nil {
+			delete(m.Windows, w.ID)
+		} else if w.Running && (ctx.Err() == nil || r.Op == "open") && !errs.IsCode(err, errs.CodeForbidden) && !errs.IsCode(err, errs.CodeUnauthorized) {
+			changed := w.Status != "reconnecting" || w.Error != err.Error()
+			w.Status, w.Error = "reconnecting", err.Error()
+			if r.Op == "read" {
+				err = nil
+				if changed {
+					err = m.checkpoint()
+				}
+				m.mu.Unlock()
+				return err
+			}
+		}
+		err = errors.Join(err, m.checkpoint())
+		m.mu.Unlock()
+		return err
+	}
+	if r.Op == "close" {
+		w.Status, w.Running, w.Foreground, w.ForegroundUnknown = "closed", false, "", false
+		delete(m.Windows, w.ID)
+		if receipt := m.Calls[r.Key]; receipt != nil {
+			receipt.Result = closedTerminal(w)
+		}
+		err = m.checkpoint()
+		m.mu.Unlock()
+		return err
+	}
+	if r.Op == "detach" && frame.State == nil {
+		m.mu.Unlock()
+		return nil
+	}
+	if r.actor != "" && (r.Op == "open" || r.Op == "send" || r.Op == "resize") {
+		w.Driver = r.actor
+	}
+	status := "running"
+	if !frame.Running {
+		status = "exited"
+	}
+	if frame.Interrupted {
+		status = "interrupted"
+	}
+	changed := len(frame.Output) > 0 || w.Status != status || frame.Busy != w.Busy || frame.Foreground != w.Foreground || frame.ForegroundUnknown != w.ForegroundUnknown || !bytes.Equal(frame.State, w.Shell) || w.Cols != r.Cols || w.Rows != r.Rows
+	w.Running, w.Busy, w.ExitCode, w.Status, w.Error = frame.Running, frame.Busy, frame.ExitCode, status, ""
+	w.Foreground = frame.Foreground
+	w.ForegroundUnknown = frame.ForegroundUnknown
+	w.Cols, w.Rows = r.Cols, r.Rows
+	w.Shell = frame.State
+	w.History = append(w.History, frame.Output...)
+	w.Size = int64(len(w.History))
+	if r.Key != "" && frame.Accepted {
+		if receipt := m.Calls[r.Key]; receipt != nil && !receipt.Accepted {
+			receipt.Accepted = true
+			changed = true
+		}
+	}
+	if changed {
+		err = m.checkpoint()
+	}
+	if frame.Busy && !w.watching && m.ctx.Err() == nil {
+		w.watching = true
+		go m.watch(w)
+	}
+	m.mu.Unlock()
+	return err
+}
+
+// A virtual command can finish with no viewer attached. Persist that boundary
+// independently of browser polling, including output written while it runs.
+func (m *TerminalManager) watch(w *terminalWindow) {
+	tick := time.NewTicker(50 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		select {
+		case <-m.ctx.Done():
+			return
+		case <-tick.C:
+		}
+		err := m.exchange(m.ctx, w, TerminalRequest{Op: "read"})
+		m.mu.Lock()
+		if err != nil || !w.Busy {
+			w.watching = false
+			m.mu.Unlock()
+			return
+		}
+		m.mu.Unlock()
+	}
+}
+
+// RunningWindows reports the most recently observed count without polling the backend.
+func (m *TerminalManager) RunningWindows() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	count := 0
+	for _, window := range m.Windows {
+		if window.Running {
+			count++
+		}
+	}
+	return count
+}
+
+func (m *TerminalManager) list(ctx context.Context, actor string) ([]byte, error) {
+	m.mu.Lock()
+	windows := slices.Collect(maps.Values(m.Windows))
+	m.mu.Unlock()
+	out := make([]terminalSummary, 0, len(windows))
+	for _, w := range windows {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if err := m.exchange(ctx, w, TerminalRequest{Op: "read"}); err != nil && !errors.Is(err, errs.ErrNotFound) {
+			return nil, err
+		}
+		m.mu.Lock()
+		if m.Windows[w.ID] == w {
+			summary := w.terminalSummary
+			summary.Unread = w.position(actor) < w.Size
+			out = append(out, summary)
+		}
+		m.mu.Unlock()
+	}
+	slices.SortFunc(out, func(a, b terminalSummary) int { return a.Number - b.Number })
+	return json.Marshal(map[string]any{"windows": out})
+}
+
+func (w *terminalWindow) position(actor string) int64 {
+	if actor == "" {
+		return w.Cursor
+	}
+	return w.seen[actor]
+}
+
+// Action accepts the same JSON operations from Web, TUI, CLI and ACP clients.
+// Actor identifies the viewing tab. An empty actor is reserved for Tools.
+func (m *TerminalManager) Action(ctx context.Context, actor string, readOnly bool, input []byte) ([]byte, error) {
+	var a terminalAction
+	if err := json.Unmarshal(input, &a); err != nil {
+		return nil, err
+	}
+	if actor == "" {
+		actor = "person"
+	}
+	if readOnly && a.Op != "list" && a.Op != "capture" && a.Op != "read" {
+		return nil, errs.New(errs.CodeForbidden, "terminal is read-only")
+	}
+	return m.action(ctx, actor, a)
+}
+
+func (m *TerminalManager) action(ctx context.Context, actor string, a terminalAction) ([]byte, error) {
+	if m.ctx.Err() != nil {
+		return nil, errs.ErrConflict
+	}
+	switch a.Op {
+	case "list":
+		return m.list(ctx, actor)
+	case "release":
+		m.mu.Lock()
+		if w := m.lookup(a.Window); w != nil && w.Driver == actor {
+			w.Driver = ""
+		}
+		m.mu.Unlock()
+		return []byte("{}"), nil
+	case "open", "restart", "read", "send", "capture", "close", "resize", "rename":
+	default:
+		return nil, errors.New("unknown terminal operation")
+	}
+	if a.Rows < 0 || a.Cols < 0 || a.Rows > math.MaxInt16 || a.Cols > math.MaxInt16 || (a.Rows == 0) != (a.Cols == 0) || a.Op == "resize" && a.Rows == 0 {
+		return nil, errors.New("terminal size requires positive 16-bit rows and columns")
+	}
+	if a.Scrollback < 0 || a.Offset != nil && *a.Offset < 0 {
+		return nil, errors.New("negative terminal position")
+	}
+	wait, err := newTerminalWait(a)
+	if err != nil {
+		return nil, err
+	}
+	key := ""
+	args, _ := json.Marshal(a)
+	if a.RequestID != "" {
+		key = actor + "\x00" + a.RequestID
+		for {
+			m.mu.Lock()
+			if done := m.pending[key]; done != nil {
+				m.mu.Unlock()
+				select {
+				case <-ctx.Done():
+					return nil, ctx.Err()
+				case <-done:
+					continue
+				}
+			}
+			m.pending[key] = make(chan struct{})
+			m.mu.Unlock()
+			break
+		}
+		defer func() { m.mu.Lock(); close(m.pending[key]); delete(m.pending, key); m.mu.Unlock() }()
+	}
+	m.mu.Lock()
+	receipt := m.Calls[key]
+	resume := receipt != nil
+	var w *terminalWindow
+	if resume {
+		if !bytes.Equal(receipt.Input, args) {
+			m.mu.Unlock()
+			return nil, errors.New("terminal request ID reused with different arguments")
+		}
+		if receipt.Error != "" {
+			m.mu.Unlock()
+			return nil, errors.New(receipt.Error)
+		}
+		if receipt.Result != nil {
+			m.mu.Unlock()
+			return slices.Clone(receipt.Result), nil
+		}
+		w = m.Windows[receipt.Terminal]
+		wait.deadline = receipt.Deadline
+	} else {
+		w = m.lookup(a.Window)
+		if a.Op == "restart" {
+			if w == nil || w.Running {
+				m.mu.Unlock()
+				return nil, errors.New("only an ended window can restart")
+			}
+			a.Name, a.Cwd, a.Cols, a.Rows = w.Name, w.Cwd, w.Cols, w.Rows
+			m.mu.Unlock()
+			if err := m.exchange(ctx, w, TerminalRequest{Op: "close"}); err != nil {
+				return nil, err
+			}
+			m.mu.Lock()
+		}
+		if a.Op == "open" || a.Op == "restart" {
+			w, err = m.create(a, actor != "")
+			if err != nil {
+				m.mu.Unlock()
+				return nil, err
+			}
+		}
+		if w != nil {
+			receipt = &terminalReceipt{Input: args, Terminal: w.ID, Start: w.position(actor), Deadline: wait.deadline}
+			if a.Op == "rename" {
+				defer m.mu.Unlock()
+				if err := ctx.Err(); err != nil {
+					return nil, err
+				}
+				return m.renameLocked(w, a, actor, key, receipt)
+			}
+			if a.Offset != nil {
+				receipt.Start = *a.Offset
+			}
+			if key != "" {
+				m.Calls[key] = receipt
+			}
+			if key != "" || a.Op == "open" || a.Op == "restart" {
+				if err = m.checkpoint(); err != nil {
+					delete(m.Calls, key)
+					if w.Status == "opening" {
+						delete(m.Windows, w.ID)
+					}
+					m.mu.Unlock()
+					return nil, err
+				}
+			}
+		}
+	}
+	if w == nil {
+		m.mu.Unlock()
+		return nil, errs.ErrNotFound
+	}
+	request := TerminalRequest{Op: a.Op, Key: key, actor: actor, follow: a.Follow}
+	if a.Op == "resize" || a.Op == "send" || a.Op == "open" || a.Op == "restart" {
+		request.Cols, request.Rows = a.Cols, a.Rows
+	}
+	switch a.Op {
+	case "open", "restart":
+		request.Op = "open"
+		if a.Command != "" {
+			request.Input = a.Command + "\r"
+		}
+	case "send":
+		request.Input, request.Pauses = terminalKeys(a.Text, a.Keys, w.applicationCursor())
+	case "capture":
+		request.Op, request.Input = "read", ""
+	}
+	if resume && a.Op != "close" {
+		request.Op, request.Input = "read", ""
+		request.Cols, request.Rows, request.Pauses = 0, 0, nil
+	}
+	m.mu.Unlock()
+	result, err := m.perform(ctx, actor, w, a, request, wait, receipt, resume)
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	if m.ctx.Err() != nil || errors.Is(err, codemode.ErrUncertain) {
+		return result, err
+	}
+	if key != "" && err != nil {
+		m.mu.Lock()
+		if receipt.Result == nil {
+			receipt.Error = err.Error()
+		}
+		saveErr := m.checkpoint()
+		m.mu.Unlock()
+		err = errors.Join(err, saveErr)
+	}
+	return result, err
+}
+
+func closedTerminal(w *terminalWindow) json.RawMessage {
+	data, _ := json.Marshal(map[string]any{"window": w.Number, "terminal": w.ID})
+	return data
+}
+
+func (m *TerminalManager) perform(ctx context.Context, actor string, w *terminalWindow, a terminalAction, r TerminalRequest, wait terminalWait, receipt *terminalReceipt, resume bool) ([]byte, error) {
+	if r.Op == "close" {
+		// Check at the time of the click, serialized with input to this window.
+		w.io.Lock()
+		defer w.io.Unlock()
+		if a.IfIdle {
+			if err := m.exchangeLocked(ctx, w, TerminalRequest{Op: "read"}); err != nil {
+				return nil, err
+			}
+			m.mu.Lock()
+			if w.Running && (w.Foreground != "" || w.ForegroundUnknown || w.Status == "reconnecting") {
+				body, err := json.Marshal(struct {
+					terminalSummary
+					Busy bool `json:"busy"`
+				}{w.terminalSummary, true})
+				if err == nil && r.Key != "" {
+					receipt.Result = slices.Clone(body)
+					err = m.checkpoint()
+				}
+				m.mu.Unlock()
+				return body, err
+			}
+			m.mu.Unlock()
+		}
+		if err := m.exchangeLocked(ctx, w, r); err != nil {
+			return nil, err
+		}
+		return closedTerminal(w), nil
+	}
+	start := receipt.Start
+	lastChange := time.Now()
+	var lastSize int64 = -1
+	for {
+		err := m.exchange(ctx, w, r)
+		m.mu.Lock()
+		closedDuringRead := r.Op == "read" && w.Status == "closed" && errors.Is(err, errs.ErrNotFound)
+		if err != nil && !closedDuringRead {
+			m.mu.Unlock()
+			return nil, err
+		}
+		pending := resume && (a.Op == "send" || a.Op == "open" || a.Op == "restart") && !receipt.Accepted && w.Status != "interrupted"
+		if pending {
+			if w.Status != "reconnecting" || time.Now().After(wait.deadline) {
+				m.mu.Unlock()
+				return nil, fmt.Errorf("%w: terminal input interrupted before acknowledgement, not repeated", codemode.ErrUncertain)
+			}
+		}
+		if r.Op == "open" || r.Op == "send" {
+			wait.deadline = time.Now().Add(wait.duration)
+			receipt.Deadline = wait.deadline
+		}
+		if start > w.Size {
+			m.mu.Unlock()
+			return nil, errors.New("terminal output offset exceeds its current size")
+		}
+		matched := false
+		if lastSize != w.Size {
+			lastChange = time.Now()
+			lastSize = w.Size
+			if wait.pattern != nil {
+				// History is append-only. A slow expression must not hold up input or
+				// another window, and unchanged output only needs to be tested once.
+				data := w.History[start:]
+				m.mu.Unlock()
+				wait.pattern.MatchTimeout = max(time.Millisecond, time.Until(wait.deadline))
+				matched, err = wait.pattern.MatchString(terminalPlain(data))
+				if err != nil && time.Now().Before(wait.deadline) {
+					return nil, err
+				}
+				if err := ctx.Err(); err != nil {
+					return nil, err
+				}
+				m.mu.Lock()
+			}
+		}
+		waited, done := wait.check(w, matched, lastChange)
+		if done && !pending {
+			answer := w.answer(actor, a, start, waited)
+			if a.Op != "capture" && a.Op != "resize" {
+				if actor == "" && a.Offset == nil {
+					w.Cursor = max(w.Cursor, answer.NextOffset)
+				}
+				if actor != "" {
+					w.seen[actor] = max(w.seen[actor], answer.NextOffset)
+				}
+			}
+			body, err := json.Marshal(answer)
+			if err == nil && r.Key != "" {
+				receipt.Result = slices.Clone(body)
+				err = m.checkpoint()
+			}
+			m.mu.Unlock()
+			return body, err
+		}
+		m.mu.Unlock()
+		r.Op, r.Input, r.Pauses = "read", "", nil
+		r.Rows, r.Cols = 0, 0
+		select {
+		case <-m.ctx.Done():
+			return nil, context.Canceled
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(min(40*time.Millisecond, time.Until(wait.deadline))):
+		}
+	}
+}
+
+type terminalWait struct {
+	mode     string
+	pattern  *regexp2.Regexp
+	deadline time.Time
+	duration time.Duration
+}
+
+func newTerminalWait(a terminalAction) (terminalWait, error) {
+	wait := terminalWait{mode: a.Wait}
+	timeout := 10.0
+	if a.Op == "send" {
+		timeout = 5
+	}
+	if a.Timeout != nil {
+		timeout = *a.Timeout
+	}
+	if timeout < 0 || timeout > float64(math.MaxInt64)/float64(time.Second) {
+		return wait, errors.New("invalid terminal timeout in seconds")
+	}
+	wait.duration = time.Duration(timeout * float64(time.Second))
+	wait.deadline = time.Now().Add(wait.duration)
+	if a.Match != "" {
+		pattern := strings.TrimPrefix(a.Match, "(?i)")
+		if pattern == "" {
+			return wait, errors.New("empty match pattern")
+		}
+		flags := regexp2.ECMAScript | regexp2.Multiline
+		if a.IgnoreCase || pattern != a.Match {
+			flags |= regexp2.IgnoreCase
+		}
+		var err error
+		wait.mode = "match"
+		wait.pattern, err = regexp2.Compile(pattern, flags)
+		return wait, err
+	}
+	if wait.mode == "" {
+		wait.mode = "none"
+		if a.Op == "open" || a.Op == "send" {
+			wait.mode = "quiet"
+		}
+	}
+	switch wait.mode {
+	case "quiet", "exit", "none":
+		return wait, nil
+	default:
+		return wait, errors.New("wait must be quiet, exit or none")
+	}
+}
+
+func (wait terminalWait) check(w *terminalWindow, matched bool, lastChange time.Time) (string, bool) {
+	if w.Status == "interrupted" {
+		return "interrupted", true
+	}
+	if wait.mode == "none" {
+		return "", true
+	}
+	if matched {
+		return "match", true
+	}
+	if w.Status == "closed" {
+		return "closed", true
+	}
+	if !w.Running {
+		return "exit", true
+	}
+	if wait.mode == "quiet" && w.Status != "reconnecting" && time.Since(lastChange) >= 500*time.Millisecond {
+		return "quiet", true
+	}
+	if !time.Now().Before(wait.deadline) {
+		return "timeout", true
+	}
+	return "", false
+}

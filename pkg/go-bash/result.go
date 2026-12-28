@@ -14,6 +14,8 @@ type ExecResult struct {
 // (Phase 13).
 type BashExecResult struct {
 	ExecResult
+	Cwd      string
+	Exited   bool
 	Env      map[string]string
 	Metadata map[string]any
 }

@@ -95,6 +95,8 @@ type BashOptions struct {
 // ExecOptions configures a single Exec call. Per-call settings override
 // the per-Bash defaults.
 type ExecOptions struct {
+	// ShellState is shared only by consecutive commands in a single live shell.
+	ShellState *ShellState
 	// Env is merged into a fresh copy of the constructor environment.
 	Env map[string]string
 	// ReplaceEnv starts with only Env instead of the constructor environment.

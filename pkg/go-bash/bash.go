@@ -618,7 +618,13 @@ func (b *Bash) execLocked(ctx context.Context, script string, opts ExecOptions) 
 	}
 	runnerRef = runner
 
+	if opts.ShellState != nil {
+		opts.ShellState.apply(runner)
+	}
 	runErr := runner.Run(execCtx, file)
+	if opts.ShellState != nil && execCtx.Err() == nil {
+		opts.ShellState.variables, opts.ShellState.functions = runner.Vars, runner.Funcs
+	}
 
 	if captureOut {
 		result.Stdout = outBuf.String()
@@ -626,6 +632,7 @@ func (b *Bash) execLocked(ctx context.Context, script string, opts ExecOptions) 
 	if captureErr {
 		result.Stderr = errBuf.String()
 	}
+	result.Cwd, result.Exited = runner.Dir, runner.Exited()
 	result.Env = exportedEnv(runner)
 	if pluginMetadata != nil {
 		result.Metadata = pluginMetadata

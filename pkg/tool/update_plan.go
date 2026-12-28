@@ -161,7 +161,7 @@ func GetPlan(store PlanStore) Tool {
 func PlanExploration(ctx context.Context, info model.ToolInfo, call model.ToolCall) error {
 	switch info.Effect {
 	case EffectExecute:
-		if info.Name == "exec_command" || info.Name == "write_stdin" {
+		if TerminalTool(info.Name) || info.Name == "bash" {
 			return ctx.Err()
 		}
 	case EffectState:
