@@ -29,6 +29,10 @@ With version 1, advertise `dev.claracode/pendingSummary: true` to receive `_meta
 
 `session/list` returns up to 100 sessions per page with a target of 512 KiB of encoded entries. `_dev.claracode/session/history` returns up to 20 turns with a target of 2 MiB of stored transcripts. Both methods return an oversized first item on its own to advance the cursor. Follow the cursor to retrieve the remaining items.
 
+## Git changes
+
+Call `_dev.claracode/git/diff` with the absolute `cwd`, a `kind` of `staged`, `unstaged` or `untracked`, and an initial `offset` of zero. Append each response's `text` and pass `next` as the next byte offset for the same section until it returns `-1`. Pages use the [same previews as the terminal](usage.md#files-and-git) with no cumulative offset limit. Each request reads the current worktree. Restart at zero if the changes move between pages.
+
 ## Image input
 
 Send standard `image` blocks with `mimeType` and Base64 `data` in `session/prompt`. The agent applies [image budgets](usage.md#image-budgets-and-recovery) to the decoded source bytes per image and the combined normalized bytes per prompt. Malformed Base64 or an exceeded budget returns invalid params (`-32602`) for that request. The connection remains usable.

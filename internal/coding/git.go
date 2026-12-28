@@ -50,7 +50,7 @@ type gitIgnore struct {
 	rules []gitignore.Pattern
 }
 
-func readGitIgnore(repo *git.Repository, root *os.Root) (gitIgnore, error) {
+func readGitIgnore(ctx context.Context, repo *git.Repository, root *os.Root) (gitIgnore, error) {
 	ignore := gitIgnore{root: root}
 	global, err := config.LoadConfig(config.GlobalScope)
 	if err != nil {
@@ -87,18 +87,18 @@ func readGitIgnore(repo *git.Repository, root *os.Root) (gitIgnore, error) {
 			excludes = filepath.Join(root.Name(), excludes)
 		}
 		file, err := os.Open(excludes)
-		ignore.rules, err = appendIgnoreRules(nil, nil, file, err)
+		ignore.rules, err = appendIgnoreRules(ctx, nil, nil, file, err)
 		if err != nil {
 			return ignore, err
 		}
 	}
 	dotGit := repo.Storer.(*filesystem.Storage).Filesystem()
 	file, err := dotGit.Open("info/exclude")
-	ignore.rules, err = appendIgnoreRules(ignore.rules, nil, file, err)
+	ignore.rules, err = appendIgnoreRules(ctx, ignore.rules, nil, file, err)
 	return ignore, err
 }
 
-func appendIgnoreRules(rules []gitignore.Pattern, dir []string, file io.ReadCloser, err error) ([]gitignore.Pattern, error) {
+func appendIgnoreRules(ctx context.Context, rules []gitignore.Pattern, dir []string, file io.ReadCloser, err error) ([]gitignore.Pattern, error) {
 	if errors.Is(err, fs.ErrNotExist) {
 		return rules, nil
 	}
@@ -108,19 +108,19 @@ func appendIgnoreRules(rules []gitignore.Pattern, dir []string, file io.ReadClos
 	defer file.Close()
 	scanner := bufio.NewScanner(file)
 	for scanner.Scan() {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		line := scanner.Text()
 		if strings.HasPrefix(line, "#") || strings.TrimSpace(line) == "" {
 			continue
-		}
-		if len(rules) >= 20000 {
-			return nil, errors.New("git ignore rules exceeded 20000 patterns")
 		}
 		rules = append(rules, gitignore.ParsePattern(line, dir))
 	}
 	return rules, scanner.Err()
 }
 
-func (g gitIgnore) inDirectory(name string, rules []gitignore.Pattern) ([]gitignore.Pattern, error) {
+func (g gitIgnore) inDirectory(ctx context.Context, name string, rules []gitignore.Pattern) ([]gitignore.Pattern, error) {
 	filename := filepath.FromSlash(path.Join(name, ".gitignore"))
 	info, err := g.root.Lstat(filename)
 	if errors.Is(err, fs.ErrNotExist) || (err == nil && !info.Mode().IsRegular()) {
@@ -134,7 +134,7 @@ func (g gitIgnore) inDirectory(name string, rules []gitignore.Pattern) ([]gitign
 		dir = strings.Split(name, "/")
 	}
 	file, err := g.root.Open(filename)
-	return appendIgnoreRules(rules[:len(rules):len(rules)], dir, file, err)
+	return appendIgnoreRules(ctx, rules[:len(rules):len(rules)], dir, file, err)
 }
 
 // untracked walks only the requested subtree and prunes ignored directories
@@ -145,7 +145,7 @@ func (g gitIgnore) untracked(ctx context.Context, entries gitIndex, start string
 		dir := "."
 		for _, part := range strings.Split(start, "/") {
 			var err error
-			rules, err = g.inDirectory(dir, rules)
+			rules, err = g.inDirectory(ctx, dir, rules)
 			if err != nil {
 				return false, err
 			}
@@ -156,17 +156,12 @@ func (g gitIgnore) untracked(ctx context.Context, entries gitIndex, start string
 		}
 	}
 	scopes := map[string][]gitignore.Pattern{path.Dir(start): rules}
-	visited := 0
 	err := fs.WalkDir(g.root.FS(), start, func(name string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if err := ctx.Err(); err != nil {
 			return err
-		}
-		visited++
-		if visited > 200000 {
-			return errors.New("git worktree enumeration exceeded 200000 entries; narrow path")
 		}
 		parentRules := scopes[path.Dir(name)]
 		if name != start {
@@ -194,7 +189,7 @@ func (g gitIgnore) untracked(ctx context.Context, entries gitIndex, start string
 				return err
 			}
 		}
-		scopes[name], err = g.inDirectory(name, parentRules)
+		scopes[name], err = g.inDirectory(ctx, name, parentRules)
 		// WalkDir visits siblings in order, so only ancestor scopes are needed.
 		for dir := range scopes {
 			if dir != name && dir != "." && !strings.HasPrefix(name, dir+"/") {

@@ -1,12 +1,12 @@
 package coding
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
-	"strings"
 	"unicode/utf8"
 
 	"clara/pkg/model"
@@ -16,9 +16,9 @@ import (
 func (w Workspace) reviewTool() model.AgentTool {
 	type input struct {
 		Kind   string `json:"kind" enum:"staged,unstaged,untracked"`
-		Offset int    `json:"offset,omitempty" minimum:"0" maximum:"16777216" description:"Byte offset from the previous page of the same kind."`
+		Offset int    `json:"offset,omitempty" minimum:"0" description:"Byte offset from the previous page of the same kind."`
 	}
-	return tool.Func(tool.Definition{Name: "review_changes", OutputSchema: tool.TextSchema(), Description: "Read a page of staged, unstaged or untracked Git changes.", Effects: []tool.Effect{tool.EffectRead}},
+	return tool.Func(tool.Definition{Name: "review_changes", OutputSchema: tool.TextSchema(), Description: "Read staged, unstaged or untracked Git changes. Follow each returned offset with the same kind until no continuation remains.", Effects: []tool.Effect{tool.EffectRead}},
 		func(ctx context.Context, in input) (tool.Result, error) {
 			text, more, err := w.DiffPage(ctx, in.Kind, in.Offset)
 			if err != nil {
@@ -59,8 +59,8 @@ func (w Workspace) DiffPage(ctx context.Context, kind string, offset int) (strin
 	if !w.Git {
 		return "", false, errors.New("/diff requires a Git working tree")
 	}
-	if offset < 0 || offset > 16<<20 {
-		return "", false, errors.New("invalid diff offset: expected 0 to 16777216 bytes")
+	if offset < 0 {
+		return "", false, errors.New("diff offset must be nonnegative")
 	}
 	switch kind {
 	case "staged", "unstaged", "untracked":
@@ -90,7 +90,7 @@ func (w Workspace) DiffPage(ctx context.Context, kind string, offset int) (strin
 				err = unstagedReview(ctx, repo, root, entries, &page)
 			} else {
 				var ignore gitIgnore
-				ignore, err = readGitIgnore(repo, root)
+				ignore, err = readGitIgnore(ctx, repo, root)
 				if err == nil {
 					err = untrackedReview(ctx, ignore, entries, &page)
 				}
@@ -114,10 +114,11 @@ func (w Workspace) DiffPage(ctx context.Context, kind string, offset int) (strin
 }
 
 func untrackedReview(ctx context.Context, ignore gitIgnore, entries gitIndex, out io.Writer) error {
-	size := 0
+	var file bytes.Buffer
 	_, err := ignore.untracked(ctx, entries, ".", func(name string) error {
-		var file strings.Builder
-		fmt.Fprintf(&file, "diff --git a/%s b/%s\nnew file\n", reviewPath(name), reviewPath(name))
+		file.Reset()
+		path := reviewPath(name)
+		fmt.Fprintf(&file, "diff --git a/%s b/%s\nnew file\n", path, path)
 		info, err := ignore.root.Lstat(name)
 		switch {
 		case err != nil:
@@ -129,26 +130,20 @@ func untrackedReview(ctx context.Context, ignore gitIgnore, entries gitIndex, ou
 			switch {
 			case err != nil || len(body) > 128<<10:
 				file.WriteString("[unavailable]\n")
-			case strings.ContainsRune(string(body), 0):
+			case bytes.IndexByte(body, 0) >= 0:
 				file.WriteString("[binary file]\n")
 			default:
-				fmt.Fprintf(&file, "--- /dev/null\n+++ b/%s\n", reviewPath(name))
-				for line := range strings.SplitSeq(strings.TrimSuffix(string(body), "\n"), "\n") {
-					fmt.Fprintf(&file, "+%s\n", line)
+				fmt.Fprintf(&file, "--- /dev/null\n+++ b/%s\n", path)
+				file.Grow(len(body) + 2)
+				for line := range bytes.SplitSeq(bytes.TrimSuffix(body, []byte("\n")), []byte("\n")) {
+					file.WriteByte('+')
+					file.Write(line)
+					file.WriteByte('\n')
 				}
 			}
 		}
-		size += file.Len()
-		if size > 2<<20 {
-			return errUntrackedReviewLimit
-		}
-		_, err = io.WriteString(out, file.String())
+		_, err = out.Write(file.Bytes())
 		return err
 	})
-	if errors.Is(err, errUntrackedReviewLimit) {
-		_, err = io.WriteString(out, "\n[Additional untracked files omitted.]\n")
-	}
 	return err
 }
-
-var errUntrackedReviewLimit = errors.New("untracked review size limit")
