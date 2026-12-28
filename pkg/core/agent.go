@@ -678,6 +678,7 @@ func (a *agent) dispatchTool(ctx context.Context, toolMap map[string]AgentTool, 
 	if raw != nil {
 		*raw = toolResult
 	}
+	result.OriginalOutput = toolResult.OriginalOutput
 	result.ClientMetadata = toolResult.Metadata
 	result.StopTurn = toolResult.StopTurn
 	if toolResult.IsError {

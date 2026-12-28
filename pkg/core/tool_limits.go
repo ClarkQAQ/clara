@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"clara/pkg/model"
 )
 
 const DefaultWebQueryRunes = 1024
@@ -94,29 +96,31 @@ func PageOutput(ctx context.Context, text string) (string, error) {
 	return page, err
 }
 
-func pageOutput(ctx context.Context, text string) (string, string, error) {
+func pageOutput(ctx context.Context, text string) (string, model.ToolOutputReference, error) {
 	limits := ToolLimitsFrom(ctx)
 	if limits.Store == nil || len(text) <= limits.OutputBytes {
-		return text, "", nil
+		return text, model.ToolOutputReference{}, nil
 	}
 	text = strings.ToValidUTF8(text, "\uFFFD")
 	ref, err := limits.Store.Put(ctx, text)
+	original := model.ToolOutputReference{Bytes: int64(len(text))}
 	if err != nil {
-		return "", "", fmt.Errorf("the tool ran but saving its %d-byte output failed: %w", len(text), err)
+		original.SaveError = err.Error()
+		return "", original, fmt.Errorf("the tool ran but saving its %d-byte output failed: %w", len(text), err)
 	}
+	original.Ref = ref
 	page, err := OutputPage(text, ref, 0, limits.OutputBytes)
-	return page, ref, err
+	return page, original, err
 }
 
 // PageToolResult keeps the execution status and the first available bytes
 // even if the completed operation's output cannot be saved for continuation.
 func PageToolResult(ctx context.Context, result ToolResponse) ToolResponse {
-	result, _ = pageToolResult(ctx, result)
-	return result
-}
-
-func pageToolResult(ctx context.Context, result ToolResponse) (ToolResponse, string) {
-	page, ref, err := pageOutput(ctx, result.Content)
+	page, original, err := pageOutput(ctx, result.Content)
+	// A smaller batch checkpoint can page an already paged response.
+	if result.OriginalOutput.Bytes == 0 {
+		result.OriginalOutput = original
+	}
 	if err != nil {
 		end := min(len(result.Content), max(result.StatusBytes, ToolLimitsFrom(ctx).OutputBytes, utf8.UTFMax))
 		for end > 0 && end < len(result.Content) && !utf8.RuneStart(result.Content[end]) {
@@ -127,5 +131,5 @@ func pageToolResult(ctx context.Context, result ToolResponse) (ToolResponse, str
 		result.IsError = true
 	}
 	result.Content, result.Paged = page, true
-	return result, ref
+	return result
 }

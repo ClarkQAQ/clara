@@ -46,6 +46,13 @@ type ToolCall struct {
 	Input string `json:"input"`
 }
 
+// ToolOutputReference identifies the original text before host paging.
+type ToolOutputReference struct {
+	Ref       string
+	Bytes     int64
+	SaveError string
+}
+
 // ToolResponse represents the response from a tool execution, matching the existing pattern.
 type ToolResponse struct {
 	// ScriptValue and ScriptDiagnostic separate the program value from model-facing output.
@@ -56,12 +63,13 @@ type ToolResponse struct {
 	// Data contains binary data for image/media responses (e.g., image bytes, audio data).
 	Data []byte `json:"data,omitempty"`
 	// MediaType specifies the MIME type of the media (e.g., "image/png", "audio/wav").
-	MediaType   string `json:"media_type,omitempty"`
-	Metadata    string `json:"metadata,omitempty"`
-	IsError     bool   `json:"is_error"`
-	StopTurn    bool   `json:"stop_turn,omitempty"`
-	Paged       bool   `json:"-"` // The handler already supplied a range and continuation.
-	StatusBytes int    `json:"-"` // Leading execution status to retain if output persistence fails.
+	MediaType      string              `json:"media_type,omitempty"`
+	Metadata       string              `json:"metadata,omitempty"`
+	IsError        bool                `json:"is_error"`
+	StopTurn       bool                `json:"stop_turn,omitempty"`
+	Paged          bool                `json:"-"` // The handler already supplied a range and continuation.
+	StatusBytes    int                 `json:"-"` // Leading execution status to retain if output persistence fails.
+	OriginalOutput ToolOutputReference `json:"-"`
 }
 
 // NewTextResponse creates a text response.

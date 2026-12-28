@@ -390,6 +390,8 @@ func (t ToolCallContent) GetType() ContentType {
 
 // ToolResultContent represents result of a tool call that has been executed by the provider.
 type ToolResultContent struct {
+	// Available to host callbacks only, outside model history and events.
+	OriginalOutput ToolOutputReference `json:"-"`
 	// The ID of the tool call that this result is associated with.
 	ToolCallID string `json:"tool_call_id"`
 	// Name of the tool that generated this result.

@@ -163,4 +163,30 @@ func TestAgentPreservesStatusWhenOutputSaveFails(t *testing.T) {
 	if !strings.HasPrefix(text, "exit_code: 1\n查\n") || !strings.Contains(text, "disk full") || !utf8.ValidString(text) || strings.Contains(text, "read_output") {
 		t.Fatalf("missing status or invalid continuation: %q", text)
 	}
+	if result.OriginalOutput.SaveError != "disk full" || result.OriginalOutput.Ref != "" {
+		t.Fatalf("lost output failure: %+v", result.OriginalOutput)
+	}
+}
+
+func TestOriginalOutputSurvivesCheckpointPaging(t *testing.T) {
+	store := &outputFixture{contents: map[string]string{}}
+	ctx := WithToolLimits(t.Context(), ToolLimits{OutputBytes: 32, checkpointBytes: 64, Store: store})
+	text := strings.Repeat("检查", 1024)
+	item := model.NewAgentTool("inspect", "Inspect", func(ctx context.Context, _ struct{}, _ model.ToolCall) (model.ToolResponse, error) {
+		return PageToolResult(ctx, model.NewTextResponse(text)), nil
+	})
+	var raw ToolResponse
+	got := new(agent).dispatchTool(ctx, map[string]AgentTool{"inspect": item}, model.ToolCallContent{ToolName: "inspect", Input: "{}"}, nil, &raw)
+	if len(store.contents) != 2 || store.contents[got.OriginalOutput.Ref] != text || got.OriginalOutput.Bytes != int64(len(text)) || raw.OriginalOutput != got.OriginalOutput {
+		t.Fatalf("lost the first of %d output pages: %+v", len(store.contents), got.OriginalOutput)
+	}
+	if !strings.Contains(raw.Content, "read_output") || strings.Contains(raw.Content, text) {
+		t.Fatal("script result should still contain only the requested page")
+	}
+	for _, v := range []any{raw, got} {
+		body, err := json.Marshal(v)
+		if err != nil || strings.Contains(string(body), "OriginalOutput") || strings.Contains(string(body), text) {
+			t.Fatalf("unexpected serialized output %s: %v", body, err)
+		}
+	}
 }

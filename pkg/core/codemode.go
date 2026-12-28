@@ -755,7 +755,8 @@ func (s *CodeMode) execute(ctx context.Context, a *agent, opts AgentStreamCall, 
 	// receives only a page. Reuse the immutable copy created for read_output.
 	if meta.OutputRef == "" && limits.Store != nil && len(response.Content) > limits.OutputBytes {
 		meta.OutputBytes = int64(len(response.Content))
-		response, meta.OutputRef = pageToolResult(context.WithoutCancel(ctx), response)
+		response = PageToolResult(context.WithoutCancel(ctx), response)
+		meta.OutputRef = response.OriginalOutput.Ref
 		meta.OutputIncomplete = meta.OutputRef == ""
 	}
 	return model.WithResponseMetadata(response, meta), nil
