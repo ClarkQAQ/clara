@@ -183,6 +183,16 @@ func enableTestSpeech(t *testing.T, s *Service, endpoint string) {
 	})
 }
 
+func TestSpeechToolDoesNotAdvertiseDelivery(t *testing.T) {
+	s := testService(t)
+	for _, kind := range []string{"ordinary", "clara"} {
+		description := s.speechTool(job{kind: kind}, toolchannel.Channel{}).Info().Description
+		if strings.Contains(description, "message_send") || strings.Contains(description, "file_send") {
+			t.Errorf("%s speech tool refers to optional delivery tools: %s", kind, description)
+		}
+	}
+}
+
 func TestSpeechSegmentsFollowSelectedChannel(t *testing.T) {
 	s := testService(t)
 	ctx := t.Context()

@@ -226,10 +226,9 @@ func (s *Service) speechTool(j job, channel toolchannel.Channel) tool.Tool {
 		aliases[i] = voice.Alias
 	}
 	description := prompts.MustRender("tool-speech_generate", struct {
-		Resident    bool
 		Voices      string
 		SpeechBytes int
-	}{j.kind == "clara", strings.Join(aliases, ", "), channel.Limits.Effective().SpeechBytes})
+	}{strings.Join(aliases, ", "), channel.Limits.Effective().SpeechBytes})
 	return tool.Func(tool.Definition{Name: "speech_generate", Description: description, Effects: []tool.Effect{tool.EffectNetwork}, Timeout: max(s.Settings.Limits().ToolTimeout, config.RequestTimeout)},
 		func(ctx context.Context, in struct {
 			Text  string `json:"text"`

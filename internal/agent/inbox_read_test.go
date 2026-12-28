@@ -228,8 +228,9 @@ func TestInboxReadModelRequests(t *testing.T) {
 					return
 				}
 				raw, _ := json.Marshal(args)
+				action := fixtureToolCall("", "inbox_read", string(raw))
 				w.Header().Set("Content-Type", "text/event-stream")
-				fmt.Fprintf(w, `data: {"id":"cmpl_inbox","model":"fixture","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_inbox","type":"function","function":{"name":"inbox_read","arguments":%q}}]},"finish_reason":"tool_calls"}]}`+"\n\ndata: [DONE]\n\n", string(raw))
+				fmt.Fprintf(w, `data: {"id":"cmpl_inbox","model":"fixture","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_inbox","type":"function","function":{"name":"codemode","arguments":%q}}]},"finish_reason":"tool_calls"}]}`+"\n\ndata: [DONE]\n\n", action.ToolCallInput)
 			}))
 			t.Cleanup(upstream.Close)
 			useTestModelRelay(t, s, upstream.URL, protocol)
@@ -242,7 +243,7 @@ func TestInboxReadModelRequests(t *testing.T) {
 			first, second := <-frames, <-frames
 			raw, _ := json.Marshal(first)
 			notice, _ := json.Marshal(fmt.Sprintf("[channel=internal inbox_message_id=%q timestamp=2026-12-17T23:53:54+08:00 event=inbox]\nNew inbox message.", messageID))
-			if !bytes.Contains(first.Tools, []byte(`"inbox_read"`)) || !bytes.Contains(raw, notice) || bytes.Count(raw, []byte(messageID)) != 1 ||
+			if !bytes.Contains(first.Tools, []byte(`"codemode"`)) || bytes.Contains(first.Tools, []byte(`"inbox_read"`)) || !bytes.Contains(raw, notice) || bytes.Count(raw, []byte(messageID)) != 1 ||
 				bytes.Contains(raw, []byte(task)) || bytes.Contains(raw, []byte("external content")) || bytes.Contains(raw, []byte(rule.Prompt)) {
 				t.Fatal("first request should contain only the notice and the read tool for this message")
 			}

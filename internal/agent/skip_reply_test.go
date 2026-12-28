@@ -64,7 +64,7 @@ func skipReplyTestCall(t *testing.T, id, name string, args any) model.StreamPart
 	if err != nil {
 		t.Fatal(err)
 	}
-	return model.StreamPart{Type: model.StreamPartTypeToolCall, ID: id, ToolCallName: name, ToolCallInput: string(input)}
+	return fixtureToolCall(id, name, string(input))
 }
 
 func skipReplyTestStep(parts ...model.StreamPart) model.StreamResponse {
@@ -227,8 +227,8 @@ func TestResidentSkipReplyFollowsConsumedSteering(t *testing.T) {
 	if err := s.execute(t.Context(), j, s.Clara.stream, s.Clara.checkReply); err != nil {
 		t.Fatal(err)
 	}
-	// The earlier reply was persisted after the steering message was received.
-	assertSkipReplyTestComplete(t, s, j, language, 3, []string{"user:" + firstText, "user:" + noReplyTestMessage, "assistant:Earlier reply."})
+	// The first send finishes before the next tool boundary consumes steering.
+	assertSkipReplyTestComplete(t, s, j, language, 3, []string{"user:" + firstText, "assistant:Earlier reply.", "user:" + noReplyTestMessage})
 }
 
 func TestResidentSkipReplyRejectsMessageFromAnotherConversation(t *testing.T) {

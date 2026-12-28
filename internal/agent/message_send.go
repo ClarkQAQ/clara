@@ -26,6 +26,7 @@ import (
 	"clara/internal/blob"
 	"clara/internal/channel/wire"
 	store "clara/internal/store/cloud"
+	"clara/pkg/core"
 	"clara/pkg/model"
 	"clara/pkg/tool"
 
@@ -135,7 +136,7 @@ func (r *ResidentRuntime) sendTool(j job, cwd func() string) tool.Tool {
 			}
 			in.Attachments[i].Path = target.String()
 		}
-		result, err := r.sendOutput(ctx, j.account, j.conversation, j.turn, call.ID, in, true)
+		result, err := r.sendOutput(ctx, j.account, j.conversation, j.turn, core.ScriptRequestID(ctx, call.ID), in, true)
 		if err != nil {
 			return tool.ErrorResult(err.Error()), nil
 		}

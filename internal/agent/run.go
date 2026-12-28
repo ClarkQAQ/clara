@@ -1494,11 +1494,9 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 					if !ok || call.ProviderExecuted {
 						continue
 					}
-					if tool.IsQuestion(call.ToolName) {
-						state.StagedQuestionUsage = new(stepUsage)
-					}
-					stepHasSkipReply = stepHasSkipReply || call.ToolName == skipReplyToolName
-					stepHasMessageSend = stepHasMessageSend || call.ToolName == "message_send"
+					delivery := deliveryName(call)
+					stepHasSkipReply = stepHasSkipReply || delivery == skipReplyToolName
+					stepHasMessageSend = stepHasMessageSend || delivery == "message_send"
 					lastLocalToolCall = call.ToolCallID
 					if readTools[call.ToolName] {
 						state.ReadCalls[call.ToolCallID] = true
@@ -1563,6 +1561,9 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			return s.emitRunning(context.WithoutCancel(ctx), j, "tool.output", promptJSON(ToolActivity{Call: sequence, Offset: offset, Delta: chunk}))
 		},
 		OnToolCall: func(call model.ToolCallContent) error {
+			if tool.IsQuestion(call.ToolName) && state.StagedQuestionUsage == nil {
+				state.StagedQuestionUsage = new(stepUsage)
+			}
 			if call.ToolName == faceExpressionToolName || call.ToolName == skipReplyToolName {
 				return nil
 			}
@@ -1579,12 +1580,16 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			if state.Complete {
 				return errors.New("the run has already finished")
 			}
-			if role == residentRole && stepHasSkipReply && stepHasMessageSend &&
-				(info.Name == skipReplyToolName || info.Name == "message_send") {
-				return errors.New("choose either sending a message or skipping the reply in this step")
+			// Parallel reads do not participate in reply delivery.
+			if role == residentRole && (info.Name == skipReplyToolName || info.Name == "message_send") {
+				stepHasSkipReply = stepHasSkipReply || info.Name == skipReplyToolName
+				stepHasMessageSend = stepHasMessageSend || info.Name == "message_send"
+				if stepHasSkipReply && stepHasMessageSend {
+					return errors.New("choose either sending a message or skipping the reply in this step")
+				}
 			}
 			if info.Name == skipReplyToolName {
-				if call.ID != lastLocalToolCall {
+				if call.ID != lastLocalToolCall && !strings.HasPrefix(call.ID, lastLocalToolCall+"/") {
 					return errors.New("skip_reply must follow all other tool calls")
 				}
 				var in skipReplyInput

@@ -68,6 +68,9 @@ func (s *Service) inboxReadTool(account string) tool.Tool {
 		if err != nil {
 			return tool.Result{}, err
 		}
+		// Keep the original JSON number literals even outside JavaScript's
+		// representable range. Scripts may parse the string for inspection.
+		result.ScriptValue = result.Content
 		return result, nil
 	})
 }

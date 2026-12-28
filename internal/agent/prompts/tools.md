@@ -162,11 +162,6 @@ Each successful recognition is billed by audio duration, rounded up to seconds.
 {{end}}
 
 {{define "tool-speech_generate"}}
-Save a voice clip to this conversation and return its read-only local path. Choose a voice from {{.Voices}} or omit it to use the account preference.
+Save a voice clip to this conversation and return its read-only local path. Generating a clip does not send it. Choose a voice from {{.Voices}} or omit it to use the account preference.
 Long text is split automatically into segments of up to {{.SpeechBytes}} UTF-8 bytes. The WAV file is available after all segments finish.
-{{if .Resident -}}
-Pass the local path in a message_send attachment with type voice when the destination supports native voice messages. Use type file for a downloadable recording.
-{{else -}}
-Use file_send to attach it to the chat.
-{{end}}
 {{end}}

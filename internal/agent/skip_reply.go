@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"regexp"
 	"slices"
 
 	ent "clara/ent/cloud"
@@ -15,6 +16,23 @@ import (
 )
 
 const skipReplyToolName = "skip_reply"
+
+// A model can request separate immediate actions in the same tool round.
+// Check those calls together before either delivery is authorized.
+var immediateDelivery = regexp.MustCompile(`^\s*(?:return\s+)?(?:await\s+)?tools(?:\.(?:clara\.)?|\[["'])(message_send|skip_reply)(?:["']\])?\s*\(`)
+
+func deliveryName(call model.ToolCallPart) string {
+	if call.ToolName != "codemode" {
+		return call.ToolName
+	}
+	var input struct{ Code string }
+	if json.Unmarshal([]byte(call.Input), &input) == nil {
+		if found := immediateDelivery.FindStringSubmatch(input.Code); found != nil {
+			return found[1]
+		}
+	}
+	return ""
+}
 
 type skipReplyInput struct {
 	MessageID string `json:"message_id" description:"The exact #ID of the latest incoming chat message."`
