@@ -27,7 +27,18 @@ func attachmentsView(items []session.Attachment) []wire.Attachment {
 }
 
 func activityView(a session.ToolActivity) *wire.Activity {
+	var started, finished int64
+	if !a.Started.IsZero() {
+		started = a.Started.UnixMilli()
+	}
+	if !a.Finished.IsZero() {
+		finished = a.Finished.UnixMilli()
+	}
 	return &wire.Activity{
+		Group: a.Group, CallID: a.CallID, ParentToolCallID: a.ParentToolCallID, ScriptID: a.ScriptID, CallCount: a.CallCount,
+		OutputKnown: a.OutputKnown, OutputBytes: a.OutputBytes, OutputIncomplete: a.OutputIncomplete,
+		OutputSaveError: a.OutputSaveError, OutputStreamError: a.OutputStreamError,
+		StartedAt: started, FinishedAt: finished, DurationMS: a.DurationMS,
 		ID: a.Key(), Name: a.Name, Title: a.Title, Detail: a.Detail, Args: a.Arguments,
 		Output: a.Output, Error: a.Error, Status: a.Status, ExitCode: a.ExitCode, Omitted: a.Omitted,
 	}
@@ -46,7 +57,7 @@ func turnView(t session.Turn, redact func(string) string) wire.Turn {
 		if c.Kind == session.ContextCompactedKind || c.Kind == session.ChecklistKind {
 			continue
 		}
-		cell := wire.Cell{Kind: c.Kind, Text: c.Text, Attachments: attachmentsView(c.Attachments)}
+		cell := wire.Cell{SubmissionID: c.SubmissionID, SubmissionMode: c.SubmissionMode, InputTurnID: c.InputTurnID, Kind: c.Kind, Text: c.Text, Attachments: attachmentsView(c.Attachments)}
 		if c.Tool != nil {
 			cell.Tool = activityView(*c.Tool)
 		}

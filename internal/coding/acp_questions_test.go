@@ -77,7 +77,12 @@ func TestACPQuestionClients(t *testing.T) {
 			_, h := testHost(t, root, fixtureModel{reply: func(call model.Call) (*model.Response, error) {
 				mu.Lock()
 				defer mu.Unlock()
-				prompts = append(prompts, session.Text(call.Prompt[len(call.Prompt)-1]))
+				for i := len(call.Prompt) - 1; i >= 0; i-- {
+					if call.Prompt[i].Role == model.MessageRoleUser {
+						prompts = append(prompts, session.Text(call.Prompt[i]))
+						break
+					}
+				}
 				if len(prompts) == 1 {
 					return toolReply(tool.QuestionTool, map[string]any{"questions": []tool.Question{
 						{ID: "color", Text: "Which color?", Options: []string{"Blue", "Green"}},

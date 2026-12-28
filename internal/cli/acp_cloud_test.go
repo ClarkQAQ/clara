@@ -172,8 +172,11 @@ func TestACPCloudAuthenticationAndDefaults(t *testing.T) {
 	if get().Selection.PlanModelDefault {
 		t.Fatal("Plan inheritance was not restored")
 	}
+	set("agent_effort", "swarm")
 	set("model", model)
-	set("runtime_mode", "ultra")
+	if current := get().Selection; current.RuntimeMode != "swarm" || current.Model != "test/a:b" {
+		t.Fatalf("swarm selection lost on model switch: %+v", current)
+	}
 	path := filepath.Join(home, "config.toml")
 	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("standard session selection changed settings", err)
@@ -182,7 +185,7 @@ func TestACPCloudAuthenticationAndDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(path)
-	if err != nil || !strings.Contains(string(data), "test/a:b") || !strings.Contains(string(data), "ultra") || strings.Contains(string(data), "acp-shared-session") {
+	if err != nil || !strings.Contains(string(data), "test/a:b") || !strings.Contains(string(data), "swarm") || strings.Contains(string(data), "acp-shared-session") {
 		t.Fatalf("saved selection: %s %v", data, err)
 	}
 	if _, err := client.Logout(ctx, sdk.LogoutRequest{}); err != nil {

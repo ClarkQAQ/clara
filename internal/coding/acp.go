@@ -35,7 +35,7 @@ func (h Host) ServeACP(ctx context.Context, input io.Reader, output io.Writer, v
 	config := core.ACPServerConfig{
 		Name: "clara-code", Version: version, LoadSession: true, Images: true, MCPHTTP: true,
 		Meta: map[string]any{
-			wire.Capability: wire.Version, wire.PlanCapability: true, wire.RuntimeCapability: true,
+			wire.Capability: wire.Version, wire.ExecutionCapability: true, wire.PlanCapability: true, wire.RuntimeCapability: true,
 			wire.QuestionCapability: true, wire.MessageCapability: true, wire.PendingCapability: true,
 		},
 		Extension: func(ctx context.Context, method string, params json.RawMessage) (any, error) {
@@ -214,7 +214,44 @@ func (h Host) openACP(ctx context.Context, id, cwd string, servers []acpsdk.McpS
 				return nil
 			}
 			activity := session.NewToolActivity(call, time.Now())
-			return map[string]any{wire.Namespace + "title": activity.Title, wire.Namespace + "detail": activity.Detail}
+			meta := map[string]any{wire.Namespace + "title": activity.Title, wire.Namespace + "detail": activity.Detail}
+			if client.Meta[wire.ExecutionCapability] == true {
+				meta[wire.Namespace+"parentToolCallId"] = call.ParentToolCallID
+				meta[wire.Namespace+"scriptId"] = call.ScriptID
+				meta[wire.Namespace+"toolGroup"] = activity.Group
+				meta[wire.Namespace+"expandSteps"] = h.Config.TUI.ExpandSteps
+				if run := conversation.Session.Active(); run != nil {
+					meta[wire.Namespace+"runId"] = run.ID
+				}
+			}
+			return meta
+		},
+		ToolOutputMeta: func(_ string, offset, next int64) map[string]any {
+			if !hasClaraExtension(client) || client.Meta[wire.ExecutionCapability] != true {
+				return nil
+			}
+			return map[string]any{wire.Namespace + "offset": offset, wire.Namespace + "nextOffset": next}
+		},
+		ToolResultMeta: func(result model.ToolResultContent) map[string]any {
+			if !hasClaraExtension(client) || client.Meta[wire.ExecutionCapability] != true {
+				return nil
+			}
+			meta := map[string]any{wire.Namespace + "expandSteps": false}
+			if detail := tool.BashOutputDetails(result.ClientMetadata); detail != nil {
+				meta[wire.Namespace+"outputBytes"] = detail.Bytes
+				meta[wire.Namespace+"incomplete"] = detail.Incomplete
+				meta[wire.Namespace+"exitCode"] = detail.ExitCode
+				meta[wire.Namespace+"saveError"] = detail.SaveError
+				meta[wire.Namespace+"streamError"] = detail.StreamError
+			} else if result.ToolName == "codemode" {
+				detail := core.ScriptDetails(result.ClientMetadata)
+				if detail.OutputRef == "" && !detail.OutputIncomplete {
+					detail.OutputBytes = int64(len(scriptText(result)))
+				}
+				meta[wire.Namespace+"outputBytes"] = detail.OutputBytes
+				meta[wire.Namespace+"incomplete"] = detail.OutputIncomplete
+			}
+			return meta
 		},
 		Start: func(ctx context.Context, call core.AgentStreamCall) (*core.Run, error) {
 			conversation.startMu.Lock()

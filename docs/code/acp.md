@@ -21,7 +21,9 @@ The equivalent command is `clara-code acp`. Standard output carries protocol mes
 | `session/prompt` | Supply input and receive streaming updates. |
 | `session/cancel` | Interrupt an active request. |
 
-Standard session configuration includes Agent, Plan, Git review, model choice, runtime mode and reasoning effort. The optional version 1 `dev.claracode/extensions` capability adds richer history, local setup, input steering, attachments and diffs. See [the wire types](../../pkg/appwire).
+Standard session configuration includes Agent, Plan, Git review, model choice and reasoning effort. The optional version 1 `dev.claracode/extensions` capability adds richer history, local setup, input steering, attachments and diffs. See [the wire types](../../pkg/appwire).
+
+For [execution steps and output](terminals.md#single-commands-and-execution-steps), advertise `dev.claracode/executionSteps`. Treat `expandSteps` as the initial display state. It defaults to false. Setting `tui.expand_steps = true` enables expansion for live calls and active calls in the latest history snapshot. Completed calls and earlier history stay collapsed. Keep any manual choice and wait for the parent script and sibling calls to finish before collapsing a section. History uses assistant text and delivered user messages to separate sections. Pending inputs stay in the queue.
 
 With version 1, advertise `dev.claracode/pendingSummary: true` to receive `_meta["dev.claracode/pendingSummary"]` on each `session/list` item and `pending` on `_dev.claracode/session/history`. The `plan` flag indicates a proposal awaiting approval. The independent `questions.blocking` and `questions.async` counts represent unresolved groups. Older metadata can return `questions: null`. Open that session and request its latest history to resolve the counts. Listing uses saved metadata and retains the exact working directory filter, ordering and cursor.
 
@@ -39,7 +41,7 @@ A direct provider works without Cloud login. If session creation returns authent
 
 Login is shared with the terminal and device process in the same data directory. Authentication alone leaves the device offline. Logout revokes access and stops an active connector. Offline logout clears the credential locally and reports the remote failure.
 
-Treat each model option value as opaque. The `dev.claracode/` metadata includes `provider`, `model`, `contextWindow`, `maxOutputTokens`, `inputModalities` and `images`. Use `session/set_config_option` for session-only changes to `model`, `agent_effort`, `plan_effort` and `runtime_mode`.
+Treat each model option value as opaque. The `dev.claracode/` metadata includes `provider`, `model`, `contextWindow`, `maxOutputTokens`, `inputModalities` and `images`. Use `session/set_config_option` for session-only changes to `model`, `agent_effort` and `plan_effort`.
 
 | Method | Request and result |
 | --- | --- |
@@ -52,9 +54,35 @@ A Cloud selection follows the current login. If its alias disappears, select ano
 
 Clients advertising `dev.claracode/extensions` version 1 receive a selection change when a new prompt starts with different settings from the previous prompt. The change arrives in `session_info_update` under `_meta["dev.claracode/modelChange"]`. Each change carries the `previous` and `current` selections, the submitted `turnId` and the number of preceding turns in `afterTurn`. At a fork boundary, `afterFork` places a change after the fork divider. The `_dev.claracode/session/history` response includes the page's changes in `modelChanges` in display order.
 
-The `runtime_mode` session option accepts `standard`, `ultra` and `persistent`. The Clara extension advertises `dev.claracode/runtimeMode`. Selection and turn snapshots store `runtimeMode` independently of `effort` and `planEffort`. An empty value represents standard execution.
+The `agent_effort` control offers `swarm` and `persistent` alongside `default` and `effort:<level>`. Both special levels use the highest advertised effort for the main agent in Agent, Plan and standalone Review. The main agent chooses the level for each [local subagent](usage.md#delegated-tasks). When either special level is selected, `plan_effort` disappears until an ordinary level is selected. Read the updated options from each response.
+
+The Clara extension advertises `dev.claracode/runtimeMode`. Selection and turn snapshots store `swarm` or `persistent` in `runtimeMode` and preserve ordinary choices in `effort` and `planEffort`. An empty `runtimeMode` selects the ordinary levels.
 
 Session history includes live `activity` while a turn runs. Completed turns retain the same `team` and `runtime` cells. Team cells carry task identity, timing and status. The Clara extension `session/task_history` reads the selected task’s transcript from the local session store. Pass `sessionId` and `taskId` to fetch the latest page. Use the first sequence as `taskBefore` for older records or the last sequence as `taskAfter` for live updates. Pages return events in ascending sequence order. Each event’s `text` contains a JSON task record. Inline records from older sessions remain readable.
+
+## Tool groups
+
+Call `_dev.claracode/session/tool_groups` with `{"sessionId":"SESSION"}` to read the [group settings](tool-groups.md). The response contains `global` and `effective` maps of booleans and a `session` map of explicit choices. An empty or null session map inherits all groups.
+
+```json
+{"sessionId":"SESSION","toolGroup":{"scope":"session","name":"terminal","enabled":true}}
+```
+
+Use `scope: "global"` with a boolean to edit the Code user file. Omit `enabled` with `scope: "session"` to restore inheritance. Each edit returns the updated settings.
+
+## Interactive terminals
+
+With extension version 1, call `_dev.claracode/session/terminal` on an open session. Give each editor view a stable `actor` so that its reads and the agent’s reads advance independently.
+
+```json
+{"sessionId":"SESSION","actor":"editor-pane-1","terminal":{"op":"open","rows":30,"cols":96,"wait":"none"}}
+```
+
+- Use `list` for `windows`, including each window number, terminal ID, status, opener and current size. For subsequent operations pass a number, name or ID in `window`.
+- Display the localized `Terminal N` label when `name` is empty. Use `{"op":"rename","window":1,"name":"build"}` to set a name or send an empty name to clear it.
+- Use `read` with `offset: 0` to refill the view, then pass the returned byte position `nextOffset` as `offset` on subsequent reads. Render `output` as a terminal byte stream. Use `capture` for a plain text screen.
+- Use `send` with raw `text` or a `keys` array. The latest sender controls `resize` with positive `cols` and `rows`. Each dimension fits a signed 16-bit PTY size. Pass `wait: "none"` for interactive input and consume the response’s output before reading again.
+- Stop polling to detach. Use `close` to terminate a window or `restart` to replace an ended shell. A resumed session can attach to a surviving local terminal host.
 
 ## Interactive questions
 
@@ -68,6 +96,12 @@ For native cards, use the following sequence.
 2. Read `dev.claracode/questionGroup` in each agent message chunk's `_meta`. Keep the group `id`, `sync` flag and ordered `items`. Treat IDs as opaque.
 3. Set `dev.claracode/questionResponse` in `session/prompt` metadata to a value such as `{"id":"msg_a","answers":{"language":"Go"}}`. Omitted item IDs are skipped. During ongoing asynchronous work, send this object as `question` on `_dev.claracode/session/steer`.
 4. On `session/load`, render readable answers and restore cards from metadata for open groups.
+
+## Pending input
+
+Clients with `dev.claracode/extensions` version 1 can send `text` and `attachments` to `_dev.claracode/session/steer` with an open `sessionId` and optional `runId`. Use `followUp: true` to wait for the next turn. Acknowledgement means the session saved the input.
+
+Read `_dev.claracode/session/queue` or the live history's `queue`. Both expose `version`, ordered `pending` submissions and `returned` drafts from an explicit stop. To edit, withdraw or claim a returned draft, send `sessionId`, `submissionId` and `queueVersion` to `_dev.claracode/session/withdraw`. Restore the returned `withdrawn` message once. On conflict refresh the queue. Delivered history cells carry `submissionId`, `submissionMode` and `inputTurnId` for matching after reconnection.
 
 ## Conversation search and context
 
@@ -98,6 +132,6 @@ Set `dev.claracode/planModeAfterApproval` to `true` to keep planning follow-ups 
 
 ## Use an external ACP agent
 
-Define a role under `[acp_agents]` in [the example configuration](../../cmd/clara-code/config.example.toml). Call `list_acp_sessions` for that role to discover conversations in the current directory. Supply a selected ID as `resume_session_id` to `spawn_agent` or `subagent_task` with the same role. Omit the ID to start fresh. The returned Clara task ID controls [follow-ups](usage.md#delegated-tasks).
+Define a role under `[acp_agents]` in [the example configuration](../../cmd/clara-code/config.example.toml). In `codemode` call `await tools.list_acp_sessions({role})` to discover conversations in the current directory. Supply a selected ID as `resume_session_id` to `tools.spawn_agent` or `tools.subagent_task` with the same role. Omit the ID to start fresh. The returned Clara task ID controls [follow-ups](usage.md#delegated-tasks).
 
 Discovery and resume depend on capabilities advertised by the external agent. In Go, implement `core.ACPServerConfig.List` and `Resume`. Check capability support with `core.ACPExternal.ListSessions` and `ResumeSession`. See [embedding the runtime](core.md).

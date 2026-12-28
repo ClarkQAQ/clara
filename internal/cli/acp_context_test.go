@@ -40,9 +40,8 @@ func TestACPConversationSearchContextAndFold(t *testing.T) {
 	t.Run("without message history", func(t *testing.T) { testACPHistory(t, false) })
 }
 
-func testACPHistory(t *testing.T, messageHistory bool) {
-	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
-	defer cancel()
+func startACPContextClient(t *testing.T, ctx context.Context, updates sdk.Client) (*sdk.ClientSideConnection, func()) {
+	t.Helper()
 	cmd := exec.CommandContext(ctx, os.Args[0], "acp", "--demo")
 	cmd.Env = append(os.Environ(), childEnv+"=1", "CLARA_CODE_HOME="+t.TempDir())
 	cmd.Stderr = os.Stderr
@@ -57,14 +56,18 @@ func testACPHistory(t *testing.T, messageHistory bool) {
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	defer func() {
+	return sdk.NewClientSideConnection(updates, input, output), func() {
 		_ = input.Close()
-		cancel()
 		_ = cmd.Wait()
-	}()
+	}
+}
 
+func testACPHistory(t *testing.T, messageHistory bool) {
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
 	updates := modelChangeClient{changes: make(chan any, 1)}
-	client := sdk.NewClientSideConnection(updates, input, output)
+	client, closeClient := startACPContextClient(t, ctx, updates)
+	defer closeClient()
 	capabilities := map[string]any{wire.Capability: wire.Version, wire.PendingCapability: true}
 	if messageHistory {
 		capabilities[wire.MessageCapability] = true
@@ -169,9 +172,9 @@ func testACPHistory(t *testing.T, messageHistory bool) {
 		t.Fatal("ACP inspection lost the active workspace rules, prompt anchors or prior request comparison")
 	}
 	if !slices.ContainsFunc(before.Tools, func(item wire.ContextTool) bool {
-		return item.Name == "message_search" && json.Valid(item.InputSchema)
+		return item.Name == "codemode" && json.Valid(item.InputSchema)
 	}) {
-		t.Fatal("context snapshot did not include the search tool schema")
+		t.Fatal("context snapshot did not include the Code Mode schema")
 	}
 
 	extension("session/fold", req, nil)
@@ -212,12 +215,19 @@ func testACPHistory(t *testing.T, messageHistory bool) {
 		t.Fatalf("pending summary: %s", data)
 	}
 
-	for _, mode := range []sdk.SessionConfigValueId{"persistent", "ultra"} {
-		_, err := client.SetSessionConfigOption(ctx, sdk.SetSessionConfigOptionRequest{ValueId: &sdk.SetSessionConfigOptionValueId{
-			SessionId: session.SessionId, ConfigId: "runtime_mode", Value: mode,
+	for _, mode := range []sdk.SessionConfigValueId{"persistent", "effort:low", "swarm"} {
+		result, err := client.SetSessionConfigOption(ctx, sdk.SetSessionConfigOptionRequest{ValueId: &sdk.SetSessionConfigOptionValueId{
+			SessionId: session.SessionId, ConfigId: "agent_effort", Value: mode,
 		}})
 		if err != nil {
 			t.Fatal(err)
+		}
+		options := make(map[sdk.SessionConfigId]sdk.SessionConfigValueId)
+		for _, option := range result.ConfigOptions {
+			options[option.Select.Id] = option.Select.CurrentValue
+		}
+		if options["agent_effort"] != mode || options["runtime_mode"] != "" || (options["plan_effort"] != "") != (mode == "effort:low") {
+			t.Fatalf("unexpected reasoning options after %s: %+v", mode, options)
 		}
 	}
 	historyReq := wire.Request{SessionID: req.SessionID, Before: -1}
@@ -233,7 +243,7 @@ func testACPHistory(t *testing.T, messageHistory bool) {
 	case value := <-updates.changes:
 		raw, err := json.Marshal(value)
 		var live wire.ModelChange
-		if err != nil || json.Unmarshal(raw, &live) != nil || live.Previous.RuntimeMode != "" || live.Current.RuntimeMode != "ultra" ||
+		if err != nil || json.Unmarshal(raw, &live) != nil || live.Previous.RuntimeMode != "" || live.Current.RuntimeMode != "swarm" || live.Current.Effort != "low" ||
 			live.AfterTurn != 2 || len(history.ModelChanges) != 1 || history.ModelChanges[0] != live || live.TurnID != history.Turns[2].ID {
 			t.Fatalf("unexpected selection update: %s, history: %+v", raw, history.ModelChanges)
 		}
@@ -266,5 +276,102 @@ func testACPHistory(t *testing.T, messageHistory bool) {
 	}
 	if _, err := client.CloseSession(ctx, sdk.CloseSessionRequest{SessionId: session.SessionId}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestACPInteractiveTerminal(t *testing.T) {
+	isolateTerminalHosts(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	client, closeClient := startACPContextClient(t, ctx, acpContextClient{})
+	defer closeClient()
+	if _, err := client.Initialize(ctx, sdk.InitializeRequest{ProtocolVersion: sdk.ProtocolVersionNumber, ClientCapabilities: sdk.ClientCapabilities{Meta: map[string]any{wire.Capability: wire.Version}}}); err != nil {
+		t.Fatal(err)
+	}
+	s, err := client.NewSession(ctx, sdk.NewSessionRequest{Cwd: t.TempDir(), McpServers: []sdk.McpServer{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	type answer struct {
+		Terminal, Name, Output string
+		Running                bool
+		NextOffset             int64
+		Cols, Rows             int
+	}
+	call := func(actor, action string) answer {
+		t.Helper()
+		result, err := client.CallExtension(ctx, wire.Prefix+"session/terminal", wire.Request{SessionID: string(s.SessionId), Actor: actor, Terminal: json.RawMessage(action)})
+		if err != nil {
+			t.Fatalf("session/terminal %s: %v", action, err)
+		}
+		var a answer
+		if err := json.Unmarshal(result, &a); err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+	open := call("first", `{"op":"open","name":"logs","wait":"none"}`)
+	if !open.Running || open.Terminal == "" {
+		t.Fatal(open)
+	}
+	send := call("second", `{"op":"send","window":"logs","text":"echo acp-terminal-check\r","wait":"quiet","timeout":3}`)
+	if send.Terminal != open.Terminal || !strings.Contains(send.Output, "acp-terminal-check") {
+		t.Fatal(send)
+	}
+	renamed := call("second", `{"op":"rename","window":"logs","name":"build logs"}`)
+	if renamed.Terminal != open.Terminal || renamed.Name != "build logs" {
+		t.Fatal(renamed)
+	}
+	resized := call("second", `{"op":"resize","window":1,"cols":90,"rows":28}`)
+	if resized.Cols != 90 || resized.Rows != 28 {
+		t.Fatal(resized)
+	}
+	read := call("first", `{"op":"read","window":"build logs","offset":0,"wait":"none"}`)
+	if read.Name != renamed.Name || !strings.Contains(read.Output, "acp-terminal-check") || read.NextOffset < send.NextOffset {
+		t.Fatal(read)
+	}
+	if reset := call("first", `{"op":"rename","window":1,"name":""}`); reset.Terminal != open.Terminal || reset.Name != "" {
+		t.Fatal(reset)
+	}
+	if closed := call("first", `{"op":"close","window":1}`); closed.Terminal != open.Terminal {
+		t.Fatal(closed)
+	}
+}
+
+func TestACPToolGroupOverrides(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	client, closeClient := startACPContextClient(t, ctx, acpContextClient{})
+	defer closeClient()
+	if _, err := client.Initialize(ctx, sdk.InitializeRequest{ProtocolVersion: sdk.ProtocolVersionNumber, ClientCapabilities: sdk.ClientCapabilities{Meta: map[string]any{wire.Capability: wire.Version}}}); err != nil {
+		t.Fatal(err)
+	}
+	s, err := client.NewSession(ctx, sdk.NewSessionRequest{Cwd: t.TempDir(), McpServers: []sdk.McpServer{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := func(change *wire.ToolGroupChange) wire.ToolGroupSettings {
+		t.Helper()
+		raw, err := client.CallExtension(ctx, wire.Prefix+"session/tool_groups", wire.Request{SessionID: string(s.SessionId), ToolGroup: change})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var view wire.ToolGroupSettings
+		if err := json.Unmarshal(raw, &view); err != nil {
+			t.Fatal(err)
+		}
+		return view
+	}
+	if initial := request(nil); !initial.Effective["terminal"] || len(initial.Session) > 0 {
+		t.Fatal(initial)
+	}
+	if off := request(&wire.ToolGroupChange{Scope: "global", Name: "terminal", Enabled: new(false)}); off.Effective["terminal"] {
+		t.Fatal(off)
+	}
+	if on := request(&wire.ToolGroupChange{Scope: "session", Name: "terminal", Enabled: new(true)}); !on.Effective["terminal"] || on.Global["terminal"] {
+		t.Fatal(on)
+	}
+	if inherited := request(&wire.ToolGroupChange{Scope: "session", Name: "terminal"}); inherited.Effective["terminal"] || len(inherited.Session) > 0 {
+		t.Fatal(inherited)
 	}
 }

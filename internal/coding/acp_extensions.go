@@ -40,6 +40,22 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 		return nil, acp.NewInvalidParams("invalid extension request")
 	}
 	switch strings.TrimPrefix(method, wire.Prefix) {
+	case "session/tool_groups":
+		value, ok := live.Load(req.SessionID)
+		if !ok {
+			return nil, acpSessionNotFound()
+		}
+		return value.(*acpConversation).chat.ToolGroups(ctx, req.ToolGroup)
+	case "session/terminal":
+		value, ok := live.Load(req.SessionID)
+		if !ok {
+			return nil, acpSessionNotFound()
+		}
+		result, err := value.(*acpConversation).chat.TerminalManager.Action(ctx, "view/"+req.Actor, false, req.Terminal)
+		if err != nil {
+			return nil, err
+		}
+		return json.RawMessage(result), nil
 	case "session/task_history":
 		if value, ok := live.Load(req.SessionID); ok {
 			return value.(*acpConversation).chat.Store.TaskHistory(ctx, req)
@@ -47,6 +63,8 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 		return session.TaskHistoryPage(ctx, h.Config.Home, req)
 	case "session/history":
 		result, err := h.acpHistory(ctx, req)
+		steps := server.ClientCapabilities().Meta[wire.ExecutionCapability] == true
+		expand := false
 		if value, ok := live.Load(req.SessionID); ok && req.Before <= 0 {
 			chat := value.(*acpConversation).chat
 			if err != nil && chat.Store.TurnCount() == 0 {
@@ -54,11 +72,29 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 				result.ModelChanges = chat.Store.ModelChanges()
 			}
 			result.Pending = new(chat.Store.Meta().Pending())
+			if err == nil {
+				queue, queueErr := chat.acpQueue()
+				if queueErr != nil {
+					return nil, queueErr
+				}
+				result.Queue = &queue
+			}
 			if turn := chat.Store.ActiveTurn(); turn != nil {
 				if len(turn.Attachments) > 0 {
 					result.ActiveImages = &wire.TurnImages{TurnID: turn.ID, Attachments: attachmentsView(turn.Attachments)}
 				}
 				for _, cell := range turn.Cells {
+					if cell.SubmissionID != "" {
+						result.Activity = append(result.Activity, wire.Cell{Kind: cell.Kind, Text: cell.Text, Attachments: attachmentsView(cell.Attachments),
+							SubmissionID: cell.SubmissionID, SubmissionMode: cell.SubmissionMode, InputTurnID: cell.InputTurnID})
+					}
+					if steps && cell.Tool != nil {
+						expand = expand || cell.Tool.Active()
+						result.Activity = append(result.Activity, wire.Cell{Kind: "tool", Tool: activityView(*cell.Tool)})
+					}
+					if steps && (cell.Kind == "assistant" || cell.Kind == session.ThoughtKind) {
+						result.Activity = append(result.Activity, wire.Cell{Kind: cell.Kind, Text: cell.Text})
+					}
 					if cell.Kind == "team" || cell.Kind == "runtime" {
 						result.Activity = append(result.Activity, wire.Cell{Kind: cell.Kind, Text: cell.Text})
 					}
@@ -74,6 +110,9 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 			} else if chat.joining.Load() {
 				result.Activity = append(result.Activity, wire.Cell{Kind: "task.wait"})
 			}
+		}
+		if steps {
+			result.ExpandSteps = new(expand && h.Config.TUI.ExpandSteps)
 		}
 		if server.ClientCapabilities().Meta[wire.PendingCapability] != true {
 			result.Pending = nil
@@ -120,6 +159,16 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 		case wire.Prefix + "session/fold":
 			return struct{}{}, entry.chat.Fold(ctx)
 		}
+	case "session/queue", "session/withdraw":
+		value, ok := live.Load(req.SessionID)
+		if !ok {
+			return nil, acpSessionNotFound()
+		}
+		chat := value.(*acpConversation).chat
+		if method == wire.Prefix+"session/queue" {
+			return chat.acpQueue()
+		}
+		return chat.acpWithdraw(ctx, req)
 	case "session/steer":
 		value, ok := live.Load(req.SessionID)
 		if !ok {
@@ -149,8 +198,11 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 		if strings.TrimSpace(req.Text) == "" && len(req.Attachments) == 0 {
 			return nil, acp.NewInvalidParams("invalid steering input")
 		}
-		return chat.QueueAttachments(ctx, run, req.Text, false, attachmentRefs(req.Attachments))
-	case "session/attachment":
+		return chat.QueueAttachments(ctx, run, req.Text, req.FollowUp, attachmentRefs(req.Attachments))
+	case "session/attachment", "session/tool_output":
+		if method == wire.Prefix+"session/tool_output" && server.ClientCapabilities().Meta[wire.ExecutionCapability] != true {
+			return nil, acp.NewMethodNotFound(method)
+		}
 		var turn *session.Turn
 		if value, ok := live.Load(req.SessionID); ok {
 			turn = value.(*acpConversation).chat.Store.ActiveTurn()
@@ -161,6 +213,9 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 			if err != nil {
 				return nil, err
 			}
+		}
+		if method == wire.Prefix+"session/tool_output" {
+			return h.acpCommandOutput(ctx, req, turn)
 		}
 		return h.acpReadImage(req, turn)
 	case "attachment/read":

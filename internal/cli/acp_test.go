@@ -133,7 +133,7 @@ func TestACPResumeAcrossProcesses(t *testing.T) {
 			if !strings.Contains(string(payload), previous) || !strings.Contains(string(payload), "Marker saved.") {
 				t.Error("resumed prompt did not receive the prior exchange")
 			}
-			if !strings.Contains(string(payload), "mcp__fixture__echo") {
+			if !strings.Contains(string(payload), "mcp__fixture") || !strings.Contains(string(payload), "codemode") {
 				t.Error("resumed prompt did not receive the requested MCP tool")
 			}
 			answer = "Continuing with XYZ42."

@@ -11,6 +11,7 @@ import (
 
 	"clara/internal/setting"
 	wire "clara/pkg/appwire"
+	"clara/pkg/core"
 	acp "github.com/coder/acp-go-sdk"
 )
 
@@ -112,11 +113,6 @@ func (e *acpConversation) options() []acp.SessionConfigOption {
 		modes = append(modes, acp.SessionConfigSelectOption{Value: "review", Name: "Read-only review"})
 	}
 	out := []acp.SessionConfigOption{configSelect("mode", "Mode", "mode", e.currentMode(), modes)}
-	runtime := selection.RuntimeMode
-	if runtime == "" {
-		runtime = "standard"
-	}
-	out = append(out, configSelect("runtime_mode", "Runtime", "other", runtime, []acp.SessionConfigSelectOption{{Value: "standard", Name: "Standard"}, {Value: "ultra", Name: "Ultra"}, {Value: "persistent", Name: "Persistent ∞"}}))
 	var models, agent, plan []acp.SessionConfigSelectOption
 	for _, m := range data.Models {
 		name := m.Label
@@ -160,7 +156,16 @@ func (e *acpConversation) options() []acp.SessionConfigOption {
 		out = append(out, option)
 	}
 	if len(agent) > 0 {
-		out = append(out, configSelect("agent_effort", "Agent effort", "thought_level", effortValue(selection.Effort), agent))
+		agent = append(agent, acp.SessionConfigSelectOption{Value: core.Swarm, Name: "Swarm"},
+			acp.SessionConfigSelectOption{Value: core.Persistent, Name: "Persistent ∞"})
+		current := selection.RuntimeMode
+		if current == "" {
+			current = effortValue(selection.Effort)
+		}
+		out = append(out, configSelect("agent_effort", "Agent effort", "thought_level", current, agent))
+		if selection.RuntimeMode != "" {
+			return out
+		}
 		planValue := effortValue(selection.PlanEffort)
 		if selection.PlanModelDefault {
 			planValue = "model-default"
@@ -201,14 +206,6 @@ func (e *acpConversation) setOption(ctx context.Context, req acp.SetSessionConfi
 	}
 	meta := e.chat.Store.Meta()
 	switch item.ConfigId {
-	case "runtime_mode":
-		if e.chat.Session.Active() != nil {
-			return acp.NewInvalidParams("finish the current turn before changing runtime mode")
-		}
-		if value == "standard" {
-			value = ""
-		}
-		return e.chat.Store.SetRuntimeMode(value)
 	case "mode":
 		if e.planExtension && value != "review" {
 			return e.setPlanMode(value == "plan")
@@ -230,7 +227,12 @@ func (e *acpConversation) setOption(ctx context.Context, req acp.SetSessionConfi
 		}
 		return acp.NewInvalidParams("model is unavailable")
 	case "agent_effort":
-		meta.Effort = strings.TrimPrefix(value, "effort:")
+		if core.UsesHighestEffort(value) {
+			meta.RuntimeMode = value
+		} else {
+			meta.RuntimeMode = ""
+			meta.Effort = strings.TrimPrefix(value, "effort:")
+		}
 	case "plan_effort":
 		if value == "model-default" {
 			return nil

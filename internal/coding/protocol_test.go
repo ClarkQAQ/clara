@@ -48,12 +48,14 @@ func TestMCPToolsFromHTTP(t *testing.T) {
 				return demoText("MCP worked."), nil
 			}
 		}
-		return toolReply("mcp__fixture__echo", echo{Text: "MCP probe"}, 1), nil
+		return toolReply("mcp__fixture_server__echo", echo{Text: "MCP probe"}, 1), nil
 	}}
 	initial, host := testHost(t, t.TempDir(), model)
+	host.Config.Tools.DefaultTimeoutSeconds = 7
+	host.Config.Tools.Timeouts = map[string]int{"mcp__fixture_server__echo": 11, "mcp__fixture-server__list_resources": 13}
 	host.Config.MCP = map[string]setting.MCP{
-		"fixture": {URL: endpoint.URL, Required: true},
-		"bad":     {URL: endpoint.URL, Command: "invalid-conflict"},
+		"fixture-server": {URL: endpoint.URL, Required: true, ToolTimeoutSec: 17},
+		"bad":            {URL: endpoint.URL, Command: "invalid-conflict"},
 	}
 	space := initial.Workspace
 	store := session.New(host.Config.Home, session.Meta{Project: space.Root, Cwd: space.Cwd, Model: "fixture"})
@@ -62,6 +64,22 @@ func TestMCPToolsFromHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer conversation.Close()
+	remote := conversation.mcp.ServerTools("fixture-server")
+	for _, item := range conversation.configureTools(remote, setting.Model{}) {
+		if item.Info().Timeout != 17*time.Second {
+			t.Fatalf("MCP deadline %s: %v", item.Info().Name, item.Info().Timeout)
+		}
+	}
+	initial.Host.Config.Tools = host.Config.Tools
+	for _, item := range initial.configureTools(remote, setting.Model{}) {
+		want := 7 * time.Second
+		if item.Info().Name == "mcp__fixture_server__echo" {
+			want = 11 * time.Second
+		}
+		if item.Info().Timeout != want {
+			t.Fatalf("MCP deadline without a server override for %s: %v, want %v", item.Info().Name, item.Info().Timeout, want)
+		}
+	}
 	statuses := conversation.MCPStatuses()
 	if len(statuses) != 2 || statuses[0].OK || !statuses[1].OK || statuses[1].ToolCount != 1 {
 		t.Fatalf("MCP statuses %+v", statuses)
@@ -83,12 +101,16 @@ func TestReviewChangesAreReadOnlyAndCoverWorktree(t *testing.T) {
 	kinds := []string{"staged", "unstaged", "untracked"}
 	expect := []string{"+staged change", "+unstaged change", "untracked.txt"}
 	model := fixtureModel{reply: func(call modelapi.Call) (*modelapi.Response, error) {
-		if policy := contextText(call.Prompt); !strings.Contains(policy, "Current mode: review") || strings.Contains(policy, "<proposed_plan>") {
+		policy := contextText(call.Prompt)
+		if !strings.Contains(policy, "Current mode: review") || strings.Contains(policy, "<proposed_plan>") {
 			return nil, fmt.Errorf("review inherited planning instructions")
+		}
+		if !strings.Contains(policy, "tools.review_changes") || strings.Contains(policy, "# Command workflow") || strings.Contains(policy, "tools.clara__subagent__spawn") {
+			return nil, fmt.Errorf("review policy disagrees with read-only script tools")
 		}
 		for _, tool := range call.Tools {
 			switch tool.GetName() {
-			case "exec_command", "write_stdin", "edit":
+			case "bash", "edit", "write":
 				return nil, fmt.Errorf("review exposed %s", tool.GetName())
 			}
 		}
@@ -209,7 +231,11 @@ func TestSteeringFollowupAndQuestion(t *testing.T) {
 	if err != nil || question.Message.Kind != "question" || len(question.Message.QuestionItemIDs) != 1 || question.Next == nil {
 		t.Fatalf("question: %+v, %v", question, err)
 	}
-	answer, err := c.ReadMessages(ctx, appwire.MessageQuery{Anchor: *question.Next})
+	reply, err := c.ReadMessages(ctx, appwire.MessageQuery{Anchor: *question.Next})
+	if err != nil || reply.Message.Text != "Question answered." || reply.Next == nil {
+		t.Fatalf("in-flight reply: %+v, %v", reply, err)
+	}
+	answer, err := c.ReadMessages(ctx, appwire.MessageQuery{Anchor: *reply.Next})
 	if err != nil || answer.Message.Kind != "answer" || !reflect.DeepEqual(answer.Message.QuestionItemIDs, question.Message.QuestionItemIDs) ||
 		!strings.Contains(answer.Message.Text, "option 1") || strings.Contains(answer.Message.Text, "send_user_message_question_reply") {
 		t.Fatalf("answer: %+v, %v", answer, err)
@@ -243,5 +269,105 @@ func TestQueuedInputDisplayRecordedOnce(t *testing.T) {
 		if cell.Kind == "user" && cell.Text == "late input" {
 			t.Fatal("unaccepted input entered the transcript")
 		}
+	}
+}
+
+func TestACPInputQueueWithdrawalAndFinalBatch(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
+	defer cancel()
+	waiting, release := make(chan struct{}), make(chan struct{})
+	var requests [][]modelapi.Message
+	c, _ := testHost(t, t.TempDir(), fixtureModel{reply: func(call modelapi.Call) (*modelapi.Response, error) {
+		requests = append(requests, call.Prompt)
+		if len(requests) == 1 {
+			close(waiting)
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-release:
+			}
+		}
+		return demoText("Finished."), nil
+	}})
+	run, err := c.Start(ctx, prompt.Execute, "first prompt", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-waiting:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	for _, item := range []struct {
+		text   string
+		follow bool
+	}{
+		{"queue alpha", true}, {"queue beta", false}, {"queue gamma", false}, {"queue delta", true},
+	} {
+		if ok, err := c.QueueInput(ctx, run, item.text, item.follow); !ok || err != nil {
+			t.Fatal(err)
+		}
+	}
+	file, err := AttachBytes(ctx, c.Host.Config.Home, "withdraw.png", imageFixture(t), c.Host.Config.Images)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := c.QueueAttachments(ctx, run, "", false, []session.Attachment{file}); !ok || err != nil {
+		t.Fatal(err)
+	}
+	q, err := c.acpQueue()
+	if err != nil || len(q.Pending) != 5 || q.Pending[0].Mode != "followup" || q.Pending[1].Mode != "steer" || q.Pending[0].ID == q.Pending[1].ID {
+		t.Fatalf("queue: %+v %v", q, err)
+	}
+	if turn := c.Store.ActiveTurn(); turn == nil || len(turn.Cells) > 0 {
+		t.Fatalf("pending input leaked to active history: %+v", turn)
+	}
+	req := appwire.Request{SubmissionID: q.Pending[4].ID, QueueVersion: q.Version}
+	claim, err := c.acpWithdraw(ctx, req)
+	if err != nil || claim.Withdrawn == nil || len(claim.Withdrawn.Attachments) != 1 || claim.Withdrawn.Attachments[0].Hash != file.Hash {
+		t.Fatalf("claim: %+v %v", claim, err)
+	}
+	if _, err = c.acpWithdraw(ctx, req); err == nil {
+		t.Fatal("second claim succeeded")
+	}
+	close(release)
+	if _, err = run.Wait(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if len(requests) != 2 {
+		t.Fatalf("model requests: %d", len(requests))
+	}
+	var body strings.Builder
+	for _, m := range requests[1] {
+		body.WriteString(session.Text(m))
+	}
+	rest := body.String()
+	for _, item := range q.Pending[:4] {
+		var found bool
+		_, rest, found = strings.Cut(rest, item.Text)
+		if !found || strings.Count(body.String(), item.Text) != 1 {
+			t.Fatalf("out-of-order input %s", item.ID)
+		}
+	}
+	turn, err := c.Store.ReadTurn(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	turnID := ""
+	for _, cell := range turn.Cells {
+		if cell.Kind != "user" {
+			continue
+		}
+		if n == 0 {
+			turnID = cell.InputTurnID
+		}
+		if n >= 4 || cell.SubmissionID != q.Pending[n].ID || cell.InputTurnID == "" || cell.InputTurnID != turnID {
+			t.Fatalf("delivered input %d: %+v", n, cell)
+		}
+		n++
+	}
+	if n != 4 {
+		t.Fatalf("delivered %d", n)
 	}
 }
