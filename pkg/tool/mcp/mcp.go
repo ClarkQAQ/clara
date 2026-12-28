@@ -226,10 +226,24 @@ func listTools(ctx context.Context, client *sdkmcp.ClientSession, server string)
 		if err != nil {
 			return nil, err
 		}
+		var output json.RawMessage
+		if tool.OutputSchema != nil {
+			output, err = json.Marshal(tool.OutputSchema)
+			if err != nil {
+				return nil, err
+			}
+		}
+		description := strings.TrimSpace(tool.Description)
+		if description == "" {
+			description = strings.TrimSpace(tool.Title)
+		}
+		if description == "" {
+			description = "The MCP tool " + tool.Name + "."
+		}
 		readOnly := tool.Annotations != nil && tool.Annotations.ReadOnlyHint
 		remoteTools = append(remoteTools, toolapi.MCPTool{
-			Server: server, Name: tool.Name, Description: tool.Description,
-			InputSchema: raw, ReadOnly: readOnly,
+			Server: server, Name: tool.Name, Description: description,
+			InputSchema: raw, OutputSchema: output, ReadOnly: readOnly,
 		})
 	}
 	return remoteTools, nil
@@ -290,7 +304,10 @@ func (m *Manager) watchRefresh(ctx context.Context) {
 }
 
 // Tools returns a dynamic tool source for all connected servers.
-func (m *Manager) Tools() []toolapi.Tool {
+func (m *Manager) Tools() []toolapi.Tool { return m.ServerTools("") }
+
+// ServerTools selects one connection after resolving the complete catalog.
+func (m *Manager) ServerTools(server string) []toolapi.Tool {
 	if m == nil {
 		return nil
 	}
@@ -300,17 +317,7 @@ func (m *Manager) Tools() []toolapi.Tool {
 		names = append(names, name)
 	}
 	m.mu.RUnlock()
-	sort.Strings(names)
-	var out []toolapi.Tool
-	for _, name := range names {
-		out = append(out, (&toolapi.MCPTools{Caller: m, Server: name}).All()...)
-	}
-	return out
-}
-
-// ServerTools returns a tool source for one server.
-func (m *Manager) ServerTools(server string) []toolapi.Tool {
-	return (&toolapi.MCPTools{Caller: m, Server: server}).All()
+	return (&toolapi.MCPTools{Caller: m, Server: server, Servers: names}).All()
 }
 
 func (m *Manager) CanonicalTools() []toolapi.MCPTool {
@@ -346,10 +353,36 @@ func (m *Manager) CallTool(ctx context.Context, server, name string, arguments j
 	if err != nil {
 		return toolapi.ErrorResult(err.Error()), err
 	}
-	return toolResult(result)
+	return toolResult(server+"/"+name, result)
 }
 
-func toolResult(result *sdkmcp.CallToolResult) (toolapi.Result, error) {
+func toolResult(name string, result *sdkmcp.CallToolResult) (toolapi.Result, error) {
+	if result.NeedsInput() {
+		return toolapi.ErrorResult("The MCP service requested additional input and did not complete the call."), nil
+	}
+	whole := *result
+	whole.Meta = nil
+	if whole.Content == nil {
+		whole.Content = []sdkmcp.Content{}
+	}
+	raw, err := json.Marshal(&whole)
+	if err != nil {
+		return toolapi.Result{}, err
+	}
+	converted, err := modelResult(result)
+	if err != nil {
+		// A single media response cannot represent mixed or repeated blocks.
+		converted = toolapi.TextResult(string(raw))
+		converted.IsError = result.IsError
+	}
+	if result.IsError && strings.TrimSpace(converted.Content) == "" {
+		converted.Content = "The MCP tool " + name + " failed."
+	}
+	converted.ScriptValue = json.RawMessage(raw)
+	return converted, nil
+}
+
+func modelResult(result *sdkmcp.CallToolResult) (toolapi.Result, error) {
 	var lines []string
 	var data []byte
 	var mime string

@@ -14,6 +14,7 @@ import (
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"clara/pkg/model"
+	"clara/pkg/tool"
 	mcpconnector "clara/pkg/tool/mcp"
 )
 
@@ -56,9 +57,10 @@ func TestManagerConnectsCallsAndCloses(t *testing.T) {
 	})
 	sdkmcp.AddTool(server, &sdkmcp.Tool{
 		Name: "echo", Description: "Echo text",
-		Annotations: &sdkmcp.ToolAnnotations{ReadOnlyHint: true},
+		OutputSchema: map[string]any{"type": "object", "properties": map[string]any{"echo": map[string]any{"type": "string"}}},
+		Annotations:  &sdkmcp.ToolAnnotations{ReadOnlyHint: true},
 	}, func(_ context.Context, _ *sdkmcp.CallToolRequest, input echoInput) (*sdkmcp.CallToolResult, any, error) {
-		return nil, map[string]string{"echo": input.Text}, nil
+		return &sdkmcp.CallToolResult{Meta: sdkmcp.Meta{"private": true}}, map[string]string{"echo": input.Text}, nil
 	})
 	serverTransport, clientTransport := sdkmcp.NewInMemoryTransports()
 	go func() {
@@ -91,6 +93,13 @@ func TestManagerConnectsCallsAndCloses(t *testing.T) {
 	result, err := items[0].Run(ctx, model.ToolCall{Input: `{"text":"hi"}`})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if !strings.Contains(string(items[0].Info().OutputSchema), `"echo"`) {
+		t.Fatalf("Missing declared output: %s", items[0].Info().OutputSchema)
+	}
+	raw, ok := result.ScriptValue.(json.RawMessage)
+	if !ok || !bytes.Contains(raw, []byte(`"structuredContent":{"echo":"hi"}`)) || !bytes.Contains(raw, []byte(`"content":[`)) || bytes.Contains(raw, []byte(`"_meta"`)) {
+		t.Fatalf("script: %s", raw)
 	}
 	if result.IsError || !strings.Contains(result.Content, "hi") {
 		t.Fatalf("result = %+v", result)
@@ -154,11 +163,18 @@ func TestLegacyStdioServer(t *testing.T) {
 	}
 	server := sdkmcp.NewServer(&sdkmcp.Implementation{Name: "legacy", Version: "1"}, nil)
 	sdkmcp.AddTool(server, &sdkmcp.Tool{Name: "echo"}, func(_ context.Context, _ *sdkmcp.CallToolRequest, input echoInput) (*sdkmcp.CallToolResult, any, error) {
-		return nil, map[string]string{"echo": input.Text}, nil
+		return &sdkmcp.CallToolResult{Meta: sdkmcp.Meta{"private": true}}, map[string]string{"echo": input.Text}, nil
 	})
 	transport := &sdkmcp.IOTransport{Reader: io.NopCloser(io.MultiReader(bytes.NewReader(first), input)), Writer: os.Stdout}
 	if err := server.Run(t.Context(), transport); err != nil {
 		t.Fatal(err)
 	}
 	os.Exit(0)
+}
+
+func TestMCPResultSchemaLocalPointers(t *testing.T) {
+	schema := tool.MCPResultSchema(json.RawMessage(`{"type":"object","properties":{"const":{"$ref":"#/$defs/A"},"parent":{"$ref":"#"},"sample":{"default":{"$ref":"#"}}},"$defs":{"A":{"type":"string"}}}`))
+	if !json.Valid(schema) || !bytes.Contains(schema, []byte(`"const":{"$ref":"#/properties/structuredContent/$defs/A"}`)) || !bytes.Contains(schema, []byte(`"parent":{"$ref":"#/properties/structuredContent"}`)) || !bytes.Contains(schema, []byte(`"default":{"$ref":"#"}`)) {
+		t.Fatal(string(schema))
+	}
 }

@@ -143,7 +143,7 @@ When [upgrading](upgrades.md#move-selected-administration-settings), configure t
 4. Set a default price per 1,000 calls. A blank tool price inherits it. An explicit zero is free. One call each at rates 5, 20 and 0 costs 0.025 in total.
 5. In **Subscriptions → Features and storage → Available MCP**, choose explicit services or **All services** to include future enabled services too. An empty selection disables MCP. Only enabled tools from saved catalogs are available.
 
-Cloud checks rights and prices immediately before each call. Successful executions count once, including empty results. Discovery, connection tests, local searches, errors, `isError` responses, timeouts and cancellations are free.
+The saved input and output schemas appear in [Code Mode](../../pkg/codemode/README.md) under a namespace for each service. Cloud checks rights and prices immediately before each call. Successful executions count once, including empty results. Discovery, connection tests, local searches, errors, `isError` responses, timeouts and cancellations are free.
 
 ### audio.cpp
 

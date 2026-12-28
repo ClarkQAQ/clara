@@ -51,10 +51,11 @@ func TestOrdinaryChecklistRejectsOutcomeOnlyFields(t *testing.T) {
 }
 
 func TestPlanExplorationAuthorizesOnlyReadOnlyMCP(t *testing.T) {
-	server := MCPTools{Server: "fixture"}
-	items := append(server.resourceTools(),
-		server.remoteTool(MCPTool{Server: "fixture", Name: "inspect", ReadOnly: true}),
-		server.remoteTool(MCPTool{Server: "fixture", Name: "change"}))
+	server := MCPTools{Server: "fixture", Caller: mcpNameFixture{tools: []MCPTool{
+		{Server: "fixture", Name: "inspect", ReadOnly: true},
+		{Server: "fixture", Name: "change"},
+	}}}
+	items := server.Tools()
 	for _, item := range items {
 		info := item.Info()
 		err := PlanExploration(t.Context(), info, model.ToolCall{})

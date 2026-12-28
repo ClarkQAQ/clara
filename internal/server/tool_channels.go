@@ -119,7 +119,7 @@ func parseToolChannel(c *v1.ToolChannel) (toolchannel.Channel, error) {
 	if ch.Kind == toolchannel.MCP {
 		ch.MCPTransport = c.McpTransport
 		for _, t := range c.McpTools {
-			ch.MCPTools = append(ch.MCPTools, toolchannel.MCPTool{Name: t.GetName(), Description: t.GetDescription(), InputSchema: json.RawMessage(t.GetInputSchemaJson()), ReadOnly: t.GetReadOnly(), Enabled: t.GetEnabled(), Price: t.GetPrice()})
+			ch.MCPTools = append(ch.MCPTools, toolchannel.MCPTool{Name: t.GetName(), Description: t.GetDescription(), InputSchema: json.RawMessage(t.GetInputSchemaJson()), OutputSchema: json.RawMessage(t.GetOutputSchemaJson()), ReadOnly: t.GetReadOnly(), Enabled: t.GetEnabled(), Price: t.GetPrice()})
 		}
 	}
 	if ch.Kind == toolchannel.Speech {
@@ -245,7 +245,7 @@ func channelSecret(c *v1.ToolChannel) *string {
 func asMCPTools(items []toolchannel.MCPTool) []*v1.MCPTool {
 	var out []*v1.MCPTool
 	for _, t := range items {
-		out = append(out, &v1.MCPTool{Name: t.Name, Description: t.Description, InputSchemaJson: string(t.InputSchema), ReadOnly: t.ReadOnly, Enabled: t.Enabled, Price: t.Price})
+		out = append(out, &v1.MCPTool{Name: t.Name, Description: t.Description, InputSchemaJson: string(t.InputSchema), OutputSchemaJson: string(t.OutputSchema), ReadOnly: t.ReadOnly, Enabled: t.Enabled, Price: t.Price})
 	}
 	return out
 }

@@ -20,6 +20,12 @@ func (s *Service) prepareTools(ctx context.Context, j *job, checkpoints ...*chec
 		return nil, nil, err
 	}
 	j.mcp = newMCPRun(s.ToolChannels, j.account, catalog)
+	if j.mcp != nil {
+		j.mcp.plan = j.inPlanMode()
+		if len(checkpoints) > 0 && checkpoints[0] != nil {
+			j.mcp.pin(checkpoints[0])
+		}
+	}
 	j.web, j.documents, j.asr = nil, nil, nil
 	if selected, ok := channels[toolchannel.Search]; ok {
 		search := accountSearch{channels: s.ToolChannels, account: j.account, selected: selected}

@@ -17,12 +17,13 @@ import (
 )
 
 type MCPTool struct {
-	Name        string          `json:"name"`
-	Description string          `json:"description,omitempty"`
-	InputSchema json.RawMessage `json:"input_schema"`
-	ReadOnly    bool            `json:"read_only,omitempty"`
-	Enabled     bool            `json:"enabled"`
-	Price       string          `json:"price,omitempty"`
+	Name         string          `json:"name"`
+	Description  string          `json:"description,omitempty"`
+	InputSchema  json.RawMessage `json:"input_schema"`
+	OutputSchema json.RawMessage `json:"output_schema,omitempty"`
+	ReadOnly     bool            `json:"read_only,omitempty"`
+	Enabled      bool            `json:"enabled"`
+	Price        string          `json:"price,omitempty"`
 }
 
 func (c Channel) validMCPConnection() bool {
@@ -37,8 +38,9 @@ func (c Channel) normalizeMCP() error {
 	}
 	seen := make(map[string]bool, len(c.MCPTools))
 	for _, item := range c.MCPTools {
-		var schema map[string]json.RawMessage
+		var schema, output map[string]json.RawMessage
 		if strings.TrimSpace(item.Name) == "" || seen[item.Name] || json.Unmarshal(item.InputSchema, &schema) != nil || schema == nil ||
+			len(item.OutputSchema) > 0 && (json.Unmarshal(item.OutputSchema, &output) != nil || output == nil) ||
 			item.Price != "" && !billing.ValidTokenPrice(item.Price) {
 			return ErrInvalid
 		}
@@ -108,7 +110,7 @@ func (s *Service) DiscoverMCP(ctx context.Context, c Channel, key *string, testO
 	}
 	items := make([]MCPTool, 0, len(tools))
 	for _, t := range tools {
-		items = append(items, MCPTool{Name: t.Name, Description: t.Description, InputSchema: t.InputSchema, ReadOnly: t.ReadOnly, Enabled: true})
+		items = append(items, MCPTool{Name: t.Name, Description: t.Description, InputSchema: t.InputSchema, OutputSchema: t.OutputSchema, ReadOnly: t.ReadOnly, Enabled: true})
 	}
 	return items, nil
 }

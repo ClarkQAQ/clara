@@ -180,6 +180,7 @@ message MCPTool {
   bool enabled = 5;
   // Empty inherits the service price. Explicit zero is free.
   string price = 6;
+  string output_schema_json = 7;
 }
 
 message DiscoverMCPToolsRequest {

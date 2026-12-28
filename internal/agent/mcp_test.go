@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -59,36 +60,43 @@ func TestMCPDynamicTools(t *testing.T) {
 			cfg, count := mcpFixture(t, child)
 			s := testService(t)
 			enablePaidTool(t, s, cfg)
+			if child {
+				cfg.Name = "Other"
+				enablePaidTool(t, s, cfg)
+			}
 			chat := ordinaryTest(t, s)
 			submitTest(t, s, chat.ID, "Plan route", "steer")
 			var chosen string
 			language := &capturedPromptModel{reply: func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
 				if child {
 					if step == 1 {
-						return webFixtureCall("subagent_task", `{"task_name":"directions","role":"researcher","message":"Find a route"}`), nil
+						return webFixtureCall("clara__subagent__spawn", `{"name":"directions","role":"researcher","task":"Find a route","tools":["mcp__server"],"wait":true}`), nil
 					}
 					step--
 				}
 				var names []string
-				for _, fn := range call.Tools {
+				for _, fn := range availableTools(call) {
 					if strings.HasPrefix(fn.GetName(), "mcp__") {
 						names = append(names, fn.GetName())
 					}
 				}
 				switch step {
 				case 1:
-					if !promptTool(call, mcpSearchName) || len(names) != 0 {
-						t.Errorf("unexpected initial tools %v", names)
+					want := 5
+					if child {
+						want = 4
 					}
-					return webFixtureCall(mcpSearchName, `{"query":"route"}`), nil
-				case 2:
-					if len(names) != 1 || count.Load() != 0 {
-						t.Errorf("after search: %v, calls %d", names, count.Load())
-						return residentTextStream("Failed"), nil
+					chosen = "mcp__server__route"
+					if len(names) != want || !slices.Contains(names, chosen) || promptTool(call, mcpSearchName) == child || count.Load() != 0 {
+						t.Errorf("initial tools %v, child=%t", names, child)
 					}
-					chosen = names[0]
+					for _, name := range names {
+						if core.ScriptNamespace(name) != "mcp__server" || child && name == "mcp__server__empty" {
+							t.Errorf("ungranted tool %q", name)
+						}
+					}
 					return webFixtureCall(chosen, "{}"), nil
-				case 3:
+				case 2:
 					if count.Load() != 1 {
 						t.Errorf("tool call count %d", count.Load())
 					}
@@ -114,6 +122,7 @@ func TestMCPBillingAndRevocation(t *testing.T) {
 	ctx := t.Context()
 	s := testService(t)
 	cfg, count := mcpFixture(t, false)
+	cfg.MCPTools[1].OutputSchema = json.RawMessage(`{"type":"object","properties":{"distance":{"type":"integer"}}}`)
 	enablePaidTool(t, s, cfg)
 	j := job{account: "one", kind: "ordinary"}
 	tools, _, err := s.prepareTools(ctx, &j)
@@ -129,24 +138,34 @@ func TestMCPBillingAndRevocation(t *testing.T) {
 			t.Fatal(result, err)
 		}
 		history := []model.Message{{Role: model.MessageRoleTool, Content: []model.MessagePart{model.ToolResultPart{ClientMetadata: result.Metadata}}}}
-		found := j.mcp.loaded(nil, history, codingRole)
-		if len(found) != 1 {
-			t.Fatalf("search %q returned %v", query, result)
+		found := j.mcp.loaded(tools, history, codingRole)
+		if len(found) != len(tools) {
+			t.Fatalf("duplicate tool after search: %q", query)
 		}
-		return found[0]
+		return knowledgeFixtureTool(t, found, "mcp__server__"+query)
 	}
 	if result, err := search.Run(ctx, model.ToolCall{Input: `{"query":"地图"}`}); err != nil || result.Metadata != "" || !strings.Contains(result.Content, "5 matches") {
 		t.Fatalf("wide search %+v, %v", result, err)
 	}
 	for _, name := range []string{"locations", "route", "weather", "broken", "empty"} {
 		fn := find(name)
+		if !strings.Contains(string(fn.Info().OutputSchema), `"structuredContent"`) {
+			t.Fatalf("missing MCP result schema: %s", fn.Info().OutputSchema)
+		}
 		res, err := fn.Run(ctx, model.ToolCall{Input: "{}"})
+		raw, ok := res.ScriptValue.(json.RawMessage)
+		if !ok || !strings.Contains(string(raw), `"content":[`) || strings.Contains(string(raw), `"isError":true`) != (name == "broken") {
+			t.Fatalf("%s script result: %s", name, raw)
+		}
 		if err != nil || res.IsError != (name == "broken") {
 			t.Fatalf("%s: %v %v", name, res, err)
 		}
 	}
 	old := find("route")
-	current, _, err := s.ToolChannels.ResolveMCP(ctx, "one", j.mcp.items[old.Info().Name].id, "route")
+	if !strings.Contains(string(old.Info().OutputSchema), `"distance"`) {
+		t.Fatalf("lost output schema: %s", old.Info().OutputSchema)
+	}
+	current, _, err := s.ToolChannels.ResolveMCP(ctx, "one", j.mcp.items[j.mcp.names[0]].id, "route")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,34 +221,32 @@ func TestMCPModelProtocols(t *testing.T) {
 					w.WriteHeader(400)
 					return
 				}
-				var search bool
-				var loaded []string
+				var script bool
 				for _, item := range request.Tools {
 					name := item.Name
 					if name == "" {
 						name = item.Function.Name
 					}
-					if name == mcpSearchName {
-						search = true
+					if name == "codemode" {
+						script = true
 					}
-					if strings.HasPrefix(name, "mcp__") {
-						loaded = append(loaded, name)
+					if name == mcpSearchName || strings.HasPrefix(name, "mcp__") {
+						t.Errorf("MCP tool %q was exposed as a direct call", name)
 					}
+				}
+				if !script {
+					t.Error("missing Code Mode")
 				}
 				step := steps.Add(1)
 				var name, args string
 				switch step {
 				case 1:
-					if !search || len(loaded) != 0 {
-						t.Errorf("initial search=%v loaded=%v", search, loaded)
-					}
-					name, args = mcpSearchName, `{"query":"route"}`
+					name, args = "codemode", `{"code":"return await api('mcp__server')"}`
 				case 2:
-					if len(loaded) != 1 || calls.Load() != 0 {
-						t.Errorf("loaded=%v calls=%d", loaded, calls.Load())
-					} else {
-						name, args = loaded[0], "{}"
+					if !strings.Contains(string(request.Input)+string(request.Messages), "route") || calls.Load() != 0 {
+						t.Errorf("MCP namespace not discovered, calls=%d", calls.Load())
 					}
+					name, args = "codemode", `{"code":"return await tools.mcp.server.route({})"}`
 				case 3:
 					if !strings.Contains(string(request.Input)+string(request.Messages), "called route") {
 						t.Error("missing MCP result")
@@ -237,27 +254,11 @@ func TestMCPModelProtocols(t *testing.T) {
 				default:
 					t.Errorf("unexpected model request %d", step)
 				}
-				w.Header().Set("Content-Type", "text/event-stream")
-				id := fmt.Sprintf("call_%d", step)
-				if protocol == "completions" {
-					finish, delta := "stop", `{"content":"Done."}`
-					if name != "" {
-						finish = "tool_calls"
-						delta = fmt.Sprintf(`{"tool_calls":[{"index":0,"id":%q,"type":"function","function":{"name":%q,"arguments":%q}}]}`, id, name, args)
-					}
-					fmt.Fprintf(w, "data: "+`{"id":"chatcmpl_mcp","model":"fixture","choices":[{"index":0,"delta":%s,"finish_reason":%q}]}`+"\n\ndata: [DONE]\n\n", delta, finish)
-					return
-				}
-				item := `{"id":"msg_mcp","type":"message","role":"assistant","content":[{"type":"output_text","text":"Done."}]}`
 				if name != "" {
-					item = fmt.Sprintf(`{"id":"fc_%s","call_id":%q,"type":"function_call","name":%q,"arguments":%q}`, id, id, name, args)
-					for _, event := range []string{"added", "done"} {
-						fmt.Fprintf(w, "data: "+`{"type":"response.output_item.%s","output_index":0,"item":%s}`+"\n\n", event, item)
-					}
-				} else {
-					fmt.Fprint(w, "data: "+`{"type":"response.output_text.delta","item_id":"msg_mcp","delta":"Done."}`+"\n\n")
+					part := fixtureToolCall("", name, args)
+					name, args = part.ToolCallName, part.ToolCallInput
 				}
-				fmt.Fprintf(w, "data: "+`{"type":"response.completed","response":{"id":"resp_mcp","object":"response","model":"fixture","status":"completed","output":[%s]}}`+"\n\n", item)
+				writeToolStep(w, protocol, step, name, args)
 			}))
 			defer server.Close()
 			useTestModelRelay(t, s, server.URL, protocol)
@@ -271,6 +272,30 @@ func TestMCPModelProtocols(t *testing.T) {
 			}
 		})
 	}
+}
+
+func writeToolStep(w http.ResponseWriter, protocol string, step int32, name, args string) {
+	w.Header().Set("Content-Type", "text/event-stream")
+	id := fmt.Sprintf("call_%d", step)
+	if protocol == "completions" {
+		finish, delta := "stop", `{"content":"Done."}`
+		if name != "" {
+			finish = "tool_calls"
+			delta = fmt.Sprintf(`{"tool_calls":[{"index":0,"id":%q,"type":"function","function":{"name":%q,"arguments":%q}}]}`, id, name, args)
+		}
+		fmt.Fprintf(w, "data: "+`{"id":"chatcmpl_mcp","model":"fixture","choices":[{"index":0,"delta":%s,"finish_reason":%q}]}`+"\n\ndata: [DONE]\n\n", delta, finish)
+		return
+	}
+	item := `{"id":"msg_mcp","type":"message","role":"assistant","content":[{"type":"output_text","text":"Done."}]}`
+	if name != "" {
+		item = fmt.Sprintf(`{"id":"fc_%s","call_id":%q,"type":"function_call","name":%q,"arguments":%q}`, id, id, name, args)
+		for _, event := range []string{"added", "done"} {
+			fmt.Fprintf(w, "data: "+`{"type":"response.output_item.%s","output_index":0,"item":%s}`+"\n\n", event, item)
+		}
+	} else {
+		fmt.Fprint(w, "data: "+`{"type":"response.output_text.delta","item_id":"msg_mcp","delta":"Done."}`+"\n\n")
+	}
+	fmt.Fprintf(w, "data: "+`{"type":"response.completed","response":{"id":"resp_mcp","object":"response","model":"fixture","status":"completed","output":[%s]}}`+"\n\n", item)
 }
 
 func TestMCPSearchPagingAndRestoredSelection(t *testing.T) {
@@ -302,7 +327,8 @@ func TestMCPSearchPagingAndRestoredSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 	one, two := mcpName(catalog[0].ID, catalog[0].MCPTools[1]), mcpName(catalog[1].ID, catalog[1].MCPTools[1])
-	if one == two || !strings.Contains(string(row.Content), one) || !strings.Contains(string(row.Content), two) {
+	first, second := r.items[one].alias, r.items[two].alias
+	if first == second || core.ScriptNamespace(first) == core.ScriptNamespace(second) || !strings.Contains(string(row.Content), first) || !strings.Contains(string(row.Content), second) {
 		t.Fatalf("missing matches: %s", row.Content)
 	}
 	read, err := search.Run(tool.WithPlanMode(ctx, true), model.ToolCall{Input: `{"query":"empty"}`})
@@ -314,6 +340,11 @@ func TestMCPSearchPagingAndRestoredSelection(t *testing.T) {
 	if err != nil || selected.IsError || selected.Metadata == "" {
 		t.Fatal(selected, err)
 	}
+	if !strings.Contains(selected.Content, second) {
+		t.Fatalf("legacy lookup: %s", selected.Content)
+	}
+	// Simulate a selection made by a Cloud build that only knew opaque IDs.
+	selected = model.WithResponseMetadata(selected, mcpSelection{Name: two})
 	history := []model.Message{
 		model.NewUserMessage(strings.Repeat("old", 3000)),
 		model.NewUserMessage("Plan a route"),
@@ -414,5 +445,39 @@ func TestMCPPriceSnapshotAndOfflineService(t *testing.T) {
 	overview, err := s.ToolChannels.Wallet.Overview(ctx, "one")
 	if err != nil || overview.Balance != "0.987" || count.Load() != 1 {
 		t.Fatalf("balance %s calls %d error %v", overview.Balance, count.Load(), err)
+	}
+}
+
+func TestMCPResumeKeepsServiceIdentity(t *testing.T) {
+	channel := func(id string) toolchannel.Channel {
+		return toolchannel.Channel{ID: id, Name: "maps", MCPTools: []toolchannel.MCPTool{
+			{Name: "route", ReadOnly: true, Enabled: true, InputSchema: json.RawMessage(`{"type":"object"}`)},
+			{Name: "post", Enabled: true, InputSchema: json.RawMessage(`{"type":"object"}`)},
+		}}
+	}
+	a, b, c := channel("first"), channel("second"), channel("new")
+	original := newMCPRun(nil, "one", []toolchannel.Channel{a, b})
+	state := &checkpoint{}
+	original.pin(state)
+	original.plan = true
+	if got := original.appendSearch(nil, codingRole); len(got) != 3 {
+		t.Fatalf("plan must expose search and two read-only tools, got %d", len(got))
+	}
+	id := mcpName(a.ID, a.MCPTools[0])
+	alias := original.items[id].alias
+	if alias == "mcp__maps__route" {
+		t.Fatal("ambiguous service names")
+	}
+	a.MCPTools[1].ReadOnly = true
+	restored := newMCPRun(nil, "one", []toolchannel.Channel{c, a})
+	restored.pin(state)
+	if len(restored.names) != 1 || restored.names[0] != id || restored.items[id].alias != alias {
+		t.Fatalf("rebound tool or changed signature: %+v", restored.items)
+	}
+	items := restored.appendSearch(nil, codingRole)
+	legacy := []model.Message{{Role: model.MessageRoleTool, Content: []model.MessagePart{model.ToolResultPart{ClientMetadata: fmt.Sprintf(`{"mcp_tool":%q}`, id)}}}}
+	loaded := restored.loaded(items, legacy, codingRole)
+	if len(loaded) != 2 || loaded[1].Info().Name != id || items[1].Info().Name != alias {
+		t.Fatalf("legacy binding duplicated or mutated the service catalog")
 	}
 }

@@ -2,6 +2,7 @@ package mcp_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -68,6 +69,14 @@ func TestRemoteToolsOnly(t *testing.T) {
 				}
 				for _, item := range items {
 					result, err := remote.Call(t.Context(), item.Name, []byte(`{"text":"hi"}`))
+					var receipt struct {
+						Content []json.RawMessage `json:"content"`
+						IsError bool              `json:"isError"`
+					}
+					raw, ok := result.ScriptValue.(json.RawMessage)
+					if !ok || json.Unmarshal(raw, &receipt) != nil || receipt.Content == nil || receipt.IsError != result.IsError || result.IsError && result.Content == "" {
+						t.Fatalf("%s receipt: %s", item.Name, raw)
+					}
 					if err != nil || result.IsError != (item.Name == "broken") || (item.Name == "echo" && result.Content != "hi") {
 						t.Fatalf("%s: %+v, %v", item.Name, result, err)
 					}
@@ -139,6 +148,10 @@ func TestRemoteCancellationAndRecovery(t *testing.T) {
 			remote = dial()
 			defer remote.Close()
 			result, err := remote.Call(t.Context(), "run", []byte(`{"text":"next"}`))
+			raw, ok := result.ScriptValue.(json.RawMessage)
+			if !ok || strings.Count(string(raw), "image/png") != 2 {
+				t.Fatalf("media receipt: %s", raw)
+			}
 			if err != nil || result.IsError || strings.Count(result.Content, "image/png") != 2 || calls.Load() != 2 {
 				t.Fatalf("recovery %+v, %v", result, err)
 			}

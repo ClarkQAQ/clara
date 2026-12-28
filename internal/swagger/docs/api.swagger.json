@@ -13924,6 +13924,9 @@
         "price": {
           "type": "string",
           "description": "Empty inherits the service price. Explicit zero is free."
+        },
+        "outputSchemaJson": {
+          "type": "string"
         }
       }
     },

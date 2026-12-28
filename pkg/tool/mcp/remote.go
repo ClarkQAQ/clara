@@ -64,20 +64,7 @@ func (r *Remote) Call(ctx context.Context, name string, arguments json.RawMessag
 	if err != nil {
 		return tool.Result{}, err
 	}
-	if result.NeedsInput() {
-		return tool.ErrorResult("The MCP service requested additional input and did not complete the call."), nil
-	}
-	converted, err := toolResult(result)
-	if err == nil {
-		return converted, nil
-	}
-	// Successful calls with multiple media parts still count. Preserve the
-	// complete MCP response for paged reading without repeating the call.
-	raw, err := json.Marshal(result)
-	if err != nil {
-		return tool.Result{}, err
-	}
-	return tool.Result{Content: string(raw), IsError: result.IsError}, nil
+	return toolResult(name, result)
 }
 
 func (r *Remote) Close() error {

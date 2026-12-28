@@ -60,6 +60,8 @@ func (j job) privateFilesUsed(images *imageViewSession) bool {
 func (j job) inPlanMode() bool { return j.kind == "ordinary" && j.plan }
 
 type checkpoint struct {
+	MCPBindings              map[string]string       `json:",omitempty"`
+	Script                   json.RawMessage         `json:",omitempty"`
 	DevicePin                *device.DesktopIdentity `json:",omitempty"`
 	DeviceUnknown            bool                    `json:",omitempty"`
 	Questions                *tool.QuestionBatch     `json:",omitempty"`

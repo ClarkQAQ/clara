@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"clara/internal/toolchannel"
+	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 	"clara/pkg/tool"
@@ -23,6 +24,7 @@ const mcpSearchName = "mcp_search"
 type mcpRun struct {
 	channels *toolchannel.Service
 	account  string
+	plan     bool
 	items    map[string]mcpItem
 	names    []string
 	clients  map[string]*mcpClient
@@ -35,13 +37,17 @@ type mcpClient struct {
 }
 
 type mcpItem struct {
-	id, service string
+	id, service, alias string
 	toolchannel.MCPTool
 }
 
-// A changed signature must be searched again before it can be dispatched.
+// Legacy IDs also pin a tool signature for dispatch under its script name.
 func mcpName(id string, t toolchannel.MCPTool) string {
-	key := sha256.Sum256([]byte(fmt.Sprintf("%s\x00%s\x00%s\x00%t\x00%s", id, t.Name, t.Description, t.ReadOnly, t.InputSchema)))
+	signature := fmt.Sprintf("%s\x00%s\x00%s\x00%t\x00%s", id, t.Name, t.Description, t.ReadOnly, t.InputSchema)
+	if len(t.OutputSchema) > 0 {
+		signature += "\x00" + string(t.OutputSchema)
+	}
+	key := sha256.Sum256([]byte(signature))
 	return "mcp__" + base64.RawURLEncoding.EncodeToString(key[:])
 }
 
@@ -50,15 +56,47 @@ func newMCPRun(channels *toolchannel.Service, account string, catalog []toolchan
 		return nil
 	}
 	r := &mcpRun{channels: channels, account: account, items: map[string]mcpItem{}, clients: map[string]*mcpClient{}}
+	var entries []tool.MCPName
 	for _, c := range catalog {
 		r.clients[c.ID] = new(mcpClient)
 		for _, t := range c.MCPTools {
 			name := mcpName(c.ID, t)
 			r.names = append(r.names, name)
-			r.items[name] = mcpItem{c.ID, c.Name, t}
+			r.items[name] = mcpItem{id: c.ID, service: c.Name, MCPTool: t}
+			entries = append(entries, tool.MCPName{ServerID: c.ID, Server: c.Name, Name: t.Name})
 		}
 	}
+	for i, alias := range tool.MCPNames(entries) {
+		id := r.names[i]
+		item := r.items[id]
+		item.alias = alias
+		r.items[id] = item
+	}
 	return r
+}
+
+// Keep names bound to their original service and signature across a run
+// restart. A changed subscription can remove a tool, but another service
+// with the same display name must never inherit its pending calls.
+func (r *mcpRun) pin(state *checkpoint) {
+	if state.MCPBindings == nil {
+		state.MCPBindings = make(map[string]string, len(r.names))
+		for _, id := range r.names {
+			state.MCPBindings[id] = r.items[id].alias
+		}
+		return
+	}
+	r.names = slices.DeleteFunc(r.names, func(id string) bool {
+		alias, ok := state.MCPBindings[id]
+		if !ok {
+			delete(r.items, id)
+			return true
+		}
+		item := r.items[id]
+		item.alias = alias
+		r.items[id] = item
+		return false
+	})
 }
 
 func (r *mcpRun) close() {
@@ -83,7 +121,7 @@ func (r *mcpRun) allowed(role agentRole) []string {
 	if r == nil || role == pdfRole {
 		return nil
 	}
-	if !role.subagent() || role == generalRole {
+	if !r.plan && (!role.subagent() || role == generalRole) {
 		return r.names
 	}
 	var names []string
@@ -105,7 +143,7 @@ func (r *mcpRun) appendSearch(items []tool.Tool, role agentRole) []tool.Tool {
 		return items
 	}
 	search := tool.Func(tool.Definition{Name: mcpSearchName, Effects: []tool.Effect{tool.EffectRead}, ParallelSafe: true,
-		Description: "Find available MCP tools by service, tool name, or description. Use an empty query to browse. One match loads its definition for the next step. For multiple matches, search again with the exact returned ID. Continue large lists with read_output. Search does not invoke the service."},
+		Description: "Find available MCP tools by service, tool name, or description. Use an empty query to browse. Use the returned names directly in Code Mode. You can also browse each service with api(namespace). Continue large lists with read_output. Search does not invoke the service."},
 		func(ctx context.Context, in struct {
 			Query string `json:"query"`
 		}) (tool.Result, error) {
@@ -117,11 +155,11 @@ func (r *mcpRun) appendSearch(items []tool.Tool, role agentRole) []tool.Tool {
 				if tool.InPlanMode(ctx) && !item.ReadOnly {
 					continue
 				}
-				if query == name {
+				if query == name || query == item.alias {
 					found = []string{name}
 					break
 				}
-				if strings.Contains(strings.ToLower(item.service+" "+item.Name+" "+item.Description), term) {
+				if strings.Contains(strings.ToLower(item.service+" "+item.Name+" "+item.alias+" "+item.Description), term) {
 					found = append(found, name)
 				}
 			}
@@ -131,23 +169,27 @@ func (r *mcpRun) appendSearch(items []tool.Tool, role agentRole) []tool.Tool {
 			case 1:
 				name := found[0]
 				item := r.items[name]
-				result := tool.TextResult(fmt.Sprintf("Loaded %s · %s as %s.", item.service, item.Name, name))
-				return model.WithResponseMetadata(result, mcpSelection{Name: name}), nil
+				result := tool.TextResult(fmt.Sprintf("Loaded %s · %s as %s.", item.service, item.Name, item.alias))
+				return model.WithResponseMetadata(result, mcpSelection{Name: item.alias}), nil
 			}
 			var list strings.Builder
-			fmt.Fprintf(&list, "%d matches. Search again by ID to load a tool.\n", len(found))
+			fmt.Fprintf(&list, "%d matches.\n", len(found))
 			for _, name := range found {
 				item := r.items[name]
-				fmt.Fprintf(&list, "%s  %s · %s  %s\n", name, item.service, item.Name, item.Description)
+				fmt.Fprintf(&list, "%s  %s · %s  %s\n", item.alias, item.service, item.Name, item.Description)
 			}
 			return tool.TextResult(list.String()), nil
 		})
-	return append(items, search)
+	items = append(items, search)
+	for _, id := range names {
+		items = append(items, r.binding(id, r.items[id].alias))
+	}
+	return items
 }
 
 func mcpSelections(history []model.Message) []string {
 	var names []string
-	for _, msg := range history[prompt.ActiveTurn(history):] {
+	for _, msg := range core.NestedMessages(history[prompt.ActiveTurn(history):]) {
 		if msg.Metadata != nil && msg.Metadata.Kind == "handoff" {
 			names = append(names, msg.Metadata.LoadedTools...)
 		}
@@ -168,7 +210,7 @@ func mcpSelections(history []model.Message) []string {
 	return names
 }
 
-// Compaction removes tool exchanges. Carry only opaque IDs, never definitions or access.
+// Compaction carries selections, never definitions or access.
 func retainMCPSelections(history, compacted []model.Message) {
 	for _, msg := range compacted {
 		if msg.Metadata != nil && msg.Metadata.Kind == "handoff" {
@@ -182,22 +224,35 @@ func (r *mcpRun) loaded(items []tool.Tool, history []model.Message, role agentRo
 	if r == nil || role == pdfRole {
 		return items
 	}
-	items = slices.Clip(items)
-	for _, name := range mcpSelections(history) {
-		entry, ok := r.items[name]
-		if !ok || role.subagent() && role != generalRole && !entry.ReadOnly {
+	// Previous Cloud versions returned opaque tool IDs to scripts. Restore
+	// those names only for the turn that selected them, without listing a
+	// second copy of the tool or changing its signature and access checks.
+	for _, id := range mcpSelections(history) {
+		entry, ok := r.items[id]
+		if !ok || (r.plan || role.subagent() && role != generalRole) && !entry.ReadOnly {
 			continue
 		}
-		effect := tool.EffectOther
-		if entry.ReadOnly {
-			effect = tool.EffectRead
+		index := slices.IndexFunc(items, func(t tool.Tool) bool { return t.Info().Name == entry.alias || t.Info().Name == id })
+		if index < 0 {
+			items = append(slices.Clip(items), r.binding(id, id))
+		} else if items[index].Info().Name != id {
+			items = slices.Clone(items)
+			items[index] = r.binding(id, id)
 		}
-		def := tool.Definition{Name: name, Description: "[" + entry.service + " · " + entry.Name + "] " + entry.Description, InputSchema: entry.InputSchema, Effects: []tool.Effect{effect}}
-		items = append(items, tool.Func(def, func(ctx context.Context, args json.RawMessage) (tool.Result, error) {
-			return r.invoke(ctx, name, entry, args)
-		}))
 	}
 	return items
+}
+
+func (r *mcpRun) binding(id, name string) tool.Tool {
+	entry := r.items[id]
+	effect := tool.EffectOther
+	if entry.ReadOnly {
+		effect = tool.EffectRead
+	}
+	def := tool.Definition{Name: name, Description: "[" + entry.service + " · " + entry.Name + "] " + entry.Description, InputSchema: entry.InputSchema, OutputSchema: tool.MCPResultSchema(entry.OutputSchema), Effects: []tool.Effect{effect}}
+	return tool.Func(def, func(ctx context.Context, args json.RawMessage) (tool.Result, error) {
+		return r.invoke(ctx, id, entry, args)
+	})
 }
 
 func (r *mcpRun) invoke(ctx context.Context, name string, entry mcpItem, args json.RawMessage) (tool.Result, error) {

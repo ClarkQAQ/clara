@@ -1200,9 +1200,10 @@ type MCPTool struct {
 	ReadOnly        bool                   `protobuf:"varint,4,opt,name=read_only,json=readOnly,proto3" json:"read_only,omitempty"`
 	Enabled         bool                   `protobuf:"varint,5,opt,name=enabled,proto3" json:"enabled,omitempty"`
 	// Empty inherits the service price. Explicit zero is free.
-	Price         string `protobuf:"bytes,6,opt,name=price,proto3" json:"price,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Price            string `protobuf:"bytes,6,opt,name=price,proto3" json:"price,omitempty"`
+	OutputSchemaJson string `protobuf:"bytes,7,opt,name=output_schema_json,json=outputSchemaJson,proto3" json:"output_schema_json,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *MCPTool) Reset() {
@@ -1273,6 +1274,13 @@ func (x *MCPTool) GetEnabled() bool {
 func (x *MCPTool) GetPrice() string {
 	if x != nil {
 		return x.Price
+	}
+	return ""
+}
+
+func (x *MCPTool) GetOutputSchemaJson() string {
+	if x != nil {
+		return x.OutputSchemaJson
 	}
 	return ""
 }
@@ -1947,14 +1955,15 @@ const file_cloud_v1_runtime_settings_proto_rawDesc = "" +
 	"\x06values\x18\x01 \x03(\v2 .cloud.v1.MCPHeaders.ValuesEntryR\x06values\x1a9\n" +
 	"\vValuesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xb8\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xe6\x01\n" +
 	"\aMCPTool\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12*\n" +
 	"\x11input_schema_json\x18\x03 \x01(\tR\x0finputSchemaJson\x12\x1b\n" +
 	"\tread_only\x18\x04 \x01(\bR\breadOnly\x12\x18\n" +
 	"\aenabled\x18\x05 \x01(\bR\aenabled\x12\x14\n" +
-	"\x05price\x18\x06 \x01(\tR\x05price\"g\n" +
+	"\x05price\x18\x06 \x01(\tR\x05price\x12,\n" +
+	"\x12output_schema_json\x18\a \x01(\tR\x10outputSchemaJson\"g\n" +
 	"\x17DiscoverMCPToolsRequest\x12/\n" +
 	"\achannel\x18\x01 \x01(\v2\x15.cloud.v1.ToolChannelR\achannel\x12\x1b\n" +
 	"\ttest_only\x18\x02 \x01(\bR\btestOnly\"C\n" +
