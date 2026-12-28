@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"clara/pkg/model"
 	"clara/pkg/tool"
 	"clara/pkg/tool/fs/sftp"
 	"clara/pkg/util/errs"
@@ -367,5 +368,53 @@ func serveSSHTestCommand(t *testing.T, root string, channel ssh.Channel, request
 		}
 		_, _ = channel.SendRequest("exit-status", false, ssh.Marshal(struct{ Status uint32 }{status}))
 		return
+	}
+}
+
+func TestSSHOneShotClosesInput(t *testing.T) {
+	config := sshTestConfig(t, func(channel ssh.Channel, requests <-chan *ssh.Request) {
+		defer channel.Close()
+		for request := range requests {
+			if request.Type != "exec" {
+				_ = request.Reply(false, nil)
+				continue
+			}
+			_ = request.Reply(true, nil)
+			if _, err := io.Copy(io.Discard, channel); err != nil {
+				return
+			}
+			_, _ = io.WriteString(channel, "saw EOF")
+			_, _ = channel.SendRequest("exit-status", false, ssh.Marshal(struct{ Status uint32 }{6}))
+			return
+		}
+	})
+	runner, err := tool.NewSSH(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := tool.NewCommands(runner).Bash().Run(t.Context(), model.ToolCall{Input: `{"command":"cat","timeout":2}`})
+	value, ok := result.ScriptValue.(tool.BashOutput)
+	if err != nil || !ok || value.Output != "saw EOF" || value.ExitCode != 6 {
+		t.Fatalf("SSH one-shot: %+v, %v", result, err)
+	}
+}
+
+func TestSSHOneShotTimeoutPreservesPartialOutput(t *testing.T) {
+	config := sshTestConfig(t, func(channel ssh.Channel, requests <-chan *ssh.Request) {
+		defer channel.Close()
+		for request := range requests {
+			if request.Type == "exec" {
+				_ = request.Reply(true, nil)
+				_, _ = io.WriteString(channel, "partial")
+			}
+		}
+	})
+	runner, err := tool.NewSSH(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := tool.NewCommands(runner).Bash().Run(t.Context(), model.ToolCall{Input: `{"command":"sleep 5","timeout":0.5}`})
+	if err != nil || !result.IsError || result.ScriptValue != nil || !strings.Contains(result.Content, "Command timed out after 0.5 seconds.") || !strings.Contains(result.Content, "partial") {
+		t.Fatalf("SSH timeout: %+v, %v", result, err)
 	}
 }

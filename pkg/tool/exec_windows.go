@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"syscall"
 	"unicode/utf16"
 	"unsafe"
 
@@ -120,6 +121,12 @@ func startLocalProcess(_ context.Context, shell string, spec Spec, output io.Wri
 		_, waitErr := windows.WaitForSingleObject(process.handle, windows.INFINITE)
 		var code uint32
 		exitErr := windows.GetExitCodeProcess(process.handle, &code)
+		if spec.OneShot && console == 0 {
+			if spec.onShellExit != nil {
+				spec.onShellExit()
+			}
+			return int(code), errors.Join(waitErr, exitErr, <-drained, job.close(), windows.CloseHandle(process.handle))
+		}
 		closeErr := errors.Join(job.close(), windows.CloseHandle(process.handle))
 		if console != 0 {
 			// ConPTY can produce a final frame while closing. Keep draining on
@@ -128,7 +135,7 @@ func startLocalProcess(_ context.Context, shell string, spec Spec, output io.Wri
 		}
 		return int(code), errors.Join(waitErr, exitErr, closeErr, <-drained)
 	}
-	return stdinWrite, wait, job.kill, nil
+	return &terminalInput{File: stdinWrite, console: console}, wait, job.kill, nil
 }
 
 type windowsChild struct {
@@ -167,7 +174,7 @@ func launchWindowsProcess(shell string, spec Spec, stdin, stdout *os.File) (chil
 	flags := uint32(windows.EXTENDED_STARTUPINFO_PRESENT | windows.CREATE_UNICODE_ENVIRONMENT)
 	inputHandle, outputHandle := windows.Handle(stdin.Fd()), windows.Handle(stdout.Fd())
 	if spec.TTY {
-		if err = windows.CreatePseudoConsole(windows.Coord{X: 80, Y: 24}, inputHandle, outputHandle, 0, &console); err != nil {
+		if err = windows.CreatePseudoConsole(windows.Coord{X: int16(terminalCols(spec)), Y: int16(terminalRows(spec))}, inputHandle, outputHandle, 0, &console); err != nil {
 			return child, 0, err
 		}
 		pseudoconsole := console
@@ -209,7 +216,11 @@ func launchWindowsProcess(shell string, spec Spec, stdin, stdout *os.File) (chil
 	if err != nil {
 		return child, 0, err
 	}
-	commandLine, err := windows.UTF16PtrFromString(windowsShellCommand(shell, spec.Command))
+	line := windowsShellCommand(shell, spec.Command)
+	if spec.Interactive {
+		line = windows.EscapeArg(shell)
+	}
+	commandLine, err := windows.UTF16PtrFromString(line)
 	if err != nil {
 		return child, 0, err
 	}
@@ -241,4 +252,20 @@ func launchWindowsProcess(shell string, spec Spec, stdin, stdout *os.File) (chil
 	}
 	_ = windows.CloseHandle(info.Thread)
 	return windowsChild{handle: info.Process, job: job}, console, nil
+}
+
+type terminalInput struct {
+	*os.File
+	console windows.Handle
+}
+
+func detachTerminal(cmd *exec.Cmd) {
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NEW_PROCESS_GROUP | windows.CREATE_NO_WINDOW}
+}
+func resizeTerminal(input io.WriteCloser, cols, rows int) error {
+	handle, ok := input.(*terminalInput)
+	if !ok || handle.console == 0 {
+		return os.ErrInvalid
+	}
+	return windows.ResizePseudoConsole(handle.console, windows.Coord{X: int16(cols), Y: int16(rows)})
 }

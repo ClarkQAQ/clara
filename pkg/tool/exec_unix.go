@@ -4,12 +4,13 @@ package tool
 
 import (
 	"fmt"
-	"github.com/creack/pty"
 	"io"
 	"os"
 	"os/exec"
 	"syscall"
 	"time"
+
+	"github.com/creack/pty"
 )
 
 func configureProcess(command *exec.Cmd) {
@@ -27,14 +28,19 @@ func killProcess(process *os.Process) error {
 	return nil
 }
 
-func startTerminal(command *exec.Cmd, output io.Writer) (io.WriteCloser, func(), error) {
-	terminal, err := pty.StartWithSize(command, &pty.Winsize{Rows: 24, Cols: 80})
+type ptyInput struct {
+	*os.File
+	pid int
+}
+
+func startTerminal(command *exec.Cmd, spec Spec, output io.Writer) (io.WriteCloser, func(), error) {
+	terminal, err := pty.StartWithSize(command, &pty.Winsize{Rows: uint16(terminalRows(spec)), Cols: uint16(terminalCols(spec))})
 	if err != nil {
 		return nil, nil, err
 	}
 	done := make(chan struct{})
 	go func() { _, _ = io.Copy(output, terminal); close(done) }()
-	return terminal, func() {
+	return &ptyInput{File: terminal, pid: command.Process.Pid}, func() {
 		timer := time.NewTimer(500 * time.Millisecond)
 		defer timer.Stop()
 		select {
@@ -43,4 +49,16 @@ func startTerminal(command *exec.Cmd, output io.Writer) (io.WriteCloser, func(),
 		}
 		_ = terminal.Close()
 	}, nil
+}
+
+func detachTerminal(cmd *exec.Cmd) {
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+}
+
+func resizeTerminal(input io.WriteCloser, cols, rows int) error {
+	file, ok := input.(*ptyInput)
+	if !ok {
+		return os.ErrInvalid
+	}
+	return pty.Setsize(file.File, &pty.Winsize{Rows: uint16(rows), Cols: uint16(cols)})
 }

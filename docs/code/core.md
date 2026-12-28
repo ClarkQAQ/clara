@@ -127,7 +127,13 @@ Use `-context-bytes` in the terminal and web examples. For protocol mapping, rep
 
 ## Stream results and recover from errors
 
-Tool arguments must be JSON objects. Structured previews require valid JSON and schema checks. Clara validates the result again at normal termination. Configure `RepairToolCall` or `RepairText` explicitly when needed.
+Set `OnToolCall`, `OnToolOutput` and `OnToolResult` on `core.AgentCall` or `core.AgentStreamCall` to track execution. Session runs use the same callbacks. A nested call carries the current `ParentToolCallID` and a stable `ScriptID`. Group by the script ID across resumptions and scope provider call IDs to the current step.
+
+A command can emit UTF-8 chunks before it returns. Index each by call ID and byte offset. Different calls may emit concurrently. Keep the display stream separate from model messages. A script that returns just an exit code still produces its own command transcript. The host can read `tool.BashOutputDetails(result.ClientMetadata)` and retrieve the stored bytes through the conversation's `core.OutputStore`. See [command history and terminal windows](terminals.md).
+
+For a script result, `core.ScriptDetails(result.ClientMetadata)` exposes `OutputRef` and `OutputBytes` when the model receives a page or a token-limited preview. Read that reference through the same output store for the original text. Check `OutputIncomplete` before displaying it as complete. The script result and each command it ran have separate records.
+
+Function tools accept JSON objects. On supported Responses models the custom Code Mode tool accepts JavaScript source. Structured previews require valid JSON and schema checks. Clara validates the result again at normal termination. Configure `RepairToolCall` or `RepairText` explicitly when needed.
 
 `AgentStreamCall.MaxRetries` covers request and stream failures within a step. If you can retract partial output, set `OnStreamReset`. The callback runs after backoff just before a replacement request. Returning an error stops the run.
 

@@ -109,7 +109,7 @@ func startSSHProcess(client *ssh.Client, spec Spec, command string) (*sshProcess
 		return nil, err
 	}
 	if spec.TTY {
-		if err := session.RequestPty("xterm", 24, 80, ssh.TerminalModes{}); err != nil {
+		if err := session.RequestPty("xterm", terminalRows(spec), terminalCols(spec), ssh.TerminalModes{}); err != nil {
 			return nil, err
 		}
 	}
@@ -118,11 +118,17 @@ func startSSHProcess(client *ssh.Client, spec Spec, command string) (*sshProcess
 		return nil, err
 	}
 	output := newCapture(spec.MaxOutput)
+	if spec.OneShot {
+		output.ready = make(chan struct{}, 1)
+	}
 	session.Stdout = output
 	session.Stderr = output
 	started := time.Now()
 	if err := session.Start(command); err != nil {
 		return nil, err
+	}
+	if spec.OneShot {
+		_ = stdin.Close()
 	}
 	return &sshProcess{
 		session: session, client: client, stdin: stdin, output: output,
@@ -258,6 +264,7 @@ func (p *sshProcess) Poll(ctx context.Context, wait time.Duration) (Poll, error)
 	if !finished {
 		select {
 		case <-p.done:
+		case <-p.output.ready:
 		case <-timer.C:
 		case <-ctx.Done():
 			return Poll{}, ctx.Err()
@@ -294,3 +301,5 @@ func (p *sshProcess) Close() error {
 	p.closeErr = errors.Join(err, awaitProcessExit(p.done))
 	return p.closeErr
 }
+
+func (p *sshProcess) Resize(cols, rows int) error { return p.session.WindowChange(rows, cols) }

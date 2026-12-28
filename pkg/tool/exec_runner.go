@@ -17,31 +17,39 @@ import (
 
 // Spec describes one command.
 type Spec struct {
-	Command   string
-	Workdir   string
-	Env       map[string]string
-	Timeout   time.Duration
-	NoTimeout bool
-	MaxOutput int
-	TTY       bool
+	Command     string
+	Workdir     string
+	Env         map[string]string
+	Timeout     time.Duration
+	NoTimeout   bool
+	MaxOutput   int
+	OneShot     bool // Close stdin immediately and collect output until all writers finish.
+	TTY         bool
+	Interactive bool
+	Cols, Rows  int
+	onShellExit func()
 }
 
 // CommandResult is a completed command.
 type CommandResult struct {
-	Output   string
-	ExitCode int
-	TimedOut bool
-	Duration time.Duration
+	StreamError    string
+	Timeout        time.Duration
+	Output         string
+	ExitCode       int
+	TimedOut       bool
+	Duration       time.Duration
+	ShellExitAfter time.Duration
 }
 
 // Poll is one reading of a running command.
 type Poll struct {
-	OutputOffset int64
-	Output       string
-	Running      bool
-	ExitCode     int
-	TimedOut     bool
-	Duration     time.Duration
+	OutputOffset   int64
+	Output         string
+	Running        bool
+	ExitCode       int
+	TimedOut       bool
+	Duration       time.Duration
+	ShellExitAfter time.Duration
 }
 
 // Process is one running command.
@@ -74,7 +82,7 @@ func LocalShellName() string {
 }
 
 func (l *Local) Start(ctx context.Context, spec Spec) (Process, error) {
-	if strings.TrimSpace(spec.Command) == "" {
+	if !spec.Interactive && strings.TrimSpace(spec.Command) == "" {
 		return nil, errs.New(errs.CodeInvalidArgument, "command is empty")
 	}
 	if err := ctx.Err(); err != nil {
@@ -95,15 +103,30 @@ func (l *Local) Start(ctx context.Context, spec Spec) (Process, error) {
 		return nil, err
 	}
 	output := newCapture(spec.MaxOutput)
+	if spec.OneShot {
+		output.ready = make(chan struct{}, 1)
+	}
+	started := time.Now()
+	var shellExitAfter time.Duration
+	if spec.OneShot {
+		spec.onShellExit = func() {
+			if runCtx.Err() == nil {
+				shellExitAfter = time.Since(started)
+			}
+		}
+	}
 	stdin, wait, kill, err := startLocalProcess(context.WithoutCancel(runCtx), shell, spec, output)
 	if err != nil {
 		cancel()
 		return nil, err
 	}
-	process := &localProcess{kill: kill, stdin: stdin, output: output, done: make(chan struct{}), started: time.Now(), cancel: cancel}
+	if spec.OneShot {
+		_ = stdin.Close()
+	}
+	process := &localProcess{kill: kill, stdin: stdin, output: output, done: make(chan struct{}), started: started, cancel: cancel}
 	go func() {
 		code, err := wait()
-		process.finish(code, err)
+		process.finish(code, err, shellExitAfter)
 		close(process.done)
 		cancel()
 	}()
@@ -138,6 +161,7 @@ func environment(overrides map[string]string) []string {
 }
 
 type capture struct {
+	ready          chan struct{}
 	mu             sync.Mutex
 	data           []byte
 	read           int
@@ -159,6 +183,10 @@ func (c *capture) Write(data []byte) (int, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.data = append(c.data, data...)
+	select {
+	case c.ready <- struct{}{}:
+	default:
+	}
 	c.snapshotValid = false
 	return len(data), nil
 }
@@ -183,6 +211,10 @@ func completeUTF8End(data []byte) int {
 func (c *capture) drain(finished bool) string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	select {
+	case <-c.ready:
+	default:
+	}
 	end := len(c.data)
 	if !finished {
 		end = completeUTF8End(c.data)
@@ -211,18 +243,19 @@ type localProcess struct {
 		Write([]byte) (int, error)
 		Close() error
 	}
-	output     *capture
-	done       chan struct{}
-	started    time.Time
-	cancel     context.CancelFunc
-	mu         sync.Mutex
-	finished   bool
-	finishedAt time.Time
-	exitCode   int
-	timedOut   bool
-	waitErr    error
-	killErr    error
-	closed     bool
+	output         *capture
+	done           chan struct{}
+	started        time.Time
+	cancel         context.CancelFunc
+	mu             sync.Mutex
+	finished       bool
+	finishedAt     time.Time
+	shellExitAfter time.Duration
+	exitCode       int
+	timedOut       bool
+	waitErr        error
+	killErr        error
+	closed         bool
 }
 
 func (p *localProcess) markTimedOut() {
@@ -231,11 +264,12 @@ func (p *localProcess) markTimedOut() {
 	p.mu.Unlock()
 }
 
-func (p *localProcess) finish(code int, err error) {
+func (p *localProcess) finish(code int, err error, shellExitAfter time.Duration) {
 	p.mu.Lock()
 	if !p.finished {
 		p.finished = true
 		p.finishedAt = time.Now()
+		p.shellExitAfter = shellExitAfter
 		p.waitErr = err
 		p.exitCode = code
 	}
@@ -258,6 +292,7 @@ func (p *localProcess) Poll(ctx context.Context, wait time.Duration) (Poll, erro
 	if !finished {
 		select {
 		case <-p.done:
+		case <-p.output.ready:
 		case <-timer.C:
 		case <-ctx.Done():
 			return Poll{}, ctx.Err()
@@ -267,7 +302,7 @@ func (p *localProcess) Poll(ctx context.Context, wait time.Duration) (Poll, erro
 	defer p.mu.Unlock()
 	return Poll{
 		Output: p.output.drain(p.finished), Running: !p.finished, ExitCode: p.exitCode,
-		TimedOut: p.timedOut, Duration: commandDuration(p.started, p.finishedAt),
+		TimedOut: p.timedOut, ShellExitAfter: p.shellExitAfter, Duration: commandDuration(p.started, p.finishedAt),
 	}, errors.Join(p.waitErr, p.killErr)
 }
 
@@ -326,7 +361,7 @@ func awaitProcessExit(done <-chan struct{}) error {
 	}
 }
 
-// Commands exposes exec and write_stdin over one Runner.
+// Commands runs shell commands and manages background processes for the host.
 type Commands struct {
 	Runner  Runner
 	Context context.Context
@@ -343,7 +378,7 @@ type Commands struct {
 	closed   bool
 }
 
-// NewCommands creates an exec tool set.
+// NewCommands creates a command host for a runner.
 func NewCommands(runner Runner) *Commands {
 	return &Commands{Runner: runner, sessions: map[string]Process{}, records: map[string]*terminalRecord{}}
 }
@@ -362,9 +397,10 @@ func (s *Commands) Close() error {
 	return err
 }
 
-// All returns exec and write_stdin.
+// All returns the model-facing command tools. Background process controls
+// belong to the host. Interactive windows are provided by TerminalManager.
 func (s *Commands) All() []Tool {
-	return []Tool{s.ExecCommand(), s.WriteStdin()}
+	return []Tool{s.Bash()}
 }
 
 type ownedProcess struct {
@@ -422,3 +458,18 @@ func writeProcessInput(ctx context.Context, writer io.Writer, mu *sync.Mutex, in
 		return err
 	}
 }
+
+func terminalRows(spec Spec) int {
+	if spec.Rows > 0 {
+		return spec.Rows
+	}
+	return 24
+}
+func terminalCols(spec Spec) int {
+	if spec.Cols > 0 {
+		return spec.Cols
+	}
+	return 80
+}
+
+func (p *localProcess) Resize(cols, rows int) error { return resizeTerminal(p.stdin, cols, rows) }
