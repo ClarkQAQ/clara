@@ -86,6 +86,8 @@ Ask for a chart, form or runnable example in an ordinary, temporary or project c
 
 Create a project from the sidebar and select a working folder in **Library → Files**. For example, choosing `Design` starts the agent in `local:///mnt/Design` with instructions at `/mnt/Design/AGENTS.md`. Other files you own remain accessible under `/mnt`. Accepted shares appear at `/shared/<entry-id>` with the permissions their owner granted.
 
+Ask the agent to use `read` to inspect text or supported images. It can combine reads in [Code Mode](../../pkg/codemode/README.md) and use `edit` to replace unique text in one file. Repeated blocks need enough surrounding text to identify the target. `write` creates or fully overwrites a file.
+
 ### Attach and find files
 
 Use **Add → Add from Library** to search for files, pages or skills. Project chats start in their working folder. **Select multiple** can combine entries from different folders. Retry failed uploads individually or remove them before sending. Files retain their original format.

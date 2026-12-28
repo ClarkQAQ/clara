@@ -30,7 +30,7 @@ func (s *Images) View() Tool {
 	}
 	return Func(Definition{
 		Name: "image_view",
-		Description: "Inspect one static image and return it as model-visible content. " +
+		Description: "Inspect one static image with image(await tools.image_view({path})). " +
 			"Use this for photos, screenshots, and diagrams. Animated images are rejected.",
 		Effects: []Effect{EffectRead}, ParallelSafe: true,
 	}, func(ctx context.Context, in input) (Result, error) {

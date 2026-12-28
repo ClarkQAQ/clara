@@ -17,6 +17,7 @@ import (
 	"clara/internal/relay"
 	"clara/internal/secret"
 	store "clara/internal/store/cloud"
+	"clara/pkg/core"
 	"clara/pkg/model"
 	"clara/pkg/tool"
 	"clara/pkg/util/id"
@@ -80,7 +81,30 @@ func (limits imageLimits) description() string {
 	return fmt.Sprintf(" The model's image limit is %d per request. Each image is scaled as needed to fit %d total pixels and a %d-pixel long side.", limits.InputImages, limits.ImageOutputPixels, limits.ImageEdge)
 }
 
+type imageReadTool struct {
+	tool.Tool
+	view *imageViewSession
+}
+
+func (t imageReadTool) Run(ctx context.Context, call model.ToolCall) (tool.Result, error) {
+	if t.view.files.Store != nil {
+		limits := t.view.files.Store.Limits()
+		ctx = tool.WithReadImageOptions(ctx, t.view.limits.options(limits.ImageBytes, limits.ImagePixels))
+	}
+	result, err := t.Tool.Run(ctx, call)
+	if err == nil && result.Type == "image" && !t.view.limits.supported {
+		return tool.ErrorResult("The selected model does not support image input."), nil
+	}
+	return result, err
+}
+
 func (v *imageViewSession) appendTool(items []tool.Tool) []tool.Tool {
+	items = slices.Clone(items)
+	for i, item := range items {
+		if item.Info().Name == "read" {
+			items[i] = imageReadTool{Tool: item, view: v}
+		}
+	}
 	if !v.limits.supported {
 		return items
 	}
@@ -89,12 +113,12 @@ func (v *imageViewSession) appendTool(items []tool.Tool) []tool.Tool {
 		Lifetime imageLifetime `json:"lifetime,omitempty" enum:"turn,loop,persistent" description:"turn: the next model step. loop: the current Agent Loop (default). persistent: later turns in this context."`
 	}
 	item := tool.Func(tool.Definition{
-		Name: imageViewToolName, Description: prompts.MustRender("tool-image_view", nil) + v.limits.description(),
+		Name: imageViewToolName, Description: prompts.MustRender("tool-image_view", nil) + " Use image(await tools.image_view({path})) to show the image to the model." + v.limits.description(),
 		Effects: []tool.Effect{tool.EffectRead},
 	}, func(ctx context.Context, in input) (tool.Result, error) {
 		return v.open(store.WithoutDebugLogging(ctx), in.Path, in.Lifetime)
 	})
-	return append(slices.Clone(items), item)
+	return append(items, item)
 }
 
 func (v *imageViewSession) open(ctx context.Context, path string, lifetime imageLifetime) (tool.Result, error) {
@@ -151,6 +175,7 @@ func (v *imageViewSession) cacheResult(view imageViewResult, lifetime imageLifet
 		prefix = pdfPageResultPrefix
 	}
 	result.Metadata = prefix + string(lifetime) + ":" + cacheKey + ":" + reference
+	result.ScriptValue = map[string]string{"type": "image", "reference": result.Metadata, "text": text}
 	return result
 }
 
@@ -256,35 +281,52 @@ func (v *imageViewSession) project(ctx context.Context, request requestPrompt, s
 			if !ok {
 				continue
 			}
-			name := imageViewToolName
-			value, found := strings.CutPrefix(result.ClientMetadata, imageViewResultPrefix)
-			if !found {
-				value, found = strings.CutPrefix(result.ClientMetadata, pdfPageResultPrefix)
-				if !found {
+			refs := []string{result.ClientMetadata}
+			script := strings.Contains(result.ClientMetadata, `"script_images"`)
+			if script {
+				refs = core.ScriptDetails(result.ClientMetadata).Images
+				if len(refs) == 0 {
 					continue
 				}
-				name = pdfPageToolName
+			} else if !strings.HasPrefix(result.ClientMetadata, imageViewResultPrefix) && !strings.HasPrefix(result.ClientMetadata, pdfPageResultPrefix) {
+				continue
 			}
 			if budget == nil {
 				remaining := v.limits.budget(request, messages)
 				budget = &remaining
 			}
-			lifetime, key, ref := parseImageViewResult(value)
-			image, reason := v.resolve(store.WithoutDebugLogging(ctx), name, lifetime, key, ref, budget)
-			if name == pdfPageToolName && reason != "" {
-				if page, ok := model.AsToolResultOutputType[model.ToolResultOutputContentText](result.Output); ok {
-					reason = strings.TrimSuffix(page.Text, " rendered.") + ": " + reason
+			for index := len(refs) - 1; index >= 0; index-- {
+				name := imageViewToolName
+				value, found := strings.CutPrefix(refs[index], imageViewResultPrefix)
+				if !found {
+					value, found = strings.CutPrefix(refs[index], pdfPageResultPrefix)
+					if !found {
+						result.Output = model.ToolResultOutputContentError{Error: errors.New("unknown image reference")}
+						continue
+					}
+					name = pdfPageToolName
+				}
+				lifetime, key, ref := parseImageViewResult(value)
+				image, reason := v.resolve(store.WithoutDebugLogging(ctx), name, lifetime, key, ref, budget)
+				if !script && name == pdfPageToolName && reason != "" {
+					if page, ok := model.AsToolResultOutputType[model.ToolResultOutputContentText](result.Output); ok {
+						reason = strings.TrimSuffix(page.Text, " rendered.") + ": " + reason
+					}
+				}
+				if reason == "" {
+					if batches == nil {
+						batches = make(map[int][]model.MessagePart)
+						viewed = make(map[string]bool)
+					}
+					viewed[image.source.Canonical] = true
+					batches[end] = append(batches[end], image.part, model.TextPart{Text: image.caption(result.ToolCallID)})
+				}
+				if script {
+					result.Output = appendImageStatus(result.Output, reason, ref)
+				} else {
+					result.Output = projectedImageResult(result.Output, reason, ref)
 				}
 			}
-			if reason == "" {
-				if batches == nil {
-					batches = make(map[int][]model.MessagePart)
-					viewed = make(map[string]bool)
-				}
-				viewed[image.source.Canonical] = true
-				batches[end] = append(batches[end], image.part, model.TextPart{Text: image.caption(result.ToolCallID)})
-			}
-			result.Output = projectedImageResult(result.Output, reason, ref)
 			result.ClientMetadata = ""
 			if parts == nil {
 				parts = slices.Clone(messages[i].Content)
@@ -324,6 +366,37 @@ func (i imageViewResult) caption(callID string) string {
 	}
 	return fmt.Sprintf("Result of image_view call %q. Source image at %q (%s, %dx%d).", callID,
 		i.source.Canonical, i.part.MediaType, i.width, i.height)
+}
+
+// One script can select several pictures and also produce unrelated text.
+// Keep the script's own output and report each image's status separately.
+func appendImageStatus(original model.ToolResultOutputContent, reason, ref string) model.ToolResultOutputContent {
+	if reason == "" && ref == "" {
+		return original
+	}
+	status := reason
+	if ref != "" {
+		status = strings.TrimSpace(status + " Image reference: " + imageViewURI + ref)
+	}
+	add := func(text string) string {
+		if text == "" {
+			return status
+		}
+		return text + "\n" + status
+	}
+	switch output := original.(type) {
+	case model.ToolResultOutputContentError:
+		return model.ToolResultOutputContentError{Error: errors.New(add(output.Error.Error()))}
+	case model.ToolResultOutputContentMedia:
+		output.Text = add(output.Text)
+		return output
+	case model.ToolResultOutputContentText:
+		status = add(output.Text)
+	}
+	if reason != "" && reason != imageViewExpired {
+		return model.ToolResultOutputContentError{Error: errors.New(status)}
+	}
+	return model.ToolResultOutputContentText{Text: status}
 }
 
 func projectedImageResult(original model.ToolResultOutputContent, reason, ref string) model.ToolResultOutputContent {
@@ -424,24 +497,50 @@ func redactImageReasoning(messages []model.Message, from int) []model.Message {
 	return out
 }
 
+func privateImageCall(name, input string) bool {
+	for _, media := range []string{imageViewToolName, pdfReadToolName, pdfInfoToolName, pdfPageToolName} {
+		if name == media || name == "codemode" && strings.Contains(input, media) {
+			return true
+		}
+	}
+	return false
+}
+
 func redactImageCalls(messages []model.Message) []model.Message {
 	var out []model.Message
 	for i, message := range messages {
 		var parts []model.MessagePart
 		for n, part := range message.Content {
-			call, ok := model.AsMessagePart[model.ToolCallPart](part)
-			if !ok || call.Input == "{}" {
+			if result, ok := model.AsMessagePart[model.ToolResultPart](part); ok && strings.Contains(result.ClientMetadata, `"script_calls"`) {
+				meta := core.ScriptDetails(result.ClientMetadata)
+				changed := false
+				for j, c := range meta.Calls {
+					if privateImageCall(c.Name, "") && len(c.Args) != 0 {
+						meta.Calls[j].Args = nil
+						changed = true
+					}
+				}
+				if changed {
+					if parts == nil {
+						parts = slices.Clone(message.Content)
+					}
+					redacted, _ := json.Marshal(meta)
+					result.ClientMetadata = string(redacted)
+					parts[n] = result
+				}
 				continue
 			}
-			switch call.ToolName {
-			case imageViewToolName, pdfReadToolName, pdfInfoToolName, pdfPageToolName:
-			default:
+			call, ok := model.AsMessagePart[model.ToolCallPart](part)
+			if !ok || call.Input == "{}" || !privateImageCall(call.ToolName, call.Input) {
 				continue
 			}
 			if parts == nil {
 				parts = slices.Clone(message.Content)
 			}
 			call.Input = "{}"
+			if call.ToolName == "codemode" {
+				call.Input = `{"code":"// Media tool arguments omitted."}`
+			}
 			parts[n] = call
 		}
 		if parts != nil {

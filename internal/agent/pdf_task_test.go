@@ -50,8 +50,9 @@ func writePDFRelayFixture(w http.ResponseWriter, name string, args map[string]an
 			"content": []any{map[string]any{"type": "output_text", "text": reply}}}
 	} else {
 		input, _ := json.Marshal(args)
+		action := fixtureToolCall("", name, string(input))
 		item = map[string]any{"type": "function_call", "id": "fc_" + name,
-			"call_id": name + "-fixture", "name": name, "arguments": string(input)}
+			"call_id": name + "-fixture", "name": action.ToolCallName, "arguments": action.ToolCallInput}
 	}
 	raw, _ := json.Marshal(item)
 	fmt.Fprintf(w, `data: {"type":"response.output_item.added","output_index":0,"item":%s}`+"\n\n", raw)
@@ -138,7 +139,7 @@ func TestPDFTaskSendsLatestPageOnlyToChildModel(t *testing.T) {
 			if !bytes.Contains(raw, []byte("Attachment: "+attachment)) {
 				t.Fatal("parent model was not given the conversation attachment path")
 			}
-			if !bytes.Contains(raw, []byte(`Use pdf_read as the built-in PDF-only visual fallback`)) {
+			if !bytes.Contains(raw, []byte(`await tools.pdf_read({path, question})`)) {
 				t.Fatal("parent model was not told how to delegate PDF reading")
 			}
 		case 3:
@@ -245,7 +246,7 @@ func TestPDFTaskRechecksPageSource(t *testing.T) {
 				t.Fatalf("expected five model requests, got %d", len(capture.calls))
 			}
 			child := capture.calls[1]
-			if len(child.Tools) != 2 || !promptTool(child, "pdf_info") || !promptTool(child, "pdf_page") {
+			if len(availableTools(child)) != 2 || !promptTool(child, "pdf_info") || !promptTool(child, "pdf_page") {
 				t.Fatalf("PDF child was not limited to its two tools: %+v", child.Tools)
 			}
 			if images := imageParts(capture.calls[2].Prompt); len(images) != 1 || images[0].MediaType != "image/jpeg" {
@@ -384,12 +385,13 @@ func TestPDFTaskGatesOnVisionInBothModes(t *testing.T) {
 			if promptTool(parent, "pdf_read") != test.vision || promptTool(parent, "pdf_info") || promptTool(parent, "pdf_page") || !promptTool(parent, "subagent_task") {
 				t.Fatal("parent was offered tools outside the selected model and mode")
 			}
-			if strings.Contains(promptLayerText(parent, model.MessageRoleDeveloper), `Use pdf_read as the built-in PDF-only visual fallback`) != test.vision {
+			if strings.Contains(promptLayerText(parent, model.MessageRoleDeveloper), `await tools.pdf_read({path, question})`) != test.vision {
 				t.Fatal("parent PDF guidance did not match vision support")
 			}
 			if test.vision {
 				child := capture.calls[1]
-				for _, name := range []string{"pwd", "exec_command", "read", "glob", "grep"} {
+				requirePromptText(t, promptLayerText(child, model.MessageRoleDeveloper), "await tools.pdf_info({path})", "image(await tools.pdf_page({path, page}))")
+				for _, name := range []string{"pwd", "bash", "read", "glob", "grep"} {
 					if promptTool(child, name) != test.plan {
 						t.Errorf("unexpected PDF child availability of %s", name)
 					}

@@ -29,7 +29,7 @@ func (v *imageViewSession) pdfReadTool(tasks tool.TaskBackend) tool.Tool {
 		Question string `json:"question,omitempty" description:"What to inspect, including any requested page numbers or ranges."`
 	}
 	return tool.Func(tool.Definition{
-		Name: pdfReadToolName, Description: "Built-in PDF-only visual fallback. Read a PDF when document recognition is unavailable, incomplete or fails, or inspect figures and layout. Returns a report with page references or a running task ID to resume with wait_agent.",
+		Name: pdfReadToolName, Description: "Built-in PDF-only visual fallback. Read a PDF when document recognition is unavailable, incomplete or fails, or inspect figures and layout. Returns a report with page references or a running PDF task ID to resume in codemode with await tools.wait_agent({target: id}).",
 		Effects: []tool.Effect{tool.EffectRead}, TaskWait: true,
 	}, func(ctx context.Context, in input) (tool.Result, error) {
 		source, err := v.readPDFSource(ctx, in.Path)
@@ -52,7 +52,7 @@ func (v *imageViewSession) pdfReadTool(tasks tool.TaskBackend) tool.Tool {
 		}
 		result, err := tasks.Wait(ctx, task.ID, core.ToolLimitsFrom(ctx).TaskWait)
 		if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
-			return tool.TextResult(fmt.Sprintf("PDF task %s is still running. Continue with wait_agent using target %q. Use close_agent to cancel.", task.ID, task.ID)), nil
+			return tool.TextResult(fmt.Sprintf("PDF task %s is still running. Continue in codemode with return await tools.wait_agent({target: %q}). To cancel, use await tools.close_agent({target: %q}).", task.ID, task.ID, task.ID)), nil
 		}
 		defer func() {
 			cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
@@ -95,7 +95,7 @@ func (v *imageViewSession) pdfTools() []tool.Tool {
 		Width int    `json:"width,omitempty" description:"Requested maximum width in pixels. Omit to use the default."`
 	}
 	page := tool.Func(tool.Definition{
-		Name: pdfPageToolName, Description: "Render one PDF page for visual inspection. Use pdf_info to find the page count and render only the pages needed for the task." + v.limits.description(),
+		Name: pdfPageToolName, Description: "Render one PDF page for visual inspection. Use pdf_info to find the page count. Call image(await tools.pdf_page({path, page})) for each page needed." + v.limits.description(),
 		Effects: []tool.Effect{tool.EffectRead},
 	}, func(ctx context.Context, in pageInput) (tool.Result, error) {
 		if in.Page < 1 {

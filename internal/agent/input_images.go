@@ -283,9 +283,13 @@ func (limits imageLimits) normalize(body []byte, filename string, maxBytes int64
 	if int64(len(body)) > maxBytes {
 		return imagefile.View{}, fmt.Errorf("the image exceeds %d bytes", maxBytes)
 	}
-	return imagefile.Normalize(body, filename, imagefile.Options{
+	return imagefile.Normalize(body, filename, limits.options(maxBytes, maxPixels))
+}
+
+func (limits imageLimits) options(maxBytes int64, maxPixels int) imagefile.Options {
+	return imagefile.Options{
 		MaxBytes: maxBytes, MaxPixels: int64(maxPixels), MaxDimension: limits.ImageEdge,
 		MaxOutputPixels: int64(limits.ImageOutputPixels), FirstFrame: true,
 		MaxEncodedBytes: (relay.MaxRequestBodyBytes - inputImageWireMargin) * 3 / 4,
-	})
+	}
 }

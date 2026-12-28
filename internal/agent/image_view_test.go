@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -104,14 +105,15 @@ func writeImageViewFixtureResponse(t *testing.T, w http.ResponseWriter, completi
 	var calls []map[string]any
 	for i, path := range paths {
 		arguments, _ := json.Marshal(map[string]string{"path": path})
+		action := fixtureToolCall("", imageViewTestName, string(arguments))
 		callID := fmt.Sprintf("call_view_%d", i)
 		if completions {
 			calls = append(calls, map[string]any{"index": i, "id": callID, "type": "function",
-				"function": map[string]any{"name": imageViewTestName, "arguments": string(arguments)}})
+				"function": map[string]any{"name": action.ToolCallName, "arguments": action.ToolCallInput}})
 			continue
 		}
 		item := map[string]any{"type": "function_call", "id": "fc_" + callID,
-			"call_id": callID, "name": imageViewTestName, "arguments": string(arguments)}
+			"call_id": callID, "name": action.ToolCallName, "arguments": action.ToolCallInput}
 		emit(map[string]any{"type": "response.output_item.added", "output_index": i, "item": item})
 		emit(map[string]any{"type": "response.output_item.done", "output_index": i, "item": item})
 		responses = append(responses, item)
@@ -187,8 +189,8 @@ func TestImageViewSendsHistoricalAndRelativePicturesThroughRelay(t *testing.T) {
 				t.Fatalf("expected two upstream requests, got %d", len(requests))
 			}
 			first := <-requests
-			if !strings.Contains(string(first.Tools), `"name":"image_view"`) {
-				t.Fatal("vision model was not offered image_view")
+			if !strings.Contains(string(first.Tools), `"name":"codemode"`) || strings.Contains(string(first.Tools), `"name":"image_view"`) {
+				t.Fatal("image_view must be script-only")
 			}
 			for _, message := range append(first.Input, first.Messages...) {
 				if len(message.pictures(t)) > 0 {
@@ -428,8 +430,9 @@ func TestImageViewAvailabilityMatchesModelAndMode(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if slices.ContainsFunc(inspection.Tools, func(tool ContextTool) bool { return tool.Name == imageViewTestName }) != test.vision {
-				t.Fatal("context inspection did not reflect image_view availability")
+			if slices.ContainsFunc(inspection.Tools, func(tool ContextTool) bool { return tool.Name == imageViewTestName }) ||
+				!slices.ContainsFunc(inspection.Tools, func(tool ContextTool) bool { return tool.Name == "codemode" }) {
+				t.Fatal("context inspection should list only the direct Code Mode entry for image_view")
 			}
 			sent := submitTest(t, s, chat.ID, "Inspect a workspace image", "steer")
 			j := nextJob(t, s, chat.ID)
@@ -487,6 +490,51 @@ func TestResearcherImageViewKeepsImagesWithinTheTask(t *testing.T) {
 	}
 	if len(capture.calls) != 4 {
 		t.Fatalf("expected two parent and two task requests, got %d", len(capture.calls))
+	}
+	requireNoPersistedInputImages(t, s, sent.TurnID)
+}
+
+func TestImageViewScriptOnlyProjectsSelectedImages(t *testing.T) {
+	s := testService(t)
+	setTestImageReferenceSecrets(t, s)
+	chat := ordinaryTest(t, s)
+	for i, name := range []string{"skip.png", "first.png", "last.png"} {
+		writeInputImage(t, s, "/"+name, image.Pt(2+i, 1))
+	}
+	capture := &inputImageCapture{modalities: []string{"text", "image"}}
+	capture.reply = func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
+		if step == 1 {
+			return knowledgeFixtureCall(t, "codemode", map[string]any{"code": `
+await tools.image_view({path:"skip.png"})
+const first = await tools.image_view({path:"first.png"})
+image(first)
+image(first)
+image(await tools.image_view({path:"last.png"}))
+text("comparison complete")`}), nil
+		}
+		pictures := imageParts(call.Prompt)
+		if len(pictures) != 2 {
+			t.Fatalf("expected two selected pictures, got %d", len(pictures))
+		}
+		for i, picture := range pictures {
+			cfg, err := png.DecodeConfig(bytes.NewReader(picture.Data))
+			if err != nil || cfg.Width != 3+i {
+				t.Fatalf("picture %d width %d: %v", i, cfg.Width, err)
+			}
+		}
+		result, ok := questionTestResults(call)["codemode-fixture"].(model.ToolResultOutputContentText)
+		if !ok || !strings.Contains(result.Text, "comparison complete") || strings.Count(result.Text, imageViewURI) != 2 {
+			t.Fatalf("script result: %v", result)
+		}
+		return residentTextStream("Done."), nil
+	}
+	s.Model = capture
+	sent := submitTest(t, s, chat.ID, "Compare the two pictures", "steer")
+	if err := s.run(t.Context(), nextJob(t, s, chat.ID)); err != nil {
+		t.Fatal(err)
+	}
+	if len(capture.calls) != 2 {
+		t.Fatal("missing model continuation")
 	}
 	requireNoPersistedInputImages(t, s, sent.TurnID)
 }
