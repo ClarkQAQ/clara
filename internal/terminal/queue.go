@@ -9,6 +9,7 @@ import (
 
 	session "clara/internal/store/code"
 	"clara/pkg/core"
+	"clara/pkg/model"
 	"clara/pkg/tool"
 )
 
@@ -37,8 +38,15 @@ func (a *app) queueRows() []string {
 	}
 	var rows []string
 	for _, item := range a.conv.Session.InputQueue().Pending {
-		label := strings.Join(strings.Fields(queueLabel(item)), " ")
-		rows = append(rows, a.view.style(dim, truncate("  "+label, a.view.width)))
+		images := 0
+		for _, part := range item.Message.Content {
+			if file, ok := model.AsMessagePart[model.FilePart](part); ok && strings.HasPrefix(file.MediaType, "image/") {
+				images++
+			}
+		}
+		label := truncate("  "+singleLine(queueLabel(item)), a.view.width)
+		spans := a.view.promptSpans(label, images)
+		rows = append(rows, a.view.inlineRow(row{text: label, end: len(label)}, spans, dim))
 	}
 	return rows
 }
@@ -133,7 +141,7 @@ func (a *app) showDeliveredInputs(event core.Event) {
 		turn = &last
 	}
 	a.flushStream()
-	for _, cell := range turn.Cells {
+	for _, cell := range displayCells(*turn) {
 		if cell.SubmissionID != "" && slices.Contains(ids, cell.SubmissionID) {
 			if a.view.cell(cell) {
 				a.reflow = true

@@ -30,7 +30,7 @@ func (a *app) modelPicker(arg string) {
 			provider, arg = splitCommand(effort)
 			name, effort = splitCommand(arg)
 			if provider == "" || name == "" {
-				a.notice(errors.New("usage: /model --provider ID MODEL [EFFORT]"))
+				a.notice(errors.New("usage: /model set --provider ID MODEL [EFFORT]"))
 				return
 			}
 			var err error
@@ -75,7 +75,7 @@ func (a *app) modelPicker(arg string) {
 		if len(config.Providers) == 0 && len(config.Models) > 0 {
 			a.showModels(config.ModelProvider)
 		} else if config.CloudError == nil {
-			a.notice(errors.New("no models available · use /login or configure a local provider"))
+			a.notice(errors.New("no models available · use /cloud login or configure a local provider"))
 		}
 	case 1:
 		a.showModels(providers[0])

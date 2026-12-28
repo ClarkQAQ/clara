@@ -16,20 +16,16 @@ func (a *app) openSetup() {
 }
 
 func (a *app) cloudCommand(command, arg string) {
-	if command == "/logout" && arg != "" {
-		a.notice(errors.New("usage: /logout"))
-		return
-	}
-	if command == "/login" && strings.ContainsAny(arg, " \t\n") {
-		a.notice(errors.New("usage: /login [INSTANCE]"))
+	if command == "/cloud login" && strings.ContainsAny(arg, " \t\n") {
+		a.notice(errors.New("usage: /cloud login [INSTANCE]"))
 		return
 	}
 	home, conv := a.host.Config.Home, a.conv
 	label := "Refreshing Cloud models"
 	switch command {
-	case "/login":
+	case "/cloud login":
 		label = "Signing in to Clara Cloud"
-	case "/logout":
+	case "/cloud logout":
 		label = "Signing out of Clara Cloud"
 	}
 	links := make(chan string, 1)
@@ -37,14 +33,14 @@ func (a *app) cloudCommand(command, arg string) {
 	a.operation(label, func(ctx context.Context) operationResult {
 		result := operationResult{cloudCommand: command, draft: arg}
 		switch command {
-		case "/login":
+		case "/cloud login":
 			login, err := deviceagent.Login(ctx, home, arg, func(address string) { links <- address })
 			if err != nil {
 				result.err = err
 				return result
 			}
 			result.label = "Signed in to " + login.Instance
-		case "/logout":
+		case "/cloud logout":
 			result.err = deviceagent.Logout(ctx, home)
 			if result.err == nil {
 				result.label = "Signed out of Clara Cloud"
@@ -76,15 +72,15 @@ func (a *app) finishCloudCommand(result operationResult) {
 		return
 	}
 	c := a.host.Config
-	if result.label != "" && (result.cloudCommand != "/login" || c.CloudLoggedIn() || c.Options.SkipCloud) {
+	if result.label != "" && (result.cloudCommand != "/cloud login" || c.CloudLoggedIn() || c.Options.SkipCloud) {
 		a.view.message("notice", result.label)
 	}
-	if c.CloudError != nil && result.cloudCommand != "/logout" {
+	if c.CloudError != nil && result.cloudCommand != "/cloud logout" {
 		a.notice(c.CloudError)
 	}
 	if result.cloudCommand == "/model" {
 		a.modelPicker(result.draft)
-	} else if result.cloudCommand == "/login" && a.modelMissing() {
+	} else if result.cloudCommand == "/cloud login" && a.modelMissing() {
 		a.modelPicker("")
 	}
 }

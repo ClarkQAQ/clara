@@ -63,37 +63,21 @@ type terminalPane struct {
 	detaching bool
 }
 
-func (a *app) terminalCommand(arg string) {
+func (a *app) terminalCommand(op, arg string) {
 	if a.windowUpdates != nil {
 		a.hint = "Waiting for terminal"
 		return
 	}
-	op, target := splitCommand(strings.TrimSpace(arg))
-	action := windowAction{Op: op, Window: target}
+	action := windowAction{Op: op, Window: arg}
 	switch op {
-	case "", "list":
-		action.Op = "list"
 	case "open":
-		if target != "" {
-			a.notice(errors.New("usage: /terminal open · /terminal rename WINDOW [NAME...]"))
-			return
-		}
 		action.Cols, action.Rows = a.windowSize()
+	case "close-all":
+		action.Op = "stop"
 	case "rename":
-		action.Window, action.Name = splitCommand(target)
+		action.Window, action.Name = splitCommand(arg)
 	case "attach":
 		action.Op = "read"
-	case "close", "restart", "capture":
-	default:
-		action.Op, action.Window = "read", arg
-	}
-	if action.Op != "list" && action.Op != "open" && action.Window == "" {
-		usage := "usage: /terminal " + op + " WINDOW"
-		if op == "rename" {
-			usage += " [NAME...]"
-		}
-		a.notice(errors.New(usage))
-		return
 	}
 	a.requestWindow(action)
 }
@@ -147,7 +131,7 @@ func (a *app) acceptWindow(update windowUpdate) {
 			}
 			lines = append(lines, title)
 		}
-		a.report("Terminal windows · /terminal NUMBER to attach", "No terminal windows · /terminal open", lines)
+		a.report("Terminal windows · /terminal attach WINDOW", "No terminal windows · /terminal open", lines)
 	case "stop":
 		a.view.message("notice", "Terminal windows stopped")
 	case "close":

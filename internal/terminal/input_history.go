@@ -21,7 +21,7 @@ func (a *app) loadInputHistory() error {
 }
 
 func (a *app) recordInput(text string) {
-	if a.conv == nil || strings.TrimSpace(text) == "/clear" {
+	if a.conv == nil || text == "/clear" {
 		return
 	}
 	if err := a.loadInputHistory(); err != nil {
@@ -43,20 +43,6 @@ func (a *app) recordInput(text string) {
 		}
 	}
 	a.inputHistory = append(a.inputHistory, entry)
-	if len(a.inputHistory) > 1000 {
-		a.inputHistory = a.inputHistory[len(a.inputHistory)-1000:]
-	}
-	bytes, start := 0, len(a.inputHistory)
-	for start > 0 {
-		previous := a.inputHistory[start-1]
-		size := len(previous.Text) + 256 + len(previous.Attachments)*1024
-		if bytes+size > 4<<20 {
-			break
-		}
-		bytes += size
-		start--
-	}
-	a.inputHistory = slices.Clone(a.inputHistory[start:])
 	ctx, cancel := context.WithTimeout(a.ctx, 2*time.Second)
 	defer cancel()
 	if err := session.AppendInputHistory(ctx, a.host.Config.Home, entry); err != nil {

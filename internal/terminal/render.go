@@ -22,6 +22,7 @@ type painter struct {
 	visible         int
 	livePrefix      int
 	liveTools       map[string]liveToolRows
+	interruptHint   string
 	writeErr        error
 	stepIDs         map[string]string
 	folds           map[string]bool
@@ -37,6 +38,7 @@ type painter struct {
 	markdown        *bool
 	previewLines    *int
 	animate         *bool
+	skillNames      []string
 	history         []session.Cell
 	header          *banner
 	sourceBytes     int
@@ -77,6 +79,7 @@ func (p *painter) resetHistory() {
 	p.outputsExpanded = false
 	p.stepIDs = nil
 	p.folds = nil
+	p.skillNames = nil
 	p.history = nil
 	p.header = nil
 	p.sourceBytes = 0
@@ -278,7 +281,7 @@ func (p *painter) message(kind, text string) {
 	p.paintMessage(kind, text)
 }
 
-func (p *painter) messageRows(kind, text string) []string {
+func (p *painter) messageRows(kind, text string, images ...session.Attachment) []string {
 	text = strings.TrimRight(clean(text), "\n")
 	if text == "" {
 		return nil
@@ -302,6 +305,8 @@ func (p *painter) messageRows(kind, text string) []string {
 		return p.dividerRows("Forked from " + text)
 	case modelChangedKind:
 		return p.dividerRows(text)
+	case "user":
+		body = p.inlineRows(wrap(text, width), p.promptSpans(text, len(images)), width)
 	case "assistant":
 		if p.markdown != nil && !*p.markdown {
 			for _, row := range wrap(text, width) {
@@ -647,6 +652,9 @@ func (e *editor) vertical(direction, width int) {
 }
 
 func (p *painter) cellRows(cell session.Cell) []string {
+	if p.hiddenThought(cell) {
+		return nil
+	}
 	if cell.Checklist != nil {
 		switch cell.Kind {
 		case checklistLiveKind:
@@ -657,7 +665,7 @@ func (p *painter) cellRows(cell session.Cell) []string {
 		rows, _ := p.checklistRows(cell.Checklist, time.Time{})
 		return append(rows, "")
 	}
-	if len(cell.Attachments) > 0 {
+	if cell.Kind == "attachments" {
 		return p.attachmentHistory(cell.Attachments)
 	}
 	if cell.Tool != nil {
@@ -666,7 +674,7 @@ func (p *painter) cellRows(cell session.Cell) []string {
 	if cell.Kind == session.ThoughtKind {
 		return p.thoughtRows(cell)
 	}
-	return p.messageRows(cell.Kind, transcriptCellText(cell))
+	return p.messageRows(cell.Kind, transcriptCellText(cell), cell.Attachments...)
 }
 
 func (p *painter) cell(cell session.Cell) bool {

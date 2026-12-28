@@ -166,7 +166,7 @@ func (a *app) handlePicker(input key) bool {
 		case "setup":
 			a.picker = nil
 			if selected.id == "cloud" {
-				a.cloudCommand("/login", "")
+				a.cloudCommand("/cloud login", "")
 			} else {
 				a.setup = newSetupForm(a.host.Config)
 			}

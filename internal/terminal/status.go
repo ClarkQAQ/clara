@@ -11,6 +11,7 @@ import (
 	"clara/internal/deviceagent"
 	"clara/internal/setting"
 	session "clara/internal/store/code"
+	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/util/localtime"
 )
@@ -91,7 +92,11 @@ func (a *app) status() string {
 	if fields == nil {
 		fields = []string{"state", "model", "context", "directory", "git_branch"}
 	}
-	labels := map[string]string{"state": state, "model": modelWithProvider(meta, runtimeLabel(meta.RuntimeMode, a.conv.ModeEffort(a.mode))), "context": a.contextLabel(), "directory": filepath.Base(a.space.Root), "git_branch": a.branch}
+	effort := runtimeLabel(meta.RuntimeMode, a.conv.ModeEffort(a.mode))
+	if a.run != nil && meta.RuntimeMode == core.Persistent {
+		effort = ""
+	}
+	labels := map[string]string{"state": state, "model": modelWithProvider(meta, effort), "context": a.contextLabel(), "directory": filepath.Base(a.space.Root), "git_branch": a.branch}
 	labels["session_cache_efficiency"] = cacheLabel("Session cache", meta.SessionCache)
 	round := "Last round cache"
 	if a.run != nil {
@@ -107,11 +112,34 @@ func (a *app) status() string {
 	return singleLine(strings.Join(items, " · "))
 }
 
-func (a *app) statusLine() string {
+func (a *app) runStatus() string {
+	labels := []string{persistentLabel}
+	if a.runHasPlan {
+		labels = []string{"Implementing plan", "Plan"}
+	} else if a.mode == prompt.Plan {
+		labels = []string{"Plan mode · " + persistentLabel, "Plan"}
+	}
+	var duration time.Duration
+	if !a.activity.started.IsZero() {
+		duration = time.Since(a.activity.started)
+	}
+	elapsed := elapsedCompact(duration)
+	for _, name := range labels {
+		if right := name + " · " + elapsed; widthOf(right) <= a.view.width {
+			return right
+		}
+	}
+	return truncate(elapsed, a.view.width)
+}
+
+func (a *app) rightStatus() string {
 	p := &a.view
 	var label string
 	if a.conv != nil {
 		meta := a.conv.Store.Meta()
+		if a.run != nil && (a.runHasPlan || meta.RuntimeMode == core.Persistent) {
+			return a.runStatus()
+		}
 		if meta.PendingPlan == nil && meta.Plan != nil && (meta.Plan.Status == session.PlanPaused || meta.Plan.Status == session.PlanBlocked) {
 			label = planStatusLabel(meta.Plan)
 		}
@@ -130,9 +158,8 @@ func (a *app) statusLine() string {
 		}
 	}
 	if label != "" && a.run == nil && a.op == nil {
-		right += " (/continue)"
+		right += " (/plan continue)"
 	}
-	left := a.status()
 	if widthOf(right)+24 > p.width {
 		right = compact
 	}
@@ -148,14 +175,19 @@ func (a *app) statusLine() string {
 			right = "Plan"
 		}
 	}
-	right = truncate(right, p.width)
+	return truncate(right, p.width)
+}
+
+func (a *app) statusLine() string {
+	p := &a.view
+	right := a.rightStatus()
 	available := max(0, p.width-widthOf(right))
 	gap := 0
 	if right != "" && available > 0 {
 		gap = min(2, available)
 		available -= gap
 	}
-	left = truncate("  "+left, available)
+	left := truncate("  "+a.status(), available)
 	spaces := max(gap, p.width-widthOf(left)-widthOf(right))
 	return p.style(dim, left) + strings.Repeat(" ", spaces) + p.style(purple, right)
 }

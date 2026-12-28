@@ -2,7 +2,6 @@ package terminal
 
 import (
 	"fmt"
-	"iter"
 	"slices"
 	"strings"
 	"time"
@@ -20,30 +19,6 @@ const (
 
 func isChecklistTool(activity *session.ToolActivity) bool {
 	return activity != nil && activity.ParentToolCallID == "" && activity.Name == "update_plan" && (activity.Owner == "" || activity.Owner == "main")
-}
-
-// Preserve source indices for stream recovery. Older turns have only tool records.
-func displayCells(turn session.Turn) iter.Seq2[int, session.Cell] {
-	return func(yield func(int, session.Cell) bool) {
-		last := -1
-		for i, cell := range slices.Backward(turn.Cells) {
-			if cell.Checklist != nil {
-				last = i
-				break
-			}
-		}
-		for i, cell := range turn.Cells {
-			if last >= 0 && isChecklistTool(cell.Tool) && cell.Tool.Status == "succeeded" {
-				continue
-			}
-			if cell.Checklist != nil && i < last {
-				cell.Kind = checklistSummaryKind
-			}
-			if !yield(i, cell) {
-				return
-			}
-		}
-	}
 }
 
 func checklistLabel(plan *tool.PlanState) string {
@@ -137,7 +112,7 @@ func (p *painter) liveChecklistRows(plan *tool.PlanState, now time.Time, room in
 	if len(rows) == room {
 		return rows
 	}
-	title := p.style(dim, truncate("  "+checklistLabel(plan)+" · /checklist", p.width))
+	title := p.style(dim, truncate("  "+checklistLabel(plan)+" · /plan checklist", p.width))
 	count := room - 1
 	start := min(max(0, focus-count/2), len(rows)-count)
 	return append([]string{title}, rows[start:start+count]...)

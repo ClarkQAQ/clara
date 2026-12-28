@@ -23,7 +23,7 @@ func resumeTranscriptCell(cell session.Cell) bool {
 	if t := cell.Tool; t != nil && (t.Group != "" || t.ScriptID != "" || t.OutputKnown || t.Name == "codemode") {
 		return true
 	}
-	if cell.Tool != nil || len(cell.Attachments) > 0 {
+	if cell.Tool != nil || cell.Kind == "attachments" {
 		return false
 	}
 	switch cell.Kind {
@@ -49,7 +49,7 @@ func activityLabel(kind, text string) string {
 	if kind == "runtime" {
 		var state tool.RuntimeState
 		if json.Unmarshal([]byte(text), &state) == nil {
-			return "Persistent ∞ · " + strings.ReplaceAll(state.Phase, "_", " ")
+			return persistentLabel + " · " + strings.ReplaceAll(state.Phase, "_", " ")
 		}
 	} else {
 		var e tool.TaskEvent

@@ -85,7 +85,7 @@ func (a *app) rewindRows() []string {
 		}
 		start := len(lines)
 		if !turn.Internal {
-			lines = append(lines, v.messageRows("user", turn.Prompt)...)
+			lines = append(lines, v.cellRows(promptCell(turn.Prompt, turn.Attachments))...)
 		}
 		lines = append(lines, v.attachmentHistory(turn.Attachments)...)
 		if i == selectedTurn {
@@ -136,7 +136,7 @@ func (a *app) reloadRunDisplay(turn *session.Turn) {
 		}
 	}
 	if !turn.Internal {
-		a.view.remember("user", turn.Prompt)
+		a.view.rememberCell(promptCell(turn.Prompt, turn.Attachments))
 	}
 	a.replayAttachments(turn.Attachments)
 	a.runGoalMarkers = nil
@@ -170,6 +170,7 @@ func (a *app) reloadRunDisplay(turn *session.Turn) {
 	a.stream, a.committedRows = turn.Partial, nil
 	a.streamID = ""
 	a.sawText = turn.Staged || turn.Partial != "" || turn.StreamedText != ""
+	a.activity.thinking = !a.sawText && len(a.toolGroup) == 0 && len(a.thoughts.Pending(time.Time{})) > 0
 	a.view.rebuild()
 }
 

@@ -48,7 +48,7 @@ func (a *app) proposePlan() {
 	a.confirmPlan(document)
 }
 
-func (a *app) continuePlan() {
+func (a *app) continuePlan(allowPersistent bool) {
 	meta := a.conv.Store.Meta()
 	if meta.PendingPlan != nil {
 		a.notice(errors.New("approve or discard the pending proposal before continuing"))
@@ -56,7 +56,7 @@ func (a *app) continuePlan() {
 	}
 	plan := meta.Plan
 	if !plan.Unfinished() {
-		if a.mode == prompt.Execute && meta.RuntimeMode == core.Persistent {
+		if allowPersistent && a.mode == prompt.Execute && meta.RuntimeMode == core.Persistent {
 			a.start("Continue the unfinished task from this session. Check the previous progress and verify the result.", false)
 		} else {
 			a.notice(errors.New("no approved plan to continue"))

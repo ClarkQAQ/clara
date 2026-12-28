@@ -18,7 +18,7 @@ import (
 
 const CloudProviderID = "clara-cloud"
 
-var ErrCloudLogin = errors.New("sign in to Clara Cloud with /login or clara-code login")
+var ErrCloudLogin = errors.New("sign in to Clara Cloud with /cloud login or clara-code login")
 var errCloudChanged = errors.New("the Clara Cloud login changed, refresh the model list")
 
 func cloudID(name string) bool {

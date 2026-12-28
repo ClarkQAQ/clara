@@ -40,42 +40,53 @@ func (e *editor) shiftSkills(from, delta int) {
 	}
 }
 
-func (e *editor) restoreSkills(catalog []coding.Skill) {
+func (a *app) refreshSkillCatalog() ([]coding.Skill, error) {
+	skills, err := a.conv.ManageSkills(a.ctx)
+	if err != nil {
+		return nil, err
+	}
+	names := make([]string, len(skills))
+	for i, skill := range skills {
+		names[i] = "$" + skill.Name
+	}
+	slices.SortFunc(names, func(a, b string) int { return len(b) - len(a) })
+	a.view.skillNames = names
+	return skills, nil
+}
+
+func (e *editor) restoreSkills(names []string) {
 	e.skills = nil
-	names := slices.Clone(catalog)
-	slices.SortFunc(names, func(a, b coding.Skill) int { return len(b.Name) - len(a.Name) })
+	if len(names) == 0 {
+		return
+	}
+	images := e.images
 	for at := 0; at < len(e.text); {
-		r, size := utf8.DecodeRuneInString(e.text[at:])
-		if r != '$' {
-			at += size
+		offset := strings.IndexByte(e.text[at:], '$')
+		if offset < 0 {
+			break
+		}
+		start := at + offset
+		at = start + 1
+		for len(images) > 0 && images[0].end < start {
+			images = images[1:]
+		}
+		previous, _ := utf8.DecodeLastRuneInString(e.text[:start])
+		afterImage := len(images) > 0 && images[0].end == start
+		if start > 0 && !afterImage && !unicode.IsSpace(previous) {
 			continue
 		}
-		previous, _ := utf8.DecodeLastRuneInString(e.text[:at])
-		boundary := at == 0 || unicode.IsSpace(previous)
-		for _, image := range e.images {
-			boundary = boundary || image.end == at
-		}
-		matched := false
-		if boundary {
-			for _, skill := range names {
-				text := "$" + skill.Name
-				if !strings.HasPrefix(e.text[at:], text) {
-					continue
-				}
-				end := at + len(text)
-				if end < len(e.text) {
-					next, _ := utf8.DecodeRuneInString(e.text[end:])
-					if skillNameRune(next) {
-						continue
-					}
-				}
-				e.skills = append(e.skills, inlineSpan{start: at, end: end})
-				at, matched = end, true
-				break
+		for _, name := range names {
+			if !strings.HasPrefix(e.text[start:], name) {
+				continue
 			}
-		}
-		if !matched {
-			at += size
+			end := start + len(name)
+			next, _ := utf8.DecodeRuneInString(e.text[end:])
+			if skillNameRune(next) {
+				continue
+			}
+			e.skills = append(e.skills, inlineSpan{start: start, end: end})
+			at = end
+			break
 		}
 	}
 }

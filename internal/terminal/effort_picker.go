@@ -92,7 +92,7 @@ func (a *app) showEfforts(sel appwire.Selection, mode prompt.Mode) {
 	if mode == prompt.Execute {
 		for _, item := range []choice{
 			{id: core.Swarm, runtime: true, label: "Swarm", description: "Highest reasoning with parallel agents"},
-			{id: core.Persistent, runtime: true, label: "Persistent ∞", description: "Swarm with independent checks and fixes"},
+			{id: core.Persistent, runtime: true, label: persistentLabel, description: "Swarm with independent checks and fixes"},
 		} {
 			if item.id == meta.RuntimeMode {
 				item.label += " (current)"

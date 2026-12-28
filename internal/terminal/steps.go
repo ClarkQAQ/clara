@@ -85,6 +85,9 @@ func (a *app) chooseSteps() {
 		p.items = append(p.items, choice{id: id, label: indent + marker + label})
 	}
 	visit := func(cell session.Cell) {
+		if a.view.hiddenThought(cell) {
+			return
+		}
 		id := a.view.section(stepKey(cell))
 		if id == "" {
 			return
@@ -217,6 +220,9 @@ func (p *painter) sectionSummary(cells []session.Cell) []string {
 	var steps, scripts, commands, others, failed, cancelled int
 	var start, end time.Time
 	for _, cell := range cells {
+		if p.hiddenThought(cell) {
+			continue
+		}
 		if t := cell.Tool; t != nil {
 			if t.ParentToolCallID != "" {
 				continue

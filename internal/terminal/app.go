@@ -299,7 +299,7 @@ func Run(ctx context.Context, options Options) (err error) {
 		case <-ticks.C:
 			now := time.Now()
 			a.pollWindow(now)
-			if (a.run != nil || a.op != nil || len(a.toolGroup) > 0) && a.question == nil && now.Sub(a.lastAnimation) >= a.animationInterval() {
+			if (a.run != nil || a.op != nil || len(a.toolGroup) > 0) && now.Sub(a.lastAnimation) >= a.animationInterval() {
 				a.lastAnimation = now
 				a.dirty = true
 			}
@@ -501,7 +501,9 @@ func (a *app) operation(label string, work func(context.Context) operationResult
 	ctx, cancel := context.WithCancel(a.ctx)
 	out := make(chan operationResult, 1)
 	a.operationDraft.replace("")
-	a.activity.start()
+	if a.run == nil {
+		a.activity.start()
+	}
 	a.op, a.stopOp, a.opLabel = out, cancel, label
 	go func() { out <- work(ctx) }()
 }
@@ -587,7 +589,7 @@ func (a *app) startTurn(input, visiblePrompt string, attachments []session.Attac
 		}
 	}
 	a.runHistoryStart = a.view.droppedCells + len(a.view.history)
-	a.view.message("user", visiblePrompt)
+	a.view.cell(promptCell(visiblePrompt, a.submittedAttachments))
 	a.replayAttachments(a.submittedAttachments)
 	events := make(chan runEvent, 128)
 	a.events = events
@@ -750,6 +752,7 @@ func (a *app) onRunEvent(update runEvent) {
 		a.activity.retry = nil
 	case "model.started":
 		a.thoughts = nil
+		a.activity.thinking = false
 		a.stepHistoryStart = a.view.droppedCells + len(a.view.history)
 		a.activity.quiet = false
 		a.streamID = ""
@@ -757,6 +760,7 @@ func (a *app) onRunEvent(update runEvent) {
 		a.activity.retry = nil
 		a.activity.failure = nil
 	case "text_start":
+		a.activity.thinking = false
 		a.activity.quiet = true
 		var part model.StreamPart
 		if json.Unmarshal(event.Data, &part) == nil {
@@ -767,6 +771,7 @@ func (a *app) onRunEvent(update runEvent) {
 			a.activity.retry = nil
 		}
 	case "text_delta":
+		a.activity.thinking = false
 		a.activity.quiet = true
 		var chunk model.StreamPart
 		if json.Unmarshal(event.Data, &chunk) == nil {
@@ -791,22 +796,20 @@ func (a *app) onRunEvent(update runEvent) {
 			a.streamID = ""
 		}
 	case "reasoning_start", "reasoning_delta", "reasoning_end":
+		a.activity.thinking = event.Kind != "reasoning_end"
 		if event.Truncated {
 			a.resyncNeeded = true
 			break
 		}
 		var part model.StreamPart
 		if json.Unmarshal(event.Data, &part) == nil {
-			if title := summaryTitle(strings.Join(part.ProviderMetadata.ReasoningSummary, "\n")); title != "" {
-				a.activity.header = title
-			}
 			if cell := a.thoughts.Observe(event, part); cell.Text != "" {
 				a.commitSteps([]session.Cell{cell})
-				a.activity.header = ""
 			}
 			a.activity.retry = nil
 		}
 	case "model.retry":
+		a.activity.thinking = false
 		var retry session.RetryStatus
 		if json.Unmarshal(event.Data, &retry) == nil {
 			a.activity.retry = &retry
@@ -815,11 +818,13 @@ func (a *app) onRunEvent(update runEvent) {
 	case "model.stream_reset":
 		a.discardStream()
 	case "model.error":
+		a.activity.thinking = false
 		var failure session.Failure
 		if json.Unmarshal(event.Data, &failure) == nil {
 			a.activity.failure = &failure
 		}
 	case "tool.activity":
+		a.activity.thinking = false
 		var activity session.ToolActivity
 		if json.Unmarshal(event.Data, &activity) == nil {
 			a.onToolActivity(activity)
@@ -867,6 +872,7 @@ func (a *app) onRunEvent(update runEvent) {
 
 func (a *app) discardStream() {
 	a.thoughts = nil
+	a.activity.thinking = false
 	history := a.view.history
 	start := min(len(history), max(0, a.stepHistoryStart-a.view.droppedCells))
 	retained := slices.DeleteFunc(history[start:], func(cell session.Cell) bool {
@@ -926,6 +932,7 @@ func (a *app) draw() error {
 	pane := a.pane()
 	height := p.contentHeight()
 	pane = pane.slice(0, height)
+	var tail []string
 	if a.stream != "" {
 		rows := a.streamDisplayRows()
 		live := max(1, min(5, height-len(pane.rows)))
@@ -941,10 +948,19 @@ func (a *app) draw() error {
 		}
 		a.committedRows = rows[:commitTo]
 		available := max(0, height-len(pane.rows))
-		tail := rows[commitTo:]
+		tail = rows[commitTo:]
 		if len(tail) > available {
 			tail = tail[len(tail)-available:]
 		}
+	}
+	// Pin the live checklist and composer even before history fills the screen.
+	// Only committed rows belong to native scrollback.
+	if a.checklist != nil && a.picker == nil && a.question == nil && a.setup == nil {
+		if gap := height - p.visible - len(tail) - len(pane.rows); gap > 0 {
+			pane = pane.prepend(make([]string, gap))
+		}
+	}
+	if len(tail) > 0 {
 		pane = pane.prepend(tail)
 	}
 	return p.frame(pane)
@@ -981,10 +997,13 @@ func (a *app) pane() layout {
 		return layout{rows: a.picker.rows(p, help)}
 	}
 	if a.question != nil {
-		if p.contentHeight() > 3 && a.conv != nil && a.conv.Store.Meta().Plan != nil {
-			view := a.question.layoutWithin(p, p.contentHeight()-1)
-			view.rows = append(view.rows, a.statusLine())
-			return view
+		if p.contentHeight() > 3 && a.conv != nil {
+			meta := a.conv.Store.Meta()
+			if meta.Plan != nil || a.run != nil && meta.RuntimeMode == core.Persistent {
+				view := a.question.layoutWithin(p, p.contentHeight()-1)
+				view.rows = append(view.rows, a.statusLine())
+				return view
+			}
 		}
 		return a.question.layout(p)
 	}
@@ -1009,19 +1028,40 @@ func (a *app) pane() layout {
 	var lines []string
 	hasActivity := false
 	now := time.Now()
-	header := a.activity.header
-	if n := len(p.history); n == 0 || !p.folded(stepKey(p.history[n-1])) {
+	maxRows := max(0, height-len(input.rows)-len(footer))
+	if a.checklist != nil {
+		// Keep the checklist with the composer. Leave room above it for a live
+		// row and its separator, sharing the remaining space on short screens.
+		reserve := min(2, maxRows/2)
+		checklist := p.liveChecklistRows(a.checklist, now, min(height/2, maxRows-reserve))
+		input = input.prepend(checklist)
+		maxRows -= len(checklist)
+	}
+	if n := len(p.history); p.outputsExpanded && (n == 0 || !p.folded(stepKey(p.history[n-1]))) {
 		for _, cell := range a.thoughts.Pending(now) {
 			lines = append(lines, p.thoughtRows(cell)...)
-			header = "Thinking"
 		}
 	}
-	if a.stream == "" || a.activity.retry != nil {
-		lines = append(lines, p.toolGroupRows(a.toolGroup, now)...)
+	showActivity := a.stream == "" || a.activity.retry != nil
+	ordinary := a.op == nil && a.activity.retry == nil && a.activity.failure == nil
+	if showActivity && len(a.toolGroup) > 0 {
+		hint := ""
+		if ordinary && a.run != nil {
+			hint = a.interruptHint()
+		}
+		tools, active := p.toolGroupRows(a.toolGroup, now, hint)
+		lines = append(lines, tools...)
+		showActivity = !ordinary || !active
 	}
 	detailRows := len(lines)
-	if a.stream == "" || a.activity.retry != nil || a.runHasPlan {
-		activity := a.activityRowsWithHeader(now, header)
+	if !p.outputsExpanded && ordinary && a.activity.thinking {
+		if pending := a.thoughts.Pending(now); len(pending) > 0 {
+			lines = append(lines, p.thoughtPreview(pending[len(pending)-1].Text, now, a.interruptHint()), "")
+			showActivity = false
+		}
+	}
+	if showActivity {
+		activity := a.activityRows(now)
 		hasActivity = len(activity) > 0
 		lines = append(lines, activity...)
 	}
@@ -1029,7 +1069,16 @@ func (a *app) pane() layout {
 		lines = append(lines, p.style(dim, truncate("  "+summary, p.width)), "")
 	}
 	lines = append(lines, a.queueRows()...)
-	maxRows := max(0, height-len(input.rows)-len(footer))
+	if a.checklist != nil && len(lines) > 0 {
+		// Prefer the newest live output to the separator on short screens.
+		if lines[len(lines)-1] == "" {
+			lines = lines[:len(lines)-1]
+		}
+		if len(lines) < maxRows {
+			lines = append(lines, "")
+		}
+		detailRows = min(detailRows, len(lines))
+	}
 	if p.outputsExpanded && detailRows > 0 {
 		// Spill only the stable transcript prefix into native scrollback.
 		// Activity, pending steering and the editor always stay in the live frame.
@@ -1043,25 +1092,20 @@ func (a *app) pane() layout {
 	if len(lines) > maxRows {
 		lines = lines[len(lines)-maxRows:]
 	}
-	if a.checklist != nil {
-		room := min(maxRows-len(lines), height/2)
-		if a.stream != "" {
-			room = min(room, maxRows-len(lines)-2)
-		}
-		lines = append(p.liveChecklistRows(a.checklist, now, room), lines...)
-	}
 	view := layout{rows: lines}
 	view.append(input)
 	view.rows = append(view.rows, footer...)
 	return view
 }
 
+const persistentLabel = "Persistent"
+
 func runtimeLabel(mode, effort string) string {
 	switch mode {
 	case core.Swarm:
 		return "Swarm"
 	case core.Persistent:
-		return "Persistent ∞"
+		return persistentLabel
 	}
 	return effort
 }

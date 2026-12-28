@@ -5,19 +5,21 @@ import (
 	"time"
 
 	session "clara/internal/store/code"
+	"github.com/rivo/uniseg"
 )
 
 func (a *app) finishThoughts(at time.Time) {
 	a.commitSteps(a.thoughts.Pending(at))
 	a.thoughts = nil
+	a.activity.thinking = false
+}
+
+func (p *painter) hiddenThought(cell session.Cell) bool {
+	return cell.Kind == session.ThoughtKind && !p.outputsExpanded
 }
 
 func (p *painter) thoughtRows(cell session.Cell) []string {
-	text := cell.Text
-	if p.outputsExpanded || text == "" {
-		text = cell.ThoughtText(p.home)
-	}
-	text = strings.TrimSpace(clean(text))
+	text := strings.TrimSpace(clean(cell.ThoughtText(p.home)))
 	if text == "" {
 		return nil
 	}
@@ -26,10 +28,6 @@ func (p *painter) thoughtRows(cell session.Cell) []string {
 		indent = ""
 	}
 	width := max(1, p.width-len(indent))
-	if !p.outputsExpanded {
-		more := cell.ThoughtRef != "" && cell.Text != ""
-		return p.thoughtPreview(text, indent, width, more)
-	}
 	var rows []string
 	for line := range strings.SplitSeq(text, "\n") {
 		spans := []span{{text: line}}
@@ -49,35 +47,33 @@ func (p *painter) thoughtRows(cell session.Cell) []string {
 	return append(rows, "")
 }
 
-func (p *painter) thoughtPreview(text, indent string, width int, more bool) []string {
-	const lines = 2
-	var rows []string
-	for text != "" && len(rows) < lines {
-		var line string
-		line, text, _ = strings.Cut(text, "\n")
-		if strings.TrimSpace(line) == "" {
-			continue
+func (p *painter) thoughtPreview(text string, now time.Time, hint string) string {
+	text = strings.TrimSpace(text)
+	line := strings.TrimSpace(clean(text[strings.LastIndexByte(text, '\n')+1:]))
+	if p.markdown == nil || *p.markdown {
+		var plain strings.Builder
+		for _, part := range inlineSpans(line) {
+			plain.WriteString(part.text)
 		}
-		if p.markdown == nil || *p.markdown {
-			var plain strings.Builder
-			for _, part := range inlineSpans(line) {
-				plain.WriteString(part.text)
-			}
-			line = plain.String()
-		}
-		for _, r := range wrap(line, width) {
-			rows = append(rows, r.text)
-			if len(rows) == lines {
-				more = more || r.end < len(line) || text != ""
-				break
-			}
-		}
+		line = plain.String()
 	}
-	for i, row := range rows {
-		if more && i == len(rows)-1 {
-			row = strings.TrimSpace(row) + "…"
-		}
-		rows[i] = indent + p.style(dim+"\x1b[3m", truncate(row, width))
+	prefix := p.indicator(now) + " "
+	if p.width < 4 {
+		prefix = ""
 	}
-	return append(rows, "")
+	width := p.width - widthOf(prefix)
+	if widthOf(hint) > width/2 {
+		hint = ""
+	}
+	width -= widthOf(hint)
+	if excess := widthOf(line) - width; excess > 0 {
+		// Follow the newest text without splitting a grapheme at the left edge.
+		it := uniseg.NewGraphemes(line)
+		for excess >= 0 && it.Next() {
+			excess -= it.Width()
+		}
+		_, end := it.Positions()
+		line = "…" + line[end:]
+	}
+	return p.style(dim, prefix) + p.style(dim+"\x1b[3m", line) + p.style(dim, hint)
 }

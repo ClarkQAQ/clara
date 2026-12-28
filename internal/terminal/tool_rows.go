@@ -106,6 +106,7 @@ func (p *painter) scriptRows(parent session.ToolActivity, children []session.Too
 	count := max(parent.CallCount, len(children))
 	status := []span{{stepCount(count, "call"), dim}}
 	status = append(status, toolStatus(parent, now, true)...)
+	p.addInterruptHint(status, callWidth(width))
 	rows := p.appendCallStatus(slices.Clone(script.code), status, callWidth(width))
 	if !p.outputsExpanded && len(rows) > 3 {
 		label := status[0]
@@ -190,6 +191,9 @@ func (p *painter) callRows(t session.ToolActivity, now time.Time, width int, nes
 	}
 	rows := p.spanRows(heading, inner)
 	status := toolStatus(t, now, nested)
+	if !nested {
+		p.addInterruptHint(status, inner)
+	}
 	if !p.outputsExpanded && !nested && t.Interaction == "" {
 		rows = p.callPreview(rows, status, close, inner)
 	} else {
@@ -207,6 +211,13 @@ func callStatusWidth(status []span) int {
 		needed += 3 + widthOf(item.text)
 	}
 	return needed
+}
+
+// Keep the shortcut with the elapsed time, even when a long command wraps.
+func (p *painter) addInterruptHint(status []span, width int) {
+	if p.interruptHint != "" && len(status) != 0 && callStatusWidth(status)-3+widthOf(p.interruptHint) <= width {
+		status[len(status)-1].text += p.interruptHint
+	}
 }
 
 // Keep the status inside the two-row command preview, even on narrow screens.

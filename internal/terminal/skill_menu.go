@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -79,11 +80,11 @@ func (a *app) skillMatches() bool {
 	changed := m.text != a.editor.text || m.at != a.editor.at
 	if !m.active || m.owner != a.conv {
 		m.catalog, m.error = nil, ""
-		skills, err := a.conv.Skills(a.ctx)
+		skills, err := a.refreshSkillCatalog()
 		if err != nil {
 			m.error = a.host.Config.Redact(err.Error())
 		} else {
-			m.catalog = skills
+			m.catalog = slices.DeleteFunc(skills, func(s coding.Skill) bool { return !s.Enabled })
 		}
 		m.owner, m.hidden = a.conv, false
 	}

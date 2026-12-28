@@ -84,18 +84,29 @@ func toolCells(group []session.ToolActivity) []session.Cell {
 	return cells
 }
 
-func (p *painter) toolGroupRows(group []session.ToolActivity, now time.Time) []string {
+func (p *painter) toolGroupRows(group []session.ToolActivity, now time.Time, hint string) ([]string, bool) {
 	if len(group) == 0 {
-		return nil
+		return nil, false
 	}
 	if n := len(p.history); n > 0 && p.folded(group[0].Key()) && p.section(stepKey(p.history[n-1])) == p.section(group[0].Key()) {
-		return nil
+		return nil, false
+	}
+	// Only the last running top-level call needs the interrupt shortcut.
+	var current *session.ToolActivity
+	for i := range group {
+		if group[i].Active() && group[i].ParentToolCallID == "" {
+			current = &group[i]
+		}
 	}
 	var rows []string
 	for b := range p.blocks(toolCells(group)) {
+		if b.cell.Tool == current {
+			p.interruptHint = hint
+		}
 		rows = append(rows, b.rows(p, now)...)
+		p.interruptHint = ""
 	}
-	return rows
+	return rows, current != nil
 }
 
 // Cursor motion cannot reach native scrollback. Replace the changed suffix
@@ -114,7 +125,7 @@ func (a *app) toggleOutputs() {
 	rewind := 0
 	changed := false
 	for b := range p.blocks(p.history) {
-		expandable := len(b.folded) == 0 && (b.cell.Tool != nil || b.cell.Kind == session.ThoughtKind)
+		expandable := b.cell.Tool != nil || b.cell.Kind == session.ThoughtKind
 		if !changed && !expandable {
 			continue
 		}

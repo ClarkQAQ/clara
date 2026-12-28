@@ -70,8 +70,8 @@ func (a *app) syncDraftImages() { a.attachments = a.editor.imageAttachments() }
 func (a *app) setDraft(text string, items []session.Attachment) {
 	a.editor.restoreImages(text, items)
 	if a.conv != nil {
-		if skills, err := a.conv.ManageSkills(a.ctx); err == nil {
-			a.editor.restoreSkills(skills)
+		if _, err := a.refreshSkillCatalog(); err == nil {
+			a.editor.restoreSkills(a.view.skillNames)
 		}
 	}
 	a.syncDraftImages()
@@ -79,21 +79,29 @@ func (a *app) setDraft(text string, items []session.Attachment) {
 
 func (e *editor) restoreImages(text string, items []session.Attachment) {
 	e.replace(text)
-	offset := 0
-	for i, item := range items {
-		label := imageLabel(i)
-		at := strings.Index(e.text[offset:], label)
-		if at >= 0 {
-			start := offset + at
-			e.images = append(e.images, imageSpan{start: start, end: start + len(label), attachment: item})
-			offset = start + len(label)
-		} else {
-			e.at = len(e.text)
-			e.insertImage(item)
-			offset = len(e.text)
-		}
+	e.images = imageMarkers(e.text, len(items))
+	for i := range e.images {
+		e.images[i].attachment = items[i]
 	}
-	e.imageAttachments()
+	for _, item := range items[len(e.images):] {
+		e.insertImage(item)
+	}
+}
+
+func imageMarkers(text string, count int) []imageSpan {
+	var images []imageSpan
+	offset := 0
+	for i := range count {
+		label := imageLabel(i)
+		at := strings.Index(text[offset:], label)
+		if at < 0 {
+			break
+		}
+		start := offset + at
+		offset = start + len(label)
+		images = append(images, imageSpan{start: start, end: offset})
+	}
+	return images
 }
 
 func (e *editor) appendDraft(other editor) {
@@ -115,20 +123,4 @@ func (e *editor) appendDraft(other editor) {
 	}
 	e.at = len(e.text)
 	e.imageAttachments()
-}
-
-func (p *painter) inlineInputRow(e editor, r row) string {
-	var out strings.Builder
-	at := r.start
-	for _, span := range e.inlineSpans() {
-		start, end := max(r.start, span.start), min(r.end, span.end)
-		if start >= end {
-			continue
-		}
-		out.WriteString(e.text[at:start])
-		out.WriteString(p.style(accent, e.text[start:end]))
-		at = end
-	}
-	out.WriteString(e.text[at:r.end])
-	return out.String()
 }

@@ -18,27 +18,12 @@ func (a *app) handle(input key) bool {
 	input = a.bindKey(input)
 	if a.op == nil && a.picker == nil && a.question == nil {
 		if input.code == "ctrl-v" {
-			a.loadAttachments(nil, true)
+			a.loadAttachments(nil, "")
 			return false
 		}
 		if input.code == "ctrl-g" {
 			a.manageAttachments()
 			return false
-		}
-		if input.code == "paste" {
-			if paths, recognized, err := coding.ImagePaths(input.text, a.space.Cwd); recognized {
-				if a.attachmentResults != nil {
-					a.editor.insert(input.text)
-					return false
-				}
-				if err != nil {
-					a.notice(err)
-					a.editor.insert(input.text)
-				} else if !a.loadAttachments(paths, false, input.text) {
-					a.editor.insert(input.text)
-				}
-				return false
-			}
 		}
 	}
 
@@ -166,54 +151,9 @@ func (a *app) handle(input key) bool {
 }
 
 func (a *app) submit(line string) bool {
-	a.recordInput(line)
-	command, arg := splitCommand(line)
-	if command == "/exit" || command == "/quit" {
-		return true
-	}
-	if command == "/cancel" {
-		a.interrupt()
-		return false
-	}
-	if a.conv == nil {
-		return false
-	}
-	if command == "/help" {
-		var lines []string
-		for _, spec := range commands {
-			if spec.name != "/quit" {
-				lines = append(lines, fmt.Sprintf("%-12s %s", spec.name, spec.description))
-			}
-		}
-		keys := a.host.Config.TUI
-		lines = append(lines, keys.Hint("composer", "toggle_steps")+" expands or collapses reasoning, scripts and tool output throughout the conversation.")
-		lines = append(lines, a.hints("Shift+Tab switches Agent/Plan. Esc interrupts. Esc Esc previews previous prompts. Alt+Enter adds a line."),
-			keys.Hint("composer", "paste_image")+" pastes an image; "+keys.Hint("composer", "attachments")+" manages attachments.")
-		if search := keys.Hint("composer", "history_search"); search != "" {
-			lines = append(lines, search+" searches input history.")
-		}
-		a.view.message("notice", strings.Join(lines, "\n"))
-		return false
-	}
-	if command == "/pause" {
-		a.pausePlan()
-		return false
-	}
-	if command == "/queue" || command == "/withdraw" || command == "/edit-queued" {
-		a.queueCommand(command, arg)
-		return false
-	}
-	if command == "/follow" {
-		if arg == "" && len(a.attachments) == 0 {
-			a.notice(errors.New("usage: /follow TEXT or attach an image"))
-		} else if a.run != nil {
-			a.steer(arg, true)
-		} else {
-			a.start(arg, false)
-		}
-		return false
-	}
+	command, _ := splitCommand(line)
 	if !strings.HasPrefix(command, "/") || strings.Contains(command[1:], "/") {
+		a.recordInput(line)
 		if a.run != nil {
 			a.steer(line, false)
 		} else {
@@ -221,66 +161,116 @@ func (a *app) submit(line string) bool {
 		}
 		return false
 	}
-	spec, known := findCommand(command)
+	spec, arg, known := parseCommand(line)
 	if !known {
-		a.notice(errors.New("unknown command " + command + " · type /help"))
+		a.notice(errors.New("unknown command " + spec.name + " · type /help"))
 		a.editor.replace(line)
+		return false
+	}
+	if arg != "" && spec.kind != optionalArgs && spec.kind != requiredArgs {
+		a.notice(errors.New("usage: " + spec.name))
+		a.editor.replace(line)
+		return false
+	}
+	if arg == "" && a.needsCompletion(spec) {
+		a.completeCommand(spec)
+		return false
+	}
+	line = spec.name
+	if arg != "" {
+		line += " " + arg
+	}
+	a.recordInput(line)
+	if spec.name == "/exit" {
+		return true
+	}
+	if a.conv == nil {
 		return false
 	}
 	if a.run != nil && !spec.busy {
-		a.notice(errors.New("finish or cancel the current turn before using " + command))
+		a.notice(errors.New("finish or cancel the current turn before using " + spec.name))
 		a.editor.replace(line)
 		return false
 	}
-	switch command {
-	case "/attach":
-		a.editor.replace(line)
-		if arg == "" {
-			a.notice(errors.New("usage: /attach PATH"))
-		} else if paths, ok, err := coding.ImagePaths(arg, a.space.Cwd); err != nil {
-			a.notice(err)
-		} else if ok {
-			a.editor.replace("")
-			if !a.loadAttachments(paths, false, line) {
-				a.editor.replace(line)
-			}
-		} else {
-			a.editor.replace("")
-			if !a.loadAttachments([]string{arg}, false, line) {
-				a.editor.replace(line)
-			}
+	if op, ok := strings.CutPrefix(spec.name, "/terminal "); ok {
+		a.terminalCommand(op, arg)
+		return false
+	}
+	switch spec.name {
+	case "/help":
+		var lines []string
+		for _, item := range commands {
+			lines = append(lines, fmt.Sprintf("%-19s %s", item.menuLabel(), item.description))
 		}
-	case "/answer":
+		keys := a.host.Config.TUI
+		lines = append(lines, keys.Hint("composer", "complete_command")+" completes a command or opens its subcommands.")
+		lines = append(lines, keys.Hint("composer", "toggle_steps")+" expands or collapses reasoning, scripts and tool output throughout the conversation.")
+		lines = append(lines, a.hints("Shift+Tab switches Agent/Plan. Esc interrupts. Esc Esc previews previous prompts. Alt+Enter adds a line."),
+			keys.Hint("composer", "paste_image")+" pastes an image; "+keys.Hint("composer", "attachments")+" manages attachments.")
+		if search := keys.Hint("composer", "history_search"); search != "" {
+			lines = append(lines, search+" searches input history.")
+		}
+		a.view.message("notice", strings.Join(lines, "\n"))
+	case "/run cancel":
+		a.interrupt()
+	case "/queue", "/queue edit":
+		a.queueCommand(spec.name, arg)
+	case "/queue follow":
+		if a.run != nil {
+			a.steer(arg, true)
+		} else {
+			a.start(arg, false)
+		}
+	case "/attach":
+		paths, ok, err := coding.ImagePaths(arg, a.space.Cwd)
+		if err != nil {
+			a.notice(err)
+			a.editor.replace(line)
+			break
+		}
+		if !ok {
+			paths = []string{arg}
+		}
+		if !a.loadAttachments(paths, line) {
+			a.editor.replace(line)
+		}
+	case "/run answer":
 		a.syncQuestions(true, false)
 		if a.question == nil {
 			a.view.message("notice", "No pending questions.")
 		}
 	case "/plan":
 		a.setPlanMode(true)
-	case "/propose-plan":
+	case "/plan propose":
 		a.proposePlan()
-	case "/steps":
-		a.chooseSteps()
-	case "/output":
-		a.chooseOutput()
-	case "/checklist":
+	case "/plan pause":
+		a.pausePlan()
+	case "/plan discard":
+		a.discardPlan()
+	case "/plan continue", "/run continue":
+		a.continuePlan(spec.name == "/run continue")
+	case "/plan checklist":
 		a.openChecklist()
-	case "/agent":
+	case "/plan off":
 		a.setPlanMode(false)
+	case "/run steps":
+		a.chooseSteps()
+	case "/run output":
+		a.chooseOutput()
 	case "/review":
 		a.start(line, true)
-	case "/swarm", "/persistent":
-		mode := strings.TrimPrefix(command, "/")
+	case "/model swarm", "/model persistent":
+		mode := strings.TrimPrefix(spec.name, "/model ")
 		if a.conv.Store.Meta().RuntimeMode == mode {
 			mode = ""
 		}
 		if err := a.conv.Store.SetRuntimeMode(mode); err != nil {
 			a.notice(err)
 		}
-	case "/model":
+	case "/model", "/model set":
 		a.chooseModel(arg)
-	case "/login", "/logout":
-		a.cloudCommand(command, arg)
+	case "/cloud login", "/cloud logout":
+		a.cloudCommand(spec.name, arg)
 	case "/search":
 		a.searchConversations(arg)
 	case "/context":
@@ -304,15 +294,7 @@ func (a *app) submit(line string) bool {
 	case "/status":
 		a.showStatus()
 	case "/terminal":
-		a.terminalCommand(arg)
-	case "/ps":
-		a.terminalCommand("list")
-	case "/stop":
-		if arg != "" {
-			a.terminalCommand("close " + arg)
-		} else if a.windowUpdates == nil {
-			a.requestWindow(windowAction{Op: "stop"})
-		}
+		a.terminalCommand("list", "")
 	case "/pwd":
 		a.view.message("notice", a.space.Cwd)
 	case "/diff":
@@ -325,10 +307,6 @@ func (a *app) submit(line string) bool {
 		}
 	case "/fork":
 		a.switchSession("", true, -1, "", "Forked conversation")
-	case "/discard-plan":
-		a.discardPlan()
-	case "/continue":
-		a.continuePlan()
 	case "/mcp":
 		var lines []string
 		for _, status := range a.conv.MCPStatuses() {
@@ -341,9 +319,8 @@ func (a *app) submit(line string) bool {
 		a.report("MCP servers", "No MCP servers configured", lines)
 	case "/skills":
 		a.skillsMenu()
-
 	default:
-		a.notice(errors.New("unknown command " + command + " · type /help"))
+		a.notice(errors.New("unknown command " + spec.name + " · type /help"))
 		a.editor.replace(line)
 	}
 	return false

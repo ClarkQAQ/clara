@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -16,15 +17,27 @@ import (
 type attachmentResult struct {
 	items       []session.Attachment
 	text, owner string
-	fallback    string
 	err         error
 }
 
-func (a *app) loadAttachments(paths []string, fromClipboard bool, original ...string) bool {
+func (r *attachmentResult) paste(ctx context.Context, home string, limits setting.Images, content clipboard.Content) {
+	if len(content.Image) == 0 {
+		r.text = content.Text
+		return
+	}
+	item, err := coding.AttachBytes(ctx, home, "clipboard.png", content.Image, limits)
+	if err != nil {
+		r.err = err
+		return
+	}
+	r.items = []session.Attachment{item}
+}
+
+func (a *app) loadAttachments(paths []string, original string) bool {
 	if a.conv == nil {
 		return false
 	}
-	if !fromClipboard && !a.conv.SupportsImages() {
+	if len(paths) > 0 && !a.conv.SupportsImages() {
 		a.notice(errors.New("this model does not support image inputs; switch models before attaching images"))
 		return false
 	}
@@ -37,39 +50,18 @@ func (a *app) loadAttachments(paths []string, fromClipboard bool, original ...st
 	out := make(chan attachmentResult, 1)
 	a.attachmentResults = out
 	ctx := a.ctx
-	text := ""
-	if len(original) > 0 {
-		text = original[0]
-	}
-	a.editor.insertPending(text)
+	a.editor.insertPending(original)
 	go func() {
 		result := attachmentResult{owner: owner}
-		if fromClipboard {
+		if len(paths) == 0 {
 			content, err := clipboard.Read(ctx)
 			if err != nil {
 				result.err = err
-				out <- result
-				return
-			}
-			if len(content.Image) > 0 {
-				item, err := coding.AttachBytes(ctx, home, "clipboard.png", content.Image, limits)
-				result.err = err
-				if err == nil {
-					result.items = []session.Attachment{item}
-				}
-				out <- result
-				return
-			}
-			result.fallback = content.Text
-			if list, ok, err := coding.ImagePaths(content.Text, cwd); err != nil {
-				result.err = err
-			} else if ok {
-				paths = list
 			} else {
-				result.text = content.Text
-				out <- result
-				return
+				result.paste(ctx, home, limits, content)
 			}
+			out <- result
+			return
 		}
 		if limits.ExceedsAttachmentCount(len(paths)) {
 			result.err = errors.New("too many image attachments")
@@ -120,9 +112,6 @@ func (a *app) acceptAttachments(result attachmentResult) {
 	text := result.text
 	if result.err != nil {
 		text = span.original
-		if text == "" {
-			text = result.fallback
-		}
 	}
 	a.editor.delete(span.start, span.end)
 	a.editor.insert(text)
@@ -263,7 +252,7 @@ func (a *app) bindKey(input key) key {
 	return input
 }
 func (a *app) animationInterval() time.Duration {
-	if !setting.Enabled(a.host.Config.TUI.Animations) {
+	if a.question != nil || !setting.Enabled(a.host.Config.TUI.Animations) {
 		return time.Second
 	}
 	return 100 * time.Millisecond

@@ -7,10 +7,11 @@ import (
 	"time"
 
 	session "clara/internal/store/code"
-	"clara/pkg/core"
 )
 
 type activityState struct {
+	started    time.Time
+	thinking   bool
 	quiet      bool
 	header     string
 	retry      *session.RetryStatus
@@ -18,10 +19,10 @@ type activityState struct {
 	failure    *session.Failure
 }
 
-var workingVerbs = []string{"Proofing", "Considering", "Pondering", "Brewing", "Exploring", "Composing", "Thinking", "Crafting", "Checking", "Cogitating"}
+var workingVerbs = []string{"Proofing", "Considering", "Pondering", "Brewing", "Exploring", "Composing", "Crafting", "Checking", "Cogitating"}
 
 func (s *activityState) start() {
-	*s = activityState{header: workingVerbs[rand.IntN(len(workingVerbs))]}
+	*s = activityState{started: time.Now(), header: workingVerbs[rand.IntN(len(workingVerbs))]}
 }
 
 func elapsedCompact(duration time.Duration) string {
@@ -46,19 +47,25 @@ func summaryTitle(text string) string {
 	return truncate(strings.Trim(first, " #*"), 100)
 }
 
-func (a *app) activityRows(now time.Time) []string {
-	return a.activityRowsWithHeader(now, a.activity.header)
+func (a *app) interruptHint() string {
+	if hint := a.hints("Esc"); hint != "" {
+		return " (" + strings.ToLower(hint) + " to interrupt)"
+	}
+	return ""
 }
 
-func (a *app) activityRowsWithHeader(now time.Time, header string) []string {
+func (a *app) activityRows(now time.Time) []string {
+	p := &a.view
 	if a.runHasPlan && a.run != nil && a.activity.retry == nil && a.activity.failure == nil {
-		return a.planActivityRows()
+		return nil
 	}
 	if (a.run == nil && a.op == nil) || (a.op == nil && a.activity.quiet && a.activity.retry == nil && a.activity.failure == nil) {
 		return nil
 	}
-	p := &a.view
-	if header == "" {
+	header := a.activity.header
+	if a.activity.thinking {
+		header = "Thinking"
+	} else if header == "" {
 		header = "Working"
 	}
 	detail := ""
@@ -91,10 +98,7 @@ func (a *app) activityRowsWithHeader(now time.Time, header string) []string {
 			}
 		}
 	}
-	label := singleLine(header)
-	if hint := a.hints("Esc"); hint != "" {
-		label += " (" + strings.ToLower(hint) + " to interrupt)"
-	}
+	label := singleLine(header) + a.interruptHint()
 	prefix := p.indicator(now) + " "
 	if p.width < 4 {
 		prefix = ""
@@ -124,21 +128,6 @@ func (a *app) activityRowsWithHeader(now time.Time, header string) []string {
 		}
 	}
 	return append(rows, "")
-}
-
-func (a *app) planActivityRows() []string {
-	p := &a.view
-	icon := "💡"
-	if a.conv != nil && a.conv.Store.Meta().RuntimeMode == core.Persistent {
-		icon = "∞"
-	}
-	label := truncate(icon+" Implementing plan", p.width)
-	center := strings.Repeat(" ", (p.width-widthOf(label))/2)
-	var rows []string
-	if summary := a.backgroundSummary(); summary != "" {
-		rows = append(rows, p.style(dim, truncate("  "+summary, p.width)))
-	}
-	return append(rows, center+p.style(accent, label), "")
 }
 
 func (a *app) runError(err error) {
