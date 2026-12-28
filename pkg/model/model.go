@@ -211,6 +211,8 @@ func SpecificToolChoice(name string) ToolChoice {
 
 // Call represents a call to a language model.
 type Call struct {
+	// ScriptTools is the local catalog for in-process models. Only Tools goes on the wire.
+	ScriptTools      []Tool      `json:"-"`
 	Prompt           Prompt      `json:"prompt"`
 	MaxOutputTokens  *int64      `json:"max_output_tokens"`
 	Temperature      *float64    `json:"temperature"`

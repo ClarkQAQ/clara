@@ -54,7 +54,7 @@ func OpenSession(ctx context.Context, engine Agent, store Store, sessionID strin
 		s.sequence = event.Sequence
 		s.eventBytes += len(event.Data)
 	}
-	if state.ActiveRun != "" {
+	if state.ActiveRun != "" && len(state.Script) == 0 {
 		s.resolvePending()
 		s.takeInputs(true)
 		if err := s.emitLocked("run.cancelled", map[string]string{"reason": "recovered interrupted run"}); err != nil {
@@ -316,7 +316,46 @@ func (s *Session) Start(ctx context.Context, call AgentStreamCall) (*Run, error)
 	return run, nil
 }
 
+// ResumeScript reattaches the unresolved script to its original foreground turn.
+func (s *Session) ResumeScript(ctx context.Context, call AgentStreamCall) (*Run, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.active != nil || s.closed {
+		return nil, errs.ErrBusy
+	}
+	if s.state.ActiveRun == "" || len(s.state.Script) == 0 {
+		return nil, nil
+	}
+	// Keep paired results from the rest of the interrupted tool round.
+	s.state.Pending = slices.DeleteFunc(s.state.Pending, func(p Pending) bool { return p.Call.ToolName == "codemode" && p.Result == nil })
+	for i := range s.state.Staged {
+		s.state.Staged[i].Content = slices.DeleteFunc(slices.Clone(s.state.Staged[i].Content), func(p model.MessagePart) bool {
+			c, ok := model.AsMessagePart[model.ToolCallPart](p)
+			return ok && c.ToolName == "codemode" && !slices.ContainsFunc(s.state.Pending, func(v Pending) bool { return v.Call.ToolCallID == c.ToolCallID })
+		})
+	}
+	s.state.Staged = slices.DeleteFunc(s.state.Staged, func(m Message) bool { return len(m.Content) == 0 })
+	s.resolvePending()
+	call.Messages = slices.Clone(s.state.Messages)
+	runCtx, cancel := context.WithCancel(ctx)
+	run := &Run{wake: make(chan struct{}, 1), ID: s.state.ActiveRun, done: make(chan struct{}), session: s, ctx: runCtx, capture: call.CaptureInput, cancel: cancel}
+	s.active = run
+	go s.execute(runCtx, run, call)
+	return run, nil
+}
+
 func (s *Session) execute(ctx context.Context, run *Run, call AgentStreamCall) {
+	mode := &CodeMode{}
+	if supplied := call.CodeMode; supplied != nil {
+		mode.Subagents, mode.FinalTool, mode.Recover = supplied.Subagents, supplied.FinalTool, supplied.Recover
+	}
+	s.mu.Lock()
+	mode.Pending = s.state.Script
+	s.mu.Unlock()
+	mode.Save = func(ctx context.Context, raw json.RawMessage) error {
+		return s.commit(ctx, func() { s.state.Script = raw })
+	}
+	call.CodeMode = mode
 	defer run.cancel()
 	prepare, onContext := call.PrepareStep, call.OnContextState
 	var replacementContext json.RawMessage
@@ -489,6 +528,9 @@ func (s *Session) execute(ctx context.Context, run *Run, call AgentStreamCall) {
 		if err := s.commit(ctx, func() {
 			for i, pending := range s.state.Pending {
 				if pending.Call.ToolCallID == item.ToolCallID {
+					if item.ToolName == "codemode" {
+						s.state.Script = nil
+					}
 					s.state.Pending[i].Result = &model.ToolResultPart{ToolCallID: item.ToolCallID, Output: item.Result, ClientMetadata: item.ClientMetadata}
 					break
 				}
@@ -527,6 +569,7 @@ func (s *Session) execute(ctx context.Context, run *Run, call AgentStreamCall) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	run.sealed = true
+	s.state.Script = nil
 	s.resolvePending()
 	s.takeInputs(true)
 	kind, detail := "run.completed", ""

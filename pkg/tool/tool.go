@@ -34,6 +34,7 @@ const (
 type Definition struct {
 	Name, Description string
 	InputSchema       json.RawMessage
+	OutputSchema      json.RawMessage
 	Effects           []Effect
 	ParallelSafe      bool
 	Timeout           time.Duration
@@ -52,15 +53,22 @@ type optionalTool struct {
 
 // Func adapts a typed handler to a Yuzu-style AgentTool.
 func Func[Input any](def Definition, handler func(context.Context, Input) (Result, error)) Tool {
+	return funcWithCall(def, func(ctx context.Context, input Input, _ model.ToolCall) (Result, error) {
+		return handler(ctx, input)
+	})
+}
+
+func funcWithCall[Input any](def Definition, handler func(context.Context, Input, model.ToolCall) (Result, error)) Tool {
 	run := func(ctx context.Context, call model.ToolCall) (Result, error) {
 		var input Input
 		if err := json.Unmarshal([]byte(call.Input), &input); err != nil {
 			return ErrorResult(err.Error()), nil
 		}
-		return handler(ctx, input)
+		return handler(ctx, input, call)
 	}
-	base := model.NewAgentTool(def.Name, def.Description, func(ctx context.Context, in Input, _ model.ToolCall) (Result, error) { return handler(ctx, in) })
+	base := model.NewAgentTool(def.Name, def.Description, handler)
 	info := base.Info()
+	info.OutputSchema = def.OutputSchema
 	info.Parallel, info.Timeout, info.TaskWait = def.ParallelSafe, def.Timeout, def.TaskWait
 	for _, effect := range def.Effects {
 		if info.Effect == "" || info.Effect == EffectNetwork {

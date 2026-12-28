@@ -278,7 +278,7 @@ func TestStreamRetryDispatchesOnlyCompletedTools(t *testing.T) {
 		var opens, executions, checkpoints int
 		language := streamAttemptModel{open: func() (StreamResponse, error) {
 			opens++
-			call := StreamPart{Type: StreamPartTypeToolCall, ID: "call", ToolCallName: "tick", ToolCallInput: "{}"}
+			call := StreamPart{Type: StreamPartTypeToolCall, ID: "call", ToolCallName: "codemode", ToolCallInput: "return await tools.tick({})"}
 			if opens == 1 {
 				return streamParts(call), nil
 			}

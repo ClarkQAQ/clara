@@ -27,15 +27,16 @@ type Schema = schema.Schema
 
 // ToolInfo represents tool metadata, matching the existing pattern.
 type ToolInfo struct {
-	Effect      Effect
-	Timeout     time.Duration
-	TaskWait    bool           `json:"-"`
-	Name        string         `json:"name"`
-	Description string         `json:"description"`
-	Parameters  map[string]any `json:"parameters"`
-	InputSchema map[string]any `json:"input_schema,omitempty"`
-	Required    []string       `json:"required"`
-	Parallel    bool           `json:"parallel"` // Whether this tool can run in parallel with other tools
+	OutputSchema json.RawMessage `json:"-"`
+	Effect       Effect
+	Timeout      time.Duration
+	TaskWait     bool           `json:"-"`
+	Name         string         `json:"name"`
+	Description  string         `json:"description"`
+	Parameters   map[string]any `json:"parameters"`
+	InputSchema  map[string]any `json:"input_schema,omitempty"`
+	Required     []string       `json:"required"`
+	Parallel     bool           `json:"parallel"` // Whether this tool can run in parallel with other tools
 }
 
 // ToolCall represents a tool invocation, matching the existing pattern.
@@ -47,8 +48,11 @@ type ToolCall struct {
 
 // ToolResponse represents the response from a tool execution, matching the existing pattern.
 type ToolResponse struct {
-	Type    string `json:"type"`
-	Content string `json:"content"`
+	// ScriptValue and ScriptDiagnostic separate the program value from model-facing output.
+	ScriptValue      any    `json:"-"`
+	ScriptDiagnostic string `json:"-"`
+	Type             string `json:"type"`
+	Content          string `json:"content"`
 	// Data contains binary data for image/media responses (e.g., image bytes, audio data).
 	Data []byte `json:"data,omitempty"`
 	// MediaType specifies the MIME type of the media (e.g., "image/png", "audio/wav").

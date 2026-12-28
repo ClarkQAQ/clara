@@ -1,9 +1,5 @@
 package model
 
-import (
-	"context"
-)
-
 // FinishReason represents why a language model finished generating a response.
 //
 // Can be one of the following:
@@ -62,6 +58,9 @@ type Message struct {
 
 // MessageMetadata describes transcript boundaries without changing provider wire formats.
 type MessageMetadata struct {
+	Subagents map[string][]byte `json:"subagents,omitempty"`
+	// ScriptState keeps the JS property order intact through storage codecs.
+	ScriptState []byte `json:"script_state,omitempty"`
 	// DispatchMessageID identifies the assignment boundary in a worker checkpoint.
 	DispatchMessageID string `json:"dispatch_message_id,omitempty"`
 	// TaskRevision tracks delivery inside a local child session only.
@@ -364,6 +363,10 @@ func (s SourceContent) GetType() ContentType {
 type ToolCallContent struct {
 	ToolCallID string `json:"tool_call_id"`
 	ToolName   string `json:"tool_name"`
+	// ParentToolCallID identifies a nested call's current script invocation.
+	ParentToolCallID string `json:"parent_tool_call_id,omitempty"`
+	// ScriptID stays stable when a paused script resumes under a new call ID.
+	ScriptID string `json:"script_id,omitempty"`
 	// Stringified JSON object with the tool call arguments.
 	// Must match the parameters schema of the tool.
 	Input string `json:"input"`
@@ -454,21 +457,6 @@ func (f FunctionTool) GetName() string {
 	return f.Name
 }
 
-// ProviderTool is a tool whose schema and wire format are defined by
-// the model provider. Both pure provider-executed tools
-// (ProviderDefinedTool) and client-executed provider tools
-// (ExecutableProviderTool) implement this interface. The unexported
-// method seals this interface to the types in this package.
-// External packages should use NewExecutableProviderTool instead.
-type ProviderTool interface {
-	providerDefinedTool() ProviderDefinedTool
-}
-
-// ProviderDefinition returns the wire declaration of a provider tool.
-func ProviderDefinition(tool ProviderTool) ProviderDefinedTool {
-	return tool.providerDefinedTool()
-}
-
 // ProviderDefinedTool represents the configuration of a tool that is defined by the provider.
 type ProviderDefinedTool struct {
 	// ID of the tool. Should follow the format `<provider-name>.<unique-tool-name>`.
@@ -487,52 +475,6 @@ func (p ProviderDefinedTool) GetType() ToolType {
 // GetName returns the name of the provider-defined tool.
 func (p ProviderDefinedTool) GetName() string {
 	return p.Name
-}
-
-func (p ProviderDefinedTool) providerDefinedTool() ProviderDefinedTool {
-	return p
-}
-
-// ExecutableProviderTool pairs a ProviderDefinedTool with a client-side
-// execution function. Use this for provider-defined tools that require local
-// execution. Register it via WithProviderDefinedTools.
-type ExecutableProviderTool struct {
-	pdt ProviderDefinedTool
-	run func(ctx context.Context, call ToolCall) (ToolResponse, error)
-}
-
-func (e ExecutableProviderTool) providerDefinedTool() ProviderDefinedTool {
-	return e.pdt
-}
-
-// GetType returns the type of the underlying ProviderDefinedTool.
-func (e ExecutableProviderTool) GetType() ToolType {
-	return e.pdt.GetType()
-}
-
-// GetName returns the name of the underlying ProviderDefinedTool.
-func (e ExecutableProviderTool) GetName() string {
-	return e.pdt.GetName()
-}
-
-// Definition returns the underlying ProviderDefinedTool.
-func (e ExecutableProviderTool) Definition() ProviderDefinedTool {
-	return e.pdt
-}
-
-// Run executes the tool's client-side function.
-func (e ExecutableProviderTool) Run(ctx context.Context, call ToolCall) (ToolResponse, error) {
-	return e.run(ctx, call)
-}
-
-// NewExecutableProviderTool creates a provider-defined tool with
-// client-side execution. The tool is sent to the API using the
-// provider's native wire format, but executed locally by run.
-func NewExecutableProviderTool(
-	pdt ProviderDefinedTool,
-	run func(ctx context.Context, call ToolCall) (ToolResponse, error),
-) ExecutableProviderTool {
-	return ExecutableProviderTool{pdt: pdt, run: run}
 }
 
 // NewUserMessage creates a new user message with the given prompt and optional files.

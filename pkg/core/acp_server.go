@@ -23,18 +23,20 @@ import (
 var ErrPromptHandled = errors.New("prompt handled")
 
 type ACPBinding struct {
-	Replay        func(context.Context, []model.Message) error
-	Session       *Session
-	PrepareInput  func(context.Context, []model.Message) ([]model.Message, error)
-	PreparePrompt func(context.Context, sdk.PromptRequest, []model.Message) ([]model.Message, error)
-	Start         func(context.Context, AgentStreamCall) (*Run, error)
-	ConfigOptions func() []sdk.SessionConfigOption
-	CanClose      func(context.Context, sdk.CloseSessionRequest) error
-	Plan          func(context.Context) []sdk.PlanEntry
-	PromptMeta    func(*Run) map[string]any
-	ToolMeta      func(model.ToolCallContent) map[string]any
-	SetOption     func(context.Context, sdk.SetSessionConfigOptionRequest) error
-	Configure     func(context.Context) AgentStreamCall
+	Replay         func(context.Context, []model.Message) error
+	Session        *Session
+	PrepareInput   func(context.Context, []model.Message) ([]model.Message, error)
+	PreparePrompt  func(context.Context, sdk.PromptRequest, []model.Message) ([]model.Message, error)
+	Start          func(context.Context, AgentStreamCall) (*Run, error)
+	ConfigOptions  func() []sdk.SessionConfigOption
+	CanClose       func(context.Context, sdk.CloseSessionRequest) error
+	Plan           func(context.Context) []sdk.PlanEntry
+	PromptMeta     func(*Run) map[string]any
+	ToolMeta       func(model.ToolCallContent) map[string]any
+	ToolOutputMeta func(callID string, offset, nextOffset int64) map[string]any
+	ToolResultMeta func(model.ToolResultContent) map[string]any
+	SetOption      func(context.Context, sdk.SetSessionConfigOptionRequest) error
+	Configure      func(context.Context) AgentStreamCall
 	// ConfigurePrompt optionally chooses the call and its run context using request metadata.
 	ConfigurePrompt func(context.Context, sdk.PromptRequest) (context.Context, AgentStreamCall, error)
 	Close           func(context.Context) error
@@ -457,6 +459,20 @@ func (s *ACPServer) Prompt(ctx context.Context, req sdk.PromptRequest) (sdk.Prom
 		}
 		return err
 	}
+	output := call.OnToolOutput
+	call.OnToolOutput = func(id string, offset int64, text string) error {
+		if output != nil {
+			if err := output(id, offset, text); err != nil {
+				return err
+			}
+		}
+		update := sdk.UpdateToolCall(sdk.ToolCallId(id), sdk.WithUpdateStatus(sdk.ToolCallStatusInProgress),
+			sdk.WithUpdateContent([]sdk.ToolCallContent{sdk.ToolContent(sdk.TextBlock(text))}))
+		if binding.ToolOutputMeta != nil {
+			update.ToolCallUpdate.Meta = binding.ToolOutputMeta(id, offset, offset+int64(len(text)))
+		}
+		return s.SendUpdate(ctx, req.SessionId, update)
+	}
 	start, finish := call.OnToolCall, call.OnToolResult
 	call.OnToolCall = func(item model.ToolCallContent) error {
 		update := sdk.StartToolCall(sdk.ToolCallId(item.ToolCallID), item.ToolName,
@@ -477,8 +493,12 @@ func (s *ACPServer) Prompt(ctx context.Context, req sdk.PromptRequest) (sdk.Prom
 			status = sdk.ToolCallStatusFailed
 		}
 		body, _ := json.Marshal(item.Result)
-		err := s.SendUpdate(ctx, req.SessionId, sdk.UpdateToolCall(sdk.ToolCallId(item.ToolCallID), sdk.WithUpdateStatus(status),
-			sdk.WithUpdateContent([]sdk.ToolCallContent{sdk.ToolContent(sdk.TextBlock(string(body)))})))
+		update := sdk.UpdateToolCall(sdk.ToolCallId(item.ToolCallID), sdk.WithUpdateStatus(status),
+			sdk.WithUpdateContent([]sdk.ToolCallContent{sdk.ToolContent(sdk.TextBlock(string(body)))}))
+		if binding.ToolResultMeta != nil {
+			update.ToolCallUpdate.Meta = binding.ToolResultMeta(item)
+		}
+		err := s.SendUpdate(ctx, req.SessionId, update)
 		if err == nil && finish != nil {
 			err = finish(item)
 		}

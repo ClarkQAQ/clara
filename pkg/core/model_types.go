@@ -49,9 +49,7 @@ type (
 	ToolResultContent            = model.ToolResultContent
 	Tool                         = model.Tool
 	FunctionTool                 = model.FunctionTool
-	ProviderTool                 = model.ProviderTool
 	ProviderDefinedTool          = model.ProviderDefinedTool
-	ExecutableProviderTool       = model.ExecutableProviderTool
 	Error                        = model.Error
 	ProviderError                = model.ProviderError
 	RetryError                   = model.RetryError

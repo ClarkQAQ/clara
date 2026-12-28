@@ -46,9 +46,9 @@ func (m *batchModel) Stream(context.Context, model.Call) (model.StreamResponse, 
 	m.ran = true
 	response := &model.Response{FinishReason: model.FinishReasonToolCalls}
 	for i := range 129 {
-		name := "inspect"
+		name := "read"
 		if i%3 == 2 {
-			name = "record"
+			name = "write"
 		}
 		response.Content = append(response.Content, model.ToolCallContent{ToolCallID: strconv.Itoa(i), ToolName: name, Input: "{}"})
 	}
@@ -92,8 +92,8 @@ func TestMixedToolBatchRetainsOrderAndCompleteResults(t *testing.T) {
 		result.Paged = i%2 == 0
 		return result, nil
 	}
-	inspect := executionFixture{AgentTool: model.NewAgentTool("inspect", "Inspect", run), effect: model.EffectRead}
-	record := executionFixture{AgentTool: model.NewAgentTool("record", "Record", run), effect: model.EffectWrite}
+	inspect := executionFixture{AgentTool: model.NewAgentTool("read", "Inspect", run), effect: model.EffectRead}
+	record := executionFixture{AgentTool: model.NewAgentTool("write", "Record", run), effect: model.EffectWrite}
 	engine := NewAgent(&batchModel{}, WithTools(inspect, record))
 	count := 0
 	result, err := engine.Stream(ctx, AgentStreamCall{Prompt: "Check all", OnToolResult: func(r model.ToolResultContent) error {
@@ -136,7 +136,7 @@ func TestToolDeadlinesHonorLongCommandsAndTaskWait(t *testing.T) {
 				return model.ToolResponse{}, ctx.Err()
 			})
 			item := executionFixture{AgentTool: run, timeout: tc.declared, wait: tc.wait}
-			new(agent).executeSingleTool(ctx, map[string]AgentTool{"inspect": item}, nil, model.ToolCallContent{ToolName: "inspect", Input: "{}"}, nil)
+			new(agent).dispatchTool(ctx, map[string]AgentTool{"inspect": item}, model.ToolCallContent{ToolName: "inspect", Input: "{}"}, nil, nil)
 		}
 	})
 }
@@ -154,7 +154,7 @@ func TestAgentPreservesStatusWhenOutputSaveFails(t *testing.T) {
 		calls++
 		return model.ToolResponse{Type: "text", Content: "exit_code: 1\n" + strings.Repeat("查", 30), Metadata: "retained", StopTurn: true}, nil
 	})
-	result := new(agent).executeSingleTool(ctx, map[string]AgentTool{"inspect": item}, nil, model.ToolCallContent{ToolName: "inspect", Input: "{}"}, nil)
+	result := new(agent).dispatchTool(ctx, map[string]AgentTool{"inspect": item}, model.ToolCallContent{ToolName: "inspect", Input: "{}"}, nil, nil)
 	failure, ok := model.AsToolResultOutputType[model.ToolResultOutputContentError](result.Result)
 	if !ok || !result.StopTurn || result.ClientMetadata != "retained" || calls != 1 {
 		t.Fatalf("unexpected result: %+v, calls=%d", result, calls)

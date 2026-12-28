@@ -90,22 +90,33 @@ func OutputPage(text, ref string, offset, size int) (string, error) {
 }
 
 func PageOutput(ctx context.Context, text string) (string, error) {
+	page, _, err := pageOutput(ctx, text)
+	return page, err
+}
+
+func pageOutput(ctx context.Context, text string) (string, string, error) {
 	limits := ToolLimitsFrom(ctx)
 	if limits.Store == nil || len(text) <= limits.OutputBytes {
-		return text, nil
+		return text, "", nil
 	}
 	text = strings.ToValidUTF8(text, "\uFFFD")
 	ref, err := limits.Store.Put(ctx, text)
 	if err != nil {
-		return "", fmt.Errorf("the tool ran but saving its %d-byte output failed: %w", len(text), err)
+		return "", "", fmt.Errorf("the tool ran but saving its %d-byte output failed: %w", len(text), err)
 	}
-	return OutputPage(text, ref, 0, limits.OutputBytes)
+	page, err := OutputPage(text, ref, 0, limits.OutputBytes)
+	return page, ref, err
 }
 
 // PageToolResult keeps the execution status and the first available bytes
 // even if the completed operation's output cannot be saved for continuation.
 func PageToolResult(ctx context.Context, result ToolResponse) ToolResponse {
-	page, err := PageOutput(ctx, result.Content)
+	result, _ = pageToolResult(ctx, result)
+	return result
+}
+
+func pageToolResult(ctx context.Context, result ToolResponse) (ToolResponse, string) {
+	page, ref, err := pageOutput(ctx, result.Content)
 	if err != nil {
 		end := min(len(result.Content), max(result.StatusBytes, ToolLimitsFrom(ctx).OutputBytes, utf8.UTFMax))
 		for end > 0 && end < len(result.Content) && !utf8.RuneStart(result.Content[end]) {
@@ -116,5 +127,5 @@ func PageToolResult(ctx context.Context, result ToolResponse) ToolResponse {
 		result.IsError = true
 	}
 	result.Content, result.Paged = page, true
-	return result
+	return result, ref
 }

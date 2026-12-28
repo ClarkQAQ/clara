@@ -31,6 +31,8 @@ type QueuedInput struct {
 }
 
 type State struct {
+	// Keep the journal opaque to codecs that rewrite JSON object order.
+	Script    []byte `json:",omitempty"`
 	ID        string
 	Revision  uint64
 	Messages  []model.Message

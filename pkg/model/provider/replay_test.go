@@ -118,8 +118,8 @@ const deepseekThinkingToolCallSSE = `{"id":"x","created":1,"model":"deepseek-v4-
 {"id":"x","created":1,"model":"deepseek-v4-flash","choices":[{"index":0,"delta":{"content":null,"reasoning_content":"The user wants the date."},"finish_reason":null}]}
 {"id":"x","created":1,"model":"deepseek-v4-flash","choices":[{"index":0,"delta":{"content":null,"reasoning_content":" I'll call get_date."},"finish_reason":null}]}
 {"id":"x","created":1,"model":"deepseek-v4-flash","choices":[{"index":0,"delta":{"content":"Let me check.","reasoning_content":null},"finish_reason":null}]}
-{"id":"x","created":1,"model":"deepseek-v4-flash","choices":[{"index":0,"delta":{"content":null,"reasoning_content":null,"tool_calls":[{"index":0,"id":"call_00_abc","type":"function","function":{"name":"get_date","arguments":""}}]},"finish_reason":null}]}
-{"id":"x","created":1,"model":"deepseek-v4-flash","choices":[{"index":0,"delta":{"content":null,"reasoning_content":null,"tool_calls":[{"index":0,"function":{"arguments":"{}"}}]},"finish_reason":null}]}
+{"id":"x","created":1,"model":"deepseek-v4-flash","choices":[{"index":0,"delta":{"content":null,"reasoning_content":null,"tool_calls":[{"index":0,"id":"call_00_abc","type":"function","function":{"name":"codemode","arguments":""}}]},"finish_reason":null}]}
+{"id":"x","created":1,"model":"deepseek-v4-flash","choices":[{"index":0,"delta":{"content":null,"reasoning_content":null,"tool_calls":[{"index":0,"function":{"arguments":"{\"code\":\"return await tools.get_date({})\"}"}}]},"finish_reason":null}]}
 {"id":"x","created":1,"model":"deepseek-v4-flash","choices":[{"index":0,"delta":{"content":"","reasoning_content":null},"finish_reason":"tool_calls"}]}
 {"id":"x","created":1,"model":"deepseek-v4-flash","choices":[],"usage":{"prompt_tokens":120,"completion_tokens":40,"total_tokens":160}}`
 
@@ -298,8 +298,8 @@ func TestReplay_DeepSeekReasoningRoundTripsToNextRequest(t *testing.T) {
 	require.Equal(t, reasoning, *assistant.ReasoningContent, "reasoning_content must round-trip byte-for-byte")
 	require.Len(t, assistant.ToolCalls, 1)
 	require.Equal(t, "call_00_abc", assistant.ToolCalls[0].ID)
-	require.Equal(t, "get_date", assistant.ToolCalls[0].Function.Name)
-	require.Equal(t, "{}", assistant.ToolCalls[0].Function.Arguments)
+	require.Equal(t, "codemode", assistant.ToolCalls[0].Function.Name)
+	require.Equal(t, `{"code":"return await tools.get_date({})"}`, assistant.ToolCalls[0].Function.Arguments)
 }
 
 // A.2: reasoning-only response truncated by length. ReasoningEnd must still
@@ -499,7 +499,8 @@ func TestReplay_AgentReasoningRoundTrip(t *testing.T) {
 	require.Equal(t, "The user wants the date. I'll call get_date.", *assistant.ReasoningContent)
 	require.Len(t, assistant.ToolCalls, 1)
 	require.Equal(t, "call_00_abc", assistant.ToolCalls[0].ID)
-	require.Equal(t, "{}", assistant.ToolCalls[0].Function.Arguments)
+	require.Equal(t, "codemode", assistant.ToolCalls[0].Function.Name)
+	require.Equal(t, `{"code":"return await tools.get_date({})"}`, assistant.ToolCalls[0].Function.Arguments)
 }
 
 // A.2 at agent level: a reasoning-only response truncated by length. The
