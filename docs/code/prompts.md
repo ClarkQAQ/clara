@@ -58,6 +58,8 @@ Discovery selects the nearest definition before filtering disabled canonical pat
 
 Responses places the leading `developer` message in `input`. Completions preserves the same order in `messages`. A host can opt into `provider.WithSystemInstructions(true)` for leading Responses system text. An explicit `ProviderOptions.Instructions` takes precedence. Unknown roles and non-text developer content fail before dispatch. Management metadata stays local.
 
+When Code Mode resumes locally after a question or a checkpoint, the transcript keeps the continuation for recovery. Both protocols send its script and result as `<codemode_resume>` user context at the point of resumption, including any error or supported media. Only the original model call has provider-issued tool and reasoning records. Those records stay in their original order.
+
 Each call carries the full prepared request. Stable placement allows a provider to reuse a prefix, with actual reuse determined by the endpoint. Pass structured paths and command parameters to the templates. For new hosts, see [window preparation](core.md#prepare-a-request). Existing hosts can use `prompt.System`, `prompt.Default`, `prompt.Context.Message` and stateless `Assemble`.
 
 ## Context checkpoints

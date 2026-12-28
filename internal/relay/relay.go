@@ -212,7 +212,7 @@ func (m *agentModel) ModelLimits() (int64, int64, []string) {
 func (m *agentModel) ImageLimits() runtimesettings.ModelLimits { return m.limits }
 
 func (m *agentModel) Project(messages []model.Message) []model.Message {
-	projected := model.ProjectReasoning(messages, false)
+	projected := model.ProjectReasoning(model.ProjectScriptResumes(messages), false)
 	for i, message := range projected {
 		parts := make([]model.MessagePart, 0, len(message.Content))
 		for _, part := range message.Content {

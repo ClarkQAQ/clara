@@ -172,6 +172,61 @@ func TestResponsesCodeModeHistoryScope(t *testing.T) {
 	require.False(t, yuzu.SupportsCodeModeSource("openai/gpt-5.3-codex", "https://openrouter.ai/api/v1"))
 }
 
+func TestCodeModeResumeReplaysOnlyModelCalls(t *testing.T) {
+	t.Parallel()
+	const script = `{"code":"return await tools.request_user_input({})"}`
+	history := yuzu.Prompt{
+		yuzu.NewUserMessage("ask"),
+		{Role: yuzu.MessageRoleAssistant, Content: []yuzu.MessagePart{
+			yuzu.ReasoningPart{ItemID: "rs_1", Encrypted: new("encrypted"), Text: "original"},
+			yuzu.ToolCallPart{ToolCallID: "model", ToolName: "codemode", Input: script},
+		}},
+		{Role: yuzu.MessageRoleTool, Content: []yuzu.MessagePart{
+			yuzu.ToolResultPart{ToolCallID: "model", Output: yuzu.ToolResultOutputContentText{Text: "waiting"}},
+		}},
+		yuzu.NewUserMessage("answer"),
+		{Role: yuzu.MessageRoleAssistant, Content: []yuzu.MessagePart{
+			yuzu.ToolCallPart{ToolCallID: "local", ToolName: "codemode", Input: script},
+		}},
+		{Role: yuzu.MessageRoleTool, Content: []yuzu.MessagePart{
+			yuzu.ToolResultPart{ToolCallID: "local", Output: yuzu.ToolResultOutputContentText{Text: "saved result"},
+				ClientMetadata: `{"script_resumed":true,"script_store":{"private":123}}`},
+		}},
+	}
+	before, err := json.Marshal(history)
+	require.NoError(t, err)
+	for _, custom := range []bool{false, true} {
+		items, warnings := toResponsesPrompt(history, responsesPromptOptions{customCodeMode: custom})
+		require.Empty(t, warnings)
+		require.Len(t, items, 6)
+		require.Equal(t, "encrypted", items[1].OfReasoning.EncryptedContent.Value)
+		if custom {
+			require.Equal(t, "model", items[2].OfCustomToolCall.CallID)
+			require.NotNil(t, items[3].OfCustomToolCallOutput)
+		} else {
+			require.Equal(t, "model", items[2].OfFunctionCall.CallID)
+			require.Equal(t, "model", items[3].OfFunctionCallOutput.CallID.Value)
+		}
+		require.Equal(t, "answer", items[4].OfMessage.Content.OfInputItemContentList[0].OfInputText.Text)
+		require.Equal(t, openai.EasyInputMessageRoleUser, items[5].OfMessage.Role)
+		resume := items[5].OfMessage.Content.OfInputItemContentList[0].OfInputText.Text
+		require.Contains(t, resume, "<codemode_resume>")
+		require.Contains(t, resume, script)
+		require.Contains(t, resume, "saved result")
+		require.NotContains(t, resume, "private")
+	}
+	chat, warnings := DefaultToPrompt(history, "", "")
+	require.Empty(t, warnings)
+	require.Len(t, chat, 5)
+	require.Equal(t, "model", chat[1].OfAssistant.ToolCalls[0].OfFunction.ID)
+	require.Equal(t, "model", chat[2].OfTool.ToolCallID)
+	require.Equal(t, "answer", chat[3].OfUser.Content.OfString.Value)
+	require.Contains(t, chat[4].OfUser.Content.OfString.Value, "saved result")
+	after, err := json.Marshal(history)
+	require.NoError(t, err)
+	require.Equal(t, before, after)
+}
+
 func TestResponsesCodeModeStreamBoundaries(t *testing.T) {
 	t.Parallel()
 	const source = "return \"中文\\n<&>🙂\""

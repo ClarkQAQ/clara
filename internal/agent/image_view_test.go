@@ -25,6 +25,28 @@ import (
 
 const imageViewTestName = "image_view"
 
+func TestImageProjectionPreservesCodeModeResume(t *testing.T) {
+	history := []model.Message{
+		{Role: model.MessageRoleAssistant, Content: []model.MessagePart{
+			model.ToolCallPart{ToolCallID: "local", ToolName: "codemode", Input: "image(file)"},
+		}},
+		{Role: model.MessageRoleTool, Content: []model.MessagePart{
+			model.ToolResultPart{ToolCallID: "local", Output: model.ToolResultOutputContentText{Text: "done"},
+				ClientMetadata: `{"script_images":["unavailable"],"script_resumed":true}`},
+		}},
+	}
+	view := &imageViewSession{}
+	projected, _ := view.project(t.Context(), requestPrompt{}, 1, history)
+	request := model.ProjectScriptResumes(projected)
+	if len(request) != 1 || request[0].Role != model.MessageRoleUser {
+		t.Fatal("image projection restored a synthetic tool call")
+	}
+	part, ok := model.AsMessagePart[model.TextPart](request[0].Content[0])
+	if !ok || !strings.Contains(part.Text, "unknown image reference") {
+		t.Fatal("resumed image error missing from request")
+	}
+}
+
 func setTestImageReferenceSecrets(t *testing.T, s *Service) {
 	t.Helper()
 	var err error

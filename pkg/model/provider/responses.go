@@ -464,7 +464,7 @@ func toResponsesPrompt(prompt yuzu.Prompt, options responsesPromptOptions) (open
 	var warnings []yuzu.CallWarning
 	systemMessageMode := options.systemMessageMode
 
-	for _, msg := range prompt {
+	for _, msg := range yuzu.ProjectScriptResumes(prompt) {
 		switch msg.Role {
 		case yuzu.MessageRoleSystem, yuzu.MessageRoleDeveloper:
 			var systemText string

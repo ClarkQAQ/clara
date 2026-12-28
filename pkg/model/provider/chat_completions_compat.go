@@ -150,7 +150,7 @@ func DefaultToPrompt(prompt yuzu.Prompt, _, _ string) ([]openai.ChatCompletionMe
 	var messages []openai.ChatCompletionMessageParamUnion
 	var warnings []yuzu.CallWarning
 
-	for _, msg := range prompt {
+	for _, msg := range yuzu.ProjectScriptResumes(prompt) {
 		switch msg.Role {
 		case yuzu.MessageRoleSystem, yuzu.MessageRoleDeveloper:
 			var blocks []openai.ChatCompletionContentPartTextParam

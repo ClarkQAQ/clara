@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -15,6 +17,74 @@ import (
 	"clara/internal/testutil/postgresfixture"
 	"clara/pkg/model"
 )
+
+func TestCloudCodeModeQuestionResumeThroughResponses(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	var requests atomic.Int32
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		step := requests.Add(1)
+		if step == 1 {
+			const code = `const [reply] = await tools.request_user_input({questions:[{id:"go",text:"Continue?"}]}); return "resumed-" + reply.answer`
+			writeToolStep(w, "responses", step, "codemode", promptJSON(map[string]string{"code": code}))
+			return
+		}
+		var request struct {
+			Input []struct {
+				Type, Name, Role, Output string
+				CallID                   string `json:"call_id"`
+				Content                  []struct{ Text string }
+			}
+		}
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			t.Error(err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		var sequence []string
+		for _, item := range request.Input {
+			switch item.Type {
+			case "function_call", "custom_tool_call":
+				sequence = append(sequence, item.Name+":"+item.CallID)
+			case "function_call_output", "custom_tool_call_output":
+				sequence = append(sequence, "output:"+item.CallID)
+				requirePromptText(t, item.Output, "Waiting for a user answer.")
+			}
+			if item.Role == "user" {
+				for _, part := range item.Content {
+					if strings.Contains(part.Text, "<send_user_message_question_reply>") {
+						sequence = append(sequence, "answer")
+					}
+					if strings.Contains(part.Text, "<codemode_resume>") {
+						sequence = append(sequence, "resume")
+						requirePromptText(t, part.Text, "resumed-proceed")
+					}
+				}
+			}
+		}
+		if !slices.Equal(sequence, []string{"codemode:call_1", "output:call_1", "answer", "resume"}) {
+			t.Errorf("unexpected Responses input after question: %v", sequence)
+		}
+		writeToolStep(w, "responses", step, "", "")
+	}))
+	defer upstream.Close()
+	useTestModelRelay(t, s, upstream.URL, "responses")
+	chat := ordinaryTest(t, s)
+	input := submitTest(t, s, chat.ID, "Ask before continuing", "steer")
+	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+		t.Fatal(err)
+	}
+	pending, err := pendingQuestionsForTest(ctx, s.DB.Client, chat.ID)
+	if err != nil || len(pending) != 1 {
+		t.Fatalf("pending questions = %d, err = %v", len(pending), err)
+	}
+	if err := s.Answer(ctx, "one", chat.ID, input.TurnID, pending[0].ID, map[string]string{"go": "proceed"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil || requests.Load() != 2 {
+		t.Fatalf("requests = %d, err = %v", requests.Load(), err)
+	}
+}
 
 func TestCloudCodeModeResumesAfterQuestion(t *testing.T) {
 	t.Run("SQLite", func(t *testing.T) { testScriptConversation(t, testService(t)) })

@@ -283,10 +283,15 @@ func (v *imageViewSession) project(ctx context.Context, request requestPrompt, s
 			}
 			refs := []string{result.ClientMetadata}
 			script := strings.Contains(result.ClientMetadata, `"script_images"`)
+			var projectedMetadata string
 			if script {
-				refs = core.ScriptDetails(result.ClientMetadata).Images
+				meta := core.ScriptDetails(result.ClientMetadata)
+				refs = meta.Images
 				if len(refs) == 0 {
 					continue
+				}
+				if meta.Resumed {
+					projectedMetadata = `{"script_resumed":true}`
 				}
 			} else if !strings.HasPrefix(result.ClientMetadata, imageViewResultPrefix) && !strings.HasPrefix(result.ClientMetadata, pdfPageResultPrefix) {
 				continue
@@ -327,7 +332,7 @@ func (v *imageViewSession) project(ctx context.Context, request requestPrompt, s
 					result.Output = projectedImageResult(result.Output, reason, ref)
 				}
 			}
-			result.ClientMetadata = ""
+			result.ClientMetadata = projectedMetadata
 			if parts == nil {
 				parts = slices.Clone(messages[i].Content)
 			}

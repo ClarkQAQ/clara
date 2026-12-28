@@ -131,7 +131,7 @@ func (c *Conversation) compactor(profile setting.Model) prompt.Compactor {
 }
 
 func projectedReasoning(messages []model.Message, completions bool) []model.Message {
-	return model.ProjectReasoning(messages, completions)
+	return model.ProjectReasoning(model.ProjectScriptResumes(messages), completions)
 }
 
 func requestSignature(model model.LanguageModel, wireAPI string, images bool, base string, definitions []model.ToolInfo) (string, error) {
