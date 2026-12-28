@@ -162,7 +162,9 @@ The library heading shows usage and quota. When deleting a conversation, you can
 
 ### Connect a computer
 
-Run [`clara-code device`](../device-agent/README.md) on the computer and keep it in the foreground. In **Settings → Connections → Local devices**, use the pencil to rename it. Names change for both agents and device search. Existing `device://<id>/path` links still work. Disable it to pause access or press Ctrl+C to disconnect. Both preserve model access. Revoking the login ends both.
+Start the [device connector](../device-agent/README.md) on the computer. Double-click `clara-code.exe` in Windows File Explorer or run `clara-code device` and leave that terminal open.
+
+In **Settings → Connections → Local devices**, use the pencil to rename the computer. Names change for both agents and device search. Existing `device://<id>/path` links still work. Disable the device to pause access. To disconnect, quit from the tray or press Ctrl+C in the connector terminal. Pausing and disconnecting preserve model access. Signing out ends both kinds of access.
 
 When [SSH is enabled](configuration.md#runtime-settings), go to **Settings → Connections** to generate a key. Install the public key for the host's login user, add the alias and port, and enter the host fingerprint or capture it on first connection. Later handshakes check it, including in Plan mode. Use `ssh://<alias>/path` for commands, `sftp://<alias>/path` for file access and `grep` or `glob` to search.
 

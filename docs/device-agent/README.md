@@ -2,34 +2,42 @@
 
 Run [Clara Code](../code/installation.md) on the computer that owns the files. Choose the connection you need.
 
-| Goal | Command | Where tools run |
+| Goal | How to start | Where tools run |
 | --- | --- | --- |
 | Use your Cloud models from Code | `clara-code login https://clara.example.com` | Code runs tools on this computer. |
-| Give Cloud agents access to this computer | `clara-code device` | A Cloud agent can direct files and commands to this computer while the connector runs. |
+| Give Cloud agents access to this computer | Run `clara-code device` or double-click `clara-code.exe` in Windows File Explorer. | Cloud agents can access files and run commands on this computer while the connector runs. |
 
 ## Connect and check access
 
-1. In a terminal on the target computer, run `clara-code device`. If you already signed in, it uses that login. Otherwise open the printed link, enter your instance address and approve the request. For local testing, you can use `http://localhost:8080`.
-2. Leave that terminal open. In Cloud, open **Settings → Connections → Local devices**. The new device appears enabled. Give it a name you can use in a conversation.
+Choose how to start the connector on the target computer.
+
+- **Windows File Explorer.** Double-click `clara-code.exe`. The connector runs in the system tray without an open terminal. Running `clara-code` without arguments in a terminal still opens the terminal UI.
+- **Terminal on Windows, macOS or Linux.** Run `clara-code device` and leave the terminal open. The command also shows an icon in the system tray or macOS menu bar when available. Over SSH, on a headless machine or without a working tray, use the terminal for status and sign-in.
+
+1. The connector reuses your Cloud login. If a browser opens, enter your instance address when prompted and approve the request. For local testing, use `http://localhost:8080`. You can reopen the sign-in page or retry from the tray. In a terminal, you can also follow the printed link.
+2. In Cloud, open **Settings → Connections → Local devices**. The new device appears enabled. Give it a name you can use in a conversation.
 3. Ask a Cloud agent to list a directory on that device. For example, *“On my laptop, find the README in my Clara checkout and summarize the installation instructions.”* The connector uses your OS account. You can also ask it to copy a file to your Cloud library if your account has storage access.
-4. Press Ctrl+C in the connector terminal when finished. Cloud models remain available to Code.
+4. To disconnect, quit from the tray, press Ctrl+C in the connector terminal or close that terminal. Cloud models remain available to Code.
 
 For a headless machine the browser must reach its loopback callback. Over SSH, forward the port in the printed link to the same local port before opening it. For reverse proxies, check the [WebSocket route](../cloud/api.md#desktop-connections).
 
 ## Sign-in and device access
 
-CLI, terminal UI, ACP and the connector share one login per [Code data directory](../code/configuration.md#configuration-files-and-precedence). The file `cloud/state.json` holds the instance address, installation ID, account ID and credential. Only `clara-code device` opens the reverse WebSocket. Run one connector per data directory.
+The CLI, terminal UI, ACP and connector share one login per [Code data directory](../code/configuration.md#configuration-files-and-precedence). The file `cloud/state.json` holds the instance address, installation ID, account ID and credential.
+
+Both launch methods use the same device ID. Only one connector can run per data directory, even while the tray is signed out. A second double-click leaves the existing connector running. A second `clara-code device` reports `device already running`.
 
 | Action | Result |
 | --- | --- |
 | Disable the device in Cloud | Cancels operations and pauses access across restarts. The connector stays online and model access continues. |
 | Enable the device | Restores access when the connector is online. |
 | Lose the network | Ends pending requests. The connector reconnects without repeating those operations. |
-| Sign in to another Cloud instance | Once approved, replaces the login and stops the old connection. Start `clara-code device` again. |
-| Run `clara-code logout` | Clears credentials, ends both kinds of access and requests remote revocation. Retains the instance address and installation ID. |
+| Sign out from the tray | Ends device and Cloud model access for all Code clients sharing the login. The tray stays open. Choose **Sign in** there to reconnect. |
+| Run `clara-code logout` | Ends both kinds of access and stops the active connector. |
+| Sign in to another Cloud instance | Once approved, replaces the login and stops the old connection. Start the connector again. |
 | Revoke a login under **Active sessions** | Ends both kinds of access, including logins without a device. Offline clients learn of revocation on the next connection or request. |
 
-If logout cannot reach Cloud, revoke the session in the browser. Migrating from the former tray program creates a separate installation identity. See [client compatibility](../cloud/upgrades.md#client-compatibility).
+Signing out clears the local credential, keeps the instance address and installation ID, and requests remote revocation. If Cloud is unreachable, revoke the session in the browser. Migrating from the former standalone Device Agent creates a separate installation identity. See [client compatibility](../cloud/upgrades.md#client-compatibility).
 
 ## Tool behavior
 
@@ -43,7 +51,7 @@ Cloud identifies devices by name, platform, shell, home directory and stable ID.
 
 Replace `ID` with the device ID. Set the working directory with `pwd` to keep subsequent tools on the same host, or supply a URI for a single operation. Use `copy` to transfer files between hosts.
 
-Commands require chunked output support in both Clara Cloud and Clara Code. An incompatible pair returns `unsupported` before starting the command. Update the product named in the error and restart `clara-code device`. File access, the device ID and the shared login remain available.
+Commands require chunked output support in both Clara Cloud and Clara Code. An incompatible pair returns `unsupported` before starting the command. Update the product named in the error and restart the connector. File access, the device ID and the shared login remain available.
 
 ## Recover a disconnected task
 

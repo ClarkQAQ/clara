@@ -111,11 +111,17 @@ func Logout(ctx context.Context, home string) error {
 	if err != nil || current.Token == "" {
 		return err
 	}
+	_, err = logoutSession(ctx, home, current)
+	return err
+}
+
+// A delayed sign-out must not clear a newer login from another process.
+func logoutSession(ctx context.Context, home string, current Session) (bool, error) {
 	if cleared, err := invalidate(ctx, home, current.Token); err != nil || !cleared {
-		return err
+		return false, err
 	}
 	if err := revoke(ctx, current); err != nil {
-		return fmt.Errorf("signed out locally, could not revoke the Cloud session: %w", err)
+		return true, fmt.Errorf("signed out locally, could not revoke the Cloud session: %w", err)
 	}
-	return nil
+	return true, nil
 }

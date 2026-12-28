@@ -38,7 +38,7 @@ func TestCloudEntrypoints(t *testing.T) {
 	defer cancel()
 	command := func(args ...string) *exec.Cmd {
 		cmd := exec.CommandContext(ctx, binary, append(args, "--cwd", filepath.Join(home, "missing"))...)
-		cmd.Env = append(os.Environ(), "CLARA_CODE_HOME="+home, "PATH=")
+		cmd.Env = append(os.Environ(), "CLARA_CODE_HOME="+home, "PATH=", "SSH_CONNECTION=fixture")
 		return cmd
 	}
 	var checks, tokens, catalogs, devices, logouts atomic.Int32

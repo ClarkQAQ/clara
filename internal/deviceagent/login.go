@@ -112,7 +112,7 @@ func Login(ctx context.Context, home, instance string, showURL func(string)) (Se
 	return next, nil
 }
 
-func openBrowser(ctx context.Context, address string) error {
+func OpenBrowser(ctx context.Context, address string) error {
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "darwin":
@@ -228,7 +228,7 @@ func authorize(ctx context.Context, home, device, instance string, showURL func(
 	defer server.Close()
 	stopped := make(chan error, 1)
 	go func() { stopped <- server.Serve(listener) }()
-	if err := openBrowser(ctx, address); err != nil && showURL == nil {
+	if err := OpenBrowser(ctx, address); err != nil && showURL == nil {
 		return Session{}, err
 	}
 	if showURL != nil {

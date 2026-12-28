@@ -207,7 +207,7 @@ The relay buffers JSON to validate and convert each request. Its existing 32 MiB
 
 ### Desktop connections
 
-Only `clara-code device` opens `GET /api/desktop/connect?version=2`. Forward WebSocket upgrades to the process running the agents. Keep connections open between 25-second heartbeats. Stopping the foreground connector or pausing the device leaves model access active.
+The [device connector](../device-agent/README.md) opens `GET /api/desktop/connect?version=2` whether started with `clara-code device` or by double-clicking `clara-code.exe` in Windows File Explorer. Forward WebSocket upgrades to the process running the agents. Keep connections open between 25-second heartbeats. Stopping the connector or pausing the device leaves model access active.
 
 The [device protocol](../../pkg/appwire/desktop.go) starts with the device home and shell, followed by Cloud's enabled state. Cloud sends requests with connection-local IDs for file operations and commands. Reads use byte ranges. Writes use chunks with the same ID until the final chunk. State changes and cancellation travel on the same connection. Only the Cloud Agent dispatches tool requests.
 

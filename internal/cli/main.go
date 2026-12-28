@@ -120,7 +120,7 @@ Usage:
   clara-code acp [--demo]
   clara-code login [CLOUD_ORIGIN]
   clara-code logout
-  clara-code device       Connect this computer to Cloud in the foreground
+  clara-code device       Connect in the foreground with a tray icon when available
   clara-code --version
 
 Options:
@@ -162,18 +162,17 @@ Options:
 	})
 }
 
+func printLoginURL(stderr io.Writer, address string) {
+	fmt.Fprintln(stderr, "Open this link to sign in to Clara Cloud:", address)
+}
+
 func runCloud(ctx context.Context, options arguments, output, stderr io.Writer) error {
 	home, err := setting.Home()
 	if err != nil {
 		return err
 	}
-	showURL := func(address string) {
-		fmt.Fprintln(stderr, "Open this link to sign in to Clara Cloud:", address)
-	}
 	if options.command == "device" {
-		return deviceagent.Run(ctx, home, showURL, func(state deviceagent.State) {
-			fmt.Fprintln(stderr, state)
-		})
+		return runDevice(ctx, home, stderr)
 	}
 	if options.command == "logout" {
 		if err := deviceagent.Logout(ctx, home); err != nil {
@@ -182,7 +181,7 @@ func runCloud(ctx context.Context, options arguments, output, stderr io.Writer) 
 		_, err := fmt.Fprintln(output, "Signed out of Clara Cloud.")
 		return err
 	}
-	session, err := deviceagent.Login(ctx, home, options.instance, showURL)
+	session, err := deviceagent.Login(ctx, home, options.instance, func(address string) { printLoginURL(stderr, address) })
 	if err != nil {
 		return err
 	}
