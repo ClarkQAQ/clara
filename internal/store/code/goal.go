@@ -15,7 +15,6 @@ import (
 const (
 	GoalUpdatedKind      = "goal.updated"
 	GoalContinuationKind = model.MessageKindInternalTurn
-	maxGoalMarkers       = 128
 )
 
 // GoalMarker is a recorded goal transition between visible turns.
@@ -81,26 +80,19 @@ func (d *sessionData) recordGoalTransition(cell Cell) Cell {
 	if d.Active != nil {
 		turn := *d.Active
 		turn.Cells = slices.Clone(turn.Cells)
-		if saved := turn.append(cell.Kind, cell.Text); saved != nil {
-			d.Active = &turn
-			return *saved
-		}
-		after++
+		turn.append(cell.Kind, cell.Text)
+		d.Active = &turn
+		return cell
 	}
 	markers := d.GoalMarkers
 	sequence := uint64(1)
 	if len(markers) > 0 {
 		sequence = markers[len(markers)-1].Sequence + 1
 	}
-	markers = markers[max(0, len(markers)-maxGoalMarkers+1):]
-	d.GoalMarkers = append(slices.Clone(markers), GoalMarker{
+	d.GoalMarkers = append(markers, GoalMarker{
 		Sequence: sequence, AfterTurn: after, Cell: cell,
 		AfterFork: d.Meta.ForkPoint != nil && d.Meta.ForkPoint.AfterTurn == after,
 	})
-	if d.Active != nil {
-		// The terminal replays a boundary marker after the turn finishes.
-		return Cell{}
-	}
 	return cell
 }
 

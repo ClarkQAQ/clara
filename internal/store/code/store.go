@@ -33,9 +33,6 @@ import (
 	sqlite3 "modernc.org/sqlite/lib"
 )
 
-const maxCheckpoint = core.MaxStateBytes + 12<<20
-const maxCompactionMarkers = 1024
-
 var safeID = regexp.MustCompile(`^(session|run)_[a-zA-Z0-9_.-]{1,96}$`)
 
 var (
@@ -226,7 +223,7 @@ func (s *Store) restore(ctx context.Context, sessionID, project string) error {
 		return ErrProjectMismatch
 	}
 	data := sessionData{Meta: meta, ModelChanges: row.ModelChanges}
-	if err := decodePayload(s.home, row.Checkpoint, maxCheckpoint-len(row.Metadata), &data.checkpoint); err != nil {
+	if err := decodePayload(s.home, row.Checkpoint, &data.checkpoint); err != nil {
 		return err
 	}
 	if data.State.ID != sessionID {
@@ -427,7 +424,7 @@ func (s *Store) Save(ctx context.Context, state core.State) (err error) {
 			before = state.Messages[:len(state.Messages)-inputCount]
 		}
 		checkpoint := turnPrefix{Messages: before, ContextState: next.State.ContextState, Inputs: next.State.Inputs}
-		body, err := encodePayload(s.home, checkpoint, core.MaxStateBytes)
+		body, err := encodePayload(s.home, checkpoint)
 		if err != nil {
 			return err
 		}
@@ -710,16 +707,13 @@ func (s *Store) saveCheckpoint(ctx context.Context, next sessionData, first bool
 	if err != nil {
 		return err
 	}
-	if len(meta) > maxMetadata {
-		return errors.New("session metadata exceeds the size limit")
-	}
-	body, err := encodePayload(s.home, next.checkpoint, maxCheckpoint-len(meta))
+	body, err := encodePayload(s.home, next.checkpoint)
 	if err != nil {
 		return err
 	}
 	var transcript []byte
 	if changes.completed != nil {
-		transcript, err = encodePayload(s.home, changes.completed, maxTurn)
+		transcript, err = encodePayload(s.home, changes.completed)
 		if err != nil {
 			return err
 		}
@@ -831,8 +825,7 @@ func (s *Store) ReplaceHistory(ctx context.Context, messages []modelapi.Message,
 	next.Meta.clearContextUsage()
 	next.Meta.recordCompactedUsage(state)
 	after := len(next.Turns)
-	markers := next.Compactions[max(0, len(next.Compactions)-maxCompactionMarkers+1):]
-	next.Compactions = append(slices.Clone(markers), CompactionMarker{
+	next.Compactions = append(next.Compactions, CompactionMarker{
 		AfterTurn: after, Compaction: compaction.clone(),
 		AfterFork: next.Meta.ForkPoint != nil && next.Meta.ForkPoint.AfterTurn == after,
 	})
@@ -923,7 +916,7 @@ func (s *Store) readTurn(ctx context.Context, turns *ent.TurnClient, runID strin
 	if err != nil {
 		return turn, err
 	}
-	err = decodePayload(s.home, row.Transcript, maxTurn, &turn)
+	err = decodePayload(s.home, row.Transcript, &turn)
 	turn.normalizeRuntime()
 	return turn, err
 }
@@ -970,7 +963,7 @@ func (s *Store) Fork(ctx context.Context, index int) (*Store, error) {
 			// Old checkpoints saved only the message array.
 			destination = &prefix.Messages
 		}
-		if err := decodePayload(s.home, row.BeforeMessages, core.MaxStateBytes, destination); err != nil {
+		if err := decodePayload(s.home, row.BeforeMessages, destination); err != nil {
 			return nil, err
 		}
 		turns = turns[:index]
@@ -1095,7 +1088,7 @@ func (s *Store) RecordFiles(runID, text string, attachments []Attachment) error 
 		}
 		turn.append("user", text)
 		turn.appendAttachments(attachments)
-		body, err := encodePayload(s.home, turn, maxTurn)
+		body, err := encodePayload(s.home, turn)
 		if err != nil {
 			return err
 		}

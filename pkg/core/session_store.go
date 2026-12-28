@@ -57,10 +57,6 @@ type Store interface {
 	Save(context.Context, State) error
 }
 
-const MaxStateBytes = 48 << 20
-
-const MaxContextStateBytes = 8 << 20
-
 type MemoryStore struct {
 	mu        sync.Mutex
 	data      map[string][]byte
@@ -97,14 +93,11 @@ func (m *MemoryStore) Save(ctx context.Context, state State) error {
 	if state.Revision != m.revisions[state.ID]+1 {
 		return errs.ErrConflict
 	}
-	if len(m.data) >= 1024 && m.revisions[state.ID] == 0 {
-		return errs.New(errs.CodeLimit, "session limit reached")
-	}
 	m.data[state.ID], m.revisions[state.ID] = raw, state.Revision
 	return nil
 }
 
-// Blobs supplies atomic writes and bounded reads for a file-backed session store.
+// Blobs supplies atomic writes for a file-backed session store. A zero read limit requests the full file.
 type Blobs interface {
 	Read(context.Context, string, int64) ([]byte, error)
 	Write(context.Context, string, []byte) error
@@ -127,7 +120,7 @@ func (f *FileStore) load(ctx context.Context, id string) (State, error) {
 	if !validID(id) {
 		return State{}, errs.New(errs.CodeInvalidArgument, "invalid session ID")
 	}
-	data, err := f.blobs.Read(ctx, id+".json", MaxStateBytes+1)
+	data, err := f.blobs.Read(ctx, id+".json", 0)
 	if err != nil {
 		return State{}, err
 	}
@@ -177,17 +170,10 @@ func encodeState(state State) ([]byte, error) {
 	if !validID(state.ID) {
 		return nil, errs.New(errs.CodeInvalidArgument, "invalid session ID")
 	}
-	data, err := json.Marshal(storedState{1, state})
-	if err == nil && len(data) > MaxStateBytes {
-		return nil, errs.New(errs.CodeLimit, "session state exceeds its size limit")
-	}
-	return data, err
+	return json.Marshal(storedState{1, state})
 }
 
 func decodeState(raw []byte) (State, error) {
-	if len(raw) > MaxStateBytes {
-		return State{}, errs.New(errs.CodeLimit, "session state exceeds its size limit")
-	}
 	var file storedState
 	if err := json.Unmarshal(raw, &file); err != nil {
 		return State{}, err

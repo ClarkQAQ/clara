@@ -142,8 +142,8 @@ func (r *Run) sample(message model.Message) (json.RawMessage, error) {
 	if err != nil {
 		return nil, err
 	}
-	if data != nil && (len(data) > MaxContextStateBytes || !json.Valid(data)) {
-		return nil, errors.New("invalid or oversized host input snapshot")
+	if data != nil && !json.Valid(data) {
+		return nil, errors.New("invalid host input snapshot")
 	}
 	return slices.Clone(data), nil
 }

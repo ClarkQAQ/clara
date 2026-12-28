@@ -1,6 +1,7 @@
 package code
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -8,16 +9,12 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"slices"
 	"time"
 
 	"clara/internal/filelock"
 )
 
 var errInputHistoryMalformed = errors.New("history.jsonl contains malformed records; valid entries were retained")
-
-const maxInputHistoryBytes = 4 << 20
-const maxInputHistoryEntries = 1000
 
 // InputHistoryEntry is local composer history, independent of model/session turns.
 type InputHistoryEntry struct {
@@ -44,38 +41,25 @@ func ReadInputHistory(home string) ([]InputHistoryEntry, error) {
 	if !info.Mode().IsRegular() {
 		return nil, errors.New("history.jsonl must be a regular file")
 	}
-	offset := max(int64(0), info.Size()-maxInputHistoryBytes)
-	if _, err := file.Seek(offset, io.SeekStart); err != nil {
-		return nil, err
-	}
-	body, err := io.ReadAll(io.LimitReader(file, maxInputHistoryBytes))
-	if err != nil {
-		return nil, err
-	}
-	if offset > 0 {
-		if at := bytes.IndexByte(body, '\n'); at >= 0 {
-			body = body[at+1:]
-		} else {
-			body = nil
-		}
-	}
+	reader := bufio.NewReader(io.LimitReader(file, info.Size()))
 	var entries []InputHistoryEntry
 	invalid := false
-	for _, line := range bytes.Split(body, []byte{'\n'}) {
-		if len(bytes.TrimSpace(line)) == 0 {
-			continue
+	for {
+		line, err := reader.ReadBytes('\n')
+		if err != nil && err != io.EOF {
+			return nil, err
 		}
-		var entry InputHistoryEntry
-		if json.Unmarshal(line, &entry) != nil {
-			invalid = true
-			continue
+		if len(bytes.TrimSpace(line)) > 0 {
+			var entry InputHistoryEntry
+			if json.Unmarshal(line, &entry) != nil {
+				invalid = true
+			} else if entry.Text != "" || len(entry.Attachments) > 0 {
+				entries = append(entries, entry)
+			}
 		}
-		if entry.Text != "" || len(entry.Attachments) > 0 {
-			entries = append(entries, entry)
+		if err == io.EOF {
+			break
 		}
-	}
-	if len(entries) > maxInputHistoryEntries {
-		entries = entries[len(entries)-maxInputHistoryEntries:]
 	}
 	if invalid {
 		return entries, errInputHistoryMalformed
@@ -98,44 +82,51 @@ func AppendInputHistory(ctx context.Context, home string, entry InputHistoryEntr
 		return err
 	}
 	defer lock.Close()
-	entries, readErr := ReadInputHistory(home)
-	// Recover malformed lines, but never replace a history file that cannot be read.
-	if readErr != nil && !errors.Is(readErr, errInputHistoryMalformed) {
-		return readErr
-	}
 	if entry.Timestamp.IsZero() {
 		entry.Timestamp = time.Now().UTC()
 	}
-	entries = append(entries, entry)
-	if len(entries) > maxInputHistoryEntries {
-		entries = entries[len(entries)-maxInputHistoryEntries:]
+	path := filepath.Join(home, "history.jsonl")
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR|os.O_APPEND, 0600)
+	if err != nil {
+		return err
 	}
-	var lines [][]byte
-	size := 0
-	for i := len(entries) - 1; i >= 0; i-- {
-		line, err := json.Marshal(entries[i])
-		if err != nil {
-			return err
-		}
-		if len(line)+1 > maxInputHistoryBytes {
-			return errors.New("encoded input history entry exceeds 4 MiB")
-		}
-		if size+len(line)+1 > maxInputHistoryBytes {
-			break
-		}
-		lines = append(lines, line)
-		size += len(line) + 1
+	info, err := file.Stat()
+	if err != nil {
+		return errors.Join(err, file.Close())
 	}
-	slices.Reverse(lines)
+	if !info.Mode().IsRegular() {
+		return errors.Join(errors.New("history.jsonl must be a regular file"), file.Close())
+	}
+	if info.Size() > 0 {
+		var last [1]byte
+		if _, err := file.ReadAt(last[:], info.Size()-1); err != nil {
+			return errors.Join(err, file.Close())
+		}
+		if last[0] != '\n' {
+			if err := file.Close(); err != nil {
+				return err
+			}
+			return repairInputHistory(home, entry)
+		}
+	}
+	return errors.Join(json.NewEncoder(file).Encode(entry), file.Sync(), file.Close())
+}
+
+// Recover a torn final record without losing valid earlier lines.
+func repairInputHistory(home string, entry InputHistoryEntry) error {
+	entries, err := ReadInputHistory(home)
+	if err != nil && !errors.Is(err, errInputHistoryMalformed) {
+		return err
+	}
 	file, err := os.CreateTemp(home, ".history-*")
 	if err != nil {
 		return err
 	}
 	defer os.Remove(file.Name())
-	for _, line := range lines {
-		if _, err := file.Write(append(line, '\n')); err != nil {
-			file.Close()
-			return err
+	encoder := json.NewEncoder(file)
+	for _, item := range append(entries, entry) {
+		if err := encoder.Encode(item); err != nil {
+			return errors.Join(err, file.Close())
 		}
 	}
 	if err := errors.Join(file.Sync(), file.Close()); err != nil {

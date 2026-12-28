@@ -13,13 +13,12 @@ import (
 )
 
 const windowVersion = 2
-const maxEntries = 8192
 
 func (w Window) validate() error {
 	if w.Version != 1 && w.Version != windowVersion {
 		return errors.New("unsupported context window checkpoint version")
 	}
-	if len(w.Entries) > maxEntries || w.MessageCount < 0 {
+	if w.MessageCount < 0 {
 		return errors.New("invalid context window journal")
 	}
 	last := 0
@@ -51,28 +50,6 @@ func (w Window) MarshalJSON() ([]byte, error) {
 		return f, true
 	})
 	return json.Marshal(checkpoint(w))
-}
-
-// NeedsCompaction reserves space for a new input and its tool results. Never
-// force repeated compaction for a single, irreducible initial snapshot.
-func (w Window) NeedsCompaction() bool {
-	if len(w.Entries) < 2 {
-		return false
-	}
-	if len(w.Entries) >= maxEntries*9/10 {
-		return true
-	}
-	size := 0
-	for _, entry := range w.Entries {
-		for _, c := range entry.Changes {
-			size += len(c.Fragment.Text) + len(c.Fragment.Source) + len(c.Fragment.Scope) + len(c.Fragment.Kind) + 128
-		}
-	}
-	if size < core.MaxContextStateBytes/2 {
-		return false
-	}
-	body, err := w.MarshalJSON()
-	return err == nil && len(body) >= core.MaxContextStateBytes*9/10
 }
 
 // transform copies only entries whose fragments actually change.

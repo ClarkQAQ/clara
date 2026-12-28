@@ -15,7 +15,6 @@ import (
 	entsession "clara/ent/code/session"
 	"clara/internal/filelock"
 	"clara/pkg/core"
-	"clara/pkg/util/errs"
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
 	_ "modernc.org/sqlite"
@@ -23,8 +22,6 @@ import (
 
 const (
 	databaseName = "sessions.sqlite3"
-	maxMetadata  = 64 << 10
-	maxTurn      = 10 << 20
 	updatedKey   = "2006-01-02T15:04:05.000000000Z"
 )
 
@@ -108,25 +105,15 @@ func transact(ctx context.Context, db *ent.Client, write func(*ent.Tx) error) er
 	return tx.Commit()
 }
 
-func encodePayload(home string, value any, limit int) ([]byte, error) {
+func encodePayload(home string, value any) ([]byte, error) {
 	body, err := json.Marshal(value)
 	if err != nil {
 		return nil, err
 	}
-	body, err = mediaJSON(home, body, false)
-	if err != nil {
-		return nil, err
-	}
-	if len(body) > limit {
-		return nil, errors.New("session data exceeds the size limit")
-	}
-	return body, nil
+	return mediaJSON(home, body, false)
 }
 
-func decodePayload(home string, body []byte, limit int, dst any) error {
-	if len(body) > limit {
-		return errors.New("session data exceeds the size limit")
-	}
+func decodePayload(home string, body []byte, dst any) error {
 	body, err := mediaJSON(home, body, true)
 	if err != nil {
 		return err
@@ -136,9 +123,6 @@ func decodePayload(home string, body []byte, limit int, dst any) error {
 
 func decodeMeta(body []byte) (Meta, error) {
 	var meta Meta
-	if len(body) > maxMetadata {
-		return meta, errors.New("session metadata exceeds the size limit")
-	}
 	err := json.Unmarshal(body, &meta)
 	meta.RuntimeMode = core.NormalizeRuntime(meta.RuntimeMode)
 	return meta, err
@@ -154,16 +138,11 @@ func List(home, project string) ([]Meta, error) {
 		return nil, err
 	}
 	defer db.Close()
-	const maxProjectSessions = 64 << 10
 	query := db.Session.Query().Where(entsession.ProjectEQ(project)).
-		Order(entsession.ByUpdatedKey(entsql.OrderDesc()), entsession.ByID()).
-		Limit(maxProjectSessions + 1)
+		Order(entsession.ByUpdatedKey(entsql.OrderDesc()), entsession.ByID())
 	var rows [][]byte
 	if err := query.Select(entsession.FieldMetadata).Scan(ctx, &rows); err != nil {
 		return nil, err
-	}
-	if len(rows) > maxProjectSessions {
-		return nil, errs.New(errs.CodeLimit, "project exceeds the session listing limit")
 	}
 	return decodeListedMeta(rows)
 }

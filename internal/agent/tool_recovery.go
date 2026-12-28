@@ -248,7 +248,6 @@ func (s *Service) finishStoppedTurn(ctx context.Context, tx *ent.Tx, j job, curr
 	if err := s.settleOpenActivities(ctx, tx, j, state); err != nil {
 		return err
 	}
-	previous := *state
 	state.Script = nil
 	status, detail := string(run.StateStopped), ""
 	if state.recoverPending() {
@@ -258,18 +257,6 @@ func (s *Service) finishStoppedTurn(ctx context.Context, tx *ent.Tx, j job, curr
 		status, detail = string(run.StateInterrupted), desktopUnknownStatus()
 	}
 	state.Rewrite = nil
-	if len(state.PromptWindow) > core.MaxContextStateBytes {
-		state.PromptWindow = nil
-	}
-	err = finishTurnForState(ctx, s.DB, tx, j, state, status, detail, run.StateStopping)
-	if !errors.Is(err, errAgentContextLimit) {
-		return err
-	}
-	// The size check happens before writing. Retry without the entire staged exchange.
-	if j.kind == "ordinary" && toolExchange(previous.Staged) {
-		state.ToolBoundary, state.RecoveryBlocked = new(true), true
-	}
-	state.History, state.Final, state.Complete = previous.History, previous.Final, previous.Complete
 	return finishTurnForState(ctx, s.DB, tx, j, state, status, detail, run.StateStopping)
 }
 

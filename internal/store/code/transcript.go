@@ -15,7 +15,6 @@ const (
 	ContextCompactedKind   = "context.compacted"
 	ThoughtKind            = "thought"
 	ChecklistKind          = "plan.updated"
-	maxDisplayCells        = 4096
 	maxDisplayBytes        = 1 << 20
 	displayTruncatedSuffix = "\n[Display truncated. Full messages remain in session context.]"
 )
@@ -80,13 +79,8 @@ func (t *Turn) appendChecklist(data []byte) {
 		return
 	}
 	cell := Cell{Kind: ChecklistKind, Checklist: checklist}
-	size := cell.DisplayBytes()
-	if len(t.Cells) >= maxDisplayCells || t.Bytes+size > maxDisplayBytes {
-		t.markTruncated()
-		return
-	}
 	t.Cells = append(t.Cells, cell)
-	t.Bytes += size
+	t.Bytes += cell.DisplayBytes()
 }
 
 func Text(message model.Message) string {
@@ -163,8 +157,8 @@ func (t *Turn) collectStored(events []core.Event, store *Store) string {
 			}
 		case "text_delta":
 			var part model.StreamPart
-			if !t.Staged && partial.Len() < 256<<10 && json.Unmarshal(event.Data, &part) == nil {
-				partial.WriteString(excerpt(part.Delta, (256<<10)-partial.Len()))
+			if !t.Staged && json.Unmarshal(event.Data, &part) == nil {
+				partial.WriteString(part.Delta)
 			}
 		case "text_end":
 			if !t.Planning && !t.Staged && partial.Len() > 0 {
@@ -331,33 +325,9 @@ func (t *Turn) appendAssistant(text string) {
 	}
 }
 
-func (t *Turn) markTruncated() {
-	const note = "[Display history truncated. Full messages remain in session context.]"
-	if len(t.Cells) == 0 || t.Cells[len(t.Cells)-1].Text != note {
-		t.Cells = append(t.Cells, Cell{Kind: "notice", Text: note})
-	}
-}
-
 func (t *Turn) append(kind, text string) *Cell {
-	room := maxDisplayBytes - t.Bytes
 	if text == "" {
 		return nil
-	}
-	if len(t.Cells) >= maxDisplayCells || room <= 0 {
-		t.markTruncated()
-		return nil
-	}
-	limit := 16 << 10
-	if kind == "assistant" || kind == "user" || kind == ProposedPlanKind {
-		limit = 256 << 10
-	}
-	limit = min(room, limit)
-	if len(text) > limit {
-		if limit > len(displayTruncatedSuffix) {
-			text = excerpt(text, limit-len(displayTruncatedSuffix)) + displayTruncatedSuffix
-		} else {
-			text = excerpt(text, limit)
-		}
 	}
 	t.Cells = append(t.Cells, Cell{Kind: kind, Text: text})
 	t.Bytes += len(text)

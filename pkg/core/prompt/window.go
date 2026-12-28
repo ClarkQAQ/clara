@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strings"
 
-	"clara/pkg/core"
 	"clara/pkg/model"
 )
 
@@ -53,9 +52,6 @@ func LoadWindow(raw json.RawMessage) (Window, error) {
 	if len(raw) == 0 || string(raw) == "null" {
 		return Window{}, nil
 	}
-	if len(raw) > core.MaxContextStateBytes {
-		return Window{}, errors.New("context window checkpoint exceeds limit")
-	}
 	var saved struct {
 		Window
 		DisabledGroups string
@@ -83,16 +79,7 @@ func LoadWindow(raw json.RawMessage) (Window, error) {
 }
 
 func (w Window) Marshal() (json.RawMessage, error) {
-	body, err := w.MarshalJSON()
-	if err == nil && len(body) > core.MaxContextStateBytes && w.Projection != nil {
-		// Optional diagnostics must never evict the journal.
-		w.Projection = nil
-		body, err = w.MarshalJSON()
-	}
-	if err == nil && len(body) > core.MaxContextStateBytes {
-		return nil, errors.New("context window checkpoint exceeds limit; compact the conversation")
-	}
-	return body, err
+	return w.MarshalJSON()
 }
 
 func fingerprint(history []model.Message) (string, error) {
@@ -254,9 +241,6 @@ func (w Window) PrepareInputs(history []model.Message, current []Fragment, base 
 	for i := start; i < len(w.Entries); i++ {
 		slices.SortStableFunc(w.Entries[i].Changes, func(a, b Change) int { return compareFragments(a.Fragment, b.Fragment) })
 		w.changes = append(w.changes, w.Entries[i].Changes...)
-	}
-	if len(w.Entries) > maxEntries {
-		return nil, w, errors.New("context window journal exceeds limit; compact the conversation")
 	}
 	w.Version, w.MessageCount = windowVersion, len(history)
 	var err error

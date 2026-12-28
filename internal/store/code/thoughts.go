@@ -90,27 +90,18 @@ func (t *Turn) appendThought(cell Cell, store *Store) {
 			return c.Kind == ThoughtKind && !c.ThoughtLocal
 		})
 	}
-	full := cell.Text
-	if store != nil && (t.Bytes >= maxDisplayBytes || len(t.Cells) >= maxDisplayCells) {
-		cell.Text = ""
-		cell.ThoughtLocal = true
-		t.Cells = append(t.Cells, cell)
-	} else if stored := t.append(ThoughtKind, full); stored != nil {
-		cell.Text = stored.Text
-		*stored = cell
-	} else {
-		return
-	}
-	i := len(t.Cells) - 1
-	if store != nil && cell.Text != full {
-		ref, err := store.Put(context.Background(), full)
-		if err == nil {
-			t.Cells[i].ThoughtRef = ref
-		} else {
-			t.Cells[i].Text = strings.TrimSuffix(cell.Text, displayTruncatedSuffix) + "\n[Full thought unavailable]"
-			t.Bytes += len(t.Cells[i].Text) - len(cell.Text)
+	if store != nil && cell.ThoughtLocal {
+		preview := excerpt(cell.Text, min(16<<10, max(0, maxDisplayBytes-t.Bytes)))
+		if len(preview) < len(cell.Text) {
+			ref, err := store.Put(context.Background(), cell.Text)
+			if err == nil {
+				cell.ThoughtRef, cell.Text = ref, preview
+			}
 		}
 	}
+	i := len(t.Cells)
+	t.Cells = append(t.Cells, cell)
+	t.Bytes += len(cell.Text)
 	t.StreamedCells = append(t.StreamedCells, i)
 }
 

@@ -417,13 +417,7 @@ func marshalCheckpoint(state *checkpoint) (checkpoint, []byte, error) {
 		persisted.Rewrite = &rewrite
 	}
 	raw, err := json.Marshal(&persisted)
-	if err != nil {
-		return persisted, nil, err
-	}
-	if len(raw) > core.MaxStateBytes || len(state.PromptWindow) > core.MaxContextStateBytes {
-		return persisted, nil, errAgentContextLimit
-	}
-	return persisted, raw, nil
+	return persisted, raw, err
 }
 
 func writeCheckpoint(ctx context.Context, db *store.Store, tx *ent.Tx, j job, state *checkpoint) error {
@@ -1176,7 +1170,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 					if childImages.privateUsed.Load() {
 						imageViews.privateUsed.Store(true)
 					}
-					if len(viewed) != 0 {
+					if viewed != nil {
 						ctx = relay.WithoutRequestBodyLogging(ctx)
 					}
 					return messages, ctx.Err()
@@ -1412,7 +1406,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				messages, viewed := imageViews.project(ctx, p, step.StepNumber, messages)
 				state.PrivateImage = state.PrivateImage || j.privateFilesUsed(imageViews)
 				final, hasImages, err := s.attachInputImages(ctx, j, imageViews.limits, p, messages, viewed)
-				if len(viewed) != 0 || hasImages {
+				if viewed != nil || hasImages {
 					ctx = relay.WithoutRequestBodyLogging(ctx)
 				}
 				return final, err

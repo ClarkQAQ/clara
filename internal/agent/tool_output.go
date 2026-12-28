@@ -10,7 +10,6 @@ import (
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/tooloutput"
 	store "clara/internal/store/cloud"
-	"clara/pkg/core"
 	"clara/pkg/util/id"
 )
 
@@ -49,8 +48,7 @@ func (o conversationOutputs) Get(ctx context.Context, ref string) (string, error
 // Use the same immutable reference if a retry rebuilds a long path list or image note.
 // During receive, the manifest and the delivered input commit together.
 func (s *Service) attachmentDetails(ctx context.Context, tx *ent.Tx, conversation, label, text string) (string, error) {
-	// A JSON control byte may occupy six bytes in the serialized prompt window.
-	if len(text) <= min(s.Blobs.Limits().OutputBytes, core.MaxContextStateBytes/6) {
+	if len(text) <= s.Blobs.Limits().OutputBytes {
 		return text, nil
 	}
 	ctx = store.WithoutDebugLogging(ctx)

@@ -9,8 +9,6 @@ import (
 	"clara/pkg/core"
 )
 
-var errAgentContextLimit = errors.New("agent context limit exceeded")
-
 type checkpointError struct{ cause error }
 
 func (e *checkpointError) Error() string { return e.cause.Error() }
@@ -21,8 +19,6 @@ func runFailureDetail(turn string, err error) string {
 	switch {
 	case errors.Is(err, core.ErrOutputTruncated):
 		return formatRunFailure(turn, relay.Failure{Code: "model_output_truncated", Message: core.ErrOutputTruncated.Error()})
-	case errors.Is(err, errAgentContextLimit):
-		return formatRunFailure(turn, relay.Failure{Code: "agent_context_limit", Message: "The execution context exceeds the service storage limit."})
 	case errors.As(err, &checkpoint):
 		return formatRunFailure(turn, relay.Failure{Code: "checkpoint_write_failed", Message: "Could not save execution progress."})
 	default:

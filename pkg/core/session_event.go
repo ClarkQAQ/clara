@@ -67,12 +67,10 @@ func (s *Session) emitLocked(kind string, payload any) error {
 	case model.ToolResultContent:
 		ev.ToolCallID = item.ToolCallID
 	}
-	if len(raw) > 1<<20 {
-		ev.Data, ev.Truncated = nil, true
-	}
 	s.state.Events = append(s.state.Events, ev)
 	s.eventBytes += len(ev.Data)
-	for len(s.state.Events) > 4096 || s.eventBytes > 4<<20 {
+	// Keep the newest event intact even when it fills the replay cache alone.
+	for len(s.state.Events) > 1 && (len(s.state.Events) > 4096 || s.eventBytes > 4<<20) {
 		s.eventBytes -= len(s.state.Events[0].Data)
 		s.state.Events[0] = Event{}
 		s.state.Events = s.state.Events[1:]

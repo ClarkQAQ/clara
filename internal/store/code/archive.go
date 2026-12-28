@@ -89,7 +89,7 @@ func (c *turnChanges) recordInput(home string, data *sessionData, turn *Turn, in
 		turn.Internal = false
 		turn.appendAttachments(turn.Attachments)
 		turn.Attachments = attachments
-		turn.Prompt = excerpt(display, 256<<10)
+		turn.Prompt = display
 		if turn.Prompt == "" {
 			turn.Prompt = "[attachment]"
 		}

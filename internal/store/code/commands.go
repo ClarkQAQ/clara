@@ -23,20 +23,6 @@ func (s *Store) UpdateCommand(activity ToolActivity) error {
 		return nil
 	}
 	next.Commands[activity.Key()] = activity
-	if len(next.Commands) > 256 {
-		var oldest string
-		for key, value := range next.Commands {
-			if value.Active() || value.Background() || key == activity.Key() {
-				continue
-			}
-			if oldest == "" || value.Started.Before(next.Commands[oldest].Started) {
-				oldest = key
-			}
-		}
-		if oldest != "" {
-			delete(next.Commands, oldest)
-		}
-	}
 	return s.commit(next)
 }
 
