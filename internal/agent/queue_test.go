@@ -137,7 +137,12 @@ func TestSteeringMessageEvents(t *testing.T) {
 				t.Fatal(err)
 			}
 			first := submitTest(t, s, chat.ID, "first", "steer")
-			if _, err := s.begin(ctx, nextJob(t, s, chat.ID)); err != nil {
+			j := nextJob(t, s, chat.ID)
+			state, err := s.begin(ctx, j)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.receive(ctx, j, state); err != nil {
 				t.Fatal(err)
 			}
 			queued := submitTest(t, s, chat.ID, "queued", "queue")
@@ -146,13 +151,19 @@ func TestSteeringMessageEvents(t *testing.T) {
 			if _, err := s.ChangeQueue(ctx, "one", chat.ID, queued.MessageID, "steer", queueTest(t, s, chat.ID).Version); err != nil {
 				t.Fatal(err)
 			}
+			if len(transcript(t, s, chat.ID)) != 1 {
+				t.Fatal("steering appeared before delivery")
+			}
+			if _, err := s.receive(ctx, j, state); err != nil {
+				t.Fatal(err)
+			}
 			if _, err := s.Send(ctx, "one", chat.ID, "legacy", "", "legacy", "user"); err != nil {
 				t.Fatal(err)
 			}
 			legacy := inputMessageKey(chat.ID, "user", "legacy", "", false)
-			want := []string{"", direct.MessageID, queued.MessageID, legacy}
+			want := []string{"", queued.MessageID, direct.MessageID, legacy}
 			if kind == "clara" {
-				want = []string{"", "", "", ""}
+				want = []string{"", first.MessageID, "", "", queued.MessageID, direct.MessageID, ""}
 			}
 			got, err := s.DB.Event.Query().Where(event.TurnIDEQ(first.TurnID), event.KindEQ("message")).
 				Order(event.ByID()).Unique(false).Select(event.FieldBody).Strings(ctx)
@@ -179,8 +190,8 @@ func TestSteeringAtSafeBoundaryAndFinalBoundary(t *testing.T) {
 			first := submitTest(t, s, c.ID, text, "steer")
 			gate, done := gatedRun(t, s, c.ID)
 			guide := submitTest(t, s, c.ID, "new instruction", "steer")
-			if guide.TurnID != first.TurnID || len(transcript(t, s, c.ID)) != 2 {
-				t.Fatal("guide was not immediately added to active transcript")
+			if guide.TurnID != first.TurnID || len(transcript(t, s, c.ID)) != 1 || len(queueTest(t, s, c.ID).Messages) != 1 {
+				t.Fatal("guide missing from queue or added to transcript too early")
 			}
 			close(gate.release)
 			finishedRun(t, done)
@@ -206,7 +217,7 @@ func TestSteeringAtSafeBoundaryAndFinalBoundary(t *testing.T) {
 					t.Fatalf("late input lost: %+v", q)
 				}
 				got := transcript(t, s, c.ID)
-				if len(got) != 3 || got[2] != "assistant:Demo reply: first" {
+				if len(got) != 2 || got[1] != "assistant:Demo reply: first" {
 					t.Fatalf("first answer overwritten: %v", got)
 				}
 				if err := s.promoteQueues(ctx); err != nil {
@@ -224,7 +235,7 @@ func TestSteeringAtSafeBoundaryAndFinalBoundary(t *testing.T) {
 	}
 }
 
-func TestQueueFIFOAndIndependentReplies(t *testing.T) {
+func TestQueueFIFOAndSingleFollowUpTurn(t *testing.T) {
 	s := testService(t)
 	ctx := context.Background()
 	c, _ := s.Create(ctx, "one", "", false)
@@ -239,15 +250,10 @@ func TestQueueFIFOAndIndependentReplies(t *testing.T) {
 	}
 	// A send during the idle handoff must not overtake the earlier queue.
 	submitTest(t, s, c.ID, "four", "queue")
-	for range 3 {
-		if err := s.promoteQueues(ctx); err != nil {
-			t.Fatal(err)
-		}
-		if err := s.run(ctx, nextJob(t, s, c.ID)); err != nil {
-			t.Fatal(err)
-		}
+	if err := s.run(ctx, nextJob(t, s, c.ID)); err != nil {
+		t.Fatal(err)
 	}
-	want := []string{"user:one", "assistant:Demo reply: one", "user:two", "assistant:Demo reply: two", "user:three", "assistant:Demo reply: three", "user:four", "assistant:Demo reply: four"}
+	want := []string{"user:one", "assistant:Demo reply: one", "user:two", "user:three", "user:four", "assistant:Demo reply: four"}
 	if got := transcript(t, s, c.ID); !reflect.DeepEqual(got, want) {
 		t.Fatalf("transcript %v", got)
 	}
@@ -256,7 +262,7 @@ func TestQueueFIFOAndIndependentReplies(t *testing.T) {
 	}
 }
 
-func TestQueueStopConfirmAndIdempotency(t *testing.T) {
+func TestQueueManagerStopConfirmAndIdempotency(t *testing.T) {
 	for _, action := range []string{"keep", "clear"} {
 		t.Run(action, func(t *testing.T) {
 			s := testService(t)
@@ -273,7 +279,7 @@ func TestQueueStopConfirmAndIdempotency(t *testing.T) {
 			}
 			submitTest(t, s, c.ID, "queued", "queue")
 			submitTest(t, s, c.ID, "unread guide", "steer")
-			if err := s.Stop(ctx, "one", c.ID, false, first.TurnID); err != nil {
+			if err := s.Stop(ctx, "one", c.ID, true, first.TurnID); err != nil {
 				t.Fatal(err)
 			}
 			q := queueTest(t, s, c.ID)
@@ -382,6 +388,14 @@ func TestQueueWithdrawPayloadAndMutationRace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	j := nextJob(t, s, c.ID)
+	state, err := s.begin(ctx, j)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.receive(ctx, j, state); err != nil {
+		t.Fatal(err)
+	}
 	rows, err := s.DB.Message.Query().Where(message.SendKeyEQ(resent.MessageID)).Order(message.ByID()).All(ctx)
 	if err != nil || len(rows) != len(restoredPaths) {
 		t.Fatalf("resent attachment rows = %+v, %v", rows, err)
@@ -423,7 +437,7 @@ func TestQuestionAnswerUsesOrdinaryQueueAndPreservesQuote(t *testing.T) {
 	c := ordinaryTest(t, s)
 	first := submitTest(t, s, c.ID, "\u6700\u521d\u7684\u95ee\u9898", "steer")
 	queued := submitTest(t, s, c.ID, "\u5df2\u7ecf\u5728\u961f\u5217\u4e2d\u7684\u6d88\u606f", "queue")
-	if err := s.Stop(ctx, "one", c.ID, false, first.TurnID); err != nil {
+	if err := s.Stop(ctx, "one", c.ID, true, first.TurnID); err != nil {
 		t.Fatal(err)
 	}
 	const quote = "\u4f60\u9009\u4ec0\u4e48\u989c\u8272\uff1f"
@@ -524,20 +538,70 @@ func TestQueueReopensFromDatabase(t *testing.T) {
 	}
 	recovered := New(reopened, store, nil, Demo{}, 2, s.Log)
 	q := queueTest(t, recovered, c.ID)
-	if !q.Paused || len(q.Messages) != 1 {
-		t.Fatalf("restart lost queue: %+v", q)
+	if !q.Paused || len(q.Messages) != 0 || len(q.Returned) != 1 {
+		t.Fatalf("restart lost returned input: %+v", q)
 	}
-	if _, err := recovered.ChangeQueue(ctx, "one", c.ID, "", "resume", q.Version); err != nil {
+	claimed, err := recovered.ChangeQueue(ctx, "one", c.ID, q.Returned[0], "take", q.Version, "claim")
+	if err != nil || claimed.Withdrawn == nil || claimed.Withdrawn.Text != "survives restart" || len(claimed.Queue.Returned) != 0 {
+		t.Fatalf("claim: %+v, %v", claimed, err)
+	}
+	if _, err := recovered.ChangeQueue(ctx, "one", c.ID, q.Returned[0], "take", claimed.Queue.Version, "other"); !errors.Is(err, ErrQueueChanged) {
+		t.Fatalf("second claim accepted: %v", err)
+	}
+}
+
+func TestStopClaimsReturnedInputsAtomically(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	manager, _ := supervisorTest(t, s)
+	chat := ordinaryTest(t, s).ID
+	submitTest(t, s, chat, "delivered", "steer")
+	j := nextJob(t, s, chat)
+	state, err := s.begin(ctx, j)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := recovered.promoteQueues(ctx); err != nil {
+	if _, err := s.receive(ctx, j, state); err != nil {
 		t.Fatal(err)
 	}
-	if err := recovered.run(ctx, nextJob(t, recovered, c.ID)); err != nil {
+	first := submitTest(t, s, chat, "follow up", "queue")
+	delegated := dispatchTest(t, s, manager, manageInput{ID: chat, Text: "delegated"})
+	second := submitTest(t, s, chat, "steer", "steer")
+	if err := s.Stop(ctx, "one", chat, false, j.turn); err != nil {
 		t.Fatal(err)
 	}
-	if len(queueTest(t, recovered, c.ID).Messages) != 0 {
-		t.Fatal("restarted queue not consumed")
+	later := submitTest(t, s, chat, "after stop", "queue")
+	q := queueTest(t, s, chat)
+	if !reflect.DeepEqual(q.Returned, []string{first.MessageID, second.MessageID}) {
+		t.Fatalf("wrong returned inputs: %+v", q)
+	}
+	type claim struct {
+		request string
+		result  QueueChange
+		err     error
+	}
+	done := make(chan claim, 2)
+	for _, request := range []string{"tab-1", "tab-2"} {
+		go func() {
+			change, err := s.ChangeQueue(ctx, "one", chat, "", "take_all", q.Version, request)
+			done <- claim{request, change, err}
+		}()
+	}
+	a, b := <-done, <-done
+	if a.err != nil {
+		a, b = b, a
+	}
+	if a.err != nil || !errors.Is(b.err, ErrQueueChanged) || len(b.result.Returned) != 0 {
+		t.Fatalf("concurrent claims: %+v, %+v", a, b)
+	}
+	got := a.result
+	if len(got.Returned) != 2 || got.Returned[0].ID != first.MessageID || got.Returned[1].ID != second.MessageID ||
+		len(got.Queue.Returned) != 0 || len(got.Queue.Messages) != 2 || got.Queue.Messages[0].ID != delegated.MessageID || got.Queue.Messages[1].ID != later.MessageID {
+		t.Fatalf("split or misplaced claim: %+v", got)
+	}
+	retry, err := s.ChangeQueue(ctx, "one", chat, "", "take_all", q.Version, a.request)
+	if err != nil || !reflect.DeepEqual(got, retry) {
+		t.Fatalf("claim replay: %+v, %v", retry, err)
 	}
 }
 
@@ -578,8 +642,9 @@ func TestFinishAndStopCannotCompleteTwice(t *testing.T) {
 		if count > 1 {
 			t.Fatal("duplicate answer")
 		}
-		if len(queueTest(t, s, c.ID).Messages) != 1 {
-			t.Fatal("pending input lost")
+		q := queueTest(t, s, c.ID)
+		if len(q.Messages)+len(q.Returned) != 1 || len(q.Messages) != count {
+			t.Fatalf("finish/stop did not settle pending input exactly once: %+v", q)
 		}
 	}
 }
@@ -599,7 +664,7 @@ func TestPausedQueueSteerResumesRemainingMessages(t *testing.T) {
 	}
 	submitTest(t, s, c.ID, "queued one", "queue")
 	second := submitTest(t, s, c.ID, "queued two", "queue")
-	if err := s.Stop(ctx, "one", c.ID, false); err != nil {
+	if err := s.Stop(ctx, "one", c.ID, true); err != nil {
 		t.Fatal(err)
 	}
 	q := queueTest(t, s, c.ID)
@@ -631,7 +696,7 @@ func TestClearQueueAndSendRollsBackOnQuotaFailure(t *testing.T) {
 	c, _ := s.Create(ctx, "one", "", false)
 	submitTest(t, s, c.ID, "first", "steer")
 	submitTest(t, s, c.ID, "queued", "queue")
-	if err := s.Stop(ctx, "one", c.ID, false); err != nil {
+	if err := s.Stop(ctx, "one", c.ID, true); err != nil {
 		t.Fatal(err)
 	}
 	q := queueTest(t, s, c.ID)
@@ -667,7 +732,7 @@ func TestUnknownToolOutcomePreventsQueueResume(t *testing.T) {
 		t.Fatal(err)
 	}
 	queued := submitTest(t, s, c.ID, "next", "queue")
-	if err := s.Stop(ctx, "one", c.ID, false); err != nil {
+	if err := s.Stop(ctx, "one", c.ID, true); err != nil {
 		t.Fatal(err)
 	}
 	q := queueTest(t, s, c.ID)
@@ -781,5 +846,72 @@ func TestQueueReplayRestoresStoredComposerContent(t *testing.T) {
 	}
 	if s.DB.QueueOperation.GetX(ctx, op.ID).Result != string(raw) || queueTest(t, s, c.ID).Version != 0 {
 		t.Fatal("replay mutated stored results or the live queue")
+	}
+}
+
+func TestMixedPendingInputsUseOneNextTurn(t *testing.T) {
+	for _, afterTool := range []bool{false, true} {
+		t.Run(fmt.Sprintf("afterTool=%t", afterTool), func(t *testing.T) {
+			ctx := t.Context()
+			s := testService(t)
+			c := ordinaryTest(t, s)
+			submitTest(t, s, c.ID, "initial", "steer")
+			j := nextJob(t, s, c.ID)
+			state, err := s.begin(ctx, j)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err = s.receive(ctx, j, state); err != nil {
+				t.Fatal(err)
+			}
+			for i, mode := range []string{"queue", "steer", "steer", "queue"} {
+				submitTest(t, s, c.ID, fmt.Sprintf("input-%d", i), mode)
+			}
+			q := queueTest(t, s, c.ID)
+			if len(q.Messages) != 4 || q.Messages[1].Mode != "steer" || q.Messages[1].Sequence <= q.Messages[0].Sequence {
+				t.Fatalf("queue: %+v", q)
+			}
+			if afterTool {
+				in, err := s.receive(ctx, j, state)
+				if err != nil || len(in) != 2 || len(queueTest(t, s, c.ID).Messages) != 2 {
+					t.Fatalf("steer: %d %v", len(in), err)
+				}
+				if _, err = s.ChangeQueue(ctx, "one", c.ID, q.Messages[1].ID, "withdraw", q.Version); !errors.Is(err, ErrQueueChanged) {
+					t.Fatal("withdraw after delivery", err)
+				}
+			}
+			if err = s.finish(ctx, j, state, "completed", ""); err != nil {
+				t.Fatal(err)
+			}
+			if err = s.promoteQueues(ctx); err != nil {
+				t.Fatal(err)
+			}
+			next := nextJob(t, s, c.ID)
+			state, err = s.begin(ctx, next)
+			if err != nil {
+				t.Fatal(err)
+			}
+			in, err := s.receive(ctx, next, state)
+			if err != nil || len(in) == 0 || len(queueTest(t, s, c.ID).Messages) != 0 {
+				t.Fatalf("remaining inputs: %d %v", len(in), err)
+			}
+			rows := s.DB.Message.Query().Where(message.ConversationIDEQ(c.ID)).Order(ent.Asc(message.FieldID)).AllX(ctx)
+			want := []int{0, 1, 2, 3}
+			if afterTool {
+				want = []int{1, 2, 0, 3}
+			}
+			if len(rows) != 5 {
+				t.Fatalf("message count: %d", len(rows))
+			}
+			for i, n := range want {
+				turn := next.turn
+				if afterTool && i < 2 {
+					turn = j.turn
+				}
+				if rows[i+1].Key != q.Messages[n].ID || rows[i+1].TurnID != turn {
+					t.Fatalf("message %d: %v", i, rows[i+1])
+				}
+			}
+		})
 	}
 }

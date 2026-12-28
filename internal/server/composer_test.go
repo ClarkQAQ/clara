@@ -179,7 +179,8 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(snapshot.Msg.Messages) != 1 || len(snapshot.Msg.Queue.Messages) != 1 {
+	if len(snapshot.Msg.Messages) != 1 || len(snapshot.Msg.Queue.Messages) != 1 ||
+		snapshot.Msg.Queue.Messages[0].Mode != "queue" || snapshot.Msg.Queue.Messages[0].SubmissionSequence <= 0 {
 		t.Fatal("queue was not separate from timeline")
 	}
 	_, err = app.GetMessageQueue(ctx, preferenceRequest(&v1.GetMessageQueueRequest{Id: c.ID}, foreign))
@@ -190,9 +191,21 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeAborted {
 		t.Fatalf("stale queue mutation accepted: %v", err)
 	}
+	steer, err := app.SendMessage(ctx, preferenceRequest(&v1.SendMessageRequest{Id: c.ID, Text: "steering", RequestId: "guide", Mode: "steer"}, token))
+	if err != nil {
+		t.Fatal(err)
+	}
 	_, err = app.StopTurn(ctx, preferenceRequest(&v1.StopTurnRequest{Id: c.ID, TurnId: first.Msg.TurnId}, token))
 	if err != nil {
 		t.Fatal(err)
+	}
+	returned, err := app.GetMessageQueue(ctx, preferenceRequest(&v1.GetMessageQueueRequest{Id: c.ID}, token))
+	if err != nil || len(returned.Msg.Queue.Returned) != 2 || returned.Msg.Queue.Returned[0] != queued.Msg.MessageId || returned.Msg.Queue.Returned[1] != steer.Msg.MessageId {
+		t.Fatalf("stop returns: %v %v", returned, err)
+	}
+	claim, err := app.UpdateMessageQueue(ctx, preferenceRequest(&v1.UpdateMessageQueueRequest{Id: c.ID, Action: "take_all", Version: returned.Msg.Queue.Version, RequestId: "take-once"}, token))
+	if err != nil || len(claim.Msg.Returned) != 2 || claim.Msg.Returned[0].Draft != "queued" || claim.Msg.Returned[1].Draft != "steering" || len(claim.Msg.Queue.Returned) != 0 {
+		t.Fatalf("claim: %v %v", claim, err)
 	}
 	_, err = app.SendMessage(ctx, preferenceRequest(&v1.SendMessageRequest{Id: c.ID, Text: "new", RequestId: "three", Mode: "steer"}, token))
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {

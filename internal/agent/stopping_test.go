@@ -109,7 +109,12 @@ func TestStoppingTurnWaitsForWorker(t *testing.T) {
 				t.Fatalf("run was finalized before the worker returned: %v, %v", current, err)
 			}
 			q := queueTest(t, s, c.ID)
-			if !q.Paused || len(q.Messages) != 1 || q.Messages[0].ID != queued.MessageID {
+			explicit := name == "ordinary" || name == "resident"
+			if explicit {
+				if !q.Paused || len(q.Messages) != 0 || len(q.Returned) != 1 || q.Returned[0] != queued.MessageID {
+					t.Fatalf("unclaimed stopped input: %+v", q)
+				}
+			} else if !q.Paused || len(q.Messages) != 1 || q.Messages[0].ID != queued.MessageID {
 				t.Fatalf("stop did not preserve the queue: %+v", q)
 			}
 			for _, action := range []string{"resume", "steer"} {
@@ -147,6 +152,9 @@ func TestStoppingTurnWaitsForWorker(t *testing.T) {
 					t.Fatal(err)
 				}
 			} else {
+				if explicit {
+					submitTest(t, s, c.ID, "after stop", "queue")
+				}
 				q = queueTest(t, s, c.ID)
 				if _, err := s.ChangeQueue(ctx, "one", c.ID, queued.MessageID, "resume", q.Version); err != nil {
 					t.Fatal(err)

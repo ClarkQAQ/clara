@@ -38,7 +38,7 @@ func (Submission) Fields() []ent.Field {
 		field.JSON("knowledge_references", json.RawMessage{}).Optional().Default(json.RawMessage("[]")),
 		field.JSON("knowledge_context", json.RawMessage{}).Optional().Default(json.RawMessage("{}")),
 		field.Enum("mode").Values("steer", "queue"),
-		field.Enum("status").Values("queued", "steering", "delivered", "removed", "pending_edit", "applied_edit"),
+		field.Enum("status").Values("queued", "steering", "delivered", "removed", "pending_edit", "applied_edit", "returned"),
 		field.String("edit_source_turn_id").Default(""),
 		field.String("edit_result_turn_id").Default(""),
 		field.String("fingerprint").Default(""),

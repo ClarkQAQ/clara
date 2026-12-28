@@ -201,6 +201,7 @@ const (
 	StatusRemoved     Status = "removed"
 	StatusPendingEdit Status = "pending_edit"
 	StatusAppliedEdit Status = "applied_edit"
+	StatusReturned    Status = "returned"
 )
 
 func (s Status) String() string {
@@ -210,7 +211,7 @@ func (s Status) String() string {
 // StatusValidator is a validator for the "status" field enum values. It is called by the builders before save.
 func StatusValidator(s Status) error {
 	switch s {
-	case StatusQueued, StatusSteering, StatusDelivered, StatusRemoved, StatusPendingEdit, StatusAppliedEdit:
+	case StatusQueued, StatusSteering, StatusDelivered, StatusRemoved, StatusPendingEdit, StatusAppliedEdit, StatusReturned:
 		return nil
 	default:
 		return fmt.Errorf("submission: invalid enum value for status field: %q", s)

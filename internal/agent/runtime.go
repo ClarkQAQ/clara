@@ -8,7 +8,6 @@ import (
 
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/event"
-	"clara/ent/cloud/turninput"
 	"clara/pkg/core"
 	"clara/pkg/model"
 	"clara/pkg/tool"
@@ -26,7 +25,7 @@ func (s *Service) turnRuntime(ctx context.Context, j job, state *checkpoint, tas
 	}
 	runtime := &tool.Runtime{Mode: j.runtimeMode, Planning: j.inPlanMode(), State: state.Runtime, Tasks: tasks}
 	runtime.Pending = func(ctx context.Context) (bool, error) {
-		return s.DB.TurnInput.Query().Where(turninput.TurnIDEQ(j.turn), turninput.DeliveredEQ(false)).Exist(ctx)
+		return hasWaitingInput(ctx, s.DB.Client, j.turn)
 	}
 	runtime.Emit = func(ctx context.Context, current tool.RuntimeState) error {
 		if j.planID != "" {

@@ -10,7 +10,6 @@ import (
 	"clara/ent/cloud/desktopdevice"
 	"clara/ent/cloud/run"
 	"clara/ent/cloud/session"
-	"clara/ent/cloud/turninput"
 	"clara/internal/device"
 	"clara/pkg/core"
 	"clara/pkg/model"
@@ -39,7 +38,7 @@ func (s *Service) waitForDesktop(ctx context.Context, tx *ent.Tx, j job, state *
 	if err != nil || !enabled {
 		return false, err
 	}
-	pending, err := tx.TurnInput.Query().Where(turninput.TurnIDEQ(j.turn), turninput.DeliveredEQ(false)).Exist(ctx)
+	pending, err := hasWaitingInput(ctx, tx.Client(), j.turn)
 	if err != nil || pending {
 		return false, err
 	}
@@ -66,7 +65,7 @@ func (s *Service) desktopWake(ctx context.Context, client *ent.Client, account s
 		enabled, err := client.DesktopDevice.Query().Where(desktopdevice.AccountIDEQ(account), desktopdevice.DeviceIDEQ(identity.ID), desktopdevice.EnabledEQ(true)).Exist(ctx)
 		return enabled, false, err
 	}
-	pending, err := client.TurnInput.Query().Where(turninput.TurnIDEQ(row.ID), turninput.DeliveredEQ(false)).Exist(ctx)
+	pending, err := hasWaitingInput(ctx, client, row.ID)
 	return pending, false, err
 }
 

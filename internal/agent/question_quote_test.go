@@ -47,11 +47,24 @@ func TestQuoteQuestionPreservesDraftWithoutAnswering(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	message, err := replyMessage(ctx, s.DB.Client, chat.ID, sent.MessageID)
-	if err != nil || message.QuestionQuote != quote || message.Body != edited.Text || message.ReplyTo != "" || len(message.QuestionReplies) != 0 {
-		t.Fatalf("sent quote = %+v, %v", message, err)
+	if _, err := replyMessage(ctx, s.DB.Client, chat.ID, sent.MessageID); !ent.IsNotFound(err) {
+		t.Fatalf("quoted steering appeared before delivery: %v", err)
 	}
 	if pending, err := readQuestion(ctx, s.DB.Client, j.turn, "ask"); err != nil || pending != request {
 		t.Fatalf("question changed after quoting: %+v, %v", pending, err)
+	}
+	if err := s.Answer(ctx, "one", chat.ID, j.turn, request.Sequence, map[string]string{"color": "Blue", "reason": "Preference"}); err != nil {
+		t.Fatal(err)
+	}
+	state, err := s.begin(ctx, j)
+	if err != nil || state == nil {
+		t.Fatalf("resume after answer: %v", err)
+	}
+	if _, err := s.receive(ctx, j, state); err != nil {
+		t.Fatal(err)
+	}
+	message, err := replyMessage(ctx, s.DB.Client, chat.ID, sent.MessageID)
+	if err != nil || message.QuestionQuote != quote || message.Body != edited.Text || message.ReplyTo != "" || len(message.QuestionReplies) != 0 {
+		t.Fatalf("sent quote = %+v, %v", message, err)
 	}
 }

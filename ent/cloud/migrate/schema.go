@@ -3196,7 +3196,7 @@ var (
 		{Name: "knowledge_references", Type: field.TypeJSON, Nullable: true},
 		{Name: "knowledge_context", Type: field.TypeJSON, Nullable: true},
 		{Name: "mode", Type: field.TypeEnum, Enums: []string{"steer", "queue"}},
-		{Name: "status", Type: field.TypeEnum, Enums: []string{"queued", "steering", "delivered", "removed", "pending_edit", "applied_edit"}},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"queued", "steering", "delivered", "removed", "pending_edit", "applied_edit", "returned"}},
 		{Name: "edit_source_turn_id", Type: field.TypeString, Default: ""},
 		{Name: "edit_result_turn_id", Type: field.TypeString, Default: ""},
 		{Name: "fingerprint", Type: field.TypeString, Default: ""},

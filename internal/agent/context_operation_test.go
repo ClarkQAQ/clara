@@ -229,10 +229,18 @@ func TestManualContextOperationQueue(t *testing.T) {
 			if err := s.promoteQueues(ctx); err != nil {
 				t.Fatal(err)
 			}
-			if got := transcript(t, s, c.ID); !slices.Equal(got, []string{"user:old context", "user:first"}) {
+			j := nextJob(t, s, c.ID)
+			state, err := s.begin(ctx, j)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err = s.receive(ctx, j, state); err != nil {
+				t.Fatal(err)
+			}
+			if got := transcript(t, s, c.ID); !slices.Equal(got, []string{"user:old context", "user:first", "user:second"}) {
 				t.Fatalf("queue was not promoted in order: %v", got)
 			}
-			if queue := queueTest(t, s, c.ID); len(queue.Messages) != 1 || queue.Messages[0].Text != "second" {
+			if queue := queueTest(t, s, c.ID); len(queue.Messages) != 0 {
 				t.Fatalf("unexpected remaining queue: %+v", queue)
 			}
 		})

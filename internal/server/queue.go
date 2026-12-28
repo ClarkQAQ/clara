@@ -12,7 +12,7 @@ func asQueuedMessage(item *agent.Submission) *v1.QueuedMessage {
 	if item == nil {
 		return nil
 	}
-	result := &v1.QueuedMessage{Id: item.ID, Text: item.Text, ReplyTo: item.ReplyTo, Draft: item.Draft, CreatedAt: item.CreatedAt, Role: item.Role, QuestionQuote: item.QuestionQuote, QuestionReplies: asQuestionReplies(item.QuestionReplies)}
+	result := &v1.QueuedMessage{Id: item.ID, Mode: item.Mode, SubmissionSequence: item.Sequence, Text: item.Text, ReplyTo: item.ReplyTo, Draft: item.Draft, CreatedAt: item.CreatedAt, Role: item.Role, QuestionQuote: item.QuestionQuote, QuestionReplies: asQuestionReplies(item.QuestionReplies)}
 	result.KnowledgeReferences = asKnowledgeReferences(item.KnowledgeReferences)
 	result.ComposerContent = asComposerContent(item.ComposerContent)
 	result.KnowledgeContext = asKnowledgeContext(item.KnowledgeContext)
@@ -28,7 +28,7 @@ func asQueuedMessage(item *agent.Submission) *v1.QueuedMessage {
 	return result
 }
 func asQueue(q agent.Queue) *v1.MessageQueue {
-	result := &v1.MessageQueue{Paused: q.Paused, Version: q.Version}
+	result := &v1.MessageQueue{Returned: q.Returned, Paused: q.Paused, Version: q.Version}
 	for _, item := range q.Messages {
 		result.Messages = append(result.Messages, asQueuedMessage(&item))
 	}
@@ -49,7 +49,11 @@ func (s *Server) UpdateMessageQueue(ctx context.Context, req *connect.Request[v1
 	}
 	msg := req.Msg
 	result, err := s.Agents.ChangeQueue(ctx, account.ID, msg.Id, msg.MessageId, msg.Action, msg.Version, msg.RequestId)
-	return response(&v1.UpdateMessageQueueResponse{Queue: asQueue(result.Queue), Withdrawn: asQueuedMessage(result.Withdrawn)}, s.rpcError(ctx, err))
+	out := &v1.UpdateMessageQueueResponse{Queue: asQueue(result.Queue), Withdrawn: asQueuedMessage(result.Withdrawn)}
+	for i := range result.Returned {
+		out.Returned = append(out.Returned, asQueuedMessage(&result.Returned[i]))
+	}
+	return response(out, s.rpcError(ctx, err))
 }
 
 func asQuestionReplies(replies tool.QuestionReplies) []*v1.QuestionReply {

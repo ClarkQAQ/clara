@@ -93,7 +93,7 @@ func TestRunContextOperationQueuesFollowups(t *testing.T) {
 						return modelFixture.Demo.Stream(ctx, call)
 					}
 					return func(yield func(model.StreamPart) bool) {
-						if yield(model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "compress", ToolCallName: "compress_context", ToolCallInput: "{}"}) {
+						if yield(fixtureToolCall("compress", "compress_context", "{}")) {
 							yield(model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls})
 						}
 					}, nil
@@ -173,8 +173,8 @@ func TestRunContextOperationQueuesFollowups(t *testing.T) {
 			}
 			if tc.stops {
 				queue = queueTest(t, s, c.ID)
-				if !queue.Paused || len(queue.Messages) != 1 || queue.Messages[0].ID != queued.MessageID {
-					t.Fatalf("stop did not preserve the paused queue: %+v", queue)
+				if !queue.Paused || len(queue.Messages) != 0 || len(queue.Returned) != 1 || queue.Returned[0] != queued.MessageID {
+					t.Fatalf("stop did not return the pending input: %+v", queue)
 				}
 				return
 			}

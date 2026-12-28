@@ -208,7 +208,7 @@ func TestCloudPlanResumesAfterQueuedPause(t *testing.T) {
 		if err != nil || queued.State != run.StateQueued {
 			t.Fatalf("turn before pause = %+v, %v", queued, err)
 		}
-		if err := s.Stop(ctx, "one", chat.ID, false, turn); err != nil {
+		if err := s.Stop(ctx, "one", chat.ID, true, turn); err != nil {
 			t.Fatal(err)
 		}
 		stopped, err := s.DB.Run.Get(ctx, turn)

@@ -41,6 +41,8 @@ type ComposerSkill struct {
 }
 
 type Submission struct {
+	Mode                string               `json:"mode"`
+	Sequence            int64                `json:"sequence"`
 	ID                  string               `json:"id"`
 	Role                string               `json:"role"`
 	SourceAgentID       string               `json:"source_agent_id,omitempty"`
@@ -59,6 +61,7 @@ type Submission struct {
 }
 
 type Queue struct {
+	Returned []string     `json:"returned,omitempty"`
 	Messages []Submission `json:"messages"`
 	Paused   bool         `json:"paused"`
 	Version  int64        `json:"version"`
@@ -101,37 +104,50 @@ func ReadQueue(ctx context.Context, tx *ent.Tx, conversation string) (Queue, err
 		return result, err
 	}
 	result.Paused, result.Version = chat.QueuePaused, chat.QueueVersion
-	rows, err := tx.Submission.Query().Where(queuedSubmissions(conversation)...).Order(ent.Asc(sub.FieldID)).All(ctx)
+	rows, err := tx.Submission.Query().Where(sub.ConversationIDEQ(conversation), sub.StatusIn(sub.StatusQueued, sub.StatusReturned)).Order(ent.Asc(sub.FieldID)).All(ctx)
 	if err != nil {
 		return result, err
 	}
 	for _, row := range rows {
-		item := Submission{
-			ID: row.Key, Role: row.Role, SourceAgentID: row.SourceAgentID, SourceName: row.SourceName, Text: row.Body,
-			ReplyTo: row.ReplyTo, QuestionQuote: row.QuestionQuote, QuestionReplies: row.QuestionReplies, Draft: row.Draft, CreatedAt: row.CreatedAt,
+		if row.Status == sub.StatusReturned {
+			result.Returned = append(result.Returned, row.Key)
+			continue
 		}
-		if err := json.Unmarshal(row.Attachments, &item.Attachments); err != nil {
-			return result, err
-		}
-		if err := json.Unmarshal(row.Skills, &item.Skills); err != nil {
-			return result, err
-		}
-		item.KnowledgeReferences, err = DecodeKnowledgeReferences(row.KnowledgeReferences)
+		item, err := queueItem(row)
 		if err != nil {
 			return result, err
-		}
-		item.ComposerContent = row.ComposerContent
-		item.restoreComposerContent()
-		item.KnowledgeContext, err = DecodeKnowledgeContext(row.KnowledgeContext)
-		if err != nil {
-			return result, err
-		}
-		if item.KnowledgeContext == nil {
-			item.KnowledgeContext = &KnowledgeReference{}
 		}
 		result.Messages = append(result.Messages, item)
 	}
 	return result, nil
+}
+
+func queueItem(row *ent.Submission) (Submission, error) {
+	item := Submission{
+		ID: row.Key, Sequence: row.ID, Mode: string(row.Mode), Role: row.Role, SourceAgentID: row.SourceAgentID, SourceName: row.SourceName, Text: row.Body,
+		ReplyTo: row.ReplyTo, QuestionQuote: row.QuestionQuote, QuestionReplies: row.QuestionReplies, Draft: row.Draft, CreatedAt: row.CreatedAt,
+	}
+	if err := json.Unmarshal(row.Attachments, &item.Attachments); err != nil {
+		return Submission{}, err
+	}
+	if err := json.Unmarshal(row.Skills, &item.Skills); err != nil {
+		return Submission{}, err
+	}
+	var err error
+	item.KnowledgeReferences, err = DecodeKnowledgeReferences(row.KnowledgeReferences)
+	if err != nil {
+		return Submission{}, err
+	}
+	item.ComposerContent = row.ComposerContent
+	item.restoreComposerContent()
+	item.KnowledgeContext, err = DecodeKnowledgeContext(row.KnowledgeContext)
+	if err != nil {
+		return Submission{}, err
+	}
+	if item.KnowledgeContext == nil {
+		item.KnowledgeContext = &KnowledgeReference{}
+	}
+	return item, nil
 }
 
 func queueChanged(ctx context.Context, db *store.Store, tx *ent.Tx, conversation string) error {
@@ -573,13 +589,14 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 		if !rewriting && !stopping && !pendingEdit && (mode == "steer" || (turn == "" && pendingPlan == nil)) && (!c.QueuePaused || approval) && !c.Paused {
 			next := result.MessageID
 			var planID string
-			if mode == "queue" {
+			if turn == "" && source == nil && answerTx == nil && queueAction == "" && pendingPlan == nil {
 				nextSubmission, err := nextQueuedSubmission(ctx, tx, conversation)
 				if err != nil {
 					return err
 				}
 				next = nextSubmission
-			} else if turn == "" && source == nil && answerTx == nil {
+			}
+			if turn == "" && mode == "steer" && source == nil && answerTx == nil {
 				planID, err = planForDirectMessage(ctx, tx, c)
 				if err != nil {
 					return err
@@ -661,17 +678,11 @@ func (s *Service) canSubmit(ctx context.Context, tx *ent.Tx, chat *ent.Conversat
 }
 
 func nextQueuedSubmission(ctx context.Context, tx *ent.Tx, conversation string) (string, error) {
-	for _, mode := range []sub.Mode{sub.ModeSteer, sub.ModeQueue} {
-		item, err := tx.Submission.Query().Where(queuedSubmissions(conversation)...).Where(sub.ModeEQ(mode)).
-			Order(ent.Asc(sub.FieldID)).First(ctx)
-		if err == nil {
-			return item.Key, nil
-		}
-		if !ent.IsNotFound(err) {
-			return "", err
-		}
+	item, err := tx.Submission.Query().Where(queuedSubmissions(conversation)...).Order(ent.Asc(sub.FieldID)).First(ctx)
+	if err != nil {
+		return "", err
 	}
-	return "", &ent.NotFoundError{}
+	return item.Key, nil
 }
 
 func steeringMessageKey(chat *ent.Conversation, activeTurn, key string) string {
@@ -693,6 +704,12 @@ func (s *Service) attachSubmission(ctx context.Context, tx *ent.Tx, chat *ent.Co
 		return err
 	}
 	steeringKey := steeringMessageKey(chat, turn, message)
+	if turn != "" && item.Role == "user" && item.QuestionTurnID == "" {
+		if err := tx.Submission.UpdateOneID(item.ID).SetTurnID(turn).Exec(ctx); err != nil {
+			return err
+		}
+		return tx.Run.Update().Where(run.IDEQ(turn), run.WakeAtNEQ(0)).SetWakeAt(0).Exec(ctx)
+	}
 	if turn == "" {
 		if limit := s.Limits().QuotaConcurrentTurns; limit > 0 {
 			active, err := activeRunCount(ctx, tx.Client(), chat.AccountID)
@@ -726,6 +743,31 @@ func (s *Service) attachSubmission(ctx context.Context, tx *ent.Tx, chat *ent.Co
 			}
 		}
 	}
+	// Keep submissions in order across the gap between the final reply and
+	// the next run. Delegations and answers have their own scheduling rules.
+	if steeringKey == "" && item.Role == "user" && item.QuestionTurnID == "" && planID == "" {
+		rows, err := tx.Submission.Query().Where(queuedSubmissions(chat.ID)...).Order(ent.Asc(sub.FieldID)).All(ctx)
+		if err != nil {
+			return err
+		}
+		if len(rows) > 1 && rows[0].ID == item.ID {
+			for _, next := range rows {
+				if next.Role != "user" || next.QuestionTurnID != "" || next.ModelAlias != item.ModelAlias ||
+					next.RuntimeMode != item.RuntimeMode || next.ReasoningEffort != item.ReasoningEffort || next.PlanMode != item.PlanMode {
+					break
+				}
+				if err := tx.Submission.UpdateOneID(next.ID).SetTurnID(turn).Exec(ctx); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}
+	return s.commitSubmission(ctx, tx, chat, item, turn, steeringKey)
+}
+
+func (s *Service) commitSubmission(ctx context.Context, tx *ent.Tx, chat *ent.Conversation, item *ent.Submission, turn, steeringKey string) error {
+	message := item.Key
 	incoming, err := tx.Message.Query().Where(msg.KeyEQ(message)).Only(ctx)
 	if ent.IsNotFound(err) {
 		var files []MessageAttachment
@@ -766,6 +808,28 @@ func (s *Service) attachSubmission(ctx context.Context, tx *ent.Tx, chat *ent.Co
 	return insertEvent(ctx, s.DB, tx, chat.ID, turn, "message", steeringKey)
 }
 
+// Only the sender's unconsumed submissions can return to a draft. The
+// conversation lock serializes Stop with withdrawal, submission and delivery.
+func returnQueuedInputs(ctx context.Context, tx *ent.Tx, conversation string) error {
+	keys, err := tx.Submission.Query().Where(queuedSubmissions(conversation)...).Where(sub.RoleEQ("user")).Select(sub.FieldKey).Strings(ctx)
+	if err != nil || len(keys) == 0 {
+		return err
+	}
+	if err := tx.ResidentEvent.Update().Where(residentevent.KeyIn(keys...), residentevent.DeliveredEQ(false)).
+		SetDelivered(true).SetRunID("").Exec(ctx); err != nil {
+		return err
+	}
+	return tx.Submission.Update().Where(queuedSubmissions(conversation)...).Where(sub.RoleEQ("user")).SetStatus(sub.StatusReturned).SetTurnID("").Exec(ctx)
+}
+
+func hasWaitingInput(ctx context.Context, client *ent.Client, turn string) (bool, error) {
+	pending, err := client.TurnInput.Query().Where(turninput.TurnIDEQ(turn), turninput.DeliveredEQ(false)).Exist(ctx)
+	if err != nil || pending {
+		return pending, err
+	}
+	return client.Submission.Query().Where(sub.TurnIDEQ(turn), sub.StatusEQ(sub.StatusQueued)).Exist(ctx)
+}
+
 func removeSubmissions(ctx context.Context, tx *ent.Tx, conversation, key string) error {
 	query := tx.Submission.Query().Where(queuedSubmissions(conversation)...)
 	edits := tx.Submission.Query().Where(sub.ConversationIDEQ(conversation), sub.StatusEQ(sub.StatusPendingEdit))
@@ -801,6 +865,9 @@ func removeSubmissions(ctx context.Context, tx *ent.Tx, conversation, key string
 
 // Unread inputs survive the end of a run, including legacy channel submissions.
 func releaseInputs(ctx context.Context, db *store.Store, tx *ent.Tx, j job) error {
+	if err := tx.Submission.Update().Where(sub.TurnIDEQ(j.turn), sub.StatusEQ(sub.StatusQueued)).SetTurnID("").Exec(ctx); err != nil {
+		return err
+	}
 	if err := tx.ResidentEvent.Update().Where(residentevent.RunIDEQ(j.turn), residentevent.DeliveredEQ(false)).SetRunID("").Exec(ctx); err != nil {
 		return err
 	}
@@ -899,6 +966,7 @@ func (s *Service) promoteQueues(ctx context.Context, filter ...predicate.Convers
 type QueueChange struct {
 	Queue     Queue
 	Withdrawn *Submission
+	Returned  []Submission
 }
 
 func (s *Service) ChangeQueue(ctx context.Context, account, conversation, message, action string, version int64, requests ...string) (QueueChange, error) {
@@ -936,6 +1004,9 @@ func (s *Service) ChangeQueue(ctx context.Context, account, conversation, messag
 				}
 				if result.Withdrawn != nil {
 					result.Withdrawn.restoreComposerContent()
+				}
+				for i := range result.Returned {
+					result.Returned[i].restoreComposerContent()
 				}
 				return nil
 			}
@@ -992,6 +1063,39 @@ func (s *Service) ChangeQueue(ctx context.Context, account, conversation, messag
 				return err
 			}
 			changed = c.QueuePaused
+		case "take", "take_all":
+			if (action == "take") != (message != "") {
+				return ErrInvalid
+			}
+			query := tx.Submission.Query().Where(sub.ConversationIDEQ(conversation), sub.StatusEQ(sub.StatusReturned), sub.RoleEQ("user"))
+			if action == "take" {
+				query.Where(sub.KeyEQ(message))
+			}
+			rows, err := query.Order(ent.Asc(sub.FieldID)).All(ctx)
+			if err != nil {
+				return err
+			}
+			if len(rows) == 0 {
+				return ErrQueueChanged
+			}
+			for _, row := range rows {
+				item, err := queueItem(row)
+				if err != nil {
+					return err
+				}
+				if _, err := tx.ConversationFileReference.Delete().Where(ref.ConversationIDEQ(conversation), ref.SubmissionKeyEQ(row.Key)).Exec(ctx); err != nil {
+					return err
+				}
+				if err := tx.Submission.UpdateOneID(row.ID).SetStatus(sub.StatusRemoved).Exec(ctx); err != nil {
+					return err
+				}
+				if action == "take" {
+					result.Withdrawn = &item
+				} else {
+					result.Returned = append(result.Returned, item)
+				}
+			}
+			changed = true
 		case "steer", "remove", "withdraw":
 			var item *Submission
 			for i := range q.Messages {
@@ -1003,7 +1107,7 @@ func (s *Service) ChangeQueue(ctx context.Context, account, conversation, messag
 			if item == nil {
 				return ErrQueueChanged
 			}
-			if action == "withdraw" && item.Role == "clara" {
+			if action == "withdraw" && item.Role != "user" {
 				return apperror.Wrap(ErrInvalid, "queue_personal_agent_draft_invalid", "Personal Agent messages can only be canceled or used to steer a run", nil)
 			}
 			if action == "steer" {

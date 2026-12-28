@@ -901,6 +901,11 @@ func (s *Service) Stop(ctx context.Context, account, conversation string, manage
 		j := job{turn: activeRun.ID, conversation: conversation, account: account, kind: string(c.Kind), planID: activeRun.PlanID}
 		if activeRun.State != run.StateStopping {
 			store.MarkChangeAfterCommit(ctx, tx)
+			if !manager {
+				if err := returnQueuedInputs(ctx, tx, conversation); err != nil {
+					return err
+				}
+			}
 			if !manager && c.Kind == conv.KindOrdinary {
 				if err := insertEvent(ctx, s.DB, tx, conversation, j.turn, UserStopEvent, ""); err != nil {
 					return err

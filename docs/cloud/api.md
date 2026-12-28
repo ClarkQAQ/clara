@@ -73,6 +73,12 @@ Both preference updates return `preferences` and advance only their respective v
 - **Feedback.** Set `SetMessageFeedback.feedback` to positive, negative or `MESSAGE_FEEDBACK_UNSPECIFIED` to clear it. `ListAgentTicks` returns personal run summaries and deliveries linked by turn ID.
 - **Automations.** `inbox_bytes` counts the entire HTTP body (413 on excess) or the combined UTF-8 subject, topic and body in `AddAutomationMessage`. `temporary_ttl` and `tick_retention` use milliseconds.
 
+### Pending messages
+
+Use `mode=steer` for the next tool boundary or `mode=queue` for the next turn. `GetMessageQueue` and the timeline share a versioned queue. Keep each submitted message's `id`, `mode` and `submission_sequence` until delivery. Match the timeline's `send_key` to the pending row above the composer so a delivered message appears only once. The `steer` event marks its actual position in a running conversation.
+
+Use `UpdateMessageQueue` with `action=withdraw`, the message ID, the observed queue version and a stable request ID. Edit and withdrawal both return the original draft. An explicit user stop puts pending user IDs in `MessageQueue.returned`. To claim them on one client, omit the message ID and send `action=take_all`. The server returns every claimed draft in `UpdateMessageQueueResponse.returned` in submission order, in one transaction. Use `action=take` and a message ID to claim a single input in `withdrawn`. A competing claim or delivery can cause `ABORTED`. Refresh instead of restoring another copy. Retry an uncertain response with the same request ID and version.
+
 ### Reconstruct a timeline
 
 Read `process` on the `GetTimeline` or `GetClaraTimeline` page containing the new user message. The stream sends matching `model.selection` events with empty `turn_id`. Changes compare consecutive messages as they enter the timeline, including queued messages. A preference change alone produces no event.

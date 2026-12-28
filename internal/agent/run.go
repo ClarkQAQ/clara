@@ -546,12 +546,18 @@ func (header messageHeader) forConversation() messageHeader {
 func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]model.Message, error) {
 	root := workspaceRoot(j.project)
 	var rows []pendingRunInput
+	var staged []string
 	err := s.DB.Read(ctx, func(tx *ent.Tx) error {
 		var err error
 		rows, err = pendingRunInputs(ctx, tx.Client(), j, root)
+		if err != nil {
+			return err
+		}
+		staged, err = tx.Submission.Query().Where(queuedSubmissions(j.conversation)...).Where(submission.TurnIDEQ(j.turn)).
+			Order(ent.Asc(submission.FieldID)).Select(submission.FieldKey).Strings(ctx)
 		return err
 	})
-	if err != nil || len(rows) == 0 {
+	if err != nil || len(rows)+len(staged) == 0 {
 		return nil, err
 	}
 	memory, err := s.readMemoryChange(ctx, j, state)
@@ -565,12 +571,39 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 	var input []model.Message
 	var next checkpoint
 	err = s.DB.Write(ctx, func(tx *ent.Tx) error {
-		if _, err := s.DB.LockConversation(ctx, tx, j.conversation); err != nil {
+		chat, err := s.DB.LockConversation(ctx, tx, j.conversation)
+		if err != nil {
 			return err
 		}
 		delivered, err := hasDeliveredInput(ctx, tx, j)
 		if err != nil {
 			return err
+		}
+		seen := make(map[string]bool, len(rows)+len(staged))
+		for _, row := range rows {
+			seen[row.ID] = true
+		}
+		if len(staged) > 0 {
+			items, err := tx.Submission.Query().Where(queuedSubmissions(j.conversation)...).Where(submission.TurnIDEQ(j.turn), submission.KeyIn(staged...)).
+				Order(ent.Asc(submission.FieldID)).All(ctx)
+			if err != nil {
+				return err
+			}
+			for _, item := range items {
+				key := ""
+				if delivered {
+					key = steeringMessageKey(chat, j.turn, item.Key)
+				}
+				if err := s.commitSubmission(ctx, tx, chat, item, j.turn, key); err != nil {
+					return err
+				}
+				seen[item.Key] = true
+			}
+			if len(items) > 0 {
+				if err := queueChanged(ctx, s.DB, tx, j.conversation); err != nil {
+					return err
+				}
+			}
 		}
 		pending, err := pendingRunInputs(ctx, tx.Client(), j, root)
 		if err != nil {
@@ -578,16 +611,11 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 		}
 		// Only deliver inputs already present when the memory was read. A later
 		// receive will snapshot memory before delivering any newer input.
-		seen := make(map[string]bool, len(rows))
-		for _, row := range rows {
-			seen[row.ID] = true
-		}
 		var consumed []pendingRunInput
 		quoteChars := s.Blobs.Limits().QuoteChars
-		bytes := 0
 		for _, row := range pending {
 			if !seen[row.ID] {
-				break
+				continue
 			}
 			body := row.Body
 			if row.Role == "delegation" && j.kind == "clara" {
@@ -602,14 +630,6 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 					return err
 				}
 			}
-			size := len(body) + messageFilesSize(row.Attachments) + len(row.QuestionQuote)
-			if row.ChannelSource != nil {
-				size += len(row.ChannelSource.QuotedText)
-			}
-			if len(consumed) > 0 && bytes+size > 128<<10 {
-				break
-			}
-			bytes += size
 			quote := limitedReplyQuote(row.QuotedBody, row.QuoteRef, row.ChannelQuote, quoteChars)
 			if len(row.QuestionReplies) > 0 {
 				body = row.QuestionReplies.ModelText()
@@ -695,7 +715,7 @@ func withRevisedRequest(body, original string) string {
 func pendingRunInputs(ctx context.Context, client *ent.Client, j job, root string) ([]pendingRunInput, error) {
 	var inputs []pendingRunInput
 	if j.kind == "clara" {
-		events, err := client.ResidentEvent.Query().Where(residentevent.RunIDEQ(j.turn), residentevent.DeliveredEQ(false)).Order(ent.Asc(residentevent.FieldID)).Limit(32).All(ctx)
+		events, err := client.ResidentEvent.Query().Where(residentevent.RunIDEQ(j.turn), residentevent.DeliveredEQ(false)).Order(ent.Asc(residentevent.FieldID)).All(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -729,7 +749,7 @@ func pendingRunInputs(ctx context.Context, client *ent.Client, j job, root strin
 		}
 	} else {
 		messages, err := client.Message.Query().Where(message.HasTurnInputsWith(turninput.TurnIDEQ(j.turn), turninput.DeliveredEQ(false))).
-			Order(ent.Asc(message.FieldID)).Limit(32).All(ctx)
+			Order(ent.Asc(message.FieldID)).All(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -1662,7 +1682,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 					return err
 				}
 				if state.Runtime != nil && state.Runtime.WakeAt > 0 {
-					pending, err := tx.TurnInput.Query().Where(turninput.TurnIDEQ(j.turn), turninput.DeliveredEQ(false)).Exist(ctx)
+					pending, err := hasWaitingInput(ctx, tx.Client(), j.turn)
 					if err != nil {
 						return err
 					}
