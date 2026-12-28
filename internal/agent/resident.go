@@ -200,12 +200,11 @@ func (r *ResidentRuntime) stream(ctx context.Context, j job, state *checkpoint, 
 }
 
 func (r *ResidentRuntime) messagingTools(j job, cwd func() string) []tool.Tool {
-	return []tool.Tool{
-		r.service.manageTool(j),
+	return append(managementCatalog(r.service.manageTool(j)),
 		r.sendTool(j, cwd), r.reactionTool(j), r.channelsTool(j.account),
 		r.service.inboxReadTool(j.account),
 		r.service.tickSubscriptionsTool(j.account),
-	}
+	)
 }
 
 var errMessageNotSent = errors.New("The reply was not sent with message_send. Retry or check the model's tool support.")
