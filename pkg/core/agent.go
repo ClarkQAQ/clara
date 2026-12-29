@@ -363,15 +363,17 @@ type AgentStreamCall struct {
 	followUpDrainsSteering bool
 
 	// Agent-level callbacks
-	OnAgentStart    OnAgentStartFunc      // Called when agent starts
-	OnAgentFinish   OnAgentFinishFunc     // Called when agent finishes
-	OnStepStart     OnStepStartFunc       // Called when a step starts
-	OnStepFinish    OnStepFinishFunc      // Called when a step finishes
-	OnHistory       func([]Message) error // Checkpoint an intentional history replacement.
-	OnModelMessages func([]Message) error // Checkpoint the model response before dispatch.
-	OnContextState  func(json.RawMessage) error
-	OnFinish        OnFinishFunc // Called when entire agent completes
-	OnError         OnErrorFunc  // Called when an error occurs
+	OnAgentStart  OnAgentStartFunc  // Called when agent starts
+	OnAgentFinish OnAgentFinishFunc // Called when agent finishes
+	// OnSuggestionSource receives the final model call for a host-initiated prediction.
+	OnSuggestionSource func(*SuggestionSource)
+	OnStepStart        OnStepStartFunc       // Called when a step starts
+	OnStepFinish       OnStepFinishFunc      // Called when a step finishes
+	OnHistory          func([]Message) error // Checkpoint an intentional history replacement.
+	OnModelMessages    func([]Message) error // Checkpoint the model response before dispatch.
+	OnContextState     func(json.RawMessage) error
+	OnFinish           OnFinishFunc // Called when entire agent completes
+	OnError            OnErrorFunc  // Called when an error occurs
 
 	// OnStreamReset discards the current attempt's published chunks just
 	// before a replacement request starts. If nil, an attempt can be replayed
@@ -820,6 +822,7 @@ func (a *agent) run(ctx context.Context, opts AgentStreamCall, generate bool) (f
 		}
 	}()
 	var recoveryCause error
+	var suggestion *SuggestionSource
 	for {
 		stepNumber := len(steps)
 		stepCleanup()
@@ -1011,6 +1014,7 @@ func (a *agent) run(ctx context.Context, opts AgentStreamCall, generate bool) (f
 			stepOpts.BeforeFinish = nil
 		}
 		resuming := opts.CodeMode.attempt()
+		var route *modelapi.SuggestionRequest
 		attempt, err := retry(stepCtx, func() (*streamAttempt, error) {
 			if resuming != nil {
 				return resuming, nil
@@ -1018,16 +1022,20 @@ func (a *agent) run(ctx context.Context, opts AgentStreamCall, generate bool) (f
 			if err := stepCtx.Err(); err != nil {
 				return nil, err
 			}
-			retryModel := stepModel
 			if call.ModelProvider != nil {
-				retryModel = call.ModelProvider()
+				stepModel = call.ModelProvider()
 			}
-			if retryModel == nil {
+			if stepModel == nil {
 				return nil, errors.New("agent model is required")
+			}
+			modelCtx := stepCtx
+			if opts.OnSuggestionSource != nil {
+				route = &modelapi.SuggestionRequest{}
+				modelCtx = modelapi.WithSuggestionRequest(stepCtx, route)
 			}
 			var stream StreamResponse
 			if generate {
-				response, err := retryModel.Generate(stepCtx, streamCall)
+				response, err := stepModel.Generate(modelCtx, streamCall)
 				if err != nil {
 					return nil, err
 				}
@@ -1043,7 +1051,7 @@ func (a *agent) run(ctx context.Context, opts AgentStreamCall, generate bool) (f
 					needsReset = false
 				}
 				var err error
-				stream, err = retryModel.Stream(stepCtx, streamCall)
+				stream, err = stepModel.Stream(modelCtx, streamCall)
 				if err != nil {
 					return nil, normalizeStreamError(err)
 				}
@@ -1132,9 +1140,9 @@ func (a *agent) run(ctx context.Context, opts AgentStreamCall, generate bool) (f
 			if truncated {
 				steps[len(steps)-1].FinishReason = FinishReasonLength
 			}
-			break
-		}
-		if !result.ShouldContinue {
+		} else if result.ShouldContinue {
+			continue
+		} else {
 			var next []Message
 			if opts.Steer != nil && !opts.followUpDrainsSteering {
 				next = append(next, opts.Steer()...)
@@ -1142,11 +1150,16 @@ func (a *agent) run(ctx context.Context, opts AgentStreamCall, generate bool) (f
 			if opts.FollowUp != nil {
 				next = append(next, opts.FollowUp()...)
 			}
-			if len(next) == 0 {
-				break
+			if len(next) != 0 {
+				responseMessages = append(responseMessages, next...)
+				continue
 			}
-			responseMessages = append(responseMessages, next...)
 		}
+		if route != nil &&
+			(result.StepResult.FinishReason == FinishReasonStop || result.StepResult.FinishReason == FinishReasonToolCalls) {
+			suggestion = newSuggestionSource(stepModel, streamCall, result.StepResult.Messages, route.Route)
+		}
+		break
 	}
 
 	// Finish agent stream
@@ -1165,6 +1178,9 @@ func (a *agent) run(ctx context.Context, opts AgentStreamCall, generate bool) (f
 		if err := opts.OnAgentFinish(agentResult); err != nil {
 			return agentResult, err
 		}
+	}
+	if suggestion != nil {
+		opts.OnSuggestionSource(suggestion)
 	}
 
 	return agentResult, nil

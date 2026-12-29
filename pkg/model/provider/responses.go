@@ -946,7 +946,7 @@ func (o responsesLanguageModel) Generate(ctx context.Context, call yuzu.Call) (*
 	}
 
 	var content []yuzu.Content
-	hasFunctionCall := false
+	var hasFunctionCall, hasRefusal bool
 	var pendingFunctionCalls []yuzu.ToolCallContent
 
 	for _, outputItem := range response.Output {
@@ -956,6 +956,7 @@ func (o responsesLanguageModel) Generate(ctx context.Context, call yuzu.Call) (*
 				if contentPart.Type == "output_text" || contentPart.Type == "refusal" {
 					text := contentPart.Text
 					if contentPart.Type == "refusal" {
+						hasRefusal = true
 						text = contentPart.Refusal
 					}
 					content = append(content, yuzu.TextContent{
@@ -1051,6 +1052,10 @@ func (o responsesLanguageModel) Generate(ctx context.Context, call yuzu.Call) (*
 		for _, tc := range pendingFunctionCalls {
 			content = append(content, tc)
 		}
+	}
+	if hasRefusal && yuzu.IsSuggestion(ctx) {
+		content = nil
+		finishReason = yuzu.FinishReasonContentFilter
 	}
 
 	metadata := responsesProviderMetadata(response.ID)
@@ -1324,7 +1329,6 @@ func (o responsesLanguageModel) Stream(ctx context.Context, call yuzu.Call) (yuz
 							!yield(yuzu.StreamPart{Type: yuzu.StreamPartTypeToolCall, ID: tc.toolCallID, ToolCallName: tc.toolName, ToolCallInput: args}) {
 							return
 						}
-
 					}
 				}
 				finishReason = mapResponsesFinishReason(completed.IncompleteDetails.Reason, hasFunctionCall)

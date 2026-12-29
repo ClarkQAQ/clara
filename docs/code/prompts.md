@@ -62,6 +62,14 @@ When Code Mode resumes locally after a question or a checkpoint, the transcript 
 
 Each call carries the full prepared request. Stable placement allows a provider to reuse a prefix, with actual reuse determined by the endpoint. Pass structured paths and command parameters to the templates. For new hosts, see [window preparation](core.md#prepare-a-request). Existing hosts can use `prompt.System`, `prompt.Default`, `prompt.Context.Message` and stateless `Assemble`.
 
+### Next-message suggestions
+
+An eligible foreground turn can supply `AgentStreamCall.OnSuggestionSource` with its last successful model request and reply. `SuggestionSource.Predict` uses that snapshot once, after the host has saved the turn. It appends a synthetic user message inspired by [Codex's suggestion prompt](https://github.com/openai/codex/blob/e154f7b80789b742b162cf0e44de0bc021068a20/codex-rs/tui/assets/prompt_suggestion.txt). The model can return one line in the user's voice or decline to suggest anything. The predictor never receives unsent edits from the input box.
+
+For a prepared request A and reply B, prediction sends A + B + the instruction. The next ordinary request can reuse A + B and append the actual user input. The model, reasoning effort, tool definitions and existing cache key stay the same. Prediction sets `tool_choice` to `none` and bypasses the agent loop. The gateway pins it to the source candidate and keeps the foreground Codex WebSocket available for continuation. A failed prediction cannot switch the foreground route.
+
+The synthetic instruction and draft never enter the transcript, journal or context estimate. The host accounts for prediction usage separately. A reported zero cached tokens indicates a miss. An omitted count leaves reuse unknown.
+
 ## Context checkpoints
 
 1. The host reads `PrepareStepFunctionOptions.ContextState` and builds the next window. Queued input carries a captured snapshot. When the session consumes it, the session assigns the transcript boundary.

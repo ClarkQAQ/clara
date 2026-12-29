@@ -417,6 +417,10 @@ func (o languageModel) Generate(ctx context.Context, call yuzu.Call) (*yuzu.Resp
 			})
 		}
 	}
+	if choice.Message.Refusal != "" && yuzu.IsSuggestion(ctx) {
+		content = nil
+		mappedFinishReason = yuzu.FinishReasonContentFilter
+	}
 
 	return &yuzu.Response{
 		Content:          content,

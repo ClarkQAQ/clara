@@ -3,6 +3,8 @@ package core
 import (
 	"cmp"
 	"context"
+	"encoding/json"
+	"maps"
 	"slices"
 
 	"clara/pkg/model/schema"
@@ -31,25 +33,36 @@ func filterAgentTools(registered []AgentTool, active []string, disabled bool) []
 	return tools
 }
 
-func cloneSchema(input map[string]any) map[string]any {
+func cloneFields(input map[string]any) map[string]any {
+	if input == nil {
+		return nil
+	}
 	out := make(map[string]any, len(input))
 	for key, value := range input {
-		switch value := value.(type) {
-		case map[string]any:
-			out[key] = cloneSchema(value)
-		case []any:
-			items := slices.Clone(value)
-			for i, item := range items {
-				if node, ok := item.(map[string]any); ok {
-					items[i] = cloneSchema(node)
-				}
-			}
-			out[key] = items
-		default:
-			out[key] = value
-		}
+		out[key] = cloneField(value)
 	}
 	return out
+}
+
+func cloneField(value any) any {
+	switch v := value.(type) {
+	case map[string]any:
+		return cloneFields(v)
+	case map[string]string:
+		return maps.Clone(v)
+	case json.RawMessage:
+		return slices.Clone(v)
+	case []string:
+		return slices.Clone(v)
+	case []any:
+		items := slices.Clone(v)
+		for i, item := range items {
+			items[i] = cloneField(item)
+		}
+		return items
+	default:
+		return v
+	}
 }
 
 func toolDefinition(t AgentTool) ToolInfo {
@@ -58,7 +71,7 @@ func toolDefinition(t AgentTool) ToolInfo {
 	if input == nil {
 		input = map[string]any{"type": "object", "properties": info.Parameters, "required": info.Required}
 	}
-	input = cloneSchema(input)
+	input = cloneFields(input)
 	schema.Normalize(input)
 	return ToolInfo{Name: info.Name, Description: info.Description, InputSchema: input, OutputSchema: info.OutputSchema}
 }
