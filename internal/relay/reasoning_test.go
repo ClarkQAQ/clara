@@ -2,8 +2,14 @@ package relay
 
 import (
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"clara/internal/audit"
+	"clara/internal/testutil"
+	"clara/pkg/model"
 )
 
 func TestReasoningPreviewPhases(t *testing.T) {
@@ -176,5 +182,72 @@ func TestReasoningLimitsAndEmptyContent(t *testing.T) {
 	}
 	if reasoning.store("", 0, "text", true, true, nil) {
 		t.Fatal("accepted missing ID")
+	}
+}
+
+func TestAgentReplayAcrossResponsesCandidates(t *testing.T) {
+	ctx := t.Context()
+	s, ch := catalogCacheFixture(t)
+	if err := testutil.Account(ctx, s.DB, "fixture", "fixture@test.local"); err != nil {
+		t.Fatal(err)
+	}
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Model string
+			Input []json.RawMessage
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+			return
+		}
+		if len(body.Input) != 4 || !strings.Contains(string(body.Input[1]), `"type":"reasoning_text"`) ||
+			!strings.Contains(string(body.Input[1]), `"text":"original"`) || !strings.Contains(string(body.Input[1]), `"encrypted_content":"opaque"`) {
+			t.Errorf("lost reasoning on %s: %s", body.Model, body.Input)
+		}
+		if body.Model == "deepseek-primary" {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		writeResponsesFixture(w, "recovered")
+	}))
+	defer upstream.Close()
+	ch.Endpoint = upstream.URL
+	ch.Models = []string{"deepseek-primary", "deepseek-secondary"}
+	if _, err := s.PutChannel(ctx, audit.Actor{}, ch); err != nil {
+		t.Fatal(err)
+	}
+	_, err := s.PutModel(ctx, audit.Actor{}, Model{ID: "coding", InternalEnabled: true, Automatic: true,
+		Candidates: []Candidate{{ChannelID: ch.ID, Model: ch.Models[0]}, {ChannelID: ch.ID, Model: ch.Models[1]}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	lm, err := s.AgentModel(ctx, "fixture", "coding", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stream, err := lm.Stream(ctx, model.Call{Prompt: model.Prompt{
+		model.NewUserMessage("start"),
+		{Role: model.MessageRoleAssistant, Content: []model.MessagePart{
+			model.ReasoningPart{ItemID: "rs", Encrypted: new("opaque"), Text: "original"},
+			model.ToolCallPart{ToolCallID: "call", ToolName: "clock", Input: "{}"},
+		}},
+		{Role: model.MessageRoleTool, Content: []model.MessagePart{
+			model.ToolResultPart{ToolCallID: "call", Output: model.ToolResultOutputContentText{Text: "noon"}},
+		}},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var reply strings.Builder
+	for part := range stream {
+		if part.Error != nil {
+			t.Fatal(part.Error)
+		}
+		if part.Type == model.StreamPartTypeTextDelta {
+			reply.WriteString(part.Delta)
+		}
+	}
+	if reply.String() != "recovered" {
+		t.Fatalf("reply = %q", reply.String())
 	}
 }

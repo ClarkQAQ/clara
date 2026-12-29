@@ -61,7 +61,8 @@ supported_reasoning_levels = ["low", "high", "max"]
 ### Requests and retries
 
 - Set `wire_api` to `responses` or `completions`. Set `api_key` or override it with `CLARA_CODE_API_KEY`. Providers can also supply literal or environment-backed headers.
-- Set total request and stream idle deadlines independently. `request_max_retries` covers eligible connection and stream failures, including unexpected EOF, per model step. The default is three retries. Zero disables retries.
+- Set total request and stream idle deadlines independently. `request_max_retries` covers eligible connection and stream failures, including unexpected EOF, per model step. The default is three retries after 5, 10 and 20 seconds. A valid provider delay can override the wait. Zero disables retries.
+- For DeepSeek Responses models, Code sends the saved `reasoning_text` with the tool call even when it also has an encrypted reference. If an upstream explicitly asks for missing reasoning, Code retries the model step with the saved text and tool results. This uses the same retry budget and leaves completed tools untouched. A generic HTTP 400 does not trigger this recovery.
 - Add an API `id` when the catalog name differs from the upstream ID. Entries also support names, descriptions, priority, visibility, context and output budgets, modalities, reasoning, summaries, verbosity and parallel tool calls. With no modalities listed, Clara allows text and images.
 - For Responses, explicit effort applies to configured aliases too. Use `default_reasoning_summary = "none"` to omit `reasoning.summary`. The wire accepts `auto`, `concise` and `detailed`.
 

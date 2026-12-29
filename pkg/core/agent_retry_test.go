@@ -27,6 +27,23 @@ func streamParts(parts ...StreamPart) StreamResponse {
 	return slices.Values(parts)
 }
 
+func TestMissingReasoningUsesStepBackoff(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		start := time.Now()
+		var attempts []time.Duration
+		language := streamAttemptModel{open: func() (StreamResponse, error) {
+			attempts = append(attempts, time.Since(start))
+			return nil, &ProviderError{StatusCode: 400, Code: model.MissingReasoningCode}
+		}}
+		_, err := NewAgent(language, WithMaxRetries(3)).Stream(t.Context(), AgentStreamCall{Prompt: "continue"})
+		want := []time.Duration{0, 5 * time.Second, 15 * time.Second, 35 * time.Second}
+		var exhausted *RetryError
+		if !errors.As(err, &exhausted) || !slices.Equal(attempts, want) {
+			t.Fatalf("attempts %v, want %v, error %v", attempts, want, err)
+		}
+	})
+}
+
 func TestStreamRetriesFirstErrorChunkWithoutReset(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		cause := fmt.Errorf("upstream closed: %w", io.EOF)

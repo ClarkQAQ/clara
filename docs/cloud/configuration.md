@@ -60,6 +60,8 @@ A **channel** holds an upstream URL, protocols, credentials and available model 
 3. Under **Manage models**, add and order candidates. **Automatic failover** walks them in order from the active selection. **Manual selection** tries credentials only on the selected candidate. Enable **Available in the app**, **Available via API** or both.
 4. Test in chat and inspect **Request logs**. The gateway passes through matching protocols and converts others with [the relay](../../pkg/model/relay). Responses supports compaction and WebSockets. Cached continuation state belongs to the account. Resend context if the cache is lost.
 
+For DeepSeek aliases and upstream model IDs, Cloud and connected Code clients replay the saved reasoning alongside tool calls. The relay maps inline Responses `reasoning_text` to Chat Completions `reasoning_content`. If a provider explicitly rejects missing reasoning before output starts, the gateway can try the next eligible route. If the final route reports the same error, the gateway returns `missing_reasoning` and forwards that route's retry timing headers.
+
 Removing a channel removes all of its candidates. Removing a model ID or credential removes candidates tied to that ID or explicit credential. Candidates using **All enabled credentials** survive a single credential removal. If the selected candidate disappears, the first remaining one takes over. A model with none keeps its pricing and loses both access switches.
 
 ### Codex OAuth channels

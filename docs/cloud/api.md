@@ -229,6 +229,8 @@ To add a host, set `create_only` to true in `PutDevice` or `AdminPutDevice`. An 
 
 `GET /api/desktop/models` returns the [catalog](../../pkg/appwire/cloud.go) available to this account in the WebUI. The first available alias is `default_alias`, or an empty string when `models` is empty. Each model exposes `alias`, `display_name`, `context_window`, `max_output_tokens`, `modalities` and `reasoning_levels` (each with `level` and `display_name`). The two token counts use zero for an unspecified limit. The `compaction` object supplies the effective `reserve_tokens`, `background_tokens` and `keep_recent_tokens` for each model. Explicit [Code settings](../code/configuration.md#context-window-and-compaction) override these values locally. Channel credentials, upstream model IDs and routing configuration stay on the server.
 
+The optional catalog flag `replay_reasoning: true` tells Code to include the original reasoning in tool continuations for DeepSeek aliases. Send a `reasoning` item before the tool call with `content` parts of type `reasoning_text`. Keep the item ID and encrypted reference when available.
+
 `POST /api/desktop/responses` accepts a Responses request with the alias in `model`. Omit `reasoning.effort` for the default behavior. An explicit effort, including `none`, must match an advertised level. Each request checks the current in-app permissions, subscription, input modalities and effort. The Cloud relay handles upstream selection, Responses or Chat Completions conversion, output token limits, credit checks, billing and request logging. Set `stream` to `true` for server-sent events. A disconnected stream may contain partial output. The relay does not replay a request after committing output. In `--demo` mode the `demo` alias returns a deterministic reply without contacting an upstream.
 
 The relay buffers JSON to validate and convert each request. Its existing 32 MiB (33,554,432 bytes) per-body limit applies at ingress and to the serialized request entering upstream processing, including expanded or converted input. A body at the limit is accepted at that stage. An oversized body fails with HTTP 413 and `request_too_large` without truncation.
@@ -238,6 +240,7 @@ The relay buffers JSON to validate and convert each request. Its existing 32 MiB
 | 401 `login_required` | Sign in again. Upstream authentication errors leave the desktop session valid. |
 | 404 `model_not_found` | The alias is unavailable to this account. |
 | 400 `unsupported_reasoning_effort` or `unsupported_modality` | Choose advertised capabilities. |
+| 400 `missing_reasoning` | The upstream requires the reasoning for a previous tool call. Retry the model request with its saved reasoning and tool results. |
 | 402 `insufficient_credit` | Quota and balance are exhausted. |
 
 ### Desktop connections
