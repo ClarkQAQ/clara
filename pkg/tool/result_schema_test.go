@@ -1,6 +1,8 @@
 package tool_test
 
 import (
+	"clara/pkg/tool/internal/tooltest"
+
 	"context"
 	"encoding/json"
 	"strings"
@@ -32,10 +34,10 @@ func TestFuncExplicitSchemaOverridesInferredMap(t *testing.T) {
 		func(context.Context, map[string]json.RawMessage) (tool.Result, error) {
 			return tool.TextResult("ok"), nil
 		})
-	if result := callTool(t, item, map[string]int{"count": 1}); result.Content != "ok" {
+	if result := tooltest.Call(t, item, map[string]int{"count": 1}); result.Content != "ok" {
 		t.Fatalf("schema override: %+v", result)
 	}
-	if result := callTool(t, item, map[string]int{"extra": 1}); !result.IsError || !strings.Contains(result.Content, "Allowed fields: count") {
+	if result := tooltest.Call(t, item, map[string]int{"extra": 1}); !result.IsError || !strings.Contains(result.Content, "Allowed fields: count") {
 		t.Fatalf("expected actionable error: %+v", result)
 	}
 }

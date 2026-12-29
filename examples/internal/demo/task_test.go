@@ -12,7 +12,9 @@ import (
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 	"clara/pkg/tool"
+	"clara/pkg/tool/files"
 	"clara/pkg/tool/fs/memory"
+	"clara/pkg/tool/subagent"
 	"clara/pkg/util/errs"
 )
 
@@ -30,12 +32,12 @@ const review = await tools.clara__subagent__spawn({
 })
 return review.result.answer`)
 	config.Model = Model{Reply: func(ctx context.Context, call model.Call) (model.Response, error) {
-		if len(call.Tools) != 1 || call.Tools[0].GetName() != "reply" {
+		if len(call.Tools) != 0 {
 			return delegate(ctx, call)
 		}
 		var policy strings.Builder
 		for _, message := range call.Prompt {
-			if message.Role == model.MessageRoleDeveloper {
+			if message.Role == model.MessageRoleDeveloper || message.Role == model.MessageRoleUser {
 				for _, part := range message.Content {
 					if text, ok := model.AsMessagePart[model.TextPart](part); ok {
 						policy.WriteString(text.Text)
@@ -44,10 +46,10 @@ return review.result.answer`)
 			}
 		}
 		if len(call.ScriptTools) != 0 || strings.Contains(policy.String(), "<codemode>") ||
-			strings.Contains(policy.String(), "# Command workflow") || !strings.Contains(policy.String(), "# Structured result") {
+			strings.Contains(policy.String(), "# Command workflow") || !strings.Contains(policy.String(), "Return only a JSON object matching this schema") {
 			return model.Response{}, errors.New("reply-only policy does not match the granted tools")
 		}
-		return ToolThenText("reply", `{"answer":"checked"}`)(ctx, call)
+		return Text(`{"answer":"checked"}`), nil
 	}}
 	chat, err := host.Open(ctx, config, "")
 	if err != nil {
@@ -68,9 +70,9 @@ func TestTaskScopeClampsToolsAndVisibility(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 	storage := memory.New()
-	write := tool.NewFiles(storage).Write()
-	manager := tool.NewTaskManager(func(context.Context, tool.TaskSpec, *tool.TaskScope) (tool.TaskSetup, error) {
-		return tool.TaskSetup{
+	write := files.New(storage).Write()
+	manager := subagent.NewManager(func(context.Context, subagent.Spec, *subagent.Scope) (subagent.Setup, error) {
+		return subagent.Setup{
 			Model:            Model{Reply: ToolThenText("write", `{"path":"escaped","content":"data"}`)},
 			Tools:            []tool.Tool{write},
 			DynamicToolNames: []string{"write"},
@@ -79,8 +81,8 @@ func TestTaskScopeClampsToolsAndVisibility(t *testing.T) {
 			},
 		}, nil
 	}, 4, 3)
-	scope := manager.Scope(ctx, "main", tool.ScopeOptions{AllowedTools: []string{"read"}})
-	other := manager.Scope(ctx, "other", tool.ScopeOptions{})
+	scope := manager.Scope(ctx, "main", subagent.ScopeOptions{AllowedTools: []string{"read"}})
+	other := manager.Scope(ctx, "other", subagent.ScopeOptions{})
 	t.Cleanup(func() {
 		if err := scope.Close(context.Background()); err != nil {
 			t.Error(err)
@@ -89,7 +91,7 @@ func TestTaskScopeClampsToolsAndVisibility(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	task, err := scope.Spawn(ctx, tool.TaskSpec{Name: "check", Role: "reviewer", Message: "Try a write."})
+	task, err := scope.Spawn(ctx, subagent.Spec{Name: "check", Role: "reviewer", Message: "Try a write."})
 	if err != nil {
 		t.Fatal(err)
 	}

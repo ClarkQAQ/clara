@@ -15,7 +15,7 @@ func TestLegacyToolGroupChoicesDoNotRestrictCatalog(t *testing.T) {
 				return [entry.group, entry.direct, terminal.group, terminal.direct,
 					(await api()).includes("clara__terminal"), await tools.clara__terminal__open({})]
 			`)}}
-			engine := NewAgent(language, WithTools(scriptProbe("clara__terminal__open"), scriptProbe("read"), scriptProbe("message_search")))
+			engine := NewAgent(language, WithTools(scriptProbe("clara__terminal__open"), scriptProbe("read"), scriptProbe("clara__context__list")))
 			ctx := t.Context()
 			var call AgentStreamCall
 			if err := json.Unmarshal(legacy, &call); err != nil {
@@ -47,7 +47,7 @@ func TestLegacyToolGroupChoicesDoNotRestrictCatalog(t *testing.T) {
 			}
 			for _, request := range language.calls {
 				assertToolNames(t, request.Tools, "codemode", "handoff", "read")
-				assertToolNames(t, request.ScriptTools, "clara__terminal__open", "message_search", "read")
+				assertToolNames(t, request.ScriptTools, "clara__context__list", "clara__terminal__open", "read")
 			}
 			scriptResult(t, language.calls[1].Prompt, `["coding",true,"terminal",false,true,"probe"]`)
 		})

@@ -17,8 +17,8 @@ import (
 	"time"
 
 	clarafs "clara/pkg/tool/fs"
-	"clara/pkg/tool/internal/sshclient"
 	"clara/pkg/util/errs"
+	"clara/pkg/util/sshclient"
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
 )
@@ -36,6 +36,7 @@ type Config struct {
 	AllowInsecureHostKey bool
 	Root                 string
 	Timeout              time.Duration
+	TransferIdle         time.Duration
 	// DialContext opens the transport for the configured address. Nil dials TCP directly.
 	// The filesystem closes the returned connection.
 	DialContext func(context.Context, string, string) (net.Conn, error)
@@ -43,6 +44,7 @@ type Config struct {
 
 // FS maps logical paths below a remote SFTP root.
 type FS struct {
+	idle      time.Duration
 	ssh       *ssh.Client
 	client    *sftp.Client
 	root      string
@@ -64,19 +66,22 @@ func Dial(ctx context.Context, config Config) (*FS, error) {
 		}
 		config.HostKeyCallback = ssh.InsecureIgnoreHostKey()
 	}
-	auth, err := authMethods(config)
+	auth, err := sshclient.AuthMethods(config.PrivateKey, config.Password)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("parse SSH private key: %w", err)
 	}
-	timeout := config.Timeout
-	if timeout <= 0 {
-		timeout = 15 * time.Second
+	if len(auth) == 0 {
+		return nil, errs.New(errs.CodeUnauthorized, "SFTP requires a password or private key")
 	}
 	sshConfig := &ssh.ClientConfig{
-		User: config.User, Auth: auth, HostKeyCallback: config.HostKeyCallback, Timeout: timeout,
+		User: config.User, Auth: auth, HostKeyCallback: config.HostKeyCallback, Timeout: config.Timeout,
 	}
 	return sshclient.Open(ctx, config.Address, config.DialContext, sshConfig, func(client *ssh.Client) (*FS, error) {
-		return openFS(client, config.Root)
+		fs, err := openFS(client, config.Root)
+		if err == nil {
+			fs.idle = config.TransferIdle
+		}
+		return fs, err
 	})
 }
 
@@ -96,24 +101,6 @@ func openFS(sshClient *ssh.Client, root string) (*FS, error) {
 		return nil, err
 	}
 	return &FS{ssh: sshClient, client: client, root: path.Clean(resolved)}, nil
-}
-
-func authMethods(config Config) ([]ssh.AuthMethod, error) {
-	var methods []ssh.AuthMethod
-	if len(config.PrivateKey) > 0 {
-		signer, err := ssh.ParsePrivateKey(config.PrivateKey)
-		if err != nil {
-			return nil, fmt.Errorf("parse SSH private key: %w", err)
-		}
-		methods = append(methods, ssh.PublicKeys(signer))
-	}
-	if config.Password != "" {
-		methods = append(methods, ssh.Password(config.Password))
-	}
-	if len(methods) == 0 {
-		return nil, errs.New(errs.CodeUnauthorized, "SFTP requires a password or private key")
-	}
-	return methods, nil
 }
 
 // Close closes the SFTP and SSH clients.
@@ -232,7 +219,7 @@ func (s *FS) Open(ctx context.Context, value clarafs.Path) (io.ReadCloser, error
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return file, nil
+	return s.transfer(ctx, file), nil
 }
 
 func (s *FS) ReadFile(ctx context.Context, value clarafs.Path, max int64) ([]byte, error) {
@@ -252,7 +239,11 @@ func (s *FS) ReadAt(ctx context.Context, value clarafs.Path, offset, limit int64
 		return nil, mapError(err)
 	}
 	defer file.Close()
-	return io.ReadAll(io.NewSectionReader(file, offset, limit))
+	r := s.transfer(ctx, file)
+	if _, err := r.Seek(offset, io.SeekStart); err != nil {
+		return nil, err
+	}
+	return io.ReadAll(io.LimitReader(r, limit))
 }
 
 func (s *FS) WriteFile(ctx context.Context, value clarafs.Path, data []byte, options clarafs.WriteOptions) (clarafs.Entry, error) {
@@ -285,7 +276,7 @@ func (s *FS) WriteStream(ctx context.Context, value clarafs.Path, reader io.Read
 	if err != nil {
 		return clarafs.Entry{}, mapError(err)
 	}
-	_, writeErr := io.Copy(file, reader)
+	writeErr := s.transfer(ctx, file).copy(reader)
 	mode := options.Mode
 	if mode == 0 {
 		mode = 0o644

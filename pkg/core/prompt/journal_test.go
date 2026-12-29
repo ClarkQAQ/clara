@@ -29,9 +29,9 @@ func restored(t *testing.T, window prompt.Window) prompt.Window {
 
 func TestJournalPinsInputsAndReusesModeWorkflows(t *testing.T) {
 	history := []model.Message{submission("first")}
-	config := prompt.Config{Mode: prompt.Plan, Tools: []core.AgentTool{namedTool("read"), namedTool("request_user_input")}}
+	config := prompt.Config{Mode: prompt.Plan, Tools: []core.AgentTool{namedTool("read"), namedTool("clara__question__ask")}}
 	skills := prompt.Fragment{Kind: "skills", Source: "private", Role: model.MessageRoleUser, Text: "initial skills"}
-	rules := prompt.Fragment{Kind: "skills", Source: "prompt", Role: model.MessageRoleDeveloper, Text: "skill policy"}
+	rules := prompt.Fragment{Kind: "skills", Source: "fixture policy", Role: model.MessageRoleDeveloper, Text: "skill policy"}
 	current := append(prompt.Policy(config), skills, rules)
 	first, w, err := (prompt.Window{}).PrepareWithBase(history, current, "core")
 	if err != nil {
@@ -125,7 +125,7 @@ func TestWindowMigrationCutAndRemap(t *testing.T) {
 	legacy := restored(t, w)
 	f.Text = "recent"
 	_, w, err = legacy.Prepare(history[:2], []prompt.Fragment{f})
-	if err != nil || w.Version != 2 {
+	if err != nil || w.Version != 3 {
 		t.Fatal("upgrade", err)
 	}
 	f.Text = "future"
@@ -299,7 +299,7 @@ func TestWindowKeepsAllChangesAcrossLongSessions(t *testing.T) {
 }
 
 func BenchmarkWindowModeSwitch(b *testing.B) {
-	config := prompt.Config{Tools: []core.AgentTool{namedTool("read"), namedTool("request_user_input"), namedTool("edit")}}
+	config := prompt.Config{Tools: []core.AgentTool{namedTool("read"), namedTool("clara__question__ask"), namedTool("edit")}}
 	base := prompt.Default("base")
 	var w prompt.Window
 	var history []model.Message
@@ -399,6 +399,75 @@ func TestAddingToolsPreservesToolFreeContext(t *testing.T) {
 	next, _, err := restored(t, w).Prepare(history, current)
 	if err != nil || !strings.HasPrefix(windowText(next), windowText(first)) || !strings.Contains(windowText(next), "<codemode>") {
 		t.Fatalf("enabling tools rewrote the direct-only step: %v", err)
+	}
+}
+
+func TestToolCatalogUpgradeRetainsHistoryAndUserRules(t *testing.T) {
+	rule := prompt.Fragment{Role: model.MessageRoleUser, Source: "AGENTS.md", Kind: "workspace_instructions", Text: "Document the tools.read_skill fixture."}
+	old := []prompt.Fragment{
+		{Role: model.MessageRoleDeveloper, Source: "prompt", Lifecycle: "window", Kind: "reply", Text: "Call reply with the object required by its schema."},
+		{Role: model.MessageRoleDeveloper, Source: "prompt", Lifecycle: "window", Kind: "skills", Text: "Use tools.read_skill."},
+		{Role: model.MessageRoleDeveloper, Source: "prompt", Lifecycle: "window", Kind: "mode_workflow", Scope: "questions", Text: "Use tools.request_user_input."},
+		{Role: model.MessageRoleDeveloper, Source: "clara-cloud", Lifecycle: "window", Kind: "agent_role", Text: "Use tools.pdf_read."},
+		{Role: model.MessageRoleDeveloper, Source: "prompt", Lifecycle: "input", Kind: "collaboration_mode", Text: "Current mode: plan."},
+		rule,
+	}
+	history := []model.Message{
+		submission("Inspect the archive."),
+		{Role: model.MessageRoleAssistant, Content: []model.MessagePart{model.ToolCallPart{ToolCallID: "one", ToolName: "reply", Input: "{}"}}},
+		{Role: model.MessageRoleTool, Content: []model.MessagePart{model.ToolResultPart{ToolCallID: "one", Output: model.ToolResultOutputContentText{Text: "ok"}}}},
+	}
+	_, previous, err := (prompt.Window{}).Prepare(history, old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	previous.Version = 2
+	inputs := []prompt.InputSnapshot{{At: len(history), Fragments: old}}
+	current := append(prompt.Policy(prompt.Config{Mode: prompt.Execute, Tools: []core.AgentTool{namedTool("read")}}), rule)
+	messages, next, err := restored(t, previous).PrepareInputs(history, current, "", inputs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := windowText(messages)
+	for _, obsolete := range []string{"Call reply", "Use tools.read_skill", "tools.request_user_input", "tools.pdf_read"} {
+		if strings.Contains(text, obsolete) {
+			t.Errorf("replayed removed guidance %q", obsolete)
+		}
+	}
+	for _, keep := range []string{rule.Text, "Current mode: plan.", "Current mode: execute.", "SKILL.md"} {
+		if !strings.Contains(text, keep) {
+			t.Errorf("missing %q", keep)
+		}
+	}
+	start := slices.IndexFunc(messages, func(m model.Message) bool { return reflect.DeepEqual(m, history[0]) })
+	if start < 0 || len(messages)-start < len(history) || !reflect.DeepEqual(messages[start:start+len(history)], history) {
+		t.Fatal("historical tool exchange changed")
+	}
+	again, _, err := restored(t, next).Prepare(history, current)
+	if err != nil || !reflect.DeepEqual(messages, again) {
+		t.Fatalf("tool catalog upgrade changed on replay: %v", err)
+	}
+}
+
+func TestFoldNoticeProjectsOnlyHostGuidance(t *testing.T) {
+	for _, notice := range []string{
+		"Earlier exchanges were folded. Use message_search to retrieve their text when needed.",
+		"Earlier messages were folded out of context. Use message_search with scope=current to retrieve original messages and their neighbours.",
+	} {
+		history := []model.Message{model.NewUserMessage(notice), submission(notice)}
+		history[0].Metadata = &model.MessageMetadata{Kind: "handoff"}
+		messages, window, err := (prompt.Window{}).Prepare(history, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		prefix, err := window.Prefix(history)
+		if err != nil || !reflect.DeepEqual(messages, prefix) || !window.Matches(history) {
+			t.Fatal("inconsistent projection or changed transcript", err)
+		}
+		if !strings.Contains(windowText(messages[:1]), "clara__context__list") || !reflect.DeepEqual(messages[1], history[1]) ||
+			strings.Count(windowText(history), notice) != 2 {
+			t.Fatal("fold notice leaked into user text")
+		}
 	}
 }
 

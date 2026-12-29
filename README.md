@@ -104,7 +104,7 @@
     <td width="50%" valign="middle">
       <h3>Build and test a feature</h3>
       <p>Ask Clara to add a Skip Intro button to her own demo. Approve the plan, follow the edits and test run, then review the diff before you commit.</p>
-      <p><a href="docs/code/usage.md#agent-and-plan-modes">Plan mode</a> · <a href="docs/code/usage.md#files-and-git">Review changes →</a></p>
+      <p><a href="docs/code/usage.md#agent-and-plan-modes">Plan mode</a> · <a href="docs/code/usage.md#files">Working with files →</a></p>
     </td>
     <td width="50%" valign="middle">
       <a href="docs/code/images/skip-intro.png"><img src="docs/code/images/skip-intro.png" width="100%" alt="Clara Code implements Skip Intro and runs three passing playback tests"></a>
@@ -168,7 +168,7 @@ Try it from your phone while the device is connected. Mention the computer in Cl
 ## Documentation and community
 
 - [Cloud guides](docs/cloud/README.md) · [Code guides](docs/code/README.md) · [Upgrade Cloud](docs/cloud/upgrades.md)
-- [HTTP and Connect APIs](docs/cloud/api.md) · [Shared Go packages](docs/code/core.md)
+- [HTTP and Connect APIs](docs/cloud/api.md) · [Shared Go packages](docs/code/core.md) · [Tool packages](docs/code/core.md#tool-packages)
 - [Contribute](CONTRIBUTING.md) · [Report an issue](https://github.com/ClarkQAQ/clara/issues) · [Report a vulnerability](SECURITY.md) · [Changelog](CHANGELOG.md)
 
 ## License

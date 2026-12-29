@@ -4,6 +4,7 @@ package host
 import (
 	"cmp"
 	"context"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -13,15 +14,21 @@ import (
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	modelapi "clara/pkg/model"
-	"clara/pkg/tool"
+	filestool "clara/pkg/tool/files"
 	"clara/pkg/tool/fs"
+	goaltool "clara/pkg/tool/goal"
+	plantool "clara/pkg/tool/plan"
+	"clara/pkg/tool/question"
+	"clara/pkg/tool/run"
+	"clara/pkg/tool/shell"
+	"clara/pkg/tool/subagent"
 )
 
 type Config struct {
 	Model        modelapi.LanguageModel
 	SelectModel  func(context.Context, string) (modelapi.LanguageModel, error)
 	FS           fs.FS
-	Runner       tool.Runner
+	Runner       shell.Runner
 	Workspace    string
 	Store        core.Store
 	Questions    bool
@@ -46,14 +53,14 @@ func CompactionFlags(flags *flag.FlagSet) *prompt.Compactor {
 
 type Conversation struct {
 	Session   *core.Session
-	Goal      *tool.Goal
+	Goal      *goaltool.Goal
 	config    Config
 	questions questionQueue
 	storage   fs.FS
 	items     []core.AgentTool
-	plan      *tool.MemoryPlan
-	runtime   tool.Runtime
-	commands  *tool.Commands
+	plan      *plantool.Memory
+	runtime   run.Runtime
+	commands  *shell.Commands
 	cancel    context.CancelFunc
 }
 
@@ -70,34 +77,33 @@ func Open(ctx context.Context, config Config, id string) (*Conversation, error) 
 		}
 	}
 	lifetime, cancel := context.WithCancel(context.WithoutCancel(ctx))
-	host := &Conversation{config: config, storage: config.FS, Goal: &tool.Goal{}, plan: &tool.MemoryPlan{}, cancel: cancel}
-	files := tool.NewFiles(config.FS)
+	host := &Conversation{config: config, storage: config.FS, Goal: &goaltool.Goal{}, plan: &plantool.Memory{}, cancel: cancel}
+	files := filestool.New(config.FS)
 	host.items = append(files.All(),
-		tool.NewDocuments(config.FS).Read(), tool.NewDocuments(config.FS).Create(),
-		tool.UpdatePlan(host.plan), tool.GetPlan(host.plan), host.Goal.Get(), host.Goal.Update())
+		plantool.UpdateTool(host.plan), plantool.Get(host.plan))
 	if config.Runner != nil {
-		host.commands = tool.NewCommands(config.Runner)
+		host.commands = shell.NewCommands(config.Runner)
 		host.commands.Context = lifetime
 		host.items = append(host.items, host.commands.Shell())
 	}
 	if config.Questions {
-		host.items = append(host.items, tool.QuestionTools()...)
+		host.items = append(host.items, question.Tools()...)
 	}
 	host.items = append(host.items, config.ExtraTools...)
-	manager := tool.NewTaskManager(host.buildTask, 4, 3)
-	allowed := append(slices.Clone(host.items), tool.SubagentTools(nil, false)...)
+	manager := subagent.NewManager(host.buildTask, 4, 3)
+	allowed := append(slices.Clone(host.items), subagent.Tools(nil, false)...)
 	names := make([]string, 0, len(allowed))
 	for _, item := range allowed {
 		names = append(names, item.Info().Name)
 	}
-	host.runtime.Tasks = manager.Scope(lifetime, "", tool.ScopeOptions{
+	host.runtime.Tasks = manager.Scope(lifetime, "", subagent.ScopeOptions{
 		AllowedTools: names, Authorize: config.Authorize,
 		History: func() []modelapi.Message { return host.Session.Messages() },
-		Publish: func(ctx context.Context, info tool.TaskInfo) error {
+		Publish: func(ctx context.Context, info subagent.Info) error {
 			return host.Session.Emit(ctx, "task.updated", info)
 		},
 	})
-	host.items = append(host.items, tool.SubagentTools(host.runtime.Tasks, true)...)
+	host.items = append(host.items, subagent.Tools(host.runtime.Tasks, true)...)
 	engine := core.NewAgent(config.Model, core.WithTools(host.items...))
 	var err error
 	if id == "" {
@@ -138,7 +144,7 @@ func (h *Conversation) Call(mode prompt.Mode) core.AgentStreamCall {
 	h.runtime.Bind(&call)
 	if mode == prompt.Plan {
 		call.AuthorizeTool = func(ctx context.Context, info modelapi.ToolInfo, toolCall modelapi.ToolCall) error {
-			if err := tool.PlanExploration(ctx, info, toolCall); err != nil {
+			if err := plantool.Exploration(ctx, info, toolCall); err != nil {
 				return err
 			}
 			if h.config.Authorize != nil {
@@ -159,7 +165,7 @@ func (h *Conversation) Call(mode prompt.Mode) core.AgentStreamCall {
 			return nil
 		}
 		switch item.ToolName {
-		case "update_plan":
+		case "clara__plan__update":
 			state, err := h.plan.GetPlan(context.Background())
 			if err != nil {
 				return err
@@ -172,7 +178,7 @@ func (h *Conversation) Call(mode prompt.Mode) core.AgentStreamCall {
 		}
 	}
 	if h.config.Questions {
-		tool.BindQuestions(&call)
+		question.Bind(&call)
 		call.OnStepFinish = h.postQuestions
 	}
 	return call
@@ -193,7 +199,10 @@ func (h *Conversation) Close(ctx context.Context) error {
 	return err
 }
 
-func (h *Conversation) prepare(inputMode prompt.Mode, role string, registered []core.AgentTool, plan *tool.MemoryPlan, goal *tool.Goal, scope *tool.TaskScope) core.PrepareStepFunction {
+//go:embed goal.md
+var goalInstructions string
+
+func (h *Conversation) prepare(inputMode prompt.Mode, role string, registered []core.AgentTool, plan *plantool.Memory, goal *goaltool.Goal, scope *subagent.Scope) core.PrepareStepFunction {
 	base := prompt.Base(prompt.Config{Role: role, Subagent: role != ""})
 	var background prompt.BackgroundSummary
 	return func(ctx context.Context, step core.PrepareStepFunctionOptions) (context.Context, core.PrepareStepResult, error) {
@@ -203,11 +212,13 @@ func (h *Conversation) prepare(inputMode prompt.Mode, role string, registered []
 		}
 		mode := inputMode
 		if role == "" {
-			ctx = tool.WithPlanMode(ctx, mode == prompt.Plan)
-		} else if tool.InPlanMode(ctx) {
+			ctx = plantool.WithMode(ctx, mode == prompt.Plan)
+		} else if plantool.InMode(ctx) {
 			mode = prompt.Plan
-		} else {
-			items = slices.DeleteFunc(items, func(item core.AgentTool) bool { return item.Info().Effect == tool.EffectExecute })
+		}
+		activeGoal := goal != nil && mode == prompt.Execute && goal.State().Status == goaltool.Active
+		if activeGoal {
+			items = append(items, goal.Get(), goal.Update())
 		}
 		items = scope.PromptTools(items)
 		config := prompt.Config{Mode: mode, Tools: items, Role: role, Subagent: role != ""}
@@ -245,7 +256,7 @@ func (h *Conversation) prepare(inputMode prompt.Mode, role string, registered []
 			if err != nil {
 				return ctx, core.PrepareStepResult{}, err
 			}
-			tasks = slices.DeleteFunc(tasks, func(task tool.TaskInfo) bool { return task.Archived })
+			tasks = slices.DeleteFunc(tasks, func(task subagent.Info) bool { return task.Archived })
 			for i := range tasks {
 				tasks[i].Result, tasks[i].Structured = "", nil
 			}
@@ -253,7 +264,11 @@ func (h *Conversation) prepare(inputMode prompt.Mode, role string, registered []
 				state.Tasks = asJSON(tasks)
 			}
 		}
-		fragments := append(prompt.Policy(config), state.Fragments()...)
+		fragments := prompt.Policy(config)
+		if activeGoal {
+			fragments = append(fragments, prompt.Fragment{Kind: "goal_workflow", Source: "example", Lifecycle: "step", Role: modelapi.MessageRoleDeveloper, Text: goalInstructions})
+		}
+		fragments = append(fragments, state.Fragments()...)
 		if role == "" {
 			fragments = h.runtime.PrepareStep(fragments, step.Messages, window.Snapshot, step.RecoverContext)
 		}
@@ -273,48 +288,41 @@ func (h *Conversation) prepare(inputMode prompt.Mode, role string, registered []
 	}
 }
 
-func (h *Conversation) buildTask(ctx context.Context, spec tool.TaskSpec, scope *tool.TaskScope) (tool.TaskSetup, error) {
+func (h *Conversation) buildTask(ctx context.Context, spec subagent.Spec, scope *subagent.Scope) (subagent.Setup, error) {
 	model := h.config.Model
 	if spec.Model != "" {
 		if h.config.SelectModel == nil {
-			return tool.TaskSetup{}, errors.New("host did not configure model selection")
+			return subagent.Setup{}, errors.New("host did not configure model selection")
 		}
 		var err error
 		model, err = h.config.SelectModel(ctx, spec.Model)
 		if err != nil {
-			return tool.TaskSetup{}, err
+			return subagent.Setup{}, err
 		}
 	}
-	files := tool.NewFiles(h.storage)
-	plan := &tool.MemoryPlan{}
-	items := []core.AgentTool{files.List(), files.Read(), files.Stat(), files.Grep(), files.Glob(), files.Instructions()}
+	files := filestool.New(h.storage)
+	plan := &plantool.Memory{}
+	items := []core.AgentTool{files.Read()}
 	role := strings.ToLower(spec.Role)
 	switch role {
 	case "explorer", "reviewer", "image":
 		items = append(items, files.View())
 	case "search":
 		for _, item := range h.config.ExtraTools {
-			if name := item.Info().Name; name == "web_search" || name == "web_fetch" {
+			if name := item.Info().Name; name == "clara__web__search" || name == "clara__web__fetch" {
 				items = append(items, item)
 			}
 		}
 	case "general":
-		items = append(files.All(), tool.GetPlan(plan), tool.UpdatePlan(plan))
+		items = append(files.All(), plantool.Get(plan), plantool.UpdateTool(plan))
 	default:
-		return tool.TaskSetup{}, errors.New("unknown role. Use general, explorer, reviewer, search or image")
+		return subagent.Setup{}, errors.New("unknown role. Use general, explorer, reviewer, search or image")
 	}
-	items = append(items, tool.SubagentTools(scope, false)...)
-	var authorize core.ToolAuthorizer
-	if h.commands != nil {
+	items = append(items, subagent.Tools(scope, false)...)
+	if h.commands != nil && (role == "explorer" || role == "reviewer" || role == "general") {
 		items = append(items, h.commands.Shell())
-		authorize = func(ctx context.Context, info modelapi.ToolInfo, _ modelapi.ToolCall) error {
-			if info.Effect == tool.EffectExecute && !tool.InPlanMode(ctx) {
-				return errors.New("this role can run commands only during planning")
-			}
-			return nil
-		}
 	}
-	return tool.TaskSetup{Model: model, Provider: model.Provider(), ModelName: model.Model(), Tools: items, Authorize: authorize,
+	return subagent.Setup{Model: model, Provider: model.Provider(), ModelName: model.Model(), Tools: items,
 		PrepareStep: h.prepare(prompt.Execute, role, items, plan, nil, scope)}, nil
 }
 

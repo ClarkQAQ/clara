@@ -24,7 +24,7 @@ Clara is a personal AI agent. Talk through your day with her, turn a conversatio
 | Select a model or change reasoning | [Runtime modes](cloud/usage.md#runtime-modes) | [Model selection](code/usage.md#model-and-reasoning-selection) |
 | Connect tools | [Tool channels](cloud/configuration.md#tool-channels) | [MCP servers](code/configuration.md#mcp-servers) |
 
-For browser workflows, see [page sharing](cloud/usage.md#sharing-and-document-collaboration), [dictation and documents](cloud/usage.md#search-speech-and-documents) and [automations](cloud/usage.md#automations). For the terminal, see [commands and shortcuts](code/usage.md#commands-and-shortcuts), [Git](code/usage.md#files-and-git) and [background commands](code/usage.md#background-commands).
+For browser workflows, see [page sharing](cloud/usage.md#sharing-and-document-collaboration), [dictation and documents](cloud/usage.md#search-speech-and-documents) and [automations](cloud/usage.md#automations). For the terminal, see [commands and shortcuts](code/usage.md#commands-and-shortcuts), [file operations](code/usage.md#files) and [background commands](code/usage.md#background-commands).
 
 ## Operate Cloud
 

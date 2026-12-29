@@ -18,7 +18,7 @@ import (
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
-	"clara/pkg/tool"
+	"clara/pkg/tool/question"
 )
 
 func main() {
@@ -199,7 +199,7 @@ func display(ctx context.Context, conversation *core.Session, finished chan stri
 				fmt.Print(part.Delta)
 			}
 		case "input.answered":
-			var replies tool.QuestionReplies
+			var replies question.Replies
 			if json.Unmarshal(event.Data, &replies) == nil {
 				fmt.Println(replies.Display())
 			}

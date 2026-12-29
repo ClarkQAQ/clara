@@ -109,13 +109,13 @@ func TestCodeModeQuestionContinuesAfterReopen(t *testing.T) {
 		writes.Add(1)
 		return model.NewTextResponse("written"), nil
 	})
-	question := model.NewAgentTool("request_user_input", "test", func(context.Context, struct{}, ToolCall) (ToolResponse, error) {
+	question := model.NewAgentTool("clara__question__ask", "test", func(context.Context, struct{}, ToolCall) (ToolResponse, error) {
 		questions.Add(1)
 		r := model.NewTextResponse(`{"status":"posted","question_id":"q"}`)
 		r.StopTurn = true
 		return r, nil
 	})
-	m := &scriptModel{steps: []ToolCallContent{scriptCall("wait", `await tools.write({}); const x=await tools.request_user_input({}); return x[0].answer`)}}
+	m := &scriptModel{steps: []ToolCallContent{scriptCall("wait", `await tools.write({}); const x=await tools.clara__question__ask({}); return x[0].answer`)}}
 	engine := NewAgent(m, WithTools(write, question))
 	ctx := t.Context()
 	store := NewMemoryStore()
@@ -202,7 +202,7 @@ func TestCodeModeResumeUsesReceipts(t *testing.T) {
 
 func TestCodeModeFileOperations(t *testing.T) {
 	for _, name := range []string{"mkdir", "move", "copy", "remove"} {
-		if ScriptNamespace(name) != "files" {
+		if ScriptNamespace("clara__library__"+name) != "clara__library" {
 			t.Fatalf("missing file operation %q", name)
 		}
 	}
@@ -320,7 +320,7 @@ func TestCodeModeRollsBackFailedWritesAndIsolatesBranches(t *testing.T) {
 func scriptAnswers(sources ...string) Message {
 	var replies []map[string]string
 	for _, src := range sources {
-		id := string(scriptJSON([]any{"request_user_input", src, 0}))
+		id := string(scriptJSON([]any{"clara__question__ask", src, 0}))
 		replies = append(replies, map[string]string{"questionItemId": id, "answer": "confirmed " + src})
 	}
 	answer := NewUserMessage("<send_user_message_question_reply>\n" + string(scriptJSON(replies)) + "\n</send_user_message_question_reply>")
@@ -332,14 +332,14 @@ func TestCodeModeOnlyResumesMatchingQuestions(t *testing.T) {
 	type input struct {
 		ID string `json:"id"`
 	}
-	question := model.NewAgentTool("request_user_input", "test", func(_ context.Context, in input, _ ToolCall) (ToolResponse, error) {
+	question := model.NewAgentTool("clara__question__ask", "test", func(_ context.Context, in input, _ ToolCall) (ToolResponse, error) {
 		r := model.NewTextResponse(fmt.Sprintf(`{"status":"posted","question_id":%q}`, in.ID))
 		r.StopTurn = true
 		return r, nil
 	})
 	m := &scriptModel{steps: []ToolCallContent{
-		scriptCall("same", `await tools.request_user_input({id:"skipped"}); throw Error("unexpected resume")`),
-		scriptCall("same", `const replies = await Promise.all(["a","b","c"].map(id => tools.request_user_input({id})))
+		scriptCall("same", `await tools.clara__question__ask({id:"skipped"}); throw Error("unexpected resume")`),
+		scriptCall("same", `const replies = await Promise.all(["a","b","c"].map(id => tools.clara__question__ask({id})))
 return replies.map(items=>items.map(item=>item.answer).join(",")).join("/")`),
 	}}
 	engine := NewAgent(m, WithTools(question))
@@ -473,16 +473,16 @@ func TestCodeModeDirectCallDiagnostic(t *testing.T) {
 
 func TestCodeModeDiscoveryFollowsGrants(t *testing.T) {
 	for _, full := range []bool{false, true} {
-		tools := []AgentTool{scriptProbe("list_models"), scriptProbe("clara__subagent__send"), scriptProbe("clara__terminal__capture"), scriptProbe("clara__terminal__list")}
+		tools := []AgentTool{scriptProbe("clara__model__list"), scriptProbe("clara__subagent__send"), scriptProbe("clara__terminal__capture"), scriptProbe("clara__terminal__list")}
 		want := "messages and capture only"
 		if full {
 			tools = append(tools, scriptProbe("clara__subagent__spawn"), scriptProbe("clara__terminal__open"), scriptProbe("clara__terminal__send"))
 			want = "spawn and open"
 		}
 		language := &scriptModel{steps: []ToolCallContent{scriptCall("discovery", `
-			const host = await api("clara")
-			if (!host.includes("tools.list_models(") || host.includes("clara__terminal")) return host
-			if (tools.clara.list_models !== tools.list_models || tools.clara.terminal.capture !== tools.clara__terminal__capture) throw Error("clara namespace collision")
+			const host = await api("clara__model")
+			if (!host.includes("tools.clara__model__list(") || host.includes("clara__terminal")) return host
+			if (tools.clara.model.list !== tools.clara__model__list || tools.clara.terminal.capture !== tools.clara__terminal__capture) throw Error("clara namespace collision")
 			for (const t of ALL_TOOLS.filter(t => t.name.startsWith("clara__"))) {
 				if (t.direct || t.namespace !== "clara__" + t.group || !t.name.startsWith(t.namespace + "__")) throw Error(JSON.stringify(t))
 			}
@@ -507,7 +507,7 @@ func TestCodeModeDiscoveryFollowsGrants(t *testing.T) {
 func TestGenerateRunsScriptWithSelectedTools(t *testing.T) {
 	m := &scriptModel{steps: []ToolCallContent{scriptCall("run", `return await tools.lookup({})`)}}
 	engine := NewAgent(m, WithTools(scriptProbe("read"), scriptProbe("lookup"), scriptProbe("write")),
-		WithProviderDefinedTools(ProviderDefinedTool{ID: "web_search", Name: "web_search"}))
+		WithProviderDefinedTools(ProviderDefinedTool{ID: "clara__web__search", Name: "clara__web__search"}))
 	result, err := engine.Generate(t.Context(), AgentCall{
 		Prompt: "find", ActiveTools: []string{"lookup", "read"},
 		StopWhen: []StopCondition{HasToolCall("lookup")},
@@ -544,12 +544,12 @@ func TestStepToolSelectionMatchesCodeModeDefinitions(t *testing.T) {
 		{"empty", PrepareStepResult{ActiveTools: []string{}}, nil, nil},
 		{"disabled", PrepareStepResult{DisableAllTools: true}, nil, nil},
 		{"reserved", PrepareStepResult{ActiveTools: []string{"codemode", "handoff", "bash", "exec_command", "write_stdin"}}, nil, nil},
-		{"reply only", PrepareStepResult{ActiveTools: []string{"reply"}}, []string{"reply"}, nil},
+		{"removed", PrepareStepResult{ActiveTools: []string{"reply"}}, nil, nil},
 		{"restricted", PrepareStepResult{ActiveTools: []string{"lookup"}, DisableHandoff: true}, []string{"codemode"}, []string{"lookup"}},
 		{"replacement", PrepareStepResult{Tools: []AgentTool{scriptProbe("shell"), scriptProbe("grep")}}, []string{"codemode", "handoff", "shell"}, []string{"grep", "shell"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			items := []AgentTool{nil, scriptProbe("reply"), scriptProbe("lookup"), scriptProbe("codemode"), scriptProbe("bash"), scriptProbe("exec_command"), scriptProbe("handoff"), scriptProbe("write_stdin")}
+			items := []AgentTool{nil, scriptProbe("lookup"), scriptProbe("codemode"), scriptProbe("bash"), scriptProbe("exec_command"), scriptProbe("handoff"), scriptProbe("write_stdin")}
 			m := &scriptModel{}
 			_, err := NewAgent(m, WithTools(items...)).Stream(t.Context(), AgentStreamCall{
 				Prompt: "test", PrepareStep: func(ctx context.Context, _ PrepareStepFunctionOptions) (context.Context, PrepareStepResult, error) {

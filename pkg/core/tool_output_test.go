@@ -107,7 +107,7 @@ func TestScriptOutputReferenceTracksWholeText(t *testing.T) {
 			if len(store.contents) != 1 || store.contents[meta.OutputRef] != full || meta.OutputBytes != int64(len(full)) {
 				t.Fatalf("stored=%d metadata=%+v", len(store.contents), meta)
 			}
-			scriptResult(t, provider.calls[1].Prompt, "read_output")
+			scriptResult(t, provider.calls[1].Prompt, "read")
 		})
 	}
 }
@@ -148,7 +148,7 @@ text("尾")
 			}
 			parts := model.SplitImageText(media.Text, meta.ImageOffsets, 2)
 			if !strings.HasSuffix(parts[0], "甲") || parts[0] != media.TextSegments()[0] ||
-				!strings.Contains(parts[1], "乙") || !strings.Contains(parts[2], "read_output") {
+				!strings.Contains(parts[1], "乙") || !strings.Contains(parts[2], "read") {
 				t.Fatalf("misplaced images in paged result: %q", parts)
 			}
 		})

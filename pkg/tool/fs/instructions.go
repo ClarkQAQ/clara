@@ -39,10 +39,11 @@ func InstructionsFrom(ctx context.Context, storage Reader, root, target Path) (s
 	}
 	dirs := []Path{dir}
 	for dir != root {
-		if len(dirs) >= 64 {
-			return "", errs.New(errs.CodeLimit, "project path is too deep")
+		parent := ruleParent(root, dir)
+		if parent == dir {
+			return "", errs.ErrForbidden
 		}
-		dir = ruleParent(root, dir)
+		dir = parent
 		dirs = append(dirs, dir)
 	}
 	var text strings.Builder

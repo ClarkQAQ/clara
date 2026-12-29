@@ -14,6 +14,7 @@ import (
 
 	"clara/pkg/codemode"
 	"clara/pkg/model"
+	"clara/pkg/tool/catalog"
 	"clara/pkg/util/id"
 )
 
@@ -296,25 +297,18 @@ func ScriptNamespace(name string) string {
 	if i := strings.LastIndex(name, "__"); i > 0 {
 		return name[:i]
 	}
-	switch name {
-	case "read", "view", "write", "edit", "shell", "reply":
+	if catalog.Mode(name) == catalog.Shared {
 		return ""
-	case "mcp_search":
-		return "mcp"
-	case "spawn_agent", "send_message", "followup_task", "wait_agent", "list_agents", "close_agent", "interrupt_agent", "subagent_task":
-		return "agents"
-	case "glob", "grep", "list", "stat", "mkdir", "move", "remove", "copy", "fs_instructions":
-		return "files"
 	}
 	return "clara"
 }
 
-// CodeModeAvailable excludes empty grants and tasks that can only return a structured reply.
+// CodeModeAvailable excludes empty grants.
 func CodeModeAvailable(items []AgentTool) bool {
 	for _, item := range items {
 		if item != nil {
 			name := item.Info().Name
-			if name != "reply" && scriptCallable(name) {
+			if scriptCallable(name) {
 				return true
 			}
 		}
@@ -351,14 +345,18 @@ func namespaceDescription(ns string) string {
 		return "Share interactive terminal windows with the user and other agents."
 	case "clara__subagent":
 		return "Coordinate work with named agents."
-	case "files":
-		return "Inspect, search and manage workspace files and directories."
-	case "mcp":
-		return "Find configured MCP tools."
+	case "clara__library":
+		return "Find and manage files in the Cloud library."
+	case "clara__source":
+		return "Discover file sources and remote execution targets."
+	case "clara__transfer":
+		return "Copy or move files between sources."
+	case "clara__session":
+		return "Find, message and manage other conversations."
+	case "clara__context":
+		return "Search and manage context in the current conversation."
 	case "clara":
 		return "Use Clara capabilities available in this session."
-	case "agents":
-		return "Use host task controls."
 	default:
 		if strings.HasPrefix(ns, "mcp__") {
 			return "Call tools on this MCP server."
@@ -369,10 +367,10 @@ func namespaceDescription(ns string) string {
 
 func scriptCallable(name string) bool {
 	switch name {
-	case "bash", "exec_command", "write_stdin", "codemode", "handoff":
+	case "bash", "exec_command", "write_stdin":
 		return false
 	}
-	return name != ""
+	return name != "" && catalog.Mode(name) != catalog.Direct
 }
 
 // CodeModeSection describes the current script catalog separately from the
@@ -660,7 +658,7 @@ func (s *CodeMode) execute(ctx context.Context, a *agent, opts AgentStreamCall, 
 			receipt.Error = raw.Content
 		}
 		switch name {
-		case "request_user_input", "request_user_input_async", "reply", "update_plan":
+		case "clara__question__ask", "clara__question__ask_async", "clara__plan__update":
 			receipt.Text = raw.Content
 		case "shell":
 			receipt.Text, _, _ = strings.Cut(raw.Content, "\n")
@@ -679,7 +677,7 @@ func (s *CodeMode) execute(ctx context.Context, a *agent, opts AgentStreamCall, 
 				return nil, codemode.ErrUncertain
 			}
 		}
-		if result.StopTurn && name == "request_user_input" {
+		if result.StopTurn && name == "clara__question__ask" {
 			return nil, codemode.ErrParked
 		}
 		if result.StopTurn {
@@ -693,7 +691,7 @@ func (s *CodeMode) execute(ctx context.Context, a *agent, opts AgentStreamCall, 
 		receipt, found := run.Receipts[c.ID]
 		v := run.Values[c.ID]
 		mu.Unlock()
-		if c.Name == "request_user_input" && found && receipt.Stop {
+		if c.Name == "clara__question__ask" && found && receipt.Stop {
 			if run.Answers[c.ID] == nil || !run.Posted[c.ID] {
 				return nil, codemode.ErrParked
 			}
@@ -716,7 +714,7 @@ func (s *CodeMode) execute(ctx context.Context, a *agent, opts AgentStreamCall, 
 				return nil, errors.New(receipt.Error)
 			}
 		}
-		if t := tools[c.Name]; t != nil && (t.Info().Effect == model.EffectRead || strings.HasPrefix(c.Name, "clara__terminal__") || c.Name == "request_user_input" || c.Name == "request_user_input_async") {
+		if t := tools[c.Name]; t != nil && (t.Info().Effect == model.EffectRead || strings.HasPrefix(c.Name, "clara__terminal__") || c.Name == "clara__question__ask" || c.Name == "clara__question__ask_async") {
 			return call(ctx, c.ID, c.Name, c.Args)
 		}
 		if s.Recover != nil {
@@ -750,7 +748,7 @@ func (s *CodeMode) execute(ctx context.Context, a *agent, opts AgentStreamCall, 
 		ref, saveErr := limits.Store.Put(context.WithoutCancel(ctx), text)
 		if saveErr == nil {
 			meta.OutputRef, meta.OutputBytes = ref, int64(len(text))
-			text = result.Preview + fmt.Sprintf("\n[Full output: tools.read_output({ref:%q,offset:0})]", ref)
+			text = result.Preview + fmt.Sprintf("\n[Full output: tools.read({ref:%q,byte_offset:0})]", ref)
 			offsets = result.PreviewImageOffsets
 		}
 	}
@@ -788,7 +786,7 @@ func (s *CodeMode) execute(ctx context.Context, a *agent, opts AgentStreamCall, 
 		}
 	}
 	// Keep the original output available to the host even when the model
-	// receives only a page. Reuse the immutable copy created for read_output.
+	// receives only a page. Reuse the immutable copy created for read.
 	if limits.Store != nil && len(response.Content) > limits.OutputBytes {
 		meta.ImageOffsets = pageImageOffsets(response.Content, meta.ImageOffsets, limits.OutputBytes)
 		if meta.OutputRef == "" {

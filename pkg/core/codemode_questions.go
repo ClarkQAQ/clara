@@ -66,7 +66,7 @@ func scriptHistory(history []Message) (scriptState, error) {
 			}
 			wait := scriptWait{ID: meta.ID, Run: meta.Waiting, Sources: make(map[string]string)}
 			for _, c := range meta.Calls {
-				if c.Name != "request_user_input" && c.Name != "request_user_input_async" {
+				if c.Name != "clara__question__ask" && c.Name != "clara__question__ask_async" {
 					continue
 				}
 				var receipt struct {

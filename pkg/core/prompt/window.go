@@ -64,8 +64,9 @@ func LoadWindow(raw json.RawMessage) (Window, error) {
 	if err := window.validate(); err != nil {
 		return Window{}, err
 	}
-	// Rebuild guidance generated under the retired tool preferences.
-	if saved.DisabledGroups != "" {
+	// Rebuild generated tool instructions for the current catalog. Keep mode
+	// choices, project instructions and the original transcript intact.
+	if window.Version < windowVersion || saved.DisabledGroups != "" {
 		window = window.Without(toolPolicy)
 	}
 	if bytes.Contains(raw, []byte("ultra")) || bytes.Contains(raw, []byte(previousSwarmEffort)) {
@@ -73,7 +74,7 @@ func LoadWindow(raw json.RawMessage) (Window, error) {
 			return upgradeReasoningPolicy(f), true
 		})
 	}
-	if window.Version == windowVersion {
+	if window.Version >= 2 {
 		window.Snapshot = window.active()
 	}
 	return window, nil
@@ -99,7 +100,7 @@ var emptyLegacyFingerprint = digest("null")
 
 // Matches reports whether the checkpoint belongs to this transcript prefix.
 func (w Window) Matches(history []model.Message) bool {
-	if (w.Version != 1 && w.Version != windowVersion) || w.MessageCount < 0 || w.MessageCount > len(history) {
+	if w.Version < 1 || w.Version > windowVersion || w.MessageCount < 0 || w.MessageCount > len(history) {
 		return false
 	}
 	digest, err := fingerprint(history[:w.MessageCount])
@@ -121,6 +122,7 @@ func (w Window) PrepareWithBase(history []model.Message, current []Fragment, bas
 // PrepareInputs replays previously committed changes verbatim. Only new
 // boundaries participate in ordering, even when two updates share an anchor.
 func (w Window) PrepareInputs(history []model.Message, current []Fragment, base string, inputs []InputSnapshot) ([]model.Message, Window, error) {
+	legacy := w.Version > 0 && w.Version < windowVersion
 	if w.Version != 0 {
 		if err := w.validate(); err != nil {
 			return nil, w, err
@@ -137,7 +139,7 @@ func (w Window) PrepareInputs(history []model.Message, current []Fragment, base 
 	if codeMode {
 		w = w.upgradeToolGuidance()
 	}
-	inputs = upgradeToolInputs(inputs, current, refresh, codeMode)
+	inputs = upgradeToolInputs(inputs, current, refresh, codeMode, legacy)
 	w = w.refreshGuidance(current)
 	w.CompactedTokens = nil
 	w.Summary = nil
@@ -256,6 +258,7 @@ func (w Window) PrepareInputs(history []model.Message, current []Fragment, base 
 // render includes the final boundary, where new context can follow the last
 // tool result. Prefix deliberately excludes that boundary for summaries.
 func (w Window) render(history []model.Message, base string) []model.Message {
+	history = projectFoldNotice(history)
 	var messages []model.Message
 	if len(w.Entries) == 0 || w.Entries[0].At != 0 {
 		messages = renderChanges(nil, base)
@@ -392,6 +395,7 @@ func (w Window) Prefix(history []model.Message) ([]model.Message, error) {
 	if len(history) > w.MessageCount {
 		return nil, errors.New("context prefix exceeds checkpoint transcript")
 	}
+	history = projectFoldNotice(history)
 	var messages []model.Message
 	position := 0
 	for _, entry := range w.Entries {

@@ -104,7 +104,7 @@
     <td width="50%" valign="middle">
       <h3>从方案到实现和测试</h3>
       <p>给 Clara 自己的介绍片加个「跳过片头」按钮。你确认方案，她修改播放器、补上测试并运行。提交前，再一起检查改动。</p>
-      <p><a href="docs/code/usage.md#agent-and-plan-modes">计划模式</a> · <a href="docs/code/usage.md#files-and-git">查看改动 →</a></p>
+      <p><a href="docs/code/usage.md#agent-and-plan-modes">计划模式</a> · <a href="docs/code/usage.md#files">文件操作 →</a></p>
     </td>
     <td width="50%" valign="middle">
       <a href="docs/code/images/zh-CN/skip-intro.png"><img src="docs/code/images/zh-CN/skip-intro.png" width="100%" alt="Clara Code 实现跳过片头按钮，三项播放测试全部通过"></a>
@@ -168,7 +168,7 @@ clara-code device
 ## 文档与社区
 
 - [Cloud 指南](docs/cloud/README.md) · [Code 指南](docs/code/README.md) · [升级 Cloud](docs/cloud/upgrades.md)
-- [HTTP 与 Connect API](docs/cloud/api.md) · [共享 Go 包](docs/code/core.md)
+- [HTTP 与 Connect API](docs/cloud/api.md) · [共享 Go 包](docs/code/core.md) · [工具包](docs/code/core.md#tool-packages)
 - [参与贡献](CONTRIBUTING.md) · [反馈问题](https://github.com/ClarkQAQ/clara/issues) · [报告漏洞](SECURITY.md) · [更新记录](CHANGELOG.md)
 
 ## 开源协议

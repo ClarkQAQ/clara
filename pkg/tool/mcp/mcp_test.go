@@ -11,11 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
-
 	"clara/pkg/model"
-	"clara/pkg/tool"
 	mcpconnector "clara/pkg/tool/mcp"
+	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func ExampleConnectWithProgress() {
@@ -173,7 +171,7 @@ func TestLegacyStdioServer(t *testing.T) {
 }
 
 func TestMCPResultSchemaLocalPointers(t *testing.T) {
-	schema := tool.MCPResultSchema(json.RawMessage(`{"type":"object","properties":{"const":{"$ref":"#/$defs/A"},"parent":{"$ref":"#"},"sample":{"default":{"$ref":"#"}}},"$defs":{"A":{"type":"string"}}}`))
+	schema := mcpconnector.ResultSchema(json.RawMessage(`{"type":"object","properties":{"const":{"$ref":"#/$defs/A"},"parent":{"$ref":"#"},"sample":{"default":{"$ref":"#"}}},"$defs":{"A":{"type":"string"}}}`))
 	if !json.Valid(schema) || !bytes.Contains(schema, []byte(`"const":{"$ref":"#/properties/structuredContent/$defs/A"}`)) || !bytes.Contains(schema, []byte(`"parent":{"$ref":"#/properties/structuredContent"}`)) || !bytes.Contains(schema, []byte(`"default":{"$ref":"#"}`)) {
 		t.Fatal(string(schema))
 	}

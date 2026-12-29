@@ -36,7 +36,7 @@ Cloud checks live sources against saved digests. Unchanged content keeps its pla
 
 The SDK, Code and Cloud build the tool guidance from the current step's catalog. The fixed `codemode` description explains the JavaScript environment, discovery and output. The separate `<codemode>` section describes the script results of available direct tools and lists the enabled namespaces. It also works in a session without a shell. For example, `return await api("clara__subagent")` shows the current delegation API. Spawn options, structured returns and terminal cursor behavior are described during discovery for agents with the corresponding grants. A reply-only child receives no Code Mode section. When `view` is granted, the script guidance includes `image(await tools.view({path}))`. The tool description covers image output for MCP blocks as well.
 
-Independent verification follows the same discovery rules. The assignment supplies the status values and the submission call. Only a verifier receives `tools.report_verification`. Its catalog and context estimate omit `handoff`. The parent receives the verdict through [the runtime review](core.md#runtime-modes).
+Independent verification follows the same discovery rules. The assignment supplies the status values and the submission call. Only a verifier receives `tools.clara__verification__report`. Its catalog and context estimate omit `handoff`. The parent receives the verdict through [the runtime review](core.md#runtime-modes).
 
 The namespace list uses Pi Roam's 4,096 UTF-16 code unit presentation budget for the combined lines. Names always remain visible, even when the names alone exceed that budget. Descriptions share the remaining space and may become shorter or disappear. Use `return await describeNamespace(name)` for the full details. This does not limit tools or calls.
 
@@ -50,9 +50,9 @@ Code uses native host paths. Agent and Plan share a tool catalog. The host enfor
 
 ### Explicit skill mentions and availability
 
-Typing `$skill-name` creates a mention. The agent loads that entry with `read_skill` and supporting files with `read_skill_resource`. A mention does not preload the file or elevate its instructions.
+Typing `$skill-name` creates a mention. The agent opens the selected `SKILL.md` and its resources with `read`. A mention does not preload the file or elevate its instructions.
 
-Discovery selects the nearest definition before filtering disabled canonical paths. Disabling a project skill leaves its shadowed definitions hidden. On the next input Clara updates the catalog. Tools remain declared even with an empty catalog and check availability when called. Previously read text remains in history. [Manage skills](usage.md#skills)
+Discovery selects the nearest definition before filtering disabled canonical paths. Disabling a project skill leaves its shadowed definitions hidden. On the next input Clara updates the catalog. Disabling discovery leaves ordinary file access unchanged. Previously read text remains in history. [Manage skills](usage.md#skills)
 
 ### Provider mapping
 
@@ -76,7 +76,7 @@ The synthetic instruction and draft never enter the transcript, journal or conte
 2. A non-nil `PrepareStepResult.ContextState` replaces the optional JSON in `core.State.ContextState`. JSON `null` resets it. Clara commits pending input and journal changes before dispatch. Failed persistence retains the previous window and prevents the model call.
 3. `AgentStreamCall.OnContextState` observes the checkpoint. `Session.ContextState()` returns a copy.
 
-Window v2 reconstructs active state from ordered changes. Journal length and serialized size do not trigger compaction. The host retains changes until a rewind, fold or compaction remaps the window. Version 1 upgrades at the next preparation. Invalid anchors and unsupported versions fail validation.
+Window v3 reconstructs active state from ordered changes. Journal length and serialized size do not trigger compaction. The host retains changes until a rewind, fold or compaction remaps the window. On loading a v1 or v2 checkpoint, Clara discards generated tool instructions and rebuilds them from the active catalog at the next preparation. User instructions, mode decisions and transcript history remain intact. Invalid anchors and unsupported versions fail validation.
 
 ### Recovery, rewind and migration
 

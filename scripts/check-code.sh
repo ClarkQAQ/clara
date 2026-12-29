@@ -3,9 +3,9 @@ set -eu
 
 CDPATH= cd "$(dirname "$0")/.."
 
-set -- ./cmd/clara-code ./ent/code/... ./internal/cli/... ./internal/clipboard/... ./internal/coding/... ./internal/deviceagent/... ./internal/filelock/... \
+set -- ./cmd/clara-code ./ent/code/... ./internal/cli/... ./internal/coding/... ./internal/deviceagent/... \
     ./internal/store/code/... ./internal/setting/... ./internal/terminal/... \
-    ./pkg/appwire/... ./pkg/core/... ./pkg/codemode/... ./pkg/model/... ./pkg/tool/... ./pkg/util/... ./examples/...
+    ./pkg/... ./examples/...
 
 go test "$@"
 go test -race "$@"

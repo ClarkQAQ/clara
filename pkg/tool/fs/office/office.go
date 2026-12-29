@@ -109,7 +109,7 @@ func readPDF(data []byte) (Document, error) {
 	if err != nil {
 		return Document{}, fmt.Errorf("extract PDF text: %w", err)
 	}
-	text, err := io.ReadAll(io.LimitReader(plain, 16<<20))
+	text, err := io.ReadAll(plain)
 	if err != nil {
 		return Document{}, err
 	}

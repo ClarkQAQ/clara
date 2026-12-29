@@ -3,7 +3,7 @@ package appwire
 import "encoding/json"
 
 type SearchQuery struct {
-	Query       string           `json:"query" minLength:"1" description:"Case-sensitive literal text, 1 to 1024 Unicode characters after trimming."`
+	Query       string           `json:"query,omitempty" description:"Optional case-sensitive literal text, up to 1024 Unicode characters after trimming."`
 	Scope       string           `json:"scope,omitempty" enum:"current,project," description:"Omit for the current session."`
 	Cursor      *SearchCursor    `json:"cursor,omitempty" description:"Pass next here to page by turn. Omit with after or occurrences=true."`
 	Occurrences bool             `json:"occurrences,omitempty" description:"Return every matching occurrence instead of one match per turn."`
@@ -33,7 +33,7 @@ type SearchPage struct {
 }
 
 type MessagePosition struct {
-	SessionID string `json:"sessionId,omitempty" description:"Session returned by message_search. Defaults to this session."`
+	SessionID string `json:"sessionId,omitempty" description:"Session returned by clara__context__list. Defaults to this session."`
 	TurnID    string `json:"turnId" description:"Turn ID from the match."`
 	Sequence  int64  `json:"sequence" minimum:"1" description:"Stable message sequence from the match."`
 	Offset    int    `json:"offset" minimum:"0" description:"Zero-based Unicode character offset within this message."`

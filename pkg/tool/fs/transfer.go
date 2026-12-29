@@ -15,6 +15,7 @@ var ErrOutcomeUnknown = errors.New("operation outcome unknown")
 
 type TransferOptions struct {
 	Move, Overwrite, SingleFile bool
+	AllowTypeChange             bool
 	// CheckSource validates a pinned snapshot before publication. RemoveSource
 	// must repeat the check and commit the removal in the same transaction.
 	CheckSource  func() error
@@ -111,7 +112,7 @@ func TransferTree(ctx context.Context, storage FS, from, to Path, opts TransferO
 		if !opts.Overwrite {
 			return errs.New(errs.CodeConflict, "destination already exists: "+display(storage, to))
 		}
-		if src.IsDir != dst.IsDir || src.IsLink != dst.IsLink {
+		if src.IsDir != dst.IsDir && !opts.AllowTypeChange || src.IsLink != dst.IsLink {
 			return errs.New(errs.CodeConflict, "source and destination have different types")
 		}
 	}

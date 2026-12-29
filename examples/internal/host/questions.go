@@ -8,12 +8,12 @@ import (
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
-	"clara/pkg/tool"
+	"clara/pkg/tool/question"
 )
 
 type questionQueue struct {
 	mu      sync.Mutex
-	pending []*tool.QuestionBatch
+	pending []*question.Batch
 }
 
 // Script receipts contain both the question and its ID. Never replay a call.
@@ -26,7 +26,7 @@ func (q *questionQueue) restore(history []model.Message) {
 	}
 	for _, msg := range history {
 		if msg.Role == model.MessageRoleTool {
-			if batch := tool.CollectQuestions([]model.Message{msg}); batch != nil && !answered[batch.ID] {
+			if batch := question.Collect([]model.Message{msg}); batch != nil && !answered[batch.ID] {
 				q.pending = append(q.pending, batch)
 			}
 		}
@@ -34,7 +34,7 @@ func (q *questionQueue) restore(history []model.Message) {
 }
 
 func (h *Conversation) postQuestions(step core.StepResult) error {
-	batch := tool.CollectQuestions(step.Messages)
+	batch := question.Collect(step.Messages)
 	if batch == nil {
 		return nil
 	}

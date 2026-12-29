@@ -13,8 +13,12 @@ import (
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	modelapi "clara/pkg/model"
-	"clara/pkg/tool"
+	"clara/pkg/tool/files"
 	"clara/pkg/tool/fs/memory"
+	"clara/pkg/tool/goal"
+	"clara/pkg/tool/plan"
+	"clara/pkg/tool/question"
+	"clara/pkg/tool/shell"
 	"clara/pkg/util/errs"
 )
 
@@ -27,6 +31,7 @@ func TestCodingWorkflow(t *testing.T) {
 func TestPlanAndGoalUseHostHooks(t *testing.T) {
 	ctx := t.Context()
 	storage := memory.New()
+	workingOnGoal := false
 	model := Model{Reply: func(_ context.Context, call modelapi.Call) (modelapi.Response, error) {
 		planning := false
 		for _, message := range call.Prompt {
@@ -36,6 +41,13 @@ func TestPlanAndGoalUseHostHooks(t *testing.T) {
 						planning = strings.Contains(text.Text, "Plan an implementation.")
 					}
 				}
+			}
+		}
+		for _, name := range []string{"document_read", "document_create", "get_goal", "update_goal"} {
+			matches := func(item modelapi.Tool) bool { return item.GetName() == name }
+			wantScript := workingOnGoal && strings.HasSuffix(name, "_goal")
+			if slices.ContainsFunc(call.Tools, matches) || slices.ContainsFunc(call.ScriptTools, matches) != wantScript {
+				return modelapi.Response{}, errors.New("unexpected example tool exposure: " + name)
 			}
 		}
 		if !planning {
@@ -49,14 +61,14 @@ func TestPlanAndGoalUseHostHooks(t *testing.T) {
 							return modelapi.Response{}, errors.New("missing Plan Mode tool definition: " + name)
 						}
 					}
-					for _, name := range []string{"update_plan", "clara__subagent__spawn", "request_user_input"} {
+					for _, name := range []string{"clara__plan__update", "clara__subagent__spawn", "clara__question__ask"} {
 						matches := func(item modelapi.Tool) bool { return item.GetName() == name }
 						if slices.ContainsFunc(call.Tools, matches) || !slices.ContainsFunc(call.ScriptTools, matches) {
 							return modelapi.Response{}, errors.New("expected script-only tool: " + name)
 						}
 					}
 					return ScriptThenText(`
-const answers = await tools.request_user_input({questions:[{id:"choice",text:"Choose scope",options:["Small","Large"]}]})
+const answers = await tools.clara__question__ask({questions:[{id:"choice",text:"Choose scope",options:["Small","Large"]}]})
 return answers[0].answer`)(ctx, call)
 				}
 			}
@@ -101,16 +113,16 @@ return answers[0].answer`)(ctx, call)
 	for _, msg := range conversation.Session.Messages() {
 		if msg.Metadata != nil && msg.Metadata.QuestionID != "" {
 			text, _ := modelapi.AsMessagePart[modelapi.TextPart](msg.Content[0])
-			replies := tool.ParseQuestionReplies(text.Text)
+			replies := question.ParseReplies(text.Text)
 			found = len(replies) == 1 && replies[0].Answer == "Small"
 		}
 	}
 	if !found {
 		t.Fatal("missing answer")
 	}
-	guarded := tool.NewFiles(storage).Write()
+	guarded := files.New(storage).Write()
 	result, err = core.NewAgent(Model{Reply: ToolThenText("write", `{"path":"blocked","content":"test"}`)}, core.WithTools(guarded)).
-		Generate(ctx, core.AgentCall{Prompt: "try mutation", AuthorizeTool: tool.PlanExploration})
+		Generate(ctx, core.AgentCall{Prompt: "try mutation", AuthorizeTool: plan.Exploration})
 	if err != nil || !strings.Contains(result.Response.Content.Text(), "Plan Mode") {
 		t.Fatalf("tool execution did not enforce Plan Mode. Result %v. Error %v", result, err)
 	}
@@ -120,6 +132,7 @@ return answers[0].answer`)(ctx, call)
 	if err := conversation.Goal.Start("finish this goal", 29, 5); err != nil {
 		t.Fatal(err)
 	}
+	workingOnGoal = true
 	run, err = conversation.Start(ctx, prompt.Execute, "Work on my goal.")
 	if err != nil {
 		t.Fatal(err)
@@ -128,7 +141,7 @@ return answers[0].answer`)(ctx, call)
 		t.Fatal(err)
 	}
 	state := conversation.Goal.State()
-	if state.TokensUsed != 30 || state.Status != tool.GoalExhausted || state.TurnsUsed != 1 {
+	if state.TokensUsed != 30 || state.Status != goal.Exhausted || state.TurnsUsed != 1 {
 		t.Fatalf("unexpected goal state: %+v", state)
 	}
 }
@@ -153,7 +166,7 @@ func (s *scriptCheckpointStore) Save(ctx context.Context, state core.State) erro
 func TestPlanDenialDoesNotPublishAnUpdate(t *testing.T) {
 	ctx := t.Context()
 	store := &scriptCheckpointStore{Store: core.NewMemoryStore()}
-	model := Model{Reply: ScriptThenText(`return await tools.update_plan({plan:[]})`)}
+	model := Model{Reply: ScriptThenText(`return await tools.clara__plan__update({plan:[]})`)}
 	config := host.Config{Model: model, FS: memory.New(), Store: store}
 	chat, err := host.Open(ctx, config, "")
 	if err != nil {
@@ -241,14 +254,14 @@ func TestSessionCheckpointsAndReplays(t *testing.T) {
 func TestDetachedCommandSurvivesStartContext(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
 	defer cancel()
-	commands := tool.NewCommands(tool.NewLocal())
+	commands := shell.NewCommands(shell.NewLocal())
 	t.Cleanup(func() {
 		if err := commands.Close(); err != nil {
 			t.Error(err)
 		}
 	})
 	startCtx, finishStart := context.WithCancel(ctx)
-	result, err := commands.Start(startCtx, tool.Spec{Command: `read line; printf '%s' "$line"`}, time.Second)
+	result, err := commands.Start(startCtx, shell.Spec{Command: `read line; printf '%s' "$line"`}, time.Second)
 	finishStart()
 	if err != nil || result.IsError || result.Terminal.ID == "" {
 		t.Fatalf("start background command: %+v %v", result, err)

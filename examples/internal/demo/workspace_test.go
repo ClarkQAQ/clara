@@ -50,13 +50,12 @@ func TestLocalWorkspaceUsesLogicalPaths(t *testing.T) {
 			return model.Response{}, fmt.Errorf("unexpected workspace context: %s", state.String())
 		}
 		return ScriptThenText(`
-const [list, rules, future] = await Promise.all([
-  tools.list({path:"/"}),
-  tools.fs_instructions({path:"/nested"}),
-  tools.fs_instructions({path:"/nested/future.go"})
+const [root, nested, source] = await Promise.all([
+  tools.read({path:"/AGENTS.md"}),
+  tools.read({path:"/nested/AGENTS.md"}),
+  tools.read({path:"/main.go"})
 ])
-if (future !== rules) throw Error("New files must inherit the directory rules.")
-return {list, rules}`)(ctx, call)
+return {root, nested, source}`)(ctx, call)
 	}}
 	conversation, err := host.Open(ctx, config, "")
 	if err != nil {
@@ -68,7 +67,7 @@ return {list, rules}`)(ctx, call)
 		}
 	})
 	call := conversation.Call(prompt.Execute)
-	call.Prompt = "List the workspace and find its nested rules."
+	call.Prompt = "Read main.go and the root and nested rules."
 	call.StopWhen = []core.StopCondition{core.StepCountIs(1)}
 	run, err := conversation.Session.Start(ctx, call)
 	if err != nil {
@@ -83,7 +82,7 @@ return {list, rules}`)(ctx, call)
 		t.Fatalf("unexpected tool results: %+v", items)
 	}
 	output := toolOutput(items[0].Result)
-	if !strings.Contains(output, "/main.go") ||
+	if !strings.Contains(output, "package main") ||
 		!strings.Contains(output, "Follow the root rules.") ||
 		!strings.Contains(output, "Follow the nested rules.") {
 		t.Fatalf("unexpected workspace result: %s", output)

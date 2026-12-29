@@ -116,14 +116,8 @@ func System(config Config) string {
 }
 
 func sections(config Config, has map[string]bool) (stable, workflow []string) {
-	if has["glob"] || has["grep"] {
-		stable = append(stable, "search")
-	}
-	if has["fs_instructions"] {
-		stable = append(stable, "workspace_rules")
-	}
-	if has["read_skill"] {
-		stable = append(stable, "skills")
+	if has["read"] {
+		stable = append(stable, "workspace_rules", "skills")
 	}
 	if has["shell"] {
 		stable = append(stable, "commands")
@@ -135,9 +129,6 @@ func sections(config Config, has map[string]bool) (stable, workflow []string) {
 		stable = append(stable, "subagents")
 	} else if config.Subagent && has["clara__subagent__send"] {
 		stable = append(stable, "child_messages")
-	}
-	if has["reply"] {
-		stable = append(stable, "reply")
 	}
 	if strings.EqualFold(config.Role, "reviewer") {
 		stable = append(stable, "review")
@@ -153,7 +144,7 @@ func sections(config Config, has map[string]bool) (stable, workflow []string) {
 			workflow = append(workflow, core.Persistent)
 		}
 	}
-	if !config.Subagent && (has["request_user_input"] || has["request_user_input_async"]) {
+	if !config.Subagent && (has["clara__question__ask"] || has["clara__question__ask_async"]) {
 		workflow = append(workflow, "questions")
 	}
 	if config.Mode == Plan {
@@ -169,13 +160,10 @@ func sections(config Config, has map[string]bool) (stable, workflow []string) {
 	if has["edit"] || has["write"] {
 		workflow = append(workflow, "editing")
 	}
-	if !config.Subagent && has["update_plan"] && !config.Approved {
+	if !config.Subagent && has["clara__plan__update"] && !config.Approved {
 		workflow = append(workflow, "checklist")
 	}
-	if !config.Subagent && has["update_goal"] {
-		workflow = append(workflow, "goal")
-	}
-	if !config.Subagent && config.Approved && has["update_plan"] {
+	if !config.Subagent && config.Approved && has["clara__plan__update"] {
 		workflow = append(workflow, "approved_plan")
 	}
 	return stable, workflow

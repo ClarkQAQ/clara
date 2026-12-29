@@ -9,9 +9,9 @@ import (
 	"clara/pkg/core"
 	modelapi "clara/pkg/model"
 	"clara/pkg/model/provider"
-	"clara/pkg/tool"
 	"clara/pkg/tool/fs"
 	"clara/pkg/tool/fs/local"
+	"clara/pkg/tool/shell"
 )
 
 func Local(root string) (Config, error) {
@@ -24,16 +24,16 @@ func Local(root string) (Config, error) {
 		Workspace: "The workspace root in file tools is /. Use paths like /main.go or ./main.go. " +
 			"Commands start in the workspace root. Shell output may show native paths. " +
 			"Translate a native path under the workspace into a workspace-relative path before passing it to a tool.",
-		Runner: localRunner{workspace: workspace, runner: tool.NewLocal()},
+		Runner: localRunner{workspace: workspace, runner: shell.NewLocal()},
 	}, nil
 }
 
 type localRunner struct {
 	workspace *local.FS
-	runner    tool.Runner
+	runner    shell.Runner
 }
 
-func (r localRunner) Start(ctx context.Context, spec tool.Spec) (tool.Process, error) {
+func (r localRunner) Start(ctx context.Context, spec shell.Spec) (shell.Process, error) {
 	path, err := fs.Resolve("/", spec.Workdir)
 	if err != nil {
 		return nil, err

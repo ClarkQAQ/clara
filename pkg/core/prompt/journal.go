@@ -12,10 +12,10 @@ import (
 	"clara/pkg/model"
 )
 
-const windowVersion = 2
+const windowVersion = 3
 
 func (w Window) validate() error {
-	if w.Version != 1 && w.Version != windowVersion {
+	if w.Version < 1 || w.Version > windowVersion {
 		return errors.New("unsupported context window checkpoint version")
 	}
 	if w.MessageCount < 0 {
@@ -40,7 +40,7 @@ func digest(text string) string {
 // can always be rebuilt from the journal. Live bodies never enter storage.
 func (w Window) MarshalJSON() ([]byte, error) {
 	type checkpoint Window
-	if w.Version == windowVersion {
+	if w.Version >= 2 {
 		w.Snapshot = nil
 	}
 	w = w.transform(func(f Fragment) (Fragment, bool) {
@@ -281,8 +281,8 @@ func obsoletePolicy(f Fragment) bool {
 			strings.Contains(f.Text, "\n- pi__")
 	case "mode_workflow":
 		return strings.Contains(f.Text, "\nApply only while listed in the latest collaboration mode.\n")
-	case "reply":
-		return strings.HasSuffix(f.Text, "A prose response alone cannot deliver the required result.")
+	case "reply", "search":
+		return true
 	}
 	return false
 }
@@ -394,7 +394,7 @@ func toolPolicy(f Fragment) bool {
 	return generatedPolicy(f)
 }
 
-func upgradeToolInputs(inputs []InputSnapshot, current []Fragment, refresh, codeMode bool) []InputSnapshot {
+func upgradeToolInputs(inputs []InputSnapshot, current []Fragment, refresh, codeMode, legacy bool) []InputSnapshot {
 	if len(inputs) == 0 {
 		return inputs
 	}
@@ -412,7 +412,7 @@ func upgradeToolInputs(inputs []InputSnapshot, current []Fragment, refresh, code
 		text, ok := latest[key(f)]
 		if !ok {
 			// A remapped input can reference a workflow inactive in the latest mode.
-			return f.Kind != "mode_workflow"
+			return legacy || f.Kind != "mode_workflow"
 		}
 		return text != f.Text
 	}

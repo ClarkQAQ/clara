@@ -7,15 +7,15 @@ import (
 
 	"clara/examples/internal/demo"
 	"clara/pkg/core"
-	"clara/pkg/tool"
+	"clara/pkg/tool/subagent"
 )
 
 func main() {
 	ctx := context.Background()
-	manager := tool.NewTaskManager(func(context.Context, tool.TaskSpec, *tool.TaskScope) (tool.TaskSetup, error) {
-		return tool.TaskSetup{Model: demo.Model{Reply: demo.Static("Child confirmed the task result.")}}, nil
+	manager := subagent.NewManager(func(context.Context, subagent.Spec, *subagent.Scope) (subagent.Setup, error) {
+		return subagent.Setup{Model: demo.Model{Reply: demo.Static("Child confirmed the task result.")}}, nil
 	}, 4, 3)
-	scope := manager.Scope(ctx, "", tool.ScopeOptions{})
+	scope := manager.Scope(ctx, "", subagent.ScopeOptions{})
 	defer func() {
 		if err := scope.Close(ctx); err != nil {
 			log.Print(err)
@@ -26,7 +26,7 @@ const review = await tools.clara__subagent__spawn({
   name: "check", role: "reviewer", task: "Check the result.", tools: [], once: true
 })
 return review.text ?? review.error`)}
-	engine := core.NewAgent(model, core.WithTools(tool.SubagentTools(scope, true)...))
+	engine := core.NewAgent(model, core.WithTools(subagent.Tools(scope, true)...))
 	result, err := engine.Generate(ctx, core.AgentCall{Prompt: "Delegate the review."})
 	if err != nil {
 		log.Fatal(err)

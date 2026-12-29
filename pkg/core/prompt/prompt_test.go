@@ -12,19 +12,18 @@ import (
 )
 
 func TestSystemSelectsOnlyAvailableCapabilities(t *testing.T) {
-	const ask = "request_user_input"
-	const instructions = "fs_instructions"
-	const skill = "read_skill"
+	const ask = "clara__question__ask"
+	const instructions = "AGENTS.md"
+	const skill = "SKILL.md"
 	const codeMode = "codemode"
-	const checklist = "update_plan"
-	const goal = "update_goal"
+	const checklist = "clara__plan__update"
 	items := []core.AgentTool{
-		namedTool(ask), namedTool(instructions), namedTool(skill), namedTool("shell"),
-		namedTool(checklist), namedTool(goal), namedTool("clara__subagent__spawn"),
+		namedTool(ask), namedTool("shell"),
+		namedTool(checklist), namedTool("clara__subagent__spawn"),
 		namedTool("read"), namedTool("edit"),
 	}
 	minimal := prompt.System(prompt.Config{Mode: prompt.Plan})
-	for _, name := range []string{ask, instructions, skill, "shell", codeMode, checklist, goal} {
+	for _, name := range []string{ask, instructions, skill, "shell", codeMode, checklist} {
 		if strings.Contains(minimal, name) {
 			t.Errorf("minimal prompt references %q", name)
 		}
@@ -35,7 +34,7 @@ func TestSystemSelectsOnlyAvailableCapabilities(t *testing.T) {
 			t.Errorf("Plan Mode omitted %q", name)
 		}
 	}
-	for _, text := range []string{checklist, goal, "# File edits", "# Coding workflow"} {
+	for _, text := range []string{checklist, "# File edits", "# Coding workflow"} {
 		if strings.Contains(plan, text) {
 			t.Errorf("Plan Mode enables %q", text)
 		}
@@ -47,7 +46,7 @@ func TestSystemSelectsOnlyAvailableCapabilities(t *testing.T) {
 		}
 	}
 	execute := prompt.System(prompt.Config{Mode: prompt.Execute, Tools: items, Overrides: map[string]string{"coding": "Custom workflow."}})
-	for _, text := range []string{codeMode, checklist, goal, "# File edits", "# Delegation", "Custom workflow."} {
+	for _, text := range []string{codeMode, checklist, "# File edits", "# Delegation", "Custom workflow."} {
 		if !strings.Contains(execute, text) {
 			t.Errorf("execution prompt omitted %q", text)
 		}
@@ -60,13 +59,13 @@ func TestSystemSelectsOnlyAvailableCapabilities(t *testing.T) {
 func TestPlanProposalInstructions(t *testing.T) {
 	config := prompt.Config{
 		Mode: prompt.Plan, RuntimeMode: core.Persistent,
-		Tools: []core.AgentTool{namedTool("request_user_input"), namedTool("update_plan")},
+		Tools: []core.AgentTool{namedTool("clara__question__ask"), namedTool("clara__plan__update")},
 	}
 	plan := prompt.System(config)
 	if strings.Count(plan, "\n<proposed_plan>\n# ") != 1 || strings.Count(plan, "\n</proposed_plan>\n") != 1 {
 		t.Fatal("expected one proposal example with standalone tags and a Markdown title")
 	}
-	for _, text := range []string{"# Planning\n", "update_plan", "# Execution checklist"} {
+	for _, text := range []string{"# Planning\n", "clara__plan__update", "# Execution checklist"} {
 		if strings.Contains(plan, text) {
 			t.Errorf("planning prompt contains execution guidance %q", text)
 		}
@@ -173,16 +172,16 @@ func TestCodeModePromptFollowsGrants(t *testing.T) {
 		tools, want, absent []string
 		child               bool
 	}{
-		{"empty", nil, []string{"# Persistent execution"}, []string{"<codemode>", "tools.sleep", "tools.request_user_input", "Swarm delegation"}, false},
-		{"async only", []string{"request_user_input_async"}, []string{"tools.request_user_input_async"}, []string{"tools.request_user_input ", "tools.sleep", "# File edits"}, false},
-		{"main", []string{"shell", "read", "edit", "write", "glob", "read_output", "clara__terminal__open", "clara__subagent__spawn", "spawn_agent", "wait_agent", "request_user_input", "request_user_input_async"},
-			[]string{"<codemode>", "Promise.allSettled", "exitCode", "tools.glob", "return await api(\"clara__terminal\")", "tools.clara__subagent__spawn", "Swarm delegation", "tools.request_user_input", "intentional full overwrite"},
-			[]string{"spawn_agent", "wait_agent", "followup_task", "display_name", "task_name", "go test ./...", "tools.grep("}, false},
+		{"empty", nil, []string{"# Persistent execution"}, []string{"<codemode>", "tools.sleep", "tools.clara__question__ask", "Swarm delegation"}, false},
+		{"async only", []string{"clara__question__ask_async"}, []string{"tools.clara__question__ask_async"}, []string{"tools.clara__question__ask ", "tools.sleep", "# File edits"}, false},
+		{"main", []string{"shell", "read", "edit", "write", "clara__terminal__open", "clara__subagent__spawn", "spawn_agent", "wait_agent", "clara__question__ask", "clara__question__ask_async"},
+			[]string{"<codemode>", "Promise.allSettled", "exitCode", "directory listings", "return await api(\"clara__terminal\")", "tools.clara__subagent__spawn", "Swarm delegation", "tools.clara__question__ask", "intentional full overwrite"},
+			[]string{"spawn_agent", "wait_agent", "followup_task", "display_name", "task_name", "go test ./...", "tools.grep(", "tools.glob(", "tools.read_skill", "tools.fs_instructions"}, false},
 		{"services without shell", []string{"mcp__repo__search", "clara__subagent__send", "clara__subagent__answer", "clara__subagent__list"},
 			[]string{"<codemode>", "mcp__repo", "tools.clara__subagent__send", "to:\"main\""},
 			[]string{"mcp__repo__search", "tools.shell", "Command workflow", "clara__terminal", "clara__subagent__spawn", "tools.read", "tools.write"}, true},
 		{"edit only", []string{"edit"}, []string{"# File edits", "oldText", "Batch non-overlapping"}, []string{"Use read", "tools.write", "Use write", "tools.shell"}, true},
-		{"return only", []string{"reply"}, []string{"# Structured result"}, []string{"<codemode>", "clara__terminal", "# Delegation", "Use read", "Use glob", "tools.shell"}, true},
+		{"child without tools", nil, nil, []string{"# Structured result", "<codemode>", "clara__terminal", "# Delegation", "Use read", "Use glob", "tools.shell"}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cfg := prompt.Config{Mode: prompt.Execute, Subagent: tc.child, RuntimeMode: core.Persistent}
@@ -255,12 +254,12 @@ func TestRoleBaseAndConditionalPolicies(t *testing.T) {
 		t.Fatal("host identity changed the shared instructions")
 	}
 	if strings.Contains(prompt.System(cfg), "approved_plan") {
-		t.Fatal("checklist instructions without update_plan")
+		t.Fatal("checklist instructions without clara__plan__update")
 	}
-	cfg.Tools = []core.AgentTool{namedTool("request_user_input"), namedTool("write")}
+	cfg.Tools = []core.AgentTool{namedTool("clara__question__ask"), namedTool("write")}
 	cfg.Mode = prompt.Plan
 	body := prompt.System(cfg)
-	if strings.Count(body, "# Structured questions") != 1 || strings.Contains(body, "request_user_input_async") || strings.Contains(body, "# File edits") {
+	if strings.Count(body, "# Structured questions") != 1 || strings.Contains(body, "clara__question__ask_async") || strings.Contains(body, "# File edits") {
 		t.Fatal(body)
 	}
 	cfg.Subagent = true
@@ -279,21 +278,21 @@ func TestRoleBaseAndConditionalPolicies(t *testing.T) {
 func TestPrepareUsesEffectiveCatalog(t *testing.T) {
 	var request model.Call
 	m := summaryModel{input: &request, response: &model.Response{Content: model.ResponseContent{model.TextContent{Text: "done"}}, FinishReason: model.FinishReasonStop}}
-	engine := core.NewAgent(m, core.WithTools(namedTool("grep"), namedTool("request_user_input")))
+	engine := core.NewAgent(m, core.WithTools(namedTool("read"), namedTool("clara__question__ask")))
 	config := prompt.Config{Mode: prompt.Execute, Tools: []core.AgentTool{namedTool("shell")}}
 	for _, prepare := range []core.PrepareStepFunction{prompt.Prepare(config, nil), prompt.PrepareProviders(config)} {
-		for _, active := range [][]string{{"grep"}, {}} {
+		for _, active := range [][]string{{"read"}, {}} {
 			_, err := engine.Generate(t.Context(), core.AgentCall{Prompt: "find", PrepareStep: prepare, ActiveTools: active})
 			if err != nil {
 				t.Fatal(err)
 			}
 			body := windowText(request.Prompt)
-			for _, text := range []string{"<codemode>", "tools.grep"} {
+			for _, text := range []string{"<codemode>", "SKILL.md"} {
 				if strings.Contains(body, text) != (len(active) > 0) {
 					t.Fatalf("expected %q to follow %v in %s", text, active, body)
 				}
 			}
-			if strings.Contains(body, "tools.shell") || strings.Contains(body, "tools.request_user_input") {
+			if strings.Contains(body, "tools.shell") || strings.Contains(body, "tools.clara__question__ask") {
 				t.Fatalf("inactive tool guidance: %s", body)
 			}
 		}

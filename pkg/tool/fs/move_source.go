@@ -51,6 +51,13 @@ func (m sourceManifest) check(ctx context.Context, storage FS, from, root Path) 
 // Isolate the original tree with one rename. Cleanup never touches its old
 // name and never recursively removes a directory that might have new entries.
 func (m sourceManifest) retire(ctx context.Context, storage FS, from Path) error {
+	if atomic, ok := storage.(interface {
+		RetireTransfer(context.Context, Path, map[Path]Removal) (bool, error)
+	}); ok {
+		if handled, err := atomic.RetireTransfer(ctx, from, m); handled || err != nil {
+			return err
+		}
+	}
 	recovery := sibling(from, ".clara-moved-")
 	if err := RenameNoReplace(ctx, storage, from, recovery); err != nil {
 		if errors.Is(err, ErrOutcomeUnknown) {

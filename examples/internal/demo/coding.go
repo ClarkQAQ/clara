@@ -106,30 +106,25 @@ func codingReply(_ context.Context, call model.Call) (model.Response, error) {
 	var tool string
 	var input map[string]any
 	switch len(outputs) {
-	case 0, 5:
+	case 0, 4:
 		tool, input = "shell", map[string]any{"command": "go test ./..."}
 	case 1:
 		if !strings.Contains(outputs[0], "incorrect sum") {
 			return model.Response{}, errors.New("expected the fixture test to fail")
 		}
-		tool, input = "codemode", map[string]any{"code": `return await tools.grep({query: "return a - b"})`}
+		tool, input = "codemode", map[string]any{"code": `return await tools.read({path:"calc.go"})`}
 	case 2:
-		if !strings.Contains(outputs[1], "calc.go") {
-			return model.Response{}, errors.New("expected grep to find calc.go")
-		}
-		tool, input = "read", map[string]any{"path": "calc.go"}
-	case 3:
-		if !strings.Contains(outputs[2], "return a - b") {
+		if !strings.Contains(outputs[1], "return a - b") {
 			return model.Response{}, errors.New("expected a subtraction in calc.go")
 		}
 		tool, input = "edit", map[string]any{"path": "calc.go", "edits": []map[string]string{{"oldText": "return a - b", "newText": "return a + b"}}}
-	case 4:
-		if !strings.Contains(outputs[3], "Successfully replaced") {
+	case 3:
+		if !strings.Contains(outputs[2], "Successfully replaced") {
 			return model.Response{}, errors.New("expected the first edit to succeed")
 		}
 		tool, input = "edit", map[string]any{"path": "calc.go", "edits": []map[string]string{{"oldText": "func Add(a, b int) int { return a + b }", "newText": "func Add(a, b int) int {\n\treturn a + b\n}"}}}
-	case 6:
-		if !strings.HasPrefix(outputs[5], "Exit 0\n") {
+	case 5:
+		if !strings.HasPrefix(outputs[4], "Exit 0\n") {
 			return model.Response{}, errors.New("the test did not pass after the edits")
 		}
 		return Text("Fixed Add in calc.go. go test ./... passed."), nil

@@ -5,18 +5,25 @@ package host
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"errors"
 	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	corefs "clara/pkg/tool/fs"
 	"clara/pkg/util/errs"
 )
 
-type FS struct{ cwd string }
+const writeTempPrefix = ".clara-core-write-"
+
+type FS struct {
+	cwd     string
+	staging sync.Map // Native paths of writes in progress.
+}
 
 func New(cwd string) (*FS, error) {
 	value, err := filepath.Abs(cwd)
@@ -126,13 +133,27 @@ func (f *FS) ReadDirBatches(ctx context.Context, p corefs.Path, visit func([]cor
 		if len(entries) == 0 {
 			return nil
 		}
-		out := make([]corefs.Entry, len(entries))
-		for i, entry := range entries {
+		out := make([]corefs.Entry, 0, len(entries))
+		for _, entry := range entries {
+			path := filepath.Join(value, entry.Name())
+			staging := strings.HasPrefix(entry.Name(), writeTempPrefix)
+			if staging {
+				if _, active := f.staging.Load(path); active {
+					continue
+				}
+			}
 			info, err := entry.Info()
+			// A cancelled upload may have already removed its staging file.
+			if staging && errors.Is(err, os.ErrNotExist) {
+				continue
+			}
 			if err != nil {
 				return mapError(err)
 			}
-			out[i] = corefs.Entry{Path: corefs.Path(filepath.ToSlash(filepath.Join(value, entry.Name()))), Name: entry.Name(), Size: info.Size(), Mode: info.Mode(), ModTime: info.ModTime(), IsDir: info.IsDir(), IsLink: isLink(info)}
+			out = append(out, corefs.Entry{Path: corefs.Path(filepath.ToSlash(path)), Name: entry.Name(), Size: info.Size(), Mode: info.Mode(), ModTime: info.ModTime(), IsDir: info.IsDir(), IsLink: isLink(info)})
+		}
+		if len(out) == 0 {
+			continue
 		}
 		if err := visit(out); err != nil {
 			return err
@@ -206,11 +227,13 @@ func (f *FS) WriteStream(ctx context.Context, p corefs.Path, reader io.Reader, o
 			return corefs.Entry{}, mapError(err)
 		}
 	}
-	file, err := os.CreateTemp(filepath.Dir(value), ".clara-core-write-")
+	temp := filepath.Join(filepath.Dir(value), writeTempPrefix+rand.Text())
+	f.staging.Store(temp, struct{}{})
+	defer f.staging.Delete(temp)
+	file, err := os.OpenFile(temp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {
 		return corefs.Entry{}, mapError(err)
 	}
-	temp := file.Name()
 	defer os.Remove(temp)
 	writeErr := file.Chmod(mode)
 	if writeErr == nil {

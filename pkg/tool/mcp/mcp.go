@@ -16,6 +16,7 @@ import (
 
 	"clara/pkg/model"
 	toolapi "clara/pkg/tool"
+	"clara/pkg/util/httputil"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -57,9 +58,9 @@ type binding struct {
 	client *sdkmcp.ClientSession
 
 	mu        sync.RWMutex
-	tools     []toolapi.MCPTool
-	resources []toolapi.MCPResource
-	prompts   []toolapi.MCPPrompt
+	tools     []Tool
+	resources []Resource
+	prompts   []Prompt
 }
 
 // Manager owns MCP Client connections.
@@ -119,10 +120,7 @@ func ConnectWithProgress(ctx context.Context, configs []ServerConfig, report fun
 }
 
 func (m *Manager) connectOne(ctx context.Context, config ServerConfig) (*binding, error) {
-	timeout := config.Timeout
-	if timeout <= 0 {
-		timeout = 30 * time.Second
-	}
+
 	conn := &binding{config: config}
 	client := sdkmcp.NewClient(
 		&sdkmcp.Implementation{Name: "clara-core", Version: "dev"},
@@ -152,7 +150,7 @@ func (m *Manager) connectOne(ctx context.Context, config ServerConfig) (*binding
 	if err != nil {
 		return nil, err
 	}
-	connectCtx, cancel := context.WithTimeout(ctx, timeout)
+	connectCtx, cancel := config.managementContext(ctx)
 	defer cancel()
 	session, err := client.Connect(connectCtx, transport, &sdkmcp.ClientSessionOptions{
 		ProtocolVersion: config.ProtocolVersion,
@@ -161,7 +159,7 @@ func (m *Manager) connectOne(ctx context.Context, config ServerConfig) (*binding
 		return nil, err
 	}
 	conn.client = session
-	if err := refresh(connectCtx, conn); err != nil {
+	if err := refresh(ctx, conn); err != nil {
 		session.Close()
 		return nil, err
 	}
@@ -176,10 +174,10 @@ func transportFor(ctx context.Context, config ServerConfig) (sdkmcp.Transport, e
 		return nil, errors.New("mcp: server cannot use both command and URL")
 	}
 	if config.URL != "" {
-		httpClient := http.DefaultClient
+		httpClient := httputil.Client(0)
 		if len(config.Headers) > 0 {
 			httpClient = &http.Client{Transport: headerTransport{
-				base: http.DefaultTransport, headers: config.Headers,
+				base: httputil.Transport(), headers: config.Headers,
 			}}
 		}
 		return &sdkmcp.StreamableClientTransport{
@@ -212,7 +210,10 @@ func (t headerTransport) RoundTrip(request *http.Request) (*http.Response, error
 	return t.base.RoundTrip(clone)
 }
 
-func listTools(ctx context.Context, client *sdkmcp.ClientSession, server string) ([]toolapi.MCPTool, error) {
+func listTools(ctx context.Context, client *sdkmcp.ClientSession, server string) ([]Tool, error) {
+	if init := client.InitializeResult(); init != nil && init.Capabilities != nil && init.Capabilities.Tools == nil && (init.Capabilities.Resources != nil || init.Capabilities.Prompts != nil) {
+		return nil, nil
+	}
 	var toolsList []*sdkmcp.Tool
 	for tool, err := range client.Tools(ctx, nil) {
 		if err != nil {
@@ -221,7 +222,7 @@ func listTools(ctx context.Context, client *sdkmcp.ClientSession, server string)
 		toolsList = append(toolsList, tool)
 	}
 	sort.SliceStable(toolsList, func(i, j int) bool { return toolsList[i].Name < toolsList[j].Name })
-	remoteTools := make([]toolapi.MCPTool, 0, len(toolsList))
+	remoteTools := make([]Tool, 0, len(toolsList))
 	for _, tool := range toolsList {
 		raw, err := json.Marshal(tool.InputSchema)
 		if err != nil {
@@ -242,7 +243,7 @@ func listTools(ctx context.Context, client *sdkmcp.ClientSession, server string)
 			description = "The MCP tool " + tool.Name + "."
 		}
 		readOnly := tool.Annotations != nil && tool.Annotations.ReadOnlyHint
-		remoteTools = append(remoteTools, toolapi.MCPTool{
+		remoteTools = append(remoteTools, Tool{
 			Server: server, Name: tool.Name, Description: description,
 			InputSchema: raw, OutputSchema: output, ReadOnly: readOnly,
 		})
@@ -250,33 +251,22 @@ func listTools(ctx context.Context, client *sdkmcp.ClientSession, server string)
 	return remoteTools, nil
 }
 
+func (c ServerConfig) managementContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	if c.Timeout > 0 {
+		return context.WithTimeout(ctx, c.Timeout)
+	}
+	return context.WithCancel(ctx)
+}
+
 func refresh(ctx context.Context, conn *binding) error {
+	ctx, cancel := conn.config.managementContext(ctx)
+	defer cancel()
 	remoteTools, err := listTools(ctx, conn.client, conn.config.Name)
 	if err != nil {
 		return err
 	}
-	var resources []toolapi.MCPResource
-	if result, err := conn.client.ListResources(ctx, nil); err == nil {
-		for _, resource := range result.Resources {
-			resources = append(resources, toolapi.MCPResource{
-				Server: conn.config.Name, URI: resource.URI, Name: resource.Name,
-				Title: resource.Title, Description: resource.Description, MIMEType: resource.MIMEType,
-			})
-		}
-	}
-	var prompts []toolapi.MCPPrompt
-	if result, err := conn.client.ListPrompts(ctx, nil); err == nil {
-		for _, prompt := range result.Prompts {
-			item := toolapi.MCPPrompt{
-				Server: conn.config.Name, Name: prompt.Name,
-				Title: prompt.Title, Description: prompt.Description,
-			}
-			for _, argument := range prompt.Arguments {
-				item.Arguments = append(item.Arguments, argument.Name)
-			}
-			prompts = append(prompts, item)
-		}
-	}
+	resources, _ := listResources(ctx, conn.client, conn.config.Name)
+	prompts, _ := listPrompts(ctx, conn.client, conn.config.Name)
 	conn.mu.Lock()
 	conn.tools = remoteTools
 	conn.resources = resources
@@ -318,13 +308,13 @@ func (m *Manager) ServerTools(server string) []toolapi.Tool {
 		names = append(names, name)
 	}
 	m.mu.RUnlock()
-	return (&toolapi.MCPTools{Caller: m, Server: server, Servers: names}).All()
+	return (&Tools{Caller: m, Server: server, Servers: names}).All()
 }
 
-func (m *Manager) CanonicalTools() []toolapi.MCPTool {
+func (m *Manager) CanonicalTools() []Tool {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	var out []toolapi.MCPTool
+	var out []Tool
 	for _, conn := range m.bindings {
 		conn.mu.RLock()
 		out = append(out, conn.tools...)
@@ -421,42 +411,58 @@ func modelResult(result *sdkmcp.CallToolResult) (toolapi.Result, error) {
 	return converted, nil
 }
 
-func (m *Manager) ListResources(ctx context.Context, server string) ([]toolapi.MCPResource, error) {
+func (m *Manager) ListResources(ctx context.Context, server string) ([]Resource, error) {
 	conn := m.binding(server)
 	if conn == nil {
 		return nil, errors.New("mcp: server not connected")
 	}
 	conn.mu.RLock()
 	defer conn.mu.RUnlock()
-	return append([]toolapi.MCPResource(nil), conn.resources...), nil
+	return append([]Resource(nil), conn.resources...), nil
 }
 
-func (m *Manager) ReadResource(ctx context.Context, server, uri string) (toolapi.MCPResourceContent, error) {
+func (m *Manager) ReadResource(ctx context.Context, server, uri string) (ResourceContent, error) {
 	conn := m.binding(server)
 	if conn == nil {
-		return toolapi.MCPResourceContent{}, errors.New("mcp: server not connected")
+		return ResourceContent{}, errors.New("mcp: server not connected")
 	}
-	result, err := conn.client.ReadResource(ctx, &sdkmcp.ReadResourceParams{URI: uri})
+	return readResource(ctx, conn.client, uri)
+}
+
+func readResource(ctx context.Context, client *sdkmcp.ClientSession, uri string) (ResourceContent, error) {
+	result, err := client.ReadResource(ctx, &sdkmcp.ReadResourceParams{URI: uri})
 	if err != nil {
-		return toolapi.MCPResourceContent{}, err
+		return ResourceContent{}, err
 	}
 	if len(result.Contents) == 0 {
-		return toolapi.MCPResourceContent{}, errors.New("mcp: resource returned no content")
+		return ResourceContent{}, errors.New("mcp: resource returned no content")
 	}
-	first := result.Contents[0]
-	return toolapi.MCPResourceContent{
-		URI: first.URI, MIMEType: first.MIMEType, Text: first.Text, Blob: first.Blob,
-	}, nil
+	if len(result.Contents) == 1 {
+		first := result.Contents[0]
+		return ResourceContent{URI: first.URI, MIMEType: first.MIMEType, Text: first.Text, Blob: first.Blob}, nil
+	}
+	parts := make([]string, 0, len(result.Contents))
+	for _, item := range result.Contents {
+		parts = append(parts, resourceText(item))
+	}
+	return ResourceContent{URI: uri, Text: strings.Join(parts, "\n")}, nil
 }
 
-func (m *Manager) ListPrompts(ctx context.Context, server string) ([]toolapi.MCPPrompt, error) {
+func resourceText(item *sdkmcp.ResourceContents) string {
+	if item.Text != "" {
+		return item.Text
+	}
+	return fmt.Sprintf("resource %s contains %d bytes of %s", item.URI, len(item.Blob), item.MIMEType)
+}
+
+func (m *Manager) ListPrompts(ctx context.Context, server string) ([]Prompt, error) {
 	conn := m.binding(server)
 	if conn == nil {
 		return nil, errors.New("mcp: server not connected")
 	}
 	conn.mu.RLock()
 	defer conn.mu.RUnlock()
-	return append([]toolapi.MCPPrompt(nil), conn.prompts...), nil
+	return append([]Prompt(nil), conn.prompts...), nil
 }
 
 func (m *Manager) GetPrompt(ctx context.Context, server, name string, arguments map[string]string) (string, error) {
@@ -464,16 +470,31 @@ func (m *Manager) GetPrompt(ctx context.Context, server, name string, arguments 
 	if conn == nil {
 		return "", errors.New("mcp: server not connected")
 	}
-	result, err := conn.client.GetPrompt(ctx, &sdkmcp.GetPromptParams{Name: name, Arguments: arguments})
+	return getPrompt(ctx, conn.client, name, arguments)
+}
+
+func getPrompt(ctx context.Context, client *sdkmcp.ClientSession, name string, arguments map[string]string) (string, error) {
+	result, err := client.GetPrompt(ctx, &sdkmcp.GetPromptParams{Name: name, Arguments: arguments})
 	if err != nil {
 		return "", err
 	}
 	var builder strings.Builder
 	for _, prompt := range result.Messages {
-		if text, ok := prompt.Content.(*sdkmcp.TextContent); ok {
-			builder.WriteString(text.Text)
-			builder.WriteByte('\n')
+		switch content := prompt.Content.(type) {
+		case *sdkmcp.TextContent:
+			builder.WriteString(content.Text)
+		case *sdkmcp.EmbeddedResource:
+			if content.Resource != nil {
+				builder.WriteString(resourceText(content.Resource))
+			}
+		case *sdkmcp.ResourceLink:
+			builder.WriteString(content.URI)
+		case *sdkmcp.ImageContent:
+			fmt.Fprintf(&builder, "image: %d bytes of %s", len(content.Data), content.MIMEType)
+		case *sdkmcp.AudioContent:
+			fmt.Fprintf(&builder, "audio: %d bytes of %s", len(content.Data), content.MIMEType)
 		}
+		builder.WriteByte('\n')
 	}
 	return strings.TrimSpace(builder.String()), nil
 }
@@ -513,4 +534,4 @@ func (m *Manager) Close() error {
 	return first
 }
 
-var _ toolapi.MCPCaller = (*Manager)(nil)
+var _ Caller = (*Manager)(nil)

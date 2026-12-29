@@ -1,6 +1,8 @@
 package host_test
 
 import (
+	"context"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -10,6 +12,42 @@ import (
 	"clara/pkg/tool/fs/local"
 	"clara/pkg/util/errs"
 )
+
+func TestListingDuringCancelledWrite(t *testing.T) {
+	dir := t.TempDir()
+	storage, err := host.New(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const kept = ".clara-core-write-kept"
+	if err := os.WriteFile(filepath.Join(dir, kept), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	check := func() {
+		t.Helper()
+		entries, err := storage.ReadDir(t.Context(), ".")
+		if err != nil || len(entries) != 1 || entries[0].Name != kept {
+			t.Fatalf("listed %+v: %v", entries, err)
+		}
+	}
+	reader, writer := io.Pipe()
+	defer writer.CloseWithError(context.Canceled)
+	done := make(chan error, 1)
+	go func() {
+		defer reader.Close()
+		_, err := storage.WriteStream(t.Context(), "file", reader, corefs.WriteOptions{})
+		done <- err
+	}()
+	if _, err := writer.Write([]byte("in progress")); err != nil {
+		t.Fatal(err)
+	}
+	check()
+	_ = writer.CloseWithError(context.Canceled)
+	if err := <-done; err == nil {
+		t.Fatal("cancelled upload succeeded")
+	}
+	check()
+}
 
 func TestNativePathsAndSymlinkOperations(t *testing.T) {
 	base := t.TempDir()
