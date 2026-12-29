@@ -20,6 +20,18 @@ func (f SessionFunc) Mutate(ctx context.Context, m code.Mutation) (code.Value, e
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *code.SessionMutation", m)
 }
 
+// The SessionDeliveryFunc type is an adapter to allow the use of ordinary
+// function as SessionDelivery mutator.
+type SessionDeliveryFunc func(context.Context, *code.SessionDeliveryMutation) (code.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f SessionDeliveryFunc) Mutate(ctx context.Context, m code.Mutation) (code.Value, error) {
+	if mv, ok := m.(*code.SessionDeliveryMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *code.SessionDeliveryMutation", m)
+}
+
 // The SessionTurnFunc type is an adapter to allow the use of ordinary
 // function as SessionTurn mutator.
 type SessionTurnFunc func(context.Context, *code.SessionTurnMutation) (code.Value, error)

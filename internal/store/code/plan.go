@@ -9,7 +9,7 @@ import (
 
 	ent "clara/ent/code"
 	entsession "clara/ent/code/session"
-	"clara/pkg/tool"
+	plantool "clara/pkg/tool/plan"
 	"clara/pkg/util/errs"
 )
 
@@ -149,7 +149,7 @@ func (d *sessionData) beginPlan(ctx context.Context) error {
 			d.Meta.PlanMode = execution.ModeAfterApproval
 		}
 		d.Meta.PendingPlan = nil
-		d.PlanSteps = tool.PlanState{}
+		d.PlanSteps = plantool.State{}
 	} else if d.Meta.PendingPlan != nil || !d.Meta.Plan.Unfinished() || d.Meta.Plan.ID != plan.ID {
 		return errs.ErrConflict
 	} else {
@@ -352,14 +352,14 @@ func (s *Store) PlanDocument(ctx context.Context, id string, approval bool) (Pla
 	return *plan, document, nil
 }
 
-func (s *Store) TrackedPlan(id string) (Plan, tool.PlanState, bool) {
+func (s *Store) TrackedPlan(id string) (Plan, plantool.State, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.data.Meta.Plan == nil || s.data.Meta.Plan.ID != id {
-		return Plan{}, tool.PlanState{}, false
+		return Plan{}, plantool.State{}, false
 	}
 	checklist := s.data.PlanSteps
-	checklist.Steps = append([]tool.PlanStep(nil), checklist.Steps...)
+	checklist.Steps = append([]plantool.Step(nil), checklist.Steps...)
 	return *s.data.Meta.Plan, checklist, true
 }
 
@@ -383,7 +383,7 @@ func (s *Store) ReviewPlan(ctx context.Context, id, phase, detail string) error 
 	return s.saveCheckpoint(ctx, next, false, turnChanges{})
 }
 
-func (s *Store) UpdateTrackedPlan(ctx context.Context, id string, update tool.PlanUpdate) error {
+func (s *Store) UpdateTrackedPlan(ctx context.Context, id string, update plantool.Update) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	next := s.data
@@ -391,7 +391,7 @@ func (s *Store) UpdateTrackedPlan(ctx context.Context, id string, update tool.Pl
 		next.Active == nil || next.Active.PlanID != id {
 		return errs.ErrConflict
 	}
-	checklist, err := tool.ValidatePlanUpdate(next.PlanSteps, update)
+	checklist, err := plantool.Validate(next.PlanSteps, update)
 	if err != nil {
 		return err
 	}

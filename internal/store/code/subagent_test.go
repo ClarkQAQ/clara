@@ -1,10 +1,9 @@
 package code
 
 import (
+	"clara/pkg/tool/subagent"
 	"encoding/json"
 	"testing"
-
-	"clara/pkg/tool"
 )
 
 func TestSubagentReceiptSurvivesReopen(t *testing.T) {
@@ -19,7 +18,7 @@ func TestSubagentReceiptSurvivesReopen(t *testing.T) {
 		db.Turn.Create().SetID(turn).SetBeforeMessages([]byte("[]")).SetTranscript([]byte("{}")).ExecX(ctx)
 		store.data.Active = &Turn{ID: turn}
 		for _, outcome := range []json.RawMessage{nil, json.RawMessage(`{"result":{"turn":"` + turn + `"}}`)} {
-			event := tool.TaskEvent{ID: "child", ScriptID: "code_1/c1", Kind: "subagent.receipt", Outcome: outcome}
+			event := subagent.Event{ID: "child", ScriptID: "code_1/c1", Kind: "subagent.receipt", Outcome: outcome}
 			if err := store.RecordTask(ctx, event); err != nil {
 				t.Fatal(err)
 			}

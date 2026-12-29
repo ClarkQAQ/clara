@@ -9,12 +9,11 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"time"
 
 	ent "clara/ent/code"
 	entsession "clara/ent/code/session"
-	"clara/internal/filelock"
 	"clara/pkg/core"
+	"clara/pkg/util/filelock"
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
 	_ "modernc.org/sqlite"
@@ -67,7 +66,7 @@ func openDatabase(ctx context.Context, home string, create bool) (*ent.Client, e
 
 	params := url.Values{
 		"mode":    {"rw"},
-		"_pragma": {"busy_timeout(5000)", "foreign_keys(ON)", "synchronous(FULL)"},
+		"_pragma": {fmt.Sprintf("busy_timeout(%d)", core.ToolLimitsFrom(ctx).PersistTimeout.Milliseconds()), "foreign_keys(ON)", "synchronous(FULL)"},
 		"_txlock": {"immediate"},
 	}
 	uri := databaseURI(path, params)
@@ -84,7 +83,7 @@ func openDatabase(ctx context.Context, home string, create bool) (*ent.Client, e
 }
 
 func lockMigrations(ctx context.Context, path string) (*os.File, error) {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, core.ToolLimitsFrom(ctx).PersistTimeout)
 	defer cancel()
 	lock, err := filelock.Acquire(ctx, path)
 	if err != nil {
@@ -128,8 +127,15 @@ func decodeMeta(body []byte) (Meta, error) {
 	return meta, err
 }
 
+func unarchived(selector *entsql.Selector) {
+	selector.Where(entsql.ExprP("coalesce(json_extract(CAST(" + selector.C(entsession.FieldMetadata) + " AS TEXT),'$.Archived'),0)=0"))
+}
+
 func List(home, project string) ([]Meta, error) {
-	ctx := context.Background()
+	return ListContext(context.Background(), home, project)
+}
+
+func ListContext(ctx context.Context, home, project string) ([]Meta, error) {
 	db, err := openDatabase(ctx, home, false)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
@@ -138,7 +144,7 @@ func List(home, project string) ([]Meta, error) {
 		return nil, err
 	}
 	defer db.Close()
-	query := db.Session.Query().Where(entsession.ProjectEQ(project)).
+	query := db.Session.Query().Where(unarchived, entsession.ProjectEQ(project)).
 		Order(entsession.ByUpdatedKey(entsql.OrderDesc()), entsession.ByID())
 	var rows [][]byte
 	if err := query.Select(entsession.FieldMetadata).Scan(ctx, &rows); err != nil {
@@ -165,7 +171,7 @@ func ListPage(ctx context.Context, home, cwd string, after *Meta) ([]Meta, error
 		key, id = after.Updated.UTC().Format(updatedKey), after.ID
 	}
 	query := db.Session.Query().Where(
-		entsession.UpdatedKeyLTE(key),
+		unarchived, entsession.UpdatedKeyLTE(key),
 		entsession.Or(entsession.UpdatedKeyLT(key), entsession.IDGT(id)),
 	)
 	switch {

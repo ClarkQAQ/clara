@@ -13,7 +13,7 @@ import (
 	"clara/pkg/appwire"
 	"clara/pkg/core"
 	"clara/pkg/model"
-	"clara/pkg/tool"
+	"clara/pkg/tool/question"
 )
 
 // Keep the published stream only until its authoritative step is staged.
@@ -112,7 +112,7 @@ func (c *turnChanges) addInput(turnID, display string, input model.Message, atta
 	m := c.addMessage(turnID, "user", "text", display)
 	if input.Metadata != nil && input.Metadata.QuestionID != "" {
 		m.Kind = "answer"
-		for _, reply := range tool.ParseQuestionReplies(Text(input)) {
+		for _, reply := range question.ParseReplies(Text(input)) {
 			m.QuestionItemIds = append(m.QuestionItemIds, reply.QuestionItemID)
 		}
 	}

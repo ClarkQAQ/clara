@@ -12,7 +12,7 @@ import (
 	"clara/pkg/appwire"
 	"clara/pkg/core"
 	"clara/pkg/model"
-	"clara/pkg/tool"
+	"clara/pkg/tool/question"
 	"clara/pkg/util/errs"
 )
 
@@ -376,7 +376,7 @@ func TestArchiveLengthMarksReplyBeforeQuestion(t *testing.T) {
 	defer s.Close()
 	state := core.State{ID: "session_length", ActiveRun: "run_length", Messages: []model.Message{model.NewUserMessage("Ask")}}
 	saveArchiveState(t, s, &state)
-	call := model.ToolCallPart{ToolName: tool.QuestionTool, ToolCallID: "ask", Input: `{"questions":[{"id":"choice","question":"Choose?","options":[{"label":"Yes"}]}]}`}
+	call := model.ToolCallPart{ToolName: question.Ask, ToolCallID: "ask", Input: `{"questions":[{"id":"choice","question":"Choose?","options":[{"label":"Yes"}]}]}`}
 	state.Staged = []model.Message{{Role: model.MessageRoleAssistant, Content: []model.MessagePart{model.TextPart{Text: "cut reply"}, call}}}
 	saveArchiveState(t, s, &state)
 	receipt := model.ToolResultPart{ToolCallID: "ask", Output: model.ToolResultOutputContentText{Text: `{"status":"posted","question_id":"posted"}`}}

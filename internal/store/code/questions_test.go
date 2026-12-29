@@ -7,14 +7,14 @@ import (
 
 	"clara/pkg/core"
 	"clara/pkg/model"
-	"clara/pkg/tool"
+	"clara/pkg/tool/question"
 )
 
 func TestInterruptedDirectQuestionDoesNotCreateReceipt(t *testing.T) {
 	store := New(t.TempDir(), Meta{Project: "/test"})
 	defer store.Close()
 	ctx := t.Context()
-	call := model.ToolCallPart{ToolName: tool.QuestionTool, ToolCallID: "ask", Input: `{"questions":[{"id":"choice","text":"Choose?"}]}`}
+	call := model.ToolCallPart{ToolName: question.Ask, ToolCallID: "ask", Input: `{"questions":[{"id":"choice","text":"Choose?"}]}`}
 	state := core.State{ID: "session_test", Revision: 1, ActiveRun: "run_asking", Messages: []model.Message{model.NewUserMessage("Ask")},
 		Staged: []model.Message{{Role: model.MessageRoleAssistant, Content: []model.MessagePart{call}}}, Pending: []core.Pending{{Call: call}}}
 	if err := store.Save(ctx, state); err != nil {
@@ -38,9 +38,9 @@ func TestRecoverInterruptedScriptQuestionAndPersistSkip(t *testing.T) {
 	if err := store.Save(ctx, state); err != nil {
 		t.Fatal(err)
 	}
-	call := model.ToolCallPart{ToolName: "codemode", ToolCallID: "script", Input: `{"code":"return await tools.request_user_input({questions:[{id:'choice',text:'Choose?'}]})"}`}
+	call := model.ToolCallPart{ToolName: "codemode", ToolCallID: "script", Input: `{"code":"return await tools.clara__question__ask({questions:[{id:'choice',text:'Choose?'}]})"}`}
 	meta, err := json.Marshal(core.ScriptMetadata{ID: "script", Calls: []core.ScriptReceipt{{
-		ID: "ask", Name: tool.QuestionTool, Args: json.RawMessage(`{"questions":[{"id":"choice","text":"Choose?"}]}`),
+		ID: "ask", Name: question.Ask, Args: json.RawMessage(`{"questions":[{"id":"choice","text":"Choose?"}]}`),
 		Text: `{"status":"posted","question_id":"posted"}`,
 	}}})
 	if err != nil {

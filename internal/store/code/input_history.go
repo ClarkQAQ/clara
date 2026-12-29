@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"clara/internal/filelock"
+	"clara/pkg/util/filelock"
 )
 
 var errInputHistoryMalformed = errors.New("history.jsonl contains malformed records; valid entries were retained")

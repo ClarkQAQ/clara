@@ -57,6 +57,31 @@ var (
 			},
 		},
 	}
+	// SessionDeliveriesColumns holds the columns for the "session_deliveries" table.
+	SessionDeliveriesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "request_id", Type: field.TypeString, Unique: true},
+		{Name: "target", Type: field.TypeString},
+		{Name: "source", Type: field.TypeString},
+		{Name: "operation", Type: field.TypeString},
+		{Name: "input", Type: field.TypeBytes},
+		{Name: "state", Type: field.TypeEnum, Enums: []string{"pending", "claimed", "done"}, Default: "pending"},
+		{Name: "output", Type: field.TypeBytes, Nullable: true},
+		{Name: "error", Type: field.TypeString, Nullable: true},
+	}
+	// SessionDeliveriesTable holds the schema information for the "session_deliveries" table.
+	SessionDeliveriesTable = &schema.Table{
+		Name:       "session_deliveries",
+		Columns:    SessionDeliveriesColumns,
+		PrimaryKey: []*schema.Column{SessionDeliveriesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "sessiondelivery_target_state",
+				Unique:  false,
+				Columns: []*schema.Column{SessionDeliveriesColumns[2], SessionDeliveriesColumns[6]},
+			},
+		},
+	}
 	// SessionTurnsColumns holds the columns for the "session_turns" table.
 	SessionTurnsColumns = []*schema.Column{
 		{Name: "position", Type: field.TypeInt},
@@ -170,6 +195,7 @@ var (
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
 		SessionsTable,
+		SessionDeliveriesTable,
 		SessionTurnsTable,
 		TaskRecordsTable,
 		TranscriptMessagesTable,

@@ -7,7 +7,7 @@ import (
 
 	"clara/pkg/core"
 	"clara/pkg/model"
-	"clara/pkg/tool"
+	goaltool "clara/pkg/tool/goal"
 )
 
 func TestGoalCheckpointMaterializesDraftAndRestoresHistory(t *testing.T) {
@@ -19,7 +19,7 @@ func TestGoalCheckpointMaterializesDraftAndRestoresHistory(t *testing.T) {
 	if err := store.Save(ctx, state); err != nil {
 		t.Fatal(err)
 	}
-	goal := tool.GoalState{Objective: "Verify the project", Status: tool.GoalActive, TokenBudget: 1000, TurnBudget: 5}
+	goal := goaltool.State{Objective: "Verify the project", Status: goaltool.Active, TokenBudget: 1000, TurnBudget: 5}
 	if cell, err := store.SaveGoal(goal); err != nil || cell.Kind != GoalUpdatedKind || cell.Text != "Goal started" {
 		t.Fatalf("start cell = %+v, err = %v", cell, err)
 	}
@@ -36,7 +36,7 @@ func TestGoalCheckpointMaterializesDraftAndRestoresHistory(t *testing.T) {
 	if cell, err := store.SaveGoal(goal); err != nil || cell.Kind != "" {
 		t.Fatalf("goal usage should save without a transcript cell: %+v, %v", cell, err)
 	}
-	goal.Status = tool.GoalPaused
+	goal.Status = goaltool.Paused
 	if cell, err := store.SaveGoal(goal); err != nil || cell.Text != "Goal paused" {
 		t.Fatalf("pause cell = %+v, err = %v", cell, err)
 	}
@@ -72,7 +72,7 @@ func TestGoalCheckpointMaterializesDraftAndRestoresHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer child.Close()
-	if child.GoalState() != (tool.GoalState{}) || len(child.GoalMarkers()) != 1 {
+	if child.GoalState() != (goaltool.State{}) || len(child.GoalMarkers()) != 1 {
 		t.Fatalf("fork should only inherit goal history: %+v, %+v", child.GoalState(), child.GoalMarkers())
 	}
 }
@@ -101,8 +101,8 @@ func TestSaveGoalRollsBackWithItsTranscript(t *testing.T) {
 		t.Fatal(err)
 	}
 	query(`CREATE TRIGGER reject_goal_insert BEFORE INSERT ON sessions BEGIN SELECT RAISE(ABORT, 'goal insert failed'); END`)
-	goal := tool.GoalState{Objective: "Verify", Status: tool.GoalActive}
-	if cell, err := store.SaveGoal(goal); err == nil || cell.Kind != "" || store.GoalState() != (tool.GoalState{}) || len(store.GoalMarkers()) != 0 || store.lock != nil {
+	goal := goaltool.State{Objective: "Verify", Status: goaltool.Active}
+	if cell, err := store.SaveGoal(goal); err == nil || cell.Kind != "" || store.GoalState() != (goaltool.State{}) || len(store.GoalMarkers()) != 0 || store.lock != nil {
 		t.Fatalf("failed first checkpoint leaked state: %+v, %v", cell, err)
 	}
 	if _, err := Open(home, state.ID, project); !errors.Is(err, os.ErrNotExist) {
@@ -120,7 +120,7 @@ func TestSaveGoalRollsBackWithItsTranscript(t *testing.T) {
 	}
 	query(`CREATE TRIGGER reject_goal_update BEFORE UPDATE ON sessions BEGIN SELECT RAISE(ABORT, 'goal update failed'); END`)
 	paused := goal
-	paused.Status = tool.GoalPaused
+	paused.Status = goaltool.Paused
 	if cell, err := store.SaveGoal(paused); err == nil || cell.Kind != "" || store.GoalState() != goal || len(store.ActiveTurn().Cells) != 0 {
 		t.Fatalf("failed update changed the active goal or turn: %+v, %v", cell, err)
 	}
@@ -172,7 +172,7 @@ func TestGoalMarkersFollowForkBoundary(t *testing.T) {
 	if err := store.Save(ctx, core.State{ID: "session_goal_fork", Revision: 1}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.SaveGoal(tool.GoalState{Objective: "First objective", Status: tool.GoalActive}); err != nil {
+	if _, err := store.SaveGoal(goaltool.State{Objective: "First objective", Status: goaltool.Active}); err != nil {
 		t.Fatal(err)
 	}
 	child, err := store.Fork(ctx, -1)
@@ -180,7 +180,7 @@ func TestGoalMarkersFollowForkBoundary(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer child.Close()
-	if _, err := child.SaveGoal(tool.GoalState{Objective: "Second objective", Status: tool.GoalActive}); err != nil {
+	if _, err := child.SaveGoal(goaltool.State{Objective: "Second objective", Status: goaltool.Active}); err != nil {
 		t.Fatal(err)
 	}
 	if got := child.GoalMarkers(); len(got) != 2 || got[0].AfterFork || !got[1].AfterFork || got[0].AfterTurn != 0 || got[1].AfterTurn != 0 {

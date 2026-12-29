@@ -197,3 +197,31 @@ func TestForkSharesTurnAndSerializesLateInput(t *testing.T) {
 		}
 	}
 }
+
+func TestSessionDatabaseCancellationAndTimeout(t *testing.T) {
+	home := t.TempDir()
+	ctx := core.WithToolLimits(t.Context(), core.ToolLimits{PersistTimeout: 25 * time.Hour})
+	store := New(home, Meta{Project: "/test"})
+	if err := store.Save(ctx, core.State{ID: "session_timeout", Revision: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := OpenContext(ctx, home, "session_timeout", "/test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Close()
+	if reopened.persistTimeout != 25*time.Hour {
+		t.Fatal("session database ignored the configured timeout")
+	}
+	canceled, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, err := ListContext(canceled, home, "/test"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("list ignored cancellation: %v", err)
+	}
+	if _, err := OpenContext(canceled, home, "session_timeout", "/test"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("open ignored cancellation: %v", err)
+	}
+}

@@ -7,7 +7,7 @@ import (
 
 	"clara/pkg/core"
 	"clara/pkg/model"
-	"clara/pkg/tool"
+	"clara/pkg/tool/files"
 	"clara/pkg/util/id"
 )
 
@@ -36,7 +36,7 @@ func TestResumeOutputAndLongHistory(t *testing.T) {
 		t.Fatalf("lost cursor: %v", err)
 	}
 	ctx = core.WithToolLimits(ctx, core.ToolLimits{Store: reopened, OutputBytes: 100})
-	page, err := tool.ReadOutput().Run(ctx, model.ToolCall{Input: fmt.Sprintf(`{"ref":%q,"offset":%d}`, ref, len(text)-len("尾部"))})
+	page, err := new(files.Files).Read().Run(ctx, model.ToolCall{Input: fmt.Sprintf(`{"ref":%q,"byte_offset":%d}`, ref, len(text)-len("尾部"))})
 	if err != nil || page.Content != "尾部" {
 		t.Fatalf("output tail: %q %v", page.Content, err)
 	}

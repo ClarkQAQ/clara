@@ -10,12 +10,12 @@ import (
 	"clara/ent/code/taskrecord"
 	"clara/pkg/appwire"
 	"clara/pkg/core"
-	"clara/pkg/tool"
+	"clara/pkg/tool/subagent"
 	"clara/pkg/util/errs"
 	entsql "entgo.io/ent/dialect/sql"
 )
 
-func (s *Store) RecordTask(ctx context.Context, e tool.TaskEvent) error {
+func (s *Store) RecordTask(ctx context.Context, e subagent.Event) error {
 	body, err := json.Marshal(e)
 	if err != nil {
 		return err
@@ -114,18 +114,18 @@ func (t *Turn) normalizeRuntime() {
 }
 
 // SubagentReceipt looks up the latest delivery marker or result of this turn.
-func (s *Store) SubagentReceipt(ctx context.Context, callID string) (tool.TaskEvent, error) {
+func (s *Store) SubagentReceipt(ctx context.Context, callID string) (subagent.Event, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.db == nil || s.data.Active == nil {
-		return tool.TaskEvent{}, errs.ErrNotFound
+		return subagent.Event{}, errs.ErrNotFound
 	}
-	body, err := s.db.TaskRecord.Query().Where(taskrecord.TurnIDEQ(s.data.Active.ID), taskrecord.BodyHasPrefix(tool.SubagentRecordPrefix(callID))).
+	body, err := s.db.TaskRecord.Query().Where(taskrecord.TurnIDEQ(s.data.Active.ID), taskrecord.BodyHasPrefix(subagent.SubagentRecordPrefix(callID))).
 		Order(ent.Desc(taskrecord.FieldID)).Select(taskrecord.FieldBody).First(ctx)
 	if err != nil {
-		return tool.TaskEvent{}, err
+		return subagent.Event{}, err
 	}
-	var e tool.TaskEvent
+	var e subagent.Event
 	err = json.Unmarshal([]byte(body.Body), &e)
 	return e, err
 }

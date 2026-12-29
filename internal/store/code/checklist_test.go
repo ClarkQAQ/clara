@@ -9,7 +9,7 @@ import (
 
 	"clara/pkg/core"
 	"clara/pkg/model"
-	"clara/pkg/tool"
+	plantool "clara/pkg/tool/plan"
 )
 
 func TestPlanTimeAcrossCheckpointsPauseAndReopen(t *testing.T) {
@@ -69,8 +69,8 @@ func TestPlanTimeAcrossCheckpointsPauseAndReopen(t *testing.T) {
 		check(1750)
 		start("run_second", false)
 		time.Sleep(3 * time.Second)
-		if err := store.UpdateTrackedPlan(ctx, plan.ID, tool.PlanUpdate{Status: PlanCompleted,
-			Summary: "Verified", Steps: []tool.PlanStep{{Step: "Test", Status: "completed"}}}); err != nil {
+		if err := store.UpdateTrackedPlan(ctx, plan.ID, plantool.Update{Status: PlanCompleted,
+			Summary: "Verified", Steps: []plantool.Step{{Step: "Test", Status: "completed"}}}); err != nil {
 			t.Fatal(err)
 		}
 		time.Sleep(250 * time.Millisecond)
@@ -93,7 +93,7 @@ func TestChecklistSnapshots(t *testing.T) {
 		turn.collect([]core.Event{{Sequence: turn.Cursor + 1, Kind: kind, Data: json.RawMessage(body)}})
 	}
 	emit(ChecklistKind, first)
-	emit("tool.activity", `{"call_id":"broken","name":"update_plan","status":"failed","error":"missing status"}`)
+	emit("tool.activity", `{"call_id":"broken","name":"clara__plan__update","status":"failed","error":"missing status"}`)
 	emit(ChecklistKind, first)
 	for _, invalid := range []string{`{`, `{}`, `{"plan":[]}`, `{"plan":[{"step":"  ","status":"completed"}]}`, `{"plan":[{"step":"Run","status":"unknown"}]}`} {
 		emit(ChecklistKind, invalid)
@@ -114,9 +114,9 @@ func TestChecklistSnapshots(t *testing.T) {
 }
 
 func TestChecklistTranscriptBudget(t *testing.T) {
-	plan := tool.PlanState{Steps: make([]tool.PlanStep, 64)}
+	plan := plantool.State{Steps: make([]plantool.Step, 64)}
 	for i := range plan.Steps {
-		plan.Steps[i] = tool.PlanStep{Step: strings.Repeat("x", 1024), Status: "pending"}
+		plan.Steps[i] = plantool.Step{Step: strings.Repeat("x", 1024), Status: "pending"}
 	}
 	data, err := json.Marshal(plan)
 	if err != nil {
@@ -159,15 +159,15 @@ func TestTurnPlanOutcomeSurvivesReopen(t *testing.T) {
 			if err := store.Save(WithPlanExecution(ctx, PlanExecution{Plan: plan, Approval: true}), state); err != nil {
 				t.Fatal(err)
 			}
-			steps := []tool.PlanStep{{Step: "Inspect", Status: "completed"}}
-			update := tool.PlanUpdate{Steps: steps, Status: tc.outcome}
+			steps := []plantool.Step{{Step: "Inspect", Status: "completed"}}
+			update := plantool.Update{Steps: steps, Status: tc.outcome}
 			if tc.outcome != "" {
 				update.Summary = "Checked the output."
 			}
 			if err := store.UpdateTrackedPlan(ctx, plan.ID, update); err != nil {
 				t.Fatal(err)
 			}
-			raw, err := json.Marshal(tool.PlanState{Steps: steps})
+			raw, err := json.Marshal(plantool.State{Steps: steps})
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -5,10 +5,10 @@ import (
 	"errors"
 	"slices"
 	"strings"
-	"time"
 
+	"clara/pkg/core"
 	"clara/pkg/model"
-	"clara/pkg/tool"
+	"clara/pkg/tool/goal"
 	"clara/pkg/util/errs"
 )
 
@@ -25,7 +25,7 @@ type GoalMarker struct {
 	Cell      Cell
 }
 
-func (s *Store) GoalState() tool.GoalState {
+func (s *Store) GoalState() goal.State {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.data.Goal
@@ -38,7 +38,7 @@ func (s *Store) GoalMarkers() []GoalMarker {
 }
 
 // SaveGoal checkpoints the goal and its visible status transition together.
-func (s *Store) SaveGoal(state tool.GoalState) (_ Cell, err error) {
+func (s *Store) SaveGoal(state goal.State) (_ Cell, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	next := s.data
@@ -49,7 +49,8 @@ func (s *Store) SaveGoal(state tool.GoalState) (_ Cell, err error) {
 	if state == next.Goal {
 		return Cell{}, nil
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx := core.WithToolLimits(context.Background(), core.ToolLimits{PersistTimeout: s.persistTimeout})
+	ctx, cancel := context.WithTimeout(ctx, s.persistTimeout)
 	defer cancel()
 	if first {
 		if err := s.openWriter(ctx, next.Meta.ID); err != nil {
@@ -96,36 +97,36 @@ func (d *sessionData) recordGoalTransition(cell Cell) Cell {
 	return cell
 }
 
-func goalTransition(previous, state tool.GoalState) Cell {
+func goalTransition(previous, state goal.State) Cell {
 	if state.Status == previous.Status && state.Objective == previous.Objective {
 		return Cell{}
 	}
 	var words, detail string
 	switch state.Status {
-	case tool.GoalActive:
+	case goal.Active:
 		switch previous.Status {
-		case tool.GoalPaused, tool.GoalBlocked:
+		case goal.Paused, goal.Blocked:
 			if previous.Objective == state.Objective {
 				words = "Goal resumed"
 			} else {
 				words = "Goal replaced"
 			}
-		case tool.GoalActive:
+		case goal.Active:
 			words = "Goal replaced"
 		default:
 			words = "Goal started"
 		}
-	case tool.GoalPaused:
+	case goal.Paused:
 		words = "Goal paused"
-	case tool.GoalCompleted:
+	case goal.Completed:
 		words, detail = "Goal completed", state.Summary
-	case tool.GoalBlocked:
+	case goal.Blocked:
 		words, detail = "Goal blocked", state.Blocker
-	case tool.GoalExhausted:
+	case goal.Exhausted:
 		words = "Goal budget exhausted"
 	case "":
 		switch previous.Status {
-		case tool.GoalCompleted, tool.GoalExhausted:
+		case goal.Completed, goal.Exhausted:
 			words = "Goal cleared"
 		default:
 			words = "Goal cancelled"

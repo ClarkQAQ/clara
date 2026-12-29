@@ -9,6 +9,9 @@ import (
 // Session is the predicate function for session builders.
 type Session func(*sql.Selector)
 
+// SessionDelivery is the predicate function for sessiondelivery builders.
+type SessionDelivery func(*sql.Selector)
+
 // SessionTurn is the predicate function for sessionturn builders.
 type SessionTurn func(*sql.Selector)
 

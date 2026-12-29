@@ -8,7 +8,9 @@ import (
 
 	"clara/pkg/core"
 	"clara/pkg/model"
-	"clara/pkg/tool"
+	"clara/pkg/tool/plan"
+	questiontool "clara/pkg/tool/question"
+	"clara/pkg/tool/run"
 )
 
 const (
@@ -45,8 +47,8 @@ func (c Cell) DisplayBytes() int {
 }
 
 // ParseChecklist ignores unusable snapshots and repeated steps from outcome-only updates.
-func ParseChecklist(data []byte, previous *tool.PlanState) *tool.PlanState {
-	var state tool.PlanState
+func ParseChecklist(data []byte, previous *plan.State) *plan.State {
+	var state plan.State
 	if json.Unmarshal(data, &state) != nil || len(state.Steps) == 0 {
 		return nil
 	}
@@ -67,7 +69,7 @@ func ParseChecklist(data []byte, previous *tool.PlanState) *tool.PlanState {
 }
 
 func (t *Turn) appendChecklist(data []byte) {
-	var previous *tool.PlanState
+	var previous *plan.State
 	for _, cell := range slices.Backward(t.Cells) {
 		if cell.Checklist != nil {
 			previous = cell.Checklist
@@ -132,7 +134,7 @@ func (t *Turn) collectStored(events []core.Event, store *Store) string {
 		switch event.Kind {
 		case "team", "runtime":
 			if event.Kind == "runtime" && t.PlanID != "" {
-				var state tool.RuntimeState
+				var state run.State
 				if json.Unmarshal(event.Data, &state) == nil {
 					t.planSleeping = state.WakeAt > 0
 				}
@@ -201,7 +203,7 @@ func (t *Turn) collectStored(events []core.Event, store *Store) string {
 			}
 		case "tool.result":
 			var result model.ToolResultContent
-			if json.Unmarshal(event.Data, &result) == nil && tool.IsQuestion(result.ToolName) {
+			if json.Unmarshal(event.Data, &result) == nil && questiontool.IsTool(result.ToolName) {
 				cell := ToolOutput(result)
 				t.append(cell.Kind, cell.Text)
 			}
@@ -274,7 +276,7 @@ func ToolOutput(result model.ToolResultContent) Cell {
 		}
 		return Cell{Kind: "notice", Text: detail}
 	}
-	if tool.IsQuestion(result.ToolName) {
+	if questiontool.IsTool(result.ToolName) {
 		if text, ok := model.AsToolResultOutputType[model.ToolResultOutputContentText](result.Result); ok {
 			var value struct {
 				Questions map[string]string

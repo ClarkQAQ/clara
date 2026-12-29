@@ -8,7 +8,7 @@ import (
 
 	"clara/pkg/core"
 	"clara/pkg/model"
-	"clara/pkg/tool"
+	"clara/pkg/tool/shell"
 )
 
 type ToolActivity struct {
@@ -71,7 +71,7 @@ type RetryStatus struct {
 func NewToolActivity(call model.ToolCallContent, now time.Time) ToolActivity {
 	activity := ToolActivity{Group: core.ToolGroup(call.ToolName), CallID: call.ToolCallID, ParentToolCallID: call.ParentToolCallID, ScriptID: call.ScriptID, Name: call.ToolName, Arguments: excerpt(call.Input, 16<<10), Status: "running", Started: now}
 	var args struct {
-		Command, Path, Query, Pattern, Input, Name, From, To string
+		Command, Path, Query, Pattern, Input, Name, From, To, Ref string
 	}
 	_ = json.Unmarshal([]byte(call.Input), &args)
 	switch call.ToolName {
@@ -92,6 +92,9 @@ func NewToolActivity(call model.ToolCallContent, now time.Time) ToolActivity {
 		activity.Title = "Background terminal"
 	case "read", "document_read":
 		activity.Title, activity.Detail = "Read", args.Path
+		if activity.Detail == "" && call.ToolName == "read" {
+			activity.Detail = args.Ref
+		}
 	case "list", "glob", "grep":
 		activity.Title = "Search"
 		activity.Detail = strings.TrimSpace(strings.Join([]string{args.Query, args.Pattern, args.Path}, " "))
@@ -189,7 +192,7 @@ func (t ToolActivity) WithResult(result model.ToolResultContent, now time.Time) 
 			t.Error = excerpt(failure.Error.Error(), 1000)
 		}
 	}
-	if detail := tool.ShellOutputDetails(result.ClientMetadata); detail != nil {
+	if detail := shell.OutputDetails(result.ClientMetadata); detail != nil {
 		t.OutputRef, t.OutputBytes, t.OutputKnown = detail.Ref, detail.Bytes, true
 		t.OutputIncomplete, t.OutputSaveError = detail.Incomplete, detail.SaveError
 		t.OutputStreamError = detail.StreamError

@@ -16,6 +16,8 @@ type Tx struct {
 	config
 	// Session is the client for interacting with the Session builders.
 	Session *SessionClient
+	// SessionDelivery is the client for interacting with the SessionDelivery builders.
+	SessionDelivery *SessionDeliveryClient
 	// SessionTurn is the client for interacting with the SessionTurn builders.
 	SessionTurn *SessionTurnClient
 	// TaskRecord is the client for interacting with the TaskRecord builders.
@@ -156,6 +158,7 @@ func (tx *Tx) Client() *Client {
 
 func (tx *Tx) init() {
 	tx.Session = NewSessionClient(tx.config)
+	tx.SessionDelivery = NewSessionDeliveryClient(tx.config)
 	tx.SessionTurn = NewSessionTurnClient(tx.config)
 	tx.TaskRecord = NewTaskRecordClient(tx.config)
 	tx.TranscriptMessage = NewTranscriptMessageClient(tx.config)

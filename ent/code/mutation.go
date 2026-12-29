@@ -5,6 +5,7 @@ package code
 import (
 	"clara/ent/code/predicate"
 	"clara/ent/code/session"
+	"clara/ent/code/sessiondelivery"
 	"clara/ent/code/sessionturn"
 	"clara/ent/code/taskrecord"
 	"clara/ent/code/transcriptmessage"
@@ -29,6 +30,7 @@ const (
 
 	// Node types.
 	TypeSession           = "Session"
+	TypeSessionDelivery   = "SessionDelivery"
 	TypeSessionTurn       = "SessionTurn"
 	TypeTaskRecord        = "TaskRecord"
 	TypeTranscriptMessage = "TranscriptMessage"
@@ -767,6 +769,751 @@ func (m *SessionMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown Session edge %s", name)
+}
+
+// SessionDeliveryMutation represents an operation that mutates the SessionDelivery nodes in the graph.
+type SessionDeliveryMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	request_id    *string
+	target        *string
+	source        *string
+	operation     *string
+	input         *[]byte
+	state         *sessiondelivery.State
+	output        *[]byte
+	error         *string
+	clearedFields map[string]struct{}
+	done          bool
+	oldValue      func(context.Context) (*SessionDelivery, error)
+	predicates    []predicate.SessionDelivery
+}
+
+var _ ent.Mutation = (*SessionDeliveryMutation)(nil)
+
+// sessiondeliveryOption allows management of the mutation configuration using functional options.
+type sessiondeliveryOption func(*SessionDeliveryMutation)
+
+// newSessionDeliveryMutation creates new mutation for the SessionDelivery entity.
+func newSessionDeliveryMutation(c config, op Op, opts ...sessiondeliveryOption) *SessionDeliveryMutation {
+	m := &SessionDeliveryMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeSessionDelivery,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withSessionDeliveryID sets the ID field of the mutation.
+func withSessionDeliveryID(id int) sessiondeliveryOption {
+	return func(m *SessionDeliveryMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *SessionDelivery
+		)
+		m.oldValue = func(ctx context.Context) (*SessionDelivery, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().SessionDelivery.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withSessionDelivery sets the old SessionDelivery of the mutation.
+func withSessionDelivery(node *SessionDelivery) sessiondeliveryOption {
+	return func(m *SessionDeliveryMutation) {
+		m.oldValue = func(context.Context) (*SessionDelivery, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m SessionDeliveryMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m SessionDeliveryMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("code: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *SessionDeliveryMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *SessionDeliveryMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().SessionDelivery.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetRequestID sets the "request_id" field.
+func (m *SessionDeliveryMutation) SetRequestID(s string) {
+	m.request_id = &s
+}
+
+// RequestID returns the value of the "request_id" field in the mutation.
+func (m *SessionDeliveryMutation) RequestID() (r string, exists bool) {
+	v := m.request_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRequestID returns the old "request_id" field's value of the SessionDelivery entity.
+// If the SessionDelivery object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SessionDeliveryMutation) OldRequestID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRequestID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRequestID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRequestID: %w", err)
+	}
+	return oldValue.RequestID, nil
+}
+
+// ResetRequestID resets all changes to the "request_id" field.
+func (m *SessionDeliveryMutation) ResetRequestID() {
+	m.request_id = nil
+}
+
+// SetTarget sets the "target" field.
+func (m *SessionDeliveryMutation) SetTarget(s string) {
+	m.target = &s
+}
+
+// Target returns the value of the "target" field in the mutation.
+func (m *SessionDeliveryMutation) Target() (r string, exists bool) {
+	v := m.target
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTarget returns the old "target" field's value of the SessionDelivery entity.
+// If the SessionDelivery object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SessionDeliveryMutation) OldTarget(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTarget is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTarget requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTarget: %w", err)
+	}
+	return oldValue.Target, nil
+}
+
+// ResetTarget resets all changes to the "target" field.
+func (m *SessionDeliveryMutation) ResetTarget() {
+	m.target = nil
+}
+
+// SetSource sets the "source" field.
+func (m *SessionDeliveryMutation) SetSource(s string) {
+	m.source = &s
+}
+
+// Source returns the value of the "source" field in the mutation.
+func (m *SessionDeliveryMutation) Source() (r string, exists bool) {
+	v := m.source
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSource returns the old "source" field's value of the SessionDelivery entity.
+// If the SessionDelivery object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SessionDeliveryMutation) OldSource(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSource is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSource requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSource: %w", err)
+	}
+	return oldValue.Source, nil
+}
+
+// ResetSource resets all changes to the "source" field.
+func (m *SessionDeliveryMutation) ResetSource() {
+	m.source = nil
+}
+
+// SetOperation sets the "operation" field.
+func (m *SessionDeliveryMutation) SetOperation(s string) {
+	m.operation = &s
+}
+
+// Operation returns the value of the "operation" field in the mutation.
+func (m *SessionDeliveryMutation) Operation() (r string, exists bool) {
+	v := m.operation
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOperation returns the old "operation" field's value of the SessionDelivery entity.
+// If the SessionDelivery object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SessionDeliveryMutation) OldOperation(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOperation is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOperation requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOperation: %w", err)
+	}
+	return oldValue.Operation, nil
+}
+
+// ResetOperation resets all changes to the "operation" field.
+func (m *SessionDeliveryMutation) ResetOperation() {
+	m.operation = nil
+}
+
+// SetInput sets the "input" field.
+func (m *SessionDeliveryMutation) SetInput(b []byte) {
+	m.input = &b
+}
+
+// Input returns the value of the "input" field in the mutation.
+func (m *SessionDeliveryMutation) Input() (r []byte, exists bool) {
+	v := m.input
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldInput returns the old "input" field's value of the SessionDelivery entity.
+// If the SessionDelivery object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SessionDeliveryMutation) OldInput(ctx context.Context) (v []byte, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldInput is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldInput requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldInput: %w", err)
+	}
+	return oldValue.Input, nil
+}
+
+// ResetInput resets all changes to the "input" field.
+func (m *SessionDeliveryMutation) ResetInput() {
+	m.input = nil
+}
+
+// SetState sets the "state" field.
+func (m *SessionDeliveryMutation) SetState(s sessiondelivery.State) {
+	m.state = &s
+}
+
+// State returns the value of the "state" field in the mutation.
+func (m *SessionDeliveryMutation) State() (r sessiondelivery.State, exists bool) {
+	v := m.state
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldState returns the old "state" field's value of the SessionDelivery entity.
+// If the SessionDelivery object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SessionDeliveryMutation) OldState(ctx context.Context) (v sessiondelivery.State, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldState is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldState requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldState: %w", err)
+	}
+	return oldValue.State, nil
+}
+
+// ResetState resets all changes to the "state" field.
+func (m *SessionDeliveryMutation) ResetState() {
+	m.state = nil
+}
+
+// SetOutput sets the "output" field.
+func (m *SessionDeliveryMutation) SetOutput(b []byte) {
+	m.output = &b
+}
+
+// Output returns the value of the "output" field in the mutation.
+func (m *SessionDeliveryMutation) Output() (r []byte, exists bool) {
+	v := m.output
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOutput returns the old "output" field's value of the SessionDelivery entity.
+// If the SessionDelivery object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SessionDeliveryMutation) OldOutput(ctx context.Context) (v []byte, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOutput is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOutput requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOutput: %w", err)
+	}
+	return oldValue.Output, nil
+}
+
+// ClearOutput clears the value of the "output" field.
+func (m *SessionDeliveryMutation) ClearOutput() {
+	m.output = nil
+	m.clearedFields[sessiondelivery.FieldOutput] = struct{}{}
+}
+
+// OutputCleared returns if the "output" field was cleared in this mutation.
+func (m *SessionDeliveryMutation) OutputCleared() bool {
+	_, ok := m.clearedFields[sessiondelivery.FieldOutput]
+	return ok
+}
+
+// ResetOutput resets all changes to the "output" field.
+func (m *SessionDeliveryMutation) ResetOutput() {
+	m.output = nil
+	delete(m.clearedFields, sessiondelivery.FieldOutput)
+}
+
+// SetError sets the "error" field.
+func (m *SessionDeliveryMutation) SetError(s string) {
+	m.error = &s
+}
+
+// Error returns the value of the "error" field in the mutation.
+func (m *SessionDeliveryMutation) Error() (r string, exists bool) {
+	v := m.error
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldError returns the old "error" field's value of the SessionDelivery entity.
+// If the SessionDelivery object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SessionDeliveryMutation) OldError(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldError is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldError requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldError: %w", err)
+	}
+	return oldValue.Error, nil
+}
+
+// ClearError clears the value of the "error" field.
+func (m *SessionDeliveryMutation) ClearError() {
+	m.error = nil
+	m.clearedFields[sessiondelivery.FieldError] = struct{}{}
+}
+
+// ErrorCleared returns if the "error" field was cleared in this mutation.
+func (m *SessionDeliveryMutation) ErrorCleared() bool {
+	_, ok := m.clearedFields[sessiondelivery.FieldError]
+	return ok
+}
+
+// ResetError resets all changes to the "error" field.
+func (m *SessionDeliveryMutation) ResetError() {
+	m.error = nil
+	delete(m.clearedFields, sessiondelivery.FieldError)
+}
+
+// Where appends a list predicates to the SessionDeliveryMutation builder.
+func (m *SessionDeliveryMutation) Where(ps ...predicate.SessionDelivery) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the SessionDeliveryMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *SessionDeliveryMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.SessionDelivery, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *SessionDeliveryMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *SessionDeliveryMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (SessionDelivery).
+func (m *SessionDeliveryMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *SessionDeliveryMutation) Fields() []string {
+	fields := make([]string, 0, 8)
+	if m.request_id != nil {
+		fields = append(fields, sessiondelivery.FieldRequestID)
+	}
+	if m.target != nil {
+		fields = append(fields, sessiondelivery.FieldTarget)
+	}
+	if m.source != nil {
+		fields = append(fields, sessiondelivery.FieldSource)
+	}
+	if m.operation != nil {
+		fields = append(fields, sessiondelivery.FieldOperation)
+	}
+	if m.input != nil {
+		fields = append(fields, sessiondelivery.FieldInput)
+	}
+	if m.state != nil {
+		fields = append(fields, sessiondelivery.FieldState)
+	}
+	if m.output != nil {
+		fields = append(fields, sessiondelivery.FieldOutput)
+	}
+	if m.error != nil {
+		fields = append(fields, sessiondelivery.FieldError)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *SessionDeliveryMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case sessiondelivery.FieldRequestID:
+		return m.RequestID()
+	case sessiondelivery.FieldTarget:
+		return m.Target()
+	case sessiondelivery.FieldSource:
+		return m.Source()
+	case sessiondelivery.FieldOperation:
+		return m.Operation()
+	case sessiondelivery.FieldInput:
+		return m.Input()
+	case sessiondelivery.FieldState:
+		return m.State()
+	case sessiondelivery.FieldOutput:
+		return m.Output()
+	case sessiondelivery.FieldError:
+		return m.Error()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *SessionDeliveryMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case sessiondelivery.FieldRequestID:
+		return m.OldRequestID(ctx)
+	case sessiondelivery.FieldTarget:
+		return m.OldTarget(ctx)
+	case sessiondelivery.FieldSource:
+		return m.OldSource(ctx)
+	case sessiondelivery.FieldOperation:
+		return m.OldOperation(ctx)
+	case sessiondelivery.FieldInput:
+		return m.OldInput(ctx)
+	case sessiondelivery.FieldState:
+		return m.OldState(ctx)
+	case sessiondelivery.FieldOutput:
+		return m.OldOutput(ctx)
+	case sessiondelivery.FieldError:
+		return m.OldError(ctx)
+	}
+	return nil, fmt.Errorf("unknown SessionDelivery field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SessionDeliveryMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case sessiondelivery.FieldRequestID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRequestID(v)
+		return nil
+	case sessiondelivery.FieldTarget:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTarget(v)
+		return nil
+	case sessiondelivery.FieldSource:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSource(v)
+		return nil
+	case sessiondelivery.FieldOperation:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOperation(v)
+		return nil
+	case sessiondelivery.FieldInput:
+		v, ok := value.([]byte)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetInput(v)
+		return nil
+	case sessiondelivery.FieldState:
+		v, ok := value.(sessiondelivery.State)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetState(v)
+		return nil
+	case sessiondelivery.FieldOutput:
+		v, ok := value.([]byte)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOutput(v)
+		return nil
+	case sessiondelivery.FieldError:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetError(v)
+		return nil
+	}
+	return fmt.Errorf("unknown SessionDelivery field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *SessionDeliveryMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *SessionDeliveryMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SessionDeliveryMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown SessionDelivery numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *SessionDeliveryMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(sessiondelivery.FieldOutput) {
+		fields = append(fields, sessiondelivery.FieldOutput)
+	}
+	if m.FieldCleared(sessiondelivery.FieldError) {
+		fields = append(fields, sessiondelivery.FieldError)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *SessionDeliveryMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *SessionDeliveryMutation) ClearField(name string) error {
+	switch name {
+	case sessiondelivery.FieldOutput:
+		m.ClearOutput()
+		return nil
+	case sessiondelivery.FieldError:
+		m.ClearError()
+		return nil
+	}
+	return fmt.Errorf("unknown SessionDelivery nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *SessionDeliveryMutation) ResetField(name string) error {
+	switch name {
+	case sessiondelivery.FieldRequestID:
+		m.ResetRequestID()
+		return nil
+	case sessiondelivery.FieldTarget:
+		m.ResetTarget()
+		return nil
+	case sessiondelivery.FieldSource:
+		m.ResetSource()
+		return nil
+	case sessiondelivery.FieldOperation:
+		m.ResetOperation()
+		return nil
+	case sessiondelivery.FieldInput:
+		m.ResetInput()
+		return nil
+	case sessiondelivery.FieldState:
+		m.ResetState()
+		return nil
+	case sessiondelivery.FieldOutput:
+		m.ResetOutput()
+		return nil
+	case sessiondelivery.FieldError:
+		m.ResetError()
+		return nil
+	}
+	return fmt.Errorf("unknown SessionDelivery field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *SessionDeliveryMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *SessionDeliveryMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *SessionDeliveryMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *SessionDeliveryMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *SessionDeliveryMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *SessionDeliveryMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *SessionDeliveryMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown SessionDelivery unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *SessionDeliveryMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown SessionDelivery edge %s", name)
 }
 
 // SessionTurnMutation represents an operation that mutates the SessionTurn nodes in the graph.

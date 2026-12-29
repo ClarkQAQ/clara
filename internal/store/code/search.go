@@ -5,7 +5,9 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"math"
 	"os"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -75,8 +77,8 @@ func (s *Store) Search(ctx context.Context, query appwire.SearchQuery) (appwire.
 func (s messageScope) search(ctx context.Context, query appwire.SearchQuery) (appwire.SearchPage, error) {
 	out := appwire.SearchPage{Matches: make([]appwire.SearchMatch, 0)}
 	query.Query = strings.TrimSpace(query.Query)
-	if query.Query == "" || utf8.RuneCountInString(query.Query) > 1024 {
-		return out, errs.New(errs.CodeInvalidArgument, "search text must contain 1 to 1024 characters")
+	if utf8.RuneCountInString(query.Query) > 1024 {
+		return out, errs.New(errs.CodeInvalidArgument, "search text must not exceed 1024 characters")
 	}
 	sessionID := s.sessionID
 	switch query.Scope {
@@ -91,6 +93,9 @@ func (s messageScope) search(ctx context.Context, query appwire.SearchQuery) (ap
 	}
 	if query.Cursor != nil && (query.After != nil || query.Occurrences) {
 		return out, errs.New(errs.CodeInvalidArgument, "cursor cannot be used with after or occurrences=true. Use next for cursor or nextOccurrence for after")
+	}
+	if query.Query == "" {
+		query.Occurrences = true
 	}
 	var cursor appwire.MessagePosition
 	if query.Cursor != nil {
@@ -128,7 +133,7 @@ func (s messageScope) search(ctx context.Context, query appwire.SearchQuery) (ap
 , matching AS (
  SELECT l.session_id,l.turn_id,min(m.id) AS id
  FROM links l JOIN transcript_messages m ON m.turn_id=l.turn_id
- WHERE instr(m.body,?5)>0 AND
+ WHERE m.role<>'' AND instr(m.body,?5)>0 AND
  (?6='' OR l.turn_id<?6 OR (l.turn_id=?6 AND (l.session_id>?7 OR
   (l.session_id=?7 AND ?8>0 AND m.id>=?8))))
  GROUP BY l.turn_id,l.session_id,CASE WHEN ?9 THEN m.id ELSE 0 END
@@ -152,6 +157,9 @@ func (s messageScope) search(ctx context.Context, query appwire.SearchQuery) (ap
 		chars := []rune(text)
 		start := 0
 		if hit.Sequence == cursor.Sequence && hit.SessionID == cursor.SessionID {
+			if query.Query == "" {
+				continue
+			}
 			if cursor.Offset >= len(chars) {
 				return out, errs.New(errs.CodeInvalidArgument, "invalid character offset")
 			}
@@ -177,7 +185,7 @@ func (s messageScope) search(ctx context.Context, query appwire.SearchQuery) (ap
 			snippet := string(chars[max(0, hit.Offset-60):min(len(chars), end+60)])
 			hit.Snippet = strings.Join(strings.Fields(snippet), " ")
 			out.Matches = append(out.Matches, hit)
-			if !query.Occurrences {
+			if !query.Occurrences || query.Query == "" {
 				break
 			}
 			_, size := utf8.DecodeRuneInString(query.Query)
@@ -190,6 +198,60 @@ func (s messageScope) search(ctx context.Context, query appwire.SearchQuery) (ap
 
 func validPosition(p appwire.MessagePosition) bool {
 	return ValidID(p.SessionID) && validRunID(p.TurnID) && p.Sequence > 0 && p.Offset >= 0
+}
+
+const visibleFields = `
+ SELECT l.position,l.session_id,l.turn_id,m.id,m.role,
+ CASE WHEN m.role='assistant' AND m.kind='text' AND EXISTS (
+    SELECT 1 FROM sessions s,json_each(s.metadata,'$.ConvertedPlans') plan
+    WHERE s.id=l.session_id AND plan.value=l.position
+ ) AND NOT EXISTS (
+    SELECT 1 FROM transcript_messages later WHERE later.turn_id=m.turn_id AND later.role='assistant' AND later.id>m.id
+ ) THEN 'proposed_plan' ELSE m.kind END,
+ m.body,m.coverage,m.question_item_ids,m.attachments`
+
+const visibleMessages = visibleFields + `
+ FROM links l JOIN transcript_messages m ON m.turn_id=l.turn_id
+`
+
+func (s messageScope) scanMessage(rows *sql.Rows, pos *int64, offset int) (appwire.MessagePage, error) {
+	var out appwire.MessagePage
+	var text string
+	var questions, attachments []byte
+	anchor := appwire.MessagePosition{Offset: offset}
+	m := &out.Message
+	if err := rows.Scan(pos, &anchor.SessionID, &anchor.TurnID, &anchor.Sequence, &m.Role, &m.Kind, &text, &m.Coverage, &questions, &attachments); err != nil {
+		return out, err
+	}
+	if len(questions) > 0 {
+		if err := json.Unmarshal(questions, &m.QuestionItemIDs); err != nil {
+			return out, err
+		}
+	}
+	if len(attachments) > 0 {
+		if err := json.Unmarshal(attachments, &m.Attachments); err != nil {
+			return out, err
+		}
+		for i, file := range m.Attachments {
+			_, err := getMedia(s.home, file.Hash)
+			m.Attachments[i].Unavailable = err != nil
+		}
+	}
+	chars := []rune(text)
+	if anchor.Offset > len(chars) {
+		return out, errs.New(errs.CodeInvalidArgument, "invalid character offset")
+	}
+	end := min(len(chars), anchor.Offset+messagePageChars)
+	m.Position, m.TotalChars, m.Text = anchor, len(chars), string(chars[anchor.Offset:end])
+	if end < len(chars) {
+		out.Continue = new(anchor)
+		out.Continue.Offset = end
+	}
+	if anchor.Offset > 0 {
+		out.Earlier = new(anchor)
+		out.Earlier.Offset = max(0, anchor.Offset-messagePageChars)
+	}
+	return out, nil
 }
 
 func (s *Store) ReadMessages(ctx context.Context, query appwire.MessageQuery) (appwire.MessagePage, error) {
@@ -213,58 +275,18 @@ func (s *Store) ReadMessages(ctx context.Context, query appwire.MessageQuery) (a
 	}
 	defer tx.Rollback()
 	client := tx.Client()
-	rows, err := client.QueryContext(ctx, messageLinks+`
- SELECT l.position,m.role,
- CASE WHEN m.role='assistant' AND m.kind='text' AND EXISTS (
-    SELECT 1 FROM sessions s,json_each(s.metadata,'$.ConvertedPlans') plan
-    WHERE s.id=l.session_id AND plan.value=l.position
- ) AND NOT EXISTS (
-    SELECT 1 FROM transcript_messages later WHERE later.turn_id=m.turn_id AND later.role='assistant' AND later.id>m.id
- ) THEN 'proposed_plan' ELSE m.kind END,
- m.body,m.coverage,m.question_item_ids,m.attachments
- FROM links l JOIN transcript_messages m ON m.turn_id=l.turn_id
+	rows, err := client.QueryContext(ctx, messageLinks+visibleMessages+`
  WHERE l.turn_id=?5 AND m.id=?6 AND m.role<>''`, scope.args(anchor.SessionID, anchor.TurnID, anchor.Sequence)...)
 	if err != nil {
 		return out, err
 	}
-	m := &out.Message
 	var position int64
-	var text string
-	var questions, attachments []byte
 	if !rows.Next() {
 		return out, errors.Join(rows.Err(), rows.Close(), errs.ErrNotFound)
 	}
-	err = rows.Scan(&position, &m.Role, &m.Kind, &text, &m.Coverage, &questions, &attachments)
+	out, err = scope.scanMessage(rows, &position, anchor.Offset)
 	if err = errors.Join(err, rows.Close()); err != nil {
 		return out, err
-	}
-	if len(questions) > 0 {
-		if err := json.Unmarshal(questions, &m.QuestionItemIDs); err != nil {
-			return out, err
-		}
-	}
-	if len(attachments) > 0 {
-		if err := json.Unmarshal(attachments, &m.Attachments); err != nil {
-			return out, err
-		}
-		for i, file := range m.Attachments {
-			_, err := getMedia(scope.home, file.Hash)
-			m.Attachments[i].Unavailable = err != nil
-		}
-	}
-	chars := []rune(text)
-	if anchor.Offset > len(chars) {
-		return out, errs.New(errs.CodeInvalidArgument, "invalid character offset")
-	}
-	end := min(len(chars), anchor.Offset+messagePageChars)
-	m.Position, m.TotalChars, m.Text = anchor, len(chars), string(chars[anchor.Offset:end])
-	if end < len(chars) {
-		out.Continue = new(anchor)
-		out.Continue.Offset = end
-	}
-	if anchor.Offset > 0 {
-		out.Earlier = new(anchor)
-		out.Earlier.Offset = max(0, anchor.Offset-messagePageChars)
 	}
 	out.Previous, err = scope.neighbor(ctx, client, anchor, position, false)
 	if err != nil {
@@ -314,4 +336,74 @@ func (s *Store) LatestUserMessage(ctx context.Context) (appwire.MessagePosition,
 	}
 	err = rows.Scan(&p.SessionID, &p.TurnID, &p.Sequence)
 	return p, err
+}
+
+type HistoryQuery struct {
+	Anchor    *appwire.MessagePosition `json:"anchor,omitempty" description:"Use a list hit or a previous, next, earlier or continue position. Omit all other fields."`
+	SessionID string                   `json:"sessionId,omitempty" description:"For a range in another session of this project. Defaults to this session."`
+	Before    int64                    `json:"before_seq,omitempty" minimum:"1" description:"Exclude this message and everything after it."`
+	After     int64                    `json:"after_seq,omitempty" minimum:"1" description:"Exclude this message and everything before it."`
+	Limit     int                      `json:"limit,omitempty" minimum:"1" description:"Messages per page, default 20, in chronological order."`
+}
+
+type MessageRange struct {
+	Messages   []appwire.MessagePage `json:"messages"`
+	NextBefore int64                 `json:"next_before_seq,omitempty"`
+}
+
+// Compare branch order, not insertion IDs. Forks can share old turns and a
+// running turn has not yet acquired its final position.
+func (s *Store) ReadMessageRange(ctx context.Context, query HistoryQuery) (MessageRange, error) {
+	scope := s.messageScope()
+	out := MessageRange{Messages: []appwire.MessagePage{}}
+	id := query.SessionID
+	if id == "" {
+		id = scope.sessionID
+	}
+	if !ValidID(id) || query.Limit < 0 || query.Before < 0 || query.After < 0 || query.Anchor != nil {
+		return out, errs.New(errs.CodeInvalidArgument, "invalid message range")
+	}
+	if query.Limit == 0 {
+		query.Limit = searchPageSize
+	}
+	db, err := scope.open(ctx)
+	if err != nil {
+		return out, err
+	}
+	defer scope.close(db)
+	// Page the keys before retrieving message bodies. The extra key signals an older page.
+	pageSize := query.Limit
+	if pageSize < math.MaxInt {
+		pageSize++
+	}
+	rows, err := db.QueryContext(ctx, messageLinks+`
+, bounds AS (
+ SELECT l.position, m.id FROM links l JOIN transcript_messages m ON m.turn_id=l.turn_id
+ WHERE m.role<>'' AND m.id IN (?5,?6)
+), page AS (
+ SELECT l.*,m.id FROM links l JOIN transcript_messages m ON m.turn_id=l.turn_id
+ WHERE m.role<>'' AND (?5=0 OR (l.position,m.id)<(SELECT position,id FROM bounds WHERE id=?5))
+ AND (?6=0 OR (l.position,m.id)>(SELECT position,id FROM bounds WHERE id=?6))
+ ORDER BY l.position DESC,m.id DESC LIMIT ?7
+)`+visibleFields+`
+ FROM page l JOIN transcript_messages m ON m.id=l.id
+ ORDER BY l.position DESC,m.id DESC`, scope.args(id, query.Before, query.After, pageSize)...)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	var position int64
+	for rows.Next() {
+		if len(out.Messages) == query.Limit {
+			out.NextBefore = out.Messages[len(out.Messages)-1].Message.Position.Sequence
+			break
+		}
+		page, err := scope.scanMessage(rows, &position, 0)
+		if err != nil {
+			return out, err
+		}
+		out.Messages = append(out.Messages, page)
+	}
+	slices.Reverse(out.Messages)
+	return out, rows.Err()
 }

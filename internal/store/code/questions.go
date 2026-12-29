@@ -6,12 +6,12 @@ import (
 
 	"clara/pkg/appwire"
 	"clara/pkg/model"
-	"clara/pkg/tool"
+	"clara/pkg/tool/question"
 	"clara/pkg/util/errs"
 )
 
 type PendingQuestion struct {
-	tool.QuestionBatch
+	question.Batch
 	PlanID string `json:",omitempty"`
 }
 
@@ -21,7 +21,7 @@ func (s *Store) PendingQuestions() []PendingQuestion {
 	return slices.Clone(s.data.Questions)
 }
 
-func (s *Store) QuestionHistory(batch tool.QuestionBatch) string {
+func (s *Store) QuestionHistory(batch question.Batch) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	batch.Questions = slices.Clone(batch.Questions)
@@ -33,7 +33,7 @@ func (s *Store) QuestionHistory(batch tool.QuestionBatch) string {
 	return batch.Display()
 }
 
-func (d *sessionData) resolveQuestion(key string, replies tool.QuestionReplies) error {
+func (d *sessionData) resolveQuestion(key string, replies question.Replies) error {
 	for i, q := range d.Questions {
 		if q.ID != key {
 			continue
@@ -71,7 +71,7 @@ func (d *sessionData) inputText(input model.Message) (string, error) {
 	if input.Metadata == nil || input.Metadata.QuestionID == "" {
 		return text, nil
 	}
-	replies := tool.ParseQuestionReplies(text)
+	replies := question.ParseReplies(text)
 	if len(replies) == 0 {
 		return "", errs.New(errs.CodeInvalidArgument, "invalid question response")
 	}

@@ -21,13 +21,15 @@ import (
 	entsession "clara/ent/code/session"
 	"clara/ent/code/sessionturn"
 	entturn "clara/ent/code/turn"
-	"clara/internal/filelock"
 	"clara/pkg/appwire"
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	modelapi "clara/pkg/model"
-	"clara/pkg/tool"
+	"clara/pkg/tool/goal"
+	plantool "clara/pkg/tool/plan"
+	"clara/pkg/tool/question"
 	"clara/pkg/util/errs"
+	"clara/pkg/util/filelock"
 	"clara/pkg/util/id"
 	"modernc.org/sqlite"
 	sqlite3 "modernc.org/sqlite/lib"
@@ -41,6 +43,8 @@ var (
 )
 
 type Meta struct {
+	Title                                 string `json:",omitempty"`
+	Archived                              bool   `json:",omitempty"`
 	Cloud                                 bool   `json:",omitempty"`
 	RuntimeMode                           string `json:",omitempty"`
 	PathMode                              int    `json:",omitempty"`
@@ -94,7 +98,7 @@ type Cell struct {
 	Attachments    []Attachment    `json:",omitempty"`
 	Tool           *ToolActivity   `json:",omitempty"`
 	Compaction     *Compaction     `json:",omitempty"`
-	Checklist      *tool.PlanState `json:",omitempty"`
+	Checklist      *plantool.State `json:",omitempty"`
 }
 
 type Turn struct {
@@ -136,9 +140,9 @@ type checkpoint struct {
 	Active           *Turn
 	Commands         map[string]ToolActivity `json:",omitempty"`
 	Compactions      []CompactionMarker      `json:",omitempty"`
-	Goal             tool.GoalState          `json:",omitzero"`
+	Goal             goal.State              `json:",omitzero"`
 	GoalMarkers      []GoalMarker            `json:",omitempty"`
-	PlanSteps        tool.PlanState          `json:",omitzero"`
+	PlanSteps        plantool.State          `json:",omitzero"`
 }
 
 type sessionData struct {
@@ -150,6 +154,7 @@ type sessionData struct {
 }
 
 type Store struct {
+	persistTimeout   time.Duration
 	home             string
 	mu               sync.Mutex
 	lock             *os.File
@@ -167,7 +172,7 @@ func New(home string, meta Meta) *Store {
 	if meta.PathMode == 0 && meta.ID == "" && meta.Parent == "" && meta.Project != "" {
 		meta.PathMode = 2
 	}
-	return &Store{home: home, data: sessionData{Meta: meta}}
+	return &Store{home: home, persistTimeout: core.DefaultPersistTimeout, data: sessionData{Meta: meta}}
 }
 
 // NewDraft keeps the initial checkpoint in memory until a run or goal starts.
@@ -178,10 +183,13 @@ func NewDraft(home string, meta Meta) *Store {
 }
 
 func Open(home, sessionID, project string) (*Store, error) {
+	return OpenContext(context.Background(), home, sessionID, project)
+}
+
+func OpenContext(ctx context.Context, home, sessionID, project string) (*Store, error) {
 	if !ValidID(sessionID) {
 		return nil, ErrInvalidID
 	}
-	ctx := context.Background()
 	db, err := openDatabase(ctx, home, false)
 	if err != nil {
 		return nil, err
@@ -198,16 +206,36 @@ func Open(home, sessionID, project string) (*Store, error) {
 	}
 	s := New(home, Meta{})
 	s.db = db
+	s.persistTimeout = core.ToolLimitsFrom(ctx).PersistTimeout
 	if err := s.acquire(sessionID); err != nil {
 		return nil, errors.Join(err, s.Close())
 	}
-	if err := s.restore(ctx, sessionID, project); err != nil {
+	if err := s.restore(ctx, sessionID, &project); err != nil {
 		return nil, errors.Join(err, s.Close())
 	}
 	return s, nil
 }
 
-func (s *Store) restore(ctx context.Context, sessionID, project string) error {
+// OpenTarget acquires the writer lock before reading an offline session. An
+// online owner already holds the lock, so polling never reopens the database.
+func OpenTarget(ctx context.Context, home, sessionID string) (*Store, error) {
+	s := New(home, Meta{})
+	if err := s.acquire(sessionID); err != nil {
+		return nil, err
+	}
+	db, err := openDatabase(ctx, home, false)
+	if err != nil {
+		return nil, errors.Join(err, s.Close())
+	}
+	s.db = db
+	s.persistTimeout = core.ToolLimitsFrom(ctx).PersistTimeout
+	if err := s.restore(ctx, sessionID, nil); err != nil {
+		return nil, errors.Join(err, s.Close())
+	}
+	return s, nil
+}
+
+func (s *Store) restore(ctx context.Context, sessionID string, project *string) error {
 	row, err := s.db.Session.Query().Where(entsession.IDEQ(sessionID)).
 		Select(entsession.FieldMetadata, entsession.FieldCheckpoint, entsession.FieldModelChanges).Only(ctx)
 	if ent.IsNotFound(err) {
@@ -223,7 +251,7 @@ func (s *Store) restore(ctx context.Context, sessionID, project string) error {
 	if meta.ID != sessionID {
 		return errors.New("invalid session metadata")
 	}
-	if meta.Project != project {
+	if project != nil && meta.Project != *project {
 		return ErrProjectMismatch
 	}
 	data := sessionData{Meta: meta, ModelChanges: row.ModelChanges}
@@ -284,7 +312,7 @@ func (s *Store) acquire(sessionID string) error {
 	}
 	lock, err := filelock.Try(filepath.Join(dir, sessionID+".lock"))
 	if errors.Is(err, filelock.ErrBusy) {
-		return fmt.Errorf("session %s is open in another process", sessionID)
+		return fmt.Errorf("session %s is open in another process: %w", sessionID, filelock.ErrBusy)
 	}
 	if err != nil {
 		return err
@@ -302,6 +330,7 @@ func (s *Store) openWriter(ctx context.Context, sessionID string) error {
 		return errors.Join(err, s.closeLocked())
 	}
 	s.db = db
+	s.persistTimeout = core.ToolLimitsFrom(ctx).PersistTimeout
 	return nil
 }
 
@@ -353,7 +382,13 @@ func (s *Store) Load(ctx context.Context, sessionID string) (core.State, error) 
 	if (!s.draft && s.db == nil) || sessionID == "" || sessionID != s.data.Meta.ID {
 		return core.State{}, errs.ErrNotFound
 	}
-	return cloneState(s.data.State), nil
+	state := cloneState(s.data.State)
+	// OpenSession settles a run with no resumable script as cancelled, pairing
+	// its pending calls and retaining all previously committed history.
+	if state.ActiveRun != "" && len(state.Script) != 0 && core.RetiredTool(state.Staged, state.Script) != "" {
+		state.Script = nil
+	}
+	return state, nil
 }
 
 func (s *Store) Save(ctx context.Context, state core.State) (err error) {
@@ -366,6 +401,7 @@ func (s *Store) Save(ctx context.Context, state core.State) (err error) {
 	next := s.data
 	first := s.db == nil
 	if first && next.Meta.ID == "" {
+		s.persistTimeout = core.ToolLimitsFrom(ctx).PersistTimeout
 		if !ValidID(state.ID) {
 			return ErrInvalidID
 		}
@@ -510,8 +546,8 @@ func (s *Store) Save(ctx context.Context, state core.State) (err error) {
 			turn.Partial = ""
 		}
 		if turn.Staged && len(state.Staged) == 0 && len(state.Messages) > len(next.State.Messages) {
-			if batch := tool.CollectQuestions(state.Messages[len(next.State.Messages):]); batch != nil {
-				next.Questions = append(slices.Clone(next.Questions), PendingQuestion{QuestionBatch: *batch, PlanID: turn.PlanID})
+			if batch := question.Collect(state.Messages[len(next.State.Messages):]); batch != nil {
+				next.Questions = append(slices.Clone(next.Questions), PendingQuestion{Batch: *batch, PlanID: turn.PlanID})
 				for _, q := range batch.Questions {
 					m := changes.addMessage(turn.ID, "assistant", "question", q.Display())
 					m.QuestionItemIds = []string{q.ItemID}

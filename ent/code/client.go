@@ -12,6 +12,7 @@ import (
 	"clara/ent/code/migrate"
 
 	"clara/ent/code/session"
+	"clara/ent/code/sessiondelivery"
 	"clara/ent/code/sessionturn"
 	"clara/ent/code/taskrecord"
 	"clara/ent/code/transcriptmessage"
@@ -32,6 +33,8 @@ type Client struct {
 	Schema *migrate.Schema
 	// Session is the client for interacting with the Session builders.
 	Session *SessionClient
+	// SessionDelivery is the client for interacting with the SessionDelivery builders.
+	SessionDelivery *SessionDeliveryClient
 	// SessionTurn is the client for interacting with the SessionTurn builders.
 	SessionTurn *SessionTurnClient
 	// TaskRecord is the client for interacting with the TaskRecord builders.
@@ -52,6 +55,7 @@ func NewClient(opts ...Option) *Client {
 func (c *Client) init() {
 	c.Schema = migrate.NewSchema(c.driver)
 	c.Session = NewSessionClient(c.config)
+	c.SessionDelivery = NewSessionDeliveryClient(c.config)
 	c.SessionTurn = NewSessionTurnClient(c.config)
 	c.TaskRecord = NewTaskRecordClient(c.config)
 	c.TranscriptMessage = NewTranscriptMessageClient(c.config)
@@ -149,6 +153,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		ctx:               ctx,
 		config:            cfg,
 		Session:           NewSessionClient(cfg),
+		SessionDelivery:   NewSessionDeliveryClient(cfg),
 		SessionTurn:       NewSessionTurnClient(cfg),
 		TaskRecord:        NewTaskRecordClient(cfg),
 		TranscriptMessage: NewTranscriptMessageClient(cfg),
@@ -173,6 +178,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		ctx:               ctx,
 		config:            cfg,
 		Session:           NewSessionClient(cfg),
+		SessionDelivery:   NewSessionDeliveryClient(cfg),
 		SessionTurn:       NewSessionTurnClient(cfg),
 		TaskRecord:        NewTaskRecordClient(cfg),
 		TranscriptMessage: NewTranscriptMessageClient(cfg),
@@ -205,21 +211,23 @@ func (c *Client) Close() error {
 // Use adds the mutation hooks to all the entity clients.
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
-	c.Session.Use(hooks...)
-	c.SessionTurn.Use(hooks...)
-	c.TaskRecord.Use(hooks...)
-	c.TranscriptMessage.Use(hooks...)
-	c.Turn.Use(hooks...)
+	for _, n := range []interface{ Use(...Hook) }{
+		c.Session, c.SessionDelivery, c.SessionTurn, c.TaskRecord, c.TranscriptMessage,
+		c.Turn,
+	} {
+		n.Use(hooks...)
+	}
 }
 
 // Intercept adds the query interceptors to all the entity clients.
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
-	c.Session.Intercept(interceptors...)
-	c.SessionTurn.Intercept(interceptors...)
-	c.TaskRecord.Intercept(interceptors...)
-	c.TranscriptMessage.Intercept(interceptors...)
-	c.Turn.Intercept(interceptors...)
+	for _, n := range []interface{ Intercept(...Interceptor) }{
+		c.Session, c.SessionDelivery, c.SessionTurn, c.TaskRecord, c.TranscriptMessage,
+		c.Turn,
+	} {
+		n.Intercept(interceptors...)
+	}
 }
 
 // Mutate implements the ent.Mutator interface.
@@ -227,6 +235,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 	switch m := m.(type) {
 	case *SessionMutation:
 		return c.Session.mutate(ctx, m)
+	case *SessionDeliveryMutation:
+		return c.SessionDelivery.mutate(ctx, m)
 	case *SessionTurnMutation:
 		return c.SessionTurn.mutate(ctx, m)
 	case *TaskRecordMutation:
@@ -402,6 +412,139 @@ func (c *SessionClient) mutate(ctx context.Context, m *SessionMutation) (Value, 
 		return (&SessionDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("code: unknown Session mutation op: %q", m.Op())
+	}
+}
+
+// SessionDeliveryClient is a client for the SessionDelivery schema.
+type SessionDeliveryClient struct {
+	config
+}
+
+// NewSessionDeliveryClient returns a client for the SessionDelivery from the given config.
+func NewSessionDeliveryClient(c config) *SessionDeliveryClient {
+	return &SessionDeliveryClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `sessiondelivery.Hooks(f(g(h())))`.
+func (c *SessionDeliveryClient) Use(hooks ...Hook) {
+	c.hooks.SessionDelivery = append(c.hooks.SessionDelivery, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `sessiondelivery.Intercept(f(g(h())))`.
+func (c *SessionDeliveryClient) Intercept(interceptors ...Interceptor) {
+	c.inters.SessionDelivery = append(c.inters.SessionDelivery, interceptors...)
+}
+
+// Create returns a builder for creating a SessionDelivery entity.
+func (c *SessionDeliveryClient) Create() *SessionDeliveryCreate {
+	mutation := newSessionDeliveryMutation(c.config, OpCreate)
+	return &SessionDeliveryCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of SessionDelivery entities.
+func (c *SessionDeliveryClient) CreateBulk(builders ...*SessionDeliveryCreate) *SessionDeliveryCreateBulk {
+	return &SessionDeliveryCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *SessionDeliveryClient) MapCreateBulk(slice any, setFunc func(*SessionDeliveryCreate, int)) *SessionDeliveryCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &SessionDeliveryCreateBulk{err: fmt.Errorf("calling to SessionDeliveryClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*SessionDeliveryCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &SessionDeliveryCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for SessionDelivery.
+func (c *SessionDeliveryClient) Update() *SessionDeliveryUpdate {
+	mutation := newSessionDeliveryMutation(c.config, OpUpdate)
+	return &SessionDeliveryUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *SessionDeliveryClient) UpdateOne(_m *SessionDelivery) *SessionDeliveryUpdateOne {
+	mutation := newSessionDeliveryMutation(c.config, OpUpdateOne, withSessionDelivery(_m))
+	return &SessionDeliveryUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *SessionDeliveryClient) UpdateOneID(id int) *SessionDeliveryUpdateOne {
+	mutation := newSessionDeliveryMutation(c.config, OpUpdateOne, withSessionDeliveryID(id))
+	return &SessionDeliveryUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for SessionDelivery.
+func (c *SessionDeliveryClient) Delete() *SessionDeliveryDelete {
+	mutation := newSessionDeliveryMutation(c.config, OpDelete)
+	return &SessionDeliveryDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *SessionDeliveryClient) DeleteOne(_m *SessionDelivery) *SessionDeliveryDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *SessionDeliveryClient) DeleteOneID(id int) *SessionDeliveryDeleteOne {
+	builder := c.Delete().Where(sessiondelivery.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &SessionDeliveryDeleteOne{builder}
+}
+
+// Query returns a query builder for SessionDelivery.
+func (c *SessionDeliveryClient) Query() *SessionDeliveryQuery {
+	return &SessionDeliveryQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeSessionDelivery},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a SessionDelivery entity by its id.
+func (c *SessionDeliveryClient) Get(ctx context.Context, id int) (*SessionDelivery, error) {
+	return c.Query().Where(sessiondelivery.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *SessionDeliveryClient) GetX(ctx context.Context, id int) *SessionDelivery {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *SessionDeliveryClient) Hooks() []Hook {
+	return c.hooks.SessionDelivery
+}
+
+// Interceptors returns the client interceptors.
+func (c *SessionDeliveryClient) Interceptors() []Interceptor {
+	return c.inters.SessionDelivery
+}
+
+func (c *SessionDeliveryClient) mutate(ctx context.Context, m *SessionDeliveryMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&SessionDeliveryCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&SessionDeliveryUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&SessionDeliveryUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&SessionDeliveryDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("code: unknown SessionDelivery mutation op: %q", m.Op())
 	}
 }
 
@@ -971,10 +1114,12 @@ func (c *TurnClient) mutate(ctx context.Context, m *TurnMutation) (Value, error)
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		Session, SessionTurn, TaskRecord, TranscriptMessage, Turn []ent.Hook
+		Session, SessionDelivery, SessionTurn, TaskRecord, TranscriptMessage,
+		Turn []ent.Hook
 	}
 	inters struct {
-		Session, SessionTurn, TaskRecord, TranscriptMessage, Turn []ent.Interceptor
+		Session, SessionDelivery, SessionTurn, TaskRecord, TranscriptMessage,
+		Turn []ent.Interceptor
 	}
 )
 
